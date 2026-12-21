@@ -262,6 +262,10 @@ impl SsrTemporalState {
         if !graph.schedules_feature("acacia::ssr") {
             return None;
         }
+        Self::active_attempt(world)
+    }
+
+    pub fn active_attempt(world: &World) -> Option<Arc<SsrAttempt>> {
         let history = world.get_resource::<CurrentViewHistory>()?;
         let state = history.state().get::<Self>()?;
         let inner = state.inner.lock();

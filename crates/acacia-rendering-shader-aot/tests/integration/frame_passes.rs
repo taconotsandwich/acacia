@@ -117,59 +117,65 @@ impl AcaciaRenderFeature for TallyFeature {
         "Frame tally"
     }
 
+    fn add_frame_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            let tally = world.resource::<Tally>().clone();
+            graph.import_texture(TALLY, tally.texture);
+            graph.add_pass("add_to_tally", |builder| {
+                builder.write_to(TALLY);
+                builder.write_depth_region(
+                    "depth",
+                    TextureFormat::Depth32Float,
+                    Extent3d {
+                        width: SIZE,
+                        height: SIZE,
+                        depth_or_array_layers: 1,
+                    },
+                );
+                builder.set_execute(move |context, _| {
+                    let pass = context.pass();
+                    pass.set_pipeline(&tally.add);
+                    pass.draw(0..3, 0..1);
+                });
+            });
+        });
+    }
+
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            let tally = world.resource::<Tally>().clone();
+            graph.import_texture(TALLY, tally.texture);
+            let (x, y, width, height) = graph.native_output_rect();
+            graph.add_pass("show_tally", |builder| {
+                builder.read(TALLY);
+                builder.write_to(FRAME_TARGET_GRAPH_OUTPUT);
+                builder.set_execute(move |context, resources| {
+                    let bind_group = resources
+                        .gpu
+                        .create_bind_group(&BindGroupDescriptor {
+                            label: Some("frame_passes_tally"),
+                            layout: &tally.texture_layout,
+                            entries: &[BindGroupEntry {
+                                binding: 0,
+                                resource: BindingResource::TextureView(resources.textures.view(tally.texture).unwrap()),
+                            }],
+                        })
+                        .unwrap();
+                    let pass = context.pass();
+                    pass.set_viewport(x as f32, y as f32, width as f32, height as f32, 0.0, 1.0);
+                    pass.set_scissor_rect(x, y, width, height);
+                    pass.set_pipeline(&tally.show);
+                    pass.set_bind_group(0, &bind_group, &[]);
+                    pass.draw(0..3, 0..1);
+                });
+            });
+        });
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for TallyFeature {
     fn produces(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color(FRAME_TARGET_GRAPH_OUTPUT.into())]
-    }
-
-    fn build_frame(&self, graph: &mut RhiRenderGraph, world: &World) {
-        let tally = world.resource::<Tally>().clone();
-        graph.import_texture(TALLY, tally.texture);
-        graph.add_pass("add_to_tally", |builder| {
-            builder.write_to(TALLY);
-            builder.write_depth_region(
-                "depth",
-                TextureFormat::Depth32Float,
-                Extent3d {
-                    width: SIZE,
-                    height: SIZE,
-                    depth_or_array_layers: 1,
-                },
-            );
-            builder.set_execute(move |context, _| {
-                let pass = context.pass();
-                pass.set_pipeline(&tally.add);
-                pass.draw(0..3, 0..1);
-            });
-        });
-    }
-
-    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
-        let tally = world.resource::<Tally>().clone();
-        graph.import_texture(TALLY, tally.texture);
-        let (x, y, width, height) = graph.native_output_rect();
-        graph.add_pass("show_tally", |builder| {
-            builder.read(TALLY);
-            builder.write_to(FRAME_TARGET_GRAPH_OUTPUT);
-            builder.set_execute(move |context, resources| {
-                let bind_group = resources
-                    .gpu
-                    .create_bind_group(&BindGroupDescriptor {
-                        label: Some("frame_passes_tally"),
-                        layout: &tally.texture_layout,
-                        entries: &[BindGroupEntry {
-                            binding: 0,
-                            resource: BindingResource::TextureView(resources.textures.view(tally.texture).unwrap()),
-                        }],
-                    })
-                    .unwrap();
-                let pass = context.pass();
-                pass.set_viewport(x as f32, y as f32, width as f32, height as f32, 0.0, 1.0);
-                pass.set_scissor_rect(x, y, width, height);
-                pass.set_pipeline(&tally.show);
-                pass.set_bind_group(0, &bind_group, &[]);
-                pass.draw(0..3, 0..1);
-            });
-        });
     }
 }
 

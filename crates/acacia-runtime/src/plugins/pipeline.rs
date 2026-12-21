@@ -57,6 +57,7 @@ fn add_gpu_plugin(app: &mut App, config: &RuntimeConfig, graphics: PlayerGraphic
         #[cfg(feature = "acacia-compute")]
         if config.has_package("acacia-compute") {
             app.add_plugin(acacia_gpu::GpuComputePlugin);
+            crate::compute_bridge::install_render_graph_compute_bridge(&mut app.world);
         }
     }
 

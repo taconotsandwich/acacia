@@ -106,7 +106,11 @@ fn render_standalone_world_text(text: &str, visible: bool, format: TextureFormat
 
     let mut graph = RhiRenderGraph::new(SIZE, SIZE);
     graph.import_texture(FRAME_TARGET_GRAPH_OUTPUT, target);
-    AcaciaWorldTextFeature::new(FRAME_TARGET_GRAPH_OUTPUT, false).build(&mut graph, &app.world);
+    acacia_render::engine::run_feature_passes(
+        &AcaciaWorldTextFeature::new(FRAME_TARGET_GRAPH_OUTPUT, false),
+        &mut graph,
+        &app.world,
+    );
     graph.set_output(FRAME_TARGET_GRAPH_OUTPUT);
 
     let mut buffers = BufferStore::new();

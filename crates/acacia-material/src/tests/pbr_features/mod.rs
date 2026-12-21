@@ -1,6 +1,7 @@
 use super::*;
 use acacia_gpu::GpuTextureId;
 use acacia_render::debug::compiled_pass_names;
+use acacia_render::engine::{NativeRenderFeature, RhiRenderGraph};
 
 use acacia_post::{AcaciaCompositeFeature, AcaciaTonemapFeature};
 
@@ -153,12 +154,12 @@ fn deferred_frame_graph_pass_order() {
     let mut graph = RhiRenderGraph::new(1920, 1080);
     let world = World::new();
 
-    AcaciaGBufferFeature.build(&mut graph, &world);
-    AcaciaDeferredLightingFeature.build(&mut graph, &world);
-    AcaciaTonemapFeature::new().build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaGBufferFeature, &mut graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaDeferredLightingFeature, &mut graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaTonemapFeature::new(), &mut graph, &world);
 
     graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
-    AcaciaCompositeFeature.build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaCompositeFeature, &mut graph, &world);
     graph.set_output("swapchain");
 
     let compiled = graph.compile().expect("graph should compile");

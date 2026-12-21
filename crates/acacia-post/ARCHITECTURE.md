@@ -26,8 +26,8 @@ Package: `acacia-post`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `bloom`, `color_grading`, `tonemap`, `anti_aliasing`, `composite` | The shared effects: bloom chain, colour matrix, ACES tone map, FXAA-style filter, swapchain blit |
-| `fullscreen` | `FullscreenPipelineRes` (tone map and composite pipelines per target format), `install_fullscreen_pipelines` (which also registers the zone overrides), shared fullscreen pass builders |
+| `bloom`, `color_grading`, `tonemap`, `anti_aliasing`, `composite` | Shared effects: bloom, colour matrix, ACES tone map, FXAA filter, and `AcaciaCompositeFeature` (authored on public `RenderGraph` verbs via `blit`) |
+| `fullscreen` | `FullscreenPipelineRes` (tone map and composite pipelines per target format), `install_fullscreen_pipelines` (also installs `RenderGraphCompositeBlitHook` and zone overrides), shared fullscreen pass builders |
 | `zone` | The crate-private `ZoneOverrides`, and `BloomOverride`, `ColorGradingOverride`, `TonemapOverride`; `DepthOfFieldOverride`, `MotionBlurOverride` with `post3d` |
 | `authored_features` | Descriptors and constructors for `acacia::bloom`, `acacia::color_grading`, `acacia::tonemap`, `acacia::anti_aliasing`, `acacia::composite`, each zone override checked as its effect's blendable subset |
 | `pipeline_cache` | `PostPipelineCell`, a build-once pipeline slot keyed by `PostPipelineKey` |

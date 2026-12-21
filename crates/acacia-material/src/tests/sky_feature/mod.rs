@@ -1,6 +1,7 @@
 use super::*;
 use acacia_gpu::GpuTextureId;
 use acacia_render::debug::compiled_pass_names;
+use acacia_render::engine::NativeRenderFeature;
 
 #[test]
 fn sky_feature_requires_hdr_and_depth() {
@@ -53,12 +54,12 @@ fn frame_graph_compiles_with_skybox() {
         jitters: false,
     });
 
-    crate::features::AcaciaOpaqueFeature.build(&mut graph, &world);
-    AcaciaSkyFeature::default().build(&mut graph, &world);
-    acacia_post::AcaciaTonemapFeature::new().build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&crate::features::AcaciaOpaqueFeature, &mut graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaSkyFeature::default(), &mut graph, &world);
+    acacia_render::engine::run_feature_passes(&acacia_post::AcaciaTonemapFeature::new(), &mut graph, &world);
 
     graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
-    acacia_post::AcaciaCompositeFeature.build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&acacia_post::AcaciaCompositeFeature, &mut graph, &world);
     graph.set_output("swapchain");
 
     let compiled = graph.compile().expect("graph should compile with skybox");
@@ -148,9 +149,9 @@ fn disabled_sky_is_absent_from_the_camera_graph() {
             jitters: false,
         });
         let mut graph = RhiRenderGraph::new(32, 32);
-        crate::features::AcaciaOpaqueFeature.build(&mut graph, &world);
+        acacia_render::engine::run_feature_passes(&crate::features::AcaciaOpaqueFeature, &mut graph, &world);
         let before = graph.pass_count();
-        AcaciaSkyFeature::default().build(&mut graph, &world);
+        acacia_render::engine::run_feature_passes(&AcaciaSkyFeature::default(), &mut graph, &world);
         assert_eq!(
             graph.pass_count(),
             before + usize::from(mask.contains(EnvironmentEffects::SKY))
@@ -225,11 +226,11 @@ fn probe_passes(sky: bool) -> acacia_render3d::EnvironmentPasses {
 fn sky_feature_builds_the_environment_frame_passes() {
     let mut world = World::new();
     let mut graph = RhiRenderGraph::frame_scoped(32, 32);
-    AcaciaSkyFeature::default().build_frame(&mut graph, &world);
+    acacia_render::engine::run_feature_frame_passes(&AcaciaSkyFeature::default(), &mut graph, &world);
     assert_eq!(graph.pass_count(), 0);
 
     world.insert_resource(probe_passes(false));
-    AcaciaSkyFeature::default().build_frame(&mut graph, &world);
+    acacia_render::engine::run_feature_frame_passes(&AcaciaSkyFeature::default(), &mut graph, &world);
     assert_eq!(acacia_render::debug::pass_names(&graph), vec!["environment_probe"]);
 }
 
@@ -244,11 +245,14 @@ fn sky_feature_hands_the_environment_its_update() {
         (SkyEnvironmentUpdate::EveryFrame, "environment_probe_every_frame"),
     ] {
         let mut graph = RhiRenderGraph::frame_scoped(32, 32);
-        AcaciaSkyFeature {
-            environment_update,
-            ..AcaciaSkyFeature::default()
-        }
-        .build_frame(&mut graph, &world);
+        acacia_render::engine::run_feature_frame_passes(
+            &AcaciaSkyFeature {
+                environment_update,
+                ..AcaciaSkyFeature::default()
+            },
+            &mut graph,
+            &world,
+        );
         assert_eq!(acacia_render::debug::pass_names(&graph), vec![expected]);
     }
 }
@@ -282,8 +286,8 @@ fn sky_feature_builds_the_environment_view_passes() {
             jitters: false,
         });
         let mut graph = RhiRenderGraph::new(32, 32);
-        crate::features::AcaciaOpaqueFeature.build(&mut graph, &world);
-        AcaciaSkyFeature::default().build(&mut graph, &world);
+        acacia_render::engine::run_feature_passes(&crate::features::AcaciaOpaqueFeature, &mut graph, &world);
+        acacia_render::engine::run_feature_passes(&AcaciaSkyFeature::default(), &mut graph, &world);
         assert_eq!(
             acacia_render::debug::pass_names(&graph),
             expected,
@@ -315,8 +319,8 @@ fn sky_feature_draws_the_environment_sky_in_place_of_the_cubemap() {
             jitters: false,
         });
         let mut graph = RhiRenderGraph::new(32, 32);
-        crate::features::AcaciaOpaqueFeature.build(&mut graph, &world);
-        AcaciaSkyFeature::default().build(&mut graph, &world);
+        acacia_render::engine::run_feature_passes(&crate::features::AcaciaOpaqueFeature, &mut graph, &world);
+        acacia_render::engine::run_feature_passes(&AcaciaSkyFeature::default(), &mut graph, &world);
         assert_eq!(
             acacia_render::debug::pass_names(&graph),
             expected,

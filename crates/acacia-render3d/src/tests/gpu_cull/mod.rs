@@ -109,7 +109,7 @@ fn zero_max_instances_sizes() {
 fn build_graph(feature: &AcaciaGpuCullFeature) -> RhiRenderGraph {
     let world = World::new();
     let mut graph = RhiRenderGraph::new(1920, 1080);
-    feature.build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&feature, &mut graph, &world);
     graph
 }
 
@@ -159,7 +159,7 @@ fn upload_comes_before_cull_in_compiled_graph() {
     let feature = default_feature();
     let world = World::new();
     let mut graph = RhiRenderGraph::new(1920, 1080);
-    feature.build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&feature, &mut graph, &world);
 
     // Add a consumer so the passes are not dead-eliminated, plus an output.
     graph.import_texture("swap", GpuTextureId::PLACEHOLDER);
@@ -235,7 +235,7 @@ fn compile_rejects_unconsumed_cull_outputs() {
     let feature = default_feature();
     let world = World::new();
     let mut graph = RhiRenderGraph::new(1920, 1080);
-    feature.build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&feature, &mut graph, &world);
 
     // Set up an output that does NOT consume indirect_args or visible_instances.
     graph.import_texture("swap", GpuTextureId::PLACEHOLDER);
@@ -496,7 +496,7 @@ fn gpu_cull_indirect_args_buffer_has_indirect_and_storage_usages() {
     };
     let world = acacia_ecs::World::new();
     let mut graph = RhiRenderGraph::new(64, 64);
-    default_feature().build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&default_feature(), &mut graph, &world);
 
     let observed_usage = Arc::new(Mutex::new(None));
     let observed_usage_pass = Arc::clone(&observed_usage);

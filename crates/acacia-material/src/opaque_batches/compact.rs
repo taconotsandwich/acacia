@@ -357,6 +357,73 @@ impl AcaciaRenderFeature for AcaciaOpaqueCompactionFeature {
         "Compacts visible opaque instances and builds indirect draw arguments on the GPU"
     }
 
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            if graph.has_resource(OPAQUE_INDIRECT_ARGS_BUFFER) {
+                return;
+            }
+            let Some(batches) = world.get_resource::<OpaqueBatches>() else {
+                return;
+            };
+            if batches.is_empty() {
+                return;
+            }
+
+            let used_hiz_phase1 = super::hiz_cull::maybe_add_hiz_phase1_pass(
+                graph,
+                world,
+                &batches,
+                &self.input_stream,
+                &self.hiz_params_stream,
+                &self.phase2_header_stream,
+                &self.pipeline,
+            );
+
+            let (indirect_bytes, compacted_bytes) = compact_buffer_sizes(&batches);
+            let params_stream = self.params_stream.clone();
+            let input_stream = self.input_stream.clone();
+            let templates_stream = self.templates_stream.clone();
+            let cached_pipeline = Arc::clone(&self.pipeline);
+
+            graph.add_compute_pass("opaque_compact", move |b| {
+                let phase1_input_id = used_hiz_phase1.then(|| b.read_buffer(OPAQUE_HIZ_PHASE1_INPUT_BUFFER));
+                let indirect_id = b.write_buffer(
+                    OPAQUE_INDIRECT_ARGS_BUFFER,
+                    BufferUsages::INDIRECT | BufferUsages::STORAGE | BufferUsages::COPY_SRC | BufferUsages::COPY_DST,
+                    indirect_bytes,
+                );
+                let compacted_id = b.write_buffer(
+                    OPAQUE_COMPACTED_INSTANCES_BUFFER,
+                    BufferUsages::STORAGE | BufferUsages::COPY_SRC | BufferUsages::COPY_DST,
+                    compacted_bytes,
+                );
+                b.set_compute_execute_with_world(move |ctx, world, res| {
+                    let Some(batches) = world.get_resource::<OpaqueBatches>() else {
+                        return;
+                    };
+                    let params = compact_params(&batches);
+                    let input_override = phase1_input_id.and_then(|id| super::draw::graph_buffer(res, id));
+                    dispatch_compaction_pass(
+                        ctx,
+                        world,
+                        res,
+                        &batches,
+                        &params,
+                        indirect_id,
+                        compacted_id,
+                        &params_stream,
+                        Some(&input_stream),
+                        input_override,
+                        Some(&templates_stream),
+                        &cached_pipeline,
+                    );
+                });
+            });
+        });
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for AcaciaOpaqueCompactionFeature {
     fn produces(&self) -> Vec<PipelineSlot> {
         vec![
             PipelineSlot::Buffer(OPAQUE_INDIRECT_ARGS_BUFFER.into()),
@@ -386,69 +453,6 @@ impl AcaciaRenderFeature for AcaciaOpaqueCompactionFeature {
         }
         Ok(())
     }
-
-    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
-        if graph.has_resource(OPAQUE_INDIRECT_ARGS_BUFFER) {
-            return;
-        }
-        let Some(batches) = world.get_resource::<OpaqueBatches>() else {
-            return;
-        };
-        if batches.is_empty() {
-            return;
-        }
-
-        let used_hiz_phase1 = super::hiz_cull::maybe_add_hiz_phase1_pass(
-            graph,
-            world,
-            &batches,
-            &self.input_stream,
-            &self.hiz_params_stream,
-            &self.phase2_header_stream,
-            &self.pipeline,
-        );
-
-        let (indirect_bytes, compacted_bytes) = compact_buffer_sizes(&batches);
-        let params_stream = self.params_stream.clone();
-        let input_stream = self.input_stream.clone();
-        let templates_stream = self.templates_stream.clone();
-        let cached_pipeline = Arc::clone(&self.pipeline);
-
-        graph.add_compute_pass("opaque_compact", move |b| {
-            let phase1_input_id = used_hiz_phase1.then(|| b.read_buffer(OPAQUE_HIZ_PHASE1_INPUT_BUFFER));
-            let indirect_id = b.write_buffer(
-                OPAQUE_INDIRECT_ARGS_BUFFER,
-                BufferUsages::INDIRECT | BufferUsages::STORAGE | BufferUsages::COPY_SRC | BufferUsages::COPY_DST,
-                indirect_bytes,
-            );
-            let compacted_id = b.write_buffer(
-                OPAQUE_COMPACTED_INSTANCES_BUFFER,
-                BufferUsages::STORAGE | BufferUsages::COPY_SRC | BufferUsages::COPY_DST,
-                compacted_bytes,
-            );
-            b.set_compute_execute_with_world(move |ctx, world, res| {
-                let Some(batches) = world.get_resource::<OpaqueBatches>() else {
-                    return;
-                };
-                let params = compact_params(&batches);
-                let input_override = phase1_input_id.and_then(|id| super::draw::graph_buffer(res, id));
-                dispatch_compaction_pass(
-                    ctx,
-                    world,
-                    res,
-                    &batches,
-                    &params,
-                    indirect_id,
-                    compacted_id,
-                    &params_stream,
-                    Some(&input_stream),
-                    input_override,
-                    Some(&templates_stream),
-                    &cached_pipeline,
-                );
-            });
-        });
-    }
 }
 
 /// Warm the `opaque_compact` compute pipeline in the GPU pipeline cache ahead of the first frame.
@@ -477,9 +481,11 @@ pub(crate) fn ensure_gpu_cull_pass(graph: &mut RhiRenderGraph, world: &World) {
         return;
     }
     static SHARED_CULL: OnceLock<AcaciaOpaqueCompactionFeature> = OnceLock::new();
-    SHARED_CULL
-        .get_or_init(AcaciaOpaqueCompactionFeature::new)
-        .build(graph, world);
+    acacia_render::engine::run_feature_passes(
+        SHARED_CULL.get_or_init(AcaciaOpaqueCompactionFeature::new),
+        graph,
+        world,
+    );
 }
 
 /// Dispatch the shared `opaque_compact` compute shader for one view or shadow pass.

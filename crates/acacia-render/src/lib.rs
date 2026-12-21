@@ -78,12 +78,13 @@ pub use driver::{
     RenderBeforeCameras, RenderFrame, RenderGraphExecuteError, RenderOutputDescriptor, RenderOutputPreparers,
     RenderPipelineCallback, RenderPipelineDiagnostics, RenderPipelineHost, RenderPipelineOverrideDiagnostic,
     RenderPipelineOverrideError, RenderPipelineOverridePolicy, clear_render_pipeline_host, drive_render_pipeline,
-    frame_execute_pass_buffer, frame_render_camera_by_address, install_render_pipeline, install_render_pipeline_host,
-    output_render_extent, render_pipeline_system,
+    frame_render_camera_by_address, install_render_pipeline, install_render_pipeline_host, output_render_extent,
+    render_pipeline_system,
 };
 pub use error::RenderGraphError;
 pub use feature::{
-    AcaciaRenderFeature, PipelineSlot, PipelineWarmupError, RenderPassEvent, RenderingPath, RenderingPaths,
+    AcaciaRenderFeature, NativeRenderFeature, PipelineSlot, PipelineWarmupError, RenderPassEvent, RenderingPath,
+    RenderingPaths,
 };
 pub use filters::{
     BlurAxis, BlurBorderMode, ColorMatrixAlphaMode, ColorMatrixSpec, FilterGpu, FilterGpuCell, FilterGpuError,
@@ -119,9 +120,8 @@ pub use render_graph::{
 pub use resource::{ResourceSizing, VirtualResourceDesc, VirtualResourceId};
 pub use screen::ScreenSize;
 pub use script_feature::{
-    AcaciaRenderCamera, AcaciaRenderFeatureScript, AcaciaRenderPasses, AcaciaRenderTarget, BlitPass, BlurPass,
-    ClearTargetPass, DrawMaterialPass, ScriptFeatureCallback, ScriptFeatureHost, ScriptFeaturePassBuffers,
-    ScriptFeatureSubmissionError, ScriptMaterialPassDrawer, ScriptPassBuffer, ScriptPassError,
+    AcaciaRenderCamera, RegisteredScriptFeatures, ScriptFeatureCallback, ScriptFeatureHost,
+    ScriptFeatureSubmissionError, install_script_feature_host, register_host_render_feature, register_render_feature,
 };
 pub use settings::{AcaciaRenderPipelineAsset, AcaciaRenderQualityLevel};
 pub use sort_layers::{SortLayerSettings, SortLayers, UnknownSortLayer};

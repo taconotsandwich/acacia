@@ -1,7 +1,5 @@
-use acacia_ecs::World;
-
 use super::*;
-use crate::{AcaciaRenderFeature, RenderingPaths, engine::RhiRenderGraph};
+use crate::{AcaciaRenderFeature, RenderingPaths};
 
 struct ClusterFeature {
     id: &'static str,
@@ -23,6 +21,10 @@ impl AcaciaRenderFeature for ClusterFeature {
         self.paths
     }
 
+    fn add_passes(&self, _graph: &mut crate::RenderGraph, _ctx: &crate::RenderGraphContext<'_>) {}
+}
+
+impl crate::engine::NativeRenderFeature for ClusterFeature {
     fn required_by(&self) -> RenderingPaths {
         self.required
     }
@@ -30,8 +32,6 @@ impl AcaciaRenderFeature for ClusterFeature {
     fn clusters_lights(&self) -> bool {
         self.clusters
     }
-
-    fn build(&self, _graph: &mut RhiRenderGraph, _world: &World) {}
 }
 
 fn empty_3d_config() -> AcaciaRendererConfig {

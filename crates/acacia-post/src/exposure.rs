@@ -27,7 +27,7 @@ use acacia_gpu::{GpuDevice, GpuError};
 use acacia_render::RenderPassEvent;
 use acacia_render::camera::{CurrentRenderCamera, CurrentRenderCameraOutput, ExposureMode};
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
-use acacia_render::{CurrentViewHistory, ViewHistoryStore, ViewKey, engine::RhiRenderGraph};
+use acacia_render::{CurrentViewHistory, ViewHistoryStore, ViewKey};
 use acacia_render3d::{Camera3D, ExposureMetering, adapt_automatic_exposure, camera_3d_exposure_mode};
 use acacia_rhi::{BufferUsages, SubmissionId};
 use glam::{UVec2, Vec2};
@@ -263,101 +263,105 @@ impl AcaciaRenderFeature for AcaciaExposureMeterFeature {
         "Measures the luminance each camera view sees, for automatic exposure"
     }
 
-    fn requires(&self) -> Vec<PipelineSlot> {
-        vec![PipelineSlot::Color("hdr".into())]
-    }
-
-    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
-        if !graph.has_resource(graph.scene_color()) {
-            return;
-        }
-        let Some(metering) = automatic_metering(world) else {
-            return;
-        };
-        let Some(history) = world.get_resource::<CurrentViewHistory>() else {
-            return;
-        };
-        let meter = history.state().get_or_default::<LuminanceMeter>();
-        let convergence = history.state().get_or_default::<acacia_render::RenderConvergence>();
-        convergence.request_frames(u32::from(exposure_needs_frames(world, &history, &meter)));
-        let Some(pipeline) = world
-            .get_resource::<ExposureMeterPipeline>()
-            .map(|pipeline| pipeline.clone())
-        else {
-            return;
-        };
-        let Some(gpu) = world.get_resource::<GpuDevice>().map(|gpu| GpuDevice::clone(&gpu)) else {
-            return;
-        };
-        let pre_exposure = world
-            .get_resource::<CurrentRenderCameraOutput>()
-            .map_or(1.0, |output| output.pre_exposure);
-        let (slot, histogram) = match meter.reserve(&gpu, pre_exposure) {
-            Ok(Some(slot)) => slot,
-            Ok(None) => return,
-            Err(error) => {
-                tracing::warn!("exposure: luminance readback buffers failed: {error}");
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            if !graph.has_resource(graph.scene_color()) {
                 return;
             }
-        };
-        let grid = luminance_grid(graph.viewport_width(), graph.viewport_height());
-        let params = ExposureHistogramParamsGpu {
-            grid: UVec2::new(grid.0, grid.1),
-            min_log2: LUMINANCE_HISTOGRAM_MIN_LOG2,
-            log2_range: LUMINANCE_HISTOGRAM_MAX_LOG2 - LUMINANCE_HISTOGRAM_MIN_LOG2,
-            metering: acacia_render3d::engine::exposure_metering_index(metering),
-        };
+            let Some(metering) = automatic_metering(world) else {
+                return;
+            };
+            let Some(history) = world.get_resource::<CurrentViewHistory>() else {
+                return;
+            };
+            let meter = history.state().get_or_default::<LuminanceMeter>();
+            let convergence = history.state().get_or_default::<acacia_render::RenderConvergence>();
+            convergence.request_frames(u32::from(exposure_needs_frames(world, &history, &meter)));
+            let Some(pipeline) = world
+                .get_resource::<ExposureMeterPipeline>()
+                .map(|pipeline| pipeline.clone())
+            else {
+                return;
+            };
+            let Some(gpu) = world.get_resource::<GpuDevice>().map(|gpu| GpuDevice::clone(&gpu)) else {
+                return;
+            };
+            let pre_exposure = world
+                .get_resource::<CurrentRenderCameraOutput>()
+                .map_or(1.0, |output| output.pre_exposure);
+            let (slot, histogram) = match meter.reserve(&gpu, pre_exposure) {
+                Ok(Some(slot)) => slot,
+                Ok(None) => return,
+                Err(error) => {
+                    tracing::warn!("exposure: luminance readback buffers failed: {error}");
+                    return;
+                }
+            };
+            let grid = luminance_grid(graph.viewport_width(), graph.viewport_height());
+            let params = ExposureHistogramParamsGpu {
+                grid: UVec2::new(grid.0, grid.1),
+                min_log2: LUMINANCE_HISTOGRAM_MIN_LOG2,
+                log2_range: LUMINANCE_HISTOGRAM_MAX_LOG2 - LUMINANCE_HISTOGRAM_MIN_LOG2,
+                metering: acacia_render3d::engine::exposure_metering_index(metering),
+            };
 
-        graph.add_compute_pass("exposure_histogram", |builder| {
-            let input = builder.read_scene_color();
-            // The histogram leaves the graph for the CPU.
-            builder.keep();
-            builder.set_compute_execute(move |context, resources| {
-                let Some(hdr) = resources
-                    .allocations
-                    .texture_handle(input)
-                    .and_then(|handle| resources.textures.view(handle).ok())
-                else {
-                    tracing::warn!("exposure: scene colour texture missing");
-                    return;
-                };
-                let Ok(params_buffer) = resources.gpu.create_buffer_init(&BufferInitDescriptor {
-                    label: Some("exposure_histogram_params"),
-                    contents: &params.encode(),
-                    usage: BufferUsages::UNIFORM,
-                }) else {
-                    tracing::warn!("exposure: parameter buffer creation failed");
-                    return;
-                };
-                let Ok(bind_group) = resources.gpu.create_bind_group(&BindGroupDescriptor {
-                    label: Some("exposure_histogram"),
-                    layout: &pipeline.0.layout,
-                    entries: &[
-                        BindGroupEntry {
-                            binding: 0,
-                            resource: params_buffer.as_entire_binding(),
-                        },
-                        BindGroupEntry {
-                            binding: 1,
-                            resource: BindingResource::TextureView(hdr),
-                        },
-                        BindGroupEntry {
-                            binding: 2,
-                            resource: histogram.as_entire_binding(),
-                        },
-                    ],
-                }) else {
-                    tracing::warn!("exposure: bind group creation failed");
-                    return;
-                };
-                context.write_buffer(&histogram, 0, &[0; HISTOGRAM_BYTES as usize]);
-                let pass = context.pass();
-                pass.set_pipeline(&pipeline.0.pipeline);
-                pass.set_bind_group(0, &bind_group, &[]);
-                pass.dispatch_workgroups(grid.0.div_ceil(WORKGROUP_SIZE), grid.1.div_ceil(WORKGROUP_SIZE), 1);
-                meter.measured(slot);
+            graph.add_compute_pass("exposure_histogram", |builder| {
+                let input = builder.read_scene_color();
+                // The histogram leaves the graph for the CPU.
+                builder.keep();
+                builder.set_compute_execute(move |context, resources| {
+                    let Some(hdr) = resources
+                        .allocations
+                        .texture_handle(input)
+                        .and_then(|handle| resources.textures.view(handle).ok())
+                    else {
+                        tracing::warn!("exposure: scene colour texture missing");
+                        return;
+                    };
+                    let Ok(params_buffer) = resources.gpu.create_buffer_init(&BufferInitDescriptor {
+                        label: Some("exposure_histogram_params"),
+                        contents: &params.encode(),
+                        usage: BufferUsages::UNIFORM,
+                    }) else {
+                        tracing::warn!("exposure: parameter buffer creation failed");
+                        return;
+                    };
+                    let Ok(bind_group) = resources.gpu.create_bind_group(&BindGroupDescriptor {
+                        label: Some("exposure_histogram"),
+                        layout: &pipeline.0.layout,
+                        entries: &[
+                            BindGroupEntry {
+                                binding: 0,
+                                resource: params_buffer.as_entire_binding(),
+                            },
+                            BindGroupEntry {
+                                binding: 1,
+                                resource: BindingResource::TextureView(hdr),
+                            },
+                            BindGroupEntry {
+                                binding: 2,
+                                resource: histogram.as_entire_binding(),
+                            },
+                        ],
+                    }) else {
+                        tracing::warn!("exposure: bind group creation failed");
+                        return;
+                    };
+                    context.write_buffer(&histogram, 0, &[0; HISTOGRAM_BYTES as usize]);
+                    let pass = context.pass();
+                    pass.set_pipeline(&pipeline.0.pipeline);
+                    pass.set_bind_group(0, &bind_group, &[]);
+                    pass.dispatch_workgroups(grid.0.div_ceil(WORKGROUP_SIZE), grid.1.div_ceil(WORKGROUP_SIZE), 1);
+                    meter.measured(slot);
+                });
             });
         });
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for AcaciaExposureMeterFeature {
+    fn requires(&self) -> Vec<PipelineSlot> {
+        vec![PipelineSlot::Color("hdr".into())]
     }
 }
 

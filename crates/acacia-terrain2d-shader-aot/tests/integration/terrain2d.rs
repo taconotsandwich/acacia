@@ -159,10 +159,14 @@ fn draw(app: &mut App, gpu: &GpuDevice, color: GpuTextureId, normal: GpuTextureI
     graph.import_texture(FRAME_TARGET_GRAPH_OUTPUT, color);
     graph.import_texture(SPRITE_NORMAL_TARGET, normal);
     if app.world.get_resource::<LightActive2D>().is_some() {
-        AcaciaSpritesFeature::with_target("sprite_color").build(&mut graph, &app.world);
-        AcaciaLightRenderFeature2D::default().build(&mut graph, &app.world);
+        acacia_render::engine::run_feature_passes(
+            &AcaciaSpritesFeature::with_target("sprite_color"),
+            &mut graph,
+            &app.world,
+        );
+        acacia_render::engine::run_feature_passes(&AcaciaLightRenderFeature2D::default(), &mut graph, &app.world);
     } else {
-        AcaciaSpritesFeature::default().build(&mut graph, &app.world);
+        acacia_render::engine::run_feature_passes(&AcaciaSpritesFeature::default(), &mut graph, &app.world);
     }
     graph.set_output(FRAME_TARGET_GRAPH_OUTPUT);
     let mut textures = app.world.remove_resource::<TextureStore>().unwrap();

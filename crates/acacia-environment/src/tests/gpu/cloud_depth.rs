@@ -241,11 +241,14 @@ impl Fixture {
                 context.pass().draw(0..3, 0..1);
             });
         });
-        AcaciaSkyFeature {
-            clouds_quality: quality,
-            ..Default::default()
-        }
-        .build(&mut graph, &self.app.world);
+        acacia_render::engine::run_feature_passes(
+            &AcaciaSkyFeature {
+                clouds_quality: quality,
+                ..Default::default()
+            },
+            &mut graph,
+            &self.app.world,
+        );
         graph.set_output("hdr");
         graph.keep_texture("hdr");
         graph.keep_texture("cloud_transport");

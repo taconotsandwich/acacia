@@ -32,8 +32,10 @@ impl AcaciaRenderFeature for PluginFeature {
     fn order(&self) -> i32 {
         -100
     }
-    fn build(&self, _graph: &mut RhiRenderGraph, _world: &World) {}
+    fn add_passes(&self, _graph: &mut acacia_render::RenderGraph, _ctx: &acacia_render::RenderGraphContext<'_>) {}
 }
+
+impl acacia_render::engine::NativeRenderFeature for PluginFeature {}
 
 /// A registry populated by every render package that owns catalog features, so
 /// an authored pipeline can construct exactly the composed set.
@@ -100,7 +102,10 @@ pub(super) fn baseline_combined_pipeline(registry: &RenderFeatureConstructorRegi
     pipeline
 }
 
-pub(super) fn construct(registry: &RenderFeatureConstructorRegistry, id: &str) -> Box<dyn AcaciaRenderFeature> {
+pub(super) fn construct(
+    registry: &RenderFeatureConstructorRegistry,
+    id: &str,
+) -> Box<dyn acacia_render::engine::NativeRenderFeature> {
     registry
         .construct(id, &Table::new(), CameraSourceKind::Camera3D)
         .unwrap_or_else(|err| panic!("baseline feature {id} constructs: {err}"))

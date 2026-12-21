@@ -102,6 +102,22 @@ impl acacia_render::AcaciaRenderFeature for FailedRenderFeature {
     fn name(&self) -> &str {
         "Failed render fixture"
     }
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, _world| {
+            graph.add_pass("failed_frame_fixture", |b| {
+                b.write_color(
+                    acacia_render::FRAME_TARGET_GRAPH_OUTPUT,
+                    acacia_rhi::TextureFormat::Rgba8UnormSrgb,
+                );
+            });
+            graph.add_pass("unused_fixture_pass", |b| {
+                b.write_color("unused_fixture_output", acacia_rhi::TextureFormat::Rgba8UnormSrgb);
+            });
+        });
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for FailedRenderFeature {
     fn requires(&self) -> Vec<acacia_render::PipelineSlot> {
         if self.graph_failure {
             Vec::new()
@@ -113,17 +129,6 @@ impl acacia_render::AcaciaRenderFeature for FailedRenderFeature {
         vec![acacia_render::PipelineSlot::Color(
             acacia_render::FRAME_TARGET_GRAPH_OUTPUT.into(),
         )]
-    }
-    fn build(&self, graph: &mut acacia_render::engine::RhiRenderGraph, _world: &acacia_ecs::World) {
-        graph.add_pass("failed_frame_fixture", |b| {
-            b.write_color(
-                acacia_render::FRAME_TARGET_GRAPH_OUTPUT,
-                acacia_rhi::TextureFormat::Rgba8UnormSrgb,
-            );
-        });
-        graph.add_pass("unused_fixture_pass", |b| {
-            b.write_color("unused_fixture_output", acacia_rhi::TextureFormat::Rgba8UnormSrgb);
-        });
     }
 }
 

@@ -121,6 +121,31 @@ impl AcaciaRenderFeature for SeedSsrInputsFeature {
         "Seed SSR Inputs"
     }
 
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            let depth_attempt = SsrTemporalState::producer_attempt(world, graph, SsrProducer::DepthCopy);
+            let gbuffer_attempt = SsrTemporalState::producer_attempt(world, graph, SsrProducer::GBuffer);
+            let light_attempt = SsrTemporalState::producer_attempt(world, graph, SsrProducer::DeferredLighting);
+            graph.add_compute_pass("seed_ssr_producers", move |b| {
+                b.set_side_effect();
+                b.write_color("depth_linear", TextureFormat::R32Float);
+                b.set_compute_execute(move |_ctx, _res| {
+                    if let Some(attempt) = &depth_attempt {
+                        attempt.producer_encoded(SsrProducer::DepthCopy);
+                    }
+                    if let Some(attempt) = &gbuffer_attempt {
+                        attempt.producer_encoded(SsrProducer::GBuffer);
+                    }
+                    if let Some(attempt) = &light_attempt {
+                        attempt.producer_encoded(SsrProducer::DeferredLighting);
+                    }
+                });
+            });
+        });
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for SeedSsrInputsFeature {
     fn produces(&self) -> Vec<PipelineSlot> {
         vec![
             PipelineSlot::Color("depth_linear".into()),
@@ -128,27 +153,6 @@ impl AcaciaRenderFeature for SeedSsrInputsFeature {
             PipelineSlot::Color("metallic_roughness".into()),
             PipelineSlot::Color("hdr".into()),
         ]
-    }
-
-    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
-        let depth_attempt = SsrTemporalState::producer_attempt(world, graph, SsrProducer::DepthCopy);
-        let gbuffer_attempt = SsrTemporalState::producer_attempt(world, graph, SsrProducer::GBuffer);
-        let light_attempt = SsrTemporalState::producer_attempt(world, graph, SsrProducer::DeferredLighting);
-        graph.add_compute_pass("seed_ssr_producers", move |b| {
-            b.set_side_effect();
-            b.write_color("depth_linear", TextureFormat::R32Float);
-            b.set_compute_execute(move |_ctx, _res| {
-                if let Some(attempt) = &depth_attempt {
-                    attempt.producer_encoded(SsrProducer::DepthCopy);
-                }
-                if let Some(attempt) = &gbuffer_attempt {
-                    attempt.producer_encoded(SsrProducer::GBuffer);
-                }
-                if let Some(attempt) = &light_attempt {
-                    attempt.producer_encoded(SsrProducer::DeferredLighting);
-                }
-            });
-        });
     }
 }
 

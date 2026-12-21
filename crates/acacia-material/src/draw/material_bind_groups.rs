@@ -100,6 +100,10 @@ impl MaterialBindGroupStore {
         }
     }
 
+    pub(crate) fn get_cached(&self, id: MaterialId) -> Option<GpuBindGroupId> {
+        self.entries.get(&id).map(|entry| entry.bind_group)
+    }
+
     pub(crate) fn begin_frame(&mut self) {
         self.frame = self.frame.wrapping_add(1);
     }

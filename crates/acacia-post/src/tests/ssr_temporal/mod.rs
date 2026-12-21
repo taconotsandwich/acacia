@@ -64,7 +64,7 @@ fn ssr_passes(world: &World) -> Vec<String> {
         b.write_color("normal", TextureFormat::Rgba16Float);
         b.write_color("metallic_roughness", TextureFormat::Rg8Unorm);
     });
-    crate::AcaciaSsrFeature::new().build(&mut graph, world);
+    acacia_render::engine::run_feature_passes(&crate::AcaciaSsrFeature::new(), &mut graph, world);
     pass_names(&graph)[3..].iter().map(|&name| name.to_owned()).collect()
 }
 

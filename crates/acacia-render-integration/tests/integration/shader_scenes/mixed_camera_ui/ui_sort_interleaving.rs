@@ -231,7 +231,7 @@ fn tilemap_sprite_world_canvas_and_text_renderer_interleave_by_project_sort_laye
         acacia_ui_paint::ui_gpu_upload_system(&mut app.world);
         let mut graph = RhiRenderGraph::new(SIZE, SIZE);
         graph.import_texture(FRAME_TARGET_GRAPH_OUTPUT, output);
-        AcaciaSpritesFeature::default().build(&mut graph, &app.world);
+        acacia_render::engine::run_feature_passes(&AcaciaSpritesFeature::default(), &mut graph, &app.world);
         graph.set_output(FRAME_TARGET_GRAPH_OUTPUT);
         let mut textures = app.world.remove_resource::<TextureStore>().unwrap();
         graph

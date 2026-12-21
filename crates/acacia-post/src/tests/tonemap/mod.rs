@@ -63,7 +63,7 @@ fn passes_that_run(graph: &mut RhiRenderGraph) -> Vec<String> {
 #[test]
 fn the_tone_map_reads_the_scene_color_an_earlier_pass_published() {
     let mut graph = scene_through_a_lens();
-    AcaciaTonemapFeature::new().build(&mut graph, &World::new());
+    acacia_render::engine::run_feature_passes(&AcaciaTonemapFeature::new(), &mut graph, &World::new());
 
     let passes = passes_that_run(&mut graph);
 
@@ -74,9 +74,9 @@ fn the_tone_map_reads_the_scene_color_an_earlier_pass_published() {
 fn bloom_and_grading_carry_the_published_scene_color_to_the_tone_map() {
     let mut graph = scene_through_a_lens();
     let world = World::new();
-    crate::AcaciaBloomFeature::new().build(&mut graph, &world);
-    crate::AcaciaColorGradingFeature::new().build(&mut graph, &world);
-    AcaciaTonemapFeature::new().build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&crate::AcaciaBloomFeature::new(), &mut graph, &world);
+    acacia_render::engine::run_feature_passes(&crate::AcaciaColorGradingFeature::new(), &mut graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaTonemapFeature::new(), &mut graph, &world);
     assert_eq!(graph.scene_color(), "color_graded_hdr");
 
     let passes = passes_that_run(&mut graph);

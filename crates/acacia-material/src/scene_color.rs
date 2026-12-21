@@ -27,7 +27,6 @@ use acacia_ecs::{Resource, World};
 use acacia_gpu::GpuDevice;
 use acacia_render::FrameTarget;
 use acacia_render::RenderPassEvent;
-use acacia_render::engine::RhiRenderGraph;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPath};
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
 
@@ -379,6 +378,69 @@ impl AcaciaRenderFeature for AcaciaSceneColorCopyFeature {
         "Snapshots the opaque hdr result into a mip pyramid for transmissive refraction"
     }
 
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            graph.add_compute_pass("scene_color_copy", |b| {
+                let scene = b.read_scene_color();
+                b.write_buffer(SCENE_COLOR_READY, acacia_rhi::BufferUsages::STORAGE, 4);
+                b.set_compute_execute_with_world(move |ctx, world, res| {
+                    let Some(draw_lists) = world.get_resource::<DrawLists>() else {
+                        return;
+                    };
+                    if draw_lists.transmissive.is_empty() {
+                        return;
+                    }
+                    let Some(target) = world.get_resource::<SceneColorTarget>() else {
+                        tracing::warn!("scene_color_copy: SceneColorTarget missing");
+                        return;
+                    };
+                    let Some(hdr_handle) = res.allocations.texture_handle(scene) else {
+                        tracing::warn!("scene_color_copy: hdr texture handle missing");
+                        return;
+                    };
+                    let Ok(hdr_view) = res.textures.view(hdr_handle) else {
+                        tracing::warn!("scene_color_copy: hdr texture view failed");
+                        return;
+                    };
+                    // The target is sized for the world FrameTarget; a graph
+                    // rendering some other target (custom-sized thumbnail or
+                    // picking pass) skips the snapshot rather than sampling out
+                    // of bounds.
+                    let Ok(hdr_size) = res.textures.size(hdr_handle) else {
+                        tracing::warn!("scene_color_copy: hdr texture size query failed");
+                        return;
+                    };
+                    if hdr_size.width != target.width || hdr_size.height != target.height {
+                        tracing::trace!(
+                            "scene_color_copy: hdr {}x{} != target {}x{}, skipping",
+                            hdr_size.width,
+                            hdr_size.height,
+                            target.width,
+                            target.height,
+                        );
+                        return;
+                    }
+
+                    let device = res.gpu;
+                    let pass = ctx.pass();
+                    if target.record_build(device, pass, hdr_view).is_err() {
+                        tracing::warn!("scene_color_copy: mip-0 bind group creation failed");
+                        return;
+                    }
+                    tracing::trace!(
+                        "scene_color_copy: built {} mips ({}x{})",
+                        target.mip_count,
+                        target.width,
+                        target.height,
+                    );
+                });
+            });
+            acacia_post::build_atmosphere_apply(graph, world);
+        });
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for AcaciaSceneColorCopyFeature {
     fn requires(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color("hdr".into())]
     }
@@ -411,65 +473,6 @@ impl AcaciaRenderFeature for AcaciaSceneColorCopyFeature {
                 ))?;
         SceneColorPipelines::new(&gpu, shaders.library())?;
         Ok(())
-    }
-
-    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
-        graph.add_compute_pass("scene_color_copy", |b| {
-            let scene = b.read_scene_color();
-            b.write_buffer(SCENE_COLOR_READY, acacia_rhi::BufferUsages::STORAGE, 4);
-            b.set_compute_execute_with_world(move |ctx, world, res| {
-                let Some(draw_lists) = world.get_resource::<DrawLists>() else {
-                    return;
-                };
-                if draw_lists.transmissive.is_empty() {
-                    return;
-                }
-                let Some(target) = world.get_resource::<SceneColorTarget>() else {
-                    tracing::warn!("scene_color_copy: SceneColorTarget missing");
-                    return;
-                };
-                let Some(hdr_handle) = res.allocations.texture_handle(scene) else {
-                    tracing::warn!("scene_color_copy: hdr texture handle missing");
-                    return;
-                };
-                let Ok(hdr_view) = res.textures.view(hdr_handle) else {
-                    tracing::warn!("scene_color_copy: hdr texture view failed");
-                    return;
-                };
-                // The target is sized for the world FrameTarget; a graph
-                // rendering some other target (custom-sized thumbnail or
-                // picking pass) skips the snapshot rather than sampling out
-                // of bounds.
-                let Ok(hdr_size) = res.textures.size(hdr_handle) else {
-                    tracing::warn!("scene_color_copy: hdr texture size query failed");
-                    return;
-                };
-                if hdr_size.width != target.width || hdr_size.height != target.height {
-                    tracing::trace!(
-                        "scene_color_copy: hdr {}x{} != target {}x{}, skipping",
-                        hdr_size.width,
-                        hdr_size.height,
-                        target.width,
-                        target.height,
-                    );
-                    return;
-                }
-
-                let device = res.gpu;
-                let pass = ctx.pass();
-                if target.record_build(device, pass, hdr_view).is_err() {
-                    tracing::warn!("scene_color_copy: mip-0 bind group creation failed");
-                    return;
-                }
-                tracing::trace!(
-                    "scene_color_copy: built {} mips ({}x{})",
-                    target.mip_count,
-                    target.width,
-                    target.height,
-                );
-            });
-        });
-        acacia_post::build_atmosphere_apply(graph, world);
     }
 }
 

@@ -5,6 +5,7 @@ use glam::{Mat4, Quat};
 
 use super::*;
 use crate::debug::compiled_pass_names;
+use crate::graph::RhiRenderGraph;
 
 fn style() -> OutlineStyle {
     OutlineStyle {
@@ -85,7 +86,7 @@ fn outline_draws_after_the_frame_it_rings() {
         }],
     );
     let mut graph = scene_graph();
-    AcaciaSelectionOutlineFeature.build(&mut graph, &world);
+    crate::engine::run_feature_passes(&AcaciaSelectionOutlineFeature, &mut graph, &world);
     graph.set_output(FRAME_TARGET_GRAPH_OUTPUT);
 
     let compiled = graph.compile().expect("the outline graph should compile");
@@ -99,7 +100,7 @@ fn outline_draws_after_the_frame_it_rings() {
 fn nothing_to_outline_adds_no_pass() {
     let world = world(RenderViewSpace::World3D, Vec::new());
     let mut graph = scene_graph();
-    AcaciaSelectionOutlineFeature.build(&mut graph, &world);
+    crate::engine::run_feature_passes(&AcaciaSelectionOutlineFeature, &mut graph, &world);
     graph.set_output(FRAME_TARGET_GRAPH_OUTPUT);
 
     let compiled = graph.compile().expect("the graph should compile");

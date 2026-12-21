@@ -1,12 +1,10 @@
 use acacia_binary::Table;
 use acacia_core::AssetId;
-use acacia_ecs::World;
 use acacia_loader::BakedRenderer;
 use acacia_rhi::{Fact, GraphicsFeatures, GraphicsLimits};
 
 use super::*;
 use crate::config::RenderFeatureDescriptor;
-use crate::graph::RhiRenderGraph;
 use crate::{AcaciaRenderFeature, AcaciaRenderFeatureConfig, RenderingPaths};
 
 /// A feature that draws only where the device has `needs`, and that the
@@ -24,7 +22,10 @@ impl AcaciaRenderFeature for Needs {
     fn name(&self) -> &str {
         self.id
     }
-    fn build(&self, _graph: &mut RhiRenderGraph, _world: &World) {}
+    fn add_passes(&self, _graph: &mut crate::RenderGraph, _ctx: &crate::RenderGraphContext<'_>) {}
+}
+
+impl crate::engine::NativeRenderFeature for Needs {
     fn supported_on(&self, capabilities: &GraphicsCapabilities) -> bool {
         capabilities.features.contains(self.needs)
     }

@@ -138,16 +138,20 @@ impl AcaciaRenderFeature for AcaciaWorldSpritesFeature {
         "Draws the sprites a 3D camera sees among its meshes"
     }
 
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            AcaciaSpritesFeature::world_sprites_inner().build_layer(graph, world);
+        });
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for AcaciaWorldSpritesFeature {
     fn produces(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color("hdr".into())]
     }
 
     fn draws_in_output(&self, world: &World) -> bool {
         render_2d_view(world).is_some_and(|view| Render2DLayer::World3D.draws(&view))
-    }
-
-    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
-        AcaciaSpritesFeature::world_sprites_inner().build_layer(graph, world);
     }
 }
 
@@ -289,6 +293,14 @@ impl AcaciaRenderFeature for AcaciaSpritesFeature {
         "Draws the 2D scene in sort order: sprites and package draws such as tilemaps"
     }
 
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            self.build_layer(graph, world);
+        });
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for AcaciaSpritesFeature {
     fn produces(&self) -> Vec<PipelineSlot> {
         let target = PipelineSlot::Color(self.target.to_string());
         let outputs = vec![target, PipelineSlot::Color(SPRITE_NORMAL_TARGET.to_string())];
@@ -302,10 +314,6 @@ impl AcaciaRenderFeature for AcaciaSpritesFeature {
 
     fn draws_in_output(&self, world: &World) -> bool {
         self.layer == Render2DLayer::All || render_2d_view(world).is_some_and(|view| self.layer.draws(&view))
-    }
-
-    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
-        self.build_layer(graph, world);
     }
 }
 
@@ -336,7 +344,7 @@ impl AcaciaSpritesFeature {
         let forward_lit = self.layer == Render2DLayer::World3D && light2d_active(world);
         #[cfg(feature = "lighting-2d")]
         if lit || forward_lit {
-            acacia_light2d::AcaciaShadowRenderFeature2D.build(graph, world);
+            acacia_render::engine::run_feature_passes(&acacia_light2d::AcaciaShadowRenderFeature2D, graph, world);
         }
         let space = if lit {
             SpriteTargetSpace::Linear

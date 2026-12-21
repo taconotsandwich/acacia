@@ -186,14 +186,18 @@ impl crate::feature::AcaciaRenderFeature for JitterFeature {
         "Jitter"
     }
 
-    fn build(&self, graph: &mut RhiRenderGraph, _world: &World) {
-        graph.add_pass("resolve", |_| {});
+    fn add_passes(&self, graph: &mut crate::RenderGraph, ctx: &crate::RenderGraphContext<'_>) {
+        let _ = crate::engine::with_rhi_and_world(graph, ctx, |graph, _world| {
+            graph.add_pass("resolve", |_| {});
+        });
     }
 
     fn jitter(&self) -> bool {
         true
     }
+}
 
+impl crate::engine::NativeRenderFeature for JitterFeature {
     fn draws_in_output(&self, world: &World) -> bool {
         world
             .get_resource::<CurrentRenderView>()
@@ -302,14 +306,18 @@ impl crate::feature::AcaciaRenderFeature for MotionFeature {
         "Motion"
     }
 
-    fn build(&self, graph: &mut RhiRenderGraph, _world: &World) {
-        graph.add_pass("blur", |_| {});
+    fn add_passes(&self, graph: &mut crate::RenderGraph, ctx: &crate::RenderGraphContext<'_>) {
+        let _ = crate::engine::with_rhi_and_world(graph, ctx, |graph, _world| {
+            graph.add_pass("blur", |_| {});
+        });
     }
 
     fn reads_motion(&self) -> bool {
         true
     }
 }
+
+impl crate::engine::NativeRenderFeature for MotionFeature {}
 
 /// Whether each output was prepared to write motion, in order.
 #[derive(Default)]

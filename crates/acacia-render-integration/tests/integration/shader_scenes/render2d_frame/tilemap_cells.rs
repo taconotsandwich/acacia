@@ -241,7 +241,7 @@ impl Scene {
         self.app.run_frame(FrameExecution::RenderOnly);
         let mut graph = RhiRenderGraph::new(SIZE, SIZE);
         graph.import_texture(FRAME_TARGET_GRAPH_OUTPUT, self.output);
-        AcaciaSpritesFeature::default().build(&mut graph, &self.app.world);
+        acacia_render::engine::run_feature_passes(&AcaciaSpritesFeature::default(), &mut graph, &self.app.world);
         graph.set_output(FRAME_TARGET_GRAPH_OUTPUT);
         let mut textures = self.app.world.remove_resource::<TextureStore>().unwrap();
         graph

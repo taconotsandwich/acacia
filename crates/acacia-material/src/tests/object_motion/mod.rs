@@ -3,6 +3,7 @@ use acacia_post::{AcaciaCompositeFeature, AcaciaTonemapFeature};
 use acacia_render::EnvironmentEffects;
 use acacia_render::camera::CameraClearMode;
 use acacia_render::debug::compiled_pass_names;
+use acacia_render::engine::{NativeRenderFeature, RhiRenderGraph};
 use acacia_rhi::TextureFormat;
 
 use super::*;
@@ -29,20 +30,20 @@ fn world_with_motion(motion_vectors: bool) -> World {
 /// and the passes to the swapchain, as compiled.
 fn deferred_pass_names(world: &World) -> Vec<String> {
     let mut graph = RhiRenderGraph::new(64, 64);
-    AcaciaGBufferFeature.build(&mut graph, world);
-    AcaciaDeferredLightingFeature.build(&mut graph, world);
-    AcaciaOpaqueFeature.build(&mut graph, world);
-    AcaciaForwardOpaquePbrFeature.build(&mut graph, world);
-    AcaciaObjectMotionFeature.build(&mut graph, world);
+    acacia_render::engine::run_feature_passes(&AcaciaGBufferFeature, &mut graph, world);
+    acacia_render::engine::run_feature_passes(&AcaciaDeferredLightingFeature, &mut graph, world);
+    acacia_render::engine::run_feature_passes(&AcaciaOpaqueFeature, &mut graph, world);
+    acacia_render::engine::run_feature_passes(&AcaciaForwardOpaquePbrFeature, &mut graph, world);
+    acacia_render::engine::run_feature_passes(&AcaciaObjectMotionFeature, &mut graph, world);
     if graph.has_resource(MOTION) {
         graph.add_pass("motion_probe", |b| {
             b.read(MOTION);
             b.write_color("hdr", TextureFormat::Rgba16Float);
         });
     }
-    AcaciaTonemapFeature::new().build(&mut graph, world);
+    acacia_render::engine::run_feature_passes(&AcaciaTonemapFeature::new(), &mut graph, world);
     graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
-    AcaciaCompositeFeature.build(&mut graph, world);
+    acacia_render::engine::run_feature_passes(&AcaciaCompositeFeature, &mut graph, world);
     graph.set_output("swapchain");
     let compiled = graph.compile().expect("graph should compile");
     compiled_pass_names(&graph, &compiled)
@@ -227,9 +228,9 @@ fn object_motion_pass_reads_opaque_compaction_when_present() {
     world.insert_resource(plan);
 
     let mut graph = RhiRenderGraph::new(64, 64);
-    AcaciaOpaqueCompactionFeature::new().build(&mut graph, &world);
-    AcaciaGBufferFeature.build(&mut graph, &world);
-    AcaciaObjectMotionFeature.build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaOpaqueCompactionFeature::new(), &mut graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaGBufferFeature, &mut graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaObjectMotionFeature, &mut graph, &world);
     graph.add_pass("motion_probe", |b| {
         b.read(MOTION);
         b.write_color("swapchain", TextureFormat::Rgba8Unorm);

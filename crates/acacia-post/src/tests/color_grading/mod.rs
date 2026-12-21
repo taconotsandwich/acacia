@@ -53,7 +53,7 @@ fn color_grading_builds_expected_pass_names() {
     graph.add_pass("lighting", |b| {
         b.write_color("hdr", acacia_rhi::TextureFormat::Rgba16Float);
     });
-    AcaciaColorGradingFeature::new().build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaColorGradingFeature::new(), &mut graph, &world);
 
     let names = acacia_render::debug::pass_names(&graph);
     assert!(names.contains(&"color_grading"));
@@ -68,7 +68,7 @@ fn color_grading_passes_survive_when_hdr_is_consumed() {
     graph.add_pass("lighting", |b| {
         b.write_color("hdr", acacia_rhi::TextureFormat::Rgba16Float);
     });
-    AcaciaColorGradingFeature::new().build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaColorGradingFeature::new(), &mut graph, &world);
     graph.add_pass("tonemap", |b| {
         b.read("color_graded_hdr");
         b.write_color("ldr", acacia_rhi::TextureFormat::Rgba8UnormSrgb);

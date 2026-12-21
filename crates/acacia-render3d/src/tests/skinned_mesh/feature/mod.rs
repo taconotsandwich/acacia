@@ -20,7 +20,7 @@ fn feature_metadata_is_stable() {
 fn no_pending_deformation_adds_no_pass() {
     let world = World::new();
     let mut graph = RhiRenderGraph::new(1, 1);
-    AcaciaSkinnedMeshDeformFeature.build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaSkinnedMeshDeformFeature, &mut graph, &world);
     assert_eq!(graph.pass_count(), 0);
 }
 

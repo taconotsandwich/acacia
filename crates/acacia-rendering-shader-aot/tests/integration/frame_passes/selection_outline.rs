@@ -126,7 +126,7 @@ fn render_outline(kind: OutlineKind, style: OutlineStyle, format: TextureFormat)
 
     let mut graph = RhiRenderGraph::new(SIZE, SIZE);
     graph.import_texture(FRAME_TARGET_GRAPH_OUTPUT, target);
-    AcaciaSelectionOutlineFeature.build(&mut graph, &app.world);
+    acacia_render::engine::run_feature_passes(&AcaciaSelectionOutlineFeature, &mut graph, &app.world);
     graph.set_output(FRAME_TARGET_GRAPH_OUTPUT);
 
     let mut buffers = BufferStore::new();

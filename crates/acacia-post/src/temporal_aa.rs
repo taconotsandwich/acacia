@@ -31,6 +31,7 @@ use acacia_ecs::World;
 use acacia_gpu::{GpuDevice, GpuError, GpuTextureId, api::ShaderArtifactPackage};
 use acacia_render::RenderPassEvent;
 use acacia_render::camera::{CurrentRenderCameraOutput, CurrentRenderView};
+use acacia_render::engine::NativeRenderFeature;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPath};
 use acacia_render::motion::MOTION;
 use acacia_render::reactive::REACTIVE;
@@ -229,6 +230,122 @@ impl AcaciaRenderFeature for AcaciaTemporalAntiAliasingFeature {
         TEMPORAL_ANTI_ALIASING
     }
 
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::PostProcessing)
+    }
+
+    fn order(&self) -> i32 {
+        0
+    }
+
+    fn name(&self) -> &str {
+        "Temporal Anti-Aliasing"
+    }
+
+    fn description(&self) -> &str {
+        "Resolves the 3D scene colour over frames from a jittered projection"
+    }
+
+    fn jitter(&self) -> bool {
+        true
+    }
+
+    fn reads_motion(&self) -> bool {
+        true
+    }
+
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            let scene = graph.scene_color().to_owned();
+            if !graph.has_resource(&scene) || !graph.has_resource(DEPTH) {
+                return;
+            }
+            let Some(view) = world.get_resource::<CurrentRenderView>().map(|view| *view) else {
+                return;
+            };
+            if !self.draws_in_output(world) {
+                return;
+            }
+            let pre_exposure = world
+                .get_resource::<CurrentRenderCameraOutput>()
+                .map_or(1.0, |output| output.pre_exposure);
+            let history = world
+                .get_resource::<CurrentViewHistory>()
+                .map(|history| history.clone());
+            let previous = history
+                .as_ref()
+                .filter(|history| history.is_valid())
+                .and_then(|history| history.texture(TEMPORAL_HDR));
+            let exposure_ratio = history.as_ref().map_or(1.0, |history| {
+                history
+                    .state()
+                    .get_or_default::<TemporalAaState>()
+                    .exposure_ratio(pre_exposure, previous.is_some())
+            });
+            if let Some(previous) = previous {
+                graph.import_texture(HISTORY, previous);
+            }
+            if let Some(history) = history.as_ref() {
+                let convergence = history.state().get_or_default::<acacia_render::RenderConvergence>();
+                if previous.is_none() || (exposure_ratio - 1.0).abs() > 0.001 {
+                    convergence.invalidate();
+                }
+                let (_, _, width, height) = graph.native_output_rect();
+                let phases = acacia_render::jitter::jitter_phase_count(
+                    (graph.viewport_width(), graph.viewport_height()),
+                    (width, height),
+                );
+                let weight = self.config.current_frame_weight.clamp(0.01, 1.0);
+                let samples = if weight >= 1.0 {
+                    1.0
+                } else {
+                    0.01_f64.ln() / (1.0 - f64::from(weight)).ln()
+                };
+                let frames = (samples * f64::from(phases) / f64::from(acacia_render::jitter::JITTER_PHASES))
+                    .ceil()
+                    .max(f64::from(phases)) as u32;
+                let completed = convergence.stable_frames().saturating_add(1).min(u64::from(u32::MAX)) as u32;
+                convergence.request_frames(frames.saturating_sub(completed));
+            }
+            let params = resolve_params(
+                self.config,
+                &view,
+                exposure_ratio,
+                previous.is_some(),
+                graph.has_resource(MOTION),
+                graph.has_resource(REACTIVE),
+            );
+            let package = crate::shader_package::fixed(world, "temporal_aa").map(Arc::new);
+            let hdr_format = hdr_format(world);
+            add_resolve_pass(graph, hdr_format, params, previous, Arc::clone(&self.pipeline), package);
+            graph.keep_texture(TEMPORAL_HDR);
+        });
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for AcaciaTemporalAntiAliasingFeature {
+    fn requires(&self) -> Vec<PipelineSlot> {
+        vec![PipelineSlot::Color("hdr".into()), PipelineSlot::Depth(DEPTH.into())]
+    }
+
+    fn produces(&self) -> Vec<PipelineSlot> {
+        vec![PipelineSlot::Color(TEMPORAL_HDR.into())]
+    }
+
+    fn warm(&self, world: &World, _path: RenderingPath) -> Result<(), acacia_render::PipelineWarmupError> {
+        if !self.draws_in_output(world) {
+            return Ok(());
+        }
+        let Some(gpu) = world.get_resource::<GpuDevice>() else {
+            return Ok(());
+        };
+        let package = crate::shader_package::fixed(world, "temporal_aa").ok_or(
+            acacia_render::PipelineWarmupError::MissingResource("temporal_resolve: baked shader package is missing"),
+        )?;
+        resolve_pipeline(&self.pipeline, &gpu, &package, hdr_format(world), 1)?;
+        Ok(())
+    }
+
     fn settings_schema(&self) -> SettingSchema {
         SettingSchema::new(
             self.id().to_owned(),
@@ -256,122 +373,10 @@ impl AcaciaRenderFeature for AcaciaTemporalAntiAliasingFeature {
         Ok(())
     }
 
-    fn event(&self) -> Option<RenderPassEvent> {
-        Some(RenderPassEvent::PostProcessing)
-    }
-
-    fn order(&self) -> i32 {
-        0
-    }
-
-    fn name(&self) -> &str {
-        "Temporal Anti-Aliasing"
-    }
-
-    fn description(&self) -> &str {
-        "Resolves the 3D scene colour over frames from a jittered projection"
-    }
-
-    fn requires(&self) -> Vec<PipelineSlot> {
-        vec![PipelineSlot::Color("hdr".into()), PipelineSlot::Depth(DEPTH.into())]
-    }
-
-    fn produces(&self) -> Vec<PipelineSlot> {
-        vec![PipelineSlot::Color(TEMPORAL_HDR.into())]
-    }
-
-    fn jitter(&self) -> bool {
-        true
-    }
-
     fn draws_in_output(&self, world: &World) -> bool {
         world
             .get_resource::<CurrentRenderView>()
             .is_some_and(|view| view.space == acacia_render::camera::RenderViewSpace::World3D)
-    }
-
-    fn reads_motion(&self) -> bool {
-        true
-    }
-
-    fn warm(&self, world: &World, _path: RenderingPath) -> Result<(), acacia_render::PipelineWarmupError> {
-        if !self.draws_in_output(world) {
-            return Ok(());
-        }
-        let Some(gpu) = world.get_resource::<GpuDevice>() else {
-            return Ok(());
-        };
-        let package = crate::shader_package::fixed(world, "temporal_aa").ok_or(
-            acacia_render::PipelineWarmupError::MissingResource("temporal_resolve: baked shader package is missing"),
-        )?;
-        resolve_pipeline(&self.pipeline, &gpu, &package, hdr_format(world), 1)?;
-        Ok(())
-    }
-
-    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
-        let scene = graph.scene_color().to_owned();
-        if !graph.has_resource(&scene) || !graph.has_resource(DEPTH) {
-            return;
-        }
-        let Some(view) = world.get_resource::<CurrentRenderView>().map(|view| *view) else {
-            return;
-        };
-        if !self.draws_in_output(world) {
-            return;
-        }
-        let pre_exposure = world
-            .get_resource::<CurrentRenderCameraOutput>()
-            .map_or(1.0, |output| output.pre_exposure);
-        let history = world
-            .get_resource::<CurrentViewHistory>()
-            .map(|history| history.clone());
-        let previous = history
-            .as_ref()
-            .filter(|history| history.is_valid())
-            .and_then(|history| history.texture(TEMPORAL_HDR));
-        let exposure_ratio = history.as_ref().map_or(1.0, |history| {
-            history
-                .state()
-                .get_or_default::<TemporalAaState>()
-                .exposure_ratio(pre_exposure, previous.is_some())
-        });
-        if let Some(previous) = previous {
-            graph.import_texture(HISTORY, previous);
-        }
-        if let Some(history) = history.as_ref() {
-            let convergence = history.state().get_or_default::<acacia_render::RenderConvergence>();
-            if previous.is_none() || (exposure_ratio - 1.0).abs() > 0.001 {
-                convergence.invalidate();
-            }
-            let (_, _, width, height) = graph.native_output_rect();
-            let phases = acacia_render::jitter::jitter_phase_count(
-                (graph.viewport_width(), graph.viewport_height()),
-                (width, height),
-            );
-            let weight = self.config.current_frame_weight.clamp(0.01, 1.0);
-            let samples = if weight >= 1.0 {
-                1.0
-            } else {
-                0.01_f64.ln() / (1.0 - f64::from(weight)).ln()
-            };
-            let frames = (samples * f64::from(phases) / f64::from(acacia_render::jitter::JITTER_PHASES))
-                .ceil()
-                .max(f64::from(phases)) as u32;
-            let completed = convergence.stable_frames().saturating_add(1).min(u64::from(u32::MAX)) as u32;
-            convergence.request_frames(frames.saturating_sub(completed));
-        }
-        let params = resolve_params(
-            self.config,
-            &view,
-            exposure_ratio,
-            previous.is_some(),
-            graph.has_resource(MOTION),
-            graph.has_resource(REACTIVE),
-        );
-        let package = crate::shader_package::fixed(world, "temporal_aa").map(Arc::new);
-        let hdr_format = hdr_format(world);
-        add_resolve_pass(graph, hdr_format, params, previous, Arc::clone(&self.pipeline), package);
-        graph.keep_texture(TEMPORAL_HDR);
     }
 }
 

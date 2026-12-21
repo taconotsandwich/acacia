@@ -87,6 +87,12 @@ impl RenderGraph {
             .then_some(RenderTextureHandle::new(self.id, id))
     }
 
+    pub(crate) fn buffer_handle(&self, name: &str) -> Option<RenderBufferHandle> {
+        let id = self.rhi.resource_id(name)?;
+        self.is_buffer_resource(id)
+            .then_some(RenderBufferHandle::new(self.id, id))
+    }
+
     /// Declare a transient graph-owned texture.
     pub fn create_texture(&mut self, desc: GraphTextureDesc) -> Result<RenderTextureHandle, RenderGraphError> {
         if desc.name().trim().is_empty() {

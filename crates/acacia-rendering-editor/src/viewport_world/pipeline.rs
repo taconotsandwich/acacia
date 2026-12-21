@@ -17,7 +17,7 @@ impl<'a> EditorViewportPipeline<'a> {
         );
     }
 
-    pub fn add_feature(&mut self, feature: Box<dyn AcaciaRenderFeature>) {
+    pub fn add_feature(&mut self, feature: Box<dyn acacia_render::engine::NativeRenderFeature>) {
         self.pipeline.add_feature(feature);
     }
 }

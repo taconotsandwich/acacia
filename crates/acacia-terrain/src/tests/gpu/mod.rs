@@ -295,7 +295,7 @@ fn terrain_shadow_feature_draws_nonzero_cascade_viewport() {
 
     let mut graph = RhiRenderGraph::new(16, 16);
     graph.import_texture(render_resources::SHADOW_ATLAS, shadow_atlas);
-    AcaciaTerrainShadowFeature.build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaTerrainShadowFeature, &mut graph, &world);
     graph.set_output(render_resources::SHADOW_ATLAS);
 
     let before = gpu.transfer_statistics();

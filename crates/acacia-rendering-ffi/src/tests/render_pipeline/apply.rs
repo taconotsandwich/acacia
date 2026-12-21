@@ -4,7 +4,7 @@ use acacia_ecs::World;
 use acacia_render::config::{RenderFeatureConstructorRegistry, RenderFeatureDescriptor};
 use acacia_render::{
     AcaciaRenderFeature, AcaciaRenderer, AcaciaRendererConfig, CameraRenderers, CameraSourceKind, RenderPassEvent,
-    RenderingPath, RenderingPaths, engine::RhiRenderGraph,
+    RenderingPath, RenderingPaths,
 };
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 
@@ -32,8 +32,10 @@ impl AcaciaRenderFeature for DeferredOnlyFeature {
         RenderingPaths::only(RenderingPath::Deferred)
     }
 
-    fn build(&self, _graph: &mut RhiRenderGraph, _world: &World) {}
+    fn add_passes(&self, _graph: &mut acacia_render::RenderGraph, _ctx: &acacia_render::RenderGraphContext<'_>) {}
 }
+
+impl acacia_render::engine::NativeRenderFeature for DeferredOnlyFeature {}
 
 fn record_3d(_world: &mut World, _config: &AcaciaRendererConfig) {
     APPLIED_3D.fetch_add(1, Ordering::SeqCst);
@@ -73,8 +75,10 @@ impl AcaciaRenderFeature for Camera2DHostFeature {
         Some(RenderPassEvent::Opaques)
     }
 
-    fn build(&self, _graph: &mut RhiRenderGraph, _world: &World) {}
+    fn add_passes(&self, _graph: &mut acacia_render::RenderGraph, _ctx: &acacia_render::RenderGraphContext<'_>) {}
 }
+
+impl acacia_render::engine::NativeRenderFeature for Camera2DHostFeature {}
 
 #[test]
 fn applying_a_renderer_applies_the_settings_of_its_camera_kind_only() {

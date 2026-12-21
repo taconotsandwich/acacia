@@ -18,8 +18,10 @@ impl AcaciaRenderFeature for Jitter {
         true
     }
 
-    fn build(&self, _graph: &mut RhiRenderGraph, _world: &World) {}
+    fn add_passes(&self, _graph: &mut acacia_render::RenderGraph, _ctx: &acacia_render::RenderGraphContext<'_>) {}
 }
+
+impl acacia_render::engine::NativeRenderFeature for Jitter {}
 
 fn motion_at(image: &[u8], scale: f32, point: Vec2, expected: Option<Vec2>) {
     let point = (point * scale).as_uvec2();

@@ -252,81 +252,85 @@ impl AcaciaRenderFeature for Diagnostic {
     fn name(&self) -> &str {
         "Subsurface physical diagnostic"
     }
-    fn build(&self, graph: &mut RhiRenderGraph, _world: &World) {
-        if !graph.has_resource("sss_irradiance") {
-            return;
-        }
-        let source = graph.scene_color().to_owned();
-        *self.source.lock().unwrap() = source.clone();
-        graph.import_texture("subsurface_physical_probe", self.target);
-        let probe = Arc::clone(&self.probe);
-        let size = self.size;
-        graph.add_pass("subsurface_physical_probe", |b| {
-            let ids = [
-                "hdr",
-                "sss_irradiance",
-                "albedo",
-                "normal",
-                &source,
-                "depth",
-                "model",
-                "metallic_roughness",
-            ]
-            .map(|name| b.read(name));
-            b.write_to("subsurface_physical_probe");
-            b.set_side_effect();
-            b.set_execute_with_world(move |context, world, resources| {
-                let views: Vec<_> = ids
-                    .iter()
-                    .enumerate()
-                    .map(|(binding, &id)| {
-                        let handle = resources.allocations.texture_handle(id).unwrap();
-                        resources
-                            .textures
-                            .texture(handle)
-                            .unwrap()
-                            .create_view(&TextureViewDescriptor {
-                                aspect: if binding == 5 {
-                                    TextureAspect::DepthOnly
-                                } else {
-                                    TextureAspect::All
-                                },
-                                ..Default::default()
-                            })
-                    })
-                    .collect();
-                let mut entries: Vec<_> = views
-                    .iter()
-                    .enumerate()
-                    .map(|(binding, view)| BindGroupEntry {
-                        binding: if binding == 7 { 8 } else { binding as u32 },
-                        resource: BindingResource::TextureView(view),
-                    })
-                    .collect();
-                let camera = world.resource::<CameraUniformBuffer>();
-                let buffer = resources.buffers.get(camera.buffer).unwrap();
-                entries.push(BindGroupEntry {
-                    binding: 7,
-                    resource: buffer.as_entire_binding(),
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, _world| {
+            if !graph.has_resource("sss_irradiance") {
+                return;
+            }
+            let source = graph.scene_color().to_owned();
+            *self.source.lock().unwrap() = source.clone();
+            graph.import_texture("subsurface_physical_probe", self.target);
+            let probe = Arc::clone(&self.probe);
+            let size = self.size;
+            graph.add_pass("subsurface_physical_probe", |b| {
+                let ids = [
+                    "hdr",
+                    "sss_irradiance",
+                    "albedo",
+                    "normal",
+                    &source,
+                    "depth",
+                    "model",
+                    "metallic_roughness",
+                ]
+                .map(|name| b.read(name));
+                b.write_to("subsurface_physical_probe");
+                b.set_side_effect();
+                b.set_execute_with_world(move |context, world, resources| {
+                    let views: Vec<_> = ids
+                        .iter()
+                        .enumerate()
+                        .map(|(binding, &id)| {
+                            let handle = resources.allocations.texture_handle(id).unwrap();
+                            resources
+                                .textures
+                                .texture(handle)
+                                .unwrap()
+                                .create_view(&TextureViewDescriptor {
+                                    aspect: if binding == 5 {
+                                        TextureAspect::DepthOnly
+                                    } else {
+                                        TextureAspect::All
+                                    },
+                                    ..Default::default()
+                                })
+                        })
+                        .collect();
+                    let mut entries: Vec<_> = views
+                        .iter()
+                        .enumerate()
+                        .map(|(binding, view)| BindGroupEntry {
+                            binding: if binding == 7 { 8 } else { binding as u32 },
+                            resource: BindingResource::TextureView(view),
+                        })
+                        .collect();
+                    let camera = world.resource::<CameraUniformBuffer>();
+                    let buffer = resources.buffers.get(camera.buffer).unwrap();
+                    entries.push(BindGroupEntry {
+                        binding: 7,
+                        resource: buffer.as_entire_binding(),
+                    });
+                    let group = resources
+                        .gpu
+                        .create_bind_group(&BindGroupDescriptor {
+                            label: Some("subsurface_physical_probe"),
+                            layout: &probe.layout,
+                            entries: &entries,
+                        })
+                        .unwrap();
+                    let pass = context.pass();
+                    pass.set_viewport(0.0, 0.0, (size * RECORDS) as f32, size as f32, 0.0, 1.0);
+                    pass.set_scissor_rect(0, 0, size * RECORDS, size);
+                    pass.set_pipeline(&probe.pipeline);
+                    pass.set_bind_group(0, &group, &[]);
+                    pass.draw(0..3, 0..1);
                 });
-                let group = resources
-                    .gpu
-                    .create_bind_group(&BindGroupDescriptor {
-                        label: Some("subsurface_physical_probe"),
-                        layout: &probe.layout,
-                        entries: &entries,
-                    })
-                    .unwrap();
-                let pass = context.pass();
-                pass.set_viewport(0.0, 0.0, (size * RECORDS) as f32, size as f32, 0.0, 1.0);
-                pass.set_scissor_rect(0, 0, size * RECORDS, size);
-                pass.set_pipeline(&probe.pipeline);
-                pass.set_bind_group(0, &group, &[]);
-                pass.draw(0..3, 0..1);
             });
         });
     }
 }
+
+impl acacia_render::engine::NativeRenderFeature for Diagnostic {}
 
 pub(crate) fn read_normals(gpu: &GpuDevice, normal: &Texture, width: u32, height: u32) -> Vec<[u16; 4]> {
     let registry = crate::shader_scenes::shader_registry(vec![("subsurface-physical-probe", SHADERS)]);

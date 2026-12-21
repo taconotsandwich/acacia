@@ -2,6 +2,7 @@ use super::*;
 use acacia_core::AssetId;
 use acacia_gpu::GpuTextureId;
 use acacia_render::debug::compiled_pass_names;
+use acacia_render::engine::NativeRenderFeature;
 
 #[test]
 fn decal_feature_id_and_name() {
@@ -183,13 +184,13 @@ fn decals_pass_appears_after_gbuffer_and_depth_copy() {
     let mut graph = RhiRenderGraph::new(1920, 1080);
     let world = World::new();
 
-    crate::pbr_features::AcaciaGBufferFeature.build(&mut graph, &world);
-    acacia_post::AcaciaDepthCopyFeature.build(&mut graph, &world);
-    AcaciaDecalFeature::new().build(&mut graph, &world);
-    crate::pbr_features::AcaciaDeferredLightingFeature.build(&mut graph, &world);
-    acacia_post::AcaciaTonemapFeature::new().build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&crate::pbr_features::AcaciaGBufferFeature, &mut graph, &world);
+    acacia_render::engine::run_feature_passes(&acacia_post::AcaciaDepthCopyFeature, &mut graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaDecalFeature::new(), &mut graph, &world);
+    acacia_render::engine::run_feature_passes(&crate::pbr_features::AcaciaDeferredLightingFeature, &mut graph, &world);
+    acacia_render::engine::run_feature_passes(&acacia_post::AcaciaTonemapFeature::new(), &mut graph, &world);
     graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
-    acacia_post::AcaciaCompositeFeature.build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&acacia_post::AcaciaCompositeFeature, &mut graph, &world);
     graph.set_output("swapchain");
 
     let compiled = graph.compile().expect("graph should compile with decals");
@@ -210,14 +211,14 @@ fn graph_compiles_with_decals_pass() {
     let mut graph = RhiRenderGraph::new(1920, 1080);
     let world = World::new();
 
-    crate::pbr_features::AcaciaGBufferFeature.build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&crate::pbr_features::AcaciaGBufferFeature, &mut graph, &world);
 
     graph.add_compute_pass("depth_copy", |b| {
         b.read("emissive");
         b.write_color("depth_linear", acacia_rhi::TextureFormat::R32Float);
     });
 
-    AcaciaDecalFeature::new().build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaDecalFeature::new(), &mut graph, &world);
 
     graph.add_pass("lighting", |b| {
         b.read("albedo");

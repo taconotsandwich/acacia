@@ -31,8 +31,7 @@ pub use output::RenderOutputDescriptor;
 pub use pipeline_frame::{
     AcaciaRenderPipeline, AcaciaRenderPipelineFrame, RenderPipelineCallback, RenderPipelineDiagnostics,
     RenderPipelineHost, RenderPipelineOverrideDiagnostic, RenderPipelineOverrideError, RenderPipelineOverridePolicy,
-    clear_render_pipeline_host, frame_execute_pass_buffer, frame_render_camera_by_address, install_render_pipeline,
-    install_render_pipeline_host,
+    clear_render_pipeline_host, frame_render_camera_by_address, install_render_pipeline, install_render_pipeline_host,
 };
 pub use warmup::warm_output_pipeline;
 
@@ -268,16 +267,13 @@ impl RenderFrame<'_> {
         result
     }
 
-    /// Execute declared script passes natively on this frame's graph with the
-    /// frame target imported as the output resource.
-    pub(crate) fn execute_script_passes(
+    /// Build and execute script [`crate::RenderGraph`] passes natively on this
+    /// frame's graph with the frame target imported as the output resource.
+    pub(crate) fn execute_script_graph(
         &mut self,
         world: &mut World,
-        buffer: &crate::script_feature::ScriptPassBuffer,
-    ) -> Result<(), crate::script_feature::ScriptPassError> {
-        if buffer.commands.is_empty() {
-            return Ok(());
-        }
+        build: impl FnOnce(&mut crate::RenderGraph, &crate::RenderGraphContext<'_>) -> Result<(), crate::RenderGraphError>,
+    ) -> Result<(), crate::RenderGraphError> {
         let saved_frame_scoped = self.graph.frame_scoped;
         self.graph.frame_scoped = true;
         self.graph.clear();
@@ -295,9 +291,21 @@ impl RenderFrame<'_> {
             .import_texture(self.frame_target.output_resource(), self.frame_target.texture);
         self.graph.set_output(self.frame_target.output_resource());
 
-        if let Err(error) = crate::script_feature::record_script_passes(self.graph, world, buffer) {
+        let owned_rhi = std::mem::replace(self.graph, RhiRenderGraph::new(1, 1));
+        let mut script_graph = crate::RenderGraph::from_rhi(owned_rhi, Some(world));
+        let build_result = {
+            let ctx = crate::RenderGraphContext::for_frame(&script_graph.rhi, world);
+            build(&mut script_graph, &ctx)
+        };
+        *self.graph = script_graph.into_rhi();
+
+        if let Err(error) = build_result {
             self.graph.frame_scoped = saved_frame_scoped;
             return Err(error);
+        }
+        if self.graph.pass_count() == 0 {
+            self.graph.frame_scoped = saved_frame_scoped;
+            return Ok(());
         }
         let writes_frame = self
             .graph
@@ -318,7 +326,7 @@ impl RenderFrame<'_> {
             }
             Err(error) => {
                 self.frame_target.record_render_failure(Box::new(error.clone()));
-                Err(crate::script_feature::ScriptPassError::RenderGraph {
+                Err(crate::RenderGraphError::GpuFailure {
                     detail: error.to_string(),
                 })
             }

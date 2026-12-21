@@ -1,5 +1,5 @@
 use super::*;
-use acacia_render::engine::RhiRenderGraph;
+use acacia_render::engine::{NativeRenderFeature, RhiRenderGraph};
 use acacia_render::feature::AcaciaRenderFeature;
 
 mod resources;
@@ -49,7 +49,7 @@ fn build_adds_light2d_pass_to_graph() {
     });
 
     let feature = AcaciaLightRenderFeature2D::default();
-    feature.build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&feature, &mut graph, &world);
 
     assert_eq!(graph.pass_count(), 3);
 }

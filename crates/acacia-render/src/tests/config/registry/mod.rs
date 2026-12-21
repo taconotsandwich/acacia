@@ -4,10 +4,10 @@ use acacia_binary::Value;
 use acacia_core::{SettingBlend, SettingBlock, SettingField, SettingValue, SettingValueKind};
 
 use super::*;
+use crate::AcaciaRenderFeature;
 use crate::AcaciaRenderFeatureConfig;
 use crate::config::FeatureSettingError;
 use crate::config::settings::setting_u32;
-use crate::graph::RhiRenderGraph;
 
 /// A stand-in among the post effects, where features at the same order
 /// draw by id.
@@ -25,13 +25,15 @@ impl AcaciaRenderFeature for StubFeature {
     fn name(&self) -> &str {
         self.id
     }
-    fn build(&self, _graph: &mut RhiRenderGraph, _world: &World) {}
+    fn add_passes(&self, _graph: &mut crate::RenderGraph, _ctx: &crate::RenderGraphContext<'_>) {}
 }
 
-type StubResult = Result<Box<dyn AcaciaRenderFeature>, Box<dyn std::error::Error + Send + Sync>>;
+impl crate::engine::NativeRenderFeature for StubFeature {}
+
+type StubResult = Result<Box<dyn crate::engine::NativeRenderFeature>, Box<dyn std::error::Error + Send + Sync>>;
 
 fn stub_constructor(id: &'static str) -> impl Fn(CameraSourceKind) -> StubResult + Send + Sync + 'static {
-    move |_context| Ok(Box::new(StubFeature { id }) as Box<dyn AcaciaRenderFeature>)
+    move |_context| Ok(Box::new(StubFeature { id }) as Box<dyn crate::engine::NativeRenderFeature>)
 }
 
 fn stub(id: &'static str) -> RenderFeatureDescriptor {
@@ -186,7 +188,10 @@ impl AcaciaRenderFeature for SampledFeature {
     fn name(&self) -> &str {
         "Sampled"
     }
-    fn build(&self, _graph: &mut RhiRenderGraph, _world: &World) {}
+    fn add_passes(&self, _graph: &mut crate::RenderGraph, _ctx: &crate::RenderGraphContext<'_>) {}
+}
+
+impl crate::engine::NativeRenderFeature for SampledFeature {
     fn settings_schema(&self) -> SettingSchema {
         sampled_schema()
     }
@@ -234,7 +239,7 @@ fn sampled_registry(applied: &SharedArc<Mutex<Vec<u32>>>) -> RenderFeatureConstr
         move |_kind| {
             Ok(Box::new(SampledFeature {
                 applied: SharedArc::clone(&applied),
-            }) as Box<dyn AcaciaRenderFeature>)
+            }) as Box<dyn crate::engine::NativeRenderFeature>)
         },
     );
     registry

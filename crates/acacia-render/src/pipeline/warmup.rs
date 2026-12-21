@@ -55,7 +55,7 @@ fn attachment(graph: &RhiRenderGraph, id: VirtualResourceId, world: &World) -> O
 }
 
 pub(crate) type WarmPlans = Vec<(
-    std::sync::Arc<dyn crate::feature::AcaciaRenderFeature>,
+    std::sync::Arc<dyn crate::feature::NativeRenderFeature>,
     Option<VirtualResourceId>,
     std::ops::Range<usize>,
 )>;

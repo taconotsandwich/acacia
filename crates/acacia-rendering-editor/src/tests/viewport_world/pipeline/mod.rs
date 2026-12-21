@@ -19,6 +19,10 @@ impl AcaciaRenderFeature for TestFeature {
         self.id
     }
 
+    fn add_passes(&self, _graph: &mut acacia_render::RenderGraph, _ctx: &acacia_render::RenderGraphContext<'_>) {}
+}
+
+impl acacia_render::engine::NativeRenderFeature for TestFeature {
     fn requires(&self) -> Vec<PipelineSlot> {
         Vec::new()
     }
@@ -26,8 +30,6 @@ impl AcaciaRenderFeature for TestFeature {
     fn produces(&self) -> Vec<PipelineSlot> {
         Vec::new()
     }
-
-    fn build(&self, _graph: &mut RhiRenderGraph, _world: &acacia_ecs::World) {}
 }
 
 #[test]

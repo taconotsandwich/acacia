@@ -261,6 +261,14 @@ pub fn install_fullscreen_pipelines(world: &mut World) {
     crate::zone::ZoneOverrides::register(world);
     #[cfg(feature = "post3d")]
     crate::AtmosphereApplyPipelines::install(world);
+    if world
+        .get_resource::<acacia_render::engine::RenderGraphCompositeBlitHook>()
+        .is_none()
+    {
+        world.insert_resource(acacia_render::engine::RenderGraphCompositeBlitHook::new(
+            std::sync::Arc::new(FullscreenCompositeBlitBackend),
+        ));
+    }
     if world.get_resource::<FullscreenPipelineRes>().is_some() {
         return;
     }
@@ -278,6 +286,72 @@ pub fn install_fullscreen_pipelines(world: &mut World) {
             .unwrap_or_else(|error| panic!("post GPU initialization rejected baked shader packages: {error}"))
     };
     world.insert_resource(pipelines);
+}
+
+struct FullscreenCompositeBlitBackend;
+
+impl acacia_render::engine::RenderGraphCompositeBlitBackend for FullscreenCompositeBlitBackend {
+    fn try_blit(
+        &self,
+        ctx: &mut acacia_render::engine::RenderPassContext<'_>,
+        world: &World,
+        res: &acacia_render::engine::RenderResources<'_>,
+        source: acacia_render::engine::VirtualResourceId,
+        destination: acacia_render::engine::VirtualResourceId,
+        native_output_rect: (u32, u32, u32, u32),
+    ) -> bool {
+        let Some(fs_res) = world.get_resource::<FullscreenPipelineRes>() else {
+            return false;
+        };
+        let Some(source_handle) = res.allocations.texture_handle(source) else {
+            tracing::warn!("composite: source texture handle missing");
+            return true;
+        };
+        let Ok(source_view) = res.textures.view(source_handle) else {
+            tracing::warn!("composite: source texture view failed");
+            return true;
+        };
+        let target_format = res
+            .allocations
+            .texture_handle(destination)
+            .and_then(|handle| res.textures.format(handle).ok())
+            .unwrap_or(TextureFormat::Rgba8UnormSrgb);
+        let Some(pipeline) = fs_res.composite_pipeline_for(target_format) else {
+            return false;
+        };
+        let Ok(bind_group) = res.gpu.create_bind_group(&BindGroupDescriptor {
+            label: Some("composite_bg"),
+            layout: &fs_res.composite_bg_layout,
+            entries: &[
+                BindGroupEntry {
+                    binding: 0,
+                    resource: BindingResource::TextureView(source_view),
+                },
+                BindGroupEntry {
+                    binding: 1,
+                    resource: BindingResource::Sampler(&fs_res.sampler),
+                },
+            ],
+        }) else {
+            tracing::warn!("composite: bind group creation failed");
+            return true;
+        };
+        let (viewport_x, viewport_y, viewport_width, viewport_height) = native_output_rect;
+        let pass = ctx.pass();
+        pass.set_viewport(
+            viewport_x as f32,
+            viewport_y as f32,
+            viewport_width as f32,
+            viewport_height as f32,
+            0.0,
+            1.0,
+        );
+        pass.set_scissor_rect(viewport_x, viewport_y, viewport_width, viewport_height);
+        pass.set_pipeline(pipeline);
+        pass.set_bind_group(0, &bind_group, &[]);
+        pass.draw(0..3, 0..1);
+        true
+    }
 }
 
 impl FullscreenPipelineRes {

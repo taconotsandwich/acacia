@@ -180,13 +180,13 @@ const HDR: acacia_rhi::TextureFormat = acacia_rhi::TextureFormat::Rgba16Float;
 
 /// The passes that run when `features` build a view of `world` between a
 /// lighting pass and the presentation of `ldr`, in order.
-fn passes_that_run(world: &World, features: &[&dyn AcaciaRenderFeature]) -> Vec<String> {
+fn passes_that_run(world: &World, features: &[&dyn acacia_render::engine::NativeRenderFeature]) -> Vec<String> {
     let mut graph = RhiRenderGraph::new(64, 64);
     graph.add_pass("lighting", |b| {
         b.write_color("hdr", HDR);
     });
     for feature in features {
-        feature.build(&mut graph, world);
+        acacia_render::engine::run_feature_passes(&feature, &mut graph, world);
     }
     graph.import_texture("swapchain", acacia_gpu::GpuTextureId::PLACEHOLDER);
     graph.add_pass("composite", |b| {
@@ -228,7 +228,7 @@ fn a_zone_switches_bloom_and_grading_off_once_it_reaches_half_weight() {
     let bloom = AcaciaBloomFeature::new();
     let grading = AcaciaColorGradingFeature::new();
     let tonemap = AcaciaTonemapFeature::new();
-    let features: [&dyn AcaciaRenderFeature; 3] = [&bloom, &grading, &tonemap];
+    let features: [&dyn acacia_render::engine::NativeRenderFeature; 3] = [&bloom, &grading, &tonemap];
     let mut world = zoned_world();
     let look = plain_look(&world);
     spawn_zone(&mut world, look, 0.5);

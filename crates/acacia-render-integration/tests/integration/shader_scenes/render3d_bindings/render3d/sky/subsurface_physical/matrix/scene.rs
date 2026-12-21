@@ -97,18 +97,22 @@ impl AcaciaRenderFeature for Trace {
     fn name(&self) -> &str {
         "Subsurface matrix output trace"
     }
-    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
-        let camera = world.resource::<CurrentRenderCamera>();
-        let output = world.resource::<CurrentRenderCameraOutput>();
-        self.0.lock().unwrap().push(Observation {
-            camera: camera.entity,
-            source: graph.scene_color().to_owned(),
-            split: graph.has_resource("sss_irradiance"),
-            capture: output.capture,
-            jitter: output.jitters,
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            let camera = world.resource::<CurrentRenderCamera>();
+            let output = world.resource::<CurrentRenderCameraOutput>();
+            self.0.lock().unwrap().push(Observation {
+                camera: camera.entity,
+                source: graph.scene_color().to_owned(),
+                split: graph.has_resource("sss_irradiance"),
+                capture: output.capture,
+                jitter: output.jitters,
+            });
         });
     }
 }
+
+impl acacia_render::engine::NativeRenderFeature for Trace {}
 
 pub(super) struct Scene {
     pub app: App,

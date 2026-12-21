@@ -692,9 +692,9 @@ fn gpu_shadow_cull_matches_cpu_caster_sets_per_view_and_uses_table_lod() {
             RhiRenderGraph::new(128, 128)
         };
         if frame_scoped {
-            AcaciaShadowFeature.build_frame(&mut graph, &app.world);
+            acacia_render::engine::run_feature_frame_passes(&AcaciaShadowFeature, &mut graph, &app.world);
         } else {
-            AcaciaShadowFeature.build(&mut graph, &app.world);
+            acacia_render::engine::run_feature_passes(&AcaciaShadowFeature, &mut graph, &app.world);
             let has_cascades = graph.has_resource("shadow_cascades");
             graph.add_pass("observe_shadow_outputs", move |builder| {
                 builder.read("shadow_atlas");

@@ -38,7 +38,7 @@ pub(crate) fn deformer_store(gpu: &GpuDevice) -> SkinnedMeshGpuStore {
 /// graph does.
 pub(crate) fn run_deformation(gpu: &GpuDevice, world: &World, buffers: &mut BufferStore) {
     let mut graph = RhiRenderGraph::new(1, 1);
-    AcaciaSkinnedMeshDeformFeature.build(&mut graph, world);
+    acacia_render::engine::run_feature_passes(&AcaciaSkinnedMeshDeformFeature, &mut graph, world);
     graph.set_output(SKINNED_DEFORMATION_READY);
     graph
         .execute_with_world(

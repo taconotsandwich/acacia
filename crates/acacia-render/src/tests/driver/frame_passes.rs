@@ -30,15 +30,21 @@ impl crate::feature::AcaciaRenderFeature for FramePassFeature {
         self.0
     }
 
-    fn build_frame(&self, graph: &mut RhiRenderGraph, world: &World) {
-        record(world, format!("frame {}", self.0));
-        graph.add_pass(self.0, |_| {});
+    fn add_frame_passes(&self, graph: &mut crate::RenderGraph, ctx: &crate::RenderGraphContext<'_>) {
+        let _ = crate::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            record(world, format!("frame {}", self.0));
+            graph.add_pass(self.0, |_| {});
+        });
     }
 
-    fn build(&self, _graph: &mut RhiRenderGraph, world: &World) {
-        record(world, format!("output {}", self.0));
+    fn add_passes(&self, graph: &mut crate::RenderGraph, ctx: &crate::RenderGraphContext<'_>) {
+        let _ = crate::engine::with_rhi_and_world(graph, ctx, |_graph, world| {
+            record(world, format!("output {}", self.0));
+        });
     }
 }
+
+impl crate::engine::NativeRenderFeature for FramePassFeature {}
 
 fn pipeline_with(ids: &[&'static str]) -> AcaciaRenderer {
     let mut pipeline = AcaciaRenderer::new();

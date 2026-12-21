@@ -164,14 +164,19 @@ impl acacia_render::AcaciaRenderFeature for CompositeLdrInput {
     fn name(&self) -> &str {
         "Composite LDR input"
     }
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, _world| {
+            graph.import_texture("ldr", self.0);
+        });
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for CompositeLdrInput {
     fn requires(&self) -> Vec<acacia_render::PipelineSlot> {
         Vec::new()
     }
     fn produces(&self) -> Vec<acacia_render::PipelineSlot> {
         vec![acacia_render::PipelineSlot::Color("ldr".into())]
-    }
-    fn build(&self, graph: &mut acacia_render::engine::RhiRenderGraph, _world: &World) {
-        graph.import_texture("ldr", self.0);
     }
 }
 

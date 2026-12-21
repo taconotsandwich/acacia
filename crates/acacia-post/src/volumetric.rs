@@ -25,7 +25,6 @@ use std::sync::Arc;
 use acacia_ecs::World;
 use acacia_gpu::StreamedBuffer;
 use acacia_render::RenderPassEvent;
-use acacia_render::engine::RhiRenderGraph;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 use acacia_rhi::BufferUsages;
 
@@ -85,6 +84,54 @@ impl AcaciaRenderFeature for AcaciaVolumetricFeature {
         "acacia::volumetric"
     }
 
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::AfterOpaques)
+    }
+
+    fn order(&self) -> i32 {
+        100
+    }
+
+    fn name(&self) -> &str {
+        "Volumetric Fog"
+    }
+
+    fn description(&self) -> &str {
+        "Froxel-based volumetric fog and god rays"
+    }
+
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            self.build_passes(graph, world);
+        });
+    }
+
+    fn is_active(&self) -> bool {
+        self.config.enabled
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for AcaciaVolumetricFeature {
+    fn requires(&self) -> Vec<PipelineSlot> {
+        vec![
+            PipelineSlot::Buffer("light_buffer".into()),
+            PipelineSlot::Color("hdr".into()),
+            PipelineSlot::Depth("depth".into()),
+        ]
+    }
+
+    fn produces(&self) -> Vec<PipelineSlot> {
+        vec![PipelineSlot::Color("hdr".into())]
+    }
+
+    fn warm(
+        &self,
+        world: &World,
+        _path: acacia_render::feature::RenderingPath,
+    ) -> Result<(), acacia_render::PipelineWarmupError> {
+        self.warm_pipelines(world)
+    }
+
     fn settings_schema(&self) -> SettingSchema {
         SettingSchema::new(
             self.id().to_owned(),
@@ -107,50 +154,6 @@ impl AcaciaRenderFeature for AcaciaVolumetricFeature {
             enabled: true,
         };
         Ok(())
-    }
-
-    fn event(&self) -> Option<RenderPassEvent> {
-        Some(RenderPassEvent::AfterOpaques)
-    }
-
-    fn order(&self) -> i32 {
-        100
-    }
-
-    fn name(&self) -> &str {
-        "Volumetric Fog"
-    }
-
-    fn description(&self) -> &str {
-        "Froxel-based volumetric fog and god rays"
-    }
-
-    fn requires(&self) -> Vec<PipelineSlot> {
-        vec![
-            PipelineSlot::Buffer("light_buffer".into()),
-            PipelineSlot::Color("hdr".into()),
-            PipelineSlot::Depth("depth".into()),
-        ]
-    }
-
-    fn produces(&self) -> Vec<PipelineSlot> {
-        vec![PipelineSlot::Color("hdr".into())]
-    }
-
-    fn warm(
-        &self,
-        world: &World,
-        _path: acacia_render::feature::RenderingPath,
-    ) -> Result<(), acacia_render::PipelineWarmupError> {
-        self.warm_pipelines(world)
-    }
-
-    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
-        self.build_passes(graph, world);
-    }
-
-    fn is_active(&self) -> bool {
-        self.config.enabled
     }
 }
 

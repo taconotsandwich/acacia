@@ -18,7 +18,7 @@ use acacia_core::SettingSchema;
 use acacia_ecs::{Resource, World};
 
 use crate::pipeline::log_registered_after_assembly;
-use crate::{AcaciaRenderFeature, AcaciaRenderer, CameraSourceKind};
+use crate::{AcaciaRenderer, CameraSourceKind, NativeRenderFeature};
 
 use super::{
     AcaciaRendererConfig, FeatureSettingError, RenderConfigError, RenderFeatureDescriptor, RenderFeatureDiagnostic,
@@ -29,7 +29,7 @@ use super::{
 /// renderer it is being applied in. Its settings reach it afterwards through
 /// [`AcaciaRenderFeature::apply_settings`].
 type FeatureConstructor = Box<
-    dyn Fn(CameraSourceKind) -> Result<Box<dyn AcaciaRenderFeature>, Box<dyn std::error::Error + Send + Sync>>
+    dyn Fn(CameraSourceKind) -> Result<Box<dyn NativeRenderFeature>, Box<dyn std::error::Error + Send + Sync>>
         + Send
         + Sync,
 >;
@@ -82,7 +82,7 @@ impl RenderFeatureConstructorRegistry {
         descriptor: RenderFeatureDescriptor,
         constructor: impl Fn(
             CameraSourceKind,
-        ) -> Result<Box<dyn AcaciaRenderFeature>, Box<dyn std::error::Error + Send + Sync>>
+        ) -> Result<Box<dyn NativeRenderFeature>, Box<dyn std::error::Error + Send + Sync>>
         + Send
         + Sync
         + 'static,
@@ -104,7 +104,7 @@ impl RenderFeatureConstructorRegistry {
     /// [`RenderFeatureDescriptor::from_feature`] describes it, and blended by
     /// the zone override `zone` if one is given, which it must accept
     /// ([`RenderFeatureDescriptor::with_zone_override`]).
-    pub fn register_feature<F: AcaciaRenderFeature>(
+    pub fn register_feature<F: NativeRenderFeature>(
         &mut self,
         construct: fn() -> F,
         asset_type: &'static str,
@@ -176,7 +176,7 @@ impl RenderFeatureConstructorRegistry {
         id: &str,
         settings: &Table,
         kind: CameraSourceKind,
-    ) -> Result<Box<dyn AcaciaRenderFeature>, RenderConfigError> {
+    ) -> Result<Box<dyn NativeRenderFeature>, RenderConfigError> {
         let Some(feature) = self.features.get(id) else {
             return Err(RenderConfigError::UnknownFeatureId { id: id.to_owned() });
         };

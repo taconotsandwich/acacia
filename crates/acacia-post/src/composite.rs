@@ -1,18 +1,11 @@
-//! Swapchain composite feature.
+//! Swapchain composite feature built directly on public [`RenderGraph`] verbs.
 
-use acacia_ecs::World;
-use acacia_render::RenderPassEvent;
-use acacia_render::engine::RhiRenderGraph;
+use acacia_render::engine::NativeRenderFeature;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
-
-use crate::fullscreen::FullscreenPipelineRes;
+use acacia_render::{BlitDesc, RenderGraph, RenderGraphContext, RenderPassEvent};
 
 /// Blit LDR result to the swapchain surface.
 pub struct AcaciaCompositeFeature;
-
-fn composite_output_rect(graph: &RhiRenderGraph) -> (u32, u32, u32, u32) {
-    graph.native_output_rect()
-}
 
 impl AcaciaRenderFeature for AcaciaCompositeFeature {
     fn in_capture(&self) -> bool {
@@ -39,83 +32,31 @@ impl AcaciaRenderFeature for AcaciaCompositeFeature {
         "Blit LDR result to the swapchain surface"
     }
 
+    fn add_passes(&self, graph: &mut RenderGraph, _ctx: &RenderGraphContext<'_>) {
+        let Some(source) = graph.texture("anti_aliased_ldr").or_else(|| graph.camera_ldr()) else {
+            return;
+        };
+        let Some(destination) = graph.frame_output() else {
+            return;
+        };
+        if let Err(error) = graph.add_raster_pass("composite", |pass| {
+            pass.read_texture(source)?;
+            pass.write_color(destination)?;
+            pass.blit(BlitDesc::new(source, destination))?;
+            Ok(())
+        }) {
+            tracing::warn!("composite pass registration failed: {error}");
+        }
+    }
+}
+
+impl NativeRenderFeature for AcaciaCompositeFeature {
     fn requires(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color("ldr".into())]
     }
 
     fn produces(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color(acacia_render::FRAME_TARGET_GRAPH_OUTPUT.into())]
-    }
-
-    fn build(&self, graph: &mut RhiRenderGraph, _world: &World) {
-        let (viewport_x, viewport_y, viewport_width, viewport_height) = composite_output_rect(graph);
-
-        graph.add_pass("composite", |b| {
-            let input = if b.has_resource("anti_aliased_ldr") {
-                "anti_aliased_ldr"
-            } else {
-                "ldr"
-            };
-            let ldr_id = b.read(input);
-            let swap_id = b.write_to("swapchain");
-            b.set_execute_with_world(move |ctx, world, res| {
-                let Some(fs_res) = world.get_resource::<FullscreenPipelineRes>() else {
-                    tracing::warn!("composite: FullscreenPipelineRes missing");
-                    return;
-                };
-
-                let Some(ldr_handle) = res.allocations.texture_handle(ldr_id) else {
-                    tracing::warn!("composite: {input} texture handle missing");
-                    return;
-                };
-                let Ok(ldr_view) = res.textures.view(ldr_handle) else {
-                    tracing::warn!("composite: {input} texture view failed");
-                    return;
-                };
-                let target_format = res
-                    .allocations
-                    .texture_handle(swap_id)
-                    .and_then(|handle| res.textures.format(handle).ok())
-                    .unwrap_or(acacia_rhi::TextureFormat::Rgba8UnormSrgb);
-
-                let Ok(bind_group) = res.gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
-                    label: Some("composite_bg"),
-                    layout: &fs_res.composite_bg_layout,
-                    entries: &[
-                        acacia_gpu::api::BindGroupEntry {
-                            binding: 0,
-                            resource: acacia_gpu::api::BindingResource::TextureView(ldr_view),
-                        },
-                        acacia_gpu::api::BindGroupEntry {
-                            binding: 1,
-                            resource: acacia_gpu::api::BindingResource::Sampler(&fs_res.sampler),
-                        },
-                    ],
-                }) else {
-                    tracing::warn!("composite: bind group creation failed");
-                    return;
-                };
-
-                let Some(pipeline) = fs_res.composite_pipeline_for(target_format) else {
-                    tracing::warn!("composite: unsupported target format {target_format:?}");
-                    return;
-                };
-
-                let pass = ctx.pass();
-                pass.set_viewport(
-                    viewport_x as f32,
-                    viewport_y as f32,
-                    viewport_width as f32,
-                    viewport_height as f32,
-                    0.0,
-                    1.0,
-                );
-                pass.set_scissor_rect(viewport_x, viewport_y, viewport_width, viewport_height);
-                pass.set_pipeline(pipeline);
-                pass.set_bind_group(0, &bind_group, &[]);
-                pass.draw(0..3, 0..1);
-            });
-        });
     }
 }
 

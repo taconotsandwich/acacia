@@ -1,20 +1,18 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Arc, Mutex, OnceLock};
 
-use acacia_core::{AssetId, Entity};
+use acacia_core::AssetId;
 use acacia_ecs::{Resource, World};
 
-use crate::camera::{CurrentRenderCamera, CurrentRenderCameraOutput};
 use crate::camera_source::CameraSourceKind;
 use crate::config::RenderConfigError;
-use crate::feature::{AcaciaRenderFeature, RenderPassEvent};
-use crate::graph::RhiRenderGraph;
+use crate::error::RenderGraphError;
+use crate::feature::{AcaciaRenderFeature, ArcScriptFeatureAdapter, NativeRenderFeature, RenderPassEvent};
 use crate::pipeline::{AcaciaRenderer, CameraRenderers, FeatureEntry};
+use crate::render_graph::{RenderGraph, RenderGraphContext};
 
-use super::codec::{ScriptPassBuffer, decode_pass_buffer, encode_pass_buffer};
-use super::record::record_script_passes;
-use super::types::{AcaciaRenderCamera, AcaciaRenderFeatureScript, AcaciaRenderPasses, ScriptPassError};
+use super::types::AcaciaRenderCamera;
 
 const MAX_INTERNED_SCRIPT_FEATURE_IDS: usize = 1024;
 
@@ -39,7 +37,7 @@ fn intern_feature_id(id: &str) -> Result<&'static str, ScriptFeatureSubmissionEr
     Ok(leaked)
 }
 
-/// Errors returned when registering or submitting a script render feature.
+/// Errors returned when registering a script render feature.
 #[derive(Debug, thiserror::Error)]
 pub enum ScriptFeatureSubmissionError {
     #[error("script render feature ID must not be empty")]
@@ -47,18 +45,20 @@ pub enum ScriptFeatureSubmissionError {
     #[error("too many distinct script render feature IDs registered (maximum {max})")]
     TooManyScriptFeatures { max: usize },
     #[error("{0}")]
-    Pass(#[from] ScriptPassError),
+    Graph(#[from] RenderGraphError),
     #[error("{0}")]
     Config(#[from] RenderConfigError),
 }
 
-/// Host callback invoked during graph construction to gather a script
-/// feature's per-camera pass buffer (mirrors `UIListenerCallback`).
+/// Host callback invoked during graph construction so managed render feature
+/// assets add passes directly to [`RenderGraph`].
 pub trait ScriptFeatureCallback: Send + Sync + 'static {
-    fn collect_passes(&self, feature_id: &str, camera: &AcaciaRenderCamera) -> Option<Vec<u8>>;
+    fn add_passes(&self, feature_id: &str, graph: &mut RenderGraph, ctx: &RenderGraphContext<'_>);
+
+    fn add_frame_passes(&self, _feature_id: &str, _graph: &mut RenderGraph, _ctx: &RenderGraphContext<'_>) {}
 }
 
-/// ECS resource holding the installed host callback for script render features.
+/// ECS resource holding the installed host callback for managed render features.
 #[derive(Clone)]
 pub struct ScriptFeatureHost {
     callback: Arc<dyn ScriptFeatureCallback>,
@@ -71,18 +71,24 @@ impl ScriptFeatureHost {
         Self { callback }
     }
 
-    pub fn collect_passes(&self, feature_id: &str, camera: &AcaciaRenderCamera) -> Option<Vec<u8>> {
-        match catch_unwind(AssertUnwindSafe(|| self.callback.collect_passes(feature_id, camera))) {
-            Ok(result) => result,
-            Err(_) => {
-                tracing::error!("script render feature host callback panicked for \"{feature_id}\"");
-                None
-            }
+    pub fn invoke_add_passes(&self, feature_id: &str, graph: &mut RenderGraph, ctx: &RenderGraphContext<'_>) {
+        if catch_unwind(AssertUnwindSafe(|| self.callback.add_passes(feature_id, graph, ctx))).is_err() {
+            tracing::error!("script render feature host callback panicked in add_passes for \"{feature_id}\"");
+        }
+    }
+
+    pub fn invoke_add_frame_passes(&self, feature_id: &str, graph: &mut RenderGraph, ctx: &RenderGraphContext<'_>) {
+        if catch_unwind(AssertUnwindSafe(|| {
+            self.callback.add_frame_passes(feature_id, graph, ctx)
+        }))
+        .is_err()
+        {
+            tracing::error!("script render feature host callback panicked in add_frame_passes for \"{feature_id}\"");
         }
     }
 }
 
-/// Install a host callback that produces per-camera pass buffers for script features.
+/// Install a host callback that drives managed render feature assets on the live [`RenderGraph`].
 pub fn install_script_feature_host(world: &mut World, callback: Arc<dyn ScriptFeatureCallback>) {
     world.insert_resource(ScriptFeatureHost::new(callback));
 }
@@ -97,51 +103,30 @@ impl Resource for CurrentScriptRenderCamera {}
 struct RegisteredScriptFeature {
     kind: CameraSourceKind,
     renderer: Option<AssetId>,
-    feature: Arc<ScriptRenderFeature>,
+    feature: Arc<dyn NativeRenderFeature>,
 }
 
-/// Per-camera submitted pass buffers and registered script features stored on [`World`].
+/// Registered script render features preserved across [`crate::config::assemble_renderers`].
 #[derive(Default)]
-pub struct ScriptFeaturePassBuffers {
-    buffers: HashMap<(&'static str, Option<Entity>), ScriptPassBuffer>,
+pub struct RegisteredScriptFeatures {
     registered: Vec<RegisteredScriptFeature>,
-    last_errors: Mutex<Vec<(&'static str, ScriptPassError)>>,
 }
 
-impl Resource for ScriptFeaturePassBuffers {}
+impl Resource for RegisteredScriptFeatures {}
 
-impl ScriptFeaturePassBuffers {
-    pub fn get(&self, feature_id: &'static str, camera: Option<Entity>) -> Option<&ScriptPassBuffer> {
-        self.buffers
-            .get(&(feature_id, camera))
-            .or_else(|| self.buffers.get(&(feature_id, None)))
-    }
-
-    /// Errors recorded while encoding, decoding or recording script feature passes
-    /// during the most recent graph build.
-    pub fn take_errors(&self) -> Vec<(&'static str, ScriptPassError)> {
-        let mut guard = self.last_errors.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-        std::mem::take(&mut *guard)
-    }
-
-    fn record_error(&self, feature_id: &'static str, error: ScriptPassError) {
-        tracing::error!("script render feature \"{feature_id}\" failed: {error}");
-        let mut guard = self.last_errors.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-        guard.push((feature_id, error));
-    }
-
+impl RegisteredScriptFeatures {
     fn upsert_registration(
         &mut self,
         kind: CameraSourceKind,
         renderer: Option<AssetId>,
-        feature: Arc<ScriptRenderFeature>,
+        feature: Arc<dyn NativeRenderFeature>,
     ) {
-        let id = feature.id;
+        let id = feature.id();
         let normalized = renderer.filter(|asset| *asset != AssetId::NIL);
         if let Some(existing) = self
             .registered
             .iter_mut()
-            .find(|entry| entry.kind == kind && entry.renderer == normalized && entry.feature.id == id)
+            .find(|entry| entry.kind == kind && entry.renderer == normalized && entry.feature.id() == id)
         {
             existing.feature = feature;
         } else {
@@ -154,51 +139,14 @@ impl ScriptFeaturePassBuffers {
     }
 }
 
-enum ScriptFeatureSource {
-    Rust(Arc<dyn AcaciaRenderFeatureScript>),
-    Submitted,
-}
-
-struct ScriptRenderFeature {
+struct HostRenderFeature {
     id: &'static str,
     name: String,
     event: RenderPassEvent,
     order: i32,
-    source: ScriptFeatureSource,
 }
 
-impl ScriptRenderFeature {
-    fn resolve_camera(graph: &RhiRenderGraph, world: &World) -> AcaciaRenderCamera {
-        if let Some(current) = world.get_resource::<CurrentScriptRenderCamera>() {
-            return current.0.clone();
-        }
-        let (_, _, width, height) = graph.viewport_rect();
-        let mut camera = AcaciaRenderCamera::new(width, height);
-        if let Some(current) = world.get_resource::<CurrentRenderCamera>() {
-            camera = camera
-                .with_entity(current.entity)
-                .with_kind(current.kind)
-                .with_is_main(current.is_main)
-                .with_culling_mask(current.culling_mask);
-        }
-        if let Some(output) = world.get_resource::<CurrentRenderCameraOutput>() {
-            camera = camera
-                .with_clear_mode(output.clear_mode)
-                .with_is_capture(output.capture);
-        }
-        camera
-    }
-
-    fn report_error(&self, world: &World, error: ScriptPassError) {
-        if let Some(store) = world.get_resource::<ScriptFeaturePassBuffers>() {
-            store.record_error(self.id, error);
-        } else {
-            tracing::error!("script render feature \"{}\" failed: {error}", self.id);
-        }
-    }
-}
-
-impl AcaciaRenderFeature for ScriptRenderFeature {
+impl AcaciaRenderFeature for HostRenderFeature {
     fn id(&self) -> &'static str {
         self.id
     }
@@ -215,80 +163,119 @@ impl AcaciaRenderFeature for ScriptRenderFeature {
         self.order
     }
 
-    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
-        let camera = Self::resolve_camera(graph, world);
-        let decoded = match &self.source {
-            ScriptFeatureSource::Rust(script) => {
-                let mut passes = AcaciaRenderPasses::new();
-                if catch_unwind(AssertUnwindSafe(|| script.add_passes(&mut passes, &camera))).is_err() {
-                    tracing::error!("Rust script render feature \"{}\" panicked in add_passes", self.id);
-                    return;
-                }
-                if passes.is_empty() {
-                    return;
-                }
-                let encoded = match encode_pass_buffer(&passes) {
-                    Ok(bytes) => bytes,
-                    Err(error) => {
-                        self.report_error(world, error);
-                        return;
-                    }
-                };
-                match decode_pass_buffer(&encoded) {
-                    Ok(buffer) => Some(buffer),
-                    Err(error) => {
-                        self.report_error(world, error);
-                        return;
-                    }
-                }
-            }
-            ScriptFeatureSource::Submitted => {
-                if let Some(host) = world.get_resource::<ScriptFeatureHost>()
-                    && let Some(bytes) = host.collect_passes(self.id, &camera)
-                {
-                    match decode_pass_buffer(&bytes) {
-                        Ok(buffer) => Some(buffer),
-                        Err(error) => {
-                            self.report_error(world, error);
-                            return;
-                        }
-                    }
-                } else {
-                    world
-                        .get_resource::<ScriptFeaturePassBuffers>()
-                        .and_then(|store| store.get(self.id, camera.entity()).cloned())
-                }
-            }
-        };
-
-        let Some(buffer) = decoded else {
+    fn add_passes(&self, graph: &mut RenderGraph, ctx: &RenderGraphContext<'_>) {
+        let Some(host) = ctx
+            .world
+            .and_then(|world| world.get_resource::<ScriptFeatureHost>())
+            .map(|host| host.clone())
+        else {
             return;
         };
-        if let Err(error) = record_script_passes(graph, world, &buffer) {
-            self.report_error(world, error);
+        host.invoke_add_passes(self.id, graph, ctx);
+    }
+
+    fn add_frame_passes(&self, graph: &mut RenderGraph, ctx: &RenderGraphContext<'_>) {
+        let Some(host) = ctx
+            .world
+            .and_then(|world| world.get_resource::<ScriptFeatureHost>())
+            .map(|host| host.clone())
+        else {
+            return;
+        };
+        host.invoke_add_frame_passes(self.id, graph, ctx);
+    }
+}
+
+impl NativeRenderFeature for HostRenderFeature {}
+
+struct GuardedScriptFeature {
+    inner: ArcScriptFeatureAdapter,
+}
+
+impl AcaciaRenderFeature for GuardedScriptFeature {
+    fn id(&self) -> &'static str {
+        self.inner.id()
+    }
+
+    fn name(&self) -> &str {
+        self.inner.name()
+    }
+
+    fn description(&self) -> &str {
+        self.inner.description()
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        self.inner.event()
+    }
+
+    fn order(&self) -> i32 {
+        self.inner.order()
+    }
+
+    fn is_active(&self) -> bool {
+        self.inner.is_active()
+    }
+
+    fn in_capture(&self) -> bool {
+        self.inner.in_capture()
+    }
+
+    fn rendering_paths(&self) -> crate::RenderingPaths {
+        self.inner.rendering_paths()
+    }
+
+    fn jitter(&self) -> bool {
+        self.inner.jitter()
+    }
+
+    fn reads_motion(&self) -> bool {
+        self.inner.reads_motion()
+    }
+
+    fn drawn_on_demand(&self) -> bool {
+        self.inner.drawn_on_demand()
+    }
+
+    fn draws_once_per_frame(&self) -> bool {
+        self.inner.draws_once_per_frame()
+    }
+
+    fn add_passes(&self, graph: &mut RenderGraph, ctx: &RenderGraphContext<'_>) {
+        if catch_unwind(AssertUnwindSafe(|| self.inner.add_passes(graph, ctx))).is_err() {
+            tracing::error!("Rust script render feature \"{}\" panicked in add_passes", self.id());
+        }
+    }
+
+    fn add_frame_passes(&self, graph: &mut RenderGraph, ctx: &RenderGraphContext<'_>) {
+        if catch_unwind(AssertUnwindSafe(|| self.inner.add_frame_passes(graph, ctx))).is_err() {
+            tracing::error!(
+                "Rust script render feature \"{}\" panicked in add_frame_passes",
+                self.id()
+            );
         }
     }
 }
 
-fn ensure_pass_buffers(world: &mut World) {
-    if world.get_resource::<ScriptFeaturePassBuffers>().is_none() {
-        world.insert_resource(ScriptFeaturePassBuffers::default());
+impl NativeRenderFeature for GuardedScriptFeature {}
+
+fn ensure_registered_features(world: &mut World) {
+    if world.get_resource::<RegisteredScriptFeatures>().is_none() {
+        world.insert_resource(RegisteredScriptFeatures::default());
     }
 }
 
-fn place_script_feature(
+fn place_feature(
     world: &mut World,
     kind: CameraSourceKind,
     renderer: Option<AssetId>,
-    feature: Arc<ScriptRenderFeature>,
+    feature: Arc<dyn NativeRenderFeature>,
 ) -> Result<(), RenderConfigError> {
     let normalized = renderer.filter(|id| *id != AssetId::NIL);
-    let mut entry = FeatureEntry::from_arc(feature.clone(), true);
-    entry.event = Some(feature.event);
-    entry.order = feature.order;
+    let entry = FeatureEntry::from_arc(feature.clone(), true);
 
     let placed = apply_to_addressed_renderer(world, kind, normalized, |pipeline| {
-        let _ = pipeline.take(feature.id);
+        let _ = pipeline.take(feature.id());
         pipeline.place(entry);
     });
     if !placed {
@@ -345,72 +332,67 @@ fn apply_to_addressed_renderer(
     false
 }
 
-/// Register a Rust [`AcaciaRenderFeatureScript`] into the addressed renderer at
-/// its `(event, order, id)`.
-pub fn register_script_feature(
+/// Register a Rust [`AcaciaRenderFeature`] into the addressed renderer at its
+/// `(event, order, id)`.
+pub fn register_render_feature(
     world: &mut World,
     kind: CameraSourceKind,
     renderer: Option<AssetId>,
-    script: Arc<dyn AcaciaRenderFeatureScript>,
+    feature: Arc<dyn AcaciaRenderFeature>,
 ) -> Result<(), ScriptFeatureSubmissionError> {
-    let id = intern_feature_id(script.id())?;
-    let name = script.name().to_owned();
-    let event = script.event();
-    let order = script.order();
-    let feature = Arc::new(ScriptRenderFeature {
-        id,
-        name,
-        event,
-        order,
-        source: ScriptFeatureSource::Rust(script),
+    if feature.id().trim().is_empty() {
+        return Err(ScriptFeatureSubmissionError::EmptyFeatureId);
+    }
+    let wrapped: Arc<dyn NativeRenderFeature> = Arc::new(GuardedScriptFeature {
+        inner: ArcScriptFeatureAdapter(feature),
     });
-    place_script_feature(world, kind, renderer, feature.clone())?;
-    ensure_pass_buffers(world);
+    place_feature(world, kind, renderer, wrapped.clone())?;
+    ensure_registered_features(world);
     world
-        .resource_mut::<ScriptFeaturePassBuffers>()
-        .upsert_registration(kind, renderer, feature);
+        .resource_mut::<RegisteredScriptFeatures>()
+        .upsert_registration(kind, renderer, wrapped);
     Ok(())
 }
 
-/// Validate and store a versioned per-camera pass buffer for a script feature
-/// (e.g. a C# `AcaciaRenderFeatureAsset` subclass) and place the feature into
-/// the addressed renderer at `(event, order, feature_id)`.
-#[expect(clippy::too_many_arguments, reason = "matches the C ABI submission parameters")]
-pub fn submit_script_feature_passes(
+/// Register a host-driven render feature (e.g. a C# `AcaciaRenderFeatureAsset`
+/// subclass) into the addressed renderer at `(event, order, feature_id)`.
+pub fn register_host_render_feature(
     world: &mut World,
     kind: CameraSourceKind,
     renderer: Option<AssetId>,
     feature_id: &str,
+    name: &str,
     event: RenderPassEvent,
     order: i32,
-    camera: Option<Entity>,
-    buffer_bytes: &[u8],
 ) -> Result<(), ScriptFeatureSubmissionError> {
     let id = intern_feature_id(feature_id)?;
-    let decoded = decode_pass_buffer(buffer_bytes)?;
-    let feature = Arc::new(ScriptRenderFeature {
+    let display_name = if name.trim().is_empty() {
+        feature_id.to_owned()
+    } else {
+        name.to_owned()
+    };
+    let feature: Arc<dyn NativeRenderFeature> = Arc::new(HostRenderFeature {
         id,
-        name: feature_id.to_owned(),
+        name: display_name,
         event,
         order,
-        source: ScriptFeatureSource::Submitted,
     });
-    place_script_feature(world, kind, renderer, feature.clone())?;
-    ensure_pass_buffers(world);
-    let store = world.resource_mut::<ScriptFeaturePassBuffers>();
-    store.buffers.insert((id, camera), decoded);
-    store.upsert_registration(kind, renderer, feature);
+    place_feature(world, kind, renderer, feature.clone())?;
+    ensure_registered_features(world);
+    world
+        .resource_mut::<RegisteredScriptFeatures>()
+        .upsert_registration(kind, renderer, feature);
     Ok(())
 }
 
-/// Replay registered script features after [`assemble_renderers`](crate::config::assemble_renderers).
+/// Replay registered script features after [`crate::config::assemble_renderers`].
 pub(crate) fn replay_script_features(world: &mut World) {
     let entries = world
-        .get_resource::<ScriptFeaturePassBuffers>()
+        .get_resource::<RegisteredScriptFeatures>()
         .map(|store| store.registered.clone())
         .unwrap_or_default();
     for entry in entries {
-        if let Err(error) = place_script_feature(world, entry.kind, entry.renderer, entry.feature) {
+        if let Err(error) = place_feature(world, entry.kind, entry.renderer, entry.feature) {
             tracing::warn!("replaying script render feature failed: {error}");
         }
     }

@@ -22,6 +22,7 @@ pub use crate::allocator::{PhysicalResource, ResourceAllocations};
 pub use crate::builder::PassBuilder;
 pub use crate::compile::{CompiledGraph, ResourceLifetime};
 pub use crate::context::{ComputePassContext, RenderPassContext, RenderResources};
+pub use crate::feature::NativeRenderFeature;
 pub use crate::graph::RhiRenderGraph;
 pub use crate::pass::{MultiviewConfig, PassDescriptor, PassId, PassKind, StencilPassConfig};
 pub use crate::render_graph::{
@@ -79,6 +80,32 @@ pub fn unwrap_rhi_graph(graph: RenderGraph) -> RhiRenderGraph {
     graph.into_rhi()
 }
 
+/// Invoke `feature.add_passes` against an existing [`RhiRenderGraph`] and [`World`].
+pub fn run_feature_passes(
+    feature: &dyn crate::feature::AcaciaRenderFeature,
+    graph: &mut RhiRenderGraph,
+    world: &World,
+) {
+    let ctx = RenderGraphContext::for_output(graph, world);
+    let rhi = std::mem::replace(graph, RhiRenderGraph::new(1, 1));
+    let mut wrapped = RenderGraph::from_rhi(rhi, Some(world));
+    feature.add_passes(&mut wrapped, &ctx);
+    *graph = wrapped.into_rhi();
+}
+
+/// Invoke `feature.add_frame_passes` against an existing [`RhiRenderGraph`] and [`World`].
+pub fn run_feature_frame_passes(
+    feature: &dyn crate::feature::AcaciaRenderFeature,
+    graph: &mut RhiRenderGraph,
+    world: &World,
+) {
+    let ctx = RenderGraphContext::for_frame(graph, world);
+    let rhi = std::mem::replace(graph, RhiRenderGraph::new(1, 1));
+    let mut wrapped = RenderGraph::from_rhi(rhi, Some(world));
+    feature.add_frame_passes(&mut wrapped, &ctx);
+    *graph = wrapped.into_rhi();
+}
+
 /// Construct a [`RenderGraphContext`] for an output render graph.
 pub fn render_graph_context_for_output<'w>(graph: &RhiRenderGraph, world: &'w World) -> RenderGraphContext<'w> {
     RenderGraphContext::for_output(graph, world)
@@ -112,6 +139,11 @@ pub const fn buffer_handle_to_raw(handle: RenderBufferHandle) -> u64 {
 /// Unpack a [`RenderBufferHandle`] from its raw `u64` FFI representation.
 pub const fn buffer_handle_from_raw(raw: u64) -> RenderBufferHandle {
     RenderBufferHandle::from_raw(raw)
+}
+
+/// Look up an existing named buffer in a [`RenderGraph`] for engine features.
+pub fn buffer_handle(graph: &RenderGraph, name: &str) -> Option<RenderBufferHandle> {
+    graph.buffer_handle(name)
 }
 
 /// Convert [`GraphBufferUsage`] flags into RHI [`BufferUsages`].
@@ -178,13 +210,6 @@ pub const fn render_sort_criteria_from_u8(value: u8) -> Option<RenderSortCriteri
 
 /// The `.acaciadata` `type` name for [`crate::SortLayerSettings`].
 pub const SORT_LAYER_SETTINGS_ASSET_TYPE: &str = "SortLayerSettingsAsset";
-
-/// Convert an engine [`crate::RenderGraphError`] into a script-facing [`crate::ScriptPassError`].
-pub fn script_pass_error_from_render_graph(error: crate::RenderGraphError) -> crate::ScriptPassError {
-    crate::ScriptPassError::RenderGraph {
-        detail: error.to_string(),
-    }
-}
 
 /// Compute the pixel rectangle for `viewport` within a target of `(target_width, target_height)`.
 pub fn viewport_pixel_rect(viewport: CameraViewport, target_width: u32, target_height: u32) -> CameraViewportPixels {

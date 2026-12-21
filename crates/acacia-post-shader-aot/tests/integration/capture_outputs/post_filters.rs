@@ -14,7 +14,7 @@ use acacia_gpu::{
     TextureStore,
 };
 use acacia_post::{AcaciaBloomFeature, AcaciaColorGradingFeature, BloomConfig, ColorGradingConfig, ColorGradingMode};
-use acacia_render::feature::AcaciaRenderFeature;
+use acacia_render::engine::NativeRenderFeature;
 use acacia_render::shader_registry::VARIANT_SETS as RENDER_SHADERS;
 use acacia_render::{RenderCorePlugin, RenderTargetSettings, SCENE_COLOR_GRAPH_TEXTURE, engine::RhiRenderGraph};
 use acacia_rhi::{
@@ -399,7 +399,7 @@ fn color_grading_matches_hdr_reference() {
     feature
         .warm(&app.world, Default::default())
         .expect("warm color grading");
-    feature.build(&mut graph, &app.world);
+    acacia_render::engine::run_feature_passes(&feature, &mut graph, &app.world);
 
     let out = run_hdr_readback(
         &app,
@@ -447,7 +447,7 @@ fn bloom_separable_blur_spreads_energy_and_combines_within_tolerance() {
         graph.import_texture(SCENE_COLOR_GRAPH_TEXTURE, hdr_in);
         let feature = AcaciaBloomFeature::with_config(cfg);
         feature.warm(&app.world, Default::default()).expect("warm bloom");
-        feature.build(&mut graph, &app.world);
+        acacia_render::engine::run_feature_passes(&feature, &mut graph, &app.world);
         let extra: &[&'static str] = if read_slot == "bloom_result" {
             &["bloomed_hdr"]
         } else {

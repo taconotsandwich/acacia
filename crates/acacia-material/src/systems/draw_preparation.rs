@@ -81,6 +81,7 @@ pub(super) struct PreparedMaterialDraw {
 pub(super) struct PreparedAuthoredDraw {
     pub(super) material_bind_group: GpuBindGroupId,
     pub(super) pipelines: AuthoredMaterialPipelines,
+    pub(super) custom_tags: Arc<[acacia_render::material::MaterialPassTag]>,
 }
 
 #[derive(Clone)]
@@ -150,6 +151,14 @@ pub(super) fn push_authored_draws(
             SortKey::encode(source.sort_layer, source.sort_order, 0, source.entity_index),
         ));
     }
+    for tag in prepared.custom_tags.iter() {
+        draw_lists.push_authored(source.command(
+            &prepared,
+            Arc::from([]),
+            tag.clone(),
+            SortKey::encode(source.sort_layer, source.sort_order, 0, source.entity_index),
+        ));
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -169,10 +178,13 @@ pub(super) fn prepare_material_draw(
     samplers: &mut SamplerCache,
     default_materials: &DefaultMaterialBindGroups,
 ) -> Option<PreparedRendererMaterial> {
-    if let Some(material) = authored_materials.and_then(|store| store.get(material_id)) {
+    if let Some(store) = authored_materials
+        && let Some(material) = store.get(material_id)
+    {
         return Some(PreparedRendererMaterial::Authored(PreparedAuthoredDraw {
             material_bind_group: material.bind_group,
             pipelines: material.pipelines,
+            custom_tags: store.custom_tags(material_id),
         }));
     }
     let material_store = material_store?;

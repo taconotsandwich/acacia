@@ -12,7 +12,7 @@ use acacia_gpu::{GpuDevice, GpuTextureId, TexturePool, TextureStore};
 use acacia_render::{
     AcaciaRenderFeature, AcaciaRenderer, CameraViewport, FrameTarget, FrameTargetDescriptor, FrameTargetKind,
     PipelineSlot, RenderCorePlugin, RenderOutputDescriptor, RenderResources, RenderTargetSettings, ResourceSizing,
-    drive_render_pipeline, engine::RhiRenderGraph,
+    drive_render_pipeline,
 };
 use acacia_rhi::{BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, ColorTargetState};
 use acacia_rhi::{
@@ -66,62 +66,67 @@ impl AcaciaRenderFeature for NativeFeature {
     fn name(&self) -> &str {
         "Native scene"
     }
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            let pipeline = world.resource::<NativePipeline>().clone();
+            let (_, _, native_width, native_height) = graph.native_output_rect();
+            let render_width = graph.viewport_width();
+            let render_height = graph.viewport_height();
+            graph.add_pass("scene", |builder| {
+                builder.write_color_with_clear(
+                    "scene",
+                    TextureFormat::Rgba16Float,
+                    Color {
+                        r: 0.25,
+                        g: 0.25,
+                        b: 0.25,
+                        a: 1.0,
+                    },
+                );
+                builder.write_depth("depth", TextureFormat::Depth32Float);
+            });
+            graph.add_pass("native_scene", |builder| {
+                let scene_id = builder.read("scene");
+                let depth_id = builder.read("depth");
+                let hdr_id =
+                    builder.write_color_sized("hdr", TextureFormat::Rgba16Float, ResourceSizing::OutputRelative(1.0));
+                builder.set_execute(move |context, resources| {
+                    assert_size(resources, scene_id, "scene", (render_width, render_height));
+                    assert_size(resources, depth_id, "depth", (render_width, render_height));
+                    assert_size(resources, hdr_id, "hdr", (native_width, native_height));
+                    let scene = resources.allocations.texture_handle(scene_id).unwrap();
+                    let group = resources
+                        .gpu
+                        .create_bind_group(&BindGroupDescriptor {
+                            label: Some("output_sizing_native"),
+                            layout: &pipeline.layout,
+                            entries: &[BindGroupEntry {
+                                binding: 0,
+                                resource: BindingResource::TextureView(resources.textures.view(scene).unwrap()),
+                            }],
+                        })
+                        .unwrap();
+                    let pass = context.pass();
+                    pass.set_pipeline(&pipeline.pipeline);
+                    pass.set_bind_group(0, &group, &[]);
+                    pass.draw(0..3, 0..1);
+                });
+            });
+            graph.import_texture("reference", world.resource::<NativePipeline>().reference);
+            graph.add_compute_pass("matching_import", |builder| {
+                let matched_id = builder.write_color_matching("matched_import", TextureFormat::Rgba8Unorm, "reference");
+                builder.keep();
+                builder.set_compute_execute(move |_, resources| {
+                    assert_size(resources, matched_id, "matched_import", (9, 7));
+                });
+            });
+        });
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for NativeFeature {
     fn produces(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color("hdr".into())]
-    }
-    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
-        let pipeline = world.resource::<NativePipeline>().clone();
-        let (_, _, native_width, native_height) = graph.native_output_rect();
-        let render_width = graph.viewport_width();
-        let render_height = graph.viewport_height();
-        graph.add_pass("scene", |builder| {
-            builder.write_color_with_clear(
-                "scene",
-                TextureFormat::Rgba16Float,
-                Color {
-                    r: 0.25,
-                    g: 0.25,
-                    b: 0.25,
-                    a: 1.0,
-                },
-            );
-            builder.write_depth("depth", TextureFormat::Depth32Float);
-        });
-        graph.add_pass("native_scene", |builder| {
-            let scene_id = builder.read("scene");
-            let depth_id = builder.read("depth");
-            let hdr_id =
-                builder.write_color_sized("hdr", TextureFormat::Rgba16Float, ResourceSizing::OutputRelative(1.0));
-            builder.set_execute(move |context, resources| {
-                assert_size(resources, scene_id, "scene", (render_width, render_height));
-                assert_size(resources, depth_id, "depth", (render_width, render_height));
-                assert_size(resources, hdr_id, "hdr", (native_width, native_height));
-                let scene = resources.allocations.texture_handle(scene_id).unwrap();
-                let group = resources
-                    .gpu
-                    .create_bind_group(&BindGroupDescriptor {
-                        label: Some("output_sizing_native"),
-                        layout: &pipeline.layout,
-                        entries: &[BindGroupEntry {
-                            binding: 0,
-                            resource: BindingResource::TextureView(resources.textures.view(scene).unwrap()),
-                        }],
-                    })
-                    .unwrap();
-                let pass = context.pass();
-                pass.set_pipeline(&pipeline.pipeline);
-                pass.set_bind_group(0, &group, &[]);
-                pass.draw(0..3, 0..1);
-            });
-        });
-        graph.import_texture("reference", world.resource::<NativePipeline>().reference);
-        graph.add_compute_pass("matching_import", |builder| {
-            let matched_id = builder.write_color_matching("matched_import", TextureFormat::Rgba8Unorm, "reference");
-            builder.keep();
-            builder.set_compute_execute(move |_, resources| {
-                assert_size(resources, matched_id, "matched_import", (9, 7));
-            });
-        });
     }
 }
 
@@ -133,30 +138,34 @@ impl AcaciaRenderFeature for CheckPost {
     fn name(&self) -> &str {
         "Check native post"
     }
-    fn build(&self, graph: &mut RhiRenderGraph, _: &World) {
-        let (_, _, width, height) = graph.native_output_rect();
-        graph.add_compute_pass("check_post_sizes", |builder| {
-            builder.keep();
-            let ids = [
-                "bloom_prefilter",
-                "bloom_result",
-                "bloomed_hdr",
-                "color_graded_hdr",
-                "ldr",
-                "anti_aliased_ldr",
-            ]
-            .map(|name| (name, builder.read(name)));
-            builder.set_compute_execute(move |_, resources| {
-                for &(name, id) in &ids[2..] {
-                    assert_size(resources, id, name, (width, height));
-                }
-                for &(name, id) in &ids[..2] {
-                    assert_size(resources, id, name, ((width / 2).max(1), (height / 2).max(1)));
-                }
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, _| {
+            let (_, _, width, height) = graph.native_output_rect();
+            graph.add_compute_pass("check_post_sizes", |builder| {
+                builder.keep();
+                let ids = [
+                    "bloom_prefilter",
+                    "bloom_result",
+                    "bloomed_hdr",
+                    "color_graded_hdr",
+                    "ldr",
+                    "anti_aliased_ldr",
+                ]
+                .map(|name| (name, builder.read(name)));
+                builder.set_compute_execute(move |_, resources| {
+                    for &(name, id) in &ids[2..] {
+                        assert_size(resources, id, name, (width, height));
+                    }
+                    for &(name, id) in &ids[..2] {
+                        assert_size(resources, id, name, ((width / 2).max(1), (height / 2).max(1)));
+                    }
+                });
             });
         });
     }
 }
+
+impl acacia_render::engine::NativeRenderFeature for CheckPost {}
 
 fn assert_size(resources: &RenderResources, id: acacia_render::VirtualResourceId, name: &str, expected: (u32, u32)) {
     let handle = resources.allocations.texture_handle(id).unwrap();

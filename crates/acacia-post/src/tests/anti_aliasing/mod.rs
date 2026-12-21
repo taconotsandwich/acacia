@@ -47,7 +47,7 @@ fn anti_aliasing_builds_expected_pass_names() {
     graph.add_pass("tonemap", |b| {
         b.write_color("ldr", TextureFormat::Rgba8UnormSrgb);
     });
-    AcaciaAntiAliasingFeature::new().build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaAntiAliasingFeature::new(), &mut graph, &world);
 
     let names = acacia_render::debug::pass_names(&graph);
     assert!(names.contains(&"anti_aliasing"));
@@ -62,7 +62,7 @@ fn anti_aliasing_passes_survive_when_ldr_is_consumed() {
     graph.add_pass("tonemap", |b| {
         b.write_color("ldr", TextureFormat::Rgba8UnormSrgb);
     });
-    AcaciaAntiAliasingFeature::new().build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaAntiAliasingFeature::new(), &mut graph, &world);
     graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
     graph.add_pass("composite", |b| {
         b.read("anti_aliased_ldr");

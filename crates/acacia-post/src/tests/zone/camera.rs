@@ -49,8 +49,8 @@ fn effect_passes(world: &World) -> (bool, bool) {
         b.write_color("hdr", HDR);
         b.write_depth("depth", acacia_rhi::TextureFormat::Depth32Float);
     });
-    AcaciaDepthOfFieldFeature::new().build(&mut graph, world);
-    AcaciaMotionBlurFeature::new().build(&mut graph, world);
+    acacia_render::engine::run_feature_passes(&AcaciaDepthOfFieldFeature::new(), &mut graph, world);
+    acacia_render::engine::run_feature_passes(&AcaciaMotionBlurFeature::new(), &mut graph, world);
     let names = acacia_render::debug::pass_names(&graph);
     (names.contains(&"dof_setup"), names.contains(&"motion_blur_color"))
 }

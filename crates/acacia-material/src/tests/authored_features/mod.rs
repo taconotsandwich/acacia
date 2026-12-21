@@ -2,9 +2,8 @@ use super::*;
 use acacia_binary::{Table, Value};
 use acacia_light3d::shadow::{ShadowConfig, ShadowFilter, ShadowQuality};
 use acacia_render::config::RenderFeatureDescriptor;
-use acacia_render::{
-    AcaciaRenderFeature, AcaciaRenderFeatureConfig, AcaciaRenderer, AcaciaRendererConfig, CameraRenderers,
-};
+use acacia_render::engine::NativeRenderFeature;
+use acacia_render::{AcaciaRenderFeatureConfig, AcaciaRenderer, AcaciaRendererConfig, CameraRenderers};
 
 fn registry() -> RenderFeatureConstructorRegistry {
     let mut registry = RenderFeatureConstructorRegistry::new();

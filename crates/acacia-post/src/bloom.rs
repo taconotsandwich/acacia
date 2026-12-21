@@ -134,30 +134,6 @@ impl AcaciaRenderFeature for AcaciaBloomFeature {
         "acacia::bloom"
     }
 
-    fn settings_schema(&self) -> SettingSchema {
-        SettingSchema::new(
-            self.id().to_owned(),
-            vec![
-                f32_field("threshold", 1.0, Some(0.0), None),
-                f32_field("intensity", 0.8, Some(0.0), None),
-                f32_field("scatter", 0.7, Some(0.0), Some(1.0)),
-                u32_field("max_iterations", 6, 1, None),
-            ],
-        )
-        .expect("bloom settings schema")
-    }
-
-    fn apply_settings(&mut self, settings: &SettingBlock) -> Result<(), FeatureSettingError> {
-        self.config = BloomConfig {
-            enabled: true,
-            threshold: setting_f32(settings, "threshold")?,
-            intensity: setting_f32(settings, "intensity")?,
-            scatter: setting_f32(settings, "scatter")?,
-            max_iterations: setting_u32(settings, "max_iterations")?,
-        };
-        Ok(())
-    }
-
     fn event(&self) -> Option<RenderPassEvent> {
         Some(RenderPassEvent::PostProcessing)
     }
@@ -174,6 +150,185 @@ impl AcaciaRenderFeature for AcaciaBloomFeature {
         "Extracts bright HDR highlights, blurs them, and produces a bloomed HDR target"
     }
 
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            if !self.is_active() {
+                return;
+            }
+            let config = self.view_config(world);
+            if !config.enabled {
+                return;
+            }
+
+            let hdr_format = world
+                .get_resource::<RenderTargetSettings>()
+                .map(|settings| *settings)
+                .unwrap_or_default()
+                .hdr_format;
+            let settings = BloomSettings::from_config(config);
+            let shader_packages = Arc::new(BloomShaderPackages::from_world(world));
+
+            let prefilter_cell = Arc::clone(&self.pipelines);
+            let prefilter_shaders = Arc::clone(&shader_packages);
+            let prefilter_params = self.prefilter_params.clone();
+            graph.add_pass("bloom_prefilter", move |b| {
+                let input = b.read_scene_color();
+                b.write_color_sized(
+                    "bloom_prefilter",
+                    hdr_format,
+                    ResourceSizing::Matching {
+                        resource: input,
+                        scale: 0.5,
+                    },
+                );
+                b.set_execute(move |ctx, res| {
+                    let Some(hdr_handle) = res.allocations.texture_handle(input) else {
+                        tracing::warn!("bloom_prefilter: scene colour texture handle missing");
+                        return;
+                    };
+                    let Ok(hdr_view) = res.textures.view(hdr_handle) else {
+                        tracing::warn!("bloom_prefilter: scene colour texture view failed");
+                        return;
+                    };
+
+                    let device = res.gpu;
+                    let Ok(pipelines) = bloom_pipelines(&prefilter_cell, device, hdr_format, &prefilter_shaders) else {
+                        return;
+                    };
+                    let Ok(sampler) = linear_sampler(device, "bloom_prefilter_sampler") else {
+                        return;
+                    };
+                    let params = BloomPrefilterParamsGpu {
+                        threshold: settings.threshold,
+                        knee: settings.threshold * 0.5,
+                        _padding: glam::Vec2::ZERO,
+                    };
+                    let Ok(params_buffer) = prefilter_params.write(device, &params.encode(), |buffer, bytes| {
+                        ctx.write_buffer(buffer, 0, bytes);
+                    }) else {
+                        return;
+                    };
+                    let Ok(bind_group) = texture_params_bind_group(
+                        device,
+                        "bloom_prefilter_bg",
+                        &pipelines.texture_params_layout,
+                        hdr_view,
+                        &sampler,
+                        &params_buffer,
+                    ) else {
+                        return;
+                    };
+
+                    let pass = ctx.pass();
+                    pass.set_pipeline(&pipelines.prefilter_pipeline);
+                    pass.set_bind_group(0, &bind_group, &[]);
+                    pass.draw(0..3, 0..1);
+                });
+            });
+
+            for (pass_name, source_name, target_name, axis, uniform) in [
+                (
+                    "bloom_blur_x",
+                    "bloom_prefilter",
+                    "bloom_blur_x",
+                    BlurAxis::Horizontal,
+                    self.blur_x_slot.clone(),
+                ),
+                (
+                    "bloom_blur",
+                    "bloom_blur_x",
+                    "bloom_result",
+                    BlurAxis::Vertical,
+                    self.blur_y_slot.clone(),
+                ),
+            ] {
+                add_bloom_blur_pass(
+                    graph,
+                    (pass_name, source_name, target_name, axis),
+                    hdr_format,
+                    settings,
+                    self.filter_gpu.clone(),
+                    uniform,
+                );
+            }
+
+            let combine_cell = Arc::clone(&self.pipelines);
+            let combine_shaders = Arc::clone(&shader_packages);
+            let combine_params = self.combine_params.clone();
+            graph.add_pass("bloom_combine", move |b| {
+                let input = b.read_scene_color();
+                let bloom_id = b.read("bloom_result");
+                b.write_color_sized(
+                    "bloomed_hdr",
+                    hdr_format,
+                    ResourceSizing::Matching {
+                        resource: input,
+                        scale: 1.0,
+                    },
+                );
+                b.publish_scene_color("bloomed_hdr");
+                b.set_execute(move |ctx, res| {
+                    let Some(hdr_handle) = res.allocations.texture_handle(input) else {
+                        tracing::warn!("bloom_combine: scene colour texture handle missing");
+                        return;
+                    };
+                    let Some(bloom_handle) = res.allocations.texture_handle(bloom_id) else {
+                        tracing::warn!("bloom_combine: bloom_result texture handle missing");
+                        return;
+                    };
+                    let Ok(hdr_view) = res.textures.view(hdr_handle) else {
+                        tracing::warn!("bloom_combine: scene colour texture view failed");
+                        return;
+                    };
+                    let Ok(bloom_view) = res.textures.view(bloom_handle) else {
+                        tracing::warn!("bloom_combine: bloom_result texture view failed");
+                        return;
+                    };
+
+                    let device = res.gpu;
+                    let Ok(pipelines) = bloom_pipelines(&combine_cell, device, hdr_format, &combine_shaders) else {
+                        return;
+                    };
+                    let Ok(sampler) = linear_sampler(device, "bloom_combine_sampler") else {
+                        return;
+                    };
+                    let params = BloomCombineParamsGpu {
+                        intensity: settings.intensity,
+                        scatter: settings.scatter,
+                        _padding: glam::Vec2::ZERO,
+                    };
+                    let Ok(params_buffer) = combine_params.write(device, &params.encode(), |buffer, bytes| {
+                        ctx.write_buffer(buffer, 0, bytes);
+                    }) else {
+                        return;
+                    };
+                    let Ok(bind_group) = two_texture_params_bind_group(
+                        device,
+                        "bloom_combine_bg",
+                        &pipelines.combine_layout,
+                        hdr_view,
+                        bloom_view,
+                        &sampler,
+                        &params_buffer,
+                    ) else {
+                        return;
+                    };
+
+                    let pass = ctx.pass();
+                    pass.set_pipeline(&pipelines.combine_pipeline);
+                    pass.set_bind_group(0, &bind_group, &[]);
+                    pass.draw(0..3, 0..1);
+                });
+            });
+        });
+    }
+
+    fn is_active(&self) -> bool {
+        self.config.enabled
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for AcaciaBloomFeature {
     fn requires(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color("hdr".into())]
     }
@@ -206,179 +361,28 @@ impl AcaciaRenderFeature for AcaciaBloomFeature {
         Ok(())
     }
 
-    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
-        if !self.is_active() {
-            return;
-        }
-        let config = self.view_config(world);
-        if !config.enabled {
-            return;
-        }
-
-        let hdr_format = world
-            .get_resource::<RenderTargetSettings>()
-            .map(|settings| *settings)
-            .unwrap_or_default()
-            .hdr_format;
-        let settings = BloomSettings::from_config(config);
-        let shader_packages = Arc::new(BloomShaderPackages::from_world(world));
-
-        let prefilter_cell = Arc::clone(&self.pipelines);
-        let prefilter_shaders = Arc::clone(&shader_packages);
-        let prefilter_params = self.prefilter_params.clone();
-        graph.add_pass("bloom_prefilter", move |b| {
-            let input = b.read_scene_color();
-            b.write_color_sized(
-                "bloom_prefilter",
-                hdr_format,
-                ResourceSizing::Matching {
-                    resource: input,
-                    scale: 0.5,
-                },
-            );
-            b.set_execute(move |ctx, res| {
-                let Some(hdr_handle) = res.allocations.texture_handle(input) else {
-                    tracing::warn!("bloom_prefilter: scene colour texture handle missing");
-                    return;
-                };
-                let Ok(hdr_view) = res.textures.view(hdr_handle) else {
-                    tracing::warn!("bloom_prefilter: scene colour texture view failed");
-                    return;
-                };
-
-                let device = res.gpu;
-                let Ok(pipelines) = bloom_pipelines(&prefilter_cell, device, hdr_format, &prefilter_shaders) else {
-                    return;
-                };
-                let Ok(sampler) = linear_sampler(device, "bloom_prefilter_sampler") else {
-                    return;
-                };
-                let params = BloomPrefilterParamsGpu {
-                    threshold: settings.threshold,
-                    knee: settings.threshold * 0.5,
-                    _padding: glam::Vec2::ZERO,
-                };
-                let Ok(params_buffer) = prefilter_params.write(device, &params.encode(), |buffer, bytes| {
-                    ctx.write_buffer(buffer, 0, bytes);
-                }) else {
-                    return;
-                };
-                let Ok(bind_group) = texture_params_bind_group(
-                    device,
-                    "bloom_prefilter_bg",
-                    &pipelines.texture_params_layout,
-                    hdr_view,
-                    &sampler,
-                    &params_buffer,
-                ) else {
-                    return;
-                };
-
-                let pass = ctx.pass();
-                pass.set_pipeline(&pipelines.prefilter_pipeline);
-                pass.set_bind_group(0, &bind_group, &[]);
-                pass.draw(0..3, 0..1);
-            });
-        });
-
-        for (pass_name, source_name, target_name, axis, uniform) in [
-            (
-                "bloom_blur_x",
-                "bloom_prefilter",
-                "bloom_blur_x",
-                BlurAxis::Horizontal,
-                self.blur_x_slot.clone(),
-            ),
-            (
-                "bloom_blur",
-                "bloom_blur_x",
-                "bloom_result",
-                BlurAxis::Vertical,
-                self.blur_y_slot.clone(),
-            ),
-        ] {
-            add_bloom_blur_pass(
-                graph,
-                (pass_name, source_name, target_name, axis),
-                hdr_format,
-                settings,
-                self.filter_gpu.clone(),
-                uniform,
-            );
-        }
-
-        let combine_cell = Arc::clone(&self.pipelines);
-        let combine_shaders = Arc::clone(&shader_packages);
-        let combine_params = self.combine_params.clone();
-        graph.add_pass("bloom_combine", move |b| {
-            let input = b.read_scene_color();
-            let bloom_id = b.read("bloom_result");
-            b.write_color_sized(
-                "bloomed_hdr",
-                hdr_format,
-                ResourceSizing::Matching {
-                    resource: input,
-                    scale: 1.0,
-                },
-            );
-            b.publish_scene_color("bloomed_hdr");
-            b.set_execute(move |ctx, res| {
-                let Some(hdr_handle) = res.allocations.texture_handle(input) else {
-                    tracing::warn!("bloom_combine: scene colour texture handle missing");
-                    return;
-                };
-                let Some(bloom_handle) = res.allocations.texture_handle(bloom_id) else {
-                    tracing::warn!("bloom_combine: bloom_result texture handle missing");
-                    return;
-                };
-                let Ok(hdr_view) = res.textures.view(hdr_handle) else {
-                    tracing::warn!("bloom_combine: scene colour texture view failed");
-                    return;
-                };
-                let Ok(bloom_view) = res.textures.view(bloom_handle) else {
-                    tracing::warn!("bloom_combine: bloom_result texture view failed");
-                    return;
-                };
-
-                let device = res.gpu;
-                let Ok(pipelines) = bloom_pipelines(&combine_cell, device, hdr_format, &combine_shaders) else {
-                    return;
-                };
-                let Ok(sampler) = linear_sampler(device, "bloom_combine_sampler") else {
-                    return;
-                };
-                let params = BloomCombineParamsGpu {
-                    intensity: settings.intensity,
-                    scatter: settings.scatter,
-                    _padding: glam::Vec2::ZERO,
-                };
-                let Ok(params_buffer) = combine_params.write(device, &params.encode(), |buffer, bytes| {
-                    ctx.write_buffer(buffer, 0, bytes);
-                }) else {
-                    return;
-                };
-                let Ok(bind_group) = two_texture_params_bind_group(
-                    device,
-                    "bloom_combine_bg",
-                    &pipelines.combine_layout,
-                    hdr_view,
-                    bloom_view,
-                    &sampler,
-                    &params_buffer,
-                ) else {
-                    return;
-                };
-
-                let pass = ctx.pass();
-                pass.set_pipeline(&pipelines.combine_pipeline);
-                pass.set_bind_group(0, &bind_group, &[]);
-                pass.draw(0..3, 0..1);
-            });
-        });
+    fn settings_schema(&self) -> SettingSchema {
+        SettingSchema::new(
+            self.id().to_owned(),
+            vec![
+                f32_field("threshold", 1.0, Some(0.0), None),
+                f32_field("intensity", 0.8, Some(0.0), None),
+                f32_field("scatter", 0.7, Some(0.0), Some(1.0)),
+                u32_field("max_iterations", 6, 1, None),
+            ],
+        )
+        .expect("bloom settings schema")
     }
 
-    fn is_active(&self) -> bool {
-        self.config.enabled
+    fn apply_settings(&mut self, settings: &SettingBlock) -> Result<(), FeatureSettingError> {
+        self.config = BloomConfig {
+            enabled: true,
+            threshold: setting_f32(settings, "threshold")?,
+            intensity: setting_f32(settings, "intensity")?,
+            scatter: setting_f32(settings, "scatter")?,
+            max_iterations: setting_u32(settings, "max_iterations")?,
+        };
+        Ok(())
     }
 }
 

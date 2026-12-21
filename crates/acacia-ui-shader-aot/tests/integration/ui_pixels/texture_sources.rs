@@ -1,7 +1,6 @@
 use super::{CanvasMode, SIZE, assert_pixel, configured_world, gallery, render_prepared};
 use acacia_ecs::World;
 use acacia_gpu::GpuDevice;
-use acacia_render::feature::AcaciaRenderFeature;
 use acacia_rhi::TextureFormat;
 use acacia_ui_api::UIImageSampler;
 use acacia_ui_paint::*;
@@ -105,7 +104,11 @@ fn world_with(
     format: UIDynamicSourceFormat,
     pump: UIDynamicFramePump,
     configure: impl FnOnce(&mut World),
-) -> (World, Box<dyn AcaciaRenderFeature>, UIDynamicSourceId) {
+) -> (
+    World,
+    Box<dyn acacia_render::engine::NativeRenderFeature>,
+    UIDynamicSourceId,
+) {
     let mut authored = gallery::authored("", "", true, SIZE);
     let list = authored.remove_resource::<UIDrawList>().unwrap();
     let entries = authored.remove_resource::<UIOverlayDrawList>().unwrap();
@@ -131,7 +134,7 @@ fn world_with(
     (world, feature, source)
 }
 
-fn draw(gpu: &GpuDevice, world: &World, feature: &dyn AcaciaRenderFeature) -> Vec<u8> {
+fn draw(gpu: &GpuDevice, world: &World, feature: &dyn acacia_render::engine::NativeRenderFeature) -> Vec<u8> {
     render_prepared(gpu, world, feature, OUTPUT, CanvasMode::Overlay, [SIZE; 2])
 }
 

@@ -9,7 +9,7 @@ use acacia_core::{SettingBlend, SettingBlock, SettingSchema, SettingValueKind};
 
 use super::FeatureSettingError;
 use super::settings::settings_block;
-use crate::{AcaciaRenderFeature, CameraSourceKind, RenderPassEvent, RenderingPaths};
+use crate::{CameraSourceKind, NativeRenderFeature, RenderPassEvent, RenderingPaths};
 
 /// A render feature as its package registers it with its constructor.
 /// Built with [`new`](Self::new) and the `with_*` methods; a feature with
@@ -53,7 +53,7 @@ impl RenderFeatureDescriptor {
     /// `asset_type`, for every camera kind: its id, settings schema,
     /// rendering paths, event and order are the feature's own.
     #[must_use]
-    pub fn from_feature(feature: &dyn AcaciaRenderFeature, asset_type: &'static str) -> Self {
+    pub fn from_feature(feature: &dyn NativeRenderFeature, asset_type: &'static str) -> Self {
         let descriptor = Self::new(feature.id(), asset_type)
             .with_settings(feature.settings_schema())
             .with_rendering_paths(feature.rendering_paths())

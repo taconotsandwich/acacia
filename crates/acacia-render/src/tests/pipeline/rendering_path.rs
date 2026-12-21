@@ -16,10 +16,13 @@ impl AcaciaRenderFeature for PathFeature {
     fn name(&self) -> &str {
         self.id
     }
-    fn build(&self, _graph: &mut RhiRenderGraph, _world: &World) {}
+    fn add_passes(&self, _graph: &mut crate::RenderGraph, _ctx: &crate::RenderGraphContext<'_>) {}
     fn rendering_paths(&self) -> RenderingPaths {
         self.paths
     }
+}
+
+impl crate::engine::NativeRenderFeature for PathFeature {
     fn required_by(&self) -> RenderingPaths {
         self.required_by
     }

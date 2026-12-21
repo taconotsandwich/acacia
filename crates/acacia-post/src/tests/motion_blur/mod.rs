@@ -65,7 +65,7 @@ fn motion_blur_reads_depth_motion_and_reactive_except_in_neighbour_pass() {
         b.write_color(MOTION, MOTION_FORMAT);
         b.write_color(REACTIVE, REACTIVE_FORMAT);
     });
-    AcaciaMotionBlurFeature::new().build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaMotionBlurFeature::new(), &mut graph, &world);
 
     assert_eq!(pass_names(&graph), ["scene", TILES, NEIGHBOURS, COLOR]);
     assert_eq!(graph.scene_color(), COLOR);

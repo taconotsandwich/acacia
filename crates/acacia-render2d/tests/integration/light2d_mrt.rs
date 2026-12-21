@@ -25,7 +25,7 @@ fn sprite_normal_absent_without_light2d_active() {
     let mut graph = RhiRenderGraph::new(128, 128);
 
     let feature = AcaciaSpritesFeature::with_target("hdr");
-    feature.build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&feature, &mut graph, &world);
 
     assert!(
         !graph.has_resource(SPRITE_NORMAL_TARGET),
@@ -41,7 +41,7 @@ fn sprite_normal_declared_when_light2d_active_present() {
     let mut graph = RhiRenderGraph::new(128, 128);
 
     let feature = AcaciaSpritesFeature::with_target("hdr");
-    feature.build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&feature, &mut graph, &world);
 
     assert!(
         graph.has_resource(SPRITE_NORMAL_TARGET),
@@ -64,7 +64,7 @@ fn full_plugin_path_no_light2d_omits_sprite_normal() {
 
     let mut graph = RhiRenderGraph::new(128, 128);
     let feature = AcaciaSpritesFeature::with_target("hdr");
-    feature.build(&mut graph, &app.world);
+    acacia_render::engine::run_feature_passes(&feature, &mut graph, &app.world);
 
     assert!(
         !graph.has_resource(SPRITE_NORMAL_TARGET),
@@ -90,7 +90,7 @@ fn full_plugin_path_with_light2d_declares_sprite_normal() {
 
     let mut graph = RhiRenderGraph::new(128, 128);
     let feature = AcaciaSpritesFeature::with_target("hdr");
-    feature.build(&mut graph, &app.world);
+    acacia_render::engine::run_feature_passes(&feature, &mut graph, &app.world);
 
     assert!(
         graph.has_resource(SPRITE_NORMAL_TARGET),

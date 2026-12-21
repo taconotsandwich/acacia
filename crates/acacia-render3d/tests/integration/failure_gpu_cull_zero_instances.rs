@@ -112,7 +112,7 @@ fn gpu_cull_pass_indirect_args_buffer_size_is_still_20_when_max_instances_is_zer
 
     let mut graph = RhiRenderGraph::new(1920, 1080);
     let world = World::new();
-    feature.build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&feature, &mut graph, &world);
 
     // Both compute passes are declared regardless of instance count; the
     // build closure does not gate on max_instances.

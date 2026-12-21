@@ -34,6 +34,7 @@ fn authored_draw_preparation_keeps_ordered_passes_in_each_render_phase() {
             opaque: opaque.clone(),
             transparent: transparent.clone(),
         },
+        custom_tags: Arc::from([]),
     };
     let mut draw_lists = DrawLists::new();
 

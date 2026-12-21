@@ -58,19 +58,26 @@ impl AcaciaRenderFeature for DepthNormalPrepass {
     fn name(&self) -> &str {
         "Depth-Normal Prepass"
     }
+    fn add_passes(
+        &self,
+        _graph: &mut acacia_render::RenderGraph,
+        _ctx: &acacia_render::RenderGraphContext<'_>,
+    ) {}
+    fn rendering_paths(&self) -> RenderingPaths {
+        RenderingPaths::only(RenderingPath::Forward).with(RenderingPath::ForwardPlus)
+    }
+    fn drawn_on_demand(&self) -> bool {
+        true
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for DepthNormalPrepass {
     fn produces(&self) -> Vec<PipelineSlot> {
         vec![
             PipelineSlot::Color("normal".into()),
             PipelineSlot::Color("metallic_roughness".into()),
             PipelineSlot::Depth("depth".into()),
         ]
-    }
-    fn build(&self, _graph: &mut RhiRenderGraph, _world: &World) {}
-    fn rendering_paths(&self) -> RenderingPaths {
-        RenderingPaths::only(RenderingPath::Forward).with(RenderingPath::ForwardPlus)
-    }
-    fn drawn_on_demand(&self) -> bool {
-        true
     }
 }
 

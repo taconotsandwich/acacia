@@ -32,22 +32,26 @@ impl AcaciaRenderFeature for ObserveOutput {
     fn name(&self) -> &str {
         "SSR actual output pose witness"
     }
-    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
-        let observed = world
-            .get_resource::<CurrentRenderView>()
-            .zip(world.get_resource::<CurrentViewHistory>())
-            .map(|(view, history)| Observed {
-                view: *view,
-                camera: world.resource::<CurrentRenderCamera>().entity,
-                key: history.key(),
-                frame: history.frame_index(),
-                extent: [graph.viewport_width(), graph.viewport_height()],
-                canonical: render_camera_3d(world)
-                    .map(|(_, camera, pose)| camera.projection_matrix() * camera.view_matrix(&pose)),
-            });
-        *world.resource::<Witness>().0.lock().unwrap() = observed;
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            let observed = world
+                .get_resource::<CurrentRenderView>()
+                .zip(world.get_resource::<CurrentViewHistory>())
+                .map(|(view, history)| Observed {
+                    view: *view,
+                    camera: world.resource::<CurrentRenderCamera>().entity,
+                    key: history.key(),
+                    frame: history.frame_index(),
+                    extent: [graph.viewport_width(), graph.viewport_height()],
+                    canonical: render_camera_3d(world)
+                        .map(|(_, camera, pose)| camera.projection_matrix() * camera.view_matrix(&pose)),
+                });
+            *world.resource::<Witness>().0.lock().unwrap() = observed;
+        });
     }
 }
+
+impl acacia_render::engine::NativeRenderFeature for ObserveOutput {}
 
 #[derive(Clone, Copy)]
 struct RetainedOutput {

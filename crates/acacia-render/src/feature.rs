@@ -2,7 +2,7 @@ use acacia_core::{SettingBlock, SettingSchema};
 use acacia_ecs::World;
 
 use crate::config::FeatureSettingError;
-use crate::graph::RhiRenderGraph;
+use crate::render_graph::{RenderGraph, RenderGraphContext};
 
 /// Error warming render pipelines before drawing a frame.
 #[derive(Debug, thiserror::Error)]
@@ -195,21 +195,6 @@ pub trait AcaciaRenderFeature: Send + Sync + 'static {
         ""
     }
 
-    /// What this feature needs from earlier features in the pipeline.
-    fn requires(&self) -> Vec<PipelineSlot> {
-        vec![]
-    }
-
-    /// What this feature provides to later features in the pipeline.
-    fn produces(&self) -> Vec<PipelineSlot> {
-        vec![]
-    }
-
-    /// Whether this feature participates in scene captures.
-    fn in_capture(&self) -> bool {
-        true
-    }
-
     /// The event this feature draws at in a renderer. A feature with none
     /// draws where it was added, after the features already in the renderer,
     /// and an authored renderer can only place it by naming an event.
@@ -223,59 +208,14 @@ pub trait AcaciaRenderFeature: Send + Sync + 'static {
         0
     }
 
-    /// Add passes to the render graph.
-    fn build(&self, graph: &mut RhiRenderGraph, world: &World);
-
-    fn warm(&self, _world: &World, _path: RenderingPath) -> Result<(), PipelineWarmupError> {
-        Ok(())
-    }
-
-    /// Add passes to the frame graph, which runs once each frame before
-    /// any of its outputs, for work the outputs share: shadow maps, probe
-    /// captures, lookup tables and uploads. The frame graph has no output
-    /// and keeps every pass; its extent is the frame target's at render
-    /// scale and it draws at one sample. What its passes make leaves the
-    /// graph in textures and buffers the feature imports, for the outputs
-    /// to read. A feature in several pipelines builds its frame passes
-    /// once.
-    fn build_frame(&self, _graph: &mut RhiRenderGraph, _world: &World) {}
-
     /// Whether this feature is currently active. Inactive features are skipped.
     fn is_active(&self) -> bool {
         true
     }
 
-    /// Whether this feature participates in the current output's view.
-    /// Preparation and graph construction use the same decision.
-    fn draws_in_output(&self, _world: &World) -> bool {
+    /// Whether this feature participates in scene captures.
+    fn in_capture(&self) -> bool {
         true
-    }
-
-    /// Whether this feature resolves its result over frames from a jittered
-    /// projection. A camera view drawn with a pipeline that has such a
-    /// feature active offsets its projection by a sub-pixel amount that
-    /// changes each frame, on every frame of its history but the first; see
-    /// [`CurrentRenderView::jitter`](crate::CurrentRenderView::jitter).
-    /// Such a feature resolves the pixels the output marks in
-    /// [`REACTIVE`](crate::reactive::REACTIVE) from the current frame, and
-    /// reads it whenever the graph has it.
-    fn jitter(&self) -> bool {
-        false
-    }
-
-    /// Whether this feature's passes sample [`MOTION`](crate::motion::MOTION)
-    /// whenever it draws. An output drawn with such a feature writes the
-    /// motion of the objects that moved; see
-    /// [`CurrentRenderCameraOutput::motion_vectors`](crate::camera::CurrentRenderCameraOutput::motion_vectors).
-    fn reads_motion(&self) -> bool {
-        false
-    }
-
-    /// Whether this feature draws in only the outputs a planned frame picks
-    /// for it, rather than in every output. See
-    /// [`RenderFrame::plan`](crate::RenderFrame::plan).
-    fn draws_once_per_frame(&self) -> bool {
-        false
     }
 
     /// The rendering paths this feature draws on. A pipeline shaped for a
@@ -284,18 +224,65 @@ pub trait AcaciaRenderFeature: Send + Sync + 'static {
         RenderingPaths::ALL
     }
 
+    /// Whether this feature resolves its result over frames from a jittered
+    /// projection.
+    fn jitter(&self) -> bool {
+        false
+    }
+
+    /// Whether this feature's passes sample motion vectors whenever it draws.
+    fn reads_motion(&self) -> bool {
+        false
+    }
+
+    /// Whether this feature draws only for features after it.
+    fn drawn_on_demand(&self) -> bool {
+        false
+    }
+
+    /// Whether this feature draws in only the outputs a planned frame picks
+    /// for it, rather than in every output.
+    fn draws_once_per_frame(&self) -> bool {
+        false
+    }
+
+    /// Add per-camera or per-output passes to `graph`.
+    fn add_passes(&self, graph: &mut RenderGraph, ctx: &RenderGraphContext<'_>);
+
+    /// Add frame-scoped passes run once per frame before any camera output.
+    fn add_frame_passes(&self, _graph: &mut RenderGraph, _ctx: &RenderGraphContext<'_>) {}
+}
+
+/// Engine-only metadata and pipeline hooks for built-in [`AcaciaRenderFeature`]s.
+///
+/// Built-in engine features implement both [`AcaciaRenderFeature`] and
+/// `NativeRenderFeature`. Plain script features implement [`AcaciaRenderFeature`]
+/// alone and receive default engine metadata through [`crate::AcaciaRenderer::add_script_feature`].
+pub trait NativeRenderFeature: AcaciaRenderFeature {
+    /// What this feature needs from earlier features in the pipeline.
+    fn requires(&self) -> Vec<PipelineSlot> {
+        vec![]
+    }
+
+    /// What this feature provides to later features in the pipeline.
+    fn produces(&self) -> Vec<PipelineSlot> {
+        vec![]
+    }
+
+    fn warm(&self, _world: &World, _path: RenderingPath) -> Result<(), PipelineWarmupError> {
+        Ok(())
+    }
+
+    /// Whether this feature participates in the current output's view.
+    /// Preparation and graph construction use the same decision.
+    fn draws_in_output(&self, _world: &World) -> bool {
+        true
+    }
+
     /// The rendering paths that cannot draw without this feature. A pipeline
     /// shaped for one of them turns it on.
     fn required_by(&self) -> RenderingPaths {
         RenderingPaths::NONE
-    }
-
-    /// Whether this feature draws only for the features after it: only
-    /// while a later feature the pipeline draws requires a slot it
-    /// produces that no feature drawn before that one produces. A prepass
-    /// is one, drawn for the effects that read what it makes.
-    fn drawn_on_demand(&self) -> bool {
-        false
     }
 
     /// Whether this feature can draw on a device with `capabilities`.
@@ -306,16 +293,12 @@ pub trait AcaciaRenderFeature: Send + Sync + 'static {
     }
 
     /// Whether this feature builds the view's light clusters for lit passes.
-    /// Shaping a pipeline for a rendering path without any feature that
-    /// clusters lights reports
-    /// [`RenderFeatureDiagnostic::NoLightClusters`](crate::config::RenderFeatureDiagnostic::NoLightClusters).
     fn clusters_lights(&self) -> bool {
         false
     }
 
     /// The settings this feature reads: the schema a renderer's settings
-    /// for it are checked against, named by the feature id. Its fields that
-    /// blend by `Lerp` are the ones a zone override may blend.
+    /// for it are checked against, named by the feature id.
     fn settings_schema(&self) -> SettingSchema {
         SettingSchema {
             type_name: self.id().to_owned(),
@@ -323,15 +306,135 @@ pub trait AcaciaRenderFeature: Send + Sync + 'static {
         }
     }
 
-    /// Take `settings`, already checked against
-    /// [`settings_schema`](Self::settings_schema). A renderer applies them
-    /// once it constructs the feature, at assembly and each time a renderer
-    /// is applied again; a value the schema allows that the feature cannot
-    /// use is an error, and the feature keeps the settings it had.
+    /// Take `settings`, already checked against [`Self::settings_schema`].
     fn apply_settings(&mut self, _settings: &SettingBlock) -> Result<(), FeatureSettingError> {
         Ok(())
     }
 }
+
+pub(crate) struct ScriptFeatureAdapter<F>(pub(crate) F);
+
+impl<F: AcaciaRenderFeature> AcaciaRenderFeature for ScriptFeatureAdapter<F> {
+    fn id(&self) -> &'static str {
+        self.0.id()
+    }
+
+    fn name(&self) -> &str {
+        self.0.name()
+    }
+
+    fn description(&self) -> &str {
+        self.0.description()
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        self.0.event()
+    }
+
+    fn order(&self) -> i32 {
+        self.0.order()
+    }
+
+    fn is_active(&self) -> bool {
+        self.0.is_active()
+    }
+
+    fn in_capture(&self) -> bool {
+        self.0.in_capture()
+    }
+
+    fn rendering_paths(&self) -> RenderingPaths {
+        self.0.rendering_paths()
+    }
+
+    fn jitter(&self) -> bool {
+        self.0.jitter()
+    }
+
+    fn reads_motion(&self) -> bool {
+        self.0.reads_motion()
+    }
+
+    fn drawn_on_demand(&self) -> bool {
+        self.0.drawn_on_demand()
+    }
+
+    fn draws_once_per_frame(&self) -> bool {
+        self.0.draws_once_per_frame()
+    }
+
+    fn add_passes(&self, graph: &mut RenderGraph, ctx: &RenderGraphContext<'_>) {
+        self.0.add_passes(graph, ctx);
+    }
+
+    fn add_frame_passes(&self, graph: &mut RenderGraph, ctx: &RenderGraphContext<'_>) {
+        self.0.add_frame_passes(graph, ctx);
+    }
+}
+
+impl<F: AcaciaRenderFeature> NativeRenderFeature for ScriptFeatureAdapter<F> {}
+
+pub(crate) struct ArcScriptFeatureAdapter(pub(crate) std::sync::Arc<dyn AcaciaRenderFeature>);
+
+impl AcaciaRenderFeature for ArcScriptFeatureAdapter {
+    fn id(&self) -> &'static str {
+        self.0.id()
+    }
+
+    fn name(&self) -> &str {
+        self.0.name()
+    }
+
+    fn description(&self) -> &str {
+        self.0.description()
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        self.0.event()
+    }
+
+    fn order(&self) -> i32 {
+        self.0.order()
+    }
+
+    fn is_active(&self) -> bool {
+        self.0.is_active()
+    }
+
+    fn in_capture(&self) -> bool {
+        self.0.in_capture()
+    }
+
+    fn rendering_paths(&self) -> RenderingPaths {
+        self.0.rendering_paths()
+    }
+
+    fn jitter(&self) -> bool {
+        self.0.jitter()
+    }
+
+    fn reads_motion(&self) -> bool {
+        self.0.reads_motion()
+    }
+
+    fn drawn_on_demand(&self) -> bool {
+        self.0.drawn_on_demand()
+    }
+
+    fn draws_once_per_frame(&self) -> bool {
+        self.0.draws_once_per_frame()
+    }
+
+    fn add_passes(&self, graph: &mut RenderGraph, ctx: &RenderGraphContext<'_>) {
+        self.0.add_passes(graph, ctx);
+    }
+
+    fn add_frame_passes(&self, graph: &mut RenderGraph, ctx: &RenderGraphContext<'_>) {
+        self.0.add_frame_passes(graph, ctx);
+    }
+}
+
+impl NativeRenderFeature for ArcScriptFeatureAdapter {}
 
 /// Read-only metadata about a feature, for editor UI.
 #[non_exhaustive]

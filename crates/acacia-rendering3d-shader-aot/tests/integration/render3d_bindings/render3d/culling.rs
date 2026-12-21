@@ -116,13 +116,16 @@ pub fn culled_instances_draw_through_the_compact_group(mut fixture: Fixture) {
         );
         let mut graph = RhiRenderGraph::new(geometry::SIZE, geometry::SIZE);
         graph.import_texture("hdr", output);
-        AcaciaGpuCullFeature {
-            max_instances: batches.map_or(2, |cull: MultiBatchCull| cull.batch_count * cull.max_per_batch),
-            hiz_enabled: false,
-            multi_batch: batches,
-            ..Default::default()
-        }
-        .build(&mut graph, &world);
+        acacia_render::engine::run_feature_passes(
+            &AcaciaGpuCullFeature {
+                max_instances: batches.map_or(2, |cull: MultiBatchCull| cull.batch_count * cull.max_per_batch),
+                hiz_enabled: false,
+                multi_batch: batches,
+                ..Default::default()
+            },
+            &mut graph,
+            &world,
+        );
         graph.add_pass("culled_geometry", |builder| {
             let instances_id = builder.read_buffer("instance_data");
             let visible_id = builder.read_buffer("visible_instances");

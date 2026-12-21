@@ -1,6 +1,5 @@
 use acacia_ecs::World;
 use acacia_gpu::api::{RenderPass, RenderPipeline};
-use acacia_render::engine::RhiRenderGraph;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPath, RenderingPaths};
 use acacia_render::{RenderResources, RenderTargetSettings};
 use acacia_render3d::InstanceTable;

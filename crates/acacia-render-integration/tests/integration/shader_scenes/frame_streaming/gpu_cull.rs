@@ -88,12 +88,12 @@ fn draw(
     gpu: &GpuDevice,
     frames: &mut Frames,
     world: &World,
-    feature: &dyn AcaciaRenderFeature,
+    feature: &dyn acacia_render::engine::NativeRenderFeature,
     outputs: (&str, &str),
     target: GpuTextureId,
 ) {
     let mut graph = RhiRenderGraph::new(SIZE, SIZE);
-    feature.build(&mut graph, world);
+    acacia_render::engine::run_feature_passes(&feature, &mut graph, world);
     graph.import_texture("target", target);
     graph.add_pass("culled_draw", |pass| {
         pass.read_buffer(outputs.0);
@@ -114,7 +114,7 @@ fn still_frames_write_no_cull_parameters() {
     let world = cull_world(&gpu, &mut frames);
     struct FeatureCase {
         name: &'static str,
-        feature: Box<dyn AcaciaRenderFeature>,
+        feature: Box<dyn acacia_render::engine::NativeRenderFeature>,
         outputs: (&'static str, &'static str),
         want: (u64, u64),
     }

@@ -12,7 +12,6 @@ use acacia_mesh::SurfaceVertex;
 use acacia_render::RenderPassEvent;
 use acacia_render::RenderTargetSettings;
 use acacia_render::camera::CurrentRenderCameraOutput;
-use acacia_render::engine::RhiRenderGraph;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 use acacia_render::motion::{MOTION, MOTION_FORMAT};
 use acacia_render3d::InstanceTable;
@@ -75,16 +74,139 @@ impl AcaciaRenderFeature for AcaciaObjectMotionFeature {
         "Writes the screen motion of the objects that moved"
     }
 
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            if !writes_motion(world) || !graph.has_resource("depth") {
+                return;
+            }
+            crate::opaque_batches::compact::ensure_gpu_cull_pass(graph, world);
+            let target = PipelineTarget::of(
+                &world
+                    .get_resource::<RenderTargetSettings>()
+                    .map(|settings| *settings)
+                    .unwrap_or_default(),
+            );
+            let key = PipelineKey::of(target);
+
+            graph.add_pass("object_motion", |b| {
+                acacia_render3d::depend_on_skinned_deformation(b);
+                let batch_buffers = crate::opaque_batches::draw::declare_opaque_batch_reads(b);
+                let phase2_buffers = crate::opaque_batches::draw::declare_opaque_phase2_reads(b);
+                b.write_color_with_clear(MOTION, MOTION_FORMAT, Color::TRANSPARENT);
+                // Joins the depth's writers, loading and storing it while writing
+                // nothing, so that it follows every pass that draws into the depth,
+                // the passes that only read it included.
+                b.write_depth("depth", target.depth_format);
+                b.set_execute_with_world(move |ctx, world, res| {
+                    let Some(motion) = world.get_resource::<ObjectMotionGpu>() else {
+                        tracing::warn!("object_motion: ObjectMotionGpu missing");
+                        return;
+                    };
+                    let Some(pipelines) = motion.pipelines.get(&key) else {
+                        tracing::warn!("object_motion: pipelines missing");
+                        return;
+                    };
+                    let Some(camera_ub) = world.get_resource::<CameraUniformBuffer>() else {
+                        tracing::warn!("object_motion: CameraUniformBuffer missing");
+                        return;
+                    };
+                    let Some(draw_lists) = world.get_resource::<DrawLists>() else {
+                        return;
+                    };
+                    let Ok(camera_bg) = res.bind_groups.get_group(camera_ub.bind_group) else {
+                        tracing::warn!("object_motion: camera bind group lookup failed");
+                        return;
+                    };
+
+                    let pass = ctx.pass();
+                    pass.set_bind_group(0, camera_bg, &[]);
+
+                    let used_gpu_batches = crate::opaque_batches::draw::try_draw_rigid_motion_batches(
+                        pass,
+                        world,
+                        res,
+                        batch_buffers,
+                        MOTION_BUCKETS,
+                        |double_sided| pipelines.request(MotionDrawMode::Rigid, double_sided).resolve(res.gpu),
+                    )
+                    .is_some();
+                    let _ = crate::opaque_batches::draw::try_draw_rigid_motion_batches(
+                        pass,
+                        world,
+                        res,
+                        phase2_buffers,
+                        &[crate::OpaqueBucket::GBuffer],
+                        |double_sided| pipelines.request(MotionDrawMode::Rigid, double_sided).resolve(res.gpu),
+                    );
+
+                    let table_bg = world
+                        .get_resource::<InstanceTable>()
+                        .and_then(|table| table.bind_group())
+                        .and_then(|handle| res.bind_groups.get_group(handle).ok());
+                    let Some(table_bg) = table_bg else {
+                        if !used_gpu_batches {
+                            tracing::warn!("object_motion: instance table bind group missing");
+                        }
+                        return;
+                    };
+
+                    let mut active_pipeline: Option<(MotionDrawMode, bool)> = None;
+                    for cmd in moving_draws(&draw_lists) {
+                        if used_gpu_batches && cmd.previous_vertex_buffer.is_none() {
+                            continue;
+                        }
+                        let mode = draw_mode_for_command(cmd);
+                        let Ok(vb) = res.buffers.get(cmd.vertex_buffer()) else {
+                            continue;
+                        };
+                        let previous_vb = match mode {
+                            MotionDrawMode::Deformed => {
+                                let Ok(prev) = res
+                                    .buffers
+                                    .get(cmd.previous_vertex_buffer.unwrap_or(cmd.vertex_buffer()))
+                                else {
+                                    continue;
+                                };
+                                Some(prev)
+                            }
+                            MotionDrawMode::Rigid => None,
+                        };
+                        let Ok(ib) = res.buffers.get(cmd.gpu_mesh.index_buffer) else {
+                            continue;
+                        };
+                        let state = (mode, cmd.double_sided);
+                        if active_pipeline != Some(state) {
+                            let pipeline = match pipelines.request(mode, cmd.double_sided).resolve(res.gpu) {
+                                Ok(pipeline) => pipeline,
+                                Err(error) => {
+                                    tracing::warn!(%error, "object motion pipeline unavailable");
+                                    continue;
+                                }
+                            };
+                            pass.set_pipeline(&pipeline);
+                            pass.set_bind_group(1, table_bg, &[]);
+                            active_pipeline = Some(state);
+                        }
+                        pass.set_vertex_buffer(0, vb.slice(..));
+                        if let Some(prev) = previous_vb {
+                            pass.set_vertex_buffer(1, prev.slice(..));
+                        }
+                        pass.set_index_buffer(ib.slice(..), acacia_rhi::IndexFormat::Uint32);
+                        pass.draw_indexed(0..cmd.gpu_mesh.index_count, 0, cmd.instance_range());
+                    }
+                });
+            });
+        });
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for AcaciaObjectMotionFeature {
     fn requires(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Depth("depth".into())]
     }
 
     fn produces(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color(MOTION.into())]
-    }
-
-    fn draws_in_output(&self, world: &World) -> bool {
-        writes_motion(world)
     }
 
     fn warm(
@@ -95,127 +217,8 @@ impl AcaciaRenderFeature for AcaciaObjectMotionFeature {
         warmup::warm(world)
     }
 
-    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
-        if !writes_motion(world) || !graph.has_resource("depth") {
-            return;
-        }
-        crate::opaque_batches::compact::ensure_gpu_cull_pass(graph, world);
-        let target = PipelineTarget::of(
-            &world
-                .get_resource::<RenderTargetSettings>()
-                .map(|settings| *settings)
-                .unwrap_or_default(),
-        );
-        let key = PipelineKey::of(target);
-
-        graph.add_pass("object_motion", |b| {
-            acacia_render3d::depend_on_skinned_deformation(b);
-            let batch_buffers = crate::opaque_batches::draw::declare_opaque_batch_reads(b);
-            let phase2_buffers = crate::opaque_batches::draw::declare_opaque_phase2_reads(b);
-            b.write_color_with_clear(MOTION, MOTION_FORMAT, Color::TRANSPARENT);
-            // Joins the depth's writers, loading and storing it while writing
-            // nothing, so that it follows every pass that draws into the depth,
-            // the passes that only read it included.
-            b.write_depth("depth", target.depth_format);
-            b.set_execute_with_world(move |ctx, world, res| {
-                let Some(motion) = world.get_resource::<ObjectMotionGpu>() else {
-                    tracing::warn!("object_motion: ObjectMotionGpu missing");
-                    return;
-                };
-                let Some(pipelines) = motion.pipelines.get(&key) else {
-                    tracing::warn!("object_motion: pipelines missing");
-                    return;
-                };
-                let Some(camera_ub) = world.get_resource::<CameraUniformBuffer>() else {
-                    tracing::warn!("object_motion: CameraUniformBuffer missing");
-                    return;
-                };
-                let Some(draw_lists) = world.get_resource::<DrawLists>() else {
-                    return;
-                };
-                let Ok(camera_bg) = res.bind_groups.get_group(camera_ub.bind_group) else {
-                    tracing::warn!("object_motion: camera bind group lookup failed");
-                    return;
-                };
-
-                let pass = ctx.pass();
-                pass.set_bind_group(0, camera_bg, &[]);
-
-                let used_gpu_batches = crate::opaque_batches::draw::try_draw_rigid_motion_batches(
-                    pass,
-                    world,
-                    res,
-                    batch_buffers,
-                    MOTION_BUCKETS,
-                    |double_sided| pipelines.request(MotionDrawMode::Rigid, double_sided).resolve(res.gpu),
-                )
-                .is_some();
-                let _ = crate::opaque_batches::draw::try_draw_rigid_motion_batches(
-                    pass,
-                    world,
-                    res,
-                    phase2_buffers,
-                    &[crate::OpaqueBucket::GBuffer],
-                    |double_sided| pipelines.request(MotionDrawMode::Rigid, double_sided).resolve(res.gpu),
-                );
-
-                let table_bg = world
-                    .get_resource::<InstanceTable>()
-                    .and_then(|table| table.bind_group())
-                    .and_then(|handle| res.bind_groups.get_group(handle).ok());
-                let Some(table_bg) = table_bg else {
-                    if !used_gpu_batches {
-                        tracing::warn!("object_motion: instance table bind group missing");
-                    }
-                    return;
-                };
-
-                let mut active_pipeline: Option<(MotionDrawMode, bool)> = None;
-                for cmd in moving_draws(&draw_lists) {
-                    if used_gpu_batches && cmd.previous_vertex_buffer.is_none() {
-                        continue;
-                    }
-                    let mode = draw_mode_for_command(cmd);
-                    let Ok(vb) = res.buffers.get(cmd.vertex_buffer()) else {
-                        continue;
-                    };
-                    let previous_vb = match mode {
-                        MotionDrawMode::Deformed => {
-                            let Ok(prev) = res
-                                .buffers
-                                .get(cmd.previous_vertex_buffer.unwrap_or(cmd.vertex_buffer()))
-                            else {
-                                continue;
-                            };
-                            Some(prev)
-                        }
-                        MotionDrawMode::Rigid => None,
-                    };
-                    let Ok(ib) = res.buffers.get(cmd.gpu_mesh.index_buffer) else {
-                        continue;
-                    };
-                    let state = (mode, cmd.double_sided);
-                    if active_pipeline != Some(state) {
-                        let pipeline = match pipelines.request(mode, cmd.double_sided).resolve(res.gpu) {
-                            Ok(pipeline) => pipeline,
-                            Err(error) => {
-                                tracing::warn!(%error, "object motion pipeline unavailable");
-                                continue;
-                            }
-                        };
-                        pass.set_pipeline(&pipeline);
-                        pass.set_bind_group(1, table_bg, &[]);
-                        active_pipeline = Some(state);
-                    }
-                    pass.set_vertex_buffer(0, vb.slice(..));
-                    if let Some(prev) = previous_vb {
-                        pass.set_vertex_buffer(1, prev.slice(..));
-                    }
-                    pass.set_index_buffer(ib.slice(..), acacia_rhi::IndexFormat::Uint32);
-                    pass.draw_indexed(0..cmd.gpu_mesh.index_count, 0, cmd.instance_range());
-                }
-            });
-        });
+    fn draws_in_output(&self, world: &World) -> bool {
+        writes_motion(world)
     }
 }
 

@@ -126,66 +126,70 @@ impl AcaciaRenderFeature for KeptFeature {
         "Kept passes"
     }
 
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            let kept = world.resource::<Kept>().clone();
+            let count = kept.clone();
+            graph.add_compute_pass("count_runs", |builder| {
+                builder.keep();
+                builder.set_compute_execute(move |context, _| {
+                    let pass = context.pass();
+                    pass.set_pipeline(&count.count);
+                    pass.set_bind_group(0, count.runs_bind_group.as_ref(), &[]);
+                    pass.dispatch_workgroups(1, 1, 1);
+                });
+            });
+
+            let draw = kept.clone();
+            graph.add_pass("draw_history", |builder| {
+                builder.write_color_with_clear(HISTORY, TextureFormat::Rgba8Unorm, Color::TRANSPARENT);
+                builder.set_execute(move |context, _| {
+                    let pass = context.pass();
+                    pass.set_pipeline(&draw.draw);
+                    pass.draw(0..3, 0..1);
+                });
+            });
+            graph.keep_texture(HISTORY);
+
+            let previous = world
+                .get_resource::<CurrentViewHistory>()
+                .and_then(|history| history.texture(HISTORY));
+            if let Some(previous) = previous {
+                graph.import_texture(PREVIOUS, previous);
+            }
+            graph.add_pass("show_previous", |builder| {
+                if previous.is_some() {
+                    builder.read(PREVIOUS);
+                }
+                builder.write_to(FRAME_TARGET_GRAPH_OUTPUT);
+                builder.set_execute(move |context, resources| {
+                    let Some(previous) = previous else {
+                        return;
+                    };
+                    let bind_group = resources
+                        .gpu
+                        .create_bind_group(&BindGroupDescriptor {
+                            label: Some("kept_passes_previous"),
+                            layout: &kept.texture_layout,
+                            entries: &[BindGroupEntry {
+                                binding: 0,
+                                resource: BindingResource::TextureView(resources.textures.view(previous).unwrap()),
+                            }],
+                        })
+                        .unwrap();
+                    let pass = context.pass();
+                    pass.set_pipeline(&kept.show);
+                    pass.set_bind_group(0, &bind_group, &[]);
+                    pass.draw(0..3, 0..1);
+                });
+            });
+        });
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for KeptFeature {
     fn produces(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color(FRAME_TARGET_GRAPH_OUTPUT.into())]
-    }
-
-    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
-        let kept = world.resource::<Kept>().clone();
-        let count = kept.clone();
-        graph.add_compute_pass("count_runs", |builder| {
-            builder.keep();
-            builder.set_compute_execute(move |context, _| {
-                let pass = context.pass();
-                pass.set_pipeline(&count.count);
-                pass.set_bind_group(0, count.runs_bind_group.as_ref(), &[]);
-                pass.dispatch_workgroups(1, 1, 1);
-            });
-        });
-
-        let draw = kept.clone();
-        graph.add_pass("draw_history", |builder| {
-            builder.write_color_with_clear(HISTORY, TextureFormat::Rgba8Unorm, Color::TRANSPARENT);
-            builder.set_execute(move |context, _| {
-                let pass = context.pass();
-                pass.set_pipeline(&draw.draw);
-                pass.draw(0..3, 0..1);
-            });
-        });
-        graph.keep_texture(HISTORY);
-
-        let previous = world
-            .get_resource::<CurrentViewHistory>()
-            .and_then(|history| history.texture(HISTORY));
-        if let Some(previous) = previous {
-            graph.import_texture(PREVIOUS, previous);
-        }
-        graph.add_pass("show_previous", |builder| {
-            if previous.is_some() {
-                builder.read(PREVIOUS);
-            }
-            builder.write_to(FRAME_TARGET_GRAPH_OUTPUT);
-            builder.set_execute(move |context, resources| {
-                let Some(previous) = previous else {
-                    return;
-                };
-                let bind_group = resources
-                    .gpu
-                    .create_bind_group(&BindGroupDescriptor {
-                        label: Some("kept_passes_previous"),
-                        layout: &kept.texture_layout,
-                        entries: &[BindGroupEntry {
-                            binding: 0,
-                            resource: BindingResource::TextureView(resources.textures.view(previous).unwrap()),
-                        }],
-                    })
-                    .unwrap();
-                let pass = context.pass();
-                pass.set_pipeline(&kept.show);
-                pass.set_bind_group(0, &bind_group, &[]);
-                pass.draw(0..3, 0..1);
-            });
-        });
     }
 }
 

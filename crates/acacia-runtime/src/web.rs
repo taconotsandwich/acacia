@@ -122,6 +122,8 @@ async fn build_web_app(
         #[cfg(feature = "acacia-compute")]
         if config.has_package("acacia-compute") {
             app.add_plugin(acacia_gpu::GpuComputePlugin);
+            #[cfg(all(feature = "acacia-rendering", not(feature = "server")))]
+            crate::compute_bridge::install_render_graph_compute_bridge(&mut app.world);
         }
         if web_2d_only {
             #[cfg(feature = "acacia-rendering2d")]

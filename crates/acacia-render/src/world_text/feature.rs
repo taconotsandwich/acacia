@@ -3,10 +3,10 @@ use std::collections::HashMap;
 use acacia_ecs::{RenderLayers, World};
 use acacia_rhi::TextureFormat;
 
-use crate::graph::RhiRenderGraph;
 use crate::{
     AcaciaRenderFeature, CameraViewportPixels, CurrentRenderCamera, CurrentRenderView, FRAME_TARGET_GRAPH_OUTPUT,
-    FrameTarget, PipelineSlot, RenderPassEvent, RenderTargetSettings, camera_pass_rect, collect_camera_viewports,
+    FrameTarget, NativeRenderFeature, PipelineSlot, RenderGraph, RenderGraphContext, RenderPassEvent,
+    RenderTargetSettings, camera_pass_rect, collect_camera_viewports,
 };
 
 use super::gpu::draw_world_text_entry;
@@ -107,6 +107,67 @@ impl AcaciaRenderFeature for AcaciaWorldTextFeature {
         "Standalone world-space TextRenderer glyphs rendered into the visible render pipeline"
     }
 
+    fn add_passes(&self, graph: &mut RenderGraph, ctx: &RenderGraphContext<'_>) {
+        crate::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            if graph.is_world_text_interleaved() {
+                return;
+            }
+            let entries = collect_visible_world_text_entries(world);
+            if entries.is_empty() {
+                return;
+            }
+            let target = self.target;
+            let native = graph.native_output_rect();
+            let depth_attachment = self.depth_attachment;
+            let format = world_text_target_format(world, target);
+            let output_import = graph.imported_texture(FRAME_TARGET_GRAPH_OUTPUT);
+            graph.add_pass("world_text", |b| {
+                b.read(target);
+                if depth_attachment {
+                    b.read_depth("depth");
+                }
+                let target_id = b.write_color(target, format);
+                b.set_execute_with_world(move |ctx, world, res| {
+                    let Some(current_view) = world.get_resource::<CurrentRenderView>() else {
+                        return;
+                    };
+                    let Some(handle) = res.allocations.attachment_handle(target_id) else {
+                        return;
+                    };
+                    let Ok(texture) = res.textures.texture(handle) else {
+                        return;
+                    };
+                    let (width, height) = (texture.width(), texture.height());
+                    let mut viewports = HashMap::new();
+                    collect_camera_viewports(world, &mut viewports);
+                    let (output_width, output_height) = output_import
+                        .and_then(|handle| res.textures.texture(handle).ok())
+                        .map(|t| (t.width(), t.height()))
+                        .unwrap_or((width, height));
+                    let camera = current_view
+                        .entity
+                        .and_then(|entity| viewports.get(&entity).copied())
+                        .map(|viewport| crate::engine::viewport_pixel_rect(viewport, output_width, output_height))
+                        .unwrap_or(CameraViewportPixels {
+                            x: native.0,
+                            y: native.1,
+                            width: native.2,
+                            height: native.3,
+                        });
+                    let intermediate = (target != FRAME_TARGET_GRAPH_OUTPUT).then_some((width, height));
+                    let Some(viewport) = camera_pass_rect(camera, native, intermediate) else {
+                        return;
+                    };
+                    for entry in &entries {
+                        draw_world_text_entry(ctx.pass(), world, entry, format, viewport, depth_attachment);
+                    }
+                });
+            });
+        });
+    }
+}
+
+impl NativeRenderFeature for AcaciaWorldTextFeature {
     fn requires(&self) -> Vec<PipelineSlot> {
         let mut slots = vec![PipelineSlot::Color(self.target.into())];
         if self.depth_attachment {
@@ -117,63 +178,6 @@ impl AcaciaRenderFeature for AcaciaWorldTextFeature {
 
     fn produces(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color(self.target.into())]
-    }
-
-    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
-        if graph.is_world_text_interleaved() {
-            return;
-        }
-        let entries = collect_visible_world_text_entries(world);
-        if entries.is_empty() {
-            return;
-        }
-        let target = self.target;
-        let native = graph.native_output_rect();
-        let depth_attachment = self.depth_attachment;
-        let format = world_text_target_format(world, target);
-        let output_import = graph.imported_texture(FRAME_TARGET_GRAPH_OUTPUT);
-        graph.add_pass("world_text", |b| {
-            b.read(target);
-            if depth_attachment {
-                b.read_depth("depth");
-            }
-            let target_id = b.write_color(target, format);
-            b.set_execute_with_world(move |ctx, world, res| {
-                let Some(current_view) = world.get_resource::<CurrentRenderView>() else {
-                    return;
-                };
-                let Some(handle) = res.allocations.attachment_handle(target_id) else {
-                    return;
-                };
-                let Ok(texture) = res.textures.texture(handle) else {
-                    return;
-                };
-                let (width, height) = (texture.width(), texture.height());
-                let mut viewports = HashMap::new();
-                collect_camera_viewports(world, &mut viewports);
-                let (output_width, output_height) = output_import
-                    .and_then(|handle| res.textures.texture(handle).ok())
-                    .map(|t| (t.width(), t.height()))
-                    .unwrap_or((width, height));
-                let camera = current_view
-                    .entity
-                    .and_then(|entity| viewports.get(&entity).copied())
-                    .map(|viewport| crate::engine::viewport_pixel_rect(viewport, output_width, output_height))
-                    .unwrap_or(CameraViewportPixels {
-                        x: native.0,
-                        y: native.1,
-                        width: native.2,
-                        height: native.3,
-                    });
-                let intermediate = (target != FRAME_TARGET_GRAPH_OUTPUT).then_some((width, height));
-                let Some(viewport) = camera_pass_rect(camera, native, intermediate) else {
-                    return;
-                };
-                for entry in &entries {
-                    draw_world_text_entry(ctx.pass(), world, entry, format, viewport, depth_attachment);
-                }
-            });
-        });
     }
 }
 

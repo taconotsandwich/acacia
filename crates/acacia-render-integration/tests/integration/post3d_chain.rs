@@ -43,20 +43,24 @@ impl AcaciaRenderFeature for SceneGeometryStub {
         "Scene Geometry (stub)"
     }
 
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            let settings = world
+                .get_resource::<RenderTargetSettings>()
+                .map(|settings| *settings)
+                .unwrap_or_default();
+
+            graph.add_pass("opaque_unlit", |b| {
+                b.write_color("hdr", settings.hdr_format);
+                b.write_depth("depth", settings.depth_format);
+            });
+        });
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for SceneGeometryStub {
     fn produces(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color("hdr".into()), PipelineSlot::Depth("depth".into())]
-    }
-
-    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
-        let settings = world
-            .get_resource::<RenderTargetSettings>()
-            .map(|settings| *settings)
-            .unwrap_or_default();
-
-        graph.add_pass("opaque_unlit", |b| {
-            b.write_color("hdr", settings.hdr_format);
-            b.write_depth("depth", settings.depth_format);
-        });
     }
 }
 

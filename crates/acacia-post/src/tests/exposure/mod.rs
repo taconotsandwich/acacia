@@ -68,7 +68,7 @@ fn the_meter_measures_nothing_without_its_pipeline() {
     graph.add_pass("scene", |builder| {
         builder.write_color("hdr", TextureFormat::Rgba16Float);
     });
-    AcaciaExposureMeterFeature.build(&mut graph, &World::new());
+    acacia_render::engine::run_feature_passes(&AcaciaExposureMeterFeature, &mut graph, &World::new());
     graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
     graph.add_pass("present", |builder| {
         builder.read("hdr");
@@ -214,7 +214,7 @@ fn automatic_exposure_requests_frames_while_waiting_for_its_first_measurement() 
     graph.add_pass("scene", |builder| {
         builder.write_color("hdr", TextureFormat::Rgba16Float);
     });
-    AcaciaExposureMeterFeature.build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaExposureMeterFeature, &mut graph, &world);
     assert!(
         !convergence.is_converged(),
         "a meter without a result needs another frame"

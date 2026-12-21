@@ -44,7 +44,7 @@ fn ssao_builds_two_compute_passes() {
         b.write_color("normal", acacia_rhi::TextureFormat::Rgba16Uint);
     });
 
-    AcaciaSsaoFeature::new().build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaSsaoFeature::new(), &mut graph, &world);
 
     // gbuffer + depth_copy + ssao + ssao_blur = 4
     assert_eq!(graph.pass_count(), 4);
@@ -62,10 +62,10 @@ fn ssao_both_passes_in_compiled_graph() {
     });
 
     // Depth copy: depth -> depth_linear
-    crate::AcaciaDepthCopyFeature.build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&crate::AcaciaDepthCopyFeature, &mut graph, &world);
 
     // SSAO: depth_linear + normal -> ao -> ao_blurred
-    AcaciaSsaoFeature::new().build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaSsaoFeature::new(), &mut graph, &world);
 
     // Consumer that reads ao_blurred to keep it alive
     graph.add_pass("composite", |b| {
@@ -96,8 +96,8 @@ fn full_gbuffer_depth_ssao_chain() {
         b.write_color("normal", acacia_rhi::TextureFormat::Rgba16Uint);
     });
 
-    crate::AcaciaDepthCopyFeature.build(&mut graph, &world);
-    AcaciaSsaoFeature::new().build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&crate::AcaciaDepthCopyFeature, &mut graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaSsaoFeature::new(), &mut graph, &world);
 
     graph.add_pass("composite", |b| {
         b.read("ao_blurred");

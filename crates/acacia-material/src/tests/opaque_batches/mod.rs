@@ -1,3 +1,4 @@
+use acacia_render::engine::NativeRenderFeature;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -303,7 +304,6 @@ fn build_draw_runs_splits_when_any_run_key_differs_and_clear_resets() {
 #[test]
 fn compaction_helpers_and_graph_feature_follow_batch_plan() {
     use acacia_render::engine::RhiRenderGraph;
-    use acacia_render::feature::AcaciaRenderFeature;
 
     let empty = OpaqueBatches::empty();
     assert_eq!(compact_buffer_sizes(&empty), (20, 176));
@@ -355,13 +355,13 @@ fn compaction_helpers_and_graph_feature_follow_batch_plan() {
     let feature = AcaciaOpaqueCompactionFeature::new();
     assert_eq!(feature.produces().len(), 2);
     let mut empty_graph = RhiRenderGraph::new(32, 32);
-    feature.build(&mut empty_graph, &World::new());
+    acacia_render::engine::run_feature_passes(&feature, &mut empty_graph, &World::new());
     assert!(!empty_graph.has_resource("opaque_indirect_args"));
 
     let mut world = World::new();
     world.insert_resource(plan);
     let mut active_graph = RhiRenderGraph::new(32, 32);
-    feature.build(&mut active_graph, &world);
+    acacia_render::engine::run_feature_passes(&feature, &mut active_graph, &world);
     assert!(active_graph.has_resource("opaque_indirect_args"));
     assert!(active_graph.has_resource("opaque_compacted_instances"));
 }

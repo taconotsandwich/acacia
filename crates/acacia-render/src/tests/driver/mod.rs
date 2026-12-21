@@ -76,10 +76,14 @@ impl crate::feature::AcaciaRenderFeature for PassFeature {
         self.0
     }
 
-    fn build(&self, graph: &mut RhiRenderGraph, _world: &World) {
-        graph.add_pass(self.0, |_| {});
+    fn add_passes(&self, graph: &mut crate::RenderGraph, ctx: &crate::RenderGraphContext<'_>) {
+        let _ = crate::engine::with_rhi_and_world(graph, ctx, |graph, _world| {
+            graph.add_pass(self.0, |_| {});
+        });
     }
 }
+
+impl crate::engine::NativeRenderFeature for PassFeature {}
 
 fn pipeline_of(pass: &'static str) -> AcaciaRenderer {
     let mut pipeline = AcaciaRenderer::new();
@@ -220,13 +224,17 @@ impl crate::feature::AcaciaRenderFeature for PreparedFeature {
         "prepared"
     }
 
-    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
-        let current = world.get_resource::<CurrentRenderCamera>().map(|c| *c);
-        if current.is_some() && world.resource::<PreparedCameras>().0.last() == current.as_ref() {
-            graph.add_pass("prepared", |_| {});
-        }
+    fn add_passes(&self, graph: &mut crate::RenderGraph, ctx: &crate::RenderGraphContext<'_>) {
+        let _ = crate::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            let current = world.get_resource::<CurrentRenderCamera>().map(|c| *c);
+            if current.is_some() && world.resource::<PreparedCameras>().0.last() == current.as_ref() {
+                graph.add_pass("prepared", |_| {});
+            }
+        });
     }
 }
+
+impl crate::engine::NativeRenderFeature for PreparedFeature {}
 
 #[test]
 fn each_output_is_prepared_for_its_camera_before_its_graph_is_built() {
@@ -299,6 +307,18 @@ impl crate::feature::AcaciaRenderFeature for OncePerFrameFeature {
         "once"
     }
 
+    fn add_passes(&self, graph: &mut crate::RenderGraph, ctx: &crate::RenderGraphContext<'_>) {
+        let _ = crate::engine::with_rhi_and_world(graph, ctx, |graph, _world| {
+            graph.add_pass("once", |_| {});
+        });
+    }
+
+    fn draws_once_per_frame(&self) -> bool {
+        true
+    }
+}
+
+impl crate::engine::NativeRenderFeature for OncePerFrameFeature {
     fn produces(&self) -> Vec<crate::feature::PipelineSlot> {
         let target = if self.into_frame_target {
             crate::FRAME_TARGET_GRAPH_OUTPUT
@@ -306,14 +326,6 @@ impl crate::feature::AcaciaRenderFeature for OncePerFrameFeature {
             "ldr"
         };
         vec![crate::feature::PipelineSlot::Color(target.into())]
-    }
-
-    fn build(&self, graph: &mut RhiRenderGraph, _world: &World) {
-        graph.add_pass("once", |_| {});
-    }
-
-    fn draws_once_per_frame(&self) -> bool {
-        true
     }
 }
 
@@ -430,17 +442,21 @@ impl crate::feature::AcaciaRenderFeature for SceneThenComposite {
         "scene then composite"
     }
 
-    fn build(&self, graph: &mut RhiRenderGraph, _world: &World) {
-        graph.add_pass("scene", |builder| {
-            builder.write_color("hdr", acacia_rhi::TextureFormat::Rgba16Float);
-            builder.write_depth("depth", acacia_rhi::TextureFormat::Depth32Float);
-        });
-        graph.add_pass("composite", |builder| {
-            builder.read("hdr");
-            builder.write_to(crate::frame_target::FRAME_TARGET_GRAPH_OUTPUT);
+    fn add_passes(&self, graph: &mut crate::RenderGraph, ctx: &crate::RenderGraphContext<'_>) {
+        let _ = crate::engine::with_rhi_and_world(graph, ctx, |graph, _world| {
+            graph.add_pass("scene", |builder| {
+                builder.write_color("hdr", acacia_rhi::TextureFormat::Rgba16Float);
+                builder.write_depth("depth", acacia_rhi::TextureFormat::Depth32Float);
+            });
+            graph.add_pass("composite", |builder| {
+                builder.read("hdr");
+                builder.write_to(crate::frame_target::FRAME_TARGET_GRAPH_OUTPUT);
+            });
         });
     }
 }
+
+impl crate::engine::NativeRenderFeature for SceneThenComposite {}
 
 #[test]
 fn a_partial_viewport_keeps_the_target_but_clears_the_textures_its_graph_allocates() {
@@ -637,12 +653,14 @@ impl crate::feature::AcaciaRenderFeature for ConditionalFeature {
         self.id
     }
 
-    fn build(&self, _graph: &mut RhiRenderGraph, _world: &World) {}
+    fn add_passes(&self, _graph: &mut crate::RenderGraph, _ctx: &crate::RenderGraphContext<'_>) {}
 
     fn is_active(&self) -> bool {
         self.active
     }
+}
 
+impl crate::engine::NativeRenderFeature for ConditionalFeature {
     fn draws_in_output(&self, _world: &World) -> bool {
         self.draws
     }

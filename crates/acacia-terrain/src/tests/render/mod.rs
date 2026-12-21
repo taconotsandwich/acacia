@@ -27,7 +27,7 @@ fn gbuffer_feature_registers_pass_and_attachments() {
     let mut world = World::new();
     world.insert_resource(RenderTargetSettings::default());
     let mut graph = RhiRenderGraph::new(1280, 720);
-    AcaciaTerrainGBufferFeature.build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaTerrainGBufferFeature, &mut graph, &world);
     assert!(graph.has_resource(resources::ALBEDO));
     assert!(graph.has_resource(resources::NORMAL));
     assert!(graph.has_resource(resources::METALLIC_ROUGHNESS));
@@ -45,7 +45,7 @@ fn gbuffer_feature_reads_existing_depth_when_present() {
         builder.write_depth(resources::DEPTH, TextureFormat::Depth32Float);
         builder.set_execute(|_, _| {});
     });
-    AcaciaTerrainGBufferFeature.build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaTerrainGBufferFeature, &mut graph, &world);
     assert!(graph.has_resource(resources::DEPTH));
 }
 
@@ -53,7 +53,7 @@ fn gbuffer_feature_reads_existing_depth_when_present() {
 fn shadow_feature_short_circuits_without_atlas() {
     let world = World::new();
     let mut graph = RhiRenderGraph::new(1280, 720);
-    AcaciaTerrainShadowFeature.build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaTerrainShadowFeature, &mut graph, &world);
     assert!(!graph.has_resource(resources::SHADOW_ATLAS));
 }
 
@@ -73,7 +73,7 @@ fn shadow_feature_attaches_when_atlas_is_declared() {
         );
         builder.set_execute(|_, _| {});
     });
-    AcaciaTerrainShadowFeature.build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaTerrainShadowFeature, &mut graph, &world);
     assert!(graph.has_resource(resources::SHADOW_ATLAS));
     assert!(graph.pass_count() >= 2);
 }
@@ -92,7 +92,7 @@ fn shadow_feature_stays_live_before_the_atlas_is_sampled() {
             },
         );
     });
-    AcaciaTerrainShadowFeature.build(&mut graph, &World::new());
+    acacia_render::engine::run_feature_passes(&AcaciaTerrainShadowFeature, &mut graph, &World::new());
     graph.add_pass("lighting", |b| {
         b.read(resources::SHADOW_ATLAS);
         b.write_color("color", TextureFormat::Rgba8Unorm);
@@ -113,7 +113,7 @@ fn debug_lod_passes(world: &World) -> usize {
         builder.write_color(FRAME_TARGET_GRAPH_OUTPUT, TextureFormat::Rgba8UnormSrgb);
         builder.set_execute(|_, _| {});
     });
-    AcaciaTerrainDebugLodFeature.build(&mut graph, world);
+    acacia_render::engine::run_feature_passes(&AcaciaTerrainDebugLodFeature, &mut graph, world);
     graph.pass_count()
 }
 
@@ -138,7 +138,7 @@ fn debug_lod_feature_respects_settings() {
 
     // Without an output to draw over, the overlay adds nothing.
     let mut graph = RhiRenderGraph::new(1280, 720);
-    AcaciaTerrainDebugLodFeature.build(&mut graph, &enabled);
+    acacia_render::engine::run_feature_passes(&AcaciaTerrainDebugLodFeature, &mut graph, &enabled);
     assert_eq!(graph.pass_count(), 0);
 }
 
@@ -308,7 +308,7 @@ fn terrain_shadow_array_contribution_keeps_the_shared_producer_live() {
     graph.add_pass("mesh_cascades", |builder| {
         builder.write_depth_array("shadow_cascades", TextureFormat::Depth32Float, resolution, 2);
     });
-    AcaciaTerrainShadowFeature.build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaTerrainShadowFeature, &mut graph, &world);
     graph.add_pass("lighting", |builder| {
         builder.read("shadow_atlas");
         builder.read("shadow_cascades");
@@ -392,7 +392,7 @@ fn terrain_shadow_local_contributions_run_in_the_shared_frame_graph() {
             2,
         );
     });
-    AcaciaTerrainShadowFeature.build_frame(&mut graph, &world);
+    acacia_render::engine::run_feature_frame_passes(&AcaciaTerrainShadowFeature, &mut graph, &world);
     graph.add_pass("lighting", |builder| {
         builder.read("shadow_point_cubes");
         builder.read("shadow_spot_array");
@@ -428,7 +428,7 @@ fn terrain_shadow_local_contributions_run_in_the_shared_frame_graph() {
         let mut output = RhiRenderGraph::new(64, 64);
         output.import_texture("shadow_point_cubes", acacia_gpu::GpuTextureId::PLACEHOLDER);
         output.import_texture("shadow_spot_array", acacia_gpu::GpuTextureId::PLACEHOLDER);
-        AcaciaTerrainShadowFeature.build(&mut output, &world);
+        acacia_render::engine::run_feature_passes(&AcaciaTerrainShadowFeature, &mut output, &world);
         assert_eq!(output.pass_count(), 0, "local maps must not be rebuilt by outputs");
     }
 }

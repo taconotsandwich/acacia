@@ -6,7 +6,6 @@ use std::collections::HashMap;
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_render::config::RenderFeatureConstructorRegistry;
-use acacia_render::feature::AcaciaRenderFeature;
 use acacia_render::{
     AcaciaRenderer, CameraRenderers, CameraSourceKind, CurrentRenderView, FRAME_TARGET_GRAPH_OUTPUT, RenderViewSpace,
 };
@@ -219,7 +218,7 @@ fn reconcile_ui_features_with_target(pipeline: &mut AcaciaRenderer, overlay_targ
     };
     let info = pipeline.feature_info();
     for feature in [
-        Box::new(AcaciaUIWorldSpaceFeature::new(target, depth)) as Box<dyn AcaciaRenderFeature>,
+        Box::new(AcaciaUIWorldSpaceFeature::new(target, depth)) as Box<dyn acacia_render::engine::NativeRenderFeature>,
         Box::new(AcaciaUIScreenCameraTargetFeature::new(target, depth)),
     ] {
         let id = feature.id();

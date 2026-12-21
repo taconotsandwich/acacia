@@ -232,10 +232,12 @@ pub mod rendering {
     pub use acacia_core::script::TextureWrapMode;
     pub use acacia_gpu::script::{RenderTexture, RuntimeTexture, TextureFilterMode, TextureFormat};
     pub use acacia_render::script::{
-        AcaciaRenderCamera, AcaciaRenderFeatureScript, AcaciaRenderPasses, AcaciaRenderPipeline,
-        AcaciaRenderPipelineFrame, AcaciaRenderTarget, BlitPass, BlurPass, CameraClearMode, CameraSourceKind,
-        CameraViewport, ClearTargetPass, DrawMaterialPass, MaterialPassTag, RenderPassEvent, ScreenSize,
-        SortLayerSettings, TextRenderer,
+        AcaciaRenderCamera, AcaciaRenderFeature, AcaciaRenderPipeline, AcaciaRenderPipelineFrame, BlitDesc, BlurDesc,
+        CameraClearMode, CameraSourceKind, CameraViewport, ClearDesc, ComputeDispatchDesc, ComputePassBuilder,
+        DrawMeshDesc, GraphBufferDesc, GraphBufferUsage, GraphTextureDesc, GraphTextureSize, MaterialPassTag,
+        PrimitiveTopology, RasterPassBuilder, RenderBufferHandle, RenderGraph, RenderGraphContext, RenderGraphError,
+        RenderPassEvent, RenderSortCriteria, RenderStateBlock, RenderTextureHandle, RendererListDesc, RenderingPaths,
+        ScreenSize, SortLayerSettings, TextRenderer,
     };
     pub use acacia_text::script::Font;
 }

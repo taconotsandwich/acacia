@@ -27,6 +27,29 @@ impl AcaciaRenderFeature for CaptureFeature {
     fn in_capture(&self) -> bool {
         self.in_capture
     }
+    fn add_passes(&self, graph: &mut crate::RenderGraph, ctx: &crate::RenderGraphContext<'_>) {
+        let _ = crate::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            let (_, _, width, height) = graph.viewport_rect();
+            world.resource::<Built>().0.lock().unwrap().push((
+                self.id,
+                (width, height),
+                world.resource::<CurrentRenderCameraOutput>().capture,
+            ));
+            graph.add_pass(self.id, |builder| {
+                if let Some(input) = self.input.filter(|input| *input != "light_buffer") {
+                    builder.read(input);
+                }
+                if self.output == crate::FRAME_TARGET_GRAPH_OUTPUT {
+                    builder.write_to(self.output);
+                } else {
+                    builder.write_color(self.output, acacia_rhi::TextureFormat::Rgba16Float);
+                }
+            });
+        });
+    }
+}
+
+impl crate::engine::NativeRenderFeature for CaptureFeature {
     fn requires(&self) -> Vec<PipelineSlot> {
         self.input
             .map(|name| {
@@ -40,24 +63,6 @@ impl AcaciaRenderFeature for CaptureFeature {
     }
     fn produces(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color(self.output.into())]
-    }
-    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
-        let (_, _, width, height) = graph.viewport_rect();
-        world.resource::<Built>().0.lock().unwrap().push((
-            self.id,
-            (width, height),
-            world.resource::<CurrentRenderCameraOutput>().capture,
-        ));
-        graph.add_pass(self.id, |builder| {
-            if let Some(input) = self.input.filter(|input| *input != "light_buffer") {
-                builder.read(input);
-            }
-            if self.output == crate::FRAME_TARGET_GRAPH_OUTPUT {
-                builder.write_to(self.output);
-            } else {
-                builder.write_color(self.output, acacia_rhi::TextureFormat::Rgba16Float);
-            }
-        });
     }
 }
 

@@ -92,14 +92,14 @@ fn world_space_feature_build_reads_only_each_canvass_root_layers() {
         b.write_color("ldr", TextureFormat::Rgba8UnormSrgb);
     });
     interleaved.mark_world_ui_interleaved();
-    AcaciaUIWorldSpaceFeature::new("ldr", false).build(&mut interleaved, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaUIWorldSpaceFeature::new("ldr", false), &mut interleaved, &world);
     assert_eq!(pass_names(&interleaved), ["scene"]);
 
     let mut graph = RhiRenderGraph::new(64, 64);
     graph.add_pass("scene", |b| {
         b.write_color("ldr", TextureFormat::Rgba8UnormSrgb);
     });
-    AcaciaUIWorldSpaceFeature::new("ldr", false).build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaUIWorldSpaceFeature::new("ldr", false), &mut graph, &world);
 
     assert_eq!(
         pass_names(&graph),

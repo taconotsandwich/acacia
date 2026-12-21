@@ -9,10 +9,10 @@ use acacia_core::Entity;
 use acacia_ecs::{Resource, World};
 
 use crate::camera_source::CameraSourceKind;
+use crate::error::RenderGraphError;
 use crate::frame_target::FrameTargetKind;
-use crate::script_feature::{
-    AcaciaRenderCamera, AcaciaRenderPasses, ScriptPassError, decode_pass_buffer, encode_pass_buffer,
-};
+use crate::render_graph::{RenderGraph, RenderGraphContext};
+use crate::script_feature::AcaciaRenderCamera;
 
 use super::cameras::FrameCamera;
 use super::{PlannedOutput, RenderFrame, RenderOutputPreparers, output_target_settings, resolve_output_target};
@@ -35,7 +35,7 @@ pub trait AcaciaRenderPipeline: Send + 'static {
 ///
 /// Exposes only the script-facing frame operations: inspecting the planned
 /// cameras, rendering all cameras or an individual camera, and executing
-/// declared [`AcaciaRenderPasses`] natively through the render graph.
+/// [`RenderGraph`] passes natively.
 pub struct AcaciaRenderPipelineFrame<'a> {
     world: &'a mut World,
     frame: RenderFrame<'a>,
@@ -109,14 +109,12 @@ impl<'a> AcaciaRenderPipelineFrame<'a> {
         self.render_planned_index(index)
     }
 
-    /// Execute declared passes natively on this frame's render graph.
-    pub fn execute_passes(&mut self, passes: &AcaciaRenderPasses) -> Result<(), ScriptPassError> {
-        if passes.is_empty() {
-            return Ok(());
-        }
-        let encoded = encode_pass_buffer(passes)?;
-        let buffer = decode_pass_buffer(&encoded)?;
-        self.frame.execute_script_passes(self.world, &buffer)
+    /// Build and execute passes natively on this frame's render graph.
+    pub fn execute_graph(
+        &mut self,
+        build: impl FnOnce(&mut RenderGraph, &RenderGraphContext<'_>) -> Result<(), RenderGraphError>,
+    ) -> Result<(), RenderGraphError> {
+        self.frame.execute_script_graph(self.world, build)
     }
 
     fn plan_once_per_frame_for_all_cameras(&mut self) {
@@ -218,18 +216,6 @@ pub fn frame_render_camera_by_address(
     };
     frame.ensure_before_cameras_ran();
     Some(frame.render_planned_index(index))
-}
-
-/// Validate and execute a versioned ARPB pass buffer on `frame`.
-///
-/// Used by the C ABI bridge without widening [`AcaciaRenderPipelineFrame`]'s
-/// script method set.
-pub fn frame_execute_pass_buffer(
-    frame: &mut AcaciaRenderPipelineFrame<'_>,
-    buffer_bytes: &[u8],
-) -> Result<(), ScriptPassError> {
-    let buffer = decode_pass_buffer(buffer_bytes)?;
-    frame.frame.execute_script_passes(frame.world, &buffer)
 }
 
 /// Typed failure reported when an overridden [`AcaciaRenderPipeline::render`]

@@ -43,77 +43,82 @@ impl AcaciaRenderFeature for AcaciaTerrainForwardFeature {
         RenderingPaths::only(RenderingPath::Forward).with(RenderingPath::ForwardPlus)
     }
 
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            let scene = graph.scene_color().to_owned();
+            if graph.has_resource("albedo") || !graph.has_resource(&scene) {
+                return;
+            }
+            let format = world
+                .get_resource::<acacia_render::RenderTargetSettings>()
+                .map(|settings| *settings)
+                .unwrap_or_default()
+                .hdr_format;
+            graph.add_pass("terrain_forward", |builder| {
+                builder.write_to(&scene);
+                builder.read_depth("depth");
+                let lighting = LightingInputs::read(builder);
+                builder.set_execute_with_world(move |ctx, world, res| {
+                    let Some(terrain) = world.get_resource::<TerrainRenderResources>() else {
+                        return;
+                    };
+                    let Some(camera) = world.get_resource::<CameraUniformBuffer>() else {
+                        return;
+                    };
+                    let Some(group) = world.get_resource::<LightingGroup>() else {
+                        return;
+                    };
+                    let variant =
+                        group
+                            .layouts
+                            .variant(res.gpu, crate::pipeline::terrain_fragment_texture_count(), false);
+                    let lighting_key = group.layouts.layout(variant);
+                    let Ok(camera_layout) = res.bind_groups.get_layout(camera.layout) else {
+                        return;
+                    };
+                    let Ok(lighting_layout) = res.bind_groups.get_layout(lighting_key) else {
+                        return;
+                    };
+                    let Ok(camera_group) = res.bind_groups.get_group(camera.bind_group) else {
+                        return;
+                    };
+                    let Some(lighting_group) = lighting.bind(world, res, variant) else {
+                        return;
+                    };
+                    let layouts = ForwardLayouts {
+                        camera: camera_layout,
+                        lighting: lighting_layout,
+                        camera_key: camera.layout,
+                        lighting_key,
+                        variant,
+                    };
+                    let Some(pipeline) = terrain.forward.pipeline_for(res.gpu, &terrain, layouts, format) else {
+                        return;
+                    };
+                    ctx.pass().set_bind_group(0, camera_group, &[]);
+                    ctx.pass().set_bind_group(1, &lighting_group, &[]);
+                    draw_terrain_passes(
+                        ctx,
+                        world,
+                        &terrain,
+                        res.gpu,
+                        TerrainPassKind::Forward(&pipeline),
+                        None,
+                        None,
+                    );
+                });
+            });
+        });
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for AcaciaTerrainForwardFeature {
     fn requires(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color("hdr".into()), PipelineSlot::Depth("depth".into())]
     }
 
     fn produces(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color("hdr".into())]
-    }
-
-    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
-        let scene = graph.scene_color().to_owned();
-        if graph.has_resource("albedo") || !graph.has_resource(&scene) {
-            return;
-        }
-        let format = world
-            .get_resource::<acacia_render::RenderTargetSettings>()
-            .map(|settings| *settings)
-            .unwrap_or_default()
-            .hdr_format;
-        graph.add_pass("terrain_forward", |builder| {
-            builder.write_to(&scene);
-            builder.read_depth("depth");
-            let lighting = LightingInputs::read(builder);
-            builder.set_execute_with_world(move |ctx, world, res| {
-                let Some(terrain) = world.get_resource::<TerrainRenderResources>() else {
-                    return;
-                };
-                let Some(camera) = world.get_resource::<CameraUniformBuffer>() else {
-                    return;
-                };
-                let Some(group) = world.get_resource::<LightingGroup>() else {
-                    return;
-                };
-                let variant = group
-                    .layouts
-                    .variant(res.gpu, crate::pipeline::terrain_fragment_texture_count(), false);
-                let lighting_key = group.layouts.layout(variant);
-                let Ok(camera_layout) = res.bind_groups.get_layout(camera.layout) else {
-                    return;
-                };
-                let Ok(lighting_layout) = res.bind_groups.get_layout(lighting_key) else {
-                    return;
-                };
-                let Ok(camera_group) = res.bind_groups.get_group(camera.bind_group) else {
-                    return;
-                };
-                let Some(lighting_group) = lighting.bind(world, res, variant) else {
-                    return;
-                };
-                let layouts = ForwardLayouts {
-                    camera: camera_layout,
-                    lighting: lighting_layout,
-                    camera_key: camera.layout,
-                    lighting_key,
-                    variant,
-                };
-                let Some(pipeline) = terrain.forward.pipeline_for(res.gpu, &terrain, layouts, format) else {
-                    return;
-                };
-                ctx.pass().set_bind_group(0, camera_group, &[]);
-                ctx.pass().set_bind_group(1, &lighting_group, &[]);
-                draw_terrain_passes(
-                    ctx,
-                    world,
-                    &terrain,
-                    res.gpu,
-                    TerrainPassKind::Forward(&pipeline),
-                    None,
-                    None,
-                );
-            });
-        });
     }
 }
 

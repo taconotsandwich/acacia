@@ -172,7 +172,7 @@ fn unchanged_lighting_bindings_and_cluster_parameters_write_nothing() {
     let feature = AcaciaLightClustersFeature::new();
     let mut draw = || {
         let mut graph = RhiRenderGraph::frame_scoped(64, 64);
-        feature.build(&mut graph, &app.world);
+        acacia_render::engine::run_feature_passes(&feature, &mut graph, &app.world);
         assert!(graph.try_set_output("light_cluster_params").is_ok());
         assert!(graph.try_set_output("light_clusters").is_ok());
         assert!(graph.try_set_output("light_cluster_indices").is_ok());
@@ -212,7 +212,7 @@ fn rebuilt_clusters_retain_each_graphs_parameter_snapshot() {
     let captured = Arc::new(Mutex::new(Vec::new()));
     let graphs = [64, 128].map(|width| {
         let mut graph = RhiRenderGraph::frame_scoped(width, 64);
-        feature.build(&mut graph, &app.world);
+        acacia_render::engine::run_feature_passes(&feature, &mut graph, &app.world);
         let captured = Arc::clone(&captured);
         graph.add_compute_pass("inspect_cluster_parameters", |b| {
             let id = b.read_buffer("light_cluster_params");

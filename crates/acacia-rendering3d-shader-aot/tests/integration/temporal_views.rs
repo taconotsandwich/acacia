@@ -137,59 +137,63 @@ impl AcaciaRenderFeature for CounterFeature {
         "Temporal counter"
     }
 
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            let pipelines = world
+                .get_resource::<CounterPipelines>()
+                .map(|pipelines| pipelines.clone())
+                .expect("the counter pipelines");
+            let previous = world
+                .get_resource::<CurrentViewHistory>()
+                .and_then(|history| history.texture(COUNTER));
+            if let Some(previous) = previous {
+                graph.import_texture(PREVIOUS, previous);
+            }
+            let count = pipelines.clone();
+            graph.add_pass("count", |builder| {
+                builder.write_color_with_clear(COUNTER, TextureFormat::Rgba8Unorm, Color::TRANSPARENT);
+                builder.write_depth("depth", TextureFormat::Depth32Float);
+                if previous.is_some() {
+                    builder.read(PREVIOUS);
+                }
+                builder.set_execute(move |context, resources| {
+                    let pass = context.pass();
+                    match previous {
+                        Some(previous) => {
+                            let bind_group =
+                                texture_bind_group(resources.gpu, &count.texture_layout, resources.textures, previous);
+                            pass.set_pipeline(&count.next);
+                            pass.set_bind_group(0, &bind_group, &[]);
+                        }
+                        None => pass.set_pipeline(&count.first),
+                    }
+                    pass.draw(0..3, 0..1);
+                });
+            });
+            graph.keep_texture(COUNTER);
+            let (x, y, width, height) = graph.native_output_rect();
+            graph.add_pass("show", |builder| {
+                let counter_id = builder.read(COUNTER);
+                builder.write_to(FRAME_TARGET_GRAPH_OUTPUT);
+                builder.set_execute(move |context, resources| {
+                    let counter = resources.allocations.texture_handle(counter_id).expect("the counter");
+                    let bind_group =
+                        texture_bind_group(resources.gpu, &pipelines.texture_layout, resources.textures, counter);
+                    let pass = context.pass();
+                    pass.set_viewport(x as f32, y as f32, width as f32, height as f32, 0.0, 1.0);
+                    pass.set_scissor_rect(x, y, width, height);
+                    pass.set_pipeline(&pipelines.show);
+                    pass.set_bind_group(0, &bind_group, &[]);
+                    pass.draw(0..3, 0..1);
+                });
+            });
+        });
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for CounterFeature {
     fn produces(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color(FRAME_TARGET_GRAPH_OUTPUT.into())]
-    }
-
-    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
-        let pipelines = world
-            .get_resource::<CounterPipelines>()
-            .map(|pipelines| pipelines.clone())
-            .expect("the counter pipelines");
-        let previous = world
-            .get_resource::<CurrentViewHistory>()
-            .and_then(|history| history.texture(COUNTER));
-        if let Some(previous) = previous {
-            graph.import_texture(PREVIOUS, previous);
-        }
-        let count = pipelines.clone();
-        graph.add_pass("count", |builder| {
-            builder.write_color_with_clear(COUNTER, TextureFormat::Rgba8Unorm, Color::TRANSPARENT);
-            builder.write_depth("depth", TextureFormat::Depth32Float);
-            if previous.is_some() {
-                builder.read(PREVIOUS);
-            }
-            builder.set_execute(move |context, resources| {
-                let pass = context.pass();
-                match previous {
-                    Some(previous) => {
-                        let bind_group =
-                            texture_bind_group(resources.gpu, &count.texture_layout, resources.textures, previous);
-                        pass.set_pipeline(&count.next);
-                        pass.set_bind_group(0, &bind_group, &[]);
-                    }
-                    None => pass.set_pipeline(&count.first),
-                }
-                pass.draw(0..3, 0..1);
-            });
-        });
-        graph.keep_texture(COUNTER);
-        let (x, y, width, height) = graph.native_output_rect();
-        graph.add_pass("show", |builder| {
-            let counter_id = builder.read(COUNTER);
-            builder.write_to(FRAME_TARGET_GRAPH_OUTPUT);
-            builder.set_execute(move |context, resources| {
-                let counter = resources.allocations.texture_handle(counter_id).expect("the counter");
-                let bind_group =
-                    texture_bind_group(resources.gpu, &pipelines.texture_layout, resources.textures, counter);
-                let pass = context.pass();
-                pass.set_viewport(x as f32, y as f32, width as f32, height as f32, 0.0, 1.0);
-                pass.set_scissor_rect(x, y, width, height);
-                pass.set_pipeline(&pipelines.show);
-                pass.set_bind_group(0, &bind_group, &[]);
-                pass.draw(0..3, 0..1);
-            });
-        });
     }
 }
 

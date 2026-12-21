@@ -37,6 +37,108 @@ impl AcaciaRenderFeature for AcaciaForwardTransmissiveFeature {
         "Forward pass for transmissive PBR materials sampling the scene-color snapshot"
     }
 
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            crate::opaque_batches::compact::ensure_gpu_cull_pass(graph, world);
+            let target_settings = world
+                .get_resource::<RenderTargetSettings>()
+                .map(|settings| *settings)
+                .unwrap_or_default();
+            let hdr_format = target_settings.hdr_format;
+
+            let scene = graph.scene_color().to_owned();
+            graph.add_pass("forward_transmissive", |b| {
+                acacia_render3d::depend_on_skinned_deformation(b);
+                let batch_buffers = crate::opaque_batches::draw::declare_opaque_batch_reads(b);
+                b.write_color(&scene, hdr_format);
+                // Same read-not-write depth reasoning as forward_opaque_pbr: the
+                // read edge yields a writable depth attachment (LoadOp::Load +
+                // StoreOp::Store) without forming a second-writer cycle, so the
+                // transmissive pipeline's depth_write draws test against all
+                // opaque geometry and record their own depth for later passes.
+                b.read_depth("depth");
+                // Ordering token from scene_color_copy: guarantees the snapshot
+                // of the pre-transmissive hdr is complete before this pass
+                // overwrites hdr.
+                b.read_buffer(SCENE_COLOR_READY);
+                let lighting = LightingInputs::read(b);
+                let media_inputs = crate::vertex_media::VertexMedia::read(b);
+                b.set_execute_with_world(move |ctx, world, res| {
+                    let Some(pipeline_res) = world.get_resource::<PbrPipelineRes>() else {
+                        tracing::warn!("forward_transmissive: PbrPipelineRes missing");
+                        return;
+                    };
+                    let Some(camera_ub) = world.get_resource::<CameraUniformBuffer>() else {
+                        tracing::warn!("forward_transmissive: CameraUniformBuffer missing");
+                        return;
+                    };
+                    let Some(draw_lists) = world.get_resource::<DrawLists>() else {
+                        tracing::warn!("forward_transmissive: DrawLists missing");
+                        return;
+                    };
+                    let has_batches = world
+                        .get_resource::<crate::OpaqueBatches>()
+                        .is_some_and(|batches| batches.has_bucket(crate::OpaqueBucket::ForwardTransmissive));
+                    if draw_lists.transmissive.is_empty() && !has_batches {
+                        return;
+                    }
+                    let Some(scene_color) = world.get_resource::<SceneColorTarget>() else {
+                        tracing::warn!("forward_transmissive: SceneColorTarget missing");
+                        return;
+                    };
+                    let Ok(media_views) = camera_ub.media.views(&media_inputs, res) else {
+                        tracing::warn!("forward_transmissive: camera buffer lookup failed");
+                        return;
+                    };
+                    let Ok(camera_bg) = scene_color.fragment_bind_group(
+                        res.gpu,
+                        &pipeline_res.scene_color_bg_layout,
+                        &camera_ub,
+                        res.buffers,
+                        Some(&media_views),
+                    ) else {
+                        tracing::warn!("forward_transmissive: camera bind group creation failed");
+                        return;
+                    };
+                    let Some(lighting_bg) = lighting.bind(world, res, pipeline_res.transmissive_lighting) else {
+                        return;
+                    };
+
+                    let pass = ctx.pass();
+                    pass.set_bind_group(0, &camera_bg, &[]);
+                    pass.set_bind_group(1, &lighting_bg, &[]);
+
+                    // Opaque depth semantics render order-independently.
+                    let used_batches = super::draw_pbr_opaque_buckets(
+                        pass,
+                        world,
+                        res,
+                        &pipeline_res,
+                        PbrPass::ForwardTransmissive,
+                        batch_buffers,
+                        &[crate::OpaqueBucket::ForwardTransmissive],
+                    )
+                    .is_some();
+                    if !used_batches {
+                        let draws = draw_lists
+                            .transmissive
+                            .iter()
+                            .map(|cmd| (cmd, MaterialPassMask::FORWARD_TRANSMISSIVE));
+                        draw_pbr(pass, world, res, draws, |cmd| {
+                            pipeline_res.lookup(PbrVariantKey {
+                                pass: PbrPass::ForwardTransmissive,
+                                crossfade: cmd.crossfade && cmd.instances.is_none(),
+                                double_sided: cmd.double_sided,
+                            })
+                        });
+                    }
+                });
+            });
+        });
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for AcaciaForwardTransmissiveFeature {
     fn requires(&self) -> Vec<PipelineSlot> {
         vec![
             PipelineSlot::Color("hdr".into()),
@@ -56,103 +158,5 @@ impl AcaciaRenderFeature for AcaciaForwardTransmissiveFeature {
     ) -> Result<(), acacia_render::PipelineWarmupError> {
         use crate::warmup::WarmPass;
         crate::warmup::warm_pass(world, WarmPass::Pbr(crate::PbrPass::ForwardTransmissive), path)
-    }
-
-    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
-        crate::opaque_batches::compact::ensure_gpu_cull_pass(graph, world);
-        let target_settings = world
-            .get_resource::<RenderTargetSettings>()
-            .map(|settings| *settings)
-            .unwrap_or_default();
-        let hdr_format = target_settings.hdr_format;
-
-        let scene = graph.scene_color().to_owned();
-        graph.add_pass("forward_transmissive", |b| {
-            acacia_render3d::depend_on_skinned_deformation(b);
-            let batch_buffers = crate::opaque_batches::draw::declare_opaque_batch_reads(b);
-            b.write_color(&scene, hdr_format);
-            // Same read-not-write depth reasoning as forward_opaque_pbr: the
-            // read edge yields a writable depth attachment (LoadOp::Load +
-            // StoreOp::Store) without forming a second-writer cycle, so the
-            // transmissive pipeline's depth_write draws test against all
-            // opaque geometry and record their own depth for later passes.
-            b.read_depth("depth");
-            // Ordering token from scene_color_copy: guarantees the snapshot
-            // of the pre-transmissive hdr is complete before this pass
-            // overwrites hdr.
-            b.read_buffer(SCENE_COLOR_READY);
-            let lighting = LightingInputs::read(b);
-            let media_inputs = crate::vertex_media::VertexMedia::read(b);
-            b.set_execute_with_world(move |ctx, world, res| {
-                let Some(pipeline_res) = world.get_resource::<PbrPipelineRes>() else {
-                    tracing::warn!("forward_transmissive: PbrPipelineRes missing");
-                    return;
-                };
-                let Some(camera_ub) = world.get_resource::<CameraUniformBuffer>() else {
-                    tracing::warn!("forward_transmissive: CameraUniformBuffer missing");
-                    return;
-                };
-                let Some(draw_lists) = world.get_resource::<DrawLists>() else {
-                    tracing::warn!("forward_transmissive: DrawLists missing");
-                    return;
-                };
-                let has_batches = world
-                    .get_resource::<crate::OpaqueBatches>()
-                    .is_some_and(|batches| batches.has_bucket(crate::OpaqueBucket::ForwardTransmissive));
-                if draw_lists.transmissive.is_empty() && !has_batches {
-                    return;
-                }
-                let Some(scene_color) = world.get_resource::<SceneColorTarget>() else {
-                    tracing::warn!("forward_transmissive: SceneColorTarget missing");
-                    return;
-                };
-                let Ok(media_views) = camera_ub.media.views(&media_inputs, res) else {
-                    tracing::warn!("forward_transmissive: camera buffer lookup failed");
-                    return;
-                };
-                let Ok(camera_bg) = scene_color.fragment_bind_group(
-                    res.gpu,
-                    &pipeline_res.scene_color_bg_layout,
-                    &camera_ub,
-                    res.buffers,
-                    Some(&media_views),
-                ) else {
-                    tracing::warn!("forward_transmissive: camera bind group creation failed");
-                    return;
-                };
-                let Some(lighting_bg) = lighting.bind(world, res, pipeline_res.transmissive_lighting) else {
-                    return;
-                };
-
-                let pass = ctx.pass();
-                pass.set_bind_group(0, &camera_bg, &[]);
-                pass.set_bind_group(1, &lighting_bg, &[]);
-
-                // Opaque depth semantics render order-independently.
-                let used_batches = super::draw_pbr_opaque_buckets(
-                    pass,
-                    world,
-                    res,
-                    &pipeline_res,
-                    PbrPass::ForwardTransmissive,
-                    batch_buffers,
-                    &[crate::OpaqueBucket::ForwardTransmissive],
-                )
-                .is_some();
-                if !used_batches {
-                    let draws = draw_lists
-                        .transmissive
-                        .iter()
-                        .map(|cmd| (cmd, MaterialPassMask::FORWARD_TRANSMISSIVE));
-                    draw_pbr(pass, world, res, draws, |cmd| {
-                        pipeline_res.lookup(PbrVariantKey {
-                            pass: PbrPass::ForwardTransmissive,
-                            crossfade: cmd.crossfade && cmd.instances.is_none(),
-                            double_sided: cmd.double_sided,
-                        })
-                    });
-                }
-            });
-        });
     }
 }

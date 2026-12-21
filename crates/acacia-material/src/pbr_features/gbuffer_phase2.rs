@@ -171,10 +171,6 @@ impl AcaciaRenderFeature for AcaciaPhase1DepthCopyFeature {
         RenderingPaths::only(RenderingPath::Deferred)
     }
 
-    fn required_by(&self) -> RenderingPaths {
-        RenderingPaths::only(RenderingPath::Deferred)
-    }
-
     fn name(&self) -> &str {
         "Phase-1 Depth Copy"
     }
@@ -183,6 +179,17 @@ impl AcaciaRenderFeature for AcaciaPhase1DepthCopyFeature {
         "Copies phase-1 G-buffer depth into depth_linear before the mid-frame HiZ rebuild"
     }
 
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            if graph.sample_count() > 1 || !graph.has_resource("depth") {
+                return;
+            }
+            add_depth_copy_compute_pass(graph, world, "depth_copy_phase1");
+        });
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for AcaciaPhase1DepthCopyFeature {
     fn requires(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Depth("depth".into())]
     }
@@ -195,11 +202,8 @@ impl AcaciaRenderFeature for AcaciaPhase1DepthCopyFeature {
         warm_depth_copy_pipeline(world)
     }
 
-    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
-        if graph.sample_count() > 1 || !graph.has_resource("depth") {
-            return;
-        }
-        add_depth_copy_compute_pass(graph, world, "depth_copy_phase1");
+    fn required_by(&self) -> RenderingPaths {
+        RenderingPaths::only(RenderingPath::Deferred)
     }
 }
 
@@ -253,10 +257,6 @@ impl AcaciaRenderFeature for AcaciaGBufferPhase2Feature {
         RenderingPaths::only(RenderingPath::Deferred)
     }
 
-    fn required_by(&self) -> RenderingPaths {
-        RenderingPaths::only(RenderingPath::Deferred)
-    }
-
     fn name(&self) -> &str {
         "GBuffer Phase 2"
     }
@@ -265,6 +265,59 @@ impl AcaciaRenderFeature for AcaciaGBufferPhase2Feature {
         "Re-culls phase-1 HiZ rejections and draws disoccluded geometry into the G-buffer"
     }
 
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            let has_phase2_draws = add_hiz_phase2_compaction_passes(
+                graph,
+                world,
+                &self.hiz_params_stream,
+                &self.compact_params_stream,
+                &self.templates_stream,
+                &self.pipeline,
+            );
+            if !has_phase2_draws {
+                return;
+            }
+
+            let depth_format = world
+                .get_resource::<RenderTargetSettings>()
+                .map(|settings| *settings)
+                .unwrap_or_default()
+                .depth_format;
+
+            graph.add_pass("gbuffer_phase2", |b| {
+                acacia_render3d::depend_on_skinned_deformation(b);
+                let phase2_buffers = crate::opaque_batches::draw::declare_opaque_phase2_reads(b);
+                declare_gbuffer_attachments(b, depth_format);
+                b.set_execute_with_world(move |ctx, world, res| {
+                    let Some(pipeline_res) = world.get_resource::<PbrPipelineRes>() else {
+                        return;
+                    };
+                    let Some(camera_ub) = world.get_resource::<CameraUniformBuffer>() else {
+                        return;
+                    };
+                    let Ok(camera_bg) = res.bind_groups.get_group(camera_ub.bind_group) else {
+                        return;
+                    };
+                    let pass = ctx.pass();
+                    pass.set_bind_group(0, camera_bg, &[]);
+                    pass.set_bind_group(1, &pipeline_res.empty_bg, &[]);
+                    let _ = super::draw_pbr_opaque_buckets(
+                        pass,
+                        world,
+                        res,
+                        &pipeline_res,
+                        PbrPass::GBuffer,
+                        phase2_buffers,
+                        &[crate::OpaqueBucket::GBuffer],
+                    );
+                });
+            });
+        });
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for AcaciaGBufferPhase2Feature {
     fn requires(&self) -> Vec<PipelineSlot> {
         vec![
             PipelineSlot::Buffer("hiz_pyramid".into()),
@@ -281,52 +334,7 @@ impl AcaciaRenderFeature for AcaciaGBufferPhase2Feature {
         warm_opaque_compaction_pipeline(world)
     }
 
-    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
-        let has_phase2_draws = add_hiz_phase2_compaction_passes(
-            graph,
-            world,
-            &self.hiz_params_stream,
-            &self.compact_params_stream,
-            &self.templates_stream,
-            &self.pipeline,
-        );
-        if !has_phase2_draws {
-            return;
-        }
-
-        let depth_format = world
-            .get_resource::<RenderTargetSettings>()
-            .map(|settings| *settings)
-            .unwrap_or_default()
-            .depth_format;
-
-        graph.add_pass("gbuffer_phase2", |b| {
-            acacia_render3d::depend_on_skinned_deformation(b);
-            let phase2_buffers = crate::opaque_batches::draw::declare_opaque_phase2_reads(b);
-            declare_gbuffer_attachments(b, depth_format);
-            b.set_execute_with_world(move |ctx, world, res| {
-                let Some(pipeline_res) = world.get_resource::<PbrPipelineRes>() else {
-                    return;
-                };
-                let Some(camera_ub) = world.get_resource::<CameraUniformBuffer>() else {
-                    return;
-                };
-                let Ok(camera_bg) = res.bind_groups.get_group(camera_ub.bind_group) else {
-                    return;
-                };
-                let pass = ctx.pass();
-                pass.set_bind_group(0, camera_bg, &[]);
-                pass.set_bind_group(1, &pipeline_res.empty_bg, &[]);
-                let _ = super::draw_pbr_opaque_buckets(
-                    pass,
-                    world,
-                    res,
-                    &pipeline_res,
-                    PbrPass::GBuffer,
-                    phase2_buffers,
-                    &[crate::OpaqueBucket::GBuffer],
-                );
-            });
-        });
+    fn required_by(&self) -> RenderingPaths {
+        RenderingPaths::only(RenderingPath::Deferred)
     }
 }

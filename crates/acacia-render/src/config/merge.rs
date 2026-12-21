@@ -1,6 +1,6 @@
 use crate::feature::AcaciaRenderFeatureInfo;
 use crate::pipeline::FeatureEntry;
-use crate::{AcaciaRenderFeature, AcaciaRenderer, CameraSourceKind};
+use crate::{AcaciaRenderer, CameraSourceKind, NativeRenderFeature};
 
 use super::rendering_path::{authored_rendering_path, shape_for_rendering_path};
 use super::validation::{is_2d_renderer_config, renderer_config_kind, validate_renderer_asset_type};
@@ -14,7 +14,7 @@ use super::{
 /// Errors, leaving `pipeline` as it was, when neither names an event.
 pub fn add_configured_feature(
     pipeline: &mut AcaciaRenderer,
-    feature: Box<dyn AcaciaRenderFeature>,
+    feature: Box<dyn NativeRenderFeature>,
     config: &AcaciaRenderFeatureConfig,
 ) -> Result<(), RenderConfigError> {
     let entry = configured_entry(FeatureEntry::new(feature, config.enabled), config)?;

@@ -1,7 +1,5 @@
 use super::*;
-use acacia_ecs::World;
 use acacia_render::RenderPassEvent;
-use acacia_render::engine::RhiRenderGraph;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 
 /// A stand-in for the built-in feature `id`, drawing at its event and order.
@@ -27,8 +25,10 @@ impl AcaciaRenderFeature for TestFeature {
         self.id
     }
 
-    fn build(&self, _graph: &mut RhiRenderGraph, _world: &World) {}
+    fn add_passes(&self, _graph: &mut acacia_render::RenderGraph, _ctx: &acacia_render::RenderGraphContext<'_>) {}
 }
+
+impl acacia_render::engine::NativeRenderFeature for TestFeature {}
 
 impl TestFeature {
     fn place(&self) -> (RenderPassEvent, i32) {

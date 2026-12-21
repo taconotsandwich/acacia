@@ -212,12 +212,16 @@ impl crate::feature::AcaciaRenderFeature for FramePass {
         "frame pass"
     }
 
-    fn build_frame(&self, _graph: &mut RhiRenderGraph, world: &World) {
-        step(world, "frame passes".into());
+    fn add_frame_passes(&self, graph: &mut crate::RenderGraph, ctx: &crate::RenderGraphContext<'_>) {
+        let _ = crate::engine::with_rhi_and_world(graph, ctx, |_graph, world| {
+            step(world, "frame passes".into());
+        });
     }
 
-    fn build(&self, _graph: &mut RhiRenderGraph, _world: &World) {}
+    fn add_passes(&self, _graph: &mut crate::RenderGraph, _ctx: &crate::RenderGraphContext<'_>) {}
 }
+
+impl crate::engine::NativeRenderFeature for FramePass {}
 
 fn failing_frame_step(
     _: &mut World,

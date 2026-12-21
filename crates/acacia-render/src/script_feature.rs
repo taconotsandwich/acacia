@@ -1,28 +1,18 @@
-//! Script-authored render features and declared per-camera render passes.
+//! Script-authored render feature registration and camera metadata.
 //!
-//! Scripts declare passes through [`AcaciaRenderPasses`] into a versioned
-//! per-camera buffer that the engine validates and records natively into the
-//! [`RenderGraph`](crate::RenderGraph) at the feature's `(event, order, id)`.
+//! Rust and C# script features implement [`crate::AcaciaRenderFeature`] directly
+//! and record passes onto [`crate::RenderGraph`] inside `add_passes` and
+//! `add_frame_passes`.
 
-mod codec;
 mod host;
-mod record;
 mod types;
 
-pub use codec::{
-    MAX_PASS_BUFFER_BYTES, MAX_PASS_COMMANDS, PASS_BUFFER_MAGIC, PASS_BUFFER_VERSION, ScriptPassBuffer,
-    decode_pass_buffer, encode_pass_buffer,
-};
 pub(crate) use host::{CurrentScriptRenderCamera, replay_script_features};
 pub use host::{
-    ScriptFeatureCallback, ScriptFeatureHost, ScriptFeaturePassBuffers, ScriptFeatureSubmissionError,
-    install_script_feature_host, register_script_feature, submit_script_feature_passes,
+    RegisteredScriptFeatures, ScriptFeatureCallback, ScriptFeatureHost, ScriptFeatureSubmissionError,
+    install_script_feature_host, register_host_render_feature, register_render_feature,
 };
-pub use record::{ScriptMaterialPassDrawer, record_script_passes};
-pub use types::{
-    AcaciaRenderCamera, AcaciaRenderFeatureScript, AcaciaRenderPasses, AcaciaRenderTarget, BlitPass, BlurPass,
-    ClearTargetPass, DrawMaterialPass, ScriptPassError,
-};
+pub use types::AcaciaRenderCamera;
 
 #[cfg(test)]
 #[path = "tests/script_feature.rs"]

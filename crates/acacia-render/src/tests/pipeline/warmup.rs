@@ -34,11 +34,15 @@ impl AcaciaRenderFeature for ObservedFeature {
         self.id
     }
 
-    fn build(&self, graph: &mut RhiRenderGraph, _world: &World) {
-        self.observations.built.lock().unwrap().push(self.id);
-        (self.declare)(graph);
+    fn add_passes(&self, graph: &mut crate::RenderGraph, ctx: &crate::RenderGraphContext<'_>) {
+        let _ = crate::engine::with_rhi_and_world(graph, ctx, |graph, _world| {
+            self.observations.built.lock().unwrap().push(self.id);
+            (self.declare)(graph);
+        });
     }
+}
 
+impl crate::engine::NativeRenderFeature for ObservedFeature {
     fn warm(&self, world: &World, _path: RenderingPath) -> Result<(), crate::PipelineWarmupError> {
         let target = (*world.resource::<CurrentPipelineWarmTarget>()).clone();
         self.observations.warmed.lock().unwrap().push((self.id, target));

@@ -24,6 +24,8 @@ pub mod __private {
 pub mod application;
 mod asset_data;
 mod boot;
+#[cfg(all(feature = "acacia-compute", feature = "acacia-rendering", not(feature = "server")))]
+pub mod compute_bridge;
 mod config;
 #[cfg(not(target_arch = "wasm32"))]
 mod env_overrides;

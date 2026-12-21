@@ -14,7 +14,7 @@ use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPath};
 use acacia_render::filters::{
     ColorMatrixSpec, FilterGpu, FilterGpuCell, FilterKind, FilterUniformSlot, record_color_matrix,
 };
-use acacia_render::{RenderTargetSettings, ResourceSizing, engine::RhiRenderGraph};
+use acacia_render::{RenderTargetSettings, ResourceSizing};
 use acacia_shader::ShaderVariantCache;
 
 use crate::zone::{ColorGradingOverride, in_view};
@@ -118,6 +118,130 @@ impl AcaciaRenderFeature for AcaciaColorGradingFeature {
         "acacia::color_grading"
     }
 
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::PostProcessing)
+    }
+
+    fn order(&self) -> i32 {
+        300
+    }
+
+    fn name(&self) -> &str {
+        "Color Grading"
+    }
+
+    fn description(&self) -> &str {
+        "Applies HDR exposure and color grading controls before tonemapping"
+    }
+
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            if !self.is_active() {
+                return;
+            }
+            let config = self.view_config(world);
+            if config.mode == ColorGradingMode::Off {
+                return;
+            }
+
+            let hdr_format = world
+                .get_resource::<RenderTargetSettings>()
+                .map(|settings| *settings)
+                .unwrap_or_default()
+                .hdr_format;
+            let settings = ColorGradingSettings::from_config(config);
+
+            let cell = self.filter_gpu.clone();
+            let params_slot = self.params.clone();
+            graph.add_pass("color_grading", move |b| {
+                let input = b.read_scene_color();
+                b.write_color_sized(
+                    "color_graded_hdr",
+                    hdr_format,
+                    ResourceSizing::Matching {
+                        resource: input,
+                        scale: 1.0,
+                    },
+                );
+                b.publish_scene_color("color_graded_hdr");
+                b.set_execute_with_world(move |ctx, world, res| {
+                    let Some(hdr_handle) = res.allocations.texture_handle(input) else {
+                        tracing::warn!("color_grading: input texture handle missing");
+                        return;
+                    };
+                    let Ok(hdr_view) = res.textures.view(hdr_handle) else {
+                        tracing::warn!("color_grading: input texture view failed");
+                        return;
+                    };
+                    let Some(shaders) = world.get_resource::<ShaderVariantCache>() else {
+                        tracing::warn!("color_grading: ShaderVariantCache missing");
+                        return;
+                    };
+                    let Ok(filters) = FilterGpu::resolve(Some(world), &cell, res.gpu, &shaders) else {
+                        tracing::warn!("color_grading: shared filter shaders unavailable");
+                        return;
+                    };
+                    let spec = ColorMatrixSpec::color_grading(
+                        settings.post_exposure,
+                        settings.temperature,
+                        settings.tint,
+                        settings.contrast,
+                        settings.saturation,
+                    );
+                    if let Err(error) = record_color_matrix(
+                        ctx,
+                        res.gpu,
+                        &filters,
+                        &params_slot,
+                        hdr_format,
+                        1,
+                        hdr_view,
+                        None,
+                        &spec,
+                    ) {
+                        tracing::warn!("color_grading failed: {error}");
+                    }
+                });
+            });
+        });
+    }
+
+    fn is_active(&self) -> bool {
+        self.config.mode != ColorGradingMode::Off
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for AcaciaColorGradingFeature {
+    fn requires(&self) -> Vec<PipelineSlot> {
+        vec![PipelineSlot::Color("hdr".into())]
+    }
+
+    fn produces(&self) -> Vec<PipelineSlot> {
+        vec![PipelineSlot::Color("color_graded_hdr".into())]
+    }
+
+    fn warm(&self, world: &World, _path: RenderingPath) -> Result<(), acacia_render::PipelineWarmupError> {
+        if !self.is_active() || !self.draws_in_output(world) || self.view_config(world).mode == ColorGradingMode::Off {
+            return Ok(());
+        }
+        let Some(gpu) = world.get_resource::<GpuDevice>() else {
+            return Ok(());
+        };
+        let hdr_format = world
+            .get_resource::<RenderTargetSettings>()
+            .map(|settings| *settings)
+            .unwrap_or_default()
+            .hdr_format;
+        let Some(shaders) = world.get_resource::<ShaderVariantCache>() else {
+            return Err(acacia_render::PipelineWarmupError::MissingResource(
+                "baked shared filter shader packages are missing",
+            ));
+        };
+        let filters = FilterGpu::resolve(Some(world), &self.filter_gpu, &gpu, &shaders)?;
+        filters.pipeline(&gpu, FilterKind::ColorMatrix, hdr_format, 1)?;
+        Ok(())
+    }
+
     fn settings_schema(&self) -> SettingSchema {
         SettingSchema::new(
             self.id().to_owned(),
@@ -154,126 +278,6 @@ impl AcaciaRenderFeature for AcaciaColorGradingFeature {
             tint: setting_f32(settings, "tint")?,
         };
         Ok(())
-    }
-
-    fn event(&self) -> Option<RenderPassEvent> {
-        Some(RenderPassEvent::PostProcessing)
-    }
-
-    fn order(&self) -> i32 {
-        300
-    }
-
-    fn name(&self) -> &str {
-        "Color Grading"
-    }
-
-    fn description(&self) -> &str {
-        "Applies HDR exposure and color grading controls before tonemapping"
-    }
-
-    fn requires(&self) -> Vec<PipelineSlot> {
-        vec![PipelineSlot::Color("hdr".into())]
-    }
-
-    fn produces(&self) -> Vec<PipelineSlot> {
-        vec![PipelineSlot::Color("color_graded_hdr".into())]
-    }
-
-    fn warm(&self, world: &World, _path: RenderingPath) -> Result<(), acacia_render::PipelineWarmupError> {
-        if !self.is_active() || !self.draws_in_output(world) || self.view_config(world).mode == ColorGradingMode::Off {
-            return Ok(());
-        }
-        let Some(gpu) = world.get_resource::<GpuDevice>() else {
-            return Ok(());
-        };
-        let hdr_format = world
-            .get_resource::<RenderTargetSettings>()
-            .map(|settings| *settings)
-            .unwrap_or_default()
-            .hdr_format;
-        let Some(shaders) = world.get_resource::<ShaderVariantCache>() else {
-            return Err(acacia_render::PipelineWarmupError::MissingResource(
-                "baked shared filter shader packages are missing",
-            ));
-        };
-        let filters = FilterGpu::resolve(Some(world), &self.filter_gpu, &gpu, &shaders)?;
-        filters.pipeline(&gpu, FilterKind::ColorMatrix, hdr_format, 1)?;
-        Ok(())
-    }
-
-    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
-        if !self.is_active() {
-            return;
-        }
-        let config = self.view_config(world);
-        if config.mode == ColorGradingMode::Off {
-            return;
-        }
-
-        let hdr_format = world
-            .get_resource::<RenderTargetSettings>()
-            .map(|settings| *settings)
-            .unwrap_or_default()
-            .hdr_format;
-        let settings = ColorGradingSettings::from_config(config);
-
-        let cell = self.filter_gpu.clone();
-        let params_slot = self.params.clone();
-        graph.add_pass("color_grading", move |b| {
-            let input = b.read_scene_color();
-            b.write_color_sized(
-                "color_graded_hdr",
-                hdr_format,
-                ResourceSizing::Matching {
-                    resource: input,
-                    scale: 1.0,
-                },
-            );
-            b.publish_scene_color("color_graded_hdr");
-            b.set_execute_with_world(move |ctx, world, res| {
-                let Some(hdr_handle) = res.allocations.texture_handle(input) else {
-                    tracing::warn!("color_grading: input texture handle missing");
-                    return;
-                };
-                let Ok(hdr_view) = res.textures.view(hdr_handle) else {
-                    tracing::warn!("color_grading: input texture view failed");
-                    return;
-                };
-                let Some(shaders) = world.get_resource::<ShaderVariantCache>() else {
-                    tracing::warn!("color_grading: ShaderVariantCache missing");
-                    return;
-                };
-                let Ok(filters) = FilterGpu::resolve(Some(world), &cell, res.gpu, &shaders) else {
-                    tracing::warn!("color_grading: shared filter shaders unavailable");
-                    return;
-                };
-                let spec = ColorMatrixSpec::color_grading(
-                    settings.post_exposure,
-                    settings.temperature,
-                    settings.tint,
-                    settings.contrast,
-                    settings.saturation,
-                );
-                if let Err(error) = record_color_matrix(
-                    ctx,
-                    res.gpu,
-                    &filters,
-                    &params_slot,
-                    hdr_format,
-                    1,
-                    hdr_view,
-                    None,
-                    &spec,
-                ) {
-                    tracing::warn!("color_grading failed: {error}");
-                }
-            });
-        });
-    }
-
-    fn is_active(&self) -> bool {
-        self.config.mode != ColorGradingMode::Off
     }
 }
 

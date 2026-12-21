@@ -1,4 +1,5 @@
 use super::*;
+use acacia_render::engine::NativeRenderFeature;
 use acacia_render::feature::AcaciaRenderFeature;
 
 #[test]
@@ -22,7 +23,7 @@ fn build_adds_shadow2d_compute_pass() {
     let mut graph = RhiRenderGraph::new(1920, 1080);
     let world = World::new();
 
-    AcaciaShadowRenderFeature2D.build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaShadowRenderFeature2D, &mut graph, &world);
 
     assert!(graph.has_resource(SHADOW_MAP_2D_NAME));
     assert_eq!(graph.pass_count(), 1);

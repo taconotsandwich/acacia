@@ -3,11 +3,10 @@ use acacia_gizmos::{GizmoPrimitiveBatch, GizmoRenderFrame, unpack_depth_mode_tag
 use acacia_rhi::Color;
 
 use crate::camera::{CurrentRenderCamera, CurrentRenderCameraOutput, CurrentRenderView, RenderViewSpace};
-use crate::feature::RenderPassEvent;
-use crate::feature::{AcaciaRenderFeature, PipelineSlot};
+use crate::feature::{AcaciaRenderFeature, NativeRenderFeature, PipelineSlot, RenderPassEvent};
 use crate::frame_target::FRAME_TARGET_GRAPH_OUTPUT;
-use crate::graph::RhiRenderGraph;
 use crate::reactive::{REACTIVE, REACTIVE_FORMAT};
+use crate::render_graph::{RenderGraph, RenderGraphContext};
 use crate::target_settings::RenderTargetSettings;
 
 use super::ImmediateDrawGpu;
@@ -132,73 +131,77 @@ impl AcaciaRenderFeature for AcaciaImmediateDepthFeature {
         "Depth-tested and occluded world-space SDF gizmo primitives"
     }
 
+    fn add_passes(&self, graph: &mut RenderGraph, ctx: &RenderGraphContext<'_>) {
+        crate::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            if !world
+                .get_resource::<CurrentRenderView>()
+                .is_some_and(|view| view.space == RenderViewSpace::World3D)
+            {
+                return;
+            }
+            let Some(view_projection) = world_view_projection(world) else {
+                return;
+            };
+            let Some((visible, occluded)) = depth_batches_for_camera(world) else {
+                return;
+            };
+            let scene = graph.scene_color().to_owned();
+            if !graph.has_resource(&scene) || !graph.has_resource("depth") {
+                return;
+            }
+            let target_settings = world
+                .get_resource::<RenderTargetSettings>()
+                .map(|settings| *settings)
+                .unwrap_or_default();
+            let reactive = world
+                .get_resource::<CurrentRenderCameraOutput>()
+                .is_some_and(|output| output.jitters);
+            let viewport_size = [graph.viewport_width(), graph.viewport_height()];
+            let sample_count = graph.sample_count();
+
+            graph.add_pass("immediate_depth", |builder| {
+                builder.write_color(&scene, target_settings.hdr_format);
+                if reactive {
+                    builder.write_color_with_clear(REACTIVE, REACTIVE_FORMAT, Color::TRANSPARENT);
+                }
+                builder.read_depth("depth");
+                builder.set_execute_with_world(move |context, world, resources| {
+                    let Some(gpu_draw) = world.get_resource::<ImmediateDrawGpu>() else {
+                        return;
+                    };
+                    let pass = context.pass();
+                    let base_key = ImmediatePipelineKey {
+                        color_format: target_settings.hdr_format,
+                        depth_format: Some(target_settings.depth_format),
+                        sample_count,
+                        reactive,
+                        pass_kind: GizmoPassKind::DepthVisible,
+                    };
+                    gpu_draw.draw(pass, resources.gpu, base_key, view_projection, viewport_size, &visible);
+                    gpu_draw.draw(
+                        pass,
+                        resources.gpu,
+                        ImmediatePipelineKey {
+                            pass_kind: GizmoPassKind::DepthOccluded,
+                            ..base_key
+                        },
+                        view_projection,
+                        viewport_size,
+                        &occluded,
+                    );
+                });
+            });
+        });
+    }
+}
+
+impl NativeRenderFeature for AcaciaImmediateDepthFeature {
     fn requires(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color("hdr".into()), PipelineSlot::Depth("depth".into())]
     }
 
     fn produces(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color("hdr".into())]
-    }
-
-    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
-        if !world
-            .get_resource::<CurrentRenderView>()
-            .is_some_and(|view| view.space == RenderViewSpace::World3D)
-        {
-            return;
-        }
-        let Some(view_projection) = world_view_projection(world) else {
-            return;
-        };
-        let Some((visible, occluded)) = depth_batches_for_camera(world) else {
-            return;
-        };
-        let scene = graph.scene_color().to_owned();
-        if !graph.has_resource(&scene) || !graph.has_resource("depth") {
-            return;
-        }
-        let target_settings = world
-            .get_resource::<RenderTargetSettings>()
-            .map(|settings| *settings)
-            .unwrap_or_default();
-        let reactive = world
-            .get_resource::<CurrentRenderCameraOutput>()
-            .is_some_and(|output| output.jitters);
-        let viewport_size = [graph.viewport_width(), graph.viewport_height()];
-        let sample_count = graph.sample_count();
-
-        graph.add_pass("immediate_depth", |builder| {
-            builder.write_color(&scene, target_settings.hdr_format);
-            if reactive {
-                builder.write_color_with_clear(REACTIVE, REACTIVE_FORMAT, Color::TRANSPARENT);
-            }
-            builder.read_depth("depth");
-            builder.set_execute_with_world(move |context, world, resources| {
-                let Some(gpu_draw) = world.get_resource::<ImmediateDrawGpu>() else {
-                    return;
-                };
-                let pass = context.pass();
-                let base_key = ImmediatePipelineKey {
-                    color_format: target_settings.hdr_format,
-                    depth_format: Some(target_settings.depth_format),
-                    sample_count,
-                    reactive,
-                    pass_kind: GizmoPassKind::DepthVisible,
-                };
-                gpu_draw.draw(pass, resources.gpu, base_key, view_projection, viewport_size, &visible);
-                gpu_draw.draw(
-                    pass,
-                    resources.gpu,
-                    ImmediatePipelineKey {
-                        pass_kind: GizmoPassKind::DepthOccluded,
-                        ..base_key
-                    },
-                    view_projection,
-                    viewport_size,
-                    &occluded,
-                );
-            });
-        });
     }
 }
 
@@ -230,66 +233,70 @@ impl AcaciaRenderFeature for AcaciaImmediateOverlayFeature {
         "World-space SDF gizmo primitives drawn in 2D and 3D overlay passes"
     }
 
+    fn add_passes(&self, graph: &mut RenderGraph, ctx: &RenderGraphContext<'_>) {
+        crate::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            let Some(view) = world.get_resource::<CurrentRenderView>() else {
+                return;
+            };
+            let view_projection = view.unjittered_view_projection.to_cols_array_2d();
+            let Some(batch) = overlay_batch_for_camera(world, view.space) else {
+                return;
+            };
+            if !graph.has_resource(FRAME_TARGET_GRAPH_OUTPUT) {
+                return;
+            }
+            let viewport = graph.native_output_rect();
+
+            graph.add_pass("immediate_overlay", |builder| {
+                let target_id = builder.write_to(FRAME_TARGET_GRAPH_OUTPUT);
+                builder.set_execute_with_world(move |context, world, resources| {
+                    let Some(gpu_draw) = world.get_resource::<ImmediateDrawGpu>() else {
+                        return;
+                    };
+                    let Some(target_handle) = resources.allocations.texture_handle(target_id) else {
+                        return;
+                    };
+                    let Ok(color_format) = resources.textures.format(target_handle) else {
+                        return;
+                    };
+                    let key = ImmediatePipelineKey {
+                        color_format,
+                        depth_format: None,
+                        sample_count: 1,
+                        reactive: false,
+                        pass_kind: GizmoPassKind::Overlay,
+                    };
+                    let pass = context.pass();
+                    pass.set_viewport(
+                        viewport.0 as f32,
+                        viewport.1 as f32,
+                        viewport.2 as f32,
+                        viewport.3 as f32,
+                        0.0,
+                        1.0,
+                    );
+                    pass.set_scissor_rect(viewport.0, viewport.1, viewport.2, viewport.3);
+                    gpu_draw.draw(
+                        pass,
+                        resources.gpu,
+                        key,
+                        view_projection,
+                        [viewport.2, viewport.3],
+                        &batch,
+                    );
+                });
+            });
+        });
+    }
+}
+
+impl NativeRenderFeature for AcaciaImmediateOverlayFeature {
     fn requires(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color(FRAME_TARGET_GRAPH_OUTPUT.into())]
     }
 
     fn produces(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color(FRAME_TARGET_GRAPH_OUTPUT.into())]
-    }
-
-    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
-        let Some(view) = world.get_resource::<CurrentRenderView>() else {
-            return;
-        };
-        let view_projection = view.unjittered_view_projection.to_cols_array_2d();
-        let Some(batch) = overlay_batch_for_camera(world, view.space) else {
-            return;
-        };
-        if !graph.has_resource(FRAME_TARGET_GRAPH_OUTPUT) {
-            return;
-        }
-        let viewport = graph.native_output_rect();
-
-        graph.add_pass("immediate_overlay", |builder| {
-            let target_id = builder.write_to(FRAME_TARGET_GRAPH_OUTPUT);
-            builder.set_execute_with_world(move |context, world, resources| {
-                let Some(gpu_draw) = world.get_resource::<ImmediateDrawGpu>() else {
-                    return;
-                };
-                let Some(target_handle) = resources.allocations.texture_handle(target_id) else {
-                    return;
-                };
-                let Ok(color_format) = resources.textures.format(target_handle) else {
-                    return;
-                };
-                let key = ImmediatePipelineKey {
-                    color_format,
-                    depth_format: None,
-                    sample_count: 1,
-                    reactive: false,
-                    pass_kind: GizmoPassKind::Overlay,
-                };
-                let pass = context.pass();
-                pass.set_viewport(
-                    viewport.0 as f32,
-                    viewport.1 as f32,
-                    viewport.2 as f32,
-                    viewport.3 as f32,
-                    0.0,
-                    1.0,
-                );
-                pass.set_scissor_rect(viewport.0, viewport.1, viewport.2, viewport.3);
-                gpu_draw.draw(
-                    pass,
-                    resources.gpu,
-                    key,
-                    view_projection,
-                    [viewport.2, viewport.3],
-                    &batch,
-                );
-            });
-        });
     }
 }
 

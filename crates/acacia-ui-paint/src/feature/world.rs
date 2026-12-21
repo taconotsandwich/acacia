@@ -231,6 +231,174 @@ impl AcaciaRenderFeature for AcaciaUIWorldSpaceFeature {
         "World-space UI rendered into the visible Acacia render pipeline"
     }
 
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            let target = self.target;
+            let native = graph.native_output_rect();
+            let depth_attachment = self.depth_attachment;
+            let ldr_format = ui_target_format(world, target);
+            let prepared_ui = if graph.is_world_ui_interleaved() {
+                None
+            } else {
+                prepare_world_ui_passes(graph, world, target, ldr_format)
+            };
+            let text_entries = if graph.is_world_text_interleaved() {
+                Vec::new()
+            } else {
+                let entries = acacia_render::collect_visible_world_text_entries(world);
+                if !entries.is_empty() {
+                    graph.mark_world_text_interleaved();
+                }
+                entries
+            };
+            enum WorldItem {
+                Ui(UICanvasDrawEntry, Arc<Vec<UILayerPlan>>),
+                Text(acacia_render::WorldTextDrawEntry),
+            }
+            let mut items = Vec::new();
+            if let Some(prepared) = prepared_ui {
+                for entry in prepared.entries {
+                    items.push((
+                        entry.sort_layer,
+                        entry.sort_order,
+                        WorldItem::Ui(entry, Arc::clone(&prepared.plans)),
+                    ));
+                }
+            }
+            for entry in text_entries {
+                items.push((entry.sort_layer, entry.sort_order, WorldItem::Text(entry)));
+            }
+            if items.is_empty() {
+                return;
+            }
+            items.sort_by_key(|(layer, order, _)| (*layer, *order));
+            let output_import = graph.imported_texture(acacia_render::FRAME_TARGET_GRAPH_OUTPUT);
+            for (_, _, item) in items {
+                match item {
+                    WorldItem::Ui(entry, plans) => {
+                        let canvas = entry.id();
+                        graph.add_pass("ui_world_space", |b| {
+                            let layer_handles = layer::declare_layer_reads(
+                                b,
+                                "world",
+                                plans
+                                    .iter()
+                                    .filter(|plan| plan.parent == UILayerId::ROOT && plan.canvas == canvas),
+                            );
+                            b.read(target);
+                            if depth_attachment {
+                                b.read_depth("depth");
+                            }
+                            let target_id = b.write_color(target, ldr_format);
+                            b.set_execute_with_world(move |ctx, world, res| {
+                                let Some(current_view) = world.get_resource::<CurrentRenderView>() else {
+                                    return;
+                                };
+                                let Some((width, height)) = render_target_size(res, target_id) else {
+                                    return;
+                                };
+                                let mut viewports = HashMap::new();
+                                acacia_render::collect_camera_viewports(world, &mut viewports);
+                                let (output_width, output_height) = output_import
+                                    .and_then(|handle| res.textures.texture(handle).ok())
+                                    .map(|t| (t.width(), t.height()))
+                                    .unwrap_or((width, height));
+                                let camera = current_view
+                                    .entity
+                                    .and_then(|entity| viewports.get(&entity).copied())
+                                    .map(|viewport| {
+                                        acacia_render::engine::viewport_pixel_rect(
+                                            viewport,
+                                            output_width,
+                                            output_height,
+                                        )
+                                    })
+                                    .unwrap_or(CameraViewportPixels {
+                                        x: native.0,
+                                        y: native.1,
+                                        width: native.2,
+                                        height: native.3,
+                                    });
+                                let intermediate =
+                                    (target != acacia_render::FRAME_TARGET_GRAPH_OUTPUT).then_some((width, height));
+                                let Some(viewport) = acacia_render::camera_pass_rect(camera, native, intermediate)
+                                else {
+                                    return;
+                                };
+                                draw_world_ui_entry(
+                                    ctx.pass(),
+                                    world,
+                                    res,
+                                    &plans,
+                                    &entry,
+                                    &layer_handles,
+                                    ldr_format,
+                                    viewport,
+                                    depth_attachment,
+                                );
+                            });
+                        });
+                    }
+                    WorldItem::Text(entry) => {
+                        graph.add_pass("ui_world_space", |b| {
+                            b.read(target);
+                            if depth_attachment {
+                                b.read_depth("depth");
+                            }
+                            let target_id = b.write_color(target, ldr_format);
+                            b.set_execute_with_world(move |ctx, world, res| {
+                                let Some(current_view) = world.get_resource::<CurrentRenderView>() else {
+                                    return;
+                                };
+                                let Some((width, height)) = render_target_size(res, target_id) else {
+                                    return;
+                                };
+                                let mut viewports = HashMap::new();
+                                acacia_render::collect_camera_viewports(world, &mut viewports);
+                                let (output_width, output_height) = output_import
+                                    .and_then(|handle| res.textures.texture(handle).ok())
+                                    .map(|t| (t.width(), t.height()))
+                                    .unwrap_or((width, height));
+                                let camera = current_view
+                                    .entity
+                                    .and_then(|entity| viewports.get(&entity).copied())
+                                    .map(|viewport| {
+                                        acacia_render::engine::viewport_pixel_rect(
+                                            viewport,
+                                            output_width,
+                                            output_height,
+                                        )
+                                    })
+                                    .unwrap_or(CameraViewportPixels {
+                                        x: native.0,
+                                        y: native.1,
+                                        width: native.2,
+                                        height: native.3,
+                                    });
+                                let intermediate =
+                                    (target != acacia_render::FRAME_TARGET_GRAPH_OUTPUT).then_some((width, height));
+                                let Some(viewport) = acacia_render::camera_pass_rect(camera, native, intermediate)
+                                else {
+                                    return;
+                                };
+                                acacia_render::draw_world_text_entry(
+                                    ctx.pass(),
+                                    world,
+                                    &entry,
+                                    ldr_format,
+                                    viewport,
+                                    depth_attachment,
+                                );
+                            });
+                        });
+                    }
+                }
+            }
+        });
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for AcaciaUIWorldSpaceFeature {
     fn requires(&self) -> Vec<PipelineSlot> {
         let mut slots = vec![PipelineSlot::Color(self.target.into())];
         if self.depth_attachment {
@@ -241,159 +409,5 @@ impl AcaciaRenderFeature for AcaciaUIWorldSpaceFeature {
 
     fn produces(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color(self.target.into())]
-    }
-
-    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
-        let target = self.target;
-        let native = graph.native_output_rect();
-        let depth_attachment = self.depth_attachment;
-        let ldr_format = ui_target_format(world, target);
-        let prepared_ui = if graph.is_world_ui_interleaved() {
-            None
-        } else {
-            prepare_world_ui_passes(graph, world, target, ldr_format)
-        };
-        let text_entries = if graph.is_world_text_interleaved() {
-            Vec::new()
-        } else {
-            let entries = acacia_render::collect_visible_world_text_entries(world);
-            if !entries.is_empty() {
-                graph.mark_world_text_interleaved();
-            }
-            entries
-        };
-        enum WorldItem {
-            Ui(UICanvasDrawEntry, Arc<Vec<UILayerPlan>>),
-            Text(acacia_render::WorldTextDrawEntry),
-        }
-        let mut items = Vec::new();
-        if let Some(prepared) = prepared_ui {
-            for entry in prepared.entries {
-                items.push((
-                    entry.sort_layer,
-                    entry.sort_order,
-                    WorldItem::Ui(entry, Arc::clone(&prepared.plans)),
-                ));
-            }
-        }
-        for entry in text_entries {
-            items.push((entry.sort_layer, entry.sort_order, WorldItem::Text(entry)));
-        }
-        if items.is_empty() {
-            return;
-        }
-        items.sort_by_key(|(layer, order, _)| (*layer, *order));
-        let output_import = graph.imported_texture(acacia_render::FRAME_TARGET_GRAPH_OUTPUT);
-        for (_, _, item) in items {
-            match item {
-                WorldItem::Ui(entry, plans) => {
-                    let canvas = entry.id();
-                    graph.add_pass("ui_world_space", |b| {
-                        let layer_handles = layer::declare_layer_reads(
-                            b,
-                            "world",
-                            plans
-                                .iter()
-                                .filter(|plan| plan.parent == UILayerId::ROOT && plan.canvas == canvas),
-                        );
-                        b.read(target);
-                        if depth_attachment {
-                            b.read_depth("depth");
-                        }
-                        let target_id = b.write_color(target, ldr_format);
-                        b.set_execute_with_world(move |ctx, world, res| {
-                            let Some(current_view) = world.get_resource::<CurrentRenderView>() else {
-                                return;
-                            };
-                            let Some((width, height)) = render_target_size(res, target_id) else {
-                                return;
-                            };
-                            let mut viewports = HashMap::new();
-                            acacia_render::collect_camera_viewports(world, &mut viewports);
-                            let (output_width, output_height) = output_import
-                                .and_then(|handle| res.textures.texture(handle).ok())
-                                .map(|t| (t.width(), t.height()))
-                                .unwrap_or((width, height));
-                            let camera = current_view
-                                .entity
-                                .and_then(|entity| viewports.get(&entity).copied())
-                                .map(|viewport| {
-                                    acacia_render::engine::viewport_pixel_rect(viewport, output_width, output_height)
-                                })
-                                .unwrap_or(CameraViewportPixels {
-                                    x: native.0,
-                                    y: native.1,
-                                    width: native.2,
-                                    height: native.3,
-                                });
-                            let intermediate =
-                                (target != acacia_render::FRAME_TARGET_GRAPH_OUTPUT).then_some((width, height));
-                            let Some(viewport) = acacia_render::camera_pass_rect(camera, native, intermediate) else {
-                                return;
-                            };
-                            draw_world_ui_entry(
-                                ctx.pass(),
-                                world,
-                                res,
-                                &plans,
-                                &entry,
-                                &layer_handles,
-                                ldr_format,
-                                viewport,
-                                depth_attachment,
-                            );
-                        });
-                    });
-                }
-                WorldItem::Text(entry) => {
-                    graph.add_pass("ui_world_space", |b| {
-                        b.read(target);
-                        if depth_attachment {
-                            b.read_depth("depth");
-                        }
-                        let target_id = b.write_color(target, ldr_format);
-                        b.set_execute_with_world(move |ctx, world, res| {
-                            let Some(current_view) = world.get_resource::<CurrentRenderView>() else {
-                                return;
-                            };
-                            let Some((width, height)) = render_target_size(res, target_id) else {
-                                return;
-                            };
-                            let mut viewports = HashMap::new();
-                            acacia_render::collect_camera_viewports(world, &mut viewports);
-                            let (output_width, output_height) = output_import
-                                .and_then(|handle| res.textures.texture(handle).ok())
-                                .map(|t| (t.width(), t.height()))
-                                .unwrap_or((width, height));
-                            let camera = current_view
-                                .entity
-                                .and_then(|entity| viewports.get(&entity).copied())
-                                .map(|viewport| {
-                                    acacia_render::engine::viewport_pixel_rect(viewport, output_width, output_height)
-                                })
-                                .unwrap_or(CameraViewportPixels {
-                                    x: native.0,
-                                    y: native.1,
-                                    width: native.2,
-                                    height: native.3,
-                                });
-                            let intermediate =
-                                (target != acacia_render::FRAME_TARGET_GRAPH_OUTPUT).then_some((width, height));
-                            let Some(viewport) = acacia_render::camera_pass_rect(camera, native, intermediate) else {
-                                return;
-                            };
-                            acacia_render::draw_world_text_entry(
-                                ctx.pass(),
-                                world,
-                                &entry,
-                                ldr_format,
-                                viewport,
-                                depth_attachment,
-                            );
-                        });
-                    });
-                }
-            }
-        }
     }
 }

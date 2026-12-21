@@ -197,7 +197,8 @@ fn light2d_render_feature_registers_when_pipeline_present() {
 /// attachment the sprite pass emits when `LightActive2D` is in the world).
 #[test]
 fn light2d_render_feature_requires_sprite_color_and_normal() {
-    use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
+    use acacia_render::engine::NativeRenderFeature;
+    use acacia_render::feature::PipelineSlot;
 
     let feature = acacia_light2d::AcaciaLightRenderFeature2D::default();
     let requires = feature.requires();

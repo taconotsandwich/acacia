@@ -41,6 +41,87 @@ impl AcaciaRenderFeature for AcaciaSkyFeature {
         "acacia::sky"
     }
 
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::Skybox)
+    }
+
+    fn order(&self) -> i32 {
+        0
+    }
+
+    fn name(&self) -> &str {
+        "Sky"
+    }
+
+    fn description(&self) -> &str {
+        "The scene's sky behind its geometry: its atmosphere or a cubemap"
+    }
+
+    /// The environment's shared work (the atmosphere's lookup tables and
+    /// the capture of the environment the scene is lit by) runs in the
+    /// frame graph of every pipeline that draws a sky.
+    fn add_frame_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            let passes = world
+                .get_resource::<EnvironmentPasses>()
+                .map(|passes| Arc::clone(&passes.0));
+            if let Some(passes) = passes {
+                passes.build_frame(graph, world, self.environment_update);
+            }
+        });
+    }
+
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            let draws_sky = world.get_resource::<CurrentRenderCameraOutput>().is_some_and(|output| {
+                output.draws_sky
+                    && output
+                        .environment_effects
+                        .contains(acacia_render::EnvironmentEffects::SKY)
+            });
+            let passes = world
+                .get_resource::<EnvironmentPasses>()
+                .map(|passes| Arc::clone(&passes.0));
+            if let Some(passes) = &passes {
+                passes.build_clouds(graph, world, self.clouds_quality);
+            }
+            if draws_sky {
+                let physical = passes.as_ref().is_some_and(|passes| {
+                    passes.build_view(graph, world);
+                    passes.build_sky(graph, world)
+                });
+                if !physical {
+                    Self::build_cubemap(graph, world);
+                }
+            }
+            if let Some(passes) = passes {
+                passes.composite_clouds(graph, world);
+                passes.build_aerial(graph, world, self.aerial_slices);
+            }
+            if !graph.schedules_feature("acacia::scene_color_copy") {
+                acacia_post::build_atmosphere_apply(graph, world);
+            }
+        });
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for AcaciaSkyFeature {
+    fn requires(&self) -> Vec<PipelineSlot> {
+        vec![PipelineSlot::Color("hdr".into()), PipelineSlot::Depth("depth".into())]
+    }
+
+    fn produces(&self) -> Vec<PipelineSlot> {
+        vec![PipelineSlot::Color("hdr".into())]
+    }
+
+    fn warm(
+        &self,
+        world: &World,
+        _path: acacia_render::feature::RenderingPath,
+    ) -> Result<(), acacia_render::PipelineWarmupError> {
+        acacia_post::atmosphere_apply::warm_atmosphere_apply(world)
+    }
+
     fn settings_schema(&self) -> SettingSchema {
         SettingSchema::new(
             self.id().to_owned(),
@@ -70,81 +151,6 @@ impl AcaciaRenderFeature for AcaciaSkyFeature {
             clouds_quality: CloudQuality::try_from(member("clouds_quality")?).map_err(unsupported("clouds_quality"))?,
         };
         Ok(())
-    }
-
-    fn event(&self) -> Option<RenderPassEvent> {
-        Some(RenderPassEvent::Skybox)
-    }
-
-    fn order(&self) -> i32 {
-        0
-    }
-
-    fn name(&self) -> &str {
-        "Sky"
-    }
-
-    fn description(&self) -> &str {
-        "The scene's sky behind its geometry: its atmosphere or a cubemap"
-    }
-
-    fn requires(&self) -> Vec<PipelineSlot> {
-        vec![PipelineSlot::Color("hdr".into()), PipelineSlot::Depth("depth".into())]
-    }
-
-    fn produces(&self) -> Vec<PipelineSlot> {
-        vec![PipelineSlot::Color("hdr".into())]
-    }
-
-    /// The environment's shared work (the atmosphere's lookup tables and
-    /// the capture of the environment the scene is lit by) runs in the
-    /// frame graph of every pipeline that draws a sky.
-    fn build_frame(&self, graph: &mut RhiRenderGraph, world: &World) {
-        let passes = world
-            .get_resource::<EnvironmentPasses>()
-            .map(|passes| Arc::clone(&passes.0));
-        if let Some(passes) = passes {
-            passes.build_frame(graph, world, self.environment_update);
-        }
-    }
-
-    fn warm(
-        &self,
-        world: &World,
-        _path: acacia_render::feature::RenderingPath,
-    ) -> Result<(), acacia_render::PipelineWarmupError> {
-        acacia_post::atmosphere_apply::warm_atmosphere_apply(world)
-    }
-
-    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
-        let draws_sky = world.get_resource::<CurrentRenderCameraOutput>().is_some_and(|output| {
-            output.draws_sky
-                && output
-                    .environment_effects
-                    .contains(acacia_render::EnvironmentEffects::SKY)
-        });
-        let passes = world
-            .get_resource::<EnvironmentPasses>()
-            .map(|passes| Arc::clone(&passes.0));
-        if let Some(passes) = &passes {
-            passes.build_clouds(graph, world, self.clouds_quality);
-        }
-        if draws_sky {
-            let physical = passes.as_ref().is_some_and(|passes| {
-                passes.build_view(graph, world);
-                passes.build_sky(graph, world)
-            });
-            if !physical {
-                Self::build_cubemap(graph, world);
-            }
-        }
-        if let Some(passes) = passes {
-            passes.composite_clouds(graph, world);
-            passes.build_aerial(graph, world, self.aerial_slices);
-        }
-        if !graph.schedules_feature("acacia::scene_color_copy") {
-            acacia_post::build_atmosphere_apply(graph, world);
-        }
     }
 }
 

@@ -25,7 +25,7 @@ fn terrain_forward_keeps_shared_shadow_and_cluster_inputs_live() {
             builder.write_depth(name, TextureFormat::Depth32Float);
         });
     }
-    AcaciaTerrainForwardFeature.build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaTerrainForwardFeature, &mut graph, &world);
     graph.set_output("hdr");
     let compiled = graph
         .compile()
@@ -47,6 +47,6 @@ fn terrain_forward_keeps_shared_shadow_and_cluster_inputs_live() {
     let mut deferred = RhiRenderGraph::new(64, 64);
     deferred.import_texture("albedo", acacia_gpu::GpuTextureId::PLACEHOLDER);
     deferred.import_texture("hdr", acacia_gpu::GpuTextureId::PLACEHOLDER);
-    AcaciaTerrainForwardFeature.build(&mut deferred, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaTerrainForwardFeature, &mut deferred, &world);
     assert_eq!(deferred.pass_count(), 0, "deferred terrain remains in the G-buffer");
 }

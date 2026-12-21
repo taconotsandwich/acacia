@@ -13,10 +13,9 @@
 //! TEXTURE_BINDING` usage automatically when a compute pass writes it (see
 //! `crates/acacia-render/src/allocator.rs:249-285`).
 
-use acacia_ecs::{Resource, World};
+use acacia_ecs::Resource;
 use acacia_gpu::{GpuDevice, StreamedBuffer};
 use acacia_render::RenderPassEvent;
-use acacia_render::engine::RhiRenderGraph;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 use acacia_rhi::BufferUsages;
 
@@ -102,122 +101,124 @@ impl AcaciaRenderFeature for AcaciaShadowRenderFeature2D {
         "Generates a 1D-per-light shadow map from ShadowCaster occluder edges"
     }
 
-    fn produces(&self) -> Vec<PipelineSlot> {
-        vec![PipelineSlot::Color(SHADOW_MAP_2D_NAME.into())]
-    }
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            let shader_package = crate::shader_package::fixed(world, "shadow2d");
+            graph.add_compute_pass("shadow2d", move |b| {
+                let shadow_id = b.write_color_fixed(
+                    SHADOW_MAP_2D_NAME,
+                    acacia_rhi::TextureFormat::R32Float,
+                    SHADOW_ANGLE_SAMPLES,
+                    SHADOW_LIGHT_SLOTS,
+                );
 
-    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
-        let shader_package = crate::shader_package::fixed(world, "shadow2d");
-        graph.add_compute_pass("shadow2d", move |b| {
-            let shadow_id = b.write_color_fixed(
-                SHADOW_MAP_2D_NAME,
-                acacia_rhi::TextureFormat::R32Float,
-                SHADOW_ANGLE_SAMPLES,
-                SHADOW_LIGHT_SLOTS,
-            );
+                b.set_compute_execute_with_world(move |ctx, world, res| {
+                    let Some(prepared) = world.get_resource::<ShadowPreparedFrame>() else {
+                        tracing::trace!("shadow2d: ShadowPreparedFrame missing; skipping pass");
+                        return;
+                    };
 
-            b.set_compute_execute_with_world(move |ctx, world, res| {
-                let Some(prepared) = world.get_resource::<ShadowPreparedFrame>() else {
-                    tracing::trace!("shadow2d: ShadowPreparedFrame missing; skipping pass");
-                    return;
-                };
+                    let Some(shadow_map) = world.get_resource::<ShadowMap2D>() else {
+                        tracing::trace!("shadow2d: ShadowMap2D resource missing; skipping pass");
+                        return;
+                    };
 
-                let Some(shadow_map) = world.get_resource::<ShadowMap2D>() else {
-                    tracing::trace!("shadow2d: ShadowMap2D resource missing; skipping pass");
-                    return;
-                };
-
-                // No light casts a shadow, or there are no edges to ray-test
-                // against: leave the shadow texture unchanged. The light pass
-                // reads it only for lights given a shadow slot, and no light
-                // has one this frame.
-                let edge_count = prepared.edges.len().min(MAX_SHADOW_EDGES_2D);
-                if prepared.light_entities.is_empty() || edge_count == 0 {
-                    return;
-                }
-
-                // Unused slots stream as zero ranges and positions, so a
-                // previous frame's data doesn't leak.
-                let mut ranges_padded: [ShadowLightRange; SHADOW_LIGHT_SOFT_CAP] =
-                    [ShadowLightRange::default(); SHADOW_LIGHT_SOFT_CAP];
-                let mut positions_padded: [ShadowLightSlot; SHADOW_LIGHT_SOFT_CAP] =
-                    [ShadowLightSlot::default(); SHADOW_LIGHT_SOFT_CAP];
-                for (i, r) in prepared.light_ranges.iter().enumerate() {
-                    if i >= SHADOW_LIGHT_SOFT_CAP {
-                        break;
+                    // No light casts a shadow, or there are no edges to ray-test
+                    // against: leave the shadow texture unchanged. The light pass
+                    // reads it only for lights given a shadow slot, and no light
+                    // has one this frame.
+                    let edge_count = prepared.edges.len().min(MAX_SHADOW_EDGES_2D);
+                    if prepared.light_entities.is_empty() || edge_count == 0 {
+                        return;
                     }
-                    ranges_padded[i] = *r;
-                }
-                for (i, p) in prepared.light_slots.iter().enumerate() {
-                    if i >= SHADOW_LIGHT_SOFT_CAP {
-                        break;
+
+                    // Unused slots stream as zero ranges and positions, so a
+                    // previous frame's data doesn't leak.
+                    let mut ranges_padded: [ShadowLightRange; SHADOW_LIGHT_SOFT_CAP] =
+                        [ShadowLightRange::default(); SHADOW_LIGHT_SOFT_CAP];
+                    let mut positions_padded: [ShadowLightSlot; SHADOW_LIGHT_SOFT_CAP] =
+                        [ShadowLightSlot::default(); SHADOW_LIGHT_SOFT_CAP];
+                    for (i, r) in prepared.light_ranges.iter().enumerate() {
+                        if i >= SHADOW_LIGHT_SOFT_CAP {
+                            break;
+                        }
+                        ranges_padded[i] = *r;
                     }
-                    positions_padded[i] = *p;
-                }
+                    for (i, p) in prepared.light_slots.iter().enumerate() {
+                        if i >= SHADOW_LIGHT_SOFT_CAP {
+                            break;
+                        }
+                        positions_padded[i] = *p;
+                    }
 
-                let Ok(ranges_buf) =
-                    shadow_map
-                        .light_ranges
-                        .write(res.gpu, bytemuck::cast_slice(&ranges_padded), |buffer, bytes| {
-                            ctx.write_buffer(buffer, 0, bytes)
-                        })
-                else {
-                    tracing::warn!("shadow2d: light ranges storage buffer creation failed");
-                    return;
-                };
-                let Ok(positions_buf) = shadow_map.light_positions.write(
-                    res.gpu,
-                    bytemuck::cast_slice(&positions_padded),
-                    |buffer, bytes| ctx.write_buffer(buffer, 0, bytes),
-                ) else {
-                    tracing::warn!("shadow2d: light positions storage buffer creation failed");
-                    return;
-                };
-                let Ok(edges_buf) = shadow_map.edges.write(
-                    res.gpu,
-                    bytemuck::cast_slice(&prepared.edges[..edge_count]),
-                    |buffer, bytes| ctx.write_buffer(buffer, 0, bytes),
-                ) else {
-                    tracing::warn!("shadow2d: edges storage buffer creation failed");
-                    return;
-                };
+                    let Ok(ranges_buf) = shadow_map.light_ranges.write(
+                        res.gpu,
+                        bytemuck::cast_slice(&ranges_padded),
+                        |buffer, bytes| ctx.write_buffer(buffer, 0, bytes),
+                    ) else {
+                        tracing::warn!("shadow2d: light ranges storage buffer creation failed");
+                        return;
+                    };
+                    let Ok(positions_buf) = shadow_map.light_positions.write(
+                        res.gpu,
+                        bytemuck::cast_slice(&positions_padded),
+                        |buffer, bytes| ctx.write_buffer(buffer, 0, bytes),
+                    ) else {
+                        tracing::warn!("shadow2d: light positions storage buffer creation failed");
+                        return;
+                    };
+                    let Ok(edges_buf) = shadow_map.edges.write(
+                        res.gpu,
+                        bytemuck::cast_slice(&prepared.edges[..edge_count]),
+                        |buffer, bytes| ctx.write_buffer(buffer, 0, bytes),
+                    ) else {
+                        tracing::warn!("shadow2d: edges storage buffer creation failed");
+                        return;
+                    };
 
-                let Some(shadow_handle) = res.allocations.texture_handle(shadow_id) else {
-                    tracing::warn!("shadow2d: {SHADOW_MAP_2D_NAME} texture handle missing");
-                    return;
-                };
-                let Ok(shadow_view) = res.textures.view(shadow_handle) else {
-                    tracing::warn!("shadow2d: {SHADOW_MAP_2D_NAME} texture view failed");
-                    return;
-                };
+                    let Some(shadow_handle) = res.allocations.texture_handle(shadow_id) else {
+                        tracing::warn!("shadow2d: {SHADOW_MAP_2D_NAME} texture handle missing");
+                        return;
+                    };
+                    let Ok(shadow_view) = res.textures.view(shadow_handle) else {
+                        tracing::warn!("shadow2d: {SHADOW_MAP_2D_NAME} texture view failed");
+                        return;
+                    };
 
-                let Some(shader_package) = shader_package.as_ref() else {
-                    tracing::warn!("shadow2d: baked shader package is not linked");
-                    return;
-                };
+                    let Some(shader_package) = shader_package.as_ref() else {
+                        tracing::warn!("shadow2d: baked shader package is not linked");
+                        return;
+                    };
 
-                let Ok(dispatch) = build_dispatch_resources(
-                    res.gpu,
-                    shader_package,
-                    &positions_buf,
-                    &edges_buf,
-                    &ranges_buf,
-                    shadow_view,
-                ) else {
-                    tracing::warn!("shadow2d: failed to build dispatch resources");
-                    return;
-                };
+                    let Ok(dispatch) = build_dispatch_resources(
+                        res.gpu,
+                        shader_package,
+                        &positions_buf,
+                        &edges_buf,
+                        &ranges_buf,
+                        shadow_view,
+                    ) else {
+                        tracing::warn!("shadow2d: failed to build dispatch resources");
+                        return;
+                    };
 
-                // Workgroup (32, 1, 1): 8 dispatches per light × 16 lights.
-                let wg_x = SHADOW_ANGLE_SAMPLES.div_ceil(32);
-                let wg_y = SHADOW_LIGHT_SLOTS;
+                    // Workgroup (32, 1, 1): 8 dispatches per light × 16 lights.
+                    let wg_x = SHADOW_ANGLE_SAMPLES.div_ceil(32);
+                    let wg_y = SHADOW_LIGHT_SLOTS;
 
-                let pass = ctx.pass();
-                pass.set_pipeline(&dispatch.pipeline);
-                pass.set_bind_group(0, &dispatch.bind_group, &[]);
-                pass.dispatch_workgroups(wg_x, wg_y, 1);
+                    let pass = ctx.pass();
+                    pass.set_pipeline(&dispatch.pipeline);
+                    pass.set_bind_group(0, &dispatch.bind_group, &[]);
+                    pass.dispatch_workgroups(wg_x, wg_y, 1);
+                });
             });
         });
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for AcaciaShadowRenderFeature2D {
+    fn produces(&self) -> Vec<PipelineSlot> {
+        vec![PipelineSlot::Color(SHADOW_MAP_2D_NAME.into())]
     }
 }
 

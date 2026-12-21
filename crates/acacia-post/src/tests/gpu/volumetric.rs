@@ -421,7 +421,7 @@ fn scatter_inscatter_r(
         enabled: true,
         grid_size: UVec3::new(1, 1, 1),
     });
-    feature.build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&feature, &mut graph, &world);
 
     let readback = create_readback_buffer(gpu, "post.gpu_test.froxel_readback", 16);
     add_f32_buffer_readback_pass(&mut graph, "froxel_grid", std::sync::Arc::clone(&readback), 4);

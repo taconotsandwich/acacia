@@ -142,20 +142,24 @@ impl AcaciaRenderFeature for AcaciaUIOverlayFeature {
         "Screen-space UI rendering overlay"
     }
 
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            build_ui_overlay_pass("ldr", graph, world);
+        });
+    }
+
+    fn draws_once_per_frame(&self) -> bool {
+        true
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for AcaciaUIOverlayFeature {
     fn requires(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color("ldr".into())]
     }
 
     fn produces(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color("ldr".into())]
-    }
-
-    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
-        build_ui_overlay_pass("ldr", graph, world);
-    }
-
-    fn draws_once_per_frame(&self) -> bool {
-        true
     }
 }
 
@@ -184,20 +188,24 @@ impl AcaciaRenderFeature for AcaciaUIOverlayTargetFeature {
         "Screen-space UI rendering overlay"
     }
 
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            build_ui_overlay_pass(self.target, graph, world);
+        });
+    }
+
+    fn draws_once_per_frame(&self) -> bool {
+        true
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for AcaciaUIOverlayTargetFeature {
     fn requires(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color(self.target.into())]
     }
 
     fn produces(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color(self.target.into())]
-    }
-
-    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
-        build_ui_overlay_pass(self.target, graph, world);
-    }
-
-    fn draws_once_per_frame(&self) -> bool {
-        true
     }
 }
 

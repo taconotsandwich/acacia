@@ -78,22 +78,27 @@ impl AcaciaRenderFeature for SceneFeature {
     fn name(&self) -> &str {
         "Capture scene"
     }
-    fn produces(&self) -> Vec<PipelineSlot> {
-        vec![PipelineSlot::Color(SCENE_COLOR_GRAPH_TEXTURE.into())]
-    }
-    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
-        let pipeline = world.resource::<ScenePipeline>().0.clone();
-        let (width, height) = (graph.viewport_width(), graph.viewport_height());
-        graph.add_pass("capture_scene", |builder| {
-            builder.write_color(SCENE_COLOR_GRAPH_TEXTURE, TextureFormat::Rgba16Float);
-            builder.write_depth("depth", TextureFormat::Depth32Float);
-            builder.set_execute(move |context, _| {
-                let pass = context.pass();
-                pass.set_pipeline(pipeline.as_ref());
-                pass.set_scissor_rect(0, 0, (width / 2).max(1), height);
-                pass.draw(0..3, 0..1);
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            let pipeline = world.resource::<ScenePipeline>().0.clone();
+            let (width, height) = (graph.viewport_width(), graph.viewport_height());
+            graph.add_pass("capture_scene", |builder| {
+                builder.write_color(SCENE_COLOR_GRAPH_TEXTURE, TextureFormat::Rgba16Float);
+                builder.write_depth("depth", TextureFormat::Depth32Float);
+                builder.set_execute(move |context, _| {
+                    let pass = context.pass();
+                    pass.set_pipeline(pipeline.as_ref());
+                    pass.set_scissor_rect(0, 0, (width / 2).max(1), height);
+                    pass.draw(0..3, 0..1);
+                });
             });
         });
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for SceneFeature {
+    fn produces(&self) -> Vec<PipelineSlot> {
+        vec![PipelineSlot::Color(SCENE_COLOR_GRAPH_TEXTURE.into())]
     }
 }
 

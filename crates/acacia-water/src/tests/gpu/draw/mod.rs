@@ -17,14 +17,18 @@ impl AcaciaRenderFeature for Opaque {
         "Opaque"
     }
 
-    fn build(&self, graph: &mut RhiRenderGraph, _world: &World) {
-        let settings = RenderTargetSettings::default();
-        graph.add_pass("opaque", |builder| {
-            builder.write_color(COLOR_TARGET, settings.hdr_format);
-            builder.write_depth(DEPTH_TARGET, settings.depth_format);
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, _world| {
+            let settings = RenderTargetSettings::default();
+            graph.add_pass("opaque", |builder| {
+                builder.write_color(COLOR_TARGET, settings.hdr_format);
+                builder.write_depth(DEPTH_TARGET, settings.depth_format);
+            });
         });
     }
 }
+
+impl acacia_render::engine::NativeRenderFeature for Opaque {}
 
 fn feature_ids(world: &World) -> Vec<&'static str> {
     world

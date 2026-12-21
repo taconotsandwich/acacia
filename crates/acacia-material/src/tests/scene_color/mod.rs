@@ -1,4 +1,5 @@
 use super::*;
+use acacia_render::engine::NativeRenderFeature;
 
 #[test]
 fn mip_count_follows_natural_chain_up_to_cap() {

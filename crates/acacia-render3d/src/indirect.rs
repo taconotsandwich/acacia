@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use acacia_ecs::{Resource, World};
+use acacia_ecs::Resource;
 use acacia_gpu::api::{BindGroup, BindingResource, Buffer, BufferBinding, RenderPass};
 use acacia_gpu::{BufferStore, FrameUploadBatch, GpuBufferId, GpuDevice};
 use acacia_rhi::BufferDescriptor;
@@ -12,7 +12,6 @@ use acacia_core::{SettingBlock, SettingSchema};
 use acacia_render::RenderPassEvent;
 use acacia_render::config::FeatureSettingError;
 use acacia_render::config::settings::{bool_field, setting_bool, setting_u32, u32_field};
-use acacia_render::engine::RhiRenderGraph;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 
 /// Mirrors wgpu's `DrawIndexedIndirectArgs` layout for indirect draw calls.
@@ -455,6 +454,44 @@ impl AcaciaRenderFeature for AcaciaIndirectDrawFeature {
         "acacia::indirect_draw"
     }
 
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::BeforeRendering)
+    }
+
+    fn order(&self) -> i32 {
+        200
+    }
+
+    fn name(&self) -> &str {
+        "Indirect Draw"
+    }
+
+    fn description(&self) -> &str {
+        "Compacts visible draw commands into a GPU indirect argument buffer"
+    }
+
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, _world| {
+            let size = self.indirect_args_size();
+            graph.add_compute_pass("prepare_indirect_draws", |b| {
+                b.write_buffer(
+                    "indirect_draw_args",
+                    acacia_rhi::BufferUsages::INDIRECT
+                        | acacia_rhi::BufferUsages::STORAGE
+                        | acacia_rhi::BufferUsages::COPY_DST,
+                    size,
+                );
+                b.set_compute_execute(|_ctx, _res| {});
+            });
+        });
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for AcaciaIndirectDrawFeature {
+    fn produces(&self) -> Vec<PipelineSlot> {
+        vec![PipelineSlot::Buffer("indirect_draw_args".into())]
+    }
+
     fn settings_schema(&self) -> SettingSchema {
         SettingSchema::new(
             self.id().to_owned(),
@@ -472,40 +509,6 @@ impl AcaciaRenderFeature for AcaciaIndirectDrawFeature {
             compact_draws: setting_bool(settings, "compact_draws")?,
         };
         Ok(())
-    }
-
-    fn event(&self) -> Option<RenderPassEvent> {
-        Some(RenderPassEvent::BeforeRendering)
-    }
-
-    fn order(&self) -> i32 {
-        200
-    }
-
-    fn name(&self) -> &str {
-        "Indirect Draw"
-    }
-
-    fn description(&self) -> &str {
-        "Compacts visible draw commands into a GPU indirect argument buffer"
-    }
-
-    fn produces(&self) -> Vec<PipelineSlot> {
-        vec![PipelineSlot::Buffer("indirect_draw_args".into())]
-    }
-
-    fn build(&self, graph: &mut RhiRenderGraph, _world: &World) {
-        let size = self.indirect_args_size();
-        graph.add_compute_pass("prepare_indirect_draws", |b| {
-            b.write_buffer(
-                "indirect_draw_args",
-                acacia_rhi::BufferUsages::INDIRECT
-                    | acacia_rhi::BufferUsages::STORAGE
-                    | acacia_rhi::BufferUsages::COPY_DST,
-                size,
-            );
-            b.set_compute_execute(|_ctx, _res| {});
-        });
     }
 }
 

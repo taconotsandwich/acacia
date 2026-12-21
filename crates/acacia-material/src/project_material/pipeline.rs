@@ -140,7 +140,7 @@ pub(super) fn create_surface_pipeline(
     )
 }
 
-fn cull_mode(value: MaterialCullMode) -> Option<Face> {
+pub(crate) fn cull_mode(value: MaterialCullMode) -> Option<Face> {
     match value {
         MaterialCullMode::None => None,
         MaterialCullMode::Front => Some(Face::Front),
@@ -148,7 +148,7 @@ fn cull_mode(value: MaterialCullMode) -> Option<Face> {
     }
 }
 
-fn blend_state(value: MaterialBlendMode) -> Option<BlendState> {
+pub(crate) fn blend_state(value: MaterialBlendMode) -> Option<BlendState> {
     match value {
         MaterialBlendMode::Opaque => None,
         MaterialBlendMode::Alpha => Some(BlendState::ALPHA_BLENDING),

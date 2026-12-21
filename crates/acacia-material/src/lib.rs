@@ -32,6 +32,7 @@ pub mod pbr_plugin;
 pub mod plugin;
 pub mod project_material;
 mod reflections;
+pub mod render_graph_executor;
 pub mod retarget;
 pub use reflections::{
     AcaciaReflectionProbesFeature, ReflectionBakeError, ReflectionBakeEvent, ReflectionBakeRequestError,

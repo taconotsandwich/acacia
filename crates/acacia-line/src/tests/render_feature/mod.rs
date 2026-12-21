@@ -40,8 +40,10 @@ impl AcaciaRenderFeature for TestFeature {
         self.id
     }
 
-    fn build(&self, _graph: &mut RhiRenderGraph, _world: &World) {}
+    fn add_passes(&self, _graph: &mut acacia_render::RenderGraph, _ctx: &acacia_render::RenderGraphContext<'_>) {}
 }
+
+impl acacia_render::engine::NativeRenderFeature for TestFeature {}
 
 #[test]
 fn feature_declares_depth_and_color_slots() {
@@ -64,7 +66,7 @@ fn feature_builds_color_and_depth_attachments() {
     let world = World::new();
     let mut graph = RhiRenderGraph::new(64, 64);
 
-    AcaciaLineRenderFeature::new().build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaLineRenderFeature::new(), &mut graph, &world);
 
     assert_eq!(graph.pass_count(), 1);
     assert!(graph.has_resource(LINE_COLOR_TARGET));

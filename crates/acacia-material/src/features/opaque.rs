@@ -1,5 +1,6 @@
 use super::*;
-use acacia_render::RenderPassEvent;
+use acacia_render::engine::NativeRenderFeature;
+use acacia_render::{RenderGraph, RenderGraphContext, RenderPassEvent};
 
 pub(super) mod forward_draws;
 mod unlit_forward;
@@ -28,6 +29,12 @@ impl AcaciaRenderFeature for AcaciaOpaqueFeature {
         "Forward unlit pass for opaque geometry"
     }
 
+    fn add_passes(&self, graph: &mut RenderGraph, ctx: &RenderGraphContext<'_>) {
+        Self::add_unlit_forward_passes(graph, ctx);
+    }
+}
+
+impl NativeRenderFeature for AcaciaOpaqueFeature {
     fn produces(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color("hdr".into()), PipelineSlot::Depth("depth".into())]
     }
@@ -39,10 +46,6 @@ impl AcaciaRenderFeature for AcaciaOpaqueFeature {
     ) -> Result<(), acacia_render::PipelineWarmupError> {
         use crate::warmup::WarmPass;
         crate::warmup::warm_pass(world, WarmPass::Builtin { transparent: false }, path)
-    }
-
-    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
-        Self::build_unlit_forward(graph, world);
     }
 }
 

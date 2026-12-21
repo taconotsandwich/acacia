@@ -36,16 +36,19 @@ impl AcaciaRenderFeature for Presence {
     fn name(&self) -> &str {
         self.id
     }
-    fn build(&self, _graph: &mut RhiRenderGraph, _world: &World) {}
-    fn supported_on(&self, _capabilities: &GraphicsCapabilities) -> bool {
-        self.supported
-    }
+    fn add_passes(&self, _graph: &mut crate::RenderGraph, _ctx: &crate::RenderGraphContext<'_>) {}
     fn rendering_paths(&self) -> RenderingPaths {
         self.paths
     }
 }
 
-fn presence(id: &'static str) -> Box<dyn AcaciaRenderFeature> {
+impl crate::engine::NativeRenderFeature for Presence {
+    fn supported_on(&self, _capabilities: &GraphicsCapabilities) -> bool {
+        self.supported
+    }
+}
+
+fn presence(id: &'static str) -> Box<dyn crate::engine::NativeRenderFeature> {
     Box::new(Presence {
         id,
         supported: true,
@@ -430,10 +433,14 @@ impl AcaciaRenderFeature for ProbeFeature {
     fn name(&self) -> &str {
         self.id
     }
-    fn build(&self, _graph: &mut RhiRenderGraph, _world: &World) {
-        self.log.lock().unwrap().push((self.id, self.serial));
+    fn add_passes(&self, graph: &mut crate::RenderGraph, ctx: &crate::RenderGraphContext<'_>) {
+        let _ = crate::engine::with_rhi_and_world(graph, ctx, |_graph, _world| {
+            self.log.lock().unwrap().push((self.id, self.serial));
+        });
     }
 }
+
+impl crate::engine::NativeRenderFeature for ProbeFeature {}
 
 /// A registry whose constructors number each instance they build from 1, so
 /// the plugin baseline's serial 0 instances stay recognisable.
@@ -464,7 +471,7 @@ fn probe_registry(log: &BuildLog) -> RenderFeatureConstructorRegistry {
                 id,
                 serial: serials.fetch_add(1, Ordering::Relaxed) + 1,
                 log: Arc::clone(&log),
-            }) as Box<dyn AcaciaRenderFeature>)
+            }) as Box<dyn crate::engine::NativeRenderFeature>)
         });
     }
     registry

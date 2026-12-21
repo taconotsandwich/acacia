@@ -50,19 +50,25 @@ impl crate::AcaciaRenderFeature for ZoneFeature {
         "Zone test"
     }
 
-    fn build_frame(&self, _graph: &mut RhiRenderGraph, world: &World) {
-        world
-            .resource::<Observed>()
-            .frame_had_zones
-            .lock()
-            .unwrap()
-            .push(world.get_resource::<crate::CurrentRenderZones>().is_some());
+    fn add_frame_passes(&self, graph: &mut crate::RenderGraph, ctx: &crate::RenderGraphContext<'_>) {
+        let _ = crate::engine::with_rhi_and_world(graph, ctx, |_graph, world| {
+            world
+                .resource::<Observed>()
+                .frame_had_zones
+                .lock()
+                .unwrap()
+                .push(world.get_resource::<crate::CurrentRenderZones>().is_some());
+        });
     }
 
-    fn build(&self, _graph: &mut RhiRenderGraph, world: &World) {
-        world.resource::<Observed>().built.lock().unwrap().push(amount(world));
+    fn add_passes(&self, graph: &mut crate::RenderGraph, ctx: &crate::RenderGraphContext<'_>) {
+        let _ = crate::engine::with_rhi_and_world(graph, ctx, |_graph, world| {
+            world.resource::<Observed>().built.lock().unwrap().push(amount(world));
+        });
     }
 }
+
+impl crate::engine::NativeRenderFeature for ZoneFeature {}
 
 fn profile(world: &World, amount: f32) -> Handle<ZoneProfile> {
     let handle = Handle::new(AssetId::new());

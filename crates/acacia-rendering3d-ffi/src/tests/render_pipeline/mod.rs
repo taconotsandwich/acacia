@@ -29,8 +29,10 @@ impl AcaciaRenderFeature for TestFeature {
     fn order(&self) -> i32 {
         plugin_place(self.id).1
     }
-    fn build(&self, _graph: &mut RhiRenderGraph, _world: &World) {}
+    fn add_passes(&self, _graph: &mut acacia_render::RenderGraph, _ctx: &acacia_render::RenderGraphContext<'_>) {}
 }
+
+impl acacia_render::engine::NativeRenderFeature for TestFeature {}
 
 /// Where the plugin feature `id` draws. `acacia::unlit_gpu_cull` stands for
 /// a pass a plugin draws just before the forward opaque pass.

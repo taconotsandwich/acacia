@@ -14,9 +14,9 @@
 use acacia_ecs::World;
 use acacia_gpu::GpuTextureId;
 use acacia_post::{AcaciaDepthCopyFeature, AcaciaSsaoFeature, SsaoConfig};
+use acacia_render::RenderGraphError;
 use acacia_render::debug::compiled_pass_names;
 use acacia_render::engine::RhiRenderGraph;
-use acacia_render::{AcaciaRenderFeature, RenderGraphError};
 
 /// Build a graph that registers the SSAO feature (writing `ao_blurred`) and
 /// the GBuffer prerequisites SSAO needs, but does NOT register any pass that
@@ -31,8 +31,12 @@ fn build_graph_with_ssao_but_no_lighting() -> RhiRenderGraph {
         b.write_depth("depth", acacia_rhi::TextureFormat::Depth32Float);
         b.write_color("normal", acacia_rhi::TextureFormat::Rgba16Uint);
     });
-    AcaciaDepthCopyFeature.build(&mut graph, &world);
-    AcaciaSsaoFeature::with_config(SsaoConfig::default()).build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaDepthCopyFeature, &mut graph, &world);
+    acacia_render::engine::run_feature_passes(
+        &AcaciaSsaoFeature::with_config(SsaoConfig::default()),
+        &mut graph,
+        &world,
+    );
 
     // A separate output chain that does NOT read ao_blurred. This emulates the
     // misconfiguration: SSAO is on, but no lighting pass
@@ -78,8 +82,12 @@ fn ssao_with_consumer_survives_compilation() {
         b.write_depth("depth", acacia_rhi::TextureFormat::Depth32Float);
         b.write_color("normal", acacia_rhi::TextureFormat::Rgba16Uint);
     });
-    AcaciaDepthCopyFeature.build(&mut graph, &world);
-    AcaciaSsaoFeature::with_config(SsaoConfig::default()).build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaDepthCopyFeature, &mut graph, &world);
+    acacia_render::engine::run_feature_passes(
+        &AcaciaSsaoFeature::with_config(SsaoConfig::default()),
+        &mut graph,
+        &world,
+    );
 
     // Lighting-like consumer reads ao_blurred -- keeps SSAO live.
     graph.add_pass("lighting_stub", |b| {

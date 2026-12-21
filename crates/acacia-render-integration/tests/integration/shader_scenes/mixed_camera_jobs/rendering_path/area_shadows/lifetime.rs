@@ -11,7 +11,7 @@ use acacia_render3d::Camera3D;
 
 fn map_handle(app: &App) -> GpuTextureId {
     let mut output = RhiRenderGraph::new(SIZE, SIZE);
-    AcaciaShadowFeature.build(&mut output, &app.world);
+    acacia_render::engine::run_feature_passes(&AcaciaShadowFeature, &mut output, &app.world);
     output
         .imported_texture("shadow_spot_array")
         .expect("output imports frame-owned map")
@@ -93,7 +93,7 @@ fn area_maps_serve_secondary_outputs_and_clear_reuse_and_resize_between_frames()
             drop(visible);
             assert_eq!(map_handle(&app), handle);
             let mut frame = RhiRenderGraph::frame_scoped(SIZE, SIZE);
-            AcaciaShadowFeature.build_frame(&mut frame, &app.world);
+            acacia_render::engine::run_feature_frame_passes(&AcaciaShadowFeature, &mut frame, &app.world);
             let compiled = frame.compile().expect("frame shadow graph compiles");
             let names = acacia_render::debug::compiled_pass_names(&frame, &compiled);
             assert_eq!(

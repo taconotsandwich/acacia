@@ -9,7 +9,6 @@ use acacia_gpu::api::{
 };
 use acacia_gpu::{GpuDevice, GpuError, StreamedBuffers, api::ShaderArtifactPackage};
 use acacia_render::RenderPassEvent;
-use acacia_render::engine::RhiRenderGraph;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPath, RenderingPaths};
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, TextureSampleType,
@@ -142,6 +141,123 @@ impl AcaciaRenderFeature for AcaciaHiZBuildFeature {
         "Builds a max-depth hierarchical Z-buffer pyramid from the linear depth texture"
     }
 
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            if !graph.has_resource("depth_linear") || graph.has_resource("hiz_pyramid") {
+                return;
+            }
+            let vp_width = graph.viewport_width();
+            let vp_height = graph.viewport_height();
+            let max_levels = self.config.max_mip_levels;
+            let levels = mip_level_count(vp_width, vp_height, max_levels);
+            let buf_size = pyramid_buffer_size(vp_width, vp_height, levels);
+            let shader_package = crate::shader_package::fixed(world, "hiz_build");
+            let params_streams = self.params.clone();
+
+            graph.add_compute_pass("hiz_build", |b| {
+                let depth_id = b.read("depth_linear");
+                let pyramid_id =
+                    b.write_buffer("hiz_pyramid", BufferUsages::STORAGE | BufferUsages::COPY_SRC, buf_size);
+                b.set_compute_execute(move |ctx, res| {
+                    let Some(depth_handle) = res.allocations.texture_handle(depth_id) else {
+                        tracing::warn!("hiz_build: depth_linear texture handle missing");
+                        return;
+                    };
+                    let Ok(depth_view) = res.textures.view(depth_handle) else {
+                        tracing::warn!("hiz_build: depth_linear texture view failed");
+                        return;
+                    };
+
+                    if levels == 0 {
+                        return;
+                    }
+
+                    let Some(pyramid_buffer) = res
+                        .allocations
+                        .buffer_handle(pyramid_id)
+                        .and_then(|h| res.buffers.get(h).ok())
+                    else {
+                        tracing::warn!("hiz_build: hiz_pyramid buffer not found");
+                        return;
+                    };
+
+                    let device = res.gpu;
+                    let Some(shader_package) = shader_package.as_ref() else {
+                        tracing::warn!("hiz_build: baked shader package missing");
+                        return;
+                    };
+                    let Ok((layout, mip0_pipeline, down_pipeline)) = build_hiz_pipelines(device, shader_package) else {
+                        return;
+                    };
+
+                    // One bind group per mip keeps each dispatch pinned to its own
+                    // params uniform; wgpu retains them for the pass duration.
+                    let mut bind_groups = Vec::with_capacity(levels as usize);
+                    for level in 0..levels {
+                        let (dst_w, dst_h) = mip_dims(vp_width, vp_height, level);
+                        let (src_w, src_h) = if level == 0 {
+                            (dst_w, dst_h)
+                        } else {
+                            mip_dims(vp_width, vp_height, level - 1)
+                        };
+                        let params = HiZParamsGpu {
+                            src_offset: if level == 0 {
+                                0
+                            } else {
+                                mip_offset_elements(vp_width, vp_height, level - 1)
+                            },
+                            dst_offset: mip_offset_elements(vp_width, vp_height, level),
+                            src_dims: [src_w, src_h].into(),
+                            dst_dims: [dst_w, dst_h].into(),
+                        };
+                        let streamed = params_streams.get(level as usize);
+                        let Ok(params_buffer) = streamed.write(device, &params.encode(), |buffer, bytes| {
+                            ctx.write_buffer(buffer, 0, bytes);
+                        }) else {
+                            return;
+                        };
+                        let Ok(bind_group) = device.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+                            label: Some("hiz_build_bg"),
+                            layout: &layout,
+                            entries: &[
+                                acacia_gpu::api::BindGroupEntry {
+                                    binding: 0,
+                                    resource: params_buffer.as_entire_binding(),
+                                },
+                                acacia_gpu::api::BindGroupEntry {
+                                    binding: 1,
+                                    resource: pyramid_buffer.as_entire_binding(),
+                                },
+                                acacia_gpu::api::BindGroupEntry {
+                                    binding: 2,
+                                    resource: BindingResource::TextureView(depth_view),
+                                },
+                            ],
+                        }) else {
+                            return;
+                        };
+                        bind_groups.push((bind_group, dst_w.div_ceil(8), dst_h.div_ceil(8)));
+                    }
+
+                    let pass = ctx.pass();
+                    for (level, (bind_group, wg_x, wg_y)) in bind_groups.iter().enumerate() {
+                        if level == 0 {
+                            pass.set_pipeline(&mip0_pipeline);
+                        } else if level == 1 {
+                            pass.set_pipeline(&down_pipeline);
+                        }
+                        pass.set_bind_group(0, bind_group, &[]);
+                        pass.dispatch_workgroups(*wg_x, *wg_y, 1);
+                    }
+
+                    tracing::trace!("hiz_build: dispatched {} mips ({vp_width}x{vp_height})", levels,);
+                });
+            });
+        });
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for AcaciaHiZBuildFeature {
     fn requires(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color("depth_linear".into())]
     }
@@ -159,118 +275,6 @@ impl AcaciaRenderFeature for AcaciaHiZBuildFeature {
         };
         build_hiz_pipelines(&gpu, &shader_package)?;
         Ok(())
-    }
-
-    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
-        if !graph.has_resource("depth_linear") || graph.has_resource("hiz_pyramid") {
-            return;
-        }
-        let vp_width = graph.viewport_width();
-        let vp_height = graph.viewport_height();
-        let max_levels = self.config.max_mip_levels;
-        let levels = mip_level_count(vp_width, vp_height, max_levels);
-        let buf_size = pyramid_buffer_size(vp_width, vp_height, levels);
-        let shader_package = crate::shader_package::fixed(world, "hiz_build");
-        let params_streams = self.params.clone();
-
-        graph.add_compute_pass("hiz_build", |b| {
-            let depth_id = b.read("depth_linear");
-            let pyramid_id = b.write_buffer("hiz_pyramid", BufferUsages::STORAGE | BufferUsages::COPY_SRC, buf_size);
-            b.set_compute_execute(move |ctx, res| {
-                let Some(depth_handle) = res.allocations.texture_handle(depth_id) else {
-                    tracing::warn!("hiz_build: depth_linear texture handle missing");
-                    return;
-                };
-                let Ok(depth_view) = res.textures.view(depth_handle) else {
-                    tracing::warn!("hiz_build: depth_linear texture view failed");
-                    return;
-                };
-
-                if levels == 0 {
-                    return;
-                }
-
-                let Some(pyramid_buffer) = res
-                    .allocations
-                    .buffer_handle(pyramid_id)
-                    .and_then(|h| res.buffers.get(h).ok())
-                else {
-                    tracing::warn!("hiz_build: hiz_pyramid buffer not found");
-                    return;
-                };
-
-                let device = res.gpu;
-                let Some(shader_package) = shader_package.as_ref() else {
-                    tracing::warn!("hiz_build: baked shader package missing");
-                    return;
-                };
-                let Ok((layout, mip0_pipeline, down_pipeline)) = build_hiz_pipelines(device, shader_package) else {
-                    return;
-                };
-
-                // One bind group per mip keeps each dispatch pinned to its own
-                // params uniform; wgpu retains them for the pass duration.
-                let mut bind_groups = Vec::with_capacity(levels as usize);
-                for level in 0..levels {
-                    let (dst_w, dst_h) = mip_dims(vp_width, vp_height, level);
-                    let (src_w, src_h) = if level == 0 {
-                        (dst_w, dst_h)
-                    } else {
-                        mip_dims(vp_width, vp_height, level - 1)
-                    };
-                    let params = HiZParamsGpu {
-                        src_offset: if level == 0 {
-                            0
-                        } else {
-                            mip_offset_elements(vp_width, vp_height, level - 1)
-                        },
-                        dst_offset: mip_offset_elements(vp_width, vp_height, level),
-                        src_dims: [src_w, src_h].into(),
-                        dst_dims: [dst_w, dst_h].into(),
-                    };
-                    let streamed = params_streams.get(level as usize);
-                    let Ok(params_buffer) = streamed.write(device, &params.encode(), |buffer, bytes| {
-                        ctx.write_buffer(buffer, 0, bytes);
-                    }) else {
-                        return;
-                    };
-                    let Ok(bind_group) = device.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
-                        label: Some("hiz_build_bg"),
-                        layout: &layout,
-                        entries: &[
-                            acacia_gpu::api::BindGroupEntry {
-                                binding: 0,
-                                resource: params_buffer.as_entire_binding(),
-                            },
-                            acacia_gpu::api::BindGroupEntry {
-                                binding: 1,
-                                resource: pyramid_buffer.as_entire_binding(),
-                            },
-                            acacia_gpu::api::BindGroupEntry {
-                                binding: 2,
-                                resource: BindingResource::TextureView(depth_view),
-                            },
-                        ],
-                    }) else {
-                        return;
-                    };
-                    bind_groups.push((bind_group, dst_w.div_ceil(8), dst_h.div_ceil(8)));
-                }
-
-                let pass = ctx.pass();
-                for (level, (bind_group, wg_x, wg_y)) in bind_groups.iter().enumerate() {
-                    if level == 0 {
-                        pass.set_pipeline(&mip0_pipeline);
-                    } else if level == 1 {
-                        pass.set_pipeline(&down_pipeline);
-                    }
-                    pass.set_bind_group(0, bind_group, &[]);
-                    pass.dispatch_workgroups(*wg_x, *wg_y, 1);
-                }
-
-                tracing::trace!("hiz_build: dispatched {} mips ({vp_width}x{vp_height})", levels,);
-            });
-        });
     }
 }
 

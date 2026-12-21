@@ -2,11 +2,9 @@ use std::cell::{Cell, RefCell};
 use std::ptr::NonNull;
 
 use acacia_core::Entity;
-use acacia_ffi_abi::slice;
-use acacia_render::script_feature::{MAX_PASS_BUFFER_BYTES, ScriptPassError};
-use acacia_render::{AcaciaRenderPipelineFrame, frame_execute_pass_buffer, frame_render_camera_by_address};
+use acacia_render::{AcaciaRenderPipelineFrame, frame_render_camera_by_address};
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::{StatusCode, report};
 
 use super::features::parse_kind;
 
@@ -105,14 +103,6 @@ fn with_active_frame_mut<R>(f: impl FnOnce(&mut AcaciaRenderPipelineFrame<'_>) -
     Some(f(frame))
 }
 
-fn pass_error_status(err: ScriptPassError) -> StatusCode {
-    set_last_error(&err.to_string());
-    match err {
-        ScriptPassError::RenderGraph { .. } => StatusCode::InternalError,
-        _ => StatusCode::InvalidArgument,
-    }
-}
-
 /// Render every planned camera of the active [`AcaciaRenderPipelineFrame`] in
 /// default priority order.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -178,48 +168,6 @@ pub extern "C" fn acacia_render_pipeline_frame_render_camera(
                 }
             },
         )
-        .unwrap_or_else(|| {
-            set_last_error("no active render pipeline frame on this thread");
-            StatusCode::NotReady
-        })
-    })
-}
-
-/// Validate and execute a versioned ARPB declared pass buffer natively on the
-/// active [`AcaciaRenderPipelineFrame`].
-///
-/// # Safety
-///
-/// `passes_ptr` references `passes_len` readable bytes (or is null when `passes_len` is 0).
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_render_pipeline_frame_execute_passes(
-    passes_ptr: *const u8,
-    passes_len: i32,
-) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        if passes_len < 0 || passes_len as usize > MAX_PASS_BUFFER_BYTES {
-            set_last_error(&format!(
-                "pass buffer length {passes_len} is out of bounds (max {MAX_PASS_BUFFER_BYTES})"
-            ));
-            return StatusCode::InvalidArgument;
-        }
-        // SAFETY: caller guarantees readable byte span of `passes_len` bytes.
-        let passes_bytes = match unsafe { slice(passes_ptr, passes_len) } {
-            Ok(bytes) => bytes,
-            Err(err) => return report("passes_ptr", err),
-        };
-        if passes_bytes.is_empty() {
-            return with_active_frame_mut(|_| StatusCode::Ok).unwrap_or_else(|| {
-                set_last_error("no active render pipeline frame on this thread");
-                StatusCode::NotReady
-            });
-        }
-
-        with_active_frame_mut(|frame| match frame_execute_pass_buffer(frame, passes_bytes) {
-            Ok(()) => StatusCode::Ok,
-            Err(err) => pass_error_status(err),
-        })
         .unwrap_or_else(|| {
             set_last_error("no active render pipeline frame on this thread");
             StatusCode::NotReady
