@@ -237,10 +237,10 @@ pub(super) fn resolve_lod_gpu_mesh(
     if let Some(mesh) = mesh_gpu_store.get_or_upload(selected, gpu, buffers).cloned() {
         return Some(mesh);
     }
-    if selected.id() == mesh_filter.mesh.id() {
+    if selected.id() == mesh_filter.mesh().id() {
         return None;
     }
-    mesh_gpu_store.get_or_upload(&mesh_filter.mesh, gpu, buffers).cloned()
+    mesh_gpu_store.get_or_upload(mesh_filter.mesh(), gpu, buffers).cloned()
 }
 
 pub(super) fn push_draw_command(draw_lists: &mut DrawLists, command: DrawCommand, list: DrawListKind) {

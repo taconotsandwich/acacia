@@ -181,10 +181,7 @@ fn base_app(gpu: &GpuDevice, target: FrameTargetDescriptor) -> (App, Entity) {
     app.add_plugin(acacia_material::LitPlugin);
     app.add_plugin(acacia_material::PbrPlugin);
     app.add_plugin(acacia_line::LinePlugin);
-    app.add_resource(ScreenSize {
-        width: WIDTH,
-        height: HEIGHT,
-    });
+    app.add_resource(ScreenSize::new(WIDTH, HEIGHT));
     app.add_resource(PixelsPerUnit(1.0));
     app.add_plugin(SpritePlugin);
     app.add_plugin(RenderPlugin2D);

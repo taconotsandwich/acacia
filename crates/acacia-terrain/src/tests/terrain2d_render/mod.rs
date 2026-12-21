@@ -79,10 +79,7 @@ fn one_draw_item_per_terrain2d() {
     app.add_plugin(TerrainRenderPlugin2D);
     app.world.register_component::<RenderLayers>("RenderLayers");
     app.world.register_component::<Camera2D>("Camera2D");
-    app.world.insert_resource(ScreenSize {
-        width: 320,
-        height: 200,
-    });
+    app.world.insert_resource(ScreenSize::new(320, 200));
     app.world.insert_resource(PixelsPerUnit(16.0));
 
     let profile = profile();

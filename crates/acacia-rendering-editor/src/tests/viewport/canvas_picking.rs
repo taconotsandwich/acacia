@@ -55,10 +55,7 @@ pub fn world_to_pixel(r: &ViewportRenderer, world: Vec2) -> Vec2 {
         .map(|camera| *camera)
         .expect("editor 2D camera configured");
     let position = camera2d_position(r, editor);
-    let screen = acacia_render2d::ScreenSize {
-        width: r.width,
-        height: r.height,
-    };
+    let screen = acacia_render2d::ScreenSize::new(r.width, r.height);
     let ppu = r
         .app
         .world

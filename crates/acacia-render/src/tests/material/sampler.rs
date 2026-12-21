@@ -11,7 +11,7 @@ fn omitted_sampler_filters_default_to_linear() {
     assert_eq!(sampler.min, FilterMode::Linear);
     assert_eq!(sampler.mip, FilterMode::Linear);
 
-    let desc = sampler.descriptor();
+    let desc = crate::engine::texture_sampler_descriptor(&sampler);
     assert_eq!(desc.mag_filter, FilterMode::Linear);
     assert_eq!(desc.min_filter, FilterMode::Linear);
     assert_eq!(desc.mipmap_filter, FilterMode::Linear);

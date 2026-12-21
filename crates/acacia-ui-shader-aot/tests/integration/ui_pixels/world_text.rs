@@ -50,10 +50,7 @@ fn text_pixels(gpu: &acacia_gpu::GpuDevice, text: &str, visible: bool, viewport:
                 });
                 app.world.insert_resource(providers);
                 // Deliberately differ from the attachment: its physical extent owns clipping.
-                app.world.insert_resource(ScreenSize {
-                    width: SIZE * 2,
-                    height: SIZE * 2,
-                });
+                app.world.insert_resource(ScreenSize::new(SIZE * 2, SIZE * 2));
             }
             font_asset_sync_system(&mut app.world);
             world_text_prepare_system(&mut app.world);

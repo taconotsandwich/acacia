@@ -116,7 +116,7 @@ fn collect(world: &World, server: &AssetServer) -> (Vec<LoadedVolume>, Vec<Loade
     );
     let mut maps = Vec::new();
     world.query_each::<(Entity, &MeshRenderer, &NodeInstanceSource), Active, ()>(|(entity, renderer, source)| {
-        if renderer.global_illumination != GlobalIllumination::Lightmap {
+        if renderer.global_illumination() != GlobalIllumination::Lightmap {
             return;
         }
         // Actual selected mesh/LOD and static-batch UV validity is enforced

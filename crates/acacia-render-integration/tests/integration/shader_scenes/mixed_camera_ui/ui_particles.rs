@@ -297,10 +297,7 @@ fn vfx_view_presents_rendered_2d_particles_from_camera_render_texture() {
     app.add_resource(RenderTargetSettings::default());
     app.add_resource(AcaciaRenderer::new());
     app.add_resource(RenderGraph::new(SIZE, SIZE));
-    app.add_resource(ScreenSize {
-        width: SIZE,
-        height: SIZE,
-    });
+    app.add_resource(ScreenSize::new(SIZE, SIZE));
     app.add_resource(WindowState {
         width: SIZE,
         height: SIZE,

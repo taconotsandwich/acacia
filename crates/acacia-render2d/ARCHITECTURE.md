@@ -42,7 +42,7 @@ Package: `acacia-rendering2d`. Zone: runtime.
 | `camera_jobs` | The `Camera2D` kind cameras (one job per camera) and output preparation |
 | `plugin`, `render_plugin` | `SpritePlugin`; `RenderPlugin2D`, `SpriteRenderPrepPlugin`, `Camera2DJobsPlugin`, `InterleavedCamera2DPlugin` |
 | `light2d_viewport`, `ui_integration` | `LightViewport2D` updates (`lighting-2d`); sprites as UI images sharing `TextureStore` or `AssetId`-cached atlas textures (`ui-integration`) |
-| `src/script.rs` | Explicit opt-in script API re-exports |
+| `src/script.rs`, `src/engine.rs` | Explicit opt-in script API re-exports; engine-facing asset construction, state accessors, and validated writes |
 
 ## Key types
 
@@ -147,4 +147,4 @@ Package: `acacia-rendering2d`. Zone: runtime.
 - `SpritePlugin`, `RenderPlugin2D`, `Camera2DJobsPlugin` and
   `InterleavedCamera2DPlugin`, added by `acacia-runtime` for the
   `acacia-rendering2d` package (`RenderPlugin2D` and `InterleavedCamera2DPlugin` register a `CameraRenderers` baseline hook so sprite targets and `world_sprites` reconcile at assembly regardless of plugin order); `register_authored_feature_constructors` (sprite descriptors and `isometric_angle` schema; `acacia-build` calls it too). Sprite prep registers `apply_sort_settings` as the Camera2D settings hook.
-- `script`: opt-in script surface re-exporting `Camera2D`, `Sprite`, `SpriteRenderer`, `FLAG_VISIBLE`, `PixelsPerUnit` and `TextureAtlas`.
+- `script`: opt-in script surface re-exporting `Camera2D`, `PivotMode`, `Sprite`, `SpriteRenderer`, `FLAG_VISIBLE`, `PixelsPerUnit` and `TextureAtlas`.

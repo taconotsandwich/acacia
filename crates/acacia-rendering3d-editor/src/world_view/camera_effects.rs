@@ -26,7 +26,7 @@ pub(super) fn sync(
     let source = follow.then(|| runtime_camera::active(world, camera)).flatten();
     let (source, lens, effects) = source.map_or(
         (None, CameraLens::default(), CameraEffects::NONE),
-        |(entity, camera)| (Some(entity), camera.lens, camera.effects),
+        |(entity, camera)| (Some(entity), camera.lens(), camera.effects()),
     );
     let state = FollowedCameraEffects {
         source,
@@ -44,8 +44,8 @@ pub(super) fn sync(
         *followed = Some(state);
     }
     if let Some(editor) = world.get_component_mut::<Camera3D>(camera) {
-        editor.lens = lens;
-        editor.effects = effects;
+        editor.set_lens(lens);
+        editor.set_effects(effects);
     }
     world.insert_resource(CameraEffectAvailability {
         camera,

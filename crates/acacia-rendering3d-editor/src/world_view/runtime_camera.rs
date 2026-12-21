@@ -20,11 +20,11 @@ pub(super) fn active(world: &World, editor_camera: Entity) -> Option<(Entity, Ca
 
 pub(super) fn status(world: &World, editor_camera: Entity, [width, height]: [u32; 2], output: &str) -> Option<String> {
     let (_entity, camera) = active(world, editor_camera)?;
-    let rect = camera.viewport.pixel_rect(width, height);
+    let rect = acacia_render::engine::viewport_pixel_rect(camera.viewport(), width, height);
     Some(format!(
         "Camera3D | priority {} | {} | viewport {}x{} | output {output}",
-        camera.priority,
-        projection::status(&camera.projection_type),
+        camera.priority(),
+        projection::status(&camera.projection_type()),
         rect.width,
         rect.height
     ))
@@ -42,6 +42,6 @@ pub(super) fn count(world: &World, editor_camera: Entity) -> usize {
 
 pub(super) fn viewport(world: &World, entity: Entity, [width, height]: [u32; 2]) -> Option<[u32; 4]> {
     let camera = world.get_component::<Camera3D>(entity)?;
-    let rect = camera.viewport.pixel_rect(width, height);
+    let rect = acacia_render::engine::viewport_pixel_rect(camera.viewport(), width, height);
     Some([rect.x, rect.y, rect.width, rect.height])
 }

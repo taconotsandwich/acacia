@@ -60,10 +60,10 @@ pub(super) struct DrawMeta {
 impl From<&MeshRenderer> for DrawMeta {
     fn from(renderer: &MeshRenderer) -> Self {
         Self {
-            material_id: renderer.material,
-            casts_shadows: renderer.casts_shadows,
-            sort_layer: renderer.sort_layer,
-            sort_order: renderer.sort_order,
+            material_id: renderer.material(),
+            casts_shadows: renderer.casts_shadows(),
+            sort_layer: renderer.sort_layer(),
+            sort_order: renderer.sort_order(),
         }
     }
 }
@@ -209,7 +209,7 @@ fn incoming_lod(
     if lod.crossfade == 0.0 {
         return None;
     }
-    let handle = mesh_filter.lod_meshes.get(usize::from(lod.level) + 1)?;
+    let handle = mesh_filter.lod_meshes().get(usize::from(lod.level) + 1)?;
     let mesh = handle.get()?;
     let gpu_mesh = res
         .mesh_gpu_store
@@ -236,7 +236,7 @@ pub(super) fn collect_mesh_entity(
     let Some(prepared) = prepare_material_draw(
         input.kind_label,
         input.entity,
-        input.renderer.material,
+        input.renderer.material(),
         res.material_store,
         res.profiles,
         res.authored_materials,
@@ -254,7 +254,7 @@ pub(super) fn collect_mesh_entity(
     };
 
     let selected_mesh = input.mesh_filter.lod_mesh(lod.level);
-    let bounds_mesh = selected_mesh.get().or_else(|| input.mesh_filter.mesh.get());
+    let bounds_mesh = selected_mesh.get().or_else(|| input.mesh_filter.mesh().get());
     let Some(bounds_mesh) = bounds_mesh else {
         table.clear_crossfade(input.entity);
         return;
@@ -272,7 +272,7 @@ pub(super) fn collect_mesh_entity(
     );
     let moving = table.is_moving(slot);
     let vertex_buffer_override = res.vertex_overrides.and_then(|o| o.get(input.entity));
-    res.live_materials.insert(input.renderer.material);
+    res.live_materials.insert(input.renderer.material());
     // Deformed vertices belong to the current level's mesh, so an entity with
     // a vertex override never draws another level over them.
     let incoming = if input.visible && vertex_buffer_override.is_none() && dithers_lod(&prepared) {
@@ -324,7 +324,7 @@ pub(super) fn collect_skinned_entity(
     let Some(prepared) = prepare_material_draw(
         input.kind_label,
         input.entity,
-        input.renderer.material,
+        input.renderer.material(),
         res.material_store,
         res.profiles,
         res.authored_materials,
@@ -340,21 +340,23 @@ pub(super) fn collect_skinned_entity(
         return;
     };
 
-    let Some(mesh) = input.mesh_filter.mesh.get() else {
+    let Some(mesh) = input.mesh_filter.mesh().get() else {
         return;
     };
     let (bounds_center, bounds_radius) =
         render_bounding_sphere(&mesh.bounds(), input.transform, Some(skinned_renderer));
     let Some(gpu_mesh) = res
         .mesh_gpu_store
-        .get_or_upload(&input.mesh_filter.mesh, res.gpu, res.buffers)
+        .get_or_upload(input.mesh_filter.mesh(), res.gpu, res.buffers)
         .cloned()
     else {
         return;
     };
-    let skinned_vertex_buffer = if let Some(prepared) =
-        skinned_gpu_store.get_current(input.entity, &mesh, skinned_renderer.geometry_revision())
-    {
+    let skinned_vertex_buffer = if let Some(prepared) = skinned_gpu_store.get_current(
+        input.entity,
+        &mesh,
+        acacia_render3d::engine::skinned_mesh_geometry_revision(skinned_renderer),
+    ) {
         prepared
     } else {
         let Some(prepared) = skinned_gpu_store.prepare(
@@ -378,7 +380,7 @@ pub(super) fn collect_skinned_entity(
     );
     let previous_vertex_buffer = skinned_gpu_store.previous_vertices(input.entity);
     let moving = skinned_moving(table.is_moving(slot), previous_vertex_buffer.is_some());
-    res.live_materials.insert(input.renderer.material);
+    res.live_materials.insert(input.renderer.material());
 
     emit_prepared_draw(PreparedDrawEmit {
         entity_index: input.entity.index(),
@@ -417,7 +419,7 @@ pub(super) fn collect_billboard_entity(
     let Some(prepared) = prepare_material_draw(
         "billboard",
         entity,
-        renderer.material,
+        renderer.material(),
         res.material_store,
         res.profiles,
         res.authored_materials,
@@ -439,15 +441,15 @@ pub(super) fn collect_billboard_entity(
     let model_matrix = Mat4::from_cols_array_2d(&record.model_matrix);
     let radius = record.bounds_radius;
     let moving = table.is_moving(slot);
-    res.live_materials.insert(renderer.material);
+    res.live_materials.insert(renderer.material());
 
     emit_prepared_draw(PreparedDrawEmit {
         entity_index: entity.index(),
         meta: DrawMeta {
-            material_id: renderer.material,
+            material_id: renderer.material(),
             casts_shadows: false,
-            sort_layer: renderer.sort_layer,
-            sort_order: renderer.sort_order,
+            sort_layer: renderer.sort_layer(),
+            sort_order: renderer.sort_order(),
         },
         prepared,
         gpu_mesh,

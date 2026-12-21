@@ -5,13 +5,7 @@ use super::*;
 
 fn spawn_camera(world: &mut World, priority: i32, position: Vec3) -> Entity {
     let entity = world.spawn();
-    world.add_component(
-        entity,
-        Camera3D {
-            priority,
-            ..Camera3D::default()
-        },
-    );
+    world.add_component(entity, Camera3D::default().with_priority(priority));
     world.add_component(
         entity,
         WorldTransform3D {

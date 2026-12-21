@@ -71,20 +71,9 @@ pub(super) fn spawn_editor_grid(app: &mut acacia_app::App) -> acacia_core::Entit
         store.insert(grid_material, UnlitMaterial::default().with_base_color(Color::WHITE));
     }
     let grid_entity = app.world.spawn();
-    app.world.add_component(
-        grid_entity,
-        MeshFilter {
-            mesh: grid_mesh,
-            lod_meshes: Vec::new(),
-        },
-    );
-    app.world.add_component(
-        grid_entity,
-        MeshRenderer {
-            material: grid_material,
-            ..Default::default()
-        },
-    );
+    app.world.add_component(grid_entity, MeshFilter::new(grid_mesh));
+    app.world
+        .add_component(grid_entity, MeshRenderer::default().with_material(grid_material));
     app.world.add_component(
         grid_entity,
         WorldTransform3D {

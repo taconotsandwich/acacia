@@ -96,12 +96,27 @@ impl Resource for SortLayers {}
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 pub struct SortLayerSettings {
-    pub layers: Vec<String>,
+    pub(crate) layers: Vec<String>,
 }
 
 impl SortLayerSettings {
-    #[doc(hidden)]
-    pub const ASSET_TYPE: &'static str = "SortLayerSettingsAsset";
+    pub fn new(layers: Vec<String>) -> Self {
+        Self { layers }
+    }
+
+    pub fn layers(&self) -> &[String] {
+        &self.layers
+    }
+
+    pub fn set_layers(&mut self, layers: Vec<String>) {
+        self.layers = layers;
+    }
+
+    #[must_use]
+    pub fn with_layers(mut self, layers: Vec<String>) -> Self {
+        self.layers = layers;
+        self
+    }
 }
 
 impl Default for SortLayerSettings {
@@ -153,7 +168,7 @@ impl SettingsProvider for SortLayerSettings {
     fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
         if let Some(value) = table.get("type") {
             let asset_type = value.as_str().ok_or_else(|| invalid("type", "expected a string"))?;
-            if asset_type != Self::ASSET_TYPE {
+            if asset_type != crate::engine::SORT_LAYER_SETTINGS_ASSET_TYPE {
                 return Err(invalid(
                     "type",
                     format!("expected settings type 'SortLayerSettingsAsset', got '{asset_type}'"),
@@ -195,7 +210,10 @@ impl AuthoringSettingsProvider for SortLayerSettings {
     fn to_value_table(&self) -> Result<Table, SettingsError> {
         validate_layers(&self.layers)?;
         let mut table = Table::new();
-        table.insert("type".to_string(), Value::String(Self::ASSET_TYPE.to_string()));
+        table.insert(
+            "type".to_string(),
+            Value::String(crate::engine::SORT_LAYER_SETTINGS_ASSET_TYPE.to_string()),
+        );
         table.insert(
             "layers".to_string(),
             Value::Array(self.layers.iter().cloned().map(Value::String).collect()),

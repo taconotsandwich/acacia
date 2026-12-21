@@ -45,9 +45,9 @@ fn texture_atlas_sprite_lookup_by_name() {
     });
     atlas.sprites_by_name.insert("idle0".to_string(), 0);
 
-    let entry = atlas.sprite("idle0").expect("entry by name");
+    let entry = crate::engine::atlas_sprite(&atlas, "idle0").expect("entry by name");
     assert_eq!(entry.name, "idle0");
-    assert!(atlas.sprite("missing").is_none());
+    assert!(crate::engine::atlas_sprite(&atlas, "missing").is_none());
 }
 
 #[test]

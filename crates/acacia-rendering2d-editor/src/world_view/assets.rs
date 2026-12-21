@@ -17,14 +17,14 @@ impl WorldViewExtension for SpriteAssets {
     fn preload_assets(&self, world: &World) {
         preload_world_view_assets::<Sprite>(
             world,
-            collect_world_view_asset_ids::<SpriteRenderer>(world, |renderer| renderer.sprite.id()),
+            collect_world_view_asset_ids::<SpriteRenderer>(world, |renderer| renderer.sprite().id()),
         );
     }
 
     fn asset_status(&self, world: &World) -> WorldViewAssetStatus {
         single_world_view_asset_status::<SpriteRenderer, Sprite>(
             world,
-            |renderer| renderer.sprite.id(),
+            |renderer| renderer.sprite().id(),
             |status, count| status.sprites = count,
         )
     }

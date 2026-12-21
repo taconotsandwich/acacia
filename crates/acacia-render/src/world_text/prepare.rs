@@ -223,7 +223,7 @@ pub fn world_text_prepare_system(world: &mut World) {
         };
         let server = resources.borrow::<AssetServer>();
         world.query_each::<(Entity, &TextRenderer), Active, ()>(|(entity, renderer)| {
-            if !renderer.visible || renderer.text.is_empty() || renderer.validate().is_err() {
+            if !renderer.visible || renderer.text.is_empty() || renderer.validate_internal().is_err() {
                 return;
             }
             let font = if renderer.font == AssetId::NIL {

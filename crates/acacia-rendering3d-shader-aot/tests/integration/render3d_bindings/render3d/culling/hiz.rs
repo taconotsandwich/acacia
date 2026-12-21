@@ -331,10 +331,7 @@ pub fn two_phase_hiz_compaction_culls_occluded_and_recovers_disoccluded(gpu: &Gp
     app.add_plugin(UnlitPlugin);
     app.add_plugin(PbrPlugin);
     app.world.remove_resource::<acacia_loader::AssetServer>();
-    app.add_resource(ScreenSize {
-        width: TWO_PHASE_SIZE,
-        height: TWO_PHASE_SIZE,
-    });
+    app.add_resource(ScreenSize::new(TWO_PHASE_SIZE, TWO_PHASE_SIZE));
     assert!(
         app.world
             .resource_mut::<AcaciaRenderer>()

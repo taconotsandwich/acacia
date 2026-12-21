@@ -70,10 +70,7 @@ impl Scene {
         app.world.resource_mut::<RenderTargetSettings>().render_scale = 1.0;
         let target = FrameTargetDescriptor::game_view(SIZE, SIZE).create(gpu, app.world.resource_mut::<TextureStore>());
         app.add_resource(target);
-        app.add_resource(ScreenSize {
-            width: SIZE,
-            height: SIZE,
-        });
+        app.add_resource(ScreenSize::new(SIZE, SIZE));
         let light = app.world.spawn();
         app.world.add_component(
             light,

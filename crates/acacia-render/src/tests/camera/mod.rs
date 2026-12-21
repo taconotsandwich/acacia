@@ -42,7 +42,7 @@ fn pixel_rect_scales_normalized_origin_and_size_on_both_axes() {
         height: 0.25,
     };
     assert_eq!(
-        viewport.pixel_rect(200, 100),
+        crate::engine::viewport_pixel_rect(viewport, 200, 100),
         CameraViewportPixels {
             x: 50,
             y: 50,
@@ -50,5 +50,5 @@ fn pixel_rect_scales_normalized_origin_and_size_on_both_axes() {
             height: 25,
         }
     );
-    assert_eq!(viewport.aspect(200, 100), 4.0);
+    assert_eq!(crate::engine::viewport_aspect(viewport, 200, 100), 4.0);
 }

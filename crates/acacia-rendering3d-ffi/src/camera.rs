@@ -233,58 +233,62 @@ fn ffi_camera_from_parts(
     far: f32,
     projection_type: FfiProjectionType,
 ) -> FfiCamera3D {
+    let clear_color = cam.clear_color();
+    let viewport = cam.viewport();
+    let exposure = cam.exposure();
+    let lens = cam.lens();
     FfiCamera3D {
         fov,
         aspect,
         orthographic_size,
         near,
         far,
-        clear_color_r: cam.clear_color[0],
-        clear_color_g: cam.clear_color[1],
-        clear_color_b: cam.clear_color[2],
-        clear_color_a: cam.clear_color[3],
-        viewport_x: cam.viewport.x,
-        viewport_y: cam.viewport.y,
-        viewport_width: cam.viewport.width,
-        viewport_height: cam.viewport.height,
-        exposure_ev100: cam.exposure.ev100,
-        exposure_compensation: cam.exposure.compensation,
-        exposure_min_ev100: cam.exposure.min_ev100,
-        exposure_max_ev100: cam.exposure.max_ev100,
-        exposure_dark_to_light_speed: cam.exposure.dark_to_light_speed,
-        exposure_light_to_dark_speed: cam.exposure.light_to_dark_speed,
-        exposure_low_percent: cam.exposure.low_percent,
-        exposure_high_percent: cam.exposure.high_percent,
-        lens_sensor_height: cam.lens.sensor_height,
-        lens_aperture: cam.lens.aperture,
-        lens_focus_distance: cam.lens.focus_distance,
-        lens_blade_rotation: cam.lens.blade_rotation,
-        shutter_time: cam.shutter_time,
-        iso: cam.iso,
-        priority: cam.priority,
-        target_texture: cam.target_texture,
-        zone_anchor: cam.zone_anchor.map_or(
+        clear_color_r: clear_color[0],
+        clear_color_g: clear_color[1],
+        clear_color_b: clear_color[2],
+        clear_color_a: clear_color[3],
+        viewport_x: viewport.x,
+        viewport_y: viewport.y,
+        viewport_width: viewport.width,
+        viewport_height: viewport.height,
+        exposure_ev100: exposure.ev100,
+        exposure_compensation: exposure.compensation,
+        exposure_min_ev100: exposure.min_ev100,
+        exposure_max_ev100: exposure.max_ev100,
+        exposure_dark_to_light_speed: exposure.dark_to_light_speed,
+        exposure_light_to_dark_speed: exposure.light_to_dark_speed,
+        exposure_low_percent: exposure.low_percent,
+        exposure_high_percent: exposure.high_percent,
+        lens_sensor_height: lens.sensor_height,
+        lens_aperture: lens.aperture,
+        lens_focus_distance: lens.focus_distance,
+        lens_blade_rotation: lens.blade_rotation,
+        shutter_time: cam.shutter_time(),
+        iso: cam.iso(),
+        priority: cam.priority(),
+        target_texture: cam.target_texture(),
+        zone_anchor: cam.zone_anchor().map_or(
             acacia_scripting_core::types::FfiEntity(0),
             acacia_scripting_core::types::FfiEntity::from,
         ),
-        culling_mask: cam.culling_mask,
-        lens_blade_count: cam.lens.blade_count,
-        zone_layers: cam.zone_layers,
+        culling_mask: cam.culling_mask(),
+        lens_blade_count: lens.blade_count,
+        zone_layers: cam.zone_layers(),
         projection_type,
-        clear_mode: clear_mode_to_ffi(cam.clear_mode),
-        render_type: render_type_to_ffi(cam.render_type),
-        exposure_mode: exposure_mode_to_ffi(cam.exposure.mode.unwrap_or_default()),
-        environment_effects: cam.environment_effects.bits(),
-        has_exposure_mode: u8::from(cam.exposure.mode.is_some()),
-        exposure_metering: exposure_metering_to_ffi(cam.exposure.metering),
-        effects: cam.effects.bits(),
-        renderer_id: *cam.renderer.0.value().as_bytes(),
+        clear_mode: clear_mode_to_ffi(cam.clear_mode()),
+        render_type: render_type_to_ffi(cam.render_type()),
+        exposure_mode: exposure_mode_to_ffi(exposure.mode.unwrap_or_default()),
+        environment_effects: cam.environment_effects().bits(),
+        has_exposure_mode: u8::from(exposure.mode.is_some()),
+        exposure_metering: exposure_metering_to_ffi(exposure.metering),
+        effects: cam.effects().bits(),
+        renderer_id: *acacia_render3d::engine::camera_3d_renderer(cam).0.value().as_bytes(),
     }
 }
 
 impl From<acacia_render3d::Camera3D> for FfiCamera3D {
     fn from(cam: acacia_render3d::Camera3D) -> Self {
-        match cam.projection_type {
+        match cam.projection_type() {
             acacia_render3d::ProjectionType::Perspective {
                 fov_y,
                 aspect,
@@ -410,32 +414,33 @@ pub(crate) fn camera_from_ffi(ffi: FfiCamera3D) -> Result<acacia_render3d::Camer
         return invalid_camera("camera viewport y plus height must be <= 1");
     }
 
-    Ok(acacia_render3d::Camera3D {
-        projection_type: projection,
-        lens,
-        shutter_time,
-        iso,
-        exposure,
-        effects,
-        priority: ffi.priority,
-        clear_mode,
-        environment_effects,
-        render_type,
-        clear_color,
-        viewport: acacia_render::CameraViewport {
+    let mut cam = acacia_render3d::Camera3D::default()
+        .with_projection_type(projection)
+        .with_lens(lens)
+        .with_shutter_time(shutter_time)
+        .with_iso(iso)
+        .with_exposure(exposure)
+        .with_effects(effects)
+        .with_priority(ffi.priority)
+        .with_clear_mode(clear_mode)
+        .with_environment_effects(environment_effects)
+        .with_render_type(render_type)
+        .with_clear_color(clear_color)
+        .with_viewport(acacia_render::CameraViewport {
             x: viewport_x,
             y: viewport_y,
             width: viewport_width,
             height: viewport_height,
-        },
-        culling_mask: ffi.culling_mask,
-        zone_layers: ffi.zone_layers,
-        target_texture: ffi.target_texture,
-        renderer: acacia_render::AcaciaRenderer3DId(acacia_core::AssetId::from_uuid(uuid::Uuid::from_bytes(
-            ffi.renderer_id,
-        ))),
-        zone_anchor: (ffi.zone_anchor.0 != 0).then(|| acacia_core::Entity::from(ffi.zone_anchor)),
-    })
+        })
+        .with_culling_mask(ffi.culling_mask)
+        .with_zone_layers(ffi.zone_layers)
+        .with_target_texture(ffi.target_texture)
+        .with_zone_anchor((ffi.zone_anchor.0 != 0).then(|| acacia_core::Entity::from(ffi.zone_anchor)));
+    acacia_render3d::engine::set_camera_3d_renderer(
+        &mut cam,
+        acacia_render::AcaciaRenderer3DId(acacia_core::AssetId::from_uuid(uuid::Uuid::from_bytes(ffi.renderer_id))),
+    );
+    Ok(cam)
 }
 
 mod cut;

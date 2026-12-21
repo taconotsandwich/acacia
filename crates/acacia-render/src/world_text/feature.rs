@@ -158,7 +158,7 @@ impl AcaciaRenderFeature for AcaciaWorldTextFeature {
                 let camera = current_view
                     .entity
                     .and_then(|entity| viewports.get(&entity).copied())
-                    .map(|viewport| viewport.pixel_rect(output_width, output_height))
+                    .map(|viewport| crate::engine::viewport_pixel_rect(viewport, output_width, output_height))
                     .unwrap_or(CameraViewportPixels {
                         x: native.0,
                         y: native.1,

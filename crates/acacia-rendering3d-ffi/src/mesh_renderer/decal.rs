@@ -19,22 +19,21 @@ pub struct FfiDecal {
 impl From<Decal> for FfiDecal {
     fn from(decal: Decal) -> Self {
         FfiDecal {
-            material: *decal.material.value().as_bytes(),
-            priority: decal.priority,
-            layer_mask: decal.layer_mask,
-            channels: decal.channels.bits(),
+            material: *decal.material().value().as_bytes(),
+            priority: decal.priority(),
+            layer_mask: decal.layer_mask(),
+            channels: decal.channels().bits(),
         }
     }
 }
 
 impl From<FfiDecal> for Decal {
     fn from(ffi: FfiDecal) -> Self {
-        Decal {
-            material: AssetId::from_uuid(uuid::Uuid::from_bytes(ffi.material)),
-            priority: ffi.priority,
-            layer_mask: ffi.layer_mask,
-            channels: DecalChannels::from_bits(ffi.channels),
-        }
+        Decal::default()
+            .with_material(AssetId::from_uuid(uuid::Uuid::from_bytes(ffi.material)))
+            .with_priority(ffi.priority)
+            .with_layer_mask(ffi.layer_mask)
+            .with_channels(DecalChannels::from_bits(ffi.channels))
     }
 }
 

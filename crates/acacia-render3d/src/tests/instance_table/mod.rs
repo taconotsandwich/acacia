@@ -602,24 +602,17 @@ fn sync_populates_bounding_spheres_for_meshes_skins_and_billboards() {
     use crate::skinned_mesh::SkinnedMeshRenderer;
     use acacia_core::{Aabb3D, SkinInfluence};
     use acacia_loader::Handle;
-    use acacia_mesh::{Mesh, MeshVertexAttributes};
+    use acacia_mesh::Mesh;
     use glam::Vec2;
 
     let mesh_with_bounds = |min: Vec3, max: Vec3| -> Handle<Mesh> {
         let handle = Handle::new(AssetId::new());
         handle.set_loading();
-        handle.set_loaded(Mesh {
+        handle.set_loaded(acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData {
             positions: vec![min.to_array(), max.to_array()],
-            normals: vec![],
-            uvs: vec![],
-            uv_sets: Vec::new(),
-            colors: Vec::new(),
-            tangents: Vec::new(),
-            indices: vec![],
-            vertex_format: MeshVertexAttributes::Position,
             bounds: Aabb3D::new(min, max),
-            lods: Vec::new(),
-        });
+            ..Default::default()
+        }));
         handle
     };
 

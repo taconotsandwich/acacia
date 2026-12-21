@@ -1,19 +1,11 @@
 use super::*;
-use acacia_core::Aabb3D;
 
 fn mesh_handle_with_indices(index_count: usize) -> Handle<Mesh> {
-    let mesh = Mesh {
+    let mesh = acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData {
         positions: vec![[0.0, 0.0, 0.0]],
-        normals: Vec::new(),
-        uvs: Vec::new(),
-        uv_sets: Vec::new(),
-        colors: Vec::new(),
-        tangents: Vec::new(),
         indices: vec![0; index_count],
-        bounds: Aabb3D::ZERO,
-        vertex_format: MeshVertexAttributes::Position,
-        lods: Vec::new(),
-    };
+        ..Default::default()
+    });
     let handle = Handle::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(mesh);

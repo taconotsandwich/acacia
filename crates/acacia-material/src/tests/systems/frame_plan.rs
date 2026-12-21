@@ -29,15 +29,13 @@ fn exclusive_camera_receiver_matches_the_retained_output_and_actual_scaled_exten
         let entity = world.spawn();
         world.add_component(
             entity,
-            Camera3D {
-                priority,
-                zone_layers: layers,
-                viewport: CameraViewport {
+            Camera3D::default()
+                .with_priority(priority)
+                .with_zone_layers(layers)
+                .with_viewport(CameraViewport {
                     width: 0.5,
                     ..CameraViewport::FULL
-                },
-                ..Default::default()
-            },
+                }),
         );
         world.add_component(
             entity,

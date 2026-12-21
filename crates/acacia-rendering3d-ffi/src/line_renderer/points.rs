@@ -36,6 +36,10 @@ pub extern "C" fn acacia_line_renderer_set_position(
             Ok(value) => value,
             Err(status) => return status,
         };
+        if index < 0 {
+            set_last_error("index out of bounds");
+            return StatusCode::InvalidArgument;
+        }
         write_component(
             Entity::from(entity),
             LINE_RENDERER_OVERLAY_KEY,

@@ -69,7 +69,7 @@ fn prepare_terrain_camera(world: &mut World, camera: &RenderCamera2D) {
             || !layers
                 .copied()
                 .unwrap_or_default()
-                .intersects(camera.camera.culling_mask)
+                .intersects(camera.camera.culling_mask())
         {
             return;
         }

@@ -115,10 +115,7 @@ fn base_3d_app(gpu: &GpuDevice, target: FrameTargetDescriptor) -> App {
     app.add_plugin(UnlitPlugin);
     app.add_plugin(LitPlugin);
     app.add_plugin(PbrPlugin);
-    app.add_resource(ScreenSize {
-        width: WIDTH,
-        height: HEIGHT,
-    });
+    app.add_resource(ScreenSize::new(WIDTH, HEIGHT));
     // A temporal resolve would add a pass the particle scene does not use.
     assert!(
         app.world

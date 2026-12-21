@@ -349,10 +349,7 @@ fn setup_opaque_scene(gpu: &GpuDevice) -> OpaqueScene {
     app.add_plugin(LitPlugin);
     app.add_plugin(PbrPlugin);
     app.world.remove_resource::<acacia_loader::AssetServer>();
-    app.add_resource(ScreenSize {
-        width: SIZE,
-        height: SIZE,
-    });
+    app.add_resource(ScreenSize::new(SIZE, SIZE));
     assert!(
         app.world
             .resource_mut::<AcaciaRenderer>()

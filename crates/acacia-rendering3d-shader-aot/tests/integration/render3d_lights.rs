@@ -230,10 +230,7 @@ fn lit_app(gpu: &GpuDevice, casts_shadows: bool) -> App {
     app.add_plugin(acacia_material::PbrPlugin);
     app.add_plugin(acacia_line::LinePlugin);
     acacia_render::config::assemble_default_renderers(&mut app.world).unwrap();
-    app.add_resource(ScreenSize {
-        width: SIZE,
-        height: SIZE,
-    });
+    app.add_resource(ScreenSize::new(SIZE, SIZE));
     app.world.register_component::<WorldTransform3D>("WorldTransform3D");
     let target = FrameTargetDescriptor::game_view(SIZE, SIZE).create(gpu, app.world.resource_mut::<TextureStore>());
     app.add_resource(target);

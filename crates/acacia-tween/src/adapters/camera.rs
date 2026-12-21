@@ -109,7 +109,7 @@ impl CameraTarget {
                 let camera = world
                     .get_component::<Camera3D>(self.entity)
                     .ok_or(TweenOutcome::BindingInvalidated)?;
-                match (&self.property, camera.projection_type) {
+                match (&self.property, camera.projection_type()) {
                     (CameraProperty::FieldOfView, ProjectionType::Perspective { fov_y, .. }) => fov_y,
                     (
                         CameraProperty::Size3D,
@@ -134,13 +134,14 @@ impl CameraTarget {
                 let camera = world
                     .get_component::<acacia_render2d::Camera2D>(self.entity)
                     .ok_or(TweenOutcome::BindingInvalidated)?;
-                if !camera.zoom.is_finite() || camera.zoom <= 0. {
+                let zoom = camera.zoom();
+                if !zoom.is_finite() || zoom <= 0. {
                     return Err(TweenOutcome::BindingInvalidated);
                 }
                 if matches!(self.property, CameraProperty::Zoom2D) {
-                    camera.zoom
+                    zoom
                 } else {
-                    height_at_unit_zoom(world, &camera)? / camera.zoom
+                    height_at_unit_zoom(world, &camera)? / zoom
                 }
             }
         };
@@ -166,7 +167,8 @@ impl CameraTarget {
                 let camera = world
                     .get_component_mut::<Camera3D>(self.entity)
                     .ok_or(TweenOutcome::BindingInvalidated)?;
-                match &mut camera.projection_type {
+                let mut projection = camera.projection_type();
+                match &mut projection {
                     ProjectionType::Perspective { fov_y, .. } => {
                         *fov_y = value.min(core::f32::consts::PI.next_down());
                     }
@@ -202,6 +204,7 @@ impl CameraTarget {
                         [*left, *right, *bottom, *top] = bounds;
                     }
                 }
+                camera.set_projection_type(projection);
             }
             #[cfg(feature = "camera-2d")]
             CameraProperty::Size2D | CameraProperty::Zoom2D => {
@@ -219,7 +222,7 @@ impl CameraTarget {
                 world
                     .get_component_mut::<acacia_render2d::Camera2D>(self.entity)
                     .ok_or(TweenOutcome::BindingInvalidated)?
-                    .zoom = zoom;
+                    .set_zoom(zoom);
             }
         }
         Ok(())
@@ -230,13 +233,13 @@ impl CameraTarget {
             #[cfg(feature = "camera-3d")]
             CameraProperty::FieldOfView | CameraProperty::Size3D => (
                 ComponentTypeId::of::<acacia_render3d::Camera3D>(),
-                core::mem::offset_of!(acacia_render3d::Camera3D, projection_type) as u64,
+                acacia_render3d::engine::camera_3d_projection_type_offset() as u64,
                 core::mem::size_of::<acacia_render3d::ProjectionType>() as u64,
             ),
             #[cfg(feature = "camera-2d")]
             CameraProperty::Size2D | CameraProperty::Zoom2D => (
                 ComponentTypeId::of::<acacia_render2d::Camera2D>(),
-                core::mem::offset_of!(acacia_render2d::Camera2D, zoom) as u64,
+                acacia_render2d::engine::camera_2d_zoom_offset() as u64,
                 4,
             ),
         }
@@ -278,10 +281,12 @@ fn height_at_unit_zoom(world: &World, camera: &acacia_render2d::Camera2D) -> Res
         .map(|value| *value)
         .unwrap_or_default()
         .0;
-    if screen.width == 0 || screen.height == 0 || !ppu.is_finite() || ppu <= 0. {
+    if screen.width() == 0 || screen.height() == 0 || !ppu.is_finite() || ppu <= 0. {
         return Err(TweenOutcome::BindingInvalidated);
     }
-    let height = camera.viewport().pixel_rect(screen.width, screen.height).height as f32 / ppu;
+    let height = acacia_render::engine::viewport_pixel_rect(camera.viewport(), screen.width(), screen.height()).height
+        as f32
+        / ppu;
     if height.is_finite() && height > 0. {
         Ok(height)
     } else {

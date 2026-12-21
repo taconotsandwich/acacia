@@ -58,36 +58,33 @@ fn collect_decal_render_items_sorts_by_priority_then_entity() {
     world.add_component(low, WorldTransform3D::identity());
     world.add_component(
         low,
-        Decal {
-            material: AssetId::new(),
-            priority: 20,
-            layer_mask: u32::MAX,
-            channels: DecalChannels::ALBEDO,
-        },
+        Decal::default()
+            .with_material(AssetId::new())
+            .with_priority(20)
+            .with_layer_mask(u32::MAX)
+            .with_channels(DecalChannels::ALBEDO),
     );
 
     let high = world.spawn();
     world.add_component(high, WorldTransform3D::identity());
     world.add_component(
         high,
-        Decal {
-            material: AssetId::new(),
-            priority: 10,
-            layer_mask: u32::MAX,
-            channels: DecalChannels::ALBEDO,
-        },
+        Decal::default()
+            .with_material(AssetId::new())
+            .with_priority(10)
+            .with_layer_mask(u32::MAX)
+            .with_channels(DecalChannels::ALBEDO),
     );
 
     let also_high = world.spawn();
     world.add_component(also_high, WorldTransform3D::identity());
     world.add_component(
         also_high,
-        Decal {
-            material: AssetId::new(),
-            priority: 10,
-            layer_mask: u32::MAX,
-            channels: DecalChannels::NORMAL,
-        },
+        Decal::default()
+            .with_material(AssetId::new())
+            .with_priority(10)
+            .with_layer_mask(u32::MAX)
+            .with_channels(DecalChannels::NORMAL),
     );
 
     let items = collect_decal_render_items(&world);
@@ -112,12 +109,11 @@ fn collect_decal_render_items_skips_empty_channels() {
     world.add_component(entity, WorldTransform3D::identity());
     world.add_component(
         entity,
-        Decal {
-            material: AssetId::new(),
-            priority: 0,
-            layer_mask: u32::MAX,
-            channels: DecalChannels::NONE,
-        },
+        Decal::default()
+            .with_material(AssetId::new())
+            .with_priority(0)
+            .with_layer_mask(u32::MAX)
+            .with_channels(DecalChannels::NONE),
     );
 
     assert!(collect_decal_render_items(&world).is_empty());
@@ -133,12 +129,11 @@ fn collect_decal_render_items_skips_disabled_decals() {
     world.add_component(entity, WorldTransform3D::identity());
     world.add_component(
         entity,
-        Decal {
-            material: AssetId::new(),
-            priority: 0,
-            layer_mask: u32::MAX,
-            channels: DecalChannels::ALBEDO,
-        },
+        Decal::default()
+            .with_material(AssetId::new())
+            .with_priority(0)
+            .with_layer_mask(u32::MAX)
+            .with_channels(DecalChannels::ALBEDO),
     );
 
     world.set_component_enabled::<Decal>(entity, false);
@@ -158,12 +153,11 @@ fn collect_decal_render_items_filters_layer_mask() {
     world.add_component(rejected, RenderLayers(0b0010));
     world.add_component(
         rejected,
-        Decal {
-            material: AssetId::new(),
-            priority: 0,
-            layer_mask: 0b0100,
-            channels: DecalChannels::ALBEDO,
-        },
+        Decal::default()
+            .with_material(AssetId::new())
+            .with_priority(0)
+            .with_layer_mask(0b0100)
+            .with_channels(DecalChannels::ALBEDO),
     );
 
     let accepted = world.spawn();
@@ -171,12 +165,11 @@ fn collect_decal_render_items_filters_layer_mask() {
     world.add_component(accepted, RenderLayers(0b0100));
     world.add_component(
         accepted,
-        Decal {
-            material: AssetId::new(),
-            priority: 0,
-            layer_mask: 0b0100,
-            channels: DecalChannels::ALBEDO,
-        },
+        Decal::default()
+            .with_material(AssetId::new())
+            .with_priority(0)
+            .with_layer_mask(0b0100)
+            .with_channels(DecalChannels::ALBEDO),
     );
 
     let items = collect_decal_render_items(&world);

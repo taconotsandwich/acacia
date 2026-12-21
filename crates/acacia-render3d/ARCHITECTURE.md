@@ -40,7 +40,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 | `skinned_mesh` | `SkinnedMeshRenderer`, `AcaciaSkinnedMeshDeformFeature`, `SkinnedMeshGpuStore`, `SkinnedMeshPipelineError`; `morph` (`MorphTargetSet`), `inputs`, `shared`, `static_morph`, `position_stream`, `topology`, `pipeline` |
 | `environment_passes`, `global_illumination`, `volumetric_medium` | `EnvironmentPasses` and `EnvironmentPrepareError` the environment hands the sky feature; `GlobalIllumination`; `VolumetricMedium` |
 | `shader_registry` | `VARIANT_SETS`: `gpu_cull`, `skinned_deform` and `skinned_surface_frame` (with `shader-authoring`) |
-| `src/script.rs` | Explicit opt-in script API re-exports |
+| `src/script.rs`, `src/engine.rs` | Explicit opt-in script API re-exports; engine-facing camera, morph, exposure, and cloud helpers |
 
 ## Key types
 
@@ -146,4 +146,4 @@ Package: `acacia-rendering3d`. Zone: runtime.
 ## Entry points
 
 - `RenderPlugin3D` (`acacia-runtime`, `acacia-editor-manifest`); `VARIANT_SETS` (`acacia-rendering3d-shader-aot`).
-- `script`: opt-in script surface re-exporting 3D camera, mesh renderer, decal and exposure types.
+- `script`: opt-in script surface re-exporting 3D camera, `ProjectionType`, `CameraEffectsError`, `MaterialId`, mesh renderer, decal and exposure types.

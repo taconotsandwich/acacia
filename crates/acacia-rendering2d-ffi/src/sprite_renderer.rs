@@ -62,7 +62,7 @@ pub(super) fn write_sprite_renderer_sprite(
 ) {
     let handle = sprite_handle(world, sprite);
     if let Some(renderer) = world.get_component_mut::<SpriteRenderer>(entity) {
-        renderer.sprite = handle;
+        renderer.set_sprite(handle);
     }
 }
 

@@ -86,10 +86,7 @@ fn offscreen_player_reports_the_screen_its_host_presents_on() {
     #[cfg(feature = "acacia-rendering")]
     assert_eq!(
         *app.world.resource::<acacia_render::ScreenSize>(),
-        acacia_render::ScreenSize {
-            width: 320,
-            height: 180
-        }
+        acacia_render::ScreenSize::new(320, 180)
     );
     app.update();
     assert!(!last_seen(&app).resized, "a resize is seen for one frame");

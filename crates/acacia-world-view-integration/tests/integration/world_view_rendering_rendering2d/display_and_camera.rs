@@ -16,10 +16,7 @@ fn resize_display_syncs_runtime_window_and_sprite_sizes() {
     assert_eq!(r.scale_factor(), 2.0);
     assert_eq!(
         *r.app.world.resource::<acacia_render2d::ScreenSize>(),
-        acacia_render2d::ScreenSize {
-            width: 1280,
-            height: 720,
-        }
+        acacia_render2d::ScreenSize::new(1280, 720)
     );
     {
         let window = r.app.world.resource::<WindowState>();

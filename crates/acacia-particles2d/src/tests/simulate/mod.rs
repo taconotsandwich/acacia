@@ -89,10 +89,7 @@ fn world_2d(effect_id: AssetId, effect: &ParticleEffect, screen: Option<ScreenSi
 }
 
 fn screen_800x600() -> ScreenSize {
-    ScreenSize {
-        width: 800,
-        height: 600,
-    }
+    ScreenSize::new(800, 600)
 }
 
 fn transform_2d(position: Vec2) -> WorldTransform2D {

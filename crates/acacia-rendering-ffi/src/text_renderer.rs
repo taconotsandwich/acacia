@@ -80,27 +80,30 @@ pub struct FfiTextRenderer {
 }
 
 impl FfiTextRenderer {
-    fn renderer(self, text: String) -> Result<acacia_render::TextRenderer, StatusCode> {
+    fn checked_fields(self) -> Result<acacia_render::engine::ValidatedTextRendererFields, StatusCode> {
         if self.visible > 1 {
             set_last_error("Visible must be zero or one");
             return Err(StatusCode::InvalidArgument);
         }
-        let renderer = acacia_render::TextRenderer {
-            text,
-            font: AssetId::from_uuid(uuid::Uuid::from_bytes(self.font_id)),
-            font_size: self.font_size,
-            color: self.color,
-            sort_layer: self.sort_layer,
-            sort_order: self.sort_order,
-            visible: self.visible != 0,
-            pixels_per_unit: self.pixels_per_unit,
-            max_width: self.max_width,
-        };
-        renderer.validate().map_err(|error| {
-            set_last_error(error);
+        acacia_render::engine::check_text_renderer_fields(
+            AssetId::from_uuid(uuid::Uuid::from_bytes(self.font_id)),
+            self.font_size,
+            self.color,
+            self.sort_layer,
+            self.sort_order,
+            self.visible != 0,
+            self.pixels_per_unit,
+            self.max_width,
+        )
+        .map_err(|error| {
+            set_last_error(&error.to_string());
             StatusCode::InvalidArgument
-        })?;
-        Ok(renderer)
+        })
+    }
+
+    fn renderer(self, text: String) -> Result<acacia_render::TextRenderer, StatusCode> {
+        let fields = self.checked_fields()?;
+        Ok(acacia_render::engine::build_text_renderer(fields, text))
     }
 }
 
@@ -116,14 +119,14 @@ pub extern "C" fn acacia_text_renderer_get(entity: FfiEntity, out_data: Out<'_, 
             Err(status) => return status,
         };
         out_data.write(FfiTextRenderer {
-            font_id: *renderer.font.value().as_bytes(),
-            font_size: renderer.font_size,
-            color: renderer.color,
-            sort_layer: renderer.sort_layer,
-            sort_order: renderer.sort_order,
-            visible: u8::from(renderer.visible),
-            pixels_per_unit: renderer.pixels_per_unit,
-            max_width: renderer.max_width,
+            font_id: *renderer.font().value().as_bytes(),
+            font_size: renderer.font_size(),
+            color: renderer.color(),
+            sort_layer: renderer.sort_layer(),
+            sort_order: renderer.sort_order(),
+            visible: u8::from(renderer.visible()),
+            pixels_per_unit: renderer.pixels_per_unit(),
+            max_width: renderer.max_width(),
         });
         StatusCode::Ok
     })
@@ -137,21 +140,17 @@ pub extern "C" fn acacia_text_renderer_set(entity: FfiEntity, data: In<'_, FfiTe
             Ok(data) => *data,
             Err(err) => return report("data", err),
         };
-        let Ok(replacement) = data.renderer(String::new()) else {
-            return StatusCode::InvalidArgument;
+        let fields = match data.checked_fields() {
+            Ok(fields) => fields,
+            Err(status) => return status,
         };
         let entity = Entity::from(entity);
-        let original = match read_renderer(entity) {
+        let mut renderer = match read_renderer(entity) {
             Ok(renderer) => renderer,
             Err(status) => return status,
         };
-        write_renderer(
-            entity,
-            Some(acacia_render::TextRenderer {
-                text: original.text,
-                ..replacement
-            }),
-        )
+        acacia_render::engine::apply_text_renderer_fields(&mut renderer, fields);
+        write_renderer(entity, Some(renderer))
     })
 }
 
@@ -232,7 +231,7 @@ pub unsafe extern "C" fn acacia_text_renderer_text_read(
         let Ok(renderer) = read_renderer(Entity::from(entity)) else {
             return -1;
         };
-        let copied = copy_exact(out, renderer.text.as_bytes());
+        let copied = copy_exact(out, renderer.text().as_bytes());
         i32::try_from(copied.required).unwrap_or(-1)
     })
 }
@@ -260,7 +259,7 @@ pub unsafe extern "C" fn acacia_text_renderer_text_set(
             Ok(renderer) => renderer,
             Err(status) => return status,
         };
-        renderer.text = text;
+        renderer.set_text(text);
         write_renderer(entity, Some(renderer))
     })
 }

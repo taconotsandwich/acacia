@@ -30,10 +30,7 @@ fn sample_seed() -> u64 {
     *SAMPLE_SEED.get().expect("benchmark sample seed is initialized")
 }
 
-const SCREEN: ScreenSize = ScreenSize {
-    width: 1920,
-    height: 1080,
-};
+const SCREEN: ScreenSize = ScreenSize::new(1920, 1080);
 const PAN: Vec2 = Vec2::new(23.7, 13.3);
 const SPRITE_SIZE: f32 = 32.0;
 

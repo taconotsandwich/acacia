@@ -37,7 +37,7 @@ impl AcaciaRenderFeature for ClusterFeature {
 fn empty_3d_config() -> AcaciaRendererConfig {
     AcaciaRendererConfig {
         asset_type: Some("AcaciaRenderer3DAsset".into()),
-        rendering_path: Some(RenderingPath::Forward.authored()),
+        rendering_path: Some(crate::engine::rendering_path_authored(RenderingPath::Forward)),
         settings: acacia_binary::Table::new(),
         features: Vec::new(),
     }

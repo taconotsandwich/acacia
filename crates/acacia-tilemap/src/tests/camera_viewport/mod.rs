@@ -30,10 +30,7 @@ fn world() -> World {
     world.register_component::<Camera2D>("Camera2D");
     world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.register_component::<DifferentCameraArchetype>("DifferentCameraArchetype");
-    world.insert_resource(ScreenSize {
-        width: 200,
-        height: 100,
-    });
+    world.insert_resource(ScreenSize::new(200, 100));
     world.insert_resource(PixelsPerUnit(10.0));
     world
 }

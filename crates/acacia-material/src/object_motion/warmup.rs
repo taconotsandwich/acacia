@@ -34,7 +34,7 @@ pub(super) fn needed_variants(world: &World, store: &crate::MaterialStore) -> Ne
         &acacia_render3d::MeshRenderer,
         &acacia_render3d::SkinnedMeshRenderer,
     ), acacia_ecs::IncludeInactive, ()>(|(_, (renderer, _))| {
-        let Some(material) = store.material(renderer.material) else {
+        let Some(material) = store.material(renderer.material()) else {
             return;
         };
         let info = material.pass_info();

@@ -51,10 +51,7 @@ fn equal_priority_camera_fixture() -> CameraFixture {
     world.register_component::<ParallaxLayer>("ParallaxLayer");
     world.register_component::<YSort>("YSort");
     world.register_component::<IsometricSort>("IsometricSort");
-    world.insert_resource(ScreenSize {
-        width: 200,
-        height: 100,
-    });
+    world.insert_resource(ScreenSize::new(200, 100));
     world.insert_resource(PixelsPerUnit(10.0));
 
     let lower_position = Vec2::new(2.0, 3.0);

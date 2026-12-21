@@ -40,7 +40,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `settings`, `target_settings`, `sort_layers`, `sort_key`, `environment_effects` | `AcaciaRenderPipelineAsset` with its `AcaciaRenderQualityLevel`s (`src/settings/quality_level.rs`), `RenderTargetSettings`, `SortLayers`; the `u128` sprite sort key; `EnvironmentEffects` |
 | `shader_registry` | `VARIANT_SETS` and `SHARED_VARIANT_SETS`, with `shader-authoring` |
 | `script_feature` | `AcaciaRenderTarget`, `AcaciaRenderCamera`, `AcaciaRenderPasses`, pass descriptors (`ClearTargetPass`, `BlitPass`, `BlurPass`, `DrawMaterialPass`), `AcaciaRenderFeatureScript`, versioned `ARPB` pass buffer codec, native `RenderGraph` recording (`record_script_passes`, `ScriptMaterialPassDrawer`), host callback (`ScriptFeatureHost`, `install_script_feature_host`), `register_script_feature` and `submit_script_feature_passes` |
-| `src/script.rs` | Explicit opt-in script API re-exports (never exports `AcaciaRenderer`, `AcaciaRenderFeature`, `RenderGraph`, `PassBuilder` or `PipelineSlot`) |
+| `src/script.rs`, `src/engine.rs` | Explicit opt-in script API re-exports (never `AcaciaRenderer`, `AcaciaRenderFeature`, `RenderGraph`, `PassBuilder` or `PipelineSlot`); engine-facing viewport, authoring, sampler and validated `TextRenderer` write helpers |
 
 ## Key types
 
@@ -144,4 +144,4 @@ Package: `acacia-rendering`. Zone: runtime.
 ## Entry points
 
 - `RenderCorePlugin`, `render_pipeline_system`, `drive_render_pipeline`, `install_render_pipeline`, `install_render_pipeline_host`, `clear_render_pipeline_host`, `config::{assemble_default_renderers, assemble_renderers, apply_authored_config}`; `RenderFeatureConstructorRegistry::{ensure_in, register_feature, register_renderer_settings}`, `RenderOutputPreparers::{register, register_frame, register_before_cameras}`, `CameraRenderers::{renderer_mut, is_assembled, register_baseline_hook, record_kind_post_assembly, register_kind_cameras, register_kind_settings, set_quality_level}`; `script_feature::{install_script_feature_host, register_script_feature, submit_script_feature_passes}`.
-- `script`: opt-in script surface re-exporting camera, sampler, `ScreenSize`, `SortLayerSettings`, `TextRenderer`, `RenderPassEvent`, `MaterialPassTag`, `AcaciaRenderPipeline`, `AcaciaRenderPipelineFrame`, `AcaciaRenderTarget`, `AcaciaRenderCamera`, `AcaciaRenderPasses`, pass descriptors and `AcaciaRenderFeatureScript`.
+- `script`: opt-in script surface re-exporting camera, sampler, `ScreenSize`, `SortLayerSettings`, `TextRenderer`, `RenderPassEvent`, `MaterialPassTag`, `AcaciaRenderPipeline`, `AcaciaRenderPipelineFrame`, `AcaciaRenderTarget`, `AcaciaRenderCamera`, `AcaciaRenderPasses`, pass descriptors, `ScriptPassError` and `AcaciaRenderFeatureScript`.

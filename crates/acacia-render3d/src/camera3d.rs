@@ -67,52 +67,52 @@ fn default_iso() -> f32 {
 pub struct Camera3D {
     #[serde(rename = "projection")]
     #[node_component(rename = "Projection", group = ProjectionType)]
-    pub projection_type: ProjectionType,
+    pub(crate) projection_type: ProjectionType,
     #[serde(default)]
     #[node_component(rename = "Lens", group = CameraLens)]
-    pub lens: CameraLens,
+    pub(crate) lens: CameraLens,
     /// How long the shutter stays open, in seconds. It drives exposure only,
     /// in Physical mode, and never stays open longer than a frame.
     #[serde(default = "default_shutter_time")]
     #[node_component(rename = "ShutterTime", default = DEFAULT_SHUTTER_TIME)]
-    pub shutter_time: f32,
+    pub(crate) shutter_time: f32,
     /// Sensor sensitivity, which Physical exposure reads.
     #[serde(default = "default_iso")]
     #[node_component(rename = "Iso", display = "ISO", default = DEFAULT_ISO)]
-    pub iso: f32,
+    pub(crate) iso: f32,
     #[serde(default)]
     #[node_component(rename = "Exposure", group = ExposureSettings)]
-    pub exposure: ExposureSettings,
+    pub(crate) exposure: ExposureSettings,
     /// The lens effects the camera draws with, when its renderer has the
     /// features that draw them.
     #[serde(default)]
     #[node_component(rename = "Effects", group = CameraEffects)]
-    pub effects: CameraEffects,
+    pub(crate) effects: CameraEffects,
     #[node_component(rename = "Priority")]
-    pub priority: i32,
+    pub(crate) priority: i32,
     #[node_component(rename = "ClearMode")]
-    pub clear_mode: CameraClearMode,
+    pub(crate) clear_mode: CameraClearMode,
     #[node_component(rename = "RenderType")]
-    pub render_type: CameraRenderType,
+    pub(crate) render_type: CameraRenderType,
     #[node_component(rename = "ClearColor", group = acacia_render::camera::ClearColorKeys)]
-    pub clear_color: [f32; 4],
+    pub(crate) clear_color: [f32; 4],
     #[node_component(rename = "Viewport", group = CameraViewport)]
-    pub viewport: CameraViewport,
+    pub(crate) viewport: CameraViewport,
     #[node_component(rename = "CullingMask", default = u32::MAX, attribute = "RenderLayers")]
-    pub culling_mask: u32,
+    pub(crate) culling_mask: u32,
     #[node_component(rename = "ZoneLayers", default = u32::MAX, attribute = "ZoneLayers")]
-    pub zone_layers: u32,
+    pub(crate) zone_layers: u32,
     #[node_component(rename = "TargetTexture", group = acacia_render::render_texture_asset::RenderTextureAssetField)]
-    pub target_texture: u64,
+    pub(crate) target_texture: u64,
     #[node_component(rename = "Renderer")]
-    pub renderer: AcaciaRenderer3DId,
+    pub(crate) renderer: AcaciaRenderer3DId,
     #[serde(default)]
     #[node_component(rename = "EnvironmentEffects", group = acacia_render::EnvironmentEffects)]
-    pub environment_effects: acacia_render::EnvironmentEffects,
+    pub(crate) environment_effects: acacia_render::EnvironmentEffects,
     #[serde(default)]
     #[node_component(rename = "ZoneAnchor", group = acacia_node::node_component::OptionalEntityRefField)]
     #[entities]
-    pub zone_anchor: Option<Entity>,
+    pub(crate) zone_anchor: Option<Entity>,
 }
 
 pub fn camera_3d_viewports_into(world: &World, viewports: &mut HashMap<Entity, CameraViewport>) {
@@ -224,6 +224,230 @@ impl Default for Camera3D {
 }
 
 impl Camera3D {
+    pub const fn projection_type(&self) -> ProjectionType {
+        self.projection_type
+    }
+
+    pub fn set_projection_type(&mut self, projection_type: ProjectionType) {
+        self.projection_type = projection_type;
+    }
+
+    #[must_use]
+    pub const fn with_projection_type(mut self, projection_type: ProjectionType) -> Self {
+        self.projection_type = projection_type;
+        self
+    }
+
+    pub const fn lens(&self) -> CameraLens {
+        self.lens
+    }
+
+    pub fn set_lens(&mut self, lens: CameraLens) {
+        self.lens = lens;
+    }
+
+    #[must_use]
+    pub const fn with_lens(mut self, lens: CameraLens) -> Self {
+        self.lens = lens;
+        self
+    }
+
+    pub const fn shutter_time(&self) -> f32 {
+        self.shutter_time
+    }
+
+    pub fn set_shutter_time(&mut self, shutter_time: f32) {
+        self.shutter_time = shutter_time;
+    }
+
+    #[must_use]
+    pub const fn with_shutter_time(mut self, shutter_time: f32) -> Self {
+        self.shutter_time = shutter_time;
+        self
+    }
+
+    pub const fn iso(&self) -> f32 {
+        self.iso
+    }
+
+    pub fn set_iso(&mut self, iso: f32) {
+        self.iso = iso;
+    }
+
+    #[must_use]
+    pub const fn with_iso(mut self, iso: f32) -> Self {
+        self.iso = iso;
+        self
+    }
+
+    pub const fn exposure(&self) -> ExposureSettings {
+        self.exposure
+    }
+
+    pub fn set_exposure(&mut self, exposure: ExposureSettings) {
+        self.exposure = exposure;
+    }
+
+    #[must_use]
+    pub const fn with_exposure(mut self, exposure: ExposureSettings) -> Self {
+        self.exposure = exposure;
+        self
+    }
+
+    pub const fn effects(&self) -> CameraEffects {
+        self.effects
+    }
+
+    pub fn set_effects(&mut self, effects: CameraEffects) {
+        self.effects = effects;
+    }
+
+    #[must_use]
+    pub const fn with_effects(mut self, effects: CameraEffects) -> Self {
+        self.effects = effects;
+        self
+    }
+
+    pub const fn priority(&self) -> i32 {
+        self.priority
+    }
+
+    pub fn set_priority(&mut self, priority: i32) {
+        self.priority = priority;
+    }
+
+    #[must_use]
+    pub const fn with_priority(mut self, priority: i32) -> Self {
+        self.priority = priority;
+        self
+    }
+
+    pub const fn clear_mode(&self) -> CameraClearMode {
+        self.clear_mode
+    }
+
+    pub fn set_clear_mode(&mut self, clear_mode: CameraClearMode) {
+        self.clear_mode = clear_mode;
+    }
+
+    #[must_use]
+    pub const fn with_clear_mode(mut self, clear_mode: CameraClearMode) -> Self {
+        self.clear_mode = clear_mode;
+        self
+    }
+
+    pub const fn render_type(&self) -> CameraRenderType {
+        self.render_type
+    }
+
+    pub fn set_render_type(&mut self, render_type: CameraRenderType) {
+        self.render_type = render_type;
+    }
+
+    #[must_use]
+    pub const fn with_render_type(mut self, render_type: CameraRenderType) -> Self {
+        self.render_type = render_type;
+        self
+    }
+
+    pub const fn clear_color(&self) -> [f32; 4] {
+        self.clear_color
+    }
+
+    pub fn set_clear_color(&mut self, clear_color: [f32; 4]) {
+        self.clear_color = clear_color;
+    }
+
+    #[must_use]
+    pub const fn with_clear_color(mut self, clear_color: [f32; 4]) -> Self {
+        self.clear_color = clear_color;
+        self
+    }
+
+    pub const fn viewport(&self) -> CameraViewport {
+        self.viewport
+    }
+
+    pub fn set_viewport(&mut self, viewport: CameraViewport) {
+        self.viewport = viewport;
+    }
+
+    #[must_use]
+    pub const fn with_viewport(mut self, viewport: CameraViewport) -> Self {
+        self.viewport = viewport;
+        self
+    }
+
+    pub const fn culling_mask(&self) -> u32 {
+        self.culling_mask
+    }
+
+    pub fn set_culling_mask(&mut self, culling_mask: u32) {
+        self.culling_mask = culling_mask;
+    }
+
+    #[must_use]
+    pub const fn with_culling_mask(mut self, culling_mask: u32) -> Self {
+        self.culling_mask = culling_mask;
+        self
+    }
+
+    pub const fn zone_layers(&self) -> u32 {
+        self.zone_layers
+    }
+
+    pub fn set_zone_layers(&mut self, zone_layers: u32) {
+        self.zone_layers = zone_layers;
+    }
+
+    #[must_use]
+    pub const fn with_zone_layers(mut self, zone_layers: u32) -> Self {
+        self.zone_layers = zone_layers;
+        self
+    }
+
+    pub const fn target_texture(&self) -> u64 {
+        self.target_texture
+    }
+
+    pub fn set_target_texture(&mut self, target_texture: u64) {
+        self.target_texture = target_texture;
+    }
+
+    #[must_use]
+    pub const fn with_target_texture(mut self, target_texture: u64) -> Self {
+        self.target_texture = target_texture;
+        self
+    }
+
+    pub const fn environment_effects(&self) -> acacia_render::EnvironmentEffects {
+        self.environment_effects
+    }
+
+    pub fn set_environment_effects(&mut self, environment_effects: acacia_render::EnvironmentEffects) {
+        self.environment_effects = environment_effects;
+    }
+
+    #[must_use]
+    pub const fn with_environment_effects(mut self, environment_effects: acacia_render::EnvironmentEffects) -> Self {
+        self.environment_effects = environment_effects;
+        self
+    }
+
+    pub const fn zone_anchor(&self) -> Option<Entity> {
+        self.zone_anchor
+    }
+
+    pub fn set_zone_anchor(&mut self, zone_anchor: Option<Entity>) {
+        self.zone_anchor = zone_anchor;
+    }
+
+    #[must_use]
+    pub const fn with_zone_anchor(mut self, zone_anchor: Option<Entity>) -> Self {
+        self.zone_anchor = zone_anchor;
+        self
+    }
+
     pub fn projection_matrix(&self) -> Mat4 {
         match self.projection_type {
             ProjectionType::Perspective {
@@ -293,8 +517,7 @@ impl Camera3D {
     /// The exposure value the lens aperture, the shutter time cut to
     /// `frame_interval` and the ISO give, which Physical exposure renders at.
     /// `None` while those values cannot make one: a zero aperture, say.
-    #[doc(hidden)]
-    pub fn physical_ev100(&self, frame_interval: Option<f32>) -> Option<f32> {
+    pub(crate) fn physical_ev100_internal(&self, frame_interval: Option<f32>) -> Option<f32> {
         let ev100 = ExposureSettings::ev100_from_aperture_shutter_iso(
             self.lens.aperture,
             self.effective_shutter_time(frame_interval),

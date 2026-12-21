@@ -14,10 +14,7 @@ pub extern "C" fn acacia_test_tween_camera_create(kind: u8) -> u64 {
         write_world(|world| {
             world.register_component::<Camera2D>("Camera2D");
             world.register_component::<Camera3D>("Camera3D");
-            world.insert_resource(ScreenSize {
-                width: 800,
-                height: 600,
-            });
+            world.insert_resource(ScreenSize::new(800, 600));
             world.insert_resource(PixelsPerUnit(100.));
             let entity = world.spawn();
             if kind == 2 {
@@ -65,7 +62,7 @@ pub extern "C" fn acacia_test_tween_camera_create(kind: u8) -> u64 {
 pub extern "C" fn acacia_test_tween_camera_resize(width: u32, height: u32) -> u8 {
     guard(|| {
         write_world(|world| {
-            world.insert_resource(ScreenSize { width, height });
+            world.insert_resource(ScreenSize::new(width, height));
             1
         })
         .unwrap_or(0)

@@ -193,7 +193,7 @@ fn runtime_2d_render_pipeline_draws_every_camera2d() {
     app.add_plugin(SpritePlugin);
     GpuPlugin::insert_device(&mut app, gpu.clone());
     app.add_resource(RenderGraph::new(16, 16));
-    app.add_resource(ScreenSize { width: 16, height: 16 });
+    app.add_resource(ScreenSize::new(16, 16));
     let target = FrameTargetDescriptor::game_view(16, 16).create(&gpu, app.world.resource_mut::<TextureStore>());
     app.add_resource(target.clone());
     app.add_resource(PreparedCameras::default());

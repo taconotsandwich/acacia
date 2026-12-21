@@ -47,10 +47,10 @@ impl SkinnedInputState {
             params,
             params_value,
             layout,
-            geometry_revision: renderer.geometry_revision(),
+            geometry_revision: renderer.geometry_revision_internal(),
             skin_matrices_revision: renderer.skin_matrices_revision(),
             influences_revision: renderer.influences_revision(),
-            morph_revision: renderer.morph_revision(),
+            morph_revision: renderer.morph_revision_internal(),
         }
     }
 }
@@ -236,7 +236,7 @@ impl SkinnedMeshGpuStore {
 
         if needs_recreate {
             self.remove(entity, buffers);
-            let morph_deltas = match renderer.morph_targets() {
+            let morph_deltas = match renderer.morph_targets_internal() {
                 Some(targets) => Some(self.acquire_morph_deltas(targets, gpu, buffers)?),
                 None => None,
             };
@@ -252,7 +252,7 @@ impl SkinnedMeshGpuStore {
                 gpu,
                 buffers,
             ) else {
-                if let Some(targets) = renderer.morph_targets() {
+                if let Some(targets) = renderer.morph_targets_internal() {
                     self.morph_deltas.release(targets, buffers);
                 }
                 return None;
@@ -274,7 +274,7 @@ impl SkinnedMeshGpuStore {
             entry.input_state.deformation_capacity,
             entry.input_state.layout,
             layout,
-            same_targets(entry.morph_targets.as_ref(), renderer.morph_targets()),
+            same_targets(entry.morph_targets.as_ref(), renderer.morph_targets_internal()),
         );
         let updated = if rebind {
             self.rebind_inputs(entity, &mut entry, renderer, layout, &deformer, gpu, buffers)
@@ -317,7 +317,7 @@ impl SkinnedMeshGpuStore {
         gpu: &GpuDevice,
         buffers: &mut BufferStore,
     ) -> Option<()> {
-        let morph_deltas = match renderer.morph_targets() {
+        let morph_deltas = match renderer.morph_targets_internal() {
             Some(targets) => Some(self.acquire_morph_deltas(targets, gpu, buffers)?),
             None => None,
         };
@@ -328,7 +328,7 @@ impl SkinnedMeshGpuStore {
             morph_deltas,
         };
         let Some(inputs) = create_inputs(renderer, entry.vertex_count, layout, targets, deformer, gpu, buffers) else {
-            if let Some(targets) = renderer.morph_targets() {
+            if let Some(targets) = renderer.morph_targets_internal() {
                 self.morph_deltas.release(targets, buffers);
             }
             return None;
@@ -577,7 +577,9 @@ fn renderer_layout(renderer: &SkinnedMeshRenderer, vertex_count: usize) -> Defor
     let skinned = is_skinned(renderer);
     DeformationInputLayout::new(
         if skinned { vertex_count } else { 0 },
-        renderer.morph_targets().map_or(0, |targets| targets.target_count()),
+        renderer
+            .morph_targets_internal()
+            .map_or(0, |targets| targets.target_count()),
         renderer.skin_matrices().len(),
     )
 }
@@ -610,7 +612,7 @@ impl SkinnedMeshGpuBuffer {
             renderer,
         );
         self.bind_group = inputs.bind_group;
-        self.morph_targets = renderer.morph_targets().cloned();
+        self.morph_targets = renderer.morph_targets_internal().cloned();
     }
 }
 
@@ -670,7 +672,7 @@ fn create_entry(
         deformer_generation,
         vertex_count,
         mesh,
-        morph_targets: renderer.morph_targets().cloned(),
+        morph_targets: renderer.morph_targets_internal().cloned(),
         queued_batch: None,
     })
 }
@@ -743,7 +745,7 @@ fn plan_skinned_update(
     let params = deformation_params(vertex_count, renderer, layout);
     SkinnedUpdatePlan {
         upload_influences: influences_revision != renderer.influences_revision(),
-        upload_morph_weights: morph_revision != renderer.morph_revision(),
+        upload_morph_weights: morph_revision != renderer.morph_revision_internal(),
         upload_skin_matrices: skin_matrices_revision != renderer.skin_matrices_revision(),
         upload_params: current_params != params,
         params,
@@ -782,9 +784,9 @@ fn update_skinned_input_state(
             buffers,
             state.deformation_inputs,
             state.layout.morph_words,
-            &pack_weights(renderer.morph_weights()),
+            &pack_weights(renderer.morph_weights_internal()),
         )?;
-        state.morph_revision = renderer.morph_revision();
+        state.morph_revision = renderer.morph_revision_internal();
     }
     if plan.upload_skin_matrices {
         queue_words(
@@ -801,7 +803,7 @@ fn update_skinned_input_state(
         uploads.write(buffers, state.params, 0, bytemuck::bytes_of(&plan.params))?;
         state.params_value = plan.params;
     }
-    state.geometry_revision = renderer.geometry_revision();
+    state.geometry_revision = renderer.geometry_revision_internal();
     Ok(())
 }
 
@@ -817,8 +819,10 @@ fn deformation_params(
         matrix_offset: layout.matrix_words as u32,
         vertex_words: VERTEX_WORDS,
         morph_offset: layout.morph_words as u32,
-        morph_count: renderer.morph_weights().len() as u32,
-        morph_vertex_count: renderer.morph_targets().map_or(0, |targets| targets.vertex_count()),
+        morph_count: renderer.morph_weights_internal().len() as u32,
+        morph_vertex_count: renderer
+            .morph_targets_internal()
+            .map_or(0, |targets| targets.vertex_count()),
         flags: FLAG_HISTORY + skinned,
     }
 }
@@ -829,7 +833,7 @@ fn pack_deformation_inputs(renderer: &SkinnedMeshRenderer, layout: DeformationIn
         let influences = pack_influences(renderer.influences());
         words[layout.influence_words..layout.morph_words].copy_from_slice(&influences);
     }
-    let weights = pack_weights(renderer.morph_weights());
+    let weights = pack_weights(renderer.morph_weights_internal());
     words[layout.morph_words..layout.morph_words + weights.len()].copy_from_slice(&weights);
     let matrices = pack_matrices(renderer.skin_matrices());
     words[layout.matrix_words..layout.matrix_words + matrices.len()].copy_from_slice(&matrices);

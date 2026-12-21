@@ -129,10 +129,7 @@ pub(super) fn composed_mixed_app(
     app.add_plugin(acacia_material::LitPlugin);
     app.add_plugin(acacia_material::PbrPlugin);
     app.add_plugin(acacia_line::LinePlugin);
-    app.add_resource(ScreenSize {
-        width: SIZE,
-        height: SIZE,
-    });
+    app.add_resource(ScreenSize::new(SIZE, SIZE));
     app.add_resource(PixelsPerUnit(1.0));
     app.add_plugin(SpritePlugin);
     #[cfg(feature = "acacia-lighting2d")]

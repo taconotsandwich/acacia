@@ -20,7 +20,7 @@ pub(super) fn bake(
 ) -> Result<Vec<BakedLightmap>, SceneBakeError> {
     control.checkpoint()?;
     let mut targets = gather::instances::<MeshRenderer, _>(world, Clone::clone);
-    targets.retain(|(_, renderer)| renderer.global_illumination == GlobalIllumination::Lightmap);
+    targets.retain(|(_, renderer)| renderer.global_illumination() == GlobalIllumination::Lightmap);
     targets.sort_by_key(|(entity, _)| nodes.get(entity).copied());
     let mut static_scene = scene.clone();
     static_scene.environment = Vec3::ZERO;
@@ -38,20 +38,20 @@ pub(super) fn bake(
             continue;
         };
         let error = |reason: &str| SceneBakeError::SceneLoad(format!("lightmap node {node}: {reason}"));
-        if !renderer.lightmap_scale.is_finite() || renderer.lightmap_scale <= 0.0 {
+        if !renderer.lightmap_scale().is_finite() || renderer.lightmap_scale() <= 0.0 {
             return Err(error("LightmapScale must be finite and positive"));
         }
         let filter = world
             .get_component::<MeshFilter>(entity)
             .ok_or_else(|| error("requires a mesh"))?;
-        let mesh = filter.mesh.get().ok_or_else(|| error("requires an imported mesh"))?;
+        let mesh = filter.mesh().get().ok_or_else(|| error("requires an imported mesh"))?;
         let transform = gather::global(world, entity);
         let transform =
             Affine3A::from_scale_rotation_translation(transform.scale, transform.rotation, transform.position);
         let side = lightmap_raster::resolution(
             &mesh,
             transform,
-            profile.lightmap_texels_per_unit as f32 * renderer.lightmap_scale,
+            profile.lightmap_texels_per_unit as f32 * renderer.lightmap_scale(),
             profile.lightmap_max_size,
         )
         .map_err(error)?;

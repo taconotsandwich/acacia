@@ -35,10 +35,7 @@ pub fn camera_of(pose: ViewPose) -> (WorldTransform3D, ProjectionType) {
 /// The view-projection of a camera at `transform` with `projection`, as
 /// `Camera3D` draws it.
 pub fn view_projection(transform: &WorldTransform3D, projection: ProjectionType) -> Mat4 {
-    let camera = Camera3D {
-        projection_type: projection,
-        ..Camera3D::default()
-    };
+    let camera = Camera3D::default().with_projection_type(projection);
     camera.projection_matrix() * camera.view_matrix(transform)
 }
 

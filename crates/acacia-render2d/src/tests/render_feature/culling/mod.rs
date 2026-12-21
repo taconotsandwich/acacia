@@ -21,11 +21,8 @@ fn bar(pivot: Vec2) -> Handle<Sprite> {
 /// Whether the bar, turned 45 degrees about `pivot` and placed where
 /// `position` puts it relative to the camera's view, survives culling.
 fn turned_bar_is_drawn(pivot: Vec2, position: impl FnOnce(Aabb2D) -> Vec2) -> bool {
-    let screen = ScreenSize {
-        width: 800,
-        height: 600,
-    };
-    let mut world = world_with_camera((screen.width, screen.height));
+    let screen = ScreenSize::new(800, 600);
+    let mut world = world_with_camera((screen.width(), screen.height()));
     let view = crate::camera2d::viewport_rect(&Camera2D::default(), Vec2::ZERO, &screen, &PixelsPerUnit::default());
     let entity = world.spawn();
     world.add_component(entity, SpriteRenderer::new(bar(pivot)));

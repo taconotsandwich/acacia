@@ -59,27 +59,27 @@ pub enum SpriteAlphaEncoding {
 /// resolve via name, not by stashing a rect.
 #[derive(Debug, Clone)]
 pub struct Sprite {
-    pub atlas: Handle<TextureAtlas>,
-    pub rect: Aabb2D,
+    pub(crate) atlas: Handle<TextureAtlas>,
+    pub(crate) rect: Aabb2D,
     /// Optional trimmed inner rect for atlas-packed sprites with stripped
     /// transparent margins.
-    pub trim_rect: Option<Aabb2D>,
-    pub pivot: Vec2,
-    pub pixels_per_unit: f32,
+    pub(crate) trim_rect: Option<Aabb2D>,
+    pub(crate) pivot: Vec2,
+    pub(crate) pixels_per_unit: f32,
     /// 9-slice borders in pixels `(left, bottom, right, top)`.
-    pub border: Option<Vec4>,
+    pub(crate) border: Option<Vec4>,
     /// Polygon-mode mesh data when the sprite is not a plain quad.
-    pub mesh: Option<SpriteMesh>,
+    pub(crate) mesh: Option<SpriteMesh>,
     /// Physics-shape outlines (list of polygon loops). Consumed by
     /// `acacia-physics2d` when it lands.
-    pub physics_shape: Option<Vec<Vec<Vec2>>>,
+    pub(crate) physics_shape: Option<Vec<Vec<Vec2>>>,
     /// Optional companion normal map for `acacia-light2d` lighting.
     #[cfg(feature = "render")]
-    pub normal_map: Option<Handle<Texture>>,
-    pub color_space: TextureColorSpace,
-    pub premultiplied: bool,
-    pub filter: FilterMode,
-    pub wrap: TextureWrapMode,
+    pub(crate) normal_map: Option<Handle<Texture>>,
+    pub(crate) color_space: TextureColorSpace,
+    pub(crate) premultiplied: bool,
+    pub(crate) filter: FilterMode,
+    pub(crate) wrap: TextureWrapMode,
 }
 
 impl Sprite {
@@ -104,6 +104,46 @@ impl Sprite {
             filter: FilterMode::Nearest,
             wrap: TextureWrapMode::Clamp,
         }
+    }
+
+    pub fn atlas(&self) -> &Handle<TextureAtlas> {
+        &self.atlas
+    }
+
+    pub const fn rect(&self) -> Aabb2D {
+        self.rect
+    }
+
+    pub const fn trim_rect(&self) -> Option<Aabb2D> {
+        self.trim_rect
+    }
+
+    pub const fn pivot(&self) -> Vec2 {
+        self.pivot
+    }
+
+    pub const fn pixels_per_unit(&self) -> f32 {
+        self.pixels_per_unit
+    }
+
+    pub const fn border(&self) -> Option<Vec4> {
+        self.border
+    }
+
+    pub fn physics_shape(&self) -> Option<&[Vec<Vec2>]> {
+        self.physics_shape.as_deref()
+    }
+
+    pub const fn premultiplied(&self) -> bool {
+        self.premultiplied
+    }
+
+    pub const fn filter(&self) -> FilterMode {
+        self.filter
+    }
+
+    pub const fn wrap(&self) -> TextureWrapMode {
+        self.wrap
     }
 }
 
@@ -131,41 +171,32 @@ pub struct SpriteMesh {
 pub struct TextureAtlas {
     /// Stable identity across re-imports. The importer guarantees the same
     /// `key` resolves to the same `AssetId(TextureAtlas)`.
-    #[doc(hidden)]
-    pub key: String,
+    pub(crate) key: String,
     /// Asset-layer handle to the packed atlas image. Set by
     /// `TextureAtlasLoader` from the stored `AssetId`. `None` when the atlas
     /// is constructed directly (e.g., renderer tests that upload to GPU
     /// without going through the asset system).
     #[cfg(feature = "render")]
-    pub texture: Option<Handle<Texture>>,
+    pub(crate) texture: Option<Handle<Texture>>,
     /// GPU texture handle. `None` until the GPU upload has completed;
     /// rendering checks this each frame. Omitted from data-only builds.
     #[cfg(feature = "render")]
-    #[doc(hidden)]
-    pub gpu_texture: Option<GpuTextureId>,
+    pub(crate) gpu_texture: Option<GpuTextureId>,
     /// The stored `AssetId` of the packed atlas image, kept in every feature
     /// set so metadata-only builds still know which texture the atlas names.
-    #[doc(hidden)]
-    pub source_texture: AssetId,
+    pub(crate) source_texture: AssetId,
     /// Per-sprite rects in pixel coordinates (atlas-relative).
-    #[doc(hidden)]
-    pub sprites: Vec<AtlasSpriteEntry>,
+    pub(crate) sprites: Vec<AtlasSpriteEntry>,
     /// Lookup index `name → position in sprites`. Built by the importer.
-    #[doc(hidden)]
-    pub sprites_by_name: HashMap<String, u32>,
+    pub(crate) sprites_by_name: HashMap<String, u32>,
     /// Atlas texture width in pixels.
-    #[doc(hidden)]
-    pub width: u32,
+    pub(crate) width: u32,
     /// Atlas texture height in pixels.
-    #[doc(hidden)]
-    pub height: u32,
+    pub(crate) height: u32,
     /// Sampler filter mode baked at import time.
-    #[doc(hidden)]
-    pub filter_mode: FilterMode,
+    pub(crate) filter_mode: FilterMode,
     /// Alpha encoding baked at import time.
-    #[doc(hidden)]
-    pub alpha_mode: SpriteAlphaEncoding,
+    pub(crate) alpha_mode: SpriteAlphaEncoding,
 }
 
 impl Default for TextureAtlas {
@@ -188,12 +219,20 @@ impl Default for TextureAtlas {
 }
 
 impl TextureAtlas {
-    /// Look up an atlas entry by name. Returns `None` if the name is not
-    /// present in `sprites_by_name`.
-    #[doc(hidden)]
-    pub fn sprite(&self, name: &str) -> Option<&AtlasSpriteEntry> {
-        let idx = *self.sprites_by_name.get(name)? as usize;
-        self.sprites.get(idx)
+    pub const fn width(&self) -> u32 {
+        self.width
+    }
+
+    pub const fn height(&self) -> u32 {
+        self.height
+    }
+
+    pub const fn filter_mode(&self) -> FilterMode {
+        self.filter_mode
+    }
+
+    pub fn sprite_count(&self) -> usize {
+        self.sprites.len()
     }
 }
 

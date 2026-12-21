@@ -47,10 +47,7 @@ fn build_app(gpu: &GpuDevice) -> (App, acacia_loader::Handle<Mesh>) {
     app.add_plugin(LitPlugin);
     app.add_plugin(PbrPlugin);
     acacia_render::config::assemble_default_renderers(&mut app.world).unwrap();
-    app.add_resource(ScreenSize {
-        width: SIZE,
-        height: SIZE,
-    });
+    app.add_resource(ScreenSize::new(SIZE, SIZE));
     app.world.register_component::<WorldTransform3D>("WorldTransform3D");
     app.world.register_component::<RenderLayers>("RenderLayers");
 

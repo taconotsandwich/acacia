@@ -43,20 +43,12 @@ pub(super) fn spawn(world: &mut World, markers: &PreviewMarkers) -> Vec<Entity> 
     let mut spawned = Vec::with_capacity(markers.markers.len());
     for marker in &markers.markers {
         let entity = world.spawn();
+        world.add_component(entity, MeshFilter::new(mesh.clone()));
         world.add_component(
             entity,
-            MeshFilter {
-                mesh: mesh.clone(),
-                lod_meshes: Vec::new(),
-            },
-        );
-        world.add_component(
-            entity,
-            MeshRenderer {
-                material: materials[marker.color % materials.len()],
-                casts_shadows: false,
-                ..Default::default()
-            },
+            MeshRenderer::default()
+                .with_material(materials[marker.color % materials.len()])
+                .with_casts_shadows(false),
         );
         world.add_component(
             entity,

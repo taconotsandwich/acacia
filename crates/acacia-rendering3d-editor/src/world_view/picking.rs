@@ -27,7 +27,7 @@ pub(super) fn nearest_mesh(
         if entity == overlays.grid {
             return;
         }
-        if let Some(mesh) = filter.mesh.get() {
+        if let Some(mesh) = filter.mesh().get() {
             let bounds = mesh.bounds();
             candidates.push((entity, bounds.min, bounds.max));
         }

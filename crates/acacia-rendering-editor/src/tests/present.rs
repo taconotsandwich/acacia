@@ -395,7 +395,7 @@ tint = {{ color = {{ r = {}, g = {}, b = {}, a = {} }} }}
                 },
             )
             .unwrap();
-        app.add_resource(ScreenSize { width: 64, height: 64 });
+        app.add_resource(ScreenSize::new(64, 64));
         let _ = app
             .world
             .resource_mut::<AcaciaRenderer>()

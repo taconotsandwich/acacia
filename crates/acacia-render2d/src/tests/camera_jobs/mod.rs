@@ -23,7 +23,7 @@ fn world() -> World {
     world.register_component::<Camera2D>("Camera2D");
     world.register_component::<WorldTransform2D>("WorldTransform2D");
     acacia_zone::Zones::install(&mut world);
-    world.insert_resource(ScreenSize { width: 64, height: 64 });
+    world.insert_resource(ScreenSize::new(64, 64));
     world.insert_resource(PixelsPerUnit(1.0));
     world
 }
@@ -61,7 +61,7 @@ fn render_camera(entity: Entity, camera: Camera2D) -> RenderCamera2D {
 
 fn output(world: &mut World, camera: &RenderCamera2D, is_main: bool, first: bool) -> RenderOutputDescriptor {
     acacia_zone::Zones::prepare(world);
-    let view = sprite_view_data(camera, &ScreenSize { width: 64, height: 64 }, &PixelsPerUnit(1.0)).0;
+    let view = sprite_view_data(camera, &ScreenSize::new(64, 64), &PixelsPerUnit(1.0)).0;
     camera2d_render_output(world, camera, is_main, first, view)
 }
 
@@ -113,7 +113,7 @@ fn the_first_clearing_camera2d_clears_the_whole_target_and_names_its_renderer() 
     authored.renderer = AcaciaRenderer2DId(renderer);
     let entity = spawn_camera(&mut world, authored, Vec2::ZERO);
     let job = render_camera(entity, authored);
-    let view = sprite_view_data(&job, &ScreenSize { width: 64, height: 64 }, &PixelsPerUnit(1.0)).0;
+    let view = sprite_view_data(&job, &ScreenSize::new(64, 64), &PixelsPerUnit(1.0)).0;
     acacia_zone::Zones::prepare(&mut world);
     let expected_query = acacia_zone::ZoneQuery::Query2D(
         acacia_zone::Zones::query_2d(&world, Vec2::ZERO, acacia_zone::ZoneLayerMask::ALL).unwrap(),

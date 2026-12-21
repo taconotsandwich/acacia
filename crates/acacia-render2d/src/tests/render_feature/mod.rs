@@ -74,10 +74,7 @@ fn world_with_camera(view: (u32, u32)) -> World {
     world.register_component::<IsometricSort>("IsometricSort");
     world.register_component::<ParallaxOffset>("ParallaxOffset");
     world.register_component::<StubOverride>("StubOverride");
-    world.insert_resource(ScreenSize {
-        width: view.0,
-        height: view.1,
-    });
+    world.insert_resource(ScreenSize::new(view.0, view.1));
     world.insert_resource(PixelsPerUnit::default());
     let cam = world.spawn();
     world.add_component(cam, Camera2D::default());

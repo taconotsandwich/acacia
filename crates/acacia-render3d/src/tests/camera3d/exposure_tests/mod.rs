@@ -52,12 +52,12 @@ fn physical_exposure_reads_aperture_shutter_and_iso() {
     // Sunny 16: f/16 at 1/100 s and ISO 100 is about EV100 14.64, whatever
     // EV100 the camera authors for Fixed mode.
     let camera = physical_camera(16.0, 1.0 / 100.0, 100.0);
-    let ev100 = camera.physical_ev100(None).unwrap();
+    let ev100 = crate::engine::camera_3d_physical_ev100(&camera, None).unwrap();
     assert!((ev100 - 14.643856).abs() < 1e-3);
 
     // Doubling the ISO gathers one stop more light: one EV lower.
     let faster_film = physical_camera(16.0, 1.0 / 100.0, 200.0);
-    assert!((faster_film.physical_ev100(None).unwrap() - 13.643856).abs() < 1e-3);
+    assert!((crate::engine::camera_3d_physical_ev100(&faster_film, None).unwrap() - 13.643856).abs() < 1e-3);
 
     let expected = 1.0 / (1.2 * 2f32.powf(ev100));
     assert!((pre_exposure(&camera) - expected).abs() < expected * 1e-5);
@@ -70,7 +70,7 @@ fn physical_shutter_is_cut_to_the_frame_interval() {
     // At 60 fps the 1/50 s shutter cannot stay open past the 1/60 s frame.
     assert_eq!(camera.effective_shutter_time(Some(1.0 / 60.0)), 1.0 / 60.0);
     let expected = (2.8f32 * 2.8 * 60.0).log2();
-    assert!((camera.physical_ev100(Some(1.0 / 60.0)).unwrap() - expected).abs() < 1e-4);
+    assert!((crate::engine::camera_3d_physical_ev100(&camera, Some(1.0 / 60.0)).unwrap() - expected).abs() < 1e-4);
 
     // At 30 fps the frame is longer than the shutter, which stays as authored.
     assert_eq!(camera.effective_shutter_time(Some(1.0 / 30.0)), 1.0 / 50.0);
@@ -93,7 +93,7 @@ fn fixed_exposure_ignores_lens_shutter_and_iso() {
 fn physical_exposure_without_usable_inputs_keeps_the_authored_ev100() {
     let mut camera = physical_camera(0.0, 1.0 / 50.0, 100.0);
     camera.exposure.ev100 = 11.0;
-    assert_eq!(camera.physical_ev100(None), None);
+    assert_eq!(crate::engine::camera_3d_physical_ev100(&camera, None), None);
     assert_eq!(
         camera_3d_exposure(&World::new(), Entity::new(1, 1), &camera).ev100,
         11.0
@@ -101,11 +101,11 @@ fn physical_exposure_without_usable_inputs_keeps_the_authored_ev100() {
 
     camera.lens.aperture = 2.8;
     camera.shutter_time = 0.0;
-    assert_eq!(camera.physical_ev100(None), None);
+    assert_eq!(crate::engine::camera_3d_physical_ev100(&camera, None), None);
 
     camera.shutter_time = 1.0 / 50.0;
     camera.iso = -100.0;
-    assert_eq!(camera.physical_ev100(None), None);
+    assert_eq!(crate::engine::camera_3d_physical_ev100(&camera, None), None);
 }
 
 #[test]

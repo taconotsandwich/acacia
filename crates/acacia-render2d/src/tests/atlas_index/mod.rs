@@ -117,10 +117,7 @@ fn collect_sprites_keeps_stable_atlas_index_when_earlier_atlas_culls_out() {
     world.register_component::<Camera2D>("Camera2D");
     world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.register_component::<SpriteRenderer>("SpriteRenderer");
-    world.insert_resource(ScreenSize {
-        width: 800,
-        height: 600,
-    });
+    world.insert_resource(ScreenSize::new(800, 600));
     world.insert_resource(PixelsPerUnit(1.0));
 
     let [a_id, b_id] = sorted_asset_ids::<2>();

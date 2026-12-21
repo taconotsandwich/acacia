@@ -15,17 +15,16 @@ pub struct FfiMeshFilter {
 impl From<MeshFilter> for FfiMeshFilter {
     fn from(filter: MeshFilter) -> Self {
         FfiMeshFilter {
-            mesh: *filter.mesh.id().value().as_bytes(),
+            mesh: *filter.mesh().id().value().as_bytes(),
         }
     }
 }
 
 impl From<FfiMeshFilter> for MeshFilter {
     fn from(ffi: FfiMeshFilter) -> Self {
-        MeshFilter {
-            mesh: Handle::<Mesh>::new(AssetId::from_uuid(uuid::Uuid::from_bytes(ffi.mesh))),
-            lod_meshes: Vec::new(),
-        }
+        MeshFilter::new(Handle::<Mesh>::new(AssetId::from_uuid(uuid::Uuid::from_bytes(
+            ffi.mesh,
+        ))))
     }
 }
 
@@ -48,12 +47,12 @@ pub struct FfiMeshRenderer {
 impl From<MeshRenderer> for FfiMeshRenderer {
     fn from(mr: MeshRenderer) -> Self {
         FfiMeshRenderer {
-            material: *mr.material.0.value().as_bytes(),
-            sort_order: mr.sort_order,
-            sort_layer: mr.sort_layer,
-            casts_shadows: if mr.casts_shadows { 1 } else { 0 },
-            global_illumination: mr.global_illumination as u8,
-            lightmap_scale: mr.lightmap_scale,
+            material: *mr.material().0.value().as_bytes(),
+            sort_order: mr.sort_order(),
+            sort_layer: mr.sort_layer(),
+            casts_shadows: if mr.casts_shadows() { 1 } else { 0 },
+            global_illumination: mr.global_illumination() as u8,
+            lightmap_scale: mr.lightmap_scale(),
         }
     }
 }
@@ -62,18 +61,17 @@ impl TryFrom<FfiMeshRenderer> for MeshRenderer {
     type Error = StatusCode;
     fn try_from(ffi: FfiMeshRenderer) -> Result<Self, Self::Error> {
         validate_mesh_renderer(&ffi)?;
-        Ok(MeshRenderer {
-            material: MaterialId(AssetId::from_uuid(uuid::Uuid::from_bytes(ffi.material))),
-            sort_order: ffi.sort_order,
-            sort_layer: ffi.sort_layer,
-            casts_shadows: ffi.casts_shadows != 0,
-            global_illumination: if ffi.global_illumination == 1 {
+        Ok(MeshRenderer::default()
+            .with_material(MaterialId(AssetId::from_uuid(uuid::Uuid::from_bytes(ffi.material))))
+            .with_sort_order(ffi.sort_order)
+            .with_sort_layer(ffi.sort_layer)
+            .with_casts_shadows(ffi.casts_shadows != 0)
+            .with_global_illumination(if ffi.global_illumination == 1 {
                 acacia_render3d::GlobalIllumination::Lightmap
             } else {
                 acacia_render3d::GlobalIllumination::ProbeVolumes
-            },
-            lightmap_scale: ffi.lightmap_scale,
-        })
+            })
+            .with_lightmap_scale(ffi.lightmap_scale))
     }
 }
 

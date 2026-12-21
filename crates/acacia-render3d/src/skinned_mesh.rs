@@ -64,17 +64,16 @@ impl SkinnedMeshRenderer {
     }
 
     /// The morph asset the GPU sums active targets from.
-    pub fn morph_targets(&self) -> Option<&Arc<MorphTargetSet>> {
+    pub(crate) fn morph_targets_internal(&self) -> Option<&Arc<MorphTargetSet>> {
         self.morphs.as_ref().map(|morphs| &morphs.targets)
     }
 
     /// Active targets in target order, each with its weight.
-    pub fn morph_weights(&self) -> &[MorphWeight] {
+    pub(crate) fn morph_weights_internal(&self) -> &[MorphWeight] {
         self.morphs.as_ref().map_or(&[], |morphs| morphs.weights.as_slice())
     }
 
-    #[doc(hidden)]
-    pub fn geometry_revision(&self) -> u64 {
+    pub(crate) const fn geometry_revision_internal(&self) -> u64 {
         self.geometry_revision
     }
 
@@ -87,8 +86,7 @@ impl SkinnedMeshRenderer {
     }
 
     /// Revision of the morph targets and weights published to GPU deformation.
-    #[doc(hidden)]
-    pub fn morph_revision(&self) -> u64 {
+    pub(crate) const fn morph_revision_internal(&self) -> u64 {
         self.morph_revision
     }
 
@@ -150,7 +148,7 @@ impl SkinnedMeshRenderer {
     }
 
     /// Renders `weights` of `targets`; an empty list clears the morphs.
-    pub fn set_morphs(&mut self, targets: Arc<MorphTargetSet>, weights: Vec<MorphWeight>) {
+    pub(crate) fn set_morphs_internal(&mut self, targets: Arc<MorphTargetSet>, weights: Vec<MorphWeight>) {
         if weights.is_empty() {
             self.clear_morphs();
             return;

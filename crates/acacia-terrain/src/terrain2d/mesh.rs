@@ -158,17 +158,17 @@ pub(super) struct SpriteFrame {
 
 impl SpriteFrame {
     fn of(sprite: &Sprite) -> Option<Self> {
-        let ppu = sprite.pixels_per_unit;
-        let size = sprite.rect.size();
+        let ppu = sprite.pixels_per_unit();
+        let size = sprite.rect().size();
         let usable = ppu.is_finite() && ppu > 0.0 && size.x > 0.0 && size.y > 0.0;
         usable.then(|| Self {
-            atlas: sprite.atlas.id(),
+            atlas: sprite.atlas().id(),
             #[cfg(feature = "render-2d")]
-            normal_map: sprite.normal_map.as_ref().map(Handle::id),
+            normal_map: acacia_render2d::engine::sprite_normal_map(sprite).map(Handle::id),
             #[cfg(not(feature = "render-2d"))]
             normal_map: None,
-            rect: sprite.rect,
-            pivot: sprite.pivot,
+            rect: sprite.rect(),
+            pivot: sprite.pivot(),
             size: size / ppu,
         })
     }

@@ -28,21 +28,12 @@ fn setup() -> (World, FfiEntity) {
     let mut world = World::new();
     world.register_component::<Camera2D>("Camera2D");
     let entity = world.spawn();
-    world.add_component(
-        entity,
-        Camera2D {
-            zoom: 1.0,
-            background_color: [0.1, 0.2, 0.3, 1.0],
-            viewport: [0.0, 0.0, 1.0, 1.0],
-            target_texture: 0,
-            culling_mask: u32::MAX,
-            zone_layers: u32::MAX,
-            priority: 2,
-            clear_mode: 1,
-            renderer: AcaciaRenderer2DId(asset(LIVE_RENDERER)),
-            zone_anchor: None,
-        },
-    );
+    let mut cam = Camera2D::default()
+        .with_zoom(1.0)
+        .with_background_color([0.1, 0.2, 0.3, 1.0])
+        .with_priority(2);
+    acacia_render2d::engine::set_camera_2d_renderer(&mut cam, AcaciaRenderer2DId(asset(LIVE_RENDERER)));
+    world.add_component(entity, cam);
     (world, FfiEntity::from(entity))
 }
 
@@ -144,8 +135,8 @@ fn deferred_read_your_writes_camera_2d() {
 
         // Live component is untouched (write was only deferred + overlaid).
         let live = scope.with_mut(|world| live_camera(world, entity));
-        assert_eq!(live.zoom, 1.0, "live world must not be mutated");
-        assert_eq!(live.priority, 2, "live world must not be mutated");
+        assert_eq!(live.zoom(), 1.0, "live world must not be mutated");
+        assert_eq!(live.priority(), 2, "live world must not be mutated");
 
         end_script_overlay();
         exit_deferred();
@@ -205,7 +196,7 @@ fn deferred_camera_2d_write_becomes_live_after_flush() {
         );
         scope.with_mut(|world| {
             assert_eq!(
-                live_camera(world, entity).zoom,
+                live_camera(world, entity).zoom(),
                 1.0,
                 "live world must not be mutated before flush"
             );
@@ -218,10 +209,10 @@ fn deferred_camera_2d_write_becomes_live_after_flush() {
     flush_domain_commands(&mut world);
 
     let after = live_camera(&world, entity);
-    assert_eq!(after.zoom, 4.25, "next phase must observe the flushed write");
-    assert_eq!(after.priority, 8, "next phase must observe the flushed write");
+    assert_eq!(after.zoom(), 4.25, "next phase must observe the flushed write");
+    assert_eq!(after.priority(), 8, "next phase must observe the flushed write");
     assert_eq!(
-        after.background_color,
+        after.background_color(),
         [0.4, 0.5, 0.6, 1.0],
         "whole-component write replaces every field after flush"
     );
@@ -239,8 +230,8 @@ fn non_deferred_camera_2d_writes_are_immediate() {
         assert_eq!(get_cam(entity).zoom, 2.5);
 
         let live = scope.with_mut(|world| live_camera(world, entity));
-        assert_eq!(live.zoom, 2.5, "live world reflects write immediately");
-        assert_eq!(live.priority, 4, "live world reflects write immediately");
+        assert_eq!(live.zoom(), 2.5, "live world reflects write immediately");
+        assert_eq!(live.priority(), 4, "live world reflects write immediately");
         assert!(
             take_domain_commands().is_empty(),
             "immediate path must not defer a command"
@@ -268,7 +259,7 @@ fn camera_2d_renderer_crosses_the_boundary() {
     exit_deferred();
     flush_domain_commands(&mut world);
     assert_eq!(
-        live_camera(&world, entity).renderer,
+        acacia_render2d::engine::camera_2d_renderer(&live_camera(&world, entity)),
         AcaciaRenderer2DId(asset(SCRIPT_RENDERER))
     );
 }
@@ -282,20 +273,20 @@ fn camera_2d_zone_layers_reach_the_live_component_and_deferred_overlay() {
         let mut camera = camera(1.0, 0);
         camera.zone_layers = 0b1010;
         assert_eq!(set_cam(entity, camera), StatusCode::Ok);
-        scope.with_mut(|world| assert_eq!(live_camera(world, entity).zone_layers, 0b1010));
+        scope.with_mut(|world| assert_eq!(live_camera(world, entity).zone_layers(), 0b1010));
 
         enter_deferred();
         begin_script_overlay();
         camera.zone_layers = 0b0101;
         assert_eq!(set_cam(entity, camera), StatusCode::Ok);
         assert_eq!(get_cam(entity).zone_layers, 0b0101);
-        scope.with_mut(|world| assert_eq!(live_camera(world, entity).zone_layers, 0b1010));
+        scope.with_mut(|world| assert_eq!(live_camera(world, entity).zone_layers(), 0b1010));
         end_script_overlay();
     })
     .expect("no world is bound");
     exit_deferred();
     flush_domain_commands(&mut world);
-    assert_eq!(live_camera(&world, entity).zone_layers, 0b0101);
+    assert_eq!(live_camera(&world, entity).zone_layers(), 0b0101);
 }
 
 /// Every field written through the FFI reads back unchanged and
@@ -326,21 +317,23 @@ fn camera_2d_round_trips_every_field_through_the_live_component() {
         assert_eq!(get_cam(entity), written);
     })
     .expect("no world is bound");
-    assert_eq!(
-        live_camera(&world, entity),
-        Camera2D {
-            zoom: 1.75,
-            background_color: [0.125, 0.25, 0.375, 0.5],
-            viewport: [0.125, 0.25, 0.5, 0.625],
-            target_texture: 0xfeed,
-            culling_mask: 0b1100,
-            zone_layers: 0b0011,
-            priority: -3,
-            clear_mode: 2,
-            renderer: AcaciaRenderer2DId(asset(SCRIPT_RENDERER)),
-            zone_anchor: Some(acacia_core::Entity::new(42, 7)),
-        }
-    );
+    let mut expected = Camera2D::default()
+        .with_zoom(1.75)
+        .with_background_color([0.125, 0.25, 0.375, 0.5])
+        .with_viewport(acacia_render::CameraViewport {
+            x: 0.125,
+            y: 0.25,
+            width: 0.5,
+            height: 0.625,
+        })
+        .with_target_texture(0xfeed)
+        .with_culling_mask(0b1100)
+        .with_zone_layers(0b0011)
+        .with_priority(-3)
+        .with_clear_mode(acacia_render::CameraClearMode::DepthOnly)
+        .with_zone_anchor(Some(acacia_core::Entity::new(42, 7)));
+    acacia_render2d::engine::set_camera_2d_renderer(&mut expected, AcaciaRenderer2DId(asset(SCRIPT_RENDERER)));
+    assert_eq!(live_camera(&world, entity), expected);
 }
 
 #[test]
@@ -408,7 +401,7 @@ fn deferred_camera_writes_share_fifo_with_other_domain_commands() {
     impl acacia_ecs::Resource for ObservedZooms {}
 
     register_domain_command::<RecordCamera>(|world, command| {
-        let zoom = world.get_component::<Camera2D>(command.0).unwrap().zoom;
+        let zoom = world.get_component::<Camera2D>(command.0).unwrap().zoom();
         world.resource_mut::<ObservedZooms>().0.push(zoom);
     });
 
@@ -429,9 +422,9 @@ fn deferred_camera_writes_share_fifo_with_other_domain_commands() {
     .expect("no world is bound");
     exit_deferred();
 
-    assert_eq!(live_camera(&world, entity).zoom, 1.0);
+    assert_eq!(live_camera(&world, entity).zoom(), 1.0);
     flush_domain_commands(&mut world);
     assert_eq!(world.resource::<ObservedZooms>().0, vec![1.0, 2.0, 3.0]);
-    assert_eq!(live_camera(&world, entity).priority, 5);
+    assert_eq!(live_camera(&world, entity).priority(), 5);
     assert!(take_domain_commands().is_empty());
 }

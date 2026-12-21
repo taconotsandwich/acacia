@@ -47,10 +47,7 @@ fn frame_prep_skips_a_disabled_tilemap_or_inactive_entity() {
     world.register_component::<Camera2D>("Camera2D");
     world.register_component::<Tilemap2D>("Tilemap2D");
     world.register_component::<WorldTransform2D>("WorldTransform2D");
-    world.insert_resource(ScreenSize {
-        width: 200,
-        height: 100,
-    });
+    world.insert_resource(ScreenSize::new(200, 100));
     world.insert_resource(PixelsPerUnit(16.0));
     let camera = world.spawn();
     world.add_component(camera, Camera2D::default());
@@ -75,10 +72,7 @@ fn a_camera_pan_points_the_cached_tilemap_at_the_new_visible_range() {
     world.register_component::<Camera2D>("Camera2D");
     world.register_component::<Tilemap2D>("Tilemap2D");
     world.register_component::<WorldTransform2D>("WorldTransform2D");
-    world.insert_resource(ScreenSize {
-        width: 200,
-        height: 100,
-    });
+    world.insert_resource(ScreenSize::new(200, 100));
     world.insert_resource(PixelsPerUnit(16.0));
     let camera = world.spawn();
     world.add_component(camera, Camera2D::default());
@@ -150,10 +144,7 @@ fn frame_prep_resolves_bare_atlas_handle_through_asset_server() {
     world.register_component::<Camera2D>("Camera2D");
     world.register_component::<Tilemap2D>("Tilemap2D");
     world.register_component::<WorldTransform2D>("WorldTransform2D");
-    world.insert_resource(ScreenSize {
-        width: 200,
-        height: 100,
-    });
+    world.insert_resource(ScreenSize::new(200, 100));
     world.insert_resource(PixelsPerUnit(16.0));
     world.insert_resource(server);
     let camera = world.spawn();

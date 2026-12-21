@@ -285,19 +285,19 @@ fn collect_decal_render_items(world: &World) -> Vec<DecalRenderItem> {
         .get_resource::<CurrentRenderCamera>()
         .and_then(|current| current.entity)
         .and_then(|entity| world.query_one::<&Camera3D, Active, ()>(entity))
-        .map(|camera| camera.get().culling_mask)
+        .map(|camera| camera.get().culling_mask())
         .unwrap_or(u32::MAX);
 
     world.query_each::<(Entity, &Decal, Option<&RenderLayers>, &WorldTransform3D), Active, ()>(
         |(entity, decal, layers, transform)| {
-            if decal.layer_mask == 0 {
+            if decal.layer_mask() == 0 {
                 return;
             }
             let entity_layers = layers.copied().unwrap_or_default();
-            if !entity_layers.intersects(decal.layer_mask) || !entity_layers.intersects(camera_culling_mask) {
+            if !entity_layers.intersects(decal.layer_mask()) || !entity_layers.intersects(camera_culling_mask) {
                 return;
             }
-            let channel_bits = decal.channels.bits();
+            let channel_bits = decal.channels().bits();
             if channel_bits == DecalChannels::NONE.bits() {
                 return;
             }
@@ -307,7 +307,7 @@ fn collect_decal_render_items(world: &World) -> Vec<DecalRenderItem> {
 
             items.push(DecalRenderItem {
                 entity_index: entity.index(),
-                priority: decal.priority,
+                priority: decal.priority(),
                 channel_bits,
                 uniforms,
             });
@@ -362,7 +362,7 @@ fn decal_material_params(world: &World, decal: &Decal) -> DecalMaterialParams {
         return DecalMaterialParams::default();
     };
 
-    let id = MaterialId(decal.material);
+    let id = MaterialId(decal.material());
     if let Some(material) = materials.get::<PbrMaterial>(id) {
         return DecalMaterialParams {
             base_color: [

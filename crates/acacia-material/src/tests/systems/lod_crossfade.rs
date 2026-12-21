@@ -197,18 +197,9 @@ fn lod_world() -> Option<LodScene> {
         world.add_component(entity, at);
         world.add_component(
             entity,
-            MeshFilter {
-                mesh: loaded_mesh_handle(3),
-                lod_meshes,
-            },
+            MeshFilter::new(loaded_mesh_handle(3)).with_lod_meshes(lod_meshes),
         );
-        world.add_component(
-            entity,
-            MeshRenderer {
-                material,
-                ..MeshRenderer::default()
-            },
-        );
+        world.add_component(entity, MeshRenderer::default().with_material(material));
         world.add_component(entity, LodIndex(level));
         world.add_component(entity, LodCrossfade(crossfade));
         entity

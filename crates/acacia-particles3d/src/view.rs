@@ -25,7 +25,7 @@ pub(crate) fn register(world: &mut World) {
 }
 
 pub(crate) fn camera_mask(world: &World) -> u32 {
-    main_camera_3d(world).map_or(u32::MAX, |(_, camera, _)| camera.culling_mask)
+    main_camera_3d(world).map_or(u32::MAX, |(_, camera, _)| camera.culling_mask())
 }
 
 fn camera(world: &World) -> VfxViewCamera {

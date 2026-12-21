@@ -78,14 +78,14 @@ impl std::ops::BitOr for DecalChannels {
 #[component(enableable)]
 pub struct Decal {
     /// Material asset for the decal texture(s).
-    pub material: AssetId,
+    pub(crate) material: AssetId,
     /// Priority for sorting overlapping decals. Lower values render first.
-    pub priority: i32,
+    pub(crate) priority: i32,
     /// Layer mask that controls which scene layers this decal can affect.
     #[node_component(default = u32::MAX)]
-    pub layer_mask: u32,
+    pub(crate) layer_mask: u32,
     /// Which GBuffer channels this decal modifies.
-    pub channels: DecalChannels,
+    pub(crate) channels: DecalChannels,
 }
 
 impl Default for Decal {
@@ -96,6 +96,64 @@ impl Default for Decal {
             layer_mask: u32::MAX,
             channels: DecalChannels::ALL,
         }
+    }
+}
+
+impl Decal {
+    pub const fn material(&self) -> AssetId {
+        self.material
+    }
+
+    pub fn set_material(&mut self, material: AssetId) {
+        self.material = material;
+    }
+
+    #[must_use]
+    pub const fn with_material(mut self, material: AssetId) -> Self {
+        self.material = material;
+        self
+    }
+
+    pub const fn priority(&self) -> i32 {
+        self.priority
+    }
+
+    pub fn set_priority(&mut self, priority: i32) {
+        self.priority = priority;
+    }
+
+    #[must_use]
+    pub const fn with_priority(mut self, priority: i32) -> Self {
+        self.priority = priority;
+        self
+    }
+
+    pub const fn layer_mask(&self) -> u32 {
+        self.layer_mask
+    }
+
+    pub fn set_layer_mask(&mut self, layer_mask: u32) {
+        self.layer_mask = layer_mask;
+    }
+
+    #[must_use]
+    pub const fn with_layer_mask(mut self, layer_mask: u32) -> Self {
+        self.layer_mask = layer_mask;
+        self
+    }
+
+    pub const fn channels(&self) -> DecalChannels {
+        self.channels
+    }
+
+    pub fn set_channels(&mut self, channels: DecalChannels) {
+        self.channels = channels;
+    }
+
+    #[must_use]
+    pub const fn with_channels(mut self, channels: DecalChannels) -> Self {
+        self.channels = channels;
+        self
     }
 }
 

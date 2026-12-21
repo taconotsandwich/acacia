@@ -16,10 +16,7 @@ use acacia_tween::{TweenBinding, TweenBindings, TweenPreview};
 fn setup_2d() -> (World, Entity) {
     let mut world = World::new();
     world.register_component::<Camera2D>("Camera2D");
-    world.insert_resource(ScreenSize {
-        width: 800,
-        height: 600,
-    });
+    world.insert_resource(ScreenSize::new(800, 600));
     world.insert_resource(PixelsPerUnit(100.));
     let two = world.spawn();
     world.add_component(

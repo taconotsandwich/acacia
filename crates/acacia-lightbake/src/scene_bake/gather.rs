@@ -30,16 +30,16 @@ pub(crate) fn gather_scene(world: &World, names: &HashMap<Entity, String>) -> Re
     let mut scene = BakeScene::new();
     let store = world.get_resource::<MaterialStore>();
     let mut materials = HashMap::new();
-    for (entity, material) in instances::<MeshRenderer, _>(world, |renderer| renderer.material) {
+    for (entity, material) in instances::<MeshRenderer, _>(world, |renderer| renderer.material()) {
         let Some(filter) = world.get_component::<MeshFilter>(entity) else {
             continue;
         };
-        if filter.mesh.id() == AssetId::NIL {
+        if filter.mesh().id() == AssetId::NIL {
             continue;
         }
         let name = || names.get(&entity).cloned().unwrap_or_default();
         let mesh = filter
-            .mesh
+            .mesh()
             .get()
             .ok_or_else(|| SceneBakeError::MissingMesh { node: name() })?;
         let scene_error = |error| SceneBakeError::Scene { node: name(), error };

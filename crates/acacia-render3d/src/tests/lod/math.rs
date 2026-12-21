@@ -206,23 +206,15 @@ fn lod_select_system_writes_index_and_crossfade_for_visible_entity() {
     use acacia_ecs::{WorldTransform3D, IntoSystem, System, World};
     use acacia_gpu::GpuTextureId;
     use acacia_loader::Handle;
-    use acacia_mesh::{Mesh, MeshVertexAttributes};
+    use acacia_mesh::Mesh;
     use acacia_render::frame_target::{FrameTarget, FrameTargetKind};
     use glam::{Quat, Vec3};
 
     fn make_unit_mesh_handle() -> Handle<Mesh> {
-        let mesh = Mesh {
-            positions: Vec::new(),
-            normals: Vec::new(),
-            uvs: Vec::new(),
-            uv_sets: Vec::new(),
-            colors: Vec::new(),
-            tangents: Vec::new(),
-            indices: Vec::new(),
-            vertex_format: MeshVertexAttributes::Position,
+        let mesh = acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData {
             bounds: Aabb3D::new(Vec3::NEG_ONE, Vec3::ONE),
-            lods: Vec::new(),
-        };
+            ..Default::default()
+        });
         let handle = Handle::new(AssetId::new());
         handle.set_loading();
         handle.set_loaded(mesh);

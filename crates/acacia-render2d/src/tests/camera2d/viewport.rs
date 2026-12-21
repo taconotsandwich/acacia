@@ -7,10 +7,7 @@ fn offset_viewport_projects_camera_to_its_center_and_limits_visible_world() {
         zoom: 2.0,
         ..Default::default()
     };
-    let screen = ScreenSize {
-        width: 800,
-        height: 640,
-    };
+    let screen = ScreenSize::new(800, 640);
     let ppu = PixelsPerUnit(100.0);
     let position = Vec2::new(12.0, 7.0);
     assert_eq!(
@@ -38,17 +35,8 @@ fn projection_uniform_and_queries_use_the_same_pixel_rounded_rectangle() {
     };
     let ppu = PixelsPerUnit(16.0);
     let position = Vec2::new(4.0, -9.0);
-    for screen in [
-        ScreenSize {
-            width: 1470,
-            height: 810,
-        },
-        ScreenSize {
-            width: 2940,
-            height: 1620,
-        },
-    ] {
-        let pixels = camera.viewport().pixel_rect(screen.width, screen.height);
+    for screen in [ScreenSize::new(1470, 810), ScreenSize::new(2940, 1620)] {
+        let pixels = acacia_render::engine::viewport_pixel_rect(camera.viewport(), screen.width(), screen.height());
         let vp = crate::view_uniform::build_view_projection(&camera, position, &screen, &ppu);
         for ndc in [Vec2::ZERO, Vec2::new(-1.0, 1.0), Vec2::new(1.0, -1.0)] {
             let expected_screen = Vec2::new(
@@ -68,7 +56,7 @@ fn fitting_keeps_world_extent_constant_across_retina_and_fractional_dpi() {
     let world_size = Vec2::new(5.12, 3.84);
     let ppu = PixelsPerUnit(100.0);
     for (width, height, expected_zoom) in [(1024, 768, 1.0), (1280, 960, 1.25), (2048, 1536, 2.0)] {
-        let screen = ScreenSize { width, height };
+        let screen = ScreenSize::new(width, height);
         let mut camera = Camera2D {
             viewport: [0.25, 0.25, 0.5, 0.5],
             zoom: 17.0,
@@ -86,16 +74,7 @@ fn fitting_contains_wider_content_and_recalculates_after_resize() {
     let mut camera = Camera2D::default();
     let ppu = PixelsPerUnit(100.0);
     let world_size = Vec2::new(10.0, 4.0);
-    for screen in [
-        ScreenSize {
-            width: 1000,
-            height: 500,
-        },
-        ScreenSize {
-            width: 500,
-            height: 1000,
-        },
-    ] {
+    for screen in [ScreenSize::new(1000, 500), ScreenSize::new(500, 1000)] {
         camera.zoom = camera.fit_zoom(world_size, &screen, &ppu).unwrap();
         let size = viewport_rect(&camera, Vec2::ZERO, &screen, &ppu).max * 2.0;
         assert!(size.x >= world_size.x && size.y >= world_size.y);
@@ -107,10 +86,7 @@ fn fitting_contains_wider_content_and_recalculates_after_resize() {
 #[test]
 fn fitting_rejects_invalid_extents_and_density() {
     let camera = Camera2D::default();
-    let screen = ScreenSize {
-        width: 800,
-        height: 600,
-    };
+    let screen = ScreenSize::new(800, 600);
     for size in [
         Vec2::ZERO,
         Vec2::new(-1.0, 1.0),
@@ -124,7 +100,7 @@ fn fitting_rejects_invalid_extents_and_density() {
     }
     assert!(
         camera
-            .fit_zoom(Vec2::ONE, &ScreenSize { width: 0, height: 600 }, &PixelsPerUnit(100.0))
+            .fit_zoom(Vec2::ONE, &ScreenSize::new(0, 600), &PixelsPerUnit(100.0))
             .is_none()
     );
 }
@@ -135,10 +111,7 @@ fn fitting_tall_content_uses_the_viewport_height() {
         viewport: [0.25, 0.25, 0.5, 0.5],
         ..Default::default()
     };
-    let screen = ScreenSize {
-        width: 800,
-        height: 600,
-    };
+    let screen = ScreenSize::new(800, 600);
     let ppu = PixelsPerUnit(25.0);
     camera.zoom = camera.fit_zoom(Vec2::new(4.0, 12.0), &screen, &ppu).unwrap();
 

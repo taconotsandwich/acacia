@@ -87,17 +87,17 @@ pub enum PivotMode {
 #[derive(Debug, Clone, Component)]
 #[component(enableable)]
 pub struct SpriteRenderer {
-    pub sprite: Handle<Sprite>,
+    pub(crate) sprite: Handle<Sprite>,
     /// Normalized pivot override in `[0, 1]` over the rect, used only when
     /// `flags.get(FLAG_USE_ASSET_PIVOT)` is false.
-    pub pivot: Vec2,
+    pub(crate) pivot: Vec2,
     /// sRGB tint multiplier. [`Color::WHITE`] = no tint.
-    pub color: Color,
+    pub(crate) color: Color,
     /// sRGB fill colour; alpha is the fill amount. [`Color::CLEAR`] = no fill.
-    pub fill: Color,
-    pub sort_layer: u8,
-    pub order_in_layer: i16,
-    pub flags: SpriteRendererFlags,
+    pub(crate) fill: Color,
+    pub(crate) sort_layer: u8,
+    pub(crate) order_in_layer: i16,
+    pub(crate) flags: SpriteRendererFlags,
 }
 
 impl SpriteRenderer {
@@ -115,9 +115,33 @@ impl SpriteRenderer {
         }
     }
 
+    pub fn sprite(&self) -> &Handle<Sprite> {
+        &self.sprite
+    }
+
+    pub fn set_sprite(&mut self, sprite: Handle<Sprite>) {
+        self.sprite = sprite;
+    }
+
+    pub const fn color(&self) -> Color {
+        self.color
+    }
+
+    pub fn set_color(&mut self, color: Color) {
+        self.color = color;
+    }
+
     pub fn with_color(mut self, c: Color) -> Self {
         self.color = c;
         self
+    }
+
+    pub const fn fill(&self) -> Color {
+        self.fill
+    }
+
+    pub fn set_fill(&mut self, fill: Color) {
+        self.fill = fill;
     }
 
     pub fn with_fill(mut self, fill: Color) -> Self {
@@ -131,9 +155,29 @@ impl SpriteRenderer {
         self
     }
 
+    pub fn set_flip_x(&mut self, x: bool) {
+        self.flags.set(FLAG_FLIP_X, x);
+    }
+
+    pub fn set_flip_y(&mut self, y: bool) {
+        self.flags.set(FLAG_FLIP_Y, y);
+    }
+
+    pub fn set_visible(&mut self, visible: bool) {
+        self.flags.set(FLAG_VISIBLE, visible);
+    }
+
     pub fn with_visible(mut self, visible: bool) -> Self {
         self.flags.set(FLAG_VISIBLE, visible);
         self
+    }
+
+    pub const fn sort_layer(&self) -> u8 {
+        self.sort_layer
+    }
+
+    pub fn set_sort_layer(&mut self, layer: u8) {
+        self.sort_layer = layer;
     }
 
     pub fn with_sort_layer(mut self, layer: u8) -> Self {
@@ -141,12 +185,24 @@ impl SpriteRenderer {
         self
     }
 
+    pub const fn order_in_layer(&self) -> i16 {
+        self.order_in_layer
+    }
+
+    pub fn set_order_in_layer(&mut self, order: i16) {
+        self.order_in_layer = order;
+    }
+
     pub fn with_order(mut self, order: i16) -> Self {
         self.order_in_layer = order;
         self
     }
 
-    pub fn with_pivot(mut self, mode: PivotMode) -> Self {
+    pub const fn pivot(&self) -> Vec2 {
+        self.pivot
+    }
+
+    pub fn set_pivot(&mut self, mode: PivotMode) {
         match mode {
             PivotMode::Asset => {
                 self.flags.set(FLAG_USE_ASSET_PIVOT, true);
@@ -156,6 +212,10 @@ impl SpriteRenderer {
                 self.pivot = p;
             }
         }
+    }
+
+    pub fn with_pivot(mut self, mode: PivotMode) -> Self {
+        self.set_pivot(mode);
         self
     }
 

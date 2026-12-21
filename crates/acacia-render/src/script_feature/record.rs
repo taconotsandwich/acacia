@@ -156,11 +156,13 @@ fn record_clear_target(graph: &mut RenderGraph, pass: &ClearTargetPass, index: u
             }
         };
         if matches!(pass.target().kind, TargetKind::CameraDepth) {
-            graph.try_add_pass(&label, |b| {
-                b.write_depth(&target_name, format);
-                b.clear_depth_attachment();
-                Ok(())
-            })?;
+            graph
+                .try_add_pass(&label, |b| {
+                    b.write_depth(&target_name, format);
+                    b.clear_depth_attachment();
+                    Ok(())
+                })
+                .map_err(crate::engine::script_pass_error_from_render_graph)?;
             return Ok(());
         }
     }
@@ -172,11 +174,13 @@ fn record_clear_target(graph: &mut RenderGraph, pass: &ClearTargetPass, index: u
         b: f64::from(color.b),
         a: f64::from(color.a),
     };
-    graph.try_add_pass(&label, |b| {
-        let id = b.try_write_to_cleared(&target_name)?;
-        b.set_color_clear(id, rhi_color);
-        Ok(())
-    })?;
+    graph
+        .try_add_pass(&label, |b| {
+            let id = b.try_write_to_cleared(&target_name)?;
+            b.set_color_clear(id, rhi_color);
+            Ok(())
+        })
+        .map_err(crate::engine::script_pass_error_from_render_graph)?;
     Ok(())
 }
 
@@ -333,17 +337,19 @@ fn record_draw_material_pass(
     let label = pass_label(pass.name(), "script_draw_material_pass", index);
     let tag = pass.tag().clone();
     let culling_mask = pass.culling_mask();
-    graph.try_add_pass(&label, |b| {
-        b.try_write_to(&dest_name)?;
-        if let Some(depth) = &depth_name {
-            b.try_read_depth(depth)?;
-        }
-        b.set_execute_with_world(move |ctx, world, resources| {
-            if let Some(drawer) = world.get_resource::<ScriptMaterialPassDrawer>() {
-                drawer.draw(ctx, world, resources, &tag, culling_mask);
+    graph
+        .try_add_pass(&label, |b| {
+            b.try_write_to(&dest_name)?;
+            if let Some(depth) = &depth_name {
+                b.try_read_depth(depth)?;
             }
-        });
-        Ok(())
-    })?;
+            b.set_execute_with_world(move |ctx, world, resources| {
+                if let Some(drawer) = world.get_resource::<ScriptMaterialPassDrawer>() {
+                    drawer.draw(ctx, world, resources, &tag, culling_mask);
+                }
+            });
+            Ok(())
+        })
+        .map_err(crate::engine::script_pass_error_from_render_graph)?;
     Ok(())
 }

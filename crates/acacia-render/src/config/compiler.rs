@@ -45,12 +45,12 @@ where
         Some(renderer_integer(
             renderer,
             "rendering_path",
-            RenderingPath::default().authored(),
+            crate::engine::rendering_path_authored(RenderingPath::default()),
         )?)
     } else {
         None
     };
-    if rendering_path.is_some_and(|path| RenderingPath::from_authored(path).is_none()) {
+    if rendering_path.is_some_and(|path| crate::engine::rendering_path_from_authored(path).is_none()) {
         return Err(RenderConfigError::InvalidCompilerRenderingPath);
     }
 

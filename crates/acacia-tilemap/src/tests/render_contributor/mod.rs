@@ -28,10 +28,7 @@ fn world_with_tilemap() -> (World, Entity) {
     world.register_component::<Camera2D>("Camera2D");
     world.register_component::<Tilemap2D>("Tilemap2D");
     world.register_component::<WorldTransform2D>("WorldTransform2D");
-    world.insert_resource(ScreenSize {
-        width: 200,
-        height: 100,
-    });
+    world.insert_resource(ScreenSize::new(200, 100));
     world.insert_resource(PixelsPerUnit(16.0));
     let atlas = Handle::<TextureAtlas>::new(AssetId::new());
     atlas.set_loading();

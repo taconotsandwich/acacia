@@ -36,7 +36,7 @@ pub fn sync_referenced_material_assets(
         .flat_map(|batches| batches.batches().map(|batch| batch.material));
     for material in renderers
         .iter()
-        .map(|(_, renderer)| renderer.material)
+        .map(|(_, renderer)| renderer.material())
         .chain(static_materials)
     {
         if material.0 == acacia_core::AssetId::NIL {

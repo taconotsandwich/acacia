@@ -223,18 +223,16 @@ fn cpu_cull_and_sort_oracle_reverses_depth_across_views_and_keeps_uncullable_rad
         make_inst(Vec3::new(0.0, 50.0, 0.0), Vec3::new(0.0, 50.0, 0.0), 70, 1, 1.0),
     ];
 
-    let cam = Camera3D {
-        projection_type: ProjectionType::Orthographic {
+    let cam = Camera3D::default()
+        .with_projection_type(ProjectionType::Orthographic {
             left: -6.0,
             right: 6.0,
             bottom: -6.0,
             top: 6.0,
             near: 0.1,
             far: 40.0,
-        },
-        culling_mask: 1,
-        ..Default::default()
-    };
+        })
+        .with_culling_mask(1);
 
     let tf_pos_z = WorldTransform3D {
         position: Vec3::new(0.0, 0.0, 10.0),
@@ -475,16 +473,14 @@ fn extract_and_resolve_view_params_handle_2d_rejection_and_opaque_batches_overri
     let cam = world.spawn();
     world.add_component(
         cam,
-        Camera3D {
-            projection_type: ProjectionType::Perspective {
+        Camera3D::default()
+            .with_projection_type(ProjectionType::Perspective {
                 fov_y: std::f32::consts::FRAC_PI_3,
                 aspect: 1.0,
                 near: 0.1,
                 far: 200.0,
-            },
-            culling_mask: 0xAA,
-            ..Default::default()
-        },
+            })
+            .with_culling_mask(0xAA),
     );
     world.add_component(
         cam,

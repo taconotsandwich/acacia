@@ -143,7 +143,13 @@ macro_rules! field_entry {
 }
 
 macro_rules! match_fields {
-    ($material:ty, $name:expr; floats [$($float:ident),*]; rgba [$($color:ident),*]; rgb [$($rgb:ident),*]; lobes [$($lobe:literal),*]) => {{
+    (
+        $material:ty, $name:expr;
+        floats [$($float:ident),*];
+        rgba [$($color:ident),*];
+        rgb [$($rgb:ident),*];
+        lobes [$($lobe:literal),*]
+    ) => {{
         const LOBE_FIELDS: &[&str] = &[$($lobe),*];
         let updates_lobes = LOBE_FIELDS.contains(&$name);
         match $name {
@@ -169,10 +175,16 @@ pub fn resolve(material: &dyn Material, name: &str) -> Option<BuiltinMaterialFie
                 attenuation_distance, anisotropy_strength, anisotropy_rotation];
             rgba [base_color];
             rgb [emissive_color, sheen_color, specular_color, attenuation_color];
-            lobes ["clearcoat", "sheen_color", "ior", "specular", "specular_color", "transmission", "anisotropy_strength"])
+            lobes [
+                "clearcoat", "sheen_color", "ior", "specular", "specular_color", "transmission",
+                "anisotropy_strength"
+            ])
     } else if material.as_any().is::<StylizedMaterial>() {
         match_fields!(StylizedMaterial, name;
-            floats [shadow_strength, shadow_threshold, shadow_softness, matcap_strength, rim_strength, rim_width, outline_width];
+            floats [
+                shadow_strength, shadow_threshold, shadow_softness, matcap_strength, rim_strength,
+                rim_width, outline_width
+            ];
             rgba [base_color, shade_color, rim_color, outline_color];
             rgb [];
             lobes [])

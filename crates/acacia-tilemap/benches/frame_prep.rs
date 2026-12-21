@@ -26,10 +26,7 @@ const TILES: u32 = 64;
 /// Tile side in pixels, and in units at one pixel to a unit.
 const TILE: u32 = 16;
 /// A 1080p view, 120 by 68 cells of each layer.
-const SCREEN: ScreenSize = ScreenSize {
-    width: 1920,
-    height: 1080,
-};
+const SCREEN: ScreenSize = ScreenSize::new(1920, 1080);
 /// Camera travel per frame, in units: never a whole number of cells, so
 /// the visible range moves most frames.
 const PAN: Vec2 = Vec2::new(23.7, 13.3);

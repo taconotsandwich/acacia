@@ -76,12 +76,6 @@ impl ExposureMetering {
             Self::Spot => "Spot",
         }
     }
-
-    /// The index the measuring shader knows the metering by.
-    #[doc(hidden)]
-    pub const fn index(self) -> u32 {
-        self as u32
-    }
 }
 
 impl DescriptorField for ExposureMetering {
@@ -422,7 +416,7 @@ pub fn camera_3d_exposure_for_query(
     let ev100 = match mode {
         ExposureMode::Fixed => None,
         ExposureMode::Physical => {
-            camera.physical_ev100(shutter_frame_interval(world.get_resource::<Time>().as_deref()))
+            camera.physical_ev100_internal(shutter_frame_interval(world.get_resource::<Time>().as_deref()))
         }
         ExposureMode::Automatic => world
             .get_resource::<AutomaticExposure>()

@@ -177,10 +177,7 @@ impl LitScene {
         app.add_plugin(acacia_material::LitPlugin);
         app.add_plugin(acacia_material::PbrPlugin);
         app.add_plugin(acacia_line::LinePlugin);
-        app.add_resource(ScreenSize {
-            width: SIZE,
-            height: SIZE,
-        });
+        app.add_resource(ScreenSize::new(SIZE, SIZE));
         app.world.register_component::<WorldTransform3D>("WorldTransform3D");
         app.world.register_component::<MeshFilter>("MeshFilter");
         app.world.register_component::<MeshRenderer>("MeshRenderer");

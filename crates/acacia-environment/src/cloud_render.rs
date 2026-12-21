@@ -161,7 +161,7 @@ pub(crate) fn capture_field(world: &mut World) -> Option<CloudField> {
 }
 
 pub(crate) fn build_march(graph: &mut RenderGraph, world: &World, quality: CloudQuality) {
-    let resolution_scale = quality.resolution_scale();
+    let resolution_scale = acacia_render3d::engine::cloud_quality_resolution_scale(quality);
     let Some(state) = world.get_resource::<CloudRender>() else {
         return;
     };

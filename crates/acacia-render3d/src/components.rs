@@ -48,12 +48,12 @@ impl DescriptorField for MaterialId {
 )]
 pub struct MeshFilter {
     #[node_component(rename = "Mesh")]
-    pub mesh: Handle<Mesh>,
+    pub(crate) mesh: Handle<Mesh>,
     /// LOD mesh alternatives, ordered highest to lowest detail.
     /// If empty, only `mesh` is used (no LOD switching). The LOD bridge fills
     /// this from the mesh asset, so it is derived state and never authored.
     #[node_component(skip)]
-    pub lod_meshes: Vec<Handle<Mesh>>,
+    pub(crate) lod_meshes: Vec<Handle<Mesh>>,
 }
 
 impl Component for MeshFilter {
@@ -65,6 +65,41 @@ impl Component for MeshFilter {
 }
 
 impl MeshFilter {
+    pub fn new(mesh: Handle<Mesh>) -> Self {
+        Self {
+            mesh,
+            lod_meshes: Vec::new(),
+        }
+    }
+
+    pub fn mesh(&self) -> &Handle<Mesh> {
+        &self.mesh
+    }
+
+    pub fn set_mesh(&mut self, mesh: Handle<Mesh>) {
+        self.mesh = mesh;
+    }
+
+    #[must_use]
+    pub fn with_mesh(mut self, mesh: Handle<Mesh>) -> Self {
+        self.mesh = mesh;
+        self
+    }
+
+    pub fn lod_meshes(&self) -> &[Handle<Mesh>] {
+        &self.lod_meshes
+    }
+
+    pub fn set_lod_meshes(&mut self, lod_meshes: Vec<Handle<Mesh>>) {
+        self.lod_meshes = lod_meshes;
+    }
+
+    #[must_use]
+    pub fn with_lod_meshes(mut self, lod_meshes: Vec<Handle<Mesh>>) -> Self {
+        self.lod_meshes = lod_meshes;
+        self
+    }
+
     /// Resolve the mesh handle for a selected LOD `level`.
     ///
     /// `level` indexes `lod_meshes` directly, matching the range
@@ -87,17 +122,17 @@ impl MeshFilter {
 #[component(enableable)]
 pub struct MeshRenderer {
     #[node_component(rename = "Material")]
-    pub material: MaterialId,
+    pub(crate) material: MaterialId,
     #[node_component(rename = "SortLayer")]
-    pub sort_layer: u8,
+    pub(crate) sort_layer: u8,
     #[node_component(rename = "SortOrder")]
-    pub sort_order: u16,
+    pub(crate) sort_order: u16,
     #[node_component(rename = "CastsShadows", default = true)]
-    pub casts_shadows: bool,
+    pub(crate) casts_shadows: bool,
     #[node_component(rename = "GlobalIllumination")]
-    pub global_illumination: GlobalIllumination,
+    pub(crate) global_illumination: GlobalIllumination,
     #[node_component(rename = "LightmapScale", default = 1.0)]
-    pub lightmap_scale: f32,
+    pub(crate) lightmap_scale: f32,
 }
 
 impl Default for MeshRenderer {
@@ -113,14 +148,100 @@ impl Default for MeshRenderer {
     }
 }
 
+impl MeshRenderer {
+    pub const fn material(&self) -> MaterialId {
+        self.material
+    }
+
+    pub fn set_material(&mut self, material: MaterialId) {
+        self.material = material;
+    }
+
+    #[must_use]
+    pub const fn with_material(mut self, material: MaterialId) -> Self {
+        self.material = material;
+        self
+    }
+
+    pub const fn sort_layer(&self) -> u8 {
+        self.sort_layer
+    }
+
+    pub fn set_sort_layer(&mut self, sort_layer: u8) {
+        self.sort_layer = sort_layer;
+    }
+
+    #[must_use]
+    pub const fn with_sort_layer(mut self, sort_layer: u8) -> Self {
+        self.sort_layer = sort_layer;
+        self
+    }
+
+    pub const fn sort_order(&self) -> u16 {
+        self.sort_order
+    }
+
+    pub fn set_sort_order(&mut self, sort_order: u16) {
+        self.sort_order = sort_order;
+    }
+
+    #[must_use]
+    pub const fn with_sort_order(mut self, sort_order: u16) -> Self {
+        self.sort_order = sort_order;
+        self
+    }
+
+    pub const fn casts_shadows(&self) -> bool {
+        self.casts_shadows
+    }
+
+    pub fn set_casts_shadows(&mut self, casts_shadows: bool) {
+        self.casts_shadows = casts_shadows;
+    }
+
+    #[must_use]
+    pub const fn with_casts_shadows(mut self, casts_shadows: bool) -> Self {
+        self.casts_shadows = casts_shadows;
+        self
+    }
+
+    pub const fn global_illumination(&self) -> GlobalIllumination {
+        self.global_illumination
+    }
+
+    pub fn set_global_illumination(&mut self, global_illumination: GlobalIllumination) {
+        self.global_illumination = global_illumination;
+    }
+
+    #[must_use]
+    pub const fn with_global_illumination(mut self, global_illumination: GlobalIllumination) -> Self {
+        self.global_illumination = global_illumination;
+        self
+    }
+
+    pub const fn lightmap_scale(&self) -> f32 {
+        self.lightmap_scale
+    }
+
+    pub fn set_lightmap_scale(&mut self, lightmap_scale: f32) {
+        self.lightmap_scale = lightmap_scale;
+    }
+
+    #[must_use]
+    pub const fn with_lightmap_scale(mut self, lightmap_scale: f32) -> Self {
+        self.lightmap_scale = lightmap_scale;
+        self
+    }
+}
+
 /// Renders a single camera-facing quad at the owning entity's world transform.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, Component)]
 #[component(enableable)]
 pub struct BillboardRenderer {
-    pub material: MaterialId,
-    pub size: Vec2,
-    pub sort_layer: u8,
-    pub sort_order: u16,
+    pub(crate) material: MaterialId,
+    pub(crate) size: Vec2,
+    pub(crate) sort_layer: u8,
+    pub(crate) sort_order: u16,
 }
 
 impl Default for BillboardRenderer {
@@ -131,6 +252,64 @@ impl Default for BillboardRenderer {
             sort_layer: 0,
             sort_order: 0,
         }
+    }
+}
+
+impl BillboardRenderer {
+    pub const fn material(&self) -> MaterialId {
+        self.material
+    }
+
+    pub fn set_material(&mut self, material: MaterialId) {
+        self.material = material;
+    }
+
+    #[must_use]
+    pub const fn with_material(mut self, material: MaterialId) -> Self {
+        self.material = material;
+        self
+    }
+
+    pub const fn size(&self) -> Vec2 {
+        self.size
+    }
+
+    pub fn set_size(&mut self, size: Vec2) {
+        self.size = size;
+    }
+
+    #[must_use]
+    pub const fn with_size(mut self, size: Vec2) -> Self {
+        self.size = size;
+        self
+    }
+
+    pub const fn sort_layer(&self) -> u8 {
+        self.sort_layer
+    }
+
+    pub fn set_sort_layer(&mut self, sort_layer: u8) {
+        self.sort_layer = sort_layer;
+    }
+
+    #[must_use]
+    pub const fn with_sort_layer(mut self, sort_layer: u8) -> Self {
+        self.sort_layer = sort_layer;
+        self
+    }
+
+    pub const fn sort_order(&self) -> u16 {
+        self.sort_order
+    }
+
+    pub fn set_sort_order(&mut self, sort_order: u16) {
+        self.sort_order = sort_order;
+    }
+
+    #[must_use]
+    pub const fn with_sort_order(mut self, sort_order: u16) -> Self {
+        self.sort_order = sort_order;
+        self
     }
 }
 

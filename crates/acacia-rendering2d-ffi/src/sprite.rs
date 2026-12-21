@@ -27,7 +27,7 @@ use acacia_scripting_core::assets::loaded_asset;
 pub extern "C" fn acacia_texture_atlas_sprite_count(handle: u64) -> i32 {
     acacia_ffi_abi::guard(|| {
         loaded_asset::<TextureAtlas>(handle)
-            .map(|atlas| atlas.sprites.len() as i32)
+            .map(|atlas| acacia_render2d::engine::atlas_sprites(&atlas).len() as i32)
             .unwrap_or_else(|| {
                 set_last_error("handle is not a loaded TextureAtlas");
                 -1
@@ -61,7 +61,7 @@ pub unsafe extern "C" fn acacia_texture_atlas_sprite_name_at(
             set_last_error("sprite index is negative");
             return -1;
         }
-        let Some(entry) = atlas.sprites.get(index as usize) else {
+        let Some(entry) = acacia_render2d::engine::atlas_sprites(&atlas).get(index as usize) else {
             set_last_error("sprite index is out of range");
             return -1;
         };
@@ -96,7 +96,7 @@ pub extern "C" fn acacia_texture_atlas_sprite_id_at(
             set_last_error("sprite index is negative");
             return StatusCode::InvalidArgument;
         }
-        let Some(entry) = atlas.sprites.get(index as usize) else {
+        let Some(entry) = acacia_render2d::engine::atlas_sprites(&atlas).get(index as usize) else {
             set_last_error("sprite index is out of range");
             return StatusCode::InvalidArgument;
         };
@@ -139,7 +139,7 @@ pub unsafe extern "C" fn acacia_texture_atlas_sprite_id_for_name(
             return StatusCode::InvalidArgument;
         }
 
-        let Some(entry) = atlas.sprite(name) else {
+        let Some(entry) = acacia_render2d::engine::atlas_sprite(&atlas, name) else {
             set_last_error("no sprite with that name in the atlas");
             return StatusCode::InvalidArgument;
         };
@@ -163,7 +163,7 @@ pub extern "C" fn acacia_texture_atlas_image_id(handle: u64, out_asset_id_ptr: I
             set_last_error("handle is not a loaded TextureAtlas");
             return StatusCode::InvalidArgument;
         };
-        let Some(image) = atlas.texture.as_ref() else {
+        let Some(image) = acacia_render2d::engine::atlas_texture(&atlas) else {
             set_last_error("texture atlas has no image handle");
             return StatusCode::ComponentNotFound;
         };
@@ -189,7 +189,7 @@ pub extern "C" fn acacia_sprite_atlas_id(handle: u64, out_asset_id_ptr: IdOut<'_
             set_last_error("handle is not a loaded Sprite");
             return StatusCode::InvalidArgument;
         };
-        out_asset_id_ptr.write(*sprite.atlas.id().value().as_bytes());
+        out_asset_id_ptr.write(*sprite.atlas().id().value().as_bytes());
         StatusCode::Ok
     })
 }
@@ -200,7 +200,9 @@ pub extern "C" fn acacia_sprite_atlas_id(handle: u64, out_asset_id_ptr: IdOut<'_
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_sprite_pixels_per_unit(handle: u64) -> f32 {
     acacia_ffi_abi::guard(|| match loaded_asset::<Sprite>(handle) {
-        Some(sprite) if sprite.pixels_per_unit.is_finite() && sprite.pixels_per_unit > 0.0 => sprite.pixels_per_unit,
+        Some(sprite) if sprite.pixels_per_unit().is_finite() && sprite.pixels_per_unit() > 0.0 => {
+            sprite.pixels_per_unit()
+        }
         Some(_) => {
             set_last_error("sprite pixels_per_unit must be finite and positive");
             -1.0

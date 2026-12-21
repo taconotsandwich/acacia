@@ -159,7 +159,7 @@ impl Scene {
             .with_debug_readback()
             .create(gpu, app.world.resource_mut::<TextureStore>());
         app.add_resource(target.clone());
-        app.add_resource(ScreenSize { width, height });
+        app.add_resource(ScreenSize::new(width, height));
         let light = app.world.spawn();
         app.world.add_component(
             light,

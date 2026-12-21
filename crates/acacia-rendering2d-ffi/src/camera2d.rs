@@ -12,7 +12,7 @@ use acacia_scripting_core::types::FfiEntity;
 use acacia_scripting_ffi::domain_commands::{push_domain_command, register_domain_command};
 
 mod layout;
-use layout::{camera_from_ffi, camera_to_ffi, ffi_from_pending, pending_from_ffi, validate_camera_2d};
+use layout::{camera_to_ffi, check_camera_2d_ffi, ffi_from_pending, pending_from_ffi};
 mod projection;
 pub use projection::{acacia_camera2d_fit_zoom, acacia_camera2d_screen_to_world, acacia_camera2d_world_to_screen};
 
@@ -86,9 +86,10 @@ pub extern "C" fn acacia_camera2d_set(entity: FfiEntity, data: In<'_, FfiCamera2
 }
 
 fn set_camera_2d(entity: FfiEntity, camera: FfiCamera2D) -> StatusCode {
-    if let Err(status) = validate_camera_2d(&camera) {
-        return status;
-    }
+    let validated = match check_camera_2d_ffi(camera) {
+        Ok(validated) => validated,
+        Err(status) => return status,
+    };
     let deferred = is_deferred();
     let result = with_alive_entity(Entity::from(entity), |world, entity| {
         require_camera_2d(
@@ -100,7 +101,7 @@ fn set_camera_2d(entity: FfiEntity, camera: FfiCamera2D) -> StatusCode {
             overlay_record_camera_2d(entity, pending_from_ffi(camera));
             push_domain_command(SetCamera2D {
                 entity,
-                camera: camera_from_ffi(camera),
+                camera: validated.into_camera(),
             });
             return Ok(());
         }
@@ -108,7 +109,7 @@ fn set_camera_2d(entity: FfiEntity, camera: FfiCamera2D) -> StatusCode {
             entity,
             ComponentTypeId::of::<Camera2D>(),
             |mut slot| {
-                *slot.typed_mut::<Camera2D>()? = camera_from_ffi(camera);
+                acacia_render2d::engine::apply_camera_2d(slot.typed_mut::<Camera2D>()?, validated);
                 Some(())
             },
         );

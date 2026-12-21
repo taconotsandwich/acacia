@@ -50,10 +50,7 @@ pub(super) fn bare_vfx_app(gpu: &GpuDevice) -> (App, FrameTarget, Entity) {
     app.add_plugin(LitPlugin);
     app.add_plugin(PbrPlugin);
     app.add_plugin(acacia_line::LinePlugin);
-    app.add_resource(ScreenSize {
-        width: SIZE,
-        height: SIZE,
-    });
+    app.add_resource(ScreenSize::new(SIZE, SIZE));
     assert!(
         app.world
             .resource_mut::<AcaciaRenderer>()

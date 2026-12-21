@@ -83,7 +83,7 @@ pub(crate) fn lighting_status(view: &dyn WorldView, profile: &LightingBakeProfil
     let Some(filter) = world.get_component::<MeshFilter>(entity) else {
         return "Lightmap: no MeshFilter.".into();
     };
-    let Some(mesh) = filter.mesh.get() else {
+    let Some(mesh) = filter.mesh().get() else {
         return "Lightmap: imported mesh is not ready.".into();
     };
     let Some(transform) = world.get_component::<acacia_ecs::WorldTransform3D>(entity) else {
@@ -91,14 +91,14 @@ pub(crate) fn lighting_status(view: &dyn WorldView, profile: &LightingBakeProfil
     };
     let matrix =
         glam::Affine3A::from_scale_rotation_translation(transform.scale, transform.rotation, transform.position);
-    let mode = match renderer.global_illumination {
+    let mode = match renderer.global_illumination() {
         GlobalIllumination::Lightmap => "Lightmap",
         GlobalIllumination::ProbeVolumes => "Probe volumes",
     };
     match acacia_lightbake::lightmap_density(
         &mesh,
         matrix,
-        profile.lightmap_texels_per_unit as f32 * renderer.lightmap_scale,
+        profile.lightmap_texels_per_unit as f32 * renderer.lightmap_scale(),
         profile.lightmap_max_size,
     ) {
         Ok(report) => {

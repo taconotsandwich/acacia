@@ -561,7 +561,11 @@ impl AcaciaSpritesFeature {
                             return;
                         };
                         let Some(rect) = camera_pass_rect(
-                            camera.camera.viewport().pixel_rect(output_width, output_height),
+                            acacia_render::engine::viewport_pixel_rect(
+                                camera.camera.viewport(),
+                                output_width,
+                                output_height,
+                            ),
                             native,
                             (!writes_output).then_some((width, height)),
                         ) else {
@@ -569,7 +573,9 @@ impl AcaciaSpritesFeature {
                         };
                         rect
                     }
-                    (Render2DView::Camera2D(camera), None) => camera.camera.viewport().pixel_rect(width, height),
+                    (Render2DView::Camera2D(camera), None) => {
+                        acacia_render::engine::viewport_pixel_rect(camera.camera.viewport(), width, height)
+                    }
                     (Render2DView::World3D { .. }, _) if writes_output => {
                         let (x, y, width, height) = native;
                         acacia_render::CameraViewportPixels { x, y, width, height }

@@ -41,27 +41,27 @@ pub const DEFAULT_ZOOM: f32 = 1.0;
 #[component(enableable)]
 pub struct Camera2D {
     #[node_component(rename = "Zoom", default = DEFAULT_ZOOM)]
-    pub zoom: f32,
+    pub(crate) zoom: f32,
     #[node_component(rename = "Background", group = acacia_render::camera::ClearColorKeys)]
-    pub background_color: [f32; 4],
+    pub(crate) background_color: [f32; 4],
     #[node_component(rename = "Viewport", group = crate::camera2d_serde::ViewportRectKeys)]
-    pub viewport: [f32; 4],
+    pub(crate) viewport: [f32; 4],
     #[node_component(rename = "TargetTexture", group = acacia_render::render_texture_asset::RenderTextureAssetField)]
-    pub target_texture: u64,
+    pub(crate) target_texture: u64,
     #[node_component(rename = "CullingMask", default = u32::MAX, attribute = "RenderLayers")]
-    pub culling_mask: u32,
+    pub(crate) culling_mask: u32,
     #[node_component(rename = "ZoneLayers", default = u32::MAX, attribute = "ZoneLayers")]
-    pub zone_layers: u32,
+    pub(crate) zone_layers: u32,
     #[node_component(rename = "Priority")]
-    pub priority: i32,
+    pub(crate) priority: i32,
     #[node_component(rename = "ClearMode", group = crate::camera2d_serde::ClearModeKey)]
-    pub clear_mode: u8,
+    pub(crate) clear_mode: u8,
     #[node_component(rename = "Renderer")]
-    pub renderer: AcaciaRenderer2DId,
+    pub(crate) renderer: AcaciaRenderer2DId,
     #[serde(default)]
     #[node_component(rename = "ZoneAnchor", group = acacia_node::node_component::OptionalEntityRefField)]
     #[entities]
-    pub zone_anchor: Option<Entity>,
+    pub(crate) zone_anchor: Option<Entity>,
 }
 
 impl Default for Camera2D {
@@ -82,6 +82,34 @@ impl Default for Camera2D {
 }
 
 impl Camera2D {
+    pub const fn zoom(&self) -> f32 {
+        self.zoom
+    }
+
+    pub fn set_zoom(&mut self, zoom: f32) {
+        self.zoom = zoom;
+    }
+
+    #[must_use]
+    pub const fn with_zoom(mut self, zoom: f32) -> Self {
+        self.zoom = zoom;
+        self
+    }
+
+    pub const fn background_color(&self) -> [f32; 4] {
+        self.background_color
+    }
+
+    pub fn set_background_color(&mut self, background_color: [f32; 4]) {
+        self.background_color = background_color;
+    }
+
+    #[must_use]
+    pub const fn with_background_color(mut self, background_color: [f32; 4]) -> Self {
+        self.background_color = background_color;
+        self
+    }
+
     pub fn viewport(&self) -> acacia_render::CameraViewport {
         acacia_render::CameraViewport {
             x: self.viewport[0],
@@ -91,6 +119,86 @@ impl Camera2D {
         }
     }
 
+    pub fn set_viewport(&mut self, viewport: acacia_render::CameraViewport) {
+        self.viewport = [viewport.x, viewport.y, viewport.width, viewport.height];
+    }
+
+    #[must_use]
+    pub fn with_viewport(mut self, viewport: acacia_render::CameraViewport) -> Self {
+        self.set_viewport(viewport);
+        self
+    }
+
+    pub const fn target_texture(&self) -> u64 {
+        self.target_texture
+    }
+
+    pub fn set_target_texture(&mut self, target_texture: u64) {
+        self.target_texture = target_texture;
+    }
+
+    #[must_use]
+    pub const fn with_target_texture(mut self, target_texture: u64) -> Self {
+        self.target_texture = target_texture;
+        self
+    }
+
+    pub const fn culling_mask(&self) -> u32 {
+        self.culling_mask
+    }
+
+    pub fn set_culling_mask(&mut self, culling_mask: u32) {
+        self.culling_mask = culling_mask;
+    }
+
+    #[must_use]
+    pub const fn with_culling_mask(mut self, culling_mask: u32) -> Self {
+        self.culling_mask = culling_mask;
+        self
+    }
+
+    pub const fn zone_layers(&self) -> u32 {
+        self.zone_layers
+    }
+
+    pub fn set_zone_layers(&mut self, zone_layers: u32) {
+        self.zone_layers = zone_layers;
+    }
+
+    #[must_use]
+    pub const fn with_zone_layers(mut self, zone_layers: u32) -> Self {
+        self.zone_layers = zone_layers;
+        self
+    }
+
+    pub const fn priority(&self) -> i32 {
+        self.priority
+    }
+
+    pub fn set_priority(&mut self, priority: i32) {
+        self.priority = priority;
+    }
+
+    #[must_use]
+    pub const fn with_priority(mut self, priority: i32) -> Self {
+        self.priority = priority;
+        self
+    }
+
+    pub const fn zone_anchor(&self) -> Option<Entity> {
+        self.zone_anchor
+    }
+
+    pub fn set_zone_anchor(&mut self, zone_anchor: Option<Entity>) {
+        self.zone_anchor = zone_anchor;
+    }
+
+    #[must_use]
+    pub const fn with_zone_anchor(mut self, zone_anchor: Option<Entity>) -> Self {
+        self.zone_anchor = zone_anchor;
+        self
+    }
+
     /// Zoom that fits the complete requested world extent in this viewport.
     /// Call again after the viewport, window size or pixel density changes.
     pub fn fit_zoom(&self, world_size: Vec2, screen: &ScreenSize, ppu: &PixelsPerUnit) -> Option<f32> {
@@ -98,18 +206,28 @@ impl Camera2D {
             || world_size.min_element() <= 0.0
             || !ppu.0.is_finite()
             || ppu.0 <= 0.0
-            || screen.width == 0
-            || screen.height == 0
+            || screen.width() == 0
+            || screen.height() == 0
         {
             return None;
         }
-        let viewport = self.viewport().pixel_rect(screen.width, screen.height);
+        let viewport = acacia_render::engine::viewport_pixel_rect(self.viewport(), screen.width(), screen.height());
         let zoom = (viewport.width as f32 / ppu.0 / world_size.x).min(viewport.height as f32 / ppu.0 / world_size.y);
         (zoom.is_finite() && zoom > 0.0).then_some(zoom)
     }
 
     pub fn clear_mode(&self) -> CameraClearMode {
         clear_mode_from_raw(self.clear_mode)
+    }
+
+    pub fn set_clear_mode(&mut self, mode: CameraClearMode) {
+        self.clear_mode = clear_mode_to_raw(mode);
+    }
+
+    #[must_use]
+    pub fn with_clear_mode(mut self, mode: CameraClearMode) -> Self {
+        self.set_clear_mode(mode);
+        self
     }
 }
 
@@ -171,10 +289,7 @@ pub(crate) fn target_size(
     let handle: Handle<RenderTexture> = Handle::from_bits(camera.target_texture).unwrap_or(Handle::PLACEHOLDER);
     targets
         .and_then(|targets| targets.get(handle))
-        .map_or(screen, |target| ScreenSize {
-            width: target.width,
-            height: target.height,
-        })
+        .map_or(screen, |target| ScreenSize::new(target.width, target.height))
 }
 
 /// Compute the orthographic projection bounds for the given camera + screen +
@@ -187,7 +302,7 @@ pub(crate) fn target_size(
 pub(crate) fn ortho_half_extents(cam2d: &Camera2D, screen: &ScreenSize, ppu: &PixelsPerUnit) -> (f32, f32) {
     let zoom = cam2d.zoom.abs().max(f32::EPSILON);
     let ppu = ppu.0.abs().max(f32::EPSILON);
-    let viewport = cam2d.viewport().pixel_rect(screen.width, screen.height);
+    let viewport = acacia_render::engine::viewport_pixel_rect(cam2d.viewport(), screen.width(), screen.height());
     let h_pixels = viewport.height as f32;
     let w_pixels = viewport.width as f32;
     let half_h = h_pixels / (2.0 * ppu * zoom);
@@ -217,7 +332,7 @@ pub fn screen_to_world(
     ppu: &PixelsPerUnit,
 ) -> Vec2 {
     let (half_w, half_h) = ortho_half_extents(cam2d, screen, ppu);
-    let viewport = cam2d.viewport().pixel_rect(screen.width, screen.height);
+    let viewport = acacia_render::engine::viewport_pixel_rect(cam2d.viewport(), screen.width(), screen.height());
     let w = viewport.width as f32;
     let h = viewport.height as f32;
     // Map [0, w] x [0, h] to [-half_w, half_w] x [half_h, -half_h] (+Y up).
@@ -236,7 +351,7 @@ pub fn world_to_screen(
     ppu: &PixelsPerUnit,
 ) -> Vec2 {
     let (half_w, half_h) = ortho_half_extents(cam2d, screen, ppu);
-    let viewport = cam2d.viewport().pixel_rect(screen.width, screen.height);
+    let viewport = acacia_render::engine::viewport_pixel_rect(cam2d.viewport(), screen.width(), screen.height());
     let w = viewport.width as f32;
     let h = viewport.height as f32;
     let rel = world_point - cam_position;

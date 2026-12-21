@@ -313,7 +313,7 @@ fn sorting_order_round_trips_to_renderer_component() {
                 world
                     .get_component::<SpriteRenderer>(e)
                     .expect("renderer present")
-                    .order_in_layer,
+                    .order_in_layer(),
                 25
             );
         });
@@ -356,10 +356,10 @@ fn deferred_sprite_renderer_read_through_and_flush() {
 
         scope.with_mut(|world| {
             let live = world.get_component::<SpriteRenderer>(e).expect("renderer present");
-            assert_eq!(live.sprite.id(), initial_id);
+            assert_eq!(live.sprite().id(), initial_id);
             assert!(!live.flip_x());
             assert!(live.is_visible());
-            assert_eq!(live.order_in_layer, 0);
+            assert_eq!(live.order_in_layer(), 0);
         });
 
         end_script_overlay();
@@ -373,10 +373,10 @@ fn deferred_sprite_renderer_read_through_and_flush() {
 
         scope.with_mut(|world| {
             let live = world.get_component::<SpriteRenderer>(e).expect("renderer present");
-            assert_eq!(live.sprite.id(), next_id);
+            assert_eq!(live.sprite().id(), next_id);
             assert!(live.flip_x());
             assert!(!live.is_visible());
-            assert_eq!(live.order_in_layer, 12);
+            assert_eq!(live.order_in_layer(), 12);
         });
     })
     .expect("no world is bound");

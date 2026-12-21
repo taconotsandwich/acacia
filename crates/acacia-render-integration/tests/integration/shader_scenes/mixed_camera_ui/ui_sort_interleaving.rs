@@ -125,10 +125,7 @@ fn tilemap_sprite_world_canvas_and_text_renderer_interleave_by_project_sort_laye
         ..Default::default()
     });
     app.add_resource(AcaciaRenderer::new());
-    app.add_resource(ScreenSize {
-        width: SIZE,
-        height: SIZE,
-    });
+    app.add_resource(ScreenSize::new(SIZE, SIZE));
     app.add_resource(PixelsPerUnit(1.0));
     app.add_resource(WindowState {
         width: SIZE,

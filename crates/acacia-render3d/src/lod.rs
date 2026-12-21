@@ -169,9 +169,11 @@ fn select_lod_level(
 /// the frame target's pixel extent so split-screen cameras get an accurate
 /// height.
 fn camera_viewport_height(camera: &Camera3D, frame_target: &FrameTarget) -> f32 {
-    let rect = camera
-        .viewport
-        .pixel_rect(frame_target.width.max(1), frame_target.height.max(1));
+    let rect = acacia_render::engine::viewport_pixel_rect(
+        camera.viewport,
+        frame_target.width.max(1),
+        frame_target.height.max(1),
+    );
     rect.height.max(1) as f32
 }
 

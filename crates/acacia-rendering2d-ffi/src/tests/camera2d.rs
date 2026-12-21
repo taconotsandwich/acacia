@@ -14,10 +14,7 @@ fn fitting_and_projection_observe_pending_camera_settings_without_changing_live_
     world.register_component::<Camera2D>("Camera2D");
     let entity = world.spawn();
     world.add_component(entity, Camera2D::default());
-    world.insert_resource(ScreenSize {
-        width: 1600,
-        height: 1200,
-    });
+    world.insert_resource(ScreenSize::new(1600, 1200));
     world.insert_resource(PixelsPerUnit(100.0));
     enter_deferred();
     begin_script_overlay();
@@ -40,9 +37,9 @@ fn fitting_and_projection_observe_pending_camera_settings_without_changing_live_
     assert_eq!((center.x, center.y), (800.0, 450.0));
     assert_eq!((corner.x, corner.y), (-2.0, 1.5));
     assert_eq!(zoom, 1.0);
-    assert_eq!(world.get_component::<Camera2D>(entity).unwrap().zoom, 1.0);
+    assert_eq!(world.get_component::<Camera2D>(entity).unwrap().zoom(), 1.0);
     assert_eq!(
-        world.get_component::<Camera2D>(entity).unwrap().viewport,
+        acacia_render2d::engine::camera_2d_viewport_raw(&world.get_component::<Camera2D>(entity).unwrap()),
         [0.0, 0.0, 1.0, 1.0]
     );
 }
@@ -62,10 +59,7 @@ fn fitting_ffi_rejects_null_invalid_and_dead_entities() {
     let dead = world.spawn();
     world.despawn(dead);
     world.add_component(entity, Camera2D::default());
-    world.insert_resource(ScreenSize {
-        width: 800,
-        height: 600,
-    });
+    world.insert_resource(ScreenSize::new(800, 600));
     let (statuses, zoom) = enter_world(&mut world, |_| {
         let ffi_entity = FfiEntity::from(entity);
         let invalid = FfiVec2 { x: -1.0, y: 1.0 };

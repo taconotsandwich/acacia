@@ -112,16 +112,18 @@ fn world_ui_pixel_matrix(world: &World, entry: &crate::UICanvasDrawEntry) -> Opt
             .or_else(|| {
                 world
                     .get_resource::<acacia_render::ScreenSize>()
-                    .map(|screen| (screen.width, screen.height))
+                    .map(|screen| (screen.width(), screen.height()))
             })?,
     };
     let mut viewports = HashMap::new();
     acacia_render::collect_camera_viewports(world, &mut viewports);
-    let viewport = view
-        .entity
-        .and_then(|entity| viewports.get(&entity).copied())
-        .unwrap_or_default()
-        .pixel_rect(width.max(1), height.max(1));
+    let viewport = acacia_render::engine::viewport_pixel_rect(
+        view.entity
+            .and_then(|entity| viewports.get(&entity).copied())
+            .unwrap_or_default(),
+        width.max(1),
+        height.max(1),
+    );
     let half_width = viewport.width as f32 * 0.5;
     let half_height = viewport.height as f32 * 0.5;
     let pixels = Mat4::from_cols(

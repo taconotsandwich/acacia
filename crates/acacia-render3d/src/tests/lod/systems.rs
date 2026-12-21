@@ -26,20 +26,11 @@ fn make_mesh_handle_with_bounds(
 ) -> acacia_loader::Handle<acacia_mesh::Mesh> {
     use acacia_core::{Aabb3D, AssetId};
     use acacia_loader::Handle;
-    use acacia_mesh::{Mesh, MeshVertexAttributes};
 
-    let mesh = Mesh {
-        positions: Vec::new(),
-        normals: Vec::new(),
-        uvs: Vec::new(),
-        uv_sets: Vec::new(),
-        colors: Vec::new(),
-        tangents: Vec::new(),
-        indices: Vec::new(),
-        vertex_format: MeshVertexAttributes::Position,
+    let mesh = acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData {
         bounds: Aabb3D::new(glam::Vec3::from_array(min), glam::Vec3::from_array(max)),
-        lods: Vec::new(),
-    };
+        ..Default::default()
+    });
     let handle = Handle::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(mesh);
@@ -50,22 +41,10 @@ fn make_mesh_handle_with_bounds(
 /// no geometry, only the coverage threshold.
 #[cfg(test)]
 fn reference_level(threshold: f32) -> acacia_mesh::LodLevel {
-    use acacia_core::Aabb3D;
-    use acacia_mesh::{LodLevel, Mesh, MeshVertexAttributes};
+    use acacia_mesh::LodLevel;
 
     LodLevel {
-        mesh: Mesh {
-            positions: Vec::new(),
-            normals: Vec::new(),
-            uvs: Vec::new(),
-            uv_sets: Vec::new(),
-            colors: Vec::new(),
-            tangents: Vec::new(),
-            indices: Vec::new(),
-            bounds: Aabb3D::ZERO,
-            vertex_format: MeshVertexAttributes::Position,
-            lods: Vec::new(),
-        },
+        mesh: acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData::default()),
         screen_threshold: threshold,
     }
 }
@@ -76,20 +55,12 @@ fn reference_level(threshold: f32) -> acacia_mesh::LodLevel {
 fn make_unit_mesh_handle_with_thresholds(thresholds: &[f32]) -> acacia_loader::Handle<acacia_mesh::Mesh> {
     use acacia_core::{Aabb3D, AssetId};
     use acacia_loader::Handle;
-    use acacia_mesh::{Mesh, MeshVertexAttributes};
 
-    let mesh = Mesh {
-        positions: Vec::new(),
-        normals: Vec::new(),
-        uvs: Vec::new(),
-        uv_sets: Vec::new(),
-        colors: Vec::new(),
-        tangents: Vec::new(),
-        indices: Vec::new(),
-        vertex_format: MeshVertexAttributes::Position,
+    let mesh = acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData {
         bounds: Aabb3D::new(glam::Vec3::NEG_ONE, glam::Vec3::ONE),
         lods: thresholds.iter().copied().map(reference_level).collect(),
-    };
+        ..Default::default()
+    });
     let handle = Handle::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(mesh);
@@ -342,22 +313,17 @@ fn lod_bridge_populates_lod_meshes_with_deterministic_handles() {
     use acacia_core::{Aabb3D, AssetId};
     use acacia_ecs::{IntoSystem, System, World};
     use acacia_loader::Handle;
-    use acacia_mesh::{Mesh, MeshVertexAttributes};
+    use acacia_mesh::Mesh;
 
     // Base mesh with three reference-only LOD levels, marked loaded.
     let base_id = AssetId::new();
-    let base_mesh = Mesh {
+    let base_mesh = acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData {
         positions: vec![[0.0, 0.0, 0.0]],
-        normals: Vec::new(),
-        uvs: Vec::new(),
-        uv_sets: Vec::new(),
-        colors: Vec::new(),
-        tangents: Vec::new(),
         indices: vec![0],
         bounds: Aabb3D::new(glam::Vec3::NEG_ONE, glam::Vec3::ONE),
-        vertex_format: MeshVertexAttributes::Position,
         lods: vec![reference_level(0.4), reference_level(0.15), reference_level(0.05)],
-    };
+        ..Default::default()
+    });
     let base_handle: Handle<Mesh> = Handle::new(base_id);
     base_handle.set_loading();
     base_handle.set_loaded(base_mesh);
@@ -418,10 +384,9 @@ fn lod_bridge_skips_unloaded_or_lodless_base() {
     // loaded yet, and when a loaded base mesh carries no LOD references.
     use crate::components::MeshFilter;
     use acacia_core::AssetId;
-    use acacia_core::Aabb3D;
     use acacia_ecs::{IntoSystem, System, World};
     use acacia_loader::Handle;
-    use acacia_mesh::{Mesh, MeshVertexAttributes};
+    use acacia_mesh::Mesh;
 
     let mut world = World::new();
     world.register_component::<MeshFilter>("MeshFilter");
@@ -439,18 +404,11 @@ fn lod_bridge_skips_unloaded_or_lodless_base() {
     );
 
     // Entity B: loaded base mesh with NO LOD references.
-    let no_lods = Mesh {
+    let no_lods = acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData {
         positions: vec![[0.0, 0.0, 0.0]],
-        normals: Vec::new(),
-        uvs: Vec::new(),
-        uv_sets: Vec::new(),
-        colors: Vec::new(),
-        tangents: Vec::new(),
         indices: vec![0],
-        bounds: Aabb3D::ZERO,
-        vertex_format: MeshVertexAttributes::Position,
-        lods: Vec::new(),
-    };
+        ..Default::default()
+    });
     let loaded: Handle<Mesh> = Handle::new(AssetId::new());
     loaded.set_loading();
     loaded.set_loaded(no_lods);

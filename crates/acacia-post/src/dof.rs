@@ -104,10 +104,10 @@ impl Default for AcaciaDepthOfFieldFeature {
 /// orthographic, its lens has no aperture or sensor, or `max_blur_radius`
 /// allows no blur.
 pub(crate) fn lens_params(camera: &Camera3D, max_blur_radius: f32) -> Option<DepthOfFieldParamsGpu> {
-    if !camera.effects.contains(CameraEffects::DEPTH_OF_FIELD) {
+    if !camera.effects().contains(CameraEffects::DEPTH_OF_FIELD) {
         return None;
     }
-    let lens = camera.lens;
+    let lens = camera.lens();
     let positive = |value: f32| value.is_finite() && value > 0.0;
     if !positive(lens.aperture) || !positive(lens.sensor_height) || !positive(max_blur_radius) {
         return None;
@@ -165,10 +165,12 @@ pub(crate) fn current_lens_params(world: &World, max_blur_radius: f32) -> Option
     let base = DepthOfFieldConfig { max_blur_radius };
     let settings = crate::zone::in_view(
         world,
-        crate::DepthOfFieldOverride::from_base(camera.effects.contains(CameraEffects::DEPTH_OF_FIELD), base),
+        crate::DepthOfFieldOverride::from_base(camera.effects().contains(CameraEffects::DEPTH_OF_FIELD), base),
     )
     .applied_to(base)?;
-    camera.effects.set(CameraEffects::DEPTH_OF_FIELD, true);
+    let mut effects = camera.effects();
+    effects.set(CameraEffects::DEPTH_OF_FIELD, true);
+    camera.set_effects(effects);
     lens_params(&camera, settings.max_blur_radius)
 }
 

@@ -80,10 +80,7 @@ pub(crate) fn composed_mixed_app(
     app.add_plugin(LitPlugin);
     app.add_plugin(PbrPlugin);
     app.add_plugin(acacia_line::LinePlugin);
-    app.add_resource(ScreenSize {
-        width: SIZE,
-        height: SIZE,
-    });
+    app.add_resource(ScreenSize::new(SIZE, SIZE));
     #[cfg(feature = "acacia-lighting2d")]
     {
         app.add_resource(PixelsPerUnit(1.0));

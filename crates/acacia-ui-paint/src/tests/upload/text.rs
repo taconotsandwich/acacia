@@ -184,7 +184,7 @@ fn world_label_baselines_follow_each_outputs_projection_and_viewport() {
     world.register_component::<acacia_ecs::WorldTransform2D>("WorldTransform2D");
     let entity = world.spawn();
     world.add_component(entity, acacia_ecs::WorldTransform2D::identity());
-    world.insert_resource(ScreenSize { width: 64, height: 64 });
+    world.insert_resource(ScreenSize::new(64, 64));
     let mut providers = acacia_render::CameraViewportProviders::new();
     providers.register_viewport_provider(|world, viewports| {
         let camera = world.resource::<CurrentRenderView>().entity.unwrap();

@@ -317,7 +317,9 @@ impl AcaciaRenderFeature for AcaciaUIWorldSpaceFeature {
                             let camera = current_view
                                 .entity
                                 .and_then(|entity| viewports.get(&entity).copied())
-                                .map(|viewport| viewport.pixel_rect(output_width, output_height))
+                                .map(|viewport| {
+                                    acacia_render::engine::viewport_pixel_rect(viewport, output_width, output_height)
+                                })
                                 .unwrap_or(CameraViewportPixels {
                                     x: native.0,
                                     y: native.1,
@@ -366,7 +368,9 @@ impl AcaciaRenderFeature for AcaciaUIWorldSpaceFeature {
                             let camera = current_view
                                 .entity
                                 .and_then(|entity| viewports.get(&entity).copied())
-                                .map(|viewport| viewport.pixel_rect(output_width, output_height))
+                                .map(|viewport| {
+                                    acacia_render::engine::viewport_pixel_rect(viewport, output_width, output_height)
+                                })
                                 .unwrap_or(CameraViewportPixels {
                                     x: native.0,
                                     y: native.1,

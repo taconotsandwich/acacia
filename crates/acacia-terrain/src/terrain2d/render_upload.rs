@@ -170,7 +170,7 @@ fn upload_shape(
             let handle = cache
                 .sprites
                 .values()
-                .filter_map(|sprite| sprite.normal_map.as_ref())
+                .filter_map(|sprite| acacia_render2d::engine::sprite_normal_map(sprite))
                 .find(|handle| handle.id() == id)
                 .cloned()
                 .unwrap_or_else(|| Handle::new(id));
@@ -274,14 +274,24 @@ fn atlas_texture(
     let atlas = cache
         .sprites
         .values()
-        .find(|sprite| sprite.atlas.id() == id)
-        .and_then(|sprite| canonical(server, &sprite.atlas).get())
+        .find(|sprite| sprite.atlas().id() == id)
+        .and_then(|sprite| canonical(server, sprite.atlas()).get())
         .or_else(|| canonical(server, &Handle::<TextureAtlas>::new(id)).get());
     let Some(atlas) = atlas else {
         return (None, false);
     };
-    let handle = atlas
-        .gpu_texture
-        .or_else(|| image_handle_texture(gpu, textures, resources, server, atlas.texture.as_ref()?, false));
-    (handle, atlas.alpha_mode == SpriteAlphaEncoding::Premultiplied)
+    let handle = acacia_render2d::engine::atlas_gpu_texture(&atlas).or_else(|| {
+        image_handle_texture(
+            gpu,
+            textures,
+            resources,
+            server,
+            acacia_render2d::engine::atlas_texture(&atlas)?,
+            false,
+        )
+    });
+    (
+        handle,
+        acacia_render2d::engine::atlas_alpha_mode(&atlas) == SpriteAlphaEncoding::Premultiplied,
+    )
 }

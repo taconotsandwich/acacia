@@ -25,10 +25,7 @@ fn no_op_without_camera() {
     let mut world = World::new();
     world.insert_resource(LightViewport2D::default());
     world.insert_resource(LightActive2D);
-    world.insert_resource(ScreenSize {
-        width: 800,
-        height: 600,
-    });
+    world.insert_resource(ScreenSize::new(800, 600));
     world.insert_resource(PixelsPerUnit(100.0));
     // No Camera2D entity spawned.
     run_system(&mut world);
@@ -45,10 +42,7 @@ fn writes_viewport_for_active_camera() {
     world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.insert_resource(LightViewport2D::default());
     world.insert_resource(LightActive2D);
-    world.insert_resource(ScreenSize {
-        width: 800,
-        height: 600,
-    });
+    world.insert_resource(ScreenSize::new(800, 600));
     world.insert_resource(PixelsPerUnit(100.0));
 
     // Camera at (0, 0), zoom=1, ppu=100, 800x600 screen.
@@ -93,10 +87,7 @@ fn cam_uniform_matches_cam_position() {
     world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.insert_resource(LightViewport2D::default());
     world.insert_resource(LightActive2D);
-    world.insert_resource(ScreenSize {
-        width: 800,
-        height: 600,
-    });
+    world.insert_resource(ScreenSize::new(800, 600));
     world.insert_resource(PixelsPerUnit(100.0));
 
     let entity = world.spawn();
@@ -125,10 +116,7 @@ fn lighting_reconstructs_world_positions_over_the_target_or_the_cameras_viewport
     world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.insert_resource(LightViewport2D::default());
     world.insert_resource(LightActive2D);
-    let screen = ScreenSize {
-        width: 800,
-        height: 640,
-    };
+    let screen = ScreenSize::new(800, 640);
     world.insert_resource(screen);
     world.insert_resource(PixelsPerUnit(100.0));
     let camera = Camera2D {
@@ -180,10 +168,7 @@ fn a_camera_with_a_target_texture_lights_the_targets_extent() {
     world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.insert_resource(LightViewport2D::default());
     world.insert_resource(LightActive2D);
-    world.insert_resource(ScreenSize {
-        width: 800,
-        height: 600,
-    });
+    world.insert_resource(ScreenSize::new(800, 600));
     world.insert_resource(PixelsPerUnit(100.0));
     let mut targets = RenderTextureRegistry::new();
     let target = targets
@@ -231,10 +216,7 @@ fn follows_the_exclusive_camera() {
     world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.insert_resource(LightViewport2D::default());
     world.insert_resource(LightActive2D);
-    world.insert_resource(ScreenSize {
-        width: 800,
-        height: 600,
-    });
+    world.insert_resource(ScreenSize::new(800, 600));
     world.insert_resource(PixelsPerUnit(100.0));
     let mut spawn = |priority, x| {
         let entity = world.spawn();
@@ -273,7 +255,7 @@ fn output_preparation_uses_the_camera_being_rendered() {
     world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.insert_resource(LightActive2D);
     world.insert_resource(LightViewport2D::default());
-    world.insert_resource(ScreenSize { width: 64, height: 64 });
+    world.insert_resource(ScreenSize::new(64, 64));
     world.insert_resource(PixelsPerUnit(1.0));
     let mut spawn = |priority, x| {
         let entity = world.spawn();

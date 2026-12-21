@@ -9,13 +9,7 @@ fn camera_jobs_carry_their_zone_position_and_layers() {
     world.register_component::<WorldTransform3D>("WorldTransform3D");
     let position = glam::Vec3::new(3.0, -4.0, 5.0);
     let entity = world.spawn();
-    world.add_component(
-        entity,
-        Camera3D {
-            zone_layers: 0b1010,
-            ..Default::default()
-        },
-    );
+    world.add_component(entity, Camera3D::default().with_zone_layers(0b1010));
     world.add_component(
         entity,
         WorldTransform3D {
@@ -93,14 +87,12 @@ fn camera_jobs_use_zone_anchor_and_fallback_when_anchor_is_inactive_or_missing_t
     let camera = world.spawn();
     world.add_component(
         camera,
-        Camera3D {
-            zone_anchor: Some(anchor),
-            exposure: acacia_render3d::ExposureSettings {
+        Camera3D::default()
+            .with_zone_anchor(Some(anchor))
+            .with_exposure(acacia_render3d::ExposureSettings {
                 ev100: 15.0,
                 ..Default::default()
-            },
-            ..Default::default()
-        },
+            }),
     );
     world.add_component(
         camera,

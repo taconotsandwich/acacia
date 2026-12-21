@@ -121,7 +121,7 @@ pub fn cloth_mesh_output_upload_system(
                 (transient.positions(), true)
             }
         };
-        let buffer = match mesh.and_then(|filter| filter.mesh.get()) {
+        let buffer = match mesh.and_then(|filter| filter.mesh().get()) {
             Some(mesh) => {
                 store.prepare_position_stream(entity, mesh, positions, changed, &gpu, &mut buffers, &mut uploads)
             }

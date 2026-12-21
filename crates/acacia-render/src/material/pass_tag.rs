@@ -54,11 +54,6 @@ impl MaterialPassTag {
         &self.0
     }
 
-    #[doc(hidden)]
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
-
     /// Whether the tag is one of [`MaterialPassTag::BUILT_IN`].
     pub fn is_built_in(&self) -> bool {
         Self::BUILT_IN.contains(self)

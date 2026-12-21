@@ -94,12 +94,12 @@ fn deferred_add_write_remove_and_readd_have_immediate_script_visibility() {
         scope.with_mut(flush_core_commands);
         scope.with_mut(|world| {
             let renderer = world.get_component::<SpriteRenderer>(e).unwrap();
-            assert_eq!(renderer.sprite.id(), second);
-            assert_eq!(renderer.color, acacia_core::Color::new(1.0, 0.0, 0.0, 0.25));
+            assert_eq!(renderer.sprite().id(), second);
+            assert_eq!(renderer.color(), acacia_core::Color::new(1.0, 0.0, 0.0, 0.25));
             assert!(!renderer.flip_x());
             assert!(!renderer.flip_y());
             assert!(renderer.is_visible());
-            assert_eq!(renderer.order_in_layer, 0);
+            assert_eq!(renderer.order_in_layer(), 0);
         });
     })
     .expect("no world is bound");

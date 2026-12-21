@@ -8,15 +8,12 @@ use acacia_ecs::World;
 use acacia_render3d::ProjectionType;
 
 fn make_camera() -> Camera3D {
-    Camera3D {
-        projection_type: ProjectionType::Perspective {
-            fov_y: std::f32::consts::FRAC_PI_2,
-            aspect: 1.0,
-            near: 0.1,
-            far: 100.0,
-        },
-        ..Default::default()
-    }
+    Camera3D::default().with_projection_type(ProjectionType::Perspective {
+        fov_y: std::f32::consts::FRAC_PI_2,
+        aspect: 1.0,
+        near: 0.1,
+        far: 100.0,
+    })
 }
 
 fn setup() -> World {
@@ -32,23 +29,11 @@ fn excludes_disabled_camera() {
     let mut world = setup();
 
     let enabled = world.spawn();
-    world.add_component(
-        enabled,
-        Camera3D {
-            priority: 1,
-            ..make_camera()
-        },
-    );
+    world.add_component(enabled, make_camera().with_priority(1));
     world.add_component(enabled, WorldTransform3D::identity());
 
     let disabled = world.spawn();
-    world.add_component(
-        disabled,
-        Camera3D {
-            priority: 2,
-            ..make_camera()
-        },
-    );
+    world.add_component(disabled, make_camera().with_priority(2));
     world.add_component(disabled, WorldTransform3D::identity());
     world.set_component_enabled::<Camera3D>(disabled, false);
 
@@ -73,11 +58,9 @@ fn excludes_overlay_without_stack_resource() {
     let overlay = world.spawn();
     world.add_component(
         overlay,
-        Camera3D {
-            priority: 100,
-            render_type: CameraRenderType::Overlay,
-            ..make_camera()
-        },
+        make_camera()
+            .with_priority(100)
+            .with_render_type(CameraRenderType::Overlay),
     );
     world.add_component(overlay, WorldTransform3D::identity());
 
@@ -91,23 +74,15 @@ fn excludes_disabled_overlay_in_stack() {
     let mut world = setup();
 
     let base = world.spawn();
-    world.add_component(
-        base,
-        Camera3D {
-            priority: 5,
-            ..make_camera()
-        },
-    );
+    world.add_component(base, make_camera().with_priority(5));
     world.add_component(base, WorldTransform3D::identity());
 
     let overlay = world.spawn();
     world.add_component(
         overlay,
-        Camera3D {
-            priority: 100,
-            render_type: CameraRenderType::Overlay,
-            ..make_camera()
-        },
+        make_camera()
+            .with_priority(100)
+            .with_render_type(CameraRenderType::Overlay),
     );
     world.add_component(overlay, WorldTransform3D::identity());
 
@@ -127,23 +102,15 @@ fn renders_only_the_exclusive_camera() {
     let mut world = setup();
 
     let named = world.spawn();
-    world.add_component(
-        named,
-        Camera3D {
-            priority: 1,
-            ..make_camera()
-        },
-    );
+    world.add_component(named, make_camera().with_priority(1));
     world.add_component(named, WorldTransform3D::identity());
 
     let authored = world.spawn();
     world.add_component(
         authored,
-        Camera3D {
-            priority: 5,
-            clear_mode: CameraClearMode::DontClear,
-            ..make_camera()
-        },
+        make_camera()
+            .with_priority(5)
+            .with_clear_mode(CameraClearMode::DontClear),
     );
     world.add_component(authored, WorldTransform3D::identity());
     world.insert_resource(ExclusiveCamera3D(named));
@@ -170,11 +137,7 @@ fn camera3d_cameras_carry_each_overlay_at_its_base_priority() {
         let entity = world.spawn();
         world.add_component(
             entity,
-            Camera3D {
-                priority,
-                render_type,
-                ..make_camera()
-            },
+            make_camera().with_priority(priority).with_render_type(render_type),
         );
         world.add_component(entity, WorldTransform3D::identity());
         entity
@@ -206,8 +169,10 @@ fn physical_camera_job_exposes_for_the_measured_frame() {
     world.insert_resource(time);
 
     let mut camera = make_camera();
-    camera.exposure.mode = Some(acacia_render::camera::ExposureMode::Physical);
-    camera.shutter_time = 1.0 / 50.0;
+    let mut exposure = camera.exposure();
+    exposure.mode = Some(acacia_render::camera::ExposureMode::Physical);
+    camera.set_exposure(exposure);
+    camera.set_shutter_time(1.0 / 50.0);
     let entity = world.spawn();
     world.add_component(entity, camera.clone());
     world.add_component(entity, WorldTransform3D::identity());
@@ -216,8 +181,8 @@ fn physical_camera_job_exposes_for_the_measured_frame() {
     assert_eq!(jobs.len(), 1);
     let exposure = jobs[0].settings.pre_exposure;
     let at = |frame_interval| {
-        let ev100 = camera.physical_ev100(frame_interval).unwrap();
-        camera.exposure.exposure_multiplier_at(ev100)
+        let ev100 = acacia_render3d::engine::camera_3d_physical_ev100(&camera, frame_interval).unwrap();
+        camera.exposure().exposure_multiplier_at(ev100)
     };
     assert_eq!(exposure, at(Some(1.0 / 60.0)));
     assert_ne!(exposure, at(None));
@@ -234,17 +199,17 @@ fn camera_jobs_expose_at_the_adapted_ev100() {
         ..Default::default()
     });
     let camera = make_camera();
-    assert_eq!(camera.exposure.mode, None);
+    assert_eq!(camera.exposure().mode, None);
     let entity = world.spawn();
     world.add_component(entity, camera.clone());
     world.add_component(entity, WorldTransform3D::identity());
-    let authored = camera.exposure.exposure_multiplier_at(camera.exposure.ev100);
+    let authored = camera.exposure().exposure_multiplier_at(camera.exposure().ev100);
     assert_eq!(camera_render_jobs(&world)[0].settings.pre_exposure, authored);
 
     let mut automatic = acacia_render3d::AutomaticExposure::default();
     automatic.set(entity, 6.0);
     world.insert_resource(automatic);
-    let adapted = camera.exposure.exposure_multiplier_at(6.0);
+    let adapted = camera.exposure().exposure_multiplier_at(6.0);
     assert_ne!(adapted, authored);
     assert_eq!(camera_render_jobs(&world)[0].settings.pre_exposure, adapted);
     assert_eq!(active_camera_settings(&world).pre_exposure, adapted);
@@ -256,16 +221,13 @@ fn camera_outputs_keep_their_own_environment_masks() {
     let mut world = setup();
     let entity = world.spawn();
     for bits in 0..=EnvironmentEffects::ALL.bits() {
-        let camera = Camera3D {
-            environment_effects: EnvironmentEffects::from_bits(bits).unwrap(),
-            ..make_camera()
-        };
+        let camera = make_camera().with_environment_effects(EnvironmentEffects::from_bits(bits).unwrap());
         let settings = camera_settings(&world, entity, &camera);
         let output = settings.render_output(None, false, None);
-        assert_eq!(output.environment_effects(), camera.environment_effects);
+        assert_eq!(output.environment_effects(), camera.environment_effects());
         assert_eq!(output.draws_sky(), bits & EnvironmentEffects::SKY.bits() != 0);
         let overlay = overlay_camera_settings(&world, entity, &camera).render_output(None, false, None);
-        assert_eq!(overlay.environment_effects(), camera.environment_effects);
+        assert_eq!(overlay.environment_effects(), camera.environment_effects());
         assert!(!overlay.draws_sky());
     }
 }

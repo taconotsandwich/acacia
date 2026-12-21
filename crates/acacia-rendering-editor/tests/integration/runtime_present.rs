@@ -131,10 +131,7 @@ mod screen {
             },
             "the first frame sees the screen the present target set"
         );
-        assert_eq!(
-            screen_size(&backend),
-            acacia_render::ScreenSize { width: 64, height: 48 }
-        );
+        assert_eq!(screen_size(&backend), acacia_render::ScreenSize::new(64, 48));
         assert!(!step_and_see(&mut backend).resized);
 
         let (_resized_ring, resized) = present_target(temp.path(), 2, 96, 64, 2.0);
@@ -149,10 +146,7 @@ mod screen {
             },
             "a new present target reaches the game as a resize"
         );
-        assert_eq!(
-            screen_size(&backend),
-            acacia_render::ScreenSize { width: 96, height: 64 }
-        );
+        assert_eq!(screen_size(&backend), acacia_render::ScreenSize::new(96, 64));
         assert!(!step_and_see(&mut backend).resized);
         backend.exit().unwrap();
     }

@@ -36,7 +36,7 @@ pub fn project_settings_metadata() -> Vec<ProjectSettingsMetadata> {
         },
         #[cfg(feature = "editor-package-acacia-rendering")]
         ProjectSettingsMetadata {
-            type_name: Some(acacia_render::SortLayerSettings::ASSET_TYPE),
+            type_name: Some(acacia_render::engine::SORT_LAYER_SETTINGS_ASSET_TYPE),
             ..ProjectSettingsMetadata::provider::<acacia_render::SortLayerSettings>()
         },
         ProjectSettingsMetadata::provider::<acacia_app::RenderLayerSettings>(),

@@ -85,7 +85,7 @@ pub(crate) fn start_player(
                     window.clone()
                 };
                 app.world.resource_mut::<Windows>().sync_primary_state(&primary);
-                app.world.insert_resource(ScreenSize { width, height });
+                app.world.insert_resource(ScreenSize::new(width, height));
                 let target = {
                     let gpu = app.world.resource::<GpuDevice>().clone();
                     let textures = app.world.resource_mut::<TextureStore>();

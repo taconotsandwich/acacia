@@ -77,10 +77,7 @@ fn nested_layer_world() -> World {
     world.insert_resource(UIOverlayDrawList {
         entries: vec![canvas(6)],
     });
-    world.insert_resource(ScreenSize {
-        width: TARGET,
-        height: TARGET,
-    });
+    world.insert_resource(ScreenSize::new(TARGET, TARGET));
     world
 }
 
@@ -129,10 +126,7 @@ fn filtered_layer_world(chain: Vec<UIEffect>) -> World {
     world.insert_resource(UIOverlayDrawList {
         entries: vec![canvas(4)],
     });
-    world.insert_resource(ScreenSize {
-        width: TARGET,
-        height: TARGET,
-    });
+    world.insert_resource(ScreenSize::new(TARGET, TARGET));
     world
 }
 
@@ -228,10 +222,7 @@ fn a_canvas_with_no_isolated_layers_builds_the_pass_it_always_did() {
     world.insert_resource(UIOverlayDrawList {
         entries: vec![canvas(3)],
     });
-    world.insert_resource(ScreenSize {
-        width: TARGET,
-        height: TARGET,
-    });
+    world.insert_resource(ScreenSize::new(TARGET, TARGET));
 
     let mut graph = graph_with_target();
     AcaciaUIOverlayFeature.build(&mut graph, &world);

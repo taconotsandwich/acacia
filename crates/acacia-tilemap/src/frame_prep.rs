@@ -361,7 +361,7 @@ fn prepare_tilemap_with_prepared_tables(
         tile_world_size: tile_world_size.into(),
         range_origin: [range.min_x, range.min_y],
         range_size: [range.width(), range.height()],
-        atlas_size_px: [atlas.width.max(1) as f32, atlas.height.max(1) as f32],
+        atlas_size_px: [atlas.width().max(1) as f32, atlas.height().max(1) as f32],
         tile_uv_count: tileset.tiles.len() as u32,
         projection_kind: tilemap.projection() as u32,
         grid_width: tilemap.cell_bounds().size().x as u32,
@@ -382,7 +382,7 @@ fn prepare_tilemap_with_prepared_tables(
         tile_geom,
         upload_keys,
         atlas_asset: tileset.atlas.id(),
-        atlas_texture: atlas.gpu_texture,
+        atlas_texture: acacia_render2d::engine::atlas_gpu_texture(atlas),
         atlas_index,
         tileset: tilemap.tileset().clone(),
     })
@@ -397,8 +397,8 @@ fn prepare_tilemap_with_prepared_tables(
 /// tile id at this point would render as empty regardless (`tile_uv_count
 /// == 0` short-circuits the shader's lookup).
 pub fn build_tile_uv_table(tileset: &Tileset2D, atlas: &TextureAtlas) -> Vec<[f32; 4]> {
-    let inv_w = 1.0 / atlas.width.max(1) as f32;
-    let inv_h = 1.0 / atlas.height.max(1) as f32;
+    let inv_w = 1.0 / atlas.width().max(1) as f32;
+    let inv_h = 1.0 / atlas.height().max(1) as f32;
     if tileset.tiles.is_empty() {
         return vec![[0.0; 4]];
     }

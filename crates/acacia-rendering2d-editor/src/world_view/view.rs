@@ -21,10 +21,7 @@ struct Editor2dView {
 }
 
 fn screen(size: [u32; 2]) -> ScreenSize {
-    ScreenSize {
-        width: size[0],
-        height: size[1],
-    }
+    ScreenSize::new(size[0], size[1])
 }
 
 fn pixels_per_unit(world: &World) -> PixelsPerUnit {
@@ -77,7 +74,7 @@ impl Editor2dView {
             return;
         }
         if let Some((_, camera, position)) = self.active_runtime_camera(world) {
-            let zoom = camera.zoom.abs().max(f32::EPSILON);
+            let zoom = camera.zoom().abs().max(f32::EPSILON);
             self.position = position;
             self.world_height = Some(size[1].max(1) as f32 / (Self::scale(world) * zoom));
         } else {
@@ -106,9 +103,9 @@ impl WorldView2d for Editor2dView {
         let background = self.runtime_background(world).unwrap_or(self.clear_color);
         world.set_component_enabled::<Camera2D>(self.camera, true);
         if let Some(camera) = world.get_component_mut::<Camera2D>(self.camera) {
-            camera.priority = 10_000;
-            camera.zoom = zoom;
-            camera.background_color = background;
+            camera.set_priority(10_000);
+            camera.set_zoom(zoom);
+            camera.set_background_color(background);
         }
         if let Some(transform) = world.get_component_mut::<WorldTransform2D>(self.camera) {
             transform.position = self.position;
@@ -203,7 +200,7 @@ impl WorldView2d for Editor2dView {
 
     fn runtime_background(&self, world: &World) -> Option<[f32; 4]> {
         self.active_runtime_camera(world)
-            .map(|(_, camera, _)| camera.background_color)
+            .map(|(_, camera, _)| camera.background_color())
     }
 
     fn tone_mapped(&self, world: &World) -> bool {
@@ -214,7 +211,10 @@ impl WorldView2d for Editor2dView {
         let (_, camera, position) = self.active_runtime_camera(world)?;
         Some(format!(
             "Camera2D | pos ({:.2}, {:.2}) | priority {} | zoom {:.2} | output {output}",
-            position.x, position.y, camera.priority, camera.zoom
+            position.x,
+            position.y,
+            camera.priority(),
+            camera.zoom()
         ))
     }
 
@@ -291,11 +291,9 @@ fn create(app: &mut acacia_app::App, clear_color: [f32; 4]) -> Box<dyn WorldView
     let camera = app.world.spawn();
     app.world.add_component(
         camera,
-        Camera2D {
-            priority: 10_000,
-            background_color: clear_color,
-            ..Default::default()
-        },
+        Camera2D::default()
+            .with_priority(10_000)
+            .with_background_color(clear_color),
     );
     app.world.add_component(camera, WorldTransform2D::identity());
     app.world.set_component_enabled::<Camera2D>(camera, false);

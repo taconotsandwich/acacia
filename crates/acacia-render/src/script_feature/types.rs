@@ -520,11 +520,3 @@ pub enum ScriptPassError {
     #[error("render graph rejected declared pass: {detail}")]
     RenderGraph { detail: String },
 }
-
-impl From<crate::RenderGraphError> for ScriptPassError {
-    fn from(error: crate::RenderGraphError) -> Self {
-        Self::RenderGraph {
-            detail: error.to_string(),
-        }
-    }
-}

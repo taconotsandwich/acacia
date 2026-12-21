@@ -9,9 +9,9 @@ pub fn prepare_camera_uniforms(world: &mut acacia_ecs::World) {
     world.query_each::<(Entity, &Camera3D, &WorldTransform3D), Active, ()>(|(entity, camera, _)| {
         // The last of the cameras that share the highest priority wins.
         if ExclusiveCamera3D::admits(exclusive.as_ref(), entity)
-            && chosen.is_none_or(|(priority, _)| camera.priority >= priority)
+            && chosen.is_none_or(|(priority, _)| camera.priority() >= priority)
         {
-            chosen = Some((camera.priority, entity));
+            chosen = Some((camera.priority(), entity));
         }
     });
     let Some((_, entity)) = chosen else {
@@ -162,7 +162,7 @@ pub fn collect_draw_lists(
             continue;
         }
         let visible = visibility.test(entity.index());
-        if !visible && !renderer.casts_shadows {
+        if !visible && !renderer.casts_shadows() {
             continue;
         }
         let lod_level = resolved_entity_lod(lod_index, &table, entity);
@@ -189,7 +189,7 @@ pub fn collect_draw_lists(
         skinned_gpu_store.begin_frame();
         for (entity, transform, mesh_filter, renderer, skinned_renderer, crossfade) in skinned_renderables.iter() {
             let visible = visibility.test(entity.index());
-            if !visible && !renderer.casts_shadows {
+            if !visible && !renderer.casts_shadows() {
                 continue;
             }
             collect_skinned_entity(
@@ -216,7 +216,7 @@ pub fn collect_draw_lists(
         let camera = cameras
             .iter()
             .filter(|(entity, _, _)| ExclusiveCamera3D::admits(exclusive.as_deref(), *entity))
-            .max_by_key(|(_, camera, _)| camera.priority);
+            .max_by_key(|(_, camera, _)| camera.priority());
         let frustum = camera.as_ref().map(|(_, camera, transform)| camera.frustum(transform));
         let shadow_owners = owners.iter().map(|(entity, _)| entity).collect();
         let owners = owners
@@ -224,7 +224,7 @@ pub fn collect_draw_lists(
             .filter_map(|(entity, layers)| {
                 camera
                     .as_ref()
-                    .is_none_or(|(_, camera, _)| layers.copied().unwrap_or_default().intersects(camera.culling_mask))
+                    .is_none_or(|(_, camera, _)| layers.copied().unwrap_or_default().intersects(camera.culling_mask()))
                     .then_some(entity)
             })
             .collect();

@@ -34,13 +34,11 @@ fn create(app: &mut acacia_app::App, camera: Entity, pose: ViewPose, clear_color
     app.world.register_component::<Camera3D>("Camera3D");
     app.world.add_component(
         camera,
-        Camera3D {
-            clear_mode: CameraClearMode::SolidColor,
-            clear_color,
+        Camera3D::default()
+            .with_clear_mode(CameraClearMode::SolidColor)
+            .with_clear_color(clear_color)
             // Outrank any camera authored in the world so the editor view wins.
-            priority: 1000,
-            ..Camera3D::default()
-        },
+            .with_priority(1000),
     );
     let overlays = EditorOverlays3D {
         grid: grid::spawn_editor_grid(app),
@@ -98,7 +96,7 @@ impl WorldView3d for Editor3dView {
     fn aim(&self, world: &mut World, pose: ViewPose) {
         let (transform, projection) = camera::camera_of(pose);
         if let Some(camera) = world.get_component_mut::<Camera3D>(self.camera) {
-            camera.projection_type = projection;
+            camera.set_projection_type(projection);
         }
         if let Some(global) = world.get_component_mut::<WorldTransform3D>(self.camera) {
             *global = transform;
@@ -111,7 +109,7 @@ impl WorldView3d for Editor3dView {
     }
 
     fn fov_y(&self, world: &World) -> Option<f32> {
-        match world.get_component::<Camera3D>(self.camera)?.projection_type {
+        match world.get_component::<Camera3D>(self.camera)?.projection_type() {
             ProjectionType::Perspective { fov_y, .. } => Some(fov_y),
             _ => None,
         }
@@ -124,9 +122,9 @@ impl WorldView3d for Editor3dView {
         world.insert_resource(ExclusiveCamera3D(self.camera));
         world.set_component_enabled::<Camera3D>(self.camera, !frame.direct);
         if let Some(camera) = world.get_component_mut::<Camera3D>(self.camera) {
-            camera.clear_mode = clear_mode;
-            camera.clear_color = frame.clear_color;
-            camera.exposure = editor_exposure(frame);
+            camera.set_clear_mode(clear_mode);
+            camera.set_clear_color(frame.clear_color);
+            camera.set_exposure(editor_exposure(frame));
         }
         self.show_overlays(world, !frame.view_2d_active);
     }
@@ -143,7 +141,7 @@ impl WorldView3d for Editor3dView {
 
     fn mesh_bounds(&self, world: &World, entity: Entity) -> Option<(Vec3, Vec3)> {
         let filter = world.get_component::<MeshFilter>(entity)?;
-        let mesh = filter.mesh.get()?;
+        let mesh = filter.mesh().get()?;
         let bounds = mesh.bounds();
         Some((bounds.min, bounds.max))
     }
@@ -151,7 +149,7 @@ impl WorldView3d for Editor3dView {
     fn mesh_triangles(&self, world: &World, entity: Entity) -> Vec<[Vec3; 3]> {
         let Some(mesh) = world
             .get_component::<MeshFilter>(entity)
-            .and_then(|filter| filter.mesh.get())
+            .and_then(|filter| filter.mesh().get())
         else {
             return Vec::new();
         };
@@ -225,8 +223,8 @@ impl WorldView3d for Editor3dView {
     fn mesh_lod_ids(&self, world: &World, meshes: &HashSet<AssetId>) -> HashSet<AssetId> {
         let mut lods = HashSet::new();
         world.for_each_instance::<MeshFilter>(IncludeInactive, |_, filter| {
-            if meshes.contains(&filter.mesh.id()) {
-                lods.extend(filter.lod_meshes.iter().map(|handle| handle.id()));
+            if meshes.contains(&filter.mesh().id()) {
+                lods.extend(filter.lod_meshes().iter().map(|handle| handle.id()));
             }
         });
         lods

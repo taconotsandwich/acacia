@@ -52,7 +52,7 @@ impl<'a> AcaciaRenderPipelineFrame<'a> {
                 let (width, height) = resolve_output_target(world, frame.frame_target, camera.output.target_texture)
                     .map(|(_, width, height)| (width, height))
                     .unwrap_or((frame.frame_target.width, frame.frame_target.height));
-                let viewport = camera.output.viewport.pixel_rect(width.max(1), height.max(1));
+                let viewport = crate::engine::viewport_pixel_rect(camera.output.viewport, width.max(1), height.max(1));
                 let (render_width, render_height) =
                     output_target_settings(frame.target_settings, camera.output.capture)
                         .scaled_extent(viewport.width, viewport.height);
