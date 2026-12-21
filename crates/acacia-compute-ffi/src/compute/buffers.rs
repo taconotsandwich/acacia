@@ -1,6 +1,6 @@
 use acacia_ecs::World;
 use acacia_ffi_abi::{ArgError, Out, copy_truncating, out_slice, slice};
-use acacia_gpu::compute_buffer::{ComputeBufferEntry, ComputeBufferRegistry, ComputeBufferType};
+use acacia_gpu::compute_buffer::{ComputeBufferEntry, ComputeBufferRegistry};
 use acacia_gpu::readback::{GpuReadbackRequest, ReadbackRegistry};
 use acacia_rendering_ffi::gpu_resources::{GpuResourcesMask, RemovedGpuResources};
 use acacia_rhi::Handle;
@@ -47,7 +47,7 @@ pub extern "C" fn acacia_compute_buffer_create(
             set_last_error("count and stride must be positive");
             return StatusCode::InvalidArgument;
         }
-        let bt = match ComputeBufferType::from_u8(buffer_type as u8) {
+        let bt = match acacia_gpu::engine::compute_buffer_type_from_u8(buffer_type as u8) {
             Some(t) => t,
             None => {
                 set_last_error("invalid buffer type");

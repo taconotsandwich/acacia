@@ -14,6 +14,7 @@ mod baked_indirect;
 pub mod decal_feature;
 pub mod diffusion_profile;
 pub mod draw;
+pub mod engine;
 pub mod features;
 pub mod gpu_init;
 pub mod light_buffer;

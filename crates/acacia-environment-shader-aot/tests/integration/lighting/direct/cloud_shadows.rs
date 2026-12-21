@@ -92,14 +92,12 @@ fn qualify(gpu: &GpuDevice) {
                 ..Default::default()
             },
         );
-        let field = VolumetricClouds {
-            coverage: 1.0,
-            extinction: 0.1,
-            casts_shadows: false,
-            wind: glam::Vec2::ZERO,
-            ..Default::default()
-        };
-        field.validate().unwrap();
+        let field = VolumetricClouds::default()
+            .with_coverage(1.0)
+            .with_extinction(0.1)
+            .with_casts_shadows(false)
+            .with_wind(glam::Vec2::ZERO);
+        acacia_environment::engine::validate_volumetric_clouds(&field).unwrap();
         let field = scene.spawn(field, WorldTransform3D::default());
         // Settle the initial cloud capture before comparing a fixed field.
         let _ = scene.render();
@@ -113,7 +111,7 @@ fn qualify(gpu: &GpuDevice) {
             .world_mut()
             .get_component_mut::<VolumetricClouds>(field)
             .unwrap()
-            .casts_shadows = true;
+            .set_casts_shadows(true);
         let shadowed = scene.render();
         scene
             .world_mut()
@@ -125,7 +123,7 @@ fn qualify(gpu: &GpuDevice) {
             .world_mut()
             .get_component_mut::<VolumetricClouds>(field)
             .unwrap()
-            .casts_shadows = false;
+            .set_casts_shadows(false);
         let recovered = scene.render();
         scene
             .world_mut()
@@ -216,7 +214,7 @@ fn qualify(gpu: &GpuDevice) {
             .world_mut()
             .get_component_mut::<VolumetricClouds>(field)
             .unwrap()
-            .casts_shadows = true;
+            .set_casts_shadows(true);
         let shaders = scene
             .world_mut()
             .remove_resource::<acacia_shader::ShaderVariantCache>()

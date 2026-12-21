@@ -33,7 +33,7 @@ fn adapter_submits_every_navigation_primitive() {
     append_navigation_debug(&debug, &ViewportPalette::from_theme(), &mut gizmos);
 
     let mut frame = GizmoRenderFrame::default();
-    gizmos.collect_into(&Default::default(), &mut frame.batch_3d);
+    acacia_gizmos::engine::collect_gizmos_3d(&gizmos, &Default::default(), &mut frame.batch_3d);
     assert_eq!(frame.batch_3d.triangles.len(), 1);
     assert_eq!(frame.batch_3d.segments.len(), 24);
     assert_eq!(frame.batch_3d.triangles[0].p0[1], SURFACE_LIFT);
@@ -62,7 +62,7 @@ fn zero_sized_markers_and_degenerate_arcs_emit_nothing() {
     append_navigation_debug(&debug, &ViewportPalette::from_theme(), &mut gizmos);
 
     let mut frame = GizmoRenderFrame::default();
-    gizmos.collect_into(&Default::default(), &mut frame.batch_3d);
+    acacia_gizmos::engine::collect_gizmos_3d(&gizmos, &Default::default(), &mut frame.batch_3d);
     assert!(frame.batch_3d.is_empty());
 }
 
@@ -88,7 +88,7 @@ fn semantic_navigation_lines_take_palette_colors_and_others_keep_theirs() {
     let mut gizmos = Gizmos3D::new();
     append_navigation_debug(&debug, &palette, &mut gizmos);
     let mut frame = GizmoRenderFrame::default();
-    gizmos.collect_into(&Default::default(), &mut frame.batch_3d);
+    acacia_gizmos::engine::collect_gizmos_3d(&gizmos, &Default::default(), &mut frame.batch_3d);
 
     let drawn = |token, alpha: f32| {
         let [red, green, blue, _] = rgba_f32(token);

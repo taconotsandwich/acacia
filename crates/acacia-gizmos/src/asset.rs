@@ -379,11 +379,11 @@ impl GizmoAsset3D {
 /// Component rendering a retained [`GizmoAsset2D`] anchored at the entity's transform.
 #[derive(Clone, Debug, PartialEq, Component, Serialize, Deserialize)]
 pub struct GizmoRenderer2D {
-    pub asset: GizmoAsset2D,
-    pub tint: Color,
-    pub enabled: bool,
-    pub group: GizmoGroup,
-    pub layer_mask: u32,
+    pub(crate) asset: GizmoAsset2D,
+    pub(crate) tint: Color,
+    pub(crate) enabled: bool,
+    pub(crate) group: GizmoGroup,
+    pub(crate) layer_mask: u32,
 }
 
 impl Default for GizmoRenderer2D {
@@ -398,14 +398,90 @@ impl Default for GizmoRenderer2D {
     }
 }
 
+impl GizmoRenderer2D {
+    pub fn asset(&self) -> &GizmoAsset2D {
+        &self.asset
+    }
+
+    pub fn asset_mut(&mut self) -> &mut GizmoAsset2D {
+        &mut self.asset
+    }
+
+    pub fn set_asset(&mut self, asset: GizmoAsset2D) {
+        self.asset = asset;
+    }
+
+    #[must_use]
+    pub fn with_asset(mut self, asset: GizmoAsset2D) -> Self {
+        self.asset = asset;
+        self
+    }
+
+    pub fn tint(&self) -> Color {
+        self.tint
+    }
+
+    pub fn set_tint(&mut self, tint: Color) {
+        self.tint = tint;
+    }
+
+    #[must_use]
+    pub fn with_tint(mut self, tint: Color) -> Self {
+        self.tint = tint;
+        self
+    }
+
+    pub fn enabled(&self) -> bool {
+        self.enabled
+    }
+
+    pub fn set_enabled(&mut self, enabled: bool) {
+        self.enabled = enabled;
+    }
+
+    #[must_use]
+    pub fn with_enabled(mut self, enabled: bool) -> Self {
+        self.enabled = enabled;
+        self
+    }
+
+    pub fn group(&self) -> GizmoGroup {
+        self.group
+    }
+
+    pub fn set_group(&mut self, group: GizmoGroup) {
+        self.group = group;
+    }
+
+    #[must_use]
+    pub fn with_group(mut self, group: GizmoGroup) -> Self {
+        self.group = group;
+        self
+    }
+
+    pub fn layer_mask(&self) -> u32 {
+        self.layer_mask
+    }
+
+    pub fn set_layer_mask(&mut self, layer_mask: u32) {
+        self.layer_mask = layer_mask;
+    }
+
+    #[must_use]
+    pub fn with_layer_mask(mut self, layer_mask: u32) -> Self {
+        self.layer_mask = layer_mask;
+        self
+    }
+}
+
 /// Component rendering a retained [`GizmoAsset3D`] anchored at the entity's transform.
 #[derive(Clone, Debug, PartialEq, Component, Serialize, Deserialize)]
 pub struct GizmoRenderer3D {
-    pub asset: GizmoAsset3D,
-    pub tint: Color,
-    pub enabled: bool,
-    pub group: GizmoGroup,
-    pub layer_mask: u32,
+    pub(crate) asset: GizmoAsset3D,
+    pub(crate) tint: Color,
+    pub(crate) enabled: bool,
+    pub(crate) group: GizmoGroup,
+    pub(crate) layer_mask: u32,
 }
 
 impl Default for GizmoRenderer3D {
@@ -417,6 +493,82 @@ impl Default for GizmoRenderer3D {
             group: GizmoGroup::GENERAL,
             layer_mask: u32::MAX,
         }
+    }
+}
+
+impl GizmoRenderer3D {
+    pub fn asset(&self) -> &GizmoAsset3D {
+        &self.asset
+    }
+
+    pub fn asset_mut(&mut self) -> &mut GizmoAsset3D {
+        &mut self.asset
+    }
+
+    pub fn set_asset(&mut self, asset: GizmoAsset3D) {
+        self.asset = asset;
+    }
+
+    #[must_use]
+    pub fn with_asset(mut self, asset: GizmoAsset3D) -> Self {
+        self.asset = asset;
+        self
+    }
+
+    pub fn tint(&self) -> Color {
+        self.tint
+    }
+
+    pub fn set_tint(&mut self, tint: Color) {
+        self.tint = tint;
+    }
+
+    #[must_use]
+    pub fn with_tint(mut self, tint: Color) -> Self {
+        self.tint = tint;
+        self
+    }
+
+    pub fn enabled(&self) -> bool {
+        self.enabled
+    }
+
+    pub fn set_enabled(&mut self, enabled: bool) {
+        self.enabled = enabled;
+    }
+
+    #[must_use]
+    pub fn with_enabled(mut self, enabled: bool) -> Self {
+        self.enabled = enabled;
+        self
+    }
+
+    pub fn group(&self) -> GizmoGroup {
+        self.group
+    }
+
+    pub fn set_group(&mut self, group: GizmoGroup) {
+        self.group = group;
+    }
+
+    #[must_use]
+    pub fn with_group(mut self, group: GizmoGroup) -> Self {
+        self.group = group;
+        self
+    }
+
+    pub fn layer_mask(&self) -> u32 {
+        self.layer_mask
+    }
+
+    pub fn set_layer_mask(&mut self, layer_mask: u32) {
+        self.layer_mask = layer_mask;
+    }
+
+    #[must_use]
+    pub fn with_layer_mask(mut self, layer_mask: u32) -> Self {
+        self.layer_mask = layer_mask;
+        self
     }
 }
 

@@ -1,10 +1,13 @@
+use std::any::Any;
+
 use super::*;
+use crate::engine::MaterialEngine;
 use acacia_core::{AssetId, MaterialPipelineKind};
 
 struct MatA {
     pub value: f32,
 }
-impl Material for MatA {
+impl MaterialEngine for MatA {
     fn as_any(&self) -> &dyn Any {
         self
     }
@@ -14,13 +17,15 @@ impl Material for MatA {
     fn pipeline_kind(&self) -> MaterialPipelineKind {
         MaterialPipelineKind::Unlit
     }
+}
+impl Material for MatA {
     fn alpha_mode(&self) -> AlphaMode {
         AlphaMode::Opaque
     }
 }
 
 struct MatB;
-impl Material for MatB {
+impl MaterialEngine for MatB {
     fn as_any(&self) -> &dyn Any {
         self
     }
@@ -30,6 +35,8 @@ impl Material for MatB {
     fn pipeline_kind(&self) -> MaterialPipelineKind {
         MaterialPipelineKind::Lit
     }
+}
+impl Material for MatB {
     fn alpha_mode(&self) -> AlphaMode {
         AlphaMode::Opaque
     }

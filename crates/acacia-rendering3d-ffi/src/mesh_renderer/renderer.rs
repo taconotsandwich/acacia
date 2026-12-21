@@ -83,15 +83,15 @@ pub extern "C" fn acacia_mesh_renderer_set_color(entity: FfiEntity, r: f32, g: f
             let color = acacia_core::Color::new(r, g, b, a);
             if let Some(store) = store {
                 if let Some(mat) = store.get_mut::<acacia_material::UnlitMaterial>(material) {
-                    mat.base_color = color;
+                    mat.set_base_color(color);
                     return Ok(StatusCode::Ok);
                 }
                 if let Some(mat) = store.get_mut::<acacia_material::LitMaterial>(material) {
-                    mat.base_color = color;
+                    mat.set_base_color(color);
                     return Ok(StatusCode::Ok);
                 }
                 if let Some(mat) = store.get_mut::<acacia_material::PbrMaterial>(material) {
-                    mat.base_color = color;
+                    mat.set_base_color(color);
                     return Ok(StatusCode::Ok);
                 }
             }

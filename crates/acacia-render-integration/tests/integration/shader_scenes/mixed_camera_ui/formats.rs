@@ -55,13 +55,14 @@ fn ui_draws_into_a_camera2ds_texture_of_another_format_than_the_window() {
             );
         }
         render(&mut app, &window, &gpu);
-        let handle = app
-            .world
-            .resource::<acacia_gpu::RenderTextureRegistry>()
-            .get(target)
-            .unwrap()
-            .color_texture
-            .unwrap();
+        let handle = acacia_gpu::engine::RenderTextureState::of(
+            app.world
+                .resource::<acacia_gpu::RenderTextureRegistry>()
+                .get(target)
+                .unwrap(),
+        )
+        .color_texture
+        .unwrap();
         let textures = app.world.resource::<acacia_gpu::TextureStore>();
         let pixels = pollster::block_on(acacia_gpu::read_texture_rgba8(
             &gpu,

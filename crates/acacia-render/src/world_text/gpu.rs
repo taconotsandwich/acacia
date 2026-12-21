@@ -411,7 +411,7 @@ fn world_text_target_formats(world: &World, ldr_format: TextureFormat) -> Vec<Te
             world
                 .get_resource::<acacia_gpu::RenderTextureRegistry>()?
                 .get(handle)
-                .map(|target| target.format.color_format())
+                .map(|target| acacia_gpu::engine::texture_format_to_rhi(target.format))
         })
         .or_else(|| world.get_resource::<FrameTarget>().map(|target| target.format));
     if let Some(format) = frame_format {

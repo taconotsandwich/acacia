@@ -19,15 +19,15 @@ use glam::{Vec2, Vec3};
 #[component(enableable)]
 pub struct PointLight2D {
     #[node_component(rename = "Color", group = crate::node_descriptors::lights::LightColorKeys)]
-    pub color: Vec3,
+    pub(crate) color: Vec3,
     #[node_component(rename = "Intensity", default = 1.0)]
-    pub intensity: f32,
+    pub(crate) intensity: f32,
     /// Attenuation cutoff distance in world units.
     #[node_component(rename = "Radius", default = 5.0)]
-    pub radius: f32,
+    pub(crate) radius: f32,
     /// Falloff exponent: 1.0 = linear, 2.0 = quadratic.
     #[node_component(rename = "Falloff", default = 1.0)]
-    pub falloff: f32,
+    pub(crate) falloff: f32,
 }
 
 impl Default for PointLight2D {
@@ -38,6 +38,64 @@ impl Default for PointLight2D {
             radius: 5.0,
             falloff: 1.0,
         }
+    }
+}
+
+impl PointLight2D {
+    pub fn color(&self) -> Vec3 {
+        self.color
+    }
+
+    pub fn set_color(&mut self, color: Vec3) {
+        self.color = color;
+    }
+
+    #[must_use]
+    pub fn with_color(mut self, color: Vec3) -> Self {
+        self.color = color;
+        self
+    }
+
+    pub fn intensity(&self) -> f32 {
+        self.intensity
+    }
+
+    pub fn set_intensity(&mut self, intensity: f32) {
+        self.intensity = intensity;
+    }
+
+    #[must_use]
+    pub fn with_intensity(mut self, intensity: f32) -> Self {
+        self.intensity = intensity;
+        self
+    }
+
+    pub fn radius(&self) -> f32 {
+        self.radius
+    }
+
+    pub fn set_radius(&mut self, radius: f32) {
+        self.radius = radius;
+    }
+
+    #[must_use]
+    pub fn with_radius(mut self, radius: f32) -> Self {
+        self.radius = radius;
+        self
+    }
+
+    pub fn falloff(&self) -> f32 {
+        self.falloff
+    }
+
+    pub fn set_falloff(&mut self, falloff: f32) {
+        self.falloff = falloff;
+    }
+
+    #[must_use]
+    pub fn with_falloff(mut self, falloff: f32) -> Self {
+        self.falloff = falloff;
+        self
     }
 }
 
@@ -52,15 +110,15 @@ impl Default for PointLight2D {
 #[component(enableable)]
 pub struct DirectionalLight2D {
     #[node_component(rename = "Color", group = crate::node_descriptors::lights::LightColorKeys)]
-    pub color: Vec3,
+    pub(crate) color: Vec3,
     #[node_component(rename = "Intensity", default = 1.0)]
-    pub intensity: f32,
+    pub(crate) intensity: f32,
     /// Normalized direction the light travels (not the direction it faces).
     #[node_component(
         rename = "Direction",
         group = crate::node_descriptors::lights::LightDirectionKeys
     )]
-    pub direction: Vec2,
+    pub(crate) direction: Vec2,
 }
 
 impl Default for DirectionalLight2D {
@@ -70,6 +128,50 @@ impl Default for DirectionalLight2D {
             intensity: 1.0,
             direction: Vec2::NEG_Y,
         }
+    }
+}
+
+impl DirectionalLight2D {
+    pub fn color(&self) -> Vec3 {
+        self.color
+    }
+
+    pub fn set_color(&mut self, color: Vec3) {
+        self.color = color;
+    }
+
+    #[must_use]
+    pub fn with_color(mut self, color: Vec3) -> Self {
+        self.color = color;
+        self
+    }
+
+    pub fn intensity(&self) -> f32 {
+        self.intensity
+    }
+
+    pub fn set_intensity(&mut self, intensity: f32) {
+        self.intensity = intensity;
+    }
+
+    #[must_use]
+    pub fn with_intensity(mut self, intensity: f32) -> Self {
+        self.intensity = intensity;
+        self
+    }
+
+    pub fn direction(&self) -> Vec2 {
+        self.direction
+    }
+
+    pub fn set_direction(&mut self, direction: Vec2) {
+        self.direction = direction;
+    }
+
+    #[must_use]
+    pub fn with_direction(mut self, direction: Vec2) -> Self {
+        self.direction = direction;
+        self
     }
 }
 
@@ -89,9 +191,9 @@ impl Default for DirectionalLight2D {
 #[component(enableable)]
 pub struct AmbientLight {
     #[node_component(rename = "Color", group = crate::node_descriptors::lights::LightColorKeys)]
-    pub color: Vec3,
+    pub(crate) color: Vec3,
     #[node_component(rename = "Intensity", default = 1.0)]
-    pub intensity: f32,
+    pub(crate) intensity: f32,
 }
 
 impl Default for AmbientLight {
@@ -100,6 +202,36 @@ impl Default for AmbientLight {
             color: Vec3::ONE,
             intensity: 1.0,
         }
+    }
+}
+
+impl AmbientLight {
+    pub fn color(&self) -> Vec3 {
+        self.color
+    }
+
+    pub fn set_color(&mut self, color: Vec3) {
+        self.color = color;
+    }
+
+    #[must_use]
+    pub fn with_color(mut self, color: Vec3) -> Self {
+        self.color = color;
+        self
+    }
+
+    pub fn intensity(&self) -> f32 {
+        self.intensity
+    }
+
+    pub fn set_intensity(&mut self, intensity: f32) {
+        self.intensity = intensity;
+    }
+
+    #[must_use]
+    pub fn with_intensity(mut self, intensity: f32) -> Self {
+        self.intensity = intensity;
+        self
     }
 }
 
@@ -125,7 +257,27 @@ pub struct ShadowCaster {
         rename = "Shape",
         group = crate::node_descriptors::shadow_caster::ShadowShapeKey
     )]
-    pub shape: Vec<Vec2>,
+    pub(crate) shape: Vec<Vec2>,
+}
+
+impl ShadowCaster {
+    pub fn shape(&self) -> &[Vec2] {
+        &self.shape
+    }
+
+    pub fn set_shape(&mut self, shape: Vec<Vec2>) {
+        self.shape = shape;
+    }
+
+    #[must_use]
+    pub fn with_shape(mut self, shape: Vec<Vec2>) -> Self {
+        self.shape = shape;
+        self
+    }
+
+    pub fn clear(&mut self) {
+        self.shape.clear();
+    }
 }
 
 /// Marker resource inserted by `LightPlugin2D`.

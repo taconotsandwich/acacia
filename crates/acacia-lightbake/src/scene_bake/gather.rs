@@ -53,11 +53,11 @@ pub(crate) fn gather_scene(world: &World, names: &HashMap<Entity, String>) -> Re
                 id
             }
         };
-        let positions: Vec<Vec3> = mesh.positions.iter().map(|&p| Vec3::from(p)).collect();
-        let indices: Vec<u32> = if mesh.indices.is_empty() {
+        let positions: Vec<Vec3> = mesh.positions().iter().map(|&p| Vec3::from(p)).collect();
+        let indices: Vec<u32> = if mesh.indices().is_empty() {
             (0..positions.len() as u32).collect()
         } else {
-            mesh.indices.clone()
+            mesh.indices().to_vec()
         };
         let transform = global(world, entity);
         let transform =
@@ -82,7 +82,7 @@ pub(crate) fn gather_volumes(
         let Some(&node) = nodes.get(&entity) else {
             continue;
         };
-        if !volume.is_valid() {
+        if !acacia_light3d::engine::probe_volume_is_valid(&volume) {
             let name = names.get(&entity).map_or("", String::as_str);
             warnings.push(format!(
                 "Skipped probe volume '{name}': its size, spacing or blend distance is invalid."
@@ -107,41 +107,41 @@ pub(crate) fn gather_lights(world: &World) -> Vec<BakeLight> {
     for (entity, light) in instances::<DirectionalLight3D, _>(world, Clone::clone) {
         lights.push(BakeLight::Directional {
             direction: global(world, entity).rotation * Vec3::Z,
-            color: light.color,
-            illuminance: light.intensity,
-            angular_diameter: light.angular_diameter.to_radians(),
+            color: light.color(),
+            illuminance: light.intensity(),
+            angular_diameter: light.angular_diameter().to_radians(),
         });
     }
     for (entity, light) in instances::<PointLight3D, _>(world, Clone::clone) {
         lights.push(BakeLight::Point {
             position: global(world, entity).position,
-            color: light.color,
-            intensity: luminous_intensity(light.intensity, -1.0),
-            range: light.range,
-            radius: light.source_radius,
+            color: light.color(),
+            intensity: luminous_intensity(light.intensity(), -1.0),
+            range: light.range(),
+            radius: light.source_radius(),
         });
     }
     for (entity, light) in instances::<SpotLight, _>(world, Clone::clone) {
         let transform = global(world, entity);
-        let cos_outer = light.outer_angle.cos();
+        let cos_outer = light.outer_angle().cos();
         lights.push(BakeLight::Spot {
             position: transform.position,
             direction: transform.rotation * Vec3::Z,
-            color: light.color,
-            intensity: luminous_intensity(light.intensity, cos_outer),
-            range: light.range,
-            cos_inner: light.inner_angle.cos(),
+            color: light.color(),
+            intensity: luminous_intensity(light.intensity(), cos_outer),
+            range: light.range(),
+            cos_inner: light.inner_angle().cos(),
             cos_outer,
-            radius: light.source_radius,
+            radius: light.source_radius(),
         });
     }
     for (entity, light) in instances::<RectLight, _>(world, Clone::clone) {
         let transform = global(world, entity);
         lights.push(BakeLight::Rect {
             center: transform.position,
-            half_u: transform.rotation * Vec3::X * (light.size.x * 0.5),
-            half_v: transform.rotation * Vec3::Y * (light.size.y * 0.5),
-            color: light.color,
+            half_u: transform.rotation * Vec3::X * (light.size().x * 0.5),
+            half_v: transform.rotation * Vec3::Y * (light.size().y * 0.5),
+            color: light.color(),
             luminance: light.luminance(),
         });
     }
@@ -150,8 +150,8 @@ pub(crate) fn gather_lights(world: &World) -> Vec<BakeLight> {
         lights.push(BakeLight::Disc {
             center: transform.position,
             normal: transform.rotation * Vec3::Z,
-            radius: light.radius,
-            color: light.color,
+            radius: light.radius(),
+            color: light.color(),
             luminance: light.luminance(),
         });
     }
@@ -174,11 +174,11 @@ pub(crate) fn bake_material(store: Option<&MaterialStore>, id: MaterialId) -> Ba
     if let Some(material) = any.downcast_ref::<PbrMaterial>() {
         pbr(material)
     } else if let Some(material) = any.downcast_ref::<LitMaterial>() {
-        base(material.base_color)
+        base(material.base_color())
     } else if let Some(material) = any.downcast_ref::<UnlitMaterial>() {
-        base(material.base_color)
+        base(material.base_color())
     } else if let Some(material) = any.downcast_ref::<StylizedMaterial>() {
-        base(material.base_color)
+        base(material.base_color())
     } else {
         BakeMaterial {
             two_sided: material.double_sided(),
@@ -188,15 +188,15 @@ pub(crate) fn bake_material(store: Option<&MaterialStore>, id: MaterialId) -> Ba
 }
 
 fn pbr(material: &PbrMaterial) -> BakeMaterial {
-    let emission = Vec3::from(material.emissive_color) * material.emissive_strength;
+    let emission = Vec3::from(material.emissive_color()) * material.emissive_strength();
     BakeMaterial {
-        albedo: rgb(material.base_color) * (1.0 - material.metallic.clamp(0.0, 1.0)),
+        albedo: rgb(material.base_color()) * (1.0 - material.metallic().clamp(0.0, 1.0)),
         emission: if emission.is_finite() {
             emission.max(Vec3::ZERO)
         } else {
             Vec3::ZERO
         },
-        two_sided: material.double_sided,
+        two_sided: material.double_sided(),
     }
 }
 

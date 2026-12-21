@@ -55,8 +55,8 @@ impl MeshGpuStore {
         }
 
         let mesh = handle.get()?;
-        let vertex_data = mesh.interleaved_vertex_data();
-        let index_data = bytemuck::cast_slice::<u32, u8>(&mesh.indices);
+        let vertex_data = acacia_mesh::engine::interleaved_vertex_data(&mesh);
+        let index_data = bytemuck::cast_slice::<u32, u8>(mesh.indices());
 
         // COPY_SRC lets the GPU-driven unlit batch builder copy this mesh's
         // geometry into its unified vertex/index buffers via
@@ -81,7 +81,7 @@ impl MeshGpuStore {
             index_buffer,
             vertex_count: mesh.vertex_count() as u32,
             index_count: mesh.index_count() as u32,
-            vertex_format: mesh.vertex_format,
+            vertex_format: acacia_mesh::engine::vertex_format(&mesh),
             has_lightmap_uvs: mesh.lightmap_uvs().is_some_and(|uvs| {
                 uvs.iter()
                     .flatten()

@@ -34,7 +34,9 @@ fn separated_outputs(gpu: &GpuDevice) -> (App, FrameTarget, GpuTextureId, Entity
             app.world.resource_mut::<TextureStore>(),
         )
         .expect("secondary terrain target");
-    let texture = render_textures.get(render_texture).unwrap().color_texture.unwrap();
+    let texture = acacia_gpu::engine::RenderTextureState::of(render_textures.get(render_texture).unwrap())
+        .color_texture
+        .unwrap();
     app.world.insert_resource(render_textures);
     camera.target_texture = render_texture.value();
     let secondary = app.world.spawn();

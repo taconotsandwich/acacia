@@ -69,9 +69,9 @@ fn set_pixels_wrong_length() {
 fn set_pixel_marks_dirty() {
     let mut reg = RuntimeTextureRegistry::new();
     let h = reg.create(2, 2, TextureFormat::Rgba8Unorm).unwrap();
-    assert!(!reg.get(h).unwrap().gpu_dirty);
+    assert!(!reg.get(h).unwrap().state.gpu_dirty);
     reg.set_pixel(h, 0, 0, 1.0, 0.0, 0.0, 1.0);
-    assert!(reg.get(h).unwrap().gpu_dirty);
+    assert!(reg.get(h).unwrap().state.gpu_dirty);
 }
 
 #[test]
@@ -115,7 +115,7 @@ fn from_u8_maps_each_texture_format_code() {
         (255, None),
     ];
     for (code, format) in expected {
-        assert_eq!(TextureFormat::from_u8(code), format, "code {code}");
+        assert_eq!(crate::engine::texture_format_from_u8(code), format, "code {code}");
     }
 }
 

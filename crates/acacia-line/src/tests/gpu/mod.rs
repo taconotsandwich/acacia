@@ -246,8 +246,8 @@ fn sync_world_selects_memory_intent_skips_missing_or_empty_and_tracks_eviction()
 
     let trail_entity = world.spawn();
     let mut trail = TrailRenderer::default();
-    trail.ring_buffer.record(Vec3::ZERO, 0.0, 0.0);
-    trail.ring_buffer.record(Vec3::Y, 1.0, 0.0);
+    trail.state.ring_buffer.record(Vec3::ZERO, 0.0, 0.0);
+    trail.state.ring_buffer.record(Vec3::Y, 1.0, 0.0);
     trail.rebuild_ribbon(Vec3::Z);
     world.add_component(trail_entity, trail);
 
@@ -317,7 +317,7 @@ fn sync_world_selects_memory_intent_skips_missing_or_empty_and_tracks_eviction()
     // Rebuilding the trail uploads only the trail, reusing its slot capacity.
     {
         let trail = world.get_component_mut::<TrailRenderer>(trail_entity).unwrap();
-        trail.ring_buffer.record(Vec3::Z, 2.0, 0.0);
+        trail.state.ring_buffer.record(Vec3::Z, 2.0, 0.0);
         trail.rebuild_ribbon(Vec3::Z);
     }
     cache

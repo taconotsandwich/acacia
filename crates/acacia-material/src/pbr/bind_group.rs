@@ -2,8 +2,7 @@ use super::*;
 use acacia_gpu::CachedBindGroupEntry;
 
 impl PbrMaterial {
-    #[doc(hidden)]
-    pub fn bind_group_layout(gpu: &GpuDevice, bind_groups: &mut BindGroupStore) -> GpuBindGroupLayoutId {
+    pub(crate) fn bind_group_layout(gpu: &GpuDevice, bind_groups: &mut BindGroupStore) -> GpuBindGroupLayoutId {
         let mut entries = vec![crate::binding_layouts::fragment_uniform_entry(0)];
         entries.extend((1..=10).map(crate::binding_layouts::fragment_texture_entry));
         entries.extend((11..=14).map(crate::binding_layouts::fragment_sampler_entry));
@@ -18,8 +17,7 @@ impl PbrMaterial {
     /// `texture_handle` is the albedo texture or a white fallback.
     /// `sampler_handle` is the sampler to use for the texture.
     #[allow(clippy::too_many_arguments)]
-    #[doc(hidden)]
-    pub fn create_bind_group(
+    pub(crate) fn create_bind_group(
         &self,
         gpu: &GpuDevice,
         buffers: &mut BufferStore,
@@ -53,8 +51,7 @@ impl PbrMaterial {
     /// Optional packed texture handles use the albedo
     /// texture as a fallback placeholder when not provided.
     #[allow(clippy::too_many_arguments)]
-    #[doc(hidden)]
-    pub fn create_bind_group_raw(
+    pub(crate) fn create_bind_group_raw(
         gpu: &GpuDevice,
         buffers: &mut BufferStore,
         bind_groups: &mut BindGroupStore,
@@ -91,8 +88,7 @@ impl PbrMaterial {
     /// When an optional texture is `None`, the albedo texture is used as a
     /// placeholder to satisfy the bind group layout.
     #[allow(clippy::too_many_arguments)]
-    #[doc(hidden)]
-    pub fn create_bind_group_raw_full(
+    pub(crate) fn create_bind_group_raw_full(
         gpu: &GpuDevice,
         buffers: &mut BufferStore,
         bind_groups: &mut BindGroupStore,

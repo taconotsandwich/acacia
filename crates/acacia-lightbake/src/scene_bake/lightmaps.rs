@@ -83,7 +83,7 @@ pub(super) fn bake(
             super::lightmap_denoise::denoise([side, side], &surface, &mut samples);
         }
         control.checkpoint()?;
-        let data = LightmapData::from_samples([side, side], &samples).map_err(error)?;
+        let data = acacia_light3d::engine::lightmap_data_from_samples([side, side], &samples).map_err(error)?;
         baked.push(BakedLightmap {
             node,
             path: LightmapData::baked_path(scene_path, node),

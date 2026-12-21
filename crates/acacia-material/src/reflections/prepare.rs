@@ -57,7 +57,7 @@ fn prepare_images(
             if !valid(probe, transform) {
                 return;
             }
-            let (handle, image) = match probe.mode {
+            let (handle, image) = match probe.mode() {
                 ReflectionProbeMode::Baked => {
                     let (Some(server), Some(source)) = (server.as_deref(), source) else {
                         return;
@@ -97,7 +97,7 @@ fn prepare_images(
         },
     );
     drop(server);
-    candidates.sort_by_key(|(probe, _, loaded)| (std::cmp::Reverse(probe.importance), loaded.entity));
+    candidates.sort_by_key(|(probe, _, loaded)| (std::cmp::Reverse(probe.importance()), loaded.entity));
     candidates.truncate(MAX_REFLECTION_PROBES);
     if candidates.is_empty() {
         world.remove_resource::<ReflectionLighting>();

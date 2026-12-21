@@ -12,9 +12,10 @@ use acacia_loader::Handle;
 use acacia_render::RenderTargetSettings;
 use acacia_rhi::Handle as GpuHandle;
 
+use crate::engine::MaterialEngine;
 use crate::material::{
-    AlphaMode, AssetTextureSource, BaseTextureSource, Material, MaterialGpuSignature, MaterialTextureBindings,
-    MaterialTextureSources, PBR_TEXTURE_BASE_COLOR, StylizedTextureSources,
+    AlphaMode, AssetTextureSource, BaseTextureSource, Material, MaterialGpuSignature, MaterialPassInfo,
+    MaterialTextureBindings, MaterialTextureSources, PBR_TEXTURE_BASE_COLOR, StylizedTextureSources,
 };
 
 mod pipeline;
@@ -24,30 +25,30 @@ pub use pipeline::StylizedPipelineRes;
 /// Stylized toon material for anime and illustrative 3D assets.
 #[derive(Debug, Clone)]
 pub struct StylizedMaterial {
-    pub base_color: Color,
-    pub shade_color: Color,
-    pub rim_color: Color,
-    pub outline_color: Color,
-    pub albedo_texture: Option<Handle<Texture>>,
-    pub albedo_runtime_texture: Option<GpuHandle<RuntimeTexture>>,
-    pub normal_texture_asset: Option<Handle<Texture>>,
-    pub shade_texture_asset: Option<Handle<Texture>>,
-    pub shade_mask_texture_asset: Option<Handle<Texture>>,
-    pub matcap_texture_asset: Option<Handle<Texture>>,
-    pub matcap_mask_texture_asset: Option<Handle<Texture>>,
-    pub rim_mask_texture_asset: Option<Handle<Texture>>,
-    pub outline_mask_texture_asset: Option<Handle<Texture>>,
-    pub alpha_mode: AlphaMode,
-    pub tiling: [f32; 2],
-    pub offset: [f32; 2],
-    pub shadow_strength: f32,
-    pub shadow_threshold: f32,
-    pub shadow_softness: f32,
-    pub matcap_strength: f32,
-    pub rim_strength: f32,
-    pub rim_width: f32,
-    pub outline_width: f32,
-    pub double_sided: bool,
+    pub(crate) base_color: Color,
+    pub(crate) shade_color: Color,
+    pub(crate) rim_color: Color,
+    pub(crate) outline_color: Color,
+    pub(crate) albedo_texture: Option<Handle<Texture>>,
+    pub(crate) albedo_runtime_texture: Option<GpuHandle<RuntimeTexture>>,
+    pub(crate) normal_texture_asset: Option<Handle<Texture>>,
+    pub(crate) shade_texture_asset: Option<Handle<Texture>>,
+    pub(crate) shade_mask_texture_asset: Option<Handle<Texture>>,
+    pub(crate) matcap_texture_asset: Option<Handle<Texture>>,
+    pub(crate) matcap_mask_texture_asset: Option<Handle<Texture>>,
+    pub(crate) rim_mask_texture_asset: Option<Handle<Texture>>,
+    pub(crate) outline_mask_texture_asset: Option<Handle<Texture>>,
+    pub(crate) alpha_mode: AlphaMode,
+    pub(crate) tiling: [f32; 2],
+    pub(crate) offset: [f32; 2],
+    pub(crate) shadow_strength: f32,
+    pub(crate) shadow_threshold: f32,
+    pub(crate) shadow_softness: f32,
+    pub(crate) matcap_strength: f32,
+    pub(crate) rim_strength: f32,
+    pub(crate) rim_width: f32,
+    pub(crate) outline_width: f32,
+    pub(crate) double_sided: bool,
 }
 
 impl acacia_core::Resource for StylizedMaterial {}
@@ -55,7 +56,7 @@ impl Asset for StylizedMaterial {
     const TYPE_NAME: &'static str = "acacia.material.stylizedmaterial";
 }
 
-impl Material for StylizedMaterial {
+impl MaterialEngine for StylizedMaterial {
     fn as_any(&self) -> &dyn Any {
         self
     }
@@ -68,8 +69,8 @@ impl Material for StylizedMaterial {
         MaterialPipelineKind::Stylized
     }
 
-    fn alpha_mode(&self) -> AlphaMode {
-        self.alpha_mode
+    fn pass_info(&self) -> MaterialPassInfo {
+        MaterialPassInfo::for_builtin(MaterialPipelineKind::Stylized, self.alpha_mode)
     }
 
     fn set_base_runtime_texture(&mut self, texture: Option<GpuHandle<RuntimeTexture>>) {
@@ -180,6 +181,12 @@ impl Material for StylizedMaterial {
     }
 }
 
+impl Material for StylizedMaterial {
+    fn alpha_mode(&self) -> AlphaMode {
+        self.alpha_mode
+    }
+}
+
 impl Default for StylizedMaterial {
     fn default() -> Self {
         Self {
@@ -236,8 +243,329 @@ pub struct StylizedMaterialUniforms {
 }
 
 impl StylizedMaterial {
-    #[doc(hidden)]
-    pub fn to_uniforms(&self) -> StylizedMaterialUniforms {
+    pub fn base_color(&self) -> Color {
+        self.base_color
+    }
+
+    pub fn set_base_color(&mut self, base_color: Color) {
+        self.base_color = base_color;
+    }
+
+    #[must_use]
+    pub fn with_base_color(mut self, base_color: Color) -> Self {
+        self.base_color = base_color;
+        self
+    }
+
+    pub fn shade_color(&self) -> Color {
+        self.shade_color
+    }
+
+    pub fn set_shade_color(&mut self, shade_color: Color) {
+        self.shade_color = shade_color;
+    }
+
+    #[must_use]
+    pub fn with_shade_color(mut self, shade_color: Color) -> Self {
+        self.shade_color = shade_color;
+        self
+    }
+
+    pub fn rim_color(&self) -> Color {
+        self.rim_color
+    }
+
+    pub fn set_rim_color(&mut self, rim_color: Color) {
+        self.rim_color = rim_color;
+    }
+
+    #[must_use]
+    pub fn with_rim_color(mut self, rim_color: Color) -> Self {
+        self.rim_color = rim_color;
+        self
+    }
+
+    pub fn outline_color(&self) -> Color {
+        self.outline_color
+    }
+
+    pub fn set_outline_color(&mut self, outline_color: Color) {
+        self.outline_color = outline_color;
+    }
+
+    #[must_use]
+    pub fn with_outline_color(mut self, outline_color: Color) -> Self {
+        self.outline_color = outline_color;
+        self
+    }
+
+    pub fn albedo_texture(&self) -> Option<&Handle<Texture>> {
+        self.albedo_texture.as_ref()
+    }
+
+    pub fn set_albedo_texture(&mut self, albedo_texture: Option<Handle<Texture>>) {
+        self.albedo_texture = albedo_texture;
+    }
+
+    #[must_use]
+    pub fn with_albedo_texture(mut self, albedo_texture: Option<Handle<Texture>>) -> Self {
+        self.albedo_texture = albedo_texture;
+        self
+    }
+
+    pub fn normal_texture_asset(&self) -> Option<&Handle<Texture>> {
+        self.normal_texture_asset.as_ref()
+    }
+
+    pub fn set_normal_texture_asset(&mut self, normal_texture_asset: Option<Handle<Texture>>) {
+        self.normal_texture_asset = normal_texture_asset;
+    }
+
+    #[must_use]
+    pub fn with_normal_texture_asset(mut self, normal_texture_asset: Option<Handle<Texture>>) -> Self {
+        self.normal_texture_asset = normal_texture_asset;
+        self
+    }
+
+    pub fn shade_texture_asset(&self) -> Option<&Handle<Texture>> {
+        self.shade_texture_asset.as_ref()
+    }
+
+    pub fn set_shade_texture_asset(&mut self, shade_texture_asset: Option<Handle<Texture>>) {
+        self.shade_texture_asset = shade_texture_asset;
+    }
+
+    #[must_use]
+    pub fn with_shade_texture_asset(mut self, shade_texture_asset: Option<Handle<Texture>>) -> Self {
+        self.shade_texture_asset = shade_texture_asset;
+        self
+    }
+
+    pub fn shade_mask_texture_asset(&self) -> Option<&Handle<Texture>> {
+        self.shade_mask_texture_asset.as_ref()
+    }
+
+    pub fn set_shade_mask_texture_asset(&mut self, shade_mask_texture_asset: Option<Handle<Texture>>) {
+        self.shade_mask_texture_asset = shade_mask_texture_asset;
+    }
+
+    #[must_use]
+    pub fn with_shade_mask_texture_asset(mut self, shade_mask_texture_asset: Option<Handle<Texture>>) -> Self {
+        self.shade_mask_texture_asset = shade_mask_texture_asset;
+        self
+    }
+
+    pub fn matcap_texture_asset(&self) -> Option<&Handle<Texture>> {
+        self.matcap_texture_asset.as_ref()
+    }
+
+    pub fn set_matcap_texture_asset(&mut self, matcap_texture_asset: Option<Handle<Texture>>) {
+        self.matcap_texture_asset = matcap_texture_asset;
+    }
+
+    #[must_use]
+    pub fn with_matcap_texture_asset(mut self, matcap_texture_asset: Option<Handle<Texture>>) -> Self {
+        self.matcap_texture_asset = matcap_texture_asset;
+        self
+    }
+
+    pub fn matcap_mask_texture_asset(&self) -> Option<&Handle<Texture>> {
+        self.matcap_mask_texture_asset.as_ref()
+    }
+
+    pub fn set_matcap_mask_texture_asset(&mut self, matcap_mask_texture_asset: Option<Handle<Texture>>) {
+        self.matcap_mask_texture_asset = matcap_mask_texture_asset;
+    }
+
+    #[must_use]
+    pub fn with_matcap_mask_texture_asset(mut self, matcap_mask_texture_asset: Option<Handle<Texture>>) -> Self {
+        self.matcap_mask_texture_asset = matcap_mask_texture_asset;
+        self
+    }
+
+    pub fn rim_mask_texture_asset(&self) -> Option<&Handle<Texture>> {
+        self.rim_mask_texture_asset.as_ref()
+    }
+
+    pub fn set_rim_mask_texture_asset(&mut self, rim_mask_texture_asset: Option<Handle<Texture>>) {
+        self.rim_mask_texture_asset = rim_mask_texture_asset;
+    }
+
+    #[must_use]
+    pub fn with_rim_mask_texture_asset(mut self, rim_mask_texture_asset: Option<Handle<Texture>>) -> Self {
+        self.rim_mask_texture_asset = rim_mask_texture_asset;
+        self
+    }
+
+    pub fn outline_mask_texture_asset(&self) -> Option<&Handle<Texture>> {
+        self.outline_mask_texture_asset.as_ref()
+    }
+
+    pub fn set_outline_mask_texture_asset(&mut self, outline_mask_texture_asset: Option<Handle<Texture>>) {
+        self.outline_mask_texture_asset = outline_mask_texture_asset;
+    }
+
+    #[must_use]
+    pub fn with_outline_mask_texture_asset(mut self, outline_mask_texture_asset: Option<Handle<Texture>>) -> Self {
+        self.outline_mask_texture_asset = outline_mask_texture_asset;
+        self
+    }
+
+    pub fn alpha_mode(&self) -> AlphaMode {
+        self.alpha_mode
+    }
+
+    pub fn set_alpha_mode(&mut self, alpha_mode: AlphaMode) {
+        self.alpha_mode = alpha_mode;
+    }
+
+    #[must_use]
+    pub fn with_alpha_mode(mut self, alpha_mode: AlphaMode) -> Self {
+        self.alpha_mode = alpha_mode;
+        self
+    }
+
+    pub fn tiling(&self) -> [f32; 2] {
+        self.tiling
+    }
+
+    pub fn set_tiling(&mut self, tiling: [f32; 2]) {
+        self.tiling = tiling;
+    }
+
+    #[must_use]
+    pub fn with_tiling(mut self, tiling: [f32; 2]) -> Self {
+        self.tiling = tiling;
+        self
+    }
+
+    pub fn offset(&self) -> [f32; 2] {
+        self.offset
+    }
+
+    pub fn set_offset(&mut self, offset: [f32; 2]) {
+        self.offset = offset;
+    }
+
+    #[must_use]
+    pub fn with_offset(mut self, offset: [f32; 2]) -> Self {
+        self.offset = offset;
+        self
+    }
+
+    pub fn shadow_strength(&self) -> f32 {
+        self.shadow_strength
+    }
+
+    pub fn set_shadow_strength(&mut self, shadow_strength: f32) {
+        self.shadow_strength = shadow_strength;
+    }
+
+    #[must_use]
+    pub fn with_shadow_strength(mut self, shadow_strength: f32) -> Self {
+        self.shadow_strength = shadow_strength;
+        self
+    }
+
+    pub fn shadow_threshold(&self) -> f32 {
+        self.shadow_threshold
+    }
+
+    pub fn set_shadow_threshold(&mut self, shadow_threshold: f32) {
+        self.shadow_threshold = shadow_threshold;
+    }
+
+    #[must_use]
+    pub fn with_shadow_threshold(mut self, shadow_threshold: f32) -> Self {
+        self.shadow_threshold = shadow_threshold;
+        self
+    }
+
+    pub fn shadow_softness(&self) -> f32 {
+        self.shadow_softness
+    }
+
+    pub fn set_shadow_softness(&mut self, shadow_softness: f32) {
+        self.shadow_softness = shadow_softness;
+    }
+
+    #[must_use]
+    pub fn with_shadow_softness(mut self, shadow_softness: f32) -> Self {
+        self.shadow_softness = shadow_softness;
+        self
+    }
+
+    pub fn matcap_strength(&self) -> f32 {
+        self.matcap_strength
+    }
+
+    pub fn set_matcap_strength(&mut self, matcap_strength: f32) {
+        self.matcap_strength = matcap_strength;
+    }
+
+    #[must_use]
+    pub fn with_matcap_strength(mut self, matcap_strength: f32) -> Self {
+        self.matcap_strength = matcap_strength;
+        self
+    }
+
+    pub fn rim_strength(&self) -> f32 {
+        self.rim_strength
+    }
+
+    pub fn set_rim_strength(&mut self, rim_strength: f32) {
+        self.rim_strength = rim_strength;
+    }
+
+    #[must_use]
+    pub fn with_rim_strength(mut self, rim_strength: f32) -> Self {
+        self.rim_strength = rim_strength;
+        self
+    }
+
+    pub fn rim_width(&self) -> f32 {
+        self.rim_width
+    }
+
+    pub fn set_rim_width(&mut self, rim_width: f32) {
+        self.rim_width = rim_width;
+    }
+
+    #[must_use]
+    pub fn with_rim_width(mut self, rim_width: f32) -> Self {
+        self.rim_width = rim_width;
+        self
+    }
+
+    pub fn outline_width(&self) -> f32 {
+        self.outline_width
+    }
+
+    pub fn set_outline_width(&mut self, outline_width: f32) {
+        self.outline_width = outline_width;
+    }
+
+    #[must_use]
+    pub fn with_outline_width(mut self, outline_width: f32) -> Self {
+        self.outline_width = outline_width;
+        self
+    }
+
+    pub fn double_sided(&self) -> bool {
+        self.double_sided
+    }
+
+    pub fn set_double_sided(&mut self, double_sided: bool) {
+        self.double_sided = double_sided;
+    }
+
+    #[must_use]
+    pub fn with_double_sided(mut self, double_sided: bool) -> Self {
+        self.double_sided = double_sided;
+        self
+    }
+
+    pub(crate) fn to_uniforms(&self) -> StylizedMaterialUniforms {
         let texture_flags = if self.albedo_texture.is_some() || self.albedo_runtime_texture.is_some() {
             PBR_TEXTURE_BASE_COLOR
         } else {
@@ -246,8 +574,7 @@ impl StylizedMaterial {
         self.to_uniforms_with_texture_flags(texture_flags)
     }
 
-    #[doc(hidden)]
-    pub fn to_uniforms_with_texture_flags(&self, texture_flags: u32) -> StylizedMaterialUniforms {
+    pub(crate) fn to_uniforms_with_texture_flags(&self, texture_flags: u32) -> StylizedMaterialUniforms {
         let alpha_cutoff = match self.alpha_mode {
             AlphaMode::Cutoff(c) => c,
             _ => 0.0,
@@ -288,8 +615,7 @@ impl StylizedMaterial {
         }
     }
 
-    #[doc(hidden)]
-    pub fn bind_group_layout(gpu: &GpuDevice, bind_groups: &mut BindGroupStore) -> GpuBindGroupLayoutId {
+    pub(crate) fn bind_group_layout(gpu: &GpuDevice, bind_groups: &mut BindGroupStore) -> GpuBindGroupLayoutId {
         let mut entries = vec![crate::binding_layouts::fragment_uniform_entry(0)];
         entries.extend((0..8).flat_map(|slot| {
             let base = slot * 2 + 1;
@@ -305,8 +631,7 @@ impl StylizedMaterial {
     }
 
     #[allow(clippy::too_many_arguments)]
-    #[doc(hidden)]
-    pub fn create_bind_group(
+    pub(crate) fn create_bind_group(
         &self,
         gpu: &GpuDevice,
         buffers: &mut BufferStore,
@@ -339,8 +664,7 @@ impl StylizedMaterial {
     }
 
     #[allow(clippy::too_many_arguments)]
-    #[doc(hidden)]
-    pub fn create_bind_group_raw_full(
+    pub(crate) fn create_bind_group_raw_full(
         gpu: &GpuDevice,
         buffers: &mut BufferStore,
         bind_groups: &mut BindGroupStore,

@@ -31,7 +31,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 | `gpu` | `LineGpuResources` (pipeline, per-ribbon buffers, the view of each output), `LineRenderTarget`, `prepare_line_gpu_resources` |
 | `render_feature`, `plugin` | `AcaciaLineRenderFeature`; `LinePlugin` |
 | `shader_registry` | `VARIANT_SETS`, with `shader-authoring` |
-| `src/script.rs` | Explicit opt-in script API re-exports |
+| `src/script.rs`, `src/engine.rs` | Opt-in script re-exports; engine state (`LineRendererState`, `TrailRendererState`), wire conversions and `check_*`/`apply_*` writes |
 
 The shader is `shaders/line/line.wgsl`, which imports the expansion in
 `shaders/line/ribbon.wgsl` and `shaders/common/view_uniform.wgsl`.

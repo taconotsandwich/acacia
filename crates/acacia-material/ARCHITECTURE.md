@@ -23,7 +23,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `plugin`, `lit_plugin`, `pbr_plugin`, `advanced_plugin` | `UnlitPlugin`, `LitPlugin`, `PbrPlugin` and the opt-in `AdvancedRenderingPlugin` (`AdvancedRenderingConfig`) |
-| `material`, `loader`, `unlit`, `lit`, `pbr`, `stylized` | `Material`, `MaterialStore`, `MaterialPassInfo` routing, `MaterialGpuSignature`; each kind's uniforms, pipeline resources and `.acaciadata` loader |
+| `material`, `engine`, `loader`, `unlit`, `lit`, `pbr`, `stylized` | `Material` (sealed via `engine::MaterialEngine`), `MaterialStore`, `MaterialPassInfo` routing, `MaterialGpuSignature`; engine GPU/validation helpers; each kind's accessors, uniforms, pipeline resources and `.acaciadata` loader |
 | `project_material` | Authored materials over `MaterialShader` and `MaterialInstance`: stores, runtime overrides, `AuthoredMaterialError`, GPU bind groups and pipelines |
 | `draw`, `sort_key` | `DrawCommand`, `DrawLists`, `MaterialBindGroupStore`; the 64-bit `SortKey` |
 | `systems` | PreRender systems (material sync, camera uniforms, draw collection, static instance draws); the `Camera3D` kind cameras and their frame steps (`src/systems/frame_plan.rs`), and probe-face capture |

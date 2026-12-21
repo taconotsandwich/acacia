@@ -77,10 +77,10 @@ impl Harness {
         let registry = self.world.resource_mut::<RuntimeTextureRegistry>();
         let handle = registry.create(4, 2, format).expect("a texture with area is created");
         if uploaded {
-            registry
-                .get_mut(handle)
-                .expect("the texture was just created")
-                .gpu_texture = Some(GpuTextureId::from_parts(7, 1).unwrap());
+            acacia_gpu::engine::RuntimeTextureState::of_mut(
+                registry.get_mut(handle).expect("the texture was just created"),
+            )
+            .gpu_texture = Some(GpuTextureId::from_parts(7, 1).unwrap());
         }
         handle.value()
     }

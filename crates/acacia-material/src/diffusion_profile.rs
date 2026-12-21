@@ -30,18 +30,18 @@ pub use table::{DIFFUSION_PROFILE_ENERGY, DIFFUSION_PROFILE_SLOTS, DiffusionProf
 pub struct DiffusionProfile {
     /// How far each of red, green and blue scatters, as a fraction of
     /// [`scatter_distance`](Self::scatter_distance), each in `[0, 1]`.
-    pub scatter_color: Vec3,
+    pub(crate) scatter_color: Vec3,
     /// The profile's scattering distance `d` for a channel whose
     /// [`scatter_color`](Self::scatter_color) is 1, m. Greater than zero.
-    pub scatter_distance: f32,
+    pub(crate) scatter_distance: f32,
     /// The colour light takes on passing through a thin part of the
     /// material, each channel in `[0, 1]`.
-    pub transmission_tint: Vec3,
+    pub(crate) transmission_tint: Vec3,
     /// Index of refraction of the material under the surface, in `[1, 2]`.
-    pub ior: f32,
+    pub(crate) ior: f32,
     /// The thinnest and the thickest the material is, m, which a thickness
     /// map's 0 and 1 stand for: `0 <= min <= max`.
-    pub thickness_range: Vec2,
+    pub(crate) thickness_range: Vec2,
 }
 
 impl Resource for DiffusionProfile {}
@@ -80,9 +80,78 @@ impl fmt::Display for InvalidDiffusionProfile {
 impl std::error::Error for InvalidDiffusionProfile {}
 
 impl DiffusionProfile {
+    pub fn scatter_color(&self) -> Vec3 {
+        self.scatter_color
+    }
+
+    pub fn set_scatter_color(&mut self, scatter_color: Vec3) {
+        self.scatter_color = scatter_color;
+    }
+
+    #[must_use]
+    pub fn with_scatter_color(mut self, scatter_color: Vec3) -> Self {
+        self.scatter_color = scatter_color;
+        self
+    }
+
+    pub fn scatter_distance(&self) -> f32 {
+        self.scatter_distance
+    }
+
+    pub fn set_scatter_distance(&mut self, scatter_distance: f32) {
+        self.scatter_distance = scatter_distance;
+    }
+
+    #[must_use]
+    pub fn with_scatter_distance(mut self, scatter_distance: f32) -> Self {
+        self.scatter_distance = scatter_distance;
+        self
+    }
+
+    pub fn transmission_tint(&self) -> Vec3 {
+        self.transmission_tint
+    }
+
+    pub fn set_transmission_tint(&mut self, transmission_tint: Vec3) {
+        self.transmission_tint = transmission_tint;
+    }
+
+    #[must_use]
+    pub fn with_transmission_tint(mut self, transmission_tint: Vec3) -> Self {
+        self.transmission_tint = transmission_tint;
+        self
+    }
+
+    pub fn ior(&self) -> f32 {
+        self.ior
+    }
+
+    pub fn set_ior(&mut self, ior: f32) {
+        self.ior = ior;
+    }
+
+    #[must_use]
+    pub fn with_ior(mut self, ior: f32) -> Self {
+        self.ior = ior;
+        self
+    }
+
+    pub fn thickness_range(&self) -> Vec2 {
+        self.thickness_range
+    }
+
+    pub fn set_thickness_range(&mut self, thickness_range: Vec2) {
+        self.thickness_range = thickness_range;
+    }
+
+    #[must_use]
+    pub fn with_thickness_range(mut self, thickness_range: Vec2) -> Self {
+        self.thickness_range = thickness_range;
+        self
+    }
+
     /// Check every field against what a profile accepts.
-    #[doc(hidden)]
-    pub fn validate(&self) -> Result<(), InvalidDiffusionProfile> {
+    pub(crate) fn validate(&self) -> Result<(), InvalidDiffusionProfile> {
         let fail = |field, requirement| Err(InvalidDiffusionProfile { field, requirement });
         let unit = |color: Vec3| color.is_finite() && color.min_element() >= 0.0 && color.max_element() <= 1.0;
         if !unit(self.scatter_color) {
@@ -105,8 +174,7 @@ impl DiffusionProfile {
     }
 
     /// The scattering distance `d` of red, green and blue, m.
-    #[doc(hidden)]
-    pub fn channel_distances(&self) -> Vec3 {
+    pub(crate) fn channel_distances(&self) -> Vec3 {
         self.scatter_color * self.scatter_distance
     }
 }

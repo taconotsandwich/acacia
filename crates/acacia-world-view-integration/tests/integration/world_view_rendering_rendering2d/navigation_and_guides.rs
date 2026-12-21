@@ -95,10 +95,11 @@ fn editor_2d_gizmo_draws_for_selected_transform2d_node() {
     r.configure_editor_camera_2d();
     r.update_gizmo();
     let mut batch = acacia_gizmos::GizmoPrimitiveBatch::default();
-    r.app
-        .world
-        .resource::<acacia_gizmos::Gizmos2D>()
-        .collect_into(&acacia_gizmos::GizmoConfigStore::new(), &mut batch);
+    acacia_gizmos::engine::collect_gizmos_2d(
+        &r.app.world.resource::<acacia_gizmos::Gizmos2D>(),
+        &acacia_gizmos::GizmoConfigStore::new(),
+        &mut batch,
+    );
     assert!(!batch.is_empty(), "2D selected node should emit GPU gizmo primitives");
 
     let mut headless = ViewportRenderer::new_without_gpu(256, 256);

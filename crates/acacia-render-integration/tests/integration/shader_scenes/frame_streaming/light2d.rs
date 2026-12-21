@@ -39,12 +39,11 @@ fn spawn_light(app: &mut App, x: f32) -> acacia_ecs::Entity {
     let light = app.world.spawn();
     app.world.add_component(
         light,
-        PointLight2D {
-            color: Vec3::ONE,
-            intensity: 50.0,
-            radius: 24.0,
-            falloff: 1.0,
-        },
+        PointLight2D::default()
+            .with_color(Vec3::ONE)
+            .with_intensity(50.0)
+            .with_radius(24.0)
+            .with_falloff(1.0),
     );
     app.world.add_component(
         light,
@@ -62,14 +61,12 @@ fn spawn_wall(app: &mut App) {
     let wall = app.world.spawn();
     app.world.add_component(
         wall,
-        ShadowCaster {
-            shape: vec![
-                Vec2::new(-1.0, -8.0),
-                Vec2::new(1.0, -8.0),
-                Vec2::new(1.0, 8.0),
-                Vec2::new(-1.0, 8.0),
-            ],
-        },
+        ShadowCaster::default().with_shape(vec![
+            Vec2::new(-1.0, -8.0),
+            Vec2::new(1.0, -8.0),
+            Vec2::new(1.0, 8.0),
+            Vec2::new(-1.0, 8.0),
+        ]),
     );
     app.world.add_component(wall, WorldTransform2D::default());
 }

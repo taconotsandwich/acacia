@@ -33,7 +33,7 @@ pub(super) struct MeshTopology {
 
 impl MeshTopology {
     pub(super) fn new(mesh: &Mesh) -> Option<Self> {
-        let vertex_count = mesh.positions.len();
+        let vertex_count = mesh.positions().len();
         let triangles = triangles(mesh);
         let mut counts = vec![0_u32; vertex_count + 1];
         for corner in triangles.iter().flatten() {
@@ -61,14 +61,14 @@ impl MeshTopology {
 }
 
 fn triangles(mesh: &Mesh) -> Vec<[u32; 3]> {
-    let vertex_count = mesh.positions.len();
-    if mesh.indices.is_empty() {
+    let vertex_count = mesh.positions().len();
+    if mesh.indices().is_empty() {
         return (0..vertex_count.saturating_sub(2))
             .step_by(3)
             .map(|first| [first as u32, first as u32 + 1, first as u32 + 2])
             .collect();
     }
-    mesh.indices
+    mesh.indices()
         .as_chunks::<3>()
         .0
         .iter()

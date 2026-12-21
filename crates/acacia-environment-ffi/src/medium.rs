@@ -132,7 +132,7 @@ pub extern "C" fn acacia_environment_atmosphere_medium(
             return report("out", ArgError::Null { len: None });
         }
         let atmosphere = Atmosphere::from(data);
-        if let Err(error) = atmosphere.validate() {
+        if let Err(error) = acacia_environment::engine::validate_atmosphere(&atmosphere) {
             set_last_error(&error.to_string());
             return StatusCode::InvalidArgument;
         }

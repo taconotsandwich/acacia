@@ -201,7 +201,7 @@ pub fn lod_bridge_system(mut mesh_filters: Query<'_, &mut MeshFilter, Active>) {
         let Some(mesh) = filter.mesh.get() else {
             continue;
         };
-        let lod_count = mesh.lods.len();
+        let lod_count = acacia_mesh::engine::lods(&mesh).len();
         if lod_count == 0 {
             continue;
         }
@@ -286,7 +286,7 @@ pub fn lod_select_system(
         let Some(mesh) = mesh_filter.mesh.get() else {
             continue;
         };
-        let (center, radius) = render_bounding_sphere(&mesh.bounds, transform, skinned);
+        let (center, radius) = render_bounding_sphere(&mesh.bounds(), transform, skinned);
 
         let lod_count = mesh_filter.lod_meshes.len().min(u8::MAX as usize) as u8;
 
@@ -296,7 +296,7 @@ pub fn lod_select_system(
         let previous = current.map(|c| c.0).unwrap_or(0);
         let (level, crossfade) =
             select_lod_level(screen_size, lod_count, previous, config.hysteresis_factor, |level| {
-                boundary_threshold(&mesh.lods, level, viewport_height)
+                boundary_threshold(acacia_mesh::engine::lods(&mesh), level, viewport_height)
             });
 
         commands.insert(entity, LodIndex(level));

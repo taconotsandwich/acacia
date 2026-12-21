@@ -82,7 +82,7 @@ pub(super) fn draw(view: &GuideView<'_>, painter: &mut dyn WorldViewGuidePainter
         point_light(
             transform.position,
             transform.rotation,
-            light.range,
+            light.range(),
             view_proj,
             &mut |from, to| painter.segment_3d(from, to, view_proj, color),
         );
@@ -95,10 +95,10 @@ pub(super) fn draw(view: &GuideView<'_>, painter: &mut dyn WorldViewGuidePainter
         let color = color(entity);
         let inner = rgba_u8(with_alpha(view.palette.guide(view.selected(entity)), SPOT_INNER_ALPHA));
         let frame = Frame::of(&transform);
-        spot_cone(frame, light.range, light.outer_angle, &mut |from, to| {
+        spot_cone(frame, light.range(), light.outer_angle(), &mut |from, to| {
             painter.segment_3d(from, to, view_proj, color)
         });
-        spot_inner_circle(frame, light.range, light.inner_angle, &mut |from, to| {
+        spot_inner_circle(frame, light.range(), light.inner_angle(), &mut |from, to| {
             painter.segment_3d(from, to, view_proj, inner)
         });
     });
@@ -121,7 +121,7 @@ pub(super) fn draw(view: &GuideView<'_>, painter: &mut dyn WorldViewGuidePainter
         };
         let color = color(entity);
         let mut segment = |from, to| painter.segment_3d(from, to, view_proj, color);
-        geometry::wire_rect(transform.position, transform.rotation, light.size, &mut segment);
+        geometry::wire_rect(transform.position, transform.rotation, light.size(), &mut segment);
         area_direction(Frame::of(&transform), &mut segment);
     });
     world.for_each_instance::<DiscLight>(Active, |entity, light| {
@@ -131,7 +131,7 @@ pub(super) fn draw(view: &GuideView<'_>, painter: &mut dyn WorldViewGuidePainter
         let color = color(entity);
         let mut segment = |from, to| painter.segment_3d(from, to, view_proj, color);
         let frame = Frame::of(&transform);
-        geometry::wire_disc(frame.position, frame.forward, light.radius, &mut segment);
+        geometry::wire_disc(frame.position, frame.forward, light.radius(), &mut segment);
         area_direction(frame, &mut segment);
     });
 }
@@ -227,22 +227,22 @@ pub(in crate::world_view) fn handles(world: &World, entity: Entity, view_proj: M
             .map(|side| LightHandle {
                 component: "PointLight3D",
                 field: "range",
-                value: light.range,
+                value: light.range(),
                 min: MIN_RANGE,
                 max: f32::MAX,
-                at: frame.position + side * light.range,
+                at: frame.position + side * light.range(),
                 drag,
                 write: write_point_range,
             })
             .to_vec();
     }
     if let Some(light) = world.get_component::<SpotLight>(entity) {
-        let tip = frame.position + frame.forward * light.range;
+        let tip = frame.position + frame.forward * light.range();
         return vec![
             LightHandle {
                 component: "SpotLight",
                 field: "range",
-                value: light.range,
+                value: light.range(),
                 min: MIN_RANGE,
                 max: f32::MAX,
                 at: tip,
@@ -255,10 +255,10 @@ pub(in crate::world_view) fn handles(world: &World, entity: Entity, view_proj: M
             LightHandle {
                 component: "SpotLight",
                 field: "outer_angle",
-                value: light.outer_angle,
-                min: light.inner_angle.clamp(0.0, MAX_SPOT_ANGLE),
+                value: light.outer_angle(),
+                min: light.inner_angle().clamp(0.0, MAX_SPOT_ANGLE),
                 max: MAX_SPOT_ANGLE,
-                at: tip + frame.up * cone_radius(light.range, light.outer_angle),
+                at: tip + frame.up * cone_radius(light.range(), light.outer_angle()),
                 drag: LightDrag::Angle {
                     origin: frame.position,
                     axis: frame.forward,
@@ -273,19 +273,19 @@ pub(in crate::world_view) fn handles(world: &World, entity: Entity, view_proj: M
 
 fn write_point_range(world: &mut World, entity: Entity, value: f32) {
     if let Some(light) = world.get_component_mut::<PointLight3D>(entity) {
-        light.range = value;
+        light.set_range(value);
     }
 }
 
 fn write_spot_range(world: &mut World, entity: Entity, value: f32) {
     if let Some(light) = world.get_component_mut::<SpotLight>(entity) {
-        light.range = value;
+        light.set_range(value);
     }
 }
 
 fn write_spot_outer_angle(world: &mut World, entity: Entity, value: f32) {
     if let Some(light) = world.get_component_mut::<SpotLight>(entity) {
-        light.outer_angle = value;
+        light.set_outer_angle(value);
     }
 }
 

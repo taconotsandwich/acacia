@@ -15,7 +15,7 @@ impl Resource for CapturedNavigationQueue {}
 
 pub fn capture_navigation_queue(gizmos: Res<Gizmos3D>, mut captured: ResMut<CapturedNavigationQueue>) {
     let mut batch = GizmoPrimitiveBatch::default();
-    gizmos.collect_into(&GizmoConfigStore::new(), &mut batch);
+    acacia_gizmos::engine::collect_gizmos_3d(&gizmos, &GizmoConfigStore::new(), &mut batch);
     captured.lines = batch.segments.len();
     captured.triangles = batch.triangles.len();
 }

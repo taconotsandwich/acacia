@@ -1,6 +1,6 @@
 use super::bake::{self, PendingBake, Readback, ReflectionBakeError, ReflectionBakeEvent};
 use super::*;
-use acacia_gpu::{RenderTexture, RenderTextureRegistry, TextureFormat, TextureStore};
+use acacia_gpu::{RenderTexture, RenderTextureRegistry, TextureStore};
 use acacia_light3d::{IblFilter, IblPrefilteredEnv, PREFILTER_BASE_SIZE, ReflectionProbeRequests};
 use acacia_render::RenderFrame;
 use acacia_rhi::Handle as GpuHandle;
@@ -179,16 +179,16 @@ fn plan_capture(world: &mut World) -> Option<CapturePlan> {
             authored.push((entity, probe.clone(), *transform));
         }
         if valid(probe, transform)
-            && (probe.mode == ReflectionProbeMode::Realtime
+            && (probe.mode() == ReflectionProbeMode::Realtime
                 || state.loaded.iter().any(|loaded| loaded.entity == entity))
         {
             candidates.push((entity, probe.clone(), *transform));
         }
     });
     authored.sort_by_key(|(entity, _, _)| *entity);
-    candidates.sort_by_key(|(entity, probe, _)| (std::cmp::Reverse(probe.importance), *entity));
+    candidates.sort_by_key(|(entity, probe, _)| (std::cmp::Reverse(probe.importance()), *entity));
     candidates.truncate(MAX_REFLECTION_PROBES);
-    candidates.retain(|(_, probe, _)| probe.mode == ReflectionProbeMode::Realtime);
+    candidates.retain(|(_, probe, _)| probe.mode() == ReflectionProbeMode::Realtime);
     let invalid: Vec<_> = state
         .runtime
         .bakes
@@ -220,15 +220,15 @@ fn plan_capture(world: &mut World) -> Option<CapturePlan> {
         });
         let key = CaptureKey {
             position: transform.position,
-            culling_mask: probe.culling_mask,
+            culling_mask: probe.culling_mask(),
         };
-        if entry.cycle.plan(key, probe.update, requests.contains(entity)) {
-            let budget = if probe.time_sliced { 1 } else { 6 };
+        if entry.cycle.plan(key, probe.update(), requests.contains(entity)) {
+            let budget = if probe.time_sliced() { 1 } else { 6 };
             let faces = entry
                 .cycle
                 .planned_faces(budget)
                 .map(|face| {
-                    crate::systems::plan_probe_face(world, entity, transform.position, probe.culling_mask, face)
+                    crate::systems::plan_probe_face(world, entity, transform.position, probe.culling_mask(), face)
                 })
                 .collect();
             jobs.push(CaptureJob { entity, faces });
@@ -251,7 +251,7 @@ fn plan_capture(world: &mut World) -> Option<CapturePlan> {
         });
         let key = CaptureKey {
             position: transform.position,
-            culling_mask: probe.culling_mask,
+            culling_mask: probe.culling_mask(),
         };
         if !bake.started {
             entry.cycle.restart(key);
@@ -264,7 +264,7 @@ fn plan_capture(world: &mut World) -> Option<CapturePlan> {
         let faces = entry
             .cycle
             .planned_faces(1)
-            .map(|face| crate::systems::plan_probe_face(world, entity, transform.position, probe.culling_mask, face))
+            .map(|face| crate::systems::plan_probe_face(world, entity, transform.position, probe.culling_mask(), face))
             .collect();
         jobs.push(CaptureJob { entity, faces });
     }
@@ -346,7 +346,7 @@ fn ensure_gpu(
     let hdr_format = world
         .get_resource::<acacia_render::RenderTargetSettings>()
         .map_or(acacia_rhi::TextureFormat::Rgba16Float, |settings| settings.hdr_format);
-    let format = TextureFormat::from_color_format(hdr_format)
+    let format = acacia_gpu::engine::texture_format_from_rhi(hdr_format)
         .filter(|format| format.supports_render_texture())
         .ok_or_else(|| acacia_gpu::GpuError::Command("unsupported reflection capture color format".into()))?;
     let target_matches = match (
@@ -357,7 +357,7 @@ fn ensure_gpu(
             .runtime
             .target
             .and_then(|target| registry.get(target))
-            .and_then(|target| target.color_texture)
+            .and_then(|target| acacia_gpu::engine::RenderTextureState::of(target).color_texture)
             .and_then(|texture| textures.texture(texture).ok())
             .is_some_and(|texture| texture.format() == hdr_format),
         _ => return Ok(()),
@@ -426,7 +426,7 @@ fn capture_probe(
             let registry = world.resource::<RenderTextureRegistry>();
             registry
                 .get(target)
-                .and_then(|target| target.color_texture)
+                .and_then(|target| acacia_gpu::engine::RenderTextureState::of(target).color_texture)
                 .ok_or("reflection face target disappeared")?
         };
         let source = world

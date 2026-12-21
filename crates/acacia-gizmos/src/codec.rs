@@ -221,13 +221,13 @@ impl GizmoCommandEncoder {
         self.push_op(GizmoOpcode::PushStyle);
         self.push_color(style.color);
         self.push_f32(style.line_width_px);
-        self.push_u8(style.depth_mode.tag());
+        self.push_u8(crate::engine::depth_mode_tag(style.depth_mode));
         self.push_u8(style.line_style as u8);
         self.push_u8(style.join as u8);
         self.push_u8(style.cap as u8);
         self.push_f32(style.dash_period_px);
         self.push_f32(style.duration_secs);
-        self.push_f32(style.depth_mode.occluded_alpha());
+        self.push_f32(crate::engine::depth_mode_occluded_alpha(style.depth_mode));
         self.push_u16(style.group.0);
         self.push_u32(style.layer_mask);
     }

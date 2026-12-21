@@ -469,7 +469,7 @@ fn transparent_multi_view_cameras_composite_opposing_orders_billboards_and_ties_
         .world
         .resource::<RenderTextureRegistry>()
         .get(extra_rt)
-        .and_then(|rt| rt.color_texture)
+        .and_then(|rt| acacia_gpu::engine::RenderTextureState::of(rt).color_texture)
         .expect("extra camera color texture");
     let extra_px = read_center_pixel(&gpu, &scene.app.world, extra_tex);
 

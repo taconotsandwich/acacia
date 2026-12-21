@@ -144,7 +144,8 @@ impl WorldView3d for Editor3dView {
     fn mesh_bounds(&self, world: &World, entity: Entity) -> Option<(Vec3, Vec3)> {
         let filter = world.get_component::<MeshFilter>(entity)?;
         let mesh = filter.mesh.get()?;
-        Some((mesh.bounds.min, mesh.bounds.max))
+        let bounds = mesh.bounds();
+        Some((bounds.min, bounds.max))
     }
 
     fn mesh_triangles(&self, world: &World, entity: Entity) -> Vec<[Vec3; 3]> {
@@ -154,7 +155,7 @@ impl WorldView3d for Editor3dView {
         else {
             return Vec::new();
         };
-        picking::mesh_triangles(&mesh.positions, &mesh.indices)
+        picking::mesh_triangles(mesh.positions(), mesh.indices())
     }
 
     fn draws_entity(&self, world: &World, entity: Entity) -> bool {
@@ -193,7 +194,8 @@ impl WorldView3d for Editor3dView {
         let mesh = acacia_mesh::MeshLoader
             .load(bytes, &mut LoadContext::new(id))
             .map_err(acacia_editor_host::world_view::WorldViewError::renderer)?;
-        Ok((mesh.positions.into_iter().map(Vec3::from).collect(), mesh.indices))
+        let data = acacia_mesh::engine::mesh_into_data(mesh);
+        Ok((data.positions.into_iter().map(Vec3::from).collect(), data.indices))
     }
 
     fn clear_hydrated_materials(&self, world: &mut World) {

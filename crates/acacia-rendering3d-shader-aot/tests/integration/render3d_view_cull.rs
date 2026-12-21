@@ -255,7 +255,7 @@ fn check_extra_camera_gpu_cull(gpu: &GpuDevice) {
         .world
         .resource::<RenderTextureRegistry>()
         .get(extra_rt)
-        .and_then(|rt| rt.color_texture)
+        .and_then(|rt| acacia_gpu::engine::RenderTextureState::of(rt).color_texture)
         .expect("extra camera color texture");
     let pixels = pollster::block_on(acacia_gpu::read_texture_rgba8(
         gpu,

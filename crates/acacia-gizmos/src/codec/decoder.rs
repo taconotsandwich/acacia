@@ -7,7 +7,7 @@ use super::{
 };
 use crate::gizmos2d::Gizmos2D;
 use crate::gizmos3d::Gizmos3D;
-use crate::style::{GizmoCap, GizmoDepthMode, GizmoGroup, GizmoLineJoin, GizmoLineStyle, GizmoMarkerShape, GizmoStyle};
+use crate::style::{GizmoCap, GizmoGroup, GizmoLineJoin, GizmoLineStyle, GizmoMarkerShape, GizmoStyle};
 
 impl<'a> GizmoCommandDecoder<'a> {
     /// Parse header and decode commands into [`Gizmos2D`].
@@ -526,7 +526,7 @@ impl<'a> GizmoCommandDecoder<'a> {
         let group = GizmoGroup(self.read_u16()?);
         let layer_mask = self.read_u32()?;
 
-        let depth_mode = GizmoDepthMode::from_raw(depth_tag, occluded_alpha)
+        let depth_mode = crate::engine::depth_mode_from_raw(depth_tag, occluded_alpha)
             .ok_or(GizmoCodecError::InvalidEnumTag("depth_mode", depth_tag))?;
         let line_style =
             GizmoLineStyle::from_u8(line_tag).ok_or(GizmoCodecError::InvalidEnumTag("line_style", line_tag))?;

@@ -96,7 +96,6 @@ fn a_late_font_load_reshapes_the_placeholder_instead_of_losing_it() {
 fn settled_unsuccessful_fonts_invalidate_the_pending_placeholder_shape() {
     use acacia_core::AssetState;
     use acacia_loader::{AssetError, Handle };
-    use acacia_text::Font;
     for terminal in [
         AssetState::Loaded,
         AssetState::Failed,
@@ -118,13 +117,15 @@ fn settled_unsuccessful_fonts_invalidate_the_pending_placeholder_shape() {
         let faces = world.get_resource::<FontSystem>().unwrap().face_count();
 
         let settled = match terminal {
-            AssetState::Loaded => handle.set_loaded(Font {
-                bytes: Vec::new(),
-                family: String::new(),
-                weight: 400,
-                style: acacia_text::FontStyle::Normal,
-                stretch: Default::default(),
-            }),
+            AssetState::Loaded => handle.set_loaded(acacia_text::engine::font_from_state(
+                acacia_text::engine::FontState {
+                    bytes: Vec::new(),
+                    family: String::new(),
+                    weight: 400,
+                    style: acacia_text::FontStyle::Normal,
+                    stretch: Default::default(),
+                },
+            )),
             AssetState::Failed => handle.set_failed(std::sync::Arc::new(AssetError::Deserialize(
                 "invalid font".into(),
             ))),

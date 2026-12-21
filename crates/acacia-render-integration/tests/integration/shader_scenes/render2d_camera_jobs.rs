@@ -301,7 +301,7 @@ fn a_camera2d_renders_into_its_target_texture_at_the_targets_size() {
         .world
         .resource::<RenderTextureRegistry>()
         .get(target)
-        .and_then(|target| target.color_texture)
+        .and_then(|target| acacia_gpu::engine::RenderTextureState::of(target).color_texture)
         .expect("the render texture's colour target");
     let textures = app.world.resource::<TextureStore>();
     let pixels = pollster::block_on(acacia_gpu::read_texture_rgba8(

@@ -28,7 +28,8 @@ Package: `acacia-rendering3d`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `components`, `area`, `units` | Directional, point, spot, rect and disc lights; `AtmosphereLight` roles; `AREA_LIGHT_CUTOFF_LUX` ranges; `luminous_intensity` and `luminous_power` |
+| `components`, `area`, `units` | Directional, point, spot, rect and disc lights (private fields with accessors); `AtmosphereLight` roles; `AREA_LIGHT_CUTOFF_LUX` ranges; `luminous_intensity` and `luminous_power` |
+| `engine` | Validation, decode, capture request, and `check_*` / `apply_*` write helpers for `acacia-rendering3d-ffi` and engine consumers |
 | `node_descriptors` | `acacia.render3d.*` descriptors for the five light kinds |
 | `shadow` | `ShadowConfig`, `ShadowFilter`, `ShadowAtlas`, `ShadowState`, `LightShadowSlots`, `ShadowBuffer`, slot budgets, cascade splits and light projections |
 | `reflection`, `reflection_data` | `ReflectionProbe` and its descriptor, `ReflectionProbeRequests`; the baked cube asset and loader |

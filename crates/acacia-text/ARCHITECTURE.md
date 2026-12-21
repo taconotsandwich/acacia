@@ -28,7 +28,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `style` | Text style enums (`TextAlign`, `UnicodeBidi`, `WhiteSpace`, `OverflowWrap`, `WordBreak`, `TextDecorationLine`, `TextDecorationThickness`, `TextDecorationStyle`, `Direction`, `TextTransform`, `FontStyle`) and `RangeClass` |
-| `font_system`, `font_asset` | `FontSystem` (with monotonic `revision`); `Font`, the `acacia.text.font` asset, and `FontLoader` |
+| `font_system`, `font_asset`, `engine` | `FontSystem` (with monotonic `revision`); `Font`, the `acacia.text.font` asset, `FontLoader`, and engine-only `FontState`/`font_from_bytes`/`font_text_attributes` |
 | `font_metrics` | `FontUnitMetrics`, `FontMetrics` trait, and `FontMetricsSource`, the `ch`, `ex`, ascent, descent and line gap of a `FontSystem` snapshot |
 | `preparation`, `prepared_text`, `transform` | `prepare_inline_fragments` over `InlineFragment`s; `PreparedText` and its `PreparedRun` source mapping; `text-transform` casing |
 | `shaper`, `shaper_flow`, `source_spans` | `TextShaper` (`shape`, `shape_rich`, `shape_rich_styled`), `TextAttributes`, `ShapingSpan`, `RichSpan` and the bidi level it resolved to over a paragraph wider than the text shaped (`bidi_level`): once any span of a call has one, every span is written at exactly its level, the base mark opening each paragraph and one override per level raised and one pop per level dropped only where the level changes, so spans at one level still shape as one run, their own `direction` and `unicode-bidi` unread and a level below the base's laid out at the base; family runs and indent; buffer offsets back to each prepared text |
@@ -120,7 +120,7 @@ Package: `acacia-rendering`. Zone: runtime.
   `cosmic-text`, `swash`, `unicode-bidi`, `unicode-segmentation`, `unicode-linebreak`,
   `hashbrown`, `serde`.
 - Dependents: `acacia-render` (inserts `FontSystem` and `GlyphAtlas` as resources and registers `FontLoader`),
-  `acacia-rendering-import` (validates fonts with `Font::from_bytes`), `acacia-ui-style`, `acacia-ui-core`,
+  `acacia-rendering-import` (validates fonts with `engine::font_from_bytes`), `acacia-ui-style`, `acacia-ui-core`,
   `acacia-ui-layout`, `acacia-ui`, `acacia-ui-paint`, `acacia-ui-mount`, `acacia-ui-draw`, `acacia-ui-input`,
   `acacia-ui-editor`; tests of `acacia-ui-shader-aot`.
 

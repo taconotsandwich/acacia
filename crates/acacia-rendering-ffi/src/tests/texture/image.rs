@@ -78,9 +78,10 @@ fn an_image_becomes_a_texture_of_its_size_and_pixels_awaiting_a_gpu() {
                     .expect("the handle names the new texture");
                 assert_eq!((texture.width, texture.height), (4, 2));
                 assert_eq!(texture.format, format);
-                assert_eq!(texture.cpu_buffer, rows());
-                assert!(texture.gpu_dirty, "the pixels wait for a GPU to upload to");
-                assert_eq!(texture.gpu_texture, None);
+                let state = acacia_gpu::engine::RuntimeTextureState::of(texture);
+                assert_eq!(state.cpu_buffer, rows());
+                assert!(state.gpu_dirty, "the pixels wait for a GPU to upload to");
+                assert_eq!(state.gpu_texture, None);
             });
             assert_eq!(acacia_runtime_texture_destroy(handle), StatusCode::Ok);
         }

@@ -87,13 +87,16 @@ impl SurfaceVertex {
 }
 
 impl Mesh {
-    #[doc(hidden)]
-    pub fn surface_vertices(&self) -> Vec<SurfaceVertex> {
-        self.surface_vertices_for_geometry(&self.positions, &self.normals)
+    pub(crate) fn surface_vertices_internal(&self) -> Vec<SurfaceVertex> {
+        self.surface_vertices_for_geometry_internal(&self.positions, &self.normals)
     }
 
-    #[doc(hidden)]
-    pub fn surface_vertices_for_geometry(
+    #[cfg(test)]
+    pub(crate) fn surface_vertices(&self) -> Vec<SurfaceVertex> {
+        self.surface_vertices_internal()
+    }
+
+    pub(crate) fn surface_vertices_for_geometry_internal(
         &self,
         positions: &[[f32; 3]],
         authored_normals: &[[f32; 3]],

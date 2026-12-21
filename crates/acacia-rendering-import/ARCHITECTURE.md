@@ -22,7 +22,7 @@ Package: `acacia-rendering`. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
-| `src/lib.rs` | `register`, `register_with_terrain`, `register_copy_importer_extensions` (`ttf`, `otf` validated with `Font::from_bytes` as `acacia.text.font`), and `register_ui_authoring` |
+| `src/lib.rs` | `register`, `register_with_terrain`, `register_copy_importer_extensions` (`ttf`, `otf` validated with `acacia_text::engine::font_from_bytes` as `acacia.text.font`), and `register_ui_authoring` |
 | `image_importer` | `ImageImporter`, `TerrainImageImporter`, `IMAGE_IMPORTER_ALGORITHM`; bakes the ATEX texture and, for sprites, the slices |
 | `image_import_settings` | `ImageImportSettings` and `ImageAssetKind`; schema, decode and the range checks the schema cannot express |
 | `shader_importer` | `ShaderImporter`: writes the WGSL text as a `Shader` payload |

@@ -120,7 +120,7 @@ pub fn qualify_zones(gpu: &GpuDevice) {
                                 );
                             } else {
                                 app.world.query_each_mut::<(&mut Atmosphere,), acacia_ecs::Active, ()>(
-                                    |(atmosphere,)| atmosphere.haze = if layers == 1 { 4.0 } else { 1.0 },
+                                    |(atmosphere,)| atmosphere.set_haze(if layers == 1 { 4.0 } else { 1.0 }),
                                 );
                             }
                             app.world.resource_mut::<AcaciaRenderer>().shape_for(Some(path));

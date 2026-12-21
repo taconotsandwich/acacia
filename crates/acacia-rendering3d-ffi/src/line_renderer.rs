@@ -1,42 +1,18 @@
 //! FFI exports for the `LineRenderer` component: its point list, widths,
-//! colours, joint tessellation and texture mapping. Setters defer during script
-//! dispatch through the world command queue, and the point list reads back
-//! through a byte overlay so a script observes its own pending writes.
+//! colours, joint tessellation and texture mapping. Writes validate immediately
+//! and route through `acacia_scripting_core::checked_write`.
 
-use acacia_line::{LineAlignment, LineRenderer, TextureMode};
+use acacia_core::{Color, Entity};
+use acacia_line::LineRenderer;
+use acacia_line::engine;
 use acacia_scripting_core::FfiEntity;
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::{with_alive_entity, with_component_mut_or_report};
+use acacia_scripting_core::checked_write::write_component;
+use acacia_scripting_core::ffi::validation::bool_from_u8;
 pub(super) use acacia_scripting_core::ffi::validation::require_finite_vec3;
-use acacia_scripting_core::ffi::validation::{
-    bool_from_u8, require_non_negative as require_finite_nonnegative, require_unit,
-};
-use acacia_scripting_core::script_commands;
 
-/// Helper: access the LineRenderer on a live entity, mutably.
-pub(super) fn with_line_renderer_mut<F>(entity: FfiEntity, f: F) -> StatusCode
-where
-    F: FnOnce(&mut LineRenderer) -> StatusCode + Send + Sync + 'static,
-{
-    if script_commands::is_deferred() {
-        return with_alive_entity(acacia_core::Entity::from(entity), |world, e| {
-            if world.get_component::<LineRenderer>(e).is_none() {
-                set_last_error("entity has no LineRenderer");
-                return Err(StatusCode::ComponentNotFound);
-            }
-            script_commands::push_world_command(move |world| {
-                if let Some(lr) = world.get_component_mut::<LineRenderer>(e) {
-                    let _ = f(lr);
-                }
-            });
-            Ok(StatusCode::Ok)
-        })
-        .unwrap_or_else(|status| status);
-    }
-
-    with_component_mut_or_report::<LineRenderer>(entity, "entity has no LineRenderer", f)
-}
+pub(super) const LINE_RENDERER_OVERLAY_KEY: &str = "acacia.render3d.line_renderer";
+pub(super) const MISSING_LINE_RENDERER: &str = "entity has no LineRenderer";
 
 mod points;
 pub use points::{
@@ -48,15 +24,13 @@ pub use points::{
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_line_renderer_set_start_width(entity: FfiEntity, width: f32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let width = match require_finite_nonnegative(width, "start_width") {
-            Ok(value) => value,
-            Err(status) => return status,
-        };
-        with_line_renderer_mut(entity, move |lr| {
-            lr.start_width = width;
-            lr.dirty = true;
-            StatusCode::Ok
-        })
+        write_component(
+            Entity::from(entity),
+            LINE_RENDERER_OVERLAY_KEY,
+            MISSING_LINE_RENDERER,
+            |current| engine::check_line_set_start_width(current, width),
+            engine::apply_line_set_start_width,
+        )
     })
 }
 
@@ -64,15 +38,13 @@ pub extern "C" fn acacia_line_renderer_set_start_width(entity: FfiEntity, width:
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_line_renderer_set_end_width(entity: FfiEntity, width: f32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let width = match require_finite_nonnegative(width, "end_width") {
-            Ok(value) => value,
-            Err(status) => return status,
-        };
-        with_line_renderer_mut(entity, move |lr| {
-            lr.end_width = width;
-            lr.dirty = true;
-            StatusCode::Ok
-        })
+        write_component(
+            Entity::from(entity),
+            LINE_RENDERER_OVERLAY_KEY,
+            MISSING_LINE_RENDERER,
+            |current| engine::check_line_set_end_width(current, width),
+            engine::apply_line_set_end_width,
+        )
     })
 }
 
@@ -86,27 +58,14 @@ pub extern "C" fn acacia_line_renderer_set_start_color(
     a: f32,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let r = match require_unit(r, "start_color.r") {
-            Ok(value) => value,
-            Err(status) => return status,
-        };
-        let g = match require_unit(g, "start_color.g") {
-            Ok(value) => value,
-            Err(status) => return status,
-        };
-        let b = match require_unit(b, "start_color.b") {
-            Ok(value) => value,
-            Err(status) => return status,
-        };
-        let a = match require_unit(a, "start_color.a") {
-            Ok(value) => value,
-            Err(status) => return status,
-        };
-        with_line_renderer_mut(entity, move |lr| {
-            lr.start_color = acacia_core::Color::new(r, g, b, a);
-            lr.dirty = true;
-            StatusCode::Ok
-        })
+        let color = Color::new(r, g, b, a);
+        write_component(
+            Entity::from(entity),
+            LINE_RENDERER_OVERLAY_KEY,
+            MISSING_LINE_RENDERER,
+            |current| engine::check_line_set_start_color(current, color),
+            engine::apply_line_set_start_color,
+        )
     })
 }
 
@@ -114,27 +73,14 @@ pub extern "C" fn acacia_line_renderer_set_start_color(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_line_renderer_set_end_color(entity: FfiEntity, r: f32, g: f32, b: f32, a: f32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let r = match require_unit(r, "end_color.r") {
-            Ok(value) => value,
-            Err(status) => return status,
-        };
-        let g = match require_unit(g, "end_color.g") {
-            Ok(value) => value,
-            Err(status) => return status,
-        };
-        let b = match require_unit(b, "end_color.b") {
-            Ok(value) => value,
-            Err(status) => return status,
-        };
-        let a = match require_unit(a, "end_color.a") {
-            Ok(value) => value,
-            Err(status) => return status,
-        };
-        with_line_renderer_mut(entity, move |lr| {
-            lr.end_color = acacia_core::Color::new(r, g, b, a);
-            lr.dirty = true;
-            StatusCode::Ok
-        })
+        let color = Color::new(r, g, b, a);
+        write_component(
+            Entity::from(entity),
+            LINE_RENDERER_OVERLAY_KEY,
+            MISSING_LINE_RENDERER,
+            |current| engine::check_line_set_end_color(current, color),
+            engine::apply_line_set_end_color,
+        )
     })
 }
 
@@ -142,16 +88,13 @@ pub extern "C" fn acacia_line_renderer_set_end_color(entity: FfiEntity, r: f32, 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_line_renderer_set_corner_vertices(entity: FfiEntity, count: i32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        if count < 0 {
-            set_last_error("corner vertex count cannot be negative");
-            return StatusCode::InvalidArgument;
-        }
-        let count = count as u32;
-        with_line_renderer_mut(entity, move |lr| {
-            lr.corner_vertices = count;
-            lr.dirty = true;
-            StatusCode::Ok
-        })
+        write_component(
+            Entity::from(entity),
+            LINE_RENDERER_OVERLAY_KEY,
+            MISSING_LINE_RENDERER,
+            |current| engine::check_line_set_corner_vertices(current, count),
+            engine::apply_line_set_corner_vertices,
+        )
     })
 }
 
@@ -159,16 +102,13 @@ pub extern "C" fn acacia_line_renderer_set_corner_vertices(entity: FfiEntity, co
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_line_renderer_set_end_cap_vertices(entity: FfiEntity, count: i32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        if count < 0 {
-            set_last_error("end cap vertex count cannot be negative");
-            return StatusCode::InvalidArgument;
-        }
-        let count = count as u32;
-        with_line_renderer_mut(entity, move |lr| {
-            lr.end_cap_vertices = count;
-            lr.dirty = true;
-            StatusCode::Ok
-        })
+        write_component(
+            Entity::from(entity),
+            LINE_RENDERER_OVERLAY_KEY,
+            MISSING_LINE_RENDERER,
+            |current| engine::check_line_set_end_cap_vertices(current, count),
+            engine::apply_line_set_end_cap_vertices,
+        )
     })
 }
 
@@ -180,11 +120,13 @@ pub extern "C" fn acacia_line_renderer_set_use_world_space(entity: FfiEntity, us
             Ok(value) => value,
             Err(status) => return status,
         };
-        with_line_renderer_mut(entity, move |lr| {
-            lr.use_world_space = use_world;
-            lr.dirty = true;
-            StatusCode::Ok
-        })
+        write_component::<LineRenderer, _, core::convert::Infallible>(
+            Entity::from(entity),
+            LINE_RENDERER_OVERLAY_KEY,
+            MISSING_LINE_RENDERER,
+            |_| Ok(use_world),
+            engine::apply_line_set_use_world_space,
+        )
     })
 }
 
@@ -192,15 +134,13 @@ pub extern "C" fn acacia_line_renderer_set_use_world_space(entity: FfiEntity, us
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_line_renderer_set_alignment(entity: FfiEntity, alignment: i32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let Some(alignment) = LineAlignment::from_i32(alignment) else {
-            set_last_error("invalid alignment value");
-            return StatusCode::InvalidArgument;
-        };
-        with_line_renderer_mut(entity, move |lr| {
-            lr.alignment = alignment;
-            lr.dirty = true;
-            StatusCode::Ok
-        })
+        write_component(
+            Entity::from(entity),
+            LINE_RENDERER_OVERLAY_KEY,
+            MISSING_LINE_RENDERER,
+            |current| engine::check_line_set_alignment(current, alignment),
+            engine::apply_line_set_alignment,
+        )
     })
 }
 
@@ -208,14 +148,12 @@ pub extern "C" fn acacia_line_renderer_set_alignment(entity: FfiEntity, alignmen
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_line_renderer_set_texture_mode(entity: FfiEntity, mode: i32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let Some(mode) = TextureMode::from_i32(mode) else {
-            set_last_error("invalid texture mode value");
-            return StatusCode::InvalidArgument;
-        };
-        with_line_renderer_mut(entity, move |lr| {
-            lr.texture_mode = mode;
-            lr.dirty = true;
-            StatusCode::Ok
-        })
+        write_component(
+            Entity::from(entity),
+            LINE_RENDERER_OVERLAY_KEY,
+            MISSING_LINE_RENDERER,
+            |current| engine::check_line_set_texture_mode(current, mode),
+            engine::apply_line_set_texture_mode,
+        )
     })
 }

@@ -283,7 +283,9 @@ fn check(world: &World, image: UIElementImage) -> Result<(), UIElementImageRefus
                     targets.get(Handle::<RenderTexture>::from_bits(bits).unwrap_or(Handle::PLACEHOLDER))
                 })
                 .ok_or(UIElementImageRefusal::UnknownRenderTexture)?;
-            if target.format.color_format() != IMAGE_FORMAT || target.sample_count != 1 {
+            if acacia_gpu::engine::texture_format_to_rhi(target.format) != IMAGE_FORMAT
+                || acacia_gpu::engine::RenderTextureState::of(target).sample_count != 1
+            {
                 return Err(UIElementImageRefusal::UnsupportedFormat);
             }
         }
@@ -298,7 +300,10 @@ fn check(world: &World, image: UIElementImage) -> Result<(), UIElementImageRefus
             if texture.format != GpuTextureFormat::Rgba8UnormSrgb {
                 return Err(UIElementImageRefusal::UnsupportedFormat);
             }
-            if texture.gpu_texture.is_none() {
+            if acacia_gpu::engine::RuntimeTextureState::of(texture)
+                .gpu_texture
+                .is_none()
+            {
                 return Err(UIElementImageRefusal::NotUploaded);
             }
         }
@@ -335,14 +340,18 @@ impl Registries<'_> {
     fn gpu_texture(&self, image: UIElementImage) -> Option<GpuTextureId> {
         match image {
             UIElementImage::RenderTexture(bits) => {
-                self.targets?
-                    .get(Handle::from_bits(bits).unwrap_or(Handle::PLACEHOLDER))?
-                    .color_texture
+                acacia_gpu::engine::RenderTextureState::of(
+                    self.targets?
+                        .get(Handle::from_bits(bits).unwrap_or(Handle::PLACEHOLDER))?,
+                )
+                .color_texture
             }
             UIElementImage::Texture(bits) => {
-                self.textures?
-                    .get(Handle::from_bits(bits).unwrap_or(Handle::PLACEHOLDER))?
-                    .gpu_texture
+                acacia_gpu::engine::RuntimeTextureState::of(
+                    self.textures?
+                        .get(Handle::from_bits(bits).unwrap_or(Handle::PLACEHOLDER))?,
+                )
+                .gpu_texture
             }
         }
     }

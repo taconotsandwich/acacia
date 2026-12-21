@@ -96,7 +96,7 @@ fn reflection_probe_round_trips_settings_discovery_and_deferred_writes() {
         let read = get_probe(entity.into());
         assert_eq!(read.importance, 9);
         scope.with_mut(|world| {
-            assert_eq!(world.get_component::<ReflectionProbe>(entity).unwrap().importance, 5);
+            assert_eq!(world.get_component::<ReflectionProbe>(entity).unwrap().importance(), 5);
         });
         script_commands::end_script_overlay();
         script_commands::exit_deferred();
@@ -104,7 +104,7 @@ fn reflection_probe_round_trips_settings_discovery_and_deferred_writes() {
             assert_eq!(script_commands::flush_core_commands(world), StatusCode::Ok);
         });
         scope.with_mut(|world| {
-            assert_eq!(world.get_component::<ReflectionProbe>(entity).unwrap().importance, 9);
+            assert_eq!(world.get_component::<ReflectionProbe>(entity).unwrap().importance(), 9);
         });
     })
     .expect("no world is bound");

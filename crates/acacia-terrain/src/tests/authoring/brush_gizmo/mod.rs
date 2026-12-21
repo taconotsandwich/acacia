@@ -350,6 +350,6 @@ fn gizmo_emits_into_gizmos_3d() {
 
     // 64 outer-ring segments + 1 centre tick = 65 segments.
     let mut batch = acacia_gizmos::GizmoPrimitiveBatch::default();
-    gizmos.collect_into(&acacia_gizmos::GizmoConfigStore::new(), &mut batch);
+    acacia_gizmos::engine::collect_gizmos_3d(&gizmos, &acacia_gizmos::GizmoConfigStore::new(), &mut batch);
     assert_eq!(batch.segments.len(), RING_SEGMENTS as usize + 1);
 }

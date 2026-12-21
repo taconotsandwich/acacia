@@ -11,17 +11,16 @@ use acacia_scripting_core::script_commands::{
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
 fn authored() -> VolumetricClouds {
-    VolumetricClouds {
-        bottom_altitude: 800.0,
-        thickness: 3200.0,
-        coverage: 0.8,
-        cloud_type: 0.7,
-        extinction: 0.02,
-        scattering_albedo: 0.95,
-        wind: glam::Vec2::new(-4.0, 3.0),
-        weather_map: AssetId::from_stable_name("test://clouds/weather"),
-        casts_shadows: false,
-    }
+    VolumetricClouds::default()
+        .with_bottom_altitude(800.0)
+        .with_thickness(3200.0)
+        .with_coverage(0.8)
+        .with_cloud_type(0.7)
+        .with_extinction(0.02)
+        .with_scattering_albedo(0.95)
+        .with_wind(glam::Vec2::new(-4.0, 3.0))
+        .with_weather_map(AssetId::from_stable_name("test://clouds/weather"))
+        .with_casts_shadows(false)
 }
 
 fn get(entity: Entity) -> Result<VolumetricClouds, StatusCode> {
@@ -52,10 +51,7 @@ fn clouds_round_trip_and_rejected_writes_are_atomic() {
         assert_eq!(get(entity), Ok(VolumetricClouds::default()));
         assert_eq!(set(entity, &authored()), StatusCode::Ok);
         assert_eq!(get(entity), Ok(authored()));
-        let invalid = VolumetricClouds {
-            coverage: 1.01,
-            ..authored()
-        };
+        let invalid = authored().with_coverage(1.01);
         assert_eq!(set(entity, &invalid), StatusCode::InvalidArgument);
         assert_eq!(get(entity), Ok(authored()));
         assert_eq!(get(missing), Err(StatusCode::ComponentNotFound));

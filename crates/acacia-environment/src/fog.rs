@@ -8,13 +8,13 @@ use std::fmt;
 #[serde(try_from = "FogFields")]
 pub struct VolumetricFog {
     /// Dimensionless density multiplier.
-    pub density: f32,
+    pub(crate) density: f32,
     /// Scattering coefficient at unit density, per metre.
-    pub scattering: f32,
+    pub(crate) scattering: f32,
     /// Absorption coefficient at unit density, per metre.
-    pub absorption: f32,
+    pub(crate) absorption: f32,
     /// Henyey-Greenstein asymmetry in [-0.99, 0.99].
-    pub anisotropy: f32,
+    pub(crate) anisotropy: f32,
 }
 
 impl Default for VolumetricFog {
@@ -39,8 +39,63 @@ impl fmt::Display for InvalidVolumetricFog {
 impl std::error::Error for InvalidVolumetricFog {}
 
 impl VolumetricFog {
-    #[doc(hidden)]
-    pub fn validate(&self) -> Result<(), InvalidVolumetricFog> {
+    pub fn density(&self) -> f32 {
+        self.density
+    }
+
+    pub fn set_density(&mut self, density: f32) {
+        self.density = density;
+    }
+
+    #[must_use]
+    pub fn with_density(mut self, density: f32) -> Self {
+        self.density = density;
+        self
+    }
+
+    pub fn scattering(&self) -> f32 {
+        self.scattering
+    }
+
+    pub fn set_scattering(&mut self, scattering: f32) {
+        self.scattering = scattering;
+    }
+
+    #[must_use]
+    pub fn with_scattering(mut self, scattering: f32) -> Self {
+        self.scattering = scattering;
+        self
+    }
+
+    pub fn absorption(&self) -> f32 {
+        self.absorption
+    }
+
+    pub fn set_absorption(&mut self, absorption: f32) {
+        self.absorption = absorption;
+    }
+
+    #[must_use]
+    pub fn with_absorption(mut self, absorption: f32) -> Self {
+        self.absorption = absorption;
+        self
+    }
+
+    pub fn anisotropy(&self) -> f32 {
+        self.anisotropy
+    }
+
+    pub fn set_anisotropy(&mut self, anisotropy: f32) {
+        self.anisotropy = anisotropy;
+    }
+
+    #[must_use]
+    pub fn with_anisotropy(mut self, anisotropy: f32) -> Self {
+        self.anisotropy = anisotropy;
+        self
+    }
+
+    pub(crate) fn validate(&self) -> Result<(), InvalidVolumetricFog> {
         for (field, value) in [
             ("density", self.density),
             ("scattering", self.scattering),

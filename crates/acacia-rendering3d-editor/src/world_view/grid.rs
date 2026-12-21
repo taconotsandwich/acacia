@@ -68,13 +68,7 @@ pub(super) fn spawn_editor_grid(app: &mut acacia_app::App) -> acacia_core::Entit
     ));
     let grid_material = MaterialId(acacia_core::AssetId::new());
     if let Some(store) = app.world.get_resource_mut::<MaterialStore>() {
-        store.insert(
-            grid_material,
-            UnlitMaterial {
-                base_color: Color::WHITE,
-                ..Default::default()
-            },
-        );
+        store.insert(grid_material, UnlitMaterial::default().with_base_color(Color::WHITE));
     }
     let grid_entity = app.world.spawn();
     app.world.add_component(
@@ -120,7 +114,7 @@ pub fn build_grid_mesh(half: f32, lines: i32, thickness: f32) -> Mesh {
     let inner = half * (1.0 - GRID_3D_FADE_OUTER_FRACTION);
     let mut add_bar = |center: [f32; 3], scale: [f32; 3], color: Color| {
         let base = positions.len() as u32;
-        for p in &unit.positions {
+        for p in unit.positions() {
             let position = [
                 p[0] * scale[0] + center[0],
                 p[1] * scale[1] + center[1],
@@ -129,10 +123,10 @@ pub fn build_grid_mesh(half: f32, lines: i32, thickness: f32) -> Mesh {
             positions.push(position);
             colors.push(faded(color, position, inner, half));
         }
-        normals.extend_from_slice(&unit.normals);
-        uvs.extend_from_slice(&unit.uvs);
-        tangents.extend_from_slice(&unit.tangents);
-        for index in &unit.indices {
+        normals.extend_from_slice(unit.normals());
+        uvs.extend_from_slice(unit.uvs());
+        tangents.extend_from_slice(unit.tangents());
+        for index in unit.indices() {
             indices.push(base + index);
         }
     };
@@ -169,7 +163,7 @@ pub fn build_grid_mesh(half: f32, lines: i32, thickness: f32) -> Mesh {
         }
     }
     let uv_sets = vec![uvs.clone()];
-    Mesh {
+    acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData {
         positions,
         normals,
         uvs,
@@ -183,7 +177,7 @@ pub fn build_grid_mesh(half: f32, lines: i32, thickness: f32) -> Mesh {
         ),
         vertex_format: MeshVertexAttributes::PositionNormalUV,
         lods: Vec::new(),
-    }
+    })
 }
 
 #[cfg(test)]

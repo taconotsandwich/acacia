@@ -12,7 +12,9 @@ fn set_static_gi_forwards_indices_to_static_instance_batches() {
     let mut record = InstanceData::zeroed();
     record.entity_index = owner_entity.index();
     let mut geometry = acacia_mesh::cube_mesh();
-    geometry.uv_sets = vec![geometry.uvs.clone(), vec![[0.25, 0.75]; geometry.vertex_count()]];
+    let uvs = geometry.uvs().to_vec();
+    let vertex_count = geometry.vertex_count();
+    *acacia_mesh::engine::uv_sets_mut(&mut geometry) = vec![uvs, vec![[0.25, 0.75]; vertex_count]];
     let mesh = acacia_loader::Handle::new(AssetId::new());
     mesh.set_loading();
     mesh.set_loaded(geometry);

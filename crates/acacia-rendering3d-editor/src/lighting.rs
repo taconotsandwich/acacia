@@ -56,13 +56,14 @@ pub(crate) fn lighting_status(view: &dyn WorldView, profile: &LightingBakeProfil
         let counts = volume.probe_counts();
         let baked = baked_data::<ProbeVolumeData>(world, entity, ProbeVolumeData::baked_path)
             .map(|data| {
-                let valid = (0..data.probe_count())
-                    .filter(|&index| data.sample(index).is_some_and(|sample| sample.validity > 0.0))
+                let total = acacia_light3d::engine::probe_volume_data_probe_count(&data);
+                let valid = (0..total)
+                    .filter(|&index| {
+                        acacia_light3d::engine::probe_volume_data_sample(&data, index)
+                            .is_some_and(|sample| sample.validity > 0.0)
+                    })
                     .count();
-                format!(
-                    "baked validity: {valid}/{} (up to 512 nominal-grid markers)",
-                    data.probe_count()
-                )
+                format!("baked validity: {valid}/{total} (up to 512 nominal-grid markers)")
             })
             .unwrap_or_else(|| "no ready baked probe data".into());
         return format!("Probe grid: {} x {} x {}; {baked}", counts[0], counts[1], counts[2]);

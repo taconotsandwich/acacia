@@ -13,41 +13,11 @@ pub enum GizmoDepthMode {
     Overlay,
 }
 
+#[cfg(test)]
 impl GizmoDepthMode {
-    /// Binary/FFI numeric tag (`0 = DepthTested`, `1 = Occluded`, `2 = Overlay`).
     #[must_use]
-    #[doc(hidden)]
-    pub const fn tag(self) -> u8 {
-        match self {
-            Self::DepthTested => 0,
-            Self::Occluded(_) => 1,
-            Self::Overlay => 2,
-        }
-    }
-
-    /// Dimmed alpha multiplier when `Occluded`, or `1.0` otherwise.
-    #[must_use]
-    #[doc(hidden)]
-    pub fn occluded_alpha(self) -> f32 {
-        match self {
-            Self::Occluded(alpha) => alpha.clamp(0.0, 1.0),
-            Self::DepthTested | Self::Overlay => 1.0,
-        }
-    }
-
-    /// Reconstruct from binary/FFI tag and occluded alpha.
-    #[must_use]
-    #[doc(hidden)]
-    pub fn from_raw(tag: u8, occluded_alpha: f32) -> Option<Self> {
-        if !occluded_alpha.is_finite() || occluded_alpha < 0.0 {
-            return None;
-        }
-        match tag {
-            0 => Some(Self::DepthTested),
-            1 => Some(Self::Occluded(occluded_alpha.clamp(0.0, 1.0))),
-            2 => Some(Self::Overlay),
-            _ => None,
-        }
+    pub(crate) fn from_raw(tag: u8, occluded_alpha: f32) -> Option<Self> {
+        crate::engine::depth_mode_from_raw(tag, occluded_alpha)
     }
 }
 

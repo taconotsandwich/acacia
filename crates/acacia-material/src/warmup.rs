@@ -78,7 +78,7 @@ pub(crate) fn usages(world: &World, store: &MaterialStore) -> Vec<Usage> {
                         .and_then(|server| server.get_handle::<acacia_mesh::Mesh>(filter.mesh.id()))
                         .and_then(|handle| handle.get())
                 });
-                !filter.lod_meshes.is_empty() || mesh.is_some_and(|mesh| !mesh.lods.is_empty())
+                !filter.lod_meshes.is_empty() || mesh.is_some_and(|mesh| !acacia_mesh::engine::lods(&mesh).is_empty())
             });
             uses.push(Usage {
                 material: renderer.material,

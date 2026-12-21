@@ -64,13 +64,16 @@ fn resolve_geometry(
 pub fn build_mesh_geometry(mesh: &Mesh, vertices: &mut Vec<VfxGeometryVertex>, indices: &mut Vec<u32>) {
     vertices.clear();
     indices.clear();
-    vertices.reserve(mesh.positions.len());
-    for (i, position) in mesh.positions.iter().enumerate() {
+    let positions = mesh.positions();
+    let uvs = mesh.uvs();
+    let colors = mesh.colors();
+    let mesh_indices = mesh.indices();
+    vertices.reserve(positions.len());
+    for (i, position) in positions.iter().enumerate() {
         vertices.push(VfxGeometryVertex {
             position: *position,
-            uv: mesh.uvs.get(i).copied().unwrap_or([0.0, 0.0]),
-            color: mesh
-                .colors
+            uv: uvs.get(i).copied().unwrap_or([0.0, 0.0]),
+            color: colors
                 .get(i)
                 .map(|c| [c.r, c.g, c.b, c.a])
                 .unwrap_or(Vec4::ONE.to_array()),
@@ -80,10 +83,10 @@ pub fn build_mesh_geometry(mesh: &Mesh, vertices: &mut Vec<VfxGeometryVertex>, i
     // An index that names a vertex the mesh does not have would make the GPU
     // read past the uploaded buffer, so a mesh with any such index is drawn as
     // a plain sequential list instead of being trusted.
-    if mesh.indices.is_empty() || mesh.indices.iter().any(|index| *index >= count) {
+    if mesh_indices.is_empty() || mesh_indices.iter().any(|index| *index >= count) {
         indices.extend(0..count);
     } else {
-        indices.extend_from_slice(&mesh.indices);
+        indices.extend_from_slice(mesh_indices);
     }
     indices.truncate(indices.len() - indices.len() % 3);
 }

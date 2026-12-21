@@ -44,7 +44,8 @@ pub fn rehydrate_mesh_assets(world: &mut World, changed: &HashSet<AssetId>, arti
         let base_changed = changed.contains(&base_id);
         let lod_changed = filter.lod_meshes.iter().any(|handle| changed.contains(&handle.id()))
             || filter.mesh.get().is_some_and(|mesh| {
-                (0..mesh.lods.len()).any(|index| changed.contains(&AssetId::subasset(base_id, &format!("lod/{index}"))))
+                (0..acacia_mesh::engine::lods(&mesh).len())
+                    .any(|index| changed.contains(&AssetId::subasset(base_id, &format!("lod/{index}"))))
             });
         if base_changed || lod_changed {
             targets.push((entity, base_id, base_changed));
@@ -83,7 +84,7 @@ pub fn rehydrate_mesh_assets(world: &mut World, changed: &HashSet<AssetId>, arti
         if base_changed && replace_mesh_handle(&mut filter.mesh, asset_id, mesh.clone()) {
             loaded += 1;
         }
-        let changed_lod_loaded = mesh.lods.iter().enumerate().any(|(index, _)| {
+        let changed_lod_loaded = acacia_mesh::engine::lods(&mesh).iter().enumerate().any(|(index, _)| {
             let id = AssetId::subasset(asset_id, &format!("lod/{index}"));
             changed.contains(&id) && decode_mesh(id, artifacts).is_some()
         });
@@ -142,7 +143,7 @@ fn decode_mesh(asset_id: AssetId, artifacts: &dyn ArtifactReader) -> Option<Mesh
 }
 
 fn hydrate_lod_handles(base_id: AssetId, base: &Mesh, artifacts: &dyn ArtifactReader) -> Vec<Handle<Mesh>> {
-    base.lods
+    acacia_mesh::engine::lods(base)
         .iter()
         .enumerate()
         .map(|(index, level)| {

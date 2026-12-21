@@ -89,17 +89,23 @@ fn every_lobe_round_trips_and_updates_native_render_routing() {
         scope.with_mut(|world| {
             let store = world.resource::<MaterialStore>();
             let mat = store.get::<PbrMaterial>(mat_id).unwrap();
-            assert_eq!(mat.lobe_flags, acacia_material::MATERIAL_LOBE_FLAGS);
-            assert_eq!(mat.clearcoat, 0.625);
-            assert_eq!(mat.clearcoat_roughness, 0.625);
-            assert_eq!(mat.sheen_color, [0.625; 3]);
-            assert_eq!(mat.specular_color, [0.625; 3]);
-            assert_eq!(mat.ior, 1.3);
-            assert_eq!(mat.anisotropy_rotation, 0.625);
-            assert_eq!(mat.attenuation_color, [0.625; 3]);
-            assert_eq!(mat.attenuation_distance, 3.0);
+            assert_eq!(mat.lobe_flags(), acacia_material::MATERIAL_LOBE_FLAGS);
+            assert_eq!(mat.clearcoat().factor, 0.625);
+            assert_eq!(mat.clearcoat().roughness, 0.625);
+            assert_eq!(mat.sheen().color, [0.625; 3]);
+            assert_eq!(mat.specular().color, [0.625; 3]);
+            assert_eq!(mat.ior(), 1.3);
+            assert_eq!(mat.anisotropy().rotation, 0.625);
+            assert_eq!(mat.transmission().attenuation_color, [0.625; 3]);
+            assert_eq!(mat.transmission().attenuation_distance, 3.0);
             assert_eq!(
-                mat.transmission_texture.as_ref().unwrap().id().value().as_bytes(),
+                mat.transmission()
+                    .texture_asset
+                    .as_ref()
+                    .unwrap()
+                    .id()
+                    .value()
+                    .as_bytes(),
                 &[0, 17, 34, 51, 68, 85, 102, 119, 136, 153, 170, 187, 204, 221, 238, 255]
             );
         });
@@ -240,8 +246,8 @@ fn the_eye_model_round_trips_and_keeps_the_eye_in_the_g_buffer() {
         scope.with_mut(|world| {
             let store = world.resource::<MaterialStore>();
             let mat = store.get::<PbrMaterial>(mat_id).unwrap();
-            assert_eq!(mat.shading_model, acacia_material::ShadingModel::Eye);
-            assert_eq!([mat.cornea_ior, mat.iris_depth], [1.4, 0.3]);
+            assert_eq!(mat.shading_model(), acacia_material::ShadingModel::Eye);
+            assert_eq!([mat.eye().cornea_ior, mat.eye().iris_depth], [1.4, 0.3]);
         });
     })
     .expect("no world is bound");

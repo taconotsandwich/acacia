@@ -219,7 +219,7 @@ fn the_terrain_lod_overlay_draws_into_a_render_texture_of_another_format() {
         .world
         .resource::<RenderTextureRegistry>()
         .get(render_texture)
-        .and_then(|target| target.color_texture)
+        .and_then(|target| acacia_gpu::engine::RenderTextureState::of(target).color_texture)
         .expect("the render texture's colour target");
     let textures = app.world.resource::<TextureStore>();
     let pixels = pollster::block_on(acacia_gpu::read_texture_rgba8(

@@ -222,7 +222,7 @@ pub mod post {
 pub mod rendering {
     pub use acacia_app::script::{ColorSpace, RenderLayerSettings};
     pub use acacia_core::script::TextureWrapMode;
-    pub use acacia_gpu::script::{RenderTexture, RuntimeTexture, Texture, TextureFilterMode, TextureFormat};
+    pub use acacia_gpu::script::{RenderTexture, RuntimeTexture, TextureFilterMode, TextureFormat};
     pub use acacia_render::script::{
         AcaciaRenderCamera, AcaciaRenderFeatureScript, AcaciaRenderPasses, AcaciaRenderPipeline,
         AcaciaRenderPipelineFrame, AcaciaRenderTarget, BlitPass, BlurPass, CameraClearMode, CameraSourceKind,

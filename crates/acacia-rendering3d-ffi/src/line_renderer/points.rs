@@ -1,84 +1,24 @@
+use acacia_core::Entity;
 use acacia_ffi_abi::{self as abi, ArgError, Out};
 use acacia_line::LineRenderer;
+use acacia_line::engine;
+use acacia_scripting_core::checked_write::{read_component, write_component};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::read_world as with_world;
-use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
-use super::{require_finite_vec3, with_line_renderer_mut};
-
-const LINE_POINTS_KEY: &str = "acacia.render3d.line_renderer.points";
-
-fn encode_vec3_list(points: &[glam::Vec3]) -> Vec<u8> {
-    let mut bytes = Vec::with_capacity(points.len() * 3 * std::mem::size_of::<f32>());
-    for point in points {
-        bytes.extend_from_slice(&point.x.to_ne_bytes());
-        bytes.extend_from_slice(&point.y.to_ne_bytes());
-        bytes.extend_from_slice(&point.z.to_ne_bytes());
-    }
-    bytes
-}
-
-fn decode_vec3_list(bytes: &[u8]) -> Vec<glam::Vec3> {
-    bytes
-        .as_chunks::<{ 3 * std::mem::size_of::<f32>() }>()
-        .0
-        .iter()
-        .map(|chunk| {
-            let x = f32::from_ne_bytes(chunk[0..4].try_into().unwrap_or([0; 4]));
-            let y = f32::from_ne_bytes(chunk[4..8].try_into().unwrap_or([0; 4]));
-            let z = f32::from_ne_bytes(chunk[8..12].try_into().unwrap_or([0; 4]));
-            glam::Vec3::new(x, y, z)
-        })
-        .collect()
-}
-
-fn overlay_points(entity: acacia_core::Entity) -> Option<Vec<glam::Vec3>> {
-    script_commands::overlay_get_bytes(entity, LINE_POINTS_KEY).map(|bytes| decode_vec3_list(&bytes))
-}
+use super::{LINE_RENDERER_OVERLAY_KEY, MISSING_LINE_RENDERER, require_finite_vec3};
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_line_renderer_set_point_count(entity: FfiEntity, count: i32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        if count < 0 {
-            set_last_error("point count cannot be negative");
-            return StatusCode::InvalidArgument;
-        }
-        let count = count as usize;
-        if script_commands::is_deferred() {
-            return match with_world(|world| {
-                let e = acacia_core::Entity::from(entity);
-                if !world.is_alive(e) {
-                    set_last_error("entity is not alive");
-                    return StatusCode::EntityDead;
-                }
-                let Some(lr) = world.get_component::<LineRenderer>(e) else {
-                    set_last_error("entity has no LineRenderer");
-                    return StatusCode::ComponentNotFound;
-                };
-                let mut points = overlay_points(e).unwrap_or_else(|| lr.points.clone());
-                points.resize(count, glam::Vec3::ZERO);
-                script_commands::overlay_record_bytes(e, LINE_POINTS_KEY, encode_vec3_list(&points));
-                script_commands::push_world_command(move |world| {
-                    if let Some(lr) = world.get_component_mut::<LineRenderer>(e) {
-                        lr.set_point_count(count);
-                    }
-                });
-                StatusCode::Ok
-            }) {
-                Some(status) => status,
-                None => {
-                    set_last_error("no world pointer set");
-                    StatusCode::InternalError
-                }
-            };
-        }
-
-        with_line_renderer_mut(entity, move |lr| {
-            lr.set_point_count(count);
-            StatusCode::Ok
-        })
+        write_component(
+            Entity::from(entity),
+            LINE_RENDERER_OVERLAY_KEY,
+            MISSING_LINE_RENDERER,
+            |current| engine::check_line_set_point_count(current, count),
+            engine::apply_line_set_point_count,
+        )
     })
 }
 
@@ -96,52 +36,13 @@ pub extern "C" fn acacia_line_renderer_set_position(
             Ok(value) => value,
             Err(status) => return status,
         };
-        if script_commands::is_deferred() {
-            if index < 0 {
-                set_last_error("index out of bounds");
-                return StatusCode::InvalidArgument;
-            }
-            return match with_world(|world| {
-                let e = acacia_core::Entity::from(entity);
-                if !world.is_alive(e) {
-                    set_last_error("entity is not alive");
-                    return StatusCode::EntityDead;
-                }
-                let Some(lr) = world.get_component::<LineRenderer>(e) else {
-                    set_last_error("entity has no LineRenderer");
-                    return StatusCode::ComponentNotFound;
-                };
-                let mut points = overlay_points(e).unwrap_or_else(|| lr.points.clone());
-                let index = index as usize;
-                if index >= points.len() {
-                    set_last_error("index out of bounds");
-                    return StatusCode::InvalidArgument;
-                }
-                points[index] = position;
-                script_commands::overlay_record_bytes(e, LINE_POINTS_KEY, encode_vec3_list(&points));
-                script_commands::push_world_command(move |world| {
-                    if let Some(lr) = world.get_component_mut::<LineRenderer>(e) {
-                        let _ = lr.set_position(index, position);
-                    }
-                });
-                StatusCode::Ok
-            }) {
-                Some(status) => status,
-                None => {
-                    set_last_error("no world pointer set");
-                    StatusCode::InternalError
-                }
-            };
-        }
-
-        with_line_renderer_mut(entity, move |lr| {
-            if index < 0 || (index as usize) >= lr.points.len() {
-                set_last_error("index out of bounds");
-                return StatusCode::InvalidArgument;
-            }
-            lr.set_position(index as usize, position);
-            StatusCode::Ok
-        })
+        write_component(
+            Entity::from(entity),
+            LINE_RENDERER_OVERLAY_KEY,
+            MISSING_LINE_RENDERER,
+            |current| engine::check_line_set_position(current, index, position),
+            engine::apply_line_set_position,
+        )
     })
 }
 
@@ -164,45 +65,28 @@ pub extern "C" fn acacia_line_renderer_get_position(
         if out_z.is_null() {
             return report("out_z", ArgError::Null { len: None });
         }
-
         if index < 0 {
             set_last_error("index out of bounds");
             return StatusCode::InvalidArgument;
         }
-
-        match with_world(|world| {
-            let e = acacia_core::Entity::from(entity);
-            if !world.is_alive(e) {
-                set_last_error("entity is not alive");
-                return StatusCode::EntityDead;
+        let line = match read_component::<LineRenderer>(
+            Entity::from(entity),
+            LINE_RENDERER_OVERLAY_KEY,
+            MISSING_LINE_RENDERER,
+        ) {
+            Ok(line) => line,
+            Err(status) => return status,
+        };
+        match line.get_position(index as usize) {
+            Some(pos) => {
+                out_x.write(pos.x);
+                out_y.write(pos.y);
+                out_z.write(pos.z);
+                StatusCode::Ok
             }
-            let position = match overlay_points(e) {
-                Some(points) => points.get(index as usize).copied(),
-                None => match world.get_component::<LineRenderer>(e) {
-                    Some(lr) => lr.get_position(index as usize),
-                    None => {
-                        set_last_error("entity has no LineRenderer");
-                        return StatusCode::ComponentNotFound;
-                    }
-                },
-            };
-            match position {
-                Some(pos) => {
-                    out_x.write(pos.x);
-                    out_y.write(pos.y);
-                    out_z.write(pos.z);
-                    StatusCode::Ok
-                }
-                None => {
-                    set_last_error("index out of bounds");
-                    StatusCode::InvalidArgument
-                }
-            }
-        }) {
-            Some(status) => status,
             None => {
-                set_last_error("no world pointer set");
-                StatusCode::InternalError
+                set_last_error("index out of bounds");
+                StatusCode::InvalidArgument
             }
         }
     })
@@ -234,37 +118,12 @@ pub unsafe extern "C" fn acacia_line_renderer_set_positions(
                 return status;
             }
         }
-
-        if script_commands::is_deferred() {
-            return match with_world(|world| {
-                let e = acacia_core::Entity::from(entity);
-                if !world.is_alive(e) {
-                    set_last_error("entity is not alive");
-                    return StatusCode::EntityDead;
-                }
-                if world.get_component::<LineRenderer>(e).is_none() {
-                    set_last_error("entity has no LineRenderer");
-                    return StatusCode::ComponentNotFound;
-                }
-                script_commands::overlay_record_bytes(e, LINE_POINTS_KEY, encode_vec3_list(&positions));
-                script_commands::push_world_command(move |world| {
-                    if let Some(lr) = world.get_component_mut::<LineRenderer>(e) {
-                        lr.set_positions(&positions);
-                    }
-                });
-                StatusCode::Ok
-            }) {
-                Some(status) => status,
-                None => {
-                    set_last_error("no world pointer set");
-                    StatusCode::InternalError
-                }
-            };
-        }
-
-        with_line_renderer_mut(entity, move |lr| {
-            lr.set_positions(&positions);
-            StatusCode::Ok
-        })
+        write_component(
+            Entity::from(entity),
+            LINE_RENDERER_OVERLAY_KEY,
+            MISSING_LINE_RENDERER,
+            |current| engine::check_line_set_positions(current, positions),
+            engine::apply_line_set_positions,
+        )
     })
 }

@@ -154,19 +154,19 @@ pub(crate) fn atmosphere_lights(world: &World, pre_exposure: f32) -> [GpuSkyLigh
 pub(crate) fn atmosphere_light_slots(world: &World, pre_exposure: f32) -> [Option<(Entity, GpuSkyLight)>; 2] {
     let mut slots: [Option<(Entity, GpuSkyLight)>; 2] = [None, None];
     world.query_each::<(Entity, &DirectionalLight3D, &WorldTransform3D), Active, ()>(|(entity, light, transform)| {
-        let slot = match light.atmosphere_light {
+        let slot = match light.atmosphere_light() {
             AtmosphereLight::None => return,
             AtmosphereLight::Primary => &mut slots[0],
             AtmosphereLight::Secondary => &mut slots[1],
         };
         // The light travels along its +Z.
         let direction = -(transform.rotation * Vec3::Z).normalize();
-        let illuminance = light.color.max(Vec3::ZERO) * light.intensity.max(0.0) * pre_exposure;
+        let illuminance = light.color().max(Vec3::ZERO) * light.intensity().max(0.0) * pre_exposure;
         if !direction.is_finite() || !illuminance.is_finite() {
             return;
         }
         if slot.is_none_or(|(lowest, _)| entity < lowest) {
-            let light = GpuSkyLight::new(direction, illuminance).with_disc(light.angular_diameter);
+            let light = GpuSkyLight::new(direction, illuminance).with_disc(light.angular_diameter());
             *slot = Some((entity, light));
         }
     });

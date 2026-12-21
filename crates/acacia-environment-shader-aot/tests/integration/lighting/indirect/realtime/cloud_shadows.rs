@@ -49,14 +49,12 @@ fn qualify(gpu: &GpuDevice) {
                 },
             );
             let cloud = scene.spawn(
-                VolumetricClouds {
-                    coverage: 1.0,
-                    extinction: 0.1,
-                    scattering_albedo: 0.0,
-                    wind: glam::Vec2::ZERO,
-                    casts_shadows: false,
-                    ..Default::default()
-                },
+                VolumetricClouds::default()
+                    .with_coverage(1.0)
+                    .with_extinction(0.1)
+                    .with_scattering_albedo(0.0)
+                    .with_wind(glam::Vec2::ZERO)
+                    .with_casts_shadows(false),
                 WorldTransform3D::default(),
             );
             let _ = center(&mut scene);
@@ -78,7 +76,7 @@ fn qualify(gpu: &GpuDevice) {
                 .world_mut()
                 .get_component_mut::<VolumetricClouds>(cloud)
                 .unwrap()
-                .casts_shadows = true;
+                .set_casts_shadows(true);
             scene
                 .world_mut()
                 .resource_mut::<AcaciaRenderer>()
@@ -122,7 +120,7 @@ fn qualify(gpu: &GpuDevice) {
                 .world_mut()
                 .get_component_mut::<VolumetricClouds>(cloud)
                 .unwrap()
-                .casts_shadows = false;
+                .set_casts_shadows(false);
             unchanged(
                 center(&mut scene),
                 shadowed,

@@ -50,11 +50,12 @@ impl MeshSampleData {
     /// are present they define triangles; otherwise vertices are taken three at
     /// a time. Zero-area triangles are skipped.
     pub fn from_mesh(mesh: &Mesh) -> Option<Self> {
-        let positions = &mesh.positions;
+        let positions = mesh.positions();
         if positions.len() < 3 {
             return None;
         }
-        let has_normals = mesh.normals.len() == positions.len();
+        let mesh_normals = mesh.normals();
+        let has_normals = mesh_normals.len() == positions.len();
 
         // Resolve an iterator of triangle index triples from either the index
         // buffer or sequential vertex order.
@@ -76,9 +77,9 @@ impl MeshSampleData {
             let face_normal = cross.normalize_or_zero();
             let normals = if has_normals {
                 [
-                    Vec3::from(mesh.normals[i0]),
-                    Vec3::from(mesh.normals[i1]),
-                    Vec3::from(mesh.normals[i2]),
+                    Vec3::from(mesh_normals[i0]),
+                    Vec3::from(mesh_normals[i1]),
+                    Vec3::from(mesh_normals[i2]),
                 ]
             } else {
                 [face_normal; 3]
@@ -91,8 +92,9 @@ impl MeshSampleData {
             });
         };
 
-        if mesh.indices.len() >= 3 {
-            for tri in mesh.indices.as_chunks::<3>().0 {
+        let mesh_indices = mesh.indices();
+        if mesh_indices.len() >= 3 {
+            for tri in mesh_indices.as_chunks::<3>().0 {
                 push_tri(tri[0] as usize, tri[1] as usize, tri[2] as usize, &mut triangles);
             }
         } else {

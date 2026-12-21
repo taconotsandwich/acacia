@@ -28,7 +28,8 @@ Package: `acacia-environment3d`. Zone: runtime.
 | `atmosphere_component` | `Atmosphere`, `InvalidAtmosphere`; `medium` takes the profile shapes it leaves out from `AtmosphereMedium::EARTH` |
 | `atmosphere_zone`, `cloud_zone` | `AtmosphereOverride`, `CloudCoverageOverride` and their resolution for a view or at a point |
 | `zone_overrides` | the crate-private `ZoneOverrides::register`, run by `EnvironmentPlugin`: both schemas under the `acacia-environment` owner, once per world; each evaluation binds at the registry's current epoch |
-| `clouds`, `fog`, `sky_cubemap` | `VolumetricClouds`, `VolumetricFog`, `SkyCubemap` with `InvalidVolumetricClouds`, `InvalidVolumetricFog`, `InvalidSkyCubemap` |
+| `clouds`, `fog`, `sky_cubemap` | `VolumetricClouds`, `VolumetricFog`, `SkyCubemap` (private fields with accessors) and invalid-value errors |
+| `engine` | Validation and cubemap face helpers for `acacia-environment-ffi` and engine consumers |
 | `node_descriptor` | `register_atmosphere_descriptor`, `register_clouds_descriptor`, `register_fog_descriptor`, `register_sky_cubemap_descriptor` |
 | `plugin` | `EnvironmentPlugin` |
 | `atmosphere_luts` | `AtmosphereLuts`: transmittance and multi-scattering tables, the per-view sky-view table, aerial perspective, `prepare_atmosphere_lighting` |

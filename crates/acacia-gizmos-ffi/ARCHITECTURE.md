@@ -39,9 +39,9 @@ Package: `acacia-rendering`. Zone: runtime.
    when the world lacks them, so scripts work before `GizmosPlugin`
    runs. A malformed stream returns `InvalidArgument` with the decoder's
    message as the last error; no world returns `InternalError`.
-3. `acacia_gizmos_set_group_style` validates before writing: the width
-   scale must be finite and positive, opacity in `0..=1`, and the depth
-   override `-1` (none) or a tag `GizmoDepthMode::from_raw` accepts.
+3. `acacia_gizmos_set_group_style` routes through `checked_write` and
+   `acacia_gizmos::engine::check_set_group_style`: finite positive width
+   scale, opacity in `0..=1`, and depth override `-1` or valid raw tag.
 
 ## Dependencies
 

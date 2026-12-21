@@ -219,7 +219,9 @@ fn camera_target_format(world: &World) -> Option<acacia_rhi::TextureFormat> {
     let handle: acacia_rhi::Handle<acacia_gpu::RenderTexture> =
         acacia_rhi::Handle::from_bits(bits).unwrap_or(acacia_rhi::Handle::PLACEHOLDER);
     let targets = world.get_resource::<acacia_gpu::RenderTextureRegistry>()?;
-    targets.get(handle).map(|target| target.format.color_format())
+    targets
+        .get(handle)
+        .map(|target| acacia_gpu::engine::texture_format_to_rhi(target.format))
 }
 
 /// The format of the target a UI pass draws into: the current output's for

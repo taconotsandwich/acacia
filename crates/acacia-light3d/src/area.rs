@@ -10,17 +10,101 @@ pub const AREA_LIGHT_CUTOFF_LUX: f32 = 0.1;
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, Component)]
 #[component(enableable)]
 pub struct RectLight {
-    pub color: Vec3,
+    pub(crate) color: Vec3,
     /// Luminous power in lumens, emitted from the front face.
-    pub intensity: f32,
+    pub(crate) intensity: f32,
     /// Width and height in metres.
-    pub size: Vec2,
-    pub casts_shadows: bool,
-    pub contact_shadows: bool,
-    pub shadow_resolution: u32,
+    pub(crate) size: Vec2,
+    pub(crate) casts_shadows: bool,
+    pub(crate) contact_shadows: bool,
+    pub(crate) shadow_resolution: u32,
 }
 
 impl RectLight {
+    pub fn color(&self) -> Vec3 {
+        self.color
+    }
+
+    pub fn set_color(&mut self, color: Vec3) {
+        self.color = color;
+    }
+
+    #[must_use]
+    pub fn with_color(mut self, color: Vec3) -> Self {
+        self.color = color;
+        self
+    }
+
+    pub fn intensity(&self) -> f32 {
+        self.intensity
+    }
+
+    pub fn set_intensity(&mut self, intensity: f32) {
+        self.intensity = intensity;
+    }
+
+    #[must_use]
+    pub fn with_intensity(mut self, intensity: f32) -> Self {
+        self.intensity = intensity;
+        self
+    }
+
+    pub fn size(&self) -> Vec2 {
+        self.size
+    }
+
+    pub fn set_size(&mut self, size: Vec2) {
+        self.size = size;
+    }
+
+    #[must_use]
+    pub fn with_size(mut self, size: Vec2) -> Self {
+        self.size = size;
+        self
+    }
+
+    pub fn casts_shadows(&self) -> bool {
+        self.casts_shadows
+    }
+
+    pub fn set_casts_shadows(&mut self, casts_shadows: bool) {
+        self.casts_shadows = casts_shadows;
+    }
+
+    #[must_use]
+    pub fn with_casts_shadows(mut self, casts_shadows: bool) -> Self {
+        self.casts_shadows = casts_shadows;
+        self
+    }
+
+    pub fn contact_shadows(&self) -> bool {
+        self.contact_shadows
+    }
+
+    pub fn set_contact_shadows(&mut self, contact_shadows: bool) {
+        self.contact_shadows = contact_shadows;
+    }
+
+    #[must_use]
+    pub fn with_contact_shadows(mut self, contact_shadows: bool) -> Self {
+        self.contact_shadows = contact_shadows;
+        self
+    }
+
+    pub fn shadow_resolution(&self) -> u32 {
+        self.shadow_resolution
+    }
+
+    pub fn set_shadow_resolution(&mut self, shadow_resolution: u32) {
+        self.shadow_resolution = shadow_resolution;
+    }
+
+    #[must_use]
+    pub fn with_shadow_resolution(mut self, shadow_resolution: u32) -> Self {
+        self.shadow_resolution = shadow_resolution;
+        self
+    }
+
     /// Luminance in nits for a Lambertian emitter.
     pub fn luminance(&self) -> f32 {
         if self.size.x <= 0.0 || self.size.y <= 0.0 {
@@ -56,17 +140,101 @@ impl Default for RectLight {
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, Component)]
 #[component(enableable)]
 pub struct DiscLight {
-    pub color: Vec3,
+    pub(crate) color: Vec3,
     /// Luminous power in lumens, emitted from the front face.
-    pub intensity: f32,
+    pub(crate) intensity: f32,
     /// Radius in metres.
-    pub radius: f32,
-    pub casts_shadows: bool,
-    pub contact_shadows: bool,
-    pub shadow_resolution: u32,
+    pub(crate) radius: f32,
+    pub(crate) casts_shadows: bool,
+    pub(crate) contact_shadows: bool,
+    pub(crate) shadow_resolution: u32,
 }
 
 impl DiscLight {
+    pub fn color(&self) -> Vec3 {
+        self.color
+    }
+
+    pub fn set_color(&mut self, color: Vec3) {
+        self.color = color;
+    }
+
+    #[must_use]
+    pub fn with_color(mut self, color: Vec3) -> Self {
+        self.color = color;
+        self
+    }
+
+    pub fn intensity(&self) -> f32 {
+        self.intensity
+    }
+
+    pub fn set_intensity(&mut self, intensity: f32) {
+        self.intensity = intensity;
+    }
+
+    #[must_use]
+    pub fn with_intensity(mut self, intensity: f32) -> Self {
+        self.intensity = intensity;
+        self
+    }
+
+    pub fn radius(&self) -> f32 {
+        self.radius
+    }
+
+    pub fn set_radius(&mut self, radius: f32) {
+        self.radius = radius;
+    }
+
+    #[must_use]
+    pub fn with_radius(mut self, radius: f32) -> Self {
+        self.radius = radius;
+        self
+    }
+
+    pub fn casts_shadows(&self) -> bool {
+        self.casts_shadows
+    }
+
+    pub fn set_casts_shadows(&mut self, casts_shadows: bool) {
+        self.casts_shadows = casts_shadows;
+    }
+
+    #[must_use]
+    pub fn with_casts_shadows(mut self, casts_shadows: bool) -> Self {
+        self.casts_shadows = casts_shadows;
+        self
+    }
+
+    pub fn contact_shadows(&self) -> bool {
+        self.contact_shadows
+    }
+
+    pub fn set_contact_shadows(&mut self, contact_shadows: bool) {
+        self.contact_shadows = contact_shadows;
+    }
+
+    #[must_use]
+    pub fn with_contact_shadows(mut self, contact_shadows: bool) -> Self {
+        self.contact_shadows = contact_shadows;
+        self
+    }
+
+    pub fn shadow_resolution(&self) -> u32 {
+        self.shadow_resolution
+    }
+
+    pub fn set_shadow_resolution(&mut self, shadow_resolution: u32) {
+        self.shadow_resolution = shadow_resolution;
+    }
+
+    #[must_use]
+    pub fn with_shadow_resolution(mut self, shadow_resolution: u32) -> Self {
+        self.shadow_resolution = shadow_resolution;
+        self
+    }
+
     /// Luminance in nits for a Lambertian emitter.
     pub fn luminance(&self) -> f32 {
         if self.radius <= 0.0 {

@@ -14,11 +14,14 @@ use acacia_rhi::Handle as GpuHandle;
 
 use acacia_render::material::TextureSampler;
 
+use crate::engine::MaterialEngine;
 use crate::material::{
     AlphaMode, AssetTextureSource, BaseTextureSource, ForwardPipelineLayouts, Material, MaterialGpuSignature,
-    MaterialTextureBindings, MaterialTextureSources, PBR_TEXTURE_BASE_COLOR, PBR_TEXTURE_SLOT_COUNT, PbrTextureSources,
+    MaterialPassInfo, MaterialTextureBindings, MaterialTextureSources, PBR_TEXTURE_BASE_COLOR, PBR_TEXTURE_SLOT_COUNT,
+    PbrTextureSources,
 };
 
+mod accessors;
 mod bind_group;
 mod deferred;
 pub(super) mod pipeline;
@@ -40,40 +43,40 @@ pub use uniforms::PbrMaterialUniforms;
 /// Physically based rendering material using metallic-roughness workflow.
 #[derive(Debug, Clone)]
 pub struct PbrMaterial {
-    pub base_color: Color,
-    pub metallic: f32,
-    pub roughness: f32,
-    pub albedo_texture: Option<Handle<Texture>>,
-    pub albedo_runtime_texture: Option<GpuHandle<RuntimeTexture>>,
-    pub normal_texture: Option<Handle<Texture>>,
+    pub(crate) base_color: Color,
+    pub(crate) metallic: f32,
+    pub(crate) roughness: f32,
+    pub(crate) albedo_texture: Option<Handle<Texture>>,
+    pub(crate) albedo_runtime_texture: Option<GpuHandle<RuntimeTexture>>,
+    pub(crate) normal_texture: Option<Handle<Texture>>,
     /// Packed occlusion (R), roughness (G), metallic (B).
-    pub metallic_roughness_texture: Option<Handle<Texture>>,
-    pub emissive_color: [f32; 3],
-    pub emissive_texture: Option<Handle<Texture>>,
-    pub normal_scale: f32,
-    pub occlusion_strength: f32,
-    pub emissive_strength: f32,
-    pub alpha_mode: AlphaMode,
-    pub tiling: [f32; 2],
-    pub offset: [f32; 2],
+    pub(crate) metallic_roughness_texture: Option<Handle<Texture>>,
+    pub(crate) emissive_color: [f32; 3],
+    pub(crate) emissive_texture: Option<Handle<Texture>>,
+    pub(crate) normal_scale: f32,
+    pub(crate) occlusion_strength: f32,
+    pub(crate) emissive_strength: f32,
+    pub(crate) alpha_mode: AlphaMode,
+    pub(crate) tiling: [f32; 2],
+    pub(crate) offset: [f32; 2],
     /// UV rotation in radians about the UV-space origin (0,0). Matches glTF
     /// `KHR_texture_transform` rotation; composed in KHR order (scale, then
     /// rotate, then translate) with `tiling`/`offset`. Default 0.0 is identity.
-    pub uv_rotation: f32,
-    pub double_sided: bool,
+    pub(crate) uv_rotation: f32,
+    pub(crate) double_sided: bool,
     /// Clearcoat lobe (Filament model): a thin dielectric coat over the base
     /// layer with a fixed F0 = 0.04. `clearcoat` is the coat strength (0 = no
     /// coat, the glTF-neutral default) and `clearcoat_roughness` is the coat's
     /// perceptual roughness. Authoring a coat sets `MATERIAL_FLAG_CLEARCOAT` in
     /// `lobe_flags`; the G-buffer holds a coat alone.
-    pub clearcoat: f32,
-    pub clearcoat_roughness: f32,
+    pub(crate) clearcoat: f32,
+    pub(crate) clearcoat_roughness: f32,
     /// Packed coat texture: strength in R and roughness in G; missing inputs
     /// are one. The coat normal has its own map. An Eye surface reads them
     /// as its iris instead: the mask in R, the depth in G, and the iris
     /// normal.
-    pub clearcoat_texture: Option<Handle<Texture>>,
-    pub clearcoat_normal_texture: Option<Handle<Texture>>,
+    pub(crate) clearcoat_texture: Option<Handle<Texture>>,
+    pub(crate) clearcoat_normal_texture: Option<Handle<Texture>>,
     /// Sheen lobe (Charlie distribution + Ashikhmin visibility, following the
     /// Filament / glTF `KHR_materials_sheen` model): a retroreflective grazing
     /// lobe for cloth and fabric. `sheen_color` is the RGB sheen tint (default
@@ -81,24 +84,24 @@ pub struct PbrMaterial {
     /// sheen lobe's perceptual roughness. Authoring a sheen (any color component
     /// `> 0` or a sheen color texture) sets `MATERIAL_FLAG_SHEEN` in `lobe_flags`;
     /// the G-buffer holds a sheen alone.
-    pub sheen_color: [f32; 3],
-    pub sheen_roughness: f32,
+    pub(crate) sheen_color: [f32; 3],
+    pub(crate) sheen_roughness: f32,
     /// Packed sheen tint in RGB (sRGB), roughness in A (linear).
-    pub sheen_color_texture: Option<Handle<Texture>>,
+    pub(crate) sheen_color_texture: Option<Handle<Texture>>,
     /// Index of refraction of the dielectric base (glTF `KHR_materials_ior`).
     /// Drives the base F0 = ((ior-1)/(ior+1))^2 and the refraction bend of the
     /// transmission lobe. Default 1.5 (F0 = 0.04) is the glTF-neutral value.
     /// The G-buffer carries the base F0, so it engages no lobe.
-    pub ior: f32,
+    pub(crate) ior: f32,
     /// Specular lobe (glTF `KHR_materials_specular`): `specular` scales the
     /// dielectric specular reflection strength (default 1.0) and
     /// `specular_color` tints the dielectric F0 (default white). Authoring a
     /// non-default specular sets `MATERIAL_FLAG_SPECULAR` in `lobe_flags`,
     /// which routes the opaque draw to the forward path.
-    pub specular: f32,
-    pub specular_color: [f32; 3],
+    pub(crate) specular: f32,
+    pub(crate) specular_color: [f32; 3],
     /// Packed specular F0 tint in RGB (sRGB), strength in A (linear).
-    pub specular_texture: Option<Handle<Texture>>,
+    pub(crate) specular_texture: Option<Handle<Texture>>,
     /// Transmission lobe (glTF `KHR_materials_transmission`): fraction of
     /// non-specularly-reflected light that passes through the surface (glass,
     /// liquids). Default 0.0 = fully diffuse. This is light transport through
@@ -107,18 +110,18 @@ pub struct PbrMaterial {
     /// a transmission texture) sets `MATERIAL_FLAG_TRANSMISSION`, which routes
     /// the draw to the forward transmissive pass after the scene-color
     /// snapshot.
-    pub transmission: f32,
+    pub(crate) transmission: f32,
     /// Packed transmission (R), thickness (G), reserved mask (B).
-    pub transmission_texture: Option<Handle<Texture>>,
+    pub(crate) transmission_texture: Option<Handle<Texture>>,
     /// Volume extension (glTF `KHR_materials_volume`): `thickness` is the
     /// object-space thickness of the volume beneath the surface (0 = thin
     /// walled), `attenuation_color`/`attenuation_distance` define Beer-Lambert
     /// absorption: light traveling `attenuation_distance` through the medium
     /// is tinted to `attenuation_color`. `attenuation_distance` of 0.0 means
     /// "no absorption" (the serialized form of glTF's +infinity default).
-    pub thickness: f32,
-    pub attenuation_color: [f32; 3],
-    pub attenuation_distance: f32,
+    pub(crate) thickness: f32,
+    pub(crate) attenuation_color: [f32; 3],
+    pub(crate) attenuation_distance: f32,
     /// Anisotropy extension (glTF `KHR_materials_anisotropy`, Filament
     /// convention): `anisotropy_strength` in [-1, 1] stretches the specular
     /// highlight along the surface tangent frame (0 = isotropic; positive
@@ -129,9 +132,9 @@ pub struct PbrMaterial {
     /// texture sets `MATERIAL_FLAG_ANISOTROPY` in `lobe_flags`, which the
     /// G-buffer holds alone; a rotation alone (strength 0, no texture) stays
     /// isotropic.
-    pub anisotropy_strength: f32,
-    pub anisotropy_rotation: f32,
-    pub anisotropy_texture: Option<Handle<Texture>>,
+    pub(crate) anisotropy_strength: f32,
+    pub(crate) anisotropy_rotation: f32,
+    pub(crate) anisotropy_texture: Option<Handle<Texture>>,
     /// The shading model. `Hair` shades the surface as strands running along
     /// the anisotropy direction, which its rotation and texture set (the
     /// hair flow), with Marschner's lobes as Karis fits them, and leaves
@@ -140,26 +143,26 @@ pub struct PbrMaterial {
     /// iris below it, which the coat textures lay out, and shades the iris
     /// with its own normal under the cornea's reflection; it also draws
     /// deferred.
-    pub shading_model: ShadingModel,
+    pub(crate) shading_model: ShadingModel,
     /// Hair strands: `hair_specular` scales the reflection off the cuticle
     /// (0.5 leaves it as fitted), `hair_shift` tilts the cuticle scales
     /// and so shifts the lobes along the strand, and `hair_scatter` adds
     /// the light scattered between strands.
-    pub hair_specular: f32,
-    pub hair_shift: f32,
-    pub hair_scatter: f32,
+    pub(crate) hair_specular: f32,
+    pub(crate) hair_shift: f32,
+    pub(crate) hair_scatter: f32,
     /// The eye: `cornea_ior` bends the view into the cornea and sets its
     /// reflectance in place of `ior`, and `iris_depth` is how far the iris
     /// lies below the cornea, in texture coordinates, scaled by the depth
     /// the coat texture holds. A depth of 0 leaves the iris on the surface.
-    pub cornea_ior: f32,
-    pub iris_depth: f32,
+    pub(crate) cornea_ior: f32,
+    pub(crate) iris_depth: f32,
     /// Profile shared by surfaces with the same subsurface transport.
-    pub diffusion_profile: Option<Handle<crate::DiffusionProfile>>,
+    pub(crate) diffusion_profile: Option<Handle<crate::DiffusionProfile>>,
     /// Fraction of diffuse light scattered below the surface, in [0, 1].
-    pub subsurface_mask: f32,
+    pub(crate) subsurface_mask: f32,
     /// Normalized thickness within the profile's metre-valued range.
-    pub subsurface_thickness: f32,
+    pub(crate) subsurface_thickness: f32,
     /// Active material-extension lobe bits (subset of `MATERIAL_LOBE_FLAGS`).
     /// Zero for a plain metallic-roughness material, which keeps the deferred
     /// G-buffer routing and byte-identical output. A specular or transmission
@@ -170,10 +173,10 @@ pub struct PbrMaterial {
     /// The loader sets these bits from authored extension parameters and
     /// textures. A Hair surface keeps them but neither routes nor shades
     /// with them.
-    pub lobe_flags: u32,
+    pub(crate) lobe_flags: u32,
     /// Packed slot order: base+alpha, normal, ORM, emissive, coat, coat normal,
     /// sheen, specular, volume, anisotropy. These use four shared GPU samplers.
-    pub samplers: [TextureSampler; PBR_TEXTURE_SLOT_COUNT],
+    pub(crate) samplers: [TextureSampler; PBR_TEXTURE_SLOT_COUNT],
 }
 
 impl acacia_core::Resource for PbrMaterial {}
@@ -181,7 +184,7 @@ impl Asset for PbrMaterial {
     const TYPE_NAME: &'static str = "acacia.material.pbrmaterial";
 }
 
-impl Material for PbrMaterial {
+impl MaterialEngine for PbrMaterial {
     fn as_any(&self) -> &dyn Any {
         self
     }
@@ -191,24 +194,13 @@ impl Material for PbrMaterial {
     fn pipeline_kind(&self) -> MaterialPipelineKind {
         MaterialPipelineKind::Pbr
     }
-    fn alpha_mode(&self) -> AlphaMode {
-        self.alpha_mode
-    }
-    fn double_sided(&self) -> bool {
-        self.double_sided
-    }
-    fn has_forward_lobes(&self) -> bool {
-        use crate::material::{MATERIAL_LOBE_FLAGS, MATERIAL_SLAB_LOBE_FLAGS};
-        if self.shading_model != ShadingModel::Standard {
-            return false;
-        }
-        let lobes = self.lobe_flags & MATERIAL_LOBE_FLAGS;
-        let slab = lobes & MATERIAL_SLAB_LOBE_FLAGS;
-        lobes != slab || slab.count_ones() > 1
-    }
-    fn has_transmission(&self) -> bool {
-        self.shading_model == ShadingModel::Standard
-            && self.lobe_flags & crate::material::MATERIAL_FLAG_TRANSMISSION != 0
+    fn pass_info(&self) -> MaterialPassInfo {
+        MaterialPassInfo::for_builtin_with_lobes(
+            MaterialPipelineKind::Pbr,
+            self.alpha_mode,
+            Material::has_forward_lobes(self),
+            Material::has_transmission(self),
+        )
     }
     fn set_base_runtime_texture(&mut self, texture: Option<GpuHandle<RuntimeTexture>>) {
         self.albedo_runtime_texture = texture;
@@ -396,6 +388,28 @@ impl Material for PbrMaterial {
             Some(texture_bindings.transmission.texture),
             Some(texture_bindings.anisotropy.texture),
         ))
+    }
+}
+
+impl Material for PbrMaterial {
+    fn alpha_mode(&self) -> AlphaMode {
+        self.alpha_mode
+    }
+    fn double_sided(&self) -> bool {
+        self.double_sided
+    }
+    fn has_forward_lobes(&self) -> bool {
+        use crate::material::{MATERIAL_LOBE_FLAGS, MATERIAL_SLAB_LOBE_FLAGS};
+        if self.shading_model != ShadingModel::Standard {
+            return false;
+        }
+        let lobes = self.lobe_flags & MATERIAL_LOBE_FLAGS;
+        let slab = lobes & MATERIAL_SLAB_LOBE_FLAGS;
+        lobes != slab || slab.count_ones() > 1
+    }
+    fn has_transmission(&self) -> bool {
+        self.shading_model == ShadingModel::Standard
+            && self.lobe_flags & crate::material::MATERIAL_FLAG_TRANSMISSION != 0
     }
 }
 

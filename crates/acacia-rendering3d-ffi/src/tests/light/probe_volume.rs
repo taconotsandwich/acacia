@@ -80,7 +80,7 @@ fn probe_volume_round_trips_settings_discovery_and_deferred_writes() {
         let read = get_volume(entity.into());
         assert_eq!(read.priority, 9);
         scope.with_mut(|world| {
-            assert_eq!(world.get_component::<ProbeVolume>(entity).unwrap().priority, 4);
+            assert_eq!(world.get_component::<ProbeVolume>(entity).unwrap().priority(), 4);
         });
         script_commands::end_script_overlay();
         script_commands::exit_deferred();
@@ -88,7 +88,7 @@ fn probe_volume_round_trips_settings_discovery_and_deferred_writes() {
             assert_eq!(script_commands::flush_core_commands(world), StatusCode::Ok);
         });
         scope.with_mut(|world| {
-            assert_eq!(world.get_component::<ProbeVolume>(entity).unwrap().priority, 9);
+            assert_eq!(world.get_component::<ProbeVolume>(entity).unwrap().priority(), 9);
         });
     })
     .expect("no world is bound");

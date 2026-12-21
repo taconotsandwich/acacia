@@ -263,7 +263,7 @@ pub extern "C" fn acacia_material_get_stylized_double_sided(
                 set_last_error("Stylized material not found in store");
                 return StatusCode::InternalError;
             };
-            out_value.write(u8::from(mat.double_sided));
+            out_value.write(u8::from(mat.double_sided()));
             StatusCode::Ok
         }) {
             Some(Some(status)) => status,
@@ -289,7 +289,7 @@ pub extern "C" fn acacia_material_set_stylized_double_sided(id_lo: u64, id_hi: u
                 set_last_error("Stylized material not found in store");
                 return StatusCode::InternalError;
             };
-            mat.double_sided = value != 0;
+            mat.set_double_sided(value != 0);
             StatusCode::Ok
         }) {
             Some(Some(status)) => status,

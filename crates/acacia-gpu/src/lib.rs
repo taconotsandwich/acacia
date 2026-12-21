@@ -8,6 +8,7 @@ pub mod compute_buffer;
 #[cfg(feature = "compute")]
 pub mod compute_shader;
 pub mod device;
+pub mod engine;
 pub mod error;
 pub mod frame_slots;
 pub mod frame_upload_batch;

@@ -114,7 +114,7 @@ pub fn frustum_cull_system(
         let Some(mesh) = mesh_filter.mesh.get() else {
             continue;
         };
-        let (center, radius) = render_bounding_sphere(&mesh.bounds, transform, skinned);
+        let (center, radius) = render_bounding_sphere(&mesh.bounds(), transform, skinned);
         visibility.set(entity.index(), frustum.contains_sphere(center, radius));
     }
 

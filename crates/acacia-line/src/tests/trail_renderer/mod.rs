@@ -137,8 +137,8 @@ fn trail_update_records_current_position() {
     let update = trail.update_points(Vec3::new(1.0, 2.0, 3.0), 0.25);
 
     assert!(update.recorded);
-    assert_eq!(trail.ring_buffer.len(), 1);
-    let point = trail.ring_buffer.active_points().next().unwrap();
+    assert_eq!(trail.state.ring_buffer.len(), 1);
+    let point = trail.state.ring_buffer.active_points().next().unwrap();
     assert_eq!(point.position, Vec3::new(1.0, 2.0, 3.0));
     assert_eq!(point.timestamp, 0.25);
 }
@@ -153,7 +153,7 @@ fn trail_update_respects_emitting_flag() {
     let update = trail.update_points(Vec3::X, 1.0);
 
     assert!(!update.recorded);
-    assert!(trail.ring_buffer.is_empty());
+    assert!(trail.state.ring_buffer.is_empty());
 }
 
 #[test]
@@ -163,16 +163,16 @@ fn trail_update_evicts_expired_points_and_stores_partial() {
         emitting: false,
         ..Default::default()
     };
-    trail.ring_buffer.record(Vec3::ZERO, 0.0, 0.0);
-    trail.ring_buffer.record(Vec3::new(10.0, 0.0, 0.0), 1.0, 0.0);
+    trail.state.ring_buffer.record(Vec3::ZERO, 0.0, 0.0);
+    trail.state.ring_buffer.record(Vec3::new(10.0, 0.0, 0.0), 1.0, 0.0);
 
     let update = trail.update_points(Vec3::ZERO, 1.5);
 
     let partial = update.partial.unwrap();
     assert!((partial.position.x - 5.0).abs() < 1e-5);
     assert!((partial.timestamp - 0.5).abs() < 1e-5);
-    assert_eq!(trail.partial_point, Some(partial));
-    assert_eq!(trail.ring_buffer.len(), 1);
+    assert_eq!(trail.state.partial_point, Some(partial));
+    assert_eq!(trail.state.ring_buffer.len(), 1);
 }
 
 #[test]
@@ -182,8 +182,8 @@ fn trail_update_advances_partial_between_real_evictions() {
         emitting: false,
         ..Default::default()
     };
-    trail.ring_buffer.record(Vec3::ZERO, 0.0, 0.0);
-    trail.ring_buffer.record(Vec3::new(10.0, 0.0, 0.0), 1.0, 0.0);
+    trail.state.ring_buffer.record(Vec3::ZERO, 0.0, 0.0);
+    trail.state.ring_buffer.record(Vec3::new(10.0, 0.0, 0.0), 1.0, 0.0);
 
     trail.update_points(Vec3::ZERO, 1.5);
     let update = trail.update_points(Vec3::ZERO, 1.75);
@@ -191,7 +191,7 @@ fn trail_update_advances_partial_between_real_evictions() {
     let partial = update.partial.unwrap();
     assert!((partial.position.x - 7.5).abs() < 1e-5);
     assert!((partial.timestamp - 0.75).abs() < 1e-5);
-    assert_eq!(trail.partial_point, Some(partial));
+    assert_eq!(trail.state.partial_point, Some(partial));
 }
 
 #[test]
@@ -201,14 +201,14 @@ fn trail_update_clears_partial_when_boundary_reaches_oldest_point() {
         emitting: false,
         ..Default::default()
     };
-    trail.ring_buffer.record(Vec3::ZERO, 0.0, 0.0);
-    trail.ring_buffer.record(Vec3::new(10.0, 0.0, 0.0), 1.0, 0.0);
+    trail.state.ring_buffer.record(Vec3::ZERO, 0.0, 0.0);
+    trail.state.ring_buffer.record(Vec3::new(10.0, 0.0, 0.0), 1.0, 0.0);
 
     trail.update_points(Vec3::ZERO, 1.5);
     trail.update_points(Vec3::ZERO, 2.0);
 
-    assert!(trail.partial_point.is_none());
-    assert_eq!(trail.ring_buffer.len(), 1);
+    assert!(trail.state.partial_point.is_none());
+    assert_eq!(trail.state.ring_buffer.len(), 1);
 }
 
 #[test]
@@ -228,7 +228,7 @@ fn system_autodestructs_after_recorded_points_expire() {
         emitting: false,
         ..Default::default()
     };
-    trail.ring_buffer.record(Vec3::ZERO, initial_time - 0.0005, 0.0);
+    trail.state.ring_buffer.record(Vec3::ZERO, initial_time - 0.0005, 0.0);
     world.add_component(entity, trail);
     world.add_component(entity, WorldTransform3D::default());
 
@@ -262,22 +262,22 @@ fn system_skips_disabled_trails() {
     system.run(&mut world);
 
     let trail = world.get_component::<TrailRenderer>(entity).unwrap();
-    assert!(trail.ring_buffer.is_empty());
+    assert!(trail.state.ring_buffer.is_empty());
 }
 
 #[test]
 fn clear_removes_ring_and_partial_points() {
     let mut trail = TrailRenderer::default();
-    trail.ring_buffer.record(Vec3::ZERO, 0.0, 0.0);
-    trail.partial_point = Some(TrailPoint {
+    trail.state.ring_buffer.record(Vec3::ZERO, 0.0, 0.0);
+    trail.state.partial_point = Some(TrailPoint {
         position: Vec3::X,
         timestamp: 0.5,
     });
 
     trail.clear();
 
-    assert!(trail.ring_buffer.is_empty());
-    assert!(trail.partial_point.is_none());
+    assert!(trail.state.ring_buffer.is_empty());
+    assert!(trail.state.partial_point.is_none());
 }
 
 #[test]
@@ -300,7 +300,7 @@ fn system_samples_transform_position() {
     system.run(&mut world);
 
     let trail = world.get_component::<TrailRenderer>(entity).unwrap();
-    let point = trail.ring_buffer.active_points().next().unwrap();
+    let point = trail.state.ring_buffer.active_points().next().unwrap();
     assert_eq!(point.position, Vec3::new(2.0, 3.0, 4.0));
 }
 
@@ -337,14 +337,14 @@ fn rebuild_ribbon_uses_oldest_to_newest_gradient() {
         end_color: acacia_core::Color::new(0.0, 0.0, 1.0, 0.25),
         ..Default::default()
     };
-    trail.ring_buffer.record(Vec3::ZERO, 0.0, 0.0);
-    trail.ring_buffer.record(Vec3::X, 1.0, 0.0);
-    trail.ring_buffer.record(Vec3::X * 2.0, 2.0, 0.0);
+    trail.state.ring_buffer.record(Vec3::ZERO, 0.0, 0.0);
+    trail.state.ring_buffer.record(Vec3::X, 1.0, 0.0);
+    trail.state.ring_buffer.record(Vec3::X * 2.0, 2.0, 0.0);
 
     assert!(trail.rebuild_ribbon(Vec3::Z));
 
-    assert_eq!(trail.ribbon.vertex_count(), 12);
-    let points = trail.ribbon.points();
+    assert_eq!(trail.state.ribbon.vertex_count(), 12);
+    let points = trail.state.ribbon.points();
     assert_eq!(points.len(), 3);
     assert!((points[0].width - 0.5).abs() < 1e-5);
     assert!((points[2].width - 2.0).abs() < 1e-5);
@@ -371,19 +371,22 @@ fn rebuild_ribbon_uses_oldest_to_newest_gradient() {
 #[test]
 fn rebuild_ribbon_includes_lifetime_boundary_point() {
     let mut trail = TrailRenderer {
-        partial_point: Some(TrailPoint {
-            position: Vec3::ZERO,
-            timestamp: 0.5,
-        }),
+        state: TrailRendererState {
+            partial_point: Some(TrailPoint {
+                position: Vec3::ZERO,
+                timestamp: 0.5,
+            }),
+            ..Default::default()
+        },
         ..Default::default()
     };
-    trail.ring_buffer.record(Vec3::X, 1.0, 0.0);
+    trail.state.ring_buffer.record(Vec3::X, 1.0, 0.0);
 
     assert!(trail.rebuild_ribbon(Vec3::Z));
 
-    assert_eq!(trail.ribbon.points().len(), 2);
-    assert_eq!(trail.ribbon.points()[0].position, [0.0, 0.0, 0.0]);
-    assert_eq!(trail.ribbon.vertex_count(), 6);
+    assert_eq!(trail.state.ribbon.points().len(), 2);
+    assert_eq!(trail.state.ribbon.points()[0].position, [0.0, 0.0, 0.0]);
+    assert_eq!(trail.state.ribbon.vertex_count(), 6);
 }
 
 #[test]
@@ -393,26 +396,26 @@ fn rebuild_ribbon_honors_trail_rounding() {
         end_cap_vertices: 1,
         ..Default::default()
     };
-    trail.ring_buffer.record(Vec3::NEG_X, 0.0, 0.0);
-    trail.ring_buffer.record(Vec3::ZERO, 1.0, 0.0);
-    trail.ring_buffer.record(Vec3::Y, 2.0, 0.0);
+    trail.state.ring_buffer.record(Vec3::NEG_X, 0.0, 0.0);
+    trail.state.ring_buffer.record(Vec3::ZERO, 1.0, 0.0);
+    trail.state.ring_buffer.record(Vec3::Y, 2.0, 0.0);
 
     assert!(trail.rebuild_ribbon(Vec3::Z));
 
-    assert_eq!(trail.ribbon.vertex_count(), 36);
+    assert_eq!(trail.state.ribbon.vertex_count(), 36);
 }
 
 #[test]
 fn clear_removes_the_ribbon() {
     let mut trail = TrailRenderer::default();
-    trail.ring_buffer.record(Vec3::ZERO, 0.0, 0.0);
-    trail.ring_buffer.record(Vec3::X, 1.0, 0.0);
+    trail.state.ring_buffer.record(Vec3::ZERO, 0.0, 0.0);
+    trail.state.ring_buffer.record(Vec3::X, 1.0, 0.0);
     trail.rebuild_ribbon(Vec3::Z);
-    assert!(!trail.ribbon.is_empty());
+    assert!(!trail.state.ribbon.is_empty());
 
     trail.clear();
 
-    assert!(trail.ribbon.is_empty());
+    assert!(trail.state.ribbon.is_empty());
     assert!(!trail.rebuild_ribbon(Vec3::Z));
 }
 
@@ -421,19 +424,19 @@ fn rebuild_ribbon_clears_when_points_drop_below_two_and_deduplicates_coincident_
     let mut trail = TrailRenderer::default();
     assert!(!trail.rebuild_ribbon(Vec3::Z));
 
-    trail.partial_point = Some(TrailPoint {
+    trail.state.partial_point = Some(TrailPoint {
         position: Vec3::ZERO,
         timestamp: 0.0,
     });
-    trail.ring_buffer.record(Vec3::ZERO, 0.5, 0.0);
-    trail.ring_buffer.record(Vec3::X, 1.0, 0.0);
+    trail.state.ring_buffer.record(Vec3::ZERO, 0.5, 0.0);
+    trail.state.ring_buffer.record(Vec3::X, 1.0, 0.0);
     assert!(trail.rebuild_ribbon(Vec3::Z));
-    assert_eq!(trail.ribbon.points().len(), 2);
+    assert_eq!(trail.state.ribbon.points().len(), 2);
 
-    trail.partial_point = None;
-    trail.ring_buffer.evict(10.0, 1.0);
+    trail.state.partial_point = None;
+    trail.state.ring_buffer.evict(10.0, 1.0);
     assert!(trail.rebuild_ribbon(Vec3::Z));
-    assert!(trail.ribbon.is_empty());
+    assert!(trail.state.ribbon.is_empty());
 }
 
 #[test]
@@ -447,7 +450,7 @@ fn movement_is_sampled_at_subframe_positions_and_times() {
 
     assert_eq!(first.recorded_points, 1);
     assert_eq!(moved.recorded_points, 5);
-    let points: Vec<_> = trail.ring_buffer.active_points().copied().collect();
+    let points: Vec<_> = trail.state.ring_buffer.active_points().copied().collect();
     assert_eq!(points.len(), 6);
     for (index, point) in points.iter().enumerate() {
         assert!((point.position.x - index as f32 * 2.0).abs() < 1e-5);
@@ -469,7 +472,7 @@ fn subframe_sampling_carries_distance_between_updates() {
     assert_eq!(short.recorded_points, 0);
     assert!(!short.recorded);
     assert_eq!(crossing.recorded_points, 1);
-    let points: Vec<_> = trail.ring_buffer.active_points().copied().collect();
+    let points: Vec<_> = trail.state.ring_buffer.active_points().copied().collect();
     assert_eq!(points.len(), 2);
     assert!((points[1].position.x - 1.0).abs() < 1e-5);
     assert!((points[1].timestamp - 1.0).abs() < 1e-5);
@@ -486,9 +489,9 @@ fn ribbon_uses_current_head_before_next_fixed_sample() {
 
     assert!(trail.rebuild_ribbon(Vec3::Z));
 
-    assert_eq!(trail.ring_buffer.len(), 1);
-    assert_eq!(trail.ribbon.vertex_count(), 6);
-    let head = Vec3::from(trail.ribbon.points()[1].position);
+    assert_eq!(trail.state.ring_buffer.len(), 1);
+    assert_eq!(trail.state.ribbon.vertex_count(), 6);
+    let head = Vec3::from(trail.state.ribbon.points()[1].position);
     assert!((head.x - 0.5).abs() < 1e-5);
 }
 
@@ -506,7 +509,7 @@ fn stopped_emission_resets_interpolation_segment() {
     let resumed = trail.update_points(Vec3::X * 101.0, 2.0);
 
     assert_eq!(resumed.recorded_points, 1);
-    let points: Vec<_> = trail.ring_buffer.active_points().copied().collect();
+    let points: Vec<_> = trail.state.ring_buffer.active_points().copied().collect();
     assert_eq!(points.len(), 2);
     assert_eq!(points[1].position, Vec3::X * 101.0);
 }
@@ -522,7 +525,7 @@ fn sampling_per_update_is_bounded() {
     let moved = trail.update_points(Vec3::X, 1.0);
 
     assert_eq!(moved.recorded_points, MAX_TRAIL_SAMPLES_PER_UPDATE);
-    assert_eq!(trail.ring_buffer.len(), MAX_TRAIL_SAMPLES_PER_UPDATE + 1);
+    assert_eq!(trail.state.ring_buffer.len(), MAX_TRAIL_SAMPLES_PER_UPDATE + 1);
 }
 
 #[test]
@@ -538,7 +541,7 @@ fn clear_resets_subframe_sampling_state() {
     let update = trail.update_points(Vec3::X * 10.0, 1.0);
 
     assert_eq!(update.recorded_points, 1);
-    assert_eq!(trail.ring_buffer.len(), 1);
+    assert_eq!(trail.state.ring_buffer.len(), 1);
 }
 
 #[test]
@@ -558,6 +561,7 @@ fn deactivation_drops_recorded_points_and_inactive_trails_stop_sampling() {
         !world
             .get_component::<TrailRenderer>(entity)
             .unwrap()
+            .state
             .ring_buffer
             .is_empty()
     );
@@ -567,6 +571,6 @@ fn deactivation_drops_recorded_points_and_inactive_trails_stop_sampling() {
     update.run(&mut world);
 
     let trail = world.get_component::<TrailRenderer>(entity).unwrap();
-    assert!(trail.ring_buffer.is_empty());
-    assert!(trail.partial_point.is_none());
+    assert!(trail.state.ring_buffer.is_empty());
+    assert!(trail.state.partial_point.is_none());
 }

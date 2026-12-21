@@ -19,21 +19,20 @@ pub struct FfiVolumetricFog {
 impl From<&VolumetricFog> for FfiVolumetricFog {
     fn from(fog: &VolumetricFog) -> Self {
         Self {
-            density: fog.density,
-            scattering: fog.scattering,
-            absorption: fog.absorption,
-            anisotropy: fog.anisotropy,
+            density: fog.density(),
+            scattering: fog.scattering(),
+            absorption: fog.absorption(),
+            anisotropy: fog.anisotropy(),
         }
     }
 }
 impl From<FfiVolumetricFog> for VolumetricFog {
     fn from(fog: FfiVolumetricFog) -> Self {
-        Self {
-            density: fog.density,
-            scattering: fog.scattering,
-            absorption: fog.absorption,
-            anisotropy: fog.anisotropy,
-        }
+        Self::default()
+            .with_density(fog.density)
+            .with_scattering(fog.scattering)
+            .with_absorption(fog.absorption)
+            .with_anisotropy(fog.anisotropy)
     }
 }
 
@@ -48,5 +47,9 @@ pub extern "C" fn acacia_environment_fog_get(entity: FfiEntity, out_data: Out<'_
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_environment_fog_set(entity: FfiEntity, data: In<'_, FfiVolumetricFog>) -> StatusCode {
-    acacia_ffi_abi::guard(|| set_component(entity, data, |data| checked(data, VolumetricFog::validate)))
+    acacia_ffi_abi::guard(|| {
+        set_component(entity, data, |data| {
+            checked(data, acacia_environment::engine::validate_volumetric_fog)
+        })
+    })
 }

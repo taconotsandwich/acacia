@@ -32,101 +32,109 @@ pub(crate) fn slot_word_count(slot: u8, writing: bool) -> Option<usize> {
 pub(crate) fn read_slot(mat: &acacia_material::PbrMaterial, slot: u8, words: &mut [u32]) {
     match slot {
         0 => {
-            words[0] = mat.metallic.to_bits();
+            words[0] = mat.metallic().to_bits();
         }
         1 => {
-            words[0] = mat.roughness.to_bits();
+            words[0] = mat.roughness().to_bits();
         }
         2 => {
-            words[0] = mat.emissive_color[0].to_bits();
-            words[1] = mat.emissive_color[1].to_bits();
-            words[2] = mat.emissive_color[2].to_bits();
+            words[0] = mat.emissive_color()[0].to_bits();
+            words[1] = mat.emissive_color()[1].to_bits();
+            words[2] = mat.emissive_color()[2].to_bits();
         }
         3 => {
-            words[0] = mat.normal_scale.to_bits();
+            words[0] = mat.normal_scale().to_bits();
         }
         4 => {
-            words[0] = mat.occlusion_strength.to_bits();
+            words[0] = mat.occlusion_strength().to_bits();
         }
         5 => {
-            words[0] = mat.emissive_strength.to_bits();
+            words[0] = mat.emissive_strength().to_bits();
         }
         6 => {
-            write_asset_words(mat.normal_texture.as_ref(), &mut words[0..4]);
+            write_asset_words(mat.normal_texture(), &mut words[0..4]);
         }
         7 => {
-            write_asset_words(mat.metallic_roughness_texture.as_ref(), &mut words[0..4]);
+            write_asset_words(mat.metallic_roughness_texture(), &mut words[0..4]);
         }
         8 => {
-            write_asset_words(mat.emissive_texture.as_ref(), &mut words[0..4]);
+            write_asset_words(mat.emissive_texture(), &mut words[0..4]);
         }
         9 => {
-            words[0] = mat.uv_rotation.to_bits();
+            words[0] = mat.uv_rotation().to_bits();
         }
         10 => {
-            words[0] = mat.double_sided as u32;
+            words[0] = mat.double_sided() as u32;
         }
         11 => {
-            words[0] = mat.clearcoat.to_bits();
-            words[1] = mat.clearcoat_roughness.to_bits();
-            write_asset_words(mat.clearcoat_texture.as_ref(), &mut words[2..6]);
-            write_asset_words(mat.clearcoat_normal_texture.as_ref(), &mut words[6..10]);
+            let value = mat.clearcoat();
+            words[0] = value.factor.to_bits();
+            words[1] = value.roughness.to_bits();
+            write_asset_words(value.texture_asset.as_ref(), &mut words[2..6]);
+            write_asset_words(value.normal_texture_asset.as_ref(), &mut words[6..10]);
         }
         12 => {
-            words[0] = mat.sheen_color[0].to_bits();
-            words[1] = mat.sheen_color[1].to_bits();
-            words[2] = mat.sheen_color[2].to_bits();
-            words[3] = mat.sheen_roughness.to_bits();
-            write_asset_words(mat.sheen_color_texture.as_ref(), &mut words[4..8]);
+            let value = mat.sheen();
+            words[0] = value.color[0].to_bits();
+            words[1] = value.color[1].to_bits();
+            words[2] = value.color[2].to_bits();
+            words[3] = value.roughness.to_bits();
+            write_asset_words(value.texture_asset.as_ref(), &mut words[4..8]);
         }
         13 => {
-            words[0] = mat.specular.to_bits();
-            words[1] = mat.specular_color[0].to_bits();
-            words[2] = mat.specular_color[1].to_bits();
-            words[3] = mat.specular_color[2].to_bits();
-            words[4] = mat.ior.to_bits();
-            write_asset_words(mat.specular_texture.as_ref(), &mut words[5..9]);
+            let value = mat.specular();
+            words[0] = value.factor.to_bits();
+            words[1] = value.color[0].to_bits();
+            words[2] = value.color[1].to_bits();
+            words[3] = value.color[2].to_bits();
+            words[4] = value.ior.to_bits();
+            write_asset_words(value.texture_asset.as_ref(), &mut words[5..9]);
         }
         14 => {
-            words[0] = mat.anisotropy_strength.to_bits();
-            words[1] = mat.anisotropy_rotation.to_bits();
-            write_asset_words(mat.anisotropy_texture.as_ref(), &mut words[2..6]);
+            let value = mat.anisotropy();
+            words[0] = value.strength.to_bits();
+            words[1] = value.rotation.to_bits();
+            write_asset_words(value.texture_asset.as_ref(), &mut words[2..6]);
         }
         15 => {
-            words[0] = mat.transmission.to_bits();
-            words[1] = mat.thickness.to_bits();
-            words[2] = mat.attenuation_color[0].to_bits();
-            words[3] = mat.attenuation_color[1].to_bits();
-            words[4] = mat.attenuation_color[2].to_bits();
-            words[5] = mat.attenuation_distance.to_bits();
-            write_asset_words(mat.transmission_texture.as_ref(), &mut words[6..10]);
+            let value = mat.transmission();
+            words[0] = value.factor.to_bits();
+            words[1] = value.thickness.to_bits();
+            words[2] = value.attenuation_color[0].to_bits();
+            words[3] = value.attenuation_color[1].to_bits();
+            words[4] = value.attenuation_color[2].to_bits();
+            words[5] = value.attenuation_distance.to_bits();
+            write_asset_words(value.texture_asset.as_ref(), &mut words[6..10]);
         }
         16 => {
             words[0] = mat.shading_path() as u32;
         }
         17 => {
-            write_samplers(&mat.samplers, words);
+            write_samplers(mat.samplers(), words);
         }
         18 => {
-            words[0] = mat.lobe_flags;
+            words[0] = mat.lobe_flags();
         }
         19 => {
-            words[0] = mat.shading_model as u32;
+            words[0] = mat.shading_model() as u32;
         }
         20 => {
-            words[0] = mat.hair_specular.to_bits();
-            words[1] = mat.hair_shift.to_bits();
-            words[2] = mat.hair_scatter.to_bits();
+            let value = mat.hair();
+            words[0] = value.specular.to_bits();
+            words[1] = value.shift.to_bits();
+            words[2] = value.scatter.to_bits();
         }
         21 => {
-            words[0] = mat.cornea_ior.to_bits();
-            words[1] = mat.iris_depth.to_bits();
+            let value = mat.eye();
+            words[0] = value.cornea_ior.to_bits();
+            words[1] = value.iris_depth.to_bits();
         }
         22 => {
-            write_asset_words(mat.diffusion_profile.as_ref(), &mut words[0..4]);
-            words[4] = mat.subsurface_mask.to_bits();
-            words[5] = mat.subsurface_thickness.to_bits();
-            write_asset_words(mat.transmission_texture.as_ref(), &mut words[6..10]);
+            let value = mat.subsurface();
+            write_asset_words(value.profile.as_ref(), &mut words[0..4]);
+            words[4] = value.mask.to_bits();
+            words[5] = value.thickness.to_bits();
+            write_asset_words(value.texture_asset.as_ref(), &mut words[6..10]);
         }
         _ => unreachable!(),
     }
@@ -135,38 +143,38 @@ pub(crate) fn read_slot(mat: &acacia_material::PbrMaterial, slot: u8, words: &mu
 pub(crate) fn write_slot(mat: &mut acacia_material::PbrMaterial, slot: u8, words: &[u32]) -> bool {
     match slot {
         0 => {
-            mat.metallic = f32::from_bits(words[0]);
+            mat.set_metallic(f32::from_bits(words[0]));
         }
         1 => {
-            mat.roughness = f32::from_bits(words[0]);
+            mat.set_roughness(f32::from_bits(words[0]));
         }
         2 => {
-            mat.emissive_color = [f32::from_bits(words[0]), f32::from_bits(words[1]), f32::from_bits(words[2])];
+            mat.set_emissive_color([f32::from_bits(words[0]), f32::from_bits(words[1]), f32::from_bits(words[2])]);
         }
         3 => {
-            mat.normal_scale = f32::from_bits(words[0]);
+            mat.set_normal_scale(f32::from_bits(words[0]));
         }
         4 => {
-            mat.occlusion_strength = f32::from_bits(words[0]);
+            mat.set_occlusion_strength(f32::from_bits(words[0]));
         }
         5 => {
-            mat.emissive_strength = f32::from_bits(words[0]);
+            mat.set_emissive_strength(f32::from_bits(words[0]));
         }
         6 => {
-            mat.normal_texture = read_asset_words(&words[0..4]);
+            mat.set_normal_texture(read_asset_words(&words[0..4]));
         }
         7 => {
-            mat.metallic_roughness_texture = read_asset_words(&words[0..4]);
+            mat.set_metallic_roughness_texture(read_asset_words(&words[0..4]));
         }
         8 => {
-            mat.emissive_texture = read_asset_words(&words[0..4]);
+            mat.set_emissive_texture(read_asset_words(&words[0..4]));
         }
         9 => {
-            mat.uv_rotation = f32::from_bits(words[0]);
+            mat.set_uv_rotation(f32::from_bits(words[0]));
         }
         10 => {
             if words[0] > 1 { return false; }
-            mat.double_sided = words[0] != 0;
+            mat.set_double_sided(words[0] != 0);
         }
         11 => {
             mat.set_clearcoat(acacia_material::Clearcoat {
@@ -208,13 +216,13 @@ pub(crate) fn write_slot(mat: &mut acacia_material::PbrMaterial, slot: u8, words
             });
         }
         17 => {
-            mat.samplers = { let Some(samplers) = read_samplers(words) else { return false; }; samplers };
+            mat.set_samplers({ let Some(samplers) = read_samplers(words) else { return false; }; samplers });
         }
         18 => {
-            mat.lobe_flags = words[0];
+            mat.set_lobe_flags(words[0]);
         }
         19 => {
-            mat.shading_model = { let Some(model) = acacia_material::ShadingModel::from_u32(words[0]) else { return false; }; model };
+            mat.set_shading_model({ let Some(model) = acacia_material::engine::shading_model_from_u32(words[0]) else { return false; }; model });
         }
         20 => {
             mat.set_hair(acacia_material::Hair {

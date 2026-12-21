@@ -158,17 +158,17 @@ impl std::error::Error for LightingBakeProfileError {
 pub fn parse_lighting_bake_profile(source: &str) -> Result<LightingBakeProfile, LightingBakeProfileError> {
     let mut document: toml::Table = toml::from_str(source).map_err(LightingBakeProfileError::ParseToml)?;
     match document.remove("type") {
-        Some(toml::Value::String(name)) if name == LightingBakeProfile::DATA_TYPE => {}
+        Some(toml::Value::String(name)) if name == acacia_light3d::engine::LIGHTING_BAKE_PROFILE_DATA_TYPE => {}
         _ => {
             return Err(LightingBakeProfileError::InvalidType {
-                expected: LightingBakeProfile::DATA_TYPE,
+                expected: acacia_light3d::engine::LIGHTING_BAKE_PROFILE_DATA_TYPE,
             });
         }
     }
     let profile: LightingBakeProfile = toml::Value::Table(document)
         .try_into()
         .map_err(LightingBakeProfileError::Deserialize)?;
-    if !profile.is_valid() {
+    if !acacia_light3d::engine::lighting_bake_profile_is_valid(&profile) {
         return Err(LightingBakeProfileError::InvalidValues);
     }
     Ok(profile)
@@ -183,7 +183,7 @@ pub fn bake_scene_lighting(
     control: &BakeControl,
 ) -> Result<SceneBake, SceneBakeError> {
     control.checkpoint()?;
-    if !profile.is_valid() {
+    if !acacia_light3d::engine::lighting_bake_profile_is_valid(profile) {
         return Err(SceneBakeError::InvalidProfile);
     }
     control.phase("Loading scene").report(0, 1);
@@ -227,14 +227,12 @@ pub(crate) fn bake_volumes(
     let mut placed = Vec::new();
     for volume in volumes {
         control.checkpoint()?;
-        let grid: Vec<Vec3> = volume
-            .volume
-            .probe_positions()
+        let grid: Vec<Vec3> = acacia_light3d::engine::probe_volume_positions(&volume.volume)
             .into_iter()
             .map(|local| volume.position + volume.rotation * local)
             .collect();
         let cells = Vec3::from_array(volume.volume.probe_counts().map(|n| (n - 1) as f32));
-        let step = (volume.volume.size / cells).min_element();
+        let step = (volume.volume.size() / cells).min_element();
         placed.extend(placement::place_probes(scene, &backend, &grid, step, control)?);
     }
     let positions: Vec<Vec3> = placed.iter().map(|probe| probe.position).collect();
@@ -269,7 +267,8 @@ pub(crate) fn bake_volumes(
                 })
                 .collect();
             placement::dilate(counts, &mut samples);
-            let data = ProbeVolumeData::from_samples(counts, &samples).expect("probe counts come from the volume");
+            let data = acacia_light3d::engine::probe_volume_data_from_samples(counts, &samples)
+                .expect("probe counts come from the volume");
             (volume.node, data)
         })
         .collect())

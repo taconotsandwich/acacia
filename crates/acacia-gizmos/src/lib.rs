@@ -5,6 +5,7 @@
 pub mod asset;
 pub mod codec;
 pub mod config;
+pub mod engine;
 pub mod gizmos2d;
 pub mod gizmos3d;
 pub mod handles;

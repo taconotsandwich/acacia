@@ -253,7 +253,6 @@ impl Texture {
     }
 
     #[must_use]
-    #[doc(hidden)]
     pub fn create_view(&self, descriptor: &acacia_rhi::TextureViewDescriptor) -> TextureView {
         let raw = self
             .inner
@@ -264,7 +263,6 @@ impl Texture {
     }
 
     #[must_use]
-    #[doc(hidden)]
     pub fn size(&self) -> acacia_rhi::Extent3d {
         self.size
     }
@@ -280,13 +278,11 @@ impl Texture {
     }
 
     #[must_use]
-    #[doc(hidden)]
     pub fn format(&self) -> TextureFormat {
         self.format
     }
 
     #[must_use]
-    #[doc(hidden)]
     pub fn usage(&self) -> TextureUsages {
         self.usage
     }
@@ -297,24 +293,20 @@ impl Texture {
     }
 
     #[must_use]
-    #[doc(hidden)]
     pub fn sample_count(&self) -> u32 {
         self.sample_count
     }
 
     #[must_use]
-    #[doc(hidden)]
     pub fn dimension(&self) -> TextureDimension {
         self.dimension
     }
 
-    #[doc(hidden)]
     pub fn destroy(&self) {
         self.inner.destroy();
     }
 
     /// Returns the underlying RHI handle for backend interop.
-    #[doc(hidden)]
     pub fn raw(&self) -> acacia_rhi::TextureHandle {
         self.inner.raw
     }

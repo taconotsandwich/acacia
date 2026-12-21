@@ -35,10 +35,8 @@ pub(super) fn spawn(world: &mut World, markers: &PreviewMarkers) -> Vec<Entity> 
         for (material, color) in materials.iter().zip(COLORS) {
             store.insert(
                 *material,
-                UnlitMaterial {
-                    base_color: acacia_core::Color::new(color[0], color[1], color[2], color[3]),
-                    ..Default::default()
-                },
+                UnlitMaterial::default()
+                    .with_base_color(acacia_core::Color::new(color[0], color[1], color[2], color[3])),
             );
         }
     }

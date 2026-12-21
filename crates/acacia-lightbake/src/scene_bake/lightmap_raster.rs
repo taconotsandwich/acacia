@@ -40,7 +40,7 @@ pub fn lightmap_density(
     let mut uv_area = 0.0;
     for triangle in indices.as_chunks::<3>().0 {
         let [a, b, c] = *triangle;
-        let at = |i: u32| transform.transform_point3(Vec3::from_array(mesh.positions[i as usize]));
+        let at = |i: u32| transform.transform_point3(Vec3::from_array(mesh.positions()[i as usize]));
         let uv = |i: u32| Vec2::from_array(uvs[i as usize]);
         let area = (at(b) - at(a)).cross(at(c) - at(a)).length();
         if area < 1e-12 {
@@ -80,7 +80,7 @@ pub(super) fn rasterize(
     }
     for triangle in indices(mesh).as_chunks::<3>().0 {
         let ids = [triangle[0] as usize, triangle[1] as usize, triangle[2] as usize];
-        let positions = ids.map(|id| transform.transform_point3(Vec3::from_array(mesh.positions[id])));
+        let positions = ids.map(|id| transform.transform_point3(Vec3::from_array(mesh.positions()[id])));
         let uv = ids.map(|id| Vec2::from_array(uvs[id]));
         let Some(face) = (positions[1] - positions[0])
             .cross(positions[2] - positions[0])
@@ -89,7 +89,7 @@ pub(super) fn rasterize(
             continue;
         };
         let normals = ids.map(|id| {
-            mesh.normals
+            mesh.normals()
                 .get(id)
                 .and_then(|n| (normal_transform * Vec3::from_array(*n)).try_normalize())
                 .unwrap_or(face)
@@ -145,9 +145,9 @@ pub(super) fn rasterize(
 }
 
 fn indices(mesh: &Mesh) -> Vec<u32> {
-    if mesh.indices.is_empty() {
-        (0..mesh.positions.len() as u32).collect()
+    if mesh.indices().is_empty() {
+        (0..mesh.positions().len() as u32).collect()
     } else {
-        mesh.indices.clone()
+        mesh.indices().to_vec()
     }
 }

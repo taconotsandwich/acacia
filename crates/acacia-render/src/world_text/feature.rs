@@ -47,7 +47,7 @@ fn world_text_target_format(world: &World, target: &str) -> TextureFormat {
                 world
                     .get_resource::<acacia_gpu::RenderTextureRegistry>()?
                     .get(handle)
-                    .map(|rt| rt.format.color_format())
+                    .map(|rt| acacia_gpu::engine::texture_format_to_rhi(rt.format))
             });
         if let Some(format) = camera_format.or_else(|| world.get_resource::<FrameTarget>().map(|t| t.format)) {
             return format;

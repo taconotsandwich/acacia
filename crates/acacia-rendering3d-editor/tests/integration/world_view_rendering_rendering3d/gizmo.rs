@@ -21,10 +21,11 @@ use super::overlays;
 
 fn gizmos_3d_is_empty(r: &ViewportRenderer) -> bool {
     let mut batch = GizmoPrimitiveBatch::default();
-    r.app
-        .world
-        .resource::<Gizmos3D>()
-        .collect_into(&GizmoConfigStore::new(), &mut batch);
+    acacia_gizmos::engine::collect_gizmos_3d(
+        &r.app.world.resource::<Gizmos3D>(),
+        &GizmoConfigStore::new(),
+        &mut batch,
+    );
     batch.is_empty()
 }
 
@@ -41,7 +42,7 @@ fn gizmo_hidden_until_selection_then_follows_the_node() {
     let mut frame = GizmoRenderFrame::default();
     {
         let gizmos = r.app.world.resource::<Gizmos3D>();
-        gizmos.collect_into(&Default::default(), &mut frame.batch_3d);
+        acacia_gizmos::engine::collect_gizmos_3d(&gizmos, &Default::default(), &mut frame.batch_3d);
     }
     assert!(!frame.batch_3d.segments.is_empty());
     // The X handle extends out along +X from the node it follows.
@@ -98,7 +99,7 @@ fn select_tool_hides_the_gizmo_and_refuses_grabs() {
 
     // Select tool: gizmo hides even with a live selection, and a grab where
     // the X handle was now misses (so the click falls through to picking).
-    r.app.world.resource_mut::<Gizmos3D>().tick_and_clear_immediate(0.0);
+    acacia_gizmos::engine::tick_and_clear_gizmos_3d(&mut r.app.world.resource_mut::<Gizmos3D>(), 0.0);
     r.set_gizmo_visible(false);
     r.update_gizmo();
     assert!(!r.gizmo_visible);

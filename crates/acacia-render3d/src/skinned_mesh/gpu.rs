@@ -219,7 +219,7 @@ impl SkinnedMeshGpuStore {
         }
         let deformer = self.deformer.clone()?;
 
-        let vertex_count = mesh.positions.len();
+        let vertex_count = mesh.positions().len();
         let layout = renderer_layout(renderer, vertex_count);
         let output_size = skinned_output_bytes(vertex_count)?;
         let needs_recreate = self.buffers.get(&entity).is_none_or(|entry| {
@@ -639,7 +639,7 @@ fn create_entry(
             skinned_previous_usages(),
         ),
     );
-    let vertex_count = mesh.positions.len() as u32;
+    let vertex_count = mesh.positions().len() as u32;
     let targets = EntryTargets {
         output,
         previous,

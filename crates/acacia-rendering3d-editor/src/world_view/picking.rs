@@ -28,7 +28,8 @@ pub(super) fn nearest_mesh(
             return;
         }
         if let Some(mesh) = filter.mesh.get() {
-            candidates.push((entity, mesh.bounds.min, mesh.bounds.max));
+            let bounds = mesh.bounds();
+            candidates.push((entity, bounds.min, bounds.max));
         }
     });
 

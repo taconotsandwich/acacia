@@ -17,8 +17,8 @@ const OCCLUDED_ALPHA_SHIFT: u32 = 16;
 /// Pack `style` metadata and 2D/3D origin bit into a compact `u32` GPU flag word.
 #[must_use]
 pub fn pack_style_flags(style: GizmoStyle, is_2d: bool) -> u32 {
-    let alpha_u8 = (style.depth_mode.occluded_alpha() * 255.0).round() as u32;
-    let depth_bits = u32::from(style.depth_mode.tag()) & DEPTH_MASK;
+    let alpha_u8 = (crate::engine::depth_mode_occluded_alpha(style.depth_mode) * 255.0).round() as u32;
+    let depth_bits = u32::from(crate::engine::depth_mode_tag(style.depth_mode)) & DEPTH_MASK;
     let line_bits = (u32::from(style.line_style as u8) & 0b11) << LINE_STYLE_SHIFT;
     let cap_bits = (u32::from(style.cap as u8) & 0b111) << CAP_SHIFT;
     let join_bits = (u32::from(style.join as u8) & 0b11) << JOIN_SHIFT;
@@ -79,9 +79,11 @@ pub fn unpack_occluded_alpha(flags: u32) -> f32 {
 /// Override depth mode inside an existing packed flag word.
 #[must_use]
 pub fn with_depth_override(flags: u32, depth_mode: GizmoDepthMode) -> u32 {
-    let alpha_u8 = (depth_mode.occluded_alpha() * 255.0).round() as u32;
+    let alpha_u8 = (crate::engine::depth_mode_occluded_alpha(depth_mode) * 255.0).round() as u32;
     let cleared = flags & !DEPTH_MASK & !(0xFF << OCCLUDED_ALPHA_SHIFT);
-    cleared | (u32::from(depth_mode.tag()) & DEPTH_MASK) | ((alpha_u8 & 0xFF) << OCCLUDED_ALPHA_SHIFT)
+    cleared
+        | (u32::from(crate::engine::depth_mode_tag(depth_mode)) & DEPTH_MASK)
+        | ((alpha_u8 & 0xFF) << OCCLUDED_ALPHA_SHIFT)
 }
 
 /// Override dimension bit inside an existing packed flag word.

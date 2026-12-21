@@ -77,30 +77,29 @@ pub(crate) fn vec3(v: FfiVec3) -> Vec3 {
 impl From<&Atmosphere> for FfiAtmosphere {
     fn from(atmosphere: &Atmosphere) -> Self {
         Self {
-            sea_level: atmosphere.sea_level,
-            planet_radius: atmosphere.planet_radius,
-            thickness: atmosphere.thickness,
-            rayleigh: ffi_vec3(atmosphere.rayleigh),
-            mie: ffi_vec3(atmosphere.mie),
-            ozone: ffi_vec3(atmosphere.ozone),
-            haze: atmosphere.haze,
-            ground_albedo: ffi_vec3(atmosphere.ground_albedo),
+            sea_level: atmosphere.sea_level(),
+            planet_radius: atmosphere.planet_radius(),
+            thickness: atmosphere.thickness(),
+            rayleigh: ffi_vec3(atmosphere.rayleigh()),
+            mie: ffi_vec3(atmosphere.mie()),
+            ozone: ffi_vec3(atmosphere.ozone()),
+            haze: atmosphere.haze(),
+            ground_albedo: ffi_vec3(atmosphere.ground_albedo()),
         }
     }
 }
 
 impl From<FfiAtmosphere> for Atmosphere {
     fn from(data: FfiAtmosphere) -> Self {
-        Self {
-            sea_level: data.sea_level,
-            planet_radius: data.planet_radius,
-            thickness: data.thickness,
-            rayleigh: vec3(data.rayleigh),
-            mie: vec3(data.mie),
-            ozone: vec3(data.ozone),
-            haze: data.haze,
-            ground_albedo: vec3(data.ground_albedo),
-        }
+        Self::default()
+            .with_sea_level(data.sea_level)
+            .with_planet_radius(data.planet_radius)
+            .with_thickness(data.thickness)
+            .with_rayleigh(vec3(data.rayleigh))
+            .with_mie(vec3(data.mie))
+            .with_ozone(vec3(data.ozone))
+            .with_haze(data.haze)
+            .with_ground_albedo(vec3(data.ground_albedo))
     }
 }
 
@@ -130,30 +129,29 @@ fn asset_id(bytes: [u8; 16]) -> AssetId {
 impl From<&SkyCubemap> for FfiSkyCubemap {
     fn from(sky: &SkyCubemap) -> Self {
         Self {
-            positive_x: asset_bytes(sky.positive_x),
-            negative_x: asset_bytes(sky.negative_x),
-            positive_y: asset_bytes(sky.positive_y),
-            negative_y: asset_bytes(sky.negative_y),
-            positive_z: asset_bytes(sky.positive_z),
-            negative_z: asset_bytes(sky.negative_z),
-            luminance: sky.luminance,
-            rotation: sky.rotation,
+            positive_x: asset_bytes(sky.positive_x()),
+            negative_x: asset_bytes(sky.negative_x()),
+            positive_y: asset_bytes(sky.positive_y()),
+            negative_y: asset_bytes(sky.negative_y()),
+            positive_z: asset_bytes(sky.positive_z()),
+            negative_z: asset_bytes(sky.negative_z()),
+            luminance: sky.luminance(),
+            rotation: sky.rotation(),
         }
     }
 }
 
 impl From<FfiSkyCubemap> for SkyCubemap {
     fn from(data: FfiSkyCubemap) -> Self {
-        Self {
-            positive_x: asset_id(data.positive_x),
-            negative_x: asset_id(data.negative_x),
-            positive_y: asset_id(data.positive_y),
-            negative_y: asset_id(data.negative_y),
-            positive_z: asset_id(data.positive_z),
-            negative_z: asset_id(data.negative_z),
-            luminance: data.luminance,
-            rotation: data.rotation,
-        }
+        Self::default()
+            .with_positive_x(asset_id(data.positive_x))
+            .with_negative_x(asset_id(data.negative_x))
+            .with_positive_y(asset_id(data.positive_y))
+            .with_negative_y(asset_id(data.negative_y))
+            .with_positive_z(asset_id(data.positive_z))
+            .with_negative_z(asset_id(data.negative_z))
+            .with_luminance(data.luminance)
+            .with_rotation(data.rotation)
     }
 }
 
@@ -175,7 +173,11 @@ pub extern "C" fn acacia_environment_atmosphere_get(entity: FfiEntity, out_data:
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_environment_atmosphere_set(entity: FfiEntity, data: In<'_, FfiAtmosphere>) -> StatusCode {
-    acacia_ffi_abi::guard(|| set_component(entity, data, |data| checked(data, Atmosphere::validate)))
+    acacia_ffi_abi::guard(|| {
+        set_component(entity, data, |data| {
+            checked(data, acacia_environment::engine::validate_atmosphere)
+        })
+    })
 }
 
 /// Read the entity's [`SkyCubemap`] into `out_data`.
@@ -193,7 +195,11 @@ pub extern "C" fn acacia_environment_sky_cubemap_get(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_environment_sky_cubemap_set(entity: FfiEntity, data: In<'_, FfiSkyCubemap>) -> StatusCode {
-    acacia_ffi_abi::guard(|| set_component(entity, data, |data| checked(data, SkyCubemap::validate)))
+    acacia_ffi_abi::guard(|| {
+        set_component(entity, data, |data| {
+            checked(data, acacia_environment::engine::validate_sky_cubemap)
+        })
+    })
 }
 
 acacia_scripting_core::domain_ffi_exports! {

@@ -11,13 +11,11 @@ fn prepare_lights_uploads_cloud_cookie_only_for_the_exact_selected_directional_e
         let entity = world.spawn();
         world.insert(
             entity,
-            DirectionalLight3D {
-                atmosphere_light: AtmosphereLight::Primary,
-                intensity,
-                casts_shadows: true,
-                contact_shadows: true,
-                ..Default::default()
-            },
+            DirectionalLight3D::default()
+                .with_atmosphere_light(AtmosphereLight::Primary)
+                .with_intensity(intensity)
+                .with_casts_shadows(true)
+                .with_contact_shadows(true),
         );
         world.insert(entity, WorldTransform3D::identity());
         primary.push(entity);

@@ -215,7 +215,7 @@ fn incoming_lod(
         .mesh_gpu_store
         .get_or_upload(handle, res.gpu, res.buffers)
         .cloned()?;
-    let (bounds_center, bounds_radius) = bounding_sphere(&mesh.bounds, transform);
+    let (bounds_center, bounds_radius) = bounding_sphere(&mesh.bounds(), transform);
     Some(IncomingLod {
         gpu_mesh,
         bounds_center,
@@ -259,7 +259,7 @@ pub(super) fn collect_mesh_entity(
         table.clear_crossfade(input.entity);
         return;
     };
-    let (bounds_center, bounds_radius) = bounding_sphere(&bounds_mesh.bounds, input.transform);
+    let (bounds_center, bounds_radius) = bounding_sphere(&bounds_mesh.bounds(), input.transform);
     let Some(gpu_mesh) = resolve_lod_gpu_mesh(input.mesh_filter, lod.level, res.mesh_gpu_store, res.gpu, res.buffers)
     else {
         table.clear_crossfade(input.entity);
@@ -343,7 +343,8 @@ pub(super) fn collect_skinned_entity(
     let Some(mesh) = input.mesh_filter.mesh.get() else {
         return;
     };
-    let (bounds_center, bounds_radius) = render_bounding_sphere(&mesh.bounds, input.transform, Some(skinned_renderer));
+    let (bounds_center, bounds_radius) =
+        render_bounding_sphere(&mesh.bounds(), input.transform, Some(skinned_renderer));
     let Some(gpu_mesh) = res
         .mesh_gpu_store
         .get_or_upload(&input.mesh_filter.mesh, res.gpu, res.buffers)

@@ -14,6 +14,7 @@ mod cloud_shadow;
 pub mod components;
 #[cfg(any(feature = "authoring", test))]
 mod data_source;
+pub mod engine;
 mod environment_lighting;
 pub mod ibl_filter;
 pub mod ibl_prefilter;

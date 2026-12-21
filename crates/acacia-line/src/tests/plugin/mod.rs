@@ -17,8 +17,8 @@ fn plugin_rebuilds_dirty_line_ribbon_on_update() {
     app.update();
 
     let line = app.world.get_component::<LineRenderer>(entity).unwrap();
-    assert!(!line.dirty);
-    assert_eq!(line.ribbon.vertex_count(), 6);
+    assert!(!line.state.dirty);
+    assert_eq!(line.state.ribbon.vertex_count(), 6);
 }
 
 #[test]
@@ -90,7 +90,7 @@ fn plugin_builds_and_collects_trail_ribbon() {
     app.update();
 
     let trail = app.world.get_component::<TrailRenderer>(entity).unwrap();
-    assert_eq!(trail.ribbon.vertex_count(), 60);
+    assert_eq!(trail.state.ribbon.vertex_count(), 60);
     let lists = app.world.resource::<LineDrawLists>();
     assert_eq!(lists.transparent.len(), 1);
     assert_eq!(lists.transparent[0].entity, entity);

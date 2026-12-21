@@ -17,10 +17,7 @@ pub extern "C" fn acacia_material_create_unlit(id_lo: u64, id_hi: u64, r: f32, g
             }
             store.insert(
                 mat_id,
-                UnlitMaterial {
-                    base_color: acacia_core::Color::new(r, g, b, a),
-                    ..Default::default()
-                },
+                UnlitMaterial::default().with_base_color(acacia_core::Color::new(r, g, b, a)),
             );
             StatusCode::Ok
         }) {
@@ -57,11 +54,9 @@ pub extern "C" fn acacia_material_create_lit(
             }
             store.insert(
                 mat_id,
-                LitMaterial {
-                    base_color: acacia_core::Color::new(r, g, b, a),
-                    shininess,
-                    ..Default::default()
-                },
+                LitMaterial::default()
+                    .with_base_color(acacia_core::Color::new(r, g, b, a))
+                    .with_shininess(shininess),
             );
             StatusCode::Ok
         }) {
@@ -97,10 +92,7 @@ pub extern "C" fn acacia_material_create_stylized(
             }
             store.insert(
                 mat_id,
-                StylizedMaterial {
-                    base_color: acacia_core::Color::new(r, g, b, a),
-                    ..Default::default()
-                },
+                StylizedMaterial::default().with_base_color(acacia_core::Color::new(r, g, b, a)),
             );
             StatusCode::Ok
         }) {

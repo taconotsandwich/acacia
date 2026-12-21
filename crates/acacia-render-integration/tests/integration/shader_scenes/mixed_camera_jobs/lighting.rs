@@ -74,10 +74,9 @@ fn a_lit_camera2d_overlay_keeps_the_camera3d_image_behind_it() {
     let light = app.world.spawn();
     app.world.add_component(
         light,
-        acacia_light2d::AmbientLight {
-            color: Vec3::ONE,
-            intensity: 1.0,
-        },
+        acacia_light2d::AmbientLight::default()
+            .with_color(Vec3::ONE)
+            .with_intensity(1.0),
     );
     let pixels = render(&mut app, &target, &gpu);
     let got = pixel(&pixels, 48);
@@ -129,21 +128,18 @@ fn a_camera3d_lights_its_world_sprites_with_the_projects_2d_lights() {
                 if point {
                     app.world.add_component(
                         light,
-                        acacia_light2d::PointLight2D {
-                            color: Vec3::Z,
-                            radius: 8.0,
-                            intensity: 8.0,
-                            ..Default::default()
-                        },
+                        acacia_light2d::PointLight2D::default()
+                            .with_color(Vec3::Z)
+                            .with_radius(8.0)
+                            .with_intensity(8.0),
                     );
                     app.world.add_component(light, WorldTransform2D::default());
                 } else {
                     app.world.add_component(
                         light,
-                        acacia_light2d::AmbientLight {
-                            color: Vec3::X,
-                            intensity: 1.0,
-                        },
+                        acacia_light2d::AmbientLight::default()
+                            .with_color(Vec3::X)
+                            .with_intensity(1.0),
                     );
                 }
                 let pixels = render(&mut app, &target, &gpu);

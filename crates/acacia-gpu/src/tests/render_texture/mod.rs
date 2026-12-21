@@ -8,7 +8,7 @@ fn create_and_get() {
     assert_eq!(rt.width, 512);
     assert_eq!(rt.height, 512);
     assert_eq!(rt.format, TextureFormat::Rgba8UnormSrgb);
-    assert_eq!(rt.sample_count, 1);
+    assert_eq!(rt.state.sample_count, 1);
 }
 
 #[test]
@@ -88,7 +88,7 @@ fn multisampled_render_texture_omits_the_copy_usages() {
     let mut reg = RenderTextureRegistry::new();
     let mut textures = TextureStore::new();
     let handle = reg.create(64, 32, TextureFormat::Rgba8UnormSrgb).unwrap();
-    reg.get_mut(handle).unwrap().sample_count = 4;
+    reg.get_mut(handle).unwrap().state.sample_count = 4;
 
     let target = reg.ensure_gpu_target(handle, &gpu, &mut textures).unwrap();
     let usage = textures.usage(target.color_texture).unwrap();
@@ -112,11 +112,14 @@ fn render_texture_formats_map_to_color_attachment_formats() {
         (7, TextureFormat::R8Unorm, RhiTextureFormat::R8Unorm),
         (8, TextureFormat::Rg16Float, RhiTextureFormat::Rg16Float),
     ] {
-        assert_eq!(TextureFormat::from_u8(code), Some(format));
-        assert_eq!(format.color_format(), color);
-        assert_eq!(TextureFormat::from_color_format(color), Some(format));
+        assert_eq!(crate::engine::texture_format_from_u8(code), Some(format));
+        assert_eq!(crate::engine::texture_format_to_rhi(format), color);
+        assert_eq!(crate::engine::texture_format_from_rhi(color), Some(format));
     }
-    assert_eq!(TextureFormat::from_u8(9), None);
-    assert_eq!(TextureFormat::from_u8(255), None);
-    assert_eq!(TextureFormat::from_color_format(RhiTextureFormat::Depth32Float), None);
+    assert_eq!(crate::engine::texture_format_from_u8(9), None);
+    assert_eq!(crate::engine::texture_format_from_u8(255), None);
+    assert_eq!(
+        crate::engine::texture_format_from_rhi(RhiTextureFormat::Depth32Float),
+        None
+    );
 }

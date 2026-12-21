@@ -2,17 +2,16 @@ use acacia_core::AssetId;
 use acacia_environment::VolumetricClouds;
 
 fn authored() -> VolumetricClouds {
-    VolumetricClouds {
-        bottom_altitude: 800.0,
-        thickness: 3200.0,
-        coverage: 0.8,
-        cloud_type: 0.7,
-        extinction: 0.02,
-        scattering_albedo: 0.95,
-        wind: glam::Vec2::new(-4.0, 3.0),
-        weather_map: AssetId::from_stable_name("test://clouds/weather"),
-        casts_shadows: false,
-    }
+    VolumetricClouds::default()
+        .with_bottom_altitude(800.0)
+        .with_thickness(3200.0)
+        .with_coverage(0.8)
+        .with_cloud_type(0.7)
+        .with_extinction(0.02)
+        .with_scattering_albedo(0.95)
+        .with_wind(glam::Vec2::new(-4.0, 3.0))
+        .with_weather_map(AssetId::from_stable_name("test://clouds/weather"))
+        .with_casts_shadows(false)
 }
 
 #[test]
@@ -34,15 +33,15 @@ fn clouds_validate_loaded_scene_fields() {
         assert!(serde_json::from_str::<VolumetricClouds>(json).is_err());
     }
     let mut invalid = clouds.clone();
-    invalid.wind.x = f32::NAN;
-    assert!(invalid.validate().is_err());
+    invalid.set_wind(glam::Vec2::new(f32::NAN, invalid.wind().y));
+    assert!(acacia_environment::engine::validate_volumetric_clouds(&invalid).is_err());
     invalid = clouds.clone();
-    invalid.bottom_altitude = f32::INFINITY;
-    assert!(invalid.validate().is_err());
+    invalid.set_bottom_altitude(f32::INFINITY);
+    assert!(acacia_environment::engine::validate_volumetric_clouds(&invalid).is_err());
     invalid = clouds;
-    invalid.bottom_altitude = f32::MAX;
-    invalid.thickness = f32::MAX;
-    assert!(invalid.validate().is_err());
+    invalid.set_bottom_altitude(f32::MAX);
+    invalid.set_thickness(f32::MAX);
+    assert!(acacia_environment::engine::validate_volumetric_clouds(&invalid).is_err());
 }
 
 #[test]
@@ -113,37 +112,38 @@ fn clouds_reject_non_finite_fields_but_accept_clear_and_absorbing_layers() {
         for value in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
             let mut clouds = VolumetricClouds::default();
             match field {
-                "bottom_altitude" => clouds.bottom_altitude = value,
-                "thickness" => clouds.thickness = value,
-                "coverage" => clouds.coverage = value,
-                "cloud_type" => clouds.cloud_type = value,
-                "extinction" => clouds.extinction = value,
-                "scattering_albedo" => clouds.scattering_albedo = value,
-                "wind_x" => clouds.wind.x = value,
-                "wind_y" => clouds.wind.y = value,
+                "bottom_altitude" => clouds.set_bottom_altitude(value),
+                "thickness" => clouds.set_thickness(value),
+                "coverage" => clouds.set_coverage(value),
+                "cloud_type" => clouds.set_cloud_type(value),
+                "extinction" => clouds.set_extinction(value),
+                "scattering_albedo" => clouds.set_scattering_albedo(value),
+                "wind_x" => clouds.set_wind(glam::Vec2::new(value, clouds.wind().y)),
+                "wind_y" => clouds.set_wind(glam::Vec2::new(clouds.wind().x, value)),
                 _ => unreachable!(),
             }
-            assert!(clouds.validate().is_err(), "accepted non-finite {field}");
+            assert!(
+                acacia_environment::engine::validate_volumetric_clouds(&clouds).is_err(),
+                "accepted non-finite {field}"
+            );
         }
     }
     assert!(
-        VolumetricClouds {
-            coverage: 0.0,
-            cloud_type: 0.0,
-            extinction: 0.0,
-            scattering_albedo: 0.0,
-            ..VolumetricClouds::default()
-        }
-        .validate()
+        acacia_environment::engine::validate_volumetric_clouds(
+            &VolumetricClouds::default()
+                .with_coverage(0.0)
+                .with_cloud_type(0.0)
+                .with_extinction(0.0)
+                .with_scattering_albedo(0.0)
+        )
         .is_ok()
     );
     assert!(
-        VolumetricClouds {
-            bottom_altitude: f32::MAX,
-            thickness: 1.0,
-            ..VolumetricClouds::default()
-        }
-        .validate()
+        acacia_environment::engine::validate_volumetric_clouds(
+            &VolumetricClouds::default()
+                .with_bottom_altitude(f32::MAX)
+                .with_thickness(1.0)
+        )
         .is_err()
     );
 }
