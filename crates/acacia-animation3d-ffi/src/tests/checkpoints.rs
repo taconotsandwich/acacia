@@ -18,7 +18,7 @@ fn scene() -> (App, Entity, Handle<Skeleton>) {
     install(&mut app);
     let skeleton = Handle::new(AssetId::new());
     skeleton.set_loading();
-    assert!(skeleton.set_loaded(Skeleton::new(
+    assert!(skeleton.set_loaded(engine::skeleton_new(
         vec!["root".into()],
         vec![-1],
         vec![BoneTransform::IDENTITY],
@@ -26,17 +26,17 @@ fn scene() -> (App, Entity, Handle<Skeleton>) {
     )));
     let graph = Handle::new(AssetId::new());
     graph.set_loading();
-    assert!(graph.set_loaded(AnimationGraph {
-        skeleton_id: skeleton.id(),
-        nodes: vec![GraphNode::RestPose { out: 0 }, GraphNode::Output { input: 0 }],
-        parameter_layout: ParameterLayout::default(),
-        clip_references: vec![],
-        max_concurrent_poses: 1,
-        state_size: 0,
-        state_metadata: vec![],
-    }));
+    assert!(graph.set_loaded(engine::graph_new(
+        skeleton.id(),
+        vec![GraphNode::RestPose { out: 0 }, GraphNode::Output { input: 0 }],
+        ParameterLayout::default(),
+        vec![],
+        1,
+        0,
+        vec![],
+    )));
     let entity = app.world.spawn();
-    app.world.insert(entity, Animator3D::from_graph_handle(graph));
+    app.world.insert(entity, engine::animator_from_graph_handle(graph));
     app.world.insert(
         entity,
         SkeletonRef {
@@ -64,13 +64,13 @@ fn capture_and_restore_run_at_update_boundaries_and_keep_primary_assets_pinned()
     crate::register();
     let (mut app, entity, skeleton) = scene();
     app.add_exclusive_system_to_set(Phase::LateUpdate, "acacia::managed::late::finish", move |world| {
-        world.get_component_mut::<Animator3D>(entity).unwrap().speed = 2.0;
+        world.get_component_mut::<Animator3D>(entity).unwrap().set_speed(2.0);
     });
     let restored = Arc::new(std::sync::atomic::AtomicBool::new(false));
     let observe = restored.clone();
     app.add_exclusive_system_to_set(Phase::EarlyUpdate, "script_active_transitions", move |world| {
         if observe.load(std::sync::atomic::Ordering::Relaxed) {
-            assert_eq!(world.get_component::<Animator3D>(entity).unwrap().speed, 2.0);
+            assert_eq!(world.get_component::<Animator3D>(entity).unwrap().speed(), 2.0);
         }
     });
     acacia_scripting_core::script_commands::enter_deferred();
@@ -99,12 +99,15 @@ fn capture_and_restore_run_at_update_boundaries_and_keep_primary_assets_pinned()
         .unwrap()
         .to_bytes()
         .unwrap();
-    app.world.get_component_mut::<Animator3D>(entity).unwrap().speed = 9.0;
+    app.world
+        .get_component_mut::<Animator3D>(entity)
+        .unwrap()
+        .set_speed(9.0);
     assert_eq!(
         script(&mut app.world, || acacia_animation_checkpoint_restore(id)),
         StatusCode::Ok
     );
-    assert_eq!(app.world.get_component::<Animator3D>(entity).unwrap().speed, 9.0);
+    assert_eq!(app.world.get_component::<Animator3D>(entity).unwrap().speed(), 9.0);
     restored.store(true, std::sync::atomic::Ordering::Relaxed);
     app.schedule.run_frame(&mut app.world, FrameExecution::UpdateOnly);
     assert_eq!(
@@ -146,7 +149,10 @@ fn checkpoint_rejects_changed_skeleton_and_dead_entity_without_partial_restore()
     replacement.set_loading();
     replacement.set_loaded(skeleton.get().unwrap().as_ref().clone());
     app.world.insert(entity, SkeletonRef { skeleton: replacement });
-    app.world.get_component_mut::<Animator3D>(entity).unwrap().speed = 7.0;
+    app.world
+        .get_component_mut::<Animator3D>(entity)
+        .unwrap()
+        .set_speed(7.0);
     assert_eq!(
         script(&mut app.world, || acacia_animation_checkpoint_restore(id)),
         StatusCode::Ok
@@ -156,7 +162,7 @@ fn checkpoint_rejects_changed_skeleton_and_dead_entity_without_partial_restore()
         script(&mut app.world, || acacia_animation_checkpoint_status(id)),
         StatusCode::InternalError
     );
-    assert_eq!(app.world.get_component::<Animator3D>(entity).unwrap().speed, 7.0);
+    assert_eq!(app.world.get_component::<Animator3D>(entity).unwrap().speed(), 7.0);
     app.world.despawn(entity);
     assert_eq!(
         script(&mut app.world, || acacia_animation_checkpoint_restore(id)),

@@ -33,6 +33,7 @@ Package: `acacia-animation3d`. Zone: runtime.
 | `systems`, `state_codec` | `evaluation` (`evaluate_single_entity`, `SkinnedMorphSyncCache`), `render_sync` (`runtime-render`), `cadence`, `lod`, `simulation`, `evaluation_cache`, `evaluation_samples`, `controller_outputs`, `presentation`, `clip_evictions`, `root_motion`, `socket_attachments`, `physics_coupling`, `frame_demand`, `AnimationCheckpoint`, `benchmarks`; canonical checkpoint encoding |
 | `runtime_plugin`, `plugin`, `node_descriptors` | `AnimationRuntimePlugin`, `AnimationPlugin3D` (`runtime-render`), node component descriptors |
 | `inspection`, `debug`, `hydrate` | `AnimatorInspectionProvider`, `AnimationPreview`; `AnimatorDebug3D`; loading import-store artifacts into an editor world through an `ArtifactReader`, which hears of each that does not decode |
+| `engine` | Engine-internal asset/animator constructors, accessors and `checked_write` validation/apply helpers |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
@@ -144,4 +145,4 @@ Package: `acacia-animation3d`. Zone: runtime.
 - `AnimationRuntimePlugin` (`acacia-runtime`, `acacia-editor-manifest`); `AnimationPlugin3D` (`acacia-rendering3d`).
 - `register_animation_loaders`, `register_animation_node_descriptors`; `AnimatorInspectionProvider`, `install_animation_inspection`, `AnimationPreview`.
 - `hydrate_animation_assets`, `refresh_animation_assets`, `encode_clip_graph_descriptor`, `compile_authored_animation_graph`, `AnimationCheckpoint::capture`.
-- `script`: opt-in script surface re-exporting 3D animation assets, graph descriptors, animator and playback types.
+- `script`: opt-in script surface re-exporting 3D animation assets, graph ids, animator and playback types.

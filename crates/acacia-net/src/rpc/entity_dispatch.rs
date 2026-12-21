@@ -23,7 +23,7 @@ pub fn take_script_rpc(world: &mut World) -> Option<ScriptRpcInvocation> {
         let Some(identity) = network_identity(world, invocation.context.entity) else {
             continue;
         };
-        if identity.network_id != invocation.context.network_entity
+        if identity.network_entity_id() != Some(invocation.context.network_entity)
             || (invocation.method.require_owner && identity.owner != Some(invocation.context.sender))
             || world.get_resource::<ScriptRpcInbox>()?.method(invocation.method.id) != Some(invocation.method)
         {

@@ -581,7 +581,7 @@ internal static class EngineEventDispatcher
                             1 => new Animation3D.TagPayloadValue.Int(reader.ReadI32()),
                             2 => new Animation3D.TagPayloadValue.Bool(reader.ReadU8() != 0),
                             3 => new Animation3D.TagPayloadValue.String(reader.ReadString()),
-                            4 => new Animation3D.TagPayloadValue.Vec3(
+                            4 => new Animation3D.TagPayloadValue.Vector3(
                                 new System.Numerics.Vector3(reader.ReadF32(), reader.ReadF32(), reader.ReadF32())
                             ),
                             5 => new Animation3D.TagPayloadValue.AssetRef(

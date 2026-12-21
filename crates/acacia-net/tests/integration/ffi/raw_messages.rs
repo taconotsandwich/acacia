@@ -1,5 +1,6 @@
 use super::*;
 use acacia_ffi_abi::Out;
+use acacia_net::engine::NetMessageEngine;
 
 #[test]
 fn message_type_id_round_trips_through_ffi() {

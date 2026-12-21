@@ -66,8 +66,12 @@
 
 extern crate self as acacia_net;
 
+#[doc(hidden)]
+pub mod __private;
 #[forbid(unsafe_code)]
 pub mod core;
+#[forbid(unsafe_code)]
+pub mod engine;
 #[forbid(unsafe_code)]
 pub mod inspection;
 #[forbid(unsafe_code)]
@@ -137,6 +141,8 @@ pub use crate::core::transport::listeners::{NetworkListener, ServerListeners};
 pub use crate::core::transport::quic::{
     NetworkServerIdentity, QuicClientTrust, QuicConfigError, QuicEndpointConfig, QuicLocalDevelopmentIdentity,
 };
+#[cfg(feature = "websocket")]
+pub use crate::core::transport::websocket::WebSocketServerSecurity;
 pub use crate::plugins::AllPlugins;
 
 #[cfg(feature = "authority")]

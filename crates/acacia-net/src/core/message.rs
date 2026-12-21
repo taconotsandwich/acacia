@@ -90,14 +90,7 @@ pub(crate) fn path_hash(module_path: &str, type_name: &str) -> u64 {
 /// User-defined networked message type.
 ///
 /// The derive emits the payload codec and the message identity.
-pub trait NetMessage: super::wire::NetWire + Send + Sync + 'static {
-    /// If true, the codec emits this message LZ4-compressed (when the
-    /// `compress` feature is enabled).
-    const COMPRESS: bool = false;
-
-    fn type_id() -> MessageTypeId;
-    fn type_name() -> &'static str;
-}
+pub trait NetMessage: crate::engine::NetMessageEngine + Send + Sync + 'static {}
 
 /// A typed inbound message together with the connection it arrived on and
 /// the channel it rode.
@@ -151,8 +144,15 @@ impl<T> NetInbox<T> {
         self.queue.clone()
     }
 
-    /// Drain all messages currently in the inbox.
-    pub fn drain(&self) -> Vec<NetIncoming<T>> {
+    /// Drain all messages currently in the inbox as `(sender, channel, message)`.
+    pub fn drain(&self) -> Vec<(ConnectionId, ChannelKind, T)> {
+        self.drain_incoming()
+            .into_iter()
+            .map(|incoming| (incoming.from, incoming.channel, incoming.message))
+            .collect()
+    }
+
+    pub(crate) fn drain_incoming(&self) -> Vec<NetIncoming<T>> {
         let mut q = self.queue.lock().unwrap_or_else(|e| e.into_inner());
         q.drain(..).collect()
     }

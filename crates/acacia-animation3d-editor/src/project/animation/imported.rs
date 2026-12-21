@@ -113,7 +113,7 @@ fn bone_table(bone: u16, keys: BoneKeys, rest: Option<&BoneTransform>) -> Result
 /// compression and streaming settings are the project's to choose again.
 fn clip_document(player: &ClipPreviewPlayer, source: &str, output_sha256: &str) -> Result<DocumentMut, String> {
     let clip = player.clip();
-    if !matches!(clip.additive, AdditiveMode::Normal) {
+    if !matches!(acacia_animation3d::engine::clip_additive(clip), AdditiveMode::Normal) {
         return Err(
             "A clip document cannot hold an additive clip's reference pose, so this clip cannot be copied.".to_owned(),
         );
@@ -121,11 +121,12 @@ fn clip_document(player: &ClipPreviewPlayer, source: &str, output_sha256: &str) 
     let mut document = DocumentMut::new();
     document["type"] = value(ANIMATION_CLIP_3D_DATA_TYPE);
     document["schema"] = value(ANIMATION_CLIP_SCHEMA);
-    document["duration"] = value(decimal(clip.duration));
-    document["sample_rate"] = value(decimal(clip.sample_rate));
-    document["loop_mode"] = value(format!("{:?}", clip.loop_mode));
-    if clip.skeleton_id != AssetId::NIL {
-        document["skeleton"] = value(clip.skeleton_id.to_string());
+    document["duration"] = value(decimal(clip.duration()));
+    document["sample_rate"] = value(decimal(clip.sample_rate()));
+    document["loop_mode"] = value(format!("{:?}", acacia_animation3d::engine::clip_loop_mode(clip)));
+    let skeleton_id = acacia_animation3d::engine::clip_skeleton_id(clip);
+    if skeleton_id != AssetId::NIL {
+        document["skeleton"] = value(skeleton_id.to_string());
     }
     let mut provenance = Table::new();
     provenance[SOURCE_ASSET] = value(source);
@@ -155,7 +156,7 @@ fn clip_document(player: &ClipPreviewPlayer, source: &str, output_sha256: &str) 
         for (bone, keys) in bones {
             let rest = player
                 .skeleton()
-                .and_then(|skeleton| skeleton.rest_pose.get(usize::from(bone)));
+                .and_then(|skeleton| acacia_animation3d::engine::skeleton_rest_pose(skeleton).get(usize::from(bone)));
             tracks.push(bone_table(bone, keys, rest)?);
         }
         document["tracks"] = Item::ArrayOfTables(tracks);
@@ -172,7 +173,7 @@ fn clip_document(player: &ClipPreviewPlayer, source: &str, output_sha256: &str) 
     if !morphs.is_empty() {
         document["morph_tracks"] = Item::ArrayOfTables(morphs.into_iter().collect());
     }
-    if let Some(root) = &clip.root_motion {
+    if let Some(root) = acacia_animation3d::engine::clip_root_motion(clip) {
         let mut translations = CurveKeys::default();
         translations.append(&root.translations, |key| components(&key.to_array()));
         let mut rotations = CurveKeys::default();
@@ -186,23 +187,25 @@ fn clip_document(player: &ClipPreviewPlayer, source: &str, output_sha256: &str) 
             .map_or(Item::None, Item::Table);
         document["root_motion"] = Item::Table(table);
     }
-    if !clip.tags.is_empty() {
+    let clip_tags = acacia_animation3d::engine::clip_tags(clip);
+    if !clip_tags.is_empty() {
         let mut tags = ArrayOfTables::new();
-        for tag in &clip.tags {
+        for tag in clip_tags {
             let mut table = Table::new();
             table["name"] = value(tag.name.as_str());
-            table["start_time"] = value(decimal(tag.start_time));
-            table["end_time"] = value(decimal(tag.end_time));
-            if let Some(payload) = tag_payload(&tag.payload)? {
+            table["start_time"] = value(decimal(acacia_animation3d::engine::animation_tag_start_time(tag)));
+            table["end_time"] = value(decimal(acacia_animation3d::engine::animation_tag_end_time(tag)));
+            if let Some(payload) = tag_payload(acacia_animation3d::engine::animation_tag_payload(tag))? {
                 table["payload"] = payload;
             }
             tags.push(table);
         }
         document["tags"] = Item::ArrayOfTables(tags);
     }
-    if !clip.sync_markers.is_empty() {
+    let sync_markers = acacia_animation3d::engine::clip_sync_markers(clip);
+    if !sync_markers.is_empty() {
         let mut markers = ArrayOfTables::new();
-        for marker in &clip.sync_markers {
+        for marker in sync_markers {
             let mut table = Table::new();
             table["name"] = value(marker.name.as_str());
             table["time"] = value(decimal(marker.time));

@@ -1,6 +1,7 @@
 //! Shared codec for messages and RPC values. RPC signatures additionally
 //! require a layout the C# source generator can describe.
 
+use super::error::NetError;
 use super::net_serializable::{NetCodecError, NetReader, NetWriter};
 use acacia_core::Entity;
 use serde::{Deserialize, Serialize};
@@ -23,8 +24,8 @@ pub const MAX_RECURSION_DEPTH: usize = 64;
 
 /// One value in a network payload. The caller owns the cursor and entity mapping.
 pub trait NetWire: Sized {
-    fn encode(&self, writer: &mut NetWriter<'_>) -> Result<(), NetCodecError>;
-    fn decode(reader: &mut NetReader<'_>) -> Result<Self, NetCodecError>;
+    fn encode(&self, writer: &mut NetWriter<'_>) -> Result<(), NetError>;
+    fn decode(reader: &mut NetReader<'_>) -> Result<Self, NetError>;
 }
 
 pub fn encode<T: NetWire>(value: &T) -> Result<Vec<u8>, NetCodecError> {
@@ -33,8 +34,21 @@ pub fn encode<T: NetWire>(value: &T) -> Result<Vec<u8>, NetCodecError> {
     Ok(output)
 }
 
+fn net_error_to_codec(error: NetError) -> NetCodecError {
+    match error {
+        NetError::Codec(message) | NetError::Transport(message) => NetCodecError::new(message),
+        other => NetCodecError::new(other),
+    }
+}
+
 pub fn encode_into<T: NetWire>(value: &T, out: &mut Vec<u8>) -> Result<(), NetCodecError> {
-    value.encode(&mut NetWriter::new(out))
+    let mut writer = NetWriter::new(out);
+    value.encode(&mut writer).map_err(|error| {
+        writer
+            .last_codec_error
+            .take()
+            .unwrap_or_else(|| net_error_to_codec(error))
+    })
 }
 
 pub fn decode<T: NetWire>(bytes: &[u8]) -> Result<T, NetCodecError> {
@@ -44,24 +58,34 @@ pub fn decode<T: NetWire>(bytes: &[u8]) -> Result<T, NetCodecError> {
 pub fn write_payload(
     output: &mut Vec<u8>,
     send: &mut dyn FnMut(Entity) -> Result<Option<NonZeroU64>, NetCodecError>,
-    write: impl FnOnce(&mut NetWriter<'_>) -> Result<(), NetCodecError>,
+    write: impl FnOnce(&mut NetWriter<'_>) -> Result<(), NetError>,
 ) -> Result<(), NetCodecError> {
     let mut writer = NetWriter::new(output);
     writer.send = Some(send);
-    write(&mut writer)
+    write(&mut writer).map_err(|error| {
+        writer
+            .last_codec_error
+            .take()
+            .unwrap_or_else(|| net_error_to_codec(error))
+    })
 }
 
 pub fn read_payload<'a, T>(
     bytes: &'a [u8],
     receive: Option<&'a mut super::net_serializable::ReceiveEntity<'a>>,
-    read: impl FnOnce(&mut NetReader<'_>) -> Result<T, NetCodecError>,
+    read: impl FnOnce(&mut NetReader<'_>) -> Result<T, NetError>,
 ) -> Result<T, NetCodecError> {
     if bytes.len() > super::codec::MAX_FRAME_PAYLOAD_BYTES {
         return Err(NetCodecError::new("payload exceeds frame limit"));
     }
     let mut reader = NetReader::new(bytes);
     reader.receive = receive;
-    let result = read(&mut reader)?;
+    let result = read(&mut reader).map_err(|error| {
+        reader
+            .last_codec_error
+            .take()
+            .unwrap_or_else(|| net_error_to_codec(error))
+    })?;
     if reader.remaining() != 0 {
         return Err(NetCodecError::new("trailing bytes in network payload"));
     }
@@ -122,11 +146,11 @@ macro_rules! postcard_values {
     ($($ty:ty),* $(,)?) => {$(
         impl $crate::core::wire::NetWire for $ty {
             fn encode(&self, writer: &mut $crate::core::net_serializable::NetWriter<'_>)
-                -> Result<(), $crate::core::net_serializable::NetCodecError> {
+                -> Result<(), $crate::core::error::NetError> {
                 writer.write_leaf(self)
             }
             fn decode(reader: &mut $crate::core::net_serializable::NetReader<'_>)
-                -> Result<Self, $crate::core::net_serializable::NetCodecError> {
+                -> Result<Self, $crate::core::error::NetError> {
                 reader.read_leaf()
             }
         }
@@ -171,6 +195,7 @@ text_types! {
     f64 = "f64";
     bool = "bool";
     acacia_core::AssetId = "assetref";
+    acacia_core::Color = "color";
     acacia_core::Rect = "rect";
     acacia_core::RectInt = "rectint";
     uuid::Uuid = "guid";
@@ -213,40 +238,50 @@ postcard_values! {
     glam::Vec2,glam::Vec3,glam::Vec4,glam::Quat,glam::IVec2,glam::IVec3,
 }
 
+impl NetWire for acacia_core::Color {
+    fn encode(&self, w: &mut NetWriter<'_>) -> Result<(), NetError> {
+        w.write_color(*self);
+        Ok(())
+    }
+    fn decode(r: &mut NetReader<'_>) -> Result<Self, NetError> {
+        r.read_color()
+    }
+}
+
 impl NetWire for Entity {
-    fn encode(&self, w: &mut NetWriter<'_>) -> Result<(), NetCodecError> {
+    fn encode(&self, w: &mut NetWriter<'_>) -> Result<(), NetError> {
         w.write_entity(*self)
     }
-    fn decode(r: &mut NetReader<'_>) -> Result<Self, NetCodecError> {
+    fn decode(r: &mut NetReader<'_>) -> Result<Self, NetError> {
         r.read_entity()
     }
 }
 
 impl<T: NetWire> NetWire for Option<T> {
-    fn encode(&self, w: &mut NetWriter<'_>) -> Result<(), NetCodecError> {
+    fn encode(&self, w: &mut NetWriter<'_>) -> Result<(), NetError> {
         w.write_option_tag(self.is_some());
         if let Some(value) = self {
             value.encode(w)?;
         }
         Ok(())
     }
-    fn decode(r: &mut NetReader<'_>) -> Result<Self, NetCodecError> {
+    fn decode(r: &mut NetReader<'_>) -> Result<Self, NetError> {
         r.read_option_tag()?.then(|| T::decode(r)).transpose()
     }
 }
 
 impl<T: NetWire> NetWire for Vec<T> {
-    fn encode(&self, w: &mut NetWriter<'_>) -> Result<(), NetCodecError> {
+    fn encode(&self, w: &mut NetWriter<'_>) -> Result<(), NetError> {
         w.write_seq_len(self.len());
         for value in self {
             value.encode(w)?;
         }
         Ok(())
     }
-    fn decode(r: &mut NetReader<'_>) -> Result<Self, NetCodecError> {
+    fn decode(r: &mut NetReader<'_>) -> Result<Self, NetError> {
         let len = r.read_seq_len()?;
         if len > super::codec::MAX_FRAME_PAYLOAD_BYTES {
-            return Err(NetCodecError::new("sequence length exceeds frame limit"));
+            return Err(NetError::Codec("sequence length exceeds frame limit".into()));
         }
         let mut values = Vec::new();
         for _ in 0..len {
@@ -257,13 +292,13 @@ impl<T: NetWire> NetWire for Vec<T> {
 }
 
 impl<T: NetWire, const N: usize> NetWire for [T; N] {
-    fn encode(&self, w: &mut NetWriter<'_>) -> Result<(), NetCodecError> {
+    fn encode(&self, w: &mut NetWriter<'_>) -> Result<(), NetError> {
         for value in self {
             value.encode(w)?;
         }
         Ok(())
     }
-    fn decode(r: &mut NetReader<'_>) -> Result<Self, NetCodecError> {
+    fn decode(r: &mut NetReader<'_>) -> Result<Self, NetError> {
         let mut values = Vec::new();
         for _ in 0..N {
             values.push(T::decode(r)?);
@@ -275,11 +310,11 @@ impl<T: NetWire, const N: usize> NetWire for [T; N] {
 macro_rules! tuple {
     ($($ty:ident:$index:tt),+) => {
         impl<$($ty: NetWire),+> NetWire for ($($ty,)+) {
-            fn encode(&self, w: &mut NetWriter<'_>) -> Result<(), NetCodecError> {
+            fn encode(&self, w: &mut NetWriter<'_>) -> Result<(), NetError> {
                 $(self.$index.encode(w)?;)+
                 Ok(())
             }
-            fn decode(r: &mut NetReader<'_>) -> Result<Self, NetCodecError> {
+            fn decode(r: &mut NetReader<'_>) -> Result<Self, NetError> {
                 Ok(($($ty::decode(r)?,)+))
             }
         }

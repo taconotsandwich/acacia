@@ -6,9 +6,10 @@ use acacia_ecs::Component;
 use acacia_net::core::codec::MAX_FRAME_BYTES;
 use acacia_net::core::plugin::TransportChoice;
 use acacia_net::core::transport::loopback::LoopbackFabric;
+use acacia_net::engine::ReplicatedEngine;
 use acacia_net::replication::{
-    NetworkEntityId, NetworkEntityMappings, NetworkEntityRegistry, Replicated as ReplicatedTrait, ReplicationAcks,
-    ReplicationBudgets, ReplicationMessage, ReplicationPlugin,
+    NetworkEntityId, NetworkEntityMappings, NetworkEntityRegistry, ReplicationAcks, ReplicationBudgets,
+    ReplicationMessage, ReplicationPlugin,
 };
 use acacia_net::{NetPlugin, NetSession, Replicated};
 use serde::{Deserialize, Serialize};
@@ -95,7 +96,7 @@ fn temporary_frame_budget_defers_then_recovers_without_mutation() {
     let constrained_frame_bytes = ReplicationMessage::single_entry_frame_len(
         0,
         first_network_id,
-        <BudgetValue as ReplicatedTrait>::wire_id().value(),
+        <BudgetValue as ReplicatedEngine>::wire_id().value(),
         8,
     );
     server

@@ -2,7 +2,6 @@ use std::sync::Arc;
 
 use acacia_animation3d::graph::eval::{AnimationSeekEvents, FollowOnOptions, PlayStateOptions, StateTarget};
 use acacia_animation3d::montage::{Montage, MontagePlayOptions};
-use acacia_animation3d::root_motion::RootMotionMode;
 use acacia_core::playback::{PlaybackHandle, PlaybackOwner, PlaybackStop};
 use acacia_core::{AssetId, Entity};
 use acacia_value::Value;
@@ -31,55 +30,6 @@ pub enum AnimationCommand {
         entity: Entity,
         simulate: bool,
         seconds: f32,
-    },
-    SetAnimator3DFloat {
-        entity: Entity,
-        name: String,
-        value: f32,
-    },
-    SetAnimator3DBool {
-        entity: Entity,
-        name: String,
-        value: bool,
-    },
-    SetAnimator3DInt {
-        entity: Entity,
-        name: String,
-        value: i32,
-    },
-    SetAnimator3DTrigger {
-        entity: Entity,
-        name: String,
-    },
-    SetAnimator3DVec3 {
-        entity: Entity,
-        name: String,
-        value: [f32; 3],
-    },
-    SetAnimator3DSpeed {
-        entity: Entity,
-        speed: f32,
-    },
-    SetAnimator3DUpdateMode {
-        entity: Entity,
-        mode: acacia_animation3d::AnimationUpdateMode,
-    },
-    SetAnimator3DClock {
-        entity: Entity,
-        clock: acacia_core::ClockId,
-    },
-    SetAnimator3DLodMode {
-        entity: Entity,
-        mode: acacia_animation3d::AnimationLodMode,
-    },
-    /// Sets the level and switches the animator to manual LOD mode.
-    SetAnimator3DLodLevel {
-        entity: Entity,
-        level: u8,
-    },
-    SetAnimator3DRootMotionMode {
-        entity: Entity,
-        mode: RootMotionMode,
     },
     SetAnimator3DGraph {
         entity: Entity,

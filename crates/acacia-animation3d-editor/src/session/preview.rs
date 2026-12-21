@@ -200,11 +200,10 @@ impl AnimatorPreviewing for EditorSession {
         #[cfg(feature = "graph")]
         if let Some((_, preview)) = self.preview_mut::<AnimationPreviewSession>() {
             let animator = preview.0.animator_mut();
-            let running: Vec<_> = animator
-                .playbacks()
+            let running: Vec<_> = acacia_animation3d::engine::animator_playbacks(animator)
                 .entries()
                 .map(|entry| entry.handle)
-                .filter(|handle| animator.playbacks().is_running(*handle))
+                .filter(|handle| acacia_animation3d::engine::animator_playbacks(animator).is_running(*handle))
                 .collect();
             for handle in running {
                 animator.stop_playback(handle, PlaybackStop::default());

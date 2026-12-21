@@ -1,17 +1,21 @@
 use super::*;
-use acacia_animation3d::ParameterLayout;
+use acacia_animation3d::{ParameterLayout, engine};
 use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
-use acacia_scripting_core::script_commands::{enter_deferred, exit_deferred};
-use acacia_scripting_ffi::domain_commands::DomainCommand;
+use acacia_scripting_core::script_commands::{
+    begin_script_overlay, clear_commands, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands,
+    take_commands,
+};
 
 struct DispatchGuard;
 
 impl Drop for DispatchGuard {
     fn drop(&mut self) {
         exit_deferred();
+        end_script_overlay();
+        clear_commands();
         acacia_scripting_ffi::domain_commands::clear_domain_commands();
     }
 }
@@ -19,13 +23,16 @@ impl Drop for DispatchGuard {
 fn animator_world() -> (World, Entity) {
     let mut world = World::new();
     let entity = world.spawn();
-    world.insert(entity, Animator3D::new(AssetId::NIL, 0, &ParameterLayout::default()));
+    world.insert(
+        entity,
+        engine::animator_new(AssetId::NIL, 0, &ParameterLayout::default()),
+    );
     (world, entity)
 }
 
 fn lod(world: &World, entity: Entity) -> (AnimationLodMode, u8) {
     let animator = world.get::<Animator3D>(entity).unwrap();
-    (animator.lod_mode, animator.lod_level)
+    (animator.lod_mode(), animator.lod_level())
 }
 
 /// The mode and level as a script reads them.
@@ -76,6 +83,7 @@ fn lod_mode_rejects_unknown_values_without_writing() {
     enter_world(&mut world, |_| {
         for deferred in [false, true] {
             if deferred {
+                begin_script_overlay();
                 enter_deferred();
             }
             assert_eq!(
@@ -87,19 +95,20 @@ fn lod_mode_rejects_unknown_values_without_writing() {
         }
     })
     .expect("no world is bound");
-    assert!(acacia_scripting_ffi::domain_commands::take_domain_commands().is_empty());
+    assert!(take_commands().is_empty());
     assert_eq!(lod(&world, entity), (AnimationLodMode::View, 0));
 }
 
-/// The writes `script` queued in deferred mode, with `world` bound.
-fn deferred(world: &mut World, entity: Entity, script: impl FnOnce(FfiEntity)) -> Vec<DomainCommand> {
+/// Runs `script` in deferred mode with `world` bound, leaving queued commands pending.
+fn deferred(world: &mut World, entity: Entity, script: impl FnOnce(FfiEntity)) {
     enter_world(world, |_| {
+        begin_script_overlay();
         enter_deferred();
         script(entity.into());
         exit_deferred();
+        end_script_overlay();
     })
     .expect("no world is bound");
-    acacia_scripting_ffi::domain_commands::take_domain_commands()
 }
 
 #[test]
@@ -108,21 +117,22 @@ fn deferred_lod_writes_apply_in_order() {
     let _guard = DispatchGuard;
     let (mut world, entity) = animator_world();
     // SAFETY: the export takes no pointers.
-    let pin = deferred(&mut world, entity, |entity| unsafe {
+    deferred(&mut world, entity, |entity| unsafe {
         assert_eq!(acacia_animator3d_set_lod_level(entity, 2), StatusCode::Ok);
+        assert_eq!(read(entity), (1, 2));
     });
     assert_eq!(lod(&world, entity), (AnimationLodMode::View, 0));
-    acacia_scripting_ffi::domain_commands::apply_domain_commands(&mut world, pin);
+    flush_core_commands(&mut world);
     assert_eq!(lod(&world, entity), (AnimationLodMode::Manual, 2));
 
     // SAFETY: the export takes no pointers.
-    let release = deferred(&mut world, entity, |entity| unsafe {
+    deferred(&mut world, entity, |entity| unsafe {
         assert_eq!(acacia_animator3d_set_lod_level(entity, 3), StatusCode::Ok);
         assert_eq!(acacia_animator3d_set_lod_mode(entity, 0), StatusCode::Ok);
+        assert_eq!(read(entity), (0, 3));
     });
-    assert_eq!(release.len(), 2);
     assert_eq!(lod(&world, entity), (AnimationLodMode::Manual, 2));
-    acacia_scripting_ffi::domain_commands::apply_domain_commands(&mut world, release);
+    flush_core_commands(&mut world);
     // Applied the other way round, the level write would leave Manual.
     assert_eq!(lod(&world, entity), (AnimationLodMode::View, 3));
 }
@@ -134,6 +144,7 @@ fn deferred_lod_writes_reject_dead_or_missing_animators() {
     let mut world = World::new();
     let entity = world.spawn();
     world.register_component::<Animator3D>("Animator3D");
+    begin_script_overlay();
     enter_deferred();
     let write = |world: &mut World, expected: StatusCode| {
         // SAFETY: the export takes no pointers.
@@ -146,5 +157,5 @@ fn deferred_lod_writes_reject_dead_or_missing_animators() {
     write(&mut world, StatusCode::ComponentNotFound);
     assert!(world.despawn(entity));
     write(&mut world, StatusCode::EntityDead);
-    assert!(acacia_scripting_ffi::domain_commands::take_domain_commands().is_empty());
+    assert!(take_commands().is_empty());
 }

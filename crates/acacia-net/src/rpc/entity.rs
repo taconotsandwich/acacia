@@ -21,13 +21,43 @@ pub use acacia_scripting_core::script_rpc::{ScriptRpcDirection, ScriptRpcMethod}
 /// `received_frame` comes from the host clock.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct RpcContext {
-    pub phase: RpcPhase,
-    pub sender: ConnectionId,
-    pub entity: Entity,
-    pub network_entity: NetworkEntityId,
-    pub sequence: u64,
-    pub input_tick: u32,
-    pub received_frame: u64,
+    pub(crate) phase: RpcPhase,
+    pub(crate) sender: ConnectionId,
+    pub(crate) entity: Entity,
+    pub(crate) network_entity: NetworkEntityId,
+    pub(crate) sequence: u64,
+    pub(crate) input_tick: u32,
+    pub(crate) received_frame: u64,
+}
+
+impl RpcContext {
+    pub fn phase(&self) -> RpcPhase {
+        self.phase
+    }
+
+    pub fn sender(&self) -> ConnectionId {
+        self.sender
+    }
+
+    pub fn entity(&self) -> Entity {
+        self.entity
+    }
+
+    pub fn network_entity(&self) -> u64 {
+        self.network_entity.value()
+    }
+
+    pub fn sequence(&self) -> u64 {
+        self.sequence
+    }
+
+    pub fn input_tick(&self) -> u32 {
+        self.input_tick
+    }
+
+    pub fn received_frame(&self) -> u64 {
+        self.received_frame
+    }
 }
 
 impl Resource for RpcContext {}
@@ -101,6 +131,26 @@ pub enum ScriptRpcError {
     SequenceExhausted,
     #[error("script RPC argument names a live entity without a network identity")]
     EntityNotNetworked,
+}
+
+#[cfg(feature = "native-script-replication")]
+impl ScriptRpcError {
+    pub(crate) fn into_net_error(self) -> crate::core::error::NetError {
+        match self {
+            ScriptRpcError::Capacity => crate::core::error::NetError::Backpressure,
+            ScriptRpcError::PeerNotReady => crate::core::error::NetError::NotConnected,
+            ScriptRpcError::WrongDirection
+            | ScriptRpcError::NotOwner
+            | ScriptRpcError::EntityNotVisible
+            | ScriptRpcError::SequenceExhausted
+            | ScriptRpcError::Replay => crate::core::error::NetError::Conflict,
+            ScriptRpcError::InvalidMethod
+            | ScriptRpcError::CommandsUnavailable
+            | ScriptRpcError::UnknownMethod
+            | ScriptRpcError::UnknownEntity
+            | ScriptRpcError::EntityNotNetworked => crate::core::error::NetError::Transport(self.to_string()),
+        }
+    }
 }
 
 impl ScriptRpcInbox {

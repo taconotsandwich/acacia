@@ -100,7 +100,7 @@ impl std::fmt::Debug for MontagePlayer {
         formatter
             .debug_struct("MontagePlayer")
             .field("montage_id", &self.montage_id)
-            .field("slot", &self.montage.slot)
+            .field("slot", &acacia_animation3d::engine::montage_slot(&self.montage))
             .finish_non_exhaustive()
     }
 }
@@ -120,33 +120,37 @@ impl MontagePlayer {
             acacia_animation3d::asset_codec::encode(&montage).map_err(|error| source_error(error.to_string()))?;
         server.load_from_bytes::<Montage>(montage_id, &bytes);
         server.process_dependencies();
-        for section in &montage.sections {
-            section
-                .clip
+        for section in acacia_animation3d::engine::montage_sections(&montage) {
+            acacia_animation3d::engine::montage_section_clip(section)
                 .resolve(&server, skeleton_id)
                 .map_err(|error| source_error(format!("section {:?}: {error}", section.name)))?;
         }
-        let graph = AnimationGraph {
+        let graph = acacia_animation3d::engine::graph_new(
             skeleton_id,
-            nodes: vec![
+            vec![
                 GraphNode::RestPose { out: 0 },
                 GraphNode::MontageSlot {
-                    slot_name: montage.slot.clone(),
+                    slot_name: acacia_animation3d::engine::montage_slot(&montage).to_owned(),
                     source: 0,
                     out: 1,
                     mask: None,
                 },
                 GraphNode::Output { input: 1 },
             ],
-            parameter_layout: ParameterLayout::default(),
-            clip_references: Vec::new(),
-            max_concurrent_poses: 2,
-            state_size: 0,
-            state_metadata: Vec::new(),
-        };
-        let rest = pose_frame(&skeleton, &skeleton.rest_pose).map_err(|error| source_error(error.to_string()))?;
-        let animator = Animator3D::new(AssetId::NIL, 0, &graph.parameter_layout);
-        let pose_output = PoseOutput::new(skeleton.bone_count);
+            ParameterLayout::default(),
+            Vec::new(),
+            2,
+            0,
+            Vec::new(),
+        );
+        let rest = pose_frame(&skeleton, acacia_animation3d::engine::skeleton_rest_pose(&skeleton))
+            .map_err(|error| source_error(error.to_string()))?;
+        let animator = acacia_animation3d::engine::animator_new(
+            AssetId::NIL,
+            0,
+            acacia_animation3d::engine::graph_parameter_layout(&graph),
+        );
+        let pose_output = PoseOutput::new(acacia_animation3d::engine::skeleton_bone_count(&skeleton));
         Ok(Self {
             natural_duration: natural_duration(&montage),
             server,
@@ -177,7 +181,11 @@ impl MontagePlayer {
         } else {
             0.0
         };
-        self.animator = Animator3D::new(AssetId::NIL, 0, &self.graph.parameter_layout);
+        self.animator = acacia_animation3d::engine::animator_new(
+            AssetId::NIL,
+            0,
+            acacia_animation3d::engine::graph_parameter_layout(&self.graph),
+        );
         self.handle = self.play();
         self.refused = 0;
         let mut pending = requests.iter().peekable();
@@ -202,10 +210,10 @@ impl MontagePlayer {
             time,
             duration,
             revision,
-            active: self.animator.montage_instances().get(&self.montage.slot).map(describe),
-            outgoing: self
-                .animator
-                .outgoing_montages()
+            active: acacia_animation3d::engine::animator_montage_instances(&self.animator)
+                .get(acacia_animation3d::engine::montage_slot(&self.montage))
+                .map(describe),
+            outgoing: acacia_animation3d::engine::animator_outgoing_montages(&self.animator)
                 .iter()
                 .map(|outgoing| describe(&outgoing.instance))
                 .collect(),
@@ -221,8 +229,12 @@ impl MontagePlayer {
 
     fn play(&mut self) -> PlaybackHandle {
         let montage = Arc::clone(&self.montage);
-        self.animator
-            .play_montage(&montage, self.montage_id, MontagePlayOptions::authored(&montage))
+        acacia_animation3d::engine::animator_play_montage(
+            &mut self.animator,
+            &montage,
+            self.montage_id,
+            MontagePlayOptions::authored(&montage),
+        )
     }
 
     fn apply(&mut self, action: &MontagePreviewAction) {
@@ -240,10 +252,21 @@ impl MontagePlayer {
             MontagePreviewAction::Stop(stop) => self.animator.stop_playback(self.handle, *stop),
             // A request a playback no longer answers does nothing, as in a game.
             MontagePreviewAction::JumpTo(section) => {
-                let _ = self.animator.jump_to_montage_section(self.handle, &montage, section);
+                let _ = acacia_animation3d::engine::animator_jump_to_montage_section(
+                    &mut self.animator,
+                    self.handle,
+                    &montage,
+                    section,
+                );
             }
             MontagePreviewAction::QueueNext { from, to } => {
-                let _ = self.animator.montage_set_next_section(self.handle, &montage, from, to);
+                let _ = acacia_animation3d::engine::animator_montage_set_next_section(
+                    &mut self.animator,
+                    self.handle,
+                    &montage,
+                    from,
+                    to,
+                );
             }
         }
     }
@@ -265,8 +288,7 @@ impl MontagePlayer {
 
     fn playback(&self, instance: &MontageInstance) -> MontagePreviewPlayback {
         let name = |index: u16| {
-            self.montage
-                .sections
+            acacia_animation3d::engine::montage_sections(&self.montage)
                 .get(usize::from(index))
                 .map_or_else(String::new, |section| section.name.clone())
         };
@@ -288,17 +310,18 @@ impl MontagePlayer {
 /// From the entry along the authored links, once around if they repeat, then the
 /// fade out.
 fn natural_duration(montage: &Montage) -> f32 {
-    let mut visited = vec![false; montage.sections.len()];
-    let mut next = (!montage.sections.is_empty()).then_some(0);
-    let mut duration = montage.blend_out.duration;
+    let sections = acacia_animation3d::engine::montage_sections(montage);
+    let mut visited = vec![false; sections.len()];
+    let mut next = (!sections.is_empty()).then_some(0);
+    let mut duration = acacia_animation3d::engine::montage_blend_out(montage).duration;
     while let Some(index) = next.filter(|index: &usize| !visited[*index]) {
         visited[index] = true;
-        let section = &montage.sections[index];
-        duration += (section.clip_end - section.clip_start) / section.speed.abs();
-        next = section
-            .next_section
-            .as_ref()
-            .and_then(|name| montage.sections.iter().position(|section| section.name == *name));
+        let section = &sections[index];
+        duration += (acacia_animation3d::engine::montage_section_clip_end(section)
+            - acacia_animation3d::engine::montage_section_clip_start(section))
+            / acacia_animation3d::engine::montage_section_speed(section).abs();
+        next = acacia_animation3d::engine::montage_section_next_section(section)
+            .and_then(|name| sections.iter().position(|section| section.name == name));
     }
     duration
 }

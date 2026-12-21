@@ -1,7 +1,8 @@
 use super::*;
 use acacia_net::core::transport::loopback::LoopbackFabric;
+use acacia_net::engine::{loopback_transport, send_raw};
 use acacia_net::replication::{network_input_ack, set_network_owner};
-use acacia_net::{NetPlugin, NetSession, TransportConfig};
+use acacia_net::{NetPlugin, NetSession};
 use std::net::SocketAddr;
 use std::time::Duration;
 
@@ -19,10 +20,7 @@ fn side(fabric: &LoopbackFabric, local: SocketAddr, role: SessionRole) -> Fixtur
         .unwrap();
     fixture.app.add_plugin(
         NetPlugin::new()
-            .transport(TransportConfig::Loopback {
-                fabric: fabric.clone(),
-                local,
-            })
+            .transport(loopback_transport(fabric.clone(), local))
             .same_thread(),
     );
     fixture
@@ -116,10 +114,7 @@ fn native_sessions_drive_script_state_rpc_and_reconnect_without_a_managed_pump()
     assert_eq!(client.read(replica).number, 27);
     let script = ScriptTypeId::from_name(SCRIPT).value();
     assert_eq!(
-        network_input_ack(&client.app.world, replica, script)
-            .unwrap()
-            .sequence
-            .0,
+        network_input_ack(&client.app.world, replica, script).unwrap().sequence,
         9
     );
 
@@ -170,8 +165,7 @@ fn native_sessions_drive_script_state_rpc_and_reconnect_without_a_managed_pump()
     assert_eq!(
         network_input_ack(&client.app.world, next_replica, script)
             .unwrap()
-            .sequence
-            .0,
+            .sequence,
         0
     );
     stop(&client);
@@ -181,17 +175,14 @@ fn native_sessions_drive_script_state_rpc_and_reconnect_without_a_managed_pump()
 #[test]
 fn malformed_script_traffic_closes_the_native_transport_peer() {
     let (mut server, mut client, _, upstream) = pair();
-    client
-        .app
-        .world
-        .resource::<NetSession>()
-        .send_raw(
-            upstream,
-            acacia_net::core::message::MessageTypeId::from_path("acacia::internal", "EcsReplicationBatch"),
-            acacia_net::core::channel::ChannelKind::ReliableOrdered,
-            b"invalid script protocol",
-        )
-        .unwrap();
+    send_raw(
+        &client.app.world.resource::<NetSession>(),
+        upstream,
+        acacia_net::core::message::MessageTypeId::from_path("acacia::internal", "EcsReplicationBatch"),
+        acacia_net::core::channel::ChannelKind::ReliableOrdered,
+        b"invalid script protocol",
+    )
+    .unwrap();
     tick(&mut server, &mut client);
     assert!(server.app.world.resource::<NetSession>().connections().is_empty());
     assert!(client.app.world.resource::<NetSession>().connections().is_empty());

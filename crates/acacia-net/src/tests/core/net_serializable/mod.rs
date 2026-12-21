@@ -13,15 +13,15 @@ fn written(write: impl FnOnce(&mut NetWriter<'_>)) -> Vec<u8> {
     out
 }
 
-fn read<T>(
-    bytes: &[u8],
-    read: impl FnOnce(&mut NetReader<'_>) -> Result<T, NetCodecError>,
-) -> Result<T, NetCodecError> {
+fn read<T>(bytes: &[u8], read: impl FnOnce(&mut NetReader<'_>) -> Result<T, NetError>) -> Result<T, NetError> {
     read(&mut NetReader::new(bytes))
 }
 
-fn error<T: fmt::Debug>(result: Result<T, NetCodecError>) -> String {
-    result.unwrap_err().to_string()
+fn error<T: fmt::Debug>(result: Result<T, NetError>) -> String {
+    match result.unwrap_err() {
+        NetError::Codec(message) | NetError::Transport(message) => message,
+        other => other.to_string(),
+    }
 }
 
 #[test]
@@ -48,7 +48,7 @@ fn primitives_write_the_postcard_encoding() {
         w.write_option_tag(false);
         w.write_entity(Entity::PLACEHOLDER).unwrap();
         w.write_asset_id(AssetId::from_uuid(ICON));
-        w.write_color(Color([1.0, 0.5, 0.25, 1.0]));
+        w.write_color(Color::new(1.0, 0.5, 0.25, 1.0));
     });
     let expected = postcard::to_stdvec(&(
         (true, 200u8, -5i8, 60_000u16, -300i16, 70_000u32, -123_456i32),
@@ -76,7 +76,7 @@ fn primitives_read_what_they_write() {
         w.write_string("");
         w.write_bytes(&[0xFF]);
         w.write_asset_id(AssetId::from_uuid(ICON));
-        w.write_color(Color([0.0, 0.25, 0.75, 1.0]));
+        w.write_color(Color::new(0.0, 0.25, 0.75, 1.0));
         w.write_entity(Entity::PLACEHOLDER).unwrap();
     });
     let decoded = read(&bytes, |r| {
@@ -115,7 +115,7 @@ fn primitives_read_what_they_write() {
             ),
             (
                 AssetId::from_uuid(ICON),
-                Color([0.0, 0.25, 0.75, 1.0]),
+                Color::new(0.0, 0.25, 0.75, 1.0),
                 Entity::PLACEHOLDER
             ),
         )
@@ -161,7 +161,7 @@ fn nonempty_entities_require_a_map() {
     let entity = Entity::new(4, 1);
     let mut out = Vec::new();
     let sent = NetWriter::new(&mut out).write_entity(entity);
-    assert_eq!(sent.unwrap_err().to_string(), NO_MAP);
+    assert_eq!(error(sent), NO_MAP);
     let received = error(read(&[1, 0x2A], |r| r.read_entity()));
     assert_eq!(received, NO_MAP);
 }
@@ -181,16 +181,16 @@ struct Packed {
 }
 
 impl NetSerializable for Packed {
-    fn write(&self, w: &mut NetWriter<'_>) -> Result<(), NetCodecError> {
+    fn write(&self, w: &mut NetWriter<'_>) -> Result<(), NetError> {
         if self.level == u8::MAX {
-            return Err(NetCodecError::new("level too high"));
+            return Err(NetError::Codec("level too high".into()));
         }
         w.write_u16(u16::from(self.level) << 8);
         w.write_string(&self.name);
         Ok(())
     }
 
-    fn read(&mut self, r: &mut NetReader<'_>) -> Result<(), NetCodecError> {
+    fn read(&mut self, r: &mut NetReader<'_>) -> Result<(), NetError> {
         let before = r.remaining();
         self.level = (r.read_u16()? >> 8) as u8;
         self.name = r.read_string()?;
@@ -204,11 +204,11 @@ impl NetSerializable for Packed {
 struct Careless;
 
 impl NetSerializable for Careless {
-    fn write(&self, _: &mut NetWriter<'_>) -> Result<(), NetCodecError> {
+    fn write(&self, _: &mut NetWriter<'_>) -> Result<(), NetError> {
         Ok(())
     }
 
-    fn read(&mut self, r: &mut NetReader<'_>) -> Result<(), NetCodecError> {
+    fn read(&mut self, r: &mut NetReader<'_>) -> Result<(), NetError> {
         let _ = r.read_u64();
         Ok(())
     }

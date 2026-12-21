@@ -31,15 +31,15 @@ fn setup_world() -> World {
 }
 
 fn test_graph(state_size: u32) -> Arc<AnimationGraph> {
-    Arc::new(AnimationGraph {
-        skeleton_id: AssetId::NIL,
-        nodes: Vec::new(),
-        parameter_layout: ParameterLayout::default(),
-        clip_references: Vec::new(),
-        max_concurrent_poses: 1,
+    Arc::new(engine::graph_new(
+        AssetId::NIL,
+        Vec::new(),
+        ParameterLayout::default(),
+        Vec::new(),
+        1,
         state_size,
-        state_metadata: Vec::new(),
-    })
+        Vec::new(),
+    ))
 }
 
 #[test]
@@ -52,10 +52,14 @@ fn set_graph_rebinds_and_clears_previous_runtime_state() {
     let old_id = AssetId::new();
     let new_id = AssetId::new();
     let old_graph = test_graph(4);
-    let mut animator = Animator3D::new(old_id, 4, &ParameterLayout::default());
-    animator.sync_to_graph(&old_graph);
-    animator.graph_instance.state.copy_from_slice(&[1, 2, 3, 4]);
-    animator.graph_instance.runtime.previous_entity_global = Some(glam::Mat4::IDENTITY);
+    let mut animator = engine::animator_new(old_id, 4, &ParameterLayout::default());
+    engine::animator_sync_to_graph(&mut animator, &old_graph);
+    engine::animator_graph_instance_mut(&mut animator)
+        .state
+        .copy_from_slice(&[1, 2, 3, 4]);
+    engine::animator_graph_instance_mut(&mut animator)
+        .runtime
+        .previous_entity_global = Some(glam::Mat4::IDENTITY);
     assert_eq!(Arc::strong_count(&old_graph), 2);
     world.add_component(entity, animator);
 
@@ -66,9 +70,14 @@ fn set_graph_rebinds_and_clears_previous_runtime_state() {
 
     assert_eq!(status, StatusCode::Ok);
     let animator = world.get_component::<Animator3D>(entity).unwrap();
-    assert_eq!(animator.graph_instance.graph_id(), new_id);
-    assert!(animator.graph_instance.state.is_empty());
-    assert!(animator.graph_instance.runtime.previous_entity_global.is_none());
+    assert_eq!(engine::animator_graph_instance(&animator).graph_id(), new_id);
+    assert!(engine::animator_graph_instance(&animator).state.is_empty());
+    assert!(
+        engine::animator_graph_instance(&animator)
+            .runtime
+            .previous_entity_global
+            .is_none()
+    );
     assert_eq!(Arc::strong_count(&old_graph), 1);
     drop(animator);
 
@@ -92,10 +101,14 @@ fn set_graph_resets_state_when_rebinding_the_same_asset_id() {
     let entity = world.spawn();
     let graph_id = AssetId::new();
     let graph = test_graph(4);
-    let mut animator = Animator3D::new(graph_id, 4, &ParameterLayout::default());
-    animator.sync_to_graph(&graph);
-    animator.graph_instance.state.copy_from_slice(&[9, 8, 7, 6]);
-    animator.graph_instance.runtime.previous_entity_global = Some(glam::Mat4::IDENTITY);
+    let mut animator = engine::animator_new(graph_id, 4, &ParameterLayout::default());
+    engine::animator_sync_to_graph(&mut animator, &graph);
+    engine::animator_graph_instance_mut(&mut animator)
+        .state
+        .copy_from_slice(&[9, 8, 7, 6]);
+    engine::animator_graph_instance_mut(&mut animator)
+        .runtime
+        .previous_entity_global = Some(glam::Mat4::IDENTITY);
     assert_eq!(Arc::strong_count(&graph), 2);
     world.add_component(entity, animator);
 
@@ -108,9 +121,14 @@ fn set_graph_resets_state_when_rebinding_the_same_asset_id() {
     );
 
     let animator = world.get_component::<Animator3D>(entity).unwrap();
-    assert_eq!(animator.graph_instance.graph_id(), graph_id);
-    assert!(animator.graph_instance.state.is_empty());
-    assert!(animator.graph_instance.runtime.previous_entity_global.is_none());
+    assert_eq!(engine::animator_graph_instance(&animator).graph_id(), graph_id);
+    assert!(engine::animator_graph_instance(&animator).state.is_empty());
+    assert!(
+        engine::animator_graph_instance(&animator)
+            .runtime
+            .previous_entity_global
+            .is_none()
+    );
     assert_eq!(Arc::strong_count(&graph), 1);
 }
 
@@ -121,7 +139,10 @@ fn graph_writes_nil_for_an_unbound_animator() {
     let mut world = setup_world();
     let _guard = DispatchStateGuard;
     let entity = world.spawn();
-    world.add_component(entity, Animator3D::new(AssetId::NIL, 0, &ParameterLayout::default()));
+    world.add_component(
+        entity,
+        engine::animator_new(AssetId::NIL, 0, &ParameterLayout::default()),
+    );
     let mut out = [0xff; 16];
 
     assert_eq!(
@@ -262,8 +283,10 @@ fn deferred_set_graph_queues_without_mutating_until_applied() {
     let entity = world.spawn();
     let old_id = AssetId::new();
     let new_id = AssetId::new();
-    let mut animator = Animator3D::new(old_id, 4, &ParameterLayout::default());
-    animator.graph_instance.state.copy_from_slice(&[5, 6, 7, 8]);
+    let mut animator = engine::animator_new(old_id, 4, &ParameterLayout::default());
+    engine::animator_graph_instance_mut(&mut animator)
+        .state
+        .copy_from_slice(&[5, 6, 7, 8]);
     world.add_component(entity, animator);
     enter_deferred();
 
@@ -276,8 +299,8 @@ fn deferred_set_graph_queues_without_mutating_until_applied() {
     );
     {
         let animator = world.get_component::<Animator3D>(entity).unwrap();
-        assert_eq!(animator.graph_instance.graph_id(), old_id);
-        assert_eq!(animator.graph_instance.state, [5, 6, 7, 8]);
+        assert_eq!(engine::animator_graph_instance(&animator).graph_id(), old_id);
+        assert_eq!(engine::animator_graph_instance(&animator).state, [5, 6, 7, 8]);
     }
 
     let commands = acacia_scripting_ffi::domain_commands::take_domain_commands();
@@ -286,6 +309,6 @@ fn deferred_set_graph_queues_without_mutating_until_applied() {
     acacia_scripting_ffi::domain_commands::apply_domain_commands(&mut world, commands);
 
     let animator = world.get_component::<Animator3D>(entity).unwrap();
-    assert_eq!(animator.graph_instance.graph_id(), new_id);
-    assert!(animator.graph_instance.state.is_empty());
+    assert_eq!(engine::animator_graph_instance(&animator).graph_id(), new_id);
+    assert!(engine::animator_graph_instance(&animator).state.is_empty());
 }

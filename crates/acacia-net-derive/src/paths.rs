@@ -5,9 +5,9 @@ use std::path::Path;
 use proc_macro2::TokenStream;
 use quote::{ToTokens, quote};
 
-/// `acacia_net` as the crate being expanded names it: `acacia::__private::net`
-/// in a crate that depends on the `acacia` facade (a game), `acacia_net`
-/// itself in any other.
+/// `acacia_net::__private` as the crate being expanded names it:
+/// `acacia::__private::net` in a crate that depends on the `acacia` facade
+/// (a game), `acacia_net::__private` itself in any other.
 pub(crate) struct Net;
 
 pub(crate) const NET: Net = Net;
@@ -35,7 +35,7 @@ fn net_root(facade: bool) -> TokenStream {
     if facade {
         quote!(::acacia::__private::net)
     } else {
-        quote!(::acacia_net)
+        quote!(::acacia_net::__private)
     }
 }
 

@@ -204,9 +204,10 @@ fn default_blend_shape_weight_is_emitted_on_the_mesh_node() {
     let morph_bytes = fs::read(&morph_output.output_path).unwrap();
     let morphs = acacia_animation3d::asset_codec::decode::<acacia_animation3d::MorphTargetData>(&morph_bytes)
         .expect("decode morph target data");
-    assert_eq!(morphs.targets.len(), 1);
-    assert_eq!(morphs.targets[0].name, "borelo");
-    assert_eq!(morphs.targets[0].default_weight, 1.0);
+    let targets = acacia_animation3d::engine::morph_target_data_targets(&morphs);
+    assert_eq!(targets.len(), 1);
+    assert_eq!(targets[0].name, "borelo");
+    assert_eq!(targets[0].default_weight, 1.0);
 }
 
 // -- cube: simple mesh + PBR material + non-identity 2-node hierarchy --------
@@ -350,9 +351,17 @@ fn unskinned_node_animation_emits_controller_clip_and_target() {
         .expect("synthetic animation skeleton");
     let skeleton: Skeleton =
         acacia_animation3d::asset_codec::decode(&fs::read(&skeleton_output.output_path).unwrap()).unwrap();
-    assert_eq!(skeleton.bone_count, 1);
-    assert_eq!(skeleton.bone_names, vec!["AnimatedNode"]);
-    assert_close(&skeleton.rest_pose[0].scale.to_array(), &[2.0, 3.0, 4.0]);
+    assert_eq!(acacia_animation3d::engine::skeleton_bone_count(&skeleton), 1);
+    assert_eq!(
+        acacia_animation3d::engine::skeleton_bone_names(&skeleton),
+        &["AnimatedNode".to_string()]
+    );
+    assert_close(
+        &acacia_animation3d::engine::skeleton_rest_pose(&skeleton)[0]
+            .scale
+            .to_array(),
+        &[2.0, 3.0, 4.0],
+    );
 
     let clip_output = result
         .outputs
@@ -361,8 +370,9 @@ fn unskinned_node_animation_emits_controller_clip_and_target() {
         .expect("node animation clip");
     let clip: AnimationClip =
         acacia_animation3d::asset_codec::decode(&fs::read(&clip_output.output_path).unwrap()).unwrap();
-    assert_eq!(clip.tracks.resident().unwrap().bones.len(), 1);
-    assert_eq!(clip.tracks.resident().unwrap().bones[0].bone_index, 0);
+    let tracks = acacia_animation3d::engine::clip_tracks(&clip).resident().unwrap();
+    assert_eq!(tracks.bones.len(), 1);
+    assert_eq!(tracks.bones[0].bone_index, 0);
 
     let file = node_file(by_subasset(&result, "node.acacia"));
     assert!(

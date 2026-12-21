@@ -43,7 +43,7 @@ impl AuthHandler for SmokeAuthenticator {
 fn server_app(addr: SocketAddr, identity: NetworkServerIdentity) -> App {
     let mut app = App::new();
     let plugin = NetPlugin::new()
-        .transport(TransportConfig::quic_server_authenticated(
+        .transport(acacia_net::engine::quic_server_transport_with_auth(
             identity,
             Arc::new(SmokeAuthenticator),
         ))
@@ -54,8 +54,8 @@ fn server_app(addr: SocketAddr, identity: NetworkServerIdentity) -> App {
 
     let pong_tx = pong_tx_handle.get();
     app.add_system(Phase::Update, move |inbox: acacia_ecs::Res<NetInbox<Ping>>| {
-        for ping in inbox.drain() {
-            let _ = pong_tx.send(ping.from, Pong { seq: ping.message.seq });
+        for (from, _, ping) in inbox.drain() {
+            let _ = pong_tx.send(from, Pong { seq: ping.seq });
         }
     });
 
@@ -146,8 +146,8 @@ fn main() {
 
         let pong_inbox = client.world.get_resource::<NetInbox<Pong>>().unwrap();
         let drained = pong_inbox.drain();
-        for p in drained {
-            println!("pong {} from {:?}", p.message.seq, p.from);
+        for (from, _, pong) in drained {
+            println!("pong {} from {:?}", pong.seq, from);
             pong_count += 1;
         }
         std::thread::sleep(Duration::from_millis(5));

@@ -2,11 +2,12 @@
 //! the sender sends the network id its mappings give the entity, and the
 //! handler receives the entity the receiver's mappings give that id.
 use super::*;
+use acacia_net::NetError;
 use acacia_net::core::codec::encode_bounded_value_into;
 use acacia_net::core::wire::NetWire;
 use acacia_net::replication::{NetworkEntityId, NetworkEntityRegistry};
 use acacia_net::rpc::generated::decode_arguments;
-use acacia_net::rpc::{RpcTarget, ScriptRpcError, queue_script_rpc};
+use acacia_net::rpc::{RpcTarget, queue_script_rpc};
 use acacia_script_host::rpc::ScriptRpcInvocationError;
 
 #[test]
@@ -37,10 +38,10 @@ fn a_live_entity_without_a_network_identity_cannot_be_named() {
     let (mut server, _client, entity, _replica) = ready_pair();
     let plain = server.app.world.spawn();
     server.send(entity, false, |ctx| {
-        assert_eq!(
+        assert!(matches!(
             Player::send_mark(ctx, vec![plain]),
-            Err(ScriptRpcError::EntityNotNetworked)
-        );
+            Err(NetError::Transport(_))
+        ));
     });
 }
 

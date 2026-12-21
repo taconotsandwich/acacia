@@ -228,7 +228,7 @@ fn start_quic_authority(
         validator,
         validator_context,
         out_validator_lease,
-        |authenticator| TransportConfig::quic_server_authenticated(identity, authenticator),
+        |authenticator| TransportConfig::quic_server_with_auth(identity, authenticator),
     )
 }
 
@@ -377,6 +377,6 @@ fn bounded_arg_len(ptr: *const u8, len: i32, max_len: usize, label: &str) -> Res
 }
 
 #[cfg(feature = "quic")]
-fn map_quic_config_error(error: crate::QuicConfigError) -> u32 {
+fn map_quic_config_error(error: crate::NetError) -> u32 {
     status_invalid(&error.to_string())
 }

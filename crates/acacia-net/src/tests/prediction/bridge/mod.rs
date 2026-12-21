@@ -1,5 +1,6 @@
 use super::*;
 use crate::MessageTypeId;
+use crate::engine::NetMessageEngine;
 
 use crate::prediction::buffer::{InputBuffer, InputFrame};
 use crate::prediction::systems::{PredictedState, PredictionConfig, net_reconcile_system};
@@ -11,7 +12,7 @@ struct BridgeInput {
     dx: i32,
 }
 
-impl NetMessage for BridgeInput {
+impl NetMessageEngine for BridgeInput {
     fn type_id() -> MessageTypeId {
         MessageTypeId::from_path("test::prediction::bridge", "BridgeInput")
     }
@@ -20,12 +21,14 @@ impl NetMessage for BridgeInput {
     }
 }
 
+impl NetMessage for BridgeInput {}
+
 #[derive(Debug, Clone, PartialEq, acacia_net::core::wire::NetWire)]
 struct BridgeState {
     x: i32,
 }
 
-impl NetMessage for BridgeState {
+impl NetMessageEngine for BridgeState {
     fn type_id() -> MessageTypeId {
         MessageTypeId::from_path("test::prediction::bridge", "BridgeState")
     }
@@ -33,6 +36,8 @@ impl NetMessage for BridgeState {
         "BridgeState"
     }
 }
+
+impl NetMessage for BridgeState {}
 
 impl Predicted for BridgeState {
     type Input = BridgeInput;

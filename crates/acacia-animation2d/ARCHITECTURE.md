@@ -27,6 +27,7 @@ Package: `acacia-animation2d`, `acacia-tilemap`. Zone: runtime.
 | `loader` | `SpriteAnimationClipLoader`: decodes baked `.acaciadata` records and turns frame ids into sprite handles and dependencies |
 | `plugin`, `node_descriptors` | `AnimationPlugin2D`, `register_animator_2d_effective_sprite` under `ANIMATOR2D_OVERRIDE_ID`; `register_animator_2d_descriptor` |
 | `inspection` | `SpriteInspectionProvider`, `SpriteAnimationInspectionRecorder`, `SpriteAnimationPreview` |
+| `engine` | Engine-internal clip/animator accessors, constructors and `checked_write` validation/apply helpers |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types

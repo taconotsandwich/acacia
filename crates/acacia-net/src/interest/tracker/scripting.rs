@@ -1,4 +1,5 @@
-use super::{ConnectionId, Entity, InterestTracker, NetworkVisibility, Vec3};
+use super::{ConnectionId, Entity, InterestTracker, InterestVisibility, Vec3};
+use crate::core::error::NetError;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum InterestError {
@@ -14,6 +15,19 @@ pub enum InterestError {
     UnknownEntity,
     #[error("interest entity limit exceeded")]
     EntityLimit,
+}
+
+impl InterestError {
+    pub(crate) fn into_net_error(self) -> NetError {
+        match self {
+            InterestError::NotAuthority => NetError::Conflict,
+            InterestError::UnknownClient => NetError::NotConnected,
+            InterestError::EntityLimit => NetError::Backpressure,
+            InterestError::Unavailable | InterestError::InvalidView | InterestError::UnknownEntity => {
+                NetError::Transport(self.to_string())
+            }
+        }
+    }
 }
 
 impl InterestTracker {
@@ -86,7 +100,12 @@ impl InterestTracker {
         Ok(())
     }
 
-    pub fn track(&mut self, entity: Entity, position: Vec3, rule: NetworkVisibility) -> Result<(), InterestError> {
+    pub fn track(
+        &mut self,
+        entity: Entity,
+        position: Vec3,
+        rule: impl Into<InterestVisibility>,
+    ) -> Result<(), InterestError> {
         if !position.is_finite() {
             return Err(InterestError::InvalidView);
         }

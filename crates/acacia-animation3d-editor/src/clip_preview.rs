@@ -199,14 +199,14 @@ impl ClipPreviewPlayer {
         let (clip_handle, clip) = load_asset::<AnimationClip>(&server, clip_id, read, undecodable)?;
         let mut segments = Vec::new();
         let mut segment_handles = Vec::new();
-        if let ClipTrackStorage::Segmented(index) = &clip.tracks {
+        if let ClipTrackStorage::Segmented(index) = acacia_animation3d::engine::clip_tracks(&clip) {
             for reference in index.segments() {
                 let (handle, segment) = load_asset::<ClipSegment>(&server, reference.id, read, undecodable)?;
                 segment_handles.push(handle);
                 segments.push(segment);
             }
         }
-        let skeleton_id = skeleton_choice.unwrap_or(clip.skeleton_id);
+        let skeleton_id = skeleton_choice.unwrap_or_else(|| acacia_animation3d::engine::clip_skeleton_id(&clip));
         let (skeleton_handle, skeleton) = if skeleton_id == AssetId::NIL {
             (
                 None,
@@ -248,7 +248,7 @@ impl ClipPreviewPlayer {
     /// Every set of tracks the clip holds: its own, or one per segment in time
     /// order.
     pub fn tracks(&self) -> Vec<&ClipTracks> {
-        match &self.clip.tracks {
+        match acacia_animation3d::engine::clip_tracks(&self.clip) {
             ClipTrackStorage::Resident(tracks) => vec![tracks],
             ClipTrackStorage::Segmented(_) => self.segments.iter().map(|segment| segment.tracks()).collect(),
         }
@@ -268,9 +268,9 @@ impl ClipPreviewPlayer {
         let root_motion_trail = root_motion_trail(clip);
         let (bounds_min, bounds_max) = bounds(skeleton.as_ref().ok(), &root_motion_trail);
         ClipPreviewFacts {
-            duration: clip.duration,
-            sample_rate: clip.sample_rate,
-            loop_label: match clip.loop_mode {
+            duration: clip.duration(),
+            sample_rate: clip.sample_rate(),
+            loop_label: match acacia_animation3d::engine::clip_loop_mode(clip) {
                 LoopMode::Once => "Once",
                 LoopMode::Loop => "Loop",
                 LoopMode::PingPong => "Ping-pong",
@@ -280,9 +280,11 @@ impl ClipPreviewPlayer {
             skeleton,
             bone_tracks,
             morph_tracks,
-            tags: clip.tags.iter().map(tag_fact).collect(),
-            markers: clip
-                .sync_markers
+            tags: acacia_animation3d::engine::clip_tags(clip)
+                .iter()
+                .map(tag_fact)
+                .collect(),
+            markers: acacia_animation3d::engine::clip_sync_markers(clip)
                 .iter()
                 .map(|marker| (marker.name.clone(), marker.time))
                 .collect(),
@@ -297,12 +299,12 @@ impl ClipPreviewPlayer {
     /// it against its skeleton, then read pose and morphs from the resident,
     /// compressed or streamed tracks that time falls in.
     pub fn sample(&mut self, cursor: f32) -> ClipPreviewFrame {
-        let time = self.clip.wrap_time(cursor);
+        let time = acacia_animation3d::engine::clip_wrap_time(&self.clip, cursor);
         self.scratch.streams.begin_frame();
         let (pose, morphs) = self.sample_outputs(time);
         self.scratch.streams.finish_frame();
-        let root_motion = self.clip.root_motion.as_ref().map(|_| {
-            let delta = self.clip.root_motion_delta(0.0, time);
+        let root_motion = acacia_animation3d::engine::clip_root_motion(&self.clip).map(|_| {
+            let delta = acacia_animation3d::engine::clip_root_motion_delta(&self.clip, 0.0, time);
             ClipRootMotionPreview {
                 translation: delta.translation.to_array(),
                 rotation: delta.rotation.to_array(),
@@ -347,7 +349,7 @@ impl ClipPreviewPlayer {
             .iter()
             .zip(&self.model_space)
             .zip(&self.skinning)
-            .zip(&skeleton.bone_names)
+            .zip(acacia_animation3d::engine::skeleton_bone_names(skeleton))
             .map(|(((local, model), skinning), name)| ClipBoneOutput {
                 local: *local,
                 model: model.to_cols_array(),
@@ -356,8 +358,7 @@ impl ClipPreviewPlayer {
             })
             .collect();
         let pose = ClipPosePreview {
-            parents: skeleton
-                .parent_indices
+            parents: acacia_animation3d::engine::skeleton_parent_indices(skeleton)
                 .iter()
                 .map(|parent| usize::try_from(*parent).ok())
                 .collect(),
@@ -400,15 +401,15 @@ fn load_asset<T: Asset>(
 }
 
 fn tag_fact(tag: &acacia_animation3d::AnimationTag) -> ClipTagFact {
-    let mut payload_keys = match &tag.payload {
+    let mut payload_keys = match acacia_animation3d::engine::animation_tag_payload(tag) {
         TagPayload::None => Vec::new(),
         TagPayload::Map(values) => values.keys().cloned().collect(),
     };
     payload_keys.sort();
     ClipTagFact {
         name: tag.name.clone(),
-        start_time: tag.start_time,
-        end_time: tag.end_time,
+        start_time: acacia_animation3d::engine::animation_tag_start_time(tag),
+        end_time: acacia_animation3d::engine::animation_tag_end_time(tag),
         payload_keys,
     }
 }
@@ -424,7 +425,7 @@ fn storage_label(clip: &AnimationClip, tracks: &[&ClipTracks]) -> String {
     } else {
         "Uncompressed curves"
     };
-    match &clip.tracks {
+    match acacia_animation3d::engine::clip_tracks(clip) {
         ClipTrackStorage::Resident(_) => form.to_string(),
         ClipTrackStorage::Segmented(index) => {
             format!("{form}, streamed in {} segments", index.segments().len())
@@ -433,14 +434,16 @@ fn storage_label(clip: &AnimationClip, tracks: &[&ClipTracks]) -> String {
 }
 
 fn root_motion_trail(clip: &AnimationClip) -> Vec<[f32; 3]> {
-    if clip.root_motion.is_none() || clip.duration <= 0.0 {
+    if acacia_animation3d::engine::clip_root_motion(clip).is_none() || clip.duration() <= 0.0 {
         return Vec::new();
     }
     let last = (ROOT_MOTION_TRAIL - 1) as f32;
     (0..ROOT_MOTION_TRAIL)
         .map(|step| {
-            let time = clip.duration * step as f32 / last;
-            clip.root_motion_delta(0.0, time).translation.to_array()
+            let time = clip.duration() * step as f32 / last;
+            acacia_animation3d::engine::clip_root_motion_delta(clip, 0.0, time)
+                .translation
+                .to_array()
         })
         .collect()
 }
@@ -460,11 +463,12 @@ fn bounds(skeleton: Option<&SkeletonPoseView>, trail: &[[f32; 3]]) -> ([f32; 3],
 /// What makes this clip play differently from what it appears to author.
 pub fn clip_diagnostics(clip: &AnimationClip, skeleton: Option<&Skeleton>, tracks: &[&ClipTracks]) -> Vec<String> {
     let mut found = Vec::new();
-    if clip.duration <= 0.0 {
+    let duration = clip.duration();
+    if duration <= 0.0 {
         found.push("This clip has no duration, so it cannot play.".to_string());
     }
     if let Some(skeleton) = skeleton {
-        let bones = skeleton.bone_names.len();
+        let bones = acacia_animation3d::engine::skeleton_bone_names(skeleton).len();
         let mut beyond: Vec<_> = tracks
             .iter()
             .flat_map(|tracks| &tracks.bones)
@@ -478,7 +482,7 @@ pub fn clip_diagnostics(clip: &AnimationClip, skeleton: Option<&Skeleton>, track
                 "Tracks for bones {beyond:?} are beyond this skeleton's {bones} bones, so they do nothing."
             ));
         }
-        if let AdditiveMode::Additive { reference } = &clip.additive {
+        if let AdditiveMode::Additive { reference } = acacia_animation3d::engine::clip_additive(clip) {
             let pose = match reference {
                 AdditiveReference::BindPose => None,
                 AdditiveReference::FirstFrame { pose } | AdditiveReference::AnimationRef { pose, .. } => Some(pose),
@@ -491,19 +495,18 @@ pub fn clip_diagnostics(clip: &AnimationClip, skeleton: Option<&Skeleton>, track
             }
         }
     }
-    for tag in &clip.tags {
-        if tag.start_time < 0.0 || tag.end_time > clip.duration {
-            found.push(format!(
-                "Tag {} runs outside the clip's {:.3} s.",
-                tag.name, clip.duration
-            ));
+    for tag in acacia_animation3d::engine::clip_tags(clip) {
+        if acacia_animation3d::engine::animation_tag_start_time(tag) < 0.0
+            || acacia_animation3d::engine::animation_tag_end_time(tag) > duration
+        {
+            found.push(format!("Tag {} runs outside the clip's {:.3} s.", tag.name, duration));
         }
     }
-    for marker in &clip.sync_markers {
-        if marker.time < 0.0 || marker.time > clip.duration {
+    for marker in acacia_animation3d::engine::clip_sync_markers(clip) {
+        if marker.time < 0.0 || marker.time > duration {
             found.push(format!(
                 "Sync marker {} is outside the clip's {:.3} s.",
-                marker.name, clip.duration
+                marker.name, duration
             ));
         }
     }

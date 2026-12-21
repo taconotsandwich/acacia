@@ -1,11 +1,12 @@
 use super::*;
+use crate::engine::NetMessageEngine;
 
 #[derive(Debug, Clone, PartialEq, Eq, acacia_net::core::wire::NetWire)]
 struct MockState {
     x: i32,
 }
 
-impl NetMessage for MockState {
+impl NetMessageEngine for MockState {
     fn type_id() -> MessageTypeId {
         MessageTypeId::from_path("test", "MockState")
     }
@@ -14,12 +15,14 @@ impl NetMessage for MockState {
     }
 }
 
+impl NetMessage for MockState {}
+
 #[derive(Debug, Clone, PartialEq, Eq, acacia_net::core::wire::NetWire)]
 struct OtherState {
     y: i32,
 }
 
-impl NetMessage for OtherState {
+impl NetMessageEngine for OtherState {
     fn type_id() -> MessageTypeId {
         MessageTypeId::from_path("test", "OtherState")
     }
@@ -28,17 +31,19 @@ impl NetMessage for OtherState {
     }
 }
 
+impl NetMessage for OtherState {}
+
 #[test]
 fn different_inner_state_types_produce_different_ids() {
-    let a = <ServerSnapshot<MockState> as NetMessage>::type_id();
-    let b = <ServerSnapshot<OtherState> as NetMessage>::type_id();
+    let a = <ServerSnapshot<MockState> as NetMessageEngine>::type_id();
+    let b = <ServerSnapshot<OtherState> as NetMessageEngine>::type_id();
     assert_ne!(a, b);
 }
 
 #[test]
 fn same_inner_state_type_produces_stable_id() {
-    let a = <ServerSnapshot<MockState> as NetMessage>::type_id();
-    let b = <ServerSnapshot<MockState> as NetMessage>::type_id();
+    let a = <ServerSnapshot<MockState> as NetMessageEngine>::type_id();
+    let b = <ServerSnapshot<MockState> as NetMessageEngine>::type_id();
     assert_eq!(a, b);
 }
 

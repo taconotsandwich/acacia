@@ -1,4 +1,4 @@
-use acacia_animation2d::{AnimationPlugin2D, Animator2D, SpriteAnimationClip};
+use acacia_animation2d::{AnimationPlugin2D, SpriteAnimationClip, engine};
 use acacia_binary::typed_payload;
 use acacia_core::AssetId;
 use acacia_core::playback::{
@@ -25,7 +25,9 @@ fn editor_play_consumes_runtime_sprite_provider_through_transport_port() {
     let clip = Handle::<SpriteAnimationClip>::new(AssetId::new());
     let entity = play_session.world_mut().spawn();
     let entity_id = play_session.world_mut().assign_id(entity);
-    play_session.world_mut().add_component(entity, Animator2D::new(clip));
+    play_session
+        .world_mut()
+        .add_component(entity, engine::animator_new(clip));
     backend.step(1).expect("step play session");
 
     let session_id = InspectionTransport::session(&backend).expect("active inspection session");

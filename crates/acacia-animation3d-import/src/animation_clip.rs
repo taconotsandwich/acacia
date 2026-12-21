@@ -270,11 +270,11 @@ fn import_animation_clip_3d(
     }
 
     let mut clip =
-        acacia_animation3d::AnimationClip::new(file.skeleton.unwrap_or(AssetId::NIL), file.duration, file.sample_rate);
-    clip.loop_mode = file.loop_mode;
+        acacia_animation3d::engine::clip_new(file.skeleton.unwrap_or(AssetId::NIL), file.duration, file.sample_rate);
+    *acacia_animation3d::engine::clip_loop_mode_mut(&mut clip) = file.loop_mode;
     for (index, track) in file.tracks.into_iter().enumerate() {
         let prefix = format!("tracks[{index}]");
-        clip.tracks
+        acacia_animation3d::engine::clip_tracks_mut(&mut clip)
             .resident_mut()
             .expect("new authored clip is resident")
             .bones
@@ -293,7 +293,7 @@ fn import_animation_clip_3d(
         if track.target_name.trim().is_empty() {
             return Err(field_error(format!("{prefix}.target_name"), "must not be empty"));
         }
-        clip.tracks
+        acacia_animation3d::engine::clip_tracks_mut(&mut clip)
             .resident_mut()
             .expect("new authored clip is resident")
             .morphs
@@ -303,7 +303,7 @@ fn import_animation_clip_3d(
             });
     }
     if let Some(root_motion) = file.root_motion {
-        clip.root_motion = Some(RootMotionTrack {
+        *acacia_animation3d::engine::clip_root_motion_mut(&mut clip) = Some(RootMotionTrack {
             translations: animation_curve_vec3_from_document(root_motion.translations, "root_motion.translations")?,
             rotations: animation_curve_quat_from_document(root_motion.rotations, "root_motion.rotations")?,
         });
@@ -320,19 +320,16 @@ fn import_animation_clip_3d(
         }
         let payload = tag.payload.unwrap_or(acacia_animation3d::TagPayload::None);
         validate_tag_payload(&payload, &prefix)?;
-        clip.tags.push(acacia_animation3d::AnimationTag {
-            name: tag.name,
-            start_time,
-            end_time,
-            payload,
-        });
+        acacia_animation3d::engine::clip_tags_mut(&mut clip).push(acacia_animation3d::engine::animation_tag_new(
+            tag.name, start_time, end_time, payload,
+        ));
     }
     for (index, marker) in file.sync_markers.into_iter().enumerate() {
         let prefix = format!("sync_markers[{index}]");
         if marker.name.trim().is_empty() {
             return Err(field_error(format!("{prefix}.name"), "must not be empty"));
         }
-        clip.sync_markers.push(acacia_animation3d::sync::SyncMarker {
+        acacia_animation3d::engine::clip_sync_markers_mut(&mut clip).push(acacia_animation3d::sync::SyncMarker {
             name: marker.name,
             time: ensure_finite(marker.time, &format!("{prefix}.time"))?,
         });
@@ -393,7 +390,7 @@ fn resolve_compression(
             acacia_animation3d::asset_codec::decode(&bytes).map_err(|error| {
                 AssetRegistryError::Import(format!("{} skeleton {skeleton}: {error}", ctx.source_path()))
             })?;
-        decoded.bone_names
+        acacia_animation3d::engine::skeleton_bone_names(&decoded).to_vec()
     } else {
         return Err(field_error(
             "compression",

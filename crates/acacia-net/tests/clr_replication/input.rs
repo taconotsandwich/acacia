@@ -5,8 +5,9 @@ mod orders;
 use acacia_app::App;
 use acacia_ecs::WorldAccess;
 use acacia_net::core::transport::loopback::LoopbackFabric;
+use acacia_net::engine::loopback_transport;
 use acacia_net::replication::{EcsIrReplicationPlugin, EcsIrReplicationStatus, NetworkEntityRegistry};
-use acacia_net::{NetPlugin, NetSession, TransportConfig};
+use acacia_net::{NetPlugin, NetSession};
 use acacia_script_host::registry::NativeScriptRegistry;
 use acacia_script_host::rpc::ScriptRpcMethods;
 use acacia_script_rs::script::{ScriptCtx, script};
@@ -27,7 +28,7 @@ struct ActorMirror {
 impl ActorMirror {
     #[server_rpc(name = "ApplyInput", predict)]
     fn apply_input(&mut self, _ctx: &mut ScriptCtx<'_>, context: acacia_net::rpc::RpcContext, health: i32) {
-        self.Health = if context.phase == acacia_net::rpc::RpcPhase::Authority {
+        self.Health = if context.phase() == acacia_net::rpc::RpcPhase::Authority {
             health.min(60)
         } else {
             health
@@ -114,10 +115,7 @@ pub(super) fn verify_compiled_input_rpc(source: &mut World, probe: &Probe) {
     for (app, port) in [(&mut server, 7301), (&mut client, 7302)] {
         app.add_plugin(
             NetPlugin::new()
-                .transport(TransportConfig::Loopback {
-                    fabric: fabric.clone(),
-                    local: ([127, 0, 0, 1], port).into(),
-                })
+                .transport(loopback_transport(fabric.clone(), ([127, 0, 0, 1], port).into()))
                 .same_thread(),
         );
     }
@@ -167,7 +165,7 @@ pub(super) fn verify_compiled_input_rpc(source: &mut World, probe: &Probe) {
         pump(&mut server, &mut client, &registry);
         let ack = acacia_net::replication::network_input_ack(&client.world, replica, method.script_type)
             .expect("compiled C# handler must acknowledge its input in the replicated state");
-        assert_eq!(ack.sequence, acacia_net::prediction::InputSeq(input));
+        assert_eq!(ack.sequence, input);
         assert_eq!(ack.server_tick, 300);
         assert!(ack.snapshot_sequence > previous_snapshot);
         previous_snapshot = ack.snapshot_sequence;
@@ -288,7 +286,7 @@ fn verify_compiled_client_prediction(
         assert_eq!(actor.Health, authoritative);
         let ack = acacia_net::replication::network_input_ack(&client.world, replica, managed_type)
             .expect("C# client must receive the Rust authority input receipt");
-        assert_eq!(ack.sequence.0, tick);
+        assert_eq!(ack.sequence, tick);
         assert_eq!(ack.server_tick, 400);
         {
             enter_world(&mut client.world, |_| {

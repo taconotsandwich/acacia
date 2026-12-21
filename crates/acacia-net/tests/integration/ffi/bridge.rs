@@ -142,11 +142,11 @@ fn disconnect_ffi_propagates_native_command_backpressure() {
         let type_id = MessageTypeId::from_path("acacia::test", "DisconnectPressure");
         scope.with_mut(|world| {
             let net = world.resource::<NetSession>();
-            net.register_raw_send(type_id, ChannelKind::ReliableOrdered).unwrap();
+            acacia_net::engine::register_raw_send(&net, type_id, ChannelKind::ReliableOrdered).unwrap();
 
             let mut accepted = 0;
             loop {
-                match net.send_raw(ConnectionId(77), type_id, ChannelKind::ReliableOrdered, &[]) {
+                match acacia_net::engine::send_raw(&net, ConnectionId(77), type_id, ChannelKind::ReliableOrdered, &[]) {
                     Ok(()) => {
                         accepted += 1;
                         assert!(accepted <= 4_096);

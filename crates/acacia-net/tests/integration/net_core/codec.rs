@@ -1,5 +1,6 @@
 use super::support::*;
 use super::*;
+use acacia_net::engine::NetMessageEngine;
 
 #[cfg(not(target_arch = "wasm32"))]
 use proptest::prelude::*;

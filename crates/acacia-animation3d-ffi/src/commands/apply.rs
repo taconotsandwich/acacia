@@ -1,3 +1,5 @@
+use acacia_animation3d::engine;
+
 use super::AnimationCommand;
 
 pub(super) fn apply(world: &mut acacia_ecs::World, cmd: AnimationCommand) {
@@ -31,80 +33,6 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: AnimationCommand) {
                 tracing::error!(?entity, ?status, detail = %acacia_scripting_core::error_buffer::peek_last_error(), "deferred ragdoll transition rejected");
             }
         }
-        AnimationCommand::SetAnimator3DFloat { entity, name, value } => {
-            if world.is_alive(entity)
-                && let Some(animator) = world.get_component_mut::<acacia_animation3d::components::Animator3D>(entity)
-            {
-                let layout = animator.parameter_layout.clone();
-                animator.set_float(&layout, &name, value);
-            }
-        }
-        AnimationCommand::SetAnimator3DBool { entity, name, value } => {
-            if world.is_alive(entity)
-                && let Some(animator) = world.get_component_mut::<acacia_animation3d::components::Animator3D>(entity)
-            {
-                let layout = animator.parameter_layout.clone();
-                animator.set_bool(&layout, &name, value);
-            }
-        }
-        AnimationCommand::SetAnimator3DInt { entity, name, value } => {
-            if world.is_alive(entity)
-                && let Some(animator) = world.get_component_mut::<acacia_animation3d::components::Animator3D>(entity)
-            {
-                let layout = animator.parameter_layout.clone();
-                animator.set_int(&layout, &name, value);
-            }
-        }
-        AnimationCommand::SetAnimator3DTrigger { entity, name } => {
-            if world.is_alive(entity)
-                && let Some(animator) = world.get_component_mut::<acacia_animation3d::components::Animator3D>(entity)
-            {
-                let layout = animator.parameter_layout.clone();
-                animator.set_trigger(&layout, &name);
-            }
-        }
-        AnimationCommand::SetAnimator3DVec3 { entity, name, value } => {
-            if world.is_alive(entity)
-                && let Some(animator) = world.get_component_mut::<acacia_animation3d::components::Animator3D>(entity)
-            {
-                let layout = animator.parameter_layout.clone();
-                animator.parameters.set_vec3(&layout, &name, glam::Vec3::from(value));
-            }
-        }
-        AnimationCommand::SetAnimator3DSpeed { entity, speed } => {
-            if world.is_alive(entity)
-                && let Some(animator) = world.get_component_mut::<acacia_animation3d::components::Animator3D>(entity)
-            {
-                animator.speed = speed;
-            }
-        }
-        AnimationCommand::SetAnimator3DUpdateMode { entity, mode } => {
-            if let Some(animator) = world.get_component_mut::<acacia_animation3d::Animator3D>(entity) {
-                animator.update_mode = mode;
-            }
-        }
-        AnimationCommand::SetAnimator3DClock { entity, clock } => {
-            if let Some(animator) = world.get_component_mut::<acacia_animation3d::Animator3D>(entity) {
-                animator.clock = clock;
-            }
-        }
-        AnimationCommand::SetAnimator3DLodMode { entity, mode } => {
-            if let Some(animator) = world.get_component_mut::<acacia_animation3d::Animator3D>(entity) {
-                animator.lod_mode = mode;
-            }
-        }
-        AnimationCommand::SetAnimator3DLodLevel { entity, level } => {
-            if let Some(animator) = world.get_component_mut::<acacia_animation3d::Animator3D>(entity) {
-                crate::lod::pin_lod_level(animator, level);
-            }
-        }
-        AnimationCommand::SetAnimator3DRootMotionMode { entity, mode } => {
-            if world.is_alive(entity)
-                && let Some(animator) = world.get_component_mut::<acacia_animation3d::components::Animator3D>(entity)
-            {
-                animator.root_motion_mode = mode;
-            }
-        }
         AnimationCommand::SetAnimator3DGraph { entity, graph_id } => {
             if world.is_alive(entity) {
                 crate::write_graph(world, entity, graph_id);
@@ -117,7 +45,7 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: AnimationCommand) {
             montage_id,
             options,
         } => with_animator(world, entity, |animator| {
-            animator.play_montage_as(handle, &montage, montage_id, options);
+            engine::animator_play_montage_as(animator, handle, &montage, montage_id, options);
         }),
         AnimationCommand::StopPlayback { entity, handle, stop } => with_animator(world, entity, |animator| {
             animator.stop_playback(handle, stop);
@@ -134,7 +62,7 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: AnimationCommand) {
             name,
             value,
         } => with_animator(world, entity, |animator| {
-            animator.set_owned_parameter(owner, &name, value);
+            engine::animator_set_owned_parameter(animator, owner, &name, value);
         }),
         AnimationCommand::MontageJumpToSection {
             entity,
@@ -151,7 +79,7 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: AnimationCommand) {
             target,
             options,
         } => with_animator(world, entity, |animator| {
-            animator.play_state_as(handle, target, options)
+            engine::animator_play_state_as(animator, handle, target, options)
         }),
         AnimationCommand::ThenState {
             entity,
@@ -160,7 +88,7 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: AnimationCommand) {
             target,
             options,
         } => with_animator(world, entity, |animator| {
-            animator.then_state_as(handle, predecessor, target, options)
+            engine::animator_then_state_as(animator, handle, predecessor, target, options)
         }),
         AnimationCommand::SeekState {
             entity,
@@ -168,7 +96,7 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: AnimationCommand) {
             normalized,
             events,
         } => with_animator(world, entity, |animator| {
-            animator.seek_state(target, normalized, events)
+            engine::animator_seek_state(animator, target, normalized, events)
         }),
     }
 }

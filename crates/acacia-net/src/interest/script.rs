@@ -1,7 +1,11 @@
-use super::{InterestError, InterestTracker};
-use crate::core::net::SessionRole;
-use crate::replication::ReplicationBridgeSession;
+use acacia_core::Entity;
 use acacia_ecs::World;
+use glam::Vec3;
+
+use super::{InterestError, InterestTracker, NetworkVisibility};
+use crate::core::error::NetError;
+use crate::core::net::{ConnectionId, SessionRole};
+use crate::replication::ReplicationBridgeSession;
 
 pub(crate) fn require_authority(bridge: &ReplicationBridgeSession) -> Result<(), InterestError> {
     if matches!(bridge.status().role, SessionRole::Server | SessionRole::Host) {
@@ -11,50 +15,109 @@ pub(crate) fn require_authority(bridge: &ReplicationBridgeSession) -> Result<(),
     }
 }
 
-/// Scoped access to the world's authoritative interest controls.
+pub(crate) fn world_interest_tracker(world: &mut World) -> Result<&mut InterestTracker, InterestError> {
+    let (generation, peers) = {
+        let bridge = world
+            .get_resource::<ReplicationBridgeSession>()
+            .ok_or(InterestError::NotAuthority)?;
+        require_authority(&bridge)?;
+        (bridge.status().generation, bridge.peers())
+    };
+    let tracker = world
+        .get_resource_mut::<InterestTracker>()
+        .ok_or(InterestError::Unavailable)?;
+    tracker.synchronize_peers(generation, &peers);
+    Ok(tracker)
+}
+
+#[cfg(feature = "native-script-replication")]
+fn script_interest_tracker<'a>(
+    ctx: &'a mut acacia_script_host::ctx::ScriptCtx<'_>,
+) -> Result<acacia_ecs::BorrowMut<'a, InterestTracker>, InterestError> {
+    let (generation, peers) = {
+        let bridge = ctx
+            .resource::<ReplicationBridgeSession>()
+            .ok_or(InterestError::NotAuthority)?;
+        require_authority(&bridge)?;
+        (bridge.status().generation, bridge.peers())
+    };
+    let mut tracker = ctx
+        .resource_mut::<InterestTracker>()
+        .ok_or(InterestError::Unavailable)?;
+    tracker.synchronize_peers(generation, &peers);
+    Ok(tracker)
+}
+
+/// Authoritative per-client network interest controls.
 pub trait NetworkInterest {
-    type Access<'a>: std::ops::DerefMut<Target = InterestTracker>
-    where
-        Self: 'a;
-    fn interest(&mut self) -> Result<Self::Access<'_>, InterestError>;
+    fn set_view(&mut self, client: ConnectionId, origin: Vec3, radius: f32) -> Result<(), NetError>;
+    fn set_explicit(&mut self, client: ConnectionId) -> Result<(), NetError>;
+    fn track(&mut self, entity: Entity, position: Vec3, visibility: NetworkVisibility) -> Result<(), NetError>;
+    fn untrack(&mut self, entity: Entity) -> Result<(), NetError>;
+    fn subscribe(&mut self, client: ConnectionId, entity: Entity, subscribed: bool) -> Result<(), NetError>;
 }
 
 impl NetworkInterest for World {
-    type Access<'a> = &'a mut InterestTracker;
-    fn interest(&mut self) -> Result<Self::Access<'_>, InterestError> {
-        let (generation, peers) = {
-            let bridge = self
-                .get_resource::<ReplicationBridgeSession>()
-                .ok_or(InterestError::NotAuthority)?;
-            require_authority(&bridge)?;
-            (bridge.status().generation, bridge.peers())
-        };
-        let tracker = self
-            .get_resource_mut::<InterestTracker>()
-            .ok_or(InterestError::Unavailable)?;
-        tracker.synchronize_peers(generation, &peers);
-        Ok(tracker)
+    fn set_view(&mut self, client: ConnectionId, origin: Vec3, radius: f32) -> Result<(), NetError> {
+        world_interest_tracker(self)
+            .and_then(|tracker| tracker.set_view(client, Some((origin, radius))))
+            .map_err(InterestError::into_net_error)
+    }
+
+    fn set_explicit(&mut self, client: ConnectionId) -> Result<(), NetError> {
+        world_interest_tracker(self)
+            .and_then(|tracker| tracker.set_explicit(client))
+            .map_err(InterestError::into_net_error)
+    }
+
+    fn track(&mut self, entity: Entity, position: Vec3, visibility: NetworkVisibility) -> Result<(), NetError> {
+        world_interest_tracker(self)
+            .and_then(|tracker| tracker.track(entity, position, visibility))
+            .map_err(InterestError::into_net_error)
+    }
+
+    fn untrack(&mut self, entity: Entity) -> Result<(), NetError> {
+        world_interest_tracker(self)
+            .map(|tracker| tracker.untrack(entity))
+            .map_err(InterestError::into_net_error)
+    }
+
+    fn subscribe(&mut self, client: ConnectionId, entity: Entity, subscribed: bool) -> Result<(), NetError> {
+        world_interest_tracker(self)
+            .and_then(|tracker| tracker.subscribe(client, entity, subscribed))
+            .map_err(InterestError::into_net_error)
     }
 }
 
 #[cfg(feature = "native-script-replication")]
 impl NetworkInterest for acacia_script_host::ctx::ScriptCtx<'_> {
-    type Access<'a>
-        = acacia_ecs::BorrowMut<'a, InterestTracker>
-    where
-        Self: 'a;
-    fn interest(&mut self) -> Result<Self::Access<'_>, InterestError> {
-        let (generation, peers) = {
-            let bridge = self
-                .resource::<ReplicationBridgeSession>()
-                .ok_or(InterestError::NotAuthority)?;
-            require_authority(&bridge)?;
-            (bridge.status().generation, bridge.peers())
-        };
-        let mut tracker = self
-            .resource_mut::<InterestTracker>()
-            .ok_or(InterestError::Unavailable)?;
-        tracker.synchronize_peers(generation, &peers);
-        Ok(tracker)
+    fn set_view(&mut self, client: ConnectionId, origin: Vec3, radius: f32) -> Result<(), NetError> {
+        script_interest_tracker(self)
+            .and_then(|mut tracker| tracker.set_view(client, Some((origin, radius))))
+            .map_err(InterestError::into_net_error)
+    }
+
+    fn set_explicit(&mut self, client: ConnectionId) -> Result<(), NetError> {
+        script_interest_tracker(self)
+            .and_then(|mut tracker| tracker.set_explicit(client))
+            .map_err(InterestError::into_net_error)
+    }
+
+    fn track(&mut self, entity: Entity, position: Vec3, visibility: NetworkVisibility) -> Result<(), NetError> {
+        script_interest_tracker(self)
+            .and_then(|mut tracker| tracker.track(entity, position, visibility))
+            .map_err(InterestError::into_net_error)
+    }
+
+    fn untrack(&mut self, entity: Entity) -> Result<(), NetError> {
+        script_interest_tracker(self)
+            .map(|mut tracker| tracker.untrack(entity))
+            .map_err(InterestError::into_net_error)
+    }
+
+    fn subscribe(&mut self, client: ConnectionId, entity: Entity, subscribed: bool) -> Result<(), NetError> {
+        script_interest_tracker(self)
+            .and_then(|mut tracker| tracker.subscribe(client, entity, subscribed))
+            .map_err(InterestError::into_net_error)
     }
 }

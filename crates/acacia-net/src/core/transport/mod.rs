@@ -115,7 +115,11 @@ pub trait Transport: Send + 'static {
 
 /// Restartable endpoint configuration for a
 /// [`crate::core::net::NetSession`].
-pub enum TransportConfig {
+pub struct TransportConfig {
+    pub(crate) kind: TransportConfigKind,
+}
+
+pub(crate) enum TransportConfigKind {
     #[cfg(any(feature = "quic", feature = "websocket"))]
     Listeners(listeners::ServerListeners),
     #[cfg(feature = "websocket")]
@@ -140,20 +144,73 @@ pub enum TransportConfig {
     },
 }
 
-#[cfg(feature = "quic")]
 impl TransportConfig {
+    #[cfg(any(feature = "quic", feature = "websocket"))]
+    pub fn listeners(listeners: listeners::ServerListeners) -> Self {
+        Self {
+            kind: TransportConfigKind::Listeners(listeners),
+        }
+    }
+
+    #[cfg(feature = "quic")]
+    pub fn quic(config: quic::QuicEndpointConfig) -> Self {
+        Self {
+            kind: TransportConfigKind::Quic(config),
+        }
+    }
+
     /// Dedicated-server QUIC configuration with mandatory application
     /// authentication.
+    #[cfg(feature = "quic")]
     pub fn quic_server_authenticated(
         identity: quic::NetworkServerIdentity,
-        authenticator: std::sync::Arc<dyn AuthHandler>,
+        authenticator: crate::core::join_ticket::JoinTicketAuthenticator,
     ) -> Self {
-        Self::Quic(quic::QuicEndpointConfig::server_authenticated(identity, authenticator))
+        Self::quic_server_with_auth(identity, std::sync::Arc::new(authenticator))
     }
 
     /// Verified QUIC client configuration with an explicit ACJT credential.
+    #[cfg(feature = "quic")]
     pub fn quic_client_authenticated(trust: quic::QuicClientTrust, credentials: NetworkCredentials) -> Self {
-        Self::Quic(quic::QuicEndpointConfig::client_authenticated(trust, credentials))
+        Self {
+            kind: TransportConfigKind::Quic(quic::QuicEndpointConfig::client_authenticated(trust, credentials)),
+        }
+    }
+
+    #[cfg(feature = "quic")]
+    pub(crate) fn quic_server_with_auth(
+        identity: quic::NetworkServerIdentity,
+        authenticator: std::sync::Arc<dyn AuthHandler>,
+    ) -> Self {
+        Self {
+            kind: TransportConfigKind::Quic(quic::QuicEndpointConfig::server_with_auth(identity, authenticator)),
+        }
+    }
+
+    #[cfg(feature = "websocket")]
+    pub(crate) fn websocket_internal(
+        config: websocket::WebSocketServerConfig,
+        authenticator: std::sync::Arc<dyn AuthHandler>,
+    ) -> Self {
+        Self {
+            kind: TransportConfigKind::WebSocket { config, authenticator },
+        }
+    }
+
+    pub(crate) fn loopback(fabric: loopback::LoopbackFabric, local: SocketAddr) -> Self {
+        Self {
+            kind: TransportConfigKind::Loopback { fabric, local },
+        }
+    }
+
+    pub(crate) fn faulty_loopback(
+        fabric: loopback::LoopbackFabric,
+        local: SocketAddr,
+        faults: loopback::LoopbackFaults,
+    ) -> Self {
+        Self {
+            kind: TransportConfigKind::FaultyLoopback { fabric, local, faults },
+        }
     }
 }
 
@@ -161,13 +218,10 @@ impl TransportConfig {
 /// endpoint. Endpoint construction is deferred until the session receives a
 /// start command.
 pub enum TransportChoice {
+    /// Any opaque [`TransportConfig`].
+    Config(TransportConfig),
     #[cfg(any(feature = "quic", feature = "websocket"))]
     Listeners(listeners::ServerListeners),
-    #[cfg(feature = "websocket")]
-    WebSocket {
-        config: websocket::WebSocketServerConfig,
-        authenticator: std::sync::Arc<dyn AuthHandler>,
-    },
     /// Native QUIC with explicit identity, trust, and application credentials.
     #[cfg(feature = "quic")]
     Quic(quic::QuicEndpointConfig),
@@ -185,18 +239,23 @@ pub enum TransportChoice {
     },
 }
 
+impl TransportChoice {
+    pub(crate) fn into_config(self) -> TransportConfig {
+        match self {
+            Self::Config(config) => config,
+            #[cfg(any(feature = "quic", feature = "websocket"))]
+            Self::Listeners(listeners) => TransportConfig::listeners(listeners),
+            #[cfg(feature = "quic")]
+            Self::Quic(config) => TransportConfig::quic(config),
+            Self::Loopback { fabric, local } => TransportConfig::loopback(fabric, local),
+            Self::FaultyLoopback { fabric, local, faults } => TransportConfig::faulty_loopback(fabric, local, faults),
+        }
+    }
+}
+
 impl From<TransportConfig> for TransportChoice {
     fn from(config: TransportConfig) -> Self {
-        match config {
-            #[cfg(any(feature = "quic", feature = "websocket"))]
-            TransportConfig::Listeners(listeners) => Self::Listeners(listeners),
-            #[cfg(feature = "websocket")]
-            TransportConfig::WebSocket { config, authenticator } => Self::WebSocket { config, authenticator },
-            #[cfg(feature = "quic")]
-            TransportConfig::Quic(config) => Self::Quic(config),
-            TransportConfig::Loopback { fabric, local } => Self::Loopback { fabric, local },
-            TransportConfig::FaultyLoopback { fabric, local, faults } => Self::FaultyLoopback { fabric, local, faults },
-        }
+        Self::Config(config)
     }
 }
 
@@ -327,16 +386,16 @@ struct QuicEndpointChoice {
 
 impl EndpointFactory {
     pub(crate) fn new(choice: Option<TransportChoice>, auth: Option<std::sync::Arc<dyn AuthHandler>>) -> Self {
-        let choice = match choice {
+        let choice = match choice.map(TransportChoice::into_config).map(|config| config.kind) {
             #[cfg(any(feature = "quic", feature = "websocket"))]
-            Some(TransportChoice::Listeners(listeners)) => EndpointChoice::Listeners(listeners),
+            Some(TransportConfigKind::Listeners(listeners)) => EndpointChoice::Listeners(listeners),
             #[cfg(feature = "websocket")]
-            Some(TransportChoice::WebSocket { config, authenticator }) => {
+            Some(TransportConfigKind::WebSocket { config, authenticator }) => {
                 EndpointChoice::WebSocket { config, authenticator }
             }
             None => EndpointChoice::Unconfigured,
             #[cfg(feature = "quic")]
-            Some(TransportChoice::Quic(config)) => EndpointChoice::Quic(Box::new(QuicEndpointChoice {
+            Some(TransportConfigKind::Quic(config)) => EndpointChoice::Quic(Box::new(QuicEndpointChoice {
                 server: None,
                 server_identity: config.server_identity,
                 client: None,
@@ -345,12 +404,12 @@ impl EndpointFactory {
                 client_credentials: config.client_credentials,
                 insecure_client: false,
             })),
-            Some(TransportChoice::Loopback { fabric, local }) => EndpointChoice::Loopback {
+            Some(TransportConfigKind::Loopback { fabric, local }) => EndpointChoice::Loopback {
                 fabric,
                 local,
                 faults: None,
             },
-            Some(TransportChoice::FaultyLoopback { fabric, local, faults }) => EndpointChoice::Loopback {
+            Some(TransportConfigKind::FaultyLoopback { fabric, local, faults }) => EndpointChoice::Loopback {
                 fabric,
                 local,
                 faults: Some(faults),

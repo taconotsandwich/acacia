@@ -1,9 +1,8 @@
 use super::*;
 use acacia_app::App;
+use acacia_net::NetError;
 use acacia_net::authority::NetworkOwner;
-use acacia_net::replication::{
-    NetworkEntityRegistryDomain, NetworkIdentityError, NetworkScriptCommands, NetworkScriptExt,
-};
+use acacia_net::replication::{NetworkEntityRegistryDomain, NetworkScriptCommands, NetworkScriptExt};
 use acacia_net::{NetPlugin, NetSession};
 use acacia_script_host::ctx::ScriptSeams;
 use acacia_script_host::{access::EventAccessRegistry, access::ResourceAccessRegistry};
@@ -103,22 +102,19 @@ fn queued_ownership_revalidates_entity_peer_and_session_at_flush() {
 fn rust_ownership_requires_authority_and_a_host_command_scope() {
     let (world, entity, seams) = setup();
     let ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
-    assert_eq!(
+    assert!(matches!(
         ctx.set_network_owner(entity, Some(PEER)),
-        Err(NetworkIdentityError::CommandsUnavailable)
-    );
+        Err(NetError::Transport(_))
+    ));
     assert_eq!(
         ctx.set_network_owner(entity, Some(ConnectionId(99))),
-        Err(NetworkIdentityError::OwnerNotConnected)
+        Err(NetError::NotConnected)
     );
     world
         .resource::<ReplicationBridgeSession>()
         .transition(SessionRole::Client, 2)
         .unwrap();
-    assert_eq!(
-        ctx.set_network_owner(entity, Some(PEER)),
-        Err(NetworkIdentityError::NotAuthority)
-    );
+    assert_eq!(ctx.set_network_owner(entity, Some(PEER)), Err(NetError::Conflict));
 }
 
 #[test]
@@ -173,18 +169,12 @@ fn rust_peer_disconnect_requires_authority_and_ignores_absent_peers() {
 
     let ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&app.world), &seams);
     assert_eq!(ctx.disconnect_network_peer(ConnectionId(99)), Ok(()));
-    assert_eq!(
-        ctx.disconnect_network_peer(PEER),
-        Err(NetworkIdentityError::CommandsUnavailable)
-    );
+    assert!(matches!(ctx.disconnect_network_peer(PEER), Err(NetError::Transport(_))));
     app.world
         .resource::<ReplicationBridgeSession>()
         .transition(SessionRole::Client, 2)
         .unwrap();
-    assert_eq!(
-        ctx.disconnect_network_peer(PEER),
-        Err(NetworkIdentityError::NotAuthority)
-    );
+    assert_eq!(ctx.disconnect_network_peer(PEER), Err(NetError::Conflict));
     drop(ctx);
     assert_eq!(session_disconnects(&mut app), 0);
     app.shutdown().expect("network test app shutdown");

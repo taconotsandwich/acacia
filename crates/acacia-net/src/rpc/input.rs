@@ -107,15 +107,18 @@ impl ScriptRpcExecution {
         }
         drop(bridge);
         let identity = network_identity(world, self.context.entity).ok_or(ScriptRpcError::UnknownEntity)?;
-        if identity.network_id != self.context.network_entity || identity.owner != Some(self.context.sender) {
+        let Some(network_entity) = identity.network_entity_id() else {
+            return Err(ScriptRpcError::NotOwner);
+        };
+        if network_entity != self.context.network_entity || identity.owner != Some(self.context.sender) {
             return Err(ScriptRpcError::NotOwner);
         }
         if super::dispatch::attachment_identity(world, self.context.entity, self.method.script_type) != self.attachment
         {
             return Err(ScriptRpcError::UnknownEntity);
         }
-        let key = EcsIrScriptKey::new(identity.network_id, self.method.script_type)
-            .map_err(|_| ScriptRpcError::UnknownMethod)?;
+        let key =
+            EcsIrScriptKey::new(network_entity, self.method.script_type).map_err(|_| ScriptRpcError::UnknownMethod)?;
         let progress = world
             .get_resource::<ScriptInputProgress>()
             .ok_or(ScriptRpcError::CommandsUnavailable)?;

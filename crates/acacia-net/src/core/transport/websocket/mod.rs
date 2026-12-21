@@ -17,8 +17,9 @@ use crate::core::auth::{AuthHandler, ClientData};
 use crate::core::channel::ChannelKind;
 use crate::core::limits::MAX_TRANSPORT_FRAME_BYTES;
 
-use config::WebSocketSecurity;
-pub use config::WebSocketServerConfig;
+use config::WebSocketSecurityKind;
+pub(crate) use config::WebSocketServerConfig;
+pub use config::WebSocketServerSecurity;
 
 const MAX_PEERS: usize = 128;
 const MAX_PENDING_HANDSHAKES: usize = 32;
@@ -61,12 +62,12 @@ pub struct WebSocketTransport {
 }
 
 impl WebSocketTransport {
-    pub fn listen(
+    pub(crate) fn listen(
         addr: SocketAddr,
         config: WebSocketServerConfig,
         authenticator: Arc<dyn AuthHandler>,
     ) -> Result<Self, TransportError> {
-        if matches!(config.security, WebSocketSecurity::Loopback) && !addr.ip().is_loopback() {
+        if config.security.is_local_development() && !addr.ip().is_loopback() {
             return Err(TransportError::Backend(
                 "unencrypted development WebSocket listeners require a loopback address".into(),
             ));

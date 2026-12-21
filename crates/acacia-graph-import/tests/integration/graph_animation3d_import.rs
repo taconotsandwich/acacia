@@ -156,6 +156,6 @@ fn authored_animation_graph_imports_as_a_loadable_runtime_graph() {
     let graph = loader
         .load(&bytes, &mut load_context)
         .unwrap_or_else(|error| panic!("imported Animation Graph failed to load: {error}"));
-    assert_eq!(graph.skeleton_id, skeleton_id);
-    assert!(graph.clip_references.contains(&clip_id));
+    assert_eq!(acacia_animation3d::engine::graph_skeleton_id(&graph), skeleton_id);
+    assert!(acacia_animation3d::engine::graph_clip_references(&graph).contains(&clip_id));
 }

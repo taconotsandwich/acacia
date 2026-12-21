@@ -49,8 +49,8 @@ fn net_wire_hands_the_value_to_its_own_codec() {
     );
     let expanded = expand(packed).unwrap().to_string();
     for call in [
-        ":: acacia_net :: core :: net_serializable :: NetSerializable :: write (self , w)",
-        "r . read_custom ()",
+        ":: acacia_net :: __private :: NetSerializable :: write (self , w)",
+        ":: acacia_net :: __private :: reader_read_custom (r)",
     ] {
         assert!(expanded.contains(call), "{call}: {expanded}");
     }

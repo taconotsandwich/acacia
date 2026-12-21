@@ -89,7 +89,7 @@ fn custom_predicate_outside_radius_is_evaluated() {
     let always_visible: VisibilityPredicate = Arc::new(|_world, _entity, _conn| true);
     tracker
         .rules_mut()
-        .set_entity_override(e, NetworkVisibility::Custom(always_visible));
+        .set_entity_override(e, acacia_net::engine::InterestVisibility::Custom(always_visible));
 
     tracker.tick(&w);
     let spawns = tracker.drain_spawns();
@@ -117,7 +117,7 @@ fn custom_predicate_outside_radius_false_means_invisible() {
     let never_visible: VisibilityPredicate = Arc::new(|_world, _entity, _conn| false);
     tracker
         .rules_mut()
-        .set_entity_override(e, NetworkVisibility::Custom(never_visible));
+        .set_entity_override(e, acacia_net::engine::InterestVisibility::Custom(never_visible));
 
     tracker.tick(&w);
     assert!(tracker.drain_spawns().is_empty());
@@ -144,7 +144,7 @@ fn team_only_entity_outside_radius_visible_to_team() {
     tracker.track_entity(e, Vec3::new(9999.0, 0.0, 0.0));
     tracker
         .rules_mut()
-        .set_entity_override(e, NetworkVisibility::TeamOnly(team));
+        .set_entity_override(e, acacia_net::engine::InterestVisibility::TeamOnly(team));
     tracker.rules_mut().set_entity_team(e, team);
     tracker.rules_mut().set_conn_team(c_a, team);
     // c_b: no team.
@@ -395,7 +395,7 @@ fn auth_reject_reason_surfaces_on_client_disconnect() {
 
     let mut server = App::new();
     let server_plugin = NetPlugin::new()
-        .transport(TransportConfig::quic_server_authenticated(
+        .transport(acacia_net::engine::quic_server_transport_with_auth(
             development.server_identity(),
             Arc::new(RejectWithReason(reason_msg)),
         ))

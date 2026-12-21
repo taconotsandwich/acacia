@@ -19,11 +19,11 @@
 
 use std::sync::{Arc, Mutex};
 
+use crate::engine::ReplicatedEngine;
 use acacia_app::{App, Plugin};
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::world::ComponentHook;
 use acacia_ecs::{ChangeReader, Component, Phase, World};
-use serde::{Serialize, de::DeserializeOwned};
 
 use crate::core::channel::ChannelKind;
 use crate::core::plugin::{NetPlugin, SenderHandle};
@@ -35,21 +35,7 @@ use crate::replication::wire::{ReplicationAck, ReplicationMessage};
 
 /// The trait every replicated component implements. Provided by the
 /// `#[derive(Replicated)]` macro.
-pub trait Replicated: Sized + Send + Sync + 'static + Serialize + DeserializeOwned {
-    fn wire_id() -> crate::replication::wire::ReplicatedTypeId;
-    fn wire_type_name() -> &'static str;
-    fn field_count() -> usize;
-    fn field_names() -> &'static [&'static str];
-    /// Append the full postcard encoding of `self` to `out`. Callers clear
-    /// `out` first when they want a fresh encoding.
-    fn encode_full_into(&self, out: &mut Vec<u8>);
-    fn decode_full(bytes: &[u8]) -> Result<Self, crate::core::codec::ReplicationCodecError>;
-    /// Encode a per-field delta of `self` vs `baseline`. Returns `None` if
-    /// `self == baseline` (no work to send).
-    fn encode_delta(&self, baseline: &Self) -> Option<Vec<u8>>;
-    /// Apply a per-field delta on top of `self`.
-    fn apply_delta(&mut self, bytes: &[u8]) -> Result<(), crate::core::codec::ReplicationCodecError>;
-}
+pub trait Replicated: ReplicatedEngine + Sized + Send + Sync + 'static {}
 
 /// Role this plugin instance plays in the network topology. Both sides run
 /// the same code, but only the server side authoritatively emits deltas

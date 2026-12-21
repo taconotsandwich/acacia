@@ -1,10 +1,9 @@
-use std::{io::Read, net::SocketAddr, sync::Arc, time::Duration};
+use std::{io::Read, net::SocketAddr, time::Duration};
 
 use acacia::http::{ExecutionKind, HttpResponse, HttpServer, HttpServerOptions, Method, StatusCode};
 use acacia::networking::{
     JoinTicketAuthenticator, JoinTicketSigningKey, JoinTicketValidationOptions, NetSession,
-    NetworkListener, QuicLocalDevelopmentIdentity, ServerListeners, SessionRole,
-    WebSocketServerConfig,
+    NetworkListener, QuicLocalDevelopmentIdentity, ServerListeners, WebSocketServerSecurity,
 };
 use acacia::script::{script, ScriptCtx, Start, Update};
 
@@ -63,33 +62,28 @@ impl Start for NativeServerProbe {
             "ACACIA_CONFORMANCE_GAME_HOST",
             "ACACIA_CONFORMANCE_NETWORK_PORT",
         );
-        let websocket = WebSocketServerConfig::tls(
-            "/acacia",
+        let security = WebSocketServerSecurity::tls(
             vec![identity.certificate_der().to_vec()],
             identity.private_key_der().to_vec(),
         )
-        .expect("WebSocket TLS identity")
-        .with_allowed_origins(
-            std::env::var("ACACIA_CONFORMANCE_BROWSER_ORIGINS")
-                .unwrap_or_default()
-                .split(',')
-                .filter(|origin| !origin.is_empty())
-                .map(str::to_owned)
-                .collect(),
-        )
-        .expect("browser origin allowlist");
+        .expect("WebSocket TLS identity");
+        let websocket = NetworkListener::websocket(address, "/acacia", security)
+            .expect("WebSocket listener")
+            .with_allowed_origins(
+                std::env::var("ACACIA_CONFORMANCE_BROWSER_ORIGINS")
+                    .unwrap_or_default()
+                    .split(',')
+                    .filter(|origin| !origin.is_empty())
+                    .map(str::to_owned)
+                    .collect(),
+            )
+            .expect("browser origin allowlist");
         let listeners = ServerListeners::new(
             vec![
-                NetworkListener::Quic {
-                    address,
-                    identity: identity.server_identity(),
-                },
-                NetworkListener::WebSocket {
-                    address,
-                    config: websocket,
-                },
+                NetworkListener::quic(address, identity.server_identity()),
+                websocket,
             ],
-            Arc::new(auth),
+            auth,
         )
         .expect("shared server listeners");
         let session = cx.resource::<NetSession>().expect("networking package");
@@ -131,14 +125,11 @@ impl Update for NativeServerProbe {
             }
             return;
         }
-        let role = cx
-            .resource::<NetSession>()
-            .expect("networking package")
-            .status()
-            .role;
-        if !matches!(role, SessionRole::Server | SessionRole::Host) {
+        let session = cx.resource::<NetSession>().expect("networking package");
+        if !session.is_server() && !session.is_host() {
             return;
         }
+        drop(session);
         self.ticks = self.ticks.saturating_add(1);
         if self.ticks == 1 {
             println!("ACACIA_SCRIPT_PROBE rust tick=1");

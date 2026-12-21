@@ -83,7 +83,7 @@ impl AnimatedProject {
 
     fn revision(&self) -> u64 {
         let compiled = compile_authored_animation_graph(&self.authored.graph);
-        compiled.ok().unwrap().graph.revision().unwrap()
+        acacia_animation3d::engine::graph_revision(&compiled.ok().unwrap().graph).unwrap()
     }
 
     fn open(&mut self) -> AnimationInspectionSource {
@@ -123,7 +123,8 @@ fn start_jump(project: &mut AnimatedProject, channel: u32) -> acacia_core::playb
     project
         .session
         .drive_animator_preview(|animator| {
-            animator.play_state(
+            acacia_animation3d::engine::animator_play_state(
+                animator,
                 StateTarget { channel, state: 1 },
                 PlayStateOptions {
                     fade: 0.0,

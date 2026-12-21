@@ -34,7 +34,9 @@ impl GraphLiveAdapter for Animation3DGraphLiveAdapter {
         snapshot: &InspectionSnapshot,
     ) -> Result<GraphLiveReading, String> {
         let authored = compile_authored_animation_graph(context.document).ok();
-        let authored_revision = authored.as_ref().and_then(|compiled| compiled.graph.revision().ok());
+        let authored_revision = authored
+            .as_ref()
+            .and_then(|compiled| acacia_animation3d::engine::graph_revision(&compiled.graph).ok());
         let channel_state_edges = playback_channel_state_edges(context.document);
 
         let mut targets = Vec::new();

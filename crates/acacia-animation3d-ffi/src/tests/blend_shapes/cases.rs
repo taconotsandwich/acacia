@@ -111,9 +111,9 @@
             let entity = acacia_entity_create();
             let native_entity = acacia_core::Entity::from(entity);
             let morph_id = AssetId::new();
-            let morphs = MorphTargetData {
-                vertex_count: 1,
-                targets: vec![
+            let morphs = engine::morph_target_data_new(
+                1,
+                vec![
                     acacia_animation3d::MorphTarget {
                         name: "Blink".to_string(),
                         default_weight: 0.0,
@@ -127,7 +127,7 @@
                         normal_deltas: vec![[0.0, 0.0, 0.0]],
                     },
                 ],
-            };
+            );
             let handle = Handle::<MorphTargetData>::new(morph_id);
             assert!(handle.set_loading());
             assert!(handle.set_loaded(morphs));
@@ -273,15 +273,15 @@
             assert_eq!(state, AssetState::Loading as u8);
 
             // The asset lands later in the frame, in Phase::PreRender.
-            assert!(handle.set_loaded(MorphTargetData {
-                vertex_count: 1,
-                targets: vec![acacia_animation3d::MorphTarget {
+            assert!(handle.set_loaded(engine::morph_target_data_new(
+                1,
+                vec![acacia_animation3d::MorphTarget {
                     name: "Smile".to_string(),
                     default_weight: 0.0,
                     position_deltas: vec![[0.2, 0.0, 0.0]],
                     normal_deltas: vec![[0.0, 0.0, 0.0]],
                 }],
-            }));
+            )));
 
             let status =
                 acacia_skinned_mesh_renderer_get_blend_shape_count(entity, Out::from(&mut count));
@@ -334,9 +334,9 @@
     }
 
     fn blink_and_smile_morph_data() -> MorphTargetData {
-        MorphTargetData {
-            vertex_count: 1,
-            targets: vec![
+        engine::morph_target_data_new(
+            1,
+            vec![
                 acacia_animation3d::MorphTarget {
                     name: "Blink".to_string(),
                     default_weight: 0.0,
@@ -350,7 +350,7 @@
                     normal_deltas: vec![[0.0, 0.0, 0.0]],
                 },
             ],
-        }
+        )
     }
 
     /// An entity carrying a morph handle that has not resolved yet, plus the
@@ -497,7 +497,7 @@
         enter_world(&mut world, |scope| {
             let entity = acacia_entity_create();
             let handle = scope.with_mut(|world| spawn_loading_morph_entity(world, entity));
-            let signature = blink_and_smile_morph_data().binding_signature();
+            let signature = engine::morph_target_data_binding_signature(&blink_and_smile_morph_data());
             let stale = signature ^ 1;
             let name = b"Smile";
 

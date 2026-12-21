@@ -306,10 +306,22 @@ fn a_copy_keeps_every_channel_of_a_compressed_streamed_clip() {
     let read = |id: AssetId| crate::project::read_clip_preview(state, &target, id, None).unwrap();
     let mut left = read(original.parse().unwrap());
     let mut right = read(copy);
-    assert_eq!(right.clip().duration, left.clip().duration);
-    assert_eq!(right.clip().skeleton_id, left.clip().skeleton_id);
-    assert_eq!(right.clip().loop_mode, left.clip().loop_mode);
-    let events = |clip: &acacia_animation3d::AnimationClip| format!("{:?} {:?}", clip.tags, clip.sync_markers);
+    assert_eq!(right.clip().duration(), left.clip().duration());
+    assert_eq!(
+        acacia_animation3d::engine::clip_skeleton_id(right.clip()),
+        acacia_animation3d::engine::clip_skeleton_id(left.clip())
+    );
+    assert_eq!(
+        acacia_animation3d::engine::clip_loop_mode(right.clip()),
+        acacia_animation3d::engine::clip_loop_mode(left.clip())
+    );
+    let events = |clip: &acacia_animation3d::AnimationClip| {
+        format!(
+            "{:?} {:?}",
+            acacia_animation3d::engine::clip_tags(clip),
+            acacia_animation3d::engine::clip_sync_markers(clip)
+        )
+    };
     assert_eq!(events(right.clip()), events(left.clip()));
     assert!(left.facts().storage.contains("streamed"), "{:?}", left.facts());
     for time in [0.0, 0.1, 0.3, 0.5, 0.8, 1.0] {

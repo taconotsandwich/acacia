@@ -5,7 +5,7 @@ use std::{
 
 use acacia::networking::{
     ChannelKind, ConnectionId, NetInbox, NetSession, NetworkCredentials, QuicClientTrust,
-    QuicEndpointConfig, Sender, SessionRole, TransportConfig,
+    QuicEndpointConfig, Sender, TransportConfig,
 };
 use base64::{
     engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD},
@@ -85,7 +85,7 @@ impl ClientProbe {
         let connection = session
             .start_client_with(
                 ([127, 0, 0, 1], port).into(),
-                TransportConfig::Quic(QuicEndpointConfig::client_authenticated(trust, credentials)),
+                TransportConfig::quic(QuicEndpointConfig::client_authenticated(trust, credentials)),
             )
             .expect("start native runtime client");
         Self {
@@ -123,7 +123,7 @@ impl ClientProbe {
             && session.authoritative_client_id().is_some()
             && session.connections().contains(&self.connection)
         {
-            assert_eq!(session.status().role, SessionRole::Client);
+            assert!(session.is_client());
             self.pings
                 .send(
                     self.connection,
@@ -135,11 +135,11 @@ impl ClientProbe {
                 .expect("send native runtime ping");
             self.sent = true;
         }
-        for incoming in self.pongs.drain() {
-            assert_eq!(incoming.from, self.connection);
-            assert_eq!(incoming.message.client_nonce, self.nonce);
-            assert_eq!(incoming.message.sequence, SEQUENCE);
-            assert_eq!(incoming.message.authenticated, 1);
+        for (from, _, pong) in self.pongs.drain() {
+            assert_eq!(from, self.connection);
+            assert_eq!(pong.client_nonce, self.nonce);
+            assert_eq!(pong.sequence, SEQUENCE);
+            assert_eq!(pong.authenticated, 1);
             self.authenticated = true;
         }
         if self.authenticated {

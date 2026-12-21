@@ -77,7 +77,7 @@ pub(crate) fn read_retarget_preview(
     let (source, destination) = read_skeleton_pair(state, &store, target, document)?;
     let clip: AnimationClip = read_imported(state, &store, target, clip_id)?;
     let mut segments = Vec::new();
-    if let ClipTrackStorage::Segmented(index) = &clip.tracks {
+    if let ClipTrackStorage::Segmented(index) = acacia_animation3d::engine::clip_tracks(&clip) {
         for reference in index.segments() {
             let bytes = read_imported_bytes::<ClipSegment, _>(
                 &store,

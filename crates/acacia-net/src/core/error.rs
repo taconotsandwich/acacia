@@ -7,7 +7,7 @@ use thiserror::Error;
 /// Callers receive the `Backpressure` variant when a bounded outbound queue
 /// is full so they can choose drop / retry / escalate, never blocking on the
 /// hot path.
-#[derive(Debug, Error)]
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum NetError {
     #[error("io error: {0}")]
     IO(String),

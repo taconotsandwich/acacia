@@ -350,15 +350,15 @@ fn malformed_tls_configuration_is_rejected_before_start() {
     use std::error::Error;
 
     assert!(matches!(
-        QuicClientTrust::webpki(""),
+        QuicClientTrust::webpki_detailed(""),
         Err(QuicConfigError::EmptyServerName)
     ));
     assert!(matches!(
-        NetworkServerIdentity::from_der(Vec::new(), vec![1]),
+        NetworkServerIdentity::from_der_detailed(Vec::new(), vec![1]),
         Err(QuicConfigError::EmptyCertificateChain)
     ));
 
-    let invalid_name = QuicClientTrust::webpki("bad host!").unwrap_err();
+    let invalid_name = QuicClientTrust::webpki_detailed("bad host!").unwrap_err();
     assert!(matches!(invalid_name, QuicConfigError::InvalidServerName(_)));
     assert!(
         invalid_name
@@ -367,7 +367,7 @@ fn malformed_tls_configuration_is_rejected_before_start() {
             .is_some()
     );
 
-    let invalid_cert = QuicClientTrust::pinned_certificate("localhost", vec![1, 2, 3]).unwrap_err();
+    let invalid_cert = QuicClientTrust::pinned_certificate_detailed("localhost", vec![1, 2, 3]).unwrap_err();
     assert!(matches!(
         invalid_cert,
         QuicConfigError::InvalidCertificate { index: 0, .. }

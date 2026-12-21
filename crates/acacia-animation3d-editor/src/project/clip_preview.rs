@@ -90,16 +90,22 @@ pub(crate) fn imported_clip_view(asset: &AssetEntry, player: &ClipPreviewPlayer)
     let mut lanes = Vec::new();
     push_event_lanes(
         &mut lanes,
-        clip.tags
+        acacia_animation3d::engine::clip_tags(clip)
             .iter()
-            .map(|tag| (tag.name.clone(), tag.start_time, tag.end_time))
+            .map(|tag| {
+                (
+                    tag.name.clone(),
+                    acacia_animation3d::engine::animation_tag_start_time(tag),
+                    acacia_animation3d::engine::animation_tag_end_time(tag),
+                )
+            })
             .collect(),
-        clip.sync_markers
+        acacia_animation3d::engine::clip_sync_markers(clip)
             .iter()
             .map(|marker| (marker.name.clone(), marker.time))
             .collect(),
     );
-    if let Some(root) = &clip.root_motion {
+    if let Some(root) = acacia_animation3d::engine::clip_root_motion(clip) {
         let mut translations = CurveKeys::new();
         append_keys(&root.translations, &mut translations, |value| {
             format_values(&value.to_array())
@@ -123,7 +129,7 @@ pub(crate) fn imported_clip_view(asset: &AssetEntry, player: &ClipPreviewPlayer)
     for (bone, [translations, rotations, scales]) in bones {
         let group = player
             .skeleton()
-            .and_then(|skeleton| skeleton.bone_names.get(usize::from(bone)))
+            .and_then(|skeleton| acacia_animation3d::engine::skeleton_bone_names(skeleton).get(usize::from(bone)))
             .map_or_else(|| format!("Bone {bone}"), |name| format!("Bone {bone}: {name}"));
         for (field, name, kind, keys) in [
             ("translations", "Translation", "Vec3Curve", translations),
@@ -141,11 +147,11 @@ pub(crate) fn imported_clip_view(asset: &AssetEntry, player: &ClipPreviewPlayer)
         status_label: String::new(),
         clip_kind: asset.kind.clone(),
         editable: false,
-        duration: clip.duration,
+        duration: clip.duration(),
         frame_duration: 0.0,
-        sample_rate: clip.sample_rate,
+        sample_rate: clip.sample_rate(),
         repeat_count: String::new(),
-        loop_mode: format!("{:?}", clip.loop_mode).to_lowercase(),
+        loop_mode: format!("{:?}", acacia_animation3d::engine::clip_loop_mode(clip)).to_lowercase(),
         direction: String::new(),
         problems: Vec::new(),
         lanes,

@@ -37,15 +37,14 @@ pub enum MontageAssetState {
 impl Animator3D {
     /// Reserve a handle for a request that applies later. Script commands are
     /// deferred, and a script needs the handle at once.
-    #[doc(hidden)]
-    pub fn issue_playback(&self) -> PlaybackHandle {
+    pub(crate) fn issue_playback(&self) -> PlaybackHandle {
         self.playbacks.issue()
     }
 
     /// Start a montage on its declared slot. The options say what happens to
     /// a playback already on that slot; the returned handle answers queries
     /// whether or not this one was accepted.
-    pub fn play_montage(
+    pub(crate) fn play_montage(
         &mut self,
         montage: &Montage,
         montage_id: AssetId,
@@ -57,7 +56,7 @@ impl Animator3D {
     }
 
     /// [`Self::play_montage`] for a handle from [`Self::issue_playback`].
-    pub fn play_montage_as(
+    pub(crate) fn play_montage_as(
         &mut self,
         handle: PlaybackHandle,
         montage: &Montage,
@@ -88,10 +87,8 @@ impl Animator3D {
         self.touch_playback();
     }
 
-    /// The result and remaining pose contribution of a playback.
     /// Every playback this animator remembers.
-    #[doc(hidden)]
-    pub fn playbacks(&self) -> &PlaybackTable {
+    pub(crate) fn playbacks(&self) -> &PlaybackTable {
         &self.playbacks
     }
 
@@ -150,7 +147,7 @@ impl Animator3D {
 
     /// Jump to a named section of the slot's active montage. The playback stays
     /// `Active` and its blend continues. Results and fades cannot be revived.
-    pub fn jump_to_montage_section(
+    pub(crate) fn jump_to_montage_section(
         &mut self,
         handle: PlaybackHandle,
         montage: &Montage,
@@ -164,7 +161,7 @@ impl Animator3D {
     }
 
     /// Relink the section graph so that when `from` finishes, `to` plays next.
-    pub fn montage_set_next_section(
+    pub(crate) fn montage_set_next_section(
         &mut self,
         handle: PlaybackHandle,
         montage: &Montage,
@@ -179,7 +176,7 @@ impl Animator3D {
     }
 
     /// The asset of a playback that still holds its slot.
-    pub fn active_montage_id(&self, handle: PlaybackHandle) -> Option<AssetId> {
+    pub(crate) fn active_montage_id(&self, handle: PlaybackHandle) -> Option<AssetId> {
         self.montage_instances
             .values()
             .find(|instance| instance.handle == handle)
@@ -192,8 +189,7 @@ impl Animator3D {
     }
 
     /// Montages fading out, oldest first.
-    #[doc(hidden)]
-    pub fn outgoing_montages(&self) -> &[OutgoingMontage] {
+    pub(crate) fn outgoing_montages(&self) -> &[OutgoingMontage] {
         &self.outgoing_montages
     }
 

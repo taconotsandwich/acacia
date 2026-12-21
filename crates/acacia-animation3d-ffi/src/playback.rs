@@ -1,4 +1,5 @@
 use acacia_animation3d::components::Animator3D;
+use acacia_animation3d::engine;
 use acacia_core::__private::playback::handle_from_raw;
 use acacia_core::Entity;
 use acacia_core::playback::{PlaybackOwner, PlaybackStop};
@@ -102,7 +103,7 @@ fn set_owned(entity: FfiEntity, owner: u64, name: &str, value: Value) -> StatusC
         return StatusCode::Ok;
     }
     with_animator_mut!(entity, |animator| {
-        if animator.set_owned_parameter(owner, name, value) {
+        if engine::animator_set_owned_parameter(animator, owner, name, value) {
             StatusCode::Ok
         } else {
             set_last_error("unknown parameter, wrong kind, non-finite value or too many overrides");

@@ -7,13 +7,14 @@ use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
 
 use std::cell::RefCell;
 
-use acacia_animation2d::{AnimationPlugin2D, PlaybackDirection, SpriteAnimationClip};
-use acacia_animation3d::clip::{AnimationClip, LoopMode};
-use acacia_animation3d::components::{Animator3D, PoseOutput, SkeletonRef};
+use acacia_animation2d::{AnimationPlugin2D, PlaybackDirection, SpriteAnimationClip, engine as anim2d_engine};
+use acacia_animation3d::clip::LoopMode;
+use acacia_animation3d::components::{PoseOutput, SkeletonRef};
+use acacia_animation3d::engine as anim3d_engine;
 use acacia_animation3d::graph::node::AnimationGraph;
-use acacia_animation3d::montage::{BlendParams, Montage, MontageSection};
+use acacia_animation3d::montage::BlendParams;
 use acacia_animation3d::skinning::SkinningData;
-use acacia_animation3d::{AnimationRuntimePlugin, AnimationTag, BoneTransform, ParameterLayout, Skeleton, TagPayload};
+use acacia_animation3d::{AnimationRuntimePlugin, BoneTransform, ParameterLayout, TagPayload};
 use acacia_app::{App, MinimalPlugins, Time};
 use acacia_binary::typed_payload;
 use acacia_core::AssetState;
@@ -27,7 +28,9 @@ use acacia_loader::{AssetServer, Handle, TomlCatalog};
 use acacia_render2d::sprite_asset::Sprite;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::world_ptr::{InstalledWorld, with_world_mut};
-use acacia_scripting_core::script_commands::{enter_deferred, exit_deferred};
+use acacia_scripting_core::script_commands::{
+    begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands,
+};
 use acacia_scripting_core::{FfiEntity, report};
 use glam::{Mat4, Quat, Vec3};
 use serde::Serialize;
@@ -71,12 +74,12 @@ impl AssetLoader for FixtureClipLoader {
         let field = |range: std::ops::Range<usize>| -> [u8; 4] { bytes[range].try_into().expect("four bytes") };
         let frames = u32::from_le_bytes(field(0..4));
         let seconds = f32::from_le_bytes(field(4..8));
-        Ok(SpriteAnimationClip {
-            frames: (0..frames).map(|_| Handle::<Sprite>::new(AssetId::new())).collect(),
-            frame_offsets: (0..=frames).map(|index| index as f32 * seconds).collect(),
-            repeat_count: 1,
-            direction: PlaybackDirection::Forward,
-        })
+        Ok(anim2d_engine::clip_new(
+            (0..frames).map(|_| Handle::<Sprite>::new(AssetId::new())).collect(),
+            (0..=frames).map(|index| index as f32 * seconds).collect(),
+            1,
+            PlaybackDirection::Forward,
+        ))
     }
 
     fn extensions(&self) -> &[&str] {
@@ -157,6 +160,7 @@ pub extern "C" fn acacia_test_animation_step(handle: u64, seconds: f32) -> bool 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_animation_begin_script() {
     acacia_ffi_abi::guard(|| {
+        begin_script_overlay();
         enter_deferred();
     })
 }
@@ -167,7 +171,11 @@ pub extern "C" fn acacia_test_animation_begin_script() {
 pub extern "C" fn acacia_test_animation_end_script() {
     acacia_ffi_abi::guard(|| {
         exit_deferred();
-        with_world_mut(flush_domain_commands);
+        end_script_overlay();
+        with_world_mut(|world| {
+            flush_core_commands(world);
+            flush_domain_commands(world);
+        });
     })
 }
 
@@ -279,14 +287,14 @@ pub unsafe extern "C" fn acacia_test_animation_load_pose_clip(
                 return false;
             }
         };
-        let mut clip = AnimationClip::new(AssetId::NIL, seconds, 30.0);
-        clip.loop_mode = LoopMode::Once;
-        clip.tags.push(AnimationTag {
-            name: tag.to_string(),
-            start_time: 0.0,
-            end_time: seconds,
-            payload: TagPayload::None,
-        });
+        let mut clip = anim3d_engine::clip_new(AssetId::NIL, seconds, 30.0);
+        *anim3d_engine::clip_loop_mode_mut(&mut clip) = LoopMode::Once;
+        anim3d_engine::clip_tags_mut(&mut clip).push(anim3d_engine::animation_tag_new(
+            tag.to_string(),
+            0.0,
+            seconds,
+            TagPayload::None,
+        ));
         load_payload(&clip, out_id)
     })
 }
@@ -321,24 +329,24 @@ pub unsafe extern "C" fn acacia_test_animation_load_montage(
             duration,
             curve: Ease::Linear,
         };
-        let montage = Montage {
-            slot: slot.to_string(),
-            sections: vec![MontageSection {
-                name: "Main".to_string(),
-                clip: clip.into(),
-                clip_start: 0.0,
-                clip_end: seconds,
-                next_section: None,
-                speed: 1.0,
-                tags: Vec::new(),
-            }],
-            duration: seconds,
-            blend_in: blend(0.0),
-            blend_out: blend(0.0),
-            blend_out_trigger: 0.0,
-            root_motion: false,
-            interruption: Default::default(),
-        };
+        let montage = anim3d_engine::montage_new(
+            slot.to_string(),
+            vec![anim3d_engine::montage_section_new(
+                "Main".to_string(),
+                clip.into(),
+                0.0,
+                seconds,
+                None,
+                1.0,
+                Vec::new(),
+            )],
+            seconds,
+            blend(0.0),
+            blend(0.0),
+            0.0,
+            false,
+            Default::default(),
+        );
         load_payload(&montage, out_id)
     })
 }
@@ -380,7 +388,7 @@ pub extern "C" fn acacia_test_animator3d_attach(entity: FfiEntity, graph_id: IdI
         };
         let skeleton = Handle::new(AssetId::new());
         skeleton.set_loading();
-        skeleton.set_loaded(Skeleton::new(
+        skeleton.set_loaded(anim3d_engine::skeleton_new(
             vec!["Root".to_string(), "Tip".to_string()],
             vec![-1, 0],
             vec![bone; 2],
@@ -389,7 +397,10 @@ pub extern "C" fn acacia_test_animator3d_attach(entity: FfiEntity, graph_id: IdI
         with_world_mut(|world| {
             let entity = entity.into();
             world.add_component(entity, SkeletonRef { skeleton });
-            world.add_component(entity, Animator3D::new(graph_id, 0, &ParameterLayout::default()));
+            world.add_component(
+                entity,
+                anim3d_engine::animator_new(graph_id, 0, &ParameterLayout::default()),
+            );
             world.add_component(entity, PoseOutput::new(2));
             world.add_component(entity, SkinningData { matrices: Vec::new() });
         })

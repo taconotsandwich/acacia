@@ -25,7 +25,7 @@ Package: `acacia-networking`. Zone: runtime.
 | `src/core/net.rs`, `src/core/net/` | `NetSession`, `ConnectionId`, `NetEvent`, `SessionRole`, `SessionState`, `SessionGeneration` |
 | `src/core/plugin.rs` | `NetPlugin`: per-type senders and inboxes; installs `net_drain` and `net_flush` |
 | `src/core/runtime.rs`, `src/core/runtime/` | The network driver and its bounded command, inbox and event queues |
-| `src/core/transport/` | `TransportConfig`: QUIC (quinn, rustls), WebSocket, listeners, loopback, faulty loopback |
+| `src/core/transport/` | `TransportConfig`, `NetworkListener`, `ServerListeners`, `WebSocketServerSecurity`, QUIC, WebSocket, loopback |
 | `codec`, `message`, `channel`, `sender` | `FrameHeader`, `ReplicationCodecError`, and postcard payloads; `MessageTypeId`, `NetMessage`, `NetInbox`; `ChannelKind`; `Sender` |
 | `src/core/auth.rs`, `join_ticket` | `AuthHandler`, `NetworkCredentials`; ACJT tickets (HMAC-SHA256, replay cache) |
 | `authority` | `NetworkOwner`, `NetworkAuthorityScope`, `NetworkValidator`, `AuthorityPlugin` (`net_validate`) |
@@ -39,7 +39,7 @@ Package: `acacia-networking`. Zone: runtime.
 | `rpc` | `RpcPlugin`, `RpcTarget`, `send_rpc`, owner checks, script RPCs |
 | `ffi` | The C ABI: session, messaging, ECS-IR bridge, interest, authority, clock, a standalone host |
 | `inspection`, `plugins` | The `acacia.net` inspection provider, which `NetPlugin` registers; `AllPlugins` |
-| `src/script.rs` | Explicit opt-in script API re-exports |
+| `src/engine.rs`, `src/__private.rs`, `src/script.rs` | Cross-crate engine plumbing (`NetMessageEngine`, `ReplicatedEngine`, raw/status helpers), derive expansion targets, and closed script API |
 
 ## Key types
 
@@ -48,10 +48,9 @@ Package: `acacia-networking`. Zone: runtime.
   `SessionGeneration` (private counter, read via `value`).
 - `NetPlugin`: the builder. `transport`, `auth`, `same_thread`, and
   `send`, `recv` or `bidir` per message type.
-- `NetMessage`, `MessageTypeId`: a NetWire payload and its id (private field),
-  xxh64 of the module path and name (`from_path`) or of a C# type name
-  (`from_type_name`), with `from_raw_unchecked` for wire and FFI ids and
-  `value` to read the hash.
+- `NetMessage`, `MessageTypeId`: a NetWire payload sealed by `engine::NetMessageEngine`
+  and its id (private field), xxh64 of module path and name (`from_path`)
+  or C# type name (`from_type_name`), with `from_raw_unchecked` and `value`.
 - `NetInbox<T>` and `Sender<T>`: the per-type receive resource and the
   cloneable send handle, which encodes on the engine thread.
 - `ChannelKind`: `ReliableOrdered`, `ReliableUnordered`, `Unreliable`.

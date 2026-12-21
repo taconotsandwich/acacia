@@ -157,7 +157,11 @@ fn preview(
                     message: error.to_string(),
                 });
             }
-            (loaded.skeleton.rest_pose.clone(), Vec::new(), Vec::new())
+            (
+                acacia_animation3d::engine::skeleton_rest_pose(&loaded.skeleton).to_vec(),
+                Vec::new(),
+                Vec::new(),
+            )
         }
     };
     match pose_frame(&loaded.skeleton, &pose) {

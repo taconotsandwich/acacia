@@ -1,5 +1,5 @@
 use super::*;
-use acacia_animation3d::{ParameterLayout, Skeleton};
+use acacia_animation3d::{ParameterLayout, engine};
 use acacia_core::AssetId;
 #[cfg(feature = "physics3d")]
 use acacia_core::BodyType;
@@ -9,7 +9,9 @@ use acacia_physics3d::Rigidbody3D;
 use acacia_scripting_core::FfiQuat;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 #[cfg(feature = "physics3d")]
-use acacia_scripting_core::script_commands::{enter_deferred, exit_deferred};
+use acacia_scripting_core::script_commands::{
+    begin_script_overlay, clear_commands, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands,
+};
 use glam::Mat4;
 #[cfg(feature = "physics3d")]
 use glam::Vec3;
@@ -20,6 +22,8 @@ struct ContextGuard;
 impl Drop for ContextGuard {
     fn drop(&mut self) {
         exit_deferred();
+        end_script_overlay();
+        clear_commands();
         acacia_scripting_ffi::domain_commands::clear_domain_commands();
     }
 }
@@ -28,12 +32,12 @@ impl Drop for ContextGuard {
 fn scene() -> (World, Entity, Entity, FfiRagdollBoneBinding) {
     let mut world = World::new();
     let entity = world.spawn();
-    let mut animator = Animator3D::new(AssetId::NIL, 0, &ParameterLayout::default());
-    animator.update_mode = AnimationUpdateMode::Fixed;
+    let mut animator = engine::animator_new(AssetId::NIL, 0, &ParameterLayout::default());
+    animator.set_update_mode(AnimationUpdateMode::Fixed);
     world.insert(entity, animator);
     let skeleton = Handle::new(AssetId::new());
     skeleton.set_loading();
-    assert!(skeleton.set_loaded(Skeleton::new(
+    assert!(skeleton.set_loaded(engine::skeleton_new(
         vec!["root".into()],
         vec![-1],
         vec![BoneTransform::IDENTITY],
@@ -98,13 +102,17 @@ fn configure_then_enter_in_one_deferred_buffer_copies_bindings_and_keeps_order()
     crate::register();
     let _guard = ContextGuard;
     let (mut world, entity, body, mut binding) = scene();
-    world.get_component_mut::<Animator3D>(entity).unwrap().update_mode = AnimationUpdateMode::Frame;
+    world
+        .get_component_mut::<Animator3D>(entity)
+        .unwrap()
+        .set_update_mode(AnimationUpdateMode::Frame);
     // SAFETY: `binding` is a live local.
     enter_world(&mut world, |_| unsafe {
         assert_eq!(
             acacia_animator3d_configure_ragdoll(entity.into(), 0, &binding, 1),
             StatusCode::InvalidArgument
         );
+        begin_script_overlay();
         enter_deferred();
         assert_eq!(
             super::super::acacia_animator3d_set_update_mode(entity.into(), 1),
@@ -123,8 +131,10 @@ fn configure_then_enter_in_one_deferred_buffer_copies_bindings_and_keeps_order()
     binding.physics_weight = 0.0;
     assert!(world.get::<RagdollMapping>(entity).is_none());
     let commands = acacia_scripting_ffi::domain_commands::take_domain_commands();
-    assert_eq!(commands.len(), 3);
+    assert_eq!(commands.len(), 2);
     exit_deferred();
+    end_script_overlay();
+    flush_core_commands(&mut world);
     acacia_scripting_ffi::domain_commands::apply_domain_commands(&mut world, commands);
     assert_eq!(world.get::<RagdollMapping>(entity).unwrap().bones[0].body, body);
     assert_eq!(
@@ -224,13 +234,13 @@ fn dead_entity_and_mapping_root_and_weight_rules_are_enforced_through_ffi() {
     world.despawn(dead);
 
     let entity = world.spawn();
-    let mut animator = Animator3D::new(AssetId::NIL, 0, &ParameterLayout::default());
-    animator.update_mode = AnimationUpdateMode::Fixed;
+    let mut animator = engine::animator_new(AssetId::NIL, 0, &ParameterLayout::default());
+    animator.set_update_mode(AnimationUpdateMode::Fixed);
     world.insert(entity, animator);
 
     let skeleton = Handle::new(AssetId::new());
     skeleton.set_loading();
-    assert!(skeleton.set_loaded(Skeleton::new(
+    assert!(skeleton.set_loaded(engine::skeleton_new(
         vec!["root".into(), "child".into()],
         vec![-1, 0],
         vec![BoneTransform::IDENTITY, BoneTransform::IDENTITY],

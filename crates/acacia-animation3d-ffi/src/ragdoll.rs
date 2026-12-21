@@ -20,7 +20,7 @@ fn controller(world: &World, entity: Entity, require_fixed: bool) -> Result<(), 
     let animator = world
         .get_component::<Animator3D>(entity)
         .ok_or_else(|| error(StatusCode::ComponentNotFound, "entity has no Animator3D"))?;
-    if require_fixed && animator.update_mode != AnimationUpdateMode::Fixed {
+    if require_fixed && animator.update_mode() != AnimationUpdateMode::Fixed {
         return Err(error(
             StatusCode::InvalidArgument,
             "ragdoll requires Animator3D.UpdateMode = Fixed",

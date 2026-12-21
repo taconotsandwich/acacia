@@ -15,23 +15,16 @@ const FORMAT_VERSION: u32 = 0;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MotionDatabase {
     format_version: u32,
-    #[doc(hidden)]
-    pub schema: MotionFeatureSchema,
-    #[doc(hidden)]
-    pub clips: Vec<AnimationClipSource>,
+    pub(crate) schema: MotionFeatureSchema,
+    pub(crate) clips: Vec<AnimationClipSource>,
     /// Normalized frame features, `frame_count * schema.dimension()` values, frame after frame.
-    #[doc(hidden)]
-    pub features: Vec<f32>,
+    pub(crate) features: Vec<f32>,
     pub(crate) clip_indices: Vec<u16>,
-    #[doc(hidden)]
-    pub clip_times: Vec<f32>,
-    #[doc(hidden)]
-    pub tags: Vec<TagMask>,
+    pub(crate) clip_times: Vec<f32>,
+    pub(crate) tags: Vec<TagMask>,
     pub(crate) tag_names: Vec<String>,
-    #[doc(hidden)]
-    pub sample_rate: f32,
-    #[doc(hidden)]
-    pub frame_count: u32,
+    pub(crate) sample_rate: f32,
+    pub(crate) frame_count: u32,
 }
 
 impl acacia_core::Resource for MotionDatabase {}
@@ -65,8 +58,7 @@ impl AssetLoader for MotionDatabaseLoader {
 }
 
 impl MotionDatabase {
-    #[doc(hidden)]
-    pub fn new(schema: MotionFeatureSchema, sample_rate: f32) -> Self {
+    pub(crate) fn new(schema: MotionFeatureSchema, sample_rate: f32) -> Self {
         Self {
             format_version: FORMAT_VERSION,
             schema,
@@ -82,8 +74,7 @@ impl MotionDatabase {
     }
 
     /// The encoded features of one frame.
-    #[doc(hidden)]
-    pub fn frame(&self, index: usize) -> Option<&[f32]> {
+    pub(crate) fn frame(&self, index: usize) -> Option<&[f32]> {
         let dimension = self.schema.dimension();
         let start = index.checked_mul(dimension)?;
         self.features.get(start..start.checked_add(dimension)?)

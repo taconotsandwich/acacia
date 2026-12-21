@@ -1,34 +1,4 @@
 //! Per-entity network visibility policy.
-//!
-//! `NetworkVisibility` is attached (via the rules table or per-entity override)
-//! to declare *which clients should receive updates* for a given entity.
-//!
-//! # Spatial distance-based visibility
-//!
-//! When `NetworkVisibility::Spatial` is used, the interest tracker checks the
-//! entity's position against each client's view origin (via the spatial grid)
-//! and applies the configured `interest_radius`.
-//!
-//! # Custom predicates
-//!
-//! The `Custom(Arc<dyn Fn(...)>)` variant lets game code install arbitrary
-//! logic (e.g., "behind wall", "same team", "owns this entity"). The closure
-//! receives a read-only `&World` reference plus the entity and connection IDs.
-//!
-//! ## Contract with the replication module
-//!
-//! The interest tracker determines *membership* (is entity E in client C's
-//! set?). The replication module owns *what data* to send on membership
-//! transitions. The contract is:
-//!
-//! 1. Tracker detects entry  → enqueues `SpawnMessage { entity }`.
-//! 2. Tracker detects exit   → enqueues `DespawnMessage { entity }`.
-//! 3. Replication reads the queues and attaches the per-entity replicated
-//!    state payload to each `SpawnMessage`.
-//!
-//! In W4, `SpawnMessage` carries an empty `payload` field. The replication
-//! module will replace it with serialized component state once
-//! `ReplicatedState::dump(entity, world) -> Vec<u8>` is stabilised.
 
 use std::sync::Arc;
 
@@ -43,44 +13,40 @@ pub type VisibilityPredicate = Arc<dyn Fn(&World, Entity, ConnectionId) -> bool 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct TeamId(pub u32);
 
-/// Per-entity network visibility policy.
-///
-/// Entities carry at most one `NetworkVisibility` value (stored in the
-/// [`InterestRules`] table, or directly via
-/// [`InterestRules::set_entity_override`]). The absence of a rule implies
-/// `NetworkVisibility::Spatial`.
-///
-/// The `Custom` variant holds an `Arc<dyn Fn>` so it is cheap to clone into
-/// the rules table and share across threads.
+/// Script-facing per-entity network visibility policy.
+#[repr(u8)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum NetworkVisibility {
     /// Spatial distance: entity is relevant when it falls within the client's
-    /// `interest_radius` (see [`InterestConfig`]).
-    Spatial,
-
+    /// `interest_radius`.
+    Spatial = 0,
     /// Always replicated to every client, regardless of distance.
-    Always,
-
+    Always = 1,
     /// Only the owning connection receives this entity.
-    ///
-    /// The owner is identified by `ConnectionId`. Game code must also register
-    /// the owner mapping in [`InterestRules::set_owner`].
+    OwnerOnly = 2,
+}
+
+/// Engine-level per-entity network visibility policy including team and custom
+/// world-predicate rules.
+pub enum InterestVisibility {
+    Spatial,
+    Always,
     OwnerOnly,
-
-    /// Only connections that are members of `team` receive this entity.
     TeamOnly(TeamId),
-
-    /// Arbitrary predicate. Returns `true` when entity `e` should be in
-    /// connection `c`'s relevancy set.
-    ///
-    /// The closure receives a shared read-only `&World` reference; it must not
-    /// modify world state and must be `Send + Sync` (may be called from a
-    /// LateUpdate system).
-    ///
-    /// `Arc<dyn Fn>` is non-negotiable.
     Custom(VisibilityPredicate),
 }
 
-impl Clone for NetworkVisibility {
+impl From<NetworkVisibility> for InterestVisibility {
+    fn from(value: NetworkVisibility) -> Self {
+        match value {
+            NetworkVisibility::Spatial => Self::Spatial,
+            NetworkVisibility::Always => Self::Always,
+            NetworkVisibility::OwnerOnly => Self::OwnerOnly,
+        }
+    }
+}
+
+impl Clone for InterestVisibility {
     fn clone(&self) -> Self {
         match self {
             Self::Spatial => Self::Spatial,
@@ -92,14 +58,14 @@ impl Clone for NetworkVisibility {
     }
 }
 
-impl std::fmt::Debug for NetworkVisibility {
+impl std::fmt::Debug for InterestVisibility {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Spatial => write!(f, "NetworkVisibility::Spatial"),
-            Self::Always => write!(f, "NetworkVisibility::Always"),
-            Self::OwnerOnly => write!(f, "NetworkVisibility::OwnerOnly"),
-            Self::TeamOnly(t) => write!(f, "NetworkVisibility::TeamOnly({:?})", t),
-            Self::Custom(_) => write!(f, "NetworkVisibility::Custom(<fn>)"),
+            Self::Spatial => write!(f, "InterestVisibility::Spatial"),
+            Self::Always => write!(f, "InterestVisibility::Always"),
+            Self::OwnerOnly => write!(f, "InterestVisibility::OwnerOnly"),
+            Self::TeamOnly(t) => write!(f, "InterestVisibility::TeamOnly({:?})", t),
+            Self::Custom(_) => write!(f, "InterestVisibility::Custom(<fn>)"),
         }
     }
 }

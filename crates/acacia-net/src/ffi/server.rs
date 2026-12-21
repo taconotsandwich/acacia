@@ -1,7 +1,7 @@
 use crate::TransportConfig;
 use crate::core::transport::listeners::{MAX_SERVER_LISTENERS, NetworkListener, ServerListeners};
 #[cfg(feature = "websocket")]
-use crate::core::transport::websocket::WebSocketServerConfig;
+use crate::core::transport::websocket::WebSocketServerSecurity;
 
 use acacia_ffi_abi::{self as abi, ArgError, Out};
 
@@ -73,12 +73,7 @@ pub unsafe extern "C" fn acacia_net_server_start(
                 Ok(listeners) => listeners,
                 Err(code) => return code,
             };
-            let address = match &listeners[0] {
-                #[cfg(feature = "quic")]
-                NetworkListener::Quic { address, .. } => *address,
-                #[cfg(feature = "websocket")]
-                NetworkListener::WebSocket { address, .. } => *address,
-            };
+            let address = listeners[0].address();
             start_authority(
                 address,
                 host != 0,
@@ -86,8 +81,8 @@ pub unsafe extern "C" fn acacia_net_server_start(
                 validator_context,
                 out_validator_lease,
                 |authenticator| {
-                    TransportConfig::Listeners(
-                        ServerListeners::new(listeners, authenticator).expect("listener count validated"),
+                    TransportConfig::listeners(
+                        ServerListeners::with_auth(listeners, authenticator).expect("listener count validated"),
                     )
                 },
             )
@@ -121,24 +116,24 @@ unsafe fn parse_listener(options: &FfiServerListener) -> Result<NetworkListener,
                 unsafe { (certificates(options)?, bytes(&options.private_key, 64 * 1024)?) };
             let identity = crate::NetworkServerIdentity::from_der(certificates, private_key)
                 .map_err(|error| status_invalid(&error.to_string()))?;
-            Ok(NetworkListener::Quic { address, identity })
+            Ok(NetworkListener::quic(address, identity))
         }
         #[cfg(feature = "websocket")]
         2 => {
             // SAFETY: `options.path` is one of the nested slices this function's contract
             // makes point to its positive length of initialized, unmutated bytes, as `text` asks.
             let path = unsafe { text(&options.path, 2048) }?;
-            let config = match options.security {
-                0 => WebSocketServerConfig::local_development(path),
+            let security = match options.security {
+                0 => Ok(WebSocketServerSecurity::local_development()),
                 1 => {
                     // SAFETY: the certificate array, each certificate slice and `private_key`
                     // are nested in `options`, so this function's contract gives them the
                     // readable, unmutated memory that `certificates` and `bytes` ask for.
                     let (certificates, private_key) =
                         unsafe { (certificates(options)?, bytes(&options.private_key, 64 * 1024)?) };
-                    WebSocketServerConfig::tls(path, certificates, private_key)
+                    WebSocketServerSecurity::tls(certificates, private_key)
                 }
-                2 => WebSocketServerConfig::behind_tls_proxy(path),
+                2 => Ok(WebSocketServerSecurity::behind_tls_proxy()),
                 _ => return Err(status_invalid("invalid WebSocket security mode")),
             }
             .map_err(|error| status_invalid(&error.to_string()))?;
@@ -153,10 +148,9 @@ unsafe fn parse_listener(options: &FfiServerListener) -> Result<NetworkListener,
                 // contract makes point to its positive length of readable, unmutated bytes.
                 .map(|origin| unsafe { text(origin, 2048) })
                 .collect::<Result<Vec<_>, _>>()?;
-            let config = config
-                .with_allowed_origins(origins)
-                .map_err(|error| status_invalid(&error.to_string()))?;
-            Ok(NetworkListener::WebSocket { address, config })
+            NetworkListener::websocket(address, path, security)
+                .and_then(|listener| listener.with_allowed_origins(origins))
+                .map_err(|error| status_invalid(&error.to_string()))
         }
         _ => Err(status_invalid("unsupported server transport")),
     }

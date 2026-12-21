@@ -1,4 +1,5 @@
 use super::*;
+use acacia_net::engine::NetMessageEngine;
 
 #[test]
 fn drain_events_observes_connected_through_engine_queue() {

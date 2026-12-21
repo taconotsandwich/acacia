@@ -1,10 +1,14 @@
 use acacia_animation3d::components::Animator3D;
+use acacia_animation3d::engine;
 use acacia_animation3d::graph::descriptor::AnimationParameterKind;
 use acacia_ffi_abi::{ArgError, In, Out, required, utf8};
 use acacia_loader::AssetServer;
+use acacia_scripting_core::checked_write::{read_component, write_component};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::{read_world, write_world as with_world_mut};
+use acacia_scripting_core::ffi::access::read_world;
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode, report};
+
+use crate::{ANIMATOR3D_OVERLAY, MISSING_ANIMATOR3D};
 
 // ===========================================================================
 // Parameter setters
@@ -29,27 +33,13 @@ pub unsafe extern "C" fn acacia_animator3d_set_float(
             Ok(name) => name,
             Err(err) => return report("name_ptr", err),
         };
-
-        if acacia_scripting_core::script_commands::is_deferred() {
-            acacia_scripting_ffi::domain_commands::push_domain_command(
-                crate::commands::AnimationCommand::SetAnimator3DFloat {
-                    entity: acacia_core::Entity::from(entity),
-                    name: name.to_string(),
-                    value,
-                },
-            );
-            return StatusCode::Ok;
-        }
-
-        with_animator_mut!(entity, |animator| {
-            let layout = animator.parameter_layout.clone();
-            if animator.set_float(&layout, name, value) {
-                StatusCode::Ok
-            } else {
-                set_last_error("unknown float parameter");
-                StatusCode::InvalidArgument
-            }
-        })
+        write_component::<Animator3D, (String, f32), &'static str>(
+            acacia_core::Entity::from(entity),
+            ANIMATOR3D_OVERLAY,
+            MISSING_ANIMATOR3D,
+            |animator| engine::check_set_float(animator, name, value),
+            engine::apply_set_float,
+        )
     })
 }
 
@@ -72,27 +62,14 @@ pub unsafe extern "C" fn acacia_animator3d_set_bool(
             Ok(name) => name,
             Err(err) => return report("name_ptr", err),
         };
-
-        if acacia_scripting_core::script_commands::is_deferred() {
-            acacia_scripting_ffi::domain_commands::push_domain_command(
-                crate::commands::AnimationCommand::SetAnimator3DBool {
-                    entity: acacia_core::Entity::from(entity),
-                    name: name.to_string(),
-                    value: value != 0,
-                },
-            );
-            return StatusCode::Ok;
-        }
-
-        with_animator_mut!(entity, |animator| {
-            let layout = animator.parameter_layout.clone();
-            if animator.set_bool(&layout, name, value != 0) {
-                StatusCode::Ok
-            } else {
-                set_last_error("unknown bool parameter");
-                StatusCode::InvalidArgument
-            }
-        })
+        let value = value != 0;
+        write_component::<Animator3D, (String, bool), &'static str>(
+            acacia_core::Entity::from(entity),
+            ANIMATOR3D_OVERLAY,
+            MISSING_ANIMATOR3D,
+            |animator| engine::check_set_bool(animator, name, value),
+            engine::apply_set_bool,
+        )
     })
 }
 
@@ -115,27 +92,13 @@ pub unsafe extern "C" fn acacia_animator3d_set_int(
             Ok(name) => name,
             Err(err) => return report("name_ptr", err),
         };
-
-        if acacia_scripting_core::script_commands::is_deferred() {
-            acacia_scripting_ffi::domain_commands::push_domain_command(
-                crate::commands::AnimationCommand::SetAnimator3DInt {
-                    entity: acacia_core::Entity::from(entity),
-                    name: name.to_string(),
-                    value,
-                },
-            );
-            return StatusCode::Ok;
-        }
-
-        with_animator_mut!(entity, |animator| {
-            let layout = animator.parameter_layout.clone();
-            if animator.set_int(&layout, name, value) {
-                StatusCode::Ok
-            } else {
-                set_last_error("unknown int parameter");
-                StatusCode::InvalidArgument
-            }
-        })
+        write_component::<Animator3D, (String, i32), &'static str>(
+            acacia_core::Entity::from(entity),
+            ANIMATOR3D_OVERLAY,
+            MISSING_ANIMATOR3D,
+            |animator| engine::check_set_int(animator, name, value),
+            engine::apply_set_int,
+        )
     })
 }
 
@@ -157,26 +120,13 @@ pub unsafe extern "C" fn acacia_animator3d_set_trigger(
             Ok(name) => name,
             Err(err) => return report("name_ptr", err),
         };
-
-        if acacia_scripting_core::script_commands::is_deferred() {
-            acacia_scripting_ffi::domain_commands::push_domain_command(
-                crate::commands::AnimationCommand::SetAnimator3DTrigger {
-                    entity: acacia_core::Entity::from(entity),
-                    name: name.to_string(),
-                },
-            );
-            return StatusCode::Ok;
-        }
-
-        with_animator_mut!(entity, |animator| {
-            let layout = animator.parameter_layout.clone();
-            if animator.set_trigger(&layout, name) {
-                StatusCode::Ok
-            } else {
-                set_last_error("unknown trigger parameter");
-                StatusCode::InvalidArgument
-            }
-        })
+        write_component::<Animator3D, String, &'static str>(
+            acacia_core::Entity::from(entity),
+            ANIMATOR3D_OVERLAY,
+            MISSING_ANIMATOR3D,
+            |animator| engine::check_set_trigger(animator, name),
+            engine::apply_set_trigger,
+        )
     })
 }
 
@@ -204,27 +154,13 @@ pub unsafe extern "C" fn acacia_animator3d_set_vec3(
             Err(err) => return report("value", err),
         };
         let vec3 = glam::Vec3::new(value.x, value.y, value.z);
-
-        if acacia_scripting_core::script_commands::is_deferred() {
-            acacia_scripting_ffi::domain_commands::push_domain_command(
-                crate::commands::AnimationCommand::SetAnimator3DVec3 {
-                    entity: acacia_core::Entity::from(entity),
-                    name: name.to_string(),
-                    value: [vec3.x, vec3.y, vec3.z],
-                },
-            );
-            return StatusCode::Ok;
-        }
-
-        with_animator_mut!(entity, |animator| {
-            let layout = animator.parameter_layout.clone();
-            if animator.parameters.set_vec3(&layout, name, vec3) {
-                StatusCode::Ok
-            } else {
-                set_last_error("unknown vec3 parameter");
-                StatusCode::InvalidArgument
-            }
-        })
+        write_component::<Animator3D, (String, glam::Vec3), &'static str>(
+            acacia_core::Entity::from(entity),
+            ANIMATOR3D_OVERLAY,
+            MISSING_ANIMATOR3D,
+            |animator| engine::check_set_vec3(animator, name, vec3),
+            engine::apply_set_vec3,
+        )
     })
 }
 
@@ -255,21 +191,29 @@ pub unsafe extern "C" fn acacia_animator3d_get_float(
             return report("out", ArgError::Null { len: None });
         }
 
-        with_animator!(entity, |animator| {
-            if let Some(idx) = animator.parameter_layout.float_index(name) {
-                out.write(animator.parameters.float(idx));
-                StatusCode::Ok
-            } else {
-                set_last_error("unknown float parameter");
-                StatusCode::InvalidArgument
+        match read_component::<Animator3D>(
+            acacia_core::Entity::from(entity),
+            ANIMATOR3D_OVERLAY,
+            MISSING_ANIMATOR3D,
+        ) {
+            Ok(animator) => {
+                if let Some(idx) =
+                    engine::parameter_layout_float_index(engine::animator_parameter_layout(&animator), name)
+                {
+                    out.write(engine::animator_parameters(&animator).float(idx));
+                    StatusCode::Ok
+                } else {
+                    set_last_error("unknown float parameter");
+                    StatusCode::InvalidArgument
+                }
             }
-        })
+            Err(status) => status,
+        }
     })
 }
 
 /// Read how the animator's graph declares a parameter, writing the kind as
-/// `Float` 0, `Bool` 1, `Int` 2, `Trigger` 3 or `Vec3` 4. Writes under deferred
-/// commands queue without validation, so this is what can check one up front.
+/// `Float` 0, `Bool` 1, `Int` 2, `Trigger` 3 or `Vec3` 4.
 /// Reports `NotReady` while the graph can still arrive and `InvalidArgument`
 /// once it has none of that name.
 ///
@@ -304,7 +248,7 @@ pub unsafe extern "C" fn acacia_animator3d_parameter_kind(
                 set_last_error("entity has no Animator3D");
                 return StatusCode::ComponentNotFound;
             };
-            if let Some(kind) = animator.parameter_layout.kind_of(name) {
+            if let Some(kind) = engine::parameter_layout_kind_of(engine::animator_parameter_layout(&animator), name) {
                 out.write(match kind {
                     AnimationParameterKind::Float => 0,
                     AnimationParameterKind::Bool => 1,
@@ -315,7 +259,7 @@ pub unsafe extern "C" fn acacia_animator3d_parameter_kind(
                 return StatusCode::Ok;
             }
             let server = world.get_resource::<AssetServer>();
-            if server.is_some_and(|server| animator.is_graph_pending(&server)) {
+            if server.is_some_and(|server| engine::animator_is_graph_pending(&animator, &server)) {
                 return StatusCode::NotReady;
             }
             set_last_error("unknown parameter");
@@ -352,15 +296,24 @@ pub unsafe extern "C" fn acacia_animator3d_get_bool(
             return report("out", ArgError::Null { len: None });
         }
 
-        with_animator!(entity, |animator| {
-            if let Some(idx) = animator.parameter_layout.bool_index(name) {
-                out.write(animator.parameters.bool_val(idx) as u8);
-                StatusCode::Ok
-            } else {
-                set_last_error("unknown bool parameter");
-                StatusCode::InvalidArgument
+        match read_component::<Animator3D>(
+            acacia_core::Entity::from(entity),
+            ANIMATOR3D_OVERLAY,
+            MISSING_ANIMATOR3D,
+        ) {
+            Ok(animator) => {
+                if let Some(idx) =
+                    engine::parameter_layout_bool_index(engine::animator_parameter_layout(&animator), name)
+                {
+                    out.write(engine::animator_parameters(&animator).bool_val(idx) as u8);
+                    StatusCode::Ok
+                } else {
+                    set_last_error("unknown bool parameter");
+                    StatusCode::InvalidArgument
+                }
             }
-        })
+            Err(status) => status,
+        }
     })
 }
 
@@ -387,15 +340,24 @@ pub unsafe extern "C" fn acacia_animator3d_get_int(
             return report("out", ArgError::Null { len: None });
         }
 
-        with_animator!(entity, |animator| {
-            if let Some(idx) = animator.parameter_layout.int_index(name) {
-                out.write(animator.parameters.int(idx));
-                StatusCode::Ok
-            } else {
-                set_last_error("unknown int parameter");
-                StatusCode::InvalidArgument
+        match read_component::<Animator3D>(
+            acacia_core::Entity::from(entity),
+            ANIMATOR3D_OVERLAY,
+            MISSING_ANIMATOR3D,
+        ) {
+            Ok(animator) => {
+                if let Some(idx) =
+                    engine::parameter_layout_int_index(engine::animator_parameter_layout(&animator), name)
+                {
+                    out.write(engine::animator_parameters(&animator).int(idx));
+                    StatusCode::Ok
+                } else {
+                    set_last_error("unknown int parameter");
+                    StatusCode::InvalidArgument
+                }
             }
-        })
+            Err(status) => status,
+        }
     })
 }
 
@@ -422,15 +384,24 @@ pub unsafe extern "C" fn acacia_animator3d_get_vec3(
             return report("out", ArgError::Null { len: None });
         }
 
-        with_animator!(entity, |animator| {
-            if let Some(idx) = animator.parameter_layout.vec3_index(name) {
-                out.write(FfiVec3::from(animator.parameters.vec3(idx)));
-                StatusCode::Ok
-            } else {
-                set_last_error("unknown vec3 parameter");
-                StatusCode::InvalidArgument
+        match read_component::<Animator3D>(
+            acacia_core::Entity::from(entity),
+            ANIMATOR3D_OVERLAY,
+            MISSING_ANIMATOR3D,
+        ) {
+            Ok(animator) => {
+                if let Some(idx) =
+                    engine::parameter_layout_vec3_index(engine::animator_parameter_layout(&animator), name)
+                {
+                    out.write(FfiVec3::from(engine::animator_parameters(&animator).vec3(idx)));
+                    StatusCode::Ok
+                } else {
+                    set_last_error("unknown vec3 parameter");
+                    StatusCode::InvalidArgument
+                }
             }
-        })
+            Err(status) => status,
+        }
     })
 }
 

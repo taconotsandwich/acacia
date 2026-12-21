@@ -3,7 +3,7 @@ use acacia_animation3d::BoneTransform;
 use acacia_editor::state::AssetEntry;
 
 fn skeleton() -> Skeleton {
-    Skeleton::new(
+    acacia_animation3d::engine::skeleton_new(
         vec!["root".into(), "left".into(), "right".into(), "tip".into(), "tip".into()],
         vec![-1, 0, 0, 1, 2],
         vec![BoneTransform::IDENTITY; 5],
@@ -14,9 +14,10 @@ fn skeleton() -> Skeleton {
 #[test]
 fn rest_and_bind_are_independent_model_space_poses() {
     let mut source = skeleton();
-    source.rest_pose[0].translation = Vec3::X;
-    source.rest_pose[1].translation = Vec3::Y * 2.0;
-    source.inverse_bind_matrices[1] = Mat4::from_translation(-Vec3::Z * 3.0);
+    acacia_animation3d::engine::skeleton_rest_pose_mut(&mut source)[0].translation = Vec3::X;
+    acacia_animation3d::engine::skeleton_rest_pose_mut(&mut source)[1].translation = Vec3::Y * 2.0;
+    acacia_animation3d::engine::skeleton_inverse_bind_matrices_mut(&mut source)[1] =
+        Mat4::from_translation(-Vec3::Z * 3.0);
     let before = acacia_animation3d::asset_codec::encode(&source).unwrap();
     let view = inspect_skeleton(&source).unwrap();
     assert_eq!(
@@ -44,25 +45,27 @@ fn duplicate_leaf_names_keep_distinct_paths_and_indices() {
 #[test]
 fn malformed_skeletons_explain_the_failure_without_indexing_invalid_arrays() {
     let mut source = skeleton();
-    source.parent_indices.pop();
+    acacia_animation3d::engine::skeleton_parent_indices_mut(&mut source).pop();
     assert!(inspect_skeleton(&source).unwrap_err().contains("bone arrays"));
     let mut source = skeleton();
-    source.parent_indices[1] = 3;
+    acacia_animation3d::engine::skeleton_parent_indices_mut(&mut source)[1] = 3;
     assert!(inspect_skeleton(&source).unwrap_err().contains("invalid parent 3"));
-    source.parent_indices[1] = -2;
+    acacia_animation3d::engine::skeleton_parent_indices_mut(&mut source)[1] = -2;
     assert!(inspect_skeleton(&source).unwrap_err().contains("invalid parent -2"));
     let mut source = skeleton();
-    source.inverse_bind_matrices[2] = Mat4::ZERO;
+    acacia_animation3d::engine::skeleton_inverse_bind_matrices_mut(&mut source)[2] = Mat4::ZERO;
     assert!(inspect_skeleton(&source).unwrap_err().contains("Bone 2"));
-    source.inverse_bind_matrices[2] = Mat4::IDENTITY;
-    source.rest_pose[2].rotation = glam::Quat::from_xyzw(0.0, 0.0, 0.0, 0.0);
+    acacia_animation3d::engine::skeleton_inverse_bind_matrices_mut(&mut source)[2] = Mat4::IDENTITY;
+    acacia_animation3d::engine::skeleton_rest_pose_mut(&mut source)[2].rotation =
+        glam::Quat::from_xyzw(0.0, 0.0, 0.0, 0.0);
     assert!(inspect_skeleton(&source).unwrap_err().contains("non-unit quaternion"));
 }
 
 #[test]
 fn very_small_finite_bind_scale_is_not_mistaken_for_singularity() {
     let mut source = skeleton();
-    source.inverse_bind_matrices[0] = Mat4::from_scale(Vec3::splat(1e-5));
+    acacia_animation3d::engine::skeleton_inverse_bind_matrices_mut(&mut source)[0] =
+        Mat4::from_scale(Vec3::splat(1e-5));
     assert!(inspect_skeleton(&source).is_ok());
 }
 
@@ -167,7 +170,8 @@ fn inspection_reads_the_requested_import_target_without_changing_its_generation(
         .enumerate()
         .map(|(index, target)| {
             let mut source = skeleton();
-            source.rest_pose[0].translation = Vec3::X * (index + 1) as f32;
+            acacia_animation3d::engine::skeleton_rest_pose_mut(&mut source)[0].translation =
+                Vec3::X * (index + 1) as f32;
             (
                 target.clone(),
                 acacia_animation3d::asset_codec::encode(&source).unwrap(),

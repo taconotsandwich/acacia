@@ -2,6 +2,7 @@ use acacia_core::Entity;
 use acacia_ecs::World;
 
 use crate::authority::NetworkOwner;
+use crate::core::error::NetError;
 use crate::core::net::{ConnectionId, NetSession};
 
 use super::{NetworkEntityId, NetworkEntityMappings, NetworkEntityRegistry, ReplicationBridgeSession};
@@ -9,39 +10,42 @@ use crate::core::net::SessionRole;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct NetworkIdentity {
-    pub network_id: NetworkEntityId,
+    pub network_id: u64,
     pub owner: Option<ConnectionId>,
 }
 
+impl NetworkIdentity {
+    pub(crate) fn network_entity_id(self) -> Option<NetworkEntityId> {
+        NetworkEntityId::new(self.network_id)
+    }
+}
+
 pub trait NetworkScriptExt {
-    fn acknowledge_network_input(&self) -> Result<(), crate::rpc::ScriptRpcError>;
+    fn acknowledge_network_input(&self) -> Result<(), NetError>;
     #[cfg(feature = "native-script-replication")]
-    fn network_input_ack<T: acacia_ecs::Component + acacia_script_host::rpc::ScriptRpcMethods>(
-        &self,
-    ) -> Option<super::NetworkInputAck>;
+    fn network_input_ack<T: acacia_ecs::Component>(&self) -> Option<super::NetworkInputAck>;
     fn network_time(&self, peer: ConnectionId) -> Option<super::NetworkTime>;
     fn network_identity(&self, entity: Entity) -> Option<NetworkIdentity>;
-    fn network_entity(&self, id: NetworkEntityId) -> Option<Entity>;
+    fn network_entity(&self, id: u64) -> Option<Entity>;
     fn network_peer_ready(&self, peer: ConnectionId) -> bool;
-    fn set_network_owner(&self, entity: Entity, owner: Option<ConnectionId>) -> Result<(), NetworkIdentityError>;
-    fn disconnect_network_peer(&self, peer: ConnectionId) -> Result<(), NetworkIdentityError>;
+    fn set_network_owner(&self, entity: Entity, owner: Option<ConnectionId>) -> Result<(), NetError>;
+    fn disconnect_network_peer(&self, peer: ConnectionId) -> Result<(), NetError>;
 }
 
 #[cfg(feature = "native-script-replication")]
 impl NetworkScriptExt for acacia_script_host::ctx::ScriptCtx<'_> {
-    fn acknowledge_network_input(&self) -> Result<(), crate::rpc::ScriptRpcError> {
+    fn acknowledge_network_input(&self) -> Result<(), NetError> {
         self.resource::<crate::rpc::ScriptRpcExecution>()
-            .ok_or(crate::rpc::ScriptRpcError::CommandsUnavailable)?
-            .acknowledge()
+            .ok_or(crate::rpc::ScriptRpcError::CommandsUnavailable)
+            .and_then(|execution| execution.acknowledge())
+            .map_err(crate::rpc::ScriptRpcError::into_net_error)
     }
 
-    fn network_input_ack<T: acacia_ecs::Component + acacia_script_host::rpc::ScriptRpcMethods>(
-        &self,
-    ) -> Option<super::NetworkInputAck> {
+    fn network_input_ack<T: acacia_ecs::Component>(&self) -> Option<super::NetworkInputAck> {
         if !self.has::<T>() {
             return None;
         }
-        let script_type = T::rpc_methods().first()?.script_type;
+        let script_type = crate::rpc::generated::script_type_id(T::name());
         let entity = self.entity();
         let component = self
             .resource::<super::script::NativeScriptReplication>()?
@@ -70,7 +74,8 @@ impl NetworkScriptExt for acacia_script_host::ctx::ScriptCtx<'_> {
         )
     }
 
-    fn network_entity(&self, id: NetworkEntityId) -> Option<Entity> {
+    fn network_entity(&self, id: u64) -> Option<Entity> {
+        let id = NetworkEntityId::new(id)?;
         super::lookup::resolve_id(
             self.resource::<NetworkEntityRegistry>().as_deref(),
             self.resource::<NetworkEntityMappings>().as_deref(),
@@ -79,26 +84,30 @@ impl NetworkScriptExt for acacia_script_host::ctx::ScriptCtx<'_> {
         .filter(|entity| self.is_alive(*entity))
     }
 
-    fn set_network_owner(&self, entity: Entity, owner: Option<ConnectionId>) -> Result<(), NetworkIdentityError> {
+    fn set_network_owner(&self, entity: Entity, owner: Option<ConnectionId>) -> Result<(), NetError> {
         let generation = validate_owner_change(
             self.is_alive(entity),
             self.resource::<ReplicationBridgeSession>().as_deref(),
             owner,
-        )?;
+        )
+        .map_err(NetworkIdentityError::into_net_error)?;
         self.resource::<super::NetworkScriptCommands>()
-            .ok_or(NetworkIdentityError::CommandsUnavailable)?
-            .set_owner(entity, owner, generation)
+            .ok_or(NetworkIdentityError::CommandsUnavailable)
+            .and_then(|commands| commands.set_owner(entity, owner, generation))
+            .map_err(NetworkIdentityError::into_net_error)
     }
 
-    fn disconnect_network_peer(&self, peer: ConnectionId) -> Result<(), NetworkIdentityError> {
+    fn disconnect_network_peer(&self, peer: ConnectionId) -> Result<(), NetError> {
         let (generation, connected) =
-            validate_peer_disconnect(self.resource::<ReplicationBridgeSession>().as_deref(), peer)?;
+            validate_peer_disconnect(self.resource::<ReplicationBridgeSession>().as_deref(), peer)
+                .map_err(NetworkIdentityError::into_net_error)?;
         if !connected {
             return Ok(());
         }
         self.resource::<super::NetworkScriptCommands>()
-            .ok_or(NetworkIdentityError::CommandsUnavailable)?
-            .disconnect(peer, generation)
+            .ok_or(NetworkIdentityError::CommandsUnavailable)
+            .and_then(|commands| commands.disconnect(peer, generation))
+            .map_err(NetworkIdentityError::into_net_error)
     }
 
     fn network_peer_ready(&self, peer: ConnectionId) -> bool {
@@ -120,7 +129,7 @@ impl NetworkScriptExt for acacia_script_host::ctx::ScriptCtx<'_> {
                     .and_then(|mappings| mappings.inbound_identity(entity).map(|(_, id)| id))
             })?;
         Some(NetworkIdentity {
-            network_id,
+            network_id: network_id.value(),
             owner: self.get_on::<NetworkOwner>(entity).map(|owner| owner.0),
         })
     }
@@ -139,7 +148,7 @@ pub fn network_identity(world: &World, entity: Entity) -> Option<NetworkIdentity
                 .and_then(|mappings| mappings.inbound_identity(entity).map(|(_, id)| id))
         })?;
     Some(NetworkIdentity {
-        network_id,
+        network_id: network_id.value(),
         owner: world.get_component::<NetworkOwner>(entity).map(|owner| owner.0),
     })
 }
@@ -154,6 +163,19 @@ pub enum NetworkIdentityError {
     OwnerNotConnected,
     #[error("network script commands require an active host script scope")]
     CommandsUnavailable,
+}
+
+#[cfg(feature = "native-script-replication")]
+impl NetworkIdentityError {
+    pub(crate) fn into_net_error(self) -> NetError {
+        match self {
+            NetworkIdentityError::NotAuthority => NetError::Conflict,
+            NetworkIdentityError::OwnerNotConnected => NetError::NotConnected,
+            NetworkIdentityError::EntityDead | NetworkIdentityError::CommandsUnavailable => {
+                NetError::Transport(self.to_string())
+            }
+        }
+    }
 }
 
 /// Set authority-side ownership, including before a new node's first replication emission.

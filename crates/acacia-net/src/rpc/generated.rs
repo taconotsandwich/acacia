@@ -1,7 +1,7 @@
 use super::{RpcTarget, ScriptRpcError, ScriptRpcInbox, script_commands::ScriptRpcRequest};
+use crate::core::error::NetError;
 use crate::core::net_serializable::{NetCodecError, NetReader, NetWriter};
 use crate::core::wire;
-use crate::replication::NetworkEntityId;
 use crate::replication::{
     EcsIrReplicationStatus, NetworkEntityMappings, NetworkEntityRegistry, NetworkScriptCommands, NetworkScriptExt,
     ReplicationBridgeSession, script::NativeScriptReplication,
@@ -44,8 +44,8 @@ pub const fn script_type_id(name: &str) -> u64 {
 pub fn encode_arguments(
     ctx: &ScriptCtx<'_>,
     payload: &mut Vec<u8>,
-    write: impl FnOnce(&mut NetWriter<'_>) -> Result<(), NetCodecError>,
-) -> Result<(), ScriptRpcError> {
+    write: impl FnOnce(&mut NetWriter<'_>) -> Result<(), NetError>,
+) -> Result<(), NetError> {
     wire::write_payload(
         payload,
         &mut |entity| {
@@ -53,14 +53,17 @@ pub fn encode_arguments(
                 return Ok(None);
             }
             ctx.network_identity(entity)
-                .map(|identity| std::num::NonZeroU64::new(identity.network_id.value()))
+                .map(|identity| std::num::NonZeroU64::new(identity.network_id))
                 .ok_or(NetCodecError::EntityNotNetworked)
         },
         write,
     )
-    .map_err(|error| match error {
-        NetCodecError::EntityNotNetworked => ScriptRpcError::EntityNotNetworked,
-        _ => ScriptRpcError::Capacity,
+    .map_err(|error| {
+        match error {
+            NetCodecError::EntityNotNetworked => ScriptRpcError::EntityNotNetworked,
+            _ => ScriptRpcError::Capacity,
+        }
+        .into_net_error()
     })
 }
 
@@ -68,7 +71,7 @@ pub fn encode_arguments(
 pub fn decode_arguments<T>(
     ctx: &ScriptCtx<'_>,
     arguments: &[u8],
-    read: impl FnOnce(&mut NetReader<'_>) -> Result<T, NetCodecError>,
+    read: impl FnOnce(&mut NetReader<'_>) -> Result<T, NetError>,
 ) -> Result<T, ScriptRpcInvocationError> {
     wire::read_payload(
         arguments,
@@ -76,7 +79,7 @@ pub fn decode_arguments<T>(
             if ctx.resource::<NetworkEntityRegistry>().is_none() && ctx.resource::<NetworkEntityMappings>().is_none() {
                 return Err(NetCodecError::MissingEntityMap);
             }
-            Ok(ctx.network_entity(NetworkEntityId::new(id.get()).expect("nonzero id")))
+            Ok(ctx.network_entity(id.get()))
         }),
         read,
     )
@@ -84,6 +87,15 @@ pub fn decode_arguments<T>(
 }
 
 pub fn send<T: Component + ScriptRpcMethods>(
+    ctx: &ScriptCtx<'_>,
+    method: u64,
+    target: Option<RpcTarget>,
+    payload: &[u8],
+) -> Result<(), NetError> {
+    send_detailed::<T>(ctx, method, target, payload).map_err(ScriptRpcError::into_net_error)
+}
+
+fn send_detailed<T: Component + ScriptRpcMethods>(
     ctx: &ScriptCtx<'_>,
     method: u64,
     target: Option<RpcTarget>,

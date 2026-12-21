@@ -83,7 +83,7 @@ pub extern "C" fn acacia_net_entity_identity(entity: FfiEntity, out_identity: Ou
                 Ok(
                     network_identity(world, entity).map_or(FfiNetworkIdentity::default(), |identity| {
                         FfiNetworkIdentity {
-                            network_id: identity.network_id.value(),
+                            network_id: identity.network_id,
                             owner: identity.owner.map_or(0, |owner| owner.0),
                         }
                     }),

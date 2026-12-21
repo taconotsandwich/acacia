@@ -318,13 +318,13 @@ fn unauthorized_server_rpc_is_dropped_and_warned() {
         client_a.update();
         client_b.update();
         let inbox = server.world.resource::<NetInbox<RequestFire>>();
-        for incoming in inbox.drain() {
+        for (from, _, message) in inbox.drain() {
             // Reconstruct the entity from the carried bits.
-            let bits = incoming.message.target_entity_bits;
+            let bits = message.target_entity_bits;
             let index = (bits & 0xFFFF_FFFF) as u32;
             let generation = (bits >> 32) as u32;
             let claimed = acacia_core::Entity::new(index, generation);
-            if acacia_net::enforce_owner(&server.world, incoming.from, claimed) {
+            if acacia_net::enforce_owner(&server.world, from, claimed) {
                 accepted += 1;
             } else {
                 rejected += 1;

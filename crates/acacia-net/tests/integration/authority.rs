@@ -309,7 +309,7 @@ fn two_quic_clients_receive_distinct_authoritative_server_ids() {
     let mut server = App::new();
     server.add_plugin(
         NetPlugin::new()
-            .transport(TransportConfig::quic_server_authenticated(
+            .transport(acacia_net::engine::quic_server_transport_with_auth(
                 development.server_identity(),
                 Arc::new(AcceptTestTicket),
             ))
@@ -414,7 +414,6 @@ fn two_quic_clients_receive_distinct_authoritative_server_ids() {
             .world
             .resource::<NetSession>()
             .authenticated_identity(connection)
-            .and_then(|data| data.join_ticket)
             .expect("authenticated principal must precede Connected");
         assert_eq!(identity.subject, [0x42; 16]);
         assert_eq!(identity.claims, b"tier=gold");
@@ -470,7 +469,7 @@ fn auth_reject_closes_connection_before_connected_event() {
     let server_addr = addr(34568);
     let mut server = App::new();
     let server_plugin = NetPlugin::new()
-        .transport(TransportConfig::quic_server_authenticated(
+        .transport(acacia_net::engine::quic_server_transport_with_auth(
             development.server_identity(),
             Arc::new(AlwaysReject),
         ))

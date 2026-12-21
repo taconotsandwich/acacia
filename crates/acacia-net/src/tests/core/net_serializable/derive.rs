@@ -2,7 +2,8 @@
 //! `Vec` or an `Option` as C# lets it:
 //!
 //! ```rust
-//! use acacia_net::core::net_serializable::{NetCodecError, NetReader, NetSerializable, NetWriter};
+//! use acacia_net::NetError;
+//! use acacia_net::core::net_serializable::{NetReader, NetSerializable, NetWriter};
 //! use acacia_net::core::wire::{NetWire, RpcWire, rpc_signature_text};
 //!
 //! #[derive(Default, NetSerializable)]
@@ -12,12 +13,12 @@
 //! }
 //!
 //! impl NetSerializable for Packed {
-//!     fn write(&self, w: &mut NetWriter<'_>) -> Result<(), NetCodecError> {
+//!     fn write(&self, w: &mut NetWriter<'_>) -> Result<(), NetError> {
 //!         w.write_u8(self.level);
 //!         Ok(())
 //!     }
 //!
-//!     fn read(&mut self, r: &mut NetReader<'_>) -> Result<(), NetCodecError> {
+//!     fn read(&mut self, r: &mut NetReader<'_>) -> Result<(), NetError> {
 //!         self.level = r.read_u8()?;
 //!         Ok(())
 //!     }
@@ -49,7 +50,8 @@
 //! since replication copies the field's storage and never calls its codec:
 //!
 //! ```compile_fail,E0277
-//! use acacia_net::core::net_serializable::{NetCodecError, NetReader, NetSerializable, NetWriter};
+//! use acacia_net::NetError;
+//! use acacia_net::core::net_serializable::{NetReader, NetSerializable, NetWriter};
 //!
 //! #[derive(Clone, Default, NetSerializable)]
 //! #[net_serializable(name = "Game.Packed")]
@@ -58,12 +60,12 @@
 //! }
 //!
 //! impl NetSerializable for Packed {
-//!     fn write(&self, w: &mut NetWriter<'_>) -> Result<(), NetCodecError> {
+//!     fn write(&self, w: &mut NetWriter<'_>) -> Result<(), NetError> {
 //!         w.write_u8(self.level);
 //!         Ok(())
 //!     }
 //!
-//!     fn read(&mut self, r: &mut NetReader<'_>) -> Result<(), NetCodecError> {
+//!     fn read(&mut self, r: &mut NetReader<'_>) -> Result<(), NetError> {
 //!         self.level = r.read_u8()?;
 //!         Ok(())
 //!     }

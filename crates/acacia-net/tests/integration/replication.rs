@@ -18,9 +18,10 @@ use acacia_core::{ComponentTypeId, Resource};
 use acacia_ecs::{Component, Phase, World};
 use acacia_net::core::plugin::TransportChoice;
 use acacia_net::core::transport::loopback::LoopbackFabric;
+use acacia_net::engine::ReplicatedEngine;
 use acacia_net::replication::{
-    ConnectionAckState, NetworkEntityId, NetworkEntityMappings, NetworkEntityRegistry, Replicated as ReplicatedTrait,
-    ReplicationAcks, ReplicationApplied, ReplicationBudgets, ReplicationMessage, ReplicationPlugin, ReplicationTicks,
+    ConnectionAckState, NetworkEntityId, NetworkEntityMappings, NetworkEntityRegistry, ReplicationAcks,
+    ReplicationApplied, ReplicationBudgets, ReplicationMessage, ReplicationPlugin, ReplicationTicks,
 };
 use acacia_net::{ConnectionId, NetPlugin, NetSession, Replicated};
 use serde::{Deserialize, Serialize};

@@ -16,12 +16,9 @@ pub enum TagPayload {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AnimationTag {
     pub name: String,
-    #[doc(hidden)]
-    pub start_time: f32,
-    #[doc(hidden)]
-    pub end_time: f32,
-    #[doc(hidden)]
-    pub payload: TagPayload,
+    pub(crate) start_time: f32,
+    pub(crate) end_time: f32,
+    pub(crate) payload: TagPayload,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -35,7 +32,7 @@ pub struct AnimationTagEvent {
     pub entity: Entity,
     pub tag_name: String,
     pub event_type: TagEventType,
-    pub payload: TagPayload,
+    pub(crate) payload: TagPayload,
 }
 
 impl acacia_ecs::Event for AnimationTagEvent {}

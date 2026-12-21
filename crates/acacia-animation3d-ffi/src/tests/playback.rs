@@ -1,7 +1,7 @@
 use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
 
-use acacia_animation3d::ParameterLayout;
-use acacia_animation3d::montage::{BlendParams, Montage, MontageSection, SlotReplacement};
+use acacia_animation3d::montage::{BlendParams, Montage, SlotReplacement};
+use acacia_animation3d::{ParameterLayout, engine};
 use acacia_binary::typed_payload;
 use acacia_core::AssetState;
 use acacia_core::playback::{PlaybackContribution, PlaybackResult, PlaybackStop};
@@ -43,25 +43,27 @@ fn montage_asset() -> Montage {
         duration,
         curve: Ease::Linear,
     };
-    let section = |name: &str, next: Option<&str>| MontageSection {
-        name: name.to_string(),
-        clip: AssetId::NIL.into(),
-        clip_start: 0.0,
-        clip_end: 1.0,
-        next_section: next.map(str::to_string),
-        speed: 1.0,
-        tags: Vec::new(),
+    let section = |name: &str, next: Option<&str>| {
+        engine::montage_section_new(
+            name.to_string(),
+            AssetId::NIL.into(),
+            0.0,
+            1.0,
+            next.map(str::to_string),
+            1.0,
+            Vec::new(),
+        )
     };
-    Montage {
-        slot: "UpperBody".to_string(),
-        sections: vec![section("Intro", Some("Outro")), section("Outro", None)],
-        duration: 2.0,
-        blend_in: blend(0.0),
-        blend_out: blend(0.5),
-        blend_out_trigger: 0.0,
-        root_motion: false,
-        interruption: Default::default(),
-    }
+    engine::montage_new(
+        "UpperBody".to_string(),
+        vec![section("Intro", Some("Outro")), section("Outro", None)],
+        2.0,
+        blend(0.0),
+        blend(0.5),
+        0.0,
+        false,
+        Default::default(),
+    )
 }
 
 fn scene() -> Scene {
@@ -70,10 +72,10 @@ fn scene() -> Scene {
 
 fn scene_of(asset: Montage) -> Scene {
     let mut layout = ParameterLayout::default();
-    layout.float_names.insert("speed".into(), 0);
-    layout.bool_names.insert("armed".into(), 0);
-    layout.int_names.insert("combo".into(), 0);
-    layout.vec3_names.insert("aim".into(), 0);
+    engine::parameter_layout_float_names_mut(&mut layout).insert("speed".into(), 0);
+    engine::parameter_layout_bool_names_mut(&mut layout).insert("armed".into(), 0);
+    engine::parameter_layout_int_names_mut(&mut layout).insert("combo".into(), 0);
+    engine::parameter_layout_vec3_names_mut(&mut layout).insert("aim".into(), 0);
 
     let id = AssetId::new();
     let mut server = AssetServer::new();
@@ -94,7 +96,7 @@ fn scene_of(asset: Montage) -> Scene {
     let mut world = Box::new(World::new());
     world.insert_resource(server);
     let entity = world.spawn();
-    world.insert(entity, Animator3D::new(AssetId::NIL, 0, &layout));
+    world.insert(entity, engine::animator_new(AssetId::NIL, 0, &layout));
     let Ok(world) = InstalledWorld::install(world, |world| world) else {
         panic!("a world is already bound on this thread");
     };
@@ -158,7 +160,7 @@ impl Scene {
     }
 
     fn speed(&mut self) -> f32 {
-        self.animator(|animator| animator.parameters.float(0))
+        self.animator(|animator| engine::animator_parameters(animator).float(0))
     }
 }
 
@@ -197,7 +199,7 @@ fn a_deferred_play_returns_a_usable_handle_before_it_applies() {
     assert_eq!(scene.query(handle), (ACTIVE, SHOWN));
     assert_eq!(
         scene.animator(|animator| acacia_core::__private::playback::handle_value(
-            animator.montage_instances()["UpperBody"].handle
+            engine::animator_montage_instances(animator)["UpperBody"].handle
         )),
         handle.id
     );
@@ -230,8 +232,20 @@ fn a_play_naming_no_policy_takes_the_one_authored_on_the_montage() {
         (SlotReplacement::BlendOut, (INTERRUPTED, OUTGOING), (ACTIVE, SHOWN)),
         (SlotReplacement::Cut, (INTERRUPTED, NONE), (ACTIVE, SHOWN)),
     ] {
-        let mut asset = montage_asset();
-        asset.interruption.replacement = replacement;
+        let base = montage_asset();
+        let asset = engine::montage_new(
+            engine::montage_slot(&base).to_string(),
+            engine::montage_sections(&base).to_vec(),
+            engine::montage_duration(&base),
+            engine::montage_blend_in(&base),
+            engine::montage_blend_out(&base),
+            engine::montage_blend_out_trigger(&base),
+            engine::montage_root_motion(&base),
+            acacia_animation3d::montage::MontageInterruption {
+                replacement,
+                ..engine::montage_interruption(&base)
+            },
+        );
         let scene = scene_of(asset);
         let first = scene.play_authored(NO_OWNER);
         let second = scene.play_authored(NO_OWNER);
@@ -244,13 +258,28 @@ fn a_play_naming_no_policy_takes_the_one_authored_on_the_montage() {
 fn an_owner_ending_stops_its_playback_as_the_montage_authored() {
     crate::register();
     for (on_owner_exit, outgoing) in [(PlaybackStop::BlendOut, 1), (PlaybackStop::Immediate, 0)] {
-        let mut asset = montage_asset();
-        asset.interruption.on_owner_exit = on_owner_exit;
+        let base = montage_asset();
+        let asset = engine::montage_new(
+            engine::montage_slot(&base).to_string(),
+            engine::montage_sections(&base).to_vec(),
+            engine::montage_duration(&base),
+            engine::montage_blend_in(&base),
+            engine::montage_blend_out(&base),
+            engine::montage_blend_out_trigger(&base),
+            engine::montage_root_motion(&base),
+            acacia_animation3d::montage::MontageInterruption {
+                on_owner_exit,
+                ..engine::montage_interruption(&base)
+            },
+        );
         let mut scene = scene_of(asset);
         scene.play_authored(7);
         assert_eq!(acacia_animator3d_release_playback_owner(scene.ffi(), 7), StatusCode::Ok);
         assert!(!scene.animator(|animator| animator.is_montage_active("UpperBody")));
-        assert_eq!(scene.animator(|animator| animator.outgoing_montages().len()), outgoing);
+        assert_eq!(
+            scene.animator(|animator| engine::animator_outgoing_montages(animator).len()),
+            outgoing
+        );
     }
 }
 
@@ -382,7 +411,7 @@ fn releasing_an_owner_stops_its_playback_and_withdraws_its_overrides() {
     assert_eq!(scene.speed(), 0.0);
     assert_eq!(scene.query(handle), (UNKNOWN, NONE));
     assert!(!scene.animator(|animator| animator.is_montage_active("UpperBody")));
-    assert!(scene.animator(|animator| animator.outgoing_montages().is_empty()));
+    assert!(scene.animator(|animator| engine::animator_outgoing_montages(animator).is_empty()));
 }
 
 #[test]
@@ -425,13 +454,13 @@ fn owned_writes_cover_every_kind_and_report_bad_ones() {
         );
     }
     let written = scene.animator(|animator| {
-        let parameters = &animator.parameters;
+        let parameters = engine::animator_parameters(animator);
         (parameters.bool_val(0), parameters.int(0), parameters.vec3(0).x)
     });
     assert_eq!(written, (true, 6, 1.0));
     assert_eq!(acacia_animator3d_release_playback_owner(scene.ffi(), 1), StatusCode::Ok);
     let withdrawn = scene.animator(|animator| {
-        let parameters = &animator.parameters;
+        let parameters = engine::animator_parameters(animator);
         (parameters.bool_val(0), parameters.int(0), parameters.vec3(0).x)
     });
     assert_eq!(withdrawn, (false, 0, 0.0));
@@ -448,7 +477,8 @@ fn a_jump_reports_what_a_deferred_jump_can_only_ignore() {
         // SAFETY: `section` holds `section.len()` readable bytes for the call.
         unsafe { acacia_animator3d_montage_jump(entity, handle, section.as_ptr(), section.len() as i32) }
     };
-    let current_section = |scene: &mut Scene| scene.animator(|a| a.montage_instances()["UpperBody"].current_section);
+    let current_section =
+        |scene: &mut Scene| scene.animator(|a| engine::animator_montage_instances(a)["UpperBody"].current_section);
     assert_eq!(jump(handle, "Missing"), StatusCode::InvalidArgument);
     assert_eq!(jump(FfiPlaybackHandle { id: 99 }, "Outro"), StatusCode::InvalidArgument);
     assert_eq!(jump(handle, "Outro"), StatusCode::Ok);

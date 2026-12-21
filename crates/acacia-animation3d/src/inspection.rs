@@ -72,8 +72,7 @@ impl AnimationGraph {
     /// A fingerprint of everything evaluation reads from this graph, so two
     /// compiles of one authored revision agree and an edit that changes the
     /// compiled graph differs.
-    #[doc(hidden)]
-    pub fn revision(&self) -> Result<u64, crate::components::AnimationStateError> {
+    pub(crate) fn revision(&self) -> Result<u64, crate::components::AnimationStateError> {
         crate::state_codec::identity(self).map(|identity| identity as u64)
     }
 }

@@ -1,4 +1,5 @@
 use super::*;
+use crate::engine::NetMessageEngine;
 
 #[test]
 fn varint_len_matches_postcard_at_boundaries() {

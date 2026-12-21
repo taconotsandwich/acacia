@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use acacia_animation3d::components::{Animator3D, PoseOutput};
+use acacia_animation3d::components::PoseOutput;
 use acacia_animation3d::debug::{AnimatorDebug3D, MotionQueryDebug};
 use acacia_animation3d::graph::node::{AnimationGraph, GraphNode, MOTION_MATCH_STATE_BYTES, MotionMatchConfig};
 use acacia_animation3d::systems::evaluation::{
@@ -156,21 +156,26 @@ impl MotionDatabasePlayer {
             acacia_animation3d::asset_codec::encode(database).map_err(|error| incompatible(error.to_string()))?;
         server.load_from_bytes::<MotionDatabase>(database_id, &bytes);
         server.process_dependencies();
-        for clip in &database.clips {
+        for clip in acacia_animation3d::engine::motion_database_clips(database) {
             clip.resolve(&server, skeleton_id)
                 .map_err(|error| incompatible(error.to_string()))?;
         }
-        let rest = pose_frame(&skeleton, &skeleton.rest_pose).map_err(|error| incompatible(error.to_string()))?;
+        let rest = pose_frame(&skeleton, acacia_animation3d::engine::skeleton_rest_pose(&skeleton))
+            .map_err(|error| incompatible(error.to_string()))?;
         Ok(Self {
             server,
             database_id,
             skeleton_id,
             skeleton: Arc::new(skeleton),
             rest,
-            clips: database.clips.iter().map(|clip| clip.clip_id).collect(),
-            frame_count: database.frame_count,
-            dimension: database.schema.dimension(),
-            duration: database.frame_count as f32 / database.sample_rate,
+            clips: acacia_animation3d::engine::motion_database_clips(database)
+                .iter()
+                .map(|clip| clip.clip_id)
+                .collect(),
+            frame_count: acacia_animation3d::engine::motion_database_frame_count(database),
+            dimension: acacia_animation3d::engine::motion_database_schema(database).dimension(),
+            duration: acacia_animation3d::engine::motion_database_frame_count(database) as f32
+                / acacia_animation3d::engine::motion_database_sample_rate(database),
         })
     }
 
@@ -183,9 +188,13 @@ impl MotionDatabasePlayer {
             0.0
         };
         let graph = self.graph(settings);
-        let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &graph.parameter_layout);
+        let mut animator = acacia_animation3d::engine::animator_new(
+            AssetId::NIL,
+            acacia_animation3d::engine::graph_state_size(&graph),
+            acacia_animation3d::engine::graph_parameter_layout(&graph),
+        );
         let mut debug = AnimatorDebug3D::default();
-        let mut pose_output = PoseOutput::new(self.skeleton.bone_count);
+        let mut pose_output = PoseOutput::new(acacia_animation3d::engine::skeleton_bone_count(&self.skeleton));
         let mut skinning = SkinningData { matrices: Vec::new() };
         // This entry point keeps no cache between calls, which drops the record of
         // the last search, so a replay that does not search each frame keeps its own.
@@ -250,14 +259,15 @@ impl MotionDatabasePlayer {
         const FACING: u16 = 1;
         let world = |[x, z]: [f32; 2]| Vec3::new(x, 0.0, z);
         let mut parameter_layout = ParameterLayout::default();
-        parameter_layout.vec3_names = HashMap::from([
+        *acacia_animation3d::engine::parameter_layout_vec3_names_mut(&mut parameter_layout) = HashMap::from([
             ("desiredVelocity".to_owned(), VELOCITY),
             ("desiredFacing".to_owned(), FACING),
         ]);
-        parameter_layout.vec3_defaults = vec![world(settings.desired_velocity), world(settings.desired_facing)];
-        AnimationGraph {
-            skeleton_id: self.skeleton_id,
-            nodes: vec![
+        *acacia_animation3d::engine::parameter_layout_vec3_defaults_mut(&mut parameter_layout) =
+            vec![world(settings.desired_velocity), world(settings.desired_facing)];
+        acacia_animation3d::engine::graph_new(
+            self.skeleton_id,
+            vec![
                 GraphNode::MotionMatch {
                     db_id: self.database_id,
                     config: MotionMatchConfig {
@@ -277,11 +287,11 @@ impl MotionDatabasePlayer {
                 GraphNode::Output { input: 0 },
             ],
             parameter_layout,
-            clip_references: self.clips.clone(),
-            max_concurrent_poses: 1,
-            state_size: MOTION_MATCH_STATE_BYTES,
-            state_metadata: Vec::new(),
-        }
+            self.clips.clone(),
+            1,
+            MOTION_MATCH_STATE_BYTES,
+            Vec::new(),
+        )
     }
 
     fn clip_id(&self, index: u16) -> AssetId {

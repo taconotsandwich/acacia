@@ -1,4 +1,4 @@
-use acacia_animation3d::{MorphTargetData, MorphTargetRef, ScriptedMorphWeights};
+use acacia_animation3d::{MorphTargetData, MorphTargetRef, ScriptedMorphWeights, engine};
 use acacia_core::AssetState;
 use acacia_ecs::World;
 use acacia_ffi_abi::{ArgError, Out, copy_exact, query_out_slice, utf8};
@@ -156,7 +156,10 @@ fn require_known_blend_shape(world: &mut World, entity: acacia_core::Entity, nam
     let Some(morphs) = resolve_morph_payload(world, entity) else {
         return Ok(());
     };
-    if morphs.targets.iter().any(|target| target.name == name) {
+    if engine::morph_target_data_targets(&morphs)
+        .iter()
+        .any(|target| target.name == name)
+    {
         return Ok(());
     }
     set_last_error(&format!("mesh has no blend shape target named '{name}'"));
@@ -347,7 +350,7 @@ pub extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_count(
                 Ok(morphs) => morphs,
                 Err(status) => return status,
             };
-            out_count.write(morphs.targets.len().min(u32::MAX as usize) as u32);
+            out_count.write(engine::morph_target_data_targets(&morphs).len().min(u32::MAX as usize) as u32);
             StatusCode::Ok
         }) {
             Some(status) => status,
@@ -385,7 +388,7 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_name(
                 Ok(morphs) => morphs,
                 Err(_) => return FFI_ERROR_I32,
             };
-            let Some(target) = morphs.targets.get(index as usize) else {
+            let Some(target) = engine::morph_target_data_targets(&morphs).get(index as usize) else {
                 return 0;
             };
             let copied = copy_exact(out, target.name.as_bytes());
@@ -430,8 +433,7 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_find_blend_shape(
                 Ok(morphs) => morphs,
                 Err(status) => return status,
             };
-            let index = morphs
-                .targets
+            let index = engine::morph_target_data_targets(&morphs)
                 .iter()
                 .position(|target| target.name == name)
                 .map(|index| index as i32)
@@ -462,7 +464,7 @@ pub extern "C" fn acacia_skinned_mesh_renderer_set_blend_shape_weight_index(
                 Ok(morphs) => morphs,
                 Err(status) => return status,
             };
-            let Some(target) = morphs.targets.get(index as usize) else {
+            let Some(target) = engine::morph_target_data_targets(&morphs).get(index as usize) else {
                 set_last_error("blend shape index is out of range");
                 return StatusCode::InvalidArgument;
             };
@@ -495,7 +497,7 @@ pub extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_weight_index(
                 Ok(morphs) => morphs,
                 Err(status) => return status,
             };
-            let Some(target) = morphs.targets.get(index as usize) else {
+            let Some(target) = engine::morph_target_data_targets(&morphs).get(index as usize) else {
                 set_last_error("blend shape index is out of range");
                 return StatusCode::InvalidArgument;
             };

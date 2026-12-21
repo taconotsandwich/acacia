@@ -1,3 +1,4 @@
+use acacia_animation3d::engine;
 use acacia_ffi_abi::{ArgError, Out, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_component_or_report;
@@ -22,7 +23,7 @@ pub extern "C" fn acacia_skeleton_bone_count(entity: FfiEntity, out: Out<'_, u32
             "entity has no SkeletonRef",
             |skel_ref| {
                 if let Some(skel_arc) = skel_ref.skeleton.get() {
-                    out.write(skel_arc.bone_count as u32);
+                    out.write(engine::skeleton_bone_count(&skel_arc) as u32);
                     StatusCode::Ok
                 } else {
                     set_last_error("skeleton asset not loaded");
@@ -63,7 +64,9 @@ pub unsafe extern "C" fn acacia_skeleton_get_bone_index(
             "entity has no SkeletonRef",
             |skel_ref| {
                 if let Some(skel_arc) = skel_ref.skeleton.get() {
-                    let idx = skel_arc.bone_index(name).map(|i| i as i32).unwrap_or(-1);
+                    let idx = engine::skeleton_bone_index(&skel_arc, name)
+                        .map(|i| i as i32)
+                        .unwrap_or(-1);
                     out.write(idx);
                     StatusCode::Ok
                 } else {

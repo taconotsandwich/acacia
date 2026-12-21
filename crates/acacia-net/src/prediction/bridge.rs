@@ -116,7 +116,7 @@ pub fn net_drain_prediction_input_ack(world: &mut World) {
     if world.get_resource::<NetInbox<PredictionInputAck>>().is_none() {
         return;
     }
-    let incoming = world.resource::<NetInbox<PredictionInputAck>>().drain();
+    let incoming = world.resource::<NetInbox<PredictionInputAck>>().drain_incoming();
     if incoming.is_empty() {
         return;
     }

@@ -4,7 +4,7 @@ pub(super) use std::time::Duration;
 pub(super) use acacia_app::App;
 pub(super) use acacia_net::core::plugin::TransportChoice;
 pub(super) use acacia_net::{
-    NetError, NetInbox, NetPlugin, NetSession, Sender, SessionRole, SessionState, TransportConfig,
+    NetError, NetInbox, NetPlugin, NetSession, Sender, SessionRole, SessionState,
     core::channel::ChannelKind,
     core::transport::loopback::{LoopbackFabric, LoopbackFaults},
 };

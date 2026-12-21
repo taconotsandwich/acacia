@@ -37,25 +37,23 @@ pub fn expand(input: DeriveInput) -> syn::Result<TokenStream> {
             ">"
         )),
     };
-    let wire = quote!(#NET::core::wire);
-    let codec = quote!(#NET::core::net_serializable);
     Ok(quote! {
-        impl #wire::RpcWire for #ident {
-            fn shape() -> #wire::WireShape {
-                #wire::WireShape::Text(#signature)
+        impl #NET::RpcWire for #ident {
+            fn shape() -> #NET::WireShape {
+                #NET::WireShape::Text(#signature)
             }
         }
 
-        impl #wire::VecElement for #ident {}
+        impl #NET::VecElement for #ident {}
 
-        impl #wire::OptionElement for #ident {}
+        impl #NET::OptionElement for #ident {}
 
-        impl #wire::NetWire for #ident {
-            fn encode(&self, w: &mut #codec::NetWriter<'_>) -> ::core::result::Result<(), #codec::NetCodecError> {
-                #codec::NetSerializable::write(self, w)
+        impl #NET::NetWire for #ident {
+            fn encode(&self, w: &mut #NET::NetWriter<'_>) -> ::core::result::Result<(), #NET::NetError> {
+                #NET::NetSerializable::write(self, w)
             }
-            fn decode(r: &mut #codec::NetReader<'_>) -> ::core::result::Result<Self, #codec::NetCodecError> {
-                r.read_custom()
+            fn decode(r: &mut #NET::NetReader<'_>) -> ::core::result::Result<Self, #NET::NetError> {
+                #NET::reader_read_custom(r)
             }
         }
     })

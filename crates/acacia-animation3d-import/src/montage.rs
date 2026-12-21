@@ -57,7 +57,7 @@ impl TypedDataImporter for MontageImporter {
                 let bytes = ctx.read_asset_dependency(clip.clip_id).ok()?;
                 let clip: acacia_animation3d::clip::AnimationClip =
                     acacia_animation3d::asset_codec::decode(&bytes).ok()?;
-                Some(clip.duration)
+                Some(clip.duration())
             })
             .map_err(|error| AssetRegistryError::Import(format!("{}: {error}", ctx.source_path())))?;
         let bytes = acacia_animation3d::asset_codec::encode(&montage)

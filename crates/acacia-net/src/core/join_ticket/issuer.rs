@@ -13,6 +13,12 @@ pub enum JoinTicketIssueError {
     InvalidSystemClock,
 }
 
+impl JoinTicketIssueError {
+    pub(crate) fn into_net_error(self) -> crate::core::error::NetError {
+        crate::core::error::NetError::AuthRejected(self.to_string())
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct JoinTicketIssuer {
     key: JoinTicketSigningKey,
@@ -20,7 +26,14 @@ pub struct JoinTicketIssuer {
 }
 
 impl JoinTicketIssuer {
-    pub fn new(key: JoinTicketSigningKey, audience: impl AsRef<str>) -> Result<Self, JoinTicketConfigError> {
+    pub fn new(key: JoinTicketSigningKey, audience: impl AsRef<str>) -> Result<Self, crate::core::error::NetError> {
+        Self::new_detailed(key, audience).map_err(JoinTicketConfigError::into_net_error)
+    }
+
+    pub(crate) fn new_detailed(
+        key: JoinTicketSigningKey,
+        audience: impl AsRef<str>,
+    ) -> Result<Self, JoinTicketConfigError> {
         let audience = audience.as_ref().trim().as_bytes().to_vec();
         JoinTicketValidationOptions::new(audience.clone()).validate()?;
         Ok(Self { key, audience })
@@ -31,6 +44,16 @@ impl JoinTicketIssuer {
     }
 
     pub fn issue(
+        &self,
+        subject: [u8; JOIN_TICKET_SUBJECT_BYTES],
+        lifetime: Duration,
+        claims: &[u8],
+    ) -> Result<IssuedJoinTicket, crate::core::error::NetError> {
+        self.issue_detailed(subject, lifetime, claims)
+            .map_err(JoinTicketIssueError::into_net_error)
+    }
+
+    pub(crate) fn issue_detailed(
         &self,
         subject: [u8; JOIN_TICKET_SUBJECT_BYTES],
         lifetime: Duration,

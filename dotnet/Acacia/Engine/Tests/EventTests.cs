@@ -583,7 +583,7 @@ public class EventTests : IDisposable
         Assert.Equal(-3, Assert.IsType<Animation3D.TagPayloadValue.Int>(tags[0].Payload["combo"]).Value);
         Assert.True(Assert.IsType<Animation3D.TagPayloadValue.Bool>(tags[0].Payload["crit"]).Value);
         Assert.Equal("heavy", Assert.IsType<Animation3D.TagPayloadValue.String>(tags[0].Payload["label"]).Value);
-        var vec = Assert.IsType<Animation3D.TagPayloadValue.Vec3>(tags[0].Payload["dir"]).Value;
+        var vec = Assert.IsType<Animation3D.TagPayloadValue.Vector3>(tags[0].Payload["dir"]).Value;
         Assert.Equal(new System.Numerics.Vector3(1f, 2f, 3f), vec);
         Assert.Equal(refAsset, Assert.IsType<Animation3D.TagPayloadValue.AssetRef>(tags[0].Payload["fx"]).Value);
         Assert.Equal(Animation3D.TagEventType.Exit, tags[1].EventType);

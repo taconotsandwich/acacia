@@ -150,19 +150,13 @@ pub enum GraphNode {
 #[derive(Debug, Clone, Serialize)]
 pub struct AnimationGraph {
     /// The skeleton this graph was authored against, or [`AssetId::NIL`] if none is declared.
-    pub skeleton_id: AssetId,
-    #[doc(hidden)]
-    pub nodes: Vec<GraphNode>,
-    #[doc(hidden)]
-    pub parameter_layout: ParameterLayout,
-    #[doc(hidden)]
-    pub clip_references: Vec<AssetId>,
-    #[doc(hidden)]
-    pub max_concurrent_poses: u8,
-    #[doc(hidden)]
-    pub state_size: u32,
-    #[doc(hidden)]
-    pub state_metadata: Vec<StateDebugInfo>,
+    pub(crate) skeleton_id: AssetId,
+    pub(crate) nodes: Vec<GraphNode>,
+    pub(crate) parameter_layout: ParameterLayout,
+    pub(crate) clip_references: Vec<AssetId>,
+    pub(crate) max_concurrent_poses: u8,
+    pub(crate) state_size: u32,
+    pub(crate) state_metadata: Vec<StateDebugInfo>,
 }
 
 impl acacia_core::Resource for AnimationGraph {}

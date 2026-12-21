@@ -128,7 +128,7 @@ struct PlayerState {
     x: i32,
 }
 
-impl acacia_net::NetMessage for PlayerState {
+impl acacia_net::engine::NetMessageEngine for PlayerState {
     fn type_id() -> acacia_net::MessageTypeId {
         acacia_net::MessageTypeId::from_path("test::w6", "PlayerState")
     }
@@ -137,12 +137,14 @@ impl acacia_net::NetMessage for PlayerState {
     }
 }
 
+impl acacia_net::NetMessage for PlayerState {}
+
 #[derive(Debug, Clone, PartialEq, acacia_net::core::wire::NetWire)]
 struct PlayerInput {
     dx: i32,
 }
 
-impl acacia_net::NetMessage for PlayerInput {
+impl acacia_net::engine::NetMessageEngine for PlayerInput {
     fn type_id() -> acacia_net::MessageTypeId {
         acacia_net::MessageTypeId::from_path("test::w6", "PlayerInput")
     }
@@ -150,6 +152,8 @@ impl acacia_net::NetMessage for PlayerInput {
         "PlayerInput"
     }
 }
+
+impl acacia_net::NetMessage for PlayerInput {}
 
 impl Predicted for PlayerState {
     type Input = PlayerInput;

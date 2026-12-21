@@ -12,31 +12,6 @@ fn with_animator(world: &mut acacia_ecs::World, entity: acacia_core::Entity, f: 
 
 pub(super) fn apply(world: &mut acacia_ecs::World, cmd: Animation2dCommand) {
     match cmd {
-        Animation2dCommand::Play { entity, animation } => {
-            if world.is_alive(entity) {
-                crate::write_play(world, entity, animation);
-            }
-        }
-        Animation2dCommand::Pause { entity } => {
-            if world.is_alive(entity) {
-                crate::write_pause(world, entity);
-            }
-        }
-        Animation2dCommand::Resume { entity } => {
-            if world.is_alive(entity) {
-                crate::write_resume(world, entity);
-            }
-        }
-        Animation2dCommand::SetSpeed { entity, speed } => {
-            if world.is_alive(entity) {
-                crate::write_speed(world, entity, speed);
-            }
-        }
-        Animation2dCommand::SetClock { entity, clock } => {
-            if world.is_alive(entity) {
-                crate::write_clock(world, entity, clock);
-            }
-        }
         Animation2dCommand::PlayOwned {
             entity,
             handle,

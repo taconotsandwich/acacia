@@ -185,7 +185,7 @@ fn source_id_of(compiled: &AuthoredAnimationGraph, node: NodeId) -> u32 {
 fn maps_active_nodes_playbacks_transitions_and_stale_revisions() {
     let (document, idle_id, jump_id, channel_id, _edge_idle_id, edge_jump_id) = channel_graph();
     let compiled = compile_authored_animation_graph(&document).expect("valid animation graph");
-    let revision = compiled.graph.revision().unwrap();
+    let revision = acacia_animation3d::engine::graph_revision(&compiled.graph).unwrap();
     let idle_src = source_id_of(&compiled, idle_id);
     let jump_src = source_id_of(&compiled, jump_id);
     let channel_src = source_id_of(&compiled, channel_id);

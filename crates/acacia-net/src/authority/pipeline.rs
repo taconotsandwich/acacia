@@ -310,7 +310,6 @@ fn merge_validation_stats(world: &mut World, delta: ValidationStats) {
 /// Runs one validation pass with the default per-tick knobs. Production
 /// callers should use the installed exclusive system instead so the
 /// plugin's configured knobs apply.
-#[doc(hidden)]
 pub fn run_validation_once(world: &mut World, dt: f32) {
     run_validation(world, dt, 50.0, 100.0, 1000.0)
 }

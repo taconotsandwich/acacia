@@ -55,7 +55,7 @@ pub(crate) fn create_motion_database_asset(
         MotionDatabaseAuthoringError::Incompatible,
     )?;
     let document = MotionDatabaseDocument::new(MotionDatabaseSource::new(
-        imported.skeleton_id,
+        acacia_animation3d::engine::clip_skeleton_id(&imported),
         MotionDatabaseBuildConfig {
             sample_rate: DEFAULT_SAMPLE_RATE,
             pose_bones: Vec::new(),
@@ -80,7 +80,7 @@ pub(crate) fn read_motion_database_retarget(
     let imported: RetargetMap = read_imported(state, &store, target, map)?;
     Ok(MotionDatabaseRetarget {
         map,
-        source_skeleton: imported.source_skeleton(),
+        source_skeleton: acacia_animation3d::engine::retarget_map_source_skeleton(&imported),
     })
 }
 
@@ -158,7 +158,9 @@ fn read_skeleton(
 fn check_config(source: &MotionDatabaseSource, skeleton: &Skeleton, diagnostics: &mut Vec<MotionDatabaseDiagnostic>) {
     let before = diagnostics.len();
     for (index, bone) in source.config.pose_bones.iter().enumerate() {
-        let named = skeleton.bone_names.iter().filter(|name| *name == bone);
+        let named = acacia_animation3d::engine::skeleton_bone_names(skeleton)
+            .iter()
+            .filter(|name| *name == bone);
         let problem = match named.count() {
             0 => MotionDatabaseBuildError::MissingBone(bone.clone()),
             1 => continue,
@@ -185,7 +187,7 @@ fn check_clip(
 ) -> Result<LoadedClipSource<'static>, MotionDatabaseAuthoringError> {
     use MotionDatabaseAuthoringError::Incompatible;
     let clip: AnimationClip = read_imported(state, store, target, entry.clip_id)?;
-    if clip.tracks.resident().is_err() {
+    if acacia_animation3d::engine::clip_tracks(&clip).resident().is_err() {
         return Err(Incompatible(format!(
             "clip {} streams its curves in segments; disable streaming on clips baked into a motion database",
             entry.clip_id
@@ -195,16 +197,22 @@ fn check_clip(
     let retarget = match entry.retarget {
         Some(retarget) => {
             let map: RetargetMap = read_imported(state, store, target, retarget.map)?;
-            if map.source_skeleton() != retarget.source_skeleton {
+            if acacia_animation3d::engine::retarget_map_source_skeleton(&map) != retarget.source_skeleton {
                 return Err(Incompatible(format!(
                     "retarget map {} converts from skeleton {}, not the authored source skeleton {}",
                     retarget.map,
-                    map.source_skeleton(),
+                    acacia_animation3d::engine::retarget_map_source_skeleton(&map),
                     retarget.source_skeleton
                 )));
             }
             let from = read_skeleton(state, server, store, target, retarget.source_skeleton)?;
-            read_skeleton(state, server, store, target, map.target_skeleton())?;
+            read_skeleton(
+                state,
+                server,
+                store,
+                target,
+                acacia_animation3d::engine::retarget_map_target_skeleton(&map),
+            )?;
             load_imported::<RetargetMap, _>(state, server, store, target, retarget.map, Incompatible)?;
             Some((Arc::new(map), Arc::new(from)))
         }
@@ -231,11 +239,12 @@ fn diagnostic(subject: MotionDatabaseSubject, message: impl std::fmt::Display) -
 
 /// The bones in hierarchy order, each deep by how many parents it has.
 fn bones(skeleton: &Skeleton) -> Vec<MotionDatabaseBone> {
-    let mut depths: Vec<usize> = Vec::with_capacity(skeleton.bone_names.len());
-    let mut bones = Vec::with_capacity(skeleton.bone_names.len());
-    for (index, name) in skeleton.bone_names.iter().enumerate() {
-        let parent = skeleton
-            .parent_indices
+    let bone_names = acacia_animation3d::engine::skeleton_bone_names(skeleton);
+    let parent_indices = acacia_animation3d::engine::skeleton_parent_indices(skeleton);
+    let mut depths: Vec<usize> = Vec::with_capacity(bone_names.len());
+    let mut bones = Vec::with_capacity(bone_names.len());
+    for (index, name) in bone_names.iter().enumerate() {
+        let parent = parent_indices
             .get(index)
             .and_then(|parent| usize::try_from(*parent).ok());
         let depth = parent

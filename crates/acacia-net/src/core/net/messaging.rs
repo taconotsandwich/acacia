@@ -113,7 +113,7 @@ impl NetSession {
     /// Frame layout matches [`crate::core::codec`] exactly so a peer
     /// using the typed `Sender<T>` decodes interchangeably with one using
     /// `send_raw`.
-    pub fn send_raw(
+    pub(crate) fn send_raw(
         &self,
         conn: ConnectionId,
         type_id: MessageTypeId,
@@ -125,7 +125,12 @@ impl NetSession {
     }
 
     /// Broadcast variant of [`NetSession::send_raw`].
-    pub fn broadcast_raw(&self, type_id: MessageTypeId, channel: ChannelKind, payload: &[u8]) -> Result<(), NetError> {
+    pub(crate) fn broadcast_raw(
+        &self,
+        type_id: MessageTypeId,
+        channel: ChannelKind,
+        payload: &[u8],
+    ) -> Result<(), NetError> {
         let bytes = encode_raw_frame(type_id, channel, payload)?;
         self.runtime.send(NetCommand::Broadcast { channel, bytes })
     }
@@ -135,7 +140,7 @@ impl NetSession {
     /// sending. Updates the channel-conflict map on the `NetSession` resource
     /// so a subsequent typed `open_sender::<T>` with the same id + a
     /// different channel kind fails with `NetError::Conflict`.
-    pub fn register_raw_send(&self, type_id: MessageTypeId, channel: ChannelKind) -> Result<(), NetError> {
+    pub(crate) fn register_raw_send(&self, type_id: MessageTypeId, channel: ChannelKind) -> Result<(), NetError> {
         self.register_raw_wire(type_id, channel)
     }
 
@@ -164,7 +169,7 @@ impl NetSession {
     /// True if any inbox (typed or raw) is currently registered for
     /// `type_id`. Used by the C ABI to short-circuit double-registration.
     #[cfg(feature = "script-bridge")]
-    pub fn has_raw_inbox(&self, type_id: MessageTypeId) -> bool {
+    pub(crate) fn has_raw_inbox(&self, type_id: MessageTypeId) -> bool {
         self.runtime.has_inbox(type_id)
     }
 }

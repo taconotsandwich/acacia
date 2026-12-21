@@ -1,5 +1,4 @@
 use super::*;
-use acacia_animation3d::AnimationClip;
 use acacia_animation3d::clip_source::AnimationClipSource;
 use acacia_animation3d::montage::{
     BlendParams, Montage, MontageDescriptor, MontageEventDescriptor, MontageInterruption, MontageSectionDescriptor,
@@ -87,7 +86,8 @@ fn fixture(second_end: f32) -> Fixture {
     let clip_path = root.join("clip-object");
     fs::write(
         &clip_path,
-        acacia_animation3d::asset_codec::encode(&AnimationClip::new(AssetId::new(), 1.0, 30.0)).unwrap(),
+        acacia_animation3d::asset_codec::encode(&acacia_animation3d::engine::clip_new(AssetId::new(), 1.0, 30.0))
+            .unwrap(),
     )
     .unwrap();
     let key = AssetKey::project("assets/attack.acaciadata").unwrap();
@@ -149,18 +149,41 @@ fn an_authored_montage_imports_with_everything_it_authored() {
     assert_eq!(output.type_name, MONTAGE_TYPE_NAME);
     assert_eq!(output.dependencies.len(), 1);
     let montage: Montage = acacia_animation3d::asset_codec::decode(&fs::read(&output.output_path).unwrap()).unwrap();
-    assert_eq!(montage.slot, "upper");
-    assert!(montage.root_motion);
-    assert_eq!(montage.blend_in.duration, 0.25);
-    assert_eq!(montage.blend_out.curve, Ease::InQuad);
-    assert_eq!(montage.blend_out_trigger, 0.125);
-    assert_eq!(montage.interruption.replacement, SlotReplacement::Reject);
-    assert_eq!(montage.interruption.on_owner_exit, PlaybackStop::Immediate);
-    assert_eq!(montage.duration, 1.0);
-    assert_eq!(montage.sections[0].next_section.as_deref(), Some("B"));
-    assert_eq!(montage.sections[1].clip_start, 0.5);
-    let hit = &montage.sections[0].tags[0];
-    assert_eq!((hit.name.as_str(), hit.start_time, hit.end_time), ("Hit", 0.125, 0.25));
+    assert_eq!(acacia_animation3d::engine::montage_slot(&montage), "upper");
+    assert!(acacia_animation3d::engine::montage_root_motion(&montage));
+    assert_eq!(acacia_animation3d::engine::montage_blend_in(&montage).duration, 0.25);
+    assert_eq!(
+        acacia_animation3d::engine::montage_blend_out(&montage).curve,
+        Ease::InQuad
+    );
+    assert_eq!(acacia_animation3d::engine::montage_blend_out_trigger(&montage), 0.125);
+    assert_eq!(
+        acacia_animation3d::engine::montage_interruption(&montage).replacement,
+        SlotReplacement::Reject
+    );
+    assert_eq!(
+        acacia_animation3d::engine::montage_interruption(&montage).on_owner_exit,
+        PlaybackStop::Immediate
+    );
+    assert_eq!(acacia_animation3d::engine::montage_duration(&montage), 1.0);
+    let sections = acacia_animation3d::engine::montage_sections(&montage);
+    assert_eq!(
+        acacia_animation3d::engine::montage_section_next_section(&sections[0]),
+        Some("B")
+    );
+    assert_eq!(
+        acacia_animation3d::engine::montage_section_clip_start(&sections[1]),
+        0.5
+    );
+    let hit = &acacia_animation3d::engine::montage_section_tags(&sections[0])[0];
+    assert_eq!(
+        (
+            hit.name.as_str(),
+            acacia_animation3d::engine::animation_tag_start_time(hit),
+            acacia_animation3d::engine::animation_tag_end_time(hit),
+        ),
+        ("Hit", 0.125, 0.25)
+    );
 }
 
 #[test]

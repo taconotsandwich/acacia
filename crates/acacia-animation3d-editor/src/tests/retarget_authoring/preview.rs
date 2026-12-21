@@ -8,13 +8,13 @@ use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use glam::Quat;
 
 fn fixture() -> (RetargetMapDocument, Skeleton, Skeleton, AnimationClip) {
-    let source = Skeleton::new(
+    let source = acacia_animation3d::engine::skeleton_new(
         vec!["root".into()],
         vec![-1],
         vec![BoneTransform::IDENTITY],
         vec![Mat4::IDENTITY],
     );
-    let target = Skeleton::new(
+    let target = acacia_animation3d::engine::skeleton_new(
         vec!["pelvis".into(), "child".into()],
         vec![-1, 0],
         vec![
@@ -45,16 +45,20 @@ fn fixture() -> (RetargetMapDocument, Skeleton, Skeleton, AnimationClip) {
         translation_scale: 2.0,
         root_motion: None,
     };
-    let mut clip = AnimationClip::new(descriptor.source_skeleton, 1.0, 30.0);
-    clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
-        bone_index: 0,
-        translations: Curve::new(
-            vec![CurveKey::new(0.0, Vec3::ZERO), CurveKey::new(1.0, Vec3::X * 4.0)],
-            CurveInterpolation::Linear,
-        ),
-        rotations: Curve::new(vec![], CurveInterpolation::Linear),
-        scales: Curve::new(vec![], CurveInterpolation::Linear),
-    });
+    let mut clip = acacia_animation3d::engine::clip_new(descriptor.source_skeleton, 1.0, 30.0);
+    acacia_animation3d::engine::clip_tracks_mut(&mut clip)
+        .resident_mut()
+        .unwrap()
+        .bones
+        .push(BoneTrack {
+            bone_index: 0,
+            translations: Curve::new(
+                vec![CurveKey::new(0.0, Vec3::ZERO), CurveKey::new(1.0, Vec3::X * 4.0)],
+                CurveInterpolation::Linear,
+            ),
+            rotations: Curve::new(vec![], CurveInterpolation::Linear),
+            scales: Curve::new(vec![], CurveInterpolation::Linear),
+        });
     (RetargetMapDocument::new(descriptor).unwrap(), source, target, clip)
 }
 
@@ -80,13 +84,13 @@ fn scrub_uses_runtime_retargeting_and_preserves_unmapped_target_rest_pose() {
 #[test]
 fn mismatched_clip_identity_and_invalid_duration_do_not_show_an_unretargeted_pose() {
     let (document, source, target, mut clip) = fixture();
-    clip.skeleton_id = AssetId::new();
+    *acacia_animation3d::engine::clip_skeleton_id_mut(&mut clip) = AssetId::new();
     assert!(matches!(
         RetargetMotionPreview::new(&document, source.clone(), target.clone(), clip.clone()),
         Err(RetargetAuthoringError::Sampling(_))
     ));
-    clip.skeleton_id = document.descriptor().source_skeleton;
-    clip.duration = f32::NAN;
+    *acacia_animation3d::engine::clip_skeleton_id_mut(&mut clip) = document.descriptor().source_skeleton;
+    *acacia_animation3d::engine::clip_duration_mut(&mut clip) = f32::NAN;
     assert!(RetargetMotionPreview::new(&document, source, target, clip).is_err());
 }
 

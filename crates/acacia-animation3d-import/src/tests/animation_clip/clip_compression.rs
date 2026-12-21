@@ -1,6 +1,6 @@
 use super::*;
 use acacia_animation3d::AnimationClip;
-use acacia_animation3d::skeleton::{BoneTransform, Skeleton};
+use acacia_animation3d::skeleton::BoneTransform;
 use acacia_asset::{
     AssetKey, ImportActionIdentity, ImportAnalyzeRequest, ImportAssetDependency, ImportExecuteRequest,
     ImportPrimaryInput, ImportTarget, ImporterActionIdentity, ImporterImplementation, ImporterSettings, hash_file,
@@ -56,7 +56,7 @@ fn import_with_skeleton(bone_names: &[&str], compression: &str) -> Result<Animat
     let header = format!("skeleton = \"{skeleton_id}\"\n{compression}");
     fs::write(&path, source(&header)).unwrap();
     let bones = bone_names.len();
-    let skeleton = Skeleton::new(
+    let skeleton = acacia_animation3d::engine::skeleton_new(
         bone_names.iter().map(|name| name.to_string()).collect(),
         (0..bones).map(|bone| bone as i16 - 1).collect(),
         vec![BoneTransform::IDENTITY; bones],
@@ -127,15 +127,27 @@ fn authored_clip_bakes_compression_and_explicit_lossless_track_overrides() {
     for (compression, expected) in [("", true), ("[compression.bone_tracks.hips]\ntranslation = 0.0", false)] {
         let clip = import_with_skeleton(&["hips", "spine"], compression).unwrap();
         assert_eq!(
-            clip.tracks.resident().unwrap().bones[0].translations.is_compressed(),
+            acacia_animation3d::engine::clip_tracks(&clip).resident().unwrap().bones[0]
+                .translations
+                .is_compressed(),
             expected
         );
         decoded.push(clip);
     }
     for index in 0..1024 {
         let time = index as f32 / 1023.0;
-        let error = (decoded[0].tracks.resident().unwrap().bones[0].translations.sample(time)
-            - decoded[1].tracks.resident().unwrap().bones[0].translations.sample(time))
+        let error = (acacia_animation3d::engine::clip_tracks(&decoded[0])
+            .resident()
+            .unwrap()
+            .bones[0]
+            .translations
+            .sample(time)
+            - acacia_animation3d::engine::clip_tracks(&decoded[1])
+                .resident()
+                .unwrap()
+                .bones[0]
+                .translations
+                .sample(time))
         .length();
         assert!(error <= 0.001, "{time}: {error}");
     }
@@ -207,7 +219,12 @@ fn authored_clips_without_a_skeleton_accept_only_clip_level_morph_overrides() {
         let result = execute(&request).map_err(|error| error.to_string())?;
         let bytes = fs::read(&result.outputs[0].output_path).unwrap();
         let clip: AnimationClip = acacia_animation3d::asset_codec::decode(&bytes).unwrap();
-        Ok(clip.tracks.resident().unwrap().morphs[0].weights.is_compressed())
+        Ok(acacia_animation3d::engine::clip_tracks(&clip)
+            .resident()
+            .unwrap()
+            .morphs[0]
+            .weights
+            .is_compressed())
     };
     assert_eq!(import("default", ""), Ok(true));
     assert_eq!(import("unscoped", "[compression.morph_tracks]\nsmile = 0.0"), Ok(false));
@@ -255,7 +272,7 @@ fn authored_streaming_emits_lazy_segments_with_canonical_subasset_ids() {
     let primary = &result.outputs[0];
     let bytes = fs::read(&primary.output_path).unwrap();
     let clip: acacia_animation3d::AnimationClip = acacia_animation3d::asset_codec::decode(&bytes).unwrap();
-    let acacia_animation3d::ClipTrackStorage::Segmented(index) = &clip.tracks else {
+    let acacia_animation3d::ClipTrackStorage::Segmented(index) = acacia_animation3d::engine::clip_tracks(&clip) else {
         panic!("segmented")
     };
     for reference in index.segments() {
@@ -318,17 +335,22 @@ time = 0.5
 "#,
     )
     .unwrap();
-    assert_eq!(clip.tags.len(), 2);
-    assert_eq!(clip.tags[0].name, "swing");
-    assert_eq!(clip.tags[0].end_time, 0.5);
+    let tags = acacia_animation3d::engine::clip_tags(&clip);
+    assert_eq!(tags.len(), 2);
+    assert_eq!(tags[0].name, "swing");
+    assert_eq!(acacia_animation3d::engine::animation_tag_end_time(&tags[0]), 0.5);
     assert!(matches!(
-        &clip.tags[0].payload,
+        acacia_animation3d::engine::animation_tag_payload(&tags[0]),
         acacia_animation3d::TagPayload::Map(values) if values.contains_key("strength")
     ));
-    assert!(matches!(clip.tags[1].payload, acacia_animation3d::TagPayload::None));
-    assert_eq!(clip.sync_markers.len(), 1);
-    assert_eq!(clip.sync_markers[0].name, "foot");
-    assert_eq!(clip.sync_markers[0].time, 0.5);
+    assert!(matches!(
+        acacia_animation3d::engine::animation_tag_payload(&tags[1]),
+        acacia_animation3d::TagPayload::None
+    ));
+    let markers = acacia_animation3d::engine::clip_sync_markers(&clip);
+    assert_eq!(markers.len(), 1);
+    assert_eq!(markers[0].name, "foot");
+    assert_eq!(markers[0].time, 0.5);
 }
 
 #[test]

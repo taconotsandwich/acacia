@@ -46,7 +46,7 @@ pub(crate) fn net_apply_client(world: &mut World) {
 
     // Drain inbox first so we release the borrow before calling per-entry
     // mutators on `world`.
-    let messages = world.resource::<NetInbox<ReplicationMessage>>().drain();
+    let messages = world.resource::<NetInbox<ReplicationMessage>>().drain_incoming();
 
     if messages.is_empty() {
         return;
@@ -162,7 +162,7 @@ pub(crate) fn net_recv_acks(world: &mut World) {
     if world.get_resource::<NetInbox<ReplicationAck>>().is_none() {
         return;
     }
-    let incoming = world.resource::<NetInbox<ReplicationAck>>().drain();
+    let incoming = world.resource::<NetInbox<ReplicationAck>>().drain_incoming();
     if incoming.is_empty() {
         return;
     }

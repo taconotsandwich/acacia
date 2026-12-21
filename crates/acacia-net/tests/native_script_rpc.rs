@@ -49,8 +49,8 @@ struct Player {
     values: Vec<u8>,
     deltas: Vec<i32>,
     notice: u32,
-    acknowledgment: Option<Result<(), acacia_net::rpc::ScriptRpcError>>,
-    repeated_acknowledgment: Option<Result<(), acacia_net::rpc::ScriptRpcError>>,
+    acknowledgment: Option<Result<(), acacia_net::NetError>>,
+    repeated_acknowledgment: Option<Result<(), acacia_net::NetError>>,
     aimed: Option<Entity>,
     marked: Vec<Entity>,
 }
@@ -91,14 +91,14 @@ impl Player {
     #[server_rpc(name = "Step", predict)]
     fn step(&mut self, ctx: &mut ScriptCtx<'_>, context: RpcContext, delta: u64) {
         use acacia_net::rpc::RpcPhase;
-        self.phases.push(context.phase);
-        self.number += if context.phase == RpcPhase::Authority {
+        self.phases.push(context.phase());
+        self.number += if context.phase() == RpcPhase::Authority {
             delta.min(3)
         } else {
             delta
         };
         self.authority_updates += 1;
-        if context.phase != RpcPhase::Authority {
+        if context.phase() != RpcPhase::Authority {
             ctx.destroy(ctx.entity());
         }
     }
@@ -306,9 +306,9 @@ fn generated_native_sender_dispatches_live_instances_and_replicates_result() {
     assert_eq!(received.values, [8, 9]);
     assert_eq!(received.deltas, [-1, i32::MAX]);
     let context = received.context.unwrap();
-    assert_eq!(context.sender, PEER);
-    assert_eq!(context.entity, entity);
-    assert_eq!(context.input_tick, u32::MAX);
+    assert_eq!(context.sender(), PEER);
+    assert_eq!(context.entity(), entity);
+    assert_eq!(context.input_tick(), u32::MAX);
     assert_eq!(client.read(replica).number, u64::MAX);
     assert_eq!(client.read(replica).calls, 0);
     server.send(entity, true, |ctx| Player::send_notice(ctx, 42, PEER).unwrap());
@@ -391,20 +391,14 @@ fn rpc_only_script_spawns_and_dispatches_without_dummy_replicated_fields() {
 
 #[test]
 fn generated_senders_reject_invalid_role_readiness_and_interest_before_commit() {
-    use acacia_net::rpc::ScriptRpcError;
+    use acacia_net::NetError;
     let (mut server, mut client, entity, replica) = ready_pair();
     server.send(entity, true, |ctx| {
-        assert_eq!(
-            Player::send_apply(ctx, 1, vec![], vec![]),
-            Err(ScriptRpcError::WrongDirection)
-        );
+        assert_eq!(Player::send_apply(ctx, 1, vec![], vec![]), Err(NetError::Conflict));
     });
     client.app.world.insert_resource(EcsIrReplicationStatus::default());
     client.send(replica, true, |ctx| {
-        assert_eq!(
-            Player::send_apply(ctx, 1, vec![], vec![]),
-            Err(ScriptRpcError::PeerNotReady)
-        );
+        assert_eq!(Player::send_apply(ctx, 1, vec![], vec![]), Err(NetError::NotConnected));
     });
     #[cfg(feature = "interest")]
     {
@@ -413,7 +407,7 @@ fn generated_senders_reject_invalid_role_readiness_and_interest_before_commit() 
             .world
             .insert_resource(acacia_net::interest::InterestTracker::new(Default::default()));
         server.send(entity, true, |ctx| {
-            assert_eq!(Player::send_notice(ctx, 1, PEER), Err(ScriptRpcError::EntityNotVisible));
+            assert_eq!(Player::send_notice(ctx, 1, PEER), Err(NetError::Conflict));
         });
     }
     assert_eq!(server.read(entity).calls, 0);
@@ -421,24 +415,18 @@ fn generated_senders_reject_invalid_role_readiness_and_interest_before_commit() 
 
 #[test]
 fn generated_senders_share_capacity_with_deferred_and_outbound_calls() {
-    use acacia_net::rpc::ScriptRpcError;
+    use acacia_net::NetError;
     let (_, mut client, _, replica) = ready_pair();
     for commit in [false, true] {
         client.send(replica, commit, |ctx| {
             for _ in 0..1024 {
                 Player::send_apply(ctx, 1, vec![], vec![]).unwrap();
             }
-            assert_eq!(
-                Player::send_apply(ctx, 1, vec![], vec![]),
-                Err(ScriptRpcError::Capacity)
-            );
+            assert_eq!(Player::send_apply(ctx, 1, vec![], vec![]), Err(NetError::Backpressure));
         });
     }
     client.send(replica, true, |ctx| {
-        assert_eq!(
-            Player::send_apply(ctx, 1, vec![], vec![]),
-            Err(ScriptRpcError::Capacity)
-        );
+        assert_eq!(Player::send_apply(ctx, 1, vec![], vec![]), Err(NetError::Backpressure));
     });
 }
 

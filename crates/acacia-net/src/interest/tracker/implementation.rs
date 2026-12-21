@@ -177,13 +177,13 @@ impl InterestTracker {
                     continue;
                 }
                 match rule {
-                    NetworkVisibility::Spatial => {
+                    InterestVisibility::Spatial => {
                         // Spatial + outside radius => not relevant. Skip.
                     }
-                    NetworkVisibility::Always
-                    | NetworkVisibility::OwnerOnly
-                    | NetworkVisibility::TeamOnly(_)
-                    | NetworkVisibility::Custom(_) => match self.rules.evaluate_static(entity, conn, false) {
+                    InterestVisibility::Always
+                    | InterestVisibility::OwnerOnly
+                    | InterestVisibility::TeamOnly(_)
+                    | InterestVisibility::Custom(_) => match self.rules.evaluate_static(entity, conn, false) {
                         StaticRuleOutcome::Decided(true) => {
                             new_set.insert(entity);
                         }

@@ -29,7 +29,7 @@ struct ConformanceActor {
 impl ConformanceActor {
     #[server_rpc(name = "Move", predict)]
     fn move_to(&mut self, _cx: &mut ScriptCtx<'_>, context: RpcContext, position: f32) {
-        self.Position = if context.phase == RpcPhase::Authority {
+        self.Position = if context.phase() == RpcPhase::Authority {
             self.Moves += 1;
             position.clamp(-100.0, 100.0)
         } else {
@@ -61,16 +61,14 @@ impl ConformanceActor {
         } else {
             NetworkVisibility::Always
         };
-        cx.interest()
-            .expect("authoritative interest controls")
-            .track(entity, Default::default(), rule)
+        cx.track(entity, Default::default(), rule)
             .expect("actor visibility");
     }
 
     #[server_rpc(name = "HandOff")]
     fn hand_off(&mut self, cx: &mut ScriptCtx<'_>, context: RpcContext, target: u64) {
         let peer = ConnectionId(target);
-        assert_ne!(peer, context.sender, "hand-off requires another client");
+        assert_ne!(peer, context.sender(), "hand-off requires another client");
         assert!(
             cx.resource::<NetSession>()
                 .expect("network session")
@@ -127,9 +125,7 @@ impl Gameplay {
                 .expect("spawn actor");
             cx.set_network_owner(actor, Some(peer))
                 .expect("assign actor");
-            cx.interest()
-                .expect("authoritative interest controls")
-                .track(actor, Default::default(), NetworkVisibility::Always)
+            cx.track(actor, Default::default(), NetworkVisibility::Always)
                 .expect("publish actor");
             self.actors.insert(peer, actor);
         }

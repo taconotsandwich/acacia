@@ -6,7 +6,7 @@ use glam::Vec3;
 
 use super::*;
 use crate::core::net::ConnectionId;
-use crate::interest::visibility::NetworkVisibility;
+use crate::interest::visibility::InterestVisibility;
 
 fn entity(n: u32) -> Entity {
     Entity::new(n, 1)
@@ -142,7 +142,7 @@ fn custom_predicate_excludes_entity() {
     let behind_wall: VisibilityPredicate = Arc::new(|_world, _entity, _conn| false);
     tracker
         .rules_mut()
-        .set_entity_override(e, NetworkVisibility::Custom(behind_wall));
+        .set_entity_override(e, InterestVisibility::Custom(behind_wall));
 
     tracker.tick(&w);
     let spawns = tracker.drain_spawns();
@@ -161,7 +161,7 @@ fn always_relevant_entity_outside_radius() {
     tracker.set_view_origin(c, Vec3::ZERO);
     // Entity is far outside the interest radius.
     tracker.track_entity(e, Vec3::new(9999.0, 0.0, 0.0));
-    tracker.rules_mut().set_entity_override(e, NetworkVisibility::Always);
+    tracker.rules_mut().set_entity_override(e, InterestVisibility::Always);
 
     tracker.tick(&w);
     let spawns = tracker.drain_spawns();
@@ -185,7 +185,9 @@ fn owner_only_relevancy() {
     tracker.set_view_origin(other, Vec3::ZERO);
     tracker.track_entity(e, Vec3::new(5.0, 0.0, 0.0));
 
-    tracker.rules_mut().set_entity_override(e, NetworkVisibility::OwnerOnly);
+    tracker
+        .rules_mut()
+        .set_entity_override(e, InterestVisibility::OwnerOnly);
     tracker.rules_mut().set_owner(e, owner);
 
     tracker.tick(&w);
@@ -216,7 +218,7 @@ fn team_only_relevancy() {
 
     tracker
         .rules_mut()
-        .set_entity_override(e, NetworkVisibility::TeamOnly(team_a));
+        .set_entity_override(e, InterestVisibility::TeamOnly(team_a));
     tracker.rules_mut().set_entity_team(e, team_a);
     tracker.rules_mut().set_conn_team(c_a, team_a);
     // c_b has no team assigned.
@@ -277,7 +279,7 @@ fn interest_custom_predicate_evaluates_after_update_returns() {
     });
     tracker
         .rules_mut()
-        .set_entity_override(e, NetworkVisibility::Custom(predicate));
+        .set_entity_override(e, InterestVisibility::Custom(predicate));
 
     // Phase 1: read-only.
     let plan = tracker.plan_update();
@@ -341,7 +343,7 @@ fn interest_custom_predicate_sees_real_world_in_phase_two() {
     });
     tracker
         .rules_mut()
-        .set_entity_override(e, NetworkVisibility::Custom(predicate));
+        .set_entity_override(e, InterestVisibility::Custom(predicate));
 
     let plan = tracker.plan_update();
     let resolved = plan.resolve_custom(&w);

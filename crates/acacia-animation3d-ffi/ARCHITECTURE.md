@@ -31,10 +31,13 @@ Package: `acacia-animation3d`. Zone: runtime.
 
 1. Every `#[unsafe(no_mangle)]` export is in the `domain_ffi_exports!`
    table in `src/lib.rs`, under the same feature as its definition.
-2. A write during script dispatch (`is_deferred`) becomes an
+2. Property and parameter writes during script dispatch (`is_deferred`)
+   validate immediately through `checked_write`, update the `Animator3D`
+   overlay so same-frame reads observe them, and queue via
+   `push_world_command`. Other deferred writes become an
    `AnimationCommand` for `commands::apply`. A deferred play writes its
-   handle at once (`Animator3D::issue_playback`), so handles keep call
-   order; a refused play still gets a handle that reads `Rejected`.
+   handle at once (`engine::animator_issue_playback`), so handles keep
+   call order; a refused play still gets a handle that reads `Rejected`.
 3. A gone target reads `TargetLost` and an empty handle `Unknown`; a
    query never fails because a playback ended.
 4. Checkpoints run only in `AnimationCheckpointRestore` (early update)

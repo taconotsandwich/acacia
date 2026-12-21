@@ -28,18 +28,6 @@ using Acacia;
     "The Rust Component derive fills in this method; C# declares components as classes."
 )]
 [assembly: NoCSharpTwin(
-    "acacia_net::NetMessage::COMPRESS",
-    "The Rust NetMessage derive fills in this constant; C# uses INetSerializable."
-)]
-[assembly: NoCSharpTwin(
-    "acacia_net::NetMessage::type_id",
-    "The Rust NetMessage derive fills in this method; C# uses INetSerializable."
-)]
-[assembly: NoCSharpTwin(
-    "acacia_net::NetMessage::type_name",
-    "The Rust NetMessage derive fills in this method; C# uses INetSerializable."
-)]
-[assembly: NoCSharpTwin(
     "acacia_script_rs::OptionsType",
     "C# marks options types with [Options] and checks registration at run time; Rust needs a trait "
         + "bound for generic code."
@@ -56,11 +44,6 @@ using Acacia;
 [assembly: NoCSharpTwin(
     "acacia_audio::AudioEffectProcessor",
     "Native effects run on the audio thread; C# configures effects and does not implement them."
-)]
-[assembly: NoCSharpTwin(
-    "acacia_net::WebSocketServerConfig",
-    "C# passes the path, the WebSocketServerSecurity and the allowed origins to NetworkListener.WebSocket; "
-        + "Rust holds them in one config."
 )]
 [assembly: NoCSharpTwin(
     "acacia_render::AcaciaRenderFeatureScript",

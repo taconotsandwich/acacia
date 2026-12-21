@@ -54,23 +54,22 @@ impl ClipTiming {
             end += duration;
             frame_offsets.push(end);
         }
-        Ok(SpriteAnimationClip {
+        Ok(acacia_animation2d::engine::clip_new(
             // The animator picks a frame from the offsets and never loads these;
             // the panel maps the frame it picks to the sprite the frame references.
-            frames: self.durations.iter().map(|_| Handle::new(AssetId::new())).collect(),
+            self.durations.iter().map(|_| Handle::new(AssetId::new())).collect(),
             frame_offsets,
-            repeat_count: self
-                .repeat_count
+            self.repeat_count
                 .parse()
                 .map_err(|_| format!("Repeat count {:?} is not a count.", self.repeat_count))?,
-            direction: match self.direction.as_str() {
+            match self.direction.as_str() {
                 "forward" => PlaybackDirection::Forward,
                 "ping_pong" => PlaybackDirection::PingPong,
                 "reverse" => PlaybackDirection::Reverse,
                 "ping_pong_reverse" => PlaybackDirection::PingPongReverse,
                 direction => return Err(format!("Direction {direction:?} is not a direction.")),
             },
-        })
+        ))
     }
 
     /// Where the frame starts on the panel's timeline.
@@ -82,12 +81,12 @@ impl ClipTiming {
 /// The playback time that shows `position` on the panel's timeline, which draws one
 /// traversal in authored frame order whatever the direction plays it in.
 fn traversal_time(clip: &SpriteAnimationClip, position: f32) -> f32 {
-    let end = clip.traversal_duration();
+    let end = acacia_animation2d::engine::clip_traversal_duration(clip);
     // The end itself belongs to the next traversal. Reverse sampling also reads
     // just before the time it is given, so it needs a margin a rounding cannot eat.
     let margin = end * 1e-6;
     let position = position.clamp(0.0, end - margin);
-    match clip.direction {
+    match acacia_animation2d::engine::clip_direction(clip) {
         PlaybackDirection::Forward | PlaybackDirection::PingPong => position,
         PlaybackDirection::Reverse | PlaybackDirection::PingPongReverse => (end - position - margin).max(0.0),
     }
@@ -140,7 +139,7 @@ impl Player {
     /// Start the playback `owner` holds, paused at the start.
     pub(crate) fn begin(&mut self, owner: PlaybackOwner) {
         self.owner = owner;
-        let clip = self.run.animator().animation().clone();
+        let clip = acacia_animation2d::engine::animator_animation(&self.run.animator()).clone();
         self.start(clip);
         self.run.animator_mut().pause();
         self.run.step(0.0);
@@ -153,7 +152,7 @@ impl Player {
             owner: self.owner,
             replacement: SpriteReplacement::Interrupt,
         };
-        self.run.animator_mut().play_owned(clip, options);
+        acacia_animation2d::engine::animator_play_owned(self.run.animator_mut(), clip, options);
     }
 
     /// Play the clip `view` shows if it changed, from where this one had got to. A
@@ -164,7 +163,7 @@ impl Player {
         if timing == self.timing {
             return;
         }
-        let held = self.run.animator().animation().clone();
+        let held = acacia_animation2d::engine::animator_animation(&self.run.animator()).clone();
         match timing.clip() {
             Ok(clip) if held.state() == AssetState::Loaded => {
                 held.reload_with(clip);
@@ -197,12 +196,13 @@ impl Player {
         }
         let (clip, time, running) = {
             let animator = self.run.animator();
-            let clip = animator.animation().clone();
+            let clip = acacia_animation2d::engine::animator_animation(&animator).clone();
             let played_out = clip
                 .get()
                 .is_some_and(|clip| clip.playback_duration().is_some_and(|end| animator.time() >= end));
             let time = if played_out { 0.0 } else { animator.time() };
-            let running = animator.playbacks().is_running(animator.current_playback());
+            let running =
+                acacia_animation2d::engine::animator_playbacks(&animator).is_running(animator.current_playback());
             (clip, time, running)
         };
         if !running {
@@ -218,7 +218,7 @@ impl Player {
         if self.problem.is_some() {
             return;
         }
-        let clip = self.run.animator().animation().clone();
+        let clip = acacia_animation2d::engine::animator_animation(&self.run.animator()).clone();
         self.start(clip);
         self.run.step(0.0);
     }
@@ -242,7 +242,9 @@ impl Player {
         }
         let animator = self.run.animator_mut();
         animator.pause();
-        let time = animator.animation().get().map(|clip| traversal_time(&clip, position));
+        let time = acacia_animation2d::engine::animator_animation(animator)
+            .get()
+            .map(|clip| traversal_time(&clip, position));
         if let Some(time) = time {
             animator.seek(time);
         }
@@ -299,10 +301,13 @@ impl Player {
         let animator = self.run.animator();
         let frame = animator.current_frame();
         let key = frame.and_then(|frame| animation_keys(panel).nth(frame));
-        let clip = animator.animation().get();
+        let clip = acacia_animation2d::engine::animator_animation(&animator).get();
         let total_label = clip.map_or_else(String::new, |clip| match clip.playback_duration() {
             Some(total) => format!("Total {}", seconds(total)),
-            None => format!("{} per cycle", seconds(clip.cycle_duration())),
+            None => format!(
+                "{} per cycle",
+                seconds(acacia_animation2d::engine::clip_cycle_duration(&clip))
+            ),
         });
         AnimationPreviewView {
             asset_id: asset_id.to_string(),

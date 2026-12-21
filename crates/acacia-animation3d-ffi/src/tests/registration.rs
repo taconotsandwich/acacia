@@ -1,4 +1,4 @@
-use acacia_animation3d::AnimationClip;
+use acacia_animation3d::{AnimationClip, engine};
 use acacia_core::AssetId;
 use acacia_loader::{Handle, UntypedHandle};
 use acacia_scripting_core::assets::{alloc_asset_handle, release_asset_handle};
@@ -10,7 +10,7 @@ fn register_wires_loaded_animation_clip_query() {
     super::register();
     let typed = Handle::<AnimationClip>::new(AssetId::new());
     typed.set_loading();
-    assert!(typed.set_loaded(AnimationClip::new(AssetId::NIL, 2.5, 60.0)));
+    assert!(typed.set_loaded(engine::clip_new(AssetId::NIL, 2.5, 60.0)));
     let handle = alloc_asset_handle(UntypedHandle::from_typed(&typed));
     let info = loaded_asset_info::<AnimationClipInfo>(handle).expect("clip info registered");
     assert_eq!(info.duration, 2.5);
@@ -30,7 +30,7 @@ fn register_wires_animator3d_component_probe() {
     );
     world.insert(
         entity,
-        acacia_animation3d::Animator3D::new(AssetId::NIL, 0, &acacia_animation3d::ParameterLayout::default()),
+        engine::animator_new(AssetId::NIL, 0, &acacia_animation3d::ParameterLayout::default()),
     );
     assert_eq!(
         acacia_scripting_ffi::ffi::component_probe::managed_component_exists(&world, entity, 0),
