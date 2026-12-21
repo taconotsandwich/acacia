@@ -52,6 +52,8 @@ fn wire_schema(domain: &str) -> GraphSchema {
         settings: Vec::new(),
         variable_types: Vec::new(),
         point_surfaces: Vec::new(),
+        node_previews: Vec::new(),
+        subgraphs: Vec::new(),
         domain: descriptor(domain).unwrap(),
         version: 1,
         capabilities: GraphCapabilities::empty(),

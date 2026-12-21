@@ -203,6 +203,8 @@ fn declared_list_schema(key: &str, default: GraphValue) -> GraphSchema {
         settings: Vec::new(),
         variable_types: Vec::new(),
         point_surfaces: Vec::new(),
+        node_previews: Vec::new(),
+        subgraphs: Vec::new(),
         domain: descriptor("test.editor.graph").unwrap(),
         version: 1,
         capabilities: GraphCapabilities::empty(),

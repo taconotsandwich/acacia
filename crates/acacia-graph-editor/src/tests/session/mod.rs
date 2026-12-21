@@ -24,6 +24,8 @@ mod empty_domain;
 mod hierarchy;
 #[path = "lists.rs"]
 mod lists;
+#[path = "multi_session.rs"]
+mod multi_session;
 #[path = "properties.rs"]
 mod properties;
 #[path = "schemas.rs"]

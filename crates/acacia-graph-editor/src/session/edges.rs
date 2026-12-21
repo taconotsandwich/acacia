@@ -16,8 +16,7 @@ impl<S: Borrow<EditorSession>> GraphSession<S> {
             return false;
         };
         self.graph()
-            .session
-            .as_ref()
+            .active_session()
             .is_some_and(|session| session.source().graph().edges.iter().any(|edge| edge.id == id))
     }
 
@@ -27,7 +26,7 @@ impl<S: Borrow<EditorSession>> GraphSession<S> {
         let (Ok(id), Ok(key), Some(session)) = (
             edge.parse::<EdgeId>(),
             DescriptorKey::new(property),
-            self.graph().session.as_ref(),
+            self.graph().active_session(),
         ) else {
             return Vec::new();
         };
@@ -52,7 +51,7 @@ impl<S: Borrow<EditorSession>> GraphSession<S> {
             .parse::<EdgeId>()
             .map_err(|_| GraphAuthoringError::InvalidElementId(id.to_string()))?;
         let key = DescriptorKey::new(property).map_err(|error| GraphAuthoringError::InvalidEdit(error.to_string()))?;
-        let session = self.graph().session.as_ref().ok_or(GraphAuthoringError::NoOpenGraph)?;
+        let session = self.graph().active_session().ok_or(GraphAuthoringError::NoOpenGraph)?;
         let graph = session.source().graph();
         let model = graph
             .edges
@@ -68,7 +67,7 @@ impl<S: Borrow<EditorSession>> GraphSession<S> {
     }
 
     fn declared_edge_property(&self, edge: EdgeId, key: &DescriptorKey) -> Option<&PropertyDescriptor> {
-        let graph = self.graph().session.as_ref()?.source().graph();
+        let graph = self.graph().active_session()?.source().graph();
         let model = graph.edges.iter().find(|candidate| candidate.id == edge)?;
         self.graph().schemas.declared_edge_property(graph, model, key)
     }

@@ -12,7 +12,7 @@ impl<S: Borrow<EditorSession>> GraphSession<S> {
     /// Whether `node` holds a nested region to enter: its kind is a parent the
     /// schema names, or for a domain no editor declares, it has children.
     pub fn graph_node_holds_region(&self, node: &str) -> bool {
-        let (Ok(id), Some(session)) = (node.parse::<NodeId>(), self.graph().session.as_ref()) else {
+        let (Ok(id), Some(session)) = (node.parse::<NodeId>(), self.graph().active_session()) else {
             return false;
         };
         let graph = session.source().graph();
@@ -47,7 +47,7 @@ impl<S: Borrow<EditorSession>> GraphSession<S> {
     }
 
     fn region_below(&self, node: &str) -> Result<Vec<NodeId>, GraphAuthoringError> {
-        let session = self.graph().session.as_ref().ok_or(GraphAuthoringError::NoOpenGraph)?;
+        let session = self.graph().active_session().ok_or(GraphAuthoringError::NoOpenGraph)?;
         let id = node
             .parse::<NodeId>()
             .map_err(|_| GraphAuthoringError::InvalidElementId(node.to_string()))?;
@@ -76,7 +76,7 @@ impl<S: Borrow<EditorSession>> GraphSession<S> {
         let (Ok(parent), Ok(node), Some(session)) = (
             parent.parse::<NodeId>(),
             node.parse::<NodeId>(),
-            self.graph().session.as_ref(),
+            self.graph().active_session(),
         ) else {
             return false;
         };
@@ -97,8 +97,7 @@ impl<S: Borrow<EditorSession>> GraphSession<S> {
     fn region_move(&self, node: &str, parent: Option<&str>) -> Result<Vec<GraphCommand>, GraphAuthoringError> {
         let graph = self
             .graph()
-            .session
-            .as_ref()
+            .active_session()
             .ok_or(GraphAuthoringError::NoOpenGraph)?
             .source()
             .graph();
@@ -168,8 +167,13 @@ impl<S: Borrow<EditorSession>> GraphSession<S> {
 
     /// The new order of a parent's children once `node`, whose siblings stand
     /// ordered, moves to height `y`: it goes before the first sibling below it.
-    pub(super) fn reorder_after_move(&self, node: NodeId, y: f32) -> Option<GraphCommand> {
-        let graph = self.graph().session.as_ref()?.source().graph();
+    pub(super) fn reorder_after_move_in_session(
+        &self,
+        session_id: GraphSessionId,
+        node: NodeId,
+        y: f32,
+    ) -> Option<GraphCommand> {
+        let graph = self.graph().session(session_id)?.source().graph();
         let parent = graph.node(graph.node(node)?.parent?)?;
         if !self
             .graph()
@@ -203,7 +207,7 @@ impl<S: Borrow<EditorSession>> GraphSession<S> {
         &self,
         mut fragment: GraphFragment,
     ) -> Result<(GraphFragment, Option<NodeId>), GraphAuthoringError> {
-        let session = self.graph().session.as_ref().ok_or(GraphAuthoringError::NoOpenGraph)?;
+        let session = self.graph().active_session().ok_or(GraphAuthoringError::NoOpenGraph)?;
         let graph = session.source().graph();
         let parent = session.region().and_then(|region| graph.node(region));
         if let Some(schema) = self.graph().schemas.get(&graph.domain.key) {
@@ -246,7 +250,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
 
     /// Stand the view in the region around the one it stands in.
     pub fn leave_graph_region(&mut self) -> EditorCommandResult {
-        let Some(session) = self.graph().session.as_ref() else {
+        let Some(session) = self.graph().active_session() else {
             return self.report_graph_error("Graph region change failed", GraphAuthoringError::NoOpenGraph);
         };
         let path = session.region_path();
@@ -259,7 +263,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
     /// Stand the view `depth` steps into the path it stands on, 0 being the top
     /// level.
     pub fn navigate_graph_region(&mut self, depth: usize) -> EditorCommandResult {
-        let Some(session) = self.graph().session.as_ref() else {
+        let Some(session) = self.graph().active_session() else {
             return self.report_graph_error("Graph region change failed", GraphAuthoringError::NoOpenGraph);
         };
         let Some(path) = session.region_path().get(..depth).map(<[NodeId]>::to_vec) else {
@@ -281,12 +285,15 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
                 GraphAuthoringError::InvalidElementId(format!("{graph} / {node}")),
             );
         };
-        let open = self
+        let existing_session = self
             .graph()
-            .session
-            .as_ref()
-            .is_some_and(|session| session.source().graph().id == graph_id);
-        if !open {
+            .sessions
+            .iter()
+            .find(|(_, session)| session.source().graph().id == graph_id)
+            .map(|(&id, _)| id);
+        if let Some(session_id) = existing_session {
+            self.graph_mut().active = Some(session_id);
+        } else {
             let Some((asset, _)) = self.graph_document_held(graph_id) else {
                 return self.report_graph_error(
                     "Graph navigation failed",
@@ -300,7 +307,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
                 return opened;
             }
         }
-        let region = self.graph().session.as_ref().and_then(|session| {
+        let region = self.graph().active_session().and_then(|session| {
             let document = session.source().graph();
             let mut parent = document.node(node_id)?.parent;
             let mut region = Vec::new();
@@ -326,7 +333,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
     }
 
     fn stand_in_graph_region(&mut self, region: Vec<NodeId>) -> EditorCommandResult {
-        let Some(session) = self.graph_mut().session.as_mut() else {
+        let Some(session) = self.graph_mut().active_session_mut() else {
             return self.report_graph_error("Graph region change failed", GraphAuthoringError::NoOpenGraph);
         };
         if session.region_path() == region {
@@ -356,13 +363,13 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
 
     /// Move `node` out to the region around the one it stands in.
     pub fn move_graph_node_out(&mut self, node: &str) -> (EditorCommandResult, Option<GraphEditOutcome>) {
-        let parent = self.graph().session.as_ref().and_then(|session| {
+        let parent = self.graph().active_session().and_then(|session| {
             let graph = session.source().graph();
             graph.node(node.parse().ok()?)?.parent
         });
         let around = parent
             .and_then(|parent| {
-                let graph = self.graph().session.as_ref()?.source().graph();
+                let graph = self.graph().active_session()?.source().graph();
                 Some(graph.node(parent)?.parent)
             })
             .flatten();

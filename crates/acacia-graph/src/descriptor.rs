@@ -6,7 +6,10 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use acacia_core::{PortCapacity, PortDirection};
 
-use crate::{GraphDiagnostics, GraphDocument, GraphNode, GraphPort, GraphSchema, GraphValue, PropertyMap};
+use crate::{
+    GraphActionError, GraphActionOutcome, GraphContextAction, GraphContextTarget, GraphDiagnostics, GraphDocument,
+    GraphNode, GraphPort, GraphSchema, GraphSubgraphDescriptor, GraphValue, PropertyMap,
+};
 
 pub(crate) mod descriptor_ref_serde {
     use super::*;
@@ -504,6 +507,35 @@ pub trait GraphSchemaProvider: Send + Sync {
         Err(PropertyChoicesError::UnsupportedSource {
             name: source.to_string(),
         })
+    }
+
+    /// Describe how `subgraph` exposes itself when instantiated as a node, or
+    /// `None` when the domain exposes no subgraph interface for it.
+    fn subgraph_descriptor(&self, _subgraph: &GraphDocument) -> Option<GraphSubgraphDescriptor> {
+        None
+    }
+
+    /// Custom context menu actions offered for `target` in `graph`.
+    fn context_actions(&self, _graph: &GraphDocument, _target: &GraphContextTarget) -> Vec<GraphContextAction> {
+        Vec::new()
+    }
+
+    /// Execute a custom context menu action offered by [`Self::context_actions`].
+    fn execute_context_action(
+        &self,
+        _graph: &GraphDocument,
+        action_id: &str,
+        _target: &GraphContextTarget,
+    ) -> Result<GraphActionOutcome, GraphActionError> {
+        Err(GraphActionError::UnknownAction {
+            id: action_id.to_owned(),
+        })
+    }
+
+    /// Dynamic search entries offered for `query` in `graph` beyond the static
+    /// node kinds declared in [`Self::schema`].
+    fn search_entries(&self, _graph: &GraphDocument, _query: &str) -> Vec<NodeKindDescriptor> {
+        Vec::new()
     }
 }
 

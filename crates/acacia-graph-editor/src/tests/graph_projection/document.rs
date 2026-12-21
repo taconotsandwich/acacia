@@ -107,6 +107,8 @@ fn schema() -> GraphSchema {
             },
         ],
         point_surfaces: vec![surface(NODE_PLANE, Some(Y_RANGE)), surface(NODE_LINE, None)],
+        node_previews: Vec::new(),
+        subgraphs: Vec::new(),
     }
 }
 

@@ -122,6 +122,8 @@ fn schema() -> GraphSchema {
         settings: Vec::new(),
         variable_types: Vec::new(),
         point_surfaces: Vec::new(),
+        node_previews: Vec::new(),
+        subgraphs: Vec::new(),
         domain: descriptor("acacia.test").unwrap(),
         version: 1,
         capabilities: GraphCapabilities::GROUPS,
@@ -192,6 +194,8 @@ fn an_edge_kind_is_chosen_by_the_type_it_joins() {
         settings: Vec::new(),
         variable_types: Vec::new(),
         point_surfaces: Vec::new(),
+        node_previews: Vec::new(),
+        subgraphs: Vec::new(),
         edges: vec![edge("acacia.test.edge.flow", &["acacia.test.type.flow"])],
         ..schema
     };

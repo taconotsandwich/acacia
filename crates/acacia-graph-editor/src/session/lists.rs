@@ -16,7 +16,7 @@ impl<S: Borrow<EditorSession>> GraphSession<S> {
             .parse::<NodeId>()
             .map_err(|_| GraphAuthoringError::InvalidElementId(node.to_string()))?;
         let key = DescriptorKey::new(property).map_err(|error| GraphAuthoringError::InvalidEdit(error.to_string()))?;
-        let session = self.graph().session.as_ref().ok_or(GraphAuthoringError::NoOpenGraph)?;
+        let session = self.graph().active_session().ok_or(GraphAuthoringError::NoOpenGraph)?;
         let graph = session.source().graph();
         let model = graph
             .node(id)
@@ -38,7 +38,7 @@ impl<S: Borrow<EditorSession>> GraphSession<S> {
         index: usize,
         fields: &[&str],
     ) -> Vec<GraphEnumOption> {
-        let (Ok(key), Some(session)) = (DescriptorKey::new(property), self.graph().session.as_ref()) else {
+        let (Ok(key), Some(session)) = (DescriptorKey::new(property), self.graph().active_session()) else {
             return Vec::new();
         };
         let graph = session.source().graph();
@@ -70,7 +70,7 @@ impl<S: Borrow<EditorSession>> GraphSession<S> {
 
     /// What a new element of the list on `node` starts as.
     fn new_node_list_element(&self, node: NodeId, key: &DescriptorKey, list: &GraphListValue) -> Option<GraphValue> {
-        let declared = self.graph().session.as_ref().and_then(|session| {
+        let declared = self.graph().active_session().and_then(|session| {
             let graph = session.source().graph();
             self.graph().schemas.declared_property(graph, graph.node(node)?, key)
         });

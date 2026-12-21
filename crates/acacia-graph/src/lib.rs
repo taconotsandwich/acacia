@@ -6,6 +6,7 @@
 
 #![forbid(unsafe_code)]
 
+mod action;
 mod change;
 mod clipboard;
 mod command;
@@ -22,6 +23,7 @@ mod validation;
 mod value;
 
 pub use acacia_api_desc::{DescriptorId, DescriptorKey, DescriptorRef};
+pub use action::{GraphActionError, GraphActionOutcome, GraphContextAction, GraphContextTarget};
 pub use change::{GraphChangeHints, GraphChangeSet, GraphElementChange};
 pub use clipboard::{GRAPH_CLIPBOARD_MIME, GRAPH_CLIPBOARD_VERSION, GraphClipboardError, GraphFragment};
 pub use command::{GraphCommand, GraphCommandError, GraphCommandOutcome};
@@ -44,7 +46,10 @@ pub use ids::{EdgeId, GraphElementId, GraphId, GroupId, NodeId, NoteId, PortId, 
 pub use registry::{
     EdgeKindRegistry, GraphRegistryError, GraphSchemaRegistry, GraphTypeRegistry, NodeKindRegistry, RegisterOutcome,
 };
-pub use schema::{GraphPointSurface, GraphSchema, GraphTemplate, VariableTypeDescriptor};
+pub use schema::{
+    GraphNodePreviewMode, GraphNodePreviewSpec, GraphPointSurface, GraphSchema, GraphSubgraphDescriptor,
+    GraphSubgraphPort, GraphSubgraphSpec, GraphTemplate, VariableTypeDescriptor,
+};
 pub use source::{
     GraphDocumentApplyError, GraphSourceDocument, GraphSourceEdit, GraphSourceEditError, GraphSourceError,
     GraphSourceIndex, GraphSourceSplice, SourceSpan,

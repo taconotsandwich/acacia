@@ -74,6 +74,8 @@ impl GraphSchemaProvider for Schema {
             settings: Vec::new(),
             variable_types: Vec::new(),
             point_surfaces: Vec::new(),
+            node_previews: Vec::new(),
+            subgraphs: Vec::new(),
             domain: descriptor("acacia.test").unwrap(),
             version: 1,
             capabilities: GraphCapabilities::GROUPS | GraphCapabilities::NOTES,

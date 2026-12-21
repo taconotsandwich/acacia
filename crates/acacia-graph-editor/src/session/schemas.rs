@@ -1,15 +1,17 @@
 //! The graph domains package and project editors declare. A domain's schema
 //! is data the session builds its palette, nodes, edges and new assets from;
-//! its connection rule and validation run through hooks the extension load
-//! installs. A domain no editor declares keeps the generic behavior: the
-//! palette offers the kinds a document already holds and ports connect by
-//! type.
+//! its connection rule, validation, context actions and search entries run
+//! through hooks the extension load installs or in-process providers. A domain
+//! no editor declares keeps the generic behavior: the palette offers the kinds
+//! a document already holds and ports connect by type.
 
+use std::fmt;
 use std::sync::Arc;
 
 use acacia_graph::{
-    ConnectionDecision, ConnectionEnd, GraphChoice, GraphDiagnostic, GraphDocument, GraphEdge, GraphSchema,
-    PropertyDescriptor, exact_type_connection,
+    ConnectionDecision, ConnectionEnd, GraphActionError, GraphActionOutcome, GraphChoice, GraphContextAction,
+    GraphContextTarget, GraphDiagnostic, GraphDiagnostics, GraphDocument, GraphEdge, GraphSchema, GraphSchemaProvider,
+    GraphSubgraphDescriptor, NodeKindDescriptor, PropertyDescriptor, exact_type_connection,
 };
 
 use super::*;
@@ -26,6 +28,8 @@ pub enum GraphSchemaHookError {
     DomainUnavailable { domain: String },
     #[error("it decided {decided} of {expected} connections")]
     ConnectionCountMismatch { decided: usize, expected: usize },
+    #[error(transparent)]
+    ActionRejected(#[from] GraphActionError),
     #[error(transparent)]
     RustEditor(#[from] acacia_editor_host::managed_editor::RustEditorCallError),
     #[error("{0}")]
@@ -51,6 +55,45 @@ pub trait GraphSchemaHooks: std::fmt::Debug {
             domain: request.domain.clone(),
         })
     }
+
+    /// Subgraph interface descriptor derived from `subgraph`, if supported.
+    fn subgraph_descriptor(
+        &self,
+        _domain: &str,
+        _subgraph: &GraphDocument,
+    ) -> Result<Option<GraphSubgraphDescriptor>, GraphSchemaHookError> {
+        Ok(None)
+    }
+
+    /// Custom context menu actions offered for `target` in `graph`.
+    fn context_actions(
+        &self,
+        _graph: &GraphDocument,
+        _target: &GraphContextTarget,
+    ) -> Result<Vec<GraphContextAction>, GraphSchemaHookError> {
+        Ok(Vec::new())
+    }
+
+    /// Execute one custom context action for `target` in `graph`.
+    fn execute_context_action(
+        &self,
+        _graph: &GraphDocument,
+        action_id: &str,
+        _target: &GraphContextTarget,
+    ) -> Result<GraphActionOutcome, GraphSchemaHookError> {
+        Err(GraphSchemaHookError::ActionRejected(GraphActionError::UnknownAction {
+            id: action_id.to_owned(),
+        }))
+    }
+
+    /// Dynamic search entries offered for `query` in `graph`.
+    fn search_entries(
+        &self,
+        _graph: &GraphDocument,
+        _query: &str,
+    ) -> Result<Vec<NodeKindDescriptor>, GraphSchemaHookError> {
+        Ok(Vec::new())
+    }
 }
 
 /// A sourced property's question to the editor of `domain`: what `source`
@@ -71,11 +114,22 @@ pub struct GraphConnectionProposal<'a> {
     pub input: ConnectionEnd<'a>,
 }
 
-/// The installed schemas and the hooks that run them.
-#[derive(Debug, Default)]
+/// The installed schemas, hooks, and in-process providers that run them.
+#[derive(Default)]
 pub(super) struct GraphSchemas {
     schemas: Vec<Arc<GraphSchema>>,
     hooks: Option<Hooks>,
+    providers: BTreeMap<DescriptorKey, Arc<dyn GraphSchemaProvider>>,
+}
+
+impl fmt::Debug for GraphSchemas {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("GraphSchemas")
+            .field("schemas", &self.schemas)
+            .field("hooks", &self.hooks)
+            .field("providers", &self.providers.keys().collect::<Vec<_>>())
+            .finish()
+    }
 }
 
 impl GraphSchemas {
@@ -153,6 +207,12 @@ impl GraphSchemas {
         proposals: &[GraphConnectionProposal<'_>],
     ) -> Vec<ConnectionDecision> {
         let domain = &graph.domain.key;
+        if let Some(provider) = self.providers.get(domain) {
+            return proposals
+                .iter()
+                .map(|proposal| provider.connection_policy(graph, proposal.output, proposal.input))
+                .collect();
+        }
         let hooks = self.get(domain).and(self.hooks.as_ref());
         let decided = hooks.map(|hooks| {
             hooks.connections(graph, proposals).and_then(|decisions| {
@@ -188,8 +248,83 @@ impl GraphSchemas {
         request: &GraphChoiceRequest,
     ) -> Option<Result<Vec<GraphChoice>, GraphSchemaHookError>> {
         let domain = DescriptorKey::new(&request.domain).ok()?;
+        if let Some(provider) = self.providers.get(&domain) {
+            return Some(
+                provider
+                    .property_choices(&request.source, request.filter.as_deref(), &request.files)
+                    .map_err(|error| GraphSchemaHookError::ActionRejected(GraphActionError::Domain(Box::new(error)))),
+            );
+        }
         self.get(&domain)?;
         Some(self.hooks.as_ref()?.property_choices(request))
+    }
+
+    /// Custom context menu actions offered for `target` in `graph`.
+    pub(super) fn context_actions(
+        &self,
+        graph: &GraphDocument,
+        target: &GraphContextTarget,
+    ) -> Result<Vec<GraphContextAction>, GraphSchemaHookError> {
+        let domain = &graph.domain.key;
+        if let Some(provider) = self.providers.get(domain) {
+            return Ok(provider.context_actions(graph, target));
+        }
+        let Some(hooks) = self.get(domain).and(self.hooks.as_ref()) else {
+            return Ok(Vec::new());
+        };
+        hooks.context_actions(graph, target)
+    }
+
+    /// Execute one custom context menu action for `target` in `graph`.
+    pub(super) fn execute_context_action(
+        &self,
+        graph: &GraphDocument,
+        action_id: &str,
+        target: &GraphContextTarget,
+    ) -> Result<GraphActionOutcome, GraphSchemaHookError> {
+        let domain = &graph.domain.key;
+        if let Some(provider) = self.providers.get(domain) {
+            return provider
+                .execute_context_action(graph, action_id, target)
+                .map_err(GraphSchemaHookError::ActionRejected);
+        }
+        let Some(hooks) = self.get(domain).and(self.hooks.as_ref()) else {
+            return Err(GraphSchemaHookError::ActionRejected(GraphActionError::UnknownAction {
+                id: action_id.to_owned(),
+            }));
+        };
+        hooks.execute_context_action(graph, action_id, target)
+    }
+
+    /// Dynamic search entries offered for `query` in `graph`.
+    pub(super) fn search_entries(
+        &self,
+        graph: &GraphDocument,
+        query: &str,
+    ) -> Result<Vec<NodeKindDescriptor>, GraphSchemaHookError> {
+        let domain = &graph.domain.key;
+        if let Some(provider) = self.providers.get(domain) {
+            return Ok(provider.search_entries(graph, query));
+        }
+        let Some(hooks) = self.get(domain).and(self.hooks.as_ref()) else {
+            return Ok(Vec::new());
+        };
+        hooks.search_entries(graph, query)
+    }
+
+    /// Subgraph interface descriptor derived from `subgraph`, if declared.
+    pub(super) fn subgraph_descriptor(
+        &self,
+        subgraph: &GraphDocument,
+    ) -> Result<Option<GraphSubgraphDescriptor>, GraphSchemaHookError> {
+        let domain = &subgraph.domain.key;
+        if let Some(provider) = self.providers.get(domain) {
+            return Ok(provider.subgraph_descriptor(subgraph));
+        }
+        let Some(hooks) = self.get(domain).and(self.hooks.as_ref()) else {
+            return Ok(None);
+        };
+        hooks.subgraph_descriptor(domain.as_str(), subgraph)
     }
 
     /// What `graph` leaves unset that its schema requires, then what the
@@ -199,6 +334,12 @@ impl GraphSchemas {
             return Vec::new();
         };
         let mut diagnostics = missing_required_properties(schema, graph);
+        if let Some(provider) = self.providers.get(&graph.domain.key) {
+            let mut reported = GraphDiagnostics::new();
+            provider.validate(graph, &mut reported);
+            diagnostics.extend(reported);
+            return diagnostics;
+        }
         let Some(hooks) = self.hooks.as_ref() else {
             return diagnostics;
         };
@@ -282,6 +423,15 @@ impl<S: Borrow<EditorSession>> GraphSession<S> {
             .iter()
             .find_map(|schema| schema.template(&key))
     }
+
+    /// Resolve a subgraph's interface descriptor through the domain provider or
+    /// hooks.
+    pub fn subgraph_descriptor(
+        &self,
+        subgraph: &GraphDocument,
+    ) -> Result<Option<GraphSubgraphDescriptor>, GraphSchemaHookError> {
+        self.graph().schemas.subgraph_descriptor(subgraph)
+    }
 }
 
 impl<S: BorrowMut<EditorSession>> GraphSession<S> {
@@ -291,22 +441,49 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
         self.graph_mut().schemas = GraphSchemas {
             schemas: schemas.into_iter().map(Arc::new).collect(),
             hooks,
+            providers: BTreeMap::new(),
         };
         self.refresh_graph_diagnostics();
         EditorCommandResult::succeeded("Graph schemas refreshed.", "extensions", GRAPH_REFRESH_HINTS.to_vec())
     }
 
-    /// Ask the open Graph's domain what it finds wrong with the current
+    /// Register an in-process [`GraphSchemaProvider`], replacing any prior
+    /// schema or provider for its domain.
+    pub fn register_graph_schema_provider(&mut self, provider: Arc<dyn GraphSchemaProvider>) -> EditorCommandResult {
+        let schema = provider.schema();
+        let domain = schema.domain.key.clone();
+        let schemas = &mut self.graph_mut().schemas;
+        schemas.schemas.retain(|existing| existing.domain.key != domain);
+        schemas.schemas.push(Arc::new(schema));
+        schemas.providers.insert(domain, provider);
+        self.refresh_graph_diagnostics();
+        EditorCommandResult::succeeded(
+            "Graph schema provider registered.",
+            "graph",
+            GRAPH_REFRESH_HINTS.to_vec(),
+        )
+    }
+
+    /// Ask the domain of `session_id` what it finds wrong with its current
     /// source.
-    pub(super) fn refresh_graph_diagnostics(&mut self) {
-        let Some(session) = self.graph().session.as_ref() else {
+    pub(super) fn refresh_session_diagnostics(&mut self, session_id: GraphSessionId) {
+        let Some(session) = self.graph().session(session_id) else {
             return;
         };
         let graph = session.source().graph();
         let mut diagnostics = self.graph().schemas.validate(graph);
         diagnostics.extend(self.reference_diagnostics(graph));
-        if let Some(session) = self.graph_mut().session.as_mut() {
+        if let Some(session) = self.graph_mut().session_mut(session_id) {
             session.set_domain_diagnostics(diagnostics);
+        }
+    }
+
+    /// Ask every open Graph's domain what it finds wrong with its current
+    /// source.
+    pub(super) fn refresh_graph_diagnostics(&mut self) {
+        let session_ids: Vec<GraphSessionId> = self.graph().sessions.keys().copied().collect();
+        for session_id in session_ids {
+            self.refresh_session_diagnostics(session_id);
         }
     }
 }

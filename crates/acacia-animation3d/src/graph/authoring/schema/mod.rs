@@ -44,6 +44,8 @@ impl GraphSchemaProvider for AnimationGraphSchema {
             settings: authoring::settings(),
             variable_types: authoring::variable_types(),
             point_surfaces: authoring::point_surfaces(),
+            node_previews: Vec::new(),
+            subgraphs: Vec::new(),
             domain: animation_graph_domain(),
             version: ANIMATION_GRAPH_DOMAIN_VERSION,
             capabilities: GraphCapabilities::VARIABLES | GraphCapabilities::GROUPS | GraphCapabilities::NOTES,

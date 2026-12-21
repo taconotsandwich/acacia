@@ -2,6 +2,8 @@ use acacia_editor::{host::EditorHost, session::EditorSession};
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostValue, routes::route_spec};
 use acacia_graph_editor::routes::api;
 
+#[path = "host_ext.rs"]
+pub(crate) mod ext;
 #[path = "host_live.rs"]
 pub(crate) mod live;
 

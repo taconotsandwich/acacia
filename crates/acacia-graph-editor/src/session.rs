@@ -1,7 +1,10 @@
+pub use crate::GraphSessionId;
 use crate::graph_authoring::{
-    GraphAuthoringError, GraphEditOutcome, GraphEditorSession, GraphEditorSnapshot, GraphEnumOption, GraphImportState,
-    GraphNodeCreateOption,
+    GraphAuthoringError, GraphContextActionExecution, GraphEditOutcome, GraphEditorSession, GraphEditorSnapshot,
+    GraphEnumOption, GraphImportState, GraphNodeCreateOption, GraphSessionSummary,
 };
+use crate::live::GraphLiveAdapterRegistry;
+use crate::preview::GraphNodePreviewRegistry;
 use crate::project;
 use acacia_api_desc::DescriptorKey;
 use acacia_core::{PortCapacity, PortDirection};
@@ -17,6 +20,8 @@ use acacia_graph::{
 use schemas::GraphConnectionProposal;
 use std::borrow::{Borrow, BorrowMut};
 use std::collections::{BTreeMap, BTreeSet};
+
+mod actions;
 mod connections;
 mod document;
 mod edges;
@@ -40,29 +45,66 @@ const GRAPH_REFRESH_HINTS: &[EditorRefreshHint] = &[
 
 #[derive(Debug, Default)]
 struct GraphDomain {
-    session: Option<GraphEditorSession>,
+    sessions: BTreeMap<GraphSessionId, GraphEditorSession>,
+    active: Option<GraphSessionId>,
     clipboard: Option<acacia_graph::GraphFragment>,
     schemas: schemas::GraphSchemas,
-    debug_target: Option<uuid::Uuid>,
-    last_live_session: Option<acacia_inspection::PlaySessionId>,
+    debug_targets: BTreeMap<GraphSessionId, uuid::Uuid>,
+    last_live_sessions: BTreeMap<GraphSessionId, acacia_inspection::PlaySessionId>,
+    live_adapters: GraphLiveAdapterRegistry,
+    previews: GraphNodePreviewRegistry,
+}
+
+impl GraphDomain {
+    fn active_session(&self) -> Option<&GraphEditorSession> {
+        self.active.and_then(|id| self.sessions.get(&id))
+    }
+
+    fn active_session_mut(&mut self) -> Option<&mut GraphEditorSession> {
+        let id = self.active?;
+        self.sessions.get_mut(&id)
+    }
+
+    fn session(&self, id: GraphSessionId) -> Option<&GraphEditorSession> {
+        self.sessions.get(&id)
+    }
+
+    fn session_mut(&mut self, id: GraphSessionId) -> Option<&mut GraphEditorSession> {
+        self.sessions.get_mut(&id)
+    }
 }
 
 impl SessionDomain for GraphDomain {
     fn project(&self, session: &EditorSession, snapshot: &mut acacia_editor::state::EditorPanelSnapshot) {
         let graphs = session.graphs();
+        let graph_sessions = self
+            .sessions
+            .keys()
+            .copied()
+            .filter_map(|id| {
+                let snap = graphs.snapshot_for_session(id)?;
+                let options = graphs.node_create_options_for_session(id);
+                Some((id, (snap, options)))
+            })
+            .collect();
         snapshot.extensions.insert(crate::snapshot::GraphPanelSnapshot {
+            active_session_id: graphs.active_session_id(),
             graph_editor: graphs.graph_snapshot(),
             graph_node_create_options: graphs.graph_node_create_options(),
+            graph_sessions,
             graph_templates: graphs.graph_templates(),
             live_inspection_active: graphs.live_inspection_active(),
         });
     }
 
     fn reset_project(&mut self) -> bool {
-        self.session = None;
+        self.sessions.clear();
+        self.active = None;
         self.clipboard = None;
-        self.debug_target = None;
-        self.last_live_session = None;
+        self.debug_targets.clear();
+        self.last_live_sessions.clear();
+        self.live_adapters.clear();
+        self.previews.clear();
         true
     }
 }
@@ -96,21 +138,43 @@ impl<S: Borrow<EditorSession>> GraphSession<S> {
     fn editor(&self) -> &EditorSession {
         self.editor.borrow()
     }
+
     fn graph(&self) -> &GraphDomain {
         self.editor().domain::<GraphDomain>().unwrap_or(&self.empty)
     }
+
+    pub(crate) fn resolve_session_id(
+        &self,
+        session: Option<GraphSessionId>,
+    ) -> Result<GraphSessionId, GraphAuthoringError> {
+        match session {
+            Some(id) if self.graph().sessions.contains_key(&id) => Ok(id),
+            Some(id) => Err(GraphAuthoringError::UnknownSession(id)),
+            None => self.graph().active.ok_or(GraphAuthoringError::NoOpenGraph),
+        }
+    }
+
     pub fn open_graph_document(&self, asset: acacia_core::AssetId) -> Option<&acacia_graph::GraphDocument> {
-        self.graph()
-            .session
-            .as_ref()
+        if let Some(session) = self
+            .graph()
+            .active_session()
             .filter(|session| session.asset_id() == asset)
+        {
+            return Some(session.source().graph());
+        }
+        self.graph()
+            .sessions
+            .values()
+            .find(|session| session.asset_id() == asset)
             .map(|session| session.source().graph())
     }
 }
+
 impl<S: BorrowMut<EditorSession>> GraphSession<S> {
     fn editor_mut(&mut self) -> &mut EditorSession {
         self.editor.borrow_mut()
     }
+
     fn graph_mut(&mut self) -> &mut GraphDomain {
         self.editor_mut().domain_mut::<GraphDomain>()
     }
