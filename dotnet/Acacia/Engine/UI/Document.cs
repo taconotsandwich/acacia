@@ -131,7 +131,9 @@ public sealed class Document
         return found.Bits == 0 ? null : new Element(_canvas, found);
     }
 
-    /// <summary>Topmost live element at logical window coordinates (<paramref name="x"/>, <paramref name="y"/>).</summary>
+    /// <summary>
+    /// Topmost live element at logical window coordinates (<paramref name="x"/>, <paramref name="y"/>).
+    /// </summary>
     public unsafe Element? ElementFromPoint(float x, float y)
     {
         if (!float.IsFinite(x) || !float.IsFinite(y))

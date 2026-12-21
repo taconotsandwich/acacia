@@ -79,7 +79,9 @@ public partial class Element : Node
             NativeMethods.acacia_ui_element_id(Canvas, Inner, outPtr, outCap, outLen)
         );
 
-    /// <summary>Parent element inside this document, or <see langword="null"/> for the root or detached nodes.</summary>
+    /// <summary>
+    /// Parent element inside this document, or <see langword="null"/> for the root or detached nodes.
+    /// </summary>
     public unsafe Element? ParentElement
     {
         get

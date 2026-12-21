@@ -20,7 +20,9 @@ use acacia_ui_mount::{
 use crate::presentation::{EditorDomForwarder, EditorDomOp, EditorDomProxy, apply_editor_dom_ops};
 
 const MARKUP: &str = concat!(
-    r#"<!DOCTYPE html><html><head><template name="row"><div acacia-item-key="$key"><span acacia-bind-text="$item.label"></span></div></template></head><body>"#,
+    r#"<!DOCTYPE html><html><head><template name="row">"#,
+    r#"<div acacia-item-key="$key"><span acacia-bind-text="$item.label"></span></div>"#,
+    r#"</template></head><body>"#,
     r#"<label id="title" acacia-bind-text="caption">initial</label>"#,
     r#"<label id="note">authored</label>"#,
     r#"<input id="gain" type="range" min="0" max="1" step="0.01" value="0.2" />"#,

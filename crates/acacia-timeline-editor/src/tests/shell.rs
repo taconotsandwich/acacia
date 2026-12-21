@@ -12,10 +12,17 @@ const TIMELINE_CLIPS_MARKUP: &str = r#"<!DOCTYPE html>
 <html>
 <body>
   <template name="timeline-clip">
-    <div id="timeline-clip" class="timeline-clip" acacia-item-key="$key" acacia-bind-class="$item.class" style="--left: 0; --top: 0; --w: 3" acacia-bind-style="--left: $item.left; --top: $item.top; --w: $item.width">
-      <button id="timeline-clip-body" class="timeline-clip-body" acacia-bind-text="$item.label" acacia-focusable="false"></button>
-      <button id="timeline-clip-start" class="timeline-clip-grip start" acacia-focusable="false" acacia-bind-hidden="!$item.trimmable" aria-label="Trim clip start"></button>
-      <button id="timeline-clip-end" class="timeline-clip-grip end" acacia-focusable="false" acacia-bind-hidden="!$item.trimmable" aria-label="Trim clip end"></button>
+    <div id="timeline-clip" class="timeline-clip" acacia-item-key="$key"
+         acacia-bind-class="$item.class" style="--left: 0; --top: 0; --w: 3"
+         acacia-bind-style="--left: $item.left; --top: $item.top; --w: $item.width">
+      <button id="timeline-clip-body" class="timeline-clip-body"
+              acacia-bind-text="$item.label" acacia-focusable="false"></button>
+      <button id="timeline-clip-start" class="timeline-clip-grip start"
+              acacia-focusable="false" acacia-bind-hidden="!$item.trimmable"
+              aria-label="Trim clip start"></button>
+      <button id="timeline-clip-end" class="timeline-clip-grip end"
+              acacia-focusable="false" acacia-bind-hidden="!$item.trimmable"
+              aria-label="Trim clip end"></button>
     </div>
   </template>
   <div id="timeline-clips" acacia-items="timeline-clips" acacia-item-template="timeline-clip"></div>

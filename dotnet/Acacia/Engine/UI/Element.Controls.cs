@@ -335,7 +335,9 @@ public partial class Element
         }
     }
 
-    /// <summary>Set text field selection (<paramref name="anchor"/>, <paramref name="focus"/>) UTF-8 byte offsets.</summary>
+    /// <summary>
+    /// Set text field selection (<paramref name="anchor"/>, <paramref name="focus"/>) UTF-8 byte offsets.
+    /// </summary>
     public unsafe bool SetTextSelection(uint anchor, uint focus)
     {
         byte changed = 0;

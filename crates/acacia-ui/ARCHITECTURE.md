@@ -11,8 +11,7 @@ Package: `acacia-ui`. Zone: runtime.
 - Installs the UI resources, element components, asset loaders, node
   component descriptors and every UI system in its phase and set.
 - Re-exports the public UI surface of `acacia-ui-api`, `acacia-ui-core`,
-  `acacia-ui-mount`, `acacia-ui-style`, `acacia-ui-input` and
-  `acacia-ui-script` under one name.
+  `acacia-ui-mount`, `acacia-ui-style` and `acacia-ui-input` under one name.
 - Decodes and validates `UICanvas` node components,
   and encodes them under `authoring`.
 - Provides the `"acacia.ui"` inspection provider for live Play
@@ -45,14 +44,13 @@ Package: `acacia-ui`. Zone: runtime.
 1. `EarlyUpdate`: window input feed, then `ui_input_system` and
    `ui_accessibility_action_system`. Each input step drains its synchronous
    DOM listeners and pending defaults before routing the next step.
-2. `LateUpdate`, before style: mount, extensions, script commands,
-   `ui_binding_sync_system`, popup state, synchronous listener dispatch,
-   `ui_input_prompt_sync_system` and CSS loads. Tweens advance between this
-   set and style.
+2. `LateUpdate`, before style: mount, extensions, `ui_binding_sync_system`,
+   popup state, synchronous listener dispatch, `ui_input_prompt_sync_system`
+   and CSS loads. Tweens advance between this set and style.
 3. `LateUpdate`: style, layout (`UIPromptSync` refreshes prompts on
    materialized virtual rows), shaping, popup placement, context claims and
-   cursor sync, then semantics, the accessibility publish, the script
-   snapshot and motion requests.
+   cursor sync, then semantics, the accessibility publish and motion
+   requests.
 4. `PreRender`: surface layout, element images and `ui_paint_system`.
 5. Per render output: `ui_gpu_upload_system` through
    `RenderOutputPreparers`, against that output's physical grid.
@@ -62,13 +60,16 @@ Package: `acacia-ui`. Zone: runtime.
 1. Building `UIPlugin` twice installs nothing twice: a second build
    finds `UIFrameContext` and returns. `UIPluginWithOverlayTarget` is
    an explicit re-target and always builds.
-2. The presentation commands and snapshot exist whether or not a script host is
-   assembled, so a direct Rust caller and a script reach one surface.
+2. Direct Rust callers, Rust scripts (`ScriptCtx::ui_document`) and C#
+   scripts (`UICanvas.Document`) all mutate and query live mounted UI
+   through `Document` / `Element` directly over `UIDocumentStore` without a
+   deferred script command queue or per-frame snapshot copy.
 3. The plugin installs `UITextEditQueue` and runs every UI input, prompt
    and cursor system whether or not `InputPlugin` is present, so a headless
    or render-only world runs every UI system.
-4. Script commands written in `Update` apply in the same frame, before
-   style resolves; the snapshot publishes after layout settles.
+4. DOM mutations written during `Update` or inside synchronous event
+   listeners take effect immediately on the ECS tree and resolve before
+   style and layout in `LateUpdate`.
 5. Dynamic image sources and frame pumps are CPU-side registries: a
    world without a device still attaches, paints and retires sources.
 6. Scene asset collection is dependency metadata only; loading and
@@ -79,9 +80,8 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Dependencies
 
-- `acacia-ui-mount`, `acacia-ui-input`, `acacia-ui-script`,
-  `acacia-ui-draw`, `acacia-ui-paint`, `acacia-text`,
-  `acacia-ui-style`, `acacia-ui-core`, `acacia-ui-api`,
+- `acacia-ui-mount`, `acacia-ui-input`, `acacia-ui-draw`, `acacia-ui-paint`,
+  `acacia-text`, `acacia-ui-style`, `acacia-ui-core`, `acacia-ui-api`,
   `acacia-input` (`default-features = false`), `acacia-input-core`;
   `acacia-app`, `acacia-ecs`, `acacia-events`, `acacia-node`,
   `acacia-loader`, `acacia-render`, `acacia-window`, `acacia-inspection`,

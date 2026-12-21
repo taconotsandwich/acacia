@@ -44,7 +44,7 @@ Package: `acacia-editor`. Zone: tooling.
 | `src/native_windows.rs` | Floating panel windows; drag, actions and session sync in `src/native_windows/` |
 | `src/native_dialogs.rs` | Project, rebuild, window close and save dialogs; the return to the launcher; the UI's file inputs' file dialog (`serve_file_dialogs`) |
 | `src/surfaces.rs`, `src/asset_images.rs` | World View frames and thumbnails handed to the UI |
-| `src/chrome.rs`, `src/presentation.rs`, `src/editor_ui_documents.rs` | Window chrome theme and title, presentation endpoint, editor UI documents (one whose import or linked stylesheet does not decode asks `request_failed_load_retry` to import it from source) |
+| `src/chrome.rs`, `src/presentation.rs`, `src/editor_ui_documents.rs` | Window chrome theme and title, editor DOM presentation endpoint (binding `acacia_ui_ffi::bind_dom_fallback` on the session thread), editor UI documents (one whose import or linked stylesheet does not decode asks `request_failed_load_retry` to import it from source) |
 | `src/package_editors.rs` | Generated `register` calls and `LinkedPackageEditor` registrations of the package editor crates |
 | `assets/ui/`, `assets/worlds/main.acacia` | The shell's HTML, CSS (`theme.css` and `fonts/` generated from `acacia-editor-theme`), and the world holding `EditorShell` |
 | `assets/scripts/rust/` | The `acacia-editor-ui` crate |
@@ -94,7 +94,7 @@ Package: `acacia-editor`. Zone: tooling.
 - `acacia-editor-host`, `acacia-editor`, `acacia-editor-protocol`,
   `acacia-editor-manifest`, `acacia-editor-runtime`,
   `acacia-editor-shaders`, `acacia-editor-rs`, `acacia-runtime`,
-  `acacia-app`, `acacia-window`, `acacia-ui`, `acacia-ui-script`,
+  `acacia-app`, `acacia-window`, `acacia-ui`, `acacia-ui-ffi`,
   `acacia-ui-mount`, `acacia-import`, `rfd`, `opener`, `linkme`; each
   package editor crate is optional.
 - Dependents: `acacia-audio-workspace-editor` and `acacia-editor-ui` in

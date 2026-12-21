@@ -28,7 +28,7 @@ Package: none. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
-| crate root (`src/lib.rs`) | `LauncherShell`, the `#[script]` that binds DOM capture listeners on `document.root` for `UIEvent` delivery, reads `UIPresentationSnapshot`, the window and its `TextInputClaims`, and writes `UIPresentationCommands`, `UITextEditQueue`, `WindowCommands` and `WindowMenus` |
+| crate root (`src/lib.rs`) | `LauncherShell`, the `#[script]` that binds DOM capture listeners on `document.root` for `UIEvent` delivery, reads and writes its mounted UI through `Document`, reads the window and its `TextInputClaims`, and writes `UITextEditQueue`, `WindowCommands` and `WindowMenus` |
 | `app_menu` | Builds the native application, Edit, and Window menus, Edit enabled while the UI claims the window's text input, and maps Edit commands to `UITextEditQueue` text edits |
 | `state` | `LauncherState`, `Tab`, `FolderTarget`, `DeleteRequest`, and the state changes the commands make |
 | `commands` | `COMMANDS` and `dispatch`: each authored action and field edit applied to the state |
@@ -91,7 +91,7 @@ input.
 - `acacia-launcher`, `acacia-core`, `acacia-editor-protocol`
   (`unix_now_ms`), `acacia-engine-identity` (`EngineBuildIdentity`),
   `acacia-window` (input frames, menus, clipboard, text input claims),
-  `acacia-script-rs`, `acacia-ui-script`, `acacia-ui-core`,
+  `acacia-script-rs`, `acacia-ui-core`,
   `acacia-ui-mount`, `acacia-ui-api`.
 - Dependent: `acacia-launcher-app`, which loads it as the `launcher-ui`
   native plugin.

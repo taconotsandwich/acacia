@@ -1,19 +1,17 @@
 # acacia-ui-api
 
-The language-neutral UI contract: identities, values, actions,
-control commands, bindings, snapshots and wire payloads that cross every
-UI language boundary, with their checked byte layout and codecs.
+The language-neutral UI vocabulary: identities, values, DOM events, styling
+primitives, authoring inventory, motion ports, and the compact validating
+binary codecs shared across the Rust/C# UI boundary.
 
 Package: none. Zone: runtime.
 
 ## Responsibilities
 
-- Declares every record C#, direct Rust and Rust scripts exchange with
-  the running UI, as `#[repr(C)]` layouts with validating codecs.
-- Frames those records into `UIMessage`s: a header, one root record and
-  one byte arena for strings and lists.
-- Publishes the ABI manifest (`abi/manifest.txt`) generated from the
-  declarations themselves.
+- Declares shared UI identifiers, enums, bitmasks, values, bindings,
+  collections, navigation vocabulary, geometry records, and DOM event types.
+- Encodes and decodes compact little-endian FFI payloads (`value_codec` and
+  `event_codec`) shared with C# (`UIValueCodec` and `UIEventCodec`).
 - Holds the authoring inventory types and `merge_authoring_fragments`.
 - Defines the UI motion port other systems fill without linking the
   UI (`UIMotionPort`, `UIPropertyPort`, `UIPropertyBackend` for CSS
@@ -25,68 +23,46 @@ Package: none. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `src/abi.rs`, `src/abi/` | `AbiDecodeError`, `AbiRecord`, `AbiType`, scalar and compound codecs, record macros |
-| `src/arena.rs`, `src/message.rs`, `src/message/` | `UISliceRef`, `UIStringRef`, `UIMessage`, `UIMessageWriter`, limits |
-| `src/manifest.rs`, `src/manifest/` | the checked manifest text and its type registry |
-| `src/ids.rs`, `src/property.rs` | event-visible and control `UIPropertyId`s and stable UI identifiers (elements cross the wire as `u64` ECS entity bits, zero when absent) |
-| `src/value.rs`, `src/option.rs` | `UIValue`, collection keys, named option records |
-| `src/style.rs`, `src/style/` | shared wire value types and geometry/paint primitives used by controls, draw lists and CSS |
-| `src/action.rs`, `src/action/`, `src/input.rs` | internal wire event record (`UIEventRecord`), `UI_EVENT_TABLE`, `UI_EVENT_NAMES`, `dom_event_name`, `UIEventSet`, pointer facts |
-| `src/web_event.rs` | script-facing DOM `UIEvent` and typed web event structs (`PointerEvent`, `KeyboardEvent`, `FocusEvent`, `InputEvent`, `WheelEvent`, `DragEvent`, `ToggleEvent`, `CommandEvent`) |
-| `src/command.rs`, `src/command/` | control-property, class, state, binding, collection, query and draw commands and their results |
-| `src/binding.rs`, `src/snapshot.rs`, `src/geometry.rs` | bindings, collections, snapshots, rects and hit tests |
-| `src/presentation.rs` | owned Rust-side presentation records |
-| `src/navigation.rs` | focus, scrolling, selection and popup vocabulary |
-| `src/authoring.rs`, `src/authoring/` | fragments, entries, manifest merge and digest |
-| `src/listener.rs` | listener options, owners and the callback a listener slot owns |
-| `src/motion.rs` | motion port, scroll motion tracks (`UIScrollMotion`, `UIScrollAxisCurve`), property backend traits, schedule set names |
+| `src/ids.rs`, `src/property.rs` | Event-visible and control `UIPropertyId`s, `UIStateProperty`, and fixed-width UI identifiers (elements cross FFI as `u64` ECS entity bits, zero when absent) |
+| `src/value.rs` | `UIValue`, `UICollectionKey`, `UIBindingWrite`, `UICollectionRecord`, `UICollectionChange`, `UIDrawKind`, `UICommandError` |
+| `src/value_codec.rs`, `src/event_codec.rs` | Compact little-endian codecs for values, collection keys/records/diffs, binding writes, text ranges, draw items, and 168-byte `FfiUIEvent` headers + trailing payloads |
+| `src/style.rs`, `src/style/` | Shared geometry/paint primitives used by controls, draw lists and CSS (`UILengthPercentage`, `UIPosition2`, `UITextRange`, blend/fit/repeat/sampler enums) |
+| `src/action.rs`, `src/action/`, `src/input.rs` | `UI_EVENT_TABLE`, `UI_EVENT_NAMES`, `dom_event_name`, `UIEventSet`, `UIActionPayload`, pointer facts and input enums |
+| `src/web_event.rs` | Script-facing DOM `UIEvent` and 8 typed web event structs (`PointerEvent`, `KeyboardEvent`, `FocusEvent`, `InputEvent`, `WheelEvent`, `DragEvent`, `ToggleEvent`, `CommandEvent`) |
+| `src/geometry.rs`, `src/navigation.rs` | `DomRect`, `UIElementRect`, `UIExtent`, `UIPresentationHit`; focus, scrolling, selection and popup vocabulary |
+| `src/authoring.rs`, `src/authoring/` | Authoring fragments, entries, manifest merge and digest |
+| `src/listener.rs`, `src/engine.rs` | Listener options, host kinds and `UIListenerCallback` (feature `ecs`); engine listener helpers (`ui_listener_callback`, `ui_listener_id`, `event_canvas`) |
+| `src/motion.rs` | Motion port, scroll motion tracks (`UIScrollMotion`, `UIScrollAxisCurve`), property backend traits, schedule set names |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
-- `UIMessage` / `UIMessageWriter`: one wire message and its builder.
 - `UIEvent` and the 8 typed web events (`PointerEvent`, `KeyboardEvent`,
   `FocusEvent`, `InputEvent`, `WheelEvent`, `DragEvent`, `ToggleEvent`,
-  `CommandEvent`): decoded from internal wire `UIEventRecord`s keyed by DOM
-  event name via `UI_EVENT_NAMES`. Wheel events preserve pointer facts and
-  delta unit.
-- `UIPresentationCommand` and `UICommandResult`: control, class, state,
-  binding, collection and query operations and their answers.
-  `AddEventListener` names a DOM event string (`event_type`) and a
-  `callback` value the registering side resolves (a GC handle for managed
-  code) and answers with the engine-minted `UIListenerId` in
-  `UICommandResultValueData::Listener`; `RemoveEventListener` names the
-  element and that id.
-- `UIListenerCallback` (feature `ecs`): the callable a listener slot
-  owns, called with a `UIListenerCall` and the running
-  `UIDispatchOutcome`. It reports its owner as a `UIListenerHostKind`
-  (Rust, managed or engine) and, for a Rust script, the instance, so a
-  host can sweep its own listeners. No record carries the kind; it
-  stays in the manifest, which never withdraws a variant.
-- `UIValue`, `UIPropertyValue`: runtime binding/collection values and
-  wire control-property payloads.
+  `CommandEvent`): keyed by DOM event name via `UI_EVENT_NAMES` and
+  encoded for managed dispatch by `event_codec`.
+- `UIListenerCallback` (feature `ecs`): the callable a listener slot owns,
+  called with a `UIListenerCall` and the running `UIDispatchOutcome`. It
+  reports its owner as a `UIListenerHostKind` (Rust, managed or engine) and,
+  for a Rust script, the instance, so a host can sweep its own listeners.
+- `UIValue`, `UIBindingWrite`, `UICollectionRecord`, `UICollectionChange`,
+  `DomRect`: runtime values, bindings, collections and layout rects.
 - `UIAuthoringFragment`, `UIAuthoringManifest`, `UIAuthoringEntryId`:
   the authoring inventory and its merge result.
 
 ## Invariants and decisions
 
-1. Every ABI record has explicit integer widths, no pointers, no Rust
-   enum layout and no platform-sized integers. Optionality is a named
-   record, a union is a discriminant beside a fixed payload, and a list
-   or string is an offset into the message arena.
-2. Decoding rejects unknown discriminants, bad ranges, non-finite
-   numbers, invalid UTF-8, non-zero reserved bytes and payload-kind
-   mismatches before a caller sees the record.
-3. The manifest reads sizes and offsets back from the compiler, and a
-   unit test fails when `abi/manifest.txt` differs from the
-   declarations, so no layout changes without showing in review.
-4. Identifiers are opaque numbers of fixed width; no surface derives
+1. Binary FFI codecs (`value_codec`, `event_codec`) use explicit fixed-width
+   little-endian layouts and reject unknown discriminants, bad lengths,
+   non-finite numbers, invalid UTF-8 and trailing garbage before callers
+   observe a decoded record.
+2. Identifiers are opaque numbers of fixed width; no surface derives
    meaning from their order.
-5. `merge_authoring_fragments` is independent of fragment order and
+3. `merge_authoring_fragments` is independent of fragment order and
    refuses duplicate keys, id collisions, owner mismatches, schema
    version conflicts, missing coverage owners and duplicate surfaces.
-6. Geometry results are logical window units; no record carries a
-   physical pixel or a device scale factor.
+4. Geometry results (`DomRect`, `UIElementRect`) are logical window units;
+   no record carries a physical pixel or a device scale factor.
 
 ## Dependencies
 
@@ -96,7 +72,7 @@ Package: none. Zone: runtime.
 - Its direct and transitive dependencies are limited to shared
   descriptor crates (`ui_api_depends_only_on_shared_descriptors` in
   `dependency_contract`).
-- Dependents: every UI crate but `acacia-ui-layout`,
+- Dependents: every UI crate except `acacia-ui-layout`,
   `acacia-ui-controls` and `acacia-ui-import` (`acacia-ui-shader-aot`
   only in tests); also `acacia-runtime`, `acacia-tween`, `acacia-bindgen`,
   `acacia-editor-host`, `acacia-editor-app`, `acacia-editor-rs`,
@@ -105,19 +81,18 @@ Package: none. Zone: runtime.
 ## Features
 
 - `ecs`: makes the port holders ECS resources and adds the
-  world-facing port traits (`UIPropertyBackend`, `UIMotionHost`).
-  Turned on by `acacia-ui-mount`, `acacia-runtime` and the `ui` feature
-  of `acacia-tween`.
+  world-facing port traits (`UIPropertyBackend`, `UIMotionHost`) and
+  `UIListenerCallback`. Turned on by `acacia-ui-mount`, `acacia-runtime`,
+  `acacia-editor-host` and the `ui` feature of `acacia-tween`.
 
 ## Testing
 
-- `src/tests/<module>/`: codec round trips and refusals per record
-  family, message and command-batch limits, the event table, authoring
-  merge, motion values, property access, and `src/tests/manifest/` for
-  the committed manifest.
+- `src/tests/<module>/`: binary codec round trips and refusals, the event
+  table, authoring merge, motion values, and property access.
 - Steps: `breadth.acacia-ui-api`, `quality.dependency-contract`, and
   `fast.bindgen-consistency` for the generated bindings.
 
 ## Entry points
 
-- `script`: opt-in script surface re-exporting UI values, ids, DOM `UIEvent` + 8 typed web events, bindings and input types.
+- `script`: opt-in script surface re-exporting UI values, ids, `DomRect`,
+  DOM `UIEvent` + 8 typed web events, bindings and input types.

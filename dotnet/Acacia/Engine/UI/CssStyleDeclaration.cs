@@ -23,7 +23,9 @@ public readonly struct CssStyleDeclaration
         }
     }
 
-    /// <summary>Set inline CSS property <paramref name="property"/> to <paramref name="value"/> (empty removes it).</summary>
+    /// <summary>
+    /// Set inline CSS property <paramref name="property"/> to <paramref name="value"/> (empty removes it).
+    /// </summary>
     public unsafe bool SetProperty(string property, string value)
     {
         byte[] propBytes = UIDomInterop.EncodeUtf8(property, nameof(property));

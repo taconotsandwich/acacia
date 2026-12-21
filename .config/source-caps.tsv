@@ -166,7 +166,6 @@ crates/acacia-bindgen/src/emit_csharp/packages.rs	-	3
 crates/acacia-bindgen/src/emit_editor_routes.rs	-	1
 crates/acacia-bindgen/src/emit_material.rs	-	8
 crates/acacia-bindgen/src/emit_timeline.rs	-	5
-crates/acacia-bindgen/src/emit_ui_contract.rs	-	4
 crates/acacia-bindgen/src/emit_web_bridge/audio_processors.rs	-	1
 crates/acacia-bindgen/src/emit_web_bridge/runtime.rs	-	5
 crates/acacia-bindgen/src/tests/emit_csharp/package_tests.rs	-	29
@@ -272,10 +271,10 @@ crates/acacia-dylib/src/tests/importer_dependencies.rs	-	2
 crates/acacia-editor-app/assets/scripts/rust/tests/editor/asset_actions.rs	-	1
 crates/acacia-editor-app/assets/scripts/rust/tests/editor/build.rs	-	2
 crates/acacia-editor-app/assets/scripts/rust/tests/editor/component_guis.rs	-	1
-crates/acacia-editor-app/assets/scripts/rust/tests/editor/component_guis/turret_editor.rs	-	3
+crates/acacia-editor-app/assets/scripts/rust/tests/editor/component_guis/turret_editor.rs	-	2
 crates/acacia-editor-app/assets/scripts/rust/tests/editor/dock.rs	-	1
 crates/acacia-editor-app/assets/scripts/rust/tests/editor/dock_gestures.rs	-	3
-crates/acacia-editor-app/assets/scripts/rust/tests/editor/field_drawers/drawer.cs	-	5
+crates/acacia-editor-app/assets/scripts/rust/tests/editor/field_drawers/drawer.cs	-	4
 crates/acacia-editor-app/assets/scripts/rust/tests/editor/field_drawers/project.rs	-	4
 crates/acacia-editor-app/assets/scripts/rust/tests/editor/game_input_scaled.rs	-	1
 crates/acacia-editor-app/assets/scripts/rust/tests/editor/inspector_instance_scripts.rs	-	1
@@ -579,8 +578,7 @@ crates/acacia-script-cs/tests/fixtures/ScriptTestAssembly/InputFixedStepScript.c
 crates/acacia-script-cs/tests/fixtures/ScriptTestAssembly/InputTimingScript.cs	-	1
 crates/acacia-script-cs/tests/fixtures/ScriptTestAssembly/NetworkActor.cs	-	3
 crates/acacia-script-cs/tests/fixtures/ScriptTestAssembly/NetworkActorOrders.cs	-	2
-crates/acacia-script-cs/tests/fixtures/ScriptTestAssembly/UIPresentationProbe.cs	-	14
-crates/acacia-script-cs/tests/fixtures/ScriptTestAssembly/UIPresentationProxyProbe.cs	-	1
+crates/acacia-script-cs/tests/fixtures/ScriptTestAssembly/UIPresentationProbe.cs	-	3
 crates/acacia-script-cs/tests/fixtures/ScriptTestAssembly/WovenCollectionReferenceScript.cs	-	1
 crates/acacia-script-cs/tests/script_lifecycle/aggregates_and_lookup.rs	-	1
 crates/acacia-script-cs/tests/script_lifecycle/basic_lifecycle.rs	-	1
@@ -754,7 +752,7 @@ crates/acacia-ui/src/tests/lib/frame/script/parity.rs	-	1
 crates/acacia-ui/src/tests/lib/frame/script/popups.rs	-	1
 crates/acacia-ui/src/tests/lib/frame/script/radio_progress.rs	-	1
 crates/acacia-ui/src/tests/lib/frame/script/select.rs	-	1
-crates/acacia-ui/src/tests/lib/frame/select.rs	-	3
+crates/acacia-ui/src/tests/lib/frame/select.rs	-	2
 crates/acacia-ui/src/tests/lib/frame/split.rs	-	3
 crates/acacia-ui/src/tests/lib/frame/text_input_binding.rs	-	1
 crates/acacia-ui/src/tests/lib/parsing_and_canvas.rs	-	2
