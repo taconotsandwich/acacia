@@ -1,11 +1,10 @@
 ---
 source: crates/acacia-editor-cli/src/tests/route_registry/route_schema.rs
-assertion_line: 101
 expression: value
 ---
 {
-  "describedRouteCount": 218,
-  "registeredRouteCount": 218,
+  "describedRouteCount": 229,
+  "registeredRouteCount": 229,
   "replay": {
     "entryCount": 7,
     "formatVersion": 0,
@@ -4118,7 +4117,7 @@ expression: value
       "requirements": [
         "acacia-graph"
       ],
-      "result": "object: { assetId, snapshot }",
+      "result": "object: { assetId, sessionId, snapshot }",
       "surfaces": [
         "host"
       ]
@@ -4141,14 +4140,78 @@ expression: value
       "requirements": [
         "acacia-graph"
       ],
-      "result": "Graph snapshot object",
+      "result": "Graph snapshot object with sessionId",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Authoring.Graph.OpenNew",
+      "arguments": [
+        {
+          "name": "asset",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [
+        "assets",
+        "graph",
+        "inspector"
+      ],
+      "requirements": [
+        "acacia-graph"
+      ],
+      "result": "Graph snapshot object with sessionId",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Authoring.Graph.ListSessions",
+      "arguments": [],
+      "kind": "command+value",
+      "refresh": [],
+      "requirements": [
+        "acacia-graph"
+      ],
+      "result": "object: { activeSessionId, sessions }",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Authoring.Graph.SetActiveSession",
+      "arguments": [
+        {
+          "name": "session",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [
+        "graph",
+        "inspector"
+      ],
+      "requirements": [
+        "acacia-graph"
+      ],
+      "result": "Graph snapshot object with sessionId",
       "surfaces": [
         "host"
       ]
     },
     {
       "api": "Acacia.Editor.Authoring.Graph.Reload",
-      "arguments": [],
+      "arguments": [
+        {
+          "name": "session",
+          "required": false,
+          "type": "string|null"
+        }
+      ],
       "kind": "command+value",
       "refresh": [
         "assets",
@@ -4165,7 +4228,13 @@ expression: value
     },
     {
       "api": "Acacia.Editor.Authoring.Graph.Close",
-      "arguments": [],
+      "arguments": [
+        {
+          "name": "session",
+          "required": false,
+          "type": "string|null"
+        }
+      ],
       "kind": "command",
       "refresh": [
         "graph",
@@ -4181,7 +4250,13 @@ expression: value
     },
     {
       "api": "Acacia.Editor.Authoring.Graph.Snapshot",
-      "arguments": [],
+      "arguments": [
+        {
+          "name": "session",
+          "required": false,
+          "type": "string|null"
+        }
+      ],
       "kind": "query",
       "refresh": [],
       "requirements": [
@@ -4209,6 +4284,11 @@ expression: value
           "name": "additive",
           "required": false,
           "type": "bool"
+        },
+        {
+          "name": "session",
+          "required": false,
+          "type": "string|null"
         }
       ],
       "kind": "command+value",
@@ -4236,6 +4316,11 @@ expression: value
           "name": "position",
           "required": true,
           "type": "[f64;2]"
+        },
+        {
+          "name": "session",
+          "required": false,
+          "type": "string|null"
         }
       ],
       "kind": "command+value",
@@ -4264,6 +4349,11 @@ expression: value
           "name": "position",
           "required": true,
           "type": "[f64;2]"
+        },
+        {
+          "name": "session",
+          "required": false,
+          "type": "string|null"
         }
       ],
       "kind": "command+value",
@@ -4282,7 +4372,13 @@ expression: value
     },
     {
       "api": "Acacia.Editor.Authoring.Graph.DeleteSelection",
-      "arguments": [],
+      "arguments": [
+        {
+          "name": "session",
+          "required": false,
+          "type": "string|null"
+        }
+      ],
       "kind": "command+value",
       "refresh": [
         "assets",
@@ -4309,6 +4405,11 @@ expression: value
           "name": "to",
           "required": true,
           "type": "string"
+        },
+        {
+          "name": "session",
+          "required": false,
+          "type": "string|null"
         }
       ],
       "kind": "command+value",
@@ -4332,6 +4433,11 @@ expression: value
           "name": "edge",
           "required": true,
           "type": "string"
+        },
+        {
+          "name": "session",
+          "required": false,
+          "type": "string|null"
         }
       ],
       "kind": "command+value",
@@ -4365,6 +4471,11 @@ expression: value
           "name": "value",
           "required": true,
           "type": "string"
+        },
+        {
+          "name": "session",
+          "required": false,
+          "type": "string|null"
         }
       ],
       "kind": "command+value",
@@ -4393,6 +4504,11 @@ expression: value
           "name": "zoom",
           "required": true,
           "type": "f64"
+        },
+        {
+          "name": "session",
+          "required": false,
+          "type": "string|null"
         }
       ],
       "kind": "command+value",
@@ -4454,7 +4570,13 @@ expression: value
     },
     {
       "api": "Acacia.Editor.Authoring.Graph.FrameSelection",
-      "arguments": [],
+      "arguments": [
+        {
+          "name": "session",
+          "required": false,
+          "type": "string|null"
+        }
+      ],
       "kind": "command+value",
       "refresh": [
         "graph"
@@ -4469,7 +4591,13 @@ expression: value
     },
     {
       "api": "Acacia.Editor.Authoring.Graph.LiveState",
-      "arguments": [],
+      "arguments": [
+        {
+          "name": "session",
+          "required": false,
+          "type": "string|null"
+        }
+      ],
       "kind": "command+value",
       "refresh": [],
       "requirements": [
@@ -4487,6 +4615,11 @@ expression: value
           "name": "entity",
           "required": false,
           "type": "string|null"
+        },
+        {
+          "name": "session",
+          "required": false,
+          "type": "string|null"
         }
       ],
       "kind": "command",
@@ -4497,6 +4630,253 @@ expression: value
         "acacia-graph"
       ],
       "result": "command result",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Authoring.Graph.AddVariable",
+      "arguments": [
+        {
+          "name": "dataType",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "required": false,
+          "type": "string|null"
+        },
+        {
+          "name": "defaultValue",
+          "required": false,
+          "type": "string|null"
+        },
+        {
+          "name": "session",
+          "required": false,
+          "type": "string|null"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [
+        "assets",
+        "graph",
+        "inspector",
+        "history"
+      ],
+      "requirements": [
+        "acacia-graph"
+      ],
+      "result": "Graph edit outcome object",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Authoring.Graph.RenameVariable",
+      "arguments": [
+        {
+          "name": "variable",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "session",
+          "required": false,
+          "type": "string|null"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [
+        "assets",
+        "graph",
+        "inspector",
+        "history"
+      ],
+      "requirements": [
+        "acacia-graph"
+      ],
+      "result": "Graph edit outcome object",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Authoring.Graph.SetVariableDefault",
+      "arguments": [
+        {
+          "name": "variable",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "value",
+          "required": false,
+          "type": "string|null"
+        },
+        {
+          "name": "component",
+          "required": false,
+          "type": "u64|null"
+        },
+        {
+          "name": "session",
+          "required": false,
+          "type": "string|null"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [
+        "assets",
+        "graph",
+        "inspector",
+        "history"
+      ],
+      "requirements": [
+        "acacia-graph"
+      ],
+      "result": "Graph edit outcome object",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Authoring.Graph.RemoveVariable",
+      "arguments": [
+        {
+          "name": "variable",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "session",
+          "required": false,
+          "type": "string|null"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [
+        "assets",
+        "graph",
+        "inspector",
+        "history"
+      ],
+      "requirements": [
+        "acacia-graph"
+      ],
+      "result": "Graph edit outcome object",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Authoring.Graph.ContextActions",
+      "arguments": [
+        {
+          "name": "target",
+          "required": true,
+          "type": "object"
+        },
+        {
+          "name": "session",
+          "required": false,
+          "type": "string|null"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [],
+      "requirements": [
+        "acacia-graph"
+      ],
+      "result": "list<object>: GraphContextAction entries",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Authoring.Graph.ExecuteContextAction",
+      "arguments": [
+        {
+          "name": "action",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "target",
+          "required": true,
+          "type": "object"
+        },
+        {
+          "name": "session",
+          "required": false,
+          "type": "string|null"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [
+        "assets",
+        "graph",
+        "inspector",
+        "history"
+      ],
+      "requirements": [
+        "acacia-graph"
+      ],
+      "result": "object: { edit, openAsset, revealNode, message }",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Authoring.Graph.SearchEntries",
+      "arguments": [
+        {
+          "name": "query",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "session",
+          "required": false,
+          "type": "string|null"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [],
+      "requirements": [
+        "acacia-graph"
+      ],
+      "result": "list<object>: NodeKindDescriptor entries",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Authoring.Graph.NodePreviews",
+      "arguments": [
+        {
+          "name": "nodes",
+          "required": false,
+          "type": "list<string>|null"
+        },
+        {
+          "name": "session",
+          "required": false,
+          "type": "string|null"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [],
+      "requirements": [
+        "acacia-graph"
+      ],
+      "result": "list<object>: GraphNodePreviewAnswer entries",
       "surfaces": [
         "host"
       ]
