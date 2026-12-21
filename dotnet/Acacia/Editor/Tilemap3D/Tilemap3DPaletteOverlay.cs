@@ -91,7 +91,7 @@ internal sealed class Tilemap3DPaletteOverlay : EditorOverlay
     private void Refresh()
     {
         _gui?.RequestRepaint();
-        if (!_mounted || _gui is null)
+        if (!_mounted || _gui is null || !_gui.IsPresented)
             return;
         var brush = Tilemap3DBrush.Current;
         var rows = Filter(Tilemap3DPaintTool.Active?.Tiles ?? [], _search)
