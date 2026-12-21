@@ -322,6 +322,22 @@ pub fn graph_schema(attr: TokenStream, item: TokenStream) -> TokenStream {
     editor_runtime::graph_schema(attr.into(), item.into()).into()
 }
 
+/// Declare a graph domain's live-state adapter:
+/// `#[graph_live_adapter("acacia.shader")]` on a Default-constructible
+/// `impl GraphLiveAdapter for Type`.
+#[proc_macro_attribute]
+pub fn graph_live_adapter(attr: TokenStream, item: TokenStream) -> TokenStream {
+    editor_runtime::graph_live_adapter(attr.into(), item.into()).into()
+}
+
+/// Declare a graph domain's inline node preview provider:
+/// `#[graph_node_preview_provider("acacia.shader")]` on a
+/// Default-constructible `impl GraphNodePreviewProvider for Type`.
+#[proc_macro_attribute]
+pub fn graph_node_preview_provider(attr: TokenStream, item: TokenStream) -> TokenStream {
+    editor_runtime::graph_node_preview_provider(attr.into(), item.into()).into()
+}
+
 /// Declare a Default-constructible BuildProcessor implementation.
 #[proc_macro_attribute]
 pub fn build_processor(attr: TokenStream, item: TokenStream) -> TokenStream {

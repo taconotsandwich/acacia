@@ -153,6 +153,16 @@ expression: document
       "domain": "acacia.editor_host_fixture.graph"
     }
   ],
+  "graphLiveAdapters": [
+    {
+      "domain": "acacia.editor_host_fixture.graph"
+    }
+  ],
+  "graphNodePreviewProviders": [
+    {
+      "domain": "acacia.editor_host_fixture.graph"
+    }
+  ],
   "loadedPluginAssemblies": [
     "acacia_editor_host_fixture"
   ]

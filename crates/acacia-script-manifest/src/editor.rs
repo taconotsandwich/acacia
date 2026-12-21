@@ -67,10 +67,16 @@ pub struct ManagedEditorDeclarations {
     pub gizmos: Vec<GizmoDrawerDeclaration>,
     #[serde(default)]
     pub settings_pages: Vec<EditorSettingsPageDeclaration>,
-    /// Graph domains whose schema a Rust plugin provides. The managed
-    /// editor declares none.
+    /// Graph domains whose schema, connection rule and validation a plugin
+    /// provides.
     #[serde(default)]
     pub graph_schemas: Vec<GraphSchemaDeclaration>,
+    /// Graph domains whose live runtime overlay adapter a plugin provides.
+    #[serde(default)]
+    pub graph_live_adapters: Vec<GraphLiveAdapterDeclaration>,
+    /// Graph domains whose inline node preview provider a plugin provides.
+    #[serde(default)]
+    pub graph_node_preview_providers: Vec<GraphNodePreviewProviderDeclaration>,
     #[serde(default)]
     pub loaded_plugin_assemblies: Vec<String>,
 }
@@ -111,6 +117,9 @@ impl ManagedEditorDeclarations {
         self.gizmos.extend(other.gizmos);
         self.settings_pages.extend(other.settings_pages);
         self.graph_schemas.extend(other.graph_schemas);
+        self.graph_live_adapters.extend(other.graph_live_adapters);
+        self.graph_node_preview_providers
+            .extend(other.graph_node_preview_providers);
         self.loaded_plugin_assemblies.extend(other.loaded_plugin_assemblies);
         self.loaded_plugin_assemblies.sort();
         self.loaded_plugin_assemblies.dedup();
@@ -364,6 +373,24 @@ pub struct EditorSettingsPageDeclaration {
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GraphSchemaDeclaration {
+    /// The domain's descriptor key.
+    pub domain: String,
+}
+
+/// A graph domain whose live runtime overlay adapter a plugin provides.
+#[cfg(feature = "json")]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GraphLiveAdapterDeclaration {
+    /// The domain's descriptor key.
+    pub domain: String,
+}
+
+/// A graph domain whose inline node preview provider a plugin provides.
+#[cfg(feature = "json")]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GraphNodePreviewProviderDeclaration {
     /// The domain's descriptor key.
     pub domain: String,
 }

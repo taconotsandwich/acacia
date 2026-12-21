@@ -50,9 +50,9 @@ pub mod __private {
         EDITOR_CALLBACKS, EDITOR_DECLARATIONS, EDITOR_GIZMO_CALLBACKS, EditorAgenticTool, EditorAssetAction,
         EditorAssetPostprocessor, EditorAssetPreviewProvider, EditorBuildProcessor, EditorCallback, EditorCommand,
         EditorComponentEditor, EditorComponentType, EditorDeclaration, EditorDeclarationKind, EditorFieldDrawer,
-        EditorGizmoCallback, EditorGizmoDrawer, EditorGraphSchema, EditorHook, EditorMenuItem, EditorNodeCreation,
-        EditorOverlayDescriptor, EditorSettingsPage, EditorShortcut, EditorToolDescriptor, EditorWindowDescriptor,
-        EditorWindowOpens, GizmoTarget, GizmoType,
+        EditorGizmoCallback, EditorGizmoDrawer, EditorGraphLiveAdapter, EditorGraphNodePreviewProvider,
+        EditorGraphSchema, EditorHook, EditorMenuItem, EditorNodeCreation, EditorOverlayDescriptor, EditorSettingsPage,
+        EditorShortcut, EditorToolDescriptor, EditorWindowDescriptor, EditorWindowOpens, GizmoTarget, GizmoType,
     };
     pub use acacia_script_host::export::{
         AccessList, AccessName, Asset, AuthoredFieldError, AuthoredScriptFields, AwakeSlot, AwakeSlotFallback,

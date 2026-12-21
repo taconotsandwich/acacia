@@ -75,6 +75,8 @@ fn rejects_unknown_node_dimension() {
         gizmos: Vec::new(),
         settings_pages: Vec::new(),
         graph_schemas: Vec::new(),
+        graph_live_adapters: Vec::new(),
+        graph_node_preview_providers: Vec::new(),
         loaded_plugin_assemblies: Vec::new(),
     };
 

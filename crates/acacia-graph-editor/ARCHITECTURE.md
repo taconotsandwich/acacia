@@ -23,9 +23,8 @@ Package: `acacia-graph`. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
-| `session_id` | `GraphSessionId`: stable UUID handle identifying one open editor graph session |
-| `live` | `GraphLiveState`, `GraphNodeLiveState`, `GraphEdgeLiveState`, `GraphLiveStatus`, `GraphLiveAdapter`, `DynamicGraphLiveAdapter`, `GraphLiveAdapterRegistry`, `GRAPH_LIVE_ADAPTERS` |
-| `preview` | `GraphNodePreviewRequest`, `GraphNodePreviewPayload`, `GraphNodePreviewAnswer`, `GraphNodePreviewProvider`, `GraphNodePreviewRegistry` |
+| `live` | Engine-internal `GraphLiveAdapter` (`&InspectionSnapshot`), `DynamicGraphLiveAdapter`, `GraphLiveAdapterRegistry`, `GRAPH_LIVE_ADAPTERS` (shared live overlay value types live in `acacia-graph`) |
+| `preview` | `GraphNodePreviewRegistry` (shared preview request/answer/provider types live in `acacia-graph`) |
 | `geometry` | `GraphViewport`, `GraphNodeBoxMetrics`: pan/zoom clamping and node port anchor layout (crate-private) |
 | `graph_authoring` | `GraphEditorSnapshot`, `GraphSessionSummary`, `GraphContextActionExecution`, `GraphViewState`, `GraphImportState`, `GraphEditOutcome`, palette and template options, `GraphAuthoringError` |
 | `session` | `GraphEditing` and `GraphSession` on `EditorSession`: concurrent `GraphSessionId` sessions, reload, close, `apply_graph_commands`, nodes, edges, regions, lists, references, variables, clipboard, context actions, search entries, node previews, live inspection capture and per-session debug targets; `session::schemas` holds declared domains, hooks and providers |
@@ -33,14 +32,15 @@ Package: `acacia-graph`. Zone: tooling.
 | `graph_projection` | `GraphProjector`: nodes, ports, wires, groups, notes, hit rects, `GraphPropertyProjection` rows and `apply_live_state` live overlay attachment |
 | `graph_surface`, `frame`, `snapshot` | `GraphSurfaceState`, gestures, menus, `GraphPanel` and `GraphProjectionError`; `GraphFrame` through `GraphSessionHandle`; `GraphPanelSnapshot` |
 | `routes`, `host` | `ROUTES` (`GraphRoute`), in a shader group and a package group; the `acacia-graph` package route handler (`host::encoding` for wire encoding and arg parsing) |
-| `extension_hooks` | Installs the schemas running Rust editors declare, with hooks for connections, validation, property choices, subgraphs, context actions and search entries |
+| `extension_hooks` | Installs graph schemas, live adapters, and node preview providers declared by running editor extensions, with hooks for connections, validation, property choices, subgraphs, context actions, search entries, live snapshot mapping, and inline previews |
 | `inspector_lines` | Shared inspector window helper (`InspectorWindowCore`, `InspectorModel`, `InspectorLine`, `InspectorRouteError`, `InspectorRoutes`) and `editor-assets/inspector.css` |
 | `shell` (private) | `GRAPH_PANEL` in `SHELL_PANELS`, `GRAPH_ASSETS` in `ASSET_CREATE_ITEMS`; `shell::live` drives the toolbar debug-target picker and per-frame live overlay capture |
 
 ## Key types
 
-- `GraphSessionId`: UUID handle addressing one open graph session across
-  concurrent tabs or tool windows.
+- `GraphSessionId` (from `acacia-graph`): UUID handle addressing one open
+  graph session across concurrent tabs or embedded custom tool windows
+  (`EmbedInWindow`).
 - `GraphEditing`: the session's graph authoring surface, used by other
   package editors and the routes.
 - `GraphEditorSnapshot`: a clone of one open graph for projection, so a
@@ -54,8 +54,9 @@ Package: `acacia-graph`. Zone: tooling.
 
 ## Flow
 
-1. On extension load, `install_graph_schemas` reads the schema of each
-   domain a running Rust editor declares and installs it with hooks.
+1. On extension load, `install_graph_extensions` reads the graph schemas,
+   live adapters, and node preview providers declared by running extensions
+   and installs them with hooks into `GraphDomain`.
 2. Opening a graph parses its source into a `GraphSessionId` entry in
    `GraphDomain` and validates it with core rules and domain diagnostics.
 3. A gesture previews locally; on release `apply_graph_commands` runs the
@@ -81,9 +82,9 @@ Package: `acacia-graph`. Zone: tooling.
 5. Projection is pure: ids and surface coordinates are derived from the
    document on every call and never written back. Viewport, selection and
    framing are transient view state.
-6. Domain schemas run in the editor's Rust script runtime in their own
-   editor crates. The headless editor CLI links `host` alone and does not
-   reach that runtime.
+6. Domain schemas, live adapters, and preview providers run in either the
+   editor's Rust script runtime or its managed CoreCLR session. The headless
+   editor CLI links `host` alone and does not reach those runtimes.
 7. Domain inspector models read only through editor routes, so a panel, a
    piped session and a test get the same answers.
 

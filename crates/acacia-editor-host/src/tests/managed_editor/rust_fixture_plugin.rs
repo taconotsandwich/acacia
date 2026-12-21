@@ -211,13 +211,29 @@ static FIXTURE_SETTINGS_PAGE: EditorDeclaration = EditorDeclaration {
     }),
 };
 
-/// The one kind only a Rust plugin declares: the managed editor has no graph
-/// schemas, so the differential compares the documents without it.
 #[script_api::linkme::distributed_slice(script_api::EDITOR_DECLARATIONS)]
 #[linkme(crate = script_api::linkme)]
 static FIXTURE_GRAPH_SCHEMA: EditorDeclaration = EditorDeclaration {
     plugin: FIXTURE_PLUGIN,
     kind: EditorDeclarationKind::GraphSchema(EditorGraphSchema {
+        domain: "acacia.editor_host_fixture.graph",
+    }),
+};
+
+#[script_api::linkme::distributed_slice(script_api::EDITOR_DECLARATIONS)]
+#[linkme(crate = script_api::linkme)]
+static FIXTURE_GRAPH_LIVE_ADAPTER: EditorDeclaration = EditorDeclaration {
+    plugin: FIXTURE_PLUGIN,
+    kind: EditorDeclarationKind::GraphLiveAdapter(EditorGraphLiveAdapter {
+        domain: "acacia.editor_host_fixture.graph",
+    }),
+};
+
+#[script_api::linkme::distributed_slice(script_api::EDITOR_DECLARATIONS)]
+#[linkme(crate = script_api::linkme)]
+static FIXTURE_GRAPH_NODE_PREVIEW_PROVIDER: EditorDeclaration = EditorDeclaration {
+    plugin: FIXTURE_PLUGIN,
+    kind: EditorDeclarationKind::GraphNodePreviewProvider(EditorGraphNodePreviewProvider {
         domain: "acacia.editor_host_fixture.graph",
     }),
 };

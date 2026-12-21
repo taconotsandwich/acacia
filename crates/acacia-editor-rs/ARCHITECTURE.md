@@ -37,7 +37,7 @@ Package: none. Zone: runtime.
 | `native` | `HostRequest`, `GuiTarget`, `ABI_VERSION`, `export_editor_plugin!`, `dispatch` |
 | `host` | `LoadedEditorImage`, `EditorHostCallback` |
 | `agentic`, `assets`, `build`, `context`, `lighting`, `persistence` | Agentic tools, `AssetPostprocessor`, `BuildProcessor` and `BuildPipeline`, `EditorContext` and events, `EditorLighting`, `OptionsSection`/`SaveBrowserEntry`/`OptionsProjectSettings`/`SaveBrowser` |
-| `package_assets`, `graph_schemas` | Embedded package assets; graph schemas behind `graph` |
+| `package_assets`, `graph_schemas`, `graphs` | Embedded package assets; graph schemas, live adapters, preview providers, and `GraphEditor`/`GraphSessionHandle` session API behind `graph` |
 | `src/engine.rs` | Engine-only helpers (`editor_event_data`, `new_editor_event`, `replace_element_draw_list`) and sealed inspector value traits (`InspectorValueSeal`, `InspectorWriteValueSeal`) |
 | `src/script.rs` | Explicit opt-in script API re-exports closed over script and std/glam types |
 
@@ -103,8 +103,8 @@ Package: none. Zone: runtime.
 
 - `plugin` (default): the extension SDK and image exports, through
   `acacia-script-rs/plugin` and `acacia-script-host/plugin`.
-- `graph`: graph domain schemas for editors of packages that author
-  graphs.
+- `graph`: graph schemas, live adapters, node preview providers,
+  and the `GraphEditor` / `GraphSessionHandle` session API.
 - `host`: `LoadedEditorImage`, through `acacia-dylib/library`.
 
 ## Testing

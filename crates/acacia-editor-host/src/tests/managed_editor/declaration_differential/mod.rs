@@ -3,6 +3,7 @@ use std::hash::Hash;
 
 mod declared_menu_items;
 mod editor_events;
+mod graph_extensions;
 mod live_lifecycle;
 mod managed_reload;
 mod menu_state;
@@ -59,14 +60,8 @@ fn declaration_differential_the_two_producers_emit_equivalent_declarations() {
     assert_one_declaration_of_each_kind(&added);
 
     let managed_json = serde_json::to_string(&added).expect("encode the managed fixture subset");
-    let mut rust: ManagedEditorDeclarations =
+    let rust: ManagedEditorDeclarations =
         serde_json::from_str(&rust_fixture::document_json()).expect("decode the Rust fixture");
-    assert_eq!(
-        rust.graph_schemas.len(),
-        1,
-        "the Rust fixture must declare the graph schema the managed editor cannot"
-    );
-    rust.graph_schemas.clear();
     let rust_json = serde_json::to_string(&rust).expect("encode the Rust fixture document");
 
     println!("csharp: {managed_json}");
@@ -98,6 +93,9 @@ fn assert_one_declaration_of_each_kind(added: &ManagedEditorDeclarations) {
         ("hooks", added.hooks.len()),
         ("gizmos", added.gizmos.len()),
         ("settingsPages", added.settings_pages.len()),
+        ("graphSchemas", added.graph_schemas.len()),
+        ("graphLiveAdapters", added.graph_live_adapters.len()),
+        ("graphNodePreviewProviders", added.graph_node_preview_providers.len()),
     ] {
         assert_eq!(
             count, 1,
@@ -167,6 +165,16 @@ fn added_declarations(
         graph_schemas: added(&with_fixture.graph_schemas, &builtin.graph_schemas, |entry| {
             entry.domain.clone()
         }),
+        graph_live_adapters: added(
+            &with_fixture.graph_live_adapters,
+            &builtin.graph_live_adapters,
+            |entry| entry.domain.clone(),
+        ),
+        graph_node_preview_providers: added(
+            &with_fixture.graph_node_preview_providers,
+            &builtin.graph_node_preview_providers,
+            |entry| entry.domain.clone(),
+        ),
         loaded_plugin_assemblies: added(
             &with_fixture.loaded_plugin_assemblies,
             &builtin.loaded_plugin_assemblies,

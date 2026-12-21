@@ -3,6 +3,7 @@ using System.Reflection;
 using Acacia.Editor.Assets;
 using Acacia.Editor.Authoring;
 using Acacia.Editor.Build;
+using Acacia.Editor.Graphs;
 using Acacia.Editor.Settings;
 using Acacia.Editor.Viewports;
 using Acacia.Editor.Windows;
@@ -38,6 +39,9 @@ public sealed class EditorDeclarationTable
     private readonly List<FieldDrawerEntry> _fieldDrawers = new();
     private readonly List<EditorBuildProcessorEntry> _buildProcessors = new();
     private readonly List<EditorAssetPostprocessorEntry> _assetPostprocessors = new();
+    private readonly List<GraphSchemaEntry> _graphSchemas = new();
+    private readonly List<GraphLiveAdapterEntry> _graphLiveAdapters = new();
+    private readonly List<GraphNodePreviewProviderEntry> _graphNodePreviewProviders = new();
     private readonly List<Agentic.AgenticToolEntry> _agenticTools = new();
     internal IReadOnlyList<Agentic.AgenticToolEntry> AgenticTools => _agenticTools;
 
@@ -90,6 +94,12 @@ public sealed class EditorDeclarationTable
     internal IReadOnlyList<EditorBuildProcessorEntry> BuildProcessors => _buildProcessors;
 
     internal IReadOnlyList<EditorAssetPostprocessorEntry> AssetPostprocessors => _assetPostprocessors;
+
+    internal IReadOnlyList<GraphSchemaEntry> GraphSchemas => _graphSchemas;
+
+    internal IReadOnlyList<GraphLiveAdapterEntry> GraphLiveAdapters => _graphLiveAdapters;
+
+    internal IReadOnlyList<GraphNodePreviewProviderEntry> GraphNodePreviewProviders => _graphNodePreviewProviders;
 
     /// <summary>The shortcuts limited to a window, registered once the windows are.</summary>
     internal IEnumerable<EditorShortcutEntry> WindowShortcuts => _shortcuts.Where(entry => entry.Context is not null);
@@ -252,6 +262,20 @@ public sealed class EditorDeclarationTable
     /// </summary>
     public void AssetPostprocessor(Type postprocessorType, int order, Func<AssetPostprocessor> create) =>
         _assetPostprocessors.Add(new EditorAssetPostprocessorEntry(postprocessorType, order, create));
+
+    /// <summary>A <see cref="GraphSchemaProvider"/> declared with <see cref="GraphSchemaAttribute"/>.</summary>
+    public void GraphSchema(string domain, Func<GraphSchemaProvider> create) =>
+        _graphSchemas.Add(new GraphSchemaEntry(domain, create));
+
+    /// <summary>A <see cref="GraphLiveAdapter"/> declared with <see cref="GraphLiveAdapterAttribute"/>.</summary>
+    public void GraphLiveAdapter(string domain, Func<GraphLiveAdapter> create) =>
+        _graphLiveAdapters.Add(new GraphLiveAdapterEntry(domain, create));
+
+    /// <summary>
+    /// A <see cref="GraphNodePreviewProvider"/> declared with <see cref="GraphNodePreviewProviderAttribute"/>.
+    /// </summary>
+    public void GraphNodePreviewProvider(string domain, Func<GraphNodePreviewProvider> create) =>
+        _graphNodePreviewProviders.Add(new GraphNodePreviewProviderEntry(domain, create));
 
     /// <summary>A static method the generated code cannot name directly, bound by name.</summary>
     public static Action StaticAction(Type type, string methodName) =>

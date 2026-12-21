@@ -18,8 +18,8 @@ Package: none. Zone: runtime.
   kind names an engine crate but `acacia`.
 - Uses the engine package ids as feature names, the same ids a C# game lists in `acacia.toml`.
 - Builds as `no_std` with `alloc` when `std` is off.
-- Carries the hidden `__private` module the engine's macros expand through in a game: `script` (the script API's
-  support module, with `script`) and, with `acacia-networking`, `net`.
+- Carries the hidden `__private` module the engine's macros expand through in a game: `script` (`script`), `editor`
+  (`editor`), and `net` (`acacia-networking`).
 - Holds no engine logic and no `unsafe` code (`forbid(unsafe_code)`); `Profiler` is its only code.
 - Must not turn on a tooling feature on any dependency edge it reaches (`edge-feature-purity`).
 
@@ -60,8 +60,8 @@ Package: none. Zone: runtime.
 - `editor`, on with `editor-assets` or `editor`: the `Acacia.Editor` API, one submodule per C# namespace with twins.
   `editor` holds `EditorEvents`, `EditorGui` and `EditorLighting`; `assets` the importer API of `acacia-asset`'s
   script module (`Importer`, `ImporterMetadata`, `invoke_importer`, ...) with `editor-assets` and `AssetPostprocessor`
-  with `editor`; `authoring`, `build`, `inspection`, `persistence`, `settings`, `viewports` and `windows` the rest of
-  `acacia-editor-rs`'s script module, with `editor`.
+  with `editor`; `authoring`, `build`, `graphs`, `inspection`, `persistence`, `settings`, `viewports` and `windows` the
+  rest of `acacia-editor-rs`'s script module, with `editor`.
 - Packages with no script items (`acacia-cameras`, `acacia-timeline`) have a feature but no module.
 - `Profiler`: zero-sized; `begin_scope`, `end_scope`, `counter`, `gauge` and `scope`, which do nothing without
   `profiler` or for a blank name. `ProfilerScope`: the guard `Profiler::scope` returns, which ends its scope on drop.
@@ -93,7 +93,7 @@ Package: none. Zone: runtime.
    through `acacia-editor-rs`, but only a plugin that turns on `script` links the script API.
 8. `editor-assets` turns on `acacia-asset`'s `authoring` and `acacia-dylib`'s `native-importer` and not
    `acacia-editor-rs`, so an importer plugin links no editor code; `editor` turns on `acacia-editor-rs` with its
-   default `plugin` feature.
+   default `plugin` and `graph` features.
 
 ## Dependencies
 

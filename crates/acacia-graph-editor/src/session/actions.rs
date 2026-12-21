@@ -5,11 +5,8 @@ use std::sync::Arc;
 
 use acacia_editor::session::EditorCommandStatus;
 use acacia_graph::{
-    GRAPH_SOURCE_TYPE, GraphContextAction, GraphContextTarget, GraphNodePreviewMode, NodeKindDescriptor,
-};
-
-use crate::preview::{
-    GraphNodePreviewAnswer, GraphNodePreviewPayload, GraphNodePreviewProvider, GraphNodePreviewRequest,
+    GRAPH_SOURCE_TYPE, GraphContextAction, GraphContextTarget, GraphNodePreviewAnswer, GraphNodePreviewMode,
+    GraphNodePreviewPayload, GraphNodePreviewProvider, GraphNodePreviewRequest, NodeKindDescriptor,
 };
 
 use super::*;
@@ -139,6 +136,11 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
     /// Remove the registered [`GraphNodePreviewProvider`] for `graph_domain`.
     pub fn remove_node_preview_provider(&mut self, graph_domain: &str) -> Option<Arc<dyn GraphNodePreviewProvider>> {
         self.graph_mut().previews.remove(graph_domain)
+    }
+
+    /// Clear every dynamically registered [`GraphNodePreviewProvider`].
+    pub fn clear_node_preview_providers(&mut self) {
+        self.graph_mut().previews.clear();
     }
 
     /// Execute a domain context menu action in the active session.

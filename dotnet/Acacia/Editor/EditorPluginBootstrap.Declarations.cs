@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.Json;
 using Acacia.Editor.Authoring;
+using Acacia.Editor.Graphs;
 using Acacia.Editor.Inspection;
 using Acacia.Editor.Settings;
 using Acacia.Editor.Viewports;
@@ -19,6 +20,7 @@ internal static partial class EditorPluginBootstrap
         ComponentEditorRegistry inspectors,
         IReadOnlyList<Type> buildProcessors,
         IReadOnlyList<Type> assetPostprocessors,
+        ManagedGraphExtensionHost graphs,
         IReadOnlyList<Agentic.AgenticDeclaration> agenticTools
     ) =>
         new(
@@ -38,6 +40,9 @@ internal static partial class EditorPluginBootstrap
             hooks.Select(ToDto).ToArray(),
             gizmos.Select(ToDto).ToArray(),
             settingsPages.Select(page => ToDto(page.Descriptor)).ToArray(),
+            graphs.SchemaDeclarations,
+            graphs.LiveAdapterDeclarations,
+            graphs.NodePreviewProviderDeclarations,
             pluginAssemblies
                 .Select(assembly => assembly.GetName().Name ?? assembly.FullName ?? string.Empty)
                 .Where(name => !string.IsNullOrWhiteSpace(name))

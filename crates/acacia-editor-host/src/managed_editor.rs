@@ -48,8 +48,9 @@ pub use bootstrap::load_startup_declarations;
 pub use declarations::{
     AssetActionDeclaration, AssetPreviewProviderDeclaration, CommandDeclaration, ComponentEditorDeclaration,
     ComponentTypeDeclaration, EditorOverlayDeclaration, EditorSettingsPageDeclaration, EditorToolDeclaration,
-    EditorWindowDeclaration, FieldDrawerDeclaration, ManagedEditorDeclarations, ManagedTypeDeclaration,
-    MenuItemDeclaration, NodeCreationDeclaration, ShortcutChord, ShortcutDeclaration,
+    EditorWindowDeclaration, FieldDrawerDeclaration, GraphLiveAdapterDeclaration, GraphNodePreviewProviderDeclaration,
+    GraphSchemaDeclaration, ManagedEditorDeclarations, ManagedTypeDeclaration, MenuItemDeclaration,
+    NodeCreationDeclaration, ShortcutChord, ShortcutDeclaration,
 };
 
 pub use producer::{CoreClrDeclarationProducer, DeclarationProducer, NativeLibraries, default_declaration_producer};
@@ -326,6 +327,27 @@ pub fn run_asset_postprocessors(changes_json: &str) -> Result<Vec<String>, Manag
 /// provider's answer, or an `error` field with why it has none.
 pub fn call_asset_preview(call_json: &str) -> Result<serde_json::Value, ManagedEditorInvokeError> {
     invoke_startup_json("RunStartupAssetPreview", call_json)
+}
+
+/// Run one graph schema, live-adapter, or node-preview operation in the active
+/// managed editor startup session.
+pub fn call_graph(
+    operation: &str,
+    arguments: serde_json::Value,
+) -> Result<serde_json::Value, ManagedEditorInvokeError> {
+    let call_json = serde_json::json!({
+        "operation": operation,
+        "arguments": arguments,
+    })
+    .to_string();
+    let envelope: serde_json::Value = invoke_startup_json("RunStartupGraph", &call_json)?;
+    if let Some(error) = envelope.get("error").and_then(serde_json::Value::as_str) {
+        return Err(ManagedEditorInvokeError::InvalidResult(error.to_owned()));
+    }
+    envelope
+        .get("ok")
+        .cloned()
+        .ok_or_else(|| ManagedEditorInvokeError::InvalidResult("missing 'ok' in graph reply".into()))
 }
 
 /// Call a startup entry that takes one string and returns JSON.

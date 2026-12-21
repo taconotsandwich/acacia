@@ -10,11 +10,11 @@ use acacia_animation3d::graph::authoring::{
 use acacia_animation3d::inspection::{ANIMATION3D_INSPECTION_DOMAIN, ANIMATOR_INSPECTION_PAYLOAD, AnimatorInspection};
 use acacia_binary::typed_payload;
 use acacia_core::playback::{PlaybackResult, PlaybackRow};
-use acacia_graph::{EdgeId, GraphDocument, NodeId};
-use acacia_graph_editor::live::{
-    GRAPH_LIVE_ADAPTERS, GraphEdgeLiveState, GraphLiveAdapter, GraphLiveContext, GraphLiveReading, GraphLiveStatus,
-    GraphLiveTargetReading, GraphNodeLiveState, STALE_GRAPH_MESSAGE,
+use acacia_graph::{
+    EdgeId, GraphDocument, GraphEdgeLiveState, GraphLiveContext, GraphLiveReading, GraphLiveStatus,
+    GraphLiveTargetReading, GraphNodeLiveState, NodeId, STALE_GRAPH_MESSAGE,
 };
+use acacia_graph_editor::live::{GRAPH_LIVE_ADAPTERS, GraphLiveAdapter};
 use acacia_inspection::InspectionSnapshot;
 
 struct Animation3DGraphLiveAdapter;

@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use acacia_graph_editor::live::{GraphEdgeLiveState, GraphLiveStatus, GraphNodeLiveState, STALE_GRAPH_MESSAGE};
+use acacia_graph::{GraphEdgeLiveState, GraphLiveStatus, GraphNodeLiveState, STALE_GRAPH_MESSAGE};
 use acacia_graph_editor::session::GraphEditing;
 use uuid::Uuid;
 

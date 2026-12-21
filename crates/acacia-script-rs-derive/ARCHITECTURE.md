@@ -21,9 +21,9 @@ Package: `acacia-core`. Zone: runtime.
 | `emit` (`fields`, `record`) | The record builder: field deserialization, metadata and defaults; callback probes, access axes, layout claims |
 | `serializable`, `options`, `script_methods`, `inspector_attribute` | The value-tree codec by the managed generator's rules; `#[options]` schema registration; timeline method-call dispatch; the twin of a C# `InspectorAttribute` |
 | `editor`, `editor_types`, `editor_panels`, `editor_windows`, `editor_window_state` | The code and play-mode hooks, `menu_item`, `shortcut`, `draw_gizmo`; `overlay`, `settings_page`, `editor_window` and its window field capture |
-| `editor_inspectors`, `editor_runtime` | `component_editor`, `custom_field_drawer`, `field_drawer`; `editor_tool`, `graph_schema`, `asset_preview_provider`, `build_processor`, `asset_postprocessor` |
+| `editor_inspectors`, `editor_runtime` | `component_editor`, `custom_field_drawer`, `field_drawer`; `editor_tool`, `graph_schema`, `graph_live_adapter`, `graph_node_preview_provider`, `asset_preview_provider`, `build_processor`, `asset_postprocessor` |
 | `agentic`, `syn_ext` | `agentic_tool` and the `AgenticSchema` derive; shared parsing helpers |
-| `paths` | `SCRIPT_API`: `::acacia::__private::script` in a crate that names the `acacia` facade, `::acacia_script_rs::__private` in any other |
+| `paths` | `SCRIPT_API` and `EDITOR_API`: `::acacia::__private::{script,editor}` in a crate that names the `acacia` facade, `::acacia_script_rs::__private` / `::acacia_editor_rs::__private` in any other |
 
 ## Key types
 
@@ -39,12 +39,12 @@ Package: `acacia-core`. Zone: runtime.
    codec; `Asset::TYPE_NAME` is that codec's `SIMPLE_NAME`.
 4. Editor attributes append to `EDITOR_DECLARATIONS` and `EDITOR_CALLBACKS`;
    function pointers stay in the editor image, hosts read declaration JSON.
-5. Every emitted path starts at `paths::SCRIPT_API`, chosen from the
-   expanded crate's `Cargo.toml` (`CARGO_MANIFEST_DIR`, read line by line):
-   the facade path when it is the facade or names `acacia` in a
-   `[dependencies]` table, its own or a `[target.*]` one, since a game names
-   only the facade; the direct path otherwise (engine crates, their tests and
-   `trybuild` projects, tools).
+5. Every emitted path starts at `paths::SCRIPT_API` (or `paths::EDITOR_API`
+   for editor plugin runtime factories), chosen from the expanded crate's
+   `Cargo.toml` (`CARGO_MANIFEST_DIR`, read line by line): the facade path
+   when it is the facade or names `acacia` in a `[dependencies]` table, its
+   own or a `[target.*]` one, since a game names only the facade; the direct
+   path otherwise (engine crates, their tests and `trybuild` projects, tools).
 6. Arguments are checked by `acacia_script_manifest::editor`, by
    `is_absolute_http_url` and `EditorIcons::name` from `acacia-api-desc`,
    and agentic tool names by `acacia_scripting_tools::is_valid_name`.

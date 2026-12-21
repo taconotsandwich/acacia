@@ -7,19 +7,15 @@ use acacia_editor::session::EditorSession;
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostValue};
 use acacia_graph::{
     DynamicPortPolicy, GraphActionError, GraphActionOutcome, GraphCapabilities, GraphCommand, GraphContextAction,
-    GraphContextTarget, GraphDocument, GraphId, GraphNodePreviewMode, GraphNodePreviewSpec, GraphSchema,
-    GraphSchemaProvider, GraphSourceDocument, GraphTemplate, GraphValue, NodeCapabilities, NodeKindDescriptor,
+    GraphContextTarget, GraphDocument, GraphId, GraphLiveContext, GraphLiveReading, GraphLiveStatus,
+    GraphLiveTargetReading, GraphNodeLiveState, GraphNodePreviewAnswer, GraphNodePreviewMode, GraphNodePreviewPayload,
+    GraphNodePreviewProvider, GraphNodePreviewRequest, GraphNodePreviewSpec, GraphSchema, GraphSchemaProvider,
+    GraphSessionId, GraphSourceDocument, GraphTemplate, GraphValue, NodeCapabilities, NodeKindDescriptor,
     VariableTypeDescriptor, descriptor,
 };
-use acacia_graph_editor::live::{
-    DynamicGraphLiveAdapter, GraphLiveContext, GraphLiveReading, GraphLiveStatus, GraphLiveTargetReading,
-    GraphNodeLiveState,
-};
-use acacia_graph_editor::preview::{
-    GraphNodePreviewAnswer, GraphNodePreviewPayload, GraphNodePreviewProvider, GraphNodePreviewRequest,
-};
+use acacia_graph_editor::live::DynamicGraphLiveAdapter;
 use acacia_graph_editor::routes::api;
-use acacia_graph_editor::session::{GraphEditing, GraphSessionId};
+use acacia_graph_editor::session::GraphEditing;
 use acacia_inspection::InspectionSnapshot;
 use uuid::Uuid;
 
@@ -336,6 +332,23 @@ fn multi_session_routes_open_list_activate_edit_and_close_independently() {
     assert_eq!(
         object_field(activated.value.as_ref().unwrap(), "sessionId").as_str(),
         Some(session_a.as_str())
+    );
+
+    // Embed session A into a custom window id via the EmbedInWindow route.
+    let embedded = host.dispatch(
+        &mut session,
+        EditorHostRequest::new(api::AUTHORING_GRAPH_EMBED_IN_WINDOW)
+            .with_argument("session", session_a.clone().into())
+            .with_argument("window", "ext.shader.window".into()),
+    );
+    assert!(embedded.is_success(), "{embedded:?}");
+    assert_eq!(
+        object_field(embedded.value.as_ref().unwrap(), "sessionId").as_str(),
+        Some(session_a.as_str())
+    );
+    assert_eq!(
+        session.graphs().embedded_session_for_window("ext.shader.window"),
+        Some(session_a.parse::<GraphSessionId>().unwrap())
     );
 
     let closed_b = host.dispatch(

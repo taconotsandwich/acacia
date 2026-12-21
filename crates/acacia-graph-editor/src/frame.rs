@@ -5,7 +5,7 @@ use acacia_editor_host::session_thread::SessionHandle;
 use crate::graph_surface::{
     GraphMenuView, GraphPanel, GraphProjectionError, GraphSurfaceState, GraphView, project_node_preview,
 };
-use crate::live::GraphLiveState;
+use acacia_graph::GraphLiveState;
 
 pub struct GraphFrame {
     pub panel: Result<Option<GraphPanel>, GraphProjectionError>,

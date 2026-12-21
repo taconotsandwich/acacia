@@ -8,7 +8,7 @@ publish = false
 [features]
 default = ["plugin"]
 plugin = ["dep:acacia-dylib", "acacia-dylib/std", "dep:acacia-script-rs", "acacia-script-rs/plugin", "dep:acacia-script-host", "acacia-script-host/plugin", "dep:acacia-tree"]
-# Graph domain schemas, for the editors of packages that author graphs.
+# Graph domain authoring, sessions, live adapters and inline node previews.
 graph = ["plugin", "dep:acacia-graph"]
 host = ["dep:acacia-dylib", "acacia-dylib/library"]
 

@@ -90,11 +90,18 @@ pub use acacia_script_rs::script::{
 };
 #[cfg(feature = "graph")]
 mod graph_schemas;
+#[cfg(feature = "graph")]
+mod graphs;
 pub use acacia_editor_protocol::events::EditorEventKind;
 pub use acacia_input_core::Key;
 #[cfg(feature = "graph")]
-pub use acacia_script_rs::script::editor::graph_schema;
+pub use acacia_script_rs::script::editor::{graph_live_adapter, graph_node_preview_provider, graph_schema};
 pub use context::{EditorContext, EditorContextError, EditorEvent, EditorEventError, EditorEvents};
+#[cfg(feature = "graph")]
+pub use graphs::{
+    GraphContextActionExecution, GraphEditOutcome, GraphEditor, GraphEditorError, GraphEditorSnapshot,
+    GraphImportState, GraphNodeCreateOption, GraphSessionHandle, GraphSessionSummary, GraphViewState,
+};
 pub use serde_json::{Value, json};
 #[cfg(feature = "plugin")]
 pub use tool::{DeclaredEditorTool, EditorTools};
@@ -187,7 +194,10 @@ pub mod __private {
     #[cfg(feature = "plugin")]
     pub use crate::build::{run_postprocessor, run_preprocessor};
     #[cfg(feature = "graph")]
-    pub use crate::graph_schemas::{EDITOR_GRAPH_SCHEMAS, GraphSchemaFactory};
+    pub use crate::graph_schemas::{
+        EDITOR_GRAPH_LIVE_ADAPTERS, EDITOR_GRAPH_NODE_PREVIEW_PROVIDERS, EDITOR_GRAPH_SCHEMAS, GraphLiveAdapterFactory,
+        GraphNodePreviewProviderFactory, GraphSchemaFactory,
+    };
     #[cfg(feature = "plugin")]
     pub use crate::gui::Surface;
     #[cfg(feature = "plugin")]
@@ -207,6 +217,13 @@ pub mod __private {
     pub use crate::window::{EDITOR_WINDOW_FACTORIES, WindowFactory, create_window};
     #[cfg(feature = "plugin")]
     pub use crate::window_state::{capture_window, restore_window};
+    #[cfg(feature = "plugin")]
+    pub use acacia_script_host::editor::{
+        EDITOR_DECLARATIONS, EditorDeclaration, EditorDeclarationKind, EditorGraphLiveAdapter,
+        EditorGraphNodePreviewProvider, EditorGraphSchema,
+    };
+    #[cfg(feature = "plugin")]
+    pub use acacia_script_host::export::linkme;
 }
 
 pub mod engine;

@@ -1,13 +1,19 @@
 use std::collections::BTreeSet;
 
-use acacia_core::{PortCapacity, PortDirection};
+use acacia_core::{AssetId, PortCapacity, PortDirection};
 use acacia_graph::{
     ConnectionDecision, ConnectionEnd, DynamicPortPolicy, GraphCapabilities, GraphDiagnostic, GraphDiagnostics,
-    GraphDocument, GraphNode, GraphSchema, GraphSchemaProvider, NodeCapabilities, NodeKindDescriptor, PortDescriptor,
-    PortFlags, PortOrientation, descriptor, exact_type_connection,
+    GraphDocument, GraphLiveAdapter, GraphLiveContext, GraphLiveReading, GraphLiveRecord, GraphLiveRevision,
+    GraphLiveSnapshot, GraphLiveStatus, GraphLiveTargetReading, GraphNode, GraphNodeLiveState, GraphNodePreviewAnswer,
+    GraphNodePreviewPayload, GraphNodePreviewProvider, GraphNodePreviewRequest, GraphSchema, GraphSchemaProvider,
+    GraphSessionId, NodeCapabilities, NodeKindDescriptor, PortDescriptor, PortFlags, PortOrientation, descriptor,
+    exact_type_connection,
 };
 
-use crate::{EditorPluginSession, Value, graph_schema, json, plugins::PluginScope};
+use crate::{
+    EditorPluginSession, Value, graph_live_adapter, graph_node_preview_provider, graph_schema, json,
+    plugins::PluginScope,
+};
 
 const ANY: &str = "test.editor.rs.graph.type.any";
 const FLOAT: &str = "test.editor.rs.graph.type.float";
@@ -121,6 +127,117 @@ struct Mislabelled;
 impl GraphSchemaProvider for Mislabelled {
     fn schema(&self) -> GraphSchema {
         wire_schema("test.editor.rs.elsewhere")
+    }
+}
+
+#[derive(Default)]
+struct WiresLiveAdapter;
+
+#[graph_live_adapter("test.editor.rs.graph")]
+impl GraphLiveAdapter for WiresLiveAdapter {
+    fn graph_domain(&self) -> &str {
+        "test.editor.rs.graph"
+    }
+
+    fn inspection_domain(&self) -> &str {
+        "test.editor.rs.runtime"
+    }
+
+    fn map_snapshot(
+        &self,
+        context: &GraphLiveContext<'_>,
+        snapshot: &GraphLiveSnapshot,
+    ) -> Result<GraphLiveReading, Box<dyn std::error::Error + Send + Sync>> {
+        if snapshot.domain == "fail.domain" {
+            return Err("snapshot decode failed".into());
+        }
+        let mut targets = Vec::new();
+        for record in &snapshot.records {
+            let mut nodes = std::collections::BTreeMap::new();
+            if let Some(first) = context.document.nodes.first() {
+                nodes.insert(
+                    first.id,
+                    GraphNodeLiveState {
+                        status: GraphLiveStatus::Active,
+                        progress: Some(0.5),
+                        value: Some(format!("bytes:{}", record.payload.len())),
+                        diagnostic: None,
+                    },
+                );
+            }
+            targets.push(GraphLiveTargetReading {
+                entity: record.entity,
+                running_revision: record.graph_revision.map(|revision| revision.revision),
+                stale: false,
+                nodes,
+                edges: std::collections::BTreeMap::new(),
+                diagnostic: None,
+            });
+        }
+        Ok(GraphLiveReading {
+            authored_revision: Some(u64::from(context.document.domain_version)),
+            targets,
+        })
+    }
+}
+
+#[derive(Default)]
+struct MislabelledLiveAdapter;
+
+#[graph_live_adapter("test.editor.rs.mislabelled_live")]
+impl GraphLiveAdapter for MislabelledLiveAdapter {
+    fn graph_domain(&self) -> &str {
+        "test.editor.rs.other_live"
+    }
+
+    fn inspection_domain(&self) -> &str {
+        "test.editor.rs.other_runtime"
+    }
+
+    fn map_snapshot(
+        &self,
+        _context: &GraphLiveContext<'_>,
+        _snapshot: &GraphLiveSnapshot,
+    ) -> Result<GraphLiveReading, Box<dyn std::error::Error + Send + Sync>> {
+        Ok(GraphLiveReading::default())
+    }
+}
+
+#[derive(Default)]
+struct WiresPreviewProvider;
+
+#[graph_node_preview_provider("test.editor.rs.graph")]
+impl GraphNodePreviewProvider for WiresPreviewProvider {
+    fn graph_domain(&self) -> &str {
+        "test.editor.rs.graph"
+    }
+
+    fn preview(&self, request: &GraphNodePreviewRequest) -> GraphNodePreviewAnswer {
+        GraphNodePreviewAnswer {
+            node: request.node,
+            payload: GraphNodePreviewPayload::Rgba8 {
+                width: 1,
+                height: 1,
+                pixels: vec![9, 8, 7, 255],
+            },
+        }
+    }
+}
+
+#[derive(Default)]
+struct MislabelledPreviewProvider;
+
+#[graph_node_preview_provider("test.editor.rs.mislabelled_preview")]
+impl GraphNodePreviewProvider for MislabelledPreviewProvider {
+    fn graph_domain(&self) -> &str {
+        "test.editor.rs.other_preview"
+    }
+
+    fn preview(&self, request: &GraphNodePreviewRequest) -> GraphNodePreviewAnswer {
+        GraphNodePreviewAnswer {
+            node: request.node,
+            payload: GraphNodePreviewPayload::Unavailable,
+        }
     }
 }
 
@@ -296,7 +413,175 @@ fn the_provider_validates_a_document() {
 
 #[test]
 fn a_graph_schema_without_its_domain_is_a_compile_error() {
-    trybuild::TestCases::new().compile_fail("tests/fixtures/graph_schema_without_domain.rs");
+    let cases = trybuild::TestCases::new();
+    cases.compile_fail("tests/fixtures/graph_schema_without_domain.rs");
+    cases.compile_fail("tests/fixtures/graph_live_adapter_without_domain.rs");
+    cases.compile_fail("tests/fixtures/graph_node_preview_provider_without_domain.rs");
+}
+
+#[test]
+fn live_adapters_list_map_snapshots_and_report_mislabelled_or_missing_domains() {
+    let reply = session().call("graphLiveAdapters", &Value::Null).unwrap();
+    assert_eq!(
+        reply["adapters"],
+        json!([{"domain": "test.editor.rs.graph", "inspectionDomain": "test.editor.rs.runtime"}])
+    );
+    let failures = reply["failures"].as_array().unwrap();
+    assert_eq!(failures.len(), 1);
+    assert!(
+        failures[0]
+            .as_str()
+            .unwrap()
+            .contains("test.editor.rs.mislabelled_live")
+    );
+
+    let scope = PluginScope::only(&BTreeSet::from(["another_plugin".to_string()]));
+    assert_eq!(
+        crate::graph_schemas::live_adapters(&scope),
+        json!({"adapters": [], "failures": []})
+    );
+
+    let schema = wire_schema("test.editor.rs.graph");
+    let number = node(&schema, "test.editor.rs.graph.node.number");
+    let number_id = number.id;
+    let document = graph(vec![number]);
+    let asset_id = AssetId::new();
+    let entity = GraphSessionId::new().as_uuid();
+    let snapshot = GraphLiveSnapshot {
+        session: GraphSessionId::new().as_uuid(),
+        domain: "test.editor.rs.runtime".to_string(),
+        frame: 7,
+        records: vec![GraphLiveRecord {
+            entity,
+            graph_revision: Some(GraphLiveRevision {
+                graph: asset_id.value(),
+                revision: 5,
+            }),
+            execution: Some(1),
+            source_node: None,
+            payload: vec![1, 2, 3],
+        }],
+    };
+    let reply = session()
+        .call(
+            "graphLiveMapSnapshot",
+            &json!({
+                "domain": "test.editor.rs.graph",
+                "assetId": asset_id,
+                "document": document,
+                "snapshot": snapshot,
+            }),
+        )
+        .unwrap();
+    let reading: GraphLiveReading = serde_json::from_value(reply).unwrap();
+    assert_eq!(reading.authored_revision, Some(1));
+    assert_eq!(reading.targets.len(), 1);
+    assert_eq!(reading.targets[0].entity, entity);
+    assert_eq!(reading.targets[0].running_revision, Some(5));
+    assert_eq!(
+        reading.targets[0].nodes.get(&number_id).unwrap().value.as_deref(),
+        Some("bytes:3")
+    );
+
+    let mut failing_snapshot = snapshot;
+    failing_snapshot.domain = "fail.domain".to_string();
+    let callback_error = session()
+        .call(
+            "graphLiveMapSnapshot",
+            &json!({
+                "domain": "test.editor.rs.graph",
+                "assetId": asset_id,
+                "document": document,
+                "snapshot": failing_snapshot,
+            }),
+        )
+        .unwrap_err();
+    assert!(
+        matches!(callback_error, crate::EditorSessionError::Callback(_)),
+        "{callback_error}"
+    );
+
+    let unknown = session()
+        .call(
+            "graphLiveMapSnapshot",
+            &json!({
+                "domain": "absent",
+                "assetId": asset_id,
+                "document": document,
+                "snapshot": GraphLiveSnapshot::default(),
+            }),
+        )
+        .unwrap_err();
+    assert!(
+        matches!(
+            unknown,
+            crate::EditorSessionError::GraphLiveAdapterNotFound { ref domain } if domain == "absent"
+        ),
+        "{unknown}"
+    );
+}
+
+#[test]
+fn node_preview_providers_list_compute_previews_and_report_mislabelled_or_missing_domains() {
+    let reply = session().call("graphNodePreviewProviders", &Value::Null).unwrap();
+    assert_eq!(reply["providers"], json!([{"domain": "test.editor.rs.graph"}]));
+    let failures = reply["failures"].as_array().unwrap();
+    assert_eq!(failures.len(), 1);
+    assert!(
+        failures[0]
+            .as_str()
+            .unwrap()
+            .contains("test.editor.rs.mislabelled_preview")
+    );
+
+    let scope = PluginScope::only(&BTreeSet::from(["another_plugin".to_string()]));
+    assert_eq!(
+        crate::graph_schemas::node_preview_providers(&scope),
+        json!({"providers": [], "failures": []})
+    );
+
+    let request = GraphNodePreviewRequest {
+        session: GraphSessionId::new(),
+        asset_id: AssetId::new(),
+        node: acacia_graph::NodeId::new(),
+        node_kind: descriptor("test.editor.rs.graph.node.number").unwrap(),
+    };
+    let reply = session()
+        .call(
+            "graphNodePreview",
+            &json!({
+                "domain": "test.editor.rs.graph",
+                "request": request,
+            }),
+        )
+        .unwrap();
+    let answer: GraphNodePreviewAnswer = serde_json::from_value(reply).unwrap();
+    assert_eq!(answer.node, request.node);
+    assert_eq!(
+        answer.payload,
+        GraphNodePreviewPayload::Rgba8 {
+            width: 1,
+            height: 1,
+            pixels: vec![9, 8, 7, 255],
+        }
+    );
+
+    let unknown = session()
+        .call(
+            "graphNodePreview",
+            &json!({
+                "domain": "absent",
+                "request": request,
+            }),
+        )
+        .unwrap_err();
+    assert!(
+        matches!(
+            unknown,
+            crate::EditorSessionError::GraphNodePreviewProviderNotFound { ref domain } if domain == "absent"
+        ),
+        "{unknown}"
+    );
 }
 
 #[test]

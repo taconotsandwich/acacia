@@ -47,6 +47,8 @@ pub use acacia_script_rs::test_harness;
 /// crate but this one. Not an API: its paths change with the macros.
 #[doc(hidden)]
 pub mod __private {
+    #[cfg(feature = "editor")]
+    pub use acacia_editor_rs::__private as editor;
     #[cfg(feature = "acacia-networking")]
     pub use acacia_net::__private as net;
     #[cfg(feature = "script")]
@@ -147,6 +149,29 @@ pub mod editor {
             BuildConfiguration, BuildOptions, BuildPipeline, BuildPipelineError, BuildProcessor, BuildProfile,
             BuildProfileId, BuildReport, BuildResultKind, BuildStageTiming, BuildTarget, BundleSizeGroup,
             BundleSizeSummary,
+        };
+    }
+
+    /// `Acacia.Editor.Graphs`: graph domain authoring, sessions, live state and node previews.
+    #[cfg(feature = "editor")]
+    pub mod graphs {
+        pub use acacia_editor_rs::script::{
+            ConnectionDecision, ConnectionEnd, DescriptorId, DescriptorKey, DescriptorRef, DiagnosticSeverity,
+            DynamicPortPolicy, EdgeId, EdgeKindDescriptor, GraphActionError, GraphActionOutcome, GraphAssetValue,
+            GraphCapabilities, GraphChoice, GraphCommand, GraphContextAction, GraphContextActionExecution,
+            GraphContextTarget, GraphDiagnostic, GraphDiagnostics, GraphDocument, GraphEdge, GraphEdgeLiveState,
+            GraphEditOutcome, GraphEditor, GraphEditorError, GraphEditorSnapshot, GraphElementId, GraphEndpoint,
+            GraphFragment, GraphGroup, GraphId, GraphImportState, GraphListValue, GraphLiveAdapter, GraphLiveContext,
+            GraphLiveReading, GraphLiveRecord, GraphLiveRevision, GraphLiveSnapshot, GraphLiveState, GraphLiveStatus,
+            GraphLiveTarget, GraphLiveTargetReading, GraphMapValue, GraphNode, GraphNodeCreateOption,
+            GraphNodeLiveState, GraphNodePreviewAnswer, GraphNodePreviewMode, GraphNodePreviewPayload,
+            GraphNodePreviewProvider, GraphNodePreviewRequest, GraphNodePreviewSpec, GraphNote, GraphPointSurface,
+            GraphPort, GraphQuickFix, GraphSchema, GraphSchemaProvider, GraphSessionHandle, GraphSessionId,
+            GraphSessionSummary, GraphSubgraphDescriptor, GraphSubgraphPort, GraphSubgraphSpec, GraphTemplate,
+            GraphTypeDescriptor, GraphValue, GraphVariable, GraphViewState, GroupId, NodeCapabilities, NodeId,
+            NodeKindDescriptor, NoteId, PortCapacity, PortDescriptor, PortDirection, PortFlags, PortId,
+            PortOrientation, PropertyChoice, PropertyChoiceSource, PropertyDescriptor, TransactionId, VariableId,
+            VariableScope, VariableTypeDescriptor, graph_live_adapter, graph_node_preview_provider, graph_schema,
         };
     }
 

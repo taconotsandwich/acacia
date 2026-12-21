@@ -361,3 +361,68 @@ fn startup_component_editors_carry_each_declarations_multi_edit_support() {
         ]
     );
 }
+
+#[test]
+fn graph_extension_invocations_route_by_provider_and_reject_cross_provider_duplicates() {
+    let graph_decls = |domain: &str, provider| {
+        LoadedEditorDeclarations::from_provider(
+            ManagedEditorDeclarations {
+                graph_schemas: vec![super::super::GraphSchemaDeclaration { domain: domain.into() }],
+                graph_live_adapters: vec![super::super::GraphLiveAdapterDeclaration { domain: domain.into() }],
+                graph_node_preview_providers: vec![super::super::GraphNodePreviewProviderDeclaration {
+                    domain: domain.into(),
+                }],
+                ..Default::default()
+            },
+            provider,
+        )
+    };
+    let mut loaded = graph_decls("managed.graph", ExtensionProvider::CoreClr);
+    loaded
+        .append(
+            graph_decls("rust.graph", ExtensionProvider::Rust),
+            "managed editor",
+            "Rust editor",
+        )
+        .unwrap();
+
+    assert_eq!(
+        loaded.invocations.graph_schemas(&[]).collect::<Vec<_>>(),
+        [("managed.graph", ExtensionProvider::CoreClr)]
+    );
+    assert_eq!(
+        loaded
+            .invocations
+            .graph_live_adapters(&[ExtensionProvider::Rust])
+            .collect::<Vec<_>>(),
+        [
+            ("managed.graph", ExtensionProvider::CoreClr),
+            ("rust.graph", ExtensionProvider::Rust),
+        ]
+    );
+    assert_eq!(
+        loaded
+            .invocations
+            .graph_node_preview_providers(&[ExtensionProvider::Rust])
+            .collect::<Vec<_>>(),
+        [
+            ("managed.graph", ExtensionProvider::CoreClr),
+            ("rust.graph", ExtensionProvider::Rust),
+        ]
+    );
+
+    let duplicate = loaded
+        .append(
+            graph_decls("managed.graph", ExtensionProvider::Linked),
+            "composed",
+            "linked",
+        )
+        .unwrap_err();
+    assert!(
+        matches!(
+            duplicate,
+            acacia_script_manifest::editor::DeclarationError::DuplicateIdentity { .. }
+        ),
+        "{duplicate}"
+    );
+}

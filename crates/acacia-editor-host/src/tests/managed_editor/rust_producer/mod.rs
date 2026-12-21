@@ -20,6 +20,16 @@ fn the_linked_rust_plugin_declares_one_of_each_kind() {
     assert_eq!(document.hooks.len(), 1);
     assert_eq!(document.settings_pages.len(), 1);
     assert_eq!(document.graph_schemas.len(), 1);
+    assert_eq!(document.graph_live_adapters.len(), 1);
+    assert_eq!(document.graph_node_preview_providers.len(), 1);
+    assert_eq!(
+        document.graph_live_adapters[0].domain,
+        "acacia.editor_host_fixture.graph"
+    );
+    assert_eq!(
+        document.graph_node_preview_providers[0].domain,
+        "acacia.editor_host_fixture.graph"
+    );
     assert_eq!(
         document.loaded_plugin_assemblies,
         vec!["acacia_editor_host_fixture".to_string()]
@@ -117,6 +127,8 @@ fn the_emitted_document_carries_the_managed_field_names() {
         "hooks",
         "settingsPages",
         "graphSchemas",
+        "graphLiveAdapters",
+        "graphNodePreviewProviders",
         "loadedPluginAssemblies",
     ] {
         let field = format!("\"{key}\":");

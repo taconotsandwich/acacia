@@ -104,5 +104,11 @@
     <Compile Include="StateWindowCircle.cs" />
     <Compile Include="StateWindowLayout.cs" />
     <Compile Include="StateWindowMode.cs" />
+    <Compile Include="DeclaredGraphSchemaProvider.cs" />
+    <Compile Include="DeclaredGraphLiveAdapter.cs" />
+    <Compile Include="DeclaredGraphNodePreviewProvider.cs" />
+    <Compile Include="GraphModelJsonTests.cs" />
+    <Compile Include="GraphEditorSessionTests.cs" />
+    <Compile Include="GraphPluginHostTests.cs" />
   </ItemGroup>
 </Project>

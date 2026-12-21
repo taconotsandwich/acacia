@@ -2,8 +2,11 @@
 //! reads each domain's schema when the session starts, and asks its provider
 //! about the connections and documents that data cannot settle.
 
+use acacia_core::AssetId;
 use acacia_graph::{
-    ConnectionEnd, GraphContextTarget, GraphDiagnostics, GraphDocument, GraphRegistryError, GraphSchemaProvider, PortId,
+    ConnectionEnd, GraphContextTarget, GraphDiagnostics, GraphDocument, GraphLiveAdapter, GraphLiveContext,
+    GraphLiveSnapshot, GraphNodePreviewProvider, GraphNodePreviewRequest, GraphRegistryError, GraphSchemaProvider,
+    PortId,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -22,6 +25,30 @@ pub struct GraphSchemaFactory {
 #[linkme(crate = acacia_script_host::export::linkme)]
 #[doc(hidden)]
 pub static EDITOR_GRAPH_SCHEMAS: [GraphSchemaFactory] = [..];
+
+#[doc(hidden)]
+pub struct GraphLiveAdapterFactory {
+    pub domain: &'static str,
+    pub plugin: &'static str,
+    pub create: fn() -> Box<dyn GraphLiveAdapter>,
+}
+
+#[acacia_script_host::export::linkme::distributed_slice]
+#[linkme(crate = acacia_script_host::export::linkme)]
+#[doc(hidden)]
+pub static EDITOR_GRAPH_LIVE_ADAPTERS: [GraphLiveAdapterFactory] = [..];
+
+#[doc(hidden)]
+pub struct GraphNodePreviewProviderFactory {
+    pub domain: &'static str,
+    pub plugin: &'static str,
+    pub create: fn() -> Box<dyn GraphNodePreviewProvider>,
+}
+
+#[acacia_script_host::export::linkme::distributed_slice]
+#[linkme(crate = acacia_script_host::export::linkme)]
+#[doc(hidden)]
+pub static EDITOR_GRAPH_NODE_PREVIEW_PROVIDERS: [GraphNodePreviewProviderFactory] = [..];
 
 #[derive(Debug)]
 enum SchemaReadError {
@@ -214,6 +241,130 @@ fn provider(plugins: &PluginScope, arguments: &Value) -> Result<Box<dyn GraphSch
 
 fn factories(plugins: &PluginScope) -> impl Iterator<Item = &'static GraphSchemaFactory> + '_ {
     EDITOR_GRAPH_SCHEMAS
+        .iter()
+        .filter(|factory| plugins.admits(factory.plugin))
+}
+
+/// Every admitted live-state adapter's graph and inspection domains, and why
+/// any other could not be read.
+pub(crate) fn live_adapters(plugins: &PluginScope) -> Value {
+    let mut adapters = Vec::new();
+    let mut failures = Vec::new();
+    for factory in live_adapter_factories(plugins) {
+        let entry = catch_panic(
+            || {
+                let adapter = (factory.create)();
+                if adapter.graph_domain() != factory.domain {
+                    return Err(format!("it describes the domain '{}'", adapter.graph_domain()));
+                }
+                let inspection_domain = adapter.inspection_domain().trim();
+                if inspection_domain.is_empty() {
+                    return Err("its inspection domain is empty".to_owned());
+                }
+                Ok(json!({
+                    "domain": factory.domain,
+                    "inspectionDomain": inspection_domain,
+                }))
+            },
+            |panic| panic,
+        );
+        match entry {
+            Ok(adapter) => adapters.push(adapter),
+            Err(error) => failures.push(format!(
+                "The graph live adapter of '{}' is unavailable: {error}",
+                factory.domain
+            )),
+        }
+    }
+    json!({ "adapters": adapters, "failures": failures })
+}
+
+/// Map an inspection capture snapshot through the admitted live adapter for
+/// the requested graph domain.
+pub(crate) fn live_map_snapshot(plugins: &PluginScope, arguments: &Value) -> Result<Value, EditorSessionError> {
+    let domain = arguments["domain"]
+        .as_str()
+        .ok_or(EditorSessionError::MissingArgument { name: "graph domain" })?;
+    let factory = live_adapter_factories(plugins)
+        .find(|factory| factory.domain == domain)
+        .ok_or_else(|| EditorSessionError::GraphLiveAdapterNotFound {
+            domain: domain.to_owned(),
+        })?;
+    let asset_id = AssetId::deserialize(&arguments["assetId"]).map_err(EditorSessionError::DecodeArguments)?;
+    let document = GraphDocument::deserialize(&arguments["document"]).map_err(EditorSessionError::DecodeArguments)?;
+    let snapshot =
+        GraphLiveSnapshot::deserialize(&arguments["snapshot"]).map_err(EditorSessionError::DecodeArguments)?;
+    let adapter = catch_panic(|| Ok((factory.create)()), EditorSessionError::CallbackPanicked)?;
+    let reading = catch_panic(
+        || {
+            let context = GraphLiveContext {
+                asset_id,
+                document: &document,
+            };
+            adapter
+                .map_snapshot(&context, &snapshot)
+                .map_err(EditorSessionError::Callback)
+        },
+        EditorSessionError::CallbackPanicked,
+    )?;
+    serde_json::to_value(reading).map_err(EditorSessionError::EncodeResponse)
+}
+
+/// Every admitted node preview provider's graph domain, and why any other
+/// could not be read.
+pub(crate) fn node_preview_providers(plugins: &PluginScope) -> Value {
+    let mut providers = Vec::new();
+    let mut failures = Vec::new();
+    for factory in node_preview_factories(plugins) {
+        let entry = catch_panic(
+            || {
+                let provider = (factory.create)();
+                if provider.graph_domain() != factory.domain {
+                    return Err(format!("it describes the domain '{}'", provider.graph_domain()));
+                }
+                Ok(json!({ "domain": factory.domain }))
+            },
+            |panic| panic,
+        );
+        match entry {
+            Ok(provider) => providers.push(provider),
+            Err(error) => failures.push(format!(
+                "The graph node preview provider of '{}' is unavailable: {error}",
+                factory.domain
+            )),
+        }
+    }
+    json!({ "providers": providers, "failures": failures })
+}
+
+/// Compute one inline node preview through the admitted preview provider for
+/// the requested graph domain.
+pub(crate) fn node_preview(plugins: &PluginScope, arguments: &Value) -> Result<Value, EditorSessionError> {
+    let domain = arguments["domain"]
+        .as_str()
+        .ok_or(EditorSessionError::MissingArgument { name: "graph domain" })?;
+    let factory = node_preview_factories(plugins)
+        .find(|factory| factory.domain == domain)
+        .ok_or_else(|| EditorSessionError::GraphNodePreviewProviderNotFound {
+            domain: domain.to_owned(),
+        })?;
+    let request =
+        GraphNodePreviewRequest::deserialize(&arguments["request"]).map_err(EditorSessionError::DecodeArguments)?;
+    let provider = catch_panic(|| Ok((factory.create)()), EditorSessionError::CallbackPanicked)?;
+    let answer = catch_panic(|| Ok(provider.preview(&request)), EditorSessionError::CallbackPanicked)?;
+    serde_json::to_value(answer).map_err(EditorSessionError::EncodeResponse)
+}
+
+fn live_adapter_factories(plugins: &PluginScope) -> impl Iterator<Item = &'static GraphLiveAdapterFactory> + '_ {
+    EDITOR_GRAPH_LIVE_ADAPTERS
+        .iter()
+        .filter(|factory| plugins.admits(factory.plugin))
+}
+
+fn node_preview_factories(
+    plugins: &PluginScope,
+) -> impl Iterator<Item = &'static GraphNodePreviewProviderFactory> + '_ {
+    EDITOR_GRAPH_NODE_PREVIEW_PROVIDERS
         .iter()
         .filter(|factory| plugins.admits(factory.plugin))
 }

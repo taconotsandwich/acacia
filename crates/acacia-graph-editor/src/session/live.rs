@@ -1,13 +1,11 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use acacia_graph::{GraphLiveContext, GraphLiveState, GraphLiveTarget, STALE_GRAPH_MESSAGE};
 use acacia_inspection::{InspectionRequest, InspectionTransport, InspectionUnavailable};
 use uuid::Uuid;
 
-use crate::live::{
-    DynamicGraphLiveAdapter, GraphLiveContext, GraphLiveState, GraphLiveTarget, STALE_GRAPH_MESSAGE,
-    choose_debug_target, short_entity_id,
-};
+use crate::live::{DynamicGraphLiveAdapter, choose_debug_target, short_entity_id};
 
 use super::*;
 
@@ -53,6 +51,11 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
     /// Remove a dynamically registered live-state adapter for `graph_domain`.
     pub fn remove_live_adapter(&mut self, graph_domain: &str) -> Option<Arc<dyn DynamicGraphLiveAdapter>> {
         self.graph_mut().live_adapters.remove(graph_domain)
+    }
+
+    /// Clear every dynamically registered live-state adapter.
+    pub fn clear_dynamic_live_adapters(&mut self) {
+        self.graph_mut().live_adapters.clear();
     }
 
     /// Pin a running entity as `session_id`'s debug target, or clear the pin

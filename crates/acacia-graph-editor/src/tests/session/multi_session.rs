@@ -2,16 +2,15 @@ use std::sync::Arc;
 
 use acacia_graph::{
     DynamicPortPolicy, GraphActionError, GraphActionOutcome, GraphCapabilities, GraphCommand, GraphContextAction,
-    GraphContextTarget, GraphDocument, GraphElementId, GraphId, GraphNodePreviewMode, GraphNodePreviewSpec,
-    GraphSchema, GraphSchemaProvider, GraphSourceDocument, NodeCapabilities, NodeKindDescriptor, descriptor,
+    GraphContextTarget, GraphDocument, GraphElementId, GraphId, GraphLiveContext, GraphLiveReading,
+    GraphNodePreviewAnswer, GraphNodePreviewMode, GraphNodePreviewPayload, GraphNodePreviewProvider,
+    GraphNodePreviewRequest, GraphNodePreviewSpec, GraphSchema, GraphSchemaProvider, GraphSourceDocument,
+    NodeCapabilities, NodeKindDescriptor, descriptor,
 };
 use acacia_inspection::InspectionSnapshot;
 use uuid::Uuid;
 
-use crate::live::{DynamicGraphLiveAdapter, GraphLiveContext, GraphLiveReading};
-use crate::preview::{
-    GraphNodePreviewAnswer, GraphNodePreviewPayload, GraphNodePreviewProvider, GraphNodePreviewRequest,
-};
+use crate::live::DynamicGraphLiveAdapter;
 use crate::session::GraphEditing;
 
 use super::*;
@@ -264,8 +263,25 @@ fn concurrent_sessions_isolate_edits_selection_and_debug_targets() {
         1
     );
 
-    // Closing session B leaves session A open and activates A.
+    // Embedding binds a window id to a session and clears on close.
+    assert!(
+        session
+            .graphs_mut()
+            .embed_session_in_window(session_b, "custom.graph.window")
+            .is_success()
+    );
+    assert_eq!(
+        session.graphs().embedded_session_for_window("custom.graph.window"),
+        Some(session_b)
+    );
+    assert_eq!(session.graphs().active_session_id(), Some(session_b));
+
+    // Closing session B leaves session A open, activates A, and clears the window binding.
     assert!(session.graphs_mut().close_session(session_b).is_success());
+    assert_eq!(
+        session.graphs().embedded_session_for_window("custom.graph.window"),
+        None
+    );
     assert_eq!(session.graphs().open_sessions().len(), 1);
     assert_eq!(session.graphs().active_session_id(), Some(session_a));
     assert!(session.graphs().snapshot_for_session(session_b).is_none());
