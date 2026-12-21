@@ -146,7 +146,7 @@ fn a_particle_effect_that_does_not_decode_is_imported_again_from_source() {
     let (digest, bytes) = published_output(project.path(), &target, SPARKS);
     assert_ne!(digest, stale);
     let effect = decode_effect(&bytes).expect("the fresh effect decodes");
-    assert_eq!(effect.lifecycle.max_particles, 64);
+    assert_eq!(acacia_vfx::engine::effect::lifecycle(&effect).max_particles, 64);
     service.shutdown().unwrap();
 }
 
