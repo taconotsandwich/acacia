@@ -37,7 +37,7 @@ impl Fixture {
         let plugin = project.path().join("editor");
         std::fs::create_dir_all(plugin.join("src")).unwrap();
         std::fs::write(project.path().join("acacia.toml"),
-            "[project]\nname = \"rust-editor\"\n[engine.packages]\nenabled = []\n[editor_plugins]\nfixture = { path = \"editor\" }\n").unwrap();
+            "[project]\nname = \"rust-editor\"\nkind = \"tool\"\n[engine.packages]\nenabled = []\n[editor_plugins]\nfixture = { path = \"editor\" }\n").unwrap();
         let crates = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
         std::fs::write(plugin.join("Cargo.toml"), format!(
             "[package]\nname = \"rust-editor-fixture\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[dependencies]\nacacia-script-rs = {{ path = {:?} }}\nacacia-editor-rs = {{ path = {:?} }}\n",

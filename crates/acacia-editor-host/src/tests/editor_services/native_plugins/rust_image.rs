@@ -63,7 +63,10 @@ fn rust_editor_code_calls_the_plugins_running_for_it() {
     )
     .unwrap();
     let declaration = project.join("acacia.toml");
-    let manifest = std::fs::read_to_string(&declaration).unwrap();
+    let manifest =
+        std::fs::read_to_string(&declaration)
+            .unwrap()
+            .replacen("[project]\n", "[project]\nkind = \"tool\"\n", 1);
     std::fs::write(
         &declaration,
         format!("{manifest}[editor_plugins]\nfixture = {{ path = \"editor\" }}\n"),

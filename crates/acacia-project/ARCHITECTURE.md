@@ -110,14 +110,14 @@ copies the executable into its digest directory, checks
     without its download caches. A missing tracked file, a checkout without
     `vendor/`, or a source or identity that changes while copying fails it.
     A tree without `.git` is every file in it; untracked files never ship.
-11. A runtime project's plugin crates of every kind name no engine crate but
-    `acacia`: importer plugins use `acacia::editor::assets`, editor plugins
-    `acacia::editor`, both beside `acacia::plugin`. `engine_dependencies::check`
-    reads the manifests of every path crate reached through normal and build
-    dependencies, without Cargo, before any build; dev-dependencies,
-    `acacia-tests`-only ones, tool projects and `[editor_plugins]` are not
-    checked. The refusal names the facade modules and features to use, read from
-    the facade's source.
+11. A runtime project's plugin crates of every kind (`[native_plugins]` and
+    `[editor_plugins]`) name no engine crate but `acacia`: importer plugins
+    use `acacia::editor::assets`, editor plugins `acacia::editor`, both
+    beside `acacia::plugin`. `engine_dependencies::check` reads the manifests
+    of every path crate reached through normal and build dependencies,
+    without Cargo, before any build; dev-dependencies, `acacia-tests`-only
+    ones and tool projects are exempt. The refusal names the facade modules
+    and features to use, read from the facade's source.
 
 ## Dependencies
 

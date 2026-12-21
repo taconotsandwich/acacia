@@ -185,7 +185,10 @@ fn write_rust_plugin(project: &std::path::Path, plugin: &WindowPlugin<'_>) {
     std::fs::write(editor.join("Cargo.toml"), manifest).unwrap();
     std::fs::write(editor.join("src/lib.rs"), plugin.rust_source).unwrap();
     let path = project.join("acacia.toml");
-    let contents = std::fs::read_to_string(&path).unwrap() + "\n[editor_plugins]\nfixture = { path = \"editor\" }\n";
+    let contents = std::fs::read_to_string(&path)
+        .unwrap()
+        .replacen("[project]\n", "[project]\nkind = \"tool\"\n", 1)
+        + "\n[editor_plugins]\nfixture = { path = \"editor\" }\n";
     std::fs::write(path, contents).unwrap();
 }
 

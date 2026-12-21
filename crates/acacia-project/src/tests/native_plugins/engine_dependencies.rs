@@ -154,7 +154,10 @@ fn build_and_per_target_dependencies_are_checked() {
     );
     let (_, _, dependency, use_instead) = refusal(&target, &target_manifest);
     assert_eq!(dependency, "acacia-physics2d-rapier");
-    assert_eq!(use_instead, "`acacia::physics2d` with feature `acacia-physics2d`");
+    assert_eq!(
+        use_instead,
+        "`acacia::physics` with feature `acacia-physics2d` or `acacia::physics2d` with feature `acacia-physics2d`"
+    );
 }
 
 #[test]
@@ -450,4 +453,118 @@ fn every_facade_module_is_read_from_the_facade_source() {
     assert!(modules.iter().any(|module| module.crate_name == "acacia-editor-rs"
         && module.name == "editor::authoring"
         && module.features == ["editor"]));
+}
+
+fn editor_project(kind: &str, plugin: &str, crates: &[(&str, &str)]) -> (tempfile::TempDir, ProjectManifest) {
+    let project = tempfile::tempdir().unwrap();
+    let members = crates
+        .iter()
+        .map(|(directory, _)| format!("\"{directory}\""))
+        .collect::<Vec<_>>()
+        .join(", ");
+    std::fs::write(
+        project.path().join("Cargo.toml"),
+        format!("[workspace]\nresolver = \"3\"\nmembers = [{members}]\n"),
+    )
+    .unwrap();
+    for (directory, body) in crates {
+        let crate_dir = project.path().join(directory);
+        std::fs::create_dir_all(&crate_dir).unwrap();
+        let name = Path::new(directory).file_name().unwrap().to_str().unwrap();
+        std::fs::write(
+            crate_dir.join("Cargo.toml"),
+            format!("[package]\nname = \"{name}\"\nversion = \"0.1.0\"\nedition = \"2021\"\n{body}"),
+        )
+        .unwrap();
+    }
+    let manifest = ProjectManifest::from_toml(&format!(
+        "[project]\nname = \"guarded-editor\"\nkind = \"{kind}\"\n\n[engine]\nversion = \"0.1.0\"\n\n\
+         [engine.packages]\nenabled = []\n\n[editor_plugins]\npanel = {{ path = \"panel\"{plugin} }}\n"
+    ))
+    .unwrap();
+    (project, manifest)
+}
+
+#[test]
+fn editor_plugins_in_runtime_projects_must_depend_only_on_acacia() {
+    let engine = acacia_paths::engine_source_root();
+
+    let (accepted_project, accepted_manifest) = editor_project(
+        "runtime",
+        "",
+        &[(
+            "panel",
+            "[features]\nacacia-tests = [\"dep:acacia-test\"]\n\
+             [dependencies]\nacacia = { path = \"x\", features = [\"editor\"] }\n\
+             acacia-test = { path = \"x\", optional = true }\n\
+             [dev-dependencies]\nacacia-editor-rs = { path = \"x\" }\n",
+        )],
+    );
+    crate::native_plugins::editor_image::check_editor_plugin_dependencies(
+        accepted_project.path(),
+        &engine,
+        &accepted_manifest,
+    )
+    .unwrap();
+
+    let (refused_project, refused_manifest) = editor_project(
+        "runtime",
+        "",
+        &[("panel", "[dependencies]\nacacia-editor-rs = { path = \"x\" }\n")],
+    );
+    let error =
+        crate::native_plugins::editor_image::build(refused_project.path(), &refused_manifest, &|| false).unwrap_err();
+    let crate::native_plugins::editor_image::EditorImageError::NativePlugin(
+        NativePluginError::InternalEngineDependency {
+            plugin,
+            dependency,
+            use_instead,
+            ..
+        },
+    ) = error
+    else {
+        panic!("expected an internal engine dependency refusal: {error}");
+    };
+    assert_eq!(plugin, "panel");
+    assert_eq!(dependency, "acacia-editor-rs");
+    assert_eq!(use_instead, "`acacia::editor` with feature `editor`");
+
+    let (transitive_project, transitive_manifest) = editor_project(
+        "runtime",
+        "",
+        &[
+            ("panel", "[dependencies]\nhelper = { path = \"../helper\" }\n"),
+            ("helper", "[dependencies]\nacacia-dylib = { path = \"x\" }\n"),
+        ],
+    );
+    let error = crate::native_plugins::editor_image::check_editor_plugin_dependencies(
+        transitive_project.path(),
+        &engine,
+        &transitive_manifest,
+    )
+    .unwrap_err();
+    assert!(
+        matches!(
+            error,
+            crate::native_plugins::editor_image::EditorImageError::NativePlugin(
+                NativePluginError::InternalEngineDependency { ref dependency, .. }
+            ) if dependency == "acacia-dylib"
+        ),
+        "{error}"
+    );
+}
+
+#[test]
+fn editor_plugins_in_tool_projects_are_exempt_from_engine_dependency_check() {
+    let engine = acacia_paths::engine_source_root();
+    let (tool_project, tool_manifest) = editor_project(
+        "tool",
+        "",
+        &[(
+            "panel",
+            "[dependencies]\nacacia-editor-rs = { path = \"x\" }\nacacia-script-rs = { path = \"x\" }\n",
+        )],
+    );
+    crate::native_plugins::editor_image::check_editor_plugin_dependencies(tool_project.path(), &engine, &tool_manifest)
+        .unwrap();
 }

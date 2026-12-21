@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use super::apply_runtime_role;
 use crate::{
     cargo_workspace::ProjectWorkspaceError,
-    manifest::{ManifestError, ProjectManifest},
+    manifest::{ManifestError, ProjectKind, ProjectManifest},
 };
 
 #[derive(Debug, thiserror::Error)]
@@ -123,6 +123,7 @@ pub fn build(
     let lock = super::open_build_lock("editor-plugins", &root.join("build.lock"))?;
     let _lock = acacia_process_supervisor::lock_file(lock, "build editor plugins", None, should_cancel)?;
     let engine = super::EngineSource::editor_root()?;
+    check_editor_plugin_dependencies(&project, &engine, manifest)?;
     validate_project_members(&project, &engine, manifest, should_cancel)?;
     let generation = root.join(uuid::Uuid::new_v4().to_string());
     let source = generation.join("source");
@@ -188,6 +189,52 @@ pub fn build(
     std::fs::write(&pointer, serde_json::to_vec(&image)?)?;
     std::fs::rename(pointer, root.join("current.json"))?;
     Ok(Some(image))
+}
+
+pub(super) fn check_editor_plugin_dependencies(
+    project: &Path,
+    engine: &Path,
+    manifest: &ProjectManifest,
+) -> Result<(), EditorImageError> {
+    if manifest.project.kind == ProjectKind::Tool {
+        return Ok(());
+    }
+    let mut entries: Vec<_> = manifest.editor_plugins.iter().collect();
+    entries.sort_by_key(|&(key, _)| key);
+    for (key, entry) in entries {
+        let crate_dir_path = project.join(&entry.path);
+        let crate_dir = std::fs::canonicalize(&crate_dir_path).map_err(|source| {
+            super::NativePluginError::ResolvePluginDirectory {
+                plugin: key.clone(),
+                path: crate_dir_path,
+                source,
+            }
+        })?;
+        let manifest_path = crate_dir.join("Cargo.toml");
+        let manifest_text =
+            std::fs::read_to_string(&manifest_path).map_err(|source| super::NativePluginError::ReadManifest {
+                plugin: key.clone(),
+                path: manifest_path.clone(),
+                source,
+            })?;
+        let cargo_manifest = toml::from_str::<toml::Value>(&manifest_text).map_err(|source| {
+            super::NativePluginError::ParseManifest {
+                plugin: key.clone(),
+                path: manifest_path,
+                source: Box::new(source),
+            }
+        })?;
+        super::engine_dependencies::check(
+            &super::engine_dependencies::PluginCrate {
+                key,
+                crate_dir: &crate_dir,
+                cargo_manifest: &cargo_manifest,
+                features: &entry.cargo.features,
+            },
+            engine,
+        )?;
+    }
+    Ok(())
 }
 
 fn validate_project_members(

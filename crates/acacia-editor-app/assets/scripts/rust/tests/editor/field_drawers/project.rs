@@ -23,7 +23,11 @@ pub(super) fn build(rust: bool) -> [tempfile::TempDir; 2] {
         std::fs::write(editor.join("Cargo.toml"), format!("[package]\nname = \"native-drawers\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[dependencies]\nacacia-editor-rs = {{path = {:?}}}\nacacia-script-rs = {{path = {:?}}}\ndrawer-attributes = {{path = \"../attributes\"}}\n", crates.join("acacia-editor-rs"), crates.join("acacia-script-rs"))).unwrap();
         std::fs::write(editor.join("src/lib.rs"), include_str!("drawer.rs")).unwrap();
         let manifest = project.path().join("acacia.toml");
-        let text = std::fs::read_to_string(&manifest).unwrap() + "\n[editor_plugins]\ndrawers = {path = \"editor\"}\n";
+        let text =
+            std::fs::read_to_string(&manifest)
+                .unwrap()
+                .replacen("[project]\n", "[project]\nkind = \"tool\"\n", 1)
+                + "\n[editor_plugins]\ndrawers = {path = \"editor\"}\n";
         std::fs::write(manifest, text).unwrap();
         acacia_project::cargo_workspace::write_default(project.path(), &["attributes", "game", "editor"]).unwrap();
         acacia_editor::project::run_build_scripts_blocking(
