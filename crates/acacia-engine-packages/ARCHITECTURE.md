@@ -62,13 +62,13 @@ Package: none. Zone: tooling.
 ## Flow
 
 `acacia-dev-packages` calls `engine_package_contract_report`. It first
-runs `engine_package_sync_reports`: each host manifest's generated
-features against `generated_cargo_features_for_context`, the managed
-source props, the editor crate links and the package FFI links, writing
-them when asked. It then adds the contracts: `editor-build-profiles`,
-`managed-defines`, `cargo-dependency-entries`, `engine-dependency-model`,
-`crate-ownership-closure`, `managed-server-headlessness` and
-`edge-feature-purity`.
+runs `engine_package_sync_reports`: host manifests' generated features,
+`acacia-dev-bundle`'s `headed` feature, managed source props, editor crate
+links and package FFI links, writing them when asked. It then adds:
+`editor-build-profiles`, `managed-defines`, `cargo-dependency-entries`,
+`engine-dependency-model`, `crate-ownership-closure`,
+`managed-server-headlessness`, `edge-feature-purity` and
+`headed-bundle-features`.
 
 ## Invariants and decisions
 
@@ -119,7 +119,7 @@ Package entries select input independently of settings authoring.
     `import_feature_entries`, keeping shader AOT compilers out of
     `acacia-import-worker`.
 11. `EditorCli`, `EditorApp` and `PlayChild` forward every package feature
-    to `acacia-editor-shaders`.
+    to `acacia-editor-shaders`. `headed-bundle-features` syncs `acacia-editor`, `acacia-dev-bundle` `headed` and `justfile` `bundle`.
 
 ## Dependencies
 

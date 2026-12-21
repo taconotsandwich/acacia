@@ -467,5 +467,6 @@ fn editor_build_plan_resolves_catalog_package_selection() {
 
 include!("tests_facade.rs");
 include!("tests_edge_purity.rs");
+include!("tests_headed_bundle.rs");
 include!("tests_ownership.rs");
 include!("tests_writer.rs");
