@@ -27,6 +27,7 @@ Package: `acacia-physics3d`. Zone: runtime.
 | `queries` | `PhysicsQueryFilter3D`, `QueryTriggerMode3D`, `QueryShape3D`, `PhysicsHit3D`, `PhysicsOverlap3D` |
 | `resources` | `PhysicsWorld3D`, `PhysicsSettings3D`, `ForceBuffer3D`, `PhysicsParentTransformCache3D`, `PhysicsDebugConfig` and `DebugDrawBuffer`, `register_physics_3d_inspection` |
 | `systems` | cleanup, sync, step, joints, writeback, publish, character, debug draw |
+| `engine` | Pure `check_*` and infallible `apply_*` write helpers for `Rigidbody3D`, field-offset probes, and the `CollisionEvent3D` backend constructor |
 | `node_descriptors` | `register_rigidbody_descriptor_3d`, `register_collider_descriptor_3d`, `register_collider_props_descriptor_3d`, `register_character_controller_descriptor_3d` |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
@@ -114,4 +115,4 @@ Package: `acacia-physics3d`. Zone: runtime.
   `acacia-physics3d-rapier`.
 - The four descriptor functions listed under Layout, for a node
   component registry.
-- `script`: opt-in script surface re-exporting 3D physics components, events, queries and debug flags.
+- `script`: opt-in script surface re-exporting 3D physics components, events, `ContactPoint3D`, `PhysicsLayerMask`, queries and debug flags.

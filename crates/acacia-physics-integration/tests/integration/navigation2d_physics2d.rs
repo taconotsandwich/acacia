@@ -58,10 +58,7 @@ fn tilemap_generated_colliders_block_the_xy_nav_mesh_under_their_static_parent()
     app.world.add_component(entity, WorldTransform2D::default());
     app.world.add_component(
         entity,
-        Rigidbody2D {
-            body_type: BodyType::Static,
-            ..Default::default()
-        },
+        Rigidbody2D::default().with_body_type(BodyType::Static),
     );
     let surface = app.world.spawn();
     app.world.add_component(
@@ -97,7 +94,10 @@ fn tilemap_generated_colliders_block_the_xy_nav_mesh_under_their_static_parent()
         assert!(mesh.locate(polygon_bay).is_some());
         assert!(mesh.locate(Vec2::ZERO).is_some());
     }
-    app.world.get_component_mut::<Rigidbody2D>(entity).unwrap().body_type = BodyType::Dynamic;
+    app.world
+        .get_component_mut::<Rigidbody2D>(entity)
+        .unwrap()
+        .set_body_type(BodyType::Dynamic);
     NavigationWorld2D::bake_scene(&mut app.world, 0).unwrap();
     let nav = app.world.resource::<NavigationWorld2D>();
     let mesh = nav.query(0).unwrap().nav_mesh();

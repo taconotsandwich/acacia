@@ -38,7 +38,7 @@ fn deferred_read_your_writes_gravity_scale() {
         // Live component is untouched (write was only deferred + overlaid).
         scope.with_mut(|world| {
             let live = world.get_component::<acacia_physics3d::Rigidbody3D>(e).unwrap();
-            assert_eq!(live.gravity_scale, 1.0, "live world must not be mutated");
+            assert_eq!(live.gravity_scale(), 1.0, "live world must not be mutated");
         });
 
         end_script_overlay();
@@ -147,7 +147,7 @@ fn deferred_rigidbody_write_becomes_live_after_flush() {
                 world
                     .get_component::<acacia_physics3d::Rigidbody3D>(e)
                     .unwrap()
-                    .gravity_scale,
+                    .gravity_scale(),
                 1.0,
                 "live world must not be mutated before flush"
             );
@@ -161,7 +161,7 @@ fn deferred_rigidbody_write_becomes_live_after_flush() {
                 world
                     .get_component::<acacia_physics3d::Rigidbody3D>(e)
                     .unwrap()
-                    .gravity_scale,
+                    .gravity_scale(),
                 9.0,
                 "next phase must observe the flushed rigidbody write"
             );
@@ -188,7 +188,7 @@ fn non_deferred_rigidbody_writes_are_immediate() {
             let live = world
                 .get_component::<acacia_physics3d::Rigidbody3D>(acacia_core::Entity::from(entity))
                 .unwrap();
-            assert_eq!(live.gravity_scale, 6.0, "live world reflects write immediately");
+            assert_eq!(live.gravity_scale(), 6.0, "live world reflects write immediately");
         });
         assert!(take_commands().is_empty(), "immediate path must not defer");
     })

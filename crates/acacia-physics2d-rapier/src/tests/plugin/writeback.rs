@@ -11,13 +11,10 @@ fn writeback_updates_global_transform() {
         .map(|transform| *transform)
         .unwrap();
     let worlds = app.world.resource::<PhysicsWorlds2D>();
-    let pw = worlds
-        .get(WorldId2D(0))
-        .unwrap();
+    let pw = worlds.get(WorldId2D(0)).unwrap();
     let (pose_pos, _pose_angle) = pw.body_pose(e).unwrap();
     assert!(
-        (gt_after_tick.position.x - pose_pos.x).abs() < 1e-4
-            && (gt_after_tick.position.y - pose_pos.y).abs() < 1e-4,
+        (gt_after_tick.position.x - pose_pos.x).abs() < 1e-4 && (gt_after_tick.position.y - pose_pos.y).abs() < 1e-4,
         "WorldTransform2D must match rapier body pose after writeback: gt={:?}, pose=({}, {})",
         gt_after_tick.position,
         pose_pos.x,
@@ -34,13 +31,8 @@ fn writeback_local_space_under_parent() {
     let mut app = make_app();
 
     let parent = app.world.spawn();
-    app.world.insert(
-        parent,
-        Rigidbody2D {
-            body_type: BodyType::Static,
-            ..Default::default()
-        },
-    );
+    app.world
+        .insert(parent, Rigidbody2D::default().with_body_type(BodyType::Static));
     app.world.insert(parent, Collider2D::circle(0.1));
     app.world.insert(parent, local(Vec2::new(10.0, 0.0)));
     app.world.insert(parent, global(Vec2::new(10.0, 0.0)));
@@ -144,17 +136,13 @@ fn writeback_with_no_physics_parent() {
 }
 
 /// Entities whose `T` changed since `cursor`.
-fn changed_since<T: acacia_ecs::Component>(
-    app: &App,
-    cursor: acacia_ecs::ChangeCursor,
-) -> Vec<Entity> {
+fn changed_since<T: acacia_ecs::Component>(app: &App, cursor: acacia_ecs::ChangeCursor) -> Vec<Entity> {
     let mut reader = acacia_ecs::ChangeReader::from_cursor(cursor);
     let mut changed = Vec::new();
     app.world
-        .query_each_tracked::<Entity, acacia_ecs::Active, acacia_ecs::Changed<T>>(
-            &mut reader,
-            |entity| changed.push(entity),
-        );
+        .query_each_tracked::<Entity, acacia_ecs::Active, acacia_ecs::Changed<T>>(&mut reader, |entity| {
+            changed.push(entity)
+        });
     changed
 }
 
@@ -167,13 +155,8 @@ fn writeback_marks_only_bodies_that_moved() {
     // With no gravity and no velocity, this body rests where it was put.
     spawn_floating(&mut app, Vec2::new(5.0, 0.0));
     let fixed = spawn_dynamic(&mut app, Vec2::new(-5.0, 0.0));
-    app.world.insert(
-        fixed,
-        Rigidbody2D {
-            body_type: BodyType::Static,
-            ..Rigidbody2D::default()
-        },
-    );
+    app.world
+        .insert(fixed, Rigidbody2D::default().with_body_type(BodyType::Static));
     app.update();
 
     let cursor = app.world.change_cursor();

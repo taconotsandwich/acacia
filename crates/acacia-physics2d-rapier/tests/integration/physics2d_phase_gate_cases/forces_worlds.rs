@@ -24,12 +24,10 @@ fn force_buffer_impulse_produces_analytical_delta_v() {
     let e = app.world.spawn();
     app.world.insert(
         e,
-        Rigidbody2D {
-            gravity_scale: 0.0,
-            linear_damping: 0.0,
-            mass_override: Some(mass),
-            ..Rigidbody2D::default()
-        },
+        Rigidbody2D::default()
+            .with_gravity_scale(0.0)
+            .with_linear_damping(0.0)
+            .with_mass_override(Some(mass)),
     );
     // mass_override needs to coexist with a collider so the body has the
     // expected mass-property pipeline (zero density + additional mass).
@@ -83,12 +81,10 @@ fn force_buffer_force_produces_analytical_delta_v() {
     let e = app.world.spawn();
     app.world.insert(
         e,
-        Rigidbody2D {
-            gravity_scale: 0.0,
-            linear_damping: 0.0,
-            mass_override: Some(mass),
-            ..Rigidbody2D::default()
-        },
+        Rigidbody2D::default()
+            .with_gravity_scale(0.0)
+            .with_linear_damping(0.0)
+            .with_mass_override(Some(mass)),
     );
     app.world.insert(e, Collider2D::circle(0.5));
     insert_transform_2d(&mut app.world, e, Vec2::ZERO);
@@ -145,26 +141,14 @@ fn multi_world_bodies_are_isolated() {
 
     // Body 0: in world 0, dynamic, default gravity, at (0, 5).
     let e0 = app.world.spawn();
-    app.world.insert(
-        e0,
-        Rigidbody2D {
-            world_id: WorldId2D(0),
-            ..Rigidbody2D::default()
-        },
-    );
+    app.world.insert(e0, Rigidbody2D::default().with_world_id(0));
     app.world.insert(e0, Collider2D::circle(0.5));
     insert_transform_2d(&mut app.world, e0, Vec2::new(0.0, 5.0));
 
     // Body 1: in world 1, dynamic, default gravity field (overridden to zero
     // at the world level), at the SAME position (0, 5).
     let e1 = app.world.spawn();
-    app.world.insert(
-        e1,
-        Rigidbody2D {
-            world_id: WorldId2D(1),
-            ..Rigidbody2D::default()
-        },
-    );
+    app.world.insert(e1, Rigidbody2D::default().with_world_id(1));
     app.world.insert(e1, Collider2D::circle(0.5));
     insert_transform_2d(&mut app.world, e1, Vec2::new(0.0, 5.0));
 
@@ -322,13 +306,8 @@ fn interpolation_publish_writes_previous_global_each_tick() {
 
     // Body A: Interpolate mode.
     let a = app.world.spawn();
-    app.world.insert(
-        a,
-        Rigidbody2D {
-            interpolation: Interpolation::Interpolate,
-            ..Rigidbody2D::default()
-        },
-    );
+    app.world
+        .insert(a, Rigidbody2D::default().with_interpolation(Interpolation::Interpolate));
     app.world.insert(a, Collider2D::circle(0.5));
     insert_transform_2d(&mut app.world, a, Vec2::new(0.0, 10.0));
 
@@ -396,24 +375,12 @@ fn two_worlds_step_independently_in_one_app() {
     let mut app = new_app();
 
     let e_w0 = app.world.spawn();
-    app.world.insert(
-        e_w0,
-        Rigidbody2D {
-            world_id: WorldId2D(0),
-            ..Rigidbody2D::default()
-        },
-    );
+    app.world.insert(e_w0, Rigidbody2D::default().with_world_id(0));
     app.world.insert(e_w0, Collider2D::circle(0.5));
     insert_transform_2d(&mut app.world, e_w0, Vec2::new(0.0, 10.0));
 
     let e_w7 = app.world.spawn();
-    app.world.insert(
-        e_w7,
-        Rigidbody2D {
-            world_id: WorldId2D(7),
-            ..Rigidbody2D::default()
-        },
-    );
+    app.world.insert(e_w7, Rigidbody2D::default().with_world_id(7));
     app.world.insert(e_w7, Collider2D::circle(0.5));
     insert_transform_2d(&mut app.world, e_w7, Vec2::new(0.0, 10.0));
 

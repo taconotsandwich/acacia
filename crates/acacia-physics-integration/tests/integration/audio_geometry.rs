@@ -25,13 +25,8 @@ fn body(app: &mut App, dimension: GeometryDimension, position: Vec3, layer: u8, 
                 .get_component_mut::<WorldTransform2D>(entity)
                 .unwrap()
                 .position = position.truncate();
-            app.world.add_component(
-                entity,
-                Rigidbody2D {
-                    body_type: BodyType::Static,
-                    ..Default::default()
-                },
-            );
+            app.world
+                .add_component(entity, Rigidbody2D::default().with_body_type(BodyType::Static));
             app.world.add_component(entity, Collider2D::circle(0.2));
             app.world.add_component(
                 entity,
@@ -51,13 +46,8 @@ fn body(app: &mut App, dimension: GeometryDimension, position: Vec3, layer: u8, 
                 .get_component_mut::<WorldTransform3D>(entity)
                 .unwrap()
                 .position = position;
-            app.world.add_component(
-                entity,
-                Rigidbody3D {
-                    body_type: BodyType::Static,
-                    ..Default::default()
-                },
-            );
+            app.world
+                .add_component(entity, Rigidbody3D::default().with_body_type(BodyType::Static));
             app.world.add_component(entity, Collider3D::sphere(0.2));
             app.world.add_component(
                 entity,

@@ -166,10 +166,7 @@ fn nearest_body_activity_layers_and_triggers_control_collection() {
     let root = app.world.spawn();
     app.world.add_component(
         root,
-        Rigidbody2D {
-            body_type: BodyType::Static,
-            ..Default::default()
-        },
+        Rigidbody2D::default().with_body_type(BodyType::Static),
     );
     let middle = app.world.spawn();
     app.world.set_parent(middle, root);
@@ -188,20 +185,14 @@ fn nearest_body_activity_layers_and_triggers_control_collection() {
     for body_type in [BodyType::Dynamic, BodyType::Kinematic] {
         app.world.add_component(
             middle,
-            Rigidbody2D {
-                body_type,
-                ..Default::default()
-            },
+            Rigidbody2D::default().with_body_type(body_type),
         );
         bake(&mut app);
         assert!(contains(&app, Vec2::ZERO));
     }
     app.world.add_component(
         middle,
-        Rigidbody2D {
-            body_type: BodyType::Static,
-            ..Default::default()
-        },
+        Rigidbody2D::default().with_body_type(BodyType::Static),
     );
     app.world.set_component_enabled::<Rigidbody2D>(middle, false);
     bake(&mut app);

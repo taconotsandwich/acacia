@@ -136,10 +136,7 @@ pub fn physics_sync_3d(
         physics_world.sync_entity(entity, rb, transform, collider, collider_props, &config);
     }
 
-    let static_rigidbody = Rigidbody3D {
-        body_type: BodyType::Static,
-        ..Rigidbody3D::default()
-    };
+    let static_rigidbody = Rigidbody3D::default().with_body_type(BodyType::Static);
 
     for (entity, collider_shape, collider_props, transform, parent) in child_collider_query.iter() {
         let Some(collider_shape) = collider_shape else {

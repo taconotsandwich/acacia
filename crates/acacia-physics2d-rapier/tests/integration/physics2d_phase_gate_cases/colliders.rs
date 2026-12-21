@@ -277,13 +277,7 @@ fn ccd_prevents_tunneling_through_thin_kinematic_collider() {
         let wall_x: f32 = 1.0;
         let wall_half_x: f32 = 0.05;
         let wall = app.world.spawn();
-        app.world.insert(
-            wall,
-            Rigidbody2D {
-                body_type: wall_type,
-                ..Rigidbody2D::default()
-            },
-        );
+        app.world.insert(wall, Rigidbody2D::default().with_body_type(wall_type));
         app.world.insert(wall, Collider2D::rect(Vec2::new(wall_half_x, 1.0)));
         insert_transform_2d(&mut app.world, wall, Vec2::new(wall_x, 0.0));
 
@@ -293,13 +287,11 @@ fn ccd_prevents_tunneling_through_thin_kinematic_collider() {
         let ball = app.world.spawn();
         app.world.insert(
             ball,
-            Rigidbody2D {
-                gravity_scale: 0.0,
-                linear_damping: 0.0,
-                mass_override: Some(1.0),
-                ccd_enabled,
-                ..Rigidbody2D::default()
-            },
+            Rigidbody2D::default()
+                .with_gravity_scale(0.0)
+                .with_linear_damping(0.0)
+                .with_mass_override(Some(1.0))
+                .with_ccd_enabled(ccd_enabled),
         );
         app.world.insert(ball, Collider2D::circle(0.05));
         insert_transform_2d(&mut app.world, ball, Vec2::ZERO);
@@ -493,12 +485,10 @@ fn compound_collider_rotates_with_parent_body() {
     let parent = app.world.spawn();
     app.world.insert(
         parent,
-        Rigidbody2D {
-            gravity_scale: 0.0,
-            linear_damping: 0.0,
-            angular_damping: 0.0,
-            ..Rigidbody2D::default()
-        },
+        Rigidbody2D::default()
+            .with_gravity_scale(0.0)
+            .with_linear_damping(0.0)
+            .with_angular_damping(0.0),
     );
     insert_transform_2d(&mut app.world, parent, Vec2::ZERO);
 

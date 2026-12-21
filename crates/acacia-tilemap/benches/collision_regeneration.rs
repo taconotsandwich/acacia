@@ -78,13 +78,7 @@ fn fixture(side: u32) -> Fixture {
         .expect("benchmark tile count matches its dimensions");
     let entity = world.spawn();
     world.add_component(entity, tilemap);
-    world.add_component(
-        entity,
-        Rigidbody2D {
-            body_type: BodyType::Static,
-            ..Default::default()
-        },
-    );
+    world.add_component(entity, Rigidbody2D::default().with_body_type(BodyType::Static));
 
     let mut replacement = vec![TileCell2D::new(0); cells];
     for tile in replacement.iter_mut().skip(sample_offset % 17).step_by(17) {

@@ -101,14 +101,7 @@ impl RapierBackend2D {
             true,
             &mut self.pending_collision_events,
             &mut self.pending_trigger_events,
-            |entity_a, entity_b, phase, contacts, total_normal_impulse, total_tangent_impulse| CollisionEvent2D {
-                entity_a,
-                entity_b,
-                phase,
-                contacts,
-                total_normal_impulse,
-                total_tangent_impulse,
-            },
+            acacia_physics2d::engine::collision_event_2d,
             |entity_a, entity_b, phase| TriggerEvent2D {
                 entity_a,
                 entity_b,

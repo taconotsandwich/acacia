@@ -31,7 +31,9 @@ Package: `acacia-physics2d`. Zone: runtime.
    gets exactly one.
 2. During script dispatch, component setters and rigidbody velocity,
    force and wake calls defer through
-   `script_commands::push_world_command`; the rigidbody getter reads the
+   `script_commands::push_world_command` (existing `Rigidbody2D` and
+   `CharacterController2D` setters route through
+   `acacia_scripting_core::checked_write`); the rigidbody getter reads the
    overlay first, so a script sees its own pending writes.
 3. `FfiColliderProps2D` carries no material, and
    `acacia_collider_props2d_set` keeps the entity's existing one, so

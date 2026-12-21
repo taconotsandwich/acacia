@@ -1,10 +1,34 @@
 //! Shared validation, timestep resolution, and settings serialization helpers.
 
+use core::fmt;
+
 use acacia_app::{PreparedSettingsApply, SettingsError};
 use acacia_binary::Table;
 use acacia_binary::Value;
 use acacia_ecs::{FixedTimestep, Resource, World};
 use serde::Deserialize;
+
+/// Validation error returned by `Rigidbody2D` and `Rigidbody3D` setters.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum RigidbodyError {
+    InvalidGravityScale(f32),
+    InvalidLinearDamping(f32),
+    InvalidAngularDamping(f32),
+    InvalidMassOverride(f32),
+}
+
+impl fmt::Display for RigidbodyError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidGravityScale(v) => write!(f, "gravity_scale must be finite and non-negative, got {v}"),
+            Self::InvalidLinearDamping(v) => write!(f, "linear_damping must be finite and non-negative, got {v}"),
+            Self::InvalidAngularDamping(v) => write!(f, "angular_damping must be finite and non-negative, got {v}"),
+            Self::InvalidMassOverride(v) => write!(f, "mass_override must be finite and positive, got {v}"),
+        }
+    }
+}
+
+impl std::error::Error for RigidbodyError {}
 
 /// Validate fields shared by 2D and 3D physics configuration resources.
 pub fn validate_base_config(

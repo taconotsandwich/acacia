@@ -1,7 +1,9 @@
-use acacia_cloth::{ClothCapsuleCollider, ClothSphereCollider};
+use acacia_cloth::{ClothCapsuleCollider, ClothData, ClothSphereCollider, engine};
+use acacia_core::Entity;
 use acacia_scripting_core::{FfiEntity, StatusCode};
+use glam::Vec3;
 
-use super::common::{require_finite_vec3, require_positive, with_cloth_and_collider_mut, with_cloth_mut};
+use super::common::{check_collider_alive, reject_error, write_cloth_infallible};
 
 /// Skin the cloth against a capsule carried by another entity.
 ///
@@ -22,24 +24,20 @@ pub extern "C" fn acacia_cloth_add_capsule_collider(
     radius: f32,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        if !require_finite_vec3("capsule start", start_x, start_y, start_z) {
-            return StatusCode::InvalidArgument;
+        let draft = ClothCapsuleCollider {
+            entity: Entity::from(collider),
+            start: Vec3::new(start_x, start_y, start_z),
+            end: Vec3::new(end_x, end_y, end_z),
+            radius,
+        };
+        let validated = match engine::check_add_capsule_collider(&ClothData::default(), draft) {
+            Ok(validated) => validated,
+            Err(err) => return reject_error(err),
+        };
+        if let Err(status) = check_collider_alive(collider) {
+            return status;
         }
-        if !require_finite_vec3("capsule end", end_x, end_y, end_z) {
-            return StatusCode::InvalidArgument;
-        }
-        if !require_positive("capsule radius", radius) {
-            return StatusCode::InvalidArgument;
-        }
-        with_cloth_and_collider_mut(entity, collider, |cloth, collider| {
-            cloth.capsule_colliders.push(ClothCapsuleCollider {
-                entity: collider,
-                start: glam::Vec3::new(start_x, start_y, start_z),
-                end: glam::Vec3::new(end_x, end_y, end_z),
-                radius,
-            });
-            StatusCode::Ok
-        })
+        write_cloth_infallible(entity, validated, engine::apply_add_capsule_collider)
     })
 }
 
@@ -56,20 +54,19 @@ pub extern "C" fn acacia_cloth_add_sphere_collider(
     radius: f32,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        if !require_finite_vec3("sphere center", x, y, z) {
-            return StatusCode::InvalidArgument;
+        let draft = ClothSphereCollider {
+            entity: Entity::from(collider),
+            center: Vec3::new(x, y, z),
+            radius,
+        };
+        let validated = match engine::check_add_sphere_collider(&ClothData::default(), draft) {
+            Ok(validated) => validated,
+            Err(err) => return reject_error(err),
+        };
+        if let Err(status) = check_collider_alive(collider) {
+            return status;
         }
-        if !require_positive("sphere radius", radius) {
-            return StatusCode::InvalidArgument;
-        }
-        with_cloth_and_collider_mut(entity, collider, |cloth, collider| {
-            cloth.sphere_colliders.push(ClothSphereCollider {
-                entity: collider,
-                center: glam::Vec3::new(x, y, z),
-                radius,
-            });
-            StatusCode::Ok
-        })
+        write_cloth_infallible(entity, validated, engine::apply_add_sphere_collider)
     })
 }
 
@@ -83,25 +80,12 @@ pub extern "C" fn acacia_cloth_add_sphere_collider(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_cloth_remove_collider(entity: FfiEntity, collider: FfiEntity) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        let collider = acacia_core::Entity::from(collider);
-        with_cloth_mut(entity, |cloth| {
-            cloth.capsule_colliders.retain(|capsule| capsule.entity != collider);
-            cloth.sphere_colliders.retain(|sphere| sphere.entity != collider);
-            StatusCode::Ok
-        })
-    })
+    acacia_ffi_abi::guard(|| write_cloth_infallible(entity, Entity::from(collider), engine::apply_remove_collider))
 }
 
 /// Stop skinning the cloth against anything at all.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_cloth_clear_colliders(entity: FfiEntity) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        with_cloth_mut(entity, |cloth| {
-            cloth.capsule_colliders.clear();
-            cloth.sphere_colliders.clear();
-            StatusCode::Ok
-        })
-    })
+    acacia_ffi_abi::guard(|| write_cloth_infallible(entity, (), |cloth, ()| engine::apply_clear_colliders(cloth)))
 }

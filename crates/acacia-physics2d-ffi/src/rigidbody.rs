@@ -17,7 +17,7 @@ use acacia_scripting_core::StatusCode;
 pub(super) fn entity_world_id(world: &acacia_ecs::World, entity: Entity) -> WorldId2D {
     world
         .get_component::<Rigidbody2D>(entity)
-        .map(|rb| rb.world_id)
+        .map(|rb| WorldId2D(rb.world_id()))
         .unwrap_or_default()
 }
 

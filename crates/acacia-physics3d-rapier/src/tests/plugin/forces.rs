@@ -12,12 +12,10 @@ fn mass_override_preserves_angular_response_to_force_at_point() {
     let entity = app.world.spawn();
     app.world.insert(
         entity,
-        Rigidbody3D {
-            gravity_scale: 0.0,
-            angular_damping: 0.0,
-            mass_override: Some(1.0),
-            ..Rigidbody3D::default()
-        },
+        Rigidbody3D::default()
+            .with_gravity_scale(0.0)
+            .with_angular_damping(0.0)
+            .with_mass_override(Some(1.0)),
     );
     app.world.insert(entity, Collider3D::cuboid(Vec3::splat(0.5)));
     app.world.insert(entity, make_transform(Vec3::ZERO));

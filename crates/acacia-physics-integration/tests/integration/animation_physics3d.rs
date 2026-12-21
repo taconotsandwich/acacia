@@ -99,14 +99,12 @@ fn scene(app: &mut App, body_type: BodyType, weight: f32) -> (Entity, Entity) {
     let body = app.world.spawn();
     app.world.insert(
         body,
-        Rigidbody3D {
-            body_type,
-            gravity_scale: 0.0,
-            linear_damping: 0.0,
-            angular_damping: 0.0,
-            mass_override: Some(1.0),
-            ..Rigidbody3D::default()
-        },
+        Rigidbody3D::default()
+            .with_body_type(body_type)
+            .with_gravity_scale(0.0)
+            .with_linear_damping(0.0)
+            .with_angular_damping(0.0)
+            .with_mass_override(Some(1.0)),
     );
     set_transform(
         app,

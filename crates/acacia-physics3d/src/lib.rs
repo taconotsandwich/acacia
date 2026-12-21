@@ -2,6 +2,7 @@
 
 pub mod backend;
 pub mod components;
+pub mod engine;
 pub mod events;
 pub mod node_descriptors;
 pub mod queries;

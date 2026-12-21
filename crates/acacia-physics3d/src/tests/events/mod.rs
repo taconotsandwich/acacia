@@ -3,20 +3,20 @@ use acacia_core::PhysicsEventPhase;
 
 #[test]
 fn collision_event_with_contacts() {
-    let e = CollisionEvent3D {
-        entity_a: Entity::new(1, 1),
-        entity_b: Entity::new(2, 1),
-        phase: PhysicsEventPhase::Enter,
-        contacts: SmallVec::from_vec(vec![ContactPoint3D {
+    let e = crate::engine::collision_event_3d(
+        Entity::new(1, 1),
+        Entity::new(2, 1),
+        PhysicsEventPhase::Enter,
+        SmallVec::from_vec(vec![ContactPoint3D {
             position: Vec3::new(0.0, 1.0, 0.0),
             normal: Vec3::Y,
             penetration: 0.01,
             normal_impulse: 5.0,
         }]),
-        total_normal_impulse: 5.0,
-        total_tangent_impulse: Vec3::ZERO,
-    };
-    assert_eq!(e.contacts.len(), 1);
+        5.0,
+        Vec3::ZERO,
+    );
+    assert_eq!(e.contacts().len(), 1);
 }
 
 #[test]

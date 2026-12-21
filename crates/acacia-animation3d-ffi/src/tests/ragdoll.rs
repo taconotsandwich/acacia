@@ -41,13 +41,7 @@ fn scene() -> (World, Entity, Entity, FfiRagdollBoneBinding) {
     )));
     world.insert(entity, SkeletonRef { skeleton });
     let body = world.spawn();
-    world.insert(
-        body,
-        Rigidbody3D {
-            body_type: BodyType::Kinematic,
-            ..Rigidbody3D::default()
-        },
-    );
+    world.insert(body, Rigidbody3D::default().with_body_type(BodyType::Kinematic));
     let binding = FfiRagdollBoneBinding {
         bone_index: 0,
         body: body.into(),

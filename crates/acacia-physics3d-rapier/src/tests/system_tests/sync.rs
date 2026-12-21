@@ -18,10 +18,7 @@ fn make_transform(pos: Vec3) -> WorldTransform3D {
 }
 
 fn make_dynamic_rb() -> Rigidbody3D {
-    Rigidbody3D {
-        body_type: BodyType::Dynamic,
-        ..Rigidbody3D::default()
-    }
+    Rigidbody3D::default().with_body_type(BodyType::Dynamic)
 }
 
 fn default_config() -> PhysicsSettings3D {
@@ -59,30 +56,21 @@ fn build_rapier_body_dynamic_position() {
 
 #[test]
 fn build_rapier_body_gravity_scale() {
-    let rb = Rigidbody3D {
-        gravity_scale: 0.5,
-        ..make_dynamic_rb()
-    };
+    let rb = make_dynamic_rb().with_gravity_scale(0.5);
     let body = build_rapier_body(&rb, &make_transform(Vec3::ZERO), &default_config());
     assert!((body.gravity_scale() - 0.5).abs() < 1e-6);
 }
 
 #[test]
 fn build_rapier_body_static_is_fixed() {
-    let rb = Rigidbody3D {
-        body_type: BodyType::Static,
-        ..Rigidbody3D::default()
-    };
+    let rb = Rigidbody3D::default().with_body_type(BodyType::Static);
     let body = build_rapier_body(&rb, &make_transform(Vec3::ZERO), &default_config());
     assert!(body.is_fixed());
 }
 
 #[test]
 fn build_rapier_body_kinematic() {
-    let rb = Rigidbody3D {
-        body_type: BodyType::Kinematic,
-        ..Rigidbody3D::default()
-    };
+    let rb = Rigidbody3D::default().with_body_type(BodyType::Kinematic);
     let body = build_rapier_body(&rb, &make_transform(Vec3::ZERO), &default_config());
     assert!(body.is_kinematic());
 }
@@ -200,10 +188,7 @@ fn ccd_disabled_by_default_on_built_body() {
 
 #[test]
 fn ccd_enabled_propagates_to_rapier_body() {
-    let rb = Rigidbody3D {
-        ccd_enabled: true,
-        ..make_dynamic_rb()
-    };
+    let rb = make_dynamic_rb().with_ccd_enabled(true);
     let body = build_rapier_body(&rb, &make_transform(Vec3::ZERO), &default_config());
     assert!(body.is_ccd_enabled(), "CCD flag should propagate to Rapier body");
 }
@@ -243,37 +228,37 @@ fn sync_applies_each_changed_setting_to_an_existing_body() {
     let position = backend.body(entity).unwrap().position().translation;
     assert_eq!((position.x, position.y, position.z), (1.0, 2.0, 3.0));
 
-    rb.gravity_scale = 0.25;
+    rb.set_gravity_scale(0.25);
     backend.sync_entity(entity, &rb, &transform, None, None, &config);
     assert_eq!(backend.body(entity).unwrap().gravity_scale(), 0.25);
 
-    rb.linear_damping = 0.5;
+    rb.set_linear_damping(0.5);
     backend.sync_entity(entity, &rb, &transform, None, None, &config);
     assert_eq!(backend.body(entity).unwrap().linear_damping(), 0.5);
 
-    rb.angular_damping = 0.75;
+    rb.set_angular_damping(0.75);
     backend.sync_entity(entity, &rb, &transform, None, None, &config);
     assert_eq!(backend.body(entity).unwrap().angular_damping(), 0.75);
 
-    rb.freeze_position = BVec3::new(false, true, false);
+    rb.set_freeze_position(BVec3::new(false, true, false));
     backend.sync_entity(entity, &rb, &transform, None, None, &config);
     assert_eq!(
         backend.body(entity).unwrap().locked_axes(),
         LockedAxes::TRANSLATION_LOCKED_Y
     );
 
-    rb.freeze_rotation = BVec3::new(true, false, false);
+    rb.set_freeze_rotation(BVec3::new(true, false, false));
     backend.sync_entity(entity, &rb, &transform, None, None, &config);
     assert_eq!(
         backend.body(entity).unwrap().locked_axes(),
         LockedAxes::TRANSLATION_LOCKED_Y | LockedAxes::ROTATION_LOCKED_X
     );
 
-    rb.ccd_enabled = true;
+    rb.set_ccd_enabled(true);
     backend.sync_entity(entity, &rb, &transform, None, None, &config);
     assert!(backend.body(entity).unwrap().is_ccd_enabled());
 
-    rb.body_type = BodyType::Kinematic;
+    rb.set_body_type(BodyType::Kinematic);
     backend.sync_entity(entity, &rb, &transform, None, None, &config);
     assert_eq!(
         backend.body(entity).unwrap().body_type(),
@@ -306,10 +291,7 @@ fn sync_updates_freeze_position_z_and_resets_kinematic_next_position() {
     let mut backend = RapierBackend3D::new();
     let entity = Entity::new(2, 1);
     let config = default_config();
-    let mut rb = Rigidbody3D {
-        body_type: BodyType::Kinematic,
-        ..Rigidbody3D::default()
-    };
+    let mut rb = Rigidbody3D::default().with_body_type(BodyType::Kinematic);
     let transform = make_transform(Vec3::ZERO);
 
     backend.sync_entity(entity, &rb, &transform, None, None, &config);
@@ -321,7 +303,7 @@ fn sync_updates_freeze_position_z_and_resets_kinematic_next_position() {
         "sync_entity should reset mismatched kinematic next_position, got {next:?}"
     );
 
-    rb.freeze_position = BVec3::new(false, false, true);
+    rb.set_freeze_position(BVec3::new(false, false, true));
     backend.sync_entity(entity, &rb, &transform, None, None, &config);
     assert_eq!(
         backend.body(entity).unwrap().locked_axes(),
@@ -337,10 +319,7 @@ fn sync_entity_updates_changed_collider_collision_groups() {
         gravity: Vec3::ZERO,
         ..default_config()
     };
-    let rb = Rigidbody3D {
-        body_type: BodyType::Static,
-        ..Rigidbody3D::default()
-    };
+    let rb = Rigidbody3D::default().with_body_type(BodyType::Static);
     let transform = make_transform(Vec3::new(0.0, 0.0, 5.0));
     let collider = EcsCollider::sphere(1.0);
     let props_a = ColliderProps3D {
@@ -424,10 +403,7 @@ fn heightfield_collider_builds_and_receives_raycast() {
     let mut backend = RapierBackend3D::new();
     let entity = Entity::new(4, 1);
     let config = default_config();
-    let rb = Rigidbody3D {
-        body_type: BodyType::Static,
-        ..Rigidbody3D::default()
-    };
+    let rb = Rigidbody3D::default().with_body_type(BodyType::Static);
     let heightfield = EcsCollider::Heightfield {
         heights: vec![vec![0.0, 0.0], vec![0.0, 0.0]],
         scale: Vec3::new(4.0, 1.0, 4.0),
@@ -460,10 +436,7 @@ fn sync_child_collider_keeps_static_trimesh_un_decomposed() {
     let parent = Entity::new(5, 1);
     let child = Entity::new(6, 1);
     let config = default_config();
-    let rb = Rigidbody3D {
-        body_type: BodyType::Static,
-        ..Rigidbody3D::default()
-    };
+    let rb = Rigidbody3D::default().with_body_type(BodyType::Static);
     backend.sync_entity(parent, &rb, &make_transform(Vec3::ZERO), None, None, &config);
 
     let trimesh = EcsCollider::Mesh {
@@ -516,10 +489,7 @@ fn sync_child_collider_reparents_and_updates_in_place() {
         gravity: Vec3::ZERO,
         ..default_config()
     };
-    let rb = Rigidbody3D {
-        body_type: BodyType::Static,
-        ..Rigidbody3D::default()
-    };
+    let rb = Rigidbody3D::default().with_body_type(BodyType::Static);
     backend.sync_entity(parent_a, &rb, &make_transform(Vec3::ZERO), None, None, &config);
     backend.sync_entity(
         parent_b,

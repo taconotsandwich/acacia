@@ -311,15 +311,15 @@ fn respond_to_contacts(cx: &mut ScriptCtx) -> (usize, usize) {
             continue;
         }
         hits += 1;
-        contacts += event.contacts.len();
+        contacts += event.contacts().len();
     }
     if hits == 0 {
         return (0, 0);
     }
     if let Some(body) = cx.get_mut::<Rigidbody3D>() {
-        body.gravity_scale = LANDED_GRAVITY_SCALE;
+        body.set_gravity_scale(LANDED_GRAVITY_SCALE);
         if contacts > 0 {
-            body.linear_damping = contacts as f32;
+            body.set_linear_damping(contacts as f32);
         }
     }
     (hits, contacts)

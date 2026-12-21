@@ -173,13 +173,8 @@ fn authored_tileset_dependency_chain_hydrates_and_generates_collision() {
         .add_component(entity, Tilemap2D::empty(tileset, tile_data, one_cell, 0, 0));
     app.world.add_component(entity, Transform2D::default());
     app.world.add_component(entity, WorldTransform2D::default());
-    app.world.add_component(
-        entity,
-        Rigidbody2D {
-            body_type: BodyType::Static,
-            ..Default::default()
-        },
-    );
+    app.world
+        .add_component(entity, Rigidbody2D::default().with_body_type(BodyType::Static));
 
     app.run_once();
 

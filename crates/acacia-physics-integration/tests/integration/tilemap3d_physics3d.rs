@@ -96,23 +96,13 @@ fn a_ball_rests_on_a_painted_floor_and_falls_through_an_erased_cell() {
     }
     let floor = spawn_at(&mut app, Vec3::ZERO);
     app.world.add_component(floor, tilemap);
-    app.world.add_component(
-        floor,
-        Rigidbody3D {
-            body_type: BodyType::Static,
-            ..Rigidbody3D::default()
-        },
-    );
+    app.world
+        .add_component(floor, Rigidbody3D::default().with_body_type(BodyType::Static));
 
     // Over the middle of cell (0, 0, 0).
     let ball = spawn_at(&mut app, Vec3::new(0.5, 3.0, 0.5));
-    app.world.add_component(
-        ball,
-        Rigidbody3D {
-            body_type: BodyType::Dynamic,
-            ..Rigidbody3D::default()
-        },
-    );
+    app.world
+        .add_component(ball, Rigidbody3D::default().with_body_type(BodyType::Dynamic));
     app.world.add_component(ball, Collider3D::sphere(RADIUS));
 
     // Three seconds at one 1/60 s physics step per frame.

@@ -46,7 +46,7 @@ pub fn physics_debug_draw(query: DebugQuery<'_>, config: Res<PhysicsDebugConfig>
     let flags = config.flags;
 
     for (_entity, rb, collider, props, character, transform) in query.iter() {
-        let body_type = rb.map(|r| r.body_type).unwrap_or(BodyType::Static);
+        let body_type = rb.map(|r| r.body_type()).unwrap_or(BodyType::Static);
         let is_trigger = props.is_some_and(|p| p.is_trigger);
         let offset = props.map_or(Vec3::ZERO, |p| p.offset);
         let center = transform.position + offset;

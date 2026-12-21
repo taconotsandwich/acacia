@@ -18,6 +18,7 @@ bitflags! {
     }
 }
 
+#[derive(Clone)]
 pub struct PhysicsDebugConfig {
     pub enabled: bool,
     pub flags: PhysicsDebugFlags,

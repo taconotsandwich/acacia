@@ -31,8 +31,10 @@ Package: `acacia-cloth`. Zone: runtime.
 1. Every `#[unsafe(no_mangle)]` export is in the table and in
    `api/cloth.toml`, read by `acacia-bindgen` through `API_SOURCE_DIRS`.
 2. Arguments are checked before the world is touched, so a rejected call
-   leaves `ClothData` unchanged; writes land at once and the solver
-   reads them on the next fixed step.
+   leaves `ClothData` unchanged; valid writes route through
+   `acacia_scripting_core::checked_write` and `acacia_cloth::engine`, so
+   deferred dispatch records an overlay clone and queues the live write
+   while immediate calls land at once.
 3. `acacia_cloth_set_coefficients` calls `apply_pinning`, so a pin holds
    from the next tick without regenerating geometry.
 4. An add refuses a collider entity that is not alive, since it would

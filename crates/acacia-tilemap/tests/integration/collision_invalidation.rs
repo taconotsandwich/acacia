@@ -71,13 +71,7 @@ fn spawn_tilemap(world: &mut World, tileset: Handle<Tileset2D>, size: UVec2, til
     .unwrap();
     let entity = world.spawn();
     world.add_component(entity, tilemap);
-    world.add_component(
-        entity,
-        Rigidbody2D {
-            body_type: BodyType::Static,
-            ..Default::default()
-        },
-    );
+    world.add_component(entity, Rigidbody2D::default().with_body_type(BodyType::Static));
     entity
 }
 

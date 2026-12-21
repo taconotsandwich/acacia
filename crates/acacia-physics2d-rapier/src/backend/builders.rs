@@ -11,19 +11,19 @@ use rapier2d::prelude::{
 use super::RapierBackend2D;
 
 pub(super) fn build_rapier_body(rb: &Rigidbody2D, pose: rapier2d::math::Pose) -> RigidBody {
-    let mut builder = match rb.body_type {
+    let mut builder = match rb.body_type() {
         BodyType::Dynamic => RigidBodyBuilder::dynamic(),
         BodyType::Kinematic => RigidBodyBuilder::kinematic_position_based(),
         BodyType::Static => RigidBodyBuilder::fixed(),
     };
     builder = builder
         .pose(pose)
-        .gravity_scale(rb.gravity_scale)
-        .linear_damping(rb.linear_damping)
-        .angular_damping(rb.angular_damping)
-        .enabled_translations(!rb.freeze_position.x, !rb.freeze_position.y)
-        .ccd_enabled(rb.ccd_enabled);
-    if rb.freeze_rotation {
+        .gravity_scale(rb.gravity_scale())
+        .linear_damping(rb.linear_damping())
+        .angular_damping(rb.angular_damping())
+        .enabled_translations(!rb.freeze_position().x, !rb.freeze_position().y)
+        .ccd_enabled(rb.ccd_enabled());
+    if rb.freeze_rotation() {
         builder = builder.lock_rotations();
     }
     builder.build()

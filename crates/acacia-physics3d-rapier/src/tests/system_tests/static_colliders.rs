@@ -103,13 +103,8 @@ fn grandchild_collider_attaches_at_its_body_relative_world_position() {
     let mut app = make_app();
 
     let body = app.world.spawn();
-    app.world.insert(
-        body,
-        Rigidbody3D {
-            body_type: BodyType::Static,
-            ..Rigidbody3D::default()
-        },
-    );
+    app.world
+        .insert(body, Rigidbody3D::default().with_body_type(BodyType::Static));
     app.world.insert(body, local_transform(Vec3::new(10.0, 0.0, 0.0)));
     app.world.insert(body, global_transform(Vec3::new(10.0, 0.0, 0.0)));
 

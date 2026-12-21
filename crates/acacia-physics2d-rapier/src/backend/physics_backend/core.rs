@@ -31,13 +31,13 @@ impl PhysicsBackend2D for RapierBackend2D {
         if let Some(body_handle) = self.lookup_body(entity) {
             if let Some(body) = self.core.rigid_body_set.get_mut(body_handle) {
                 body.set_position(pose, true);
-                body.set_body_type(body_type_to_rapier(rb.body_type), true);
-                body.set_gravity_scale(rb.gravity_scale, true);
-                body.set_linear_damping(rb.linear_damping);
-                body.set_angular_damping(rb.angular_damping);
-                body.set_enabled_rotations(false, false, !rb.freeze_rotation, true);
-                body.set_enabled_translations(!rb.freeze_position.x, !rb.freeze_position.y, true);
-                body.enable_ccd(rb.ccd_enabled);
+                body.set_body_type(body_type_to_rapier(rb.body_type()), true);
+                body.set_gravity_scale(rb.gravity_scale(), true);
+                body.set_linear_damping(rb.linear_damping());
+                body.set_angular_damping(rb.angular_damping());
+                body.set_enabled_rotations(false, false, !rb.freeze_rotation(), true);
+                body.set_enabled_translations(!rb.freeze_position().x, !rb.freeze_position().y, true);
+                body.enable_ccd(rb.ccd_enabled());
             }
             match (collider, self.lookup_collider(entity)) {
                 (Some(_), Some(ch)) => {
@@ -49,7 +49,7 @@ impl PhysicsBackend2D for RapierBackend2D {
                 (Some(shape), None) => self.insert_own_collider(entity, body_handle, shape, props),
                 (None, None) => {}
             }
-            apply_mass_override(rb.mass_override, body_handle, self);
+            apply_mass_override(rb.mass_override(), body_handle, self);
         } else {
             if self.lookup_collider(entity).is_some() {
                 self.remove_collider(entity);
@@ -58,7 +58,7 @@ impl PhysicsBackend2D for RapierBackend2D {
             if let Some(shape) = collider {
                 self.insert_own_collider(entity, body_handle, shape, props);
             }
-            apply_mass_override(rb.mass_override, body_handle, self);
+            apply_mass_override(rb.mass_override(), body_handle, self);
         }
     }
 
@@ -121,14 +121,14 @@ impl PhysicsBackend2D for RapierBackend2D {
             entity,
             true,
             |entity_a, entity_b| {
-                pending_collisions.push(CollisionEvent2D {
+                pending_collisions.push(acacia_physics2d::engine::collision_event_2d(
                     entity_a,
                     entity_b,
-                    phase: PhysicsEventPhase::Exit,
-                    contacts: SmallVec::new(),
-                    total_normal_impulse: 0.0,
-                    total_tangent_impulse: 0.0,
-                });
+                    PhysicsEventPhase::Exit,
+                    SmallVec::new(),
+                    0.0,
+                    0.0,
+                ));
             },
             |entity_a, entity_b| {
                 pending_triggers.push(TriggerEvent2D {
@@ -146,14 +146,14 @@ impl PhysicsBackend2D for RapierBackend2D {
         self.core.cleanup_dead_live(
             live,
             |entity_a, entity_b| {
-                pending_collisions.push(CollisionEvent2D {
+                pending_collisions.push(acacia_physics2d::engine::collision_event_2d(
                     entity_a,
                     entity_b,
-                    phase: PhysicsEventPhase::Exit,
-                    contacts: SmallVec::new(),
-                    total_normal_impulse: 0.0,
-                    total_tangent_impulse: 0.0,
-                });
+                    PhysicsEventPhase::Exit,
+                    SmallVec::new(),
+                    0.0,
+                    0.0,
+                ));
             },
             |entity_a, entity_b| {
                 pending_triggers.push(TriggerEvent2D {

@@ -6,13 +6,7 @@ use super::*;
 
 fn spawn_dynamic_body(app: &mut App, pos: Vec2) -> Entity {
     let e = app.world.spawn();
-    app.world.insert(
-        e,
-        Rigidbody2D {
-            gravity_scale: 0.0,
-            ..Rigidbody2D::default()
-        },
-    );
+    app.world.insert(e, Rigidbody2D::default().with_gravity_scale(0.0));
     app.world.insert(e, Collider2D::circle(0.1));
     insert_transform_2d(&mut app.world, e, pos);
     e

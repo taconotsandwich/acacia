@@ -14,6 +14,8 @@ pub mod collision;
 #[cfg(feature = "runtime")]
 pub mod constraint;
 #[cfg(feature = "runtime")]
+pub mod engine;
+#[cfg(feature = "runtime")]
 pub mod generate;
 #[cfg(feature = "runtime-render")]
 pub mod mesh_output;

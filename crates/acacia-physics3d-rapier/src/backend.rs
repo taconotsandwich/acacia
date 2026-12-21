@@ -78,14 +78,14 @@ impl RapierBackend3D {
         self.core.cleanup_dead_with_alive(
             alive_entities,
             |entity_a, entity_b| {
-                pending_collisions.push(CollisionEvent3D {
+                pending_collisions.push(acacia_physics3d::engine::collision_event_3d(
                     entity_a,
                     entity_b,
-                    phase: PhysicsEventPhase::Exit,
-                    contacts: SmallVec::new(),
-                    total_normal_impulse: 0.0,
-                    total_tangent_impulse: Vec3::ZERO,
-                });
+                    PhysicsEventPhase::Exit,
+                    SmallVec::new(),
+                    0.0,
+                    Vec3::ZERO,
+                ));
             },
             |entity_a, entity_b| {
                 pending_triggers.push(TriggerEvent3D {

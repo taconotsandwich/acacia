@@ -83,13 +83,8 @@ fn a_linked_script_responds_to_a_real_physics_collision() {
     app.add_plugin(PhysicsPlugin3D);
 
     let floor = app.world.spawn();
-    app.world.insert(
-        floor,
-        Rigidbody3D {
-            body_type: BodyType::Static,
-            ..Rigidbody3D::default()
-        },
-    );
+    app.world
+        .insert(floor, Rigidbody3D::default().with_body_type(BodyType::Static));
     app.world.insert(floor, Collider3D::cuboid(Vec3::new(10.0, 0.5, 10.0)));
     let floor_transform = transform_at(0.0, 0.0);
     app.world.insert(floor, floor_transform);

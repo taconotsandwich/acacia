@@ -10,7 +10,7 @@ use acacia_physics_core::{
 };
 use glam::Vec2;
 
-use crate::components::{CharacterController2D, CharacterShape2D, Rigidbody2D};
+use crate::components::{CharacterController2D, CharacterShape2D, Rigidbody2D, WorldId2D};
 use crate::queries::{PhysicsQueryFilter2D, QueryShape2D};
 use crate::resources::{PhysicsWorld2D, PhysicsWorlds2D};
 
@@ -122,7 +122,7 @@ pub fn character_move_2d(
 
     for (entity, controller, transform, rb) in query.iter_mut() {
         let motion = motion_buffer.motion_map.remove(&entity).unwrap_or(Vec2::ZERO);
-        let world_id = rb.map(|r| r.world_id).unwrap_or_default();
+        let world_id = rb.map(|r| WorldId2D(r.world_id())).unwrap_or_default();
         let Some(physics_world) = physics_worlds.get(world_id) else {
             let new_position = transform.position + motion;
             update_character_controller_state(

@@ -28,6 +28,7 @@ Package: `acacia-physics2d`. Zone: runtime.
 | `resources` | `PhysicsWorld2D`, `PhysicsWorlds2D`, `PhysicsBackendFactory2D`, `PhysicsSettings2D`, `ForceBuffer2D`, `PhysicsRoutingCache2D`, `PhysicsParentTransformCache2D`, `register_physics_2d_inspection` |
 | `systems` | cleanup, sync (scheduled and exclusive), step, joints, writeback, publish, character |
 | `app_ext` | `AppPhysicsExt2D` (script-driven stepping) |
+| `engine` | Pure `check_*` and infallible `apply_*` write helpers for `Rigidbody2D` plus the `CollisionEvent2D` backend constructor |
 | `node_descriptors` | `register_rigidbody_descriptor_2d` and the collider, collider-props and character-controller descriptors |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
@@ -125,4 +126,4 @@ force routing, step, writeback and publish once at the given dt.
   `acacia-physics2d-rapier`.
 - `register_rigidbody_descriptor_2d` and its sibling descriptor
   functions, for a node component registry.
-- `script`: opt-in script surface re-exporting 2D physics components, events and query types.
+- `script`: opt-in script surface re-exporting 2D physics components, events, `ContactPoint2D`, `JointType2D`, `JointMotor`, `PhysicsLayerMask` and query types.

@@ -197,7 +197,7 @@ fn deferred_read_your_writes_gravity_scale_2d() {
         // Live component is untouched (write was only deferred + overlaid).
         scope.with_mut(|world| {
             assert_eq!(
-                world.get_component::<Rigidbody2D>(e).unwrap().gravity_scale,
+                world.get_component::<Rigidbody2D>(e).unwrap().gravity_scale(),
                 1.0,
                 "live world must not be mutated mid-dispatch"
             );
@@ -266,7 +266,7 @@ fn deferred_rigidbody_write_becomes_live_after_flush_2d() {
         );
         scope.with_mut(|world| {
             assert_eq!(
-                world.get_component::<Rigidbody2D>(e).unwrap().gravity_scale,
+                world.get_component::<Rigidbody2D>(e).unwrap().gravity_scale(),
                 1.0,
                 "live world must not be mutated before flush"
             );
@@ -277,7 +277,7 @@ fn deferred_rigidbody_write_becomes_live_after_flush_2d() {
 
         scope.with_mut(|world| {
             assert_eq!(
-                world.get_component::<Rigidbody2D>(e).unwrap().gravity_scale,
+                world.get_component::<Rigidbody2D>(e).unwrap().gravity_scale(),
                 9.0,
                 "next phase must observe the flushed rigidbody write"
             );
@@ -303,7 +303,7 @@ fn non_deferred_rigidbody_2d_writes_are_immediate() {
         assert_eq!(get_rb_2d(entity).gravity_scale, 6.0);
         scope.with_mut(|world| {
             assert_eq!(
-                world.get_component::<Rigidbody2D>(e).unwrap().gravity_scale,
+                world.get_component::<Rigidbody2D>(e).unwrap().gravity_scale(),
                 6.0,
                 "live world reflects write immediately"
             );

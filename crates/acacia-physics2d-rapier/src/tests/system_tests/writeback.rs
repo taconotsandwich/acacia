@@ -10,7 +10,7 @@ use glam::Vec2;
 
 use acacia_physics2d::components::{PrevWorldTransform2D, Rigidbody2D};
 use acacia_physics2d::systems::writeback::{PhysicsWritebackScratch2D, collect_writeback_data_into};
-use acacia_physics2d::{PhysicsBackend2D, PhysicsWorlds2D};
+use acacia_physics2d::{PhysicsBackend2D, PhysicsWorlds2D, WorldId2D};
 
 use crate::backend::RapierBackend2D;
 
@@ -34,10 +34,10 @@ fn writeback_scratch_reuses_snapshot_capacity() {
 
     let worlds = world.resource_mut::<PhysicsWorlds2D>();
     worlds
-        .get_or_default(rb.world_id)
+        .get_or_default(WorldId2D(rb.world_id()))
         .sync_entity(entity, &rb, Vec2::ZERO, 0.0, None, None);
     worlds
-        .get_mut(rb.world_id)
+        .get_mut(WorldId2D(rb.world_id()))
         .unwrap()
         .set_linear_velocity(entity, Vec2::X);
 
@@ -74,7 +74,7 @@ fn writeback_skips_a_disabled_body() {
         world.add_component(entity, Transform2D::identity());
         world
             .resource_mut::<PhysicsWorlds2D>()
-            .get_or_default(rb.world_id)
+            .get_or_default(WorldId2D(rb.world_id()))
             .sync_entity(entity, &rb, Vec2::ZERO, 0.0, None, None);
         entity
     };

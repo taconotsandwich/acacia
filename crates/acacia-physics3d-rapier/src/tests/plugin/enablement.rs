@@ -90,13 +90,8 @@ fn a_disabled_joint_leaves_the_simulation_and_returns_on_enable() {
 fn a_disabled_character_controller_reports_no_motion_or_contact() {
     let mut app = ticking_app();
     let floor = app.world.spawn();
-    app.world.add_component(
-        floor,
-        Rigidbody3D {
-            body_type: BodyType::Static,
-            ..Rigidbody3D::default()
-        },
-    );
+    app.world
+        .add_component(floor, Rigidbody3D::default().with_body_type(BodyType::Static));
     app.world
         .add_component(floor, Collider3D::cuboid(Vec3::new(10.0, 1.0, 10.0)));
     app.world

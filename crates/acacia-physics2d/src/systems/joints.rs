@@ -10,7 +10,7 @@ use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, Deactivated, FixedTimestep, IncludeInactive};
 
-use crate::components::{Joint2D, Rigidbody2D};
+use crate::components::{Joint2D, Rigidbody2D, WorldId2D};
 use crate::events::JointBrokenEvent2D;
 use crate::resources::{PhysicsRoutingCache2D, PhysicsSettings2D, PhysicsWorlds2D};
 
@@ -32,7 +32,9 @@ pub fn joint_sync_2d(
     }
 
     routing.body_world.clear();
-    routing.body_world.extend(bodies.iter().map(|(e, rb)| (e, rb.world_id)));
+    routing
+        .body_world
+        .extend(bodies.iter().map(|(e, rb)| (e, WorldId2D(rb.world_id()))));
 
     for (entity, joint) in joints.iter() {
         if joint.broken {
@@ -81,7 +83,9 @@ pub fn joint_break_check_2d(
     let inv_dt = 1.0 / dt;
 
     routing.body_world.clear();
-    routing.body_world.extend(bodies.iter().map(|(e, rb)| (e, rb.world_id)));
+    routing
+        .body_world
+        .extend(bodies.iter().map(|(e, rb)| (e, WorldId2D(rb.world_id()))));
 
     for (entity, joint) in joints.iter_mut() {
         if joint.broken {

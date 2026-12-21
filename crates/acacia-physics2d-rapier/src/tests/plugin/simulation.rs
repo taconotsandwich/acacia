@@ -14,18 +14,12 @@ fn simulate_skips_step_when_mode_is_script() {
         app.update();
     }
     let p = body_pos(&app, e);
-    assert!(
-        (p.y - 10.0).abs() < 1e-3,
-        "engine driver shouldn't step in Script mode"
-    );
+    assert!((p.y - 10.0).abs() < 1e-3, "engine driver shouldn't step in Script mode");
 
     for _ in 0..5 {
         app.physics_2d_simulate(0.016);
     }
-    assert!(
-        body_pos(&app, e).y < 10.0,
-        "manual simulate should advance physics"
-    );
+    assert!(body_pos(&app, e).y < 10.0, "manual simulate should advance physics");
 }
 
 #[test]
@@ -36,10 +30,7 @@ fn simulate_warns_and_no_ops_in_fixed_update_mode() {
     // Default mode is FixedUpdate.
     app.physics_2d_simulate(0.016);
     let after = body_pos(&app, e).y;
-    assert!(
-        (after - initial).abs() < 1e-6,
-        "guarded helper must not step"
-    );
+    assert!((after - initial).abs() < 1e-6, "guarded helper must not step");
 }
 
 #[test]
@@ -49,18 +40,11 @@ fn simulate_with_variable_dt_scales_motion() {
     // ~4× as far (displacement is linear in dt for constant velocity).
     let mut app_small = make_app();
     app_small.add_resource(FixedTimestep::with_fixed_delta(0.1));
+    app_small.world.resource_mut::<PhysicsSettings2D>().simulation_mode = SimulationMode2D::Script;
+    let e_small = app_small.world.spawn();
     app_small
         .world
-        .resource_mut::<PhysicsSettings2D>()
-        .simulation_mode = SimulationMode2D::Script;
-    let e_small = app_small.world.spawn();
-    app_small.world.insert(
-        e_small,
-        Rigidbody2D {
-            gravity_scale: 0.0,
-            ..Default::default()
-        },
-    );
+        .insert(e_small, Rigidbody2D::default().with_gravity_scale(0.0));
     app_small.world.insert(e_small, Collider2D::circle(0.5));
     app_small.world.insert(e_small, local(Vec2::ZERO));
     app_small.world.insert(e_small, global(Vec2::ZERO));
@@ -73,18 +57,11 @@ fn simulate_with_variable_dt_scales_motion() {
 
     let mut app_large = make_app();
     app_large.add_resource(FixedTimestep::with_fixed_delta(0.1));
+    app_large.world.resource_mut::<PhysicsSettings2D>().simulation_mode = SimulationMode2D::Script;
+    let e_large = app_large.world.spawn();
     app_large
         .world
-        .resource_mut::<PhysicsSettings2D>()
-        .simulation_mode = SimulationMode2D::Script;
-    let e_large = app_large.world.spawn();
-    app_large.world.insert(
-        e_large,
-        Rigidbody2D {
-            gravity_scale: 0.0,
-            ..Default::default()
-        },
-    );
+        .insert(e_large, Rigidbody2D::default().with_gravity_scale(0.0));
     app_large.world.insert(e_large, Collider2D::circle(0.5));
     app_large.world.insert(e_large, local(Vec2::ZERO));
     app_large.world.insert(e_large, global(Vec2::ZERO));
@@ -133,13 +110,7 @@ fn fixed_update_uses_the_authoritative_clock_for_one_second() {
     app.world.resource_mut::<PhysicsSettings2D>().fixed_timestep = 1.0 / 120.0;
 
     let entity = app.world.spawn();
-    app.world.insert(
-        entity,
-        Rigidbody2D {
-            gravity_scale: 0.0,
-            ..Rigidbody2D::default()
-        },
-    );
+    app.world.insert(entity, Rigidbody2D::default().with_gravity_scale(0.0));
     app.world.insert(entity, Collider2D::circle(0.5));
     app.world.insert(entity, local(Vec2::ZERO));
     app.world.insert(entity, global(Vec2::ZERO));
@@ -178,30 +149,15 @@ fn fixed_update_uses_the_authoritative_clock_for_one_second() {
 #[test]
 fn multi_world_lazy_creation() {
     let mut app = make_app();
-    assert!(app
-        .world
-        .resource::<PhysicsWorlds2D>()
-        .contains(WorldId2D(0)));
-    assert!(!app
-        .world
-        .resource::<PhysicsWorlds2D>()
-        .contains(WorldId2D(7)));
+    assert!(app.world.resource::<PhysicsWorlds2D>().contains(WorldId2D(0)));
+    assert!(!app.world.resource::<PhysicsWorlds2D>().contains(WorldId2D(7)));
 
     let e = app.world.spawn();
-    app.world.insert(
-        e,
-        Rigidbody2D {
-            world_id: WorldId2D(7),
-            ..Default::default()
-        },
-    );
+    app.world.insert(e, Rigidbody2D::default().with_world_id(7));
     app.world.insert(e, local(Vec2::ZERO));
     app.world.insert(e, global(Vec2::ZERO));
     app.update();
-    assert!(app
-        .world
-        .resource::<PhysicsWorlds2D>()
-        .contains(WorldId2D(7)));
+    assert!(app.world.resource::<PhysicsWorlds2D>().contains(WorldId2D(7)));
 }
 
 #[test]
@@ -216,13 +172,7 @@ fn worlds_isolate_simulation() {
 
     let e0 = spawn_dynamic(&mut app, Vec2::new(0.0, 10.0));
     let e1 = app.world.spawn();
-    app.world.insert(
-        e1,
-        Rigidbody2D {
-            world_id: WorldId2D(1),
-            ..Default::default()
-        },
-    );
+    app.world.insert(e1, Rigidbody2D::default().with_world_id(1));
     app.world.insert(e1, Collider2D::circle(0.5));
     app.world.insert(e1, local(Vec2::new(0.0, 10.0)));
     app.world.insert(e1, global(Vec2::new(0.0, 10.0)));
@@ -268,10 +218,8 @@ fn default_gravity_propagates_to_new_worlds() {
         ..Default::default()
     });
     app.add_plugin(PhysicsPlugin2D);
-    app.world
-        .register_component::<Transform2D>("Transform2D");
-    app.world
-        .register_component::<WorldTransform2D>("WorldTransform2D");
+    app.world.register_component::<Transform2D>("Transform2D");
+    app.world.register_component::<WorldTransform2D>("WorldTransform2D");
 
     // World 0 (created at plugin build) should have inherited the custom gravity.
     let g0 = app
@@ -296,15 +244,16 @@ fn body_migrates_between_worlds() {
     let mut app = make_app();
     let e = spawn_dynamic(&mut app, Vec2::ZERO);
     app.update();
-    assert!(app
-        .world
-        .resource::<PhysicsWorlds2D>()
-        .get(WorldId2D(0))
-        .unwrap()
-        .has_body(e));
+    assert!(
+        app.world
+            .resource::<PhysicsWorlds2D>()
+            .get(WorldId2D(0))
+            .unwrap()
+            .has_body(e)
+    );
 
     // Migrate to world 1.
-    app.world.get_component_mut::<Rigidbody2D>(e).unwrap().world_id = WorldId2D(1);
+    app.world.get_component_mut::<Rigidbody2D>(e).unwrap().set_world_id(1);
     app.update();
 
     let pw = app.world.resource::<PhysicsWorlds2D>();
@@ -327,10 +276,7 @@ fn interpolation_shadow_present_regardless_of_mode() {
     let mut app = make_app();
     let e = spawn_dynamic(&mut app, Vec2::ZERO);
     app.update();
-    assert!(app
-        .world
-        .get_component::<PrevWorldTransform2D>(e)
-        .is_some());
+    assert!(app.world.get_component::<PrevWorldTransform2D>(e).is_some());
 }
 
 // Helper resource for `physics_step_does_not_see_in_frame_spawns`. Stores
@@ -342,8 +288,8 @@ impl acacia_ecs::Resource for SpawnedTestEntity {}
 
 #[test]
 fn physics_step_does_not_see_in_frame_spawns() {
-    use acacia_ecs::system::param::ResMut;
     use acacia_ecs::Commands;
+    use acacia_ecs::system::param::ResMut;
 
     let mut app = make_app();
     app.world.insert_resource(SpawnedTestEntity::default());
@@ -416,13 +362,8 @@ fn interpolation_toggle_refreshes_prev() {
     // across the mode change.
     let mut app = make_app();
     let e = app.world.spawn();
-    app.world.insert(
-        e,
-        Rigidbody2D {
-            interpolation: Interpolation::None,
-            ..Default::default()
-        },
-    );
+    app.world
+        .insert(e, Rigidbody2D::default().with_interpolation(Interpolation::None));
     app.world.insert(e, Collider2D::circle(0.5));
     app.world.insert(e, local(Vec2::new(0.0, 10.0)));
     app.world.insert(e, global(Vec2::new(0.0, 10.0)));
@@ -440,15 +381,10 @@ fn interpolation_toggle_refreshes_prev() {
     app.world
         .get_component_mut::<Rigidbody2D>(e)
         .unwrap()
-        .interpolation = Interpolation::Interpolate;
+        .set_interpolation(Interpolation::Interpolate);
     app.update();
 
-    let prev_y = app
-        .world
-        .get_component::<PrevWorldTransform2D>(e)
-        .unwrap()
-        .position
-        .y;
+    let prev_y = app.world.get_component::<PrevWorldTransform2D>(e).unwrap().position.y;
     assert!(
         (prev_y - g_after5).abs() < 1e-3,
         "prev should hold prior tick's global (={}), not spawn (=10): got {}",
@@ -466,13 +402,8 @@ fn interpolation_toggle_refreshes_prev() {
 fn interpolation_shadow_writes_previous_frame_after_each_tick() {
     let mut app = make_app();
     let e = app.world.spawn();
-    app.world.insert(
-        e,
-        Rigidbody2D {
-            interpolation: Interpolation::Interpolate,
-            ..Default::default()
-        },
-    );
+    app.world
+        .insert(e, Rigidbody2D::default().with_interpolation(Interpolation::Interpolate));
     app.world.insert(e, Collider2D::circle(0.5));
     app.world.insert(e, local(Vec2::new(0.0, 10.0)));
     app.world.insert(e, global(Vec2::new(0.0, 10.0)));
@@ -481,12 +412,7 @@ fn interpolation_shadow_writes_previous_frame_after_each_tick() {
     let g1 = body_pos(&app, e).y;
     app.update();
     let g2 = body_pos(&app, e).y;
-    let p2 = app
-        .world
-        .get_component::<PrevWorldTransform2D>(e)
-        .unwrap()
-        .position
-        .y;
+    let p2 = app.world.get_component::<PrevWorldTransform2D>(e).unwrap().position.y;
     assert!(
         (p2 - g1).abs() < 1e-3,
         "prev (after tick 2) should equal global from tick 1: prev={}, g1={}",
@@ -510,9 +436,7 @@ fn game_clock_scale_zero_and_pause_freeze_fixed_step_physics_2d() {
     let e = spawn_dynamic(&mut app, Vec2::new(0.0, 10.0));
 
     app.world.resource_mut::<Time>().set_scale(0.0).unwrap();
-    app.world
-        .resource_mut::<Time>()
-        .advance_seconds_before_schedule(0.1);
+    app.world.resource_mut::<Time>().advance_seconds_before_schedule(0.1);
     app.update();
     assert!(
         (body_pos(&app, e).y - 10.0).abs() < 1e-6,
@@ -524,9 +448,7 @@ fn game_clock_scale_zero_and_pause_freeze_fixed_step_physics_2d() {
     );
 
     app.world.resource_mut::<Time>().set_scale(1.0).unwrap();
-    app.world
-        .resource_mut::<Time>()
-        .advance_seconds_before_schedule(0.1);
+    app.world.resource_mut::<Time>().advance_seconds_before_schedule(0.1);
     app.update();
     let after_move = body_pos(&app, e).y;
     assert!(
@@ -535,9 +457,7 @@ fn game_clock_scale_zero_and_pause_freeze_fixed_step_physics_2d() {
     );
 
     app.world.resource_mut::<Time>().set_paused(true);
-    app.world
-        .resource_mut::<Time>()
-        .advance_seconds_before_schedule(0.1);
+    app.world.resource_mut::<Time>().advance_seconds_before_schedule(0.1);
     app.update();
     assert!(
         (body_pos(&app, e).y - after_move).abs() < 1e-6,

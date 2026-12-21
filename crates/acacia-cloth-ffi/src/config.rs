@@ -1,23 +1,23 @@
-use acacia_cloth::ClothSkinningCoefficient;
-use acacia_cloth::generate::apply_pinning;
+use acacia_cloth::{ClothData, ClothSkinningCoefficient, engine};
 use acacia_ffi_abi::slice;
-use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
+use glam::Vec3;
 
-use super::common::{require_finite_vec3, require_non_negative, require_unit_interval, with_cloth_mut};
+use super::common::{reject_error, write_cloth, write_cloth_infallible};
 
 /// Set the stretch stiffness of the cloth (0..1).
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_cloth_set_stretch_stiffness(entity: FfiEntity, value: f32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        if !require_unit_interval("stretch stiffness", value) {
-            return StatusCode::InvalidArgument;
+        if let Err(err) = engine::check_set_stretch_stiffness(&ClothData::default(), value) {
+            return reject_error(err);
         }
-        with_cloth_mut(entity, |cloth| {
-            cloth.stretch_stiffness = value;
-            StatusCode::Ok
-        })
+        write_cloth(
+            entity,
+            |cloth| engine::check_set_stretch_stiffness(cloth, value),
+            engine::apply_set_stretch_stiffness,
+        )
     })
 }
 
@@ -26,13 +26,14 @@ pub extern "C" fn acacia_cloth_set_stretch_stiffness(entity: FfiEntity, value: f
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_cloth_set_bend_stiffness(entity: FfiEntity, value: f32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        if !require_unit_interval("bend stiffness", value) {
-            return StatusCode::InvalidArgument;
+        if let Err(err) = engine::check_set_bend_stiffness(&ClothData::default(), value) {
+            return reject_error(err);
         }
-        with_cloth_mut(entity, |cloth| {
-            cloth.bend_stiffness = value;
-            StatusCode::Ok
-        })
+        write_cloth(
+            entity,
+            |cloth| engine::check_set_bend_stiffness(cloth, value),
+            engine::apply_set_bend_stiffness,
+        )
     })
 }
 
@@ -41,13 +42,14 @@ pub extern "C" fn acacia_cloth_set_bend_stiffness(entity: FfiEntity, value: f32)
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_cloth_set_damping(entity: FfiEntity, value: f32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        if !require_unit_interval("damping", value) {
-            return StatusCode::InvalidArgument;
+        if let Err(err) = engine::check_set_damping(&ClothData::default(), value) {
+            return reject_error(err);
         }
-        with_cloth_mut(entity, |cloth| {
-            cloth.damping = value;
-            StatusCode::Ok
-        })
+        write_cloth(
+            entity,
+            |cloth| engine::check_set_damping(cloth, value),
+            engine::apply_set_damping,
+        )
     })
 }
 
@@ -56,13 +58,15 @@ pub extern "C" fn acacia_cloth_set_damping(entity: FfiEntity, value: f32) -> Sta
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_cloth_set_external_acceleration(entity: FfiEntity, x: f32, y: f32, z: f32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        if !require_finite_vec3("external acceleration", x, y, z) {
-            return StatusCode::InvalidArgument;
+        let value = Vec3::new(x, y, z);
+        if let Err(err) = engine::check_set_external_acceleration(&ClothData::default(), value) {
+            return reject_error(err);
         }
-        with_cloth_mut(entity, |cloth| {
-            cloth.external_acceleration = glam::Vec3::new(x, y, z);
-            StatusCode::Ok
-        })
+        write_cloth(
+            entity,
+            |cloth| engine::check_set_external_acceleration(cloth, value),
+            engine::apply_set_external_acceleration,
+        )
     })
 }
 
@@ -70,12 +74,7 @@ pub extern "C" fn acacia_cloth_set_external_acceleration(entity: FfiEntity, x: f
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_cloth_set_use_gravity(entity: FfiEntity, use_gravity: u8) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        with_cloth_mut(entity, |cloth| {
-            cloth.use_gravity = use_gravity != 0;
-            StatusCode::Ok
-        })
-    })
+    acacia_ffi_abi::guard(|| write_cloth_infallible(entity, use_gravity != 0, engine::apply_set_use_gravity))
 }
 
 /// Set the friction coefficient of the cloth (0..1).
@@ -83,13 +82,14 @@ pub extern "C" fn acacia_cloth_set_use_gravity(entity: FfiEntity, use_gravity: u
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_cloth_set_friction(entity: FfiEntity, value: f32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        if !require_unit_interval("friction", value) {
-            return StatusCode::InvalidArgument;
+        if let Err(err) = engine::check_set_friction(&ClothData::default(), value) {
+            return reject_error(err);
         }
-        with_cloth_mut(entity, |cloth| {
-            cloth.friction = value;
-            StatusCode::Ok
-        })
+        write_cloth(
+            entity,
+            |cloth| engine::check_set_friction(cloth, value),
+            engine::apply_set_friction,
+        )
     })
 }
 
@@ -98,13 +98,14 @@ pub extern "C" fn acacia_cloth_set_friction(entity: FfiEntity, value: f32) -> St
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_cloth_set_self_collision_distance(entity: FfiEntity, value: f32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        if !require_non_negative("self collision distance", value) {
-            return StatusCode::InvalidArgument;
+        if let Err(err) = engine::check_set_self_collision_distance(&ClothData::default(), value) {
+            return reject_error(err);
         }
-        with_cloth_mut(entity, |cloth| {
-            cloth.self_collision_distance = value;
-            StatusCode::Ok
-        })
+        write_cloth(
+            entity,
+            |cloth| engine::check_set_self_collision_distance(cloth, value),
+            engine::apply_set_self_collision_distance,
+        )
     })
 }
 
@@ -113,13 +114,14 @@ pub extern "C" fn acacia_cloth_set_self_collision_distance(entity: FfiEntity, va
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_cloth_set_world_collision_distance(entity: FfiEntity, value: f32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        if !require_non_negative("world collision distance", value) {
-            return StatusCode::InvalidArgument;
+        if let Err(err) = engine::check_set_world_collision_distance(&ClothData::default(), value) {
+            return reject_error(err);
         }
-        with_cloth_mut(entity, |cloth| {
-            cloth.world_collision_distance = value;
-            StatusCode::Ok
-        })
+        write_cloth(
+            entity,
+            |cloth| engine::check_set_world_collision_distance(cloth, value),
+            engine::apply_set_world_collision_distance,
+        )
     })
 }
 
@@ -128,14 +130,14 @@ pub extern "C" fn acacia_cloth_set_world_collision_distance(entity: FfiEntity, v
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_cloth_set_solver_frequency(entity: FfiEntity, freq: u32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        if freq == 0 {
-            set_last_error("solver frequency must be > 0");
-            return StatusCode::InvalidArgument;
+        if let Err(err) = engine::check_set_solver_frequency(&ClothData::default(), freq) {
+            return reject_error(err);
         }
-        with_cloth_mut(entity, |cloth| {
-            cloth.solver_frequency = freq;
-            StatusCode::Ok
-        })
+        write_cloth(
+            entity,
+            |cloth| engine::check_set_solver_frequency(cloth, freq),
+            engine::apply_set_solver_frequency,
+        )
     })
 }
 
@@ -165,29 +167,17 @@ pub unsafe extern "C" fn acacia_cloth_set_coefficients(
             Ok(data) => data,
             Err(err) => return report("data_ptr", err),
         };
-
-        for &[max_distance, collision_sphere_distance] in data {
-            if !require_non_negative("max distance", max_distance) {
-                return StatusCode::InvalidArgument;
-            }
-            if !require_non_negative("collision sphere distance", collision_sphere_distance) {
-                return StatusCode::InvalidArgument;
-            }
-        }
-
-        with_cloth_mut(entity, |cloth| {
-            cloth.coefficients.clear();
-            cloth
-                .coefficients
-                .extend(
-                    data.iter()
-                        .map(|&[max_distance, collision_sphere_distance]| ClothSkinningCoefficient {
-                            max_distance,
-                            collision_sphere_distance,
-                        }),
-                );
-            apply_pinning(cloth);
-            StatusCode::Ok
-        })
+        let coefficients: Vec<ClothSkinningCoefficient> = data
+            .iter()
+            .map(|&[max_distance, collision_sphere_distance]| ClothSkinningCoefficient {
+                max_distance,
+                collision_sphere_distance,
+            })
+            .collect();
+        let validated = match engine::check_set_coefficients(&ClothData::default(), coefficients) {
+            Ok(validated) => validated,
+            Err(err) => return reject_error(err),
+        };
+        write_cloth_infallible(entity, validated, engine::apply_set_coefficients)
     })
 }

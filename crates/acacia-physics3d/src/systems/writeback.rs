@@ -28,7 +28,7 @@ pub fn physics_writeback_3d(
 ) {
     let _phase = PhysicsPhaseGuard::begin(inspection.as_deref(), PhysicsDimension::Dim3, PhysicsPhase::Writeback);
     for (entity, rb, mut transform, mut global_transform, maybe_parent) in query.iter_mut() {
-        if rb.body_type == BodyType::Static {
+        if rb.body_type() == BodyType::Static {
             continue;
         }
         let Some((world_pos, world_rot)) = physics_world.body_pose(entity) else {

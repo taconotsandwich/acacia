@@ -15,6 +15,7 @@ pub mod material;
 pub mod math;
 pub mod node_descriptors;
 pub mod parent_transform_cache;
+pub mod script;
 pub mod sync;
 pub mod writeback;
 
@@ -27,8 +28,8 @@ pub use character::{
 pub use collider::ColliderProps;
 pub use config::gravity_to_value_array;
 pub use config::{
-    fixed_update_delta, load_config_from_table, prepare_config_apply, validate_base_config, validate_non_negative_f32,
-    validate_positive_f32,
+    RigidbodyError, fixed_update_delta, load_config_from_table, prepare_config_apply, validate_base_config,
+    validate_non_negative_f32, validate_positive_f32,
 };
 pub use events::ContactPoint;
 pub use force_buffer::{ForceBuffer, ForceEntry};

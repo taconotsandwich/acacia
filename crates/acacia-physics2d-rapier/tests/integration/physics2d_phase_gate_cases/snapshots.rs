@@ -92,7 +92,7 @@ fn collision_event_sequence_snapshot() {
                 ids.contains(&floor)
                     && ids.contains(&ball)
                     && matches!(ev.phase, PhysicsEventPhase::Enter)
-                    && !ev.contacts.is_empty()
+                    && !ev.contacts().is_empty()
             })
         })
         .unwrap_or(false);
