@@ -157,7 +157,7 @@ fn linked_stylesheets(
         .stylesheet_links()
         .into_iter()
         .map(|href| {
-            let path = linked_path(document_path, &href)?;
+            let path = linked_path(document_path, href)?;
             registry.lookup_by_path(&path).map(|entry| entry.id())
         })
         .collect()
