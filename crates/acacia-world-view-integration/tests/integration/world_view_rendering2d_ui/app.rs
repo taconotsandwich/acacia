@@ -13,24 +13,21 @@ fn styled_screen_camera_ui_canvas_produces_camera_draw_entries() {
     let entity = app.world.spawn();
     app.world.add_component(
         entity,
-        acacia_ui_mount::UICanvas {
-            document_id: Handle::new(document_id),
-            mode: acacia_ui_mount::RenderMode::ScreenSpaceCamera,
-            scale_mode: acacia_ui_mount::CanvasScaleMode::ScaleWithScreenSize,
-            target_window: acacia_window::PRIMARY_WINDOW_ID,
-            sort_layer: 1,
-            sort_order: 0,
-            target_camera: Some(camera),
-            world_placement: None,
-            reference_resolution: [960.0, 540.0],
-            screen_match_mode: acacia_ui_mount::CanvasScreenMatchMode::MatchWidthOrHeight,
-            match_width_or_height: 0.5,
-            pixels_per_unit: 100.0,
-            world_size: [1.0, 1.0],
-            depth_test: false,
-            face_camera: false,
-            clock: None,
-        },
+        acacia_ui_mount::UICanvas::default()
+            .with_document_id(Handle::new(document_id))
+            .with_mode(acacia_ui_mount::RenderMode::ScreenSpaceCamera)
+            .with_scale_mode(acacia_ui_mount::CanvasScaleMode::ScaleWithScreenSize)
+            .with_target_window(acacia_window::PRIMARY_WINDOW_ID)
+            .with_sort_layer(1)
+            .with_sort_order(0)
+            .with_target_camera(Some(camera))
+            .with_reference_resolution([960.0, 540.0])
+            .with_screen_match_mode(acacia_ui_mount::CanvasScreenMatchMode::MatchWidthOrHeight)
+            .with_match_width_or_height(0.5)
+            .with_pixels_per_unit(100.0)
+            .with_world_size([1.0, 1.0])
+            .with_depth_test(false)
+            .with_face_camera(false),
     );
 
     let markup = acacia_editor_test_support::ui_documents::compiled_bytes(
@@ -58,7 +55,7 @@ fn styled_screen_camera_ui_canvas_produces_camera_draw_entries() {
     app.world
         .get_component_mut::<acacia_ui_mount::UICanvas>(entity)
         .unwrap()
-        .document_id = document;
+        .set_document_id(document);
 
     app.update();
 

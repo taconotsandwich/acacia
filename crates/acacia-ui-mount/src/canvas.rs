@@ -222,46 +222,293 @@ impl acacia_node::DescriptorFieldGroup for OptionalClockField {
 #[component(enableable, clone = never)]
 pub struct UICanvas {
     #[node_component(rename = "Document", group = UIDocumentAssetField)]
-    pub document_id: Handle<NodeAsset>,
+    pub(crate) document_id: Handle<NodeAsset>,
     #[node_component(rename = "RenderMode")]
-    pub mode: RenderMode,
+    pub(crate) mode: RenderMode,
     #[node_component(rename = "ScaleMode")]
-    pub scale_mode: CanvasScaleMode,
+    pub(crate) scale_mode: CanvasScaleMode,
     #[node_component(rename = "TargetWindow")]
-    pub target_window: WindowId,
+    pub(crate) target_window: WindowId,
     #[node_component(rename = "SortLayer", default = 1_u8)]
-    pub sort_layer: u8,
+    pub(crate) sort_layer: u8,
     #[node_component(rename = "SortOrder")]
-    pub sort_order: i16,
+    pub(crate) sort_order: i16,
     /// Camera entity for `ScreenSpaceCamera` mode. Required for screen-space
     /// camera canvases; overlay and world-space canvases ignore it.
     #[node_component(rename = "TargetCamera", group = OptionalEntityRefField)]
-    pub target_camera: Option<Entity>,
+    pub(crate) target_camera: Option<Entity>,
     /// Placement entity for `WorldSpace` mode. Required for world-space
     /// canvases; the entity must carry either a 2D or 3D authored transform.
     #[node_component(rename = "WorldPlacement", group = OptionalEntityRefField)]
-    pub world_placement: Option<Entity>,
+    pub(crate) world_placement: Option<Entity>,
     #[node_component(rename = "ReferenceResolution", default = [960.0_f32, 540.0_f32])]
-    pub reference_resolution: [f32; 2],
+    pub(crate) reference_resolution: [f32; 2],
     #[node_component(rename = "ScreenMatchMode")]
-    pub screen_match_mode: CanvasScreenMatchMode,
+    pub(crate) screen_match_mode: CanvasScreenMatchMode,
     #[node_component(rename = "MatchWidthOrHeight", default = 0.5_f32)]
-    pub match_width_or_height: f32,
+    pub(crate) match_width_or_height: f32,
     #[node_component(rename = "PixelsPerUnit", default = 100.0_f32)]
-    pub pixels_per_unit: f32,
+    pub(crate) pixels_per_unit: f32,
     #[node_component(rename = "WorldSize", default = [1.0_f32, 1.0_f32])]
-    pub world_size: [f32; 2],
+    pub(crate) world_size: [f32; 2],
     #[node_component(rename = "DepthTest", default = true)]
-    pub depth_test: bool,
+    pub(crate) depth_test: bool,
     #[node_component(rename = "FaceCamera")]
-    pub face_camera: bool,
+    pub(crate) face_camera: bool,
     /// Optional clock override (`None` defaults by space: `"real"` in screen
     /// space, `"game"` in world space).
     #[node_component(rename = "Clock", group = OptionalClockField)]
-    pub clock: Option<ClockId>,
+    pub(crate) clock: Option<ClockId>,
+}
+
+impl Default for UICanvas {
+    fn default() -> Self {
+        Self {
+            document_id: Handle::new(AssetId::NIL),
+            mode: RenderMode::ScreenSpaceOverlay,
+            scale_mode: CanvasScaleMode::ConstantPixelSize,
+            target_window: WindowId::PRIMARY,
+            sort_layer: 1,
+            sort_order: 0,
+            target_camera: None,
+            world_placement: None,
+            reference_resolution: [960.0, 540.0],
+            screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
+            match_width_or_height: 0.5,
+            pixels_per_unit: 100.0,
+            world_size: [1.0, 1.0],
+            depth_test: true,
+            face_camera: false,
+            clock: None,
+        }
+    }
 }
 
 impl UICanvas {
+    pub fn document_id(&self) -> &Handle<NodeAsset> {
+        &self.document_id
+    }
+
+    pub fn set_document_id(&mut self, document_id: Handle<NodeAsset>) {
+        self.document_id = document_id;
+    }
+
+    #[must_use]
+    pub fn with_document_id(mut self, document_id: Handle<NodeAsset>) -> Self {
+        self.document_id = document_id;
+        self
+    }
+
+    pub const fn mode(&self) -> RenderMode {
+        self.mode
+    }
+
+    pub fn set_mode(&mut self, mode: RenderMode) {
+        self.mode = mode;
+    }
+
+    #[must_use]
+    pub const fn with_mode(mut self, mode: RenderMode) -> Self {
+        self.mode = mode;
+        self
+    }
+
+    pub const fn scale_mode(&self) -> CanvasScaleMode {
+        self.scale_mode
+    }
+
+    pub fn set_scale_mode(&mut self, scale_mode: CanvasScaleMode) {
+        self.scale_mode = scale_mode;
+    }
+
+    #[must_use]
+    pub const fn with_scale_mode(mut self, scale_mode: CanvasScaleMode) -> Self {
+        self.scale_mode = scale_mode;
+        self
+    }
+
+    pub const fn target_window(&self) -> WindowId {
+        self.target_window
+    }
+
+    pub fn set_target_window(&mut self, target_window: WindowId) {
+        self.target_window = target_window;
+    }
+
+    #[must_use]
+    pub const fn with_target_window(mut self, target_window: WindowId) -> Self {
+        self.target_window = target_window;
+        self
+    }
+
+    pub const fn sort_layer(&self) -> u8 {
+        self.sort_layer
+    }
+
+    pub fn set_sort_layer(&mut self, sort_layer: u8) {
+        self.sort_layer = sort_layer;
+    }
+
+    #[must_use]
+    pub const fn with_sort_layer(mut self, sort_layer: u8) -> Self {
+        self.sort_layer = sort_layer;
+        self
+    }
+
+    pub const fn sort_order(&self) -> i16 {
+        self.sort_order
+    }
+
+    pub fn set_sort_order(&mut self, sort_order: i16) {
+        self.sort_order = sort_order;
+    }
+
+    #[must_use]
+    pub const fn with_sort_order(mut self, sort_order: i16) -> Self {
+        self.sort_order = sort_order;
+        self
+    }
+
+    pub const fn target_camera(&self) -> Option<Entity> {
+        self.target_camera
+    }
+
+    pub fn set_target_camera(&mut self, target_camera: Option<Entity>) {
+        self.target_camera = target_camera;
+    }
+
+    #[must_use]
+    pub const fn with_target_camera(mut self, target_camera: Option<Entity>) -> Self {
+        self.target_camera = target_camera;
+        self
+    }
+
+    pub const fn world_placement(&self) -> Option<Entity> {
+        self.world_placement
+    }
+
+    pub fn set_world_placement(&mut self, world_placement: Option<Entity>) {
+        self.world_placement = world_placement;
+    }
+
+    #[must_use]
+    pub const fn with_world_placement(mut self, world_placement: Option<Entity>) -> Self {
+        self.world_placement = world_placement;
+        self
+    }
+
+    pub const fn reference_resolution(&self) -> [f32; 2] {
+        self.reference_resolution
+    }
+
+    pub fn set_reference_resolution(&mut self, reference_resolution: [f32; 2]) {
+        self.reference_resolution = reference_resolution;
+    }
+
+    #[must_use]
+    pub const fn with_reference_resolution(mut self, reference_resolution: [f32; 2]) -> Self {
+        self.reference_resolution = reference_resolution;
+        self
+    }
+
+    pub const fn screen_match_mode(&self) -> CanvasScreenMatchMode {
+        self.screen_match_mode
+    }
+
+    pub fn set_screen_match_mode(&mut self, screen_match_mode: CanvasScreenMatchMode) {
+        self.screen_match_mode = screen_match_mode;
+    }
+
+    #[must_use]
+    pub const fn with_screen_match_mode(mut self, screen_match_mode: CanvasScreenMatchMode) -> Self {
+        self.screen_match_mode = screen_match_mode;
+        self
+    }
+
+    pub const fn match_width_or_height(&self) -> f32 {
+        self.match_width_or_height
+    }
+
+    pub fn set_match_width_or_height(&mut self, match_width_or_height: f32) {
+        self.match_width_or_height = match_width_or_height;
+    }
+
+    #[must_use]
+    pub const fn with_match_width_or_height(mut self, match_width_or_height: f32) -> Self {
+        self.match_width_or_height = match_width_or_height;
+        self
+    }
+
+    pub const fn pixels_per_unit(&self) -> f32 {
+        self.pixels_per_unit
+    }
+
+    pub fn set_pixels_per_unit(&mut self, pixels_per_unit: f32) {
+        self.pixels_per_unit = pixels_per_unit;
+    }
+
+    #[must_use]
+    pub const fn with_pixels_per_unit(mut self, pixels_per_unit: f32) -> Self {
+        self.pixels_per_unit = pixels_per_unit;
+        self
+    }
+
+    pub const fn world_size(&self) -> [f32; 2] {
+        self.world_size
+    }
+
+    pub fn set_world_size(&mut self, world_size: [f32; 2]) {
+        self.world_size = world_size;
+    }
+
+    #[must_use]
+    pub const fn with_world_size(mut self, world_size: [f32; 2]) -> Self {
+        self.world_size = world_size;
+        self
+    }
+
+    pub const fn depth_test(&self) -> bool {
+        self.depth_test
+    }
+
+    pub fn set_depth_test(&mut self, depth_test: bool) {
+        self.depth_test = depth_test;
+    }
+
+    #[must_use]
+    pub const fn with_depth_test(mut self, depth_test: bool) -> Self {
+        self.depth_test = depth_test;
+        self
+    }
+
+    pub const fn face_camera(&self) -> bool {
+        self.face_camera
+    }
+
+    pub fn set_face_camera(&mut self, face_camera: bool) {
+        self.face_camera = face_camera;
+    }
+
+    #[must_use]
+    pub const fn with_face_camera(mut self, face_camera: bool) -> Self {
+        self.face_camera = face_camera;
+        self
+    }
+
+    pub const fn clock(&self) -> Option<ClockId> {
+        self.clock
+    }
+
+    pub fn set_clock(&mut self, clock: Option<ClockId>) {
+        self.clock = clock;
+    }
+
+    #[must_use]
+    pub const fn with_clock(mut self, clock: Option<ClockId>) -> Self {
+        self.clock = clock;
+        self
+    }
+
     /// Default clock domain for a canvas render mode (`"real"` in screen
     /// space, `"game"` in world space).
     pub(crate) const fn default_clock_for_mode(mode: RenderMode) -> ClockId {
@@ -309,8 +556,25 @@ impl UICanvas {
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 #[component(clone = never)]
 pub struct UICanvasMount {
-    pub host: Entity,
-    pub element: Entity,
+    pub(crate) host: Entity,
+    pub(crate) element: Entity,
+}
+
+impl UICanvasMount {
+    /// Mount a canvas at `element` inside `host`.
+    pub const fn new(host: Entity, element: Entity) -> Self {
+        Self { host, element }
+    }
+
+    /// Host canvas entity whose element hosts the mounted canvas.
+    pub const fn host(&self) -> Entity {
+        self.host
+    }
+
+    /// Element entity of `host` whose content box the mounted canvas fills.
+    pub const fn element(&self) -> Entity {
+        self.element
+    }
 }
 
 /// Why [`set_canvas_mount`] refused a mount. The canvas keeps the mount it
@@ -408,3 +672,7 @@ pub fn register_canvas_components(world: &mut World) {
     registry.add_required_by_id(mount, canvas, "UICanvas", None, RemovalPolicy::Cascade);
     registry.rebuild_required_by();
 }
+
+#[cfg(test)]
+#[path = "tests/canvas.rs"]
+mod tests;

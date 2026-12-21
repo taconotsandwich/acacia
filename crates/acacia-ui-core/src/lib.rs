@@ -3,6 +3,7 @@
 pub mod authoring;
 pub mod css_loader;
 pub mod dom;
+pub mod engine;
 pub mod node_document;
 pub mod vector;
 

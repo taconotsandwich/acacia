@@ -81,7 +81,7 @@ impl<'s> Mounts<'s> {
             };
             // Every mounted canvas is undrawn until this paint draws it.
             mount.layers = None;
-            let host = mount.target.host;
+            let host = mount.target.host();
             let Some(placement) = mount.placement else {
                 continue;
             };

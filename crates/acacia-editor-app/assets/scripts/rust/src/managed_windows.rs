@@ -102,10 +102,10 @@ impl Surface {
             Self::Overlay { .. } => return None,
             Self::SettingsPage { .. } => {
                 return store.iter().find_map(|(canvas, document)| {
-                    Some(UICanvasMount {
-                        host: *canvas,
-                        element: document.element_handle(world, "settings-page-content")?,
-                    })
+                    Some(UICanvasMount::new(
+                        *canvas,
+                        document.element_handle(world, "settings-page-content")?,
+                    ))
                 });
             }
         };
@@ -113,7 +113,7 @@ impl Surface {
             let view = document.element_handle(world, collection)?;
             let element =
                 document.collection_item_handle(world, view, &UISelectionKey::Text(key.to_owned()), element)?;
-            Some(UICanvasMount { host: *canvas, element })
+            Some(UICanvasMount::new(*canvas, element))
         })
     }
 
@@ -349,8 +349,8 @@ fn present_document(world: &mut World, canvas: Option<Entity>, asset: AssetId, d
     assert!(acacia_loader::engine::handle_set_loaded(&handle, document));
     if let Some(canvas) = canvas {
         let component = world.get_component_mut::<UICanvas>(canvas).unwrap();
-        let revision = component.document_id.id() == asset;
-        component.document_id = handle.clone();
+        let revision = component.document_id().id() == asset;
+        component.set_document_id(handle.clone());
         if revision {
             let doc = handle.get().expect("the handle was loaded above");
             world.resource_scope::<UIDocumentStore, _>(|world, store| {
@@ -364,24 +364,20 @@ fn present_document(world: &mut World, canvas: Option<Entity>, asset: AssetId, d
     let canvas = world.spawn();
     world.add_component(
         canvas,
-        UICanvas {
-            document_id: handle,
-            mode: RenderMode::ScreenSpaceOverlay,
-            scale_mode: CanvasScaleMode::ConstantPixelSize,
-            target_window: acacia_window::PRIMARY_WINDOW_ID,
-            sort_layer: 1,
-            sort_order: 0,
-            target_camera: None,
-            world_placement: None,
-            reference_resolution: [1.0, 1.0],
-            screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
-            match_width_or_height: 0.5,
-            pixels_per_unit: 100.0,
-            world_size: [1.0, 1.0],
-            depth_test: false,
-            face_camera: false,
-            clock: None,
-        },
+        UICanvas::default()
+            .with_document_id(handle)
+            .with_mode(RenderMode::ScreenSpaceOverlay)
+            .with_scale_mode(CanvasScaleMode::ConstantPixelSize)
+            .with_target_window(acacia_window::PRIMARY_WINDOW_ID)
+            .with_sort_layer(1)
+            .with_sort_order(0)
+            .with_reference_resolution([1.0, 1.0])
+            .with_screen_match_mode(CanvasScreenMatchMode::MatchWidthOrHeight)
+            .with_match_width_or_height(0.5)
+            .with_pixels_per_unit(100.0)
+            .with_world_size([1.0, 1.0])
+            .with_depth_test(false)
+            .with_face_camera(false),
     );
     world.resource_mut::<EditorDomForwarder>().present(canvas);
     canvas

@@ -95,6 +95,6 @@ fn row_element(world: &World, store: &UIDocumentStore, id: &str) -> Option<UICan
             &UISelectionKey::Text(component_gui_row_key(id)),
             "field-gui",
         )?;
-        Some(UICanvasMount { host: *canvas, element })
+        Some(UICanvasMount::new(*canvas, element))
     })
 }

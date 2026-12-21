@@ -23,9 +23,9 @@ fn a_no_post_scene_view_draws_camera_ui_from_its_late_kind_renderer() {
         .world
         .resource::<acacia_loader::AssetServer>()
         .load_from_bytes::<acacia_node::NodeAsset>(AssetId::new(), &bytes);
-    let mut ui = screen_camera_canvas(document, camera);
-    ui.reference_resolution = [64.0, 64.0];
-    ui.depth_test = true;
+    let ui = screen_camera_canvas(document, camera)
+        .with_reference_resolution([64.0, 64.0])
+        .with_depth_test(true);
     renderer.app.world.add_component(canvas, ui);
     let pixels = capture_scene(&mut renderer, ViewportSurfaceKind::EditorWorld);
     assert_eq!(

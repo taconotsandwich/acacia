@@ -22,10 +22,7 @@ fn world_with_physical_size_canvas() -> (acacia_ecs::World, acacia_core::Entity)
     let entity = world.spawn();
     world.add_component(
         entity,
-        UICanvas {
-            scale_mode: CanvasScaleMode::ConstantPhysicalSize,
-            ..overlay_canvas(handle)
-        },
+        overlay_canvas(handle).with_scale_mode(CanvasScaleMode::ConstantPhysicalSize),
     );
     (world, entity)
 }
@@ -95,10 +92,7 @@ fn constant_physical_size_saves_and_loads() {
     app.world.add_component(entity, NodeDimension::General);
     app.world.add_component(
         entity,
-        UICanvas {
-            scale_mode: CanvasScaleMode::ConstantPhysicalSize,
-            ..overlay_canvas(Handle::<NodeAsset>::new(document))
-        },
+        overlay_canvas(Handle::<NodeAsset>::new(document)).with_scale_mode(CanvasScaleMode::ConstantPhysicalSize),
     );
     let node_file = save_world_node(&app.world, uuid::Uuid::new_v4(), "UINode", &[entity])
         .expect("ui components should save");
@@ -120,7 +114,7 @@ fn constant_physical_size_saves_and_loads() {
             loaded_app
                 .world
                 .get_component::<UICanvas>(entity)
-                .map(|canvas| canvas.scale_mode)
+                .map(|canvas| canvas.scale_mode())
         })
         .expect("ui canvas should load");
     assert_eq!(scale_mode, CanvasScaleMode::ConstantPhysicalSize);

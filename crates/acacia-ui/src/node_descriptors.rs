@@ -79,35 +79,37 @@ fn validate_positive_vec2(field: &str, value: [f32; 2]) -> Result<(), NodeError>
 }
 
 fn validate_canvas_fields(world: &acacia_ecs::World, canvas: &UICanvas) -> Result<(), NodeError> {
-    validate_target_window(world, canvas.target_window)?;
-    if canvas.mode == RenderMode::ScreenSpaceCamera {
-        let Some(target_camera) = canvas.target_camera else {
+    validate_target_window(world, canvas.target_window())?;
+    if canvas.mode() == RenderMode::ScreenSpaceCamera {
+        let Some(target_camera) = canvas.target_camera() else {
             return Err(ui_canvas_deserialize_error(
                 "TargetCamera is required when RenderMode is ScreenSpaceCamera",
             ));
         };
         validate_target_camera(world, target_camera)?;
     }
-    if canvas.mode == RenderMode::WorldSpace {
-        let Some(world_placement) = canvas.world_placement else {
+    if canvas.mode() == RenderMode::WorldSpace {
+        let Some(world_placement) = canvas.world_placement() else {
             return Err(ui_canvas_deserialize_error(
                 "WorldPlacement is required when RenderMode is WorldSpace",
             ));
         };
         validate_world_placement(world, world_placement)?;
     }
-    validate_positive_vec2("ReferenceResolution", canvas.reference_resolution)?;
-    if !canvas.match_width_or_height.is_finite() || !(0.0..=1.0).contains(&canvas.match_width_or_height) {
+    validate_positive_vec2("ReferenceResolution", canvas.reference_resolution())?;
+    let match_width_or_height = canvas.match_width_or_height();
+    if !match_width_or_height.is_finite() || !(0.0..=1.0).contains(&match_width_or_height) {
         return Err(ui_canvas_deserialize_error(
             "MatchWidthOrHeight must be finite and between 0 and 1",
         ));
     }
-    if !canvas.pixels_per_unit.is_finite() || canvas.pixels_per_unit <= 0.0 {
+    let pixels_per_unit = canvas.pixels_per_unit();
+    if !pixels_per_unit.is_finite() || pixels_per_unit <= 0.0 {
         return Err(ui_canvas_deserialize_error(
             "PixelsPerUnit must be finite and greater than zero",
         ));
     }
-    validate_positive_vec2("WorldSize", canvas.world_size)?;
+    validate_positive_vec2("WorldSize", canvas.world_size())?;
     Ok(())
 }
 
@@ -135,9 +137,10 @@ fn with_ui_canvas_codecs(mut registration: NodeComponentDescriptor) -> NodeCompo
     registration.deserialize_fn = Arc::new(|world, entity, value| {
         let table = expect_table(value, "UICanvas")?;
         let mut canvas = UICanvas::decode_component(value)?;
-        canvas.document_id = ui_document_handle(world, canvas.document_id.id());
-        canvas.target_camera = optional_entity_ref(world, table, "TargetCamera")?;
-        canvas.world_placement = optional_entity_ref(world, table, "WorldPlacement")?;
+        let doc_id = canvas.document_id().id();
+        canvas.set_document_id(ui_document_handle(world, doc_id));
+        canvas.set_target_camera(optional_entity_ref(world, table, "TargetCamera")?);
+        canvas.set_world_placement(optional_entity_ref(world, table, "WorldPlacement")?);
         validate_canvas_fields(world, &canvas)?;
         world.add_component(entity, canvas);
         Ok(())
@@ -151,8 +154,11 @@ fn with_ui_canvas_codecs(mut registration: NodeComponentDescriptor) -> NodeCompo
             };
             let mut value = canvas.encode_component();
             if let acacia_binary::Value::Table(table) = &mut value {
-                table.insert("TargetCamera".into(), entity_ref_value(world, canvas.target_camera));
-                table.insert("WorldPlacement".into(), entity_ref_value(world, canvas.world_placement));
+                table.insert("TargetCamera".into(), entity_ref_value(world, canvas.target_camera()));
+                table.insert(
+                    "WorldPlacement".into(),
+                    entity_ref_value(world, canvas.world_placement()),
+                );
             }
             Ok(Some(value))
         }));

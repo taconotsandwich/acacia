@@ -150,24 +150,20 @@ fn spawn_canvas(app: &mut acacia_app::App, markup: &str) -> Entity {
     let entity = app.world.spawn();
     app.world.insert(
         entity,
-        UICanvas {
-            document_id: handle,
-            mode: RenderMode::ScreenSpaceOverlay,
-            scale_mode: acacia_ui_mount::canvas::CanvasScaleMode::ConstantPixelSize,
-            target_window: acacia_window::PRIMARY_WINDOW_ID,
-            sort_layer: 1,
-            sort_order: 0,
-            target_camera: None,
-            world_placement: None,
-            reference_resolution: [400.0, 300.0],
-            screen_match_mode: acacia_ui_mount::canvas::CanvasScreenMatchMode::MatchWidthOrHeight,
-            match_width_or_height: 0.5,
-            pixels_per_unit: 100.0,
-            world_size: [1.0, 1.0],
-            depth_test: true,
-            face_camera: false,
-            clock: None,
-        },
+        UICanvas::default()
+            .with_document_id(handle)
+            .with_mode(RenderMode::ScreenSpaceOverlay)
+            .with_scale_mode(acacia_ui_mount::canvas::CanvasScaleMode::ConstantPixelSize)
+            .with_target_window(acacia_window::PRIMARY_WINDOW_ID)
+            .with_sort_layer(1)
+            .with_sort_order(0)
+            .with_reference_resolution([400.0, 300.0])
+            .with_screen_match_mode(acacia_ui_mount::canvas::CanvasScreenMatchMode::MatchWidthOrHeight)
+            .with_match_width_or_height(0.5)
+            .with_pixels_per_unit(100.0)
+            .with_world_size([1.0, 1.0])
+            .with_depth_test(true)
+            .with_face_camera(false),
     );
     entity
 }

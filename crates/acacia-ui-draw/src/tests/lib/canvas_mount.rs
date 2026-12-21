@@ -40,24 +40,20 @@ fn overlay(markup: &str) -> UICanvas {
         &handle,
         acacia_ui_mount::test_support::document(markup)
     ));
-    UICanvas {
-        document_id: handle,
-        mode: RenderMode::ScreenSpaceOverlay,
-        scale_mode: CanvasScaleMode::ConstantPixelSize,
-        target_window: PRIMARY_WINDOW_ID,
-        sort_layer: 1,
-        sort_order: 0,
-        target_camera: None,
-        world_placement: None,
-        reference_resolution: [800.0, 600.0],
-        screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
-        match_width_or_height: 0.5,
-        pixels_per_unit: 100.0,
-        world_size: [1.0, 1.0],
-        depth_test: false,
-        face_camera: false,
-        clock: None,
-    }
+    UICanvas::default()
+        .with_document_id(handle)
+        .with_mode(RenderMode::ScreenSpaceOverlay)
+        .with_scale_mode(CanvasScaleMode::ConstantPixelSize)
+        .with_target_window(PRIMARY_WINDOW_ID)
+        .with_sort_layer(1)
+        .with_sort_order(0)
+        .with_reference_resolution([800.0, 600.0])
+        .with_screen_match_mode(CanvasScreenMatchMode::MatchWidthOrHeight)
+        .with_match_width_or_height(0.5)
+        .with_pixels_per_unit(100.0)
+        .with_world_size([1.0, 1.0])
+        .with_depth_test(false)
+        .with_face_camera(false)
 }
 
 fn window() -> WindowState {
@@ -96,7 +92,7 @@ fn mount_child(world: &mut World, host: Entity) -> Entity {
         .expect("the host holds the panel");
     let child = world.spawn();
     world.add_component(child, overlay(CHILD_DOC));
-    world.add_component(child, UICanvasMount { host, element: panel });
+    world.add_component(child, UICanvasMount::new(host, panel));
     child
 }
 

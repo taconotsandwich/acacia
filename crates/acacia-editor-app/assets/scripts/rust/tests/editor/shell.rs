@@ -207,7 +207,12 @@ fn document_reload_rebinds_surfaces_and_session_presentation() {
             document.element_handle(&app.world, "world-surface").unwrap(),
         )
     };
-    let handle = app.world.get_component::<UICanvas>(entity).unwrap().document_id.clone();
+    let handle = app
+        .world
+        .get_component::<UICanvas>(entity)
+        .unwrap()
+        .document_id()
+        .clone();
     assert!(acacia_loader::engine::handle_reload_with(&handle, edited_document()));
     app.world
         .send_event(acacia_loader::AssetEvent::Reloaded { id: handle.id() });

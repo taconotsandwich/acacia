@@ -30,7 +30,7 @@ Package: `acacia-ui`. Zone: runtime.
 | `src/node_document.rs`, `src/node_document/codec.rs`, `src/node_document/validate.rs` | `UINodeDocument`, `UINode`, `UIElementNode`, `UIStyleEntry`, `UINodeInstanceRef`, `NodeFile` encoding/decoding and validation |
 | `src/node_document/binding.rs`, `src/node_document/collection.rs`, `src/node_document/text.rs`, `src/node_document/error.rs` | `UIBindingKind`, `UIBindingTarget`, `UIBindingSurface`, item templates, collection views, tables, `writable_text_slot`, `UINodeDocumentError` |
 | `src/dom.rs`, `src/dom/` | `DomTree`, `DomNode`, selector queries |
-| `src/css_loader.rs` | `CssLoader`, `CascadingStyleSheets` |
+| `src/css_loader.rs`, `src/engine.rs` | `CssLoader`, `CascadingStyleSheets`, engine-internal `stylesheet` and `cascading_style_sheets` helpers |
 | `src/vector.rs` | `UIVectorImage`, `UIVectorShape`, `UIVectorImageLoader` |
 | `src/authoring.rs` | `core_authoring_fragment`, `BIND_STYLE_ATTRIBUTE`, element roles |
 | `src/script.rs` | Explicit opt-in script API re-exports |
@@ -44,7 +44,9 @@ Package: `acacia-ui`. Zone: runtime.
   `source_path`, `source_node`, `is_root`) carried by nodes expanded from
   `<acacia-component>`.
 - `DomTree` / `DomNode`: template prototype tree with parsed inline style.
-- `CascadingStyleSheets`: a parsed linked `.css` stylesheet asset.
+- `CascadingStyleSheets`: a parsed linked `.css` stylesheet asset (its
+  internal `Stylesheet` is accessed through `engine::stylesheet` and built
+  via `engine::cascading_style_sheets`).
 - `UIVectorImage`: an SVG drawing as closed outlines, each with one colour
   and one fill rule.
 

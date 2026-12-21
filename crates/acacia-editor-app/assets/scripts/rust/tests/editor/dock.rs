@@ -204,28 +204,24 @@ fn open_panel_window(
     (leaf.x, leaf.y, leaf.w, leaf.h) = (0.0, 0.0, 520.0, 620.0);
     frame.splitters.clear();
     app.world.resource_mut::<EditorDock>().frames.insert(window.0, frame);
-    let document = app.world.get_component::<UICanvas>(main).unwrap().document_id.clone();
+    let document = app.world.get_component::<UICanvas>(main).unwrap().document_id().clone();
     let canvas = app.world.spawn();
     app.world.add_component(
         canvas,
-        UICanvas {
-            document_id: document,
-            mode: acacia_ui_mount::RenderMode::ScreenSpaceOverlay,
-            scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
-            target_window: window,
-            sort_layer: 1,
-            sort_order: 0,
-            target_camera: None,
-            world_placement: None,
-            reference_resolution: [520.0, 620.0],
-            screen_match_mode: acacia_ui_mount::CanvasScreenMatchMode::MatchWidthOrHeight,
-            match_width_or_height: 0.5,
-            pixels_per_unit: 100.0,
-            world_size: [1.0, 1.0],
-            depth_test: false,
-            face_camera: false,
-            clock: None,
-        },
+        UICanvas::default()
+            .with_document_id(document)
+            .with_mode(acacia_ui_mount::RenderMode::ScreenSpaceOverlay)
+            .with_scale_mode(acacia_ui_mount::CanvasScaleMode::ConstantPixelSize)
+            .with_target_window(window)
+            .with_sort_layer(1)
+            .with_sort_order(0)
+            .with_reference_resolution([520.0, 620.0])
+            .with_screen_match_mode(acacia_ui_mount::CanvasScreenMatchMode::MatchWidthOrHeight)
+            .with_match_width_or_height(0.5)
+            .with_pixels_per_unit(100.0)
+            .with_world_size([1.0, 1.0])
+            .with_depth_test(false)
+            .with_face_camera(false),
     );
     let mut scripts = acacia_script_fields::PendingScriptFields::default();
     scripts.insert_authored_fields_with_enabled(

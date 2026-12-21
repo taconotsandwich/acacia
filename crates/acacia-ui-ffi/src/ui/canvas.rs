@@ -13,25 +13,27 @@ pub extern "C" fn acacia_ui_canvas_get(entity: FfiEntity, out_data: Out<'_, FfiU
 
         let e = acacia_core::Entity::from(entity);
         read_component_or_report::<acacia_ui_mount::UICanvas, _>(e, "entity has no UICanvas", |canvas| {
-            let doc_id = *canvas.document_id.id().value().as_bytes();
+            let doc_id = *canvas.document_id().id().value().as_bytes();
+            let reference_resolution = canvas.reference_resolution();
+            let world_size = canvas.world_size();
             out_data.write(FfiUICanvas {
                 document_id: doc_id,
-                render_mode: render_mode_to_u8(canvas.mode),
-                scale_mode: scale_mode_to_u8(canvas.scale_mode),
-                target_window: canvas.target_window.0,
-                sort_layer: canvas.sort_layer,
-                sort_order: canvas.sort_order,
-                target_camera: optional_entity_to_bits(canvas.target_camera),
-                world_placement: optional_entity_to_bits(canvas.world_placement),
-                reference_resolution_x: canvas.reference_resolution[0],
-                reference_resolution_y: canvas.reference_resolution[1],
-                screen_match_mode: screen_match_mode_to_u8(canvas.screen_match_mode),
-                match_width_or_height: canvas.match_width_or_height,
-                pixels_per_unit: canvas.pixels_per_unit,
-                world_size_x: canvas.world_size[0],
-                world_size_y: canvas.world_size[1],
-                depth_test: u8::from(canvas.depth_test),
-                face_camera: u8::from(canvas.face_camera),
+                render_mode: render_mode_to_u8(canvas.mode()),
+                scale_mode: scale_mode_to_u8(canvas.scale_mode()),
+                target_window: canvas.target_window().0,
+                sort_layer: canvas.sort_layer(),
+                sort_order: canvas.sort_order(),
+                target_camera: optional_entity_to_bits(canvas.target_camera()),
+                world_placement: optional_entity_to_bits(canvas.world_placement()),
+                reference_resolution_x: reference_resolution[0],
+                reference_resolution_y: reference_resolution[1],
+                screen_match_mode: screen_match_mode_to_u8(canvas.screen_match_mode()),
+                match_width_or_height: canvas.match_width_or_height(),
+                pixels_per_unit: canvas.pixels_per_unit(),
+                world_size_x: world_size[0],
+                world_size_y: world_size[1],
+                depth_test: u8::from(canvas.depth_test()),
+                face_camera: u8::from(canvas.face_camera()),
             });
             StatusCode::Ok
         })
@@ -100,21 +102,21 @@ pub extern "C" fn acacia_ui_canvas_set(entity: FfiEntity, data: In<'_, FfiUICanv
             let document = ui_document_handle(world, ffi.document_id);
             match world.get_component_mut::<acacia_ui_mount::UICanvas>(e) {
                 Some(canvas) => {
-                    canvas.document_id = document;
-                    canvas.mode = mode;
-                    canvas.scale_mode = scale_mode;
-                    canvas.target_window = target_window;
-                    canvas.sort_layer = ffi.sort_layer;
-                    canvas.sort_order = ffi.sort_order;
-                    canvas.target_camera = target_camera;
-                    canvas.world_placement = world_placement;
-                    canvas.reference_resolution = [ffi.reference_resolution_x, ffi.reference_resolution_y];
-                    canvas.screen_match_mode = screen_match_mode;
-                    canvas.match_width_or_height = ffi.match_width_or_height;
-                    canvas.pixels_per_unit = ffi.pixels_per_unit;
-                    canvas.world_size = [ffi.world_size_x, ffi.world_size_y];
-                    canvas.depth_test = ffi.depth_test != 0;
-                    canvas.face_camera = ffi.face_camera != 0;
+                    canvas.set_document_id(document);
+                    canvas.set_mode(mode);
+                    canvas.set_scale_mode(scale_mode);
+                    canvas.set_target_window(target_window);
+                    canvas.set_sort_layer(ffi.sort_layer);
+                    canvas.set_sort_order(ffi.sort_order);
+                    canvas.set_target_camera(target_camera);
+                    canvas.set_world_placement(world_placement);
+                    canvas.set_reference_resolution([ffi.reference_resolution_x, ffi.reference_resolution_y]);
+                    canvas.set_screen_match_mode(screen_match_mode);
+                    canvas.set_match_width_or_height(ffi.match_width_or_height);
+                    canvas.set_pixels_per_unit(ffi.pixels_per_unit);
+                    canvas.set_world_size([ffi.world_size_x, ffi.world_size_y]);
+                    canvas.set_depth_test(ffi.depth_test != 0);
+                    canvas.set_face_camera(ffi.face_camera != 0);
                     StatusCode::Ok
                 }
                 None => {
@@ -195,24 +197,23 @@ pub extern "C" fn acacia_ui_canvas_add(entity: FfiEntity, data: In<'_, FfiUICanv
                 return status;
             }
             let document = ui_document_handle(world, ffi.document_id);
-            let canvas = acacia_ui_mount::UICanvas {
-                document_id: document,
-                mode,
-                scale_mode,
-                target_window,
-                sort_layer: ffi.sort_layer,
-                sort_order: ffi.sort_order,
-                target_camera,
-                world_placement,
-                reference_resolution: [ffi.reference_resolution_x, ffi.reference_resolution_y],
-                screen_match_mode,
-                match_width_or_height: ffi.match_width_or_height,
-                pixels_per_unit: ffi.pixels_per_unit,
-                world_size: [ffi.world_size_x, ffi.world_size_y],
-                depth_test: ffi.depth_test != 0,
-                face_camera: ffi.face_camera != 0,
-                clock: None,
-            };
+            let canvas = acacia_ui_mount::UICanvas::default()
+                .with_document_id(document)
+                .with_mode(mode)
+                .with_scale_mode(scale_mode)
+                .with_target_window(target_window)
+                .with_sort_layer(ffi.sort_layer)
+                .with_sort_order(ffi.sort_order)
+                .with_target_camera(target_camera)
+                .with_world_placement(world_placement)
+                .with_reference_resolution([ffi.reference_resolution_x, ffi.reference_resolution_y])
+                .with_screen_match_mode(screen_match_mode)
+                .with_match_width_or_height(ffi.match_width_or_height)
+                .with_pixels_per_unit(ffi.pixels_per_unit)
+                .with_world_size([ffi.world_size_x, ffi.world_size_y])
+                .with_depth_test(ffi.depth_test != 0)
+                .with_face_camera(ffi.face_camera != 0)
+                .with_clock(None);
             world.insert(e, canvas);
             StatusCode::Ok
         }) {
@@ -272,7 +273,7 @@ pub unsafe extern "C" fn acacia_ui_canvas_get_clock(
         let e = acacia_core::Entity::from(entity);
         read_component_or_report::<acacia_ui_mount::UICanvas, _>(e, "entity has no UICanvas", |canvas| {
             // SAFETY: Caller guarantees `out_ptr` points to `out_cap` writable bytes.
-            unsafe { acacia_scripting_core::ffi::clock::write_clock_name(canvas.clock, out_ptr, out_cap, out_len) }
+            unsafe { acacia_scripting_core::ffi::clock::write_clock_name(canvas.clock(), out_ptr, out_cap, out_len) }
         })
         .unwrap_or_else(|status| status)
     })
@@ -307,7 +308,7 @@ pub unsafe extern "C" fn acacia_ui_canvas_set_clock(
             }
             match world.get_component_mut::<acacia_ui_mount::UICanvas>(e) {
                 Some(canvas) => {
-                    canvas.clock = clock;
+                    canvas.set_clock(clock);
                     StatusCode::Ok
                 }
                 None => {

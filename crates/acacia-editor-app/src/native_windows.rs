@@ -281,30 +281,26 @@ fn open_floating_window(world: &mut World, title: &str) -> WindowId {
 pub(crate) fn create_canvas_window(world: &mut World, title: &str) -> Option<(WindowId, Entity)> {
     let document = world.resource::<UIDocumentStore>().iter().find_map(|(entity, _)| {
         let canvas = world.get_component::<UICanvas>(*entity)?;
-        (canvas.target_window == PRIMARY_WINDOW_ID).then(|| canvas.document_id.clone())
+        (canvas.target_window() == PRIMARY_WINDOW_ID).then(|| canvas.document_id().clone())
     })?;
     let id = open_floating_window(world, title);
     let entity = world.spawn();
     world.add_component(
         entity,
-        UICanvas {
-            document_id: document,
-            mode: acacia_ui_mount::RenderMode::ScreenSpaceOverlay,
-            scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
-            target_window: id,
-            sort_layer: 1,
-            sort_order: 0,
-            target_camera: None,
-            world_placement: None,
-            reference_resolution: FLOATING_SIZE.map(|side| side as f32),
-            screen_match_mode: acacia_ui_mount::CanvasScreenMatchMode::MatchWidthOrHeight,
-            match_width_or_height: 0.5,
-            pixels_per_unit: 100.0,
-            world_size: [1.0, 1.0],
-            depth_test: false,
-            face_camera: false,
-            clock: None,
-        },
+        UICanvas::default()
+            .with_document_id(document)
+            .with_mode(acacia_ui_mount::RenderMode::ScreenSpaceOverlay)
+            .with_scale_mode(acacia_ui_mount::CanvasScaleMode::ConstantPixelSize)
+            .with_target_window(id)
+            .with_sort_layer(1)
+            .with_sort_order(0)
+            .with_reference_resolution(FLOATING_SIZE.map(|side| side as f32))
+            .with_screen_match_mode(acacia_ui_mount::CanvasScreenMatchMode::MatchWidthOrHeight)
+            .with_match_width_or_height(0.5)
+            .with_pixels_per_unit(100.0)
+            .with_world_size([1.0, 1.0])
+            .with_depth_test(false)
+            .with_face_camera(false),
     );
     let mut fields = PendingScriptFields::default();
     fields.insert_authored_fields_with_enabled(

@@ -181,24 +181,22 @@ fn tilemap_sprite_world_canvas_and_text_renderer_interleave_by_project_sort_laye
     let ui_entity = app.world.spawn();
     app.world.add_component(
         ui_entity,
-        UICanvas {
-            document_id: doc_handle,
-            mode: RenderMode::WorldSpace,
-            scale_mode: CanvasScaleMode::ConstantPixelSize,
-            target_window: PRIMARY_WINDOW_ID,
-            sort_layer: mid,
-            sort_order: 0,
-            target_camera: None,
-            world_placement: Some(ui_placement),
-            reference_resolution: [32.0, 32.0],
-            screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
-            match_width_or_height: 0.5,
-            pixels_per_unit: 1.0,
-            world_size: [32.0, 32.0],
-            depth_test: false,
-            face_camera: false,
-            clock: Some(ClockId::GAME),
-        },
+        UICanvas::default()
+            .with_document_id(doc_handle)
+            .with_mode(RenderMode::WorldSpace)
+            .with_scale_mode(CanvasScaleMode::ConstantPixelSize)
+            .with_target_window(PRIMARY_WINDOW_ID)
+            .with_sort_layer(mid)
+            .with_sort_order(0)
+            .with_world_placement(Some(ui_placement))
+            .with_reference_resolution([32.0, 32.0])
+            .with_screen_match_mode(CanvasScreenMatchMode::MatchWidthOrHeight)
+            .with_match_width_or_height(0.5)
+            .with_pixels_per_unit(1.0)
+            .with_world_size([32.0, 32.0])
+            .with_depth_test(false)
+            .with_face_camera(false)
+            .with_clock(Some(ClockId::GAME)),
     );
 
     // 5. World-space TextRenderer at ("Overlay", -5): white "HH" over the yellow sprite.

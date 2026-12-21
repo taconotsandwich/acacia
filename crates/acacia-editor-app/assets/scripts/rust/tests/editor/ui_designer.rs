@@ -23,11 +23,11 @@ fn mounted_designer_canvas(app: &App, host: acacia_core::Entity) -> acacia_core:
         .world
         .get_component::<UICanvasMount>(canvas)
         .expect("designer canvas should carry UICanvasMount");
-    assert_eq!(mount.host, host);
+    assert_eq!(mount.host(), host);
     let store = app.world.resource::<UIDocumentStore>();
     let host_doc = store.get(host).unwrap();
     assert_eq!(
-        mount.element,
+        mount.element(),
         host_doc.element_handle(&app.world, "ui-designer-canvas").unwrap()
     );
     canvas

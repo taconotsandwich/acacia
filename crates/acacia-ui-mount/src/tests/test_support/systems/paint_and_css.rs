@@ -9,7 +9,7 @@ pub fn external_stylesheets_mount_in_authored_order_when_second_loads_first() {
     let second_handle =
         server.load_from_bytes::<CascadingStyleSheets>(second_id, b".x { color: blue; }");
     let first_sheet = acacia_ui_style::parse_stylesheet(".x { color: red; }").unwrap();
-    let second_sheet = second_handle.get().unwrap().stylesheet.clone();
+    let second_sheet = acacia_ui_core::engine::stylesheet(&second_handle.get().unwrap()).clone();
 
     let mut world = World::new();
     world.insert_resource(UIDocumentStore::new());
@@ -35,9 +35,10 @@ pub fn external_stylesheets_mount_in_authored_order_when_second_loads_first() {
         "the later sheet may render progressively while the first is loading"
     );
 
-    assert!(acacia_loader::engine::handle_set_loaded(&first_handle, CascadingStyleSheets {
-        stylesheet: first_sheet.clone(),
-    }));
+    assert!(acacia_loader::engine::handle_set_loaded(
+        &first_handle,
+        acacia_ui_core::engine::cascading_style_sheets(first_sheet.clone()),
+    ));
     ui_css_restyle_system(&mut world);
 
     let store = world.resource::<UIDocumentStore>();

@@ -33,24 +33,20 @@ use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 use glam::Vec4;
 
 fn overlay_canvas(document: acacia_loader::Handle<NodeAsset>) -> UICanvas {
-    UICanvas {
-        document_id: document,
-        mode: RenderMode::ScreenSpaceOverlay,
-        scale_mode: CanvasScaleMode::ConstantPixelSize,
-        target_window: PRIMARY_WINDOW_ID,
-        sort_layer: 1,
-        sort_order: 0,
-        target_camera: None,
-        world_placement: None,
-        reference_resolution: [SIZE as f32, SIZE as f32],
-        screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
-        match_width_or_height: 0.5,
-        pixels_per_unit: 1.0,
-        world_size: [1.0, 1.0],
-        depth_test: false,
-        face_camera: false,
-        clock: None,
-    }
+    UICanvas::default()
+        .with_document_id(document)
+        .with_mode(RenderMode::ScreenSpaceOverlay)
+        .with_scale_mode(CanvasScaleMode::ConstantPixelSize)
+        .with_target_window(PRIMARY_WINDOW_ID)
+        .with_sort_layer(1)
+        .with_sort_order(0)
+        .with_reference_resolution([SIZE as f32, SIZE as f32])
+        .with_screen_match_mode(CanvasScreenMatchMode::MatchWidthOrHeight)
+        .with_match_width_or_height(0.5)
+        .with_pixels_per_unit(1.0)
+        .with_world_size([1.0, 1.0])
+        .with_depth_test(false)
+        .with_face_camera(false)
 }
 
 const VFX_MARKUP: &str = r#"<!doctype html>

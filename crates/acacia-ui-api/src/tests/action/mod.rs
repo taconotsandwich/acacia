@@ -8,7 +8,7 @@ use crate::action::{
     UIActionPayloadKind, UIActionPopup, UIActionScroll, UIActionWheel, UIDispatchPhase, UIEventId, UIEventKey,
     UIEventPhase, UIEventSet, dom_event_name, dom_event_pairs, is_dom_event_name,
 };
-use crate::engine::event_from_action;
+use crate::engine::{UIActionEventInit, event_from_action};
 use crate::ids::{UIActionId, UIPointerId, UIPropertyId};
 use crate::input::{
     UIActionModifiers, UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerType, UIWheelDeltaMode,
@@ -33,21 +33,21 @@ fn facts(delta_x: f32, delta_y: f32) -> UIPointerFacts {
 
 fn build_event(key: UIEventKey, payload: &UIActionPayloadData) -> Option<crate::UIEvent> {
     let target = Entity::new(3, 1);
-    event_from_action(
-        Entity::new(1, 1),
-        7,
-        9,
-        1,
+    event_from_action(UIActionEventInit {
+        canvas: Entity::new(1, 1),
+        frame: 7,
+        sequence: 9,
+        window: 1,
         target,
-        target,
-        UIDispatchPhase::Target,
+        current_target: target,
+        dispatch_phase: UIDispatchPhase::Target,
         key,
-        UIActionModifiers::SHIFT,
-        String::new(),
-        None,
-        None,
+        modifiers: UIActionModifiers::SHIFT,
+        authored_id: String::new(),
+        collection_view: None,
+        collection_key: None,
         payload,
-    )
+    })
 }
 
 #[test]

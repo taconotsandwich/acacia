@@ -13,7 +13,7 @@ use acacia_events::{
     EngineEventEntry, EngineEventQueue, EventBlock, EventDraft, EventId, EventPhase, FfiEngineEvent, entity_to_u64,
     u64_to_entity,
 };
-use acacia_ui_api::engine::event_from_action;
+use acacia_ui_api::engine::{UIActionEventInit, event_from_action};
 use acacia_ui_api::event_codec::{decode_ui_event, encode_ui_event};
 use acacia_ui_api::{
     UIActionCommand, UIActionDrag, UIActionModifiers, UIActionPayload, UIActionPayloadData, UIActionPopup,
@@ -537,21 +537,21 @@ pub(super) fn ui_event_for_delivery(
         Some((view, key)) => (Some(*view), Some(to_api_collection_key(key))),
         None => (None, None),
     };
-    event_from_action(
-        action.canvas,
+    event_from_action(UIActionEventInit {
+        canvas: action.canvas,
         frame,
         sequence,
-        action.window,
-        action.origin,
+        window: action.window,
+        target: action.origin,
         current_target,
         dispatch_phase,
-        action.key,
-        action.modifiers,
-        target_source.authored_id.clone(),
+        key: action.key,
+        modifiers: action.modifiers,
+        authored_id: target_source.authored_id.clone(),
         collection_view,
         collection_key,
-        action.payload.data(),
-    )
+        payload: action.payload.data(),
+    })
 }
 
 fn deliver_borrowed_to_queue(
@@ -567,21 +567,21 @@ fn deliver_borrowed_to_queue(
         Some((view, key)) => (Some(view), Some(to_api_collection_key(key))),
         None => (None, None),
     };
-    let Some(ui_event) = event_from_action(
-        action.canvas,
-        queue.frame(),
-        queue.next_cursor(),
-        action.window,
-        action.origin,
-        source.node,
+    let Some(ui_event) = event_from_action(UIActionEventInit {
+        canvas: action.canvas,
+        frame: queue.frame(),
+        sequence: queue.next_cursor(),
+        window: action.window,
+        target: action.origin,
+        current_target: source.node,
         dispatch_phase,
-        action.key,
-        action.modifiers,
-        source.authored_id.to_owned(),
+        key: action.key,
+        modifiers: action.modifiers,
+        authored_id: source.authored_id.to_owned(),
         collection_view,
         collection_key,
-        action.payload.data(),
-    ) else {
+        payload: action.payload.data(),
+    }) else {
         return false;
     };
     let Ok(encoded) = encode_ui_event(&ui_event) else {

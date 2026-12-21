@@ -54,7 +54,7 @@ fn canvas_mount_set_get_round_trips_and_unmounts_with_host_zero() {
                 world
                     .get_component::<acacia_ui_mount::UICanvasMount>(child)
                     .map(|mount| *mount),
-                Some(acacia_ui_mount::UICanvasMount { host, element: elem })
+                Some(acacia_ui_mount::UICanvasMount::new(host, elem))
             );
         });
         assert_eq!(mount_of(child), (StatusCode::Ok, (host_bits, elem_bits)));

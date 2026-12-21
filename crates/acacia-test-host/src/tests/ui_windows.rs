@@ -373,10 +373,7 @@ fn mounted_page_in(chrome: &str) -> (World, BTreeMap<String, NodeRef>) {
     UIDocumentStore::with_instance_mut(&mut world, entity, |world, page| {
         page.sort_order = 10;
         page.mount = Some(acacia_ui_mount::systems::mount::CanvasMount::new(
-            acacia_ui_mount::UICanvasMount {
-                host: chrome,
-                element: content,
-            },
+            acacia_ui_mount::UICanvasMount::new(chrome, content),
         ));
         acacia_ui_mount::systems::canvas_sync::mark_canvas_layout_dirty(world, page);
     })

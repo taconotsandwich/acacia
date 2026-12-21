@@ -179,21 +179,21 @@ fn pointer((event, phase): (UIEventId, UIEventPhase), at: [f32; 2]) -> UIEvent {
         pressure: 1.0,
         click_count: 1,
     };
-    acacia_editor_rs::ui::engine::event_from_action(
-        entity,
-        1,
-        1,
-        1,
-        entity,
-        entity,
-        UIDispatchPhase::Target,
-        event.at(phase),
-        UIActionModifiers::EMPTY,
-        String::new(),
-        None,
-        None,
-        &UIActionPayloadData::Pointer(facts),
-    )
+    acacia_editor_rs::ui::engine::event_from_action(acacia_editor_rs::ui::engine::UIActionEventInit {
+        canvas: entity,
+        frame: 1,
+        sequence: 1,
+        window: 1,
+        target: entity,
+        current_target: entity,
+        dispatch_phase: UIDispatchPhase::Target,
+        key: event.at(phase),
+        modifiers: UIActionModifiers::EMPTY,
+        authored_id: String::new(),
+        collection_view: None,
+        collection_key: None,
+        payload: &UIActionPayloadData::Pointer(facts),
+    })
     .unwrap()
 }
 

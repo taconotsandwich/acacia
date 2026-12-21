@@ -5,7 +5,9 @@ use crate::action::{
     UIActionCommand, UIActionDrag, UIActionPayloadData, UIActionPopup, UIActionScroll, UIActionWheel, UIDispatchPhase,
     UIEventId, UIEventKey, UIEventPhase,
 };
-use crate::engine::{event_from_action, event_propagation_outcome, event_sequence, event_with_dispatch_state};
+use crate::engine::{
+    UIActionEventInit, event_from_action, event_propagation_outcome, event_sequence, event_with_dispatch_state,
+};
 use crate::event_codec::{decode_ui_event, encode_ui_event};
 use crate::ids::{UIActionId, UIPointerId, UIPropertyId};
 use crate::input::{
@@ -42,21 +44,21 @@ fn pointer_keyboard_focus_input_wheel_drag_toggle_command_and_scroll_round_trip_
             Some((v, k)) => (Some(v), Some(k)),
             None => (None, None),
         };
-        let event = event_from_action(
+        let event = event_from_action(UIActionEventInit {
             canvas,
-            10,
-            20,
-            3,
+            frame: 10,
+            sequence: 20,
+            window: 3,
             target,
-            target,
-            UIDispatchPhase::Target,
+            current_target: target,
+            dispatch_phase: UIDispatchPhase::Target,
             key,
             modifiers,
-            authored.to_owned(),
-            view,
-            col_key,
-            &payload,
-        )
+            authored_id: authored.to_owned(),
+            collection_view: view,
+            collection_key: col_key,
+            payload: &payload,
+        })
         .unwrap();
         let encoded = encode_ui_event(&event).unwrap();
         let decoded = decode_ui_event(&encoded, None, None, None).unwrap();
@@ -193,21 +195,21 @@ fn pointer_keyboard_focus_input_wheel_drag_toggle_command_and_scroll_round_trip_
 fn dispatch_methods_honor_cancelable_passive_and_propagation_flags() {
     let canvas = Entity::new(1, 1);
     let target = Entity::new(1, 1);
-    let click = event_from_action(
+    let click = event_from_action(UIActionEventInit {
         canvas,
-        1,
-        2,
-        3,
+        frame: 1,
+        sequence: 2,
+        window: 3,
         target,
-        target,
-        UIDispatchPhase::Target,
-        UIEventId::Click.at(UIEventPhase::End),
-        UIActionModifiers::EMPTY,
-        String::new(),
-        None,
-        None,
-        &UIActionPayloadData::Pointer(facts()),
-    )
+        current_target: target,
+        dispatch_phase: UIDispatchPhase::Target,
+        key: UIEventId::Click.at(UIEventPhase::End),
+        modifiers: UIActionModifiers::EMPTY,
+        authored_id: String::new(),
+        collection_view: None,
+        collection_key: None,
+        payload: &UIActionPayloadData::Pointer(facts()),
+    })
     .unwrap();
 
     let mut passive = event_with_dispatch_state(click.clone(), true, PropagationOutcome::default());
@@ -223,4 +225,27 @@ fn dispatch_methods_honor_cancelable_passive_and_propagation_flags() {
     assert!(!event_propagation_outcome(&active).immediate_propagation_stopped);
     active.stop_immediate_propagation();
     assert!(event_propagation_outcome(&active).immediate_propagation_stopped);
+
+    let mut synthetic = crate::UIEvent::new("custom", true, true);
+    let current = Entity::new(2, 1);
+    crate::engine::prepare_synthetic_event(
+        &mut synthetic,
+        crate::engine::UISyntheticEventInit {
+            canvas,
+            target,
+            current_target: current,
+            window: 7,
+            authored_id: "btn".to_owned(),
+            dispatch_phase: UIDispatchPhase::Bubble,
+            passive: false,
+            outcome: PropagationOutcome::default(),
+        },
+    );
+    assert_eq!(crate::engine::event_canvas(&synthetic), canvas);
+    assert_eq!(synthetic.target(), target);
+    assert_eq!(synthetic.current_target(), current);
+    assert_eq!(synthetic.window(), 7);
+    assert_eq!(synthetic.authored_id(), "btn");
+    assert_eq!(synthetic.dispatch_phase(), UIDispatchPhase::Bubble);
+    assert!(!synthetic.is_trusted());
 }

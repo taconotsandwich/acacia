@@ -461,10 +461,10 @@ fn settings_gui(rust: bool) {
         let shell = store.get(entity).unwrap();
         assert_eq!(
             app.world.get_component::<UICanvasMount>(canvas).as_deref(),
-            Some(&UICanvasMount {
-                host: entity,
-                element: shell.element_handle(&app.world, "settings-page-content").unwrap(),
-            }),
+            Some(&UICanvasMount::new(
+                entity,
+                shell.element_handle(&app.world, "settings-page-content").unwrap(),
+            )),
             "the page's document is mounted in the page area"
         );
     }

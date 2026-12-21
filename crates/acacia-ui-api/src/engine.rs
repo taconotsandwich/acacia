@@ -26,38 +26,27 @@ pub const fn ui_listener_id(value: u64) -> UIListenerId {
     UIListenerId::new(value)
 }
 
+/// Arguments for constructing a trusted DOM [`UIEvent`] from an internal UI action event.
+#[derive(Clone, Debug)]
+pub struct UIActionEventInit<'a> {
+    pub canvas: Entity,
+    pub frame: u64,
+    pub sequence: u64,
+    pub window: u64,
+    pub target: Entity,
+    pub current_target: Entity,
+    pub dispatch_phase: UIDispatchPhase,
+    pub key: UIEventKey,
+    pub modifiers: UIActionModifiers,
+    pub authored_id: String,
+    pub collection_view: Option<Entity>,
+    pub collection_key: Option<UICollectionKey>,
+    pub payload: &'a UIActionPayloadData,
+}
+
 /// Construct a trusted DOM [`UIEvent`] from an internal UI action event.
-#[allow(clippy::too_many_arguments)]
-pub fn event_from_action(
-    canvas: Entity,
-    frame: u64,
-    sequence: u64,
-    window: u64,
-    target: Entity,
-    current_target: Entity,
-    dispatch_phase: UIDispatchPhase,
-    key: UIEventKey,
-    modifiers: UIActionModifiers,
-    authored_id: String,
-    collection_view: Option<Entity>,
-    collection_key: Option<UICollectionKey>,
-    payload: &UIActionPayloadData,
-) -> Option<UIEvent> {
-    UIEvent::from_action(
-        canvas,
-        frame,
-        sequence,
-        window,
-        target,
-        current_target,
-        dispatch_phase,
-        key,
-        modifiers,
-        authored_id,
-        collection_view,
-        collection_key,
-        payload,
-    )
+pub fn event_from_action(init: UIActionEventInit<'_>) -> Option<UIEvent> {
+    UIEvent::from_action(init)
 }
 
 /// Canvas entity that produced `event`.
@@ -107,27 +96,20 @@ pub fn write_event_dispatch_outcome(event: &UIEvent, outcome: &mut UIDispatchOut
     outcome.immediate_propagation_stopped |= event.outcome.immediate_propagation_stopped;
 }
 
+/// Arguments for preparing a synthetic [`UIEvent`] for one listener delivery during DOM dispatch.
+#[derive(Clone, Debug)]
+pub struct UISyntheticEventInit {
+    pub canvas: Entity,
+    pub target: Entity,
+    pub current_target: Entity,
+    pub window: u64,
+    pub authored_id: String,
+    pub dispatch_phase: UIDispatchPhase,
+    pub passive: bool,
+    pub outcome: PropagationOutcome,
+}
+
 /// Prepare a synthetic [`UIEvent`] for one listener delivery during DOM dispatch.
-#[allow(clippy::too_many_arguments)]
-pub fn prepare_synthetic_event(
-    event: &mut UIEvent,
-    canvas: Entity,
-    target: Entity,
-    current_target: Entity,
-    window: u64,
-    authored_id: String,
-    dispatch_phase: UIDispatchPhase,
-    passive: bool,
-    outcome: PropagationOutcome,
-) {
-    event.prepare_synthetic(
-        canvas,
-        target,
-        current_target,
-        window,
-        authored_id,
-        dispatch_phase,
-        passive,
-        outcome,
-    );
+pub fn prepare_synthetic_event(event: &mut UIEvent, init: UISyntheticEventInit) {
+    event.prepare_synthetic(init);
 }

@@ -46,8 +46,8 @@ fn a_canvas_size_needs_two_finite_values_greater_than_zero() {
         let decoded = {
             let canvas = app.world.get_component::<UICanvas>(entity).unwrap();
             match field {
-                "ReferenceResolution" => canvas.reference_resolution,
-                _ => canvas.world_size,
+                "ReferenceResolution" => canvas.reference_resolution(),
+                _ => canvas.world_size(),
             }
         };
         assert_eq!(decoded, [0.25, 0.5], "{field}");
@@ -76,7 +76,7 @@ fn match_width_or_height_is_a_finite_weight_from_zero_to_one() {
     for weight in [0.0, 1.0] {
         let entity = decode(&mut app, &registry, &[("MatchWidthOrHeight", Value::Float(weight))]).unwrap();
         let canvas = app.world.get_component::<UICanvas>(entity).unwrap();
-        assert_eq!(f64::from(canvas.match_width_or_height), weight);
+        assert_eq!(f64::from(canvas.match_width_or_height()), weight);
     }
     for weight in [-0.1, 1.1, f64::NAN, f64::INFINITY] {
         let error = refusal(&mut app, &registry, &[("MatchWidthOrHeight", Value::Float(weight))]);
@@ -92,7 +92,7 @@ fn pixels_per_unit_is_finite_and_greater_than_zero() {
     let (mut app, registry) = canvas_app();
     let entity = decode(&mut app, &registry, &[("PixelsPerUnit", Value::Float(0.5))]).unwrap();
     assert_eq!(
-        app.world.get_component::<UICanvas>(entity).unwrap().pixels_per_unit,
+        app.world.get_component::<UICanvas>(entity).unwrap().pixels_per_unit(),
         0.5
     );
     for ppu in [0.0, -1.0, f64::NAN, f64::INFINITY] {
@@ -115,7 +115,7 @@ fn a_target_window_must_be_a_window_the_world_has() {
     app.add_resource(windows);
     let entity = decode(&mut app, &registry, &[("TargetWindow", Value::Integer(7))]).unwrap();
     assert_eq!(
-        app.world.get_component::<UICanvas>(entity).unwrap().target_window,
+        app.world.get_component::<UICanvas>(entity).unwrap().target_window(),
         WindowId(7)
     );
     let error = refusal(&mut app, &registry, &[("TargetWindow", Value::Integer(8))]);
@@ -183,9 +183,9 @@ fn an_entity_reference_must_resolve_to_a_node_and_blank_means_none() {
     )
     .unwrap();
     let canvas = app.world.get_component::<UICanvas>(entity).unwrap();
-    assert_eq!(canvas.mode, RenderMode::ScreenSpaceOverlay);
-    assert_eq!(canvas.target_camera, None);
-    assert_eq!(canvas.world_placement, None);
+    assert_eq!(canvas.mode(), RenderMode::ScreenSpaceOverlay);
+    assert_eq!(canvas.target_camera(), None);
+    assert_eq!(canvas.world_placement(), None);
 }
 
 #[test]
@@ -208,9 +208,9 @@ fn a_canvas_document_is_the_asset_server_handle_for_its_id() {
     .unwrap();
     {
         let canvas = app.world.get_component::<UICanvas>(entity).unwrap();
-        assert_eq!(canvas.document_id.id(), document);
+        assert_eq!(canvas.document_id().id(), document);
         assert!(
-            canvas.document_id.get().is_some(),
+            canvas.document_id().get().is_some(),
             "the canvas holds the loaded document"
         );
     }
@@ -219,13 +219,13 @@ fn a_canvas_document_is_the_asset_server_handle_for_its_id() {
     let entity = decode(&mut app, &registry, &[("Document", Value::String(unknown.to_string()))]).unwrap();
     {
         let canvas = app.world.get_component::<UICanvas>(entity).unwrap();
-        assert_eq!(canvas.document_id.id(), unknown);
-        assert!(canvas.document_id.get().is_none());
+        assert_eq!(canvas.document_id().id(), unknown);
+        assert!(canvas.document_id().get().is_none());
     }
 
     let entity = decode(&mut app, &registry, &[("Document", Value::String(String::new()))]).unwrap();
     assert_eq!(
-        app.world.get_component::<UICanvas>(entity).unwrap().document_id.id(),
+        app.world.get_component::<UICanvas>(entity).unwrap().document_id().id(),
         AssetId::NIL
     );
 }
