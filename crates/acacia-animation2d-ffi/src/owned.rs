@@ -1,4 +1,4 @@
-use acacia_animation2d::{Animator2D, SpritePlayOptions, SpriteReplacement};
+use acacia_animation2d::{Animator2D, SpritePlayOptions, engine};
 use acacia_core::__private::playback::{handle_from_raw, handle_value};
 use acacia_core::playback::{PlaybackHandle, PlaybackOwner};
 use acacia_core::{AssetId, Entity};
@@ -29,7 +29,7 @@ fn issue_playback(world: &World, entity: Entity) -> Result<PlaybackHandle, Statu
         set_last_error("entity has no Animator2D");
         return Err(StatusCode::ComponentNotFound);
     };
-    Ok(animator.issue_playback())
+    Ok(engine::animator_issue_playback(&animator))
 }
 
 pub(crate) fn write_play_owned(
@@ -41,7 +41,7 @@ pub(crate) fn write_play_owned(
 ) {
     let clip = clip_handle(world, animation);
     if let Some(animator) = world.get_component_mut::<Animator2D>(entity) {
-        animator.play_owned_as(handle, clip, options);
+        engine::animator_play_owned_as(animator, handle, clip, options);
     }
 }
 
@@ -70,7 +70,7 @@ pub extern "C" fn acacia_animator2d_play_owned(
         if !speed.is_finite() {
             return invalid_argument("sprite animation speed must be finite");
         }
-        let Some(replacement) = SpriteReplacement::from_raw(replacement) else {
+        let Some(replacement) = engine::sprite_replacement_from_raw(replacement) else {
             return invalid_argument("unknown sprite replacement policy");
         };
         let animation = match required(asset_id_ptr) {

@@ -20,6 +20,7 @@
 #[cfg(feature = "render")]
 pub mod animator;
 pub mod clip;
+pub mod engine;
 #[cfg(feature = "render")]
 pub mod inspection;
 #[cfg(feature = "render")]

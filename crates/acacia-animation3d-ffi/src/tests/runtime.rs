@@ -14,8 +14,8 @@ impl Drop for Context {
 fn evaluated_diagnostics_copy_only_with_sufficient_capacity() {
     crate::register();
     use acacia_animation3d::components::{PoseOutput, SkeletonRef};
-    use acacia_animation3d::graph::node::{AnimationGraph, GraphNode};
-    use acacia_animation3d::{AnimationRuntimePlugin, BoneTransform, ParameterLayout, Skeleton, SkinningData};
+    use acacia_animation3d::graph::node::GraphNode;
+    use acacia_animation3d::{AnimationRuntimePlugin, BoneTransform, ParameterLayout, SkinningData, engine};
     use acacia_app::{App, MinimalPlugins};
     use acacia_core::AssetId;
     use acacia_loader::Handle;
@@ -25,7 +25,7 @@ fn evaluated_diagnostics_copy_only_with_sufficient_capacity() {
     app.add_plugin(AnimationRuntimePlugin);
     let skeleton = Handle::new(AssetId::new());
     skeleton.set_loading();
-    assert!(skeleton.set_loaded(Skeleton::new(
+    assert!(skeleton.set_loaded(engine::skeleton_new(
         vec!["root".into()],
         vec![-1],
         vec![BoneTransform::IDENTITY],
@@ -33,19 +33,19 @@ fn evaluated_diagnostics_copy_only_with_sufficient_capacity() {
     )));
     let graph = Handle::new(AssetId::new());
     graph.set_loading();
-    assert!(graph.set_loaded(AnimationGraph {
-        skeleton_id: skeleton.id(),
-        nodes: vec![GraphNode::RestPose { out: 0 }, GraphNode::Output { input: 0 }],
-        parameter_layout: ParameterLayout::default(),
-        clip_references: vec![],
-        max_concurrent_poses: 1,
-        state_size: 0,
-        state_metadata: vec![],
-    }));
+    assert!(graph.set_loaded(engine::graph_new(
+        skeleton.id(),
+        vec![GraphNode::RestPose { out: 0 }, GraphNode::Output { input: 0 }],
+        ParameterLayout::default(),
+        vec![],
+        1,
+        0,
+        vec![],
+    )));
     let graph_id = graph.id();
     let entity = app.world.spawn();
     app.world.insert(entity, SkeletonRef { skeleton });
-    app.world.insert(entity, Animator3D::from_graph_handle(graph));
+    app.world.insert(entity, engine::animator_from_graph_handle(graph));
     app.world.insert(entity, PoseOutput::new(1));
     app.world.insert(entity, SkinningData { matrices: vec![] });
     app.world.insert(entity, AnimatorDebug3D::default());
@@ -189,7 +189,7 @@ fn diagnostics_are_opt_in_and_validate_the_animator_lifetime() {
     let entity = world.spawn();
     world.insert(
         entity,
-        Animator3D::new(
+        acacia_animation3d::engine::animator_new(
             acacia_core::AssetId::NIL,
             0,
             &acacia_animation3d::ParameterLayout::default(),

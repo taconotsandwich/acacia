@@ -46,16 +46,13 @@ pub struct MorphTarget {
 /// Collection of morph targets with a shared delta buffer.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MorphTargetData {
-    #[doc(hidden)]
-    pub vertex_count: u32,
-    #[doc(hidden)]
-    pub targets: Vec<MorphTarget>,
+    pub(crate) vertex_count: u32,
+    pub(crate) targets: Vec<MorphTarget>,
 }
 
 impl MorphTargetData {
     /// The binding signature for this asset's target names.
-    #[doc(hidden)]
-    pub fn binding_signature(&self) -> u64 {
+    pub(crate) fn binding_signature(&self) -> u64 {
         let names: Vec<&str> = self.targets.iter().map(|target| target.name.as_str()).collect();
         morph_binding_signature(&names)
     }

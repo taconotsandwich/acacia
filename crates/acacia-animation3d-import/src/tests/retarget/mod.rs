@@ -24,7 +24,7 @@ fn execute_import(request: &ImportExecuteRequest) -> Result<ImportResult, AssetR
 }
 
 fn skeleton(length: f32) -> Skeleton {
-    Skeleton::new(
+    acacia_animation3d::engine::skeleton_new(
         vec!["root".into(), "joint".into()],
         vec![-1, 0],
         vec![
@@ -41,7 +41,7 @@ fn skeleton(length: f32) -> Skeleton {
 /// A single chain of `names` with unit segments up +Y.
 fn chain_skeleton(names: &[&str]) -> Skeleton {
     let count = names.len();
-    Skeleton::new(
+    acacia_animation3d::engine::skeleton_new(
         names.iter().map(|name| name.to_string()).collect(),
         (-1..count as i16 - 1).collect(),
         vec![
@@ -179,8 +179,8 @@ fn authored_retarget_map_import_compiles_against_pinned_skeleton_objects() {
     assert_eq!(output.type_name, RETARGET_MAP_TYPE_NAME);
     assert_eq!(output.dependencies.len(), 2);
     let map: RetargetMap = acacia_animation3d::asset_codec::decode(&fs::read(&output.output_path).unwrap()).unwrap();
-    map.validate_skeletons(&skeleton(1.0), &skeleton(2.0)).unwrap();
-    assert_eq!(map.bindings().len(), 2);
+    acacia_animation3d::engine::retarget_map_validate_skeletons(&map, &skeleton(1.0), &skeleton(2.0)).unwrap();
+    assert_eq!(acacia_animation3d::engine::retarget_map_bindings(&map).len(), 2);
 }
 
 #[test]
@@ -232,13 +232,13 @@ fn authored_chains_round_trip_through_toml_and_blend_after_import() {
     fixture.request.validate_result(&result).unwrap();
     let map: RetargetMap =
         acacia_animation3d::asset_codec::decode(&fs::read(&result.outputs[0].output_path).unwrap()).unwrap();
-    assert_eq!(map.bindings().len(), 4);
+    assert_eq!(acacia_animation3d::engine::retarget_map_bindings(&map).len(), 4);
     // Source rest parameters are 0, 1/2, 1 and target ones 0, 1/3, 2/3, 1,
     // so the spine takes 2/3 of the source spine and the chest the rest.
     let mut pose = PoseBuffer::from_rest_pose(&source);
     pose.transforms[1].rotation = glam::Quat::from_rotation_z(0.6);
     let mut output = PoseBuffer::new(0);
-    map.bind(&source, &target)
+    acacia_animation3d::engine::retarget_map_bind(&map, &source, &target)
         .unwrap()
         .apply(&pose, &mut output, &mut RetargetScratch::default())
         .unwrap();
@@ -256,7 +256,7 @@ fn model_position(skeleton: &Skeleton, pose: &PoseBuffer, mut bone: usize) -> gl
     let mut position = glam::Vec3::ZERO;
     loop {
         position = pose.transforms[bone].to_mat4().transform_point3(position);
-        match usize::try_from(skeleton.parent_indices[bone]) {
+        match usize::try_from(acacia_animation3d::engine::skeleton_parent_indices(skeleton)[bone]) {
             Ok(parent) => bone = parent,
             Err(_) => return position,
         }
@@ -268,8 +268,8 @@ fn authored_chain_goals_round_trip_through_toml_and_reach_after_import() {
     let names = ["root", "hip", "knee", "foot"];
     let source = chain_skeleton(&names);
     let mut target = chain_skeleton(&names);
-    target.rest_pose[2].translation = glam::Vec3::Y * 0.6;
-    target.rest_pose[3].translation = glam::Vec3::Y * 1.4;
+    acacia_animation3d::engine::skeleton_rest_pose_mut(&mut target)[2].translation = glam::Vec3::Y * 0.6;
+    acacia_animation3d::engine::skeleton_rest_pose_mut(&mut target)[3].translation = glam::Vec3::Y * 1.4;
     let leg = RetargetChain {
         root: BonePath::new(["root", "hip"]),
         tip: BonePath::new(names),
@@ -320,7 +320,7 @@ fn authored_chain_goals_round_trip_through_toml_and_reach_after_import() {
     let goal = model_position(&source, &pose, 3);
     let foot = |map: &RetargetMap| {
         let mut output = PoseBuffer::new(0);
-        map.bind(&source, &target)
+        acacia_animation3d::engine::retarget_map_bind(map, &source, &target)
             .unwrap()
             .apply(&pose, &mut output, &mut RetargetScratch::default())
             .unwrap();

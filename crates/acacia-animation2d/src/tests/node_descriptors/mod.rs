@@ -122,7 +122,7 @@ fn absent_keys_decode_to_an_unbound_animator_at_full_speed() {
 
     assert_eq!(animator.animation().id(), AssetId::NIL);
     assert_eq!(animator.speed(), 1.0);
-    assert_eq!(animator.clock(), acacia_core::ClockId::GAME);
+    assert_eq!(animator.clock(), "game");
     assert_eq!(animator.time(), 0.0);
     assert!(!animator.is_playing());
 }
@@ -132,7 +132,7 @@ fn clock_round_trips_and_rejects_invalid_names() {
     let mut table = authored(&AssetId::new().to_string(), Value::Float(1.0));
     table.insert("Clock".into(), Value::String("cutscene".into()));
     let animator = decode(table).expect("valid custom clock decodes");
-    assert_eq!(animator.clock(), acacia_core::ClockId::new("cutscene").unwrap());
+    assert_eq!(animator.clock(), "cutscene");
 
     let mut invalid = Table::new();
     invalid.insert("Clock".into(), Value::String("".into()));

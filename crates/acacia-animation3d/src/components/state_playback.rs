@@ -17,14 +17,14 @@ impl Animator3D {
     /// Ask a playback channel to show `target`. A newer play on the same channel
     /// replaces this one if both are still queued. The returned handle answers
     /// queries whether or not the play is accepted.
-    pub fn play_state(&mut self, target: StateTarget, options: PlayStateOptions) -> PlaybackHandle {
+    pub(crate) fn play_state(&mut self, target: StateTarget, options: PlayStateOptions) -> PlaybackHandle {
         let handle = self.playbacks.issue();
         self.play_state_as(handle, target, options);
         handle
     }
 
     /// [`Self::play_state`] for a handle from [`Self::issue_playback`].
-    pub fn play_state_as(&mut self, handle: PlaybackHandle, target: StateTarget, options: PlayStateOptions) {
+    pub(crate) fn play_state_as(&mut self, handle: PlaybackHandle, target: StateTarget, options: PlayStateOptions) {
         if !self.playbacks.begin(handle, options.owner) {
             return;
         }
@@ -61,7 +61,7 @@ impl Animator3D {
     /// Ask `target` to follow `predecessor` on the update its clip ends. Rejected
     /// unless `predecessor` is the last playback queued, playing or waiting on
     /// `target`'s channel, and the channel has room for one more follow-on.
-    pub fn then_state(
+    pub(crate) fn then_state(
         &mut self,
         predecessor: PlaybackHandle,
         target: StateTarget,
@@ -74,7 +74,7 @@ impl Animator3D {
 
     /// [`Self::then_state`] for a handle from [`Self::issue_playback`]. A
     /// follow-on belongs to whoever owns the playback it follows.
-    pub fn then_state_as(
+    pub(crate) fn then_state_as(
         &mut self,
         handle: PlaybackHandle,
         predecessor: PlaybackHandle,
@@ -106,7 +106,7 @@ impl Animator3D {
     /// Move the shown state's clips of `target`'s channel to `normalized` of
     /// their duration, when the channel next evaluates. A later seek replaces
     /// this one; a seek naming a state not shown by then does nothing.
-    pub fn seek_state(&mut self, target: StateTarget, normalized: f32, events: AnimationSeekEvents) {
+    pub(crate) fn seek_state(&mut self, target: StateTarget, normalized: f32, events: AnimationSeekEvents) {
         if !normalized.is_finite() {
             return;
         }

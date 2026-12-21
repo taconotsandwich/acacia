@@ -28,7 +28,7 @@ fn document() -> RetargetMapDocument {
 }
 
 fn skeleton() -> Skeleton {
-    Skeleton::new(
+    acacia_animation3d::engine::skeleton_new(
         vec!["root".into()],
         vec![-1],
         vec![BoneTransform::IDENTITY],
@@ -152,19 +152,13 @@ fn root_motion_requires_an_explicit_mapped_pair_and_can_be_removed_again() {
         target: BonePath::new(["root"]),
     };
     let changed = original.edited(RetargetMapEdit::RootMotion(Some(pair))).unwrap();
-    assert!(
-        changed
-            .validate(&skeleton(), &skeleton())
-            .unwrap()
-            .transfers_root_motion()
-    );
+    assert!(acacia_animation3d::engine::retarget_map_transfers_root_motion(
+        &changed.validate(&skeleton(), &skeleton()).unwrap()
+    ));
     let changed = changed.edited(RetargetMapEdit::RootMotion(None)).unwrap();
-    assert!(
-        !changed
-            .validate(&skeleton(), &skeleton())
-            .unwrap()
-            .transfers_root_motion()
-    );
+    assert!(!acacia_animation3d::engine::retarget_map_transfers_root_motion(
+        &changed.validate(&skeleton(), &skeleton()).unwrap()
+    ));
 }
 
 #[test]

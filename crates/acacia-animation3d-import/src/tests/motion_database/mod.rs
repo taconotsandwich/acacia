@@ -36,7 +36,7 @@ fn execute_import(request: &ImportExecuteRequest) -> Result<ImportResult, AssetR
 }
 
 fn skeleton(leg: f32) -> Skeleton {
-    Skeleton::new(
+    acacia_animation3d::engine::skeleton_new(
         vec!["root".into(), "foot".into()],
         vec![-1, 0],
         vec![
@@ -59,14 +59,18 @@ fn curve<T>(from: T, to: T, duration: f32) -> Curve<T> {
 
 /// A clip moving its root bone from the origin to `end`.
 fn clip(skeleton: AssetId, duration: f32, end: Vec3, loop_mode: LoopMode) -> AnimationClip {
-    let mut clip = AnimationClip::new(skeleton, duration, 30.0);
-    clip.loop_mode = loop_mode;
-    clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
-        bone_index: 0,
-        translations: curve(Vec3::ZERO, end, duration),
-        rotations: curve(Quat::IDENTITY, Quat::IDENTITY, duration),
-        scales: curve(Vec3::ONE, Vec3::ONE, duration),
-    });
+    let mut clip = acacia_animation3d::engine::clip_new(skeleton, duration, 30.0);
+    *acacia_animation3d::engine::clip_loop_mode_mut(&mut clip) = loop_mode;
+    acacia_animation3d::engine::clip_tracks_mut(&mut clip)
+        .resident_mut()
+        .unwrap()
+        .bones
+        .push(BoneTrack {
+            bone_index: 0,
+            translations: curve(Vec3::ZERO, end, duration),
+            rotations: curve(Quat::IDENTITY, Quat::IDENTITY, duration),
+            scales: curve(Vec3::ONE, Vec3::ONE, duration),
+        });
     clip
 }
 
@@ -136,7 +140,7 @@ impl Fixture {
 
     fn walk_clip(&self) -> AnimationClip {
         let mut clip = clip(self.target, 1.0, Vec3::X, LoopMode::Loop);
-        clip.root_motion = Some(RootMotionTrack {
+        *acacia_animation3d::engine::clip_root_motion_mut(&mut clip) = Some(RootMotionTrack {
             translations: curve(Vec3::ZERO, Vec3::Z, 1.0),
             rotations: Curve::new(Vec::new(), CurveInterpolation::Linear),
         });
@@ -302,11 +306,11 @@ fn imported_database_equals_a_direct_build_of_the_same_assets() {
     ];
     let direct = build_database(fixture.target, &skeleton(1.0), &clips, &config(&["foot"])).unwrap();
     assert_eq!(imported, direct);
-    assert_eq!(imported.frame_count, 15);
+    assert_eq!(acacia_animation3d::engine::motion_database_frame_count(&imported), 15);
 
     // The run clip's frame at 0.3 s, retargeted onto the database skeleton.
     let frame = 13;
-    let query = direct.frame(frame).unwrap();
+    let query = acacia_animation3d::engine::motion_database_frame(&direct, frame).unwrap();
     let matched = query_database(
         &imported,
         query,
@@ -326,7 +330,11 @@ fn imported_database_equals_a_direct_build_of_the_same_assets() {
     .unwrap();
     assert_eq!(
         (matched.clip_index, matched.time, matched.cost),
-        (1, direct.clip_times[frame], 0.0)
+        (
+            1,
+            acacia_animation3d::engine::motion_database_clip_times(&direct)[frame],
+            0.0
+        )
     );
 }
 

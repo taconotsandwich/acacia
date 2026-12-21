@@ -59,18 +59,14 @@ pub struct BoneLodLevel {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Skeleton {
-    pub bone_names: Vec<String>,
+    pub(crate) bone_names: Vec<String>,
     /// Parent index per bone. -1 indicates a root bone.
-    #[doc(hidden)]
-    pub parent_indices: Vec<i16>,
-    #[doc(hidden)]
-    pub rest_pose: Vec<BoneTransform>,
-    #[doc(hidden)]
-    pub inverse_bind_matrices: Vec<Mat4>,
-    pub bone_count: u16,
+    pub(crate) parent_indices: Vec<i16>,
+    pub(crate) rest_pose: Vec<BoneTransform>,
+    pub(crate) inverse_bind_matrices: Vec<Mat4>,
+    pub(crate) bone_count: u16,
     /// Reduced levels, selected by Animator3D levels 1..=len. Level 0 is full detail.
-    #[doc(hidden)]
-    pub bone_lods: Vec<BoneLodLevel>,
+    pub(crate) bone_lods: Vec<BoneLodLevel>,
 }
 
 impl acacia_core::Resource for Skeleton {}
@@ -102,8 +98,7 @@ impl Skeleton {
     ///
     /// `bone_count` is derived from the length of `bone_names`.
     /// `bone_lods` is initialised empty.
-    #[doc(hidden)]
-    pub fn new(
+    pub(crate) fn new(
         bone_names: Vec<String>,
         parent_indices: Vec<i16>,
         rest_pose: Vec<BoneTransform>,
@@ -121,14 +116,13 @@ impl Skeleton {
     }
 
     /// Look up a bone index by name (linear search).
-    pub fn bone_index(&self, name: &str) -> Option<u16> {
+    pub(crate) fn bone_index(&self, name: &str) -> Option<u16> {
         self.bone_names.iter().position(|n| n == name).map(|i| i as u16)
     }
 
     /// Returns `true` if every non-root bone has a parent index strictly less
     /// than its own index, ensuring a valid topological ordering.
-    #[doc(hidden)]
-    pub fn validate_parent_ordering(&self) -> bool {
+    pub(crate) fn validate_parent_ordering(&self) -> bool {
         for (i, &parent) in self.parent_indices.iter().enumerate() {
             if parent < -1 || (parent >= 0 && parent as usize >= i) {
                 return false;

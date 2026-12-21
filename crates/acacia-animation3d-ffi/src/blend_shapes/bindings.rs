@@ -15,7 +15,7 @@ fn require_matching_binding(
     let Some(morphs) = resolve_morph_payload(world, entity) else {
         return Ok(());
     };
-    if morphs.binding_signature() == binding_signature {
+    if engine::morph_target_data_binding_signature(&morphs) == binding_signature {
         return Ok(());
     }
     set_last_error("morph binding signature mismatch; reimport the model to regenerate its bindings");

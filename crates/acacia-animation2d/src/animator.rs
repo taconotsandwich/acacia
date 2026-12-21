@@ -40,8 +40,7 @@ pub enum SpriteReplacement {
 }
 
 impl SpriteReplacement {
-    #[doc(hidden)]
-    pub const fn from_raw(raw: u8) -> Option<Self> {
+    pub(crate) const fn from_raw(raw: u8) -> Option<Self> {
         match raw {
             0 => Some(Self::Interrupt),
             1 => Some(Self::Reject),
@@ -120,7 +119,7 @@ pub struct Animator2D {
 
 impl Animator2D {
     /// New player bound to `animation`, paused at time 0, speed 1.0.
-    pub fn new(animation: Handle<SpriteAnimationClip>) -> Self {
+    pub(crate) fn new(animation: Handle<SpriteAnimationClip>) -> Self {
         Self {
             animation,
             time: 0.0,
@@ -136,20 +135,23 @@ impl Animator2D {
     /// Bind a new animation handle, reset `time` to 0, and start playback.
     /// Equivalent to construction + `resume()`. An owned playback it replaces
     /// reads `Interrupted`.
-    pub fn play(&mut self, animation: Handle<SpriteAnimationClip>) {
+    pub(crate) fn play(&mut self, animation: Handle<SpriteAnimationClip>) {
         self.replace_current();
         self.current = PlaybackHandle::INVALID;
         self.start(animation);
     }
 
     /// Reserve a playback's identity for a request that is applied later.
-    #[doc(hidden)]
-    pub fn issue_playback(&self) -> PlaybackHandle {
+    pub(crate) fn issue_playback(&self) -> PlaybackHandle {
         self.playbacks.issue()
     }
 
     /// Play `animation` from time 0 and return the handle its result is read by.
-    pub fn play_owned(&mut self, animation: Handle<SpriteAnimationClip>, options: SpritePlayOptions) -> PlaybackHandle {
+    pub(crate) fn play_owned(
+        &mut self,
+        animation: Handle<SpriteAnimationClip>,
+        options: SpritePlayOptions,
+    ) -> PlaybackHandle {
         let handle = self.issue_playback();
         self.play_owned_as(handle, animation, options);
         handle
@@ -158,7 +160,7 @@ impl Animator2D {
     /// [`Animator2D::play_owned`] under a handle from
     /// [`Animator2D::issue_playback`]. A handle this animator did not issue, or
     /// has already seen, changes nothing.
-    pub fn play_owned_as(
+    pub(crate) fn play_owned_as(
         &mut self,
         handle: PlaybackHandle,
         animation: Handle<SpriteAnimationClip>,
@@ -180,8 +182,7 @@ impl Animator2D {
     }
 
     /// Every playback this animator remembers.
-    #[doc(hidden)]
-    pub fn playbacks(&self) -> &PlaybackTable {
+    pub(crate) fn playbacks(&self) -> &PlaybackTable {
         &self.playbacks
     }
 
@@ -236,12 +237,14 @@ impl Animator2D {
     }
 
     /// Set playback speed. `1.0` = forward normal, `< 0` = reverse,
-    /// `0.0` = freeze on current frame.
+    /// `0.0` = freeze on current frame. Non-finite values are ignored.
     pub fn set_speed(&mut self, speed: f32) {
-        self.speed = speed;
+        if speed.is_finite() {
+            self.speed = speed;
+        }
     }
 
-    pub fn animation(&self) -> &Handle<SpriteAnimationClip> {
+    pub(crate) fn animation(&self) -> &Handle<SpriteAnimationClip> {
         &self.animation
     }
 
@@ -257,13 +260,23 @@ impl Animator2D {
         self.speed
     }
 
-    /// Clock domain driving this animator (`"game"` by default).
-    pub fn clock(&self) -> ClockId {
+    /// Clock domain name driving this animator (`"game"` by default).
+    pub fn clock(&self) -> &str {
+        self.clock.as_str()
+    }
+
+    /// Assign which clock domain advances this animator. Invalid clock names are ignored.
+    pub fn set_clock(&mut self, clock: &str) {
+        if let Ok(clock_id) = ClockId::new(clock) {
+            self.clock = clock_id;
+        }
+    }
+
+    pub(crate) fn clock_id(&self) -> ClockId {
         self.clock
     }
 
-    /// Assign which clock domain advances this animator.
-    pub fn set_clock(&mut self, clock: ClockId) {
+    pub(crate) fn set_clock_id(&mut self, clock: ClockId) {
         self.clock = clock;
     }
 
@@ -276,7 +289,7 @@ impl Animator2D {
 
     /// Handle of the currently-resolved sprite. `None` when the animation
     /// has not loaded or the clip has no frames.
-    pub fn current_sprite(&self) -> Option<Handle<Sprite>> {
+    pub(crate) fn current_sprite(&self) -> Option<Handle<Sprite>> {
         let anim = self.animation.get()?;
         if anim.frames.is_empty() {
             return None;
@@ -299,8 +312,7 @@ impl Animator2D {
 
     /// Advance by `dt` seconds of playback, as the tick system does each frame.
     /// A clip still loading holds; a failed or missing one loses the playback.
-    #[doc(hidden)]
-    pub fn tick(&mut self, dt: f32) {
+    pub(crate) fn tick(&mut self, dt: f32) {
         let _ = self.tick_step(dt);
     }
 
@@ -379,7 +391,7 @@ pub fn animator_2d_tick_system(
     for (entity, player) in players.iter_mut() {
         let dt = time
             .as_ref()
-            .and_then(|t| t.clock(player.clock()))
+            .and_then(|t| t.clock(player.clock_id()))
             .map_or(0.0, |c| c.delta_secs);
         if player.tick_step(dt) {
             let clip = player.animation().id();

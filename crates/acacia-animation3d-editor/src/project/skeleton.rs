@@ -94,13 +94,17 @@ pub(crate) fn skeleton_view_for_asset(
 }
 
 pub(crate) fn inspect_skeleton(skeleton: &Skeleton) -> Result<SkeletonPoseView, String> {
-    let count = usize::from(skeleton.bone_count);
+    let count = usize::from(acacia_animation3d::engine::skeleton_bone_count(skeleton));
+    let bone_names = acacia_animation3d::engine::skeleton_bone_names(skeleton);
+    let parent_indices = acacia_animation3d::engine::skeleton_parent_indices(skeleton);
+    let rest_pose = acacia_animation3d::engine::skeleton_rest_pose(skeleton);
+    let inverse_bind_matrices = acacia_animation3d::engine::skeleton_inverse_bind_matrices(skeleton);
     if count == 0
         || [
-            skeleton.bone_names.len(),
-            skeleton.parent_indices.len(),
-            skeleton.rest_pose.len(),
-            skeleton.inverse_bind_matrices.len(),
+            bone_names.len(),
+            parent_indices.len(),
+            rest_pose.len(),
+            inverse_bind_matrices.len(),
         ]
         .into_iter()
         .any(|length| length != count)
@@ -111,15 +115,15 @@ pub(crate) fn inspect_skeleton(skeleton: &Skeleton) -> Result<SkeletonPoseView, 
     let mut bounds_min = Vec3::splat(f32::INFINITY);
     let mut bounds_max = Vec3::splat(f32::NEG_INFINITY);
     for index in 0..count {
-        let raw_parent = skeleton.parent_indices[index];
+        let raw_parent = parent_indices[index];
         if raw_parent < -1 || raw_parent >= 0 && raw_parent as usize >= index {
             return Err(format!(
                 "Bone {index} ({}) has invalid parent {raw_parent}; parents must precede children.",
-                skeleton.bone_names[index]
+                bone_names[index]
             ));
         }
         let parent = (raw_parent >= 0).then_some(raw_parent as usize);
-        let local = skeleton.rest_pose[index];
+        let local = rest_pose[index];
         if !local.translation.is_finite()
             || !local.scale.is_finite()
             || !local.rotation.is_finite()

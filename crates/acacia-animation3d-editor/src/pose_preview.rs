@@ -166,9 +166,11 @@ impl PoseGraphPreview {
     /// Ask `channel` to show `state`.
     pub(crate) fn play(&mut self, channel: u32, state: u16) -> Result<(), String> {
         let run = self.run_mut()?;
-        let handle = run
-            .animator
-            .play_state(StateTarget { channel, state }, PlayStateOptions::default());
+        let handle = acacia_animation3d::engine::animator_play_state(
+            &mut run.animator,
+            StateTarget { channel, state },
+            PlayStateOptions::default(),
+        );
         run.last.insert(channel, handle);
         self.status = format!("Asked channel {channel} to play state {state}.");
         Ok(())
@@ -178,9 +180,12 @@ impl PoseGraphPreview {
     pub(crate) fn then(&mut self, channel: u32, state: u16) -> Result<(), String> {
         let run = self.run_mut()?;
         let predecessor = *run.last.get(&channel).ok_or("Play a state on this channel first.")?;
-        let handle = run
-            .animator
-            .then_state(predecessor, StateTarget { channel, state }, FollowOnOptions::default());
+        let handle = acacia_animation3d::engine::animator_then_state(
+            &mut run.animator,
+            predecessor,
+            StateTarget { channel, state },
+            FollowOnOptions::default(),
+        );
         run.last.insert(channel, handle);
         self.status = format!("Queued state {state} on channel {channel}.");
         Ok(())
@@ -253,19 +258,20 @@ impl PoseRun {
             Some(error) => format!("This graph's imported artifact does not load: {error}"),
             None => "This graph's imported artifact does not load.".to_string(),
         })?;
-        if graph.skeleton_id == AssetId::NIL {
+        let skeleton_id = acacia_animation3d::engine::graph_skeleton_id(&graph);
+        if skeleton_id == AssetId::NIL {
             return Err("Set this graph's skeleton to preview it.".into());
         }
-        let skeleton = server.load::<Skeleton>(graph.skeleton_id);
+        let skeleton = server.load::<Skeleton>(skeleton_id);
         settle(&server);
         report_load_failures(state, &server, &store, target);
         let skeleton = skeleton
             .get()
             .ok_or("This graph's skeleton has no imported artifact.")?;
-        let mut animator = Animator3D::from_graph_handle(handle.clone());
-        animator.sync_to_graph(&graph);
+        let mut animator = acacia_animation3d::engine::animator_from_graph_handle(handle.clone());
+        acacia_animation3d::engine::animator_sync_to_graph(&mut animator, &graph);
         Ok(Self {
-            pose: PoseOutput::new(skeleton.bone_count),
+            pose: PoseOutput::new(acacia_animation3d::engine::skeleton_bone_count(&skeleton)),
             skinning: SkinningData { matrices: Vec::new() },
             skeleton,
             server,
@@ -282,15 +288,15 @@ impl PoseRun {
     /// an animator reloading its graph keeps its parameters and what it plays.
     fn carry_on_from(&mut self, previous: PoseRun) {
         let mut animator = previous.animator;
-        animator.set_graph_handle(self.handle.clone());
-        animator.sync_to_graph(&self.graph);
+        acacia_animation3d::engine::animator_set_graph_handle(&mut animator, self.handle.clone());
+        acacia_animation3d::engine::animator_sync_to_graph(&mut animator, &self.graph);
         self.animator = animator;
         self.last = previous.last;
     }
 
     fn parameters(&self) -> Vec<PoseParameterView> {
-        let layout = &self.graph.parameter_layout;
-        let held = &self.animator.parameters;
+        let layout = acacia_animation3d::engine::graph_parameter_layout(&self.graph);
+        let held = acacia_animation3d::engine::animator_parameters(&self.animator);
         let mut rows = Vec::new();
         let mut add = |names: &HashMap<String, u16>, kind: &'static str, value: &dyn Fn(u16) -> String| {
             rows.extend(names.iter().map(|(name, index)| PoseParameterView {
@@ -299,38 +305,56 @@ impl PoseRun {
                 value: value(*index),
             }));
         };
-        add(&layout.float_names, "float", &|index| held.float(index).to_string());
-        add(&layout.bool_names, "bool", &|index| held.bool_val(index).to_string());
-        add(&layout.int_names, "int", &|index| held.int(index).to_string());
-        add(&layout.trigger_names, "trigger", &|index| {
-            held.trigger(index).to_string()
-        });
-        add(&layout.vec3_names, "vec3", &|index| {
-            let value = held.vec3(index);
-            format!("{} {} {}", value.x, value.y, value.z)
-        });
+        add(
+            acacia_animation3d::engine::parameter_layout_float_names(layout),
+            "float",
+            &|index| held.float(index).to_string(),
+        );
+        add(
+            acacia_animation3d::engine::parameter_layout_bool_names(layout),
+            "bool",
+            &|index| held.bool_val(index).to_string(),
+        );
+        add(
+            acacia_animation3d::engine::parameter_layout_int_names(layout),
+            "int",
+            &|index| held.int(index).to_string(),
+        );
+        add(
+            acacia_animation3d::engine::parameter_layout_trigger_names(layout),
+            "trigger",
+            &|index| held.trigger(index).to_string(),
+        );
+        add(
+            acacia_animation3d::engine::parameter_layout_vec3_names(layout),
+            "vec3",
+            &|index| {
+                let value = held.vec3(index);
+                format!("{} {} {}", value.x, value.y, value.z)
+            },
+        );
         rows.sort_by(|a, b| a.name.cmp(&b.name));
         rows
     }
 
     fn set_parameter(&mut self, name: &str, text: &str) -> Result<(), String> {
-        let layout = &self.graph.parameter_layout;
+        let layout = acacia_animation3d::engine::graph_parameter_layout(&self.graph);
         let animator = &mut self.animator;
         let text = text.trim();
         let wrong = |kind: &str| format!("{name} takes {kind}.");
-        let found = if layout.float_index(name).is_some() {
+        let found = if acacia_animation3d::engine::parameter_layout_float_index(layout, name).is_some() {
             animator.set_float(layout, name, text.parse().map_err(|_| wrong("a number"))?)
-        } else if layout.bool_index(name).is_some() {
+        } else if acacia_animation3d::engine::parameter_layout_bool_index(layout, name).is_some() {
             let value = text.parse().map_err(|_| wrong("true or false"))?;
             animator.set_bool(layout, name, value)
-        } else if layout.int_index(name).is_some() {
+        } else if acacia_animation3d::engine::parameter_layout_int_index(layout, name).is_some() {
             let value = text.parse().map_err(|_| wrong("a whole number"))?;
             animator.set_int(layout, name, value)
-        } else if layout.trigger_index(name).is_some() {
+        } else if acacia_animation3d::engine::parameter_layout_trigger_index(layout, name).is_some() {
             // A trigger clears itself when a read consumes it, so it only fires.
             let fire: bool = text.parse().map_err(|_| wrong("true, to fire it"))?;
             !fire || animator.set_trigger(layout, name)
-        } else if layout.vec3_index(name).is_some() {
+        } else if acacia_animation3d::engine::parameter_layout_vec3_index(layout, name).is_some() {
             let parts: Vec<f32> = text
                 .split(|c: char| c == ',' || c.is_whitespace())
                 .filter(|part| !part.is_empty())
@@ -340,7 +364,7 @@ impl PoseRun {
             let [x, y, z] = parts[..] else {
                 return Err(wrong("three numbers"));
             };
-            animator.parameters.set_vec3(layout, name, Vec3::new(x, y, z))
+            acacia_animation3d::engine::animator_parameters_mut(animator).set_vec3(layout, name, Vec3::new(x, y, z))
         } else {
             false
         };
@@ -375,13 +399,11 @@ impl PoseRun {
 
     fn channels(&self) -> Vec<PoseChannelView> {
         let source = |index: usize| {
-            self.graph
-                .state_metadata
+            acacia_animation3d::engine::graph_state_metadata(&self.graph)
                 .get(index)
                 .and_then(|metadata| metadata.source_node)
         };
-        self.graph
-            .nodes
+        acacia_animation3d::engine::graph_nodes(&self.graph)
             .iter()
             .enumerate()
             .filter_map(|(index, node)| {
@@ -437,7 +459,11 @@ fn settle(server: &AssetServer) {
 fn pose_frame(skeleton: &Skeleton, pose: &PoseOutput) -> Option<PosePreviewFrame> {
     let mut matrices: Vec<Mat4> = Vec::with_capacity(pose.local_transforms.len());
     let mut parents = Vec::with_capacity(pose.local_transforms.len());
-    for (transform, parent) in pose.local_transforms.iter().zip(&skeleton.parent_indices) {
+    for (transform, parent) in pose
+        .local_transforms
+        .iter()
+        .zip(acacia_animation3d::engine::skeleton_parent_indices(skeleton))
+    {
         let parent = usize::try_from(*parent).ok();
         let model = match parent {
             Some(parent) => *matrices.get(parent)?,

@@ -28,8 +28,7 @@ pub struct RetargetScratch {
 }
 
 impl RetargetMap {
-    #[doc(hidden)]
-    pub fn bind<'a>(
+    pub(crate) fn bind<'a>(
         &'a self,
         source: &'a Skeleton,
         target: &'a Skeleton,

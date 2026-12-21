@@ -1,19 +1,20 @@
 use crate::document::{ModelAnimation, ModelBoneTrack, ModelDocument, ModelMorphTrack};
 use acacia_animation3d::clip::ResolvedClipCompression;
 use acacia_animation3d::{
-    AnimationClip, BoneTrack, ClipCompressionError, ClipCompressionSettings, LoopMode, MorphTrack,
+    AnimationClip, BoneTrack, ClipCompressionError, ClipCompressionSettings, LoopMode, MorphTrack, engine,
     scoped_morph_target_name,
 };
 use acacia_core::AssetId;
 use acacia_curve::Curve;
 
 pub(super) fn build_clip(animation: &ModelAnimation, skeleton_id: AssetId) -> AnimationClip {
-    let mut clip = AnimationClip::new(skeleton_id, animation.duration, animation.sample_rate);
-    clip.tracks = acacia_animation3d::ClipTrackStorage::Resident(acacia_animation3d::ClipTracks {
-        bones: animation.bone_tracks.iter().map(build_bone_track).collect(),
-        morphs: animation.morph_tracks.iter().map(build_morph_track).collect(),
-    });
-    clip.loop_mode = if animation.looping {
+    let mut clip = engine::clip_new(skeleton_id, animation.duration, animation.sample_rate);
+    *engine::clip_tracks_mut(&mut clip) =
+        acacia_animation3d::ClipTrackStorage::Resident(acacia_animation3d::ClipTracks {
+            bones: animation.bone_tracks.iter().map(build_bone_track).collect(),
+            morphs: animation.morph_tracks.iter().map(build_morph_track).collect(),
+        });
+    *engine::clip_loop_mode_mut(&mut clip) = if animation.looping {
         LoopMode::Loop
     } else {
         LoopMode::Once
@@ -56,7 +57,7 @@ pub(super) fn compress_clip(
     clip: AnimationClip,
     settings: &ResolvedClipCompression,
 ) -> Result<AnimationClip, ClipCompressionError> {
-    clip.compressed(&settings.for_tracks(clip.tracks.resident()?))
+    clip.compressed(&settings.for_tracks(engine::clip_tracks(&clip).resident()?))
 }
 
 fn build_bone_track(track: &ModelBoneTrack) -> BoneTrack {

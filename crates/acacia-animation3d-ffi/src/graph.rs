@@ -1,4 +1,5 @@
 use acacia_animation3d::components::Animator3D;
+use acacia_animation3d::engine;
 use acacia_animation3d::graph::node::AnimationGraph;
 use acacia_core::AssetId;
 use acacia_ffi_abi::{ArgError, IdIn, IdOut, required};
@@ -13,8 +14,8 @@ pub(crate) fn write_graph(world: &mut acacia_ecs::World, entity: acacia_core::En
         None => acacia_loader::Handle::<AnimationGraph>::new(id),
     };
     if let Some(animator) = world.get_component_mut::<Animator3D>(entity) {
-        animator.set_graph_handle(handle);
-        animator.reset_graph_state();
+        engine::animator_set_graph_handle(animator, handle);
+        engine::animator_reset_graph_state(animator);
     }
 }
 
@@ -94,7 +95,7 @@ pub extern "C" fn acacia_animator3d_graph(entity: FfiEntity, out_asset_id_ptr: I
         }
 
         with_animator!(entity, |animator| {
-            out_asset_id_ptr.write(*animator.graph_instance.graph_id().value().as_bytes());
+            out_asset_id_ptr.write(*engine::animator_graph_instance(animator).graph_id().value().as_bytes());
             StatusCode::Ok
         })
     })

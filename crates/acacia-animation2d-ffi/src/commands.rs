@@ -1,6 +1,6 @@
 use acacia_animation2d::SpritePlayOptions;
 use acacia_core::playback::{PlaybackHandle, PlaybackOwner};
-use acacia_core::{AssetId, ClockId, Entity};
+use acacia_core::{AssetId, Entity};
 
 #[path = "commands/apply.rs"]
 mod apply;
@@ -11,24 +11,6 @@ pub(super) fn register() {
 
 #[derive(Debug)]
 pub enum Animation2dCommand {
-    Play {
-        entity: Entity,
-        animation: AssetId,
-    },
-    Pause {
-        entity: Entity,
-    },
-    Resume {
-        entity: Entity,
-    },
-    SetSpeed {
-        entity: Entity,
-        speed: f32,
-    },
-    SetClock {
-        entity: Entity,
-        clock: ClockId,
-    },
     PlayOwned {
         entity: Entity,
         handle: PlaybackHandle,

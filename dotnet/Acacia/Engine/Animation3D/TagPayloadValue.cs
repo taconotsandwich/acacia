@@ -14,7 +14,7 @@ public abstract record TagPayloadValue
 
     public sealed record String(string Value) : TagPayloadValue;
 
-    public sealed record Vec3(System.Numerics.Vector3 Value) : TagPayloadValue;
+    public sealed record Vector3(System.Numerics.Vector3 Value) : TagPayloadValue;
 
     public sealed record AssetRef(AssetId Value) : TagPayloadValue;
 }

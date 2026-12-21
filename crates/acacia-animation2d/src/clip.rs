@@ -180,23 +180,18 @@ fn frame_index_at(frame_offsets: &[f32], sample_time: f32) -> usize {
 /// means indefinitely); ping-pong traversals alternate direction.
 #[derive(Debug, Clone)]
 pub struct SpriteAnimationClip {
-    #[doc(hidden)]
-    pub frames: Vec<Handle<Sprite>>,
+    pub(crate) frames: Vec<Handle<Sprite>>,
     /// Cumulative frame start times followed by the traversal end. Its length
     /// is always `frames.len() + 1`.
-    #[doc(hidden)]
-    pub frame_offsets: Vec<f32>,
+    pub(crate) frame_offsets: Vec<f32>,
     /// Number of authored traversals. `0` means indefinite playback.
-    #[doc(hidden)]
-    pub repeat_count: u32,
-    #[doc(hidden)]
-    pub direction: PlaybackDirection,
+    pub(crate) repeat_count: u32,
+    pub(crate) direction: PlaybackDirection,
 }
 
 impl SpriteAnimationClip {
     /// Duration of one complete traversal of the authored frame range.
-    #[doc(hidden)]
-    pub fn traversal_duration(&self) -> f32 {
+    pub(crate) fn traversal_duration(&self) -> f32 {
         if self.frame_offsets.len() != self.frames.len() + 1 {
             return 0.0;
         }
@@ -214,8 +209,7 @@ impl SpriteAnimationClip {
     }
 
     /// Shortest repeating duration for indefinite playback.
-    #[doc(hidden)]
-    pub fn cycle_duration(&self) -> f32 {
+    pub(crate) fn cycle_duration(&self) -> f32 {
         if self.frame_offsets.len() != self.frames.len() + 1 {
             return 0.0;
         }
@@ -225,8 +219,7 @@ impl SpriteAnimationClip {
     /// Frame index at absolute playback `time`, including traversal direction
     /// and repeat-count semantics. Finite playback clamps to its first or final
     /// frame; indefinite playback wraps. Returns `0` when there are no frames.
-    #[doc(hidden)]
-    pub fn frame_at(&self, time: f32) -> usize {
+    pub(crate) fn frame_at(&self, time: f32) -> usize {
         if self.frames.is_empty() {
             return 0;
         }
@@ -237,8 +230,7 @@ impl SpriteAnimationClip {
     }
 
     /// Timing parameters used by [`ClipTiming::advance`] and [`ClipTiming::progress`].
-    #[doc(hidden)]
-    pub fn timing(&self) -> ClipTiming {
+    pub(crate) fn timing(&self) -> ClipTiming {
         ClipTiming {
             traversal_duration: self.traversal_duration(),
             cycle_duration: self.cycle_duration(),

@@ -17,7 +17,10 @@ fn world_with_animator() -> (World, FfiEntity) {
     let mut world = World::new();
     world.register_component::<Animator3D>("Animator3D");
     let entity = world.spawn();
-    world.add_component(entity, Animator3D::new(AssetId::NIL, 0, &ParameterLayout::default()));
+    world.add_component(
+        entity,
+        engine::animator_new(AssetId::NIL, 0, &ParameterLayout::default()),
+    );
     (world, FfiEntity::from(entity))
 }
 
@@ -119,11 +122,11 @@ impl Drop for Scene {
 
 fn layout() -> ParameterLayout {
     let mut layout = ParameterLayout::default();
-    layout.float_names.insert("speed".into(), 0);
-    layout.bool_names.insert("armed".into(), 0);
-    layout.int_names.insert("combo".into(), 0);
-    layout.trigger_names.insert("go".into(), 0);
-    layout.vec3_names.insert("aim".into(), 0);
+    engine::parameter_layout_float_names_mut(&mut layout).insert("speed".into(), 0);
+    engine::parameter_layout_bool_names_mut(&mut layout).insert("armed".into(), 0);
+    engine::parameter_layout_int_names_mut(&mut layout).insert("combo".into(), 0);
+    engine::parameter_layout_trigger_names_mut(&mut layout).insert("go".into(), 0);
+    engine::parameter_layout_vec3_names_mut(&mut layout).insert("aim".into(), 0);
     layout
 }
 
@@ -140,7 +143,7 @@ fn kind_of(entity: Entity, name: &str) -> (StatusCode, u8) {
 fn numeric_kinds_are_the_managed_contract() {
     crate::register();
     let mut scene = Scene::new();
-    let entity = scene.spawn_with(Animator3D::new(AssetId::NIL, 0, &layout()));
+    let entity = scene.spawn_with(engine::animator_new(AssetId::NIL, 0, &layout()));
 
     for deferred in [false, true] {
         if deferred {
@@ -159,9 +162,9 @@ fn a_name_the_graph_lacks_waits_only_for_a_graph_that_can_arrive() {
     crate::register();
     let mut scene = Scene::new();
     let id = AssetId::new();
-    let mut animator = Animator3D::new(id, 0, &ParameterLayout::default());
+    let mut animator = engine::animator_new(id, 0, &ParameterLayout::default());
     let handle = Handle::<AnimationGraph>::new(id);
-    animator.set_graph_handle(handle.clone());
+    engine::animator_set_graph_handle(&mut animator, handle.clone());
     let entity = scene.spawn_with(animator);
     assert_eq!(kind_of(entity, "speed").0, StatusCode::InvalidArgument);
 
@@ -196,4 +199,58 @@ fn no_world_is_an_internal_error() {
     drop(Scene::new());
     let entity = Entity::new(1, 1);
     assert_eq!(kind_of(entity, "speed").0, StatusCode::InternalError);
+}
+
+#[test]
+fn deferred_parameter_writes_validate_immediately_and_read_through_overlay() {
+    use acacia_scripting_core::script_commands::{
+        begin_script_overlay, clear_commands, end_script_overlay, flush_core_commands,
+    };
+
+    crate::register();
+    let mut scene = Scene::new();
+    let entity = scene.spawn_with(engine::animator_new(AssetId::NIL, 0, &layout()));
+    let ffi_entity = FfiEntity::from(entity);
+
+    begin_script_overlay();
+    enter_deferred();
+
+    let bad = b"missing";
+    // SAFETY: `bad` points to `bad.len()` readable UTF-8 bytes.
+    let status = unsafe { acacia_animator3d_set_float(ffi_entity, bad.as_ptr(), bad.len() as i32, 1.0) };
+    assert_eq!(status, StatusCode::InvalidArgument);
+
+    let speed = b"speed";
+    // SAFETY: `speed` points to `speed.len()` readable UTF-8 bytes.
+    let status = unsafe { acacia_animator3d_set_float(ffi_entity, speed.as_ptr(), speed.len() as i32, f32::NAN) };
+    assert_eq!(status, StatusCode::InvalidArgument);
+
+    // SAFETY: `speed` points to `speed.len()` readable UTF-8 bytes.
+    let status = unsafe { acacia_animator3d_set_float(ffi_entity, speed.as_ptr(), speed.len() as i32, 3.25) };
+    assert_eq!(status, StatusCode::Ok);
+
+    let mut read_back = 0.0_f32;
+    // SAFETY: `speed` points to `speed.len()` readable UTF-8 bytes and `read_back` is writable.
+    let status = unsafe {
+        acacia_animator3d_get_float(
+            ffi_entity,
+            speed.as_ptr(),
+            speed.len() as i32,
+            Out::from(&mut read_back),
+        )
+    };
+    assert_eq!(status, StatusCode::Ok);
+    assert_eq!(read_back, 3.25);
+
+    exit_deferred();
+    end_script_overlay();
+    scene.host(flush_core_commands);
+
+    let mut flushed = 0.0_f32;
+    // SAFETY: `speed` points to `speed.len()` readable UTF-8 bytes and `flushed` is writable.
+    let status =
+        unsafe { acacia_animator3d_get_float(ffi_entity, speed.as_ptr(), speed.len() as i32, Out::from(&mut flushed)) };
+    assert_eq!(status, StatusCode::Ok);
+    assert_eq!(flushed, 3.25);
+    clear_commands();
 }

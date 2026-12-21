@@ -29,20 +29,14 @@ pub struct BlendParams {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MontageSection {
     pub name: String,
-    #[doc(hidden)]
-    pub clip: AnimationClipSource,
-    #[doc(hidden)]
-    pub clip_start: f32,
-    #[doc(hidden)]
-    pub clip_end: f32,
-    #[doc(hidden)]
-    pub next_section: Option<String>,
-    #[doc(hidden)]
-    pub speed: f32,
+    pub(crate) clip: AnimationClipSource,
+    pub(crate) clip_start: f32,
+    pub(crate) clip_end: f32,
+    pub(crate) next_section: Option<String>,
+    pub(crate) speed: f32,
     /// Events on this section. Times count clip seconds from `clip_start`, so an
     /// event stays with its section however the sections are retimed or relinked.
-    #[doc(hidden)]
-    pub tags: Vec<AnimationTag>,
+    pub(crate) tags: Vec<AnimationTag>,
 }
 
 // ---------------------------------------------------------------------------
@@ -63,22 +57,15 @@ pub enum MontagePhase {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Montage {
-    #[doc(hidden)]
-    pub slot: String,
-    #[doc(hidden)]
-    pub sections: Vec<MontageSection>,
-    pub duration: f32,
-    #[doc(hidden)]
-    pub blend_in: BlendParams,
-    #[doc(hidden)]
-    pub blend_out: BlendParams,
+    pub(crate) slot: String,
+    pub(crate) sections: Vec<MontageSection>,
+    pub(crate) duration: f32,
+    pub(crate) blend_in: BlendParams,
+    pub(crate) blend_out: BlendParams,
     /// How many seconds before the *end* of the last section blend-out begins.
-    #[doc(hidden)]
-    pub blend_out_trigger: f32,
-    #[doc(hidden)]
-    pub root_motion: bool,
-    #[doc(hidden)]
-    pub interruption: MontageInterruption,
+    pub(crate) blend_out_trigger: f32,
+    pub(crate) root_motion: bool,
+    pub(crate) interruption: MontageInterruption,
 }
 
 impl acacia_core::Resource for Montage {}
@@ -155,8 +142,7 @@ pub enum SlotReplacement {
 }
 
 impl SlotReplacement {
-    #[doc(hidden)]
-    pub const fn from_raw(raw: u8) -> Option<Self> {
+    pub(crate) const fn from_raw(raw: u8) -> Option<Self> {
         match raw {
             0 => Some(Self::Reject),
             1 => Some(Self::BlendOut),

@@ -222,7 +222,7 @@ pub fn emit_model(
             ctx.asset_id()
         };
         let skeleton = build_skeleton(model_skeleton);
-        let bone_count = skeleton.bone_count;
+        let bone_count = acacia_animation3d::engine::skeleton_bone_count(&skeleton);
         let bytes = acacia_animation3d::asset_codec::encode(&skeleton)
             .map_err(|err| AssetRegistryError::Import(err.to_string()))?;
         let (asset_id, subasset) = if primary_written {
@@ -321,11 +321,11 @@ pub fn emit_model(
             };
             let fragment = format!("skin/{index}.acaciadata");
             let skin_id = ctx.subasset_id(&fragment)?;
-            let skin = Skin {
+            let skin = acacia_animation3d::engine::skin_new(
                 skeleton_id,
-                influences: model_skin.influences.iter().map(truncate_influence).collect(),
-                bind_correction: model_skin.bind_correction.clone(),
-            };
+                model_skin.influences.iter().map(truncate_influence).collect(),
+                model_skin.bind_correction.clone(),
+            );
             let bytes = acacia_animation3d::asset_codec::encode(&skin)
                 .map_err(|err| AssetRegistryError::Import(err.to_string()))?;
             skin_ids_by_mesh.insert(index, skin_id);
@@ -369,11 +369,14 @@ pub fn emit_model(
         let Some(mesh_id) = mesh_ids.get(index).copied() else {
             continue;
         };
-        let data = MorphTargetData {
-            vertex_count: model_mesh.positions.len() as u32,
-            targets,
-        };
-        morph_targets_by_mesh.push((index, data.targets.iter().map(|target| target.name.clone()).collect()));
+        let data = acacia_animation3d::engine::morph_target_data_new(model_mesh.positions.len() as u32, targets);
+        morph_targets_by_mesh.push((
+            index,
+            acacia_animation3d::engine::morph_target_data_targets(&data)
+                .iter()
+                .map(|target| target.name.clone())
+                .collect(),
+        ));
         let fragment = format!("morph/{index}.acaciadata");
         let morph_id = ctx.subasset_id(&fragment)?;
         let bytes = acacia_animation3d::asset_codec::encode(&data)
@@ -514,7 +517,7 @@ fn write_output(
 
 #[cfg(feature = "animation")]
 fn build_skeleton(skeleton: &ModelSkeleton) -> Skeleton {
-    Skeleton::new(
+    acacia_animation3d::engine::skeleton_new(
         skeleton.bone_names.clone(),
         skeleton.parent_indices.clone(),
         skeleton

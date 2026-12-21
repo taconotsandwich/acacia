@@ -86,7 +86,7 @@ fn resolve_pick_sprite(
     let handle = context
         .world
         .get_component::<acacia_animation2d::Animator2D>(entity)
-        .and_then(|animator| animator.current_sprite())
+        .and_then(|animator| acacia_animation2d::engine::animator_current_sprite(&animator))
         .unwrap_or_else(|| sprite_renderer.sprite.clone());
     #[cfg(not(feature = "animation2d"))]
     let handle = sprite_renderer.sprite.clone();

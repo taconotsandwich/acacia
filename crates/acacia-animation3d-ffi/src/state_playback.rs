@@ -1,3 +1,4 @@
+use acacia_animation3d::engine;
 use acacia_animation3d::graph::eval::{
     AnimationRestart, AnimationSeekEvents, AnimationSync, FollowOnOptions, PlayStateOptions, StateTarget,
 };
@@ -71,7 +72,7 @@ pub unsafe extern "C" fn acacia_animator3d_play_state(
 
         if is_deferred() {
             return with_animator!(entity, |animator| {
-                let handle = animator.issue_playback();
+                let handle = engine::animator_issue_playback(animator);
                 // SAFETY: `out` was checked non-null and C# passes it as one writable handle.
                 unsafe {
                     *out = FfiPlaybackHandle {
@@ -89,7 +90,7 @@ pub unsafe extern "C" fn acacia_animator3d_play_state(
         }
 
         with_animator_mut!(entity, |animator| {
-            let handle = animator.play_state(target, options);
+            let handle = engine::animator_play_state(animator, target, options);
             // SAFETY: `out` was checked non-null and C# passes it as one writable handle.
             unsafe {
                 *out = FfiPlaybackHandle {
@@ -145,7 +146,7 @@ pub unsafe extern "C" fn acacia_animator3d_then_state(
 
         if is_deferred() {
             return with_animator!(entity, |animator| {
-                let handle = animator.issue_playback();
+                let handle = engine::animator_issue_playback(animator);
                 // SAFETY: `out` was checked non-null and C# passes it as one writable handle.
                 unsafe {
                     *out = FfiPlaybackHandle {
@@ -164,7 +165,7 @@ pub unsafe extern "C" fn acacia_animator3d_then_state(
         }
 
         with_animator_mut!(entity, |animator| {
-            let handle = animator.then_state(predecessor, target, options);
+            let handle = engine::animator_then_state(animator, predecessor, target, options);
             // SAFETY: `out` was checked non-null and C# passes it as one writable handle.
             unsafe {
                 *out = FfiPlaybackHandle {
@@ -207,7 +208,7 @@ pub extern "C" fn acacia_animator3d_seek_state(
         }
 
         with_animator_mut!(entity, |animator| {
-            animator.seek_state(target, normalized, events);
+            engine::animator_seek_state(animator, target, normalized, events);
             StatusCode::Ok
         })
     })

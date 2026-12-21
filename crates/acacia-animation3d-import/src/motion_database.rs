@@ -75,7 +75,7 @@ impl TypedDataImporter for MotionDatabaseImporter {
             let clip = load(ctx, &AnimationClipLoader, entry.clip_id, "clip")?;
             // Segment ids are content hashes inside the clip object, so
             // analysis cannot declare them before the clip is read.
-            if clip.tracks.resident().is_err() {
+            if acacia_animation3d::engine::clip_tracks(&clip).resident().is_err() {
                 return Err(fail(format!(
                     "clip {} streams its curves in segments; disable streaming on clips baked into a motion database",
                     entry.clip_id
@@ -84,11 +84,11 @@ impl TypedDataImporter for MotionDatabaseImporter {
             let retarget = match entry.retarget {
                 Some(retarget) => {
                     let map = load(ctx, &RetargetMapLoader, retarget.map, "retarget map")?;
-                    if map.source_skeleton() != retarget.source_skeleton {
+                    if acacia_animation3d::engine::retarget_map_source_skeleton(&map) != retarget.source_skeleton {
                         return Err(fail(format!(
                             "retarget map {} converts from skeleton {}, not the authored source skeleton {}",
                             retarget.map,
-                            map.source_skeleton(),
+                            acacia_animation3d::engine::retarget_map_source_skeleton(&map),
                             retarget.source_skeleton
                         )));
                     }

@@ -45,19 +45,33 @@ fn unskinned_node_animation_emits_controller_clip_and_target() {
         .expect("synthetic animation skeleton");
     let skeleton: Skeleton =
         acacia_animation3d::asset_codec::decode(&fs::read(&skeleton_output.output_path).unwrap()).unwrap();
-    assert_eq!(skeleton.bone_count, 1);
-    assert_eq!(skeleton.bone_names, vec!["AnimatedNode"]);
-    assert_eq!(skeleton.rest_pose[0].translation.to_array(), [1.0, 2.0, 3.0]);
-    assert_eq!(skeleton.rest_pose[0].scale.to_array(), [2.0, 3.0, 4.0]);
+    assert_eq!(acacia_animation3d::engine::skeleton_bone_count(&skeleton), 1);
+    assert_eq!(
+        acacia_animation3d::engine::skeleton_bone_names(&skeleton),
+        &["AnimatedNode".to_string()]
+    );
+    assert_eq!(
+        acacia_animation3d::engine::skeleton_rest_pose(&skeleton)[0]
+            .translation
+            .to_array(),
+        [1.0, 2.0, 3.0]
+    );
+    assert_eq!(
+        acacia_animation3d::engine::skeleton_rest_pose(&skeleton)[0]
+            .scale
+            .to_array(),
+        [2.0, 3.0, 4.0]
+    );
 
     let clip: AnimationClip = acacia_animation3d::asset_codec::decode(
         &fs::read(&by_subasset(&imported.result, "animation/0.acaciadata").output_path).unwrap(),
     )
     .unwrap();
-    assert_eq!(clip.tracks.resident().unwrap().bones.len(), 1);
-    assert_eq!(clip.tracks.resident().unwrap().bones[0].bone_index, 0);
-    assert!(clip.tracks.resident().unwrap().bones[0].rotations.is_empty());
-    assert!(clip.tracks.resident().unwrap().bones[0].scales.is_empty());
+    let tracks = acacia_animation3d::engine::clip_tracks(&clip).resident().unwrap();
+    assert_eq!(tracks.bones.len(), 1);
+    assert_eq!(tracks.bones[0].bone_index, 0);
+    assert!(tracks.bones[0].rotations.is_empty());
+    assert!(tracks.bones[0].scales.is_empty());
 
     let file = node_file(by_subasset(&imported.result, "node.acacia"));
     assert!(
@@ -106,9 +120,15 @@ fn animated_non_joint_ancestor_precedes_and_parents_skin_joint() {
         .unwrap();
     let skeleton: Skeleton =
         acacia_animation3d::asset_codec::decode(&fs::read(&skeleton_output.output_path).unwrap()).unwrap();
-    assert_eq!(skeleton.bone_names, vec!["Armature", "Pivot", "Joint"]);
-    assert_eq!(skeleton.parent_indices, vec![-1, 0, 1]);
-    assert!(skeleton.validate_parent_ordering());
+    assert_eq!(
+        acacia_animation3d::engine::skeleton_bone_names(&skeleton),
+        &["Armature".to_string(), "Pivot".to_string(), "Joint".to_string()]
+    );
+    assert_eq!(
+        acacia_animation3d::engine::skeleton_parent_indices(&skeleton),
+        &[-1, 0, 1]
+    );
+    assert!(acacia_animation3d::engine::skeleton_validate_parent_ordering(&skeleton));
 }
 
 #[test]
@@ -125,9 +145,12 @@ fn out_of_scene_child_first_skin_keeps_parent_ordering() {
         .unwrap();
     let skeleton: Skeleton =
         acacia_animation3d::asset_codec::decode(&fs::read(&skeleton_output.output_path).unwrap()).unwrap();
-    assert_eq!(skeleton.bone_names, vec!["Parent", "Child"]);
-    assert_eq!(skeleton.parent_indices, vec![-1, 0]);
-    assert!(skeleton.validate_parent_ordering());
+    assert_eq!(
+        acacia_animation3d::engine::skeleton_bone_names(&skeleton),
+        &["Parent".to_string(), "Child".to_string()]
+    );
+    assert_eq!(acacia_animation3d::engine::skeleton_parent_indices(&skeleton), &[-1, 0]);
+    assert!(acacia_animation3d::engine::skeleton_validate_parent_ordering(&skeleton));
 }
 
 #[test]
@@ -357,7 +380,11 @@ mod mesh_feature {
             &fs::read(&by_subasset(&imported.result, "skeleton.acaciadata").output_path).unwrap(),
         )
         .unwrap();
-        assert_eq!(skeleton.bone_count, 2, "SimpleSkin has two joints");
+        assert_eq!(
+            acacia_animation3d::engine::skeleton_bone_count(&skeleton),
+            2,
+            "SimpleSkin has two joints"
+        );
 
         // A skin and at least one animation clip are emitted.
         assert!(
@@ -391,7 +418,11 @@ mod mesh_feature {
             &fs::read(&by_subasset(&imported.result, "skeleton.acaciadata").output_path).unwrap(),
         )
         .unwrap();
-        assert_eq!(skeleton.bone_count, 1, "the fixture has one joint");
+        assert_eq!(
+            acacia_animation3d::engine::skeleton_bone_count(&skeleton),
+            1,
+            "the fixture has one joint"
+        );
 
         let skins: Vec<Skin> = imported
             .result
@@ -406,8 +437,8 @@ mod mesh_feature {
         let mut scales: Vec<f32> = skins
             .iter()
             .map(|skin| {
-                let shared = skeleton.inverse_bind_matrices[0];
-                let recovered = match skin.bind_correction.first() {
+                let shared = acacia_animation3d::engine::skeleton_inverse_bind_matrices(&skeleton)[0];
+                let recovered = match acacia_animation3d::engine::skin_bind_correction(skin).first() {
                     Some(correction) => shared * *correction,
                     None => shared,
                 };
@@ -443,7 +474,7 @@ mod mesh_feature {
         assert!(!skins.is_empty(), "fixture is skinned");
         for skin in &skins {
             assert!(
-                skin.bind_correction.is_empty(),
+                acacia_animation3d::engine::skin_bind_correction(skin).is_empty(),
                 "a model whose meshes bind like the skeleton must stay uncorrected"
             );
         }
@@ -459,16 +490,17 @@ mod mesh_feature {
             &fs::read(&by_subasset(&imported.result, "skeleton.acaciadata").output_path).unwrap(),
         )
         .unwrap();
-        assert_eq!(skeleton.bone_count, 1);
+        assert_eq!(acacia_animation3d::engine::skeleton_bone_count(&skeleton), 1);
 
         let clip: AnimationClip = acacia_animation3d::asset_codec::decode(
             &fs::read(&by_subasset(&imported.result, "animation/0.acaciadata").output_path).unwrap(),
         )
         .unwrap();
-        assert!(clip.tracks.resident().unwrap().bones.is_empty());
-        assert_eq!(clip.tracks.resident().unwrap().morphs.len(), 1);
+        let tracks = acacia_animation3d::engine::clip_tracks(&clip).resident().unwrap();
+        assert!(tracks.bones.is_empty());
+        assert_eq!(tracks.morphs.len(), 1);
         assert_eq!(
-            parse_scoped_morph_target_name(&clip.tracks.resident().unwrap().morphs[0].target_name),
+            parse_scoped_morph_target_name(&tracks.morphs[0].target_name),
             Some((0, "Smile"))
         );
         assert!(
@@ -494,11 +526,9 @@ mod mesh_feature {
             &fs::read(&by_subasset(&imported.result, "animation/0.acaciadata").output_path).unwrap(),
         )
         .unwrap();
-        assert_eq!(clip.tracks.resident().unwrap().morphs.len(), 2);
-        let mut scopes: Vec<u16> = clip
-            .tracks
-            .resident()
-            .unwrap()
+        let tracks = acacia_animation3d::engine::clip_tracks(&clip).resident().unwrap();
+        assert_eq!(tracks.morphs.len(), 2);
+        let mut scopes: Vec<u16> = tracks
             .morphs
             .iter()
             .map(|track| {

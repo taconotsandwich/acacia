@@ -111,7 +111,7 @@ impl Animator3D {
     /// later write by the same owner replaces its value. False for no owner, an
     /// unknown parameter or kind, a non-finite value, or when the animator is
     /// already at [`MAX_PARAMETER_OVERRIDES`].
-    pub fn set_owned_parameter(&mut self, owner: PlaybackOwner, name: &str, value: Value) -> bool {
+    pub(crate) fn set_owned_parameter(&mut self, owner: PlaybackOwner, name: &str, value: Value) -> bool {
         if owner == PlaybackOwner::NONE || !is_override_shape(value.shape()) || !is_finite_override(&value) {
             return false;
         }

@@ -235,7 +235,7 @@ impl NetworkServerIdentity {
     }
 
     /// DER private key suitable for persistence. Keep these bytes secret.
-    pub fn private_key_der(&self) -> &[u8] {
+    pub fn export_private_key_der(&self) -> &[u8] {
         self.private_key_der.as_bytes()
     }
 }
@@ -450,6 +450,6 @@ impl QuicLocalDevelopmentIdentity {
     }
 
     pub fn private_key_der(&self) -> &[u8] {
-        self.identity.private_key_der()
+        self.identity.export_private_key_der()
     }
 }

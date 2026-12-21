@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
-use acacia_animation3d::montage::{Montage, MontagePlayOptions, MontageSectionError, SlotReplacement};
+use acacia_animation3d::engine;
+use acacia_animation3d::montage::{Montage, MontagePlayOptions, MontageSectionError};
 use acacia_core::__private::playback::{handle_from_raw, handle_value};
 use acacia_core::playback::{PlaybackHandle, PlaybackOwner, PlaybackStop};
 use acacia_ffi_abi::{ArgError, Out, utf8};
@@ -48,7 +49,7 @@ pub extern "C" fn acacia_animator3d_play_montage(
         if !speed.is_finite() {
             return invalid_argument("montage speed must be finite");
         }
-        let Some(replacement) = SlotReplacement::from_raw(replacement) else {
+        let Some(replacement) = engine::slot_replacement_from_raw(replacement) else {
             return invalid_argument("unknown slot replacement policy");
         };
         let Some(on_owner_exit) = PlaybackStop::from_raw(on_owner_exit) else {
@@ -108,7 +109,7 @@ fn play_montage(
 ) -> StatusCode {
     if acacia_scripting_core::script_commands::is_deferred() {
         return with_animator!(entity, |animator| {
-            let handle = animator.issue_playback();
+            let handle = engine::animator_issue_playback(animator);
             out.write(FfiPlaybackHandle {
                 id: handle_value(handle),
             });
@@ -126,7 +127,7 @@ fn play_montage(
     }
 
     with_animator_mut!(entity, |animator| {
-        let handle = animator.play_montage(&montage, montage_id, options);
+        let handle = engine::animator_play_montage(animator, &montage, montage_id, options);
         out.write(FfiPlaybackHandle {
             id: handle_value(handle),
         });
@@ -236,7 +237,10 @@ pub(crate) fn jump_to_section(
     section: &str,
 ) -> Option<Result<(), MontageSectionError>> {
     type Animator = acacia_animation3d::components::Animator3D;
-    let montage_id = world.get_component::<Animator>(entity)?.active_montage_id(handle);
+    let montage_id = {
+        let animator = world.get_component::<Animator>(entity)?;
+        engine::animator_active_montage_id(&animator, handle)
+    };
     let montage = montage_id.and_then(|id| {
         world
             .get_resource::<acacia_loader::AssetServer>()?
@@ -245,7 +249,7 @@ pub(crate) fn jump_to_section(
     });
     let animator = world.get_component_mut::<Animator>(entity)?;
     Some(match montage {
-        Some(montage) => animator.jump_to_montage_section(handle, &montage, section),
+        Some(montage) => engine::animator_jump_to_montage_section(animator, handle, &montage, section),
         None => Err(MontageSectionError::NotActive),
     })
 }

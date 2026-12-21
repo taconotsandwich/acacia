@@ -40,9 +40,9 @@ fn component_probe(world: &World, entity: Entity, kind: u32) -> Option<(Componen
 fn animation_clip(handle: u64) -> Option<acacia_scripting_ffi::ffi::asset::loaded::info::AnimationClipInfo> {
     let asset = acacia_scripting_core::assets::loaded_asset::<acacia_animation3d::AnimationClip>(handle)?;
     Some(acacia_scripting_ffi::ffi::asset::loaded::info::AnimationClipInfo {
-        duration: asset.duration,
-        sample_rate: asset.sample_rate,
-        track_count: asset.tracks.track_count(),
+        duration: asset.duration(),
+        sample_rate: asset.sample_rate(),
+        track_count: asset.track_count(),
     })
 }
 

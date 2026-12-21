@@ -14,7 +14,7 @@ fn loaded_skeleton_distinguishes_root_from_a_missing_bone() {
     let entity = world.spawn();
     let skeleton = Handle::new(AssetId::new());
     skeleton.set_loading();
-    assert!(skeleton.set_loaded(Skeleton::new(
+    assert!(skeleton.set_loaded(engine::skeleton_new(
         vec!["root".into(), "head".into()],
         vec![-1, 0],
         vec![BoneTransform::IDENTITY; 2],

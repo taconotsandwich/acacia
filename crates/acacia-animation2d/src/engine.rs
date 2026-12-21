@@ -1,0 +1,167 @@
+//! Engine-internal API for `acacia-animation2d`.
+//!
+//! Hosts engine-only constructors, field accessors, and validation/apply
+//! primitives used by loaders, editors, FFI bindings, and integration tests
+//! without exposing non-script types on [`crate::script`].
+
+use acacia_loader::Handle;
+use acacia_render2d::sprite_asset::Sprite;
+
+use crate::clip::{ClipTiming, PlaybackDirection, SpriteAnimationClip};
+
+#[cfg(feature = "render")]
+use acacia_core::ClockId;
+#[cfg(feature = "render")]
+use acacia_core::playback::{PlaybackHandle, PlaybackTable};
+
+#[cfg(feature = "render")]
+use crate::animator::{Animator2D, SpritePlayOptions, SpriteReplacement};
+
+pub fn clip_new(
+    frames: Vec<Handle<Sprite>>,
+    frame_offsets: Vec<f32>,
+    repeat_count: u32,
+    direction: PlaybackDirection,
+) -> SpriteAnimationClip {
+    SpriteAnimationClip {
+        frames,
+        frame_offsets,
+        repeat_count,
+        direction,
+    }
+}
+
+pub fn clip_frames(clip: &SpriteAnimationClip) -> &[Handle<Sprite>] {
+    &clip.frames
+}
+
+pub fn clip_frame_offsets(clip: &SpriteAnimationClip) -> &[f32] {
+    &clip.frame_offsets
+}
+
+pub fn clip_repeat_count(clip: &SpriteAnimationClip) -> u32 {
+    clip.repeat_count
+}
+
+pub fn clip_direction(clip: &SpriteAnimationClip) -> PlaybackDirection {
+    clip.direction
+}
+
+pub fn clip_traversal_duration(clip: &SpriteAnimationClip) -> f32 {
+    clip.traversal_duration()
+}
+
+pub fn clip_cycle_duration(clip: &SpriteAnimationClip) -> f32 {
+    clip.cycle_duration()
+}
+
+pub fn clip_frame_at(clip: &SpriteAnimationClip, time: f32) -> usize {
+    clip.frame_at(time)
+}
+
+pub fn clip_timing(clip: &SpriteAnimationClip) -> ClipTiming {
+    clip.timing()
+}
+
+#[cfg(feature = "render")]
+pub const fn sprite_replacement_from_raw(raw: u8) -> Option<SpriteReplacement> {
+    SpriteReplacement::from_raw(raw)
+}
+
+#[cfg(feature = "render")]
+pub fn animator_new(animation: Handle<SpriteAnimationClip>) -> Animator2D {
+    Animator2D::new(animation)
+}
+
+#[cfg(feature = "render")]
+pub fn animator_animation(animator: &Animator2D) -> &Handle<SpriteAnimationClip> {
+    animator.animation()
+}
+
+#[cfg(feature = "render")]
+pub fn animator_current_sprite(animator: &Animator2D) -> Option<Handle<Sprite>> {
+    animator.current_sprite()
+}
+
+#[cfg(feature = "render")]
+pub fn animator_clock_id(animator: &Animator2D) -> ClockId {
+    animator.clock_id()
+}
+
+#[cfg(feature = "render")]
+pub fn animator_set_clock_id(animator: &mut Animator2D, clock: ClockId) {
+    animator.set_clock_id(clock);
+}
+
+#[cfg(feature = "render")]
+pub fn animator_play(animator: &mut Animator2D, animation: Handle<SpriteAnimationClip>) {
+    animator.play(animation);
+}
+
+#[cfg(feature = "render")]
+pub fn animator_issue_playback(animator: &Animator2D) -> PlaybackHandle {
+    animator.issue_playback()
+}
+
+#[cfg(feature = "render")]
+pub fn animator_play_owned(
+    animator: &mut Animator2D,
+    animation: Handle<SpriteAnimationClip>,
+    options: SpritePlayOptions,
+) -> PlaybackHandle {
+    animator.play_owned(animation, options)
+}
+
+#[cfg(feature = "render")]
+pub fn animator_play_owned_as(
+    animator: &mut Animator2D,
+    handle: PlaybackHandle,
+    animation: Handle<SpriteAnimationClip>,
+    options: SpritePlayOptions,
+) {
+    animator.play_owned_as(handle, animation, options);
+}
+
+#[cfg(feature = "render")]
+pub fn animator_playbacks(animator: &Animator2D) -> &PlaybackTable {
+    animator.playbacks()
+}
+
+#[cfg(feature = "render")]
+pub fn animator_tick(animator: &mut Animator2D, dt: f32) {
+    animator.tick(dt);
+}
+
+#[cfg(feature = "render")]
+pub fn check_speed(speed: f32) -> Result<f32, &'static str> {
+    if speed.is_finite() {
+        Ok(speed)
+    } else {
+        Err("sprite animation speed must be finite")
+    }
+}
+
+#[cfg(feature = "render")]
+pub fn apply_speed(animator: &mut Animator2D, speed: f32) {
+    animator.set_speed(speed);
+}
+
+#[cfg(feature = "render")]
+pub fn check_clock(clock: &str) -> Result<ClockId, &'static str> {
+    ClockId::new(clock).map_err(|_| "invalid clock name")
+}
+
+#[cfg(feature = "render")]
+pub fn apply_clock(animator: &mut Animator2D, clock: ClockId) {
+    animator.set_clock_id(clock);
+}
+
+#[cfg(feature = "render")]
+pub fn apply_pause(animator: &mut Animator2D) {
+    animator.pause();
+}
+
+#[cfg(feature = "render")]
+pub fn apply_resume(animator: &mut Animator2D) {
+    animator.resume();
+}

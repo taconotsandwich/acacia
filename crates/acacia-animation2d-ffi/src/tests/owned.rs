@@ -1,4 +1,4 @@
-use acacia_animation2d::{Animator2D, PlaybackDirection, SpriteAnimationClip};
+use acacia_animation2d::{Animator2D, PlaybackDirection, SpriteAnimationClip, engine};
 use acacia_core::playback::{PlaybackContribution, PlaybackResult};
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::World;
@@ -32,12 +32,12 @@ impl Drop for Scene {
 fn loaded_clip() -> Handle<SpriteAnimationClip> {
     let handle = Handle::<SpriteAnimationClip>::new(AssetId::new());
     assert!(handle.set_loading());
-    assert!(handle.set_loaded(SpriteAnimationClip {
-        frames: vec![Handle::<Sprite>::new(AssetId::new())],
-        frame_offsets: vec![0.0, 1.0],
-        repeat_count: 1,
-        direction: PlaybackDirection::Forward,
-    }));
+    assert!(handle.set_loaded(engine::clip_new(
+        vec![Handle::<Sprite>::new(AssetId::new())],
+        vec![0.0, 1.0],
+        1,
+        PlaybackDirection::Forward,
+    )));
     handle
 }
 
@@ -50,7 +50,7 @@ fn scene() -> Scene {
     let entity = world.spawn();
     world.add_component(
         entity,
-        Animator2D::new(Handle::<SpriteAnimationClip>::new(AssetId::new())),
+        engine::animator_new(Handle::<SpriteAnimationClip>::new(AssetId::new())),
     );
     let Ok(world) = InstalledWorld::install(world, |world| world) else {
         panic!("a world is already bound on this thread");
@@ -152,8 +152,8 @@ fn a_clip_that_cannot_load_reads_target_lost_through_the_query() {
     let mut scene = scene();
     let playback = scene.play(INTERRUPT, OWNER);
 
-    assert!(scene.animator(|animator| animator.animation().set_missing()));
-    scene.animator(|animator| animator.tick(0.1));
+    assert!(scene.animator(|animator| engine::animator_animation(animator).set_missing()));
+    scene.animator(|animator| engine::animator_tick(animator, 0.1));
 
     assert_eq!(
         scene.query(playback),
@@ -166,8 +166,8 @@ fn a_finite_clip_reads_completed_through_the_query_long_after_it_ended() {
     crate::register();
     let mut scene = scene();
     let handle = scene.animator(|animator| {
-        let handle = animator.issue_playback();
-        animator.play_owned_as(handle, loaded_clip(), Default::default());
+        let handle = engine::animator_issue_playback(animator);
+        engine::animator_play_owned_as(animator, handle, loaded_clip(), Default::default());
         handle
     });
     let playback = FfiPlaybackHandle {
@@ -175,7 +175,7 @@ fn a_finite_clip_reads_completed_through_the_query_long_after_it_ended() {
     };
 
     for delta in [2.0, 1.0, 1.0] {
-        scene.animator(|animator| animator.tick(delta));
+        scene.animator(|animator| engine::animator_tick(animator, delta));
     }
 
     assert_eq!(

@@ -1,4 +1,4 @@
-use acacia_animation3d::{Animator3D, ParameterLayout};
+use acacia_animation3d::{ParameterLayout, engine};
 use acacia_core::AssetId;
 #[cfg(test)]
 use acacia_core::Entity;
@@ -35,7 +35,10 @@ pub(crate) fn scene() -> Scene {
     crate::register();
     let mut world = Box::new(World::new());
     let entity = world.spawn();
-    world.insert(entity, Animator3D::new(AssetId::NIL, 0, &ParameterLayout::default()));
+    world.insert(
+        entity,
+        engine::animator_new(AssetId::NIL, 0, &ParameterLayout::default()),
+    );
     let Ok(world) = InstalledWorld::install(world, |world| world) else {
         panic!("a world is already bound on this thread");
     };
@@ -133,7 +136,10 @@ impl AnimationDispatchWorkload {
             .map(|_| {
                 scene.host(|world| {
                     let entity = world.spawn();
-                    world.insert(entity, Animator3D::new(AssetId::NIL, 0, &ParameterLayout::default()));
+                    world.insert(
+                        entity,
+                        engine::animator_new(AssetId::NIL, 0, &ParameterLayout::default()),
+                    );
                     entity.into()
                 })
             })

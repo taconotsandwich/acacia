@@ -94,7 +94,7 @@ pub(crate) fn read_montage_player(
             MontageAuthoringError::MontageSource(format!("section {:?}: {error}", section.name))
         };
         let clip: AnimationClip = read_imported(state, &store, target, source.clip_id).map_err(bound_to)?;
-        if let ClipTrackStorage::Segmented(index) = &clip.tracks {
+        if let ClipTrackStorage::Segmented(index) = acacia_animation3d::engine::clip_tracks(&clip) {
             for segment in index.segments() {
                 load::<ClipSegment>(state, &mut server, &store, target, segment.id).map_err(bound_to)?;
             }
@@ -103,13 +103,15 @@ pub(crate) fn read_montage_player(
         let target_skeleton = match source.retarget_map {
             Some(map_id) => {
                 let map: RetargetMap = read_imported(state, &store, target, map_id).map_err(bound_to)?;
-                for skeleton in [map.source_skeleton(), map.target_skeleton()] {
+                let source_skeleton = acacia_animation3d::engine::retarget_map_source_skeleton(&map);
+                let target_skeleton = acacia_animation3d::engine::retarget_map_target_skeleton(&map);
+                for skeleton in [source_skeleton, target_skeleton] {
                     load::<Skeleton>(state, &mut server, &store, target, skeleton).map_err(bound_to)?;
                 }
                 load::<RetargetMap>(state, &mut server, &store, target, map_id).map_err(bound_to)?;
-                map.target_skeleton()
+                target_skeleton
             }
-            None => clip.skeleton_id,
+            None => acacia_animation3d::engine::clip_skeleton_id(&clip),
         };
         if *skeleton_id.get_or_insert(target_skeleton) != target_skeleton {
             return Err(MontageAuthoringError::MontageSource(format!(
@@ -117,7 +119,7 @@ pub(crate) fn read_montage_player(
                 section.name
             )));
         }
-        clips.insert(source.clip_id, clip.duration);
+        clips.insert(source.clip_id, clip.duration());
     }
     let montage = document.compile(|source| clips.get(&source.clip_id).copied())?;
     let skeleton_id = skeleton_id.expect("a validated montage has a section");

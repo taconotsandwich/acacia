@@ -94,7 +94,10 @@ impl ClipPreview {
             return None;
         }
         let clip = self.player.as_ref().ok()?.clip();
-        let (duration, once) = (clip.duration, clip.loop_mode == LoopMode::Once);
+        let (duration, once) = (
+            clip.duration(),
+            acacia_animation3d::engine::clip_loop_mode(clip) == LoopMode::Once,
+        );
         let cursor = self.cursor + seconds;
         if once && cursor >= duration {
             self.playing = false;
@@ -110,10 +113,10 @@ impl ClipPreview {
             return;
         };
         let clip = player.clip();
-        if clip.duration <= 0.0 {
+        if clip.duration() <= 0.0 {
             return;
         }
-        if clip.loop_mode == LoopMode::Once && self.cursor >= clip.duration {
+        if acacia_animation3d::engine::clip_loop_mode(clip) == LoopMode::Once && self.cursor >= clip.duration() {
             self.seek(0.0);
         }
         self.playing = true;

@@ -185,7 +185,7 @@ fn check_clip(
 ) -> Result<LoadedClipSource<'static>, MotionDatabaseAuthoringError> {
     use MotionDatabaseAuthoringError::Incompatible;
     let clip: AnimationClip = read_imported(state, store, target, entry.clip_id)?;
-    if clip.tracks.resident().is_err() {
+    if acacia_animation3d::engine::clip_tracks(&clip).resident().is_err() {
         return Err(Incompatible(format!(
             "clip {} streams its curves in segments; disable streaming on clips baked into a motion database",
             entry.clip_id
@@ -195,16 +195,22 @@ fn check_clip(
     let retarget = match entry.retarget {
         Some(retarget) => {
             let map: RetargetMap = read_imported(state, store, target, retarget.map)?;
-            if map.source_skeleton() != retarget.source_skeleton {
+            if acacia_animation3d::engine::retarget_map_source_skeleton(&map) != retarget.source_skeleton {
                 return Err(Incompatible(format!(
                     "retarget map {} converts from skeleton {}, not the authored source skeleton {}",
                     retarget.map,
-                    map.source_skeleton(),
+                    acacia_animation3d::engine::retarget_map_source_skeleton(&map),
                     retarget.source_skeleton
                 )));
             }
             let from = read_skeleton(state, server, store, target, retarget.source_skeleton)?;
-            read_skeleton(state, server, store, target, map.target_skeleton())?;
+            read_skeleton(
+                state,
+                server,
+                store,
+                target,
+                acacia_animation3d::engine::retarget_map_target_skeleton(&map),
+            )?;
             load_imported::<RetargetMap, _>(state, server, store, target, retarget.map, Incompatible)?;
             Some((Arc::new(map), Arc::new(from)))
         }

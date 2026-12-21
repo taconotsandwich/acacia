@@ -21,12 +21,14 @@
 //! [`acacia_core::playback`], until `release_playback` or
 //! `release_playback_owner` reclaims it.
 
+pub(crate) const ANIMATOR2D_OVERLAY: &str = "acacia.animation2d.animator2d";
+pub(crate) const MISSING_ANIMATOR2D: &str = "entity has no Animator2D";
+
 mod playback;
 pub use playback::{
     acacia_animator2d_pause, acacia_animator2d_play, acacia_animator2d_resume, acacia_animator2d_set_clock,
     acacia_animator2d_set_speed,
 };
-pub(crate) use playback::{write_clock, write_pause, write_play, write_resume, write_speed};
 
 mod queries;
 pub use queries::{acacia_animator2d_current_frame, acacia_animator2d_get_clock, acacia_animator2d_just_finished};

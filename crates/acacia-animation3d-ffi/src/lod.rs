@@ -1,14 +1,7 @@
-use super::{FfiEntity, StatusCode, set_last_error, with_world_mut};
-use crate::commands::AnimationCommand;
-use acacia_animation3d::{AnimationLodMode, Animator3D};
+use super::{ANIMATOR3D_OVERLAY, FfiEntity, MISSING_ANIMATOR3D, StatusCode, set_last_error};
+use acacia_animation3d::{AnimationLodMode, Animator3D, engine};
 use acacia_core::Entity;
-use acacia_scripting_ffi::domain_commands::push_domain_command;
-
-/// Sets the level and takes it from the view, so the next frame keeps it.
-pub(crate) fn pin_lod_level(animator: &mut Animator3D, level: u8) {
-    animator.lod_mode = AnimationLodMode::Manual;
-    animator.lod_level = level;
-}
+use acacia_scripting_core::checked_write::{read_component, write_component};
 
 /// Read who sets the animator's bone LOD level (0 = view, 1 = manual).
 ///
@@ -22,16 +15,19 @@ pub unsafe extern "C" fn acacia_animator3d_get_lod_mode(entity: FfiEntity, out: 
             set_last_error("null output pointer");
             return StatusCode::InvalidArgument;
         }
-        with_animator!(entity, |animator| {
-            // SAFETY: `out` was checked non-null and C# passes it as one writable byte.
-            unsafe {
-                *out = match animator.lod_mode {
-                    AnimationLodMode::View => 0,
-                    AnimationLodMode::Manual => 1,
-                }
-            };
-            StatusCode::Ok
-        })
+        match read_component::<Animator3D>(Entity::from(entity), ANIMATOR3D_OVERLAY, MISSING_ANIMATOR3D) {
+            Ok(animator) => {
+                // SAFETY: `out` was checked non-null and C# passes it as one writable byte.
+                unsafe {
+                    *out = match animator.lod_mode() {
+                        AnimationLodMode::View => 0,
+                        AnimationLodMode::Manual => 1,
+                    }
+                };
+                StatusCode::Ok
+            }
+            Err(status) => status,
+        }
     })
 }
 
@@ -51,19 +47,13 @@ pub unsafe extern "C" fn acacia_animator3d_set_lod_mode(entity: FfiEntity, mode:
                 return StatusCode::InvalidArgument;
             }
         };
-        if acacia_scripting_core::script_commands::is_deferred() {
-            return with_animator!(entity, |_animator| {
-                push_domain_command(AnimationCommand::SetAnimator3DLodMode {
-                    entity: Entity::from(entity),
-                    mode,
-                });
-                StatusCode::Ok
-            });
-        }
-        with_animator_mut!(entity, |animator| {
-            animator.lod_mode = mode;
-            StatusCode::Ok
-        })
+        write_component::<Animator3D, AnimationLodMode, &'static str>(
+            Entity::from(entity),
+            ANIMATOR3D_OVERLAY,
+            MISSING_ANIMATOR3D,
+            |_| Ok(mode),
+            engine::apply_lod_mode,
+        )
     })
 }
 
@@ -79,11 +69,14 @@ pub unsafe extern "C" fn acacia_animator3d_get_lod_level(entity: FfiEntity, out:
             set_last_error("null output pointer");
             return StatusCode::InvalidArgument;
         }
-        with_animator!(entity, |animator| {
-            // SAFETY: `out` was checked non-null and C# passes it as one writable byte.
-            unsafe { *out = animator.lod_level };
-            StatusCode::Ok
-        })
+        match read_component::<Animator3D>(Entity::from(entity), ANIMATOR3D_OVERLAY, MISSING_ANIMATOR3D) {
+            Ok(animator) => {
+                // SAFETY: `out` was checked non-null and C# passes it as one writable byte.
+                unsafe { *out = animator.lod_level() };
+                StatusCode::Ok
+            }
+            Err(status) => status,
+        }
     })
 }
 
@@ -95,19 +88,13 @@ pub unsafe extern "C" fn acacia_animator3d_get_lod_level(entity: FfiEntity, out:
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_set_lod_level(entity: FfiEntity, level: u8) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        if acacia_scripting_core::script_commands::is_deferred() {
-            return with_animator!(entity, |_animator| {
-                push_domain_command(AnimationCommand::SetAnimator3DLodLevel {
-                    entity: Entity::from(entity),
-                    level,
-                });
-                StatusCode::Ok
-            });
-        }
-        with_animator_mut!(entity, |animator| {
-            pin_lod_level(animator, level);
-            StatusCode::Ok
-        })
+        write_component::<Animator3D, u8, &'static str>(
+            Entity::from(entity),
+            ANIMATOR3D_OVERLAY,
+            MISSING_ANIMATOR3D,
+            |_| Ok(level),
+            engine::apply_lod_level,
+        )
     })
 }
 

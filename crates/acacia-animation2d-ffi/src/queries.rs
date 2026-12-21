@@ -1,9 +1,10 @@
-use acacia_animation2d::Animator2D;
+use acacia_animation2d::{Animator2D, engine};
 use acacia_ffi_abi::{ArgError, Out};
-use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::{read_world, write_component_or_report};
+use acacia_scripting_core::checked_write::read_component;
 use acacia_scripting_core::ffi::clock::write_clock_name;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
+
+use crate::{ANIMATOR2D_OVERLAY, MISSING_ANIMATOR2D};
 
 /// Write `1` to `out` when a `LoopMode::Once` clip completed on the most
 /// recent tick, `0` otherwise. Returns [`StatusCode::ComponentNotFound`] when
@@ -16,11 +17,13 @@ pub extern "C" fn acacia_animator2d_just_finished(entity: FfiEntity, out: Out<'_
             return report("out", ArgError::Null { len: None });
         }
         let e = acacia_core::Entity::from(entity);
-        write_component_or_report::<Animator2D, _>(e, "entity has no Animator2D", |player| {
-            out.write(u8::from(player.just_finished()));
-            StatusCode::Ok
-        })
-        .unwrap_or_else(|status| status)
+        match read_component::<Animator2D>(e, ANIMATOR2D_OVERLAY, MISSING_ANIMATOR2D) {
+            Ok(player) => {
+                out.write(u8::from(player.just_finished()));
+                StatusCode::Ok
+            }
+            Err(status) => status,
+        }
     })
 }
 
@@ -35,11 +38,13 @@ pub extern "C" fn acacia_animator2d_current_frame(entity: FfiEntity, out: Out<'_
             return report("out", ArgError::Null { len: None });
         }
         let e = acacia_core::Entity::from(entity);
-        write_component_or_report::<Animator2D, _>(e, "entity has no Animator2D", |player| {
-            out.write(player.current_frame().map_or(-1, |f| f as i32));
-            StatusCode::Ok
-        })
-        .unwrap_or_else(|status| status)
+        match read_component::<Animator2D>(e, ANIMATOR2D_OVERLAY, MISSING_ANIMATOR2D) {
+            Ok(player) => {
+                out.write(player.current_frame().map_or(-1, |f| f as i32));
+                StatusCode::Ok
+            }
+            Err(status) => status,
+        }
     })
 }
 
@@ -60,23 +65,12 @@ pub unsafe extern "C" fn acacia_animator2d_get_clock(
             return report("out_len", ArgError::Null { len: None });
         }
         let e = acacia_core::Entity::from(entity);
-        match read_world(|world| {
-            if !world.is_alive(e) {
-                set_last_error("entity is not alive");
-                return StatusCode::EntityDead;
+        match read_component::<Animator2D>(e, ANIMATOR2D_OVERLAY, MISSING_ANIMATOR2D) {
+            Ok(player) => {
+                // SAFETY: Caller guarantees `out_ptr` points to `out_cap` writable bytes.
+                unsafe { write_clock_name(Some(engine::animator_clock_id(&player)), out_ptr, out_cap, out_len) }
             }
-            let Some(player) = world.get_component::<Animator2D>(e) else {
-                set_last_error("entity has no Animator2D");
-                return StatusCode::ComponentNotFound;
-            };
-            // SAFETY: Caller guarantees `out_ptr` points to `out_cap` writable bytes.
-            unsafe { write_clock_name(Some(player.clock()), out_ptr, out_cap, out_len) }
-        }) {
-            Some(status) => status,
-            None => {
-                set_last_error("no world pointer set");
-                StatusCode::InternalError
-            }
+            Err(status) => status,
         }
     })
 }

@@ -140,30 +140,29 @@ pub struct Animator3D {
         rename = "Graph",
         group = crate::node_descriptors::AnimatorGraphKey
     )]
-    pub graph_instance: GraphInstance,
+    pub(crate) graph_instance: GraphInstance,
     #[node_component(
         skip,
         default = AnimationParameters::new(&ParameterLayout::default())
     )]
-    pub parameters: AnimationParameters,
+    pub(crate) parameters: AnimationParameters,
     #[node_component(skip, default = ParameterLayout::default())]
-    #[doc(hidden)]
-    pub parameter_layout: ParameterLayout,
+    pub(crate) parameter_layout: ParameterLayout,
     #[node_component(skip, default = RootMotionMode::default())]
-    pub root_motion_mode: RootMotionMode,
+    pub(crate) root_motion_mode: RootMotionMode,
     #[node_component(
         rename = "Speed",
         group = crate::node_descriptors::FiniteF32Key
     )]
-    pub speed: f32,
+    pub(crate) speed: f32,
     #[node_component(rename = "UpdateMode")]
-    pub update_mode: AnimationUpdateMode,
+    pub(crate) update_mode: AnimationUpdateMode,
     #[node_component(rename = "LodMode", display = "LOD Mode")]
-    pub lod_mode: AnimationLodMode,
+    pub(crate) lod_mode: AnimationLodMode,
     #[node_component(rename = "LodLevel", display = "LOD Level")]
-    pub lod_level: u8,
+    pub(crate) lod_level: u8,
     #[node_component(rename = "Clock", default = ClockId::GAME)]
-    pub clock: ClockId,
+    pub(crate) clock: ClockId,
     #[node_component(skip, default = HashMap::new())]
     montage_instances: HashMap<String, MontageInstance>,
     #[node_component(skip, default = ActiveTagTracker::new())]
@@ -183,7 +182,7 @@ pub struct Animator3D {
 }
 
 impl Animator3D {
-    pub fn new(graph_id: AssetId, state_size: u32, layout: &ParameterLayout) -> Self {
+    pub(crate) fn new(graph_id: AssetId, state_size: u32, layout: &ParameterLayout) -> Self {
         Self {
             graph_instance: GraphInstance::new(graph_id, state_size),
             parameters: AnimationParameters::new(layout),
@@ -205,7 +204,7 @@ impl Animator3D {
         }
     }
 
-    pub fn from_graph_handle(graph: Handle<AnimationGraph>) -> Self {
+    pub(crate) fn from_graph_handle(graph: Handle<AnimationGraph>) -> Self {
         let Some(compiled) = graph.get() else {
             return Self {
                 graph_instance: GraphInstance::from_handle(graph, 0),
@@ -252,7 +251,7 @@ impl Animator3D {
     /// Whether the named graph can still arrive, so `parameter_layout` may not
     /// be the graph's yet. A graph that failed, or that nothing can load, is
     /// not pending: it never will arrive.
-    pub fn is_graph_pending(&self, server: &AssetServer) -> bool {
+    pub(crate) fn is_graph_pending(&self, server: &AssetServer) -> bool {
         let graph_id = self.graph_instance.graph_id();
         if self.last_synced_graph.is_some() || graph_id == AssetId::NIL {
             return false;
@@ -266,7 +265,7 @@ impl Animator3D {
         }
     }
 
-    pub fn set_graph_handle(&mut self, graph: Handle<AnimationGraph>) {
+    pub(crate) fn set_graph_handle(&mut self, graph: Handle<AnimationGraph>) {
         if self.graph_instance.graph_id() != graph.id() {
             self.lose_play_channels();
             self.last_synced_graph = None;
@@ -276,8 +275,7 @@ impl Animator3D {
 
     /// Synchronize state storage and parameters with the loaded graph, carrying
     /// equivalent node state across reloads of the same graph asset.
-    #[doc(hidden)]
-    pub fn sync_to_graph(&mut self, graph: &Arc<AnimationGraph>) {
+    pub(crate) fn sync_to_graph(&mut self, graph: &Arc<AnimationGraph>) {
         if let Some(previous) = self.last_synced_graph.take()
             && !Arc::ptr_eq(&previous, graph)
         {
@@ -295,12 +293,78 @@ impl Animator3D {
 
     /// Drop all runtime graph state so the next `sync_to_graph` starts from defaults
     /// instead of carrying state across.
-    #[doc(hidden)]
-    pub fn reset_graph_state(&mut self) {
+    pub(crate) fn reset_graph_state(&mut self) {
         self.lose_play_channels();
         self.graph_instance.state.clear();
         self.graph_instance.runtime.clear();
         self.last_synced_graph = None;
+    }
+
+    // --- Properties ----------------------------------------------------------
+
+    /// Playback speed multiplier.
+    pub fn speed(&self) -> f32 {
+        self.speed
+    }
+
+    /// Set playback speed multiplier. Non-finite values are ignored.
+    pub fn set_speed(&mut self, speed: f32) {
+        if speed.is_finite() {
+            self.speed = speed;
+        }
+    }
+
+    /// Simulation clock driving this animator.
+    pub fn update_mode(&self) -> AnimationUpdateMode {
+        self.update_mode
+    }
+
+    /// Select which simulation clock drives this animator.
+    pub fn set_update_mode(&mut self, mode: AnimationUpdateMode) {
+        self.update_mode = mode;
+    }
+
+    /// Clock domain name driving this animator (`"game"` by default).
+    pub fn clock(&self) -> &str {
+        self.clock.as_str()
+    }
+
+    /// Assign the clock domain driving this animator. Invalid names are ignored.
+    pub fn set_clock(&mut self, clock: &str) {
+        if let Ok(clock_id) = ClockId::new(clock) {
+            self.clock = clock_id;
+        }
+    }
+
+    /// Root motion application mode.
+    pub fn root_motion_mode(&self) -> RootMotionMode {
+        self.root_motion_mode
+    }
+
+    /// Set root motion application mode.
+    pub fn set_root_motion_mode(&mut self, mode: RootMotionMode) {
+        self.root_motion_mode = mode;
+    }
+
+    /// Bone LOD mode (`View` or `Manual`).
+    pub fn lod_mode(&self) -> AnimationLodMode {
+        self.lod_mode
+    }
+
+    /// Select bone LOD mode (`View` or `Manual`).
+    pub fn set_lod_mode(&mut self, mode: AnimationLodMode) {
+        self.lod_mode = mode;
+    }
+
+    /// Current bone LOD level (`0` evaluates every bone).
+    pub fn lod_level(&self) -> u8 {
+        self.lod_level
+    }
+
+    /// Set the bone LOD level and switch to [`AnimationLodMode::Manual`].
+    pub fn set_lod_level(&mut self, level: u8) {
+        self.lod_mode = AnimationLodMode::Manual;
+        self.lod_level = level;
     }
 
     // --- Parameter shortcuts (delegate to AnimationParameters + layout) ------
@@ -340,8 +404,7 @@ impl Animator3D {
     }
 
     /// Read-only access to all active montage instances, keyed by slot name.
-    #[doc(hidden)]
-    pub fn montage_instances(&self) -> &HashMap<String, MontageInstance> {
+    pub(crate) fn montage_instances(&self) -> &HashMap<String, MontageInstance> {
         &self.montage_instances
     }
 }

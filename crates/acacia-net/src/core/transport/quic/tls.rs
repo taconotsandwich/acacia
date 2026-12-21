@@ -67,7 +67,7 @@ pub(super) fn make_server_config(identity: &NetworkServerIdentity) -> Result<Ser
     // Rustls' ring signing-key loader only borrows the DER during parsing.
     // Keep the sole temporary copy in `Zeroizing` so it is wiped as soon as
     // the opaque signing key has been constructed.
-    let key_bytes = Zeroizing::new(identity.private_key_der().to_vec());
+    let key_bytes = Zeroizing::new(identity.export_private_key_der().to_vec());
     let key_der = PrivateKeyDer::try_from(key_bytes.as_slice())
         .map_err(|error| TransportError::Backend(format!("private key: {error:?}")))?;
     let signing_key = rustls::crypto::ring::sign::any_supported_type(&key_der)

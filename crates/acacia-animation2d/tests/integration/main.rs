@@ -5,7 +5,7 @@
 //! the *consumer* of the sprite asset layer — render2d pins the contributor
 //! seam itself with a stub in `render_feature::tests`.
 
-use acacia_animation2d::{AnimationPlugin2D, Animator2D, PlaybackDirection, SpriteAnimationClip};
+use acacia_animation2d::{AnimationPlugin2D, PlaybackDirection, SpriteAnimationClip, engine};
 use acacia_app::App;
 use acacia_core::{Aabb2D, AssetId, FilterMode};
 use acacia_ecs::transform2d::WorldTransform2D;
@@ -64,12 +64,12 @@ fn make_global(position: Vec2) -> WorldTransform2D {
 fn one_frame_clip(frame: Handle<Sprite>) -> Handle<SpriteAnimationClip> {
     let handle = Handle::<SpriteAnimationClip>::new(AssetId::new());
     handle.set_loading();
-    handle.set_loaded(SpriteAnimationClip {
-        frames: vec![frame],
-        frame_offsets: vec![0.0, 1.0],
-        repeat_count: 0,
-        direction: PlaybackDirection::Forward,
-    });
+    handle.set_loaded(engine::clip_new(
+        vec![frame],
+        vec![0.0, 1.0],
+        0,
+        PlaybackDirection::Forward,
+    ));
     handle
 }
 
@@ -100,7 +100,7 @@ fn collect_clones_animator_resolved_sprite() {
     app.world.add_component(entity, SpriteRenderer::new(authored.clone()));
     app.world.add_component(entity, make_global(Vec2::ZERO));
     app.world
-        .add_component(entity, Animator2D::new(one_frame_clip(animated)));
+        .add_component(entity, engine::animator_new(one_frame_clip(animated)));
 
     let frame = collect_sprites(&app.world);
     assert_eq!(frame.sprites.len(), 1);
@@ -129,7 +129,7 @@ fn collect_uses_animator_override_for_collected_atlas() {
     app.world.add_component(entity, SpriteRenderer::new(authored));
     app.world.add_component(entity, make_global(Vec2::ZERO));
     app.world
-        .add_component(entity, Animator2D::new(one_frame_clip(animated)));
+        .add_component(entity, engine::animator_new(one_frame_clip(animated)));
 
     let frame = collect_sprites(&app.world);
     assert_eq!(frame.sprites.len(), 1);

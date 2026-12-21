@@ -1,14 +1,14 @@
 use super::*;
-use acacia_animation2d::{Animator2D, SpriteAnimationClip};
+use acacia_animation2d::{Animator2D, SpriteAnimationClip, engine};
 use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_ffi_abi::Out;
 use acacia_loader::Handle;
-use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
+use acacia_scripting_core::{FfiEntity, StatusCode};
 
 fn setup_world() -> World {
     let mut world = World::new();
@@ -34,7 +34,7 @@ fn play_inserts_player_and_starts_playback() {
                 .expect("player inserted");
             assert!(p.is_playing());
             assert_eq!(p.time(), 0.0);
-            assert_eq!(p.animation().id(), id);
+            assert_eq!(engine::animator_animation(&p).id(), id);
         });
     })
     .expect("no world is bound");
@@ -207,6 +207,63 @@ fn set_and_get_clock_round_trip() {
         assert_eq!(&buf[..len as usize], b"cutscene");
     })
     .expect("no world is bound");
+}
+
+#[test]
+fn deferred_writes_check_immediately_and_read_through_overlay() {
+    use acacia_scripting_core::script_commands::{
+        begin_script_overlay, clear_commands, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands,
+    };
+
+    crate::register();
+    let mut world = setup_world();
+    let entity = world.spawn();
+    let ffi_entity = FfiEntity::from(entity);
+    let clip_id = AssetId::new();
+    let clip_bytes = *clip_id.value().as_bytes();
+
+    enter_world(&mut world, |_| {
+        begin_script_overlay();
+        enter_deferred();
+
+        assert_eq!(
+            acacia_animator2d_set_speed(ffi_entity, 2.0),
+            StatusCode::ComponentNotFound
+        );
+        assert_eq!(acacia_animator2d_play(ffi_entity, Some(&clip_bytes)), StatusCode::Ok);
+        assert_eq!(
+            acacia_animator2d_set_speed(ffi_entity, f32::NAN),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(acacia_animator2d_set_speed(ffi_entity, 2.5), StatusCode::Ok);
+        assert_eq!(acacia_animator2d_pause(ffi_entity), StatusCode::Ok);
+
+        let name = b"cutscene";
+        // SAFETY: `name` points to 8 valid UTF-8 bytes.
+        let status = unsafe { acacia_animator2d_set_clock(ffi_entity, name.as_ptr(), name.len() as i32) };
+        assert_eq!(status, StatusCode::Ok);
+
+        let mut buf = [0_u8; 64];
+        let mut len = 0_u32;
+        // SAFETY: `buf` holds 64 writable bytes and `len` is valid.
+        let status = unsafe { acacia_animator2d_get_clock(ffi_entity, buf.as_mut_ptr(), 64, Out::from(&mut len)) };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(&buf[..len as usize], b"cutscene");
+
+        exit_deferred();
+        end_script_overlay();
+    })
+    .expect("no world is bound");
+
+    assert!(world.get_component::<Animator2D>(entity).is_none());
+    flush_core_commands(&mut world);
+
+    let player = world.get_component::<Animator2D>(entity).expect("flushed animator");
+    assert_eq!(engine::animator_animation(&player).id(), clip_id);
+    assert_eq!(player.speed(), 2.5);
+    assert!(!player.is_playing());
+    assert_eq!(player.clock(), "cutscene");
+    clear_commands();
 }
 
 mod owned;

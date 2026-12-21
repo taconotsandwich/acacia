@@ -203,13 +203,13 @@ fn animator2d_tick_system_isolates_game_real_and_custom_clocks() {
 
     let real_e = app.world.spawn();
     let mut real_anim = Animator2D::new(clip.clone());
-    real_anim.set_clock(ClockId::REAL);
+    real_anim.set_clock_id(ClockId::REAL);
     real_anim.play(clip.clone());
     app.world.add_component(real_e, real_anim);
 
     let cutscene_e = app.world.spawn();
     let mut cutscene_anim = Animator2D::new(clip.clone());
-    cutscene_anim.set_clock(cutscene);
+    cutscene_anim.set_clock_id(cutscene);
     cutscene_anim.play(clip);
     app.world.add_component(cutscene_e, cutscene_anim);
 

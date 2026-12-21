@@ -22,21 +22,41 @@ fn emitted_clip_keeps_quantized_storage_through_runtime_decode() {
     };
     let settings = no_lod_settings();
     let (packed, packed_size) = read_clip(&settings);
-    assert!(packed.tracks.resident().unwrap().bones[0].translations.is_compressed());
+    assert!(
+        acacia_animation3d::engine::clip_tracks(&packed)
+            .resident()
+            .unwrap()
+            .bones[0]
+            .translations
+            .is_compressed()
+    );
     let (lossless, lossless_size) = read_clip(&ModelImportSettings {
         animation_compression: ClipCompressionSettings::lossless(),
         ..settings
     });
     assert!(
-        !lossless.tracks.resident().unwrap().bones[0]
+        !acacia_animation3d::engine::clip_tracks(&lossless)
+            .resident()
+            .unwrap()
+            .bones[0]
             .translations
             .is_compressed()
     );
     assert!(packed_size < lossless_size);
     for sample in 0..1024 {
         let time = sample as f32 / 1023.0;
-        let error = (packed.tracks.resident().unwrap().bones[0].translations.sample(time)
-            - lossless.tracks.resident().unwrap().bones[0].translations.sample(time))
+        let error = (acacia_animation3d::engine::clip_tracks(&packed)
+            .resident()
+            .unwrap()
+            .bones[0]
+            .translations
+            .sample(time)
+            - acacia_animation3d::engine::clip_tracks(&lossless)
+                .resident()
+                .unwrap()
+                .bones[0]
+                .translations
+                .sample(time))
         .length();
         assert!(error <= 0.001, "{time}: {error}");
     }
@@ -73,7 +93,14 @@ fn model_overrides_apply_to_sparse_clips_without_hiding_unknown_tracks() {
     let outputs = by_subasset(&emitted.result);
     let bytes = std::fs::read(&outputs["animation/1.acaciadata"].output_path).unwrap();
     let clip: AnimationClip = acacia_animation3d::asset_codec::decode(&bytes).unwrap();
-    assert!(!clip.tracks.resident().unwrap().morphs[0].weights.is_compressed());
+    assert!(
+        !acacia_animation3d::engine::clip_tracks(&clip)
+            .resident()
+            .unwrap()
+            .morphs[0]
+            .weights
+            .is_compressed()
+    );
 
     let output = tempfile::tempdir().unwrap();
     let ctx = execute_request(AssetId::new(), output.path());
@@ -150,7 +177,7 @@ fn bone_override_follows_its_bone_when_reimport_inserts_a_bone() {
         let bytes = std::fs::read(&by_subasset(&emitted.result)["animation/0.acaciadata"].output_path).unwrap();
         let clip: AnimationClip = acacia_animation3d::asset_codec::decode(&bytes).unwrap();
         let bone_names = &doc.skeleton.as_ref().unwrap().bone_names;
-        clip.tracks
+        acacia_animation3d::engine::clip_tracks(&clip)
             .resident()
             .unwrap()
             .bones
@@ -192,7 +219,8 @@ fn every_model_clip_emits_its_own_lazy_segment_outputs() {
         let output = outputs[&format!("animation/{clip_number}.acaciadata")];
         let bytes = std::fs::read(&output.output_path).unwrap();
         let clip: AnimationClip = acacia_animation3d::asset_codec::decode(&bytes).unwrap();
-        let acacia_animation3d::ClipTrackStorage::Segmented(index) = &clip.tracks else {
+        let acacia_animation3d::ClipTrackStorage::Segmented(index) = acacia_animation3d::engine::clip_tracks(&clip)
+        else {
             panic!("segmented")
         };
         assert_eq!(index.segments().len(), 2);
