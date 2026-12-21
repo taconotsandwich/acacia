@@ -50,8 +50,8 @@ pub(crate) use native_libs::finish_native_libs;
 use options::{BuildBundleOptions, print_build_bundle_help};
 use package::{MacosPackageOptions, package_macos_app, package_tarball};
 pub use plan::BuildSelectorSource;
-use plan::prepare_bundle_plan;
 pub(crate) use plan::selector_is_current;
+use plan::{HEADED_APPS, prepare_bundle_plan};
 use platform::HostPlatform;
 pub use platform::{HostPlatformError, host_target_platform};
 pub(crate) use sign::seal_dev_app;
@@ -192,7 +192,7 @@ fn build_bundle_with_options(
 
     require_tool_in_path("cargo")?;
     let headed = requires_headed_app(&plan.artifacts);
-    require_headed_app_packages(headed)?;
+    require_headed_app_packages(&root, options.release, headed)?;
     let package_options = validate_packaging_options(&options, platform, headed, &overrides)?;
     let app_dir = macos_app_dir(&output);
 
@@ -241,7 +241,7 @@ fn build_bundle_with_options(
         let editor = project::build_application(
             &root,
             &output,
-            "acacia-editor",
+            HEADED_APPS[0],
             options.release,
             &import_worker_bin,
             editor_options,
@@ -249,7 +249,7 @@ fn build_bundle_with_options(
         let launcher = project::build_application(
             &root,
             &output,
-            "acacia-launcher",
+            HEADED_APPS[1],
             options.release,
             &import_worker_bin,
             acacia_build::build::BuildOptions {
@@ -427,12 +427,11 @@ fn requires_headed_app(artifacts: &[BundleArtifact]) -> bool {
     artifacts.contains(&BundleArtifact::EditorApp) || artifacts.contains(&BundleArtifact::Launcher)
 }
 
-/// The editor and launcher projects enable the UI and Rust scripting
-/// packages, which acacia-build compiles only through this tool's features
-/// of the same names. Fail before any cargo build rather than after it.
-fn require_headed_app_packages(headed: bool) -> Result<(), BundleError> {
-    if headed && !cfg!(all(feature = "acacia-ui", feature = "scripting-rs")) {
-        return Err(BundleError::MissingHeadedAppFeatures);
+/// Validate that every headed tool application's enabled engine packages are
+/// compiled into this tool's `acacia-build` before any cargo or .NET build.
+fn require_headed_app_packages(root: &Path, release: bool, headed: bool) -> Result<(), BundleError> {
+    if headed {
+        project::preflight_headed_applications(root, release)?;
     }
     Ok(())
 }

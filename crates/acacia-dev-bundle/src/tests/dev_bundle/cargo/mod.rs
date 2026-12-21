@@ -44,6 +44,33 @@ fn import_worker_build_is_exact_and_feature_scoped() {
 }
 
 #[test]
+fn import_worker_cargo_args_deduplicates_features_keeping_import_worker_first() {
+    assert_eq!(
+        import_worker_cargo_args(
+            false,
+            &[
+                "acacia-core".to_string(),
+                "import-worker".to_string(),
+                "scripting-rs".to_string(),
+                "acacia-core".to_string(),
+                "scripting-rs".to_string(),
+                "acacia-ui".to_string(),
+            ],
+        ),
+        vec![
+            "build",
+            "-p",
+            "acacia-import",
+            "--bin",
+            "acacia-import-worker",
+            "--no-default-features",
+            "--features",
+            "import-worker,acacia-core,scripting-rs,acacia-ui",
+        ]
+    );
+}
+
+#[test]
 fn build_bundle_bins_fails_without_a_manifest() {
     let temp = tempfile::tempdir().unwrap();
     let identity = acacia_engine_identity::compiled();

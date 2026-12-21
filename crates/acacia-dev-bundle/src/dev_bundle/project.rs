@@ -1,15 +1,49 @@
 use std::path::{Path, PathBuf};
 
-use super::BundleError;
+use super::{BundleError, plan::HEADED_APPS};
 use acacia_asset::RuntimeRole;
 use acacia_build::{
-    build::{BuildOptions, build_project},
+    BuildError,
+    build::{BuildContext, BuildOptions, build_project},
+    error::AssetBuildError,
     platform::{BuildProfile, TargetPlatform},
 };
 
 pub(super) struct BuiltApplication {
     pub executable: PathBuf,
     pub payload: PathBuf,
+}
+
+fn build_profile(release: bool) -> BuildProfile {
+    if release {
+        BuildProfile::Release
+    } else {
+        BuildProfile::Dev
+    }
+}
+
+pub(super) fn preflight_headed_applications(root: &Path, release: bool) -> Result<(), BundleError> {
+    let target = TargetPlatform::detect_native_host().ok_or(BundleError::DesktopHostRequired)?;
+    let profile = build_profile(release);
+    for name in HEADED_APPS {
+        let app_dir = root.join(format!("crates/{name}-app"));
+        if let Err(error) = BuildContext::new(&app_dir, profile, target, RuntimeRole::Client, None) {
+            return Err(match error {
+                BuildError::Assets(asset_error) => match *asset_error {
+                    AssetBuildError::UncompiledEnginePackage { package, features } => {
+                        BundleError::MissingHeadedAppFeatures {
+                            app: name.to_owned(),
+                            package,
+                            features,
+                        }
+                    }
+                    other => BuildError::Assets(Box::new(other)).into(),
+                },
+                other => other.into(),
+            });
+        }
+    }
+    Ok(())
 }
 
 pub(super) fn build_application(
@@ -24,11 +58,7 @@ pub(super) fn build_application(
     // can be stale or missing; import with the worker this bundle ships.
     options.import_worker = Some(import_worker.to_path_buf());
     let target = TargetPlatform::detect_native_host().ok_or(BundleError::DesktopHostRequired)?;
-    let profile = if release {
-        BuildProfile::Release
-    } else {
-        BuildProfile::Dev
-    };
+    let profile = build_profile(release);
     options.bundle_dir = Some(application_bundle_dir(output, name, target, profile));
     let paths = build_project(
         &root.join(format!("crates/{name}-app")),

@@ -108,7 +108,11 @@ pub enum BundleError {
     MissingAppName {
         path: PathBuf,
     },
-    MissingHeadedAppFeatures,
+    MissingHeadedAppFeatures {
+        app: String,
+        package: String,
+        features: Vec<String>,
+    },
     MacosOptionsRequirePackage,
     HeadlessMacosPackageUnsupported,
     MacosOptionsRequireMacosHost,
@@ -197,9 +201,11 @@ impl fmt::Display for BundleError {
             Self::MissingBinary { kind, path } => write!(f, "missing {kind} binary: {}", path.display()),
             Self::MissingStagedBundle { kind, path } => write!(f, "missing {kind}: {}", path.display()),
             Self::MissingAppName { path } => write!(f, "missing .app name: {}", path.display()),
-            Self::MissingHeadedAppFeatures => f.write_str(
-                "the editor and launcher apps need acacia-dev-bundle built with \
-                 --features acacia-ui,scripting-rs; run it through `just bundle`",
+            Self::MissingHeadedAppFeatures { app, package, features } => write!(
+                f,
+                "headed app '{app}' requires engine package '{package}' ({}), which is not compiled into \
+                 acacia-dev-bundle; build with --features headed or run it through `just bundle`",
+                features.join(", ")
             ),
             Self::MacosOptionsRequirePackage => {
                 f.write_str("--signing-identity and --notarize-profile require --package")
@@ -261,7 +267,7 @@ impl std::error::Error for BundleError {
             | Self::MissingBinary { .. }
             | Self::MissingStagedBundle { .. }
             | Self::MissingAppName { .. }
-            | Self::MissingHeadedAppFeatures
+            | Self::MissingHeadedAppFeatures { .. }
             | Self::MacosOptionsRequirePackage
             | Self::HeadlessMacosPackageUnsupported
             | Self::MacosOptionsRequireMacosHost

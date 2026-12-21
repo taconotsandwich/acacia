@@ -23,7 +23,7 @@ Package: none. Zone: dev.
 |---|---|
 | `bundle` | `cmd_bundle`: dispatches `build`, `install`, `reinstall`, `uninstall`, `dev` and help |
 | `dev_bundle` | `cmd_build_bundle`, `build_bundle`, `BuildBundleOutput`, `BundleError`: the build and stage pass, staging lock and top-level error enum |
-| `src/dev_bundle/options.rs`, `plan.rs`, `cargo.rs`, `dotnet.rs`, `project.rs` | `BuildBundleOptions`; `prepare_bundle_plan` resolves the selector (`BuildSelectorSource`) and writes the schema-tagged editor package build manifest; cargo builds of the CLI, play child and import worker; .NET builds and `Acacia.Sdk` local NuGet packing; editor and launcher builds |
+| `src/dev_bundle/options.rs`, `plan.rs`, `cargo.rs`, `dotnet.rs`, `project.rs` | `BuildBundleOptions`; `prepare_bundle_plan` resolves the selector (`BuildSelectorSource`) and writes the schema-tagged editor package build manifest; cargo builds of the CLI, play child and deduplicated import worker; .NET builds and `Acacia.Sdk` local NuGet packing; `preflight_headed_applications` and tool app builds |
 | `src/dev_bundle/stage.rs`, `platform.rs` | Headed macOS, headed Linux and CLI-only staging; host and target platform detection (`HostPlatformError`) |
 | `src/dev_bundle/native_libs.rs`, `src/dev_bundle/native_libs/` | `finish_native_libs`, `NativeLibsError`: uses `acacia-native-libs` (`pinned_library_dirs`, `needed_libraries`, `stage_libraries`) to copy shared libraries into a bundle copy with its licenses and sources; `macho.rs` plans the macOS edits: every dylib id and reference becomes `@rpath/<file name>`, every run-path entry outside the bundle is deleted, each tool gets `Bundle::native_rpath` and each dylib `@loader_path`, and every edited file is signed ad hoc until the bundle's own signing (the dev slot signing plan signs the dylibs first); `check.rs` fails a finished bundle copy that still loads or searches outside itself: a tool or bundled library naming a dependency that is neither bundled nor an operating system library, an absolute or bundle-leaving run path, a dylib id other than `@rpath/<file>`, the play child loading a bundled library, or a library file whose license folder lacks `SOURCES.txt` or a source archive it names; the managed assemblies a prefix keeps in `lib/dotnet` are no library |
 | `src/dev_bundle/sign.rs`, `package.rs` | Development signing and `seal_dev_app`; `package_macos_app` (signed DMG, `notarytool`; `MacosPackageOptions` hold the codesign identity, ad hoc `-` when none is given, and an optional notarization profile) and `package_tarball` |
@@ -64,9 +64,9 @@ Package: none. Zone: dev.
 1. One bundle build at a time per source: the staging lock is a regular file in
    the output root, never a symlink. The engine identity is captured before the
    builds and must be unchanged after them, so a bundle never mixes two sources.
-2. A headed bundle without the `acacia-ui` and `scripting-rs` features fails
-   before any cargo build. An install first signs a throwaway file to check its
-   identity, and packaging flags are validated up front, failing in seconds.
+2. Headed bundles preflight `HEADED_APPS` via `BuildContext::new` before
+   any build (`MissingHeadedAppFeatures`). Install checks its signing
+   identity and packaging flags up front, failing in seconds.
 3. macOS development binaries are signed with fixed per-tool identifiers so
    privacy grants and debugger attach survive rebuilds; staged `.app` entries
    are symlinks, so packaging and installs copy real files.
@@ -116,8 +116,8 @@ Package: none. Zone: dev.
 
 ## Features
 
-- `acacia-ui`, `scripting-rs`: forward to `acacia-build` so the editor and
-  launcher compile; `just bundle` turns both on.
+- `headed`: catalog-synced by `just packages sync --write`, forwarding every
+  `acacia-build` feature in `acacia-editor`'s closure; `just bundle` turns it on.
 
 ## Testing
 
