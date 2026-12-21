@@ -41,13 +41,8 @@ fn sync_designer_canvas_does_not_request_frame_when_mount_has_error() {
     app.world.insert_resource(store);
 
     let alive_canvas = app.world.spawn();
-    app.world.add_component(
-        alive_canvas,
-        UICanvasMount {
-            host,
-            element: target_element,
-        },
-    );
+    app.world
+        .add_component(alive_canvas, UICanvasMount::new(host, target_element));
     app.world.insert_resource(UIDesignerMount {
         canvas: Some(alive_canvas),
         path: "assets/ui/hud.html".into(),
@@ -94,24 +89,20 @@ fn shell_canvas(document: acacia_node::NodeAsset) -> UICanvas {
     let handle = Handle::new(AssetId::new());
     assert!(acacia_loader::engine::handle_set_loading(&handle));
     assert!(acacia_loader::engine::handle_set_loaded(&handle, document));
-    UICanvas {
-        document_id: handle,
-        mode: RenderMode::ScreenSpaceOverlay,
-        scale_mode: CanvasScaleMode::ConstantPixelSize,
-        target_window: acacia_window::PRIMARY_WINDOW_ID,
-        sort_layer: 0,
-        sort_order: 0,
-        target_camera: None,
-        world_placement: None,
-        reference_resolution: [1280.0, 720.0],
-        screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
-        match_width_or_height: 0.5,
-        pixels_per_unit: 100.0,
-        world_size: [1.0, 1.0],
-        depth_test: false,
-        face_camera: false,
-        clock: None,
-    }
+    UICanvas::default()
+        .with_document_id(handle)
+        .with_mode(RenderMode::ScreenSpaceOverlay)
+        .with_scale_mode(CanvasScaleMode::ConstantPixelSize)
+        .with_target_window(acacia_window::PRIMARY_WINDOW_ID)
+        .with_sort_layer(0)
+        .with_sort_order(0)
+        .with_reference_resolution([1280.0, 720.0])
+        .with_screen_match_mode(CanvasScreenMatchMode::MatchWidthOrHeight)
+        .with_match_width_or_height(0.5)
+        .with_pixels_per_unit(100.0)
+        .with_world_size([1.0, 1.0])
+        .with_depth_test(false)
+        .with_face_camera(false)
 }
 
 /// A designer asked to preview `ui/first.html` of a project on disk, in a
@@ -192,7 +183,7 @@ fn linked_sheets(app: &App, canvas: Entity) -> Vec<Stylesheet> {
         .unwrap()
         .css_handles
         .iter()
-        .map(|handle| handle.get().unwrap().stylesheet.clone())
+        .map(|handle| acacia_ui_core::engine::stylesheet(&handle.get().unwrap()).clone())
         .collect()
 }
 

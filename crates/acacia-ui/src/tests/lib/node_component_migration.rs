@@ -69,24 +69,20 @@ fn expected_ui_canvas_descriptor() -> ComponentDescriptor {
 }
 
 fn sample_canvas() -> UICanvas {
-    UICanvas {
-        document_id: Handle::<NodeAsset>::new(AssetId::NIL),
-        mode: RenderMode::ScreenSpaceOverlay,
-        scale_mode: CanvasScaleMode::ConstantPixelSize,
-        target_window: PRIMARY_WINDOW_ID,
-        sort_layer: 1,
-        sort_order: 3,
-        target_camera: None,
-        world_placement: None,
-        reference_resolution: [1280.0, 720.0],
-        screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
-        match_width_or_height: 0.5,
-        pixels_per_unit: 100.0,
-        world_size: [1.0, 1.0],
-        depth_test: true,
-        face_camera: false,
-        clock: None,
-    }
+    UICanvas::default()
+        .with_document_id(Handle::<NodeAsset>::new(AssetId::NIL))
+        .with_mode(RenderMode::ScreenSpaceOverlay)
+        .with_scale_mode(CanvasScaleMode::ConstantPixelSize)
+        .with_target_window(PRIMARY_WINDOW_ID)
+        .with_sort_layer(1)
+        .with_sort_order(3)
+        .with_reference_resolution([1280.0, 720.0])
+        .with_screen_match_mode(CanvasScreenMatchMode::MatchWidthOrHeight)
+        .with_match_width_or_height(0.5)
+        .with_pixels_per_unit(100.0)
+        .with_world_size([1.0, 1.0])
+        .with_depth_test(true)
+        .with_face_camera(false)
 }
 
 fn collect_rust_sources(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
@@ -157,19 +153,19 @@ fn ui_node_component_descriptors_match_expected_contracts() {
     );
 
     let default_canvas = UICanvas::decode_component(&canvas_reg.default_fn.as_ref().unwrap()().unwrap()).unwrap();
-    assert_eq!(default_canvas.mode, RenderMode::ScreenSpaceOverlay);
-    assert_eq!(default_canvas.scale_mode, CanvasScaleMode::ConstantPixelSize);
-    assert_eq!(default_canvas.target_window, PRIMARY_WINDOW_ID);
-    assert_eq!(default_canvas.reference_resolution, [960.0, 540.0]);
+    assert_eq!(default_canvas.mode(), RenderMode::ScreenSpaceOverlay);
+    assert_eq!(default_canvas.scale_mode(), CanvasScaleMode::ConstantPixelSize);
+    assert_eq!(default_canvas.target_window(), PRIMARY_WINDOW_ID);
+    assert_eq!(default_canvas.reference_resolution(), [960.0, 540.0]);
     assert_eq!(
-        default_canvas.screen_match_mode,
+        default_canvas.screen_match_mode(),
         CanvasScreenMatchMode::MatchWidthOrHeight
     );
-    assert_eq!(default_canvas.match_width_or_height, 0.5);
-    assert_eq!(default_canvas.pixels_per_unit, 100.0);
-    assert_eq!(default_canvas.world_size, [1.0, 1.0]);
-    assert!(default_canvas.depth_test);
-    assert!(!default_canvas.face_camera);
+    assert_eq!(default_canvas.match_width_or_height(), 0.5);
+    assert_eq!(default_canvas.pixels_per_unit(), 100.0);
+    assert_eq!(default_canvas.world_size(), [1.0, 1.0]);
+    assert!(default_canvas.depth_test());
+    assert!(!default_canvas.face_camera());
 }
 
 #[test]
@@ -229,8 +225,8 @@ fn ui_canvas_validation_rejects_invalid_values_without_mutating_existing() {
             "expected UICanvas rejection for {invalid:?}"
         );
         let kept = app.world.get_component::<UICanvas>(entity).unwrap();
-        assert_eq!(kept.sort_order, 3);
-        assert_eq!(kept.reference_resolution, [1280.0, 720.0]);
+        assert_eq!(kept.sort_order(), 3);
+        assert_eq!(kept.reference_resolution(), [1280.0, 720.0]);
     }
 }
 
@@ -258,8 +254,8 @@ fn saved_acacia_scenes_with_ui_components_load_cleanly() {
             .world
             .get_component::<UICanvas>(loaded.all_entities[0])
             .expect("main.acacia should hydrate UICanvas");
-        assert_eq!(canvas.mode, RenderMode::ScreenSpaceOverlay);
-        assert!(!canvas.depth_test);
+        assert_eq!(canvas.mode(), RenderMode::ScreenSpaceOverlay);
+        assert!(!canvas.depth_test());
     }
 
     let doc_id = uuid::Uuid::new_v4();
@@ -288,11 +284,11 @@ MatchWidthOrHeight = 1.0
     let loaded = load_node(&mut app.world, &registry, &scene_toml).expect("authored .acacia scene should load");
     {
         let canvas = app.world.get_component::<UICanvas>(loaded.all_entities[0]).unwrap();
-        assert_eq!(canvas.document_id.id().value(), doc_id);
-        assert_eq!(canvas.scale_mode, CanvasScaleMode::ScaleWithScreenSize);
-        assert_eq!(canvas.reference_resolution, [1920.0, 1080.0]);
-        assert_eq!(canvas.match_width_or_height, 1.0);
-        assert!(canvas.depth_test);
+        assert_eq!(canvas.document_id().id().value(), doc_id);
+        assert_eq!(canvas.scale_mode(), CanvasScaleMode::ScaleWithScreenSize);
+        assert_eq!(canvas.reference_resolution(), [1920.0, 1080.0]);
+        assert_eq!(canvas.match_width_or_height(), 1.0);
+        assert!(canvas.depth_test());
     }
 
     let saved = {
@@ -310,7 +306,7 @@ MatchWidthOrHeight = 1.0
             .world
             .get_component::<UICanvas>(reloaded.all_entities[0])
             .unwrap()
-            .document_id
+            .document_id()
             .id()
             .value(),
         doc_id

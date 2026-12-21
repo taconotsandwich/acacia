@@ -165,7 +165,10 @@ fn a_floating_window_uses_native_keyboard_focus_without_a_pointer_press() {
             ..Default::default()
         },
     );
-    app.world.get_component_mut::<UICanvas>(entity).unwrap().target_window = window;
+    app.world
+        .get_component_mut::<UICanvas>(entity)
+        .unwrap()
+        .set_target_window(window);
     {
         let dock = app.world.resource_mut::<EditorDock>();
         let mut frame = dock.frames.remove(&0).unwrap();
@@ -310,32 +313,25 @@ fn mounted_child_control_focus_belongs_to_its_host_window_without_declared_child
     let child = app.world.spawn();
     app.world.add_component(
         child,
-        UICanvas {
-            document_id: document,
-            mode: acacia_ui_mount::RenderMode::ScreenSpaceOverlay,
-            scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
-            target_window: PRIMARY_WINDOW_ID,
-            sort_layer: 1,
-            sort_order: 1,
-            target_camera: None,
-            world_placement: None,
-            reference_resolution: [200.0, 200.0],
-            screen_match_mode: acacia_ui_mount::CanvasScreenMatchMode::MatchWidthOrHeight,
-            match_width_or_height: 0.5,
-            pixels_per_unit: 100.0,
-            world_size: [1.0, 1.0],
-            depth_test: false,
-            face_camera: false,
-            clock: None,
-        },
+        UICanvas::default()
+            .with_document_id(document)
+            .with_mode(acacia_ui_mount::RenderMode::ScreenSpaceOverlay)
+            .with_scale_mode(acacia_ui_mount::CanvasScaleMode::ConstantPixelSize)
+            .with_target_window(PRIMARY_WINDOW_ID)
+            .with_sort_layer(1)
+            .with_sort_order(1)
+            .with_reference_resolution([200.0, 200.0])
+            .with_screen_match_mode(acacia_ui_mount::CanvasScreenMatchMode::MatchWidthOrHeight)
+            .with_match_width_or_height(0.5)
+            .with_pixels_per_unit(100.0)
+            .with_world_size([1.0, 1.0])
+            .with_depth_test(false)
+            .with_face_camera(false),
     );
     acacia_ui_mount::set_canvas_mount(
         &mut app.world,
         child,
-        Some(acacia_ui_mount::UICanvasMount {
-            host: entity,
-            element: window,
-        }),
+        Some(acacia_ui_mount::UICanvasMount::new(entity, window)),
     )
     .unwrap();
     run_until_idle(&mut app);

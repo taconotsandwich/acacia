@@ -341,24 +341,21 @@ fn setup_app_with_motion(
     let canvas = app.world.spawn();
     app.world.add_component(
         canvas,
-        UICanvas {
-            document_id: doc_handle,
-            mode: RenderMode::ScreenSpaceOverlay,
-            scale_mode: CanvasScaleMode::ConstantPixelSize,
-            target_window: PRIMARY_WINDOW_ID,
-            sort_layer: 1,
-            sort_order: 0,
-            target_camera: None,
-            world_placement: None,
-            reference_resolution: [SIZE as f32; 2],
-            screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
-            match_width_or_height: 0.5,
-            pixels_per_unit: 1.0,
-            world_size: [1.0, 1.0],
-            depth_test: false,
-            face_camera: false,
-            clock: Some(acacia_core::ClockId::GAME),
-        },
+        UICanvas::default()
+            .with_document_id(doc_handle)
+            .with_mode(RenderMode::ScreenSpaceOverlay)
+            .with_scale_mode(CanvasScaleMode::ConstantPixelSize)
+            .with_target_window(PRIMARY_WINDOW_ID)
+            .with_sort_layer(1)
+            .with_sort_order(0)
+            .with_reference_resolution([SIZE as f32; 2])
+            .with_screen_match_mode(CanvasScreenMatchMode::MatchWidthOrHeight)
+            .with_match_width_or_height(0.5)
+            .with_pixels_per_unit(1.0)
+            .with_world_size([1.0, 1.0])
+            .with_depth_test(false)
+            .with_face_camera(false)
+            .with_clock(Some(acacia_core::ClockId::GAME)),
     );
     app.update();
     acacia_ui_paint::ui_gpu_upload_system(&mut app.world);

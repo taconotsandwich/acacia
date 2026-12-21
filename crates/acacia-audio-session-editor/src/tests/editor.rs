@@ -423,21 +423,21 @@ fn drain_events(actions: &[QueuedAction]) -> Vec<PresentationUIEvent> {
 
 fn wire_event(sequence: u64, key: UIEventKey, id: &str, payload: &UIActionPayloadData) -> PresentationUIEvent {
     let entity = UIEvent::new("", false, false).target();
-    let event = acacia_editor_rs::ui::engine::event_from_action(
-        entity,
-        1,
+    let event = acacia_editor_rs::ui::engine::event_from_action(acacia_editor_rs::ui::engine::UIActionEventInit {
+        canvas: entity,
+        frame: 1,
         sequence,
-        1,
-        entity,
-        entity,
-        UIDispatchPhase::Target,
+        window: 1,
+        target: entity,
+        current_target: entity,
+        dispatch_phase: UIDispatchPhase::Target,
         key,
-        UIActionModifiers::EMPTY,
-        id.to_owned(),
-        None,
-        None,
+        modifiers: UIActionModifiers::EMPTY,
+        authored_id: id.to_owned(),
+        collection_view: None,
+        collection_key: None,
         payload,
-    )
+    })
     .unwrap();
     let wire = acacia_editor_rs::ui::event_codec::encode_ui_event(&event).unwrap();
     PresentationUIEvent {

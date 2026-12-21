@@ -47,7 +47,7 @@ fn tick(world: &mut World) {
             document.resolve(world, target.container).ok()?;
             Some((
                 target.clone(),
-                UIDynamicSourceId::new(canvas.target_window, target.image),
+                UIDynamicSourceId::new(canvas.target_window(), target.image),
             ))
         })
         .collect();

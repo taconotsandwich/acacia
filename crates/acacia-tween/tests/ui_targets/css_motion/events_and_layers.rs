@@ -203,23 +203,23 @@ fn screen_space_ui_keeps_animating_while_world_space_ui_freezes_at_game_scale_ze
         )
     };
 
-    let make_canvas = |doc, mode, placement, clock| UICanvas {
-        document_id: doc,
-        mode,
-        scale_mode: CanvasScaleMode::ConstantPixelSize,
-        target_window: PRIMARY_WINDOW_ID,
-        sort_layer: 1,
-        sort_order: 0,
-        target_camera: None,
-        world_placement: placement,
-        reference_resolution: [800.0, 600.0],
-        screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
-        match_width_or_height: 0.5,
-        pixels_per_unit: 100.0,
-        world_size: [4.0, 3.0],
-        depth_test: true,
-        face_camera: false,
-        clock,
+    let make_canvas = |doc, mode, placement, clock| {
+        UICanvas::default()
+            .with_document_id(doc)
+            .with_mode(mode)
+            .with_scale_mode(CanvasScaleMode::ConstantPixelSize)
+            .with_target_window(PRIMARY_WINDOW_ID)
+            .with_sort_layer(1)
+            .with_sort_order(0)
+            .with_world_placement(placement)
+            .with_reference_resolution([800.0, 600.0])
+            .with_screen_match_mode(CanvasScreenMatchMode::MatchWidthOrHeight)
+            .with_match_width_or_height(0.5)
+            .with_pixels_per_unit(100.0)
+            .with_world_size([4.0, 3.0])
+            .with_depth_test(true)
+            .with_face_camera(false)
+            .with_clock(clock)
     };
 
     let screen_e = app.world.spawn();
@@ -309,24 +309,20 @@ fn post_input_checked_transition_paints_start_value_before_advancing() {
     let canvas = app.world.spawn();
     app.world.add_component(
         canvas,
-        UICanvas {
-            document_id: Handle::new(AssetId::new()),
-            mode: RenderMode::ScreenSpaceOverlay,
-            scale_mode: CanvasScaleMode::ConstantPixelSize,
-            target_window: PRIMARY_WINDOW_ID,
-            sort_layer: 1,
-            sort_order: 0,
-            target_camera: None,
-            world_placement: None,
-            reference_resolution: [200.0, 200.0],
-            screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
-            match_width_or_height: 0.5,
-            pixels_per_unit: 100.0,
-            world_size: [2.0, 2.0],
-            depth_test: false,
-            face_camera: false,
-            clock: None,
-        },
+        UICanvas::default()
+            .with_document_id(Handle::new(AssetId::new()))
+            .with_mode(RenderMode::ScreenSpaceOverlay)
+            .with_scale_mode(CanvasScaleMode::ConstantPixelSize)
+            .with_target_window(PRIMARY_WINDOW_ID)
+            .with_sort_layer(1)
+            .with_sort_order(0)
+            .with_reference_resolution([200.0, 200.0])
+            .with_screen_match_mode(CanvasScreenMatchMode::MatchWidthOrHeight)
+            .with_match_width_or_height(0.5)
+            .with_pixels_per_unit(100.0)
+            .with_world_size([2.0, 2.0])
+            .with_depth_test(false)
+            .with_face_camera(false),
     );
     let state = acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_shared(
         &mut app.world,

@@ -21,13 +21,13 @@ pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
 fn world_space_canvases(world: &World, policy: ActivityPolicyKind) -> Vec<WorldSpaceCanvas> {
     let mut canvases = Vec::new();
     world.for_each_instance::<UICanvas>(policy, |entity, canvas| {
-        if canvas.mode == RenderMode::WorldSpace {
+        if canvas.mode() == RenderMode::WorldSpace {
             canvases.push(WorldSpaceCanvas {
                 entity,
-                placement: canvas.world_placement,
-                world_size: canvas.world_size,
-                sort_layer: canvas.sort_layer,
-                sort_order: canvas.sort_order,
+                placement: canvas.world_placement(),
+                world_size: canvas.world_size(),
+                sort_layer: canvas.sort_layer(),
+                sort_order: canvas.sort_order(),
             });
         }
     });

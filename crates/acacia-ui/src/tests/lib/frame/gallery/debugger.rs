@@ -76,24 +76,20 @@ fn live_debugger_gallery_exposes_layout_flags_geometry_and_computed_styles() {
     let canvas_uuid = app.world.assign_id(canvas);
     app.world.add_component(
         canvas,
-        UICanvas {
-            document_id: gallery_document(markup),
-            mode: RenderMode::ScreenSpaceOverlay,
-            scale_mode: CanvasScaleMode::ScaleWithScreenSize,
-            target_window: PRIMARY_WINDOW_ID,
-            sort_layer: 1,
-            sort_order: 0,
-            target_camera: None,
-            world_placement: None,
-            reference_resolution: [960.0, 540.0],
-            screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
-            match_width_or_height: 0.5,
-            pixels_per_unit: 100.0,
-            world_size: [1.0, 1.0],
-            depth_test: false,
-            face_camera: false,
-            clock: None,
-        },
+        UICanvas::default()
+            .with_document_id(gallery_document(markup))
+            .with_mode(RenderMode::ScreenSpaceOverlay)
+            .with_scale_mode(CanvasScaleMode::ScaleWithScreenSize)
+            .with_target_window(PRIMARY_WINDOW_ID)
+            .with_sort_layer(1)
+            .with_sort_order(0)
+            .with_reference_resolution([960.0, 540.0])
+            .with_screen_match_mode(CanvasScreenMatchMode::MatchWidthOrHeight)
+            .with_match_width_or_height(0.5)
+            .with_pixels_per_unit(100.0)
+            .with_world_size([1.0, 1.0])
+            .with_depth_test(false)
+            .with_face_camera(false),
     );
     app.run_frame(FrameExecution::UpdateOnly);
     if let Some(instance) = app.world.resource_mut::<UIDocumentStore>().get_mut(canvas) {

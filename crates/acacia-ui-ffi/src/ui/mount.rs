@@ -22,8 +22,8 @@ pub extern "C" fn acacia_ui_canvas_mount_get(entity: FfiEntity, out_data: Out<'_
             let mount = world
                 .get_component::<acacia_ui_mount::UICanvasMount>(e)
                 .map_or(UNMOUNTED, |mount| FfiUICanvasMount {
-                    host: FfiEntity::from(mount.host).0,
-                    element: acacia_events::entity_to_u64(mount.element),
+                    host: FfiEntity::from(mount.host()).0,
+                    element: acacia_events::entity_to_u64(mount.element()),
                 });
             out_data.write(mount);
             StatusCode::Ok
@@ -57,9 +57,11 @@ pub extern "C" fn acacia_ui_canvas_mount_set(entity: FfiEntity, data: In<'_, Ffi
                 return status;
             }
             let ffi = data;
-            let mount = bits_to_optional_entity(ffi.host).map(|host| acacia_ui_mount::UICanvasMount {
-                host,
-                element: bits_to_optional_entity(ffi.element).unwrap_or(acacia_core::Entity::PLACEHOLDER),
+            let mount = bits_to_optional_entity(ffi.host).map(|host| {
+                acacia_ui_mount::UICanvasMount::new(
+                    host,
+                    bits_to_optional_entity(ffi.element).unwrap_or(acacia_core::Entity::PLACEHOLDER),
+                )
             });
             match acacia_ui_mount::set_canvas_mount(world, e, mount) {
                 Ok(()) => StatusCode::Ok,

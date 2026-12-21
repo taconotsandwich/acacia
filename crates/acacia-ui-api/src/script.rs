@@ -35,6 +35,7 @@ pub use crate::UIListenerOptions;
 pub use crate::UIPointerButton;
 pub use crate::UIPointerButtons;
 pub use crate::UIPointerFacts;
+pub use crate::UIPointerId;
 pub use crate::UIPointerType;
 pub use crate::UIPopupReason;
 pub use crate::UIPosition2;

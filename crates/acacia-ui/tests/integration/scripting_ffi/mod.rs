@@ -136,7 +136,7 @@ fn canvas_add_loads_document_through_asset_server() {
                 .get_component::<acacia_ui_mount::UICanvas>(canvas_entity)
                 .expect("canvas should be added");
             assert!(
-                canvas.document_id.get().is_some(),
+                canvas.document_id().get().is_some(),
                 "managed UICanvas document handles should use the AssetServer handle"
             );
         });

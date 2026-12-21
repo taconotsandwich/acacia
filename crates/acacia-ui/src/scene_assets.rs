@@ -70,15 +70,16 @@ pub(crate) fn collect(
         {
             let base = server.id_to_path(id);
             let base = base.as_deref().filter(|key| !key.starts_with("asset:"));
-            for rule in &sheet.stylesheet.rules {
+            let stylesheet = acacia_ui_core::engine::stylesheet(&sheet);
+            for rule in &stylesheet.rules {
                 declarations(&rule.declarations, base, &mut references);
             }
-            for keyframes in &sheet.stylesheet.keyframes {
+            for keyframes in &stylesheet.keyframes {
                 for block in &keyframes.blocks {
                     declarations(&block.declarations, base, &mut references);
                 }
             }
-            for face in &sheet.stylesheet.font_faces {
+            for face in &stylesheet.font_faces {
                 if let Some(resolved) =
                     base.and_then(|key| acacia_ui_mount::systems::canvas_sync::resolve_css_href(key, &face.src))
                 {

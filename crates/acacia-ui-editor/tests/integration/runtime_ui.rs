@@ -170,24 +170,20 @@ fn ui_canvas_world(document: AssetId) -> NodeFile {
     app.world.assign_id(entity);
     app.world.add_component(
         entity,
-        acacia_ui_mount::UICanvas {
-            document_id: acacia_loader::Handle::<acacia_node::NodeAsset>::new(document),
-            mode: acacia_ui_mount::RenderMode::ScreenSpaceOverlay,
-            scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
-            target_window: acacia_window::PRIMARY_WINDOW_ID,
-            sort_layer: 1,
-            sort_order: 0,
-            target_camera: None,
-            world_placement: None,
-            reference_resolution: [1280.0, 720.0],
-            screen_match_mode: acacia_ui_mount::CanvasScreenMatchMode::MatchWidthOrHeight,
-            match_width_or_height: 0.5,
-            pixels_per_unit: 100.0,
-            world_size: [1.0, 1.0],
-            depth_test: false,
-            face_camera: false,
-            clock: None,
-        },
+        acacia_ui_mount::UICanvas::default()
+            .with_document_id(acacia_loader::Handle::<acacia_node::NodeAsset>::new(document))
+            .with_mode(acacia_ui_mount::RenderMode::ScreenSpaceOverlay)
+            .with_scale_mode(acacia_ui_mount::CanvasScaleMode::ConstantPixelSize)
+            .with_target_window(acacia_window::PRIMARY_WINDOW_ID)
+            .with_sort_layer(1)
+            .with_sort_order(0)
+            .with_reference_resolution([1280.0, 720.0])
+            .with_screen_match_mode(acacia_ui_mount::CanvasScreenMatchMode::MatchWidthOrHeight)
+            .with_match_width_or_height(0.5)
+            .with_pixels_per_unit(100.0)
+            .with_world_size([1.0, 1.0])
+            .with_depth_test(false)
+            .with_face_camera(false),
     );
     save_world_node(&app.world, Uuid::new_v4(), "UIWorld", &[entity]).expect("world should serialize")
 }

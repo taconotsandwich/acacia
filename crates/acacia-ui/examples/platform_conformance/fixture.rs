@@ -213,22 +213,18 @@ impl Fixture {
 }
 
 fn canvas(document: Handle<NodeAsset>, target_window: WindowId) -> UICanvas {
-    UICanvas {
-        document_id: document,
-        target_window,
-        mode: RenderMode::ScreenSpaceOverlay,
-        scale_mode: CanvasScaleMode::ConstantPixelSize,
-        sort_layer: 1,
-        sort_order: 0,
-        target_camera: None,
-        world_placement: None,
-        reference_resolution: [320.0, 240.0],
-        screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
-        match_width_or_height: 0.5,
-        pixels_per_unit: 100.0,
-        world_size: [1.0, 1.0],
-        depth_test: false,
-        face_camera: false,
-        clock: None,
-    }
+    UICanvas::default()
+        .with_document_id(document)
+        .with_target_window(target_window)
+        .with_mode(RenderMode::ScreenSpaceOverlay)
+        .with_scale_mode(CanvasScaleMode::ConstantPixelSize)
+        .with_sort_layer(1)
+        .with_sort_order(0)
+        .with_reference_resolution([320.0, 240.0])
+        .with_screen_match_mode(CanvasScreenMatchMode::MatchWidthOrHeight)
+        .with_match_width_or_height(0.5)
+        .with_pixels_per_unit(100.0)
+        .with_world_size([1.0, 1.0])
+        .with_depth_test(false)
+        .with_face_camera(false)
 }

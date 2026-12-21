@@ -34,21 +34,21 @@ fn handle_preview_with_surfaces_returns_none_for_unhandled_event() {
         let state = store.get(canvas).unwrap();
         let node = state.find_authored_node(&app.world, "box").unwrap();
         let source = acacia_ui_mount::UIActionSource::new(&app.world, state, node);
-        acacia_ui_api::engine::event_from_action(
+        acacia_ui_api::engine::event_from_action(acacia_ui_api::engine::UIActionEventInit {
             canvas,
-            0,
-            0,
-            0,
-            source.node,
-            source.node,
-            acacia_ui_api::UIDispatchPhase::Target,
-            acacia_ui_api::UIEventId::Reset.at(acacia_ui_api::UIEventPhase::End),
-            acacia_ui_api::UIActionModifiers::EMPTY,
-            "box".to_owned(),
-            None,
-            None,
-            &acacia_ui_api::UIActionPayloadData::None,
-        )
+            frame: 0,
+            sequence: 0,
+            window: 0,
+            target: source.node,
+            current_target: source.node,
+            dispatch_phase: acacia_ui_api::UIDispatchPhase::Target,
+            key: acacia_ui_api::UIEventId::Reset.at(acacia_ui_api::UIEventPhase::End),
+            modifiers: acacia_ui_api::UIActionModifiers::EMPTY,
+            authored_id: "box".to_owned(),
+            collection_view: None,
+            collection_key: None,
+            payload: &acacia_ui_api::UIActionPayloadData::None,
+        })
         .expect("reset event")
     };
     let thread = SessionThread::spawn(EditorSession::default).unwrap();

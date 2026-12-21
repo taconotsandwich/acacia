@@ -58,7 +58,7 @@ pub(super) fn mount_controls(
 ) -> acacia_core::Entity {
     let child = world.spawn();
     world.add_component(child, overlay(loaded(CONTROLS_DOC), OTHER_WINDOW));
-    world.add_component(child, UICanvasMount { host, element });
+    world.add_component(child, UICanvasMount::new(host, element));
     settle(world);
     child
 }

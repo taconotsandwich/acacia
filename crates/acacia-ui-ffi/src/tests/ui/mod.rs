@@ -197,10 +197,16 @@ fn canvas_add_get_round_trips_every_setting() {
             let canvas = world
                 .get_component::<acacia_ui_mount::UICanvas>(canvas_entity)
                 .expect("the canvas is added");
-            assert_eq!(canvas.scale_mode, acacia_ui_mount::CanvasScaleMode::ScaleWithScreenSize);
-            assert_eq!(canvas.screen_match_mode, acacia_ui_mount::CanvasScreenMatchMode::Shrink);
-            assert!(!canvas.depth_test);
-            assert!(canvas.face_camera);
+            assert_eq!(
+                canvas.scale_mode(),
+                acacia_ui_mount::CanvasScaleMode::ScaleWithScreenSize
+            );
+            assert_eq!(
+                canvas.screen_match_mode(),
+                acacia_ui_mount::CanvasScreenMatchMode::Shrink
+            );
+            assert!(!canvas.depth_test());
+            assert!(canvas.face_camera());
         });
         let out = canvas_of(FfiEntity::from(canvas_entity)).expect("the canvas reads back");
         assert_eq!(out.document_id, [8; 16]);

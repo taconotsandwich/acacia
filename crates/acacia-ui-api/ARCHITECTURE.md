@@ -31,7 +31,7 @@ Package: none. Zone: runtime.
 | `src/web_event.rs` | Script-facing DOM `UIEvent` and 8 typed web event structs (`PointerEvent`, `KeyboardEvent`, `FocusEvent`, `InputEvent`, `WheelEvent`, `DragEvent`, `ToggleEvent`, `CommandEvent`) |
 | `src/geometry.rs`, `src/navigation.rs` | `DomRect`, `UIElementRect`, `UIExtent`, `UIPresentationHit`; focus, scrolling, selection and popup vocabulary |
 | `src/authoring.rs`, `src/authoring/` | Authoring fragments, entries, manifest merge and digest |
-| `src/listener.rs`, `src/engine.rs` | Listener options, host kinds and `UIListenerCallback` (feature `ecs`); engine listener helpers (`ui_listener_callback`, `ui_listener_id`, `event_canvas`) |
+| `src/listener.rs`, `src/engine.rs` | Listener options, host kinds and `UIListenerCallback` (feature `ecs`); engine listener and event helpers (`ui_listener_callback`, `ui_listener_id`, `event_canvas`, `event_from_action`, `prepare_synthetic_event`, `UIActionEventInit`, `UISyntheticEventInit`) |
 | `src/motion.rs` | Motion port, scroll motion tracks (`UIScrollMotion`, `UIScrollAxisCurve`), property backend traits, schedule set names |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 

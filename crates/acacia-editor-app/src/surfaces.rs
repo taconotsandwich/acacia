@@ -158,7 +158,7 @@ fn tick(world: &mut World) {
         .into_iter()
         .filter_map(|target| {
             let canvas = world.get_component::<UICanvas>(target.canvas)?;
-            let window = canvas.target_window;
+            let window = canvas.target_window();
             let scale = world
                 .get_resource::<Windows>()
                 .and_then(|windows| windows.get(window).map(|window| window.scale_factor))

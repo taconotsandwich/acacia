@@ -128,9 +128,10 @@ pub fn ui_css_restyle_system(world: &mut World) {
                         let base = crate::mounted::resolve_urls::base_of(
                             state.external_css_keys.get(order).map(String::as_str),
                         );
+                        let parsed = acacia_ui_core::engine::stylesheet(&sheet);
                         state.external_stylesheets[order] = Some(match base {
-                            Some(base) => crate::mounted::resolve_urls::resolve_stylesheet(&sheet.stylesheet, base),
-                            None => sheet.stylesheet.clone(),
+                            Some(base) => crate::mounted::resolve_urls::resolve_stylesheet(parsed, base),
+                            None => parsed.clone(),
                         });
                         restyled = true;
                     }

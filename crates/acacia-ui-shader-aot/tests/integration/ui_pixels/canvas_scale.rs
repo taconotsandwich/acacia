@@ -209,24 +209,20 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     let entity = world.spawn();
     world.add_component(
         entity,
-        UICanvas {
-            document_id: document,
-            mode: RenderMode::ScreenSpaceOverlay,
-            scale_mode: CanvasScaleMode::ConstantPhysicalSize,
-            target_window: PRIMARY_WINDOW_ID,
-            sort_layer: 1,
-            sort_order: 0,
-            target_camera: None,
-            world_placement: None,
-            reference_resolution: [SIZE as f32; 2],
-            screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
-            match_width_or_height: 0.5,
-            pixels_per_unit: 1.0,
-            world_size: [1.0; 2],
-            depth_test: false,
-            face_camera: false,
-            clock: None,
-        },
+        UICanvas::default()
+            .with_document_id(document)
+            .with_mode(RenderMode::ScreenSpaceOverlay)
+            .with_scale_mode(CanvasScaleMode::ConstantPhysicalSize)
+            .with_target_window(PRIMARY_WINDOW_ID)
+            .with_sort_layer(1)
+            .with_sort_order(0)
+            .with_reference_resolution([SIZE as f32; 2])
+            .with_screen_match_mode(CanvasScreenMatchMode::MatchWidthOrHeight)
+            .with_match_width_or_height(0.5)
+            .with_pixels_per_unit(1.0)
+            .with_world_size([1.0; 2])
+            .with_depth_test(false)
+            .with_face_camera(false),
     );
     ui_canvas_sync_system(&mut world);
     ui_frame_context_system(&mut world);

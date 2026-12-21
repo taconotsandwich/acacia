@@ -125,7 +125,10 @@ fn escape_clears_the_selection_in_a_floating_hierarchy_window() {
             ..Default::default()
         },
     );
-    app.world.get_component_mut::<UICanvas>(entity).unwrap().target_window = window;
+    app.world
+        .get_component_mut::<UICanvas>(entity)
+        .unwrap()
+        .set_target_window(window);
     let mut frame = app.world.resource_mut::<EditorDock>().frames.remove(&0).unwrap();
     frame.owner = DockWindow::Floating("world-hierarchy".into());
     frame

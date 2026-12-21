@@ -148,24 +148,20 @@ pub fn open_for_field(
         world.insert_resource(UIOnScreenKeyboard::default());
     }
 
-    let ui_canvas = UICanvas {
-        document_id: handle,
-        mode: RenderMode::ScreenSpaceOverlay,
-        scale_mode: CanvasScaleMode::ConstantPixelSize,
-        target_window: window,
-        sort_layer: u8::MAX,
-        sort_order: i16::MAX,
-        target_camera: None,
-        world_placement: None,
-        reference_resolution: [960.0, 540.0],
-        screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
-        match_width_or_height: 0.5,
-        pixels_per_unit: 100.0,
-        world_size: [1.0, 1.0],
-        depth_test: true,
-        face_camera: false,
-        clock: None,
-    };
+    let ui_canvas = UICanvas::default()
+        .with_document_id(handle)
+        .with_mode(RenderMode::ScreenSpaceOverlay)
+        .with_scale_mode(CanvasScaleMode::ConstantPixelSize)
+        .with_target_window(window)
+        .with_sort_layer(u8::MAX)
+        .with_sort_order(i16::MAX)
+        .with_reference_resolution([960.0, 540.0])
+        .with_screen_match_mode(CanvasScreenMatchMode::MatchWidthOrHeight)
+        .with_match_width_or_height(0.5)
+        .with_pixels_per_unit(100.0)
+        .with_world_size([1.0, 1.0])
+        .with_depth_test(true)
+        .with_face_camera(false);
     let build_cfg = UICanvasBuildConfig {
         target_window: window,
         ..UICanvasBuildConfig::from_canvas(&ui_canvas)

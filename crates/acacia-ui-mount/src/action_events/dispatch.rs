@@ -11,7 +11,7 @@ use acacia_events::{
     DispatchPhase, EngineEventQueue, EntityEventCallback, EntityEventContext, EventListeners, ListenerId,
     ListenerOptions, PropagationOutcome, ancestor_chain, dispatch_on_parent_chain, propagate,
 };
-use acacia_ui_api::engine::{prepare_synthetic_event, ui_listener_id};
+use acacia_ui_api::engine::{UISyntheticEventInit, prepare_synthetic_event, ui_listener_id};
 use acacia_ui_api::{
     UICommandError, UIDispatchOutcome, UIDispatchPhase, UIEvent, UIEventKey, UIListenerCall, UIListenerCallback,
     UIListenerHostKind, UIListenerId, UIListenerOptions, dom_event_name,
@@ -134,17 +134,19 @@ impl EntityEventCallback for UIEntityListenerCallback {
                 };
                 prepare_synthetic_event(
                     &mut prepared,
-                    *canvas,
-                    *target,
-                    context.current_target,
-                    *window,
-                    authored_id.clone(),
-                    to_ui_dispatch_phase(context.phase),
-                    context.options.passive,
-                    PropagationOutcome {
-                        default_prevented: ui_outcome.default_prevented,
-                        propagation_stopped: ui_outcome.propagation_stopped,
-                        immediate_propagation_stopped: ui_outcome.immediate_propagation_stopped,
+                    UISyntheticEventInit {
+                        canvas: *canvas,
+                        target: *target,
+                        current_target: context.current_target,
+                        window: *window,
+                        authored_id: authored_id.clone(),
+                        dispatch_phase: to_ui_dispatch_phase(context.phase),
+                        passive: context.options.passive,
+                        outcome: PropagationOutcome {
+                            default_prevented: ui_outcome.default_prevented,
+                            propagation_stopped: ui_outcome.propagation_stopped,
+                            immediate_propagation_stopped: ui_outcome.immediate_propagation_stopped,
+                        },
                     },
                 );
                 self.inner.call(

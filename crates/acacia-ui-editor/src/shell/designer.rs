@@ -116,7 +116,7 @@ fn sync_designer_canvas(world: &mut World) {
         store
             .get(host)
             .and_then(|doc| doc.element_handle(world, "ui-designer-canvas"))
-            .map(|element| UICanvasMount { host, element })
+            .map(|element| UICanvasMount::new(host, element))
     };
     let Some(target) = target else {
         *world.resource_mut::<UIDesignerMount>() = mount;
@@ -194,7 +194,7 @@ fn sync_designer_canvas(world: &mut World) {
         if mount.reference_resolution != request.reference_resolution
             && let Some(ui_canvas) = world.get_component_mut::<UICanvas>(canvas)
         {
-            ui_canvas.reference_resolution = request.reference_resolution;
+            ui_canvas.set_reference_resolution(request.reference_resolution);
             mount.reference_resolution = request.reference_resolution;
             dirty = true;
         }
@@ -285,9 +285,9 @@ fn present_preview_document(
     assert!(acacia_loader::engine::handle_set_loaded(&handle, document));
     if let Some(canvas) = existing {
         let component = world.get_component_mut::<UICanvas>(canvas).unwrap();
-        let switched = component.document_id.id() != asset;
-        component.document_id = handle.clone();
-        component.reference_resolution = reference_resolution;
+        let switched = component.document_id().id() != asset;
+        component.set_document_id(handle.clone());
+        component.set_reference_resolution(reference_resolution);
         let loaded_doc = handle.get().expect("the handle was loaded above");
         let replaced = world
             .resource_scope::<UIDocumentStore, _>(|world, store| match store.get_mut(canvas) {
@@ -304,24 +304,20 @@ fn present_preview_document(
     let canvas = world.spawn();
     world.add_component(
         canvas,
-        UICanvas {
-            document_id: handle,
-            mode: RenderMode::ScreenSpaceOverlay,
-            scale_mode: CanvasScaleMode::ConstantPixelSize,
-            target_window: acacia_window::PRIMARY_WINDOW_ID,
-            sort_layer: 1,
-            sort_order: 0,
-            target_camera: None,
-            world_placement: None,
-            reference_resolution,
-            screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
-            match_width_or_height: 0.5,
-            pixels_per_unit: 100.0,
-            world_size: [1.0, 1.0],
-            depth_test: false,
-            face_camera: false,
-            clock: None,
-        },
+        UICanvas::default()
+            .with_document_id(handle)
+            .with_mode(RenderMode::ScreenSpaceOverlay)
+            .with_scale_mode(CanvasScaleMode::ConstantPixelSize)
+            .with_target_window(acacia_window::PRIMARY_WINDOW_ID)
+            .with_sort_layer(1)
+            .with_sort_order(0)
+            .with_reference_resolution(reference_resolution)
+            .with_screen_match_mode(CanvasScreenMatchMode::MatchWidthOrHeight)
+            .with_match_width_or_height(0.5)
+            .with_pixels_per_unit(100.0)
+            .with_world_size([1.0, 1.0])
+            .with_depth_test(false)
+            .with_face_camera(false),
     );
     (canvas, None)
 }
@@ -338,13 +334,11 @@ fn attach_external_stylesheets(state: &mut acacia_ui_mount::MountedUIInstance, s
         let Some(stylesheet) = stylesheet else {
             continue;
         };
-        let handle = Handle::new(AssetId::new());
+        let handle = Handle::<CascadingStyleSheets>::new(AssetId::new());
         assert!(acacia_loader::engine::handle_set_loading(&handle));
         assert!(acacia_loader::engine::handle_set_loaded(
             &handle,
-            CascadingStyleSheets {
-                stylesheet: stylesheet.clone(),
-            }
+            acacia_ui_core::engine::cascading_style_sheets(stylesheet.clone())
         ));
         state.css_asset_orders.insert(handle.id(), order);
         state.css_handles.push(handle);

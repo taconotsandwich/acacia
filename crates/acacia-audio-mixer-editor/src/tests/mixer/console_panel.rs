@@ -9,21 +9,21 @@ use super::action_number;
 /// One change event carrying `payload`.
 fn change_event(payload: UIActionPayloadData) -> UIEvent {
     let entity = UIEvent::new("", false, false).target();
-    acacia_editor_rs::ui::engine::event_from_action(
-        entity,
-        1,
-        1,
-        1,
-        entity,
-        entity,
-        UIDispatchPhase::Target,
-        UIEventId::Change.at(UIEventPhase::End),
-        UIActionModifiers::EMPTY,
-        String::new(),
-        None,
-        None,
-        &payload,
-    )
+    acacia_editor_rs::ui::engine::event_from_action(acacia_editor_rs::ui::engine::UIActionEventInit {
+        canvas: entity,
+        frame: 1,
+        sequence: 1,
+        window: 1,
+        target: entity,
+        current_target: entity,
+        dispatch_phase: UIDispatchPhase::Target,
+        key: UIEventId::Change.at(UIEventPhase::End),
+        modifiers: UIActionModifiers::EMPTY,
+        authored_id: String::new(),
+        collection_view: None,
+        collection_key: None,
+        payload: &payload,
+    })
     .unwrap()
 }
 

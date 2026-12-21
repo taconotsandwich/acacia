@@ -64,13 +64,7 @@ fn modal_menu_over_mount(world: &mut World, host: acacia_core::Entity) {
 /// nothing of a point its mount takes, the canvas under it sees every point.
 fn over_a_back_canvas(world: &mut World, host: acacia_core::Entity) {
     let back = world.spawn();
-    world.add_component(
-        back,
-        UICanvas {
-            sort_order: -1,
-            ..overlay(loaded(BACK_DOC), PRIMARY_WINDOW_ID)
-        },
-    );
+    world.add_component(back, overlay(loaded(BACK_DOC), PRIMARY_WINDOW_ID).with_sort_order(-1));
     let panel = element(world, host, "panel");
     let child = mount_controls(world, host, panel);
     let field = element(world, child, "field");

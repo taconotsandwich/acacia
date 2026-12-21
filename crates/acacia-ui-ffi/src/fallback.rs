@@ -21,225 +21,240 @@ use acacia_ui_mount::UIDrawItem;
 /// `World` is entered on the calling thread.
 ///
 /// Every live-world-only method defaults to [`StatusCode::Unsupported`].
-#[allow(unused_variables)]
 pub trait UIDomFallback {
-    fn is_mounted(&self, canvas: Entity) -> bool {
+    fn is_mounted(&self, _canvas: Entity) -> bool {
         false
     }
 
-    fn document_instance(&self, canvas: Entity) -> Option<UIDocumentInstanceId> {
+    fn document_instance(&self, _canvas: Entity) -> Option<UIDocumentInstanceId> {
         None
     }
 
-    fn root(&self, canvas: Entity) -> Option<Entity> {
+    fn root(&self, _canvas: Entity) -> Option<Entity> {
         None
     }
 
-    fn get_element(&self, canvas: Entity, element: Entity) -> bool {
+    fn get_element(&self, _canvas: Entity, _element: Entity) -> bool {
         false
     }
 
-    fn get_element_by_id(&self, canvas: Entity, id: &str) -> Option<Entity> {
+    fn get_element_by_id(&self, _canvas: Entity, _id: &str) -> Option<Entity> {
         None
     }
 
-    fn clear_focus(&self, canvas: Entity) -> Result<bool, StatusCode> {
+    fn clear_focus(&self, _canvas: Entity) -> Result<bool, StatusCode> {
         Err(StatusCode::Unsupported)
     }
 
-    fn set_text_content(&self, canvas: Entity, element: Entity, text: &str) -> Result<bool, StatusCode> {
+    fn set_text_content(&self, _canvas: Entity, _element: Entity, _text: &str) -> Result<bool, StatusCode> {
         Err(StatusCode::Unsupported)
     }
 
-    fn set_attribute(&self, canvas: Entity, element: Entity, name: &str, value: &str) -> Result<bool, StatusCode> {
+    fn set_attribute(&self, _canvas: Entity, _element: Entity, _name: &str, _value: &str) -> Result<bool, StatusCode> {
         Err(StatusCode::Unsupported)
     }
 
-    fn remove_attribute(&self, canvas: Entity, element: Entity, name: &str) -> Result<bool, StatusCode> {
+    fn remove_attribute(&self, _canvas: Entity, _element: Entity, _name: &str) -> Result<bool, StatusCode> {
         Err(StatusCode::Unsupported)
     }
 
-    fn class_set(&self, canvas: Entity, element: Entity, token: &str, enabled: bool) -> Result<bool, StatusCode> {
+    fn class_set(&self, _canvas: Entity, _element: Entity, _token: &str, _enabled: bool) -> Result<bool, StatusCode> {
         Err(StatusCode::Unsupported)
     }
 
     fn class_replace(
         &self,
-        canvas: Entity,
-        element: Entity,
-        old_token: &str,
-        new_token: &str,
+        _canvas: Entity,
+        _element: Entity,
+        _old_token: &str,
+        _new_token: &str,
     ) -> Result<bool, StatusCode> {
         Err(StatusCode::Unsupported)
     }
 
     fn style_set_property(
         &self,
-        canvas: Entity,
-        element: Entity,
-        property: &str,
-        value: &str,
+        _canvas: Entity,
+        _element: Entity,
+        _property: &str,
+        _value: &str,
     ) -> Result<bool, StatusCode> {
         Err(StatusCode::Unsupported)
     }
 
-    fn style_remove_property(&self, canvas: Entity, element: Entity, property: &str) -> Result<bool, StatusCode> {
+    fn style_remove_property(&self, _canvas: Entity, _element: Entity, _property: &str) -> Result<bool, StatusCode> {
         Err(StatusCode::Unsupported)
     }
 
-    fn set_hidden(&self, canvas: Entity, element: Entity, value: bool) -> Result<bool, StatusCode> {
+    fn set_hidden(&self, _canvas: Entity, _element: Entity, _value: bool) -> Result<bool, StatusCode> {
         Err(StatusCode::Unsupported)
     }
 
-    fn set_enabled(&self, canvas: Entity, element: Entity, value: bool) -> Result<bool, StatusCode> {
+    fn set_enabled(&self, _canvas: Entity, _element: Entity, _value: bool) -> Result<bool, StatusCode> {
         Err(StatusCode::Unsupported)
     }
 
-    fn set_value(&self, canvas: Entity, element: Entity, value: &str) -> Result<bool, StatusCode> {
+    fn set_value(&self, _canvas: Entity, _element: Entity, _value: &str) -> Result<bool, StatusCode> {
         Err(StatusCode::Unsupported)
     }
 
-    fn set_value_as_number(&self, canvas: Entity, element: Entity, value: Option<f64>) -> Result<bool, StatusCode> {
+    fn set_value_as_number(&self, _canvas: Entity, _element: Entity, _value: Option<f64>) -> Result<bool, StatusCode> {
         Err(StatusCode::Unsupported)
     }
 
-    fn set_checked(&self, canvas: Entity, element: Entity, value: bool) -> Result<bool, StatusCode> {
+    fn set_checked(&self, _canvas: Entity, _element: Entity, _value: bool) -> Result<bool, StatusCode> {
         Err(StatusCode::Unsupported)
     }
 
-    fn set_read_only(&self, canvas: Entity, element: Entity, value: bool) -> Result<bool, StatusCode> {
+    fn set_read_only(&self, _canvas: Entity, _element: Entity, _value: bool) -> Result<bool, StatusCode> {
         Err(StatusCode::Unsupported)
     }
 
-    fn set_input_mode(&self, canvas: Entity, element: Entity, value: &str) -> Result<bool, StatusCode> {
+    fn set_input_mode(&self, _canvas: Entity, _element: Entity, _value: &str) -> Result<bool, StatusCode> {
         Err(StatusCode::Unsupported)
     }
 
-    fn set_expanded(&self, canvas: Entity, element: Entity, value: bool) -> Result<bool, StatusCode> {
+    fn set_expanded(&self, _canvas: Entity, _element: Entity, _value: bool) -> Result<bool, StatusCode> {
         Err(StatusCode::Unsupported)
     }
 
-    fn set_selected_index(&self, canvas: Entity, element: Entity, index: Option<i64>) -> Result<bool, StatusCode> {
+    fn set_selected_index(&self, _canvas: Entity, _element: Entity, _index: Option<i64>) -> Result<bool, StatusCode> {
         Err(StatusCode::Unsupported)
     }
 
     fn set_selected_key(
         &self,
-        canvas: Entity,
-        element: Entity,
-        key: Option<UICollectionKey>,
+        _canvas: Entity,
+        _element: Entity,
+        _key: Option<UICollectionKey>,
     ) -> Result<bool, StatusCode> {
         Err(StatusCode::Unsupported)
     }
 
     fn set_selected_keys(
         &self,
-        canvas: Entity,
-        element: Entity,
-        keys: Vec<UICollectionKey>,
+        _canvas: Entity,
+        _element: Entity,
+        _keys: Vec<UICollectionKey>,
     ) -> Result<bool, StatusCode> {
         Err(StatusCode::Unsupported)
     }
 
-    fn set_text_selection(&self, canvas: Entity, element: Entity, anchor: u32, focus: u32) -> Result<bool, StatusCode> {
+    fn set_text_selection(
+        &self,
+        _canvas: Entity,
+        _element: Entity,
+        _anchor: u32,
+        _focus: u32,
+    ) -> Result<bool, StatusCode> {
         Err(StatusCode::Unsupported)
     }
 
-    fn replace_selection(&self, canvas: Entity, element: Entity, text: &str) -> Result<bool, StatusCode> {
+    fn replace_selection(&self, _canvas: Entity, _element: Entity, _text: &str) -> Result<bool, StatusCode> {
         Err(StatusCode::Unsupported)
     }
 
-    fn set_text_ranges(&self, canvas: Entity, element: Entity, ranges: Vec<UITextRange>) -> Result<bool, StatusCode> {
+    fn set_text_ranges(
+        &self,
+        _canvas: Entity,
+        _element: Entity,
+        _ranges: Vec<UITextRange>,
+    ) -> Result<bool, StatusCode> {
         Err(StatusCode::Unsupported)
     }
 
     fn set_tree_expanded(
         &self,
-        canvas: Entity,
-        element: Entity,
-        key: UICollectionKey,
-        expanded: bool,
+        _canvas: Entity,
+        _element: Entity,
+        _key: UICollectionKey,
+        _expanded: bool,
     ) -> Result<bool, StatusCode> {
         Err(StatusCode::Unsupported)
     }
 
-    fn set_state(&self, canvas: Entity, element: Entity, name: &str, enabled: bool) -> Result<bool, StatusCode> {
+    fn set_state(&self, _canvas: Entity, _element: Entity, _name: &str, _enabled: bool) -> Result<bool, StatusCode> {
         Err(StatusCode::Unsupported)
     }
 
-    fn set_scroll_offset(&self, canvas: Entity, element: Entity, offset: [f32; 2]) -> Result<bool, StatusCode> {
+    fn set_scroll_offset(&self, _canvas: Entity, _element: Entity, _offset: [f32; 2]) -> Result<bool, StatusCode> {
         Err(StatusCode::Unsupported)
     }
 
-    fn focus(&self, canvas: Entity, element: Entity) -> Result<bool, StatusCode> {
+    fn focus(&self, _canvas: Entity, _element: Entity) -> Result<bool, StatusCode> {
         Err(StatusCode::Unsupported)
     }
 
-    fn blur(&self, canvas: Entity, element: Entity) -> Result<bool, StatusCode> {
+    fn blur(&self, _canvas: Entity, _element: Entity) -> Result<bool, StatusCode> {
         Err(StatusCode::Unsupported)
     }
 
-    fn show_modal(&self, canvas: Entity, element: Entity) -> Result<bool, StatusCode> {
+    fn show_modal(&self, _canvas: Entity, _element: Entity) -> Result<bool, StatusCode> {
         Err(StatusCode::Unsupported)
     }
 
-    fn close(&self, canvas: Entity, element: Entity) -> Result<bool, StatusCode> {
+    fn close(&self, _canvas: Entity, _element: Entity) -> Result<bool, StatusCode> {
         Err(StatusCode::Unsupported)
     }
 
-    fn show_popover(&self, canvas: Entity, element: Entity) -> Result<bool, StatusCode> {
+    fn show_popover(&self, _canvas: Entity, _element: Entity) -> Result<bool, StatusCode> {
         Err(StatusCode::Unsupported)
     }
 
-    fn toggle_popover(&self, canvas: Entity, element: Entity, force: Option<bool>) -> Result<bool, StatusCode> {
+    fn toggle_popover(&self, _canvas: Entity, _element: Entity, _force: Option<bool>) -> Result<bool, StatusCode> {
         Err(StatusCode::Unsupported)
     }
 
     fn scroll_into_view(
         &self,
-        canvas: Entity,
-        element: Entity,
-        block: UIScrollAlignment,
-        inline: UIScrollAlignment,
+        _canvas: Entity,
+        _element: Entity,
+        _block: UIScrollAlignment,
+        _inline: UIScrollAlignment,
     ) -> Result<bool, StatusCode> {
         Err(StatusCode::Unsupported)
     }
 
-    fn set_binding(&self, canvas: Entity, binding: UIBindingId, value: UIValue) -> Result<bool, StatusCode> {
+    fn set_binding(&self, _canvas: Entity, _binding: UIBindingId, _value: UIValue) -> Result<bool, StatusCode> {
         Err(StatusCode::Unsupported)
     }
 
-    fn apply_bindings(&self, canvas: Entity, writes: Vec<UIBindingWrite>) -> Result<bool, StatusCode> {
+    fn apply_bindings(&self, _canvas: Entity, _writes: Vec<UIBindingWrite>) -> Result<bool, StatusCode> {
         Err(StatusCode::Unsupported)
     }
 
     fn replace_collection(
         &self,
-        canvas: Entity,
-        collection: UICollectionId,
-        records: Vec<UICollectionRecord>,
+        _canvas: Entity,
+        _collection: UICollectionId,
+        _records: Vec<UICollectionRecord>,
     ) -> Result<bool, StatusCode> {
         Err(StatusCode::Unsupported)
     }
 
     fn apply_collection_diff(
         &self,
-        canvas: Entity,
-        collection: UICollectionId,
-        changes: Vec<UICollectionChange>,
+        _canvas: Entity,
+        _collection: UICollectionId,
+        _changes: Vec<UICollectionChange>,
     ) -> Result<bool, StatusCode> {
         Err(StatusCode::Unsupported)
     }
 
-    fn replace_draw_list(&self, canvas: Entity, element: Entity, items: Vec<UIDrawItem>) -> Result<bool, StatusCode> {
+    fn replace_draw_list(
+        &self,
+        _canvas: Entity,
+        _element: Entity,
+        _items: Vec<UIDrawItem>,
+    ) -> Result<bool, StatusCode> {
         Err(StatusCode::Unsupported)
     }
 
-    fn set_render_texture(&self, canvas: Entity, element: Entity, texture: Option<u64>) -> Result<(), StatusCode> {
+    fn set_render_texture(&self, _canvas: Entity, _element: Entity, _texture: Option<u64>) -> Result<(), StatusCode> {
         Err(StatusCode::Unsupported)
     }
 
-    fn set_texture(&self, canvas: Entity, element: Entity, texture: Option<u64>) -> Result<(), StatusCode> {
+    fn set_texture(&self, _canvas: Entity, _element: Entity, _texture: Option<u64>) -> Result<(), StatusCode> {
         Err(StatusCode::Unsupported)
     }
 }

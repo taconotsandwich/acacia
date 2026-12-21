@@ -27,7 +27,7 @@ fn mount_scroll_at_its_end(world: &mut World, host: acacia_core::Entity, style: 
     let markup = SCROLL_DOC.replace("overflow: auto;", &format!("overflow: auto; {style}"));
     let child = world.spawn();
     world.add_component(child, overlay(loaded(&markup), OTHER_WINDOW));
-    world.add_component(child, UICanvasMount { host, element: inner });
+    world.add_component(child, UICanvasMount::new(host, inner));
     settle(world);
     let scroll = node_index(world, child, "#scroll");
     with_canvas_mut(world, child, |world, state| {

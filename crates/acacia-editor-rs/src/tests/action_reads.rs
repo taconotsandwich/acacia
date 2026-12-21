@@ -70,21 +70,21 @@ impl ComponentEditor for ReadingInspector {
 fn wire_event(sequence: u64, id: &str, key: UIEventKey, payload: UIActionPayload) -> PresentationUIEvent {
     let target = acacia_core::Entity::new(1, 1);
     let canvas = acacia_core::Entity::new(1, 0);
-    let event = acacia_ui_api::engine::event_from_action(
+    let event = acacia_ui_api::engine::event_from_action(acacia_ui_api::engine::UIActionEventInit {
         canvas,
-        1,
+        frame: 1,
         sequence,
-        1,
+        window: 1,
         target,
-        target,
-        UIDispatchPhase::Target,
+        current_target: target,
+        dispatch_phase: UIDispatchPhase::Target,
         key,
-        UIActionModifiers::EMPTY,
-        id.to_owned(),
-        None,
-        None,
-        payload.data(),
-    )
+        modifiers: UIActionModifiers::EMPTY,
+        authored_id: id.to_owned(),
+        collection_view: None,
+        collection_key: None,
+        payload: payload.data(),
+    })
     .unwrap();
     let wire = acacia_ui_api::event_codec::encode_ui_event(&event).unwrap();
     PresentationUIEvent {

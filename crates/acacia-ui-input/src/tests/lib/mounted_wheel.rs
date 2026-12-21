@@ -37,24 +37,20 @@ fn loaded(markup: &str) -> Handle<NodeAsset> {
 }
 
 fn overlay(document: Handle<NodeAsset>) -> UICanvas {
-    UICanvas {
-        document_id: document,
-        mode: RenderMode::ScreenSpaceOverlay,
-        scale_mode: CanvasScaleMode::ConstantPixelSize,
-        target_window: PRIMARY_WINDOW_ID,
-        sort_layer: 1,
-        sort_order: 0,
-        target_camera: None,
-        world_placement: None,
-        reference_resolution: [200.0, 100.0],
-        screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
-        match_width_or_height: 0.5,
-        pixels_per_unit: 100.0,
-        world_size: [1.0, 1.0],
-        depth_test: false,
-        face_camera: false,
-        clock: None,
-    }
+    UICanvas::default()
+        .with_document_id(document)
+        .with_mode(RenderMode::ScreenSpaceOverlay)
+        .with_scale_mode(CanvasScaleMode::ConstantPixelSize)
+        .with_target_window(PRIMARY_WINDOW_ID)
+        .with_sort_layer(1)
+        .with_sort_order(0)
+        .with_reference_resolution([200.0, 100.0])
+        .with_screen_match_mode(CanvasScreenMatchMode::MatchWidthOrHeight)
+        .with_match_width_or_height(0.5)
+        .with_pixels_per_unit(100.0)
+        .with_world_size([1.0, 1.0])
+        .with_depth_test(false)
+        .with_face_camera(false)
 }
 
 fn window() -> WindowState {
@@ -103,7 +99,7 @@ fn mounted_world() -> (World, acacia_core::Entity, acacia_core::Entity) {
         .expect("the host addresses #inner");
     let child = world.spawn();
     world.add_component(child, overlay(loaded(FLAT_DOC)));
-    world.add_component(child, UICanvasMount { host, element: inner });
+    world.add_component(child, UICanvasMount::new(host, inner));
     settle(&mut world);
     (world, host, child)
 }

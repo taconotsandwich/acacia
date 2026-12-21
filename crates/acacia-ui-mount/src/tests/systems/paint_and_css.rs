@@ -109,9 +109,10 @@ fn css_restyle_system_replaces_mounted_sheet_after_asset_reload() {
         .get(&css_id)
         .expect("loaded external stylesheet should have a mounted slot");
     let replacement = acacia_ui_style::parse_stylesheet(".x { color: blue; }").unwrap();
-    assert!(acacia_loader::engine::handle_reload_with(&reload_handle, CascadingStyleSheets {
-        stylesheet: replacement.clone(),
-    }));
+    assert!(acacia_loader::engine::handle_reload_with(
+        &reload_handle,
+        acacia_ui_core::engine::cascading_style_sheets(replacement.clone()),
+    ));
     world.send_event(acacia_loader::AssetEvent::Reloaded { id: css_id });
     world.swap_events();
 
@@ -288,9 +289,10 @@ fn a_reloaded_linked_sheet_keeps_its_place_in_the_cascade() {
     assert_eq!(box_size(&mut world, entity), (Px(20.0), Px(30.0)));
 
     let replacement = acacia_ui_style::parse_stylesheet(".box { width: 25px; height: 25px; }").unwrap();
-    assert!(acacia_loader::engine::handle_reload_with(&handle, CascadingStyleSheets {
-        stylesheet: replacement.clone(),
-    }));
+    assert!(acacia_loader::engine::handle_reload_with(
+        &handle,
+        acacia_ui_core::engine::cascading_style_sheets(replacement.clone()),
+    ));
     world.send_event(acacia_loader::AssetEvent::Reloaded { id: handle.id() });
     world.swap_events();
     ui_css_restyle_system(&mut world);

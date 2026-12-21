@@ -153,71 +153,45 @@ impl UIEvent {
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
-    pub(crate) fn from_action(
-        canvas: Entity,
-        frame: u64,
-        sequence: u64,
-        window: u64,
-        target: Entity,
-        current_target: Entity,
-        dispatch_phase: UIDispatchPhase,
-        key: UIEventKey,
-        modifiers: UIActionModifiers,
-        authored_id: String,
-        collection_view: Option<Entity>,
-        collection_key: Option<UICollectionKey>,
-        payload: &UIActionPayloadData,
-    ) -> Option<Self> {
-        let name = dom_event_name(key.id, key.phase)?;
-        if key.id.payload_kind(key.phase) != Some(payload_kind(payload)) {
+    pub(crate) fn from_action(init: crate::engine::UIActionEventInit<'_>) -> Option<Self> {
+        let name = dom_event_name(init.key.id, init.key.phase)?;
+        if init.key.id.payload_kind(init.key.phase) != Some(payload_kind(init.payload)) {
             return None;
         }
-        let detail = detail_from_payload(key, modifiers, payload);
+        let detail = detail_from_payload(init.key, init.modifiers, init.payload);
         Some(Self {
-            canvas,
+            canvas: init.canvas,
             event_type: name.to_owned(),
-            target,
-            current_target,
-            dispatch_phase,
-            bubbles: key.id.bubbles(key.phase),
-            cancelable: key.id.cancelable(key.phase),
-            composed: key.id.composed(key.phase),
+            target: init.target,
+            current_target: init.current_target,
+            dispatch_phase: init.dispatch_phase,
+            bubbles: init.key.id.bubbles(init.key.phase),
+            cancelable: init.key.id.cancelable(init.key.phase),
+            composed: init.key.id.composed(init.key.phase),
             is_trusted: true,
-            frame,
-            sequence,
-            window,
-            modifiers,
-            authored_id,
-            collection_view,
-            collection_key,
-            subject: key.subject,
+            frame: init.frame,
+            sequence: init.sequence,
+            window: init.window,
+            modifiers: init.modifiers,
+            authored_id: init.authored_id,
+            collection_view: init.collection_view,
+            collection_key: init.collection_key,
+            subject: init.key.subject,
             passive: false,
             outcome: PropagationOutcome::default(),
             detail,
         })
     }
 
-    #[allow(clippy::too_many_arguments)]
-    pub(crate) fn prepare_synthetic(
-        &mut self,
-        canvas: Entity,
-        target: Entity,
-        current_target: Entity,
-        window: u64,
-        authored_id: String,
-        dispatch_phase: UIDispatchPhase,
-        passive: bool,
-        outcome: PropagationOutcome,
-    ) {
-        self.canvas = canvas;
-        self.target = target;
-        self.current_target = current_target;
-        self.window = window;
-        self.authored_id = authored_id;
-        self.dispatch_phase = dispatch_phase;
-        self.passive = passive;
-        self.outcome = outcome;
+    pub(crate) fn prepare_synthetic(&mut self, init: crate::engine::UISyntheticEventInit) {
+        self.canvas = init.canvas;
+        self.target = init.target;
+        self.current_target = init.current_target;
+        self.window = init.window;
+        self.authored_id = init.authored_id;
+        self.dispatch_phase = init.dispatch_phase;
+        self.passive = init.passive;
+        self.outcome = init.outcome;
     }
 
     /// Lowercase DOM event name (for example `"click"`, `"keydown"`, `"input"`).

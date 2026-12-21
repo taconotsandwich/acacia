@@ -83,24 +83,20 @@ fn loaded_ui_document(markup: &str) -> Handle<NodeAsset> {
 }
 
 fn overlay_canvas(document: Handle<NodeAsset>) -> UICanvas {
-    UICanvas {
-        document_id: document,
-        mode: RenderMode::ScreenSpaceOverlay,
-        scale_mode: CanvasScaleMode::ConstantPixelSize,
-        target_window: PRIMARY_WINDOW_ID,
-        sort_layer: 1,
-        sort_order: 0,
-        target_camera: None,
-        world_placement: None,
-        reference_resolution: [200.0, 200.0],
-        screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
-        match_width_or_height: 0.5,
-        pixels_per_unit: 100.0,
-        world_size: [1.0, 1.0],
-        depth_test: false,
-        face_camera: false,
-        clock: None,
-    }
+    UICanvas::default()
+        .with_document_id(document)
+        .with_mode(RenderMode::ScreenSpaceOverlay)
+        .with_scale_mode(CanvasScaleMode::ConstantPixelSize)
+        .with_target_window(PRIMARY_WINDOW_ID)
+        .with_sort_layer(1)
+        .with_sort_order(0)
+        .with_reference_resolution([200.0, 200.0])
+        .with_screen_match_mode(CanvasScreenMatchMode::MatchWidthOrHeight)
+        .with_match_width_or_height(0.5)
+        .with_pixels_per_unit(100.0)
+        .with_world_size([1.0, 1.0])
+        .with_depth_test(false)
+        .with_face_camera(false)
 }
 
 /// One overlay canvas driven by the real plugin schedule, with a gameplay
@@ -323,10 +319,7 @@ fn removing_a_canvas_removes_the_mount_that_placed_it() {
             .add_component(canvas, overlay_canvas(loaded_ui_document(ACTION_DOC)));
         canvas
     });
-    let mount = UICanvasMount {
-        host,
-        element: acacia_core::Entity::new(1, 1),
-    };
+    let mount = UICanvasMount::new(host, acacia_core::Entity::new(1, 1));
     app.world.add_component(child, mount);
 
     assert!(app.world.remove_component::<UICanvas>(child));
