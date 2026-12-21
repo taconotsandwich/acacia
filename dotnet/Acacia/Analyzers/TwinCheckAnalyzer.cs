@@ -155,6 +155,23 @@ namespace Acacia.Analyzers
             var publicTypes = new List<INamedTypeSymbol>();
             CollectPublicTypes(compilation.Assembly.GlobalNamespace, publicTypes);
 
+            var derivedTypesByBase = new Dictionary<INamedTypeSymbol, List<INamedTypeSymbol>>(
+                SymbolEqualityComparer.Default
+            );
+            foreach (INamedTypeSymbol type in publicTypes)
+            {
+                if (type.IsSealed && type.BaseType != null)
+                {
+                    if (!derivedTypesByBase.TryGetValue(type.BaseType, out List<INamedTypeSymbol>? subs))
+                    {
+                        subs = new List<INamedTypeSymbol>();
+                        derivedTypesByBase[type.BaseType] = subs;
+                    }
+
+                    subs.Add(type);
+                }
+            }
+
             var typesByName = new Dictionary<string, List<INamedTypeSymbol>>(StringComparer.Ordinal);
             foreach (INamedTypeSymbol type in publicTypes)
             {
@@ -392,6 +409,16 @@ namespace Acacia.Analyzers
                 );
                 bool hasRecordVariants = recordVariantsByOwner.ContainsKey(csType);
 
+                // Type-only external glam entries pair the math type without enumerating glam's own members.
+                if (
+                    IsMathematicsGlamTwin(csType, rustType)
+                    && rustType.Members.Count == 0
+                    && rustType.Variants.Count == 0
+                )
+                {
+                    continue;
+                }
+
                 MatchTypeMembers(
                     report,
                     compilation,
@@ -400,6 +427,7 @@ namespace Acacia.Analyzers
                     moduleFreeItems,
                     hasKindEnum,
                     hasRecordVariants,
+                    derivedTypesByBase,
                     matchedMembers,
                     matchedVariants,
                     matchedFreeItems,

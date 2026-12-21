@@ -58,62 +58,13 @@ using Acacia;
     "Native effects run on the audio thread; C# configures effects and does not implement them."
 )]
 [assembly: NoCSharpTwin(
-    "acacia_audio::AudioClipAnalysisOptions::new",
-    "C# sets options in an object initializer; Rust needs new because three fields exist only "
-        + "with the analysis feature."
-)]
-[assembly: NoCSharpTwin(
-    "acacia_net::JoinTicketValidationOptions::new",
-    "C# makes the audience a required init property, set in an object initializer."
-)]
-[assembly: NoCSharpTwin(
     "acacia_net::WebSocketServerConfig",
     "C# passes the path, the WebSocketServerSecurity and the allowed origins to NetworkListener.WebSocket; "
         + "Rust holds them in one config."
 )]
 [assembly: NoCSharpTwin(
-    "acacia_tween::TweenBindings::new",
-    "C# builds the same empty bindings with its parameterless constructor."
-)]
-[assembly: NoCSharpTwin(
     "acacia_render::AcaciaRenderFeatureScript",
     "C# script features subclass AcaciaRenderFeatureAsset and override AddPasses."
-)]
-[assembly: NoCSharpTwin(
-    "acacia_render::AcaciaRenderPipeline::render",
-    "C# exposes AcaciaRenderPipeline.Render as protected virtual for subclasses to override."
-)]
-[assembly: NoCSharpTwin(
-    "acacia_ui_api::UIEvent::as_pointer",
-    "C# narrows UIEvent with pattern matching on sealed subclass PointerEvent."
-)]
-[assembly: NoCSharpTwin(
-    "acacia_ui_api::UIEvent::as_keyboard",
-    "C# narrows UIEvent with pattern matching on sealed subclass KeyboardEvent."
-)]
-[assembly: NoCSharpTwin(
-    "acacia_ui_api::UIEvent::as_focus",
-    "C# narrows UIEvent with pattern matching on sealed subclass FocusEvent."
-)]
-[assembly: NoCSharpTwin(
-    "acacia_ui_api::UIEvent::as_input",
-    "C# narrows UIEvent with pattern matching on sealed subclass InputEvent."
-)]
-[assembly: NoCSharpTwin(
-    "acacia_ui_api::UIEvent::as_wheel",
-    "C# narrows UIEvent with pattern matching on sealed subclass WheelEvent."
-)]
-[assembly: NoCSharpTwin(
-    "acacia_ui_api::UIEvent::as_drag",
-    "C# narrows UIEvent with pattern matching on sealed subclass DragEvent."
-)]
-[assembly: NoCSharpTwin(
-    "acacia_ui_api::UIEvent::as_toggle",
-    "C# narrows UIEvent with pattern matching on sealed subclass ToggleEvent."
-)]
-[assembly: NoCSharpTwin(
-    "acacia_ui_api::UIEvent::as_command",
-    "C# narrows UIEvent with pattern matching on sealed subclass CommandEvent."
 )]
 [assembly: NoCSharpTwin(
     "acacia_ui_api::UIEvent::edited",

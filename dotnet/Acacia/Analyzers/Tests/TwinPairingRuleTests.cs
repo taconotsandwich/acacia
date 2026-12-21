@@ -9,6 +9,9 @@ public sealed class TwinPairingRuleTests
     private static string Tsv(params string[] rows) =>
         string.Join("\n", ["# Columns: crate\ttarget\tkind\ttype_name\tmember_name\tdetail\tscript", .. rows]);
 
+    private static string Row(string kind, string type, string member, string detail = "") =>
+        $"acacia-core\tAcacia.Engine\t{kind}\t{type}\t{member}\t{detail}\tscript";
+
     private static Task<ImmutableArray<Diagnostic>> RunAsync(string rustApi, string source) =>
         AnalyzerTestHarness.RunAsync(
             new TwinCheckAnalyzer(),
@@ -333,5 +336,231 @@ public sealed class TwinPairingRuleTests
 
         Assert.Contains(diags, d => d.Id == "ACAAPI008" && d.GetMessage().Contains("net_serializable"));
         Assert.Contains(diags, d => d.Id == "ACAAPI007" && d.GetMessage().Contains("INetMessage"));
+    }
+
+    [Fact]
+    public async Task EventsPairWithSubscribeAndUnsubscribeMethods()
+    {
+        ImmutableArray<Diagnostic> diags = await AnalyzerTestHarness.RunAsync(
+            new TwinCheckAnalyzer(),
+            [
+                (
+                    "/repo/dotnet/Acacia/Editor/Events.cs",
+                    """
+                    using System;
+                    namespace Acacia.Editor;
+                    public static class EditorEvents
+                    {
+                        public static event Action? PlayModeChanged { add { } remove { } }
+                        public static event Action? UndoChanged { add { } remove { } }
+                    }
+                    """
+                ),
+            ],
+            assemblyName: "Acacia.Editor",
+            rustPublicApiTsv: Tsv(
+                "acacia-editor-rs\tAcacia.Editor\tstruct\tEditorEvents\t\t\tscript",
+                "acacia-editor-rs\tAcacia.Editor\tmethod\tEditorEvents\tsubscribe\tself|fallible\tscript",
+                "acacia-editor-rs\tAcacia.Editor\tmethod\tEditorEvents\tunsubscribe\tself\tscript"
+            )
+        );
+
+        Assert.Empty(diags);
+    }
+
+    [Fact]
+    public async Task EventDoesNotPairWithSubscribeAlone()
+    {
+        ImmutableArray<Diagnostic> diags = await AnalyzerTestHarness.RunAsync(
+            new TwinCheckAnalyzer(),
+            [
+                (
+                    "/repo/dotnet/Acacia/Editor/Events.cs",
+                    """
+                    using System;
+                    namespace Acacia.Editor;
+                    public static class EditorEvents
+                    {
+                        public static event Action? PlayModeChanged { add { } remove { } }
+                    }
+                    """
+                ),
+            ],
+            assemblyName: "Acacia.Editor",
+            rustPublicApiTsv: Tsv(
+                "acacia-editor-rs\tAcacia.Editor\tstruct\tEditorEvents\t\t\tscript",
+                "acacia-editor-rs\tAcacia.Editor\tmethod\tEditorEvents\tsubscribe\tself|fallible\tscript"
+            )
+        );
+
+        Assert.Contains(diags, d => d.Id == "ACAAPI007" && d.GetMessage().Contains("EditorEvents.PlayModeChanged"));
+        Assert.Contains(diags, d => d.Id == "ACAAPI008" && d.GetMessage().Contains("EditorEvents::subscribe"));
+    }
+
+    [Fact]
+    public async Task MathematicsTypesPairWithTypeOnlyGlamEntries()
+    {
+        ImmutableArray<Diagnostic> diags = await RunAsync(
+            Tsv("glam\tAcacia.Engine\tstruct\tBVec2\t\t\tscript", "glam\tAcacia.Engine\tstruct\tBVec3\t\t\tscript"),
+            """
+            namespace Acacia.Engine.Mathematics
+            {
+                public readonly struct BVec2
+                {
+                    public bool X { get; }
+                    public bool Y { get; }
+                    public BVec2(bool x, bool y) { X = x; Y = y; }
+                }
+            }
+            namespace Acacia.Engine.Other
+            {
+                public readonly struct BVec3 { }
+            }
+            """
+        );
+
+        Assert.DoesNotContain(diags, d => d.GetMessage().Contains("BVec2"));
+        Diagnostic only = Assert.Single(diags);
+        Assert.Equal("ACAAPI010", only.Id);
+        Assert.Contains("BVec3", only.GetMessage());
+    }
+
+    [Fact]
+    public async Task ImplicitParameterlessConstructorPairsWithNewForObjectInitializerAndEmptyDataTypes()
+    {
+        ImmutableArray<Diagnostic> diags = await RunAsync(
+            Tsv(
+                Row("struct", "AnalysisOptions", "", "pub_fields=start,end"),
+                Row("field", "AnalysisOptions", "start"),
+                Row("field", "AnalysisOptions", "end"),
+                Row("method", "AnalysisOptions", "new", "assoc"),
+                Row("struct", "Bindings", "", ""),
+                Row("method", "Bindings", "new", "assoc"),
+                Row("method", "Bindings", "bind", "self")
+            ),
+            """
+            namespace Acacia.Engine;
+            public sealed record AnalysisOptions
+            {
+                public ulong Start { get; init; }
+                public ulong End { get; init; }
+            }
+            public sealed class Bindings
+            {
+                public Bindings Bind() => this;
+            }
+            """
+        );
+
+        Assert.Empty(diags);
+    }
+
+    [Fact]
+    public async Task ImplicitParameterlessConstructorDoesNotPairWithNewWhenObjectInitializerIsIncomplete()
+    {
+        ImmutableArray<Diagnostic> diags = await RunAsync(
+            Tsv(
+                Row("struct", "AnalysisOptions", "", "pub_fields=start,end"),
+                Row("field", "AnalysisOptions", "start"),
+                Row("field", "AnalysisOptions", "end"),
+                Row("method", "AnalysisOptions", "new", "assoc")
+            ),
+            """
+            namespace Acacia.Engine;
+            public sealed record AnalysisOptions
+            {
+                public ulong Start { get; init; }
+                public ulong End { get; }
+            }
+            """
+        );
+
+        Diagnostic only = Assert.Single(diags);
+        Assert.Equal("ACAAPI008", only.Id);
+        Assert.Contains("AnalysisOptions::new", only.GetMessage());
+    }
+
+    [Fact]
+    public async Task DowncastHelpersPairWithSealedDerivedSubclasses()
+    {
+        ImmutableArray<Diagnostic> diags = await RunAsync(
+            Tsv(
+                Row("struct", "UIEvent", "", ""),
+                Row("method", "UIEvent", "as_pointer", "self|fallible"),
+                Row("method", "UIEvent", "as_keyboard", "self|fallible"),
+                Row("method", "UIEvent", "as_missing", "self|fallible"),
+                Row("struct", "PointerEvent", "", ""),
+                Row("struct", "KeyboardEvent", "", "")
+            ),
+            """
+            namespace Acacia.Engine;
+            public class UIEvent { }
+            public sealed class PointerEvent : UIEvent { }
+            public sealed class KeyboardEvent : UIEvent { }
+            """
+        );
+
+        Diagnostic only = Assert.Single(diags);
+        Assert.Equal("ACAAPI008", only.Id);
+        Assert.Contains("UIEvent::as_missing", only.GetMessage());
+    }
+
+    [Fact]
+    public async Task DowncastHelperDoesNotPairWithUnsealedOrUnrelatedSubclass()
+    {
+        ImmutableArray<Diagnostic> diags = await RunAsync(
+            Tsv(
+                Row("struct", "UIEvent", "", ""),
+                Row("method", "UIEvent", "as_pointer", "self|fallible"),
+                Row("method", "UIEvent", "as_bool", "self|fallible"),
+                Row("struct", "PointerEvent", "", "")
+            ),
+            """
+            namespace Acacia.Engine;
+            public class UIEvent { }
+            public class PointerEvent : UIEvent { }
+            """
+        );
+
+        Assert.Equal(2, diags.Length);
+        Assert.Contains(diags, d => d.Id == "ACAAPI008" && d.GetMessage().Contains("UIEvent::as_pointer"));
+        Assert.Contains(diags, d => d.Id == "ACAAPI008" && d.GetMessage().Contains("UIEvent::as_bool"));
+    }
+
+    [Fact]
+    public async Task ProtectedVirtualMethodPairsWithRustMethodWithoutFlaggingUnmatchedHooks()
+    {
+        ImmutableArray<Diagnostic> diags = await RunAsync(
+            Tsv(Row("trait", "Pipeline", "", ""), Row("method", "Pipeline", "render", "trait")),
+            """
+            namespace Acacia.Engine;
+            public class Pipeline
+            {
+                protected virtual void Render() { }
+                protected virtual void HelperHook() { }
+            }
+            """
+        );
+
+        Assert.Empty(diags);
+    }
+
+    [Fact]
+    public async Task ProtectedNonVirtualMethodDoesNotPairWithRustMethod()
+    {
+        ImmutableArray<Diagnostic> diags = await RunAsync(
+            Tsv(Row("trait", "Pipeline", "", ""), Row("method", "Pipeline", "render", "trait")),
+            """
+            namespace Acacia.Engine;
+            public class Pipeline
+            {
+                protected void Render() { }
+            }
+            """
+        );
+
+        Diagnostic only = Assert.Single(diags);
+        Assert.Equal("ACAAPI008", only.Id);
+        Assert.Contains("Pipeline::render", only.GetMessage());
     }
 }
