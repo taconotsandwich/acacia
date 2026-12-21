@@ -157,14 +157,16 @@ fn authored_fields_and_hull_points_round_trip_with_revision_check() {
 
         // Concurrent direct Rust edit invalidates old expected revision cleanly.
         write_world(|w| {
-            w.get_component_mut::<Zone3D>(Entity::from(entity)).unwrap().shape = ZoneShape3D::ConvexHull {
-                points: vec![
-                    Vec3::ZERO,
-                    Vec3::new(3.0, 0.0, 0.0),
-                    Vec3::new(0.0, 3.0, 0.0),
-                    Vec3::new(0.0, 0.0, 3.0),
-                ],
-            };
+            w.get_component_mut::<Zone3D>(Entity::from(entity))
+                .unwrap()
+                .set_shape(ZoneShape3D::ConvexHull {
+                    points: vec![
+                        Vec3::ZERO,
+                        Vec3::new(3.0, 0.0, 0.0),
+                        Vec3::new(0.0, 3.0, 0.0),
+                        Vec3::new(0.0, 0.0, 3.0),
+                    ],
+                });
         });
         assert_eq!(
             get_points(entity, header_a.revision, 4),
@@ -263,11 +265,23 @@ fn a_new_profile_starts_loading_through_the_asset_server_and_keeps_id_without_on
             ),
             StatusCode::Ok
         );
-        let state = read_world(|w| w.get_component::<Zone3D>(Entity::from(entity)).unwrap().profile.state()).unwrap();
+        let state = read_world(|w| {
+            w.get_component::<Zone3D>(Entity::from(entity))
+                .unwrap()
+                .profile()
+                .state()
+        })
+        .unwrap();
         assert_eq!(state, AssetState::Loaded);
 
         assert_eq!(set(entity, defaults(), &[]), StatusCode::Ok);
-        let cleared = read_world(|w| w.get_component::<Zone3D>(Entity::from(entity)).unwrap().profile.state()).unwrap();
+        let cleared = read_world(|w| {
+            w.get_component::<Zone3D>(Entity::from(entity))
+                .unwrap()
+                .profile()
+                .state()
+        })
+        .unwrap();
         assert_eq!(cleared, AssetState::NotLoaded);
     });
 
@@ -286,7 +300,7 @@ fn a_new_profile_starts_loading_through_the_asset_server_and_keeps_id_without_on
             ),
             StatusCode::Ok
         );
-        let id = read_world(|w| w.get_component::<Zone3D>(Entity::from(e2)).unwrap().profile.id()).unwrap();
+        let id = read_world(|w| w.get_component::<Zone3D>(Entity::from(e2)).unwrap().profile().id()).unwrap();
         assert_eq!(id, next_id);
     });
 }

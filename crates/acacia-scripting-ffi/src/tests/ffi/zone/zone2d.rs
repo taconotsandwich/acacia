@@ -287,11 +287,23 @@ fn a_new_2d_zone_profile_starts_loading_through_the_asset_server() {
             ..defaults()
         };
         assert_eq!(set(entity, next, &[]), StatusCode::Ok);
-        let state = read_world(|w| w.get_component::<Zone2D>(Entity::from(entity)).unwrap().profile.state()).unwrap();
+        let state = read_world(|w| {
+            w.get_component::<Zone2D>(Entity::from(entity))
+                .unwrap()
+                .profile()
+                .state()
+        })
+        .unwrap();
         assert_eq!(state, AssetState::Loaded);
 
         assert_eq!(set(entity, defaults(), &[]), StatusCode::Ok);
-        let cleared = read_world(|w| w.get_component::<Zone2D>(Entity::from(entity)).unwrap().profile.state()).unwrap();
+        let cleared = read_world(|w| {
+            w.get_component::<Zone2D>(Entity::from(entity))
+                .unwrap()
+                .profile()
+                .state()
+        })
+        .unwrap();
         assert_eq!(cleared, AssetState::NotLoaded);
     });
 }
