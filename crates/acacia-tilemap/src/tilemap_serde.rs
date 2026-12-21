@@ -54,8 +54,8 @@ pub fn register_tilemap_2d_descriptor(registry: &mut NodeComponentRegistry) {
             "TileData".into(),
             acacia_binary::Value::String(m.tile_data().id().to_string()),
         );
-        t.insert("SortLayer".into(), acacia_binary::Value::Integer(m.sort_layer as i64));
-        t.insert("SortOrder".into(), acacia_binary::Value::Integer(m.sort_order as i64));
+        t.insert("SortLayer".into(), acacia_binary::Value::Integer(m.sort_layer() as i64));
+        t.insert("SortOrder".into(), acacia_binary::Value::Integer(m.sort_order() as i64));
         t.insert(
             "Projection".into(),
             acacia_binary::Value::String(projection_to_str(m.projection()).into()),

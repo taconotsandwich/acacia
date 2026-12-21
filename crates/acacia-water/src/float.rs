@@ -42,7 +42,7 @@ pub fn float_bodies(
         let Some(body) = floating_body(&physics, entity) else {
             continue;
         };
-        for push in buoyancy.pushes(&body, &water, config.gravity, dt) {
+        for push in crate::engine::buoyancy_pushes(buoyancy, &body, &water, config.gravity, dt) {
             forces.add_force_at_point(entity, push.impulse / dt, push.point);
         }
     }

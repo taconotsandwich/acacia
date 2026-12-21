@@ -207,12 +207,13 @@ fn import_tile_minimal_path_decodes_back() {
     };
     let bytes = import_tile(input).unwrap();
     let tile_data = acacia_terrain::tile_loader::payload::decode_tile(&bytes).unwrap();
-    assert_eq!(tile_data.heightmap.len(), 9 * 9 * 2);
-    assert_eq!(tile_data.splatmaps.len(), 0);
-    assert_eq!(tile_data.coord, UVec2::new(0, 0));
-    assert_eq!(tile_data.hole_mask.resolution(), 9);
-    assert_eq!(tile_data.heightmap_mips.len(), 3);
-    assert_eq!(tile_data.normal_map.len(), 9 * 9 * 4);
+    use acacia_terrain::engine::terrain3d as terrain_engine;
+    assert_eq!(terrain_engine::terrain_tile_data_heightmap(&tile_data).len(), 9 * 9 * 2);
+    assert_eq!(terrain_engine::terrain_tile_data_splatmaps(&tile_data).len(), 0);
+    assert_eq!(terrain_engine::terrain_tile_data_coord(&tile_data), UVec2::new(0, 0));
+    assert_eq!(terrain_engine::terrain_tile_data_hole_mask(&tile_data).resolution(), 9);
+    assert_eq!(terrain_engine::terrain_tile_data_heightmap_mips(&tile_data).len(), 3);
+    assert_eq!(terrain_engine::terrain_tile_data_normal_map(&tile_data).len(), 9 * 9 * 4);
 }
 
 #[test]
@@ -238,13 +239,14 @@ fn import_tile_with_splatmap_and_hole_mask() {
     };
     let bytes = import_tile(input).unwrap();
     let tile_data = acacia_terrain::tile_loader::payload::decode_tile(&bytes).unwrap();
-    assert_eq!(tile_data.coord, UVec2::new(3, 7));
-    assert_eq!(tile_data.splatmaps.len(), 1);
+    use acacia_terrain::engine::terrain3d as terrain_engine;
+    assert_eq!(terrain_engine::terrain_tile_data_coord(&tile_data), UVec2::new(3, 7));
+    assert_eq!(terrain_engine::terrain_tile_data_splatmaps(&tile_data).len(), 1);
     // All bits of hole_mask should be 1 since threshold=127 and
     // every input pixel is 255.
     for y in 0..resolution {
         for x in 0..resolution {
-            assert!(tile_data.hole_mask.is_hole(x, y).unwrap());
+            assert!(terrain_engine::terrain_tile_data_hole_mask(&tile_data).is_hole(x, y).unwrap());
         }
     }
 }

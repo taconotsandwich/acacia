@@ -3,6 +3,7 @@ use acacia_ffi_abi::Out;
 use acacia_scripting_core::FfiEntity;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
+use acacia_terrain::engine::terrain3d as terrain_engine;
 use acacia_terrain::{Terrain3D, TileSampleData, raycast_terrain};
 
 type TerrainRaycastHit = (glam::Vec3, glam::Vec3, f32);
@@ -50,20 +51,20 @@ pub extern "C" fn acacia_terrain3d_raycast(
             let Some(terrain) = world.get_component::<Terrain3D>(e).map(|terrain| terrain.clone()) else {
                 return Err(-1);
             };
-            let Some(terrain_data) = terrain.terrain_data.get() else {
+            let Some(terrain_data) = terrain.terrain_data().get() else {
                 return Err(-1);
             };
             let active_tiles = collect_active_tile_data(world, e);
             let local_origin = glam::Vec3::new(
-                origin_x - terrain.world_origin_xz.x,
+                origin_x - terrain.world_origin_xz().x,
                 origin_y,
-                origin_z - terrain.world_origin_xz.y,
+                origin_z - terrain.world_origin_xz().y,
             );
             let dir = glam::Vec3::new(direction_x, direction_y, direction_z);
             let hit = raycast_terrain(
-                terrain.grid_size,
-                terrain.tile_world_size,
-                terrain_data.height_range,
+                terrain.grid_size(),
+                terrain.tile_world_size(),
+                terrain_engine::terrain_data_height_range(&terrain_data),
                 local_origin,
                 dir,
                 max_distance,
@@ -72,18 +73,18 @@ pub extern "C" fn acacia_terrain3d_raycast(
                     let tile = active_tiles.iter().find(|(c, _)| *c == coord)?;
                     Some(TileSampleData {
                         heightmap: &tile.1.heightmap,
-                        format: terrain_data.heightmap_format,
+                        format: terrain_engine::terrain_data_heightmap_format(&terrain_data),
                         hole_mask: Some(&tile.1.hole_mask),
-                        resolution: terrain_data.heightmap_resolution,
+                        resolution: terrain_engine::terrain_data_heightmap_resolution(&terrain_data),
                     })
                 },
             );
             Ok(hit.map(|hit| {
                 (
                     glam::Vec3::new(
-                        hit.position.x + terrain.world_origin_xz.x,
+                        hit.position.x + terrain.world_origin_xz().x,
                         hit.position.y,
-                        hit.position.z + terrain.world_origin_xz.y,
+                        hit.position.z + terrain.world_origin_xz().y,
                     ),
                     hit.normal,
                     hit.distance,

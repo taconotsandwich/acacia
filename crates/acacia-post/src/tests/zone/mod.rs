@@ -34,15 +34,9 @@ fn spawn_zone(world: &mut World, profile: ZoneProfile, weight: f32) {
     let zone = world.spawn();
     world.add_component(
         zone,
-        Zone3D {
-            shape: ZoneShape3D::Box {
+        Zone3D::default().with_shape(ZoneShape3D::Box {
                 size: Vec3::splat(10.0),
-            },
-            weight,
-            layers: 1,
-            profile: loaded(profile),
-            ..Zone3D::default()
-        },
+            }).with_weight(weight).with_layers(1).with_profile(loaded(profile)),
     );
     world.add_component(
         zone,
@@ -174,10 +168,7 @@ fn a_global_2d_zone_tunes_the_views_of_2d_cameras_only() {
     });
     world.add_component(
         zone,
-        Zone2D {
-            profile,
-            ..Zone2D::default()
-        },
+        Zone2D::default().with_profile(profile),
     );
     let tonemap = AcaciaTonemapFeature::new();
 

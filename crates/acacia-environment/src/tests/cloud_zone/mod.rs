@@ -111,11 +111,7 @@ fn view_coverage_uses_each_output_query_and_capture_uses_the_stable_origin() {
     zone(
         &mut world,
         coverage(0.8),
-        Zone3D {
-            shape: ZoneShape3D::Sphere { radius: 2.0 },
-            layers: 2,
-            ..Default::default()
-        },
+        Zone3D::default().with_shape(ZoneShape3D::Sphere { radius: 2.0 }).with_layers(2),
         Vec3::X * 10.0,
     );
     query(&mut world, Vec3::ZERO, 1);
@@ -158,23 +154,13 @@ fn coverage_inherits_then_uses_existing_layer_priority_and_spatial_weights() {
     zone(
         &mut world,
         coverage(0.4),
-        Zone3D {
-            layers: 2,
-            ..Default::default()
-        },
+        Zone3D::default().with_layers(2),
         Vec3::ZERO,
     );
     zone(
         &mut world,
         coverage(0.8),
-        Zone3D {
-            shape: ZoneShape3D::Sphere { radius: 2.0 },
-            blend_distance: 2.0,
-            weight: 0.5,
-            priority: 10,
-            layers: 2,
-            ..Default::default()
-        },
+        Zone3D::default().with_shape(ZoneShape3D::Sphere { radius: 2.0 }).with_blend_distance(2.0).with_weight(0.5).with_priority(10).with_layers(2),
         Vec3::X * 10.0,
     );
     query(&mut world, Vec3::X * 13.0, 2);
@@ -256,10 +242,7 @@ fn registered_profile_roundtrips_coverage_and_blends_the_authored_value() {
     zone(
         &mut world,
         value,
-        Zone3D {
-            weight: 0.5,
-            ..Default::default()
-        },
+        Zone3D::default().with_weight(0.5),
         Vec3::ZERO,
     );
     Zones::prepare(&mut world);

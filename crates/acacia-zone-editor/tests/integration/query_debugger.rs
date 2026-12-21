@@ -109,14 +109,13 @@ fn runtime_zone_debug_report_matches_exact_zone_query_and_layer_filtering() {
     world.add_component(global_ent, WorldTransform3D::identity());
     world.add_component(
         global_ent,
-        Zone3D {
-            shape: ZoneShape3D::Global,
-            priority: 0,
-            blend_distance: 0.0,
-            weight: 1.0,
-            layers: ZoneLayerMask::ALL.value(),
-            profile: global_handle,
-        },
+        Zone3D::default()
+            .with_shape(ZoneShape3D::Global)
+            .with_priority(0)
+            .with_blend_distance(0.0)
+            .with_weight(1.0)
+            .with_layers(ZoneLayerMask::ALL.value())
+            .with_profile(global_handle),
     );
 
     // Local box on layer bit 1 (0x2), half-contained at origin (priority 10, weight 1.0).
@@ -132,19 +131,18 @@ fn runtime_zone_debug_report_matches_exact_zone_query_and_layer_filtering() {
     );
     world.add_component(
         local_ent,
-        Zone3D {
-            shape: ZoneShape3D::Box { size: Vec3::splat(4.0) },
-            priority: 10,
-            blend_distance: 2.0,
-            weight: 1.0,
-            layers: 1 << 1,
-            profile: local_handle.clone(),
-        },
+        Zone3D::default()
+            .with_shape(ZoneShape3D::Box { size: Vec3::splat(4.0) })
+            .with_priority(10)
+            .with_blend_distance(2.0)
+            .with_weight(1.0)
+            .with_layers(1 << 1)
+            .with_profile(local_handle.clone()),
     );
 
     // Build Zones snapshots from World.
     Zones::prepare(&mut world);
-    let _ = Zones::snapshot_3d(&world);
+    let _ = acacia_zone::engine::snapshot_3d(&world);
 
     // Query inside both (layer 0x2) at origin.
     let anchor = ZoneAnchorReport {
@@ -226,17 +224,16 @@ fn runtime_zone_debug_report_matches_exact_zone_query_and_layer_filtering() {
     world.add_component(z2, WorldTransform2D::identity());
     world.add_component(
         z2,
-        Zone2D {
-            shape: ZoneShape2D::Circle { radius: 5.0 },
-            priority: 1,
-            blend_distance: 1.0,
-            weight: 1.0,
-            layers: 1,
-            profile: local_handle,
-        },
+        Zone2D::default()
+            .with_shape(ZoneShape2D::Circle { radius: 5.0 })
+            .with_priority(1)
+            .with_blend_distance(1.0)
+            .with_weight(1.0)
+            .with_layers(1)
+            .with_profile(local_handle),
     );
     Zones::prepare(&mut world);
-    let _ = Zones::snapshot_2d(&world);
+    let _ = acacia_zone::engine::snapshot_2d(&world);
     let req_2d = ZoneDebugQueryRequest {
         dimension: Some(ZoneDebugDimension::TwoD),
         point: Some([1.0, 0.0, 0.0]),

@@ -32,8 +32,8 @@ fn descriptor_round_trips() {
     assert_eq!(m2.tile_data().id(), tile_data_id);
     // The bounds come from the tile data at hydration, not the node.
     assert_eq!(m2.cell_bounds(), RectInt::default());
-    assert_eq!(m2.sort_layer, 2);
-    assert_eq!(m2.sort_order, -3);
+    assert_eq!(m2.sort_layer(), 2);
+    assert_eq!(m2.sort_order(), -3);
     assert!(m2.tiles().is_empty());
     // Default projection survives a round-trip.
     assert_eq!(m2.projection(), TilemapProjection::Orthogonal);
@@ -160,8 +160,8 @@ fn deserialize_with_missing_optional_fields_defaults_to_zero() {
 
     let m = world.get_component::<Tilemap2D>(e).unwrap();
     assert_eq!(m.cell_bounds(), RectInt::default());
-    assert_eq!(m.sort_layer, 0);
-    assert_eq!(m.sort_order, 0);
+    assert_eq!(m.sort_layer(), 0);
+    assert_eq!(m.sort_order(), 0);
     assert!(m.tiles().is_empty());
 }
 
@@ -211,7 +211,7 @@ Projection = "Isometric"
     assert_eq!(m.tileset().id(), tileset_id);
     assert_eq!(m.tile_data().id(), tile_data_id);
     assert!(m.is_empty());
-    assert_eq!(m.sort_layer, 1);
-    assert_eq!(m.sort_order, -2);
+    assert_eq!(m.sort_layer(), 1);
+    assert_eq!(m.sort_order(), -2);
     assert_eq!(m.projection(), TilemapProjection::Isometric);
 }

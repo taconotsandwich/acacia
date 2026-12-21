@@ -369,10 +369,7 @@ fn zones_enable_and_cap_depth_of_field_for_each_camera_layer() {
         };
         app.world.add_component(
             zone,
-            Zone3D {
-                profile: loaded(profile(0.1)),
-                ..Default::default()
-            },
+            Zone3D::default().with_profile(loaded(profile(0.1))),
         );
         app.world.add_component(zone, WorldTransform3D::default());
         let blurred = render(&mut app, &target, &gpu);

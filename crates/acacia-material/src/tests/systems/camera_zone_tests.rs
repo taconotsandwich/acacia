@@ -66,11 +66,7 @@ fn camera_jobs_use_zone_anchor_and_fallback_when_anchor_is_inactive_or_missing_t
     let zone = world.spawn();
     world.add_component(
         zone,
-        Zone3D {
-            shape: ZoneShape3D::Sphere { radius: 2.0 },
-            profile,
-            ..Default::default()
-        },
+        Zone3D::default().with_shape(ZoneShape3D::Sphere { radius: 2.0 }).with_profile(profile),
     );
     world.add_component(
         zone,

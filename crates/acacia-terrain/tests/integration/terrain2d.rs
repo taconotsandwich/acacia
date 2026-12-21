@@ -17,19 +17,21 @@ fn setup_world() -> World {
 
 fn terrain(open_ended: bool) -> Terrain2D {
     let mut terrain = Terrain2D::default();
-    terrain.profile = Handle::new(AssetId::new());
-    terrain.is_open_ended = open_ended;
-    terrain.spline_detail = 23;
-    terrain.corner_angle_threshold = 47.5;
-    terrain.fill_pixels_per_unit = 64.0;
-    terrain.world_space_uv = !open_ended;
-    terrain.stretch_uv = open_ended;
-    terrain.color = acacia_core::Color::new(0.125, 0.5, 0.75, 0.875);
-    terrain.sort_layer = 7;
-    terrain.sort_order = -12;
-    terrain.update_collider = !open_ended;
-    terrain.collider_detail = 11;
-    terrain.collider_offset = -0.25;
+    terrain.set_profile(Handle::new(AssetId::new()));
+    terrain.set_is_open_ended(open_ended);
+    terrain.set_spline_detail(23).unwrap();
+    terrain.set_corner_angle_threshold(47.5).unwrap();
+    terrain.set_fill_pixels_per_unit(64.0).unwrap();
+    terrain.set_world_space_uv(!open_ended);
+    terrain.set_stretch_uv(open_ended);
+    terrain
+        .set_color(acacia_core::Color::new(0.125, 0.5, 0.75, 0.875))
+        .unwrap();
+    terrain.set_sort_layer(7);
+    terrain.set_sort_order(-12);
+    terrain.set_update_collider(!open_ended);
+    terrain.set_collider_detail(11).unwrap();
+    terrain.set_collider_offset(-0.25).unwrap();
     terrain
         .set_points(&[
             ShapePoint {
@@ -87,20 +89,20 @@ fn assert_terrain(actual: &Terrain2D, expected: &Terrain2D) {
         ]
     );
     assert_eq!(actual.get_points(), expected.get_points());
-    assert_eq!(actual.profile.id(), expected.profile.id());
-    assert_eq!(actual.is_open_ended, expected.is_open_ended);
-    assert_eq!(actual.spline_detail, expected.spline_detail);
-    assert_eq!(actual.corner_angle_threshold, expected.corner_angle_threshold);
-    assert_eq!(actual.fill_pixels_per_unit, expected.fill_pixels_per_unit);
-    assert_eq!(actual.world_space_uv, expected.world_space_uv);
-    assert_eq!(actual.stretch_uv, expected.stretch_uv);
-    assert_eq!(actual.color, expected.color);
-    assert_eq!(actual.sort_layer, expected.sort_layer);
-    assert_eq!(actual.sort_order, expected.sort_order);
-    assert_eq!(actual.update_collider, expected.update_collider);
-    assert_eq!(actual.collider_detail, expected.collider_detail);
-    assert_eq!(actual.collider_offset, expected.collider_offset);
-    actual.validate().expect("loaded terrain remains valid");
+    assert_eq!(actual.profile().id(), expected.profile().id());
+    assert_eq!(actual.is_open_ended(), expected.is_open_ended());
+    assert_eq!(actual.spline_detail(), expected.spline_detail());
+    assert_eq!(actual.corner_angle_threshold(), expected.corner_angle_threshold());
+    assert_eq!(actual.fill_pixels_per_unit(), expected.fill_pixels_per_unit());
+    assert_eq!(actual.world_space_uv(), expected.world_space_uv());
+    assert_eq!(actual.stretch_uv(), expected.stretch_uv());
+    assert_eq!(actual.color(), expected.color());
+    assert_eq!(actual.sort_layer(), expected.sort_layer());
+    assert_eq!(actual.sort_order(), expected.sort_order());
+    assert_eq!(actual.update_collider(), expected.update_collider());
+    assert_eq!(actual.collider_detail(), expected.collider_detail());
+    assert_eq!(actual.collider_offset(), expected.collider_offset());
+    acacia_terrain::engine::terrain2d::validate_terrain_2d(&actual).expect("loaded terrain remains valid");
 }
 
 #[test]

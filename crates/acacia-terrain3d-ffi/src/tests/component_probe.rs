@@ -30,16 +30,15 @@ fn terrain_enable_bit_round_trips_through_the_managed_kind() {
     let entity = world.spawn();
     world.add_component(
         entity,
-        Terrain3D {
-            terrain_data: acacia_loader::Handle::<TerrainData>::new(acacia_core::AssetId::new()),
-            grid_size: glam::UVec2::ONE,
-            tile_world_size: 4.0,
-            world_origin_xz: glam::Vec2::ZERO,
-            clipmap_levels: 6,
-            clipmap_base_resolution: 64,
-            collision_resolution: 0,
-            streaming_config: StreamingConfig::default(),
-        },
+        Terrain3D::default()
+            .with_terrain_data(acacia_loader::Handle::<TerrainData>::new(acacia_core::AssetId::new()))
+            .with_grid_size(glam::UVec2::ONE)
+            .with_tile_world_size(4.0)
+            .with_world_origin_xz(glam::Vec2::ZERO)
+            .with_clipmap_levels(6)
+            .with_clipmap_base_resolution(64)
+            .with_collision_resolution(0)
+            .with_streaming_config(StreamingConfig::default()),
     );
     enter_world(&mut world, |scope| {
         assert_eq!(acacia_component_exists(entity.into(), TERRAIN_3D_KIND), StatusCode::Ok);

@@ -63,7 +63,7 @@ fn lift_of(volume: f32) -> Vec3 {
 
 #[test]
 fn the_default_buoyancy_is_valid() {
-    assert_eq!(Buoyancy::default().validate(), Ok(()));
+    assert_eq!(Buoyancy::default().validate_fields(), Ok(()));
     assert_eq!(Buoyancy::default().volume(), 1.0);
 }
 
@@ -135,7 +135,7 @@ fn every_field_out_of_range_is_refused() {
             },
         ),
     ] {
-        let invalid = buoyancy.validate().expect_err(field);
+        let invalid = buoyancy.validate_fields().expect_err(field);
         assert_eq!(invalid.field, field);
         assert!(invalid.to_string().starts_with("Buoyancy "), "{invalid}");
     }
@@ -159,7 +159,7 @@ fn the_serialized_form_defaults_missing_fields_and_is_validated() {
 fn a_submerged_body_is_lifted_by_the_weight_of_the_water_it_displaces() {
     let water = still_water(WaterKind::Ocean);
     let buoyancy = Buoyancy::default();
-    let pushes = buoyancy.pushes(&at_rest(Vec3::new(3.0, -5.0, 1.0), Quat::IDENTITY), &water, GRAVITY, DT);
+    let pushes = buoyancy.compute_pushes(&at_rest(Vec3::new(3.0, -5.0, 1.0), Quat::IDENTITY), &water, GRAVITY, DT);
 
     assert_eq!(pushes.len(), 4);
     assert_near(total(&pushes), lift_of(1.0));
@@ -169,7 +169,7 @@ fn a_submerged_body_is_lifted_by_the_weight_of_the_water_it_displaces() {
 #[test]
 fn a_body_half_in_the_water_is_lifted_by_half() {
     let water = still_water(WaterKind::Ocean);
-    let pushes = raft().pushes(&at_rest(Vec3::ZERO, Quat::IDENTITY), &water, GRAVITY, DT);
+    let pushes = raft().compute_pushes(&at_rest(Vec3::ZERO, Quat::IDENTITY), &water, GRAVITY, DT);
 
     assert_near(total(&pushes), lift_of(1.0));
     for push in &pushes {
@@ -180,7 +180,7 @@ fn a_body_half_in_the_water_is_lifted_by_half() {
 #[test]
 fn a_body_clear_of_the_water_is_not_pushed() {
     let water = still_water(WaterKind::Ocean);
-    let pushes = raft().pushes(&at_rest(Vec3::new(0.0, 3.0, 0.0), Quat::IDENTITY), &water, GRAVITY, DT);
+    let pushes = raft().compute_pushes(&at_rest(Vec3::new(0.0, 3.0, 0.0), Quat::IDENTITY), &water, GRAVITY, DT);
 
     assert!(pushes.is_empty());
 }
@@ -190,15 +190,15 @@ fn there_is_no_water_beyond_a_lake() {
     let water = still_water(WaterKind::Lake);
     let body = |x| at_rest(Vec3::new(x, -1.0, 0.0), Quat::IDENTITY);
 
-    assert!(raft().pushes(&body(100.0), &water, GRAVITY, DT).is_empty());
-    assert_near(total(&raft().pushes(&body(0.0), &water, GRAVITY, DT)), lift_of(2.0));
+    assert!(raft().compute_pushes(&body(100.0), &water, GRAVITY, DT).is_empty());
+    assert_near(total(&raft().compute_pushes(&body(0.0), &water, GRAVITY, DT)), lift_of(2.0));
 }
 
 #[test]
 fn a_heeled_raft_is_turned_back_upright() {
     let water = still_water(WaterKind::Ocean);
     for heel in [0.1f32, -0.2] {
-        let pushes = raft().pushes(&at_rest(Vec3::ZERO, Quat::from_rotation_z(heel)), &water, GRAVITY, DT);
+        let pushes = raft().compute_pushes(&at_rest(Vec3::ZERO, Quat::from_rotation_z(heel)), &water, GRAVITY, DT);
 
         assert_near(total(&pushes), lift_of(1.0));
         let torque = torque_about(&pushes, Vec3::ZERO);
@@ -213,8 +213,8 @@ fn an_upturned_body_displaces_as_much_water() {
         center: Vec3::new(0.0, 0.25, 0.0),
         ..raft()
     };
-    let upright = buoyancy.pushes(&at_rest(Vec3::new(0.0, -4.0, 0.0), Quat::IDENTITY), &water, GRAVITY, DT);
-    let upturned = buoyancy.pushes(
+    let upright = buoyancy.compute_pushes(&at_rest(Vec3::new(0.0, -4.0, 0.0), Quat::IDENTITY), &water, GRAVITY, DT);
+    let upturned = buoyancy.compute_pushes(
         &at_rest(Vec3::new(0.0, -4.0, 0.0), Quat::from_rotation_x(PI)),
         &water,
         GRAVITY,
@@ -237,7 +237,7 @@ fn the_water_slows_a_body_but_never_turns_it_back() {
             drag,
             ..Buoyancy::default()
         };
-        total(&buoyancy.pushes(&moving, &water, GRAVITY, DT)).x
+        total(&buoyancy.compute_pushes(&moving, &water, GRAVITY, DT)).x
     };
 
     assert_eq!(drag_of(0.0), 0.0);
@@ -255,7 +255,7 @@ fn a_spinning_body_is_slowed_where_its_columns_move() {
         angular_velocity: Vec3::new(0.0, 2.0, 0.0),
         ..at_rest(Vec3::new(0.0, -5.0, 0.0), Quat::IDENTITY)
     };
-    let pushes = Buoyancy::default().pushes(&spinning, &water, GRAVITY, DT);
+    let pushes = Buoyancy::default().compute_pushes(&spinning, &water, GRAVITY, DT);
 
     let torque = torque_about(&pushes, spinning.center_of_mass);
     assert!(torque.y < 0.0, "{torque}");
@@ -265,7 +265,7 @@ fn a_spinning_body_is_slowed_where_its_columns_move() {
 #[test]
 fn without_gravity_still_water_does_not_push_a_body_at_rest() {
     let water = still_water(WaterKind::Ocean);
-    let pushes = raft().pushes(
+    let pushes = raft().compute_pushes(
         &at_rest(Vec3::new(0.0, -2.0, 0.0), Quat::IDENTITY),
         &water,
         Vec3::ZERO,

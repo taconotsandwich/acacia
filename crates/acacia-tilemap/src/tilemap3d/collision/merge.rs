@@ -164,7 +164,7 @@ pub(in crate::tilemap3d) fn build_chunk(
     let mut boxes = Vec::new();
     let mut mesh = ChunkMesh::default();
     for &(local, value) in chunk.cells() {
-        let Some(tile) = value.tile_id().and_then(|id| tileset.tile(id)) else {
+        let Some(tile) = value.tile_id().and_then(|id| tileset.tile_by_id(id)) else {
             continue;
         };
         let Some(collision) = select(tile) else {

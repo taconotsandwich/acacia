@@ -74,14 +74,15 @@ fn directory_round_trips_through_load_directory() {
 
     let data = TerrainDirectoryLoader::load_directory(&dir).expect("load directory composite");
 
-    assert_eq!(data.grid_size, UVec2::new(2, 2));
-    assert_eq!(data.tile_world_size, 128.0);
-    assert_eq!(data.height_range, (0.0, 100.0));
-    assert_eq!(data.heightmap_resolution, 65);
-    assert_eq!(data.heightmap_format, HeightmapFormat::R16Unorm);
-    assert_eq!(data.splatmap_resolution, 65);
-    assert!((data.friction - 0.6).abs() < 1e-6);
-    assert!((data.restitution - 0.1).abs() < 1e-6);
+    use acacia_terrain::engine::terrain3d as te;
+    assert_eq!(te::terrain_data_grid_size(&data), UVec2::new(2, 2));
+    assert_eq!(te::terrain_data_tile_world_size(&data), 128.0);
+    assert_eq!(te::terrain_data_height_range(&data), (0.0, 100.0));
+    assert_eq!(te::terrain_data_heightmap_resolution(&data), 65);
+    assert_eq!(te::terrain_data_heightmap_format(&data), HeightmapFormat::R16Unorm);
+    assert_eq!(te::terrain_data_splatmap_resolution(&data), 65);
+    assert!((te::terrain_data_friction(&data) - 0.6).abs() < 1e-6);
+    assert!((te::terrain_data_restitution(&data) - 0.1).abs() < 1e-6);
 
     // tile_path_prefix should resolve via `tile_asset_key` to a path
     // under `<dir>/tiles/`.
@@ -90,9 +91,8 @@ fn directory_round_trips_through_load_directory() {
         .join(ACACIA_TERRAIN_TILE_STEM)
         .to_string_lossy()
         .into_owned();
-    assert_eq!(data.tile_path_prefix, expected_prefix);
-    let key = data
-        .tile_asset_key(UVec2::new(1, 0))
+    assert_eq!(te::terrain_data_tile_path_prefix(&data), expected_prefix);
+    let key = te::terrain_data_tile_asset_key(&data, UVec2::new(1, 0))
         .expect("non-empty prefix should yield a key");
     // The prefix is a path in the platform's own separators, so the key's tail
     // is compared by components.
@@ -104,17 +104,18 @@ fn directory_round_trips_through_load_directory() {
     );
 
     // Layer handles must be populated with stable, non-NIL ids.
-    assert_eq!(data.layers.len(), 2);
-    assert_eq!(data.layers[0].name, "grass");
-    assert!(data.layers[0].albedo.id() != AssetId::NIL);
-    assert!(data.layers[0].normal.is_some());
-    assert!(data.layers[0].roughness_map.is_none());
-    assert!(data.layers[0].height_map.is_none());
-    assert_eq!(data.layers[1].name, "rock");
-    assert!(data.layers[1].normal.is_none());
+    let layers = te::terrain_data_layers(&data);
+    assert_eq!(layers.len(), 2);
+    assert_eq!(layers[0].name, "grass");
+    assert!(layers[0].albedo.id() != AssetId::NIL);
+    assert!(layers[0].normal.is_some());
+    assert!(layers[0].roughness_map.is_none());
+    assert!(layers[0].height_map.is_none());
+    assert_eq!(layers[1].name, "rock");
+    assert!(layers[1].normal.is_none());
     // grass.albedo and rock.albedo refer to different paths, so the
     // deterministic-id derivation must produce different AssetIds.
-    assert_ne!(data.layers[0].albedo.id(), data.layers[1].albedo.id());
+    assert_ne!(layers[0].albedo.id(), layers[1].albedo.id());
 
     let _ = fs::remove_dir_all(&tmp);
 }
@@ -187,8 +188,9 @@ fn directory_loader_succeeds_when_tiles_dir_is_missing() {
     let tmp = tempdir("no_tiles");
     let dir = write_fixture_dir(&tmp, "InProgress");
 
+    use acacia_terrain::engine::terrain3d as te;
     let data = TerrainDirectoryLoader::load_directory(&dir).expect("header should still load");
-    assert_eq!(data.grid_size, UVec2::new(2, 2));
+    assert_eq!(te::terrain_data_grid_size(&data), UVec2::new(2, 2));
     // tile_path_prefix still resolves to a path under tiles/ — the
     // streaming system will hit ENOENT at fetch time, not here.
     let expected_prefix = dir
@@ -196,7 +198,7 @@ fn directory_loader_succeeds_when_tiles_dir_is_missing() {
         .join(ACACIA_TERRAIN_TILE_STEM)
         .to_string_lossy()
         .into_owned();
-    assert_eq!(data.tile_path_prefix, expected_prefix);
+    assert_eq!(te::terrain_data_tile_path_prefix(&data), expected_prefix);
 
     let _ = fs::remove_dir_all(&tmp);
 }
@@ -212,8 +214,9 @@ fn directory_loader_produces_deterministic_layer_ids() {
     let first = TerrainDirectoryLoader::load_directory(&dir).expect("first load");
     let second = TerrainDirectoryLoader::load_directory(&dir).expect("second load");
 
-    assert_eq!(first.layers.len(), second.layers.len());
-    for (a, b) in first.layers.iter().zip(second.layers.iter()) {
+    use acacia_terrain::engine::terrain3d::terrain_data_layers;
+    assert_eq!(terrain_data_layers(&first).len(), terrain_data_layers(&second).len());
+    for (a, b) in terrain_data_layers(&first).iter().zip(terrain_data_layers(&second).iter()) {
         assert_eq!(a.albedo.id(), b.albedo.id(), "albedo ids must be stable");
         assert_eq!(
             a.normal.as_ref().map(|h| h.id()),

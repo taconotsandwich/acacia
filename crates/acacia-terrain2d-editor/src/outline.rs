@@ -48,8 +48,8 @@ fn query(route: Terrain2DRoute, request: &EditorHostRequest) -> Result<Value, St
         Terrain2DRoute::ShapeOutlineSplit => {
             let start: ShapePoint = arg(request, "start")?;
             let end: ShapePoint = arg(request, "end")?;
-            start.validate().map_err(|error| error.to_string())?;
-            end.validate().map_err(|error| error.to_string())?;
+            acacia_terrain::engine::terrain2d::validate_shape_point(start).map_err(|error| error.to_string())?;
+            acacia_terrain::engine::terrain2d::validate_shape_point(end).map_err(|error| error.to_string())?;
             let (start, inserted, end) = outline::split(start, end, parameter(request)?);
             Ok(json!([start, inserted, end]))
         }
@@ -73,7 +73,7 @@ fn arg<T: DeserializeOwned>(request: &EditorHostRequest, name: &str) -> Result<T
 fn points(request: &EditorHostRequest) -> Result<Vec<ShapePoint>, String> {
     let points: Vec<ShapePoint> = arg(request, "points")?;
     for point in &points {
-        point.validate().map_err(|error| error.to_string())?;
+        acacia_terrain::engine::terrain2d::validate_shape_point(point).map_err(|error| error.to_string())?;
     }
     Ok(points)
 }

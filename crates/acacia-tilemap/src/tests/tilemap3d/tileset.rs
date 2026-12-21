@@ -51,11 +51,11 @@ fn tileset3d_loads_its_tiles_sorted_with_mesh_and_material_dependencies() {
     let tileset = result.unwrap();
 
     assert_eq!(dependencies, vec![id(MESH), id(MATERIAL), id(MESH_B)]);
-    let ids: Vec<u32> = tileset.tiles().iter().map(|tile| tile.id).collect();
+    let ids: Vec<u32> = tileset.all_tiles().iter().map(|tile| tile.id).collect();
     assert_eq!(ids, vec![0, 7]);
-    assert!(tileset.tile(1).is_none());
+    assert!(tileset.tile_by_id(1).is_none());
 
-    let floor = tileset.tile(0).unwrap();
+    let floor = tileset.tile_by_id(0).unwrap();
     assert_eq!(floor.preview, AssetId::NIL);
     assert_eq!(
         floor.collision,
@@ -68,7 +68,7 @@ fn tileset3d_loads_its_tiles_sorted_with_mesh_and_material_dependencies() {
     assert!(floor.casts_shadows);
     assert_eq!(floor.parts[0].transform, glam::Affine3A::IDENTITY);
 
-    let ramp = tileset.tile(7).unwrap();
+    let ramp = tileset.tile_by_id(7).unwrap();
     assert_eq!(ramp.name, "Ramp");
     assert_eq!(ramp.preview, id(PREVIEW));
     assert_eq!(ramp.collision, TileCollision3D::Mesh(Some(id(MESH_B))));
@@ -151,7 +151,7 @@ fn tileset3d_mesh_collision_defaults_to_the_part_meshes() {
     let source = format!("[[tiles]]\nid = 0\ncollision = \"mesh\"\n{}", part(MESH));
     let (result, dependencies) = load(&source);
     let tileset = result.unwrap();
-    assert_eq!(tileset.tile(0).unwrap().collision, TileCollision3D::Mesh(None));
+    assert_eq!(tileset.tile_by_id(0).unwrap().collision, TileCollision3D::Mesh(None));
     assert_eq!(dependencies, vec![id(MESH), id(MATERIAL)]);
 }
 

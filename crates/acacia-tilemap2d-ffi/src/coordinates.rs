@@ -23,7 +23,7 @@ fn map_frame(world: &World, e: acacia_core::Entity, tilemap: &Tilemap2D) -> Resu
         return Err(StatusCode::MissingRequiredComponent);
     };
     let tileset = loaded_tileset(world, tilemap)?;
-    if tileset.tile_size.x == 0 || tileset.tile_size.y == 0 {
+    if tileset.tile_size().x == 0 || tileset.tile_size().y == 0 {
         set_last_error("tileset tile size is zero");
         return Err(StatusCode::InternalError);
     }
@@ -37,7 +37,7 @@ fn map_frame(world: &World, e: acacia_core::Entity, tilemap: &Tilemap2D) -> Resu
     }
     Ok(MapFrame {
         origin: transform.position,
-        tile_world_size: Vec2::new(tileset.tile_size.x as f32, tileset.tile_size.y as f32) / ppu,
+        tile_world_size: Vec2::new(tileset.tile_size().x as f32, tileset.tile_size().y as f32) / ppu,
         projection: tilemap.projection(),
     })
 }

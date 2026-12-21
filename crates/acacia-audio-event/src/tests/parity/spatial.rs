@@ -56,10 +56,7 @@ fn spawn_with_sphere<T: acacia_ecs::Component>(app: &mut App, component: T, cent
     );
     app.world.add_component(
         entity,
-        Zone3D {
-            shape: ZoneShape3D::Sphere { radius },
-            ..Default::default()
-        },
+        Zone3D::default().with_shape(ZoneShape3D::Sphere { radius }),
     );
     entity
 }

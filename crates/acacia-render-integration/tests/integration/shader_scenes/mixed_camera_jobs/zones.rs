@@ -33,14 +33,9 @@ fn spawn_grey_zone(app: &mut App) {
     let zone = app.world.spawn();
     app.world.add_component(
         zone,
-        Zone3D {
-            shape: ZoneShape3D::Box {
+        Zone3D::default().with_shape(ZoneShape3D::Box {
                 size: Vec3::splat(10.0),
-            },
-            layers: 1,
-            profile: loaded(profile),
-            ..Zone3D::default()
-        },
+            }).with_layers(1).with_profile(loaded(profile)),
     );
     app.world.add_component(
         zone,

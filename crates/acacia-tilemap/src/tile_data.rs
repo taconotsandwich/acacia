@@ -363,11 +363,11 @@ impl TileData2D {
         self.resize_bounds(used)
     }
 
-    pub fn to_bytes(&self) -> Result<Vec<u8>, acacia_binary::BinaryError> {
+    pub(crate) fn encode_bytes(&self) -> Result<Vec<u8>, acacia_binary::BinaryError> {
         typed_payload::encode(Self::TYPE_NAME, self)
     }
 
-    pub fn from_bytes(bytes: &[u8]) -> Result<Self, TileData2DDecodeError> {
+    pub(crate) fn decode_bytes(bytes: &[u8]) -> Result<Self, TileData2DDecodeError> {
         let payload: RawTileData =
             typed_payload::decode(Self::TYPE_NAME, bytes).map_err(|error| decode_error(error.to_string()))?;
         payload.try_into()
@@ -391,7 +391,7 @@ impl AssetLoader for TileData2DLoader {
     type Asset = TileData2D;
 
     fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<TileData2D, AssetError> {
-        TileData2D::from_bytes(bytes).map_err(|error| AssetError::Deserialize(error.to_string()))
+        TileData2D::decode_bytes(bytes).map_err(|error| AssetError::Deserialize(error.to_string()))
     }
 
     fn extensions(&self) -> &[&str] {

@@ -17,7 +17,7 @@ fn lake(footprint: Vec2) -> WaterSurface {
 
 /// The waves `surface` raises by themselves, at `time`.
 fn alone(surface: &WaterSurface, time: f64) -> SurfaceWaves {
-    let mut waves = SurfaceWaves::new(&surface.spectrum(), surface.choppiness, u64::from(surface.seed));
+    let mut waves = SurfaceWaves::new(&surface.wave_spectrum(), surface.choppiness, u64::from(surface.seed));
     waves.advance_to(time);
     waves
 }

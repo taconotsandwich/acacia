@@ -102,14 +102,9 @@ pub fn qualify_zones(gpu: &GpuDevice) {
                                 let zone = app.world.spawn();
                                 app.world.insert(
                                     zone,
-                                    Zone3D {
-                                        shape: ZoneShape3D::Box {
+                                    Zone3D::default().with_shape(ZoneShape3D::Box {
                                             size: Vec3::splat(20.0),
-                                        },
-                                        layers: 1,
-                                        profile,
-                                        ..Default::default()
-                                    },
+                                        }).with_layers(1).with_profile(profile),
                                 );
                                 app.world.insert(
                                     zone,

@@ -66,7 +66,7 @@ fn setup_world() -> (MutexGuard<'static, ()>, &'static CoreClrTestHost, PathBuf,
 
 /// A 1x1 grid of 4 m tiles over heights 0..100 with a 4x4 R16 heightmap.
 fn terrain_data() -> TerrainData {
-    TerrainData {
+    acacia_terrain::engine::terrain3d::new_terrain_data(acacia_terrain::engine::terrain3d::TerrainDataFields {
         grid_size: UVec2::ONE,
         tile_world_size: 4.0,
         height_range: (0.0, 100.0),
@@ -80,7 +80,7 @@ fn terrain_data() -> TerrainData {
         collision_groups_membership: u32::MAX,
         collision_groups_filter: u32::MAX,
         tile_path_prefix: String::new(),
-    }
+    })
 }
 
 /// A tile rising along X, so the normal at the probe leans away from +Y.
@@ -91,7 +91,7 @@ fn sloped_tile() -> TerrainTileData {
             heightmap.extend_from_slice(&(column * 0x0800).to_le_bytes());
         }
     }
-    TerrainTileData {
+    acacia_terrain::engine::terrain3d::new_terrain_tile_data(acacia_terrain::engine::terrain3d::TerrainTileDataFields {
         coord: UVec2::ZERO,
         heightmap,
         heightmap_mips: Vec::new(),
@@ -99,7 +99,7 @@ fn sloped_tile() -> TerrainTileData {
         hole_mask: HoleMask::new(RESOLUTION),
         detail_density: Vec::new(),
         normal_map: Vec::new(),
-    }
+    })
 }
 
 /// A 3D node carrying the `Terrain3D` that `terrain` builds around a
@@ -121,15 +121,16 @@ fn spawn_terrain_root(
 
 /// A 3D node carrying a loaded `Terrain3D` with one active tile child.
 fn spawn_terrain_node(world: &mut World) -> Entity {
-    let terrain = spawn_terrain_root(world, terrain_data(), |terrain_data| Terrain3D {
-        terrain_data,
-        grid_size: UVec2::ONE,
-        tile_world_size: 4.0,
-        world_origin_xz: Vec2::ZERO,
-        streaming_config: StreamingConfig::default(),
-        clipmap_levels: 6,
-        clipmap_base_resolution: 64,
-        collision_resolution: 0,
+    let terrain = spawn_terrain_root(world, terrain_data(), |terrain_data| {
+        Terrain3D::default()
+            .with_terrain_data(terrain_data)
+            .with_grid_size(UVec2::ONE)
+            .with_tile_world_size(4.0)
+            .with_world_origin_xz(Vec2::ZERO)
+            .with_streaming_config(StreamingConfig::default())
+            .with_clipmap_levels(6)
+            .with_clipmap_base_resolution(64)
+            .with_collision_resolution(0)
     });
 
     let tile_data = Handle::<TerrainTileData>::new(AssetId::new());

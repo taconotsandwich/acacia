@@ -10,7 +10,7 @@ use acacia_scripting_core::script_commands::{
 };
 use acacia_scripting_core::{FfiEntity, StatusCode};
 use acacia_terrain::terrain2d::{
-    ShapeFill, ShapeMeshCache, ShapePoint, ShapeProfile, Terrain2D, TerrainPlugin2D, rebuild_terrain_2d_mesh_system,
+    ShapeFill, ShapeMeshCache, ShapePoint, Terrain2D, TerrainPlugin2D, rebuild_terrain_2d_mesh_system,
 };
 use acacia_terrain2d_ffi::{
     FfiShapePoint, acacia_shape_outline_compute, acacia_shape_outline_is_clockwise, acacia_terrain2d_get_color,
@@ -42,13 +42,14 @@ fn setup() -> (App, Entity) {
     let mut app = App::new();
     app.add_plugin(TerrainPlugin2D);
     let mut terrain = Terrain2D::default();
-    terrain.profile = ready(ShapeProfile {
-        fill: ShapeFill {
+    terrain.set_profile(ready(acacia_terrain::engine::terrain2d::new_shape_profile(
+        ShapeFill {
             texture: Some(AssetId::new()),
             ..ShapeFill::default()
         },
-        ..ShapeProfile::default()
-    });
+        Vec::new(),
+        Vec::new(),
+    )));
     terrain.set_points(&square(4.0)).unwrap();
     let entity = app.world.spawn();
     app.world.add_component(entity, terrain);
@@ -207,7 +208,7 @@ fn consecutive_callbacks_preserve_point_and_color_writes_when_flushed() {
             });
             let terrain = world.get_component::<Terrain2D>(entity).unwrap();
             assert_eq!(terrain.get_points(), square(4.0));
-            assert_eq!(terrain.color, acacia_core::Color::WHITE);
+            assert_eq!(terrain.color(), acacia_core::Color::WHITE);
         })
         .expect("read terrain test world");
         scope.with_mut(|world| assert_eq!(flush_core_commands(world), StatusCode::Ok));
@@ -215,7 +216,7 @@ fn consecutive_callbacks_preserve_point_and_color_writes_when_flushed() {
             let terrain = world.get_component::<Terrain2D>(entity).unwrap();
             assert_eq!(terrain.get_points(), points);
             assert_eq!(
-                terrain.color,
+                terrain.color(),
                 acacia_core::Color::new(
                     expected_color[0],
                     expected_color[1],

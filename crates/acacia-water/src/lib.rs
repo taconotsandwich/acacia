@@ -12,6 +12,8 @@
 #[cfg(feature = "runtime")]
 pub mod buoyancy;
 pub mod cascade;
+#[cfg(feature = "runtime")]
+pub mod engine;
 mod fft;
 pub mod field;
 #[cfg(feature = "physics-3d")]

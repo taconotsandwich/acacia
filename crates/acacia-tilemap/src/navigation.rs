@@ -47,7 +47,7 @@ fn update_source(world: &mut World, entity: Entity, ppu: f32) {
     };
     let map = query.get();
     let tileset = map.tileset().get();
-    let Some(tileset) = tileset.filter(|tileset| ppu.is_finite() && ppu > 0.0 && tileset.tile_size.min_element() > 0)
+    let Some(tileset) = tileset.filter(|tileset| ppu.is_finite() && ppu > 0.0 && tileset.tile_size().min_element() > 0)
     else {
         drop(query);
         clear_source(world, entity);
@@ -56,14 +56,14 @@ fn update_source(world: &mut World, entity: Entity, ppu: f32) {
     if world
         .get_component::<NavigationSourceState>(entity)
         .is_some_and(|state| {
-            state.revision == map.revision() && Arc::ptr_eq(&state.tileset, &tileset) && state.ppu_bits == ppu.to_bits()
+            state.revision == map.content_revision() && Arc::ptr_eq(&state.tileset, &tileset) && state.ppu_bits == ppu.to_bits()
         })
         && world.get_component::<NavMeshSource>(entity).is_some()
     {
         return;
     }
     let state = NavigationSourceState {
-        revision: map.revision(),
+        revision: map.content_revision(),
         tileset: tileset.clone(),
         ppu_bits: ppu.to_bits(),
     };
@@ -87,7 +87,7 @@ fn generate_source(map: &Tilemap2D, tileset: &Tileset2D, ppu: f32) -> NavMeshSou
     }
     let size = map.cell_bounds().size().as_uvec2();
     let offset = map.cell_bounds().min().as_vec2();
-    let tile_size = tileset.tile_size.as_vec2();
+    let tile_size = tileset.tile_size().as_vec2();
     let world_size = tile_size / ppu;
     let projection = map.projection();
     let mut full_masks = BTreeMap::<u8, Vec<bool>>::new();

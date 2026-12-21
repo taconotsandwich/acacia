@@ -136,7 +136,7 @@ fn tileset_tile_lookup_returns_definition_or_none() {
             TileDef2D::from_rect(Aabb2D::new(Vec2::new(16.0, 0.0), Vec2::new(32.0, 16.0))),
         ],
     };
-    assert!(ts.tile(0).is_some());
-    assert_eq!(ts.tile(1).unwrap().sprite_rect.min, Vec2::new(16.0, 0.0));
-    assert!(ts.tile(2).is_none());
+    assert!(ts.tile_by_id(0).is_some());
+    assert_eq!(ts.tile_by_id(1).unwrap().sprite_rect.min, Vec2::new(16.0, 0.0));
+    assert!(ts.tile_by_id(2).is_none());
 }

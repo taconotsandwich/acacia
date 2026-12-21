@@ -166,7 +166,7 @@ fn update_tilemap(world: &World, entity: Entity, state: &mut TilemapBatches, cha
     let keys = cells.chunk_keys();
     let mut all_built = true;
     for &key in &keys {
-        let chunk = cells.chunk(key).expect("listed chunk keys exist");
+        let chunk = cells.chunk_by_key(key).expect("listed chunk keys exist");
         let built = state.chunks.get(&key).copied();
         if !rebuild_all && built.is_some_and(|built| built.revision == chunk.revision()) {
             continue;
@@ -230,7 +230,7 @@ fn build_chunk(
 ) -> Option<(Vec<InstanceData>, Vec<StaticInstanceBatch>)> {
     let mut groups: BTreeMap<(u32, usize), Vec<Affine3A>> = BTreeMap::new();
     for &(local, cell) in chunk.cells() {
-        let Some(tile) = cell.tile_id().and_then(|id| placement.tileset.tile(id)) else {
+        let Some(tile) = cell.tile_id().and_then(|id| placement.tileset.tile_by_id(id)) else {
             continue;
         };
         let cell_from_tile =
@@ -246,7 +246,7 @@ fn build_chunk(
     let mut instances = Vec::new();
     let mut batches = Vec::new();
     for ((tile_id, index), transforms) in groups {
-        let tile = placement.tileset.tile(tile_id).expect("grouped tiles exist");
+        let tile = placement.tileset.tile_by_id(tile_id).expect("grouped tiles exist");
         let part = &tile.parts[index];
         let mesh_handle = mesh_handle(server, part.mesh);
         let Some(mesh) = mesh_handle.get() else {

@@ -28,13 +28,13 @@ impl Tilemap3D {
     }
 
     /// The world centre of `cell` under the tilemap's world transform.
-    pub fn tile_to_world(&self, cell: IVec3, transform: &WorldTransform3D) -> Vec3 {
+    pub(crate) fn cell_to_world(&self, cell: IVec3, transform: &WorldTransform3D) -> Vec3 {
         world_from_local(transform).transform_point3(self.tile_to_local(cell))
     }
 
     /// The cell that holds the world point `world`, or `None` when the
     /// transform has no inverse (a zero scale) or the point is not finite.
-    pub fn world_to_tile(&self, world: Vec3, transform: &WorldTransform3D) -> Option<IVec3> {
+    pub(crate) fn world_to_cell(&self, world: Vec3, transform: &WorldTransform3D) -> Option<IVec3> {
         let affine = world_from_local(transform);
         if affine.matrix3.determinant() == 0.0 {
             return None;

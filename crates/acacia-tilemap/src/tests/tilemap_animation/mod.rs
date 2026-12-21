@@ -10,7 +10,7 @@ fn frame(id: AssetId) -> TilemapAnimationFrame {
 
 fn clip(repeat_count: u32, direction: PlaybackDirection) -> (TilemapAnimationClip, [AssetId; 3]) {
     let ids = [AssetId::new(), AssetId::new(), AssetId::new()];
-    let clip = TilemapAnimationClip::new(
+    let clip = TilemapAnimationClip::build(
         vec![frame(ids[0]), frame(ids[1]), frame(ids[2])],
         vec![0.1, 0.2, 0.3],
         repeat_count,
@@ -23,17 +23,17 @@ fn clip(repeat_count: u32, direction: PlaybackDirection) -> (TilemapAnimationCli
 #[test]
 fn rejects_empty_and_invalid_frames() {
     assert_eq!(
-        TilemapAnimationClip::new(Vec::new(), Vec::new(), 0, PlaybackDirection::Forward,).unwrap_err(),
+        TilemapAnimationClip::build(Vec::new(), Vec::new(), 0, PlaybackDirection::Forward,).unwrap_err(),
         TilemapAnimationClipError::Empty
     );
     let error =
-        TilemapAnimationClip::new(vec![frame(AssetId::new())], vec![0.0], 0, PlaybackDirection::Forward).unwrap_err();
+        TilemapAnimationClip::build(vec![frame(AssetId::new())], vec![0.0], 0, PlaybackDirection::Forward).unwrap_err();
     assert!(matches!(
         error,
         TilemapAnimationClipError::InvalidDuration { frame: 0, .. }
     ));
     assert_eq!(
-        TilemapAnimationClip::new(vec![frame(AssetId::new())], Vec::new(), 0, PlaybackDirection::Forward,).unwrap_err(),
+        TilemapAnimationClip::build(vec![frame(AssetId::new())], Vec::new(), 0, PlaybackDirection::Forward,).unwrap_err(),
         TilemapAnimationClipError::DurationCountMismatch {
             frames: 1,
             durations: 0,
@@ -44,47 +44,47 @@ fn rejects_empty_and_invalid_frames() {
 #[test]
 fn frame_selection_uses_canonical_variable_duration_semantics() {
     let (clip, _) = clip(0, PlaybackDirection::Forward);
-    assert_eq!(clip.frame_at(0.05), 0);
-    assert_eq!(clip.frame_at(0.15), 1);
-    assert_eq!(clip.frame_at(0.35), 2);
-    assert_eq!(clip.frame_at(0.65), 0);
+    assert_eq!(clip.frame_index_at(0.05), 0);
+    assert_eq!(clip.frame_index_at(0.15), 1);
+    assert_eq!(clip.frame_index_at(0.35), 2);
+    assert_eq!(clip.frame_index_at(0.65), 0);
 }
 
 #[test]
 fn reverse_and_ping_pong_reverse_start_at_last_frame() {
     let (reverse, _) = clip(0, PlaybackDirection::Reverse);
     let (ping_pong_reverse, _) = clip(0, PlaybackDirection::PingPongReverse);
-    assert_eq!(reverse.frame_at(0.0), 2);
-    assert_eq!(ping_pong_reverse.frame_at(0.0), 2);
+    assert_eq!(reverse.frame_index_at(0.0), 2);
+    assert_eq!(ping_pong_reverse.frame_index_at(0.0), 2);
 }
 
 #[test]
 fn ping_pong_repeat_counts_are_directional_traversals() {
     let frames = (0..4).map(|_| frame(AssetId::new())).collect();
-    let ping_pong = TilemapAnimationClip::new(frames, vec![1.0; 4], 1, PlaybackDirection::PingPong).unwrap();
-    let sequence = (0..4).map(|time| ping_pong.frame_at(time as f32)).collect::<Vec<_>>();
+    let ping_pong = TilemapAnimationClip::build(frames, vec![1.0; 4], 1, PlaybackDirection::PingPong).unwrap();
+    let sequence = (0..4).map(|time| ping_pong.frame_index_at(time as f32)).collect::<Vec<_>>();
     assert_eq!(sequence, [0, 1, 2, 3]);
-    assert_eq!(ping_pong.playback_duration(), Some(4.0));
-    assert_eq!(ping_pong.frame_at(4.0), 3);
+    assert_eq!(ping_pong.playback_secs(), Some(4.0));
+    assert_eq!(ping_pong.frame_index_at(4.0), 3);
 
     let frames = (0..4).map(|_| frame(AssetId::new())).collect();
-    let ping_pong = TilemapAnimationClip::new(frames, vec![1.0; 4], 2, PlaybackDirection::PingPong).unwrap();
-    let sequence = (0..7).map(|time| ping_pong.frame_at(time as f32)).collect::<Vec<_>>();
+    let ping_pong = TilemapAnimationClip::build(frames, vec![1.0; 4], 2, PlaybackDirection::PingPong).unwrap();
+    let sequence = (0..7).map(|time| ping_pong.frame_index_at(time as f32)).collect::<Vec<_>>();
     assert_eq!(sequence, [0, 1, 2, 3, 2, 1, 0]);
-    assert_eq!(ping_pong.playback_duration(), Some(7.0));
+    assert_eq!(ping_pong.playback_secs(), Some(7.0));
 
     let frames = (0..4).map(|_| frame(AssetId::new())).collect();
-    let reverse = TilemapAnimationClip::new(frames, vec![1.0; 4], 3, PlaybackDirection::PingPongReverse).unwrap();
-    let sequence = (0..10).map(|time| reverse.frame_at(time as f32)).collect::<Vec<_>>();
+    let reverse = TilemapAnimationClip::build(frames, vec![1.0; 4], 3, PlaybackDirection::PingPongReverse).unwrap();
+    let sequence = (0..10).map(|time| reverse.frame_index_at(time as f32)).collect::<Vec<_>>();
     assert_eq!(sequence, [3, 2, 1, 0, 1, 2, 3, 2, 1, 0]);
-    assert_eq!(reverse.playback_duration(), Some(10.0));
-    assert_eq!(reverse.frame_at(10.0), 0);
+    assert_eq!(reverse.playback_secs(), Some(10.0));
+    assert_eq!(reverse.frame_index_at(10.0), 0);
 }
 
 #[test]
 fn finite_playback_stops_on_exact_final_frame() {
     let (clip, _) = clip(2, PlaybackDirection::PingPong);
-    assert!((clip.playback_duration().unwrap() - 0.9).abs() < 1e-6);
+    assert!((clip.playback_secs().unwrap() - 0.9).abs() < 1e-6);
     let handle = Handle::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(clip);

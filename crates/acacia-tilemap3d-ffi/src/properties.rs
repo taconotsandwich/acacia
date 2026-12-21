@@ -37,7 +37,7 @@ pub extern "C" fn acacia_tilemap3d_cell_has_collision(
             };
             let has = observed_tile(e, tilemap, IVec3::new(x, y, z))
                 .tile_id()
-                .and_then(|id| tileset.tile(id))
+                .and_then(|id| acacia_tilemap::engine::tilemap3d::tileset_3d_tile(&tileset, id))
                 .is_some_and(has_collision);
             out_has_collision.write(u8::from(has));
             StatusCode::Ok

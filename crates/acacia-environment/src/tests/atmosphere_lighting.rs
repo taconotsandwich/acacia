@@ -104,15 +104,9 @@ fn zones_change_each_outputs_atmosphere_without_changing_the_scene() {
     let zone = world.spawn();
     world.insert(
         zone,
-        Zone3D {
-            shape: ZoneShape3D::Box {
+        Zone3D::default().with_shape(ZoneShape3D::Box {
                 size: Vec3::splat(10.0),
-            },
-            weight: 0.5,
-            layers: 1,
-            profile,
-            ..Default::default()
-        },
+            }).with_weight(0.5).with_layers(1).with_profile(profile),
     );
     world.insert(zone, WorldTransform3D::default());
     let set_zones = |world: &mut World, layers: u32| {

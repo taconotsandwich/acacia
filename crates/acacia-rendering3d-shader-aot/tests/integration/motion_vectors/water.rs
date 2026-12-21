@@ -147,12 +147,12 @@ impl Scene {
         let water = app.world.spawn();
         app.world.add_component(
             water,
-            WaterSurface {
-                kind: WaterKind::Lake,
-                wind_speed: 0.0,
-                footprint: Vec2::splat(32.0),
-                ..Default::default()
-            },
+            WaterSurface::default()
+                .with_kind(WaterKind::Lake)
+                .with_wind_speed(0.0)
+                .unwrap()
+                .with_footprint(Vec2::splat(32.0))
+                .unwrap(),
         );
         app.world.add_component(water, Transform3D::default());
         app.world.add_component(water, WorldTransform3D::default());
@@ -340,12 +340,11 @@ fn moving_waves_keep_one_previous_field_for_all_outputs() {
             water,
             ..
         } = Scene::new(&gpu, samples, scale);
-        *app.world.get_component_mut::<WaterSurface>(water).unwrap() = WaterSurface {
-            kind: WaterKind::Ocean,
-            wind_speed: 12.0,
-            seed: 71,
-            ..Default::default()
-        };
+        *app.world.get_component_mut::<WaterSurface>(water).unwrap() = WaterSurface::default()
+            .with_kind(WaterKind::Ocean)
+            .with_wind_speed(12.0)
+            .unwrap()
+            .with_seed(71);
         render_probed(&mut app, &target, &gpu);
         app.world.resource_mut::<WaveClock>().0 = 3.25;
         let (_, moved) = render_probed(&mut app, &target, &gpu);
@@ -364,7 +363,9 @@ fn moving_waves_keep_one_previous_field_for_all_outputs() {
         wave_motion(&continuous, &continuous, scale, true);
         wave_motion(&returned, &returned, scale, false);
 
-        app.world.get_component_mut::<WaterSurface>(water).unwrap().seed += 1;
+        let surface = app.world.get_component_mut::<WaterSurface>(water).unwrap();
+        let next_seed = surface.seed() + 1;
+        surface.set_seed(next_seed);
         let (_, rebuilt) = render_probed(&mut app, &target, &gpu);
         wave_motion(&rebuilt, &other_motion(&app, &gpu, other_probe), scale, false);
     }

@@ -42,7 +42,7 @@ pub(super) fn bounds_error_status(err: TilemapBoundsError2D) -> StatusCode {
 }
 
 pub(super) fn checked_tile_id(tileset: &Tileset2D, tile_id: i32) -> Result<u32, StatusCode> {
-    let count = tileset.tiles.len();
+    let count = acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(tileset).len();
     if tile_id < 0 || tile_id as usize >= count {
         set_last_error(&format!("tile id {tile_id} is outside the {count}-tile tileset"));
         return Err(StatusCode::InvalidArgument);

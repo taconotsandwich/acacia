@@ -64,11 +64,11 @@ fn add_tilemap(
     // and position then place them in the world.
     let placement = Affine3A::from_rotation_translation(transform.rotation, transform.position);
     for key in keys {
-        let chunk = cells.chunk(key).expect("listed chunk keys exist");
+        let chunk = cells.chunk_by_key(key).expect("listed chunk keys exist");
         let areas: BTreeSet<Option<u8>> = chunk
             .cells()
             .iter()
-            .filter_map(|(_, value)| value.tile_id().and_then(|id| tileset.tile(id)))
+            .filter_map(|(_, value)| value.tile_id().and_then(|id| tileset.tile_by_id(id)))
             .filter(|tile| tile.navigation != TileNavigationSource3D::None)
             .map(|tile| tile.navigation_area)
             .collect();

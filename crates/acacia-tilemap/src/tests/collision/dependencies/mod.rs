@@ -46,7 +46,7 @@ fn current_state_matches_without_scanning_tiles() {
     let map = tilemap(handle.clone());
     let loaded = handle.get().unwrap();
     let state = TilemapColliderState::new(
-        map.revision(),
+        map.content_revision(),
         handle.id(),
         loaded.clone(),
         map.cell_bounds(),
@@ -64,7 +64,7 @@ fn tileset_reload_changes_asset_generation_identity() {
     let map = tilemap(handle.clone());
     let original = handle.get().unwrap();
     let state = TilemapColliderState::new(
-        map.revision(),
+        map.content_revision(),
         handle.id(),
         original,
         map.cell_bounds(),
@@ -88,7 +88,7 @@ fn moving_the_bounds_makes_the_state_stale() {
     let mut map = tilemap(handle.clone());
     let loaded = handle.get().unwrap();
     let state = TilemapColliderState::new(
-        map.revision(),
+        map.content_revision(),
         handle.id(),
         loaded.clone(),
         map.cell_bounds(),

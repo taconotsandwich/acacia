@@ -66,7 +66,7 @@ pub(super) fn loaded_tileset(world: &World, tilemap: &Tilemap3D) -> Result<Arc<T
 pub(super) fn checked_tile(tileset: &Tileset3D, tile_id: i32) -> Result<&TileDef3D, StatusCode> {
     u32::try_from(tile_id)
         .ok()
-        .and_then(|id| tileset.tile(id))
+        .and_then(|id| acacia_tilemap::engine::tilemap3d::tileset_3d_tile(tileset, id))
         .ok_or_else(|| {
             set_last_error(&format!("tile id {tile_id} is not in the tileset"));
             StatusCode::InvalidArgument

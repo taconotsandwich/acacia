@@ -21,16 +21,16 @@ fn painted() -> TileData3D {
 #[test]
 fn tile_data3d_round_trips_and_rejects_unsorted_cells() {
     let data = painted();
-    let bytes = data.to_bytes().unwrap();
-    let decoded = TileData3D::from_bytes(&bytes).unwrap();
+    let bytes = data.encode_bytes().unwrap();
+    let decoded = TileData3D::decode_bytes(&bytes).unwrap();
     assert_eq!(decoded, data);
     assert_eq!(decoded.cell_bounds(), data.cell_bounds());
     assert_eq!(decoded.used_cell_count(), 3);
-    assert_eq!(decoded.to_bytes().unwrap(), bytes, "equal cells encode to equal bytes");
+    assert_eq!(decoded.encode_bytes().unwrap(), bytes, "equal cells encode to equal bytes");
 
     let bounds = ([0, 0, 0], [16, 1, 1]);
     let unsorted = encode_raw(bounds.0, bounds.1, vec![([0, 0, 0], vec![(2, 1, 0), (1, 1, 0)])]);
-    let error = TileData3D::from_bytes(&unsorted).unwrap_err();
+    let error = TileData3D::decode_bytes(&unsorted).unwrap_err();
     assert!(error.to_string().contains("out of order or repeated"), "{error}");
 }
 
@@ -38,9 +38,9 @@ fn tile_data3d_round_trips_and_rejects_unsorted_cells() {
 fn tile_data3d_keeps_an_emptied_chunk_out_of_the_payload() {
     let mut data = painted();
     data.set_tile(IVec3::ZERO, TileCell3D::EMPTY).unwrap();
-    let decoded = TileData3D::from_bytes(&data.to_bytes().unwrap()).unwrap();
+    let decoded = TileData3D::decode_bytes(&data.encode_bytes().unwrap()).unwrap();
     assert_eq!(decoded, data);
-    assert!(decoded.chunk(IVec3::ZERO).is_none());
+    assert!(decoded.chunk_by_key(IVec3::ZERO).is_none());
 }
 
 #[test]
@@ -62,23 +62,23 @@ fn tile_data3d_decode_rejects_every_non_canonical_payload() {
         ("is above 23", vec![([0, 0, 0], vec![(0, 1, 24)])]),
     ];
     for (expected, chunks) in cases {
-        let error = TileData3D::from_bytes(&encode_raw(min, size, chunks)).unwrap_err();
+        let error = TileData3D::decode_bytes(&encode_raw(min, size, chunks)).unwrap_err();
         assert!(error.to_string().contains(expected), "{expected}: {error}");
     }
 
     let outside = encode_raw([0, 0, 0], [1, 1, 1], vec![([0, 0, 0], vec![(1, 1, 0)])]);
-    let error = TileData3D::from_bytes(&outside).unwrap_err();
+    let error = TileData3D::decode_bytes(&outside).unwrap_err();
     assert!(error.to_string().contains("outside the cell bounds"), "{error}");
 
     let overflow = encode_raw([i32::MAX, 0, 0], [2, 1, 1], Vec::new());
-    let error = TileData3D::from_bytes(&overflow).unwrap_err();
+    let error = TileData3D::decode_bytes(&overflow).unwrap_err();
     assert!(error.to_string().contains("not representable"), "{error}");
 
     let far = encode_raw(min, size, vec![([i32::MAX, 0, 0], vec![(0, 1, 0)])]);
-    let error = TileData3D::from_bytes(&far).unwrap_err();
+    let error = TileData3D::decode_bytes(&far).unwrap_err();
     assert!(error.to_string().contains("outside the cell bounds"), "{error}");
 
-    let error = TileData3D::from_bytes(b"not a payload").unwrap_err();
+    let error = TileData3D::decode_bytes(b"not a payload").unwrap_err();
     assert!(!error.to_string().is_empty());
 }
 
@@ -86,13 +86,13 @@ fn tile_data3d_decode_rejects_every_non_canonical_payload() {
 fn tile_data3d_loader_decodes_the_payload() {
     let data = painted();
     let mut ctx = LoadContext::new(acacia_core::AssetId::new());
-    let loaded = TileData3DLoader.load(&data.to_bytes().unwrap(), &mut ctx).unwrap();
+    let loaded = TileData3DLoader.load(&data.encode_bytes().unwrap(), &mut ctx).unwrap();
     assert_eq!(loaded, data);
     assert!(ctx.dependencies.is_empty());
     assert_eq!(TileData3DLoader.extensions(), &["acaciadata"]);
     assert!(TileData3DLoader.load(b"bad", &mut ctx).is_err());
     assert_eq!(
-        TileData3D::from_bytes(&TileData3D::new().to_bytes().unwrap())
+        TileData3D::decode_bytes(&TileData3D::new().encode_bytes().unwrap())
             .unwrap()
             .cell_bounds(),
         BoundsInt::default()
@@ -108,10 +108,10 @@ fn tile_data3d_authored_source_and_baked_payload_have_one_cell_contract() {
         let decoded = TileData3D::from_source(&source).unwrap();
         assert_eq!(decoded, data);
         assert_eq!(decoded.to_source().unwrap(), source);
-        assert_eq!(decoded.to_bytes().unwrap(), data.to_bytes().unwrap());
-        assert!(TileData3D::from_bytes(source.as_bytes()).is_err());
+        assert_eq!(decoded.encode_bytes().unwrap(), data.encode_bytes().unwrap());
+        assert!(TileData3D::decode_bytes(source.as_bytes()).is_err());
         assert!(
-            std::str::from_utf8(&data.to_bytes().unwrap())
+            std::str::from_utf8(&data.encode_bytes().unwrap())
                 .ok()
                 .is_none_or(|text| TileData3D::from_source(text).is_err())
         );

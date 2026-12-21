@@ -476,7 +476,7 @@ fn cell_grid_rewrites_in_full_for_a_tilemap_of_another_history() {
     for x in 0..4 {
         built.set_tile(IVec2::new(x, 0), TileCell2D::new(7)).unwrap();
     }
-    assert!(built.revision() > map.revision());
+    assert!(built.content_revision() > map.content_revision());
     assert!(sync(&gpu, &mut grid, &built));
     assert_eq!(writes(&grid), (2, 0));
     assert_eq!(resident_cells(&gpu, &grid, 16), expected_cells(&built));

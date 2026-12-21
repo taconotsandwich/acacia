@@ -19,19 +19,21 @@ fn small_tile(resolution: u32, splatmap_count: usize) -> TerrainTileData {
     let mut mask = HoleMask::new(resolution);
     mask.set_hole(0, 0, true).unwrap();
     mask.set_hole(resolution / 2, resolution / 3, true).unwrap();
-    let mut tile = TerrainTileData {
-        coord: UVec2::new(1, 2),
-        heightmap: (0..pixels)
-            .flat_map(|i| ((i as u16).wrapping_mul(257)).to_le_bytes())
-            .collect(),
-        heightmap_mips: Vec::new(),
-        splatmaps: (0..splatmap_count)
-            .map(|i| vec![((i + 1) as u8).wrapping_mul(0x33); pixels * 4])
-            .collect(),
-        hole_mask: mask,
-        detail_density: (0..pixels).map(|i| i as u8).collect(),
-        normal_map: Vec::new(),
-    };
+    let mut tile = acacia_terrain::engine::terrain3d::new_terrain_tile_data(
+        acacia_terrain::engine::terrain3d::TerrainTileDataFields {
+            coord: UVec2::new(1, 2),
+            heightmap: (0..pixels)
+                .flat_map(|i| ((i as u16).wrapping_mul(257)).to_le_bytes())
+                .collect(),
+            heightmap_mips: Vec::new(),
+            splatmaps: (0..splatmap_count)
+                .map(|i| vec![((i + 1) as u8).wrapping_mul(0x33); pixels * 4])
+                .collect(),
+            hole_mask: mask,
+            detail_density: (0..pixels).map(|i| i as u8).collect(),
+            normal_map: Vec::new(),
+        },
+    );
     rebuild_derived_tile_data(&mut tile, HeightmapFormat::R16Unorm, (0.0, 1.0), 1.0).expect("derive fixture data");
     tile
 }
@@ -63,8 +65,8 @@ fn smallest_spec_legal_tile_round_trips() {
     let bytes = encode_tile(&tile, HeightmapFormat::R16Unorm).expect("encode 129x129");
     let mut ctx = LoadContext::new(AssetId::new());
     let decoded = TerrainTileDataLoader.load(&bytes, &mut ctx).expect("load 129x129");
-    assert_eq!(decoded.coord, UVec2::new(1, 2));
-    assert_eq!(decoded.hole_mask.resolution(), 129);
+    assert_eq!(acacia_terrain::engine::terrain3d::terrain_tile_data_coord(&decoded), UVec2::new(1, 2));
+    assert_eq!(acacia_terrain::engine::terrain3d::terrain_tile_data_hole_mask(&decoded).resolution(), 129);
 }
 
 // ---------------------------------------------------------------------------

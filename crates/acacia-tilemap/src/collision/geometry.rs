@@ -34,7 +34,7 @@ pub(super) fn generate_colliders(
     // Chunks and cells are indexed from the bounds' min cell; every
     // collider shifts by that cell's offset from cell `(0, 0)`.
     let map_size = tilemap.cell_bounds().size().as_uvec2();
-    let tile_world_size = Vec2::new(tileset.tile_size.x as f32 / ppu, tileset.tile_size.y as f32 / ppu);
+    let tile_world_size = Vec2::new(tileset.tile_size().x as f32 / ppu, tileset.tile_size().y as f32 / ppu);
     let bounds_offset = tilemap
         .projection()
         .cell_offset_local(tilemap.cell_bounds().min(), tile_world_size);
@@ -71,7 +71,7 @@ pub(super) fn generate_colliders(
                 let Some(TileCollision2D::Shape(points)) = def.collision.as_ref() else {
                     continue;
                 };
-                let tile_size = tileset.tile_size.as_vec2();
+                let tile_size = tileset.tile_size().as_vec2();
                 let vertices = shape_points(cell, points, tile_size, ppu);
                 let position = shape_origin(tilemap.projection(), Vec2::new(x as f32, y as f32), tile_world_size);
                 generated.push(GeneratedCollider {

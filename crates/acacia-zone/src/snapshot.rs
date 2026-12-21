@@ -630,34 +630,32 @@ impl ZonesState {
     }
 }
 
+/// Acquires the latest committed 2D zone snapshot without scanning ECS.
+#[cfg(feature = "dimension-2d")]
+pub(crate) fn snapshot_2d(world: &World) -> ZoneSnapshot2D {
+    world.get_resource::<ZonesState>().map_or_else(
+        || ZoneSnapshot2D {
+            data: SnapshotData::empty(),
+        },
+        |state| state.snapshot_2d(),
+    )
+}
+
+/// Acquires the latest committed 3D zone snapshot without scanning ECS.
+#[cfg(feature = "dimension-3d")]
+pub(crate) fn snapshot_3d(world: &World) -> ZoneSnapshot3D {
+    world.get_resource::<ZonesState>().map_or_else(
+        || ZoneSnapshot3D {
+            data: SnapshotData::empty(),
+        },
+        |state| state.snapshot_3d(),
+    )
+}
+
 impl Zones {
     /// Synchronizes committed zone snapshots with pending ECS mutations,
     /// transform propagation, profile reloads, and schema updates.
     pub fn prepare(world: &mut World) {
         ZonesState::prepare(world);
-    }
-
-    /// Acquires the latest committed 2D zone snapshot without scanning ECS.
-    #[cfg(feature = "dimension-2d")]
-    #[doc(hidden)]
-    pub fn snapshot_2d(world: &World) -> ZoneSnapshot2D {
-        world.get_resource::<ZonesState>().map_or_else(
-            || ZoneSnapshot2D {
-                data: SnapshotData::empty(),
-            },
-            |state| state.snapshot_2d(),
-        )
-    }
-
-    /// Acquires the latest committed 3D zone snapshot without scanning ECS.
-    #[cfg(feature = "dimension-3d")]
-    #[doc(hidden)]
-    pub fn snapshot_3d(world: &World) -> ZoneSnapshot3D {
-        world.get_resource::<ZonesState>().map_or_else(
-            || ZoneSnapshot3D {
-                data: SnapshotData::empty(),
-            },
-            |state| state.snapshot_3d(),
-        )
     }
 }

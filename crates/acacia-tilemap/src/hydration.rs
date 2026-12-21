@@ -48,7 +48,7 @@ impl HydratableTilemap for Tilemap2D {
     }
 
     fn apply_tile_data(&mut self, data: &Self::Data) {
-        self.apply_tile_data(data);
+        self.replace_tile_data(data);
     }
 }
 

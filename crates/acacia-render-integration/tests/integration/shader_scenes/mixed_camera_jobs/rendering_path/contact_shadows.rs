@@ -103,8 +103,7 @@ fn contact_pixel(gpu: &GpuDevice, scene: Scene, enabled: bool, blocker: bool, tr
         let zone = app.world.spawn();
         app.world.add_component(
             zone,
-            acacia_zone::Zone3D {
-                profile: loaded(
+            acacia_zone::Zone3D::default().with_profile(loaded(
                     acacia_zone::ZoneProfile::new()
                         .with(
                             &binding,
@@ -114,9 +113,7 @@ fn contact_pixel(gpu: &GpuDevice, scene: Scene, enabled: bool, blocker: bool, tr
                             },
                         )
                         .unwrap(),
-                ),
-                ..Default::default()
-            },
+                )),
         );
     }
     if blocker {

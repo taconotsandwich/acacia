@@ -105,19 +105,19 @@ fn benchmark_suite(criterion: &mut Criterion) {
     let fog_2d = binding::<Fog>(&world_256_2d);
 
     let (multi_3d, b3) = crowded_multi_type_world_3d();
-    let snap_multi_3d = Zones::snapshot_3d(&multi_3d);
+    let snap_multi_3d = acacia_zone::engine::snapshot_3d(&multi_3d);
     let (multi_2d, b2) = crowded_multi_type_world_2d();
-    let snap_multi_2d = Zones::snapshot_2d(&multi_2d);
+    let snap_multi_2d = acacia_zone::engine::snapshot_2d(&multi_2d);
 
     let (sparse_3d, sb3) = sparse_world_3d();
-    let snap_sparse_3d = Zones::snapshot_3d(&sparse_3d);
+    let snap_sparse_3d = acacia_zone::engine::snapshot_3d(&sparse_3d);
     let (sparse_2d, sb2) = sparse_world_2d();
-    let snap_sparse_2d = Zones::snapshot_2d(&sparse_2d);
+    let snap_sparse_2d = acacia_zone::engine::snapshot_2d(&sparse_2d);
 
     let (complex_3d, cb3) = complex_shapes_world_3d();
-    let snap_complex_3d = Zones::snapshot_3d(&complex_3d);
+    let snap_complex_3d = acacia_zone::engine::snapshot_3d(&complex_3d);
     let (complex_2d, cb2) = complex_shapes_world_2d();
-    let snap_complex_2d = Zones::snapshot_2d(&complex_2d);
+    let snap_complex_2d = acacia_zone::engine::snapshot_2d(&complex_2d);
 
     let mut buf_256 = ZoneQueryBuffer::new(workload::ZONES);
     let mut buf_sparse = ZoneQueryBuffer::new(32);

@@ -3,6 +3,7 @@ use acacia_ffi_abi::{ArgError, Out, copy_truncating, out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
+use acacia_terrain::engine::terrain3d as terrain_engine;
 use acacia_terrain::{
     Terrain3D, TileSampleData, TileSplatSample, is_hole_at_world_xz, try_sample_normal_world_xz,
     try_sample_splat_world_xz, try_sample_terrain_height_world_xz,
@@ -46,25 +47,25 @@ pub extern "C" fn acacia_terrain3d_try_sample_height(
                 set_last_error("entity has no Terrain3D component");
                 return StatusCode::ComponentNotFound;
             };
-            let Some(terrain_data) = terrain.terrain_data.get() else {
+            let Some(terrain_data) = terrain.terrain_data().get() else {
                 set_last_error("Terrain3D.terrain_data handle is not loaded");
                 return StatusCode::InvalidArgument;
             };
             let active_tiles = collect_active_tile_data(world, e);
-            let local_x = world_x - terrain.world_origin_xz.x;
-            let local_z = world_z - terrain.world_origin_xz.y;
+            let local_x = world_x - terrain.world_origin_xz().x;
+            let local_z = world_z - terrain.world_origin_xz().y;
             let Some(height) = try_sample_terrain_height_world_xz(
-                terrain.grid_size,
-                terrain.tile_world_size,
-                terrain_data.height_range,
+                terrain.grid_size(),
+                terrain.tile_world_size(),
+                terrain_engine::terrain_data_height_range(&terrain_data),
                 (local_x, local_z),
                 |coord| {
                     let tile = active_tiles.iter().find(|(c, _)| *c == coord)?;
                     Some(TileSampleData {
                         heightmap: &tile.1.heightmap,
-                        format: terrain_data.heightmap_format,
+                        format: terrain_engine::terrain_data_heightmap_format(&terrain_data),
                         hole_mask: Some(&tile.1.hole_mask),
-                        resolution: terrain_data.heightmap_resolution,
+                        resolution: terrain_engine::terrain_data_heightmap_resolution(&terrain_data),
                     })
                 },
             ) else {
@@ -96,21 +97,21 @@ pub extern "C" fn acacia_terrain3d_is_hole(entity: FfiEntity, world_x: f32, worl
             let Some(terrain) = world.get_component::<Terrain3D>(e).map(|terrain| terrain.clone()) else {
                 return -1;
             };
-            let local_x = world_x - terrain.world_origin_xz.x;
-            let local_z = world_z - terrain.world_origin_xz.y;
+            let local_x = world_x - terrain.world_origin_xz().x;
+            let local_z = world_z - terrain.world_origin_xz().y;
             let active_tiles = collect_active_tile_data(world, e);
             let probe = is_hole_at_world_xz(
-                terrain.grid_size,
-                terrain.tile_world_size,
+                terrain.grid_size(),
+                terrain.tile_world_size(),
                 (local_x, local_z),
                 |coord| {
                     let tile = active_tiles.iter().find(|(c, _)| *c == coord)?;
                     Some(TileSampleData {
                         heightmap: &tile.1.heightmap,
                         format: terrain
-                            .terrain_data
+                            .terrain_data()
                             .get()
-                            .map(|d| d.heightmap_format)
+                            .map(|d| terrain_engine::terrain_data_heightmap_format(&d))
                             .unwrap_or(acacia_core::HeightmapFormat::R16Unorm),
                         hole_mask: Some(&tile.1.hole_mask),
                         resolution: tile.1.hole_mask.resolution(),
@@ -165,25 +166,25 @@ pub extern "C" fn acacia_terrain3d_sample_normal(
                 set_last_error("entity has no Terrain3D component");
                 return StatusCode::ComponentNotFound;
             };
-            let Some(terrain_data) = terrain.terrain_data.get() else {
+            let Some(terrain_data) = terrain.terrain_data().get() else {
                 set_last_error("Terrain3D.terrain_data handle is not loaded");
                 return StatusCode::InvalidArgument;
             };
             let active_tiles = collect_active_tile_data(world, e);
-            let local_x = world_x - terrain.world_origin_xz.x;
-            let local_z = world_z - terrain.world_origin_xz.y;
+            let local_x = world_x - terrain.world_origin_xz().x;
+            let local_z = world_z - terrain.world_origin_xz().y;
             if try_sample_terrain_height_world_xz(
-                terrain.grid_size,
-                terrain.tile_world_size,
-                terrain_data.height_range,
+                terrain.grid_size(),
+                terrain.tile_world_size(),
+                terrain_engine::terrain_data_height_range(&terrain_data),
                 (local_x, local_z),
                 |coord| {
                     let tile = active_tiles.iter().find(|(c, _)| *c == coord)?;
                     Some(TileSampleData {
                         heightmap: &tile.1.heightmap,
-                        format: terrain_data.heightmap_format,
+                        format: terrain_engine::terrain_data_heightmap_format(&terrain_data),
                         hole_mask: Some(&tile.1.hole_mask),
-                        resolution: terrain_data.heightmap_resolution,
+                        resolution: terrain_engine::terrain_data_heightmap_resolution(&terrain_data),
                     })
                 },
             )
@@ -193,17 +194,17 @@ pub extern "C" fn acacia_terrain3d_sample_normal(
                 return StatusCode::InvalidArgument;
             }
             let Some(normal) = try_sample_normal_world_xz(
-                terrain.grid_size,
-                terrain.tile_world_size,
-                terrain_data.height_range,
+                terrain.grid_size(),
+                terrain.tile_world_size(),
+                terrain_engine::terrain_data_height_range(&terrain_data),
                 (local_x, local_z),
                 |coord| {
                     let tile = active_tiles.iter().find(|(c, _)| *c == coord)?;
                     Some(TileSampleData {
                         heightmap: &tile.1.heightmap,
-                        format: terrain_data.heightmap_format,
+                        format: terrain_engine::terrain_data_heightmap_format(&terrain_data),
                         hole_mask: Some(&tile.1.hole_mask),
-                        resolution: terrain_data.heightmap_resolution,
+                        resolution: terrain_engine::terrain_data_heightmap_resolution(&terrain_data),
                     })
                 },
             ) else {
@@ -267,27 +268,27 @@ pub unsafe extern "C" fn acacia_terrain3d_sample_splat(
                 set_last_error("entity has no Terrain3D component");
                 return Err(-1);
             };
-            let Some(terrain_data) = terrain.terrain_data.get() else {
+            let Some(terrain_data) = terrain.terrain_data().get() else {
                 set_last_error("Terrain3D.terrain_data handle is not loaded");
                 return Err(-1);
             };
-            let layer_count = terrain_data.layers.len().min(16);
+            let layer_count = terrain_engine::terrain_data_layers(&terrain_data).len().min(16);
             let height_tiles = collect_active_tile_data(world, e);
             let active_tiles = collect_active_tile_data_with_splat(world, e);
-            let local_x = world_x - terrain.world_origin_xz.x;
-            let local_z = world_z - terrain.world_origin_xz.y;
+            let local_x = world_x - terrain.world_origin_xz().x;
+            let local_z = world_z - terrain.world_origin_xz().y;
             if try_sample_terrain_height_world_xz(
-                terrain.grid_size,
-                terrain.tile_world_size,
-                terrain_data.height_range,
+                terrain.grid_size(),
+                terrain.tile_world_size(),
+                terrain_engine::terrain_data_height_range(&terrain_data),
                 (local_x, local_z),
                 |coord| {
                     let tile = height_tiles.iter().find(|(c, _)| *c == coord)?;
                     Some(TileSampleData {
                         heightmap: &tile.1.heightmap,
-                        format: terrain_data.heightmap_format,
+                        format: terrain_engine::terrain_data_heightmap_format(&terrain_data),
                         hole_mask: Some(&tile.1.hole_mask),
-                        resolution: terrain_data.heightmap_resolution,
+                        resolution: terrain_engine::terrain_data_heightmap_resolution(&terrain_data),
                     })
                 },
             )
@@ -297,8 +298,8 @@ pub unsafe extern "C" fn acacia_terrain3d_sample_splat(
                 return Err(-1);
             }
             let Some(weights) = try_sample_splat_world_xz(
-                terrain.grid_size,
-                terrain.tile_world_size,
+                terrain.grid_size(),
+                terrain.tile_world_size(),
                 (local_x, local_z),
                 |coord| {
                     let tile = active_tiles.iter().find(|(c, _)| *c == coord)?;

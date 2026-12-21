@@ -113,7 +113,7 @@ impl TilemapCellGrid {
 
         let current = UploadedCells {
             history: tilemap.render_history(),
-            revision: tilemap.revision(),
+            revision: tilemap.content_revision(),
         };
         let rows = match self.uploaded {
             Some(uploaded) if uploaded.history == current.history => tilemap.render_rows_since(uploaded.revision),

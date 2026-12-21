@@ -226,7 +226,7 @@ impl ZoneProfile {
         self.encode_bytes()
     }
 
-    pub fn decode(bytes: &[u8], registry: &ZoneOverrideRegistry) -> Result<Self, ZoneError> {
+    pub(crate) fn decode_bytes(bytes: &[u8], registry: &ZoneOverrideRegistry) -> Result<Self, ZoneError> {
         let raw = decode_document(bytes)?;
         let mut profile = Self::new();
         profile.data.write().expect("zone profile poisoned").raw = raw;

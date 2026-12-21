@@ -86,11 +86,11 @@ fn zone_layer_mask_names_and_masks_follow_domain_2() {
 fn snapshot_revision_stays_constant_when_clean_and_advances_on_invalidation() {
     let (mut world, mix) = normalized_world();
     Zones::prepare(&mut world);
-    let rev0 = Zones::snapshot_3d(&world).revision();
+    let rev0 = crate::engine::snapshot_3d(&world).revision();
 
     // No mutations -> no-op prepare.
     Zones::prepare(&mut world);
-    assert_eq!(Zones::snapshot_3d(&world).revision(), rev0);
+    assert_eq!(crate::engine::snapshot_3d(&world).revision(), rev0);
 
     let p1 = ZoneProfile::new()
         .with(
@@ -133,7 +133,7 @@ fn snapshot_revision_stays_constant_when_clean_and_advances_on_invalidation() {
     world.propagate_transforms_3d();
 
     Zones::prepare(&mut world);
-    let snap1 = Zones::snapshot_3d(&world);
+    let snap1 = crate::engine::snapshot_3d(&world);
     let rev1 = snap1.revision();
     assert!(rev1 > rev0);
     assert_eq!(snap1.zone_count(), 1);
@@ -150,13 +150,13 @@ fn snapshot_revision_stays_constant_when_clean_and_advances_on_invalidation() {
 
     // Repeating prepare does not bump revision.
     Zones::prepare(&mut world);
-    assert_eq!(Zones::snapshot_3d(&world).revision(), rev1);
+    assert_eq!(crate::engine::snapshot_3d(&world).revision(), rev1);
 
     // Ancestor movement + propagation invalidates snapshot.
     world.get_component_mut::<Transform3D>(parent).unwrap().position = Vec3::new(100.0, 0.0, 0.0);
     world.propagate_transforms_3d();
     Zones::prepare(&mut world);
-    let snap2 = Zones::snapshot_3d(&world);
+    let snap2 = crate::engine::snapshot_3d(&world);
     assert!(snap2.revision() > rev1);
     assert_eq!(
         snap2
@@ -196,7 +196,7 @@ fn snapshot_revision_stays_constant_when_clean_and_advances_on_invalidation() {
         .perform_reload(id, &p2.encode().unwrap())
         .unwrap();
     Zones::prepare(&mut world);
-    let snap3 = Zones::snapshot_3d(&world);
+    let snap3 = crate::engine::snapshot_3d(&world);
     assert!(snap3.revision() > snap2.revision());
     assert_eq!(
         snap3
@@ -212,7 +212,7 @@ fn snapshot_revision_stays_constant_when_clean_and_advances_on_invalidation() {
     // Profile unload/missing keeps geometry in snapshot with 0 override blocks.
     assert!(handle.set_missing());
     Zones::prepare(&mut world);
-    let snap4 = Zones::snapshot_3d(&world);
+    let snap4 = crate::engine::snapshot_3d(&world);
     assert!(snap4.revision() > snap3.revision());
     assert_eq!(snap4.zone_count(), 1);
     assert!(
@@ -311,7 +311,7 @@ fn query_buffer_enforces_capacity_and_never_reallocates() {
         );
     }
     Zones::prepare(&mut world);
-    let snap = Zones::snapshot_3d(&world);
+    let snap = crate::engine::snapshot_3d(&world);
 
     let mut small = ZoneQueryBuffer::new(2);
     assert_eq!(small.capacity(), 2);
@@ -503,7 +503,7 @@ fn defensive_preparation_clamps_negative_blend_and_omits_nonfinite_with_diagnost
         );
         world.add_component(clamped_neg_blend, transform(Vec3::ZERO));
         Zones::prepare(&mut world);
-        let snap = Zones::snapshot_3d(&world);
+        let snap = crate::engine::snapshot_3d(&world);
         assert_eq!(snap.zone_count(), 1);
         // Inside sphere -> clamped weight 1.0 applies; just outside -> negative blend treated as hard edge 0!
         assert_eq!(

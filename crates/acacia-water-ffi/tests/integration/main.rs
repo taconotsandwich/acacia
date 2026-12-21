@@ -44,7 +44,7 @@ fn set(entity: Entity, data: FfiWaterSurface) -> StatusCode {
 
 fn small_lake() -> FfiWaterSurface {
     FfiWaterSurface {
-        kind: WaterKind::Lake.index(),
+        kind: acacia_water::engine::water_kind_index(WaterKind::Lake),
         seed: 11,
         footprint: FfiVec2 { x: 30.0, y: 12.0 },
         ..FfiWaterSurface::from(&WaterSurface::default())
@@ -268,10 +268,7 @@ fn sampling_rejects_missing_buffers_and_accepts_an_empty_batch() {
 
 #[test]
 fn sampling_initializes_caller_output_storage() {
-    let surface = WaterSurface {
-        wind_speed: 0.0,
-        ..WaterSurface::default()
-    };
+    let surface = WaterSurface::default().with_wind_speed(0.0).unwrap();
     let mut water = WaterSurfaces::default();
     water.place([(Entity::new(1, 0), &surface, Vec3::Y * 4.0)], 0.0);
     let expected = FfiWaterSample::from(water.sample(Vec3::ZERO).expect("water covers the position"));

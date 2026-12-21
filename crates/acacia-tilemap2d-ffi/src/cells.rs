@@ -240,7 +240,7 @@ pub extern "C" fn acacia_tilemap2d_cell_has_collision(
             let has = observed_tile(e, tilemap, IVec2::new(x, y))
                 .tile_id()
                 .and_then(|id| usize::try_from(id).ok())
-                .and_then(|id| tileset.tiles.get(id))
+                .and_then(|id| acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&tileset).get(id))
                 .is_some_and(|def| def.collision.is_some());
             out_has_collision.write(u8::from(has));
             StatusCode::Ok
@@ -269,7 +269,9 @@ pub extern "C" fn acacia_tilemap2d_tile_has_collision(
                 Ok(id) => id,
                 Err(status) => return status,
             };
-            let has = tileset.tiles[id as usize].collision.is_some();
+            let has = acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&tileset)[id as usize]
+                .collision
+                .is_some();
             out_has_collision.write(u8::from(has));
             StatusCode::Ok
         })

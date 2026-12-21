@@ -89,7 +89,7 @@ impl WaterGpuFields {
                 let field = GpuWaveField::new(
                     gpu,
                     pipelines,
-                    &authored.spectrum(),
+                    &authored.wave_spectrum(),
                     authored.choppiness,
                     u64::from(authored.seed),
                     128,

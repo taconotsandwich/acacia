@@ -99,7 +99,7 @@ impl ZoneProfileDocument {
 
         let encoded = acacia_binary::binary_value::encode(&value)
             .map_err(|err| ZoneProfileError::InvalidDocument(err.to_string()))?;
-        let profile = ZoneProfile::decode(&encoded, &catalog.registry)?;
+        let profile = acacia_zone::engine::decode_zone_profile(&encoded, &catalog.registry)?;
 
         let mut blocks = Vec::new();
         let mut diagnostics = Vec::new();
@@ -135,7 +135,7 @@ impl ZoneProfileDocument {
             toml::from_str(&self.to_toml()).map_err(|err| ZoneProfileError::InvalidDocument(err.to_string()))?;
         let encoded = acacia_binary::binary_value::encode(&value)
             .map_err(|err| ZoneProfileError::InvalidDocument(err.to_string()))?;
-        let profile = ZoneProfile::decode(&encoded, registry)?;
+        let profile = acacia_zone::engine::decode_zone_profile(&encoded, registry)?;
         profile.validate()?;
         Ok(profile)
     }

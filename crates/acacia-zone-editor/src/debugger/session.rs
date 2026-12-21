@@ -292,26 +292,33 @@ fn build_zone_2d(table: &acacia_binary::Table, profile: Handle<ZoneProfile>) -> 
         },
         _ => ZoneShape2D::Global,
     };
-    Zone2D {
-        shape,
-        priority: table
-            .get("Priority")
-            .and_then(acacia_binary::Value::as_integer)
-            .unwrap_or(0) as i32,
-        blend_distance: table
-            .get("BlendDistance")
-            .and_then(acacia_binary::Value::as_float)
-            .unwrap_or(0.0) as f32,
-        weight: table
-            .get("Weight")
-            .and_then(acacia_binary::Value::as_float)
-            .unwrap_or(1.0) as f32,
-        layers: table
-            .get("Layers")
-            .and_then(acacia_binary::Value::as_integer)
-            .unwrap_or(1) as u32,
-        profile,
-    }
+    Zone2D::default()
+        .with_shape(shape)
+        .with_priority(
+            table
+                .get("Priority")
+                .and_then(acacia_binary::Value::as_integer)
+                .unwrap_or(0) as i32,
+        )
+        .with_blend_distance(
+            table
+                .get("BlendDistance")
+                .and_then(acacia_binary::Value::as_float)
+                .unwrap_or(0.0) as f32,
+        )
+        .with_weight(
+            table
+                .get("Weight")
+                .and_then(acacia_binary::Value::as_float)
+                .unwrap_or(1.0) as f32,
+        )
+        .with_layers(
+            table
+                .get("Layers")
+                .and_then(acacia_binary::Value::as_integer)
+                .unwrap_or(1) as u32,
+        )
+        .with_profile(profile)
 }
 
 fn build_zone_3d(table: &acacia_binary::Table, profile: Handle<ZoneProfile>) -> Zone3D {
@@ -358,26 +365,33 @@ fn build_zone_3d(table: &acacia_binary::Table, profile: Handle<ZoneProfile>) -> 
         },
         _ => ZoneShape3D::Global,
     };
-    Zone3D {
-        shape,
-        priority: table
-            .get("Priority")
-            .and_then(acacia_binary::Value::as_integer)
-            .unwrap_or(0) as i32,
-        blend_distance: table
-            .get("BlendDistance")
-            .and_then(acacia_binary::Value::as_float)
-            .unwrap_or(0.0) as f32,
-        weight: table
-            .get("Weight")
-            .and_then(acacia_binary::Value::as_float)
-            .unwrap_or(1.0) as f32,
-        layers: table
-            .get("Layers")
-            .and_then(acacia_binary::Value::as_integer)
-            .unwrap_or(1) as u32,
-        profile,
-    }
+    Zone3D::default()
+        .with_shape(shape)
+        .with_priority(
+            table
+                .get("Priority")
+                .and_then(acacia_binary::Value::as_integer)
+                .unwrap_or(0) as i32,
+        )
+        .with_blend_distance(
+            table
+                .get("BlendDistance")
+                .and_then(acacia_binary::Value::as_float)
+                .unwrap_or(0.0) as f32,
+        )
+        .with_weight(
+            table
+                .get("Weight")
+                .and_then(acacia_binary::Value::as_float)
+                .unwrap_or(1.0) as f32,
+        )
+        .with_layers(
+            table
+                .get("Layers")
+                .and_then(acacia_binary::Value::as_integer)
+                .unwrap_or(1) as u32,
+        )
+        .with_profile(profile)
 }
 
 fn world_pose_2d(id: &str, nodes: &HashMap<&str, &Node>, visited: &mut HashSet<String>) -> WorldTransform2D {

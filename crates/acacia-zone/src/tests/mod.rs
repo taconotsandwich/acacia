@@ -140,7 +140,7 @@ fn bind_profile(world: &World, handle: &Handle<ZoneProfile>) {
     if let Some(profile) = handle.get() {
         let registry = world.resource::<ZoneOverrideRegistry>();
         let bytes = profile.encode().unwrap();
-        assert!(handle.reload_with(ZoneProfile::decode(&bytes, &registry).unwrap()));
+        assert!(handle.reload_with(ZoneProfile::decode_bytes(&bytes, &registry).unwrap()));
     }
 }
 

@@ -119,16 +119,16 @@ fn tsj_metadata_resolves_nested_paths_spacing_and_missing_dimensions() {
     let runtime = Tileset2DLoader
         .load(&bytes, &mut load_ctx)
         .expect("load emitted tileset");
-    assert_eq!(runtime.tile_size.x, 8);
-    assert_eq!(runtime.tile_size.y, 8);
-    assert_eq!(runtime.tiles.len(), 4);
-    assert_eq!(runtime.tiles[0].sprite_rect.min, Vec2::new(1.0, 1.0));
-    assert_eq!(runtime.tiles[0].sprite_rect.max, Vec2::new(9.0, 9.0));
-    assert_eq!(runtime.tiles[1].sprite_rect.min, Vec2::new(11.0, 1.0));
-    assert_eq!(runtime.tiles[2].sprite_rect.min, Vec2::new(1.0, 11.0));
-    assert_eq!(runtime.tiles[0].collision, Some(TileCollision2D::Full));
+    assert_eq!(runtime.tile_size().x, 8);
+    assert_eq!(runtime.tile_size().y, 8);
+    assert_eq!(acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&runtime).len(), 4);
+    assert_eq!(acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&runtime)[0].sprite_rect.min, Vec2::new(1.0, 1.0));
+    assert_eq!(acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&runtime)[0].sprite_rect.max, Vec2::new(9.0, 9.0));
+    assert_eq!(acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&runtime)[1].sprite_rect.min, Vec2::new(11.0, 1.0));
+    assert_eq!(acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&runtime)[2].sprite_rect.min, Vec2::new(1.0, 11.0));
+    assert_eq!(acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&runtime)[0].collision, Some(TileCollision2D::Full));
     assert_eq!(
-        runtime.tiles[0].properties.get("walkable"),
+        acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&runtime)[0].properties.get("walkable"),
         Some(&acacia_binary::Value::Boolean(false))
     );
 
@@ -202,7 +202,7 @@ fn tsx_metadata_resolves_its_image_and_emits_real_assets() {
         .load(&bytes, &mut load_ctx)
         .expect("load emitted tileset");
     assert_eq!(
-        runtime.tiles[1].properties.get("locked"),
+        acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&runtime)[1].properties.get("locked"),
         Some(&acacia_binary::Value::Boolean(true))
     );
 

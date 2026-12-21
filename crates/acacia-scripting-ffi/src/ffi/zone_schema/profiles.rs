@@ -193,7 +193,7 @@ pub unsafe extern "C" fn acacia_zone_profile_decode(
             Err(e) => return status(Err(e)),
         };
         run(|world, host| {
-            let profile = ZoneProfile::decode(bytes, &registry(world)?)?;
+            let profile = acacia_zone::engine::decode_zone_profile(bytes, &registry(world)?)?;
             out.write(host.insert(HandleData::Profile(profile))?);
             Ok(())
         })

@@ -77,7 +77,7 @@ impl From<&TileData3D> for RawTileData3D {
             .chunk_keys()
             .into_iter()
             .filter_map(|key| {
-                let chunk = data.chunk(key)?;
+                let chunk = data.chunk_by_key(key)?;
                 let cells: Vec<(u16, u32, u8)> = chunk
                     .cells()
                     .iter()
@@ -190,12 +190,12 @@ impl TileData3D {
     }
 
     /// The canonical typed payload of these cells.
-    pub fn to_bytes(&self) -> Result<Vec<u8>, acacia_binary::BinaryError> {
+    pub(crate) fn encode_bytes(&self) -> Result<Vec<u8>, acacia_binary::BinaryError> {
         typed_payload::encode(Self::TYPE_NAME, &RawTileData3D::from(self))
     }
 
     /// Decode a canonical typed payload.
-    pub fn from_bytes(bytes: &[u8]) -> Result<Self, TileData3DDecodeError> {
+    pub(crate) fn decode_bytes(bytes: &[u8]) -> Result<Self, TileData3DDecodeError> {
         let raw: RawTileData3D =
             typed_payload::decode(Self::TYPE_NAME, bytes).map_err(|error| decode_error(error.to_string()))?;
         raw.try_into()
@@ -214,7 +214,7 @@ impl AssetLoader for TileData3DLoader {
     type Asset = TileData3D;
 
     fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<TileData3D, AssetError> {
-        TileData3D::from_bytes(bytes).map_err(|error| AssetError::Deserialize(error.to_string()))
+        TileData3D::decode_bytes(bytes).map_err(|error| AssetError::Deserialize(error.to_string()))
     }
 
     fn extensions(&self) -> &[&str] {

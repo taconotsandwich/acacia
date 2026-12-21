@@ -219,7 +219,7 @@ fn derive_infers_color_enum_and_reference_kinds_without_kind_selector() {
         target_name: SettingOverride::set("spawn".to_owned()),
     };
     let profile = ZoneProfile::new().with(&binding, value.clone()).unwrap();
-    let decoded = ZoneProfile::decode(&profile.encode().unwrap(), &registry).unwrap();
+    let decoded = ZoneProfile::decode_bytes(&profile.encode().unwrap(), &registry).unwrap();
     assert_eq!(decoded.get(&binding).unwrap(), Some(value));
 
     let bad = DerivedKinds {

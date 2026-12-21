@@ -38,10 +38,10 @@ Package: `acacia-terrain3d`. Zone: runtime.
 3. Tile edits clone the tile's `TerrainTileData`, run the tool on the copy, swap
    it back with `Handle::reload_with` and mark `dirty_region`; the asset
    is never mutated in place.
-4. A settings write is validated here, so direct callers get the C#
-   limits, and keeps the editor-only `StreamingConfig::auto_save`. During
-   script dispatch it is queued and recorded in the overlay, so a later
-   read in the same callback sees it.
+4. Settings reads and writes go through `acacia_scripting_core::checked_write`
+   with `acacia_terrain::engine::terrain3d::{check_set_terrain_settings,
+   apply_set_terrain_settings}`, preserving editor-only
+   `StreamingConfig::auto_save` and checking against the deferred overlay.
 5. A script tile fills only an empty cell, becomes `Active` at once and
    sets `TerrainTile::scripted`; `acacia_terrain3d_release_tile` releases
    only such tiles. Height sampling never returns the collider's hole

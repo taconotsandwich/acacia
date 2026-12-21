@@ -47,7 +47,7 @@ impl Importer for TileDataImporter {
     ) -> Result<ImportResult, AssetRegistryError> {
         let source = Path::new(ctx.source_path());
         let source_bytes = fs::read(source)?;
-        acacia_tilemap::TileData2D::from_bytes(&source_bytes).map_err(|error| {
+        acacia_tilemap::engine::tilemap2d::tile_data_2d_from_bytes(&source_bytes).map_err(|error| {
             AssetRegistryError::Import(format!("invalid tile-data file '{}': {error}", source.display()))
         })?;
 

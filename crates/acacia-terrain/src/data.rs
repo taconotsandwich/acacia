@@ -33,102 +33,47 @@ use crate::layer::TerrainLayer;
 #[derive(Debug, Clone)]
 pub struct TerrainData {
     /// Number of tiles along each axis (e.g. `(4, 4)`).
-    #[doc(hidden)]
-    pub grid_size: UVec2,
+    pub(crate) grid_size: UVec2,
     /// World-space length of one tile edge in metres (e.g. 256.0).
-    #[doc(hidden)]
-    pub tile_world_size: f32,
+    pub(crate) tile_world_size: f32,
     /// `(min_height, max_height)` clamp for the [`HeightmapFormat::R16Unorm`]
     /// mapping. Ignored when [`heightmap_format`] is
     /// [`HeightmapFormat::R32Float`].
-    ///
-    /// [`heightmap_format`]: TerrainData::heightmap_format
-    #[doc(hidden)]
-    pub height_range: (f32, f32),
+    pub(crate) height_range: (f32, f32),
     /// Vertices per tile edge for the heightmap (e.g. 513). Includes the
     /// `+1` edge overlap with the neighbouring tile.
-    #[doc(hidden)]
-    pub heightmap_resolution: u32,
+    pub(crate) heightmap_resolution: u32,
     /// Vertices per tile edge for the splatmap (may differ from
     /// [`heightmap_resolution`]).
-    ///
-    /// [`heightmap_resolution`]: TerrainData::heightmap_resolution
-    #[doc(hidden)]
-    pub splatmap_resolution: u32,
+    pub(crate) splatmap_resolution: u32,
     /// Up to 16 material layers blended via the splatmaps. Validated by
     /// the loader.
-    #[doc(hidden)]
-    pub layers: Vec<TerrainLayer>,
+    pub(crate) layers: Vec<TerrainLayer>,
     /// Wire format used for the heightmap blob.
-    #[doc(hidden)]
-    pub heightmap_format: HeightmapFormat,
+    pub(crate) heightmap_format: HeightmapFormat,
     /// Vertices per tile edge for the Rapier heightfield collider.
     /// `0` means "auto" — the physics layer resolves it to
     /// `heightmap_resolution / 2`.
-    #[doc(hidden)]
-    pub collision_resolution: u32,
+    pub(crate) collision_resolution: u32,
     /// Per-terrain friction coefficient written onto the
     /// [`acacia_physics3d::ColliderProps3D`] component when the
-    /// streaming/physics sync system inserts the collider. Default
-    /// `1.0` (higher than the generic
-    /// physics-material default `0.5` because terrain surfaces grip
-    /// more than the typical loose object).
-    #[doc(hidden)]
-    pub friction: f32,
-    /// Per-terrain restitution (bounciness) coefficient. Default
-    /// `0.0` (terrain is a sink; balls
-    /// should not visibly bounce off a flat ground without
-    /// explicit author opt-in).
-    #[doc(hidden)]
-    pub restitution: f32,
+    /// streaming/physics sync system inserts the collider. Default `1.0`.
+    pub(crate) friction: f32,
+    /// Per-terrain restitution (bounciness) coefficient. Default `0.0`.
+    pub(crate) restitution: f32,
     /// Membership bits copied into each terrain collider's collision filter.
-    /// Default: every physics layer.
-    #[doc(hidden)]
-    pub collision_groups_membership: u32,
-    /// Accepted membership bits copied into each terrain collider's collision
-    /// filter. Both colliders must accept the other's membership.
-    #[doc(hidden)]
-    pub collision_groups_filter: u32,
+    pub(crate) collision_groups_membership: u32,
+    /// Accepted membership bits copied into each terrain collider's collision filter.
+    pub(crate) collision_groups_filter: u32,
     /// Catalog-key prefix used to resolve a tile's `.terrain-tile` blob.
-    ///
-    /// The runtime builds each tile's asset path from the parent
-    /// terrain. We materialise that as a per-`TerrainData` string
-    /// derived from the `.acaciadata/tiles` directory.
-    ///
-    /// Convention (matches `acacia-terrain3d-import --split`): for a
-    /// prefix `"assets/terrain/world"`, tile `(x, y)` resolves to the
-    /// asset key `"assets/terrain/world-x{x}-y{y}.terrain-tile"`. See
-    /// [`TerrainData::tile_asset_key`] for the canonical builder.
-    ///
-    /// An empty prefix is the documented "no streaming path" mode —
-    /// the streaming system then issues a synthetic `Handle` that
-    /// never resolves through the asset server. Used by unit /
-    /// integration tests that inject pre-loaded handles via the
-    /// mock-asset-server fixture rather than disk I/O.
-    #[doc(hidden)]
-    pub tile_path_prefix: String,
+    pub(crate) tile_path_prefix: String,
 }
 
 impl TerrainData {
-    /// Maximum number of material layers a terrain can carry.
-    /// Four splatmaps x four RGBA channels each.
-    #[doc(hidden)]
-    pub const MAX_LAYERS: usize = 16;
-
     /// Build the catalog key the streaming system passes to
     /// [`acacia_loader::AssetServer::load_key`] when it begins loading
     /// the tile at `coord`.
-    ///
-    /// Convention (matches `acacia-terrain3d-import --split`): given a
-    /// non-empty [`tile_path_prefix`], tile `(x, y)` resolves to
-    /// `"{prefix}-x{x}-y{y}.terrain-tile"`. Returns `None` when the
-    /// prefix is empty — i.e. the terrain is not configured for
-    /// streaming asset I/O and tests / authoring tools manage tile
-    /// data manually.
-    ///
-    /// [`tile_path_prefix`]: TerrainData::tile_path_prefix
-    #[doc(hidden)]
-    pub fn tile_asset_key(&self, coord: UVec2) -> Option<String> {
+    pub(crate) fn tile_asset_key(&self, coord: UVec2) -> Option<String> {
         if self.tile_path_prefix.is_empty() {
             return None;
         }
@@ -140,16 +85,13 @@ impl TerrainData {
 
     /// Heightmap blob length in bytes for one tile given the current
     /// resolution and format.
-    #[doc(hidden)]
-    pub fn heightmap_blob_len(&self) -> usize {
+    pub(crate) fn heightmap_blob_len(&self) -> usize {
         let texels = (self.heightmap_resolution as usize).saturating_mul(self.heightmap_resolution as usize);
         texels.saturating_mul(self.heightmap_format.bytes_per_texel())
     }
 
-    /// Splatmap blob length in bytes for one splatmap on one tile
-    /// (always RGBA8).
-    #[doc(hidden)]
-    pub fn splatmap_blob_len(&self) -> usize {
+    /// Splatmap blob length in bytes for one splatmap on one tile (always RGBA8).
+    pub(crate) fn splatmap_blob_len(&self) -> usize {
         let texels = (self.splatmap_resolution as usize).saturating_mul(self.splatmap_resolution as usize);
         texels.saturating_mul(4)
     }
@@ -179,37 +121,20 @@ impl Asset for TerrainData {
 )]
 pub struct TerrainTileData {
     /// Tile grid coordinate (column, row) into the parent terrain.
-    #[doc(hidden)]
-    pub coord: UVec2,
+    pub(crate) coord: UVec2,
     /// Raw heightmap bytes (mip level 0). Interpretation depends on the
     /// parent [`TerrainData::heightmap_format`].
-    #[doc(hidden)]
-    pub heightmap: Vec<u8>,
+    pub(crate) heightmap: Vec<u8>,
     /// Precomputed heightmap mip levels (level 1, 2, ...).
-    /// `heightmap_mips[i]` is mip level `i + 1`, with resolution
-    /// `base_res >> (i + 1)`. Encoded v1 assets require the complete
-    /// chain; programmatic authoring may leave it empty only until
-    /// derived data is rebuilt.
-    #[doc(hidden)]
-    pub heightmap_mips: Vec<Vec<u8>>,
-    /// 0..=4 splatmaps, each RGBA8 of length
-    /// [`TerrainData::splatmap_blob_len`].
-    #[doc(hidden)]
-    pub splatmaps: Vec<Vec<u8>>,
+    pub(crate) heightmap_mips: Vec<Vec<u8>>,
+    /// 0..=4 splatmaps, each RGBA8 of length `splatmap_blob_len`.
+    pub(crate) splatmaps: Vec<Vec<u8>>,
     /// Per-vertex hole flags.
-    #[doc(hidden)]
-    pub hole_mask: HoleMask,
+    pub(crate) hole_mask: HoleMask,
     /// Per-vertex R8 density used by the future foliage system.
-    #[doc(hidden)]
-    pub detail_density: Vec<u8>,
-    /// Precomputed per-vertex world-space normal map. RGBA8
-    /// of length `heightmap_resolution * heightmap_resolution * 4` —
-    /// world XYZ packed into RGB (alpha unused, written as `0xff` by
-    /// the encoder). Encoded assets require this payload;
-    /// programmatic authoring may leave it empty only until derived
-    /// data is rebuilt.
-    #[doc(hidden)]
-    pub normal_map: Vec<u8>,
+    pub(crate) detail_density: Vec<u8>,
+    /// Precomputed per-vertex world-space normal map.
+    pub(crate) normal_map: Vec<u8>,
 }
 
 impl Resource for TerrainTileData {}

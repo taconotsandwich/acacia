@@ -237,11 +237,11 @@ pub fn authoring_components() -> AuthoringComponents {
     // when it is built with 2D and Zone3D when it is built with 3D, which
     // these packages enable.
     register_owned(&mut registry, &mut owners, PACKAGES_2D, |registry| {
-        acacia_zone::Zones::register_zone_2d_descriptor(registry);
+        acacia_zone::engine::register_zone_2d_descriptor(registry);
     });
 
     register_owned(&mut registry, &mut owners, PACKAGES_3D, |registry| {
-        acacia_zone::Zones::register_zone_3d_descriptor(registry);
+        acacia_zone::engine::register_zone_3d_descriptor(registry);
     });
 
     AuthoringComponents { registry, owners }

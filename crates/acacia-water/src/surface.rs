@@ -21,26 +21,7 @@ pub enum WaterKind {
     Lake,
 }
 
-impl WaterKind {
-    /// The kind's index on the scripting surface.
-    #[doc(hidden)]
-    pub fn index(self) -> u32 {
-        match self {
-            Self::Ocean => 0,
-            Self::Lake => 1,
-        }
-    }
-
-    /// The kind at `index` on the scripting surface.
-    #[doc(hidden)]
-    pub fn from_index(index: u32) -> Option<Self> {
-        match index {
-            0 => Some(Self::Ocean),
-            1 => Some(Self::Lake),
-            _ => None,
-        }
-    }
-}
+impl WaterKind {}
 
 /// A body of water whose waves the wind raises.
 ///
@@ -56,29 +37,29 @@ impl WaterKind {
 #[serde(try_from = "WaterSurfaceFields")]
 pub struct WaterSurface {
     /// Whether the water is open or enclosed.
-    pub kind: WaterKind,
+    pub(crate) kind: WaterKind,
     /// Wind speed ten metres above the water, m/s.
-    pub wind_speed: f32,
+    pub(crate) wind_speed: f32,
     /// Direction the wind blows towards, in degrees from world +X towards
     /// world +Z.
-    pub wind_direction: f32,
+    pub(crate) wind_direction: f32,
     /// Distance the wind has blown over open water, m. Longer fetches raise
     /// longer, higher waves; a lake's waves never see more than its longest
     /// side.
-    pub fetch: f32,
+    pub(crate) fetch: f32,
     /// How far the waves pull the water towards their crests, sharpening
     /// them: 0 is rounded, 1 the full sideways motion of the water.
-    pub choppiness: f32,
+    pub(crate) choppiness: f32,
     /// The draw of the random phases the waves start from.
-    pub seed: u32,
+    pub(crate) seed: u32,
     /// Light the water absorbs, per m, for the red, green and blue
     /// primaries. The defaults are clear water's.
-    pub absorption: Vec3,
+    pub(crate) absorption: Vec3,
     /// Light the water scatters, per m, for the red, green and blue
     /// primaries. The defaults are clear water's.
-    pub scattering: Vec3,
+    pub(crate) scattering: Vec3,
     /// Size of a lake along world X and Z, m. An ocean ignores it.
-    pub footprint: Vec2,
+    pub(crate) footprint: Vec2,
 }
 
 impl Default for WaterSurface {
@@ -117,9 +98,174 @@ impl fmt::Display for InvalidWaterSurface {
 impl std::error::Error for InvalidWaterSurface {}
 
 impl WaterSurface {
+    pub fn kind(&self) -> WaterKind {
+        self.kind
+    }
+
+    pub fn set_kind(&mut self, kind: WaterKind) {
+        self.kind = kind;
+    }
+
+    pub fn with_kind(mut self, kind: WaterKind) -> Self {
+        self.kind = kind;
+        self
+    }
+
+    pub fn wind_speed(&self) -> f32 {
+        self.wind_speed
+    }
+
+    pub fn set_wind_speed(&mut self, wind_speed: f32) -> Result<(), InvalidWaterSurface> {
+        if !wind_speed.is_finite() || wind_speed < 0.0 {
+            return Err(InvalidWaterSurface {
+                field: "wind_speed",
+                requirement: "finite and non-negative",
+            });
+        }
+        self.wind_speed = wind_speed;
+        Ok(())
+    }
+
+    pub fn with_wind_speed(mut self, wind_speed: f32) -> Result<Self, InvalidWaterSurface> {
+        self.set_wind_speed(wind_speed)?;
+        Ok(self)
+    }
+
+    pub fn wind_direction(&self) -> f32 {
+        self.wind_direction
+    }
+
+    pub fn set_wind_direction(&mut self, wind_direction: f32) -> Result<(), InvalidWaterSurface> {
+        if !wind_direction.is_finite() {
+            return Err(InvalidWaterSurface {
+                field: "wind_direction",
+                requirement: "finite",
+            });
+        }
+        self.wind_direction = wind_direction;
+        Ok(())
+    }
+
+    pub fn with_wind_direction(mut self, wind_direction: f32) -> Result<Self, InvalidWaterSurface> {
+        self.set_wind_direction(wind_direction)?;
+        Ok(self)
+    }
+
+    pub fn fetch(&self) -> f32 {
+        self.fetch
+    }
+
+    pub fn set_fetch(&mut self, fetch: f32) -> Result<(), InvalidWaterSurface> {
+        if !fetch.is_finite() || fetch <= 0.0 {
+            return Err(InvalidWaterSurface {
+                field: "fetch",
+                requirement: "finite and greater than zero",
+            });
+        }
+        self.fetch = fetch;
+        Ok(())
+    }
+
+    pub fn with_fetch(mut self, fetch: f32) -> Result<Self, InvalidWaterSurface> {
+        self.set_fetch(fetch)?;
+        Ok(self)
+    }
+
+    pub fn choppiness(&self) -> f32 {
+        self.choppiness
+    }
+
+    pub fn set_choppiness(&mut self, choppiness: f32) -> Result<(), InvalidWaterSurface> {
+        if !choppiness.is_finite() || choppiness < 0.0 {
+            return Err(InvalidWaterSurface {
+                field: "choppiness",
+                requirement: "finite and non-negative",
+            });
+        }
+        self.choppiness = choppiness;
+        Ok(())
+    }
+
+    pub fn with_choppiness(mut self, choppiness: f32) -> Result<Self, InvalidWaterSurface> {
+        self.set_choppiness(choppiness)?;
+        Ok(self)
+    }
+
+    pub fn seed(&self) -> u32 {
+        self.seed
+    }
+
+    pub fn set_seed(&mut self, seed: u32) {
+        self.seed = seed;
+    }
+
+    pub fn with_seed(mut self, seed: u32) -> Self {
+        self.seed = seed;
+        self
+    }
+
+    pub fn absorption(&self) -> Vec3 {
+        self.absorption
+    }
+
+    pub fn set_absorption(&mut self, absorption: Vec3) -> Result<(), InvalidWaterSurface> {
+        if !absorption.is_finite() || absorption.min_element() < 0.0 {
+            return Err(InvalidWaterSurface {
+                field: "absorption",
+                requirement: "finite and non-negative",
+            });
+        }
+        self.absorption = absorption;
+        Ok(())
+    }
+
+    pub fn with_absorption(mut self, absorption: Vec3) -> Result<Self, InvalidWaterSurface> {
+        self.set_absorption(absorption)?;
+        Ok(self)
+    }
+
+    pub fn scattering(&self) -> Vec3 {
+        self.scattering
+    }
+
+    pub fn set_scattering(&mut self, scattering: Vec3) -> Result<(), InvalidWaterSurface> {
+        if !scattering.is_finite() || scattering.min_element() < 0.0 {
+            return Err(InvalidWaterSurface {
+                field: "scattering",
+                requirement: "finite and non-negative",
+            });
+        }
+        self.scattering = scattering;
+        Ok(())
+    }
+
+    pub fn with_scattering(mut self, scattering: Vec3) -> Result<Self, InvalidWaterSurface> {
+        self.set_scattering(scattering)?;
+        Ok(self)
+    }
+
+    pub fn footprint(&self) -> Vec2 {
+        self.footprint
+    }
+
+    pub fn set_footprint(&mut self, footprint: Vec2) -> Result<(), InvalidWaterSurface> {
+        if !footprint.is_finite() || footprint.min_element() <= 0.0 {
+            return Err(InvalidWaterSurface {
+                field: "footprint",
+                requirement: "finite and greater than zero",
+            });
+        }
+        self.footprint = footprint;
+        Ok(())
+    }
+
+    pub fn with_footprint(mut self, footprint: Vec2) -> Result<Self, InvalidWaterSurface> {
+        self.set_footprint(footprint)?;
+        Ok(self)
+    }
+
     /// Check every field against what the waves accept.
-    #[doc(hidden)]
-    pub fn validate(&self) -> Result<(), InvalidWaterSurface> {
+    pub(crate) fn validate_fields(&self) -> Result<(), InvalidWaterSurface> {
         let fail = |field, requirement| Err(InvalidWaterSurface { field, requirement });
         for (field, value) in [("wind_speed", self.wind_speed), ("choppiness", self.choppiness)] {
             if !value.is_finite() || value < 0.0 {
@@ -158,8 +304,7 @@ impl WaterSurface {
     }
 
     /// The wave spectrum the wind raises on this water.
-    #[doc(hidden)]
-    pub fn spectrum(&self) -> WaveSpectrum {
+    pub(crate) fn wave_spectrum(&self) -> WaveSpectrum {
         WaveSpectrum::new(self.wind_speed, self.wind_vector(), self.effective_fetch())
     }
 
@@ -244,7 +389,7 @@ impl TryFrom<WaterSurfaceFields> for WaterSurface {
             scattering: fields.scattering,
             footprint: fields.footprint,
         };
-        surface.validate()?;
+        surface.validate_fields()?;
         Ok(surface)
     }
 }

@@ -439,9 +439,9 @@ fn run_room_update(
         let mixer_guard = world.get_resource::<AudioMixer>();
         let mixer = mixer_guard.as_deref();
         #[cfg(feature = "dimension-2d")]
-        let snap_2d = Zones::snapshot_2d(world);
+        let snap_2d = acacia_zone::engine::snapshot_2d(world);
         #[cfg(feature = "dimension-3d")]
-        let snap_3d = Zones::snapshot_3d(world);
+        let snap_3d = acacia_zone::engine::snapshot_3d(world);
         match compile_audio_reverb_zones(
             audio.reverb_sends(),
             &bindings,

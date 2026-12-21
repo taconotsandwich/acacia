@@ -220,7 +220,7 @@ fn float_bodies_converts_column_impulses_to_forces_divided_by_dt() {
         mass: 10.0,
     };
     let expected_force_y: f32 = buoyancy
-        .pushes(&snapshot, &water, gravity, STEP)
+        .compute_pushes(&snapshot, &water, gravity, STEP)
         .into_iter()
         .map(|push| push.impulse.y / STEP)
         .sum();

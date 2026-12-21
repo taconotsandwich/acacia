@@ -128,12 +128,12 @@ fn external_only_tmj_resolves_nested_tsj_assets_and_tile_metadata() {
     let tileset = Tileset2DLoader
         .load(&bytes, &mut load_ctx)
         .expect("load emitted tileset");
-    assert_eq!(tileset.tiles.len(), 4);
-    assert_eq!(tileset.tiles[0].sprite_rect.min, Vec2::new(1.0, 1.0));
-    assert_eq!(tileset.tiles[1].sprite_rect.min, Vec2::new(11.0, 1.0));
-    assert_eq!(tileset.tiles[0].collision, Some(TileCollision2D::Full));
+    assert_eq!(acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&tileset).len(), 4);
+    assert_eq!(acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&tileset)[0].sprite_rect.min, Vec2::new(1.0, 1.0));
+    assert_eq!(acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&tileset)[1].sprite_rect.min, Vec2::new(11.0, 1.0));
+    assert_eq!(acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&tileset)[0].collision, Some(TileCollision2D::Full));
     assert_eq!(
-        tileset.tiles[0].properties.get("walkable"),
+        acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&tileset)[0].properties.get("walkable"),
         Some(&acacia_binary::Value::Boolean(false))
     );
 

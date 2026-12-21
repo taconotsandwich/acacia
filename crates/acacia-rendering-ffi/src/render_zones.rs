@@ -61,7 +61,7 @@ pub extern "C" fn acacia_render_zones_get(
                     ZoneDimension::TwoD => {
                         #[cfg(feature = "dimension-2d")]
                         {
-                            let Some(query) = zones.query.into_2d() else {
+                            let Some(query) = acacia_zone::engine::zone_query_into_2d(zones.query) else {
                                 set_last_error("missing 2D zone query");
                                 return StatusCode::InternalError;
                             };
@@ -80,7 +80,7 @@ pub extern "C" fn acacia_render_zones_get(
                     ZoneDimension::ThreeD => {
                         #[cfg(feature = "dimension-3d")]
                         {
-                            let Some(query) = zones.query.into_3d() else {
+                            let Some(query) = acacia_zone::engine::zone_query_into_3d(zones.query) else {
                                 set_last_error("missing 3D zone query");
                                 return StatusCode::InternalError;
                             };

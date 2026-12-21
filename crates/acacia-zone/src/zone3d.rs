@@ -27,17 +27,17 @@ use crate::zone::{Zone, decode_coord_list, decode_coords, encode_coords, registe
 #[component(enableable)]
 pub struct Zone3D {
     #[node_component(rename = "Shape", group = ZoneShape3D)]
-    pub shape: ZoneShape3D,
+    pub(crate) shape: ZoneShape3D,
     #[node_component(rename = "Priority")]
-    pub priority: i32,
+    pub(crate) priority: i32,
     #[node_component(rename = "BlendDistance")]
-    pub blend_distance: f32,
+    pub(crate) blend_distance: f32,
     #[node_component(rename = "Weight", default = 1.0)]
-    pub weight: f32,
+    pub(crate) weight: f32,
     #[node_component(rename = "Layers", default = 1, attribute = "ZoneLayers")]
-    pub layers: u32,
+    pub(crate) layers: u32,
     #[node_component(rename = "Profile")]
-    pub profile: Handle<ZoneProfile>,
+    pub(crate) profile: Handle<ZoneProfile>,
 }
 
 impl Default for Zone3D {
@@ -54,6 +54,84 @@ impl Default for Zone3D {
 }
 
 impl Zone3D {
+    pub fn shape(&self) -> &ZoneShape3D {
+        &self.shape
+    }
+
+    pub fn set_shape(&mut self, shape: ZoneShape3D) {
+        self.shape = shape;
+    }
+
+    pub fn with_shape(mut self, shape: ZoneShape3D) -> Self {
+        self.shape = shape;
+        self
+    }
+
+    pub fn priority(&self) -> i32 {
+        self.priority
+    }
+
+    pub fn set_priority(&mut self, priority: i32) {
+        self.priority = priority;
+    }
+
+    pub fn with_priority(mut self, priority: i32) -> Self {
+        self.priority = priority;
+        self
+    }
+
+    pub fn blend_distance(&self) -> f32 {
+        self.blend_distance
+    }
+
+    pub fn set_blend_distance(&mut self, blend_distance: f32) {
+        self.blend_distance = blend_distance;
+    }
+
+    pub fn with_blend_distance(mut self, blend_distance: f32) -> Self {
+        self.blend_distance = blend_distance;
+        self
+    }
+
+    pub fn weight(&self) -> f32 {
+        self.weight
+    }
+
+    pub fn set_weight(&mut self, weight: f32) {
+        self.weight = weight;
+    }
+
+    pub fn with_weight(mut self, weight: f32) -> Self {
+        self.weight = weight;
+        self
+    }
+
+    pub fn layers(&self) -> u32 {
+        self.layers
+    }
+
+    pub fn set_layers(&mut self, layers: u32) {
+        self.layers = layers;
+    }
+
+    pub fn with_layers(mut self, layers: u32) -> Self {
+        self.layers = layers;
+        self
+    }
+
+    pub fn profile(&self) -> &Handle<ZoneProfile> {
+        &self.profile
+    }
+
+    pub fn set_profile(&mut self, profile: Handle<ZoneProfile>) {
+        self.profile = profile;
+    }
+
+    pub fn with_profile(mut self, profile: Handle<ZoneProfile>) -> Self {
+        self.profile = profile;
+        self
+    }
+
     /// Validate the authored fields and inline shape data on this component.
     pub fn validate(&self) -> Result<(), ZoneError> {
         self.shape.validate().map_err(|err| ZoneError {

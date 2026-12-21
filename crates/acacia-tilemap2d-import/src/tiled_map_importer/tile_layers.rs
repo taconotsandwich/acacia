@@ -124,8 +124,7 @@ pub(super) fn emit_tile_layer_data(
 
                 let tile_data = TileData2D::new(layer_bounds(tile_layer)?, tiles)
                     .map_err(|error| AssetRegistryError::Import(format!("layer '{}': {error}", tile_layer.name)))?;
-                let bytes = tile_data
-                    .to_bytes()
+                let bytes = acacia_tilemap::engine::tilemap2d::tile_data_2d_to_bytes(&tile_data)
                     .map_err(|error| AssetRegistryError::Import(format!("layer '{}': {error}", tile_layer.name)))?;
 
                 all_outputs.push(write_output(

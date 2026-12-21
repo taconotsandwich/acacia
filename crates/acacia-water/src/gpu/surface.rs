@@ -50,7 +50,7 @@ const _: () = assert!(std::mem::size_of::<SurfaceUniforms>() == 144);
 impl SurfaceUniforms {
     /// The waves of `authored` as the cascades of `field` carry them.
     fn waves(authored: &WaterSurface, field: &GpuWaveField) -> Self {
-        let spectrum = authored.spectrum();
+        let spectrum = authored.wave_spectrum();
         let slope_variance = |low, high| spectrum.weighted_height_variance(low, high, |k| k * k);
         let mut uniforms = Self::zeroed();
         let mut finest = 0.0;

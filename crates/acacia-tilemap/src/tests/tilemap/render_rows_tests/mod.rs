@@ -26,7 +26,7 @@ fn new_tilemap_starts_with_every_row_dirty() {
 #[test]
 fn tile_writes_mark_their_local_rows() {
     let mut map = tilemap(rect(-2, 10, 8, 8));
-    let observed = map.revision();
+    let observed = map.content_revision();
 
     map.set_tile(IVec2::new(-2, 15), TileCell2D::new(1)).unwrap();
     map.set_tile(IVec2::new(5, 10), TileCell2D::new(1)).unwrap();
@@ -38,7 +38,7 @@ fn tile_writes_mark_their_local_rows() {
 #[test]
 fn unchanged_tile_write_marks_no_row() {
     let mut map = tilemap(rect(0, 0, 4, 4));
-    let observed = map.revision();
+    let observed = map.content_revision();
 
     map.set_tile(IVec2::new(1, 1), TileCell2D::EMPTY).unwrap();
 
@@ -48,13 +48,13 @@ fn unchanged_tile_write_marks_no_row() {
 #[test]
 fn metadata_changes_leave_the_cells_clean() {
     let mut map = tilemap(rect(0, 0, 4, 4));
-    let observed = map.revision();
+    let observed = map.content_revision();
 
     map.set_projection(TilemapProjection::Isometric);
     map.set_tileset(Handle::<Tileset2D>::new(AssetId::new()));
     map.set_tile_data(Handle::<TileData2D>::new(AssetId::new()));
 
-    assert_ne!(map.revision(), observed);
+    assert_ne!(map.content_revision(), observed);
     assert_eq!(map.render_rows_since(observed), DirtyInvalidation::None);
 }
 
@@ -62,23 +62,23 @@ fn metadata_changes_leave_the_cells_clean() {
 fn bounds_and_bulk_changes_mark_every_row() {
     let mut map = tilemap(rect(0, 0, 2, 2));
 
-    let before_grow = map.revision();
+    let before_grow = map.content_revision();
     map.set_tile(IVec2::new(-1, 0), TileCell2D::new(1)).unwrap();
     assert_eq!(map.render_rows_since(before_grow), DirtyInvalidation::All);
 
-    let before_resize = map.revision();
+    let before_resize = map.content_revision();
     map.resize_bounds(rect(0, 0, 3, 1)).unwrap();
     assert_eq!(map.render_rows_since(before_resize), DirtyInvalidation::All);
 
-    let before_compress = map.revision();
+    let before_compress = map.content_revision();
     map.compress_bounds().unwrap();
     assert_eq!(map.render_rows_since(before_compress), DirtyInvalidation::All);
 
-    let before_apply = map.revision();
-    map.apply_tile_data(&TileData2D::new(rect(0, 0, 1, 1), vec![TileCell2D::new(0)]).unwrap());
+    let before_apply = map.content_revision();
+    map.replace_tile_data(&TileData2D::new(rect(0, 0, 1, 1), vec![TileCell2D::new(0)]).unwrap());
     assert_eq!(map.render_rows_since(before_apply), DirtyInvalidation::All);
 
-    let before_frame = map.revision();
+    let before_frame = map.content_revision();
     map.set_tile_data_frame(Handle::<TileData2D>::new(AssetId::new()));
     assert_eq!(map.render_rows_since(before_frame), DirtyInvalidation::All);
 }

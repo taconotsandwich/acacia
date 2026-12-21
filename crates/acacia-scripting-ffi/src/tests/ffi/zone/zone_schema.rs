@@ -199,7 +199,7 @@ fn zone_schema_ffi_registry_profile_publish_and_reload() {
                 ])))
                 .unwrap();
             assert_eq!(
-                ZoneProfile::decode(&unknown_doc, &ZoneOverrideRegistry::new_runtime())
+                acacia_zone::engine::decode_zone_profile(&unknown_doc, &ZoneOverrideRegistry::new_runtime())
                     .unwrap_err()
                     .code,
                 ZoneErrorCode::UnavailableContent

@@ -8,7 +8,7 @@ Package: `acacia-water`. Zone: runtime.
 ## Responsibilities
 
 - Reads and writes `WaterSurface` and `Buoyancy` whole, as one plain
-  struct each, through `acacia_scripting_core::scripted_component`.
+  struct each, through `acacia_scripting_core::checked_write`.
 - Samples the water at a batch of world positions with `Water::try_sample`.
 - Holds no logic: each export converts and calls `acacia-water`.
 
@@ -22,7 +22,7 @@ Package: `acacia-water`. Zone: runtime.
 ## Key types
 
 - `FfiWaterSurface`: `WaterSurface` field for field; `kind` crosses as
-  `WaterKind::index`, `0` ocean and `1` lake.
+  `engine::water_kind_index`, `0` ocean and `1` lake.
 - `FfiWaterSample`: height, normal and error bound of one sample.
 - `DOMAIN_FFI_EXPORTS`: the `water` table, five exports.
 

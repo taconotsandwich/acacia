@@ -277,10 +277,11 @@ fn full_dependencies_and_bulk_data_replace_all_children() {
     let mut replacement = vec![TileCell2D::new(0); 128];
     replacement[4] = TileCell2D::EMPTY;
     replacement[80] = TileCell2D::EMPTY;
-    world
-        .get_component_mut::<Tilemap2D>(entity)
-        .unwrap()
-        .apply_tile_data(&TileData2D::new(grid(size), replacement).unwrap());
+    let replacement_data = TileData2D::new(grid(size), replacement).unwrap();
+    acacia_tilemap::engine::tilemap2d::tilemap_2d_apply_tile_data(
+        &mut world.get_component_mut::<Tilemap2D>(entity).unwrap(),
+        &replacement_data,
+    );
     generate_tilemap_2d_colliders_system(&mut world);
     after = all_children(&world, entity);
     assert_all_replaced(&before, &after);

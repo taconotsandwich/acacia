@@ -3,7 +3,6 @@
 //! cell rules.
 
 use acacia_scripting_core::error_buffer::peek_last_error;
-use acacia_tilemap::tilemap3d::TileData3D;
 use acacia_tilemap3d_ffi::{
     acacia_tilemap3d_tile_data_box_fill, acacia_tilemap3d_tile_data_compress_bounds, acacia_tilemap3d_tile_data_decode,
     acacia_tilemap3d_tile_data_dispose, acacia_tilemap3d_tile_data_encode, acacia_tilemap3d_tile_data_get_cell_bounds,
@@ -79,7 +78,7 @@ fn ffi_tile_data_round_trips_through_the_asset_bytes() {
 
     let bytes = encode(data);
     // The bytes are the asset payload the importer and loader read.
-    let parsed = TileData3D::from_bytes(&bytes).expect("canonical bytes");
+    let parsed = acacia_tilemap::engine::tilemap3d::tile_data_3d_from_bytes(&bytes).expect("canonical bytes");
     assert_eq!(
         parsed.get_tile(IVec3::new(2, -1, 5)),
         TileCell3D::new(7, orientation(11))

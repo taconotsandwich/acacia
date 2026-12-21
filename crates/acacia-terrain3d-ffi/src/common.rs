@@ -2,6 +2,7 @@ use acacia_core::HeightmapFormat;
 use acacia_ecs::hierarchy::Children;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, StatusCode};
+use acacia_terrain::engine::terrain3d as terrain_engine;
 use acacia_terrain::{Terrain3D, TerrainData, TerrainTile, TerrainTileData, TileState};
 use glam::UVec2;
 
@@ -55,18 +56,18 @@ pub(super) fn resolve_resident_tile_terrain(
         return Err(StatusCode::ComponentNotFound);
     };
     let coord = UVec2::new(x, y);
-    if !coord_in_grid(coord, terrain.grid_size) {
+    if !coord_in_grid(coord, terrain.grid_size()) {
         set_last_error("terrain tile coordinate is outside the grid");
         return Err(StatusCode::InvalidArgument);
     }
-    let Some(data) = terrain.terrain_data.get() else {
+    let Some(data) = terrain.terrain_data().get() else {
         set_last_error("Terrain3D.terrain_data handle is not loaded");
         return Err(StatusCode::InvalidArgument);
     };
     Ok(ResidentTileTerrain {
-        resolution: data.heightmap_resolution,
-        height_range: data.height_range,
-        format: data.heightmap_format,
+        resolution: terrain_engine::terrain_data_heightmap_resolution(&data),
+        height_range: terrain_engine::terrain_data_height_range(&data),
+        format: terrain_engine::terrain_data_heightmap_format(&data),
         data,
         terrain,
     })

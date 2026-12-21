@@ -67,55 +67,158 @@ pub struct Terrain3D {
     /// asset is loaded, cached fields default to placeholders supplied
     /// by the loader (next slice).
     #[node_component(rename = "TerrainData")]
-    pub terrain_data: Handle<TerrainData>,
-    /// Cached copy of [`TerrainData::grid_size`].
+    pub(crate) terrain_data: Handle<TerrainData>,
+    /// Cached copy of `TerrainData::grid_size`.
     #[node_component(
         rename = "GridSize",
         group = crate::node_descriptor::GridSizeKeys
     )]
-    pub grid_size: UVec2,
-    /// Cached copy of [`TerrainData::tile_world_size`].
+    pub(crate) grid_size: UVec2,
+    /// Cached copy of `TerrainData::tile_world_size`.
     #[node_component(rename = "TileWorldSize")]
-    pub tile_world_size: f32,
-    /// World-space XZ offset for the `(0, 0)` tile corner. Defaults
-    /// to `Vec2::ZERO` so existing scenes keep their behaviour;
-    /// authors can move a terrain anywhere on the world plane (e.g.
-    /// place two terrains side-by-side or center a terrain on the
-    /// origin) without touching the streaming / physics / sampling
-    /// math — every world-coordinate consumer subtracts (for
-    /// streaming + sampling) or adds (for physics + rendering) this
-    /// offset internally.
+    pub(crate) tile_world_size: f32,
+    /// World-space XZ offset for the `(0, 0)` tile corner.
     #[node_component(
         rename = "WorldOrigin",
         group = crate::node_descriptor::WorldOriginKeys
     )]
-    pub world_origin_xz: glam::Vec2,
+    pub(crate) world_origin_xz: glam::Vec2,
     /// Number of clipmap LOD rings (default: 6).
     #[node_component(rename = "ClipmapLevels", default = 6)]
-    pub clipmap_levels: u32,
-    /// Vertices per ring edge for the shared clipmap grid mesh
-    /// (default: 64).
+    pub(crate) clipmap_levels: u32,
+    /// Vertices per ring edge for the shared clipmap grid mesh (default: 64).
     #[node_component(rename = "ClipmapBaseResolution", default = 64)]
-    pub clipmap_base_resolution: u32,
+    pub(crate) clipmap_base_resolution: u32,
     /// Vertices per tile edge for the Rapier heightfield collider.
-    ///
-    /// The physics heightfield is sized separately (typically
-    /// `heightmap_resolution / 2`) so the collider stays cheap to query
-    /// and store without changing the visible mesh fidelity. A value of
-    /// `0` (the default) means
-    /// "auto" — [`crate::physics::create_terrain_collider`] resolves
-    /// it to `heightmap_resolution / 2` (with `heightmap_resolution`
-    /// itself as the floor when halving would underflow). A value
-    /// greater than the source `heightmap_resolution` is clamped down
-    /// to it so the collider never oversamples.
     #[node_component(rename = "CollisionResolution")]
-    pub collision_resolution: u32,
+    pub(crate) collision_resolution: u32,
     /// Streaming distances and memory budget.
     #[node_component(
         rename = "Streaming",
         group = crate::node_descriptor::StreamingConfigTable
     )]
-    pub streaming_config: StreamingConfig,
+    pub(crate) streaming_config: StreamingConfig,
+}
+
+impl Default for Terrain3D {
+    fn default() -> Self {
+        Self {
+            terrain_data: Handle::new(acacia_core::AssetId::NIL),
+            grid_size: UVec2::ZERO,
+            tile_world_size: 256.0,
+            world_origin_xz: glam::Vec2::ZERO,
+            clipmap_levels: 6,
+            clipmap_base_resolution: 64,
+            collision_resolution: 0,
+            streaming_config: StreamingConfig::default(),
+        }
+    }
+}
+
+impl Terrain3D {
+    pub fn terrain_data(&self) -> &Handle<TerrainData> {
+        &self.terrain_data
+    }
+
+    pub fn set_terrain_data(&mut self, terrain_data: Handle<TerrainData>) {
+        self.terrain_data = terrain_data;
+    }
+
+    pub fn with_terrain_data(mut self, terrain_data: Handle<TerrainData>) -> Self {
+        self.terrain_data = terrain_data;
+        self
+    }
+
+    pub fn grid_size(&self) -> UVec2 {
+        self.grid_size
+    }
+
+    pub fn set_grid_size(&mut self, grid_size: UVec2) {
+        self.grid_size = grid_size;
+    }
+
+    pub fn with_grid_size(mut self, grid_size: UVec2) -> Self {
+        self.grid_size = grid_size;
+        self
+    }
+
+    pub fn tile_world_size(&self) -> f32 {
+        self.tile_world_size
+    }
+
+    pub fn set_tile_world_size(&mut self, tile_world_size: f32) {
+        self.tile_world_size = tile_world_size;
+    }
+
+    pub fn with_tile_world_size(mut self, tile_world_size: f32) -> Self {
+        self.tile_world_size = tile_world_size;
+        self
+    }
+
+    pub fn world_origin_xz(&self) -> glam::Vec2 {
+        self.world_origin_xz
+    }
+
+    pub fn set_world_origin_xz(&mut self, world_origin_xz: glam::Vec2) {
+        self.world_origin_xz = world_origin_xz;
+    }
+
+    pub fn with_world_origin_xz(mut self, world_origin_xz: glam::Vec2) -> Self {
+        self.world_origin_xz = world_origin_xz;
+        self
+    }
+
+    pub fn clipmap_levels(&self) -> u32 {
+        self.clipmap_levels
+    }
+
+    pub fn set_clipmap_levels(&mut self, clipmap_levels: u32) {
+        self.clipmap_levels = clipmap_levels;
+    }
+
+    pub fn with_clipmap_levels(mut self, clipmap_levels: u32) -> Self {
+        self.clipmap_levels = clipmap_levels;
+        self
+    }
+
+    pub fn clipmap_base_resolution(&self) -> u32 {
+        self.clipmap_base_resolution
+    }
+
+    pub fn set_clipmap_base_resolution(&mut self, clipmap_base_resolution: u32) {
+        self.clipmap_base_resolution = clipmap_base_resolution;
+    }
+
+    pub fn with_clipmap_base_resolution(mut self, clipmap_base_resolution: u32) -> Self {
+        self.clipmap_base_resolution = clipmap_base_resolution;
+        self
+    }
+
+    pub fn collision_resolution(&self) -> u32 {
+        self.collision_resolution
+    }
+
+    pub fn set_collision_resolution(&mut self, collision_resolution: u32) {
+        self.collision_resolution = collision_resolution;
+    }
+
+    pub fn with_collision_resolution(mut self, collision_resolution: u32) -> Self {
+        self.collision_resolution = collision_resolution;
+        self
+    }
+
+    pub fn streaming_config(&self) -> StreamingConfig {
+        self.streaming_config
+    }
+
+    pub fn set_streaming_config(&mut self, streaming_config: StreamingConfig) {
+        self.streaming_config = streaming_config;
+    }
+
+    pub fn with_streaming_config(mut self, streaming_config: StreamingConfig) -> Self {
+        self.streaming_config = streaming_config;
+        self
+    }
 }
 
 /// Inputs to the [`crate::TileState`] machine driven by the streaming

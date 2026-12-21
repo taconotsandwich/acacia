@@ -70,12 +70,9 @@ pub struct ShapeCornerSprite {
 /// A loaded shape profile.
 #[derive(Debug, Clone, Default)]
 pub struct ShapeProfile {
-    #[doc(hidden)]
-    pub fill: ShapeFill,
-    #[doc(hidden)]
-    pub angle_ranges: Vec<ShapeAngleRange>,
-    #[doc(hidden)]
-    pub corners: Vec<ShapeCornerSprite>,
+    pub(crate) fill: ShapeFill,
+    pub(crate) angle_ranges: Vec<ShapeAngleRange>,
+    pub(crate) corners: Vec<ShapeCornerSprite>,
 }
 
 impl acacia_core::Resource for ShapeProfile {}
@@ -101,8 +98,7 @@ impl ShapeProfile {
 
     /// Every asset the profile references, in authored order: the fill
     /// texture and normal map, the range sprites, then the corner sprites.
-    #[doc(hidden)]
-    pub fn dependencies(&self) -> Vec<AssetId> {
+    pub(crate) fn dependency_ids(&self) -> Vec<AssetId> {
         let fill = [self.fill.texture, self.fill.normal_map].into_iter().flatten();
         let ranges = self
             .angle_ranges
@@ -114,8 +110,7 @@ impl ShapeProfile {
 
     /// Checks a stored profile and builds the loaded one, with not-yet-loaded
     /// handles for its sprites.
-    #[doc(hidden)]
-    pub fn from_stored(stored: StoredShapeProfile) -> Result<Self, ShapeProfileError> {
+    pub(crate) fn build_from_stored(stored: StoredShapeProfile) -> Result<Self, ShapeProfileError> {
         if !stored.fill.offset.is_finite() {
             return Err(ShapeProfileError::NonFiniteFillOffset);
         }
@@ -241,9 +236,9 @@ impl AssetLoader for ShapeProfileLoader {
             acacia_binary::binary_value::decode(bytes).map_err(|error| AssetError::Deserialize(error.to_string()))?;
         let stored: StoredShapeProfile =
             acacia_binary::from_value(value).map_err(|error| AssetError::Deserialize(error.to_string()))?;
-        let profile = ShapeProfile::from_stored(stored)
+        let profile = ShapeProfile::build_from_stored(stored)
             .map_err(|error| AssetError::Deserialize(format!("invalid shape profile: {error}")))?;
-        for dependency in profile.dependencies() {
+        for dependency in profile.dependency_ids() {
             ctx.add_dependency(dependency);
         }
         Ok(profile)

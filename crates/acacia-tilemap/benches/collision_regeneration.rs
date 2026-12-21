@@ -217,7 +217,7 @@ fn bench_bulk_tile_data(c: &mut Criterion<acacia_benchmark_support::Instructions
                         .world
                         .get_component_mut::<Tilemap2D>(fixture.tilemap)
                         .expect("fixture retains its tilemap");
-                    tilemap.apply_tile_data(&fixture.replacement);
+                    acacia_tilemap::engine::tilemap2d::tilemap_2d_apply_tile_data(&mut tilemap, &fixture.replacement);
                     generate_tilemap_2d_colliders_system(&mut fixture.world);
                     black_box(generated_revision(&fixture));
                 },

@@ -30,11 +30,10 @@ Package: `acacia-terrain2d`. Zone: runtime.
 
 1. Every `#[unsafe(no_mangle)]` export is in the `domain_ffi_exports!`
    table in `src/lib.rs`.
-2. A write edits a copy, runs `Terrain2D::validate` and refuses an
-   invalid shape before anything changes. During script dispatch it is
-   recorded in the overlay and queued with `push_world_command`, which
-   reapplies the change to the current component, so a later read in the
-   same callback sees it and consecutive callbacks do not lose writes.
+2. Writes go through `acacia_scripting_core::checked_write` with
+   `acacia_terrain::engine::terrain2d::{check_terrain_2d, apply_terrain_2d}`:
+   each edit copies, validates and rejects invalid shapes before mutation,
+   and deferred flushes preserve errors instead of swallowing them.
 
 ## Dependencies
 

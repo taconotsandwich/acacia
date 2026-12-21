@@ -30,7 +30,7 @@ Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: runtime.
 | `collision`, `tile_merge`, `tile_geometry`, `navigation` | 2D colliders (`generate_tilemap_2d_colliders_system`), the greedy solid merge, shared tile outlines, `tilemap_navigation_sources_system` |
 | `tilemap3d` | `Tilemap3D`, `TileCell3D`, `Chunk3D`, `TileData3D`, `CellOrientation`, `Tileset3D`, loaders, raycast, hydration, `TilemapPlugin3D`; `render` (`TilemapRenderPlugin3D`), `collision` (chunk trimeshes), `navigation` |
 | `src/shaders/` | `tilemap.wgsl`; `build.rs` minifies it and the shared `shaders/common` modules into `OUT_DIR` |
-| `src/script.rs` | The script API, one submodule per dimension: `tilemap2d` and `tilemap3d` |
+| `src/script.rs`, `src/engine.rs` | `script::tilemap2d`/`tilemap3d` re-exports; `engine::tilemap2d`/`tilemap3d` internal accessors, byte codecs, coordinate/raycast and check/apply hooks |
 
 ## Key types
 
@@ -143,4 +143,4 @@ Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: runtime.
 
 - `TilemapPlugin2D`, `TilemapRenderPlugin2D`, `tilemap3d::{TilemapPlugin3D,TilemapRenderPlugin3D}` (`acacia-runtime`, editor manifest).
 - `register_tilemap_{2d,animator}_descriptor`, `tilemap3d::register_tilemap_3d_descriptor`; `TILEMAP*_SHADER_VARIANTS`.
-- `script`: the script API, split as C# splits `Tilemap2D` and `Tilemap3D`: `script::tilemap2d` holds the 2D node, tile and tileset assets and animation clips, `script::tilemap3d` (`tilemap3d`) the 3D node, cell and tile assets and orientation types.
+- `script`: `script::tilemap2d` and `script::tilemap3d` hold the script types and existing typed error enums; `engine` holds internal helpers and check/apply hooks.

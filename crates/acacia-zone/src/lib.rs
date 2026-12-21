@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+pub mod engine;
 pub mod script;
 
 #[cfg(test)]
@@ -68,8 +69,6 @@ pub use zone3d::Zone3D;
 
 use acacia_ecs::World;
 use acacia_loader::AssetServer;
-#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-use acacia_node::NodeComponentRegistry;
 
 pub struct Zones;
 
@@ -87,18 +86,6 @@ impl Zones {
         if let Some(server) = world.get_resource_mut::<AssetServer>() {
             server.register_loader(loader::ZoneProfileLoader::new(registry));
         }
-    }
-
-    #[cfg(feature = "dimension-2d")]
-    #[doc(hidden)]
-    pub fn register_zone_2d_descriptor(registry: &mut NodeComponentRegistry) {
-        zone2d::register(registry);
-    }
-
-    #[cfg(feature = "dimension-3d")]
-    #[doc(hidden)]
-    pub fn register_zone_3d_descriptor(registry: &mut NodeComponentRegistry) {
-        zone3d::register(registry);
     }
 }
 

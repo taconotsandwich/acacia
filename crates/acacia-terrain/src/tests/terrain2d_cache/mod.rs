@@ -222,14 +222,14 @@ fn invalid_point_replacements_leave_points_and_revision_unchanged() {
         assert_eq!(terrain.get_points(), points);
         assert_eq!(terrain.revision(), revision);
     }
-    assert!(terrain.validate().is_ok());
+    assert!(terrain.validate_fields().is_ok());
 }
 
 #[test]
 fn invalid_settings_are_rejected_without_changing_points() {
     let original = terrain();
     let rejected = |terrain: Terrain2D| {
-        assert!(terrain.validate().is_err(), "settings must be rejected");
+        assert!(terrain.validate_fields().is_err(), "settings must be rejected");
         assert_eq!(terrain.get_points(), original.get_points());
         assert_eq!(terrain.revision(), original.revision());
     };
@@ -274,9 +274,9 @@ fn invalid_settings_are_rejected_without_changing_points() {
     boundary.fill_pixels_per_unit = 0.5;
     boundary.collider_offset = -1.0;
     boundary.color.r = 2.0;
-    assert!(boundary.validate().is_ok());
+    assert!(boundary.validate_fields().is_ok());
     boundary.corner_angle_threshold = 180.0;
-    assert!(boundary.validate().is_ok());
+    assert!(boundary.validate_fields().is_ok());
 }
 
 #[cfg(feature = "authoring")]

@@ -167,8 +167,8 @@ pub fn build_zone_debug_report_with_anchors(
     anchors: Vec<ZoneAnchorReport>,
 ) -> ZoneQueryDebugReport {
     let mut diagnostics = Vec::new();
-    let snap_2d = Zones::snapshot_2d(world);
-    let snap_3d = Zones::snapshot_3d(world);
+    let snap_2d = acacia_zone::engine::snapshot_2d(world);
+    let snap_3d = acacia_zone::engine::snapshot_3d(world);
     let rev_2d = snap_2d.revision();
     let rev_3d = snap_3d.revision();
     let count_2d = snap_2d.zone_count();

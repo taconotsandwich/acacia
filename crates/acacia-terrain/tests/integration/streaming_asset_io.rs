@@ -30,7 +30,7 @@ use acacia_ecs::world::World;
 use acacia_loader::{AssetServer, DevelopmentCatalog, DevelopmentProvider, Handle};
 use acacia_terrain::tile_loader::{derived::rebuild_derived_tile_data, payload::encode_tile};
 use acacia_terrain::{
-    HoleMask, StreamingConfig, Terrain3D, TerrainData, TerrainTile, TerrainTileData, TerrainTileDataLoader, TileState,
+    HoleMask, StreamingConfig, Terrain3D, TerrainData, TerrainTile, TerrainTileDataLoader, TileState,
     terrain_streaming_system,
 };
 use glam::{UVec2, Vec3};
@@ -50,15 +50,17 @@ fn tempdir(stem: &str) -> PathBuf {
 /// container header so the round-tripped struct preserves identity.
 fn encode_flat_tile_bytes(coord: UVec2, resolution: u32) -> Vec<u8> {
     let pixels = (resolution * resolution) as usize;
-    let mut tile = TerrainTileData {
-        coord,
-        heightmap: vec![0u8; pixels * 2],
-        heightmap_mips: Vec::new(),
-        splatmaps: Vec::new(),
-        hole_mask: HoleMask::new(resolution),
-        detail_density: vec![0u8; pixels],
-        normal_map: Vec::new(),
-    };
+    let mut tile = acacia_terrain::engine::terrain3d::new_terrain_tile_data(
+        acacia_terrain::engine::terrain3d::TerrainTileDataFields {
+            coord,
+            heightmap: vec![0u8; pixels * 2],
+            heightmap_mips: Vec::new(),
+            splatmaps: Vec::new(),
+            hole_mask: HoleMask::new(resolution),
+            detail_density: vec![0u8; pixels],
+            normal_map: Vec::new(),
+        },
+    );
     rebuild_derived_tile_data(&mut tile, HeightmapFormat::R16Unorm, (0.0, 1.0), 1.0).expect("derive flat tile data");
     encode_tile(&tile, HeightmapFormat::R16Unorm).expect("encode flat tile")
 }
@@ -130,22 +132,23 @@ fn streaming_loads_tile_blob_via_asset_server_load_key() {
     // Build the parent `TerrainData` asset and surface it as a
     // loaded handle so the streaming system can read
     // `tile_path_prefix` without a second async hop.
-    let terrain_data = TerrainData {
-        grid_size: UVec2::new(2, 1),
-        tile_world_size: 64.0,
-        height_range: (0.0, 10.0),
-        heightmap_resolution: resolution,
-        heightmap_format: HeightmapFormat::R16Unorm,
-        splatmap_resolution: resolution,
-        layers: Vec::new(),
-        collision_resolution: 0,
-        friction: 1.0,
-        restitution: 0.0,
-        collision_groups_membership: u32::MAX,
-        collision_groups_filter: u32::MAX,
-        // Matches the tile filenames: "world-x{X}-y{Y}.terrain-tile".
-        tile_path_prefix: "world".to_string(),
-    };
+    let terrain_data = acacia_terrain::engine::terrain3d::new_terrain_data(
+        acacia_terrain::engine::terrain3d::TerrainDataFields {
+            grid_size: UVec2::new(2, 1),
+            tile_world_size: 64.0,
+            height_range: (0.0, 10.0),
+            heightmap_resolution: resolution,
+            heightmap_format: HeightmapFormat::R16Unorm,
+            splatmap_resolution: resolution,
+            layers: Vec::new(),
+            collision_resolution: 0,
+            friction: 1.0,
+            restitution: 0.0,
+            collision_groups_membership: u32::MAX,
+            collision_groups_filter: u32::MAX,
+            tile_path_prefix: "world".to_string(),
+        },
+    );
     let terrain_data_handle = Handle::<TerrainData>::new(AssetId::new());
     terrain_data_handle.set_loading();
     terrain_data_handle.set_loaded(terrain_data);
@@ -156,23 +159,22 @@ fn streaming_loads_tile_blob_via_asset_server_load_key() {
     let terrain_entity = world.spawn();
     world.add_component(
         terrain_entity,
-        Terrain3D {
-            terrain_data: terrain_data_handle,
-            grid_size: UVec2::new(2, 1),
-            tile_world_size: 64.0,
-            world_origin_xz: glam::Vec2::ZERO,
-            streaming_config: StreamingConfig {
+        Terrain3D::default()
+            .with_terrain_data(terrain_data_handle)
+            .with_grid_size(UVec2::new(2, 1))
+            .with_tile_world_size(64.0)
+            .with_world_origin_xz(glam::Vec2::ZERO)
+            .with_streaming_config(StreamingConfig {
                 load_distance: 10_000.0,
                 hysteresis_margin: 100.0,
                 memory_budget_mb: 0,
                 max_concurrent_loads: u32::MAX,
                 mip_streaming: true,
                 auto_save: false,
-            },
-            clipmap_levels: 6,
-            clipmap_base_resolution: 64,
-            collision_resolution: 0,
-        },
+            })
+            .with_clipmap_levels(6)
+            .with_clipmap_base_resolution(64)
+            .with_collision_resolution(0),
     );
 
     // Tick 1: spawn tile children, transition every Unloaded to
@@ -247,21 +249,23 @@ fn streaming_handles_missing_tile_blob_gracefully() {
     server.add_catalog(DevelopmentCatalog::new());
     server.add_provider(DevelopmentProvider::new(std::env::temp_dir()));
 
-    let terrain_data = TerrainData {
-        grid_size: UVec2::new(1, 1),
-        tile_world_size: 64.0,
-        height_range: (0.0, 10.0),
-        heightmap_resolution: 17,
-        heightmap_format: HeightmapFormat::R16Unorm,
-        splatmap_resolution: 17,
-        layers: Vec::new(),
-        collision_resolution: 0,
-        friction: 1.0,
-        restitution: 0.0,
-        collision_groups_membership: u32::MAX,
-        collision_groups_filter: u32::MAX,
-        tile_path_prefix: "no-such-terrain".to_string(),
-    };
+    let terrain_data = acacia_terrain::engine::terrain3d::new_terrain_data(
+        acacia_terrain::engine::terrain3d::TerrainDataFields {
+            grid_size: UVec2::new(1, 1),
+            tile_world_size: 64.0,
+            height_range: (0.0, 10.0),
+            heightmap_resolution: 17,
+            heightmap_format: HeightmapFormat::R16Unorm,
+            splatmap_resolution: 17,
+            layers: Vec::new(),
+            collision_resolution: 0,
+            friction: 1.0,
+            restitution: 0.0,
+            collision_groups_membership: u32::MAX,
+            collision_groups_filter: u32::MAX,
+            tile_path_prefix: "no-such-terrain".to_string(),
+        },
+    );
     let handle = Handle::<TerrainData>::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(terrain_data);
@@ -272,23 +276,22 @@ fn streaming_handles_missing_tile_blob_gracefully() {
     let terrain_entity = world.spawn();
     world.add_component(
         terrain_entity,
-        Terrain3D {
-            terrain_data: handle,
-            grid_size: UVec2::new(1, 1),
-            tile_world_size: 64.0,
-            world_origin_xz: glam::Vec2::ZERO,
-            streaming_config: StreamingConfig {
+        Terrain3D::default()
+            .with_terrain_data(handle)
+            .with_grid_size(UVec2::new(1, 1))
+            .with_tile_world_size(64.0)
+            .with_world_origin_xz(glam::Vec2::ZERO)
+            .with_streaming_config(StreamingConfig {
                 load_distance: 10_000.0,
                 hysteresis_margin: 100.0,
                 memory_budget_mb: 0,
                 max_concurrent_loads: u32::MAX,
                 mip_streaming: true,
                 auto_save: false,
-            },
-            clipmap_levels: 6,
-            clipmap_base_resolution: 64,
-            collision_resolution: 0,
-        },
+            })
+            .with_clipmap_levels(6)
+            .with_clipmap_base_resolution(64)
+            .with_collision_resolution(0),
     );
 
     // First tick must complete without panicking. The tile entity is
