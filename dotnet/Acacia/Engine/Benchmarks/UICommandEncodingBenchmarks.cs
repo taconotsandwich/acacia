@@ -16,19 +16,22 @@ public class UICommandEncodingBenchmarks
     [GlobalSetup]
     public void Setup()
     {
-        _ = BenchmarkSamples.Require("sample-core");
-        _number = new UIValue.Number(0.75);
-        _text = new UIValue.Text("Health: 100 / 100 | Shield: 75 / 100 | 玩家状态: Ready");
-        _className = "highlighted";
+        BenchmarkFixture sample = BenchmarkSamples.Require("sample-core");
+        ulong sampleSeed = sample.WorkloadSeed("sample-core");
+        uint bindingBase = checked((uint)(1 + (sampleSeed & 0xffUL)));
+        long rowBase = (long)(sampleSeed & 0xffffUL);
+        _number = new UIValue.Number(0.75 + (sampleSeed & 0xfUL) * 0.01);
+        _text = new UIValue.Text($"Health: 100 / 100 | Shield: 75 / 100 | 玩家状态: Ready ({sampleSeed & 0xffUL})");
+        _className = $"highlighted-{sampleSeed & 0xfUL}";
         _bindings16 = Enumerable
             .Range(0, 16)
-            .Select(i => new UIBindingWrite(new((uint)i + 1), new UIValue.Number(i)))
+            .Select(i => new UIBindingWrite(new(bindingBase + (uint)i), new UIValue.Number(i)))
             .ToArray();
         _collection100 = Enumerable
             .Range(0, 100)
             .Select(i => new UICollectionRecord(
-                new(UICollectionKeyKind.Integer, i, ""),
-                [new(new(1), new UIValue.Text($"Inventory item {i}")), new(new(2), new UIValue.Integer(i))]
+                new(UICollectionKeyKind.Integer, rowBase + i, ""),
+                [new(new(1), new UIValue.Text($"Inventory item {i}")), new(new(2), new UIValue.Integer(rowBase + i))]
             ))
             .ToArray();
     }
