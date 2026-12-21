@@ -15,10 +15,10 @@ use std::time::{Duration, Instant};
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioMixer, AudioMixerSettings, AudioPlayOptions,
-    AudioPlaybackState, AudioState, AudioVoiceId, MidiBankOptions, MidiDevices, MidiFile, MidiFileOptions,
-    MidiFileTimeline, MidiInput, MidiInputOptions, MidiMessage, MidiPortInfo, MidiSampleBank, MidiSamplerMonitor,
-    MidiSamplerStatus,
+    Audio, AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioMixer, AudioMixerSettings, AudioPlayOptions,
+    AudioPlaybackState, AudioVoiceId, MidiBankOptions, MidiDevices, MidiFile, MidiFileOptions, MidiFileTimeline,
+    MidiInput, MidiInputOptions, MidiMessage, MidiPortInfo, MidiSampleBank, MidiSamplerMonitor, MidiSamplerStatus,
+    engine::AudioState,
 };
 use acacia_audio_codec::stream::source::StreamSource;
 
@@ -142,7 +142,7 @@ impl Audition {
             .resource::<AudioMixer>()
             .find_bus(&document.bus)
             .ok_or_else(|| format!("The mixer has no bus '{}'.", document.bus))?;
-        let state = app.world.resource_mut::<AudioState>();
+        let state = AudioState::of_mut(app.world.resource_mut::<Audio>());
         let bank = load_bank(state, load)?;
         let timeline = load_timeline(state, load)?;
         let voice = state
@@ -170,17 +170,15 @@ impl Audition {
     }
 
     fn send(&self, bytes: &[u8]) -> Result<(), String> {
-        let state = self.app.world.resource::<AudioState>();
+        let audio = self.app.world.resource::<Audio>();
+        let state = AudioState::of(&audio);
         let message = MidiMessage::new(bytes).map_err(described)?;
         let at = state.clock_handle().current_samples();
         state.send_midi(self.voice, message, at).map_err(described)
     }
 
     fn render(&mut self, frames: usize) -> Result<Vec<f32>, String> {
-        let output = self
-            .app
-            .world
-            .resource::<AudioState>()
+        let output = AudioState::of(&self.app.world.resource::<Audio>())
             .render(frames)
             .map_err(described)?;
         self.app.update();
@@ -191,14 +189,17 @@ impl Audition {
     /// Whether the sampler is still going.
     fn pump(&mut self) -> Result<bool, String> {
         if self.manual {
-            let rate = self.app.world.resource::<AudioState>().clock_handle().sample_rate();
+            let rate = AudioState::of(&self.app.world.resource::<Audio>())
+                .clock_handle()
+                .sample_rate();
             let frames = (self.rendered_at.elapsed().as_secs_f64() * f64::from(rate)) as usize;
             self.rendered_at = Instant::now();
             self.render(frames)?;
         } else {
             self.app.update();
         }
-        let state = self.app.world.resource::<AudioState>();
+        let audio = self.app.world.resource::<Audio>();
+        let state = AudioState::of(&audio);
         if let Some(input) = &mut self.input {
             while let Some(event) = input.poll() {
                 let at = state.clock_handle().current_samples();
@@ -217,7 +218,9 @@ impl Audition {
             }
         }
         if self.manual {
-            let rate = self.app.world.resource::<AudioState>().clock_handle().sample_rate();
+            let rate = AudioState::of(&self.app.world.resource::<Audio>())
+                .clock_handle()
+                .sample_rate();
             let blocks = RELEASE_WAIT.as_secs_f64() * f64::from(rate) / BLOCK as f64;
             for _ in 0..blocks.ceil() as usize {
                 if self.render(BLOCK).is_err() || self.monitor.read().active_notes == 0 {
@@ -308,7 +311,8 @@ fn load_timeline(state: &AudioState, load: &MidiLoad) -> Result<Option<MidiFileT
 pub(super) fn render_offline(load: &MidiLoad, plan: &RenderPlan) -> Result<(u64, Vec<f32>), String> {
     let mut audition = Audition::start(load, PreviewOutput::Manual)?;
     let rate = {
-        let state = audition.app.world.resource::<AudioState>();
+        let audio = audition.app.world.resource::<Audio>();
+        let state = AudioState::of(&audio);
         let rate = f64::from(state.clock_handle().sample_rate());
         for (seconds, bytes) in &plan.messages {
             let message = MidiMessage::new(bytes).map_err(described)?;
@@ -404,8 +408,8 @@ impl MidiRig {
             self.message = "Load the sampler first.".to_owned();
             return;
         };
-        let state = audition.app.world.resource::<AudioState>();
-        match MidiInput::open(&*state, port, MidiInputOptions::default()) {
+        let audio = audition.app.world.resource::<Audio>();
+        match MidiInput::open(AudioState::of(&audio), port, MidiInputOptions::default()) {
             Ok(input) => audition.input = Some(input),
             Err(error) => self.message = format!("MIDI input '{port}': {error}"),
         }

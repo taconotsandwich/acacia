@@ -20,13 +20,16 @@ fn spawn_animator_on_second_frame(app: &mut App) -> (Entity, AssetId) {
     let frames: Vec<Handle<Sprite>> = (0..2).map(|_| Handle::<Sprite>::new(AssetId::new())).collect();
     let second = frames[1].id();
     let clip = Handle::<SpriteAnimationClip>::new(AssetId::new());
-    assert!(clip.set_loading());
-    assert!(clip.set_loaded(SpriteAnimationClip {
-        frames,
-        frame_offsets: vec![0.0, 0.25, 0.5],
-        repeat_count: 0,
-        direction: PlaybackDirection::Forward,
-    }));
+    assert!(acacia_loader::engine::handle_set_loading(&clip));
+    assert!(acacia_loader::engine::handle_set_loaded(
+        &clip,
+        SpriteAnimationClip {
+            frames,
+            frame_offsets: vec![0.0, 0.25, 0.5],
+            repeat_count: 0,
+            direction: PlaybackDirection::Forward,
+        }
+    ));
 
     let entity = app.world.spawn();
     let mut animator = Animator2D::new(clip);

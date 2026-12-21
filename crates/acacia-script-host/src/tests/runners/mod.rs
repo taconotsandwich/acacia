@@ -17,8 +17,9 @@ use alloc::vec;
 use core::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Mutex;
 
+use acacia_app::Time;
+use acacia_app::engine::TimeState;
 use acacia_ecs::{Entity, World};
-use acacia_script_time::time::TimeResource;
 use acacia_scripting_core::ScriptTypeId;
 
 use super::{run_native_fixed_update, run_native_late_update, run_native_update};
@@ -103,10 +104,9 @@ fn start_fires_once_before_first_update_and_mid_run_attach_starts_next_cycle() {
     let mut registry = registry_of(&records);
     let mut world = world_with_columns(&mut registry);
     let cid = cid_of(&registry, "test_game::Mover");
-    world.insert_resource(TimeResource {
-        delta_time: 0.5,
-        ..Default::default()
-    });
+    let mut time = Time::new();
+    TimeState::of_mut(&mut time).set_delta_secs(0.5);
+    world.insert_resource(time);
 
     let a = world.spawn();
     stage(&mut world, a, &[("test_game::Mover", b"", true)]);

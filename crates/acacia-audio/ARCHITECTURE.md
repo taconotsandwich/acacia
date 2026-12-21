@@ -35,7 +35,7 @@ Package: `acacia-audio`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `src/lib.rs` | The re-exports; nothing else |
-| `src/engine.rs` | Cross-crate engine audio plumbing outside the game script API (`AudioEffectProcessor`) |
+| `src/engine.rs` | Cross-crate engine audio plumbing outside the game script API (`AudioState`, `AudioEffectProcessor`) |
 | `src/script.rs` | The script API: clips, clock, effects, events, MIDI, mixer, spatial and voice types, devices, input sessions, PCM taps, file recording (`wav`), spectrum analysis (`analysis`) and stream decoding |
 | `src/tests/api.rs` | Public signatures and unwind-safety bounds |
 | `tests/integration/` | `audio_web_output`, `audio_web_input` (browser fixtures in pinned Chrome for Testing) over the `audio_web` helpers; `midi_output` |
@@ -50,8 +50,8 @@ Package: `acacia-audio`. Zone: runtime.
 All are defined in the sub-crates; the facade names them in one place.
 
 - `AudioPlugin`: the engine plugin from `acacia-audio-event`.
-- `AudioState` and `AudioMixer`: the control-thread resources from
-  `acacia-audio-device` and `acacia-audio-mixer-control`.
+- `Audio` (`engine::AudioState`) and `AudioMixer`: the control-thread
+  resources from `acacia-audio-device` and `acacia-audio-mixer-control`.
 - `AudioEvents`, `EventInstance`, `AudioInspection`, `ScopedAudioEdit`:
   the event runtime and inspection from `acacia-audio-event`.
 - `AudioClip`, `AudioError`, `AudioMemory`, `BusId`, `AudioVoiceId`: the

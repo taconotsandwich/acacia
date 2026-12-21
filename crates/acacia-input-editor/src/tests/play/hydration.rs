@@ -1,5 +1,6 @@
 use acacia_editor_runtime::RuntimePlayBackend;
-use acacia_input::InputResource;
+use acacia_input::Input;
+use acacia_input::engine::InputState;
 
 #[test]
 fn scripting_play_app_loads_authored_input_settings() {
@@ -23,7 +24,7 @@ default = true
     let mut app = RuntimePlayBackend::build_scripting_app();
     acacia_app::load_all_authored_settings(&mut app.world, project.path());
     {
-        let input = app.world.resource_mut::<InputResource>();
+        let input = InputState::of_mut(app.world.resource_mut::<Input>());
         assert!(input.action_maps.maps.is_empty());
         let asset=acacia_input::config::InputConfig::from_asset_toml(r#"
 type = "InputActionMapAsset"
@@ -46,13 +47,14 @@ path = "Mouse/LeftButton"
         input.apply_prepared_asset_maps(prepared);
     }
 
-    let input = app.world.resource::<InputResource>();
+    let input_res = app.world.resource::<Input>();
+    let input = InputState::of(&input_res);
     assert_eq!(
         input
             .action_maps
             .schemes
             .iter()
-            .find(|scheme| scheme.default)
+            .find(|scheme| acacia_input::engine::control_scheme_default(scheme))
             .map(|scheme| scheme.name.as_str()),
         Some("KeyboardMouse")
     );

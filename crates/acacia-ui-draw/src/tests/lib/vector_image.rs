@@ -28,7 +28,7 @@ fn a_drawing_imported_again_is_painted_again() {
     ui_paint_system(&mut world);
     assert_eq!(solid_bounds(&world, RED), [0.0, 0.0, 40.0, 20.0]);
 
-    assert!(handle.reload_with(square(LIME)));
+    assert!(acacia_loader::engine::handle_reload_with(&handle, square(LIME)));
     ui_paint_system(&mut world);
     let list = world.resource::<UIDrawList>();
     assert!(!list.path_vertices.is_empty());

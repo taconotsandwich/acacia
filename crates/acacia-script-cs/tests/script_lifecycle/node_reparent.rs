@@ -5,7 +5,7 @@
 #[test]
 fn reparent_2d_under_a_general_node_keeps_the_world_pose() {
     use acacia_ecs::hierarchy::Parent;
-    use acacia_ecs::transform2d::{WorldTransform2D, Transform2D};
+    use acacia_ecs::transform2d::{Transform2D, WorldTransform2D};
     use acacia_node::NodeDimension;
     use acacia_script_cs::ffi::world_ptr::enter_world;
     use acacia_script_cs::types::FfiEntity;
@@ -36,20 +36,18 @@ fn reparent_2d_under_a_general_node_keeps_the_world_pose() {
     let holder = acacia_node::create_node(&mut world, NodeDimension::D2);
     world.add_component(
         holder,
-        Transform2D {
-            position: Vec2::new(100.0, 0.0),
-            rotation: 0.0,
-            scale: Vec2::splat(2.0),
-        },
+        Transform2D::identity()
+            .with_local_position(Vec2::new(100.0, 0.0))
+            .with_local_rotation(0.0)
+            .with_local_scale(Vec2::splat(2.0)),
     );
     let node = acacia_node::create_node(&mut world, NodeDimension::D2);
     world.add_component(
         node,
-        Transform2D {
-            position: Vec2::new(5.0, 10.0),
-            rotation: 0.25,
-            scale: Vec2::ONE,
-        },
+        Transform2D::identity()
+            .with_local_position(Vec2::new(5.0, 10.0))
+            .with_local_rotation(0.25)
+            .with_local_scale(Vec2::ONE),
     );
     world.set_parent(node, holder);
     world.propagate_transforms_2d();
@@ -70,10 +68,10 @@ fn reparent_2d_under_a_general_node_keeps_the_world_pose() {
     world.propagate_transforms_2d();
     let local = *world.get_component::<Transform2D>(node).unwrap();
     let after = *world.get_component::<WorldTransform2D>(node).unwrap();
-    for (what, pose) in [("local", (local.position, local.rotation, local.scale)), (
-        "world",
-        (after.position, after.rotation, after.scale),
-    )] {
+    for (what, pose) in [
+        ("local", (local.position, local.rotation, local.scale)),
+        ("world", (after.position, after.rotation, after.scale)),
+    ] {
         assert!(
             pose.0.abs_diff_eq(before.position, 1e-4)
                 && (pose.1 - before.rotation).abs() < 1e-5

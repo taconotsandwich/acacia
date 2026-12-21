@@ -1,5 +1,6 @@
 use acacia_ecs::{Resource, World};
-use acacia_zone::{ZoneOverrideRegistry, ZoneType, Zones};
+use acacia_zone::engine::Zones;
+use acacia_zone::{ZoneOverrideRegistry, ZoneType};
 
 #[derive(Clone)]
 pub(crate) struct MaterialZoneBindings {

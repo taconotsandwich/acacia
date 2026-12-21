@@ -7,7 +7,7 @@ use std::{
 };
 
 use acacia_app::App;
-use acacia_audio::{AudioClock, AudioCommand, AudioMixerSettings, AudioPlaybackState, AudioState};
+use acacia_audio::{AudioClock, AudioCommand, AudioMixerSettings, AudioPlaybackState, engine::AudioState};
 use acacia_core::Asset;
 use acacia_core::PackCompression;
 use acacia_loader::{AssetLoaderPlugin, AssetServer, BinaryCatalog, Catalog, LocalProvider};
@@ -294,7 +294,8 @@ impl PlayerHarness {
         let mixer = MixerEngine::new_from_config(&config);
         let clock = AudioClock(mixer.clock_handle());
         let (command_tx, commands) = crossbeam_channel::bounded(config.command_queue_capacity);
-        app.world.insert_resource(AudioState::new(command_tx, &config));
+        app.world
+            .insert_resource(AudioState::new(command_tx, &config).into_audio());
         app.world.insert_resource(clock);
         app.world.insert_resource(UIDocumentStore::new());
 

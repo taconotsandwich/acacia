@@ -29,6 +29,7 @@ Package: none. Zone: runtime.
 | `binary_io` | `checked_u16_len`, `checked_u32_len`, the `read_*` and `write_*` functions, `ByteWriter`, `ByteReader` |
 | `binary_value` | `encode`, `encode_table`, `decode`, `decode_table`, `ValueDecode`, `EntryResolver` |
 | `typed_payload` | `encode`, `decode`, `decode_prefix` |
+| `src/script.rs` | Explicit opt-in script API re-exports (`Table`, `Value`) |
 
 ## Key types
 
@@ -92,3 +93,4 @@ Package: none. Zone: runtime.
 - `binary_value::encode_table` and `binary_value::decode_table`.
 - `typed_payload::encode` and `typed_payload::decode`.
 - `to_value` and `from_value`.
+- `script`: opt-in script surface re-exporting `Table` and `Value`.

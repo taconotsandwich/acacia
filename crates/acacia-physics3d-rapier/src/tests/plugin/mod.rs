@@ -25,19 +25,11 @@ fn make_app() -> App {
 }
 
 fn make_transform(pos: Vec3) -> Transform3D {
-    Transform3D {
-        position: pos,
-        rotation: Quat::IDENTITY,
-        scale: Vec3::ONE,
-    }
+    Transform3D::identity().with_local_position(pos)
 }
 
 fn make_global_transform(pos: Vec3) -> WorldTransform3D {
-    WorldTransform3D {
-        position: pos,
-        rotation: Quat::IDENTITY,
-        scale: Vec3::ONE,
-    }
+    acacia_ecs::engine::world_transform_3d(pos, Quat::IDENTITY, Vec3::ONE)
 }
 
 /// An app that runs one fixed tick per update.
@@ -198,9 +190,9 @@ fn gravity_pulls_dynamic_body_down() {
 
     let transform = app.world.get::<Transform3D>(entity).unwrap();
     assert!(
-        transform.position.y < 10.0,
+        transform.local_position().y < 10.0,
         "Body should fall under gravity, y was {}",
-        transform.position.y
+        transform.local_position().y
     );
 }
 
@@ -242,19 +234,19 @@ fn writeback_under_transform_only_parent_keeps_global_world_space() {
     };
 
     assert!(
-        (cg.position - body_pos).length() < 1e-4,
+        (cg.position() - body_pos).length() < 1e-4,
         "global should stay at the rapier body pose. global={:?} body={:?}",
-        cg.position,
+        cg.position(),
         body_pos
     );
     assert!(
-        ((pg.position + cl.position) - cg.position).length() < 1e-4,
+        ((pg.position() + cl.local_position()) - cg.position()).length() < 1e-4,
         "local should be parent-relative. parent={:?} local={:?} global={:?}",
-        pg.position,
-        cl.position,
-        cg.position
+        pg.position(),
+        cl.local_position(),
+        cg.position()
     );
-    assert!(cg.position.y < 10.0, "child should have fallen");
+    assert!(cg.position().y < 10.0, "child should have fallen");
 }
 
 #[test]
@@ -275,9 +267,9 @@ fn static_body_does_not_move() {
 
     let transform = app.world.get::<Transform3D>(entity).unwrap();
     assert!(
-        (transform.position.y - 5.0).abs() < 1e-4,
+        (transform.local_position().y - 5.0).abs() < 1e-4,
         "Static body should not move, y was {}",
-        transform.position.y
+        transform.local_position().y
     );
 }
 
@@ -298,9 +290,9 @@ fn kinematic_body_not_affected_by_gravity() {
 
     let transform = app.world.get::<Transform3D>(entity).unwrap();
     assert!(
-        (transform.position.y - 5.0).abs() < 1e-4,
+        (transform.local_position().y - 5.0).abs() < 1e-4,
         "Kinematic body should not be pulled by gravity, y was {}",
-        transform.position.y
+        transform.local_position().y
     );
 }
 
@@ -377,9 +369,9 @@ fn force_via_buffer_moves_body() {
 
     let transform = app.world.get::<Transform3D>(entity).unwrap();
     assert!(
-        transform.position.x > 0.0,
+        transform.local_position().x > 0.0,
         "Body should move in +X due to force, x was {}",
-        transform.position.x
+        transform.local_position().x
     );
 }
 

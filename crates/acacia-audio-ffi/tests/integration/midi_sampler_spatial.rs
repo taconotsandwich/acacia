@@ -94,8 +94,7 @@ fn midi_sampler_spatial_creation_and_attachment_reject_invalid_placement() {
     })
     .expect("no world is bound");
     assert_eq!(
-        world
-            .resource::<AudioState>()
+        AudioState::of(&world.resource::<Audio>())
             .tracked_audio_sources
             .values()
             .next()

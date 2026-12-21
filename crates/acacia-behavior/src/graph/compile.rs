@@ -33,7 +33,7 @@ pub enum GraphError {
 }
 
 impl BehaviorGraph {
-    pub fn from_runtime_bytes(bytes: &[u8]) -> Result<Self, GraphError> {
+    pub(crate) fn from_runtime_bytes(bytes: &[u8]) -> Result<Self, GraphError> {
         compile(binary::read(bytes)?)
     }
 }

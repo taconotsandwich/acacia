@@ -103,13 +103,9 @@ fn gpu_light_from_directional() {
     let light = DirectionalLight3D::default()
         .with_color(Vec3::new(1.0, 0.9, 0.8))
         .with_intensity(2.0);
-    let transform = WorldTransform3D {
-        position: Vec3::ZERO,
-        rotation: Quat::IDENTITY,
-        scale: Vec3::ONE,
-    };
+    let transform = acacia_ecs::engine::world_transform_3d(Vec3::ZERO, Quat::IDENTITY, Vec3::ONE);
     // Forward is +Z rotated by identity = (0, 0, 1)
-    let direction = transform.rotation * Vec3::Z;
+    let direction = transform.rotation() * Vec3::Z;
     let gpu_light = GpuLight3D {
         position_range: [0.0, 0.0, 0.0, 0.0],
         direction_type: [direction.x, direction.y, direction.z, 0.0],
@@ -128,16 +124,12 @@ fn gpu_light_from_point() {
         .with_color(Vec3::ONE)
         .with_intensity(800.0)
         .with_range(20.0);
-    let transform = WorldTransform3D {
-        position: Vec3::new(5.0, 10.0, 15.0),
-        rotation: Quat::IDENTITY,
-        scale: Vec3::ONE,
-    };
+    let transform = acacia_ecs::engine::world_transform_3d(Vec3::new(5.0, 10.0, 15.0), Quat::IDENTITY, Vec3::ONE);
     let gpu_light = GpuLight3D {
         position_range: [
-            transform.position.x,
-            transform.position.y,
-            transform.position.z,
+            transform.position().x,
+            transform.position().y,
+            transform.position().z,
             light.range(),
         ],
         direction_type: [0.0, 0.0, 0.0, 1.0],
@@ -409,22 +401,14 @@ fn prepare_lights_uploads_rect_and_disc_shapes_after_punctual_lights() {
     world.add_component(rect, rect_light.clone());
     world.add_component(
         rect,
-        WorldTransform3D {
-            position: Vec3::new(1.0, 2.0, 3.0),
-            rotation: rect_rotation,
-            scale: Vec3::ONE,
-        },
+        acacia_ecs::engine::world_transform_3d(Vec3::new(1.0, 2.0, 3.0), rect_rotation, Vec3::ONE),
     );
     let disc_light = DiscLight::default().with_radius(0.25);
     let disc = world.spawn();
     world.add_component(disc, disc_light.clone());
     world.add_component(
         disc,
-        WorldTransform3D {
-            position: Vec3::new(-1.0, 0.0, 0.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
+        acacia_ecs::engine::world_transform_3d(Vec3::new(-1.0, 0.0, 0.0), Quat::IDENTITY, Vec3::ONE),
     );
     let point = world.spawn();
     world.add_component(point, PointLight3D::default());

@@ -44,7 +44,7 @@ pub fn nav_debug_draw_3d(
             push_agent_debug(
                 NavDebugPlane::Xz,
                 flags,
-                transform.position,
+                transform.position(),
                 &agent.state,
                 agent.radius,
                 preferred,
@@ -57,7 +57,7 @@ pub fn nav_debug_draw_3d(
         for (_, obstacle, transform) in obstacles.iter() {
             if obstacle.carve {
                 push_obstacle_carve(
-                    transform.position,
+                    transform.position(),
                     &obstacle.shape,
                     DEFAULT_OBSTACLE_AGENT_RADIUS,
                     &mut buffer.lines,

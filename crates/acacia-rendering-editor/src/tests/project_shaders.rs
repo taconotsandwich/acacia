@@ -425,8 +425,8 @@ fn verify_refreshed_bytes_before_prepare(world: &mut World) -> Result<(), Box<dy
         .0
         .get()
         .ok_or("tracked asset was not loaded before scene preparation")?;
-    if loaded.bytes != b"v2" {
-        return Err(format!("tracked asset kept stale bytes {:?} instead of v2", loaded.bytes).into());
+    if loaded.bytes() != b"v2" {
+        return Err(format!("tracked asset kept stale bytes {:?} instead of v2", loaded.bytes()).into());
     }
     world.resource_mut::<PrepareCounter>().0 += 1;
     Ok(())
@@ -452,7 +452,7 @@ fn sync_world_shaders_settles_multi_step_pending_import_refreshes_before_prepari
         server.process_dependencies();
         std::thread::yield_now();
     }
-    assert_eq!(root_handle.get().unwrap().bytes, b"v1");
+    assert_eq!(root_handle.get().unwrap().bytes(), b"v1");
 
     let mut world = World::new();
     world.insert_resource(ShaderVariantCache::new(acacia_editor_shaders::editor_shader_library()));
@@ -498,7 +498,7 @@ fn sync_world_shaders_settles_multi_step_pending_import_refreshes_before_prepari
     sync_world_shaders(&mut world, &store, &target).unwrap();
     assert_eq!(world.resource::<PrepareCounter>().0, 1);
     assert!(!world.resource::<AssetServer>().has_pending_import_refreshes());
-    assert_eq!(root_handle.get().unwrap().bytes, b"v2");
+    assert_eq!(root_handle.get().unwrap().bytes(), b"v2");
 }
 
 #[cfg(feature = "host")]

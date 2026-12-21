@@ -4,12 +4,12 @@ use acacia_gpu::api;
 
 fn check_scene_sky_teardown(gpu: &GpuDevice) {
     let mut invalid = rgba_face(1, 1);
-    invalid.mips.push(acacia_image::ImageMip {
+    acacia_image::engine::texture_mips_mut(&mut invalid).push(acacia_image::ImageMip {
         width: 1,
         height: 1,
         data: vec![0; 4],
     });
-    assert!(invalid.is_data_complete());
+    assert!(acacia_image::engine::texture_is_data_complete(&invalid));
     assert!(build_cubemap_texture(gpu, &mut TextureStore::new(), &[&invalid; 6]).is_none());
 
     for authored in [Some(AuthoredSkyCubemap(None)), None] {

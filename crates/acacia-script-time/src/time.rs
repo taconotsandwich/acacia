@@ -1,17 +1,16 @@
-//! The script-facing clock and the single host-side driver that fills it.
+//! The unified script clock driver and managed-callback timing snapshots.
 //!
-//! [`TimeResource`] is what every scripting host hands its scripts: the managed
-//! C# host reads it through the time FFI, and a native Rust script reads it as
-//! `cx.resource::<TimeResource>()` (which is also what backs `cx.delta_time()`).
-//! It is a mirror of the engine clock, not a second clock - [`install_script_time`]
-//! is the one place that inserts it and the one system that ticks it, so a game
-//! gets a live script clock whichever host (or both) is wired.
+//! Both managed C# scripts and native Rust scripts read the single authoritative
+//! [`acacia_app::Time`] resource. [`install_script_time`] is the one place that
+//! ensures `Time` exists and drives its fixed-step counters from
+//! `FixedTimestep`, so a game gets a live clock whichever host (or both) is
+//! wired.
 
-use acacia_ecs::resource::Resource;
+use acacia_app::Time;
 
-/// Engine time state accessible via FFI.
-#[derive(Clone, Copy)]
-pub struct TimeResource {
+/// Per-dispatch timing snapshot passed across managed script callbacks.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TimeSnapshot {
     pub elapsed: f64,
     pub delta_time: f32,
     pub unscaled_elapsed: f64,
@@ -22,7 +21,7 @@ pub struct TimeResource {
     pub fixed_elapsed: f64,
 }
 
-impl Default for TimeResource {
+impl Default for TimeSnapshot {
     fn default() -> Self {
         Self {
             elapsed: 0.0,
@@ -37,7 +36,33 @@ impl Default for TimeResource {
     }
 }
 
-impl Resource for TimeResource {}
+impl TimeSnapshot {
+    pub fn from_time(time: &Time) -> Self {
+        Self {
+            elapsed: time.total_secs(),
+            delta_time: time.delta_secs(),
+            unscaled_elapsed: time.unscaled_total_secs(),
+            unscaled_delta_time: time.unscaled_delta_secs(),
+            fixed_delta_time: time.fixed_delta_time(),
+            frame_count: time.frame_count(),
+            fixed_tick_count: time.fixed_tick_count(),
+            fixed_elapsed: time.fixed_elapsed_time(),
+        }
+    }
+
+    pub fn to_time(self) -> Time {
+        let mut state = acacia_app::engine::TimeState::new();
+        state.set_total_secs(self.elapsed);
+        state.set_delta_secs(self.delta_time);
+        state.set_unscaled_total_secs(self.unscaled_elapsed);
+        state.set_unscaled_delta_secs(self.unscaled_delta_time);
+        state.set_fixed_delta_secs(self.fixed_delta_time);
+        state.set_frame_count(self.frame_count);
+        state.set_fixed_tick_count(self.fixed_tick_count);
+        state.set_fixed_elapsed_secs(self.fixed_elapsed);
+        state.into_time()
+    }
+}
 
 #[cfg(feature = "managed")]
 mod snapshot;
@@ -50,10 +75,12 @@ pub const SCRIPT_FIXED_TIME_SET: &str = "acacia_script_fixed_time";
 
 #[cfg(feature = "host-time")]
 mod driver {
+    use acacia_app::Time;
     use acacia_app::app::App;
+    use acacia_app::engine::TimeState;
     use acacia_ecs::{FixedTimestep, Phase, ScheduleNodeKey, World};
 
-    use super::{SCRIPT_FIXED_TIME_SET, SCRIPT_TIME_SET, TimeResource};
+    use super::{SCRIPT_FIXED_TIME_SET, SCRIPT_TIME_SET};
     use crate::schedule_sets::{NATIVE_SCRIPTS_DECLARED_FIXED_SET, NATIVE_SCRIPTS_FIXED_UPDATE_SET};
 
     /// The [`ScheduleNodeKey`] namespace for the script clock. Disjoint from the
@@ -74,23 +101,21 @@ mod driver {
         ScheduleNodeKey::new(SCRIPT_TIME_NAMESPACE, 1)
     }
 
-    /// Install the script clock: the [`TimeResource`] every host hands its
-    /// scripts, plus the one `EarlyUpdate` system that mirrors the engine clock
-    /// into it.
+    /// Install the script clock systems over the single [`Time`] resource.
     ///
     /// Safe to call from every scripting host, in any order and any number of
-    /// times: an existing `TimeResource` is left alone (so an authored
-    /// `TimeResource.scale` survives re-wiring) and the driver node is upserted
-    /// under [`script_time_key`].
+    /// times: an existing `Time` resource is left alone (so clock scales survive
+    /// re-wiring) and the driver nodes are upserted under [`script_time_key`]
+    /// and [`script_fixed_time_key`].
     pub fn install_script_time(app: &mut App) {
-        if app.world.get_resource::<TimeResource>().is_none() {
-            app.add_resource(TimeResource::default());
+        if app.world.get_resource::<Time>().is_none() {
+            app.add_resource(Time::default());
         }
         app.schedule.upsert_exclusive_system(
             Phase::EarlyUpdate,
             script_time_key(),
             SCRIPT_TIME_SET,
-            mirror_engine_time,
+            sync_fixed_delta_time,
         );
         app.schedule.upsert_exclusive_system(
             Phase::FixedUpdate,
@@ -110,46 +135,22 @@ mod driver {
             .map(|fixed| (fixed.fixed_delta_secs, fixed.tick_count));
         let delta = fixed
             .map(|(delta, _)| delta)
-            .unwrap_or_else(|| world.resource::<TimeResource>().fixed_delta_time);
-        assert!(
-            delta.is_finite() && delta > 0.0,
-            "fixed timestep must be finite and positive"
-        );
-        let time = world.resource_mut::<TimeResource>();
-        time.fixed_delta_time = delta;
-        time.fixed_tick_count = fixed.map(|(_, tick)| tick).unwrap_or_else(|| {
-            time.fixed_tick_count
-                .checked_add(1)
-                .expect("fixed simulation tick exhausted")
-        });
-        time.fixed_elapsed += f64::from(delta);
+            .unwrap_or_else(|| world.resource::<Time>().fixed_delta_time());
+        let time = world.resource_mut::<Time>();
+        TimeState::of_mut(time).advance_fixed_tick(delta, fixed.map(|(_, tick)| tick));
     }
 
-    /// Mirror engine `Time` and `FixedTimestep` into [`TimeResource`] every frame.
-    ///
-    /// Scaled and unscaled fields come straight from `acacia_app::Time`'s
-    /// clock table (`"game"` and `"real"` clocks).
-    fn mirror_engine_time(world: &mut World) {
-        let Some(app_time) = world.get_resource::<acacia_app::Time>() else {
-            return;
-        };
-        let delta_time = app_time.delta_secs();
-        let elapsed = app_time.total_secs();
-        let unscaled_delta_time = app_time.unscaled_delta_secs();
-        let unscaled_elapsed = app_time.unscaled_total_secs();
-        let frame_count = app_time.frame_count();
-        drop(app_time);
-        let fixed_delta_time = world
+    /// Sync `FixedTimestep`'s fixed interval into [`Time`] every frame.
+    fn sync_fixed_delta_time(world: &mut World) {
+        let Some(fixed_delta_time) = world
             .get_resource::<FixedTimestep>()
             .map(|fixed| fixed.fixed_delta_secs)
-            .unwrap_or_else(|| world.resource::<TimeResource>().fixed_delta_time);
-        let time = world.resource_mut::<TimeResource>();
-        time.delta_time = delta_time;
-        time.elapsed = elapsed;
-        time.unscaled_delta_time = unscaled_delta_time;
-        time.unscaled_elapsed = unscaled_elapsed;
-        time.frame_count = frame_count;
-        time.fixed_delta_time = fixed_delta_time;
+        else {
+            return;
+        };
+        if let Some(time) = world.get_resource_mut::<Time>() {
+            TimeState::of_mut(time).set_fixed_delta_secs(fixed_delta_time);
+        }
     }
 }
 

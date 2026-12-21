@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use acacia_audio::{AudioClock, AudioMixerSettings, AudioState};
+use acacia_audio::{AudioClock, AudioMixerSettings, engine::AudioState};
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_core::AssetId;
 use acacia_loader::Handle;

@@ -461,8 +461,8 @@ fn spawn_terrain_with_loaded_data(world: &mut World) -> Entity {
         tile_path_prefix: String::new(),
     };
     let handle = Handle::<TerrainData>::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(data);
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, data);
     let entity = world.spawn();
     world.add_component(
         entity,
@@ -497,9 +497,9 @@ fn stale_rebuild_latch_is_cleared_when_tile_data_unresolvable() {
     // eviction race: the tile data was loaded, then dropped
     // between systems). `set_missing` clears the inner data.
     let handle = Handle::<TerrainTileData>::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(build_tile(4, HeightmapFormat::R16Unorm));
-    handle.set_missing();
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, build_tile(4, HeightmapFormat::R16Unorm));
+    acacia_loader::engine::handle_set_missing(&handle);
     assert!(handle.get().is_none(), "fixture invariant: handle.get() must be None",);
 
     // The tile carries the marker (a prior tick installed the
@@ -544,9 +544,9 @@ fn cleared_stale_latch_stays_cleared_across_subsequent_ticks() {
     let tile_entity = world.spawn();
 
     let handle = Handle::<TerrainTileData>::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(build_tile(4, HeightmapFormat::R16Unorm));
-    handle.set_missing();
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, build_tile(4, HeightmapFormat::R16Unorm));
+    acacia_loader::engine::handle_set_missing(&handle);
 
     world.add_component(
         tile_entity,

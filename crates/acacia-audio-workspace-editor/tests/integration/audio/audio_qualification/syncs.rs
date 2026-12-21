@@ -123,8 +123,11 @@ pub(super) fn music(flow: &mut Flow) {
 fn heard_from_the_yard(flow: &Flow, wall: Option<&AudioSurfaceMaterial>) -> f32 {
     let (mut stage, _) = flow.stage();
     let sound = Handle::new(AssetId::new());
-    assert!(sound.set_loading());
-    assert!(sound.set_loaded((*clip(&stage, "tone")).clone()));
+    assert!(acacia_loader::engine::handle_set_loading(&sound));
+    assert!(acacia_loader::engine::handle_set_loaded(
+        &sound,
+        (*clip(&stage, "tone")).clone()
+    ));
     let settings = AudioSourceSettings {
         sound: Some(sound),
         bus: bus(&stage, "Music"),
@@ -136,10 +139,7 @@ fn heard_from_the_yard(flow: &Flow, wall: Option<&AudioSurfaceMaterial>) -> f32 
         ..Default::default()
     };
     if let Some(wall) = wall {
-        stage
-            .app
-            .world
-            .resource::<AudioState>()
+        AudioState::of(&stage.app.world.resource::<Audio>())
             .banks()
             .insert(
                 stage.bank,
@@ -153,10 +153,7 @@ fn heard_from_the_yard(flow: &Flow, wall: Option<&AudioSurfaceMaterial>) -> f32 
     world.register_component::<WorldTransform3D>("WorldTransform3D");
     let mut place = |at: [f32; 3]| {
         let entity = world.spawn();
-        let transform = WorldTransform3D {
-            position: at.into(),
-            ..Default::default()
-        };
+        let transform = acacia_ecs::engine::world_transform_3d(at.into(), glam::Quat::IDENTITY, glam::Vec3::ONE);
         world.add_component(entity, transform);
         entity
     };
@@ -184,7 +181,7 @@ fn heard_from_the_yard(flow: &Flow, wall: Option<&AudioSurfaceMaterial>) -> f32 
     stage.app.update();
     let mut heard = Vec::with_capacity(MEASURED * 2);
     for _ in 0..MEASURED / BLOCK {
-        let state = stage.app.world.resource_mut::<AudioState>();
+        let state = AudioState::of_mut(stage.app.world.resource_mut::<Audio>());
         heard.extend(state.render(BLOCK).unwrap());
         stage.app.update();
     }

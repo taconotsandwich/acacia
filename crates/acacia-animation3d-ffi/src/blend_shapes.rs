@@ -101,7 +101,7 @@ fn morph_unready_status(world: &World, entity: acacia_core::Entity) -> StatusCod
         AssetState::Failed => {
             let detail = world
                 .get_component::<MorphTargetRef>(entity)
-                .and_then(|morph_ref| morph_ref.morphs.error())
+                .and_then(|morph_ref| acacia_loader::engine::handle_error(&morph_ref.morphs))
                 .map(|error| error.to_string());
             match detail {
                 Some(detail) => set_last_error(&format!("blend shape target asset failed to load: {detail}")),

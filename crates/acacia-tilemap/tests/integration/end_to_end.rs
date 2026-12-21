@@ -20,30 +20,33 @@ use glam::{IVec2, UVec2, Vec2};
 
 fn loaded_tileset_handle(atlas_id: AssetId, tile_size: UVec2) -> (Handle<Tileset2D>, AssetId) {
     let atlas_handle = Handle::<TextureAtlas>::new(atlas_id);
-    atlas_handle.set_loading();
-    atlas_handle.set_loaded(acacia_render2d::engine::texture_atlas_from_data(
-        acacia_render2d::engine::TextureAtlasData {
+    acacia_loader::engine::handle_set_loading(&atlas_handle);
+    acacia_loader::engine::handle_set_loaded(
+        &atlas_handle,
+        acacia_render2d::engine::texture_atlas_from_data(acacia_render2d::engine::TextureAtlasData {
             width: 64,
             height: 64,
             ..Default::default()
-        },
-    ));
+        }),
+    );
 
     let tileset_id = AssetId::new();
     let tileset_handle = Handle::<Tileset2D>::new(tileset_id);
-    tileset_handle.set_loading();
-    tileset_handle.set_loaded(acacia_tilemap::engine::tilemap2d::new_tileset_2d(
-        atlas_handle,
-        tile_size,
-        Vec::new(),
-    ));
+    acacia_loader::engine::handle_set_loading(&tileset_handle);
+    acacia_loader::engine::handle_set_loaded(
+        &tileset_handle,
+        acacia_tilemap::engine::tilemap2d::new_tileset_2d(atlas_handle, tile_size, Vec::new()),
+    );
     (tileset_handle, tileset_id)
 }
 
 fn loaded_tile_data_handle(tiles: Vec<TileCell2D>) -> Handle<TileData2D> {
     let handle = Handle::<TileData2D>::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(TileData2D::new(RectInt::new(IVec2::ZERO, IVec2::splat(2)), tiles).unwrap());
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(
+        &handle,
+        TileData2D::new(RectInt::new(IVec2::ZERO, IVec2::splat(2)), tiles).unwrap(),
+    );
     handle
 }
 
@@ -146,17 +149,11 @@ fn prepared_frame_excludes_tilemaps_whose_viewport_does_not_intersect() {
     app.world.add_component(entity, tilemap);
     app.world.add_component(
         entity,
-        Transform2D {
-            position: Vec2::new(100.0, 100.0),
-            ..Default::default()
-        },
+        Transform2D::identity().with_local_position(Vec2::new(100.0, 100.0)),
     );
     app.world.add_component(
         entity,
-        WorldTransform2D {
-            position: Vec2::new(100.0, 100.0),
-            ..Default::default()
-        },
+        acacia_ecs::engine::world_transform_2d(Vec2::new(100.0, 100.0), 0.0, glam::Vec2::ONE),
     );
 
     app.run_once();

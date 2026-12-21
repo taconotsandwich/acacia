@@ -26,11 +26,7 @@ fn spawn_decal_at(world: &mut World, position: Vec3, priority: i32, channels: De
     let entity = world.spawn();
     world.add_component(
         entity,
-        WorldTransform3D {
-            position,
-            rotation: Quat::IDENTITY,
-            scale: Vec3::splat(1.0),
-        },
+        acacia_ecs::engine::world_transform_3d(position, Quat::IDENTITY, Vec3::splat(1.0)),
     );
     world.add_component(
         entity,

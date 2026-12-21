@@ -86,7 +86,8 @@ old_level = 9
 
     let entity = app.world.lookup_by_id(instance).unwrap();
     let seams = ScriptSeams::default();
-    let cx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&app.world), &seams);
+    let cx =
+        acacia_script_host::engine::new_script_ctx(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&app.world), &seams);
     let observed = {
         let probe = cx.get::<RenamedPrefabProbe>().unwrap();
         (probe.level, probe.title.clone())

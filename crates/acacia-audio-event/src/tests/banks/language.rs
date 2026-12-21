@@ -90,8 +90,8 @@ fn a_loaded_document_goes_into_a_bank_through_its_handle() {
     let banks = AudioBanks::default();
     let bank = banks.create("documents").unwrap();
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(variants());
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, variants());
     let asset = AudioBankAsset::try_from(&handle).unwrap();
     assert_eq!(asset.kind(), AudioBankAssetKind::LanguageVariants);
     banks.insert(bank, "line", asset).unwrap();
@@ -107,11 +107,14 @@ fn a_loaded_document_goes_into_a_bank_through_its_handle() {
     );
 
     let invalid = Handle::new(AssetId::new());
-    invalid.set_loading();
-    invalid.set_loaded(AudioLanguageVariants {
-        reference: String::new(),
-        variants: Vec::new(),
-    });
+    acacia_loader::engine::handle_set_loading(&invalid);
+    acacia_loader::engine::handle_set_loaded(
+        &invalid,
+        AudioLanguageVariants {
+            reference: String::new(),
+            variants: Vec::new(),
+        },
+    );
     assert!(AudioBankAsset::try_from(&invalid).is_err());
 }
 

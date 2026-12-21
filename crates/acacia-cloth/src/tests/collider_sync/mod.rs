@@ -10,10 +10,9 @@ fn cloth_world() -> World {
 }
 
 fn at(position: Vec3) -> WorldTransform3D {
-    WorldTransform3D {
-        position,
-        ..WorldTransform3D::identity()
-    }
+    acacia_ecs::Transform3D::identity()
+        .with_local_position(position)
+        .to_world()
 }
 
 fn sphere_of(entity: Entity, center: Vec3, radius: f32) -> ClothSphereCollider {
@@ -157,11 +156,11 @@ fn a_local_shape_composes_with_the_entity_transform() {
     let body = world.spawn();
     world.add_component(
         body,
-        WorldTransform3D {
-            position: Vec3::new(5.0, 0.0, 0.0),
-            rotation: Quat::from_rotation_y(FRAC_PI_2),
-            scale: Vec3::ONE,
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(Vec3::new(5.0, 0.0, 0.0))
+            .with_local_rotation(Quat::from_rotation_y(FRAC_PI_2))
+            .with_local_scale(Vec3::ONE)
+            .to_world(),
     );
     let cloth = spawn_cloth(
         &mut world,
@@ -188,11 +187,11 @@ fn a_uniform_scale_carries_the_radius() {
     let body = world.spawn();
     world.add_component(
         body,
-        WorldTransform3D {
-            position: Vec3::ZERO,
-            rotation: Quat::IDENTITY,
-            scale: Vec3::splat(2.0),
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(Vec3::ZERO)
+            .with_local_rotation(Quat::IDENTITY)
+            .with_local_scale(Vec3::splat(2.0))
+            .to_world(),
     );
     let cloth = spawn_cloth(
         &mut world,

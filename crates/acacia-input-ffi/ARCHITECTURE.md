@@ -7,9 +7,9 @@ Package: `acacia-input`. Zone: runtime.
 
 ## Responsibilities
 
-- Exports reads and writes of `InputResource` and registers the input
-  schedule hooks, system hooks and input asset loader with the scripting
-  host. Holds no input logic of its own.
+- Exports reads and writes of `Input` (`acacia_input::engine::InputState`)
+  and registers the input schedule hooks, system hooks and input asset
+  loader with the scripting host. Holds no input logic of its own.
 
 ## Layout
 

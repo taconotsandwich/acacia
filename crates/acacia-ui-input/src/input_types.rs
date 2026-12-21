@@ -1,6 +1,6 @@
 //! Internal per-frame routed pointer and keyboard step structures constructed
 //! directly from [`WindowFramesFeed`](acacia_input_core::window_feed::WindowFramesFeed)
-//! and [`InputResource`](acacia_input::InputResource).
+//! and [`Input`](acacia_input::Input).
 
 use acacia_input::ui_bridge::InputDeviceKind;
 use acacia_ui_api::action::UIEventPhase;

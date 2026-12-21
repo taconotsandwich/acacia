@@ -20,17 +20,20 @@ mod trigger;
 /// frame a jump lands on.
 fn ramp(h: &mut Harness, path: &str, frames: usize) {
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(AudioClip::buffered(
-        (0..frames)
-            .map(|frame| frame as f32 / frames as f32)
-            .collect::<Vec<_>>()
-            .into(),
-        48_000,
-        1,
-        frames as u64,
-        frames as f64 / 48_000.0,
-    ));
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(
+        &handle,
+        AudioClip::buffered(
+            (0..frames)
+                .map(|frame| frame as f32 / frames as f32)
+                .collect::<Vec<_>>()
+                .into(),
+            48_000,
+            1,
+            frames as u64,
+            frames as f64 / 48_000.0,
+        ),
+    );
     h.clips.insert(path.into(), handle);
 }
 
@@ -47,8 +50,8 @@ fn advance(h: &mut Harness, frames: usize, block: usize) {
 
 fn define(h: &mut Harness, path: &str, data: AudioEvent) {
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(data);
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, data);
     h.definitions.insert(path.into(), handle);
 }
 

@@ -7,7 +7,7 @@ use acacia_ecs::WorldTransform2D;
 use acacia_ecs::WorldTransform3D;
 use acacia_ecs::{Active, Phase, Query, Res, ResMut};
 
-use acacia_audio_device::AudioState;
+use acacia_audio_device::{Audio, AudioState};
 #[cfg(feature = "dimension-2d")]
 use acacia_audio_spatial::AudioListener2D;
 #[cfg(feature = "dimension-3d")]
@@ -75,9 +75,10 @@ fn sync(
     >,
     mut cache: ResMut<'_, ListenerSync>,
     time: Option<Res<'_, Time>>,
-    state: Option<Res<'_, AudioState>>,
+    audio: Option<Res<'_, Audio>>,
 ) {
-    let Some(state) = state else { return };
+    let Some(audio) = audio else { return };
+    let state = AudioState::of(&audio);
     let mut candidates = [None; MAX_LISTENERS];
     #[cfg(feature = "dimension-3d")]
     for (entity, listener, transform) in listeners_3d.iter() {
@@ -88,9 +89,9 @@ fn sync(
                 owner: Owner { dimension: 0, entity },
                 listener: AudioListener {
                     state: ListenerState {
-                        position: transform.position,
-                        forward: transform.rotation * glam::Vec3::Z,
-                        up: transform.rotation * glam::Vec3::Y,
+                        position: transform.position(),
+                        forward: transform.rotation() * glam::Vec3::Z,
+                        up: transform.rotation() * glam::Vec3::Y,
                         velocity: glam::Vec3::ZERO,
                     },
                     volume: listener.volume,
@@ -113,7 +114,7 @@ fn sync(
                 owner: Owner { dimension: 1, entity },
                 listener: AudioListener {
                     state: ListenerState {
-                        position: transform.position.extend(0.0),
+                        position: transform.position().extend(0.0),
                         forward: glam::Vec3::NEG_Z,
                         up: glam::Vec3::Y,
                         velocity: glam::Vec3::ZERO,
@@ -129,7 +130,7 @@ fn sync(
             },
         );
     }
-    cache.update(&state, candidates, time.map_or(0.0, |time| time.delta_secs()));
+    cache.update(state, candidates, time.map_or(0.0, |time| time.delta_secs()));
 }
 
 impl ListenerSync {

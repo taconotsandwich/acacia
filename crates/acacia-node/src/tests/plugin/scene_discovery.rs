@@ -185,9 +185,10 @@ fn republished_references(
     if ids.contains(&metadata.child) && !metadata.published.swap(true, Ordering::SeqCst) {
         // Publish a new loaded value after this pass took its snapshot, as an
         // asset reload completing during collection can do.
-        assert!(metadata.handle.reload_with(ReferenceMetadata(Some(
-            "project://assets/republished-missing.scene-data".into()
-        ))));
+        assert!(acacia_loader::engine::handle_reload_with(
+            &metadata.handle,
+            ReferenceMetadata(Some("project://assets/republished-missing.scene-data".into()))
+        ));
         assert_eq!(metadata.handle.state(), AssetState::Loaded);
     }
     references
@@ -259,7 +260,7 @@ fn asset_state_change_recollects_while_another_asset_remains_loading() {
         .resource::<AssetServer>()
         .get_handle::<SceneData>(root)
         .expect("root handle must exist");
-    handle.add_waker(core::task::Waker::from(Arc::new(ChannelWake(tx))));
+    acacia_loader::engine::handle_add_waker(&handle, core::task::Waker::from(Arc::new(ChannelWake(tx))));
     root_gate.release();
     rx.recv().unwrap();
     assert_eq!(handle.state(), AssetState::Loaded);

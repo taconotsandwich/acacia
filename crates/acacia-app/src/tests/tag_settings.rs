@@ -5,11 +5,10 @@ use acacia_ecs::{TagRegistry, World};
 #[test]
 fn tag_settings_reject_unknown_live_memberships_atomically() {
     let mut world = World::new();
-    TagSettings {
-        tags: vec!["Actor.Enemy".into()],
-    }
-    .prepare_apply(&world)
-    .unwrap()(&mut world);
+    TagSettings::default()
+        .with_tags(vec!["Actor.Enemy".into()])
+        .prepare_apply(&world)
+        .unwrap()(&mut world);
     let entity = world.spawn();
     world.set_tags(entity, ["Actor.Enemy"]).unwrap();
     assert!(TagSettings::default().prepare_apply(&world).is_err());

@@ -10,9 +10,10 @@ use acacia_editor::project::open_project_into_state;
 use acacia_editor::session::EditorSession;
 use acacia_editor::state::{EditorState, Node, NodeDimension};
 use acacia_node::TransformData2D;
+use acacia_zone::engine::Zones;
 use acacia_zone::{
     Zone2D, Zone3D, ZoneLayerMask, ZoneOverrideRegistry, ZoneProfile, ZoneResolveMode, ZoneShape2D, ZoneShape3D,
-    ZoneType, Zones,
+    ZoneType,
 };
 use acacia_zone_editor::debugger::report::{
     ZONE_INSPECTION_DOMAIN, ZoneAnchorReport, ZoneDebugDimension, ZoneDebugQueryRequest, ZoneDebugSourceKind,
@@ -86,22 +87,16 @@ fn runtime_zone_debug_report_matches_exact_zone_query_and_layer_filtering() {
             SettingOverride::set(SettingValue::Vec3(Vec3::new(0.4, 0.5, 0.6))),
         )
         .unwrap();
-    let global_handle = ZoneProfile::new()
-        .with(&binding, global_block)
-        .unwrap()
-        .publish(&world, global_id)
-        .unwrap();
+    let global_profile = ZoneProfile::new().with(&binding, global_block).unwrap();
+    let global_handle = acacia_zone::engine::publish_zone_profile(&global_profile, &world, global_id).unwrap();
 
     let local_id: AssetId = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb".parse().unwrap();
     let mut local_block = SettingBlock::try_from(&binding).unwrap();
     local_block
         .set("density", SettingOverride::set(SettingValue::F32(0.9)))
         .unwrap();
-    let local_handle = ZoneProfile::new()
-        .with(&binding, local_block)
-        .unwrap()
-        .publish(&world, local_id)
-        .unwrap();
+    let local_profile = ZoneProfile::new().with(&binding, local_block).unwrap();
+    let local_handle = acacia_zone::engine::publish_zone_profile(&local_profile, &world, local_id).unwrap();
 
     // Global 3D zone (priority 0, layers all).
     let global_ent = world.spawn();
@@ -123,11 +118,11 @@ fn runtime_zone_debug_report_matches_exact_zone_query_and_layer_filtering() {
     world.add_component(local_ent, Name("LocalMist".to_string()));
     world.add_component(
         local_ent,
-        WorldTransform3D {
-            position: Vec3::ZERO,
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(Vec3::ZERO)
+            .with_local_rotation(Quat::IDENTITY)
+            .with_local_scale(Vec3::ONE)
+            .to_world(),
     );
     world.add_component(
         local_ent,
@@ -395,11 +390,11 @@ fn discover_world_anchors_and_session_fallback_rect_handle_three_element_size() 
     world.add_component(cam, Name("MainCam".to_string()));
     world.add_component(
         cam,
-        WorldTransform3D {
-            position: Vec3::new(1.0, 2.0, 3.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(Vec3::new(1.0, 2.0, 3.0))
+            .with_local_rotation(Quat::IDENTITY)
+            .with_local_scale(Vec3::ONE)
+            .to_world(),
     );
     world.add_component(cam, AnchorComp { zone_layers: 0x5 });
 

@@ -30,8 +30,7 @@ pub fn loaded_node_asset(handle: u64) -> Result<(AssetId, NodeFile), StatusCode>
         AssetState::Failed => {
             return Err(failure(
                 StatusCode::InvalidHandle,
-                &typed
-                    .error()
+                &acacia_loader::engine::handle_error(&typed)
                     .map(|e| e.to_string())
                     .unwrap_or_else(|| "node asset load failed".into()),
             ));
@@ -97,7 +96,7 @@ pub fn enqueue_node_file(
     let command = WorldCommand::new(reservations.entities.clone(), move |world| {
         apply_spawn(world, asset_id, &file, options, dimension, &targets)
     })
-    .with_node_dimension(root, dimension.as_u8());
+    .with_node_dimension(root, acacia_node::engine::node_dimension_as_u8(dimension));
     script_commands::push_command(CoreCommand::World(command));
     reservations.queued = true;
     Ok(root)

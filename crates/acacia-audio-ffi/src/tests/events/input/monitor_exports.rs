@@ -22,7 +22,7 @@ use crate::device::{
     voice::acacia_audio_voice_stop,
 };
 use acacia_audio_core::{AudioVoiceId, BusId};
-use acacia_audio_device::AudioState;
+use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::{event::concurrency::ConcurrencyRule, event::concurrency::ConcurrencySettings};
@@ -41,7 +41,7 @@ fn monitor_voice(session: u64) -> Option<u32> {
 fn monitored_world() -> (World, CaptureWriter, Receiver<AudioCommand>, u64) {
     let (mut world, writer, session) = capturing_world(1);
     let (sender, commands) = crossbeam_channel::bounded(8);
-    world.insert_resource(AudioState::new(sender, &AudioMixerSettings::default()));
+    world.insert_resource(AudioState::new(sender, &AudioMixerSettings::default()).into_audio());
     (world, writer, commands, session)
 }
 
@@ -182,8 +182,7 @@ fn open_pcm(concurrency: &FfiAudioConcurrencyOptions, stream: &mut u64, voice: &
 fn monitor_and_pcm_exports_share_groups_owners_and_protection() {
     let (mut world, _writer, commands, session) = monitored_world();
     world.insert_resource(ManagedSubscriptions::default());
-    world
-        .resource_mut::<AudioState>()
+    AudioState::of_mut(world.resource_mut::<Audio>())
         .configure_concurrency(
             "input",
             ConcurrencySettings {

@@ -108,9 +108,12 @@ fn curve_playback_uses_native_values_and_distinguishes_yoyo_from_rewind() {
             },
         )
         .unwrap();
-        let handle = clip.play(&mut world).unwrap();
+        let handle = acacia_tween::engine::clip_play(&clip, &mut world).unwrap();
         runtime::advance(&mut world, 1.25, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
-        assert_eq!(world.get_component::<Transform3D>(entity).unwrap().position.x, expected);
-        handle.kill(&mut world).unwrap();
+        assert_eq!(
+            world.get_component::<Transform3D>(entity).unwrap().local_position().x,
+            expected
+        );
+        acacia_tween::engine::handle_kill(&handle, &mut world).unwrap();
     }
 }

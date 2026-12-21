@@ -1,10 +1,10 @@
-use super::InputResource;
+use super::InputState;
 use acacia_events::{EngineEventQueue, EventDraft, EventId, EventPhase, ValueShape};
 
 #[cfg(feature = "action-maps")]
 use crate::{ActionPhase, InputValue};
 
-impl InputResource {
+impl InputState {
     /// Publishes newly collected device, scheme, and action events into the unified [`EngineEventQueue`].
     pub fn publish_pending_engine_events(&mut self, queue: &mut EngineEventQueue) {
         if self.published_device_frame != Some(self.frame) {

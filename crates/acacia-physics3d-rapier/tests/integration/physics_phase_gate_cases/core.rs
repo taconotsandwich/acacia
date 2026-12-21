@@ -16,7 +16,7 @@ fn gravity_trace_300_ticks() {
         app.update();
         if tick % 50 == 0 {
             let t = app.world.get::<Transform3D>(entity).unwrap();
-            samples.push(t.position.y);
+            samples.push(t.local_position().y);
         }
     }
 
@@ -50,9 +50,9 @@ fn gravity_trace_300_ticks() {
 
     let t2 = app2.world.get::<Transform3D>(e2).unwrap();
     assert!(
-        (t2.position.y - final_y).abs() < 1e-3,
+        (t2.local_position().y - final_y).abs() < 1e-3,
         "simulation must be deterministic: run1={final_y}, run2={}",
-        t2.position.y
+        t2.local_position().y
     );
 }
 
@@ -176,21 +176,21 @@ fn static_body_acts_as_floor() {
 
     let floor_t = app.world.get::<Transform3D>(floor).unwrap();
     assert!(
-        (floor_t.position.y - 0.0).abs() < 1e-3,
+        (floor_t.local_position().y - 0.0).abs() < 1e-3,
         "static floor must not move, y={}",
-        floor_t.position.y
+        floor_t.local_position().y
     );
 
     let ball_t = app.world.get::<Transform3D>(ball).unwrap();
     assert!(
-        ball_t.position.y >= 0.0,
+        ball_t.local_position().y >= 0.0,
         "ball should rest above floor, y={}",
-        ball_t.position.y
+        ball_t.local_position().y
     );
     assert!(
-        ball_t.position.y < 4.0,
+        ball_t.local_position().y < 4.0,
         "ball should have fallen from y=5 and settled, y={}",
-        ball_t.position.y
+        ball_t.local_position().y
     );
 }
 
@@ -241,19 +241,19 @@ fn multi_body_stability_1000_ticks() {
     for e in &dynamic_entities {
         let t = app.world.get::<Transform3D>(*e).unwrap();
         assert!(
-            t.position.y < 10.0,
+            t.local_position().y < 10.0,
             "dynamic body should have moved from y=10, got y={}",
-            t.position.y
+            t.local_position().y
         );
     }
 
     for (e, original_pos) in &static_entities {
         let t = app.world.get::<Transform3D>(*e).unwrap();
         assert!(
-            (t.position.y - original_pos.y).abs() < 1e-3,
+            (t.local_position().y - original_pos.y).abs() < 1e-3,
             "static body at y={} should not move, got y={}",
             original_pos.y,
-            t.position.y
+            t.local_position().y
         );
     }
 }
@@ -319,9 +319,9 @@ fn partitioning_equal_fixed_steps_preserves_bit_exact_transforms() {
     fn transform_bits(world: &World, entity: Entity) -> ([u32; 3], [u32; 4], [u32; 3]) {
         let local = world.get::<Transform3D>(entity).unwrap();
         (
-            local.position.to_array().map(f32::to_bits),
-            local.rotation.to_array().map(f32::to_bits),
-            local.scale.to_array().map(f32::to_bits),
+            local.local_position().to_array().map(f32::to_bits),
+            local.local_rotation().to_array().map(f32::to_bits),
+            local.local_scale().to_array().map(f32::to_bits),
         )
     }
 
@@ -371,19 +371,14 @@ fn zero_gravity_free_body_preserves_authored_transform_bits() {
     let initial_scale = Vec3::new(1.25, 0.75, 2.0);
     app.world.insert(
         entity,
-        Transform3D {
-            position: initial_pos,
-            rotation: initial_rot,
-            scale: initial_scale,
-        },
+        Transform3D::identity()
+            .with_local_position(initial_pos)
+            .with_local_rotation(initial_rot)
+            .with_local_scale(initial_scale),
     );
     app.world.insert(
         entity,
-        WorldTransform3D {
-            position: initial_pos,
-            rotation: initial_rot,
-            scale: initial_scale,
-        },
+        acacia_ecs::engine::world_transform_3d(initial_pos, initial_rot, initial_scale),
     );
 
     for _ in 0..60 {
@@ -392,15 +387,15 @@ fn zero_gravity_free_body_preserves_authored_transform_bits() {
 
     let local = app.world.get::<Transform3D>(entity).unwrap();
     assert_eq!(
-        local.position.to_array().map(f32::to_bits),
+        local.local_position().to_array().map(f32::to_bits),
         initial_pos.to_array().map(f32::to_bits)
     );
     assert_eq!(
-        local.rotation.to_array().map(f32::to_bits),
+        local.local_rotation().to_array().map(f32::to_bits),
         initial_rot.to_array().map(f32::to_bits)
     );
     assert_eq!(
-        local.scale.to_array().map(f32::to_bits),
+        local.local_scale().to_array().map(f32::to_bits),
         initial_scale.to_array().map(f32::to_bits)
     );
 }

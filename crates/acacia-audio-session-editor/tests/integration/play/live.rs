@@ -3,8 +3,8 @@
 use std::path::Path;
 
 use acacia_audio::{
-    AUDIO_INSPECTION_DOMAIN, AudioCommandCaptureLog, AudioLiveEdit, AudioLiveEditResult, AudioState,
-    decode_audio_command_records, decode_audio_inspection_record, encode_scoped_audio_edit,
+    AUDIO_INSPECTION_DOMAIN, Audio, AudioCommandCaptureLog, AudioLiveEdit, AudioLiveEditResult,
+    decode_audio_command_records, decode_audio_inspection_record, encode_scoped_audio_edit, engine::AudioState,
     is_stale_audio_runtime_error,
 };
 use acacia_editor_play::PlayModeBackend;
@@ -84,11 +84,7 @@ fn play_serves_the_game_audio_and_stop_closes_it() {
     let (_, seen) = capture(&mut backend, session).expect("post-edit capture");
     assert_eq!(seen.master_volume, 0.25);
     assert_eq!(
-        backend
-            .session_world()
-            .unwrap()
-            .resource::<AudioState>()
-            .master_volume(),
+        AudioState::of(&backend.session_world().unwrap().resource::<Audio>()).master_volume(),
         0.25
     );
 
@@ -134,11 +130,7 @@ fn each_play_is_a_new_session_and_refuses_stale_session_or_runtime() {
         Err(InspectionUnavailable::ProviderFailed { detail, .. }) if is_stale_audio_runtime_error(detail)
     ));
     assert_eq!(
-        backend
-            .session_world()
-            .unwrap()
-            .resource::<AudioState>()
-            .master_volume(),
+        AudioState::of(&backend.session_world().unwrap().resource::<Audio>()).master_volume(),
         1.0
     );
 

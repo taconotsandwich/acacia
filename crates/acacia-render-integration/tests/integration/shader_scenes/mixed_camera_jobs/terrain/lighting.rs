@@ -82,19 +82,18 @@ fn light(app: &mut App, gpu: &GpuDevice, camera: Entity, source: Source, control
             }
             app.world.add_component(
                 entity,
-                WorldTransform3D {
-                    position: if matches!(control, Control::Far) {
+                acacia_ecs::Transform3D::identity()
+                    .with_local_position(if matches!(control, Control::Far) {
                         Vec3::new(1000.0, -30.0, 0.0)
                     } else {
                         Vec3::new(0.0, -30.0, 0.0)
-                    },
-                    rotation: Quat::from_rotation_x(if matches!(control, Control::Away) {
+                    })
+                    .with_local_rotation(Quat::from_rotation_x(if matches!(control, Control::Away) {
                         -FRAC_PI_2
                     } else {
                         FRAC_PI_2
-                    }),
-                    ..Default::default()
-                },
+                    }))
+                    .to_world(),
             );
             app.world.resource_mut::<acacia_light3d::ShadowConfig>().depth_bias = 0.0001;
             if matches!(control, Control::Blocked) {

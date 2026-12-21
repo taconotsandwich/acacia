@@ -36,11 +36,7 @@ fn collect_world_edges_emits_closed_loop() {
 #[test]
 fn collect_world_edges_applies_world_transform() {
     let mut out = Vec::new();
-    let transform = WorldTransform2D {
-        position: Vec2::new(10.0, 5.0),
-        rotation: 0.0,
-        scale: Vec2::ONE,
-    };
+    let transform = acacia_ecs::engine::world_transform_2d(Vec2::new(10.0, 5.0), 0.0, Vec2::ONE);
     collect_world_edges(&transform, &caster_square(1.0), &mut out);
     // First vertex (-1,-1) moved to world (9,4).
     assert_eq!(out[0].start(), Vec2::new(9.0, 4.0));
@@ -129,10 +125,7 @@ fn prepare_skips_empty_polygon() {
     let light = world.spawn();
     world.add_component(
         light,
-        WorldTransform2D {
-            position: Vec2::ZERO,
-            ..Default::default()
-        },
+        acacia_ecs::engine::world_transform_2d(Vec2::ZERO, 0.0, glam::Vec2::ONE),
     );
     world.add_component(light, PointLight2D::default());
 
@@ -151,20 +144,14 @@ fn prepare_collects_world_space_edges_for_one_light() {
     let occluder = world.spawn();
     world.add_component(
         occluder,
-        WorldTransform2D {
-            position: Vec2::new(2.0, 0.0),
-            ..Default::default()
-        },
+        acacia_ecs::engine::world_transform_2d(Vec2::new(2.0, 0.0), 0.0, glam::Vec2::ONE),
     );
     world.add_component(occluder, caster_square(1.0));
 
     let light = world.spawn();
     world.add_component(
         light,
-        WorldTransform2D {
-            position: Vec2::ZERO,
-            ..Default::default()
-        },
+        acacia_ecs::engine::world_transform_2d(Vec2::ZERO, 0.0, glam::Vec2::ONE),
     );
     world.add_component(
         light,
@@ -199,10 +186,7 @@ fn prepare_caps_at_16_lights() {
         let light = world.spawn();
         world.add_component(
             light,
-            WorldTransform2D {
-                position: Vec2::ZERO,
-                ..Default::default()
-            },
+            acacia_ecs::engine::world_transform_2d(Vec2::ZERO, 0.0, glam::Vec2::ONE),
         );
         world.add_component(
             light,
@@ -238,10 +222,7 @@ fn prepare_caps_edges_at_max_shadow_edges_2d() {
         let occluder = world.spawn();
         world.add_component(
             occluder,
-            WorldTransform2D {
-                position: Vec2::new(i as f32 * 0.1, 0.0),
-                ..Default::default()
-            },
+            acacia_ecs::engine::world_transform_2d(Vec2::new(i as f32 * 0.1, 0.0), 0.0, glam::Vec2::ONE),
         );
         let mut shape = Vec::with_capacity(256);
         for k in 0..256 {
@@ -256,10 +237,7 @@ fn prepare_caps_edges_at_max_shadow_edges_2d() {
         let light = world.spawn();
         world.add_component(
             light,
-            WorldTransform2D {
-                position: Vec2::ZERO,
-                ..Default::default()
-            },
+            acacia_ecs::engine::world_transform_2d(Vec2::ZERO, 0.0, glam::Vec2::ONE),
         );
         world.add_component(
             light,
@@ -305,10 +283,7 @@ fn prepare_skips_lights_with_no_relevant_edges() {
     let near = world.spawn();
     world.add_component(
         near,
-        WorldTransform2D {
-            position: Vec2::ZERO,
-            ..Default::default()
-        },
+        acacia_ecs::engine::world_transform_2d(Vec2::ZERO, 0.0, glam::Vec2::ONE),
     );
     world.add_component(
         near,
@@ -323,10 +298,7 @@ fn prepare_skips_lights_with_no_relevant_edges() {
     let far = world.spawn();
     world.add_component(
         far,
-        WorldTransform2D {
-            position: Vec2::new(1000.0, 1000.0),
-            ..Default::default()
-        },
+        acacia_ecs::engine::world_transform_2d(Vec2::new(1000.0, 1000.0), 0.0, glam::Vec2::ONE),
     );
     world.add_component(
         far,

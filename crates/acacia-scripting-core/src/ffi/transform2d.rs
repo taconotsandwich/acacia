@@ -45,13 +45,13 @@ impl TransformOverlayOps for Transform2dOps {
 
     fn apply_pending(local: &mut Transform2D, pending: &PendingTransform2D) {
         if let Some(p) = pending.position {
-            local.position = p;
+            local.set_local_position(p);
         }
         if let Some(r) = pending.rotation {
-            local.rotation = r;
+            local.set_local_rotation(r);
         }
         if let Some(s) = pending.scale {
-            local.scale = s;
+            local.set_local_scale(s);
         }
     }
 
@@ -69,26 +69,25 @@ impl TransformOverlayOps for Transform2dOps {
 
     fn local_to_ffi(local: Transform2D) -> FfiTransform2D {
         FfiTransform2D {
-            position: ffi_vec2(local.position),
-            rotation: local.rotation,
-            scale: ffi_vec2(local.scale),
+            position: ffi_vec2(local.local_position()),
+            rotation: local.local_rotation(),
+            scale: ffi_vec2(local.local_scale()),
         }
     }
 
     fn global_to_ffi(global: WorldTransform2D) -> FfiTransform2D {
         FfiTransform2D {
-            position: ffi_vec2(global.position),
-            rotation: global.rotation,
-            scale: ffi_vec2(global.scale),
+            position: ffi_vec2(global.position()),
+            rotation: global.rotation(),
+            scale: ffi_vec2(global.scale()),
         }
     }
 
     fn local_from_ffi(ffi: FfiTransform2D) -> Transform2D {
-        Transform2D {
-            position: vec2_from_ffi(ffi.position),
-            rotation: ffi.rotation,
-            scale: vec2_from_ffi(ffi.scale),
-        }
+        Transform2D::identity()
+            .with_local_position(vec2_from_ffi(ffi.position))
+            .with_local_rotation(ffi.rotation)
+            .with_local_scale(vec2_from_ffi(ffi.scale))
     }
 
     fn overlay_record_transform(entity: Entity, ffi: FfiTransform2D) {

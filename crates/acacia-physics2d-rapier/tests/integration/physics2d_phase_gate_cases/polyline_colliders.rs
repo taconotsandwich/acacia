@@ -23,7 +23,7 @@ fn drop_ball_onto(shape: Collider2D, start: Vec2, ticks: u32) -> (Vec2, bool) {
             .iter()
             .any(|(_, _, kind)| *kind == "Enter");
     }
-    let position = app.world.get::<WorldTransform2D>(ball).unwrap().position;
+    let position = app.world.get::<WorldTransform2D>(ball).unwrap().position();
     (position, touched)
 }
 

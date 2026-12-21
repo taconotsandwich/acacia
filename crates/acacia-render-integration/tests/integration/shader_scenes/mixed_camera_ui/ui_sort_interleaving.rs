@@ -47,11 +47,11 @@ fn spawn_sorted_sprite(
     );
     app.world.add_component(
         entity,
-        WorldTransform2D {
-            position: Vec2::ZERO,
-            rotation: 0.0,
-            scale: Vec2::splat(world_size / SIZE as f32),
-        },
+        acacia_ecs::Transform2D::identity()
+            .with_local_position(Vec2::ZERO)
+            .with_local_rotation(0.0)
+            .with_local_scale(Vec2::splat(world_size / SIZE as f32))
+            .to_world(),
     );
     entity
 }
@@ -75,10 +75,9 @@ fn spawn_sorted_tilemap(app: &mut App, gpu: &GpuDevice, color: [u8; 4], sort_lay
     app.world.add_component(entity, tilemap);
     app.world.add_component(
         entity,
-        WorldTransform2D {
-            position: Vec2::splat(-32.0),
-            ..Default::default()
-        },
+        acacia_ecs::Transform2D::identity()
+            .with_local_position(Vec2::splat(-32.0))
+            .to_world(),
     );
     entity
 }

@@ -148,7 +148,7 @@ fn banks_snapshot_handles_cannot_reload_or_clear_the_resident_entry() {
         )
         .unwrap();
     let snapshot = banks.asset::<AudioClip>(id, "tone").unwrap();
-    assert!(snapshot.reload_with(clip(1024)));
+    assert!(acacia_loader::engine::handle_reload_with(&snapshot, clip(1024)));
     assert_eq!(
         banks
             .asset::<AudioClip>(id, "tone")
@@ -159,7 +159,7 @@ fn banks_snapshot_handles_cannot_reload_or_clear_the_resident_entry() {
         16
     );
     assert_eq!(banks.memory().samples().resident_bytes(), 16);
-    snapshot.set_missing();
+    acacia_loader::engine::handle_set_missing(&snapshot);
     assert!(banks.asset::<AudioClip>(id, "tone").unwrap().get().is_some());
     assert_eq!(banks.info(id).unwrap().asset_count, 1);
 }

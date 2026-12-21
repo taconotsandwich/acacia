@@ -23,18 +23,20 @@ fn fixture(capacity: u32, live: u32, offset: f32) -> World {
     for _ in 0..live {
         let entity = world.spawn();
         world.add_component(entity, Transform3D::default());
-        TweenClip::from_to(
-            TweenTarget::local_position_3d(entity).unwrap(),
-            Vec3::splat(offset),
-            Vec3::splat(offset + 1.),
-            1.,
-            TweenSettings {
-                repeat: TweenRepeat::forever(TweenCycleMode::Restart),
-                ..Default::default()
-            },
+        acacia_tween::engine::clip_play(
+            &TweenClip::from_to(
+                TweenTarget::local_position_3d(entity).unwrap(),
+                Vec3::splat(offset),
+                Vec3::splat(offset + 1.),
+                1.,
+                TweenSettings {
+                    repeat: TweenRepeat::forever(TweenCycleMode::Restart),
+                    ..Default::default()
+                },
+            )
+            .unwrap(),
+            &mut world,
         )
-        .unwrap()
-        .play(&mut world)
         .unwrap();
     }
     tick(&mut world);
@@ -91,7 +93,7 @@ fn suite(c: &mut Criterion<Instructions>) {
             world
                 .get_component_mut::<Transform3D>(black_box(entity))
                 .unwrap()
-                .position = black_box(Vec3::splat(offset));
+                .set_local_position(black_box(Vec3::splat(offset)));
         });
     });
     criterion_case!(group, "tween.deliver.native-64", |b| {
@@ -99,12 +101,12 @@ fn suite(c: &mut Criterion<Instructions>) {
             || {
                 let mut world = fixture(64, 0, offset);
                 for _ in 0..64 {
-                    TweenClip::delay(0.)
-                        .unwrap()
-                        .play(&mut world)
-                        .unwrap()
-                        .on_complete(&mut world, |_| {})
-                        .unwrap();
+                    acacia_tween::engine::handle_on_complete(
+                        &acacia_tween::engine::clip_play(&TweenClip::delay(0.).unwrap(), &mut world).unwrap(),
+                        &mut world,
+                        |_| {},
+                    )
+                    .unwrap();
                 }
                 tick(&mut world);
                 world

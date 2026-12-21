@@ -172,11 +172,11 @@ fn gpu_particles_match_the_cpu_backend_in_world_space() {
 
 #[test]
 fn gpu_particles_match_the_cpu_backend_in_a_moved_local_frame() {
-    let transform = WorldTransform3D {
-        position: Vec3::new(3.0, -1.0, 2.0),
-        rotation: Quat::from_rotation_z(0.7) * Quat::from_rotation_x(-0.3),
-        scale: Vec3::ONE,
-    };
+    let transform = acacia_ecs::Transform3D::identity()
+        .with_local_position(Vec3::new(3.0, -1.0, 2.0))
+        .with_local_rotation(Quat::from_rotation_z(0.7) * Quat::from_rotation_x(-0.3))
+        .with_local_scale(Vec3::ONE)
+        .to_world();
     assert_parity(SimulationSpace::Local, transform);
 }
 

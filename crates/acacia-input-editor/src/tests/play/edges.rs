@@ -20,20 +20,21 @@ struct Sample {
 struct ObservedInput(Vec<Sample>);
 impl Resource for ObservedInput {}
 
-fn observe_input(input: Res<InputResource>, mut observed: ResMut<ObservedInput>) {
-    let key = ControlId(input.interner.lookup("Keyboard/KeyA").unwrap());
-    let mouse = ControlId(input.interner.lookup("Mouse/LeftButton").unwrap());
-    let south = ControlId(input.interner.lookup("Gamepad/South").unwrap());
-    let keyboard = &input.raw_state.keyboard;
-    let pointer = &input.raw_state.mouse;
-    let pad = input
+fn observe_input(input: Res<Input>, mut observed: ResMut<ObservedInput>) {
+    let input_state = acacia_input::engine::InputState::of(&input);
+    let key = ControlId(input_state.interner.lookup("Keyboard/KeyA").unwrap());
+    let mouse = ControlId(input_state.interner.lookup("Mouse/LeftButton").unwrap());
+    let south = ControlId(input_state.interner.lookup("Gamepad/South").unwrap());
+    let keyboard = &input_state.raw_state.keyboard;
+    let pointer = &input_state.raw_state.mouse;
+    let pad = input_state
         .raw_state
         .gamepads
         .iter()
         .find(|pad| pad.device_id == InputDeviceId(7))
         .unwrap();
     observed.0.push(Sample {
-        frame: input.frame,
+        frame: input_state.frame,
         down: [keyboard.is_down(key), pointer.is_down(mouse), pad.is_down(south)],
         held: [keyboard.is_held(key), pointer.is_held(mouse), pad.is_held(south)],
         up: [keyboard.is_up(key), pointer.is_up(mouse), pad.is_up(south)],
@@ -51,7 +52,7 @@ fn play_input_edges_reach_game_systems_for_exactly_one_frame() {
         app.add_resource(ObservedInput::default());
         app.add_system(Phase::Update, observe_input);
         // Typed text reaches the game while a text session holds text input.
-        app.world.resource_mut::<InputResource>().set_text_input_claimed(true);
+        acacia_input::engine::InputState::of_mut(app.world.resource_mut::<Input>()).set_text_input_claimed(true);
     }
     backend.send_input(PlayInput::Keys(vec!["KeyA".into()])).unwrap();
     backend

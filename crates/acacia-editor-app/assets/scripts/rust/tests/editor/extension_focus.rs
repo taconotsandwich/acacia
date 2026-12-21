@@ -298,12 +298,15 @@ fn mounted_child_control_focus_belongs_to_its_host_window_without_declared_child
     show_window(&mut app, &thread);
     let window = item(&app, entity, "dock-extensions", WINDOW, "dock-extension");
     let document = acacia_loader::Handle::<acacia_node::NodeAsset>::new(acacia_core::AssetId::new());
-    assert!(document.set_loading());
-    assert!(document.set_loaded(load_document(
-        r#"<!DOCTYPE html><html><body>
+    assert!(acacia_loader::engine::handle_set_loading(&document));
+    assert!(acacia_loader::engine::handle_set_loaded(
+        &document,
+        load_document(
+            r#"<!DOCTYPE html><html><body>
         <div style="height: 2000px"></div><button id="deep">Focus</button>
         </body></html>"#
-    )));
+        )
+    ));
     let child = app.world.spawn();
     app.world.add_component(
         child,

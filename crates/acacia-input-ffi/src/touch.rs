@@ -1,12 +1,12 @@
 use crate::ffi_types::FfiInputTouch;
 use acacia_ffi_abi::{ArgError, Out};
+use acacia_input::InputProvider;
+use acacia_input::engine::InputState;
 use acacia_input::provider::InputDeviceDescription;
 use acacia_input::raw::touch::{TouchPhase, TouchState};
-use acacia_input::{InputProvider, InputResource};
-use acacia_scripting_core::ffi::access::read_resource;
 use acacia_scripting_core::report;
 
-fn device(input: &InputResource) -> Option<&InputDeviceDescription> {
+fn device(input: &InputState) -> Option<&InputDeviceDescription> {
     input
         .providers
         .devices()
@@ -14,22 +14,21 @@ fn device(input: &InputResource) -> Option<&InputDeviceDescription> {
         .find(|device| input.layouts().is(&device.layout, "TouchScreen"))
 }
 
-fn state(input: &InputResource) -> Option<&TouchState> {
+fn state(input: &InputState) -> Option<&TouchState> {
     Some(&input.device_raw_state(device(input)?.id)?.touch)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_touchscreen_available() -> u8 {
-    acacia_ffi_abi::guard(|| read_resource::<InputResource, _>(|input| u8::from(device(input).is_some())).unwrap_or(0))
+    acacia_ffi_abi::guard(|| crate::read_input(|input| u8::from(device(input).is_some())).unwrap_or(0))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_touch_count() -> i32 {
     acacia_ffi_abi::guard(|| {
-        read_resource::<InputResource, _>(|input| state(input).map_or(0, |touch| touch.active_touches().count() as i32))
-            .unwrap_or(0)
+        crate::read_input(|input| state(input).map_or(0, |touch| touch.active_touches().count() as i32)).unwrap_or(0)
     })
 }
 
@@ -44,7 +43,7 @@ pub extern "C" fn acacia_input_get_touch(index: i32, out_touch: Out<'_, FfiInput
             report("out_touch", ArgError::Null { len: None });
             return 0;
         }
-        read_resource::<InputResource, _>(|input| {
+        crate::read_input(|input| {
             let finger = state(input)?.active_touches().nth(index)?;
             let phase = match finger.phase {
                 TouchPhase::Began => 0,

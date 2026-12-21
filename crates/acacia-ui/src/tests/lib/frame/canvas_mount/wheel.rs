@@ -187,8 +187,7 @@ fn wheel_world() -> (World, acacia_core::Entity) {
 /// Route one frame `secs` after the last, with the pointer on [`ON_INNER`]
 /// holding `buttons` and the frame's `wheels`.
 fn frame(world: &mut World, secs: f32, buttons: &[&str], wheels: &[WindowWheel]) {
-    world
-        .resource_mut::<acacia_app::Time>()
+    acacia_app::engine::TimeState::of_mut(world.resource_mut::<acacia_app::Time>())
         .advance_seconds_before_schedule(secs);
     let frames = world.resource_mut::<WindowInputFrames>();
     frames.begin_frame();

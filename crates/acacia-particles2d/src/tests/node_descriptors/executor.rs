@@ -12,11 +12,7 @@ fn node_pose_2d_reads_transform_or_defaults_to_origin() {
     let angle = 0.6f32;
     world.add_component(
         transformed,
-        WorldTransform2D {
-            position: Vec2::new(3.0, -4.0),
-            rotation: angle,
-            scale: Vec2::ONE,
-        },
+        acacia_ecs::engine::world_transform_2d(Vec2::new(3.0, -4.0), angle, Vec2::ONE),
     );
 
     assert_eq!(node_pose_2d(&world, plain), (Vec3::ZERO, Quat::IDENTITY));

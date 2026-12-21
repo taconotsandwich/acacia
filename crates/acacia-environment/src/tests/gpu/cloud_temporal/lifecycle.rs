@@ -100,14 +100,20 @@ fn qualify(gpu: &GpuDevice) {
                 resumed.skipped() > 0,
                 "the same replacement pair admits successfully retained new history"
             );
-            assert!(weather.reload_with(super::super::clouds::weather(&[0, 255, 255, 255])));
+            assert!(acacia_loader::engine::handle_reload_with(
+                &weather,
+                super::super::clouds::weather(&[0, 255, 255, 255])
+            ));
             let clear = fixture.frame(gpu, view, high);
             assert_eq!(clear.skipped(), 0);
             assert!(
                 clear.image().iter().all(|pixel| *pixel == Vec4::W),
                 "same-asset weather reload must not retain the old cloudy transport"
             );
-            assert!(weather.reload_with(super::super::clouds::weather(&[255; 4])));
+            assert!(acacia_loader::engine::handle_reload_with(
+                &weather,
+                super::super::clouds::weather(&[255; 4])
+            ));
             let restored = fixture.frame(gpu, view, high);
             assert_eq!(restored.skipped(), 0);
             assert!(restored.image().iter().any(|pixel| pixel.w < 0.9));

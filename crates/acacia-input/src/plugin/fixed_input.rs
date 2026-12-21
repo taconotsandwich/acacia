@@ -4,7 +4,7 @@ use std::any::TypeId;
 
 use acacia_ecs::{Access, FixedTimestep, SystemParam, World, WorldAccess};
 
-use super::InputResource;
+use super::{Input, InputState};
 use crate::fixed::FrameCursor;
 use crate::{InputMapFrame, InputUser};
 
@@ -33,7 +33,6 @@ impl<M> FixedInput<'_, M> {
     }
 }
 
-#[doc(hidden)]
 pub struct FixedInputState<M> {
     /// The input frame this system last sampled through. A user it has not
     /// seen yet starts here, so every user's frame covers the same span.
@@ -48,21 +47,20 @@ impl<M: InputMapFrame + Send + Sync> SystemParam for FixedInput<'_, M> {
 
     fn init_state(world: &mut World) -> Self::State {
         FixedInputState {
-            last_frame: world.get_resource::<InputResource>().map(|input| input.frame),
+            last_frame: world.get_resource::<Input>().map(|input| InputState::of(&input).frame),
             cursors: Vec::new(),
             frames: Vec::new(),
         }
     }
 
     fn update_access(_state: &Self::State, access: &mut Access) {
-        access.add_resource_read(TypeId::of::<InputResource>());
+        access.add_resource_read(TypeId::of::<Input>());
         access.add_resource_read(TypeId::of::<FixedTimestep>());
     }
 
     fn get_param<'w>(state: &'w mut Self::State, world: WorldAccess<'w>) -> Self::Item<'w> {
-        let input = world
-            .get_resource::<InputResource>()
-            .expect("resource InputResource not found");
+        let input_resource = world.get_resource::<Input>().expect("resource Input not found");
+        let input = InputState::of(&input_resource);
         let tick = world
             .get_resource::<FixedTimestep>()
             .map_or(0, |fixed| fixed.tick_count as u32);

@@ -23,8 +23,8 @@ fn mesh() -> Mesh {
 fn target(world: &mut World, mesh: Mesh, scale: f32) -> Entity {
     let entity = world.spawn();
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    assert!(handle.set_loaded(mesh));
+    acacia_loader::engine::handle_set_loading(&handle);
+    assert!(acacia_loader::engine::handle_set_loaded(&handle, mesh));
     world.add_component(entity, MeshFilter::new(handle));
     world.add_component(
         entity,

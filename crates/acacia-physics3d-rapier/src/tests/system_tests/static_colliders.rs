@@ -15,19 +15,11 @@ fn make_app() -> App {
 }
 
 fn local_transform(position: Vec3) -> Transform3D {
-    Transform3D {
-        position,
-        rotation: Quat::IDENTITY,
-        scale: Vec3::ONE,
-    }
+    Transform3D::identity().with_local_position(position)
 }
 
 fn global_transform(position: Vec3) -> WorldTransform3D {
-    WorldTransform3D {
-        position,
-        rotation: Quat::IDENTITY,
-        scale: Vec3::ONE,
-    }
+    acacia_ecs::engine::world_transform_3d(position, Quat::IDENTITY, Vec3::ONE)
 }
 
 #[test]
@@ -217,11 +209,7 @@ fn moved_bare_static_collider_updates_its_fixed_body_pose() {
     let moved_rotation = Quat::from_rotation_y(std::f32::consts::FRAC_PI_4);
     app.world.insert(
         collider,
-        WorldTransform3D {
-            position: Vec3::new(3.0, 0.0, 0.0),
-            rotation: moved_rotation,
-            scale: Vec3::ONE,
-        },
+        acacia_ecs::engine::world_transform_3d(Vec3::new(3.0, 0.0, 0.0), moved_rotation, Vec3::ONE),
     );
     app.update();
 

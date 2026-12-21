@@ -42,25 +42,25 @@ $test_visibility fn ray_canvas3d_world(
     if half.x <= f32::EPSILON || half.y <= f32::EPSILON {
         return None;
     }
-    if transform.scale.x.abs() <= f32::EPSILON || transform.scale.y.abs() <= f32::EPSILON {
+    if transform.scale().x.abs() <= f32::EPSILON || transform.scale().y.abs() <= f32::EPSILON {
         return None;
     }
 
-    let normal = transform.rotation * Vec3::Z;
+    let normal = transform.rotation() * Vec3::Z;
     let denom = normal.dot(dir);
     if denom.abs() <= 1.0e-6 {
         return None;
     }
-    let t = (transform.position - origin).dot(normal) / denom;
+    let t = (transform.position() - origin).dot(normal) / denom;
     if !t.is_finite() || t < 0.0 {
         return None;
     }
 
     let point = origin + dir * t;
-    let local_scaled = transform.rotation.inverse() * (point - transform.position);
+    let local_scaled = transform.rotation().inverse() * (point - transform.position());
     let local = Vec2::new(
-        local_scaled.x / transform.scale.x,
-        local_scaled.y / transform.scale.y,
+        local_scaled.x / transform.scale().x,
+        local_scaled.y / transform.scale().y,
     );
     if (-half.x..=half.x).contains(&local.x) && (-half.y..=half.y).contains(&local.y) {
         Some(t)

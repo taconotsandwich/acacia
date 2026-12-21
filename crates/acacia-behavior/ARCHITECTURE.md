@@ -28,7 +28,7 @@ Package: `acacia-behavior`. Zone: runtime.
 | `snapshot` | `BehaviorSnapshot`, `BtNodeStatus`, `ActiveDelayTimer`, `StateChange` |
 | `ecs` | `BehaviorRuntimeSet` of generational slots, `BehaviorInstance`, `BehaviorOwner`, `BehaviorPlugin` |
 | `inspection` | `BehaviorInspectionProvider`, `BehaviorRecord`, `BehaviorCommand` and their payload names |
-| `src/script.rs` | Explicit opt-in script API re-exports |
+| `engine`, `src/script.rs` | Cross-crate `BehaviorGraph` runtime decode/inspection helpers (`behavior_graph_*`); explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -47,7 +47,7 @@ Package: `acacia-behavior`. Zone: runtime.
 
 ## Flow
 
-1. Bytes become a graph through `BehaviorGraph::from_runtime_bytes`; the
+1. Bytes become a graph through `engine::behavior_graph_from_runtime_bytes`; the
    host wraps it in `BehaviorVm::new` and assigns a clock with
    `configure_clock` (manual, frame or fixed, with an interval and phase).
 2. `begin_tick` advances a manual clock; `begin_step` advances an
@@ -140,7 +140,7 @@ Package: `acacia-behavior`. Zone: runtime.
 
 - `BehaviorPlugin`, added by `acacia-runtime` in
   `crates/acacia-runtime/src/plugins/base/domain.rs`.
-- `BehaviorGraph::from_runtime_bytes` and `BehaviorVm`, for the C ABI.
+- `engine::behavior_graph_from_runtime_bytes` and `BehaviorVm`, for the C ABI.
 - `authoring::BehaviorGraphCompiler`, registered by `acacia-graph-import`;
   `authoring::BehaviorGraphSchema` and `authored_revision`, used by
   `acacia-graph-editor`.

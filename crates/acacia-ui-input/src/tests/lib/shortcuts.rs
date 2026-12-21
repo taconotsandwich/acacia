@@ -62,7 +62,7 @@ button { width: 80px; height: 40px; }
 
     // Rebinding UI/Navigate's Tab binding to F6 proves Tab routes through UI/Navigate.
     {
-        let input = world.resource_mut::<acacia_input::InputResource>();
+        let input = acacia_input::engine::InputState::of_mut(world.resource_mut::<acacia_input::Input>());
         let nav_id = input.action_maps.action_id("UI/Navigate").expect("UI/Navigate exists");
         let bindings = input
             .action_maps

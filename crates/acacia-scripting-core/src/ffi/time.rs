@@ -1,7 +1,7 @@
 use alloc::string::ToString;
 
 use acacia_app::{ClockError, Time};
-use acacia_script_time::time::TimeResource;
+use acacia_script_time::time::TimeSnapshot;
 
 use crate::error_buffer::{report, set_last_error};
 use crate::ffi::access;
@@ -10,15 +10,15 @@ use crate::status::StatusCode;
 use crate::types::{FfiBool, FfiClockState};
 use acacia_ffi_abi::{ArgError, Out};
 
-fn read_time_snapshot<T>(read: impl FnOnce(&TimeResource) -> T) -> T {
+fn read_time_snapshot<T>(read: impl FnOnce(&TimeSnapshot) -> T) -> T {
     let time = acacia_script_time::time::script_time_snapshot()
-        .or_else(|| access::read_resource_optional::<TimeResource, _>(|time| *time).flatten())
+        .or_else(|| access::read_resource_optional::<Time, _>(TimeSnapshot::from_time).flatten())
         .unwrap_or_default();
     read(&time)
 }
 
 fn read_engine_or_snapshot<T>(
-    from_snapshot: impl FnOnce(&TimeResource) -> T,
+    from_snapshot: impl FnOnce(&TimeSnapshot) -> T,
     from_engine: impl FnOnce(&Time) -> T,
 ) -> T {
     if let Some(snapshot) = acacia_script_time::time::script_time_snapshot() {

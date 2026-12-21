@@ -292,8 +292,7 @@ pub struct TweenHandle {
 }
 
 impl TweenHandle {
-    #[doc(hidden)]
-    pub fn new(id: TweenId) -> Self {
+    pub(crate) fn new(id: TweenId) -> Self {
         Self { id }
     }
 
@@ -303,7 +302,7 @@ impl TweenHandle {
 
     /// Resolves when this playback retires, or at once to `None` when it has
     /// already retired, because nothing retained its result.
-    pub fn wait_async(
+    pub(crate) fn wait_async(
         &self,
         world: &mut World,
         cancellation: Option<&TweenCancellationToken>,
@@ -315,7 +314,7 @@ impl TweenHandle {
     }
 
     /// Runs `callback` if this playback completes. Ignored once it has retired.
-    pub fn on_complete(
+    pub(crate) fn on_complete(
         &self,
         world: &mut World,
         callback: impl Fn(&mut World) + Send + Sync + 'static,
@@ -331,7 +330,7 @@ impl TweenHandle {
     }
 
     /// Runs `callback` when this playback retires. Ignored once it has retired.
-    pub fn on_terminated(
+    pub(crate) fn on_terminated(
         &self,
         world: &mut World,
         callback: impl Fn(&mut World, TweenResult) + Send + Sync + 'static,
@@ -344,41 +343,41 @@ impl TweenHandle {
         Ok(self)
     }
 
-    pub fn is_active(&self, world: &World) -> bool {
+    pub(crate) fn is_active(&self, world: &World) -> bool {
         crate::runtime::is_active(world, self.id)
     }
 
     /// The live playback's state, or `None` once it has retired.
-    pub fn get_snapshot(&self, world: &World) -> Option<TweenSnapshot> {
+    pub(crate) fn get_snapshot(&self, world: &World) -> Option<TweenSnapshot> {
         crate::runtime::snapshot(world, self.id)
     }
 
-    pub fn pause(&self, world: &mut World) -> Result<(), TweenError> {
+    pub(crate) fn pause(&self, world: &mut World) -> Result<(), TweenError> {
         crate::runtime::control(world, self, crate::runtime::Control::Pause)
     }
 
-    pub fn resume(&self, world: &mut World) -> Result<(), TweenError> {
+    pub(crate) fn resume(&self, world: &mut World) -> Result<(), TweenError> {
         crate::runtime::control(world, self, crate::runtime::Control::Resume)
     }
 
-    pub fn kill(&self, world: &mut World) -> Result<(), TweenError> {
+    pub(crate) fn kill(&self, world: &mut World) -> Result<(), TweenError> {
         crate::runtime::control(world, self, crate::runtime::Control::Terminate(TweenOutcome::Killed))
     }
 
-    pub fn cancel(&self, world: &mut World) -> Result<(), TweenError> {
+    pub(crate) fn cancel(&self, world: &mut World) -> Result<(), TweenError> {
         crate::runtime::control(world, self, crate::runtime::Control::Terminate(TweenOutcome::Canceled))
     }
 
-    pub fn complete(&self, world: &mut World) -> Result<(), TweenError> {
+    pub(crate) fn complete(&self, world: &mut World) -> Result<(), TweenError> {
         crate::runtime::control(world, self, crate::runtime::Control::Complete)
     }
 
-    pub fn seek(&self, world: &mut World, seconds: f64) -> Result<(), TweenError> {
+    pub(crate) fn seek(&self, world: &mut World, seconds: f64) -> Result<(), TweenError> {
         crate::error::validate_time(seconds)?;
         crate::runtime::control(world, self, crate::runtime::Control::Seek(seconds))
     }
 
-    pub fn set_progress(&self, world: &mut World, progress: f64) -> Result<(), TweenError> {
+    pub(crate) fn set_progress(&self, world: &mut World, progress: f64) -> Result<(), TweenError> {
         if !progress.is_finite() || !(0.0..=1.0).contains(&progress) {
             return Err(TweenError::InvalidTime);
         }
@@ -394,7 +393,7 @@ impl TweenHandle {
         self.seek(world, snapshot.duration * progress)
     }
 
-    pub fn set_time_scale(&self, world: &mut World, time_scale: f32) -> Result<(), TweenError> {
+    pub(crate) fn set_time_scale(&self, world: &mut World, time_scale: f32) -> Result<(), TweenError> {
         let time_scale = f64::from(time_scale);
         crate::error::validate_time(time_scale)?;
         crate::runtime::control(world, self, crate::runtime::Control::TimeScale(time_scale))

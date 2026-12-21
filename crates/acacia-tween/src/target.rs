@@ -7,17 +7,7 @@ use glam::{Quat, Vec2, Vec3, Vec4};
 
 use crate::error::TweenError;
 
-mod sealed {
-    pub trait Sealed {}
-    impl Sealed for f32 {}
-    impl Sealed for glam::Vec2 {}
-    impl Sealed for glam::Vec3 {}
-    impl Sealed for glam::Vec4 {}
-    impl Sealed for glam::Quat {}
-    impl Sealed for acacia_core::Color {}
-}
-
-pub trait TweenType: sealed::Sealed + Copy + Send + Sync + 'static {
+pub trait TweenType: crate::engine::TweenTypeSeal + Copy + Send + Sync + 'static {
     const SHAPE: ValueShape;
     fn into_value(self) -> Value;
     fn from_value(value: Value) -> Option<Self>;
@@ -207,7 +197,7 @@ impl<T: TweenType> TweenTarget<T> {
         })
     }
 
-    pub fn field(entity: Entity, component: ComponentTypeId, byte_offset: u32) -> Result<Self, TweenError> {
+    pub(crate) fn field(entity: Entity, component: ComponentTypeId, byte_offset: u32) -> Result<Self, TweenError> {
         if entity.generation() == 0 {
             return Err(TweenError::MissingBinding);
         }

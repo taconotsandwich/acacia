@@ -79,7 +79,7 @@ fn a_grain_past_the_end_finishes_after_the_decoder_has_already_ended() {
     sound.play(10.0).unwrap();
 
     acacia_benchmark_support::wait_until("decoder did not finish before the first render", None, || {
-        let buffers = sound.app.world.resource::<AudioState>().stream_buffer_status();
+        let buffers = AudioState::of(&sound.app.world.resource::<Audio>()).stream_buffer_status();
         (buffers.active_decoders > 0).then_some(())
     });
 

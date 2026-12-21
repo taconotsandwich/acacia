@@ -33,11 +33,14 @@ fn replace_preview(generation: u64) {
         .apply_authored_renderer(&acacia_loader::RendererManifest::default())
         .unwrap();
     let document = Handle::new(acacia_core::AssetId::NIL);
-    assert!(document.set_loading());
-    assert!(document.set_loaded(driver::load_document(
-        "<!DOCTYPE html><html><head><style>html,body { margin:0; width:100%; height:100%; } \
+    assert!(acacia_loader::engine::handle_set_loading(&document));
+    assert!(acacia_loader::engine::handle_set_loaded(
+        &document,
+        driver::load_document(
+            "<!DOCTYPE html><html><head><style>html,body { margin:0; width:100%; height:100%; } \
          img { display:block; width:100%; height:100%; }</style></head><body><img id=\"game\"></body></html>"
-    )));
+        )
+    ));
     let world = &mut renderer.app_mut().world;
     let canvas = world.spawn();
     world.add_component(

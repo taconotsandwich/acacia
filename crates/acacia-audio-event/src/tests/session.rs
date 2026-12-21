@@ -3,7 +3,7 @@ use acacia_audio_clock::AudioSessionState;
 use acacia_audio_io::session::Session;
 
 use crate::AudioPlugin;
-use acacia_audio_device::AudioState;
+use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_mixer::config::AudioMixerSettings;
 
 fn resume(session: &Session) {
@@ -63,8 +63,7 @@ fn manual_render_continues_through_a_physical_output_interruption() {
     let mut control = app();
     let mut interrupted = app();
     for app in [&mut control, &mut interrupted] {
-        app.world
-            .resource::<AudioState>()
+        AudioState::of(&app.world.resource::<Audio>())
             .try_send(acacia_audio_mixer::command::AudioCommand::PlayVoice {
                 voice_id: acacia_audio_core::AudioVoiceId(1),
                 source: acacia_audio_voice::voice::source::VoiceSource::Buffer,
@@ -76,13 +75,20 @@ fn manual_render_continues_through_a_physical_output_interruption() {
             .unwrap();
     }
     assert_eq!(
-        control.world.resource::<AudioState>().render(100).unwrap(),
-        interrupted.world.resource::<AudioState>().render(100).unwrap(),
+        AudioState::of(&control.world.resource::<Audio>()).render(100).unwrap(),
+        AudioState::of(&interrupted.world.resource::<Audio>())
+            .render(100)
+            .unwrap(),
     );
     let clock = interrupted.world.resource::<AudioClock>().0.clone();
     acacia_audio_io::session::Session::for_clock(&clock).interrupted(acacia_audio_io::AudioSessionReason::Interruption);
-    let rendered = interrupted.world.resource::<AudioState>().render(200).unwrap();
-    assert_eq!(rendered, control.world.resource::<AudioState>().render(200).unwrap());
+    let rendered = AudioState::of(&interrupted.world.resource::<Audio>())
+        .render(200)
+        .unwrap();
+    assert_eq!(
+        rendered,
+        AudioState::of(&control.world.resource::<Audio>()).render(200).unwrap()
+    );
     assert_eq!(clock.current_samples(), 300);
     assert!(
         acacia_audio_io::session::Session::for_clock(&clock)
@@ -91,8 +97,10 @@ fn manual_render_continues_through_a_physical_output_interruption() {
     );
     resume(&acacia_audio_io::session::Session::for_clock(&clock));
     assert_eq!(
-        control.world.resource::<AudioState>().render(100).unwrap(),
-        interrupted.world.resource::<AudioState>().render(100).unwrap(),
+        AudioState::of(&control.world.resource::<Audio>()).render(100).unwrap(),
+        AudioState::of(&interrupted.world.resource::<Audio>())
+            .render(100)
+            .unwrap(),
     );
     assert_eq!(clock.current_samples(), 400);
 }

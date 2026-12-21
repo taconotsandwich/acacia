@@ -144,8 +144,7 @@ impl AudioEvents {
             let handle = instance.snapshot.pending.as_ref().expect("snapshot asset handle");
             if matches!(handle.state(), AssetState::Failed | AssetState::Missing) {
                 return Err(AudioError::InvalidEvent(
-                    handle
-                        .error()
+                    acacia_loader::engine::handle_error(handle)
                         .map_or_else(|| "snapshot asset is missing".into(), |error| error.to_string()),
                 ));
             }

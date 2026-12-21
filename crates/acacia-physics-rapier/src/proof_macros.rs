@@ -54,7 +54,7 @@ macro_rules! define_rapier_query_proof {
             let predicate = <$backend_ty>::query_membership_predicate(query);
             assert_eq!(
                 predicate(ColliderHandle::invalid(), &collider),
-                filter.matches_query(($expected_mask)(&query))
+                acacia_ecs::engine::collision_filter_matches_query(filter, ($expected_mask)(&query))
             );
             kani::cover!(true, "proof input is reachable");
         }

@@ -163,7 +163,7 @@ impl SessionUpdate {
 #[cfg(feature = "audio")]
 #[derive(Clone, Copy)]
 pub struct AudioRoute<'a> {
-    pub state: Option<&'a acacia_audio::AudioState>,
+    pub state: Option<&'a acacia_audio::engine::AudioState>,
     pub clock: Option<&'a acacia_audio::AudioClock>,
     pub voice: u32,
     /// What the surface asks of the mixer. Passed in rather than held by the

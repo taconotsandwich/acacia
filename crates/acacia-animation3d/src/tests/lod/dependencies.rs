@@ -38,7 +38,10 @@ fn bindings_follow_dependencies_as_they_load_and_reload() {
     assert_eq!(scene.bones(entity), (0..10).collect::<Vec<_>>());
     assert_eq!(scene.bindings(), 1);
     // A reload is a new asset, even though its id stays the same.
-    assert!(loaded.reload_with(database(id, &skeleton, clip.id(), vec![1])));
+    assert!(acacia_loader::engine::handle_reload_with(
+        &loaded,
+        database(id, &skeleton, clip.id(), vec![1])
+    ));
     scene.run();
     assert_eq!(scene.bones(entity), (0..9).collect::<Vec<_>>());
     assert_eq!(scene.bindings(), 1);

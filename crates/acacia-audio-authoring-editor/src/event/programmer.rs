@@ -15,8 +15,8 @@ use std::time::{Duration, Instant};
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioClip, AudioClipLoadType, AudioEvent, AudioEventId, AudioEvents, AudioMixerSettings, AudioNotice, AudioState,
-    EventState, Fade, Quantization,
+    Audio, AudioClip, AudioClipLoadType, AudioEvent, AudioEventId, AudioEvents, AudioMixerSettings, AudioNotice,
+    EventState, Fade, Quantization, engine::AudioState,
 };
 use acacia_editor_protocol::routes::api;
 use acacia_editor_rs::{EditorContext, EditorEventKind, json};
@@ -67,9 +67,10 @@ impl AuditionState {
 }
 
 fn load_clip(app: &App, file: &Path) -> Result<AudioClip, String> {
-    let state = app.world.resource::<AudioState>();
+    let audio = app.world.resource::<Audio>();
+    let state = AudioState::of(&audio);
     let clip = load_single_clip(
-        &state,
+        state,
         "audition",
         "clip",
         file,
@@ -130,7 +131,8 @@ impl Audition {
     /// where that leaves the audition.
     pub(super) fn pump(&mut self) -> AuditionState {
         if self.manual {
-            let state = self.app.world.resource::<AudioState>();
+            let audio = self.app.world.resource::<Audio>();
+            let state = AudioState::of(&audio);
             let rate = f64::from(state.clock_handle().sample_rate());
             let frames = (self.rendered_at.elapsed().as_secs_f64() * rate) as usize;
             self.rendered_at = Instant::now();
@@ -192,11 +194,12 @@ impl Audition {
     /// The voices the engine holds, and whether the event's instance still lives.
     #[cfg(test)]
     pub(super) fn holds(&self) -> (usize, bool) {
-        let state = self.app.world.resource::<AudioState>();
+        let audio = self.app.world.resource::<Audio>();
+        let state = AudioState::of(&audio);
         let mixer = self.app.world.resource::<acacia_audio::AudioMixer>();
         let events = self.app.world.resource::<AudioEvents>();
         (
-            acacia_audio::AudioInspection::capture(&state, &mixer, None, None)
+            acacia_audio::AudioInspection::capture(state, &mixer, None, None)
                 .voices
                 .len(),
             events.instance(self.event).is_some(),

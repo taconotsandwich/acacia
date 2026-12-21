@@ -5,7 +5,9 @@ use std::collections::HashMap;
 use std::f32::consts::FRAC_1_SQRT_2;
 use std::sync::Arc;
 
-use acacia_audio::{AudioEventId, AudioEvents, AudioState, EventInstance, EventState, Fade, Quantization};
+use acacia_audio::{
+    Audio, AudioEventId, AudioEvents, EventInstance, EventState, Fade, Quantization, engine::AudioState,
+};
 
 use super::*;
 use crate::audio_authoring::audio_event::stage::{parse, wave};
@@ -133,7 +135,7 @@ fn lines_typed_here_play_by_their_labels_at_the_weights_the_test_counts() {
     editor.stop();
 
     let (mut stage, text, lines) = staged(&saved);
-    let events = AudioEvents::new(&stage.engine.app.world.resource::<AudioState>(), 512, 7).unwrap();
+    let events = AudioEvents::new(AudioState::of(&stage.engine.app.world.resource::<Audio>()), 512, 7).unwrap();
     *stage.events() = events;
     let root = stage.events().create(Arc::new(parse(&text))).unwrap();
 
@@ -145,7 +147,7 @@ fn lines_typed_here_play_by_their_labels_at_the_weights_the_test_counts() {
     }
 
     // Lines of one path take the turns the panel's test counted, seed for seed.
-    let events = AudioEvents::new(&stage.engine.app.world.resource::<AudioState>(), 512, 7).unwrap();
+    let events = AudioEvents::new(AudioState::of(&stage.engine.app.world.resource::<Audio>()), 512, 7).unwrap();
     *stage.events() = events;
     let root = stage.events().create(Arc::new(parse(&text))).unwrap();
     let mut counts: HashMap<&str, usize> = HashMap::new();

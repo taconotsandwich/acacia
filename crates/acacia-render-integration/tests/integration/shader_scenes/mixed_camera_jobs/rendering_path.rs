@@ -267,11 +267,11 @@ fn face_view(app: &mut App, camera3d: acacia_ecs::Entity, distance: f32) {
         exposure.ev100 = 0.0;
         cam.set_exposure(exposure);
     }
-    *app.world.get_component_mut::<WorldTransform3D>(camera3d).unwrap() = WorldTransform3D {
-        position: FACE + distance * Vec3::Z,
-        rotation: Quat::from_rotation_y(PI),
-        scale: Vec3::ONE,
-    };
+    *app.world.get_component_mut::<WorldTransform3D>(camera3d).unwrap() = acacia_ecs::Transform3D::identity()
+        .with_local_position(FACE + distance * Vec3::Z)
+        .with_local_rotation(Quat::from_rotation_y(PI))
+        .with_local_scale(Vec3::ONE)
+        .to_world();
 }
 
 fn white() -> PbrMaterial {
@@ -311,10 +311,9 @@ fn lamp(app: &mut App) {
     );
     app.world.add_component(
         lamp,
-        WorldTransform3D {
-            position: FACE + 2.0 * Vec3::Z,
-            ..Default::default()
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(FACE + 2.0 * Vec3::Z)
+            .to_world(),
     );
 }
 
@@ -330,10 +329,9 @@ fn sun(app: &mut App) {
     );
     app.world.add_component(
         sun,
-        WorldTransform3D {
-            rotation: Quat::from_rotation_y(3.0 * FRAC_PI_4),
-            ..Default::default()
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_rotation(Quat::from_rotation_y(3.0 * FRAC_PI_4))
+            .to_world(),
     );
 }
 
@@ -353,11 +351,11 @@ pub(super) fn shadow_occluder(app: &mut App, position: Vec3, size: f32) -> acaci
         .add_component(occluder, MeshRenderer::default().with_material(material));
     app.world.add_component(
         occluder,
-        WorldTransform3D {
-            position,
-            rotation: Quat::IDENTITY,
-            scale: Vec3::splat(size),
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(position)
+            .with_local_rotation(Quat::IDENTITY)
+            .with_local_scale(Vec3::splat(size))
+            .to_world(),
     );
     occluder
 }
@@ -456,11 +454,11 @@ fn spawn_fading_sheet(app: &mut App) {
         .add_component(sheet, MeshRenderer::default().with_material(material));
     app.world.add_component(
         sheet,
-        WorldTransform3D {
-            position: Vec3::new(0.0, 0.0, 20.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::new(200.0, 200.0, 1.0),
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(Vec3::new(0.0, 0.0, 20.0))
+            .with_local_rotation(Quat::IDENTITY)
+            .with_local_scale(Vec3::new(200.0, 200.0, 1.0))
+            .to_world(),
     );
 }
 

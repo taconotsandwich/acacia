@@ -92,7 +92,7 @@ impl SettingBlock {
 
 impl TryFrom<(SettingSchema, Vec<SettingOverride<SettingValue>>)> for SettingBlock {
     type Error = SettingError;
-    fn try_from((schema, values): (SettingSchema, Vec<SettingOverride<SettingValue>>)) -> Result<Self, Self::Error> {
+    fn try_from((schema, values): (SettingSchema, Vec<SettingOverride<SettingValue>>)) -> Result<Self, SettingError> {
         schema.validate()?;
         Self::with_values(Arc::new(schema), values)
     }

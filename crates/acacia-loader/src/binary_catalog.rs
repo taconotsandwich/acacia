@@ -5,13 +5,30 @@ use acacia_core::{AssetId, PackCompression};
 use uuid::Uuid;
 
 use crate::catalog::{Catalog, CatalogEntry, GroupDescriptor, GroupId, build_by_key};
+use crate::engine::asset_error_from_binary;
 use crate::error::AssetError;
-use acacia_binary::binary_io::{read_str, read_u16, read_u32, read_u64};
+use acacia_binary::binary_io;
 #[cfg(any(feature = "authoring", test))]
 use acacia_binary::{
     BinaryError,
     binary_io::{checked_u16_len, checked_u32_len, write_str, write_u16, write_u32, write_u64},
 };
+
+fn read_str<'a>(bytes: &'a [u8], pos: &mut usize) -> Result<&'a str, AssetError> {
+    binary_io::read_str(bytes, pos).map_err(asset_error_from_binary)
+}
+
+fn read_u16(bytes: &[u8], pos: &mut usize) -> Result<u16, AssetError> {
+    binary_io::read_u16(bytes, pos).map_err(asset_error_from_binary)
+}
+
+fn read_u32(bytes: &[u8], pos: &mut usize) -> Result<u32, AssetError> {
+    binary_io::read_u32(bytes, pos).map_err(asset_error_from_binary)
+}
+
+fn read_u64(bytes: &[u8], pos: &mut usize) -> Result<u64, AssetError> {
+    binary_io::read_u64(bytes, pos).map_err(asset_error_from_binary)
+}
 
 // ---------------------------------------------------------------------------
 // Binary format constants

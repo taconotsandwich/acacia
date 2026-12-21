@@ -92,8 +92,8 @@ const SHELL: &str = r#"<!DOCTYPE html><html><body><div id="ui-designer-canvas"><
 /// A canvas on the primary window showing `document`.
 fn shell_canvas(document: acacia_node::NodeAsset) -> UICanvas {
     let handle = Handle::new(AssetId::new());
-    assert!(handle.set_loading());
-    assert!(handle.set_loaded(document));
+    assert!(acacia_loader::engine::handle_set_loading(&handle));
+    assert!(acacia_loader::engine::handle_set_loaded(&handle, document));
     UICanvas {
         document_id: handle,
         mode: RenderMode::ScreenSpaceOverlay,

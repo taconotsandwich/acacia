@@ -165,19 +165,13 @@ fn select_lod_level_holds_level_inside_hysteresis_band() {
     let hysteresis = 0.1;
     let just_above = LOD0_SCREEN_THRESHOLD * 1.05;
     let (level_from_one, _) = select_lod_level(just_above, 3, 1, hysteresis, lod_threshold);
-    assert_eq!(
-        level_from_one, 1,
-        "previous level should stick inside the band"
-    );
+    assert_eq!(level_from_one, 1, "previous level should stick inside the band");
 
     // Conversely, an entity that was on level 0 and is now slightly below
     // the boundary must also stick.
     let just_below = LOD0_SCREEN_THRESHOLD * 0.95;
     let (level_from_zero, _) = select_lod_level(just_below, 3, 0, hysteresis, lod_threshold);
-    assert_eq!(
-        level_from_zero, 0,
-        "previous level should stick inside the band"
-    );
+    assert_eq!(level_from_zero, 0, "previous level should stick inside the band");
 }
 
 #[test]
@@ -201,9 +195,9 @@ fn lod_select_system_writes_index_and_crossfade_for_visible_entity() {
     use crate::camera3d::{Camera3D, ProjectionType};
     use crate::components::MeshFilter;
     use crate::visibility::VisibilityBitset3D;
-    use acacia_core::AssetId;
     use acacia_core::Aabb3D;
-    use acacia_ecs::{WorldTransform3D, IntoSystem, System, World};
+    use acacia_core::AssetId;
+    use acacia_ecs::{IntoSystem, System, World, WorldTransform3D};
     use acacia_gpu::GpuTextureId;
     use acacia_loader::Handle;
     use acacia_mesh::Mesh;
@@ -216,8 +210,8 @@ fn lod_select_system_writes_index_and_crossfade_for_visible_entity() {
             ..Default::default()
         });
         let handle = Handle::new(AssetId::new());
-        handle.set_loading();
-        handle.set_loaded(mesh);
+        acacia_loader::engine::handle_set_loading(&handle);
+        acacia_loader::engine::handle_set_loaded(&handle, mesh);
         handle
     }
 
@@ -254,20 +248,12 @@ fn lod_select_system_writes_index_and_crossfade_for_visible_entity() {
     world.add_component(camera, WorldTransform3D::identity());
 
     let mesh_handle = make_unit_mesh_handle();
-    let lod_handles = vec![
-        mesh_handle.clone(),
-        mesh_handle.clone(),
-        mesh_handle.clone(),
-    ];
+    let lod_handles = vec![mesh_handle.clone(), mesh_handle.clone(), mesh_handle.clone()];
 
     let entity = world.spawn();
     world.add_component(
         entity,
-        WorldTransform3D {
-            position: Vec3::new(0.0, 0.0, -50.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
+        acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 0.0, -50.0), Quat::IDENTITY, Vec3::ONE),
     );
     world.add_component(
         entity,
@@ -276,9 +262,7 @@ fn lod_select_system_writes_index_and_crossfade_for_visible_entity() {
             lod_meshes: lod_handles,
         },
     );
-    world
-        .resource_mut::<VisibilityBitset3D>()
-        .set(entity.index(), true);
+    world.resource_mut::<VisibilityBitset3D>().set(entity.index(), true);
 
     let mut system = lod_select_system.into_system();
     system.initialize(&mut world);

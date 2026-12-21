@@ -335,7 +335,7 @@ impl ViewportRenderer {
             let transform = self.app.world.get_component::<WorldTransform3D>(entity);
             for corner in aabb_corners(local_min, local_max) {
                 let world = match transform.as_ref() {
-                    Some(t) => t.rotation * (corner * t.scale) + t.position,
+                    Some(t) => t.rotation() * (corner * t.scale()) + t.position(),
                     None => corner,
                 };
                 if world.is_finite() {

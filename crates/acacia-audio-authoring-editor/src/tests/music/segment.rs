@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use acacia_audio::{AudioBankAsset, AudioEvent, AudioState, Quantization};
+use acacia_audio::{Audio, AudioBankAsset, AudioEvent, Quantization, engine::AudioState};
 use acacia_audio_event_model::{tempo::SegmentCues, tempo::TimelineTempo};
 use acacia_script_host::editor::AssetId;
 
@@ -234,10 +234,7 @@ fn saved_exit_and_entry_cues_hand_over_on_the_samples_their_grids_name() {
         apply_text(event, ENTRY, "beat 2").unwrap();
     });
     let bank = stage.bank;
-    stage
-        .app
-        .world
-        .resource::<AudioState>()
+    AudioState::of(&stage.app.world.resource::<Audio>())
         .banks()
         .insert(
             bank,

@@ -20,8 +20,12 @@ fn check_cut_motion(gpu: &GpuDevice) {
     let second = app.world.spawn();
     let mut second_camera = app.world.get_component::<Camera3D>(camera).unwrap().clone();
     second_camera.set_priority(second_camera.priority() + 1);
-    let mut pose = *app.world.get_component::<WorldTransform3D>(camera).unwrap();
-    pose.position.x += SIZE as f32;
+    let base = *app.world.get_component::<WorldTransform3D>(camera).unwrap();
+    let pose = acacia_ecs::engine::world_transform_3d(
+        base.position() + Vec3::new(SIZE as f32, 0.0, 0.0),
+        base.rotation(),
+        base.scale(),
+    );
     app.world.add_component(second, second_camera);
     app.world.add_component(second, pose);
     install_probe(&mut app, gpu);
@@ -56,7 +60,7 @@ fn check_cut_motion(gpu: &GpuDevice) {
         app.world
             .get_component_mut::<WorldTransform3D>(entity)
             .unwrap()
-            .position
+            .position()
             .x += 4.0;
     }
     app.world
@@ -83,7 +87,7 @@ fn check_cut_motion(gpu: &GpuDevice) {
         app.world
             .get_component_mut::<WorldTransform3D>(entity)
             .unwrap()
-            .position
+            .position()
             .x += 4.0;
     }
     let (_, ordinary) = render_probed(&mut app, &target, gpu);

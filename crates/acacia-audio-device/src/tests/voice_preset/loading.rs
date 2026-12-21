@@ -79,8 +79,11 @@ fn preset(names: &[&str]) -> AudioPreset {
 
 fn impulse() -> Handle<AudioClip> {
     let handle = Handle::new(acacia_core::AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(AudioClip::buffered(std::sync::Arc::from([0.25]), 1_000, 1, 1, 0.001));
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(
+        &handle,
+        AudioClip::buffered(std::sync::Arc::from([0.25]), 1_000, 1, 1, 0.001),
+    );
     handle
 }
 
@@ -105,15 +108,16 @@ fn partial_preset_loading_installs_nothing_and_failure_releases_prepared_effects
     let mut h = Harness::new();
     let first = impulse();
     let second = Handle::new(acacia_core::AssetId::new());
-    second.set_loading();
+    acacia_loader::engine::handle_set_loading(&second);
     h.audio.apply_preset(h.voice, &preset(&["first", "second"])).unwrap();
     h.audio
         .update_impulse_responses(|name| Ok(if name == "first" { first.clone() } else { second.clone() }));
     assert!(h.commands.is_empty());
     h.assert_original();
-    second.set_failed(std::sync::Arc::new(acacia_loader::AssetError::Deserialize(
-        "bad impulse".into(),
-    )));
+    acacia_loader::engine::handle_set_failed(
+        &second,
+        std::sync::Arc::new(acacia_loader::AssetError::Deserialize("bad impulse".into())),
+    );
     h.audio
         .update_impulse_responses(|_| panic!("resolved handles remain owned by the request"));
     assert!(matches!(

@@ -78,10 +78,11 @@ fn render(world: &mut World, frame: &mut RenderFrame<'_>, _: RenderOutputDescrip
         .get_component_mut::<Camera3D>(state.camera)
         .unwrap()
         .set_render_type(CameraRenderType::Base);
-    *world.get_component_mut::<WorldTransform3D>(state.camera).unwrap() = WorldTransform3D {
-        position: state.pose.position + if state.mismatch { Vec3::X * 20.0 } else { Vec3::ZERO },
-        ..state.pose
-    };
+    *world.get_component_mut::<WorldTransform3D>(state.camera).unwrap() = acacia_ecs::engine::world_transform_3d(
+        state.pose.position() + if state.mismatch { Vec3::X * 20.0 } else { Vec3::ZERO },
+        state.pose.rotation(),
+        state.pose.scale(),
+    );
     // Use the real driver and its output preparers. The actual retained view
     // and GPU uniforms stay fixed while the canonical resolver sees this pose.
     let descriptor = output(world);

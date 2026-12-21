@@ -1,8 +1,8 @@
 use acacia_app::{App, MinimalPlugins, Time};
-use acacia_audio::{AudioListener3D, AudioPlugin, AudioSource3D, AudioSourceSettings, AudioState};
+use acacia_audio::{Audio, AudioListener3D, AudioPlugin, AudioSource3D, AudioSourceSettings};
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{Transform3D, WorldTransform3D};
-use acacia_input::{InputPlugin, InputResource};
+use acacia_input::{Input, InputPlugin};
 use acacia_light3d::DirectionalLight3D;
 use acacia_loader::{AssetLoaderPlugin, AssetServer, Handle};
 use acacia_material::{DrawLists, LitPlugin, PbrPlugin, UnlitPlugin};
@@ -90,8 +90,8 @@ fn core_plugins_bootstrap_headless_scene_and_run_frame() {
     assert!(app.world.get_resource::<AcaciaRenderer>().is_some());
     assert!(app.world.get_resource::<DrawLists>().is_some());
     assert!(app.world.get_resource::<PhysicsWorld3D>().is_some());
-    assert!(app.world.get_resource::<InputResource>().is_some());
-    assert!(app.world.get_resource::<AudioState>().is_some());
+    assert!(app.world.get_resource::<Input>().is_some());
+    assert!(app.world.get_resource::<Audio>().is_some());
 
     app.world
         .resource::<AcaciaRenderer>()
@@ -103,7 +103,7 @@ fn core_plugins_bootstrap_headless_scene_and_run_frame() {
     assert!(app.world.get_component::<Rigidbody3D>(renderable).is_some());
     assert!(app.world.get_component::<AudioSource3D>(renderable).is_some());
     assert!(app.world.get_component::<Camera3D>(camera).is_some());
-    assert!(app.world.resource::<InputResource>().frame >= 1);
+    assert!(app.world.resource::<Input>().frame_number() >= 1);
 }
 
 #[test]

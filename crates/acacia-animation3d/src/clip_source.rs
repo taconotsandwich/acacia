@@ -278,7 +278,7 @@ pub(crate) fn resolve_asset<T: Asset>(server: &AssetServer, id: AssetId) -> Resu
         .get_handle::<T>(id)
         .or_else(|| server.has_catalog_entry(id).then(|| server.load::<T>(id)))
         .ok_or(ClipSampleError::Missing { asset: id })?;
-    if let Some(error) = handle.error() {
+    if let Some(error) = acacia_loader::engine::handle_error(&handle) {
         return Err(ClipSampleError::LoadFailed {
             asset: id,
             reason: error.to_string(),

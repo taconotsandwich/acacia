@@ -5,7 +5,7 @@ use super::*;
 #[cfg(feature = "action-maps")]
 use crate::mapping::candidates::DeviceView;
 
-impl InputResource {
+impl InputState {
     pub fn poll_tick(&mut self, delta: f64) -> Result<(), InputPollError> {
         #[cfg(feature = "action-maps")]
         for (_, user) in self.users.iter() {

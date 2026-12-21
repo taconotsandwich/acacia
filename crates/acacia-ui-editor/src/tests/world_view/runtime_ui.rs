@@ -8,8 +8,8 @@ fn runtime_ui_snapshots_remount_the_compiled_asset_and_restore_presentation() {
         r#"<!DOCTYPE html><html><body><div id="play">old</div></body></html>"#,
     );
     let handle = Handle::<acacia_node::NodeAsset>::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(authored);
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, authored);
     renderer.app.world.add_component(entity, screen_space_canvas(handle));
     renderer.entity_to_node.insert(entity, node_id.to_string());
     acacia_ui_mount::systems::canvas_sync::ui_canvas_sync_system(&mut renderer.app.world);

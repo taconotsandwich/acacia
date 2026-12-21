@@ -5,7 +5,7 @@
 use acacia_audio_analysis::{AudioSpectrumOptions, AudioSpectrumSnapshot, AudioSpectrumWindow};
 use acacia_audio_clock::Fade;
 use acacia_audio_core::{AudioVoiceId, BusId, clip::AudioClip};
-use acacia_audio_device::{AudioMixer, AudioState};
+use acacia_audio_device::{Audio, AudioMixer, AudioState};
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::mixer::state::delivery::MixerDeliveryInternal;
@@ -46,7 +46,7 @@ impl Game {
         let mut engine = MixerEngine::new_from_config(&config);
         engine.clock = audio.clock_handle();
         let mut world = World::new();
-        world.insert_resource(audio);
+        world.insert_resource(audio.into_audio());
         world.insert_resource(mixer);
         acacia_inspection::register_provider(
             &mut world,
@@ -153,7 +153,9 @@ impl Game {
             looping: true,
             ..Default::default()
         };
-        self.world.resource_mut::<AudioState>().play(&clip, &options).unwrap()
+        AudioState::of_mut(self.world.resource_mut::<Audio>())
+            .play(&clip, &options)
+            .unwrap()
     }
 }
 
@@ -233,7 +235,9 @@ fn reset_forgets_what_was_heard_and_stop_removes_the_row() {
     let heard = game.reading(MASTER).loudness.unwrap();
     assert!(heard.max_momentary_lufs.is_some());
 
-    game.world.resource_mut::<AudioState>().stop(voice, Fade::NONE).unwrap();
+    AudioState::of_mut(game.world.resource_mut::<Audio>())
+        .stop(voice, Fade::NONE)
+        .unwrap();
     game.render(BLOCK);
     game.accept(json!({"operation": "reset_loudness", "bus": 0}));
     game.render(4800);

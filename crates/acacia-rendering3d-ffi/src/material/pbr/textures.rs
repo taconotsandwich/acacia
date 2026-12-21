@@ -31,10 +31,17 @@ fn write_samplers(samplers: &[acacia_render::material::TextureSampler; 10], word
 }
 
 fn read_samplers(words: &[u32]) -> Option<[acacia_render::material::TextureSampler; 10]> {
-    use acacia_core::{FilterMode, TextureWrapMode};
     use acacia_render::material::TextureSampler;
-    let wrap = |value: u32| u8::try_from(value).ok().and_then(TextureWrapMode::from_u8);
-    let filter = |value: u32| u8::try_from(value).ok().and_then(FilterMode::from_u8);
+    let wrap = |value: u32| {
+        u8::try_from(value)
+            .ok()
+            .and_then(acacia_core::engine::texture_wrap_mode_from_u8)
+    };
+    let filter = |value: u32| {
+        u8::try_from(value)
+            .ok()
+            .and_then(acacia_core::engine::filter_mode_from_u8)
+    };
     let mut samplers = [TextureSampler::default(); 10];
     for (sampler, words) in samplers.iter_mut().zip(words.as_chunks::<5>().0.iter()) {
         *sampler = TextureSampler {

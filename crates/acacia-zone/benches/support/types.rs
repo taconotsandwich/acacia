@@ -1,7 +1,8 @@
 use acacia_ecs::World;
 use glam::Vec3;
 
-use super::zone_api::{ZoneOverride, ZoneOverrideRegistry, ZoneType, Zones};
+use super::zone_api::engine::Zones;
+use super::zone_api::{ZoneOverride, ZoneOverrideRegistry, ZoneType};
 use acacia_core::{SettingOverride, SettingRange};
 
 #[derive(Debug, Clone, PartialEq, Default, acacia_derive::ZoneOverride)]

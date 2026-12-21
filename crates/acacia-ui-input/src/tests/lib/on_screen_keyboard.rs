@@ -63,7 +63,7 @@ fn gamepad_modal_osk_opens_types_updates_env_inset_commits_and_respects_cancel_a
 
     use acacia_input::provider::{ControlInfo, InputDeviceDescription, InputProvider};
     use acacia_input::types::InputControlBindingKind;
-    use acacia_input::{InputDeviceId, InputResource, InputValue, QueuedInputEvent};
+    use acacia_input::{InputDeviceId, InputValue, QueuedInputEvent, engine::InputState};
     use acacia_window::{TextInputPurpose, WindowEvent, WindowEventKind, WindowInputFrames};
 
     struct PadProvider {
@@ -107,7 +107,7 @@ fn gamepad_modal_osk_opens_types_updates_env_inset_commits_and_respects_cancel_a
     world.insert_resource(UIOnScreenKeyboard::default());
 
     let queue = Arc::new(Mutex::new(Vec::<QueuedInputEvent>::new()));
-    let mut input = InputResource::new();
+    let mut input = InputState::new();
     input.set_provider(Box::new(PadProvider {
         devices: vec![InputDeviceDescription {
             id: InputDeviceId(2),
@@ -123,7 +123,7 @@ fn gamepad_modal_osk_opens_types_updates_env_inset_commits_and_respects_cancel_a
         queue: Arc::clone(&queue),
     }));
     input.enable_ui_actions();
-    world.insert_resource(input);
+    world.insert_resource(input.into_input());
 
     let hud = node_index(&world, base, "#hud");
     let email = node_index(&world, base, "#email");

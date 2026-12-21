@@ -31,16 +31,14 @@ fn f64_vec(value: &EditorHostValue, name: &str) -> Vec<f64> {
 fn world_transform_2d_composes_runtime_transforms_and_stops_at_general_parents() {
     crate::initialize_editor_registry();
     for general in [false, true] {
-        let parent_transform = Transform2D {
-            position: Vec2::new(2.0, 3.0),
-            rotation: 0.4,
-            scale: Vec2::new(2.0, -3.0),
-        };
-        let child_transform = Transform2D {
-            position: Vec2::new(0.5, 0.2),
-            rotation: 0.8,
-            scale: Vec2::new(-0.7, 1.1),
-        };
+        let parent_transform = Transform2D::identity()
+            .with_local_position(Vec2::new(2.0, 3.0))
+            .with_local_rotation(0.4)
+            .with_local_scale(Vec2::new(2.0, -3.0));
+        let child_transform = Transform2D::identity()
+            .with_local_position(Vec2::new(0.5, 0.2))
+            .with_local_rotation(0.8)
+            .with_local_scale(Vec2::new(-0.7, 1.1));
         let mut parent = Node::new_with_dimension(
             "parent",
             "Parent",

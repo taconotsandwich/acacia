@@ -9,15 +9,18 @@ use acacia_scripting_core::ffi::world_ptr::enter_world;
 
 fn asset() -> u64 {
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(AudioSnapshot {
-        name: "水中".into(),
-        priority: 1,
-        bus_volumes: vec![("Master".into(), -12.0)],
-        effect_params: vec![],
-        fade_in_seconds: 2.0,
-        fade_out_seconds: 3.0,
-    });
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(
+        &handle,
+        AudioSnapshot {
+            name: "水中".into(),
+            priority: 1,
+            bus_volumes: vec![("Master".into(), -12.0)],
+            effect_params: vec![],
+            fade_in_seconds: 2.0,
+            fade_out_seconds: 3.0,
+        },
+    );
     alloc_asset_handle(UntypedHandle::from_typed(&handle))
 }
 

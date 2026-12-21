@@ -241,11 +241,7 @@ fn static_batches_coexist_with_a_renderer_on_the_same_owner() {
         .add_component(scene.owner.entity, MeshRenderer::default().with_material(material));
     scene.app.world.add_component(
         scene.owner.entity,
-        WorldTransform3D {
-            position: Vec3::X,
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
+        acacia_ecs::engine::world_transform_3d(Vec3::X, Quat::IDENTITY, Vec3::ONE),
     );
     scene.insert(0.0);
     let pixels = scene.render(&gpu);
@@ -370,11 +366,11 @@ fn static_batch_casts_a_shadow() {
         .app
         .world
         .get_component_mut::<WorldTransform3D>(scene.camera)
-        .unwrap() = WorldTransform3D {
-        position: Vec3::new(0.0, 6.0, 0.0),
-        rotation: Quat::from_rotation_x(std::f32::consts::FRAC_PI_2) * Quat::from_rotation_z(std::f32::consts::PI),
-        scale: Vec3::ONE,
-    };
+        .unwrap() = acacia_ecs::engine::world_transform_3d(
+        Vec3::new(0.0, 6.0, 0.0),
+        Quat::from_rotation_x(std::f32::consts::FRAC_PI_2) * Quat::from_rotation_z(std::f32::consts::PI),
+        Vec3::ONE,
+    );
     let floor_material = MaterialId(AssetId::new());
     scene
         .app
@@ -396,11 +392,7 @@ fn static_batch_casts_a_shadow() {
     );
     scene.app.world.add_component(
         floor,
-        WorldTransform3D {
-            position: Vec3::new(0.0, -1.0, 0.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::new(6.0, 0.1, 6.0),
-        },
+        acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, -1.0, 0.0), Quat::IDENTITY, Vec3::new(6.0, 0.1, 6.0)),
     );
     scene
         .app
@@ -413,11 +405,11 @@ fn static_batch_casts_a_shadow() {
         .add_component(light, acacia_light3d::DirectionalLight3D::default());
     scene.app.world.add_component(
         light,
-        WorldTransform3D {
-            position: Vec3::ZERO,
-            rotation: Quat::from_rotation_arc(Vec3::Z, Vec3::new(1.0, -1.0, 0.4).normalize()),
-            scale: Vec3::ONE,
-        },
+        acacia_ecs::engine::world_transform_3d(
+            Vec3::ZERO,
+            Quat::from_rotation_arc(Vec3::Z, Vec3::new(1.0, -1.0, 0.4).normalize()),
+            Vec3::ONE,
+        ),
     );
     let instances = [100.0, -2.0].map(|x| InstanceData {
         model_matrix: Mat4::from_translation(Vec3::new(x, 0.0, 0.0)).to_cols_array_2d(),
@@ -473,11 +465,7 @@ fn static_batch_casts_a_shadow() {
     );
     scene.app.world.add_component(
         ordinary,
-        WorldTransform3D {
-            position: Vec3::new(-2.0, 0.0, 0.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
+        acacia_ecs::engine::world_transform_3d(Vec3::new(-2.0, 0.0, 0.0), Quat::IDENTITY, Vec3::ONE),
     );
     let ordinary_shadowed = scene.render(&gpu);
     let darker_floor_pixels = |image: &[u8]| {

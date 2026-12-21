@@ -6,25 +6,24 @@ use acacia_zone::{Zone3D, ZoneProfile, ZoneShape3D};
 
 fn zone(fixture: &mut Fixture, center: Vec3, radius: f32, coverage: f32, weight: f32) -> Entity {
     let profile = Handle::new(AssetId::new());
-    assert!(profile.set_loading());
-    assert!(
-        profile.set_loaded(
-            ZoneProfile::new()
-                .with(
-                    &fixture
-                        .scene
-                        .app
-                        .world
-                        .resource::<acacia_zone::ZoneOverrideRegistry>()
-                        .register()
-                        .unwrap(),
-                    crate::cloud_zone::CloudCoverageOverride {
-                        coverage: SettingOverride::set(coverage),
-                    },
-                )
-                .unwrap()
-        )
-    );
+    assert!(acacia_loader::engine::handle_set_loading(&profile));
+    assert!(acacia_loader::engine::handle_set_loaded(
+        &profile,
+        ZoneProfile::new()
+            .with(
+                &fixture
+                    .scene
+                    .app
+                    .world
+                    .resource::<acacia_zone::ZoneOverrideRegistry>()
+                    .register()
+                    .unwrap(),
+                crate::cloud_zone::CloudCoverageOverride {
+                    coverage: SettingOverride::set(coverage),
+                },
+            )
+            .unwrap()
+    ));
     let entity = fixture.scene.app.world.spawn();
     fixture.scene.app.world.insert(
         entity,
@@ -36,10 +35,9 @@ fn zone(fixture: &mut Fixture, center: Vec3, radius: f32, coverage: f32, weight:
     );
     fixture.scene.app.world.insert(
         entity,
-        WorldTransform3D {
-            position: center,
-            ..Default::default()
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(center)
+            .to_world(),
     );
     entity
 }
@@ -151,25 +149,25 @@ fn qualify(gpu: &GpuDevice) {
     // Capture keys resolve at the stable origin even after a local view prepared.
     let empty_origin = cloud_render::capture_field(&mut zoned.scene.app.world);
     assert!(empty_origin.is_none());
-    zoned
+    let zone_wt = zoned
         .scene
         .app
         .world
         .get_component_mut::<WorldTransform3D>(zone)
-        .unwrap()
-        .position = Vec3::ZERO;
-    acacia_zone::Zones::prepare(&mut zoned.scene.app.world);
+        .unwrap();
+    *zone_wt = acacia_ecs::engine::world_transform_3d(Vec3::ZERO, zone_wt.rotation(), zone_wt.scale());
+    acacia_zone::engine::Zones::prepare(&mut zoned.scene.app.world);
     let origin = cloud_render::capture_field(&mut zoned.scene.app.world).unwrap();
     assert_eq!(origin.key.params.layer[2], 0.5);
     assert_eq!(origin.key.params.offset[3], 1.0);
-    zoned
+    let zone_wt = zoned
         .scene
         .app
         .world
         .get_component_mut::<WorldTransform3D>(zone)
-        .unwrap()
-        .position = a.position;
-    acacia_zone::Zones::prepare(&mut zoned.scene.app.world);
+        .unwrap();
+    *zone_wt = acacia_ecs::engine::world_transform_3d(a.position, zone_wt.rotation(), zone_wt.scale());
+    acacia_zone::engine::Zones::prepare(&mut zoned.scene.app.world);
     assert!(cloud_render::capture_field(&mut zoned.scene.app.world).is_none());
     let after_capture = zoned.render(gpu, a, options);
     let expected_after_capture = authored.render(gpu, authored_view, options);
@@ -226,13 +224,13 @@ fn qualify(gpu: &GpuDevice) {
         super::super::capture::read_capture(&zoned.scene.app, gpu),
         clear_capture
     );
-    zoned
+    let zone_wt = zoned
         .scene
         .app
         .world
         .get_component_mut::<WorldTransform3D>(zone)
-        .unwrap()
-        .position = Vec3::ZERO;
+        .unwrap();
+    *zone_wt = acacia_ecs::engine::world_transform_3d(Vec3::ZERO, zone_wt.rotation(), zone_wt.scale());
     assert_eq!(super::super::render(&mut zoned.scene.app, gpu), [super::super::CAPTURE]);
     assert_eq!(
         zoned
@@ -276,13 +274,13 @@ fn qualify(gpu: &GpuDevice) {
         error < 0.004,
         "zoned capture must equal authored resolved coverage at unit exposure: {error}"
     );
-    zoned
+    let zone_wt = zoned
         .scene
         .app
         .world
         .get_component_mut::<WorldTransform3D>(zone)
-        .unwrap()
-        .position = a.position;
+        .unwrap();
+    *zone_wt = acacia_ecs::engine::world_transform_3d(a.position, zone_wt.rotation(), zone_wt.scale());
     assert_eq!(super::super::render(&mut zoned.scene.app, gpu), [super::super::CAPTURE]);
     assert_eq!(
         super::super::capture::read_capture(&zoned.scene.app, gpu),

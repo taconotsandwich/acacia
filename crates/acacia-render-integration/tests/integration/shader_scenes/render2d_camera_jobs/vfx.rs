@@ -121,15 +121,13 @@ fn assert_particle_views(on_gpu: bool, in_texture: bool, samples: u32, scale: f3
             }
             app.world.add_component(
                 emitter,
-                WorldTransform2D {
-                    position: Vec2::new(x, 0.0),
-                    ..Default::default()
-                },
+                acacia_ecs::Transform2D::identity()
+                    .with_local_position(Vec2::new(x, 0.0))
+                    .to_world(),
             );
             app.world.add_component(emitter, RenderLayers(1 << index));
         }
-        app.world
-            .resource_mut::<acacia_app::Time>()
+        acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<acacia_app::Time>())
             .advance_seconds_before_schedule(1.0 / 60.0);
         app.run_frame(FrameExecution::UpdateAndRender);
         let textures = app.world.resource::<TextureStore>();
@@ -232,10 +230,9 @@ fn assert_dimension_viewports(on_gpu: bool) {
             }
             app.world.add_component(
                 emitter,
-                WorldTransform2D {
-                    position: Vec2::new(64.0, 0.0),
-                    ..Default::default()
-                },
+                acacia_ecs::Transform2D::identity()
+                    .with_local_position(Vec2::new(64.0, 0.0))
+                    .to_world(),
             );
         } else {
             if on_gpu {
@@ -249,17 +246,15 @@ fn assert_dimension_viewports(on_gpu: bool) {
             }
             app.world.add_component(
                 emitter,
-                acacia_ecs::WorldTransform3D {
-                    position: glam::Vec3::new(-32.0, 0.0, 0.0),
-                    ..Default::default()
-                },
+                acacia_ecs::Transform3D::identity()
+                    .with_local_position(glam::Vec3::new(-32.0, 0.0, 0.0))
+                    .to_world(),
             );
         }
         app.world
             .add_component(emitter, RenderLayers(if in_2d { 2 } else { 1 }));
     }
-    app.world
-        .resource_mut::<acacia_app::Time>()
+    acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<acacia_app::Time>())
         .advance_seconds_before_schedule(1.0 / 60.0);
     let pixels = super::super::mixed_camera_jobs::render(&mut app, &target, &gpu);
     for (x, want) in [
@@ -347,8 +342,7 @@ fn assert_particle_order(on_gpu: bool) {
     }
     app.world.add_component(emitter, WorldTransform2D::default());
     const DT: f32 = 1.0 / 60.0;
-    app.world
-        .resource_mut::<acacia_app::Time>()
+    acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<acacia_app::Time>())
         .advance_seconds_before_schedule(DT);
     app.run_frame(FrameExecution::UpdateAndRender);
     let textures = app.world.resource::<TextureStore>();
@@ -478,8 +472,7 @@ fn assert_first_loading_camera_particles(on_gpu: bool) {
                 app.world.add_component(emitter, system);
             }
             app.world.add_component(emitter, WorldTransform2D::default());
-            app.world
-                .resource_mut::<acacia_app::Time>()
+            acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<acacia_app::Time>())
                 .advance_seconds_before_schedule(1.0 / 60.0);
             app.run_frame(FrameExecution::UpdateAndRender);
             let textures = app.world.resource::<TextureStore>();

@@ -60,7 +60,7 @@ fn deform_kernel_morphs_then_skins_like_the_cpu_reference() {
             } else {
                 [1.0, 0.0, 0.0, 0.0]
             };
-            SkinInfluence::from_arrays([0, 1, 0, 0], weights)
+            acacia_core::engine::skin_influence_from_arrays([0, 1, 0, 0], weights)
         })
         .collect::<Vec<_>>();
     let mut renderer = SkinnedMeshRenderer::default();
@@ -103,7 +103,7 @@ fn new_morph_targets_keep_a_skinned_output_and_its_history() {
     world.insert_resource(deformer_store(&gpu));
     let entity = Entity::new(1, 1);
     let matrices = [Mat4::from_translation(Vec3::new(0.5, 0.0, 0.0))];
-    let influences = vec![SkinInfluence::from_arrays([0; 4], [1.0, 0.0, 0.0, 0.0]); count];
+    let influences = vec![acacia_core::engine::skin_influence_from_arrays([0; 4], [1.0, 0.0, 0.0, 0.0]); count];
     let mut renderer = SkinnedMeshRenderer::default();
     renderer.set_skinning(matrices.to_vec(), influences.clone());
     let output = skinned_frame(&gpu, &mut world, &mut buffers, entity, &mesh, &renderer, base).expect("skinned output");

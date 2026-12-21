@@ -112,8 +112,8 @@ fn spawn_terrain_root(
     world.register_component::<Terrain3D>("Terrain3D");
     world.register_component::<TerrainTile>("TerrainTile");
     let handle = Handle::<TerrainData>::new(AssetId::new());
-    assert!(handle.set_loading());
-    assert!(handle.set_loaded(data));
+    assert!(acacia_loader::engine::handle_set_loading(&handle));
+    assert!(acacia_loader::engine::handle_set_loaded(&handle, data));
     let node = acacia_node::create_node(world, acacia_node::NodeDimension::D3);
     world.add_component(node, terrain(handle));
     node
@@ -134,8 +134,8 @@ fn spawn_terrain_node(world: &mut World) -> Entity {
     });
 
     let tile_data = Handle::<TerrainTileData>::new(AssetId::new());
-    assert!(tile_data.set_loading());
-    assert!(tile_data.set_loaded(sloped_tile()));
+    assert!(acacia_loader::engine::handle_set_loading(&tile_data));
+    assert!(acacia_loader::engine::handle_set_loaded(&tile_data, sloped_tile()));
     let tile = world.spawn();
     world.add_component(
         tile,

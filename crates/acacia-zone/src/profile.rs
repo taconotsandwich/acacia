@@ -234,7 +234,7 @@ impl ZoneProfile {
         Ok(profile)
     }
 
-    pub fn load(world: &World, asset_id: AssetId) -> Handle<Self> {
+    pub(crate) fn load(world: &World, asset_id: AssetId) -> Handle<Self> {
         if asset_id == AssetId::NIL {
             return Handle::new(asset_id);
         }
@@ -243,7 +243,7 @@ impl ZoneProfile {
             .map_or_else(|| Handle::new(asset_id), |server| server.load(asset_id))
     }
 
-    pub fn publish(&self, world: &World, asset_id: AssetId) -> Result<Handle<Self>, ZoneError> {
+    pub(crate) fn publish(&self, world: &World, asset_id: AssetId) -> Result<Handle<Self>, ZoneError> {
         self.validate()?;
         let server = world
             .get_resource::<AssetServer>()

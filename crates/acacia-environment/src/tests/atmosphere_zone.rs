@@ -6,27 +6,26 @@ use acacia_zone::{Zone3D, ZoneProfile};
 
 fn world(value: AtmosphereOverride, weight: f32) -> World {
     let mut world = World::new();
-    acacia_zone::Zones::install(&mut world);
+    acacia_zone::engine::Zones::install(&mut world);
     crate::zone_overrides::ZoneOverrides::register(&mut world);
     let profile = Handle::new(AssetId::new());
-    assert!(profile.set_loading());
-    assert!(
-        profile.set_loaded(
-            ZoneProfile::new()
-                .with(
-                    &world
-                        .resource::<acacia_zone::ZoneOverrideRegistry>()
-                        .register()
-                        .unwrap(),
-                    value
-                )
-                .unwrap()
-        )
-    );
+    assert!(acacia_loader::engine::handle_set_loading(&profile));
+    assert!(acacia_loader::engine::handle_set_loaded(
+        &profile,
+        ZoneProfile::new()
+            .with(
+                &world
+                    .resource::<acacia_zone::ZoneOverrideRegistry>()
+                    .register()
+                    .unwrap(),
+                value
+            )
+            .unwrap()
+    ));
     let zone = world.spawn();
     world.insert(zone, Zone3D::default().with_profile(profile).with_weight(weight));
     world.insert(zone, WorldTransform3D::default());
-    acacia_zone::Zones::prepare(&mut world);
+    acacia_zone::engine::Zones::prepare(&mut world);
     world
 }
 
@@ -50,7 +49,7 @@ fn disabled_and_invalid_overrides_preserve_valid_medium_semantics() {
     assert!(acacia_zone::ZoneOverride::encode_fields(&invalid).is_err());
     // An invalid value written directly via Rust API fails checked insert and leaves profile untouched.
     let mut check_world = World::new();
-    acacia_zone::Zones::install(&mut check_world);
+    acacia_zone::engine::Zones::install(&mut check_world);
     crate::zone_overrides::ZoneOverrides::register(&mut check_world);
     let binding = check_world
         .resource::<acacia_zone::ZoneOverrideRegistry>()

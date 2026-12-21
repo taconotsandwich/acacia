@@ -1,5 +1,5 @@
 use acacia_app::App;
-use acacia_audio::{AudioClock, AudioMixerSettings, AudioPlugin, AudioState};
+use acacia_audio::{Audio, AudioClock, AudioMixerSettings, AudioPlugin, engine::AudioState};
 use acacia_audio_ffi::ffi_types::{
     FfiAudioMemoryUsage, FfiMidiFileDispatchInfo, FfiMidiFileEventInfo, FfiMidiFileInfo, FfiMidiFilePlaybackStatus,
     FfiMidiFileTimedInfo, FfiMidiFileTimelineInfo, FfiMidiFileTrackInfo,
@@ -325,13 +325,13 @@ fn midi_file_musical_deadlines_follow_tempo_and_retire_with_runtime() {
         let player = playback(&timeline, 1, beat);
         assert_eq!(acacia_audio_schedule_release(beat), StatusCode::Ok);
         assert_eq!(acacia_audio_clock_set_bpm(60.0), StatusCode::Ok);
-        scope.with_mut(|world| world.resource::<AudioState>().render(240).unwrap());
+        scope.with_mut(|world| AudioState::of(&world.resource::<Audio>()).render(240).unwrap());
         let mut info = NO_DISPATCH;
         assert_eq!(peek(&player, &mut info), 0);
-        scope.with_mut(|world| world.resource::<AudioState>().render(240).unwrap());
+        scope.with_mut(|world| AudioState::of(&world.resource::<Audio>()).render(240).unwrap());
         assert_eq!(peek(&player, &mut info), 1);
         assert_eq!((info.scheduled_sample, info.actual_sample), (480, 480));
-        assert!(scope.with_mut(|world| world.resource::<AudioState>().request_stop_all()));
+        assert!(scope.with_mut(|world| AudioState::of(&world.resource::<Audio>()).request_stop_all()));
         assert_eq!(status(&player).flags & 1, 0);
         assert_eq!(peek(&player, &mut info), -1);
     })

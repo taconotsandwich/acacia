@@ -1,7 +1,7 @@
 use super::*;
 use crate::conversions::IntoFfi;
 use acacia_app::App;
-use acacia_audio_device::AudioState;
+use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_event::AudioPlugin;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::schema::output::AmbisonicOrder;
@@ -47,8 +47,7 @@ fn a_secondary_output_crosses_the_c_abi() {
         let volume = unsafe { acacia_audio_output_set_secondary_volume(name.as_ptr(), name.len() as i32, -3.0) };
         assert_eq!(volume, StatusCode::Ok);
         let volume_db = scope.with_mut(|world| {
-            world
-                .resource::<AudioState>()
+            AudioState::of(&world.resource::<Audio>())
                 .secondary_output_config("radio")
                 .unwrap()
                 .volume_db
@@ -76,7 +75,7 @@ fn a_haptic_bus_crosses_the_c_abi() {
         assert_eq!(start(3, 1.0), StatusCode::Ok);
         assert_eq!(start(4, 1.0), StatusCode::InvalidArgument);
         let (device, _, low, high) =
-            scope.with_mut(|world| world.resource::<AudioState>().haptic_bus("Music").unwrap());
+            scope.with_mut(|world| AudioState::of(&world.resource::<Audio>()).haptic_bus("Music").unwrap());
         assert_eq!((device, low, high), (3, 1.0, 0.5));
         assert_eq!(stop(), StatusCode::Ok);
         assert_eq!(stop(), StatusCode::InvalidArgument);
@@ -97,8 +96,7 @@ fn audio_objects_cross_the_c_abi() {
         assert_eq!(set(0, 0), StatusCode::InvalidArgument);
         assert_eq!(set(4, 0), StatusCode::Ok);
         let max_objects = scope.with_mut(|world| {
-            world
-                .resource::<AudioState>()
+            AudioState::of(&world.resource::<Audio>())
                 .audio_object_config()
                 .unwrap()
                 .max_objects
@@ -115,7 +113,11 @@ fn audio_objects_cross_the_c_abi() {
             StatusCode::InvalidArgument
         );
         assert_eq!(acacia_audio_output_clear_objects(), StatusCode::Ok);
-        let cleared = scope.with_mut(|world| world.resource::<AudioState>().audio_object_config().is_none());
+        let cleared = scope.with_mut(|world| {
+            AudioState::of(&world.resource::<Audio>())
+                .audio_object_config()
+                .is_none()
+        });
         assert!(cleared);
     })
     .expect("no world is bound");

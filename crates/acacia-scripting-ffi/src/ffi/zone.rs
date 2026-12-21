@@ -103,12 +103,12 @@ fn combine_revision(seq: u64, fingerprint: u64) -> u64 {
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 fn profile_bytes(profile: &Handle<ZoneProfile>) -> [u8; 16] {
-    *profile.id().as_bytes()
+    *acacia_core::engine::asset_id_as_bytes(&profile.id())
 }
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 fn profile_id(bytes: [u8; 16]) -> AssetId {
-    AssetId::from_bytes(bytes)
+    acacia_core::engine::asset_id_from_bytes(bytes)
 }
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
@@ -192,7 +192,7 @@ fn set_zone<Z: ZoneFfiComponent>(entity: FfiEntity, data: In<'_, Z::Raw>, points
             return StatusCode::ComponentNotFound;
         };
         let next_profile = profile_id(Z::raw_profile(&data));
-        let handle = (current != next_profile).then(|| ZoneProfile::load(world, next_profile));
+        let handle = (current != next_profile).then(|| acacia_zone::engine::load_zone_profile(world, next_profile));
         let Some(zone) = world.get_component_mut::<Z>(entity) else {
             set_last_error(Z::MISSING);
             return StatusCode::ComponentNotFound;

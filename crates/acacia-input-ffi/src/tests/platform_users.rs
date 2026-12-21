@@ -1,8 +1,7 @@
 #[test]
 fn device_platform_user_reads_the_provider_value_and_zero_for_none() {
     let mut world = setup_world_with_input();
-    world
-        .resource_mut::<InputResource>()
+    InputState::of_mut(world.resource_mut::<Input>())
         .set_provider(Box::new(
             acacia_input::provider::MockProvider::with_devices(
                 [(10, acacia_input::provider::PlatformUserId::new(7)), (11, None)]
@@ -29,8 +28,7 @@ fn device_platform_user_reads_the_provider_value_and_zero_for_none() {
 #[test]
 fn user_platform_user_reads_only_paired_device() {
     let mut world = setup_world_with_input();
-    world
-        .resource_mut::<InputResource>()
+    InputState::of_mut(world.resource_mut::<Input>())
         .set_provider(Box::new(
             acacia_input::provider::MockProvider::with_devices(
                 [

@@ -1,9 +1,7 @@
 use super::types::{dispatch_info, playback_status};
 use super::*;
 use crate::ffi_types::{FfiMidiFileDispatchInfo, FfiMidiFilePlaybackStatus};
-use acacia_audio_device::AudioState;
 use acacia_audio_midi_io::{MidiFilePlayback, MidiFilePlaybackInternal as _};
-use acacia_scripting_core::ffi::access::read_resource;
 
 fn playback<T>(id: u64, f: impl FnOnce(&mut MidiFilePlayback) -> Result<T, StatusCode>) -> Result<T, StatusCode> {
     change(id, |entry| {
@@ -32,7 +30,7 @@ pub extern "C" fn acacia_audio_midi_file_playback_create(
         let result = (|| {
             let timeline = timeline(id, |timeline| Ok(timeline.clone()))?;
             let at = crate::device::schedule::resolve(time_kind, time).map_err(status_from_audio_error)?;
-            let player = read_resource::<AudioState, _>(|audio| MidiFilePlayback::new(audio, timeline, at))?
+            let player = crate::read_audio(|audio| MidiFilePlayback::new(audio, timeline, at))?
                 .map_err(status_from_audio_error)?;
             insert(Entry::Playback(player))
         })();

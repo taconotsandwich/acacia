@@ -21,4 +21,5 @@ pub use handle::{BvhHandle, SpatialHandle};
 pub use kd_tree::{KdTree, NearestResult};
 pub use spatial_map::{SpatialMap, SpatialMapConfig};
 
+pub mod engine;
 pub mod script;

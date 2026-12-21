@@ -16,7 +16,7 @@ pub fn add_area_modifiers_from_world(builder: &mut NavMeshBuilder3D, world: &Wor
     });
     for (modifier, transform) in collected {
         let (position, rotation) = match transform {
-            Some(transform) => (transform.position, transform.rotation),
+            Some(transform) => (transform.position(), transform.rotation()),
             None => (Vec3::ZERO, Quat::IDENTITY),
         };
         builder.add_area_modifier(BakeAreaModifier {

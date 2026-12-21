@@ -78,7 +78,7 @@ pub(crate) fn plan(world: &World) -> Vec<FrameCamera> {
 /// Plan the frame's cameras, then run every frame preparer for their
 /// outputs.
 pub(crate) fn prepare_frame(world: &mut World) -> Result<Vec<FrameCamera>, Box<dyn std::error::Error + Send + Sync>> {
-    acacia_zone::Zones::prepare(world);
+    acacia_zone::engine::Zones::prepare(world);
     let cameras = plan(world);
     let outputs: Vec<_> = cameras.iter().map(|camera| camera.output.clone()).collect();
     let preparers = world

@@ -34,7 +34,7 @@ use crate::rust_scripts::{run_native_boot_attach, wire_native_rust_scripts};
 /// A `Transform3D` at `(x, y, 0)`, unrotated and unscaled.
 fn transform_at(x: f32, y: f32) -> Transform3D {
     let mut local = Transform3D::identity();
-    local.position = Vec3::new(x, y, 0.0);
+    local.set_local_position(Vec3::new(x, y, 0.0));
     local
 }
 

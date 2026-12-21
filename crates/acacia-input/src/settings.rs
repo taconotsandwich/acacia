@@ -10,7 +10,7 @@ use serde::Serialize;
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(any(feature = "authoring", all(test, feature = "action-maps")), derive(Serialize))]
 pub struct InputSettings {
-    pub log_capacity: usize,
+    log_capacity: usize,
     #[cfg(feature = "action-maps")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) action_map: Option<Table>,
@@ -41,6 +41,19 @@ struct InputSettingsFields {
 impl Resource for InputSettings {}
 
 impl InputSettings {
+    pub fn log_capacity(&self) -> usize {
+        self.log_capacity
+    }
+
+    pub fn set_log_capacity(&mut self, log_capacity: usize) {
+        self.log_capacity = log_capacity;
+    }
+
+    pub fn with_log_capacity(mut self, log_capacity: usize) -> Self {
+        self.log_capacity = log_capacity;
+        self
+    }
+
     fn validate(&self) -> Result<(), SettingsError> {
         if self.log_capacity == 0 {
             return Err(SettingsError::InvalidValue {
@@ -130,23 +143,20 @@ impl SettingsProvider for InputSettings {
             }));
         }
         let config = self.runtime_config()?;
-        let resource =
-            world
-                .get_resource::<crate::plugin::InputResource>()
-                .ok_or_else(|| SettingsError::InvalidValue {
-                    field: "input".into(),
-                    message: "InputResource is not installed".into(),
-                })?;
-        let prepared = resource
+        let resource = world
+            .get_resource::<crate::Input>()
+            .ok_or_else(|| SettingsError::InvalidValue {
+                field: "input".into(),
+                message: "Input is not installed".into(),
+            })?;
+        let prepared = crate::engine::InputState::of(&resource)
             .prepare_reload_config(&config)
             .map_err(|error| SettingsError::InvalidValue {
                 field: "input".into(),
                 message: error.to_string(),
             })?;
         Ok(Box::new(move |world| {
-            world
-                .resource_mut::<crate::plugin::InputResource>()
-                .apply_prepared_config(prepared);
+            crate::engine::InputState::of_mut(world.resource_mut::<crate::Input>()).apply_prepared_config(prepared);
             world.insert_resource(self);
         }))
     }

@@ -14,17 +14,20 @@ use acacia_audio_mixer::event::parameter::ParameterKind;
 
 fn start_pcm(h: &mut Harness, data: AudioEvent) -> AudioEventId {
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(AudioClip::buffered(
-        (0..48_000)
-            .map(|frame| frame as f32 / 48_000.0)
-            .collect::<Vec<_>>()
-            .into(),
-        48_000,
-        1,
-        48_000,
-        1.0,
-    ));
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(
+        &handle,
+        AudioClip::buffered(
+            (0..48_000)
+                .map(|frame| frame as f32 / 48_000.0)
+                .collect::<Vec<_>>()
+                .into(),
+            48_000,
+            1,
+            48_000,
+            1.0,
+        ),
+    );
     h.clips.insert("short".into(), handle.clone());
     h.clips.insert("long".into(), handle);
     let id = h.events.create(Arc::new(data)).unwrap();

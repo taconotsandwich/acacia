@@ -16,11 +16,11 @@ fn local_transform_2d(entity: FfiEntity) -> Result<Transform2D, StatusCode> {
 }
 
 fn local_position_2d(entity: FfiEntity) -> Result<FfiVec2, StatusCode> {
-    local_transform_2d(entity).map(|lt| ffi_vec2(lt.position))
+    local_transform_2d(entity).map(|lt| ffi_vec2(lt.local_position()))
 }
 
 fn local_rotation_2d(entity: FfiEntity) -> Result<f32, StatusCode> {
-    local_transform_2d(entity).map(|lt| lt.rotation)
+    local_transform_2d(entity).map(|lt| lt.local_rotation())
 }
 
 /// Copy the entity's `Transform2D` into `out`.
@@ -105,7 +105,7 @@ fn set_position_2d(entity: FfiEntity, position: FfiVec2) -> StatusCode {
             entity: e,
             position: [pos.x, pos.y],
         },
-        |lt| lt.position = pos,
+        |lt| lt.set_local_position(pos),
     )
 }
 
@@ -188,7 +188,7 @@ fn set_rotation_2d(entity: FfiEntity, new_rot: f32) -> StatusCode {
             entity: e,
             rotation: new_rot,
         },
-        |lt| lt.rotation = new_rot,
+        |lt| lt.set_local_rotation(new_rot),
     )
 }
 

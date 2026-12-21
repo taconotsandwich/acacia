@@ -1,7 +1,7 @@
 use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_clock::{Fade, FadeShape};
 use acacia_audio_core::{AudioError, AudioEventId, AudioVoiceId, BusId};
-use acacia_audio_device::{AudioMixer, AudioState};
+use acacia_audio_device::{Audio, AudioMixer, AudioState};
 use acacia_audio_effects::effects::AudioEffectParameterValue;
 use acacia_audio_event_model::{AudioEvent, Instrument, StealingMode, Timeline};
 use acacia_audio_mixer::config::AudioMixerSettings;
@@ -28,7 +28,7 @@ fn audio_world(
     let audio = AudioState::new(tx, &config);
     let mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
     let mut world = World::new();
-    world.insert_resource(audio);
+    world.insert_resource(audio.into_audio());
     world.insert_resource(mixer);
     register_provider(&mut world, InspectionProviderFactory(audio_inspection_provider));
     (world, rx)
@@ -78,7 +78,9 @@ fn audio_inspection_provider_captures_when_paused_and_guards_runtime_and_queue_e
     let (mut world, rx) = audio_world(1);
     let registry = InspectionRegistry::from_world(&world);
     assert!(registry.domains().contains(&AUDIO_INSPECTION_DOMAIN));
-    world.resource_mut::<AudioState>().set_paused(true).unwrap();
+    AudioState::of_mut(world.resource_mut::<Audio>())
+        .set_paused(true)
+        .unwrap();
     assert!(rx.try_recv().is_ok());
     assert!(rx.is_empty());
 
@@ -96,7 +98,7 @@ fn audio_inspection_provider_captures_when_paused_and_guards_runtime_and_queue_e
     .unwrap_err();
     assert!(is_stale_audio_runtime_error(&stale_err), "{stale_err}");
     assert!(rx.is_empty());
-    assert_eq!(world.resource::<AudioState>().master_volume(), 1.0);
+    assert_eq!(AudioState::of(&world.resource::<Audio>()).master_volume(), 1.0);
 
     let (after_runtime, after_snapshot, result) = command_world(
         &registry,
@@ -108,7 +110,7 @@ fn audio_inspection_provider_captures_when_paused_and_guards_runtime_and_queue_e
     assert_eq!(after_runtime, runtime);
     assert!(matches!(result, AudioLiveEditResult::Accepted));
     assert_eq!(after_snapshot.master_volume, 0.25);
-    assert_eq!(world.resource::<AudioState>().master_volume(), 0.25);
+    assert_eq!(AudioState::of(&world.resource::<Audio>()).master_volume(), 0.25);
     assert_eq!(rx.len(), 1);
 
     let queue_err = command_world(
@@ -119,7 +121,7 @@ fn audio_inspection_provider_captures_when_paused_and_guards_runtime_and_queue_e
     )
     .unwrap_err();
     assert!(queue_err.to_lowercase().contains("queue"), "{queue_err}");
-    assert_eq!(world.resource::<AudioState>().master_volume(), 0.25);
+    assert_eq!(AudioState::of(&world.resource::<Audio>()).master_volume(), 0.25);
 
     let (mut fresh_world, fresh_rx) = audio_world(1);
     let stale_fresh = command_world(

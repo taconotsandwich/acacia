@@ -9,7 +9,7 @@ use acacia_audio_clock::Fade;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::{AudioError, AudioEventId, AudioVoiceId};
 use acacia_audio_device::state::internal::AudioStateInternal as _;
-use acacia_audio_device::{AudioMixer, AudioSourceDomain, AudioSourceKey, AudioState};
+use acacia_audio_device::{Audio, AudioMixer, AudioSourceDomain, AudioSourceKey, AudioState};
 use acacia_audio_event_model::AudioEvent;
 use acacia_audio_mixer::state::options::AudioPlacement;
 use acacia_audio_spatial::spatial::rooms::descriptors::{
@@ -34,7 +34,7 @@ use acacia_ecs::WorldTransform3D;
 use acacia_ecs::{Active, Phase, Resource, World};
 use acacia_loader::{AssetServer, Handle};
 use acacia_node::NodeComponentRegistry;
-use acacia_zone::Zones;
+use acacia_zone::engine::Zones;
 #[cfg(feature = "dimension-2d")]
 use acacia_zone::{Zone2D, ZoneGeometry2D, ZoneShape2D};
 #[cfg(feature = "dimension-3d")]
@@ -98,7 +98,7 @@ fn place_zone_2d(
         ));
         return None;
     };
-    match ZoneGeometry2D::prepare(zone.shape(), tx.position, tx.rotation, tx.scale) {
+    match ZoneGeometry2D::prepare(zone.shape(), tx.position(), tx.rotation(), tx.scale()) {
         Ok(geometry) => Some((geometry, zone.priority())),
         Err(error) => {
             issues.push(format!("{kind} '{name}': invalid Zone2D geometry: {error}"));
@@ -125,7 +125,7 @@ fn place_zone_3d(
         ));
         return None;
     };
-    match ZoneGeometry3D::prepare(zone.shape(), tx.position, tx.rotation, tx.scale) {
+    match ZoneGeometry3D::prepare(zone.shape(), tx.position(), tx.rotation(), tx.scale()) {
         Ok(geometry) => Some((geometry, zone.priority())),
         Err(error) => {
             issues.push(format!("{kind} '{name}': invalid Zone3D geometry: {error}"));
@@ -135,10 +135,10 @@ fn place_zone_3d(
 }
 
 fn update_rooms(world: &mut World) {
-    if world.get_resource::<AudioState>().is_none() {
+    if world.get_resource::<Audio>().is_none() {
         return;
     }
-    let mut audio = world.remove_resource::<AudioState>().expect("checked");
+    let mut audio = world.remove_resource::<Audio>().expect("checked");
     let mut tones = world.remove_resource::<RoomTones>();
     let mut events = world.remove_resource::<AudioEvents>();
     let mut materials = world.remove_resource::<SurfaceMaterials>();
@@ -146,7 +146,7 @@ fn update_rooms(world: &mut World) {
 
     run_room_update(
         world,
-        &mut audio,
+        AudioState::of_mut(&mut audio),
         tones.as_mut(),
         events.as_mut(),
         materials.as_mut(),
@@ -529,12 +529,12 @@ fn emitter_pose(world: &World, entity: Entity) -> (Vec3, Quat) {
     #[cfg(feature = "dimension-3d")]
     if let Some(tx) = world.query_one::<&WorldTransform3D, Active, ()>(entity) {
         let tx = tx.get();
-        return (tx.position, tx.rotation);
+        return (tx.position(), tx.rotation());
     }
     #[cfg(feature = "dimension-2d")]
     if let Some(tx) = world.query_one::<&WorldTransform2D, Active, ()>(entity) {
         let tx = tx.get();
-        return (tx.position.extend(0.0), Quat::from_rotation_z(tx.rotation));
+        return (tx.position().extend(0.0), Quat::from_rotation_z(tx.rotation()));
     }
     (Vec3::ZERO, Quat::IDENTITY)
 }

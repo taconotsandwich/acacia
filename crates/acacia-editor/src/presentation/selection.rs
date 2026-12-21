@@ -100,6 +100,6 @@ pub fn create_target_dimension(snapshot: &EditorPanelSnapshot) -> &'static str {
         .nodes
         .iter()
         .find(|node| node.id == snapshot.selected_node_id)
-        .map(|node| node.dimension().as_serialized_key())
+        .map(|node| acacia_node::engine::node_dimension_as_serialized_key(node.dimension()))
         .unwrap_or("")
 }

@@ -18,8 +18,8 @@ fn loaded_triangle(uv_sets: Vec<Vec<[f32; 2]>>) -> Handle<Mesh> {
         ..Default::default()
     });
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(mesh);
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, mesh);
     handle
 }
 

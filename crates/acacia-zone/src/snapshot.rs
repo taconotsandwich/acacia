@@ -21,7 +21,7 @@ use glam::Vec2;
 #[cfg(feature = "dimension-3d")]
 use glam::Vec3;
 
-use crate::Zones;
+use crate::engine::Zones;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use crate::query::{BoundedZoneRow, GlobalZoneRow, SnapshotData};
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
@@ -110,14 +110,18 @@ impl PreparedDimension for Dim2D {
         transform: &Self::TransformComp,
         blend_distance: f32,
     ) -> Option<(Arc<Self::Geom>, Self::Bounds)> {
-        let geometry =
-            match ZoneGeometry2D::prepare(&zone.shape, transform.position, transform.rotation, transform.scale) {
-                Ok(geom) => Arc::new(geom),
-                Err(err) => {
-                    tracing::warn!(target: "acacia_zone", source = ?entity, %err, "omitting invalid 2D zone geometry");
-                    return None;
-                }
-            };
+        let geometry = match ZoneGeometry2D::prepare(
+            &zone.shape,
+            transform.position(),
+            transform.rotation(),
+            transform.scale(),
+        ) {
+            Ok(geom) => Arc::new(geom),
+            Err(err) => {
+                tracing::warn!(target: "acacia_zone", source = ?entity, %err, "omitting invalid 2D zone geometry");
+                return None;
+            }
+        };
         let bounds = geometry.bounds()?;
         let expand = Vec2::splat(blend_distance);
         let expanded = ZoneBounds2D::new(bounds.min - expand, bounds.max + expand);
@@ -163,14 +167,18 @@ impl PreparedDimension for Dim3D {
         transform: &Self::TransformComp,
         blend_distance: f32,
     ) -> Option<(Arc<Self::Geom>, Self::Bounds)> {
-        let geometry =
-            match ZoneGeometry3D::prepare(&zone.shape, transform.position, transform.rotation, transform.scale) {
-                Ok(geom) => Arc::new(geom),
-                Err(err) => {
-                    tracing::warn!(target: "acacia_zone", source = ?entity, %err, "omitting invalid 3D zone geometry");
-                    return None;
-                }
-            };
+        let geometry = match ZoneGeometry3D::prepare(
+            &zone.shape,
+            transform.position(),
+            transform.rotation(),
+            transform.scale(),
+        ) {
+            Ok(geom) => Arc::new(geom),
+            Err(err) => {
+                tracing::warn!(target: "acacia_zone", source = ?entity, %err, "omitting invalid 3D zone geometry");
+                return None;
+            }
+        };
         let bounds = geometry.bounds()?;
         let expand = Vec3::splat(blend_distance);
         let expanded = ZoneBounds3D::new(bounds.min - expand, bounds.max + expand);

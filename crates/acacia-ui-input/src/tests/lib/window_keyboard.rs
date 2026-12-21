@@ -190,12 +190,11 @@ fn gameplay_keyboard_is_neither_a_ui_source_nor_mutated_by_ui() {
     let (mut world, primary, secondary) = two_window_input_world(&doc, &doc);
     click_on(&mut world, PRIMARY_WINDOW_ID, ON_FIELD);
     click_on(&mut world, SECOND_WINDOW, ON_FIELD);
-    let mut input = acacia_input::InputResource::new();
+    let mut input = acacia_input::engine::InputState::new();
     input.drive_keyboard_held(&["Tab"]);
     input.raw_state.keyboard.push_text("gameplay");
-    world.insert_resource(input);
-    let before = world
-        .resource::<acacia_input::InputResource>()
+    world.insert_resource(input.into_input());
+    let before = acacia_input::engine::InputState::of(&world.resource::<acacia_input::Input>())
         .raw_state
         .keyboard
         .text_events_this_frame()
@@ -219,8 +218,7 @@ fn gameplay_keyboard_is_neither_a_ui_source_nor_mutated_by_ui() {
         Some("secondary")
     );
     assert_eq!(
-        world
-            .resource::<acacia_input::InputResource>()
+        acacia_input::engine::InputState::of(&world.resource::<acacia_input::Input>())
             .raw_state
             .keyboard
             .text_events_this_frame(),

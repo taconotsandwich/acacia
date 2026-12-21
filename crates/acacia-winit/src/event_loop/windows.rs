@@ -65,7 +65,9 @@ impl AcaciaApp {
         if self.windows.contains_key(&id) {
             return true;
         }
-        if let Err(error) = descriptor.validate_pointer(crate::pointer::capabilities()) {
+        if let Err(error) =
+            acacia_window::engine::validate_window_descriptor_pointer(descriptor, crate::pointer::capabilities())
+        {
             tracing::error!(window = id.0, %error, "unsupported window configuration");
             return false;
         }

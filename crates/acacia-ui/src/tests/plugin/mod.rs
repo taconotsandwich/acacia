@@ -74,8 +74,11 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 
 fn loaded_ui_document(markup: &str) -> Handle<NodeAsset> {
     let handle = Handle::<NodeAsset>::new(AssetId::new());
-    assert!(handle.set_loading());
-    assert!(handle.set_loaded(acacia_ui_mount::test_support::document(markup)));
+    assert!(acacia_loader::engine::handle_set_loading(&handle));
+    assert!(acacia_loader::engine::handle_set_loaded(
+        &handle,
+        acacia_ui_mount::test_support::document(markup)
+    ));
     handle
 }
 
@@ -201,7 +204,8 @@ fn input_publishes_actions_before_gameplay_update() {
 fn ui_plugin_before_input_plugin_coordinates_input_and_actions_identically() {
     let (mut app, canvas) = action_probe_app_with_order(false);
     assert_action_probe_sequence(&mut app, canvas);
-    let input = app.world.resource::<acacia_input::InputResource>();
+    let input_res = app.world.resource::<acacia_input::Input>();
+    let input = acacia_input::engine::InputState::of(&input_res);
     assert!(input.action_maps.maps.contains_key("UI"));
 }
 

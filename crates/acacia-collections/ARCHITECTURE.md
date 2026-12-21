@@ -24,7 +24,8 @@ Package: `acacia-collections`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `handle` | `SpatialHandle`, `BvhHandle`: index and generation, `from_raw_parts`, `into_raw_parts` |
+| `handle` | `SpatialHandle`, `BvhHandle`: generational index and generation handles |
+| `engine` | Cross-crate raw FFI handle conversions (`spatial_handle_*`, `bvh_handle_*`) |
 | `spatial_map` | `SpatialMap`, `SpatialMapConfig`; the octree storage in `src/spatial_map/octree.rs` and the traversals in `src/spatial_map/query.rs` |
 | `kd_tree` | `KdTree`, `NearestResult`; construction in `src/kd_tree/build.rs`, search in `src/kd_tree/query.rs` |
 | `bvh_tree` | `BvhTree`, `RayHit`; traversal in `src/bvh_tree/query.rs` |
@@ -91,4 +92,4 @@ Package: `acacia-collections`. Zone: runtime.
 ## Entry points
 
 - `SpatialMap::new`, `KdTree::build`, `BvhTree::build`.
-- `script`: opt-in script surface re-exporting the spatial containers, handles and query hits.
+- `script`: opt-in script surface re-exporting the spatial containers, `SpatialMapConfig`, handles and query hits.

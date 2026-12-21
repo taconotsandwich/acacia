@@ -7,8 +7,8 @@ use acacia_loader::Handle;
 
 fn loaded<T: Asset>(value: T) -> Handle<T> {
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    assert!(handle.set_loaded(value));
+    acacia_loader::engine::handle_set_loading(&handle);
+    assert!(acacia_loader::engine::handle_set_loaded(&handle, value));
     handle
 }
 
@@ -26,7 +26,7 @@ fn original_identity_resolves_after_source_handle_is_cleared_and_one_bank_unload
     banks
         .insert(second, "shared", AudioBankAsset::try_from(&source).unwrap())
         .unwrap();
-    source.set_missing();
+    acacia_loader::engine::handle_set_missing(&source);
     banks.unload(first).unwrap();
     let retained = banks.resolve::<AudioClip>(&identity.to_string()).unwrap().unwrap();
     assert_eq!(retained.id(), identity);
@@ -55,7 +55,7 @@ fn conflicting_versions_and_duplicate_identity_aliases_reject_without_partial_in
             .insert(first, "alias", AudioBankAsset::try_from(&source).unwrap())
             .is_err()
     );
-    assert!(source.reload_with(clip(32)));
+    assert!(acacia_loader::engine::handle_reload_with(&source, clip(32)));
     assert!(
         banks
             .insert(second, "new", AudioBankAsset::try_from(&source).unwrap())

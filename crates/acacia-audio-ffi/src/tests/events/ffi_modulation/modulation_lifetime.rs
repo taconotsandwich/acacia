@@ -6,7 +6,7 @@ use crate::events::modulator_control::acacia_audio_bus_get_modulator;
 use crate::events::modulator_control::acacia_audio_bus_set_modulator;
 use crate::ffi_types::FfiAudioEffectHandle;
 use acacia_audio_core::clip::AudioClip;
-use acacia_audio_device::AudioState;
+use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_effects::effects::AudioEffectKind;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 
@@ -14,8 +14,7 @@ use acacia_audio_mixer::state::options::AudioPlayOptions;
 fn effect_modulation_lifetime_ffi_rejects_handles_after_effect_slot_reuse() {
     let (mut world, receiver) = super::super::support::mixer_world();
     let clip = AudioClip::buffered(Arc::from([1.0; 4]), 48_000, 1, 4, 4.0 / 48_000.0);
-    let voice = world
-        .resource_mut::<AudioState>()
+    let voice = AudioState::of_mut(world.resource_mut::<Audio>())
         .play(&clip, &AudioPlayOptions::default())
         .unwrap();
     enter_world(&mut world, |_| {

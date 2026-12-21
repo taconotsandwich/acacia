@@ -8,7 +8,7 @@ fn arrow_then_z_reach_game_input_without_refocusing() {
     let game = play.point("game-input");
     click_at(&mut play.app, game);
     let focused = press_focus::focused(&play.app);
-    let mut input = acacia_input::InputResource::new();
+    let mut input = acacia_input::engine::InputState::new();
     let queue = acacia_input::injection::InputQueue::install(&mut input);
     for key in ["ArrowLeft", "KeyZ"] {
         play.keys(&[(key, true)]);

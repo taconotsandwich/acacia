@@ -110,8 +110,8 @@ crate::test_support::popup_authored::moving_between_tooltip_anchors_starts_a_new
     /// Let `seconds` pass with nothing reported, and route the frame they end
     /// on.
     fn wait_outside(world: &mut World, seconds: f32) {
-        world
-            .resource_mut::<acacia_app::Time>()
+        acacia_app::engine::TimeState::of_mut(world
+            .resource_mut::<acacia_app::Time>())
             .advance_seconds_before_schedule(seconds);
         world
             .resource_mut::<acacia_window::WindowInputFrames>()

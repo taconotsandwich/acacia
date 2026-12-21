@@ -380,23 +380,25 @@ fn load_asset<T: Asset>(
         source,
     })?;
     let handle = server.load_from_bytes::<T>(id, &bytes);
-    let asset = handle.get().ok_or_else(|| match handle.error() {
-        Some(error) => {
-            let err = ClipPreviewLoadError::DecodeAsset {
+    let asset = handle
+        .get()
+        .ok_or_else(|| match acacia_loader::engine::handle_error(&handle) {
+            Some(error) => {
+                let err = ClipPreviewLoadError::DecodeAsset {
+                    id,
+                    type_name: T::TYPE_NAME,
+                    source: error.clone(),
+                };
+                if matches!(*error, AssetError::Deserialize(_)) {
+                    undecodable(id, &err.to_string());
+                }
+                err
+            }
+            None => ClipPreviewLoadError::UnavailableAsset {
                 id,
                 type_name: T::TYPE_NAME,
-                source: error.clone(),
-            };
-            if matches!(*error, AssetError::Deserialize(_)) {
-                undecodable(id, &err.to_string());
-            }
-            err
-        }
-        None => ClipPreviewLoadError::UnavailableAsset {
-            id,
-            type_name: T::TYPE_NAME,
-        },
-    })?;
+            },
+        })?;
     Ok((handle, asset))
 }
 

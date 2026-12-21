@@ -120,8 +120,8 @@ keys = ["project://assets/graphs/test.acag-test"]
 
 fn loaded_handle<T: Asset + Resource>(id: AssetId, value: T) -> Handle<T> {
     let handle = Handle::new(id);
-    handle.set_loading();
-    assert!(handle.set_loaded(value));
+    acacia_loader::engine::handle_set_loading(&handle);
+    assert!(acacia_loader::engine::handle_set_loaded(&handle, value));
     handle
 }
 

@@ -65,7 +65,7 @@ fn status_reads_live_activation_and_all_diagnostics_without_truncating_counts() 
     )
     .unwrap();
     let mut world = World::new();
-    world.insert_resource(state);
+    world.insert_resource(state.into_audio());
     enter_world(&mut world, |_| {
         assert_eq!(acacia_audio_get_web_autoplay_resumed(), 0);
         control.autoplay_resumed.store(true, Ordering::Release);

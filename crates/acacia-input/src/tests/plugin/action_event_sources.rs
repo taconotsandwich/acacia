@@ -64,7 +64,7 @@ path = "Gamepad/South"
     input.set_provider(Box::new(u9_mixed_provider(true, &[])));
     let mut app = App::new();
     app.add_plugins(acacia_app::MinimalPlugins);
-    app.add_resource(input);
+    app.add_resource(input.into_input());
     app.add_plugin(InputPlugin);
     app.add_resource(U9ActionReads::default());
     app.add_system(Phase::Update, u9_first_reader);
@@ -73,8 +73,7 @@ path = "Gamepad/South"
 }
 
 fn u9_mixed_queue(app: &mut App, with_pad: bool, events: &[(u32, &str, bool)]) {
-    app.world
-        .resource_mut::<InputResource>()
+    InputState::of_mut(app.world.resource_mut::<Input>())
         .set_provider(Box::new(u9_mixed_provider(with_pad, events)));
 }
 
@@ -191,7 +190,7 @@ parts={modifier="Keyboard/Shift",binding="Mouse/Position"}
     input.set_provider(Box::new(provider));
     let mut app = App::new();
     app.add_plugins(acacia_app::MinimalPlugins);
-    app.add_resource(input);
+    app.add_resource(input.into_input());
     app.add_plugin(InputPlugin);
     app.add_resource(U9ActionReads::default());
     app.add_system(Phase::Update, u9_first_reader);
@@ -203,8 +202,7 @@ parts={modifier="Keyboard/Shift",binding="Mouse/Position"}
         control_path: "Mouse/Position".into(),
         value: InputValue::Vector2([0.0, 0.0]),
     });
-    app.world
-        .resource_mut::<InputResource>()
+    InputState::of_mut(app.world.resource_mut::<Input>())
         .set_provider(Box::new(provider));
     app.update();
     let reads = app.world.resource::<U9ActionReads>();

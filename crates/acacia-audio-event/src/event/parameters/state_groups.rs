@@ -147,10 +147,12 @@ fn poll(
         }
     };
     if matches!(handle.state(), AssetState::Failed | AssetState::Missing) {
-        return Err(AudioError::InvalidEvent(handle.error().map_or_else(
-            || format!("snapshot asset '{reference}' is missing"),
-            |error| error.to_string(),
-        )));
+        return Err(AudioError::InvalidEvent(
+            acacia_loader::engine::handle_error(&handle).map_or_else(
+                || format!("snapshot asset '{reference}' is missing"),
+                |error| error.to_string(),
+            ),
+        ));
     }
     Ok(handle.get())
 }

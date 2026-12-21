@@ -3,7 +3,8 @@ use std::hint::black_box;
 use std::time::{Duration, Instant};
 
 use acacia_benchmark_support::{criterion_case, criterion_parameterized_cases, record_measurement};
-use acacia_zone::{self as zone_api, ZoneLayerMask, ZoneQueryBuffer, Zones};
+use acacia_zone::engine::Zones;
+use acacia_zone::{self as zone_api, ZoneLayerMask, ZoneQueryBuffer};
 use criterion::{Bencher, Criterion, Throughput, criterion_group, criterion_main};
 use glam::{Vec2, Vec3};
 

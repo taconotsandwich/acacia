@@ -2,15 +2,14 @@
 //! in `source_settings.rs`.
 
 use acacia_audio::{
-    AudioAttenuationMode, AudioCommand, AudioSource2D, AudioSource3D, AudioSourceDomain, AudioSourceKey,
-    AudioSourceSettings, AudioState, AudioVoiceId,
+    Audio, AudioAttenuationMode, AudioCommand, AudioSource2D, AudioSource3D, AudioSourceDomain, AudioSourceKey,
+    AudioSourceSettings, AudioVoiceId, engine::AudioState,
 };
 use acacia_audio_ffi::{
     acacia_audio_source2d_add, acacia_audio_source2d_play, acacia_audio_source2d_stop_all, acacia_audio_source3d_add,
     acacia_audio_source3d_pause_all, acacia_audio_source3d_play, acacia_audio_source3d_resume_all,
     acacia_audio_source3d_stop_all,
 };
-use acacia_ecs::{WorldTransform2D, WorldTransform3D};
 use acacia_ffi_abi::Out;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiEntity, StatusCode};
@@ -126,10 +125,7 @@ fn source3d_play_tracks_domain_and_world_position() {
         scope.with_mut(|world| {
             world.add_component(
                 e,
-                WorldTransform3D {
-                    position: Vec3::new(1.0, 2.0, 3.0),
-                    ..Default::default()
-                },
+                acacia_ecs::engine::world_transform_3d(Vec3::new(1.0, 2.0, 3.0), glam::Quat::IDENTITY, Vec3::ONE),
             );
         });
 
@@ -141,7 +137,8 @@ fn source3d_play_tracks_domain_and_world_position() {
             assert_eq!(source.instances, vec![AudioVoiceId(voice_id)]);
         });
         scope.with_mut(|world| {
-            let state = world.resource::<AudioState>();
+            let state_audio = world.resource::<Audio>();
+            let state = AudioState::of(&state_audio);
             assert_eq!(
                 state.tracked_audio_sources.get(&key(e, AudioSourceDomain::Source3D)),
                 Some(&[AudioVoiceId(voice_id)][..])
@@ -197,10 +194,7 @@ fn source2d_play_tracks_domain_and_projects_world_position() {
         scope.with_mut(|world| {
             world.add_component(
                 e,
-                WorldTransform2D {
-                    position: Vec2::new(5.0, 6.0),
-                    ..Default::default()
-                },
+                acacia_ecs::engine::world_transform_2d(Vec2::new(5.0, 6.0), 0.0, Vec2::ONE),
             );
         });
 
@@ -212,7 +206,8 @@ fn source2d_play_tracks_domain_and_projects_world_position() {
             assert_eq!(source.instances, vec![AudioVoiceId(voice_id)]);
         });
         scope.with_mut(|world| {
-            let state = world.resource::<AudioState>();
+            let state_audio = world.resource::<Audio>();
+            let state = AudioState::of(&state_audio);
             assert_eq!(
                 state.tracked_audio_sources.get(&key(e, AudioSourceDomain::Source2D)),
                 Some(&[AudioVoiceId(voice_id)][..])
@@ -253,19 +248,13 @@ fn source_stop_all_only_clears_matching_domain() {
         scope.with_mut(|world| {
             world.add_component(
                 e,
-                WorldTransform3D {
-                    position: Vec3::new(1.0, 0.0, 0.0),
-                    ..Default::default()
-                },
+                acacia_ecs::engine::world_transform_3d(Vec3::new(1.0, 0.0, 0.0), glam::Quat::IDENTITY, Vec3::ONE),
             );
         });
         scope.with_mut(|world| {
             world.add_component(
                 e,
-                WorldTransform2D {
-                    position: Vec2::new(2.0, 0.0),
-                    ..Default::default()
-                },
+                acacia_ecs::engine::world_transform_2d(Vec2::new(2.0, 0.0), 0.0, Vec2::ONE),
             );
         });
 
@@ -296,7 +285,8 @@ fn source_stop_all_only_clears_matching_domain() {
         });
 
         scope.with_mut(|world| {
-            let state = world.resource::<AudioState>();
+            let state_audio = world.resource::<Audio>();
+            let state = AudioState::of(&state_audio);
             assert_eq!(state.voice_pool.virtual_count(), 1);
             assert_eq!(
                 state.tracked_audio_sources.get(&key(e, AudioSourceDomain::Source3D)),
@@ -348,7 +338,12 @@ fn source_bulk_pause_and_resume_retries_skip_completed_voices() {
         ));
 
         scope.with_mut(|world| {
-            assert_eq!(world.resource::<AudioState>().diagnostics().commands_dropped, 2);
+            assert_eq!(
+                AudioState::of(&world.resource::<Audio>())
+                    .diagnostics()
+                    .commands_dropped,
+                2
+            );
         });
     })
     .expect("no world is bound");
@@ -388,7 +383,12 @@ fn source_stop_all_commits_successful_prefix_before_queue_full_retry() {
             Ok(AudioCommand::StopVoice { voice_id, .. }) if voice_id == AudioVoiceId(second)
         ));
         scope.with_mut(|world| {
-            assert!(world.resource::<AudioState>().voice_pool.virtual_voices.is_empty());
+            assert!(
+                AudioState::of(&world.resource::<Audio>())
+                    .voice_pool
+                    .virtual_voices
+                    .is_empty()
+            );
         });
     })
     .expect("no world is bound");
@@ -420,7 +420,11 @@ fn a_disabled_source_refuses_to_play_in_both_domains() {
             assert!(world.get_component::<AudioSource2D>(e2d).unwrap().instances.is_empty());
         });
         scope.with_mut(|world| {
-            assert!(world.resource::<AudioState>().tracked_audio_sources.is_empty());
+            assert!(
+                AudioState::of(&world.resource::<Audio>())
+                    .tracked_audio_sources
+                    .is_empty()
+            );
         });
         assert!(rx.try_recv().is_err(), "a disabled source must not start a voice");
     })

@@ -8,9 +8,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use acacia_audio::{
-    AudioClip, AudioCommandCapture, AudioCommandCaptureOptions, AudioError, AudioLiveCaptureHost,
-    AudioLiveCaptureResource, AudioMixerSettings, AudioPlayOptions, AudioPlugin, AudioState, AudioVoiceId, BusId, Fade,
-    HdrConfig,
+    Audio, AudioClip, AudioCommandCapture, AudioCommandCaptureOptions, AudioError, AudioLiveCaptureHost,
+    AudioLiveCaptureResource, AudioMixerSettings, AudioPlayOptions, AudioPlugin, AudioVoiceId, BusId, Fade, HdrConfig,
+    engine::AudioState,
 };
 use acacia_inspection::{InspectToken, PlaySessionId, RemoteInspectConfig, RemoteInspectionServer};
 
@@ -178,7 +178,9 @@ impl Game {
 
     pub(in crate::audio_authoring) fn set_bus_hdr(&mut self, bus: BusId, config: Option<HdrConfig>) {
         self.with_world(|world| {
-            world.resource_mut::<AudioState>().set_bus_hdr(bus, config).unwrap();
+            AudioState::of_mut(world.resource_mut::<Audio>())
+                .set_bus_hdr(bus, config)
+                .unwrap();
         });
     }
 
@@ -199,18 +201,26 @@ impl Game {
             looping: true,
             ..Default::default()
         };
-        self.with_world(|world| world.resource_mut::<AudioState>().play(&clip, &options).unwrap())
+        self.with_world(|world| {
+            AudioState::of_mut(world.resource_mut::<Audio>())
+                .play(&clip, &options)
+                .unwrap()
+        })
     }
 
     pub(in crate::audio_authoring) fn silence(&mut self, voice: AudioVoiceId) {
-        self.with_world(|world| world.resource_mut::<AudioState>().stop(voice, Fade::NONE).unwrap());
+        self.with_world(|world| {
+            AudioState::of_mut(world.resource_mut::<Audio>())
+                .stop(voice, Fade::NONE)
+                .unwrap()
+        });
     }
 
     /// A tenth of a second of the game: its sound, then its inspection server.
     pub(in crate::audio_authoring) fn frame(&mut self) {
         let mut core = self.core.lock().unwrap();
         {
-            let state = core.app.world.resource_mut::<AudioState>();
+            let state = AudioState::of_mut(core.app.world.resource_mut::<Audio>());
             state.render(RATE / 10).unwrap();
             state.reconcile_voices();
         }

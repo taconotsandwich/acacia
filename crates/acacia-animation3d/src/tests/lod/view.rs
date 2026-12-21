@@ -22,10 +22,7 @@ fn view_scene() -> (Scene, Handle<AnimationGraph>, AssetId) {
 /// new animator's hierarchy: the view reads it the frame after.
 fn frames(scene: &mut Scene, count: usize) {
     for _ in 0..count {
-        scene
-            .app
-            .world
-            .resource_mut::<Time>()
+        acacia_app::engine::TimeState::of_mut(scene.app.world.resource_mut::<Time>())
             .advance_seconds_before_schedule(0.125);
         scene
             .app

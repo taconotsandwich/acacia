@@ -16,7 +16,7 @@ impl<'a> AcaciaDataSource<'a> {
         Ok(Self {
             path,
             text,
-            document: DeTable::parse(text)?,
+            document: DeTable::parse(text).map_err(|err| AssetRegistryError::Toml(Box::new(err)))?,
         })
     }
 

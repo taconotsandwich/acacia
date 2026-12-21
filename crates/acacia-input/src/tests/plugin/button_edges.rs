@@ -1,4 +1,4 @@
-fn button_resource(path: &str, interaction: &str) -> InputResource {
+fn button_resource(path: &str, interaction: &str) -> InputState {
     let config = crate::config::InputConfig::from_asset_toml(&format!(
         r#"
 
@@ -25,7 +25,7 @@ path = "{path}"
     input
 }
 
-fn poll_button_events(input: &mut InputResource, events: Vec<QueuedInputEvent>) {
+fn poll_button_events(input: &mut InputState, events: Vec<QueuedInputEvent>) {
     let mut provider = MockProvider::with_devices(test_input_devices());
     for event in events {
         provider.enqueue(event);
@@ -34,7 +34,7 @@ fn poll_button_events(input: &mut InputResource, events: Vec<QueuedInputEvent>) 
     input.poll_tick(1.0 / 60.0).unwrap();
 }
 
-fn button_phases(input: &InputResource) -> Vec<crate::types::ActionPhase> {
+fn button_phases(input: &InputState) -> Vec<crate::types::ActionPhase> {
     input
         .primary()
         .pending_action_events

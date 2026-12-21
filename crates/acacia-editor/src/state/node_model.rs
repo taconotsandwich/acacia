@@ -17,7 +17,7 @@ use super::{EditorStateError, InspectorField, transform_section_title};
 pub(super) fn resolve_node_data_dimension(node: &NodeData) -> NodeDimension {
     node.dimension
         .as_deref()
-        .and_then(NodeDimension::from_serialized_key)
+        .and_then(acacia_node::engine::node_dimension_from_serialized_key)
         .expect("strict node data must carry a valid dimension")
 }
 
@@ -219,7 +219,7 @@ impl Node {
             name: self.name.clone().into(),
             order: self.order,
             parent,
-            dimension: Some(dimension.as_serialized_key().into()),
+            dimension: Some(acacia_node::engine::node_dimension_as_serialized_key(dimension).into()),
             transform_3d,
             transform_2d,
             components,

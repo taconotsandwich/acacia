@@ -94,8 +94,8 @@ fn backoff_is_bounded_and_a_manual_switch_discards_stale_automatic_results() {
 #[test]
 fn recovery_events_update_hardware_format_without_replacing_the_mixer_or_spamming_failures() {
     let mut app = crate::plugin::output::tests::offline_app();
-    let mix = app.world.resource::<acacia_audio_device::AudioState>().mix_format();
-    let clock = app.world.resource::<acacia_audio_device::AudioState>().clock_handle();
+    let mix = acacia_audio_device::AudioState::of(&app.world.resource::<acacia_audio_device::Audio>()).mix_format();
+    let clock = acacia_audio_device::AudioState::of(&app.world.resource::<acacia_audio_device::Audio>()).clock_handle();
     apply_event(&mut app.world, RecoveryEvent::Lost);
     apply_event(&mut app.world, RecoveryEvent::Failed("no device".into()));
     apply_event(&mut app.world, RecoveryEvent::Failed("no device".into()));
@@ -116,7 +116,8 @@ fn recovery_events_update_hardware_format_without_replacing_the_mixer_or_spammin
             .count(),
         1
     );
-    let state = app.world.resource::<acacia_audio_device::AudioState>();
+    let state_audio = app.world.resource::<acacia_audio_device::Audio>();
+    let state = acacia_audio_device::AudioState::of(&state_audio);
     assert_eq!(state.output_format().unwrap().sample_rate, 44_100);
     assert_eq!(state.mix_format(), mix);
     assert!(std::sync::Arc::ptr_eq(&state.clock_handle(), &clock));

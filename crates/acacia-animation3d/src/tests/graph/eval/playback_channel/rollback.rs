@@ -38,8 +38,8 @@ impl Controller {
             CHANNEL,
         );
         let handle = Handle::new(AssetId::new());
-        handle.set_loading();
-        assert!(handle.set_loaded(graph));
+        acacia_loader::engine::handle_set_loading(&handle);
+        assert!(acacia_loader::engine::handle_set_loaded(&handle, graph));
         let graph = handle.get().unwrap();
         let controller = Self {
             skeleton: make_skeleton(1),

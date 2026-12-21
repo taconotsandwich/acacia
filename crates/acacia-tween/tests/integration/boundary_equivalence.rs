@@ -31,27 +31,29 @@ fn sole_root_staging_matches_general_ordering_for_capture_repetition_and_markers
             clip = clip
                 .append(leaf)
                 .unwrap()
-                .append(TweenClip::callback(move |_| {
+                .append(acacia_tween::engine::clip_callback(move |_| {
                     counter.fetch_add(1, Ordering::Relaxed);
                 }))
                 .unwrap();
         }
-        let handle = clip
-            .with(TweenSettings {
-                repeat: match mode {
-                    TweenCycleMode::Restart => TweenRepeat::restart(4),
-                    TweenCycleMode::Yoyo => TweenRepeat::yoyo(2),
-                    TweenCycleMode::Rewind => TweenRepeat::rewind(2),
-                    TweenCycleMode::Incremental => TweenRepeat::incremental(4),
-                }
+        let handle = acacia_tween::engine::clip_play(
+            &clip
+                .with(TweenSettings {
+                    repeat: match mode {
+                        TweenCycleMode::Restart => TweenRepeat::restart(4),
+                        TweenCycleMode::Yoyo => TweenRepeat::yoyo(2),
+                        TweenCycleMode::Rewind => TweenRepeat::rewind(2),
+                        TweenCycleMode::Incremental => TweenRepeat::incremental(4),
+                    }
+                    .unwrap(),
+                    ..Default::default()
+                })
                 .unwrap(),
-                ..Default::default()
-            })
-            .unwrap()
-            .play(&mut world)
-            .unwrap();
+            &mut world,
+        )
+        .unwrap();
         if general {
-            TweenClip::delay(1000.).unwrap().play(&mut world).unwrap();
+            acacia_tween::engine::clip_play(&TweenClip::delay(1000.).unwrap(), &mut world).unwrap();
         }
         (world, entity, handle, calls)
     }
@@ -70,12 +72,12 @@ fn sole_root_staging_matches_general_ordering_for_capture_repetition_and_markers
                     assert!(TweenPlugin::drain_callbacks(world).failures.is_empty());
                 }
                 assert_eq!(
-                    fast.get_component::<Transform3D>(a).unwrap().position,
-                    general.get_component::<Transform3D>(b).unwrap().position,
+                    fast.get_component::<Transform3D>(a).unwrap().local_position(),
+                    general.get_component::<Transform3D>(b).unwrap().local_position(),
                     "{mode:?}, delta={delta}"
                 );
-                let a = left.get_snapshot(&fast);
-                let b = right.get_snapshot(&general);
+                let a = acacia_tween::engine::handle_get_snapshot(&left, &fast);
+                let b = acacia_tween::engine::handle_get_snapshot(&right, &general);
                 assert_eq!(
                     a.map(|s| (s.elapsed, s.completed_cycles)),
                     b.map(|s| (s.elapsed, s.completed_cycles))

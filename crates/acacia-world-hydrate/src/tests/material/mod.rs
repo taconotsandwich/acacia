@@ -98,8 +98,8 @@ fn hydrates_albedo_texture_from_baked_cache() {
         panic!("expected a PBR material");
     };
     let image = textures.base.asset.unwrap().get().unwrap();
-    assert_eq!((image.width, image.height), (1, 1));
-    assert_eq!(image.data, vec![10, 20, 30, 255]);
+    assert_eq!((image.width(), image.height()), (1, 1));
+    assert_eq!(acacia_image::engine::texture_data(&image), vec![10, 20, 30, 255]);
 }
 
 #[test]
@@ -156,7 +156,7 @@ fn hydrates_an_extension_texture_handle() {
         .unwrap()
         .get()
         .expect("the extension texture handle should be hydrated");
-    assert_eq!(image.data, vec![10, 20, 30, 255]);
+    assert_eq!(acacia_image::engine::texture_data(&image), vec![10, 20, 30, 255]);
 }
 
 #[test]
@@ -187,8 +187,8 @@ fn hydrates_stylized_effect_mask_handles() {
     };
     let rim_mask = textures.rim_mask.asset.unwrap().get().unwrap();
     let outline_mask = textures.outline_mask.asset.unwrap().get().unwrap();
-    assert_eq!(rim_mask.data, vec![64, 0, 0, 255]);
-    assert_eq!(outline_mask.data, vec![192, 0, 0, 255]);
+    assert_eq!(acacia_image::engine::texture_data(&rim_mask), vec![64, 0, 0, 255]);
+    assert_eq!(acacia_image::engine::texture_data(&outline_mask), vec![192, 0, 0, 255]);
 }
 
 #[test]

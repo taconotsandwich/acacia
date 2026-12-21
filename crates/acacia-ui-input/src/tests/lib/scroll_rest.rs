@@ -13,8 +13,7 @@ const FRAME: f32 = 1.0 / 60.0;
 
 /// Move the clock `secs` on and forget what the last frame asked for.
 fn advance(world: &mut World, demand: &acacia_app::FrameDemand, secs: f32) {
-    world
-        .resource_mut::<acacia_app::Time>()
+    acacia_app::engine::TimeState::of_mut(world.resource_mut::<acacia_app::Time>())
         .advance_seconds_before_schedule(secs);
     let _ = demand.take_work();
 }

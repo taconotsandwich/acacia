@@ -7,10 +7,10 @@ use acacia_input_core::cursor::{CursorIcon, CursorRequest, CursorState};
 use acacia_input_core::provider::{InputDeviceDescription, InputProvider, MockProvider, QueuedInputEvent};
 
 use super::{InputDeviceKind, UIWindowContextClaim};
-use crate::InputResource;
 use crate::context::SystemContextRole;
 use crate::rebind::{BindingError, InputCompositePart};
 use crate::types::InputValue;
+use crate::{Input, engine::InputState};
 
 #[test]
 fn ui_text_input_blocks_gameplay_and_locks_non_rebindable_keys_only_while_claimed() {
@@ -54,9 +54,9 @@ path = "Keyboard/Space"
     let table = acacia_app::settings::decode_authored_settings_table(project.as_bytes()).unwrap();
     let settings = crate::InputSettings::from_settings_table(&table).unwrap();
     let mut tmp_world = acacia_ecs::World::new();
-    tmp_world.insert_resource(InputResource::new());
+    tmp_world.insert_resource(Input::new());
     settings.prepare_apply(&tmp_world).unwrap()(&mut tmp_world);
-    let mut input = tmp_world.remove_resource::<InputResource>().unwrap();
+    let mut input = InputState::from_input(tmp_world.remove_resource::<Input>().unwrap());
     let cfg = crate::config::InputConfig::from_asset_toml(toml).unwrap();
     let prepared = input.prepare_asset_maps("gameplay", &cfg).unwrap();
     input.apply_prepared_asset_maps(prepared);
@@ -173,7 +173,7 @@ path = "Keyboard/Space"
 
 #[test]
 fn cursor_ownership_arbitrates_script_ui_auto_ui_explicit_and_modal() {
-    let mut input = InputResource::new();
+    let mut input = InputState::new();
     let mut cursor = CursorState::new();
 
     // 1. Script requests Crosshair, UI hovers cursor:auto (owns_pointer = false) -> Script wins.
@@ -286,9 +286,9 @@ path = "Keyboard/Enter"
     let table = acacia_app::settings::decode_authored_settings_table(project.as_bytes()).unwrap();
     let settings = crate::InputSettings::from_settings_table(&table).unwrap();
     let mut tmp = acacia_ecs::World::new();
-    tmp.insert_resource(InputResource::new());
+    tmp.insert_resource(Input::new());
     settings.prepare_apply(&tmp).unwrap()(&mut tmp);
-    let mut input = tmp.remove_resource::<InputResource>().unwrap();
+    let mut input = InputState::from_input(tmp.remove_resource::<Input>().unwrap());
     let cfg = crate::config::InputConfig::from_asset_toml(map_toml).unwrap();
     let prepared = input.prepare_asset_maps("game", &cfg).unwrap();
     input.apply_prepared_asset_maps(prepared);
@@ -359,7 +359,7 @@ path = "Keyboard/Enter"
     );
 }
 
-fn modal_windows(input: &InputResource) -> Vec<u64> {
+fn modal_windows(input: &InputState) -> Vec<u64> {
     let mut windows = input
         .primary()
         .context_stack
@@ -375,7 +375,7 @@ fn modal_windows(input: &InputResource) -> Vec<u64> {
 
 #[test]
 fn modal_claim_removal_is_scoped_to_its_window() {
-    let mut input = InputResource::new();
+    let mut input = InputState::new();
     input.enable_ui_actions();
     let mut claims = [1, 2].map(|window| UIWindowContextClaim {
         window,
@@ -392,7 +392,7 @@ fn modal_claim_removal_is_scoped_to_its_window() {
 #[test]
 fn enter_and_space_each_activate_with_action_maps_enabled() {
     for (key, path) in [("Enter", "Keyboard/Enter"), ("Space", "Keyboard/Space")] {
-        let mut input = InputResource::new();
+        let mut input = InputState::new();
         input.enable_ui_actions();
         let arb = input.ui_keyboard_arbitration(0);
         let actions = input.resolve_ui_keyboard_actions(&arb, key, path, false);
@@ -412,7 +412,7 @@ requires = ["Keyboard", "Mouse"]
 "#,
     )
     .unwrap();
-    let mut input = InputResource::with_config(&config).unwrap();
+    let mut input = InputState::with_config(&config).unwrap();
     for (scheme, kind) in [
         ("Arcade", InputDeviceKind::Gamepad),
         ("Desktop", InputDeviceKind::KeyboardMouse),

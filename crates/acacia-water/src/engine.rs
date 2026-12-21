@@ -4,6 +4,7 @@ use glam::Vec3;
 
 pub use crate::buoyancy::InvalidBuoyancy;
 use crate::buoyancy::{Buoyancy, FloatingBody, WaterPush};
+pub use crate::query::Water;
 use crate::spectrum::WaveSpectrum;
 pub use crate::surface::InvalidWaterSurface;
 use crate::surface::{WaterKind, WaterSurface};

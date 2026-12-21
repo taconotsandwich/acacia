@@ -10,7 +10,7 @@ use acacia_audio_clock::BeatClock;
 use acacia_audio_clock::ports::ScheduleHost as _;
 use acacia_audio_core::AudioError;
 use acacia_audio_device::processor::AudioProcessors;
-use acacia_audio_device::{AudioMixer, AudioState};
+use acacia_audio_device::{Audio, AudioMixer, AudioState};
 use acacia_audio_io::AudioInput;
 use acacia_ecs::{Resource, World};
 use acacia_inspection::{InspectionIdentity, InspectionProvider, InspectionRecord};
@@ -128,14 +128,15 @@ fn result_identity(runtime: u64) -> InspectionIdentity {
 
 /// Captures `(runtime_id, AudioInspection)` when `world` has `AudioState` and `AudioMixer`.
 pub fn capture_audio_inspection(world: &World) -> Option<(u64, AudioInspection)> {
-    let audio = world.get_resource::<AudioState>()?;
+    let audio = world.get_resource::<Audio>()?;
+    let state = AudioState::of(&audio);
     let mixer = world.get_resource::<AudioMixer>()?;
     let events = world.get_resource::<AudioEvents>();
     let beat = world.get_resource::<BeatClock>();
     let input = world.get_resource::<AudioInput>();
     let processors = world.get_resource::<AudioProcessors>();
-    let runtime = audio_runtime_id(&audio);
-    let snapshot = AudioInspection::capture(&audio, &mixer, events.as_deref(), beat.as_deref())
+    let runtime = audio_runtime_id(state);
+    let snapshot = AudioInspection::capture(state, &mixer, events.as_deref(), beat.as_deref())
         .with_input(input.as_deref())
         .with_processors(processors.as_deref());
     Some((runtime, snapshot))
@@ -289,8 +290,9 @@ fn apply_audio_command_inner(
 
     let resources = world.resources();
     let mut audio = resources
-        .borrow_mut::<AudioState>()
+        .borrow_mut::<Audio>()
         .ok_or(AudioInspectionError::AudioStateUnavailable)?;
+    let state = AudioState::of_mut(&mut audio);
     let mut mixer = resources
         .borrow_mut::<AudioMixer>()
         .ok_or(AudioInspectionError::AudioMixerUnavailable)?;
@@ -300,7 +302,7 @@ fn apply_audio_command_inner(
     let processors = resources.borrow::<AudioProcessors>();
     let mut capture = resources.borrow_mut::<AudioLiveCaptureResource>();
 
-    let runtime = audio_runtime_id(&audio);
+    let runtime = audio_runtime_id(state);
     if let Some(expected) = expected_runtime
         && expected != runtime
     {
@@ -311,7 +313,7 @@ fn apply_audio_command_inner(
     }
 
     let mut context = AudioLiveContext {
-        audio: &mut audio,
+        audio: state,
         mixer: &mut mixer,
         events: events.as_deref_mut(),
         beat: beat.as_deref_mut(),

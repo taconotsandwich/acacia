@@ -1,7 +1,7 @@
 use std::ptr::null;
 
 use acacia_app::App;
-use acacia_audio::{AudioCommand, AudioMixerSettings, AudioPlugin, AudioState, MidiSamplerOptions};
+use acacia_audio::{Audio, AudioCommand, AudioMixerSettings, AudioPlugin, MidiSamplerOptions, engine::AudioState};
 use acacia_audio_ffi::ffi_types::{
     FfiMidiInstrument, FfiMidiRegion, FfiMidiSampleOptions, FfiMidiSamplerOptions, FfiMidiSamplerStatus,
 };
@@ -180,7 +180,7 @@ fn send(voice: u32, kind: u8, time: u64, bytes: &[u8]) -> StatusCode {
 }
 
 fn render(scope: &mut WorldScope, frames: usize) -> Vec<f32> {
-    scope.with_mut(|world| world.resource::<AudioState>().render(frames).unwrap())
+    scope.with_mut(|world| AudioState::of(&world.resource::<Audio>()).render(frames).unwrap())
 }
 
 #[test]
@@ -403,7 +403,7 @@ fn midi_sampler_budget_refusal_preserves_seek_and_existing_monitor() {
         let monitor = monitor(voice);
         render(scope, 32);
         let before = status(&monitor);
-        let memory = scope.with_mut(|world| world.resource::<AudioState>().memory());
+        let memory = scope.with_mut(|world| AudioState::of(&world.resource::<Audio>()).memory());
         let dsp = acacia_audio::AudioMemoryCategory::Dsp;
         let bytes = memory.usage(Some(dsp)).reserved_bytes;
         let handle = super::support::runtime_memory();
@@ -440,7 +440,7 @@ fn midi_sampler_message_admission_holds_budget_after_dispatch_until_reclaim() {
         let voice = play(&bank, 0, &options);
         let monitor = monitor(voice);
         render(scope, 32);
-        let memory = scope.with_mut(|world| world.resource::<AudioState>().memory());
+        let memory = scope.with_mut(|world| AudioState::of(&world.resource::<Audio>()).memory());
         let baseline = memory.usage(Some(category)).reserved_bytes;
         let owner = super::support::runtime_memory();
         assert_eq!(

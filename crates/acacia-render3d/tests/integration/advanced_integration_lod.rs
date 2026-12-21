@@ -30,8 +30,8 @@ fn make_unit_mesh_handle() -> Handle<Mesh> {
         ..Default::default()
     });
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(mesh);
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, mesh);
     handle
 }
 
@@ -80,11 +80,7 @@ fn spawn_camera(world: &mut World, position: Vec3) -> Entity {
     );
     world.add_component(
         camera,
-        WorldTransform3D {
-            position,
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
+        acacia_ecs::engine::world_transform_3d(position, Quat::IDENTITY, Vec3::ONE),
     );
     camera
 }
@@ -95,11 +91,7 @@ fn spawn_lod_entity(world: &mut World, position: Vec3, lod_count: usize) -> Enti
     let entity = world.spawn();
     world.add_component(
         entity,
-        WorldTransform3D {
-            position,
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
+        acacia_ecs::engine::world_transform_3d(position, Quat::IDENTITY, Vec3::ONE),
     );
     world.add_component(entity, MeshFilter::new(mesh).with_lod_meshes(lods));
     world.resource_mut::<VisibilityBitset3D>().set(entity.index(), true);
@@ -176,8 +168,12 @@ fn hysteresis_prevents_oscillation_at_lod_boundary() {
     let hysteresis = LodConfig::default().hysteresis_factor;
     let inside_band_size = LOD0_THRESHOLD * (1.0 + hysteresis * 0.5);
     let inside_band_dist = distance_for_screen_size(inside_band_size);
-    let mut transform = *world.get_component::<WorldTransform3D>(entity).unwrap();
-    transform.position = Vec3::new(0.0, 0.0, inside_band_dist);
+    let transform = *world.get_component::<WorldTransform3D>(entity).unwrap();
+    let transform = acacia_ecs::engine::world_transform_3d(
+        Vec3::new(0.0, 0.0, inside_band_dist),
+        transform.rotation(),
+        transform.scale(),
+    );
     world.add_component(entity, transform);
     run_lod_system(&mut world);
     let after_nudge = world.get_component::<LodIndex>(entity).unwrap().0;
@@ -191,8 +187,12 @@ fn hysteresis_prevents_oscillation_at_lod_boundary() {
     world.add_component(entity, LodIndex(0));
     let below_band_size = LOD0_THRESHOLD * (1.0 - hysteresis * 0.5);
     let below_band_dist = distance_for_screen_size(below_band_size);
-    let mut transform = *world.get_component::<WorldTransform3D>(entity).unwrap();
-    transform.position = Vec3::new(0.0, 0.0, below_band_dist);
+    let transform = *world.get_component::<WorldTransform3D>(entity).unwrap();
+    let transform = acacia_ecs::engine::world_transform_3d(
+        Vec3::new(0.0, 0.0, below_band_dist),
+        transform.rotation(),
+        transform.scale(),
+    );
     world.add_component(entity, transform);
     run_lod_system(&mut world);
     let after_below = world.get_component::<LodIndex>(entity).unwrap().0;

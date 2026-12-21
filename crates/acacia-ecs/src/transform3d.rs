@@ -15,18 +15,57 @@ use crate::{TransformMotionResets, TransformTeleportError};
 /// Parent-relative transform, written by gameplay code.
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize, Component)]
 pub struct Transform3D {
-    pub position: Vec3,
-    pub rotation: Quat,
-    pub scale: Vec3,
+    pub(crate) position: Vec3,
+    pub(crate) rotation: Quat,
+    pub(crate) scale: Vec3,
 }
 
 impl Transform3D {
-    pub fn identity() -> Self {
+    pub const fn identity() -> Self {
         Self {
             position: Vec3::ZERO,
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
         }
+    }
+
+    pub const fn local_position(&self) -> Vec3 {
+        self.position
+    }
+
+    pub fn set_local_position(&mut self, position: Vec3) {
+        self.position = position;
+    }
+
+    pub const fn with_local_position(mut self, position: Vec3) -> Self {
+        self.position = position;
+        self
+    }
+
+    pub const fn local_rotation(&self) -> Quat {
+        self.rotation
+    }
+
+    pub fn set_local_rotation(&mut self, rotation: Quat) {
+        self.rotation = rotation;
+    }
+
+    pub const fn with_local_rotation(mut self, rotation: Quat) -> Self {
+        self.rotation = rotation;
+        self
+    }
+
+    pub const fn local_scale(&self) -> Vec3 {
+        self.scale
+    }
+
+    pub fn set_local_scale(&mut self, scale: Vec3) {
+        self.scale = scale;
+    }
+
+    pub const fn with_local_scale(mut self, scale: Vec3) -> Self {
+        self.scale = scale;
+        self
     }
 
     pub fn to_world(&self) -> WorldTransform3D {
@@ -47,18 +86,38 @@ impl Default for Transform3D {
 /// World-space transform, computed by the engine. Never written by gameplay.
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize, Component)]
 pub struct WorldTransform3D {
-    pub position: Vec3,
-    pub rotation: Quat,
-    pub scale: Vec3,
+    pub(crate) position: Vec3,
+    pub(crate) rotation: Quat,
+    pub(crate) scale: Vec3,
 }
 
 impl WorldTransform3D {
-    pub fn identity() -> Self {
+    pub const fn identity() -> Self {
         Self {
             position: Vec3::ZERO,
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
         }
+    }
+
+    pub(crate) const fn from_parts(position: Vec3, rotation: Quat, scale: Vec3) -> Self {
+        Self {
+            position,
+            rotation,
+            scale,
+        }
+    }
+
+    pub const fn position(&self) -> Vec3 {
+        self.position
+    }
+
+    pub const fn rotation(&self) -> Quat {
+        self.rotation
+    }
+
+    pub const fn scale(&self) -> Vec3 {
+        self.scale
     }
 
     /// Combine this world-space transform (treated as a parent) with a child's

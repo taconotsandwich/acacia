@@ -120,6 +120,12 @@ namespace Acacia.Analyzers
                 || left.Length == 0
                 || right.Length == 0
                 || (!typeScope && left.SequenceEqual(right))
+                || (
+                    typeScope
+                    && string.Equals(right.Last(), "error", StringComparison.Ordinal)
+                    && !string.Equals(left.Last(), "error", StringComparison.Ordinal)
+                    && !string.Equals(left.Last(), "exception", StringComparison.Ordinal)
+                )
             )
             {
                 return 0;

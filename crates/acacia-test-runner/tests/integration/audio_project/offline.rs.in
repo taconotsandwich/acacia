@@ -1,6 +1,6 @@
 use super::evidence::{cleanup, describe, failure};
 use acacia_audio::{
-    AudioCaptureFormat, AudioCaptureOptions, AudioClip, AudioMixer, AudioState, BusId,
+    AudioCaptureFormat, AudioCaptureOptions, AudioClip, AudioMixer, Audio, engine::AudioState, BusId,
     AudioChannelMixMatrix, AudioPlayOptions, AudioVoiceId,
 };
 use acacia::script::ScriptCtx;
@@ -12,7 +12,7 @@ const BLOCKS: [usize; 6] = [1, 513, 17, 4096, 8191, 37];
 
 pub(super) fn play(cx: &mut ScriptCtx<'_>) -> Result<AudioVoiceId, TestFailure> {
     let clip = AudioClip::buffered([0.125, -0.25].repeat(48000).into(), 48000, 2, 48000, 1.0);
-    cx.resource_mut::<AudioState>()
+    cx.resource_mut::<Audio>()
         .ok_or_else(|| failure("missing AudioState"))?
         .play(
             &clip,
@@ -58,7 +58,7 @@ impl ScriptTest for OfflineSignal {
         test: &mut TestContext,
     ) -> Result<TestStep, TestFailure> {
         let mut audio = cx
-            .resource_mut::<AudioState>()
+            .resource_mut::<Audio>()
             .ok_or_else(|| failure("missing AudioState"))?;
         let clock = audio.clock_handle();
         let start = clock.current_samples();
@@ -147,7 +147,7 @@ impl ScriptTest for OfflineRecording {
         let mut expected = Vec::new();
         for count in BLOCKS {
             let audio = cx
-                .resource::<AudioState>()
+                .resource::<Audio>()
                 .ok_or_else(|| failure("missing AudioState"))?;
             expected.extend(audio.render(count).map_err(failure)?);
         }
@@ -155,7 +155,7 @@ impl ScriptTest for OfflineRecording {
             .unwrap()
             .set_capture_paused(BusId(0), true)
             .map_err(failure)?;
-        cx.resource::<AudioState>()
+        cx.resource::<Audio>()
             .unwrap()
             .render(137)
             .map_err(failure)?;
@@ -164,7 +164,7 @@ impl ScriptTest for OfflineRecording {
             .set_capture_paused(BusId(0), false)
             .map_err(failure)?;
         expected.extend(
-            cx.resource::<AudioState>()
+            cx.resource::<Audio>()
                 .unwrap()
                 .render(513)
                 .map_err(failure)?,

@@ -85,7 +85,7 @@ pub extern "C" fn acacia_node_asset_root_dimension(handle: u64, out_dimension: O
             }
         };
 
-        out_dimension.write(dimension.as_u8());
+        out_dimension.write(acacia_node::engine::node_dimension_as_u8(dimension));
         StatusCode::Ok
     })
 }

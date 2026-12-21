@@ -44,7 +44,8 @@ fn node_world_at(y: f32) -> NodeFile {
     let entity = create_node(&mut app.world, acacia_node::NodeDimension::D3);
     app.world.assign_id(entity);
     if let Some(transform) = app.world.get_component_mut::<Transform3D>(entity) {
-        transform.position.y = y;
+        let pos = transform.local_position();
+        transform.set_local_position(glam::Vec3::new(pos.x, y, pos.z));
     }
     save_world_node(&app.world, Uuid::new_v4(), "NodeWorld", &[entity]).expect("world should serialize")
 }
@@ -69,7 +70,7 @@ fn authored_script_world() -> NodeFile {
             name: "Scripted".into(),
             order: 0,
             parent: None,
-            dimension: Some(NodeDimension::D3.as_serialized_key().into()),
+            dimension: Some(acacia_node::engine::node_dimension_as_serialized_key(NodeDimension::D3).into()),
             transform_3d: Some(TransformData3D::default()),
             transform_2d: None,
             components: acacia_binary::Table::new(),

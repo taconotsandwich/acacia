@@ -137,8 +137,8 @@ fn fixture() -> Fixture {
     })
     .unwrap();
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    assert!(handle.set_loaded(graph));
+    acacia_loader::engine::handle_set_loading(&handle);
+    assert!(acacia_loader::engine::handle_set_loaded(&handle, graph));
     let graph = handle.get().unwrap();
     let mut animator = Animator3D::from_graph_handle(handle);
     let montage_id = AssetId::new();
@@ -350,7 +350,7 @@ fn a_handle_issued_after_a_checkpoint_is_issued_again_after_restore() {
 fn parameter_overrides_survive_a_snapshot_and_still_leave_with_their_owner() {
     let mut f = fixture();
     advance(&mut f);
-    let owner = PlaybackOwner::from_raw(5);
+    let owner = acacia_core::engine::playback_owner_from_raw(5);
     assert!(f.animator.set_owned_parameter(owner, "switch", Value::Bool(true)));
     let bytes = f.animator.capture_state().unwrap().to_bytes().unwrap();
     f.animator.release_owner(owner);

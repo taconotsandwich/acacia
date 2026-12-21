@@ -40,8 +40,8 @@ Package: `acacia-core`. Zone: runtime.
 | `command`, `event`, `resource`, `change_detection`, `dynamic` | Deferred commands, events, resources, change stamps, runtime-typed components |
 | `hierarchy`, `disable`, `multi_instance`, `node_guard` | Parent links, activity, extra component instances, the node hooks |
 | `tags`, `layers` | `Tags`, `TagRegistry`, `TagQuery`, `TagError`, `Name`; `CollisionFilter`, `RenderLayers` |
-| `transform2d` (`dimension-2d`), `transform3d` (`dimension-3d`), `transform_propagation`, `transform_depth`, `transform_motion` | Transform components, propagation, teleport resets |
-| `src/script.rs` | Explicit opt-in script API re-exports |
+| `transform2d` (`dimension-2d`), `transform3d` (`dimension-3d`), `transform_propagation`, `transform_depth`, `transform_motion` | Transform components (private fields behind accessors), propagation, teleport resets |
+| `engine`, `src/script.rs` | Cross-crate engine helpers (`ActivityPolicySeal`, `collision_filter_matches_query`, `register_tags`, `world_transform_{2d,3d}`, `TRANSFORM_*_OFFSET`); opt-in script API re-exports |
 | `src/proofs/` | Kani proofs of the activity, layer, policy and tag bit rules, compiled only under `cfg(kani)` |
 
 ## Key types
@@ -146,4 +146,4 @@ each barrier; otherwise systems run in order on the calling thread.
 ## Entry points
 
 - `World::new`, `Schedule::new`, `Schedule::add_system`, `run_frame`; `Query`, `Commands`, `Res`, `ResMut`; `Component` derive.
-- `script`: opt-in script surface re-exporting ECS, tag, filter and transform types.
+- `script`: opt-in script surface re-exporting ECS, clone (`ComponentClone`, `MapEntities`), tag (`Tags`, `TagRegistry`, `TagId`, `TagError`, `TagQuery`), filter and transform (`Transform*`, `WorldTransform*`) types.

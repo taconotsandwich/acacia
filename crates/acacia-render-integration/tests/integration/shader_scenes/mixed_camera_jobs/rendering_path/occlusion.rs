@@ -61,11 +61,11 @@ fn crease_and_open(gpu: &GpuDevice, extra: Extra) -> [[u8; 4]; 2] {
         exposure.ev100 = -4.0;
         cam.set_exposure(exposure);
     }
-    *app.world.get_component_mut::<WorldTransform3D>(camera3d).unwrap() = WorldTransform3D {
-        position: FACE + 4.0 * Vec3::Z,
-        rotation: Quat::from_rotation_y(PI),
-        scale: Vec3::ONE,
-    };
+    *app.world.get_component_mut::<WorldTransform3D>(camera3d).unwrap() = acacia_ecs::Transform3D::identity()
+        .with_local_position(FACE + 4.0 * Vec3::Z)
+        .with_local_rotation(Quat::from_rotation_y(PI))
+        .with_local_scale(Vec3::ONE)
+        .to_world();
     let material = MaterialId(AssetId::new());
     app.world.resource_mut::<MaterialStore>().insert(material, white());
     let cube = app.world.spawn();
@@ -74,11 +74,11 @@ fn crease_and_open(gpu: &GpuDevice, extra: Extra) -> [[u8; 4]; 2] {
         .add_component(cube, MeshRenderer::default().with_material(material));
     app.world.add_component(
         cube,
-        WorldTransform3D {
-            position: FACE + Vec3::new(-2.0, 0.0, 1.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::splat(2.0),
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(FACE + Vec3::new(-2.0, 0.0, 1.0))
+            .with_local_rotation(Quat::IDENTITY)
+            .with_local_scale(Vec3::splat(2.0))
+            .to_world(),
     );
     let pixels = render(&mut app, &target, gpu);
     [pixel(&pixels, CREASE), pixel(&pixels, OPEN)]
@@ -152,11 +152,10 @@ pub(super) fn local_shadow_scene(
     }
     app.world.add_component(
         light,
-        WorldTransform3D {
-            position: FACE + Vec3::new(-8.0, 0.0, 8.0),
-            rotation: Quat::from_rotation_y(3.0 * std::f32::consts::FRAC_PI_4),
-            ..Default::default()
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(FACE + Vec3::new(-8.0, 0.0, 8.0))
+            .with_local_rotation(Quat::from_rotation_y(3.0 * std::f32::consts::FRAC_PI_4))
+            .to_world(),
     );
     app.world
         .resource_mut::<acacia_light3d::shadow::ShadowConfig>()
@@ -225,10 +224,9 @@ fn directional_shadow_pixel(
         );
         app.world.add_component(
             light,
-            WorldTransform3D {
-                rotation: Quat::from_rotation_y(3.0 * std::f32::consts::FRAC_PI_4),
-                ..Default::default()
-            },
+            acacia_ecs::Transform3D::identity()
+                .with_local_rotation(Quat::from_rotation_y(3.0 * std::f32::consts::FRAC_PI_4))
+                .to_world(),
         );
         let config = app.world.resource_mut::<acacia_light3d::shadow::ShadowConfig>();
         config.filter = acacia_light3d::shadow::ShadowFilter::Pcss;
@@ -375,7 +373,7 @@ fn local_shadows_consume_current_skinned_deformation_each_frame() {
             let mut skin = acacia_render3d::SkinnedMeshRenderer::default();
             skin.set_skinning(
                 vec![glam::Mat4::IDENTITY],
-                vec![acacia_core::SkinInfluence::from_arrays([0; 4], [1.0, 0.0, 0.0, 0.0]); count],
+                vec![acacia_core::engine::skin_influence_from_arrays([0; 4], [1.0, 0.0, 0.0, 0.0]); count],
             );
             app.world.add_component(occluder, skin);
             let shadowed = pixel(&render(&mut app, &target, &gpu), super::super::SIZE / 2);

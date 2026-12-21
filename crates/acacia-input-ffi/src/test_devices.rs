@@ -2,9 +2,9 @@ use acacia_ffi_abi::utf8;
 use acacia_input::InputProvider;
 use acacia_input::layout::{LayoutFile, LayoutTable};
 use acacia_input::provider::{ControlInfo, InputDeviceDescription, MockProvider, PlatformUserId};
-use acacia_input::{InputControlBindingKind, InputDeviceId, InputResource, InputValue, QueuedInputEvent};
+use acacia_input::{InputControlBindingKind, InputDeviceId, InputValue, QueuedInputEvent};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::{read_resource, write_resource};
+use acacia_scripting_core::ffi::access::read_resource;
 use acacia_scripting_core::{StatusCode, report};
 use serde::Deserialize;
 use std::borrow::Cow;
@@ -140,7 +140,7 @@ pub unsafe extern "C" fn acacia_input_test_world_device_frame(json_ptr: *const u
             metadata: frame.devices,
             haptics: read_resource::<super::test_haptics::HapticLog, _>(Clone::clone).unwrap_or_default(),
         };
-        let status = write_resource::<InputResource, _>(|input| {
+        let status = crate::write_input(|input| {
             if input.layouts().get("TestPad").is_none() {
                 input.add_layouts([test_pad_layout()]).expect("valid test layout");
             }

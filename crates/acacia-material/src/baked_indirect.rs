@@ -107,8 +107,8 @@ fn collect(world: &World, server: &AssetServer) -> (Vec<LoadedVolume>, Vec<Loade
             volumes.push(LoadedVolume {
                 entity,
                 volume: volume.clone(),
-                position: transform.position,
-                rotation: transform.rotation,
+                position: transform.position(),
+                rotation: transform.rotation(),
                 data,
                 _handle: handle,
             });

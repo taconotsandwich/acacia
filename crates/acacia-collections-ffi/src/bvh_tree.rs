@@ -13,11 +13,11 @@ use super::{aabb_from_ffi, fill, validate_aabb, vec3_is_finite, vec3_is_nonzero}
 static TREES: SyncHandleTable<BvhTree<u64>> = SyncHandleTable::new();
 
 fn bvh_handle_from_ffi(h: FfiBvhHandle) -> BvhHandle {
-    BvhHandle::from_raw_parts(h.index, h.generation)
+    acacia_collections::engine::bvh_handle_from_raw_parts(h.index, h.generation)
 }
 
 fn bvh_handle_to_ffi(h: BvhHandle) -> FfiBvhHandle {
-    let (index, generation) = h.into_raw_parts();
+    let (index, generation) = acacia_collections::engine::bvh_handle_into_raw_parts(h);
     FfiBvhHandle { index, generation }
 }
 

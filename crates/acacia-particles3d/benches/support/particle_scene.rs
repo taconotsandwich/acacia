@@ -194,18 +194,18 @@ pub(crate) fn particle_scene(gpu: &GpuDevice, scale: ParticleScale, trail: bool)
             app.world.add_component(entity, emitter);
             app.world.add_component(
                 entity,
-                WorldTransform3D {
-                    position: (cell * spacing - 12.0).extend(25.0),
-                    ..Default::default()
-                },
+                acacia_ecs::engine::world_transform_3d(
+                    (cell * spacing - 12.0).extend(25.0),
+                    glam::Quat::IDENTITY,
+                    glam::Vec3::ONE,
+                ),
             );
             entity
         })
         .collect();
     let steps = (PARTICLE_LIFETIME / PARTICLE_STEP) as usize + 15;
     for _ in 0..steps {
-        app.world
-            .resource_mut::<Time>()
+        acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<Time>())
             .advance_seconds_before_schedule(PARTICLE_STEP);
         app.run_frame(FrameExecution::UpdateOnly);
     }

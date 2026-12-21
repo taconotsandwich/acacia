@@ -128,7 +128,7 @@ fn draws_taken(h: &mut Harness, seed: u64, draws: usize) {
 
 fn loading(h: &mut Harness, path: &str) -> Handle<AudioEvent> {
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
+    acacia_loader::engine::handle_set_loading(&handle);
     h.definitions.insert(path.into(), handle.clone());
     handle
 }
@@ -368,7 +368,7 @@ fn a_loading_line_holds_the_pick_and_draws_once() {
         clip: "hero_calm".into(),
     });
     line.name = "line".into();
-    handles[picked].set_loaded(line);
+    acacia_loader::engine::handle_set_loaded(&handles[picked], line);
     h.tick();
     assert_eq!(line_of(&h, root), ["slow", "slower"][picked]);
     level(&h.render(64), amplitude_of("hero_calm"));
@@ -391,7 +391,7 @@ fn a_line_that_cannot_load_stops_only_its_own_dialogue() {
         "calm",
     );
     assert_eq!(h.events.instance(root).unwrap().error(), None);
-    handle.set_missing();
+    acacia_loader::engine::handle_set_missing(&handle);
     h.tick();
     let error = h.events.instance(root).unwrap().error().unwrap();
     assert!(error.contains("missing"), "{error}");

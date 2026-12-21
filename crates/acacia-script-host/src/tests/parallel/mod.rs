@@ -17,9 +17,10 @@ use core::time::Duration;
 use std::sync::Mutex;
 use std::time::Instant;
 
+use acacia_app::Time;
+use acacia_app::engine::TimeState;
 use acacia_ecs::{Component, Entity, Parent, Schedule, World};
 use acacia_script_time::schedule_sets::NATIVE_SCRIPTS_UPDATE_SET;
-use acacia_script_time::time::TimeResource;
 use acacia_scripting_core::ScriptTypeId;
 
 use super::install_declared_script_nodes;
@@ -104,7 +105,7 @@ static READ_POS: [AccessName; 1] = [access_name("Position")];
 static READ_VEL: [AccessName; 1] = [access_name("Velocity")];
 static WRITE_POS: [AccessName; 1] = [access_name("Position")];
 static WRITE_HP: [AccessName; 1] = [access_name("Health")];
-static READ_TIME: [AccessName; 1] = [access_name("TimeResource")];
+static READ_TIME: [AccessName; 1] = [access_name("Time")];
 static RP: AccessList = access_list(&READ_POS);
 static RV: AccessList = access_list(&READ_VEL);
 static WP: AccessList = access_list(&WRITE_POS);
@@ -112,7 +113,7 @@ static WH: AccessList = access_list(&WRITE_HP);
 static RT: AccessList = access_list(&READ_TIME);
 const E: AccessList = EMPTY_ACCESS;
 
-/// Registry + world with the named engine components, `TimeResource`
+/// Registry + world with the named engine components, `Time`
 /// (delta 0.5s), and every declared access resolved - ready to install nodes.
 fn setup(records: &[ScriptRecord]) -> (NativeScriptRegistry, World) {
     let mut registry = registry_of(records);
@@ -123,12 +124,11 @@ fn setup(records: &[ScriptRecord]) -> (NativeScriptRegistry, World) {
     // Hierarchy columns, so a flushed SetParent command can wire an edge.
     world.register_component::<Parent>("Parent");
     world.register_component::<acacia_ecs::Children>("Children");
-    world.insert_resource(TimeResource {
-        delta_time: 0.5,
-        ..Default::default()
-    });
+    let mut time = Time::new();
+    TimeState::of_mut(&mut time).set_delta_secs(0.5);
+    world.insert_resource(time);
     let mut resources = ResourceAccessRegistry::new();
-    resources.register::<TimeResource>();
+    resources.register::<Time>();
     registry.set_resource_access(resources);
     resolve_script_access(&world, &mut registry).expect("declared access resolves");
     (registry, world)

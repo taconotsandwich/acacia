@@ -1,10 +1,11 @@
 use acacia_input_core::InputProvider;
 
 use super::{ActionPromptInfo, InputDeviceKind};
+use crate::engine::InputState;
 use crate::mapping::Binding;
-use crate::{ActionId, InputCompositePart, InputDeviceId, InputResource};
+use crate::{ActionId, InputCompositePart, InputDeviceId};
 
-pub(super) fn detect_active_device_kind(input: &InputResource, active_scheme: Option<&str>) -> InputDeviceKind {
+pub(super) fn detect_active_device_kind(input: &InputState, active_scheme: Option<&str>) -> InputDeviceKind {
     if let Some(scheme) = active_scheme {
         let kind = device_kind_for_scheme(input, scheme);
         if kind != InputDeviceKind::Other {
@@ -26,7 +27,7 @@ pub(super) fn detect_active_device_kind(input: &InputResource, active_scheme: Op
 }
 
 pub(super) fn resolve_action_prompt(
-    input: &InputResource,
+    input: &InputState,
     action: &str,
     scheme: Option<&str>,
 ) -> Option<ActionPromptInfo> {
@@ -80,7 +81,7 @@ pub(super) fn resolve_action_prompt(
     })
 }
 
-fn canonical_scheme_name<'a>(input: &'a InputResource, bindings: &'a [Binding], requested: &'a str) -> &'a str {
+fn canonical_scheme_name<'a>(input: &'a InputState, bindings: &'a [Binding], requested: &'a str) -> &'a str {
     if let Some(found) = input.action_maps.schemes.iter().find(|s| s.name == requested) {
         return found.name.as_str();
     }
@@ -124,7 +125,7 @@ fn pick_binding_scheme<'a>(bindings: &'a [Binding], target_scheme: Option<&str>)
 }
 
 fn slot_matches_target(
-    input: &InputResource,
+    input: &InputState,
     control_path: &str,
     target_scheme: Option<&str>,
     active_device_kind: InputDeviceKind,
@@ -145,7 +146,7 @@ fn slot_matches_target(
 }
 
 fn resolve_slot_control(
-    input: &InputResource,
+    input: &InputState,
     action_id: ActionId,
     binding_scheme: &str,
     target_scheme: Option<&str>,
@@ -179,7 +180,7 @@ fn resolve_slot_control(
     first.unwrap_or((None, None))
 }
 
-fn find_device_for_layout(input: &InputResource, layout: &str) -> Option<InputDeviceId> {
+fn find_device_for_layout(input: &InputState, layout: &str) -> Option<InputDeviceId> {
     let primary = input.primary();
     for dev in primary.paired_devices() {
         if let Some(info) = input.providers.devices().iter().find(|d| d.id == dev)
@@ -196,7 +197,7 @@ fn find_device_for_layout(input: &InputResource, layout: &str) -> Option<InputDe
         .map(|info| info.id)
 }
 
-fn device_kind_for_device(input: &InputResource, dev: InputDeviceId) -> Option<InputDeviceKind> {
+fn device_kind_for_device(input: &InputState, dev: InputDeviceId) -> Option<InputDeviceKind> {
     if let Some(info) = input.providers.devices().iter().find(|d| d.id == dev)
         && let Some(kind) = device_kind_for_layout(input, &info.layout)
     {
@@ -212,7 +213,7 @@ fn device_kind_for_device(input: &InputResource, dev: InputDeviceId) -> Option<I
     None
 }
 
-fn device_kind_for_layout(input: &InputResource, layout: &str) -> Option<InputDeviceKind> {
+fn device_kind_for_layout(input: &InputState, layout: &str) -> Option<InputDeviceKind> {
     if input.layouts().is(layout, "Gamepad") {
         Some(InputDeviceKind::Gamepad)
     } else if input.layouts().is(layout, "Touch") {
@@ -224,7 +225,7 @@ fn device_kind_for_layout(input: &InputResource, layout: &str) -> Option<InputDe
     }
 }
 
-fn device_kind_for_scheme(input: &InputResource, scheme_name: &str) -> InputDeviceKind {
+fn device_kind_for_scheme(input: &InputState, scheme_name: &str) -> InputDeviceKind {
     if let Some(scheme) = input.action_maps.schemes.iter().find(|s| s.name == scheme_name) {
         for req in &scheme.requires {
             if let Some(kind) = device_kind_for_layout(input, req) {

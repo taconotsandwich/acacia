@@ -12,25 +12,25 @@ use acacia_scripting_ffi::ffi::asset::loaded::{
 
 fn make_loaded_image_handle(image: Texture) -> u64 {
     let handle = Handle::<Texture>::new(AssetId::new());
-    handle.set_loading();
-    assert!(handle.set_loaded(image));
+    acacia_loader::engine::handle_set_loading(&handle);
+    assert!(acacia_loader::engine::handle_set_loaded(&handle, image));
     alloc_asset_handle(UntypedHandle::from_typed(&handle))
 }
 
 #[test]
 fn texture_asset_metadata_reports_format_and_mips() {
     crate::register();
-    let handle = make_loaded_image_handle(Texture {
-        width: 4,
-        height: 4,
-        format: ImageFormat::Bc7,
-        data: vec![0; 16],
-        mips: vec![ImageMip {
+    let handle = make_loaded_image_handle(acacia_image::engine::texture_new(
+        4,
+        4,
+        ImageFormat::Bc7,
+        vec![0; 16],
+        vec![ImageMip {
             width: 2,
             height: 2,
             data: vec![0; 16],
         }],
-    });
+    ));
 
     assert_eq!(acacia_texture_asset_width(handle), 4);
     assert_eq!(acacia_texture_asset_height(handle), 4);
@@ -52,13 +52,13 @@ fn texture_asset_metadata_reports_format_and_mips() {
         ),
         (ImageFormat::Etc2, TextureFormat::Etc2Rgba8Unorm),
     ] {
-        let handle = make_loaded_image_handle(Texture {
-            width: 4,
-            height: 4,
-            format: image_format,
-            data: vec![0; 16],
-            mips: Vec::new(),
-        });
+        let handle = make_loaded_image_handle(acacia_image::engine::texture_new(
+            4,
+            4,
+            image_format,
+            vec![0; 16],
+            Vec::new(),
+        ));
         assert_eq!(acacia_texture_asset_format(handle), i32::from(expected.stable_code()));
         assert_eq!(acacia_asset_handle_release(handle), StatusCode::Ok);
     }

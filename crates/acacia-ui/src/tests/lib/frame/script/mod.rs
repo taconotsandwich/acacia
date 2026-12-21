@@ -74,7 +74,7 @@ fn bare_world(html: &str, sort_order: i16) -> (World, Entity) {
     });
     world.insert_resource(acacia_window::WindowCommands::default());
     world.insert_resource(acacia_window::WindowInputFrames::default());
-    world.insert_resource(acacia_input::InputResource::new());
+    world.insert_resource(acacia_input::Input::new());
     world.insert_resource(UIFrameContext::default());
     world.insert_resource(UIDocumentStore::new());
     world.insert_resource(acacia_events::EngineEventQueue::new());

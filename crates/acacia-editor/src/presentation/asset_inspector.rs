@@ -35,7 +35,10 @@ pub fn node_asset_inspector_rows(snapshot: &EditorPanelSnapshot, requested_node_
     let mut rows = vec![
         node_asset_edit_row(asset, node, "Local Node", "name", node.name.as_str(), "text"),
         node_asset_detail_row("Id", node.id.as_str()),
-        node_asset_detail_row("Kind", node.dimension.as_serialized_key()),
+        node_asset_detail_row(
+            "Kind",
+            acacia_node::engine::node_dimension_as_serialized_key(node.dimension),
+        ),
         node_asset_edit_row(
             asset,
             node,

@@ -25,6 +25,7 @@ acacia-ecs = { path = "../acacia-ecs", default-features = false }
 # a codec on this edge unions it back in for every facade game and defeats that.
 acacia-loader = { path = "../acacia-loader", default-features = false }
 acacia-node = { path = "../acacia-node", default-features = false }
+acacia-tree = { path = "../acacia-tree", default-features = false }
 # The script API, behind the hand-managed `script` feature: `acacia::script`,
 # and the support module the script macros expand through
 # (`acacia::__private::script`). Only a crate that turns it on links the
@@ -125,6 +126,7 @@ std = [
     "acacia-ecs/std",
     "acacia-loader/std",
     "acacia-node/std",
+    "acacia-tree/std",
     "acacia-script-rs?/std",
     "dep:acacia-zone",
     "glam/std",

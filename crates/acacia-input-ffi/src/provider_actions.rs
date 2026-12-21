@@ -7,11 +7,13 @@ use acacia_ffi_abi::{ArgError, In, Out, copy_truncating, query_out_slice, requir
 use acacia_ffi_abi::{In, Out};
 use acacia_input::InputValue;
 #[cfg(feature = "input-maps")]
-use acacia_input::{ActionId, InputDeviceId, InputResolution, InputResource, ProviderActionEvent};
+use acacia_input::engine::InputState;
+#[cfg(feature = "input-maps")]
+use acacia_input::{ActionId, InputDeviceId, InputResolution, ProviderActionEvent};
 #[cfg(not(feature = "input-maps"))]
 use acacia_scripting_core::StatusCode;
 #[cfg(feature = "input-maps")]
-use acacia_scripting_core::ffi::access::{read_resource, read_world, write_resource};
+use acacia_scripting_core::ffi::access::{read_resource, read_world};
 #[cfg(feature = "input-maps")]
 use acacia_scripting_core::{StatusCode, report};
 
@@ -53,9 +55,10 @@ pub unsafe extern "C" fn acacia_input_provider_write_action(
                 let Some(session) = providers.contexts.get(&context) else {
                     return StatusCode::InvalidHandle;
                 };
-                let Some(input) = world.get_resource::<InputResource>() else {
+                let Some(input_res) = world.get_resource::<acacia_input::Input>() else {
                     return StatusCode::InvalidHandle;
                 };
+                let input = InputState::of(&input_res);
                 let Some(user) = u32::try_from(user).ok().and_then(|user| input.user_at(user)) else {
                     return StatusCode::InvalidHandle;
                 };
@@ -209,7 +212,7 @@ pub unsafe extern "C" fn acacia_input_provider_map_name(map: u64, buffer: *mut u
                     return 0;
                 }
             };
-            read_resource::<InputResource, _>(|input| {
+            crate::read_input(|input| {
                 input
                     .action_maps
                     .maps
@@ -233,7 +236,7 @@ pub extern "C" fn acacia_input_open_binding_panel(user: i32, out_opened: Out<'_,
             if out_opened.is_null() {
                 return report("out_opened", ArgError::Null { len: None });
             }
-            let prepared = write_resource::<InputResource, _>(|input| {
+            let prepared = crate::write_input(|input| {
                 let user = u32::try_from(user).ok().and_then(|user| input.user_at(user))?;
                 input.binding_panel(user).ok()
             });

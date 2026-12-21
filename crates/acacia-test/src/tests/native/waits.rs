@@ -3,7 +3,8 @@ use acacia_ecs::{FixedTimestep, Name, World};
 use acacia_script_host::{
     access::ResourceAccessRegistry, runners::run_native_fixed_update, runners::run_native_update,
 };
-use acacia_script_time::time::TimeResource;
+use acacia_script_rs::script::Time;
+use acacia_script_time::time::TimeSnapshot;
 
 struct WaitingCase {
     step: u8,
@@ -56,7 +57,9 @@ static ZERO: fn() -> TestRegistration = || waiting("wait::zero", 0);
 static OVERFLOW: fn() -> TestRegistration = || waiting("wait::overflow", u64::MAX);
 
 fn clocks(world: &mut World, frame: u64, fixed_tick: u64) {
-    world.resource_mut::<TimeResource>().frame_count = frame;
+    let mut snapshot = TimeSnapshot::from_time(&world.resource::<Time>());
+    snapshot.frame_count = frame;
+    world.insert_resource(snapshot.to_time());
     world.resource_mut::<FixedTimestep>().tick_count = fixed_tick;
 }
 
@@ -64,10 +67,10 @@ fn clocks(world: &mut World, frame: u64, fixed_tick: u64) {
 fn waits_resume_only_in_the_requested_live_phase_with_a_fresh_world_borrow() {
     let (mut world, registry, entity) = execution::setup_configured("wait::normal", |world, registry| {
         let mut resources = ResourceAccessRegistry::new();
-        resources.register::<TimeResource>();
+        resources.register::<Time>();
         resources.register::<FixedTimestep>();
         registry.set_resource_access(resources);
-        world.insert_resource(TimeResource::default());
+        world.insert_resource(Time::default());
         world.insert_resource(FixedTimestep::with_fixed_delta(0.02));
     });
     clocks(&mut world, 10, 20);

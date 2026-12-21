@@ -1,7 +1,7 @@
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioMemory;
-use acacia_audio_device::AudioState;
 use acacia_audio_device::command_capture::AudioCommandReplay;
+use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::event::automation::Automation;
@@ -252,8 +252,8 @@ fn nested_inheritance_leaves_a_child_owner_parameter_alone() {
     let mut child = (*gain_event(AudioEventParameterFlags::OWNER)).clone();
     child.name = "leaf".into();
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(child);
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, child);
     h.definitions.insert("leaf".into(), handle);
 
     let mut parent = event(Instrument::Nested {
@@ -285,7 +285,7 @@ fn a_frame_applies_the_owner_value_its_own_sync_tick_advanced() {
         ..AudioMixerSettings::default()
     });
     app.add_plugin(AudioPlugin::without_output());
-    let events = AudioEvents::new(&app.world.resource::<AudioState>(), 8, 7).unwrap();
+    let events = AudioEvents::new(AudioState::of(&app.world.resource::<Audio>()), 8, 7).unwrap();
     app.add_resource(events);
 
     let mut definition = event(Instrument::Programmer { name: "tone".into() });
@@ -307,10 +307,10 @@ fn a_frame_applies_the_owner_value_its_own_sync_tick_advanced() {
         events.set_owner_parameter(owner, "gain", 0.0).unwrap();
     }
     app.update();
-    let first = app.world.resource::<AudioState>().render(4_800).unwrap()[0];
+    let first = AudioState::of(&app.world.resource::<Audio>()).render(4_800).unwrap()[0];
     assert!(first > 0.0);
     app.update();
-    let second = app.world.resource::<AudioState>().render(1).unwrap()[0];
+    let second = AudioState::of(&app.world.resource::<Audio>()).render(1).unwrap()[0];
     // A tenth of a second at one unit per second. Without the tick running first
     // this frame would still apply the value from the previous frame.
     assert!(close(second / first, 0.9), "{}", second / first);

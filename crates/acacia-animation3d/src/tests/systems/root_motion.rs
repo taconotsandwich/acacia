@@ -24,9 +24,7 @@ fn test_evaluate_single_entity_writes_root_motion_delta() {
 
     let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &graph.parameter_layout);
     let mut pose_output = PoseOutput::new(1);
-    let mut skinning = SkinningData {
-        matrices: Vec::new(),
-    };
+    let mut skinning = SkinningData { matrices: Vec::new() };
     let mut root_motion = RootMotionDelta::default();
 
     evaluate_single_entity_with_outputs(
@@ -78,9 +76,7 @@ fn test_evaluate_single_entity_writes_full_loop_root_motion_delta() {
 
     let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &graph.parameter_layout);
     let mut pose_output = PoseOutput::new(1);
-    let mut skinning = SkinningData {
-        matrices: Vec::new(),
-    };
+    let mut skinning = SkinningData { matrices: Vec::new() };
     let mut root_motion = RootMotionDelta::default();
 
     evaluate_single_entity_with_outputs(
@@ -146,9 +142,7 @@ fn test_evaluate_single_entity_blend_space_1d_blends_root_motion_delta() {
     let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &layout);
     assert!(animator.set_float(&layout, "speed", 0.5));
     let mut pose_output = PoseOutput::new(1);
-    let mut skinning = SkinningData {
-        matrices: Vec::new(),
-    };
+    let mut skinning = SkinningData { matrices: Vec::new() };
     let mut root_motion = RootMotionDelta::default();
 
     evaluate_single_entity_with_outputs(
@@ -217,9 +211,7 @@ fn test_evaluate_single_entity_blend_space_2d_blends_root_motion_delta() {
     assert!(animator.set_float(&layout, "x", 0.5));
     assert!(animator.set_float(&layout, "y", 0.0));
     let mut pose_output = PoseOutput::new(1);
-    let mut skinning = SkinningData {
-        matrices: Vec::new(),
-    };
+    let mut skinning = SkinningData { matrices: Vec::new() };
     let mut root_motion = RootMotionDelta::default();
 
     evaluate_single_entity_with_outputs(
@@ -285,9 +277,7 @@ fn test_evaluate_single_entity_select_outputs_selected_root_motion_delta() {
     let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &layout);
     assert!(animator.set_int(&layout, "choice", 0));
     let mut pose_output = PoseOutput::new(1);
-    let mut skinning = SkinningData {
-        matrices: Vec::new(),
-    };
+    let mut skinning = SkinningData { matrices: Vec::new() };
     let mut root_motion = RootMotionDelta::default();
 
     evaluate_single_entity_with_outputs(
@@ -316,11 +306,10 @@ fn test_apply_root_motion_to_transform_mode() {
         translation: Vec3::new(0.0, 0.0, 2.0),
         rotation: Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
     };
-    let mut transform = Transform3D {
-        position: Vec3::new(1.0, 0.0, 0.0),
-        rotation: Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
-        scale: Vec3::ONE,
-    };
+    let mut transform = Transform3D::identity()
+        .with_local_position(Vec3::new(1.0, 0.0, 0.0))
+        .with_local_rotation(Quat::from_rotation_y(std::f32::consts::FRAC_PI_2))
+        .with_local_scale(Vec3::ONE);
 
     apply_root_motion_to_transform(RootMotionMode::Transform, &delta, &mut transform);
 
@@ -350,11 +339,11 @@ fn test_apply_root_motion_updates_global_transform_for_same_frame_rendering() {
         translation: Vec3::new(3.0, 0.0, 0.0),
         rotation: Quat::IDENTITY,
     };
-    let mut global = WorldTransform3D {
-        position: Vec3::ZERO,
-        rotation: Quat::IDENTITY,
-        scale: Vec3::ONE,
-    };
+    let mut global = acacia_ecs::Transform3D::identity()
+        .with_local_position(Vec3::ZERO)
+        .with_local_rotation(Quat::IDENTITY)
+        .with_local_scale(Vec3::ONE)
+        .to_world();
 
     apply_root_motion_to_global(RootMotionMode::Transform, &delta, &mut global);
 
@@ -374,11 +363,10 @@ fn test_root_motion_propagates_descendant_globals_for_same_frame_rendering() {
     let parent = world.spawn();
     world.add_component(
         parent,
-        Transform3D {
-            position: Vec3::ZERO,
-            rotation: Quat::IDENTITY,
-            scale: Vec3::splat(2.0),
-        },
+        Transform3D::identity()
+            .with_local_position(Vec3::ZERO)
+            .with_local_rotation(Quat::IDENTITY)
+            .with_local_scale(Vec3::splat(2.0)),
     );
     world.add_component(parent, WorldTransform3D::identity());
 
@@ -395,11 +383,10 @@ fn test_root_motion_propagates_descendant_globals_for_same_frame_rendering() {
     );
     world.add_component(
         animated,
-        Transform3D {
-            position: Vec3::new(1.0, 0.0, 0.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
+        Transform3D::identity()
+            .with_local_position(Vec3::new(1.0, 0.0, 0.0))
+            .with_local_rotation(Quat::IDENTITY)
+            .with_local_scale(Vec3::ONE),
     );
     world.add_component(animated, WorldTransform3D::identity());
     world.add_component(animated, Parent(parent));
@@ -407,11 +394,10 @@ fn test_root_motion_propagates_descendant_globals_for_same_frame_rendering() {
     let child = world.spawn();
     world.add_component(
         child,
-        Transform3D {
-            position: Vec3::new(0.0, 0.0, 1.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
+        Transform3D::identity()
+            .with_local_position(Vec3::new(0.0, 0.0, 1.0))
+            .with_local_rotation(Quat::IDENTITY)
+            .with_local_scale(Vec3::ONE),
     );
     world.add_component(child, WorldTransform3D::identity());
     world.add_component(child, Parent(animated));

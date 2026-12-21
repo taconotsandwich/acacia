@@ -2,8 +2,8 @@
 //! records: the metadata the derives baked, the shared id-space claims wiring
 //! publishes, and the cross-language collision error.
 
+use acacia_app::Time;
 use acacia_binary::Value;
-use acacia_script_time::time::TimeResource;
 #[cfg(feature = "scripting")]
 use acacia_scripting_core::{CallbackMask, ScriptTypeId, ScriptTypeMap};
 
@@ -12,7 +12,7 @@ use crate::rust_scripts::wire_native_rust_scripts;
 
 /// Everything the `#[script]` derive bakes into a record reaches the host
 /// registry: `Ticker`'s authored `execution_order`, the layout claim its
-/// `resource_read(TimeResource)` declaration carries (the size and align the
+/// `resource_read(Time)` declaration carries (the size and align the
 /// resolve-time handshake verifies), and the `Default`-rendered field defaults
 /// for both fixture scripts, including `Trail`'s hand-written `Default` putting
 /// a real element in `tags`.
@@ -34,10 +34,10 @@ fn linked_script_metadata_reaches_the_host_registry() {
     assert_eq!(
         ticker.layout_claims(),
         [DeclaredLayoutClaim {
-            name: "TimeResource".to_owned(),
+            name: "Time".to_owned(),
             axis: AccessAxis::ResourceRead,
-            size: std::mem::size_of::<TimeResource>(),
-            align: std::mem::align_of::<TimeResource>(),
+            size: std::mem::size_of::<Time>(),
+            align: std::mem::align_of::<Time>(),
         }]
     );
     let ticker_defaults: Vec<(&str, Option<&Value>)> = ticker

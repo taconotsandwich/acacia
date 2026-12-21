@@ -4,11 +4,7 @@ fn jump_backend() -> RuntimePlayBackend {
     let mut backend = input_backend();
     backend.step(1).unwrap();
     {
-        let input = backend
-            .play_session_mut()
-            .unwrap()
-            .world_mut()
-            .resource_mut::<InputResource>();
+        let input = InputState::of_mut(backend.play_session_mut().unwrap().world_mut().resource_mut::<Input>());
         let primary = input.primary_user();
         input.pair(primary, InputDeviceId(u32::MAX)).unwrap();
         input.action_maps = acacia_input::config::InputConfig::from_asset_toml(

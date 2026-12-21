@@ -37,10 +37,9 @@ pub extern "C" fn acacia_audio_voice_set_send(voice: u32, target: u32, level: f3
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_send(voice: u32, target: u32, pre_fader: u8) -> f32 {
     acacia_ffi_abi::guard(|| {
-        let result =
-            acacia_scripting_core::ffi::access::read_resource_optional::<acacia_audio_device::AudioState, _>(|state| {
-                state.send_level(acacia_audio_core::AudioVoiceId(voice), BusId(target), tap(pre_fader)?)
-            });
+        let result = crate::read_audio_optional(|state| {
+            state.send_level(acacia_audio_core::AudioVoiceId(voice), BusId(target), tap(pre_fader)?)
+        });
         match result {
             Some(Some(Ok(level))) => level,
             Some(Some(Err(error))) => {
@@ -148,10 +147,8 @@ pub extern "C" fn acacia_audio_voice_get_reverb_level(voice: u32, level: acacia_
         }
         crate::value::write(
             level,
-            acacia_scripting_core::ffi::access::read_resource::<acacia_audio_device::AudioState, _>(|audio| {
-                audio.voice_reverb_level(acacia_audio_core::AudioVoiceId(voice))
-            })
-            .and_then(|result| result.map_err(super::status_from_audio_error)),
+            crate::read_audio(|audio| audio.voice_reverb_level(acacia_audio_core::AudioVoiceId(voice)))
+                .and_then(|result| result.map_err(super::status_from_audio_error)),
         )
     })
 }

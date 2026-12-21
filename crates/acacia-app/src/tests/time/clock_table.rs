@@ -35,7 +35,7 @@ fn real_clock_ignores_and_rejects_scale_pause_and_removal() {
     );
 
     time.set_scale(0.0).unwrap();
-    time.advance_seconds_before_schedule(0.25);
+    time.state.advance_seconds_before_schedule(0.25);
 
     assert_eq!(time.delta_secs(), 0.0);
     assert_eq!(time.total_secs(), 0.0);
@@ -64,7 +64,7 @@ fn custom_clocks_scale_pause_and_reject_invalid_inputs() {
     time.set_clock_scale(ui, 2.0).unwrap();
     time.set_clock_paused(cutscene, true).unwrap();
 
-    time.advance_seconds_before_schedule(0.125);
+    time.state.advance_seconds_before_schedule(0.125);
     assert_eq!(time.delta_secs(), 0.0);
     assert_eq!(time.unscaled_delta_secs(), 0.125);
     assert_eq!(time.clock(ui).unwrap().delta_secs, 0.25);
@@ -74,7 +74,7 @@ fn custom_clocks_scale_pause_and_reject_invalid_inputs() {
 
     time.set_clock_paused(cutscene, false).unwrap();
     time.set_clock_scale(cutscene, 0.5).unwrap();
-    time.advance_seconds_before_schedule(0.25);
+    time.state.advance_seconds_before_schedule(0.25);
     assert_eq!(time.clock(cutscene).unwrap().delta_secs, 0.125);
     assert_eq!(time.clock(cutscene).unwrap().elapsed_secs, 0.125);
 
@@ -99,7 +99,7 @@ fn fixed_timestep_and_controlled_clock_obey_game_clock() {
     app.schedule.add_system(Phase::FixedUpdate, count_fixed_ticks);
 
     app.world.resource_mut::<Time>().set_scale(0.0).unwrap();
-    app.world.resource_mut::<Time>().advance_seconds_before_schedule(0.125);
+    crate::engine::TimeState::of_mut(app.world.resource_mut::<Time>()).advance_seconds_before_schedule(0.125);
     app.update();
     assert_eq!(app.world.resource::<FixedTicks>().0, 0);
     assert_eq!(app.world.resource::<Time>().unscaled_total_secs(), 0.125);

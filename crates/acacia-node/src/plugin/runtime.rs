@@ -12,7 +12,7 @@ use acacia_ecs::transform2d::{Transform2D, WorldTransform2D};
 #[cfg(feature = "dimension-3d")]
 use acacia_ecs::transform3d::{Transform3D, WorldTransform3D};
 use acacia_ecs::{DynamicComponents, World};
-use acacia_ecs::{Name, RenderLayers, Tags};
+use acacia_ecs::{Name, RenderLayers};
 #[cfg(feature = "std")]
 use acacia_loader::AssetServer;
 use uuid::Uuid;
@@ -43,7 +43,7 @@ pub fn register_node_runtime_components(world: &mut World) {
     world.register_component::<Parent>("Parent");
     world.register_component::<Children>("Children");
     Name::register(world);
-    Tags::register(world);
+    acacia_ecs::engine::register_tags(world);
     world.register_component::<Disabled>("Disabled");
     NodeInstance::register(world);
     NodeInstanceSource::register(world);

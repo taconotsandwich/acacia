@@ -259,7 +259,7 @@ fn empty_source_set_unloads_streamed_tiles() {
         .unwrap();
     tile.state = TileState::Active;
     let handle = Handle::<TerrainTileData>::new(AssetId::new());
-    handle.set_loading();
+    acacia_loader::engine::handle_set_loading(&handle);
     tile.tile_data = Some(handle);
     world.add_component(tile_entity, tile);
 
@@ -287,7 +287,7 @@ fn streaming_system_unloads_far_active_tile() {
         .unwrap();
     tile.state = TileState::Active;
     let synthetic = Handle::<TerrainTileData>::new(AssetId::new());
-    synthetic.set_loading();
+    acacia_loader::engine::handle_set_loading(&synthetic);
     tile.tile_data = Some(synthetic);
     world.add_component(tile_entity, tile);
 
@@ -322,8 +322,8 @@ fn streaming_system_never_unloads_scripted_tile() {
     tile.state = TileState::Active;
     tile.scripted = true;
     let synthetic = Handle::<TerrainTileData>::new(AssetId::new());
-    synthetic.set_loading();
-    synthetic.set_loaded(stub_tile_data(tile.coord));
+    acacia_loader::engine::handle_set_loading(&synthetic);
+    acacia_loader::engine::handle_set_loaded(&synthetic, stub_tile_data(tile.coord));
     tile.tile_data = Some(synthetic);
     world.add_component(tile_entity, tile);
 
@@ -443,7 +443,7 @@ fn state_machine_obeys_spec_transitions_under_random_camera_walks() {
                 && let Some(handle) = &tile.tile_data
                 && tick % 3 == 0
             {
-                handle.set_loaded(stub_tile_data(tile.coord));
+                acacia_loader::engine::handle_set_loaded(&handle, stub_tile_data(tile.coord));
             }
         }
 

@@ -1,16 +1,13 @@
 use crate::ffi_types::FfiAudioDiagnostics;
 use acacia_audio_device::AudioState;
 use acacia_ffi_abi::Out;
-use acacia_scripting_core::ffi::access::read_resource_optional;
 use acacia_scripting_core::{StatusCode, error_buffer::set_last_error};
 
 pub fn read<T>(operation: impl FnOnce(&AudioState) -> T) -> Result<T, StatusCode> {
-    read_resource_optional::<AudioState, _>(operation)
-        .flatten()
-        .ok_or_else(|| {
-            set_last_error("AudioState resource or world not found");
-            StatusCode::InternalError
-        })
+    crate::read_audio_optional(operation).flatten().ok_or_else(|| {
+        set_last_error("AudioState resource or world not found");
+        StatusCode::InternalError
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]

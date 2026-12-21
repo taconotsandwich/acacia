@@ -7,8 +7,8 @@ fn mesh_handle_with_indices(index_count: usize) -> Handle<Mesh> {
         ..Default::default()
     });
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(mesh);
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, mesh);
     handle
 }
 

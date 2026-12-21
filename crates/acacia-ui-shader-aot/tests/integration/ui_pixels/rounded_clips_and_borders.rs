@@ -16,13 +16,13 @@ fn resolve_white(context: &mut UIImageResolveContext<'_>) -> Option<ResolvedUIIm
         _ => return None,
     };
     let (width, height) = if context.key() == "white.png" { (1, 1) } else { (4, 2) };
-    assert!(context.upload_texture(&acacia_image::Texture {
+    assert!(context.upload_texture(&acacia_image::engine::texture_new(
         width,
         height,
-        format: acacia_image::ImageFormat::Rgba8,
+        acacia_image::ImageFormat::Rgba8,
         data,
-        mips: Vec::new(),
-    }));
+        Vec::new()
+    )));
     Some(ResolvedUIImage {
         uv_min: [0.0; 2],
         uv_max: [1.0; 2],

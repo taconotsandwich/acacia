@@ -16,8 +16,8 @@ mod musical;
 
 fn asset(h: &mut Harness, path: &str, data: AudioEvent) -> Arc<AudioEvent> {
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(data);
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, data);
     let data = handle.get().unwrap();
     h.definitions.insert(path.into(), handle);
     data
@@ -216,7 +216,7 @@ fn command_pause_cancellation_and_quantization_preserve_the_execution_boundary()
 fn command_loading_failure_and_stop_before_load_leave_no_launched_event() {
     let mut h = Harness::new(8);
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
+    acacia_loader::engine::handle_set_loading(&handle);
     h.definitions.insert("pending".into(), handle);
     let id = begin(&mut h, launch("pending"));
     h.tick();
@@ -369,15 +369,18 @@ fn command_capacity_failure_and_snapshot_stop_release_runtime_resources() {
     h.events.release(source).unwrap();
     h.events = AudioEvents::new(&h.audio, 512, 0x6163_6163_6961).unwrap();
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(AudioSnapshot {
-        name: "duck".into(),
-        priority: 1,
-        bus_volumes: vec![("Master".into(), -12.0)],
-        effect_params: vec![],
-        fade_in_seconds: 0.0,
-        fade_out_seconds: 0.0,
-    });
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(
+        &handle,
+        AudioSnapshot {
+            name: "duck".into(),
+            priority: 1,
+            bus_volumes: vec![("Master".into(), -12.0)],
+            effect_params: vec![],
+            fade_in_seconds: 0.0,
+            fade_out_seconds: 0.0,
+        },
+    );
     h.snapshots.insert("duck".into(), handle);
     asset(
         &mut h,

@@ -55,10 +55,7 @@ impl PlayModeBackend for RuntimePlayBackend {
             if let Some(clock) = controlled_clock {
                 super::clock::advance(&mut session.app, clock);
             } else {
-                session
-                    .app
-                    .world
-                    .resource_mut::<acacia_app::Time>()
+                acacia_app::engine::TimeState::of_mut(session.app.world.resource_mut::<acacia_app::Time>())
                     .update_before_schedule();
             }
             session_extension::before_frame(session)?;

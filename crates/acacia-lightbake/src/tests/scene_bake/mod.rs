@@ -137,11 +137,11 @@ fn spawn_at(app: &mut acacia_app::App, position: Vec3, rotation: Quat, scale: f3
     let entity = app.world.spawn();
     app.world.add_component(
         entity,
-        WorldTransform3D {
-            position,
-            rotation,
-            scale: Vec3::splat(scale),
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(position)
+            .with_local_rotation(rotation)
+            .with_local_scale(Vec3::splat(scale))
+            .to_world(),
     );
     entity
 }
@@ -158,8 +158,8 @@ fn emissive_floor(app: &mut acacia_app::App, size: f32, nits: f32) -> Entity {
             .with_double_sided(true),
     );
     let mesh = Handle::new(AssetId::new());
-    mesh.set_loading();
-    mesh.set_loaded(acacia_mesh::plane_mesh());
+    acacia_loader::engine::handle_set_loading(&mesh);
+    acacia_loader::engine::handle_set_loaded(&mesh, acacia_mesh::plane_mesh());
     let floor = spawn_at(app, Vec3::ZERO, Quat::IDENTITY, size);
     app.world.add_component(floor, MeshFilter::new(mesh));
     app.world

@@ -38,7 +38,7 @@ pub(super) unsafe fn parse_renderer_id(ptr: *const u8) -> Result<Option<AssetId>
     };
     let mut array = [0_u8; 16];
     array.copy_from_slice(bytes);
-    let id = AssetId::from_bytes(array);
+    let id = acacia_core::engine::asset_id_from_bytes(array);
     Ok((id != AssetId::NIL).then_some(id))
 }
 

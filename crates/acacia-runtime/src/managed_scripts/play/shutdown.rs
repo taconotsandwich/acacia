@@ -263,7 +263,8 @@ fn complete_managed_play_shutdown(world: &mut acacia_ecs::World) -> Result<(), M
     acacia_scripting_core::managed_dispatch::reset_managed_dispatch_after_play_exit(world);
     finish_managed_play_shutdown(world)?;
     #[cfg(feature = "acacia-input")]
-    if let Some(input) = world.get_resource_mut::<acacia_input::InputResource>() {
+    if let Some(input) = world.get_resource_mut::<acacia_input::Input>() {
+        let input = acacia_input::engine::InputState::of_mut(input);
         #[cfg(feature = "input-maps")]
         input.end_play();
         #[cfg(not(feature = "input-maps"))]

@@ -34,11 +34,11 @@ fn clicking_inside_a_terrain2d_fill_selects_its_node() {
             ShapePoint::linear(Vec2::Y),
         ])
         .unwrap();
-    let transform = WorldTransform2D {
-        position: Vec2::new(0.5, 0.0),
-        rotation: 0.0,
-        scale: Vec2::splat(2.0),
-    };
+    let transform = acacia_ecs::Transform2D::identity()
+        .with_local_position(Vec2::new(0.5, 0.0))
+        .with_local_rotation(0.0)
+        .with_local_scale(Vec2::splat(2.0))
+        .to_world();
     spawn_terrain_node(&mut r, "terrain", transform, terrain);
     r.configure_editor_camera_2d();
 
@@ -76,11 +76,11 @@ fn clicking_an_open_terrain2d_edge_selects_it() {
             ShapePoint::linear(Vec2::new(1.0, 0.0)),
         ])
         .unwrap();
-    let transform = WorldTransform2D {
-        position: Vec2::ZERO,
-        rotation: 0.0,
-        scale: Vec2::ONE,
-    };
+    let transform = acacia_ecs::Transform2D::identity()
+        .with_local_position(Vec2::ZERO)
+        .with_local_rotation(0.0)
+        .with_local_scale(Vec2::ONE)
+        .to_world();
     spawn_terrain_node(&mut r, "ground", transform, terrain);
     r.configure_editor_camera_2d();
 

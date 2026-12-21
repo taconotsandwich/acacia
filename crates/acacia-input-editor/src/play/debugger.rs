@@ -1,9 +1,9 @@
 #[cfg(feature = "input-maps")]
 use acacia_editor_play::{PlayInputAction, PlayInputContext, PlayInputScheme, PlayInputUser};
 use acacia_editor_play::{PlayInputDevice, PlayInputState};
-use acacia_input::{InputProvider, InputResource};
+use acacia_input::{InputProvider, engine::InputState};
 
-pub(super) fn state(input: &InputResource) -> PlayInputState {
+pub(super) fn state(input: &InputState) -> PlayInputState {
     let mut result = PlayInputState {
         devices: input
             .providers
@@ -24,7 +24,7 @@ pub(super) fn state(input: &InputResource) -> PlayInputState {
 #[cfg(feature = "input-maps")]
 pub(super) fn with_actions(
     mut result: PlayInputState,
-    input: &InputResource,
+    input: &InputState,
     handlers: &[acacia_runtime::InputHandlerInfo],
 ) -> PlayInputState {
     result.schemes = input
@@ -33,8 +33,8 @@ pub(super) fn with_actions(
         .iter()
         .map(|scheme| PlayInputScheme {
             name: scheme.name.clone(),
-            requires: scheme.requires.clone(),
-            default: scheme.default,
+            requires: acacia_input::engine::control_scheme_requires(scheme).to_vec(),
+            default: acacia_input::engine::control_scheme_default(scheme),
         })
         .collect();
     for user in input.users() {
@@ -47,12 +47,15 @@ pub(super) fn with_actions(
             contexts: state
                 .context_stack
                 .iter()
-                .map(|context| PlayInputContext {
-                    name: context.descriptor.name.clone(),
-                    map: context.descriptor.map.clone(),
-                    priority: context.descriptor.priority,
-                    blocking: format!("{:?}", context.descriptor.blocking),
-                    blocked: state.context_stack.is_blocked(context.id),
+                .map(|context| {
+                    let descriptor = acacia_input::engine::input_context_descriptor(context);
+                    PlayInputContext {
+                        name: descriptor.name.clone(),
+                        map: descriptor.map.clone(),
+                        priority: descriptor.priority,
+                        blocking: format!("{:?}", descriptor.blocking),
+                        blocked: state.context_stack.is_blocked(context.id),
+                    }
                 })
                 .collect(),
         });

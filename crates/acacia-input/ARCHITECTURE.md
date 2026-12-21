@@ -8,8 +8,9 @@ Package: `acacia-input`. Zone: runtime.
 
 ## Responsibilities
 
-- Owns `InputResource` and `InputPlugin`: providers, the interner, device
-  layouts, raw state, users, action maps and the events they produce.
+- Owns `Input` (the script-facing resource), `engine::InputState` (the
+  engine-side input state) and `InputPlugin`: providers, the interner,
+  device layouts, raw state, users, action maps and the events they produce.
 - Resolves bindings, composites, processors, interactions, contexts and
   control schemes into per-user actions; records them in an intent log.
 - Runs rebinding, binding overrides, device pairing, haptics, fixed-step
@@ -24,7 +25,7 @@ Package: `acacia-input`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `plugin` | `InputResource`, `InputPlugin`, `input_poll` and the events; `src/plugin/resource.rs` holds `poll_tick`, the other files one concern each (assets, bindings, conflicts, rebinding, users, haptics, persistence, action mode) |
+| `plugin` | `Input`, `InputState`, `InputPlugin`, `input_poll` and the events; `src/plugin/resource.rs` holds `poll_tick`, the other files one concern each (assets, bindings, conflicts, rebinding, users, haptics, persistence, action mode) |
 | `devices`, `raw_control`, `layouts` | Per-device raw state folded into `raw_state`; reading a control path's value; `builtin_layouts` from `layouts/*.acaciadata` |
 | `mapping`, `processor`, `interaction` | `ActionMapSet` of maps, actions, bindings and schemes and their resolution; value processors; Press, Hold, Tap, SlowTap, MultiTap and Threshold |
 | `config`, `project_input`, `settings` | `InputConfig` from input assets; the project `[input]` table; `InputSettings` |
@@ -33,13 +34,14 @@ Package: `acacia-input`. Zone: runtime.
 | `injection` | `InputQueue`, the handle to a queued provider that play sessions and tests fill from `PendingInput`; injected-control validators |
 | `gesture`, `multi_tap`, `ui_bridge`, `ui_actions`, `text_edit_keys` | Tap, pan and pinch recognition (a cancelled contact ends without a tap) and per-window gameplay pan/pinch queues; click counts within the platform's double-click limits; UI context claims, cursor resolution, keyboard arbitration, intent polling and prompt lookup; the default "UI" map; keys a text claim keeps |
 | `provider_gilrs`, `provider_conformance` | `GilrsProvider`; descriptor checks any provider can run |
-| `src/script.rs` | Explicit opt-in script API re-exports |
+| `src/engine.rs`, `src/script.rs` | Cross-crate engine plumbing (`InputState`, context/scheme/rebind/override helpers); explicit opt-in script API re-exports |
 
 ## Key types
 
-- `InputResource`: the world resource holding everything above. Built
-  with `InputResource::new` or `with_config`; `add_provider` and
-  `set_provider` install providers, `add_layouts` adds device layouts.
+- `Input` / `engine::InputState`: `Input` is the script-facing world
+  resource with zero public fields; `InputState` (`of` / `of_mut`) holds
+  the engine state (`new` / `with_config`, `add_provider`, `set_provider`,
+  `add_layouts`, `poll_tick`, UI bridge).
 - `InputPlugin`: inserts the resources, registers `InputSettings` and the
   events, and schedules `input_poll`.
 - `ActionMapSet`: the merged action maps and `ControlScheme`s; each
@@ -134,4 +136,5 @@ UI is absent, and sends action, scheme, unpaired-use and rebind events.
 
 - `InputPlugin`, which `acacia-runtime` installs, `INPUT_POLL_SET`, and `input_poll`.
 - `InputQueue::install` for injection; the `controls` attribute macro; `INPUT_ACTION_MAP_ASSET_TYPE`, the type name of an input map asset, which the catalog lists.
-- `script`: opt-in script surface re-exporting input action, map, context, rebind, gesture (`GesturePhase`, `PanGesture`, `PinchGesture`) and settings types, `InputResource`, `ControlId` and `Key` (from `acacia-input-core`).
+- `script`: opt-in script surface re-exporting `Input`, input action, map, context, rebind, override, gesture (`GesturePhase`, `PanGesture`, `PinchGesture`), error and settings types, `ActionId`, `MapId`, `ControlId`, `InputDeviceId`, `InputUser` and `Key`.
+- `engine`: cross-crate engine plumbing (`InputState`, context/scheme/rebind/override accessors); `__private`: macro expansion helpers for `#[controls]`.

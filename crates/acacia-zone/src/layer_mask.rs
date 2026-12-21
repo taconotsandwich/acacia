@@ -31,7 +31,7 @@ impl ZoneLayerMask {
     }
 
     /// Looks up the index (`0..32`) of a zone layer by name, or `-1` if absent.
-    pub fn name_to_layer(world: &World, name: &str) -> Result<i32, ZoneError> {
+    pub(crate) fn name_to_layer(world: &World, name: &str) -> Result<i32, ZoneError> {
         if name.trim().is_empty() {
             return Err(ZoneError::new(
                 ZoneErrorCode::InvalidValue,
@@ -47,7 +47,7 @@ impl ZoneLayerMask {
 
     /// Returns the configured name for zone layer `layer` (`0..32`), or `None`
     /// if unnamed.
-    pub fn layer_to_name(world: &World, layer: i32) -> Result<Option<String>, ZoneError> {
+    pub(crate) fn layer_to_name(world: &World, layer: i32) -> Result<Option<String>, ZoneError> {
         validate_layer_index(layer)?;
         let name = match world.get_resource::<ZoneLayerNames>() {
             Some(names) => names.get(layer as u8).map(str::to_string),
@@ -63,7 +63,7 @@ impl ZoneLayerMask {
     }
 
     /// Resolves a list of zone layer names into a combined bitmask.
-    pub fn names_to_mask<I>(world: &World, names: I) -> Result<Self, ZoneError>
+    pub(crate) fn names_to_mask<I>(world: &World, names: I) -> Result<Self, ZoneError>
     where
         I: IntoIterator,
         I::Item: AsRef<str>,
@@ -115,7 +115,7 @@ impl From<ZoneLayerMask> for u32 {
 impl BitOr for ZoneLayerMask {
     type Output = Self;
 
-    fn bitor(self, rhs: Self) -> Self::Output {
+    fn bitor(self, rhs: Self) -> ZoneLayerMask {
         Self(self.0 | rhs.0)
     }
 }
@@ -129,7 +129,7 @@ impl BitOrAssign for ZoneLayerMask {
 impl BitAnd for ZoneLayerMask {
     type Output = Self;
 
-    fn bitand(self, rhs: Self) -> Self::Output {
+    fn bitand(self, rhs: Self) -> ZoneLayerMask {
         Self(self.0 & rhs.0)
     }
 }
@@ -143,7 +143,7 @@ impl BitAndAssign for ZoneLayerMask {
 impl Not for ZoneLayerMask {
     type Output = Self;
 
-    fn not(self) -> Self::Output {
+    fn not(self) -> ZoneLayerMask {
         Self(!self.0)
     }
 }

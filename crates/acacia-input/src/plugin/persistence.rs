@@ -1,9 +1,9 @@
-use super::InputResource;
+use super::InputState;
 use crate::InputUser;
 use crate::rebind::codec::{self, InputOverrideIssue};
 use crate::rebind::{BindingError, InputBindingOverrides};
 
-impl InputResource {
+impl InputState {
     pub fn save_binding_overrides(&self, user: InputUser) -> Result<InputBindingOverrides, BindingError> {
         let mut snapshot = self.user(user)?.binding_overrides.saved_snapshot();
         let slots = self.binding_slots(user)?;

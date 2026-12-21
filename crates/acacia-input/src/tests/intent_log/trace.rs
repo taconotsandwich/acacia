@@ -28,7 +28,7 @@ fn trace_is_ordered_across_actions_bounded_and_not_consumed() {
 
 #[test]
 fn settings_reload_keeps_trace_sequences_monotonic() {
-    let mut input = crate::InputResource::new();
+    let mut input = crate::engine::InputState::new();
     let user = input.primary_mut();
     user.intent_log.push(make_intent(1, ActionPhase::Started, 0.1, 1));
     let cursor = user.intent_log.read_trace(0)[0].sequence;

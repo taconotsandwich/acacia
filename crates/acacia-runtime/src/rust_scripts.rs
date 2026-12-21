@@ -47,7 +47,7 @@ mod wiring {
     use acacia_script_time::schedule_sets::{
         NATIVE_SCRIPTS_FIXED_UPDATE_SET, NATIVE_SCRIPTS_LATE_UPDATE_SET, NATIVE_SCRIPTS_UPDATE_SET,
     };
-    use acacia_script_time::time::{TimeResource, install_script_time};
+    use acacia_script_time::time::install_script_time;
     #[cfg(feature = "scripting")]
     use acacia_scripting_core::ScriptTypeMap;
     use {acacia_script_fields::ScriptReferenceFieldRegistry, acacia_scripting_core::NativeScriptClaims};
@@ -146,7 +146,7 @@ mod wiring {
             if user_schemas.is_empty() {
                 return Ok(());
             }
-            acacia_zone::Zones::install(&mut app.world);
+            acacia_zone::engine::Zones::install(&mut app.world);
             let registry = app.world.resource::<acacia_zone::ZoneOverrideRegistry>().clone();
             registry
                 .register_schema_records("native:rust", &user_schemas)
@@ -257,7 +257,7 @@ mod wiring {
         app.world.insert_resource(reference_fields);
 
         // Install the script clock before any script node: a script reads frame
-        // time as `cx.delta_time()` / `cx.resource::<TimeResource>()`, and this is
+        // time as `cx.delta_time()` / `cx.resource::<Time>()`, and this is
         // the resource behind both. The managed C# host installs the same driver
         // (keyed, so a build with both hosts still ticks it once); a Rust-only game
         // has no managed host, so without this call the clock would never advance.
@@ -429,9 +429,6 @@ mod wiring {
         let mut resources = ResourceAccessRegistry::new();
         resources.register::<acacia_app::AppExit>();
         resources.register::<acacia_app::Time>();
-        // Engine frame time - the canonical script-facing resource (a script reads
-        // it for delta/elapsed via `cx.resource::<TimeResource>()`).
-        resources.register::<TimeResource>();
         resources.register::<acacia_ecs::FixedTimestep>();
         #[cfg(feature = "acacia-networking")]
         {
@@ -468,10 +465,10 @@ mod wiring {
         }
         // Input state, when the input package is in the graph.
         #[cfg(feature = "acacia-input")]
-        resources.register::<acacia_input::InputResource>();
+        resources.register::<acacia_input::Input>();
         #[cfg(feature = "acacia-audio")]
         {
-            resources.register::<acacia_audio::AudioState>();
+            resources.register::<acacia_audio::Audio>();
             resources.register::<acacia_audio::AudioMixer>();
             resources.register::<acacia_audio::AudioEvents>();
             resources.register::<acacia_audio::BeatClock>();

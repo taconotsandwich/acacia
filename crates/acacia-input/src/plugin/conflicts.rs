@@ -1,9 +1,9 @@
-use super::InputResource;
+use super::InputState;
 use crate::InputUser;
 use crate::rebind::parts;
 use crate::rebind::{BindingError, InputBindingSlot, InputConflictPolicy};
 
-impl InputResource {
+impl InputState {
     pub fn try_find_binding_conflict(
         &self,
         slot: &InputBindingSlot,

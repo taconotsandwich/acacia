@@ -104,7 +104,7 @@ impl GpuSkyView {
 /// `None` when the output has no camera with a place in the world.
 pub(crate) fn sky_view(world: &World, atmosphere: &Atmosphere) -> Option<GpuSkyView> {
     let camera = world.get_resource::<CurrentRenderCamera>()?.entity?;
-    let position = world.get_component::<WorldTransform3D>(camera)?.position;
+    let position = world.get_component::<WorldTransform3D>(camera)?.position();
     let pre_exposure = world
         .get_resource::<CurrentRenderCameraOutput>()
         .map_or(1.0, |output| output.pre_exposure);
@@ -160,7 +160,7 @@ pub(crate) fn atmosphere_light_slots(world: &World, pre_exposure: f32) -> [Optio
             AtmosphereLight::Secondary => &mut slots[1],
         };
         // The light travels along its +Z.
-        let direction = -(transform.rotation * Vec3::Z).normalize();
+        let direction = -(transform.rotation() * Vec3::Z).normalize();
         let illuminance = light.color().max(Vec3::ZERO) * light.intensity().max(0.0) * pre_exposure;
         if !direction.is_finite() || !illuminance.is_finite() {
             return;

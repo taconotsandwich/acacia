@@ -79,10 +79,9 @@ fn scene(gpu: &GpuDevice, map: Map, terrain: Extra) -> (App, FrameTarget, acacia
             );
             app.world.add_component(
                 light,
-                WorldTransform3D {
-                    rotation: Quat::from_rotation_arc(Vec3::Z, Vec3::new(0.0, -1.0, -1.0).normalize()),
-                    ..Default::default()
-                },
+                acacia_ecs::Transform3D::identity()
+                    .with_local_rotation(Quat::from_rotation_arc(Vec3::Z, Vec3::new(0.0, -1.0, -1.0).normalize()))
+                    .to_world(),
             );
             light
         }
@@ -105,11 +104,13 @@ fn scene(gpu: &GpuDevice, map: Map, terrain: Extra) -> (App, FrameTarget, acacia
                 }
             }
             let light = occlusion::local_shadow_scene(&mut app, spot, false, layered, 0.0);
-            *app.world.get_component_mut::<WorldTransform3D>(light).unwrap() = WorldTransform3D {
-                position: FACE + Vec3::new(-8.0, 12.0, 8.0),
-                rotation: Quat::from_rotation_arc(Vec3::Z, Vec3::new(8.0, -12.0, -8.0).normalize()),
-                ..Default::default()
-            };
+            *app.world.get_component_mut::<WorldTransform3D>(light).unwrap() = acacia_ecs::Transform3D::identity()
+                .with_local_position(FACE + Vec3::new(-8.0, 12.0, 8.0))
+                .with_local_rotation(Quat::from_rotation_arc(
+                    Vec3::Z,
+                    Vec3::new(8.0, -12.0, -8.0).normalize(),
+                ))
+                .to_world();
             if spot {
                 app.world
                     .get_component_mut::<acacia_light3d::SpotLight>(light)
@@ -135,10 +136,9 @@ fn scene(gpu: &GpuDevice, map: Map, terrain: Extra) -> (App, FrameTarget, acacia
             );
             app.world.add_component(
                 primary,
-                WorldTransform3D {
-                    position: Vec3::splat(1000.0),
-                    ..Default::default()
-                },
+                acacia_ecs::Transform3D::identity()
+                    .with_local_position(Vec3::splat(1000.0))
+                    .to_world(),
             );
             light
         }

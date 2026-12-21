@@ -22,14 +22,12 @@ fn world() -> World {
 }
 
 fn at(position: Vec3) -> WorldTransform3D {
-    WorldTransform3D {
-        position,
-        ..WorldTransform3D::identity()
-    }
+    acacia_ecs::engine::world_transform_3d(position, glam::Quat::IDENTITY, glam::Vec3::ONE)
 }
 
 fn model(transform: &WorldTransform3D) -> [[f32; 4]; 4] {
-    Mat4::from_scale_rotation_translation(transform.scale, transform.rotation, transform.position).to_cols_array_2d()
+    Mat4::from_scale_rotation_translation(transform.scale(), transform.rotation(), transform.position())
+        .to_cols_array_2d()
 }
 
 fn spawn_mesh(world: &mut World, transform: WorldTransform3D) -> Entity {
@@ -40,7 +38,8 @@ fn spawn_mesh(world: &mut World, transform: WorldTransform3D) -> Entity {
 }
 
 fn move_to(world: &mut World, entity: Entity, position: Vec3) {
-    world.get_component_mut::<WorldTransform3D>(entity).unwrap().position = position;
+    let global = world.get_component_mut::<WorldTransform3D>(entity).unwrap();
+    *global = acacia_ecs::engine::world_transform_3d(position, global.rotation(), global.scale());
 }
 
 /// Sync, then forget the queued writes as the GPU upload would.
@@ -59,11 +58,11 @@ fn table(world: &World) -> Borrow<'_, InstanceTable> {
 #[test]
 fn sync_writes_one_record_per_renderable_entity() {
     let mut world = world();
-    let transform = WorldTransform3D {
-        position: Vec3::new(1.0, 2.0, 3.0),
-        rotation: Quat::from_rotation_y(0.5),
-        scale: Vec3::new(2.0, 1.0, 0.5),
-    };
+    let transform = acacia_ecs::engine::world_transform_3d(
+        Vec3::new(1.0, 2.0, 3.0),
+        Quat::from_rotation_y(0.5),
+        Vec3::new(2.0, 1.0, 0.5),
+    );
     let mesh = spawn_mesh(&mut world, transform);
     world.insert(mesh, RenderLayers(0b100));
     world.insert(mesh, LodIndex(2));
@@ -154,7 +153,7 @@ fn a_teleport_starts_the_destination_without_motion() {
     let slot = table(&world).slot_of(mesh).unwrap();
 
     let destination = at(Vec3::splat(50.0));
-    move_to(&mut world, mesh, destination.position);
+    move_to(&mut world, mesh, destination.position());
     sync_instance_table(&mut world);
     let table = world.resource_mut::<InstanceTable>();
     table.apply_teleports(std::iter::once((mesh, Mat4::from_cols_array_2d(&model(&destination)))));
@@ -241,11 +240,11 @@ fn billboards_sync_base_extents_settle_motion_and_support_teleports() {
     let entity = world.spawn();
     world.insert(
         entity,
-        WorldTransform3D {
-            position: Vec3::new(1.0, 2.0, 3.0),
-            rotation: Quat::from_rotation_y(0.7),
-            scale: Vec3::new(2.0, 3.0, 4.0),
-        },
+        acacia_ecs::engine::world_transform_3d(
+            Vec3::new(1.0, 2.0, 3.0),
+            Quat::from_rotation_y(0.7),
+            Vec3::new(2.0, 3.0, 4.0),
+        ),
     );
     let material = MaterialId(AssetId::new());
     world.insert(
@@ -279,11 +278,7 @@ fn billboards_sync_base_extents_settle_motion_and_support_teleports() {
     // Moving the billboard updates model_matrix, retains previous_model_matrix, and settles next frame.
     world.insert(
         entity,
-        WorldTransform3D {
-            position: Vec3::new(4.0, 5.0, 6.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::new(2.0, 3.0, 4.0),
-        },
+        acacia_ecs::engine::world_transform_3d(Vec3::new(4.0, 5.0, 6.0), Quat::IDENTITY, Vec3::new(2.0, 3.0, 4.0)),
     );
     assert_eq!(frame(&mut world), 1);
     let expected_second = billboard_instance_matrix(Vec3::new(4.0, 5.0, 6.0), Vec2::new(10.0, 21.0)).to_cols_array_2d();
@@ -309,20 +304,24 @@ fn billboards_sync_base_extents_settle_motion_and_support_teleports() {
     );
     assert_eq!(frame(&mut world), 1);
 
-    let teleport_pose = WorldTransform3D {
-        position: Vec3::new(10.0, 20.0, 30.0),
-        rotation: Quat::from_rotation_z(0.5),
-        scale: Vec3::new(3.0, 2.0, 1.0),
-    };
-    let teleport_mat =
-        Mat4::from_scale_rotation_translation(teleport_pose.scale, teleport_pose.rotation, teleport_pose.position);
+    let teleport_pose = acacia_ecs::engine::world_transform_3d(
+        Vec3::new(10.0, 20.0, 30.0),
+        Quat::from_rotation_z(0.5),
+        Vec3::new(3.0, 2.0, 1.0),
+    );
+    let teleport_mat = Mat4::from_scale_rotation_translation(
+        teleport_pose.scale(),
+        teleport_pose.rotation(),
+        teleport_pose.position(),
+    );
     // Teleport followed by a post-teleport move in the same frame preserves motion from destination.
     world.insert(
         entity,
-        WorldTransform3D {
-            position: Vec3::new(12.0, 20.0, 30.0),
-            ..teleport_pose
-        },
+        acacia_ecs::engine::world_transform_3d(
+            Vec3::new(12.0, 20.0, 30.0),
+            teleport_pose.rotation(),
+            teleport_pose.scale(),
+        ),
     );
     sync_instance_table(&mut world);
     world
@@ -607,12 +606,15 @@ fn sync_populates_bounding_spheres_for_meshes_skins_and_billboards() {
 
     let mesh_with_bounds = |min: Vec3, max: Vec3| -> Handle<Mesh> {
         let handle = Handle::new(AssetId::new());
-        handle.set_loading();
-        handle.set_loaded(acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData {
-            positions: vec![min.to_array(), max.to_array()],
-            bounds: Aabb3D::new(min, max),
-            ..Default::default()
-        }));
+        acacia_loader::engine::handle_set_loading(&handle);
+        acacia_loader::engine::handle_set_loaded(
+            &handle,
+            acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData {
+                positions: vec![min.to_array(), max.to_array()],
+                bounds: Aabb3D::new(min, max),
+                ..Default::default()
+            }),
+        );
         handle
     };
 
@@ -626,11 +628,7 @@ fn sync_populates_bounding_spheres_for_meshes_skins_and_billboards() {
     let mesh_entity = world.spawn();
     world.insert(
         mesh_entity,
-        WorldTransform3D {
-            position: Vec3::new(10.0, 0.0, 0.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::splat(2.0),
-        },
+        acacia_ecs::engine::world_transform_3d(Vec3::new(10.0, 0.0, 0.0), Quat::IDENTITY, Vec3::splat(2.0)),
     );
     world.insert(
         mesh_entity,
@@ -654,18 +652,17 @@ fn sync_populates_bounding_spheres_for_meshes_skins_and_billboards() {
     let mut skin = SkinnedMeshRenderer::default();
     skin.set_skinning(
         vec![Mat4::from_translation(Vec3::new(20.0, 0.0, 0.0))],
-        vec![SkinInfluence::from_arrays([0; 4], [1.0, 0.0, 0.0, 0.0])],
+        vec![acacia_core::engine::skin_influence_from_arrays(
+            [0; 4],
+            [1.0, 0.0, 0.0, 0.0],
+        )],
     );
     world.insert(skinned_entity, skin);
 
     let billboard = world.spawn();
     world.insert(
         billboard,
-        WorldTransform3D {
-            position: Vec3::new(-3.0, 2.0, 1.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::new(2.0, 0.0, 0.0),
-        },
+        acacia_ecs::engine::world_transform_3d(Vec3::new(-3.0, 2.0, 1.0), Quat::IDENTITY, Vec3::new(2.0, 0.0, 0.0)),
     );
     world.insert(
         billboard,

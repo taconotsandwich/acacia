@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use acacia_audio::{AudioClock, AudioPlugin, AudioState};
+use acacia_audio::{Audio, AudioClock, AudioPlugin, engine::AudioState};
 use acacia_video::{AudioRoute, PlaybackSession, VideoClip, VideoReadiness};
 
 use super::*;
@@ -68,15 +68,16 @@ fn assert_streams(clip: VideoClip, has_audio: bool) {
     app.add_plugin(acacia_loader::AssetLoaderPlugin);
     app.add_plugin(AudioPlugin::without_output());
     let handle = acacia_loader::Handle::new(AssetId::new());
-    assert!(handle.set_loading());
-    assert!(handle.set_loaded(clip));
+    assert!(acacia_loader::engine::handle_set_loading(&handle));
+    assert!(acacia_loader::engine::handle_set_loaded(&handle, clip));
     let mut session = PlaybackSession::new(
         handle,
         "imported.webm".into(),
         Arc::new(acacia_video::decode::budget::DecodeBudget::for_host()),
     );
     session.play();
-    let state = app.world.resource::<AudioState>();
+    let state_audio = app.world.resource::<Audio>();
+    let state = AudioState::of(&state_audio);
     let clock = app.world.resource::<AudioClock>();
     let route = Some(AudioRoute {
         state: Some(&state),

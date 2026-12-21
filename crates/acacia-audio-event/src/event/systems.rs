@@ -1,7 +1,7 @@
 use crate::AudioEvents;
 use acacia_audio_clock::BeatClock;
 use acacia_audio_core::AudioError;
-use acacia_audio_device::{AudioMixer, AudioNotice, AudioState};
+use acacia_audio_device::{Audio, AudioMixer, AudioNotice, AudioState};
 pub(crate) fn audio_snapshot_update(mut mixer: ResMut<'_, AudioMixer>) {
     let _ = mixer.update_snapshots();
 }
@@ -26,7 +26,7 @@ pub(crate) fn resolve_asset<T: acacia_core::Asset>(
 #[allow(clippy::too_many_arguments)] // ECS parameters declare each resource and query access.
 pub(crate) fn audio_event_update(
     mut events: ResMut<'_, AudioEvents>,
-    mut state: ResMut<'_, AudioState>,
+    mut audio: ResMut<'_, Audio>,
     mut mixer: ResMut<'_, AudioMixer>,
     mut beat: ResMut<'_, BeatClock>,
     assets: Res<'_, AssetServer>,
@@ -55,16 +55,16 @@ pub(crate) fn audio_event_update(
             acacia_audio_mixer::state::options::AudioPlacement::Attached3D(entity) => positions_3d
                 .iter()
                 .find(|(id, _)| *id == entity)
-                .map(|(_, transform)| transform.position),
+                .map(|(_, transform)| transform.position()),
             #[cfg(feature = "dimension-2d")]
             acacia_audio_mixer::state::options::AudioPlacement::Attached2D(entity) => positions_2d
                 .iter()
                 .find(|(id, _)| *id == entity)
-                .map(|(_, transform)| transform.position.extend(0.0)),
+                .map(|(_, transform)| transform.position().extend(0.0)),
         },
     );
     events.update(
-        &mut state,
+        AudioState::of_mut(&mut audio),
         &mut mixer,
         &mut beat,
         |path| resolve_asset(&assets, path),
@@ -82,14 +82,15 @@ pub(crate) fn audio_event_update(
 }
 
 pub(crate) fn audio_concurrency_flush(
-    mut state: Option<ResMut<'_, AudioState>>,
+    mut audio: Option<ResMut<'_, Audio>>,
     beat: Option<Res<'_, BeatClock>>,
     mut notices: EventWriter<'_, AudioNotice>,
     mut engine_events: Option<ResMut<'_, acacia_events::EngineEventQueue>>,
 ) {
-    let Some(state) = state.as_deref_mut() else {
+    let Some(audio) = audio.as_deref_mut() else {
         return;
     };
+    let state = AudioState::of_mut(audio);
     let default_rate = beat.as_ref().map_or(0, |clock| clock.sample_rate());
     for decision in state.drain_concurrency_notices() {
         let rate = if decision.sample_rate != 0 {

@@ -17,17 +17,20 @@ const RIVER_FRAMES: usize = 48_000;
 /// where in the clip it plays.
 fn river(h: &mut Harness) -> Arc<AudioEvent> {
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(AudioClip::buffered(
-        (1..=RIVER_FRAMES)
-            .map(|frame| frame as f32 / RIVER_FRAMES as f32)
-            .collect::<Vec<_>>()
-            .into(),
-        48_000,
-        1,
-        RIVER_FRAMES as u64,
-        1.0,
-    ));
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(
+        &handle,
+        AudioClip::buffered(
+            (1..=RIVER_FRAMES)
+                .map(|frame| frame as f32 / RIVER_FRAMES as f32)
+                .collect::<Vec<_>>()
+                .into(),
+            48_000,
+            1,
+            RIVER_FRAMES as u64,
+            1.0,
+        ),
+    );
     h.clips.insert("river".into(), handle);
     let mut data = named("river", Instrument::Single { clip: "river".into() });
     // An RTPC on the volume, as distance would drive it.

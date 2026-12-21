@@ -45,7 +45,7 @@ impl WorldViewExtension for LightShapes2D {
         let position = |entity| {
             world
                 .get_component::<WorldTransform2D>(entity)
-                .map(|transform| transform.position)
+                .map(|transform| transform.position())
         };
 
         world.for_each_instance::<PointLight2D>(Active, |entity, light| {

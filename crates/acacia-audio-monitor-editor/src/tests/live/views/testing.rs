@@ -11,9 +11,9 @@ use std::time::{Duration, Instant};
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioClip, AudioCommandCapture, AudioCommandCaptureOptions, AudioError, AudioInspection, AudioLiveCaptureHost,
-    AudioLiveCaptureResource, AudioLiveEdit, AudioMixer, AudioMixerSettings, AudioPlayOptions, AudioPlugin, AudioState,
-    AudioVoiceId, Fade,
+    Audio, AudioClip, AudioCommandCapture, AudioCommandCaptureOptions, AudioError, AudioInspection,
+    AudioLiveCaptureHost, AudioLiveCaptureResource, AudioLiveEdit, AudioMixer, AudioMixerSettings, AudioPlayOptions,
+    AudioPlugin, AudioVoiceId, Fade, engine::AudioState,
 };
 use acacia_inspection::{InspectToken, PlaySessionId, RemoteInspectConfig, RemoteInspectionServer};
 use acacia_loader::AssetLoaderPlugin;
@@ -188,7 +188,7 @@ impl Game {
         let config = AudioMixerSettings::default();
         let placeholder_mixer = AudioMixer::new(state.mixer_parts(), &config).unwrap();
         let mixer = std::mem::replace(&mut self.mixer, placeholder_mixer);
-        self.app.world.insert_resource(state);
+        self.app.world.insert_resource(state.into_audio());
         self.app.world.insert_resource(mixer);
         self.server.drain(&mut self.app.world, self.frame_count);
         self.state = self.app.world.remove_resource::<AudioState>().unwrap();

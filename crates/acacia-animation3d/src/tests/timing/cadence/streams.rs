@@ -9,7 +9,7 @@ use acacia_loader::MemoryProvider;
 fn segment(server: &AssetServer, clip: AssetId, seconds: f32) -> SegmentedClip {
     let handle = server.get_handle::<AnimationClip>(clip).unwrap();
     let baked = handle.get().unwrap().segmented(clip, "", seconds).unwrap();
-    assert!(handle.reload_with(baked.clip.clone()));
+    assert!(acacia_loader::engine::handle_reload_with(&handle, baked.clip.clone()));
     baked
 }
 
@@ -47,7 +47,7 @@ fn referenced(app: &App, id: AssetId) -> bool {
     app.world
         .resource::<AssetServer>()
         .get_handle::<ClipSegment>(id)
-        .is_some_and(|handle| handle.ref_count() > 1)
+        .is_some_and(|handle| acacia_loader::engine::handle_ref_count(&handle) > 1)
 }
 
 /// Referenced segments, those only prefetched, and refused prefetches.

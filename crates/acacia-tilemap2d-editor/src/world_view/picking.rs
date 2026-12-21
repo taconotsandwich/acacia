@@ -42,7 +42,7 @@ fn pick_tilemaps(context: &WorldViewContext<'_>, world_pt: Vec2) -> Option<(Worl
         // renders beneath them.
         if tilemap_world_hit(
             world_pt,
-            transform.position,
+            transform.position(),
             tilemap,
             tile_size,
             ppu.0.abs().max(f32::EPSILON),

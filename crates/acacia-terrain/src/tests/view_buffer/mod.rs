@@ -61,22 +61,22 @@ fn picks_highest_priority_base_camera() {
     world.add_component(low_priority, perspective_camera(0));
     world.add_component(
         low_priority,
-        WorldTransform3D {
-            position: Vec3::new(1.0, 2.0, 3.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(Vec3::new(1.0, 2.0, 3.0))
+            .with_local_rotation(Quat::IDENTITY)
+            .with_local_scale(Vec3::ONE)
+            .to_world(),
     );
 
     let high_priority = world.spawn();
     world.add_component(high_priority, perspective_camera(10));
     world.add_component(
         high_priority,
-        WorldTransform3D {
-            position: Vec3::new(100.0, 200.0, 300.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(Vec3::new(100.0, 200.0, 300.0))
+            .with_local_rotation(Quat::IDENTITY)
+            .with_local_scale(Vec3::ONE)
+            .to_world(),
     );
 
     let uniform = active_camera_view_uniform(&world).expect("active camera");
@@ -102,11 +102,11 @@ fn view_projection_matches_camera_helpers() {
     register_components(&mut world);
     let e = world.spawn();
     let cam = perspective_camera(0);
-    let transform = WorldTransform3D {
-        position: Vec3::new(10.0, 5.0, -3.0),
-        rotation: Quat::IDENTITY,
-        scale: Vec3::ONE,
-    };
+    let transform = acacia_ecs::Transform3D::identity()
+        .with_local_position(Vec3::new(10.0, 5.0, -3.0))
+        .with_local_rotation(Quat::IDENTITY)
+        .with_local_scale(Vec3::ONE)
+        .to_world();
     world.add_component(e, cam.clone());
     world.add_component(e, transform);
     let uniform = active_camera_view_uniform(&world).unwrap();
@@ -173,11 +173,11 @@ fn terrain_output_camera(world: &mut World, priority: i32, position: Vec3) -> ac
     world.add_component(entity, perspective_camera(priority));
     world.add_component(
         entity,
-        WorldTransform3D {
-            position,
-            rotation: Quat::from_rotation_y(0.2),
-            scale: Vec3::ONE,
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(position)
+            .with_local_rotation(Quat::from_rotation_y(0.2))
+            .with_local_scale(Vec3::ONE)
+            .to_world(),
     );
     entity
 }
@@ -245,7 +245,7 @@ fn terrain_view_is_independent_of_output_order_and_tracks_only_the_moving_output
     for order in [[main, secondary], [secondary, main]] {
         for entity in order {
             let view = terrain_output(&mut world, entity, glam::Vec2::ZERO);
-            let position = world.get_component::<WorldTransform3D>(entity).unwrap().position;
+            let position = world.get_component::<WorldTransform3D>(entity).unwrap().position();
             let uniform = active_camera_view_uniform(&world).unwrap();
             assert_eq!(uniform.view_projection, view.view_projection.to_cols_array_2d());
             assert_eq!(uniform.camera_world, [position.x, position.y, position.z, 1.0]);
@@ -258,7 +258,8 @@ fn terrain_view_is_independent_of_output_order_and_tracks_only_the_moving_output
     }
 
     let moved = Vec3::new(1700.0, 55.0, 2800.0);
-    world.get_component_mut::<WorldTransform3D>(secondary).unwrap().position = moved;
+    let wt = world.get_component_mut::<WorldTransform3D>(secondary).unwrap();
+    *wt = acacia_ecs::engine::world_transform_3d(moved, wt.rotation(), wt.scale());
     let moved_view = terrain_output(&mut world, secondary, glam::Vec2::ZERO);
     let uniform = active_camera_view_uniform(&world).unwrap();
     assert_eq!(uniform.view_projection, moved_view.view_projection.to_cols_array_2d());

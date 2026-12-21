@@ -32,12 +32,15 @@ fn tilemap_generated_colliders_block_the_xy_nav_mesh_under_their_static_parent()
         Vec2::new(0.0, 100.0),
     ]));
     let tileset = Handle::<Tileset2D>::new(AssetId::new());
-    tileset.set_loading();
-    tileset.set_loaded(acacia_tilemap::engine::tilemap2d::new_tileset_2d(
-        Handle::<TextureAtlas>::new(AssetId::new()),
-        UVec2::splat(100),
-        vec![full, polygon],
-    ));
+    acacia_loader::engine::handle_set_loading(&tileset);
+    acacia_loader::engine::handle_set_loaded(
+        &tileset,
+        acacia_tilemap::engine::tilemap2d::new_tileset_2d(
+            Handle::<TextureAtlas>::new(AssetId::new()),
+            UVec2::splat(100),
+            vec![full, polygon],
+        ),
+    );
     let map = Tilemap2D::with_tiles(
         tileset,
         Handle::<TileData2D>::new(AssetId::new()),
@@ -49,11 +52,10 @@ fn tilemap_generated_colliders_block_the_xy_nav_mesh_under_their_static_parent()
     .unwrap();
     let entity = app.world.spawn();
     app.world.add_component(entity, map);
-    let transform = Transform2D {
-        position: Vec2::new(4.0, 3.0),
-        rotation: std::f32::consts::FRAC_PI_2,
-        scale: Vec2::new(2.0, 1.0),
-    };
+    let transform = Transform2D::identity()
+        .with_local_position(Vec2::new(4.0, 3.0))
+        .with_local_rotation(std::f32::consts::FRAC_PI_2)
+        .with_local_scale(Vec2::new(2.0, 1.0));
     app.world.add_component(entity, transform);
     app.world.add_component(entity, WorldTransform2D::default());
     app.world

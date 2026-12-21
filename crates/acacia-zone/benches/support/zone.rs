@@ -7,7 +7,7 @@ use glam::{Quat, Vec2, Vec3};
 
 use super::zone_api::{
     self, Zone2D, Zone3D, ZoneLayerMask, ZoneProfile, ZoneQuery2D, ZoneQuery3D, ZoneQueryBuffer, ZoneShape2D,
-    ZoneShape3D, ZoneSnapshot2D, ZoneSnapshot3D, Zones,
+    ZoneShape3D, ZoneSnapshot2D, ZoneSnapshot3D, engine::Zones,
 };
 use acacia_core::SettingOverride;
 
@@ -47,8 +47,8 @@ pub const POINTS_2D: [Vec2; 8] = [
 
 pub fn loaded(profile: ZoneProfile) -> Handle<ZoneProfile> {
     let handle = Handle::new(AssetId::new());
-    assert!(handle.set_loading());
-    assert!(handle.set_loaded(profile));
+    assert!(acacia_loader::engine::handle_set_loading(&handle));
+    assert!(acacia_loader::engine::handle_set_loaded(&handle, profile));
     handle
 }
 
@@ -221,11 +221,11 @@ pub fn crowded_world() -> World {
         world.add_component(entity, zone);
         world.add_component(
             entity,
-            WorldTransform3D {
-                position: Vec3::new(offset * 3.0, -offset, offset * 2.0),
-                rotation: Quat::IDENTITY,
-                scale: Vec3::ONE,
-            },
+            acacia_ecs::engine::world_transform_3d(
+                Vec3::new(offset * 3.0, -offset, offset * 2.0),
+                Quat::IDENTITY,
+                Vec3::ONE,
+            ),
         );
     }
     world
@@ -253,10 +253,7 @@ pub fn crowded_world_2d() -> World {
         world.add_component(entity, zone);
         world.add_component(
             entity,
-            WorldTransform2D {
-                position: Vec2::new(offset * 3.0, -offset),
-                ..WorldTransform2D::identity()
-            },
+            acacia_ecs::engine::world_transform_2d(Vec2::new(offset * 3.0, -offset), 0.0, glam::Vec2::ONE),
         );
     }
     world
@@ -286,11 +283,11 @@ pub fn crowded_multi_type_world_3d() -> (World, BenchBindings) {
         );
         world.add_component(
             entity,
-            WorldTransform3D {
-                position: Vec3::new(offset * 3.0, -offset, offset * 2.0),
-                rotation: Quat::IDENTITY,
-                scale: Vec3::ONE,
-            },
+            acacia_ecs::engine::world_transform_3d(
+                Vec3::new(offset * 3.0, -offset, offset * 2.0),
+                Quat::IDENTITY,
+                Vec3::ONE,
+            ),
         );
     }
     Zones::prepare(&mut world);
@@ -321,10 +318,7 @@ pub fn crowded_multi_type_world_2d() -> (World, BenchBindings) {
         );
         world.add_component(
             entity,
-            WorldTransform2D {
-                position: Vec2::new(offset * 3.0, -offset),
-                ..WorldTransform2D::identity()
-            },
+            acacia_ecs::engine::world_transform_2d(Vec2::new(offset * 3.0, -offset), 0.0, glam::Vec2::ONE),
         );
     }
     Zones::prepare(&mut world);
@@ -390,11 +384,7 @@ pub fn sparse_world_3d() -> (World, BenchBindings) {
         );
         world.add_component(
             e,
-            WorldTransform3D {
-                position,
-                rotation: Quat::IDENTITY,
-                scale: Vec3::ONE,
-            },
+            acacia_ecs::engine::world_transform_3d(position, Quat::IDENTITY, Vec3::ONE),
         );
     }
 
@@ -436,11 +426,7 @@ pub fn sparse_world_3d() -> (World, BenchBindings) {
         );
         world.add_component(
             e,
-            WorldTransform3D {
-                position,
-                rotation: Quat::IDENTITY,
-                scale: Vec3::ONE,
-            },
+            acacia_ecs::engine::world_transform_3d(position, Quat::IDENTITY, Vec3::ONE),
         );
     }
     Zones::prepare(&mut world);
@@ -497,10 +483,7 @@ pub fn sparse_world_2d() -> (World, BenchBindings) {
         );
         world.add_component(
             e,
-            WorldTransform2D {
-                position,
-                ..WorldTransform2D::identity()
-            },
+            acacia_ecs::engine::world_transform_2d(position, 0.0, glam::Vec2::ONE),
         );
     }
 
@@ -537,10 +520,7 @@ pub fn sparse_world_2d() -> (World, BenchBindings) {
         );
         world.add_component(
             e,
-            WorldTransform2D {
-                position,
-                ..WorldTransform2D::identity()
-            },
+            acacia_ecs::engine::world_transform_2d(position, 0.0, glam::Vec2::ONE),
         );
     }
     Zones::prepare(&mut world);
@@ -581,11 +561,11 @@ pub fn complex_shapes_world_3d() -> (World, BenchBindings) {
         );
         world.add_component(
             e,
-            WorldTransform3D {
-                position: Vec3::new(0.875 + (offset - 0.5) * 3.0, 0.5 + (offset - 0.5) * 1.5, 0.0),
-                rotation: Quat::from_rotation_y(offset * 0.5),
-                scale: Vec3::ONE,
-            },
+            acacia_ecs::engine::world_transform_3d(
+                Vec3::new(0.875 + (offset - 0.5) * 3.0, 0.5 + (offset - 0.5) * 1.5, 0.0),
+                Quat::from_rotation_y(offset * 0.5),
+                Vec3::ONE,
+            ),
         );
     }
     Zones::prepare(&mut world);
@@ -622,11 +602,11 @@ pub fn complex_shapes_world_2d() -> (World, BenchBindings) {
         );
         world.add_component(
             e,
-            WorldTransform2D {
-                position: Vec2::new(0.875 + (offset - 0.5) * 3.0, 0.5 + (offset - 0.5) * 1.5),
-                rotation: offset * 0.25,
-                scale: Vec2::ONE,
-            },
+            acacia_ecs::engine::world_transform_2d(
+                Vec2::new(0.875 + (offset - 0.5) * 3.0, 0.5 + (offset - 0.5) * 1.5),
+                offset * 0.25,
+                Vec2::ONE,
+            ),
         );
     }
     Zones::prepare(&mut world);
@@ -730,7 +710,12 @@ impl DirtyZoneRig3D {
         let e = self.entities[self.cursor];
         self.cursor = (self.cursor + 1) % self.entities.len();
         self.sign = -self.sign;
-        self.world.get_component_mut::<WorldTransform3D>(e).unwrap().position.x += 0.05 * self.sign;
+        let global = self.world.get_component_mut::<WorldTransform3D>(e).unwrap();
+        *global = acacia_ecs::engine::world_transform_3d(
+            global.position() + Vec3::X * (0.05 * self.sign),
+            global.rotation(),
+            global.scale(),
+        );
     }
 }
 
@@ -767,7 +752,12 @@ impl DirtyZoneRig2D {
         let e = self.entities[self.cursor];
         self.cursor = (self.cursor + 1) % self.entities.len();
         self.sign = -self.sign;
-        self.world.get_component_mut::<WorldTransform2D>(e).unwrap().position.x += 0.05 * self.sign;
+        let global = self.world.get_component_mut::<WorldTransform2D>(e).unwrap();
+        *global = acacia_ecs::engine::world_transform_2d(
+            global.position() + Vec2::X * (0.05 * self.sign),
+            global.rotation(),
+            global.scale(),
+        );
     }
 }
 
@@ -815,6 +805,9 @@ impl DirtyProfileRig {
 
     pub fn dirty_next(&mut self) {
         self.toggle ^= 1;
-        assert!(self.handle.reload_with(self.variants[self.toggle].clone()));
+        assert!(acacia_loader::engine::handle_reload_with(
+            &self.handle,
+            self.variants[self.toggle].clone()
+        ));
     }
 }

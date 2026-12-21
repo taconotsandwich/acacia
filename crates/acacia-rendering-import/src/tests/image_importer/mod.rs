@@ -267,11 +267,14 @@ fn imported_texture_loads_as_runtime_image() {
         .load(&cached, &mut load_ctx)
         .expect("runtime loader should decode imported texture");
 
-    assert_eq!(image.width, 2);
-    assert_eq!(image.height, 2);
-    assert_eq!(image.format, acacia_image::ImageFormat::Rgba8);
-    assert_eq!(image.mip_count(), 2);
-    assert!(image.is_data_complete());
+    assert_eq!(image.width(), 2);
+    assert_eq!(image.height(), 2);
+    assert_eq!(
+        acacia_image::engine::texture_format(&image),
+        acacia_image::ImageFormat::Rgba8
+    );
+    assert_eq!(image.mip_level_count(), 2);
+    assert!(acacia_image::engine::texture_is_data_complete(&image));
 
     fs::remove_dir_all(&source_dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
@@ -339,8 +342,11 @@ fn import_writes_compressed_pixel_format() {
     let image = loader
         .load(&cached, &mut load_ctx)
         .expect("runtime loader should decode compressed texture");
-    assert_eq!(image.format, acacia_image::ImageFormat::Bc7);
-    assert!(image.is_data_complete());
+    assert_eq!(
+        acacia_image::engine::texture_format(&image),
+        acacia_image::ImageFormat::Bc7
+    );
+    assert!(acacia_image::engine::texture_is_data_complete(&image));
 
     fs::remove_dir_all(&source_dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
@@ -421,10 +427,10 @@ fn linux_client() -> acacia_asset::ImportTarget {
 /// The extent rule a GPU texture upload enforces (`acacia-rhi` texture
 /// validation): whole blocks of the stored format.
 fn uploads(texture: &acacia_image::Texture) -> bool {
-    let (block_width, block_height) = texture.format.block_dimensions();
-    texture.width.is_multiple_of(block_width)
-        && texture.height.is_multiple_of(block_height)
-        && texture.is_data_complete()
+    let (block_width, block_height) = acacia_image::engine::texture_format(texture).block_dimensions();
+    texture.width().is_multiple_of(block_width)
+        && texture.height().is_multiple_of(block_height)
+        && acacia_image::engine::texture_is_data_complete(texture)
 }
 
 #[test]
@@ -438,9 +444,12 @@ fn an_original_format_texture_keeps_its_source_pixels_and_alpha() {
 
     let texture = import_texture_pixels(&pixels, 4, 2, target);
 
-    assert_eq!(texture.format, acacia_image::ImageFormat::Rgba8);
-    assert_eq!((texture.width, texture.height), (4, 2));
-    assert_eq!(texture.data, pixels);
+    assert_eq!(
+        acacia_image::engine::texture_format(&texture),
+        acacia_image::ImageFormat::Rgba8
+    );
+    assert_eq!((texture.width(), texture.height()), (4, 2));
+    assert_eq!(acacia_image::engine::texture_data(&texture), pixels);
 }
 
 #[test]
@@ -466,9 +475,13 @@ fn webp_and_tiff_sources_import_with_their_exact_pixels() {
 
         let texture = import_source(file_name, &encoded.into_inner(), acacia_asset::ImportTarget::default());
 
-        assert_eq!(texture.format, acacia_image::ImageFormat::Rgba8, "{file_name}");
-        assert_eq!((texture.width, texture.height), (4, 2), "{file_name}");
-        assert_eq!(texture.data, pixels, "{file_name}");
+        assert_eq!(
+            acacia_image::engine::texture_format(&texture),
+            acacia_image::ImageFormat::Rgba8,
+            "{file_name}"
+        );
+        assert_eq!((texture.width(), texture.height()), (4, 2), "{file_name}");
+        assert_eq!(acacia_image::engine::texture_data(&texture), pixels, "{file_name}");
     }
 }
 
@@ -480,18 +493,28 @@ fn a_texture_off_the_block_grid_imports_and_uploads_under_a_block_format() {
 
     let texture = import_texture_pixels(&pixels, 13, 10, target);
 
-    assert_eq!((texture.width, texture.height), (13, 10));
-    assert!(uploads(&texture), "{:?} 13x10 must upload", texture.format);
-    assert_eq!(texture.format, acacia_image::ImageFormat::Rgba8);
-    assert_eq!(texture.data, pixels);
+    assert_eq!((texture.width(), texture.height()), (13, 10));
+    assert!(
+        uploads(&texture),
+        "{:?} 13x10 must upload",
+        acacia_image::engine::texture_format(&texture)
+    );
+    assert_eq!(
+        acacia_image::engine::texture_format(&texture),
+        acacia_image::ImageFormat::Rgba8
+    );
+    assert_eq!(acacia_image::engine::texture_data(&texture), pixels);
 }
 
 #[test]
 fn a_block_format_profile_still_bakes_whole_block_textures_to_bc7() {
     let texture = import_texture_pixels(&translucent_pixels(16, 12), 16, 12, linux_client());
 
-    assert_eq!(texture.format, acacia_image::ImageFormat::Bc7);
-    assert_eq!((texture.width, texture.height), (16, 12));
+    assert_eq!(
+        acacia_image::engine::texture_format(&texture),
+        acacia_image::ImageFormat::Bc7
+    );
+    assert_eq!((texture.width(), texture.height()), (16, 12));
     assert!(uploads(&texture));
 }
 

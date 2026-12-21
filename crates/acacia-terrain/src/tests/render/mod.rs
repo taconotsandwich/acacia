@@ -256,8 +256,8 @@ fn synthetic_terrain() -> Terrain3D {
         tile_path_prefix: String::new(),
     };
     let handle = Handle::<TerrainData>::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(data);
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, data);
     Terrain3D {
         terrain_data: handle,
         grid_size: UVec2::new(1, 1),

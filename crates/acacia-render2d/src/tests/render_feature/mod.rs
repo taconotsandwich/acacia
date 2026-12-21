@@ -39,8 +39,8 @@ fn loaded_atlas() -> Handle<TextureAtlas> {
         ..Default::default()
     };
     let h = Handle::<TextureAtlas>::new(AssetId::new());
-    h.set_loading();
-    h.set_loaded(atlas);
+    acacia_loader::engine::handle_set_loading(&h);
+    acacia_loader::engine::handle_set_loaded(&h, atlas);
     h
 }
 
@@ -52,17 +52,13 @@ fn loaded_sprite(atlas: Handle<TextureAtlas>) -> Handle<Sprite> {
         100.0,
     );
     let h = Handle::<Sprite>::new(AssetId::new());
-    h.set_loading();
-    h.set_loaded(sprite);
+    acacia_loader::engine::handle_set_loading(&h);
+    acacia_loader::engine::handle_set_loaded(&h, sprite);
     h
 }
 
 fn make_global(pos: Vec2) -> WorldTransform2D {
-    WorldTransform2D {
-        position: pos,
-        rotation: 0.0,
-        scale: Vec2::ONE,
-    }
+    acacia_ecs::engine::world_transform_2d(pos, 0.0, Vec2::ONE)
 }
 
 fn world_with_camera(view: (u32, u32)) -> World {

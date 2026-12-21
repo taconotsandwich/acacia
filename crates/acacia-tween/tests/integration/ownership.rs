@@ -31,35 +31,42 @@ fn tick(world: &mut World, delta: f64) {
     assert!(TweenPlugin::drain_callbacks(world).failures.is_empty());
 }
 fn x(world: &World, entity: acacia_core::Entity) -> f32 {
-    world.get_component::<Transform3D>(entity).unwrap().position.x
+    world.get_component::<Transform3D>(entity).unwrap().local_position().x
 }
 
 #[test]
 fn delayed_claim_preserves_prior_writes_markers_and_the_victims_boundary_time() {
     for small in [false, true] {
         let (mut world, entity) = setup();
-        let delayed = movement(entity, 20., 1.)
-            .with(TweenSettings {
-                delay: 0.5,
-                ..Default::default()
-            })
-            .unwrap()
-            .play(&mut world)
-            .unwrap();
+        let delayed = acacia_tween::engine::clip_play(
+            &movement(entity, 20., 1.)
+                .with(TweenSettings {
+                    delay: 0.5,
+                    ..Default::default()
+                })
+                .unwrap(),
+            &mut world,
+        )
+        .unwrap();
         let calls = Arc::new(AtomicUsize::new(0));
         let marker = calls.clone();
-        let prior = movement(entity, 10., 1.)
-            .insert(
-                0.4,
-                TweenClip::callback(move |_| {
-                    marker.fetch_add(1, Ordering::Relaxed);
-                }),
-            )
-            .unwrap()
-            .play(&mut world)
-            .unwrap();
-        assert!(prior.is_active(&world) && delayed.is_active(&world));
-        let mut wait = prior.wait_async(&mut world, None).unwrap();
+        let prior = acacia_tween::engine::clip_play(
+            &movement(entity, 10., 1.)
+                .insert(
+                    0.4,
+                    acacia_tween::engine::clip_callback(move |_| {
+                        marker.fetch_add(1, Ordering::Relaxed);
+                    }),
+                )
+                .unwrap(),
+            &mut world,
+        )
+        .unwrap();
+        assert!(
+            acacia_tween::engine::handle_is_active(&prior, &world)
+                && acacia_tween::engine::handle_is_active(&delayed, &world)
+        );
+        let mut wait = acacia_tween::engine::handle_wait_async(&prior, &mut world, None).unwrap();
         if small {
             for _ in 0..3 {
                 tick(&mut world, 0.25);
@@ -86,15 +93,18 @@ fn natural_completion_at_activation_boundary_keeps_its_completed_outcome() {
             })
             .unwrap();
         let (old, new) = if pending_first {
-            let new = pending.play(&mut world).unwrap();
-            (movement(entity, 5., 0.5).play(&mut world).unwrap(), new)
+            let new = acacia_tween::engine::clip_play(&pending, &mut world).unwrap();
+            (
+                acacia_tween::engine::clip_play(&movement(entity, 5., 0.5), &mut world).unwrap(),
+                new,
+            )
         } else {
-            let old = movement(entity, 5., 0.5).play(&mut world).unwrap();
-            (old, pending.play(&mut world).unwrap())
+            let old = acacia_tween::engine::clip_play(&movement(entity, 5., 0.5), &mut world).unwrap();
+            (old, acacia_tween::engine::clip_play(&pending, &mut world).unwrap())
         };
         tick(&mut world, 0.75);
         assert_eq!(reported_outcome(&mut world, &old), TweenOutcome::Completed);
-        assert!(new.is_active(&world));
+        assert!(acacia_tween::engine::handle_is_active(&new, &world));
         assert!((x(&world, entity) - 8.75).abs() < 1e-5);
     }
 }
@@ -102,21 +112,26 @@ fn natural_completion_at_activation_boundary_keeps_its_completed_outcome() {
 #[test]
 fn rejected_deferred_claim_has_an_outcome_and_does_not_replace_the_owner() {
     let (mut world, entity) = setup();
-    let reject = movement(entity, 20., 1.)
-        .with(TweenSettings {
-            delay: 0.5,
-            conflict: TweenConflictPolicy::Reject,
-            ..Default::default()
-        })
-        .unwrap()
-        .play(&mut world)
-        .unwrap();
-    let owner = movement(entity, 10., 2.).play(&mut world).unwrap();
+    let reject = acacia_tween::engine::clip_play(
+        &movement(entity, 20., 1.)
+            .with(TweenSettings {
+                delay: 0.5,
+                conflict: TweenConflictPolicy::Reject,
+                ..Default::default()
+            })
+            .unwrap(),
+        &mut world,
+    )
+    .unwrap();
+    let owner = acacia_tween::engine::clip_play(&movement(entity, 10., 2.), &mut world).unwrap();
     tick(&mut world, 0.25);
-    assert!(reject.is_active(&world) && owner.is_active(&world));
+    assert!(
+        acacia_tween::engine::handle_is_active(&reject, &world)
+            && acacia_tween::engine::handle_is_active(&owner, &world)
+    );
     tick(&mut world, 0.5);
     assert_eq!(reported_outcome(&mut world, &reject), TweenOutcome::ConflictRejected);
-    assert!(owner.is_active(&world));
+    assert!(acacia_tween::engine::handle_is_active(&owner, &world));
     assert!((x(&world, entity) - 3.75).abs() < 1e-5);
 }
 
@@ -127,27 +142,26 @@ fn rejection_preserves_all_coexisting_owners_and_their_ordered_writes() {
         conflict: TweenConflictPolicy::Coexist,
         ..Default::default()
     };
-    let first = movement(entity, 10., 2.)
-        .with(settings.clone())
-        .unwrap()
-        .play(&mut world)
+    let first = acacia_tween::engine::clip_play(&movement(entity, 10., 2.).with(settings.clone()).unwrap(), &mut world)
         .unwrap();
-    let second = movement(entity, 20., 2.)
-        .with(settings)
-        .unwrap()
-        .play(&mut world)
-        .unwrap();
+    let second =
+        acacia_tween::engine::clip_play(&movement(entity, 20., 2.).with(settings).unwrap(), &mut world).unwrap();
     tick(&mut world, 0.25);
-    let rejected = movement(entity, 30., 1.)
-        .with(TweenSettings {
-            conflict: TweenConflictPolicy::Reject,
-            ..Default::default()
-        })
-        .unwrap()
-        .play(&mut world)
-        .unwrap();
+    let rejected = acacia_tween::engine::clip_play(
+        &movement(entity, 30., 1.)
+            .with(TweenSettings {
+                conflict: TweenConflictPolicy::Reject,
+                ..Default::default()
+            })
+            .unwrap(),
+        &mut world,
+    )
+    .unwrap();
     tick(&mut world, 0.25);
-    assert!(first.is_active(&world) && second.is_active(&world));
+    assert!(
+        acacia_tween::engine::handle_is_active(&first, &world)
+            && acacia_tween::engine::handle_is_active(&second, &world)
+    );
     assert_eq!(x(&world, entity), 5.);
     assert_eq!(reported_outcome(&mut world, &rejected), TweenOutcome::ConflictRejected);
 }
@@ -155,45 +169,49 @@ fn rejection_preserves_all_coexisting_owners_and_their_ordered_writes() {
 #[test]
 fn seek_claims_only_reached_fields_and_captures_their_actual_start() {
     let (mut world, entity) = setup();
-    let next = movement(entity, 10., 1.)
-        .with(TweenSettings {
-            delay: 1.,
-            ..Default::default()
-        })
-        .unwrap()
-        .play(&mut world)
-        .unwrap();
-    let prior = movement(entity, 10., 1.).play(&mut world).unwrap();
+    let next = acacia_tween::engine::clip_play(
+        &movement(entity, 10., 1.)
+            .with(TweenSettings {
+                delay: 1.,
+                ..Default::default()
+            })
+            .unwrap(),
+        &mut world,
+    )
+    .unwrap();
+    let prior = acacia_tween::engine::clip_play(&movement(entity, 10., 1.), &mut world).unwrap();
     tick(&mut world, 0.25);
-    next.seek(&mut world, 0.).unwrap();
+    acacia_tween::engine::handle_seek(&next, &mut world, 0.).unwrap();
     assert_eq!(x(&world, entity), 2.5);
-    assert!(prior.is_active(&world));
-    next.seek(&mut world, 1.5).unwrap();
+    assert!(acacia_tween::engine::handle_is_active(&prior, &world));
+    acacia_tween::engine::handle_seek(&next, &mut world, 1.5).unwrap();
     assert_eq!(reported_outcome(&mut world, &prior), TweenOutcome::Replaced);
     assert_eq!(x(&world, entity), 6.25);
-    next.seek(&mut world, 0.).unwrap();
+    acacia_tween::engine::handle_seek(&next, &mut world, 0.).unwrap();
     assert_eq!(x(&world, entity), 2.5);
 }
 
 #[test]
 fn a_final_zero_duration_child_claims_and_writes_before_the_root_completes() {
     let (mut world, entity) = setup();
-    let old = movement(entity, 5., 0.5)
-        .append(movement(entity, 10., 0.))
-        .unwrap()
-        .play(&mut world)
-        .unwrap();
-    let next = movement(entity, 20., 1.)
-        .with(TweenSettings {
-            delay: 0.5,
-            ..Default::default()
-        })
-        .unwrap()
-        .play(&mut world)
-        .unwrap();
+    let old = acacia_tween::engine::clip_play(
+        &movement(entity, 5., 0.5).append(movement(entity, 10., 0.)).unwrap(),
+        &mut world,
+    )
+    .unwrap();
+    let next = acacia_tween::engine::clip_play(
+        &movement(entity, 20., 1.)
+            .with(TweenSettings {
+                delay: 0.5,
+                ..Default::default()
+            })
+            .unwrap(),
+        &mut world,
+    )
+    .unwrap();
     tick(&mut world, 0.75);
     assert_eq!(reported_outcome(&mut world, &old), TweenOutcome::Completed);
-    assert!(next.is_active(&world));
+    assert!(acacia_tween::engine::handle_is_active(&next, &world));
     assert!((x(&world, entity) - 12.5).abs() < 1e-5);
 }
 
@@ -203,32 +221,37 @@ fn conflict_results_follow_creation_order_after_physical_slots_are_recycled() {
         for policy in [TweenConflictPolicy::Replace, TweenConflictPolicy::Coexist] {
             let (mut world, entity) = setup();
             let spare = if recycle {
-                Some(TweenClip::delay(10.).unwrap().play(&mut world).unwrap())
+                Some(acacia_tween::engine::clip_play(&TweenClip::delay(10.).unwrap(), &mut world).unwrap())
             } else {
                 None
             };
-            let old = movement(entity, 10., 2.).play(&mut world).unwrap();
+            let old = acacia_tween::engine::clip_play(&movement(entity, 10., 2.), &mut world).unwrap();
             tick(&mut world, 0.25);
             if let Some(spare) = spare {
-                spare.kill(&mut world).unwrap();
+                acacia_tween::engine::handle_kill(&spare, &mut world).unwrap();
             }
-            let new = TweenClip::from_to(
-                TweenTarget::local_position_3d(entity).unwrap(),
-                Vec3::ZERO,
-                Vec3::X * 20.,
-                1.,
-                TweenSettings {
-                    conflict: policy,
-                    ..Default::default()
-                },
+            let new = acacia_tween::engine::clip_play(
+                &TweenClip::from_to(
+                    TweenTarget::local_position_3d(entity).unwrap(),
+                    Vec3::ZERO,
+                    Vec3::X * 20.,
+                    1.,
+                    TweenSettings {
+                        conflict: policy,
+                        ..Default::default()
+                    },
+                )
+                .unwrap(),
+                &mut world,
             )
-            .unwrap()
-            .play(&mut world)
             .unwrap();
             tick(&mut world, 0.25);
             assert_eq!(x(&world, entity), 5.);
-            assert!(new.is_active(&world));
-            assert_eq!(old.is_active(&world), policy == TweenConflictPolicy::Coexist);
+            assert!(acacia_tween::engine::handle_is_active(&new, &world));
+            assert_eq!(
+                acacia_tween::engine::handle_is_active(&old, &world),
+                policy == TweenConflictPolicy::Coexist
+            );
         }
     }
 }
@@ -237,19 +260,21 @@ fn conflict_results_follow_creation_order_after_physical_slots_are_recycled() {
 fn admission_at_full_capacity_does_not_prematurely_replace_an_owner() {
     let (mut world, entity) = setup();
     TweenPlugin::initialize(&mut world, 1).unwrap();
-    let old = movement(entity, 10., 1.).play(&mut world).unwrap();
+    let old = acacia_tween::engine::clip_play(&movement(entity, 10., 1.), &mut world).unwrap();
     assert_eq!(
-        movement(entity, 20., 1.)
-            .with(TweenSettings {
-                delay: 0.5,
-                ..Default::default()
-            })
-            .unwrap()
-            .play(&mut world)
-            .unwrap_err(),
+        acacia_tween::engine::clip_play(
+            &movement(entity, 20., 1.)
+                .with(TweenSettings {
+                    delay: 0.5,
+                    ..Default::default()
+                })
+                .unwrap(),
+            &mut world
+        )
+        .unwrap_err(),
         acacia_tween::TweenError::CapacityExceeded
     );
-    assert!(old.is_active(&world));
+    assert!(acacia_tween::engine::handle_is_active(&old, &world));
     tick(&mut world, 0.5);
     assert_eq!(x(&world, entity), 5.);
 }
@@ -257,44 +282,51 @@ fn admission_at_full_capacity_does_not_prematurely_replace_an_owner() {
 #[test]
 fn explicit_starts_wait_for_activation_and_seek_restores_nonuniform_scale() {
     let (mut world, entity) = setup();
-    world.get_component_mut::<Transform3D>(entity).unwrap().scale = Vec3::new(2., 3., 4.);
-    let scale = TweenClip::to(
-        TweenTarget::uniform_scale_3d(entity).unwrap(),
-        10.,
-        1.,
-        TweenSettings {
-            delay: 1.,
-            ..Default::default()
-        },
+    world
+        .get_component_mut::<Transform3D>(entity)
+        .unwrap()
+        .set_local_scale(Vec3::new(2., 3., 4.));
+    let scale = acacia_tween::engine::clip_play(
+        &TweenClip::to(
+            TweenTarget::uniform_scale_3d(entity).unwrap(),
+            10.,
+            1.,
+            TweenSettings {
+                delay: 1.,
+                ..Default::default()
+            },
+        )
+        .unwrap(),
+        &mut world,
     )
-    .unwrap()
-    .play(&mut world)
     .unwrap();
-    scale.seek(&mut world, 1.5).unwrap();
-    scale.seek(&mut world, 0.).unwrap();
+    acacia_tween::engine::handle_seek(&scale, &mut world, 1.5).unwrap();
+    acacia_tween::engine::handle_seek(&scale, &mut world, 0.).unwrap();
     assert_eq!(
-        world.get_component::<Transform3D>(entity).unwrap().scale,
+        world.get_component::<Transform3D>(entity).unwrap().local_scale(),
         Vec3::new(2., 3., 4.)
     );
-    let explicit = TweenClip::from_to(
-        TweenTarget::local_position_3d(entity).unwrap(),
-        Vec3::X * 50.,
-        Vec3::X * 100.,
-        1.,
-        TweenSettings {
-            delay: 0.5,
-            ..Default::default()
-        },
+    let explicit = acacia_tween::engine::clip_play(
+        &TweenClip::from_to(
+            TweenTarget::local_position_3d(entity).unwrap(),
+            Vec3::X * 50.,
+            Vec3::X * 100.,
+            1.,
+            TweenSettings {
+                delay: 0.5,
+                ..Default::default()
+            },
+        )
+        .unwrap(),
+        &mut world,
     )
-    .unwrap()
-    .play(&mut world)
     .unwrap();
-    movement(entity, 10., 1.).play(&mut world).unwrap();
+    acacia_tween::engine::clip_play(&movement(entity, 10., 1.), &mut world).unwrap();
     tick(&mut world, 0.25);
     assert_eq!(x(&world, entity), 2.5);
     tick(&mut world, 0.5);
     assert_eq!(x(&world, entity), 62.5);
-    explicit.seek(&mut world, 0.).unwrap();
+    acacia_tween::engine::handle_seek(&explicit, &mut world, 0.).unwrap();
     assert_eq!(x(&world, entity), 5.);
 }
 
@@ -315,7 +347,7 @@ fn final_world_values_follow_parent_changes_at_the_same_boundary() {
     .unwrap()
     .append(movement(parent, 100., 0.))
     .unwrap();
-    let handle = clip.play(&mut world).unwrap();
+    let handle = acacia_tween::engine::clip_play(&clip, &mut world).unwrap();
     tick(&mut world, 1.);
     assert_eq!(reported_outcome(&mut world, &handle), TweenOutcome::Completed);
     assert_eq!(x(&world, parent), 100.);
@@ -352,7 +384,7 @@ fn crowded_claims_bound_candidate_work_without_conflicting_adjacent_axes() {
                 } else {
                     movement(entity, 10., 100.).with(settings).unwrap()
                 };
-                owners.push(clip.play(&mut world).unwrap());
+                owners.push(acacia_tween::engine::clip_play(&clip, &mut world).unwrap());
             }
             tick(&mut world, 0.);
             let settings = TweenSettings {
@@ -364,7 +396,7 @@ fn crowded_claims_bound_candidate_work_without_conflicting_adjacent_axes() {
             } else {
                 movement(entity, 20., 100.).with(settings).unwrap()
             };
-            let incoming = clip.play(&mut world).unwrap();
+            let incoming = acacia_tween::engine::clip_play(&clip, &mut world).unwrap();
             measurement::take();
             tick(&mut world, 0.);
             let metrics = measurement::take();
@@ -377,12 +409,12 @@ fn crowded_claims_bound_candidate_work_without_conflicting_adjacent_axes() {
                 assert!(metrics.candidates <= 3 * count);
             }
             assert_eq!(
-                incoming.is_active(&world),
+                acacia_tween::engine::handle_is_active(&incoming, &world),
                 adjacent || policy != TweenConflictPolicy::Reject
             );
             for owner in owners {
                 assert_eq!(
-                    owner.is_active(&world),
+                    acacia_tween::engine::handle_is_active(&owner, &world),
                     adjacent || policy != TweenConflictPolicy::Replace
                 );
             }

@@ -1,4 +1,4 @@
-fn u6_swap(input: &mut InputResource, slot: &crate::InputBindingSlot, path: &str) {
+fn u6_swap(input: &mut InputState, slot: &crate::InputBindingSlot, path: &str) {
     let swapped = input
         .apply_rebind_candidate(slot, path, crate::InputConflictPolicy::Swap)
         .unwrap();

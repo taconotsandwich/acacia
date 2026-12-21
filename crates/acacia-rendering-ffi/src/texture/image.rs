@@ -81,21 +81,22 @@ fn create(world: &mut World, image: &Texture, format: TextureFormat) -> Result<H
     // image that large is refused before it becomes a texture.
     if let Some(gpu) = world.get_resource::<GpuDevice>() {
         let max = gpu.limits().max_texture_dimension_2d;
-        if image.width > max || image.height > max {
+        if image.width() > max || image.height() > max {
             set_last_error(&format!(
                 "data: the image is {}x{}, but this GPU's textures are at most {max} texels on a side",
-                image.width, image.height
+                image.width(),
+                image.height()
             ));
             return Err(StatusCode::InvalidArgument);
         }
     }
     let reg = world.resource_mut::<RuntimeTextureRegistry>();
-    let Some(handle) = reg.create(image.width, image.height, format) else {
+    let Some(handle) = reg.create(image.width(), image.height(), format) else {
         set_last_error("data: the image has no pixels");
         return Err(StatusCode::InvalidArgument);
     };
     // Both formats hold four bytes a pixel, as a decoded image does.
-    let filled = reg.set_pixels(handle, &image.data);
+    let filled = reg.set_pixels(handle, acacia_image::engine::texture_data(image));
     let status = if filled {
         apply(world, handle)
     } else {

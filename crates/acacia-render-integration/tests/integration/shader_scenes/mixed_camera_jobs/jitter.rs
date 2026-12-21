@@ -30,11 +30,11 @@ pub(crate) fn look_orthographically(app: &mut App, camera3d: Entity) {
             near: 0.1,
             far: 1000.0,
         });
-    *app.world.get_component_mut::<WorldTransform3D>(camera3d).unwrap() = WorldTransform3D {
-        position: Vec3::new(0.0, 0.0, 111.0),
-        rotation: Quat::from_rotation_y(PI),
-        scale: Vec3::ONE,
-    };
+    *app.world.get_component_mut::<WorldTransform3D>(camera3d).unwrap() = acacia_ecs::Transform3D::identity()
+        .with_local_position(Vec3::new(0.0, 0.0, 111.0))
+        .with_local_rotation(Quat::from_rotation_y(PI))
+        .with_local_scale(Vec3::ONE)
+        .to_world();
 }
 
 /// Where the blue quad's left and top edges fall on the game view, in pixels
@@ -64,11 +64,11 @@ fn spawn_blue_quad(app: &mut App) {
     let top = side / 2.0 - EDGE.y;
     app.world.add_component(
         quad,
-        WorldTransform3D {
-            position: Vec3::new(left + side / 2.0, top - side / 2.0, 10.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::new(side, side, 1.0),
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(Vec3::new(left + side / 2.0, top - side / 2.0, 10.0))
+            .with_local_rotation(Quat::IDENTITY)
+            .with_local_scale(Vec3::new(side, side, 1.0))
+            .to_world(),
     );
 }
 

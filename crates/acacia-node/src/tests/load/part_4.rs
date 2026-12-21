@@ -271,7 +271,7 @@ max_hp = 50
 
     // Placement transform comes from the instance node, not the node_asset.
     let local = world.get_component::<Transform3D>(entity).unwrap();
-    assert_eq!(local.position, Vec3::new(10.0, 0.0, -5.0));
+    assert_eq!(local.local_position(), Vec3::new(10.0, 0.0, -5.0));
 }
 
 #[cfg(all(feature = "scripting", feature = "dimension-3d"))]

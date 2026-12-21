@@ -1,13 +1,13 @@
 use std::cell::Cell;
 
-use super::TimeResource;
+use super::TimeSnapshot;
 
 thread_local! {
-    static SNAPSHOT: Cell<Option<TimeResource>> = const { Cell::new(None) };
+    static SNAPSHOT: Cell<Option<TimeSnapshot>> = const { Cell::new(None) };
 }
 
-pub fn with_script_time_snapshot<T>(time: TimeResource, operation: impl FnOnce() -> T) -> T {
-    struct Restore(Option<TimeResource>);
+pub fn with_script_time_snapshot<T>(time: TimeSnapshot, operation: impl FnOnce() -> T) -> T {
+    struct Restore(Option<TimeSnapshot>);
     impl Drop for Restore {
         fn drop(&mut self) {
             SNAPSHOT.with(|snapshot| snapshot.set(self.0));
@@ -17,6 +17,6 @@ pub fn with_script_time_snapshot<T>(time: TimeResource, operation: impl FnOnce()
     operation()
 }
 
-pub fn script_time_snapshot() -> Option<TimeResource> {
+pub fn script_time_snapshot() -> Option<TimeSnapshot> {
     SNAPSHOT.with(Cell::get)
 }

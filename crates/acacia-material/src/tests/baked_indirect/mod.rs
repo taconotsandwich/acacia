@@ -16,8 +16,8 @@ fn set_static_gi_forwards_indices_to_static_instance_batches() {
     let vertex_count = geometry.vertex_count();
     *acacia_mesh::engine::uv_sets_mut(&mut geometry) = vec![uvs, vec![[0.25, 0.75]; vertex_count]];
     let mesh = acacia_loader::Handle::new(AssetId::new());
-    mesh.set_loading();
-    mesh.set_loaded(geometry);
+    acacia_loader::engine::handle_set_loading(&mesh);
+    acacia_loader::engine::handle_set_loaded(&mesh, geometry);
     batches.insert(
         StaticInstanceOwner {
             entity: owner_entity,

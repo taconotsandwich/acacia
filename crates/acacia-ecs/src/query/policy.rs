@@ -40,12 +40,6 @@ impl Activity {
     }
 }
 
-mod sealed {
-    pub trait Sealed {}
-    impl Sealed for super::Active {}
-    impl Sealed for super::IncludeInactive {}
-}
-
 /// Which rows an iteration visits. Every query names one: [`Active`] for
 /// per-frame work, [`IncludeInactive`] for bookkeeping that must see every
 /// entity.
@@ -53,20 +47,13 @@ mod sealed {
     message = "queries must name an activity policy: Active or IncludeInactive",
     label = "not an activity policy"
 )]
-pub trait ActivityPolicy: sealed::Sealed + 'static {
-    const KIND: ActivityPolicyKind;
-
-    /// What iteration yields for a row whose query item is `I`.
-    type Item<I>;
-
-    fn item<I>(active: bool, item: I) -> Self::Item<I>;
-}
+pub trait ActivityPolicy: crate::engine::ActivityPolicySeal + 'static {}
 
 /// Policy: only entities active in the hierarchy, and only their enabled
 /// components. A disabled component counts as absent.
 pub struct Active;
 
-impl ActivityPolicy for Active {
+impl crate::engine::ActivityPolicySeal for Active {
     const KIND: ActivityPolicyKind = ActivityPolicyKind::Active;
 
     type Item<I> = I;
@@ -76,10 +63,12 @@ impl ActivityPolicy for Active {
     }
 }
 
+impl ActivityPolicy for Active {}
+
 /// Policy: every live entity, tagged with its [`Activity`].
 pub struct IncludeInactive;
 
-impl ActivityPolicy for IncludeInactive {
+impl crate::engine::ActivityPolicySeal for IncludeInactive {
     const KIND: ActivityPolicyKind = ActivityPolicyKind::IncludeInactive;
 
     type Item<I> = (Activity, I);
@@ -89,6 +78,8 @@ impl ActivityPolicy for IncludeInactive {
         (activity, item)
     }
 }
+
+impl ActivityPolicy for IncludeInactive {}
 
 /// Which rows of one table are active for a query: the row is active in the
 /// hierarchy and every component the query requires is enabled.

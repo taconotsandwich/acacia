@@ -800,8 +800,9 @@ fn bind_style_drives_layout_geometry() {
 pub(super) fn input_prompts() {
     use acacia_core::AssetId;
     use acacia_input::{
-        ControlPathInterner, InputDeviceId, InputProvider, InputResource, RawInputEvent,
-        mapping::{Binding, BindingSource, ControlScheme},
+        ControlPathInterner, InputDeviceId, InputProvider, RawInputEvent,
+        engine::InputState,
+        mapping::{Binding, BindingSource},
         provider::{InputDeviceDescription, MockProvider},
         raw::TextInputEvent,
     };
@@ -854,19 +855,11 @@ pub(super) fn input_prompts() {
     );
     let xbox_glyph = AssetId::new();
     let ps_glyph = AssetId::new();
-    let mut input = InputResource::new();
+    let mut input = InputState::new();
     input.enable_ui_actions();
     input.action_maps.schemes = vec![
-        ControlScheme {
-            name: "Xbox".to_owned(),
-            requires: vec!["Gamepad".to_owned()],
-            default: true,
-        },
-        ControlScheme {
-            name: "PlayStation".to_owned(),
-            requires: vec!["Gamepad".to_owned()],
-            default: false,
-        },
+        acacia_input::engine::control_scheme_new("Xbox", vec!["Gamepad".to_owned()], true),
+        acacia_input::engine::control_scheme_new("PlayStation", vec!["Gamepad".to_owned()], false),
     ];
     let submit_id = input.action_maps.action_id("UI/Submit").unwrap();
     input.action_maps.maps.get_mut("UI").unwrap().bindings.insert(
@@ -906,7 +899,7 @@ pub(super) fn input_prompts() {
     let user = input.primary_user();
     input.set_scheme(user, "Xbox").unwrap();
     input.poll_tick(0.016).unwrap();
-    world.insert_resource(input);
+    world.insert_resource(input.into_input());
 
     let mut metrics = acacia_ui_paint::UIImageMetrics::default();
     metrics.replace_resolved(&std::collections::HashMap::from([

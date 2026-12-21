@@ -93,10 +93,7 @@ fn spawn_cube(
         .add_component(entity, MeshRenderer::default().with_material(material));
     app.world.add_component(
         entity,
-        WorldTransform3D {
-            position: pos,
-            ..WorldTransform3D::identity()
-        },
+        acacia_ecs::engine::world_transform_3d(pos, glam::Quat::IDENTITY, glam::Vec3::ONE),
     );
     app.world.add_component(entity, RenderLayers(1 << layer));
     entity
@@ -130,11 +127,11 @@ fn check_extra_camera_gpu_cull(gpu: &GpuDevice) {
     );
     app.world.add_component(
         main_cam,
-        WorldTransform3D {
-            position: Vec3::new(100.0, 0.0, 6.0),
-            rotation: Quat::from_rotation_y(std::f32::consts::PI),
-            scale: Vec3::ONE,
-        },
+        acacia_ecs::engine::world_transform_3d(
+            Vec3::new(100.0, 0.0, 6.0),
+            Quat::from_rotation_y(std::f32::consts::PI),
+            Vec3::ONE,
+        ),
     );
 
     let extra_rt = app
@@ -156,11 +153,11 @@ fn check_extra_camera_gpu_cull(gpu: &GpuDevice) {
             near: 0.1,
             far: 20.0,
         });
-    let extra_transform = WorldTransform3D {
-        position: Vec3::new(0.0, 0.0, 6.0),
-        rotation: Quat::from_rotation_y(std::f32::consts::PI),
-        scale: Vec3::ONE,
-    };
+    let extra_transform = acacia_ecs::engine::world_transform_3d(
+        Vec3::new(0.0, 0.0, 6.0),
+        Quat::from_rotation_y(std::f32::consts::PI),
+        Vec3::ONE,
+    );
     let extra_cam = app.world.spawn();
     app.world.add_component(extra_cam, extra_camera_cfg.clone());
     app.world.add_component(extra_cam, extra_transform);
@@ -318,11 +315,11 @@ fn probe_capture_gpu_culls_faces_and_layers_against_cpu_reference() {
     );
     app.world.add_component(
         main_cam,
-        WorldTransform3D {
-            position: Vec3::new(0.0, 0.0, 4.0),
-            rotation: Quat::from_rotation_y(std::f32::consts::PI),
-            scale: Vec3::ONE,
-        },
+        acacia_ecs::engine::world_transform_3d(
+            Vec3::new(0.0, 0.0, 4.0),
+            Quat::from_rotation_y(std::f32::consts::PI),
+            Vec3::ONE,
+        ),
     );
 
     // Metallic mirror facing +Z toward the main camera at z = 0.
@@ -340,11 +337,7 @@ fn probe_capture_gpu_culls_faces_and_layers_against_cpu_reference() {
         .add_component(mirror, MeshRenderer::default().with_material(mirror_mat));
     app.world.add_component(
         mirror,
-        WorldTransform3D {
-            position: Vec3::new(0.0, 0.0, 0.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::new(4.0, 4.0, 0.2),
-        },
+        acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 0.0, 0.0), Quat::IDENTITY, Vec3::new(4.0, 4.0, 0.2)),
     );
     app.world.add_component(mirror, RenderLayers(1 << 0));
 
@@ -364,10 +357,7 @@ fn probe_capture_gpu_culls_faces_and_layers_against_cpu_reference() {
     );
     app.world.add_component(
         probe,
-        WorldTransform3D {
-            position: Vec3::new(0.0, 0.0, 1.0),
-            ..WorldTransform3D::identity()
-        },
+        acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 0.0, 1.0), glam::Quat::IDENTITY, glam::Vec3::ONE),
     );
 
     // Large green emissive panel on layer 1 (admitted by probe mask) on the +Z/-X side.
@@ -385,11 +375,7 @@ fn probe_capture_gpu_culls_faces_and_layers_against_cpu_reference() {
         .add_component(green_panel, MeshRenderer::default().with_material(green_emit));
     app.world.add_component(
         green_panel,
-        WorldTransform3D {
-            position: Vec3::new(-4.0, 0.0, 7.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::new(6.0, 8.0, 1.0),
-        },
+        acacia_ecs::engine::world_transform_3d(Vec3::new(-4.0, 0.0, 7.0), Quat::IDENTITY, Vec3::new(6.0, 8.0, 1.0)),
     );
     app.world.add_component(green_panel, RenderLayers(1 << 1));
 
@@ -408,11 +394,7 @@ fn probe_capture_gpu_culls_faces_and_layers_against_cpu_reference() {
         .add_component(red_panel, MeshRenderer::default().with_material(red_emit));
     app.world.add_component(
         red_panel,
-        WorldTransform3D {
-            position: Vec3::new(4.0, 0.0, 7.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::new(6.0, 8.0, 1.0),
-        },
+        acacia_ecs::engine::world_transform_3d(Vec3::new(4.0, 0.0, 7.0), Quat::IDENTITY, Vec3::new(6.0, 8.0, 1.0)),
     );
     app.world.add_component(red_panel, RenderLayers(1 << 0));
 
@@ -487,11 +469,7 @@ fn gpu_shadow_cull_matches_cpu_caster_sets_per_view_and_uses_table_lod() {
     );
     app.world.add_component(
         camera,
-        WorldTransform3D {
-            position: Vec3::new(0.0, 2.0, -10.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
+        acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 2.0, -10.0), Quat::IDENTITY, Vec3::ONE),
     );
 
     let sun = app.world.spawn();
@@ -499,10 +477,11 @@ fn gpu_shadow_cull_matches_cpu_caster_sets_per_view_and_uses_table_lod() {
         .add_component(sun, DirectionalLight3D::default().with_casts_shadows(true));
     app.world.add_component(
         sun,
-        WorldTransform3D {
-            rotation: Quat::from_rotation_x(-std::f32::consts::FRAC_PI_4),
-            ..WorldTransform3D::identity()
-        },
+        acacia_ecs::engine::world_transform_3d(
+            glam::Vec3::ZERO,
+            Quat::from_rotation_x(-std::f32::consts::FRAC_PI_4),
+            glam::Vec3::ONE,
+        ),
     );
 
     let point = app.world.spawn();
@@ -510,10 +489,7 @@ fn gpu_shadow_cull_matches_cpu_caster_sets_per_view_and_uses_table_lod() {
         .add_component(point, PointLight3D::default().with_range(25.0).with_casts_shadows(true));
     app.world.add_component(
         point,
-        WorldTransform3D {
-            position: Vec3::new(-4.0, 4.0, 4.0),
-            ..WorldTransform3D::identity()
-        },
+        acacia_ecs::engine::world_transform_3d(Vec3::new(-4.0, 4.0, 4.0), glam::Quat::IDENTITY, glam::Vec3::ONE),
     );
 
     let spot = app.world.spawn();
@@ -521,11 +497,11 @@ fn gpu_shadow_cull_matches_cpu_caster_sets_per_view_and_uses_table_lod() {
         .add_component(spot, SpotLight::default().with_range(30.0).with_casts_shadows(true));
     app.world.add_component(
         spot,
-        WorldTransform3D {
-            position: Vec3::new(0.0, 6.0, 0.0),
-            rotation: Quat::from_rotation_x(-std::f32::consts::FRAC_PI_4),
-            scale: Vec3::ONE,
-        },
+        acacia_ecs::engine::world_transform_3d(
+            Vec3::new(0.0, 6.0, 0.0),
+            Quat::from_rotation_x(-std::f32::consts::FRAC_PI_4),
+            Vec3::ONE,
+        ),
     );
 
     let material = MaterialId(AssetId::new());
@@ -560,11 +536,7 @@ fn gpu_shadow_cull_matches_cpu_caster_sets_per_view_and_uses_table_lod() {
         );
         app.world.add_component(
             entity,
-            WorldTransform3D {
-                position: pos,
-                scale: Vec3::splat(scale),
-                ..Default::default()
-            },
+            acacia_ecs::engine::world_transform_3d(pos, glam::Quat::IDENTITY, Vec3::splat(scale)),
         );
         if use_lod1 {
             app.world.add_component(entity, LodIndex(1));

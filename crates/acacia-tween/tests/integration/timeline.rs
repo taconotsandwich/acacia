@@ -38,7 +38,7 @@ fn tick(world: &mut World, delta: f64) {
 }
 
 fn x(world: &World, entity: Entity) -> f32 {
-    world.get_component::<Transform3D>(entity).unwrap().position.x
+    world.get_component::<Transform3D>(entity).unwrap().local_position().x
 }
 
 #[test]
@@ -53,7 +53,7 @@ fn definitions_are_inert_and_appended_children_wait_for_their_start() {
         .unwrap();
     tick(&mut world, 0.5);
     assert_eq!((x(&world, a), x(&world, b)), (0.0, 0.0));
-    let handle = clip.play(&mut world).unwrap();
+    let handle = acacia_tween::engine::clip_play(&clip, &mut world).unwrap();
     tick(&mut world, 0.5);
     assert_eq!((x(&world, a), x(&world, b)), (5.0, 0.0));
     tick(&mut world, 0.5);
@@ -62,7 +62,7 @@ fn definitions_are_inert_and_appended_children_wait_for_their_start() {
     assert_eq!(x(&world, b), 10.0);
     tick(&mut world, 0.5);
     assert_eq!(x(&world, b), 20.0);
-    assert!(!handle.is_active(&world));
+    assert!(!acacia_tween::engine::handle_is_active(&handle, &world));
     assert_eq!(reported_outcome(&mut world, &handle), TweenOutcome::Completed);
 }
 
@@ -72,7 +72,7 @@ fn a_later_child_captures_the_previous_childs_endpoint_across_a_large_tick() {
         let mut world = world(4);
         let target = entity(&mut world);
         let clip = to(target, 10.0, 1.0).append(to(target, 20.0, 1.0)).unwrap();
-        clip.play(&mut world).unwrap();
+        acacia_tween::engine::clip_play(&clip, &mut world).unwrap();
         for delta in steps {
             tick(&mut world, delta);
         }
@@ -91,14 +91,16 @@ fn consecutive_intervals_consume_each_delta_once() {
             .unwrap()
             .append(TweenClip::delay(0.5).unwrap())
             .unwrap()
-            .append(TweenClip::callback(move |_| *observed.lock().unwrap() += 1))
+            .append(acacia_tween::engine::clip_callback(move |_| {
+                *observed.lock().unwrap() += 1
+            }))
             .unwrap();
-        let handle = clip.play(&mut world).unwrap();
+        let handle = acacia_tween::engine::clip_play(&clip, &mut world).unwrap();
         let mut elapsed = 0.0;
         for delta in steps {
             elapsed += delta;
             tick(&mut world, delta);
-            assert_eq!(handle.is_active(&world), elapsed < 1.0);
+            assert_eq!(acacia_tween::engine::handle_is_active(&handle, &world), elapsed < 1.0);
         }
         assert_eq!(*count.lock().unwrap(), 1);
     }
@@ -124,7 +126,7 @@ fn joins_insertions_and_child_time_scale_share_one_playhead() {
         .insert(0.25, to(c, 10.0, 1.0))
         .unwrap();
     assert_eq!(clip.duration(), 1.5);
-    clip.play(&mut world).unwrap();
+    acacia_tween::engine::clip_play(&clip, &mut world).unwrap();
     tick(&mut world, 0.75);
     assert_eq!((x(&world, a), x(&world, b), x(&world, c)), (10.0, 2.5, 5.0));
 }
@@ -137,11 +139,15 @@ fn nested_cycles_preserve_callback_order_with_large_and_small_ticks() {
         let a = events.clone();
         let b = events.clone();
         let inner = TweenClip::sequence()
-            .append(TweenClip::callback(move |_| a.lock().unwrap().push('A')))
+            .append(acacia_tween::engine::clip_callback(move |_| {
+                a.lock().unwrap().push('A')
+            }))
             .unwrap()
             .append(TweenClip::delay(0.25).unwrap())
             .unwrap()
-            .append(TweenClip::callback(move |_| b.lock().unwrap().push('B')))
+            .append(acacia_tween::engine::clip_callback(move |_| {
+                b.lock().unwrap().push('B')
+            }))
             .unwrap()
             .with(TweenSettings {
                 repeat: acacia_tween::TweenRepeat::restart(2).unwrap(),
@@ -156,7 +162,7 @@ fn nested_cycles_preserve_callback_order_with_large_and_small_ticks() {
                 ..Default::default()
             })
             .unwrap();
-        clip.play(&mut world).unwrap();
+        acacia_tween::engine::clip_play(&clip, &mut world).unwrap();
         for delta in steps {
             tick(&mut world, delta);
         }
@@ -172,7 +178,7 @@ fn callback_panics_do_not_strand_the_rest_of_a_native_batch() {
     for i in 0..64 {
         let count = count.clone();
         clip = clip
-            .append(TweenClip::callback(move |_| {
+            .append(acacia_tween::engine::clip_callback(move |_| {
                 *count.lock().unwrap() += 1;
                 if i == 0 {
                     panic!("first callback");
@@ -180,11 +186,11 @@ fn callback_panics_do_not_strand_the_rest_of_a_native_batch() {
             }))
             .unwrap();
     }
-    let handle = clip.play(&mut world).unwrap();
+    let handle = acacia_tween::engine::clip_play(&clip, &mut world).unwrap();
     runtime::advance(&mut world, 0.0, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
     assert_eq!(runtime::dispatch(&mut world).len(), 1);
     assert_eq!(*count.lock().unwrap(), 64);
-    assert!(!handle.is_active(&world));
+    assert!(!acacia_tween::engine::handle_is_active(&handle, &world));
     assert!(runtime::dispatch(&mut world).is_empty());
 }
 
@@ -204,8 +210,8 @@ fn yoyo_and_rewind_have_distinct_asymmetric_easing() {
                 ..Default::default()
             })
             .unwrap();
-        let handle = clip.play(&mut world).unwrap();
-        let mut wait = handle.wait_async(&mut world, None).unwrap();
+        let handle = acacia_tween::engine::clip_play(&clip, &mut world).unwrap();
+        let mut wait = acacia_tween::engine::handle_wait_async(&handle, &mut world, None).unwrap();
         tick(&mut world, 0.375);
         assert_eq!(x(&world, target), expected);
         tick(&mut world, 0.125);
@@ -218,13 +224,13 @@ fn yoyo_and_rewind_have_distinct_asymmetric_easing() {
 fn replacement_activates_on_update_and_retired_handles_keep_their_result() {
     let mut world = world(2);
     let target = entity(&mut world);
-    let first = to(target, 10.0, 1.0).play(&mut world).unwrap();
-    let second = to(target, 20.0, 1.0).play(&mut world).unwrap();
-    assert!(first.is_active(&world));
+    let first = acacia_tween::engine::clip_play(&to(target, 10.0, 1.0), &mut world).unwrap();
+    let second = acacia_tween::engine::clip_play(&to(target, 20.0, 1.0), &mut world).unwrap();
+    assert!(acacia_tween::engine::handle_is_active(&first, &world));
     tick(&mut world, 0.);
     assert_eq!(reported_outcome(&mut world, &first), TweenOutcome::Replaced);
-    first.kill(&mut world).unwrap();
-    assert!(second.is_active(&world));
+    acacia_tween::engine::handle_kill(&first, &mut world).unwrap();
+    assert!(acacia_tween::engine::handle_is_active(&second, &world));
     tick(&mut world, 1.0);
     assert_eq!(x(&world, target), 20.0);
 }
@@ -234,10 +240,10 @@ fn seeking_uses_cached_starts_and_does_not_recapture_from_the_current_pose() {
     let mut world = world(4);
     let target = entity(&mut world);
     let clip = to(target, 10.0, 1.0).append(to(target, 20.0, 1.0)).unwrap();
-    let handle = clip.play(&mut world).unwrap();
+    let handle = acacia_tween::engine::clip_play(&clip, &mut world).unwrap();
     tick(&mut world, 1.5);
     assert_eq!(x(&world, target), 15.0);
-    handle.seek(&mut world, 0.5).unwrap();
+    acacia_tween::engine::handle_seek(&handle, &mut world, 0.5).unwrap();
     assert_eq!(x(&world, target), 5.0);
     tick(&mut world, 0.5);
     assert_eq!(x(&world, target), 10.0);
@@ -253,16 +259,15 @@ fn retirement_notifies_waiters_before_dispatch_and_isolates_observer_panics() {
     let mut world = world(1);
     let target = entity(&mut world);
     let calls = Arc::new(Mutex::new(0));
-    let handle = to(target, 1.0, 1.0).play(&mut world).unwrap();
-    handle.on_complete(&mut world, |_| panic!("completion")).unwrap();
+    let handle = acacia_tween::engine::clip_play(&to(target, 1.0, 1.0), &mut world).unwrap();
+    acacia_tween::engine::handle_on_complete(&handle, &mut world, |_| panic!("completion")).unwrap();
     let observed = calls.clone();
-    handle
-        .on_terminated(&mut world, move |_, result| {
-            assert_eq!(result.outcome, TweenOutcome::Completed);
-            *observed.lock().unwrap() += 1;
-        })
-        .unwrap();
-    let mut wait = pin!(handle.wait_async(&mut world, None).unwrap());
+    acacia_tween::engine::handle_on_terminated(&handle, &mut world, move |_, result| {
+        assert_eq!(result.outcome, TweenOutcome::Completed);
+        *observed.lock().unwrap() += 1;
+    })
+    .unwrap();
+    let mut wait = pin!(acacia_tween::engine::handle_wait_async(&handle, &mut world, None).unwrap());
     let mut context = Context::from_waker(Waker::noop());
     assert!(wait.as_mut().poll(&mut context).is_pending());
     runtime::advance(&mut world, 1.0, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
@@ -278,25 +283,24 @@ fn retirement_notifies_waiters_before_dispatch_and_isolates_observer_panics() {
 fn reset_rejects_reentrant_creation_and_paused_cancellation_is_prompt() {
     let mut world = world(1);
     let target = entity(&mut world);
-    let handle = to(target, 1.0, 1.0).play(&mut world).unwrap();
-    handle
-        .on_terminated(&mut world, move |world, result| {
-            assert_eq!(result.outcome, TweenOutcome::SessionReset);
-            assert_eq!(
-                to(target, 2.0, 1.0).play(world).unwrap_err(),
-                acacia_tween::TweenError::SessionResetInProgress
-            );
-        })
-        .unwrap();
+    let handle = acacia_tween::engine::clip_play(&to(target, 1.0, 1.0), &mut world).unwrap();
+    acacia_tween::engine::handle_on_terminated(&handle, &mut world, move |world, result| {
+        assert_eq!(result.outcome, TweenOutcome::SessionReset);
+        assert_eq!(
+            acacia_tween::engine::clip_play(&to(target, 2.0, 1.0), world).unwrap_err(),
+            acacia_tween::TweenError::SessionResetInProgress
+        );
+    })
+    .unwrap();
     let report = acacia_tween::TweenPlugin::reset(&mut world);
     assert!(report.failures.is_empty());
     assert_eq!(report.invoked, 1);
-    let fresh = to(target, 2., 1.).play(&mut world).unwrap();
-    assert!(fresh.is_active(&world));
-    fresh.pause(&mut world).unwrap();
+    let fresh = acacia_tween::engine::clip_play(&to(target, 2., 1.), &mut world).unwrap();
+    assert!(acacia_tween::engine::handle_is_active(&fresh, &world));
+    acacia_tween::engine::handle_pause(&fresh, &mut world).unwrap();
     let token = acacia_tween::TweenCancellationToken::new();
     token.cancel();
-    drop(fresh.wait_async(&mut world, Some(&token)).unwrap());
+    drop(acacia_tween::engine::handle_wait_async(&fresh, &mut world, Some(&token)).unwrap());
     tick(&mut world, 0.0);
     assert_eq!(reported_outcome(&mut world, &fresh), TweenOutcome::Canceled);
 }
@@ -306,16 +310,18 @@ fn invalid_targets_are_reaped_before_pause_and_delay_checks() {
     for paused in [true, false] {
         let mut world = world(1);
         let target = entity(&mut world);
-        let handle = to(target, 1.0, 1.0)
-            .with(TweenSettings {
-                delay: 20.0,
-                ..Default::default()
-            })
-            .unwrap()
-            .play(&mut world)
-            .unwrap();
+        let handle = acacia_tween::engine::clip_play(
+            &to(target, 1.0, 1.0)
+                .with(TweenSettings {
+                    delay: 20.0,
+                    ..Default::default()
+                })
+                .unwrap(),
+            &mut world,
+        )
+        .unwrap();
         if paused {
-            handle.pause(&mut world).unwrap();
+            acacia_tween::engine::handle_pause(&handle, &mut world).unwrap();
         }
         world.remove_component::<Transform3D>(target);
         tick(&mut world, 0.0);
@@ -329,14 +335,18 @@ fn independent_marker_order_uses_frame_time_when_roots_end_at_different_times() 
     let calls = Arc::new(Mutex::new(Vec::new()));
     for (at, tail, id) in [(0.4, 0.1, 1), (0.6, 0.4, 2)] {
         let calls = calls.clone();
-        TweenClip::delay(at)
-            .unwrap()
-            .append(TweenClip::callback(move |_| calls.lock().unwrap().push(id)))
-            .unwrap()
-            .append(TweenClip::delay(tail).unwrap())
-            .unwrap()
-            .play(&mut world)
-            .unwrap();
+        acacia_tween::engine::clip_play(
+            &TweenClip::delay(at)
+                .unwrap()
+                .append(acacia_tween::engine::clip_callback(move |_| {
+                    calls.lock().unwrap().push(id)
+                }))
+                .unwrap()
+                .append(TweenClip::delay(tail).unwrap())
+                .unwrap(),
+            &mut world,
+        )
+        .unwrap();
     }
     tick(&mut world, 1.0);
     assert_eq!(*calls.lock().unwrap(), vec![1, 2]);

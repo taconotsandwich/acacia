@@ -479,9 +479,10 @@ fn pending_reply_per_peer_limit_preserves_capacity_for_other_peers() {
 
 #[test]
 fn inbound_network_phases_see_the_current_script_clock_in_either_plugin_order() {
+    use acacia_app::Time;
     use acacia_core::Resource;
     use acacia_ecs::Phase;
-    use acacia_script_time::time::{TimeResource, install_script_time};
+    use acacia_script_time::time::install_script_time;
     use std::time::Duration;
     #[derive(Default)]
     struct Observed(Vec<(u64, f64)>);
@@ -496,22 +497,20 @@ fn inbound_network_phases_see_the_current_script_clock_in_either_plugin_order() 
         app.add_plugin(EcsIrReplicationPlugin);
         for set in ["net_drain", "script_network_pump", super::ECS_IR_APPLY_SET] {
             app.add_exclusive_system_to_set(Phase::EarlyUpdate, set, |world: &mut acacia_ecs::World| {
-                let time = *world.resource::<TimeResource>();
-                world
-                    .resource_mut::<Observed>()
-                    .0
-                    .push((time.frame_count, time.elapsed));
+                let (frame_count, elapsed) = {
+                    let time = world.resource::<Time>();
+                    (time.frame_count(), time.total_secs())
+                };
+                world.resource_mut::<Observed>().0.push((frame_count, elapsed));
             });
         }
         if !clock_first {
             install_script_time(&mut app);
         }
-        app.world
-            .resource_mut::<acacia_app::Time>()
+        acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<acacia_app::Time>())
             .advance_before_schedule(Duration::from_millis(125));
         app.update();
-        app.world
-            .resource_mut::<acacia_app::Time>()
+        acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<acacia_app::Time>())
             .advance_before_schedule(Duration::from_millis(125));
         app.update();
         assert_eq!(

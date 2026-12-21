@@ -19,7 +19,7 @@ pub(super) fn add_world_plugins(app: &mut App) {
     acacia_node::plugin::SceneAssetReferences::register(&mut app.world, crate::scene_assets::collect);
     // Zones belong to every 2D and 3D game, whichever packages consume them.
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-    acacia_zone::Zones::install(&mut app.world);
+    acacia_zone::engine::Zones::install(&mut app.world);
 }
 
 #[cfg(all(test, any(feature = "dimension-2d", feature = "dimension-3d")))]

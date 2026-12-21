@@ -6,6 +6,7 @@
 use acacia_benchmark_support::{ThreadCountingAllocator, counting_alloc::measure_memory_operations};
 use acacia_core::Entity;
 use acacia_ecs::{World, transform3d::Transform3D};
+use acacia_tween::engine::Tween;
 use acacia_tween::*;
 use glam::{Quat, Vec3};
 use std::{hint::black_box, time::Instant};
@@ -98,27 +99,28 @@ fn all_params(world: &mut World, target: Entity) -> TweenHandle {
 }
 
 fn custom(world: &mut World) -> TweenHandle {
-    TweenClip::to(
-        TweenTarget::output(0f32, |_, value| {
-            black_box(value);
-        })
+    acacia_tween::engine::clip_play(
+        &TweenClip::to(
+            acacia_tween::engine::target_output(0f32, |_, value| {
+                black_box(value);
+            })
+            .unwrap(),
+            1f32,
+            LONG,
+            coexisting(),
+        )
         .unwrap(),
-        1f32,
-        LONG,
-        coexisting(),
+        world,
     )
-    .unwrap()
-    .play(world)
     .unwrap()
 }
 
 fn delay(world: &mut World) -> TweenHandle {
     let handle = Tween::delay(world, LONG).unwrap();
-    handle
-        .on_complete(world, |_| {
-            black_box(());
-        })
-        .unwrap();
+    acacia_tween::engine::handle_on_complete(&handle, world, |_| {
+        black_box(());
+    })
+    .unwrap();
     handle
 }
 
@@ -148,25 +150,27 @@ fn one_shot_sequence(world: &mut World, target: Entity) -> TweenHandle {
 }
 
 fn sequence(world: &mut World, target: Entity) -> TweenHandle {
-    TweenClip::sequence()
-        .join(position(target, LONG))
-        .unwrap()
-        .join(
-            TweenClip::to(
-                TweenTarget::local_scale_3d(target).unwrap(),
-                Vec3::ZERO,
-                LONG,
-                coexisting(),
+    acacia_tween::engine::clip_play(
+        &TweenClip::sequence()
+            .join(position(target, LONG))
+            .unwrap()
+            .join(
+                TweenClip::to(
+                    TweenTarget::local_scale_3d(target).unwrap(),
+                    Vec3::ZERO,
+                    LONG,
+                    coexisting(),
+                )
+                .unwrap(),
             )
+            .unwrap()
+            .join(rotation(target, LONG))
+            .unwrap()
+            .with(coexisting())
             .unwrap(),
-        )
-        .unwrap()
-        .join(rotation(target, LONG))
-        .unwrap()
-        .with(coexisting())
-        .unwrap()
-        .play(world)
-        .unwrap()
+        world,
+    )
+    .unwrap()
 }
 
 fn step(world: &mut World) {
@@ -342,8 +346,8 @@ fn starting(
         let elapsed = started.elapsed().as_nanos();
         black_box(&world);
         for handle in &handles {
-            if handle.is_active(&world) {
-                handle.kill(&mut world).unwrap();
+            if acacia_tween::engine::handle_is_active(handle, &world) {
+                acacia_tween::engine::handle_kill(handle, &mut world).unwrap();
             }
         }
         TweenPlugin::drain_callbacks(&mut world);
@@ -373,7 +377,7 @@ fn eased_curve() -> Curve<f32> {
 }
 
 fn measure(case: &str, count: usize) -> Option<Record> {
-    let play = |clip: TweenClip, world: &mut World| clip.play(world).unwrap();
+    let play = |clip: TweenClip, world: &mut World| acacia_tween::engine::clip_play(&clip, world).unwrap();
     let one_line =
         |world: &mut World, target: Entity| Tween::position(world, target, END, SHORT, coexisting()).unwrap();
     Some(match case {

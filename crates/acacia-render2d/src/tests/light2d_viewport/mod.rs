@@ -53,10 +53,7 @@ fn writes_viewport_for_active_camera() {
     world.add_component(entity, Camera2D::default());
     world.add_component(
         entity,
-        WorldTransform2D {
-            position: Vec2::ZERO,
-            ..Default::default()
-        },
+        acacia_ecs::engine::world_transform_2d(Vec2::ZERO, 0.0, Vec2::ONE),
     );
 
     run_system(&mut world);
@@ -94,10 +91,7 @@ fn cam_uniform_matches_cam_position() {
     world.add_component(entity, Camera2D::default());
     world.add_component(
         entity,
-        WorldTransform2D {
-            position: Vec2::new(10.0, 20.0),
-            ..Default::default()
-        },
+        acacia_ecs::engine::world_transform_2d(Vec2::new(10.0, 20.0), 0.0, Vec2::ONE),
     );
 
     run_system(&mut world);
@@ -126,13 +120,7 @@ fn lighting_reconstructs_world_positions_over_the_target_or_the_cameras_viewport
     let position = Vec2::new(10.0, 20.0);
     let entity = world.spawn();
     world.add_component(entity, camera);
-    world.add_component(
-        entity,
-        WorldTransform2D {
-            position,
-            ..Default::default()
-        },
-    );
+    world.add_component(entity, acacia_ecs::engine::world_transform_2d(position, 0.0, Vec2::ONE));
     run_system(&mut world);
     let vp = world.resource::<LightViewport2D>();
     // A pass lights all of the target, or just the camera's viewport.
@@ -187,10 +175,7 @@ fn a_camera_with_a_target_texture_lights_the_targets_extent() {
     );
     world.add_component(
         entity,
-        WorldTransform2D {
-            position: Vec2::ZERO,
-            ..Default::default()
-        },
+        acacia_ecs::engine::world_transform_2d(Vec2::ZERO, 0.0, Vec2::ONE),
     );
 
     run_system(&mut world);
@@ -229,10 +214,7 @@ fn follows_the_exclusive_camera() {
         );
         world.add_component(
             entity,
-            WorldTransform2D {
-                position: Vec2::new(x, 0.0),
-                ..Default::default()
-            },
+            acacia_ecs::engine::world_transform_2d(Vec2::new(x, 0.0), 0.0, Vec2::ONE),
         );
         entity
     };
@@ -269,10 +251,7 @@ fn output_preparation_uses_the_camera_being_rendered() {
         );
         world.add_component(
             entity,
-            WorldTransform2D {
-                position: Vec2::new(x, 0.0),
-                ..Default::default()
-            },
+            acacia_ecs::engine::world_transform_2d(Vec2::new(x, 0.0), 0.0, Vec2::ONE),
         );
         entity
     };

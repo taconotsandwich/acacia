@@ -18,13 +18,19 @@ fn imported_nested_event_ids_pin_the_transitive_banks_before_the_first_update() 
     let clips = banks.create("clips").unwrap();
     let definitions = banks.create("definitions").unwrap();
     let source = Handle::new(AssetId::new());
-    source.set_loading();
-    source.set_loaded(AudioClip::buffered(vec![0.5; 480].into(), 48_000, 1, 480, 0.01));
+    acacia_loader::engine::handle_set_loading(&source);
+    acacia_loader::engine::handle_set_loaded(
+        &source,
+        AudioClip::buffered(vec![0.5; 480].into(), 48_000, 1, 480, 0.01),
+    );
     let child = Handle::new(AssetId::new());
-    child.set_loading();
-    child.set_loaded(definition(Instrument::Single {
-        clip: source.id().to_string(),
-    }));
+    acacia_loader::engine::handle_set_loading(&child);
+    acacia_loader::engine::handle_set_loaded(
+        &child,
+        definition(Instrument::Single {
+            clip: source.id().to_string(),
+        }),
+    );
     banks
         .insert(clips, "tone", AudioBankAsset::try_from(&source).unwrap())
         .unwrap();
@@ -43,8 +49,8 @@ fn imported_nested_event_ids_pin_the_transitive_banks_before_the_first_update() 
             inherit_bus: false,
         })))
         .unwrap();
-    source.set_missing();
-    child.set_missing();
+    acacia_loader::engine::handle_set_missing(&source);
+    acacia_loader::engine::handle_set_missing(&child);
     h.events.start(parent, Quantization::Immediate).unwrap();
     for bank in [clips, definitions] {
         assert_eq!(banks.info(bank).unwrap().residency_leases, 1);
@@ -259,8 +265,8 @@ fn command_child_shares_residency_and_outlives_its_parent() {
     });
     child.name = "child".into();
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(child);
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, child);
     h.definitions.insert("child".into(), handle);
     let mut parent = definition(Instrument::Single { clip: reference });
     parent.timeline.actions.push(TimelineAction {

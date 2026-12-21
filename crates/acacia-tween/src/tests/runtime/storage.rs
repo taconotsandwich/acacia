@@ -56,7 +56,7 @@ fn recycled_storage_releases_captures_while_old_waits_stay_settled() {
     let weak = Arc::downgrade(&captured);
     let clip = TweenClip::delay(1.)
         .unwrap()
-        .append(TweenClip::callback(move |_| {
+        .append(TweenClip::native_callback(move |_| {
             std::hint::black_box(&captured);
         }))
         .unwrap();

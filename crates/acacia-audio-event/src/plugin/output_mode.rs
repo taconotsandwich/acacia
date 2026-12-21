@@ -8,9 +8,10 @@ use acacia_ecs::{Command, World};
 /// is still handing ownership back; the plugin retries on the next frame.
 pub fn switch_audio_output_mode(world: &mut World, mode: AudioOutputMode) -> Result<bool, AudioError> {
     let (control, generation, config, current, format) = {
-        let state = world
-            .get_resource::<AudioState>()
+        let audio = world
+            .get_resource::<Audio>()
             .ok_or_else(|| AudioError::Device("audio is not installed".into()))?;
+        let state = AudioState::of(&audio);
         let (control, generation) = state
             .runtime_lifecycle()
             .ok_or_else(|| AudioError::Device("audio has no output runtime".into()))?;
@@ -44,7 +45,7 @@ pub fn switch_audio_output_mode(world: &mut World, mode: AudioOutputMode) -> Res
     {
         runtime.recovery.get_mut().expect("audio recovery").reset();
     }
-    let state = world.resource_mut::<AudioState>();
+    let state = AudioState::of_mut(world.resource_mut::<Audio>());
     match result {
         Ok(Some(change)) => {
             state.set_output_format(change.format);

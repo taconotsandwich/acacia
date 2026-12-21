@@ -46,7 +46,7 @@ impl<T: Asset> UntypedHandleInner for HandleInner<T> {
     }
 
     fn state(&self) -> AssetState {
-        AssetState::from_u8(self.state.load(Ordering::Acquire))
+        acacia_core::engine::asset_state_from_u8(self.state.load(Ordering::Acquire))
     }
 
     fn error(&self) -> Option<Arc<AssetError>> {

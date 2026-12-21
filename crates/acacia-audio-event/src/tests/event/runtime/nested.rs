@@ -32,8 +32,8 @@ fn reference(name: &str, path: &str) -> AudioEvent {
 
 fn asset(h: &mut Harness, path: &str, definition: AudioEvent) {
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(definition);
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, definition);
     h.definitions.insert(path.into(), handle);
 }
 
@@ -153,7 +153,7 @@ fn nested_cycles_and_capacity_exhaustion_do_not_start_or_leak_voices() {
 fn pending_child_loading_can_be_cancelled_without_retained_descendants() {
     let mut h = Harness::new(1);
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
+    acacia_loader::engine::handle_set_loading(&handle);
     h.definitions.insert("waiting".into(), handle);
     let root = begin(&mut h, reference("root", "waiting"));
     h.tick();

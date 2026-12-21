@@ -1,7 +1,8 @@
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 
+use acacia_app::Time;
 use acacia_core::Entity;
-use acacia_script_rs::script::{ScriptCtx, TimeResource, Update, script};
+use acacia_script_rs::script::{ScriptCtx, Update, script};
 use acacia_ui_api::UIBindingId;
 
 // The mounted driver's test runs under `test-support`.
@@ -32,7 +33,7 @@ static DRIVER_BINDING_ERROR: AtomicU32 = AtomicU32::new(NONE);
 
 /// Declared-access script attempting to reach `cx.ui_document`, which requires
 /// world-exclusive script access and must fault before returning.
-#[script(access(resource_read(TimeResource)))]
+#[script(access(resource_read(Time)))]
 #[derive(Default, Clone)]
 struct Reader;
 

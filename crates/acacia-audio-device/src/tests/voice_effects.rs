@@ -316,8 +316,8 @@ fn voice_convolution_loads_assets_preserves_handles_and_retries_queue_pressure()
         )
         .unwrap();
     let asset = acacia_loader::Handle::new(acacia_core::AssetId::new());
-    asset.set_loading();
-    asset.set_loaded(clip(&[0.5, 0.25]));
+    acacia_loader::engine::handle_set_loading(&asset);
+    acacia_loader::engine::handle_set_loaded(&asset, clip(&[0.5, 0.25]));
     h.audio.update_impulse_responses(|path| {
         assert_eq!(path, "room");
         Ok(asset.clone())

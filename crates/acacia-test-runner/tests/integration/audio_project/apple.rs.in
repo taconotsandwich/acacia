@@ -1,7 +1,7 @@
 use super::{apple_capture::AppleCapture, evidence::failure};
 use acacia_audio::{
     AudioBackend, AudioClipData, AudioDevices, AudioInput, AudioInputPermission, AudioMixer,
-    AudioNotice, AudioOutputMode, AudioRecording, AudioRecordingOptions, AudioState, BusId, Fade,
+    AudioNotice, AudioOutputMode, AudioRecording, AudioRecordingOptions, Audio, engine::AudioState, BusId, Fade,
     PlaybackState, AudioVoiceId, VoiceMonitor,
 };
 use acacia::script::ScriptCtx;
@@ -49,7 +49,7 @@ impl AppleOutputLifecycle {
     }
 
     fn ready(&self, cx: &ScriptCtx<'_>, backend: AudioBackend) -> bool {
-        let audio = cx.resource::<AudioState>().unwrap();
+        let audio = cx.resource::<Audio>().unwrap();
         audio
             .output_format()
             .is_some_and(|format| format.backend == backend)
@@ -62,7 +62,7 @@ impl AppleOutputLifecycle {
     }
 
     fn observe(&self, cx: &ScriptCtx<'_>, test: &mut TestContext) -> Result<(), TestFailure> {
-        let audio = cx.resource::<AudioState>().unwrap();
+        let audio = cx.resource::<Audio>().unwrap();
         let format = audio
             .output_format()
             .ok_or_else(|| failure("output format is missing"))?;
@@ -81,7 +81,7 @@ impl AppleOutputLifecycle {
 
     fn checkpoint(&mut self, cx: &ScriptCtx<'_>) {
         self.checkpoint = (
-            cx.resource::<AudioState>()
+            cx.resource::<Audio>()
                 .unwrap()
                 .clock_handle()
                 .current_samples(),
@@ -104,7 +104,7 @@ impl AppleOutputLifecycle {
     }
 
     fn close(&mut self, cx: &mut ScriptCtx<'_>) -> Result<(), TestFailure> {
-        let mut audio = cx.resource_mut::<AudioState>().unwrap();
+        let mut audio = cx.resource_mut::<Audio>().unwrap();
         audio
             .stop(self.voice.unwrap(), Fade::NONE)
             .map_err(failure)?;
@@ -143,7 +143,7 @@ impl ScriptTest for AppleOutputLifecycle {
             "interruption_coverage": "separate injected-session probes"}))?;
         self.notices = Some(test.watch_events::<AudioNotice>(cx));
         self.voice = Some(super::offline::play(cx)?);
-        let mut audio = cx.resource_mut::<AudioState>().unwrap();
+        let mut audio = cx.resource_mut::<Audio>().unwrap();
         self.previous_volume = audio.master_volume();
         audio.set_master_volume(0.0).map_err(failure)?;
         self.monitor = audio.voice_monitor(self.voice.unwrap());
@@ -165,7 +165,7 @@ impl ScriptTest for AppleOutputLifecycle {
             test.observe(
                 "timeout",
                 json!({"step": format!("{:?}", self.step),
-                "output_error": cx.resource::<AudioState>().unwrap().output_error()}),
+                "output_error": cx.resource::<Audio>().unwrap().output_error()}),
             )?;
             return Err(failure("packaged PHASE output timed out"));
         }
@@ -225,14 +225,14 @@ impl ScriptTest for AppleOutputLifecycle {
                     "finished": take.status.finished, "signal_verified": true,
                     "source": "master bus during PHASE playback"}))?;
                 self.checkpoint(cx);
-                cx.resource_mut::<AudioState>()
+                cx.resource_mut::<Audio>()
                     .unwrap()
                     .set_output_mode(AudioOutputMode::Manual)
                     .map_err(failure)?;
                 self.advance(Step::Manual);
             }
             Step::Manual => {
-                let mut audio = cx.resource_mut::<AudioState>().unwrap();
+                let mut audio = cx.resource_mut::<Audio>().unwrap();
                 if audio.output_mode() == Some(AudioOutputMode::Manual)
                     && !audio.output_mode_pending()
                 {
@@ -267,7 +267,7 @@ impl ScriptTest for AppleOutputLifecycle {
                     capture.observe(test, "after_coreaudio")?;
                 }
                 self.checkpoint(cx);
-                cx.resource_mut::<AudioState>()
+                cx.resource_mut::<Audio>()
                     .unwrap()
                     .switch_output_device(None, Some(AudioBackend::Phase))
                     .map_err(failure)?;
@@ -282,7 +282,7 @@ impl ScriptTest for AppleOutputLifecycle {
                 self.capture = None;
                 if self.duplex && cfg!(target_os = "ios") {
                     self.checkpoint(cx);
-                    cx.resource_mut::<AudioState>()
+                    cx.resource_mut::<Audio>()
                         .unwrap()
                         .switch_output_device(None, Some(AudioBackend::CoreAudio))
                         .map_err(failure)?;
@@ -307,7 +307,7 @@ impl ScriptTest for AppleOutputLifecycle {
                 }
             }
             Step::Closing => {
-                let mut audio = cx.resource_mut::<AudioState>().unwrap();
+                let mut audio = cx.resource_mut::<Audio>().unwrap();
                 if audio.output_mode() == Some(AudioOutputMode::Manual)
                     && !audio.output_mode_pending()
                 {
@@ -342,7 +342,7 @@ impl ScriptTest for AppleOutputLifecycle {
         self.recording = None;
         self.capture = None;
         self.processing = None;
-        if let Some(mut audio) = cx.resource_mut::<AudioState>() {
+        if let Some(mut audio) = cx.resource_mut::<Audio>() {
             if let Some(voice) = self.voice.take() {
                 audio.stop(voice, Fade::NONE).map_err(failure)?;
             }

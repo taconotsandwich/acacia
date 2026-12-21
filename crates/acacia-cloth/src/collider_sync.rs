@@ -28,9 +28,9 @@ fn placement(world: &World, entity: Entity) -> Option<Affine3A> {
         .map(|transform| *transform)
         .unwrap_or_else(WorldTransform3D::identity);
     Some(Affine3A::from_scale_rotation_translation(
-        transform.scale,
-        transform.rotation,
-        transform.position,
+        transform.scale(),
+        transform.rotation(),
+        transform.position(),
     ))
 }
 

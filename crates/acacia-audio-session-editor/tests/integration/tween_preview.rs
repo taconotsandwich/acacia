@@ -19,7 +19,7 @@ fn audio_preview_resolves_one_live_source_voice_and_rejects_ambiguity() {
     crate::initialize_editor_registry();
     use acacia_audio::state::track_source;
     use acacia_audio::{
-        AudioClip, AudioMixerSettings, AudioPlayOptions, AudioSourceDomain, AudioSourceKey, AudioState,
+        Audio, AudioClip, AudioMixerSettings, AudioPlayOptions, AudioSourceDomain, AudioSourceKey, engine::AudioState,
     };
     let mut world = World::new();
     let node = world.spawn();
@@ -32,7 +32,7 @@ fn audio_preview_resolves_one_live_source_voice_and_rejects_ambiguity() {
         domain: AudioSourceDomain::Source3D,
     };
     track_source(&mut audio, key, vec![voice]);
-    world.insert_resource(audio);
+    world.insert_resource(audio.into_audio());
     let descriptions = [
         binding("volume", TweenPreviewTarget::AudioVolume),
         binding("pitch", TweenPreviewTarget::AudioPitch),
@@ -42,11 +42,12 @@ fn audio_preview_resolves_one_live_source_voice_and_rejects_ambiguity() {
     {
         let mut preview = TweenPreview::begin(&mut world, &clip, &bindings).unwrap();
         preview.seek(0.5).unwrap();
-        let audio = preview.world().get_resource::<AudioState>().unwrap();
+        let audio_res = preview.world().get_resource::<Audio>().unwrap();
+        let audio = AudioState::of(&audio_res);
         assert_eq!(audio.voice_volume(voice), Some(0.5));
         assert_eq!(audio.voice_playback_rate(voice), Some(1.5));
     }
-    let audio = world.get_resource_mut::<AudioState>().unwrap();
+    let audio = AudioState::of_mut(world.get_resource_mut::<Audio>().unwrap());
     assert_eq!(audio.voice_volume(voice), Some(1.));
     assert_eq!(audio.voice_playback_rate(voice), Some(1.));
     let other = audio.play(&source, &AudioPlayOptions::default()).unwrap();

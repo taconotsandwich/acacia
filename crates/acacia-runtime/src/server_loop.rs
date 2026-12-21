@@ -226,7 +226,7 @@ fn ensure_exit_resource(app: &mut App) -> AppExit {
 
 fn advance_tick(app: &mut App, timing: ServerLoopTiming) -> Result<(), ServerLoopError> {
     if let Some(time) = app.world.get_resource_mut::<Time>() {
-        time.advance_seconds_before_schedule(timing.fixed_delta_secs);
+        acacia_app::engine::TimeState::of_mut(time).advance_seconds_before_schedule(timing.fixed_delta_secs);
     }
     app.world.resource_mut::<FixedTimestep>().delta_secs = timing.fixed_delta_secs;
     app.update_guarded().map_err(ServerLoopError::Tick)?;

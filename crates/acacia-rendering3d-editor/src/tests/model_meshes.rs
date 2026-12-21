@@ -29,11 +29,11 @@ fn a_mesh_node_reads_its_mesh_material_transform_and_shadows() {
     );
     assert_eq!(read(&world, entity), Err("has no 3D transform"));
 
-    let transform = WorldTransform3D {
-        position: Vec3::new(1.0, 2.0, 3.0),
-        rotation: Quat::from_rotation_y(0.5),
-        scale: Vec3::splat(2.0),
-    };
+    let transform = acacia_ecs::Transform3D::identity()
+        .with_local_position(Vec3::new(1.0, 2.0, 3.0))
+        .with_local_rotation(Quat::from_rotation_y(0.5))
+        .with_local_scale(Vec3::splat(2.0))
+        .to_world();
     world.add_component(entity, transform);
     assert_eq!(
         read(&world, entity),

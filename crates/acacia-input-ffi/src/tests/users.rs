@@ -2,7 +2,7 @@
 fn user_ffi_reads_never_fall_back_to_primary_for_invalid_or_removed_users() {
     let (mut world, action) = setup_world_with_action("Jump");
     let secondary = {
-        let input = world.resource_mut::<InputResource>();
+        let input = InputState::of_mut(world.resource_mut::<Input>());
         input
             .primary_mut()
             .intent_log
@@ -49,7 +49,7 @@ fn user_ffi_reads_never_fall_back_to_primary_for_invalid_or_removed_users() {
 #[test]
 fn user_ffi_contexts_and_pairing_are_scoped_to_the_requested_user() {
     let mut world = setup_world_with_input();
-    world.resource_mut::<InputResource>().set_provider(Box::new(
+    InputState::of_mut(world.resource_mut::<Input>()).set_provider(Box::new(
         acacia_input::provider::MockProvider::with_keyboard_and_mouse(),
     ));
     enter_world(&mut world, |_| {

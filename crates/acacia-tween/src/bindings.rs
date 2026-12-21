@@ -47,7 +47,7 @@ impl TweenBindings {
         Ok(self)
     }
 
-    pub fn bind_callback(
+    pub(crate) fn bind_callback(
         &mut self,
         name: impl Into<Arc<str>>,
         callback: impl Fn(&mut World) + Send + Sync + 'static,

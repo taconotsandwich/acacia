@@ -10,10 +10,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioDeviceInfo, AudioError, AudioFileRecording, AudioFileRecordingOptions, AudioFileRecordingStatus,
+    Audio, AudioDeviceInfo, AudioError, AudioFileRecording, AudioFileRecordingOptions, AudioFileRecordingStatus,
     AudioInputDiagnostics, AudioInputFormat, AudioInputMonitorOptions, AudioInputOptions, AudioInputPermission,
     AudioInputPosition, AudioInputProcessingCapabilities, AudioInputProcessingStatus, AudioInputSession, AudioMixer,
-    AudioMixerSettings, AudioPlaybackState, AudioState, AudioVoiceId, BusId, Fade,
+    AudioMixerSettings, AudioPlaybackState, AudioVoiceId, BusId, Fade, engine::AudioState,
 };
 
 use super::backend::InputBackend;
@@ -186,7 +186,7 @@ impl InputRig {
             self.message = "Start the capture first.".to_owned();
             return;
         };
-        let audio = self.app.world.resource_mut::<AudioState>();
+        let audio = AudioState::of_mut(self.app.world.resource_mut::<Audio>());
         match capture.monitor(audio, options) {
             Ok(voice) => {
                 self.monitor = Some(MonitorStatus {
@@ -203,7 +203,7 @@ impl InputRig {
         let Some(capture) = self.capture.as_mut() else {
             return;
         };
-        let audio = self.app.world.resource_mut::<AudioState>();
+        let audio = AudioState::of_mut(self.app.world.resource_mut::<Audio>());
         if let Err(error) = capture.stop_monitor(audio, Fade::NONE) {
             self.message = refusal(&error);
         }
@@ -279,7 +279,9 @@ impl InputRig {
     /// reads what comes out.
     #[cfg(test)]
     pub(super) fn render(&mut self, frames: usize) -> Vec<f32> {
-        let output = self.app.world.resource::<AudioState>().render(frames).unwrap();
+        let output = AudioState::of(&self.app.world.resource::<Audio>())
+            .render(frames)
+            .unwrap();
         self.app.update();
         output
     }
@@ -335,7 +337,7 @@ impl Rig for InputRig {
         }
         let voice = self.monitor.map(|monitor| monitor.voice);
         if voice.is_some_and(|voice| {
-            self.app.world.resource::<AudioState>().voice_state(voice) == AudioPlaybackState::Inactive
+            AudioState::of(&self.app.world.resource::<Audio>()).voice_state(voice) == AudioPlaybackState::Inactive
         }) {
             self.monitor = None;
         }

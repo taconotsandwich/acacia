@@ -1,4 +1,4 @@
-use acacia_audio::{AudioMixerSettings, AudioMixer, AudioOutputMode, AudioState, BusId, Fade, AudioVoiceId};
+use acacia_audio::{AudioMixerSettings, AudioMixer, AudioOutputMode, Audio, engine::AudioState, BusId, Fade, AudioVoiceId};
 use acacia::script::ScriptCtx;
 use acacia_test::native::{Expect, TestContext};
 use acacia_test::TestFailure;

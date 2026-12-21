@@ -1,5 +1,5 @@
 use acacia_app::App;
-use acacia_audio::{AudioClock, AudioPlugin, AudioState};
+use acacia_audio::{AudioClock, AudioPlugin, Audio, engine::AudioState};
 use acacia_audio_ffi::ffi_types::{
     FfiMidiAccessStatus, FfiMidiDecoderStatus, FfiMidiInputInfo, FfiMidiInputStatus, FfiMidiOutputStatus,
     FfiMidiQueueStatus,
@@ -289,17 +289,15 @@ impl MidiProbe {
         self.app.world.resource::<AudioClock>().0.advance(frames);
     }
     pub fn reserved_bytes(&self) -> u64 {
-        self.app
-            .world
-            .resource::<AudioState>()
+        AudioState::of(&self.app
+            .world.resource::<Audio>())
             .memory()
             .usage(None)
             .reserved_bytes
     }
     pub fn limit_bytes(&self, bytes: u64) -> Result<(), JsValue> {
-        self.app
-            .world
-            .resource::<AudioState>()
+        AudioState::of(&self.app
+            .world.resource::<Audio>())
             .memory()
             .set_limit(None, bytes)
             .map_err(error)
@@ -317,6 +315,6 @@ impl MidiProbe {
         Ok(())
     }
     pub fn retire(&self) -> bool {
-        self.app.world.resource::<AudioState>().request_stop_all()
+        AudioState::of(&self.app.world.resource::<Audio>()).request_stop_all()
     }
 }

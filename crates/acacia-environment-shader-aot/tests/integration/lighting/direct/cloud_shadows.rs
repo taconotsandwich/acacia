@@ -73,20 +73,18 @@ fn qualify(gpu: &GpuDevice) {
                 .with_color(Vec3::Y)
                 .with_intensity(1000.0)
                 .with_casts_shadows(false),
-            WorldTransform3D {
-                rotation: Quat::from_rotation_arc(Vec3::Z, Vec3::NEG_Y),
-                ..Default::default()
-            },
+            acacia_ecs::engine::world_transform_3d(
+                glam::Vec3::ZERO,
+                Quat::from_rotation_arc(Vec3::Z, Vec3::NEG_Y),
+                glam::Vec3::ONE,
+            ),
         );
         scene.spawn(
             PointLight3D::default()
                 .with_color(Vec3::Z)
                 .with_intensity(1000.0)
                 .with_casts_shadows(false),
-            WorldTransform3D {
-                position: Vec3::new(0.0, 2.0, 0.0),
-                ..Default::default()
-            },
+            acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 2.0, 0.0), glam::Quat::IDENTITY, glam::Vec3::ONE),
         );
         let field = VolumetricClouds::default()
             .with_coverage(1.0)

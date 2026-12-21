@@ -48,7 +48,7 @@ fn tag_events_encode_supported_payloads_and_reject_unsupported_ones() {
             payload: TagPayload::Map(HashMap::from([("v2".into(), Value::Vec2(Vec2::new(1.0, 2.0)))])),
         },
     ];
-    assert!(clip_handle.reload_with(clip));
+    assert!(acacia_loader::engine::handle_reload_with(&clip_handle, clip));
 
     tick(&mut app, 0.25, FrameExecution::UpdateOnly);
 
@@ -132,7 +132,7 @@ fn asset_tag_payload_rolls_back_when_arena_exhausted_before_uuid_bytes() {
         end_time: 0.9,
         payload: TagPayload::Map(HashMap::from([("k".into(), Value::Asset(asset_id))])),
     }];
-    assert!(clip_handle.reload_with(clip));
+    assert!(acacia_loader::engine::handle_reload_with(&clip_handle, clip));
 
     tick(&mut app, 0.25, FrameExecution::UpdateOnly);
 

@@ -1,3 +1,5 @@
+#[cfg(any(feature = "authoring", test))]
+use alloc::boxed::Box;
 use alloc::string::String;
 
 #[cfg(feature = "std")]
@@ -10,10 +12,10 @@ pub enum AssetRegistryError {
     IO(#[from] std::io::Error),
     #[cfg(any(feature = "authoring", all(test, feature = "std")))]
     #[error("TOML parse error: {0}")]
-    Toml(#[from] toml::de::Error),
+    Toml(#[source] Box<dyn core::error::Error + Send + Sync>),
     #[cfg(any(feature = "authoring", all(test, feature = "std")))]
     #[error("TOML serialize error: {0}")]
-    TomlSer(#[from] toml::ser::Error),
+    TomlSer(#[source] Box<dyn core::error::Error + Send + Sync>),
     #[error("asset not found: {0}")]
     NotFound(String),
     #[error("duplicate asset ID: {0}")]
@@ -107,6 +109,16 @@ impl AssetRegistryError {
             Self::ImportField { field, .. } => Some(field),
             _ => None,
         }
+    }
+
+    #[cfg(any(feature = "authoring", all(test, feature = "std")))]
+    pub(crate) fn from_toml_de(error: toml::de::Error) -> Self {
+        Self::Toml(Box::new(error))
+    }
+
+    #[cfg(any(feature = "authoring", all(test, feature = "std")))]
+    pub(crate) fn from_toml_ser(error: toml::ser::Error) -> Self {
+        Self::TomlSer(Box::new(error))
     }
 }
 

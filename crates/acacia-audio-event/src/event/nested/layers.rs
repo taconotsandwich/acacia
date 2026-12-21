@@ -44,8 +44,7 @@ impl AudioEvents {
         for (slot, handle) in loaded.iter_mut().zip(&*pending) {
             if matches!(handle.state(), AssetState::Failed | AssetState::Missing) {
                 return Err(AudioError::InvalidEvent(
-                    handle
-                        .error()
+                    acacia_loader::engine::handle_error(handle)
                         .map_or_else(|| "layer event is missing".into(), |error| error.to_string()),
                 ));
             }

@@ -32,11 +32,12 @@ fn sample<T: TweenType>(
     let Ok(clip) = TweenClip::from_to(target, from, to, 1.0, TweenSettings::default()) else {
         return false;
     };
-    let Ok(handle) = clip.play(world) else {
+    let Ok(handle) = acacia_tween::engine::clip_play(&clip, world) else {
         return false;
     };
-    let valid = handle.seek(world, f64::from(t)).is_ok() && handle.is_active(world);
-    handle.kill(world).unwrap();
+    let valid = acacia_tween::engine::handle_seek(&handle, world, f64::from(t)).is_ok()
+        && acacia_tween::engine::handle_is_active(&handle, world);
+    acacia_tween::engine::handle_kill(&handle, world).unwrap();
     valid
 }
 
@@ -70,7 +71,7 @@ pub(super) fn write_interpolated_value(
             &Value::Float(b),
         ) => sample(
             world,
-            TweenTarget::field(entity, *component_type, *byte_offset),
+            acacia_tween::engine::target_field(entity, *component_type, *byte_offset),
             a as f32,
             b as f32,
             t,
@@ -84,7 +85,7 @@ pub(super) fn write_interpolated_value(
             &Value::Vec4(b),
         ) => sample(
             world,
-            TweenTarget::field(entity, *component_type, *byte_offset),
+            acacia_tween::engine::target_field(entity, *component_type, *byte_offset),
             a,
             b,
             t,

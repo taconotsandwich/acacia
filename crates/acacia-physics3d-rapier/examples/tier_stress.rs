@@ -220,19 +220,18 @@ fn build(tier: &Tier) -> App {
         app.world.insert(entity, Collider3D::sphere(0.5));
         app.world.insert(
             entity,
-            Transform3D {
-                position,
-                rotation: Quat::IDENTITY,
-                scale: Vec3::ONE,
-            },
+            Transform3D::identity()
+                .with_local_position(position)
+                .with_local_rotation(Quat::IDENTITY)
+                .with_local_scale(Vec3::ONE),
         );
         app.world.insert(
             entity,
-            WorldTransform3D {
-                position,
-                rotation: Quat::IDENTITY,
-                scale: Vec3::ONE,
-            },
+            acacia_ecs::Transform3D::identity()
+                .with_local_position(position)
+                .with_local_rotation(Quat::IDENTITY)
+                .with_local_scale(Vec3::ONE)
+                .to_world(),
         );
         insert_lane(&mut app.world, entity, index % LANES);
         insert_kind(&mut app.world, entity, (index / LANES) % tier.kinds);
@@ -249,7 +248,7 @@ fn build(tier: &Tier) -> App {
 }
 
 fn frame(app: &mut App) {
-    app.world.resource_mut::<Time>().advance_before_schedule(FRAME);
+    acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<Time>()).advance_before_schedule(FRAME);
     app.update();
 }
 

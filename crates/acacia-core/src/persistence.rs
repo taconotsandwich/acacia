@@ -428,7 +428,7 @@ impl<T: Send + 'static> SaveTask<T> {
     }
 
     /// Wrap a backend driver in a [`SaveTask`].
-    pub fn from_handle(handle: impl SaveTaskHandle<T> + 'static) -> Self {
+    pub(crate) fn from_handle(handle: impl SaveTaskHandle<T> + 'static) -> Self {
         Self {
             handle: Mutex::new(Box::new(handle)),
         }

@@ -226,8 +226,8 @@ fn begin_tile_load(
                     err,
                 );
                 let handle = Handle::<TerrainTileData>::new(acacia_core::AssetId::new());
-                handle.set_loading();
-                handle.set_failed(std::sync::Arc::new(err));
+                acacia_loader::engine::handle_set_loading(&handle);
+                acacia_loader::engine::handle_set_failed(&handle, std::sync::Arc::new(err));
                 return handle;
             }
         }
@@ -238,6 +238,6 @@ fn begin_tile_load(
     // load cycles.
     let id = acacia_core::AssetId::new();
     let handle = Handle::<TerrainTileData>::new(id);
-    handle.set_loading();
+    acacia_loader::engine::handle_set_loading(&handle);
     handle
 }

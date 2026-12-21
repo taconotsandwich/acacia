@@ -244,12 +244,12 @@ fn nested_parameter_inheritance_validates_after_pending_assets_load() {
     let mut h = Harness::new(32);
     h.clip("tone", 48_000);
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
+    acacia_loader::engine::handle_set_loading(&handle);
     h.definitions.insert("leaf".into(), handle.clone());
     let root = begin(&mut h, parent(vec![labeled(&["quiet", "loud"])]));
     h.tick();
     assert!(h.events.child(root).unwrap().is_none());
-    handle.set_loaded(leaf(vec![continuous("mode", 0.5)]));
+    acacia_loader::engine::handle_set_loaded(&handle, leaf(vec![continuous("mode", 0.5)]));
     h.tick();
     h.tick();
     assert_eq!(h.events.state(root), EventState::Stopped);

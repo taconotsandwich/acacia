@@ -3,7 +3,7 @@ use crate::device::output::acacia_audio_get_session_state;
 use crate::device::output::acacia_audio_resume_session;
 use crate::events::notices::drain_audio_engine_events;
 use acacia_audio_clock::AudioClock;
-use acacia_audio_device::AudioState;
+use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_event::AudioPlugin;
 use acacia_audio_mixer::config::AudioMixerSettings;
 
@@ -33,7 +33,7 @@ fn session_queries_and_ordered_notices_cross_the_c_abi() {
             .interrupted(acacia_audio_io::AudioSessionReason::Interruption);
         assert_eq!(acacia_audio_get_session_state(), 1);
         assert_ne!(acacia_audio_resume_session(), StatusCode::Ok);
-        scope.with_mut(|world| assert!(!world.resource::<AudioState>().paused()));
+        scope.with_mut(|world| assert!(!AudioState::of(&world.resource::<Audio>()).paused()));
         assert!(
             acacia_audio_io::session::Session::for_clock(&clock)
                 .interruption_ended(false)

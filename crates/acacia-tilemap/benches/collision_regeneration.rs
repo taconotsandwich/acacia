@@ -47,12 +47,15 @@ fn no_collision_tile() -> TileDef2D {
 
 fn loaded_tileset() -> Handle<Tileset2D> {
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(acacia_tilemap::engine::tilemap2d::new_tileset_2d(
-        Handle::<TextureAtlas>::new(AssetId::new()),
-        UVec2::splat(16),
-        vec![full_tile(), no_collision_tile()],
-    ));
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(
+        &handle,
+        acacia_tilemap::engine::tilemap2d::new_tileset_2d(
+            Handle::<TextureAtlas>::new(AssetId::new()),
+            UVec2::splat(16),
+            vec![full_tile(), no_collision_tile()],
+        ),
+    );
     handle
 }
 

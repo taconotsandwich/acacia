@@ -424,7 +424,7 @@ fn apply_tool_to_overlapping_tiles(
             // another thread reloaded the asset between our `get`
             // and `reload_with`, our edit is silently dropped — log
             // and continue rather than aborting the stroke.
-            if !candidate.handle.reload_with(working_copy) {
+            if !acacia_loader::engine::handle_reload_with(&candidate.handle, working_copy) {
                 tracing::warn!(
                     "terrain editor: tile_data reload_with failed for tile {coord:?}",
                     coord = candidate.coord,

@@ -1,8 +1,8 @@
 use acacia_app::App;
 use acacia_audio::{
-    AudioClip, AudioMixer, AudioMixerSettings, AudioPlayOptions, AudioPlugin, AudioState, MidiArticulation,
-    MidiBankOptions, MidiEnvelope, MidiInstrument, MidiMessage, MidiRegion, MidiSampleBank, MidiSampleLoop,
-    MidiSampleOptions, MidiSamplerOptions,
+    Audio, AudioClip, AudioMixer, AudioMixerSettings, AudioPlayOptions, AudioPlugin, MidiArticulation, MidiBankOptions,
+    MidiEnvelope, MidiInstrument, MidiMessage, MidiRegion, MidiSampleBank, MidiSampleLoop, MidiSampleOptions,
+    MidiSamplerOptions, engine::AudioState,
 };
 use acacia_loader::AssetLoaderPlugin;
 use std::time::{Duration, Instant};
@@ -86,13 +86,11 @@ pub fn run(timed: bool) -> Measurement {
     let mut app = App::new();
     app.add_resource(config);
     app.add_plugin(AssetLoaderPlugin).add_plugin(AudioPlugin);
-    let format = app
-        .world
-        .resource::<AudioState>()
+    let format = AudioState::of(&app.world.resource::<Audio>())
         .output_format()
         .cloned()
         .expect("a working default audio output is required");
-    let clock = app.world.resource::<AudioState>().clock_handle();
+    let clock = AudioState::of(&app.world.resource::<Audio>()).clock_handle();
     assert_eq!(clock.sample_rate(), rate, "the configured mixer clock stays fixed");
     let warm = clock.current_samples() + u64::from(rate) / 4;
     pump_until(&mut app, "the warmup sample position", || {
@@ -102,11 +100,9 @@ pub fn run(timed: bool) -> Measurement {
     let bank = bank(rate);
     let options = MidiSamplerOptions::default();
     let notes = options.max_voices;
-    let before = app.world.resource::<AudioState>().diagnostics();
+    let before = AudioState::of(&app.world.resource::<Audio>()).diagnostics();
     let start = clock.current_samples() + u64::from(rate) / 5;
-    let voice = app
-        .world
-        .resource_mut::<AudioState>()
+    let voice = AudioState::of_mut(app.world.resource_mut::<Audio>())
         .play_midi(
             &bank,
             None,
@@ -119,7 +115,8 @@ pub fn run(timed: bool) -> Measurement {
         )
         .unwrap();
     let monitor = {
-        let state = app.world.resource::<AudioState>();
+        let state_audio = app.world.resource::<Audio>();
+        let state = AudioState::of(&state_audio);
         for note in 0..notes as u8 {
             state
                 .send_midi(voice, MidiMessage::new(&[0x90, 36 + note, 100]).unwrap(), start)
@@ -141,13 +138,13 @@ pub fn run(timed: bool) -> Measurement {
         None
     };
     let status = monitor.read();
-    let after = app.world.resource::<AudioState>().diagnostics();
+    let after = AudioState::of(&app.world.resource::<Audio>()).diagnostics();
     let meter = app
         .world
         .resource::<AudioMixer>()
         .bus_meter(acacia_audio::BusId(0))
         .unwrap();
-    app.world.resource::<AudioState>().key_off(voice).unwrap();
+    AudioState::of(&app.world.resource::<Audio>()).key_off(voice).unwrap();
     let release = clock.current_samples() + u64::from(rate) / 4;
     pump_until(&mut app, "the release sample position", || {
         clock.current_samples() >= release

@@ -360,7 +360,7 @@ pub fn camera_3d_exposure_mode(world: &World, camera: &Camera3D) -> ExposureMode
 /// once. A camera whose views have measured nothing yet keeps what it adapted
 /// to, and one that is not Automatic forgets it.
 pub fn adapt_automatic_exposure(world: &mut World, mut metered: impl FnMut(Entity, &ExposureSettings) -> Option<f32>) {
-    acacia_zone::Zones::prepare(world);
+    acacia_zone::engine::Zones::prepare(world);
     let dt = world.get_resource::<Time>().map(|time| time.delta_secs());
     let project = project_exposure_mode(world);
     let mut cameras = Vec::new();

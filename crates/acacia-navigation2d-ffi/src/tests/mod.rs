@@ -265,7 +265,7 @@ fn destination_and_move_update_a_2d_agent() {
         scope.with_mut(|world| {
             let entity = acacia_core::Entity::from(entity);
             assert_eq!(
-                world.get_component::<Transform2D>(entity).unwrap().position,
+                world.get_component::<Transform2D>(entity).unwrap().local_position(),
                 glam::Vec2::new(1.0, -2.0)
             );
         });

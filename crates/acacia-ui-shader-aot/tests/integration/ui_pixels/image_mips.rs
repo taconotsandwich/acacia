@@ -48,13 +48,13 @@ fn resolve(context: &mut UIImageResolveContext<'_>) -> Option<ResolvedUIImage> {
         }
     };
     let base = level(0);
-    assert!(context.upload_texture(&acacia_image::Texture {
-        width: base.width,
-        height: base.height,
-        format: acacia_image::ImageFormat::Rgba8,
-        data: base.data,
-        mips: (1..LEVELS.len()).map(level).collect(),
-    }));
+    assert!(context.upload_texture(&acacia_image::engine::texture_new(
+        base.width,
+        base.height,
+        acacia_image::ImageFormat::Rgba8,
+        base.data,
+        (1..LEVELS.len()).map(level).collect()
+    )));
     Some(ResolvedUIImage {
         uv_min: [0.0; 2],
         uv_max: [1.0; 2],

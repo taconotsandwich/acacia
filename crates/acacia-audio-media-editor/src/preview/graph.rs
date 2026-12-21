@@ -15,9 +15,9 @@ use std::time::{Duration, Instant};
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioClip, AudioClipLoadType, AudioMixerSettings, AudioOutputMode, AudioPlayOptions, AudioPlaybackState,
-    AudioSourceGraph, AudioSourceGraphDefinition, AudioState, AudioVoiceId, Fade, GraphError, GraphReplacementState,
-    SourceGraphOptions, switch_audio_output_mode,
+    Audio, AudioClip, AudioClipLoadType, AudioMixerSettings, AudioOutputMode, AudioPlayOptions, AudioPlaybackState,
+    AudioSourceGraph, AudioSourceGraphDefinition, AudioVoiceId, Fade, GraphError, GraphReplacementState,
+    SourceGraphOptions, engine::AudioState, switch_audio_output_mode,
 };
 use acacia_audio_source_graph::authoring::AudioGraphCompiler;
 use acacia_core::DiagnosticSeverity;
@@ -140,9 +140,7 @@ pub(crate) struct AuditionEngine {
 impl AuditionEngine {
     pub(crate) fn start(output: PreviewOutput) -> Result<Self, String> {
         let mut app = output.engine(AudioMixerSettings::default());
-        let bank = app
-            .world
-            .resource::<AudioState>()
+        let bank = AudioState::of(&app.world.resource::<Audio>())
             .banks()
             .create(BANK)
             .map_err(|error| error.to_string())?;
@@ -173,9 +171,9 @@ impl AuditionEngine {
         }
         let graph = self.prepare(&program)?;
         let playing = self.voice.filter(|voice| {
-            self.app.world.resource::<AudioState>().voice_state(*voice) != AudioPlaybackState::Inactive
+            AudioState::of(&self.app.world.resource::<Audio>()).voice_state(*voice) != AudioPlaybackState::Inactive
         });
-        let state = self.app.world.resource_mut::<AudioState>();
+        let state = AudioState::of_mut(self.app.world.resource_mut::<Audio>());
         match playing {
             Some(voice) => {
                 state
@@ -207,7 +205,8 @@ impl AuditionEngine {
                 self.clips.insert(key.clone(), clip);
             }
         }
-        let state = self.app.world.resource::<AudioState>();
+        let audio = self.app.world.resource::<Audio>();
+        let state = AudioState::of(&audio);
         let clips = &self.clips;
         program
             .definition
@@ -225,15 +224,23 @@ impl AuditionEngine {
     }
 
     fn load_clip(&self, key: &str, file: &Path) -> Result<Arc<AudioClip>, String> {
-        let state = self.app.world.resource::<AudioState>();
-        load_clip_into_bank(&state, self.bank, key, file, AudioClipLoadType::Streaming, SCAN_FRAMES)
-            .map_err(|error| format!("{}: {error}", file.display()))
+        let audio = self.app.world.resource::<Audio>();
+        load_clip_into_bank(
+            AudioState::of(&audio),
+            self.bank,
+            key,
+            file,
+            AudioClipLoadType::Streaming,
+            SCAN_FRAMES,
+        )
+        .map_err(|error| format!("{}: {error}", file.display()))
     }
 
     /// Run the engine's frame, at the pace of a device when it has none.
     pub(crate) fn pump(&mut self) {
         if self.manual {
-            let state = self.app.world.resource::<AudioState>();
+            let audio = self.app.world.resource::<Audio>();
+            let state = AudioState::of(&audio);
             let rate = f64::from(state.clock_handle().sample_rate());
             let frames = (self.rendered_at.elapsed().as_secs_f64() * rate) as usize;
             self.rendered_at = Instant::now();
@@ -247,7 +254,8 @@ impl AuditionEngine {
         let Some(voice) = self.voice else {
             return;
         };
-        let state = self.app.world.resource::<AudioState>();
+        let audio = self.app.world.resource::<Audio>();
+        let state = AudioState::of(&audio);
         if state.voice_state(voice) == AudioPlaybackState::Inactive {
             self.voice = None;
             self.replacing = false;
@@ -265,7 +273,7 @@ impl AuditionEngine {
                 Err(_) => self.replacing = false,
             }
         }
-        drop(state);
+        drop(audio);
         if self.replacing {
             return;
         }
@@ -288,7 +296,9 @@ impl AuditionEngine {
 
     #[cfg(test)]
     pub(crate) fn render(&mut self, frames: usize) -> Vec<f32> {
-        let rendered = self.app.world.resource::<AudioState>().render(frames).unwrap();
+        let rendered = AudioState::of(&self.app.world.resource::<Audio>())
+            .render(frames)
+            .unwrap();
         self.look_after_voice();
         rendered
     }

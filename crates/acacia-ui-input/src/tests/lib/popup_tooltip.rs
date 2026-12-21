@@ -140,8 +140,7 @@ fn a_held_press_raises_no_tooltip_on_what_it_crosses() {
 fn a_hidden_tooltip_never_opens() {
     let (mut world, canvas) = world();
     rest(&mut world, [250.0, 30.0]);
-    world
-        .resource_mut::<acacia_app::Time>()
+    acacia_app::engine::TimeState::of_mut(world.resource_mut::<acacia_app::Time>())
         .advance_seconds_before_schedule(1.0);
     rest(&mut world, [250.0, 30.0]);
     assert!(!open(&world, canvas, "#quiet-tip"));
@@ -233,8 +232,7 @@ fn a_title_hint_opens_only_after_the_default_delay_and_closes_on_leave() {
         .and_then(|state| state.tooltip_node(&world, owner))
         .expect("a title owns a hint");
     let wait = |world: &mut World, seconds: f32| {
-        world
-            .resource_mut::<acacia_app::Time>()
+        acacia_app::engine::TimeState::of_mut(world.resource_mut::<acacia_app::Time>())
             .advance_seconds_before_schedule(seconds);
     };
 

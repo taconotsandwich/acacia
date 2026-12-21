@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_device::AudioState;
+use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings};
 #[cfg(feature = "dimension-2d")]
 use acacia_audio_spatial::AudioListener2D;
@@ -140,7 +140,7 @@ fn scene_queries_resolve_duplicate_indices_and_remove_only_owned_listeners() {
     app.world.register_component::<WorldTransform2D>("WorldTransform2D");
     let (state, rx) = state(64);
     state.set_listener(6, Some(candidate(99, 99.0).listener)).unwrap();
-    app.add_resource(state);
+    app.add_resource(state.into_audio());
     install(&mut app);
     let a = app.world.spawn();
     let b = app.world.spawn();
@@ -156,10 +156,9 @@ fn scene_queries_resolve_duplicate_indices_and_remove_only_owned_listeners() {
         );
         app.world.add_component(
             entity,
-            WorldTransform3D {
-                position: glam::Vec3::X * x,
-                ..Default::default()
-            },
+            acacia_ecs::Transform3D::identity()
+                .with_local_position(glam::Vec3::X * x)
+                .to_world(),
         );
     }
     let c = app.world.spawn();
@@ -172,15 +171,13 @@ fn scene_queries_resolve_duplicate_indices_and_remove_only_owned_listeners() {
     );
     app.world.add_component(
         c,
-        WorldTransform2D {
-            position: glam::Vec2::X * 3.0,
-            ..Default::default()
-        },
+        acacia_ecs::Transform2D::identity()
+            .with_local_position(glam::Vec2::X * 3.0)
+            .to_world(),
     );
     app.run_once();
     assert_eq!(
-        app.world
-            .resource::<AudioState>()
+        AudioState::of(&app.world.resource::<Audio>())
             .listener(7)
             .unwrap()
             .unwrap()
@@ -193,8 +190,7 @@ fn scene_queries_resolve_duplicate_indices_and_remove_only_owned_listeners() {
     app.world.propagate_active_hierarchy();
     app.run_once();
     assert_eq!(
-        app.world
-            .resource::<AudioState>()
+        AudioState::of(&app.world.resource::<Audio>())
             .listener(7)
             .unwrap()
             .unwrap()
@@ -205,16 +201,30 @@ fn scene_queries_resolve_duplicate_indices_and_remove_only_owned_listeners() {
     );
     app.world.despawn(b);
     app.run_once();
-    let listener = app.world.resource::<AudioState>().listener(7).unwrap().unwrap();
+    let listener = AudioState::of(&app.world.resource::<Audio>())
+        .listener(7)
+        .unwrap()
+        .unwrap();
     assert_eq!(listener.state.position.x, 3.0);
     assert_eq!(listener.state.forward, glam::Vec3::NEG_Z);
     app.world.get_component_mut::<AudioListener2D>(c).unwrap().index = 3;
     app.run_once();
-    assert!(app.world.resource::<AudioState>().listener(7).unwrap().is_none());
-    assert!(app.world.resource::<AudioState>().listener(3).unwrap().is_some());
+    assert!(
+        AudioState::of(&app.world.resource::<Audio>())
+            .listener(7)
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        AudioState::of(&app.world.resource::<Audio>())
+            .listener(3)
+            .unwrap()
+            .is_some()
+    );
     app.world.despawn(c);
     app.run_once();
-    let audio = app.world.resource::<AudioState>();
+    let audio_audio = app.world.resource::<Audio>();
+    let audio = AudioState::of(&audio_audio);
     assert!(audio.listener(3).unwrap().is_none());
     assert_eq!(audio.listener(6).unwrap().unwrap().state.position.x, 99.0);
     assert!(audio.listener(0).unwrap().is_some());

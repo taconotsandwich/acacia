@@ -1,4 +1,4 @@
-use super::InputResource;
+use super::InputState;
 use crate::{InputProvider, InputUser, InputUserError};
 use std::time::Duration;
 
@@ -10,7 +10,7 @@ pub enum InputRumbleError {
     InvalidIntensity,
 }
 
-impl InputResource {
+impl InputState {
     pub fn rumble(&mut self, user: InputUser, low: f32, high: f32, duration: Duration) -> Result<(), InputRumbleError> {
         self.user(user)?;
         if !(0.0..=1.0).contains(&low) || !(0.0..=1.0).contains(&high) {

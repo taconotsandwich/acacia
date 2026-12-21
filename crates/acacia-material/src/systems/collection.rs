@@ -266,9 +266,9 @@ pub(super) fn collect_mesh_entity(
         return;
     };
     let model_matrix = Mat4::from_scale_rotation_translation(
-        input.transform.scale,
-        input.transform.rotation,
-        input.transform.position,
+        input.transform.scale(),
+        input.transform.rotation(),
+        input.transform.position(),
     );
     let moving = table.is_moving(slot);
     let vertex_buffer_override = res.vertex_overrides.and_then(|o| o.get(input.entity));
@@ -374,9 +374,9 @@ pub(super) fn collect_skinned_entity(
     };
     live_skinned_entities.insert(input.entity);
     let model_matrix = Mat4::from_scale_rotation_translation(
-        input.transform.scale,
-        input.transform.rotation,
-        input.transform.position,
+        input.transform.scale(),
+        input.transform.rotation(),
+        input.transform.position(),
     );
     let previous_vertex_buffer = skinned_gpu_store.previous_vertices(input.entity);
     let moving = skinned_moving(table.is_moving(slot), previous_vertex_buffer.is_some());
@@ -457,7 +457,7 @@ pub(super) fn collect_billboard_entity(
         previous_vertex_buffer: None,
         moving,
         model_matrix,
-        bounds_center: transform.position,
+        bounds_center: transform.position(),
         bounds_radius: radius,
         slot,
         crossfade: false,

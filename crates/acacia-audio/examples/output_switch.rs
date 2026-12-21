@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioClip, AudioClock, AudioDeviceKind, AudioDevices, AudioPlayOptions, AudioPlugin, AudioState,
+    Audio, AudioClip, AudioClock, AudioDeviceKind, AudioDevices, AudioPlayOptions, AudioPlugin, engine::AudioState,
     switch_audio_output_device,
 };
 use acacia_loader::AssetLoaderPlugin;
@@ -65,7 +65,8 @@ fn main() {
 }
 
 fn report(app: &App, when: &str) {
-    let state = app.world.resource::<AudioState>();
+    let state_audio = app.world.resource::<Audio>();
+    let state = AudioState::of(&state_audio);
     match state.output_format() {
         Some(format) => println!(
             "{when}: {} ({}) at {} Hz x {} channels",
@@ -89,7 +90,7 @@ fn play_tone(app: &mut App, sample_rate: u32) {
         looping: true,
         ..AudioPlayOptions::default()
     };
-    match app.world.resource_mut::<AudioState>().play(&clip, &options) {
+    match AudioState::of_mut(app.world.resource_mut::<Audio>()).play(&clip, &options) {
         Ok(voice) => println!("tone playing as {voice}"),
         Err(error) => println!("tone refused: {error}"),
     }

@@ -14,7 +14,7 @@ use acacia_scripting_core::{FfiBool, FfiEntity, StatusCode};
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_create_with_dimension(dimension: u8) -> FfiEntity {
     acacia_ffi_abi::guard(|| {
-        let Some(dimension) = acacia_node::NodeDimension::from_u8(dimension) else {
+        let Some(dimension) = acacia_node::engine::node_dimension_from_u8(dimension) else {
             set_last_error(&format!("invalid node dimension code: {dimension}"));
             return FfiEntity(0);
         };
@@ -51,7 +51,7 @@ pub extern "C" fn acacia_node_get_dimension(entity: FfiEntity, out_dimension: Ou
 
             match acacia_node::node_dimension(world, entity) {
                 Some(dimension) => {
-                    out_dimension.write(dimension.as_u8());
+                    out_dimension.write(acacia_node::engine::node_dimension_as_u8(dimension));
                     StatusCode::Ok
                 }
                 None => {

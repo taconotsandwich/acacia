@@ -87,8 +87,8 @@ fn controller_restore_invalidates_a_settled_pose_even_with_unchanged_parameters(
     graph.state_size = 0;
     graph.clip_references.clear();
     let handle = acacia_loader::Handle::new(AssetId::new());
-    handle.set_loading();
-    assert!(handle.set_loaded(graph));
+    acacia_loader::engine::handle_set_loading(&handle);
+    assert!(acacia_loader::engine::handle_set_loaded(&handle, graph));
     let graph = handle.get().unwrap();
     let mut animator = Animator3D::from_graph_handle(handle);
     let saved = animator.capture_state().unwrap();

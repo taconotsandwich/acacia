@@ -7,7 +7,7 @@ use crate::AssetRegistryError;
 
 pub fn read_type_header(path: &Path) -> Result<String, AssetRegistryError> {
     let contents = fs::read_to_string(path)?;
-    let document = DeTable::parse(&contents)?;
+    let document = DeTable::parse(&contents).map_err(AssetRegistryError::from_toml_de)?;
     type_header(document.get_ref()).map(str::to_owned)
 }
 

@@ -1,4 +1,4 @@
-use acacia_input::InputResource;
+use acacia_input::engine::InputState;
 use acacia_input_core::window_feed::{
     FeedComposition, FeedDoubleClick, FeedKeyModifiers, FeedKeyPress, FeedPointer, FeedPointerButton, FeedPointerKind,
     FeedPointerSample, FeedPointerTransition, FeedTextEvent, FeedWheel, FeedWheelPhase, FeedWheelUnit, WindowFeedFrame,
@@ -263,7 +263,7 @@ fn the_context_menu_key_or_shift_f10_alone_asks_for_a_context_menu() {
 
 #[test]
 fn frame_builder_populates_multi_tap_click_count_within_delay_and_slop() {
-    let mut input = InputResource::new();
+    let mut input = InputState::new();
 
     input.poll_tick(0.05).unwrap();
     let frames = build_frames_with_input(&mut input, Some(&click_feed([20.0, 20.0], true)));
@@ -291,7 +291,7 @@ fn a_cancelled_press_reports_cancel_not_up_and_breaks_the_click_streak() {
         feed.windows[0].pointers[0].transitions[0].canceled = true;
         feed
     };
-    let mut input = InputResource::new();
+    let mut input = InputState::new();
     input.poll_tick(0.05).unwrap();
     build_frames_with_input(&mut input, Some(&click_feed([20.0, 20.0], true)));
     input.poll_tick(0.05).unwrap();
@@ -319,7 +319,7 @@ fn a_cancelled_press_reports_cancel_not_up_and_breaks_the_click_streak() {
 
 #[test]
 fn a_wheel_report_keeps_its_unit_and_its_own_count() {
-    let mut input = InputResource::new();
+    let mut input = InputState::new();
     let mut feed = WindowFramesFeed::default();
     let mut frame = FeedBuilder::default().finish();
     frame.scale_factor = 2.0;
@@ -361,7 +361,7 @@ fn a_wheel_report_keeps_its_unit_and_its_own_count() {
 
 #[test]
 fn the_window_feed_carries_the_platform_click_limits() {
-    let mut input = InputResource::new();
+    let mut input = InputState::new();
     let slow = |pos, pressed| WindowFramesFeed {
         double_click: FeedDoubleClick {
             interval_secs: 0.9,
@@ -406,7 +406,7 @@ fn pointer_edges_use_logical_positions_and_displacements() {
     });
     let mut feed = WindowFramesFeed::default();
     feed.windows.push(frame);
-    let mut input = InputResource::new();
+    let mut input = InputState::new();
     let frames = build_frames_with_input(&mut input, Some(&feed));
     let window = &frames[0];
     assert_eq!(window.start.all[0].position, [2.0, 4.0]);

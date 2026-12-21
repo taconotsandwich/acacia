@@ -1,21 +1,22 @@
 use super::*;
 use crate::replication::{NetworkClock, network_time};
-use acacia_script_time::time::TimeResource;
+use acacia_app::Time;
+use acacia_app::engine::TimeState;
 
 #[test]
 fn runtime_samples_authority_after_readiness_and_drops_disconnected_clock() {
     let mut server = empty_metadata_app(SessionRole::Server);
     let mut client = empty_metadata_app(SessionRole::Client);
-    server.world.insert_resource(TimeResource {
-        fixed_tick_count: 300,
-        fixed_elapsed: 5.0,
-        ..Default::default()
-    });
-    client.world.insert_resource(TimeResource {
-        fixed_tick_count: 2,
-        fixed_elapsed: 0.03,
-        ..Default::default()
-    });
+    let mut server_time = Time::new();
+    let state = TimeState::of_mut(&mut server_time);
+    state.set_fixed_tick_count(300);
+    state.set_fixed_elapsed_secs(5.0);
+    server.world.insert_resource(server_time);
+    let mut client_time = Time::new();
+    let state = TimeState::of_mut(&mut client_time);
+    state.set_fixed_tick_count(2);
+    state.set_fixed_elapsed_secs(0.03);
+    client.world.insert_resource(client_time);
     assert!(network_time(&client.world, ConnectionId(7)).is_none());
     for _ in 0..4 {
         ecs_ir_apply(&mut server.world);

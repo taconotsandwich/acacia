@@ -103,7 +103,7 @@ pub(crate) fn particle_simulate_2d<C: ParticleSystemComponent<Vec = Vec2, Events
             &mut *emitter,
             SimulationInputs {
                 owner: entity,
-                transform: transform.map(|t| (t.position, t.rotation)),
+                transform: transform.map(|t| (t.position(), t.rotation())),
                 active: activity.is_active(),
                 dt,
                 collision: collision_provider,

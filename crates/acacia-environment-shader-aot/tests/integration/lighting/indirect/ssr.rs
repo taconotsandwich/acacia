@@ -58,10 +58,7 @@ fn check_miss(gpu: &GpuDevice) {
                 .with_intensity(800.0)
                 .with_range(10.0)
                 .with_casts_shadows(false),
-            WorldTransform3D {
-                position: Vec3::new(2.0, 0.0, 2.0),
-                ..Default::default()
-            },
+            acacia_ecs::engine::world_transform_3d(Vec3::new(2.0, 0.0, 2.0), glam::Quat::IDENTITY, glam::Vec3::ONE),
         );
         let direct = measured(&mut scene);
         assert!(

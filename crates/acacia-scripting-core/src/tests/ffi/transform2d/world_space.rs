@@ -137,11 +137,7 @@ mod world_space_read_your_writes_tests2d {
     }
 
     fn local_at(x: f32, y: f32) -> Transform2D {
-        Transform2D {
-            position: Vec2::new(x, y),
-            rotation: 0.0,
-            scale: Vec2::ONE,
-        }
+        Transform2D::identity().with_local_position(Vec2::new(x, y))
     }
 
     // ---- Layer 1: per-entity own same-frame world reads ----
@@ -266,7 +262,7 @@ mod world_space_read_your_writes_tests2d {
         world.propagate_transforms_2d();
         // Sanity: start-of-phase child world = 0 + 2 + 3 = 5.
         assert_vec2_eq(
-            world.get_component::<WorldTransform2D>(child).unwrap().position,
+            world.get_component::<WorldTransform2D>(child).unwrap().position(),
             Vec2::new(5.0, 0.0),
             "start-of-phase child world",
         );
@@ -318,39 +314,32 @@ mod world_space_read_your_writes_tests2d {
         let root = world.spawn();
         world.add_component(
             root,
-            Transform2D {
-                position: Vec2::new(1.0, -2.0),
-                rotation: 0.3,
-                scale: Vec2::new(1.5, 1.5),
-            },
+            Transform2D::identity()
+                .with_local_position(Vec2::new(1.0, -2.0))
+                .with_local_rotation(0.3)
+                .with_local_scale(Vec2::new(1.5, 1.5)),
         );
         world.add_component(root, WorldTransform2D::identity());
         let a = spawn_under(
             &mut world,
             root,
-            Transform2D {
-                position: Vec2::new(2.0, 0.0),
-                rotation: 0.7,
-                scale: Vec2::new(2.0, 1.0),
-            },
+            Transform2D::identity()
+                .with_local_position(Vec2::new(2.0, 0.0))
+                .with_local_rotation(0.7)
+                .with_local_scale(Vec2::new(2.0, 1.0)),
         );
         let b = spawn_under(
             &mut world,
             a,
-            Transform2D {
-                position: Vec2::new(0.0, 3.0),
-                rotation: 0.4,
-                scale: Vec2::new(1.0, 2.0),
-            },
+            Transform2D::identity()
+                .with_local_position(Vec2::new(0.0, 3.0))
+                .with_local_rotation(0.4)
+                .with_local_scale(Vec2::new(1.0, 2.0)),
         );
         let c = spawn_under(
             &mut world,
             root,
-            Transform2D {
-                position: Vec2::new(-1.0, 1.0),
-                rotation: 0.0,
-                scale: Vec2::ONE,
-            },
+            Transform2D::identity().with_local_position(Vec2::new(-1.0, 1.0)),
         );
         world.propagate_transforms_2d();
         // NB: we deliberately do NOT clear change bits here. The flush path
@@ -394,9 +383,9 @@ mod world_space_read_your_writes_tests2d {
         for (i, &(entity, _)) in nodes.iter().enumerate() {
             let g = *world.get_component::<WorldTransform2D>(entity).unwrap();
             let (rp, rr, rs) = reads[i];
-            assert_vec2_eq(rp, g.position, "flush-equivalence position");
-            assert_f32_eq(rr, g.rotation, "flush-equivalence rotation");
-            assert_vec2_eq(rs, g.scale, "flush-equivalence scale");
+            assert_vec2_eq(rp, g.position(), "flush-equivalence position");
+            assert_f32_eq(rr, g.rotation(), "flush-equivalence rotation");
+            assert_vec2_eq(rs, g.scale(), "flush-equivalence scale");
         }
     }
 
@@ -450,7 +439,7 @@ mod world_space_read_your_writes_tests2d {
         world.propagate_transforms_2d();
         // Sanity: child world = 105 under the parent.
         assert_vec2_eq(
-            world.get_component::<WorldTransform2D>(child).unwrap().position,
+            world.get_component::<WorldTransform2D>(child).unwrap().position(),
             Vec2::new(105.0, 0.0),
             "start-of-phase child world under parent",
         );
@@ -610,7 +599,7 @@ mod world_space_read_your_writes_tests2d {
             // Deferred is OFF.
             assert_vec2_eq(
                 get_global_position(FfiEntity::from(child)),
-                live.position,
+                live.position(),
                 "non-deferred world read must return the live global",
             );
         })

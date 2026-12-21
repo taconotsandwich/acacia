@@ -178,7 +178,8 @@ dimension = "general"
     app.run_once();
     let entity = app.world.lookup_by_id(node).unwrap();
     let seams = ScriptSeams::default();
-    let cx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&app.world), &seams);
+    let cx =
+        acacia_script_host::engine::new_script_ctx(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&app.world), &seams);
     let observed = cx.get::<SceneAssetProbe>().unwrap().observations.clone();
     drop(cx);
     app.shutdown().unwrap();

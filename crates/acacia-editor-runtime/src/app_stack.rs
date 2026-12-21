@@ -47,7 +47,7 @@ pub(super) fn install_scripting(app: &mut App) {
     }
     app.add_plugin(ConsolePlugin);
     // The scripting FFI reads the linked packages' state, such as the raw
-    // device state of an `InputResource`, so each installs for scripts.
+    // device state of `Input`, so each installs for scripts.
     super::session_extension::install(app, true);
     acacia_runtime::install_pending_script_attach_pass(app);
 }

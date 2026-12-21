@@ -7,7 +7,8 @@ use std::f32::consts::TAU;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioClip, AudioMixer, AudioPlayOptions, AudioPlugin, AudioSnapshot, AudioSpeakerLayout, AudioState, Fade,
+    Audio, AudioClip, AudioMixer, AudioPlayOptions, AudioPlugin, AudioSnapshot, AudioSpeakerLayout, Fade,
+    engine::AudioState,
 };
 use acacia_loader::AssetLoaderPlugin;
 
@@ -211,11 +212,11 @@ fn measure(app: &mut App, bus: &str, layers: &[Layer]) -> Result<f32, MixerDocum
         looping: true,
         ..Default::default()
     };
-    app.world.resource_mut::<AudioState>().play(&tone(), &options)?;
+    AudioState::of_mut(app.world.resource_mut::<Audio>()).play(&tone(), &options)?;
     let mut block = Vec::new();
     for _ in 0..BLOCKS {
         app.world.resource_mut::<AudioMixer>().update_snapshots()?;
-        block = app.world.resource::<AudioState>().render(BLOCK)?;
+        block = AudioState::of(&app.world.resource::<Audio>()).render(BLOCK)?;
     }
     let energy: f32 = block.iter().map(|sample| sample * sample).sum();
     Ok((energy / BLOCK as f32).sqrt())

@@ -294,7 +294,7 @@ pub fn clone_profile(source: &ZoneProfile) -> ZoneProfile {
 
 /// Explicitly clones a published runtime `ZoneProfile` asset from `world` if loaded.
 pub fn clone_runtime_profile(world: &World, asset_id: acacia_core::AssetId) -> Option<ZoneProfile> {
-    let handle = ZoneProfile::load(world, asset_id);
+    let handle = acacia_zone::engine::load_zone_profile(world, asset_id);
     handle.get().as_deref().map(clone_profile)
 }
 

@@ -211,7 +211,7 @@ fn delayed_instrument_data_holds_the_whole_destination_group() {
 fn loading_instrument_assets_preserves_the_source_and_selected_deadline() {
     let mut h = Harness::new(16);
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
+    acacia_loader::engine::handle_set_loading(&handle);
     h.clips.insert("sting".into(), handle.clone());
     let id = begin(&mut h, authored(false));
     h.events.trigger_transition(id, "to-chorus", None).unwrap();
@@ -223,7 +223,10 @@ fn loading_instrument_assets_preserves_the_source_and_selected_deadline() {
     let status = h.events.transition_status(id).unwrap().unwrap();
     assert_eq!(status.phase, TransitionPhase::Preparing);
     assert_eq!(status.start_sample, Some(24_000));
-    handle.set_loaded(AudioClip::buffered(vec![0.5; 192].into(), 48_000, 1, 192, 0.004));
+    acacia_loader::engine::handle_set_loaded(
+        &handle,
+        AudioClip::buffered(vec![0.5; 192].into(), 48_000, 1, 192, 0.004),
+    );
     h.tick();
     h.render(128);
     h.tick();

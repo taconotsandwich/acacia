@@ -6,7 +6,7 @@ use crate::plugin::AudioPlugin;
 use acacia_audio_analysis::{EnvelopeMode, EnvelopeOptions};
 use acacia_audio_core::RenderLimits;
 use acacia_audio_core::{AudioClip, AudioMemory, AudioSpeakerLayout, ConcurrencyOptions};
-use acacia_audio_device::{AudioMixer, AudioState};
+use acacia_audio_device::{Audio, AudioMixer, AudioState};
 use acacia_audio_mixer::mixer::graph::BusGraph;
 use acacia_audio_mixer::{
     config::AudioBusConfig, config::AudioMasterConfig, config::ConcurrencyGroupConfig, config::HapticBusRow,
@@ -114,9 +114,7 @@ impl Mix {
             ..Default::default()
         };
         let mut mix = mix;
-        mix.app
-            .world
-            .resource_mut::<AudioState>()
+        AudioState::of_mut(mix.app.world.resource_mut::<Audio>())
             .play(&clip, &options)
             .unwrap();
         mix
@@ -126,7 +124,9 @@ impl Mix {
     fn level_db(&mut self) -> f32 {
         let mut block = Vec::new();
         for _ in 0..8 {
-            block = self.app.world.resource::<AudioState>().render(BLOCK).unwrap();
+            block = AudioState::of(&self.app.world.resource::<Audio>())
+                .render(BLOCK)
+                .unwrap();
         }
         let energy: f32 = block.iter().map(|sample| sample * sample).sum();
         10.0 * (energy / block.len() as f32).log10()
@@ -339,11 +339,11 @@ impl Mix {
             },
             ..Default::default()
         };
-        self.app.world.resource_mut::<AudioState>().play(&clip, &options)
+        AudioState::of_mut(self.app.world.resource_mut::<Audio>()).play(&clip, &options)
     }
 
     fn group(&self, name: &str) -> Option<ConcurrencySettings> {
-        self.app.world.resource::<AudioState>().get_concurrency(name)
+        AudioState::of(&self.app.world.resource::<Audio>()).get_concurrency(name)
     }
 }
 
@@ -362,9 +362,7 @@ fn a_declared_group_holds_its_voices_once_the_plugin_builds() {
 #[test]
 fn a_changed_file_changes_and_removes_its_groups_and_leaves_a_scripts() {
     let mut mix = Mix::of(grouped(vec![group("Steps", 1), group("Voices", 2)]));
-    mix.app
-        .world
-        .resource_mut::<AudioState>()
+    AudioState::of_mut(mix.app.world.resource_mut::<Audio>())
         .configure_concurrency("Script", ConcurrencySettings::default())
         .unwrap();
     mix.apply(grouped(vec![group("Steps", 3), group("Wind", 4)]));
@@ -431,24 +429,28 @@ fn with_rows(
 
 impl Mix {
     fn outputs(&self) -> Vec<String> {
-        let state = self.app.world.resource::<AudioState>();
+        let state_audio = self.app.world.resource::<Audio>();
+        let state = AudioState::of(&state_audio);
         let mut names: Vec<String> = state.secondary_output_names().map(str::to_owned).collect();
         names.sort();
         names
     }
 
     fn output_db(&self, name: &str) -> Option<f32> {
-        let state = self.app.world.resource::<AudioState>();
+        let state_audio = self.app.world.resource::<Audio>();
+        let state = AudioState::of(&state_audio);
         state.secondary_output_config(name).map(|row| row.volume_db)
     }
 
     fn objects(&self) -> Option<u32> {
-        let state = self.app.world.resource::<AudioState>();
+        let state_audio = self.app.world.resource::<Audio>();
+        let state = AudioState::of(&state_audio);
         state.audio_object_config().map(|row| row.max_objects)
     }
 
     fn haptic_device(&self) -> Option<u32> {
-        let state = self.app.world.resource::<AudioState>();
+        let state_audio = self.app.world.resource::<Audio>();
+        let state = AudioState::of(&state_audio);
         state.haptic_bus("Music").map(|row| row.0)
     }
 }
@@ -459,10 +461,7 @@ fn a_game_that_starts_opens_the_rows_its_mixer_declares() {
     let mix = Mix::of(with_rows(vec![row.clone()], vec![objects(4)], vec![haptic(3)]));
     assert_eq!(mix.outputs(), ["Monitor"]);
     assert_eq!(
-        mix.app
-            .world
-            .resource::<AudioState>()
-            .secondary_output_config("Monitor"),
+        AudioState::of(&mix.app.world.resource::<Audio>()).secondary_output_config("Monitor"),
         Some(&row.output_config().unwrap())
     );
     assert_eq!(mix.objects(), Some(4));
@@ -478,7 +477,8 @@ fn a_changed_file_moves_the_rows_and_leaves_a_scripts() {
     ));
     {
         let resources = mix.app.world.resources();
-        let mut state = resources.borrow_mut::<AudioState>().unwrap();
+        let mut state_audio = resources.borrow_mut::<Audio>().unwrap();
+        let state = AudioState::of_mut(&mut state_audio);
         let mut mixer = resources.borrow_mut::<AudioMixer>().unwrap();
         let script = output("Script", "Music", 0.0).output_config().unwrap();
         state.open_secondary_output(&mut mixer, &script).unwrap();

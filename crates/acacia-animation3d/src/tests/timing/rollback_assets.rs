@@ -19,7 +19,7 @@ fn segment_clip(app: &mut App, entity: Entity) -> SegmentedClip {
         .get_handle::<AnimationClip>(id)
         .unwrap();
     let baked = handle.get().unwrap().segmented(id, "", 0.5).unwrap();
-    assert!(handle.reload_with(baked.clip.clone()));
+    assert!(acacia_loader::engine::handle_reload_with(&handle, baked.clip.clone()));
     baked
 }
 
@@ -139,7 +139,7 @@ fn reloaded_clip_rejects_restore_before_any_world_mutation() {
         .unwrap();
     let mut changed = clip.get().unwrap().as_ref().clone();
     changed.sample_rate = 60.0;
-    assert!(clip.reload_with(changed));
+    assert!(acacia_loader::engine::handle_reload_with(&clip, changed));
     assert!(
         saved
             .restore(&mut app.world)

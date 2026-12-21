@@ -231,20 +231,20 @@ pub(super) fn entity_global_transform_from_snapshots(
 }
 
 pub(super) fn local_transform_to_mat4(transform: Transform3D) -> Mat4 {
-    Mat4::from_scale_rotation_translation(transform.scale, transform.rotation, transform.position)
+    Mat4::from_scale_rotation_translation(
+        transform.local_scale(),
+        transform.local_rotation(),
+        transform.local_position(),
+    )
 }
 
 pub(super) fn global_transform_to_mat4(transform: WorldTransform3D) -> Mat4 {
-    Mat4::from_scale_rotation_translation(transform.scale, transform.rotation, transform.position)
+    Mat4::from_scale_rotation_translation(transform.scale(), transform.rotation(), transform.position())
 }
 
 fn global_transform_from_mat4(matrix: Mat4) -> WorldTransform3D {
     let (scale, rotation, position) = matrix.to_scale_rotation_translation();
-    WorldTransform3D {
-        position,
-        rotation,
-        scale,
-    }
+    acacia_ecs::engine::world_transform_3d(position, rotation, scale)
 }
 
 // ---------------------------------------------------------------------------

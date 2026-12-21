@@ -12,7 +12,7 @@ use acacia_asset::{
     AssetKey, AssetRegistry, ImportActionIdentity, ImportPrimaryInput, ImportRecord, ImportTarget,
     ImporterActionIdentity, ImporterImplementation, ImporterSettings, ManifestOutput, ProjectImportStore,
 };
-use acacia_audio::{AudioReflectSettings, AudioState};
+use acacia_audio::{Audio, AudioReflectSettings, engine::AudioState};
 
 use super::{audio_project, output_turn, play};
 
@@ -87,7 +87,7 @@ fn step_until(backend: &mut RuntimePlayBackend, what: &str, done: impl Fn(&Audio
     loop {
         backend.step(1).unwrap();
         let world = backend.session_world().unwrap();
-        if done(&world.resource::<AudioState>()) {
+        if done(AudioState::of(&world.resource::<Audio>())) {
             return;
         }
         assert!(std::time::Instant::now() < deadline, "never: {what}");
@@ -115,7 +115,8 @@ fn play_reads_the_imported_file_and_holds_the_last_good_one() {
     for _ in 0..10 {
         backend.step(1).unwrap();
     }
-    let audio = backend.session_world().unwrap().resource::<AudioState>();
+    let audio_audio = backend.session_world().unwrap().resource::<Audio>();
+    let audio = AudioState::of(&audio_audio);
     assert!(is_at(&audio, -6.0), "{:?}", audio.reflection_settings());
     drop(audio);
     backend.refresh_imports().unwrap();

@@ -100,7 +100,7 @@ fn baked_asset_round_trips_through_registered_loader() {
         .resource_mut::<acacia_loader::AssetServer>()
         .load_from_bytes::<Shader>(AssetId::new(), &encoded);
 
-    assert!(handle.error().is_none());
+    assert!(acacia_loader::engine::handle_error(&handle).is_none());
     assert_eq!(handle.get().unwrap().as_ref(), &asset);
 }
 
@@ -137,5 +137,5 @@ fn raw_wgsl_cannot_enter_the_runtime_asset_loader() {
         .load_from_bytes::<Shader>(AssetId::new(), COMPUTE_WGSL.as_bytes());
 
     assert!(handle.get().is_none());
-    assert!(handle.error().is_some());
+    assert!(acacia_loader::engine::handle_error(&handle).is_some());
 }

@@ -205,10 +205,8 @@ fn check_lightmaps(gpu: &GpuDevice, role: &str) {
         assert_eq!(right_handles[0].get().as_deref(), Some(&right_data));
         let renderer = scene.world_mut().get_component::<MeshRenderer>(wall).unwrap().clone();
         let filter = scene.world_mut().get_component::<MeshFilter>(wall).unwrap().clone();
-        let transform = |x| WorldTransform3D {
-            position: Vec3::new(x, 0.0, -0.5),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::new(1.2, 4.0, 1.0),
+        let transform = |x| {
+            acacia_ecs::engine::world_transform_3d(Vec3::new(x, 0.0, -0.5), Quat::IDENTITY, Vec3::new(1.2, 4.0, 1.0))
         };
         *scene.world_mut().get_component_mut::<WorldTransform3D>(wall).unwrap() = transform(-0.75);
         let right = scene.spawn(renderer.clone(), transform(0.75));

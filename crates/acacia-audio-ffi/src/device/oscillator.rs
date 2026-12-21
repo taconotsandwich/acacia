@@ -6,14 +6,12 @@ use crate::ffi_types::{
 use acacia_ffi_abi::{self as abi, ArgError, In, Out};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::{report, set_last_error};
-use acacia_scripting_core::ffi::access::read_resource_optional;
 
 use super::options::FfiAudioPlayOptions;
 use super::playback_common::Playback;
 use super::status_from_audio_error;
 use crate::value;
 use acacia_audio_core::AudioVoiceId;
-use acacia_audio_device::AudioState;
 use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
 pub(crate) fn resolve(options: In<'_, FfiAudioOscillatorOptions>) -> Result<AudioOscillatorOptions, StatusCode> {
     let options = abi::required(options).map_err(|err| report("oscillator", err))?;
@@ -127,7 +125,7 @@ pub extern "C" fn acacia_audio_voice_get_oscillator(voice: u32, out: Out<'_, Ffi
             Ok(out) => out,
             Err(status) => return status,
         };
-        let result = read_resource_optional::<AudioState, _>(|audio| audio.oscillator(AudioVoiceId(voice)))
+        let result = crate::read_audio_optional(|audio| audio.oscillator(AudioVoiceId(voice)))
             .flatten()
             .ok_or_else(|| {
                 set_last_error("AudioState resource or world not found");

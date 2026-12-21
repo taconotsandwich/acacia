@@ -27,10 +27,7 @@ struct CameraFixture {
 }
 
 fn transform(position: Vec2) -> WorldTransform2D {
-    WorldTransform2D {
-        position,
-        ..WorldTransform2D::default()
-    }
+    acacia_ecs::engine::world_transform_2d(position, 0.0, glam::Vec2::ONE)
 }
 
 fn camera(position_color: [f32; 4], priority: i32) -> Camera2D {
@@ -88,20 +85,26 @@ fn camera_iteration_order(world: &World) -> Vec<Entity> {
 
 fn loaded_sprite() -> Handle<Sprite> {
     let atlas = Handle::<TextureAtlas>::new(AssetId::new());
-    atlas.set_loading();
-    atlas.set_loaded(TextureAtlas {
-        width: 64,
-        height: 64,
-        ..TextureAtlas::default()
-    });
+    acacia_loader::engine::handle_set_loading(&atlas);
+    acacia_loader::engine::handle_set_loaded(
+        &atlas,
+        TextureAtlas {
+            width: 64,
+            height: 64,
+            ..TextureAtlas::default()
+        },
+    );
     let sprite = Handle::<Sprite>::new(AssetId::new());
-    sprite.set_loading();
-    sprite.set_loaded(Sprite::from_atlas(
-        atlas,
-        Aabb2D::new(Vec2::ZERO, Vec2::splat(64.0)),
-        Vec2::splat(0.5),
-        100.0,
-    ));
+    acacia_loader::engine::handle_set_loading(&sprite);
+    acacia_loader::engine::handle_set_loaded(
+        &sprite,
+        Sprite::from_atlas(
+            atlas,
+            Aabb2D::new(Vec2::ZERO, Vec2::splat(64.0)),
+            Vec2::splat(0.5),
+            100.0,
+        ),
+    );
     sprite
 }
 

@@ -29,7 +29,7 @@ fn skipped_gpu_submissions_keep_live_particles_finishing_until_execution_resumes
     }
     step(&mut app);
     for _ in 0..60 {
-        app.world.resource_mut::<Time>().advance_seconds_before_schedule(DT);
+        acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<Time>()).advance_seconds_before_schedule(DT);
         app.run_frame(FrameExecution::UpdateOnly);
     }
     assert_eq!(
@@ -225,7 +225,12 @@ keys = ["project://assets/child.acaciadata"]
         .resource_mut::<AssetServer>()
         .load_from_bytes::<ParticleEffect>(parent_id, &encode_binary_value(&value).unwrap());
     app.world.resource_mut::<AssetServer>().process_dependencies();
-    assert_eq!(handle.state(), AssetState::Loaded, "{:?}", handle.error());
+    assert_eq!(
+        handle.state(),
+        AssetState::Loaded,
+        "{:?}",
+        acacia_loader::engine::handle_error(&handle)
+    );
     app.world
         .get_component_mut::<GpuParticleSystem3D>(entity)
         .unwrap()

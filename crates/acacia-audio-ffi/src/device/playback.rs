@@ -42,16 +42,19 @@ unsafe fn play_with(
     let mut prepared = Some(prepared);
     let mut start = Some(start);
     match with_world_mut(|world| {
-        let resolved = match prepared
-            .take()
-            .expect("playback prepared once")
-            .into_options(placement, &world.resource::<AudioState>().memory())
-        {
+        let resolved = match prepared.take().expect("playback prepared once").into_options(
+            placement,
+            &acacia_audio_device::AudioState::of(&world.resource::<acacia_audio_device::Audio>()).memory(),
+        ) {
             Ok(options) => options,
             Err(error) => return status_from_audio_error(error),
         };
         let start = start.take().expect("start closure called once");
-        match start(world.resource_mut::<AudioState>(), &clip, &resolved) {
+        match start(
+            acacia_audio_device::AudioState::of_mut(world.resource_mut::<acacia_audio_device::Audio>()),
+            &clip,
+            &resolved,
+        ) {
             Ok(voice_id) => {
                 out_voice_id.write(voice_id.0);
                 StatusCode::Ok

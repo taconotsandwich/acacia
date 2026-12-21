@@ -64,15 +64,15 @@ pub mod popup_authored;
 
 pub mod panels;
 
-/// Polls [`acacia_input::InputResource`] for one bare-world test frame,
+/// Polls [`acacia_input::engine::InputState`] for one bare-world test frame,
 /// updating providers, gameplay gestures, and clock time.
 pub fn poll_input_for_test(world: &mut World) {
     use acacia_input::cursor::CursorState;
     use acacia_input::provider::PendingInputProviders;
-    use acacia_input::{InputProvider, InputResource};
+    use acacia_input::{Input, InputProvider, engine::InputState};
     use acacia_input_core::window_feed::WindowFramesFeed;
 
-    let mut input = world.remove_resource::<InputResource>().unwrap_or_default();
+    let mut input = InputState::from_input(world.remove_resource::<Input>().unwrap_or_default());
     if world.get_resource::<CursorState>().is_none() {
         world.insert_resource(CursorState::new());
     }
@@ -106,7 +106,7 @@ pub fn poll_input_for_test(world: &mut World) {
             }
         }
     }
-    world.insert_resource(input);
+    world.insert_resource(input.into_input());
 }
 
 /// Runs the full bare-world UI input cycle across `acacia-window`,

@@ -188,10 +188,7 @@ fn lod_world() -> Option<LodScene> {
     materials.insert(lit, LitMaterial::default());
     materials.insert(unlit, UnlitMaterial::default());
 
-    let at = WorldTransform3D {
-        position: Vec3::new(0.0, 0.0, 5.0),
-        ..WorldTransform3D::identity()
-    };
+    let at = acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 0.0, 5.0), glam::Quat::IDENTITY, glam::Vec3::ONE);
     let mut spawn = |material: MaterialId, level: u8, crossfade: f32, lod_meshes: Vec<acacia_loader::Handle<_>>| {
         let entity = world.spawn();
         world.add_component(entity, at);
@@ -211,7 +208,7 @@ fn lod_world() -> Option<LodScene> {
     let deformed = spawn(lit, 0, CROSSFADE, levels());
     let coarsest = spawn(lit, 1, CROSSFADE, levels());
     let pending = acacia_loader::Handle::new(AssetId::new());
-    pending.set_loading();
+    acacia_loader::engine::handle_set_loading(&pending);
     let loading = spawn(lit, 0, CROSSFADE, vec![loaded_mesh_handle(30), pending]);
 
     let camera = world.spawn();

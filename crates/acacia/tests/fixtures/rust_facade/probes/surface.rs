@@ -1,51 +1,15 @@
 use acacia::{
-    animation::PlaybackHandle,
-    animation2d::Animator2D,
-    animation3d::Animator3D,
-    app::Time,
-    audio::AudioClip,
-    behavior::BehaviorGraph,
-    cloth::ClothSkinningCoefficient,
-    collections::SpatialHandle,
-    compute::ComputeBufferType,
-    core::AssetId,
-    ecs::Transform3D,
-    environments::Atmosphere,
-    gizmos::GizmoAsset3D,
-    http::HttpServer,
-    input::InputResource,
-    lighting2d::PointLight2D,
-    lighting3d::DirectionalLight3D,
-    loader::Text,
-    mathematics::Aabb3D,
-    navigation::NavAreaCosts,
-    navigation2d::NavMeshAgent2D,
-    navigation3d::BakeObstacle,
-    networking::NetSession,
-    node::NodeAsset,
-    particles::ParticleEffect,
-    particles2d::CpuParticleSystem2D,
-    particles3d::CpuParticleSystem3D,
-    persistence::FilesystemBackend,
-    physics::BodyType,
-    physics2d::Rigidbody2D,
-    physics3d::Rigidbody3D,
-    plugin::PluginHost,
-    post::AntiAliasingMode,
-    rendering::CameraViewport,
-    rendering2d::Camera2D,
-    rendering3d::Camera3D,
-    script::ScriptCtx,
-    terrain2d::Terrain2D,
-    terrain3d::TerrainData,
-    tilemap2d::Tilemap2D,
-    tilemap3d::Tilemap3D,
-    tweening::Tween,
-    ui::UICanvas,
-    video::VideoClip,
-    water::Water,
-    window::WindowId,
-    zones::ZoneLayerMask,
+    animation::PlaybackHandle, animation2d::Animator2D, animation3d::Animator3D, app::Time, audio::AudioClip,
+    behavior::BehaviorGraph, cloth::ClothSkinningCoefficient, collections::SpatialHandle, compute::ComputeBufferType,
+    core::AssetId, ecs::Transform3D, environments::Atmosphere, gizmos::GizmoAsset3D, http::HttpServer,
+    input::Input, lighting2d::PointLight2D, lighting3d::DirectionalLight3D, loader::Text, mathematics::Aabb3D,
+    navigation::NavAreaCosts, navigation2d::NavMeshAgent2D, navigation3d::BakeObstacle, networking::NetSession,
+    node::NodeAsset, particles::ParticleEffect, particles2d::CpuParticleSystem2D, particles3d::CpuParticleSystem3D,
+    persistence::FilesystemBackend, physics::BodyType, physics2d::Rigidbody2D, physics3d::Rigidbody3D,
+    plugin::PluginHost, post::AntiAliasingMode, rendering::CameraViewport, rendering2d::Camera2D,
+    rendering3d::Camera3D, script::ScriptCtx, terrain2d::Terrain2D, terrain3d::TerrainData, tilemap2d::Tilemap2D,
+    tilemap3d::Tilemap3D, tree::RangeInt, tweening::TweenClip, ui::UICanvas, video::VideoClip, water::WaterSurface,
+    window::WindowId, zones::ZoneLayerMask,
 };
 
 fn existing_public_symbol<T: ?Sized + 'static>() {
@@ -67,7 +31,7 @@ fn main() {
     existing_public_symbol::<GizmoAsset3D>();
     existing_public_symbol::<ComputeBufferType>();
     existing_public_symbol::<HttpServer>();
-    existing_public_symbol::<InputResource>();
+    existing_public_symbol::<Input>();
     existing_public_symbol::<PointLight2D>();
     existing_public_symbol::<DirectionalLight3D>();
     existing_public_symbol::<Text>();
@@ -94,10 +58,11 @@ fn main() {
     existing_public_symbol::<TerrainData>();
     existing_public_symbol::<Tilemap2D>();
     existing_public_symbol::<Tilemap3D>();
-    existing_public_symbol::<Tween>();
+    existing_public_symbol::<RangeInt>();
+    existing_public_symbol::<TweenClip>();
     existing_public_symbol::<UICanvas>();
     existing_public_symbol::<VideoClip>();
-    existing_public_symbol::<Water>();
+    existing_public_symbol::<WaterSurface>();
     existing_public_symbol::<WindowId>();
     existing_public_symbol::<ZoneLayerMask>();
 }

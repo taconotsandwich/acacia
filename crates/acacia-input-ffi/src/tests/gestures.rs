@@ -1,5 +1,6 @@
 use acacia_ecs::World;
-use acacia_input::InputResource;
+use acacia_input::Input;
+use acacia_input::engine::InputState;
 use acacia_input_core::window_feed::{
     FeedPointer, FeedPointerButton, FeedPointerKind, FeedPointerSample, FeedPointerTransition,
 };
@@ -42,13 +43,13 @@ fn touch_pointer(id: u64, start: [f32; 2], end: [f32; 2], pressed: bool, down: b
 #[test]
 fn read_pan_gestures_counts_copies_and_rejects_invalid_buffers() {
     let mut world = World::new();
-    let input = InputResource::new();
+    let input = InputState::new();
     {
         let mut rec = input.gestures.lock().unwrap();
         rec.recognize_gameplay(0, 1.0, &[touch_pointer(11, [0.0, 0.0], [0.0, 0.0], true, true)]);
         rec.recognize_gameplay(0, 1.0, &[touch_pointer(11, [0.0, 0.0], [20.0, 4.0], true, false)]);
     }
-    world.insert_resource(input);
+    world.insert_resource(input.into_input());
 
     enter_world(&mut world, |_| {
         // SAFETY: null pointer with zero capacity is a count query.
@@ -82,7 +83,8 @@ fn read_pan_gestures_counts_copies_and_rejects_invalid_buffers() {
 
     // Advance one more frame to verify `Updated` carries movement delta.
     {
-        let input = world.get_resource::<InputResource>().unwrap();
+        let input_res = world.get_resource::<Input>().unwrap();
+        let input = InputState::of(&input_res);
         let mut rec = input.gestures.lock().unwrap();
         rec.recognize_gameplay(0, 1.0, &[touch_pointer(11, [20.0, 4.0], [25.0, 1.0], true, false)]);
     }
@@ -105,7 +107,7 @@ fn read_pan_gestures_counts_copies_and_rejects_invalid_buffers() {
 #[test]
 fn read_pinch_gestures_copies_fields_and_rejects_invalid_buffers() {
     let mut world = World::new();
-    let input = InputResource::new();
+    let input = InputState::new();
     {
         let mut rec = input.gestures.lock().unwrap();
         rec.recognize_gameplay(
@@ -125,7 +127,7 @@ fn read_pinch_gestures_copies_fields_and_rejects_invalid_buffers() {
             ],
         );
     }
-    world.insert_resource(input);
+    world.insert_resource(input.into_input());
 
     enter_world(&mut world, |_| {
         // SAFETY: negative capacity is rejected.
@@ -156,7 +158,8 @@ fn read_pinch_gestures_copies_fields_and_rejects_invalid_buffers() {
 
     // Advance one more frame to verify `Updated` carries the live scale.
     {
-        let input = world.get_resource::<InputResource>().unwrap();
+        let input_res = world.get_resource::<Input>().unwrap();
+        let input = InputState::of(&input_res);
         let mut rec = input.gestures.lock().unwrap();
         rec.recognize_gameplay(
             5,

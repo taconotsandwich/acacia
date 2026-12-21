@@ -46,11 +46,11 @@ fn remaining_costs() {
                         },
                         ..Default::default()
                     };
-                    movement(entity, settings)
-                        .play(&mut world)
-                        .unwrap()
-                        .pause(&mut world)
-                        .unwrap();
+                    acacia_tween::engine::handle_pause(
+                        &acacia_tween::engine::clip_play(&movement(entity, settings), &mut world).unwrap(),
+                        &mut world,
+                    )
+                    .unwrap();
                 }
                 world
             },
@@ -61,26 +61,30 @@ fn remaining_costs() {
             || {
                 let (mut world, parent) = world();
                 world.register_component::<Parent>("Parent");
-                TweenClip::to(
-                    TweenTarget::local_scale_3d(parent).unwrap(),
-                    Vec3::ZERO,
-                    1.,
-                    Default::default(),
+                acacia_tween::engine::clip_play(
+                    &TweenClip::to(
+                        TweenTarget::local_scale_3d(parent).unwrap(),
+                        Vec3::ZERO,
+                        1.,
+                        Default::default(),
+                    )
+                    .unwrap(),
+                    &mut world,
                 )
-                .unwrap()
-                .play(&mut world)
                 .unwrap();
                 for _ in 0..count {
                     let child = entity(&mut world);
                     world.add_component(child, Parent(parent));
-                    TweenClip::to(
-                        TweenTarget::world_position_3d(child).unwrap(),
-                        Vec3::ONE,
-                        10.,
-                        Default::default(),
+                    acacia_tween::engine::clip_play(
+                        &TweenClip::to(
+                            TweenTarget::world_position_3d(child).unwrap(),
+                            Vec3::ONE,
+                            10.,
+                            Default::default(),
+                        )
+                        .unwrap(),
+                        &mut world,
                     )
-                    .unwrap()
-                    .play(&mut world)
                     .unwrap();
                 }
                 advance(&mut world, 0.);
@@ -88,7 +92,7 @@ fn remaining_costs() {
             },
             |world| {
                 advance(world, 1.);
-                assert_eq!(Tween::active_count(world), 0);
+                assert_eq!(acacia_tween::engine::Tween::active_count(world), 0);
             },
         );
     }
@@ -112,14 +116,16 @@ fn remaining_costs() {
                     if !reparent {
                         world.add_component(child, Parent(parent));
                     }
-                    TweenClip::to(
-                        TweenTarget::world_position_3d(child).unwrap(),
-                        Vec3::ONE,
-                        100.,
-                        Default::default(),
+                    acacia_tween::engine::clip_play(
+                        &TweenClip::to(
+                            TweenTarget::world_position_3d(child).unwrap(),
+                            Vec3::ONE,
+                            100.,
+                            Default::default(),
+                        )
+                        .unwrap(),
+                        &mut world,
                     )
-                    .unwrap()
-                    .play(&mut world)
                     .unwrap();
                     advance(&mut world, 0.);
                     if reparent {
@@ -143,12 +149,12 @@ fn remaining_costs() {
             (world, sequence.to_clip().unwrap())
         },
         |(world, clip)| {
-            let handle = clip.play(world).unwrap();
-            handle.kill(world).unwrap();
+            let handle = acacia_tween::engine::clip_play(clip, world).unwrap();
+            acacia_tween::engine::handle_kill(&handle, world).unwrap();
             TweenPlugin::drain_callbacks(world);
             world.swap_events();
             world.swap_events();
-            assert_eq!(Tween::active_count(world), 0);
+            assert_eq!(acacia_tween::engine::Tween::active_count(world), 0);
         },
     );
 }

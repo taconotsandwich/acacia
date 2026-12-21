@@ -204,7 +204,11 @@ fn used_skin_matrices_changed(previous: &[Mat4], current: &[Mat4], used_joints: 
 fn collect_used_joints(influences: &[SkinInfluence]) -> Vec<u16> {
     let mut joints = influences
         .iter()
-        .flat_map(|influence| influence.joints().into_iter().zip(influence.weights()))
+        .flat_map(|influence| {
+            acacia_core::engine::skin_influence_joints(influence)
+                .into_iter()
+                .zip(acacia_core::engine::skin_influence_weights(influence))
+        })
         .filter_map(|(joint, weight)| (weight.is_finite() && weight > 0.0).then_some(joint))
         .collect::<Vec<_>>();
     joints.sort_unstable();

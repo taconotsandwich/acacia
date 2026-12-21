@@ -66,21 +66,20 @@ fn deferred_app(gpu: &GpuDevice, lit: bool) -> App {
         );
         app.world.add_component(
             decal,
-            WorldTransform3D {
-                position: Vec3::new(x, 0.0, 10.5),
-                rotation: Quat::from_rotation_x(FRAC_PI_2),
-                scale: Vec3::new(8.0, 100.0, 8.0),
-            },
+            acacia_ecs::Transform3D::identity()
+                .with_local_position(Vec3::new(x, 0.0, 10.5))
+                .with_local_rotation(Quat::from_rotation_x(FRAC_PI_2))
+                .with_local_scale(Vec3::new(8.0, 100.0, 8.0))
+                .to_world(),
         );
     }
     let light = app.world.spawn();
     app.world.add_component(light, DirectionalLight3D::default());
     app.world.add_component(
         light,
-        WorldTransform3D {
-            rotation: Quat::from_rotation_x(-FRAC_PI_2 / 2.0),
-            ..Default::default()
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_rotation(Quat::from_rotation_x(-FRAC_PI_2 / 2.0))
+            .to_world(),
     );
     let prefiltered = IblPrefilteredEnv::new_empty(gpu).expect("make the prefiltered cube");
     let sh = gpu

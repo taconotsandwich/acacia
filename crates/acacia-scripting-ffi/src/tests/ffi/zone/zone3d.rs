@@ -8,7 +8,8 @@ use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
-use acacia_zone::{ZoneProfile, Zones};
+use acacia_zone::ZoneProfile;
+use acacia_zone::engine::Zones;
 use glam::Vec3;
 use std::ptr::{null, null_mut};
 

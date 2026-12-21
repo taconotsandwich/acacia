@@ -7,7 +7,7 @@ use alloc::format;
 use alloc::string::ToString;
 
 #[cfg(feature = "dimension-3d")]
-use glam::{Quat, Vec3};
+use glam::Vec3;
 #[cfg(feature = "dimension-3d")]
 use uuid::Uuid;
 
@@ -26,7 +26,7 @@ use acacia_ecs::Disabled;
 use acacia_ecs::World;
 use acacia_ecs::hierarchy::{Children, Parent};
 #[cfg(feature = "dimension-3d")]
-use acacia_ecs::transform3d::{WorldTransform3D, Transform3D};
+use acacia_ecs::transform3d::{Transform3D, WorldTransform3D};
 
 fn setup_world() -> World {
     let mut world = World::new();

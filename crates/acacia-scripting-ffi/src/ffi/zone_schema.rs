@@ -5,8 +5,9 @@ use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world;
 use acacia_zone::__private::SchemaBody;
+use acacia_zone::engine::Zones;
 use acacia_zone::{
-    ZoneError, ZoneErrorCode, ZoneOverrideRegistry, ZoneProfile, ZoneRegistration, ZoneResolveMode, ZoneType, Zones,
+    ZoneError, ZoneErrorCode, ZoneOverrideRegistry, ZoneProfile, ZoneRegistration, ZoneResolveMode, ZoneType,
 };
 use std::collections::BTreeMap;
 

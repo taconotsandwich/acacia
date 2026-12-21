@@ -14,8 +14,8 @@ use std::time::Instant;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioClip, AudioClipLoadType, AudioInspection, AudioMixer, AudioMixerSettings, AudioOutputMode, AudioPlayOptions,
-    AudioPlaybackState, AudioState, AudioTimeStretchOptions, AudioVoiceId,
+    Audio, AudioClip, AudioClipLoadType, AudioInspection, AudioMixer, AudioMixerSettings, AudioOutputMode,
+    AudioPlayOptions, AudioPlaybackState, AudioTimeStretchOptions, AudioVoiceId, engine::AudioState,
 };
 
 /// The most frames to scan for the length of a stream that does not say.
@@ -232,9 +232,16 @@ impl Engine {
     fn load(file: &Path, output: PreviewOutput) -> Result<(App, Arc<AudioClip>), String> {
         let app = output.engine(AudioMixerSettings::default());
         let clip = {
-            let state = app.world.resource::<AudioState>();
-            load_single_clip(&state, BANK, CLIP, file, AudioClipLoadType::Streaming, SCAN_FRAMES)
-                .map_err(|error| error.to_string())?
+            let audio = app.world.resource::<Audio>();
+            load_single_clip(
+                AudioState::of(&audio),
+                BANK,
+                CLIP,
+                file,
+                AudioClipLoadType::Streaming,
+                SCAN_FRAMES,
+            )
+            .map_err(|error| error.to_string())?
         };
         Ok((app, clip))
     }
@@ -276,9 +283,7 @@ impl Engine {
             });
         }
         let settings = &selected.settings;
-        let voice = app
-            .world
-            .resource_mut::<AudioState>()
+        let voice = AudioState::of_mut(app.world.resource_mut::<Audio>())
             .play(
                 &clip,
                 &AudioPlayOptions {
@@ -303,7 +308,8 @@ impl Engine {
     /// Run the engine's frame, and whether the voice is still going.
     pub(super) fn pump(&mut self) -> bool {
         if self.manual {
-            let state = self.app.world.resource::<AudioState>();
+            let audio = self.app.world.resource::<Audio>();
+            let state = AudioState::of(&audio);
             let rate = f64::from(state.clock_handle().sample_rate());
             let buffer_size = self.app.world.resource::<AudioMixerSettings>().buffer_size as usize;
             // Manual output discards PCM. Keep catch-up work to one buffer so
@@ -313,16 +319,17 @@ impl Engine {
             if state.render(frames).is_err() {
                 return false;
             }
-            drop(state);
+            drop(audio);
         }
         self.app.update();
-        self.app.world.resource::<AudioState>().voice_state(self.voice) != AudioPlaybackState::Inactive
+        AudioState::of(&self.app.world.resource::<Audio>()).voice_state(self.voice) != AudioPlaybackState::Inactive
     }
 
     pub(super) fn holds(&self) -> Held {
-        let state = self.app.world.resource::<AudioState>();
+        let audio = self.app.world.resource::<Audio>();
+        let state = AudioState::of(&audio);
         let mixer = self.app.world.resource::<AudioMixer>();
-        let inspection = AudioInspection::capture(&state, &mixer, None, None);
+        let inspection = AudioInspection::capture(state, &mixer, None, None);
         Held {
             voices: inspection.voices.len(),
             devices: usize::from(state.output_mode() == Some(AudioOutputMode::Realtime)),
@@ -332,7 +339,7 @@ impl Engine {
     }
 
     pub(super) fn transport(&self) -> Transport {
-        match self.app.world.resource::<AudioState>().voice_state(self.voice) {
+        match AudioState::of(&self.app.world.resource::<Audio>()).voice_state(self.voice) {
             AudioPlaybackState::Paused => Transport::Paused,
             AudioPlaybackState::Inactive => Transport::Stopped,
             _ => Transport::Playing,
@@ -341,9 +348,7 @@ impl Engine {
 
     /// Seconds from the start of the clip.
     pub(super) fn position(&self) -> f64 {
-        self.app
-            .world
-            .resource::<AudioState>()
+        AudioState::of(&self.app.world.resource::<Audio>())
             .voice_monitor(self.voice)
             .map_or(0.0, |monitor| monitor.position_seconds())
     }
@@ -377,7 +382,7 @@ impl Engine {
         change: impl FnOnce(&mut AudioState, AudioVoiceId) -> Result<(), acacia_audio::AudioError>,
     ) -> Result<(), String> {
         let voice = self.voice;
-        let state = self.app.world.resource_mut::<AudioState>();
+        let state = AudioState::of_mut(self.app.world.resource_mut::<Audio>());
         change(state, voice).map_err(|error| error.to_string())
     }
 
@@ -386,7 +391,9 @@ impl Engine {
     #[cfg(test)]
     pub(super) fn render(&mut self, frames: usize) -> Vec<f32> {
         assert!(self.manual, "manual rendering requires PreviewOutput::Manual");
-        let output = self.app.world.resource::<AudioState>().render(frames).unwrap();
+        let output = AudioState::of(&self.app.world.resource::<Audio>())
+            .render(frames)
+            .unwrap();
         self.app.update();
         output
     }

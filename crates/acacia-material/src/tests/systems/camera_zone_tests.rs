@@ -1,6 +1,7 @@
 use super::*;
 use acacia_core::SettingOverride;
-use acacia_zone::{Zone3D, ZoneLayerMask, ZoneProfile, ZoneQuery, ZoneShape3D, Zones};
+use acacia_zone::engine::Zones;
+use acacia_zone::{Zone3D, ZoneLayerMask, ZoneProfile, ZoneQuery, ZoneShape3D};
 
 #[test]
 fn camera_jobs_carry_their_zone_position_and_layers() {
@@ -12,10 +13,7 @@ fn camera_jobs_carry_their_zone_position_and_layers() {
     world.add_component(entity, Camera3D::default().with_zone_layers(0b1010));
     world.add_component(
         entity,
-        WorldTransform3D {
-            position,
-            ..WorldTransform3D::identity()
-        },
+        acacia_ecs::engine::world_transform_3d(position, glam::Quat::IDENTITY, glam::Vec3::ONE),
     );
     let jobs = camera_render_jobs(&world);
     assert_eq!(jobs.len(), 1);
@@ -45,20 +43,19 @@ fn camera_jobs_use_zone_anchor_and_fallback_when_anchor_is_inactive_or_missing_t
         binding
     };
     let handle = acacia_loader::Handle::new(acacia_core::AssetId::new());
-    assert!(handle.set_loading());
-    assert!(
-        handle.set_loaded(
-            ZoneProfile::new()
-                .with(
-                    &binding,
-                    acacia_render3d::ExposureOverride {
-                        ev100: SettingOverride::set(7.5),
-                        ..Default::default()
-                    },
-                )
-                .unwrap(),
-        )
-    );
+    assert!(acacia_loader::engine::handle_set_loading(&handle));
+    assert!(acacia_loader::engine::handle_set_loaded(
+        &handle,
+        ZoneProfile::new()
+            .with(
+                &binding,
+                acacia_render3d::ExposureOverride {
+                    ev100: SettingOverride::set(7.5),
+                    ..Default::default()
+                },
+            )
+            .unwrap(),
+    ));
     let profile = handle;
     let zone = world.spawn();
     world.add_component(
@@ -69,19 +66,13 @@ fn camera_jobs_use_zone_anchor_and_fallback_when_anchor_is_inactive_or_missing_t
     );
     world.add_component(
         zone,
-        WorldTransform3D {
-            position: glam::Vec3::new(50.0, 0.0, 0.0),
-            ..WorldTransform3D::identity()
-        },
+        acacia_ecs::engine::world_transform_3d(glam::Vec3::new(50.0, 0.0, 0.0), glam::Quat::IDENTITY, glam::Vec3::ONE),
     );
 
     let anchor = world.spawn();
     world.add_component(
         anchor,
-        WorldTransform3D {
-            position: glam::Vec3::new(50.0, 0.0, 0.0),
-            ..WorldTransform3D::identity()
-        },
+        acacia_ecs::engine::world_transform_3d(glam::Vec3::new(50.0, 0.0, 0.0), glam::Quat::IDENTITY, glam::Vec3::ONE),
     );
 
     let cam_pos = glam::Vec3::new(1.0, 2.0, 3.0);
@@ -97,10 +88,7 @@ fn camera_jobs_use_zone_anchor_and_fallback_when_anchor_is_inactive_or_missing_t
     );
     world.add_component(
         camera,
-        WorldTransform3D {
-            position: cam_pos,
-            ..WorldTransform3D::identity()
-        },
+        acacia_ecs::engine::world_transform_3d(cam_pos, glam::Quat::IDENTITY, glam::Vec3::ONE),
     );
 
     Zones::prepare(&mut world);

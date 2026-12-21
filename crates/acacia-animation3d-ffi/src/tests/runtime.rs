@@ -24,24 +24,30 @@ fn evaluated_diagnostics_copy_only_with_sufficient_capacity() {
     app.add_plugins(MinimalPlugins);
     app.add_plugin(AnimationRuntimePlugin);
     let skeleton = Handle::new(AssetId::new());
-    skeleton.set_loading();
-    assert!(skeleton.set_loaded(engine::skeleton_new(
-        vec!["root".into()],
-        vec![-1],
-        vec![BoneTransform::IDENTITY],
-        vec![glam::Mat4::IDENTITY]
-    )));
+    acacia_loader::engine::handle_set_loading(&skeleton);
+    assert!(acacia_loader::engine::handle_set_loaded(
+        &skeleton,
+        engine::skeleton_new(
+            vec!["root".into()],
+            vec![-1],
+            vec![BoneTransform::IDENTITY],
+            vec![glam::Mat4::IDENTITY]
+        )
+    ));
     let graph = Handle::new(AssetId::new());
-    graph.set_loading();
-    assert!(graph.set_loaded(engine::graph_new(
-        skeleton.id(),
-        vec![GraphNode::RestPose { out: 0 }, GraphNode::Output { input: 0 }],
-        ParameterLayout::default(),
-        vec![],
-        1,
-        0,
-        vec![],
-    )));
+    acacia_loader::engine::handle_set_loading(&graph);
+    assert!(acacia_loader::engine::handle_set_loaded(
+        &graph,
+        engine::graph_new(
+            skeleton.id(),
+            vec![GraphNode::RestPose { out: 0 }, GraphNode::Output { input: 0 }],
+            ParameterLayout::default(),
+            vec![],
+            1,
+            0,
+            vec![],
+        )
+    ));
     let graph_id = graph.id();
     let entity = app.world.spawn();
     app.world.insert(entity, SkeletonRef { skeleton });

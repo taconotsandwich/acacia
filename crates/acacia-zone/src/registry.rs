@@ -439,7 +439,7 @@ impl Drop for ZoneRegistration {
 
 impl<T: ZoneOverride> TryFrom<ZoneType<SettingBlock>> for ZoneType<T> {
     type Error = ZoneError;
-    fn try_from(binding: ZoneType<SettingBlock>) -> Result<Self, Self::Error> {
+    fn try_from(binding: ZoneType<SettingBlock>) -> Result<Self, ZoneError> {
         if binding.schema()? != &T::schema() || binding.resolve_mode != T::resolve_mode() {
             return Err(ZoneError::new(
                 ZoneErrorCode::SchemaConflict,

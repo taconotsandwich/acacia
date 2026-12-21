@@ -15,7 +15,7 @@ extern "C" fn record_panel(context: u64, user: i32) -> u8 {
 #[test]
 fn binding_panel_calls_the_typed_provider_callback() {
     let mut world = setup_world_with_input();
-    let layout = super::super::names::intern(world.resource_mut::<InputResource>(), "Gamepad");
+    let layout = super::super::names::intern(InputState::of_mut(world.resource_mut::<Input>()), "Gamepad");
     enter_world(&mut world, |_| {
         let context = acacia_input_provider_create(0, Some(record_panel));
         assert_ne!(context, 0);
@@ -63,7 +63,7 @@ type = "Button"
 path = "Keyboard/Enter"
 "#,
     );
-    let mut res = InputResource::new();
+    let mut res = InputState::new();
     let prepared = res.prepare_asset_maps("fixture", &config).unwrap();
     res.apply_prepared_asset_maps(prepared);
     let action_id = res.action_maps.action_id("Test/Hand").unwrap().0;
@@ -81,10 +81,10 @@ path = "Keyboard/Enter"
         })
         .unwrap();
     let mut world = World::new();
-    world.insert_resource(res);
+    world.insert_resource(res.into_input());
 
-    let layout = super::super::names::intern(world.resource_mut::<InputResource>(), "Gamepad");
-    let south = super::super::names::intern(world.resource_mut::<InputResource>(), "Gamepad/South");
+    let layout = super::super::names::intern(InputState::of_mut(world.resource_mut::<Input>()), "Gamepad");
+    let south = super::super::names::intern(InputState::of_mut(world.resource_mut::<Input>()), "Gamepad/South");
     let glyph_bytes: [u8; 16] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
 
     enter_world(&mut world, |scope| {
@@ -152,8 +152,12 @@ path = "Keyboard/Enter"
         assert_eq!(status, StatusCode::Ok);
 
         scope.with_mut(|world| {
-            world.resource_mut::<InputResource>().poll_tick(1.0 / 60.0).unwrap();
-            world.resource_mut::<InputResource>().poll_tick(1.0 / 60.0).unwrap();
+            InputState::of_mut(world.resource_mut::<Input>())
+                .poll_tick(1.0 / 60.0)
+                .unwrap();
+            InputState::of_mut(world.resource_mut::<Input>())
+                .poll_tick(1.0 / 60.0)
+                .unwrap();
         });
         let mut map_user = -1;
         let mut map_ids = [0u64; 4];
@@ -168,7 +172,7 @@ path = "Keyboard/Enter"
         assert_eq!(count2, -1);
 
         scope.with_mut(|world| {
-            let input = world.resource_mut::<InputResource>();
+            let input = InputState::of_mut(world.resource_mut::<Input>());
             input
                 .primary_mut()
                 .context_stack

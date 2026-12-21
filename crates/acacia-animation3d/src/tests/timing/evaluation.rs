@@ -79,7 +79,7 @@ fn mismatched_skeleton_writes_rest_pose_once_and_requests_only_the_reset_frame()
         .clone();
     let mut mismatched = graph_handle.get().unwrap().as_ref().clone();
     mismatched.skeleton_id = AssetId::new();
-    assert!(graph_handle.reload_with(mismatched));
+    assert!(acacia_loader::engine::handle_reload_with(&graph_handle, mismatched));
 
     tick(&mut app, 0.25, FrameExecution::UpdateAndRender);
     assert_eq!(
@@ -410,10 +410,7 @@ fn animation_transform_propagate_resolves_parent_chains_and_stops_on_cycles() {
     let parent = app.world.spawn();
     app.world.insert(
         parent,
-        Transform3D {
-            position: Vec3::new(1.0, 2.0, 3.0),
-            ..Transform3D::default()
-        },
+        Transform3D::identity().with_local_position(Vec3::new(1.0, 2.0, 3.0)),
     );
     app.world.insert(parent, WorldTransform3D::identity());
 
@@ -421,10 +418,7 @@ fn animation_transform_propagate_resolves_parent_chains_and_stops_on_cycles() {
     app.world.insert(child, Parent(parent));
     app.world.insert(
         child,
-        Transform3D {
-            position: Vec3::new(4.0, 0.0, 0.0),
-            ..Transform3D::default()
-        },
+        Transform3D::identity().with_local_position(Vec3::new(4.0, 0.0, 0.0)),
     );
     app.world.insert(child, WorldTransform3D::identity());
 
@@ -440,7 +434,7 @@ fn animation_transform_propagate_resolves_parent_chains_and_stops_on_cycles() {
     tick(&mut app, 0.1, FrameExecution::UpdateOnly);
 
     let child_global = app.world.get::<WorldTransform3D>(child).unwrap();
-    close(child_global.position.x, 5.0);
-    close(child_global.position.y, 2.0);
-    close(child_global.position.z, 3.0);
+    close(child_global.position().x, 5.0);
+    close(child_global.position().y, 2.0);
+    close(child_global.position().z, 3.0);
 }

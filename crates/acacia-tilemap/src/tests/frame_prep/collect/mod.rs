@@ -7,15 +7,18 @@ use crate::tileset::TileDef2D;
 
 fn loaded_tileset() -> Handle<Tileset2D> {
     let atlas = Handle::<TextureAtlas>::new(AssetId::new());
-    atlas.set_loading();
-    atlas.set_loaded(make_atlas(64, 64));
+    acacia_loader::engine::handle_set_loading(&atlas);
+    acacia_loader::engine::handle_set_loaded(&atlas, make_atlas(64, 64));
     let tileset = Handle::<Tileset2D>::new(AssetId::new());
-    tileset.set_loading();
-    tileset.set_loaded(Tileset2D {
-        atlas,
-        tile_size: UVec2::new(16, 16),
-        tiles: vec![TileDef2D::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)))],
-    });
+    acacia_loader::engine::handle_set_loading(&tileset);
+    acacia_loader::engine::handle_set_loaded(
+        &tileset,
+        Tileset2D {
+            atlas,
+            tile_size: UVec2::new(16, 16),
+            tiles: vec![TileDef2D::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)))],
+        },
+    );
     tileset
 }
 
@@ -33,10 +36,7 @@ fn spawn_tilemap(world: &mut World, tileset: &Handle<Tileset2D>, x: f32) -> Enti
     world.add_component(entity, tilemap);
     world.add_component(
         entity,
-        WorldTransform2D {
-            position: Vec2::new(x, 0.0),
-            ..WorldTransform2D::default()
-        },
+        acacia_ecs::engine::world_transform_2d(Vec2::new(x, 0.0), 0.0, glam::Vec2::ONE),
     );
     entity
 }
@@ -97,7 +97,8 @@ fn a_camera_pan_points_the_cached_tilemap_at_the_new_visible_range() {
     };
 
     let first = prepared(&mut world);
-    world.get_component_mut::<WorldTransform2D>(camera).unwrap().position = Vec2::new(30.0, 20.0);
+    let global = world.get_component_mut::<WorldTransform2D>(camera).unwrap();
+    *global = acacia_ecs::engine::world_transform_2d(Vec2::new(30.0, 20.0), global.rotation(), global.scale());
     let panned = prepared(&mut world);
     world.resource_mut::<TilemapFramePrepCache>().clear();
     let fresh = prepared(&mut world);
@@ -133,12 +134,15 @@ fn frame_prep_resolves_bare_atlas_handle_through_asset_server() {
     let _loaded_atlas = server.load_from_bytes::<TextureAtlas>(atlas_id, &[]);
 
     let tileset = Handle::<Tileset2D>::new(AssetId::new());
-    tileset.set_loading();
-    tileset.set_loaded(Tileset2D {
-        atlas: Handle::<TextureAtlas>::new(atlas_id),
-        tile_size: UVec2::new(16, 16),
-        tiles: vec![TileDef2D::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)))],
-    });
+    acacia_loader::engine::handle_set_loading(&tileset);
+    acacia_loader::engine::handle_set_loaded(
+        &tileset,
+        Tileset2D {
+            atlas: Handle::<TextureAtlas>::new(atlas_id),
+            tile_size: UVec2::new(16, 16),
+            tiles: vec![TileDef2D::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)))],
+        },
+    );
 
     let mut world = World::new();
     world.register_component::<Camera2D>("Camera2D");

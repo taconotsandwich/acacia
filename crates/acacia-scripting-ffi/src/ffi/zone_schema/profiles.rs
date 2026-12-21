@@ -215,7 +215,7 @@ pub extern "C" fn acacia_zone_profile_load(
             Err(e) => return status(Err(invalid(e.to_string()))),
         };
         run(|world, _| {
-            let handle = ZoneProfile::load(world, id);
+            let handle = acacia_zone::engine::load_zone_profile(world, id);
             out.write(*handle.id().value().as_bytes());
             Ok(())
         })
@@ -238,7 +238,7 @@ pub extern "C" fn acacia_zone_profile_publish(
             Err(e) => return status(Err(invalid(e.to_string()))),
         };
         run(|world, host| {
-            let handle = host.profile(profile)?.publish(world, id)?;
+            let handle = acacia_zone::engine::publish_zone_profile(host.profile(profile)?, world, id)?;
             out.write(*handle.id().value().as_bytes());
             Ok(())
         })

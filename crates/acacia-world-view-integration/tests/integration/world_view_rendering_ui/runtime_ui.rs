@@ -24,8 +24,8 @@ fn runtime_snapshot_applies_transform_and_runtime_ui_document_together() {
         r#"<!DOCTYPE html><html><body><div id="state">static edit document</div></body></html>"#,
     );
     let handle = Handle::<acacia_node::NodeAsset>::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(authored_doc);
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, authored_doc);
     renderer.app.world.add_component(entity, screen_space_canvas(handle));
     acacia_ui_mount::systems::canvas_sync::ui_canvas_sync_system(&mut renderer.app.world);
 

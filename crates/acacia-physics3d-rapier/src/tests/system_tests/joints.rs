@@ -483,16 +483,8 @@ fn generic_joint_sync_locks_requested_axes_and_constrains_motion() {
         ..PhysicsSettings3D::default()
     };
     let rb = Rigidbody3D::default().with_gravity_scale(0.0);
-    let tf_a = WorldTransform3D {
-        position: Vec3::ZERO,
-        rotation: Quat::IDENTITY,
-        scale: Vec3::ONE,
-    };
-    let tf_b = WorldTransform3D {
-        position: Vec3::new(2.0, 0.0, 0.0),
-        rotation: Quat::IDENTITY,
-        scale: Vec3::ONE,
-    };
+    let tf_a = acacia_ecs::engine::world_transform_3d(Vec3::ZERO, Quat::IDENTITY, Vec3::ONE);
+    let tf_b = acacia_ecs::engine::world_transform_3d(Vec3::new(2.0, 0.0, 0.0), Quat::IDENTITY, Vec3::ONE);
     let sphere = Collider3D::sphere(0.4);
     world.sync_entity(ea, &rb, &tf_a, Some(&sphere), None, &config);
     world.sync_entity(eb, &rb, &tf_b, Some(&sphere), None, &config);
@@ -539,11 +531,7 @@ fn get_mass_reflects_non_unit_mass_and_missing_entity() {
 
     let entity = Entity::new(1, 1);
     let rb = Rigidbody3D::default().with_mass_override(Some(5.0));
-    let tf = WorldTransform3D {
-        position: Vec3::ZERO,
-        rotation: Quat::IDENTITY,
-        scale: Vec3::ONE,
-    };
+    let tf = acacia_ecs::engine::world_transform_3d(Vec3::ZERO, Quat::IDENTITY, Vec3::ONE);
     world.sync_entity(
         entity,
         &rb,
@@ -570,16 +558,8 @@ fn joint_break_magnitudes_scales_impulses_by_inv_dt_and_returns_none_for_missing
     };
     let rb_static = Rigidbody3D::default().with_body_type(acacia_core::BodyType::Static);
     let rb_dynamic = Rigidbody3D::default().with_gravity_scale(0.0);
-    let tf_a = WorldTransform3D {
-        position: Vec3::ZERO,
-        rotation: Quat::IDENTITY,
-        scale: Vec3::ONE,
-    };
-    let tf_b = WorldTransform3D {
-        position: Vec3::new(2.0, 0.0, 0.0),
-        rotation: Quat::IDENTITY,
-        scale: Vec3::ONE,
-    };
+    let tf_a = acacia_ecs::engine::world_transform_3d(Vec3::ZERO, Quat::IDENTITY, Vec3::ONE);
+    let tf_b = acacia_ecs::engine::world_transform_3d(Vec3::new(2.0, 0.0, 0.0), Quat::IDENTITY, Vec3::ONE);
     let sphere = Collider3D::sphere(0.5);
     world.sync_entity(ea, &rb_static, &tf_a, Some(&sphere), None, &config);
     world.sync_entity(eb, &rb_dynamic, &tf_b, Some(&sphere), None, &config);
@@ -644,11 +624,7 @@ fn a_spherical_joint_carries_force_and_no_torque() {
     };
     let rb_static = Rigidbody3D::default().with_body_type(acacia_core::BodyType::Static);
     let rb_dynamic = Rigidbody3D::default().with_gravity_scale(0.0);
-    let at = |position| WorldTransform3D {
-        position,
-        rotation: Quat::IDENTITY,
-        scale: Vec3::ONE,
-    };
+    let at = |position| acacia_ecs::engine::world_transform_3d(position, Quat::IDENTITY, Vec3::ONE);
     let sphere = Collider3D::sphere(0.5);
     world.sync_entity(ea, &rb_static, &at(Vec3::ZERO), Some(&sphere), None, &config);
     world.sync_entity(

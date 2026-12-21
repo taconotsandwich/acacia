@@ -197,19 +197,13 @@ fn duplicate_preserves_both_transform_dimensions() {
             tree.world.register_component::<Transform2D>("Transform2D");
             tree.world.add_component(
                 tree.root,
-                Transform2D {
-                    position: glam::Vec2::new(3.0, 4.0),
-                    ..Transform2D::identity()
-                },
+                Transform2D::identity().with_local_position(glam::Vec2::new(3.0, 4.0)),
             );
         } else {
             tree.world.register_component::<Transform3D>("Transform3D");
             tree.world.add_component(
                 tree.root,
-                Transform3D {
-                    position: glam::Vec3::new(3.0, 4.0, 5.0),
-                    ..Transform3D::identity()
-                },
+                Transform3D::identity().with_local_position(glam::Vec3::new(3.0, 4.0, 5.0)),
             );
         }
         let id = tree.id(tree.root);
@@ -217,12 +211,12 @@ fn duplicate_preserves_both_transform_dimensions() {
         let copy = tree.world.lookup_by_id(copy).unwrap();
         if two_dimensional {
             assert_eq!(
-                tree.world.get_component::<Transform2D>(copy).unwrap().position,
+                tree.world.get_component::<Transform2D>(copy).unwrap().local_position(),
                 glam::Vec2::new(3.0, 4.0)
             );
         } else {
             assert_eq!(
-                tree.world.get_component::<Transform3D>(copy).unwrap().position,
+                tree.world.get_component::<Transform3D>(copy).unwrap().local_position(),
                 glam::Vec3::new(3.0, 4.0, 5.0)
             );
         }

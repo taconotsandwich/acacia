@@ -68,15 +68,15 @@ pub fn queue_script_rpc(
 /// `Time.FixedTickCount`); the tick is the low 32 bits of that count, and
 /// ticks compare with wraparound as [`crate::prediction::InputSeq`]s. A
 /// world without a fixed step schedule falls back to the step count in its
-/// `TimeResource`, in the same order as `Time.FixedTickCount`.
+/// `Time` resource, in the same order as `Time.FixedTickCount`.
 pub(crate) fn input_tick(world: &World) -> u32 {
     let step = world
         .get_resource::<acacia_ecs::FixedTimestep>()
         .map(|fixed| fixed.tick_count)
         .or_else(|| {
             world
-                .get_resource::<acacia_script_time::time::TimeResource>()
-                .map(|time| time.fixed_tick_count)
+                .get_resource::<acacia_app::Time>()
+                .map(|time| time.fixed_tick_count())
         })
         .unwrap_or(0);
     step as u32

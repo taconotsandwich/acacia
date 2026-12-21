@@ -116,7 +116,7 @@ fn camera_movement_blurs_static_objects() {
         .world
         .get_component_mut::<WorldTransform3D>(view.camera)
         .unwrap()
-        .position
+        .position()
         .x += 8.0;
     let moving = view.frame(&gpu);
     let edge = pixel(&moving, 24);
@@ -164,7 +164,7 @@ fn zones_enable_motion_blur_and_control_amount_and_radius() {
             .get_component_mut::<Camera3D>(view.camera)
             .unwrap()
             .set_effects(CameraEffects::NONE);
-        acacia_zone::Zones::install(&mut view.app.world);
+        acacia_zone::engine::Zones::install(&mut view.app.world);
         acacia_post::install_fullscreen_pipelines(&mut view.app.world);
         let binding = view
             .app

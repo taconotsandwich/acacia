@@ -31,8 +31,8 @@ impl CameraView2D {
                 };
                 (
                     camera.culling_mask(),
-                    transform.position,
-                    target.map(|size| viewport_rect(&camera, transform.position, &size, &ppu)),
+                    transform.position(),
+                    target.map(|size| viewport_rect(&camera, transform.position(), &size, &ppu)),
                 )
             })
             .collect();

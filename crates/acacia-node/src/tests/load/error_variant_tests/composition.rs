@@ -7,7 +7,8 @@ fn general_root_holds_2d_and_3d_children_through_load_save_and_propagation() {
     use acacia_ecs::transform2d::WorldTransform2D;
     use glam::{Vec2, Vec3};
 
-    let toml = &*format!(r#"
+    let toml = &*format!(
+        r#"
 [node_file]
 id = "00000000-0000-0000-0000-00000000c000"
 name = "Composed"
@@ -50,14 +51,15 @@ dimension = "3d"
 position = [1.0, 2.0, 3.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
-"#);
+"#
+    );
     let check = |world: &World| {
         let node = |id: u128| world.lookup_by_id(Uuid::from_u128(id)).unwrap();
         let parent = |id: u128| world.get_component::<Parent>(node(id)).map(|p| p.0);
         let position_2d = |id: u128| {
             world
                 .get_component::<WorldTransform2D>(node(id))
-                .map(|global| global.position)
+                .map(|global| global.position())
         };
         let dimension = |id: u128| crate::plugin::node_dimension(world, node(id));
 
@@ -73,7 +75,7 @@ scale = [1.0, 1.0, 1.0]
         assert_eq!(
             world
                 .get_component::<WorldTransform3D>(node(0xc004))
-                .map(|global| global.position),
+                .map(|global| global.position()),
             Some(Vec3::new(1.0, 2.0, 3.0))
         );
     };

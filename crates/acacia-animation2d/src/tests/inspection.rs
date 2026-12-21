@@ -17,13 +17,16 @@ const DT: f32 = 0.125;
 /// A clip of two quarter-second frames, played `repeat_count` times.
 fn clip(repeat_count: u32) -> Handle<SpriteAnimationClip> {
     let handle = Handle::<SpriteAnimationClip>::new(AssetId::new());
-    assert!(handle.set_loading());
-    assert!(handle.set_loaded(SpriteAnimationClip {
-        frames: (0..2).map(|_| Handle::<Sprite>::new(AssetId::new())).collect(),
-        frame_offsets: vec![0.0, 0.25, 0.5],
-        repeat_count,
-        direction: PlaybackDirection::Forward,
-    }));
+    assert!(acacia_loader::engine::handle_set_loading(&handle));
+    assert!(acacia_loader::engine::handle_set_loaded(
+        &handle,
+        SpriteAnimationClip {
+            frames: (0..2).map(|_| Handle::<Sprite>::new(AssetId::new())).collect(),
+            frame_offsets: vec![0.0, 0.25, 0.5],
+            repeat_count,
+            direction: PlaybackDirection::Forward,
+        }
+    ));
     handle
 }
 
@@ -45,9 +48,7 @@ fn scene(start: Handle<SpriteAnimationClip>) -> Scene {
 impl Scene {
     fn tick(&mut self, count: usize) {
         for _ in 0..count {
-            self.app
-                .world
-                .resource_mut::<Time>()
+            acacia_app::engine::TimeState::of_mut(self.app.world.resource_mut::<Time>())
                 .advance_seconds_before_schedule(DT);
             self.app
                 .schedule
@@ -63,7 +64,7 @@ impl Scene {
         self.animator().play_owned(
             clip,
             SpritePlayOptions {
-                owner: PlaybackOwner::from_raw(owner),
+                owner: acacia_core::engine::playback_owner_from_raw(owner),
                 ..SpritePlayOptions::default()
             },
         )
@@ -105,7 +106,7 @@ fn an_owned_play_reads_its_owner_clip_time_and_result() {
     scene.tick(1);
 
     let row = scene.row(handle);
-    assert_eq!(row.owner, PlaybackOwner::from_raw(9));
+    assert_eq!(row.owner, acacia_core::engine::playback_owner_from_raw(9));
     assert_eq!(row.asset, Some(once.id()));
     assert_eq!(row.source_node, None);
     assert_eq!(row.time, Some(DT));
@@ -231,7 +232,9 @@ fn a_play_its_owner_ended_between_two_readings_tells_how_it_ended() {
     let mut scene = scene(first.clone());
     let handle = scene.play(first, 9);
     scene.tick(1);
-    scene.animator().release_owner(PlaybackOwner::from_raw(9));
+    scene
+        .animator()
+        .release_owner(acacia_core::engine::playback_owner_from_raw(9));
     scene.tick(1);
 
     let ended = PlaybackHistoryEvent::Ended {

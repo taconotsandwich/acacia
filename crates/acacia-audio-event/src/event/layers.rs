@@ -98,8 +98,7 @@ impl AudioEvents {
         for (slot, handle) in clips.iter_mut().zip(&instance.pending_layers) {
             if matches!(handle.state(), AssetState::Missing | AssetState::Failed) {
                 return Err(AudioError::InvalidEvent(
-                    handle
-                        .error()
+                    acacia_loader::engine::handle_error(handle)
                         .map_or_else(|| "layer clip is missing".into(), |error| error.to_string()),
                 ));
             }

@@ -2,7 +2,7 @@
 //! apply path.
 
 use super::*;
-use acacia_audio_device::AudioState;
+use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::schema::output::AmbisonicOrder;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
@@ -55,12 +55,11 @@ fn played_share(mix: &mut Mix) -> f32 {
         FRAMES as u64,
         FRAMES as f64 / 48_000.0,
     );
-    mix.app
-        .world
-        .resource_mut::<AudioState>()
+    AudioState::of_mut(mix.app.world.resource_mut::<Audio>())
         .play_soundfield(&clip, FIELD, &AudioPlayOptions::default())
         .unwrap();
-    let audio = mix.app.world.resource::<AudioState>();
+    let audio_audio = mix.app.world.resource::<Audio>();
+    let audio = AudioState::of(&audio_audio);
     let mut block = Vec::new();
     for _ in 0..8 {
         block = audio.render(BLOCK).unwrap();

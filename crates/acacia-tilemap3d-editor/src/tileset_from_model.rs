@@ -111,9 +111,9 @@ pub(crate) fn from_selected_model(session: &EditorSession, collision: &str) -> R
             parts: vec![StoredTilePart3D {
                 mesh: mesh.mesh,
                 material: mesh.material,
-                translation: mesh.transform.position.to_array(),
-                rotation: mesh.transform.rotation.to_array(),
-                scale: mesh.transform.scale.to_array(),
+                translation: mesh.transform.position().to_array(),
+                rotation: mesh.transform.rotation().to_array(),
+                scale: mesh.transform.scale().to_array(),
             }],
             properties: Default::default(),
         });

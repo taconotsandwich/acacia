@@ -23,9 +23,9 @@ fn install_input_schedule(app: &mut App) {
 #[cfg(feature = "input-maps")]
 fn dispatch_input_fixed_step(world: &mut World) {
     if !world
-        .get_resource::<acacia_input::InputResource>()
+        .get_resource::<acacia_input::Input>()
         .as_deref()
-        .is_some_and(acacia_input::InputResource::has_fixed_readers)
+        .is_some_and(|input| acacia_input::engine::InputState::of(input).has_fixed_readers())
     {
         return;
     }

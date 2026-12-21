@@ -1,5 +1,6 @@
+use crate::engine::InputState;
 use crate::hash::HashMap;
-use crate::{InputResource, InputUser, MapId};
+use crate::{Input, InputUser, MapId};
 
 mod history;
 pub(crate) use history::{FixedActionRecord, FixedFrameRecord, FrameCursor};
@@ -42,8 +43,7 @@ pub struct PreparedFixedFrame {
     cursor: history::FrameCursor,
 }
 
-impl InputResource {
-    #[doc(hidden)]
+impl InputState {
     pub fn allocate_fixed_reader(&mut self, user: InputUser, map: MapId) -> Result<u64, FixedFrameError> {
         self.user(user).map_err(|_| FixedFrameError::InvalidUser)?;
         if !self.action_maps.maps.values().any(|candidate| candidate.map_id == map) {
@@ -66,18 +66,15 @@ impl InputResource {
         Ok(id)
     }
 
-    #[doc(hidden)]
     pub fn release_fixed_reader(&mut self, reader: u64) -> bool {
         self.fixed_readers.readers.remove(&reader).is_some()
     }
 
     /// Whether any fixed reader is allocated, so a fixed step has someone to sample for.
-    #[doc(hidden)]
     pub fn has_fixed_readers(&self) -> bool {
         !self.fixed_readers.readers.is_empty()
     }
 
-    #[doc(hidden)]
     pub fn prepare_fixed_frame(&self, reader: u64, tick: u32) -> Result<PreparedFixedFrame, FixedFrameError> {
         let reader_state = self
             .fixed_readers
@@ -115,7 +112,6 @@ impl InputResource {
         Ok(history::sample(&user.fixed_history, cursor, tick, &actions))
     }
 
-    #[doc(hidden)]
     pub fn commit_fixed_frame(&mut self, prepared: PreparedFixedFrame) -> Result<(), FixedFrameError> {
         let reader = self
             .fixed_readers
@@ -253,8 +249,6 @@ pub fn prepare_world_frame(world: &acacia_ecs::World, reader: u64) -> Result<Pre
         .get_resource::<acacia_ecs::FixedTimestep>()
         .ok_or(FixedFrameError::InvalidReader)?
         .tick_count as u32;
-    world
-        .get_resource::<InputResource>()
-        .ok_or(FixedFrameError::InvalidReader)?
-        .prepare_fixed_frame(reader, tick)
+    let input = world.get_resource::<Input>().ok_or(FixedFrameError::InvalidReader)?;
+    InputState::of(&input).prepare_fixed_frame(reader, tick)
 }

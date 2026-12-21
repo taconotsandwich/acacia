@@ -3,11 +3,9 @@ use super::user_access::{read_user, write_user};
 #[cfg(feature = "input-maps")]
 use acacia_ffi_abi::query_out_slice;
 #[cfg(feature = "input-maps")]
-use acacia_input::{InputDeviceId, InputResource, InputUserError};
+use acacia_input::{InputDeviceId, InputUserError};
 #[cfg(feature = "input-maps")]
 use acacia_scripting_core::error_buffer::set_last_error;
-#[cfg(feature = "input-maps")]
-use acacia_scripting_core::ffi::access::{read_resource, write_resource};
 #[cfg(not(feature = "input-maps"))]
 use acacia_scripting_core::{FfiBool, StatusCode};
 #[cfg(feature = "input-maps")]
@@ -28,7 +26,7 @@ fn user_error(error: InputUserError) -> StatusCode {
 pub extern "C" fn acacia_input_user_count() -> i32 {
     acacia_ffi_abi::guard(|| {
         crate::with_input_maps!((), 0, {
-            read_resource::<InputResource, _>(|input| i32::try_from(input.users().count()).unwrap_or(0)).unwrap_or(0)
+            crate::read_input(|input| i32::try_from(input.users().count()).unwrap_or(0)).unwrap_or(0)
         })
     })
 }
@@ -62,7 +60,7 @@ pub unsafe extern "C" fn acacia_input_user_indices(out_ptr: *mut i32, out_capaci
                     return 0;
                 }
             };
-            read_resource::<InputResource, _>(|input| {
+            crate::read_input(|input| {
                 let indices = input.users().filter_map(|user| user.index()).collect::<Vec<_>>();
                 let Ok(count) = i32::try_from(indices.len()) else {
                     return 0;
@@ -82,7 +80,7 @@ pub unsafe extern "C" fn acacia_input_user_indices(out_ptr: *mut i32, out_capaci
 pub extern "C" fn acacia_input_add_user() -> i32 {
     acacia_ffi_abi::guard(|| {
         crate::with_input_maps!((), -1, {
-            write_resource::<InputResource, _>(|input| {
+            crate::write_input(|input| {
                 input.add_user().map_or_else(
                     |error| {
                         user_error(error);

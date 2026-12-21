@@ -2,7 +2,8 @@ use acacia_core::Entity;
 use acacia_ecs::World;
 use glam::{Vec2, Vec3};
 
-use crate::{Water, WaterKind, WaterSurface, WaterSurfaces};
+use crate::engine::Water;
+use crate::{WaterKind, WaterSurface, WaterSurfaces};
 
 #[test]
 fn world_queries_preserve_batch_positions_and_missing_water() {

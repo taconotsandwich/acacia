@@ -8,6 +8,7 @@ pub mod layout;
 pub mod pointer;
 pub mod provider;
 pub mod raw;
+pub mod script;
 pub mod types;
 pub mod window_feed;
 

@@ -95,8 +95,8 @@ fn resolve_camera2d_zone_query(
     let layers = acacia_zone::ZoneLayerMask::new(camera.camera.zone_layers);
     if let Some(anchor) = camera.camera.zone_anchor {
         if let Some(anchor_tx) = world.query_one::<&WorldTransform2D, Active, ()>(anchor) {
-            let pos = anchor_tx.get().position;
-            match acacia_zone::Zones::query_2d(world, pos, layers) {
+            let pos = anchor_tx.get().position();
+            match acacia_zone::engine::Zones::query_2d(world, pos, layers) {
                 Ok(query) => return (Some(acacia_zone::ZoneQuery::Query2D(query)), Some(anchor)),
                 Err(error) => {
                     tracing::warn!(
@@ -118,7 +118,7 @@ fn resolve_camera2d_zone_query(
             );
         }
     }
-    match acacia_zone::Zones::query_2d(world, camera.transform.position, layers) {
+    match acacia_zone::engine::Zones::query_2d(world, camera.transform.position(), layers) {
         Ok(query) => (Some(acacia_zone::ZoneQuery::Query2D(query)), None),
         Err(error) => {
             tracing::warn!(
@@ -135,7 +135,7 @@ fn resolve_camera2d_zone_query(
 /// Prepare the view, sprites and contributed draws for `camera`, replacing
 /// what `PreRender` prepared for the active camera.
 pub fn prepare_camera_2d_job(world: &mut World, camera: &RenderCamera2D) {
-    crate::parallax::prepare_parallax(world, camera.transform.position);
+    crate::parallax::prepare_parallax(world, camera.transform.position());
     prepare_sprite_view_uniform(world, Some(camera));
     prepare_sprite_frame(world, Some(&Render2DView::Camera2D(*camera)), false);
     let hooks: Vec<PrepareRenderDraws2D> = world

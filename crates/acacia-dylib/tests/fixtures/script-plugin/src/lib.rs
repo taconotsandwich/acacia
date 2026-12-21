@@ -9,7 +9,7 @@
 //! `Ticker::on_destroy` fired, which is how the end-to-end test observes that the
 //! wired lifecycle systems and teardown observer actually reached this library.
 //!
-//! `Ticker::update` also reads the host's `TimeResource` and publishes what it
+//! `Ticker::update` also reads the host's `Time` and publishes what it
 //! saw. That read is the only way to exercise resource access from a *real*
 //! plugin: this crate is compiled as its own cargo graph, so every `TypeId` it
 //! mints differs from the host's, and an in-process test - which shares one graph
@@ -20,36 +20,36 @@
 //! own drop thunk, so the host can only observe them through a byte copy - which
 //! is exactly what `script_plugin_trail_summary` provides.
 //!
-//! A third script, `InputCounter`, reads the host's `InputResource` the same way
-//! and reports how many of its updates saw the Space key held, so a host test can
-//! drive keyboard state into a play session and watch a real plugin script react.
+//! A third script, `InputCounter`, reads the host's `Input` the same way
+//! and reports how many of its updates saw an active input frame.
 
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use std::sync::Mutex;
 
+use acacia::app::Time;
 use acacia::core::{Asset, AssetRef, Resource};
-use acacia::input::{ControlId, InputResource};
+use acacia::input::Input;
 use acacia::plugin::export_plugin;
-use acacia::script::{data, script, NodeRef, OnDestroy, ScriptCtx, TimeResource, Update};
+use acacia::script::{data, script, NodeRef, OnDestroy, ScriptCtx, Update};
 
 // The dylib's statics are process-global and shared across every load of this
 // file in the process; `script_plugin_reset` zeroes them so a test can start from
 // a known baseline.
 static UPDATE_COUNT: AtomicUsize = AtomicUsize::new(0);
 static DESTROY_COUNT: AtomicUsize = AtomicUsize::new(0);
-/// How many `InputCounter::update` calls resolved the host's `InputResource`.
+/// How many `InputCounter::update` calls resolved the host's `Input`.
 /// A host test reads this to tell "the script never ran" apart from "the script
-/// ran and read nothing held".
+/// ran and read no active frame".
 static INPUT_UPDATE_COUNT: AtomicUsize = AtomicUsize::new(0);
-/// Of those, how many saw [`SPACE_CONTROL`] held.
+/// Of those, how many saw an active input frame (`frame_number() > 0`).
 static INPUT_HELD_COUNT: AtomicUsize = AtomicUsize::new(0);
-/// The `delta_time` this library last read out of the host's `TimeResource`,
+/// The `delta_secs` this library last read out of the host's `Time`,
 /// stored as raw `f32` bits so it can cross the FFI boundary as one integer.
 /// Sentinel `MISSING_DELTA_BITS` means the lookup returned `None`.
 static LAST_DELTA_BITS: AtomicU32 = AtomicU32::new(MISSING_DELTA_BITS);
 
 /// Not a valid `f32` bit pattern this test would ever see: it marks "the script
-/// asked for `TimeResource` and the host handed back nothing".
+/// asked for `Time` and the host handed back nothing".
 const MISSING_DELTA_BITS: u32 = u32::MAX;
 
 /// What `Trail::update` last saw in its own `Vec` fields, rendered as text so the
@@ -99,13 +99,13 @@ impl Default for WeaponStatsV2 {
 /// through the exported getters below, so the lifecycle-wiring assertions are
 /// unchanged.
 ///
-/// The declared `resource_read(TimeResource)` makes `Ticker` a *declared* script
+/// The declared `resource_read(Time)` makes `Ticker` a *declared* script
 /// (host ticks it through a schedule node instead of the exclusive runner) and
-/// bakes a layout claim for `TimeResource` into the manifest - so loading this
+/// bakes a layout claim for `Time` into the manifest - so loading this
 /// dylib exercises the registration-time claim validation and the resolve-time
 /// layout handshake against the real host across a real plugin boundary. The
 /// `execution_order` is likewise read back host-side from the loaded manifest.
-#[script(execution_order(-8), access(resource_read(TimeResource)))]
+#[script(execution_order(-8), access(resource_read(Time)))]
 #[derive(Default, Clone)]
 struct Ticker {
     /// A plain scalar field.
@@ -129,12 +129,12 @@ impl Update for Ticker {
         self.ticks += 1;
         UPDATE_COUNT.fetch_add(1, Ordering::SeqCst);
         // Read an engine resource from inside a real plugin dylib. This library is
-        // its own compilation graph, so `TypeId::of::<TimeResource>()` here is a
+        // its own compilation graph, so `TypeId::of::<Time>()` here is a
         // different number from the host's - the read only works because the host
         // resolves the resource by name. Record what came back so the host test can
         // assert it saw the real, host-inserted value.
-        let bits = match cx.resource::<TimeResource>() {
-            Some(time) => time.delta_time.to_bits(),
+        let bits = match cx.resource::<Time>() {
+            Some(time) => time.delta_secs().to_bits(),
             None => MISSING_DELTA_BITS,
         };
         LAST_DELTA_BITS.store(bits, Ordering::SeqCst);
@@ -196,33 +196,23 @@ impl Update for Trail {
     }
 }
 
-/// The control path the host mints for an injected Space key press. It is only
-/// interned once the host applies a first keyboard event, so a missing entry is
-/// the ordinary "nothing has been pressed yet" state, not a fault.
-const SPACE_CONTROL: &str = "Keyboard/Space";
-
-/// A native script that reads live keyboard state out of the host's
-/// `InputResource` and counts the updates that saw Space held.
+/// A native script that reads live input state out of the host's
+/// `Input` and counts the updates that saw an active input frame.
 ///
 /// Same `resource_read` shape as `Ticker`, against a resource the host only has
 /// when the input package is in the graph - so this covers the second entry in
-/// the host's resource allowlist across a real plugin boundary, and lets a play
-/// session drive input into a Rust script the same way it drives a C# one.
-#[script(access(resource_read(InputResource)))]
+/// the host's resource allowlist across a real plugin boundary.
+#[script(access(resource_read(Input)))]
 #[derive(Default, Clone)]
 struct InputCounter;
 
 impl Update for InputCounter {
     fn update(&mut self, cx: &mut ScriptCtx) {
-        let Some(input) = cx.resource::<InputResource>() else {
+        let Some(input) = cx.resource::<Input>() else {
             return;
         };
         INPUT_UPDATE_COUNT.fetch_add(1, Ordering::SeqCst);
-        let held = input
-            .interner
-            .lookup(SPACE_CONTROL)
-            .is_some_and(|id| input.raw_state.keyboard.is_held(ControlId(id)));
-        if held {
+        if input.frame_number() > 0 {
             INPUT_HELD_COUNT.fetch_add(1, Ordering::SeqCst);
         }
     }
@@ -240,21 +230,20 @@ pub extern "C" fn script_plugin_destroy_count() -> usize {
     DESTROY_COUNT.load(Ordering::SeqCst)
 }
 
-/// The `delta_time` this library last read from the host's `TimeResource`, as raw
+/// The `delta_secs` this library last read from the host's `Time`, as raw
 /// `f32` bits; `u32::MAX` means the lookup found nothing.
 #[unsafe(no_mangle)]
 pub extern "C" fn script_plugin_last_delta_bits() -> u32 {
     LAST_DELTA_BITS.load(Ordering::SeqCst)
 }
 
-/// Number of `InputCounter::update` calls that resolved the host's
-/// `InputResource`.
+/// Number of `InputCounter::update` calls that resolved the host's `Input`.
 #[unsafe(no_mangle)]
 pub extern "C" fn script_plugin_input_update_count() -> usize {
     INPUT_UPDATE_COUNT.load(Ordering::SeqCst)
 }
 
-/// Of those, the number that saw Space held.
+/// Of those, the number that saw an active input frame.
 #[unsafe(no_mangle)]
 pub extern "C" fn script_plugin_input_held_count() -> usize {
     INPUT_HELD_COUNT.load(Ordering::SeqCst)

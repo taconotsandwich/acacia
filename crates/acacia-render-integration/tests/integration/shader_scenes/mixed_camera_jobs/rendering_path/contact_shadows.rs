@@ -56,11 +56,10 @@ fn contact_pixel(gpu: &GpuDevice, scene: Scene, enabled: bool, blocker: bool, tr
     }
     app.world.add_component(
         light,
-        WorldTransform3D {
-            position: FACE + Vec3::new(-2.0, 0.0, 2.0),
-            rotation: Quat::from_rotation_y(3.0 * FRAC_PI_4),
-            ..Default::default()
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(FACE + Vec3::new(-2.0, 0.0, 2.0))
+            .with_local_rotation(Quat::from_rotation_y(3.0 * FRAC_PI_4))
+            .to_world(),
     );
     if scene.secondary {
         let other = app.world.spawn();
@@ -74,17 +73,16 @@ fn contact_pixel(gpu: &GpuDevice, scene: Scene, enabled: bool, blocker: bool, tr
         );
         app.world.add_component(
             other,
-            WorldTransform3D {
-                rotation: Quat::from_rotation_y(-3.0 * FRAC_PI_4),
-                ..Default::default()
-            },
+            acacia_ecs::Transform3D::identity()
+                .with_local_rotation(Quat::from_rotation_y(-3.0 * FRAC_PI_4))
+                .to_world(),
         );
     }
     if transparent {
         shadow_occluder(&mut app, FACE - Vec3::Z * 4.1, 8.0);
     }
     if let Some(length) = scene.zone_length {
-        acacia_zone::Zones::install(&mut app.world);
+        acacia_zone::engine::Zones::install(&mut app.world);
         acacia_material::ZoneOverrides::register(&mut app.world);
         let binding = app
             .world

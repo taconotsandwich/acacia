@@ -2,7 +2,6 @@ use crate::ffi_types::{FfiAudioStreamBufferOptions, FfiAudioStreamBufferStatus};
 use acacia_ffi_abi::{self as abi, In, Out};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::{report, set_last_error};
-use acacia_scripting_core::ffi::access::read_resource_optional;
 
 use crate::value;
 use acacia_audio_codec::stream::buffers::StreamBufferOptions;
@@ -16,7 +15,7 @@ pub extern "C" fn acacia_audio_get_stream_buffers(out: Out<'_, FfiAudioStreamBuf
             Ok(out) => out,
             Err(status) => return status,
         };
-        let result = read_resource_optional::<AudioState, _>(AudioState::stream_buffers)
+        let result = crate::read_audio_optional(AudioState::stream_buffers)
             .flatten()
             .map(|options| FfiAudioStreamBufferOptions {
                 ring_ms: options.ring_ms,
@@ -60,7 +59,7 @@ pub extern "C" fn acacia_audio_get_stream_buffer_status(out: Out<'_, FfiAudioStr
             Ok(out) => out,
             Err(status) => return status,
         };
-        let result = read_resource_optional::<AudioState, _>(AudioState::stream_buffer_status)
+        let result = crate::read_audio_optional(AudioState::stream_buffer_status)
             .flatten()
             .map(|status| FfiAudioStreamBufferStatus {
                 active_decoders: status.active_decoders,

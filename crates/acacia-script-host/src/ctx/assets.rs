@@ -267,13 +267,13 @@ impl AssetSeam {
             binary_bytes: |handle, out| {
                 let asset = binary_asset(handle).map_err(flatten)?;
                 out.clear();
-                out.extend_from_slice(&asset.bytes);
+                out.extend_from_slice(asset.bytes());
                 Ok(())
             },
             text: |handle, out| {
                 let asset = text_asset(handle).map_err(flatten)?;
                 out.clear();
-                out.push_str(&asset.text);
+                out.push_str(asset.text());
                 Ok(())
             },
             type_name: |world, id, out| {

@@ -12,7 +12,7 @@ use acacia_ecs::{Active, IncludeInactive, Phase, Query, Res, ResMut, With, Witho
 
 use acacia_audio_device::state::{CachedAttachedPose, CachedVoiceUpdate};
 use acacia_audio_device::{
-    AudioSourceDomain, AudioSourceKey, AudioState, state::AudioSourceVelocityCache, state::velocity_from_delta,
+    Audio, AudioSourceDomain, AudioSourceKey, AudioState, state::AudioSourceVelocityCache, state::velocity_from_delta,
 };
 use acacia_audio_mixer::command::AudioCommand;
 #[cfg(feature = "dimension-2d")]
@@ -114,9 +114,10 @@ pub(super) fn audio_source_spatial_update(
     >,
     velocity_cache: Option<ResMut<'_, AudioSourceVelocityCache>>,
     time: Option<Res<'_, Time>>,
-    state: Option<ResMut<'_, AudioState>>,
+    audio: Option<ResMut<'_, Audio>>,
 ) {
-    let Some(mut state) = state else { return };
+    let Some(mut audio) = audio else { return };
+    let state = AudioState::of_mut(&mut audio);
     let Some(mut velocity_cache) = velocity_cache else {
         return;
     };
@@ -126,12 +127,12 @@ pub(super) fn audio_source_spatial_update(
     {
         for (entity, source, transform) in sources_3d.iter() {
             update_source_spatial(
-                &mut state,
+                state,
                 &mut velocity_cache,
                 entity,
                 AudioSourceDomain::Source3D,
                 source.settings(),
-                (transform.position, transform.rotation),
+                (transform.position(), transform.rotation()),
                 dt,
             );
         }
@@ -141,14 +142,14 @@ pub(super) fn audio_source_spatial_update(
     {
         for (entity, source, transform) in sources_2d.iter() {
             update_source_spatial(
-                &mut state,
+                state,
                 &mut velocity_cache,
                 entity,
                 AudioSourceDomain::Source2D,
                 source.settings(),
                 (
-                    glam::Vec3::new(transform.position.x, transform.position.y, 0.0),
-                    glam::Quat::from_rotation_z(transform.rotation),
+                    glam::Vec3::new(transform.position().x, transform.position().y, 0.0),
+                    glam::Quat::from_rotation_z(transform.rotation()),
                 ),
                 dt,
             );
@@ -165,11 +166,11 @@ pub(super) fn audio_source_spatial_update(
                 };
                 if state.tracked_audio_sources.contains_key(&key) {
                     update_attached_spatial(
-                        &mut state,
+                        state,
                         &mut velocity_cache,
                         entity,
                         AudioSourceDomain::Source3D,
-                        (transform.position, transform.rotation),
+                        (transform.position(), transform.rotation()),
                     );
                 }
             }
@@ -184,13 +185,13 @@ pub(super) fn audio_source_spatial_update(
                 };
                 if state.tracked_audio_sources.contains_key(&key) {
                     update_attached_spatial(
-                        &mut state,
+                        state,
                         &mut velocity_cache,
                         entity,
                         AudioSourceDomain::Source2D,
                         (
-                            glam::Vec3::new(transform.position.x, transform.position.y, 0.0),
-                            glam::Quat::from_rotation_z(transform.rotation),
+                            glam::Vec3::new(transform.position().x, transform.position().y, 0.0),
+                            glam::Quat::from_rotation_z(transform.rotation()),
                         ),
                     );
                 }
@@ -318,7 +319,7 @@ pub(super) fn audio_source_cleanup(
         (With<WorldTransform2D>, Without<AudioSource2D>),
     >,
     mut scratch: ResMut<'_, AudioCleanupScratch>,
-    state: Option<ResMut<'_, AudioState>>,
+    audio: Option<ResMut<'_, Audio>>,
     velocity_cache: Option<ResMut<'_, AudioSourceVelocityCache>>,
 ) {
     let scratch = &mut *scratch;
@@ -327,7 +328,8 @@ pub(super) fn audio_source_cleanup(
     scratch.dead_entries.clear();
     scratch.alive_voices.clear();
 
-    let Some(mut state) = state else { return };
+    let Some(mut audio) = audio else { return };
+    let state = AudioState::of_mut(&mut audio);
 
     #[cfg(feature = "dimension-3d")]
     {

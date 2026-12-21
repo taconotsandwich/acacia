@@ -1,9 +1,10 @@
 #[path = "fixtures/audio.rs"]
 mod script_fixture;
 use crate::rust_scripts::{run_native_boot_attach, wire_native_rust_scripts};
+use acacia_audio::engine::AudioState;
 use acacia_audio::{
-    AudioClock, AudioDevices, AudioEvents, AudioInput, AudioMixer, AudioMixerSettings, AudioNotice, AudioState,
-    BeatClock, BusId, DspClock,
+    Audio, AudioClock, AudioDevices, AudioEvents, AudioInput, AudioMixer, AudioMixerSettings, AudioNotice, BeatClock,
+    BusId, DspClock,
 };
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_script_fields::PendingScriptFields;
@@ -20,11 +21,11 @@ fn audio_script_plays_changes_effects_and_reads_host_notices() {
     let state = AudioState::new(sender, &config);
     let mixer = AudioMixer::new(state.mixer_parts(), &config).unwrap();
     let clock = Arc::new(DspClock::new(config.sample_rate));
-    app.add_resource(state);
+    app.add_resource(state.into_audio());
     app.add_resource(mixer);
     app.add_resource(AudioClock(clock.clone()));
     app.add_resource(BeatClock::new(clock));
-    let events = AudioEvents::new(&app.world.resource::<AudioState>(), 512, 0x6163_6163_6961).unwrap();
+    let events = AudioEvents::new(AudioState::of(&app.world.resource::<Audio>()), 512, 0x6163_6163_6961).unwrap();
     app.add_resource(events);
     app.add_resource(config);
     app.add_resource(AudioInput::new());
@@ -50,7 +51,12 @@ fn audio_script_plays_changes_effects_and_reads_host_notices() {
     app.run_once();
     assert_eq!(script_fixture::script_audio_plugin_starts(), 1);
     assert_eq!(script_fixture::script_audio_plugin_beats(), 1);
-    assert_eq!(app.world.resource::<AudioState>().voice_pool.virtual_count(), 1);
+    assert_eq!(
+        AudioState::of(&app.world.resource::<Audio>())
+            .voice_pool
+            .virtual_count(),
+        1
+    );
     assert_eq!(
         app.world.resource::<AudioMixer>().bus(BusId(0)).unwrap().effects[0]
             .as_ref()

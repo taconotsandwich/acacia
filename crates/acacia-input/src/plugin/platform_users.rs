@@ -1,7 +1,7 @@
-use super::InputResource;
+use super::InputState;
 use crate::provider::InputProvider;
 
-impl InputResource {
+impl InputState {
     /// Pairs each unowned device that reports a platform user to the first user
     /// holding another device of that platform user. Devices a user released
     /// stay unpaired until they are paired again or reconnect.

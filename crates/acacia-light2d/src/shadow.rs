@@ -209,7 +209,7 @@ pub fn prepare_shadow_frame(
     // component has no `casts_shadows` flag yet.
     let mut candidates: Vec<(Entity, Vec2, f32)> = Vec::new();
     for (entity, transform, light) in point_lights.iter() {
-        candidates.push((entity, transform.position, light.radius));
+        candidates.push((entity, transform.position(), light.radius));
     }
     candidates.sort_by_key(|(e, _, _)| e.index());
 

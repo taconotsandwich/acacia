@@ -47,8 +47,8 @@ fn tile(id: u32, mesh: AssetId, collision: TileCollision3D) -> TileDef3D {
 /// A static-body tilemap of `tiles` with tile 0 at each of `cells`.
 fn spawn_tilemap(world: &mut World, tiles: Vec<TileDef3D>, cells: &[IVec3]) -> Entity {
     let tileset = Handle::new(AssetId::new());
-    tileset.set_loading();
-    tileset.set_loaded(Tileset3D::new(tiles).unwrap());
+    acacia_loader::engine::handle_set_loading(&tileset);
+    acacia_loader::engine::handle_set_loaded(&tileset, Tileset3D::new(tiles).unwrap());
     let mut tilemap = Tilemap3D::new();
     tilemap.set_tileset(tileset);
     for &cell in cells {
@@ -191,7 +191,7 @@ fn part_meshes_give_box_none_its_bounds_and_mesh_none_its_triangles() {
         let bytes = encode_mesh(&cube_mesh()).unwrap();
         server.load_from_bytes::<Mesh>(cube, &bytes);
         server.load_from_bytes::<Mesh>(missing, &bytes);
-        server.get_handle::<Mesh>(missing).unwrap().set_missing();
+        acacia_loader::engine::handle_set_missing(&server.get_handle::<Mesh>(missing).unwrap());
     }
     let world = &mut app.world;
     let entity = spawn_tilemap(
@@ -232,11 +232,11 @@ fn chunk_colliders_bake_the_tilemap_scale_and_copy_its_props() {
     let entity = spawn_tilemap(world, vec![tile(0, AssetId::new(), UNIT_BOX)], &[IVec3::ZERO, IVec3::X]);
     world.add_component(
         entity,
-        WorldTransform3D {
-            position: Vec3::new(5.0, 0.0, 0.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::new(-2.0, 1.0, 1.0),
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(Vec3::new(5.0, 0.0, 0.0))
+            .with_local_rotation(Quat::IDENTITY)
+            .with_local_scale(Vec3::new(-2.0, 1.0, 1.0))
+            .to_world(),
     );
     let trigger = ColliderProps3D {
         is_trigger: true,

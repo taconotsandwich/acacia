@@ -124,7 +124,10 @@ fn node_asset_root_dimension_reads_loaded_asset_root_kind() {
     let status = acacia_node_asset_root_dimension(handle, Out::from(&mut dimension));
 
     assert_eq!(status, StatusCode::Ok);
-    assert_eq!(dimension, acacia_node::NodeDimension::General.as_u8());
+    assert_eq!(
+        dimension,
+        acacia_node::engine::node_dimension_as_u8(acacia_node::NodeDimension::General)
+    );
 }
 
 #[test]
@@ -306,7 +309,10 @@ fn node_asset_ffi_reserves_until_flush_and_keeps_data_after_unload() {
             crate::ffi::node::acacia_node_get_dimension(root, Out::from(&mut dimension)),
             StatusCode::Ok
         );
-        assert_eq!(dimension, acacia_node::NodeDimension::General.as_u8());
+        assert_eq!(
+            dimension,
+            acacia_node::engine::node_dimension_as_u8(acacia_node::NodeDimension::General)
+        );
         assert_eq!(acacia_node_asset_unload(handle), StatusCode::Ok);
         root
     })

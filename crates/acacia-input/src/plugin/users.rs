@@ -1,11 +1,10 @@
-use super::InputResource;
+use super::InputState;
 use crate::provider::InputProvider;
 use crate::users::{InputUserError, UserState};
 use crate::{FrameInput, InputDeviceId, InputUser};
 
-impl InputResource {
+impl InputState {
     /// Clears play-owned users, pairings and overrides when play ends, not on reload.
-    #[doc(hidden)]
     pub fn end_play(&mut self) {
         let devices = self
             .users

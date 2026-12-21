@@ -6,7 +6,9 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use acacia_app::App;
-use acacia_audio::{AudioEffectKind, AudioInspection, AudioLiveEdit, AudioMixer, AudioPlugin, AudioState};
+use acacia_audio::{
+    Audio, AudioEffectKind, AudioInspection, AudioLiveEdit, AudioMixer, AudioPlugin, engine::AudioState,
+};
 use acacia_audio_session_editor::catalog::load_mixer;
 use acacia_audio_session_editor::live::LiveObservation;
 use acacia_loader::AssetLoaderPlugin;
@@ -28,7 +30,7 @@ impl Recorder {
         app.add_plugin(AssetLoaderPlugin);
         app.add_resource(load_mixer(MIXER).unwrap());
         app.add_plugin(AudioPlugin::without_output());
-        let state = app.world.remove_resource::<AudioState>().unwrap();
+        let state = AudioState::from_audio(app.world.remove_resource::<Audio>().unwrap());
         let mixer = app.world.remove_resource::<AudioMixer>().unwrap();
         let snapshot = Box::new(AudioInspection::capture(&state, &mixer, None, None));
         Self {

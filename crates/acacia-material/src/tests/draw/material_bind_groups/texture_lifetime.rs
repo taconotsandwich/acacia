@@ -2,19 +2,13 @@ use super::*;
 use crate::StylizedMaterial;
 
 fn image(value: u8) -> Texture {
-    Texture {
-        width: 1,
-        height: 1,
-        format: ImageFormat::Rgba8,
-        data: vec![value, value, value, 255],
-        mips: Vec::new(),
-    }
+    acacia_image::engine::texture_new(1, 1, ImageFormat::Rgba8, vec![value, value, value, 255], Vec::new())
 }
 
 fn loaded_image(id: AssetId, value: u8) -> Handle<Texture> {
     let handle = Handle::new(id);
-    assert!(handle.set_loading());
-    assert!(handle.set_loaded(image(value)));
+    assert!(acacia_loader::engine::handle_set_loading(&handle));
+    assert!(acacia_loader::engine::handle_set_loaded(&handle, image(value)));
     handle
 }
 
@@ -112,7 +106,7 @@ fn material_slots_keep_distinct_instances_of_the_same_texture_alive() {
     assert!(textures.view(first_gpu).is_err());
     assert!(textures.view(second_gpu).is_ok());
 
-    assert!(second.reload_with(image(200)));
+    assert!(acacia_loader::engine::handle_reload_with(&second, image(200)));
     store.get_or_update(
         material_id,
         &material,

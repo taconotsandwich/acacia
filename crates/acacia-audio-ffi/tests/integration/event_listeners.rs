@@ -19,7 +19,7 @@ fn effective(id: u32) -> (StatusCode, (u8, u8)) {
 #[test]
 fn event_listener_ffi_validates_and_updates_prepared_voices() {
     let (mut world, rx) = audio_world();
-    let events = AudioEvents::new(&world.resource::<AudioState>(), 512, 0x6163_6163_6961).unwrap();
+    let events = AudioEvents::new(AudioState::of(&world.resource::<Audio>()), 512, 0x6163_6163_6961).unwrap();
     world.insert_resource(events);
     let (id, voice_id) = enter_world(&mut world, |scope| {
         let definition = configured_asset(|definition| {
@@ -81,7 +81,9 @@ fn event_listener_ffi_validates_and_updates_prepared_voices() {
     })
     .expect("no world is bound");
     assert_eq!(
-        world.resource::<AudioState>().voice_listeners(voice_id).unwrap(),
+        AudioState::of(&world.resource::<Audio>())
+            .voice_listeners(voice_id)
+            .unwrap(),
         ListenerSelection::default()
     );
     enter_world(&mut world, |_| {

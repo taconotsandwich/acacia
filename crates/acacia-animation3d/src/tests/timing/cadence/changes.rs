@@ -48,7 +48,10 @@ fn a_structural_change_evaluates_at_once_off_the_interval() {
             }
             Change::SkeletonReload => {
                 let skeleton = app.world.get::<SkeletonRef>(entity).unwrap().skeleton.clone();
-                assert!(skeleton.reload_with(skeleton.get().unwrap().as_ref().clone()));
+                assert!(acacia_loader::engine::handle_reload_with(
+                    &skeleton,
+                    skeleton.get().unwrap().as_ref().clone()
+                ));
             }
             Change::Restore => saved.restore(&mut app.world).unwrap(),
         }
@@ -62,7 +65,7 @@ fn a_new_animator_evaluates_at_once_then_keeps_its_phase() {
     let (mut app, entity) = cadenced(SceneIds::new(), 2);
     align(&mut app, entity, 4);
     // One frame past the phase.
-    app.world.resource_mut::<Time>().advance_seconds_before_schedule(0.0);
+    acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<Time>()).advance_seconds_before_schedule(0.0);
     let expected = [0.1, 0.1, 0.1, 0.28];
     for (dt, expected) in [0.1, 0.05, 0.07, 0.06].into_iter().zip(expected) {
         tick(&mut app, dt, FrameExecution::UpdateOnly);
@@ -273,7 +276,7 @@ fn hold_drawn_at_full_alpha_replaces_history_without_blending_from_stale_pose() 
         ],
         CurveInterpolation::Linear,
     );
-    assert!(clip.reload_with(jumped));
+    assert!(acacia_loader::engine::handle_reload_with(&clip, jumped));
     align(&mut app, entity, 4);
 
     for frame in 0..9 {

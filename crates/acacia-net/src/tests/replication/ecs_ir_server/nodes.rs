@@ -125,19 +125,17 @@ fn a_child_of_an_unreplicated_parent_flipped_on_y_replicates_its_world_pose() {
     }
     fixture.world.add_component(
         parent,
-        Transform2D {
-            position: Vec2::new(4.0, 2.0),
-            rotation: 0.0,
-            scale: Vec2::new(1.0, -1.0),
-        },
+        Transform2D::identity()
+            .with_local_position(Vec2::new(4.0, 2.0))
+            .with_local_rotation(0.0)
+            .with_local_scale(Vec2::new(1.0, -1.0)),
     );
     fixture.world.add_component(
         fixture.entity,
-        Transform2D {
-            position: Vec2::new(1.0, 0.0),
-            rotation: 0.25,
-            scale: Vec2::ONE,
-        },
+        Transform2D::identity()
+            .with_local_position(Vec2::new(1.0, 0.0))
+            .with_local_rotation(0.25)
+            .with_local_scale(Vec2::ONE),
     );
     fixture.world.set_parent(fixture.entity, parent);
     fixture.world.propagate_transforms_2d();

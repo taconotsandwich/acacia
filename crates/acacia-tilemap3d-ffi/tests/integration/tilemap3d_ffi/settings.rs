@@ -79,8 +79,8 @@ fn ffi_coordinates_follow_the_cell_size_and_global_transform() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let entity = spawn_tilemap(loaded_tileset(), &[]);
-        let mut transform = WorldTransform3D::identity();
-        transform.position = Vec3::new(10.0, 0.0, -4.0);
+        let transform =
+            acacia_ecs::engine::world_transform_3d(Vec3::new(10.0, 0.0, -4.0), glam::Quat::IDENTITY, Vec3::ONE);
         add_transform(entity, transform);
         assert_eq!(
             acacia_tilemap3d_set_cell_size(entity, ffi(Vec3::new(2.0, 1.0, 1.0))),
@@ -133,9 +133,11 @@ fn ffi_coordinates_follow_the_cell_size_and_global_transform() {
 
         // A zero scale has no inverse, so no world point names a cell.
         with_world_mut(|w| {
-            w.get_component_mut::<WorldTransform3D>(acacia_core::Entity::from(entity))
-                .expect("transform present")
-                .scale = Vec3::new(1.0, 0.0, 1.0);
+            let global = w
+                .get_component_mut::<WorldTransform3D>(acacia_core::Entity::from(entity))
+                .expect("transform present");
+            *global =
+                acacia_ecs::engine::world_transform_3d(global.position(), global.rotation(), Vec3::new(1.0, 0.0, 1.0));
         });
         assert_eq!(
             acacia_tilemap3d_world_to_tile(entity, ffi(Vec3::ZERO), cell.out()),

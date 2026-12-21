@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use acacia_audio::{AudioBankAsset, AudioState};
+use acacia_audio::{Audio, AudioBankAsset, engine::AudioState};
 use acacia_script_host::editor::AssetId;
 
 use super::super::super::matrix::order::answer;
@@ -24,10 +24,7 @@ const WEIGHT: &str = "[[parameters]]\nname = \"weight\"\n\n[parameters.kind]\nty
 
 fn in_bank(stage: &Stage, name: &str, text: &str) -> String {
     let bank = stage.bank;
-    stage
-        .app
-        .world
-        .resource::<AudioState>()
+    AudioState::of(&stage.app.world.resource::<Audio>())
         .banks()
         .insert(bank, name, AudioBankAsset::Event(AssetId::new(), Arc::new(parse(text))))
         .unwrap();

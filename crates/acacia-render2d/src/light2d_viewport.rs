@@ -84,7 +84,7 @@ fn light_viewport(
     ppu: &PixelsPerUnit,
 ) -> LightViewport2D {
     let rect = viewport_rect_from_transform(camera, transform, screen, ppu);
-    let cam_pos = transform.position;
+    let cam_pos = transform.position();
     let half_w = (rect.max.x - rect.min.x) * 0.5;
     let half_h = (rect.max.y - rect.min.y) * 0.5;
 

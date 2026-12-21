@@ -26,6 +26,11 @@ pub(crate) fn load<T: Asset + Serialize>(server: &mut AssetServer, id: AssetId, 
     }
     let handle = server.load_from_bytes::<T>(id, &crate::asset_codec::encode(value).unwrap());
     server.process_dependencies();
-    assert_eq!(handle.state(), AssetState::Loaded, "{:?}", handle.error());
+    assert_eq!(
+        handle.state(),
+        AssetState::Loaded,
+        "{:?}",
+        acacia_loader::engine::handle_error(&handle)
+    );
     handle
 }

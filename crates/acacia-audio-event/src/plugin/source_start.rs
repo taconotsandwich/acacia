@@ -10,7 +10,7 @@ use acacia_ecs::{Active, Added, Phase, Query, Res, ResMut};
 use acacia_loader::AssetServer;
 
 use acacia_audio_core::{AudioClip, AudioError};
-use acacia_audio_device::{AudioSourceDomain, AudioSourceKey, AudioState};
+use acacia_audio_device::{Audio, AudioSourceDomain, AudioSourceKey, AudioState};
 #[cfg(feature = "dimension-2d")]
 use acacia_audio_mixer::components::AudioSource2D;
 #[cfg(feature = "dimension-3d")]
@@ -72,16 +72,17 @@ fn start_sources(
         ),
         Active,
     >,
-    state: Option<ResMut<'_, AudioState>>,
+    audio: Option<ResMut<'_, Audio>>,
     server: Option<Res<'_, AssetServer>>,
     mut starts: ResMut<'_, SourceStarts>,
 ) {
-    let Some(mut state) = state else { return };
+    let Some(mut audio) = audio else { return };
+    let state = AudioState::of_mut(&mut audio);
     starts.seen.clear();
     #[cfg(feature = "dimension-3d")]
     for (entity, source, transform) in sources_3d.iter_mut() {
         update_source(
-            &mut state,
+            state,
             server.as_deref(),
             &mut starts,
             AudioSourceKey {
@@ -89,13 +90,13 @@ fn start_sources(
                 domain: AudioSourceDomain::Source3D,
             },
             &mut source.settings,
-            transform.map(|transform| (transform.position, transform.rotation)),
+            transform.map(|transform| (transform.position(), transform.rotation())),
         );
     }
     #[cfg(feature = "dimension-2d")]
     for (entity, source, transform) in sources_2d.iter_mut() {
         update_source(
-            &mut state,
+            state,
             server.as_deref(),
             &mut starts,
             AudioSourceKey {
@@ -105,8 +106,8 @@ fn start_sources(
             &mut source.settings,
             transform.map(|transform| {
                 (
-                    transform.position.extend(0.0),
-                    glam::Quat::from_rotation_z(transform.rotation),
+                    transform.position().extend(0.0),
+                    glam::Quat::from_rotation_z(transform.rotation()),
                 )
             }),
         );

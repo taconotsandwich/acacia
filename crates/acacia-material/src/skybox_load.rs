@@ -232,36 +232,42 @@ fn state_mut(world: &mut World) -> &mut SkyboxLoadState {
 /// format so they can live as layers of a single cube texture.
 fn validate_cubemap_faces<I: std::ops::Deref<Target = Texture>>(faces: &[I]) -> Result<(), String> {
     let first = &faces[0];
+    let first_format = acacia_image::engine::texture_format(first);
     for (index, face) in faces.iter().enumerate() {
-        if !face.is_data_complete() {
+        let face_format = acacia_image::engine::texture_format(face);
+        if !acacia_image::engine::texture_is_data_complete(face) {
             return Err(format!("face {index} has incomplete image data"));
         }
-        if face.mip_count() > face.width.ilog2() + 1 {
+        if face.mip_level_count() > face.width().ilog2() + 1 {
             return Err(format!("face {index} has more mips than its extent supports"));
         }
-        if face.width != face.height {
+        if face.width() != face.height() {
             return Err(format!(
                 "face {index} is {}x{}; cubemap faces must be square",
-                face.width, face.height
+                face.width(),
+                face.height()
             ));
         }
-        if face.width != first.width || face.height != first.height {
+        if face.width() != first.width() || face.height() != first.height() {
             return Err(format!(
                 "face {index} is {}x{} but face 0 is {}x{}; all faces must match",
-                face.width, face.height, first.width, first.height
+                face.width(),
+                face.height(),
+                first.width(),
+                first.height()
             ));
         }
-        if face.format != first.format {
+        if face_format != first_format {
             return Err(format!(
                 "face {index} format {:?} differs from face 0 format {:?}",
-                face.format, first.format
+                face_format, first_format
             ));
         }
-        if face.mip_count() != first.mip_count() {
+        if face.mip_level_count() != first.mip_level_count() {
             return Err(format!(
                 "face {index} has {} mips but face 0 has {}; all faces must match",
-                face.mip_count(),
-                first.mip_count()
+                face.mip_level_count(),
+                first.mip_level_count()
             ));
         }
     }
@@ -273,7 +279,10 @@ fn validate_cubemap_faces<I: std::ops::Deref<Target = Texture>>(faces: &[I]) -> 
 /// format the faces use.
 fn build_cubemap_texture(gpu: &GpuDevice, textures: &mut TextureStore, faces: &[&Texture; 6]) -> Option<GpuTextureId> {
     let first = faces[0];
-    let format = acacia_render::texture_upload::image_texture_format(first.format, TextureColorSpace::Srgb);
+    let format = acacia_render::texture_upload::image_texture_format(
+        acacia_image::engine::texture_format(first),
+        TextureColorSpace::Srgb,
+    );
     let required_usages = acacia_rhi::TextureUsages::TEXTURE_BINDING | acacia_rhi::TextureUsages::COPY_DST;
     if !gpu
         .texture_format_capabilities(format)
@@ -282,13 +291,13 @@ fn build_cubemap_texture(gpu: &GpuDevice, textures: &mut TextureStore, faces: &[
         return None;
     }
 
-    let label = format!("skybox_cubemap_{}x{}", first.width, first.height);
+    let label = format!("skybox_cubemap_{}x{}", first.width(), first.height());
     let texture = gpu
         .create_texture(
             &acacia_rhi::TextureDescriptor::new(
                 acacia_rhi::Extent3d {
-                    width: first.width,
-                    height: first.height,
+                    width: first.width(),
+                    height: first.height(),
                     depth_or_array_layers: 6,
                 },
                 acacia_rhi::TextureDimension::D2,
@@ -296,7 +305,7 @@ fn build_cubemap_texture(gpu: &GpuDevice, textures: &mut TextureStore, faces: &[
                 required_usages,
             )
             .with_label(&label)
-            .with_mip_level_count(first.mip_count()),
+            .with_mip_level_count(first.mip_level_count()),
         )
         .ok()?;
     let handle = textures.import_external(&texture, format, texture.size(), 1);
@@ -304,12 +313,13 @@ fn build_cubemap_texture(gpu: &GpuDevice, textures: &mut TextureStore, faces: &[
     let texture = textures.texture(handle).expect("texture just created");
     let uploaded = (|| {
         for (face_index, face) in faces.iter().enumerate() {
-            for level in 0..face.mip_count() {
-                let mip = face.mip_level(level)?;
+            let face_format = acacia_image::engine::texture_format(face);
+            for level in 0..face.mip_level_count() {
+                let mip = acacia_image::engine::texture_mip_level(face, level)?;
                 // Block-compressed mips smaller than a block must be copied at a
                 // block-aligned extent or wgpu rejects the copy; `physical_extent`
                 // is a no-op for uncompressed formats.
-                let (copy_width, copy_height) = face.format.physical_extent(mip.width, mip.height);
+                let (copy_width, copy_height) = face_format.physical_extent(mip.width, mip.height);
                 let extent = acacia_rhi::Extent3d {
                     width: copy_width,
                     height: copy_height,
@@ -329,8 +339,8 @@ fn build_cubemap_texture(gpu: &GpuDevice, textures: &mut TextureStore, faces: &[
                     mip.data,
                     acacia_rhi::BufferDataLayout {
                         offset: 0,
-                        bytes_per_row: Some(face.format.bytes_per_row(mip.width)),
-                        rows_per_image: Some(face.format.rows_per_image(mip.height)),
+                        bytes_per_row: Some(face_format.bytes_per_row(mip.width)),
+                        rows_per_image: Some(face_format.rows_per_image(mip.height)),
                     },
                     extent,
                 )

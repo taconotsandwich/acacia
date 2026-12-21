@@ -164,10 +164,7 @@ impl Scene {
     fn play(mut self, samples: Vec<f32>, surface_materials: bool) -> Playing {
         self.app.update();
         let clip = AudioClip::buffered(samples.into(), 48_000, 1, CLIP_FRAMES as u64, 0.0);
-        let voice = self
-            .app
-            .world
-            .resource_mut::<AudioState>()
+        let voice = AudioState::of_mut(self.app.world.resource_mut::<Audio>())
             .play(
                 &clip,
                 &AudioPlayOptions {
@@ -188,10 +185,7 @@ impl Scene {
 
 impl Playing {
     fn configure(&mut self, layer_mask: u32, surface_materials: bool) {
-        self.scene
-            .app
-            .world
-            .resource_mut::<AudioState>()
+        AudioState::of_mut(self.scene.app.world.resource_mut::<Audio>())
             .set_geometry_occlusion(
                 self.voice,
                 Some(AudioGeometryOcclusion {
@@ -208,7 +202,8 @@ impl Playing {
     /// Run an update and read back what the ray found for the listener.
     fn loss(&mut self) -> Option<AudioOcclusion> {
         self.scene.app.update();
-        let audio = self.scene.app.world.resource::<AudioState>();
+        let audio_audio = self.scene.app.world.resource::<Audio>();
+        let audio = AudioState::of(&audio_audio);
         let state = audio.voice_geometry_occlusion(self.voice).unwrap().unwrap();
         assert_eq!(state.status, GeometryOcclusionStatus::Ready);
         let loss = audio.voice_listener_occlusion(self.voice, 0).unwrap();
@@ -219,7 +214,9 @@ impl Playing {
     /// Run an update and measure the settled second half of a render.
     fn level(&mut self) -> f32 {
         self.scene.app.update();
-        let samples = self.scene.app.world.resource::<AudioState>().render(4_096).unwrap();
+        let samples = AudioState::of(&self.scene.app.world.resource::<Audio>())
+            .render(4_096)
+            .unwrap();
         let tail = &samples[samples.len() / 2..];
         let energy: f32 = tail.iter().map(|sample| sample * sample).sum();
         (energy / tail.len() as f32).sqrt()
@@ -321,7 +318,8 @@ fn a_collider_without_a_usable_material_costs_blocked() {
         let mut playing = scene.play(dc(), true);
         close(playing.loss(), blocked);
         close(playing.loss(), blocked);
-        let audio = playing.scene.app.world.resource::<AudioState>();
+        let audio_audio = playing.scene.app.world.resource::<Audio>();
+        let audio = AudioState::of(&audio_audio);
         let issues = audio.room_issues();
         assert_eq!(issues.len(), 1, "{issues:?}");
         assert!(
@@ -343,12 +341,12 @@ fn a_material_only_a_bank_holds_costs_the_ray_until_its_bank_unloads() {
         close(playing.loss(), blocked);
         close(playing.loss(), blocked);
         assert_eq!(
-            playing.scene.app.world.resource::<AudioState>().room_issues(),
+            AudioState::of(&playing.scene.app.world.resource::<Audio>()).room_issues(),
             [format!("surface material '{reference}': it could not be loaded")]
         );
 
         let mut scene = Scene::new(dimension);
-        let banks = scene.app.world.resource::<AudioState>().banks().clone();
+        let banks = AudioState::of(&scene.app.world.resource::<Audio>()).banks().clone();
         let bank = banks.create("walls").unwrap();
         let material = Arc::new(AudioSurfaceMaterial {
             name: "Material".into(),
@@ -364,7 +362,7 @@ fn a_material_only_a_bank_holds_costs_the_ray_until_its_bank_unloads() {
         close(playing.loss(), params(THIN));
         close(playing.loss(), params(THIN));
         assert_eq!(
-            playing.scene.app.world.resource::<AudioState>().room_issues(),
+            AudioState::of(&playing.scene.app.world.resource::<Audio>()).room_issues(),
             [] as [String; 0]
         );
 
@@ -374,7 +372,7 @@ fn a_material_only_a_bank_holds_costs_the_ray_until_its_bank_unloads() {
         close(playing.loss(), params(THIN));
         assert!(banks.info(bank).unwrap().unloading);
         assert_eq!(
-            playing.scene.app.world.resource::<AudioState>().room_issues(),
+            AudioState::of(&playing.scene.app.world.resource::<Audio>()).room_issues(),
             [] as [String; 0]
         );
 
@@ -394,7 +392,7 @@ fn a_material_only_a_bank_holds_costs_the_ray_until_its_bank_unloads() {
         close(playing.loss(), blocked);
         close(playing.loss(), blocked);
         assert_eq!(
-            playing.scene.app.world.resource::<AudioState>().room_issues(),
+            AudioState::of(&playing.scene.app.world.resource::<Audio>()).room_issues(),
             [format!("surface material '{reference}': it could not be loaded")]
         );
     }

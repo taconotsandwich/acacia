@@ -98,8 +98,8 @@ fn seconds(value: f32) -> String {
 
 fn loaded(asset: AssetId, clip: SpriteAnimationClip) -> Handle<SpriteAnimationClip> {
     let handle = Handle::new(asset);
-    handle.set_loading();
-    handle.set_loaded(clip);
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, clip);
     handle
 }
 
@@ -122,7 +122,7 @@ impl Player {
             Ok(clip) => (loaded(asset, clip), None),
             Err(problem) => {
                 let gone = Handle::new(asset);
-                gone.set_missing();
+                acacia_loader::engine::handle_set_missing(&gone);
                 (gone, Some(problem))
             }
         };
@@ -166,7 +166,7 @@ impl Player {
         let held = acacia_animation2d::engine::animator_animation(&self.run.animator()).clone();
         match timing.clip() {
             Ok(clip) if held.state() == AssetState::Loaded => {
-                held.reload_with(clip);
+                acacia_loader::engine::handle_reload_with(&held, clip);
                 self.problem = None;
             }
             Ok(clip) => {
@@ -175,7 +175,7 @@ impl Player {
                 self.problem = None;
             }
             Err(problem) => {
-                held.set_missing();
+                acacia_loader::engine::handle_set_missing(&held);
                 self.problem = Some(problem);
             }
         }

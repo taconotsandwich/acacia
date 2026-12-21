@@ -50,11 +50,10 @@ impl Scene {
             .filter(|&e| app.world.get_component::<MeshRenderer>(e).is_some())
             .collect();
         assert_eq!(meshes.len(), 1);
-        *app.world.get_component_mut::<WorldTransform3D>(meshes[0]).unwrap() = WorldTransform3D {
-            position: Vec3::new(0.0, 0.0, 61.0 * scale),
-            scale: Vec3::new(124.0 * scale, 124.0 * scale, 2.0 * scale),
-            ..Default::default()
-        };
+        *app.world.get_component_mut::<WorldTransform3D>(meshes[0]).unwrap() = acacia_ecs::Transform3D::identity()
+            .with_local_position(Vec3::new(0.0, 0.0, 61.0 * scale))
+            .with_local_scale(Vec3::new(124.0 * scale, 124.0 * scale, 2.0 * scale))
+            .to_world();
         *app.world.get_component_mut::<WorldTransform3D>(camera).unwrap() = WorldTransform3D::default();
         let view = app.world.get_component_mut::<Camera3D>(camera).unwrap();
         view.set_projection_type(ProjectionType::Orthographic {
@@ -87,10 +86,9 @@ impl Scene {
         );
         app.world.add_component(
             light,
-            WorldTransform3D {
-                position: Vec3::new(0.0, 0.0, 50.0 * scale),
-                ..Default::default()
-            },
+            acacia_ecs::Transform3D::identity()
+                .with_local_position(Vec3::new(0.0, 0.0, 50.0 * scale))
+                .to_world(),
         );
         let pipeline = app.world.resource_mut::<AcaciaRenderer>();
         pipeline.shape_for(Some(acacia_render::RenderingPath::Deferred));

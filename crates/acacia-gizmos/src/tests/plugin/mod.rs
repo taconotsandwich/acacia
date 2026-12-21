@@ -62,10 +62,9 @@ fn plugin_collects_3d_renderer_components() {
     app.world.add_component(entity, Transform3D::identity());
     app.world.add_component(
         entity,
-        WorldTransform3D {
-            position: Vec3::new(2.0, 0.0, 0.0),
-            ..WorldTransform3D::identity()
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(Vec3::new(2.0, 0.0, 0.0))
+            .to_world(),
     );
     app.world.add_component(
         entity,

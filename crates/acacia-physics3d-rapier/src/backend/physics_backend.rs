@@ -42,7 +42,7 @@ impl PhysicsBackend3D for RapierBackend3D {
             {
                 collider.set_collision_groups(groups);
             }
-            let iso = isometry_to_rapier(global.position, global.rotation);
+            let iso = isometry_to_rapier(global.position(), global.rotation());
             let Some(matches) = self
                 .core
                 .rigid_body_set

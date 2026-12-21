@@ -314,7 +314,7 @@ fn animation_asset_switch_and_ui_reload_discard_old_timing_drafts() {
     assert_eq!(std::fs::read(&clip).unwrap(), authored);
     type_value(&mut app, entity, "animation-sample-rate", "48");
     let handle = app.world.get_component::<UICanvas>(entity).unwrap().document_id.clone();
-    assert!(handle.reload_with(edited_document()));
+    assert!(acacia_loader::engine::handle_reload_with(&handle, edited_document()));
     app.world
         .send_event(acacia_loader::AssetEvent::Reloaded { id: handle.id() });
     run_until_idle(&mut app);

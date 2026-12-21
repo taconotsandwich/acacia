@@ -41,7 +41,7 @@ fn queue_motion(app: &mut App, entity: Entity, motion: Vec2) {
 fn character_position(app: &App, e: Entity) -> Vec2 {
     app.world
         .get_component::<Transform2D>(e)
-        .map(|t| t.position)
+        .map(|t| t.local_position())
         .unwrap_or(Vec2::ZERO)
 }
 
@@ -116,19 +116,13 @@ fn character_controller_2d_slides_along_slope() {
     app.world.insert(slope, Collider2D::rect(half));
     app.world.insert(
         slope,
-        Transform2D {
-            position: Vec2::new(1.0, 0.0),
-            rotation: -std::f32::consts::FRAC_PI_6,
-            scale: Vec2::ONE,
-        },
+        Transform2D::identity()
+            .with_local_position(Vec2::new(1.0, 0.0))
+            .with_local_rotation(-std::f32::consts::FRAC_PI_6),
     );
     app.world.insert(
         slope,
-        WorldTransform2D {
-            position: Vec2::new(1.0, 0.0),
-            rotation: -std::f32::consts::FRAC_PI_6,
-            scale: Vec2::ONE,
-        },
+        acacia_ecs::engine::world_transform_2d(Vec2::new(1.0, 0.0), -std::f32::consts::FRAC_PI_6, Vec2::ONE),
     );
 
     let cc = spawn_character(&mut app, Vec2::ZERO);

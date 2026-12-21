@@ -171,10 +171,9 @@ fn a_lit_camera2d_lights_only_its_viewport_and_places_its_lights_there() {
         app.world.add_component(light, PointLight2D::default().with_radius(8.0));
         app.world.add_component(
             light,
-            WorldTransform2D {
-                position: Vec2::new(-8.0, 0.0),
-                ..Default::default()
-            },
+            acacia_ecs::Transform2D::identity()
+                .with_local_position(Vec2::new(-8.0, 0.0))
+                .to_world(),
         );
 
         let pixels = render(&mut app, &gpu, output);
@@ -249,10 +248,9 @@ fn each_camera2d_lights_its_own_view_with_the_lights_it_sees() {
                 ),
                 Vec2::new(x, 0.0),
             );
-            let transform = WorldTransform2D {
-                position: Vec2::new(x, 0.0),
-                ..Default::default()
-            };
+            let transform = acacia_ecs::Transform2D::identity()
+                .with_local_position(Vec2::new(x, 0.0))
+                .to_world();
             let entity = app.world.spawn();
             app.world.add_component(entity, SpriteRenderer::new(sprite.clone()));
             app.world.add_component(entity, transform);
@@ -385,10 +383,9 @@ fn a_lit_camera2d_clears_in_the_format_of_the_ldr_it_lights() {
             app.world.add_component(entity, SpriteRenderer::new(sprite));
             app.world.add_component(
                 entity,
-                WorldTransform2D {
-                    position: Vec2::new(-32.0, 0.0),
-                    ..Default::default()
-                },
+                acacia_ecs::Transform2D::identity()
+                    .with_local_position(Vec2::new(-32.0, 0.0))
+                    .to_world(),
             );
             let light = app.world.spawn();
             app.world.add_component(

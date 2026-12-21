@@ -77,7 +77,7 @@ fn note_grids_cross_ffi_at_exact_sample_boundaries() {
 
 #[test]
 fn musical_subscriptions_and_catchup_loss_cross_ffi_with_their_grid_identity() {
-    use acacia_audio::{AudioEvents, AudioMixer, AudioState};
+    use acacia_audio::{Audio, AudioEvents, AudioMixer, engine::AudioState};
     let (mut world, _rx) = audio_world();
     let dsp = world.resource::<AudioClock>().0.clone();
     world.insert_resource(BeatClock::new(dsp.clone()));
@@ -112,7 +112,7 @@ fn musical_subscriptions_and_catchup_loss_cross_ffi_with_their_grid_identity() {
     })
     .expect("no world is bound");
     let mut beat = world.remove_resource::<BeatClock>().unwrap();
-    let mut audio = world.remove_resource::<AudioState>().unwrap();
+    let mut audio = AudioState::from_audio(world.remove_resource::<Audio>().unwrap());
     let mut mixer = world.remove_resource::<AudioMixer>().unwrap();
     let mut events = AudioEvents::new(&audio, 512, 0x6163_6163_6961).unwrap();
     dsp.advance(240_000);

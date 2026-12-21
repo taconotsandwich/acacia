@@ -13,14 +13,14 @@ type="Button"
 path="Keyboard/Space"
 "#,
     );
-    let mut input = InputResource::new();
+    let mut input = InputState::new();
     let prepared = input.prepare_asset_maps("fixture", &asset).unwrap();
     input.apply_prepared_asset_maps(prepared);
     let action = input.action_maps.maps["Gameplay"].actions["Jump"].action_id;
     input.set_provider(Box::new(acacia_input::provider::MockProvider::with_keyboard_and_mouse()));
     let mut app = acacia_app::App::new();
     app.add_plugins(acacia_app::MinimalPlugins);
-    app.add_resource(input);
+    app.add_resource(input.into_input());
     app.add_plugin(acacia_input::InputPlugin);
     app.update();
     let handle = enter_world(&mut app.world, |_| {
@@ -40,9 +40,7 @@ path="Keyboard/Space"
         control_path: "Keyboard/Enter".into(),
         value: InputValue::Bool(true),
     });
-    app.world
-        .resource_mut::<InputResource>()
-        .set_provider(Box::new(provider));
+    InputState::of_mut(app.world.resource_mut::<Input>()).set_provider(Box::new(provider));
     app.update();
     let mut state = crate::ffi_types::FfiInputRebindState {
         status: 0,
@@ -87,13 +85,13 @@ type="Button"
 path="Keyboard/Space"
 "#,
     );
-    let mut input = InputResource::new();
+    let mut input = InputState::new();
     let prepared = input.prepare_asset_maps("fixture", &asset).unwrap();
     input.apply_prepared_asset_maps(prepared);
     let action = input.action_maps.maps["Gameplay"].actions["Jump"].action_id;
     input.set_provider(Box::new(acacia_input::provider::MockProvider::with_keyboard_and_mouse()));
     let mut world = World::new();
-    world.insert_resource(input);
+    world.insert_resource(input.into_input());
     enter_world(&mut world, |_| {
         let mut key = super::super::bindings::empty_key();
         // SAFETY: `scheme_len` is 0, so `scheme_ptr` may be null; `key` is exclusively borrowed.

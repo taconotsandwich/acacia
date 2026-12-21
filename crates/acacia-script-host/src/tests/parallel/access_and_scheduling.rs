@@ -1,4 +1,4 @@
-/// Reads its node's `Velocity` and `TimeResource` (declared reads) and
+/// Reads its node's `Velocity` and `Time` (declared reads) and
 /// integrates into `Position` (declared write), all through the declared cx.
 #[derive(Default, Clone)]
 struct Mover;
@@ -7,10 +7,10 @@ impl Update for Mover {
         assert!(cx.has::<Velocity>(), "declared read: has() must see it");
         let vel = cx.get::<Velocity>().map(|v| v.v).unwrap_or(0.0);
         let dt = cx
-            .resource::<TimeResource>()
-            .map(|t| t.delta_time)
+            .resource::<Time>()
+            .map(|t| t.delta_secs())
             .unwrap_or(0.0);
-        assert_eq!(dt, cx.delta_time(), "ctx timing mirrors TimeResource");
+        assert_eq!(dt, cx.delta_time(), "ctx timing mirrors Time");
         if let Some(pos) = cx.get_mut::<Position>() {
             pos.x += vel * dt;
         }

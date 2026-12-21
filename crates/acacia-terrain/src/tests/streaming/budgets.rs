@@ -321,7 +321,7 @@ fn max_concurrent_loads_releases_slot_when_load_completes() {
         .map(|tile| tile.clone())
         .unwrap();
     if let Some(handle) = &first_tile.tile_data {
-        handle.set_loaded(stub_tile_data(first_tile.coord));
+        acacia_loader::engine::handle_set_loaded(&handle, stub_tile_data(first_tile.coord));
     }
 
     // Tick 2: the first tile promotes Loading -> Loaded -> Active

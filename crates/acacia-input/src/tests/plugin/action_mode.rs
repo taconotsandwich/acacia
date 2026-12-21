@@ -85,7 +85,7 @@ fn mode_provider(
 }
 
 /// Pad 10 binds; pad 30 comes from a provider in action mode.
-fn action_mode_fixture() -> (InputResource, SharedProviderLog, SharedProviderLog) {
+fn action_mode_fixture() -> (InputState, SharedProviderLog, SharedProviderLog) {
     let mut input = users_fixture();
     let (pad, pad_log) = mode_provider(10, crate::provider::InputResolution::Bindings);
     let (steam, steam_log) = mode_provider(30, crate::provider::InputResolution::Actions);

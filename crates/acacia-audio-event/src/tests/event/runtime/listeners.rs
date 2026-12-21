@@ -173,8 +173,8 @@ fn a_child_keeps_its_selection_until_an_explicit_parent_override() {
     leaf.name = "leaf".into();
     leaf.listeners = Some(selection(0x80));
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(leaf);
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, leaf);
     h.definitions.insert("leaf".into(), handle);
     let root = h
         .events

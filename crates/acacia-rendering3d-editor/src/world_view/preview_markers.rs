@@ -2,7 +2,7 @@
 //! preview, drawn by the normal GPU mesh path.
 
 use acacia_core::{AssetId, Entity};
-use acacia_ecs::{World, WorldTransform3D};
+use acacia_ecs::World;
 use acacia_editor::package::PreviewMarkers;
 use acacia_loader::Handle;
 use acacia_material::{MaterialStore, UnlitMaterial};
@@ -24,8 +24,8 @@ const COLORS: [[f32; 4]; 6] = [
 /// Spawn one cube per marker, each coloured from [`COLORS`].
 pub(super) fn spawn(world: &mut World, markers: &PreviewMarkers) -> Vec<Entity> {
     let mesh = Handle::<Mesh>::new(AssetId::new());
-    mesh.set_loading();
-    mesh.set_loaded(cube_mesh());
+    acacia_loader::engine::handle_set_loading(&mesh);
+    acacia_loader::engine::handle_set_loaded(&mesh, cube_mesh());
     let materials: [MaterialId; 6] = std::array::from_fn(|index| {
         MaterialId(AssetId::from_stable_name(&format!(
             "acacia://editor/skeleton-preview/color/{index}"
@@ -52,11 +52,11 @@ pub(super) fn spawn(world: &mut World, markers: &PreviewMarkers) -> Vec<Entity> 
         );
         world.add_component(
             entity,
-            WorldTransform3D {
-                position: Vec3::from_array(marker.position),
-                rotation: Quat::from_array(marker.rotation),
-                scale: Vec3::from_array(marker.scale),
-            },
+            acacia_ecs::engine::world_transform_3d(
+                Vec3::from_array(marker.position),
+                Quat::from_array(marker.rotation),
+                Vec3::from_array(marker.scale),
+            ),
         );
         spawned.push(entity);
     }

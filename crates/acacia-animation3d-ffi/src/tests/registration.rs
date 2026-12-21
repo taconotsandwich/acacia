@@ -9,8 +9,11 @@ use acacia_scripting_ffi::ffi::asset::loaded::loaded_asset_info;
 fn register_wires_loaded_animation_clip_query() {
     super::register();
     let typed = Handle::<AnimationClip>::new(AssetId::new());
-    typed.set_loading();
-    assert!(typed.set_loaded(engine::clip_new(AssetId::NIL, 2.5, 60.0)));
+    acacia_loader::engine::handle_set_loading(&typed);
+    assert!(acacia_loader::engine::handle_set_loaded(
+        &typed,
+        engine::clip_new(AssetId::NIL, 2.5, 60.0)
+    ));
     let handle = alloc_asset_handle(UntypedHandle::from_typed(&typed));
     let info = loaded_asset_info::<AnimationClipInfo>(handle).expect("clip info registered");
     assert_eq!(info.duration, 2.5);

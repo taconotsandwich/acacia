@@ -68,8 +68,8 @@ fn event_table_refusal_is_atomic_and_update_reuses_admitted_slots() {
 fn nested_admission_reserves_space_for_the_parent_temporarily_outside_the_table() {
     let mut h = Harness::new(32);
     let child = Handle::new(AssetId::new());
-    child.set_loading();
-    child.set_loaded(idle("child"));
+    acacia_loader::engine::handle_set_loading(&child);
+    acacia_loader::engine::handle_set_loaded(&child, idle("child"));
     h.definitions.insert("child".into(), child);
     let mut parent = definition(Instrument::Nested {
         event: "child".into(),

@@ -15,11 +15,11 @@ fn device_events_reach_unified_queue_without_losing_rust_unpaired_event() {
         control_path: "Gamepad/South".into(),
         value: InputValue::Bool(true),
     });
-    let mut input = InputResource::new();
+    let mut input = InputState::new();
     input.set_provider(Box::new(provider));
     let mut app = acacia_app::App::new();
     app.add_plugins(acacia_app::MinimalPlugins);
-    app.add_resource(input);
+    app.add_resource(input.into_input());
     app.add_plugin(acacia_input::InputPlugin);
     app.update();
 
@@ -46,9 +46,7 @@ fn device_events_reach_unified_queue_without_losing_rust_unpaired_event() {
     assert_eq!(connected[0].device_name, "Test pad");
     drop((unpaired, connected));
 
-    app.world
-        .resource_mut::<InputResource>()
-        .set_provider(Box::new(MockProvider::with_devices(vec![])));
+    InputState::of_mut(app.world.resource_mut::<Input>()).set_provider(Box::new(MockProvider::with_devices(vec![])));
     app.update();
 
     let (disconnected_records, _) =
@@ -69,22 +67,18 @@ fn device_events_reach_unified_queue_without_losing_rust_unpaired_event() {
 
 #[test]
 fn scheme_events_reach_both_consumers_once() {
-    let mut input = InputResource::new();
+    let mut input = InputState::new();
     input.set_provider(Box::new(acacia_input::provider::MockProvider::with_keyboard_and_mouse()));
     input.action_maps.schemes = ["first", "second"]
         .into_iter()
-        .map(|name| acacia_input::mapping::ControlScheme {
-            name: name.into(),
-            requires: vec!["Keyboard".into()],
-            default: name == "first",
-        })
+        .map(|name| acacia_input::engine::control_scheme_new(name, vec!["Keyboard".into()], name == "first"))
         .collect();
     let primary = input.primary_user();
     input.set_scheme(primary, "first").unwrap();
     input.set_scheme(primary, "second").unwrap();
     let mut app = acacia_app::App::new();
     app.add_plugins(acacia_app::MinimalPlugins);
-    app.add_resource(input);
+    app.add_resource(input.into_input());
     app.add_plugin(acacia_input::InputPlugin);
     app.update();
 
@@ -111,8 +105,7 @@ fn scheme_events_reach_both_consumers_once() {
             .unwrap()
             .is_empty()
     );
-    app.world
-        .resource_mut::<InputResource>()
+    InputState::of_mut(app.world.resource_mut::<Input>())
         .set_scheme(primary, "first")
         .unwrap();
     app.update();

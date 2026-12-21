@@ -1,3 +1,4 @@
+use acacia_app::{FrameRenderMode, FrameUpdateMode};
 use acacia_ecs::World;
 use acacia_paths::AcaciaPaths;
 use acacia_scripting_core::error_buffer::peek_last_error;

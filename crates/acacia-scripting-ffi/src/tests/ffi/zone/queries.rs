@@ -162,8 +162,11 @@ fn snapshot2d_buffer_lease_and_snapshot_isolation_work_across_ffi() {
                 .unwrap();
             drop(reg);
             let profile = Handle::new(AssetId::new());
-            assert!(profile.set_loading());
-            assert!(profile.set_loaded(ZoneProfile::new().with(&rust_binding, block).unwrap()));
+            assert!(acacia_loader::engine::handle_set_loading(&profile));
+            assert!(acacia_loader::engine::handle_set_loaded(
+                &profile,
+                ZoneProfile::new().with(&rust_binding, block).unwrap()
+            ));
 
             let e = world.spawn();
             world.add_component(
@@ -330,8 +333,11 @@ fn query3d_normalized_contributions_and_eligibility_mask_match_rust_core() {
                     .decode_block(scalar_block_bytes(gain, tag).as_slice())
                     .unwrap();
                 let profile = Handle::new(AssetId::new());
-                assert!(profile.set_loading());
-                assert!(profile.set_loaded(ZoneProfile::new().with(&rust_binding, block).unwrap()));
+                assert!(acacia_loader::engine::handle_set_loading(&profile));
+                assert!(acacia_loader::engine::handle_set_loaded(
+                    &profile,
+                    ZoneProfile::new().with(&rust_binding, block).unwrap()
+                ));
                 let e = world.spawn();
                 world.add_component(
                     e,

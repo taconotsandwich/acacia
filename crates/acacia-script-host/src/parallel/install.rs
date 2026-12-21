@@ -15,11 +15,11 @@ use core::any::TypeId;
 use acacia_core::__private::collections::HashSet;
 use acacia_core::__private::sync::Mutex;
 
+use acacia_app::Time;
 use acacia_ecs::{Access, ComponentTypeId, ExecutionPlacement, Schedule};
 use acacia_script_time::schedule_sets::{
     NATIVE_SCRIPTS_DECLARED_FIXED_SET, NATIVE_SCRIPTS_DECLARED_LATE_SET, NATIVE_SCRIPTS_DECLARED_UPDATE_SET,
 };
-use acacia_script_time::time::TimeResource;
 
 use crate::lifecycle::NativeScriptStates;
 use crate::mask::Callback;
@@ -33,7 +33,7 @@ use super::{Allowlists, DeclaredScriptNode, DeclaredStage, StartedSet};
 
 /// Build a declared node's [`Access`]: the script's resolved access (declared
 /// reads/writes plus the implicit `&mut self` write) widened with the read-only
-/// data the runner itself touches - `TimeResource`, the per-instance lifecycle
+/// data the runner itself touches - [`Time`], the per-instance lifecycle
 /// table it gates on ([`NativeScriptStates`]), and the entity-allocator / structural-allocation reads its liveness and
 /// archetype scans need.
 ///
@@ -48,7 +48,7 @@ use super::{Allowlists, DeclaredScriptNode, DeclaredStage, StartedSet};
 pub(crate) fn build_declared_node_access(resolved: &Access) -> Access {
     let mut access = resolved.clone();
 
-    for tid in [TypeId::of::<TimeResource>(), TypeId::of::<NativeScriptStates>()] {
+    for tid in [TypeId::of::<Time>(), TypeId::of::<NativeScriptStates>()] {
         if !access.resource_writes().contains(&tid) {
             access.add_resource_read(tid);
         }

@@ -81,7 +81,7 @@ fn ray_aabb_world(origin: Vec3, dir: Vec3, lmin: Vec3, lmax: Vec3, transform: &W
             if i & 2 == 0 { lmin.y } else { lmax.y },
             if i & 4 == 0 { lmin.z } else { lmax.z },
         );
-        let world = transform.position + transform.rotation * (corner * transform.scale);
+        let world = transform.position() + transform.rotation() * (corner * transform.scale());
         wmin = wmin.min(world);
         wmax = wmax.max(world);
     }

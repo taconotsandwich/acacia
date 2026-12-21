@@ -8,10 +8,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use acacia_app::App;
 use acacia_audio::input::testing::{SyntheticDevice, SyntheticMicrophone};
 use acacia_audio::{
-    AudioBackend, AudioDeviceInfo, AudioDeviceKind, AudioError, AudioInput, AudioInputDiagnostics,
+    Audio, AudioBackend, AudioDeviceInfo, AudioDeviceKind, AudioError, AudioInput, AudioInputDiagnostics,
     AudioInputMonitorOptions, AudioInputOptions, AudioInputPermission, AudioInputProcessingCapabilities,
     AudioInputProcessingMode, AudioInputProcessingState, AudioInputProcessingStatus, AudioInputSession, AudioMixer,
-    AudioPcmOptions, AudioPlaybackState, AudioState, AudioVoiceId, BusId,
+    AudioPcmOptions, AudioPlaybackState, AudioVoiceId, BusId, engine::AudioState,
 };
 
 use super::backend::{InputBackend, LiveInput};
@@ -272,9 +272,10 @@ fn a_lost_device_ends_the_capture_and_says_why() {
     assert_eq!(status.capture, None);
     assert!(status.message.contains("the cable came out"), "{status:?}");
     assert!(!bench.microphone.is_open());
-    let audio = bench.rig.app().world.resource::<AudioState>();
+    let audio_audio = bench.rig.app().world.resource::<Audio>();
+    let audio = AudioState::of(&audio_audio);
     assert_eq!(audio.voice_state(voice), AudioPlaybackState::Inactive);
-    drop(audio);
+    drop(audio_audio);
 
     bench.start(AudioInputOptions::default());
     assert_eq!(bench.rig.status().message, "");
@@ -296,7 +297,8 @@ fn monitoring_ends_apart_from_the_capture_and_with_it() {
         bench.rig.render(BLOCK);
     }
     let state = |bench: &mut Bench| {
-        let audio = bench.rig.app().world.resource::<AudioState>();
+        let audio_audio = bench.rig.app().world.resource::<Audio>();
+        let audio = AudioState::of(&audio_audio);
         audio.voice_state(voice)
     };
     assert_eq!(state(&mut bench), AudioPlaybackState::Playing);

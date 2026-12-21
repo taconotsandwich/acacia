@@ -28,11 +28,11 @@ fn tick(world: &mut World, dt: f64) {
     assert!(runtime::dispatch(world).is_empty());
 }
 fn x(world: &World, entity: Entity) -> f32 {
-    world.get_component::<Transform3D>(entity).unwrap().position.x
+    world.get_component::<Transform3D>(entity).unwrap().local_position().x
 }
 fn marker(events: &Arc<Mutex<Vec<u8>>>, value: u8) -> TweenClip {
     let events = events.clone();
-    TweenClip::callback(move |_| events.lock().unwrap().push(value))
+    acacia_tween::engine::clip_callback(move |_| events.lock().unwrap().push(value))
 }
 
 #[test]
@@ -49,13 +49,13 @@ fn sequence_easing_moves_activation_and_preserves_captured_start_values() {
             ..Default::default()
         })
         .unwrap();
-    let handle = clip.play(&mut world).unwrap();
+    let handle = acacia_tween::engine::clip_play(&clip, &mut world).unwrap();
     for (time, expected, count) in [(0.5, 1.25, 0), (0.5, 5., 0), (0.5, 11.25, 1), (0.5, 20., 1)] {
         tick(&mut world, time);
         assert!((x(&world, entity) - expected).abs() < 1e-4);
         assert_eq!(events.lock().unwrap().len(), count);
     }
-    assert!(!handle.is_active(&world));
+    assert!(!acacia_tween::engine::handle_is_active(&handle, &world));
 }
 
 #[test]
@@ -63,24 +63,25 @@ fn nonlinear_marker_order_matches_large_and_small_updates_across_roots() {
     let run = |deltas: &[f64]| {
         let (mut world, entity) = setup();
         let events = Arc::new(Mutex::new(Vec::new()));
-        move_to(entity, 10.)
-            .append(marker(&events, 1))
-            .unwrap()
-            .append(TweenClip::delay(1.).unwrap())
-            .unwrap()
-            .with(TweenSettings {
-                ease: Ease::InQuad,
-                ..Default::default()
-            })
-            .unwrap()
-            .play(&mut world)
-            .unwrap();
-        TweenClip::delay(1.25)
-            .unwrap()
-            .append(marker(&events, 2))
-            .unwrap()
-            .play(&mut world)
-            .unwrap();
+        acacia_tween::engine::clip_play(
+            &move_to(entity, 10.)
+                .append(marker(&events, 1))
+                .unwrap()
+                .append(TweenClip::delay(1.).unwrap())
+                .unwrap()
+                .with(TweenSettings {
+                    ease: Ease::InQuad,
+                    ..Default::default()
+                })
+                .unwrap(),
+            &mut world,
+        )
+        .unwrap();
+        acacia_tween::engine::clip_play(
+            &TweenClip::delay(1.25).unwrap().append(marker(&events, 2)).unwrap(),
+            &mut world,
+        )
+        .unwrap();
         for &dt in deltas {
             tick(&mut world, dt);
         }
@@ -113,7 +114,7 @@ fn oscillating_curves_restore_future_children_and_deliver_each_crossing_once() {
                 ..Default::default()
             })
             .unwrap();
-        let handle = clip.play(&mut world).unwrap();
+        let handle = acacia_tween::engine::clip_play(&clip, &mut world).unwrap();
         if partition {
             for _ in 0..16 {
                 tick(&mut world, 0.125);
@@ -123,21 +124,23 @@ fn oscillating_curves_restore_future_children_and_deliver_each_crossing_once() {
         }
         assert_eq!(*events.lock().unwrap(), vec![1, 1, 1]);
         assert_eq!((x(&world, first), x(&world, second)), (10., 20.));
-        assert!(!handle.is_active(&world));
+        assert!(!acacia_tween::engine::handle_is_active(&handle, &world));
     }
     let (mut world, first) = setup();
     let second = world.spawn();
     world.add_component(second, Transform3D::default());
-    move_to(first, 10.)
-        .append(move_to(second, 20.))
-        .unwrap()
-        .with(TweenSettings {
-            curve: Some(curve),
-            ..Default::default()
-        })
-        .unwrap()
-        .play(&mut world)
-        .unwrap();
+    acacia_tween::engine::clip_play(
+        &move_to(first, 10.)
+            .append(move_to(second, 20.))
+            .unwrap()
+            .with(TweenSettings {
+                curve: Some(curve),
+                ..Default::default()
+            })
+            .unwrap(),
+        &mut world,
+    )
+    .unwrap();
     tick(&mut world, 0.5);
     assert_eq!(x(&world, second), 20.);
     tick(&mut world, 0.5);
@@ -151,20 +154,22 @@ fn sequence_yoyo_and_rewind_reverse_easing_differently() {
         (TweenRepeat::rewind(1).unwrap(), 5.625),
     ] {
         let (mut world, entity) = setup();
-        let handle = TweenClip::sequence()
-            .append(move_to(entity, 10.))
-            .unwrap()
-            .with(TweenSettings {
-                ease: Ease::InQuad,
-                repeat,
-                ..Default::default()
-            })
-            .unwrap()
-            .play(&mut world)
-            .unwrap();
+        let handle = acacia_tween::engine::clip_play(
+            &TweenClip::sequence()
+                .append(move_to(entity, 10.))
+                .unwrap()
+                .with(TweenSettings {
+                    ease: Ease::InQuad,
+                    repeat,
+                    ..Default::default()
+                })
+                .unwrap(),
+            &mut world,
+        )
+        .unwrap();
         tick(&mut world, 1.25);
         assert_eq!(x(&world, entity), expected);
-        handle.seek(&mut world, 0.25).unwrap();
+        acacia_tween::engine::handle_seek(&handle, &mut world, 0.25).unwrap();
         assert_eq!(x(&world, entity), 0.625);
     }
 }
@@ -181,20 +186,22 @@ fn nested_easing_and_incremental_groups_share_inverse_capture_times() {
             ..Default::default()
         })
         .unwrap();
-    let handle = TweenClip::sequence()
-        .append(inner)
-        .unwrap()
-        .with(TweenSettings {
-            ease: Ease::InQuad,
-            repeat: TweenRepeat::incremental(2).unwrap(),
-            ..Default::default()
-        })
-        .unwrap()
-        .play(&mut world)
-        .unwrap();
+    let handle = acacia_tween::engine::clip_play(
+        &TweenClip::sequence()
+            .append(inner)
+            .unwrap()
+            .with(TweenSettings {
+                ease: Ease::InQuad,
+                repeat: TweenRepeat::incremental(2).unwrap(),
+                ..Default::default()
+            })
+            .unwrap(),
+        &mut world,
+    )
+    .unwrap();
     tick(&mut world, 3.);
     assert!((x(&world, entity) - 22.5).abs() < 1e-4);
-    handle.complete(&mut world).unwrap();
+    acacia_tween::engine::handle_complete(&handle, &mut world).unwrap();
     assert!((x(&world, entity) - 40.).abs() < 1e-4);
 }
 
@@ -257,7 +264,7 @@ fn all_easing_families_preserve_crossing_order_across_tick_partitions() {
             for (i, time) in [0., 0.25, 0.5, 0.75, 1.].into_iter().enumerate() {
                 clip = clip.insert(time, marker(&events, i as u8)).unwrap();
             }
-            clip.with(settings.clone()).unwrap().play(&mut world).unwrap();
+            acacia_tween::engine::clip_play(&clip.with(settings.clone()).unwrap(), &mut world).unwrap();
             if partition {
                 for _ in 0..64 {
                     tick(&mut world, 0.0625);

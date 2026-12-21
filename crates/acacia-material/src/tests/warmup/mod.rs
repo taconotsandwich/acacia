@@ -53,8 +53,8 @@ fn usages_gathers_renderables_static_batches_and_uninstantiated_store_materials(
         screen_threshold: 0.25,
     });
     let loaded_handle = acacia_loader::Handle::new(AssetId::new());
-    loaded_handle.set_loading();
-    loaded_handle.set_loaded(lod_mesh);
+    acacia_loader::engine::handle_set_loading(&loaded_handle);
+    acacia_loader::engine::handle_set_loaded(&loaded_handle, lod_mesh);
     world.add_component(asset_entity, MeshFilter::new(loaded_handle));
 
     let bb_entity = world.spawn();

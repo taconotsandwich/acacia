@@ -8,12 +8,11 @@ fn callback_delivery_does_not_advance_the_hosts_ecs_event_epoch() {
     let mut world = World::new();
     TweenPlugin::initialize(&mut world, 2).unwrap();
     for _ in 0..32 {
-        TweenClip::delay(0.)
-            .unwrap()
-            .play(&mut world)
-            .unwrap()
-            .complete(&mut world)
-            .unwrap();
+        acacia_tween::engine::handle_complete(
+            &acacia_tween::engine::clip_play(&TweenClip::delay(0.).unwrap(), &mut world).unwrap(),
+            &mut world,
+        )
+        .unwrap();
         assert!(TweenPlugin::drain_callbacks(&mut world).failures.is_empty());
     }
     assert_eq!(TweenPlugin::get_statistics(&world).pending_notifications, 0);
@@ -52,28 +51,36 @@ mod targets {
                 Default::default(),
             )
             .unwrap();
-            TweenClip::delay(0.25)
-                .unwrap()
-                .append(TweenClip::callback(move |world| {
-                    world.get_component_mut::<Transform3D>(entity).unwrap().position = Vec3::X * 10.;
-                }))
-                .unwrap()
-                .append(TweenClip::delay(0.25).unwrap())
-                .unwrap()
-                .append(child)
-                .unwrap()
-                .with(TweenSettings {
-                    clock: TweenClock::Manual,
-                    ..Default::default()
-                })
-                .unwrap()
-                .play(&mut world)
-                .unwrap();
+            acacia_tween::engine::clip_play(
+                &TweenClip::delay(0.25)
+                    .unwrap()
+                    .append(acacia_tween::engine::clip_callback(move |world| {
+                        world
+                            .get_component_mut::<Transform3D>(entity)
+                            .unwrap()
+                            .set_local_position(Vec3::X * 10.);
+                    }))
+                    .unwrap()
+                    .append(TweenClip::delay(0.25).unwrap())
+                    .unwrap()
+                    .append(child)
+                    .unwrap()
+                    .with(TweenSettings {
+                        clock: TweenClock::Manual,
+                        ..Default::default()
+                    })
+                    .unwrap(),
+                &mut world,
+            )
+            .unwrap();
             for delta in steps {
                 TweenPlugin::advance_manual(&mut world, delta).unwrap();
                 assert!(TweenPlugin::drain_callbacks(&mut world).failures.is_empty());
             }
-            assert_eq!(world.get_component::<Transform3D>(entity).unwrap().position.x, expected);
+            assert_eq!(
+                world.get_component::<Transform3D>(entity).unwrap().local_position().x,
+                expected
+            );
         }
     }
 
@@ -81,10 +88,11 @@ mod targets {
     fn root_clock_phase_and_conflict_policy_govern_child_settings() {
         let (mut world, entity) = world();
         let target = TweenTarget::local_position_3d(entity).unwrap();
-        let old = TweenClip::to(target.clone(), Vec3::X * 5., 2., Default::default())
-            .unwrap()
-            .play(&mut world)
-            .unwrap();
+        let old = acacia_tween::engine::clip_play(
+            &TweenClip::to(target.clone(), Vec3::X * 5., 2., Default::default()).unwrap(),
+            &mut world,
+        )
+        .unwrap();
         runtime::advance(&mut world, 0., TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
         let child = TweenClip::to(
             target,
@@ -98,25 +106,40 @@ mod targets {
             },
         )
         .unwrap();
-        let root = TweenClip::sequence()
-            .append(child)
-            .unwrap()
-            .with(TweenSettings {
-                clock: TweenClock::Manual,
-                update_phase: TweenUpdatePhase::LateUpdate,
-                conflict: TweenConflictPolicy::Replace,
-                ..Default::default()
-            })
-            .unwrap()
-            .play(&mut world)
-            .unwrap();
+        let root = acacia_tween::engine::clip_play(
+            &TweenClip::sequence()
+                .append(child)
+                .unwrap()
+                .with(TweenSettings {
+                    clock: TweenClock::Manual,
+                    update_phase: TweenUpdatePhase::LateUpdate,
+                    conflict: TweenConflictPolicy::Replace,
+                    ..Default::default()
+                })
+                .unwrap(),
+            &mut world,
+        )
+        .unwrap();
         runtime::advance(&mut world, 0.5, TweenClock::REAL, TweenUpdatePhase::EarlyUpdate).unwrap();
         runtime::advance(&mut world, 0.5, TweenClock::Manual, TweenUpdatePhase::Update).unwrap();
-        assert_eq!(root.get_snapshot(&world).unwrap().elapsed, 0.);
-        assert!(old.is_active(&world));
+        assert_eq!(
+            acacia_tween::engine::handle_get_snapshot(&root, &world)
+                .unwrap()
+                .elapsed,
+            0.
+        );
+        assert!(acacia_tween::engine::handle_is_active(&old, &world));
         runtime::advance(&mut world, 0.5, TweenClock::Manual, TweenUpdatePhase::LateUpdate).unwrap();
         assert_eq!(reported_outcome(&mut world, &old), TweenOutcome::Replaced);
-        assert_eq!(root.get_snapshot(&world).unwrap().elapsed, 0.5);
-        assert_eq!(world.get_component::<Transform3D>(entity).unwrap().position.x, 5.);
+        assert_eq!(
+            acacia_tween::engine::handle_get_snapshot(&root, &world)
+                .unwrap()
+                .elapsed,
+            0.5
+        );
+        assert_eq!(
+            world.get_component::<Transform3D>(entity).unwrap().local_position().x,
+            5.
+        );
     }
 }

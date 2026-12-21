@@ -15,13 +15,16 @@ const DT: f32 = 0.125;
 /// A clip of two quarter-second frames, played `repeat_count` times.
 fn clip(repeat_count: u32) -> Handle<SpriteAnimationClip> {
     let handle = Handle::new(AssetId::new());
-    assert!(handle.set_loading());
-    assert!(handle.set_loaded(SpriteAnimationClip {
-        frames: (0..2).map(|_| Handle::<Sprite>::new(AssetId::new())).collect(),
-        frame_offsets: vec![0.0, 0.25, 0.5],
-        repeat_count,
-        direction: PlaybackDirection::Forward,
-    }));
+    assert!(acacia_loader::engine::handle_set_loading(&handle));
+    assert!(acacia_loader::engine::handle_set_loaded(
+        &handle,
+        SpriteAnimationClip {
+            frames: (0..2).map(|_| Handle::<Sprite>::new(AssetId::new())).collect(),
+            frame_offsets: vec![0.0, 0.25, 0.5],
+            repeat_count,
+            direction: PlaybackDirection::Forward,
+        }
+    ));
     handle
 }
 
@@ -30,7 +33,7 @@ fn playing(clip: &Handle<SpriteAnimationClip>) -> SpriteAnimationPreview {
     preview.animator_mut().play_owned(
         clip.clone(),
         SpritePlayOptions {
-            owner: PlaybackOwner::from_raw(9),
+            owner: acacia_core::engine::playback_owner_from_raw(9),
             ..SpritePlayOptions::default()
         },
     );
@@ -63,7 +66,7 @@ fn time_moves_only_when_stepped_and_the_reading_says_how_far() {
     assert_eq!(rows.len(), 1);
     let row = &rows[0];
     assert_eq!(row.handle, handle);
-    assert_eq!(row.owner, PlaybackOwner::from_raw(9));
+    assert_eq!(row.owner, acacia_core::engine::playback_owner_from_raw(9));
     assert_eq!(row.asset, Some(clip.id()));
     assert_eq!(row.time, Some(3.0 * DT));
     assert_eq!(row.progress, Some(0.75));
@@ -73,7 +76,7 @@ fn time_moves_only_when_stepped_and_the_reading_says_how_far() {
         events(&preview),
         [PlaybackHistoryEvent::Started {
             handle,
-            owner: PlaybackOwner::from_raw(9),
+            owner: acacia_core::engine::playback_owner_from_raw(9),
             asset: Some(clip.id()),
         }]
     );
@@ -127,7 +130,7 @@ fn a_finite_clip_completes_through_the_tick_and_a_lost_one_reads_lost() {
     let lost = clip(0);
     let mut preview = playing(&lost);
     preview.step(DT);
-    lost.set_missing();
+    acacia_loader::engine::handle_set_missing(&lost);
     preview.step(0.0);
     assert_eq!(preview.rows()[0].result, PlaybackResult::TargetLost);
     assert!(!preview.animator().is_playing());

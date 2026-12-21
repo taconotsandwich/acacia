@@ -8,6 +8,7 @@
 
 extern crate alloc;
 
+pub mod engine;
 pub mod script;
 
 #[cfg(all(test, not(feature = "std")))]

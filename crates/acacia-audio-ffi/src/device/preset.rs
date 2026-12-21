@@ -118,9 +118,7 @@ fn read_load<T>(
     use acacia_scripting_core::ffi::access::read_resource_optional;
     let value = match target {
         acacia_audio_clock::AudioEffectTargetKind::Voice(voice) => {
-            read_resource_optional::<acacia_audio_device::AudioState, _>(|audio| {
-                audio.preset_load_state(voice).map(read)
-            })
+            crate::read_audio_optional(|audio| audio.preset_load_state(voice).map(read))
         }
         acacia_audio_clock::AudioEffectTargetKind::Bus(bus) => {
             read_resource_optional::<acacia_audio_device::AudioMixer, _>(|mixer| mixer.preset_load_state(bus).map(read))

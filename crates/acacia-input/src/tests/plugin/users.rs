@@ -1,4 +1,4 @@
-fn users_fixture() -> InputResource {
+fn users_fixture() -> InputState {
     let asset = crate::config::InputConfig::from_asset_toml(
         r#"
 [maps.Gameplay]
@@ -36,7 +36,7 @@ fn user_test_devices() -> Vec<InputDeviceDescription> {
         .collect()
 }
 
-fn users_poll(input: &mut InputResource, events: &[(u32, &str, InputValue)]) {
+fn users_poll(input: &mut InputState, events: &[(u32, &str, InputValue)]) {
     let mut provider = MockProvider::with_devices(user_test_devices());
     for (device, path, value) in events {
         provider.enqueue(QueuedInputEvent {

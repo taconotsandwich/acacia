@@ -192,7 +192,7 @@ impl TemporalView {
             .world
             .get_component_mut::<WorldTransform3D>(self.camera3d)
             .unwrap()
-            .position
+            .position()
             .x -= pixels;
     }
 
@@ -455,11 +455,11 @@ fn pixel_rect(left: f32, right: f32) -> [[f32; 3]; 4] {
 fn covering(left: f32, z: f32) -> WorldTransform3D {
     let half = SIZE as f32 / 2.0;
     let side = 4.0 * SIZE as f32;
-    WorldTransform3D {
-        position: Vec3::new(left + side / 2.0 - half, 0.0, z),
-        rotation: Quat::IDENTITY,
-        scale: Vec3::new(side, side, 1.0),
-    }
+    acacia_ecs::engine::world_transform_3d(
+        Vec3::new(left + side / 2.0 - half, 0.0, z),
+        Quat::IDENTITY,
+        Vec3::new(side, side, 1.0),
+    )
 }
 
 fn unlit_blue() -> UnlitMaterial {

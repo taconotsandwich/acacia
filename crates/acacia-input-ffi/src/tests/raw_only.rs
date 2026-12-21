@@ -4,7 +4,7 @@ use crate::{
     acacia_input_text_session_begin, acacia_input_text_session_end,
 };
 use acacia_ecs::World;
-use acacia_input::InputResource;
+use acacia_input::Input;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiBool, StatusCode};
@@ -12,7 +12,7 @@ use acacia_scripting_core::{FfiBool, StatusCode};
 #[test]
 fn contexts_report_the_disabled_switch_and_raw_input_still_works() {
     let mut world = World::new();
-    world.insert_resource(InputResource::new());
+    world.insert_resource(Input::new());
     enter_world(&mut world, |_| {
         let map = b"Gameplay";
         // SAFETY: both string arguments cover the same readable byte slice.

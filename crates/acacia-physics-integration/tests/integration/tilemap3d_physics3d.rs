@@ -20,16 +20,15 @@ const RADIUS: f32 = 0.25;
 
 fn at(position: Vec3) -> (Transform3D, WorldTransform3D) {
     (
-        Transform3D {
-            position,
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
-        WorldTransform3D {
-            position,
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
+        Transform3D::identity()
+            .with_local_position(position)
+            .with_local_rotation(Quat::IDENTITY)
+            .with_local_scale(Vec3::ONE),
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(position)
+            .with_local_rotation(Quat::IDENTITY)
+            .with_local_scale(Vec3::ONE)
+            .to_world(),
     )
 }
 
@@ -43,8 +42,9 @@ fn spawn_at(app: &mut App, position: Vec3) -> Entity {
 
 fn floor_tileset() -> Handle<Tileset3D> {
     let tileset = Handle::new(AssetId::new());
-    tileset.set_loading();
-    tileset.set_loaded(
+    acacia_loader::engine::handle_set_loading(&tileset);
+    acacia_loader::engine::handle_set_loaded(
+        &tileset,
         Tileset3D::new(vec![TileDef3D {
             id: 0,
             name: String::new(),

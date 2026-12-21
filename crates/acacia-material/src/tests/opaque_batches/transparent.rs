@@ -234,12 +234,12 @@ fn cpu_cull_and_sort_oracle_reverses_depth_across_views_and_keeps_uncullable_rad
         })
         .with_culling_mask(1);
 
-    let tf_pos_z = WorldTransform3D {
-        position: Vec3::new(0.0, 0.0, 10.0),
-        rotation: Quat::from_rotation_y(std::f32::consts::PI),
-        scale: Vec3::ONE,
-    };
-    let view_pos_z = view_params_from_frustum(&cam.frustum(&tf_pos_z), tf_pos_z.position, 1);
+    let tf_pos_z = acacia_ecs::engine::world_transform_3d(
+        Vec3::new(0.0, 0.0, 10.0),
+        Quat::from_rotation_y(std::f32::consts::PI),
+        Vec3::ONE,
+    );
+    let view_pos_z = view_params_from_frustum(&cam.frustum(&tf_pos_z), tf_pos_z.position(), 1);
     assert!(sphere_outside_frustum(
         [0.0, 50.0, 0.0],
         1.0,
@@ -251,24 +251,20 @@ fn cpu_cull_and_sort_oracle_reverses_depth_across_views_and_keeps_uncullable_rad
         .collect();
     assert_eq!(order_pos_z, vec![30, 10, 40, 20, 50]);
 
-    let tf_neg_z = WorldTransform3D {
-        position: Vec3::new(0.0, 0.0, -10.0),
-        rotation: Quat::IDENTITY,
-        scale: Vec3::ONE,
-    };
-    let view_neg_z = view_params_from_frustum(&cam.frustum(&tf_neg_z), tf_neg_z.position, 1);
+    let tf_neg_z = acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 0.0, -10.0), Quat::IDENTITY, Vec3::ONE);
+    let view_neg_z = view_params_from_frustum(&cam.frustum(&tf_neg_z), tf_neg_z.position(), 1);
     let order_neg_z: Vec<u32> = cpu_cull_and_sort_candidates(&plan.candidates, &instances, &view_neg_z)
         .into_iter()
         .map(|idx| plan.candidates[idx].entity_index)
         .collect();
     assert_eq!(order_neg_z, vec![20, 10, 40, 30, 50]);
 
-    let tf_pos_x = WorldTransform3D {
-        position: Vec3::new(10.0, 0.0, 0.0),
-        rotation: Quat::from_rotation_y(-std::f32::consts::FRAC_PI_2),
-        scale: Vec3::ONE,
-    };
-    let view_pos_x = view_params_from_frustum(&cam.frustum(&tf_pos_x), tf_pos_x.position, 1);
+    let tf_pos_x = acacia_ecs::engine::world_transform_3d(
+        Vec3::new(10.0, 0.0, 0.0),
+        Quat::from_rotation_y(-std::f32::consts::FRAC_PI_2),
+        Vec3::ONE,
+    );
+    let view_pos_x = view_params_from_frustum(&cam.frustum(&tf_pos_x), tf_pos_x.position(), 1);
     let order_pos_x: Vec<u32> = cpu_cull_and_sort_candidates(&plan.candidates, &instances, &view_pos_x)
         .into_iter()
         .map(|idx| plan.candidates[idx].entity_index)
@@ -484,11 +480,7 @@ fn extract_and_resolve_view_params_handle_2d_rejection_and_opaque_batches_overri
     );
     world.add_component(
         cam,
-        WorldTransform3D {
-            position: Vec3::new(1.0, 2.0, 3.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
+        acacia_ecs::engine::world_transform_3d(Vec3::new(1.0, 2.0, 3.0), Quat::IDENTITY, Vec3::ONE),
     );
     let cam_params = extract_view_cull_params(&world).expect("Camera3D params");
     assert_eq!(cam_params.culling_mask, 0xAA);

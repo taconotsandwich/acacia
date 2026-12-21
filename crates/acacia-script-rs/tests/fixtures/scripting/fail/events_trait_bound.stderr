@@ -11,6 +11,19 @@ help: the trait `acacia_ecs::event::Event` is not implemented for `WrongType`
    |
  3 | struct WrongType;
    | ^^^^^^^^^^^^^^^^
+help: the following other types implement trait `acacia_ecs::event::Event`
+  --> $WORKSPACE/crates/acacia-events/src/queue.rs
+   |
+   | impl acacia_ecs::Event for EngineEvent {}
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `acacia_events::queue::EngineEvent`
+   |
+  ::: $WORKSPACE/crates/acacia-app/src/app/signals.rs
+   |
+   | impl Event for ApplicationQuitEvent {}
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `acacia_app::app::signals::ApplicationQuitEvent`
+...
+   | impl Event for ApplicationFocusEvent {}
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `acacia_app::app::signals::ApplicationFocusEvent`
 note: required by a bound in `acacia_script_host::ctx::events::<impl ScriptCtx<'_>>::events`
   --> $WORKSPACE/crates/acacia-script-host/src/ctx/events.rs
    |

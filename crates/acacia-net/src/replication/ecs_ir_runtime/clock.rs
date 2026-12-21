@@ -1,5 +1,5 @@
+use acacia_app::Time;
 use acacia_ecs::World;
-use acacia_script_time::time::TimeResource;
 
 use crate::core::net::SessionRole;
 use crate::core::{clock::Instant, net::ConnectionId};
@@ -46,7 +46,7 @@ pub(super) fn respond(
         return Err("clock probe arrived before initial state readiness".into());
     }
     let Some(sample) = world
-        .get_resource::<TimeResource>()
+        .get_resource::<Time>()
         .and_then(|time| authority_sample(&time, nonce))
     else {
         return Ok(());

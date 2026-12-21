@@ -43,19 +43,19 @@ fn cursor_mode_from_u8() {
 #[test]
 fn cursor_lock_mode_from_u8() {
     assert_eq!(
-        acacia_core::CursorLockMode::from_u8(0),
+        acacia_core::engine::cursor_lock_mode_from_u8(0),
         acacia_core::CursorLockMode::None
     );
     assert_eq!(
-        acacia_core::CursorLockMode::from_u8(1),
+        acacia_core::engine::cursor_lock_mode_from_u8(1),
         acacia_core::CursorLockMode::Locked
     );
     assert_eq!(
-        acacia_core::CursorLockMode::from_u8(2),
+        acacia_core::engine::cursor_lock_mode_from_u8(2),
         acacia_core::CursorLockMode::Confined
     );
     assert_eq!(
-        acacia_core::CursorLockMode::from_u8(255),
+        acacia_core::engine::cursor_lock_mode_from_u8(255),
         acacia_core::CursorLockMode::None
     );
 }

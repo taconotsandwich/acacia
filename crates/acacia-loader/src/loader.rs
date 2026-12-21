@@ -80,9 +80,28 @@ pub trait ArtifactReader {
 // ---------------------------------------------------------------------------
 
 /// Raw asset bytes for files that do not have a more specific runtime loader.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct Bytes {
-    pub bytes: Vec<u8>,
+    bytes: Vec<u8>,
+}
+
+impl Bytes {
+    pub fn new(bytes: impl Into<Vec<u8>>) -> Self {
+        Self { bytes: bytes.into() }
+    }
+
+    pub fn bytes(&self) -> &[u8] {
+        &self.bytes
+    }
+
+    pub fn set_bytes(&mut self, bytes: impl Into<Vec<u8>>) {
+        self.bytes = bytes.into();
+    }
+
+    pub fn with_bytes(mut self, bytes: impl Into<Vec<u8>>) -> Self {
+        self.bytes = bytes.into();
+        self
+    }
 }
 
 impl Resource for Bytes {}
@@ -109,9 +128,28 @@ impl AssetLoader for BytesLoader {
 }
 
 /// UTF-8 text asset for plain text configuration and data files.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct Text {
-    pub text: String,
+    text: String,
+}
+
+impl Text {
+    pub fn new(text: impl Into<String>) -> Self {
+        Self { text: text.into() }
+    }
+
+    pub fn text(&self) -> &str {
+        &self.text
+    }
+
+    pub fn set_text(&mut self, text: impl Into<String>) {
+        self.text = text.into();
+    }
+
+    pub fn with_text(mut self, text: impl Into<String>) -> Self {
+        self.text = text.into();
+        self
+    }
 }
 
 impl Resource for Text {}

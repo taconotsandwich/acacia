@@ -28,10 +28,12 @@ fn scene() -> (World, Entity, Entity) {
     );
     world.add_component(
         light,
-        WorldTransform3D {
-            rotation: Quat::from_rotation_arc(Vec3::Z, -Vec3::new(0.0, 0.05, -1.0).normalize()),
-            ..Default::default()
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_rotation(Quat::from_rotation_arc(
+                Vec3::Z,
+                -Vec3::new(0.0, 0.05, -1.0).normalize(),
+            ))
+            .to_world(),
     );
     (world, camera, light)
 }
@@ -47,12 +49,27 @@ fn each_output_receives_its_altitude_and_current_sunlight() {
     let (mut world, camera, light) = scene();
     let ground = primary(&mut world);
     assert!(ground.x > ground.y && ground.y > ground.z);
-    world.get_component_mut::<WorldTransform3D>(camera).unwrap().position.y = 20_000.0;
+    let camera_wt = world.get_component_mut::<WorldTransform3D>(camera).unwrap();
+    *camera_wt = acacia_ecs::engine::world_transform_3d(
+        Vec3::new(camera_wt.position().x, 20_000.0, camera_wt.position().z),
+        camera_wt.rotation(),
+        camera_wt.scale(),
+    );
     let high = primary(&mut world);
     assert!(high.cmpgt(ground).all());
-    world.get_component_mut::<WorldTransform3D>(camera).unwrap().position.y = 0.0;
+    let camera_wt = world.get_component_mut::<WorldTransform3D>(camera).unwrap();
+    *camera_wt = acacia_ecs::engine::world_transform_3d(
+        Vec3::new(camera_wt.position().x, 0.0, camera_wt.position().z),
+        camera_wt.rotation(),
+        camera_wt.scale(),
+    );
     assert_eq!(primary(&mut world), ground);
-    world.get_component_mut::<WorldTransform3D>(light).unwrap().rotation = Quat::from_rotation_arc(Vec3::Z, Vec3::Y);
+    let light_wt = world.get_component_mut::<WorldTransform3D>(light).unwrap();
+    *light_wt = acacia_ecs::engine::world_transform_3d(
+        light_wt.position(),
+        Quat::from_rotation_arc(Vec3::Z, Vec3::Y),
+        light_wt.scale(),
+    );
     assert_eq!(primary(&mut world), Vec3::ZERO);
 }
 
@@ -75,29 +92,29 @@ fn zones_change_each_outputs_atmosphere_without_changing_the_scene() {
     use acacia_core::SettingOverride;
     use acacia_loader::Handle;
     use acacia_render::CurrentRenderZones;
-    use acacia_zone::{Zone3D, ZoneLayerMask, ZoneProfile, ZoneQuery, ZoneShape3D, Zones};
+    use acacia_zone::engine::Zones;
+    use acacia_zone::{Zone3D, ZoneLayerMask, ZoneProfile, ZoneQuery, ZoneShape3D};
     let (mut world, _, _) = scene();
-    acacia_zone::Zones::install(&mut world);
+    acacia_zone::engine::Zones::install(&mut world);
     crate::zone_overrides::ZoneOverrides::register(&mut world);
     let clear = primary(&mut world);
     let profile = Handle::new(AssetId::new());
-    assert!(profile.set_loading());
-    assert!(
-        profile.set_loaded(
-            ZoneProfile::new()
-                .with(
-                    &world
-                        .resource::<acacia_zone::ZoneOverrideRegistry>()
-                        .register()
-                        .unwrap(),
-                    AtmosphereOverride {
-                        haze: SettingOverride::set(7.0),
-                        ..Default::default()
-                    },
-                )
-                .unwrap()
-        )
-    );
+    assert!(acacia_loader::engine::handle_set_loading(&profile));
+    assert!(acacia_loader::engine::handle_set_loaded(
+        &profile,
+        ZoneProfile::new()
+            .with(
+                &world
+                    .resource::<acacia_zone::ZoneOverrideRegistry>()
+                    .register()
+                    .unwrap(),
+                AtmosphereOverride {
+                    haze: SettingOverride::set(7.0),
+                    ..Default::default()
+                },
+            )
+            .unwrap()
+    ));
     let zone = world.spawn();
     world.insert(
         zone,

@@ -44,11 +44,11 @@ fn box_zone_follows_rotation_and_scale() {
     spawn(
         &mut world,
         cube(Vec3::new(4.0, 1.0, 1.0), 0.0, 1.0),
-        Some(WorldTransform3D {
-            position: Vec3::ZERO,
-            rotation: Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
-            scale: Vec3::new(1.0, 1.0, 3.0),
-        }),
+        Some(acacia_ecs::engine::world_transform_3d(
+            Vec3::ZERO,
+            Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
+            Vec3::new(1.0, 1.0, 3.0),
+        )),
     );
 
     // The long local X axis now runs along world Z, and the local Z scale of
@@ -65,10 +65,11 @@ fn sphere_zone_applies_inside_and_not_outside_scaled_by_largest_axis() {
     spawn(
         &mut world,
         sphere(1.0, 0.0, 1.0),
-        Some(WorldTransform3D {
-            scale: Vec3::new(1.0, 2.0, 1.0),
-            ..transform(Vec3::new(0.0, 0.0, 10.0))
-        }),
+        Some(acacia_ecs::engine::world_transform_3d(
+            Vec3::new(0.0, 0.0, 10.0),
+            glam::Quat::IDENTITY,
+            Vec3::new(1.0, 2.0, 1.0),
+        )),
     );
 
     assert_eq!(density_at(&mut world, Vec3::new(0.0, 0.0, 10.0)), 1.0);
@@ -503,11 +504,11 @@ fn capsule_cylinder_and_hull_evaluate_and_invalid_transforms_are_omitted() {
             },
             profile(fog(0.9)),
         ),
-        Some(WorldTransform3D {
-            position: Vec3::ZERO,
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ZERO,
-        }),
+        Some(acacia_ecs::engine::world_transform_3d(
+            Vec3::ZERO,
+            Quat::IDENTITY,
+            Vec3::ZERO,
+        )),
     );
     assert_eq!(density_at(&mut world, Vec3::new(0.1, 0.1, 0.1)), 0.6);
 }

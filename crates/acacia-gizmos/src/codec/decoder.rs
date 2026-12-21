@@ -574,7 +574,7 @@ impl<'a> GizmoCommandDecoder<'a> {
     fn read_asset_id(&mut self) -> Result<AssetId, GizmoCodecError> {
         let b = self.read_bytes(16)?;
         let raw: [u8; 16] = b.try_into().expect("16 bytes");
-        Ok(AssetId::from_bytes(raw))
+        Ok(acacia_core::engine::asset_id_from_bytes(raw))
     }
 
     fn read_f32(&mut self) -> Result<f32, GizmoCodecError> {

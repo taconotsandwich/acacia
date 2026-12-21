@@ -2,8 +2,9 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
+use acacia_app::Time;
 use acacia_ecs::{Phase, Resource, World};
-use acacia_script_time::time::TimeResource;
+use acacia_script_time::time::TimeSnapshot;
 use acacia_scripting_core::dispatch::ManagedScriptDispatchPacketFn;
 use acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId};
 use acacia_scripting_core::script_packet::{
@@ -63,7 +64,7 @@ pub(crate) struct ManagedLifecycleFrame {
     callback: Option<ManagedScriptDispatchPacketFn>,
     storage_epoch: AtomicU64,
     delta_seconds: f32,
-    time: TimeResource,
+    time: TimeSnapshot,
     entries: HashMap<(ManagedLifecycleStage, ScriptTypeId), Arc<[DispatchPhaseEntry]>>,
     started: Vec<DispatchAttachmentKey>,
     cancelled: AtomicBool,
@@ -82,7 +83,7 @@ impl ManagedLifecycleFrame {
         self.storage_epoch.store(storage_epoch, Ordering::Release);
     }
 
-    pub(crate) fn time(&self) -> TimeResource {
+    pub(crate) fn time(&self) -> TimeSnapshot {
         self.time
     }
 
@@ -122,10 +123,10 @@ pub(crate) fn prepare_lifecycle_frame(world: &mut World, phase: Phase) {
     frame.entries.clear();
     frame.started.clear();
     frame.cancelled.store(false, Ordering::Release);
-    frame.time = *world.resource::<TimeResource>();
+    frame.time = TimeSnapshot::from_time(&world.resource::<Time>());
     frame.delta_seconds = match phase {
-        Phase::Update | Phase::LateUpdate => world.resource::<TimeResource>().delta_time,
-        Phase::FixedUpdate => world.resource::<TimeResource>().fixed_delta_time,
+        Phase::Update | Phase::LateUpdate => frame.time.delta_time,
+        Phase::FixedUpdate => frame.time.fixed_delta_time,
         _ => 0.0,
     };
     let storage_epoch = if callback.is_some() {

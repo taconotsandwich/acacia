@@ -43,8 +43,8 @@ fn leaf(parameters: Vec<AudioEventParameterInfo>) -> AudioEvent {
 
 fn asset(h: &mut Harness, path: &str, definition: AudioEvent) {
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(definition);
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, definition);
     h.definitions.insert(path.into(), handle);
 }
 

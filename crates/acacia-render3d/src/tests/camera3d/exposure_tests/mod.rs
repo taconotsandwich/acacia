@@ -84,7 +84,7 @@ fn fixed_exposure_ignores_lens_shutter_and_iso() {
     camera.exposure.ev100 = 9.0;
     let mut world = World::new();
     let mut time = Time::new();
-    time.advance_seconds_before_schedule(1.0 / 60.0);
+    acacia_app::engine::TimeState::of_mut(&mut time).advance_seconds_before_schedule(1.0 / 60.0);
     world.insert_resource(time);
     assert_eq!(camera_3d_exposure(&world, Entity::new(1, 1), &camera).ev100, 9.0);
 }
@@ -153,6 +153,6 @@ fn shutter_frame_interval_is_the_measured_frame_time() {
     let mut time = Time::new();
     assert_eq!(shutter_frame_interval(Some(&time)), None);
 
-    time.advance_seconds_before_schedule(1.0 / 60.0);
+    acacia_app::engine::TimeState::of_mut(&mut time).advance_seconds_before_schedule(1.0 / 60.0);
     assert_eq!(shutter_frame_interval(Some(&time)), Some(1.0 / 60.0));
 }

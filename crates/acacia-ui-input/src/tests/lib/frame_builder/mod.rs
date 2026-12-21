@@ -5,7 +5,7 @@ use acacia_input::cursor::{CursorIcon, CursorRequest};
 use acacia_input::mapping::{ActionDef, ActionMap, Binding, BindingSource};
 use acacia_input::provider::{ControlInfo, InputDeviceDescription, InputProvider, MockProvider};
 use acacia_input::types::{ActionType, InputControlBindingKind, InputValueKind};
-use acacia_input::{ActionId, InputDeviceId, InputResource, InputValue, QueuedInputEvent};
+use acacia_input::{ActionId, Input, InputDeviceId, InputValue, QueuedInputEvent, engine::InputState};
 use acacia_window::{WindowCommand, WindowCommands, WindowEvent, WindowEventKind, WindowInputFrames};
 
 mod steps;
@@ -152,8 +152,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 
     let mut run_click = |dt_ms: u64, pos: [f32; 2]| -> u32 {
         for buttons in [&["LeftButton"][..], &[]] {
-            world
-                .resource_mut::<acacia_app::Time>()
+            acacia_app::engine::TimeState::of_mut(world.resource_mut::<acacia_app::Time>())
                 .advance_before_schedule(std::time::Duration::from_millis(dt_ms));
             world.resource_mut::<WindowInputFrames>().begin_frame();
             world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
@@ -205,14 +204,14 @@ button { width: 120px; height: 24px; }
         control_path: "Gamepad/DpadDown".into(),
         value: InputValue::Bool(true),
     }]));
-    let mut input = InputResource::new();
+    let mut input = InputState::new();
     input.set_provider(Box::new(SharedMockProvider {
         devices: gamepad_devices(),
         queue: Arc::clone(&queue),
     }));
     input.enable_ui_actions();
-    world.insert_resource(input);
-    // Flush initial UI focus claim onto InputResource context stack before Frame 1.
+    world.insert_resource(input.into_input());
+    // Flush initial UI focus claim onto InputState context stack before Frame 1.
     publish_ui_context_claims(&mut world);
 
     // Frame 1: Gamepad/DpadDown navigates focus from #first to #second
@@ -294,9 +293,9 @@ html, body { margin: 0; padding: 0; width: 200px; height: 200px; position: relat
     let (mut world, entity) = input_canvas(doc, 200, 200);
     let dialog = node_index(&world, entity, "#dialog");
 
-    let mut input = InputResource::new();
+    let mut input = InputState::new();
     input.set_script_cursor_request(PRIMARY_WINDOW_ID.0, Some(CursorRequest::Icon(CursorIcon::Crosshair)));
-    world.insert_resource(input);
+    world.insert_resource(input.into_input());
 
     let settle = |world: &mut World| -> Vec<CursorIcon> {
         let cmds = std::mem::take(&mut world.resource_mut::<WindowCommands>().queue);
@@ -354,7 +353,7 @@ html, body { margin: 0; padding: 0; width: 200px; height: 100px; position: relat
 #field { position: absolute; left: 0; top: 50px; width: 160px; height: 30px; }
 </style></head><body><div id="other" tabindex="0"></div><input id="field" type="text"></input></body></html>"#;
     let (mut world, entity) = input_canvas(doc, 200, 100);
-    let mut input = InputResource::new();
+    let mut input = InputState::new();
     let dash_key = "gameplay/Dash";
     let dash_id_def = ActionId::from_key(dash_key);
     let mut gameplay_map = ActionMap::new("gameplay");
@@ -399,10 +398,11 @@ html, body { margin: 0; padding: 0; width: 200px; height: 100px; position: relat
         devices,
         queue: Arc::clone(&queue),
     }));
-    world.insert_resource(input);
+    world.insert_resource(input.into_input());
 
     let is_dash_pressed = |world: &World| -> bool {
-        let input = world.resource::<InputResource>();
+        let input_res = world.resource::<Input>();
+        let input = InputState::of(&input_res);
         input.primary().intent_log.was_pressed_this_frame(dash_id, input.frame)
     };
 

@@ -1,7 +1,9 @@
 //! Script-facing API re-exports.
 
-pub use crate::ControlId;
+#[cfg(feature = "action-maps")]
+pub use crate::BindingError;
 pub use crate::GesturePhase;
+pub use crate::Input;
 #[cfg(feature = "action-maps")]
 pub use crate::InputAction;
 #[cfg(feature = "action-maps")]
@@ -22,12 +24,17 @@ pub use crate::InputOverrideIssue;
 pub use crate::InputRebind;
 #[cfg(feature = "action-maps")]
 pub use crate::InputRebindOptions;
-pub use crate::InputResource;
+#[cfg(feature = "action-maps")]
+pub use crate::InputRumbleError;
 pub use crate::InputSettings;
 #[cfg(feature = "action-maps")]
 pub use crate::InputUnpairedDeviceUse;
+#[cfg(feature = "action-maps")]
+pub use crate::InputUserError;
 pub use crate::PanGesture;
 pub use crate::PinchGesture;
 #[cfg(feature = "action-maps")]
 pub use crate::mapping::ControlScheme;
-pub use acacia_input_core::Key;
+#[cfg(feature = "action-maps")]
+pub use crate::rebind::{InputBindingOverrides, InputRebindStatus};
+pub use acacia_input_core::script::{ActionId, ControlId, InputDeviceId, InputUser, Key, MapId};

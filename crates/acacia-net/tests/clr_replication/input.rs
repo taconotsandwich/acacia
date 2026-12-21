@@ -78,15 +78,16 @@ fn rust_client() -> (App, Arc<NativeScriptRegistry>) {
 /// Put the app in fixed step `step`, the step its sends take as input tick.
 /// An app without a fixed step schedule keeps its step count in its clock.
 fn at_fixed_step(app: &mut App, step: u64) {
-    use acacia_script_time::time::TimeResource;
+    use acacia_app::Time;
+    use acacia_app::engine::TimeState;
     if let Some(fixed) = app.world.get_resource_mut::<acacia_ecs::FixedTimestep>() {
         fixed.tick_count = step;
         return;
     }
-    if app.world.get_resource::<TimeResource>().is_none() {
-        app.world.insert_resource(TimeResource::default());
+    if app.world.get_resource::<Time>().is_none() {
+        app.world.insert_resource(Time::new());
     }
-    app.world.resource_mut::<TimeResource>().fixed_tick_count = step;
+    TimeState::of_mut(app.world.resource_mut::<Time>()).set_fixed_tick_count(step);
 }
 
 fn pump(server: &mut App, client: &mut App, registry: &NativeScriptRegistry) {
@@ -210,11 +211,11 @@ fn verify_compiled_client_prediction(
     registry: &NativeScriptRegistry,
     probe: &Probe,
 ) {
-    server.world.insert_resource(acacia_script_time::time::TimeResource {
-        fixed_tick_count: 400,
-        fixed_elapsed: 5.0,
-        ..Default::default()
-    });
+    let mut time = acacia_app::Time::new();
+    let state = acacia_app::engine::TimeState::of_mut(&mut time);
+    state.set_fixed_tick_count(400);
+    state.set_fixed_elapsed_secs(5.0);
+    server.world.insert_resource(time);
     let address = ([127, 0, 0, 1], 7302).into();
     server.world.resource::<NetSession>().start_server(address).unwrap();
     server.update();

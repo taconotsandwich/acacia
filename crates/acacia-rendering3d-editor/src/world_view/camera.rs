@@ -45,13 +45,11 @@ pub fn view_projection(transform: &WorldTransform3D, projection: ProjectionType)
 pub fn orthographic_view_of(rect: Aabb2D) -> (WorldTransform3D, ProjectionType) {
     let center = (rect.min + rect.max) * 0.5;
     let half = (rect.max - rect.min) * 0.5;
-    let transform = WorldTransform3D {
-        position: center.extend(EDITOR_2D_VIEW_DEPTH),
-        // Exactly half a turn about +Y, which turns the camera's forward, +Z,
-        // to -Z.
-        rotation: Quat::from_xyzw(0.0, 1.0, 0.0, 0.0),
-        scale: Vec3::ONE,
-    };
+    let transform = acacia_ecs::engine::world_transform_3d(
+        center.extend(EDITOR_2D_VIEW_DEPTH),
+        Quat::from_xyzw(0.0, 1.0, 0.0, 0.0),
+        Vec3::ONE,
+    );
     let projection = ProjectionType::Orthographic {
         left: -half.x,
         right: half.x,

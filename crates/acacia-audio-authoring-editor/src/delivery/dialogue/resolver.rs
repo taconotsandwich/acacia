@@ -6,8 +6,8 @@ use std::sync::Arc;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioBankAsset, AudioClip, AudioError, AudioEvent, AudioEventId, AudioEventParameterFlags, AudioEvents,
-    AudioMixerSettings, AudioPlugin, AudioState, EventInstance, EventState, Fade, Instrument, Quantization,
+    Audio, AudioBankAsset, AudioClip, AudioError, AudioEvent, AudioEventId, AudioEventParameterFlags, AudioEvents,
+    AudioMixerSettings, AudioPlugin, EventInstance, EventState, Fade, Instrument, Quantization, engine::AudioState,
 };
 use acacia_audio_event_model::dialogue::DialogueEvent;
 use acacia_loader::AssetLoaderPlugin;
@@ -45,7 +45,8 @@ pub(super) fn rehearse(
     app.add_plugin(AudioPlugin::without_output());
 
     let (definition, lines) = stage(&app, event, dialogue)?;
-    let mut events = AudioEvents::new(&app.world.resource::<AudioState>(), EVENT_CAPACITY, seed).map_err(text)?;
+    let mut events =
+        AudioEvents::new(AudioState::of(&app.world.resource::<Audio>()), EVENT_CAPACITY, seed).map_err(text)?;
     let root = events.create(Arc::new(definition)).map_err(text)?;
     *app.world.resource_mut::<AudioEvents>() = events;
 
@@ -64,7 +65,8 @@ fn stage(app: &App, event: &AudioEvent, dialogue: &DialogueEvent) -> Result<(Aud
     let template = |name: &str| -> Result<AudioEvent, String> {
         parse_document(&event_template(name)).map_err(|diagnostic| diagnostic.message)
     };
-    let state = app.world.resource::<AudioState>();
+    let audio = app.world.resource::<Audio>();
+    let state = AudioState::of(&audio);
     let banks = state.banks();
     let bank = banks.create(BANK).map_err(text)?;
     let clip = AudioClip::buffered(vec![0.0; 4_800].into(), 48_000, 1, 4_800, 0.1);
@@ -127,7 +129,9 @@ fn start_once(
         .map_err(text)?;
     for _ in 0..STOP_ROUNDS {
         app.update();
-        app.world.resource::<AudioState>().render(STOP_FRAMES).map_err(text)?;
+        AudioState::of(&app.world.resource::<Audio>())
+            .render(STOP_FRAMES)
+            .map_err(text)?;
     }
     if app.world.resource::<AudioEvents>().state(root) != EventState::Stopped {
         return Err("The event did not stop between starts.".to_owned());

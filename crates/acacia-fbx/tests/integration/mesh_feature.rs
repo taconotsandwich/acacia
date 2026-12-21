@@ -119,9 +119,15 @@ fn skinned_skeleton_skin_and_clips() {
     let influences = acacia_animation3d::engine::skin_influences(&skin);
     assert_eq!(influences.len(), 4);
     let solo = &influences[0];
-    assert!((solo.weights()[0] - 1.0).abs() < EPS);
+    assert!((acacia_core::engine::skin_influence_weights(&solo)[0] - 1.0).abs() < EPS);
     let shared = &influences[2];
-    assert_eq!([shared.joints()[0], shared.joints()[1]], [0, 1]);
-    assert!((shared.weights()[0] - 0.5).abs() < EPS);
-    assert!((shared.weights()[1] - 0.5).abs() < EPS);
+    assert_eq!(
+        [
+            acacia_core::engine::skin_influence_joints(&shared)[0],
+            acacia_core::engine::skin_influence_joints(&shared)[1]
+        ],
+        [0, 1]
+    );
+    assert!((acacia_core::engine::skin_influence_weights(&shared)[0] - 0.5).abs() < EPS);
+    assert!((acacia_core::engine::skin_influence_weights(&shared)[1] - 0.5).abs() < EPS);
 }

@@ -111,7 +111,7 @@ impl AssetRegistry {
 
     #[cfg(any(feature = "authoring", all(test, feature = "std")))]
     pub fn from_toml(s: &str) -> Result<Self, AssetRegistryError> {
-        let file: RegistryFile = toml::from_str(s)?;
+        let file: RegistryFile = toml::from_str(s).map_err(AssetRegistryError::from_toml_de)?;
         if file.schema != REGISTRY_SCHEMA {
             return Err(AssetRegistryError::UnsupportedSchema {
                 kind: "asset registry",
@@ -166,7 +166,7 @@ impl AssetRegistry {
             schema: REGISTRY_SCHEMA,
             assets,
         };
-        Ok(toml::to_string(&file)?)
+        toml::to_string(&file).map_err(AssetRegistryError::from_toml_ser)
     }
 
     pub fn register_authored_source(

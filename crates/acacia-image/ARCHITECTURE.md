@@ -23,13 +23,16 @@ Package: `acacia-core`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `src/lib.rs` | `Texture`, `ImageMip`, `ImageMipView`, the ATEX constants and reader, `ImageLoader`, `ImagePlugin` |
+| `engine` | Cross-crate CPU buffer, format, mip, and completeness helpers for `Texture` |
 | `pixel_format` | `ImageFormat`: `stable_id`, `from_stable_id`, block sizes, `data_len_for_extent`, `physical_extent` |
 | `decode` | `decode_image`, `ImageDecodeError`; the RGBA8 conversion of a decoded source image |
+| `src/script.rs` | Explicit opt-in script API re-export (`Texture`) |
 
 ## Key types
 
-- `Texture`: `mip_count`, `mip_extent`, `mip_level` and
-  `is_data_complete`, which checks every level's extent and length.
+- `Texture`: private fields behind script-facing `width`, `height`, and
+  `mip_level_count` accessors; CPU-side construction, format, pixel data,
+  `mip_extent`, `mip_level`, and `is_data_complete` live in `engine`.
 - `ImageLoader`: an `AssetLoader` for `acaciadata`, `png`, `jpg`, `jpeg`,
   `bmp`, `tga` and `gif`.
 - `ImageDecodeError`: `NoCodecs` when the bytes are not ATEX and the
@@ -84,4 +87,5 @@ sniff the format; TGA has no signature, so it is not recognised there.
 
 ## Entry points
 
-- `ImagePlugin`, `ImageLoader` and `decode_image`.
+- `ImagePlugin`, `ImageLoader`, `decode_image`, and `engine::texture_*` helpers.
+- `script`: opt-in script surface re-exporting `Texture`.

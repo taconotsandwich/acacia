@@ -16,17 +16,13 @@ pub fn sprite_064() -> acacia_render2d::SpriteRenderer {
 #[cfg(feature = "rendering3d-test-support")]
 pub fn spawn_cube_node(r: &mut ViewportRenderer, id: &str, position: Vec3, size: f32) -> Entity {
     let mesh = Handle::<Mesh>::new(AssetId::new());
-    mesh.set_loading();
-    mesh.set_loaded(cube_mesh());
+    acacia_loader::engine::handle_set_loading(&mesh);
+    acacia_loader::engine::handle_set_loaded(&mesh, cube_mesh());
     let entity = r.app.world.spawn();
     r.app.world.add_component(entity, MeshFilter::new(mesh));
     r.app.world.add_component(
         entity,
-        WorldTransform3D {
-            position,
-            rotation: Quat::IDENTITY,
-            scale: Vec3::splat(size),
-        },
+        acacia_ecs::engine::world_transform_3d(position, Quat::IDENTITY, Vec3::splat(size)),
     );
     r.entity_to_node.insert(entity, id.to_string());
     entity

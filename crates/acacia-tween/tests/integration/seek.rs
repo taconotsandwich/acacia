@@ -25,34 +25,39 @@ fn silent_seek_preserves_liveness_and_never_rearms_old_markers() {
     .unwrap()
     .insert(
         0.5,
-        TweenClip::callback(move |_| {
+        acacia_tween::engine::clip_callback(move |_| {
             captured.fetch_add(1, Ordering::Relaxed);
         }),
     )
     .unwrap();
-    let handle = clip.play(&mut world).unwrap();
+    let handle = acacia_tween::engine::clip_play(&clip, &mut world).unwrap();
     let captured = completes.clone();
-    handle
-        .on_complete(&mut world, move |_| {
-            captured.fetch_add(1, Ordering::Relaxed);
-        })
-        .unwrap();
+    acacia_tween::engine::handle_on_complete(&handle, &mut world, move |_| {
+        captured.fetch_add(1, Ordering::Relaxed);
+    })
+    .unwrap();
     runtime::advance(&mut world, 0.75, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
     assert!(runtime::dispatch(&mut world).is_empty());
     assert_eq!(markers.load(Ordering::Relaxed), 1);
-    handle.seek(&mut world, 0.25).unwrap();
-    assert_eq!(world.get_component::<Transform3D>(entity).unwrap().position.x, 2.5);
+    acacia_tween::engine::handle_seek(&handle, &mut world, 0.25).unwrap();
+    assert_eq!(
+        world.get_component::<Transform3D>(entity).unwrap().local_position().x,
+        2.5
+    );
     runtime::advance(&mut world, 0.5, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
     assert!(runtime::dispatch(&mut world).is_empty());
     assert_eq!(markers.load(Ordering::Relaxed), 1);
-    handle.pause(&mut world).unwrap();
-    handle.set_progress(&mut world, 1.0).unwrap();
-    assert_eq!(world.get_component::<Transform3D>(entity).unwrap().position.x, 20.0);
-    assert!(handle.is_active(&world));
+    acacia_tween::engine::handle_pause(&handle, &mut world).unwrap();
+    acacia_tween::engine::handle_set_progress(&handle, &mut world, 1.0).unwrap();
+    assert_eq!(
+        world.get_component::<Transform3D>(entity).unwrap().local_position().x,
+        20.0
+    );
+    assert!(acacia_tween::engine::handle_is_active(&handle, &world));
     assert!(runtime::dispatch(&mut world).is_empty());
     assert_eq!(completes.load(Ordering::Relaxed), 0);
-    handle.seek(&mut world, 0.0).unwrap();
-    handle.complete(&mut world).unwrap();
+    acacia_tween::engine::handle_seek(&handle, &mut world, 0.0).unwrap();
+    acacia_tween::engine::handle_complete(&handle, &mut world).unwrap();
     assert!(runtime::dispatch(&mut world).is_empty());
     assert_eq!(markers.load(Ordering::Relaxed), 1);
     assert_eq!(completes.load(Ordering::Relaxed), 1);

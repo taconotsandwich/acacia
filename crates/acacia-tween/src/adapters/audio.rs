@@ -1,6 +1,7 @@
 use super::AdapterTarget;
 use crate::{TweenError, TweenOutcome, TweenTarget};
-use acacia_audio::{AudioPlaybackState, AudioState, AudioVoiceId, Fade, VoiceMonitor};
+use acacia_audio::engine::AudioState;
+use acacia_audio::{Audio, AudioPlaybackState, AudioVoiceId, Fade, VoiceMonitor};
 use acacia_ecs::World;
 use acacia_value::{Value, ValueShape};
 
@@ -31,10 +32,11 @@ impl AudioTarget {
             AdapterTarget::AudioPitch { voice } => (AudioVoiceId(voice), true),
             _ => return Err(TweenError::TypeMismatch),
         };
-        let state = world.get_resource::<AudioState>().ok_or(TweenError::MissingBinding)?;
+        let audio = world.get_resource::<Audio>().ok_or(TweenError::MissingBinding)?;
+        let state = AudioState::of(&audio);
         let monitor = state.voice_monitor(voice).ok_or(TweenError::MissingBinding)?;
         let target = Self { voice, pitch, monitor };
-        target.validate(&state).map_err(|_| TweenError::MissingBinding)?;
+        target.validate(state).map_err(|_| TweenError::MissingBinding)?;
         Ok(target)
     }
 
@@ -55,10 +57,9 @@ impl AudioTarget {
     }
 
     pub(super) fn read(&self, world: &World) -> Result<Value, TweenOutcome> {
-        let state = world
-            .get_resource::<AudioState>()
-            .ok_or(TweenOutcome::TargetDestroyed)?;
-        self.validate(&state)?;
+        let audio = world.get_resource::<Audio>().ok_or(TweenOutcome::TargetDestroyed)?;
+        let state = AudioState::of(&audio);
+        self.validate(state)?;
         let value = if self.pitch {
             state.voice_playback_rate(self.voice)
         } else {
@@ -74,9 +75,8 @@ impl AudioTarget {
         // Explicit endpoints are validated by accepts; finite easing overshoot
         // is constrained here, at the property boundary.
         let value = value.max(if self.pitch { f32::MIN_POSITIVE } else { 0. });
-        let state = world
-            .get_resource_mut::<AudioState>()
-            .ok_or(TweenOutcome::TargetDestroyed)?;
+        let audio = world.get_resource_mut::<Audio>().ok_or(TweenOutcome::TargetDestroyed)?;
+        let state = AudioState::of_mut(audio);
         self.validate(state)?;
         let previous = if self.pitch {
             state.voice_playback_rate(self.voice)

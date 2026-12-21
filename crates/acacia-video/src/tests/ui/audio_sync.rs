@@ -31,7 +31,8 @@ fn capture_audio_commands_with_capacity(
     app.world.insert_resource(TestAudioRenderer(std::sync::Mutex::new(
         acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(&config),
     )));
-    *app.world.resource_mut::<acacia_audio::AudioState>() = acacia_audio::AudioState::new(command_tx, &config);
+    *acacia_audio::engine::AudioState::of_mut(app.world.resource_mut::<acacia_audio::Audio>()) =
+        acacia_audio::engine::AudioState::new(command_tx, &config);
     command_rx
 }
 
@@ -382,8 +383,7 @@ fn a_full_audio_queue_defers_the_stream_seek_until_pause_is_queued() {
         .expect("audio stream")
         .generation();
     let command_rx = capture_audio_commands_with_capacity(&mut app, 1);
-    app.world
-        .resource::<acacia_audio::AudioState>()
+    acacia_audio::engine::AudioState::of(&app.world.resource::<acacia_audio::Audio>())
         .try_send(AudioCommand::SetMasterVolume { volume: 0.5 })
         .expect("fill the one-command queue");
 
@@ -428,8 +428,7 @@ fn source_replacement_waits_for_the_old_voice_stop_queue_slot() {
     let old_src = first.to_string_lossy().to_string();
     let old_voice = voice(&app.world).expect("voice").0;
     let command_rx = capture_audio_commands_with_capacity(&mut app, 1);
-    app.world
-        .resource::<acacia_audio::AudioState>()
+    acacia_audio::engine::AudioState::of(&app.world.resource::<acacia_audio::Audio>())
         .try_send(AudioCommand::SetMasterVolume { volume: 0.5 })
         .expect("fill the one-command queue");
     let second = write_temp_video("audio-replace-queue-second");
@@ -469,7 +468,7 @@ fn missing_audio_state_preserves_a_voice_until_it_can_be_stopped() {
     let voice_id = voice(&app.world).expect("voice").0;
     let audio_state = app
         .world
-        .remove_resource::<acacia_audio::AudioState>()
+        .remove_resource::<acacia_audio::Audio>()
         .expect("audio state");
 
     settings(&mut app, entity).set_audio_enabled(false);

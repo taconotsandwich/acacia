@@ -6,10 +6,9 @@ use crate::value;
 use acacia_audio_clock::AudioScheduledTime;
 use acacia_audio_clock::BeatClock;
 use acacia_audio_core::AudioError;
-use acacia_audio_device::AudioState;
 use acacia_ffi_abi::{Out, SyncHandleTable};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::ffi::access::{read_resource, write_resource};
+use acacia_scripting_core::ffi::access::write_resource;
 
 static SCHEDULES: SyncHandleTable<AudioScheduledTime> = SyncHandleTable::new();
 pub(crate) fn invalid(reason: &'static str) -> AudioError {
@@ -59,7 +58,7 @@ fn create_schedule(out: Out<'_, u64>, beat: impl FnOnce(&BeatClock) -> Result<f6
     if SCHEDULES.len() >= 4096 {
         return value::invalid("release unused schedule handles before creating more");
     }
-    let (clock, sink, generation) = match read_resource::<AudioState, _>(|state| {
+    let (clock, sink, generation) = match crate::read_audio(|state| {
         (
             state.clock_handle(),
             acacia_audio_clock::ports::ScheduleHost::deadline_sink(state),

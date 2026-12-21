@@ -2,7 +2,8 @@ use acacia_input_core::KeyLabels;
 use std::sync::{Arc, Mutex};
 
 use crate::{
-    ControlPathInterner, InputControlBindingKind, InputDeviceId, InputResource, InputValue, RawInputEvent,
+    ControlPathInterner, InputControlBindingKind, InputDeviceId, InputValue, RawInputEvent,
+    engine::InputState,
     provider::{ControlInfo, InputDeviceDescription, InputProvider, QueuedInputEvent},
     raw::TextInputEvent,
 };
@@ -28,7 +29,7 @@ impl InputQueue {
         self.0.lock().unwrap_or_else(|error| error.into_inner()).key_labels = Some(KeyLabels::new(labels));
     }
 
-    pub fn install(input: &mut InputResource) -> Self {
+    pub fn install(input: &mut InputState) -> Self {
         let queue = Self::default();
         input.add_provider(Box::new(QueuedInputProvider {
             queue: queue.clone(),

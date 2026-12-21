@@ -297,14 +297,14 @@ fn an_element_shows_the_image_decoded_into_a_texture() {
         return;
     };
     let image = acacia_image::decode_image(&bmp([255, 255, 0], [0, 255, 255])).expect("a BMP decodes");
-    assert_eq!((image.width, image.height), (4, 2));
+    assert_eq!((image.width(), image.height()), (4, 2));
     let mut authored = gallery::authored("", "", false, SIZE);
     let mut registry = RuntimeTextureRegistry::new();
     let mut textures = TextureStore::new();
     let texture = registry
-        .create(image.width, image.height, GpuTextureFormat::Rgba8UnormSrgb)
+        .create(image.width(), image.height(), GpuTextureFormat::Rgba8UnormSrgb)
         .expect("a texture with area is created");
-    assert!(registry.set_pixels(texture, &image.data));
+    assert!(registry.set_pixels(texture, acacia_image::engine::texture_data(&image)));
     registry
         .ensure_gpu_texture(texture, &gpu, &mut textures)
         .expect("the texture uploads");

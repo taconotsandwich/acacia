@@ -28,11 +28,11 @@ fn camera2d_context(world: &World, entity: Entity) -> Result<(Camera2D, Vec2, Sc
     }
     let position = world
         .get_component::<WorldTransform2D>(entity)
-        .map(|transform| transform.position)
+        .map(|transform| transform.position())
         .or_else(|| {
             world
                 .get_component::<Transform2D>(entity)
-                .map(|transform| transform.position)
+                .map(|transform| transform.local_position())
         })
         .unwrap_or(Vec2::ZERO);
     let screen = world

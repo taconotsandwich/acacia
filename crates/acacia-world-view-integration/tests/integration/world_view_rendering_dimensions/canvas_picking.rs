@@ -16,8 +16,8 @@ fn pick_2d_path_does_not_engage_for_3d_world() {
     let entity = r.app.world.spawn();
     r.app.world.add_component(entity, at(Vec3::ZERO));
     let handle = Handle::<Mesh>::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(cube_mesh());
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, cube_mesh());
     r.app.world.add_component(entity, MeshFilter::new(handle));
     r.entity_to_node.insert(entity, "cube".to_string());
 

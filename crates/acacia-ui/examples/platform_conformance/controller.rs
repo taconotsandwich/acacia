@@ -1,7 +1,8 @@
 use acacia_input::{
-    ActionId, ActionPhase, ActionType, InputContextDescriptor, InputControlBindingKind, InputDeviceId, InputResource,
+    ActionId, ActionPhase, ActionType, Input, InputContextDescriptor, InputControlBindingKind, InputDeviceId,
     InputValue, InputValueKind, QueuedInputEvent,
-    mapping::{ActionDef, ActionMap, Binding, BindingSource, ControlScheme},
+    engine::InputState,
+    mapping::{ActionDef, ActionMap, Binding, BindingSource},
     provider::{ControlInfo, InputDeviceDescription, MockProvider},
 };
 use {
@@ -22,7 +23,7 @@ pub fn conformance(fixture: &mut Fixture) {
 }
 
 fn mapped_navigation(fixture: &mut Fixture) {
-    let input = fixture.app.world.resource_mut::<InputResource>();
+    let input = InputState::of_mut(fixture.app.world.resource_mut::<Input>());
     let mut map = ActionMap::new("ui");
     map.actions.insert(
         "navigate_up".into(),
@@ -47,11 +48,11 @@ fn mapped_navigation(fixture: &mut Fixture) {
         }],
     );
     input.action_maps.maps.insert("ui".into(), map);
-    input.action_maps.schemes.push(ControlScheme {
-        name: "Gamepad".into(),
-        requires: vec!["Gamepad".into()],
-        default: false,
-    });
+    input.action_maps.schemes.push(acacia_input::engine::control_scheme_new(
+        "Gamepad",
+        vec!["Gamepad".into()],
+        false,
+    ));
     let context = input
         .primary_mut()
         .context_stack
@@ -103,10 +104,7 @@ fn mapped_navigation(fixture: &mut Fixture) {
             .iter()
             .any(|record| record.event.what() == (UIEventId::Focus, UIEventPhase::Start))
     );
-    fixture
-        .app
-        .world
-        .resource_mut::<InputResource>()
+    InputState::of_mut(fixture.app.world.resource_mut::<Input>())
         .primary_mut()
         .context_stack
         .pop(context.id)
@@ -115,7 +113,7 @@ fn mapped_navigation(fixture: &mut Fixture) {
 }
 
 fn poll_and_route(fixture: &mut Fixture, pressed: Option<bool>) -> Option<ActionPhase> {
-    let input = fixture.app.world.resource_mut::<InputResource>();
+    let input = InputState::of_mut(fixture.app.world.resource_mut::<Input>());
     let mut provider = MockProvider::with_devices(vec![InputDeviceDescription {
         id: GAMEPAD,
         layout: "Gamepad".into(),

@@ -3,8 +3,8 @@ use std::collections::HashMap;
 
 use super::spatial::SurfaceMaterials;
 use acacia_app::Time;
-use acacia_audio_device::AudioState;
 use acacia_audio_device::state::geometry::GeometryRay;
+use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_spatial::spatial::paths::accumulate;
 use acacia_audio_spatial::{geometry::GeometryDimension, schema::AudioSurface, spatial::occlusion::AudioOcclusion};
 use acacia_core::Entity;
@@ -13,7 +13,7 @@ use acacia_loader::AssetServer;
 
 #[allow(clippy::too_many_arguments)]
 pub(super) fn update(
-    audio: Option<ResMut<'_, AudioState>>,
+    audio: Option<ResMut<'_, Audio>>,
     time: Option<Res<'_, Time>>,
     listeners: Res<'_, super::listener_sync::ListenerSync>,
     surfaces: Query<'_, (Entity, &'static AudioSurface), Active>,
@@ -23,6 +23,7 @@ pub(super) fn update(
     #[cfg(feature = "physics-3d")] physics_3d: Option<Res<'_, acacia_physics3d::PhysicsWorld3D>>,
 ) {
     let Some(mut audio) = audio else { return };
+    let audio = AudioState::of_mut(&mut audio);
     let banks = audio.banks().clone();
     // Built on the first surface lookup: most updates run no surface ray.
     let mut by_entity: Option<HashMap<Entity, &str>> = None;

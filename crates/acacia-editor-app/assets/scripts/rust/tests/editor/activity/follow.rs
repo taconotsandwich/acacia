@@ -48,13 +48,11 @@ fn wheel(app: &mut App, canvas: acacia_core::Entity, ticks: usize, lines: f32) {
         app.world
             .resource_mut::<acacia_window::WindowInputFrames>()
             .begin_frame();
-        app.world
-            .resource_mut::<acacia_app::Time>()
+        acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<acacia_app::Time>())
             .advance_seconds_before_schedule(0.08);
         app.update();
     }
-    app.world
-        .resource_mut::<acacia_app::Time>()
+    acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<acacia_app::Time>())
         .advance_seconds_before_schedule(0.3);
     run_until_idle(app);
 }
@@ -218,8 +216,7 @@ fn a_log_filled_while_it_shows_stays_at_its_newest_entry() {
                 }
             })
             .unwrap();
-        app.world
-            .resource_mut::<acacia_app::Time>()
+        acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<acacia_app::Time>())
             .advance_seconds_before_schedule(0.016);
         app.update();
     }
@@ -258,8 +255,7 @@ fn a_log_hidden_while_it_follows_shows_its_newest_entry_again() {
         run_until_idle(&mut app);
         push(30..40);
         for _ in 0..frames {
-            app.world
-                .resource_mut::<acacia_app::Time>()
+            acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<acacia_app::Time>())
                 .advance_seconds_before_schedule(0.016);
             app.update();
         }

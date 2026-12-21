@@ -53,7 +53,8 @@ fn observe(app: &App, node: uuid::Uuid) -> (Option<(u32, String)>, bool) {
         .get_component::<PendingScriptFields>(entity)
         .is_some_and(|pending| !pending.is_empty());
     let seams = ScriptSeams::default();
-    let cx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&app.world), &seams);
+    let cx =
+        acacia_script_host::engine::new_script_ctx(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&app.world), &seams);
     let mover = cx.get::<RenamedMover>().map(|mover| (mover.speed, mover.title.clone()));
     drop(cx);
     (mover, left_pending)

@@ -78,19 +78,23 @@ impl UICursorPictures {
 }
 
 fn convert_cursor_texture(texture: &Texture) -> Option<(Arc<[u8]>, u16, u16)> {
-    if texture.format != ImageFormat::Rgba8 || texture.width > MAX_CURSOR_SIZE || texture.height > MAX_CURSOR_SIZE {
+    if acacia_image::engine::texture_format(texture) != ImageFormat::Rgba8
+        || texture.width() > MAX_CURSOR_SIZE
+        || texture.height() > MAX_CURSOR_SIZE
+    {
         return None;
     }
-    let width = u16::try_from(texture.width).ok()?;
-    let height = u16::try_from(texture.height).ok()?;
+    let width = u16::try_from(texture.width()).ok()?;
+    let height = u16::try_from(texture.height()).ok()?;
     if width == 0 || height == 0 {
         return None;
     }
     let expected_len = usize::from(width) * usize::from(height) * 4;
-    if texture.data.len() != expected_len {
+    let data = acacia_image::engine::texture_data(texture);
+    if data.len() != expected_len {
         return None;
     }
-    Some((Arc::from(texture.data.as_slice()), width, height))
+    Some((Arc::from(data), width, height))
 }
 
 /// Resolves `(owns_pointer, cursor_request)` for the topmost UI node bound to

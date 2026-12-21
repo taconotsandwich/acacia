@@ -214,15 +214,16 @@ fn pump(server: &mut App, client: &mut App) {
 /// Put the app in fixed step `step`, the step its sends take as input tick.
 /// An app without a fixed step schedule keeps its step count in its clock.
 pub(super) fn at_fixed_step(app: &mut App, step: u64) {
-    use acacia_script_time::time::TimeResource;
+    use acacia_app::Time;
+    use acacia_app::engine::TimeState;
     if let Some(fixed) = app.world.get_resource_mut::<acacia_ecs::FixedTimestep>() {
         fixed.tick_count = step;
         return;
     }
-    if app.world.get_resource::<TimeResource>().is_none() {
-        app.world.insert_resource(TimeResource::default());
+    if app.world.get_resource::<Time>().is_none() {
+        app.world.insert_resource(Time::new());
     }
-    app.world.resource_mut::<TimeResource>().fixed_tick_count = step;
+    TimeState::of_mut(app.world.resource_mut::<Time>()).set_fixed_tick_count(step);
 }
 
 pub(super) fn target(app: &mut App, owner: u64) -> (acacia_core::Entity, NetworkEntityId) {

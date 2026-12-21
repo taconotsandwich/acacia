@@ -47,7 +47,7 @@ fn edits_nested_graphs_without_losing_settings_curves_effects_or_join_cursor() {
         .unwrap()
         .append(effect)
         .unwrap()
-        .join(TweenClip::named_callback("finished").unwrap())
+        .join(TweenClip::callback("finished").unwrap())
         .unwrap();
     let mut doc = document(&clip);
     let settings = doc.nodes()[2]["settings"].clone();
@@ -94,7 +94,7 @@ fn invalid_cycles_concrete_targets_values_and_depth_are_rejected_by_runtime_vali
     assert!(doc.move_to(1, 1, 0.).is_err());
     assert!(doc.move_to(0, 1, 0.).is_err());
     assert!(doc.insert(1, f64::NAN, &TweenClip::delay(1.).unwrap()).is_err());
-    let target = TweenTarget::output(0f32, |_, _| {}).unwrap();
+    let target = acacia_tween::engine::target_output(0f32, |_, _| {}).unwrap();
     assert!(
         doc.insert(1, 0., &TweenClip::to(target, 1., 1., Default::default()).unwrap())
             .is_err()
@@ -121,25 +121,27 @@ fn edited_capture_graph_plays_through_the_native_evaluator() {
     doc.set_field(
         0,
         "/settings/clock",
-        TweenClock::Manual.wire_code().expect("manual wire code").into(),
+        acacia_tween::engine::clock_wire_code(TweenClock::Manual)
+            .expect("manual wire code")
+            .into(),
     )
     .unwrap();
     doc.set_field(3, "/to/float", 30.into()).unwrap();
     let mut world = acacia_ecs::World::new();
     let values = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
     let capture = values.clone();
-    let output = TweenTarget::output(0f32, move |_, v| capture.lock().unwrap().push(v)).unwrap();
+    let output = acacia_tween::engine::target_output(0f32, move |_, v| capture.lock().unwrap().push(v)).unwrap();
     let mut bindings = TweenBindings::new();
     bindings.bind_target("x", output).unwrap();
-    let handle = doc.clip().unwrap().play_with(&mut world, &bindings).unwrap();
+    let handle = acacia_tween::engine::clip_play_with(&doc.clip().unwrap(), &mut world, &bindings).unwrap();
     TweenPlugin::advance_manual(&mut world, 2.).unwrap();
     TweenPlugin::drain_callbacks(&mut world);
     assert_eq!(*values.lock().unwrap(), [20.]);
-    assert!(handle.is_active(&world));
+    assert!(acacia_tween::engine::handle_is_active(&handle, &world));
     TweenPlugin::advance_manual(&mut world, 0.5).unwrap();
     TweenPlugin::drain_callbacks(&mut world);
     assert_eq!(*values.lock().unwrap(), [20., 30.]);
-    assert!(!handle.is_active(&world));
+    assert!(!acacia_tween::engine::handle_is_active(&handle, &world));
 }
 
 #[test]

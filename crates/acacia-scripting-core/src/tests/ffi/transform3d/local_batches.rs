@@ -49,11 +49,11 @@ fn get_global_transform_3d_batch_reports_partial_statuses() {
     let missing_global = world.spawn();
     world.add_component(
         e,
-        WorldTransform3D {
-            position: Vec3::new(11.0, 12.0, 13.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::new(2.0, 2.0, 2.0),
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(Vec3::new(11.0, 12.0, 13.0))
+            .with_local_rotation(Quat::IDENTITY)
+            .with_local_scale(Vec3::new(2.0, 2.0, 2.0))
+            .to_world(),
     );
     enter_world(&mut world, |_| {
         let entities = [entity, FfiEntity::from(missing_global)];
@@ -166,14 +166,7 @@ fn get_position_3d_batch_reports_partial_statuses() {
         assert_eq!(status, StatusCode::ComponentNotFound);
         assert_eq!(statuses[0], StatusCode::Ok);
         assert_eq!(statuses[1], StatusCode::ComponentNotFound);
-        assert_eq!(
-            out[0],
-            FfiVec3 {
-                x: 0.0,
-                y: 0.0,
-                z: 0.0
-            }
-        );
+        assert_eq!(out[0], FfiVec3 { x: 0.0, y: 0.0, z: 0.0 });
         assert!(
             out[1].x.is_nan(),
             "failed item must leave the corresponding output unchanged"
@@ -190,11 +183,11 @@ fn get_global_position_and_rotation_3d_batches_report_partial_statuses() {
     let missing_global = world.spawn();
     world.add_component(
         e,
-        WorldTransform3D {
-            position: Vec3::new(21.0, 22.0, 23.0),
-            rotation: Quat::from_rotation_y(0.75),
-            scale: Vec3::ONE,
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(Vec3::new(21.0, 22.0, 23.0))
+            .with_local_rotation(Quat::from_rotation_y(0.75))
+            .with_local_scale(Vec3::ONE)
+            .to_world(),
     );
     enter_world(&mut world, |_| {
         let entities = [entity, FfiEntity::from(missing_global)];
@@ -235,14 +228,8 @@ fn get_global_position_and_rotation_3d_batches_report_partial_statuses() {
 
         assert_eq!(position_status, StatusCode::ComponentNotFound);
         assert_eq!(rotation_status, StatusCode::ComponentNotFound);
-        assert_eq!(
-            position_statuses,
-            [StatusCode::Ok, StatusCode::ComponentNotFound]
-        );
-        assert_eq!(
-            rotation_statuses,
-            [StatusCode::Ok, StatusCode::ComponentNotFound]
-        );
+        assert_eq!(position_statuses, [StatusCode::Ok, StatusCode::ComponentNotFound]);
+        assert_eq!(rotation_statuses, [StatusCode::Ok, StatusCode::ComponentNotFound]);
         assert_eq!(
             positions[0],
             FfiVec3 {
@@ -264,27 +251,15 @@ fn get_global_position_and_rotation_3d_batches_report_partial_statuses() {
 fn single_value_arguments_report_uniform_errors() {
     let (mut world, entity) = setup();
     enter_world(&mut world, |_| {
-        assert_eq!(
-            acacia_transform3d_get(entity, Out::null()),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_transform3d_get(entity, Out::null()), StatusCode::InvalidArgument);
         assert_eq!(crate::error_buffer::peek_last_error(), "out: null pointer");
         assert_eq!(
             acacia_transform3d_set_position(entity, None),
             StatusCode::InvalidArgument
         );
-        assert_eq!(
-            crate::error_buffer::peek_last_error(),
-            "position: null pointer"
-        );
-        assert_eq!(
-            acacia_transform3d_teleport(entity, None),
-            StatusCode::InvalidArgument
-        );
-        assert_eq!(
-            crate::error_buffer::peek_last_error(),
-            "transform: null pointer"
-        );
+        assert_eq!(crate::error_buffer::peek_last_error(), "position: null pointer");
+        assert_eq!(acacia_transform3d_teleport(entity, None), StatusCode::InvalidArgument);
+        assert_eq!(crate::error_buffer::peek_last_error(), "transform: null pointer");
         assert_eq!(
             acacia_transform3d_get_world_rotation(entity, Out::null()),
             StatusCode::InvalidArgument
@@ -301,24 +276,14 @@ fn batch_arguments_report_uniform_errors() {
         let null_entities = std::ptr::null();
         // SAFETY: a null buffer with a zero count is an empty batch.
         let status = unsafe {
-            acacia_transform3d_get_position_batch(
-                null_entities,
-                std::ptr::null_mut(),
-                std::ptr::null_mut(),
-                0,
-            )
+            acacia_transform3d_get_position_batch(null_entities, std::ptr::null_mut(), std::ptr::null_mut(), 0)
         };
         assert_eq!(status, StatusCode::Ok);
 
         let entities = [entity];
         // SAFETY: `entities` holds one item; the null `out` is rejected unread.
         let status = unsafe {
-            acacia_transform3d_get_position_batch(
-                entities.as_ptr(),
-                std::ptr::null_mut(),
-                std::ptr::null_mut(),
-                1,
-            )
+            acacia_transform3d_get_position_batch(entities.as_ptr(), std::ptr::null_mut(), std::ptr::null_mut(), 1)
         };
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(
@@ -327,43 +292,21 @@ fn batch_arguments_report_uniform_errors() {
         );
 
         let storage = [0u32; 4];
-        let misaligned = storage
-            .as_ptr()
-            .cast::<u8>()
-            .wrapping_add(1)
-            .cast::<FfiVec3>();
+        let misaligned = storage.as_ptr().cast::<u8>().wrapping_add(1).cast::<FfiVec3>();
         // SAFETY: `entities` holds one item; the misaligned pointer is
         // rejected unread.
-        let status = unsafe {
-            acacia_transform3d_set_position_batch(
-                entities.as_ptr(),
-                misaligned,
-                std::ptr::null_mut(),
-                1,
-            )
-        };
+        let status =
+            unsafe { acacia_transform3d_set_position_batch(entities.as_ptr(), misaligned, std::ptr::null_mut(), 1) };
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(
             crate::error_buffer::peek_last_error(),
-            format!(
-                "positions: misaligned pointer for alignment {}",
-                align_of::<FfiVec3>()
-            )
+            format!("positions: misaligned pointer for alignment {}", align_of::<FfiVec3>())
         );
 
-        let positions = [FfiVec3 {
-            x: 6.0,
-            y: 7.0,
-            z: 8.0,
-        }];
+        let positions = [FfiVec3 { x: 6.0, y: 7.0, z: 8.0 }];
         // SAFETY: both buffers hold one item; null `statuses` records none.
         let status = unsafe {
-            acacia_transform3d_set_position_batch(
-                entities.as_ptr(),
-                positions.as_ptr(),
-                std::ptr::null_mut(),
-                1,
-            )
+            acacia_transform3d_set_position_batch(entities.as_ptr(), positions.as_ptr(), std::ptr::null_mut(), 1)
         };
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(get_position(entity), positions[0]);

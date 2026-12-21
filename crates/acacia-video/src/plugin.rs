@@ -129,12 +129,13 @@ fn shutdown_video_playback(world: &mut acacia_ecs::World) -> Result<(), Box<dyn 
 
     #[cfg(feature = "audio")]
     {
-        let audio = world.get_resource::<acacia_audio::AudioState>();
+        let audio = world.get_resource::<acacia_audio::Audio>();
+        let audio_state = audio.as_deref().map(acacia_audio::engine::AudioState::of);
         let mut stop_failed = false;
         for session in video.sessions.values_mut() {
-            stop_failed |= !crate::audio_route::stop_audio(session, audio.as_deref());
+            stop_failed |= !crate::audio_route::stop_audio(session, audio_state);
         }
-        let runtime_retired = audio.as_deref().is_some_and(acacia_audio::AudioState::request_stop_all);
+        let runtime_retired = audio_state.is_some_and(acacia_audio::engine::AudioState::request_stop_all);
         drop(audio);
         if stop_failed && !runtime_retired {
             world.insert_resource(video);

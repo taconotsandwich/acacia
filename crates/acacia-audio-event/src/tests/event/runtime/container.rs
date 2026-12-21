@@ -27,21 +27,24 @@ fn fade() -> Fade {
 /// A constant clip whose level tells it apart in rendered PCM.
 fn tone(h: &mut Harness, path: &str, frames: usize, amplitude: f32) {
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(AudioClip::buffered(
-        vec![amplitude; frames].into(),
-        48_000,
-        1,
-        frames as u64,
-        frames as f64 / 48_000.0,
-    ));
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(
+        &handle,
+        AudioClip::buffered(
+            vec![amplitude; frames].into(),
+            48_000,
+            1,
+            frames as u64,
+            frames as f64 / 48_000.0,
+        ),
+    );
     h.clips.insert(path.into(), handle);
 }
 
 fn asset(h: &mut Harness, path: &str, definition: AudioEvent) {
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(definition);
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, definition);
     h.definitions.insert(path.into(), handle);
 }
 

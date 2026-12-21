@@ -41,7 +41,7 @@ fn hold_completes_after_real_time_not_frame_count() {
     let mut provider = MockProvider::with_keyboard_and_mouse();
     provider.enqueue(make_event("Keyboard/KeyW", InputValue::Bool(true)));
     input.set_provider(Box::new(provider));
-    app.add_resource(input);
+    app.add_resource(input.into_input());
     app.add_event::<DeviceConnectedEvent>();
     app.add_event::<DeviceDisconnectedEvent>();
     app.add_event::<ControlSchemeChanged>();
@@ -53,11 +53,11 @@ fn hold_completes_after_real_time_not_frame_count() {
     // W goes down on the first frame and stays held at 120 frames a second.
     let mut performed_after = None;
     for frame in 0..90 {
-        app.world
-            .resource_mut::<acacia_app::Time>()
+        acacia_app::engine::TimeState::of_mut(app.world
+            .resource_mut::<acacia_app::Time>())
             .advance_seconds_before_schedule(1.0 / 120.0);
         app.update();
-        if button_phases(&app.world.resource::<InputResource>()).contains(&Performed) {
+        if button_phases(InputState::of(&app.world.resource::<Input>())).contains(&Performed) {
             performed_after = Some(frame);
             break;
         }

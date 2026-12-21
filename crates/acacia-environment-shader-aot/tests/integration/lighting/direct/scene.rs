@@ -101,11 +101,8 @@ fn camera() -> (Camera3D, WorldTransform3D) {
             compensation: 0.0,
             ..ExposureSettings::default()
         });
-    let transform = WorldTransform3D {
-        position: Vec3::new(0.0, 0.0, 3.0),
-        rotation: Quat::from_rotation_y(PI),
-        scale: Vec3::ONE,
-    };
+    let transform =
+        acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 0.0, 3.0), Quat::from_rotation_y(PI), Vec3::ONE);
     (camera, transform)
 }
 
@@ -121,7 +118,7 @@ pub(in crate::lighting) fn view_ray(x: f32, y: f32, width: u32, height: u32) -> 
     let far = inverse.project_point3(Vec3::new(ndc_x, ndc_y, 0.6));
     // The camera looks down -Z, so depth d in front of it is z = eye.z - d.
     let step = (near - far) / (far.z - near.z);
-    (near + step * (near.z - transform.position.z), step)
+    (near + step * (near.z - transform.position().z), step)
 }
 
 /// Where the camera sees the wall through the centre of pixel (`x`, `y`) of
@@ -133,7 +130,7 @@ pub(in crate::lighting) fn wall_point(x: u32, y: u32, width: u32, height: u32) -
 
 /// Where the camera looks from.
 pub(in crate::lighting) fn eye() -> Vec3 {
-    camera().1.position
+    camera().1.position()
 }
 
 /// A wall in front of a camera, drawn with one [`Config`].
@@ -206,11 +203,11 @@ impl LitScene {
         app.world.add_component(wall, MeshRenderer::default());
         app.world.add_component(
             wall,
-            WorldTransform3D {
-                position: Vec3::new(0.0, 0.0, -0.5),
-                rotation: Quat::IDENTITY,
-                scale: Vec3::new(40.0, 40.0, 1.0),
-            },
+            acacia_ecs::engine::world_transform_3d(
+                Vec3::new(0.0, 0.0, -0.5),
+                Quat::IDENTITY,
+                Vec3::new(40.0, 40.0, 1.0),
+            ),
         );
         Self {
             gpu: gpu.clone(),
@@ -294,26 +291,24 @@ impl LitScene {
             .app
             .world
             .get_component_mut::<WorldTransform3D>(self.camera)
-            .unwrap() = WorldTransform3D {
-            position: rotation * source.position,
-            rotation: rotation * source.rotation,
-            scale: source.scale,
-        };
+            .unwrap() = acacia_ecs::engine::world_transform_3d(
+            rotation * source.position(),
+            rotation * source.rotation(),
+            source.scale(),
+        );
         self.app
             .world
             .get_component_mut::<Camera3D>(self.camera)
             .unwrap()
             .set_culling_mask(culling_mask);
         let wall = self.app.world.get_component_mut::<WorldTransform3D>(self.wall).unwrap();
-        wall.position = rotation * Vec3::new(0.0, 0.0, -0.5);
-        wall.rotation = rotation;
+        *wall = acacia_ecs::engine::world_transform_3d(rotation * Vec3::new(0.0, 0.0, -0.5), rotation, wall.scale());
     }
 
     /// Tilt only the receiver; the authored camera and its readback stay fixed.
     pub(in crate::lighting) fn tilt_receiver(&mut self, rotation: Quat) {
         let wall = self.app.world.get_component_mut::<WorldTransform3D>(self.wall).unwrap();
-        wall.position = rotation * Vec3::new(0.0, 0.0, -0.5);
-        wall.rotation = rotation;
+        *wall = acacia_ecs::engine::world_transform_3d(rotation * Vec3::new(0.0, 0.0, -0.5), rotation, wall.scale());
     }
 
     pub(in crate::lighting) fn set_exposure(&mut self, ev100: f32) {
@@ -355,7 +350,7 @@ impl LitScene {
             proj: proj.to_cols_array_2d(),
             view_proj: view_proj.to_cols_array_2d(),
             inv_view_proj: inverse.to_cols_array_2d(),
-            camera_position: transform.position.to_array(),
+            camera_position: transform.position().to_array(),
             near,
             far,
             frame_index: 0,

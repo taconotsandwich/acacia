@@ -177,10 +177,10 @@ fn entity_bounding_sphere(
     billboard_size: Option<Vec2>,
 ) -> (Vec3, f32) {
     if let Some(size) = billboard_size {
-        return (transform.position, billboard_bounding_radius(size, transform.scale));
+        return (transform.position(), billboard_bounding_radius(size, transform.scale()));
     }
     let Some(mesh_filter) = world.get_component::<MeshFilter>(entity) else {
-        return (transform.position, 0.0);
+        return (transform.position(), 0.0);
     };
     let skinned = world
         .query_one::<&SkinnedMeshRenderer, Active, ()>(entity)
@@ -190,14 +190,14 @@ fn entity_bounding_sphere(
             .mesh
             .get()
             .map(|mesh| render_bounding_sphere(&mesh.bounds(), transform, Some(skinned)))
-            .unwrap_or((transform.position, 0.0));
+            .unwrap_or((transform.position(), 0.0));
     }
     let selected = mesh_filter.lod_mesh(lod_level);
     selected
         .get()
         .or_else(|| mesh_filter.mesh.get())
         .map(|mesh| bounding_sphere(&mesh.bounds(), transform))
-        .unwrap_or((transform.position, 0.0))
+        .unwrap_or((transform.position(), 0.0))
 }
 
 /// Rewrite `entity`'s record from its components, or free its slot when it
@@ -234,10 +234,10 @@ fn refresh(table: &mut InstanceTable, world: &World, entity: Entity) {
     record.bounds_radius = bounds_radius;
     let model = if let Some((_, size)) = billboard {
         record.flags = INSTANCE_FLAG_BILLBOARD;
-        billboard_instance_matrix(transform.position, billboard_extents(size, transform.scale)).to_cols_array_2d()
+        billboard_instance_matrix(transform.position(), billboard_extents(size, transform.scale())).to_cols_array_2d()
     } else {
         record.flags = 0;
-        Mat4::from_scale_rotation_translation(transform.scale, transform.rotation, transform.position)
+        Mat4::from_scale_rotation_translation(transform.scale(), transform.rotation(), transform.position())
             .to_cols_array_2d()
     };
     record.previous_model_matrix = if fresh { model } else { record.model_matrix };

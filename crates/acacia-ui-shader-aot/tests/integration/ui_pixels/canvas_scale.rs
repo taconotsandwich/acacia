@@ -186,8 +186,8 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     )
     .unwrap();
     let document = Handle::<NodeAsset>::new(acacia_core::AssetId::new());
-    assert!(document.set_loading());
-    assert!(document.set_loaded(compiled));
+    assert!(acacia_loader::engine::handle_set_loading(&document));
+    assert!(acacia_loader::engine::handle_set_loaded(&document, compiled));
     let mut world = World::new();
     world.register_event::<AssetEvent>();
     world.register_component::<UICanvas>("UICanvas");

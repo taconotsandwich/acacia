@@ -2,7 +2,7 @@
 //! `SendInput` route feeds raw device state into a live play session, and a C#
 //! script reading the normal `Keyboard` API observes it. This pins the contract
 //! the feature exists for -- held/level state, release, and a fresh press edge --
-//! through the whole stack (route -> InputResource::drive_keyboard_held -> the
+//! through the whole stack (route -> InputState::drive_keyboard_held -> the
 //! `acacia_input_keyboard_*` FFI -> the running script), without any game logic
 //! or physics tuning that would make the assertions brittle.
 //!

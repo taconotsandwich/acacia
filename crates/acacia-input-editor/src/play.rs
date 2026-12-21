@@ -5,7 +5,7 @@ use acacia_app::App;
 use acacia_ecs::World;
 use acacia_editor_play::{PlayError, PlayInput, PlayInputState};
 use acacia_input::injection::{InputQueue, PendingInput, controls};
-use acacia_input::{ControlId, InputResource};
+use acacia_input::{ControlId, Input as InputRes, engine::InputState};
 
 use acacia_editor_runtime::session::PlaySession;
 use acacia_editor_runtime::session_extension::PlaySessionExtension;
@@ -24,7 +24,7 @@ pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
 
 impl PlaySessionExtension for Input {
     fn install(&self, app: &mut App, scripts: bool) {
-        if scripts || app.world.get_resource::<InputResource>().is_some() {
+        if scripts || app.world.get_resource::<InputRes>().is_some() {
             install_input_resource(app);
         }
     }
@@ -98,10 +98,10 @@ pub(crate) fn install_input_resource(app: &mut acacia_app::App) {
     if app.world.get_resource::<InputQueue>().is_some() {
         return;
     }
-    if app.world.get_resource::<InputResource>().is_none() {
+    if app.world.get_resource::<InputRes>().is_none() {
         app.add_plugin(acacia_input::InputPlugin);
     }
-    let queue = InputQueue::install(app.world.resource_mut::<InputResource>());
+    let queue = InputQueue::install(InputState::of_mut(app.world.resource_mut::<InputRes>()));
     app.world.insert_resource(queue);
     app.add_plugin(acacia_input::InputPlugin);
 }
@@ -109,9 +109,9 @@ pub(crate) fn install_input_resource(app: &mut acacia_app::App) {
 pub(crate) fn apply_pending_input(session: &mut PlaySession) -> Result<(), PlayError> {
     let (world, pending) = session.world_and_domain::<PendingInput>();
     let queue = world.get_resource::<InputQueue>().map(|queue| queue.clone());
-    if let Some(input) = world.get_resource::<InputResource>() {
+    if let Some(input) = world.get_resource::<InputRes>() {
         let queue = queue.ok_or_else(|| PlayError::backend("play input provider is not installed"))?;
-        pending.apply_to(&input, &queue);
+        pending.apply_to(InputState::of(&input), &queue);
     }
     report_input_to_window(world, pending);
     pending.finish_frame();
@@ -142,15 +142,16 @@ fn report_input_to_window(world: &mut World, pending: &PendingInput) {
 }
 
 pub(crate) fn debug_state(session: &PlaySession) -> Result<PlayInputState, PlayError> {
-    let input = session.world().get_resource::<InputResource>().ok_or_else(|| {
+    let input = session.world().get_resource::<InputRes>().ok_or_else(|| {
         PlayError::backend("this play session has no input state (only scripted sessions expose input)")
     })?;
-    let state = debugger::state(&input);
+    let input = InputState::of(&input);
+    let state = debugger::state(input);
     #[cfg(feature = "input-maps")]
     let state = {
         let handlers = acacia_runtime::managed_input_handlers(session.world())
             .map_err(|error| PlayError::backend(error.to_string()))?;
-        debugger::with_actions(state, &input, &handlers)
+        debugger::with_actions(state, input, &handlers)
     };
     let keyboard_down = sorted_control_names(input.raw_state.keyboard.down_this_frame.iter(), &input.interner);
     let keyboard_held = sorted_control_names(input.raw_state.keyboard.held.iter(), &input.interner);
@@ -245,7 +246,8 @@ pub(crate) fn queue_pointer_held(
 ) -> Result<(), PlayError> {
     {
         let (world, pending) = session.world_and_domain::<PendingInput>();
-        controls::validate_pointer(pending, world.get_resource::<InputResource>().as_deref(), [x, y])
+        let input = world.get_resource::<InputRes>();
+        controls::validate_pointer(pending, input.as_deref().map(InputState::of), [x, y])
             .map_err(|error| PlayError::backend(error.to_string()))?;
     }
     for button in buttons {
@@ -310,7 +312,7 @@ pub(crate) fn queue_gamepad(
 fn ensure_input_resource(session: &PlaySession, message: &str) -> Result<(), PlayError> {
     session
         .world()
-        .get_resource::<InputResource>()
+        .get_resource::<InputRes>()
         .ok_or_else(|| PlayError::backend(message))
         .map(|_| ())
 }

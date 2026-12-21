@@ -145,12 +145,7 @@ fn transform_animation_targets_bind_to_their_own_instance_controller() {
             morphs: Handle::new(AssetId::NIL),
         },
     );
-    world.add_component(
-        target_a,
-        SkinningData {
-            matrices: Vec::new(),
-        },
-    );
+    world.add_component(target_a, SkinningData { matrices: Vec::new() });
     world.add_component(
         target_a,
         SkinRef {
@@ -189,11 +184,10 @@ fn transform_animation_targets_bind_to_their_own_instance_controller() {
     );
     world.add_component(
         target_disabled,
-        Transform3D {
-            position: Vec3::new(6.0, 0.0, 0.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
+        Transform3D::identity()
+            .with_local_position(Vec3::new(6.0, 0.0, 0.0))
+            .with_local_rotation(Quat::IDENTITY)
+            .with_local_scale(Vec3::ONE),
     );
     world.add_component(
         target_disabled,
@@ -221,11 +215,10 @@ fn transform_animation_targets_bind_to_their_own_instance_controller() {
     );
     world.add_component(
         target_unready,
-        Transform3D {
-            position: Vec3::new(5.0, 0.0, 0.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
+        Transform3D::identity()
+            .with_local_position(Vec3::new(5.0, 0.0, 0.0))
+            .with_local_rotation(Quat::IDENTITY)
+            .with_local_scale(Vec3::ONE),
     );
     world.add_component(
         target_unready,
@@ -259,12 +252,7 @@ fn transform_animation_targets_bind_to_their_own_instance_controller() {
             morphs: Handle::new(AssetId::NIL),
         },
     );
-    world.add_component(
-        target_b,
-        SkinningData {
-            matrices: Vec::new(),
-        },
-    );
+    world.add_component(target_b, SkinningData { matrices: Vec::new() });
     world.add_component(
         target_b,
         SkinRef {
@@ -307,24 +295,15 @@ fn transform_animation_targets_bind_to_their_own_instance_controller() {
     apply.run(&mut world);
 
     assert_eq!(
-        world
-            .get_component::<Transform3D>(target_a)
-            .unwrap()
-            .position,
+        world.get_component::<Transform3D>(target_a).unwrap().position,
         Vec3::new(15.0, 0.0, 0.0)
     );
     assert_eq!(
-        world
-            .get_component::<Transform3D>(target_a)
-            .unwrap()
-            .scale,
+        world.get_component::<Transform3D>(target_a).unwrap().scale,
         Vec3::splat(3.0)
     );
     assert_eq!(
-        world
-            .get_component::<Transform3D>(target_b)
-            .unwrap()
-            .position,
+        world.get_component::<Transform3D>(target_b).unwrap().position,
         Vec3::new(20.0, 0.0, 0.0)
     );
     assert_eq!(
@@ -341,76 +320,51 @@ fn transform_animation_targets_bind_to_their_own_instance_controller() {
             .get_weight("Smile"),
         0.75
     );
-    let target_a_model =
-        local_transform_to_mat4(*world.get_component::<Transform3D>(target_a).unwrap());
-    let target_a_skin = world
-        .get_component::<SkinningData>(target_a)
-        .unwrap()
-        .matrices[0];
+    let target_a_model = local_transform_to_mat4(*world.get_component::<Transform3D>(target_a).unwrap());
+    let target_a_skin = world.get_component::<SkinningData>(target_a).unwrap().matrices[0];
     assert_mat4_approx_eq(
         target_a_model * target_a_skin,
         Mat4::from_scale(Vec3::splat(1.5)) * Mat4::from_translation(Vec3::X),
     );
-    let target_b_model =
-        local_transform_to_mat4(*world.get_component::<Transform3D>(target_b).unwrap());
-    let target_b_skin = world
-        .get_component::<SkinningData>(target_b)
-        .unwrap()
-        .matrices[0];
-    assert_mat4_approx_eq(
-        target_b_model * target_b_skin,
-        Mat4::from_translation(Vec3::Y),
-    );
+    let target_b_model = local_transform_to_mat4(*world.get_component::<Transform3D>(target_b).unwrap());
+    let target_b_skin = world.get_component::<SkinningData>(target_b).unwrap().matrices[0];
+    assert_mat4_approx_eq(target_b_model * target_b_skin, Mat4::from_translation(Vec3::Y));
     assert_eq!(
-        world
-            .get_component::<Transform3D>(target_unready)
-            .unwrap()
-            .position,
+        world.get_component::<Transform3D>(target_unready).unwrap().position,
         Vec3::new(5.0, 0.0, 0.0)
     );
     assert_eq!(
-        world
-            .get_component::<Transform3D>(target_disabled)
-            .unwrap()
-            .position,
+        world.get_component::<Transform3D>(target_disabled).unwrap().position,
         Vec3::new(6.0, 0.0, 0.0)
     );
-    assert!(world
-        .get_component::<MorphWeights>(target_unready)
-        .unwrap()
-        .weights
-        .is_empty());
-    assert!(world
-        .get_component::<SkinningData>(target_unready)
-        .unwrap()
-        .matrices
-        .is_empty());
-    assert_eq!(
+    assert!(
         world
-            .get_component::<MorphWeights>(target_disabled)
+            .get_component::<MorphWeights>(target_unready)
             .unwrap()
-            .weights,
+            .weights
+            .is_empty()
+    );
+    assert!(
+        world
+            .get_component::<SkinningData>(target_unready)
+            .unwrap()
+            .matrices
+            .is_empty()
+    );
+    assert_eq!(
+        world.get_component::<MorphWeights>(target_disabled).unwrap().weights,
         vec![("Frozen".to_string(), 0.6)]
     );
     assert_eq!(
-        world
-            .get_component::<SkinningData>(target_disabled)
-            .unwrap()
-            .matrices,
+        world.get_component::<SkinningData>(target_disabled).unwrap().matrices,
         vec![Mat4::from_translation(Vec3::NEG_Z)]
     );
     assert_eq!(
-        world
-            .get_component::<MorphWeights>(target_manual)
-            .unwrap()
-            .weights,
+        world.get_component::<MorphWeights>(target_manual).unwrap().weights,
         vec![("Manual".to_string(), 0.4)]
     );
     assert_eq!(
-        world
-            .get_component::<SkinningData>(target_manual)
-            .unwrap()
-            .matrices,
+        world.get_component::<SkinningData>(target_manual).unwrap().matrices,
         vec![Mat4::from_translation(Vec3::Z)]
     );
 }

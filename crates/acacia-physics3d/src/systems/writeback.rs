@@ -53,10 +53,10 @@ pub fn physics_writeback_3d(
         // A body that did not move keeps both rows unmarked, so propagation
         // and change filters pass it by. Propagation starts from local
         // changes, so a moved body writes its local pose with its world pose.
-        let gp = global_transform.position;
-        let gr = global_transform.rotation;
-        let tp = transform.position;
-        let tr = transform.rotation;
+        let gp = global_transform.position();
+        let gr = global_transform.rotation();
+        let tp = transform.local_position();
+        let tr = transform.local_rotation();
         if acacia_physics_core::f32_slice_bits_equal(
             [gp.x, gp.y, gp.z, gr.x, gr.y, gr.z, gr.w],
             [
@@ -85,10 +85,9 @@ pub fn physics_writeback_3d(
 
         // Update WorldTransform3D with the world-space position from
         // Rapier so that physics_sync_3d sees the current position.
-        global_transform.position = world_pos;
-        global_transform.rotation = world_rot;
-        transform.position = local_pos;
-        transform.rotation = local_rot;
+        *global_transform = acacia_ecs::engine::world_transform_3d(world_pos, world_rot, global_transform.scale());
+        transform.set_local_position(local_pos);
+        transform.set_local_rotation(local_rot);
     }
 }
 
@@ -103,10 +102,10 @@ pub fn cache_parent_transforms(
 }
 
 fn local_from_parent_global(parent: &WorldTransform3D, world_pos: Vec3, world_rot: Quat) -> (Vec3, Quat) {
-    let parent_affine = Affine3A::from_scale_rotation_translation(parent.scale, parent.rotation, parent.position);
+    let parent_affine = Affine3A::from_scale_rotation_translation(parent.scale(), parent.rotation(), parent.position());
     (
         parent_affine.inverse().transform_point3(world_pos),
-        parent.rotation.inverse() * world_rot,
+        parent.rotation().inverse() * world_rot,
     )
 }
 

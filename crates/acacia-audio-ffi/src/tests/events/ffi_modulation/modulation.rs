@@ -9,7 +9,7 @@ use crate::events::modulator_control::acacia_audio_voice_get_modulator;
 use crate::events::modulator_control::acacia_audio_voice_set_modulator;
 use crate::ffi_types::{FfiAudioModulator, FfiAudioModulatorHandle};
 use acacia_audio_core::clip::AudioClip;
-use acacia_audio_device::AudioState;
+use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_effects::effects::AudioEffectKind;
 use acacia_audio_effects::effects::Limiter;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
@@ -105,8 +105,7 @@ mod custom;
 fn modulator_ffi_copies_all_kinds_and_rejects_invalid_edits() {
     let (mut world, receiver) = super::support::voice_world();
     let clip = AudioClip::buffered(Arc::from([1.0; 128]), 48_000, 1, 128, 128.0 / 48_000.0);
-    let voice = world
-        .resource_mut::<AudioState>()
+    let voice = AudioState::of_mut(world.resource_mut::<Audio>())
         .play(&clip, &AudioPlayOptions::default())
         .unwrap();
     receiver.recv().unwrap();
@@ -365,8 +364,7 @@ fn modulator_ffi_copies_all_kinds_and_rejects_invalid_edits() {
 fn modulator_handle_ffi_rejects_stale_forged_and_null_handles_without_mutation() {
     let (mut world, receiver) = super::support::voice_world();
     let clip = AudioClip::buffered(Arc::from([1.0; 128]), 48_000, 1, 128, 128.0 / 48_000.0);
-    let voice = world
-        .resource_mut::<AudioState>()
+    let voice = AudioState::of_mut(world.resource_mut::<Audio>())
         .play(&clip, &AudioPlayOptions::default())
         .unwrap();
     receiver.recv().unwrap();

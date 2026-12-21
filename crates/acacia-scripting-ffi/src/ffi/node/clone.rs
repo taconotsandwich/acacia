@@ -95,8 +95,8 @@ pub extern "C" fn acacia_node_clone(
                 {
                     set_last_error(&format!(
                         "cannot attach a cloned {} node under a {} parent",
-                        child_d.as_serialized_key(),
-                        parent_d.as_serialized_key()
+                        acacia_node::engine::node_dimension_as_serialized_key(child_d),
+                        acacia_node::engine::node_dimension_as_serialized_key(parent_d)
                     ));
                     return StatusCode::DimensionMismatch;
                 }

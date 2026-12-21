@@ -33,7 +33,7 @@ fn pixel_ray(
     let a = near_h.truncate() / near_h.w;
     let b = far_h.truncate() / far_h.w;
 
-    let (origin, toward) = if a.distance_squared(gt.position) <= b.distance_squared(gt.position) {
+    let (origin, toward) = if a.distance_squared(gt.position()) <= b.distance_squared(gt.position()) {
         (a, b)
     } else {
         (b, a)
@@ -101,8 +101,8 @@ pub extern "C" fn acacia_camera3d_world_to_screen(
             let ndc = glam::Vec3::new(clip.x / clip.w, clip.y / clip.w, clip.z / clip.w);
             let screen_x = (ndc.x + 1.0) * 0.5 * viewport_w;
             let screen_y = (1.0 - ndc.y) * 0.5 * viewport_h;
-            let forward = gt.rotation * glam::Vec3::Z;
-            let depth = (wp - gt.position).dot(forward);
+            let forward = gt.rotation() * glam::Vec3::Z;
+            let depth = (wp - gt.position()).dot(forward);
 
             out.write(FfiVec3 {
                 x: screen_x,
@@ -173,8 +173,8 @@ pub extern "C" fn acacia_camera3d_screen_to_world(
                 }
             };
 
-            let forward = gt.rotation * glam::Vec3::Z;
-            let depth_at_origin = (origin - gt.position).dot(forward);
+            let forward = gt.rotation() * glam::Vec3::Z;
+            let depth_at_origin = (origin - gt.position()).dot(forward);
             let depth_rate = dir.dot(forward);
             if depth_rate.abs() < 1e-6 {
                 set_last_error("picking ray is parallel to the camera plane");

@@ -4,7 +4,9 @@
 
 use std::sync::Arc;
 
-use acacia_audio::{AudioClip, AudioMixer, AudioPlayOptions, AudioPlugin, AudioSpeakerLayout, AudioState};
+use acacia_audio::{
+    Audio, AudioClip, AudioMixer, AudioPlayOptions, AudioPlugin, AudioSpeakerLayout, engine::AudioState,
+};
 use acacia_audio_session_editor::catalog::load_mixer;
 
 use super::{DIAGNOSTICS, MIXER_PATH, MIXER_WINDOW, REDO, UNDO};
@@ -60,7 +62,7 @@ fn rendered(text: &str) -> f32 {
     let bus = app.world.resource::<AudioMixer>().find_bus("Stems").unwrap();
     let samples: Arc<[f32]> = vec![AMPLITUDE; FRAMES].into();
     let clip = AudioClip::buffered(samples, 1_000, 1, FRAMES as u64, FRAMES as f64 / 1_000.0);
-    let state = app.world.resource_mut::<AudioState>();
+    let state = AudioState::of_mut(app.world.resource_mut::<Audio>());
     state
         .play(
             &clip,

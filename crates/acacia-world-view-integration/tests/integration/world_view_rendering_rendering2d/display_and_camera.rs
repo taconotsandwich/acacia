@@ -55,11 +55,11 @@ fn runtime_camera_status_reports_active_camera2d_transform_and_output() {
     );
     r.app.world.add_component(
         entity,
-        WorldTransform2D {
-            position: Vec2::new(12.5, -3.25),
-            rotation: 0.0,
-            scale: Vec2::ONE,
-        },
+        acacia_ecs::Transform2D::identity()
+            .with_local_position(Vec2::new(12.5, -3.25))
+            .with_local_rotation(0.0)
+            .with_local_scale(Vec2::ONE)
+            .to_world(),
     );
 
     let status = r.runtime_camera_status();
@@ -82,11 +82,11 @@ fn editor_camera2d_preserves_world_height_across_resize() {
     );
     r.app.world.add_component(
         entity,
-        WorldTransform2D {
-            position: Vec2::new(2.0, 3.0),
-            rotation: 0.0,
-            scale: Vec2::ONE,
-        },
+        acacia_ecs::Transform2D::identity()
+            .with_local_position(Vec2::new(2.0, 3.0))
+            .with_local_rotation(0.0)
+            .with_local_scale(Vec2::ONE)
+            .to_world(),
     );
 
     r.configure_editor_camera_2d();

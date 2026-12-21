@@ -42,11 +42,11 @@ fn spawn_grey_zone(app: &mut App) {
     );
     app.world.add_component(
         zone,
-        WorldTransform3D {
-            position: Vec3::ZERO,
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(Vec3::ZERO)
+            .with_local_rotation(Quat::IDENTITY)
+            .with_local_scale(Vec3::ONE)
+            .to_world(),
     );
 }
 
@@ -70,7 +70,7 @@ fn a_camera3d_inside_a_zone_grades_its_view_with_the_zone_look() {
     app.world
         .resource_mut::<AcaciaRenderer>()
         .add_feature(Box::new(AcaciaColorGradingFeature::new()));
-    acacia_zone::Zones::install(&mut app.world);
+    acacia_zone::engine::Zones::install(&mut app.world);
     acacia_post::install_fullscreen_pipelines(&mut app.world);
     spawn_grey_zone(&mut app);
 

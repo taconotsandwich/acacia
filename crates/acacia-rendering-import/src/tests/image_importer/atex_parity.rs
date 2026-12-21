@@ -124,8 +124,8 @@ fn embedded_srgb_matches_standalone_image_import() {
     let image = ImageLoader
         .load(&embedded.bytes, &mut load_ctx)
         .expect("embedded texture loads as ATEX");
-    assert_eq!(image.format, ImageFormat::Bc7);
-    assert!(image.is_data_complete());
+    assert_eq!(acacia_image::engine::texture_format(&image), ImageFormat::Bc7);
+    assert!(acacia_image::engine::texture_is_data_complete(&image));
 }
 
 #[test]

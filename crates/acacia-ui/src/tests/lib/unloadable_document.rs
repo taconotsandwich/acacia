@@ -111,8 +111,8 @@ fn catalogued(id: AssetId, path: &str) -> acacia_loader::CatalogEntry {
 /// A handle whose bytes were read and refused, the way the loader leaves one.
 fn refused_document_handle() -> Handle<NodeAsset> {
     let handle = Handle::<NodeAsset>::new(AssetId::new());
-    assert!(handle.set_loading());
-    assert!(handle.set_failed(std::sync::Arc::new(
+    assert!(acacia_loader::engine::handle_set_loading(&handle));
+    assert!(acacia_loader::engine::handle_set_failed(&handle, std::sync::Arc::new(
         acacia_loader::error::AssetError::Deserialize("ui node document: no nodes".into())
     )));
     handle
@@ -192,7 +192,7 @@ fn a_document_deleted_under_a_mounted_canvas_is_reported_too() {
         errors.lines()
     );
 
-    handle.set_missing();
+    acacia_loader::engine::handle_set_missing(&handle);
     for _ in 0..3 {
         ui_canvas_sync_system(&mut world);
     }

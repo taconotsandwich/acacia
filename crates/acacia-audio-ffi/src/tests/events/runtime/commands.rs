@@ -20,8 +20,8 @@ use std::sync::Arc;
 
 fn asset(h: &mut Harness, path: &str, data: AudioEvent) -> Arc<AudioEvent> {
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(data);
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, data);
     let data = handle.get().unwrap();
     h.definitions.insert(path.into(), handle);
     data

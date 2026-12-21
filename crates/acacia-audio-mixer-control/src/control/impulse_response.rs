@@ -224,10 +224,12 @@ impl PendingImpulse {
             }
             let handle = self.handle.as_ref().expect("resolved IR handle");
             if matches!(handle.state(), AssetState::Failed | AssetState::Missing) {
-                return Err(AudioError::Decode(handle.error().map_or_else(
-                    || format!("impulse response '{ir}' is missing"),
-                    |error| error.to_string(),
-                )));
+                return Err(AudioError::Decode(
+                    acacia_loader::engine::handle_error(&handle).map_or_else(
+                        || format!("impulse response '{ir}' is missing"),
+                        |error| error.to_string(),
+                    ),
+                ));
             }
             let Some(clip) = handle.get() else {
                 return Ok(None);

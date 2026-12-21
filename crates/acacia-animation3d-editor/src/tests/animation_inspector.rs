@@ -51,7 +51,7 @@ impl Assets {
 fn playback(asset: AssetId, source_node: Option<u32>) -> PlaybackRow {
     PlaybackRow {
         handle: handle_from_raw(3),
-        owner: PlaybackOwner::from_raw(9),
+        owner: acacia_core::engine::playback_owner_from_raw(9),
         asset: Some(asset),
         source_node,
         time: Some(0.5),
@@ -134,7 +134,7 @@ fn history(assets: &Assets) -> Vec<PlaybackHistoryEntry> {
             0,
             PlaybackHistoryEvent::Started {
                 handle,
-                owner: PlaybackOwner::from_raw(9),
+                owner: acacia_core::engine::playback_owner_from_raw(9),
                 asset: Some(assets.clip),
             },
         ),

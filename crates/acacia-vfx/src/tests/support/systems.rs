@@ -32,7 +32,7 @@ pub(crate) fn simulate_fixture<C: ParticleSystemComponent<Vec = Vec3, Events = T
             emitter,
             SimulationInputs {
                 owner: entity,
-                transform: transform.map(|t| (t.position, t.rotation)),
+                transform: transform.map(|t| (t.position(), t.rotation())),
                 active: activity.is_active(),
                 dt,
                 collision: None,

@@ -69,8 +69,8 @@ pub(super) fn apply_root_motion_to_transform(
         return;
     }
 
-    transform.position += transform.rotation * delta.translation;
-    transform.rotation = (transform.rotation * delta.rotation).normalize();
+    transform.set_local_position(transform.local_position() + transform.local_rotation() * delta.translation);
+    transform.set_local_rotation((transform.local_rotation() * delta.rotation).normalize());
 }
 
 pub(super) fn apply_root_motion_to_global(
@@ -82,8 +82,11 @@ pub(super) fn apply_root_motion_to_global(
         return;
     }
 
-    transform.position += transform.rotation * delta.translation;
-    transform.rotation = (transform.rotation * delta.rotation).normalize();
+    *transform = acacia_ecs::engine::world_transform_3d(
+        transform.position() + transform.rotation() * delta.translation,
+        (transform.rotation() * delta.rotation).normalize(),
+        transform.scale(),
+    );
 }
 
 /// Recompute render-visible globals after animation mutates transforms.

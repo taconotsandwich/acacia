@@ -18,7 +18,7 @@ use super::{Store, fixture};
 /// Run `body` inside a script context over `world` whose seams reach `persistence`.
 fn in_script<R>(world: &World, persistence: PersistenceSeam, body: impl FnOnce(&ScriptCtx<'_>) -> R) -> R {
     let seams = ScriptSeams::default().with_persistence(persistence);
-    let ctx = ScriptCtx::new(
+    let ctx = acacia_script_host::engine::new_script_ctx(
         Entity::new(1, 1),
         0.016,
         0.02,

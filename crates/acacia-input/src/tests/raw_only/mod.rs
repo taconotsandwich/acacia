@@ -6,7 +6,9 @@
 //! crate needs `action-maps`, so without these the no-default-features build
 //! would ship untested.
 
-use crate::plugin::InputResource;
+#[cfg(not(feature = "gilrs"))]
+use crate::plugin::Input;
+use crate::plugin::InputState;
 use crate::provider::{InputDeviceDescription, InputProvider, MockProvider, QueuedInputEvent, RawInputEvent};
 use crate::raw::TextInputEvent;
 use crate::types::InputValue;
@@ -65,7 +67,7 @@ fn key_event(path: &str, down: bool) -> QueuedInputEvent {
 
 #[test]
 fn poll_tick_carries_a_provider_event_into_raw_state() {
-    let mut input = InputResource::new();
+    let mut input = InputState::new();
     input.add_provider(Box::new(ScriptedProvider::new(vec![vec![key_event(
         "Keyboard/Space",
         true,
@@ -96,7 +98,7 @@ fn poll_tick_carries_text_composition_lifecycle() {
     });
     provider.enqueue_text(TextInputEvent::Commit("你".to_owned()));
 
-    let mut input = InputResource::new();
+    let mut input = InputState::new();
     input.add_provider(Box::new(provider));
     input.poll_tick(1.0 / 60.0).expect("raw poll never rejects");
 
@@ -108,7 +110,7 @@ fn poll_tick_carries_text_composition_lifecycle() {
 
 #[test]
 fn a_press_reads_down_for_exactly_one_frame_then_stays_held() {
-    let mut input = InputResource::new();
+    let mut input = InputState::new();
     input.add_provider(Box::new(ScriptedProvider::new(vec![
         vec![key_event("Keyboard/ArrowLeft", true)],
         Vec::new(),
@@ -128,7 +130,7 @@ fn a_press_reads_down_for_exactly_one_frame_then_stays_held() {
 
 #[test]
 fn a_release_event_clears_the_held_set() {
-    let mut input = InputResource::new();
+    let mut input = InputState::new();
     input.add_provider(Box::new(ScriptedProvider::new(vec![
         vec![key_event("Keyboard/KeyR", true)],
         vec![key_event("Keyboard/KeyR", false)],
@@ -145,7 +147,7 @@ fn a_release_event_clears_the_held_set() {
 
 #[test]
 fn drive_keyboard_held_needs_no_action_map() {
-    let mut input = InputResource::new();
+    let mut input = InputState::new();
 
     input.drive_keyboard_held(&["Space", "ArrowUp"]);
     let space = ControlId(input.interner.intern("Keyboard/Space"));
@@ -163,7 +165,7 @@ fn drive_keyboard_held_needs_no_action_map() {
 
 #[test]
 fn the_frame_clock_advances_once_per_tick() {
-    let mut input = InputResource::new();
+    let mut input = InputState::new();
     input.add_provider(Box::new(ScriptedProvider::new(Vec::new())));
     assert_eq!(input.frame, 0);
 
@@ -176,7 +178,7 @@ fn the_frame_clock_advances_once_per_tick() {
 
 #[test]
 fn interning_is_stable_across_calls() {
-    let mut input = InputResource::new();
+    let mut input = InputState::new();
     let first = input.interner.intern("Keyboard/Space");
     let second = input.interner.intern("Keyboard/Space");
     assert_eq!(first, second);
@@ -215,11 +217,10 @@ fn input_plugin_without_gamepad_keeps_keyboard_mouse_and_touch_polling() {
             value,
         });
     }
-    app.world
-        .resource_mut::<InputResource>()
-        .add_provider(Box::new(provider));
+    InputState::of_mut(app.world.resource_mut::<Input>()).add_provider(Box::new(provider));
     app.update();
-    let input = app.world.resource::<InputResource>();
+    let input_res = app.world.resource::<Input>();
+    let input = InputState::of(&input_res);
     let space = ControlId(input.interner.lookup("Keyboard/Space").unwrap());
     let left = ControlId(input.interner.lookup("Mouse/LeftButton").unwrap());
     assert!(input.raw_state.keyboard.is_down(space));

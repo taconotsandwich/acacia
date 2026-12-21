@@ -4,7 +4,7 @@ use acacia_api_manifest::{NATIVE_BEHAVIOR_MANIFEST_FILE, NATIVE_MANIFEST_SCHEMA,
 use acacia_paths::editor_scripts_native_dir;
 use serde::Deserialize;
 
-use crate::state::{ConsoleLevel, NodeDimension, ScriptBehaviorEntry};
+use crate::state::{ConsoleLevel, ScriptBehaviorEntry};
 
 use super::super::EditorProjectError;
 use super::super::paths::display_relative;
@@ -94,7 +94,7 @@ pub(in crate::project) fn load_script_behavior_manifest(
                 entry.full_name,
             ))
         };
-        let Some(dimension) = NodeDimension::from_serialized_key(&entry.dimension) else {
+        let Some(dimension) = acacia_node::engine::node_dimension_from_serialized_key(&entry.dimension) else {
             return Err(invalid(format!(
                 "has unsupported dimension {:?}; expected general, 2d, or 3d",
                 entry.dimension

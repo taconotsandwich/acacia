@@ -30,14 +30,17 @@ fn controls(capacity: usize) -> (AudioMixer<MixerHost>, crossbeam_channel::Recei
 }
 fn loaded(samples: &[f32], rate: u32) -> Handle<AudioClip> {
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(AudioClip::buffered(
-        samples.into(),
-        rate,
-        1,
-        samples.len() as u64,
-        samples.len() as f64 / f64::from(rate),
-    ));
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(
+        &handle,
+        AudioClip::buffered(
+            samples.into(),
+            rate,
+            1,
+            samples.len() as u64,
+            samples.len() as f64 / f64::from(rate),
+        ),
+    );
     handle
 }
 fn load_state(mixer: &AudioMixer<MixerHost>) -> &EffectLoadState {
@@ -106,7 +109,7 @@ fn deferred_impulse_update_visits_each_slot_once_when_an_earlier_load_waits() {
     let fixture = MixerFixture::new(sender, &config);
     let mut mixer = AudioMixer::new(fixture.parts(), &config).unwrap();
     let waiting = Handle::new(AssetId::new());
-    waiting.set_loading();
+    acacia_loader::engine::handle_set_loading(&waiting);
     let ready = loaded(&[1.0], 48_000);
     let mut calls = Vec::new();
     mixer.update_impulse_responses(|path| {
@@ -121,13 +124,10 @@ fn deferred_impulse_update_visits_each_slot_once_when_an_earlier_load_waits() {
         AudioCommand::SetBusEffect { slot: 1, .. }
     ));
     assert!(receiver.is_empty());
-    waiting.set_loaded(AudioClip::buffered(
-        std::sync::Arc::from([1.0]),
-        48_000,
-        1,
-        1,
-        1.0 / 48_000.0,
-    ));
+    acacia_loader::engine::handle_set_loaded(
+        &waiting,
+        AudioClip::buffered(std::sync::Arc::from([1.0]), 48_000, 1, 1, 1.0 / 48_000.0),
+    );
     mixer.update_impulse_responses(|_| panic!("previously resolved handles are retained"));
     assert!(mixer.pending_impulses.is_empty());
     assert_eq!(load_state(&mixer), &EffectLoadState::Ready);
@@ -187,17 +187,14 @@ fn bank_impulse_is_retained_before_its_deferred_preparation() {
 fn configured_impulse_waits_for_loading_then_installs_audible_convolution() {
     let (mut mixer, receiver) = controls(8);
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
+    acacia_loader::engine::handle_set_loading(&handle);
     mixer.update_impulse_responses(|_| Ok(handle.clone()));
     assert_eq!(load_state(&mixer), &EffectLoadState::Loading);
     assert!(receiver.is_empty());
-    handle.set_loaded(AudioClip::buffered(
-        std::sync::Arc::from([0.5, 0.25]),
-        48_000,
-        1,
-        2,
-        2.0 / 48_000.0,
-    ));
+    acacia_loader::engine::handle_set_loaded(
+        &handle,
+        AudioClip::buffered(std::sync::Arc::from([0.5, 0.25]), 48_000, 1, 2, 2.0 / 48_000.0),
+    );
     mixer.update_impulse_responses(|_| panic!("loading handle should be retained"));
     assert_eq!(load_state(&mixer), &EffectLoadState::Ready);
     let AudioCommand::SetBusEffect {

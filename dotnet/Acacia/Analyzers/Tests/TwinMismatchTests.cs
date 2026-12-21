@@ -300,6 +300,23 @@ public sealed class TwinMismatchTests
     }
 
     [Fact]
+    public async Task RustErrorTypeDoesNotPairWithNonErrorCSharpType()
+    {
+        ImmutableArray<Diagnostic> diags = await RunAsync(
+            Tsv("acacia-input\tAcacia.Engine\tenum\tInputUserError\t\t\tscript"),
+            """
+            namespace Acacia.Engine;
+            public sealed class InputUserBindings { }
+            """
+        );
+
+        Assert.DoesNotContain(diags, d => d.Id == "ACAAPI010");
+        Assert.Equal(2, diags.Length);
+        Assert.Contains(diags, d => d.Id == "ACAAPI007" && d.GetMessage().Contains("InputUserBindings"));
+        Assert.Contains(diags, d => d.Id == "ACAAPI008" && d.GetMessage().Contains("InputUserError"));
+    }
+
+    [Fact]
     public void MissingTwinsAreWarningsAndNameProblemsAreErrors()
     {
         Assert.Equal(DiagnosticSeverity.Warning, DiagnosticDescriptors.MissingRustTwin.DefaultSeverity);

@@ -281,8 +281,8 @@ fn present_preview_document(
     reference_resolution: [f32; 2],
 ) -> (Entity, Option<UIDocumentInstanceId>) {
     let handle = Handle::new(asset);
-    assert!(handle.set_loading());
-    assert!(handle.set_loaded(document));
+    assert!(acacia_loader::engine::handle_set_loading(&handle));
+    assert!(acacia_loader::engine::handle_set_loaded(&handle, document));
     if let Some(canvas) = existing {
         let component = world.get_component_mut::<UICanvas>(canvas).unwrap();
         let switched = component.document_id.id() != asset;
@@ -339,10 +339,13 @@ fn attach_external_stylesheets(state: &mut acacia_ui_mount::MountedUIInstance, s
             continue;
         };
         let handle = Handle::new(AssetId::new());
-        assert!(handle.set_loading());
-        assert!(handle.set_loaded(CascadingStyleSheets {
-            stylesheet: stylesheet.clone(),
-        }));
+        assert!(acacia_loader::engine::handle_set_loading(&handle));
+        assert!(acacia_loader::engine::handle_set_loaded(
+            &handle,
+            CascadingStyleSheets {
+                stylesheet: stylesheet.clone(),
+            }
+        ));
         state.css_asset_orders.insert(handle.id(), order);
         state.css_handles.push(handle);
     }

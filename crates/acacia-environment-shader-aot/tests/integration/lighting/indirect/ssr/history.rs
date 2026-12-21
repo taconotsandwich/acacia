@@ -173,11 +173,11 @@ impl HitScene {
             .insert(material, emissive(Vec3::Z));
         let source = scene.spawn(
             MeshFilter::new(loaded(cube_mesh())),
-            WorldTransform3D {
-                position: Vec3::new(1.15, 0.0, -0.44),
-                rotation: Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
-                scale: Vec3::new(0.12, 3.0, 1.4),
-            },
+            acacia_ecs::engine::world_transform_3d(
+                Vec3::new(1.15, 0.0, -0.44),
+                Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
+                Vec3::new(0.12, 3.0, 1.4),
+            ),
         );
         scene.world_mut().add_component(
             source,
@@ -317,9 +317,11 @@ fn check_previous_color(gpu: &GpuDevice) {
                 .world_mut()
                 .get_component_mut::<WorldTransform3D>(entity)
                 .unwrap();
-            source.position = Vec3::new(1.05, 0.0, -0.44);
-            source.rotation = Quat::IDENTITY;
-            source.scale = Vec3::new(0.5, 3.0, 0.02);
+            *source = acacia_ecs::engine::world_transform_3d(
+                Vec3::new(1.05, 0.0, -0.44),
+                Quat::IDENTITY,
+                Vec3::new(0.5, 3.0, 0.02),
+            );
         }
         fixture
             .scene

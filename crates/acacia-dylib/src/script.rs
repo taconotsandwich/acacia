@@ -5,15 +5,21 @@
 
 pub use crate::EDITOR_SERVICE;
 pub use crate::EDITOR_SERVICE_VERSION;
+pub use crate::EditorCommandFn;
+pub use crate::EditorEventFn;
 pub use crate::EditorService;
 #[cfg(feature = "native-importer")]
 pub use crate::NATIVE_IMPORTER_ABI;
 #[cfg(feature = "native-importer")]
 pub use crate::NativeBytes;
 #[cfg(feature = "native-importer")]
+pub use crate::NativeImporterCallback;
+#[cfg(feature = "native-importer")]
 pub use crate::NativeImporterDeclaration;
 #[cfg(feature = "native-importer")]
 pub use crate::NativeImporterManifest;
+#[cfg(feature = "native-importer")]
+pub use crate::NativeImporterReleaseCallback;
 #[cfg(feature = "native-importer")]
 pub use crate::NativeImporterResponse;
 pub use crate::PLUGIN_OK;

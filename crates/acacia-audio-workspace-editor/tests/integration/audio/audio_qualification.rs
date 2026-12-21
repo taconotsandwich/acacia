@@ -31,7 +31,7 @@ mod syncs;
 
 use std::sync::Arc;
 
-use acacia_audio::{AudioClip, AudioMixer, AudioMixerSettings, AudioPlayOptions, AudioState};
+use acacia_audio::{Audio, AudioClip, AudioMixer, AudioMixerSettings, AudioPlayOptions, engine::AudioState};
 use acacia_audio_session_editor::catalog::load_mixer;
 use acacia_audio_session_editor::output::{PreviewOutput, set_preview_output};
 
@@ -118,7 +118,8 @@ impl Flow {
 
 /// The sound `name` of the stage's bank.
 fn clip(stage: &Stage, name: &str) -> Arc<AudioClip> {
-    let state = stage.app.world.resource::<AudioState>();
+    let state_audio = stage.app.world.resource::<Audio>();
+    let state = AudioState::of(&state_audio);
     let asset = state.banks().asset::<AudioClip>(stage.bank, name).unwrap();
     asset.get().unwrap()
 }
@@ -136,7 +137,7 @@ fn play_on(stage: &mut Stage, name: &str, on: &str) {
         looping: true,
         ..Default::default()
     };
-    let state = stage.app.world.resource_mut::<AudioState>();
+    let state = AudioState::of_mut(stage.app.world.resource_mut::<Audio>());
     state.play(&sound, &options).unwrap();
 }
 

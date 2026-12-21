@@ -100,8 +100,8 @@ fn probe_volume_asset_values_preserve_dimensions_half_bits_and_buffer_bounds() {
     let data = acacia_light3d::ProbeVolumeData::new([2, 2, 2], vec![0x3c00; 160]).unwrap();
     let expected = data.rgba16_float().to_vec();
     let handle = Handle::new(acacia_core::AssetId::new());
-    handle.set_loading();
-    assert!(handle.set_loaded(data));
+    acacia_loader::engine::handle_set_loading(&handle);
+    assert!(acacia_loader::engine::handle_set_loaded(&handle, data));
     let handle = acacia_scripting_core::assets::alloc_asset_handle(UntypedHandle::from_typed(&handle));
     // SAFETY: a null value buffer is a size query; nothing is written there.
     let (count, dimensions) =

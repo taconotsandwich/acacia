@@ -99,7 +99,7 @@ pub(crate) fn sprite_view_data(
     screen: &ScreenSize,
     ppu: &PixelsPerUnit,
 ) -> (CurrentRenderView, ViewUniform) {
-    let view_projection = build_view_projection(&camera.camera, camera.transform.position, screen, ppu);
+    let view_projection = build_view_projection(&camera.camera, camera.transform.position(), screen, ppu);
     (
         CurrentRenderView::new(
             Some(camera.entity),

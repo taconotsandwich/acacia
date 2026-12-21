@@ -80,7 +80,7 @@ pub fn build_rapier_body(rb: &Rigidbody3D, transform: &WorldTransform3D, config:
         BodyType::Static => RigidBodyBuilder::fixed(),
     };
 
-    let iso = isometry_to_rapier(transform.position, transform.rotation);
+    let iso = isometry_to_rapier(transform.position(), transform.rotation());
     let mut body = builder
         .pose(iso)
         .gravity_scale(rb.gravity_scale())

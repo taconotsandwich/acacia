@@ -25,8 +25,7 @@ impl EventInstance {
         let handle = self.pending_clip.as_ref().expect("resolved clip handle");
         if matches!(handle.state(), AssetState::Failed | AssetState::Missing) {
             return Err(AudioError::InvalidEvent(
-                handle
-                    .error()
+                acacia_loader::engine::handle_error(handle)
                     .map_or_else(|| "event clip is missing".into(), |error| error.to_string()),
             ));
         }

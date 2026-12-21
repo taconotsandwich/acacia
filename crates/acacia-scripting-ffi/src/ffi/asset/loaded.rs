@@ -59,7 +59,7 @@ pub unsafe extern "C" fn acacia_binary_asset_bytes(handle: u64, out_ptr: *mut u8
             }
         };
 
-        copy_truncating(out, asset.bytes.as_slice()).required as i32
+        copy_truncating(out, asset.bytes()).required as i32
     })
 }
 
@@ -88,7 +88,7 @@ pub unsafe extern "C" fn acacia_text_asset_text(handle: u64, out_ptr: *mut u8, o
                 return -1;
             }
         };
-        copy_truncating(out, asset.text.as_bytes()).required as i32
+        copy_truncating(out, asset.text().as_bytes()).required as i32
     })
 }
 

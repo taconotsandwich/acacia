@@ -25,7 +25,7 @@ pub(crate) fn register(world: &mut World) {
             emitter_position: |world, entity| {
                 world
                     .get_component::<acacia_ecs::WorldTransform2D>(entity)
-                    .map_or(Vec3::ZERO, |transform| transform.position.extend(0.0))
+                    .map_or(Vec3::ZERO, |transform| transform.position().extend(0.0))
             },
             prepare_draw_order: |world| {
                 if let Some(camera) = camera_position(world) {
@@ -52,11 +52,11 @@ pub(crate) fn camera_mask(world: &World) -> u32 {
 fn active_camera(world: &World) -> Option<(Camera2D, Vec2)> {
     if world.get_resource::<acacia_render::CurrentRenderCamera>().is_some() {
         return match acacia_render2d::render_2d_view(world) {
-            Some(acacia_render2d::Render2DView::Camera2D(camera)) => Some((camera.camera, camera.transform.position)),
+            Some(acacia_render2d::Render2DView::Camera2D(camera)) => Some((camera.camera, camera.transform.position())),
             _ => None,
         };
     }
-    active_camera_2d_with_transform(world).map(|(_, camera, transform)| (camera, transform.position))
+    active_camera_2d_with_transform(world).map(|(_, camera, transform)| (camera, transform.position()))
 }
 
 pub(crate) fn camera_position(world: &World) -> Option<Vec3> {

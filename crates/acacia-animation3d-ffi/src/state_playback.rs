@@ -4,7 +4,6 @@ use acacia_animation3d::graph::eval::{
 };
 use acacia_core::__private::playback::{handle_from_raw, handle_value};
 use acacia_core::Entity;
-use acacia_core::playback::PlaybackOwner;
 use acacia_curve::engine::ease_from_wire;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
@@ -67,7 +66,7 @@ pub unsafe extern "C" fn acacia_animator3d_play_state(
             curve,
             restart,
             sync,
-            owner: PlaybackOwner::from_raw(owner),
+            owner: acacia_core::engine::playback_owner_from_raw(owner),
         };
 
         if is_deferred() {

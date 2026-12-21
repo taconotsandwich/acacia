@@ -331,7 +331,7 @@ fn compute_stamp(
     sha256_hash_field(&mut hasher, &[u8::from(include_editor_only)]);
     sha256_hash_field(&mut hasher, &(sorted_inputs.len() as u64).to_le_bytes());
     for (asset_id, virtual_path, sha256) in sorted_inputs {
-        sha256_hash_field(&mut hasher, asset_id.as_bytes());
+        sha256_hash_field(&mut hasher, acacia_core::engine::asset_id_as_bytes(&asset_id));
         sha256_hash_field(&mut hasher, virtual_path.as_bytes());
         sha256_hash_field(&mut hasher, &sha256);
     }

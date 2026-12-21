@@ -66,8 +66,8 @@ pub fn spawn_red_cube(renderer: &mut ViewportRenderer, size: f32) {
             UnlitMaterial::default().with_base_color(acacia_core::Color::new(1.0, 0.0, 0.0, 1.0)),
         );
     let mesh = Handle::<Mesh>::new(AssetId::new());
-    mesh.set_loading();
-    mesh.set_loaded(cube_mesh());
+    acacia_loader::engine::handle_set_loading(&mesh);
+    acacia_loader::engine::handle_set_loaded(&mesh, cube_mesh());
     let cube = renderer.app.world.spawn();
     renderer.app.world.add_component(cube, MeshFilter::new(mesh));
     renderer
@@ -76,11 +76,11 @@ pub fn spawn_red_cube(renderer: &mut ViewportRenderer, size: f32) {
         .add_component(cube, MeshRenderer::default().with_material(material));
     renderer.app.world.add_component(
         cube,
-        WorldTransform3D {
-            position: Vec3::ZERO,
-            rotation: Quat::IDENTITY,
-            scale: Vec3::splat(size),
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(Vec3::ZERO)
+            .with_local_rotation(Quat::IDENTITY)
+            .with_local_scale(Vec3::splat(size))
+            .to_world(),
     );
 }
 

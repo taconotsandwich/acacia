@@ -22,13 +22,13 @@ use acacia_shader_test_support::loaded;
 pub(super) const SIZE: u32 = 32;
 
 pub(super) fn texture(size: u32, data: Vec<u8>) -> acacia_loader::Handle<Texture> {
-    loaded(Texture {
-        width: size,
-        height: size,
-        format: ImageFormat::Rgba8,
+    loaded(acacia_image::engine::texture_new(
+        size,
+        size,
+        ImageFormat::Rgba8,
         data,
-        mips: Vec::new(),
-    })
+        Vec::new(),
+    ))
 }
 
 pub(super) fn material() -> PbrMaterial {
@@ -135,11 +135,10 @@ impl Scene {
             .collect();
         assert_eq!(meshes.len(), 1);
         let mesh = meshes[0];
-        *app.world.get_component_mut::<WorldTransform3D>(mesh).unwrap() = WorldTransform3D {
-            position: Vec3::new(0.0, 0.0, 4.0),
-            scale: Vec3::splat(2.0),
-            ..Default::default()
-        };
+        *app.world.get_component_mut::<WorldTransform3D>(mesh).unwrap() = acacia_ecs::Transform3D::identity()
+            .with_local_position(Vec3::new(0.0, 0.0, 4.0))
+            .with_local_scale(Vec3::splat(2.0))
+            .to_world();
         app.world.add_component(mesh, RenderLayers(1));
         *app.world.get_component_mut::<WorldTransform3D>(camera).unwrap() = WorldTransform3D::default();
         let view = app.world.get_component_mut::<Camera3D>(camera).unwrap();
@@ -227,11 +226,10 @@ impl Scene {
             .add_component(entity, MeshRenderer::default().with_material(id));
         self.app.world.add_component(
             entity,
-            WorldTransform3D {
-                position: Vec3::new(0.0, 0.0, z),
-                scale: Vec3::splat(2.0),
-                ..Default::default()
-            },
+            acacia_ecs::Transform3D::identity()
+                .with_local_position(Vec3::new(0.0, 0.0, z))
+                .with_local_scale(Vec3::splat(2.0))
+                .to_world(),
         );
         self.app.world.add_component(entity, RenderLayers(layer));
         entity

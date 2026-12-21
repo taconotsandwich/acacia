@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use acacia_audio::AudioCodec;
-use acacia_audio::{AudioClip, AudioClipData, AudioClipLoadType, AudioCommand, AudioState};
+use acacia_audio::{Audio, AudioClip, AudioClipData, AudioClipLoadType, AudioCommand, engine::AudioState};
 use acacia_audio_ffi::{FfiAudioPlayOptions, acacia_audio_play};
 use acacia_core::AssetId;
 use acacia_ffi_abi::Out;
@@ -89,8 +89,7 @@ fn play_invalid_handle_returns_invalid() {
 #[test]
 fn play_full_command_queue_returns_pool_full_and_sets_error() {
     let (mut world, _rx) = audio_world_with_queue_capacity(1);
-    world
-        .resource::<AudioState>()
+    AudioState::of(&world.resource::<Audio>())
         .try_send(AudioCommand::SetMasterVolume { volume: 0.5 })
         .unwrap();
     enter_world(&mut world, |_| {
@@ -106,16 +105,19 @@ fn play_rejects_clip_with_mismatched_load_type() {
     let (mut world, _rx) = audio_world();
     enter_world(&mut world, |_| {
         let handle = Handle::<AudioClip>::new(AssetId::new());
-        handle.set_loading();
-        assert!(handle.set_loaded(AudioClip {
-            metadata: Default::default(),
-            load_type: AudioClipLoadType::Streaming,
-            data: AudioClipData::Buffer(Arc::from([0.0f32, 0.0].as_slice())),
-            sample_rate: 48_000,
-            channels: 1,
-            frames: 2,
-            duration: 2.0 / 48_000.0,
-        }));
+        acacia_loader::engine::handle_set_loading(&handle);
+        assert!(acacia_loader::engine::handle_set_loaded(
+            &handle,
+            AudioClip {
+                metadata: Default::default(),
+                load_type: AudioClipLoadType::Streaming,
+                data: AudioClipData::Buffer(Arc::from([0.0f32, 0.0].as_slice())),
+                sample_rate: 48_000,
+                channels: 1,
+                frames: 2,
+                duration: 2.0 / 48_000.0,
+            }
+        ));
         let raw = alloc_asset_handle(UntypedHandle::from_typed(&handle));
         assert_eq!(play(raw, None), Err(StatusCode::InvalidArgument));
     })
@@ -177,16 +179,19 @@ fn play_streaming_clip_can_decode_imported_encoded_bytes_without_source_file() {
     let (mut world, rx) = audio_world();
     enter_world(&mut world, |_| {
         let handle = Handle::<AudioClip>::new(AssetId::new());
-        handle.set_loading();
-        assert!(handle.set_loaded(AudioClip::streaming_encoded(
-            std::path::PathBuf::from("missing-source.wav"),
-            AudioCodec::Wav,
-            Arc::from(generate_pcm16_wav_bytes(48_000, 2, 4).into_boxed_slice()),
-            48_000,
-            2,
-            4,
-            4.0 / 48_000.0,
-        )));
+        acacia_loader::engine::handle_set_loading(&handle);
+        assert!(acacia_loader::engine::handle_set_loaded(
+            &handle,
+            AudioClip::streaming_encoded(
+                std::path::PathBuf::from("missing-source.wav"),
+                AudioCodec::Wav,
+                Arc::from(generate_pcm16_wav_bytes(48_000, 2, 4).into_boxed_slice()),
+                48_000,
+                2,
+                4,
+                4.0 / 48_000.0,
+            )
+        ));
         let raw = alloc_asset_handle(UntypedHandle::from_typed(&handle));
         if !cfg!(feature = "wav") {
             let mut voice_id = 0u32;

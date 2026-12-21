@@ -9,7 +9,8 @@ use acacia_core::AssetId;
 use acacia_ecs::{Entity, Name, World, WorldTransform2D, WorldTransform3D};
 use acacia_editor::state::{EditorPanelSnapshot, EditorState, Node, NodeDimension};
 use acacia_loader::Handle;
-use acacia_zone::{Zone2D, Zone3D, ZoneLayerMask, ZoneOverrideRegistry, ZoneProfile, ZoneShape2D, ZoneShape3D, Zones};
+use acacia_zone::engine::Zones;
+use acacia_zone::{Zone2D, Zone3D, ZoneLayerMask, ZoneOverrideRegistry, ZoneProfile, ZoneShape2D, ZoneShape3D};
 use glam::{Quat, Vec2, Vec3};
 
 use crate::profile::document::ZoneProfileDocument;
@@ -127,10 +128,10 @@ fn evaluate_nodes_and_project(
             let position = match dim {
                 ZoneDebugDimension::TwoD => {
                     let p = world_pose_2d(&anchor_node.id, &node_map, &mut HashSet::new());
-                    [p.position.x, p.position.y, 0.0]
+                    [p.position().x, p.position().y, 0.0]
                 }
                 ZoneDebugDimension::ThreeD => world_pose_3d(&anchor_node.id, &node_map, &mut HashSet::new())
-                    .position
+                    .position()
                     .to_array(),
             };
             anchors.push(ZoneAnchorReport {
@@ -211,7 +212,7 @@ fn resolve_profile_handle(
     }
     let handle = project_dir
         .map(|dir| publish_authored_profile(world, dir, store, catalog, profile_id, diagnostics))
-        .unwrap_or_else(|| ZoneProfile::load(world, profile_id));
+        .unwrap_or_else(|| acacia_zone::engine::load_zone_profile(world, profile_id));
     loaded_profiles.insert(profile_id, handle.clone());
     handle
 }
@@ -244,7 +245,7 @@ fn publish_authored_profile(
         return Handle::new(asset_id);
     };
     match ZoneProfileDocument::parse(&text, catalog).and_then(|doc| doc.decode_profile(&catalog.registry)) {
-        Ok(profile) => match profile.publish(world, asset_id) {
+        Ok(profile) => match acacia_zone::engine::publish_zone_profile(&profile, world, asset_id) {
             Ok(handle) => handle,
             Err(err) => {
                 diagnostics.push(format!("Failed to publish zone profile {asset_id}: {err}"));
@@ -406,21 +407,17 @@ fn world_pose_2d(id: &str, nodes: &HashMap<&str, &Node>, visited: &mut HashSet<S
     let local_rot = local.rotation;
     let local_scale = Vec2::from_array(local.scale);
     let Some(parent_id) = node.parent_id.as_deref() else {
-        return WorldTransform2D {
-            position: local_pos,
-            rotation: local_rot,
-            scale: local_scale,
-        };
+        return acacia_ecs::engine::world_transform_2d(local_pos, local_rot, local_scale);
     };
     let parent = world_pose_2d(parent_id, nodes, visited);
-    let scaled = local_pos * parent.scale;
-    let (s, c) = parent.rotation.sin_cos();
+    let scaled = local_pos * parent.scale();
+    let (s, c) = parent.rotation().sin_cos();
     let rotated = Vec2::new(scaled.x * c - scaled.y * s, scaled.x * s + scaled.y * c);
-    WorldTransform2D {
-        position: parent.position + rotated,
-        rotation: parent.rotation + local_rot,
-        scale: parent.scale * local_scale,
-    }
+    acacia_ecs::engine::world_transform_2d(
+        parent.position() + rotated,
+        parent.rotation() + local_rot,
+        parent.scale() * local_scale,
+    )
 }
 
 fn world_pose_3d(id: &str, nodes: &HashMap<&str, &Node>, visited: &mut HashSet<String>) -> WorldTransform3D {
@@ -434,18 +431,14 @@ fn world_pose_3d(id: &str, nodes: &HashMap<&str, &Node>, visited: &mut HashSet<S
     let rot = Quat::from_array(node.rotation).normalize();
     let scale = Vec3::from_array(node.scale);
     let Some(parent_id) = node.parent_id.as_deref() else {
-        return WorldTransform3D {
-            position: pos,
-            rotation: rot,
-            scale,
-        };
+        return acacia_ecs::engine::world_transform_3d(pos, rot, scale);
     };
     let parent = world_pose_3d(parent_id, nodes, visited);
-    WorldTransform3D {
-        position: parent.position + parent.rotation * (pos * parent.scale),
-        rotation: (parent.rotation * rot).normalize(),
-        scale: parent.scale * scale,
-    }
+    acacia_ecs::engine::world_transform_3d(
+        parent.position() + parent.rotation() * (pos * parent.scale()),
+        (parent.rotation() * rot).normalize(),
+        parent.scale() * scale,
+    )
 }
 
 fn parse_vec2(val: Option<&acacia_binary::Value>) -> Option<Vec2> {

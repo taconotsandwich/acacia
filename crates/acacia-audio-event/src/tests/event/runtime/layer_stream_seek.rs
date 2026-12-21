@@ -183,16 +183,11 @@ fn encoded_stream_layers_reopen_together_at_the_stream_limit() {
     let bytes: Arc<[u8]> = bytes.into_inner().into();
     for path in ["short", "long"] {
         let handle = Handle::new(AssetId::new());
-        handle.set_loading();
-        handle.set_loaded(AudioClip::streaming_encoded(
-            path.into(),
-            AudioCodec::Wav,
-            Arc::clone(&bytes),
-            48_000,
-            1,
-            48_000,
-            1.0,
-        ));
+        acacia_loader::engine::handle_set_loading(&handle);
+        acacia_loader::engine::handle_set_loaded(
+            &handle,
+            AudioClip::streaming_encoded(path.into(), AudioCodec::Wav, Arc::clone(&bytes), 48_000, 1, 48_000, 1.0),
+        );
         h.clips.insert(path.into(), handle);
     }
     let id = begin(&mut h);

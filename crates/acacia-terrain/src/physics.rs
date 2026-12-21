@@ -41,7 +41,7 @@ use acacia_ecs::world::World;
 use acacia_ecs::{Active, Component};
 use acacia_physics_core::PhysicsMaterial;
 use acacia_physics3d::{Collider3D, ColliderProps3D};
-use glam::{Quat, UVec2, Vec3};
+use glam::{UVec2, Vec3};
 use serde::{Deserialize, Serialize};
 
 use crate::components::{Terrain3D, TerrainTile, TileState};
@@ -403,14 +403,7 @@ fn apply_collider_action(world: &mut World, action: ColliderAction) {
         ColliderActionKind::Insert(collider, origin, props) => {
             world.add_component(action.entity, collider);
             world.add_component(action.entity, props);
-            world.add_component(
-                action.entity,
-                Transform3D {
-                    position: origin,
-                    rotation: Quat::IDENTITY,
-                    scale: Vec3::ONE,
-                },
-            );
+            world.add_component(action.entity, Transform3D::identity().with_local_position(origin));
             world.add_component(action.entity, TerrainCollider);
             // First-time insert already reads the freshest tile
             // data, so drop any stale rebuild latch the tile may

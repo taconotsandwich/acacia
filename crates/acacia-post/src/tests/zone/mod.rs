@@ -3,7 +3,8 @@ use acacia_core::SettingBlend;
 use acacia_ecs::WorldTransform3D;
 use acacia_loader::Handle;
 use acacia_render::{AcaciaRenderFeature, RenderGraph};
-use acacia_zone::{Zone2D, Zone3D, ZoneLayerMask, ZoneOverrideRegistry, ZoneProfile, ZoneQuery, ZoneShape3D, Zones};
+use acacia_zone::engine::Zones;
+use acacia_zone::{Zone2D, Zone3D, ZoneLayerMask, ZoneOverrideRegistry, ZoneProfile, ZoneQuery, ZoneShape3D};
 use glam::{Quat, Vec2, Vec3};
 
 #[derive(Clone, Copy)]
@@ -17,15 +18,15 @@ use crate::{AcaciaBloomFeature, AcaciaColorGradingFeature, AcaciaTonemapFeature}
 
 fn zoned_world() -> World {
     let mut world = World::new();
-    acacia_zone::Zones::install(&mut world);
+    acacia_zone::engine::Zones::install(&mut world);
     ZoneOverrides::register(&mut world);
     world
 }
 
 fn loaded(profile: ZoneProfile) -> Handle<ZoneProfile> {
     let handle = Handle::new(AssetId::new());
-    assert!(handle.set_loading());
-    assert!(handle.set_loaded(profile));
+    assert!(acacia_loader::engine::handle_set_loading(&handle));
+    assert!(acacia_loader::engine::handle_set_loaded(&handle, profile));
     handle
 }
 
@@ -44,11 +45,7 @@ fn spawn_zone(world: &mut World, profile: ZoneProfile, weight: f32) {
     );
     world.add_component(
         zone,
-        WorldTransform3D {
-            position: Vec3::ZERO,
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
+        acacia_ecs::engine::world_transform_3d(Vec3::ZERO, Quat::IDENTITY, Vec3::ONE),
     );
 }
 

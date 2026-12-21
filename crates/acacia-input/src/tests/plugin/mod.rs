@@ -14,7 +14,7 @@ include!("winning_binding.rs");
 include!("history.rs");
 include!("usages.rs");
 
-pub(super) fn detect_and_update_scheme(events: &[QueuedInputEvent], input: &mut InputResource) {
+pub(super) fn detect_and_update_scheme(events: &[QueuedInputEvent], input: &mut InputState) {
     let events: Vec<RawInputEvent> = events
         .iter()
         .map(|event| event.clone().intern(&mut input.interner))
@@ -46,7 +46,7 @@ pub(super) fn detect_and_update_scheme(events: &[QueuedInputEvent], input: &mut 
 fn input_poll_drains_pending_providers_without_replacing_existing_ones() {
     let mut app = App::new();
     app.add_resource(acacia_app::Time::new());
-    let mut input = InputResource::new();
+    let mut input = InputState::new();
     input.add_provider(Box::new(MockProvider::with_devices(vec![InputDeviceDescription {
         id: InputDeviceId(50),
         layout: "Gamepad".into(),
@@ -54,7 +54,7 @@ fn input_poll_drains_pending_providers_without_replacing_existing_ones() {
         platform_user: None,
         controls: Vec::new(),
     }])));
-    app.add_resource(input);
+    app.add_resource(input.into_input());
     app.add_resource(PendingInputProviders(vec![Box::new(
         MockProvider::with_keyboard_and_mouse(),
     )]));
@@ -68,7 +68,8 @@ fn input_poll_drains_pending_providers_without_replacing_existing_ones() {
 
     app.update();
 
-    let input = app.world.resource::<InputResource>();
+    let input_res = app.world.resource::<Input>();
+    let input = InputState::of(&input_res);
     let device_types = input
         .providers
         .devices()

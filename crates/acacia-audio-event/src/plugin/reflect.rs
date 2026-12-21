@@ -13,7 +13,7 @@ use acacia_ecs::Phase;
 use acacia_ecs::system::param::{EventReader, Res, ResMut};
 use acacia_loader::{AssetEvent, AssetServer, Handle};
 
-use acacia_audio_device::AudioState;
+use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_spatial::schema::AudioReflectSettings;
 
 struct ReflectDocument {
@@ -36,20 +36,21 @@ pub(super) fn install_reflect(app: &mut App) {
 
 fn read_reflect_document(
     mut document: ResMut<'_, ReflectDocument>,
-    audio: Option<ResMut<'_, AudioState>>,
+    audio: Option<ResMut<'_, Audio>>,
     assets: Option<Res<'_, AssetServer>>,
     events: EventReader<'_, AssetEvent>,
 ) {
     let (Some(mut audio), Some(assets)) = (audio, assets) else {
         return;
     };
+    let audio = AudioState::of_mut(&mut audio);
     let ReflectDocument { key, handle, applied } = &mut *document;
     if let Some(id) = assets.key_to_id(key)
         && handle.as_ref().map(Handle::id) != Some(id)
     {
         match assets.load_key::<AudioReflectSettings>(key) {
             Ok(loaded) => *handle = Some(loaded),
-            Err(error) => say(&mut audio, Some(error.to_string())),
+            Err(error) => say(audio, Some(error.to_string())),
         }
     }
     let Some(handle) = handle else {
@@ -60,19 +61,19 @@ fn read_reflect_document(
     for event in events.read() {
         match event {
             AssetEvent::ReloadFailed { id: failed, error } if *failed == id => {
-                say(&mut audio, Some(error.to_string()));
+                say(audio, Some(error.to_string()));
             }
-            AssetEvent::Reloaded { id: reloaded } if *reloaded == id => say(&mut audio, None),
+            AssetEvent::Reloaded { id: reloaded } if *reloaded == id => say(audio, None),
             _ => {}
         }
     }
     match handle.state() {
         AssetState::Failed => {
-            if let Some(error) = handle.error() {
-                say(&mut audio, Some(error.to_string()));
+            if let Some(error) = acacia_loader::engine::handle_error(&handle) {
+                say(audio, Some(error.to_string()));
             }
         }
-        AssetState::Missing => say(&mut audio, Some("the document is gone".to_owned())),
+        AssetState::Missing => say(audio, Some("the document is gone".to_owned())),
         _ => {}
     }
     let Some(value) = handle.get() else {
@@ -82,8 +83,8 @@ fn read_reflect_document(
         return;
     }
     match audio.set_reflection_settings(*value) {
-        Ok(()) => say(&mut audio, None),
-        Err(error) => say(&mut audio, Some(error.to_string())),
+        Ok(()) => say(audio, None),
+        Err(error) => say(audio, Some(error.to_string())),
     }
     *applied = Some(value);
 }

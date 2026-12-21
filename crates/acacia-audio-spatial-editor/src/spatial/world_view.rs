@@ -149,7 +149,7 @@ impl WorldViewExtension for SourceRanges {
                         return;
                     }
                     if let Some(transform) = world.get_component::<WorldTransform3D>(entity) {
-                        source_3d(source, transform.position, transform.rotation, colors, &mut line);
+                        source_3d(source, transform.position(), transform.rotation(), colors, &mut line);
                     }
                 });
             }
@@ -160,7 +160,7 @@ impl WorldViewExtension for SourceRanges {
                         return;
                     }
                     if let Some(transform) = world.get_component::<WorldTransform2D>(entity) {
-                        source_2d(source, transform.position, transform.rotation, colors, &mut line);
+                        source_2d(source, transform.position(), transform.rotation(), colors, &mut line);
                     }
                 });
             }

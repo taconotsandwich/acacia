@@ -5,11 +5,11 @@ use crate::ffi_types::FfiInputBindingKey;
 #[cfg(feature = "input-maps")]
 use acacia_ffi_abi::required;
 use acacia_ffi_abi::{ArgError, IdOut, In, Out};
-use acacia_input::{InputDeviceId, InputProvider, InputResource};
-use acacia_scripting_core::ffi::access::{read_resource, write_resource};
+use acacia_input::engine::InputState;
+use acacia_input::{InputDeviceId, InputProvider};
 use acacia_scripting_core::report;
 
-pub(super) fn display(input: &InputResource, device: Option<InputDeviceId>, path: &str) -> String {
+pub(super) fn display(input: &InputState, device: Option<InputDeviceId>, path: &str) -> String {
     device
         .and_then(|device| input.providers.display_name(device, path))
         .map_or_else(
@@ -22,7 +22,7 @@ pub(super) fn display(input: &InputResource, device: Option<InputDeviceId>, path
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_device_display_name(device_id: u32, path: u32) -> u32 {
     acacia_ffi_abi::guard(|| {
-        write_resource::<InputResource, _>(|input| {
+        crate::write_input(|input| {
             let Some(path) = name(input, path) else {
                 return 0;
             };
@@ -33,7 +33,7 @@ pub extern "C" fn acacia_input_device_display_name(device_id: u32, path: u32) ->
     })
 }
 
-fn glyph(input: &InputResource, device: InputDeviceId, path: &str, out: Out<'_, [u8; 16]>) -> u8 {
+fn glyph(input: &InputState, device: InputDeviceId, path: &str, out: Out<'_, [u8; 16]>) -> u8 {
     let Some(glyph) = input.providers.glyph(device, path) else {
         return 0;
     };
@@ -49,7 +49,7 @@ pub extern "C" fn acacia_input_device_glyph(device_id: u32, path: u32, out_glyph
             report("out_glyph", ArgError::Null { len: None });
             return 0;
         }
-        read_resource::<InputResource, _>(|input| {
+        crate::read_input(|input| {
             name(input, path).map_or(0, |path| glyph(input, InputDeviceId(device_id), path, out_glyph))
         })
         .unwrap_or(0)
@@ -72,7 +72,7 @@ pub extern "C" fn acacia_input_binding_glyph(key: In<'_, FfiInputBindingKey>, ou
                 report("out_glyph", ArgError::Null { len: None });
                 return 0;
             }
-            read_resource::<InputResource, _>(|input| {
+            crate::read_input(|input| {
                 let slot = resolve(input, key).ok()?;
                 let device = input.binding_device(&slot).ok()??;
                 let path = input.binding_path(&slot).ok()?;

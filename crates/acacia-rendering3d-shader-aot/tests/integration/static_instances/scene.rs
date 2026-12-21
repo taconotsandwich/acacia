@@ -65,11 +65,11 @@ impl Scene {
         );
         app.world.add_component(
             camera,
-            WorldTransform3D {
-                position: Vec3::new(0.0, 0.0, 6.0),
-                rotation: Quat::from_rotation_y(std::f32::consts::PI),
-                scale: Vec3::ONE,
-            },
+            acacia_ecs::engine::world_transform_3d(
+                Vec3::new(0.0, 0.0, 6.0),
+                Quat::from_rotation_y(std::f32::consts::PI),
+                Vec3::ONE,
+            ),
         );
         let owner = StaticInstanceOwner {
             entity: app.world.spawn(),

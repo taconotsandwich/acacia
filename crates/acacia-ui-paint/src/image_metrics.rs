@@ -40,7 +40,7 @@ impl UIImageMetrics {
                 .and_then(|rest| rest.parse().ok())
         })?;
         let image = server.get_handle::<acacia_image::Texture>(id)?.get()?;
-        let size = [image.width as f32, image.height as f32];
+        let size = [image.width() as f32, image.height() as f32];
         (size[0] > 0.0 && size[1] > 0.0).then_some(size)
     }
     /// Replace the frame snapshot, dropping unreferenced or unavailable images.

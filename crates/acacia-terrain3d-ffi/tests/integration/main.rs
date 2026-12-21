@@ -79,8 +79,8 @@ fn flat_tile() -> TerrainTileData {
 
 fn spawn_terrain(world: &mut World) -> Entity {
     let data_handle = Handle::<TerrainData>::new(AssetId::new());
-    data_handle.set_loading();
-    data_handle.set_loaded(flat_terrain_data());
+    acacia_loader::engine::handle_set_loading(&data_handle);
+    acacia_loader::engine::handle_set_loaded(&data_handle, flat_terrain_data());
     let terrain_entity = world.spawn();
     world.add_component(
         terrain_entity,
@@ -107,8 +107,8 @@ fn spawn_terrain(world: &mut World) -> Entity {
 fn spawn_active_tile(world: &mut World, parent: Entity) {
     let child = world.spawn();
     let tile_handle = Handle::<TerrainTileData>::new(AssetId::new());
-    tile_handle.set_loading();
-    tile_handle.set_loaded(flat_tile());
+    acacia_loader::engine::handle_set_loading(&tile_handle);
+    acacia_loader::engine::handle_set_loaded(&tile_handle, flat_tile());
     world.add_component(
         child,
         TerrainTile {
@@ -187,8 +187,8 @@ fn spawn_empty_terrain(world: &mut World, format: HeightmapFormat, resolution: u
             tile_path_prefix: String::new(),
         });
     let data_handle = Handle::<TerrainData>::new(AssetId::new());
-    data_handle.set_loading();
-    data_handle.set_loaded(data);
+    acacia_loader::engine::handle_set_loading(&data_handle);
+    acacia_loader::engine::handle_set_loaded(&data_handle, data);
     let terrain_entity = world.spawn();
     world.add_component(
         terrain_entity,

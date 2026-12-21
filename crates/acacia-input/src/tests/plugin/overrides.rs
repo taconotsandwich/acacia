@@ -1,6 +1,6 @@
 #[allow(clippy::too_many_arguments)]
 fn install_u4_override(
-    input: &mut InputResource,
+    input: &mut InputState,
     user: crate::InputUser,
     action: ActionId,
     scheme: &str,
@@ -29,7 +29,7 @@ fn install_u4_override(
     input.override_binding(&slot, path).unwrap();
 }
 
-fn u4_resource(source: &str) -> InputResource {
+fn u4_resource(source: &str) -> InputState {
     let config = crate::config::InputConfig::from_asset_toml(source).unwrap();
     crate::tests::resource_from_asset(&config).unwrap()
 }

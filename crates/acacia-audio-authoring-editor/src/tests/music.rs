@@ -20,8 +20,8 @@ use std::sync::Arc;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioBank, AudioBankLoadOptions, AudioClipLoadType, AudioCodec, AudioEvent, AudioEventId, AudioEvents,
-    AudioInspection, AudioMixer, AudioMixerSettings, AudioNotice, AudioState, BeatClock, Quantization,
+    Audio, AudioBank, AudioBankLoadOptions, AudioClipLoadType, AudioCodec, AudioEvent, AudioEventId, AudioEvents,
+    AudioInspection, AudioMixer, AudioMixerSettings, AudioNotice, BeatClock, Quantization, engine::AudioState,
 };
 use acacia_audio_codec::stream::source::StreamSource;
 
@@ -96,7 +96,10 @@ impl Stage {
             sample_rate: 48_000,
             ..Default::default()
         });
-        let bank = app.world.resource::<AudioState>().banks().create("authoring").unwrap();
+        let bank = AudioState::of(&app.world.resource::<Audio>())
+            .banks()
+            .create("authoring")
+            .unwrap();
         Self {
             app,
             bank,
@@ -110,9 +113,7 @@ impl Stage {
     pub(super) fn ramp(&self, name: &str, frames: u32) -> String {
         let file = self.files.path().join(format!("{name}.wav"));
         std::fs::write(&file, ramp(frames)).unwrap();
-        self.app
-            .world
-            .resource::<AudioState>()
+        AudioState::of(&self.app.world.resource::<Audio>())
             .banks()
             .load_clip(
                 self.bank,
@@ -137,7 +138,8 @@ impl Stage {
     }
 
     fn voices(&self) -> usize {
-        let state = self.app.world.resource::<AudioState>();
+        let state_audio = self.app.world.resource::<Audio>();
+        let state = AudioState::of(&state_audio);
         let mixer = self.app.world.resource::<AudioMixer>();
         AudioInspection::capture(&state, &mixer, None, None).voices.len()
     }
@@ -184,7 +186,9 @@ impl Stage {
         let mut left = frames;
         while left > 0 {
             let block = left.min(BLOCK);
-            let output = self.app.world.resource::<AudioState>().render(block).unwrap();
+            let output = AudioState::of(&self.app.world.resource::<Audio>())
+                .render(block)
+                .unwrap();
             self.heard.extend(
                 output
                     .as_chunks::<2>()

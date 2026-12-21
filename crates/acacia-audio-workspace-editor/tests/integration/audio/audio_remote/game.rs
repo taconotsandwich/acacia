@@ -6,8 +6,8 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 
 use acacia_audio::{
-    AudioClip, AudioEvent, AudioEventId, AudioEvents, AudioInspection, AudioMixer, AudioPlayOptions, AudioPlugin,
-    AudioState, AudioVoiceId,
+    Audio, AudioClip, AudioEvent, AudioEventId, AudioEvents, AudioInspection, AudioMixer, AudioPlayOptions,
+    AudioPlugin, AudioVoiceId, engine::AudioState,
 };
 use acacia_audio_session_editor::catalog::load_mixer;
 use acacia_audio_session_editor::document::parse_document;
@@ -85,7 +85,7 @@ impl Game {
     pub(super) fn frame(&mut self) {
         let run = &mut self.run;
         {
-            let state = run.app.world.resource_mut::<AudioState>();
+            let state = AudioState::of_mut(run.app.world.resource_mut::<Audio>());
             state.render(RATE / 10).unwrap();
             state.reconcile_voices();
         }
@@ -97,7 +97,8 @@ impl Game {
 
     pub(super) fn volume(&self, bus: &str) -> f32 {
         let world = &self.run.app.world;
-        let state = world.resource::<AudioState>();
+        let state_audio = world.resource::<Audio>();
+        let state = AudioState::of(&state_audio);
         let mixer = world.resource::<AudioMixer>();
         let events = world.resource::<AudioEvents>();
         let mix = AudioInspection::capture(&state, &mixer, Some(&events), None);
@@ -114,10 +115,7 @@ impl Game {
             looping: true,
             ..Default::default()
         };
-        self.run
-            .app
-            .world
-            .resource_mut::<AudioState>()
+        AudioState::of_mut(self.run.app.world.resource_mut::<Audio>())
             .play(&clip, &options)
             .unwrap()
     }

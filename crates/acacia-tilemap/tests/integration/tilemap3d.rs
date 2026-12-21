@@ -95,7 +95,12 @@ fn node_file_tilemap3d_hydrates_cells_from_its_data_asset() {
         app.world.resource::<AssetServer>().process_dependencies();
         std::thread::sleep(Duration::from_millis(1));
     }
-    assert_eq!(handle.state(), AssetState::Loaded, "{:?}", handle.error());
+    assert_eq!(
+        handle.state(),
+        AssetState::Loaded,
+        "{:?}",
+        acacia_loader::engine::handle_error(&handle)
+    );
 
     app.run_once();
     {

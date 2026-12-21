@@ -1,6 +1,6 @@
 use super::evidence::failure;
 use acacia_audio::{
-    AudioClip, AudioState, AudioChannelMixMatrix, AudioEffectConfig, Fade, AudioPlayOptions,
+    AudioClip, engine::AudioState, AudioChannelMixMatrix, AudioEffectConfig, Fade, AudioPlayOptions,
     AudioTimeStretchOptions, TimeStretchQuality, AudioVoiceId,
 };
 use acacia_test::native::{Expect, TestContext};

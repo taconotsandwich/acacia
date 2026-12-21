@@ -4,8 +4,8 @@
 
 use acacia_app::AuthoringSettingsProvider;
 use acacia_audio::{
-    AudioBackend, AudioDeviceInfo, AudioDeviceKind, AudioDevices, AudioMixerSettings, AudioOutputFormat,
-    AudioOutputMode, AudioPlugin, AudioState, switch_audio_output_mode,
+    Audio, AudioBackend, AudioDeviceInfo, AudioDeviceKind, AudioDevices, AudioMixerSettings, AudioOutputFormat,
+    AudioOutputMode, AudioPlugin, engine::AudioState, switch_audio_output_mode,
 };
 use acacia_loader::AssetLoaderPlugin;
 
@@ -41,9 +41,7 @@ impl OutputHost for SystemOutputHost {
         app.add_resource(config.clone());
         app.add_plugin(AudioPlugin::without_output());
         switch_audio_output_mode(&mut app.world, AudioOutputMode::Realtime)?;
-        let format = app
-            .world
-            .resource::<AudioState>()
+        let format = AudioState::of(&app.world.resource::<Audio>())
             .output_format()
             .cloned()
             .ok_or(OutputHostError::NoFormatReported);

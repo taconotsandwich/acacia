@@ -21,12 +21,13 @@ use alloc::string::String;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 
+use acacia_app::Time;
+use acacia_app::engine::TimeState;
 use acacia_binary::Table;
 use acacia_binary::binary_value::encode_table;
 use acacia_core::__private::sync::Mutex;
 use acacia_ecs::{Children, Component, DEFAULT_FIXED_DELTA_SECS, Entity, Parent, Resource, World, WorldAccess};
 use acacia_script_fields::PendingScriptFields;
-use acacia_script_time::time::TimeResource;
 use acacia_scripting_core::{ScriptTypeId, script_commands};
 
 use crate::access::ResourceAccessRegistry;
@@ -53,8 +54,8 @@ impl Resource for HarnessScripts {}
 
 /// A world that attaches Rust scripts and drives their callbacks for a test.
 ///
-/// Its clock starts at zero and advances by the world's [`TimeResource`]:
-/// `delta_time` per [`update`](Self::update), `fixed_delta_time` per
+/// Its clock starts at zero and advances by the world's [`Time`]:
+/// `delta_secs` per [`update`](Self::update), `fixed_delta_time` per
 /// [`fixed_update`](Self::fixed_update), both
 /// [`DEFAULT_FIXED_DELTA_SECS`] until a test writes them. Every method that
 /// runs script code panics after its pass when a script callback faulted,
@@ -87,14 +88,17 @@ impl ScriptHarness {
             .unwrap_or_else(|error| panic!("the script columns do not register: {error}"));
         PendingScriptFields::register(&mut world);
         let mut resources = ResourceAccessRegistry::new();
-        resources.register::<TimeResource>();
+        resources.register::<Time>();
         registry.set_resource_access(resources);
         world.insert_resource(HarnessScripts(Arc::new(registry)));
-        world.insert_resource(TimeResource {
-            delta_time: DEFAULT_FIXED_DELTA_SECS,
-            unscaled_delta_time: DEFAULT_FIXED_DELTA_SECS,
-            ..TimeResource::default()
-        });
+        let mut time = Time::new();
+        {
+            let state = TimeState::of_mut(&mut time);
+            state.set_delta_secs(DEFAULT_FIXED_DELTA_SECS);
+            state.set_unscaled_delta_secs(DEFAULT_FIXED_DELTA_SECS);
+            state.set_fixed_delta_secs(DEFAULT_FIXED_DELTA_SECS);
+        }
+        world.insert_resource(time);
         world.register_despawn_observer(|world, node| {
             let registry = scripts(world);
             run_native_despawn_teardown(world, &registry, node);
@@ -184,23 +188,45 @@ impl ScriptHarness {
         self.raise_faults();
     }
 
-    /// Advance the frame clock by `delta_time`, then run the update pass:
+    /// Set the frame delta used by subsequent [`update`](Self::update) calls.
+    pub fn set_delta_time(&mut self, delta_time: f32) {
+        let state = TimeState::of_mut(self.world.resource_mut::<Time>());
+        state.set_delta_secs(delta_time);
+    }
+
+    /// Set the unscaled frame delta used by subsequent [`update`](Self::update) calls.
+    pub fn set_unscaled_delta_time(&mut self, unscaled_delta_time: f32) {
+        let state = TimeState::of_mut(self.world.resource_mut::<Time>());
+        state.set_unscaled_delta_secs(unscaled_delta_time);
+    }
+
+    /// Set the fixed timestep used by subsequent [`fixed_update`](Self::fixed_update) calls.
+    pub fn set_fixed_delta_time(&mut self, fixed_delta_time: f32) {
+        let state = TimeState::of_mut(self.world.resource_mut::<Time>());
+        state.set_fixed_delta_secs(fixed_delta_time);
+    }
+
+    /// Advance the frame clock by `delta_secs`, then run the update pass:
     /// enable transitions, `Start` for instances that have not started, and
     /// `Update`.
     pub fn update(&mut self) {
-        let time = self.world.resource_mut::<TimeResource>();
-        time.frame_count += 1;
-        time.elapsed += f64::from(time.delta_time);
-        time.unscaled_elapsed += f64::from(time.unscaled_delta_time);
+        let time = self.world.resource_mut::<Time>();
+        let frame_count = time.frame_count() + 1;
+        let elapsed = time.total_secs() + f64::from(time.delta_secs());
+        let unscaled_elapsed = time.unscaled_total_secs() + f64::from(time.unscaled_delta_secs());
+        let state = TimeState::of_mut(time);
+        state.set_frame_count(frame_count);
+        state.set_total_secs(elapsed);
+        state.set_unscaled_total_secs(unscaled_elapsed);
         self.run(run_native_update);
     }
 
     /// Advance the fixed clock by `fixed_delta_time`, then run `FixedUpdate`
     /// on started instances.
     pub fn fixed_update(&mut self) {
-        let time = self.world.resource_mut::<TimeResource>();
-        time.fixed_tick_count += 1;
-        time.fixed_elapsed += f64::from(time.fixed_delta_time);
+        let time = self.world.resource_mut::<Time>();
+        let fixed_delta = time.fixed_delta_time();
+        TimeState::of_mut(time).advance_fixed_tick(fixed_delta, None);
         self.run(run_native_fixed_update);
     }
 

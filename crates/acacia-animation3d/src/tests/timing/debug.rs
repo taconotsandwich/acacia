@@ -251,10 +251,7 @@ fn a_settled_animator_records_its_parameters_without_evaluating() {
     let before = held(&app);
 
     // An evaluation would read the moved transform, which propagation keeps.
-    let moved = Transform3D {
-        position: Vec3::new(3.0, 0.0, 0.0),
-        ..Transform3D::default()
-    };
+    let moved = Transform3D::identity().with_local_position(Vec3::new(3.0, 0.0, 0.0));
     app.world.insert(entity, moved);
     app.world.insert(entity, AnimatorDebug3D::default());
     tick(&mut app, 0.1, FrameExecution::UpdateOnly);

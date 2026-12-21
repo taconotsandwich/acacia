@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use acacia_audio::{AudioBankAsset, AudioEvent, AudioState, Instrument};
+use acacia_audio::{Audio, AudioBankAsset, AudioEvent, Instrument, engine::AudioState};
 use acacia_audio_event_model::{stinger::MusicSync, stinger::Stinger, stinger::StingerTable};
 use acacia_script_host::editor::AssetId;
 
@@ -63,10 +63,7 @@ fn stinger(trigger: &str, event: &str, sync: MusicSync, dont_repeat_seconds: f32
 
 /// An event in the stage's bank, and the reference that names it.
 fn bank_event(stage: &Stage, name: &str, text: &str) -> String {
-    stage
-        .app
-        .world
-        .resource::<AudioState>()
+    AudioState::of(&stage.app.world.resource::<Audio>())
         .banks()
         .insert(
             stage.bank,

@@ -4,8 +4,9 @@ use crate::{
     export::EMPTY_ACCESS, export::EMPTY_FIELDS, export::access_list, export::access_name, export::behavior_thunk,
     export::deserialize_thunk, export::make_record,
 };
+use acacia_app::Time;
+use acacia_app::engine::TimeState;
 use acacia_ecs::{Component, ComponentTypeId, Entity, Schedule, World, WorldAccess};
-use acacia_script_time::time::TimeResource;
 use alloc::sync::Arc;
 
 mod barriers;
@@ -192,7 +193,7 @@ impl State {
                 if step == 0 {
                     handle.ready()
                 } else {
-                    self.value = handle.asset(|t| t.text.len() as u32).unwrap_or(0);
+                    self.value = handle.asset(|t| t.text().len() as u32).unwrap_or(0);
                     BehaviorStep::Complete
                 }
             }
@@ -248,7 +249,7 @@ struct Fixture {
 }
 impl Fixture {
     fn new(declared: bool, conflict: bool) -> Self {
-        static TIME: [&str; 1] = [access_name("TimeResource")];
+        static TIME: [&str; 1] = [access_name("Time")];
         static COUNTER: [&str; 1] = [access_name("Counter")];
         let access = [
             EMPTY_ACCESS,
@@ -279,13 +280,12 @@ impl Fixture {
         let mut registry = crate::test_support::registry_of(&records);
         let mut world = crate::test_support::world_with_columns(&mut registry);
         world.register_component::<Secret>(Secret::name());
-        world.insert_resource(TimeResource {
-            delta_time: 0.25,
-            ..Default::default()
-        });
+        let mut time = Time::new();
+        TimeState::of_mut(&mut time).set_delta_secs(0.25);
+        world.insert_resource(time);
         world.insert_resource(Counter::default());
         let mut resources = ResourceAccessRegistry::new();
-        resources.register::<TimeResource>();
+        resources.register::<Time>();
         resources.register::<Counter>();
         registry.set_resource_access(resources);
         crate::access::resolve_script_access(&world, &mut registry).unwrap();
@@ -347,7 +347,7 @@ impl Fixture {
         }
     }
     fn tick(&mut self, frame: u64, phase: BehaviorPhase) -> BehaviorReport {
-        self.world.get_resource_mut::<TimeResource>().unwrap().frame_count = frame;
+        TimeState::of_mut(self.world.get_resource_mut::<Time>().unwrap()).set_frame_count(frame);
         pump_behaviors(&mut self.world, &self.registry, phase)
     }
 }
@@ -595,7 +595,7 @@ fn asset_handle_ready_waits_for_loading_and_resumes_immediately_when_done() {
         let id = AssetId::new();
         let loader = Handle::<Text>::new(id);
         let raw = alloc_asset_handle(UntypedHandle::from_typed(&loader));
-        assert!(loader.set_loading());
+        assert!(acacia_loader::engine::handle_set_loading(&loader));
         let handle = crate::ctx::AssetHandle::<Text>::adopt(raw, id, crate::ctx::AssetSeam::local());
 
         let running = f.start(0, Mode::AssetReady(handle.clone()));
@@ -607,7 +607,7 @@ fn asset_handle_ready_waits_for_loading_and_resumes_immediately_when_done() {
         assert_eq!(f.tick(1, BehaviorPhase::Update).steps, 0);
         assert_eq!(running.status(), BehaviorStatus::Running);
 
-        assert!(loader.set_loaded(Text { text: "arrived".into() }));
+        assert!(acacia_loader::engine::handle_set_loaded(&loader, Text::new("arrived")));
         let r2 = f.tick(2, BehaviorPhase::Update);
         assert!(r2.failures.is_empty());
         assert_eq!(r2.steps, 1);

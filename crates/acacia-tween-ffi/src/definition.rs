@@ -39,7 +39,7 @@ pub unsafe extern "C" fn acacia_tween_definition_create(
             Ok(clip) => clip,
             Err(error) => return status(error),
         };
-        if let Err(error) = clip.prepare() {
+        if let Err(error) = acacia_tween::engine::clip_prepare(&clip) {
             return status(error);
         }
         let Some(handle) = DEFINITIONS.insert(clip) else {
@@ -93,13 +93,15 @@ pub unsafe extern "C" fn acacia_tween_definition_play(
         if let Err(error) = wire::bindings::validate_usage(&clip, &bindings) {
             return status(error);
         }
-        write_world(|world| match clip.play_with(world, &bindings) {
-            Ok(handle) => {
-                output.write(handle.id().into());
-                StatusCode::Ok
-            }
-            Err(error) => status(error),
-        })
+        write_world(
+            |world| match acacia_tween::engine::clip_play_with(&clip, world, &bindings) {
+                Ok(handle) => {
+                    output.write(handle.id().into());
+                    StatusCode::Ok
+                }
+                Err(error) => status(error),
+            },
+        )
         .unwrap_or(StatusCode::InternalError)
     })
 }

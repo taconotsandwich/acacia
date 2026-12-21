@@ -88,7 +88,7 @@ pub unsafe extern "C" fn acacia_terrain3d_write_heights(
                 region,
                 heights,
             );
-            if !handle.reload_with(working) {
+            if !acacia_loader::engine::handle_reload_with(&handle, working) {
                 set_last_error("terrain write_heights reload raced a concurrent loader");
                 return StatusCode::InternalError;
             }

@@ -1,8 +1,8 @@
-use super::InputResource;
+use super::InputState;
 use crate::raw::RawDeviceState;
 use crate::{ControlId, InputDeviceId, InputValue};
 
-impl InputResource {
+impl InputState {
     pub fn device_raw_state(&self, device: InputDeviceId) -> Option<&RawDeviceState> {
         self.physical.get(device).map(|device| &device.raw)
     }

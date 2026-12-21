@@ -45,8 +45,8 @@ pub struct SceneCounts {
 
 fn loaded<T: Asset>(value: T) -> Handle<T> {
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(value);
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, value);
     handle
 }
 
@@ -108,11 +108,7 @@ pub fn exercise(
         .add_component(cube, MeshRenderer::default().with_material(material));
     app.world.add_component(
         cube,
-        WorldTransform3D {
-            position: Vec3::new(0.0, 0.0, 4.0),
-            scale: Vec3::splat(2.0),
-            ..Default::default()
-        },
+        acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 0.0, 4.0), glam::Quat::IDENTITY, Vec3::splat(2.0)),
     );
 
     let before = gpu.pipeline_cache().statistics();

@@ -17,19 +17,11 @@ fn make_app() -> App {
 }
 
 fn local_transform(position: Vec2) -> Transform2D {
-    Transform2D {
-        position,
-        rotation: 0.0,
-        scale: Vec2::ONE,
-    }
+    Transform2D::identity().with_local_position(position)
 }
 
 fn global_transform(position: Vec2) -> WorldTransform2D {
-    WorldTransform2D {
-        position,
-        rotation: 0.0,
-        scale: Vec2::ONE,
-    }
+    acacia_ecs::engine::world_transform_2d(position, 0.0, Vec2::ONE)
 }
 
 fn assert_downward_raycast_hits(app: &App, entity: Entity, x: f32) {

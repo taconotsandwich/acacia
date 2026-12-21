@@ -299,7 +299,7 @@ impl<T> Outcome<T> {
 impl<T: Send + 'static> Outcome<T> {
     /// The one task that takes this result.
     fn task(&self) -> SaveTask<T> {
-        SaveTask::from_handle(TakenOutcome(self.clone()))
+        acacia_core::engine::save_task_from_handle(TakenOutcome(self.clone()))
     }
 }
 
@@ -307,7 +307,7 @@ impl<T: Clone + Send + 'static> Outcome<T> {
     /// One of the tasks that each take a copy of this result, as every save
     /// one write carries does.
     pub(crate) fn shared_task(&self) -> SaveTask<T> {
-        SaveTask::from_handle(CopiedOutcome(self.clone()))
+        acacia_core::engine::save_task_from_handle(CopiedOutcome(self.clone()))
     }
 }
 

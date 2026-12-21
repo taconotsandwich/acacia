@@ -35,13 +35,13 @@ impl CloudWeather {
             if self.image.is_some() {
                 return self.view(textures);
             }
-            Arc::new(Texture {
-                width: 1,
-                height: 1,
-                format: ImageFormat::Rgba8,
-                data: vec![255; 4],
-                mips: Vec::new(),
-            })
+            Arc::new(acacia_image::engine::texture_new(
+                1,
+                1,
+                ImageFormat::Rgba8,
+                vec![255; 4],
+                Vec::new(),
+            ))
         } else {
             if self.pending.is_none() {
                 self.pending = Some(world.get_resource::<AssetServer>()?.load::<Texture>(id));

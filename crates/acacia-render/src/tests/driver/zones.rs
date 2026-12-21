@@ -66,26 +66,25 @@ impl crate::AcaciaRenderFeature for ZoneFeature {
 
 fn profile(world: &World, amount: f32) -> Handle<ZoneProfile> {
     let handle = Handle::new(AssetId::new());
-    assert!(handle.set_loading());
-    assert!(
-        handle.set_loaded(
-            ZoneProfile::new()
-                .with(
-                    &binding(world),
-                    Look {
-                        amount: SettingOverride::set(amount),
-                    }
-                )
-                .unwrap()
-        )
-    );
+    assert!(acacia_loader::engine::handle_set_loading(&handle));
+    assert!(acacia_loader::engine::handle_set_loaded(
+        &handle,
+        ZoneProfile::new()
+            .with(
+                &binding(world),
+                Look {
+                    amount: SettingOverride::set(amount),
+                }
+            )
+            .unwrap()
+    ));
     handle
 }
 
 #[test]
 fn each_camera_evaluates_its_own_zones_before_preparation_and_building() {
     let mut world = World::new();
-    acacia_zone::Zones::install(&mut world);
+    acacia_zone::engine::Zones::install(&mut world);
     let batch = world
         .resource::<ZoneOverrideRegistry>()
         .begin_registration("render-tests")
@@ -116,7 +115,7 @@ fn each_camera_evaluates_its_own_zones_before_preparation_and_building() {
         Zone3D::default().with_layers(4).with_profile(profile(&world, 30.0)),
     );
 
-    acacia_zone::Zones::prepare(&mut world);
+    acacia_zone::engine::Zones::prepare(&mut world);
     let mut pipeline = AcaciaRenderer::new();
     pipeline.add_feature(Box::new(ZoneFeature));
     world.insert_resource(pipeline);
@@ -130,23 +129,24 @@ fn each_camera_evaluates_its_own_zones_before_preparation_and_building() {
     let mut frame = RenderFrame::begin(&mut world, &mut graph, &target, &settings);
     let outputs = [
         Some(acacia_zone::ZoneQuery::Query3D(
-            acacia_zone::Zones::query_3d(&world, Vec3::ZERO, acacia_zone::ZoneLayerMask::new(1)).unwrap(),
+            acacia_zone::engine::Zones::query_3d(&world, Vec3::ZERO, acacia_zone::ZoneLayerMask::new(1)).unwrap(),
         )),
         Some(acacia_zone::ZoneQuery::Query3D(
-            acacia_zone::Zones::query_3d(&world, Vec3::splat(10.0), acacia_zone::ZoneLayerMask::new(1)).unwrap(),
+            acacia_zone::engine::Zones::query_3d(&world, Vec3::splat(10.0), acacia_zone::ZoneLayerMask::new(1))
+                .unwrap(),
         )),
         Some(acacia_zone::ZoneQuery::Query2D(
-            acacia_zone::Zones::query_2d(&world, Vec2::ZERO, acacia_zone::ZoneLayerMask::new(2)).unwrap(),
+            acacia_zone::engine::Zones::query_2d(&world, Vec2::ZERO, acacia_zone::ZoneLayerMask::new(2)).unwrap(),
         )),
         Some(acacia_zone::ZoneQuery::Query3D(
-            acacia_zone::Zones::query_3d(&world, Vec3::ZERO, acacia_zone::ZoneLayerMask::new(2)).unwrap(),
+            acacia_zone::engine::Zones::query_3d(&world, Vec3::ZERO, acacia_zone::ZoneLayerMask::new(2)).unwrap(),
         )),
         Some(acacia_zone::ZoneQuery::Query2D(
-            acacia_zone::Zones::query_2d(&world, Vec2::ZERO, acacia_zone::ZoneLayerMask::new(1)).unwrap(),
+            acacia_zone::engine::Zones::query_2d(&world, Vec2::ZERO, acacia_zone::ZoneLayerMask::new(1)).unwrap(),
         )),
         None,
         Some(acacia_zone::ZoneQuery::Query3D(
-            acacia_zone::Zones::query_3d(&world, Vec3::ZERO, acacia_zone::ZoneLayerMask::new(4)).unwrap(),
+            acacia_zone::engine::Zones::query_3d(&world, Vec3::ZERO, acacia_zone::ZoneLayerMask::new(4)).unwrap(),
         )),
     ];
     for zone_query in outputs {

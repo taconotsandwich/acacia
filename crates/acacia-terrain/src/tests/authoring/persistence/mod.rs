@@ -66,8 +66,8 @@ fn spawn_active_tile(
 ) -> Entity {
     let child = world.spawn();
     let handle = Handle::<TerrainTileData>::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(tile_data);
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, tile_data);
     world.add_component(
         child,
         TerrainTile {
@@ -88,8 +88,8 @@ fn spawn_active_tile(
 fn spawn_terrain(world: &mut World, prefix: String, auto_save: bool) -> Entity {
     let entity = world.spawn();
     let data_handle = Handle::<TerrainData>::new(AssetId::new());
-    data_handle.set_loading();
-    data_handle.set_loaded(small_terrain_data(prefix));
+    acacia_loader::engine::handle_set_loading(&data_handle);
+    acacia_loader::engine::handle_set_loaded(&data_handle, small_terrain_data(prefix));
     let config = StreamingConfig {
         auto_save,
         ..StreamingConfig::default()
@@ -268,7 +268,7 @@ fn second_stroke_overwrites_first_save() {
         .unwrap();
     let handle = tile.tile_data.as_ref().unwrap();
     let second = small_tile(UVec2::new(0, 0), u16::MAX);
-    handle.reload_with(second.clone());
+    acacia_loader::engine::handle_reload_with(&handle, second.clone());
     let mut tile = world
         .get_component::<TerrainTile>(tile_entity)
         .map(|tile| tile.clone())
@@ -400,7 +400,7 @@ fn five_consecutive_strokes_leave_last_stroke_on_disk() {
             .map(|tile| tile.clone())
             .unwrap();
         let handle = tile.tile_data.as_ref().unwrap();
-        handle.reload_with(stroke.clone());
+        acacia_loader::engine::handle_reload_with(&handle, stroke.clone());
         let mut tile = world
             .get_component::<TerrainTile>(tile_entity)
             .map(|tile| tile.clone())

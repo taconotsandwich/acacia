@@ -27,7 +27,7 @@ use acacia_audio_codec::stream::vorbis::VorbisLoader;
 use acacia_audio_codec::stream::wav::WavLoader;
 use acacia_audio_core::AudioVoiceId;
 use acacia_audio_device::AudioMixer;
-use acacia_audio_device::AudioState;
+use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_event_model::event::AudioEventLoader;
 use acacia_audio_io::output::OutputLifetime;
 use acacia_audio_io::runtime_control::AudioRuntimeControl;
@@ -224,13 +224,15 @@ fn build_audio_plugin(app: &mut App, output_mode: RuntimeOwnership) {
     let config = app.world.resource::<AudioMixerSettings>().clone();
     // What a loaded file opened stands on the mix this build replaces.
     acacia_audio_device::plugin::mixer_settings::release_output_rows(&mut app.world);
-    let mut effective_config = match app.world.get_resource::<AudioState>() {
-        Some(state) if state.runtime_config_is_frozen() => state.runtime_config().clone(),
+    let mut effective_config = match app.world.get_resource::<Audio>() {
+        Some(audio) if AudioState::of(&audio).runtime_config_is_frozen() => {
+            AudioState::of(&audio).runtime_config().clone()
+        }
         _ => config.clone(),
     };
     let mut process_lifecycle = None;
 
-    if app.world.get_resource::<AudioState>().is_none() {
+    if app.world.get_resource::<Audio>().is_none() {
         let runtime = audio_runtime(app, &config, output_mode);
         effective_config = runtime.effective_config;
         if output_mode == RuntimeOwnership::ProcessLifetime {
@@ -247,20 +249,20 @@ fn build_audio_plugin(app: &mut App, output_mode: RuntimeOwnership) {
                 output_mode == RuntimeOwnership::ProcessLifetime,
                 &effective_config,
             )
-            .expect("audio runtime control storage"),
+            .expect("audio runtime control storage")
+            .into_audio(),
         );
         app.add_resource(AudioClock(runtime.clock));
-        app.world.resource_mut::<AudioState>().set_output_format(runtime.output);
-        app.world
-            .resource_mut::<AudioState>()
-            .set_output_error(runtime.output_error);
+        AudioState::of_mut(app.world.resource_mut::<Audio>()).set_output_format(runtime.output);
+        AudioState::of_mut(app.world.resource_mut::<Audio>()).set_output_error(runtime.output_error);
     } else if output_mode == RuntimeOwnership::ProcessLifetime
         && app.world.get_resource::<ApplicationAudioRuntime>().is_some()
     {
         let runtime = audio_runtime(app, &config, output_mode);
         effective_config = runtime.effective_config;
         process_lifecycle = Some((runtime.runtime_control.clone(), runtime.generation));
-        if let Some(state) = app.world.get_resource_mut::<AudioState>() {
+        if let Some(audio) = app.world.get_resource_mut::<Audio>() {
+            let state = AudioState::of_mut(audio);
             state.replace_runtime(
                 runtime.command_tx,
                 Arc::clone(&runtime.clock),
@@ -291,13 +293,11 @@ fn build_audio_plugin(app: &mut App, output_mode: RuntimeOwnership) {
         }
         app.world.remove_resource::<ApplicationAudioRuntime>();
     } else if output_mode == RuntimeOwnership::ProcessLifetime {
-        process_lifecycle = app.world.resource::<AudioState>().runtime_lifecycle();
+        process_lifecycle = AudioState::of(&app.world.resource::<Audio>()).runtime_lifecycle();
     }
 
     refresh_audio_mixer_state_with_config(&mut app.world, &effective_config);
-    app.world
-        .resource_mut::<AudioState>()
-        .set_soundfield_order_cap(config.ambisonic_order);
+    AudioState::of_mut(app.world.resource_mut::<Audio>()).set_soundfield_order_cap(config.ambisonic_order);
     if let Some((control, generation)) = process_lifecycle {
         register_process_audio_lifecycle(app, control, generation);
     }
@@ -320,7 +320,7 @@ fn build_audio_plugin(app: &mut App, output_mode: RuntimeOwnership) {
     spatial_systems::ensure_resources(app);
 
     if app.world.get_resource::<crate::AudioEvents>().is_none() {
-        let events = crate::AudioEvents::new(&app.world.resource::<AudioState>(), 512, 0x6163_6163_6961)
+        let events = crate::AudioEvents::new(AudioState::of(&app.world.resource::<Audio>()), 512, 0x6163_6163_6961)
             .expect("audio event controller");
         app.add_resource(events);
     }
@@ -392,9 +392,9 @@ fn build_audio_plugin(app: &mut App, output_mode: RuntimeOwnership) {
 }
 
 #[cfg(target_arch = "wasm32")]
-fn audio_stream_pump(state: Option<acacia_ecs::ResMut<'_, AudioState>>) {
-    if let Some(mut state) = state {
-        state.pump_streams();
+fn audio_stream_pump(audio: Option<acacia_ecs::ResMut<'_, Audio>>) {
+    if let Some(mut audio) = audio {
+        AudioState::of_mut(&mut audio).pump_streams();
     }
 }
 
@@ -409,8 +409,8 @@ fn register_process_audio_lifecycle(app: &mut App, control: AudioRuntimeControl,
     }
     app.add_resource(ProcessAudioRuntimeLifecycle { control, generation });
     app.add_shutdown_hook("audio-reclaims", |world| {
-        if let Some(state) = world.get_resource::<AudioState>() {
-            state.request_stop_all();
+        if let Some(audio) = world.get_resource::<Audio>() {
+            AudioState::of(&audio).request_stop_all();
         }
         if let Some(lifecycle) = world.get_resource::<ProcessAudioRuntimeLifecycle>() {
             process::retire_runtime(&lifecycle.control, lifecycle.generation);
@@ -420,8 +420,10 @@ fn register_process_audio_lifecycle(app: &mut App, control: AudioRuntimeControl,
 }
 
 pub fn refresh_audio_mixer_state(world: &mut acacia_ecs::World) {
-    let config = match world.get_resource::<AudioState>() {
-        Some(state) if state.runtime_config_is_frozen() => state.runtime_config().clone(),
+    let config = match world.get_resource::<Audio>() {
+        Some(audio) if AudioState::of(&audio).runtime_config_is_frozen() => {
+            AudioState::of(&audio).runtime_config().clone()
+        }
         _ => world
             .get_resource::<AudioMixerSettings>()
             .map(|config| config.clone())
@@ -432,9 +434,10 @@ pub fn refresh_audio_mixer_state(world: &mut acacia_ecs::World) {
 
 fn refresh_audio_mixer_state_with_config(world: &mut acacia_ecs::World, config: &AudioMixerSettings) {
     let mixer = {
-        let Some(state) = world.get_resource::<AudioState>() else {
+        let Some(audio) = world.get_resource::<Audio>() else {
             return;
         };
+        let state = AudioState::of(&audio);
         if let Some(processors) = world.get_resource::<acacia_audio_device::processor::AudioProcessors>() {
             state
                 .bind_processors(&processors)
@@ -466,10 +469,9 @@ fn register_audio_node_components(app: &mut App) {
 
 fn audio_runtime(app: &mut App, config: &AudioMixerSettings, output_mode: RuntimeOwnership) -> AudioRuntimeHandles {
     match output_mode {
-        RuntimeOwnership::ProcessLifetime => process_lifetime_audio_runtime(
-            config,
-            app.world.get_resource::<AudioState>().map(|state| state.memory()),
-        ),
+        RuntimeOwnership::ProcessLifetime => {
+            process_lifetime_audio_runtime(config, app.world.get_resource::<Audio>().map(|audio| audio.memory()))
+        }
         RuntimeOwnership::Application => {
             let mut config = config.clone();
             config.output_mode = acacia_audio_mixer::AudioOutputMode::Manual;
@@ -515,7 +517,8 @@ pub fn stop_active_audio_voices(world: &mut acacia_ecs::World) -> usize {
     let mut attempted = HashSet::new();
     let mut stopped = HashSet::new();
 
-    if let Some(state) = world.get_resource_mut::<AudioState>() {
+    if let Some(audio) = world.get_resource_mut::<Audio>() {
+        let state = AudioState::of_mut(audio);
         let mut voice_ids: Vec<AudioVoiceId> = state.tracked_audio_sources.values().flatten().copied().collect();
         voice_ids.extend(state.voice_pool.virtual_voices.iter().map(|voice| voice.id));
         for voice_id in voice_ids {

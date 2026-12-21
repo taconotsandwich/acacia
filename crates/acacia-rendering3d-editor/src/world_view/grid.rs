@@ -1,7 +1,6 @@
 //! The ground grid the 3D view draws under the world.
 
 use acacia_core::{Aabb3D, Color};
-use acacia_ecs::WorldTransform3D;
 use acacia_editor_theme::viewport::{
     AXIS_X, AXIS_Z, CANVAS_BG, GRID_3D_FADE_OUTER_FRACTION, GRID_AXIS_ALPHA, GRID_MINOR_ALPHA, rgba_u8,
 };
@@ -60,12 +59,15 @@ fn faded(color: Color, position: [f32; 3], inner: f32, half: f32) -> Color {
 
 pub(super) fn spawn_editor_grid(app: &mut acacia_app::App) -> acacia_core::Entity {
     let grid_mesh = Handle::<Mesh>::new(acacia_core::AssetId::new());
-    grid_mesh.set_loading();
-    grid_mesh.set_loaded(build_grid_mesh(
-        EDITOR_GRID_HALF_EXTENT,
-        EDITOR_GRID_LINE_COUNT,
-        EDITOR_GRID_LINE_THICKNESS,
-    ));
+    acacia_loader::engine::handle_set_loading(&grid_mesh);
+    acacia_loader::engine::handle_set_loaded(
+        &grid_mesh,
+        build_grid_mesh(
+            EDITOR_GRID_HALF_EXTENT,
+            EDITOR_GRID_LINE_COUNT,
+            EDITOR_GRID_LINE_THICKNESS,
+        ),
+    );
     let grid_material = MaterialId(acacia_core::AssetId::new());
     if let Some(store) = app.world.get_resource_mut::<MaterialStore>() {
         store.insert(grid_material, UnlitMaterial::default().with_base_color(Color::WHITE));
@@ -76,11 +78,7 @@ pub(super) fn spawn_editor_grid(app: &mut acacia_app::App) -> acacia_core::Entit
         .add_component(grid_entity, MeshRenderer::default().with_material(grid_material));
     app.world.add_component(
         grid_entity,
-        WorldTransform3D {
-            position: Vec3::ZERO,
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
+        acacia_ecs::engine::world_transform_3d(Vec3::ZERO, Quat::IDENTITY, Vec3::ONE),
     );
     grid_entity
 }

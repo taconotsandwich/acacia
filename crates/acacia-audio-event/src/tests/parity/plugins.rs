@@ -29,14 +29,11 @@ fn sine(h: &mut Harness, path: &str, hertz: f64, amplitude: f32) {
         .map(|frame| amplitude * (TAU * hertz * frame as f64 / RATE).sin() as f32)
         .collect();
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(AudioClip::buffered(
-        samples.into(),
-        48_000,
-        1,
-        frames as u64,
-        frames as f64 / RATE,
-    ));
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(
+        &handle,
+        AudioClip::buffered(samples.into(), 48_000, 1, frames as u64, frames as f64 / RATE),
+    );
     h.clips.insert(path.into(), handle);
 }
 

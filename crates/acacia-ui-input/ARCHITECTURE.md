@@ -8,10 +8,10 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Responsibilities
 
-- Reads `WindowFramesFeed` directly (with `InputResource` for gestures, action arbitration, click streaks and prompts) and routes each window's ordered pointer and key steps across its canvases, mounted canvases included.
+- Reads `WindowFramesFeed` directly (with `Input` / `engine::InputState` for gestures, action arbitration, click streaks and prompts) and routes each window's ordered pointer and key steps across its canvases, mounted canvases included.
 - Binds each pressed pointer to the element it pressed, and decides what a press, release, drag, wheel or pan means there.
 - Drives native controls, text fields (keys, selection, IME claims, clipboard), selects, trees, tables, tabs and split views. A select with `appearance: auto` and no `multiple` opens the OS picker through `WindowMenus` where menus are native, its authored picker elsewhere.
-- Publishes semantic actions, pushes UI focus, text-input and modal context claims onto `InputResource`, and resolves window cursors into `CursorState`.
+- Publishes semantic actions, pushes UI focus, text-input and modal context claims onto `Input`, and resolves window cursors into `CursorState`.
 - Holds what a cancelable event goes on to do while a listener may cancel it, and runs it once none did.
 - Carries out platform accessibility requests through the same reducers a pointer and keyboard use.
 - Opens the in-engine on-screen keyboard for controller text entry.
@@ -21,8 +21,8 @@ Package: `acacia-ui`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `src/system.rs` | `ensure_ui_actions_enabled`, `ui_input_system`, `publish_ui_context_claims` |
-| `src/frame_builder.rs`, `src/input_types.rs` | converts `WindowFramesFeed` into ordered pointer/key steps via `InputResource` (or a local fallback when absent) |
-| `src/prompt.rs` | `ui_input_prompt_sync_system`, `sync_instance_prompts`: resolves `<kbd acacia-input-action>` labels and glyphs from `InputResource` |
+| `src/frame_builder.rs`, `src/input_types.rs` | converts `WindowFramesFeed` into ordered pointer/key steps via `Input` (`engine::InputState`, or a local fallback when absent) |
+| `src/prompt.rs` | `ui_input_prompt_sync_system`, `sync_instance_prompts`: resolves `<kbd acacia-input-action>` labels and glyphs from `Input` (`engine::InputState`) |
 | `src/routing.rs`, `src/dispatch.rs`, `src/hit_test.rs` | one window's ordered steps across its canvases, at the positions and targets `acacia-ui-mount`'s `systems::window_hit` reads; click targets |
 | `src/capture.rs` | `UIPointerCapture`: the element entity each pressed pointer belongs to, and whether its press asked for a context menu and stayed within the drag slop |
 | `src/reduce.rs`, `src/publish.rs` | the shared state changes and published actions; button/`command`/`commandfor` activation resolves through the nearest activatable ancestor (a custom command's id hashes it with its `--`) while `click` targets the clicked child and bubbles, a label's then fires at its control; keys activate with a synthetic `click` (a link on Enter, a button on Enter down or Space up); a submit button reports `submit` at its form, a reset button reports `reset` at it and then resets it, and Enter in a single-line field submits implicitly |
@@ -49,8 +49,8 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Invariants and decisions
 
-1. Input arrives directly from `WindowFramesFeed` and `InputResource` (with a local fallback tracker when `InputResource` is absent). The crate links `acacia-input` with `default-features = false` so `acacia-runtime` controls `gamepad` and `action-maps`.
-2. The UI claims cursor ownership through `InputResource::resolve_window_cursors` into `CursorState`; `cursor: auto` over anything but a splitter leaves the cursor to lower-priority contexts.
+1. Input arrives directly from `WindowFramesFeed` and `Input` (`engine::InputState`, with a local fallback tracker when `Input` is absent). The crate links `acacia-input` with `default-features = false` so `acacia-runtime` controls `gamepad` and `action-maps`.
+2. The UI claims cursor ownership through `InputState::resolve_window_cursors` into `CursorState`; `cursor: auto` over anything but a splitter leaves the cursor to lower-priority contexts.
 3. Capture is per pointer, not per canvas: a pressed pointer reports to the
    element it pressed until it lifts or ends in `pointercancel`. A press
    stops at the first canvas where it reaches something, a scrollbar or a

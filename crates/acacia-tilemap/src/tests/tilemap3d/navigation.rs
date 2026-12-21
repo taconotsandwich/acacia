@@ -47,8 +47,8 @@ fn tile(id: u32, collision: TileCollision3D, navigation: TileNavigationSource3D)
 /// A tilemap of `tiles` at `position` with each `(cell, tile id)` painted.
 fn spawn_tilemap(world: &mut World, position: Vec3, tiles: Vec<TileDef3D>, cells: &[(IVec3, u32)]) -> Entity {
     let tileset = Handle::new(AssetId::new());
-    tileset.set_loading();
-    tileset.set_loaded(Tileset3D::new(tiles).unwrap());
+    acacia_loader::engine::handle_set_loading(&tileset);
+    acacia_loader::engine::handle_set_loaded(&tileset, Tileset3D::new(tiles).unwrap());
     let mut tilemap = Tilemap3D::new();
     tilemap.set_tileset(tileset);
     for &(cell, id) in cells {
@@ -60,11 +60,11 @@ fn spawn_tilemap(world: &mut World, position: Vec3, tiles: Vec<TileDef3D>, cells
     world.add_component(entity, tilemap);
     world.add_component(
         entity,
-        WorldTransform3D {
-            position,
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(position)
+            .with_local_rotation(Quat::IDENTITY)
+            .with_local_scale(Vec3::ONE)
+            .to_world(),
     );
     entity
 }

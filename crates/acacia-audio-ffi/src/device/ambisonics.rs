@@ -2,12 +2,10 @@ use crate::ffi_types::{FfiAudioAmbisonicOptions, FfiAudioSpeakerLayout};
 use acacia_ffi_abi::{self as abi, ArgError, In, Out};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::report;
-use acacia_scripting_core::ffi::access::read_resource;
 
 use super::status_from_audio_error;
 use crate::{conversions::channels, value::invalid};
 use acacia_audio_core::{AmbisonicFormat, AudioChannelMixMatrix, AudioError, AudioVoiceId};
-use acacia_audio_device::AudioState;
 use acacia_audio_spatial::{AmbisonicOptions, AmbisonicSpace};
 
 /// Copies the matrix gains into the caller's buffer, or writes nothing.
@@ -163,7 +161,7 @@ pub extern "C" fn acacia_audio_voice_get_ambisonic_options(
         if present.is_null() {
             return report("present", ArgError::Null { len: None });
         }
-        let result = read_resource::<AudioState, _>(|audio| audio.voice_ambisonic_options(AudioVoiceId(voice)))
+        let result = crate::read_audio(|audio| audio.voice_ambisonic_options(AudioVoiceId(voice)))
             .and_then(|result| result.map_err(status_from_audio_error));
         match result {
             Ok(value) => {

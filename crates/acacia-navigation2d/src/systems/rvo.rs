@@ -37,7 +37,7 @@ pub fn integrate_rvo_agents_2d(mut agents: RvoAgentQuery2D<'_>, rvo: &RvoSimulat
     for (entity, agent, transform) in agents.iter_mut() {
         let pending_move = agent.state.take_pending_move();
         if pending_move != Vec2::ZERO {
-            transform.position += pending_move;
+            transform.set_local_position(transform.local_position() + pending_move);
         }
 
         if agent.state.has_reached {
@@ -51,12 +51,12 @@ pub fn integrate_rvo_agents_2d(mut agents: RvoAgentQuery2D<'_>, rvo: &RvoSimulat
             agent.state.velocity = velocity;
         }
 
-        transform.position += agent.state.velocity * dt;
+        transform.set_local_position(transform.local_position() + agent.state.velocity * dt);
 
         if agent.state.velocity.length_squared() > 1e-6 {
             let target = agent.state.velocity.y.atan2(agent.state.velocity.x);
             let max_step = agent.angular_speed * dt;
-            transform.rotation = step_angle_toward(transform.rotation, target, max_step);
+            transform.set_local_rotation(step_angle_toward(transform.local_rotation(), target, max_step));
         }
     }
 }

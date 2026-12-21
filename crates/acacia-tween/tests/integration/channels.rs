@@ -25,28 +25,32 @@ fn two_dimensional_channels_keep_the_other_axis_and_support_uniform_scale() {
     world.register_component::<Transform2D>("Transform2D");
     let entity = world.spawn();
     world.add_component(entity, Transform2D::identity());
-    TweenClip::to(
-        TweenTarget::axis(TweenTarget::local_position_2d(entity).unwrap(), TweenAxis::Y).unwrap(),
-        6.0,
-        1.0,
-        TweenSettings::default(),
+    acacia_tween::engine::clip_play(
+        &TweenClip::to(
+            TweenTarget::axis(TweenTarget::local_position_2d(entity).unwrap(), TweenAxis::Y).unwrap(),
+            6.0,
+            1.0,
+            TweenSettings::default(),
+        )
+        .unwrap(),
+        &mut world,
     )
-    .unwrap()
-    .play(&mut world)
     .unwrap();
-    TweenClip::to(
-        TweenTarget::uniform_scale_2d(entity).unwrap(),
-        3.0,
-        1.0,
-        TweenSettings::default(),
+    acacia_tween::engine::clip_play(
+        &TweenClip::to(
+            TweenTarget::uniform_scale_2d(entity).unwrap(),
+            3.0,
+            1.0,
+            TweenSettings::default(),
+        )
+        .unwrap(),
+        &mut world,
     )
-    .unwrap()
-    .play(&mut world)
     .unwrap();
     tick(&mut world, 0.5);
     let transform = world.get_component::<Transform2D>(entity).unwrap();
-    assert_eq!(transform.position, Vec2::new(0.0, 3.0));
-    assert_eq!(transform.scale, Vec2::splat(2.0));
+    assert_eq!(transform.local_position(), Vec2::new(0.0, 3.0));
+    assert_eq!(transform.local_scale(), Vec2::splat(2.0));
 }
 
 #[test]
@@ -55,50 +59,56 @@ fn disjoint_axes_coexist_but_whole_scale_replaces_every_overlapping_axis() {
     let entity = world.spawn();
     world.add_component(entity, Transform3D::identity());
     let source = TweenTarget::local_scale_3d(entity).unwrap();
-    let x = TweenClip::to(
-        TweenTarget::axis(source.clone(), TweenAxis::X).unwrap(),
-        3.0,
-        1.0,
-        TweenSettings::default(),
+    let x = acacia_tween::engine::clip_play(
+        &TweenClip::to(
+            TweenTarget::axis(source.clone(), TweenAxis::X).unwrap(),
+            3.0,
+            1.0,
+            TweenSettings::default(),
+        )
+        .unwrap(),
+        &mut world,
     )
-    .unwrap()
-    .play(&mut world)
     .unwrap();
-    let y = TweenClip::to(
-        TweenTarget::axis(source, TweenAxis::Y).unwrap(),
-        5.0,
-        1.0,
-        TweenSettings::default(),
+    let y = acacia_tween::engine::clip_play(
+        &TweenClip::to(
+            TweenTarget::axis(source, TweenAxis::Y).unwrap(),
+            5.0,
+            1.0,
+            TweenSettings::default(),
+        )
+        .unwrap(),
+        &mut world,
     )
-    .unwrap()
-    .play(&mut world)
     .unwrap();
     tick(&mut world, 0.5);
     assert_eq!(
-        world.get_component::<Transform3D>(entity).unwrap().scale,
+        world.get_component::<Transform3D>(entity).unwrap().local_scale(),
         Vec3::new(2.0, 3.0, 1.0)
     );
-    assert!(x.is_active(&world) && y.is_active(&world));
-    let uniform = TweenClip::to(
-        TweenTarget::uniform_scale_3d(entity).unwrap(),
-        4.0,
-        1.0,
-        TweenSettings::default(),
+    assert!(acacia_tween::engine::handle_is_active(&x, &world) && acacia_tween::engine::handle_is_active(&y, &world));
+    let uniform = acacia_tween::engine::clip_play(
+        &TweenClip::to(
+            TweenTarget::uniform_scale_3d(entity).unwrap(),
+            4.0,
+            1.0,
+            TweenSettings::default(),
+        )
+        .unwrap(),
+        &mut world,
     )
-    .unwrap()
-    .play(&mut world)
     .unwrap();
     tick(&mut world, 0.);
     assert_eq!(reported_outcome(&mut world, &x), TweenOutcome::Replaced);
     assert_eq!(reported_outcome(&mut world, &y), TweenOutcome::Replaced);
     tick(&mut world, 0.5);
     assert_eq!(
-        world.get_component::<Transform3D>(entity).unwrap().scale,
+        world.get_component::<Transform3D>(entity).unwrap().local_scale(),
         Vec3::splat(3.0)
     );
-    uniform.complete(&mut world).unwrap();
+    acacia_tween::engine::handle_complete(&uniform, &mut world).unwrap();
     assert_eq!(
-        world.get_component::<Transform3D>(entity).unwrap().scale,
+        world.get_component::<Transform3D>(entity).unwrap().local_scale(),
         Vec3::splat(4.0)
     );
 }
@@ -113,13 +123,15 @@ fn named_vector_axes_resolve_before_playback_and_reject_invalid_dimensions() {
     bindings
         .bind_target("position", TweenTarget::local_position_3d(entity).unwrap())
         .unwrap();
-    TweenClip::to(target, 8.0, 1.0, TweenSettings::default())
-        .unwrap()
-        .play_with(&mut world, &bindings)
-        .unwrap();
+    acacia_tween::engine::clip_play_with(
+        &TweenClip::to(target, 8.0, 1.0, TweenSettings::default()).unwrap(),
+        &mut world,
+        &bindings,
+    )
+    .unwrap();
     tick(&mut world, 0.5);
     assert_eq!(
-        world.get_component::<Transform3D>(entity).unwrap().position,
+        world.get_component::<Transform3D>(entity).unwrap().local_position(),
         Vec3::new(0.0, 0.0, 4.0)
     );
     assert!(TweenTarget::axis(TweenTarget::<glam::Vec2>::named("two").unwrap(), TweenAxis::Z).is_err());
@@ -131,42 +143,48 @@ fn world_axes_preserve_each_other_and_conflict_with_affected_local_fields() {
     let parent = world.spawn();
     let child = world.spawn();
     let mut pose = Transform3D::identity();
-    pose.rotation = Quat::from_rotation_z(core::f32::consts::FRAC_PI_2);
+    pose.set_local_rotation(Quat::from_rotation_z(core::f32::consts::FRAC_PI_2));
     world.add_component(parent, pose);
     world.add_component(child, Transform3D::identity());
     world.add_component(child, Parent(parent));
     let source = TweenTarget::world_position_3d(child).unwrap();
-    let x = TweenClip::to(
-        TweenTarget::axis(source.clone(), TweenAxis::X).unwrap(),
-        10.0,
-        1.0,
-        TweenSettings::default(),
+    let x = acacia_tween::engine::clip_play(
+        &TweenClip::to(
+            TweenTarget::axis(source.clone(), TweenAxis::X).unwrap(),
+            10.0,
+            1.0,
+            TweenSettings::default(),
+        )
+        .unwrap(),
+        &mut world,
     )
-    .unwrap()
-    .play(&mut world)
     .unwrap();
-    let y = TweenClip::to(
-        TweenTarget::axis(source, TweenAxis::Y).unwrap(),
-        20.0,
-        1.0,
-        TweenSettings::default(),
+    let y = acacia_tween::engine::clip_play(
+        &TweenClip::to(
+            TweenTarget::axis(source, TweenAxis::Y).unwrap(),
+            20.0,
+            1.0,
+            TweenSettings::default(),
+        )
+        .unwrap(),
+        &mut world,
     )
-    .unwrap()
-    .play(&mut world)
     .unwrap();
     tick(&mut world, 0.5);
-    let local = world.get_component::<Transform3D>(child).unwrap().position;
+    let local = world.get_component::<Transform3D>(child).unwrap().local_position();
     assert!((local - Vec3::new(10.0, -5.0, 0.0)).length() < 1e-4, "{local:?}");
-    assert!(x.is_active(&world) && y.is_active(&world));
-    TweenClip::to(
-        TweenTarget::axis(TweenTarget::local_position_3d(child).unwrap(), TweenAxis::Y).unwrap(),
-        1.0,
-        1.0,
-        TweenSettings::default(),
+    assert!(acacia_tween::engine::handle_is_active(&x, &world) && acacia_tween::engine::handle_is_active(&y, &world));
+    acacia_tween::engine::clip_play(
+        &TweenClip::to(
+            TweenTarget::axis(TweenTarget::local_position_3d(child).unwrap(), TweenAxis::Y).unwrap(),
+            1.0,
+            1.0,
+            TweenSettings::default(),
+        )
+        .unwrap(),
+        &mut world,
     )
-    .unwrap()
-    .play(&mut world)
     .unwrap();
     tick(&mut world, 0.);
-    assert!(!x.is_active(&world) && !y.is_active(&world));
+    assert!(!acacia_tween::engine::handle_is_active(&x, &world) && !acacia_tween::engine::handle_is_active(&y, &world));
 }

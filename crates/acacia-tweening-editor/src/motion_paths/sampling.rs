@@ -76,10 +76,10 @@ pub fn world_position(world: &World, probe: PositionProbe) -> Option<Vec3> {
     match probe.dimension {
         Dimension::D3 => world
             .get_component::<WorldTransform3D>(probe.entity)
-            .map(|global| global.position),
+            .map(|global| global.position()),
         Dimension::D2 => world
             .get_component::<WorldTransform2D>(probe.entity)
-            .map(|global| global.position.extend(0.0)),
+            .map(|global| global.position().extend(0.0)),
     }
 }
 
@@ -110,14 +110,14 @@ impl Frame {
         };
         match probe.dimension {
             Dimension::D3 => world.get_component::<WorldTransform3D>(parent).map(|global| Self {
-                translation: global.position,
-                rotation: global.rotation,
-                scale: global.scale,
+                translation: global.position(),
+                rotation: global.rotation(),
+                scale: global.scale(),
             }),
             Dimension::D2 => world.get_component::<WorldTransform2D>(parent).map(|global| Self {
-                translation: global.position.extend(0.0),
-                rotation: Quat::from_rotation_z(global.rotation),
-                scale: global.scale.extend(1.0),
+                translation: global.position().extend(0.0),
+                rotation: Quat::from_rotation_z(global.rotation()),
+                scale: global.scale().extend(1.0),
             }),
         }
         .unwrap_or(Self::IDENTITY)

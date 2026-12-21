@@ -66,8 +66,8 @@ fn spawn_editor_terrain_at(
     world_origin_xz: glam::Vec2,
 ) -> (Entity, Handle<TerrainTileData>) {
     let data_handle = Handle::<TerrainData>::new(AssetId::new());
-    data_handle.set_loading();
-    data_handle.set_loaded(editor_terrain_data());
+    acacia_loader::engine::handle_set_loading(&data_handle);
+    acacia_loader::engine::handle_set_loaded(&data_handle, editor_terrain_data());
     let terrain_entity = world.spawn();
     world.add_component(
         terrain_entity,
@@ -90,8 +90,8 @@ fn spawn_editor_terrain_at(
     );
     let child = world.spawn();
     let tile_handle = Handle::<TerrainTileData>::new(AssetId::new());
-    tile_handle.set_loading();
-    tile_handle.set_loaded(editor_flat_tile());
+    acacia_loader::engine::handle_set_loading(&tile_handle);
+    acacia_loader::engine::handle_set_loaded(&tile_handle, editor_flat_tile());
     let tile_handle_for_test = tile_handle.clone();
     world.add_component(
         child,
@@ -227,7 +227,7 @@ fn paint_modifies_splatmap() {
             glam::Vec2::ONE,
         ));
     }
-    terrain.terrain_data().reload_with(data);
+    acacia_loader::engine::handle_reload_with(&terrain.terrain_data(), data);
     with_scoped_world(&mut world, || {
         let entity = FfiEntity::from(terrain_entity);
         // Paint layer 1 (R channel idx 1) at full strength.

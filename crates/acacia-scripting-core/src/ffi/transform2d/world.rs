@@ -12,11 +12,11 @@ fn global_transform_2d(entity: FfiEntity) -> Result<WorldTransform2D, StatusCode
 }
 
 fn global_position_2d(entity: FfiEntity) -> Result<FfiVec2, StatusCode> {
-    global_transform_2d(entity).map(|gt| ffi_vec2(gt.position))
+    global_transform_2d(entity).map(|gt| ffi_vec2(gt.position()))
 }
 
 fn global_rotation_2d(entity: FfiEntity) -> Result<f32, StatusCode> {
-    global_transform_2d(entity).map(|gt| gt.rotation)
+    global_transform_2d(entity).map(|gt| gt.rotation())
 }
 
 /// Read the entity's computed world-space 2D transform.

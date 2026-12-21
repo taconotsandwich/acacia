@@ -12,11 +12,13 @@ use acacia_editor_runtime::RuntimePlayBackend;
 
 use super::{enter, output_turn, write_manifest};
 
-use acacia_audio::{AudioClip, AudioMixer, AudioOutputMode, AudioPlayOptions, AudioState, EnvelopeOptions};
+use acacia_audio::engine::AudioState;
+use acacia_audio::{Audio, AudioClip, AudioMixer, AudioOutputMode, AudioPlayOptions, EnvelopeOptions};
 use acacia_input::control_path::InputDeviceId;
+use acacia_input::engine::InputState;
 use acacia_input::provider::{InputDeviceDescription, RawInputEvent};
 use acacia_input::raw::TextInputEvent;
-use acacia_input::{ControlPathInterner, InputProvider, InputResource};
+use acacia_input::{ControlPathInterner, Input, InputProvider};
 
 const PAD: u32 = 7;
 /// A mono voice at center pan reaches each side of a stereo mix at this gain.
@@ -86,14 +88,12 @@ impl InputProvider for FakePad {
 fn render_by_hand(backend: &mut RuntimePlayBackend) {
     let audio = |backend: &mut RuntimePlayBackend| {
         let world = backend.session_world().unwrap();
-        let state = world.resource::<AudioState>();
+        let audio = world.resource::<Audio>();
+        let state = AudioState::of(&audio);
         (state.output_mode(), state.output_mode_pending())
     };
     if audio(backend).0 != Some(AudioOutputMode::Manual) {
-        backend
-            .session_world_mut()
-            .unwrap()
-            .resource_mut::<AudioState>()
+        AudioState::of_mut(backend.session_world_mut().unwrap().resource_mut::<Audio>())
             .set_output_mode(AudioOutputMode::Manual)
             .unwrap();
     }
@@ -120,17 +120,16 @@ fn play_moves_a_pad_with_a_bus_envelope_and_stopping_the_bus_stops_it() {
     let pad = FakePad::new();
     {
         let world = backend.session_world_mut().unwrap();
-        world
-            .resource_mut::<InputResource>()
-            .add_provider(Box::new(pad.clone()));
+        InputState::of_mut(world.resource_mut::<Input>()).add_provider(Box::new(pad.clone()));
         let instant = EnvelopeOptions {
             attack_ms: 0.0,
             release_ms: 0.0,
             ..Default::default()
         };
         let resources = world.resources();
-        let mut state = resources.borrow_mut::<AudioState>().unwrap();
+        let mut audio = resources.borrow_mut::<Audio>().unwrap();
         let mut mixer = resources.borrow_mut::<AudioMixer>().unwrap();
+        let state = AudioState::of_mut(&mut audio);
         state
             .start_haptic_bus(&mut mixer, "Music", PAD, 1.0, 0.5, &instant)
             .unwrap();
@@ -152,7 +151,7 @@ fn play_moves_a_pad_with_a_bus_envelope_and_stopping_the_bus_stops_it() {
     assert_eq!(pad.take(), [], "nothing rendered yet");
 
     let world = backend.session_world().unwrap();
-    world.resource::<AudioState>().render(4_096).unwrap();
+    AudioState::of(&world.resource::<Audio>()).render(4_096).unwrap();
     backend.step(1).unwrap();
     let known = 0.5 * CENTER;
     let calls = pad.take();
@@ -165,9 +164,13 @@ fn play_moves_a_pad_with_a_bus_envelope_and_stopping_the_bus_stops_it() {
 
     {
         let resources = backend.session_world().unwrap().resources();
-        let mut state = resources.borrow_mut::<AudioState>().unwrap();
+        let mut audio = resources.borrow_mut::<Audio>().unwrap();
         let mut mixer = resources.borrow_mut::<AudioMixer>().unwrap();
-        assert!(state.stop_haptic_bus(&mut mixer, "Music").unwrap());
+        assert!(
+            AudioState::of_mut(&mut audio)
+                .stop_haptic_bus(&mut mixer, "Music")
+                .unwrap()
+        );
     }
     backend.step(1).unwrap();
     assert_eq!(pad.take(), [Call::Stop(PAD)]);

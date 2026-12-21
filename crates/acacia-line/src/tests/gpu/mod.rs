@@ -8,10 +8,7 @@ fn spawn_camera(world: &mut World, priority: i32, position: Vec3) -> Entity {
     world.add_component(entity, Camera3D::default().with_priority(priority));
     world.add_component(
         entity,
-        WorldTransform3D {
-            position,
-            ..Default::default()
-        },
+        acacia_ecs::engine::world_transform_3d(position, glam::Quat::IDENTITY, glam::Vec3::ONE),
     );
     entity
 }
@@ -19,10 +16,8 @@ fn spawn_camera(world: &mut World, priority: i32, position: Vec3) -> Entity {
 #[test]
 fn view_uniform_uses_camera_view_projection_and_position() {
     let camera = Camera3D::default();
-    let transform = WorldTransform3D {
-        position: Vec3::new(0.0, 0.0, 5.0),
-        ..Default::default()
-    };
+    let transform =
+        acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 0.0, 5.0), glam::Quat::IDENTITY, glam::Vec3::ONE);
 
     let uniform = LineViewUniform::from_camera(&camera, &transform);
     let expected = (camera.projection_matrix() * camera.view_matrix(&transform)).to_cols_array_2d();

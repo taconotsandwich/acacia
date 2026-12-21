@@ -58,10 +58,7 @@ fn obstacle(app: &mut App, position: Vec2, half_extents: Vec2, carve: bool) -> E
     );
     app.world.add_component(
         entity,
-        WorldTransform2D {
-            position,
-            ..Default::default()
-        },
+        acacia_ecs::engine::world_transform_2d(position, 0.0, glam::Vec2::ONE),
     );
     entity
 }
@@ -85,10 +82,7 @@ fn auto_bake_runs_before_agents_and_stable_scenes_keep_their_generation() {
     app.world.add_component(agent, component);
     app.world.add_component(
         agent,
-        WorldTransform2D {
-            position: Vec2::ONE,
-            ..Default::default()
-        },
+        acacia_ecs::engine::world_transform_2d(Vec2::ONE, 0.0, glam::Vec2::ONE),
     );
     tick(&mut app);
     assert_eq!(generation(&app), 1);
@@ -129,10 +123,8 @@ fn auto_bake_tracks_sources_transforms_settings_and_removed_agent_types() {
     tick(&mut app);
     assert!(contains(&app, Vec2::splat(0.5), 0));
     assert!(!contains(&app, Vec2::splat(0.5), 3));
-    app.world
-        .get_component_mut::<WorldTransform2D>(source)
-        .unwrap()
-        .position = Vec2::splat(20.0);
+    let global = app.world.get_component_mut::<WorldTransform2D>(source).unwrap();
+    *global = acacia_ecs::engine::world_transform_2d(Vec2::splat(20.0), global.rotation(), global.scale());
     tick(&mut app);
     assert_eq!(generation(&app), 2);
     assert!(!contains(&app, Vec2::splat(5.0), 0));
@@ -235,7 +227,7 @@ fn static_obstacles_rebake_and_carving_uses_the_baked_radius_and_vertex_cap() {
     app.world
         .get_component_mut::<WorldTransform2D>(entity)
         .unwrap()
-        .position
+        .position()
         .x = 8.0;
     tick(&mut app);
     assert!(contains(&app, Vec2::splat(5.0), 0));
@@ -272,7 +264,7 @@ fn carving_accumulates_small_moves_and_restores_fully_blocked_meshes() {
         app.world
             .get_component_mut::<WorldTransform2D>(entity)
             .unwrap()
-            .position
+            .position()
             .x = x;
         tick(&mut app);
         assert_eq!(generation(&app), initial);
@@ -280,7 +272,7 @@ fn carving_accumulates_small_moves_and_restores_fully_blocked_meshes() {
     app.world
         .get_component_mut::<WorldTransform2D>(entity)
         .unwrap()
-        .position
+        .position()
         .x = 5.12;
     tick(&mut app);
     assert_eq!(generation(&app), initial + 1);
@@ -314,14 +306,13 @@ fn carving_tracks_rotation_scale_shape_and_toggle_and_preserves_area_costs() {
     tick(&mut app);
     assert!(!contains(&app, Vec2::new(6.5, 5.0), 0));
     assert!(contains(&app, Vec2::new(5.0, 6.5), 0));
-    app.world
-        .get_component_mut::<WorldTransform2D>(entity)
-        .unwrap()
-        .rotation = std::f32::consts::FRAC_PI_2;
+    let global = app.world.get_component_mut::<WorldTransform2D>(entity).unwrap();
+    *global = acacia_ecs::engine::world_transform_2d(global.position(), std::f32::consts::FRAC_PI_2, global.scale());
     tick(&mut app);
     assert!(contains(&app, Vec2::new(6.5, 5.0), 0));
     assert!(!contains(&app, Vec2::new(5.0, 6.5), 0));
-    app.world.get_component_mut::<WorldTransform2D>(entity).unwrap().scale = Vec2::splat(0.5);
+    let global = app.world.get_component_mut::<WorldTransform2D>(entity).unwrap();
+    *global = acacia_ecs::engine::world_transform_2d(global.position(), global.rotation(), Vec2::splat(0.5));
     tick(&mut app);
     assert!(contains(&app, Vec2::new(5.0, 6.5), 0));
     app.world

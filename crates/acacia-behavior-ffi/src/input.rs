@@ -3,7 +3,7 @@ use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 
 pub(super) fn parse_graph(bytes: &[u8]) -> Result<BehaviorGraph, StatusCode> {
-    BehaviorGraph::from_runtime_bytes(bytes).map_err(map_graph_error)
+    acacia_behavior::engine::behavior_graph_from_runtime_bytes(bytes).map_err(map_graph_error)
 }
 
 fn map_graph_error(error: GraphError) -> StatusCode {

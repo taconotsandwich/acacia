@@ -79,7 +79,7 @@ fn change_tags(world: &mut World, entity: acacia_core::Entity, changes: Tags, op
         }
         _ => unreachable!(),
     }
-    Tags::register(world);
+    acacia_ecs::engine::register_tags(world);
     if world.get_component::<Tags>(entity).as_deref() != Some(&tags) {
         world.add_component(entity, tags);
     }

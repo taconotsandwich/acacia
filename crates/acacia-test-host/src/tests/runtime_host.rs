@@ -80,15 +80,16 @@ fn headless_capture_reports_capability_without_stepping() {
 #[cfg(feature = "input")]
 #[test]
 fn commands_reach_normal_gameplay_polling_with_edges_and_held_state() {
-    use acacia_input::{ControlId, InputResource};
+    use acacia_input::{ControlId, Input, engine::InputState};
     let mut app = App::new();
     app.add_plugins(acacia_app::DefaultPlugins);
     app.add_plugin(acacia_input::InputPlugin);
     // Typed text reaches gameplay while a text session holds text input.
-    app.world.resource_mut::<InputResource>().set_text_input_claimed(true);
+    InputState::of_mut(app.world.resource_mut::<Input>()).set_text_input_claimed(true);
     let samples = Arc::new(Mutex::new(Vec::new()));
     let captured = samples.clone();
-    app.add_system(Phase::Update, move |input: acacia_ecs::Res<InputResource>| {
+    app.add_system(Phase::Update, move |input: acacia_ecs::Res<Input>| {
+        let input = InputState::of(&input);
         let id = ControlId(input.interner.lookup("Keyboard/Space").unwrap());
         captured.lock().unwrap().push((
             input.raw_state.keyboard.is_down(id),

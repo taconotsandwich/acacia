@@ -1,13 +1,13 @@
 //! The systems that keep the device's mixer control current.
 
 use crate::AudioMixer;
-use crate::state::AudioState;
+use crate::state::{Audio, AudioState};
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal;
 
 #[cfg(feature = "convolution")]
 pub fn audio_impulse_response_update(
     mut mixer: acacia_ecs::ResMut<'_, AudioMixer>,
-    mut state: acacia_ecs::ResMut<'_, AudioState>,
+    mut audio: acacia_ecs::ResMut<'_, Audio>,
     assets: acacia_ecs::Res<'_, acacia_loader::AssetServer>,
 ) {
     let resolve = |path: &str| {
@@ -19,18 +19,18 @@ pub fn audio_impulse_response_update(
             .map_err(|error| acacia_audio_core::AudioError::Decode(error.to_string()))
     };
     mixer.update_impulse_responses(resolve);
-    state.update_impulse_responses(resolve);
+    AudioState::of_mut(&mut audio).update_impulse_responses(resolve);
 }
 
 pub fn audio_pcm_update(
     mixer: Option<acacia_ecs::ResMut<'_, AudioMixer>>,
-    state: Option<acacia_ecs::ResMut<'_, AudioState>>,
+    audio: Option<acacia_ecs::ResMut<'_, Audio>>,
 ) {
     if let Some(mut mixer) = mixer {
         AudioMixerInternal::reap_pcm(&mut *mixer);
     }
-    if let Some(mut state) = state {
-        state.reap_pcm();
+    if let Some(mut audio) = audio {
+        AudioState::of_mut(&mut audio).reap_pcm();
     }
 }
 

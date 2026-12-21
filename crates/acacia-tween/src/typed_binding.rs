@@ -47,7 +47,7 @@ pub struct TweenBinding<T: TweenType> {
 }
 
 impl<T: TweenType> TweenBinding<T> {
-    pub fn resolve(world: &World, component: ComponentTypeId, field_path: &str) -> Result<Self, TweenError> {
+    pub(crate) fn resolve(world: &World, component: ComponentTypeId, field_path: &str) -> Result<Self, TweenError> {
         let field = resolve(world, component, field_path, T::SHAPE)?;
         Ok(Self {
             component,
@@ -57,7 +57,7 @@ impl<T: TweenType> TweenBinding<T> {
         })
     }
 
-    pub fn component_type(&self) -> ComponentTypeId {
+    pub(crate) fn component_type(&self) -> ComponentTypeId {
         self.component
     }
     pub fn field_path(&self) -> &str {
@@ -69,7 +69,7 @@ impl<T: TweenType> TweenBinding<T> {
 
     /// Register metadata for a byte-accessible component. Offsets are checked
     /// against the registered layout; registration never exposes a pointer.
-    pub fn register(
+    pub(crate) fn register(
         world: &mut World,
         component: ComponentTypeId,
         field_path: &str,
@@ -81,8 +81,7 @@ impl<T: TweenType> TweenBinding<T> {
 
     /// Register safe typed accessors for a native Rust component. The offset
     /// identifies overlapping ownership; reads and writes use the accessors.
-    #[doc(hidden)]
-    pub fn register_native<C: Send + Sync + 'static>(
+    pub(crate) fn register_native<C: Send + Sync + 'static>(
         world: &mut World,
         field_path: &str,
         byte_offset: u32,

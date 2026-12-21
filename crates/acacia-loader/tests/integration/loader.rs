@@ -42,7 +42,7 @@ fn wait_for_handle_loaded<T: acacia_core::Asset>(handle: &acacia_loader::Handle<
         if state == AssetState::Failed {
             panic!(
                 "handle entered Failed state: {:?}",
-                handle.error().map(|e| e.to_string())
+                acacia_loader::engine::handle_error(handle).map(|e| e.to_string())
             );
         }
         if start.elapsed() > core::time::Duration::from_secs(10) {
@@ -148,11 +148,11 @@ fn full_round_trip_pack_catalog_load() {
 
     // 13. Verify the binary asset
     let loaded_binary = binary_handle.get().expect("binary asset should be loaded");
-    assert_eq!(loaded_binary.bytes, binary_bytes);
+    assert_eq!(loaded_binary.bytes(), binary_bytes);
 
     // 14. Verify the text asset
     let loaded_text = text_handle.get().expect("text asset should be loaded");
-    assert_eq!(loaded_text.text.as_bytes(), text_bytes);
+    assert_eq!(loaded_text.text().as_bytes(), text_bytes);
 
     // Verify events were emitted
     let events = server.drain_events();
@@ -225,11 +225,11 @@ fn development_catalog_provider_flow() {
 
     // Verify binary asset
     let loaded_binary = binary_handle.get().expect("binary asset should be loaded");
-    assert_eq!(loaded_binary.bytes, BINARY_BYTES);
+    assert_eq!(loaded_binary.bytes(), BINARY_BYTES);
 
     // Verify text asset
     let loaded_text = text_handle.get().expect("text asset should be loaded");
-    assert_eq!(loaded_text.text.as_bytes(), TEXT_BYTES);
+    assert_eq!(loaded_text.text().as_bytes(), TEXT_BYTES);
 
     // Cleanup
     let _ = std::fs::remove_dir_all(&cache_dir);
@@ -438,7 +438,7 @@ fn app_integration_with_all_plugins() {
     // 5. Verify the handle is Loaded immediately (sync path)
     assert_eq!(handle.state(), AssetState::Loaded);
     let loaded_binary = handle.get().expect("binary asset should be loaded");
-    assert_eq!(loaded_binary.bytes, BINARY_BYTES);
+    assert_eq!(loaded_binary.bytes(), BINARY_BYTES);
 
     // 6. Run app.update() twice to process events through the command pipeline
     app.update();
@@ -472,7 +472,7 @@ fn app_integration_with_all_plugins() {
         server.load_from_bytes::<Text>(text_id, TEXT_BYTES)
     };
     assert_eq!(text_handle.state(), AssetState::Loaded);
-    assert_eq!(text_handle.get().unwrap().text.as_bytes(), TEXT_BYTES);
+    assert_eq!(text_handle.get().unwrap().text().as_bytes(), TEXT_BYTES);
 
     // Two more updates to flush the text event
     app.update();

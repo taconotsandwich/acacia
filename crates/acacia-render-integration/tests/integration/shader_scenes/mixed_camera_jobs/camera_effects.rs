@@ -39,11 +39,11 @@ fn look_at_z0_from_z2(app: &mut App, camera3d: Entity, aspect: f32) {
 }
 
 fn at_z2() -> WorldTransform3D {
-    WorldTransform3D {
-        position: Vec3::new(0.0, 0.0, 2.0),
-        rotation: Quat::from_rotation_y(PI),
-        scale: Vec3::ONE,
-    }
+    acacia_ecs::Transform3D::identity()
+        .with_local_position(Vec3::new(0.0, 0.0, 2.0))
+        .with_local_rotation(Quat::from_rotation_y(PI))
+        .with_local_scale(Vec3::ONE)
+        .to_world()
 }
 
 /// Spawn an unlit box of `material`, centred at `position`, `size` across.
@@ -58,11 +58,11 @@ fn spawn_box(app: &mut App, material: UnlitMaterial, position: Vec3, size: Vec3)
         .add_component(entity, MeshRenderer::default().with_material(id));
     app.world.add_component(
         entity,
-        WorldTransform3D {
-            position,
-            rotation: Quat::IDENTITY,
-            scale: size,
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(position)
+            .with_local_rotation(Quat::IDENTITY)
+            .with_local_scale(size)
+            .to_world(),
     );
 }
 
@@ -332,7 +332,7 @@ fn zones_enable_and_cap_depth_of_field_for_each_camera_layer() {
         spawn_blue_plane(&mut app);
         add_depth_of_field(&mut app, 0.1);
         set_lens(&mut app, camera, CameraEffects::NONE, 0.1);
-        acacia_zone::Zones::install(&mut app.world);
+        acacia_zone::engine::Zones::install(&mut app.world);
         acacia_post::install_fullscreen_pipelines(&mut app.world);
         let binding = app
             .world

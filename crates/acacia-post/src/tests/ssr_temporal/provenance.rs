@@ -10,11 +10,10 @@ fn fixture() -> (World, acacia_core::Entity, CurrentRenderView) {
     world.register_component::<WorldTransform3D>("WorldTransform3D");
     let entity = world.spawn();
     let camera = Camera3D::default();
-    let pose = WorldTransform3D {
-        position: Vec3::new(1_000_000.0, -4.0, 9.0),
-        rotation: Quat::from_rotation_y(0.37),
-        ..Default::default()
-    };
+    let pose = acacia_ecs::Transform3D::identity()
+        .with_local_position(Vec3::new(1_000_000.0, -4.0, 9.0))
+        .with_local_rotation(Quat::from_rotation_y(0.37))
+        .to_world();
     let mut actual = current_render_view_from_camera_3d(entity, &camera, &pose);
     actual.entity = None;
     actual.jitter = Vec2::new(0.0013, -0.0021);

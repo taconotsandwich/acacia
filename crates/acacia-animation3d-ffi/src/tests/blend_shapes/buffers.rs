@@ -4,7 +4,7 @@
         enter_world(&mut world, |scope| {
             let entity = acacia_entity_create();
             let handle = scope.with_mut(|world| spawn_loading_morph_entity(world, entity));
-            assert!(handle.set_loaded(blink_and_smile_morph_data()));
+            assert!(acacia_loader::engine::handle_set_loaded(&handle, blink_and_smile_morph_data()));
 
             // SAFETY: a null name with a length is rejected before it is read.
             let status = unsafe {

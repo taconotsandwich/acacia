@@ -3,7 +3,6 @@ use acacia_audio_clock::clock::automation::control::ClockAutomationTargetInterna
 use acacia_ffi_abi::{self as abi, ArgError, In, Out};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::{report, set_last_error};
-use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource};
 
 use super::status_from_audio_error;
 use crate::value::{self, invalid};
@@ -89,7 +88,7 @@ fn change<T>(
     if target.is_bus() {
         return super::mixer::change(bus);
     }
-    match write_resource::<AudioState, _>(voice) {
+    match crate::write_audio(voice) {
         Ok(result) => result.map_err(status_from_audio_error),
         Err(_) => {
             set_last_error("AudioState resource or world not found");
@@ -286,7 +285,7 @@ pub unsafe extern "C" fn acacia_audio_automation_get_points(
         let result = if target.is_bus() {
             super::mixer::read(|mixer| mixer.automation_points(handle).map(copy))
         } else {
-            read_resource_optional::<AudioState, _>(|state| state.automation_points(handle).map(copy))
+            crate::read_audio_optional(|state| state.automation_points(handle).map(copy))
                 .flatten()
                 .ok_or_else(|| {
                     set_last_error("AudioState resource or world not found");

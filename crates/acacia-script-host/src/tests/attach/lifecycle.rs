@@ -529,7 +529,7 @@ fn missing_column_retries_and_runs_lifecycle_once_registered() {
     let records = [record!(RetryProbe, "test_game::RetryProbe")];
     let mut registry = registry_of(&records);
     let (mut world, pending_id) = world_for(&mut registry, false);
-    world.insert_resource(acacia_script_time::time::TimeResource::default());
+    world.insert_resource(acacia_app::Time::new());
 
     let entity = world.spawn();
     stage(&mut world, entity, &[("test_game::RetryProbe", b"", true)]);

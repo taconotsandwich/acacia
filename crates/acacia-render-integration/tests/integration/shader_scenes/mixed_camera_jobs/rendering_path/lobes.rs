@@ -53,10 +53,9 @@ fn lamp_at(app: &mut App, offset: Vec3, lumens: f32) {
     );
     app.world.add_component(
         lamp,
-        WorldTransform3D {
-            position: FACE + offset,
-            ..Default::default()
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(FACE + offset)
+            .to_world(),
     );
 }
 
@@ -154,13 +153,13 @@ fn a_deferred_renderer_shades_hair_under_the_sun_as_a_forward_one_does() {
 
 /// A texture of `width` texels in one row, the texel at `x` of `texel(x)`.
 fn row_texture(width: u32, texel: impl Fn(u32) -> [u8; 4]) -> Texture {
-    Texture {
+    acacia_image::engine::texture_new(
         width,
-        height: 1,
-        format: ImageFormat::Rgba8,
-        data: (0..width).flat_map(texel).collect(),
-        mips: Vec::new(),
-    }
+        1,
+        ImageFormat::Rgba8,
+        (0..width).flat_map(texel).collect(),
+        Vec::new(),
+    )
 }
 
 /// A rough sheet of `model`, white across the middle 0.45 of its width and
@@ -197,11 +196,11 @@ fn spawn_sheet(app: &mut App, material: PbrMaterial) {
         .add_component(sheet, MeshRenderer::default().with_material(id));
     app.world.add_component(
         sheet,
-        WorldTransform3D {
-            position: Vec3::new(0.0, 0.0, 20.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::new(200.0, 200.0, 1.0),
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(Vec3::new(0.0, 0.0, 20.0))
+            .with_local_rotation(Quat::IDENTITY)
+            .with_local_scale(Vec3::new(200.0, 200.0, 1.0))
+            .to_world(),
     );
 }
 
@@ -216,10 +215,9 @@ fn overhead_sun(app: &mut App) {
     );
     app.world.add_component(
         sun,
-        WorldTransform3D {
-            rotation: Quat::from_rotation_y(PI),
-            ..Default::default()
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_rotation(Quat::from_rotation_y(PI))
+            .to_world(),
     );
 }
 

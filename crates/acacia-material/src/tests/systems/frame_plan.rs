@@ -39,16 +39,13 @@ fn exclusive_camera_receiver_matches_the_retained_output_and_actual_scaled_exten
         );
         world.add_component(
             entity,
-            WorldTransform3D {
-                position: Vec3::new(7.0, 12.0, -4.0),
-                ..Default::default()
-            },
+            acacia_ecs::engine::world_transform_3d(Vec3::new(7.0, 12.0, -4.0), glam::Quat::IDENTITY, glam::Vec3::ONE),
         );
         if priority == 1 {
             world.insert_resource(ExclusiveCamera3D(entity));
         }
     }
-    acacia_zone::Zones::prepare(&mut world);
+    acacia_zone::engine::Zones::prepare(&mut world);
     let outputs: Vec<_> = camera_3d_cameras(&world)
         .into_iter()
         .map(|(_, output)| output)

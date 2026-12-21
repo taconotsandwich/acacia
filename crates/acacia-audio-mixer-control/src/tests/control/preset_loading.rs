@@ -56,12 +56,12 @@ fn a_preset_waits_for_its_impulse_then_installs_it() {
     let dry = mixer.find_bus("dry").unwrap();
     mixer.apply_preset(dry, &room()).unwrap();
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
+    acacia_loader::engine::handle_set_loading(&handle);
     mixer.update_impulse_responses(|_| Ok(handle.clone()));
     assert_eq!(mixer.preset_load_state(dry), Some(&EffectLoadState::Loading));
     assert!(mixer.effect_handle(dry, 0).is_none());
     assert!(receiver.is_empty());
-    handle.set_loaded(impulse(&[0.5, 0.25]));
+    acacia_loader::engine::handle_set_loaded(&handle, impulse(&[0.5, 0.25]));
     mixer.update_impulse_responses(|_| panic!("the loading handle is retained"));
     assert_eq!(mixer.preset_load_state(dry), Some(&EffectLoadState::Ready));
     let Ok(AudioCommand::SetBusPreset { bus, mut effects, .. }) = receiver.try_recv() else {
@@ -96,8 +96,8 @@ fn load_after(change: impl FnOnce(&mut AudioMixer<MixerHost>, BusId)) {
         AudioCommand::SetBusEffect { .. } | AudioCommand::MoveEffect { .. }
     ));
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(impulse(&[0.5]));
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, impulse(&[0.5]));
     mixer.update_impulse_responses(|_| Ok(handle.clone()));
     assert!(
         matches!(

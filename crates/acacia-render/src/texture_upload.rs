@@ -41,11 +41,11 @@ fn prepare_upload_descriptor(
     color_space: TextureColorSpace,
     label: &str,
 ) -> Option<acacia_rhi::TextureDescriptor> {
-    if !image.is_data_complete() {
+    if !acacia_image::engine::texture_is_data_complete(image) {
         return None;
     }
 
-    let texture_format = image_texture_format(image.format, color_space);
+    let texture_format = image_texture_format(acacia_image::engine::texture_format(image), color_space);
     let required_usages = acacia_rhi::TextureUsages::TEXTURE_BINDING | acacia_rhi::TextureUsages::COPY_DST;
     if !gpu
         .texture_format_capabilities(texture_format)
@@ -57,8 +57,8 @@ fn prepare_upload_descriptor(
     Some(
         acacia_rhi::TextureDescriptor::new(
             acacia_rhi::Extent3d {
-                width: image.width,
-                height: image.height,
+                width: image.width(),
+                height: image.height(),
                 depth_or_array_layers: 1,
             },
             acacia_rhi::TextureDimension::D2,
@@ -66,7 +66,7 @@ fn prepare_upload_descriptor(
             required_usages,
         )
         .with_label(label)
-        .with_mip_level_count(image.mip_count()),
+        .with_mip_level_count(image.mip_level_count()),
     )
 }
 
@@ -93,16 +93,17 @@ pub fn upload_image_texture(
     color_space: TextureColorSpace,
     label_prefix: &str,
 ) -> Option<GpuTextureId> {
-    let label = format!("{label_prefix}_{}x{}", image.width, image.height);
+    let label = format!("{label_prefix}_{}x{}", image.width(), image.height());
     let descriptor = prepare_upload_descriptor(gpu, image, color_space, &label)?;
     let handle = textures.create(gpu, &descriptor);
 
-    for level in 0..image.mip_count() {
-        let Some(mip) = image.mip_level(level) else {
+    for level in 0..image.mip_level_count() {
+        let Some(mip) = acacia_image::engine::texture_mip_level(image, level) else {
             let _ = textures.destroy(handle);
             return None;
         };
-        let (layout, extent) = mip_write_layout_and_extent(image.format, mip.width, mip.height);
+        let (layout, extent) =
+            mip_write_layout_and_extent(acacia_image::engine::texture_format(image), mip.width, mip.height);
         if textures
             .write_mip(gpu, handle, level, mip.data, layout, extent)
             .is_err()
@@ -126,11 +127,12 @@ pub fn upload_owned_image_texture(
         return Ok(None);
     };
     let texture = gpu.create_texture(&descriptor)?;
-    for level in 0..image.mip_count() {
-        let Some(mip) = image.mip_level(level) else {
+    for level in 0..image.mip_level_count() {
+        let Some(mip) = acacia_image::engine::texture_mip_level(image, level) else {
             return Ok(None);
         };
-        let (layout, extent) = mip_write_layout_and_extent(image.format, mip.width, mip.height);
+        let (layout, extent) =
+            mip_write_layout_and_extent(acacia_image::engine::texture_format(image), mip.width, mip.height);
         gpu.write_texture(
             TexelCopyTextureInfo {
                 texture: &texture,

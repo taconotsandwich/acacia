@@ -168,10 +168,10 @@ fn a_name_the_graph_lacks_waits_only_for_a_graph_that_can_arrive() {
     let entity = scene.spawn_with(animator);
     assert_eq!(kind_of(entity, "speed").0, StatusCode::InvalidArgument);
 
-    assert!(handle.set_loading());
+    assert!(acacia_loader::engine::handle_set_loading(&handle));
     assert_eq!(kind_of(entity, "speed").0, StatusCode::NotReady);
 
-    assert!(handle.set_missing());
+    assert!(acacia_loader::engine::handle_set_missing(&handle));
     assert_eq!(kind_of(entity, "speed").0, StatusCode::InvalidArgument);
 }
 

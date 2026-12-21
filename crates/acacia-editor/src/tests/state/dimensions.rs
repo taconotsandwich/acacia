@@ -20,7 +20,7 @@ fn rooted_node_file(dimension: NodeDimension) -> NodeFile {
             name: "Root".into(),
             order: 0,
             parent: None,
-            dimension: Some(dimension.as_serialized_key().into()),
+            dimension: Some(acacia_node::engine::node_dimension_as_serialized_key(dimension).into()),
             transform_3d,
             transform_2d,
             components: acacia_binary::Table::new(),

@@ -5,7 +5,7 @@ use acacia_loader::AssetError;
 
 use super::*;
 
-const OWNER: PlaybackOwner = PlaybackOwner::from_raw(7);
+const OWNER: PlaybackOwner = acacia_core::engine::playback_owner_from_raw(7);
 
 fn owned() -> SpritePlayOptions {
     SpritePlayOptions {
@@ -193,8 +193,11 @@ fn a_failed_clip_loses_the_playback() {
         "a clip that has not loaded yet only holds",
     );
 
-    assert!(failed.set_loading());
-    assert!(failed.set_failed(Arc::new(AssetError::NotFound("clip".into()))));
+    assert!(acacia_loader::engine::handle_set_loading(&failed));
+    assert!(acacia_loader::engine::handle_set_failed(
+        &failed,
+        Arc::new(AssetError::NotFound("clip".into()))
+    ));
     player.tick(0.1);
 
     assert_eq!(player.playback_status(playback), PlaybackStatus::TARGET_LOST);
@@ -207,7 +210,7 @@ fn a_missing_clip_loses_the_playback() {
     let mut player = Animator2D::new(missing.clone());
     let playback = player.play_owned(missing.clone(), owned());
 
-    assert!(missing.set_missing());
+    assert!(acacia_loader::engine::handle_set_missing(&missing));
     player.tick(0.1);
 
     assert_eq!(player.playback_status(playback), PlaybackStatus::TARGET_LOST);
@@ -230,8 +233,11 @@ fn a_direct_play_on_a_failed_clip_keeps_its_state() {
     let mut player = Animator2D::new(failed.clone());
     player.play(failed.clone());
 
-    assert!(failed.set_loading());
-    assert!(failed.set_failed(Arc::new(AssetError::NotFound("clip".into()))));
+    assert!(acacia_loader::engine::handle_set_loading(&failed));
+    assert!(acacia_loader::engine::handle_set_failed(
+        &failed,
+        Arc::new(AssetError::NotFound("clip".into()))
+    ));
     player.tick(0.1);
 
     assert!(player.is_playing());
@@ -351,7 +357,7 @@ fn releasing_another_owner_leaves_the_playback_running() {
     let (mut player, clip) = animator(forward_animation(2, 0.1, 0));
     let playback = player.play_owned(clip, owned());
 
-    player.release_owner(PlaybackOwner::from_raw(8));
+    player.release_owner(acacia_core::engine::playback_owner_from_raw(8));
     player.release_owner(PlaybackOwner::NONE);
 
     assert!(player.is_playing());
@@ -363,7 +369,7 @@ fn releasing_nobody_does_not_stop_a_direct_play() {
     let (mut player, clip) = animator(forward_animation(2, 0.1, 0));
     player.play(clip);
 
-    player.release_owner(PlaybackOwner::from_raw(8));
+    player.release_owner(acacia_core::engine::playback_owner_from_raw(8));
 
     assert!(player.is_playing());
 }

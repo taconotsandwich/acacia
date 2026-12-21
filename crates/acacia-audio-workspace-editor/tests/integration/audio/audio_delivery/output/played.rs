@@ -8,8 +8,8 @@ use std::path::Path;
 
 use acacia_app::App;
 use acacia_audio::{
-    AmbisonicOrder, AudioClip, AudioMixer, AudioMixerSettings, AudioOutputMode, AudioPlacement, AudioPlayOptions,
-    AudioPlugin, AudioSpeakerLayout, AudioState, AudioVoiceId, HapticMotors, HrtfSpatializer,
+    AmbisonicOrder, Audio, AudioClip, AudioMixer, AudioMixerSettings, AudioOutputMode, AudioPlacement,
+    AudioPlayOptions, AudioPlugin, AudioSpeakerLayout, AudioVoiceId, HapticMotors, HrtfSpatializer, engine::AudioState,
 };
 use acacia_loader::AssetLoaderPlugin;
 use glam::Vec3;
@@ -44,8 +44,7 @@ fn bus_of(app: &App, name: &str) -> acacia_audio::BusId {
 
 fn play_on(app: &mut App, bus: &str, level: f32) -> AudioVoiceId {
     let bus = bus_of(app, bus);
-    app.world
-        .resource_mut::<AudioState>()
+    AudioState::of_mut(app.world.resource_mut::<Audio>())
         .play(
             &dc(level),
             &AudioPlayOptions {
@@ -58,7 +57,7 @@ fn play_on(app: &mut App, bus: &str, level: f32) -> AudioVoiceId {
 }
 
 fn render(app: &App, frames: usize) -> Vec<f32> {
-    app.world.resource::<AudioState>().render(frames).unwrap()
+    AudioState::of(&app.world.resource::<Audio>()).render(frames).unwrap()
 }
 
 fn assert_near(actual: f32, expected: f32, what: &str) {
@@ -66,7 +65,8 @@ fn assert_near(actual: f32, expected: f32, what: &str) {
 }
 
 fn read(app: &App, name: &str) -> Vec<f32> {
-    let audio = app.world.resource::<AudioState>();
+    let audio_audio = app.world.resource::<Audio>();
+    let audio = AudioState::of(&audio_audio);
     assert_eq!(audio.secondary_output_error(name), None, "{name}");
     let mut output = vec![0.0; BLOCK * 8 * 2];
     let frames = audio.read_secondary_output(name, &mut output).unwrap();
@@ -79,7 +79,8 @@ fn read(app: &App, name: &str) -> Vec<f32> {
 fn secondaries_hear_their_buses(project: &Path) {
     let mut app = booted(project);
     {
-        let audio = app.world.resource::<AudioState>();
+        let audio_audio = app.world.resource::<Audio>();
+        let audio = AudioState::of(&audio_audio);
         let mut names: Vec<&str> = audio.secondary_output_names().collect();
         names.sort_unstable();
         assert_eq!(names, ["Desk", "Monitor"]);
@@ -134,7 +135,7 @@ const PLACED: [(f32, u8, [f32; 3]); 3] = [
 /// voice took which path.
 fn marked(project: &Path) -> App {
     let mut app = booted(project);
-    let audio = app.world.resource_mut::<AudioState>();
+    let audio = AudioState::of_mut(app.world.resource_mut::<Audio>());
     audio
         .register_spatializer("marked", |_| Ok(Box::new(Marked([0.2, 0.7]))))
         .unwrap();
@@ -145,8 +146,7 @@ fn marked(project: &Path) -> App {
 fn place(app: &mut App, voice: usize, spatializer: Option<&str>) -> AudioVoiceId {
     let (level, priority, [x, y, z]) = PLACED[voice];
     let bus = bus_of(app, "Stems");
-    app.world
-        .resource_mut::<AudioState>()
+    AudioState::of_mut(app.world.resource_mut::<Audio>())
         .play(
             &dc(level),
             &AudioPlayOptions {
@@ -180,7 +180,8 @@ fn objects_keep_their_budget(project: &Path) {
     let ids = [0, 1, 2].map(|voice| place(&mut app, voice, None));
     app.run_once();
     {
-        let audio = app.world.resource::<AudioState>();
+        let audio_audio = app.world.resource::<Audio>();
+        let audio = AudioState::of(&audio_audio);
         let row = audio.audio_object_config().expect("the objects row");
         assert_eq!((row.bus.as_str(), row.max_objects), ("Stems", 2));
         assert_eq!(audio.audio_objects_error(), None);
@@ -227,7 +228,8 @@ impl HapticMotors for Motors {
 fn motors_follow_their_buses(project: &Path) {
     let mut app = booted(project);
     {
-        let audio = app.world.resource::<AudioState>();
+        let audio_audio = app.world.resource::<Audio>();
+        let audio = AudioState::of(&audio_audio);
         let (device, _, low, high) = audio.haptic_bus("Music").expect("the Music row");
         assert_eq!((device, low, high), (1, 0.5, 1.5));
         let envelope = audio.haptic_bus_envelope("Music").unwrap();
@@ -242,7 +244,8 @@ fn motors_follow_their_buses(project: &Path) {
     let mut motors = Motors::default();
     {
         let resources = app.world.resources();
-        let mut state = resources.borrow_mut::<AudioState>().unwrap();
+        let mut state_audio = resources.borrow_mut::<Audio>().unwrap();
+        let state = AudioState::of_mut(&mut state_audio);
         let mixer = resources.borrow::<AudioMixer>().unwrap();
         state.drive_haptics(&mixer, &mut motors);
     }
@@ -299,8 +302,7 @@ fn played_share(project: &Path) -> f32 {
         frames as u64,
         frames as f64 / 48_000.0,
     );
-    app.world
-        .resource_mut::<AudioState>()
+    AudioState::of_mut(app.world.resource_mut::<Audio>())
         .play_soundfield(&clip, FIELD, &AudioPlayOptions::default())
         .unwrap();
     let mut block = Vec::new();

@@ -38,26 +38,20 @@ fn pbr_signature(bindings: &MaterialTextureBindings) -> MaterialGpuSignature {
 #[test]
 fn loaded_texture_instance_identity_changes_only_on_reload() {
     let image = Handle::new(AssetId::new());
-    assert!(image.set_loading());
-    assert!(image.set_loaded(Texture {
-        width: 1,
-        height: 1,
-        format: ImageFormat::Rgba8,
-        data: vec![255, 255, 255, 255],
-        mips: Vec::new(),
-    }));
+    assert!(acacia_loader::engine::handle_set_loading(&image));
+    assert!(acacia_loader::engine::handle_set_loaded(
+        &image,
+        acacia_image::engine::texture_new(1, 1, ImageFormat::Rgba8, vec![255, 255, 255, 255], Vec::new())
+    ));
 
     let first = image.get().expect("loaded texture");
     let second_read = image.get().expect("same loaded texture");
     assert!(Arc::ptr_eq(&first, &second_read));
 
-    assert!(image.reload_with(Texture {
-        width: 1,
-        height: 1,
-        format: ImageFormat::Rgba8,
-        data: vec![255, 255, 255, 255],
-        mips: Vec::new(),
-    }));
+    assert!(acacia_loader::engine::handle_reload_with(
+        &image,
+        acacia_image::engine::texture_new(1, 1, ImageFormat::Rgba8, vec![255, 255, 255, 255], Vec::new())
+    ));
     let reloaded = image.get().expect("reloaded texture");
     assert!(!Arc::ptr_eq(&first, &reloaded));
 }
@@ -121,14 +115,11 @@ fn cleanup_stale_tracks_current_material_texture_instances() {
     let missing_texture_id = AssetId::new();
     let changed_texture_id = AssetId::new();
     let changed_image = Handle::new(changed_texture_id);
-    changed_image.set_loading();
-    assert!(changed_image.set_loaded(Texture {
-        width: 1,
-        height: 1,
-        format: ImageFormat::Rgba8,
-        data: vec![255, 255, 255, 255],
-        mips: Vec::new(),
-    }));
+    acacia_loader::engine::handle_set_loading(&changed_image);
+    assert!(acacia_loader::engine::handle_set_loaded(
+        &changed_image,
+        acacia_image::engine::texture_new(1, 1, ImageFormat::Rgba8, vec![255, 255, 255, 255], Vec::new())
+    ));
     let current_image = changed_image.get().expect("loaded texture");
     let material_id = MaterialId(AssetId::new());
     let mut materials = MaterialStore::new();
@@ -190,13 +181,10 @@ fn cleanup_stale_tracks_current_material_texture_instances() {
         &current_image,
     )));
 
-    assert!(changed_image.reload_with(Texture {
-        width: 1,
-        height: 1,
-        format: ImageFormat::Rgba8,
-        data: vec![255, 255, 255, 255],
-        mips: Vec::new(),
-    }));
+    assert!(acacia_loader::engine::handle_reload_with(
+        &changed_image,
+        acacia_image::engine::texture_new(1, 1, ImageFormat::Rgba8, vec![255, 255, 255, 255], Vec::new())
+    ));
     store.cleanup_stale(
         &HashSet::new(),
         Some(&materials),
@@ -302,13 +290,13 @@ fn texture_cache_distinguishes_color_spaces_for_same_asset() {
     let asset_id = AssetId::new();
     let srgb_texture = GpuTextureId::from_bits(1_u64 << 32).unwrap();
     let linear_texture = GpuTextureId::from_bits((1_u64 << 32) | 1).unwrap();
-    let source = Arc::new(Texture {
-        width: 1,
-        height: 1,
-        format: ImageFormat::Rgba8,
-        data: vec![255, 255, 255, 255],
-        mips: Vec::new(),
-    });
+    let source = Arc::new(acacia_image::engine::texture_new(
+        1,
+        1,
+        ImageFormat::Rgba8,
+        vec![255, 255, 255, 255],
+        Vec::new(),
+    ));
     let srgb_key = MaterialTextureKey::new(asset_id, TextureColorSpace::Srgb, &source);
     let linear_key = MaterialTextureKey::new(asset_id, TextureColorSpace::Linear, &source);
     let mut store = MaterialBindGroupStore::new();

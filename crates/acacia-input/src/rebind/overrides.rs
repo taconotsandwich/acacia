@@ -24,7 +24,7 @@ impl InputBindingOverrides {
         self.entries.is_empty()
     }
 
-    pub fn apply(&self, maps: &mut ActionMapSet) {
+    pub(crate) fn apply(&self, maps: &mut ActionMapSet) {
         for (key, value) in &self.entries {
             if !maps
                 .maps

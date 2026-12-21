@@ -1,11 +1,11 @@
 use acacia_ecs::{Component, Schedule, World, WorldAccess};
 use acacia_script_host::{access::ResourceAccessRegistry, registry::NativeScriptRegistry};
 use acacia_script_host::{behavior::BehaviorStatus, behavior::Behaviors, behavior::install_behavior_systems};
-use acacia_script_rs::script::{Behavior, BehaviorInput, BehaviorStep, ScriptCtx, TimeResource, script};
+use acacia_script_rs::script::{Behavior, BehaviorInput, BehaviorStep, ScriptCtx, Time, script};
 use acacia_scripting_core::ScriptTypeId;
 use std::sync::Arc;
 
-#[script(access(resource_read(TimeResource)))]
+#[script(access(resource_read(Time)))]
 #[derive(Clone, Default)]
 struct Sequence {
     #[field]
@@ -30,9 +30,9 @@ fn the_script_macro_registers_and_executes_typed_behavior_state() {
     assert!(registry.get(id).unwrap().behavior().is_some());
     let mut world = World::new();
     acacia_script_host::storage::register_script_components(&mut world, &mut registry).unwrap();
-    world.insert_resource(TimeResource::default());
+    world.insert_resource(Time::default());
     let mut resources = ResourceAccessRegistry::new();
-    resources.register::<TimeResource>();
+    resources.register::<Time>();
     registry.set_resource_access(resources);
     acacia_script_host::access::resolve_script_access(&world, &mut registry).unwrap();
     let cid = registry.get(id).unwrap().component_type_id().unwrap();
@@ -51,7 +51,7 @@ fn the_script_macro_registers_and_executes_typed_behavior_state() {
             .stage,
         1
     );
-    world.get_resource_mut::<TimeResource>().unwrap().frame_count += 1;
+    acacia_app::engine::TimeState::of_mut(world.get_resource_mut::<Time>().unwrap()).set_frame_count(1);
     schedule.run_once(&mut world);
     assert_eq!(handle.status(), BehaviorStatus::Completed);
     assert_eq!(

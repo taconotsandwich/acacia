@@ -68,7 +68,7 @@ fn typed_parameters_round_trip_on_buses_and_voices_and_leave_failed_outputs_unto
         let effect: FfiAudioEffectHandle = effect.into_ffi();
         let memory = audio.memory();
         let mut world = World::new();
-        world.insert_resource(audio);
+        world.insert_resource(audio.into_audio());
         world.insert_resource(mixer);
         enter_world(&mut world, |_| check(effect, &memory)).expect("no world is bound");
     }

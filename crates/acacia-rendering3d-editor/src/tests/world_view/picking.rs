@@ -7,11 +7,11 @@ use super::{mesh_triangles, ray_aabb, ray_aabb_world};
 use crate::world_view::camera::{camera_of, view_projection};
 
 fn at(position: Vec3) -> WorldTransform3D {
-    WorldTransform3D {
-        position,
-        rotation: Quat::IDENTITY,
-        scale: Vec3::ONE,
-    }
+    acacia_ecs::Transform3D::identity()
+        .with_local_position(position)
+        .with_local_rotation(Quat::IDENTITY)
+        .with_local_scale(Vec3::ONE)
+        .to_world()
 }
 
 #[test]

@@ -75,7 +75,6 @@ impl Event for InputUnpairedDeviceUse {}
 
 #[cfg(feature = "action-maps")]
 #[derive(Debug, Clone)]
-#[doc(hidden)]
 pub struct ActionPhaseEvent {
     pub device: Option<InputDeviceId>,
     pub order: u64,
@@ -87,7 +86,7 @@ pub struct ActionPhaseEvent {
 }
 
 // ---------------------------------------------------------------------------
-// InputResource
+// Input / InputState
 // ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -144,7 +143,7 @@ pub struct KnownDevice {
     pub resolution: crate::provider::InputResolution,
 }
 
-pub struct InputResource {
+pub struct InputState {
     pub interner: ControlPathInterner,
     pub raw_state: RawDeviceState,
     pub providers: InputProviderRegistry,
@@ -214,7 +213,232 @@ pub(crate) struct PreparedInputConfig {
     simulate_touch: bool,
 }
 
-impl Resource for InputResource {}
+/// Script-facing input service resource backed by [`InputState`].
+pub struct Input {
+    pub(crate) state: InputState,
+}
+
+impl Resource for Input {}
+
+impl Input {
+    pub fn new() -> Self {
+        Self {
+            state: InputState::new(),
+        }
+    }
+
+    pub fn frame_number(&self) -> u64 {
+        self.state.frame
+    }
+
+    /// Copies the pan gestures recognized on `window_id` (`0` = primary window)
+    /// during the latest frame into `destination`, returning the total
+    /// available count. At most `destination.len()` entries are written.
+    pub fn read_pan_gestures(&self, window_id: u64, destination: &mut [crate::PanGesture]) -> usize {
+        self.state.read_pan_gestures(window_id, destination)
+    }
+
+    /// Copies the pinch gestures recognized on `window_id` (`0` = primary window)
+    /// during the latest frame into `destination`, returning the total
+    /// available count. At most `destination.len()` entries are written.
+    pub fn read_pinch_gestures(&self, window_id: u64, destination: &mut [crate::PinchGesture]) -> usize {
+        self.state.read_pinch_gestures(window_id, destination)
+    }
+}
+
+#[cfg(feature = "action-maps")]
+impl Input {
+    pub fn primary_user(&self) -> crate::InputUser {
+        self.state.primary_user()
+    }
+
+    pub fn users(&self) -> impl Iterator<Item = crate::InputUser> + '_ {
+        self.state.users()
+    }
+
+    pub fn user_at(&self, index: u32) -> Option<crate::InputUser> {
+        self.state.user_at(index)
+    }
+
+    pub fn add_user(&mut self) -> Result<crate::InputUser, crate::InputUserError> {
+        self.state.add_user()
+    }
+
+    pub fn remove_user(&mut self, user: crate::InputUser) -> Result<(), crate::InputUserError> {
+        self.state.remove_user(user)
+    }
+
+    pub fn pair(&mut self, user: crate::InputUser, device: InputDeviceId) -> Result<(), crate::InputUserError> {
+        self.state.pair(user, device)
+    }
+
+    pub fn unpair(&mut self, user: crate::InputUser, device: InputDeviceId) -> Result<(), crate::InputUserError> {
+        self.state.unpair(user, device)
+    }
+
+    pub fn set_scheme(&mut self, user: crate::InputUser, name: &str) -> Result<(), crate::InputUserError> {
+        self.state.set_scheme(user, name)
+    }
+
+    pub fn device_is_eligible(&self, user: crate::InputUser, device: InputDeviceId) -> bool {
+        self.state.device_is_eligible(user, device)
+    }
+
+    pub fn rumble(
+        &mut self,
+        user: crate::InputUser,
+        low: f32,
+        high: f32,
+        duration: std::time::Duration,
+    ) -> Result<(), InputRumbleError> {
+        self.state.rumble(user, low, high, duration)
+    }
+
+    pub fn stop_rumble(&mut self, user: crate::InputUser) -> Result<(), crate::InputUserError> {
+        self.state.stop_rumble(user)
+    }
+
+    pub fn binding_count(
+        &self,
+        user: crate::InputUser,
+        action: ActionId,
+        scheme: &str,
+    ) -> Result<usize, crate::BindingError> {
+        self.state.binding_count(user, action, scheme)
+    }
+
+    pub fn binding_slot_by_id(
+        &self,
+        user: crate::InputUser,
+        action: ActionId,
+        scheme: &str,
+        id: &str,
+        part: crate::InputCompositePart,
+    ) -> Result<crate::InputBindingSlot, crate::BindingError> {
+        self.state.binding_slot_by_id(user, action, scheme, id, part)
+    }
+
+    pub fn binding_usage(&self, slot: &crate::InputBindingSlot) -> Result<Option<&str>, crate::BindingError> {
+        self.state.binding_usage(slot)
+    }
+
+    pub fn binding_device(&self, slot: &crate::InputBindingSlot) -> Result<Option<InputDeviceId>, crate::BindingError> {
+        self.state.binding_device(slot)
+    }
+
+    pub fn binding_slot(
+        &self,
+        user: crate::InputUser,
+        action: ActionId,
+        scheme: &str,
+        index: u32,
+        part: crate::InputCompositePart,
+    ) -> Result<crate::InputBindingSlot, crate::BindingError> {
+        self.state.binding_slot(user, action, scheme, index, part)
+    }
+
+    pub fn binding_is_valid(&self, slot: &crate::InputBindingSlot) -> bool {
+        self.state.binding_is_valid(slot)
+    }
+
+    pub fn binding_index(&self, slot: &crate::InputBindingSlot) -> Result<u32, crate::BindingError> {
+        self.state.binding_index(slot)
+    }
+
+    pub fn binding_default_path(&self, slot: &crate::InputBindingSlot) -> Result<&str, crate::BindingError> {
+        self.state.binding_default_path(slot)
+    }
+
+    pub fn binding_path(&self, slot: &crate::InputBindingSlot) -> Result<&str, crate::BindingError> {
+        self.state.binding_path(slot)
+    }
+
+    pub fn binding_is_overridden(&self, slot: &crate::InputBindingSlot) -> Result<bool, crate::BindingError> {
+        self.state.binding_is_overridden(slot)
+    }
+
+    pub fn override_binding(&mut self, slot: &crate::InputBindingSlot, path: &str) -> Result<(), crate::BindingError> {
+        self.state.override_binding(slot, path)
+    }
+
+    pub fn reset_binding(&mut self, slot: &crate::InputBindingSlot) -> Result<(), crate::BindingError> {
+        self.state.reset_binding(slot)
+    }
+
+    pub fn reset_all_bindings(&mut self, user: crate::InputUser) -> Result<(), crate::BindingError> {
+        self.state.reset_all_bindings(user)
+    }
+
+    pub fn start_rebind(
+        &mut self,
+        slot: &crate::InputBindingSlot,
+        options: crate::InputRebindOptions,
+    ) -> Result<crate::InputRebind, crate::BindingError> {
+        self.state.start_rebind(slot, options)
+    }
+
+    pub fn rebind_status(&self, handle: crate::InputRebind) -> Option<&crate::rebind::InputRebindStatus> {
+        self.state.rebind_status(handle)
+    }
+
+    pub fn rebind_candidate(&self, handle: crate::InputRebind) -> Option<&str> {
+        self.state.rebind_candidate(handle)
+    }
+
+    pub fn rebind_swapped_with(&self, handle: crate::InputRebind) -> Option<&crate::InputBindingSlot> {
+        self.state.rebind_swapped_with(handle)
+    }
+
+    pub fn rebind_slot(&self, handle: crate::InputRebind) -> Option<&crate::InputBindingSlot> {
+        self.state.rebind_slot(handle)
+    }
+
+    pub fn cancel_rebind(&mut self, handle: crate::InputRebind) -> bool {
+        self.state.cancel_rebind(handle)
+    }
+
+    pub fn try_find_binding_conflict(
+        &self,
+        slot: &crate::InputBindingSlot,
+        path: &str,
+    ) -> Result<Option<crate::InputBindingSlot>, crate::BindingError> {
+        self.state.try_find_binding_conflict(slot, path)
+    }
+
+    pub fn apply_rebind_candidate(
+        &mut self,
+        slot: &crate::InputBindingSlot,
+        path: &str,
+        policy: crate::InputConflictPolicy,
+    ) -> Result<Option<crate::InputBindingSlot>, crate::BindingError> {
+        self.state.apply_rebind_candidate(slot, path, policy)
+    }
+
+    pub fn save_binding_overrides(
+        &self,
+        user: crate::InputUser,
+    ) -> Result<crate::rebind::InputBindingOverrides, crate::BindingError> {
+        self.state.save_binding_overrides(user)
+    }
+
+    pub fn parse_binding_overrides(&self, source: &str) -> crate::rebind::InputBindingOverrides {
+        self.state.parse_binding_overrides(source)
+    }
+
+    pub fn load_binding_overrides(
+        &mut self,
+        user: crate::InputUser,
+        overrides: &crate::rebind::InputBindingOverrides,
+    ) -> Result<Vec<crate::InputOverrideIssue>, crate::BindingError> {
+        self.state.load_binding_overrides(user, overrides)
+    }
+}
+
+impl Default for Input {
+    fn default() -> Self {
+        Self::new()
+    }
+}
 
 #[derive(Default)]
 struct InputScratch {
@@ -230,7 +454,23 @@ struct InputScratch {
     drive_release_control_ids: Vec<ControlId>,
 }
 
-impl InputResource {
+impl InputState {
+    pub fn of(input: &Input) -> &Self {
+        &input.state
+    }
+
+    pub fn of_mut(input: &mut Input) -> &mut Self {
+        &mut input.state
+    }
+
+    pub fn into_input(self) -> Input {
+        Input { state: self }
+    }
+
+    pub fn from_input(input: Input) -> Self {
+        input.state
+    }
+
     pub fn new() -> Self {
         Self {
             interner: ControlPathInterner::new(),
@@ -407,7 +647,7 @@ impl InputResource {
     }
 }
 
-impl Default for InputResource {
+impl Default for InputState {
     fn default() -> Self {
         Self::new()
     }
@@ -438,7 +678,7 @@ use event_processing::{apply_detected_scheme, detect_scheme};
 
 #[allow(clippy::too_many_arguments)]
 pub fn input_poll(
-    mut input: acacia_ecs::system::param::ResMut<InputResource>,
+    mut input: acacia_ecs::system::param::ResMut<Input>,
     mut pending: acacia_ecs::system::param::ResMut<PendingInputProviders>,
     time: Option<acacia_ecs::system::param::Res<acacia_app::Time>>,
     mut cursor: Option<acacia_ecs::system::param::ResMut<crate::cursor::CursorState>>,
@@ -453,6 +693,7 @@ pub fn input_poll(
         EventWriter<ControlSchemeChanged>,
     ),
 ) {
+    let input = InputState::of_mut(&mut input);
     if !pending.0.is_empty() {
         for provider in pending.0.drain(..) {
             input.add_provider(provider);
@@ -507,7 +748,7 @@ pub fn input_poll(
             }
         }
         input.scheme_event_cursor = input.frame;
-        action_events::publish_action_events(&input, &mut action_events);
+        action_events::publish_action_events(input, &mut action_events);
         for event in &input.pending_unpaired_device_uses {
             unpaired_uses.send_current(*event);
         }
@@ -546,9 +787,9 @@ impl Plugin for InputPlugin {
         if app.world.get_resource::<PendingInputProviders>().is_none() {
             app.add_resource(PendingInputProviders::default());
         }
-        if app.world.get_resource::<InputResource>().is_none() {
+        if app.world.get_resource::<Input>().is_none() {
             #[allow(unused_mut)]
-            let mut resource = InputResource::new();
+            let mut resource = InputState::new();
             #[cfg(all(
                 feature = "gilrs",
                 any(
@@ -564,7 +805,7 @@ impl Plugin for InputPlugin {
                     Err(e) => tracing::warn!("Failed to initialize gilrs: {e}"),
                 }
             }
-            app.add_resource(resource);
+            app.add_resource(resource.into_input());
         }
         app.register_settings::<crate::InputSettings>();
         if app.world.get_resource::<crate::cursor::CursorState>().is_none() {

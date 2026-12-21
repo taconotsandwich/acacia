@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::InputResource;
+use crate::engine::InputState;
 
 use super::provider::InputQueue;
 
@@ -238,7 +238,7 @@ impl PendingInput {
         self.gamepads.keys().copied()
     }
 
-    pub fn apply_to(&self, input: &InputResource, provider: &InputQueue) {
+    pub fn apply_to(&self, input: &InputState, provider: &InputQueue) {
         provider.queue(self, input.raw_state.mouse.position, input.text_input_claimed());
     }
 

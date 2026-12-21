@@ -35,17 +35,11 @@ fn integrate_rvo_agents_3d_applies_move_by_even_when_arrived_or_on_link() {
     let entity = app.world.spawn();
     app.world.insert(
         entity,
-        Transform3D {
-            position: Vec3::new(5.0, 0.0, 7.0),
-            ..Transform3D::default()
-        },
+        Transform3D::identity().with_local_position(Vec3::new(5.0, 0.0, 7.0)),
     );
     app.world.insert(
         entity,
-        WorldTransform3D {
-            position: Vec3::new(5.0, 0.0, 7.0),
-            ..WorldTransform3D::default()
-        },
+        acacia_ecs::engine::world_transform_3d(Vec3::new(5.0, 0.0, 7.0), glam::Quat::IDENTITY, glam::Vec3::ONE),
     );
     let mut agent = NavMeshAgent3D::default();
     agent.set_destination(Vec3::new(10.0, 0.0, 10.0));
@@ -56,7 +50,7 @@ fn integrate_rvo_agents_3d_applies_move_by_even_when_arrived_or_on_link() {
     app.update();
 
     assert_eq!(
-        app.world.get_component::<Transform3D>(entity).unwrap().position,
+        app.world.get_component::<Transform3D>(entity).unwrap().local_position(),
         Vec3::new(6.0, 2.0, 4.0)
     );
     {
@@ -69,7 +63,7 @@ fn integrate_rvo_agents_3d_applies_move_by_even_when_arrived_or_on_link() {
     app.world.resource_mut::<FixedTimestep>().accumulator = 1.0 / 60.0;
     app.update();
     assert_eq!(
-        app.world.get_component::<Transform3D>(entity).unwrap().position,
+        app.world.get_component::<Transform3D>(entity).unwrap().local_position(),
         Vec3::new(6.0, 2.0, 4.0)
     );
 }

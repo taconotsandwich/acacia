@@ -27,7 +27,7 @@ fn set_intervals(app: &mut App, frame_intervals: &[u8]) {
 fn align(app: &mut App, entity: Entity, interval: u8) {
     let time = app.world.resource_mut::<Time>();
     while !cadence_due(time.frame_count() + 1, entity, interval) {
-        time.advance_seconds_before_schedule(0.0);
+        acacia_app::engine::TimeState::of_mut(time).advance_seconds_before_schedule(0.0);
     }
 }
 
@@ -412,7 +412,7 @@ fn a_cadenced_animator_reports_every_crossed_tag_in_order() {
             }
         })
         .collect();
-    assert!(clip.reload_with(points));
+    assert!(acacia_loader::engine::handle_reload_with(&clip, points));
     let twin = spawn_twin(&mut app, entity);
     app.world.get_component_mut::<Animator3D>(twin).unwrap().lod_level = 0;
     align(&mut app, entity, 4);

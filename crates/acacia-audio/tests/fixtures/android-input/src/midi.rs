@@ -1,6 +1,6 @@
 use acacia_app::App;
 use acacia_audio::{
-    AudioClock, AudioPlugin, AudioState, MidiAccessState, MidiDevices, MidiInput, MidiInputOptions,
+    AudioClock, AudioPlugin, Audio, engine::AudioState, MidiAccessState, MidiDevices, MidiInput, MidiInputOptions,
     MidiMessage, MidiOutput, MidiQueueOptions,
 };
 use acacia_loader::plugin::AssetLoaderPlugin;
@@ -140,7 +140,8 @@ fn checks(env: &mut Env<'_>) -> Result<(), String> {
         .add_plugin(AudioPlugin::without_output());
     let clock = app.world.resource::<AudioClock>().0.clone();
     clock.advance(100);
-    let state = app.world.resource::<AudioState>();
+    let state_audio = app.world.resource::<Audio>();
+    let state = AudioState::of(&state_audio);
     let options = MidiInputOptions {
         capacity: 2,
         max_message_bytes: 8192,

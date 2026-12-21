@@ -1,4 +1,4 @@
-fn actuated_count(input: &InputResource) -> usize {
+fn actuated_count(input: &InputState) -> usize {
     serde_json::to_value(input.primary().last_snapshot().unwrap())
         .unwrap()
         .get("actuated")

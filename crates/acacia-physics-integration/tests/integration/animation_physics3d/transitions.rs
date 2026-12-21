@@ -247,11 +247,10 @@ fn recovery_preserves_world_pose_under_a_scaled_parent_and_child_body() {
     app.world.set_parent(body, controller);
     app.world.insert(
         body,
-        Transform3D {
-            position: Vec3::Y * 1.5,
-            rotation: Quat::from_rotation_z(0.4),
-            scale: Vec3::ONE,
-        },
+        Transform3D::identity()
+            .with_local_position(Vec3::Y * 1.5)
+            .with_local_rotation(Quat::from_rotation_z(0.4))
+            .with_local_scale(Vec3::ONE),
     );
     app.world.insert(controller, RagdollControl::new(1));
     tick(&mut app);

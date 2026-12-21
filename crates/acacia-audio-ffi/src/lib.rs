@@ -388,6 +388,28 @@ pub use tween_test_fixtures::acacia_test_tween_audio_voice;
 mod exports;
 pub use exports::{DOMAIN_FFI_EXPORTS, retain_domain_ffi_exports};
 
+pub(crate) fn read_audio<T>(
+    f: impl FnOnce(&acacia_audio_device::AudioState) -> T,
+) -> Result<T, acacia_scripting_core::StatusCode> {
+    acacia_scripting_core::ffi::access::read_resource::<acacia_audio_device::Audio, _>(|audio| {
+        f(acacia_audio_device::AudioState::of(audio))
+    })
+}
+
+pub(crate) fn read_audio_optional<T>(f: impl FnOnce(&acacia_audio_device::AudioState) -> T) -> Option<Option<T>> {
+    acacia_scripting_core::ffi::access::read_resource_optional::<acacia_audio_device::Audio, _>(|audio| {
+        f(acacia_audio_device::AudioState::of(audio))
+    })
+}
+
+pub(crate) fn write_audio<T>(
+    f: impl FnOnce(&mut acacia_audio_device::AudioState) -> T,
+) -> Result<T, acacia_scripting_core::StatusCode> {
+    acacia_scripting_core::ffi::access::write_resource::<acacia_audio_device::Audio, _>(|audio| {
+        f(acacia_audio_device::AudioState::of_mut(audio))
+    })
+}
+
 pub fn register() {
     struct Package;
     acacia_scripting_core::requested_assets::register::<Package>(&[

@@ -65,7 +65,7 @@ impl ImporterSettings {
 impl TryFrom<Value> for ImporterSettings {
     type Error = ImporterSettingsError;
 
-    fn try_from(value: Value) -> Result<Self, Self::Error> {
+    fn try_from(value: Value) -> Result<Self, ImporterSettingsError> {
         match value {
             Value::Table(values) => Self::new(values),
             value => Err(ImporterSettingsError::RootMustBeObject {

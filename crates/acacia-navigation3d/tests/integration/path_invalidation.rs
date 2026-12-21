@@ -78,16 +78,8 @@ fn make_test_app() -> App {
 
 fn spawn_agent(app: &mut App, position: Vec3, agent: NavMeshAgent3D) -> Entity {
     let entity = app.world.spawn();
-    let local = Transform3D {
-        position,
-        rotation: Quat::IDENTITY,
-        scale: Vec3::ONE,
-    };
-    let global = WorldTransform3D {
-        position,
-        rotation: Quat::IDENTITY,
-        scale: Vec3::ONE,
-    };
+    let local = Transform3D::identity().with_local_position(position);
+    let global = acacia_ecs::engine::world_transform_3d(position, Quat::IDENTITY, Vec3::ONE);
     app.world.insert(entity, local);
     app.world.insert(entity, global);
     app.world.insert(entity, agent);
@@ -154,7 +146,7 @@ fn agent_path_auto_invalidates_when_nav_mesh_recarved() {
 
     // Tick a few frames so the agent computes a path and starts moving.
     tick(&mut app, 30);
-    let pos_at_start = app.world.get_component::<Transform3D>(entity).unwrap().position;
+    let pos_at_start = app.world.get_component::<Transform3D>(entity).unwrap().local_position();
     assert!(pos_at_start.x > 1.5, "agent should have moved off start");
     {
         let agent = app.world.get_component::<NavMeshAgent3D>(entity).unwrap();
@@ -200,7 +192,7 @@ fn agent_path_auto_invalidates_when_nav_mesh_recarved() {
     // Continue driving the agent. It should still reach the goal without
     // crossing the carved hole.
     tick(&mut app, 600);
-    let final_pos = app.world.get_component::<Transform3D>(entity).unwrap().position;
+    let final_pos = app.world.get_component::<Transform3D>(entity).unwrap().local_position();
     let goal_dist = ((final_pos.x - 15.0).powi(2) + (final_pos.z - 1.0).powi(2)).sqrt();
     // Either the agent reaches the goal (full carve respected) or stops
     // (path blocked entirely). The critical check: agent never sits in the

@@ -10,7 +10,7 @@
 
 use acacia_ecs::{Resource, World};
 use acacia_ffi_abi::{Out, copy_truncating, query_out_slice};
-use acacia_input::InputResource;
+use acacia_input::engine::InputState;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
 use acacia_scripting_core::{StatusCode, report};
@@ -82,7 +82,8 @@ fn settle(world: &mut World) {
         ..Default::default()
     });
     drop(sessions);
-    if let Some(input) = world.get_resource_mut::<InputResource>() {
+    if let Some(input) = world.get_resource_mut::<acacia_input::Input>() {
+        let input = InputState::of_mut(input);
         #[cfg(feature = "input-maps")]
         input.set_gameplay_keys_blocked(blocks);
         input.set_text_input_claimed(claimed);
@@ -226,7 +227,8 @@ pub unsafe extern "C" fn acacia_input_text_composition(
             }
         };
         read_world(|world| {
-            let input = world.get_resource::<InputResource>()?;
+            let input = world.get_resource::<acacia_input::Input>()?;
+            let input = InputState::of(&input);
             let composition = input.raw_state.keyboard.composition();
             let (start, end) = composition
                 .selection

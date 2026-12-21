@@ -1,5 +1,5 @@
 use super::PendingInput;
-use crate::InputResource;
+use crate::engine::InputState;
 use crate::raw::KEY_NAMES;
 
 // Numeric command values follow the existing managed GamepadButton/GamepadAxis enums.
@@ -123,7 +123,7 @@ pub fn validate_motion(pending: &PendingInput, delta: [f32; 2]) -> Result<(), In
 
 pub fn validate_pointer(
     pending: &PendingInput,
-    input: Option<&InputResource>,
+    input: Option<&InputState>,
     position: [f32; 2],
 ) -> Result<(), InputControlValidationError> {
     validate_finite(position, "pointer position")?;

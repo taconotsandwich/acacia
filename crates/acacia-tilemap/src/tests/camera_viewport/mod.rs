@@ -16,10 +16,7 @@ fn camera(priority: i32) -> Camera2D {
 }
 
 fn transform(position: Vec2) -> WorldTransform2D {
-    WorldTransform2D {
-        position,
-        ..WorldTransform2D::default()
-    }
+    acacia_ecs::engine::world_transform_2d(position, 0.0, glam::Vec2::ONE)
 }
 
 fn world() -> World {

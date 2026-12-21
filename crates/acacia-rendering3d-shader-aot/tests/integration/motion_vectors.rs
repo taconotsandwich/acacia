@@ -388,11 +388,11 @@ pub(super) fn spawn_cube(app: &mut App, material: impl Material, min: Vec2) -> E
 pub(super) fn covering(min: Vec2) -> WorldTransform3D {
     let half = SIZE as f32 / 2.0;
     let centre = min + Vec2::splat(8.0);
-    WorldTransform3D {
-        position: Vec3::new(centre.x - half, half - centre.y, 10.0),
-        rotation: Quat::IDENTITY,
-        scale: Vec3::new(16.0, 16.0, 1.0),
-    }
+    acacia_ecs::engine::world_transform_3d(
+        Vec3::new(centre.x - half, half - centre.y, 10.0),
+        Quat::IDENTITY,
+        Vec3::new(16.0, 16.0, 1.0),
+    )
 }
 
 pub(super) fn unlit_blue() -> UnlitMaterial {
@@ -418,10 +418,11 @@ fn spawn_front_directional_light(app: &mut App) {
     app.world.add_component(light, DirectionalLight3D::default());
     app.world.add_component(
         light,
-        WorldTransform3D {
-            rotation: Quat::from_rotation_y(std::f32::consts::PI),
-            ..WorldTransform3D::identity()
-        },
+        acacia_ecs::engine::world_transform_3d(
+            glam::Vec3::ZERO,
+            Quat::from_rotation_y(std::f32::consts::PI),
+            glam::Vec3::ONE,
+        ),
     );
 }
 
@@ -503,8 +504,12 @@ fn gpu_driven_instances_keep_their_own_previous_transforms() {
         let second = app.world.spawn();
         let mut second_camera = app.world.get_component::<Camera3D>(camera).unwrap().clone();
         second_camera.set_priority(second_camera.priority() + 1);
-        let mut second_transform = *app.world.get_component::<WorldTransform3D>(camera).unwrap();
-        second_transform.position.x += 64.0;
+        let base = *app.world.get_component::<WorldTransform3D>(camera).unwrap();
+        let second_transform = acacia_ecs::engine::world_transform_3d(
+            base.position() + Vec3::new(64.0, 0.0, 0.0),
+            base.rotation(),
+            base.scale(),
+        );
         app.world.add_component(second, second_camera);
         app.world.add_component(second, second_transform);
         install_probe(&mut app, &gpu);
@@ -542,12 +547,12 @@ fn gpu_driven_instances_keep_their_own_previous_transforms() {
         app.world
             .get_component_mut::<WorldTransform3D>(moving)
             .unwrap()
-            .position
+            .position()
             .x += 4.0;
         app.world
             .get_component_mut::<WorldTransform3D>(other_moving)
             .unwrap()
-            .position
+            .position()
             .x -= 4.0;
         let (_, motion) = render_probed(&mut app, &target, &gpu);
         let table = app.world.resource::<acacia_render3d::InstanceTable>();

@@ -22,6 +22,6 @@ fn packed_lobe_alpha_does_not_premultiply_color_channels() {
     let mut ctx = LoadContext::new(AssetId::new());
     ctx.extension = Some("acaciadata".to_string());
     let texture = ImageLoader.load(&encoded.bytes, &mut ctx).unwrap();
-    assert_eq!(texture.format, ImageFormat::Rgba8);
-    assert_eq!(texture.data, [211, 127, 63, 37]);
+    assert_eq!(acacia_image::engine::texture_format(&texture), ImageFormat::Rgba8);
+    assert_eq!(acacia_image::engine::texture_data(&texture), [211, 127, 63, 37]);
 }

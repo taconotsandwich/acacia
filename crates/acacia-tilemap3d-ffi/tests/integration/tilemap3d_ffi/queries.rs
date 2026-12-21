@@ -68,8 +68,8 @@ fn ffi_raycast_finds_the_first_tile_in_world_space() {
                 (IVec3::new(8, 0, 0), TileCell3D::new(0, CellOrientation::IDENTITY)),
             ],
         );
-        let mut transform = WorldTransform3D::identity();
-        transform.position = Vec3::new(1.0, 0.0, 0.0);
+        let transform =
+            acacia_ecs::engine::world_transform_3d(Vec3::new(1.0, 0.0, 0.0), glam::Quat::IDENTITY, Vec3::ONE);
         add_transform(entity, transform);
 
         let origin = Vec3::new(1.5, 0.5, 0.5);
@@ -85,9 +85,10 @@ fn ffi_raycast_finds_the_first_tile_in_world_space() {
 
         // Distances are world units: twice the scale, twice as far.
         with_world_mut(|w| {
-            w.get_component_mut::<WorldTransform3D>(acacia_core::Entity::from(entity))
-                .expect("transform present")
-                .scale = Vec3::splat(2.0);
+            let global = w
+                .get_component_mut::<WorldTransform3D>(acacia_core::Entity::from(entity))
+                .expect("transform present");
+            *global = acacia_ecs::engine::world_transform_3d(global.position(), global.rotation(), Vec3::splat(2.0));
         });
         let (cell, _, distance, _, _) = raycast(entity, Vec3::new(2.0, 1.0, 1.0), Vec3::X, 20.0).expect("a hit");
         assert_eq!(cell, IVec3::new(5, 0, 0));

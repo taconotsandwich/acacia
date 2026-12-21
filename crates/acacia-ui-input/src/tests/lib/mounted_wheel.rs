@@ -28,8 +28,11 @@ const ON_INNER: [f32; 2] = [40.0, 30.0];
 
 fn loaded(markup: &str) -> Handle<NodeAsset> {
     let handle = Handle::<NodeAsset>::new(AssetId::new());
-    assert!(handle.set_loading());
-    assert!(handle.set_loaded(acacia_ui_mount::test_support::document(markup)));
+    assert!(acacia_loader::engine::handle_set_loading(&handle));
+    assert!(acacia_loader::engine::handle_set_loaded(
+        &handle,
+        acacia_ui_mount::test_support::document(markup)
+    ));
     handle
 }
 

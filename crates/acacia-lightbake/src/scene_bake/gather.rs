@@ -61,7 +61,7 @@ pub(crate) fn gather_scene(world: &World, names: &HashMap<Entity, String>) -> Re
         };
         let transform = global(world, entity);
         let transform =
-            Affine3A::from_scale_rotation_translation(transform.scale, transform.rotation, transform.position);
+            Affine3A::from_scale_rotation_translation(transform.scale(), transform.rotation(), transform.position());
         scene
             .add_mesh(&positions, &indices, transform, id)
             .map_err(scene_error)?;
@@ -93,8 +93,8 @@ pub(crate) fn gather_volumes(
         volumes.push(VolumeToBake {
             node,
             volume,
-            position: transform.position,
-            rotation: transform.rotation,
+            position: transform.position(),
+            rotation: transform.rotation(),
         });
     }
     volumes.sort_by_key(|volume| volume.node);
@@ -106,7 +106,7 @@ pub(crate) fn gather_lights(world: &World) -> Vec<BakeLight> {
     let mut lights = Vec::new();
     for (entity, light) in instances::<DirectionalLight3D, _>(world, Clone::clone) {
         lights.push(BakeLight::Directional {
-            direction: global(world, entity).rotation * Vec3::Z,
+            direction: global(world, entity).rotation() * Vec3::Z,
             color: light.color(),
             illuminance: light.intensity(),
             angular_diameter: light.angular_diameter().to_radians(),
@@ -114,7 +114,7 @@ pub(crate) fn gather_lights(world: &World) -> Vec<BakeLight> {
     }
     for (entity, light) in instances::<PointLight3D, _>(world, Clone::clone) {
         lights.push(BakeLight::Point {
-            position: global(world, entity).position,
+            position: global(world, entity).position(),
             color: light.color(),
             intensity: luminous_intensity(light.intensity(), -1.0),
             range: light.range(),
@@ -125,8 +125,8 @@ pub(crate) fn gather_lights(world: &World) -> Vec<BakeLight> {
         let transform = global(world, entity);
         let cos_outer = light.outer_angle().cos();
         lights.push(BakeLight::Spot {
-            position: transform.position,
-            direction: transform.rotation * Vec3::Z,
+            position: transform.position(),
+            direction: transform.rotation() * Vec3::Z,
             color: light.color(),
             intensity: luminous_intensity(light.intensity(), cos_outer),
             range: light.range(),
@@ -138,9 +138,9 @@ pub(crate) fn gather_lights(world: &World) -> Vec<BakeLight> {
     for (entity, light) in instances::<RectLight, _>(world, Clone::clone) {
         let transform = global(world, entity);
         lights.push(BakeLight::Rect {
-            center: transform.position,
-            half_u: transform.rotation * Vec3::X * (light.size().x * 0.5),
-            half_v: transform.rotation * Vec3::Y * (light.size().y * 0.5),
+            center: transform.position(),
+            half_u: transform.rotation() * Vec3::X * (light.size().x * 0.5),
+            half_v: transform.rotation() * Vec3::Y * (light.size().y * 0.5),
             color: light.color(),
             luminance: light.luminance(),
         });
@@ -148,8 +148,8 @@ pub(crate) fn gather_lights(world: &World) -> Vec<BakeLight> {
     for (entity, light) in instances::<DiscLight, _>(world, Clone::clone) {
         let transform = global(world, entity);
         lights.push(BakeLight::Disc {
-            center: transform.position,
-            normal: transform.rotation * Vec3::Z,
+            center: transform.position(),
+            normal: transform.rotation() * Vec3::Z,
             radius: light.radius(),
             color: light.color(),
             luminance: light.luminance(),

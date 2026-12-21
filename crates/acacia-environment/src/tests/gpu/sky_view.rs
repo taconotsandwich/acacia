@@ -53,10 +53,9 @@ pub(super) fn spawn_light(app: &mut App, light: DirectionalLight3D, towards: Vec
     app.world.insert(entity, light);
     app.world.insert(
         entity,
-        WorldTransform3D {
-            rotation: Quat::from_rotation_arc(Vec3::Z, -towards),
-            ..WorldTransform3D::identity()
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_rotation(Quat::from_rotation_arc(Vec3::Z, -towards))
+            .to_world(),
     );
     entity
 }
@@ -179,10 +178,9 @@ pub(super) fn check_sky_view(gpu: &GpuDevice) {
     let camera = app.world.spawn();
     app.world.insert(
         camera,
-        WorldTransform3D {
-            position: Vec3::new(30.0, 100.0, -70.0),
-            ..WorldTransform3D::identity()
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(Vec3::new(30.0, 100.0, -70.0))
+            .to_world(),
     );
     set_output(&mut app, Some(camera), 1.0e-4);
     assert!(render_view(&mut app, gpu).is_none(), "no atmosphere");
@@ -234,18 +232,22 @@ pub(super) fn check_sky_view(gpu: &GpuDevice) {
     let high = app.world.spawn();
     app.world.insert(
         high,
-        WorldTransform3D {
-            position: Vec3::new(0.0, 20_000.0, 0.0),
-            ..WorldTransform3D::identity()
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(Vec3::new(0.0, 20_000.0, 0.0))
+            .to_world(),
     );
     set_output(&mut app, Some(high), 0.02);
     // Below the horizon, but above the planet's edge seen from 20 km.
     let sun_towards = towards(-3.0, 30.0);
-    app.world
+    let sun_wt = app
+        .world
         .get_component_mut::<WorldTransform3D>(primary)
-        .expect("the sun's transform")
-        .rotation = Quat::from_rotation_arc(Vec3::Z, -sun_towards);
+        .expect("the sun's transform");
+    *sun_wt = acacia_ecs::engine::world_transform_3d(
+        sun_wt.position(),
+        Quat::from_rotation_arc(Vec3::Z, -sun_towards),
+        sun_wt.scale(),
+    );
     let moon_color = Vec3::new(0.8, 0.85, 1.0);
     let moon_towards = towards(60.0, 200.0);
     spawn_light(
@@ -275,18 +277,18 @@ pub(super) fn check_zoned_views(gpu: &GpuDevice) {
     use acacia_core::SettingOverride;
     use acacia_loader::Handle;
     use acacia_render::CurrentRenderZones;
-    use acacia_zone::{Zone3D, ZoneLayerMask, ZoneProfile, ZoneQuery, ZoneShape3D, Zones};
+    use acacia_zone::engine::Zones;
+    use acacia_zone::{Zone3D, ZoneLayerMask, ZoneProfile, ZoneQuery, ZoneShape3D};
     let make = |haze| {
         let mut app = super::app(gpu);
-        acacia_zone::Zones::install(&mut app.world);
+        acacia_zone::engine::Zones::install(&mut app.world);
         super::sky::add_view(&mut app, gpu);
         let camera = app.world.spawn();
         app.world.insert(
             camera,
-            WorldTransform3D {
-                position: Vec3::new(1000.0, 100.0, 0.0),
-                ..Default::default()
-            },
+            acacia_ecs::Transform3D::identity()
+                .with_local_position(Vec3::new(1000.0, 100.0, 0.0))
+                .to_world(),
         );
         set_output(&mut app, Some(camera), 1e-4);
         let entity = app.world.spawn();
@@ -309,23 +311,22 @@ pub(super) fn check_zoned_views(gpu: &GpuDevice) {
     let mut app = make(1.0);
     let clear = render_view(&mut app, gpu).unwrap();
     let profile = Handle::new(AssetId::new());
-    assert!(profile.set_loading());
-    assert!(
-        profile.set_loaded(
-            ZoneProfile::new()
-                .with(
-                    &app.world
-                        .resource::<acacia_zone::ZoneOverrideRegistry>()
-                        .register()
-                        .unwrap(),
-                    AtmosphereOverride {
-                        haze: SettingOverride::set(4.0),
-                        ..Default::default()
-                    },
-                )
-                .unwrap()
-        )
-    );
+    assert!(acacia_loader::engine::handle_set_loading(&profile));
+    assert!(acacia_loader::engine::handle_set_loaded(
+        &profile,
+        ZoneProfile::new()
+            .with(
+                &app.world
+                    .resource::<acacia_zone::ZoneOverrideRegistry>()
+                    .register()
+                    .unwrap(),
+                AtmosphereOverride {
+                    haze: SettingOverride::set(4.0),
+                    ..Default::default()
+                },
+            )
+            .unwrap()
+    ));
     let zone = app.world.spawn();
     app.world.insert(
         zone,
@@ -338,10 +339,9 @@ pub(super) fn check_zoned_views(gpu: &GpuDevice) {
     );
     app.world.insert(
         zone,
-        WorldTransform3D {
-            position: Vec3::new(1000.0, 100.0, 0.0),
-            ..Default::default()
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(Vec3::new(1000.0, 100.0, 0.0))
+            .to_world(),
     );
     let initial_capture = app
         .world
@@ -370,7 +370,8 @@ pub(super) fn check_zoned_views(gpu: &GpuDevice) {
             "view zones must not recapture the origin sky"
         );
     }
-    app.world.get_component_mut::<WorldTransform3D>(zone).unwrap().position = Vec3::ZERO;
+    let zone_wt = app.world.get_component_mut::<WorldTransform3D>(zone).unwrap();
+    *zone_wt = acacia_ecs::engine::world_transform_3d(Vec3::ZERO, zone_wt.rotation(), zone_wt.scale());
     render(&mut app, gpu);
     assert_eq!(
         app.world

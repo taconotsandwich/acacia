@@ -2,7 +2,7 @@ use crate::plugin::UIPlugin;
 use acacia_app::App;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::World;
-use acacia_input::{InputPlugin, InputResource};
+use acacia_input::{Input, InputPlugin, engine::InputState};
 use acacia_loader::Handle;
 use acacia_node::NodeAsset;
 use acacia_ui_mount::{
@@ -153,7 +153,6 @@ fn part_two_gallery_input_prompt() {
 
     use acacia_input::{
         ControlPathInterner, InputDeviceId, InputProvider, RawInputEvent,
-        mapping::ControlScheme,
         provider::{InputDeviceDescription, MockProvider},
         raw::TextInputEvent,
     };
@@ -188,19 +187,15 @@ fn part_two_gallery_input_prompt() {
     let mut app = gallery_app();
     let ps_glyph = AssetId::new();
     {
-        let input = app.world.resource_mut::<InputResource>();
+        let input = InputState::of_mut(app.world.resource_mut::<Input>());
         input.enable_ui_actions();
         input.action_maps.schemes = vec![
-            ControlScheme {
-                name: "KeyboardMouse".to_owned(),
-                requires: vec!["Keyboard".to_owned(), "Mouse".to_owned()],
-                default: true,
-            },
-            ControlScheme {
-                name: "PlayStation".to_owned(),
-                requires: vec!["Gamepad".to_owned()],
-                default: false,
-            },
+            acacia_input::engine::control_scheme_new(
+                "KeyboardMouse",
+                vec!["Keyboard".to_owned(), "Mouse".to_owned()],
+                true,
+            ),
+            acacia_input::engine::control_scheme_new("PlayStation", vec!["Gamepad".to_owned()], false),
         ];
         input.set_provider(Box::new(MockProvider::with_keyboard_and_mouse()));
         input.add_provider(Box::new(PlayStationProvider {
@@ -241,7 +236,7 @@ fn part_two_gallery_input_prompt() {
 
     // Switch active scheme to PlayStation and verify the prompt switches to Cross + glyph.
     {
-        let input = app.world.resource_mut::<InputResource>();
+        let input = InputState::of_mut(app.world.resource_mut::<Input>());
         let user = input.primary_user();
         input.set_scheme(user, "PlayStation").unwrap();
     }
@@ -288,18 +283,16 @@ fn part_two_gallery_on_screen_keyboard_and_keyboard_inset_env() {
 
     let mut app = gallery_app();
     let queue = Arc::new(Mutex::new(Vec::<QueuedInputEvent>::new()));
-    app.world
-        .resource_mut::<InputResource>()
-        .set_provider(Box::new(PadProvider {
-            devices: vec![InputDeviceDescription {
-                id: InputDeviceId(2),
-                layout: "Gamepad".into(),
-                name: "Gamepad".to_owned(),
-                platform_user: None,
-                controls: vec![ControlInfo::new("South", InputControlBindingKind::Button)],
-            }],
-            queue: Arc::clone(&queue),
-        }));
+    InputState::of_mut(app.world.resource_mut::<Input>()).set_provider(Box::new(PadProvider {
+        devices: vec![InputDeviceDescription {
+            id: InputDeviceId(2),
+            layout: "Gamepad".into(),
+            name: "Gamepad".to_owned(),
+            platform_user: None,
+            controls: vec![ControlInfo::new("South", InputControlBindingKind::Button)],
+        }],
+        queue: Arc::clone(&queue),
+    }));
     let entity = spawn_gallery_canvas(
         &mut app,
         r#"<!DOCTYPE html><html><head><style>

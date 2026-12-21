@@ -240,7 +240,7 @@ impl<'de> Deserialize<'de> for AssetKey {
 impl FromStr for AssetKey {
     type Err = AssetUriError;
 
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
+    fn from_str(s: &str) -> Result<Self, AssetUriError> {
         Self::parse(s)
     }
 }

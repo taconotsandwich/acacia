@@ -151,8 +151,8 @@ impl Scene {
 
     pub(in crate::systems) fn with_graph(server: AssetServer, _clips: Vec<AssetId>, graph: AnimationGraph) -> Self {
         let handle = Handle::new(AssetId::new());
-        handle.set_loading();
-        assert!(handle.set_loaded(graph));
+        acacia_loader::engine::handle_set_loading(&handle);
+        assert!(acacia_loader::engine::handle_set_loaded(&handle, graph));
         let graph = handle.get().unwrap();
         let mut animator = Animator3D::from_graph_handle(handle);
         animator.sync_to_graph(&graph);

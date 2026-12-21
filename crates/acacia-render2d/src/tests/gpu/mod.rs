@@ -51,8 +51,8 @@ fn render2d_shader_library() -> Arc<ShaderLibrary> {
 
 fn loaded<T: Asset>(id: AssetId, value: T) -> Handle<T> {
     let handle = Handle::new(id);
-    handle.set_loading();
-    handle.set_loaded(value);
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, value);
     handle
 }
 
@@ -106,11 +106,11 @@ fn spawn_sprite(world: &mut World, sprite: Handle<Sprite>, position: Vec2) {
     world.add_component(entity, SpriteRenderer::new(sprite));
     world.add_component(
         entity,
-        WorldTransform2D {
-            position,
-            rotation: 0.0,
-            scale: Vec2::ONE,
-        },
+        acacia_ecs::Transform2D::identity()
+            .with_local_position(position)
+            .with_local_rotation(0.0)
+            .with_local_scale(Vec2::ONE)
+            .to_world(),
     );
 }
 

@@ -10,11 +10,7 @@ use acacia_physics3d::queries::PhysicsQueryFilter3D;
 use acacia_physics3d::{Collider3D as EcsCollider, ColliderProps3D, PhysicsBackend3D, PhysicsSettings3D, Rigidbody3D};
 
 fn make_transform(pos: Vec3) -> WorldTransform3D {
-    WorldTransform3D {
-        position: pos,
-        rotation: Quat::IDENTITY,
-        scale: Vec3::ONE,
-    }
+    acacia_ecs::engine::world_transform_3d(pos, Quat::IDENTITY, Vec3::ONE)
 }
 
 fn make_dynamic_rb() -> Rigidbody3D {
@@ -223,7 +219,8 @@ fn sync_applies_each_changed_setting_to_an_existing_body() {
 
     // Each field changes alone, so a sync that skips unchanged bodies must
     // still see every one of them.
-    transform.position = Vec3::new(1.0, 2.0, 3.0);
+    transform =
+        acacia_ecs::engine::world_transform_3d(Vec3::new(1.0, 2.0, 3.0), transform.rotation(), transform.scale());
     backend.sync_entity(entity, &rb, &transform, None, None, &config);
     let position = backend.body(entity).unwrap().position().translation;
     assert_eq!((position.x, position.y, position.z), (1.0, 2.0, 3.0));

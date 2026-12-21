@@ -51,12 +51,19 @@ fn imported_sprite_resolves_id_only_atlas_and_texture_dependencies() {
     assert!(texture.get().is_some());
     let atlas = server.load_from_bytes::<TextureAtlas>(atlas_id, &bytes);
     server.process_dependencies();
-    assert!(atlas.get().is_some(), "{:?}", atlas.error());
+    assert!(
+        atlas.get().is_some(),
+        "{:?}",
+        acacia_loader::engine::handle_error(&atlas)
+    );
     assert!(sprite.atlas.get().is_none());
     assert!(atlas.get().unwrap().texture.as_ref().unwrap().get().is_none());
 
     let (resolved_atlas, resolved_texture) = resolve_sprite_dependencies(&server, &sprite).unwrap();
-    assert_eq!(resolved_texture.data, [255, 0, 0, 255, 0, 255, 0, 255]);
+    assert_eq!(
+        acacia_image::engine::texture_data(&resolved_texture),
+        [255, 0, 0, 255, 0, 255, 0, 255]
+    );
     assert_eq!(
         sprite_ui_image_uv(&sprite, &resolved_atlas),
         ResolvedUIImage {

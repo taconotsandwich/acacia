@@ -1,5 +1,5 @@
 use acacia_audio_clock::Fade;
-use acacia_audio_device::AudioState;
+use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_event_model::AudioEvent;
 use acacia_audio_mixer::state::options::AudioPlacement;
 use acacia_audio_spatial::spatial::rooms::{RoomGraph2D, RoomGraph3D};
@@ -99,10 +99,9 @@ fn spawn_room_at(
     let entity = spawn(app, component);
     app.world.add_component(
         entity,
-        WorldTransform3D {
-            position: center,
-            ..Default::default()
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(center)
+            .to_world(),
     );
     app.world.add_component(
         entity,
@@ -130,10 +129,9 @@ fn spawn_room_2d(
     let entity = spawn(app, component);
     app.world.add_component(
         entity,
-        WorldTransform2D {
-            position: center,
-            ..Default::default()
-        },
+        acacia_ecs::Transform2D::identity()
+            .with_local_position(center)
+            .to_world(),
     );
     app.world.add_component(
         entity,
@@ -150,10 +148,9 @@ fn spawn_portal_at(app: &mut App, component: AudioPortal, center: Vec3, shape: Z
     let entity = spawn(app, component);
     app.world.add_component(
         entity,
-        WorldTransform3D {
-            position: center,
-            ..Default::default()
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(center)
+            .to_world(),
     );
     app.world.add_component(entity, Zone3D::default().with_shape(shape));
     entity
@@ -170,8 +167,8 @@ fn spawn_door(app: &mut App, openness: f32) -> Entity {
 
 fn loaded<T: acacia_core::Asset>(value: T) -> Handle<T> {
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(value);
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, value);
     handle
 }
 
@@ -209,8 +206,7 @@ fn constant_clip(amplitude: f32) -> AudioClip {
 
 fn play_at(app: &mut App, position: Vec3) -> AudioVoiceId {
     let clip = constant_clip(0.5);
-    app.world
-        .resource_mut::<AudioState>()
+    AudioState::of_mut(app.world.resource_mut::<Audio>())
         .play(
             &clip,
             &AudioPlayOptions {
@@ -223,8 +219,7 @@ fn play_at(app: &mut App, position: Vec3) -> AudioVoiceId {
 }
 
 fn set_listener(app: &App, position: Vec3) {
-    app.world
-        .resource::<AudioState>()
+    AudioState::of(&app.world.resource::<Audio>())
         .set_listener(
             0,
             Some(AudioListener {
@@ -240,8 +235,7 @@ fn set_listener(app: &App, position: Vec3) {
 
 fn set_listener_2d(app: &App, position: Vec2) {
     set_listener(app, position.extend(0.0));
-    app.world
-        .resource::<AudioState>()
+    AudioState::of(&app.world.resource::<Audio>())
         .set_listener_zone_filter(
             0,
             acacia_audio_spatial::spatial::listeners::ListenerZoneFilter {
@@ -253,7 +247,7 @@ fn set_listener_2d(app: &App, position: Vec2) {
 }
 
 fn render(app: &App, frames: usize) -> Vec<f32> {
-    app.world.resource::<AudioState>().render(frames).unwrap()
+    AudioState::of(&app.world.resource::<Audio>()).render(frames).unwrap()
 }
 
 fn rms(samples: &[f32]) -> f32 {
@@ -288,7 +282,7 @@ fn a_listener_hears_through_an_open_portal_and_closing_it_drops_the_level() {
     let portal = spawn_door(&mut app, 1.0);
     close(level(&mut app), direct);
     let route = |app: &App| {
-        let paths = app.world.resource::<AudioState>().voice_paths(voice);
+        let paths = AudioState::of(&app.world.resource::<Audio>()).voice_paths(voice);
         paths.0[0].map(|path| path.gain)
     };
     assert_eq!(route(&app), Some(1.0));
@@ -316,7 +310,7 @@ fn a_room_with_no_portal_blocks_sound_and_removing_it_restores_the_route() {
     app.world.despawn(kitchen);
     close(level(&mut app), direct);
     assert_eq!(
-        app.world.resource::<AudioState>().voice_paths(voice),
+        AudioState::of(&app.world.resource::<Audio>()).voice_paths(voice),
         VoicePaths::default()
     );
 }
@@ -338,7 +332,7 @@ fn shared_space(with_rooms: bool) -> Vec<u32> {
         samples.extend(render(&app, frames));
     }
     assert_eq!(
-        app.world.resource::<AudioState>().voice_paths(voice),
+        AudioState::of(&app.world.resource::<Audio>()).voice_paths(voice),
         VoicePaths::default()
     );
     samples.iter().map(|sample| sample.to_bits()).collect()
@@ -455,7 +449,8 @@ fn a_room_owns_one_reverb_zone_that_follows_it() {
     app.run_once();
     app.run_once();
     {
-        let audio = app.world.resource::<AudioState>();
+        let audio_audio = app.world.resource::<Audio>();
+        let audio = AudioState::of(&audio_audio);
         let recorded = audio.reverb_sends().recorded();
         assert_eq!(recorded.buses[0], Some(BusId(9)));
         assert_eq!(recorded.rooms_3d.len(), 1);
@@ -467,17 +462,16 @@ fn a_room_owns_one_reverb_zone_that_follows_it() {
 
     let moved = Vec3::new(3.0, 0.0, 0.0);
     let updated_profile = reverb_profile(&app.world, "Verb", 0.25, 0xFF, 0.0);
-    app.world
-        .get_component_mut::<WorldTransform3D>(entity)
-        .unwrap()
-        .position = moved;
+    let wt = app.world.get_component_mut::<WorldTransform3D>(entity).unwrap();
+    *wt = acacia_ecs::engine::world_transform_3d(moved, wt.rotation(), wt.scale());
     app.world
         .get_component_mut::<Zone3D>(entity)
         .unwrap()
         .set_profile(updated_profile);
     app.run_once();
     {
-        let audio = app.world.resource::<AudioState>();
+        let audio_audio = app.world.resource::<Audio>();
+        let audio = AudioState::of(&audio_audio);
         let recorded = audio.reverb_sends().recorded();
         assert_eq!(recorded.rooms_3d.len(), 1);
         assert_eq!(recorded.rooms_3d[0].send.as_ref().unwrap().level, 0.25);
@@ -492,7 +486,8 @@ fn a_room_owns_one_reverb_zone_that_follows_it() {
 
     app.world.despawn(entity);
     app.run_once();
-    let audio = app.world.resource::<AudioState>();
+    let audio_audio = app.world.resource::<Audio>();
+    let audio = AudioState::of(&audio_audio);
     let recorded = audio.reverb_sends().recorded();
     assert!(recorded.rooms_3d.is_empty());
     assert_eq!(recorded.buses, [None; MAX_REVERB_BUSES]);
@@ -512,7 +507,8 @@ fn an_unknown_reverb_bus_is_reported_and_makes_no_zone() {
         Some(profile),
     );
     app.run_once();
-    let audio = app.world.resource::<AudioState>();
+    let audio_audio = app.world.resource::<Audio>();
+    let audio = AudioState::of(&audio_audio);
     assert_eq!(audio.reverb_sends().buses(), &[None; MAX_REVERB_BUSES]);
     assert_eq!(audio.room_issues().len(), 1, "{:?}", audio.room_issues());
     assert!(audio.room_issues()[0].contains("unknown audio bus name"));
@@ -523,8 +519,7 @@ fn a_listener_in_a_room_sends_to_the_room_reverb_bus() {
     let measure = |with_bus: bool| {
         let mut app = reverb_app();
         let clip = constant_clip(0.5);
-        app.world
-            .resource_mut::<AudioState>()
+        AudioState::of_mut(app.world.resource_mut::<Audio>())
             .play(
                 &clip,
                 &AudioPlayOptions {
@@ -556,7 +551,7 @@ fn a_listener_in_a_room_sends_to_the_room_reverb_bus() {
 /// A bank holding an event that plays a constant at `amplitude`, as a reference
 /// a room can name.
 fn tone(app: &App, name: &str, amplitude: f32) -> String {
-    let banks = app.world.resource::<AudioState>().banks().clone();
+    let banks = AudioState::of(&app.world.resource::<Audio>()).banks().clone();
     let bank = banks.create(name).unwrap();
     let clip = loaded(constant_clip(amplitude));
     banks
@@ -631,7 +626,7 @@ fn a_room_tone_follows_the_listener_between_rooms() {
     let near = settled_level(&mut app);
     assert!(near > 0.1, "{near}");
     assert_eq!(playing(&app), std::slice::from_ref(&hall_tone));
-    assert!(app.world.resource::<AudioState>().room_issues().is_empty());
+    assert!(AudioState::of(&app.world.resource::<Audio>()).room_issues().is_empty());
 
     // Three metres from where it started: a tone left behind would attenuate.
     set_listener(&app, HALL + Vec3::new(3.0, 0.0, 0.0));
@@ -717,8 +712,7 @@ fn a_corner_sounds_from_the_virtual_position_with_the_curve_applied() {
     let routed = level(&mut app);
     close(routed, at_the_virtual_position * 0.8);
 
-    app.world
-        .resource_mut::<AudioState>()
+    AudioState::of_mut(app.world.resource_mut::<Audio>())
         .set_diffraction_settings(acacia_audio_spatial::schema::AudioDiffractionSettings {
             points: vec![(0.0, 0.0)],
             ..Default::default()
@@ -739,7 +733,8 @@ fn a_room_tone_no_asset_can_satisfy_is_reported() {
         HALL,
     );
     app.run_once();
-    let audio = app.world.resource::<AudioState>();
+    let audio_audio = app.world.resource::<Audio>();
+    let audio = AudioState::of(&audio_audio);
     assert_eq!(audio.room_issues().len(), 1, "{:?}", audio.room_issues());
     assert!(audio.room_issues()[0].contains("room tone 'bank:999/missing'"));
 }
@@ -793,7 +788,8 @@ fn invalid_room_and_portal_zone_setups_emit_diagnostics() {
     );
 
     app.run_once();
-    let audio = app.world.resource::<AudioState>();
+    let audio_audio = app.world.resource::<Audio>();
+    let audio = AudioState::of(&audio_audio);
     let issues = audio.room_issues();
     assert!(
         issues
@@ -864,7 +860,8 @@ fn room_and_soft_region_compose_without_double_counting_the_room_entity() {
     );
 
     app.run_once();
-    let audio = app.world.resource::<AudioState>();
+    let audio_audio = app.world.resource::<Audio>();
+    let audio = AudioState::of(&audio_audio);
     let mut sends = audio.reverb_sends().clone();
     let recorded = sends.recorded();
     assert_eq!(recorded.rooms_3d.len(), 1);
@@ -907,10 +904,9 @@ fn listener_2d_zone_layers_filter_reverb_and_2d_room_tones_do_not_restart() {
     let listener = app.world.spawn();
     app.world.add_component(
         listener,
-        WorldTransform2D {
-            position: Vec2::ZERO,
-            ..Default::default()
-        },
+        acacia_ecs::Transform2D::identity()
+            .with_local_position(Vec2::ZERO)
+            .to_world(),
     );
     app.world.add_component(
         listener,
@@ -925,7 +921,8 @@ fn listener_2d_zone_layers_filter_reverb_and_2d_room_tones_do_not_restart() {
     app.run_once();
     app.run_once();
     {
-        let audio = app.world.resource::<AudioState>();
+        let audio_audio = app.world.resource::<Audio>();
+        let audio = AudioState::of(&audio_audio);
         let mix = audio.reverb_sends().clone().mix(&audio.listeners());
         assert_eq!(mix.levels[0], [0.0; MAX_REVERB_BUSES]);
     }
@@ -938,16 +935,15 @@ fn listener_2d_zone_layers_filter_reverb_and_2d_room_tones_do_not_restart() {
         .zone_layers = ZoneLayerMask::new(0b10);
     app.run_once();
     {
-        let audio = app.world.resource::<AudioState>();
+        let audio_audio = app.world.resource::<Audio>();
+        let audio = AudioState::of(&audio_audio);
         let mix = audio.reverb_sends().clone().mix(&audio.listeners());
         let slot = mix.buses.iter().position(|bus| *bus == Some(BusId(9))).unwrap();
         assert!((mix.levels[0][slot] - 0.75).abs() < 1e-6);
     }
 
-    app.world
-        .get_component_mut::<WorldTransform2D>(listener)
-        .unwrap()
-        .position = Vec2::new(10.0, 0.0);
+    let wt = app.world.get_component_mut::<WorldTransform2D>(listener).unwrap();
+    *wt = acacia_ecs::engine::world_transform_2d(Vec2::new(10.0, 0.0), wt.rotation(), wt.scale());
     app.run_once();
     assert_eq!(app.world.resource::<RoomTones>().playing[&shared_tone].event, event);
 

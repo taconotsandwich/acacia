@@ -66,11 +66,10 @@ fn fixture(gpu: &GpuDevice, bounce: f32, dampen: f32) -> (App, Entity) {
         .add_component(surface, MeshRenderer::default().with_material(material));
     app.world.add_component(
         surface,
-        WorldTransform3D {
-            position: Vec3::new(0.0, 0.0, SURFACE_Z + 0.5),
-            scale: Vec3::new(10.0, 10.0, 1.0),
-            ..Default::default()
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(Vec3::new(0.0, 0.0, SURFACE_Z + 0.5))
+            .with_local_scale(Vec3::new(10.0, 10.0, 1.0))
+            .to_world(),
     );
 
     let mut effect = ParticleEffect::default();
@@ -104,7 +103,7 @@ fn check_response(bounce: f32, dampen: f32, expected_velocity: f32) {
     };
     let (mut app, emitter) = fixture(&gpu, bounce, dampen);
     for _ in 0..4 {
-        app.world.resource_mut::<Time>().advance_seconds_before_schedule(DT);
+        acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<Time>()).advance_seconds_before_schedule(DT);
         app.run_frame(FrameExecution::UpdateAndRender);
     }
     app.world
@@ -117,7 +116,7 @@ fn check_response(bounce: f32, dampen: f32, expected_velocity: f32) {
                 .with_velocity(Vec3::new(0.0, 0.0, 3.0)),
         );
     for frame in 0..3 {
-        app.world.resource_mut::<Time>().advance_seconds_before_schedule(DT);
+        acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<Time>()).advance_seconds_before_schedule(DT);
         app.run_frame(FrameExecution::UpdateAndRender);
         let pass_names: Vec<String> = {
             let graph = app.world.resource::<RenderGraph>();

@@ -4,32 +4,36 @@ fn run(mode: TweenCycleMode, cycles: u64, duration: f64, steps: &[f64]) -> (Vec3
     let mut world = make_world(4);
     let entity = world.spawn();
     world.add_component(entity, Transform3D::identity());
-    let handle = TweenClip::to(
-        TweenTarget::local_position_3d(entity).unwrap(),
-        Vec3::X,
-        duration,
-        TweenSettings {
-            ease: acacia_tween::Ease::InQuad,
-            repeat: if cycles == 0 {
-                acacia_tween::TweenRepeat::forever(mode)
-            } else if mode == TweenCycleMode::Yoyo {
-                acacia_tween::TweenRepeat::yoyo((cycles / 2) as u32).unwrap()
-            } else {
-                acacia_tween::TweenRepeat::restart(cycles as u32).unwrap()
+    let handle = acacia_tween::engine::clip_play(
+        &TweenClip::to(
+            TweenTarget::local_position_3d(entity).unwrap(),
+            Vec3::X,
+            duration,
+            TweenSettings {
+                ease: acacia_tween::Ease::InQuad,
+                repeat: if cycles == 0 {
+                    acacia_tween::TweenRepeat::forever(mode)
+                } else if mode == TweenCycleMode::Yoyo {
+                    acacia_tween::TweenRepeat::yoyo((cycles / 2) as u32).unwrap()
+                } else {
+                    acacia_tween::TweenRepeat::restart(cycles as u32).unwrap()
+                },
+                ..Default::default()
             },
-            ..Default::default()
-        },
+        )
+        .unwrap(),
+        &mut world,
     )
-    .unwrap()
-    .play(&mut world)
     .unwrap();
     for &delta in steps {
         let _ = runtime::advance(&mut world, delta, TweenClock::GAME, TweenUpdatePhase::Update);
     }
-    let value = world.get_component::<Transform3D>(entity).unwrap().position;
-    let cycles = handle
-        .is_active(&world)
-        .then(|| handle.get_snapshot(&world).unwrap().completed_cycles);
+    let value = world.get_component::<Transform3D>(entity).unwrap().local_position();
+    let cycles = acacia_tween::engine::handle_is_active(&handle, &world).then(|| {
+        acacia_tween::engine::handle_get_snapshot(&handle, &world)
+            .unwrap()
+            .completed_cycles
+    });
     (value, cycles, completed_count(&mut world))
 }
 
@@ -82,28 +86,44 @@ fn separate_world_and_parent_roots_keep_hierarchy_write_order_across_intermediat
     let child = world.spawn();
     world.add_component(child, Parent(parent));
     world.add_component(child, Transform3D::identity());
-    TweenClip::to(
-        TweenTarget::world_position_3d(child).unwrap(),
-        Vec3::X * 10.,
-        1.0,
-        TweenSettings::default(),
+    acacia_tween::engine::clip_play(
+        &TweenClip::to(
+            TweenTarget::world_position_3d(child).unwrap(),
+            Vec3::X * 10.,
+            1.0,
+            TweenSettings::default(),
+        )
+        .unwrap(),
+        &mut world,
     )
-    .unwrap()
-    .play(&mut world)
     .unwrap();
-    TweenClip::to(
-        TweenTarget::local_position_3d(parent).unwrap(),
-        Vec3::X * 4.,
-        1.0,
-        TweenSettings::default(),
+    acacia_tween::engine::clip_play(
+        &TweenClip::to(
+            TweenTarget::local_position_3d(parent).unwrap(),
+            Vec3::X * 4.,
+            1.0,
+            TweenSettings::default(),
+        )
+        .unwrap(),
+        &mut world,
     )
-    .unwrap()
-    .play(&mut world)
     .unwrap();
     runtime::advance(&mut world, 0.25, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
-    assert_eq!(world.get_component::<Transform3D>(parent).unwrap().position.x, 1.0);
-    assert_eq!(world.get_component::<Transform3D>(child).unwrap().position.x, 1.5);
+    assert_eq!(
+        world.get_component::<Transform3D>(parent).unwrap().local_position().x,
+        1.0
+    );
+    assert_eq!(
+        world.get_component::<Transform3D>(child).unwrap().local_position().x,
+        1.5
+    );
     runtime::advance(&mut world, 0.25, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
-    assert_eq!(world.get_component::<Transform3D>(parent).unwrap().position.x, 2.0);
-    assert_eq!(world.get_component::<Transform3D>(child).unwrap().position.x, 3.0);
+    assert_eq!(
+        world.get_component::<Transform3D>(parent).unwrap().local_position().x,
+        2.0
+    );
+    assert_eq!(
+        world.get_component::<Transform3D>(child).unwrap().local_position().x,
+        3.0
+    );
 }

@@ -7,8 +7,8 @@ use acacia_scripting_core::error_buffer::peek_last_error;
 fn fixture() -> (u64, std::sync::Weak<AudioClip>) {
     let clip = AudioClip::buffered([0.25; 8].into(), 48_000, 1, 8, 8.0 / 48_000.0);
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    assert!(handle.set_loaded(clip));
+    acacia_loader::engine::handle_set_loading(&handle);
+    assert!(acacia_loader::engine::handle_set_loaded(&handle, clip));
     let weak = Arc::downgrade(&handle.get().unwrap());
     (alloc_asset_handle(UntypedHandle::from_typed(&handle)), weak)
 }

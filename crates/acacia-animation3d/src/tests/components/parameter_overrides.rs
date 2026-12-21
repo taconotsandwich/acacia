@@ -9,8 +9,8 @@ use acacia_value::Value;
 use glam::Vec3;
 use std::sync::Arc;
 
-const A: PlaybackOwner = PlaybackOwner::from_raw(1);
-const B: PlaybackOwner = PlaybackOwner::from_raw(2);
+const A: PlaybackOwner = acacia_core::engine::playback_owner_from_raw(1);
+const B: PlaybackOwner = acacia_core::engine::playback_owner_from_raw(2);
 
 fn layout() -> ParameterLayout {
     let mut layout = ParameterLayout::default();
@@ -137,9 +137,13 @@ fn invalid_writes_change_nothing() {
 fn owned_values_are_bounded_but_an_owner_can_still_update_its_own() {
     let mut animator = animator();
     for owner in 1..=MAX_PARAMETER_OVERRIDES as u64 {
-        set(&mut animator, PlaybackOwner::from_raw(owner), owner as f32);
+        set(
+            &mut animator,
+            acacia_core::engine::playback_owner_from_raw(owner),
+            owner as f32,
+        );
     }
-    let late = PlaybackOwner::from_raw(1000);
+    let late = acacia_core::engine::playback_owner_from_raw(1000);
     assert!(!animator.set_owned_parameter(late, "speed", Value::from_f32(1.0)));
     set(&mut animator, A, 2.0);
     assert_eq!(speed(&animator), 2.0);
@@ -221,10 +225,10 @@ fn a_graph_is_pending_only_while_it_can_still_arrive() {
 
     let handle = Handle::<AnimationGraph>::new(id);
     waiting.set_graph_handle(handle.clone());
-    assert!(handle.set_loading());
+    assert!(acacia_loader::engine::handle_set_loading(&handle));
     assert!(waiting.is_graph_pending(&empty), "a load is running");
 
-    assert!(handle.set_missing());
+    assert!(acacia_loader::engine::handle_set_missing(&handle));
     assert!(!waiting.is_graph_pending(&cataloged), "the load ended");
 
     let graph = Arc::new(AnimationGraph {

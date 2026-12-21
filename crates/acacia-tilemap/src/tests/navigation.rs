@@ -38,8 +38,8 @@ fn tileset(defs: Vec<TileDef2D>, tile_size: UVec2) -> Tileset2D {
 
 fn spawn(world: &mut World, bounds: RectInt, cells: Vec<TileCell2D>, defs: Vec<TileDef2D>, tile_size: UVec2) -> Entity {
     let handle = Handle::<Tileset2D>::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(tileset(defs, tile_size));
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, tileset(defs, tile_size));
     let map = Tilemap2D::with_tiles(handle, Handle::<TileData2D>::new(AssetId::new()), bounds, 0, 0, cells).unwrap();
     let entity = world.spawn();
     world.add_component(entity, map);
@@ -179,7 +179,10 @@ fn tile_asset_projection_and_scale_changes_replace_sources_and_missing_assets_cl
         .set_tile(IVec2::ZERO, TileCell2D::new(0))
         .unwrap();
     let handle = world.get_component::<Tilemap2D>(entity).unwrap().tileset().clone();
-    assert!(handle.reload_with(tileset(vec![full(5)], UVec2::splat(32))));
+    assert!(acacia_loader::engine::handle_reload_with(
+        &handle,
+        tileset(vec![full(5)], UVec2::splat(32))
+    ));
     tilemap_navigation_sources_system(&mut world);
     assert_eq!(source(&world, entity).outlines[0].area, 5);
     assert_eq!(source(&world, entity).outlines[0].points[2], Vec2::splat(2.0));

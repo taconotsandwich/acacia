@@ -40,11 +40,10 @@ fn area_light(app: &mut acacia_app::App, scene: Scene) -> acacia_ecs::Entity {
     }
     app.world.add_component(
         entity,
-        WorldTransform3D {
-            position: FACE + Vec3::new(-8.0, 0.0, 8.0),
-            rotation: Quat::from_rotation_y(3.0 * std::f32::consts::FRAC_PI_4 + scene.yaw),
-            ..Default::default()
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(FACE + Vec3::new(-8.0, 0.0, 8.0))
+            .with_local_rotation(Quat::from_rotation_y(3.0 * std::f32::consts::FRAC_PI_4 + scene.yaw))
+            .to_world(),
     );
     entity
 }

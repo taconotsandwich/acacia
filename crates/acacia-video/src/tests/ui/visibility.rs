@@ -247,8 +247,8 @@ fn a_window_the_resource_does_not_name_is_visible() {
 /// Run the presenter for `frames` frames of a sixtieth of a second each.
 fn advance(world: &mut World, frames: usize) {
     for _ in 0..frames {
-        world
-            .resource_mut::<Time>()
+        acacia_app::engine::TimeState::of_mut(world
+            .resource_mut::<Time>())
             .advance_seconds_before_schedule(1.0 / 60.0);
         world.resource::<AssetServer>().process_dependencies();
         acacia_ui_mount::ui_extension_system(world);
@@ -258,8 +258,8 @@ fn advance(world: &mut World, frames: usize) {
 /// Run the presenter until `condition` holds with the clock stopped, so a test
 /// can wait on the decoder without the position moving under it.
 fn settle(world: &mut World, condition: impl Fn(&World) -> bool) {
-    world
-        .resource_mut::<Time>()
+    acacia_app::engine::TimeState::of_mut(world
+        .resource_mut::<Time>())
         .advance_seconds_before_schedule(0.0);
     update_until(world, condition);
 }

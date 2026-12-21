@@ -96,9 +96,7 @@ impl ImageMotionHarness {
     }
 
     fn step(&mut self, dt_secs: f32) {
-        self.app
-            .world
-            .resource_mut::<Time>()
+        acacia_app::engine::TimeState::of_mut(self.app.world.resource_mut::<Time>())
             .advance_before_schedule(Duration::from_secs_f64(f64::from(dt_secs)));
         self.app.update();
     }

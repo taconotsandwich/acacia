@@ -45,10 +45,9 @@ fn spawn_light(app: &mut App, x: f32) -> acacia_ecs::Entity {
     );
     app.world.add_component(
         light,
-        WorldTransform2D {
-            position: Vec2::new(x, 0.0),
-            ..Default::default()
-        },
+        acacia_ecs::Transform2D::identity()
+            .with_local_position(Vec2::new(x, 0.0))
+            .to_world(),
     );
     light
 }

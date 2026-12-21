@@ -19,9 +19,9 @@ use std::sync::Arc;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioBank, AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioCodec, AudioCommand, AudioError, AudioEvent,
-    AudioEventId, AudioEvents, AudioInspection, AudioMixer, AudioMixerSettings, AudioPlugin, AudioSnapshot, AudioState,
-    BeatClock, Quantization,
+    Audio, AudioBank, AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioCodec, AudioCommand, AudioError,
+    AudioEvent, AudioEventId, AudioEvents, AudioInspection, AudioMixer, AudioMixerSettings, AudioPlugin, AudioSnapshot,
+    BeatClock, Quantization, engine::AudioState,
 };
 use acacia_audio_codec::stream::source::StreamSource;
 use acacia_loader::{AssetLoaderPlugin, Handle};
@@ -87,21 +87,24 @@ impl Runtime {
     /// A clip named `path`, `frames` long, so a voice's length says which it is.
     pub(super) fn clip(&mut self, path: &str, frames: usize) {
         let handle = Handle::new(AssetId::new());
-        handle.set_loading();
-        handle.set_loaded(AudioClip::buffered(
-            vec![0.5; frames].into(),
-            48_000,
-            1,
-            frames as u64,
-            frames as f64 / 48_000.0,
-        ));
+        acacia_loader::engine::handle_set_loading(&handle);
+        acacia_loader::engine::handle_set_loaded(
+            &handle,
+            AudioClip::buffered(
+                vec![0.5; frames].into(),
+                48_000,
+                1,
+                frames as u64,
+                frames as f64 / 48_000.0,
+            ),
+        );
         self.clips.insert(path.to_owned(), handle);
     }
 
     pub(super) fn event(&mut self, path: &str, definition: AudioEvent) {
         let handle = Handle::new(AssetId::new());
-        handle.set_loading();
-        handle.set_loaded(definition);
+        acacia_loader::engine::handle_set_loading(&handle);
+        acacia_loader::engine::handle_set_loaded(&handle, definition);
         self.definitions.insert(path.to_owned(), handle);
     }
 
@@ -184,7 +187,10 @@ impl Stage {
         app.add_plugin(AssetLoaderPlugin);
         app.add_resource(AudioMixerSettings::default());
         app.add_plugin(AudioPlugin::without_output());
-        let bank = app.world.resource::<AudioState>().banks().create("authoring").unwrap();
+        let bank = AudioState::of(&app.world.resource::<Audio>())
+            .banks()
+            .create("authoring")
+            .unwrap();
         Self {
             app,
             bank,
@@ -196,9 +202,7 @@ impl Stage {
     pub(super) fn clip(&self, name: &str, frames: u32) -> String {
         let file = self.files.path().join(format!("{name}.wav"));
         std::fs::write(&file, wav(frames)).unwrap();
-        self.app
-            .world
-            .resource::<AudioState>()
+        AudioState::of(&self.app.world.resource::<Audio>())
             .banks()
             .load_clip(
                 self.bank,
@@ -216,12 +220,15 @@ impl Stage {
 
     /// Render `frames`, then run the frame that follows.
     pub(super) fn pump(&mut self, frames: usize) {
-        self.app.world.resource::<AudioState>().render(frames).unwrap();
+        AudioState::of(&self.app.world.resource::<Audio>())
+            .render(frames)
+            .unwrap();
         self.app.update();
     }
 
     pub(super) fn voices(&self) -> usize {
-        let state = self.app.world.resource::<AudioState>();
+        let state_audio = self.app.world.resource::<Audio>();
+        let state = AudioState::of(&state_audio);
         let mixer = self.app.world.resource::<AudioMixer>();
         AudioInspection::capture(&state, &mixer, None, None).voices.len()
     }

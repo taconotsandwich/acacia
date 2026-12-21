@@ -1,7 +1,6 @@
 use crate::ffi_types::FfiAudioSpeakerLayout;
 use acacia_ffi_abi::{self as abi, ArgError, In, Out};
 use acacia_scripting_core::error_buffer::report;
-use acacia_scripting_core::ffi::access::read_resource;
 use acacia_scripting_core::{StatusCode, error_buffer::set_last_error, ffi::access::write_world};
 
 use crate::device::voice::with_audio_state_mut;
@@ -19,9 +18,9 @@ use acacia_audio_spatial::spatial::hrtf::AudioSpatializer;
 fn with_state_and_mixer(update: impl FnOnce(&mut AudioState, &mut AudioMixer) -> Result<(), AudioError>) -> StatusCode {
     let result = write_world(|world| {
         let resources = world.resources();
-        let mut state = resources.borrow_mut::<AudioState>()?;
+        let mut audio = resources.borrow_mut::<acacia_audio_device::Audio>()?;
         let mut mixer = resources.borrow_mut::<AudioMixer>()?;
-        Some(update(&mut state, &mut mixer))
+        Some(update(AudioState::of_mut(&mut audio), &mut mixer))
     });
     match result {
         Some(Some(Ok(()))) => StatusCode::Ok,
@@ -186,7 +185,7 @@ pub extern "C" fn acacia_audio_output_object_counts(objects: Out<'_, u32>, folde
         if folded.is_null() {
             return report("folded", ArgError::Null { len: None });
         }
-        let counts = read_resource::<AudioState, _>(|state| {
+        let counts = crate::read_audio(|state| {
             (
                 state.audio_objects().len() as u32,
                 state.folded_audio_objects().count() as u32,

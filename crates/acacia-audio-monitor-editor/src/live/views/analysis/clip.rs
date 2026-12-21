@@ -9,8 +9,9 @@ use std::time::{Duration, Instant};
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioClip, AudioClipAnalysis, AudioClipAnalysisOptions, AudioClipAnalysisState, AudioClipLoadType, AudioPlugin,
-    AudioSpectrumOptions, AudioSpectrumSnapshot, AudioState, LoudnessInspection, SpectrumInspection,
+    Audio, AudioClip, AudioClipAnalysis, AudioClipAnalysisOptions, AudioClipAnalysisState, AudioClipLoadType,
+    AudioPlugin, AudioSpectrumOptions, AudioSpectrumSnapshot, LoudnessInspection, SpectrumInspection,
+    engine::AudioState,
 };
 use acacia_loader::AssetLoaderPlugin;
 
@@ -98,7 +99,7 @@ fn read(
             spectrum: Some(options),
             ..Default::default()
         },
-        &app.world.resource::<AudioState>().memory(),
+        &AudioState::of(&app.world.resource::<Audio>()).memory(),
     )
     .map_err(|error| error.to_string())?;
     let mut snapshot = AudioSpectrumSnapshot::default();
@@ -155,9 +156,16 @@ fn open(path: &Path) -> Result<(App, AudioClip), String> {
     app.add_plugin(AssetLoaderPlugin);
     app.add_plugin(AudioPlugin::without_output());
     let clip = {
-        let state = app.world.resource::<AudioState>();
-        load_single_clip(&state, BANK, CLIP, path, AudioClipLoadType::Streaming, SCAN_FRAMES)
-            .map_err(|error| error.to_string())?
+        let audio = app.world.resource::<Audio>();
+        load_single_clip(
+            AudioState::of(&audio),
+            BANK,
+            CLIP,
+            path,
+            AudioClipLoadType::Streaming,
+            SCAN_FRAMES,
+        )
+        .map_err(|error| error.to_string())?
     };
     Ok((app, AudioClip::clone(&clip)))
 }

@@ -30,13 +30,13 @@ fn resolve(context: &mut UIImageResolveContext<'_>) -> Option<ResolvedUIImage> {
             .repeat(2),
         _ => return None,
     };
-    assert!(context.upload_texture(&acacia_image::Texture {
-        width: 4,
-        height: 2,
-        format: acacia_image::ImageFormat::Rgba8,
+    assert!(context.upload_texture(&acacia_image::engine::texture_new(
+        4,
+        2,
+        acacia_image::ImageFormat::Rgba8,
         data,
-        mips: Vec::new(),
-    }));
+        Vec::new()
+    )));
     Some(ResolvedUIImage {
         uv_min: [0.0; 2],
         uv_max: [1.0; 2],

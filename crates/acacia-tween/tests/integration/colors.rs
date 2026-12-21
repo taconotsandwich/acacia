@@ -21,26 +21,26 @@ fn color_output_retains_the_delivered_value_for_the_next_activation() {
     let mut world = World::new();
     let value = Arc::new(Mutex::new(Color::CLEAR));
     let delivered = value.clone();
-    let target = TweenTarget::output(Color::CLEAR, move |_, color| *delivered.lock().unwrap() = color).unwrap();
-    let handle = TweenClip::to(
-        target.clone(),
-        Color::WHITE,
-        1.,
-        TweenSettings {
-            ease: Ease::out_back(2.).unwrap(),
-            ..manual()
-        },
+    let target =
+        acacia_tween::engine::target_output(Color::CLEAR, move |_, color| *delivered.lock().unwrap() = color).unwrap();
+    let handle = acacia_tween::engine::clip_play(
+        &TweenClip::to(
+            target.clone(),
+            Color::WHITE,
+            1.,
+            TweenSettings {
+                ease: Ease::out_back(2.).unwrap(),
+                ..manual()
+            },
+        )
+        .unwrap(),
+        &mut world,
     )
-    .unwrap()
-    .play(&mut world)
     .unwrap();
     tick(&mut world, 0.5);
     assert_eq!(*value.lock().unwrap(), Color::WHITE);
-    handle.kill(&mut world).unwrap();
-    TweenClip::to(target, Color::CLEAR, 1., manual())
-        .unwrap()
-        .play(&mut world)
-        .unwrap();
+    acacia_tween::engine::handle_kill(&handle, &mut world).unwrap();
+    acacia_tween::engine::clip_play(&TweenClip::to(target, Color::CLEAR, 1., manual()).unwrap(), &mut world).unwrap();
     tick(&mut world, 0.5);
     let c = *value.lock().unwrap();
     let mid = [c.r, c.g, c.b, c.a];
@@ -60,7 +60,14 @@ fn bounded_color_fields_saturate_and_preview_restores() {
     world.register_component::<Tint>("Tint");
     let entity = world.spawn();
     world.add_component(entity, Tint(Color::WHITE));
-    let field = TweenBinding::register_native::<Tint>(&mut world, "color", 0, |v| v.0, |v, color| v.0 = color).unwrap();
+    let field = acacia_tween::engine::binding_register_native::<_, Tint>(
+        &mut world,
+        "color",
+        0,
+        |v| v.0,
+        |v, color| v.0 = color,
+    )
+    .unwrap();
     let target = TweenTarget::component(entity, field).unwrap();
     let clip = TweenClip::to(
         target,
@@ -88,19 +95,23 @@ fn color_cycles_apply_offsets_before_saturation_and_match_partitioned_time() {
         let mut world = World::new();
         let value = Arc::new(Mutex::new(Color::CLEAR));
         let observed = value.clone();
-        let target = TweenTarget::output(Color::CLEAR, move |_, color| *observed.lock().unwrap() = color).unwrap();
-        let handle = TweenClip::to(
-            target,
-            step,
-            1.,
-            TweenSettings {
-                repeat: TweenRepeat::incremental(4).unwrap(),
-                ease: Ease::in_back(2.).unwrap(),
-                ..manual()
-            },
+        let target =
+            acacia_tween::engine::target_output(Color::CLEAR, move |_, color| *observed.lock().unwrap() = color)
+                .unwrap();
+        let handle = acacia_tween::engine::clip_play(
+            &TweenClip::to(
+                target,
+                step,
+                1.,
+                TweenSettings {
+                    repeat: TweenRepeat::incremental(4).unwrap(),
+                    ease: Ease::in_back(2.).unwrap(),
+                    ..manual()
+                },
+            )
+            .unwrap(),
+            &mut world,
         )
-        .unwrap()
-        .play(&mut world)
         .unwrap();
         if small {
             for _ in 0..14 {
@@ -109,7 +120,7 @@ fn color_cycles_apply_offsets_before_saturation_and_match_partitioned_time() {
         } else {
             tick(&mut world, 3.5);
         }
-        assert!(handle.is_active(&world));
+        assert!(acacia_tween::engine::handle_is_active(&handle, &world));
         let actual = *value.lock().unwrap();
         for (channel, expected) in [actual.r, actual.g, actual.b, actual.a]
             .into_iter()
@@ -119,7 +130,7 @@ fn color_cycles_apply_offsets_before_saturation_and_match_partitioned_time() {
         }
         tick(&mut world, 0.5);
         assert_eq!(*value.lock().unwrap(), Color::WHITE);
-        assert!(!handle.is_active(&world));
+        assert!(!acacia_tween::engine::handle_is_active(&handle, &world));
     }
 }
 
@@ -134,19 +145,25 @@ fn color_wire_values_and_bindings_remain_distinct_from_unrestricted_vectors() {
     let mut world = World::new();
     let mut bindings = TweenBindings::new();
     bindings
-        .bind_target("rgba", TweenTarget::output(Vec4::ZERO, |_, _| {}).unwrap())
+        .bind_target(
+            "rgba",
+            acacia_tween::engine::target_output(Vec4::ZERO, |_, _| {}).unwrap(),
+        )
         .unwrap();
     assert_eq!(
-        decoded.play_with(&mut world, &bindings).unwrap_err(),
+        acacia_tween::engine::clip_play_with(&decoded, &mut world, &bindings).unwrap_err(),
         TweenError::TypeMismatch
     );
     let mut malformed: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
     malformed["nodes"][0]["to"]["color"]["r"] = 2.0.into();
     assert!(TweenClip::deserialize(&serde_json::to_vec(&malformed).unwrap()).is_err());
     bindings
-        .bind_target("rgba", TweenTarget::output(Color::CLEAR, |_, _| {}).unwrap())
+        .bind_target(
+            "rgba",
+            acacia_tween::engine::target_output(Color::CLEAR, |_, _| {}).unwrap(),
+        )
         .unwrap();
-    decoded.play_with(&mut world, &bindings).unwrap();
+    acacia_tween::engine::clip_play_with(&decoded, &mut world, &bindings).unwrap();
     tick(&mut world, 1.);
 }
 
@@ -159,14 +176,16 @@ fn hdr_material_vectors_preserve_values_above_one() {
     let mut store = MaterialStore::new();
     store.insert(id, PbrMaterial::default());
     world.insert_resource(store);
-    TweenClip::to(
-        TweenTarget::<Vec4>::material_color(id, "emissive_color").unwrap(),
-        Vec4::new(4., 6., 8., 1.),
-        1.,
-        manual(),
+    acacia_tween::engine::clip_play(
+        &TweenClip::to(
+            TweenTarget::<Vec4>::material_color(id, "emissive_color").unwrap(),
+            Vec4::new(4., 6., 8., 1.),
+            1.,
+            manual(),
+        )
+        .unwrap(),
+        &mut world,
     )
-    .unwrap()
-    .play(&mut world)
     .unwrap();
     tick(&mut world, 1.);
     assert_eq!(
@@ -181,14 +200,16 @@ fn hdr_material_vectors_preserve_values_above_one() {
         [4., 6., 8.]
     );
     assert!(
-        TweenClip::to(
-            TweenTarget::<Color>::material_color(id, "emissive_color").unwrap(),
-            Color::WHITE,
-            1.,
-            manual()
+        acacia_tween::engine::clip_play(
+            &TweenClip::to(
+                TweenTarget::<Color>::material_color(id, "emissive_color").unwrap(),
+                Color::WHITE,
+                1.,
+                manual()
+            )
+            .unwrap(),
+            &mut world
         )
-        .unwrap()
-        .play(&mut world)
         .is_err()
     );
 }

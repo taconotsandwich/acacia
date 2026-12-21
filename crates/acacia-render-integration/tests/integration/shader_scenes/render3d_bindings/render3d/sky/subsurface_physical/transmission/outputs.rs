@@ -34,11 +34,10 @@ pub(super) fn spawn(app: &mut App, material: PbrMaterial, position: Vec3, scale:
         .add_component(e, MeshRenderer::default().with_material(id).with_casts_shadows(casts));
     app.world.add_component(
         e,
-        WorldTransform3D {
-            position,
-            scale,
-            ..Default::default()
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(position)
+            .with_local_scale(scale)
+            .to_world(),
     );
 }
 

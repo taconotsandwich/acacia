@@ -12,23 +12,23 @@ impl Asset for DummyAsset {
 fn make_loaded_handle() -> (AssetId, UntypedHandle) {
     let id = AssetId::new();
     let handle = Handle::<DummyAsset>::new(id);
-    handle.set_loading();
-    handle.set_loaded(DummyAsset);
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, DummyAsset);
     (id, UntypedHandle::from_typed(&handle))
 }
 
 fn make_loading_handle() -> (AssetId, UntypedHandle) {
     let id = AssetId::new();
     let handle = Handle::<DummyAsset>::new(id);
-    handle.set_loading();
+    acacia_loader::engine::handle_set_loading(&handle);
     (id, UntypedHandle::from_typed(&handle))
 }
 
 fn make_failed_handle() -> (AssetId, UntypedHandle) {
     let id = AssetId::new();
     let handle = Handle::<DummyAsset>::new(id);
-    handle.set_loading();
-    handle.set_failed(alloc::sync::Arc::new(AssetError::NotFound("test".to_string())));
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_failed(&handle, alloc::sync::Arc::new(AssetError::NotFound("test".to_string())));
     (id, UntypedHandle::from_typed(&handle))
 }
 

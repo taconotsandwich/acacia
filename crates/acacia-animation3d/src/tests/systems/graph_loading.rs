@@ -171,8 +171,8 @@ fn test_animation_evaluate_carries_sample_clip_cursor_across_graph_reload() {
         },
     );
 
-    app.world
-        .resource_mut::<Time>()
+    acacia_app::engine::TimeState::of_mut(app.world
+        .resource_mut::<Time>())
         .advance_seconds_before_schedule(0.25);
     app.run_once();
 
@@ -187,8 +187,8 @@ fn test_animation_evaluate_carries_sample_clip_cursor_across_graph_reload() {
         .resource::<AssetServer>()
         .perform_reload(graph_id, b"reloaded graph")
         .expect("graph reload should succeed");
-    app.world
-        .resource_mut::<Time>()
+    acacia_app::engine::TimeState::of_mut(app.world
+        .resource_mut::<Time>())
         .advance_seconds_before_schedule(0.25);
     app.update();
 
@@ -340,7 +340,7 @@ keys = ["project://assets/graphs/simple.acag-test"]
     let start = std::time::Instant::now();
     while handle.state() != AssetState::Loaded {
         if handle.state() == AssetState::Failed {
-            panic!("catalog graph load failed: {:?}", handle.error().as_deref());
+            panic!("catalog graph load failed: {:?}", acacia_loader::engine::handle_error(&handle).as_deref());
         }
         assert!(
             start.elapsed() <= std::time::Duration::from_secs(5),
@@ -450,7 +450,7 @@ fn missing_non_nil_graph_clears_stale_morph_weights_but_nil_graph_preserves_manu
     let skeleton = make_test_skeleton(1);
     let missing_graph_id = AssetId::new();
     let missing_graph = Handle::<AnimationGraph>::new(missing_graph_id);
-    missing_graph.set_missing();
+    acacia_loader::engine::handle_set_missing(&missing_graph);
     let missing_entity = app.world.spawn();
     app.world.insert(
         missing_entity,

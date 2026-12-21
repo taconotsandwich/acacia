@@ -47,7 +47,7 @@ pub(super) fn bake(
         let mesh = filter.mesh().get().ok_or_else(|| error("requires an imported mesh"))?;
         let transform = gather::global(world, entity);
         let transform =
-            Affine3A::from_scale_rotation_translation(transform.scale, transform.rotation, transform.position);
+            Affine3A::from_scale_rotation_translation(transform.scale(), transform.rotation(), transform.position());
         let side = lightmap_raster::resolution(
             &mesh,
             transform,

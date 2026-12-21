@@ -50,14 +50,18 @@ fn playback_costs() {
                     }
                     if !cold {
                         for _ in 0..16 {
-                            clip.play(&mut world).unwrap().kill(&mut world).unwrap();
+                            acacia_tween::engine::handle_kill(
+                                &acacia_tween::engine::clip_play(&clip, &mut world).unwrap(),
+                                &mut world,
+                            )
+                            .unwrap();
                             TweenPlugin::drain_callbacks(&mut world);
                         }
                     }
                     (world, clip)
                 },
                 |(world, clip)| {
-                    std::hint::black_box(clip.play(world).unwrap());
+                    std::hint::black_box(acacia_tween::engine::clip_play(clip, world).unwrap());
                 },
             );
         }
@@ -67,17 +71,19 @@ fn playback_costs() {
         || {
             let (mut world, entity) = world();
             for _ in 0..16 {
-                movement(entity, Default::default())
-                    .play(&mut world)
-                    .unwrap()
-                    .kill(&mut world)
-                    .unwrap();
+                acacia_tween::engine::handle_kill(
+                    &acacia_tween::engine::clip_play(&movement(entity, Default::default()), &mut world).unwrap(),
+                    &mut world,
+                )
+                .unwrap();
                 TweenPlugin::drain_callbacks(&mut world);
             }
             (world, entity)
         },
         |(world, entity)| {
-            std::hint::black_box(movement(*entity, Default::default()).play(world).unwrap());
+            std::hint::black_box(
+                acacia_tween::engine::clip_play(&movement(*entity, Default::default()), world).unwrap(),
+            );
         },
     );
     for count in [32, 256, 2048] {
@@ -117,7 +123,7 @@ fn playback_costs() {
                             } else {
                                 movement(shared, settings)
                             };
-                            clip.play(&mut world).unwrap();
+                            acacia_tween::engine::clip_play(&clip, &mut world).unwrap();
                         }
                         advance(&mut world, 0.);
                     }
@@ -178,9 +184,9 @@ fn playback_costs() {
                         } else {
                             movement(target, settings)
                         };
-                        let handle = clip.play(&mut world).unwrap();
+                        let handle = acacia_tween::engine::clip_play(&clip, &mut world).unwrap();
                         if mode == "delivery" {
-                            handle.on_complete(&mut world, |_| {}).unwrap();
+                            acacia_tween::engine::handle_on_complete(&handle, &mut world, |_| {}).unwrap();
                         }
                     }
                     if mode == "mixed" {
@@ -239,7 +245,7 @@ fn playback_costs() {
                 for _ in 1..children {
                     clip = clip.append(leaf.clone()).unwrap();
                 }
-                clip.play(&mut world).unwrap();
+                acacia_tween::engine::clip_play(&clip, &mut world).unwrap();
                 world
             },
             |world| advance(world, 1.),

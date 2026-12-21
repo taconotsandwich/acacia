@@ -37,10 +37,10 @@ impl AudioEvents {
             }
             let handle = instance.nested.pending.as_ref().expect("command event handle");
             if matches!(handle.state(), AssetState::Failed | AssetState::Missing) {
-                return Err(AudioError::InvalidEvent(handle.error().map_or_else(
-                    || "command event asset is missing".into(),
-                    |error| error.to_string(),
-                )));
+                return Err(AudioError::InvalidEvent(
+                    acacia_loader::engine::handle_error(&handle)
+                        .map_or_else(|| "command event asset is missing".into(), |error| error.to_string()),
+                ));
             }
             let Some(definition) = handle.get() else {
                 return Ok(());

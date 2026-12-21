@@ -141,8 +141,8 @@ fn constant_audio(frames: usize) -> AudioClip {
 
 fn constant_clip(frames: usize) -> Handle<AudioClip> {
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(constant_audio(frames));
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, constant_audio(frames));
     handle
 }
 

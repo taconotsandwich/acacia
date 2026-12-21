@@ -31,13 +31,13 @@ impl ViewportRenderer {
             Vec2::new(half.x, half.y),
             Vec2::new(-half.x, half.y),
         ];
-        let cos_r = transform.rotation.cos();
-        let sin_r = transform.rotation.sin();
+        let cos_r = transform.rotation().cos();
+        let sin_r = transform.rotation().sin();
         let corners = local.map(|point| {
-            let scaled = point * transform.scale;
+            let scaled = point * transform.scale();
             Vec2::new(
-                transform.position.x + scaled.x * cos_r - scaled.y * sin_r,
-                transform.position.y + scaled.x * sin_r + scaled.y * cos_r,
+                transform.position().x + scaled.x * cos_r - scaled.y * sin_r,
+                transform.position().y + scaled.x * sin_r + scaled.y * cos_r,
             )
         });
         self.draw_polyline_2d(marks, view_rect, &corners, color);

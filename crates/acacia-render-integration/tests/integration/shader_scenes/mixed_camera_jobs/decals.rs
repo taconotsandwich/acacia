@@ -34,13 +34,13 @@ const RED: acacia_core::Color = acacia_core::Color::new(1.0, 0.0, 0.0, 1.0);
 fn occluded(base_color: acacia_core::Color, occlusion: u8) -> PbrMaterial {
     PbrMaterial::default()
         .with_base_color(base_color)
-        .with_metallic_roughness_texture(Some(loaded(Texture {
-            width: 1,
-            height: 1,
-            format: ImageFormat::Rgba8,
-            data: vec![occlusion, 255, 255, 255],
-            mips: Vec::new(),
-        })))
+        .with_metallic_roughness_texture(Some(loaded(acacia_image::engine::texture_new(
+            1,
+            1,
+            ImageFormat::Rgba8,
+            vec![occlusion, 255, 255, 255],
+            Vec::new(),
+        ))))
 }
 
 /// The pixel on the box of [`world_space_app`], drawn deferred in
@@ -94,11 +94,11 @@ fn box_pixel_authored(gpu: &GpuDevice, box_material: PbrMaterial, decal: bool, a
         // puts the face several units off.
         app.world.add_component(
             entity,
-            WorldTransform3D {
-                position: Vec3::new(-16.0, 0.0, 10.5),
-                rotation: Quat::from_rotation_x(FRAC_PI_2),
-                scale: Vec3::new(24.0, 100.0, 24.0),
-            },
+            acacia_ecs::Transform3D::identity()
+                .with_local_position(Vec3::new(-16.0, 0.0, 10.5))
+                .with_local_rotation(Quat::from_rotation_x(FRAC_PI_2))
+                .with_local_scale(Vec3::new(24.0, 100.0, 24.0))
+                .to_world(),
         );
     }
     author(&mut app);

@@ -32,7 +32,7 @@ pub fn integrate_rvo_agents_3d(mut agents: RvoAgentQuery3D<'_>, rvo: &RvoSimulat
     for (entity, agent, transform) in agents.iter_mut() {
         let pending_move = agent.state.take_pending_move();
         if pending_move != Vec3::ZERO {
-            transform.position += pending_move;
+            transform.set_local_position(transform.local_position() + pending_move);
         }
 
         if agent.on_off_mesh_link || agent.state.has_reached {
@@ -46,7 +46,7 @@ pub fn integrate_rvo_agents_3d(mut agents: RvoAgentQuery3D<'_>, rvo: &RvoSimulat
             agent.state.velocity = Vec3::new(v.x, agent.state.velocity.y, v.y);
         }
 
-        transform.position += agent.state.velocity * dt;
+        transform.set_local_position(transform.local_position() + agent.state.velocity * dt);
 
         let horizontal = Vec3::new(agent.state.velocity.x, 0.0, agent.state.velocity.z);
         if horizontal.length_squared() > 1e-6 {
@@ -54,10 +54,10 @@ pub fn integrate_rvo_agents_3d(mut agents: RvoAgentQuery3D<'_>, rvo: &RvoSimulat
             let target_yaw = forward.x.atan2(forward.z);
             let target_rot = Quat::from_rotation_y(target_yaw);
             let max_step = agent.angular_speed * dt;
-            transform.rotation = if max_step <= 0.0 {
+            let new_rot = if max_step <= 0.0 {
                 target_rot
             } else {
-                let current = transform.rotation;
+                let current = transform.local_rotation();
                 let angle = angle_between(current, target_rot);
                 if angle <= max_step {
                     target_rot
@@ -66,6 +66,7 @@ pub fn integrate_rvo_agents_3d(mut agents: RvoAgentQuery3D<'_>, rvo: &RvoSimulat
                     current.slerp(target_rot, t)
                 }
             };
+            transform.set_local_rotation(new_rot);
         }
     }
 }

@@ -382,11 +382,7 @@ fn setup_opaque_scene(gpu: &GpuDevice) -> OpaqueScene {
     );
     app.world.add_component(
         camera,
-        WorldTransform3D {
-            position: Vec3::new(0.0, 0.0, 10.0),
-            rotation: Quat::from_rotation_y(PI),
-            scale: Vec3::ONE,
-        },
+        acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 0.0, 10.0), Quat::from_rotation_y(PI), Vec3::ONE),
     );
 
     let light = app.world.spawn();
@@ -394,11 +390,7 @@ fn setup_opaque_scene(gpu: &GpuDevice) -> OpaqueScene {
         .add_component(light, DirectionalLight3D::default().with_intensity(40_000.0));
     app.world.add_component(
         light,
-        WorldTransform3D {
-            position: Vec3::new(0.0, 4.0, 8.0),
-            rotation: Quat::from_rotation_x(-0.35),
-            scale: Vec3::ONE,
-        },
+        acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 4.0, 8.0), Quat::from_rotation_x(-0.35), Vec3::ONE),
     );
 
     let cube = loaded(acacia_mesh::primitives::cube_mesh());
@@ -423,11 +415,7 @@ fn setup_opaque_scene(gpu: &GpuDevice) -> OpaqueScene {
         );
         world.add_component(
             e,
-            WorldTransform3D {
-                position: pos,
-                rotation: Quat::IDENTITY,
-                scale: Vec3::splat(0.75),
-            },
+            acacia_ecs::engine::world_transform_3d(pos, Quat::IDENTITY, Vec3::splat(0.75)),
         );
         e
     };
@@ -508,11 +496,7 @@ fn setup_opaque_scene(gpu: &GpuDevice) -> OpaqueScene {
     );
     app.world.add_component(
         crossfade_entity,
-        WorldTransform3D {
-            position: Vec3::new(-1.6, 0.6, 0.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::splat(0.75),
-        },
+        acacia_ecs::engine::world_transform_3d(Vec3::new(-1.6, 0.6, 0.0), Quat::IDENTITY, Vec3::splat(0.75)),
     );
 
     // PBR Forward-extended (clearcoat + specular routes to both DepthNormalPrepass + ForwardOpaquePbr).

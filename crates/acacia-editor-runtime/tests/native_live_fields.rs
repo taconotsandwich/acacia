@@ -37,8 +37,8 @@ impl Update for Viewport {
         self.ticks += 1;
         cx.get_mut::<acacia_ecs::Name>().unwrap().0 = format!("awake={} start={}", self.awake, self.started);
         let transform = cx.get_mut::<Transform3D>().unwrap();
-        transform.position.x = self.width;
-        transform.position.y = self.ticks as f32;
+        let pos = transform.local_position();
+        transform.set_local_position(glam::Vec3::new(self.width, self.ticks as f32, pos.z));
     }
 }
 

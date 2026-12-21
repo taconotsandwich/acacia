@@ -7,8 +7,9 @@ use std::time::Instant;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioEventParameterFlags, AudioEventParameterInfo, AudioEvents, AudioInspection, AudioLiveContext, AudioLiveEdit,
-    AudioMixer, AudioMixerSettings, AudioPlugin, AudioState, Automation, AutomationTarget, ParameterKind,
+    Audio, AudioEventParameterFlags, AudioEventParameterInfo, AudioEvents, AudioInspection, AudioLiveContext,
+    AudioLiveEdit, AudioMixer, AudioMixerSettings, AudioPlugin, Automation, AutomationTarget, ParameterKind,
+    engine::AudioState,
 };
 use acacia_audio_effects::CurveShape;
 use acacia_loader::AssetLoaderPlugin;
@@ -524,7 +525,7 @@ impl Running {
         app.add_plugin(AssetLoaderPlugin);
         app.add_resource(load_mixer(BARE).unwrap());
         app.add_plugin(AudioPlugin::without_output());
-        let state = app.world.remove_resource::<AudioState>().unwrap();
+        let state = AudioState::from_audio(app.world.remove_resource::<Audio>().unwrap());
         let mixer = app.world.remove_resource::<AudioMixer>().unwrap();
         let events = app.world.remove_resource::<AudioEvents>().unwrap();
         Self {

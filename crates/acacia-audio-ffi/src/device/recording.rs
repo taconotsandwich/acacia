@@ -74,10 +74,10 @@ pub extern "C" fn acacia_audio_mixer_start_recording(bus: u32, max_frames: u32, 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_start_recording(voice: u32, max_frames: u32, out: Out<'_, u64>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        pcm::register::<acacia_audio_device::AudioState, _>(
+        pcm::register::<acacia_audio_device::Audio, _>(
             out,
             |source| {
-                source.start_voice_recording(
+                acacia_audio_device::AudioState::of_mut(source).start_voice_recording(
                     acacia_audio_core::AudioVoiceId(voice),
                     AudioRecordingOptions { max_frames },
                 )

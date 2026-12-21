@@ -63,7 +63,7 @@ impl Host {
         if let Some(code) = self.exit_code {
             return Err(TickError::Exited(code));
         }
-        self.app.world.resource_mut::<Time>().advance_before_schedule(delta);
+        acacia_app::engine::TimeState::of_mut(self.app.world.resource_mut::<Time>()).advance_before_schedule(delta);
         self.app.run_once();
 
         let failures = self

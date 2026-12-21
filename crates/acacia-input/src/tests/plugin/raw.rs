@@ -4,8 +4,8 @@ use crate::provider::MockProvider;
 
 #[test]
 fn drive_keyboard_held_tracks_press_hold_release_edges() {
-    let mut input = InputResource::new();
-    let id = |input: &mut InputResource, key: &str| {
+    let mut input = InputState::new();
+    let id = |input: &mut InputState, key: &str| {
         ControlId(input.interner.intern(&format!("Keyboard/{key}")))
     };
 
@@ -55,8 +55,8 @@ fn drive_keyboard_held_tracks_press_hold_release_edges() {
 
 #[test]
 fn drive_pointer_sets_position_and_button_edges() {
-    let mut input = InputResource::new();
-    let button = |input: &mut InputResource, name: &str| {
+    let mut input = InputState::new();
+    let button = |input: &mut InputState, name: &str| {
         ControlId(input.interner.intern(&format!("Mouse/{name}")))
     };
 
@@ -88,7 +88,7 @@ fn drive_pointer_sets_position_and_button_edges() {
 
 #[test]
 fn drive_raw_helpers_reuse_control_id_scratch_capacity() {
-    let mut input = InputResource::new();
+    let mut input = InputState::new();
     input.scratch.drive_desired_control_ids.reserve(8);
     input.scratch.drive_release_control_ids.reserve(8);
     let desired_capacity = input.scratch.drive_desired_control_ids.capacity();
@@ -105,7 +105,7 @@ fn drive_raw_helpers_reuse_control_id_scratch_capacity() {
     assert!(input.scratch.drive_release_control_ids.capacity() >= release_capacity);
 }
 
-fn register_four_byte_schema(input: &mut InputResource, name: &str) {
+fn register_four_byte_schema(input: &mut InputState, name: &str) {
     let type_id = crate::types::custom_value_type_id(name);
     input.action_maps.value_schemas.insert(
         type_id,
@@ -155,7 +155,7 @@ fn register_four_byte_schema(input: &mut InputResource, name: &str) {
 
 #[test]
 fn input_resource_new_creates_valid_state() {
-    let res = InputResource::new();
+    let res = InputState::new();
     assert_eq!(res.frame, 0);
     assert_eq!(res.time, 0.0);
     assert!(res.primary().prev_values.is_empty());
@@ -167,8 +167,8 @@ fn input_resource_new_creates_valid_state() {
 
 #[test]
 fn input_resource_default_equals_new() {
-    let a = InputResource::new();
-    let b = InputResource::default();
+    let a = InputState::new();
+    let b = InputState::default();
     assert_eq!(a.frame, b.frame);
     assert_eq!(a.time, b.time);
 }
@@ -183,7 +183,7 @@ log_capacity = 64
 KeyboardMouse = { requires = ["Keyboard", "Mouse"], default = true }
 "#;
     let config = crate::config::InputConfig::from_toml(toml_str).unwrap();
-    let mut res = InputResource::with_config(&config).unwrap();
+    let mut res = InputState::with_config(&config).unwrap();
     assert!(res.action_maps.maps.is_empty());
     let asset = crate::config::InputConfig::from_asset_toml(
         r#"

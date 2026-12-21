@@ -161,19 +161,22 @@ fn harness() -> Harness {
     let mut h = Harness::new(256);
     h.clip(TONE, 48_000);
     let sound = Handle::new(AssetId::new());
-    sound.set_loading();
-    sound.set_loaded(definition(Instrument::Single { clip: TONE.into() }));
+    acacia_loader::engine::handle_set_loading(&sound);
+    acacia_loader::engine::handle_set_loaded(&sound, definition(Instrument::Single { clip: TONE.into() }));
     h.definitions.insert(SOUND.into(), sound);
     let snapshot = Handle::new(AssetId::new());
-    snapshot.set_loading();
-    snapshot.set_loaded(AudioSnapshot {
-        name: SNAPSHOT.into(),
-        priority: 1,
-        bus_volumes: vec![("Master".into(), SNAPSHOT_DB)],
-        effect_params: vec![],
-        fade_in_seconds: 0.0,
-        fade_out_seconds: 0.0,
-    });
+    acacia_loader::engine::handle_set_loading(&snapshot);
+    acacia_loader::engine::handle_set_loaded(
+        &snapshot,
+        AudioSnapshot {
+            name: SNAPSHOT.into(),
+            priority: 1,
+            bus_volumes: vec![("Master".into(), SNAPSHOT_DB)],
+            effect_params: vec![],
+            fade_in_seconds: 0.0,
+            fade_out_seconds: 0.0,
+        },
+    );
     h.snapshots.insert(SNAPSHOT.into(), snapshot);
     h
 }

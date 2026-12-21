@@ -62,13 +62,13 @@ impl AudioSourceFfiDomain for AudioSource3DDomain {
     fn position(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Vec3 {
         world
             .get_component::<acacia_ecs::WorldTransform3D>(entity)
-            .map_or(Vec3::ZERO, |transform| transform.position)
+            .map_or(Vec3::ZERO, |transform| transform.position())
     }
 
     fn rotation(world: &acacia_ecs::World, entity: acacia_core::Entity) -> glam::Quat {
         world
             .get_component::<acacia_ecs::WorldTransform3D>(entity)
-            .map_or(glam::Quat::IDENTITY, |transform| transform.rotation)
+            .map_or(glam::Quat::IDENTITY, |transform| transform.rotation())
     }
 
     fn placement(entity: acacia_core::Entity) -> AudioPlacement {
@@ -93,7 +93,7 @@ impl AudioSourceFfiDomain for AudioSource2DDomain {
         world
             .get_component::<acacia_ecs::WorldTransform2D>(entity)
             .map_or(Vec3::ZERO, |transform| {
-                Vec3::new(transform.position.x, transform.position.y, 0.0)
+                Vec3::new(transform.position().x, transform.position().y, 0.0)
             })
     }
 
@@ -101,7 +101,7 @@ impl AudioSourceFfiDomain for AudioSource2DDomain {
         world
             .get_component::<acacia_ecs::WorldTransform2D>(entity)
             .map_or(glam::Quat::IDENTITY, |transform| {
-                glam::Quat::from_rotation_z(transform.rotation)
+                glam::Quat::from_rotation_z(transform.rotation())
             })
     }
 
@@ -219,22 +219,24 @@ pub(super) fn audio_source_play<D: AudioSourceFfiDomain>(
                 curve: script_commands::overlay_get_value(e, D::CURVE_KEY),
             }),
             true,
-            &world.resource::<AudioState>().memory(),
+            &acacia_audio_device::AudioState::of(&world.resource::<acacia_audio_device::Audio>()).memory(),
         ) {
             Ok(options) => options,
             Err(error) => return status_from_audio_error(error),
         };
         resolved.placement = Some(D::placement(e));
         drop(component);
-        if let Err(error) =
-            world
-                .resource_mut::<AudioState>()
-                .observe_source_pose(source_key::<D>(e), position, rotation)
-        {
+        if let Err(error) = AudioState::of_mut(world.resource_mut::<acacia_audio_device::Audio>()).observe_source_pose(
+            source_key::<D>(e),
+            position,
+            rotation,
+        ) {
             return status_from_audio_error(error);
         }
 
-        match world.resource_mut::<AudioState>().play(&clip, &resolved) {
+        match acacia_audio_device::AudioState::of_mut(world.resource_mut::<acacia_audio_device::Audio>())
+            .play(&clip, &resolved)
+        {
             Ok(voice_id) => {
                 if let Some(component) = world.get_component_mut::<D::Component>(e) {
                     component.settings_mut().instances.push(voice_id);
@@ -362,7 +364,7 @@ pub(super) fn update_all_source_voices<D: AudioSourceFfiDomain>(
             }
         };
 
-        let state = world.resource_mut::<AudioState>();
+        let state = acacia_audio_device::AudioState::of_mut(world.resource_mut::<acacia_audio_device::Audio>());
         for voice_id in voice_ids {
             if !should_update(state.voice_state(voice_id)) {
                 continue;
@@ -401,7 +403,7 @@ pub(super) fn audio_source_stop_all<D: AudioSourceFfiDomain>(entity: FfiEntity, 
         let mut stopped = Vec::new();
         let mut stop_error = None;
         {
-            let state = world.resource_mut::<AudioState>();
+            let state = acacia_audio_device::AudioState::of_mut(world.resource_mut::<acacia_audio_device::Audio>());
             for vid in &voice_ids {
                 if let Err(error) = state.stop(*vid, Fade::linear(fade_ms as f32 / 1_000.0)) {
                     stop_error = Some(error);

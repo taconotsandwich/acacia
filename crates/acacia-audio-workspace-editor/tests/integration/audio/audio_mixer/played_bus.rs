@@ -1,7 +1,7 @@
 //! The HDR and bus bindings pages played from the files saved: what a window lowers
 //! and for how long, what a parameter does to its bus, and what a meter reads.
 
-use acacia_audio::{AudioInspection, AudioMixer, AudioState, Fade};
+use acacia_audio::{Audio, AudioInspection, AudioMixer, Fade, engine::AudioState};
 use acacia_audio_session_editor::catalog::load_mixer;
 
 use super::bus_bindings::{bind_volume, declare, meter};
@@ -53,7 +53,8 @@ points = [[0.0, 0.0], [1.0, 1.0]]
 
 /// What the window on this bus holds now.
 fn reduction(stage: &Stage) -> f32 {
-    let state = stage.app.world.resource::<AudioState>();
+    let state_audio = stage.app.world.resource::<Audio>();
+    let state = AudioState::of(&state_audio);
     let mixer = stage.app.world.resource::<AudioMixer>();
     let inspection = AudioInspection::capture(&state, &mixer, None, None);
     let mix = inspection.mix.expect("the window shows in the mix");

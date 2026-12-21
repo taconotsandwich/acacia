@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioClip, AudioClock, AudioMixer, AudioPlugin, AudioState, BusId, AudioPlayOptions,
+    AudioClip, AudioClock, AudioMixer, AudioPlugin, Audio, engine::AudioState, BusId, AudioPlayOptions,
 };
 use acacia_loader::plugin::AssetLoaderPlugin;
 use wasm_bindgen::prelude::*;
@@ -35,9 +35,8 @@ pub fn boot() -> Result<(), JsValue> {
             .map(|frame| (std::f32::consts::TAU * 440.0 * frame as f32 / 44_100.0).sin() * 0.05)
             .collect();
         let clip = AudioClip::buffered(data, 44_100, 1, 44_100, 1.0);
-        let voice = app
-            .world
-            .resource_mut::<AudioState>()
+        let voice = AudioState::of_mut(app
+            .world.resource_mut::<Audio>())
             .play(
                 &clip,
                 &AudioPlayOptions {
@@ -68,7 +67,8 @@ pub fn status() -> String {
             return format!("{{\"alive\":false,\"producerDrops\":{}}}",
                 deadline::DROPS.load(std::sync::atomic::Ordering::Relaxed));
         };
-        let state = app.world.resource::<AudioState>();
+        let state_audio = app.world.resource::<Audio>();
+    let state = AudioState::of(&state_audio);
         let clock = &app.world.resource::<AudioClock>().0;
         let diagnostics = state.diagnostics();
         let meter = app.world.resource::<AudioMixer>().bus_meter(BusId(0)).expect("master meter");
@@ -105,7 +105,8 @@ fn producer_probe(delayed: bool) -> Result<(), JsValue> {
         let app = slot
             .as_ref()
             .ok_or_else(|| JsValue::from_str("no play session"))?;
-        let state = app.world.resource::<AudioState>();
+        let state_audio = app.world.resource::<Audio>();
+    let state = AudioState::of(&state_audio);
         let effect = acacia_audio_mixer::effects::chain::PreparedEffect::new(
             Box::new(deadline::DeadlineProbe::new(delayed)),
             &state.memory(),

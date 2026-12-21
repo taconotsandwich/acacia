@@ -10,7 +10,7 @@ use crate::systems::{script_active_transitions, script_application_signal, scrip
 pub(super) fn install_script_schedule(app: &mut App) {
     // The script clock. Shared with the native Rust-script host rather than owned
     // by the managed one, so a game that runs only Rust scripts still gets a live
-    // `TimeResource` -- and a game that runs both still gets exactly one driver.
+    // `Time` -- and a game that runs both still gets exactly one driver.
     install_script_time(app);
     for hook in crate::package_hooks::schedule_hooks() {
         if let Some(install) = hook.before_dispatch {

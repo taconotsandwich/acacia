@@ -110,10 +110,9 @@ pub(super) fn spawn_tile(app: &mut App, gpu: &GpuDevice, texel: [u8; 4]) {
     app.world.add_component(entity, tilemap);
     app.world.add_component(
         entity,
-        WorldTransform2D {
-            position: Vec2::splat(-32.0),
-            ..Default::default()
-        },
+        acacia_ecs::Transform2D::identity()
+            .with_local_position(Vec2::splat(-32.0))
+            .to_world(),
     );
 }
 

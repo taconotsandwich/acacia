@@ -116,7 +116,7 @@ struct Fixture {
 impl Fixture {
     fn new(gpu: &GpuDevice, coverage: f32, injected_noise: bool) -> Self {
         let mut app = super::app(gpu);
-        acacia_zone::Zones::install(&mut app.world);
+        acacia_zone::engine::Zones::install(&mut app.world);
         super::sky::add_view(&mut app, gpu);
         let camera_buffer = app.world.resource::<CameraUniformBuffer>().buffer;
         app.world.insert_resource(SceneCameraBuffer(camera_buffer));
@@ -184,7 +184,7 @@ impl Fixture {
         server.register_loader(super::clouds::WeatherLoader);
         let id = acacia_core::AssetId::new();
         let handle = server.load_from_bytes::<acacia_image::Texture>(id, &[255; 4]);
-        assert!(handle.reload_with(image));
+        assert!(acacia_loader::engine::handle_reload_with(&handle, image));
         self.clouds().weather_map = id;
         self.scene.app.world.insert_resource(server);
         handle
@@ -241,10 +241,9 @@ impl Fixture {
         let app = &mut self.scene.app;
         app.world.insert(
             view.camera,
-            WorldTransform3D {
-                position: view.position,
-                ..Default::default()
-            },
+            acacia_ecs::Transform3D::identity()
+                .with_local_position(view.position)
+                .to_world(),
         );
         super::sky_view::set_output(app, Some(view.camera), options.exposure);
         {
@@ -254,10 +253,14 @@ impl Fixture {
                 output.environment_effects = output.environment_effects & !EnvironmentEffects::CLOUDS;
             }
         }
-        acacia_zone::Zones::prepare(&mut app.world);
+        acacia_zone::engine::Zones::prepare(&mut app.world);
         let query = acacia_zone::ZoneQuery::Query3D(
-            acacia_zone::Zones::query_3d(&app.world, view.position, acacia_zone::ZoneLayerMask::new(view.layers))
-                .unwrap(),
+            acacia_zone::engine::Zones::query_3d(
+                &app.world,
+                view.position,
+                acacia_zone::ZoneLayerMask::new(view.layers),
+            )
+            .unwrap(),
         );
         app.world.insert_resource(CurrentRenderZones { query, anchor: None });
         let mut current = CurrentRenderView::new(

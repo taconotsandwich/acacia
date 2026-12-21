@@ -17,7 +17,7 @@ pub fn create_node_from_declaration(
             format!("Create node failed: managed declaration '{key}' is not loaded."),
         );
     };
-    let Some(dimension) = NodeDimension::from_serialized_key(&declaration.dimension) else {
+    let Some(dimension) = acacia_node::engine::node_dimension_from_serialized_key(&declaration.dimension) else {
         return rejected(
             session,
             format!(

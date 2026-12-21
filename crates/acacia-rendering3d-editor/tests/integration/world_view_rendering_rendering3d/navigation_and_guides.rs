@@ -37,8 +37,8 @@ fn pick_node_at_selects_the_cube_the_camera_frames() {
     let entity = renderer.app.world.spawn();
     renderer.app.world.add_component(entity, at(Vec3::ZERO));
     let handle = Handle::<Mesh>::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(cube_mesh());
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, cube_mesh());
     renderer.app.world.add_component(entity, MeshFilter::new(handle));
     renderer.entity_to_node.insert(entity, "cube-node".to_string());
 
@@ -67,21 +67,21 @@ fn frame_node_bounds_frames_a_box_in_the_node_space() {
     let solid = renderer.app.world.spawn();
     renderer.app.world.add_component(
         solid,
-        WorldTransform3D {
-            position: Vec3::new(1.0, 0.0, 0.0),
-            rotation: Quat::from_rotation_y(FRAC_PI_2),
-            scale: Vec3::splat(2.0),
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(Vec3::new(1.0, 0.0, 0.0))
+            .with_local_rotation(Quat::from_rotation_y(FRAC_PI_2))
+            .with_local_scale(Vec3::splat(2.0))
+            .to_world(),
     );
     renderer.entity_to_node.insert(solid, "solid".to_string());
     let flat = renderer.app.world.spawn();
     renderer.app.world.add_component(
         flat,
-        WorldTransform2D {
-            position: Vec2::new(10.0, 0.0),
-            rotation: FRAC_PI_2,
-            scale: Vec2::new(2.0, 1.0),
-        },
+        acacia_ecs::Transform2D::identity()
+            .with_local_position(Vec2::new(10.0, 0.0))
+            .with_local_rotation(FRAC_PI_2)
+            .with_local_scale(Vec2::new(2.0, 1.0))
+            .to_world(),
     );
     renderer.entity_to_node.insert(flat, "flat".to_string());
     let distance = |renderer: &mut ViewportRenderer| {

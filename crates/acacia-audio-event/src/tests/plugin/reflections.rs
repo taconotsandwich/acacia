@@ -1,6 +1,6 @@
 use super::*;
 use crate::plugin::spatial::surfaces::SurfaceMaterials;
-use acacia_audio_device::AudioState;
+use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_spatial::schema::AudioRoom;
 use acacia_audio_spatial::{schema::AudioReflectSettings, schema::AudioSurfaceMaterial};
 use acacia_benchmark_support::reflection_fixture::mirrored;
@@ -21,8 +21,7 @@ fn spawn_walled(app: &mut App, hall: AudioRoom, center: Vec3) -> Entity {
 
 fn reflecting_app() -> App {
     let mut app = offline_app();
-    app.world
-        .resource_mut::<AudioState>()
+    AudioState::of_mut(app.world.resource_mut::<Audio>())
         .set_reflection_settings(AudioReflectSettings {
             enabled: true,
             max_order: 1,
@@ -36,7 +35,8 @@ fn reflecting_app() -> App {
 }
 
 fn tap_gains(app: &App, voice: AudioVoiceId) -> Vec<f32> {
-    let audio = app.world.resource::<AudioState>();
+    let audio_audio = app.world.resource::<Audio>();
+    let audio = AudioState::of(&audio_audio);
     let taps = audio.voice_reflections(voice);
     taps.iter().map(|tap| tap.path.gain).collect()
 }
@@ -47,7 +47,8 @@ fn a_box_room_gives_a_voice_one_tap_per_wall() {
     spawn_walled(&mut app, room("Hall"), HALL);
     let voice = play_at(&mut app, SOURCE);
     app.run_once();
-    let audio = app.world.resource::<AudioState>();
+    let audio_audio = app.world.resource::<Audio>();
+    let audio = AudioState::of(&audio_audio);
     assert!(audio.room_issues().is_empty(), "{:?}", audio.room_issues());
     let taps = audio.voice_reflections(voice);
     assert_eq!(taps.len(), 6);
@@ -62,13 +63,12 @@ fn a_moved_room_reflects_off_where_its_walls_are() {
     let mut app = reflecting_app();
     let entity = spawn_walled(&mut app, room("Hall"), Vec3::ZERO);
     let moved = Vec3::new(1.0, -0.5, 0.5);
-    app.world
-        .get_component_mut::<WorldTransform3D>(entity)
-        .unwrap()
-        .position = moved;
+    let wt = app.world.get_component_mut::<WorldTransform3D>(entity).unwrap();
+    *wt = acacia_ecs::engine::world_transform_3d(moved, wt.rotation(), wt.scale());
     let voice = play_at(&mut app, SOURCE);
     app.run_once();
-    let audio = app.world.resource::<AudioState>();
+    let audio_audio = app.world.resource::<Audio>();
+    let audio = AudioState::of(&audio_audio);
     let taps = audio.voice_reflections(voice);
     assert_eq!(taps.len(), 6);
     for (image, _) in mirrored(moved, HALF, Quat::IDENTITY, SOURCE, 1) {
@@ -120,7 +120,8 @@ fn a_material_nothing_resolves_is_an_issue_and_its_walls_reflect_fully() {
     let voice = play_at(&mut app, SOURCE);
     app.run_once();
     assert_eq!(tap_gains(&app, voice), [1.0; 6]);
-    let audio = app.world.resource::<AudioState>();
+    let audio_audio = app.world.resource::<Audio>();
+    let audio = AudioState::of(&audio_audio);
     let issues = audio.room_issues();
     assert_eq!(issues.len(), 1, "{issues:?}");
     assert!(issues[0].starts_with("surface material 'missing':"), "{issues:?}");
@@ -140,10 +141,9 @@ fn reflections_reach_the_mix_and_turning_them_off_takes_them_away() {
     let voice = play_at(&mut app, SOURCE);
     assert!(level(&mut app) > plain * 1.05);
 
-    let mut off = *app.world.resource::<AudioState>().reflection_settings();
+    let mut off = *AudioState::of(&app.world.resource::<Audio>()).reflection_settings();
     off.enabled = false;
-    app.world
-        .resource_mut::<AudioState>()
+    AudioState::of_mut(app.world.resource_mut::<Audio>())
         .set_reflection_settings(off)
         .unwrap();
     app.run_once();
@@ -168,8 +168,7 @@ fn a_voice_that_leaves_the_room_loses_its_taps() {
 #[test]
 fn a_2d_rect_and_polygon_room_reflect_in_xy_while_circle_does_not() {
     let mut app = offline_app();
-    app.world
-        .resource_mut::<AudioState>()
+    AudioState::of_mut(app.world.resource_mut::<Audio>())
         .set_reflection_settings(AudioReflectSettings {
             enabled: true,
             max_order: 1,
@@ -191,11 +190,12 @@ fn a_2d_rect_and_polygon_room_reflect_in_xy_while_circle_does_not() {
         None,
     );
     app.run_once();
-    let rect_audio = app.world.resource::<AudioState>();
+    let rect_audio_audio = app.world.resource::<Audio>();
+    let rect_audio = AudioState::of(&rect_audio_audio);
     let rect_taps = rect_audio.voice_reflections(voice);
     assert_eq!(rect_taps.len(), 4);
     assert!(rect_taps.iter().all(|tap| tap.path.offset.z == 0.0));
-    drop(rect_audio);
+    drop(rect_audio_audio);
 
     app.world.despawn(rect);
     let poly = spawn_room_2d(
@@ -214,10 +214,11 @@ fn a_2d_rect_and_polygon_room_reflect_in_xy_while_circle_does_not() {
         None,
     );
     app.run_once();
-    let poly_audio = app.world.resource::<AudioState>();
+    let poly_audio_audio = app.world.resource::<Audio>();
+    let poly_audio = AudioState::of(&poly_audio_audio);
     let poly_taps = poly_audio.voice_reflections(voice);
     assert_eq!(poly_taps.len(), 4);
-    drop(poly_audio);
+    drop(poly_audio_audio);
 
     app.world.despawn(poly);
     spawn_room_2d(
@@ -229,5 +230,9 @@ fn a_2d_rect_and_polygon_room_reflect_in_xy_while_circle_does_not() {
         None,
     );
     app.run_once();
-    assert!(app.world.resource::<AudioState>().voice_reflections(voice).is_empty());
+    assert!(
+        AudioState::of(&app.world.resource::<Audio>())
+            .voice_reflections(voice)
+            .is_empty()
+    );
 }

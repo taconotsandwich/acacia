@@ -11,7 +11,7 @@ use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::report;
 
 fn change(operation: impl FnOnce(&mut acacia_audio_device::AudioState) -> Result<(), AudioError>) -> StatusCode {
-    match acacia_scripting_core::ffi::access::write_resource::<acacia_audio_device::AudioState, _>(operation) {
+    match crate::write_audio(operation) {
         Ok(result) => result.map_or_else(status_from_audio_error, |()| StatusCode::Ok),
         Err(status) => {
             acacia_scripting_core::error_buffer::set_last_error("AudioState resource or world not found");

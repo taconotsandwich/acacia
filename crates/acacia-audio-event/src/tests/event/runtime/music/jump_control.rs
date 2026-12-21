@@ -28,7 +28,7 @@ fn held(block: usize) -> (Harness, AudioEventId) {
 fn not_ready() -> (Harness, AudioEventId) {
     let mut h = Harness::new(256);
     let clip = Handle::new(AssetId::new());
-    clip.set_loading();
+    acacia_loader::engine::handle_set_loading(&clip);
     h.clips.insert("destination".into(), clip);
     load(&mut h, "destination", destination());
     let id = begin(
@@ -89,7 +89,7 @@ fn a_scheduled_source_stop_cannot_be_cancelled_or_superseded() {
 fn a_new_request_replaces_a_destination_still_waiting() {
     let mut h = Harness::new(256);
     let clip = Handle::new(AssetId::new());
-    clip.set_loading();
+    acacia_loader::engine::handle_set_loading(&clip);
     h.clips.insert("destination".into(), clip);
     ramp(&mut h, "other", SECOND);
     load(&mut h, "destination", destination());

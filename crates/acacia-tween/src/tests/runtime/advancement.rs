@@ -212,7 +212,10 @@ fn between_phase_interruptions_precede_claims_and_preserve_existing_owners() {
             assert_eq!(settled(&mut incoming_wait).outcome, outcome);
             assert!(owner.is_active(&world));
             assert_eq!(owner.get_snapshot(&world).unwrap(), owner_before);
-            assert_eq!(world.get_component::<Transform3D>(entity).unwrap().position, Vec3::X);
+            assert_eq!(
+                world.get_component::<Transform3D>(entity).unwrap().local_position(),
+                Vec3::X
+            );
             world.swap_events();
             let events = world.read_events::<TweenTerminated>().unwrap();
             assert_eq!(events.len(), 2);
@@ -229,7 +232,7 @@ fn between_phase_interruptions_precede_claims_and_preserve_existing_owners() {
             assert!(TweenPlugin::drain_callbacks(&mut world).failures.is_empty());
             runtime::advance(&mut world, 1., TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
             assert_eq!(
-                world.get_component::<Transform3D>(entity).unwrap().position,
+                world.get_component::<Transform3D>(entity).unwrap().local_position(),
                 Vec3::X * 2.
             );
         }

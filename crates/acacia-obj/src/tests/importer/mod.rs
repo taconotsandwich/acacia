@@ -94,8 +94,11 @@ fn obj_texture_is_compressed_to_atex_through_wrapper() {
     let image = acacia_image::ImageLoader
         .load(&bytes, &mut load_ctx)
         .expect("texture loads as ATEX");
-    assert_eq!(image.format, acacia_image::ImageFormat::Bc7);
-    assert!(image.is_data_complete());
+    assert_eq!(
+        acacia_image::engine::texture_format(&image),
+        acacia_image::ImageFormat::Bc7
+    );
+    assert!(acacia_image::engine::texture_is_data_complete(&image));
 
     // The co-emitted material references the freshly minted texture id.
     let material = result

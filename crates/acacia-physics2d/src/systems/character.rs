@@ -124,30 +124,35 @@ pub fn character_move_2d(
         let motion = motion_buffer.motion_map.remove(&entity).unwrap_or(Vec2::ZERO);
         let world_id = rb.map(|r| WorldId2D(r.world_id())).unwrap_or_default();
         let Some(physics_world) = physics_worlds.get(world_id) else {
-            let new_position = transform.position + motion;
+            let new_position = transform.local_position() + motion;
             update_character_controller_state(
                 controller,
-                transform.position,
+                transform.local_position(),
                 new_position,
                 CollisionFlags::NONE,
                 None,
                 Vec2::ZERO,
             );
-            transform.position = new_position;
+            transform.set_local_position(new_position);
             continue;
         };
 
-        let (new_position, flags, ground_entity, ground_normal) =
-            resolve_motion(controller, transform.position, motion, physics_world, Some(entity));
+        let (new_position, flags, ground_entity, ground_normal) = resolve_motion(
+            controller,
+            transform.local_position(),
+            motion,
+            physics_world,
+            Some(entity),
+        );
         update_character_controller_state(
             controller,
-            transform.position,
+            transform.local_position(),
             new_position,
             flags,
             ground_entity,
             ground_normal,
         );
-        transform.position = new_position;
+        transform.set_local_position(new_position);
     }
     motion_buffer.motion_map.clear();
 }

@@ -114,8 +114,7 @@ pub struct TweenClip {
 }
 
 impl TweenClip {
-    #[doc(hidden)]
-    pub fn prepare(&self) -> Result<(), TweenError> {
+    pub(crate) fn prepare(&self) -> Result<(), TweenError> {
         self.prepared().map(|_| ())
     }
 
@@ -126,11 +125,11 @@ impl TweenClip {
             .as_ref()
             .map_err(|error| *error)
     }
-    pub fn play(&self, world: &mut World) -> Result<crate::handle::TweenHandle, TweenError> {
+    pub(crate) fn play(&self, world: &mut World) -> Result<crate::handle::TweenHandle, TweenError> {
         self.play_with(world, crate::bindings::TweenBindings::empty())
     }
 
-    pub fn play_with(
+    pub(crate) fn play_with(
         &self,
         world: &mut World,
         bindings: &crate::bindings::TweenBindings,
@@ -173,14 +172,14 @@ impl TweenClip {
         Ok(Self::new(ClipContent::Delay(duration), TweenSettings::default()))
     }
 
-    pub fn callback(callback: impl Fn(&mut World) + Send + Sync + 'static) -> Self {
+    pub(crate) fn native_callback(callback: impl Fn(&mut World) + Send + Sync + 'static) -> Self {
         Self::new(
             ClipContent::Callback(ClipCallback::Native(Arc::new(callback))),
             TweenSettings::default(),
         )
     }
 
-    pub fn named_callback(name: impl Into<Arc<str>>) -> Result<Self, TweenError> {
+    pub fn callback(name: impl Into<Arc<str>>) -> Result<Self, TweenError> {
         let name = name.into();
         if name.trim().is_empty() {
             return Err(TweenError::MissingBinding);

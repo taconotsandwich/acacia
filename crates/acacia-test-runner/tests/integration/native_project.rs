@@ -154,9 +154,9 @@ game = { path = "scripts", importers = false }
     )
     .unwrap();
     let mut manifest = String::from(
-        "[package]\nname = \"native-conformance\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[features]\nacacia-tests = [\"dep:acacia-test\", \"dep:acacia-ecs\"]\n[dependencies]\n",
+        "[package]\nname = \"native-conformance\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[features]\nacacia-tests = [\"dep:acacia-test\", \"dep:acacia-ecs\", \"dep:acacia-input\"]\n[dependencies]\n",
     );
-    for name in ["acacia", "acacia-ecs", "acacia-test"] {
+    for name in ["acacia", "acacia-ecs", "acacia-input", "acacia-test"] {
         let path = serde_json::to_string(&root.join("crates").join(name)).unwrap();
         let options = match name {
             "acacia" => ", default-features = false, features = [\"std\", \"script\", \"acacia-input\"]",

@@ -270,7 +270,7 @@ pub fn lod_select_system(
         _ => return,
     };
 
-    let cam_pos = cam_transform.position;
+    let cam_pos = cam_transform.position();
     let viewport_height = camera_viewport_height(camera, &frame_target);
 
     for (entity, transform, mesh_filter, current, skinned) in entities.iter() {

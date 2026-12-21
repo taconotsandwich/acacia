@@ -5,8 +5,8 @@ use core::panic::AssertUnwindSafe;
 use std::panic::catch_unwind;
 use std::sync::Mutex;
 
+use acacia_app::Time;
 use acacia_ecs::{Entity, Resource, World, WorldAccess};
-use acacia_script_time::time::TimeResource;
 
 #[derive(Clone, Copy, Debug)]
 pub struct ScriptFault<'a> {
@@ -70,8 +70,8 @@ pub(crate) fn notify(world: WorldAccess<'_>, script_name: &str, callback: &str, 
     };
     let (frame, elapsed_secs) = world
         .world()
-        .get_resource::<TimeResource>()
-        .map(|time| (Some(time.frame_count), Some(time.elapsed)))
+        .get_resource::<Time>()
+        .map(|time| (Some(time.frame_count()), Some(time.total_secs())))
         .unwrap_or_default();
     let fault = ScriptFault {
         script_name,

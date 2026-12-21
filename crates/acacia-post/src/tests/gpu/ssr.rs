@@ -37,11 +37,10 @@ fn ssr_camera() -> (Camera3D, WorldTransform3D) {
         near: 1.0,
         far: 6.0,
     });
-    let pose = WorldTransform3D {
-        position: Vec3::new(0.0, 0.0, 2.6),
-        rotation: Quat::IDENTITY,
-        ..Default::default()
-    };
+    let pose = acacia_ecs::Transform3D::identity()
+        .with_local_position(Vec3::new(0.0, 0.0, 2.6))
+        .with_local_rotation(Quat::IDENTITY)
+        .to_world();
     (camera, pose)
 }
 

@@ -55,7 +55,6 @@ fn build_cull_params_sets_viewport_and_cull_bounds_by_view_kind() {
     use crate::camera2d::{Camera2D, ScreenSize};
     use crate::sort::IsometricProjection;
     use crate::units::PixelsPerUnit;
-    use acacia_ecs::transform2d::WorldTransform2D;
 
     let mut world = World::new();
     world.insert_resource(ScreenSize::new(200, 100));
@@ -71,10 +70,7 @@ fn build_cull_params_sets_viewport_and_cull_bounds_by_view_kind() {
             culling_mask: 0b101,
             ..Default::default()
         },
-        transform: WorldTransform2D {
-            position: Vec2::new(10.0, -4.0),
-            ..Default::default()
-        },
+        transform: acacia_ecs::engine::world_transform_2d(Vec2::new(10.0, -4.0), 0.0, glam::Vec2::ONE),
     };
     let cam_params = build_cull_params(&world, Render2DView::Camera2D(camera), 42, true);
     assert_eq!(cam_params.cull_bounds, 1);

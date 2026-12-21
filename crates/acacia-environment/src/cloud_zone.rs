@@ -45,9 +45,11 @@ pub(crate) fn at_point(
     layers: u32,
 ) -> VolumetricClouds {
     let base_override = CloudCoverageOverride::from_base(base);
-    match acacia_zone::Zones::query_3d(world, point, acacia_zone::ZoneLayerMask::new(layers)).and_then(|query| {
-        acacia_zone::engine::zone_query_resolve_override(&acacia_zone::ZoneQuery::Query3D(query), base_override)
-    }) {
+    match acacia_zone::engine::Zones::query_3d(world, point, acacia_zone::ZoneLayerMask::new(layers)).and_then(
+        |query| {
+            acacia_zone::engine::zone_query_resolve_override(&acacia_zone::ZoneQuery::Query3D(query), base_override)
+        },
+    ) {
         Ok(resolved) => resolved.apply(base),
         Err(error) => {
             tracing::warn!("cloud point zone evaluation failed: {error}");

@@ -3,10 +3,10 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use acacia_core::{AssetId, Entity};
-use acacia_input::mapping::{Binding, BindingSource, ControlScheme};
+use acacia_input::mapping::{Binding, BindingSource};
 use acacia_input::provider::{InputDeviceDescription, MockProvider};
 use acacia_input::raw::TextInputEvent;
-use acacia_input::{ControlPathInterner, InputDeviceId, InputProvider, InputResource, RawInputEvent};
+use acacia_input::{ControlPathInterner, Input, InputDeviceId, InputProvider, RawInputEvent, engine::InputState};
 use acacia_ui_api::{UICollectionFieldId, UICollectionId};
 use acacia_ui_mount::ecs_dom::UIWorldViews;
 use acacia_ui_mount::mounted::{UICollectionRecord, UIDocumentStore, UISelectionKey};
@@ -62,24 +62,12 @@ fn setup_app() -> (acacia_app::App, AssetId, AssetId) {
     });
     let xbox_glyph = AssetId::new();
     let ps_glyph = AssetId::new();
-    let mut input = InputResource::new();
+    let mut input = InputState::new();
     input.enable_ui_actions();
     input.action_maps.schemes = vec![
-        ControlScheme {
-            name: "Xbox".to_owned(),
-            requires: vec!["Gamepad".to_owned()],
-            default: true,
-        },
-        ControlScheme {
-            name: "PlayStation".to_owned(),
-            requires: vec!["Gamepad".to_owned()],
-            default: false,
-        },
-        ControlScheme {
-            name: "KeyboardMouse".to_owned(),
-            requires: vec!["Keyboard".to_owned()],
-            default: false,
-        },
+        acacia_input::engine::control_scheme_new("Xbox", vec!["Gamepad".to_owned()], true),
+        acacia_input::engine::control_scheme_new("PlayStation", vec!["Gamepad".to_owned()], false),
+        acacia_input::engine::control_scheme_new("KeyboardMouse", vec!["Keyboard".to_owned()], false),
     ];
     let submit_id = input.action_maps.action_id("UI/Submit").unwrap();
     input.action_maps.maps.get_mut("UI").unwrap().bindings.insert(
@@ -129,7 +117,7 @@ fn setup_app() -> (acacia_app::App, AssetId, AssetId) {
     let user = input.primary_user();
     input.set_scheme(user, "Xbox").unwrap();
     input.poll_tick(0.016).unwrap();
-    app.world.insert_resource(input);
+    app.world.insert_resource(input.into_input());
 
     let mut metrics = UIImageMetrics::default();
     metrics.replace_resolved(&HashMap::from([
@@ -157,8 +145,8 @@ fn setup_app() -> (acacia_app::App, AssetId, AssetId) {
 fn spawn_canvas(app: &mut acacia_app::App, markup: &str) -> Entity {
     let doc = Arc::new(acacia_ui_mount::test_support::document(markup));
     let handle = acacia_loader::Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded((*doc).clone());
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, (*doc).clone());
     let entity = app.world.spawn();
     app.world.insert(
         entity,
@@ -269,7 +257,7 @@ fn input_prompts_inside_eager_and_virtual_collections_sync_resize_and_cleanup() 
 
     // Switch active input scheme to PlayStation and confirm eager + virtual prompts update and resize.
     {
-        let input = app.world.resource_mut::<InputResource>();
+        let input = InputState::of_mut(app.world.resource_mut::<Input>());
         let user = input.primary_user();
         input.set_scheme(user, "PlayStation").unwrap();
     }
@@ -330,7 +318,7 @@ fn input_prompts_inside_eager_and_virtual_collections_sync_resize_and_cleanup() 
 
     // Switching to KeyboardMouse hides the prompt <img> and shows text.
     {
-        let input = app.world.resource_mut::<InputResource>();
+        let input = InputState::of_mut(app.world.resource_mut::<Input>());
         let user = input.primary_user();
         input.set_scheme(user, "KeyboardMouse").unwrap();
     }

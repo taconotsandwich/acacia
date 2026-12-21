@@ -42,10 +42,13 @@ impl UICoverageMask {
     /// The mask of `texture`, or `None` when its texels are not ones the CPU
     /// can read.
     pub fn of(texture: &Texture) -> Option<Self> {
-        if texture.format != ImageFormat::Rgba8 || texture.data.len() < texture.expected_data_len() {
+        let data = acacia_image::engine::texture_data(texture);
+        if acacia_image::engine::texture_format(texture) != ImageFormat::Rgba8
+            || data.len() < acacia_image::engine::texture_expected_data_len(texture)
+        {
             return None;
         }
-        Self::from_rgba8(texture.width, texture.height, &texture.data)
+        Self::from_rgba8(texture.width(), texture.height(), data)
     }
 
     /// Build a coverage mask directly from packed RGBA8 pixels.

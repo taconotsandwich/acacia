@@ -565,10 +565,9 @@ fn gpu_clouds_for_scene_samples_sun_transmittance_at_mid_cloud_altitude() {
     );
     world.add_component(
         light_entity,
-        WorldTransform3D {
-            rotation: Quat::from_rotation_arc(Vec3::Z, -sun_dir),
-            ..Default::default()
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_rotation(Quat::from_rotation_arc(Vec3::Z, -sun_dir))
+            .to_world(),
     );
 
     let atmosphere = crate::Atmosphere::default();

@@ -48,7 +48,7 @@ impl Session {
             )
             .unwrap();
         let mut world = World::new();
-        world.insert_resource(audio);
+        world.insert_resource(audio.into_audio());
         Self { world, mixer, receiver }
     }
 

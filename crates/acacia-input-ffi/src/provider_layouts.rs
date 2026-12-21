@@ -1,7 +1,5 @@
 use acacia_ffi_abi::utf8;
-use acacia_input::InputResource;
 use acacia_input::layout::LayoutFile;
-use acacia_scripting_core::ffi::access::write_resource;
 use acacia_scripting_core::{StatusCode, report};
 
 /// # Safety
@@ -22,7 +20,7 @@ pub unsafe extern "C" fn acacia_input_provider_layouts(data: *const u8, length: 
         let Ok(files) = serde_json::from_str::<Vec<LayoutFile>>(text) else {
             return StatusCode::InvalidArgument;
         };
-        write_resource::<InputResource, _>(|input| {
+        crate::write_input(|input| {
             let mut additions: Vec<LayoutFile> = Vec::new();
             for file in files {
                 if let Some(existing) = input.layouts().get(&file.name) {

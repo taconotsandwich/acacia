@@ -130,7 +130,8 @@ fn registration_keeps_3d_before_2d_and_retained_gpu_admissions_share_the_cap() {
             .add_component(second, CpuParticleSystem2D::from_ref(AssetRef::new(id)));
         app.world.add_component(second, WorldTransform2D::default());
         for frame in 0..3 {
-            app.world.resource_mut::<Time>().advance_seconds_before_schedule(0.25);
+            acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<Time>())
+                .advance_seconds_before_schedule(0.25);
             app.run_frame(FrameExecution::UpdateOnly);
             if gpu.is_some() {
                 acacia_vfx::engine::run_gpu_particles(&mut app.world);
@@ -193,7 +194,7 @@ fn each_dimension_publishes_its_own_event_type() {
     app.world.add_component(entity, spatial);
     app.world.add_component(entity, WorldTransform2D::default());
     app.world.add_component(entity, WorldTransform3D::default());
-    app.world.resource_mut::<Time>().advance_seconds_before_schedule(0.5);
+    acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<Time>()).advance_seconds_before_schedule(0.5);
     app.run_frame(FrameExecution::UpdateOnly);
     app.world.swap_events();
     let planar = app.world.read_events::<ParticleDeathEvent2D>().unwrap();

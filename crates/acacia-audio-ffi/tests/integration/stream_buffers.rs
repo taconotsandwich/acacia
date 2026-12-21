@@ -130,7 +130,9 @@ fn stream_buffer_configuration_roundtrips_and_rejects_invalid_policies_atomicall
 #[cfg(feature = "wav")]
 #[test]
 fn changed_policy_resizes_live_streams_and_applies_to_future_opens_and_seeks() {
-    use acacia_audio::{AudioClip, AudioCodec, AudioCommand, AudioPlayOptions, AudioState, StreamBufferOptions};
+    use acacia_audio::{
+        Audio, AudioClip, AudioCodec, AudioCommand, AudioPlayOptions, StreamBufferOptions, engine::AudioState,
+    };
     let (mut world, rx) = super::support::voice_world();
     let clip = AudioClip::streaming_encoded(
         "buffers.wav".into(),
@@ -141,7 +143,7 @@ fn changed_policy_resizes_live_streams_and_applies_to_future_opens_and_seeks() {
         4096,
         4096.0 / 48_000.0,
     );
-    let audio = world.resource_mut::<AudioState>();
+    let audio = AudioState::of_mut(world.resource_mut::<Audio>());
     audio
         .set_stream_buffers(StreamBufferOptions {
             ring_ms: 10,

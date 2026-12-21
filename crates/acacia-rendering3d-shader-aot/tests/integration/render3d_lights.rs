@@ -83,10 +83,7 @@ fn shadow_cascades_are_fitted_and_uploaded_for_each_camera_output() {
     );
     app.world.add_component(
         first,
-        WorldTransform3D {
-            position: Vec3::new(-40.0, 2.0, 10.0),
-            ..Default::default()
-        },
+        acacia_ecs::engine::world_transform_3d(Vec3::new(-40.0, 2.0, 10.0), glam::Quat::IDENTITY, glam::Vec3::ONE),
     );
     let second = app.world.spawn();
     app.world.add_component(
@@ -104,10 +101,7 @@ fn shadow_cascades_are_fitted_and_uploaded_for_each_camera_output() {
     );
     app.world.add_component(
         second,
-        WorldTransform3D {
-            position: Vec3::new(70.0, 10.0, 20.0),
-            ..Default::default()
-        },
+        acacia_ecs::engine::world_transform_3d(Vec3::new(70.0, 10.0, 20.0), glam::Quat::IDENTITY, glam::Vec3::ONE),
     );
     app.world.resource_mut::<ShadowConfig>().max_distance = 100.0;
 
@@ -234,10 +228,7 @@ fn lit_app(gpu: &GpuDevice, casts_shadows: bool) -> App {
     app.world.add_component(camera, Camera3D::default());
     app.world.add_component(
         camera,
-        WorldTransform3D {
-            position: Vec3::new(0.0, 2.0, 10.0),
-            ..Default::default()
-        },
+        acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 2.0, 10.0), glam::Quat::IDENTITY, glam::Vec3::ONE),
     );
 
     let sun = app.world.spawn();
@@ -251,10 +242,11 @@ fn lit_app(gpu: &GpuDevice, casts_shadows: bool) -> App {
     );
     app.world.add_component(
         sun,
-        WorldTransform3D {
-            rotation: Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
-            ..Default::default()
-        },
+        acacia_ecs::engine::world_transform_3d(
+            glam::Vec3::ZERO,
+            Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
+            glam::Vec3::ONE,
+        ),
     );
 
     let lamp = app.world.spawn();
@@ -269,10 +261,7 @@ fn lit_app(gpu: &GpuDevice, casts_shadows: bool) -> App {
     );
     app.world.add_component(
         lamp,
-        WorldTransform3D {
-            position: Vec3::new(1.0, 3.0, 0.0),
-            ..Default::default()
-        },
+        acacia_ecs::engine::world_transform_3d(Vec3::new(1.0, 3.0, 0.0), glam::Quat::IDENTITY, glam::Vec3::ONE),
     );
     app
 }

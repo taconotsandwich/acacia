@@ -86,7 +86,7 @@ fn wait_for_loaded<T: acacia_core::Asset>(handle: &Handle<T>, server: &AssetServ
             AssetState::Loaded => return,
             AssetState::Failed => panic!(
                 "asset entered Failed state: {:?}",
-                handle.error().map(|e| e.to_string())
+                acacia_loader::engine::handle_error(&handle).map(|e| e.to_string())
             ),
             _ => {}
         }
@@ -149,8 +149,8 @@ fn streaming_loads_tile_blob_via_asset_server_load_key() {
             tile_path_prefix: "world".to_string(),
         });
     let terrain_data_handle = Handle::<TerrainData>::new(AssetId::new());
-    terrain_data_handle.set_loading();
-    terrain_data_handle.set_loaded(terrain_data);
+    acacia_loader::engine::handle_set_loading(&terrain_data_handle);
+    acacia_loader::engine::handle_set_loaded(&terrain_data_handle, terrain_data);
 
     let mut world = World::new();
     register_components(&mut world);
@@ -265,8 +265,8 @@ fn streaming_handles_missing_tile_blob_gracefully() {
             tile_path_prefix: "no-such-terrain".to_string(),
         });
     let handle = Handle::<TerrainData>::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(terrain_data);
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, terrain_data);
 
     let mut world = World::new();
     register_components(&mut world);

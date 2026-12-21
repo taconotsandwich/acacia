@@ -1,6 +1,5 @@
 use acacia_app::{App, Time};
 use acacia_core::{AssetId, Entity};
-use acacia_ecs::WorldTransform3D;
 use acacia_gpu::{GpuDevice, TexturePool, TextureStore};
 use acacia_image::{ImageFormat, Texture};
 use acacia_light3d::AtmosphereLight;
@@ -25,13 +24,7 @@ const SIZE: Extent3d = Extent3d {
 pub(super) struct WeatherLoader;
 
 pub(super) fn weather(bytes: &[u8]) -> Texture {
-    Texture {
-        width: 1,
-        height: 1,
-        format: ImageFormat::Rgba8,
-        data: bytes.to_vec(),
-        mips: Vec::new(),
-    }
+    acacia_image::engine::texture_new(1, 1, ImageFormat::Rgba8, bytes.to_vec(), Vec::new())
 }
 
 impl AssetLoader for WeatherLoader {
@@ -54,10 +47,9 @@ pub(crate) fn noise(app: &mut App, gpu: &GpuDevice, red: [u8; 2]) {
 pub(super) fn aim(app: &mut App, gpu: &GpuDevice, entity: Entity, position: Vec3, direction: Vec3) {
     app.world.insert(
         entity,
-        WorldTransform3D {
-            position,
-            ..WorldTransform3D::identity()
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(position)
+            .to_world(),
     );
     let up = if direction.y.abs() > 0.9 { Vec3::Z } else { Vec3::Y };
     let view = look_to_mat4(position, direction, up);
@@ -183,10 +175,13 @@ pub(super) fn qualify(gpu: &GpuDevice) {
         .unwrap()
         .weather_map = id;
     assert_transport(transport(&mut app, gpu).unwrap(), Vec4::W, 0.0);
-    assert!(map.reload_with(weather(&[255; 4])));
+    assert!(acacia_loader::engine::handle_reload_with(&map, weather(&[255; 4])));
     assert_eq!(transport(&mut app, gpu), Some(opaque));
     noise(&mut app, gpu, [128; 2]);
-    assert!(map.reload_with(weather(&[128, 255, 255, 255])));
+    assert!(acacia_loader::engine::handle_reload_with(
+        &map,
+        weather(&[128, 255, 255, 255])
+    ));
     let coverage = 128.0f32 / 255.0;
     let density = (coverage - (1.0 - coverage) * 0.75) / coverage;
     assert_transport(
@@ -194,7 +189,10 @@ pub(super) fn qualify(gpu: &GpuDevice) {
         Vec4::new(0.0, 0.0, 0.0, (-density).exp()),
         0.001,
     );
-    assert!(map.reload_with(weather(&[128, 0, 255, 255])));
+    assert!(acacia_loader::engine::handle_reload_with(
+        &map,
+        weather(&[128, 0, 255, 255])
+    ));
     let t = (0.25f32 - 0.35 * 0.65) / (0.35 - 0.35 * 0.65);
     let profile = 1.0 - t * t * (3.0 - 2.0 * t);
     assert_transport(
@@ -202,12 +200,12 @@ pub(super) fn qualify(gpu: &GpuDevice) {
         Vec4::new(0.0, 0.0, 0.0, (-density * profile).exp()),
         0.001,
     );
-    assert!(map.reload_with(weather(&[])));
+    assert!(acacia_loader::engine::handle_reload_with(&map, weather(&[])));
     assert!(
         transport(&mut app, gpu).is_none(),
         "bad reload cannot reuse stale weather"
     );
-    assert!(map.reload_with(weather(&[255; 4])));
+    assert!(acacia_loader::engine::handle_reload_with(&map, weather(&[255; 4])));
     assert!(transport(&mut app, gpu).is_some());
     app.world
         .get_component_mut::<VolumetricClouds>(cloud)
@@ -229,7 +227,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
     aim(&mut app, gpu, camera, Vec3::new(2500.0, 0.0, 0.0), Vec3::Y);
     app.world.insert_resource(Time::new());
     let before = transport(&mut app, gpu).unwrap();
-    app.world.resource_mut::<Time>().advance_seconds_before_schedule(5.0);
+    acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<Time>()).advance_seconds_before_schedule(5.0);
     let moved = transport(&mut app, gpu).unwrap();
     assert!(
         before.w - moved.w > 0.5,

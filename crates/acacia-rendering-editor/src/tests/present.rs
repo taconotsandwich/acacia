@@ -420,43 +420,41 @@ tint = {{ color = {{ r = {}, g = {}, b = {}, a = {} }} }}
         let camera_rotation = Quat::from_rotation_y(std::f32::consts::PI);
         app.world.add_component(
             camera,
-            Transform3D {
-                position: Vec3::new(0.0, 0.0, 2.5),
-                rotation: camera_rotation,
-                scale: Vec3::ONE,
-            },
+            Transform3D::identity()
+                .with_local_position(Vec3::new(0.0, 0.0, 2.5))
+                .with_local_rotation(camera_rotation)
+                .with_local_scale(Vec3::ONE),
         );
         app.world.add_component(
             camera,
-            WorldTransform3D {
-                position: Vec3::new(0.0, 0.0, 2.5),
-                rotation: camera_rotation,
-                scale: Vec3::ONE,
-            },
+            acacia_ecs::Transform3D::identity()
+                .with_local_position(Vec3::new(0.0, 0.0, 2.5))
+                .with_local_rotation(camera_rotation)
+                .with_local_scale(Vec3::ONE)
+                .to_world(),
         );
 
         let mesh = Handle::<Mesh>::new(AssetId::new());
-        mesh.set_loading();
-        mesh.set_loaded(cube_mesh());
+        acacia_loader::engine::handle_set_loading(&mesh);
+        acacia_loader::engine::handle_set_loaded(&mesh, cube_mesh());
         let cube = app.world.spawn();
         app.world.add_component(cube, MeshFilter::new(mesh));
         app.world
             .add_component(cube, MeshRenderer::default().with_material(MaterialId(material_id)));
         app.world.add_component(
             cube,
-            Transform3D {
-                position: Vec3::ZERO,
-                rotation: Quat::IDENTITY,
-                scale: Vec3::splat(2.0),
-            },
+            Transform3D::identity()
+                .with_local_position(Vec3::ZERO)
+                .with_local_rotation(Quat::IDENTITY)
+                .with_local_scale(Vec3::splat(2.0)),
         );
         app.world.add_component(
             cube,
-            WorldTransform3D {
-                position: Vec3::ZERO,
-                rotation: Quat::IDENTITY,
-                scale: Vec3::splat(2.0),
-            },
+            acacia_ecs::Transform3D::identity()
+                .with_local_position(Vec3::ZERO)
+                .with_local_rotation(Quat::IDENTITY)
+                .with_local_scale(Vec3::splat(2.0))
+                .to_world(),
         );
         cube
     }

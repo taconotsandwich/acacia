@@ -80,21 +80,17 @@ fn setup_world() -> World {
 fn three_level_chain_propagation_matches_composed_affines() {
     let mut world = setup_world();
 
-    let grandparent_local = Transform2D {
-        position: Vec2::new(1.0, 2.0),
-        rotation: 0.3,
-        scale: Vec2::splat(2.0),
-    };
-    let parent_local = Transform2D {
-        position: Vec2::new(4.0, 1.0),
-        rotation: 0.2,
-        scale: Vec2::splat(1.5),
-    };
-    let child_local = Transform2D {
-        position: Vec2::new(3.0, 0.5),
-        rotation: 0.5,
-        scale: Vec2::ONE,
-    };
+    let grandparent_local = Transform2D::identity()
+        .with_local_position(Vec2::new(1.0, 2.0))
+        .with_local_rotation(0.3)
+        .with_local_scale(Vec2::splat(2.0));
+    let parent_local = Transform2D::identity()
+        .with_local_position(Vec2::new(4.0, 1.0))
+        .with_local_rotation(0.2)
+        .with_local_scale(Vec2::splat(1.5));
+    let child_local = Transform2D::identity()
+        .with_local_position(Vec2::new(3.0, 0.5))
+        .with_local_rotation(0.5);
 
     let grandparent = world.spawn();
     world.add_component(grandparent, grandparent_local);
@@ -135,18 +131,14 @@ fn three_level_chain_propagation_matches_composed_affines() {
 fn non_uniform_scale_chain_is_lossy_but_finite() {
     let mut world = setup_world();
 
-    let parent_local = Transform2D {
-        position: Vec2::new(0.0, 0.0),
-        rotation: 0.3,
+    let parent_local = Transform2D::identity()
+        .with_local_rotation(0.3)
         // Non-uniform scale composed with rotation creates a sheared matrix
         // that cannot be losslessly decomposed back to (scale, angle).
-        scale: Vec2::new(2.0, 1.0),
-    };
-    let child_local = Transform2D {
-        position: Vec2::new(1.0, 0.0),
-        rotation: 0.4,
-        scale: Vec2::ONE,
-    };
+        .with_local_scale(Vec2::new(2.0, 1.0));
+    let child_local = Transform2D::identity()
+        .with_local_position(Vec2::new(1.0, 0.0))
+        .with_local_rotation(0.4);
 
     let parent = world.spawn();
     world.add_component(parent, parent_local);
@@ -164,10 +156,10 @@ fn non_uniform_scale_chain_is_lossy_but_finite() {
 
     // The translation should still be reasonable (within a few units of the
     // composed result). Mostly we're asserting "finite and not NaN".
-    assert!(child_global.position.x.is_finite());
-    assert!(child_global.position.y.is_finite());
-    assert!(child_global.rotation.is_finite());
-    assert!(child_global.scale.x.is_finite() && child_global.scale.y.is_finite());
+    assert!(child_global.position().x.is_finite());
+    assert!(child_global.position().y.is_finite());
+    assert!(child_global.rotation().is_finite());
+    assert!(child_global.scale().x.is_finite() && child_global.scale().y.is_finite());
 }
 
 /// Sanity check: a single root with no parent propagates to itself unchanged.
@@ -177,17 +169,16 @@ fn single_root_propagation_is_identity_through_chain() {
     let e = world.spawn();
     world.add_component(
         e,
-        Transform2D {
-            position: Vec2::new(5.5, -2.0),
-            rotation: 0.75,
-            scale: Vec2::new(1.5, 1.5),
-        },
+        Transform2D::identity()
+            .with_local_position(Vec2::new(5.5, -2.0))
+            .with_local_rotation(0.75)
+            .with_local_scale(Vec2::new(1.5, 1.5)),
     );
     world.propagate_transforms_2d();
     let g = world.get_component::<WorldTransform2D>(e).map(|value| *value).unwrap();
-    assert!(vec2_approx_eq(g.position, Vec2::new(5.5, -2.0), 1e-4));
-    assert!(approx_eq(g.rotation, 0.75, 1e-4));
-    assert!(vec2_approx_eq(g.scale, Vec2::new(1.5, 1.5), 1e-4));
+    assert!(vec2_approx_eq(g.position(), Vec2::new(5.5, -2.0), 1e-4));
+    assert!(approx_eq(g.rotation(), 0.75, 1e-4));
+    assert!(vec2_approx_eq(g.scale(), Vec2::new(1.5, 1.5), 1e-4));
 }
 
 /// Hierarchy dimensional consistency is enforced at the node-loader layer
@@ -203,14 +194,7 @@ fn propagation_ignores_entities_without_local_transform_2d() {
 
     // 2D entity.
     let two_d = world.spawn();
-    world.add_component(
-        two_d,
-        Transform2D {
-            position: Vec2::new(1.0, 0.0),
-            rotation: 0.0,
-            scale: Vec2::ONE,
-        },
-    );
+    world.add_component(two_d, Transform2D::identity().with_local_position(Vec2::new(1.0, 0.0)));
 
     // Entity with neither Transform2D nor Transform3D (e.g., an
     // organizational node). Propagation must not visit it.

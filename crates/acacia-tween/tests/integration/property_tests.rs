@@ -73,9 +73,9 @@ fn position_lerps_to_target_at_t_05() {
 
     let lt = world.get_component::<Transform3D>(e).unwrap();
     assert!(
-        vec3_close(lt.position, Vec3::new(5.0, 0.0, 0.0)),
+        vec3_close(lt.local_position(), Vec3::new(5.0, 0.0, 0.0)),
         "got {:?}",
-        lt.position,
+        lt.local_position(),
     );
 }
 
@@ -96,7 +96,11 @@ fn position_at_t_zero_equals_from() {
         0.0,
     ));
     let lt = world.get_component::<Transform3D>(e).unwrap();
-    assert!(vec3_close(lt.position, Vec3::ZERO), "got {:?}", lt.position);
+    assert!(
+        vec3_close(lt.local_position(), Vec3::ZERO),
+        "got {:?}",
+        lt.local_position()
+    );
 }
 
 #[test]
@@ -117,9 +121,9 @@ fn position_at_t_one_equals_to() {
     ));
     let lt = world.get_component::<Transform3D>(e).unwrap();
     assert!(
-        vec3_close(lt.position, Vec3::new(10.0, 0.0, 0.0)),
+        vec3_close(lt.local_position(), Vec3::new(10.0, 0.0, 0.0)),
         "got {:?}",
-        lt.position,
+        lt.local_position(),
     );
 }
 
@@ -143,9 +147,9 @@ fn rotation_slerps_quaternions() {
     let lt = world.get_component::<Transform3D>(e).unwrap();
     let expected = Quat::from_rotation_y(FRAC_PI_4);
     assert!(
-        quat_close(lt.rotation, expected),
+        quat_close(lt.local_rotation(), expected),
         "got {:?}, expected {:?}",
-        lt.rotation,
+        lt.local_rotation(),
         expected,
     );
 }
@@ -168,7 +172,11 @@ fn scale_lerps_vec3() {
     ));
 
     let lt = world.get_component::<Transform3D>(e).unwrap();
-    assert!(vec3_close(lt.scale, Vec3::splat(2.0)), "got {:?}", lt.scale);
+    assert!(
+        vec3_close(lt.local_scale(), Vec3::splat(2.0)),
+        "got {:?}",
+        lt.local_scale()
+    );
 }
 
 #[test]
@@ -189,14 +197,18 @@ fn uniform_scale_broadcasts_f32() {
     ));
 
     let lt = world.get_component::<Transform3D>(e).unwrap();
-    assert!(vec3_close(lt.scale, Vec3::splat(2.5)), "got {:?}", lt.scale);
+    assert!(
+        vec3_close(lt.local_scale(), Vec3::splat(2.5)),
+        "got {:?}",
+        lt.local_scale()
+    );
 }
 
 #[test]
 fn float_writes_at_byte_offset() {
     let mut world = World::new();
     let type_id = register_byte_component(&mut world, 8, "DynamicHealth");
-    acacia_tween::TweenBinding::<f32>::register(&mut world, type_id, "value", 0).unwrap();
+    acacia_tween::engine::binding_register::<f32>(&mut world, type_id, "value", 0).unwrap();
     let e = world.spawn();
     let mut initial = [0; 8];
     initial[..4].copy_from_slice(&100.0f32.to_ne_bytes());
@@ -220,7 +232,7 @@ fn float_writes_at_byte_offset() {
 fn color_writes_at_byte_offset() {
     let mut world = World::new();
     let type_id = register_byte_component(&mut world, 16, "DynamicTint");
-    acacia_tween::TweenBinding::<Vec4>::register(&mut world, type_id, "color", 0).unwrap();
+    acacia_tween::engine::binding_register::<Vec4>(&mut world, type_id, "color", 0).unwrap();
     let e = world.spawn();
 
     let red = Vec4::new(1.0, 0.0, 0.0, 1.0);
@@ -253,7 +265,7 @@ fn color_writes_at_byte_offset() {
 fn float_write_against_byte_registered_dynamic_id_round_trips() {
     let mut world = World::new();
     let type_id = register_byte_component(&mut world, 12, "DynamicFloatField");
-    acacia_tween::TweenBinding::<f32>::register(&mut world, type_id, "value", 4).unwrap();
+    acacia_tween::engine::binding_register::<f32>(&mut world, type_id, "value", 4).unwrap();
     let e = world.spawn();
     world.add_component_by_id(e, type_id, &[0; 12]).unwrap();
 

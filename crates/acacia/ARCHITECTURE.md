@@ -35,7 +35,7 @@ Package: none. Zone: runtime.
 
 - `script`: the script API (`#[script]`, `ScriptCtx`, the callbacks, `AssetHandle`, ...) with `script`;
   `test_harness`: `ScriptHarness`, the world a game's tests drive its scripts in, with `test-harness`.
-- Core tier modules: `app`, `core`, `curves`, `ecs`, `loader`, `node` and `plugin` (`acacia-dylib`'s `export_plugin!`,
+- Core tier modules: `app`, `core`, `curves`, `ecs`, `loader`, `node`, `tree` and `plugin` (`acacia-dylib`'s `export_plugin!`,
   `PluginHost`, the editor service and, with `editor-assets`, the native importer ABI and the request codec). The
   curve types (`Curve`, `CurveKey`, `Ease`, `ValueCurve`, ...) are in `curves` alone, as C# keeps them in
   `Acacia.Engine.Curves`.
@@ -98,7 +98,7 @@ Package: none. Zone: runtime.
 ## Dependencies
 
 - Core tier: `acacia-app`, `acacia-asset`, `acacia-core`, `acacia-curve`, `acacia-dylib`, `acacia-ecs`,
-  `acacia-loader`, `acacia-node` (all with default features off), `glam`, `uuid`.
+  `acacia-loader`, `acacia-node`, `acacia-tree` (all with default features off), `glam`, `uuid`.
 - Optional tier: one crate per `dep:` a package's facade entries turn on; `acacia-profiler` under `profiler`;
   `acacia-script-rs` (`plugin`) under `script`; `acacia-editor-rs` under `editor`; `acacia-zone` under `std`.
 - `edge-feature-purity` checks `acacia` as one of the two `GAME_LINKABLE_ROOTS`, with `acacia-runtime`.

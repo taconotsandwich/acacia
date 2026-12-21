@@ -471,13 +471,13 @@ fn an_entry_still_loading_starts_late_and_moves_the_entries_after_it() {
     tone(&mut h, "a", 4_800, A);
     tone(&mut h, "c", 4_800, C);
     let late = Handle::new(AssetId::new());
-    late.set_loading();
+    acacia_loader::engine::handle_set_loading(&late);
     h.clips.insert("b".into(), late.clone());
     let id = begin(&mut h, continuous(&["a", "b", "c"], 1, Fade::NONE));
     h.tick();
     let before = play(&mut h, 64, 9_600);
     spans(&before, &[(0, 4_800, A), (4_800, 9_600, 0.0)]);
-    late.set_loaded(AudioClip::buffered(vec![B; 4_800].into(), 48_000, 1, 4_800, 0.1));
+    acacia_loader::engine::handle_set_loaded(&late, AudioClip::buffered(vec![B; 4_800].into(), 48_000, 1, 4_800, 0.1));
     h.tick();
     let after = play(&mut h, 64, 9_700);
     spans(&after, &[(0, 4_800, B), (4_800, 9_600, C), (9_600, 9_700, 0.0)]);

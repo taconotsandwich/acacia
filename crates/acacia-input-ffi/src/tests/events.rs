@@ -30,7 +30,7 @@ fn drain_input_engine_events() -> (Vec<acacia_events::FfiEngineEvent>, Vec<u8>) 
 fn engine_event_drain_reports_actuated_after_phase_changes() {
     let (mut world, _) = setup_world_with_action("Jump");
     {
-        let input = world.resource_mut::<InputResource>();
+        let input = InputState::of_mut(world.resource_mut::<Input>());
         input
             .primary_mut()
             .context_stack
@@ -59,8 +59,7 @@ fn engine_event_drain_reports_actuated_after_phase_changes() {
         assert_eq!((events[2].flags >> 16) & 0xFF, 1);
 
         scope.with_mut(|world| {
-            world
-                .resource_mut::<InputResource>()
+            InputState::of_mut(world.resource_mut::<Input>())
                 .resolve_current_raw_state(1.0 / 60.0);
             crate::common::publish_world_input_events(world);
         });
@@ -78,7 +77,7 @@ fn engine_event_drain_excludes_waiting_custom_payloads() {
     let (mut world, action_id) = setup_world_with_typed_value_action("HandJoint", "PassThrough", Some("HandJoint"));
     let type_id = acacia_input::custom_value_type_id("HandJoint");
     let schema = {
-        let input = world.resource_mut::<InputResource>();
+        let input = InputState::of_mut(world.resource_mut::<Input>());
         let schema = input.action_maps.custom_value_schema_hash(type_id);
         input.primary_mut().inject_frame_input(acacia_input::FrameInput {
             delta_actions: Vec::new(),
@@ -124,7 +123,7 @@ fn engine_event_drain_excludes_waiting_custom_payloads() {
 fn actuated_custom_payloads_follow_the_phase_payloads() {
     let (mut world, action_id) = setup_world_with_typed_value_action("HandJoint", "PassThrough", Some("HandJoint"));
     {
-        let input = world.resource_mut::<InputResource>();
+        let input = InputState::of_mut(world.resource_mut::<Input>());
         let type_id = acacia_input::custom_value_type_id("HandJoint");
         let schema = input.action_maps.custom_value_schema_hash(type_id);
         let state = acacia_input::FrameActionState {

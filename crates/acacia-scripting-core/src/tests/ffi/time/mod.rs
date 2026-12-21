@@ -7,7 +7,7 @@ use super::*;
 #[test]
 fn time_elapsed_default() {
     let mut world = World::new();
-    world.insert_resource(TimeResource::default());
+    world.insert_resource(acacia_app::Time::default());
     enter_world(&mut world, |_| {
         assert_eq!(acacia_time_get_elapsed(), 0.0);
     })
@@ -17,7 +17,7 @@ fn time_elapsed_default() {
 #[test]
 fn time_delta_time_default() {
     let mut world = World::new();
-    world.insert_resource(TimeResource::default());
+    world.insert_resource(acacia_app::Time::default());
     enter_world(&mut world, |_| {
         assert_eq!(acacia_time_get_delta_time(), 0.0);
     })
@@ -27,7 +27,7 @@ fn time_delta_time_default() {
 #[test]
 fn time_fixed_delta_time_default() {
     let mut world = World::new();
-    world.insert_resource(TimeResource::default());
+    world.insert_resource(acacia_app::Time::default());
     enter_world(&mut world, |_| {
         let fdt = acacia_time_get_fixed_delta_time();
         assert!((fdt - 1.0 / 60.0).abs() < 1e-6);
@@ -38,7 +38,7 @@ fn time_fixed_delta_time_default() {
 #[test]
 fn time_frame_count_default() {
     let mut world = World::new();
-    world.insert_resource(TimeResource::default());
+    world.insert_resource(acacia_app::Time::default());
     enter_world(&mut world, |_| {
         assert_eq!(acacia_time_get_frame_count(), 0);
     })
@@ -105,12 +105,15 @@ fn time_set_scale_rejects_invalid_values_before_world_access() {
 #[test]
 fn both_script_clocks_keep_full_width_ticks() {
     let mut world = World::new();
-    world.insert_resource(TimeResource {
-        frame_count: u64::MAX - 1,
-        fixed_tick_count: u64::MAX - 2,
-        fixed_elapsed: 12.5,
-        ..Default::default()
-    });
+    world.insert_resource(
+        TimeSnapshot {
+            frame_count: u64::MAX - 1,
+            fixed_tick_count: u64::MAX - 2,
+            fixed_elapsed: 12.5,
+            ..Default::default()
+        }
+        .to_time(),
+    );
     crate::ffi::world_ptr::enter_world(&mut world, |_| {
         assert_eq!(acacia_time_get_frame_count(), u64::MAX - 1);
         assert_eq!(acacia_time_get_fixed_tick_count(), u64::MAX - 2);
@@ -122,9 +125,9 @@ fn both_script_clocks_keep_full_width_ticks() {
 #[test]
 fn declared_callback_reads_its_clock_snapshot_without_world_access() {
     let mut world = World::new();
-    world.insert_resource(TimeResource::default());
+    world.insert_resource(acacia_app::Time::default());
     crate::ffi::world_ptr::enter_world(&mut world, |_| {
-        let snapshot = TimeResource {
+        let snapshot = TimeSnapshot {
             elapsed: 20.0,
             delta_time: 0.125,
             unscaled_elapsed: 40.0,
@@ -149,7 +152,7 @@ fn declared_callback_reads_its_clock_snapshot_without_world_access() {
             let worker = std::thread::spawn((|| acacia_time_get_fixed_tick_count()) as fn() -> _);
             assert_eq!(worker.join().unwrap(), 0);
             let failed = std::panic::catch_unwind(|| {
-                acacia_script_time::time::with_script_time_snapshot(TimeResource::default(), || panic!("callback"));
+                acacia_script_time::time::with_script_time_snapshot(TimeSnapshot::default(), || panic!("callback"));
             });
             assert!(failed.is_err());
             assert_eq!(acacia_time_get_fixed_tick_count(), 40);
@@ -175,7 +178,7 @@ fn missing_clock_resource_returns_defaults_without_unwinding_over_ffi() {
 fn clock_table_ffi_manages_builtin_and_custom_clocks() {
     let mut world = World::new();
     let mut time = acacia_app::Time::new();
-    time.advance_seconds_before_schedule(0.25);
+    acacia_app::engine::TimeState::of_mut(&mut time).advance_seconds_before_schedule(0.25);
     world.insert_resource(time);
 
     enter_world(&mut world, |scope| {
@@ -239,8 +242,7 @@ fn clock_table_ffi_manages_builtin_and_custom_clocks() {
         );
 
         scope.with_mut(|world| {
-            world
-                .resource_mut::<acacia_app::Time>()
+            acacia_app::engine::TimeState::of_mut(world.resource_mut::<acacia_app::Time>())
                 .advance_seconds_before_schedule(0.5);
         });
 

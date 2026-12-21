@@ -29,9 +29,9 @@ fn failed_admission_preserves_warm_allocations_and_releases_partial_bindings() {
         let invalid = world.spawn();
         world.despawn(invalid);
         let target = TweenTarget::local_position_3d(entity).unwrap();
-        let blocker = TweenClip::delay(10.).unwrap().play(&mut world).unwrap();
+        let blocker = acacia_tween::engine::clip_play(&TweenClip::delay(10.).unwrap(), &mut world).unwrap();
         let mut clip = TweenClip::sequence()
-            .append(TweenClip::named_callback("marker").unwrap())
+            .append(TweenClip::callback("marker").unwrap())
             .unwrap();
         for i in 0..16 {
             clip = clip
@@ -49,29 +49,28 @@ fn failed_admission_preserves_warm_allocations_and_releases_partial_bindings() {
         let mut bindings = TweenBindings::new();
         bindings.bind_target("target", target.clone()).unwrap();
         bindings.bind_target("last", target.clone()).unwrap();
-        bindings.bind_callback("marker", |_| {}).unwrap();
-        let warm = clip.play_with(&mut world, &bindings).unwrap();
-        warm.kill(&mut world).unwrap();
+        acacia_tween::engine::bindings_bind_callback(&mut bindings, "marker", |_| {}).unwrap();
+        let warm = acacia_tween::engine::clip_play_with(&clip, &mut world, &bindings).unwrap();
+        acacia_tween::engine::handle_kill(&warm, &mut world).unwrap();
         TweenPlugin::drain_callbacks(&mut world);
         let mut warm = None;
         let baseline = measure_memory_operations(|| {
-            warm = Some(clip.play_with(&mut world, &bindings).unwrap());
+            warm = Some(acacia_tween::engine::clip_play_with(&clip, &mut world, &bindings).unwrap());
         });
-        warm.unwrap().kill(&mut world).unwrap();
+        acacia_tween::engine::handle_kill(&warm.unwrap(), &mut world).unwrap();
         TweenPlugin::drain_callbacks(&mut world);
         if failure == "capacity" {
-            blocker.on_complete(&mut world, |_| {}).unwrap();
+            acacia_tween::engine::handle_on_complete(&blocker, &mut world, |_| {}).unwrap();
         }
         let before = TweenPlugin::get_statistics(&world);
         for _ in 0..8 {
             let captured = Arc::new(42);
             let weak = Arc::downgrade(&captured);
             let mut rejected = TweenBindings::new();
-            rejected
-                .bind_callback("marker", move |_| {
-                    std::hint::black_box(&captured);
-                })
-                .unwrap();
+            acacia_tween::engine::bindings_bind_callback(&mut rejected, "marker", move |_| {
+                std::hint::black_box(&captured);
+            })
+            .unwrap();
             rejected.bind_target("target", target.clone()).unwrap();
             if failure != "missing" {
                 rejected
@@ -86,7 +85,7 @@ fn failed_admission_preserves_warm_allocations_and_releases_partial_bindings() {
                     .unwrap();
             }
             assert_eq!(
-                clip.play_with(&mut world, &rejected).unwrap_err(),
+                acacia_tween::engine::clip_play_with(&clip, &mut world, &rejected).unwrap_err(),
                 if failure == "capacity" {
                     TweenError::CapacityExceeded
                 } else {
@@ -97,11 +96,11 @@ fn failed_admission_preserves_warm_allocations_and_releases_partial_bindings() {
             assert!(weak.upgrade().is_none(), "{failure} retained a partial callback");
             assert_eq!(TweenPlugin::get_statistics(&world), before);
         }
-        blocker.kill(&mut world).unwrap();
+        acacia_tween::engine::handle_kill(&blocker, &mut world).unwrap();
         TweenPlugin::drain_callbacks(&mut world);
         let mut replay = None;
         let after_failure = measure_memory_operations(|| {
-            replay = Some(clip.play_with(&mut world, &bindings).unwrap());
+            replay = Some(acacia_tween::engine::clip_play_with(&clip, &mut world, &bindings).unwrap());
         });
         let replay = replay.unwrap();
         assert!(
@@ -112,10 +111,10 @@ fn failed_admission_preserves_warm_allocations_and_releases_partial_bindings() {
             after_failure.allocated_bytes <= baseline.allocated_bytes,
             "{failure}: {after_failure:?}, baseline: {baseline:?}"
         );
-        replay.complete(&mut world).unwrap();
+        acacia_tween::engine::handle_complete(&replay, &mut world).unwrap();
         TweenPlugin::drain_callbacks(&mut world);
         assert_eq!(
-            world.get_component::<Transform3D>(entity).unwrap().position,
+            world.get_component::<Transform3D>(entity).unwrap().local_position(),
             glam::Vec3::X
         );
     }

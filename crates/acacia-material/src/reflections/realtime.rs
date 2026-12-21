@@ -219,7 +219,7 @@ fn plan_capture(world: &mut World) -> Option<CapturePlan> {
             completed: None,
         });
         let key = CaptureKey {
-            position: transform.position,
+            position: transform.position(),
             culling_mask: probe.culling_mask(),
         };
         if entry.cycle.plan(key, probe.update(), requests.contains(entity)) {
@@ -228,7 +228,7 @@ fn plan_capture(world: &mut World) -> Option<CapturePlan> {
                 .cycle
                 .planned_faces(budget)
                 .map(|face| {
-                    crate::systems::plan_probe_face(world, entity, transform.position, probe.culling_mask(), face)
+                    crate::systems::plan_probe_face(world, entity, transform.position(), probe.culling_mask(), face)
                 })
                 .collect();
             jobs.push(CaptureJob { entity, faces });
@@ -250,7 +250,7 @@ fn plan_capture(world: &mut World) -> Option<CapturePlan> {
             completed: None,
         });
         let key = CaptureKey {
-            position: transform.position,
+            position: transform.position(),
             culling_mask: probe.culling_mask(),
         };
         if !bake.started {
@@ -264,7 +264,9 @@ fn plan_capture(world: &mut World) -> Option<CapturePlan> {
         let faces = entry
             .cycle
             .planned_faces(1)
-            .map(|face| crate::systems::plan_probe_face(world, entity, transform.position, probe.culling_mask(), face))
+            .map(|face| {
+                crate::systems::plan_probe_face(world, entity, transform.position(), probe.culling_mask(), face)
+            })
             .collect();
         jobs.push(CaptureJob { entity, faces });
     }

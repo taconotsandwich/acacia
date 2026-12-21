@@ -356,7 +356,7 @@ fn null_empty_values_reach_the_vm_like_live_empty_values() {
             }
         }
 
-        let Err(graph_error) = BehaviorGraph::from_runtime_bytes(&[]) else {
+        let Err(graph_error) = acacia_behavior::engine::behavior_graph_from_runtime_bytes(&[]) else {
             panic!("the empty graph does not parse");
         };
         let expected = (
@@ -507,7 +507,10 @@ fn read_state(identity: (FfiEntity, u64, u64), handle: u64) -> FfiBehaviorState 
 }
 
 fn condition_vm() -> BehaviorVm {
-    BehaviorVm::new(BehaviorGraph::from_runtime_bytes(&condition_graph()).expect("compile condition graph"))
+    BehaviorVm::new(
+        acacia_behavior::engine::behavior_graph_from_runtime_bytes(&condition_graph())
+            .expect("compile condition graph"),
+    )
 }
 
 fn condition_graph() -> Vec<u8> {

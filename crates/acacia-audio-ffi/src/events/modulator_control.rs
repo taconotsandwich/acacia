@@ -4,7 +4,6 @@ use crate::ffi_types::{FfiAudioModulator, FfiAudioModulatorHandle};
 use acacia_ffi_abi::{In, Out};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::{read_resource, write_resource};
 
 use super::status_from_audio_error;
 use crate::device::modulation;
@@ -19,13 +18,13 @@ fn missing_resource(status: StatusCode) -> StatusCode {
 }
 
 fn read<T>(operation: impl FnOnce(&AudioState) -> Result<T, AudioError>) -> Result<T, StatusCode> {
-    read_resource::<AudioState, _>(operation)
+    crate::read_audio(operation)
         .map_err(missing_resource)?
         .map_err(status_from_audio_error)
 }
 
 fn change<T>(operation: impl FnOnce(&mut AudioState) -> Result<T, AudioError>) -> Result<T, StatusCode> {
-    write_resource::<AudioState, _>(operation)
+    crate::write_audio(operation)
         .map_err(missing_resource)?
         .map_err(status_from_audio_error)
 }

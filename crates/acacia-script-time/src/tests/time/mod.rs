@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn default_values() {
-    let t = TimeResource::default();
+    let t = TimeSnapshot::default();
     assert_eq!(t.elapsed, 0.0);
     assert_eq!(t.delta_time, 0.0);
     assert_eq!(t.unscaled_elapsed, 0.0);

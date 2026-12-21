@@ -25,7 +25,7 @@ fn apply_node_updates_live_transform_and_active_state() {
         let session = backend.session.as_ref().unwrap();
         let entity = session.app.world.lookup_by_id(node_id).unwrap();
         let live_transform = session.app.world.get_component::<Transform3D>(entity).unwrap();
-        assert_eq!(live_transform.position.to_array(), [1.0, 2.0, 3.0]);
+        assert_eq!(live_transform.local_position().to_array(), [1.0, 2.0, 3.0]);
         assert!(!session.app.world.is_active_in_hierarchy(entity));
     }
 
@@ -97,7 +97,7 @@ fn authoring_world_drops_unknown_components_with_warnings() {
             name: "Lonely".into(),
             order: 0,
             parent: None,
-            dimension: Some(NodeDimension::D3.as_serialized_key().into()),
+            dimension: Some(acacia_node::engine::node_dimension_as_serialized_key(NodeDimension::D3).into()),
             transform_3d: Some(TransformData3D::default()),
             transform_2d: None,
             components,

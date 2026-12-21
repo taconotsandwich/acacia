@@ -5,11 +5,7 @@ use acacia_ecs::world::World;
 use crate::camera2d::Camera2D;
 
 fn make_global(pos: Vec2) -> WorldTransform2D {
-    WorldTransform2D {
-        position: pos,
-        rotation: 0.0,
-        scale: Vec2::ONE,
-    }
+    acacia_ecs::engine::world_transform_2d(pos, 0.0, Vec2::ONE)
 }
 
 #[test]
@@ -189,7 +185,7 @@ fn preparing_a_camera_job_recomputes_offsets_for_that_camera() {
         Vec2::new(-5.0, 10.0)
     );
     assert_eq!(
-        world.get_component::<WorldTransform2D>(sprite).unwrap().position,
+        world.get_component::<WorldTransform2D>(sprite).unwrap().position(),
         Vec2::ZERO
     );
 }

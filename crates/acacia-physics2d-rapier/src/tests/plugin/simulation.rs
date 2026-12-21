@@ -301,21 +301,10 @@ fn physics_step_does_not_see_in_frame_spawns() {
         let e = commands.spawn_empty();
         commands.insert(e, Rigidbody2D::default());
         commands.insert(e, Collider2D::circle(0.5));
+        commands.insert(e, Transform2D::identity().with_local_position(Vec2::new(0.0, 10.0)));
         commands.insert(
             e,
-            Transform2D {
-                position: Vec2::new(0.0, 10.0),
-                rotation: 0.0,
-                scale: Vec2::ONE,
-            },
-        );
-        commands.insert(
-            e,
-            WorldTransform2D {
-                position: Vec2::new(0.0, 10.0),
-                rotation: 0.0,
-                scale: Vec2::ONE,
-            },
+            acacia_ecs::engine::world_transform_2d(Vec2::new(0.0, 10.0), 0.0, Vec2::ONE),
         );
         state.0 = Some(e);
     }
@@ -436,7 +425,7 @@ fn game_clock_scale_zero_and_pause_freeze_fixed_step_physics_2d() {
     let e = spawn_dynamic(&mut app, Vec2::new(0.0, 10.0));
 
     app.world.resource_mut::<Time>().set_scale(0.0).unwrap();
-    app.world.resource_mut::<Time>().advance_seconds_before_schedule(0.1);
+    acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<Time>()).advance_seconds_before_schedule(0.1);
     app.update();
     assert!(
         (body_pos(&app, e).y - 10.0).abs() < 1e-6,
@@ -448,7 +437,7 @@ fn game_clock_scale_zero_and_pause_freeze_fixed_step_physics_2d() {
     );
 
     app.world.resource_mut::<Time>().set_scale(1.0).unwrap();
-    app.world.resource_mut::<Time>().advance_seconds_before_schedule(0.1);
+    acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<Time>()).advance_seconds_before_schedule(0.1);
     app.update();
     let after_move = body_pos(&app, e).y;
     assert!(
@@ -457,7 +446,7 @@ fn game_clock_scale_zero_and_pause_freeze_fixed_step_physics_2d() {
     );
 
     app.world.resource_mut::<Time>().set_paused(true);
-    app.world.resource_mut::<Time>().advance_seconds_before_schedule(0.1);
+    acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<Time>()).advance_seconds_before_schedule(0.1);
     app.update();
     assert!(
         (body_pos(&app, e).y - after_move).abs() < 1e-6,

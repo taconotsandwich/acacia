@@ -38,7 +38,7 @@ Package: `acacia-window`. Zone: runtime.
 | `native` | `NativeWindow`, `NativeWindowHandle`, `NativeWindowHandles` |
 | `injection` | `window_events`: injected input as window events (feature `input-injection`) |
 | `native_dialogs` | `PendingNativeDialog`, `ActiveNativeDialog`, `dialog_parent_handle` over `rfd`, and `serve_file_dialogs`, which shows `WindowFileDialogs` requests (feature `editor-native-dialogs`) |
-| `src/script.rs` | Explicit opt-in script API re-exports |
+| `engine`, `script` | `engine`: cross-crate validation plumbing (`validate_window_descriptor_pointer`); `script`: opt-in script API re-exports |
 
 ## Key types
 
@@ -144,4 +144,4 @@ the same frames through `drive_pointer`, `drive_ray_pointer` and
 
 - No plugin: `acacia-winit`'s `WinitPlugin` inserts resources; `acacia-ui` adds `sync_window_input_feed` and `sync_input_cursor_commands`.
 - `claim_text_input` (`acacia-ui-input`, `acacia-input-ffi`) and `native_dialogs::serve_file_dialogs` (`acacia-editor-app`, `acacia-launcher-app`).
-- `script`: opt-in script surface re-exporting `WindowDescriptor` and `WindowId`.
+- `script`: opt-in script surface re-exporting `WindowDescriptor`, `WindowId`, and `WindowTheme`.

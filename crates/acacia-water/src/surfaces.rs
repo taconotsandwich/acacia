@@ -106,7 +106,7 @@ pub fn update_water_surfaces(
     placed.place(
         surfaces
             .iter()
-            .map(|(entity, surface, transform)| (entity, surface, transform.position)),
+            .map(|(entity, surface, transform)| (entity, surface, transform.position())),
         time,
     );
 }

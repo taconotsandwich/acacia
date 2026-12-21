@@ -1,6 +1,6 @@
 use acacia_ecs::{Phase, World};
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_input::{InputProvider, InputResource};
+use acacia_input::{Input, InputProvider, engine::InputState};
 
 #[derive(Default)]
 struct SentLabels(Option<Vec<(String, String)>>);
@@ -19,9 +19,10 @@ pub fn install(app: &mut acacia_app::App) {
 
 fn sync(world: &mut World) {
     let labels = {
-        let Some(input) = world.get_resource::<InputResource>() else {
+        let Some(input) = world.get_resource::<Input>() else {
             return;
         };
+        let input = InputState::of(&input);
         let Some(keyboard) = input
             .providers
             .devices()

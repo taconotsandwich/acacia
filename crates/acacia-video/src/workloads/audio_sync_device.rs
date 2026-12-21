@@ -206,7 +206,8 @@ fn observe_drift_for(
     benchmark_case: &str,
 ) -> (f64, CursorObservation, CursorObservation, usize) {
     let first = wait_for_cursor_advance(app);
-    let diagnostics_before = app.world.resource::<acacia_audio::AudioState>().diagnostics();
+    let diagnostics_before =
+        acacia_audio::engine::AudioState::of(&app.world.resource::<acacia_audio::Audio>()).diagnostics();
     let deadline = Instant::now() + duration;
     let mut last = first;
     let mut maximum = 0.0_f64;
@@ -242,7 +243,8 @@ fn observe_drift_for(
         maximum_raw_gap * 1_000.0,
         maximum_observation_span * 1_000.0
     );
-    let diagnostics_after = app.world.resource::<acacia_audio::AudioState>().diagnostics();
+    let diagnostics_after =
+        acacia_audio::engine::AudioState::of(&app.world.resource::<acacia_audio::Audio>()).diagnostics();
     let missed = diagnostics_after
         .callback_deadline_misses
         .saturating_sub(diagnostics_before.callback_deadline_misses);

@@ -81,20 +81,14 @@ fn collect_draws_sorts_back_to_front() {
     world.add_component(near, rebuild_line(&[Vec3::ZERO, Vec3::X], None));
     world.add_component(
         near,
-        WorldTransform3D {
-            position: Vec3::new(0.0, 0.0, 1.0),
-            ..Default::default()
-        },
+        acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 0.0, 1.0), glam::Quat::IDENTITY, glam::Vec3::ONE),
     );
 
     let far = world.spawn();
     world.add_component(far, rebuild_line(&[Vec3::ZERO, Vec3::X], None));
     world.add_component(
         far,
-        WorldTransform3D {
-            position: Vec3::new(0.0, 0.0, 5.0),
-            ..Default::default()
-        },
+        acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 0.0, 5.0), glam::Quat::IDENTITY, glam::Vec3::ONE),
     );
 
     let mut system = acacia_ecs::IntoSystem::into_system(line_renderer_collect_draws);

@@ -97,8 +97,8 @@ pub fn qualify_zones(gpu: &GpuDevice) {
                                 .unwrap();
                                 drop(registry);
                                 let profile = Handle::new(AssetId::new());
-                                assert!(profile.set_loading());
-                                assert!(profile.set_loaded(loaded));
+                                assert!(acacia_loader::engine::handle_set_loading(&profile));
+                                assert!(acacia_loader::engine::handle_set_loaded(&profile, loaded));
                                 let zone = app.world.spawn();
                                 app.world.insert(
                                     zone,
@@ -111,10 +111,9 @@ pub fn qualify_zones(gpu: &GpuDevice) {
                                 );
                                 app.world.insert(
                                     zone,
-                                    acacia_ecs::WorldTransform3D {
-                                        position: Vec3::new(0.0, 100.0, 0.0),
-                                        ..Default::default()
-                                    },
+                                    acacia_ecs::Transform3D::identity()
+                                        .with_local_position(Vec3::new(0.0, 100.0, 0.0))
+                                        .to_world(),
                                 );
                             } else {
                                 app.world.query_each_mut::<(&mut Atmosphere,), acacia_ecs::Active, ()>(

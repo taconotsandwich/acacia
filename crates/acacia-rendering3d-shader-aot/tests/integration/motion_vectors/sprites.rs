@@ -16,10 +16,9 @@ fn sprite(app: &mut App, gpu: &GpuDevice, minimum: Vec2, alpha: u8) -> Entity {
     app.world.add_component(entity, SpriteRenderer::new(sprite));
     app.world.add_component(
         entity,
-        WorldTransform2D {
-            position: Vec2::new(minimum.x + 8.0 - 32.0, 32.0 - minimum.y - 8.0),
-            ..Default::default()
-        },
+        acacia_ecs::Transform2D::identity()
+            .with_local_position(Vec2::new(minimum.x + 8.0 - 32.0, 32.0 - minimum.y - 8.0))
+            .to_world(),
     );
     entity
 }

@@ -9,8 +9,8 @@ use crate::terrain2d::{ShapeAngleRange, ShapeFill, ShapePoint, ShapeTangentMode,
 
 fn ready<T: Asset>(value: T) -> Handle<T> {
     let handle = Handle::new(AssetId::new());
-    assert!(handle.set_loading());
-    assert!(handle.set_loaded(value));
+    assert!(acacia_loader::engine::handle_set_loading(&handle));
+    assert!(acacia_loader::engine::handle_set_loaded(&handle, value));
     handle
 }
 
@@ -86,13 +86,16 @@ fn mesh_waits_for_the_profile_sprites() {
     rebuild_terrain_2d_mesh_system(&mut app.world);
     assert!(app.world.get_component::<ShapeMeshCache>(entity).is_none());
 
-    assert!(sprite.set_loading());
-    assert!(sprite.set_loaded(Sprite::from_atlas(
-        Handle::new(AssetId::new()),
-        Aabb2D::new(Vec2::ZERO, Vec2::splat(100.0)),
-        Vec2::splat(0.5),
-        100.0,
-    )));
+    assert!(acacia_loader::engine::handle_set_loading(&sprite));
+    assert!(acacia_loader::engine::handle_set_loaded(
+        &sprite,
+        Sprite::from_atlas(
+            Handle::new(AssetId::new()),
+            Aabb2D::new(Vec2::ZERO, Vec2::splat(100.0)),
+            Vec2::splat(0.5),
+            100.0,
+        )
+    ));
     rebuild_terrain_2d_mesh_system(&mut app.world);
     let cache = app.world.get_component::<ShapeMeshCache>(entity).unwrap();
     assert_eq!(cache.revision, 1);
@@ -127,7 +130,7 @@ fn reloading_a_profile_rebuilds_the_mesh_once() {
     rebuild_terrain_2d_mesh_system(&mut app.world);
     let mut reloaded = profile.get().unwrap().as_ref().clone();
     reloaded.fill.offset = 0.5;
-    assert!(profile.reload_with(reloaded));
+    assert!(acacia_loader::engine::handle_reload_with(&profile, reloaded));
     rebuild_terrain_2d_mesh_system(&mut app.world);
     let cache = app.world.get_component::<ShapeMeshCache>(entity).unwrap();
     assert_eq!(cache.revision, 2);

@@ -7,10 +7,12 @@ use std::mem::MaybeUninit;
 #[test]
 fn native_failure_reports_retain_utf8_and_identity_until_release() {
     let mut world = make_world(4);
-    let handle = TweenClip::callback(|_| panic!("失敗: native callback"))
-        .play(&mut world)
-        .unwrap();
-    handle.complete(&mut world).unwrap();
+    let handle = acacia_tween::engine::clip_play(
+        &acacia_tween::engine::clip_callback(|_| panic!("失敗: native callback")),
+        &mut world,
+    )
+    .unwrap();
+    acacia_tween::engine::handle_complete(&handle, &mut world).unwrap();
     enter_world(&mut world, |_scope| {
         let mut report = MaybeUninit::<TweenDispatchReportFfi>::uninit();
         let mut failure = MaybeUninit::<TweenCallbackFailureFfi>::uninit();

@@ -75,8 +75,8 @@ const AAA_UPDATE: CaseParams = CaseParams {
 
 fn loaded<T: Asset>(value: T) -> Handle<T> {
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(value);
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, value);
     handle
 }
 
@@ -200,10 +200,9 @@ fn fixture(params: CaseParams, gpu: &GpuDevice) -> Fixture {
         world.add_component(entity, renderer);
         world.add_component(
             entity,
-            WorldTransform2D {
-                position,
-                ..Default::default()
-            },
+            acacia_ecs::Transform2D::identity()
+                .with_local_position(position)
+                .to_world(),
         );
         if i % 2 == 0 {
             world.add_component(entity, YSort);

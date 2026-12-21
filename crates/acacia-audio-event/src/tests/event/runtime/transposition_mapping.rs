@@ -116,8 +116,8 @@ fn nested_global_and_local_pitch_curves_compose_before_start_and_react_live() {
     leaf.time_stretch.transpose_semitones = 5.0;
     leaf.time_stretch.quality = TimeStretchQuality::LowLatency;
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(leaf);
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, leaf);
     h.definitions.insert("leaf".into(), handle);
     let mut parent = mapped(
         Instrument::Nested {

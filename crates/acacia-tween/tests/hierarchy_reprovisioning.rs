@@ -13,13 +13,7 @@ static ALLOCATOR: ThreadCountingAllocator = ThreadCountingAllocator;
 
 fn entity(world: &mut World, x: f32) -> acacia_core::Entity {
     let entity = world.spawn();
-    world.add_component(
-        entity,
-        Transform3D {
-            position: Vec3::X * x,
-            ..Default::default()
-        },
-    );
+    world.add_component(entity, Transform3D::identity().with_local_position(Vec3::X * x));
     entity
 }
 
@@ -42,14 +36,16 @@ fn deeper_reparenting_reprovisions_once_and_observes_in_place_hierarchy_changes(
         }
         let child = entity(&mut world, 0.);
         world.add_component(child, Parent(shallow));
-        let handle = TweenClip::to(
-            TweenTarget::world_position_3d(child).unwrap(),
-            Vec3::X * 101.,
-            100.,
-            Default::default(),
+        let handle = acacia_tween::engine::clip_play(
+            &TweenClip::to(
+                TweenTarget::world_position_3d(child).unwrap(),
+                Vec3::X * 101.,
+                100.,
+                Default::default(),
+            )
+            .unwrap(),
+            &mut world,
         )
-        .unwrap()
-        .play(&mut world)
         .unwrap();
         advance(&mut world, 0.);
         let warm = measure_memory_operations(|| advance(&mut world, 1.));
@@ -60,19 +56,22 @@ fn deeper_reparenting_reprovisions_once_and_observes_in_place_hierarchy_changes(
         let reprovision = measure_memory_operations(|| advance(&mut world, 1.));
         assert!(reprovision.allocated_bytes <= 16_384);
         assert_eq!(
-            world.get_component::<Transform3D>(child).unwrap().position.x,
+            world.get_component::<Transform3D>(child).unwrap().local_position().x,
             3. - depth as f32
         );
         let settled = measure_memory_operations(|| advance(&mut world, 1.));
         assert_eq!(settled.allocations, 0);
         assert_eq!(
-            world.get_component::<Transform3D>(child).unwrap().position.x,
+            world.get_component::<Transform3D>(child).unwrap().local_position().x,
             4. - depth as f32
         );
         world.get_component_mut::<Parent>(child).unwrap().0 = shallow;
         let returned = measure_memory_operations(|| advance(&mut world, 1.));
         assert_eq!(returned.allocations, 0);
-        assert_eq!(world.get_component::<Transform3D>(child).unwrap().position.x, 4.);
+        assert_eq!(
+            world.get_component::<Transform3D>(child).unwrap().local_position().x,
+            4.
+        );
         world.get_component_mut::<Parent>(child).unwrap().0 = child;
         advance(&mut world, 0.);
         assert_eq!(reported_outcome(&mut world, &handle), TweenOutcome::BindingInvalidated);

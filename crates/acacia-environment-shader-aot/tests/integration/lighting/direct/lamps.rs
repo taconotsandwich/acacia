@@ -63,7 +63,7 @@ impl Lamp {
 
     /// The way the light's face points.
     pub(super) fn facing(&self) -> Vec3 {
-        self.transform.rotation * Vec3::Z
+        self.transform.rotation() * Vec3::Z
     }
 
     /// The lamp as the reference sees it: a Lambertian emitter of its power
@@ -80,19 +80,15 @@ impl Lamp {
         };
         Emitter {
             shape,
-            position: self.transform.position.as_dvec3(),
-            rotation: self.transform.rotation.as_dquat(),
+            position: self.transform.position().as_dvec3(),
+            rotation: self.transform.rotation().as_dquat(),
             radiance: self.color.as_dvec3() * f64::from(POWER) / (std::f64::consts::PI * shape.area()),
         }
     }
 }
 
 pub(super) fn placed(position: Vec3, rotation: Quat) -> WorldTransform3D {
-    WorldTransform3D {
-        position,
-        rotation,
-        scale: Vec3::ONE,
-    }
+    acacia_ecs::engine::world_transform_3d(position, rotation, Vec3::ONE)
 }
 
 /// A warm rect tilted down toward the wall and a cool disc turned to the

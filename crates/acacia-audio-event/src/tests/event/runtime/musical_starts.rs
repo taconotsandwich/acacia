@@ -136,11 +136,11 @@ fn scatterer_offsets_move_with_the_initial_grid_then_stay_anchored_after_start()
 fn loading_selects_the_grid_when_ready_and_nested_children_follow_it() {
     let mut h = Harness::new(16);
     let clip = Handle::new(AssetId::new());
-    clip.set_loading();
+    acacia_loader::engine::handle_set_loading(&clip);
     h.clips.insert("tone".into(), clip.clone());
     let child = Handle::new(AssetId::new());
-    child.set_loading();
-    child.set_loaded(definition(Instrument::Single { clip: "tone".into() }));
+    acacia_loader::engine::handle_set_loading(&child);
+    acacia_loader::engine::handle_set_loaded(&child, definition(Instrument::Single { clip: "tone".into() }));
     h.definitions.insert("child".into(), child);
     h.render(1);
     let id = start(
@@ -154,13 +154,10 @@ fn loading_selects_the_grid_when_ready_and_nested_children_follow_it() {
     );
     assert!(h.receiver.is_empty());
     h.render(60);
-    clip.set_loaded(AudioClip::buffered(
-        vec![0.5; 256].into(),
-        48_000,
-        1,
-        256,
-        256.0 / 48_000.0,
-    ));
+    acacia_loader::engine::handle_set_loaded(
+        &clip,
+        AudioClip::buffered(vec![0.5; 256].into(), 48_000, 1, 256, 256.0 / 48_000.0),
+    );
     h.tick();
     h.beat.set_bpm(60.0).unwrap();
     let at = h.beat.sample_for_beat(2.0 / 480.0);

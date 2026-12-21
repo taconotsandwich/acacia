@@ -206,7 +206,7 @@ pub(crate) fn build_cull_params(
     let (viewport_min, viewport_max, cull_bounds, culling_mask) = match view {
         Render2DView::Camera2D(camera) => {
             let screen = camera_2d_target_size(world, &camera.camera);
-            let rect = viewport_rect(&camera.camera, camera.transform.position, &screen, &ppu);
+            let rect = viewport_rect(&camera.camera, camera.transform.position(), &screen, &ppu);
             (rect.min, rect.max, 1u32, camera.camera.culling_mask)
         }
         Render2DView::World3D { culling_mask, .. } => (Vec2::ZERO, Vec2::ZERO, 0u32, culling_mask),

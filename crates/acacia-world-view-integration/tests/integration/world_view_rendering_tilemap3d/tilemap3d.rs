@@ -151,11 +151,11 @@ fn the_nearest_of_a_mesh_and_a_tile_wins() {
 
     r.app.world.add_component(
         cube,
-        WorldTransform3D {
-            position: Vec3::splat(0.4),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::splat(0.2),
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(Vec3::splat(0.4))
+            .with_local_rotation(Quat::IDENTITY)
+            .with_local_scale(Vec3::splat(0.2))
+            .to_world(),
     );
     assert_eq!(
         r.pick_node_at(128.0, 128.0).as_deref(),

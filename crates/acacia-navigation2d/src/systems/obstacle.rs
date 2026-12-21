@@ -35,7 +35,7 @@ impl ObservedObstacle2D {
     }
 
     pub fn navigation_position(&self) -> Vec2 {
-        self.transform.position
+        self.transform.position()
     }
 
     pub fn carve_enabled(&self) -> bool {
@@ -70,8 +70,8 @@ impl ObservedObstacle2D {
 
     fn changed_since(&self, previous: &Self) -> bool {
         self.obstacle != previous.obstacle
-            || self.transform.rotation != previous.transform.rotation
-            || self.transform.scale != previous.transform.scale
+            || self.transform.rotation() != previous.transform.rotation()
+            || self.transform.scale() != previous.transform.scale()
             || self.navigation_position().distance(previous.navigation_position())
                 > self.carve_move_threshold().max(0.0)
     }

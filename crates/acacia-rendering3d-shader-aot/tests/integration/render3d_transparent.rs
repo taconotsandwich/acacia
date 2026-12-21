@@ -27,11 +27,11 @@ fn check_single_group_uniform_and_multimesh_readback(gpu: &GpuDevice) {
         .app
         .world
         .get_component_mut::<WorldTransform3D>(uniform_scene.camera)
-        .unwrap() = WorldTransform3D {
-        position: Vec3::new(0.0, 0.0, 80.0),
-        rotation: Quat::from_rotation_y(std::f32::consts::PI),
-        scale: Vec3::ONE,
-    };
+        .unwrap() = acacia_ecs::engine::world_transform_3d(
+        Vec3::new(0.0, 0.0, 80.0),
+        Quat::from_rotation_y(std::f32::consts::PI),
+        Vec3::ONE,
+    );
 
     let cube_data = cube_mesh();
     let cube_indices = cube_data.index_count() as u32;
@@ -72,11 +72,11 @@ fn check_single_group_uniform_and_multimesh_readback(gpu: &GpuDevice) {
             far: 30.0,
         })
         .with_culling_mask(1);
-    let pos_z_tf = WorldTransform3D {
-        position: Vec3::new(0.0, 0.0, 12.0),
-        rotation: Quat::from_rotation_y(std::f32::consts::PI),
-        scale: Vec3::ONE,
-    };
+    let pos_z_tf = acacia_ecs::engine::world_transform_3d(
+        Vec3::new(0.0, 0.0, 12.0),
+        Quat::from_rotation_y(std::f32::consts::PI),
+        Vec3::ONE,
+    );
     let expected_uniform: Vec<u32> = {
         let table = uniform_scene.app.world.resource::<InstanceTable>();
         cpu_reference_order(&uniform_items, &table, &narrow_cam, &pos_z_tf)
@@ -114,11 +114,11 @@ fn check_single_group_uniform_and_multimesh_readback(gpu: &GpuDevice) {
         .app
         .world
         .get_component_mut::<WorldTransform3D>(mm_scene.camera)
-        .unwrap() = WorldTransform3D {
-        position: Vec3::new(0.0, 0.0, 80.0),
-        rotation: Quat::from_rotation_y(std::f32::consts::PI),
-        scale: Vec3::ONE,
-    };
+        .unwrap() = acacia_ecs::engine::world_transform_3d(
+        Vec3::new(0.0, 0.0, 80.0),
+        Quat::from_rotation_y(std::f32::consts::PI),
+        Vec3::ONE,
+    );
     let sphere_data = sphere_mesh(8, 8);
     let sphere_indices = sphere_data.index_count() as u32;
     let sphere = acacia_shader_test_support::loaded(sphere_data);
@@ -177,11 +177,11 @@ fn check_multi_view_draw_order_readback(gpu: &GpuDevice) {
         .app
         .world
         .get_component_mut::<WorldTransform3D>(scene.camera)
-        .unwrap() = WorldTransform3D {
-        position: Vec3::new(0.0, 0.0, 80.0),
-        rotation: Quat::from_rotation_y(std::f32::consts::PI),
-        scale: Vec3::ONE,
-    };
+        .unwrap() = acacia_ecs::engine::world_transform_3d(
+        Vec3::new(0.0, 0.0, 80.0),
+        Quat::from_rotation_y(std::f32::consts::PI),
+        Vec3::ONE,
+    );
 
     let cube_data = cube_mesh();
     let sphere_data = sphere_mesh(8, 8);
@@ -266,39 +266,35 @@ fn check_multi_view_draw_order_readback(gpu: &GpuDevice) {
         let forward = (-pos).normalize();
         let right = Vec3::Y.cross(forward).normalize();
         let up = forward.cross(right);
-        WorldTransform3D {
-            position: pos,
-            rotation: Quat::from_mat3(&glam::Mat3::from_cols(right, up, forward)),
-            scale: Vec3::ONE,
-        }
+        acacia_ecs::engine::world_transform_3d(
+            pos,
+            Quat::from_mat3(&glam::Mat3::from_cols(right, up, forward)),
+            Vec3::ONE,
+        )
     };
     let views = [
         (
             "view_+Z",
             ortho_cam(0b011),
-            WorldTransform3D {
-                position: Vec3::new(0.0, 0.0, 12.0),
-                rotation: Quat::from_rotation_y(std::f32::consts::PI),
-                scale: Vec3::ONE,
-            },
+            acacia_ecs::engine::world_transform_3d(
+                Vec3::new(0.0, 0.0, 12.0),
+                Quat::from_rotation_y(std::f32::consts::PI),
+                Vec3::ONE,
+            ),
         ),
         (
             "view_-Z_opposing",
             ortho_cam(0b011),
-            WorldTransform3D {
-                position: Vec3::new(0.0, 0.0, -12.0),
-                rotation: Quat::IDENTITY,
-                scale: Vec3::ONE,
-            },
+            acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 0.0, -12.0), Quat::IDENTITY, Vec3::ONE),
         ),
         (
             "view_+X_side_mask_101",
             ortho_cam(0b101),
-            WorldTransform3D {
-                position: Vec3::new(12.0, 0.0, 0.0),
-                rotation: Quat::from_rotation_y(-std::f32::consts::FRAC_PI_2),
-                scale: Vec3::ONE,
-            },
+            acacia_ecs::engine::world_transform_3d(
+                Vec3::new(12.0, 0.0, 0.0),
+                Quat::from_rotation_y(-std::f32::consts::FRAC_PI_2),
+                Vec3::ONE,
+            ),
         ),
         (
             "view_angled_perspective",
@@ -408,11 +404,11 @@ fn transparent_multi_view_cameras_composite_opposing_orders_billboards_and_ties_
         .app
         .world
         .get_component_mut::<WorldTransform3D>(scene.camera)
-        .unwrap() = WorldTransform3D {
-        position: Vec3::new(0.0, 0.0, 10.0),
-        rotation: Quat::from_rotation_y(std::f32::consts::PI),
-        scale: Vec3::ONE,
-    };
+        .unwrap() = acacia_ecs::engine::world_transform_3d(
+        Vec3::new(0.0, 0.0, 10.0),
+        Quat::from_rotation_y(std::f32::consts::PI),
+        Vec3::ONE,
+    );
 
     let extra_rt = scene
         .app
@@ -440,11 +436,7 @@ fn transparent_multi_view_cameras_composite_opposing_orders_billboards_and_ties_
     );
     scene.app.world.add_component(
         extra_cam,
-        WorldTransform3D {
-            position: Vec3::new(0.0, 0.0, -10.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
+        acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 0.0, -10.0), Quat::IDENTITY, Vec3::ONE),
     );
 
     // Red transparent billboard at z = -2, green transparent cube at z = +2,

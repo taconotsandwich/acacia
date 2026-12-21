@@ -46,6 +46,7 @@ Package: `acacia-core`. Zone: runtime.
 | `persistence` | `PersistenceError`, `SaveDocument`, `SaveSlotInfo`, `SaveMetadata`, `SaveReadResult`, `SaveStorageAvailability`, `SaveStorageStatus`, `AutoSaveConfig`, `SaveTask`, `OptionsChangedHandle`, `PersistenceFieldSchema`, `PersistenceTypeSchema` |
 | `setting` | `SettingSchema`, `SettingField`, `SettingValueKind`, `SettingValue`, `SettingRange`, `SettingEnumValue`, `SettingBlend`, `SettingOverride<T>`, `SettingBlock`, `SettingError`, `SettingErrorCode`; a field's `former_names` resolve to it on lookup |
 | `playback` | `PlaybackTable` and its handle, owner, result and status types; `src/playback/inspection.rs` holds `PlaybackRow` and `PlaybackHistory` |
+| `engine` | Cross-crate raw FFI/wire conversions (`asset_id_*`, `*_from_u8`, `playback_*_from_raw`, `skin_influence_*`, `save_task_from_handle`) |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
@@ -143,4 +144,4 @@ can tell an inspector how it ended. Animators report their tables as
 ## Entry points
 
 - `set_fresh_id_seed`: bare-metal boot entropy (`Host::boot` in `acacia-boot`).
-- `script`: opt-in script surface re-exporting core value, entity, asset (`Asset` with its supertrait `Resource`, so a game can name an asset type its importer plugin defines), persistence (`SaveTask`, `PersistenceError`) and playback types, `Fnv1a64` and the `random` mixing functions.
+- `script`: opt-in script surface re-exporting core value, entity, asset (`Asset`, `AssetIdParseError`, `Resource`), clock (`ClockId`, `ClockIdError`), persistence (`SaveTask`, `PersistenceError`) and playback types, `Fnv1a64` and the `random` mixing functions.

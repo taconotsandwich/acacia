@@ -5,8 +5,10 @@ pub use acacia_input_core::cursor::{CursorIcon, CursorState, WindowCursorImage};
 pub use acacia_input_core::pointer::{PointerCapabilities, PointerOperation, UnsupportedPointerOperation};
 
 impl crate::WindowDescriptor {
-    #[doc(hidden)]
-    pub fn validate_pointer(&self, capabilities: PointerCapabilities) -> Result<(), UnsupportedPointerOperation> {
+    pub(crate) fn validate_pointer(
+        &self,
+        capabilities: PointerCapabilities,
+    ) -> Result<(), UnsupportedPointerOperation> {
         capabilities.action(PointerOperation::Visibility(self.cursor_visible))?;
         capabilities.action(PointerOperation::ClickThrough(self.click_through))?;
         Ok(())

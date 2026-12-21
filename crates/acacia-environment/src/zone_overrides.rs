@@ -1,5 +1,6 @@
 use acacia_ecs::World;
-use acacia_zone::{ZoneOverride, ZoneOverrideRegistry, Zones};
+use acacia_zone::engine::Zones;
+use acacia_zone::{ZoneOverride, ZoneOverrideRegistry};
 
 pub(crate) struct ZoneOverrides;
 

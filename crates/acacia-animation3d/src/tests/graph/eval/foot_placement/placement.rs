@@ -348,8 +348,11 @@ fn restoring_a_captured_state_replays_the_same_next_frame() {
     let world = world(Some(1.1), Some(0.95));
     let ctx = context(&skeleton, &world, 1.0 / 60.0);
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    assert!(handle.set_loaded(compile_descriptor(&descriptor()).expect("compile graph")));
+    acacia_loader::engine::handle_set_loading(&handle);
+    assert!(acacia_loader::engine::handle_set_loaded(
+        &handle,
+        compile_descriptor(&descriptor()).expect("compile graph")
+    ));
     let graph = handle.get().expect("loaded graph");
     let frame = |animator: &mut Animator3D| {
         let mut arena = PoseArena::new(graph.max_concurrent_poses, skeleton.bone_count);

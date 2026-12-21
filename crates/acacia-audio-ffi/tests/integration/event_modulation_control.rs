@@ -4,7 +4,7 @@ use acacia_audio_ffi::ffi_types::{FfiAudioModulator, FfiAudioModulatorHandle};
 #[test]
 fn event_modulator_ffi_restarts_and_releases_live_handles() {
     let (mut world, _rx) = audio_world();
-    let events = AudioEvents::new(&world.resource::<AudioState>(), 512, 0x6163_6163_6961).unwrap();
+    let events = AudioEvents::new(AudioState::of(&world.resource::<Audio>()), 512, 0x6163_6163_6961).unwrap();
     world.insert_resource(events);
     let input = FfiAudioModulator {
         seed: 0,

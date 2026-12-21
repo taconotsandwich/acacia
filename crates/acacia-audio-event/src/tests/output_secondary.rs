@@ -3,7 +3,7 @@ use acacia_audio_core::AudioError;
 
 use acacia_audio_device::state::output::secondary::CAPACITY_FRAMES;
 use acacia_audio_device::state::output::secondary::SinkKind;
-use acacia_audio_device::{AudioMixer, AudioState};
+use acacia_audio_device::{Audio, AudioMixer, AudioState};
 use acacia_audio_mixer::{AudioOutputMode, schema::output::SecondaryOutputConfig};
 use acacia_audio_pcm::{AudioPcmOptions, AudioPcmStatus};
 
@@ -40,8 +40,7 @@ fn tone(hertz: f32, amplitude: f32) -> AudioClip {
 
 fn play_on(app: &mut App, bus: &str, clip: &AudioClip) {
     let bus = app.world.resource::<AudioMixer>().find_bus(bus).unwrap();
-    app.world
-        .resource_mut::<AudioState>()
+    AudioState::of_mut(app.world.resource_mut::<Audio>())
         .play(
             clip,
             &AudioPlayOptions {
@@ -59,17 +58,19 @@ fn open(app: &mut App, config: &SecondaryOutputConfig) -> Result<(), AudioError>
 
 fn open_as(app: &mut App, config: &SecondaryOutputConfig, kind: SinkKind) -> Result<(), AudioError> {
     let resources = app.world.resources();
-    let mut audio = resources.borrow_mut::<AudioState>().unwrap();
+    let mut audio_audio = resources.borrow_mut::<Audio>().unwrap();
+    let audio = AudioState::of_mut(&mut audio_audio);
     let mut mixer = resources.borrow_mut::<AudioMixer>().unwrap();
     audio.open_secondary(&mut mixer, config, kind)
 }
 
 fn render_main(app: &App, frames: usize) -> Vec<f32> {
-    app.world.resource::<AudioState>().render(frames).unwrap()
+    AudioState::of(&app.world.resource::<Audio>()).render(frames).unwrap()
 }
 
 fn read_all(app: &App, name: &str) -> Vec<f32> {
-    let audio = app.world.resource::<AudioState>();
+    let audio_audio = app.world.resource::<Audio>();
+    let audio = AudioState::of(&audio_audio);
     let channels = usize::from(audio.mix_format().unwrap().channels);
     let mut output = vec![0.0; 4096 * channels];
     let frames = audio.read_secondary_output(name, &mut output).unwrap();
@@ -89,7 +90,7 @@ fn offline_renders_the_main_and_the_secondary_output() {
 
     let mut app = offline_app();
     assert_eq!(
-        app.world.resource::<AudioState>().output_mode(),
+        AudioState::of(&app.world.resource::<Audio>()).output_mode(),
         Some(AudioOutputMode::Manual)
     );
     open(&mut app, &config("radio", "Music", 0.0)).unwrap();
@@ -104,7 +105,8 @@ fn offline_renders_the_main_and_the_secondary_output() {
         let expected = music_only[index] + sfx_only[index];
         assert!((sample - expected).abs() < 1e-5, "main sample {index}");
     }
-    let audio = app.world.resource::<AudioState>();
+    let audio_audio = app.world.resource::<Audio>();
+    let audio = AudioState::of(&audio_audio);
     assert_eq!(audio.secondary_output_format("radio"), None);
     assert_eq!(audio.secondary_output_error("radio"), None);
     assert_eq!(
@@ -135,8 +137,7 @@ fn volume_scales_only_the_secondary_and_ramps_the_same_at_any_block_size() {
                 rendered += frames;
             }
             if segment == 0 {
-                app.world
-                    .resource_mut::<AudioState>()
+                AudioState::of_mut(app.world.resource_mut::<Audio>())
                     .set_secondary_output_volume("radio", -20.0)
                     .unwrap();
             }
@@ -183,15 +184,14 @@ fn device_loss_on_a_secondary_keeps_the_main_running() {
     play_on(&mut app, "Music", &clip);
     assert_eq!(render_main(&app, FRAMES), render_main(&control, FRAMES));
 
-    let shared = Arc::clone(&app.world.resource::<AudioState>().lanes.output.secondaries[0].shared);
+    let shared = Arc::clone(&AudioState::of(&app.world.resource::<Audio>()).lanes.output.secondaries[0].shared);
     acacia_audio_device::state::output::secondary::device::stream_error(
         &shared,
         &cpal::Error::with_message(cpal::ErrorKind::Xrun, "late"),
     );
     app.run_once();
     assert!(
-        !app.world
-            .resource::<AudioState>()
+        !AudioState::of(&app.world.resource::<Audio>())
             .secondary_output_status("radio")
             .unwrap()
             .finished
@@ -206,7 +206,8 @@ fn device_loss_on_a_secondary_keeps_the_main_running() {
 
     assert_eq!(render_main(&app, FRAMES), render_main(&control, FRAMES));
     {
-        let audio = app.world.resource::<AudioState>();
+        let audio_audio = app.world.resource::<Audio>();
+        let audio = AudioState::of(&audio_audio);
         assert_eq!(audio.output_error(), None);
         assert!(audio.secondary_output_status("radio").unwrap().finished);
         assert!(audio.secondary_output_error("radio").unwrap().contains("device gone"));
@@ -220,7 +221,7 @@ fn device_loss_on_a_secondary_keeps_the_main_running() {
 
     // The stopped tap gives its slot back, and the name opens again.
     {
-        let audio = app.world.resource_mut::<AudioState>();
+        let audio = AudioState::of_mut(app.world.resource_mut::<Audio>());
         assert!(audio.close_secondary_output("radio"));
         assert!(!audio.close_secondary_output("radio"));
     }
@@ -252,7 +253,8 @@ fn a_device_that_cannot_open_is_refused_by_name_and_leaves_the_main_running() {
     .to_string();
     assert!(error.contains("radio"), "{error}");
     {
-        let audio = app.world.resource::<AudioState>();
+        let audio_audio = app.world.resource::<Audio>();
+        let audio = AudioState::of(&audio_audio);
         assert_eq!(audio.secondary_output_names().count(), 0);
         assert_eq!(audio.output_error(), None);
     }
@@ -276,7 +278,7 @@ fn opening_refuses_a_bad_config_before_it_touches_the_bus() {
     }
     assert!(open(&mut app, &config("", "Music", 0.0)).is_err());
     assert!(open(&mut app, &config("nan", "Music", f32::NAN)).is_err());
-    let audio = app.world.resource_mut::<AudioState>();
+    let audio = AudioState::of_mut(app.world.resource_mut::<Audio>());
     assert!(audio.set_secondary_output_volume("radio", f32::NAN).is_err());
     assert!(audio.set_secondary_output_volume("gone", 0.0).is_err());
     assert_eq!(audio.secondary_output_names().collect::<Vec<_>>(), ["radio"]);
@@ -288,7 +290,8 @@ fn opening_refuses_a_bad_config_before_it_touches_the_bus() {
 /// A renderer that feeds a device the way a stream callback does.
 fn device_renderer(app: &mut App, channels: u16) -> (SecondaryRenderer, Arc<SecondaryShared>) {
     let (format, layout, memory) = {
-        let audio = app.world.resource::<AudioState>();
+        let audio_audio = app.world.resource::<Audio>();
+        let audio = AudioState::of(&audio_audio);
         (audio.mix_format().unwrap(), audio.mix_layout().unwrap(), audio.memory())
     };
     let mixer = app.world.resource_mut::<AudioMixer>();
@@ -354,9 +357,7 @@ fn a_full_tap_counts_dropped_frames_and_never_slows_the_main() {
     for _ in 0..frames / block + 1 {
         assert_eq!(render_main(&app, block), render_main(&control, block));
     }
-    let status = app
-        .world
-        .resource::<AudioState>()
+    let status = AudioState::of(&app.world.resource::<Audio>())
         .secondary_output_status("radio")
         .unwrap();
     assert_eq!(status.available_frames, CAPACITY_FRAMES as usize);
@@ -369,7 +370,8 @@ fn rendering_and_reading_with_a_secondary_open_allocates_nothing() {
     let mut app = offline_app();
     open(&mut app, &config("radio", "Music", -3.0)).unwrap();
     play_on(&mut app, "Music", &clip);
-    let audio = app.world.resource::<AudioState>();
+    let audio_audio = app.world.resource::<Audio>();
+    let audio = AudioState::of(&audio_audio);
     let mut main = vec![0.0; FRAMES * 2];
     let mut radio = vec![0.0; FRAMES * 2];
     audio.render_into(&mut main).unwrap();
@@ -386,10 +388,11 @@ fn inspection_and_live_edits_reach_a_secondary_output() {
     fn apply(app: &mut App, edit: &str) -> Result<(), AudioError> {
         let edit: AudioLiveEdit = serde_json::from_str(&format!(r#"{{"operation":"output","edit":{edit}}}"#)).unwrap();
         let resources = app.world.resources();
-        let mut audio = resources.borrow_mut::<AudioState>().unwrap();
+        let mut audio_audio = resources.borrow_mut::<Audio>().unwrap();
+        let audio = AudioState::of_mut(&mut audio_audio);
         let mut mixer = resources.borrow_mut::<AudioMixer>().unwrap();
         edit.apply(&mut AudioLiveContext {
-            audio: &mut audio,
+            audio,
             mixer: &mut mixer,
             events: None,
             beat: None,
@@ -401,7 +404,7 @@ fn inspection_and_live_edits_reach_a_secondary_output() {
     }
     fn inspect(app: &App) -> AudioInspection {
         AudioInspection::capture(
-            &app.world.resource::<AudioState>(),
+            AudioState::of(&app.world.resource::<Audio>()),
             &app.world.resource::<AudioMixer>(),
             None,
             None,

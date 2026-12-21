@@ -1,6 +1,6 @@
 use super::*;
 
-impl InputResource {
+impl InputState {
     pub(super) fn simulate_mouse_touch(&mut self) {
         if self.simulate_touch {
             self.scratch.synthetic_events.clear();

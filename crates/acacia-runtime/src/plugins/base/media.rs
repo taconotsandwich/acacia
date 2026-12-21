@@ -134,12 +134,14 @@ fn add_haptic_system(app: &mut App, config: &RuntimeConfig) {
 /// level the mix published, so the motion does not depend on how the mix is blocked.
 #[cfg(all(feature = "acacia-audio", feature = "acacia-input", not(feature = "server")))]
 fn drive_haptic_buses(
-    state: Option<acacia_ecs::ResMut<'_, acacia_audio::AudioState>>,
+    state: Option<acacia_ecs::ResMut<'_, acacia_audio::Audio>>,
     mixer: Option<acacia_ecs::Res<'_, acacia_audio::AudioMixer>>,
-    input: Option<acacia_ecs::ResMut<'_, acacia_input::InputResource>>,
+    input: Option<acacia_ecs::ResMut<'_, acacia_input::Input>>,
 ) {
     if let (Some(mut state), Some(mixer), Some(mut input)) = (state, mixer, input) {
-        state.drive_haptics(&mixer, &mut ProviderMotors(&mut input.providers));
+        let input = acacia_input::engine::InputState::of_mut(&mut input);
+        acacia_audio::engine::AudioState::of_mut(&mut state)
+            .drive_haptics(&mixer, &mut ProviderMotors(&mut input.providers));
     }
 }
 

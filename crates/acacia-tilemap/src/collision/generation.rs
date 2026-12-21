@@ -68,13 +68,7 @@ pub(super) fn regenerate_one(world: &mut World, tilemap_entity: Entity, ppu: f32
 fn spawn_child(world: &mut World, tilemap_entity: Entity, generated: GeneratedCollider) {
     let child = world.spawn();
     world.add_component(child, generated.collider);
-    world.add_component(
-        child,
-        Transform2D {
-            position: generated.position,
-            ..Default::default()
-        },
-    );
+    world.add_component(child, Transform2D::identity().with_local_position(generated.position));
     world.add_component(
         child,
         TilemapColliderChild {

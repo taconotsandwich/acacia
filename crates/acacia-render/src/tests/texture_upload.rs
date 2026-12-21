@@ -16,13 +16,7 @@ fn srgb_rgba8_device(allowed_usages: TextureUsages) -> Fixture {
 /// to allow both usages and creates the texture with exactly those.
 #[test]
 fn an_upload_needs_and_requests_sampling_and_copy_destination() {
-    let image = Texture {
-        width: 1,
-        height: 1,
-        format: ImageFormat::Rgba8,
-        data: vec![255; 4],
-        mips: Vec::new(),
-    };
+    let image = acacia_image::engine::texture_new(1, 1, ImageFormat::Rgba8, vec![255; 4], Vec::new());
     let both = TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST;
     let device = srgb_rgba8_device(both);
     let descriptor = prepare_upload_descriptor(&device.gpu, &image, TextureColorSpace::Srgb, "upload").unwrap();

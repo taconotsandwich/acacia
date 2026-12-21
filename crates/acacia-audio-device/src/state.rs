@@ -323,7 +323,8 @@ impl AudioState {
     }
 }
 
-impl acacia_ecs::Resource for AudioState {}
+mod audio;
+pub use audio::Audio;
 
 #[cfg(feature = "test-support")]
 pub mod ambisonics;

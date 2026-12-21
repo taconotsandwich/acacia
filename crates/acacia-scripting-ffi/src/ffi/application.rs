@@ -2,7 +2,7 @@ use std::mem::MaybeUninit;
 use std::path::{Path, PathBuf};
 use std::sync::{PoisonError, RwLock};
 
-use acacia_app::{AppExit, FrameDemand, FrameRenderMode, FrameUpdateMode};
+use acacia_app::{AppExit, FrameDemand};
 use acacia_ffi_abi::{copy_exact, query_out_slice};
 #[cfg(any(target_os = "macos", test))]
 use acacia_paths::bundle::outer_macos_contents_dir_from_helper_executable;
@@ -132,7 +132,7 @@ pub extern "C" fn acacia_application_get_frame_update_mode() -> u8 {
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_application_set_frame_update_mode(mode: u8) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let Some(mode) = FrameUpdateMode::from_u8(mode) else {
+        let Some(mode) = acacia_app::engine::frame_update_mode_from_u8(mode) else {
             set_last_error("frame update mode must be 0 or 1");
             return StatusCode::InvalidArgument;
         };
@@ -155,7 +155,7 @@ pub extern "C" fn acacia_application_get_frame_render_mode() -> u8 {
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_application_set_frame_render_mode(mode: u8) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let Some(mode) = FrameRenderMode::from_u8(mode) else {
+        let Some(mode) = acacia_app::engine::frame_render_mode_from_u8(mode) else {
             set_last_error("frame render mode must be 0 or 1");
             return StatusCode::InvalidArgument;
         };

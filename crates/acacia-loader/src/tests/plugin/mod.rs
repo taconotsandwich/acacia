@@ -92,7 +92,7 @@ fn player_plugin_registers_binary_loader() {
         .load_from_bytes::<crate::loader::Bytes>(AssetId::new(), b"packed bytes");
 
     assert_eq!(handle.state(), AssetState::Loaded);
-    assert_eq!(handle.get().unwrap().bytes, b"packed bytes");
+    assert_eq!(handle.get().unwrap().bytes(), b"packed bytes");
 }
 
 #[test]
@@ -136,7 +136,7 @@ fn player_plugin_decodes_text_from_a_packed_group() {
     let handle = server.load_from_bytes::<RuntimeTextAsset>(asset_id, &bytes);
 
     assert_eq!(handle.state(), AssetState::Loaded);
-    assert_eq!(handle.get().unwrap().text, "packed text");
+    assert_eq!(handle.get().unwrap().text(), "packed text");
 }
 
 #[test]

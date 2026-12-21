@@ -19,7 +19,10 @@ fn deformed_bounds_cover_weighted_skinning_morphs_and_negative_scale() {
     ];
     renderer.set_skinning(
         matrices.clone(),
-        vec![SkinInfluence::from_arrays([0, 1, 0, 0], [0.3, 0.7, 0.0, 0.0])],
+        vec![acacia_core::engine::skin_influence_from_arrays(
+            [0, 1, 0, 0],
+            [0.3, 0.7, 0.0, 0.0],
+        )],
     );
     let deltas: Vec<_> = (0..64)
         .map(|index| [0.5 * (index as f32).sin(), 0.8 * (index as f32).cos(), -0.3])
@@ -73,14 +76,14 @@ fn cpu_visibility_follows_skin_motion_outside_bind_pose() {
     let entity = world.spawn();
     world.insert(
         entity,
-        WorldTransform3D {
-            position: Vec3::new(100.0, 0.0, 5.0),
-            ..WorldTransform3D::identity()
-        },
+        acacia_ecs::engine::world_transform_3d(Vec3::new(100.0, 0.0, 5.0), glam::Quat::IDENTITY, glam::Vec3::ONE),
     );
     let mesh = acacia_loader::Handle::new(acacia_core::AssetId::new());
-    mesh.set_loading();
-    assert!(mesh.set_loaded(triangle_mesh(MeshVertexAttributes::Position)));
+    acacia_loader::engine::handle_set_loading(&mesh);
+    assert!(acacia_loader::engine::handle_set_loaded(
+        &mesh,
+        triangle_mesh(MeshVertexAttributes::Position)
+    ));
     world.insert(
         entity,
         MeshFilter {

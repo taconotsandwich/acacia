@@ -63,7 +63,7 @@ fn streamed(pending: bool) -> (App, Entity, Handle<ClipSegment>) {
     let server = app.world.resource_mut::<AssetServer>();
     let clip = server.get_handle::<AnimationClip>(ids.clip).unwrap();
     let baked = clip.get().unwrap().segmented(ids.clip, "", 0.5).unwrap();
-    assert!(clip.reload_with(baked.clip.clone()));
+    assert!(acacia_loader::engine::handle_reload_with(&clip, baked.clip.clone()));
     load_segment(server, &baked.segments[0], None);
     let second = load_segment(server, &baked.segments[1], pending.then_some(ids.clip));
     (app, entity, second)

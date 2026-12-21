@@ -3,11 +3,9 @@ use super::user_access::{read_user, write_user};
 #[cfg(feature = "input-maps")]
 use acacia_ffi_abi::utf8;
 #[cfg(feature = "input-maps")]
-use acacia_input::{InputBlocking, InputContextDescriptor, InputResource};
+use acacia_input::{InputBlocking, InputContextDescriptor};
 #[cfg(feature = "input-maps")]
 use acacia_scripting_core::error_buffer::set_last_error;
-#[cfg(feature = "input-maps")]
-use acacia_scripting_core::ffi::access::write_resource;
 #[cfg(feature = "input-maps")]
 use acacia_scripting_core::report;
 use acacia_scripting_core::{FfiBool, StatusCode};
@@ -136,7 +134,7 @@ pub extern "C" fn acacia_input_context_is_active(user_index: i32, context_id: u3
 pub extern "C" fn acacia_input_pop_session_contexts(session: u64) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         crate::with_input_maps!((session), StatusCode::Unsupported, {
-            write_resource::<InputResource, _>(|input| {
+            crate::write_input(|input| {
                 let users = input.users().collect::<Vec<_>>();
                 for user in users {
                     input

@@ -12,7 +12,14 @@ fn registered_component_bindings_use_typed_native_access_and_restore() {
     world.register_component::<Color>("Color");
     let entity = world.spawn();
     world.add_component(entity, Color { value: Vec4::ONE });
-    TweenBinding::<Vec4>::register_native::<Color>(&mut world, "value", 0, |c| c.value, |c, v| c.value = v).unwrap();
+    acacia_tween::engine::binding_register_native::<Vec4, Color>(
+        &mut world,
+        "value",
+        0,
+        |c| c.value,
+        |c, v| c.value = v,
+    )
+    .unwrap();
     let binding = TweenPreviewBinding {
         name: "color".into(),
         node_id: "node".into(),

@@ -86,7 +86,7 @@ impl<T: Clone> KdTree<T> {
     ///
     /// Returns fewer than `k` results if the tree has fewer than `k` points.
     /// Returns an empty result when `k == 0`.
-    pub fn k_nearest(&self, query: Vec3, k: usize) -> SmallVec<[NearestResult<'_, T>; 8]> {
+    pub fn k_nearest(&self, query: Vec3, k: usize) -> Vec<NearestResult<'_, T>> {
         query::k_nearest(self, query, k)
     }
 

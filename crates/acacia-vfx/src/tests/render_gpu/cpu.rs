@@ -279,7 +279,7 @@ fn collect_cpu_dimension_applies_layers_node_pose_and_parameters() {
     fn masked_pose(world: &World, entity: Entity) -> (Vec3, Quat) {
         world
             .get_component::<WorldTransform3D>(entity)
-            .map_or((Vec3::ZERO, Quat::IDENTITY), |t| (t.position, t.rotation))
+            .map_or((Vec3::ZERO, Quat::IDENTITY), |t| (t.position(), t.rotation()))
     }
 
     let mut world = World::new();
@@ -319,11 +319,7 @@ fn collect_cpu_dimension_applies_layers_node_pose_and_parameters() {
     let expected_rot = Quat::from_rotation_y(0.75);
     world.add_component(
         visible_entity,
-        WorldTransform3D {
-            position: Vec3::new(3.0, 4.0, 5.0),
-            rotation: expected_rot,
-            scale: Vec3::ONE,
-        },
+        acacia_ecs::engine::world_transform_3d(Vec3::new(3.0, 4.0, 5.0), expected_rot, Vec3::ONE),
     );
 
     let hidden_entity = world.spawn();
@@ -331,10 +327,7 @@ fn collect_cpu_dimension_applies_layers_node_pose_and_parameters() {
     world.add_component(hidden_entity, RenderLayers(1 << 2));
     world.add_component(
         hidden_entity,
-        WorldTransform3D {
-            position: Vec3::new(9.0, 9.0, 9.0),
-            ..Default::default()
-        },
+        acacia_ecs::engine::world_transform_3d(Vec3::new(9.0, 9.0, 9.0), glam::Quat::IDENTITY, glam::Vec3::ONE),
     );
 
     let mut cache = CompiledEffectCache::default();

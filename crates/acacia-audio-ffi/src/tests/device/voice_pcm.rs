@@ -28,7 +28,7 @@ fn managed_voice_subscriptions_share_the_reader_abi() {
         )
         .unwrap();
     let mut world = acacia_ecs::World::new();
-    world.insert_resource(audio);
+    world.insert_resource(audio.into_audio());
     world.insert_resource(ManagedSubscriptions::default());
     let mut info = FfiAudioPcmRead {
         source_frame: 0,

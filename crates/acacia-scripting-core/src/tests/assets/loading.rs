@@ -19,7 +19,7 @@ fn asset_reload_ref_updates_loaded_asset() {
 
     let server = world.resource::<AssetServer>();
     let handle = server.get_handle::<Text>(id).expect("text handle should still exist");
-    assert_eq!(handle.get().unwrap().text, "after");
+    assert_eq!(handle.get().unwrap().text(), "after");
 }
 
 #[test]

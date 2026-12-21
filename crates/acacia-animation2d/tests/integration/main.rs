@@ -35,8 +35,8 @@ fn loaded_atlas() -> Handle<TextureAtlas> {
         ..Default::default()
     });
     let handle = Handle::<TextureAtlas>::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(atlas);
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, atlas);
     handle
 }
 
@@ -48,28 +48,22 @@ fn loaded_sprite(atlas: Handle<TextureAtlas>) -> Handle<Sprite> {
         100.0,
     );
     let handle = Handle::<Sprite>::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(sprite);
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, sprite);
     handle
 }
 
 fn make_global(position: Vec2) -> WorldTransform2D {
-    WorldTransform2D {
-        position,
-        rotation: 0.0,
-        scale: Vec2::ONE,
-    }
+    acacia_ecs::engine::world_transform_2d(position, 0.0, Vec2::ONE)
 }
 
 fn one_frame_clip(frame: Handle<Sprite>) -> Handle<SpriteAnimationClip> {
     let handle = Handle::<SpriteAnimationClip>::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(engine::clip_new(
-        vec![frame],
-        vec![0.0, 1.0],
-        0,
-        PlaybackDirection::Forward,
-    ));
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(
+        &handle,
+        engine::clip_new(vec![frame], vec![0.0, 1.0], 0, PlaybackDirection::Forward),
+    );
     handle
 }
 

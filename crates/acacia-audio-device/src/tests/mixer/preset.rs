@@ -230,14 +230,11 @@ fn room() -> AudioPreset {
 #[cfg(feature = "convolution")]
 fn impulse(gain: f32) -> acacia_loader::Handle<AudioClip> {
     let handle = acacia_loader::Handle::new(acacia_core::AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(AudioClip::buffered(
-        std::sync::Arc::from([gain]),
-        48_000,
-        1,
-        1,
-        1.0 / 48_000.0,
-    ));
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(
+        &handle,
+        AudioClip::buffered(std::sync::Arc::from([gain]), 48_000, 1, 1, 1.0 / 48_000.0),
+    );
     handle
 }
 
@@ -250,20 +247,17 @@ fn bus_preset_waits_for_every_asset_and_retries_full_queue_without_partial_insta
     let old = h.mixer.effect_handle(h.dry, 0).unwrap();
     h.mixer.apply_preset(h.dry, &room()).unwrap();
     let second = acacia_loader::Handle::new(acacia_core::AssetId::new());
-    second.set_loading();
+    acacia_loader::engine::handle_set_loading(&second);
     h.mixer
         .update_impulse_responses(|path| Ok(if path == "first" { impulse(0.5) } else { second.clone() }));
     assert_eq!(h.mixer.preset_load_state(h.dry), Some(&EffectLoadState::Loading));
     assert_eq!(h.mixer.effect_handle(h.dry, 0), Some(old));
     assert!(h.queue.is_empty());
     close(&h.render(), 0.625);
-    second.set_loaded(AudioClip::buffered(
-        std::sync::Arc::from([0.25]),
-        48_000,
-        1,
-        1,
-        1.0 / 48_000.0,
-    ));
+    acacia_loader::engine::handle_set_loaded(
+        &second,
+        AudioClip::buffered(std::sync::Arc::from([0.25]), 48_000, 1, 1, 1.0 / 48_000.0),
+    );
     h.mixer.set_bus_muted(h.wet, false).unwrap();
     h.mixer.update_impulse_responses(|_| panic!("assets retained"));
     assert_eq!(h.mixer.effect_handle(h.dry, 0), Some(old));

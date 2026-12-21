@@ -134,6 +134,6 @@ pub(super) fn ordinary_image_resolution(image: &Texture) -> ResolvedUIImage {
     ResolvedUIImage {
         uv_min: [0.0, 0.0],
         uv_max: [1.0, 1.0],
-        size_px: [image.width as f32, image.height as f32],
+        size_px: [image.width() as f32, image.height() as f32],
     }
 }

@@ -10,8 +10,8 @@ use acacia_scripting_ffi::ffi::asset::loaded::acacia_audio_clip_load_type;
 
 fn make_loaded_audio_clip_handle(clip: AudioClip) -> u64 {
     let handle = Handle::<AudioClip>::new(AssetId::new());
-    handle.set_loading();
-    assert!(handle.set_loaded(clip));
+    acacia_loader::engine::handle_set_loading(&handle);
+    assert!(acacia_loader::engine::handle_set_loaded(&handle, clip));
     alloc_asset_handle(UntypedHandle::from_typed(&handle))
 }
 

@@ -1,11 +1,12 @@
 # acacia-audio-device
 
-The control-thread audio state: `AudioState`, the ECS resource that
-starts and steers voices, owns the output device and its secondary
-outputs, tracks sources, rooms and geometry, admits voices through
-concurrency groups, and captures commands for replay. It is also the
-`ControlHost` (`DeviceHost`) the rest of the audio crates are
-instantiated with. Games reach it through `acacia-audio`.
+The control-thread audio state: `Audio` (the script-facing ECS resource)
+and `engine::AudioState` (the engine-side state behind it) that start and
+steer voices, own the output device and its secondary outputs, track
+sources, rooms and geometry, admit voices through concurrency groups, and
+capture commands for replay. It is also the `ControlHost` (`DeviceHost`)
+the rest of the audio crates are instantiated with. Games reach it through
+`acacia-audio`.
 
 Package: `acacia-audio`. Zone: runtime.
 
@@ -33,8 +34,8 @@ Package: `acacia-audio`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `src/lib.rs`, `control_host` | `DeviceHost` and the host-bound aliases; re-exports |
-| `state` | `AudioState`, `TrackedVoice`, `AudioLaneStates`; `try_send`, `mixer_parts`, runtime install and replacement |
+| `src/lib.rs`, `engine`, `control_host` | `DeviceHost`, `engine::AudioState` and host-bound aliases; re-exports |
+| `state` | `Audio` (`state::audio`), `AudioState`, `TrackedVoice`, `AudioLaneStates`; `try_send`, `mixer_parts`, runtime install and replacement |
 | `state::play`, `state::playback`, `state::playhead` | `play`, voice controls and queries (`prepare`, `group`, `transition`, `command`); seek and loops |
 | `state::effects`, `state::preset`, `state::modulation`, `state::routing`, `state::automation` | Voice effect chains and impulse responses; voice presets; modulators; sends; `AutomationHost` for voices |
 | `state::source_graph`, `state::oscillator`, `state::granular`, `state::midi`, `state::time_stretch`, `state::tape` | Per-source controls |
@@ -50,7 +51,9 @@ Package: `acacia-audio`. Zone: runtime.
 
 ## Key types
 
-- `AudioState`: built by `acacia-audio-event` from an output runtime
+- `Audio` / `engine::AudioState`: `Audio` is the script-facing world
+  resource with zero public fields; `AudioState` (`of` / `of_mut` /
+  `into_audio`) is built by `acacia-audio-event` from an output runtime
   (`from_runtime`), or with `new` over a plain channel. `try_send`
   returns a refused command with its payload intact.
 - `DeviceHost`: the `ControlHost` whose `State` is `AudioState`.

@@ -9,7 +9,7 @@ use acacia_scripting_core::{FfiEntity, StatusCode, report};
 pub extern "C" fn acacia_tween_kill_all(entity: FfiEntity) -> StatusCode {
     super::error::boundary(|| {
         write_world(|world| {
-            acacia_tween::Tween::kill_all(world, entity.into());
+            acacia_tween::engine::Tween::kill_all(world, entity.into());
             StatusCode::Ok
         })
         .unwrap_or(StatusCode::InternalError)
@@ -25,7 +25,7 @@ pub extern "C" fn acacia_tween_active_count(out_count: Out<'_, u32>) -> StatusCo
             return report("out_count", ArgError::Null { len: None });
         }
         write_world(|world| {
-            out_count.write(acacia_tween::Tween::active_count(world));
+            out_count.write(acacia_tween::engine::Tween::active_count(world));
             StatusCode::Ok
         })
         .unwrap_or(StatusCode::InternalError)

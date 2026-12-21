@@ -5,6 +5,7 @@
 //! types are defined by `acacia-script-host`.
 
 pub use acacia_api_desc::EditorIcons;
+pub use acacia_app::script::Time;
 pub use acacia_script_host::behavior::{Behavior, BehaviorInput, BehaviorStep};
 pub use acacia_script_host::callbacks::{
     Awake, FixedUpdate, LateUpdate, OnApplicationFocusGained, OnApplicationFocusLost, OnApplicationQuit, OnDestroy,
@@ -18,7 +19,6 @@ pub use acacia_script_host::reference::{NodePath, NodeRef};
 pub use acacia_script_host::registry::records::InspectorAttribute;
 #[cfg(feature = "plugin")]
 pub use acacia_script_rs_derive::{data, inspector_attribute, options, script, script_methods, serializable};
-pub use acacia_script_time::time::TimeResource;
 
 #[cfg(feature = "plugin")]
 pub mod editor {

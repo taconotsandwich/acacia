@@ -40,7 +40,7 @@ fn invalid_clock_data_faults_only_the_waiting_behavior() {
     let bad = f.start(0, Mode::Timer(1.0));
     f.tick(0, BehaviorPhase::Update);
     let good = f.start(1, Mode::Complete);
-    f.world.get_resource_mut::<TimeResource>().unwrap().delta_time = f32::NAN;
+    TimeState::of_mut(f.world.get_resource_mut::<Time>().unwrap()).set_delta_secs(f32::NAN);
     assert_eq!(f.tick(1, BehaviorPhase::Update).failures.len(), 1);
     assert_eq!(bad.status(), BehaviorStatus::Faulted(BehaviorFault::InvalidWait));
     assert_eq!(good.status(), BehaviorStatus::Completed);

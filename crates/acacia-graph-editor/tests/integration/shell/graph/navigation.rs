@@ -164,7 +164,7 @@ fn graph_pan_cancels_on_escape_hide_and_reload() {
             "hide" => asset_preview::show(&mut app, "graph", "viewport"),
             "reload" => {
                 let handle = app.world.get_component::<UICanvas>(entity).unwrap().document_id.clone();
-                assert!(handle.reload_with(edited_document()));
+                assert!(acacia_loader::engine::handle_reload_with(&handle, edited_document()));
                 app.world
                     .send_event(acacia_loader::AssetEvent::Reloaded { id: handle.id() });
                 run_until_idle(&mut app);

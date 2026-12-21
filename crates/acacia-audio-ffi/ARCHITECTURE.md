@@ -62,7 +62,7 @@ Package: `acacia-audio`. Zone: runtime.
 feature links this crate. A managed call enters an entry point, which
 checks its arguments, reaches the world through the scripting access
 helpers (`read_world`, `write_world`, `read_resource`,
-`write_resource`), and drives `AudioState`, `AudioMixer` or
+`write_resource`), and drives `Audio` (via `AudioState`), `AudioMixer` or
 `AudioEvents` through their internal interfaces, such as
 `AudioStateInternal`. The answer is converted with `IntoFfi` and written
 to the `Out` argument; a failure goes through `status_from_audio_error`

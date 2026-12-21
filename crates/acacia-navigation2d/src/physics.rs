@@ -27,7 +27,7 @@ pub(crate) fn collect_entity(world: &World, entity: Entity, layers: u32, builder
         .get_component::<ColliderProps2D>(entity)
         .map(|props| *props)
         .unwrap_or_default();
-    if props.is_trigger || !props.filter.matches_query(layers) {
+    if props.is_trigger || !acacia_ecs::engine::collision_filter_matches_query(props.filter, layers) {
         return;
     }
     let transform = world

@@ -47,7 +47,7 @@ fn play_app_frames_complete_assets_with_loaded_dependencies() {
         assert_eq!(parent_handle.state(), AssetState::Loading);
         app.update();
         assert_eq!(parent_handle.state(), AssetState::Loaded, "scripting={scripting}");
-        assert_eq!(parent_handle.get().unwrap().bytes, b"parent");
+        assert_eq!(parent_handle.get().unwrap().bytes(), b"parent");
         app.shutdown().unwrap();
     }
 }
@@ -143,7 +143,7 @@ fn enter_hydrates_authored_classification_settings_at_play_start() {
     assert_eq!(world.resource::<RenderLayerNames>().get(3), Some("UI"));
     assert_eq!(world.resource::<PhysicsLayerNames>().get(1), Some("Enemy"));
     assert_eq!(
-        world.resource::<acacia_app::CollisionSettings>().presets["Player"],
+        world.resource::<acacia_app::CollisionSettings>().presets()["Player"],
         acacia_ecs::CollisionFilter { membership: 1, mask: 2 }
     );
 }

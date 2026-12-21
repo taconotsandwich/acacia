@@ -2,7 +2,8 @@
 //! getters return when the voice is gone.
 
 use acacia_audio::{
-    AudioAttenuationMode, AudioCommand, AudioPlaybackState, AudioState, AudioVoiceId, BusId, Fade, VirtualVoice,
+    Audio, AudioAttenuationMode, AudioCommand, AudioPlaybackState, AudioVoiceId, BusId, Fade, VirtualVoice,
+    engine::AudioState,
 };
 use acacia_audio_ffi::{
     acacia_audio_voice_get_playback_rate, acacia_audio_voice_get_volume, acacia_audio_voice_is_finished,
@@ -139,7 +140,7 @@ fn voice_is_finished_active_returns_false() {
     enter_world(&mut world, |_| {
         // Allocate a voice through the pool
         with_world_mut(|world| {
-            let state = world.resource_mut::<AudioState>();
+            let state = AudioState::of_mut(world.resource_mut::<Audio>());
             state.voice_pool.allocate(virtual_voice(1.0, 1.0)).unwrap();
         });
 
@@ -163,7 +164,7 @@ fn voice_get_volume_returns_value() {
     let (mut world, _rx) = voice_world();
     enter_world(&mut world, |_| {
         let allocated_id = with_world_mut(|world| {
-            let state = world.resource_mut::<AudioState>();
+            let state = AudioState::of_mut(world.resource_mut::<Audio>());
             state.voice_pool.allocate(virtual_voice(0.75, 1.0))
         })
         .unwrap()
@@ -222,7 +223,7 @@ fn voice_get_playback_rate_returns_value() {
     let (mut world, _rx) = voice_world();
     enter_world(&mut world, |_| {
         let allocated_id = with_world_mut(|world| {
-            let state = world.resource_mut::<AudioState>();
+            let state = AudioState::of_mut(world.resource_mut::<Audio>());
             state.voice_pool.allocate(virtual_voice(1.0, 2.0))
         })
         .unwrap()

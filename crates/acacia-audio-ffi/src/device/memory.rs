@@ -4,7 +4,6 @@ use crate::ffi_types::{FfiAudioMemoryUsage, FfiAudioSampleMemory};
 use acacia_ffi_abi::{Out, SyncHandleTable};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::read_resource;
 
 use super::status_from_audio_error;
 use crate::value;
@@ -50,7 +49,7 @@ pub extern "C" fn acacia_audio_memory_from_runtime(out: Out<'_, u64>) -> StatusC
             Ok(out) => out,
             Err(status) => return status,
         };
-        value::write(out, read_resource::<AudioState, _>(AudioState::memory).and_then(insert))
+        value::write(out, crate::read_audio(AudioState::memory).and_then(insert))
     })
 }
 

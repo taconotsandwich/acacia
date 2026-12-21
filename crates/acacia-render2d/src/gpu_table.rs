@@ -216,12 +216,12 @@ pub(crate) fn build_gpu_sprite_record(
     normal_index: u32,
     previous: Option<([f32; 3], [f32; 3], u32)>,
 ) -> GpuSpriteRecord {
-    let effective_position = transform.position + parallax;
+    let effective_position = transform.position() + parallax;
     let pivot = effective_pivot(renderer, sprite);
     let (r0, r1) = compose_affine(
         effective_position,
-        transform.rotation,
-        transform.scale,
+        transform.rotation(),
+        transform.scale(),
         sprite_size_world(sprite),
     );
     let aw = atlas.width.max(1) as f32;
@@ -272,8 +272,8 @@ pub(crate) fn build_gpu_sprite_record(
         sort_meta,
         pivot_x: pivot.x,
         pivot_y: pivot.y,
-        sort_pos_x: transform.position.x,
-        sort_pos_y: transform.position.y,
+        sort_pos_x: transform.position().x,
+        sort_pos_y: transform.position().y,
         entity_gen: entity.generation(),
         entity_index: entity.index(),
         prev_r0,

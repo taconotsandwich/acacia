@@ -1,6 +1,6 @@
 #[test]
 fn poll_tick_rejects_unregistered_custom_provider_payload() {
-    let mut res = InputResource::new();
+    let mut res = InputState::new();
     let type_id = crate::types::custom_value_type_id("HandJoint");
     let schema_hash = crate::types::custom_value_schema_hash(
         "HandJoint",
@@ -36,7 +36,7 @@ fn poll_tick_rejects_unregistered_custom_provider_payload() {
 
 #[test]
 fn poll_tick_accepts_registered_custom_provider_payload() {
-    let mut res = InputResource::new();
+    let mut res = InputState::new();
     register_four_byte_schema(&mut res, "HandJoint");
     let type_id = crate::types::custom_value_type_id("HandJoint");
     let schema_hash = res.action_maps.custom_value_schema_hash(type_id);
@@ -110,7 +110,7 @@ path = "XRController/Left/Marker"
 
 #[test]
 fn poll_tick_rejects_wrong_schema_hash_custom_provider_payload() {
-    let mut res = InputResource::new();
+    let mut res = InputState::new();
     register_four_byte_schema(&mut res, "HandJoint");
     let type_id = crate::types::custom_value_type_id("HandJoint");
     let expected_schema_hash = res.action_maps.custom_value_schema_hash(type_id);
@@ -214,7 +214,7 @@ value = "HandJoint"
 
 #[test]
 fn inject_frame_input_sets_injected_field() {
-    let mut res = InputResource::new();
+    let mut res = InputState::new();
     let fi = crate::snapshot::FrameInput {
         delta_actions: Vec::new(),
         actuated: Vec::new(),
@@ -230,14 +230,14 @@ fn inject_frame_input_sets_injected_field() {
 
 #[test]
 fn snapshot_history_starts_empty() {
-    let res = InputResource::new();
+    let res = InputState::new();
     assert!(res.primary().snapshot_history.is_empty());
     assert!(res.primary().last_snapshot().is_none());
 }
 
 #[test]
 fn snapshot_history_caps_at_capacity() {
-    let mut res = InputResource::new();
+    let mut res = InputState::new();
     for i in 0..70u64 {
         res.primary_mut().push_snapshot(FrameInput {
             delta_actions: Vec::new(),

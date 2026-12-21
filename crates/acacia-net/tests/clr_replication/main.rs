@@ -258,11 +258,11 @@ fn source_process(directory: &Path) {
     bridge.transition(SessionRole::Server, 1).unwrap();
     bridge.connect_peer(PEER).unwrap();
     source.insert_resource(bridge.clone());
-    source.insert_resource(acacia_script_time::time::TimeResource {
-        fixed_tick_count: 300,
-        fixed_elapsed: 5.0,
-        ..Default::default()
-    });
+    let mut time = acacia_app::Time::new();
+    let state = acacia_app::engine::TimeState::of_mut(&mut time);
+    state.set_fixed_tick_count(300);
+    state.set_fixed_elapsed_secs(5.0);
+    source.insert_resource(time);
     {
         enter_world(&mut source, |_| {
             assert_eq!((probe.clock)(300, 5.0), 0);

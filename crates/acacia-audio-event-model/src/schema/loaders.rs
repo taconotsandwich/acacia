@@ -14,8 +14,8 @@ macro_rules! document_loader {
             type Asset = $asset;
 
             fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<$asset, AssetError> {
-                <$asset>::from_value(binary_value::decode(bytes)?)
-                    .map_err(|error| AssetError::Deserialize(error.to_string()))
+                let value = binary_value::decode(bytes).map_err(acacia_loader::engine::asset_error_from_binary)?;
+                <$asset>::from_value(value).map_err(|error| AssetError::Deserialize(error.to_string()))
             }
 
             fn extensions(&self) -> &[&str] {

@@ -1,6 +1,6 @@
 //! The hash containers input state is built from.
 //!
-//! `InputResource` is handed to native (Rust) plugin scripts as a
+//! `Input` is handed to native (Rust) plugin scripts as a
 //! reinterpretation of host memory, and a plugin dylib links its own copy of
 //! `hashbrown`. `hashbrown`'s default hash builder mixes in a seed that each
 //! copy of `foldhash` randomizes into its own process-global static, so the same

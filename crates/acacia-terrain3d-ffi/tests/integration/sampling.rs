@@ -145,8 +145,8 @@ fn get_resolutions_writes_heightmap_and_splatmap_resolution() {
     register_components(&mut world);
     let terrain_entity = spawn_terrain(&mut world);
     let data = Handle::<TerrainData>::new(AssetId::new());
-    data.set_loading();
-    data.set_loaded(acacia_terrain::engine::terrain3d::new_terrain_data(
+    acacia_loader::engine::handle_set_loading(&data);
+    acacia_loader::engine::handle_set_loaded(&data, acacia_terrain::engine::terrain3d::new_terrain_data(
         acacia_terrain::engine::terrain3d::TerrainDataFields {
             splatmap_resolution: 8,
             ..acacia_terrain::engine::terrain3d::TerrainDataFields {
@@ -205,8 +205,8 @@ fn get_physics_writes_the_terrain_data_collider_material() {
     register_components(&mut world);
     let terrain_entity = spawn_terrain(&mut world);
     let data = Handle::<TerrainData>::new(AssetId::new());
-    data.set_loading();
-    data.set_loaded(acacia_terrain::engine::terrain3d::new_terrain_data(
+    acacia_loader::engine::handle_set_loading(&data);
+    acacia_loader::engine::handle_set_loaded(&data, acacia_terrain::engine::terrain3d::new_terrain_data(
         acacia_terrain::engine::terrain3d::TerrainDataFields {
             friction: 0.25,
             restitution: 0.5,
@@ -310,8 +310,8 @@ fn sample_height_respects_terrain_world_origin() {
     register_components(&mut world);
     let terrain_entity = world.spawn();
     let data_handle = Handle::<TerrainData>::new(AssetId::new());
-    data_handle.set_loading();
-    data_handle.set_loaded(flat_terrain_data());
+    acacia_loader::engine::handle_set_loading(&data_handle);
+    acacia_loader::engine::handle_set_loaded(&data_handle, flat_terrain_data());
     world.add_component(
         terrain_entity,
         Terrain3D::default()

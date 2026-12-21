@@ -22,8 +22,7 @@ fn default_plugins_share_the_canonical_fixed_simulation_clock() {
 fn default_plugins_feed_host_time_into_the_fixed_accumulator() {
     let mut app = App::new();
     app.add_plugins(DefaultPlugins);
-    app.world
-        .resource_mut::<Time>()
+    crate::engine::TimeState::of_mut(app.world.resource_mut::<Time>())
         .advance_before_schedule(core::time::Duration::from_millis(25));
 
     app.update_guarded().unwrap();
@@ -111,7 +110,7 @@ fn minimal_plugins_advance_time_once_per_update() {
     app.update();
     assert_eq!(app.world.resource::<Time>().frame_count(), 1);
 
-    app.world.resource_mut::<Time>().advance_seconds_before_schedule(0.25);
+    crate::engine::TimeState::of_mut(app.world.resource_mut::<Time>()).advance_seconds_before_schedule(0.25);
     app.update();
     let time = app.world.resource::<Time>();
     assert_eq!(time.frame_count(), 2);

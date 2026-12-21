@@ -9,8 +9,9 @@ use acacia_ecs::World;
 use acacia_material::{AuthoredMaterialOverrideStore, AuthoredMaterialStore, MaterialStore, PbrMaterial};
 use acacia_render::material::{MaterialPropertyKind as Kind, material_property_key};
 use acacia_render3d::MaterialId;
+use acacia_tween::engine::Tween;
 use acacia_tween::{
-    Tween, TweenBindings, TweenClip, TweenClock, TweenError, TweenOutcome, TweenPlugin, TweenPreview, TweenSettings,
+    TweenBindings, TweenClip, TweenClock, TweenError, TweenOutcome, TweenPlugin, TweenPreview, TweenSettings,
     TweenTarget, TweenUpdatePhase, runtime,
 };
 use glam::Vec4;
@@ -89,11 +90,11 @@ fn sequences_capture_on_activation_and_write_actual_material_values() {
             let (builtin, project) = scene::install(&mut world);
             let id = if authored { project } else { builtin };
             let initial = roughness(&world, id, authored);
-            let handle = scalar(id, "roughness", 1.)
-                .append(scalar(id, "roughness", 0.))
-                .unwrap()
-                .play(&mut world)
-                .unwrap();
+            let handle = acacia_tween::engine::clip_play(
+                &scalar(id, "roughness", 1.).append(scalar(id, "roughness", 0.)).unwrap(),
+                &mut world,
+            )
+            .unwrap();
             assert_eq!(roughness(&world, id, authored), initial);
             if authored {
                 assert!(
@@ -113,7 +114,7 @@ fn sequences_capture_on_activation_and_write_actual_material_values() {
             }
             assert_eq!(roughness(&world, id, authored), 0.5);
             tick(&mut world, 0.5);
-            assert!(!handle.is_active(&world));
+            assert!(!acacia_tween::engine::handle_is_active(&handle, &world));
             assert_eq!(roughness(&world, id, authored), 0.);
         }
     }
@@ -125,22 +126,22 @@ fn rgba_and_rgb_have_explicit_alpha_semantics_and_type_validation() {
     let (builtin, project) = scene::install(&mut world);
     for (id, rgba, rgb) in [(builtin, "base_color", "emissive_color"), (project, "tint", "glow")] {
         assert_eq!(
-            scalar(id, rgba, 1.).play(&mut world).unwrap_err(),
+            acacia_tween::engine::clip_play(&scalar(id, rgba, 1.), &mut world).unwrap_err(),
             TweenError::TypeMismatch
         );
         assert_eq!(
-            color(id, "roughness", Vec4::ONE).play(&mut world).unwrap_err(),
+            acacia_tween::engine::clip_play(&color(id, "roughness", Vec4::ONE), &mut world).unwrap_err(),
             TweenError::TypeMismatch
         );
         assert_eq!(
-            color(id, rgb, Vec4::ZERO).play(&mut world).unwrap_err(),
+            acacia_tween::engine::clip_play(&color(id, rgb, Vec4::ZERO), &mut world).unwrap_err(),
             TweenError::InvalidValue
         );
-        color(id, rgba, Vec4::ZERO)
-            .join(color(id, rgb, Vec4::ONE))
-            .unwrap()
-            .play(&mut world)
-            .unwrap();
+        acacia_tween::engine::clip_play(
+            &color(id, rgba, Vec4::ZERO).join(color(id, rgb, Vec4::ONE)).unwrap(),
+            &mut world,
+        )
+        .unwrap();
     }
     tick(&mut world, 0.5);
     let builtins = world.get_resource::<MaterialStore>().unwrap();
@@ -162,16 +163,18 @@ fn removal_replacement_and_hot_reload_reap_paused_delayed_and_forced_playback() 
                     let mut world = World::new();
                     let (builtin, project) = scene::install(&mut world);
                     let id = if authored { project } else { builtin };
-                    let handle = scalar(id, "roughness", 1.)
-                        .with(TweenSettings {
-                            delay: if mode == 2 { 100. } else { 0. },
-                            ..Default::default()
-                        })
-                        .unwrap()
-                        .play(&mut world)
-                        .unwrap();
+                    let handle = acacia_tween::engine::clip_play(
+                        &scalar(id, "roughness", 1.)
+                            .with(TweenSettings {
+                                delay: if mode == 2 { 100. } else { 0. },
+                                ..Default::default()
+                            })
+                            .unwrap(),
+                        &mut world,
+                    )
+                    .unwrap();
                     if mode == 1 {
-                        handle.pause(&mut world).unwrap();
+                        acacia_tween::engine::handle_pause(&handle, &mut world).unwrap();
                     }
                     if authored {
                         let store = world.get_resource_mut::<AuthoredMaterialStore>().unwrap();
@@ -189,7 +192,7 @@ fn removal_replacement_and_hot_reload_reap_paused_delayed_and_forced_playback() 
                         }
                     }
                     if complete {
-                        handle.complete(&mut world).unwrap();
+                        acacia_tween::engine::handle_complete(&handle, &mut world).unwrap();
                     } else {
                         tick(&mut world, 0.1);
                     }
@@ -241,18 +244,20 @@ fn preview_restores_override_presence_and_preserves_unrelated_properties() {
 fn backward_seek_restores_override_state_captured_at_activation() {
     let mut world = World::new();
     let (_, id) = scene::install(&mut world);
-    let handle = scalar(id, "roughness", 1.)
-        .with(TweenSettings {
-            delay: 1.,
-            ..Default::default()
-        })
-        .unwrap()
-        .play(&mut world)
-        .unwrap();
+    let handle = acacia_tween::engine::clip_play(
+        &scalar(id, "roughness", 1.)
+            .with(TweenSettings {
+                delay: 1.,
+                ..Default::default()
+            })
+            .unwrap(),
+        &mut world,
+    )
+    .unwrap();
     set_override(&mut world, id, "roughness", 0.5);
-    handle.seek(&mut world, 1.5).unwrap();
+    acacia_tween::engine::handle_seek(&handle, &mut world, 1.5).unwrap();
     assert_eq!(roughness(&world, id, true), 0.75);
-    handle.seek(&mut world, 0.).unwrap();
+    acacia_tween::engine::handle_seek(&handle, &mut world, 0.).unwrap();
     assert_eq!(roughness(&world, id, true), 0.5);
     assert!(
         world
@@ -271,7 +276,7 @@ fn material_targets_replace_by_field_and_symbolic_definitions_are_reusable() {
         let mut world = World::new();
         let (builtin, project) = scene::install(&mut world);
         let id = if authored { project } else { builtin };
-        let first = scalar(id, "roughness", 1.).play(&mut world).unwrap();
+        let first = acacia_tween::engine::clip_play(&scalar(id, "roughness", 1.), &mut world).unwrap();
         tick(&mut world, 0.25);
         let named = TweenTarget::<f32>::named("surface").unwrap();
         let clip = TweenClip::to(named.clone(), 0., 1., Default::default()).unwrap();
@@ -281,10 +286,10 @@ fn material_targets_replace_by_field_and_symbolic_definitions_are_reusable() {
         bindings
             .bind_target("surface", TweenTarget::material_float(id, "roughness").unwrap())
             .unwrap();
-        let second = clip.play_with(&mut world, &bindings).unwrap();
+        let second = acacia_tween::engine::clip_play_with(&clip, &mut world, &bindings).unwrap();
         tick(&mut world, 0.25);
         assert_eq!(reported_outcome(&mut world, &first), TweenOutcome::Replaced);
-        assert!(second.is_active(&world));
+        assert!(acacia_tween::engine::handle_is_active(&second, &world));
     }
 }
 
@@ -325,13 +330,15 @@ fn pbr_extension_animation_updates_render_routing_and_preview_restores_it() {
 fn material_sampling_first_write_clear_and_completion_allocate_nothing() {
     let mut world = World::new();
     let (builtin, project) = scene::install(&mut world);
-    let handle = scalar(builtin, "roughness", 1.)
-        .join(scalar(project, "roughness", 1.))
-        .unwrap()
-        .join(color(project, "tint", Vec4::ZERO))
-        .unwrap()
-        .play(&mut world)
-        .unwrap();
+    let handle = acacia_tween::engine::clip_play(
+        &scalar(builtin, "roughness", 1.)
+            .join(scalar(project, "roughness", 1.))
+            .unwrap()
+            .join(color(project, "tint", Vec4::ZERO))
+            .unwrap(),
+        &mut world,
+    )
+    .unwrap();
     let signature = world
         .get_resource::<AuthoredMaterialStore>()
         .unwrap()
@@ -350,7 +357,7 @@ fn material_sampling_first_write_clear_and_completion_allocate_nothing() {
             tick(&mut world, 1. / 128.);
         }
     });
-    assert!(!handle.is_active(&world));
+    assert!(!acacia_tween::engine::handle_is_active(&handle, &world));
     assert_eq!(allocations, 0);
 }
 
@@ -358,7 +365,7 @@ fn material_sampling_first_write_clear_and_completion_allocate_nothing() {
 fn clearing_overrides_before_replay_captures_authored_values_without_waiting_for_render() {
     let mut world = World::new();
     let (_, id) = scene::install(&mut world);
-    scalar(id, "roughness", 1.).play(&mut world).unwrap();
+    acacia_tween::engine::clip_play(&scalar(id, "roughness", 1.), &mut world).unwrap();
     tick(&mut world, 1.);
     let signature = world
         .get_resource::<AuthoredMaterialStore>()
@@ -371,7 +378,7 @@ fn clearing_overrides_before_replay_captures_authored_values_without_waiting_for
         .unwrap()
         .clear(id, signature)
         .unwrap();
-    scalar(id, "roughness", 1.).play(&mut world).unwrap();
+    acacia_tween::engine::clip_play(&scalar(id, "roughness", 1.), &mut world).unwrap();
     tick(&mut world, 0.5);
     assert_eq!(roughness(&world, id, true), 0.625);
 }
@@ -380,8 +387,8 @@ fn clearing_overrides_before_replay_captures_authored_values_without_waiting_for
 fn replaced_override_resources_invalidate_prepared_targets_and_malformed_layouts_are_rejected() {
     let mut world = World::new();
     let (_, id) = scene::install(&mut world);
-    let handle = scalar(id, "roughness", 1.).play(&mut world).unwrap();
-    handle.pause(&mut world).unwrap();
+    let handle = acacia_tween::engine::clip_play(&scalar(id, "roughness", 1.), &mut world).unwrap();
+    acacia_tween::engine::handle_pause(&handle, &mut world).unwrap();
     world.insert_resource(AuthoredMaterialOverrideStore::new());
     tick(&mut world, 0.1);
     assert_eq!(reported_outcome(&mut world, &handle), TweenOutcome::BindingInvalidated);
@@ -396,7 +403,7 @@ fn replaced_override_resources_invalidate_prepared_targets_and_malformed_layouts
             acacia_value::Value::from_f32(0.),
         ));
     assert_eq!(
-        scalar(id, "roughness", 1.).play(&mut world).unwrap_err(),
+        acacia_tween::engine::clip_play(&scalar(id, "roughness", 1.), &mut world).unwrap_err(),
         TweenError::InvalidComposition
     );
     assert!(
@@ -417,7 +424,7 @@ fn unlit_lit_and_stylized_fields_work_and_alpha_mode_changes_invalidate_cutoff_t
         .get_resource_mut::<MaterialStore>()
         .unwrap()
         .insert(id, UnlitMaterial::default().with_uv_rotation(0.));
-    scalar(id, "uv_rotation", 2.).play(&mut world).unwrap();
+    acacia_tween::engine::clip_play(&scalar(id, "uv_rotation", 2.), &mut world).unwrap();
     tick(&mut world, 1.);
     assert_eq!(
         world
@@ -432,7 +439,7 @@ fn unlit_lit_and_stylized_fields_work_and_alpha_mode_changes_invalidate_cutoff_t
         .get_resource_mut::<MaterialStore>()
         .unwrap()
         .insert(id, LitMaterial::default().with_shininess(0.));
-    scalar(id, "shininess", 32.).play(&mut world).unwrap();
+    acacia_tween::engine::clip_play(&scalar(id, "shininess", 32.), &mut world).unwrap();
     tick(&mut world, 1.);
     assert_eq!(
         world
@@ -447,11 +454,13 @@ fn unlit_lit_and_stylized_fields_work_and_alpha_mode_changes_invalidate_cutoff_t
         .get_resource_mut::<MaterialStore>()
         .unwrap()
         .insert(id, StylizedMaterial::default().with_alpha_mode(AlphaMode::Cutoff(0.25)));
-    color(id, "rim_color", Vec4::ZERO)
-        .join(scalar(id, "rim_strength", 1.))
-        .unwrap()
-        .play(&mut world)
-        .unwrap();
+    acacia_tween::engine::clip_play(
+        &color(id, "rim_color", Vec4::ZERO)
+            .join(scalar(id, "rim_strength", 1.))
+            .unwrap(),
+        &mut world,
+    )
+    .unwrap();
     tick(&mut world, 1.);
     assert_eq!(
         world
@@ -462,7 +471,7 @@ fn unlit_lit_and_stylized_fields_work_and_alpha_mode_changes_invalidate_cutoff_t
             .rim_color(),
         acacia_core::Color::CLEAR
     );
-    let handle = scalar(id, "alpha_cutoff", 1.).play(&mut world).unwrap();
+    let handle = acacia_tween::engine::clip_play(&scalar(id, "alpha_cutoff", 1.), &mut world).unwrap();
     tick(&mut world, 0.5);
     assert_eq!(
         world
@@ -479,7 +488,7 @@ fn unlit_lit_and_stylized_fields_work_and_alpha_mode_changes_invalidate_cutoff_t
         .get_mut::<StylizedMaterial>(id)
         .unwrap()
         .set_alpha_mode(AlphaMode::Blend);
-    handle.complete(&mut world).unwrap();
+    acacia_tween::engine::handle_complete(&handle, &mut world).unwrap();
     assert_eq!(reported_outcome(&mut world, &handle), TweenOutcome::BindingInvalidated);
     assert_eq!(
         world

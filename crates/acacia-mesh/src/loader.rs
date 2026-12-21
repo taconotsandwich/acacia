@@ -11,7 +11,8 @@ impl AssetLoader for MeshLoader {
     type Asset = Mesh;
 
     fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<Mesh, AssetError> {
-        let payload = typed_payload::decode::<MeshPayload>(Mesh::TYPE_NAME, bytes)?;
+        let payload = typed_payload::decode::<MeshPayload>(Mesh::TYPE_NAME, bytes)
+            .map_err(acacia_loader::engine::asset_error_from_binary)?;
         Ok(payload.into())
     }
 

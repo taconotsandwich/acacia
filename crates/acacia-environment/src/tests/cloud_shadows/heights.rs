@@ -1,11 +1,11 @@
 use super::*;
 use acacia_core::AssetId;
 use acacia_core::SettingOverride;
-use acacia_ecs::WorldTransform3D;
 use acacia_gpu::TexturePool;
 use acacia_loader::Handle;
 use acacia_render::PlannedRenderView;
-use acacia_zone::{Zone3D, ZoneLayerMask, ZoneProfile, ZoneQuery, ZoneShape3D, Zones};
+use acacia_zone::engine::Zones;
+use acacia_zone::{Zone3D, ZoneLayerMask, ZoneProfile, ZoneQuery, ZoneShape3D};
 use glam::{Mat4, Quat, Vec2};
 
 fn qualify(gpu: &GpuDevice) {
@@ -13,28 +13,27 @@ fn qualify(gpu: &GpuDevice) {
     component.casts_shadows = true;
     component.extinction = 0.001;
     app.world.insert(cloud, component);
-    acacia_zone::Zones::install(&mut app.world);
+    acacia_zone::engine::Zones::install(&mut app.world);
     let atmosphere = app.world.spawn();
     app.world.insert(atmosphere, crate::Atmosphere::default());
     let query_point = Vec3::new(1000.0, 1500.0, 0.0);
     let profile = Handle::new(AssetId::new());
-    assert!(profile.set_loading());
-    assert!(
-        profile.set_loaded(
-            ZoneProfile::new()
-                .with(
-                    &app.world
-                        .resource::<acacia_zone::ZoneOverrideRegistry>()
-                        .register()
-                        .unwrap(),
-                    crate::atmosphere_zone::AtmosphereOverride {
-                        sea_level: SettingOverride::set(500.0),
-                        ..Default::default()
-                    },
-                )
-                .unwrap()
-        )
-    );
+    assert!(acacia_loader::engine::handle_set_loading(&profile));
+    assert!(acacia_loader::engine::handle_set_loaded(
+        &profile,
+        ZoneProfile::new()
+            .with(
+                &app.world
+                    .resource::<acacia_zone::ZoneOverrideRegistry>()
+                    .register()
+                    .unwrap(),
+                crate::atmosphere_zone::AtmosphereOverride {
+                    sea_level: SettingOverride::set(500.0),
+                    ..Default::default()
+                },
+            )
+            .unwrap()
+    ));
     let zone = app.world.spawn();
     app.world.insert(
         zone,
@@ -47,10 +46,9 @@ fn qualify(gpu: &GpuDevice) {
     );
     app.world.insert(
         zone,
-        WorldTransform3D {
-            position: query_point,
-            ..Default::default()
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(query_point)
+            .to_world(),
     );
     app.update();
     Zones::prepare(&mut app.world);

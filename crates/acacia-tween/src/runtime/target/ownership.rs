@@ -123,37 +123,37 @@ impl ResolvedTarget {
                     #[cfg(feature = "dimension-2d")]
                     LocalPosition2D | WorldPosition2D => (
                         ComponentTypeId::of::<Transform2D>(),
-                        core::mem::offset_of!(Transform2D, position),
+                        acacia_ecs::engine::TRANSFORM_2D_POSITION_OFFSET,
                         8,
                     ),
                     #[cfg(feature = "dimension-2d")]
                     LocalRotation2D | WorldRotation2D => (
                         ComponentTypeId::of::<Transform2D>(),
-                        core::mem::offset_of!(Transform2D, rotation),
+                        acacia_ecs::engine::TRANSFORM_2D_ROTATION_OFFSET,
                         4,
                     ),
                     #[cfg(feature = "dimension-2d")]
                     LocalScale2D | WorldScale2D => (
                         ComponentTypeId::of::<Transform2D>(),
-                        core::mem::offset_of!(Transform2D, scale),
+                        acacia_ecs::engine::TRANSFORM_2D_SCALE_OFFSET,
                         8,
                     ),
                     #[cfg(feature = "dimension-3d")]
                     LocalPosition3D | WorldPosition3D => (
                         ComponentTypeId::of::<Transform3D>(),
-                        core::mem::offset_of!(Transform3D, position),
+                        acacia_ecs::engine::TRANSFORM_3D_POSITION_OFFSET,
                         12,
                     ),
                     #[cfg(feature = "dimension-3d")]
                     LocalRotation3D | WorldRotation3D => (
                         ComponentTypeId::of::<Transform3D>(),
-                        core::mem::offset_of!(Transform3D, rotation),
+                        acacia_ecs::engine::TRANSFORM_3D_ROTATION_OFFSET,
                         16,
                     ),
                     #[cfg(feature = "dimension-3d")]
                     LocalScale3D | WorldScale3D => (
                         ComponentTypeId::of::<Transform3D>(),
-                        core::mem::offset_of!(Transform3D, scale),
+                        acacia_ecs::engine::TRANSFORM_3D_SCALE_OFFSET,
                         12,
                     ),
                     #[cfg(not(all(feature = "dimension-2d", feature = "dimension-3d")))]

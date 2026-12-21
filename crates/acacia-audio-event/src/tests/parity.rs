@@ -278,14 +278,17 @@ const TONE_FRAMES: usize = 480_000;
 /// A constant tone whose level tells it apart in rendered PCM.
 fn tone(h: &mut Harness, path: &str, amplitude: f32) {
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(AudioClip::buffered(
-        vec![amplitude; TONE_FRAMES].into(),
-        48_000,
-        1,
-        TONE_FRAMES as u64,
-        TONE_FRAMES as f64 / 48_000.0,
-    ));
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(
+        &handle,
+        AudioClip::buffered(
+            vec![amplitude; TONE_FRAMES].into(),
+            48_000,
+            1,
+            TONE_FRAMES as u64,
+            TONE_FRAMES as f64 / 48_000.0,
+        ),
+    );
     h.clips.insert(path.into(), handle);
 }
 
@@ -299,8 +302,8 @@ fn named(name: &str, instrument: Instrument) -> AudioEvent {
 /// that asset is created from.
 fn asset(h: &mut Harness, path: &str, data: AudioEvent) -> Arc<AudioEvent> {
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(data);
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, data);
     let data = handle.get().unwrap();
     h.definitions.insert(path.into(), handle);
     data

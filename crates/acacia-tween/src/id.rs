@@ -17,10 +17,8 @@ impl SlotId {
 /// Opaque playback identity, unique across slot reuse, resets, and worlds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct TweenId {
-    #[doc(hidden)]
-    pub session: u64,
-    #[doc(hidden)]
-    pub slot: SlotId,
+    pub(crate) session: u64,
+    pub(crate) slot: SlotId,
 }
 
 impl TweenId {
@@ -34,8 +32,7 @@ impl TweenId {
     pub fn is_valid(self) -> bool {
         self.session != 0
     }
-    #[doc(hidden)]
-    pub fn new(session: u64, slot: SlotId) -> Self {
+    pub(crate) fn new(session: u64, slot: SlotId) -> Self {
         if session == 0 || slot == SlotId::INVALID {
             Self::INVALID
         } else {
