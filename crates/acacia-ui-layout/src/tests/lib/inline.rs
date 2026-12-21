@@ -567,3 +567,16 @@ fn empty_atomic_inline_synthesizes_margin_box_bottom_and_scroll_rules_match_css_
     assert_eq!(block_scroll_layout.last_baseline, Some(40.0));
     assert_eq!(flex_scroll_layout.last_baseline, Some(ASCENT));
 }
+
+#[test]
+fn wrapped_fit_content_inline_context_uses_available_width() {
+    let mut tree = LayoutTree::new();
+    let mut words = Words::default();
+    let root = tree.add_test_node(computed_to_taffy(&column_flex(acacia_ui_style::AlignItems::Center)), 0);
+    // 10 words of 40px = 400px max-content > 300px available; lines wrap at 280px
+    // (7 words), but shrink-to-fit width is max(40, min(400, 300)) = 300px.
+    let item = label(&mut tree, &mut words, root, block_style(None, None), 10);
+    tree.compute_with_inline(800.0, 600.0, &mut words);
+
+    assert_eq!(rect(&tree, item), (0.0, 0.0, 300.0, 40.0));
+}

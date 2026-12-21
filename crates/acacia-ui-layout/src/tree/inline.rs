@@ -439,23 +439,46 @@ pub(super) fn compute_inline_layout<D: InlineLayoutDelegate + ?Sized>(
         floats.apply_content_box_inset([insets.left, insets.right]);
     }
     let perform = inputs.run_mode == RunMode::PerformLayout;
-    let mut context = InlineContext {
-        tree: &mut *view.tree,
-        node,
-        inputs,
-        width,
-        insets,
-        floats,
-        atomic_candidates: Vec::new(),
-        candidates: OofCandidates::new(),
+    let (lines, mut candidates) = {
+        let mut context = InlineContext {
+            tree: &mut *view.tree,
+            node,
+            inputs,
+            width,
+            insets,
+            floats,
+            atomic_candidates: Vec::new(),
+            candidates: OofCandidates::new(),
+        };
+        let lines = view.delegate.layout_inline(&mut context);
+        (lines, context.candidates)
     };
-    let lines = view.delegate.layout_inline(&mut context);
-    let mut candidates = context.candidates;
+    let content_width = match width {
+        InlineWidth::Definite(width) => width,
+        InlineWidth::FitContent(available) if lines.width < available => {
+            let mut probe = InlineContext {
+                tree: &mut *view.tree,
+                node,
+                inputs: LayoutInput {
+                    run_mode: RunMode::ComputeSize,
+                    ..inputs
+                },
+                width: InlineWidth::MaxContent,
+                insets,
+                floats: None,
+                atomic_candidates: Vec::new(),
+                candidates: OofCandidates::new(),
+            };
+            if view.delegate.layout_inline(&mut probe).width > available {
+                available
+            } else {
+                lines.width
+            }
+        }
+        _ => lines.width,
+    };
     let content = Size {
-        width: match width {
-            InlineWidth::Definite(width) => width,
-            _ => lines.width,
-        },
+        width: content_width,
         height: inner.height.unwrap_or(lines.height),
     };
     let size = Size {
