@@ -34,7 +34,7 @@
                     .clone()
             });
             assert_eq!(
-                camera.lens,
+                camera.lens(),
                 acacia_render3d::CameraLens {
                     sensor_height: 18.66,
                     aperture: 1.4,
@@ -43,10 +43,10 @@
                     blade_rotation: 15.0,
                 }
             );
-            assert_eq!(camera.shutter_time, 1.0 / 125.0);
-            assert_eq!(camera.iso, 400.0);
+            assert_eq!(camera.shutter_time(), 1.0 / 125.0);
+            assert_eq!(camera.iso(), 400.0);
             assert_eq!(
-                camera.exposure.mode,
+                camera.exposure().mode,
                 Some(acacia_render::camera::ExposureMode::Physical)
             );
             assert_eq!(FfiCamera3D::from(camera), ffi);
@@ -153,11 +153,11 @@
 
             scope.with_mut(|world| {
                 let camera = world.get_component::<acacia_render3d::Camera3D>(e).unwrap();
-                assert_eq!(camera.priority, 12);
-                assert_eq!(camera.lens, authored.lens);
-                assert_eq!(camera.shutter_time, authored.shutter_time);
-                assert_eq!(camera.iso, authored.iso);
-                assert_eq!(camera.exposure.mode, authored.exposure.mode);
+                assert_eq!(camera.priority(), 12);
+                assert_eq!(camera.lens(), authored.lens());
+                assert_eq!(camera.shutter_time(), authored.shutter_time());
+                assert_eq!(camera.iso(), authored.iso());
+                assert_eq!(camera.exposure().mode, authored.exposure().mode);
             });
         })
         .expect("no world is bound");

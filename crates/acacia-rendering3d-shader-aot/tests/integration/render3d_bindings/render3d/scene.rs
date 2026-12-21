@@ -257,7 +257,7 @@ pub fn all_lobe_textures_match_scalar_reference(fixture: &mut Fixture) {
     let mut emissive_color = reference.emissive_color();
     let mut sheen = reference.sheen();
     let mut specular = reference.specular();
-    for channel in 0..3 {
+    for channel in [0, 1, 2] {
         emissive_color[channel] *= sample(3, channel);
         sheen.color[channel] *= sample(6, channel);
         specular.color[channel] *= sample(7, channel);

@@ -45,8 +45,8 @@ fn cube_primary_mesh_geometry() {
     // Six quads triangulate to 12 triangles = 36 corner indices; each face
     // has its own generated normal, so the eight cube corners split into 24
     // deduplicated vertices.
-    assert_eq!(mesh.indices.len(), 36);
-    assert_eq!(mesh.positions.len(), 24);
+    assert_eq!(mesh.indices().len(), 36);
+    assert_eq!(mesh.positions().len(), 24);
 }
 
 #[test]
@@ -57,7 +57,7 @@ fn multi_material_splits_into_two_mesh_assets() {
     assert_eq!(meshes.len(), 2, "expected one mesh asset per material slot");
     // Three faces each -> 6 triangles -> 18 indices per split.
     for output in meshes {
-        assert_eq!(decode_mesh(output).indices.len(), 18);
+        assert_eq!(decode_mesh(output).indices().len(), 18);
     }
 }
 

@@ -20,7 +20,7 @@
                     .expect("the set adds the camera")
                     .clone()
             });
-            assert_eq!(camera.effects, acacia_render3d::CameraEffects::ALL);
+            assert_eq!(camera.effects(), acacia_render3d::CameraEffects::ALL);
 
             assert_eq!(get_cam(entity).effects, 3);
 

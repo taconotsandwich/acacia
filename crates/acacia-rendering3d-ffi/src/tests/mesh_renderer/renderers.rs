@@ -90,13 +90,13 @@
 
             scope.with_mut(|world| {
                 let live = world.get_component::<MeshRenderer>(e).unwrap();
-                assert_eq!(*live.material.0.value().as_bytes(), *material.as_bytes());
-                assert_eq!(live.sort_order, 9);
+                assert_eq!(*live.material().0.value().as_bytes(), *material.as_bytes());
+                assert_eq!(live.sort_order(), 9);
                 assert_eq!(
-                    live.global_illumination,
+                    live.global_illumination(),
                     acacia_render3d::GlobalIllumination::Lightmap
                 );
-                assert_eq!(live.lightmap_scale, 2.5);
+                assert_eq!(live.lightmap_scale(), 2.5);
             });
         })
         .expect("no world is bound");
@@ -196,8 +196,8 @@
 
             scope.with_mut(|world| {
                 let live = world.get_component::<Decal>(e).unwrap();
-                assert_eq!(*live.material.value().as_bytes(), *material.as_bytes());
-                assert_eq!(live.priority, 12);
+                assert_eq!(*live.material().value().as_bytes(), *material.as_bytes());
+                assert_eq!(live.priority(), 12);
             });
         })
         .expect("no world is bound");

@@ -31,7 +31,7 @@
                     .clone()
             });
             assert_eq!(
-                camera.exposure,
+                camera.exposure(),
                 acacia_render3d::ExposureSettings {
                     mode: Some(acacia_render::camera::ExposureMode::Automatic),
                     ev100: 11.0,
@@ -60,7 +60,7 @@
                     .unwrap()
                     .clone()
             });
-            assert_eq!(camera.exposure.mode, None);
+            assert_eq!(camera.exposure().mode, None);
             assert_eq!(get_cam(entity).exposure_mode, FfiExposureMode::FIXED);
         })
         .expect("no world is bound");

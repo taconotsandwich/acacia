@@ -8,9 +8,11 @@ use acacia_render3d::ProjectionType;
 /// A 50 mm lens on the default 24 mm sensor at f/2, focused at 5 m, that
 /// draws depth of field.
 fn fifty_millimetre_camera() -> Camera3D {
-    let mut lens = acacia_render3d::CameraLens::default();
-    lens.aperture = 2.0;
-    lens.focus_distance = 5.0;
+    let lens = acacia_render3d::CameraLens {
+        aperture: 2.0,
+        focus_distance: 5.0,
+        ..acacia_render3d::CameraLens::default()
+    };
     let mut camera = Camera3D::default()
         .with_effects(CameraEffects::DEPTH_OF_FIELD)
         .with_lens(lens);
