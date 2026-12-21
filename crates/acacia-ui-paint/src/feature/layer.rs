@@ -85,7 +85,7 @@ pub(super) fn add_ui_layer_passes(
     target: &'static str,
     root_target: &str,
     format: acacia_rhi::TextureFormat,
-    graph: &mut RenderGraph,
+    graph: &mut RhiRenderGraph,
     plans: &Arc<Vec<UILayerPlan>>,
     layers: &crate::UILayerTree,
     entry: &UICanvasDrawEntry,
@@ -104,7 +104,7 @@ pub(super) fn add_ui_layer_passes(
 
 fn add_layer(
     targets: &LayerTargets,
-    graph: &mut RenderGraph,
+    graph: &mut RhiRenderGraph,
     plans: &Arc<Vec<UILayerPlan>>,
     layers: &crate::UILayerTree,
     entry: &UICanvasDrawEntry,
@@ -134,7 +134,7 @@ fn add_layer(
 /// The pass that draws `draw` into the surface the graph knows as `surface`.
 fn add_surface_pass(
     targets: LayerTargets,
-    graph: &mut RenderGraph,
+    graph: &mut RhiRenderGraph,
     plans: &Arc<Vec<UILayerPlan>>,
     layers: &crate::UILayerTree,
     entry: &UICanvasDrawEntry,
@@ -194,7 +194,12 @@ fn add_surface_pass(
     });
 }
 
-fn add_ui_filter_passes(targets: &LayerTargets, graph: &mut RenderGraph, plans: &Arc<Vec<UILayerPlan>>, index: usize) {
+fn add_ui_filter_passes(
+    targets: &LayerTargets,
+    graph: &mut RhiRenderGraph,
+    plans: &Arc<Vec<UILayerPlan>>,
+    index: usize,
+) {
     let plan = &plans[index];
     for stage in 0..plan.passes.len() {
         let from = ui_layer_filter_name(targets.prefix, plan, stage);

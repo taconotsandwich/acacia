@@ -25,8 +25,8 @@ const HDR: acacia_rhi::TextureFormat = acacia_rhi::TextureFormat::Rgba16Float;
 
 /// A scene drawn into `hdr`, then a lens pass that publishes its own scene
 /// colour, as depth of field does, which only the scene colour helper finds.
-fn scene_through_a_lens() -> RenderGraph {
-    let mut graph = RenderGraph::new(64, 64);
+fn scene_through_a_lens() -> RhiRenderGraph {
+    let mut graph = RhiRenderGraph::new(64, 64);
     graph.add_pass("lighting", |b| {
         b.write_color("hdr", HDR);
     });
@@ -46,7 +46,7 @@ fn scene_through_a_lens() -> RenderGraph {
 }
 
 /// Present `ldr` and return the passes that run, in order.
-fn passes_that_run(graph: &mut RenderGraph) -> Vec<String> {
+fn passes_that_run(graph: &mut RhiRenderGraph) -> Vec<String> {
     graph.import_texture("swapchain", acacia_gpu::GpuTextureId::PLACEHOLDER);
     graph.add_pass("composite", |b| {
         b.read("ldr");
@@ -63,7 +63,7 @@ fn passes_that_run(graph: &mut RenderGraph) -> Vec<String> {
 #[test]
 fn the_tone_map_reads_the_scene_color_an_earlier_pass_published() {
     let mut graph = scene_through_a_lens();
-    AcaciaTonemapFeature::new().build(&mut graph, &World::new());
+    acacia_render::engine::run_feature_passes(&AcaciaTonemapFeature::new(), &mut graph, &World::new());
 
     let passes = passes_that_run(&mut graph);
 
@@ -74,9 +74,9 @@ fn the_tone_map_reads_the_scene_color_an_earlier_pass_published() {
 fn bloom_and_grading_carry_the_published_scene_color_to_the_tone_map() {
     let mut graph = scene_through_a_lens();
     let world = World::new();
-    crate::AcaciaBloomFeature::new().build(&mut graph, &world);
-    crate::AcaciaColorGradingFeature::new().build(&mut graph, &world);
-    AcaciaTonemapFeature::new().build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&crate::AcaciaBloomFeature::new(), &mut graph, &world);
+    acacia_render::engine::run_feature_passes(&crate::AcaciaColorGradingFeature::new(), &mut graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaTonemapFeature::new(), &mut graph, &world);
     assert_eq!(graph.scene_color(), "color_graded_hdr");
 
     let passes = passes_that_run(&mut graph);

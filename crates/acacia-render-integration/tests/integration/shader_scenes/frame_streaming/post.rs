@@ -8,8 +8,8 @@ use acacia_post::{
     AcaciaAntiAliasingFeature, AcaciaBloomFeature, AcaciaColorGradingFeature, AcaciaHiZBuildFeature, AcaciaSsaoFeature,
     AcaciaSsrFeature, AcaciaTonemapFeature, AcaciaVolumetricFeature,
 };
+use acacia_render::engine::RhiRenderGraph;
 use acacia_render::feature::AcaciaRenderFeature;
-use acacia_render::graph::RenderGraph;
 use acacia_render::{
     CurrentViewHistory, FrameTargetKind, RenderTargetSettings, ViewHistoryStore, ViewKey, ViewShape, ViewTarget,
 };
@@ -78,10 +78,10 @@ fn draw(
     gpu: &GpuDevice,
     frames: &mut Frames,
     world: &World,
-    features: &[Box<dyn AcaciaRenderFeature>],
+    features: &[Box<dyn acacia_render::engine::NativeRenderFeature>],
     target: GpuTextureId,
 ) {
-    let mut graph = RenderGraph::new(SIZE, SIZE);
+    let mut graph = RhiRenderGraph::new(SIZE, SIZE);
     graph.add_pass("scene", |pass| {
         pass.write_color("hdr", TextureFormat::Rgba16Float);
         pass.write_depth("depth", TextureFormat::Depth32Float);
@@ -103,7 +103,7 @@ fn draw(
         });
     });
     for feature in features {
-        feature.build(&mut graph, world);
+        acacia_render::engine::run_feature_passes(&feature, &mut graph, world);
     }
     graph.import_texture("target", target);
     graph.add_pass("present", |pass| {
@@ -124,7 +124,7 @@ fn still_frames_write_no_post_parameters() {
     }
     let gpu = counting_device();
     let world = post_world(&gpu);
-    let features: Vec<Box<dyn AcaciaRenderFeature>> = vec![
+    let features: Vec<Box<dyn acacia_render::engine::NativeRenderFeature>> = vec![
         Box::new(AcaciaHiZBuildFeature::new()),
         Box::new(AcaciaSsaoFeature::new()),
         Box::new(AcaciaVolumetricFeature::new()),

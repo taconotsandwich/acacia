@@ -80,6 +80,7 @@ pub use gpu::{
     AuthoredMaterialGpu, AuthoredMaterialGpuStore, AuthoredMaterialPipelines, prepare_authored_material_gpu,
 };
 pub use overrides::{AuthoredMaterialOverrideReservation, AuthoredMaterialOverrideSet, AuthoredMaterialOverrideStore};
+pub(crate) use pipeline::{blend_state, cull_mode};
 
 #[derive(Clone)]
 pub struct AuthoredMaterialAsset {

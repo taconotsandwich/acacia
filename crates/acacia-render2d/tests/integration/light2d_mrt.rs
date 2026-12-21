@@ -2,7 +2,7 @@
 //! feature declares the `sprite_normal` MRT attachment; when it's absent the
 //! sprite pass behaves byte-identical to pre-Phase-3 (single color target).
 //!
-//! Tests run headless against the `RenderGraph` only — no GPU adapter
+//! Tests run headless against the `RhiRenderGraph` only — no GPU adapter
 //! required.
 
 use acacia_app::App;
@@ -13,8 +13,8 @@ use acacia_image::Texture;
 use acacia_light2d::{LightActive2D, LightPlugin2D};
 use acacia_loader::Handle;
 use acacia_node::NodePlugin;
+use acacia_render::engine::RhiRenderGraph;
 use acacia_render::feature::AcaciaRenderFeature;
-use acacia_render::graph::RenderGraph;
 use acacia_render2d::{AcaciaSpritesFeature, SPRITE_NORMAL_TARGET, SpriteAlphaEncoding, SpritePlugin};
 
 #[test]
@@ -22,10 +22,10 @@ fn sprite_normal_absent_without_light2d_active() {
     // Plain sprite pipeline, no LightActive2D in world — the graph must
     // not declare `sprite_normal`.
     let world = World::new();
-    let mut graph = RenderGraph::new(128, 128);
+    let mut graph = RhiRenderGraph::new(128, 128);
 
     let feature = AcaciaSpritesFeature::with_target("hdr");
-    feature.build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&feature, &mut graph, &world);
 
     assert!(
         !graph.has_resource(SPRITE_NORMAL_TARGET),
@@ -38,10 +38,10 @@ fn sprite_normal_absent_without_light2d_active() {
 fn sprite_normal_declared_when_light2d_active_present() {
     let mut world = World::new();
     world.insert_resource(LightActive2D);
-    let mut graph = RenderGraph::new(128, 128);
+    let mut graph = RhiRenderGraph::new(128, 128);
 
     let feature = AcaciaSpritesFeature::with_target("hdr");
-    feature.build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&feature, &mut graph, &world);
 
     assert!(
         graph.has_resource(SPRITE_NORMAL_TARGET),
@@ -62,9 +62,9 @@ fn full_plugin_path_no_light2d_omits_sprite_normal() {
     let mut app = App::new();
     app.add_plugin(SpritePlugin);
 
-    let mut graph = RenderGraph::new(128, 128);
+    let mut graph = RhiRenderGraph::new(128, 128);
     let feature = AcaciaSpritesFeature::with_target("hdr");
-    feature.build(&mut graph, &app.world);
+    acacia_render::engine::run_feature_passes(&feature, &mut graph, &app.world);
 
     assert!(
         !graph.has_resource(SPRITE_NORMAL_TARGET),
@@ -88,9 +88,9 @@ fn full_plugin_path_with_light2d_declares_sprite_normal() {
         "LightPlugin2D should insert LightActive2D"
     );
 
-    let mut graph = RenderGraph::new(128, 128);
+    let mut graph = RhiRenderGraph::new(128, 128);
     let feature = AcaciaSpritesFeature::with_target("hdr");
-    feature.build(&mut graph, &app.world);
+    acacia_render::engine::run_feature_passes(&feature, &mut graph, &app.world);
 
     assert!(
         graph.has_resource(SPRITE_NORMAL_TARGET),

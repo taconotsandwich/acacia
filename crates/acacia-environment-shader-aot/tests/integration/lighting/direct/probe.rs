@@ -11,7 +11,7 @@ use acacia_gpu::api::{
     ComputePipelineDescriptor, PipelineCompilationOptions, PipelineLayoutDescriptor, ShaderModuleDescriptor,
 };
 use acacia_render::camera::CurrentRenderCameraOutput;
-use acacia_render::{AcaciaRenderFeature, PipelineSlot, RenderGraph, RenderPassEvent};
+use acacia_render::{AcaciaRenderFeature, PipelineSlot, RenderPassEvent, engine::RhiRenderGraph};
 use acacia_rhi::{BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferDescriptor};
 use acacia_rhi::{BufferUsages, ShaderStages, TextureSampleType, TextureViewDimension};
 use acacia_shader::{ShaderLibrary, ShaderVariantSet, VariantKey};
@@ -335,46 +335,50 @@ impl AcaciaRenderFeature for PixelProbe {
         false
     }
 
-    fn requires(&self) -> Vec<PipelineSlot> {
-        vec![PipelineSlot::Color("hdr".into())]
-    }
-
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
-        let probe = world.resource::<Probe>().clone();
-        let pre_exposure = world
-            .get_resource::<CurrentRenderCameraOutput>()
-            .expect("a camera output")
-            .pre_exposure;
-        *probe.pre_exposure.lock().unwrap() = pre_exposure;
-        let readback = probe.pixels;
-        graph.add_compute_pass("lighting_direct_probe", |builder| {
-            // What the tone map reads.
-            let input = builder.read_scene_color();
-            // The pixels leave the graph for the CPU.
-            builder.keep();
-            builder.set_compute_execute(move |context, resources| {
-                let handle = resources.allocations.texture_handle(input).unwrap();
-                let hdr = resources.textures.view(handle).unwrap();
-                let bind_group = resources
-                    .gpu
-                    .create_bind_group(&BindGroupDescriptor {
-                        label: Some("lighting_direct_probe"),
-                        layout: &readback.layout,
-                        entries: &[
-                            BindGroupEntry {
-                                binding: 0,
-                                resource: BindingResource::TextureView(hdr),
-                            },
-                            whole(1, &readback.buffer),
-                        ],
-                    })
-                    .unwrap();
-                let pass = context.pass();
-                pass.set_pipeline(&readback.pipeline);
-                pass.set_bind_group(0, &bind_group, &[]);
-                pass.dispatch_workgroups(SIZE / 8, SIZE / 8, 1);
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            let probe = world.resource::<Probe>().clone();
+            let pre_exposure = world
+                .get_resource::<CurrentRenderCameraOutput>()
+                .expect("a camera output")
+                .pre_exposure;
+            *probe.pre_exposure.lock().unwrap() = pre_exposure;
+            let readback = probe.pixels;
+            graph.add_compute_pass("lighting_direct_probe", |builder| {
+                // What the tone map reads.
+                let input = builder.read_scene_color();
+                // The pixels leave the graph for the CPU.
+                builder.keep();
+                builder.set_compute_execute(move |context, resources| {
+                    let handle = resources.allocations.texture_handle(input).unwrap();
+                    let hdr = resources.textures.view(handle).unwrap();
+                    let bind_group = resources
+                        .gpu
+                        .create_bind_group(&BindGroupDescriptor {
+                            label: Some("lighting_direct_probe"),
+                            layout: &readback.layout,
+                            entries: &[
+                                BindGroupEntry {
+                                    binding: 0,
+                                    resource: BindingResource::TextureView(hdr),
+                                },
+                                whole(1, &readback.buffer),
+                            ],
+                        })
+                        .unwrap();
+                    let pass = context.pass();
+                    pass.set_pipeline(&readback.pipeline);
+                    pass.set_bind_group(0, &bind_group, &[]);
+                    pass.dispatch_workgroups(SIZE / 8, SIZE / 8, 1);
+                });
             });
         });
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for PixelProbe {
+    fn requires(&self) -> Vec<PipelineSlot> {
+        vec![PipelineSlot::Color("hdr".into())]
     }
 }
 
@@ -402,37 +406,41 @@ impl AcaciaRenderFeature for ClusterProbe {
         false
     }
 
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            let readback = world.resource::<Probe>().clusters.clone();
+            graph.add_compute_pass("lighting_direct_cluster_probe", |builder| {
+                let params_id = builder.read_buffer("light_cluster_params");
+                let clusters_id = builder.read_buffer("light_clusters");
+                // The counts leave the graph for the CPU.
+                builder.keep();
+                builder.set_compute_execute(move |context, resources| {
+                    let params = resources.allocations.buffer(params_id, resources.buffers).unwrap();
+                    let clusters = resources.allocations.buffer_handle(clusters_id).unwrap();
+                    let clusters = resources.buffers.get(clusters).unwrap();
+                    let bind_group = resources
+                        .gpu
+                        .create_bind_group(&BindGroupDescriptor {
+                            label: Some("lighting_direct_cluster_probe"),
+                            layout: &readback.layout,
+                            entries: &[whole(0, params), whole(1, clusters), whole(2, &readback.buffer)],
+                        })
+                        .unwrap();
+                    let pass = context.pass();
+                    pass.set_pipeline(&readback.pipeline);
+                    pass.set_bind_group(0, &bind_group, &[]);
+                    pass.dispatch_workgroups(MAX_CLUSTERS / 64, 1, 1);
+                });
+            });
+        });
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for ClusterProbe {
     fn requires(&self) -> Vec<PipelineSlot> {
         vec![
             PipelineSlot::Buffer("light_cluster_params".into()),
             PipelineSlot::Buffer("light_clusters".into()),
         ]
-    }
-
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
-        let readback = world.resource::<Probe>().clusters.clone();
-        graph.add_compute_pass("lighting_direct_cluster_probe", |builder| {
-            let params_id = builder.read_buffer("light_cluster_params");
-            let clusters_id = builder.read_buffer("light_clusters");
-            // The counts leave the graph for the CPU.
-            builder.keep();
-            builder.set_compute_execute(move |context, resources| {
-                let params = resources.allocations.buffer(params_id, resources.buffers).unwrap();
-                let clusters = resources.allocations.buffer_handle(clusters_id).unwrap();
-                let clusters = resources.buffers.get(clusters).unwrap();
-                let bind_group = resources
-                    .gpu
-                    .create_bind_group(&BindGroupDescriptor {
-                        label: Some("lighting_direct_cluster_probe"),
-                        layout: &readback.layout,
-                        entries: &[whole(0, params), whole(1, clusters), whole(2, &readback.buffer)],
-                    })
-                    .unwrap();
-                let pass = context.pass();
-                pass.set_pipeline(&readback.pipeline);
-                pass.set_bind_group(0, &bind_group, &[]);
-                pass.dispatch_workgroups(MAX_CLUSTERS / 64, 1, 1);
-            });
-        });
     }
 }

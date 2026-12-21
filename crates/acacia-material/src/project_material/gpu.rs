@@ -49,6 +49,7 @@ struct ShaderGpuEntry {
     layout: GpuBindGroupLayoutId,
     module: GpuShaderModuleId,
     pipelines: AuthoredMaterialPipelines,
+    custom_tags: Arc<[MaterialPassTag]>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -92,6 +93,20 @@ impl AuthoredMaterialGpuStore {
 
     pub fn get(&self, material: MaterialId) -> Option<AuthoredMaterialGpu> {
         self.materials.get(&material).map(|entry| entry.material.clone())
+    }
+
+    pub(crate) fn custom_tags(&self, material: MaterialId) -> Arc<[MaterialPassTag]> {
+        self.materials
+            .get(&material)
+            .and_then(|entry| self.shaders.get(&entry.shader_id))
+            .map(|shader| shader.custom_tags.clone())
+            .unwrap_or_else(|| Arc::from([]))
+    }
+
+    pub(crate) fn shader_gpu_info(&self, material: MaterialId) -> Option<(GpuBindGroupLayoutId, GpuShaderModuleId)> {
+        let entry = self.materials.get(&material)?;
+        let shader = self.shaders.get(&entry.shader_id)?;
+        Some((shader.layout, shader.module))
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -280,9 +295,18 @@ impl AuthoredMaterialGpuStore {
                 transparent.push(pipeline);
             }
         }
-        if opaque.is_empty() && transparent.is_empty() {
+        let mut custom_tags: Vec<MaterialPassTag> = Vec::new();
+        for pass in &asset.shader.passes {
+            if pass.tag != MaterialPassTag::OPAQUE
+                && pass.tag != MaterialPassTag::TRANSPARENT
+                && !custom_tags.contains(&pass.tag)
+            {
+                custom_tags.push(pass.tag.clone());
+            }
+        }
+        if opaque.is_empty() && transparent.is_empty() && custom_tags.is_empty() {
             let _ = bind_groups.destroy_layout(layout);
-            return Err("material shader has no opaque or transparent surface pass".to_string());
+            return Err("material shader has no passes".to_string());
         }
         let entry = ShaderGpuEntry {
             descriptor_digest: asset.shader.descriptor_digest,
@@ -293,6 +317,7 @@ impl AuthoredMaterialGpuStore {
                 opaque: opaque.into(),
                 transparent: transparent.into(),
             },
+            custom_tags: custom_tags.into(),
         };
         self.shaders.insert(shader_id, entry.clone());
         Ok(entry)

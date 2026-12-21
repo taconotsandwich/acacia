@@ -19,18 +19,22 @@ impl crate::AcaciaRenderFeature for BeginWitness {
     fn name(&self) -> &str {
         "Prepared frame witness"
     }
-    fn build_frame(&self, _graph: &mut RenderGraph, world: &World) {
-        record(world, "begin");
+    fn add_frame_passes(&self, graph: &mut crate::RenderGraph, ctx: &crate::RenderGraphContext<'_>) {
+        let _ = crate::engine::with_rhi_and_world(graph, ctx, |_graph, world| {
+            record(world, "begin");
+        });
     }
-    fn build(&self, _graph: &mut RenderGraph, _world: &World) {}
+    fn add_passes(&self, _graph: &mut crate::RenderGraph, _ctx: &crate::RenderGraphContext<'_>) {}
 }
+
+impl crate::engine::NativeRenderFeature for BeginWitness {}
 
 fn prepared_world() -> World {
     let mut world = World::new();
     let mut pipeline = AcaciaRenderer::new();
     pipeline.add_feature(Box::new(BeginWitness));
     world.insert_resource(pipeline);
-    world.insert_resource(RenderGraph::new(1, 1));
+    world.insert_resource(RhiRenderGraph::new(1, 1));
     world.insert_resource(Order::default());
     world
 }
@@ -66,7 +70,7 @@ fn no_target_and_missing_gpu_admission_never_prepare_or_render() {
         Some(RenderDriverError::MissingResource("GpuDevice"))
     ));
     assert!(world.resource::<Order>().0.lock().unwrap().is_empty());
-    assert!(world.get_resource::<RenderGraph>().is_some());
+    assert!(world.get_resource::<RhiRenderGraph>().is_some());
 }
 
 #[test]
@@ -94,7 +98,7 @@ fn admitted_prepare_runs_once_before_begin_and_moves_the_same_owned_plan() {
         *world.resource::<Order>().0.lock().unwrap(),
         ["prepare", "begin", "render"]
     );
-    assert!(world.get_resource::<RenderGraph>().is_some());
+    assert!(world.get_resource::<RhiRenderGraph>().is_some());
 }
 
 #[test]
@@ -132,7 +136,7 @@ fn failed_prepare_records_failure_without_begin_render_or_stale_receivers() {
             .and_then(|source| source.downcast_ref::<FixturePrepareError>())
             .is_some()
     );
-    assert!(world.get_resource::<RenderGraph>().is_some());
+    assert!(world.get_resource::<RhiRenderGraph>().is_some());
     assert!(world.get_resource::<crate::FrameRenderViews>().is_none());
 }
 

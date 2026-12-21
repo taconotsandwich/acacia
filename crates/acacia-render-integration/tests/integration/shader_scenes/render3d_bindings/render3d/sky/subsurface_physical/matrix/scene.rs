@@ -10,8 +10,8 @@ use acacia_material::{AcaciaSubsurfaceFeature, DiffusionProfile, MaterialStore, 
 use acacia_render::RenderPassEvent;
 use acacia_render::camera::{CurrentRenderCameraOutput, ExposureMode};
 use acacia_render::{
-    AcaciaRenderFeature, AcaciaRenderer, CurrentRenderCamera, FrameTarget, FrameTargetDescriptor, RenderGraph,
-    RenderTargetSettings, RenderingPath, ScreenSize,
+    AcaciaRenderFeature, AcaciaRenderer, CurrentRenderCamera, FrameTarget, FrameTargetDescriptor, RenderTargetSettings,
+    RenderingPath, ScreenSize, engine::RhiRenderGraph,
 };
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer, ProjectionType};
 use glam::Vec3;
@@ -97,18 +97,22 @@ impl AcaciaRenderFeature for Trace {
     fn name(&self) -> &str {
         "Subsurface matrix output trace"
     }
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
-        let camera = world.resource::<CurrentRenderCamera>();
-        let output = world.resource::<CurrentRenderCameraOutput>();
-        self.0.lock().unwrap().push(Observation {
-            camera: camera.entity,
-            source: graph.scene_color().to_owned(),
-            split: graph.has_resource("sss_irradiance"),
-            capture: output.capture,
-            jitter: output.jitters,
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            let camera = world.resource::<CurrentRenderCamera>();
+            let output = world.resource::<CurrentRenderCameraOutput>();
+            self.0.lock().unwrap().push(Observation {
+                camera: camera.entity,
+                source: graph.scene_color().to_owned(),
+                split: graph.has_resource("sss_irradiance"),
+                capture: output.capture,
+                jitter: output.jitters,
+            });
         });
     }
 }
+
+impl acacia_render::engine::NativeRenderFeature for Trace {}
 
 pub(super) struct Scene {
     pub app: App,

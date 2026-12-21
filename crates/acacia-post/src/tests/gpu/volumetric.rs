@@ -6,7 +6,8 @@ use acacia_light3d::shadow::{MAX_CASCADES, MAX_LOCAL_SHADOW_SLOTS, ShadowBuffer,
 use acacia_render::camera::{CameraClearMode, CurrentRenderCameraOutput};
 use acacia_render::feature::{AcaciaRenderFeature, RenderingPath};
 use acacia_render::{
-    CurrentPipelineWarmTarget, EnvironmentEffects, PassKind, PipelineWarmPass, PipelineWarmupError, RenderGraph,
+    CurrentPipelineWarmTarget, EnvironmentEffects, PassKind, PipelineWarmPass, PipelineWarmupError,
+    engine::RhiRenderGraph,
 };
 use acacia_render3d::{Camera3D, ProjectionType, SceneCameraBuffer, VolumetricMedium};
 use acacia_rhi::{
@@ -354,7 +355,7 @@ fn scatter_inscatter_r(
         .with_label("post.gpu_test.vol_depth"),
     );
 
-    let mut graph = RenderGraph::new(16, 16);
+    let mut graph = RhiRenderGraph::new(16, 16);
     graph.import_texture("hdr", hdr);
     graph.import_texture("depth", depth);
 
@@ -420,7 +421,7 @@ fn scatter_inscatter_r(
         enabled: true,
         grid_size: UVec3::new(1, 1, 1),
     });
-    feature.build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&feature, &mut graph, &world);
 
     let readback = create_readback_buffer(gpu, "post.gpu_test.froxel_readback", 16);
     add_f32_buffer_readback_pass(&mut graph, "froxel_grid", std::sync::Arc::clone(&readback), 4);

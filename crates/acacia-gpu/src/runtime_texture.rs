@@ -267,7 +267,11 @@ fn write_pixel(buf: &mut [u8], format: TextureFormat, r: f32, g: f32, b: f32, a:
             buf[0..4].copy_from_slice(&r.to_le_bytes());
             true
         }
-        TextureFormat::Rgba32Float | TextureFormat::Rg11B10Ufloat => false,
+        TextureFormat::Rgba32Float
+        | TextureFormat::Rg11B10Ufloat
+        | TextureFormat::Depth32Float
+        | TextureFormat::Depth24Plus
+        | TextureFormat::Depth24PlusStencil8 => false,
     }
 }
 
@@ -290,7 +294,11 @@ fn read_pixel(buf: &[u8], format: TextureFormat) -> Option<[f32; 4]> {
         ]),
         TextureFormat::Rg16Float => Some([f16_from_bytes(&buf[0..2]), f16_from_bytes(&buf[2..4]), 0.0, 1.0]),
         TextureFormat::R32Float => Some([f32::from_le_bytes([buf[0], buf[1], buf[2], buf[3]]), 0.0, 0.0, 1.0]),
-        TextureFormat::Rgba32Float | TextureFormat::Rg11B10Ufloat => None,
+        TextureFormat::Rgba32Float
+        | TextureFormat::Rg11B10Ufloat
+        | TextureFormat::Depth32Float
+        | TextureFormat::Depth24Plus
+        | TextureFormat::Depth24PlusStencil8 => None,
     }
 }
 

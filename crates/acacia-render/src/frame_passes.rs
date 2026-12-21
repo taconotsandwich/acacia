@@ -6,25 +6,25 @@ use acacia_ecs::{Resource, World};
 use crate::camera::CameraViewport;
 use crate::driver::{configure_graph_extents, execute_graph};
 use crate::frame_target::FrameTarget;
-use crate::graph::RenderGraph;
+use crate::graph::RhiRenderGraph;
 use crate::pipeline::{AcaciaRenderer, CameraRenderers};
 use crate::target_settings::RenderTargetSettings;
 
 /// The frame graph, kept from one frame to the next so its compiled form
 /// carries over.
-pub(crate) struct FrameRenderGraph(RenderGraph);
+pub(crate) struct FrameRenderGraph(RhiRenderGraph);
 
 impl Resource for FrameRenderGraph {}
 
 impl Default for FrameRenderGraph {
     fn default() -> Self {
-        Self(RenderGraph::frame_scoped(1, 1))
+        Self(RhiRenderGraph::frame_scoped(1, 1))
     }
 }
 
 impl FrameRenderGraph {
     #[cfg(test)]
-    pub(crate) fn graph(&self) -> &RenderGraph {
+    pub(crate) fn graph(&self) -> &RhiRenderGraph {
         &self.0
     }
 }

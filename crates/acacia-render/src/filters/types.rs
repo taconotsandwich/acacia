@@ -44,7 +44,7 @@ pub struct FilterMask<'a> {
     pub mode: FilterMaskMode,
 }
 
-/// Optional render-graph mask resource reference for [`RenderGraph`] pass helpers.
+/// Optional render-graph mask resource reference for [`crate::engine::RhiRenderGraph`] pass helpers.
 #[derive(Debug, Clone)]
 pub struct FilterMaskResource {
     pub name: String,

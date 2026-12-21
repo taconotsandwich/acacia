@@ -1,8 +1,6 @@
 use acacia_app::App;
-use acacia_ecs::World;
 use acacia_render::config::assemble_default_renderers;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
-use acacia_render::graph::RenderGraph;
 use acacia_render::{AcaciaRenderer, CameraRenderers, CameraSourceKind, FRAME_TARGET_GRAPH_OUTPUT, RenderPassEvent};
 
 use crate::{LIGHT2D_FEATURE_ID, LightPlugin2D};
@@ -30,10 +28,12 @@ impl AcaciaRenderFeature for PostStub {
         self.order
     }
 
-    fn build(&self, _graph: &mut RenderGraph, _world: &World) {}
+    fn add_passes(&self, _graph: &mut acacia_render::RenderGraph, _ctx: &acacia_render::RenderGraphContext<'_>) {}
 }
 
-fn tonemap() -> Box<dyn AcaciaRenderFeature> {
+impl acacia_render::engine::NativeRenderFeature for PostStub {}
+
+fn tonemap() -> Box<dyn acacia_render::engine::NativeRenderFeature> {
     Box::new(PostStub {
         id: "acacia::tonemap",
         event: RenderPassEvent::PostProcessing,
@@ -41,7 +41,7 @@ fn tonemap() -> Box<dyn AcaciaRenderFeature> {
     })
 }
 
-fn composite() -> Box<dyn AcaciaRenderFeature> {
+fn composite() -> Box<dyn acacia_render::engine::NativeRenderFeature> {
     Box::new(PostStub {
         id: "acacia::composite",
         event: RenderPassEvent::Composite,

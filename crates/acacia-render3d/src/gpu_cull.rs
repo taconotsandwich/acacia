@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use crate::indirect::DrawIndexedIndirectArgs;
 use crate::instance_buffer::InstanceBuffer;
-use acacia_ecs::{Resource, World};
+use acacia_ecs::Resource;
 use acacia_gpu::StreamedBuffer;
 use acacia_gpu::api::{
     BindGroupDescriptor, BindGroupEntry, ComputePipelineDescriptor, PipelineCompilationOptions,
@@ -10,7 +10,6 @@ use acacia_gpu::api::{
 };
 use acacia_render::RenderPassEvent;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
-use acacia_render::graph::RenderGraph;
 use acacia_rhi::{BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType};
 use acacia_rhi::{BufferUsages, ShaderStages};
 use acacia_shader::{ShaderVariantCache, VariantKey};
@@ -273,6 +272,319 @@ impl AcaciaRenderFeature for AcaciaGpuCullFeature {
         "Frustum and occlusion culling on the GPU"
     }
 
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, _world| {
+            let instance_data_size = self.instance_data_size();
+            let indirect_args_size = self.indirect_args_size();
+            let visible_instances_size = self.visible_instances_size();
+            let hiz_enabled = self.hiz_enabled;
+            let multi_batch = self.multi_batch;
+            let rejected_indices_size = self.rejected_indices_size();
+            let params_stream = self.params.clone();
+            // Same source the HiZ build uses for its base dims (acacia-post::hiz),
+            // so viewport_size and the derived mip count agree with the pyramid.
+            let vp_width = graph.viewport_width();
+            let vp_height = graph.viewport_height();
+
+            // Pass 1: Upload instance data from CPU to GPU storage buffer.
+            graph.add_compute_pass("upload_instances", |b| {
+                b.write_buffer(
+                    "instance_data",
+                    acacia_rhi::BufferUsages::STORAGE | acacia_rhi::BufferUsages::COPY_DST,
+                    instance_data_size,
+                );
+                b.set_compute_execute(move |_ctx, _res| {
+                    // The actual upload happens via queue.write_buffer from the
+                    // InstanceBuffer resource. This pass declares the buffer so
+                    // the render graph can track its lifetime.
+                });
+            });
+
+            // Pass 2: GPU culling -- read instances, write compacted results.
+            graph.add_compute_pass("gpu_cull", |b| {
+                let instance_id = b.read_buffer("instance_data");
+                // COPY_SRC is included so the `indirect_args.instance_count`
+                // field can be read back from the GPU for parity tests against
+                // the CPU reference culling implementation.
+                // COPY_DST is required because the execute closure resets the args
+                // to zero via `queue.write_buffer` before the atomicAdd compaction;
+                // without it, running this pass through the render graph (as the
+                // GPU-driven draw path does) trips a wgpu usage-validation error.
+                let indirect_id = b.write_buffer(
+                    "indirect_args",
+                    acacia_rhi::BufferUsages::INDIRECT
+                        | acacia_rhi::BufferUsages::STORAGE
+                        | acacia_rhi::BufferUsages::COPY_SRC
+                        | acacia_rhi::BufferUsages::COPY_DST,
+                    indirect_args_size,
+                );
+                let visible_id = b.write_buffer(
+                    "visible_instances",
+                    acacia_rhi::BufferUsages::STORAGE,
+                    visible_instances_size,
+                );
+
+                // Two-phase only: declare the rejected-list buffer so the resource
+                // exists and is tracked. Phase 1 fills it with the HiZ-only
+                // rejections (count packed in element [0]); phase 2 consumes it.
+                // COPY_SRC/COPY_DST let an orchestrator reset its count word and
+                // read the list back. Absent on the single-phase path, so the
+                // default feature's resource set is unchanged.
+                if let Some(size) = rejected_indices_size {
+                    b.write_buffer(
+                        "rejected_instances",
+                        acacia_rhi::BufferUsages::STORAGE
+                            | acacia_rhi::BufferUsages::COPY_SRC
+                            | acacia_rhi::BufferUsages::COPY_DST,
+                        size,
+                    );
+                }
+
+                // Optionally read HiZ pyramid for occlusion culling. The
+                // dependency is declared only when hiz_enabled is true AND the
+                // hiz_pyramid resource is already present in the graph (i.e.,
+                // AcaciaHiZBuildFeature has been registered). When both conditions
+                // hold, the culling shader is compiled with the HAS_HIZ define,
+                // enabling the HiZ occlusion test against the previous frame's
+                // depth pyramid.
+                let hiz_id = (hiz_enabled && b.has_resource("hiz_pyramid")).then(|| b.read_buffer("hiz_pyramid"));
+
+                b.set_compute_execute_with_world(move |ctx, world, res| {
+                    // Resolve the graph-allocated buffers. A missing resource means
+                    // the graph was built without this pass's outputs, in which case
+                    // there is nothing to dispatch.
+                    let resolve = |id| {
+                        res.allocations
+                            .buffer_handle(id)
+                            .and_then(|handle| res.buffers.get(handle).ok())
+                    };
+                    let (Some(instance_buffer), Some(indirect_buffer), Some(visible_buffer)) =
+                        (resolve(instance_id), resolve(indirect_id), resolve(visible_id))
+                    else {
+                        return;
+                    };
+
+                    // The HiZ occlusion path is active only when the dependency was
+                    // declared at build time AND the pyramid buffer is resolvable.
+                    let hiz_buffer = hiz_id.and_then(resolve);
+                    let use_hiz = hiz_buffer.is_some();
+
+                    // Upload the CPU instance records and reset the indirect args so
+                    // the shader's atomicAdd starts from zero. The `upload_instances`
+                    // pass only declares the buffer; the write happens here so it is
+                    // ordered before the dispatch within the same submission.
+                    let instance_data = world.get_resource::<InstanceBuffer>();
+                    let all_bytes = instance_data.as_ref().map(|buffer| buffer.as_bytes()).unwrap_or(&[]);
+                    // Clamp to the allocated capacity so an oversized scene cannot
+                    // overrun the instance_data / visible_instances buffers.
+                    let capacity = (instance_buffer.size() / INSTANCE_DATA_STRIDE) as usize;
+                    let instance_bytes = &all_bytes[..all_bytes.len().min(capacity * INSTANCE_DATA_STRIDE as usize)];
+                    let instance_count = (instance_bytes.len() / INSTANCE_DATA_STRIDE as usize) as u32;
+                    // Reset the indirect args so the shader's atomicAdd starts from
+                    // zero. Single-batch zeroes the lone 20-byte record. Multi-batch
+                    // uploads the CPU-computed per-batch templates (index_count /
+                    // first_index / base_vertex) with instance_count forced to zero,
+                    // so the GPU only accumulates the counts. A batch starts at its
+                    // segment only where a non-zero first_instance is valid.
+                    match multi_batch {
+                        None => {
+                            ctx.write_buffer(indirect_buffer, 0, &[0u8; DRAW_INDIRECT_ARGS_SIZE as usize]);
+                        }
+                        Some(mb) => {
+                            let segments = crate::supports_indirect_first_instance(res.gpu);
+                            let template = world.get_resource::<MultiBatchArgs>();
+                            let args = template.as_deref().map_or(&[][..], |template| &template.args);
+                            let reset = multi_batch_reset_args(args, mb.batch_count, mb.max_per_batch, segments);
+                            ctx.write_buffer(indirect_buffer, 0, bytemuck::cast_slice(&reset));
+                        }
+                    }
+
+                    // Zero instances: the indirect args are already a well-formed
+                    // zero-count record. Skip the dispatch so we never bind the
+                    // (possibly zero-sized) instance/visible buffers, matching the
+                    // "no GPU error" contract for an empty scene.
+                    if instance_count == 0 {
+                        return;
+                    }
+                    ctx.write_buffer(instance_buffer, 0, instance_bytes);
+
+                    let (frustum, view_proj) = crate::render_camera_3d_frustum(world);
+                    let mut frustum_planes = [[0.0f32; 4]; 6];
+                    for (i, plane) in frustum.planes.iter().enumerate() {
+                        frustum_planes[i] = [plane.normal.x, plane.normal.y, plane.normal.z, -plane.d];
+                    }
+                    // viewport_size must be the base dims the pyramid was built
+                    // from (sample_hiz derives its per-mip offsets from these), and
+                    // hiz_mip_count must not exceed the pyramid's actual level count
+                    // (the shader clamps the selected mip to hiz_mip_count - 1).
+                    let hiz_mip_count = hiz_buffer
+                        .map(|b| acacia_render::hiz_mip_count_from_bytes(vp_width, vp_height, b.size()))
+                        .unwrap_or(0);
+                    let params = CullParamsGpu {
+                        frustum_planes,
+                        view_proj: view_proj.to_cols_array(),
+                        viewport_size: [vp_width as f32, vp_height as f32],
+                        instance_count,
+                        hiz_mip_count,
+                        max_per_batch: multi_batch.map_or(0, |mb| mb.max_per_batch),
+                        _padding: [0; 3],
+                    };
+                    let written = params_stream.write(res.gpu, bytemuck::bytes_of(&params), |buffer, bytes| {
+                        ctx.write_buffer(buffer, 0, bytes);
+                    });
+                    let Ok(params_buffer) = written else {
+                        return;
+                    };
+
+                    // Bindings 0-3 are always present; binding 4 (the HiZ pyramid,
+                    // read-only storage) is added only on the HiZ path so the
+                    // frustum-only layout stays byte-for-byte unchanged and matches
+                    // the shader variant compiled without HAS_HIZ.
+                    let mut layout_entries = vec![
+                        BindGroupLayoutEntry {
+                            binding: 0,
+                            visibility: ShaderStages::COMPUTE,
+                            ty: BindingType::Buffer {
+                                ty: BufferBindingType::Uniform,
+                                has_dynamic_offset: false,
+                                min_binding_size: None,
+                            },
+                            count: None,
+                        },
+                        BindGroupLayoutEntry {
+                            binding: 1,
+                            visibility: ShaderStages::COMPUTE,
+                            ty: BindingType::Buffer {
+                                ty: BufferBindingType::Storage { read_only: true },
+                                has_dynamic_offset: false,
+                                min_binding_size: None,
+                            },
+                            count: None,
+                        },
+                        BindGroupLayoutEntry {
+                            binding: 2,
+                            visibility: ShaderStages::COMPUTE,
+                            ty: BindingType::Buffer {
+                                ty: BufferBindingType::Storage { read_only: false },
+                                has_dynamic_offset: false,
+                                min_binding_size: None,
+                            },
+                            count: None,
+                        },
+                        BindGroupLayoutEntry {
+                            binding: 3,
+                            visibility: ShaderStages::COMPUTE,
+                            ty: BindingType::Buffer {
+                                ty: BufferBindingType::Storage { read_only: false },
+                                has_dynamic_offset: false,
+                                min_binding_size: None,
+                            },
+                            count: None,
+                        },
+                    ];
+                    if use_hiz {
+                        layout_entries.push(BindGroupLayoutEntry {
+                            binding: 4,
+                            visibility: ShaderStages::COMPUTE,
+                            ty: BindingType::Buffer {
+                                ty: BufferBindingType::Storage { read_only: true },
+                                has_dynamic_offset: false,
+                                min_binding_size: None,
+                            },
+                            count: None,
+                        });
+                    }
+                    let Ok(bind_group_layout) = res.gpu.create_bind_group_layout(
+                        &BindGroupLayoutDescriptor::new(layout_entries.to_vec()).with_label("gpu_cull_bgl"),
+                    ) else {
+                        return;
+                    };
+
+                    let mut bind_entries = vec![
+                        BindGroupEntry {
+                            binding: 0,
+                            resource: params_buffer.as_entire_binding(),
+                        },
+                        BindGroupEntry {
+                            binding: 1,
+                            resource: instance_buffer.as_entire_binding(),
+                        },
+                        BindGroupEntry {
+                            binding: 2,
+                            resource: indirect_buffer.as_entire_binding(),
+                        },
+                        BindGroupEntry {
+                            binding: 3,
+                            resource: visible_buffer.as_entire_binding(),
+                        },
+                    ];
+                    if let Some(hiz) = hiz_buffer {
+                        bind_entries.push(BindGroupEntry {
+                            binding: 4,
+                            resource: hiz.as_entire_binding(),
+                        });
+                    }
+                    let Ok(bind_group) = res.gpu.create_bind_group(&BindGroupDescriptor {
+                        label: Some("gpu_cull_bg"),
+                        layout: &bind_group_layout,
+                        entries: &bind_entries,
+                    }) else {
+                        return;
+                    };
+
+                    let Ok(pipeline_layout) = res.gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
+                        label: Some("gpu_cull_layout"),
+                        bind_group_layouts: &[Some(&bind_group_layout)],
+                        immediate_size: 0,
+                    }) else {
+                        return;
+                    };
+
+                    let Some(shader_cache) = world.get_resource::<ShaderVariantCache>() else {
+                        return;
+                    };
+                    let mut defines = BTreeSet::new();
+                    if use_hiz {
+                        defines.insert("HAS_HIZ".to_string());
+                    }
+                    if multi_batch.is_some() {
+                        defines.insert("MULTI_BATCH".to_string());
+                    }
+                    let key = VariantKey::new("gpu_cull", defines);
+                    let Ok(package) = shader_cache.library().package(&key) else {
+                        return;
+                    };
+                    let Ok(shader_module) = res.gpu.create_shader_module(&ShaderModuleDescriptor {
+                        label: Some("gpu_cull_shader"),
+                        package,
+                    }) else {
+                        return;
+                    };
+
+                    let Ok(pipeline) = res.gpu.create_compute_pipeline(&ComputePipelineDescriptor {
+                        label: Some("gpu_cull_pipeline"),
+                        layout: Some(&pipeline_layout),
+                        module: &shader_module,
+                        entry_point: Some("cs_main"),
+                        compilation_options: PipelineCompilationOptions::default(),
+                        cache: None,
+                    }) else {
+                        return;
+                    };
+
+                    let workgroups = instance_count.div_ceil(64);
+
+                    let pass = ctx.pass();
+                    pass.set_pipeline(&pipeline);
+                    pass.set_bind_group(0, &bind_group, &[]);
+                    pass.dispatch_workgroups(workgroups, 1, 1);
+                });
+            });
+        });
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for AcaciaGpuCullFeature {
     fn requires(&self) -> Vec<PipelineSlot> {
         Vec::new()
     }
@@ -290,315 +602,6 @@ impl AcaciaRenderFeature for AcaciaGpuCullFeature {
             produces.push(PipelineSlot::Buffer("rejected_instances".into()));
         }
         produces
-    }
-
-    fn build(&self, graph: &mut RenderGraph, _world: &World) {
-        let instance_data_size = self.instance_data_size();
-        let indirect_args_size = self.indirect_args_size();
-        let visible_instances_size = self.visible_instances_size();
-        let hiz_enabled = self.hiz_enabled;
-        let multi_batch = self.multi_batch;
-        let rejected_indices_size = self.rejected_indices_size();
-        let params_stream = self.params.clone();
-        // Same source the HiZ build uses for its base dims (acacia-post::hiz),
-        // so viewport_size and the derived mip count agree with the pyramid.
-        let vp_width = graph.viewport_width();
-        let vp_height = graph.viewport_height();
-
-        // Pass 1: Upload instance data from CPU to GPU storage buffer.
-        graph.add_compute_pass("upload_instances", |b| {
-            b.write_buffer(
-                "instance_data",
-                acacia_rhi::BufferUsages::STORAGE | acacia_rhi::BufferUsages::COPY_DST,
-                instance_data_size,
-            );
-            b.set_compute_execute(move |_ctx, _res| {
-                // The actual upload happens via queue.write_buffer from the
-                // InstanceBuffer resource. This pass declares the buffer so
-                // the render graph can track its lifetime.
-            });
-        });
-
-        // Pass 2: GPU culling -- read instances, write compacted results.
-        graph.add_compute_pass("gpu_cull", |b| {
-            let instance_id = b.read_buffer("instance_data");
-            // COPY_SRC is included so the `indirect_args.instance_count`
-            // field can be read back from the GPU for parity tests against
-            // the CPU reference culling implementation.
-            // COPY_DST is required because the execute closure resets the args
-            // to zero via `queue.write_buffer` before the atomicAdd compaction;
-            // without it, running this pass through the render graph (as the
-            // GPU-driven draw path does) trips a wgpu usage-validation error.
-            let indirect_id = b.write_buffer(
-                "indirect_args",
-                acacia_rhi::BufferUsages::INDIRECT
-                    | acacia_rhi::BufferUsages::STORAGE
-                    | acacia_rhi::BufferUsages::COPY_SRC
-                    | acacia_rhi::BufferUsages::COPY_DST,
-                indirect_args_size,
-            );
-            let visible_id = b.write_buffer(
-                "visible_instances",
-                acacia_rhi::BufferUsages::STORAGE,
-                visible_instances_size,
-            );
-
-            // Two-phase only: declare the rejected-list buffer so the resource
-            // exists and is tracked. Phase 1 fills it with the HiZ-only
-            // rejections (count packed in element [0]); phase 2 consumes it.
-            // COPY_SRC/COPY_DST let an orchestrator reset its count word and
-            // read the list back. Absent on the single-phase path, so the
-            // default feature's resource set is unchanged.
-            if let Some(size) = rejected_indices_size {
-                b.write_buffer(
-                    "rejected_instances",
-                    acacia_rhi::BufferUsages::STORAGE
-                        | acacia_rhi::BufferUsages::COPY_SRC
-                        | acacia_rhi::BufferUsages::COPY_DST,
-                    size,
-                );
-            }
-
-            // Optionally read HiZ pyramid for occlusion culling. The
-            // dependency is declared only when hiz_enabled is true AND the
-            // hiz_pyramid resource is already present in the graph (i.e.,
-            // AcaciaHiZBuildFeature has been registered). When both conditions
-            // hold, the culling shader is compiled with the HAS_HIZ define,
-            // enabling the HiZ occlusion test against the previous frame's
-            // depth pyramid.
-            let hiz_id = (hiz_enabled && b.has_resource("hiz_pyramid")).then(|| b.read_buffer("hiz_pyramid"));
-
-            b.set_compute_execute_with_world(move |ctx, world, res| {
-                // Resolve the graph-allocated buffers. A missing resource means
-                // the graph was built without this pass's outputs, in which case
-                // there is nothing to dispatch.
-                let resolve = |id| {
-                    res.allocations
-                        .buffer_handle(id)
-                        .and_then(|handle| res.buffers.get(handle).ok())
-                };
-                let (Some(instance_buffer), Some(indirect_buffer), Some(visible_buffer)) =
-                    (resolve(instance_id), resolve(indirect_id), resolve(visible_id))
-                else {
-                    return;
-                };
-
-                // The HiZ occlusion path is active only when the dependency was
-                // declared at build time AND the pyramid buffer is resolvable.
-                let hiz_buffer = hiz_id.and_then(resolve);
-                let use_hiz = hiz_buffer.is_some();
-
-                // Upload the CPU instance records and reset the indirect args so
-                // the shader's atomicAdd starts from zero. The `upload_instances`
-                // pass only declares the buffer; the write happens here so it is
-                // ordered before the dispatch within the same submission.
-                let instance_data = world.get_resource::<InstanceBuffer>();
-                let all_bytes = instance_data.as_ref().map(|buffer| buffer.as_bytes()).unwrap_or(&[]);
-                // Clamp to the allocated capacity so an oversized scene cannot
-                // overrun the instance_data / visible_instances buffers.
-                let capacity = (instance_buffer.size() / INSTANCE_DATA_STRIDE) as usize;
-                let instance_bytes = &all_bytes[..all_bytes.len().min(capacity * INSTANCE_DATA_STRIDE as usize)];
-                let instance_count = (instance_bytes.len() / INSTANCE_DATA_STRIDE as usize) as u32;
-                // Reset the indirect args so the shader's atomicAdd starts from
-                // zero. Single-batch zeroes the lone 20-byte record. Multi-batch
-                // uploads the CPU-computed per-batch templates (index_count /
-                // first_index / base_vertex) with instance_count forced to zero,
-                // so the GPU only accumulates the counts. A batch starts at its
-                // segment only where a non-zero first_instance is valid.
-                match multi_batch {
-                    None => {
-                        ctx.write_buffer(indirect_buffer, 0, &[0u8; DRAW_INDIRECT_ARGS_SIZE as usize]);
-                    }
-                    Some(mb) => {
-                        let segments = crate::supports_indirect_first_instance(res.gpu);
-                        let template = world.get_resource::<MultiBatchArgs>();
-                        let args = template.as_deref().map_or(&[][..], |template| &template.args);
-                        let reset = multi_batch_reset_args(args, mb.batch_count, mb.max_per_batch, segments);
-                        ctx.write_buffer(indirect_buffer, 0, bytemuck::cast_slice(&reset));
-                    }
-                }
-
-                // Zero instances: the indirect args are already a well-formed
-                // zero-count record. Skip the dispatch so we never bind the
-                // (possibly zero-sized) instance/visible buffers, matching the
-                // "no GPU error" contract for an empty scene.
-                if instance_count == 0 {
-                    return;
-                }
-                ctx.write_buffer(instance_buffer, 0, instance_bytes);
-
-                let (frustum, view_proj) = crate::render_camera_3d_frustum(world);
-                let mut frustum_planes = [[0.0f32; 4]; 6];
-                for (i, plane) in frustum.planes.iter().enumerate() {
-                    frustum_planes[i] = [plane.normal.x, plane.normal.y, plane.normal.z, -plane.d];
-                }
-                // viewport_size must be the base dims the pyramid was built
-                // from (sample_hiz derives its per-mip offsets from these), and
-                // hiz_mip_count must not exceed the pyramid's actual level count
-                // (the shader clamps the selected mip to hiz_mip_count - 1).
-                let hiz_mip_count = hiz_buffer
-                    .map(|b| acacia_render::hiz_mip_count_from_bytes(vp_width, vp_height, b.size()))
-                    .unwrap_or(0);
-                let params = CullParamsGpu {
-                    frustum_planes,
-                    view_proj: view_proj.to_cols_array(),
-                    viewport_size: [vp_width as f32, vp_height as f32],
-                    instance_count,
-                    hiz_mip_count,
-                    max_per_batch: multi_batch.map_or(0, |mb| mb.max_per_batch),
-                    _padding: [0; 3],
-                };
-                let written = params_stream.write(res.gpu, bytemuck::bytes_of(&params), |buffer, bytes| {
-                    ctx.write_buffer(buffer, 0, bytes);
-                });
-                let Ok(params_buffer) = written else {
-                    return;
-                };
-
-                // Bindings 0-3 are always present; binding 4 (the HiZ pyramid,
-                // read-only storage) is added only on the HiZ path so the
-                // frustum-only layout stays byte-for-byte unchanged and matches
-                // the shader variant compiled without HAS_HIZ.
-                let mut layout_entries = vec![
-                    BindGroupLayoutEntry {
-                        binding: 0,
-                        visibility: ShaderStages::COMPUTE,
-                        ty: BindingType::Buffer {
-                            ty: BufferBindingType::Uniform,
-                            has_dynamic_offset: false,
-                            min_binding_size: None,
-                        },
-                        count: None,
-                    },
-                    BindGroupLayoutEntry {
-                        binding: 1,
-                        visibility: ShaderStages::COMPUTE,
-                        ty: BindingType::Buffer {
-                            ty: BufferBindingType::Storage { read_only: true },
-                            has_dynamic_offset: false,
-                            min_binding_size: None,
-                        },
-                        count: None,
-                    },
-                    BindGroupLayoutEntry {
-                        binding: 2,
-                        visibility: ShaderStages::COMPUTE,
-                        ty: BindingType::Buffer {
-                            ty: BufferBindingType::Storage { read_only: false },
-                            has_dynamic_offset: false,
-                            min_binding_size: None,
-                        },
-                        count: None,
-                    },
-                    BindGroupLayoutEntry {
-                        binding: 3,
-                        visibility: ShaderStages::COMPUTE,
-                        ty: BindingType::Buffer {
-                            ty: BufferBindingType::Storage { read_only: false },
-                            has_dynamic_offset: false,
-                            min_binding_size: None,
-                        },
-                        count: None,
-                    },
-                ];
-                if use_hiz {
-                    layout_entries.push(BindGroupLayoutEntry {
-                        binding: 4,
-                        visibility: ShaderStages::COMPUTE,
-                        ty: BindingType::Buffer {
-                            ty: BufferBindingType::Storage { read_only: true },
-                            has_dynamic_offset: false,
-                            min_binding_size: None,
-                        },
-                        count: None,
-                    });
-                }
-                let Ok(bind_group_layout) = res.gpu.create_bind_group_layout(
-                    &BindGroupLayoutDescriptor::new(layout_entries.to_vec()).with_label("gpu_cull_bgl"),
-                ) else {
-                    return;
-                };
-
-                let mut bind_entries = vec![
-                    BindGroupEntry {
-                        binding: 0,
-                        resource: params_buffer.as_entire_binding(),
-                    },
-                    BindGroupEntry {
-                        binding: 1,
-                        resource: instance_buffer.as_entire_binding(),
-                    },
-                    BindGroupEntry {
-                        binding: 2,
-                        resource: indirect_buffer.as_entire_binding(),
-                    },
-                    BindGroupEntry {
-                        binding: 3,
-                        resource: visible_buffer.as_entire_binding(),
-                    },
-                ];
-                if let Some(hiz) = hiz_buffer {
-                    bind_entries.push(BindGroupEntry {
-                        binding: 4,
-                        resource: hiz.as_entire_binding(),
-                    });
-                }
-                let Ok(bind_group) = res.gpu.create_bind_group(&BindGroupDescriptor {
-                    label: Some("gpu_cull_bg"),
-                    layout: &bind_group_layout,
-                    entries: &bind_entries,
-                }) else {
-                    return;
-                };
-
-                let Ok(pipeline_layout) = res.gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
-                    label: Some("gpu_cull_layout"),
-                    bind_group_layouts: &[Some(&bind_group_layout)],
-                    immediate_size: 0,
-                }) else {
-                    return;
-                };
-
-                let Some(shader_cache) = world.get_resource::<ShaderVariantCache>() else {
-                    return;
-                };
-                let mut defines = BTreeSet::new();
-                if use_hiz {
-                    defines.insert("HAS_HIZ".to_string());
-                }
-                if multi_batch.is_some() {
-                    defines.insert("MULTI_BATCH".to_string());
-                }
-                let key = VariantKey::new("gpu_cull", defines);
-                let Ok(package) = shader_cache.library().package(&key) else {
-                    return;
-                };
-                let Ok(shader_module) = res.gpu.create_shader_module(&ShaderModuleDescriptor {
-                    label: Some("gpu_cull_shader"),
-                    package,
-                }) else {
-                    return;
-                };
-
-                let Ok(pipeline) = res.gpu.create_compute_pipeline(&ComputePipelineDescriptor {
-                    label: Some("gpu_cull_pipeline"),
-                    layout: Some(&pipeline_layout),
-                    module: &shader_module,
-                    entry_point: Some("cs_main"),
-                    compilation_options: PipelineCompilationOptions::default(),
-                    cache: None,
-                }) else {
-                    return;
-                };
-
-                let workgroups = instance_count.div_ceil(64);
-
-                let pass = ctx.pass();
-                pass.set_pipeline(&pipeline);
-                pass.set_bind_group(0, &bind_group, &[]);
-                pass.dispatch_workgroups(workgroups, 1, 1);
-            });
-        });
     }
 }
 

@@ -14,7 +14,9 @@ use acacia_render::camera::{CurrentRenderCamera, CurrentRenderView};
 use acacia_render::feature::{PipelineSlot, RenderingPath};
 use acacia_render::motion::MOTION;
 use acacia_render::reactive::REACTIVE;
-use acacia_render::{AcaciaRenderFeature, CurrentViewHistory, RenderGraph, RenderTargetSettings, ResourceSizing};
+use acacia_render::{
+    AcaciaRenderFeature, CurrentViewHistory, RenderTargetSettings, ResourceSizing, engine::RhiRenderGraph,
+};
 use acacia_render3d::{Camera3D, CameraEffects};
 use acacia_rhi::TextureFormat;
 use glam::Vec2;
@@ -117,7 +119,7 @@ impl Pass {
 
 pub(crate) fn current_params(
     world: &World,
-    graph: &RenderGraph,
+    graph: &RhiRenderGraph,
     config: MotionBlurConfig,
 ) -> Option<MotionBlurParamsGpu> {
     let camera = world.get_resource::<CurrentRenderCamera>()?.entity?;
@@ -191,33 +193,8 @@ fn motion_pipeline(
 }
 
 impl AcaciaRenderFeature for AcaciaMotionBlurFeature {
-    fn draws_in_output(&self, world: &World) -> bool {
-        crate::camera_effect_availability::available_in_view(world)
-    }
-
     fn id(&self) -> &'static str {
         "acacia::motion_blur"
-    }
-
-    fn settings_schema(&self) -> SettingSchema {
-        SettingSchema::new(
-            self.id().to_owned(),
-            vec![
-                f32_field("amount", 0.5, Some(0.0), Some(1.0)),
-                f32_field("max_blur_radius", 0.05, Some(0.0), Some(0.1)),
-                u32_field("sample_count", 16, 4, Some(64)),
-            ],
-        )
-        .expect("motion blur settings schema")
-    }
-
-    fn apply_settings(&mut self, settings: &SettingBlock) -> Result<(), FeatureSettingError> {
-        self.config = MotionBlurConfig {
-            amount: setting_f32(settings, "amount")?,
-            max_blur_radius: setting_f32(settings, "max_blur_radius")?,
-            sample_count: setting_u32(settings, "sample_count")?,
-        };
-        Ok(())
     }
 
     fn event(&self) -> Option<RenderPassEvent> {
@@ -239,6 +216,25 @@ impl AcaciaRenderFeature for AcaciaMotionBlurFeature {
     fn in_capture(&self) -> bool {
         false
     }
+
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            if !graph.has_resource(graph.scene_color()) || !graph.has_resource(DEPTH) {
+                return;
+            }
+            let Some(params) = current_params(world, graph, self.config) else {
+                return;
+            };
+            let package = crate::shader_package::fixed(world, "motion_blur").map(Arc::new);
+            let hdr_format = hdr_format(world);
+            for (kind, cell) in PASSES.into_iter().zip(&self.pipelines) {
+                add_pass(graph, kind, params, hdr_format, Arc::clone(cell), package.clone());
+            }
+        });
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for AcaciaMotionBlurFeature {
     fn requires(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color("hdr".into()), PipelineSlot::Depth(DEPTH.into())]
     }
@@ -269,23 +265,34 @@ impl AcaciaRenderFeature for AcaciaMotionBlurFeature {
         Ok(())
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
-        if !graph.has_resource(graph.scene_color()) || !graph.has_resource(DEPTH) {
-            return;
-        }
-        let Some(params) = current_params(world, graph, self.config) else {
-            return;
+    fn draws_in_output(&self, world: &World) -> bool {
+        crate::camera_effect_availability::available_in_view(world)
+    }
+
+    fn settings_schema(&self) -> SettingSchema {
+        SettingSchema::new(
+            self.id().to_owned(),
+            vec![
+                f32_field("amount", 0.5, Some(0.0), Some(1.0)),
+                f32_field("max_blur_radius", 0.05, Some(0.0), Some(0.1)),
+                u32_field("sample_count", 16, 4, Some(64)),
+            ],
+        )
+        .expect("motion blur settings schema")
+    }
+
+    fn apply_settings(&mut self, settings: &SettingBlock) -> Result<(), FeatureSettingError> {
+        self.config = MotionBlurConfig {
+            amount: setting_f32(settings, "amount")?,
+            max_blur_radius: setting_f32(settings, "max_blur_radius")?,
+            sample_count: setting_u32(settings, "sample_count")?,
         };
-        let package = crate::shader_package::fixed(world, "motion_blur").map(Arc::new);
-        let hdr_format = hdr_format(world);
-        for (kind, cell) in PASSES.into_iter().zip(&self.pipelines) {
-            add_pass(graph, kind, params, hdr_format, Arc::clone(cell), package.clone());
-        }
+        Ok(())
     }
 }
 
 fn add_pass(
-    graph: &mut RenderGraph,
+    graph: &mut RhiRenderGraph,
     kind: Pass,
     params: MotionBlurParamsGpu,
     hdr_format: TextureFormat,

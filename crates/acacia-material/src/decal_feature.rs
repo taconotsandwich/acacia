@@ -3,8 +3,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use acacia_ecs::{Active, Entity, RenderLayers, World, WorldTransform3D};
 use acacia_gpu::StreamedBuffers;
 use acacia_render::RenderPassEvent;
+use acacia_render::engine::RhiRenderGraph;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPath, RenderingPaths};
-use acacia_render::graph::RenderGraph;
 use acacia_render::{CurrentRenderCamera, RenderTargetSettings};
 use acacia_render3d::{Camera3D, Decal, DecalChannels, MaterialId};
 use glam::{Mat4, Vec3};
@@ -114,6 +114,157 @@ impl AcaciaRenderFeature for AcaciaDecalFeature {
         "Projects decals onto deferred GBuffer attachments"
     }
 
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            let sample_count = world
+                .get_resource::<RenderTargetSettings>()
+                .map(|settings| *settings)
+                .unwrap_or_default()
+                .sample_count;
+            let shader_package = world
+                .get_resource::<acacia_shader::ShaderVariantCache>()
+                .and_then(|cache| crate::shader_package::fixed(cache.library(), "decal").ok());
+            let uniforms = self.uniforms.clone();
+
+            codec::build(graph, world, true);
+            graph.add_pass("decals", |b| {
+                let depth_id = b.read("depth_linear");
+                b.write_color("decal_albedo", acacia_rhi::TextureFormat::Rgba8Unorm);
+                b.write_color("decal_normal", acacia_rhi::TextureFormat::Rgba16Float);
+                b.write_color("decal_mr", acacia_rhi::TextureFormat::Rg8Unorm);
+
+                b.write_color("decal_normal_hit", acacia_rhi::TextureFormat::R8Uint);
+                b.set_execute_with_world(move |ctx, world, res| {
+                    let decals = collect_decal_render_items(world);
+                    if decals.is_empty() {
+                        return;
+                    }
+
+                    let Some(camera_ub) = world.get_resource::<CameraUniformBuffer>() else {
+                        tracing::warn!("decals: CameraUniformBuffer missing");
+                        return;
+                    };
+                    let Ok(camera_bg) = res.bind_groups.get_group(camera_ub.bind_group) else {
+                        tracing::warn!("decals: camera bind group lookup failed");
+                        return;
+                    };
+                    let Ok(camera_layout) = res.bind_groups.get_layout(camera_ub.layout) else {
+                        tracing::warn!("decals: camera bind group layout lookup failed");
+                        return;
+                    };
+
+                    let Some(depth_handle) = res.allocations.texture_handle(depth_id) else {
+                        tracing::warn!("decals: depth_linear texture handle missing");
+                        return;
+                    };
+                    let Ok(depth_view) = res.textures.view(depth_handle) else {
+                        tracing::warn!("decals: depth_linear texture view failed");
+                        return;
+                    };
+
+                    let device = res.gpu;
+                    let Some(shader_package) = shader_package.as_ref() else {
+                        tracing::warn!("decals: baked shader package missing");
+                        return;
+                    };
+                    let Ok(depth_layout) = create_depth_bind_group_layout(device) else {
+                        tracing::warn!("decals: depth layout creation failed");
+                        return;
+                    };
+                    let Ok(decal_layout) = create_decal_bind_group_layout(device) else {
+                        tracing::warn!("decals: uniform layout creation failed");
+                        return;
+                    };
+                    let Ok(shader_module) = device.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
+                        label: Some("decal_projection_shader"),
+                        package: shader_package,
+                    }) else {
+                        tracing::warn!("decals: shader package creation failed");
+                        return;
+                    };
+
+                    let Ok(depth_bg) = device.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+                        label: Some("decal_depth"),
+                        layout: &depth_layout,
+                        entries: &[acacia_gpu::api::BindGroupEntry {
+                            binding: 0,
+                            resource: acacia_gpu::api::BindingResource::TextureView(depth_view),
+                        }],
+                    }) else {
+                        tracing::warn!("decals: depth bind group creation failed");
+                        return;
+                    };
+
+                    let mut pipelines = BTreeMap::new();
+                    for &bits in decals
+                        .iter()
+                        .map(|item| item.channel_bits)
+                        .collect::<BTreeSet<_>>()
+                        .iter()
+                    {
+                        let Ok(pipeline) = create_decal_pipeline(
+                            device,
+                            &shader_module,
+                            camera_layout,
+                            &depth_layout,
+                            &decal_layout,
+                            sample_count,
+                            DecalChannels::from_bits(bits),
+                        ) else {
+                            tracing::warn!("decals: pipeline creation failed");
+                            return;
+                        };
+                        pipelines.insert(bits, pipeline);
+                    }
+
+                    let mut prepared = Vec::with_capacity(decals.len());
+                    for (index, item) in decals.iter().enumerate() {
+                        let bytes = bytemuck::bytes_of(&item.uniforms);
+                        let written = uniforms.get(index).write(device, bytes, |buffer, bytes| {
+                            ctx.write_buffer(buffer, 0, bytes);
+                        });
+                        let Ok(uniform_buffer) = written else {
+                            tracing::warn!("decals: uniform buffer creation failed");
+                            return;
+                        };
+                        let Ok(bind_group) = device.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+                            label: Some("decal_uniforms"),
+                            layout: &decal_layout,
+                            entries: &[acacia_gpu::api::BindGroupEntry {
+                                binding: 0,
+                                resource: uniform_buffer.as_entire_binding(),
+                            }],
+                        }) else {
+                            tracing::warn!("decals: uniform bind group creation failed");
+                            return;
+                        };
+                        prepared.push(PreparedDecal {
+                            channel_bits: item.channel_bits,
+                            _uniform_buffer: uniform_buffer,
+                            bind_group,
+                        });
+                    }
+
+                    let pass = ctx.pass();
+                    pass.set_bind_group(0, camera_bg, &[]);
+                    pass.set_bind_group(1, &depth_bg, &[]);
+
+                    for decal in &prepared {
+                        let Some(pipeline) = pipelines.get(&decal.channel_bits) else {
+                            continue;
+                        };
+                        pass.set_pipeline(pipeline);
+                        pass.set_bind_group(2, &decal.bind_group, &[]);
+                        pass.draw(0..DECAL_VERTEX_COUNT, 0..1);
+                    }
+                });
+            });
+            codec::build(graph, world, false);
+        });
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for AcaciaDecalFeature {
     fn requires(&self) -> Vec<PipelineSlot> {
         vec![
             PipelineSlot::Color("depth_linear".into()),
@@ -129,153 +280,6 @@ impl AcaciaRenderFeature for AcaciaDecalFeature {
             PipelineSlot::Color("normal".into()),
             PipelineSlot::Color("metallic_roughness".into()),
         ]
-    }
-
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
-        let sample_count = world
-            .get_resource::<RenderTargetSettings>()
-            .map(|settings| *settings)
-            .unwrap_or_default()
-            .sample_count;
-        let shader_package = world
-            .get_resource::<acacia_shader::ShaderVariantCache>()
-            .and_then(|cache| crate::shader_package::fixed(cache.library(), "decal").ok());
-        let uniforms = self.uniforms.clone();
-
-        codec::build(graph, world, true);
-        graph.add_pass("decals", |b| {
-            let depth_id = b.read("depth_linear");
-            b.write_color("decal_albedo", acacia_rhi::TextureFormat::Rgba8Unorm);
-            b.write_color("decal_normal", acacia_rhi::TextureFormat::Rgba16Float);
-            b.write_color("decal_mr", acacia_rhi::TextureFormat::Rg8Unorm);
-
-            b.write_color("decal_normal_hit", acacia_rhi::TextureFormat::R8Uint);
-            b.set_execute_with_world(move |ctx, world, res| {
-                let decals = collect_decal_render_items(world);
-                if decals.is_empty() {
-                    return;
-                }
-
-                let Some(camera_ub) = world.get_resource::<CameraUniformBuffer>() else {
-                    tracing::warn!("decals: CameraUniformBuffer missing");
-                    return;
-                };
-                let Ok(camera_bg) = res.bind_groups.get_group(camera_ub.bind_group) else {
-                    tracing::warn!("decals: camera bind group lookup failed");
-                    return;
-                };
-                let Ok(camera_layout) = res.bind_groups.get_layout(camera_ub.layout) else {
-                    tracing::warn!("decals: camera bind group layout lookup failed");
-                    return;
-                };
-
-                let Some(depth_handle) = res.allocations.texture_handle(depth_id) else {
-                    tracing::warn!("decals: depth_linear texture handle missing");
-                    return;
-                };
-                let Ok(depth_view) = res.textures.view(depth_handle) else {
-                    tracing::warn!("decals: depth_linear texture view failed");
-                    return;
-                };
-
-                let device = res.gpu;
-                let Some(shader_package) = shader_package.as_ref() else {
-                    tracing::warn!("decals: baked shader package missing");
-                    return;
-                };
-                let Ok(depth_layout) = create_depth_bind_group_layout(device) else {
-                    tracing::warn!("decals: depth layout creation failed");
-                    return;
-                };
-                let Ok(decal_layout) = create_decal_bind_group_layout(device) else {
-                    tracing::warn!("decals: uniform layout creation failed");
-                    return;
-                };
-                let Ok(shader_module) = device.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
-                    label: Some("decal_projection_shader"),
-                    package: shader_package,
-                }) else {
-                    tracing::warn!("decals: shader package creation failed");
-                    return;
-                };
-
-                let Ok(depth_bg) = device.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
-                    label: Some("decal_depth"),
-                    layout: &depth_layout,
-                    entries: &[acacia_gpu::api::BindGroupEntry {
-                        binding: 0,
-                        resource: acacia_gpu::api::BindingResource::TextureView(depth_view),
-                    }],
-                }) else {
-                    tracing::warn!("decals: depth bind group creation failed");
-                    return;
-                };
-
-                let mut pipelines = BTreeMap::new();
-                for &bits in decals
-                    .iter()
-                    .map(|item| item.channel_bits)
-                    .collect::<BTreeSet<_>>()
-                    .iter()
-                {
-                    let Ok(pipeline) = create_decal_pipeline(
-                        device,
-                        &shader_module,
-                        camera_layout,
-                        &depth_layout,
-                        &decal_layout,
-                        sample_count,
-                        DecalChannels::from_bits(bits),
-                    ) else {
-                        tracing::warn!("decals: pipeline creation failed");
-                        return;
-                    };
-                    pipelines.insert(bits, pipeline);
-                }
-
-                let mut prepared = Vec::with_capacity(decals.len());
-                for (index, item) in decals.iter().enumerate() {
-                    let bytes = bytemuck::bytes_of(&item.uniforms);
-                    let written = uniforms.get(index).write(device, bytes, |buffer, bytes| {
-                        ctx.write_buffer(buffer, 0, bytes);
-                    });
-                    let Ok(uniform_buffer) = written else {
-                        tracing::warn!("decals: uniform buffer creation failed");
-                        return;
-                    };
-                    let Ok(bind_group) = device.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
-                        label: Some("decal_uniforms"),
-                        layout: &decal_layout,
-                        entries: &[acacia_gpu::api::BindGroupEntry {
-                            binding: 0,
-                            resource: uniform_buffer.as_entire_binding(),
-                        }],
-                    }) else {
-                        tracing::warn!("decals: uniform bind group creation failed");
-                        return;
-                    };
-                    prepared.push(PreparedDecal {
-                        channel_bits: item.channel_bits,
-                        _uniform_buffer: uniform_buffer,
-                        bind_group,
-                    });
-                }
-
-                let pass = ctx.pass();
-                pass.set_bind_group(0, camera_bg, &[]);
-                pass.set_bind_group(1, &depth_bg, &[]);
-
-                for decal in &prepared {
-                    let Some(pipeline) = pipelines.get(&decal.channel_bits) else {
-                        continue;
-                    };
-                    pass.set_pipeline(pipeline);
-                    pass.set_bind_group(2, &decal.bind_group, &[]);
-                    pass.draw(0..DECAL_VERTEX_COUNT, 0..1);
-                }
-            });
-        });
-        codec::build(graph, world, false);
     }
 }
 

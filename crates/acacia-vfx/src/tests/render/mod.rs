@@ -5,6 +5,7 @@ use acacia_app::App;
 use acacia_core::{AssetId, AssetRef, Entity};
 use acacia_ecs::world::World;
 use acacia_gpu::{GpuError, GpuTextureId};
+use acacia_render::engine::NativeRenderFeature;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 use acacia_render::target_settings::RenderTargetSettings;
 use acacia_shader::ShaderError;
@@ -401,8 +402,8 @@ fn billboard_color_format_follows_target() {
 #[test]
 fn billboard_feature_build_adds_vfx_billboard_pass() {
     let world = World::new();
-    let mut graph = acacia_render::graph::RenderGraph::new(64, 64);
-    AcaciaVfxBillboardFeature::new().build(&mut graph, &world);
+    let mut graph = acacia_render::engine::RhiRenderGraph::new(64, 64);
+    acacia_render::engine::run_feature_passes(&AcaciaVfxBillboardFeature::new(), &mut graph, &world);
     graph.set_output(VFX_COLOR_TARGET);
     let compiled = graph.compile().unwrap();
     assert_eq!(

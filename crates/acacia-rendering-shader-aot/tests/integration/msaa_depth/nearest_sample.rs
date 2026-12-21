@@ -13,7 +13,7 @@ use acacia_gpu::api::{
 use acacia_gpu::{
     BindGroupStore, BufferPool, BufferStore, GpuDevice, PipelineCache, SamplerCache, TexturePool, TextureStore,
 };
-use acacia_render::{RenderCorePlugin, RenderGraph};
+use acacia_render::{RenderCorePlugin, engine::RhiRenderGraph};
 use acacia_rhi::{BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, ColorTargetState, DepthStencilState};
 use acacia_rhi::{
     ColorWrites, Extent3d, MultisampleState, PrimitiveState, ShaderStages, StencilState, TextureDescriptor,
@@ -186,7 +186,7 @@ fn probe(gpu: &GpuDevice, app: &App, shaders: &ShaderLibrary, sample_count: u32)
     let (probe_layout, probe) = probe_pipeline(gpu, shaders);
     let (probe_layout, probe) = (Arc::new(probe_layout), Arc::new(probe));
 
-    let mut graph = RenderGraph::new(SIZE, SIZE);
+    let mut graph = RhiRenderGraph::new(SIZE, SIZE);
     graph.set_sample_count(sample_count);
     graph.add_pass("draw", |builder| {
         builder.write_color("coverage", TextureFormat::Rgba8Unorm);

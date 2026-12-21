@@ -17,8 +17,8 @@ use acacia_render::RenderPassEvent;
 use acacia_render::camera::CurrentRenderCameraOutput;
 use acacia_render::motion::{MOTION, MOTION_FORMAT};
 use acacia_render::{
-    AcaciaRenderFeature, AcaciaRenderer as FramePipeline, PipelineSlot, RenderGraph, RenderResources,
-    RenderTargetSettings, ResourceSizing,
+    AcaciaRenderFeature, AcaciaRenderer as FramePipeline, PipelineSlot, RenderResources, RenderTargetSettings,
+    ResourceSizing, engine::RhiRenderGraph,
 };
 use acacia_rhi::{
     ColorTargetState, ColorWrites, DepthBiasState, DepthStencilState, MultisampleState, PrimitiveState,
@@ -220,6 +220,75 @@ impl AcaciaRenderFeature for AcaciaWaterFeature {
         "Draws the water surfaces into the scene colour and depth"
     }
 
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            let hdr_format = world
+                .get_resource::<RenderTargetSettings>()
+                .map(|settings| *settings)
+                .unwrap_or_default()
+                .hdr_format;
+            let motion = graph.has_resource(MOTION)
+                && world
+                    .get_resource::<CurrentRenderCameraOutput>()
+                    .is_some_and(|output| output.motion_vectors);
+            // The water draws into the scene colour and depth, so it reads
+            // copies of them: the latest scene colour and, resolved when the
+            // frame is multisampled, the depth.
+            graph.add_compute_pass("water_scene", |builder| {
+                let scene = builder.read_scene_color();
+                let depth = builder.read(DEPTH_TARGET);
+                let color_copy = builder.write_color_sized(
+                    SCENE_COLOR,
+                    SCENE_COLOR_FORMAT,
+                    ResourceSizing::Matching {
+                        resource: scene,
+                        scale: 1.0,
+                    },
+                );
+                let depth_copy = builder.write_color_sized(
+                    SCENE_DEPTH,
+                    SCENE_DEPTH_FORMAT,
+                    ResourceSizing::Matching {
+                        resource: scene,
+                        scale: 1.0,
+                    },
+                );
+                let ids = super::scene::CopyIds {
+                    scene,
+                    depth,
+                    color_copy,
+                    depth_copy,
+                };
+                builder.set_compute_execute_with_world(move |context, world, resources| {
+                    if let Some(fields) = world.get_resource::<WaterGpuFields>() {
+                        copy_scene(&fields, context.pass(), resources, ids);
+                    }
+                });
+            });
+            graph.add_pass("water", |builder| {
+                let scene_ids = super::scene::SceneIds {
+                    color: builder.read(SCENE_COLOR),
+                    depth: builder.read(SCENE_DEPTH),
+                };
+                // Depth tested and written: what draws or samples depth after
+                // the water sees it, through a resolve of its own when the frame
+                // is multisampled.
+                builder.read_depth(DEPTH_TARGET);
+                builder.write_color(COLOR_TARGET, hdr_format);
+                if motion {
+                    builder.write_color(MOTION, MOTION_FORMAT);
+                }
+                builder.set_execute_with_world(move |context, world, resources| {
+                    if let Some(fields) = world.get_resource::<WaterGpuFields>() {
+                        fields.draw(context.pass(), world, resources, motion, scene_ids);
+                    }
+                });
+            });
+        });
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for AcaciaWaterFeature {
     fn requires(&self) -> Vec<PipelineSlot> {
         vec![
             PipelineSlot::Color(COLOR_TARGET.into()),
@@ -232,71 +301,6 @@ impl AcaciaRenderFeature for AcaciaWaterFeature {
             PipelineSlot::Color(COLOR_TARGET.into()),
             PipelineSlot::Depth(DEPTH_TARGET.into()),
         ]
-    }
-
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
-        let hdr_format = world
-            .get_resource::<RenderTargetSettings>()
-            .map(|settings| *settings)
-            .unwrap_or_default()
-            .hdr_format;
-        let motion = graph.has_resource(MOTION)
-            && world
-                .get_resource::<CurrentRenderCameraOutput>()
-                .is_some_and(|output| output.motion_vectors);
-        // The water draws into the scene colour and depth, so it reads
-        // copies of them: the latest scene colour and, resolved when the
-        // frame is multisampled, the depth.
-        graph.add_compute_pass("water_scene", |builder| {
-            let scene = builder.read_scene_color();
-            let depth = builder.read(DEPTH_TARGET);
-            let color_copy = builder.write_color_sized(
-                SCENE_COLOR,
-                SCENE_COLOR_FORMAT,
-                ResourceSizing::Matching {
-                    resource: scene,
-                    scale: 1.0,
-                },
-            );
-            let depth_copy = builder.write_color_sized(
-                SCENE_DEPTH,
-                SCENE_DEPTH_FORMAT,
-                ResourceSizing::Matching {
-                    resource: scene,
-                    scale: 1.0,
-                },
-            );
-            let ids = super::scene::CopyIds {
-                scene,
-                depth,
-                color_copy,
-                depth_copy,
-            };
-            builder.set_compute_execute_with_world(move |context, world, resources| {
-                if let Some(fields) = world.get_resource::<WaterGpuFields>() {
-                    copy_scene(&fields, context.pass(), resources, ids);
-                }
-            });
-        });
-        graph.add_pass("water", |builder| {
-            let scene_ids = super::scene::SceneIds {
-                color: builder.read(SCENE_COLOR),
-                depth: builder.read(SCENE_DEPTH),
-            };
-            // Depth tested and written: what draws or samples depth after
-            // the water sees it, through a resolve of its own when the frame
-            // is multisampled.
-            builder.read_depth(DEPTH_TARGET);
-            builder.write_color(COLOR_TARGET, hdr_format);
-            if motion {
-                builder.write_color(MOTION, MOTION_FORMAT);
-            }
-            builder.set_execute_with_world(move |context, world, resources| {
-                if let Some(fields) = world.get_resource::<WaterGpuFields>() {
-                    fields.draw(context.pass(), world, resources, motion, scene_ids);
-                }
-            });
-        });
     }
 }
 

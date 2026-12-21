@@ -328,7 +328,7 @@ fn lit_below_middle_with(
     if path == 1 {
         assert!(
             app.world
-                .resource::<acacia_render::RenderGraph>()
+                .resource::<acacia_render::engine::RhiRenderGraph>()
                 .has_resource("light_cluster_indices"),
             "ForwardPlus must build its actual cluster graph"
         );

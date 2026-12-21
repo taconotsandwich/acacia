@@ -27,6 +27,29 @@ impl AcaciaRenderFeature for CaptureFeature {
     fn in_capture(&self) -> bool {
         self.in_capture
     }
+    fn add_passes(&self, graph: &mut crate::RenderGraph, ctx: &crate::RenderGraphContext<'_>) {
+        let _ = crate::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            let (_, _, width, height) = graph.viewport_rect();
+            world.resource::<Built>().0.lock().unwrap().push((
+                self.id,
+                (width, height),
+                world.resource::<CurrentRenderCameraOutput>().capture,
+            ));
+            graph.add_pass(self.id, |builder| {
+                if let Some(input) = self.input.filter(|input| *input != "light_buffer") {
+                    builder.read(input);
+                }
+                if self.output == crate::FRAME_TARGET_GRAPH_OUTPUT {
+                    builder.write_to(self.output);
+                } else {
+                    builder.write_color(self.output, acacia_rhi::TextureFormat::Rgba16Float);
+                }
+            });
+        });
+    }
+}
+
+impl crate::engine::NativeRenderFeature for CaptureFeature {
     fn requires(&self) -> Vec<PipelineSlot> {
         self.input
             .map(|name| {
@@ -40,24 +63,6 @@ impl AcaciaRenderFeature for CaptureFeature {
     }
     fn produces(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color(self.output.into())]
-    }
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
-        let (_, _, width, height) = graph.viewport_rect();
-        world.resource::<Built>().0.lock().unwrap().push((
-            self.id,
-            (width, height),
-            world.resource::<CurrentRenderCameraOutput>().capture,
-        ));
-        graph.add_pass(self.id, |builder| {
-            if let Some(input) = self.input.filter(|input| *input != "light_buffer") {
-                builder.read(input);
-            }
-            if self.output == crate::FRAME_TARGET_GRAPH_OUTPUT {
-                builder.write_to(self.output);
-            } else {
-                builder.write_color(self.output, acacia_rhi::TextureFormat::Rgba16Float);
-            }
-        });
     }
 }
 
@@ -79,7 +84,7 @@ fn captures_keep_the_scene_at_native_size_without_post_or_its_dependants() {
     }
     world.insert_resource(pipeline);
     world.insert_resource(Built::default());
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     let target = frame_target();
     let settings = RenderTargetSettings {
         render_scale: 0.5,
@@ -141,7 +146,7 @@ fn partial_capture_keeps_the_authored_scene_clear() {
     }));
     world.insert_resource(pipeline);
     world.insert_resource(Built::default());
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     let target = frame_target();
     let settings = RenderTargetSettings::default();
     let clear = acacia_rhi::Color {

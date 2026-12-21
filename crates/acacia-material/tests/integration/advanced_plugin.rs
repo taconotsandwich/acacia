@@ -9,7 +9,7 @@ use acacia_material::{
 };
 use acacia_post::{AcaciaCompositeFeature, AcaciaTonemapFeature, SsaoConfig, SsrConfig};
 use acacia_render::AcaciaRenderer;
-use acacia_render::graph::RenderGraph;
+use acacia_render::engine::RhiRenderGraph;
 
 fn base_pipeline() -> AcaciaRenderer {
     let mut pipeline = AcaciaRenderer::new();
@@ -20,8 +20,8 @@ fn base_pipeline() -> AcaciaRenderer {
     pipeline
 }
 
-fn build_graph(app: &App) -> RenderGraph {
-    let mut graph = RenderGraph::new(1920, 1080);
+fn build_graph(app: &App) -> RhiRenderGraph {
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
     app.world
         .resource::<AcaciaRenderer>()

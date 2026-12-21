@@ -5,14 +5,13 @@
 //! compositing.
 
 use acacia_core::{SettingBlock, SettingSchema};
-use acacia_ecs::World;
 use acacia_gpu::api::{BindGroupLayout, RenderPipeline, ShaderModuleDescriptor};
 use acacia_gpu::{GpuDevice, GpuError, StreamedBuffer, api::ShaderArtifactPackage};
 use acacia_render::RenderPassEvent;
+use acacia_render::RenderTargetSettings;
 use acacia_render::config::FeatureSettingError;
 use acacia_render::config::settings::{enum_field, f32_field, setting_enum, setting_f32, setting_u32, u32_field};
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
-use acacia_render::{RenderGraph, RenderTargetSettings};
 use acacia_rhi::{BufferUsages, TextureFormat};
 
 use crate::fullscreen::{
@@ -99,6 +98,115 @@ impl AcaciaRenderFeature for AcaciaAntiAliasingFeature {
         "acacia::anti_aliasing"
     }
 
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::AfterUI)
+    }
+
+    fn order(&self) -> i32 {
+        0
+    }
+
+    fn name(&self) -> &str {
+        "Anti-Aliasing"
+    }
+
+    fn description(&self) -> &str {
+        "Applies fullscreen FXAA to the LDR target before compositing"
+    }
+
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            if !self.is_active() {
+                return;
+            }
+
+            let ldr_format = world
+                .get_resource::<RenderTargetSettings>()
+                .map(|settings| *settings)
+                .unwrap_or_default()
+                .ldr_format;
+            let settings = AntiAliasingSettings::from_config(self.config);
+            let shader_package = crate::shader_package::fixed(world, "anti_aliasing");
+            let params_stream = self.params.clone();
+
+            graph.add_pass("anti_aliasing", |b| {
+                let ldr_id = b.read("ldr");
+                b.write_color_matching("anti_aliased_ldr", ldr_format, "ldr");
+                b.set_execute(move |ctx, res| {
+                    let Some(ldr_handle) = res.allocations.texture_handle(ldr_id) else {
+                        tracing::warn!("anti_aliasing: ldr texture handle missing");
+                        return;
+                    };
+                    let Ok(ldr_view) = res.textures.view(ldr_handle) else {
+                        tracing::warn!("anti_aliasing: ldr texture view failed");
+                        return;
+                    };
+
+                    let Some(shader_package) = shader_package.as_ref() else {
+                        tracing::warn!("anti_aliasing: baked shader package missing");
+                        return;
+                    };
+                    let Ok(sampler) = linear_sampler(res.gpu, "anti_aliasing_sampler") else {
+                        return;
+                    };
+                    let input = res.textures.texture(ldr_handle).unwrap();
+                    let params = AntiAliasingParamsGpu {
+                        texel_size: [1.0 / input.width() as f32, 1.0 / input.height() as f32].into(),
+                        quality: settings.quality as f32,
+                        sharpness: settings.sharpness,
+                    };
+                    let Ok(params_buffer) = params_stream.write(res.gpu, &params.encode(), |buffer, bytes| {
+                        ctx.write_buffer(buffer, 0, bytes);
+                    }) else {
+                        return;
+                    };
+                    let Ok(bind_group_layout) = texture_params_layout(res.gpu, "anti_aliasing_bgl") else {
+                        return;
+                    };
+                    let Ok(bind_group) = texture_params_bind_group(
+                        res.gpu,
+                        "anti_aliasing_bg",
+                        &bind_group_layout,
+                        ldr_view,
+                        &sampler,
+                        &params_buffer,
+                    ) else {
+                        return;
+                    };
+                    let Ok(pipeline) = render_pipeline(
+                        res.gpu,
+                        "anti_aliasing_pipeline",
+                        &bind_group_layout,
+                        ldr_format,
+                        "fs_fxaa",
+                        shader_package,
+                    ) else {
+                        return;
+                    };
+
+                    let pass = ctx.pass();
+                    pass.set_pipeline(&pipeline);
+                    pass.set_bind_group(0, &bind_group, &[]);
+                    pass.draw(0..3, 0..1);
+                });
+            });
+        });
+    }
+
+    fn is_active(&self) -> bool {
+        self.config.mode != AntiAliasingMode::None
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for AcaciaAntiAliasingFeature {
+    fn requires(&self) -> Vec<PipelineSlot> {
+        vec![PipelineSlot::Color("ldr".into())]
+    }
+
+    fn produces(&self) -> Vec<PipelineSlot> {
+        vec![PipelineSlot::Color("anti_aliased_ldr".into())]
+    }
+
     fn settings_schema(&self) -> SettingSchema {
         SettingSchema::new(
             self.id().to_owned(),
@@ -121,111 +229,6 @@ impl AcaciaRenderFeature for AcaciaAntiAliasingFeature {
             sharpness: setting_f32(settings, "sharpness")?,
         };
         Ok(())
-    }
-
-    fn event(&self) -> Option<RenderPassEvent> {
-        Some(RenderPassEvent::AfterUI)
-    }
-
-    fn order(&self) -> i32 {
-        0
-    }
-
-    fn name(&self) -> &str {
-        "Anti-Aliasing"
-    }
-
-    fn description(&self) -> &str {
-        "Applies fullscreen FXAA to the LDR target before compositing"
-    }
-
-    fn requires(&self) -> Vec<PipelineSlot> {
-        vec![PipelineSlot::Color("ldr".into())]
-    }
-
-    fn produces(&self) -> Vec<PipelineSlot> {
-        vec![PipelineSlot::Color("anti_aliased_ldr".into())]
-    }
-
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
-        if !self.is_active() {
-            return;
-        }
-
-        let ldr_format = world
-            .get_resource::<RenderTargetSettings>()
-            .map(|settings| *settings)
-            .unwrap_or_default()
-            .ldr_format;
-        let settings = AntiAliasingSettings::from_config(self.config);
-        let shader_package = crate::shader_package::fixed(world, "anti_aliasing");
-        let params_stream = self.params.clone();
-
-        graph.add_pass("anti_aliasing", |b| {
-            let ldr_id = b.read("ldr");
-            b.write_color_matching("anti_aliased_ldr", ldr_format, "ldr");
-            b.set_execute(move |ctx, res| {
-                let Some(ldr_handle) = res.allocations.texture_handle(ldr_id) else {
-                    tracing::warn!("anti_aliasing: ldr texture handle missing");
-                    return;
-                };
-                let Ok(ldr_view) = res.textures.view(ldr_handle) else {
-                    tracing::warn!("anti_aliasing: ldr texture view failed");
-                    return;
-                };
-
-                let Some(shader_package) = shader_package.as_ref() else {
-                    tracing::warn!("anti_aliasing: baked shader package missing");
-                    return;
-                };
-                let Ok(sampler) = linear_sampler(res.gpu, "anti_aliasing_sampler") else {
-                    return;
-                };
-                let input = res.textures.texture(ldr_handle).unwrap();
-                let params = AntiAliasingParamsGpu {
-                    texel_size: [1.0 / input.width() as f32, 1.0 / input.height() as f32].into(),
-                    quality: settings.quality as f32,
-                    sharpness: settings.sharpness,
-                };
-                let Ok(params_buffer) = params_stream.write(res.gpu, &params.encode(), |buffer, bytes| {
-                    ctx.write_buffer(buffer, 0, bytes);
-                }) else {
-                    return;
-                };
-                let Ok(bind_group_layout) = texture_params_layout(res.gpu, "anti_aliasing_bgl") else {
-                    return;
-                };
-                let Ok(bind_group) = texture_params_bind_group(
-                    res.gpu,
-                    "anti_aliasing_bg",
-                    &bind_group_layout,
-                    ldr_view,
-                    &sampler,
-                    &params_buffer,
-                ) else {
-                    return;
-                };
-                let Ok(pipeline) = render_pipeline(
-                    res.gpu,
-                    "anti_aliasing_pipeline",
-                    &bind_group_layout,
-                    ldr_format,
-                    "fs_fxaa",
-                    shader_package,
-                ) else {
-                    return;
-                };
-
-                let pass = ctx.pass();
-                pass.set_pipeline(&pipeline);
-                pass.set_bind_group(0, &bind_group, &[]);
-                pass.draw(0..3, 0..1);
-            });
-        });
-    }
-
-    fn is_active(&self) -> bool {
-        self.config.mode != AntiAliasingMode::None
     }
 }
 

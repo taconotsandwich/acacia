@@ -8,7 +8,7 @@ use acacia_image::{ImageFormat, Texture};
 use acacia_light3d::ShadowState;
 use acacia_light3d::shadow::CascadeData;
 use acacia_loader::Handle;
-use acacia_render::{AcaciaRenderFeature, RenderGraph, RenderTargetSettings};
+use acacia_render::{AcaciaRenderFeature, RenderTargetSettings, engine::RhiRenderGraph};
 use acacia_rhi::{Extent3d, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages};
 use acacia_shader::ShaderLibrary;
 use glam::{Mat4, UVec2, Vec2};
@@ -293,9 +293,9 @@ fn terrain_shadow_feature_draws_nonzero_cascade_viewport() {
         .with_label("terrain.gpu_test.shadow_atlas"),
     );
 
-    let mut graph = RenderGraph::new(16, 16);
+    let mut graph = RhiRenderGraph::new(16, 16);
     graph.import_texture(render_resources::SHADOW_ATLAS, shadow_atlas);
-    AcaciaTerrainShadowFeature.build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaTerrainShadowFeature, &mut graph, &world);
     graph.set_output(render_resources::SHADOW_ATLAS);
 
     let before = gpu.transfer_statistics();

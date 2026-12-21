@@ -36,7 +36,7 @@ use acacia_rhi::{
 use acacia_shader::{ShaderVariantCache, VariantKey};
 
 use crate::allocator::{SampleResolve, is_multisampled_motion, sample_resolve};
-use crate::graph::RenderGraph;
+use crate::graph::RhiRenderGraph;
 use crate::motion::MOTION;
 use crate::pass::PassId;
 use crate::resource::VirtualResourceId;
@@ -458,7 +458,7 @@ pub fn prepare_depth_resolve_gpu(world: &mut World) {
 /// was last resolved, or the multisampled [`MOTION`] some pass drew against
 /// that depth since then. A pass that samples the depth it also draws over
 /// samples the resolve of what the passes before it drew.
-pub(crate) fn plan_depth_resolves(graph: &RenderGraph, pass_order: &[PassId]) -> Vec<DepthResolve> {
+pub(crate) fn plan_depth_resolves(graph: &RhiRenderGraph, pass_order: &[PassId]) -> Vec<DepthResolve> {
     let motion = graph
         .resource_names
         .get(MOTION)

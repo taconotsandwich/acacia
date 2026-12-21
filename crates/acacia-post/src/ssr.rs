@@ -13,7 +13,6 @@ use acacia_gpu::api::{ComputePass, TextureView};
 use acacia_gpu::{GpuDevice, GpuError, StreamedBuffer, StreamedBuffers};
 use acacia_render::RenderPassEvent;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPath};
-use acacia_render::graph::RenderGraph;
 use acacia_rhi::{BufferUsages, TextureFormat, TextureViewDescriptor};
 use glam::Mat4;
 
@@ -84,6 +83,18 @@ impl AcaciaRenderFeature for AcaciaSsrFeature {
         "Computes screen-space reflections via hierarchical-Z depth traversal"
     }
 
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            self.build_passes(graph, world);
+        });
+    }
+
+    fn is_active(&self) -> bool {
+        self.config.enabled
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for AcaciaSsrFeature {
     fn requires(&self) -> Vec<PipelineSlot> {
         vec![
             PipelineSlot::Color("depth_linear".into()),
@@ -152,14 +163,6 @@ impl AcaciaRenderFeature for AcaciaSsrFeature {
             build_ssr_copy_pipeline(&gpu, package, format)?;
         }
         Ok(())
-    }
-
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
-        self.build_passes(graph, world);
-    }
-
-    fn is_active(&self) -> bool {
-        self.config.enabled
     }
 }
 

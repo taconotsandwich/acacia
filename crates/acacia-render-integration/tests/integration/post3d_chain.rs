@@ -13,8 +13,8 @@ use acacia_gpu::GpuTextureId;
 use acacia_post::{AcaciaCompositeFeature, AcaciaTonemapFeature};
 use acacia_render::config::{RenderFeatureConstructorRegistry, apply_authored_pipeline};
 use acacia_render::debug::compiled_pass_names;
+use acacia_render::engine::RhiRenderGraph;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
-use acacia_render::graph::RenderGraph;
 use acacia_render::{
     AcaciaRenderFeatureConfig, AcaciaRenderer, AcaciaRendererConfig, FRAME_TARGET_GRAPH_OUTPUT, RenderPassEvent,
     RenderTargetSettings,
@@ -43,20 +43,24 @@ impl AcaciaRenderFeature for SceneGeometryStub {
         "Scene Geometry (stub)"
     }
 
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            let settings = world
+                .get_resource::<RenderTargetSettings>()
+                .map(|settings| *settings)
+                .unwrap_or_default();
+
+            graph.add_pass("opaque_unlit", |b| {
+                b.write_color("hdr", settings.hdr_format);
+                b.write_depth("depth", settings.depth_format);
+            });
+        });
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for SceneGeometryStub {
     fn produces(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color("hdr".into()), PipelineSlot::Depth("depth".into())]
-    }
-
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
-        let settings = world
-            .get_resource::<RenderTargetSettings>()
-            .map(|settings| *settings)
-            .unwrap_or_default();
-
-        graph.add_pass("opaque_unlit", |b| {
-            b.write_color("hdr", settings.hdr_format);
-            b.write_depth("depth", settings.depth_format);
-        });
     }
 }
 
@@ -198,7 +202,7 @@ fn renderer_3d_chain_schedules_the_ui_passes_before_anti_aliasing() {
     let pipeline = world
         .get_resource::<AcaciaRenderer>()
         .expect("3D baseline keeps its render pipeline");
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     graph.import_texture(FRAME_TARGET_GRAPH_OUTPUT, GpuTextureId::PLACEHOLDER);
     pipeline.build_graph(&mut graph, &world);
     graph.set_output(FRAME_TARGET_GRAPH_OUTPUT);

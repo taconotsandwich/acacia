@@ -38,7 +38,7 @@ fn lazy_initialization_queries_the_sprite_target_only_during_rendering() {
     use std::sync::atomic::{AtomicBool, Ordering};
 
     use acacia_ecs::FrameExecution;
-    use acacia_render::{AcaciaRenderFeature, RenderGraph};
+    use acacia_render::AcaciaRenderFeature;
 
     struct ObservedSpriteTarget(Arc<AtomicBool>);
 
@@ -51,12 +51,14 @@ fn lazy_initialization_queries_the_sprite_target_only_during_rendering() {
             "Observed sprite target"
         }
 
+        fn add_passes(&self, _graph: &mut acacia_render::RenderGraph, _ctx: &acacia_render::RenderGraphContext<'_>) {}
+    }
+
+    impl acacia_render::engine::NativeRenderFeature for ObservedSpriteTarget {
         fn produces(&self) -> Vec<PipelineSlot> {
             self.0.store(true, Ordering::Relaxed);
             vec![PipelineSlot::Color("hdr".to_owned())]
         }
-
-        fn build(&self, _graph: &mut RenderGraph, _world: &World) {}
     }
 
     let queried = Arc::new(AtomicBool::new(false));

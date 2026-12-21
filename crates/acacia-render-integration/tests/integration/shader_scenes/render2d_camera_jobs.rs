@@ -7,7 +7,7 @@ use acacia_gpu::{
     BufferPool, BufferStore, GpuDevice, GpuTextureId, RenderTextureRegistry, TextureFormat as GpuTextureFormat,
     TexturePool, TextureStore,
 };
-use acacia_render::{CameraClearMode, FrameTarget, FrameTargetKind, RenderGraph, RenderTargetSettings};
+use acacia_render::{CameraClearMode, FrameTarget, FrameTargetKind, RenderTargetSettings, engine::RhiRenderGraph};
 use acacia_render2d::{Camera2D, Camera2DJobsPlugin};
 use acacia_rhi::TextureFormat;
 use acacia_tilemap::Tilemap2D;
@@ -49,7 +49,7 @@ fn camera_app_from(gpu: &GpuDevice, app: App, format: TextureFormat) -> (App, Gp
 /// and no system rendering it. It keeps the buffers `app` already created.
 fn window_app(gpu: &GpuDevice, mut app: App, format: TextureFormat) -> (App, GpuTextureId) {
     let output = texture(gpu, app.world.resource_mut::<TextureStore>(), format);
-    app.add_resource(RenderGraph::new(SIZE, SIZE));
+    app.add_resource(RhiRenderGraph::new(SIZE, SIZE));
     if app.world.get_resource::<BufferStore>().is_none() {
         app.add_resource(BufferStore::new());
     }

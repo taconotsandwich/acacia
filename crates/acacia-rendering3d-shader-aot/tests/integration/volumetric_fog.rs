@@ -14,8 +14,8 @@ use acacia_post::{AcaciaVolumetricFeature, VolumetricConfig};
 use acacia_render::camera::CurrentRenderCameraOutput;
 use acacia_render::{
     AcaciaRenderFeature, AcaciaRenderer, CameraSourceKind, FRAME_TARGET_GRAPH_OUTPUT, FrameTargetDescriptor,
-    FrameTargetKind, PipelineSlot, RenderCorePlugin, RenderGraph, RenderOutputDescriptor, RenderTargetSettings,
-    drive_render_pipeline,
+    FrameTargetKind, PipelineSlot, RenderCorePlugin, RenderOutputDescriptor, RenderTargetSettings,
+    drive_render_pipeline, engine::RhiRenderGraph,
 };
 use acacia_render3d::{Camera3D, ProjectionType};
 use acacia_rhi::{BufferUsages, TextureFormat};
@@ -91,62 +91,66 @@ impl AcaciaRenderFeature for SceneFeature {
         "Volumetric fog scene"
     }
 
-    fn produces(&self) -> Vec<PipelineSlot> {
-        vec![PipelineSlot::Color("hdr".into()), PipelineSlot::Depth("depth".into())]
-    }
-
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
-        shadows::build(graph, world);
-        let pipelines = world.resource::<FogPipelines>().clone();
-        let scene = *world.resource::<FogScene>();
-        let settings = *world.resource::<RenderTargetSettings>();
-        let pre_exposure = world
-            .get_resource::<CurrentRenderCameraOutput>()
-            .map_or(1.0, |output| output.pre_exposure);
-        let color = scene.color * pre_exposure;
-        let split = (graph.viewport_width() / 2) as f32;
-        let uniform: Vec<u8> = [
-            color.x,
-            color.y,
-            color.z,
-            1.0,
-            ndc_depth(scene.left_depth),
-            ndc_depth(scene.right_depth),
-            split,
-            0.0,
-        ]
-        .iter()
-        .flat_map(|value| value.to_le_bytes())
-        .collect();
-        graph.add_pass("fog_scene", |builder| {
-            builder.write_color("hdr", settings.hdr_format);
-            builder.write_depth("depth", settings.depth_format);
-            builder.set_execute(move |context, resources| {
-                let buffer = resources
-                    .gpu
-                    .create_buffer_init(&BufferInitDescriptor {
-                        label: Some("volumetric_fog_scene"),
-                        contents: &uniform,
-                        usage: BufferUsages::UNIFORM,
-                    })
-                    .unwrap();
-                let bind_group = resources
-                    .gpu
-                    .create_bind_group(&BindGroupDescriptor {
-                        label: Some("volumetric_fog_scene"),
-                        layout: &pipelines.scene_layout,
-                        entries: &[BindGroupEntry {
-                            binding: 0,
-                            resource: buffer.as_entire_binding(),
-                        }],
-                    })
-                    .unwrap();
-                let pass = context.pass();
-                pass.set_pipeline(&pipelines.scene);
-                pass.set_bind_group(0, &bind_group, &[]);
-                pass.draw(0..3, 0..1);
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            shadows::build(graph, world);
+            let pipelines = world.resource::<FogPipelines>().clone();
+            let scene = *world.resource::<FogScene>();
+            let settings = *world.resource::<RenderTargetSettings>();
+            let pre_exposure = world
+                .get_resource::<CurrentRenderCameraOutput>()
+                .map_or(1.0, |output| output.pre_exposure);
+            let color = scene.color * pre_exposure;
+            let split = (graph.viewport_width() / 2) as f32;
+            let uniform: Vec<u8> = [
+                color.x,
+                color.y,
+                color.z,
+                1.0,
+                ndc_depth(scene.left_depth),
+                ndc_depth(scene.right_depth),
+                split,
+                0.0,
+            ]
+            .iter()
+            .flat_map(|value| value.to_le_bytes())
+            .collect();
+            graph.add_pass("fog_scene", |builder| {
+                builder.write_color("hdr", settings.hdr_format);
+                builder.write_depth("depth", settings.depth_format);
+                builder.set_execute(move |context, resources| {
+                    let buffer = resources
+                        .gpu
+                        .create_buffer_init(&BufferInitDescriptor {
+                            label: Some("volumetric_fog_scene"),
+                            contents: &uniform,
+                            usage: BufferUsages::UNIFORM,
+                        })
+                        .unwrap();
+                    let bind_group = resources
+                        .gpu
+                        .create_bind_group(&BindGroupDescriptor {
+                            label: Some("volumetric_fog_scene"),
+                            layout: &pipelines.scene_layout,
+                            entries: &[BindGroupEntry {
+                                binding: 0,
+                                resource: buffer.as_entire_binding(),
+                            }],
+                        })
+                        .unwrap();
+                    let pass = context.pass();
+                    pass.set_pipeline(&pipelines.scene);
+                    pass.set_bind_group(0, &bind_group, &[]);
+                    pass.draw(0..3, 0..1);
+                });
             });
         });
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for SceneFeature {
+    fn produces(&self) -> Vec<PipelineSlot> {
+        vec![PipelineSlot::Color("hdr".into()), PipelineSlot::Depth("depth".into())]
     }
 }
 
@@ -162,56 +166,60 @@ impl AcaciaRenderFeature for ProbeFeature {
         "Volumetric fog probe"
     }
 
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            let pipelines = world.resource::<FogPipelines>().clone();
+            graph.add_compute_pass("fog_probe", |builder| {
+                let hdr_id = builder.read("hdr");
+                // The pixels leave the graph for the CPU.
+                builder.keep();
+                builder.set_compute_execute(move |context, resources| {
+                    let hdr = resources
+                        .allocations
+                        .texture_handle(hdr_id)
+                        .and_then(|handle| resources.textures.view(handle).ok())
+                        .expect("the resolved hdr");
+                    let bind_group = resources
+                        .gpu
+                        .create_bind_group(&BindGroupDescriptor {
+                            label: Some("volumetric_fog_probe"),
+                            layout: &pipelines.probe_layout,
+                            entries: &[
+                                BindGroupEntry {
+                                    binding: 0,
+                                    resource: BindingResource::TextureView(hdr),
+                                },
+                                BindGroupEntry {
+                                    binding: 1,
+                                    resource: pipelines.pixels.as_entire_binding(),
+                                },
+                            ],
+                        })
+                        .unwrap();
+                    let pass = context.pass();
+                    pass.set_pipeline(&pipelines.probe);
+                    pass.set_bind_group(0, &bind_group, &[]);
+                    pass.dispatch_workgroups(SIZE / 8, SIZE / 8, 1);
+                });
+            });
+            // The frame target needs a writer; what the view shows there is not
+            // what this test reads.
+            graph.add_pass("present", |builder| {
+                builder.read("hdr");
+                builder.write_to(FRAME_TARGET_GRAPH_OUTPUT);
+                builder.set_execute(|_, _| {});
+            });
+        });
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for ProbeFeature {
     fn requires(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color("hdr".into())]
     }
 
     fn produces(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color(FRAME_TARGET_GRAPH_OUTPUT.into())]
-    }
-
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
-        let pipelines = world.resource::<FogPipelines>().clone();
-        graph.add_compute_pass("fog_probe", |builder| {
-            let hdr_id = builder.read("hdr");
-            // The pixels leave the graph for the CPU.
-            builder.keep();
-            builder.set_compute_execute(move |context, resources| {
-                let hdr = resources
-                    .allocations
-                    .texture_handle(hdr_id)
-                    .and_then(|handle| resources.textures.view(handle).ok())
-                    .expect("the resolved hdr");
-                let bind_group = resources
-                    .gpu
-                    .create_bind_group(&BindGroupDescriptor {
-                        label: Some("volumetric_fog_probe"),
-                        layout: &pipelines.probe_layout,
-                        entries: &[
-                            BindGroupEntry {
-                                binding: 0,
-                                resource: BindingResource::TextureView(hdr),
-                            },
-                            BindGroupEntry {
-                                binding: 1,
-                                resource: pipelines.pixels.as_entire_binding(),
-                            },
-                        ],
-                    })
-                    .unwrap();
-                let pass = context.pass();
-                pass.set_pipeline(&pipelines.probe);
-                pass.set_bind_group(0, &bind_group, &[]);
-                pass.dispatch_workgroups(SIZE / 8, SIZE / 8, 1);
-            });
-        });
-        // The frame target needs a writer; what the view shows there is not
-        // what this test reads.
-        graph.add_pass("present", |builder| {
-            builder.read("hdr");
-            builder.write_to(FRAME_TARGET_GRAPH_OUTPUT);
-            builder.set_execute(|_, _| {});
-        });
     }
 }
 

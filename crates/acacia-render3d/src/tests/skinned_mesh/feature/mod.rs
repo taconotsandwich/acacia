@@ -19,8 +19,8 @@ fn feature_metadata_is_stable() {
 #[test]
 fn no_pending_deformation_adds_no_pass() {
     let world = World::new();
-    let mut graph = RenderGraph::new(1, 1);
-    AcaciaSkinnedMeshDeformFeature.build(&mut graph, &world);
+    let mut graph = RhiRenderGraph::new(1, 1);
+    acacia_render::engine::run_feature_passes(&AcaciaSkinnedMeshDeformFeature, &mut graph, &world);
     assert_eq!(graph.pass_count(), 0);
 }
 
@@ -37,7 +37,7 @@ fn deform_pass_plan_and_graph_passes_chain_deform_into_surface_frame() {
     let empty = plan_deform_passes(0, 0);
     assert!(!empty.run_deform);
     assert!(!empty.run_surface);
-    let mut graph = RenderGraph::new(1, 1);
+    let mut graph = RhiRenderGraph::new(1, 1);
     add_deform_passes(&mut graph, empty, |_| {}, |_| {});
     assert_eq!(graph.pass_count(), 0);
 
@@ -45,7 +45,7 @@ fn deform_pass_plan_and_graph_passes_chain_deform_into_surface_frame() {
     assert!(deform_only.run_deform);
     assert!(!deform_only.run_surface);
     assert_eq!(deform_only.deform_output, SKINNED_DEFORMATION_READY);
-    let mut graph = RenderGraph::new(1, 1);
+    let mut graph = RhiRenderGraph::new(1, 1);
     add_deform_passes(&mut graph, deform_only, |_| {}, |_| {});
     assert_eq!(graph.pass_count(), 1);
     let pass = graph.pass(0).unwrap();
@@ -56,7 +56,7 @@ fn deform_pass_plan_and_graph_passes_chain_deform_into_surface_frame() {
     let surface_only = plan_deform_passes(0, 1);
     assert!(!surface_only.run_deform);
     assert!(surface_only.run_surface);
-    let mut graph = RenderGraph::new(1, 1);
+    let mut graph = RhiRenderGraph::new(1, 1);
     add_deform_passes(&mut graph, surface_only, |_| {}, |_| {});
     assert_eq!(graph.pass_count(), 1);
     let pass = graph.pass(0).unwrap();
@@ -69,7 +69,7 @@ fn deform_pass_plan_and_graph_passes_chain_deform_into_surface_frame() {
     assert!(both.run_deform);
     assert!(both.run_surface);
     assert_eq!(both.deform_output, DEFORMED_POSITIONS);
-    let mut graph = RenderGraph::new(1, 1);
+    let mut graph = RhiRenderGraph::new(1, 1);
     add_deform_passes(&mut graph, both, |_| {}, |_| {});
     assert_eq!(graph.pass_count(), 2);
     let intermediate = graph.resource_id(DEFORMED_POSITIONS).unwrap();

@@ -446,7 +446,7 @@ fn gpu_shadow_cull_matches_cpu_caster_sets_per_view_and_uses_table_lod() {
     use acacia_light3d::{DirectionalLight3D, PointLight3D, SpotLight};
     use acacia_material::shadow_feature::{AcaciaShadowFeature, ShadowDepthPipelineRes};
     use acacia_mesh::MeshVertexAttributes;
-    use acacia_render::{AcaciaRenderFeature, MultiviewSupport, RenderGraph};
+    use acacia_render::{AcaciaRenderFeature, MultiviewSupport, engine::RhiRenderGraph};
     use acacia_render3d::{DrawIndexedIndirectArgs, InstanceTable, LodIndex};
 
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
@@ -687,14 +687,14 @@ fn gpu_shadow_cull_matches_cpu_caster_sets_per_view_and_uses_table_lod() {
         let mut textures = app.world.remove_resource::<TextureStore>().unwrap();
         let mut buffers = app.world.remove_resource::<BufferStore>().unwrap();
         let mut graph = if frame_scoped {
-            RenderGraph::frame_scoped(128, 128)
+            RhiRenderGraph::frame_scoped(128, 128)
         } else {
-            RenderGraph::new(128, 128)
+            RhiRenderGraph::new(128, 128)
         };
         if frame_scoped {
-            AcaciaShadowFeature.build_frame(&mut graph, &app.world);
+            acacia_render::engine::run_feature_frame_passes(&AcaciaShadowFeature, &mut graph, &app.world);
         } else {
-            AcaciaShadowFeature.build(&mut graph, &app.world);
+            acacia_render::engine::run_feature_passes(&AcaciaShadowFeature, &mut graph, &app.world);
             let has_cascades = graph.has_resource("shadow_cascades");
             graph.add_pass("observe_shadow_outputs", move |builder| {
                 builder.read("shadow_atlas");

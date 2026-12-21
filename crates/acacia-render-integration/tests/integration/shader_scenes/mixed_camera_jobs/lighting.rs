@@ -21,7 +21,7 @@ fn a_camera3d_output_does_not_build_the_camera2d_lighting_layer() {
         }
         let pixels = render(&mut app, &target, &gpu);
         app.world
-            .resource::<acacia_render::RenderGraph>()
+            .resource::<acacia_render::engine::RhiRenderGraph>()
             .compile()
             .expect("an output without 2D lighting must have no orphaned light resources");
         assert!(
@@ -29,7 +29,7 @@ fn a_camera3d_output_does_not_build_the_camera2d_lighting_layer() {
             "the Camera3D still sees its world sprite: {:?}, prior 2D {camera2d_first}",
             pixel(&pixels, 32)
         );
-        let graph = app.world.resource::<acacia_render::RenderGraph>();
+        let graph = app.world.resource::<acacia_render::engine::RhiRenderGraph>();
         assert!(
             !graph.has_resource("sprite_color") && !graph.has_resource("sprite_normal"),
             "unused 2D light attachments remain in a Camera3D output; 2D first: {camera2d_first}"

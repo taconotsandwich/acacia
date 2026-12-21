@@ -1,8 +1,7 @@
 use acacia_ecs::World;
 use acacia_gpu::test_helpers::{gpu_test_graphics_config, try_init_gpu, validate_gpu_test_adapter};
 use acacia_gpu::{GpuDevice, GpuTextureId, PipelineCache};
-use acacia_render::feature::AcaciaRenderFeature;
-use acacia_render::graph::RenderGraph;
+use acacia_render::engine::RhiRenderGraph;
 use acacia_rhi::{BackendId, TextureFormat};
 use acacia_ui_paint::{ClipId, ClipShape, UIColorMatrix, UIDrawList, UIEffect};
 
@@ -52,7 +51,12 @@ struct Frames {
 
 impl Frames {
     /// Submits one frame into a target of its own without waiting for it.
-    fn draw(&mut self, gpu: &GpuDevice, world: &World, feature: &dyn AcaciaRenderFeature) -> GpuTextureId {
+    fn draw(
+        &mut self,
+        gpu: &GpuDevice,
+        world: &World,
+        feature: &dyn acacia_render::engine::NativeRenderFeature,
+    ) -> GpuTextureId {
         let output = self.textures.create(
             gpu,
             &acacia_rhi::TextureDescriptor::new(
@@ -69,14 +73,14 @@ impl Frames {
             )
             .with_label("ui_streaming_output"),
         );
-        let mut graph = RenderGraph::new(SIZE, SIZE);
+        let mut graph = RhiRenderGraph::new(SIZE, SIZE);
         graph.import_texture("ldr", output);
         graph.import_texture("depth", modes::scene_depth(gpu, &mut self.textures, [SIZE; 2]));
         graph.add_pass("scene", |pass| {
             pass.write_color("ldr", FORMAT);
             pass.read_depth("depth");
         });
-        feature.build(&mut graph, world);
+        acacia_render::engine::run_feature_passes(feature, &mut graph, world);
         graph.set_output("ldr");
         graph
             .execute_with_world(

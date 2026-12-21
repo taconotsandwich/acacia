@@ -47,13 +47,13 @@ fn color_grading_settings_are_bounded() {
 
 #[test]
 fn color_grading_builds_expected_pass_names() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     let world = World::new();
 
     graph.add_pass("lighting", |b| {
         b.write_color("hdr", acacia_rhi::TextureFormat::Rgba16Float);
     });
-    AcaciaColorGradingFeature::new().build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaColorGradingFeature::new(), &mut graph, &world);
 
     let names = acacia_render::debug::pass_names(&graph);
     assert!(names.contains(&"color_grading"));
@@ -62,13 +62,13 @@ fn color_grading_builds_expected_pass_names() {
 
 #[test]
 fn color_grading_passes_survive_when_hdr_is_consumed() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     let world = World::new();
 
     graph.add_pass("lighting", |b| {
         b.write_color("hdr", acacia_rhi::TextureFormat::Rgba16Float);
     });
-    AcaciaColorGradingFeature::new().build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaColorGradingFeature::new(), &mut graph, &world);
     graph.add_pass("tonemap", |b| {
         b.read("color_graded_hdr");
         b.write_color("ldr", acacia_rhi::TextureFormat::Rgba8UnormSrgb);

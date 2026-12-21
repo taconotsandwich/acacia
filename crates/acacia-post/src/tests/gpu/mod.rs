@@ -18,7 +18,7 @@ use acacia_gpu::{
     BindGroupStore, BufferPool, BufferStore, GpuBufferId, GpuDevice, PipelineCache, SamplerCache, TexturePool,
     TextureStore,
 };
-use acacia_render::{CurrentPipelineWarmTarget, PassKind, PipelineWarmPass, RenderGraph};
+use acacia_render::{CurrentPipelineWarmTarget, PassKind, PipelineWarmPass, engine::RhiRenderGraph};
 use acacia_render3d::SceneCameraBuffer;
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferDescriptor, BufferUsages,
@@ -137,7 +137,7 @@ pub(super) fn read_vec4_buffer(gpu: &GpuDevice, buffer: &Buffer) -> Vec<[f32; 4]
     read_f32_buffer(gpu, buffer).as_chunks::<4>().0.to_vec()
 }
 
-pub(super) fn add_f32_buffer_readback_pass(graph: &mut RenderGraph, src_name: &str, dst: Arc<Buffer>, count: u32) {
+pub(super) fn add_f32_buffer_readback_pass(graph: &mut RhiRenderGraph, src_name: &str, dst: Arc<Buffer>, count: u32) {
     let shaders = readback_shader_library();
     graph.add_compute_pass("test_readback_f32_buffer", move |b| {
         b.set_side_effect();
@@ -231,7 +231,7 @@ pub(super) fn add_f32_buffer_readback_pass(graph: &mut RenderGraph, src_name: &s
 }
 
 pub(super) fn add_texture_readback_pass(
-    graph: &mut RenderGraph,
+    graph: &mut RhiRenderGraph,
     src_name: &str,
     dst: Arc<Buffer>,
     width: u32,
@@ -349,7 +349,7 @@ impl GpuGraphContext {
         }
     }
 
-    pub fn execute(&mut self, gpu: &GpuDevice, graph: &mut RenderGraph, world: &World) {
+    pub fn execute(&mut self, gpu: &GpuDevice, graph: &mut RhiRenderGraph, world: &World) {
         graph
             .execute_with_world(
                 gpu,
@@ -422,7 +422,7 @@ fn dof_depth_view_returns_view_for_imported_depth_texture() {
 
     let found = Arc::new(AtomicBool::new(false));
     let found_in_pass = Arc::clone(&found);
-    let mut graph = RenderGraph::new(8, 8);
+    let mut graph = RhiRenderGraph::new(8, 8);
     graph.import_texture("depth", depth);
     graph.add_compute_pass("test_dof_depth_view", move |b| {
         let depth_id = b.read("depth");

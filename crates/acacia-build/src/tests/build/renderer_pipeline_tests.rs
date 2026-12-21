@@ -618,6 +618,15 @@ fn webgpu_capability_warnings_land_in_build_report_warnings() {
             self.id
         }
 
+        fn add_passes(
+            &self,
+            _graph: &mut acacia_render::RenderGraph,
+            _ctx: &acacia_render::RenderGraphContext<'_>,
+        ) {}
+    }
+
+    impl acacia_render::engine::NativeRenderFeature for WebGpuUnsupportedFeature {
+
         fn required_by(&self) -> acacia_render::RenderingPaths {
             self.required_by
         }
@@ -625,9 +634,7 @@ fn webgpu_capability_warnings_land_in_build_report_warnings() {
         fn supported_on(&self, capabilities: &acacia_rhi::GraphicsCapabilities) -> bool {
             capabilities.features.contains(acacia_rhi::GraphicsFeatures::SHADER_F16)
         }
-
-        fn build(&self, _graph: &mut acacia_render::RenderGraph, _world: &acacia_ecs::World) {}
-    }
+}
 
     const F16_FEATURE_ID: &str = "7f8b1c44-9e2a-4d61-b503-82c4e1f7a309";
     let dir = tempfile::tempdir().unwrap();

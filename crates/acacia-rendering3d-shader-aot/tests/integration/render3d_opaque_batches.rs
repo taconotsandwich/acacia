@@ -178,8 +178,12 @@ fn readback_compaction(
 
     let dst_args_pass = dst_args.clone();
     let dst_inst_pass = dst_inst.clone();
-    let mut graph = acacia_render::graph::RenderGraph::new(16, 16);
-    acacia_material::AcaciaOpaqueCompactionFeature::new().build(&mut graph, world);
+    let mut graph = acacia_render::engine::RhiRenderGraph::new(16, 16);
+    acacia_render::engine::run_feature_passes(
+        &acacia_material::AcaciaOpaqueCompactionFeature::new(),
+        &mut graph,
+        world,
+    );
     graph.add_compute_pass("test_compaction_readback", |b| {
         let args_id = b.read_buffer("opaque_indirect_args");
         let inst_id = b.read_buffer("opaque_compacted_instances");

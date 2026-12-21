@@ -10,7 +10,7 @@ use acacia_gpu::api::{
 use acacia_gpu::{GpuDevice, GpuTextureId, TextureStore};
 use acacia_render::RenderPassEvent;
 use acacia_render::feature::AcaciaRenderFeature;
-use acacia_render::{AcaciaRenderer as FeaturePipeline, RenderGraph};
+use acacia_render::{AcaciaRenderer as FeaturePipeline, engine::RhiRenderGraph};
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, ColorTargetState, ColorWrites, Extent3d,
     MultisampleState, PrimitiveState, ShaderStages, TextureAspect, TextureDimension, TextureFormat, TextureSampleType,
@@ -212,68 +212,72 @@ impl AcaciaRenderFeature for Diagnostic {
     fn name(&self) -> &str {
         "Subsurface mixed-sample diagnostic"
     }
-    fn build(&self, graph: &mut RenderGraph, _world: &World) {
-        assert_eq!(graph.sample_count(), 4);
-        *self.source.lock().unwrap() = graph.scene_color().to_owned();
-        graph.import_texture("subsurface_mixed_probe", self.target);
-        let probe = Arc::clone(&self.probe);
-        graph.add_pass("subsurface_mixed_probe", |builder| {
-            let model_msaa = builder.read_multisampled("model");
-            let emissive_msaa = builder.read_multisampled("emissive");
-            let depth_msaa = builder.read_multisampled("depth");
-            let model = builder.read("model");
-            let emissive = builder.read("emissive");
-            builder.write_to("subsurface_mixed_probe");
-            builder.set_side_effect();
-            builder.set_execute(move |context, resources| {
-                let ids = [model_msaa, emissive_msaa, depth_msaa, model, emissive];
-                let views: Vec<_> = ids
-                    .iter()
-                    .enumerate()
-                    .map(|(binding, &id)| {
-                        let handle = if binding < 3 {
-                            resources.allocations.attachment_handle(id)
-                        } else {
-                            resources.allocations.texture_handle(id)
-                        }
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, _world| {
+            assert_eq!(graph.sample_count(), 4);
+            *self.source.lock().unwrap() = graph.scene_color().to_owned();
+            graph.import_texture("subsurface_mixed_probe", self.target);
+            let probe = Arc::clone(&self.probe);
+            graph.add_pass("subsurface_mixed_probe", |builder| {
+                let model_msaa = builder.read_multisampled("model");
+                let emissive_msaa = builder.read_multisampled("emissive");
+                let depth_msaa = builder.read_multisampled("depth");
+                let model = builder.read("model");
+                let emissive = builder.read("emissive");
+                builder.write_to("subsurface_mixed_probe");
+                builder.set_side_effect();
+                builder.set_execute(move |context, resources| {
+                    let ids = [model_msaa, emissive_msaa, depth_msaa, model, emissive];
+                    let views: Vec<_> = ids
+                        .iter()
+                        .enumerate()
+                        .map(|(binding, &id)| {
+                            let handle = if binding < 3 {
+                                resources.allocations.attachment_handle(id)
+                            } else {
+                                resources.allocations.texture_handle(id)
+                            }
+                            .unwrap();
+                            resources
+                                .textures
+                                .texture(handle)
+                                .unwrap()
+                                .create_view(&TextureViewDescriptor {
+                                    aspect: if binding == 2 {
+                                        TextureAspect::DepthOnly
+                                    } else {
+                                        TextureAspect::All
+                                    },
+                                    ..Default::default()
+                                })
+                        })
+                        .collect();
+                    let entries: Vec<_> = views
+                        .iter()
+                        .enumerate()
+                        .map(|(binding, view)| BindGroupEntry {
+                            binding: binding as u32,
+                            resource: BindingResource::TextureView(view),
+                        })
+                        .collect();
+                    let group = resources
+                        .gpu
+                        .create_bind_group(&BindGroupDescriptor {
+                            label: Some("subsurface_mixed_probe"),
+                            layout: &probe.layout,
+                            entries: &entries,
+                        })
                         .unwrap();
-                        resources
-                            .textures
-                            .texture(handle)
-                            .unwrap()
-                            .create_view(&TextureViewDescriptor {
-                                aspect: if binding == 2 {
-                                    TextureAspect::DepthOnly
-                                } else {
-                                    TextureAspect::All
-                                },
-                                ..Default::default()
-                            })
-                    })
-                    .collect();
-                let entries: Vec<_> = views
-                    .iter()
-                    .enumerate()
-                    .map(|(binding, view)| BindGroupEntry {
-                        binding: binding as u32,
-                        resource: BindingResource::TextureView(view),
-                    })
-                    .collect();
-                let group = resources
-                    .gpu
-                    .create_bind_group(&BindGroupDescriptor {
-                        label: Some("subsurface_mixed_probe"),
-                        layout: &probe.layout,
-                        entries: &entries,
-                    })
-                    .unwrap();
-                let pass = context.pass();
-                pass.set_viewport(0.0, 0.0, (SIZE * RECORDS) as f32, SIZE as f32, 0.0, 1.0);
-                pass.set_scissor_rect(0, 0, SIZE * RECORDS, SIZE);
-                pass.set_pipeline(&probe.pipeline);
-                pass.set_bind_group(0, &group, &[]);
-                pass.draw(0..3, 0..1);
+                    let pass = context.pass();
+                    pass.set_viewport(0.0, 0.0, (SIZE * RECORDS) as f32, SIZE as f32, 0.0, 1.0);
+                    pass.set_scissor_rect(0, 0, SIZE * RECORDS, SIZE);
+                    pass.set_pipeline(&probe.pipeline);
+                    pass.set_bind_group(0, &group, &[]);
+                    pass.draw(0..3, 0..1);
+                });
             });
         });
     }
 }
+
+impl acacia_render::engine::NativeRenderFeature for Diagnostic {}

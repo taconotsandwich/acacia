@@ -16,7 +16,7 @@ use crate::camera::{
 use crate::camera_source::CameraSourceKind;
 use crate::frame_passes::run_frame_passes;
 use crate::frame_target::FrameTarget;
-use crate::graph::{ColorStart, RenderGraph};
+use crate::graph::{ColorStart, RhiRenderGraph};
 use crate::pipeline::{AcaciaRenderer, CameraRenderers, OncePerFrameCover};
 use crate::target_settings::RenderTargetSettings;
 use crate::view_history::{ViewKey, ViewShape, ViewTarget, begin_view_history, keep_view_history};
@@ -31,12 +31,11 @@ pub use output::RenderOutputDescriptor;
 pub use pipeline_frame::{
     AcaciaRenderPipeline, AcaciaRenderPipelineFrame, RenderPipelineCallback, RenderPipelineDiagnostics,
     RenderPipelineHost, RenderPipelineOverrideDiagnostic, RenderPipelineOverrideError, RenderPipelineOverridePolicy,
-    clear_render_pipeline_host, frame_execute_pass_buffer, frame_render_camera_by_address, install_render_pipeline,
-    install_render_pipeline_host,
+    clear_render_pipeline_host, frame_render_camera_by_address, install_render_pipeline, install_render_pipeline_host,
 };
 pub use warmup::warm_output_pipeline;
 
-/// Error executing a [`RenderGraph`] through [`RenderFrame::execute_graph`].
+/// Error executing a [`RhiRenderGraph`] through [`RenderFrame::execute_graph`].
 #[derive(Debug, Clone, thiserror::Error)]
 pub enum RenderGraphExecuteError {
     #[error("rendering requires TextureStore, BufferStore, BufferPool and TexturePool")]
@@ -167,7 +166,7 @@ enum OncePerFrame {
 /// [`drive_render_pipeline`]. Script code interacts with the narrowed
 /// [`AcaciaRenderPipelineFrame`] instead.
 pub struct RenderFrame<'a> {
-    graph: &'a mut RenderGraph,
+    graph: &'a mut RhiRenderGraph,
     pub(crate) frame_target: &'a FrameTarget,
     pub(crate) target_settings: &'a RenderTargetSettings,
     drawn_targets: Vec<Option<u64>>,
@@ -180,7 +179,7 @@ impl<'a> RenderFrame<'a> {
     /// pipeline, which come before any of the frame's outputs.
     pub(crate) fn begin(
         world: &mut World,
-        graph: &'a mut RenderGraph,
+        graph: &'a mut RhiRenderGraph,
         frame_target: &'a FrameTarget,
         target_settings: &'a RenderTargetSettings,
     ) -> Self {
@@ -255,7 +254,7 @@ impl RenderFrame<'_> {
     pub fn execute_graph(
         &mut self,
         world: &mut World,
-        build: impl FnOnce(&mut RenderGraph, &World),
+        build: impl FnOnce(&mut RhiRenderGraph, &World),
     ) -> Result<(), RenderGraphExecuteError> {
         let frame_scoped = self.graph.frame_scoped;
         self.graph.frame_scoped = true;
@@ -268,36 +267,45 @@ impl RenderFrame<'_> {
         result
     }
 
-    /// Execute declared script passes natively on this frame's graph with the
-    /// frame target imported as the output resource.
-    pub(crate) fn execute_script_passes(
+    /// Construct an owned frame-scoped [`crate::RenderGraph`] with the frame
+    /// target imported as the output resource, plus its context snapshot.
+    pub(crate) fn begin_script_graph(
         &mut self,
-        world: &mut World,
-        buffer: &crate::script_feature::ScriptPassBuffer,
-    ) -> Result<(), crate::script_feature::ScriptPassError> {
-        if buffer.commands.is_empty() {
-            return Ok(());
-        }
-        let saved_frame_scoped = self.graph.frame_scoped;
-        self.graph.frame_scoped = true;
-        self.graph.clear();
+        world: &World,
+    ) -> (crate::RenderGraph, crate::render_graph::RenderGraphContextDesc) {
+        let mut rhi = RhiRenderGraph::new(self.frame_target.width.max(1), self.frame_target.height.max(1));
+        rhi.frame_scoped = true;
         let viewport = crate::camera::CameraViewportPixels {
             x: 0,
             y: 0,
             width: self.frame_target.width.max(1),
             height: self.frame_target.height.max(1),
         };
-        configure_graph_extents(self.graph, viewport, self.target_settings);
-        self.graph.set_sample_count(self.target_settings.sample_count());
-        self.graph.set_color_load();
-        self.graph.set_depth_clear(false);
-        self.graph
-            .import_texture(self.frame_target.output_resource(), self.frame_target.texture);
-        self.graph.set_output(self.frame_target.output_resource());
+        configure_graph_extents(&mut rhi, viewport, self.target_settings);
+        rhi.set_sample_count(self.target_settings.sample_count());
+        rhi.set_color_load();
+        rhi.set_depth_clear(false);
+        rhi.import_texture(self.frame_target.output_resource(), self.frame_target.texture);
+        rhi.set_output(self.frame_target.output_resource());
+        let ctx_desc = crate::RenderGraphContext::for_frame(&rhi, world).to_desc();
+        let script_graph = crate::RenderGraph::from_rhi(rhi, Some(world));
+        (script_graph, ctx_desc)
+    }
 
-        if let Err(error) = crate::script_feature::record_script_passes(self.graph, world, buffer) {
+    /// Execute a previously built frame-scoped [`crate::RenderGraph`] natively
+    /// on this frame.
+    pub(crate) fn finish_script_graph(
+        &mut self,
+        world: &mut World,
+        script_graph: crate::RenderGraph,
+    ) -> Result<(), crate::RenderGraphError> {
+        let saved_frame_scoped = self.graph.frame_scoped;
+        *self.graph = script_graph.into_rhi();
+        self.graph.frame_scoped = true;
+
+        if self.graph.pass_count() == 0 {
             self.graph.frame_scoped = saved_frame_scoped;
-            return Err(error);
+            return Ok(());
         }
         let writes_frame = self
             .graph
@@ -318,11 +326,26 @@ impl RenderFrame<'_> {
             }
             Err(error) => {
                 self.frame_target.record_render_failure(Box::new(error.clone()));
-                Err(crate::script_feature::ScriptPassError::RenderGraph {
+                Err(crate::RenderGraphError::GpuFailure {
                     detail: error.to_string(),
                 })
             }
         }
+    }
+
+    /// Build and execute script [`crate::RenderGraph`] passes natively on this
+    /// frame's graph with the frame target imported as the output resource.
+    pub(crate) fn execute_script_graph<F>(&mut self, world: &mut World, build: F) -> Result<(), crate::RenderGraphError>
+    where
+        F: FnOnce(&mut crate::RenderGraph, &crate::RenderGraphContext<'_>) -> Result<(), crate::RenderGraphError>,
+    {
+        let (mut script_graph, ctx_desc) = self.begin_script_graph(world);
+        let build_result = {
+            let ctx = crate::RenderGraphContext::standalone(ctx_desc, Some(world));
+            build(&mut script_graph, &ctx)
+        };
+        build_result?;
+        self.finish_script_graph(world, script_graph)
     }
 
     /// Render and copy this output, returning whether both submissions succeeded.
@@ -560,7 +583,7 @@ pub fn output_render_extent(world: &mut World, output: &RenderOutputDescriptor) 
 }
 
 pub(crate) fn configure_graph_extents(
-    graph: &mut RenderGraph,
+    graph: &mut RhiRenderGraph,
     viewport: crate::camera::CameraViewportPixels,
     target_settings: &RenderTargetSettings,
 ) {
@@ -587,7 +610,7 @@ fn drive_render_pipeline_owned<P>(
     };
     for (name, missing) in [
         ("GpuDevice", world.get_resource::<GpuDevice>().is_none()),
-        ("RenderGraph", world.get_resource::<RenderGraph>().is_none()),
+        ("RenderGraph", world.get_resource::<RhiRenderGraph>().is_none()),
         ("AcaciaRenderer", world.get_resource::<AcaciaRenderer>().is_none()),
     ] {
         if missing {
@@ -647,7 +670,7 @@ fn render_admitted_frame_owned<P>(
             return;
         }
     };
-    let mut graph = world.remove_resource::<RenderGraph>().unwrap();
+    let mut graph = world.remove_resource::<RhiRenderGraph>().unwrap();
     {
         let frame = RenderFrame::begin(world, &mut graph, frame_target, target_settings);
         render(world, frame, plan);

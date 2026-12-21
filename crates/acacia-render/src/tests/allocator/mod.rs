@@ -1,5 +1,5 @@
 use super::*;
-use crate::graph::RenderGraph;
+use crate::graph::RhiRenderGraph;
 use crate::target_settings::RenderTargetSettings;
 use acacia_gpu::GpuTextureId;
 
@@ -13,7 +13,7 @@ fn viewport_relative_allocation() {
     let mut pool = TexturePool::new();
     let mut buffer_pool = BufferPool::new();
 
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     graph.add_pass("test", |b| {
         b.write_color("color", acacia_rhi::TextureFormat::Rgba8Unorm);
     });
@@ -71,7 +71,7 @@ fn render_scale_scales_viewport_relative_allocation_but_not_imported_output() {
         .with_label("swapchain"),
     );
 
-    let mut graph = RenderGraph::new(native_width, native_height);
+    let mut graph = RhiRenderGraph::new(native_width, native_height);
     graph.set_native_output_rect(0, 0, native_width, native_height);
     let (render_width, render_height) = settings.scaled_extent(native_width, native_height);
     graph.set_viewport(render_width, render_height);
@@ -125,7 +125,7 @@ fn half_scale_allocation() {
     let mut pool = TexturePool::new();
     let mut buffer_pool = BufferPool::new();
 
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     graph.add_pass("bloom", |b| {
         b.write_color_scaled("bloom_out", acacia_rhi::TextureFormat::Rgba16Float, 0.5);
     });
@@ -163,7 +163,7 @@ fn fixed_size_allocation() {
     let mut pool = TexturePool::new();
     let mut buffer_pool = BufferPool::new();
 
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     graph.add_pass("shadow", |b| {
         b.write_color_fixed("shadow_map", acacia_rhi::TextureFormat::Depth32Float, 2048, 2048);
     });
@@ -201,7 +201,7 @@ fn camera_resources_allocate_msaa_attachments_and_single_sampled_resolves() {
     let mut pool = TexturePool::new();
     let mut buffer_pool = BufferPool::new();
 
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     graph.set_sample_count(4);
     graph.add_pass("geometry", |b| {
         b.write_color("hdr", acacia_rhi::TextureFormat::Rgba16Float);
@@ -247,7 +247,7 @@ fn an_integer_msaa_attachment_has_no_render_pass_resolve() {
     let mut pool = TexturePool::new();
     let mut buffer_pool = BufferPool::new();
 
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     graph.set_sample_count(4);
     graph.add_pass("gbuffer", |b| {
         b.write_color("model", acacia_rhi::TextureFormat::Rgba8Uint);
@@ -289,7 +289,7 @@ fn post_resources_stay_single_sampled_when_graph_uses_msaa() {
     let mut pool = TexturePool::new();
     let mut buffer_pool = BufferPool::new();
 
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     graph.set_sample_count(4);
     graph.add_pass("post", |b| {
         b.write_color("bloomed_hdr", acacia_rhi::TextureFormat::Rgba16Float);
@@ -329,7 +329,7 @@ fn buffer_allocation() {
     let mut pool = TexturePool::new();
     let mut buffer_pool = BufferPool::new();
 
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     graph.add_compute_pass("cluster", |b| {
         b.write_buffer("clusters", acacia_rhi::BufferUsages::STORAGE, 4096);
     });
@@ -374,7 +374,7 @@ fn buffer_allocation_reuses_buffer_pool() {
     let mut pool = TexturePool::new();
     let mut buffer_pool = BufferPool::new();
 
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     graph.add_compute_pass("cluster", |b| {
         b.write_buffer("clusters", acacia_rhi::BufferUsages::STORAGE, 4096);
     });
@@ -448,7 +448,7 @@ fn imported_passthrough() {
         .with_label("imported"),
     );
 
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     graph.import_texture("swap", imported_handle);
     graph.add_pass("out", |b| {
         b.write_to("swap");
@@ -485,7 +485,7 @@ fn release_returns_to_pool() {
     let mut pool = TexturePool::new();
     let mut buffer_pool = BufferPool::new();
 
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     graph.add_pass("test", |b| {
         b.write_color("color", acacia_rhi::TextureFormat::Rgba8Unorm);
     });
@@ -524,7 +524,7 @@ fn usage_flag_accumulation() {
     let mut pool = TexturePool::new();
     let mut buffer_pool = BufferPool::new();
 
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     graph.add_pass("writer", |b| {
         b.write_color("tex", acacia_rhi::TextureFormat::Rgba8Unorm);
     });
@@ -562,7 +562,7 @@ fn usage_flag_accumulation() {
 
 #[test]
 fn compute_writer_requires_storage_binding_usage() {
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     graph.add_compute_pass("depth_copy", |b| {
         b.write_color("depth_linear", acacia_rhi::TextureFormat::R32Float);
     });
@@ -585,7 +585,7 @@ fn compute_writer_requires_storage_binding_usage() {
 
 #[test]
 fn mixed_render_and_compute_writers_union_usage_flags() {
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     graph.add_pass("render_write", |b| {
         b.write_color("target", acacia_rhi::TextureFormat::Rgba16Float);
     });

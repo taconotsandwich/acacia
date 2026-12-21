@@ -31,4 +31,13 @@ public enum TextureFormat : byte
 
     /// <summary>16-bit float RG.</summary>
     Rg16Float = 8,
+
+    /// <summary>32-bit float depth.</summary>
+    Depth32Float = 9,
+
+    /// <summary>24-bit or 32-bit depth.</summary>
+    Depth24Plus = 10,
+
+    /// <summary>24-bit or 32-bit depth with 8-bit stencil.</summary>
+    Depth24PlusStencil8 = 11,
 }

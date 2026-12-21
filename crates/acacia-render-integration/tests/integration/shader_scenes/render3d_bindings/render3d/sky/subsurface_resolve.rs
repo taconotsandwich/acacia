@@ -11,7 +11,7 @@ use acacia_gpu::api::{
 use acacia_gpu::{
     BindGroupStore, BufferPool, BufferStore, GpuDevice, PipelineCache, SamplerCache, TexturePool, TextureStore,
 };
-use acacia_render::{RenderCorePlugin, RenderGraph};
+use acacia_render::{RenderCorePlugin, engine::RhiRenderGraph};
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, Color, ColorTargetState, ColorWrites,
     DepthStencilState, Extent3d, MultisampleState, PrimitiveState, ShaderStages, TextureDescriptor, TextureDimension,
@@ -219,7 +219,7 @@ pub fn qualify(gpu: &GpuDevice) {
         )
         .with_label("subsurface_resolve_test"),
     );
-    let mut graph = RenderGraph::new(SIZE, SIZE);
+    let mut graph = RhiRenderGraph::new(SIZE, SIZE);
     graph.set_sample_count(4);
     let draw = Arc::clone(&pipelines[0]);
     graph.add_pass("subsurface_resolve_draw", |builder| {

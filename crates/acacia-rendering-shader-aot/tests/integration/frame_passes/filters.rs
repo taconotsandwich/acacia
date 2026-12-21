@@ -15,7 +15,7 @@ use acacia_render::filters::{
     SeparableBlurSpec, ShadowSpec, add_color_matrix_pass, add_separable_blur_pass, add_shadow_pass,
 };
 use acacia_render::shader_registry::VARIANT_SETS;
-use acacia_render::{RenderCorePlugin, RenderGraph};
+use acacia_render::{RenderCorePlugin, engine::RhiRenderGraph};
 use acacia_rhi::{BufferDataLayout, Origin3d, TextureAspect};
 use acacia_rhi::{Extent3d, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages};
 use acacia_shader::{ShaderVariantCache, ShaderVariantSet};
@@ -87,7 +87,7 @@ fn run_graph(
     app: &App,
     gpu: &GpuDevice,
     textures: &mut TextureStore,
-    mut graph: RenderGraph,
+    mut graph: RhiRenderGraph,
     output: GpuTextureId,
 ) -> Vec<u8> {
     let mut buffers = BufferStore::new();
@@ -146,7 +146,7 @@ fn separable_blur_respects_subsurface_region_and_optional_mask() {
     let dst = create_rgba8_texture(&gpu, &mut textures, "blur_dst", &[0u8; (SIZE * SIZE * 4) as usize]);
 
     let uniforms = FilterUniforms::new("blur_test_uniforms");
-    let mut graph = RenderGraph::new(SIZE, SIZE);
+    let mut graph = RhiRenderGraph::new(SIZE, SIZE);
     graph.import_texture("src", src);
     graph.import_texture("mask", mask);
     graph.import_texture("dst", dst);
@@ -229,7 +229,7 @@ fn color_matrix_and_shadow_apply_region_rect_and_luminance_mask() {
     let dst = create_rgba8_texture(&gpu, &mut textures, "cm_dst", &[0u8; (SIZE * SIZE * 4) as usize]);
 
     let uniforms = FilterUniforms::new("cm_shadow_test_uniforms");
-    let mut graph = RenderGraph::new(SIZE, SIZE);
+    let mut graph = RhiRenderGraph::new(SIZE, SIZE);
     graph.import_texture("src", src);
     graph.import_texture("mask", mask);
     graph.import_texture("dst", dst);
@@ -329,7 +329,7 @@ fn hdr_color_matrix_preserves_values_above_one_without_clamping() {
     let dst = create_rgba8_texture(&gpu, &mut textures, "hdr_out", &[0u8; (SIZE * SIZE * 4) as usize]);
 
     let uniforms = FilterUniforms::new("hdr_cm_test");
-    let mut graph = RenderGraph::new(SIZE, SIZE);
+    let mut graph = RhiRenderGraph::new(SIZE, SIZE);
     graph.import_texture("src", src);
     graph.import_texture("dst", dst);
 

@@ -2,8 +2,8 @@ use super::*;
 use crate::error::RenderGraphError;
 use acacia_gpu::GpuTextureId;
 
-fn test_graph() -> RenderGraph {
-    let mut graph = RenderGraph::new(1920, 1080);
+fn test_graph() -> RhiRenderGraph {
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     graph.add_pass("gbuffer", |b| {
         b.write_color("albedo", acacia_rhi::TextureFormat::Rgba8Unorm);
     });
@@ -32,7 +32,7 @@ fn to_dot_contains_pass_names() {
 
 #[test]
 fn compile_rejects_orphan_before_compiled_dot_export() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     graph.add_pass("live", |b| {
         b.write_color("color", acacia_rhi::TextureFormat::Rgba8Unorm);
     });
@@ -62,7 +62,7 @@ fn pass_names_returns_all() {
 
 #[test]
 fn compile_rejects_orphan_before_compiled_pass_names() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     graph.add_pass("alive", |b| {
         b.write_color("color", acacia_rhi::TextureFormat::Rgba8Unorm);
     });

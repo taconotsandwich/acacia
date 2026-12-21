@@ -40,8 +40,8 @@ use acacia_ecs::{Active, With, World};
 use acacia_gpu::{GpuDevice, StreamedBuffers};
 use acacia_render::FRAME_TARGET_GRAPH_OUTPUT;
 use acacia_render::RenderPassEvent;
+use acacia_render::engine::RhiRenderGraph;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPath, RenderingPaths};
-use acacia_render::graph::RenderGraph;
 use acacia_render::target_settings::RenderTargetSettings;
 use acacia_rhi::TextureFormat;
 use glam::{Mat4, Vec2};
@@ -112,6 +112,54 @@ impl AcaciaRenderFeature for AcaciaTerrainGBufferFeature {
         "Writes terrain albedo, normal, metallic/roughness, and emissive into the deferred \
          GBuffer."
     }
+
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            let depth_format = world
+                .get_resource::<RenderTargetSettings>()
+                .map(|settings| *settings)
+                .map(|s| s.depth_format)
+                .unwrap_or(TextureFormat::Depth32Float);
+            // The color formats the GBuffer pipeline is built for.
+            let targets = GBufferTargets::default();
+
+            graph.add_pass(TERRAIN_GBUFFER_PASS, |b| {
+                b.write_color(resources::ALBEDO, targets.albedo_format);
+                b.write_color(resources::NORMAL, targets.normal_format);
+                b.write_color(resources::METALLIC_ROUGHNESS, targets.metallic_roughness_format);
+                b.write_color(resources::EMISSIVE, targets.emissive_format);
+                b.write_color(resources::MODEL, targets.model_format);
+                // Over what `acacia-material::AcaciaGBufferFeature` drew when it ran
+                // first, each target loading it, so the passes that read the
+                // G-buffer and its depth see both.
+                b.write_depth(resources::DEPTH, depth_format);
+                b.set_packed_color(
+                    resources::ALBEDO,
+                    resources::DEPTH,
+                    acacia_render::resource::PackedColorKind::Albedo,
+                );
+                b.set_packed_color(
+                    resources::NORMAL,
+                    resources::DEPTH,
+                    acacia_render::resource::PackedColorKind::Normal,
+                );
+                b.set_packed_color(
+                    resources::METALLIC_ROUGHNESS,
+                    resources::DEPTH,
+                    acacia_render::resource::PackedColorKind::MetallicRoughness,
+                );
+                b.set_execute_with_world(|ctx, world, res| {
+                    let Some(resources) = world.get_resource::<TerrainRenderResources>() else {
+                        return;
+                    };
+                    draw_terrain_passes(ctx, world, &resources, res.gpu, TerrainPassKind::GBuffer, None, None);
+                });
+            });
+        });
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for AcaciaTerrainGBufferFeature {
     fn produces(&self) -> Vec<PipelineSlot> {
         vec![
             PipelineSlot::Color(resources::ALBEDO.into()),
@@ -121,49 +169,6 @@ impl AcaciaRenderFeature for AcaciaTerrainGBufferFeature {
             PipelineSlot::Color(resources::MODEL.into()),
             PipelineSlot::Depth(resources::DEPTH.into()),
         ]
-    }
-
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
-        let depth_format = world
-            .get_resource::<RenderTargetSettings>()
-            .map(|settings| *settings)
-            .map(|s| s.depth_format)
-            .unwrap_or(TextureFormat::Depth32Float);
-        // The color formats the GBuffer pipeline is built for.
-        let targets = GBufferTargets::default();
-
-        graph.add_pass(TERRAIN_GBUFFER_PASS, |b| {
-            b.write_color(resources::ALBEDO, targets.albedo_format);
-            b.write_color(resources::NORMAL, targets.normal_format);
-            b.write_color(resources::METALLIC_ROUGHNESS, targets.metallic_roughness_format);
-            b.write_color(resources::EMISSIVE, targets.emissive_format);
-            b.write_color(resources::MODEL, targets.model_format);
-            // Over what `acacia-material::AcaciaGBufferFeature` drew when it ran
-            // first, each target loading it, so the passes that read the
-            // G-buffer and its depth see both.
-            b.write_depth(resources::DEPTH, depth_format);
-            b.set_packed_color(
-                resources::ALBEDO,
-                resources::DEPTH,
-                acacia_render::resource::PackedColorKind::Albedo,
-            );
-            b.set_packed_color(
-                resources::NORMAL,
-                resources::DEPTH,
-                acacia_render::resource::PackedColorKind::Normal,
-            );
-            b.set_packed_color(
-                resources::METALLIC_ROUGHNESS,
-                resources::DEPTH,
-                acacia_render::resource::PackedColorKind::MetallicRoughness,
-            );
-            b.set_execute_with_world(|ctx, world, res| {
-                let Some(resources) = world.get_resource::<TerrainRenderResources>() else {
-                    return;
-                };
-                draw_terrain_passes(ctx, world, &resources, res.gpu, TerrainPassKind::GBuffer, None, None);
-            });
-        });
     }
 }
 

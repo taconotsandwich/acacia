@@ -29,7 +29,7 @@ fn depth_copy_id_and_name() {
 
 #[test]
 fn depth_copy_builds_compute_pass() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     let world = World::new();
 
     // Provide the depth input that depth_copy reads
@@ -37,14 +37,14 @@ fn depth_copy_builds_compute_pass() {
         b.write_depth("depth", TextureFormat::Depth32Float);
     });
 
-    AcaciaDepthCopyFeature.build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaDepthCopyFeature, &mut graph, &world);
 
     assert_eq!(graph.pass_count(), 2);
 }
 
 #[test]
 fn depth_copy_appears_in_compiled_graph() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     let world = World::new();
 
     // gbuffer writes depth
@@ -53,7 +53,7 @@ fn depth_copy_appears_in_compiled_graph() {
     });
 
     // depth_copy reads depth, writes depth_linear
-    AcaciaDepthCopyFeature.build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaDepthCopyFeature, &mut graph, &world);
 
     // A consumer that reads depth_linear to keep it alive
     graph.add_pass("consumer", |b| {

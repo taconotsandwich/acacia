@@ -9,7 +9,7 @@ use acacia_ecs::WorldTransform3D;
 use acacia_gpu::{GpuDevice, TexturePool};
 use acacia_light3d::{AtmosphereLight, DirectionalLight3D};
 use acacia_render::camera::CurrentRenderCameraOutput;
-use acacia_render::{CurrentRenderCamera, RenderGraph};
+use acacia_render::{CurrentRenderCamera, engine::RhiRenderGraph};
 use acacia_render3d::EnvironmentPasses;
 use glam::{Quat, Vec3};
 
@@ -95,7 +95,7 @@ pub(super) fn set_output(app: &mut App, camera: Option<Entity>, pre_exposure: f3
 fn render_view(app: &mut App, gpu: &GpuDevice) -> Option<Vec<Vec3>> {
     render(app, gpu);
     prepare_sky_view(&mut app.world);
-    let mut graph = RenderGraph::frame_scoped(64, 64);
+    let mut graph = RhiRenderGraph::frame_scoped(64, 64);
     graph.set_sample_count(1);
     graph.set_color_load();
     graph.set_depth_clear(true);

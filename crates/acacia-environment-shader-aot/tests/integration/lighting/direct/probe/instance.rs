@@ -75,38 +75,42 @@ impl AcaciaRenderFeature for InstanceProbeFeature {
         false
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
-        let readback = world.resource::<InstanceProbe>().0.clone();
-        graph.add_compute_pass("lighting_generic_instance_probe", |builder| {
-            builder.read_scene_color();
-            builder.keep();
-            builder.set_compute_execute_with_world(move |context, world, resources| {
-                let table = world.resource::<InstanceTable>();
-                let source = resources.buffers.get(table.buffer().unwrap()).unwrap();
-                let bytes = table.len().max(1) as u64 * INSTANCE_DATA_SIZE;
-                let group = resources
-                    .gpu
-                    .create_bind_group(&BindGroupDescriptor {
-                        label: Some("lighting_generic_instance_probe"),
-                        layout: &readback.layout,
-                        entries: &[
-                            BindGroupEntry {
-                                binding: 0,
-                                resource: BindingResource::Buffer(BufferBinding {
-                                    buffer: source,
-                                    offset: 0,
-                                    size: (bytes > 0).then_some(bytes),
-                                }),
-                            },
-                            whole(1, &readback.buffer),
-                        ],
-                    })
-                    .unwrap();
-                let pass = context.pass();
-                pass.set_pipeline(&readback.pipeline);
-                pass.set_bind_group(0, &group, &[]);
-                pass.dispatch_workgroups((MAX_INSTANCES as u32 * 44).div_ceil(64), 1, 1);
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            let readback = world.resource::<InstanceProbe>().0.clone();
+            graph.add_compute_pass("lighting_generic_instance_probe", |builder| {
+                builder.read_scene_color();
+                builder.keep();
+                builder.set_compute_execute_with_world(move |context, world, resources| {
+                    let table = world.resource::<InstanceTable>();
+                    let source = resources.buffers.get(table.buffer().unwrap()).unwrap();
+                    let bytes = table.len().max(1) as u64 * INSTANCE_DATA_SIZE;
+                    let group = resources
+                        .gpu
+                        .create_bind_group(&BindGroupDescriptor {
+                            label: Some("lighting_generic_instance_probe"),
+                            layout: &readback.layout,
+                            entries: &[
+                                BindGroupEntry {
+                                    binding: 0,
+                                    resource: BindingResource::Buffer(BufferBinding {
+                                        buffer: source,
+                                        offset: 0,
+                                        size: (bytes > 0).then_some(bytes),
+                                    }),
+                                },
+                                whole(1, &readback.buffer),
+                            ],
+                        })
+                        .unwrap();
+                    let pass = context.pass();
+                    pass.set_pipeline(&readback.pipeline);
+                    pass.set_bind_group(0, &group, &[]);
+                    pass.dispatch_workgroups((MAX_INSTANCES as u32 * 44).div_ceil(64), 1, 1);
+                });
             });
         });
     }
 }
+
+impl acacia_render::engine::NativeRenderFeature for InstanceProbeFeature {}

@@ -4,7 +4,7 @@
 use acacia_ecs::World;
 use acacia_gpu::test_helpers::{gpu_test_graphics_config, validate_gpu_test_adapter};
 use acacia_gpu::{GpuDevice, GpuTextureId, GraphicsConfig};
-use acacia_render::graph::RenderGraph;
+use acacia_render::engine::RhiRenderGraph;
 use acacia_rhi::TextureFormat;
 
 #[cfg(feature = "acacia-rendering3d")]
@@ -112,7 +112,7 @@ impl Frames {
     }
 
     /// Submits `graph` without waiting for it.
-    fn execute(&mut self, gpu: &GpuDevice, graph: &mut RenderGraph, world: &World) {
+    fn execute(&mut self, gpu: &GpuDevice, graph: &mut RhiRenderGraph, world: &World) {
         graph
             .execute_with_world(
                 gpu,

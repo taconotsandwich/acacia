@@ -4,7 +4,7 @@ use acacia_app::App;
 use acacia_gpu::{GpuDevice, TexturePool};
 use acacia_light3d::AtmosphereLight;
 use acacia_material::CameraUniforms;
-use acacia_render::{EnvironmentEffects, RenderGraph};
+use acacia_render::{EnvironmentEffects, engine::RhiRenderGraph};
 use acacia_render3d::EnvironmentPasses;
 use acacia_rhi::Extent3d;
 use glam::camera::rh::proj::directx::{orthographic, perspective};
@@ -73,7 +73,7 @@ fn volume(app: &mut App, gpu: &GpuDevice, slices: u32) -> Option<[Vec<Vec3>; 2]>
     render(app, gpu);
     prepare_sky_view(&mut app.world);
     let passes = Arc::clone(&app.world.resource::<EnvironmentPasses>().0);
-    let mut graph = RenderGraph::frame_scoped(64, 48);
+    let mut graph = RhiRenderGraph::frame_scoped(64, 48);
     if !passes.build_aerial(&mut graph, &app.world, slices) {
         return None;
     }

@@ -149,21 +149,25 @@ params = [
 doc = "Draw at the quality level at this index, or with the render pipeline asset's own settings for -1, from the start of the next frame."
 
 [[functions]]
-name = "acacia_render_pipeline_submit_script_feature_passes"
+name = "acacia_render_feature_register"
+package = "acacia-rendering"
 returns = "StatusCode"
 params = [
     { name = "kind", type = "u32" },
     { name = "renderer_id_ptr", type = "*const u8" },
     { name = "feature_id_ptr", type = "*const u8" },
     { name = "feature_id_len", type = "i32" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "description_ptr", type = "*const u8" },
+    { name = "description_len", type = "i32" },
     { name = "event_ptr", type = "*const u8" },
     { name = "event_len", type = "i32" },
     { name = "order", type = "i32" },
-    { name = "camera_entity", type = "u64" },
-    { name = "passes_ptr", type = "*const u8" },
-    { name = "passes_len", type = "i32" },
+    { name = "flags", type = "u32" },
+    { name = "rendering_paths_bits", type = "u8" },
 ]
-doc = "Validate and submit a versioned per-camera declared pass buffer for a script render feature on the addressed renderer."
+doc = "Register a host-driven script render feature with its full AcaciaRenderFeature metadata on the addressed renderer."
 
 [[functions]]
 name = "acacia_render_pipeline_frame_render_cameras"
@@ -183,10 +187,593 @@ params = [
 doc = "Render one camera of the active AcaciaRenderPipelineFrame. Uses camera_index when non-negative, else matches by camera_entity and optional kind."
 
 [[functions]]
-name = "acacia_render_pipeline_frame_execute_passes"
+name = "acacia_render_pipeline_frame_begin_graph"
+returns = "StatusCode"
+params = []
+doc = "Begin a scoped frame-level RenderGraph on the active AcaciaRenderPipelineFrame."
+
+[[functions]]
+name = "acacia_render_pipeline_frame_execute_graph"
+returns = "StatusCode"
+params = []
+doc = "Execute the scoped frame-level RenderGraph natively on the active AcaciaRenderPipelineFrame."
+
+[[functions]]
+name = "acacia_render_pipeline_frame_abort_graph"
+returns = "void"
+params = []
+doc = "Abort and discard an uncommitted frame-level RenderGraph on the current thread."
+
+[[functions]]
+name = "acacia_render_graph_last_error_code"
+package = "acacia-rendering"
+returns = "i32"
+params = []
+doc = "Return the RenderGraphError code from the most recent failed render graph FFI call on this thread, or -1 if none."
+
+[[functions]]
+name = "acacia_render_graph_camera_color"
+package = "acacia-rendering"
 returns = "StatusCode"
 params = [
-    { name = "passes_ptr", type = "*const u8" },
-    { name = "passes_len", type = "i32" },
+    { name = "out_handle", type = "*mut u64", web_single_value = true },
 ]
-doc = "Validate and execute a versioned ARPB declared pass buffer natively on the active AcaciaRenderPipelineFrame."
+doc = "Get the active scene color RenderTextureHandle on the scoped RenderGraph (writes 0 when absent)."
+
+[[functions]]
+name = "acacia_render_graph_camera_depth"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "out_handle", type = "*mut u64", web_single_value = true },
+]
+doc = "Get the active camera depth RenderTextureHandle on the scoped RenderGraph (writes 0 when absent)."
+
+[[functions]]
+name = "acacia_render_graph_camera_ldr"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "out_handle", type = "*mut u64", web_single_value = true },
+]
+doc = "Get the active camera LDR RenderTextureHandle on the scoped RenderGraph (writes 0 when absent)."
+
+[[functions]]
+name = "acacia_render_graph_frame_output"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "out_handle", type = "*mut u64", web_single_value = true },
+]
+doc = "Get the frame output RenderTextureHandle on the scoped RenderGraph (writes 0 when absent)."
+
+[[functions]]
+name = "acacia_render_graph_texture"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "out_handle", type = "*mut u64", web_single_value = true },
+]
+doc = "Look up a named RenderTextureHandle on the scoped RenderGraph (writes 0 when absent)."
+
+[[functions]]
+name = "acacia_render_graph_create_texture"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "format", type = "u8" },
+    { name = "size_kind", type = "u8" },
+    { name = "scale", type = "f32" },
+    { name = "reference_handle", type = "u64" },
+    { name = "width", type = "u32" },
+    { name = "height", type = "u32" },
+    { name = "mip_levels", type = "u32" },
+    { name = "sample_count", type = "u32" },
+    { name = "has_clear_color", type = "u8" },
+    { name = "clear_r", type = "f32" },
+    { name = "clear_g", type = "f32" },
+    { name = "clear_b", type = "f32" },
+    { name = "clear_a", type = "f32" },
+    { name = "out_handle", type = "*mut u64", web_single_value = true },
+]
+doc = "Declare a transient texture on the scoped RenderGraph."
+
+[[functions]]
+name = "acacia_render_graph_create_buffer"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "size", type = "u64" },
+    { name = "usage_bits", type = "u32" },
+    { name = "out_handle", type = "*mut u64", web_single_value = true },
+]
+doc = "Declare a transient GPU buffer on the scoped RenderGraph."
+
+[[functions]]
+name = "acacia_render_graph_import_texture"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "texture_handle", type = "u64" },
+    { name = "out_handle", type = "*mut u64", web_single_value = true },
+]
+doc = "Import a persistent RenderTexture handle into the scoped RenderGraph."
+
+[[functions]]
+name = "acacia_render_graph_import_buffer"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "buffer_handle", type = "u64" },
+    { name = "out_handle", type = "*mut u64", web_single_value = true },
+]
+doc = "Import a persistent ComputeBuffer handle into the scoped RenderGraph."
+
+[[functions]]
+name = "acacia_render_graph_read_history"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "out_handle", type = "*mut u64", web_single_value = true },
+]
+doc = "Import a texture kept from the previous frame under name (writes 0 when unavailable)."
+
+[[functions]]
+name = "acacia_render_graph_keep_history"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "texture_handle", type = "u64" },
+]
+doc = "Keep a graph-owned texture after execution for next-frame history reads."
+
+[[functions]]
+name = "acacia_render_graph_publish_scene_color"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "texture_handle", type = "u64" },
+]
+doc = "Publish a texture handle as the latest scene color on the scoped RenderGraph."
+
+[[functions]]
+name = "acacia_render_graph_context_get_info"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "out_frame_index", type = "*mut u64", web_single_value = true },
+    { name = "out_render_width", type = "*mut u32", web_single_value = true },
+    { name = "out_render_height", type = "*mut u32", web_single_value = true },
+    { name = "out_sample_count", type = "*mut u32", web_single_value = true },
+    { name = "out_flags", type = "*mut u32", web_single_value = true },
+]
+doc = "Read scalar metadata and presence flags from the active RenderGraphContext."
+
+[[functions]]
+name = "acacia_render_graph_context_get_matrices"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "out_view_proj", type = "*mut f32", web_fixed_elements = 16 },
+    { name = "out_prev_view_proj", type = "*mut f32", web_fixed_elements = 16 },
+]
+doc = "Read the current and previous view-projection matrices from the active RenderGraphContext."
+
+[[functions]]
+name = "acacia_render_graph_context_get_camera"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "out_entity", type = "*mut u64", web_single_value = true },
+    { name = "out_kind", type = "*mut i32", web_single_value = true },
+    { name = "out_pixel_width", type = "*mut u32", web_single_value = true },
+    { name = "out_pixel_height", type = "*mut u32", web_single_value = true },
+    { name = "out_culling_mask", type = "*mut u32", web_single_value = true },
+    { name = "out_clear_mode", type = "*mut u8", web_single_value = true },
+    { name = "out_flags", type = "*mut u8", web_single_value = true },
+    { name = "out_viewport", type = "*mut f32", web_fixed_elements = 4 },
+    { name = "out_renderer_id", type = "*mut u8", web_fixed_elements = 16 },
+]
+doc = "Read the active camera snapshot from the active RenderGraphContext."
+
+[[functions]]
+name = "acacia_raster_pass_begin"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+]
+doc = "Begin a scoped RasterPassBuilder on the active RenderGraph."
+
+[[functions]]
+name = "acacia_raster_pass_end"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = []
+doc = "Commit the active RasterPassBuilder into the scoped RenderGraph."
+
+[[functions]]
+name = "acacia_raster_pass_abort"
+package = "acacia-rendering"
+returns = "void"
+params = []
+doc = "Abort and discard the active RasterPassBuilder without modifying the graph."
+
+[[functions]]
+name = "acacia_raster_pass_read_texture"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Declare a sampled texture read on the active RasterPassBuilder."
+
+[[functions]]
+name = "acacia_raster_pass_write_color"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Declare a color attachment write on the active RasterPassBuilder."
+
+[[functions]]
+name = "acacia_raster_pass_write_color_cleared"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "r", type = "f32" },
+    { name = "g", type = "f32" },
+    { name = "b", type = "f32" },
+    { name = "a", type = "f32" },
+]
+doc = "Declare a cleared color attachment write on the active RasterPassBuilder."
+
+[[functions]]
+name = "acacia_raster_pass_read_depth"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Declare a read-only depth attachment on the active RasterPassBuilder."
+
+[[functions]]
+name = "acacia_raster_pass_write_depth"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Declare a writable depth attachment on the active RasterPassBuilder."
+
+[[functions]]
+name = "acacia_raster_pass_write_depth_cleared"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "depth", type = "f32" },
+]
+doc = "Declare a cleared writable depth attachment on the active RasterPassBuilder."
+
+[[functions]]
+name = "acacia_raster_pass_read_buffer"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Declare a buffer read on the active RasterPassBuilder."
+
+[[functions]]
+name = "acacia_raster_pass_write_buffer"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Declare a buffer write on the active RasterPassBuilder."
+
+[[functions]]
+name = "acacia_raster_pass_set_global_float"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "value", type = "f32" },
+]
+doc = "Bind a per-pass float global on the active RasterPassBuilder."
+
+[[functions]]
+name = "acacia_raster_pass_set_global_vector"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "x", type = "f32" },
+    { name = "y", type = "f32" },
+    { name = "z", type = "f32" },
+    { name = "w", type = "f32" },
+]
+doc = "Bind a per-pass vec4 global on the active RasterPassBuilder."
+
+[[functions]]
+name = "acacia_raster_pass_set_global_matrix"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "matrix_ptr", type = "*const f32", web_fixed_elements = 16 },
+]
+doc = "Bind a per-pass mat4 global on the active RasterPassBuilder."
+
+[[functions]]
+name = "acacia_raster_pass_set_global_texture"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "texture_handle", type = "u64" },
+]
+doc = "Bind a per-pass texture global and declare its read on the active RasterPassBuilder."
+
+[[functions]]
+name = "acacia_raster_pass_set_keyword"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "enabled", type = "u8" },
+]
+doc = "Set a per-pass shader keyword on the active RasterPassBuilder."
+
+[[functions]]
+name = "acacia_raster_pass_allow_pass_culling"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "allow", type = "u8" },
+]
+doc = "Control dead-pass culling on the active RasterPassBuilder."
+
+[[functions]]
+name = "acacia_raster_pass_clear"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "has_color", type = "u8" },
+    { name = "r", type = "f32" },
+    { name = "g", type = "f32" },
+    { name = "b", type = "f32" },
+    { name = "a", type = "f32" },
+    { name = "has_depth", type = "u8" },
+    { name = "depth", type = "f32" },
+]
+doc = "Record a clear command on the active RasterPassBuilder."
+
+[[functions]]
+name = "acacia_raster_pass_blit"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "source", type = "u64" },
+    { name = "destination", type = "u64" },
+    { name = "tint_r", type = "f32" },
+    { name = "tint_g", type = "f32" },
+    { name = "tint_b", type = "f32" },
+    { name = "tint_a", type = "f32" },
+    { name = "material_id_ptr", type = "*const u8", web_fixed_elements = 16 },
+    { name = "pass_index", type = "u32" },
+]
+doc = "Record a fullscreen blit command (optionally material-shaded) on the active RasterPassBuilder."
+
+[[functions]]
+name = "acacia_raster_pass_blur"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "source", type = "u64" },
+    { name = "destination", type = "u64" },
+    { name = "sigma", type = "f32" },
+]
+doc = "Record a separable Gaussian blur command on the active RasterPassBuilder."
+
+[[functions]]
+name = "acacia_raster_pass_draw_renderer_list"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "pass_tag_ptr", type = "*const u8" },
+    { name = "pass_tag_len", type = "i32" },
+    { name = "sort_criteria", type = "u8" },
+    { name = "has_culling_mask", type = "u8" },
+    { name = "culling_mask", type = "u32" },
+    { name = "override_material_id_ptr", type = "*const u8", web_fixed_elements = 16 },
+    { name = "override_material_pass_index", type = "u32" },
+    { name = "state_present_mask", type = "u32" },
+    { name = "state_bool_mask", type = "u32" },
+    { name = "depth_bias", type = "i32" },
+    { name = "depth_bias_slope_scale", type = "f32" },
+    { name = "stencil_reference", type = "u32" },
+    { name = "view_matrix_ptr", type = "*const f32", web_fixed_elements = 16 },
+    { name = "projection_matrix_ptr", type = "*const f32", web_fixed_elements = 16 },
+]
+doc = "Record a scene renderer list draw command on the active RasterPassBuilder."
+
+[[functions]]
+name = "acacia_raster_pass_draw_mesh"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "mesh_id_ptr", type = "*const u8", web_fixed_elements = 16 },
+    { name = "material_id_ptr", type = "*const u8", web_fixed_elements = 16 },
+    { name = "transform_ptr", type = "*const f32", web_fixed_elements = 16 },
+    { name = "submesh_index", type = "u32" },
+    { name = "pass_index", type = "u32" },
+    { name = "instance_count", type = "u32" },
+    { name = "topology", type = "u8" },
+]
+doc = "Record a single-mesh draw command on the active RasterPassBuilder."
+
+[[functions]]
+name = "acacia_compute_pass_begin"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+]
+doc = "Begin a scoped ComputePassBuilder on the active RenderGraph."
+
+[[functions]]
+name = "acacia_compute_pass_end"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = []
+doc = "Commit the active ComputePassBuilder into the scoped RenderGraph."
+
+[[functions]]
+name = "acacia_compute_pass_abort"
+package = "acacia-rendering"
+returns = "void"
+params = []
+doc = "Abort and discard the active ComputePassBuilder without modifying the graph."
+
+[[functions]]
+name = "acacia_compute_pass_read_texture"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Declare a sampled texture read on the active ComputePassBuilder."
+
+[[functions]]
+name = "acacia_compute_pass_write_texture"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Declare a storage texture write on the active ComputePassBuilder."
+
+[[functions]]
+name = "acacia_compute_pass_read_buffer"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Declare a buffer read on the active ComputePassBuilder."
+
+[[functions]]
+name = "acacia_compute_pass_write_buffer"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Declare a buffer write on the active ComputePassBuilder."
+
+[[functions]]
+name = "acacia_compute_pass_set_global_float"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "value", type = "f32" },
+]
+doc = "Bind a per-pass float global on the active ComputePassBuilder."
+
+[[functions]]
+name = "acacia_compute_pass_set_global_vector"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "x", type = "f32" },
+    { name = "y", type = "f32" },
+    { name = "z", type = "f32" },
+    { name = "w", type = "f32" },
+]
+doc = "Bind a per-pass vec4 global on the active ComputePassBuilder."
+
+[[functions]]
+name = "acacia_compute_pass_set_global_matrix"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "matrix_ptr", type = "*const f32", web_fixed_elements = 16 },
+]
+doc = "Bind a per-pass mat4 global on the active ComputePassBuilder."
+
+[[functions]]
+name = "acacia_compute_pass_set_global_texture"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "texture_handle", type = "u64" },
+]
+doc = "Bind a per-pass texture global and declare its read on the active ComputePassBuilder."
+
+[[functions]]
+name = "acacia_compute_pass_set_keyword"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "enabled", type = "u8" },
+]
+doc = "Set a per-pass shader keyword on the active ComputePassBuilder."
+
+[[functions]]
+name = "acacia_compute_pass_allow_pass_culling"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "allow", type = "u8" },
+]
+doc = "Control dead-pass culling on the active ComputePassBuilder."
+
+[[functions]]
+name = "acacia_compute_pass_dispatch"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "shader_handle", type = "u64" },
+    { name = "kernel_ptr", type = "*const u8" },
+    { name = "kernel_len", type = "i32" },
+    { name = "groups_x", type = "u32" },
+    { name = "groups_y", type = "u32" },
+    { name = "groups_z", type = "u32" },
+]
+doc = "Record a compute shader dispatch on the active ComputePassBuilder."

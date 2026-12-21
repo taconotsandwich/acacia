@@ -17,7 +17,8 @@ use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_gpu::{GpuDevice, GpuTextureId, TextureStore};
 use acacia_loader::Handle;
 use acacia_render::{
-    AcaciaRenderer, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind, RenderGraph, feature::AcaciaRenderFeature,
+    AcaciaRenderer, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind, engine::RhiRenderGraph,
+    feature::AcaciaRenderFeature,
 };
 use acacia_render2d::{AcaciaSpritesFeature, Camera2D, TextureAtlas};
 use acacia_rhi::{BufferDataLayout, Extent3d, Origin3d, TextureAspect, TextureFormat};
@@ -238,9 +239,9 @@ impl Scene {
             TextureFormat::Rgba8UnormSrgb,
         ));
         self.app.run_frame(FrameExecution::RenderOnly);
-        let mut graph = RenderGraph::new(SIZE, SIZE);
+        let mut graph = RhiRenderGraph::new(SIZE, SIZE);
         graph.import_texture(FRAME_TARGET_GRAPH_OUTPUT, self.output);
-        AcaciaSpritesFeature::default().build(&mut graph, &self.app.world);
+        acacia_render::engine::run_feature_passes(&AcaciaSpritesFeature::default(), &mut graph, &self.app.world);
         graph.set_output(FRAME_TARGET_GRAPH_OUTPUT);
         let mut textures = self.app.world.remove_resource::<TextureStore>().unwrap();
         graph

@@ -116,6 +116,9 @@ impl Plugin for UnlitPlugin {
         // resources, default materials, etc. when a GpuDevice is available.
         // Falls back to a default DrawLists when no GPU is present.
         Self::init_gpu(&mut app.world);
+        app.add_resource(acacia_render::engine::RenderGraphMaterialExecutor::new(
+            std::sync::Arc::new(crate::render_graph_executor::MaterialRenderGraphExecutor::new()),
+        ));
         install_exposure_meter(&mut app.world);
 
         // Add features to the render pipeline

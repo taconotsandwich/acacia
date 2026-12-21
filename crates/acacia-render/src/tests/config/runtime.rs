@@ -13,7 +13,7 @@ use crate::config::{
     move_renderer_feature, remove_renderer_feature, renderer_feature_count, renderer_feature_info,
     renderer_setting_schema, set_renderer_feature_enabled, set_renderer_feature_setting,
 };
-use crate::{AcaciaRenderFeature, AcaciaRenderer, CameraRenderers, CameraSourceKind, RenderGraph, RenderPassEvent};
+use crate::{AcaciaRenderFeature, AcaciaRenderer, CameraRenderers, CameraSourceKind, RenderPassEvent};
 
 const BASE_ID: &str = "test::base";
 const EXTRA_ID: &str = "test::extra";
@@ -69,8 +69,10 @@ impl AcaciaRenderFeature for ConfigurableFeature {
         self.order
     }
 
-    fn build(&self, _graph: &mut RenderGraph, _world: &World) {}
+    fn add_passes(&self, _graph: &mut crate::RenderGraph, _ctx: &crate::RenderGraphContext<'_>) {}
+}
 
+impl crate::engine::NativeRenderFeature for ConfigurableFeature {
     fn settings_schema(&self) -> SettingSchema {
         Self::schema(self.id)
     }

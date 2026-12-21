@@ -11,15 +11,14 @@
 use acacia_ecs::World;
 use acacia_gpu::GpuTextureId;
 use acacia_post::{AcaciaVolumetricFeature, VolumetricConfig};
-use acacia_render::AcaciaRenderFeature;
 use acacia_render::debug::compiled_pass_names;
-use acacia_render::graph::RenderGraph;
+use acacia_render::engine::RhiRenderGraph;
 use acacia_rhi::{BufferUsages, TextureFormat};
 use glam::UVec3;
 
 /// A lit scene: the lights, then a pass that lights `hdr` and writes `depth`.
-fn lit_scene() -> RenderGraph {
-    let mut graph = RenderGraph::new(1920, 1080);
+fn lit_scene() -> RhiRenderGraph {
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     graph.add_compute_pass("light_cull", |b| {
         b.write_buffer("light_buffer", BufferUsages::STORAGE, 65_536);
     });
@@ -48,7 +47,7 @@ fn zero_grid_volumetric_feature_declares_no_pass() {
     ] {
         let mut graph = lit_scene();
         let before = graph.pass_count();
-        volumetrics(grid_size).build(&mut graph, &fog_world());
+        acacia_render::engine::run_feature_passes(&volumetrics(grid_size), &mut graph, &fog_world());
         assert_eq!(graph.pass_count(), before, "grid {grid_size}");
     }
 }
@@ -56,7 +55,7 @@ fn zero_grid_volumetric_feature_declares_no_pass() {
 #[test]
 fn zero_grid_frame_compiles_without_fog() {
     let mut graph = lit_scene();
-    volumetrics(UVec3::ZERO).build(&mut graph, &fog_world());
+    acacia_render::engine::run_feature_passes(&volumetrics(UVec3::ZERO), &mut graph, &fog_world());
     graph.add_pass("tonemap", |b| {
         b.read("hdr");
         b.write_color("final_out", TextureFormat::Rgba8Unorm);

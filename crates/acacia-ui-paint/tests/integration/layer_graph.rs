@@ -8,8 +8,7 @@
 //! fails to allocate, and passes that wait on each other fail to order.
 
 use acacia_ecs::World;
-use acacia_render::feature::AcaciaRenderFeature;
-use acacia_render::graph::RenderGraph;
+use acacia_render::engine::RhiRenderGraph;
 use acacia_render::{RenderTargetSettings, ScreenSize};
 use acacia_ui_api::{UIBlendMode, UIImageSampler};
 use acacia_ui_paint::batch::{BatchKind, UIBatch, UICanvasDrawEntry, UIDrawList, UIOverlayDrawList};
@@ -83,8 +82,8 @@ fn nested_layer_world() -> World {
 
 /// The graph as the overlay finds it: the frame target it draws over has
 /// already been produced by whatever ran before it.
-fn graph_with_target() -> RenderGraph {
-    let mut graph = RenderGraph::new(TARGET, TARGET);
+fn graph_with_target() -> RhiRenderGraph {
+    let mut graph = RhiRenderGraph::new(TARGET, TARGET);
     let format = RenderTargetSettings::default().ldr_format;
     graph.add_pass("scene", move |b| {
         b.write_color("ldr", format);
@@ -96,7 +95,7 @@ fn graph_with_target() -> RenderGraph {
 fn every_isolated_layer_of_a_canvas_gets_a_surface_and_a_pass() {
     let world = nested_layer_world();
     let mut graph = graph_with_target();
-    AcaciaUIOverlayFeature.build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaUIOverlayFeature, &mut graph, &world);
 
     assert!(graph.has_resource("ui_layer_ldr_1"), "the outer layer");
     assert!(graph.has_resource("ui_layer_ldr_2"), "the inner layer");
@@ -134,7 +133,7 @@ fn filtered_layer_world(chain: Vec<UIEffect>) -> World {
 fn a_blurred_layer_is_given_the_two_passes_its_blur_is_separated_into() {
     let world = filtered_layer_world(vec![UIEffect::Blur(3.0)]);
     let mut graph = graph_with_target();
-    AcaciaUIOverlayFeature.build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaUIOverlayFeature, &mut graph, &world);
 
     assert!(graph.has_resource("ui_layer_ldr_1"), "what the layer drew");
     assert!(graph.has_resource("ui_layer_ldr_1_filter_1"), "blurred across");
@@ -164,7 +163,7 @@ fn drop_shadow() -> UIEffect {
 fn a_drop_shadow_blurs_the_layer_and_then_lays_the_shadow_beneath_it() {
     let world = filtered_layer_world(vec![drop_shadow()]);
     let mut graph = graph_with_target();
-    AcaciaUIOverlayFeature.build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaUIOverlayFeature, &mut graph, &world);
 
     assert!(graph.has_resource("ui_layer_ldr_1_filter_2"), "the blur");
     assert!(
@@ -186,7 +185,7 @@ fn a_drop_shadow_blurs_the_layer_and_then_lays_the_shadow_beneath_it() {
 fn only_a_blend_that_reads_its_backdrop_copies_what_lies_behind_the_layer() {
     let world = filtered_layer_world(vec![UIEffect::Blend(UIBlendMode::Overlay)]);
     let mut graph = graph_with_target();
-    AcaciaUIOverlayFeature.build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaUIOverlayFeature, &mut graph, &world);
     assert!(graph.has_resource("ui_layer_ldr_1_backdrop"));
     assert_eq!(
         graph.pass_count(),
@@ -196,7 +195,7 @@ fn only_a_blend_that_reads_its_backdrop_copies_what_lies_behind_the_layer() {
 
     let world = filtered_layer_world(vec![UIEffect::Blend(UIBlendMode::Multiply)]);
     let mut graph = graph_with_target();
-    AcaciaUIOverlayFeature.build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaUIOverlayFeature, &mut graph, &world);
     assert!(!graph.has_resource("ui_layer_ldr_1_backdrop"));
     assert_eq!(graph.pass_count(), 3, "the scene, the layer, and the overlay");
 }
@@ -207,7 +206,7 @@ fn only_a_blend_that_reads_its_backdrop_copies_what_lies_behind_the_layer() {
 fn an_unfiltered_layer_has_no_filter_pass_and_a_color_filter_has_one() {
     let world = nested_layer_world();
     let mut graph = graph_with_target();
-    AcaciaUIOverlayFeature.build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaUIOverlayFeature, &mut graph, &world);
     assert!(!graph.has_resource("ui_layer_ldr_1_filter_1"));
     assert!(graph.has_resource("ui_layer_ldr_2_filter_1"));
     assert!(!graph.has_resource("ui_layer_ldr_2_filter_2"));
@@ -225,7 +224,7 @@ fn a_canvas_with_no_isolated_layers_builds_the_pass_it_always_did() {
     world.insert_resource(ScreenSize::new(TARGET, TARGET));
 
     let mut graph = graph_with_target();
-    AcaciaUIOverlayFeature.build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaUIOverlayFeature, &mut graph, &world);
     assert_eq!(graph.pass_count(), 2, "the scene and the overlay over it");
     assert!(!graph.has_resource("ui_layer_ldr_1"));
 }
@@ -279,9 +278,9 @@ fn execute_layered_graph(gpu: &acacia_gpu::GpuDevice, world: World) {
         .with_label("ldr"),
     );
 
-    let mut graph = RenderGraph::new(TARGET, TARGET);
+    let mut graph = RhiRenderGraph::new(TARGET, TARGET);
     graph.import_texture("ldr", output);
-    AcaciaUIOverlayFeature.build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaUIOverlayFeature, &mut graph, &world);
     graph.set_output("ldr");
 
     let result = graph.execute(

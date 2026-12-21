@@ -3,7 +3,7 @@ use std::sync::{Arc, OnceLock};
 use acacia_core::ShaderBackend;
 use acacia_ecs::World;
 use acacia_gpu::GpuDevice;
-use acacia_render::graph::RenderGraph;
+use acacia_render::engine::RhiRenderGraph;
 use acacia_render::{RenderTargetSettings, ScreenSize};
 use acacia_rhi::TextureFormat;
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
@@ -123,7 +123,7 @@ fn configured_world(
     format: TextureFormat,
     mode: CanvasMode,
     configure: impl FnOnce(&mut World),
-) -> (World, Box<dyn acacia_render::feature::AcaciaRenderFeature>) {
+) -> (World, Box<dyn acacia_render::engine::NativeRenderFeature>) {
     let mut world = World::new();
     world.insert_resource(gpu.clone());
     world.insert_resource(ShaderVariantCache::new(shaders(gpu)));
@@ -170,7 +170,7 @@ fn configured_world(
 fn render_prepared(
     gpu: &GpuDevice,
     world: &World,
-    feature: &dyn acacia_render::feature::AcaciaRenderFeature,
+    feature: &dyn acacia_render::engine::NativeRenderFeature,
     format: TextureFormat,
     mode: CanvasMode,
     [width, height]: [u32; 2],
@@ -198,7 +198,7 @@ fn render_prepared(
         )
         .with_label("ui_pixel_output"),
     );
-    let mut graph = RenderGraph::new(width, height);
+    let mut graph = RhiRenderGraph::new(width, height);
     graph.import_texture("ldr", output);
     let depth_attachment = !matches!(
         mode,
@@ -216,7 +216,7 @@ fn render_prepared(
             pass.read_depth("depth");
         }
     });
-    feature.build(&mut graph, world);
+    acacia_render::engine::run_feature_passes(feature, &mut graph, world);
     graph.set_output("ldr");
     graph
         .execute_with_world(

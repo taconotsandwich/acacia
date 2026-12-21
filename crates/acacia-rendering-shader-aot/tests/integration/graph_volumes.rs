@@ -11,8 +11,8 @@ use acacia_gpu::api::{
 use acacia_gpu::{GpuDevice, GpuTextureId, TexturePool, TextureStore};
 use acacia_render::{
     AcaciaRenderFeature, AcaciaRenderer, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetDescriptor,
-    FrameTargetKind, PipelineSlot, RenderCorePlugin, RenderGraph, RenderOutputDescriptor, RenderResources,
-    RenderTargetSettings, ResourceSizing, drive_render_pipeline,
+    FrameTargetKind, PipelineSlot, RenderCorePlugin, RenderOutputDescriptor, RenderResources, RenderTargetSettings,
+    ResourceSizing, drive_render_pipeline, engine::RhiRenderGraph,
 };
 use acacia_rhi::{BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, ColorTargetState};
 use acacia_rhi::{
@@ -78,66 +78,71 @@ impl AcaciaRenderFeature for VolumeFeature {
     fn name(&self) -> &str {
         "Graph volumes"
     }
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            let pipelines = world.resource::<VolumePipelines>().clone();
+            let fill = pipelines.clone();
+            graph.add_compute_pass("fill_volume", |builder| {
+                let volume_id = builder.write_volume(
+                    "volume",
+                    TextureFormat::Rgba8Unorm,
+                    ResourceSizing::Fixed { width: 8, height: 8 },
+                    4,
+                );
+                builder.set_compute_execute(move |context, resources| {
+                    let handle = volume_handle(resources, volume_id);
+                    assert_ne!(handle, fill.array, "a volume cannot reuse a pooled array");
+                    let texture = resources.textures.texture(handle).unwrap();
+                    assert_eq!(texture.dimension(), TextureDimension::D3, "volume dimensionality");
+                    assert_eq!(texture.size(), extent());
+                    assert_eq!(texture.sample_count(), 1, "compute volumes stay single sampled");
+                    let group = resources
+                        .gpu
+                        .create_bind_group(&BindGroupDescriptor {
+                            label: Some("graph_volumes_fill"),
+                            layout: &fill.storage_layout,
+                            entries: &[BindGroupEntry {
+                                binding: 0,
+                                resource: BindingResource::TextureView(resources.textures.view(handle).unwrap()),
+                            }],
+                        })
+                        .unwrap();
+                    let pass = context.pass();
+                    pass.set_pipeline(&fill.fill);
+                    pass.set_bind_group(0, &group, &[]);
+                    pass.dispatch_workgroups(2, 2, 4);
+                });
+            });
+            graph.add_pass("show_volume", |builder| {
+                let volume_id = builder.read("volume");
+                builder.write_to(FRAME_TARGET_GRAPH_OUTPUT);
+                builder.set_execute(move |context, resources| {
+                    let group = resources
+                        .gpu
+                        .create_bind_group(&BindGroupDescriptor {
+                            label: Some("graph_volumes_show"),
+                            layout: &pipelines.sampled_layout,
+                            entries: &[BindGroupEntry {
+                                binding: 0,
+                                resource: BindingResource::TextureView(
+                                    resources.textures.view(volume_handle(resources, volume_id)).unwrap(),
+                                ),
+                            }],
+                        })
+                        .unwrap();
+                    let pass = context.pass();
+                    pass.set_pipeline(&pipelines.show);
+                    pass.set_bind_group(0, &group, &[]);
+                    pass.draw(0..3, 0..1);
+                });
+            });
+        });
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for VolumeFeature {
     fn produces(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color(FRAME_TARGET_GRAPH_OUTPUT.into())]
-    }
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
-        let pipelines = world.resource::<VolumePipelines>().clone();
-        let fill = pipelines.clone();
-        graph.add_compute_pass("fill_volume", |builder| {
-            let volume_id = builder.write_volume(
-                "volume",
-                TextureFormat::Rgba8Unorm,
-                ResourceSizing::Fixed { width: 8, height: 8 },
-                4,
-            );
-            builder.set_compute_execute(move |context, resources| {
-                let handle = volume_handle(resources, volume_id);
-                assert_ne!(handle, fill.array, "a volume cannot reuse a pooled array");
-                let texture = resources.textures.texture(handle).unwrap();
-                assert_eq!(texture.dimension(), TextureDimension::D3, "volume dimensionality");
-                assert_eq!(texture.size(), extent());
-                assert_eq!(texture.sample_count(), 1, "compute volumes stay single sampled");
-                let group = resources
-                    .gpu
-                    .create_bind_group(&BindGroupDescriptor {
-                        label: Some("graph_volumes_fill"),
-                        layout: &fill.storage_layout,
-                        entries: &[BindGroupEntry {
-                            binding: 0,
-                            resource: BindingResource::TextureView(resources.textures.view(handle).unwrap()),
-                        }],
-                    })
-                    .unwrap();
-                let pass = context.pass();
-                pass.set_pipeline(&fill.fill);
-                pass.set_bind_group(0, &group, &[]);
-                pass.dispatch_workgroups(2, 2, 4);
-            });
-        });
-        graph.add_pass("show_volume", |builder| {
-            let volume_id = builder.read("volume");
-            builder.write_to(FRAME_TARGET_GRAPH_OUTPUT);
-            builder.set_execute(move |context, resources| {
-                let group = resources
-                    .gpu
-                    .create_bind_group(&BindGroupDescriptor {
-                        label: Some("graph_volumes_show"),
-                        layout: &pipelines.sampled_layout,
-                        entries: &[BindGroupEntry {
-                            binding: 0,
-                            resource: BindingResource::TextureView(
-                                resources.textures.view(volume_handle(resources, volume_id)).unwrap(),
-                            ),
-                        }],
-                    })
-                    .unwrap();
-                let pass = context.pass();
-                pass.set_pipeline(&pipelines.show);
-                pass.set_bind_group(0, &group, &[]);
-                pass.draw(0..3, 0..1);
-            });
-        });
     }
 }
 

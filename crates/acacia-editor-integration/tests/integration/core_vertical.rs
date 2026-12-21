@@ -13,7 +13,7 @@ use acacia_node::{
 };
 use acacia_physics3d::{Collider3D, ColliderProps3D, PhysicsWorld3D, Rigidbody3D};
 use acacia_physics3d_rapier::PhysicsPlugin3D;
-use acacia_render::{AcaciaRenderer, RenderGraph};
+use acacia_render::{AcaciaRenderer, engine::RhiRenderGraph};
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer, RenderPlugin3D};
 use uuid::Uuid;
 
@@ -86,7 +86,7 @@ fn core_plugins_bootstrap_headless_scene_and_run_frame() {
     assert!(app.world.get_resource::<Time>().is_some());
     assert!(app.world.get_resource::<AssetServer>().is_some());
     assert!(app.world.get_resource::<NodeComponentRegistry>().is_some());
-    assert!(app.world.get_resource::<RenderGraph>().is_some());
+    assert!(app.world.get_resource::<RhiRenderGraph>().is_some());
     assert!(app.world.get_resource::<AcaciaRenderer>().is_some());
     assert!(app.world.get_resource::<DrawLists>().is_some());
     assert!(app.world.get_resource::<PhysicsWorld3D>().is_some());

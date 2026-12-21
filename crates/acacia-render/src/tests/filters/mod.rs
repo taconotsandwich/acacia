@@ -14,7 +14,7 @@ fn all_shared_filter_shaders_validate_with_naga() {
 #[test]
 fn a_separable_blur_pass_reads_its_source_and_draws_its_target() {
     let format = acacia_rhi::TextureFormat::Rgba16Float;
-    let mut graph = crate::RenderGraph::new(64, 32);
+    let mut graph = crate::graph::RhiRenderGraph::new(64, 32);
     graph.add_pass("draw", |b| {
         b.write_color("scene", format);
     });
@@ -43,7 +43,7 @@ fn a_separable_blur_pass_reads_its_source_and_draws_its_target() {
 #[test]
 fn a_color_matrix_pass_reads_its_inputs_and_declares_its_target() {
     let format = acacia_rhi::TextureFormat::Rgba16Float;
-    let mut graph = crate::RenderGraph::new(64, 32);
+    let mut graph = crate::graph::RhiRenderGraph::new(64, 32);
     graph.add_pass("draw", |b| {
         b.write_color("scene", format);
         b.write_color("mask", acacia_rhi::TextureFormat::R8Unorm);
@@ -79,7 +79,7 @@ fn a_color_matrix_pass_reads_its_inputs_and_declares_its_target() {
 #[test]
 fn a_shadow_pass_reads_above_shadow_and_mask_and_declares_its_target() {
     let format = acacia_rhi::TextureFormat::Rgba8Unorm;
-    let mut graph = crate::RenderGraph::new(64, 32);
+    let mut graph = crate::graph::RhiRenderGraph::new(64, 32);
     graph.add_pass("draw", |b| {
         b.write_color("above", format);
         b.write_color("shadow", format);

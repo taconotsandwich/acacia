@@ -1,6 +1,6 @@
 use super::*;
 
-fn populate_shape(graph: &mut RenderGraph, id: usize) {
+fn populate_shape(graph: &mut RhiRenderGraph, id: usize) {
     let color = format!("color_{id}");
     let pass = format!("pass_{id}");
     graph.add_pass(&pass, |b| {
@@ -16,7 +16,7 @@ fn populate_shape(graph: &mut RenderGraph, id: usize) {
 
 #[test]
 fn compile_cached_keeps_plans_for_alternating_graph_shapes() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
 
     populate_shape(&mut graph, 1);
     let a1 = graph.compile_cached().unwrap();
@@ -35,7 +35,7 @@ fn compile_cached_keeps_plans_for_alternating_graph_shapes() {
 
 #[test]
 fn compile_cached_evicts_the_least_recently_used_shape() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     let mut plans = Vec::new();
     for id in 1..=9 {
         graph.clear();
@@ -56,7 +56,7 @@ fn compile_cached_evicts_the_least_recently_used_shape() {
 
 #[test]
 fn compile_cached_refreshes_hit_entry_before_eviction() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     let mut plans = Vec::new();
     for id in 1..=8 {
         graph.clear();

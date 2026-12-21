@@ -18,15 +18,18 @@ impl AcaciaRenderFeature for TestFeature {
     fn name(&self) -> &str {
         self.id
     }
+    fn add_passes(&self, _graph: &mut crate::RenderGraph, _ctx: &crate::RenderGraphContext<'_>) {}
+    fn is_active(&self) -> bool {
+        self.active
+    }
+}
+
+impl crate::engine::NativeRenderFeature for TestFeature {
     fn requires(&self) -> Vec<PipelineSlot> {
         self.requires.clone()
     }
     fn produces(&self) -> Vec<PipelineSlot> {
         self.produces.clone()
-    }
-    fn build(&self, _graph: &mut RenderGraph, _world: &World) {}
-    fn is_active(&self) -> bool {
-        self.active
     }
 }
 
@@ -34,7 +37,7 @@ fn test_feature(
     id: &'static str,
     requires: Vec<PipelineSlot>,
     produces: Vec<PipelineSlot>,
-) -> Box<dyn AcaciaRenderFeature> {
+) -> Box<dyn crate::engine::NativeRenderFeature> {
     Box::new(TestFeature {
         id,
         requires,
@@ -65,13 +68,16 @@ impl AcaciaRenderFeature for PlacedFeature {
     fn order(&self) -> i32 {
         self.order
     }
+    fn add_passes(&self, _graph: &mut crate::RenderGraph, _ctx: &crate::RenderGraphContext<'_>) {}
+}
+
+impl crate::engine::NativeRenderFeature for PlacedFeature {
     fn produces(&self) -> Vec<PipelineSlot> {
         self.produces.clone()
     }
-    fn build(&self, _graph: &mut RenderGraph, _world: &World) {}
 }
 
-fn placed(id: &'static str, event: RenderPassEvent, order: i32) -> Box<dyn AcaciaRenderFeature> {
+fn placed(id: &'static str, event: RenderPassEvent, order: i32) -> Box<dyn crate::engine::NativeRenderFeature> {
     Box::new(PlacedFeature {
         id,
         name: id,
@@ -322,16 +328,20 @@ fn build_graph_calls_active_features() {
         fn name(&self) -> &str {
             "counter"
         }
-        fn build(&self, _graph: &mut RenderGraph, _world: &World) {
-            self.0.fetch_add(1, Ordering::SeqCst);
+        fn add_passes(&self, graph: &mut crate::RenderGraph, ctx: &crate::RenderGraphContext<'_>) {
+            let _ = crate::engine::with_rhi_and_world(graph, ctx, |_graph, _world| {
+                self.0.fetch_add(1, Ordering::SeqCst);
+            });
         }
     }
+
+    impl crate::engine::NativeRenderFeature for CountingFeature {}
 
     let mut pipeline = AcaciaRenderer::new();
     pipeline.add_feature(Box::new(CountingFeature(counter.clone())));
     pipeline.add_feature(Box::new(CountingFeature(counter.clone())));
 
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     let world = World::new();
     pipeline.build_graph(&mut graph, &world);
 
@@ -356,10 +366,14 @@ fn build_graph_skips_disabled_features() {
         fn name(&self) -> &str {
             self.id
         }
-        fn build(&self, _graph: &mut RenderGraph, _world: &World) {
-            self.counter.fetch_add(1, Ordering::SeqCst);
+        fn add_passes(&self, graph: &mut crate::RenderGraph, ctx: &crate::RenderGraphContext<'_>) {
+            let _ = crate::engine::with_rhi_and_world(graph, ctx, |_graph, _world| {
+                self.counter.fetch_add(1, Ordering::SeqCst);
+            });
         }
     }
+
+    impl crate::engine::NativeRenderFeature for CountingFeature {}
 
     let mut pipeline = AcaciaRenderer::new();
     pipeline.add_feature(Box::new(CountingFeature {
@@ -372,7 +386,7 @@ fn build_graph_skips_disabled_features() {
     }));
     pipeline.set_feature_enabled("b", false);
 
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     let world = World::new();
     pipeline.build_graph(&mut graph, &world);
 

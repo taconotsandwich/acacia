@@ -11,7 +11,7 @@ use acacia_gpu::api::{
 use acacia_gpu::{
     BindGroupStore, BufferPool, BufferStore, GpuDevice, PipelineCache, SamplerCache, TexturePool, TextureStore,
 };
-use acacia_render::{RenderCorePlugin, RenderGraph};
+use acacia_render::{RenderCorePlugin, engine::RhiRenderGraph};
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, Color, ColorTargetState, ColorWrites,
     DepthStencilState, Extent3d, MultisampleState, PrimitiveState, ShaderStages, TextureDescriptor, TextureDimension,
@@ -254,7 +254,7 @@ fn run(gpu: &GpuDevice, nonblack: bool) {
         )
         .with_label("packed_carrier_test"),
     );
-    let mut graph = RenderGraph::new(SIZE, SIZE);
+    let mut graph = RhiRenderGraph::new(SIZE, SIZE);
     graph.set_sample_count(4);
     if nonblack {
         graph.set_clear_color(Color {

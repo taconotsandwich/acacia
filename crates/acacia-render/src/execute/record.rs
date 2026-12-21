@@ -13,7 +13,7 @@ use crate::allocator::{PhysicalResource, ResourceAllocations};
 use crate::context::{ComputePassContext, RenderPassContext, RenderResources};
 use crate::depth_resolve::{DepthResolve, DepthResolveGpu, ResolvePair};
 use crate::graph::{
-    ComputeExecuteFn, ComputeExecuteWithWorldFn, RenderExecuteFn, RenderExecuteWithWorldFn, RenderGraph,
+    ComputeExecuteFn, ComputeExecuteWithWorldFn, RenderExecuteFn, RenderExecuteWithWorldFn, RhiRenderGraph,
 };
 use crate::pass::{PassId, PassKind};
 use crate::resource::{VirtualResourceDesc, VirtualResourceId};
@@ -37,7 +37,11 @@ pub(crate) struct PassJob {
 }
 
 impl PassJob {
-    pub(super) fn take(graph: &mut RenderGraph, pass_id: PassId, depth_resolves: SmallVec<[DepthResolve; 1]>) -> Self {
+    pub(super) fn take(
+        graph: &mut RhiRenderGraph,
+        pass_id: PassId,
+        depth_resolves: SmallVec<[DepthResolve; 1]>,
+    ) -> Self {
         let callbacks = match graph.passes[pass_id.0 as usize].kind {
             PassKind::Render => PassCallbacks::Render {
                 plain: graph.render_callbacks.remove(&pass_id),
@@ -71,7 +75,7 @@ struct DepthAttachmentPlan {
 
 #[allow(clippy::too_many_arguments)]
 pub(super) fn record_pass(
-    graph: &RenderGraph,
+    graph: &RhiRenderGraph,
     job: PassJob,
     gpu: &GpuDevice,
     textures: &TextureStore,
@@ -133,7 +137,7 @@ pub(super) fn record_pass(
 /// Records the resolve of a multisampled depth, and the motion drawn
 /// against it, into the single-sampled textures the pass samples.
 fn resolve_depth(
-    graph: &RenderGraph,
+    graph: &RhiRenderGraph,
     resolve: &DepthResolve,
     gpu: &GpuDevice,
     encoder: &mut acacia_gpu::api::CommandEncoder,
@@ -202,7 +206,7 @@ fn resolve_depth(
 
 #[allow(clippy::too_many_arguments)]
 fn record_render_pass(
-    graph: &RenderGraph,
+    graph: &RhiRenderGraph,
     pass_id: PassId,
     encoder: &mut acacia_gpu::api::CommandEncoder,
     resources: &RenderResources<'_>,
@@ -222,7 +226,10 @@ fn record_render_pass(
             continue;
         };
         let load = graph.color_load(pass_id, resource_id);
-        let view = attachment_texture.create_view(&TextureViewDescriptor::default());
+        let view = attachment_texture.create_view(&TextureViewDescriptor {
+            mip_level_count: Some(1),
+            ..Default::default()
+        });
         let view_index = attachment_views.len();
         attachment_views.push(view);
         // Only averaged color attachments resolve in the render pass.
@@ -232,7 +239,10 @@ fn record_render_pass(
             .and_then(|handle| {
                 let texture = resources.textures.texture(handle).ok()?;
                 let index = attachment_views.len();
-                attachment_views.push(texture.create_view(&TextureViewDescriptor::default()));
+                attachment_views.push(texture.create_view(&TextureViewDescriptor {
+                    mip_level_count: Some(1),
+                    ..Default::default()
+                }));
                 Some(index)
             });
         // Keep samples for later attachment loads, explicit multisample reads
@@ -282,6 +292,7 @@ fn record_render_pass(
                 dimension: Some(TextureViewDimension::D2Array),
                 base_array_layer: config.base_layer,
                 array_layer_count: Some(config.layer_count),
+                mip_level_count: Some(1),
                 ..Default::default()
             }),
             None => texture.create_view(&match pass_desc.depth_layer {
@@ -289,9 +300,13 @@ fn record_render_pass(
                     dimension: Some(TextureViewDimension::D2),
                     base_array_layer: layer,
                     array_layer_count: Some(1),
+                    mip_level_count: Some(1),
                     ..Default::default()
                 },
-                None => TextureViewDescriptor::default(),
+                None => TextureViewDescriptor {
+                    mip_level_count: Some(1),
+                    ..Default::default()
+                },
             }),
         };
         let view_index = depth_views.len();

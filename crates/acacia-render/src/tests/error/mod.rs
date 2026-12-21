@@ -44,7 +44,7 @@ fn duplicate_resource_display() {
 
 #[test]
 fn gpu_error_wrapping() {
-    let gpu_err = GpuError::NoAdapter(Default::default());
-    let err = RenderGraphError::Gpu(gpu_err);
+    let gpu_err = acacia_gpu::GpuError::NoAdapter(Default::default());
+    let err = crate::engine::render_graph_error_from_gpu(gpu_err);
     assert!(format!("{err}").contains("gpu error"));
 }

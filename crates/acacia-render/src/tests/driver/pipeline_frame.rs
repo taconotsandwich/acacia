@@ -4,11 +4,12 @@ use acacia_core::Color;
 
 use super::*;
 use crate::config::assemble_default_renderers;
+use crate::engine::{NativeRenderFeature, with_rhi_and_world};
+use crate::error::RenderGraphError;
 use crate::feature::RenderPassEvent;
 use crate::frame_target::{FrameTargetDescriptor, FrameTargetKind};
-use crate::script_feature::{
-    AcaciaRenderCamera, AcaciaRenderPasses, AcaciaRenderTarget, ClearTargetPass, ScriptPassError,
-};
+use crate::render_graph::{ClearDesc, RenderGraph, RenderGraphContext, RenderTextureHandle};
+use crate::script_feature::AcaciaRenderCamera;
 
 fn camera_desc(id: u32, kind: CameraSourceKind, is_main: bool) -> RenderOutputDescriptor {
     RenderOutputDescriptor::new(Some(Entity::new(id, 1)), None)
@@ -43,13 +44,17 @@ impl crate::feature::AcaciaRenderFeature for MockComputeFeature {
         Some(RenderPassEvent::Opaques)
     }
 
-    fn build(&self, graph: &mut RenderGraph, _world: &World) {
-        graph.add_compute_pass("mock_compute_pass", |b| {
-            b.set_side_effect();
-            b.set_compute_execute(|_, _| {});
+    fn add_passes(&self, graph: &mut RenderGraph, ctx: &RenderGraphContext<'_>) {
+        let _ = with_rhi_and_world(graph, ctx, |rhi, _world| {
+            rhi.add_compute_pass("mock_compute_pass", |b| {
+                b.set_side_effect();
+                b.set_compute_execute(|_, _| {});
+            });
         });
     }
 }
+
+impl NativeRenderFeature for MockComputeFeature {}
 
 fn assembled_mock_world(target_kind: FrameTargetKind) -> (World, FrameTarget) {
     let crate::timestamp_test_support::Fixture { gpu, raw: _raw } =
@@ -73,7 +78,7 @@ fn assembled_mock_world(target_kind: FrameTargetKind) -> (World, FrameTarget) {
     world.insert_resource(PipelineCache::new());
     world.insert_resource(BindGroupStore::new());
     world.insert_resource(SamplerCache::new());
-    world.insert_resource(RenderGraph::new(64, 64));
+    world.insert_resource(RhiRenderGraph::new(64, 64));
     let mut live = AcaciaRenderer::new();
     live.add_feature(Box::new(MockComputeFeature));
     world.insert_resource(live);
@@ -170,61 +175,64 @@ fn custom_rust_pipeline_controls_camera_order_and_rejects_unknown_camera() {
     assert_eq!(rendered_entity_ids(&world), [Some(10), Some(20), Some(30)]);
 }
 
-struct ExecutePassesPipeline {
-    bad_pass_err: Arc<Mutex<Option<ScriptPassError>>>,
-    valid_pass_result: Arc<Mutex<Option<Result<(), ScriptPassError>>>>,
+struct ExecuteGraphPipeline {
+    bad_graph_err: Arc<Mutex<Option<RenderGraphError>>>,
+    valid_graph_result: Arc<Mutex<Option<Result<(), RenderGraphError>>>>,
 }
 
-impl AcaciaRenderPipeline for ExecutePassesPipeline {
+impl AcaciaRenderPipeline for ExecuteGraphPipeline {
     fn render(&mut self, frame: &mut AcaciaRenderPipelineFrame<'_>) {
-        let mut bad = AcaciaRenderPasses::new();
-        bad.clear_target(ClearTargetPass::new(AcaciaRenderTarget::named("missing_target")));
-        *self.bad_pass_err.lock().unwrap() = frame.execute_passes(&bad).err();
+        *self.bad_graph_err.lock().unwrap() = frame
+            .execute_graph(|graph, _ctx| {
+                graph.add_raster_pass("bad", |pass| {
+                    pass.write_color(RenderTextureHandle::INVALID)?;
+                    Ok(())
+                })
+            })
+            .err();
 
-        let mut empty = AcaciaRenderPasses::new();
-        assert!(frame.execute_passes(&empty).is_ok());
+        assert!(frame.execute_graph(|_graph, _ctx| Ok(())).is_ok());
 
-        empty.clear_target(
-            ClearTargetPass::new(AcaciaRenderTarget::FRAME_OUTPUT)
-                .with_name("custom_frame_clear")
-                .with_color(Color::BLUE),
-        );
-        *self.valid_pass_result.lock().unwrap() = Some(frame.execute_passes(&empty));
+        *self.valid_graph_result.lock().unwrap() = Some(frame.execute_graph(|graph, _ctx| {
+            let output = graph.frame_output().ok_or(RenderGraphError::InvalidHandle)?;
+            graph.add_raster_pass("custom_frame_clear", |pass| {
+                pass.write_color(output)?;
+                pass.clear(ClearDesc::new().with_color(Color::BLUE))?;
+                Ok(())
+            })
+        }));
     }
 }
 
 #[test]
-fn custom_rust_pipeline_validates_and_records_declared_passes_on_frame_graph() {
+fn custom_rust_pipeline_validates_and_records_render_graph_on_frame() {
     let (mut world, _target) = assembled_mock_world(FrameTargetKind::Test);
-    // Remove pools so record_script_passes runs against the frame graph without
-    // submitting a render pass to the compute-only mock device.
+    // Remove pools so execute_graph builds and validates against the frame graph
+    // without submitting a render pass to the compute-only mock device.
     world.remove_resource::<TexturePool>();
     let bad_err = Arc::new(Mutex::new(None));
     let valid_result = Arc::new(Mutex::new(None));
     install_render_pipeline(
         &mut world,
-        ExecutePassesPipeline {
-            bad_pass_err: Arc::clone(&bad_err),
-            valid_pass_result: Arc::clone(&valid_result),
+        ExecuteGraphPipeline {
+            bad_graph_err: Arc::clone(&bad_err),
+            valid_graph_result: Arc::clone(&valid_result),
         },
     );
 
     render_pipeline_system(&mut world);
 
-    assert!(matches!(
-        *bad_err.lock().unwrap(),
-        Some(ScriptPassError::UnknownTarget { ref target }) if target == "missing_target"
-    ));
+    assert_eq!(*bad_err.lock().unwrap(), Some(RenderGraphError::InvalidHandle));
     assert!(matches!(
         *valid_result.lock().unwrap(),
-        Some(Err(ScriptPassError::RenderGraph { .. }))
+        Some(Err(RenderGraphError::GpuFailure { .. }))
     ));
-    let graph = world.resource::<RenderGraph>();
+    let graph = world.resource::<RhiRenderGraph>();
     assert_eq!(graph.pass_count(), 1);
     assert_eq!(graph.pass(0).map(|pass| pass.name.as_str()), Some("custom_frame_clear"));
     assert!(
         rendered_entity_ids(&world).is_empty(),
-        "custom pipeline skipped cameras and executed its own passes"
+        "custom pipeline skipped cameras and executed its own graph"
     );
 }
 
@@ -254,7 +262,7 @@ fn failing_override_falls_back_in_editor_views_and_records_diagnostic() {
     render_pipeline_system(&mut world);
 
     assert_eq!(target.render_failure(), None);
-    assert!(world.get_resource::<RenderGraph>().is_some());
+    assert!(world.get_resource::<RhiRenderGraph>().is_some());
     assert_eq!(rendered_entity_ids(&world), [Some(10), Some(20), Some(30)]);
 
     let diagnostics = world.resource_mut::<RenderPipelineDiagnostics>().take();
@@ -274,7 +282,7 @@ fn failing_host_callback_fails_frame_under_fail_frame_policy() {
     render_pipeline_system(&mut world);
 
     assert!(target.render_result().is_err());
-    assert!(world.get_resource::<RenderGraph>().is_some());
+    assert!(world.get_resource::<RhiRenderGraph>().is_some());
     assert!(rendered_entity_ids(&world).is_empty());
 
     let diagnostics = world.resource_mut::<RenderPipelineDiagnostics>().take();
@@ -316,12 +324,11 @@ fn explicit_fallback_policy_recovers_after_partial_override_work() {
 }
 
 #[test]
-fn frame_address_helpers_select_by_index_and_entity_and_reject_invalid_buffers() {
+fn frame_address_helpers_select_by_index_and_entity() {
     struct AddressHelperHost {
         out_of_range: Arc<Mutex<Option<Option<bool>>>>,
         by_index: Arc<Mutex<Option<Option<bool>>>>,
         by_entity: Arc<Mutex<Option<Option<bool>>>>,
-        bad_bytes: Arc<Mutex<Option<Result<(), ScriptPassError>>>>,
     }
 
     impl RenderPipelineCallback for AddressHelperHost {
@@ -334,7 +341,6 @@ fn frame_address_helpers_select_by_index_and_entity_and_reject_invalid_buffers()
                 Some(Entity::new(10, 1)),
                 Some(CameraSourceKind::Camera3D),
             ));
-            *self.bad_bytes.lock().unwrap() = Some(frame_execute_pass_buffer(frame, b"BAD!"));
             Ok(())
         }
     }
@@ -343,14 +349,12 @@ fn frame_address_helpers_select_by_index_and_entity_and_reject_invalid_buffers()
     let out_of_range = Arc::new(Mutex::new(None));
     let by_index = Arc::new(Mutex::new(None));
     let by_entity = Arc::new(Mutex::new(None));
-    let bad_bytes = Arc::new(Mutex::new(None));
     install_render_pipeline_host(
         &mut world,
         Arc::new(AddressHelperHost {
             out_of_range: Arc::clone(&out_of_range),
             by_index: Arc::clone(&by_index),
             by_entity: Arc::clone(&by_entity),
-            bad_bytes: Arc::clone(&bad_bytes),
         }),
     );
 
@@ -360,10 +364,6 @@ fn frame_address_helpers_select_by_index_and_entity_and_reject_invalid_buffers()
     assert_eq!(*out_of_range.lock().unwrap(), Some(None));
     assert_eq!(*by_index.lock().unwrap(), Some(Some(true)));
     assert_eq!(*by_entity.lock().unwrap(), Some(Some(true)));
-    assert!(matches!(
-        *bad_bytes.lock().unwrap(),
-        Some(Err(ScriptPassError::InvalidMagic))
-    ));
     assert_eq!(rendered_entity_ids(&world), [Some(30), Some(10)]);
 }
 

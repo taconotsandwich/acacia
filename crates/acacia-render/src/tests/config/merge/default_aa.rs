@@ -1,4 +1,5 @@
 use super::*;
+use crate::AcaciaRenderFeature;
 
 struct DefaultTemporal;
 
@@ -15,8 +16,10 @@ impl AcaciaRenderFeature for DefaultTemporal {
     fn jitter(&self) -> bool {
         true
     }
-    fn build(&self, _graph: &mut crate::RenderGraph, _world: &World) {}
+    fn add_passes(&self, _graph: &mut crate::RenderGraph, _ctx: &crate::RenderGraphContext<'_>) {}
 }
+
+impl crate::engine::NativeRenderFeature for DefaultTemporal {}
 
 fn screen_aa_enabled(pipeline: &AcaciaRenderer) -> bool {
     pipeline

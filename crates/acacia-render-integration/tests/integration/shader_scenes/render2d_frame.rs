@@ -8,8 +8,8 @@ use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_loader::Handle;
 use acacia_render::{
-    AcaciaRenderer, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind, RenderGraph, RenderTargetSettings,
-    ScreenSize, feature::AcaciaRenderFeature,
+    AcaciaRenderer, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind, RenderTargetSettings, ScreenSize,
+    engine::RhiRenderGraph, feature::AcaciaRenderFeature,
 };
 use acacia_render2d::{
     AcaciaSpritesFeature, Camera2D, PixelsPerUnit, RenderPlugin2D, SpritePlugin, SpriteRenderResources, TextureAtlas,
@@ -205,9 +205,9 @@ fn tilemap_draw_matches_drawable_acquired_after_update_and_changed_between_frame
         app.run_frame(FrameExecution::RenderOnly);
         assert_eq!(app.world.resource::<TilemapGpuPreparedFrame>().draws().len(), 1);
 
-        let mut graph = RenderGraph::new(SIZE, SIZE);
+        let mut graph = RhiRenderGraph::new(SIZE, SIZE);
         graph.import_texture(FRAME_TARGET_GRAPH_OUTPUT, output);
-        AcaciaSpritesFeature::default().build(&mut graph, &app.world);
+        acacia_render::engine::run_feature_passes(&AcaciaSpritesFeature::default(), &mut graph, &app.world);
         graph.set_output(FRAME_TARGET_GRAPH_OUTPUT);
         let mut textures = app.world.remove_resource::<TextureStore>().unwrap();
         graph

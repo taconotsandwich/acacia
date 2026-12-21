@@ -106,10 +106,10 @@ fn zero_max_instances_sizes() {
 
 // --- Graph construction tests ---
 
-fn build_graph(feature: &AcaciaGpuCullFeature) -> RenderGraph {
+fn build_graph(feature: &AcaciaGpuCullFeature) -> RhiRenderGraph {
     let world = World::new();
-    let mut graph = RenderGraph::new(1920, 1080);
-    feature.build(&mut graph, &world);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
+    acacia_render::engine::run_feature_passes(&feature, &mut graph, &world);
     graph
 }
 
@@ -158,8 +158,8 @@ fn gpu_cull_writes_two_buffers() {
 fn upload_comes_before_cull_in_compiled_graph() {
     let feature = default_feature();
     let world = World::new();
-    let mut graph = RenderGraph::new(1920, 1080);
-    feature.build(&mut graph, &world);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
+    acacia_render::engine::run_feature_passes(&feature, &mut graph, &world);
 
     // Add a consumer so the passes are not dead-eliminated, plus an output.
     graph.import_texture("swap", GpuTextureId::PLACEHOLDER);
@@ -234,8 +234,8 @@ fn hiz_enabled_without_pyramid_resource_builds_ok() {
 fn compile_rejects_unconsumed_cull_outputs() {
     let feature = default_feature();
     let world = World::new();
-    let mut graph = RenderGraph::new(1920, 1080);
-    feature.build(&mut graph, &world);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
+    acacia_render::engine::run_feature_passes(&feature, &mut graph, &world);
 
     // Set up an output that does NOT consume indirect_args or visible_instances.
     graph.import_texture("swap", GpuTextureId::PLACEHOLDER);
@@ -495,8 +495,8 @@ fn gpu_cull_indirect_args_buffer_has_indirect_and_storage_usages() {
         return;
     };
     let world = acacia_ecs::World::new();
-    let mut graph = RenderGraph::new(64, 64);
-    default_feature().build(&mut graph, &world);
+    let mut graph = RhiRenderGraph::new(64, 64);
+    acacia_render::engine::run_feature_passes(&default_feature(), &mut graph, &world);
 
     let observed_usage = Arc::new(Mutex::new(None));
     let observed_usage_pass = Arc::clone(&observed_usage);

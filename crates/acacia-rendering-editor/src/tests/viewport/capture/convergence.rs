@@ -264,7 +264,9 @@ mod tests {
             .is_none()
         {
             renderer.app.add_plugin(acacia_render::RenderCorePlugin);
-            renderer.app.add_resource(acacia_render::RenderGraph::new(16, 16));
+            renderer
+                .app
+                .add_resource(acacia_render::engine::RhiRenderGraph::new(16, 16));
             renderer.app.add_resource(acacia_render::AcaciaRenderer::new());
             acacia_render::config::assemble_renderers(
                 &mut renderer.app.world,

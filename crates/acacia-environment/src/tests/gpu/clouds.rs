@@ -5,7 +5,7 @@ use acacia_image::{ImageFormat, Texture};
 use acacia_light3d::AtmosphereLight;
 use acacia_loader::{AssetError, AssetLoader, AssetServer, LoadContext};
 use acacia_material::{CameraUniformBuffer, CameraUniforms};
-use acacia_render::RenderGraph;
+use acacia_render::engine::RhiRenderGraph;
 use acacia_render3d::SceneCameraBuffer;
 use acacia_rhi::Extent3d;
 use glam::camera::rh::{proj::directx::orthographic, view::look_to_mat4};
@@ -78,7 +78,7 @@ pub(super) fn aim(app: &mut App, gpu: &GpuDevice, entity: Entity, position: Vec3
 
 fn transport(app: &mut App, gpu: &GpuDevice) -> Option<Vec4> {
     cloud_render::prepare(&mut app.world);
-    let mut graph = RenderGraph::frame_scoped(1, 1);
+    let mut graph = RhiRenderGraph::frame_scoped(1, 1);
     graph.set_depth_clear(true);
     graph.add_pass("scene_depth", |builder| {
         builder.write_depth("depth", acacia_rhi::TextureFormat::Depth32Float);

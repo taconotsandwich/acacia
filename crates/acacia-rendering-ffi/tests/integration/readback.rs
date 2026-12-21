@@ -1,7 +1,7 @@
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use acacia_core::{Color, Entity};
+use acacia_core::Entity;
 use acacia_ecs::{Resource, World};
 use acacia_ffi_abi::{Out, out_value};
 use acacia_gpu::readback::ReadbackRegistry;
@@ -12,18 +12,18 @@ use acacia_gpu::{
 };
 use acacia_image::{ATEX_MAGIC, ATEX_VERSION, ImageFormat};
 use acacia_render::config::assemble_default_renderers;
-use acacia_render::script_feature::{
-    AcaciaRenderPasses, AcaciaRenderTarget, ClearTargetPass, PASS_BUFFER_MAGIC, PASS_BUFFER_VERSION, encode_pass_buffer,
-};
 use acacia_render::{
     AcaciaRenderPipelineFrame, AcaciaRenderer, CameraRenderers, CameraSourceKind, CurrentRenderCamera,
-    FrameTargetDescriptor, FrameTargetKind, KindCameras, RenderFrame, RenderGraph, RenderOutputDescriptor,
-    RenderOutputPreparers, RenderPipelineCallback, RenderPipelineOverrideError, ScreenCaptureRequests,
+    FrameTargetDescriptor, FrameTargetKind, KindCameras, RenderFrame, RenderOutputDescriptor, RenderOutputPreparers,
+    RenderPipelineCallback, RenderPipelineOverrideError, ScreenCaptureRequests, engine::RhiRenderGraph,
     install_render_pipeline_host, render_pipeline_system,
 };
 use acacia_rendering_ffi::render_pipeline::{
-    acacia_render_pipeline_frame_execute_passes, acacia_render_pipeline_frame_render_camera,
-    acacia_render_pipeline_frame_render_cameras, enter_render_pipeline_frame,
+    acacia_raster_pass_begin, acacia_raster_pass_clear, acacia_raster_pass_end, acacia_raster_pass_write_color,
+    acacia_render_graph_frame_output, acacia_render_pipeline_frame_abort_graph,
+    acacia_render_pipeline_frame_begin_graph, acacia_render_pipeline_frame_execute_graph,
+    acacia_render_pipeline_frame_render_camera, acacia_render_pipeline_frame_render_cameras,
+    enter_render_pipeline_frame,
 };
 use acacia_rendering_ffi::screen_capture::{
     acacia_screen_capture_get_data, acacia_screen_capture_poll, acacia_screen_capture_release,
@@ -85,7 +85,7 @@ fn rendered_frame_reads_back_through_screen_capture_calls() {
     world.insert_resource(BufferStore::new());
     world.insert_resource(BufferPool::new());
     world.insert_resource(TexturePool::new());
-    world.insert_resource(RenderGraph::new(width, height));
+    world.insert_resource(RhiRenderGraph::new(width, height));
     world.insert_resource(AcaciaRenderer::new());
     world.insert_resource(acacia_render::config::RenderFeatureConstructorRegistry::new());
     let empty_config = acacia_binary::binary_value::encode(&acacia_binary::Value::Table(acacia_binary::Table::new()))
@@ -243,7 +243,7 @@ fn setup_frame_world(gpu: GpuDevice, kind: FrameTargetKind) -> (World, acacia_re
     world.insert_resource(PipelineCache::new());
     world.insert_resource(BindGroupStore::new());
     world.insert_resource(SamplerCache::new());
-    world.insert_resource(RenderGraph::new(16, 16));
+    world.insert_resource(RhiRenderGraph::new(16, 16));
     world.insert_resource(AcaciaRenderer::new());
     world.insert_resource(RenderedCameras::default());
 
@@ -285,45 +285,16 @@ fn frame_c_abi_drives_cameras_passes_and_unwind_recovery() {
     assert_eq!(*status.lock().unwrap(), Some(StatusCode::Ok));
     assert_eq!(world.resource::<RenderedCameras>().0, [Some(10), Some(20), Some(30)]);
 
-    struct CustomOrderAndPassesHost(Arc<Mutex<Vec<StatusCode>>>);
-    impl RenderPipelineCallback for CustomOrderAndPassesHost {
+    struct CustomOrderHost(Arc<Mutex<Vec<StatusCode>>>);
+    impl RenderPipelineCallback for CustomOrderHost {
         fn render_frame(&self, frame: &mut AcaciaRenderPipelineFrame<'_>) -> Result<(), RenderPipelineOverrideError> {
-            let mut bad_version = Vec::new();
-            bad_version.extend_from_slice(&PASS_BUFFER_MAGIC);
-            bad_version.extend_from_slice(&(PASS_BUFFER_VERSION + 1).to_le_bytes());
-            bad_version.extend_from_slice(&0_u16.to_le_bytes());
-            bad_version.extend_from_slice(&0_u32.to_le_bytes());
-
-            let mut bad_command = Vec::new();
-            bad_command.extend_from_slice(&PASS_BUFFER_MAGIC);
-            bad_command.extend_from_slice(&PASS_BUFFER_VERSION.to_le_bytes());
-            bad_command.extend_from_slice(&0_u16.to_le_bytes());
-            bad_command.extend_from_slice(&1_u32.to_le_bytes());
-            bad_command.extend_from_slice(&777_u16.to_le_bytes());
-            bad_command.extend_from_slice(&0_u32.to_le_bytes());
-
-            let mut passes = AcaciaRenderPasses::new();
-            passes.clear_target(
-                ClearTargetPass::new(AcaciaRenderTarget::FRAME_OUTPUT)
-                    .with_name("ffi_frame_clear")
-                    .with_color(Color::RED),
-            );
-            let valid = encode_pass_buffer(&passes).unwrap();
-
             let out = enter_render_pipeline_frame(frame, || {
-                // SAFETY: all buffers live on the stack for the duration of each call.
-                unsafe {
-                    vec![
-                        acacia_render_pipeline_frame_render_camera(99, 0, 0, 0),
-                        acacia_render_pipeline_frame_render_camera(2, 0, 0, 0),
-                        acacia_render_pipeline_frame_render_camera(-1, pack_entity(Entity::new(10, 1)), 1, 0),
-                        acacia_render_pipeline_frame_render_camera(-1, pack_entity(Entity::new(999, 1)), 1, 0),
-                        acacia_render_pipeline_frame_execute_passes(std::ptr::null(), 0),
-                        acacia_render_pipeline_frame_execute_passes(bad_version.as_ptr(), bad_version.len() as i32),
-                        acacia_render_pipeline_frame_execute_passes(bad_command.as_ptr(), bad_command.len() as i32),
-                        acacia_render_pipeline_frame_execute_passes(valid.as_ptr(), valid.len() as i32),
-                    ]
-                }
+                vec![
+                    acacia_render_pipeline_frame_render_camera(99, 0, 0, 0),
+                    acacia_render_pipeline_frame_render_camera(2, 0, 0, 0),
+                    acacia_render_pipeline_frame_render_camera(-1, pack_entity(Entity::new(10, 1)), 1, 0),
+                    acacia_render_pipeline_frame_render_camera(-1, pack_entity(Entity::new(999, 1)), 1, 0),
+                ]
             });
             *self.0.lock().unwrap() = out;
             Ok(())
@@ -332,7 +303,7 @@ fn frame_c_abi_drives_cameras_passes_and_unwind_recovery() {
 
     world.resource_mut::<RenderedCameras>().0.clear();
     let statuses = Arc::new(Mutex::new(Vec::new()));
-    install_render_pipeline_host(&mut world, Arc::new(CustomOrderAndPassesHost(Arc::clone(&statuses))));
+    install_render_pipeline_host(&mut world, Arc::new(CustomOrderHost(Arc::clone(&statuses))));
     render_pipeline_system(&mut world);
     assert_eq!(target.render_failure(), None);
     assert_eq!(
@@ -342,10 +313,6 @@ fn frame_c_abi_drives_cameras_passes_and_unwind_recovery() {
             StatusCode::Ok,
             StatusCode::Ok,
             StatusCode::ReferenceNotFound,
-            StatusCode::Ok,
-            StatusCode::InvalidArgument,
-            StatusCode::InvalidArgument,
-            StatusCode::Ok,
         ]
     );
     assert_eq!(world.resource::<RenderedCameras>().0, [Some(30), Some(10)]);
@@ -367,6 +334,37 @@ fn frame_c_abi_drives_cameras_passes_and_unwind_recovery() {
     assert_eq!(target.render_failure(), None);
     assert_eq!(acacia_render_pipeline_frame_render_cameras(), StatusCode::NotReady);
     assert_eq!(world.resource::<RenderedCameras>().0, [Some(10), Some(20), Some(30)]);
+
+    struct ExecuteGraphHost(Arc<Mutex<Option<StatusCode>>>);
+    impl RenderPipelineCallback for ExecuteGraphHost {
+        fn render_frame(&self, frame: &mut AcaciaRenderPipelineFrame<'_>) -> Result<(), RenderPipelineOverrideError> {
+            let status = enter_render_pipeline_frame(frame, || {
+                assert_eq!(acacia_render_pipeline_frame_begin_graph(), StatusCode::Ok);
+                let (st, out) = out_value(|ptr| acacia_render_graph_frame_output(ptr));
+                assert_eq!(st, StatusCode::Ok);
+                assert_ne!(out, 0);
+                // SAFETY: static byte string.
+                let begin_pass = unsafe { acacia_raster_pass_begin(b"ffi_clear".as_ptr(), 9) };
+                assert_eq!(begin_pass, StatusCode::Ok);
+                assert_eq!(acacia_raster_pass_write_color(out), StatusCode::Ok);
+                assert_eq!(
+                    acacia_raster_pass_clear(1, 0.25, 0.5, 0.75, 1.0, 0, 1.0),
+                    StatusCode::Ok
+                );
+                assert_eq!(acacia_raster_pass_end(), StatusCode::Ok);
+                acacia_render_pipeline_frame_execute_graph()
+            });
+            *self.0.lock().unwrap() = Some(status);
+            Ok(())
+        }
+    }
+
+    let graph_status = Arc::new(Mutex::new(None));
+    install_render_pipeline_host(&mut world, Arc::new(ExecuteGraphHost(Arc::clone(&graph_status))));
+    render_pipeline_system(&mut world);
+    assert_eq!(target.render_failure(), None);
+    assert_eq!(*graph_status.lock().unwrap(), Some(StatusCode::Ok));
+    acacia_render_pipeline_frame_abort_graph();
 
     if let Some(gpu) = world.remove_resource::<GpuDevice>() {
         gpu.poll_and_destroy().expect("frame FFI GPU resources retire");

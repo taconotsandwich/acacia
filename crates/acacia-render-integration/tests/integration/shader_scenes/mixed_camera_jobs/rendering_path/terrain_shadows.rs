@@ -153,7 +153,7 @@ fn sample(app: &mut App, target: &FrameTarget, gpu: &GpuDevice, map: Map, light:
     if let Map::Directional { array } = map {
         let support = app.world.resource::<acacia_render::MultiviewSupport>().0;
         assert_eq!(support >= 4, array);
-        let graph = app.world.resource::<acacia_render::RenderGraph>();
+        let graph = app.world.resource::<acacia_render::engine::RhiRenderGraph>();
         assert_eq!(graph.has_resource("shadow_cascades"), array);
         let passes = acacia_render::debug::pass_names(&graph);
         assert_eq!(passes.contains(&"shadow_cascades"), array);

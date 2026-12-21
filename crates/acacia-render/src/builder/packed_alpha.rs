@@ -20,6 +20,7 @@ impl PassBuilder<'_> {
                 sizing,
                 dimension,
                 depth_or_array_layers,
+                ..
             } = resource.desc
             else {
                 panic!("packed alpha inputs must be graph-owned textures: {}", resource.name);

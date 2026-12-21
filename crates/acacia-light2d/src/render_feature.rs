@@ -9,8 +9,8 @@ use acacia_ecs::World;
 use acacia_gpu::StreamedBuffer;
 use acacia_render::RenderPassEvent;
 use acacia_render::RenderTargetSettings;
+use acacia_render::engine::RhiRenderGraph;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
-use acacia_render::graph::RenderGraph;
 use acacia_rhi::BufferUsages;
 
 use crate::components::LightViewport2D;
@@ -77,6 +77,156 @@ impl AcaciaRenderFeature for AcaciaLightRenderFeature2D {
         "Fullscreen ambient and directional 2D light pass over the sprite color buffer"
     }
 
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            if !graph.has_resource("sprite_color") || !graph.has_resource("sprite_normal") {
+                return;
+            }
+            let format = if self.target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT {
+                acacia_render::graph_output_format(graph, world).unwrap_or_else(|| {
+                    world
+                        .get_resource::<RenderTargetSettings>()
+                        .map(|settings| *settings)
+                        .unwrap_or_default()
+                        .ldr_format
+                })
+            } else {
+                world
+                    .get_resource::<RenderTargetSettings>()
+                    .map(|settings| *settings)
+                    .unwrap_or_default()
+                    .ldr_format
+            };
+            // Sprite preparation leaves a clearing camera's background in
+            // linear light. The actual lighting target determines its store
+            // encoding, including when it differs from the frame output.
+            let background = if world
+                .get_resource::<acacia_render::CurrentRenderCamera>()
+                .is_some_and(|camera| camera.kind == Some(acacia_render::CameraSourceKind::Camera3D))
+            {
+                None
+            } else {
+                graph.color_clear()
+            };
+            let encode_output = self.target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT && !format.is_srgb();
+            let target_clear = background.map(|color| target_clear(color, encode_output));
+            let target: &str = &self.target;
+            let shader_package = crate::shader_package::variant(world, "light2d", light2d_defines(encode_output));
+            // The pass lights the part of the output the graph renders: all of an
+            // intermediate target, which holds just that part, or that part of
+            // the output itself.
+            let native = graph.native_output_rect();
+            let output_rect = (self.target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT).then_some(native);
+            let camera = world
+                .get_resource::<LightViewport2D>()
+                .zip(output_extent(graph, world))
+                .map(|(viewport, (width, height))| viewport.uniform_over(width, height, native));
+            let view_stream = self.view.clone();
+
+            let resources = std::sync::Arc::clone(&self.resources);
+            graph.add_pass("light2d", move |b| {
+                let sprite_color_id = b.read("sprite_color");
+                let sprite_normal_id = b.read("sprite_normal");
+                let shadow_map_id = b.read(SHADOW_MAP_2D_NAME);
+                if let Some(clear) = target_clear {
+                    b.write_color_with_clear(target, format, clear);
+                } else {
+                    b.write_color(target, format);
+                }
+
+                b.set_execute_with_world(move |ctx, world, res| {
+                    let Some(light_buffer) = world.get_resource::<LightBuffer2D>() else {
+                        tracing::warn!("light2d: LightBuffer2D missing; skipping pass");
+                        return;
+                    };
+
+                    let Some(camera) = camera else {
+                        tracing::warn!("light2d: LightViewport2D or the output missing; skipping pass");
+                        return;
+                    };
+
+                    let Some(light_bg) = light_buffer.bind_group() else {
+                        tracing::warn!("light2d: lights not streamed; skipping pass");
+                        return;
+                    };
+
+                    let Some(sprite_color_handle) = res.allocations.texture_handle(sprite_color_id) else {
+                        tracing::warn!("light2d: sprite_color texture handle missing");
+                        return;
+                    };
+                    let Some(sprite_normal_handle) = res.allocations.texture_handle(sprite_normal_id) else {
+                        tracing::warn!("light2d: sprite_normal texture handle missing");
+                        return;
+                    };
+                    let Some(shadow_map_handle) = res.allocations.texture_handle(shadow_map_id) else {
+                        tracing::warn!("light2d: shadow_map_2d texture handle missing");
+                        return;
+                    };
+
+                    let Ok(sprite_color_view) = res.textures.view(sprite_color_handle) else {
+                        tracing::warn!("light2d: sprite_color texture view failed");
+                        return;
+                    };
+                    let Ok(sprite_normal_view) = res.textures.view(sprite_normal_handle) else {
+                        tracing::warn!("light2d: sprite_normal texture view failed");
+                        return;
+                    };
+                    let Ok(shadow_map_view) = res.textures.view(shadow_map_handle) else {
+                        tracing::warn!("light2d: shadow_map_2d texture view failed");
+                        return;
+                    };
+
+                    let Some(shader_package) = shader_package.as_ref() else {
+                        tracing::warn!("light2d: baked shader package is not linked");
+                        return;
+                    };
+                    // The camera viewport, then the background a clearing camera
+                    // lights its sprites over.
+                    let view = [
+                        camera,
+                        background.map_or([0.0; 4], |color| {
+                            [color.r as f32, color.g as f32, color.b as f32, color.a as f32]
+                        }),
+                    ];
+                    let Ok(view_buffer) = view_stream.write(res.gpu, bytemuck::bytes_of(&view), |buffer, bytes| {
+                        ctx.write_buffer(buffer, 0, bytes)
+                    }) else {
+                        tracing::warn!("light2d: view uniform buffer creation failed");
+                        return;
+                    };
+                    let Ok(draw) = build_draw_resources(
+                        res.gpu,
+                        shader_package,
+                        light_buffer.layout(),
+                        sprite_color_view,
+                        sprite_normal_view,
+                        shadow_map_view,
+                        &view_buffer,
+                        background,
+                        format,
+                        &mut resources.lock().expect("light pipeline cache poisoned"),
+                    ) else {
+                        tracing::warn!("light2d: failed to build draw resources");
+                        return;
+                    };
+
+                    let pass = ctx.pass();
+                    if let Some((x, y, width, height)) = output_rect {
+                        pass.set_viewport(x as f32, y as f32, width as f32, height as f32, 0.0, 1.0);
+                        pass.set_scissor_rect(x, y, width, height);
+                    }
+                    pass.set_pipeline(&draw.pipeline);
+                    pass.set_bind_group(0, &draw.sprite_bind_group, &[]);
+                    pass.set_bind_group(1, light_bg, &[]);
+                    pass.set_bind_group(2, &draw.view_bind_group, &[]);
+                    pass.draw(0..3, 0..1);
+                });
+            });
+        });
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for AcaciaLightRenderFeature2D {
     fn requires(&self) -> Vec<PipelineSlot> {
         vec![
             PipelineSlot::Color("sprite_color".into()),
@@ -87,152 +237,6 @@ impl AcaciaRenderFeature for AcaciaLightRenderFeature2D {
 
     fn produces(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color(self.target.to_string())]
-    }
-
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
-        if !graph.has_resource("sprite_color") || !graph.has_resource("sprite_normal") {
-            return;
-        }
-        let format = if self.target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT {
-            acacia_render::graph_output_format(graph, world).unwrap_or_else(|| {
-                world
-                    .get_resource::<RenderTargetSettings>()
-                    .map(|settings| *settings)
-                    .unwrap_or_default()
-                    .ldr_format
-            })
-        } else {
-            world
-                .get_resource::<RenderTargetSettings>()
-                .map(|settings| *settings)
-                .unwrap_or_default()
-                .ldr_format
-        };
-        // Sprite preparation leaves a clearing camera's background in
-        // linear light. The actual lighting target determines its store
-        // encoding, including when it differs from the frame output.
-        let background = if world
-            .get_resource::<acacia_render::CurrentRenderCamera>()
-            .is_some_and(|camera| camera.kind == Some(acacia_render::CameraSourceKind::Camera3D))
-        {
-            None
-        } else {
-            graph.color_clear()
-        };
-        let encode_output = self.target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT && !format.is_srgb();
-        let target_clear = background.map(|color| target_clear(color, encode_output));
-        let target: &str = &self.target;
-        let shader_package = crate::shader_package::variant(world, "light2d", light2d_defines(encode_output));
-        // The pass lights the part of the output the graph renders: all of an
-        // intermediate target, which holds just that part, or that part of
-        // the output itself.
-        let native = graph.native_output_rect();
-        let output_rect = (self.target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT).then_some(native);
-        let camera = world
-            .get_resource::<LightViewport2D>()
-            .zip(output_extent(graph, world))
-            .map(|(viewport, (width, height))| viewport.uniform_over(width, height, native));
-        let view_stream = self.view.clone();
-
-        let resources = std::sync::Arc::clone(&self.resources);
-        graph.add_pass("light2d", move |b| {
-            let sprite_color_id = b.read("sprite_color");
-            let sprite_normal_id = b.read("sprite_normal");
-            let shadow_map_id = b.read(SHADOW_MAP_2D_NAME);
-            if let Some(clear) = target_clear {
-                b.write_color_with_clear(target, format, clear);
-            } else {
-                b.write_color(target, format);
-            }
-
-            b.set_execute_with_world(move |ctx, world, res| {
-                let Some(light_buffer) = world.get_resource::<LightBuffer2D>() else {
-                    tracing::warn!("light2d: LightBuffer2D missing; skipping pass");
-                    return;
-                };
-
-                let Some(camera) = camera else {
-                    tracing::warn!("light2d: LightViewport2D or the output missing; skipping pass");
-                    return;
-                };
-
-                let Some(light_bg) = light_buffer.bind_group() else {
-                    tracing::warn!("light2d: lights not streamed; skipping pass");
-                    return;
-                };
-
-                let Some(sprite_color_handle) = res.allocations.texture_handle(sprite_color_id) else {
-                    tracing::warn!("light2d: sprite_color texture handle missing");
-                    return;
-                };
-                let Some(sprite_normal_handle) = res.allocations.texture_handle(sprite_normal_id) else {
-                    tracing::warn!("light2d: sprite_normal texture handle missing");
-                    return;
-                };
-                let Some(shadow_map_handle) = res.allocations.texture_handle(shadow_map_id) else {
-                    tracing::warn!("light2d: shadow_map_2d texture handle missing");
-                    return;
-                };
-
-                let Ok(sprite_color_view) = res.textures.view(sprite_color_handle) else {
-                    tracing::warn!("light2d: sprite_color texture view failed");
-                    return;
-                };
-                let Ok(sprite_normal_view) = res.textures.view(sprite_normal_handle) else {
-                    tracing::warn!("light2d: sprite_normal texture view failed");
-                    return;
-                };
-                let Ok(shadow_map_view) = res.textures.view(shadow_map_handle) else {
-                    tracing::warn!("light2d: shadow_map_2d texture view failed");
-                    return;
-                };
-
-                let Some(shader_package) = shader_package.as_ref() else {
-                    tracing::warn!("light2d: baked shader package is not linked");
-                    return;
-                };
-                // The camera viewport, then the background a clearing camera
-                // lights its sprites over.
-                let view = [
-                    camera,
-                    background.map_or([0.0; 4], |color| {
-                        [color.r as f32, color.g as f32, color.b as f32, color.a as f32]
-                    }),
-                ];
-                let Ok(view_buffer) = view_stream.write(res.gpu, bytemuck::bytes_of(&view), |buffer, bytes| {
-                    ctx.write_buffer(buffer, 0, bytes)
-                }) else {
-                    tracing::warn!("light2d: view uniform buffer creation failed");
-                    return;
-                };
-                let Ok(draw) = build_draw_resources(
-                    res.gpu,
-                    shader_package,
-                    light_buffer.layout(),
-                    sprite_color_view,
-                    sprite_normal_view,
-                    shadow_map_view,
-                    &view_buffer,
-                    background,
-                    format,
-                    &mut resources.lock().expect("light pipeline cache poisoned"),
-                ) else {
-                    tracing::warn!("light2d: failed to build draw resources");
-                    return;
-                };
-
-                let pass = ctx.pass();
-                if let Some((x, y, width, height)) = output_rect {
-                    pass.set_viewport(x as f32, y as f32, width as f32, height as f32, 0.0, 1.0);
-                    pass.set_scissor_rect(x, y, width, height);
-                }
-                pass.set_pipeline(&draw.pipeline);
-                pass.set_bind_group(0, &draw.sprite_bind_group, &[]);
-                pass.set_bind_group(1, light_bg, &[]);
-                pass.set_bind_group(2, &draw.view_bind_group, &[]);
-                pass.draw(0..3, 0..1);
-            });
-        });
     }
 }
 
@@ -250,7 +254,7 @@ fn target_clear(color: acacia_rhi::Color, encode_output: bool) -> acacia_rhi::Co
 }
 
 /// The size of the graph's output, the target the camera renders to.
-fn output_extent(graph: &RenderGraph, world: &World) -> Option<(u32, u32)> {
+fn output_extent(graph: &RhiRenderGraph, world: &World) -> Option<(u32, u32)> {
     let texture = graph.imported_texture(acacia_render::FRAME_TARGET_GRAPH_OUTPUT)?;
     let textures = world.get_resource::<acacia_gpu::TextureStore>()?;
     let texture = textures.texture(texture).ok()?;

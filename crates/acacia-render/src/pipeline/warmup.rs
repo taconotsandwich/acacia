@@ -34,12 +34,12 @@ impl CurrentPipelineWarmTarget {
     }
 }
 
-fn attachment(graph: &RenderGraph, id: VirtualResourceId, world: &World) -> Option<(TextureFormat, u32)> {
+fn attachment(graph: &RhiRenderGraph, id: VirtualResourceId, world: &World) -> Option<(TextureFormat, u32)> {
     match &graph.resources[id.0 as usize].desc {
         VirtualResourceDesc::Texture { format, .. } => Some((
             *format,
             if crate::allocator::sample_resolve(graph, id).is_some() {
-                graph.sample_count()
+                crate::allocator::effective_sample_count(graph, id)
             } else {
                 1
             },
@@ -55,7 +55,7 @@ fn attachment(graph: &RenderGraph, id: VirtualResourceId, world: &World) -> Opti
 }
 
 pub(crate) type WarmPlans = Vec<(
-    std::sync::Arc<dyn crate::feature::AcaciaRenderFeature>,
+    std::sync::Arc<dyn crate::feature::NativeRenderFeature>,
     Option<VirtualResourceId>,
     std::ops::Range<usize>,
 )>;
@@ -81,7 +81,7 @@ impl AcaciaRenderer {
             .get_resource::<FrameTarget>()
             .map(|target| settings.scaled_extent(target.width.max(1), target.height.max(1)))
             .unwrap_or((1, 1));
-        let mut graph = RenderGraph::new(width, height);
+        let mut graph = RhiRenderGraph::new(width, height);
         graph.set_sample_count(settings.sample_count());
         let (name, texture) = world
             .get_resource::<FrameTarget>()
@@ -102,7 +102,7 @@ impl AcaciaRenderer {
     pub(crate) fn warm_built(
         &self,
         world: &mut World,
-        graph: &RenderGraph,
+        graph: &RhiRenderGraph,
         plans: WarmPlans,
     ) -> Result<(), crate::PipelineWarmupError> {
         let settings = world

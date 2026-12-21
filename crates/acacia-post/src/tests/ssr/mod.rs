@@ -72,7 +72,7 @@ fn ssr_ray_direction_flat_mirror() {
 
 #[test]
 fn ssr_builds_trace_passes_before_lighting() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     let world = World::new();
 
     // Provide the inputs that SSR reads
@@ -88,14 +88,14 @@ fn ssr_builds_trace_passes_before_lighting() {
     });
 
     let before = graph.pass_count();
-    AcaciaSsrFeature::new().build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaSsrFeature::new(), &mut graph, &world);
     // The HiZ and radiance trace are the only pre-lighting passes.
     assert_eq!(graph.pass_count(), before + 2);
 }
 
 #[test]
 fn ssr_appears_in_compiled_graph() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     let world = World::new();
 
     // GBuffer writes normal + metallic_roughness
@@ -111,7 +111,7 @@ fn ssr_appears_in_compiled_graph() {
         b.write_color("depth_linear", acacia_rhi::TextureFormat::R32Float);
     });
 
-    AcaciaSsrFeature::new().build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaSsrFeature::new(), &mut graph, &world);
     graph.add_pass("deferred_lighting", |b| {
         b.read("normal");
         b.read("metallic_roughness");
@@ -148,7 +148,7 @@ fn ssr_appears_in_compiled_graph() {
 }
 
 /// A stand-in for a feature around SSR, which only declares its passes.
-struct FrameStep(&'static str, fn(&mut RenderGraph));
+struct FrameStep(&'static str, fn(&mut RhiRenderGraph));
 
 impl AcaciaRenderFeature for FrameStep {
     fn id(&self) -> &'static str {
@@ -157,10 +157,14 @@ impl AcaciaRenderFeature for FrameStep {
     fn name(&self) -> &str {
         self.0
     }
-    fn build(&self, graph: &mut RenderGraph, _world: &World) {
-        (self.1)(graph);
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, _world| {
+            (self.1)(graph);
+        });
     }
 }
+
+impl acacia_render::engine::NativeRenderFeature for FrameStep {}
 
 /// Both SSR features in their canonical order: the g-buffer feeds the trace,
 /// the trace feeds lighting, diffusion publishes the colour lighting shaded,
@@ -199,7 +203,7 @@ fn diffused_frame_pipeline() -> AcaciaRenderer {
 }
 
 /// Whether `reader` takes `resource` from `writer` in the compiled graph.
-fn feeds(graph: &RenderGraph, compiled: &CompiledGraph, writer: &str, resource: &str, reader: &str) -> bool {
+fn feeds(graph: &RhiRenderGraph, compiled: &CompiledGraph, writer: &str, resource: &str, reader: &str) -> bool {
     let id = |name: &str| {
         compiled
             .pass_order
@@ -240,7 +244,7 @@ fn reflections_trace_the_scene_colour_published_after_diffusion() {
             None,
         ));
         prepare_ssr_output(&mut world);
-        let mut graph = RenderGraph::new(SIZE.0, SIZE.1);
+        let mut graph = RhiRenderGraph::new(SIZE.0, SIZE.1);
         pipeline.build_graph(&mut graph, &world);
         graph.set_output("ldr");
         (world, graph)
@@ -300,8 +304,8 @@ fn reflections_trace_the_scene_colour_published_after_diffusion() {
     );
 }
 
-fn ssr_input_graph(width: u32, height: u32) -> RenderGraph {
-    let mut graph = RenderGraph::new(width, height);
+fn ssr_input_graph(width: u32, height: u32) -> RhiRenderGraph {
+    let mut graph = RhiRenderGraph::new(width, height);
     graph.add_compute_pass("depth_copy", |b| {
         b.write_color("depth_linear", TextureFormat::R32Float);
     });
@@ -360,7 +364,7 @@ fn ssr_temporal_resolve_requires_both_history_and_unimported_source_frame() {
 
     let no_history = ssr_view_world(&mut store, view, SIZE);
     let mut graph = ssr_input_graph(SIZE.0, SIZE.1);
-    AcaciaSsrFeature::new().build(&mut graph, &no_history);
+    acacia_render::engine::run_feature_passes(&AcaciaSsrFeature::new(), &mut graph, &no_history);
     assert_eq!(pass_names(&graph), ["depth_copy", "gbuffer", "ssr_hiz", "ssr"]);
     assert_eq!(graph.pass(2).unwrap().kind(), PassKind::Compute);
     assert_eq!(graph.pass(3).unwrap().kind(), PassKind::Compute);
@@ -390,7 +394,7 @@ fn ssr_temporal_resolve_requires_both_history_and_unimported_source_frame() {
     let blocked_world = ssr_view_world(&mut store, view, SIZE);
     let mut blocked_graph = ssr_input_graph(SIZE.0, SIZE.1);
     blocked_graph.import_texture("ssr_source_previous", kept);
-    AcaciaSsrFeature::new().build(&mut blocked_graph, &blocked_world);
+    acacia_render::engine::run_feature_passes(&AcaciaSsrFeature::new(), &mut blocked_graph, &blocked_world);
     assert_eq!(pass_names(&blocked_graph), ["depth_copy", "gbuffer", "ssr_hiz", "ssr"]);
     assert!(!blocked_graph.has_resource("ssr_trace"));
 }
@@ -411,7 +415,7 @@ fn ssr_build_requires_hiz_trace_history_and_optional_resolve_stages() {
     // Frame 1 (non-temporal): `ssr_hiz`, `ssr`, and `history` are required; `resolve` is not.
     let mut world = ssr_view_world(&mut store, view, SIZE);
     prepare_ssr_output(&mut world);
-    let mut graph = RenderGraph::new(SIZE.0, SIZE.1);
+    let mut graph = RhiRenderGraph::new(SIZE.0, SIZE.1);
     pipeline.build_graph(&mut graph, &world);
     for producer in [SsrProducer::DepthCopy, SsrProducer::GBuffer, SsrProducer::Subsurface] {
         SsrTemporalState::producer_attempt(&world, &graph, producer)
@@ -440,7 +444,7 @@ fn ssr_build_requires_hiz_trace_history_and_optional_resolve_stages() {
     // Frame 2 (temporal): `ssr_temporal` runs and `RESOLVE_ENCODED` is also required.
     let mut world = ssr_view_world(&mut store, view, SIZE);
     prepare_ssr_output(&mut world);
-    let mut graph = RenderGraph::new(SIZE.0, SIZE.1);
+    let mut graph = RhiRenderGraph::new(SIZE.0, SIZE.1);
     pipeline.build_graph(&mut graph, &world);
     assert!(pass_names(&graph).contains(&"ssr_temporal"));
     for producer in [SsrProducer::DepthCopy, SsrProducer::GBuffer, SsrProducer::Subsurface] {

@@ -1,7 +1,6 @@
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_render::feature::AcaciaRenderFeature;
-use acacia_render::graph::RenderGraph;
+use acacia_render::engine::RhiRenderGraph;
 use acacia_render::{CameraSourceKind, CurrentRenderCamera, RenderTargetSettings, ScreenSize};
 use acacia_rhi::TextureFormat;
 use acacia_shader::ShaderVariantCache;
@@ -214,12 +213,12 @@ fn secondary_window_renders_its_own_screen_camera_canvas_without_primary_bleed()
     acacia_ui_paint::ui_gpu_upload_system(&mut world);
 
     // Graph for secondary window emits only 1 ui_screen_camera pass (not primary's pass).
-    let mut inspect_graph = RenderGraph::new(SIZE, SIZE);
+    let mut inspect_graph = RhiRenderGraph::new(SIZE, SIZE);
     inspect_graph.add_pass("scene", |pass| {
         pass.write_color("ldr", format);
         pass.write_depth("depth", acacia_render::RenderTargetSettings::default().depth_format);
     });
-    AcaciaUIScreenCameraFeature.build(&mut inspect_graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaUIScreenCameraFeature, &mut inspect_graph, &world);
     let cam_passes = acacia_render::debug::pass_names(&inspect_graph)
         .into_iter()
         .filter(|&name| name == "ui_screen_camera")

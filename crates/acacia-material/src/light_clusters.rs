@@ -13,7 +13,6 @@ use acacia_render::RenderPassEvent;
 use acacia_render::config::FeatureSettingError;
 use acacia_render::config::settings::{setting_u32, u32_field};
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPaths};
-use acacia_render::graph::RenderGraph;
 use acacia_render3d::render_camera_3d;
 
 use crate::camera_uniforms::CameraUniformBuffer;
@@ -145,27 +144,6 @@ impl AcaciaRenderFeature for AcaciaLightClustersFeature {
         "acacia::light_clusters"
     }
 
-    fn settings_schema(&self) -> SettingSchema {
-        SettingSchema::new(
-            self.id().to_owned(),
-            vec![
-                u32_field("tile_size", 16, 1, None),
-                u32_field("cluster_count_z", 24, 1, None),
-                u32_field("max_lights_per_cluster", 64, 1, None),
-            ],
-        )
-        .expect("light cluster settings schema")
-    }
-
-    fn apply_settings(&mut self, settings: &SettingBlock) -> Result<(), FeatureSettingError> {
-        *self = Self::with_config(LightClustersConfig {
-            tile_size: setting_u32(settings, "tile_size")?,
-            cluster_count_z: setting_u32(settings, "cluster_count_z")?,
-            max_lights_per_cluster: setting_u32(settings, "max_lights_per_cluster")?,
-        });
-        Ok(())
-    }
-
     fn event(&self) -> Option<RenderPassEvent> {
         Some(RenderPassEvent::PrePasses)
     }
@@ -180,14 +158,6 @@ impl AcaciaRenderFeature for AcaciaLightClustersFeature {
         RenderingPaths::ALL
     }
 
-    fn required_by(&self) -> RenderingPaths {
-        RenderingPaths::ALL
-    }
-
-    fn clusters_lights(&self) -> bool {
-        true
-    }
-
     fn name(&self) -> &str {
         "Light Clusters"
     }
@@ -196,6 +166,118 @@ impl AcaciaRenderFeature for AcaciaLightClustersFeature {
         "Lists the lights reaching each cluster of the view for every lit pass"
     }
 
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            let params = self.cluster_params(graph.viewport_width(), graph.viewport_height(), world);
+            let cluster_count = params
+                .tile_count_x
+                .saturating_mul(params.tile_count_y)
+                .saturating_mul(params.cluster_count_z)
+                .max(1);
+            let clusters_size = u64::from(cluster_count).saturating_mul(std::mem::size_of::<LightClusterGpu>() as u64);
+            let indices_size = u64::from(cluster_count)
+                .saturating_mul(u64::from(
+                    self.config.max_lights_per_cluster + params.reflection_probe_count,
+                ))
+                .saturating_mul(std::mem::size_of::<u32>() as u64);
+            let parameters = world
+                .get_resource::<acacia_render::CurrentViewHistory>()
+                .map(|history| history.state().get_or_default::<ClusterParameters>())
+                .unwrap_or_else(|| Arc::clone(&self.parameters));
+            graph.import_buffer("light_cluster_params", parameters.buffer(params));
+            let pipeline_cache = Arc::clone(&self.pipeline);
+            graph.add_compute_pass("light_clusters", |b| {
+                let params_id = b.read_buffer("light_cluster_params");
+                let clusters_id = b.write_buffer(
+                    "light_clusters",
+                    acacia_rhi::BufferUsages::STORAGE,
+                    clusters_size.max(std::mem::size_of::<LightClusterGpu>() as u64),
+                );
+                let indices_id = b.write_buffer(
+                    "light_cluster_indices",
+                    acacia_rhi::BufferUsages::STORAGE,
+                    indices_size.max(std::mem::size_of::<u32>() as u64),
+                );
+                b.set_compute_execute_with_world(move |ctx, world, res| {
+                    let Some(camera_ub) = world.get_resource::<CameraUniformBuffer>() else {
+                        tracing::warn!("light_clusters: CameraUniformBuffer missing");
+                        return;
+                    };
+                    let Some(light_buffer) = world.get_resource::<LightBuffer3D>() else {
+                        tracing::warn!("light_clusters: LightBuffer3D missing");
+                        return;
+                    };
+
+                    let Some(params_buffer) = res.allocations.buffer(params_id, res.buffers) else {
+                        return;
+                    };
+                    let Some(clusters_handle) = res.allocations.buffer_handle(clusters_id) else {
+                        return;
+                    };
+                    let Some(indices_handle) = res.allocations.buffer_handle(indices_id) else {
+                        return;
+                    };
+
+                    let Ok(camera_layout) = res.bind_groups.get_layout(camera_ub.layout) else {
+                        return;
+                    };
+                    let Ok(light_layout) = res.bind_groups.get_layout(light_buffer.bind_group_layout) else {
+                        return;
+                    };
+                    let Ok(camera_bg) = res.bind_groups.get_group(camera_ub.bind_group) else {
+                        return;
+                    };
+                    let Ok(light_bg) = res.bind_groups.get_group(light_buffer.bind_group) else {
+                        return;
+                    };
+                    let Ok(clusters_buffer) = res.buffers.get(clusters_handle) else {
+                        return;
+                    };
+                    let Ok(indices_buffer) = res.buffers.get(indices_handle) else {
+                        return;
+                    };
+
+                    let key = ClusterPipelineKey {
+                        device: res.gpu.id(),
+                        scene_layouts: [camera_ub.layout, light_buffer.bind_group_layout],
+                    };
+                    let Some(cluster) = pipeline_cache.for_world(world, res.gpu, key, [camera_layout, light_layout])
+                    else {
+                        return;
+                    };
+
+                    let reflections = world.get_resource::<crate::reflections::ReflectionLighting>();
+                    let reflection_table = reflections
+                        .as_deref()
+                        .filter(|_| params.reflection_probe_count > 0)
+                        .map_or(&cluster.empty_probes, |lighting| &lighting.table);
+                    let Ok(cluster_bg) = res.gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+                        label: Some("light_clusters_compute"),
+                        layout: &cluster.cluster_layout,
+                        entries: &[
+                            buffer_entry(0, params_buffer),
+                            buffer_entry(1, clusters_buffer),
+                            buffer_entry(2, indices_buffer),
+                            buffer_entry(3, reflection_table),
+                        ],
+                    }) else {
+                        tracing::warn!("light_clusters: cluster bind group creation failed");
+                        return;
+                    };
+
+                    let pass = ctx.pass();
+                    pass.set_pipeline(&cluster.pipeline);
+                    pass.set_bind_group(0, camera_bg, &[]);
+                    pass.set_bind_group(1, light_bg, &[]);
+                    pass.set_bind_group(2, &cluster_bg, &[]);
+                    pass.dispatch_workgroups(div_ceil(cluster_count, WORKGROUP_SIZE), 1, 1);
+                });
+            });
+        });
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for AcaciaLightClustersFeature {
     fn requires(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Buffer("light_buffer".into())]
     }
@@ -235,111 +317,33 @@ impl AcaciaRenderFeature for AcaciaLightClustersFeature {
         Ok(())
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
-        let params = self.cluster_params(graph.viewport_width(), graph.viewport_height(), world);
-        let cluster_count = params
-            .tile_count_x
-            .saturating_mul(params.tile_count_y)
-            .saturating_mul(params.cluster_count_z)
-            .max(1);
-        let clusters_size = u64::from(cluster_count).saturating_mul(std::mem::size_of::<LightClusterGpu>() as u64);
-        let indices_size = u64::from(cluster_count)
-            .saturating_mul(u64::from(
-                self.config.max_lights_per_cluster + params.reflection_probe_count,
-            ))
-            .saturating_mul(std::mem::size_of::<u32>() as u64);
-        let parameters = world
-            .get_resource::<acacia_render::CurrentViewHistory>()
-            .map(|history| history.state().get_or_default::<ClusterParameters>())
-            .unwrap_or_else(|| Arc::clone(&self.parameters));
-        graph.import_buffer("light_cluster_params", parameters.buffer(params));
-        let pipeline_cache = Arc::clone(&self.pipeline);
-        graph.add_compute_pass("light_clusters", |b| {
-            let params_id = b.read_buffer("light_cluster_params");
-            let clusters_id = b.write_buffer(
-                "light_clusters",
-                acacia_rhi::BufferUsages::STORAGE,
-                clusters_size.max(std::mem::size_of::<LightClusterGpu>() as u64),
-            );
-            let indices_id = b.write_buffer(
-                "light_cluster_indices",
-                acacia_rhi::BufferUsages::STORAGE,
-                indices_size.max(std::mem::size_of::<u32>() as u64),
-            );
-            b.set_compute_execute_with_world(move |ctx, world, res| {
-                let Some(camera_ub) = world.get_resource::<CameraUniformBuffer>() else {
-                    tracing::warn!("light_clusters: CameraUniformBuffer missing");
-                    return;
-                };
-                let Some(light_buffer) = world.get_resource::<LightBuffer3D>() else {
-                    tracing::warn!("light_clusters: LightBuffer3D missing");
-                    return;
-                };
+    fn settings_schema(&self) -> SettingSchema {
+        SettingSchema::new(
+            self.id().to_owned(),
+            vec![
+                u32_field("tile_size", 16, 1, None),
+                u32_field("cluster_count_z", 24, 1, None),
+                u32_field("max_lights_per_cluster", 64, 1, None),
+            ],
+        )
+        .expect("light cluster settings schema")
+    }
 
-                let Some(params_buffer) = res.allocations.buffer(params_id, res.buffers) else {
-                    return;
-                };
-                let Some(clusters_handle) = res.allocations.buffer_handle(clusters_id) else {
-                    return;
-                };
-                let Some(indices_handle) = res.allocations.buffer_handle(indices_id) else {
-                    return;
-                };
-
-                let Ok(camera_layout) = res.bind_groups.get_layout(camera_ub.layout) else {
-                    return;
-                };
-                let Ok(light_layout) = res.bind_groups.get_layout(light_buffer.bind_group_layout) else {
-                    return;
-                };
-                let Ok(camera_bg) = res.bind_groups.get_group(camera_ub.bind_group) else {
-                    return;
-                };
-                let Ok(light_bg) = res.bind_groups.get_group(light_buffer.bind_group) else {
-                    return;
-                };
-                let Ok(clusters_buffer) = res.buffers.get(clusters_handle) else {
-                    return;
-                };
-                let Ok(indices_buffer) = res.buffers.get(indices_handle) else {
-                    return;
-                };
-
-                let key = ClusterPipelineKey {
-                    device: res.gpu.id(),
-                    scene_layouts: [camera_ub.layout, light_buffer.bind_group_layout],
-                };
-                let Some(cluster) = pipeline_cache.for_world(world, res.gpu, key, [camera_layout, light_layout]) else {
-                    return;
-                };
-
-                let reflections = world.get_resource::<crate::reflections::ReflectionLighting>();
-                let reflection_table = reflections
-                    .as_deref()
-                    .filter(|_| params.reflection_probe_count > 0)
-                    .map_or(&cluster.empty_probes, |lighting| &lighting.table);
-                let Ok(cluster_bg) = res.gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
-                    label: Some("light_clusters_compute"),
-                    layout: &cluster.cluster_layout,
-                    entries: &[
-                        buffer_entry(0, params_buffer),
-                        buffer_entry(1, clusters_buffer),
-                        buffer_entry(2, indices_buffer),
-                        buffer_entry(3, reflection_table),
-                    ],
-                }) else {
-                    tracing::warn!("light_clusters: cluster bind group creation failed");
-                    return;
-                };
-
-                let pass = ctx.pass();
-                pass.set_pipeline(&cluster.pipeline);
-                pass.set_bind_group(0, camera_bg, &[]);
-                pass.set_bind_group(1, light_bg, &[]);
-                pass.set_bind_group(2, &cluster_bg, &[]);
-                pass.dispatch_workgroups(div_ceil(cluster_count, WORKGROUP_SIZE), 1, 1);
-            });
+    fn apply_settings(&mut self, settings: &SettingBlock) -> Result<(), FeatureSettingError> {
+        *self = Self::with_config(LightClustersConfig {
+            tile_size: setting_u32(settings, "tile_size")?,
+            cluster_count_z: setting_u32(settings, "cluster_count_z")?,
+            max_lights_per_cluster: setting_u32(settings, "max_lights_per_cluster")?,
         });
+        Ok(())
+    }
+
+    fn required_by(&self) -> RenderingPaths {
+        RenderingPaths::ALL
+    }
+
+    fn clusters_lights(&self) -> bool {
+        true
     }
 }
 

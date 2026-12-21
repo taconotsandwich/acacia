@@ -2,7 +2,7 @@ use super::*;
 use crate::resource::VirtualResourceDesc;
 
 impl DepthResolveGpu {
-    pub(crate) fn warm(&self, gpu: &GpuDevice, graph: &RenderGraph, order: &[PassId]) -> Result<(), GpuError> {
+    pub(crate) fn warm(&self, gpu: &GpuDevice, graph: &RhiRenderGraph, order: &[PassId]) -> Result<(), GpuError> {
         let format = |id: VirtualResourceId| match graph.resources[id.0 as usize].desc {
             VirtualResourceDesc::Texture { format, .. } => Ok(format),
             _ => Err(GpuError::Command("resolve source is not a graph texture".into())),

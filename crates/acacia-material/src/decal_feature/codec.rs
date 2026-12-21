@@ -24,7 +24,7 @@ const PACKED: [(&str, TextureFormat); 3] = [
     ("metallic_roughness", TextureFormat::Rg16Uint),
 ];
 
-pub(super) fn build(graph: &mut RenderGraph, world: &World, decode: bool) {
+pub(super) fn build(graph: &mut RhiRenderGraph, world: &World, decode: bool) {
     let settings = world
         .get_resource::<RenderTargetSettings>()
         .map(|settings| *settings)

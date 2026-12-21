@@ -2,13 +2,16 @@ use std::cell::{Cell, RefCell};
 use std::ptr::NonNull;
 
 use acacia_core::Entity;
-use acacia_ffi_abi::slice;
-use acacia_render::script_feature::{MAX_PASS_BUFFER_BYTES, ScriptPassError};
-use acacia_render::{AcaciaRenderPipelineFrame, frame_execute_pass_buffer, frame_render_camera_by_address};
+use acacia_render::engine::{begin_frame_script_graph, finish_frame_script_graph};
+use acacia_render::{AcaciaRenderPipelineFrame, frame_render_camera_by_address};
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::{StatusCode, report};
 
 use super::features::parse_kind;
+use super::render_graph::{
+    abort_owned_render_graph, clear_last_graph_error, push_owned_render_graph, record_graph_error,
+    take_owned_render_graph,
+};
 
 struct ActiveFrameEntry {
     frame: NonNull<AcaciaRenderPipelineFrame<'static>>,
@@ -105,14 +108,6 @@ fn with_active_frame_mut<R>(f: impl FnOnce(&mut AcaciaRenderPipelineFrame<'_>) -
     Some(f(frame))
 }
 
-fn pass_error_status(err: ScriptPassError) -> StatusCode {
-    set_last_error(&err.to_string());
-    match err {
-        ScriptPassError::RenderGraph { .. } => StatusCode::InternalError,
-        _ => StatusCode::InvalidArgument,
-    }
-}
-
 /// Render every planned camera of the active [`AcaciaRenderPipelineFrame`] in
 /// default priority order.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -185,46 +180,52 @@ pub extern "C" fn acacia_render_pipeline_frame_render_camera(
     })
 }
 
-/// Validate and execute a versioned ARPB declared pass buffer natively on the
-/// active [`AcaciaRenderPipelineFrame`].
-///
-/// # Safety
-///
-/// `passes_ptr` references `passes_len` readable bytes (or is null when `passes_len` is 0).
+/// Begin a scoped frame-level [`acacia_render::RenderGraph`] on the active
+/// [`AcaciaRenderPipelineFrame`].
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_render_pipeline_frame_execute_passes(
-    passes_ptr: *const u8,
-    passes_len: i32,
-) -> StatusCode {
+pub extern "C" fn acacia_render_pipeline_frame_begin_graph() -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        if passes_len < 0 || passes_len as usize > MAX_PASS_BUFFER_BYTES {
-            set_last_error(&format!(
-                "pass buffer length {passes_len} is out of bounds (max {MAX_PASS_BUFFER_BYTES})"
-            ));
-            return StatusCode::InvalidArgument;
-        }
-        // SAFETY: caller guarantees readable byte span of `passes_len` bytes.
-        let passes_bytes = match unsafe { slice(passes_ptr, passes_len) } {
-            Ok(bytes) => bytes,
-            Err(err) => return report("passes_ptr", err),
-        };
-        if passes_bytes.is_empty() {
-            return with_active_frame_mut(|_| StatusCode::Ok).unwrap_or_else(|| {
-                set_last_error("no active render pipeline frame on this thread");
-                StatusCode::NotReady
-            });
-        }
-
-        with_active_frame_mut(|frame| match frame_execute_pass_buffer(frame, passes_bytes) {
-            Ok(()) => StatusCode::Ok,
-            Err(err) => pass_error_status(err),
+        clear_last_graph_error();
+        with_active_frame_mut(|frame| {
+            let (graph, ctx_desc) = begin_frame_script_graph(frame);
+            push_owned_render_graph(graph, ctx_desc);
+            StatusCode::Ok
         })
         .unwrap_or_else(|| {
             set_last_error("no active render pipeline frame on this thread");
             StatusCode::NotReady
         })
     })
+}
+
+/// Execute the scoped frame-level [`acacia_render::RenderGraph`] natively on
+/// the active [`AcaciaRenderPipelineFrame`].
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_render_pipeline_frame_execute_graph() -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        clear_last_graph_error();
+        let graph = match take_owned_render_graph() {
+            Ok(graph) => graph,
+            Err(status) => return status,
+        };
+        with_active_frame_mut(|frame| match finish_frame_script_graph(frame, graph) {
+            Ok(()) => StatusCode::Ok,
+            Err(error) => record_graph_error(error),
+        })
+        .unwrap_or_else(|| {
+            set_last_error("no active render pipeline frame on this thread");
+            StatusCode::NotReady
+        })
+    })
+}
+
+/// Abort and discard an uncommitted frame-level [`acacia_render::RenderGraph`].
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_render_pipeline_frame_abort_graph() {
+    acacia_ffi_abi::guard(abort_owned_render_graph);
 }
 
 #[cfg(test)]

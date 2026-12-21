@@ -48,13 +48,13 @@ fn disabled_bloom_is_inactive() {
 
 #[test]
 fn bloom_builds_expected_pass_names() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     let world = World::new();
 
     graph.add_pass("lighting", |b| {
         b.write_color("hdr", acacia_rhi::TextureFormat::Rgba16Float);
     });
-    AcaciaBloomFeature::new().build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaBloomFeature::new(), &mut graph, &world);
 
     let names = acacia_render::debug::pass_names(&graph);
     assert!(names.contains(&"bloom_prefilter"));
@@ -66,13 +66,13 @@ fn bloom_builds_expected_pass_names() {
 
 #[test]
 fn bloom_passes_survive_when_hdr_is_consumed() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     let world = World::new();
 
     graph.add_pass("lighting", |b| {
         b.write_color("hdr", acacia_rhi::TextureFormat::Rgba16Float);
     });
-    AcaciaBloomFeature::new().build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaBloomFeature::new(), &mut graph, &world);
     graph.add_pass("tonemap", |b| {
         b.read("bloomed_hdr");
         b.write_color("ldr", acacia_rhi::TextureFormat::Rgba8UnormSrgb);

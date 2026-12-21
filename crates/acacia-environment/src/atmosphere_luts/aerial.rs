@@ -9,7 +9,7 @@ use acacia_gpu::api::{
 };
 use acacia_gpu::{GpuDevice, GpuError};
 use acacia_material::CameraUniformBuffer;
-use acacia_render::{EnvironmentEffects, RenderGraph, ResourceSizing, camera::CurrentRenderCameraOutput};
+use acacia_render::{EnvironmentEffects, ResourceSizing, camera::CurrentRenderCameraOutput, engine::RhiRenderGraph};
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, SamplerDescriptor, ShaderStages,
     StorageTextureAccess, TextureViewDimension,
@@ -91,7 +91,7 @@ impl AerialGpu {
 
 /// Build only when the view has both a valid atmosphere and camera. The
 /// consumer schedules this before its draw, so these textures have a reader.
-pub(super) fn build(graph: &mut RenderGraph, world: &World, slices: u32) -> bool {
+pub(super) fn build(graph: &mut RhiRenderGraph, world: &World, slices: u32) -> bool {
     if !(1..=128).contains(&slices) {
         return false;
     }

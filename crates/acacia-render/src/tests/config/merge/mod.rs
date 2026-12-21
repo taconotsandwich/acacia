@@ -1,4 +1,5 @@
 use super::*;
+use crate::AcaciaRenderFeature;
 use crate::RenderPassEvent;
 use crate::config::RenderFeatureDescriptor;
 use acacia_binary::{Table, Value};
@@ -26,8 +27,10 @@ impl AcaciaRenderFeature for TaggedFeature {
     fn order(&self) -> i32 {
         self.place.map_or(0, |(_, order)| order)
     }
-    fn build(&self, _graph: &mut crate::RenderGraph, _world: &World) {}
+    fn add_passes(&self, _graph: &mut crate::RenderGraph, _ctx: &crate::RenderGraphContext<'_>) {}
 }
+
+impl crate::engine::NativeRenderFeature for TaggedFeature {}
 
 /// Where the built-in feature `id` draws, for the ones these tests stand in
 /// for: the 3D chain's, the 2D-only chain's sprites into `hdr`, and the
@@ -109,7 +112,7 @@ fn builtin_kinds(id: &str) -> &'static [CameraSourceKind] {
 type Construct = fn(
     &'static str,
     CameraSourceKind,
-) -> Result<Box<dyn AcaciaRenderFeature>, Box<dyn std::error::Error + Send + Sync>>;
+) -> Result<Box<dyn crate::engine::NativeRenderFeature>, Box<dyn std::error::Error + Send + Sync>>;
 
 /// A registry of a stand-in for each of `ids`, serving the kinds its
 /// built-in serves, that `construct` builds; the temporal resolve is the

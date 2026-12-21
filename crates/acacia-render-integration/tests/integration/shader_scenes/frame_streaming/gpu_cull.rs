@@ -5,8 +5,8 @@ use acacia_gpu::test_helpers::try_init_gpu;
 use acacia_gpu::{GpuBindGroupId, GpuBufferId, GpuDevice, GpuTextureId};
 use acacia_material::opaque_batches::builder::{OpaqueSourceEntry, build_opaque_batch_plan};
 use acacia_material::opaque_batches::{AcaciaOpaqueCompactionFeature, AlphaVariant, BatchPipelineSpec, OpaqueBucket};
+use acacia_render::engine::RhiRenderGraph;
 use acacia_render::feature::AcaciaRenderFeature;
-use acacia_render::graph::RenderGraph;
 use acacia_render3d::gpu_cull::AcaciaGpuCullFeature;
 use acacia_render3d::{InstanceBuffer, InstanceData, InstanceTable};
 use acacia_rhi::TextureFormat;
@@ -88,12 +88,12 @@ fn draw(
     gpu: &GpuDevice,
     frames: &mut Frames,
     world: &World,
-    feature: &dyn AcaciaRenderFeature,
+    feature: &dyn acacia_render::engine::NativeRenderFeature,
     outputs: (&str, &str),
     target: GpuTextureId,
 ) {
-    let mut graph = RenderGraph::new(SIZE, SIZE);
-    feature.build(&mut graph, world);
+    let mut graph = RhiRenderGraph::new(SIZE, SIZE);
+    acacia_render::engine::run_feature_passes(&feature, &mut graph, world);
     graph.import_texture("target", target);
     graph.add_pass("culled_draw", |pass| {
         pass.read_buffer(outputs.0);
@@ -114,7 +114,7 @@ fn still_frames_write_no_cull_parameters() {
     let world = cull_world(&gpu, &mut frames);
     struct FeatureCase {
         name: &'static str,
-        feature: Box<dyn AcaciaRenderFeature>,
+        feature: Box<dyn acacia_render::engine::NativeRenderFeature>,
         outputs: (&'static str, &'static str),
         want: (u64, u64),
     }

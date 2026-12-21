@@ -10,8 +10,7 @@ use crate::camera::{
     CameraClearMode, CurrentRenderCamera, CurrentRenderCameraOutput, CurrentRenderView, RenderViewSpace,
 };
 use crate::debug::compiled_pass_names;
-use crate::feature::AcaciaRenderFeature;
-use crate::graph::RenderGraph;
+use crate::graph::RhiRenderGraph;
 use crate::plugin::RenderCorePlugin;
 use crate::reactive::REACTIVE;
 use crate::target_settings::RenderTargetSettings;
@@ -56,7 +55,7 @@ fn features_register_on_opposite_sides_of_presentation() {
         .line(Vec3::ZERO, Vec3::Y, CoreColor::WHITE);
     world.insert_resource(collect_frame(&Gizmos2D::new(), &g3));
 
-    let mut graph = RenderGraph::new(128, 128);
+    let mut graph = RhiRenderGraph::new(128, 128);
     graph.add_pass("scene", |builder| {
         builder.write_color("hdr", acacia_rhi::TextureFormat::Rgba16Float);
         builder.write_depth("depth", acacia_rhi::TextureFormat::Depth32Float);
@@ -66,7 +65,7 @@ fn features_register_on_opposite_sides_of_presentation() {
         builder.write_color("sss_hdr", acacia_rhi::TextureFormat::Rgba16Float);
         builder.publish_scene_color("sss_hdr");
     });
-    AcaciaImmediateDepthFeature.build(&mut graph, &world);
+    crate::engine::run_feature_passes(&AcaciaImmediateDepthFeature, &mut graph, &world);
     graph.add_pass("tonemap", |builder| {
         builder.read_scene_color();
         builder.write_color("ldr", acacia_rhi::TextureFormat::Rgba8UnormSrgb);
@@ -76,7 +75,7 @@ fn features_register_on_opposite_sides_of_presentation() {
         builder.read("ldr");
         builder.write_to("swapchain");
     });
-    AcaciaImmediateOverlayFeature.build(&mut graph, &world);
+    crate::engine::run_feature_passes(&AcaciaImmediateOverlayFeature, &mut graph, &world);
     graph.set_output("swapchain");
 
     let compiled = graph.compile().expect("immediate graph should compile");
@@ -106,14 +105,14 @@ fn depth_feature_draws_vertex_colours_as_authored_under_any_exposure() {
     g3.triangle(Vec3::ZERO, Vec3::X, Vec3::Y, tri_c);
     world.insert_resource(collect_frame(&Gizmos2D::new(), &g3));
 
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     graph.add_pass("scene", |builder| {
         builder.write_color("hdr", acacia_rhi::TextureFormat::Rgba16Float);
         builder.write_depth("depth", acacia_rhi::TextureFormat::Depth32Float);
     });
     let pass_count = graph.pass_count();
 
-    AcaciaImmediateDepthFeature.build(&mut graph, &world);
+    crate::engine::run_feature_passes(&AcaciaImmediateDepthFeature, &mut graph, &world);
 
     assert_eq!(graph.pass_count(), pass_count + 1);
     let (visible, occluded) = depth_batches_for_camera(&world).expect("depth batch should be prepared");
@@ -177,12 +176,12 @@ fn a_jittered_view_marks_what_its_depth_tested_primitives_cover_reactive() {
         g3.triangle(Vec3::ZERO, Vec3::X, Vec3::Y, CoreColor::WHITE);
         world.insert_resource(collect_frame(&Gizmos2D::new(), &g3));
 
-        let mut graph = RenderGraph::new(64, 64);
+        let mut graph = RhiRenderGraph::new(64, 64);
         graph.add_pass("scene", |builder| {
             builder.write_color("hdr", acacia_rhi::TextureFormat::Rgba16Float);
             builder.write_depth("depth", acacia_rhi::TextureFormat::Depth32Float);
         });
-        AcaciaImmediateDepthFeature.build(&mut graph, &world);
+        crate::engine::run_feature_passes(&AcaciaImmediateDepthFeature, &mut graph, &world);
         assert_eq!(graph.has_resource(REACTIVE), jitters, "jitters {jitters}");
 
         let reactive = graph.has_resource(REACTIVE);
@@ -225,7 +224,7 @@ fn a_2d_view_draws_overlay_primitives_without_the_3d_depth_pass() {
     g2.line(Vec2::ZERO, Vec2::Y, CoreColor::WHITE);
     world.insert_resource(collect_frame(&g2, &Gizmos3D::new()));
 
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     graph.add_pass("scene", |builder| {
         builder.write_color("hdr", acacia_rhi::TextureFormat::Rgba16Float);
         builder.write_depth("depth", acacia_rhi::TextureFormat::Depth32Float);
@@ -233,9 +232,9 @@ fn a_2d_view_draws_overlay_primitives_without_the_3d_depth_pass() {
     graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
     let pass_count = graph.pass_count();
 
-    AcaciaImmediateDepthFeature.build(&mut graph, &world);
+    crate::engine::run_feature_passes(&AcaciaImmediateDepthFeature, &mut graph, &world);
     assert_eq!(graph.pass_count(), pass_count);
-    AcaciaImmediateOverlayFeature.build(&mut graph, &world);
+    crate::engine::run_feature_passes(&AcaciaImmediateOverlayFeature, &mut graph, &world);
     assert_eq!(graph.pass_count(), pass_count + 1);
 }
 

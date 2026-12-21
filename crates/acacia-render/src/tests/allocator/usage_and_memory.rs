@@ -1,5 +1,5 @@
 use super::*;
-use crate::graph::RenderGraph;
+use crate::graph::RhiRenderGraph;
 use crate::motion::{MOTION, MOTION_FORMAT};
 use crate::timestamp_test_support::Fixture;
 use acacia_gpu::GpuTextureId;
@@ -27,7 +27,7 @@ impl AllocationHarness {
         }
     }
 
-    fn allocate(&mut self, graph: &RenderGraph) -> (CompiledGraph, ResourceAllocations) {
+    fn allocate(&mut self, graph: &RhiRenderGraph) -> (CompiledGraph, ResourceAllocations) {
         let compiled = graph.compile().unwrap();
         let allocs = ResourceAllocations::allocate(
             &compiled,
@@ -69,7 +69,7 @@ impl AllocationHarness {
 #[test]
 fn non_sampled_msaa_attachments_omit_texture_binding_without_resolves() {
     let mut h = AllocationHarness::new();
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     graph.set_sample_count(4);
     graph.add_pass("geometry", |b| {
         b.write_color("hdr", TextureFormat::Rgba16Float);
@@ -91,7 +91,7 @@ fn non_sampled_msaa_attachments_omit_texture_binding_without_resolves() {
 #[test]
 fn depth_resolve_grants_texture_binding_to_depth_only_when_resolved() {
     let mut h = AllocationHarness::new();
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     graph.set_sample_count(4);
     graph.add_pass("opaque", |b| {
         b.write_color("hdr", TextureFormat::Rgba16Float);
@@ -121,7 +121,7 @@ fn depth_resolve_grants_texture_binding_to_depth_only_when_resolved() {
 #[test]
 fn motion_resolve_grants_texture_binding_without_companion_or_pass_sampling() {
     let mut h = AllocationHarness::new();
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     graph.set_sample_count(4);
     graph.add_pass("opaque", |b| {
         b.write_depth("depth", TextureFormat::Depth32Float);
@@ -154,7 +154,7 @@ fn motion_resolve_grants_texture_binding_without_companion_or_pass_sampling() {
 #[test]
 fn companion_resolve_grants_texture_binding_and_skips_unrelated_nearest_sample() {
     let mut h = AllocationHarness::new();
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     graph.set_sample_count(4);
     graph.add_pass("gbuffer", |b| {
         b.write_color("model", TextureFormat::Rgba8Uint);
@@ -188,7 +188,7 @@ fn companion_resolve_grants_texture_binding_and_skips_unrelated_nearest_sample()
 fn packed_alpha_attachment_gets_texture_binding_only_when_resolved() {
     let mut h = AllocationHarness::new();
 
-    let mut resolved = RenderGraph::new(64, 64);
+    let mut resolved = RhiRenderGraph::new(64, 64);
     resolved.set_sample_count(4);
     resolved.add_pass("geometry", |b| {
         b.write_color("emissive", TextureFormat::Rgba16Float);
@@ -221,7 +221,7 @@ fn packed_alpha_attachment_gets_texture_binding_only_when_resolved() {
     );
     allocs_resolved.release_all(&mut h.pool, &mut h.buffer_pool);
 
-    let mut unresolved = RenderGraph::new(64, 64);
+    let mut unresolved = RhiRenderGraph::new(64, 64);
     unresolved.set_sample_count(4);
     unresolved.add_pass("geometry", |b| {
         b.write_color("emissive", TextureFormat::Rgba16Float);
@@ -258,7 +258,7 @@ fn pass_multisampled_read_grants_texture_binding_without_depth_resolve() {
         MemoryIntent::GpuOnly,
     );
 
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     graph.set_sample_count(4);
     graph.add_pass("geometry", |b| {
         b.write_color("hdr", TextureFormat::Rgba16Float);
@@ -292,7 +292,7 @@ fn transient_attachment_intent_used_only_when_average_unloaded_and_not_sampled()
     let pre_transient =
         transient_harness.seed_msaa_color_pool(TextureUsages::RENDER_ATTACHMENT, MemoryIntent::TransientAttachment);
 
-    let mut cleared = RenderGraph::new(64, 64);
+    let mut cleared = RhiRenderGraph::new(64, 64);
     cleared.set_sample_count(4);
     cleared.add_pass("geometry", |b| {
         b.write_color("hdr", TextureFormat::Rgba16Float);
@@ -310,7 +310,7 @@ fn transient_attachment_intent_used_only_when_average_unloaded_and_not_sampled()
     let mut loaded_harness = AllocationHarness::new();
     let pre_gpu_only = loaded_harness.seed_msaa_color_pool(TextureUsages::RENDER_ATTACHMENT, MemoryIntent::GpuOnly);
 
-    let mut loaded = RenderGraph::new(64, 64);
+    let mut loaded = RhiRenderGraph::new(64, 64);
     loaded.set_sample_count(4);
     loaded.set_color_load();
     loaded.add_pass("geometry", |b| {
@@ -330,7 +330,7 @@ fn transient_attachment_intent_used_only_when_average_unloaded_and_not_sampled()
 #[test]
 fn buffer_allocation_preserves_declared_copy_src_usage() {
     let mut h = AllocationHarness::new();
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     graph.add_compute_pass("producer", |b| {
         b.write_buffer("with_copy", BufferUsages::STORAGE | BufferUsages::COPY_SRC, 256);
         b.write_buffer("plain", BufferUsages::STORAGE, 256);

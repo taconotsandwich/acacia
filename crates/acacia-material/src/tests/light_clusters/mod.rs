@@ -1,6 +1,7 @@
 use super::*;
 use acacia_ecs::WorldTransform3D;
 use acacia_render::CurrentRenderCamera;
+use acacia_render::engine::{NativeRenderFeature, RhiRenderGraph};
 use acacia_render::feature::RenderingPath;
 use acacia_render3d::{Camera3D, ProjectionType};
 
@@ -81,9 +82,9 @@ fn build_creates_cluster_buffers() {
         cluster_count_z: 8,
         max_lights_per_cluster: 32,
     });
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     let world = World::new();
-    feature.build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&feature, &mut graph, &world);
 
     assert!(graph.try_set_output("light_cluster_params").is_ok());
     assert!(graph.try_set_output("light_clusters").is_ok());
@@ -93,13 +94,13 @@ fn build_creates_cluster_buffers() {
 #[test]
 fn opaque_pass_keeps_the_light_clusters_pass_live() {
     let feature = AcaciaLightClustersFeature::new();
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     let world = World::new();
-    feature.build(&mut graph, &world);
-    crate::features::AcaciaOpaqueFeature.build(&mut graph, &world);
-    acacia_post::AcaciaTonemapFeature::new().build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&feature, &mut graph, &world);
+    acacia_render::engine::run_feature_passes(&crate::features::AcaciaOpaqueFeature, &mut graph, &world);
+    acacia_render::engine::run_feature_passes(&acacia_post::AcaciaTonemapFeature::new(), &mut graph, &world);
     graph.import_texture("swapchain", acacia_gpu::GpuTextureId::PLACEHOLDER);
-    acacia_post::AcaciaCompositeFeature.build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&acacia_post::AcaciaCompositeFeature, &mut graph, &world);
     graph.set_output("swapchain");
 
     let compiled = graph.compile().expect("the clustered graph compiles");

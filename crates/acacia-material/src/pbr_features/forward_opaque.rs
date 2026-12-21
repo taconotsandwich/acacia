@@ -41,6 +41,120 @@ impl AcaciaRenderFeature for AcaciaForwardOpaquePbrFeature {
         "Forward-extended opaque pass for PBR materials with shading lobes"
     }
 
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            crate::opaque_batches::compact::ensure_gpu_cull_pass(graph, world);
+            let target_settings = world
+                .get_resource::<RenderTargetSettings>()
+                .map(|settings| *settings)
+                .unwrap_or_default();
+            let hdr_format = target_settings.hdr_format;
+
+            let scene = graph.scene_color().to_owned();
+            let ssr_attempt = acacia_post::SsrTemporalState::producer_attempt(
+                world,
+                graph,
+                acacia_post::ssr_temporal::SsrProducer::ForwardOpaquePbr,
+            );
+            graph.add_pass("forward_opaque_pbr", |b| {
+                acacia_render3d::depend_on_skinned_deformation(b);
+                let batch_buffers = crate::opaque_batches::draw::declare_opaque_batch_reads(b);
+                // Without the G-buffer, nothing else draws the plain PBR it holds.
+                let draws_gbuffer_list = !b.has_resource("albedo");
+                b.write_color(&scene, hdr_format);
+                // Read (not write) depth: the G-buffer already produced it and
+                // `AcaciaDeferredLightingFeature` still has a read edge on it, so becoming
+                // a second graph-level writer would form a 1->2->1 cycle. A read
+                // edge still yields a writable depth attachment (LoadOp::Load +
+                // StoreOp::Store), so the forward-opaque pipeline's depth_write draws
+                // depth-test against the deferred geometry and record their own depth.
+                if b.has_resource("albedo") {
+                    b.read_depth("depth");
+                } else {
+                    b.write_depth("depth", target_settings.depth_format);
+                }
+                // The depth-normal prepass drew every surface of both lists, so
+                // the occlusion it fed covers them; on the deferred path the
+                // G-buffer holds none of the forward list.
+                let lighting = LightingInputs::read_opaque(b, ssr_attempt.clone(), draws_gbuffer_list);
+                b.set_execute_with_world(move |ctx, world, res| {
+                    let Some(pipeline_res) = world.get_resource::<PbrPipelineRes>() else {
+                        tracing::warn!("forward_opaque_pbr: PbrPipelineRes missing");
+                        return;
+                    };
+                    let Some(camera_ub) = world.get_resource::<CameraUniformBuffer>() else {
+                        tracing::warn!("forward_opaque_pbr: CameraUniformBuffer missing");
+                        return;
+                    };
+                    let Some(draw_lists) = world.get_resource::<DrawLists>() else {
+                        tracing::warn!("forward_opaque_pbr: DrawLists missing");
+                        return;
+                    };
+                    let gbuffer_list: &[_] = if draws_gbuffer_list { &draw_lists.gbuffer } else { &[] };
+                    let has_batches = world.get_resource::<crate::OpaqueBatches>().is_some_and(|batches| {
+                        batches.has_bucket(crate::OpaqueBucket::ForwardPbr)
+                            || (draws_gbuffer_list && batches.has_bucket(crate::OpaqueBucket::GBuffer))
+                    });
+                    if draw_lists.forward_pbr.is_empty() && gbuffer_list.is_empty() && !has_batches {
+                        if let Some(attempt) = &ssr_attempt {
+                            attempt.producer_encoded(acacia_post::ssr_temporal::SsrProducer::ForwardOpaquePbr);
+                        }
+                        return;
+                    }
+                    let Ok(camera_bg) = res.bind_groups.get_group(camera_ub.bind_group) else {
+                        tracing::warn!("forward_opaque_pbr: camera bind group lookup failed");
+                        return;
+                    };
+                    let Some(lighting_bg) = lighting.bind(world, res, pipeline_res.opaque_lighting) else {
+                        return;
+                    };
+
+                    let pass = ctx.pass();
+                    // Forward (lit) layout: camera at 0 and lighting at 1 are
+                    // constant across the whole list; model (2) and material (3)
+                    // vary per draw.
+                    pass.set_bind_group(0, camera_bg, &[]);
+                    pass.set_bind_group(1, &lighting_bg, &[]);
+
+                    let buckets: &[crate::OpaqueBucket] = if draws_gbuffer_list {
+                        &[crate::OpaqueBucket::ForwardPbr, crate::OpaqueBucket::GBuffer]
+                    } else {
+                        &[crate::OpaqueBucket::ForwardPbr]
+                    };
+                    let encoded = super::draw_pbr_opaque_buckets(
+                        pass,
+                        world,
+                        res,
+                        &pipeline_res,
+                        PbrPass::ForwardOpaque,
+                        batch_buffers,
+                        buckets,
+                    )
+                    .unwrap_or_else(|| {
+                        // Opaque draws render order-independently, unlike the transparent pass.
+                        let draws = draw_lists
+                            .forward_pbr
+                            .iter()
+                            .map(|cmd| (cmd, MaterialPassMask::FORWARD_PBR))
+                            .chain(gbuffer_list.iter().map(|cmd| (cmd, MaterialPassMask::GBUFFER)));
+                        draw_pbr(pass, world, res, draws, |cmd| {
+                            pipeline_res.lookup(PbrVariantKey {
+                                pass: PbrPass::ForwardOpaque,
+                                crossfade: cmd.crossfade && cmd.instances.is_none(),
+                                double_sided: cmd.double_sided,
+                            })
+                        })
+                    });
+                    if encoded && let Some(attempt) = &ssr_attempt {
+                        attempt.producer_encoded(acacia_post::ssr_temporal::SsrProducer::ForwardOpaquePbr);
+                    }
+                });
+            });
+        });
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for AcaciaForwardOpaquePbrFeature {
     fn requires(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color("hdr".into()), PipelineSlot::Depth("depth".into())]
     }
@@ -56,115 +170,5 @@ impl AcaciaRenderFeature for AcaciaForwardOpaquePbrFeature {
     ) -> Result<(), acacia_render::PipelineWarmupError> {
         use crate::warmup::WarmPass;
         crate::warmup::warm_pass(world, WarmPass::Pbr(crate::PbrPass::ForwardOpaque), path)
-    }
-
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
-        crate::opaque_batches::compact::ensure_gpu_cull_pass(graph, world);
-        let target_settings = world
-            .get_resource::<RenderTargetSettings>()
-            .map(|settings| *settings)
-            .unwrap_or_default();
-        let hdr_format = target_settings.hdr_format;
-
-        let scene = graph.scene_color().to_owned();
-        let ssr_attempt = acacia_post::SsrTemporalState::producer_attempt(
-            world,
-            graph,
-            acacia_post::ssr_temporal::SsrProducer::ForwardOpaquePbr,
-        );
-        graph.add_pass("forward_opaque_pbr", |b| {
-            acacia_render3d::depend_on_skinned_deformation(b);
-            let batch_buffers = crate::opaque_batches::draw::declare_opaque_batch_reads(b);
-            // Without the G-buffer, nothing else draws the plain PBR it holds.
-            let draws_gbuffer_list = !b.has_resource("albedo");
-            b.write_color(&scene, hdr_format);
-            // Read (not write) depth: the G-buffer already produced it and
-            // `AcaciaDeferredLightingFeature` still has a read edge on it, so becoming
-            // a second graph-level writer would form a 1->2->1 cycle. A read
-            // edge still yields a writable depth attachment (LoadOp::Load +
-            // StoreOp::Store), so the forward-opaque pipeline's depth_write draws
-            // depth-test against the deferred geometry and record their own depth.
-            if b.has_resource("albedo") {
-                b.read_depth("depth");
-            } else {
-                b.write_depth("depth", target_settings.depth_format);
-            }
-            // The depth-normal prepass drew every surface of both lists, so
-            // the occlusion it fed covers them; on the deferred path the
-            // G-buffer holds none of the forward list.
-            let lighting = LightingInputs::read_opaque(b, ssr_attempt.clone(), draws_gbuffer_list);
-            b.set_execute_with_world(move |ctx, world, res| {
-                let Some(pipeline_res) = world.get_resource::<PbrPipelineRes>() else {
-                    tracing::warn!("forward_opaque_pbr: PbrPipelineRes missing");
-                    return;
-                };
-                let Some(camera_ub) = world.get_resource::<CameraUniformBuffer>() else {
-                    tracing::warn!("forward_opaque_pbr: CameraUniformBuffer missing");
-                    return;
-                };
-                let Some(draw_lists) = world.get_resource::<DrawLists>() else {
-                    tracing::warn!("forward_opaque_pbr: DrawLists missing");
-                    return;
-                };
-                let gbuffer_list: &[_] = if draws_gbuffer_list { &draw_lists.gbuffer } else { &[] };
-                let has_batches = world.get_resource::<crate::OpaqueBatches>().is_some_and(|batches| {
-                    batches.has_bucket(crate::OpaqueBucket::ForwardPbr)
-                        || (draws_gbuffer_list && batches.has_bucket(crate::OpaqueBucket::GBuffer))
-                });
-                if draw_lists.forward_pbr.is_empty() && gbuffer_list.is_empty() && !has_batches {
-                    if let Some(attempt) = &ssr_attempt {
-                        attempt.producer_encoded(acacia_post::ssr_temporal::SsrProducer::ForwardOpaquePbr);
-                    }
-                    return;
-                }
-                let Ok(camera_bg) = res.bind_groups.get_group(camera_ub.bind_group) else {
-                    tracing::warn!("forward_opaque_pbr: camera bind group lookup failed");
-                    return;
-                };
-                let Some(lighting_bg) = lighting.bind(world, res, pipeline_res.opaque_lighting) else {
-                    return;
-                };
-
-                let pass = ctx.pass();
-                // Forward (lit) layout: camera at 0 and lighting at 1 are
-                // constant across the whole list; model (2) and material (3)
-                // vary per draw.
-                pass.set_bind_group(0, camera_bg, &[]);
-                pass.set_bind_group(1, &lighting_bg, &[]);
-
-                let buckets: &[crate::OpaqueBucket] = if draws_gbuffer_list {
-                    &[crate::OpaqueBucket::ForwardPbr, crate::OpaqueBucket::GBuffer]
-                } else {
-                    &[crate::OpaqueBucket::ForwardPbr]
-                };
-                let encoded = super::draw_pbr_opaque_buckets(
-                    pass,
-                    world,
-                    res,
-                    &pipeline_res,
-                    PbrPass::ForwardOpaque,
-                    batch_buffers,
-                    buckets,
-                )
-                .unwrap_or_else(|| {
-                    // Opaque draws render order-independently, unlike the transparent pass.
-                    let draws = draw_lists
-                        .forward_pbr
-                        .iter()
-                        .map(|cmd| (cmd, MaterialPassMask::FORWARD_PBR))
-                        .chain(gbuffer_list.iter().map(|cmd| (cmd, MaterialPassMask::GBUFFER)));
-                    draw_pbr(pass, world, res, draws, |cmd| {
-                        pipeline_res.lookup(PbrVariantKey {
-                            pass: PbrPass::ForwardOpaque,
-                            crossfade: cmd.crossfade && cmd.instances.is_none(),
-                            double_sided: cmd.double_sided,
-                        })
-                    })
-                });
-                if encoded && let Some(attempt) = &ssr_attempt {
-                    attempt.producer_encoded(acacia_post::ssr_temporal::SsrProducer::ForwardOpaquePbr);
-                }
-            });
-        });
     }
 }

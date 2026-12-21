@@ -22,7 +22,7 @@ use crate::{
 /// overlay directly, while a 2D renderer targets the graph output. Camera and
 /// world UI test against the scene depth only a 3D renderer has.
 pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstructorRegistry) {
-    let described = |feature: &dyn acacia_render::AcaciaRenderFeature, asset_type| {
+    let described = |feature: &dyn acacia_render::engine::NativeRenderFeature, asset_type| {
         RenderFeatureDescriptor::from_feature(feature, asset_type)
     };
     let overlay = described(&AcaciaUIOverlayFeature, "AcaciaUIOverlayFeatureAsset");

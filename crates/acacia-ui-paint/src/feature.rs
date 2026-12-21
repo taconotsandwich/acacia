@@ -4,8 +4,8 @@ use std::sync::Arc;
 use acacia_ecs::Resource;
 use acacia_ecs::World;
 use acacia_render::RenderPassEvent;
+use acacia_render::engine::RhiRenderGraph;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
-use acacia_render::graph::RenderGraph;
 use acacia_render::{CurrentRenderCamera, CurrentRenderView, RenderTargetSettings, RenderViewSpace};
 use acacia_window::{CurrentRenderWindow, PRIMARY_WINDOW_ID};
 use glam::{Mat4, Vec4};
@@ -142,20 +142,24 @@ impl AcaciaRenderFeature for AcaciaUIOverlayFeature {
         "Screen-space UI rendering overlay"
     }
 
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            build_ui_overlay_pass("ldr", graph, world);
+        });
+    }
+
+    fn draws_once_per_frame(&self) -> bool {
+        true
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for AcaciaUIOverlayFeature {
     fn requires(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color("ldr".into())]
     }
 
     fn produces(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color("ldr".into())]
-    }
-
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
-        build_ui_overlay_pass("ldr", graph, world);
-    }
-
-    fn draws_once_per_frame(&self) -> bool {
-        true
     }
 }
 
@@ -184,20 +188,24 @@ impl AcaciaRenderFeature for AcaciaUIOverlayTargetFeature {
         "Screen-space UI rendering overlay"
     }
 
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            build_ui_overlay_pass(self.target, graph, world);
+        });
+    }
+
+    fn draws_once_per_frame(&self) -> bool {
+        true
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for AcaciaUIOverlayTargetFeature {
     fn requires(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color(self.target.into())]
     }
 
     fn produces(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color(self.target.into())]
-    }
-
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
-        build_ui_overlay_pass(self.target, graph, world);
-    }
-
-    fn draws_once_per_frame(&self) -> bool {
-        true
     }
 }
 
@@ -245,7 +253,7 @@ pub(crate) fn ui_target_format(world: &World, target: &str) -> acacia_rhi::Textu
     })
 }
 
-fn build_ui_overlay_pass(target: &'static str, graph: &mut RenderGraph, world: &World) {
+fn build_ui_overlay_pass(target: &'static str, graph: &mut RhiRenderGraph, world: &World) {
     let format = ui_target_format(world, target);
 
     // Worked out before the passes are added, and shared by all of them, so a

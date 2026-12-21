@@ -1,7 +1,6 @@
-use acacia_ecs::World;
 use acacia_render::RenderPassEvent;
+use acacia_render::engine::RhiRenderGraph;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
-use acacia_render::graph::RenderGraph;
 
 use super::SkinnedMeshGpuStore;
 
@@ -39,57 +38,61 @@ impl AcaciaRenderFeature for AcaciaSkinnedMeshDeformFeature {
         "Deforms skinned and morphed mesh vertices on the GPU"
     }
 
+    fn add_frame_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        self.add_passes(graph, ctx);
+    }
+
+    /// Both passes are kept: their outputs persist across frames and are
+    /// dispatched only when their inputs change, so a frame that draws
+    /// nothing must still deform.
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            let Some(batch) = world
+                .get_resource::<SkinnedMeshGpuStore>()
+                .and_then(|store| store.take_dispatch_batch())
+            else {
+                return;
+            };
+            let plan = plan_deform_passes(batch.deform.len(), batch.surface.len());
+            let deform_pipeline = batch.deform_pipeline;
+            let deform_dispatches = batch.deform;
+            let surface_pipeline = batch.surface_pipeline;
+            let surface_dispatches = batch.surface;
+            add_deform_passes(
+                graph,
+                plan,
+                move |builder| {
+                    builder.set_compute_execute(move |context, _resources| {
+                        let pass = context.pass();
+                        pass.set_pipeline(&deform_pipeline);
+                        for dispatch in deform_dispatches {
+                            pass.set_bind_group(0, &dispatch.bind_group, &[]);
+                            pass.dispatch_workgroups(workgroup_count(dispatch.vertex_count), 1, 1);
+                        }
+                    });
+                },
+                move |builder| {
+                    builder.set_compute_execute(move |context, _resources| {
+                        let pass = context.pass();
+                        pass.set_pipeline(&surface_pipeline);
+                        for dispatch in surface_dispatches {
+                            pass.set_bind_group(0, &dispatch.bind_group, &[]);
+                            pass.dispatch_workgroups(workgroup_count(dispatch.vertex_count), 1, 1);
+                        }
+                    });
+                },
+            );
+        });
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for AcaciaSkinnedMeshDeformFeature {
     fn requires(&self) -> Vec<PipelineSlot> {
         Vec::new()
     }
 
     fn produces(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Buffer(SKINNED_DEFORMATION_READY.into())]
-    }
-
-    fn build_frame(&self, graph: &mut RenderGraph, world: &World) {
-        self.build(graph, world);
-    }
-
-    /// Both passes are kept: their outputs persist across frames and are
-    /// dispatched only when their inputs change, so a frame that draws
-    /// nothing must still deform.
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
-        let Some(batch) = world
-            .get_resource::<SkinnedMeshGpuStore>()
-            .and_then(|store| store.take_dispatch_batch())
-        else {
-            return;
-        };
-        let plan = plan_deform_passes(batch.deform.len(), batch.surface.len());
-        let deform_pipeline = batch.deform_pipeline;
-        let deform_dispatches = batch.deform;
-        let surface_pipeline = batch.surface_pipeline;
-        let surface_dispatches = batch.surface;
-        add_deform_passes(
-            graph,
-            plan,
-            move |builder| {
-                builder.set_compute_execute(move |context, _resources| {
-                    let pass = context.pass();
-                    pass.set_pipeline(&deform_pipeline);
-                    for dispatch in deform_dispatches {
-                        pass.set_bind_group(0, &dispatch.bind_group, &[]);
-                        pass.dispatch_workgroups(workgroup_count(dispatch.vertex_count), 1, 1);
-                    }
-                });
-            },
-            move |builder| {
-                builder.set_compute_execute(move |context, _resources| {
-                    let pass = context.pass();
-                    pass.set_pipeline(&surface_pipeline);
-                    for dispatch in surface_dispatches {
-                        pass.set_bind_group(0, &dispatch.bind_group, &[]);
-                        pass.dispatch_workgroups(workgroup_count(dispatch.vertex_count), 1, 1);
-                    }
-                });
-            },
-        );
     }
 }
 
@@ -113,7 +116,7 @@ fn plan_deform_passes(deform_count: usize, surface_count: usize) -> DeformPassPl
     }
 }
 
-fn add_deform_passes<FD, FS>(graph: &mut RenderGraph, plan: DeformPassPlan, on_deform: FD, on_surface: FS)
+fn add_deform_passes<FD, FS>(graph: &mut RhiRenderGraph, plan: DeformPassPlan, on_deform: FD, on_surface: FS)
 where
     FD: FnOnce(&mut acacia_render::PassBuilder<'_>),
     FS: FnOnce(&mut acacia_render::PassBuilder<'_>),

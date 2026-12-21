@@ -31,7 +31,7 @@ fn missing_mesh_no_crash() {
         .with_label("output"),
     );
 
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     graph.import_texture("output", output);
     graph.add_pass("geometry", |b| {
         b.write_to("output");
@@ -92,7 +92,7 @@ fn invalid_shader_no_crash() {
         .with_label("output"),
     );
 
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     graph.import_texture("output", output);
     graph.add_pass("shaded_geometry", |b| {
         b.write_to("output");
@@ -156,7 +156,7 @@ fn zero_index_mesh_skip() {
         .with_label("output"),
     );
 
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     graph.import_texture("output", output);
     graph.add_pass("mesh_pass", |b| {
         b.write_to("output");
@@ -188,7 +188,7 @@ fn zero_index_mesh_skip() {
 
 #[test]
 fn clear_and_rebuild_no_state_leaks() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
 
     // Frame 1
     graph.add_pass("pass_a", |b| {

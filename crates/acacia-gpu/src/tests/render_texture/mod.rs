@@ -100,8 +100,8 @@ fn multisampled_render_texture_omits_the_copy_usages() {
 }
 
 #[test]
-fn render_texture_formats_map_to_color_attachment_formats() {
-    for (code, format, color) in [
+fn render_texture_formats_map_to_rhi_formats() {
+    for (code, format, rhi_format) in [
         (0, TextureFormat::Rgba8UnormSrgb, RhiTextureFormat::Rgba8UnormSrgb),
         (1, TextureFormat::Rgba16Float, RhiTextureFormat::Rgba16Float),
         (2, TextureFormat::R32Float, RhiTextureFormat::R32Float),
@@ -111,15 +111,22 @@ fn render_texture_formats_map_to_color_attachment_formats() {
         (6, TextureFormat::Rg8Unorm, RhiTextureFormat::Rg8Unorm),
         (7, TextureFormat::R8Unorm, RhiTextureFormat::R8Unorm),
         (8, TextureFormat::Rg16Float, RhiTextureFormat::Rg16Float),
+        (9, TextureFormat::Depth32Float, RhiTextureFormat::Depth32Float),
+        (10, TextureFormat::Depth24Plus, RhiTextureFormat::Depth24Plus),
+        (
+            11,
+            TextureFormat::Depth24PlusStencil8,
+            RhiTextureFormat::Depth24PlusStencil8,
+        ),
     ] {
         assert_eq!(crate::engine::texture_format_from_u8(code), Some(format));
-        assert_eq!(crate::engine::texture_format_to_rhi(format), color);
-        assert_eq!(crate::engine::texture_format_from_rhi(color), Some(format));
+        assert_eq!(crate::engine::texture_format_to_rhi(format), rhi_format);
+        assert_eq!(crate::engine::texture_format_from_rhi(rhi_format), Some(format));
     }
-    assert_eq!(crate::engine::texture_format_from_u8(9), None);
+    assert_eq!(crate::engine::texture_format_from_u8(12), None);
     assert_eq!(crate::engine::texture_format_from_u8(255), None);
     assert_eq!(
-        crate::engine::texture_format_from_rhi(RhiTextureFormat::Depth32Float),
+        crate::engine::texture_format_from_rhi(RhiTextureFormat::Depth16Unorm),
         None
     );
 }

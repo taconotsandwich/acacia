@@ -11,7 +11,7 @@ use acacia_ecs::WorldTransform3D;
 use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, TexturePool};
 use acacia_light3d::{AtmosphereLight, DirectionalLight3D};
 use acacia_material::{CameraUniformBuffer, CameraUniforms};
-use acacia_render::{RenderGraph, RenderTargetSettings};
+use acacia_render::{RenderTargetSettings, engine::RhiRenderGraph};
 use acacia_render3d::EnvironmentPasses;
 use acacia_rhi::Color;
 use acacia_rhi::Extent3d;
@@ -113,7 +113,7 @@ fn render_sky(app: &mut App, gpu: &GpuDevice) -> Option<(Vec<Vec3>, Vec<Vec3>)> 
     render(app, gpu);
     prepare_sky_view(&mut app.world);
     let settings = RenderTargetSettings::default();
-    let mut graph = RenderGraph::frame_scoped(WIDTH, HEIGHT);
+    let mut graph = RhiRenderGraph::frame_scoped(WIDTH, HEIGHT);
     graph.set_sample_count(1);
     graph.set_color_load();
     graph.set_depth_clear(true);

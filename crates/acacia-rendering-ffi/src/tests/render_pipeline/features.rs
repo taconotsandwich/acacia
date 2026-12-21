@@ -5,7 +5,7 @@ use acacia_render::config::settings::{f32_field, setting_f32};
 use acacia_render::config::{
     FeatureSettingError, RenderFeatureConstructorRegistry, RenderFeatureDescriptor, apply_authored_config,
 };
-use acacia_render::{AcaciaRenderFeature, AcaciaRenderer, CameraSourceKind, RenderGraph, RenderPassEvent};
+use acacia_render::{AcaciaRenderFeature, AcaciaRenderer, CameraSourceKind, RenderPassEvent};
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 
 use super::*;
@@ -39,8 +39,10 @@ impl AcaciaRenderFeature for NamedFeature {
         Some(self.event)
     }
 
-    fn build(&self, _graph: &mut RenderGraph, _world: &World) {}
+    fn add_passes(&self, _graph: &mut acacia_render::RenderGraph, _ctx: &acacia_render::RenderGraphContext<'_>) {}
+}
 
+impl acacia_render::engine::NativeRenderFeature for NamedFeature {
     fn settings_schema(&self) -> SettingSchema {
         Self::schema(self.id)
     }

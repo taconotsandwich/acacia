@@ -7,7 +7,7 @@ use acacia_light3d::{AtmosphereLight, DirectionalLight3D};
 use acacia_material::{
     AdvancedRenderingConfig, AdvancedRenderingPlugin, ContactShadowConfig, MaterialStore, PbrMaterial, ShadingModel,
 };
-use acacia_render::{AcaciaRenderFeature, AcaciaRenderer, RenderGraph};
+use acacia_render::{AcaciaRenderFeature, AcaciaRenderer, engine::RhiRenderGraph};
 use acacia_render3d::{Camera3D, MeshRenderer, ProjectionType};
 use acacia_rhi::TextureFormat;
 use glam::{Mat4, Quat, Vec3};
@@ -26,17 +26,21 @@ impl AcaciaRenderFeature for Witness {
     fn name(&self) -> &str {
         "Thin contact producer witness"
     }
-    fn build(&self, graph: &mut RenderGraph, _world: &World) {
-        let target = Arc::clone(&self.0);
-        graph.add_compute_pass("thin_contact_witness", |b| {
-            let ids = ["contact_shadow_mask", "depth_linear", "normal"].map(|name| b.read(name));
-            b.set_side_effect();
-            b.set_compute_execute(move |_, resources| {
-                *target.lock().unwrap() = Some(ids.map(|id| resources.allocations.texture_handle(id).unwrap()));
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, _world| {
+            let target = Arc::clone(&self.0);
+            graph.add_compute_pass("thin_contact_witness", |b| {
+                let ids = ["contact_shadow_mask", "depth_linear", "normal"].map(|name| b.read(name));
+                b.set_side_effect();
+                b.set_compute_execute(move |_, resources| {
+                    *target.lock().unwrap() = Some(ids.map(|id| resources.allocations.texture_handle(id).unwrap()));
+                });
             });
         });
     }
 }
+
+impl acacia_render::engine::NativeRenderFeature for Witness {}
 
 #[derive(Clone, Copy, Debug)]
 enum Row {

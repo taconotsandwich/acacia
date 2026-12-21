@@ -10,7 +10,7 @@ use acacia_shader::ShaderVariantCache;
 
 use crate::builder::PassBuilder;
 use crate::context::{RenderPassContext, RenderResources};
-use crate::graph::RenderGraph;
+use crate::graph::RhiRenderGraph;
 use crate::resource::VirtualResourceId;
 
 use super::gpu::{FilterGpu, FilterGpuCell, FilterGpuError, FilterKind, FilterUniformSlot};
@@ -143,9 +143,9 @@ pub fn record_shadow(
     Ok(())
 }
 
-/// Adds a [`RenderGraph`] pass running [`record_separable_blur`].
+/// Adds a [`RhiRenderGraph`] pass running [`record_separable_blur`].
 pub fn add_separable_blur_pass(
-    graph: &mut RenderGraph,
+    graph: &mut RhiRenderGraph,
     pass_name: &str,
     source_name: &str,
     target: FilterTarget,
@@ -166,9 +166,9 @@ pub fn add_separable_blur_pass(
     );
 }
 
-/// Adds a [`RenderGraph`] pass running [`record_color_matrix`].
+/// Adds a [`RhiRenderGraph`] pass running [`record_color_matrix`].
 pub fn add_color_matrix_pass(
-    graph: &mut RenderGraph,
+    graph: &mut RhiRenderGraph,
     pass_name: &str,
     source_name: &str,
     target: FilterTarget,
@@ -191,7 +191,7 @@ pub fn add_color_matrix_pass(
 
 #[allow(clippy::type_complexity)]
 fn add_two_tex_filter_pass(
-    graph: &mut RenderGraph,
+    graph: &mut RhiRenderGraph,
     pass_name: &str,
     source_name: &str,
     target: FilterTarget,
@@ -243,10 +243,10 @@ fn add_two_tex_filter_pass(
     });
 }
 
-/// Adds a [`RenderGraph`] pass running [`record_shadow`].
+/// Adds a [`RhiRenderGraph`] pass running [`record_shadow`].
 #[allow(clippy::too_many_arguments)]
 pub fn add_shadow_pass(
-    graph: &mut RenderGraph,
+    graph: &mut RhiRenderGraph,
     pass_name: &str,
     above_name: &str,
     shadow_name: &str,

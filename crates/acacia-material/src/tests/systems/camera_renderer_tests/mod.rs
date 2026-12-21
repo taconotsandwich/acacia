@@ -6,7 +6,8 @@ use std::sync::{Arc, Mutex};
 use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_render::{
-    AcaciaRenderFeature, AcaciaRenderer, AcaciaRenderer3DId, CameraRenderers, FrameTargetDescriptor, RenderGraph,
+    AcaciaRenderFeature, AcaciaRenderer, AcaciaRenderer3DId, CameraRenderers, FrameTargetDescriptor,
+    engine::RhiRenderGraph,
 };
 use acacia_render3d::ProjectionType;
 
@@ -84,10 +85,14 @@ impl AcaciaRenderFeature for LabelFeature {
     fn name(&self) -> &str {
         self.label
     }
-    fn build(&self, _graph: &mut RenderGraph, _world: &World) {
-        self.log.lock().unwrap().push(self.label);
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |_graph, _world| {
+            self.log.lock().unwrap().push(self.label);
+        });
     }
 }
+
+impl acacia_render::engine::NativeRenderFeature for LabelFeature {}
 
 fn labelled_pipeline(label: &'static str, log: &Arc<Mutex<Vec<&'static str>>>) -> AcaciaRenderer {
     let mut pipeline = AcaciaRenderer::new();
@@ -116,7 +121,7 @@ fn render3d_pipeline_builds_each_camera_with_its_renderer() {
     let mut world = camera_world();
     world.insert_resource(gpu);
     world.insert_resource(frame_target);
-    world.insert_resource(RenderGraph::new(4, 4));
+    world.insert_resource(RhiRenderGraph::new(4, 4));
     world.insert_resource(labelled_pipeline("project default", &log));
     acacia_render::config::assemble_renderers(&mut world, &acacia_loader::RendererManifest::default()).unwrap();
     world
@@ -148,16 +153,17 @@ impl acacia_render3d::EnvironmentPassBuilder for RecordedEnvironment {
         self.log.lock().unwrap().push("environment prepared".into());
         Ok(())
     }
-    fn build_frame(&self, _graph: &mut RenderGraph, _world: &World, _update: acacia_render3d::SkyEnvironmentUpdate) {}
-    fn build_view(&self, _graph: &mut RenderGraph, _world: &World) {}
-    fn build_aerial(&self, _graph: &mut RenderGraph, _world: &World, _slices: u32) -> bool {
+    fn build_frame(&self, _graph: &mut RhiRenderGraph, _world: &World, _update: acacia_render3d::SkyEnvironmentUpdate) {
+    }
+    fn build_view(&self, _graph: &mut RhiRenderGraph, _world: &World) {}
+    fn build_aerial(&self, _graph: &mut RhiRenderGraph, _world: &World, _slices: u32) -> bool {
         false
     }
-    fn build_sky(&self, _graph: &mut RenderGraph, _world: &World) -> bool {
+    fn build_sky(&self, _graph: &mut RhiRenderGraph, _world: &World) -> bool {
         false
     }
-    fn build_clouds(&self, _graph: &mut RenderGraph, _world: &World, _quality: acacia_render3d::CloudQuality) {}
-    fn composite_clouds(&self, _graph: &mut RenderGraph, _world: &World) {}
+    fn build_clouds(&self, _graph: &mut RhiRenderGraph, _world: &World, _quality: acacia_render3d::CloudQuality) {}
+    fn composite_clouds(&self, _graph: &mut RhiRenderGraph, _world: &World) {}
 }
 
 /// Records, as each output builds, the receiver views of the frame and how
@@ -174,24 +180,28 @@ impl AcaciaRenderFeature for RecordedOutput {
     fn name(&self) -> &str {
         "recorded output"
     }
-    fn build(&self, _graph: &mut RenderGraph, world: &World) {
-        let views = world.resource::<acacia_render::FrameRenderViews>();
-        let captures = views.0.iter().filter(|view| view.capture).count();
-        let bake = match self.bake.lock().unwrap().events.try_recv() {
-            Ok(crate::ReflectionBakeEvent::Finished(Err(crate::ReflectionBakeError::Bake(error))))
-                if error.starts_with("Reflection capture setup failed") =>
-            {
-                "failed in its capture".to_string()
-            }
-            Ok(event) => format!("{event:?}"),
-            Err(_) => "pending".to_string(),
-        };
-        self.log.lock().unwrap().push(format!(
-            "output: {} views, {captures} capture, bake {bake}",
-            views.0.len()
-        ));
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |_graph, world| {
+            let views = world.resource::<acacia_render::FrameRenderViews>();
+            let captures = views.0.iter().filter(|view| view.capture).count();
+            let bake = match self.bake.lock().unwrap().events.try_recv() {
+                Ok(crate::ReflectionBakeEvent::Finished(Err(crate::ReflectionBakeError::Bake(error))))
+                    if error.starts_with("Reflection capture setup failed") =>
+                {
+                    "failed in its capture".to_string()
+                }
+                Ok(event) => format!("{event:?}"),
+                Err(_) => "pending".to_string(),
+            };
+            self.log.lock().unwrap().push(format!(
+                "output: {} views, {captures} capture, bake {bake}",
+                views.0.len()
+            ));
+        });
     }
 }
+
+impl acacia_render::engine::NativeRenderFeature for RecordedOutput {}
 
 /// The frame steps the Camera3D outputs read, receiver views, probe captures
 /// and environment passes, all run before the first output builds.
@@ -208,7 +218,7 @@ fn the_camera_3d_frame_steps_run_before_the_outputs_that_read_them() {
     world.register_component::<acacia_light3d::ReflectionProbe>("ReflectionProbe");
     world.insert_resource(gpu);
     world.insert_resource(frame_target);
-    world.insert_resource(RenderGraph::new(4, 4));
+    world.insert_resource(RhiRenderGraph::new(4, 4));
     world.insert_resource(crate::reflections::ReflectionState::default());
     // A library without the capture shaders, so the capture step reports its
     // failure to the bake it was asked for when it runs.

@@ -17,7 +17,7 @@ use acacia_light3d::DirectionalLight3D;
 use acacia_material::{LitMaterial, Material, MaterialStore, PbrMaterial, UnlitMaterial};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::motion::MOTION;
-use acacia_render::{AcaciaRenderFeature, AcaciaRenderer, FrameTarget, RenderGraph};
+use acacia_render::{AcaciaRenderFeature, AcaciaRenderer, FrameTarget, engine::RhiRenderGraph};
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer};
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferDataLayout, ColorTargetState, Origin3d,
@@ -104,44 +104,48 @@ impl AcaciaRenderFeature for MotionProbeFeature {
         true
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
-        if !graph.has_resource(MOTION) {
-            return;
-        }
-        let probe = world.resource::<MotionProbe>().clone();
-        let output = world
-            .get_resource::<acacia_render::CurrentRenderCamera>()
-            .and_then(|camera| camera.entity)
-            .and_then(|camera| probe.outputs.get(&camera).copied())
-            .unwrap_or(probe.output);
-        graph.import_texture(PROBED, output);
-        graph.add_pass("motion_probe", |builder| {
-            let motion_id = builder.read(MOTION);
-            builder.write_to(PROBED);
-            builder.set_side_effect();
-            builder.set_execute_with_world(move |context, world, resources| {
-                let motion = resources.allocations.texture_handle(motion_id).unwrap();
-                let bind_group = resources
-                    .gpu
-                    .create_bind_group(&BindGroupDescriptor {
-                        label: Some("motion_vectors_probe"),
-                        layout: &probe.layout,
-                        entries: &[BindGroupEntry {
-                            binding: 0,
-                            resource: BindingResource::TextureView(resources.textures.view(motion).unwrap()),
-                        }],
-                    })
-                    .unwrap();
-                let pass = context.pass();
-                pass.set_pipeline(&probe.pipeline);
-                let camera = world.resource::<acacia_material::CameraUniformBuffer>();
-                pass.set_bind_group(0, resources.bind_groups.get_group(camera.bind_group).unwrap(), &[]);
-                pass.set_bind_group(1, &bind_group, &[]);
-                pass.draw(0..3, 0..1);
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            if !graph.has_resource(MOTION) {
+                return;
+            }
+            let probe = world.resource::<MotionProbe>().clone();
+            let output = world
+                .get_resource::<acacia_render::CurrentRenderCamera>()
+                .and_then(|camera| camera.entity)
+                .and_then(|camera| probe.outputs.get(&camera).copied())
+                .unwrap_or(probe.output);
+            graph.import_texture(PROBED, output);
+            graph.add_pass("motion_probe", |builder| {
+                let motion_id = builder.read(MOTION);
+                builder.write_to(PROBED);
+                builder.set_side_effect();
+                builder.set_execute_with_world(move |context, world, resources| {
+                    let motion = resources.allocations.texture_handle(motion_id).unwrap();
+                    let bind_group = resources
+                        .gpu
+                        .create_bind_group(&BindGroupDescriptor {
+                            label: Some("motion_vectors_probe"),
+                            layout: &probe.layout,
+                            entries: &[BindGroupEntry {
+                                binding: 0,
+                                resource: BindingResource::TextureView(resources.textures.view(motion).unwrap()),
+                            }],
+                        })
+                        .unwrap();
+                    let pass = context.pass();
+                    pass.set_pipeline(&probe.pipeline);
+                    let camera = world.resource::<acacia_material::CameraUniformBuffer>();
+                    pass.set_bind_group(0, resources.bind_groups.get_group(camera.bind_group).unwrap(), &[]);
+                    pass.set_bind_group(1, &bind_group, &[]);
+                    pass.draw(0..3, 0..1);
+                });
             });
         });
     }
 }
+
+impl acacia_render::engine::NativeRenderFeature for MotionProbeFeature {}
 
 #[test]
 fn the_objects_that_moved_write_how_far_they_moved_on_screen() {

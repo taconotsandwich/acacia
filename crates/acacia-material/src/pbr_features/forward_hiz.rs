@@ -2,7 +2,6 @@
 
 use acacia_post::AcaciaHiZBuildFeature;
 use acacia_render::RenderPassEvent;
-use acacia_render::graph::RenderGraph;
 
 use crate::opaque_batches::hiz_history::record_hiz_history_copy;
 
@@ -37,10 +36,6 @@ impl AcaciaRenderFeature for AcaciaForwardHiZFeature {
         RenderingPaths::only(RenderingPath::Forward).with(RenderingPath::ForwardPlus)
     }
 
-    fn required_by(&self) -> RenderingPaths {
-        RenderingPaths::only(RenderingPath::Forward).with(RenderingPath::ForwardPlus)
-    }
-
     fn name(&self) -> &str {
         "Forward HiZ Build"
     }
@@ -49,6 +44,34 @@ impl AcaciaRenderFeature for AcaciaForwardHiZFeature {
         "Copies forward scene depth and builds the HiZ pyramid history for the next frame"
     }
 
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            if graph.sample_count() > 1
+                || graph.has_resource("albedo")
+                || graph.has_resource("hiz_pyramid")
+                || !graph.has_resource("depth")
+            {
+                return;
+            }
+            add_depth_copy_compute_pass(graph, world, "depth_copy_forward");
+            acacia_render::engine::run_feature_passes(&self.hiz_build, graph, world);
+            if !graph.has_resource("hiz_pyramid") {
+                return;
+            }
+            let vp_width = graph.viewport_width();
+            let vp_height = graph.viewport_height();
+            graph.add_compute_pass("forward_hiz_history", move |b| {
+                let hiz_id = b.read_buffer("hiz_pyramid");
+                b.set_side_effect();
+                b.set_compute_execute_with_world(move |ctx, world, res| {
+                    record_hiz_history_copy(ctx, world, res, hiz_id, vp_width, vp_height);
+                });
+            });
+        });
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for AcaciaForwardHiZFeature {
     fn requires(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Depth("depth".into())]
     }
@@ -65,27 +88,7 @@ impl AcaciaRenderFeature for AcaciaForwardHiZFeature {
         self.hiz_build.warm(world, path)
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
-        if graph.sample_count() > 1
-            || graph.has_resource("albedo")
-            || graph.has_resource("hiz_pyramid")
-            || !graph.has_resource("depth")
-        {
-            return;
-        }
-        add_depth_copy_compute_pass(graph, world, "depth_copy_forward");
-        self.hiz_build.build(graph, world);
-        if !graph.has_resource("hiz_pyramid") {
-            return;
-        }
-        let vp_width = graph.viewport_width();
-        let vp_height = graph.viewport_height();
-        graph.add_compute_pass("forward_hiz_history", move |b| {
-            let hiz_id = b.read_buffer("hiz_pyramid");
-            b.set_side_effect();
-            b.set_compute_execute_with_world(move |ctx, world, res| {
-                record_hiz_history_copy(ctx, world, res, hiz_id, vp_width, vp_height);
-            });
-        });
+    fn required_by(&self) -> RenderingPaths {
+        RenderingPaths::only(RenderingPath::Forward).with(RenderingPath::ForwardPlus)
     }
 }

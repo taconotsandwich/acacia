@@ -1,6 +1,6 @@
 use super::*;
+use acacia_render::engine::{NativeRenderFeature, RhiRenderGraph};
 use acacia_render::feature::AcaciaRenderFeature;
-use acacia_render::graph::RenderGraph;
 
 mod resources;
 
@@ -35,7 +35,7 @@ fn feature_produces_configured_target() {
 fn build_adds_light2d_pass_to_graph() {
     use acacia_ecs::world::World;
 
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     let world = World::new();
 
     // The sprite and shadow passes must exist before the feature reads
@@ -49,7 +49,7 @@ fn build_adds_light2d_pass_to_graph() {
     });
 
     let feature = AcaciaLightRenderFeature2D::default();
-    feature.build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&feature, &mut graph, &world);
 
     assert_eq!(graph.pass_count(), 3);
 }

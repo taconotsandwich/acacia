@@ -2,8 +2,9 @@
 
 The C ABI that C# scripts use for the shared renderer: runtime textures
 and render textures, screen captures, the render pipeline's features,
-the current render zones and the graphics adapter snapshot, plus helpers
-the other rendering `-ffi` crates build on.
+scoped `RenderGraph` / `RasterPassBuilder` / `ComputePassBuilder`
+construction, the current render zones and the graphics adapter snapshot,
+plus helpers the other rendering `-ffi` crates build on.
 
 Package: `acacia-rendering`. Zone: runtime.
 
@@ -17,12 +18,15 @@ Package: `acacia-rendering`. Zone: runtime.
 - Exports runtime renderer feature control (`acacia_renderer_*`), addressed
   by `(kind, renderer)`, `acacia_renderer_get_setting_info` (native
   `SettingSchema`), `acacia_render_pipeline_apply_config` (routed through
-  `assemble_renderers`), `acacia_render_pipeline_submit_script_feature_passes`
-  (versioned per-camera script pass buffers), active-frame pipeline control
+  `assemble_renderers`), `acacia_render_feature_register` (host-driven
+  script render feature registration), active-frame pipeline control
   (`acacia_render_pipeline_frame_render_cameras`, `_render_camera`,
-  `_execute_passes` over `enter_render_pipeline_frame`) and the quality level
-  (`acacia_render_pipeline_get_quality_level`, `_set_quality_level`, with -1
-  for automatic selection).
+  `_begin_graph`, `_execute_graph`, `_abort_graph` over
+  `enter_render_pipeline_frame`), scoped render graph and pass builders
+  (`acacia_render_graph_*`, `acacia_render_graph_context_*`,
+  `acacia_raster_pass_*`, `acacia_compute_pass_*` over `enter_render_graph`),
+  and the quality level (`acacia_render_pipeline_get_quality_level`,
+  `_set_quality_level`, with -1 for automatic selection).
 - Exports `acacia_render_zones_get` for the output being drawn, and
   `acacia_graphics_snapshot`, the active backend and adapter as JSON.
 - Exports `acacia_text_renderer_*` (`FfiTextRenderer`, deferred overlay
@@ -41,7 +45,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `texture` | RuntimeTexture lifecycle, pixels, properties, image upload; render textures; blit |
 | `text_renderer` | `FfiTextRenderer` and `acacia_text_renderer_*` component exports with deferred script overlay |
 | `screen_capture`, `render_zones`, `graphics` | Captures, zone query handles, adapter snapshot |
-| `render_pipeline` | `acacia_renderer_*` feature and schema accessors, `acacia_render_pipeline_apply_config`, quality level (`src/render_pipeline/quality.rs`), script pass submission (`src/render_pipeline/script_feature.rs`), active-frame scope and C ABI (`src/render_pipeline/frame.rs`) |
+| `render_pipeline` | `acacia_renderer_*` feature and schema accessors, `acacia_render_pipeline_apply_config`, quality level (`quality.rs`), active-frame scope and C ABI (`frame.rs`), scoped `RenderGraph` / `RasterPassBuilder` / `ComputePassBuilder` / feature registration (`render_graph.rs`) |
 | `gpu_resources` | `GpuResourcesMask` and `RemovedGpuResources` |
 | `particle_system`, `particle_system_testkit` | Shared particle exports; their shared test suite |
 | `registration`, `loaded_asset` | `register` and the `Texture` loaded-asset query |
@@ -64,18 +68,19 @@ Package: `acacia-rendering`. Zone: runtime.
    renderer untouched on error and surviving subsequent assembly calls.
 3. Without `ScreenCaptureRequests` and `ReadbackRegistry`, capture calls
    return `InternalError` instead of creating them.
-4. `enter_render_pipeline_frame` binds an `AcaciaRenderPipelineFrame` on a
-   thread-local stack with RAII guards that pop on unwind and reject re-entrant
-   or out-of-frame calls with `StatusCode::NotReady`.
+4. `enter_render_pipeline_frame` and `enter_render_graph` bind active scopes on
+   thread-local stacks with RAII guards that pop on unwind and reject
+   out-of-scope or nested pass calls with `StatusCode::NotReady`.
 5. The descriptors (texture, screen capture, render pipeline, render
    zones, graphics) live in the core catalog, `crates/acacia-bindgen/api`,
-   from which `acacia-bindgen` writes the C header and P/Invokes.
+   from which `acacia-bindgen` writes the C header, `ffi_retain.rs`, web
+   bridge and P/Invokes.
 
 ## Dependencies
 
 - `acacia-render`, `acacia-gpu`, `acacia-rhi`, `acacia-image`,
   `acacia-vfx`, `acacia-zone`, `acacia-ffi-abi`, `acacia-scripting-core`,
-  `acacia-scripting-ffi`, `acacia-ecs`.
+  `acacia-scripting-ffi`, `acacia-ecs`, `glam`.
 - Dependents: `acacia-runtime`, the rendering 2D and 3D, particles 2D
   and 3D and compute `-ffi` crates and `acacia-ui`.
 
@@ -89,13 +94,13 @@ Package: `acacia-rendering`. Zone: runtime.
 ## Testing
 
 - `src/tests/`: texture image upload, pixel access, blit helpers,
-  `TextRenderer` lifecycle and deferred overlay,
-  captures, zones, the snapshot, pipeline building and features,
-  `RemovedGpuResources`, particle system helpers, loaded-asset queries,
-  and that `Texture`, `Shader` and `Font` requests resolve to their declared ids.
+  `TextRenderer` lifecycle and deferred overlay, captures, zones, the
+  snapshot, pipeline building, features, frame scope, scoped `RenderGraph`
+  / pass builders / feature registration, `RemovedGpuResources`, particle
+  system helpers, loaded-asset queries, and asset request id checks.
 - `tests/integration/readback.rs`: GPU screen capture readback, image
-  texture upload/oversize rejection, and active-frame camera, pass-buffer
-  and unwind-recovery coverage through the FFI surface.
+  texture upload/oversize rejection, and active-frame camera, render graph
+  execution and unwind-recovery coverage through the FFI surface.
 - Steps: `breadth.acacia-rendering-ffi`, `gpu.rendering-ffi-readback`;
   `fast.bindgen-consistency` checks the generated bindings.
 

@@ -1,7 +1,7 @@
 use super::*;
 
 /// The passes that survive, by name, in registration order.
-fn live(graph: &RenderGraph, compiled: &CompiledGraph) -> Vec<String> {
+fn live(graph: &RhiRenderGraph, compiled: &CompiledGraph) -> Vec<String> {
     let mut live: Vec<_> = compiled.live_passes.iter().map(|id| id.0).collect();
     live.sort_unstable();
     live.into_iter()
@@ -10,7 +10,7 @@ fn live(graph: &RenderGraph, compiled: &CompiledGraph) -> Vec<String> {
 }
 
 /// Add passes drawing `hdr` to the output, `swap`.
-fn add_tonemapped(graph: &mut RenderGraph) {
+fn add_tonemapped(graph: &mut RhiRenderGraph) {
     graph.add_pass("scene", |b| {
         b.write_color("hdr", acacia_rhi::TextureFormat::Rgba16Float);
     });
@@ -24,7 +24,7 @@ fn add_tonemapped(graph: &mut RenderGraph) {
 
 #[test]
 fn a_kept_pass_runs_with_what_it_reads_though_nothing_reads_its_result() {
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     add_tonemapped(&mut graph);
     graph.add_compute_pass("downsample", |b| {
         b.read("hdr");
@@ -52,7 +52,7 @@ fn a_kept_pass_runs_with_what_it_reads_though_nothing_reads_its_result() {
 
 #[test]
 fn a_kept_texture_keeps_its_writers_though_nothing_reads_it() {
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     add_tonemapped(&mut graph);
     graph.add_pass("history", |b| {
         b.read("hdr");
@@ -67,7 +67,7 @@ fn a_kept_texture_keeps_its_writers_though_nothing_reads_it() {
 
 #[test]
 fn what_a_graph_keeps_is_part_of_its_compiled_form() {
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     // Rebuild the graph with a readback pass and a history texture nothing
     // reads, keeping what is asked, and compile it.
     let mut compile = |keep_readback: bool, keep_history: bool| {

@@ -1,7 +1,7 @@
-use acacia_gpu::GpuTextureId;
-use acacia_rhi::{BufferUsages, TextureDimension, TextureFormat};
+use acacia_gpu::{GpuBufferId, GpuTextureId};
+use acacia_rhi::{BufferUsages, Color, TextureDimension, TextureFormat};
 
-/// Index into `RenderGraph::resources`.
+/// Index into `RhiRenderGraph::resources`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct VirtualResourceId(pub(crate) u32);
 
@@ -27,6 +27,12 @@ pub enum VirtualResourceDesc {
         dimension: TextureDimension,
         /// Array layers for `D2`, or the depth of a `D3` texture.
         depth_or_array_layers: u32,
+        /// Mip level count (`1` for non-mipmapped textures).
+        mip_levels: u32,
+        /// Explicit MSAA sample count override (`None` follows graph MSAA rules).
+        sample_count: Option<u32>,
+        /// Optional default clear color for the texture's first writer.
+        default_clear_color: Option<Color>,
     },
     Buffer {
         usage: BufferUsages,
@@ -37,6 +43,18 @@ pub enum VirtualResourceDesc {
     },
     ImportedBuffer {
         buffer: std::sync::Arc<crate::PersistentBuffer>,
+    },
+    /// External GPU buffer imported by store handle (e.g. a `ComputeBuffer`).
+    ImportedGpuBuffer {
+        handle: GpuBufferId,
+    },
+    /// Script `RenderTexture` handle resolved to an [`Self::ImportedTexture`] before execution.
+    PendingRenderTexture {
+        handle_bits: u64,
+    },
+    /// Script `ComputeBuffer` handle resolved to an [`Self::ImportedGpuBuffer`] before execution.
+    PendingComputeBuffer {
+        handle_bits: u64,
     },
 }
 

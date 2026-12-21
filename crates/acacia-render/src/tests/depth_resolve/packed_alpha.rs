@@ -2,7 +2,7 @@ use super::*;
 use crate::pass::PassId;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-fn producer(graph: &mut RenderGraph) {
+fn producer(graph: &mut RhiRenderGraph) {
     graph.add_pass("geometry", |b| {
         b.write_color("emissive", TextureFormat::Rgba16Float);
         b.write_color("model", TextureFormat::Rgba8Uint);
@@ -12,7 +12,7 @@ fn producer(graph: &mut RenderGraph) {
     });
 }
 
-fn reader(graph: &mut RenderGraph, name: &str) {
+fn reader(graph: &mut RhiRenderGraph, name: &str) {
     graph.add_pass(name, |b| {
         b.read("emissive");
         b.write_color(name, TextureFormat::Rgba16Float);
@@ -21,7 +21,7 @@ fn reader(graph: &mut RenderGraph, name: &str) {
 
 #[test]
 fn raw_inputs_survive_selecting_msaa_after_single_sample_construction() {
-    let mut graph = RenderGraph::new(16, 16);
+    let mut graph = RhiRenderGraph::new(16, 16);
     producer(&mut graph);
     reader(&mut graph, "output");
     graph.set_output("output");
@@ -49,7 +49,7 @@ fn raw_inputs_survive_selecting_msaa_after_single_sample_construction() {
 
 #[test]
 fn model_and_depth_writes_rearm_the_existing_companion_and_order_readers() {
-    let mut graph = RenderGraph::new(16, 16);
+    let mut graph = RhiRenderGraph::new(16, 16);
     graph.set_sample_count(4);
     producer(&mut graph);
     reader(&mut graph, "early");
@@ -100,7 +100,7 @@ fn model_and_depth_writes_rearm_the_existing_companion_and_order_readers() {
 
 #[test]
 fn failed_producer_rolls_back_metadata_without_touching_existing_passes() {
-    let mut graph = RenderGraph::new(16, 16);
+    let mut graph = RhiRenderGraph::new(16, 16);
     graph.set_sample_count(4);
     graph.add_pass("seed", |b| {
         b.write_color("seed", TextureFormat::Rgba16Float);
@@ -162,7 +162,7 @@ fn failed_producer_rolls_back_metadata_without_touching_existing_passes() {
 
 #[test]
 fn conflicting_inputs_are_rejected_before_replacing_the_producer_relation() {
-    let mut graph = RenderGraph::new(16, 16);
+    let mut graph = RhiRenderGraph::new(16, 16);
     let failure = catch_unwind(AssertUnwindSafe(|| {
         graph.add_pass("geometry", |b| {
             b.write_color("emissive", TextureFormat::Rgba16Float);
@@ -183,7 +183,7 @@ fn conflicting_inputs_are_rejected_before_replacing_the_producer_relation() {
 
 #[test]
 fn imported_raw_inputs_are_rejected_before_metadata_is_written() {
-    let mut graph = RenderGraph::new(16, 16);
+    let mut graph = RhiRenderGraph::new(16, 16);
     graph.import_texture("model", GpuTextureId::PLACEHOLDER);
     let failure = catch_unwind(AssertUnwindSafe(|| {
         graph.add_pass("geometry", |b| {
@@ -204,7 +204,7 @@ fn imported_raw_inputs_are_rejected_before_metadata_is_written() {
 
 #[test]
 fn old_producers_cannot_attach_metadata_after_a_reader() {
-    let mut graph = RenderGraph::new(16, 16);
+    let mut graph = RhiRenderGraph::new(16, 16);
     graph.add_pass("geometry", |b| {
         b.write_color("emissive", TextureFormat::Rgba16Float);
         b.write_color("model", TextureFormat::Rgba8Uint);

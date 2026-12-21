@@ -6,7 +6,6 @@ use acacia_ecs::world::World;
 use acacia_gpu::TextureStore;
 use acacia_render::RenderPassEvent;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
-use acacia_render::graph::RenderGraph;
 use acacia_render::target_settings::RenderTargetSettings;
 
 use crate::render_gpu::state::GpuParticleState;
@@ -105,6 +104,120 @@ impl AcaciaRenderFeature for AcaciaVfxBillboardFeature {
         "Draws particle emitters (CPU and GPU) with their effects' render modes"
     }
 
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            // Color format follows the configured target so the pass attachment
+            // matches the cached pipeline the lazy-init built (keyed off the same
+            // target via `VfxBillboardTarget`). Frame output uses matching native
+            // depth, while an intermediate target keeps its scene depth and MSAA.
+            let color_format = billboard_color_format(world, &self.target);
+            let depth_format = world
+                .get_resource::<RenderTargetSettings>()
+                .map(|settings| *settings)
+                .unwrap_or_default()
+                .depth_format;
+            let target = self.target.clone();
+            let output_extent = graph.imported_texture(&self.target).and_then(|handle| {
+                let textures = world.get_resource::<TextureStore>()?;
+                let texture = textures.texture(handle).ok()?;
+                Some(acacia_rhi::Extent3d {
+                    width: texture.width(),
+                    height: texture.height(),
+                    depth_or_array_layers: 1,
+                })
+            });
+            let clips_output = self.target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT;
+            let depth_target = self.depth_target();
+            if clips_output && let Some(extent) = output_extent {
+                add_vfx_output_depth(graph, depth_format, extent);
+            }
+            let native = graph.native_output_rect();
+            let (width, height) = output_extent
+                .map(|extent| (extent.width, extent.height))
+                .unwrap_or((graph.viewport_width(), graph.viewport_height()));
+            let native_rect = acacia_render::CameraViewportPixels {
+                x: native.0,
+                y: native.1,
+                width: native.2,
+                height: native.3,
+            };
+            let output_rects: HashMap<_, _> = world
+                .get_resource::<VfxViewRegistry>()
+                .map(|registry| {
+                    registry
+                        .entries
+                        .iter()
+                        .map(|view| {
+                            (
+                                view.dimension,
+                                (view.descriptor.output_rect)(world, native_rect, width, height),
+                            )
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+
+            // GPU particles collide with the scene depth before they draw.
+            crate::render_gpu::collision::add_depth_collision_pass(graph, world);
+
+            graph.add_pass("vfx_billboard", move |b| {
+                // Composite over whatever earlier features wrote into the color
+                // target (LoadOp::Load). If no earlier pass created it (pure-
+                // particle pipeline), we create it here.
+                b.write_color(&target, color_format);
+                // Depth-test (read) when an earlier pass already produced depth;
+                // otherwise create it so the pass has a depth attachment that
+                // matches the pipeline's depth-stencil state.
+                if b.has_resource(depth_target) {
+                    b.read_depth(depth_target);
+                } else if let Some(extent) = output_extent {
+                    b.write_depth_region(depth_target, depth_format, extent);
+                } else {
+                    b.write_depth(depth_target, depth_format);
+                }
+
+                b.set_execute_with_world(move |ctx, world, res| {
+                    // Required resources — silently no-op if any are missing
+                    // (lazy init not complete, no camera, etc.).
+                    let Some(resources) = world.get_resource::<VfxRenderResources>() else {
+                        return;
+                    };
+                    let Some(view) = world.get_resource::<VfxViewBuffer>() else {
+                        return;
+                    };
+                    if !resources.has_draws() {
+                        return;
+                    }
+                    let gpu_state = world.get_resource::<GpuParticleState>();
+
+                    let Some(state) = gpu_state.as_deref() else {
+                        return;
+                    };
+                    let _ = res; // RenderResources unused: all GPU state is cached.
+                    let pass = ctx.pass();
+                    for &key in &resources.draw_order {
+                        if clips_output {
+                            let rect = output_rects.get(&key.view.0).copied().flatten();
+                            let Some(acacia_render::CameraViewportPixels { x, y, width, height }) = rect else {
+                                continue;
+                            };
+                            pass.set_viewport(x as f32, y as f32, width as f32, height as f32, 0.0, 1.0);
+                            pass.set_scissor_rect(x, y, width, height);
+                        }
+                        let Some(view_bind_group) = view.bind_group(key.view.0) else {
+                            continue;
+                        };
+                        if let Some(entry) = resources.gpu_draws.get(&key) {
+                            draw_gpu_pool(pass, &resources, view_bind_group, state, key, entry);
+                        }
+                    }
+                });
+            });
+        });
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for AcaciaVfxBillboardFeature {
     fn requires(&self) -> Vec<PipelineSlot> {
         Vec::new()
     }
@@ -114,116 +227,6 @@ impl AcaciaRenderFeature for AcaciaVfxBillboardFeature {
             PipelineSlot::Color(self.target.to_string()),
             PipelineSlot::Depth(self.depth_target().into()),
         ]
-    }
-
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
-        // Color format follows the configured target so the pass attachment
-        // matches the cached pipeline the lazy-init built (keyed off the same
-        // target via `VfxBillboardTarget`). Frame output uses matching native
-        // depth, while an intermediate target keeps its scene depth and MSAA.
-        let color_format = billboard_color_format(world, &self.target);
-        let depth_format = world
-            .get_resource::<RenderTargetSettings>()
-            .map(|settings| *settings)
-            .unwrap_or_default()
-            .depth_format;
-        let target = self.target.clone();
-        let output_extent = graph.imported_texture(&self.target).and_then(|handle| {
-            let textures = world.get_resource::<TextureStore>()?;
-            let texture = textures.texture(handle).ok()?;
-            Some(acacia_rhi::Extent3d {
-                width: texture.width(),
-                height: texture.height(),
-                depth_or_array_layers: 1,
-            })
-        });
-        let clips_output = self.target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT;
-        let depth_target = self.depth_target();
-        if clips_output && let Some(extent) = output_extent {
-            add_vfx_output_depth(graph, depth_format, extent);
-        }
-        let native = graph.native_output_rect();
-        let (width, height) = output_extent
-            .map(|extent| (extent.width, extent.height))
-            .unwrap_or((graph.viewport_width(), graph.viewport_height()));
-        let native_rect = acacia_render::CameraViewportPixels {
-            x: native.0,
-            y: native.1,
-            width: native.2,
-            height: native.3,
-        };
-        let output_rects: HashMap<_, _> = world
-            .get_resource::<VfxViewRegistry>()
-            .map(|registry| {
-                registry
-                    .entries
-                    .iter()
-                    .map(|view| {
-                        (
-                            view.dimension,
-                            (view.descriptor.output_rect)(world, native_rect, width, height),
-                        )
-                    })
-                    .collect()
-            })
-            .unwrap_or_default();
-
-        // GPU particles collide with the scene depth before they draw.
-        crate::render_gpu::collision::add_depth_collision_pass(graph, world);
-
-        graph.add_pass("vfx_billboard", move |b| {
-            // Composite over whatever earlier features wrote into the color
-            // target (LoadOp::Load). If no earlier pass created it (pure-
-            // particle pipeline), we create it here.
-            b.write_color(&target, color_format);
-            // Depth-test (read) when an earlier pass already produced depth;
-            // otherwise create it so the pass has a depth attachment that
-            // matches the pipeline's depth-stencil state.
-            if b.has_resource(depth_target) {
-                b.read_depth(depth_target);
-            } else if let Some(extent) = output_extent {
-                b.write_depth_region(depth_target, depth_format, extent);
-            } else {
-                b.write_depth(depth_target, depth_format);
-            }
-
-            b.set_execute_with_world(move |ctx, world, res| {
-                // Required resources — silently no-op if any are missing
-                // (lazy init not complete, no camera, etc.).
-                let Some(resources) = world.get_resource::<VfxRenderResources>() else {
-                    return;
-                };
-                let Some(view) = world.get_resource::<VfxViewBuffer>() else {
-                    return;
-                };
-                if !resources.has_draws() {
-                    return;
-                }
-                let gpu_state = world.get_resource::<GpuParticleState>();
-
-                let Some(state) = gpu_state.as_deref() else {
-                    return;
-                };
-                let _ = res; // RenderResources unused: all GPU state is cached.
-                let pass = ctx.pass();
-                for &key in &resources.draw_order {
-                    if clips_output {
-                        let rect = output_rects.get(&key.view.0).copied().flatten();
-                        let Some(acacia_render::CameraViewportPixels { x, y, width, height }) = rect else {
-                            continue;
-                        };
-                        pass.set_viewport(x as f32, y as f32, width as f32, height as f32, 0.0, 1.0);
-                        pass.set_scissor_rect(x, y, width, height);
-                    }
-                    let Some(view_bind_group) = view.bind_group(key.view.0) else {
-                        continue;
-                    };
-                    if let Some(entry) = resources.gpu_draws.get(&key) {
-                        draw_gpu_pool(pass, &resources, view_bind_group, state, key, entry);
-                    }
-                }
-            });
-        });
     }
 }
 

@@ -1,24 +1,271 @@
-//! Engine-facing viewport math, authoring conversions, GPU sampler descriptors,
-//! and validated writes for [`TextRenderer`].
+//! Engine-facing render graph access, execution hooks, viewport math, authoring
+//! conversions, GPU sampler descriptors, and validated writes for [`TextRenderer`].
 
 use core::fmt;
 
 use acacia_core::{AssetId, Color};
+use acacia_ecs::World;
+use acacia_gpu::{GpuError, GpuTextureId};
+use acacia_rhi::{BufferUsages, PrimitiveTopology as RhiPrimitiveTopology};
 
 use crate::camera::{CameraViewport, CameraViewportPixels};
+use crate::error::RenderGraphError;
 use crate::feature::RenderingPath;
 use crate::material::TextureSampler;
+use crate::render_graph::{
+    GraphBufferUsage, PrimitiveTopology, RenderBufferHandle, RenderGraph, RenderGraphContext, RenderSortCriteria,
+    RenderTextureHandle,
+};
 use crate::world_text::TextRenderer;
 
-/// The `.acaciadata` `type` name for [`crate::SortLayerSettings`].
-pub const SORT_LAYER_SETTINGS_ASSET_TYPE: &str = "SortLayerSettingsAsset";
+pub use crate::allocator::{PhysicalResource, ResourceAllocations};
+pub use crate::builder::PassBuilder;
+pub use crate::compile::{CompiledGraph, ResourceLifetime};
+pub use crate::context::{ComputePassContext, RenderPassContext, RenderResources};
+pub use crate::feature::NativeRenderFeature;
+pub use crate::graph::RhiRenderGraph;
+pub use crate::pass::{MultiviewConfig, PassDescriptor, PassId, PassKind, StencilPassConfig};
+pub use crate::render_graph::{
+    PassGlobals, PassKeywords, RenderGraphBlitInvocation, RenderGraphCompositeBlitBackend,
+    RenderGraphCompositeBlitHook, RenderGraphComputeBackend, RenderGraphComputeBridge, RenderGraphComputeInvocation,
+    RenderGraphContextDesc, RenderGraphDrawMeshInvocation, RenderGraphMaterialExecutor,
+    RenderGraphMaterialExecutorBackend, RenderGraphRendererListInvocation,
+};
+pub use crate::resource::{ResourceSizing, VirtualResourceDesc, VirtualResourceId};
+pub use crate::script_feature::{HostRenderFeatureDesc, register_host_render_feature_with_desc};
 
-/// Convert an engine [`crate::RenderGraphError`] into a script-facing [`crate::ScriptPassError`].
-pub fn script_pass_error_from_render_graph(error: crate::RenderGraphError) -> crate::ScriptPassError {
-    crate::ScriptPassError::RenderGraph {
+/// Convert a [`RenderGraphError`] into its stable numeric code for FFI error mapping.
+pub const fn render_graph_error_code(error: &RenderGraphError) -> u32 {
+    error.code()
+}
+
+/// Begin a standalone frame-scoped [`RenderGraph`] for C ABI `execute_graph` calls.
+pub fn begin_frame_script_graph(
+    frame: &mut crate::driver::AcaciaRenderPipelineFrame<'_>,
+) -> (RenderGraph, RenderGraphContextDesc) {
+    frame.begin_script_graph()
+}
+
+/// Execute a frame-scoped [`RenderGraph`] previously started by [`begin_frame_script_graph`].
+pub fn finish_frame_script_graph(
+    frame: &mut crate::driver::AcaciaRenderPipelineFrame<'_>,
+    graph: RenderGraph,
+) -> Result<(), RenderGraphError> {
+    frame.finish_script_graph(graph)
+}
+
+/// Snapshot owned metadata fields from a [`RenderGraphContext`].
+pub fn render_graph_context_desc(ctx: &RenderGraphContext<'_>) -> RenderGraphContextDesc {
+    ctx.to_desc()
+}
+
+/// Unpack raw bitmask bits into a [`crate::RenderingPaths`] set.
+pub const fn rendering_paths_from_bits(bits: u8) -> crate::RenderingPaths {
+    crate::RenderingPaths::from_bits(bits)
+}
+
+/// Pack a [`crate::RenderingPaths`] set into its raw bitmask bits.
+pub const fn rendering_paths_bits(paths: crate::RenderingPaths) -> u8 {
+    paths.bits()
+}
+
+/// Convert an [`acacia_gpu::GpuError`] into a script-safe [`RenderGraphError`].
+pub fn render_graph_error_from_gpu(error: GpuError) -> RenderGraphError {
+    RenderGraphError::GpuFailure {
         detail: error.to_string(),
     }
 }
+
+/// Access the underlying engine [`RhiRenderGraph`] of a script [`RenderGraph`].
+pub fn rhi_graph(graph: &RenderGraph) -> &RhiRenderGraph {
+    &graph.rhi
+}
+
+/// Mutably access the underlying engine [`RhiRenderGraph`] of a script [`RenderGraph`].
+pub fn rhi_graph_mut(graph: &mut RenderGraph) -> &mut RhiRenderGraph {
+    &mut graph.rhi
+}
+
+/// Access the ECS [`World`] attached to a [`RenderGraphContext`], if any.
+pub fn world<'w>(ctx: &RenderGraphContext<'w>) -> Option<&'w World> {
+    ctx.world
+}
+
+/// Run an engine-only RHI graph closure with both [`RhiRenderGraph`] and [`World`].
+pub fn with_rhi_and_world<'w, R>(
+    graph: &mut RenderGraph,
+    ctx: &RenderGraphContext<'w>,
+    f: impl FnOnce(&mut RhiRenderGraph, &'w World) -> R,
+) -> Option<R> {
+    let world = ctx.world?;
+    Some(f(&mut graph.rhi, world))
+}
+
+/// Wrap an [`RhiRenderGraph`] in a script-safe [`RenderGraph`] for pass building.
+pub fn wrap_rhi_graph(rhi: RhiRenderGraph, world: Option<&World>) -> RenderGraph {
+    RenderGraph::from_rhi(rhi, world)
+}
+
+/// Wrap an [`RhiRenderGraph`] with explicit history textures (for tests and custom drivers).
+pub fn wrap_rhi_graph_with_history(rhi: RhiRenderGraph, history_textures: Vec<(String, GpuTextureId)>) -> RenderGraph {
+    RenderGraph::from_rhi_with_history(rhi, history_textures)
+}
+
+/// Recover the underlying [`RhiRenderGraph`] from a [`RenderGraph`].
+pub fn unwrap_rhi_graph(graph: RenderGraph) -> RhiRenderGraph {
+    graph.into_rhi()
+}
+
+/// Invoke `feature.add_passes` against an existing [`RhiRenderGraph`] and [`World`].
+pub fn run_feature_passes(
+    feature: &dyn crate::feature::AcaciaRenderFeature,
+    graph: &mut RhiRenderGraph,
+    world: &World,
+) {
+    let ctx = RenderGraphContext::for_output(graph, world);
+    let rhi = std::mem::replace(graph, RhiRenderGraph::new(1, 1));
+    let mut wrapped = RenderGraph::from_rhi(rhi, Some(world));
+    feature.add_passes(&mut wrapped, &ctx);
+    *graph = wrapped.into_rhi();
+}
+
+/// Invoke `feature.add_frame_passes` against an existing [`RhiRenderGraph`] and [`World`].
+pub fn run_feature_frame_passes(
+    feature: &dyn crate::feature::AcaciaRenderFeature,
+    graph: &mut RhiRenderGraph,
+    world: &World,
+) {
+    let ctx = RenderGraphContext::for_frame(graph, world);
+    let rhi = std::mem::replace(graph, RhiRenderGraph::new(1, 1));
+    let mut wrapped = RenderGraph::from_rhi(rhi, Some(world));
+    feature.add_frame_passes(&mut wrapped, &ctx);
+    *graph = wrapped.into_rhi();
+}
+
+/// Construct a [`RenderGraphContext`] for an output render graph.
+pub fn render_graph_context_for_output<'w>(graph: &RhiRenderGraph, world: &'w World) -> RenderGraphContext<'w> {
+    RenderGraphContext::for_output(graph, world)
+}
+
+/// Construct a [`RenderGraphContext`] for a frame-scoped render graph.
+pub fn render_graph_context_for_frame<'w>(graph: &RhiRenderGraph, world: &'w World) -> RenderGraphContext<'w> {
+    RenderGraphContext::for_frame(graph, world)
+}
+
+/// Construct a standalone [`RenderGraphContext`] (for tests and FFI bridges).
+pub fn make_render_graph_context<'w>(desc: RenderGraphContextDesc, world: Option<&'w World>) -> RenderGraphContext<'w> {
+    RenderGraphContext::standalone(desc, world)
+}
+
+/// Pack a [`RenderTextureHandle`] into its raw `u64` FFI representation.
+pub const fn texture_handle_to_raw(handle: RenderTextureHandle) -> u64 {
+    handle.to_raw()
+}
+
+/// Unpack a [`RenderTextureHandle`] from its raw `u64` FFI representation.
+pub const fn texture_handle_from_raw(raw: u64) -> RenderTextureHandle {
+    RenderTextureHandle::from_raw(raw)
+}
+
+/// Pack a [`RenderBufferHandle`] into its raw `u64` FFI representation.
+pub const fn buffer_handle_to_raw(handle: RenderBufferHandle) -> u64 {
+    handle.to_raw()
+}
+
+/// Unpack a [`RenderBufferHandle`] from its raw `u64` FFI representation.
+pub const fn buffer_handle_from_raw(raw: u64) -> RenderBufferHandle {
+    RenderBufferHandle::from_raw(raw)
+}
+
+/// Look up an existing named buffer in a [`RenderGraph`] for engine features.
+pub fn buffer_handle(graph: &RenderGraph, name: &str) -> Option<RenderBufferHandle> {
+    graph.buffer_handle(name)
+}
+
+/// Validate a texture handle against `graph` for immediate FFI boundary checks.
+pub fn validate_texture_handle(graph: &RenderGraph, handle: RenderTextureHandle) -> Result<(), RenderGraphError> {
+    graph.validate_texture_handle(handle).map(|_| ())
+}
+
+/// Validate a color texture handle against `graph` for immediate FFI boundary checks.
+pub fn validate_color_texture_handle(graph: &RenderGraph, handle: RenderTextureHandle) -> Result<(), RenderGraphError> {
+    graph.validate_color_texture_handle(handle).map(|_| ())
+}
+
+/// Validate a depth texture handle against `graph` for immediate FFI boundary checks.
+pub fn validate_depth_texture_handle(graph: &RenderGraph, handle: RenderTextureHandle) -> Result<(), RenderGraphError> {
+    graph.validate_depth_texture_handle(handle).map(|_| ())
+}
+
+/// Validate a buffer handle against `graph` for immediate FFI boundary checks.
+pub fn validate_buffer_handle(graph: &RenderGraph, handle: RenderBufferHandle) -> Result<(), RenderGraphError> {
+    graph.validate_buffer_handle(handle).map(|_| ())
+}
+
+/// Convert [`GraphBufferUsage`] flags into RHI [`BufferUsages`].
+pub fn graph_buffer_usage_to_rhi(usage: GraphBufferUsage) -> BufferUsages {
+    let mut out = BufferUsages::empty();
+    if usage.contains(GraphBufferUsage::STORAGE) {
+        out |= BufferUsages::STORAGE;
+    }
+    if usage.contains(GraphBufferUsage::UNIFORM) {
+        out |= BufferUsages::UNIFORM;
+    }
+    if usage.contains(GraphBufferUsage::VERTEX) {
+        out |= BufferUsages::VERTEX;
+    }
+    if usage.contains(GraphBufferUsage::INDEX) {
+        out |= BufferUsages::INDEX;
+    }
+    if usage.contains(GraphBufferUsage::INDIRECT) {
+        out |= BufferUsages::INDIRECT;
+    }
+    if usage.contains(GraphBufferUsage::COPY_SRC) {
+        out |= BufferUsages::COPY_SRC;
+    }
+    if usage.contains(GraphBufferUsage::COPY_DST) {
+        out |= BufferUsages::COPY_DST;
+    }
+    out
+}
+
+/// Convert [`PrimitiveTopology`] into RHI [`RhiPrimitiveTopology`].
+pub const fn primitive_topology_to_rhi(topology: PrimitiveTopology) -> RhiPrimitiveTopology {
+    match topology {
+        PrimitiveTopology::PointList => RhiPrimitiveTopology::PointList,
+        PrimitiveTopology::LineList => RhiPrimitiveTopology::LineList,
+        PrimitiveTopology::LineStrip => RhiPrimitiveTopology::LineStrip,
+        PrimitiveTopology::TriangleList => RhiPrimitiveTopology::TriangleList,
+        PrimitiveTopology::TriangleStrip => RhiPrimitiveTopology::TriangleStrip,
+    }
+}
+
+/// Convert a raw `u8` discriminant into [`PrimitiveTopology`].
+pub const fn primitive_topology_from_u8(value: u8) -> Option<PrimitiveTopology> {
+    match value {
+        0 => Some(PrimitiveTopology::PointList),
+        1 => Some(PrimitiveTopology::LineList),
+        2 => Some(PrimitiveTopology::LineStrip),
+        3 => Some(PrimitiveTopology::TriangleList),
+        4 => Some(PrimitiveTopology::TriangleStrip),
+        _ => None,
+    }
+}
+
+/// Convert a raw `u8` discriminant into [`RenderSortCriteria`].
+pub const fn render_sort_criteria_from_u8(value: u8) -> Option<RenderSortCriteria> {
+    match value {
+        0 => Some(RenderSortCriteria::None),
+        1 => Some(RenderSortCriteria::CommonOpaque),
+        2 => Some(RenderSortCriteria::CommonTransparent),
+        3 => Some(RenderSortCriteria::FrontToBack),
+        4 => Some(RenderSortCriteria::BackToFront),
+        _ => None,
+    }
+}
+
+/// The `.acaciadata` `type` name for [`crate::SortLayerSettings`].
+pub const SORT_LAYER_SETTINGS_ASSET_TYPE: &str = "SortLayerSettingsAsset";
 
 /// Compute the pixel rectangle for `viewport` within a target of `(target_width, target_height)`.
 pub fn viewport_pixel_rect(viewport: CameraViewport, target_width: u32, target_height: u32) -> CameraViewportPixels {

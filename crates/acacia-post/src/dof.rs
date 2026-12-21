@@ -29,7 +29,7 @@ use acacia_gpu::{GpuDevice, GpuError, api::ShaderArtifactPackage};
 use acacia_render::RenderPassEvent;
 use acacia_render::camera::CurrentRenderCamera;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPath};
-use acacia_render::{RenderGraph, RenderResources, RenderTargetSettings, ResourceSizing, VirtualResourceId};
+use acacia_render::{RenderResources, RenderTargetSettings, ResourceSizing, VirtualResourceId, engine::RhiRenderGraph};
 use acacia_render3d::{Camera3D, CameraEffects};
 use acacia_rhi::TextureFormat;
 
@@ -175,31 +175,12 @@ pub(crate) fn current_lens_params(world: &World, max_blur_radius: f32) -> Option
 }
 
 impl AcaciaRenderFeature for AcaciaDepthOfFieldFeature {
-    fn draws_in_output(&self, world: &World) -> bool {
-        crate::camera_effect_availability::available_in_view(world)
-    }
-
     fn in_capture(&self) -> bool {
         false
     }
 
     fn id(&self) -> &'static str {
         "acacia::depth_of_field"
-    }
-
-    fn settings_schema(&self) -> SettingSchema {
-        SettingSchema::new(
-            self.id().to_owned(),
-            vec![f32_field("max_blur_radius", 0.015, Some(0.0), Some(0.1))],
-        )
-        .expect("depth of field settings schema")
-    }
-
-    fn apply_settings(&mut self, settings: &SettingBlock) -> Result<(), FeatureSettingError> {
-        self.config = DepthOfFieldConfig {
-            max_blur_radius: setting_f32(settings, "max_blur_radius")?,
-        };
-        Ok(())
     }
 
     fn event(&self) -> Option<RenderPassEvent> {
@@ -218,6 +199,46 @@ impl AcaciaRenderFeature for AcaciaDepthOfFieldFeature {
         "Blurs what lies off the plane a camera's lens focuses on"
     }
 
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            let Some(params) = current_lens_params(world, self.config.max_blur_radius) else {
+                return;
+            };
+            let scene = graph.scene_color().to_owned();
+            if !graph.has_resource(&scene) || !graph.has_resource(DEPTH) {
+                return;
+            }
+            let package = crate::shader_package::fixed(world, "depth_of_field").map(Arc::new);
+            let hdr_format = world
+                .get_resource::<RenderTargetSettings>()
+                .map(|settings| *settings)
+                .unwrap_or_default()
+                .hdr_format;
+
+            add_half_pass(
+                graph,
+                "dof_setup",
+                HalfPass::Setup,
+                &scene,
+                params,
+                Arc::clone(&self.half),
+                package.clone(),
+            );
+            add_half_pass(
+                graph,
+                "dof_gather",
+                HalfPass::Gather,
+                HALF,
+                params,
+                Arc::clone(&self.half),
+                package.clone(),
+            );
+            add_composite_pass(graph, scene, hdr_format, params, Arc::clone(&self.composite), package);
+        });
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for AcaciaDepthOfFieldFeature {
     fn requires(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color("hdr".into()), PipelineSlot::Depth(DEPTH.into())]
     }
@@ -249,40 +270,23 @@ impl AcaciaRenderFeature for AcaciaDepthOfFieldFeature {
         Ok(())
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
-        let Some(params) = current_lens_params(world, self.config.max_blur_radius) else {
-            return;
-        };
-        let scene = graph.scene_color().to_owned();
-        if !graph.has_resource(&scene) || !graph.has_resource(DEPTH) {
-            return;
-        }
-        let package = crate::shader_package::fixed(world, "depth_of_field").map(Arc::new);
-        let hdr_format = world
-            .get_resource::<RenderTargetSettings>()
-            .map(|settings| *settings)
-            .unwrap_or_default()
-            .hdr_format;
+    fn draws_in_output(&self, world: &World) -> bool {
+        crate::camera_effect_availability::available_in_view(world)
+    }
 
-        add_half_pass(
-            graph,
-            "dof_setup",
-            HalfPass::Setup,
-            &scene,
-            params,
-            Arc::clone(&self.half),
-            package.clone(),
-        );
-        add_half_pass(
-            graph,
-            "dof_gather",
-            HalfPass::Gather,
-            HALF,
-            params,
-            Arc::clone(&self.half),
-            package.clone(),
-        );
-        add_composite_pass(graph, scene, hdr_format, params, Arc::clone(&self.composite), package);
+    fn settings_schema(&self) -> SettingSchema {
+        SettingSchema::new(
+            self.id().to_owned(),
+            vec![f32_field("max_blur_radius", 0.015, Some(0.0), Some(0.1))],
+        )
+        .expect("depth of field settings schema")
+    }
+
+    fn apply_settings(&mut self, settings: &SettingBlock) -> Result<(), FeatureSettingError> {
+        self.config = DepthOfFieldConfig {
+            max_blur_radius: setting_f32(settings, "max_blur_radius")?,
+        };
+        Ok(())
     }
 }
 
@@ -299,7 +303,7 @@ type Package = Option<Arc<ShaderArtifactPackage>>;
 /// Add the pass that draws `input` into a half-resolution target: `dof_half`
 /// for the setup, `dof_blur` for the gather.
 fn add_half_pass(
-    graph: &mut RenderGraph,
+    graph: &mut RhiRenderGraph,
     label: &'static str,
     kind: HalfPass,
     input: &str,
@@ -352,7 +356,7 @@ fn add_half_pass(
 /// Add the pass that blends `dof_blur` over `scene` in place, at the format
 /// and sample count of the scene colour's attachment.
 fn add_composite_pass(
-    graph: &mut RenderGraph,
+    graph: &mut RhiRenderGraph,
     scene: String,
     hdr_format: TextureFormat,
     params: DepthOfFieldParamsGpu,

@@ -1,6 +1,6 @@
 use super::*;
 
-fn names(graph: &RenderGraph, compiled: &CompiledGraph) -> Vec<String> {
+fn names(graph: &RhiRenderGraph, compiled: &CompiledGraph) -> Vec<String> {
     compiled
         .pass_order
         .iter()
@@ -10,7 +10,7 @@ fn names(graph: &RenderGraph, compiled: &CompiledGraph) -> Vec<String> {
 
 #[test]
 fn a_frame_graph_keeps_every_pass_though_nothing_reads_what_they_write() {
-    let mut graph = RenderGraph::frame_scoped(64, 64);
+    let mut graph = RhiRenderGraph::frame_scoped(64, 64);
     graph.import_texture("shadow_atlas", GpuTextureId::PLACEHOLDER);
     graph.add_pass("local_shadows", |b| {
         b.write_to("shadow_atlas");
@@ -36,12 +36,12 @@ fn a_frame_graph_keeps_every_pass_though_nothing_reads_what_they_write() {
 
 #[test]
 fn a_cleared_frame_graph_stays_a_frame_graph() {
-    let mut graph = RenderGraph::frame_scoped(64, 64);
+    let mut graph = RhiRenderGraph::frame_scoped(64, 64);
     graph.add_compute_pass("upload", |_| {});
     graph.clear();
     graph.add_compute_pass("upload", |_| {});
 
     assert!(graph.is_frame_scoped());
     assert_eq!(graph.compile().unwrap().pass_order.len(), 1);
-    assert!(!RenderGraph::new(64, 64).is_frame_scoped());
+    assert!(!RhiRenderGraph::new(64, 64).is_frame_scoped());
 }

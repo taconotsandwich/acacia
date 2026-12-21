@@ -7,10 +7,9 @@ use std::{
 
 use acacia_core::ShaderBackend;
 use acacia_core::{Asset, AssetId};
-use acacia_ecs::World;
 use acacia_gpu::{GpuDevice, GpuTextureId, TextureStore};
 use acacia_loader::Handle;
-use acacia_render::{AcaciaRenderFeature, RenderGraph};
+use acacia_render::AcaciaRenderFeature;
 use acacia_rhi::{TextureDescriptor, TextureFormat};
 use acacia_shader::ShaderLibrary;
 use acacia_shader_aot::build_shader_library;
@@ -96,12 +95,14 @@ impl AcaciaRenderFeature for ResolveFeature {
         "Resolve"
     }
 
-    fn build(&self, _graph: &mut RenderGraph, _world: &World) {}
+    fn add_passes(&self, _graph: &mut acacia_render::RenderGraph, _ctx: &acacia_render::RenderGraphContext<'_>) {}
 
     fn jitter(&self) -> bool {
         true
     }
 }
+
+impl acacia_render::engine::NativeRenderFeature for ResolveFeature {}
 
 pub fn threadgroup_argument_count(source: &str, symbol: &str) -> usize {
     source

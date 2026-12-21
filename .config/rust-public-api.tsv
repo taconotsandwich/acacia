@@ -3491,6 +3491,9 @@ acacia-gpu	Acacia.Engine	variant	ComputeBufferType	Raw	unit	script
 acacia-gpu	Acacia.Engine	variant	TextureFilterMode	Bilinear	unit	script
 acacia-gpu	Acacia.Engine	variant	TextureFilterMode	Point	unit	script
 acacia-gpu	Acacia.Engine	variant	TextureFilterMode	Trilinear	unit	script
+acacia-gpu	Acacia.Engine	variant	TextureFormat	Depth24Plus	unit	script
+acacia-gpu	Acacia.Engine	variant	TextureFormat	Depth24PlusStencil8	unit	script
+acacia-gpu	Acacia.Engine	variant	TextureFormat	Depth32Float	unit	script
 acacia-gpu	Acacia.Engine	variant	TextureFormat	R32Float	unit	script
 acacia-gpu	Acacia.Engine	variant	TextureFormat	R8Unorm	unit	script
 acacia-gpu	Acacia.Engine	variant	TextureFormat	Rg11B10Ufloat	unit	script
@@ -5943,10 +5946,6 @@ acacia-post	Acacia.Engine	variant	ColorGradingMode	Simple	unit	script
 acacia-post	Acacia.Engine	variant	TemporalAntiAliasingQuality	High	unit	script
 acacia-post	Acacia.Engine	variant	TemporalAntiAliasingQuality	Low	unit	script
 acacia-post	Acacia.Engine	variant	TemporalAntiAliasingQuality	Medium	unit	script
-acacia-render	Acacia.Engine	const	AcaciaRenderTarget	CAMERA_COLOR		script
-acacia-render	Acacia.Engine	const	AcaciaRenderTarget	CAMERA_DEPTH		script
-acacia-render	Acacia.Engine	const	AcaciaRenderTarget	CAMERA_LDR		script
-acacia-render	Acacia.Engine	const	AcaciaRenderTarget	FRAME_OUTPUT		script
 acacia-render	Acacia.Engine	const	CameraViewport	FULL		script
 acacia-render	Acacia.Engine	const	EnvironmentEffects	ALL		script
 acacia-render	Acacia.Engine	const	EnvironmentEffects	CLOUDS		script
@@ -5955,19 +5954,35 @@ acacia-render	Acacia.Engine	const	EnvironmentEffects	NONE		script
 acacia-render	Acacia.Engine	const	EnvironmentEffects	SKY		script
 acacia-render	Acacia.Engine	const	EnvironmentEffects	WATER		script
 acacia-render	Acacia.Engine	const	ExposureMode	ALL		script
+acacia-render	Acacia.Engine	const	GraphBufferUsage	ALL		script
+acacia-render	Acacia.Engine	const	GraphBufferUsage	COPY_DST		script
+acacia-render	Acacia.Engine	const	GraphBufferUsage	COPY_SRC		script
+acacia-render	Acacia.Engine	const	GraphBufferUsage	INDEX		script
+acacia-render	Acacia.Engine	const	GraphBufferUsage	INDIRECT		script
+acacia-render	Acacia.Engine	const	GraphBufferUsage	NONE		script
+acacia-render	Acacia.Engine	const	GraphBufferUsage	STORAGE		script
+acacia-render	Acacia.Engine	const	GraphBufferUsage	UNIFORM		script
+acacia-render	Acacia.Engine	const	GraphBufferUsage	VERTEX		script
 acacia-render	Acacia.Engine	const	MaterialPassTag	BUILT_IN		script
 acacia-render	Acacia.Engine	const	MaterialPassTag	DEPTH_ONLY		script
 acacia-render	Acacia.Engine	const	MaterialPassTag	OPAQUE		script
 acacia-render	Acacia.Engine	const	MaterialPassTag	SHADOW		script
 acacia-render	Acacia.Engine	const	MaterialPassTag	TRANSPARENT		script
 acacia-render	Acacia.Engine	const	MaterialPassTag	UI		script
+acacia-render	Acacia.Engine	const	RenderBufferHandle	INVALID		script
 acacia-render	Acacia.Engine	const	RenderPassEvent	ALL		script
-acacia-render	Acacia.Engine	data_enum	ScriptPassError			script
+acacia-render	Acacia.Engine	const	RenderTextureHandle	INVALID		script
+acacia-render	Acacia.Engine	const	RenderingPaths	ALL		script
+acacia-render	Acacia.Engine	const	RenderingPaths	NONE		script
+acacia-render	Acacia.Engine	data_enum	GraphTextureSize			script
+acacia-render	Acacia.Engine	data_enum	RenderGraphError			script
 acacia-render	Acacia.Engine	enum	CameraClearMode			script
 acacia-render	Acacia.Engine	enum	CameraRenderType			script
 acacia-render	Acacia.Engine	enum	CameraSourceKind			script
 acacia-render	Acacia.Engine	enum	ExposureMode			script
+acacia-render	Acacia.Engine	enum	PrimitiveTopology			script
 acacia-render	Acacia.Engine	enum	RenderPassEvent			script
+acacia-render	Acacia.Engine	enum	RenderSortCriteria			script
 acacia-render	Acacia.Engine	enum	RenderingPath			script
 acacia-render	Acacia.Engine	field	CameraViewport	height		script
 acacia-render	Acacia.Engine	field	CameraViewport	width		script
@@ -5997,74 +6012,187 @@ acacia-render	Acacia.Engine	method	AcaciaRenderCamera	with_is_main	self	script
 acacia-render	Acacia.Engine	method	AcaciaRenderCamera	with_kind	self	script
 acacia-render	Acacia.Engine	method	AcaciaRenderCamera	with_renderer	self	script
 acacia-render	Acacia.Engine	method	AcaciaRenderCamera	with_viewport	self	script
-acacia-render	Acacia.Engine	method	AcaciaRenderFeatureScript	add_passes	trait	script
-acacia-render	Acacia.Engine	method	AcaciaRenderFeatureScript	event	trait	script
-acacia-render	Acacia.Engine	method	AcaciaRenderFeatureScript	id	trait	script
-acacia-render	Acacia.Engine	method	AcaciaRenderFeatureScript	name	trait	script
-acacia-render	Acacia.Engine	method	AcaciaRenderFeatureScript	order	trait	script
-acacia-render	Acacia.Engine	method	AcaciaRenderPasses	blit	self	script
-acacia-render	Acacia.Engine	method	AcaciaRenderPasses	blur	self	script
-acacia-render	Acacia.Engine	method	AcaciaRenderPasses	clear	self	script
-acacia-render	Acacia.Engine	method	AcaciaRenderPasses	clear_target	self	script
-acacia-render	Acacia.Engine	method	AcaciaRenderPasses	draw_material_pass	self	script
-acacia-render	Acacia.Engine	method	AcaciaRenderPasses	is_empty	self	script
-acacia-render	Acacia.Engine	method	AcaciaRenderPasses	len	self	script
-acacia-render	Acacia.Engine	method	AcaciaRenderPasses	new	assoc	script
+acacia-render	Acacia.Engine	method	AcaciaRenderFeature	add_frame_passes	trait	script
+acacia-render	Acacia.Engine	method	AcaciaRenderFeature	add_passes	trait	script
+acacia-render	Acacia.Engine	method	AcaciaRenderFeature	description	trait	script
+acacia-render	Acacia.Engine	method	AcaciaRenderFeature	drawn_on_demand	trait	script
+acacia-render	Acacia.Engine	method	AcaciaRenderFeature	draws_once_per_frame	trait	script
+acacia-render	Acacia.Engine	method	AcaciaRenderFeature	event	trait|fallible	script
+acacia-render	Acacia.Engine	method	AcaciaRenderFeature	id	trait	script
+acacia-render	Acacia.Engine	method	AcaciaRenderFeature	in_capture	trait	script
+acacia-render	Acacia.Engine	method	AcaciaRenderFeature	is_active	trait	script
+acacia-render	Acacia.Engine	method	AcaciaRenderFeature	jitter	trait	script
+acacia-render	Acacia.Engine	method	AcaciaRenderFeature	name	trait	script
+acacia-render	Acacia.Engine	method	AcaciaRenderFeature	order	trait	script
+acacia-render	Acacia.Engine	method	AcaciaRenderFeature	reads_motion	trait	script
+acacia-render	Acacia.Engine	method	AcaciaRenderFeature	rendering_paths	trait	script
 acacia-render	Acacia.Engine	method	AcaciaRenderPipeline	render	trait	script
 acacia-render	Acacia.Engine	method	AcaciaRenderPipelineFrame	cameras	self	script
-acacia-render	Acacia.Engine	method	AcaciaRenderPipelineFrame	execute_passes	self|fallible	script
+acacia-render	Acacia.Engine	method	AcaciaRenderPipelineFrame	execute_graph	self|fallible	script
 acacia-render	Acacia.Engine	method	AcaciaRenderPipelineFrame	render_camera	self	script
 acacia-render	Acacia.Engine	method	AcaciaRenderPipelineFrame	render_cameras	self	script
-acacia-render	Acacia.Engine	method	AcaciaRenderTarget	is_built_in	self	script
-acacia-render	Acacia.Engine	method	AcaciaRenderTarget	name	self	script
-acacia-render	Acacia.Engine	method	AcaciaRenderTarget	named	assoc	script
-acacia-render	Acacia.Engine	method	BlitPass	destination	self	script
-acacia-render	Acacia.Engine	method	BlitPass	name	self	script
-acacia-render	Acacia.Engine	method	BlitPass	new	assoc	script
-acacia-render	Acacia.Engine	method	BlitPass	publish_scene_color	self	script
-acacia-render	Acacia.Engine	method	BlitPass	source	self	script
-acacia-render	Acacia.Engine	method	BlitPass	tint	self	script
-acacia-render	Acacia.Engine	method	BlitPass	with_name	self	script
-acacia-render	Acacia.Engine	method	BlitPass	with_publish_scene_color	self	script
-acacia-render	Acacia.Engine	method	BlitPass	with_tint	self	script
-acacia-render	Acacia.Engine	method	BlurPass	destination	self	script
-acacia-render	Acacia.Engine	method	BlurPass	name	self	script
-acacia-render	Acacia.Engine	method	BlurPass	new	assoc	script
-acacia-render	Acacia.Engine	method	BlurPass	publish_scene_color	self	script
-acacia-render	Acacia.Engine	method	BlurPass	sigma	self	script
-acacia-render	Acacia.Engine	method	BlurPass	source	self	script
-acacia-render	Acacia.Engine	method	BlurPass	with_name	self	script
-acacia-render	Acacia.Engine	method	BlurPass	with_publish_scene_color	self	script
-acacia-render	Acacia.Engine	method	BlurPass	with_sigma	self	script
+acacia-render	Acacia.Engine	method	BlitDesc	destination	self	script
+acacia-render	Acacia.Engine	method	BlitDesc	material	self|fallible	script
+acacia-render	Acacia.Engine	method	BlitDesc	new	assoc	script
+acacia-render	Acacia.Engine	method	BlitDesc	pass_index	self	script
+acacia-render	Acacia.Engine	method	BlitDesc	source	self	script
+acacia-render	Acacia.Engine	method	BlitDesc	tint	self	script
+acacia-render	Acacia.Engine	method	BlitDesc	with_material	self	script
+acacia-render	Acacia.Engine	method	BlitDesc	with_pass_index	self	script
+acacia-render	Acacia.Engine	method	BlitDesc	with_tint	self	script
+acacia-render	Acacia.Engine	method	BlurDesc	destination	self	script
+acacia-render	Acacia.Engine	method	BlurDesc	new	assoc	script
+acacia-render	Acacia.Engine	method	BlurDesc	sigma	self	script
+acacia-render	Acacia.Engine	method	BlurDesc	source	self	script
+acacia-render	Acacia.Engine	method	BlurDesc	with_sigma	self	script
 acacia-render	Acacia.Engine	method	CameraViewport	sanitized	self	script
-acacia-render	Acacia.Engine	method	ClearTargetPass	clear_depth	self	script
-acacia-render	Acacia.Engine	method	ClearTargetPass	color	self	script
-acacia-render	Acacia.Engine	method	ClearTargetPass	name	self	script
-acacia-render	Acacia.Engine	method	ClearTargetPass	new	assoc	script
-acacia-render	Acacia.Engine	method	ClearTargetPass	target	self	script
-acacia-render	Acacia.Engine	method	ClearTargetPass	with_clear_depth	self	script
-acacia-render	Acacia.Engine	method	ClearTargetPass	with_color	self	script
-acacia-render	Acacia.Engine	method	ClearTargetPass	with_name	self	script
-acacia-render	Acacia.Engine	method	DrawMaterialPass	culling_mask	self|fallible	script
-acacia-render	Acacia.Engine	method	DrawMaterialPass	depth	self|fallible	script
-acacia-render	Acacia.Engine	method	DrawMaterialPass	destination	self	script
-acacia-render	Acacia.Engine	method	DrawMaterialPass	name	self	script
-acacia-render	Acacia.Engine	method	DrawMaterialPass	new	assoc	script
-acacia-render	Acacia.Engine	method	DrawMaterialPass	tag	self	script
-acacia-render	Acacia.Engine	method	DrawMaterialPass	with_culling_mask	self	script
-acacia-render	Acacia.Engine	method	DrawMaterialPass	with_depth	self	script
-acacia-render	Acacia.Engine	method	DrawMaterialPass	with_name	self	script
+acacia-render	Acacia.Engine	method	ClearDesc	color	self|fallible	script
+acacia-render	Acacia.Engine	method	ClearDesc	depth	self|fallible	script
+acacia-render	Acacia.Engine	method	ClearDesc	new	assoc	script
+acacia-render	Acacia.Engine	method	ClearDesc	with_color	self	script
+acacia-render	Acacia.Engine	method	ClearDesc	with_depth	self	script
+acacia-render	Acacia.Engine	method	ComputeDispatchDesc	groups_x	self	script
+acacia-render	Acacia.Engine	method	ComputeDispatchDesc	groups_y	self	script
+acacia-render	Acacia.Engine	method	ComputeDispatchDesc	groups_z	self	script
+acacia-render	Acacia.Engine	method	ComputeDispatchDesc	kernel	self	script
+acacia-render	Acacia.Engine	method	ComputeDispatchDesc	new	assoc	script
+acacia-render	Acacia.Engine	method	ComputeDispatchDesc	shader	self	script
+acacia-render	Acacia.Engine	method	ComputeDispatchDesc	with_groups_x	self	script
+acacia-render	Acacia.Engine	method	ComputeDispatchDesc	with_groups_y	self	script
+acacia-render	Acacia.Engine	method	ComputeDispatchDesc	with_groups_z	self	script
+acacia-render	Acacia.Engine	method	ComputePassBuilder	allow_pass_culling	self	script
+acacia-render	Acacia.Engine	method	ComputePassBuilder	dispatch	self|fallible	script
+acacia-render	Acacia.Engine	method	ComputePassBuilder	read_buffer	self|fallible	script
+acacia-render	Acacia.Engine	method	ComputePassBuilder	read_texture	self|fallible	script
+acacia-render	Acacia.Engine	method	ComputePassBuilder	set_global_float	self|fallible	script
+acacia-render	Acacia.Engine	method	ComputePassBuilder	set_global_matrix	self|fallible	script
+acacia-render	Acacia.Engine	method	ComputePassBuilder	set_global_texture	self|fallible	script
+acacia-render	Acacia.Engine	method	ComputePassBuilder	set_global_vector	self|fallible	script
+acacia-render	Acacia.Engine	method	ComputePassBuilder	set_keyword	self|fallible	script
+acacia-render	Acacia.Engine	method	ComputePassBuilder	write_buffer	self|fallible	script
+acacia-render	Acacia.Engine	method	ComputePassBuilder	write_texture	self|fallible	script
+acacia-render	Acacia.Engine	method	DrawMeshDesc	instance_count	self	script
+acacia-render	Acacia.Engine	method	DrawMeshDesc	material	self	script
+acacia-render	Acacia.Engine	method	DrawMeshDesc	mesh	self	script
+acacia-render	Acacia.Engine	method	DrawMeshDesc	new	assoc	script
+acacia-render	Acacia.Engine	method	DrawMeshDesc	pass_index	self	script
+acacia-render	Acacia.Engine	method	DrawMeshDesc	submesh_index	self	script
+acacia-render	Acacia.Engine	method	DrawMeshDesc	topology	self	script
+acacia-render	Acacia.Engine	method	DrawMeshDesc	transform	self	script
+acacia-render	Acacia.Engine	method	DrawMeshDesc	with_instance_count	self	script
+acacia-render	Acacia.Engine	method	DrawMeshDesc	with_pass_index	self	script
+acacia-render	Acacia.Engine	method	DrawMeshDesc	with_submesh_index	self	script
+acacia-render	Acacia.Engine	method	DrawMeshDesc	with_topology	self	script
 acacia-render	Acacia.Engine	method	EnvironmentEffects	bits	self	script
 acacia-render	Acacia.Engine	method	EnvironmentEffects	contains	self	script
 acacia-render	Acacia.Engine	method	EnvironmentEffects	from_bits	assoc|fallible	script
 acacia-render	Acacia.Engine	method	ExposureMode	from_name	assoc|fallible	script
 acacia-render	Acacia.Engine	method	ExposureMode	name	self	script
+acacia-render	Acacia.Engine	method	GraphBufferDesc	name	self	script
+acacia-render	Acacia.Engine	method	GraphBufferDesc	new	assoc	script
+acacia-render	Acacia.Engine	method	GraphBufferDesc	size	self	script
+acacia-render	Acacia.Engine	method	GraphBufferDesc	usage	self	script
+acacia-render	Acacia.Engine	method	GraphBufferDesc	with_usage	self	script
+acacia-render	Acacia.Engine	method	GraphBufferUsage	bits	self	script
+acacia-render	Acacia.Engine	method	GraphBufferUsage	contains	self	script
+acacia-render	Acacia.Engine	method	GraphBufferUsage	from_bits	assoc|fallible	script
+acacia-render	Acacia.Engine	method	GraphBufferUsage	intersection	self	script
+acacia-render	Acacia.Engine	method	GraphBufferUsage	is_empty	self	script
+acacia-render	Acacia.Engine	method	GraphBufferUsage	union	self	script
+acacia-render	Acacia.Engine	method	GraphTextureDesc	clear_color	self|fallible	script
+acacia-render	Acacia.Engine	method	GraphTextureDesc	format	self	script
+acacia-render	Acacia.Engine	method	GraphTextureDesc	mip_levels	self	script
+acacia-render	Acacia.Engine	method	GraphTextureDesc	name	self	script
+acacia-render	Acacia.Engine	method	GraphTextureDesc	new	assoc	script
+acacia-render	Acacia.Engine	method	GraphTextureDesc	sample_count	self	script
+acacia-render	Acacia.Engine	method	GraphTextureDesc	size	self	script
+acacia-render	Acacia.Engine	method	GraphTextureDesc	with_clear_color	self	script
+acacia-render	Acacia.Engine	method	GraphTextureDesc	with_mip_levels	self	script
+acacia-render	Acacia.Engine	method	GraphTextureDesc	with_sample_count	self	script
+acacia-render	Acacia.Engine	method	GraphTextureDesc	with_size	self	script
 acacia-render	Acacia.Engine	method	MaterialPassTag	default_depth_write	self	script
 acacia-render	Acacia.Engine	method	MaterialPassTag	is_built_in	self	script
 acacia-render	Acacia.Engine	method	MaterialPassTag	name	self	script
 acacia-render	Acacia.Engine	method	MaterialPassTag	new	assoc	script
+acacia-render	Acacia.Engine	method	RasterPassBuilder	allow_pass_culling	self	script
+acacia-render	Acacia.Engine	method	RasterPassBuilder	blit	self|fallible	script
+acacia-render	Acacia.Engine	method	RasterPassBuilder	blur	self|fallible	script
+acacia-render	Acacia.Engine	method	RasterPassBuilder	clear	self|fallible	script
+acacia-render	Acacia.Engine	method	RasterPassBuilder	draw_mesh	self|fallible	script
+acacia-render	Acacia.Engine	method	RasterPassBuilder	draw_renderer_list	self|fallible	script
+acacia-render	Acacia.Engine	method	RasterPassBuilder	read_buffer	self|fallible	script
+acacia-render	Acacia.Engine	method	RasterPassBuilder	read_depth	self|fallible	script
+acacia-render	Acacia.Engine	method	RasterPassBuilder	read_texture	self|fallible	script
+acacia-render	Acacia.Engine	method	RasterPassBuilder	set_global_float	self|fallible	script
+acacia-render	Acacia.Engine	method	RasterPassBuilder	set_global_matrix	self|fallible	script
+acacia-render	Acacia.Engine	method	RasterPassBuilder	set_global_texture	self|fallible	script
+acacia-render	Acacia.Engine	method	RasterPassBuilder	set_global_vector	self|fallible	script
+acacia-render	Acacia.Engine	method	RasterPassBuilder	set_keyword	self|fallible	script
+acacia-render	Acacia.Engine	method	RasterPassBuilder	write_buffer	self|fallible	script
+acacia-render	Acacia.Engine	method	RasterPassBuilder	write_color	self|fallible	script
+acacia-render	Acacia.Engine	method	RasterPassBuilder	write_color_cleared	self|fallible	script
+acacia-render	Acacia.Engine	method	RasterPassBuilder	write_depth	self|fallible	script
+acacia-render	Acacia.Engine	method	RasterPassBuilder	write_depth_cleared	self|fallible	script
+acacia-render	Acacia.Engine	method	RenderBufferHandle	is_valid	self	script
+acacia-render	Acacia.Engine	method	RenderGraph	add_compute_pass	self|fallible	script
+acacia-render	Acacia.Engine	method	RenderGraph	add_raster_pass	self|fallible	script
+acacia-render	Acacia.Engine	method	RenderGraph	camera_color	self|fallible	script
+acacia-render	Acacia.Engine	method	RenderGraph	camera_depth	self|fallible	script
+acacia-render	Acacia.Engine	method	RenderGraph	camera_ldr	self|fallible	script
+acacia-render	Acacia.Engine	method	RenderGraph	create_buffer	self|fallible	script
+acacia-render	Acacia.Engine	method	RenderGraph	create_texture	self|fallible	script
+acacia-render	Acacia.Engine	method	RenderGraph	frame_output	self|fallible	script
+acacia-render	Acacia.Engine	method	RenderGraph	import_buffer	self|fallible	script
+acacia-render	Acacia.Engine	method	RenderGraph	import_texture	self|fallible	script
+acacia-render	Acacia.Engine	method	RenderGraph	keep_history	self|fallible	script
+acacia-render	Acacia.Engine	method	RenderGraph	publish_scene_color	self|fallible	script
+acacia-render	Acacia.Engine	method	RenderGraph	read_history	self|fallible	script
+acacia-render	Acacia.Engine	method	RenderGraph	texture	self|fallible	script
+acacia-render	Acacia.Engine	method	RenderGraphContext	camera	self|fallible	script
+acacia-render	Acacia.Engine	method	RenderGraphContext	frame_index	self	script
+acacia-render	Acacia.Engine	method	RenderGraphContext	history_valid	self	script
+acacia-render	Acacia.Engine	method	RenderGraphContext	previous_view_projection	self|fallible	script
+acacia-render	Acacia.Engine	method	RenderGraphContext	render_height	self	script
+acacia-render	Acacia.Engine	method	RenderGraphContext	render_width	self	script
+acacia-render	Acacia.Engine	method	RenderGraphContext	sample_count	self	script
+acacia-render	Acacia.Engine	method	RenderGraphContext	view_projection	self|fallible	script
 acacia-render	Acacia.Engine	method	RenderPassEvent	from_name	assoc|fallible	script
 acacia-render	Acacia.Engine	method	RenderPassEvent	name	self	script
+acacia-render	Acacia.Engine	method	RenderStateBlock	color_write	self|fallible	script
+acacia-render	Acacia.Engine	method	RenderStateBlock	depth_bias	self|fallible	script
+acacia-render	Acacia.Engine	method	RenderStateBlock	depth_bias_slope_scale	self|fallible	script
+acacia-render	Acacia.Engine	method	RenderStateBlock	depth_test	self|fallible	script
+acacia-render	Acacia.Engine	method	RenderStateBlock	depth_write	self|fallible	script
+acacia-render	Acacia.Engine	method	RenderStateBlock	double_sided	self|fallible	script
+acacia-render	Acacia.Engine	method	RenderStateBlock	new	assoc	script
+acacia-render	Acacia.Engine	method	RenderStateBlock	stencil_reference	self|fallible	script
+acacia-render	Acacia.Engine	method	RenderStateBlock	with_color_write	self	script
+acacia-render	Acacia.Engine	method	RenderStateBlock	with_depth_bias	self	script
+acacia-render	Acacia.Engine	method	RenderStateBlock	with_depth_bias_slope_scale	self	script
+acacia-render	Acacia.Engine	method	RenderStateBlock	with_depth_test	self	script
+acacia-render	Acacia.Engine	method	RenderStateBlock	with_depth_write	self	script
+acacia-render	Acacia.Engine	method	RenderStateBlock	with_double_sided	self	script
+acacia-render	Acacia.Engine	method	RenderStateBlock	with_stencil_reference	self	script
+acacia-render	Acacia.Engine	method	RenderTextureHandle	is_valid	self	script
+acacia-render	Acacia.Engine	method	RendererListDesc	culling_mask	self|fallible	script
+acacia-render	Acacia.Engine	method	RendererListDesc	new	assoc	script
+acacia-render	Acacia.Engine	method	RendererListDesc	override_material	self|fallible	script
+acacia-render	Acacia.Engine	method	RendererListDesc	override_material_pass_index	self	script
+acacia-render	Acacia.Engine	method	RendererListDesc	override_state	self|fallible	script
+acacia-render	Acacia.Engine	method	RendererListDesc	pass_tag	self	script
+acacia-render	Acacia.Engine	method	RendererListDesc	projection_matrix	self|fallible	script
+acacia-render	Acacia.Engine	method	RendererListDesc	sort_criteria	self	script
+acacia-render	Acacia.Engine	method	RendererListDesc	view_matrix	self|fallible	script
+acacia-render	Acacia.Engine	method	RendererListDesc	with_culling_mask	self	script
+acacia-render	Acacia.Engine	method	RendererListDesc	with_override_material	self	script
+acacia-render	Acacia.Engine	method	RendererListDesc	with_override_material_pass_index	self	script
+acacia-render	Acacia.Engine	method	RendererListDesc	with_override_state	self	script
+acacia-render	Acacia.Engine	method	RendererListDesc	with_projection_matrix	self	script
+acacia-render	Acacia.Engine	method	RendererListDesc	with_sort_criteria	self	script
+acacia-render	Acacia.Engine	method	RendererListDesc	with_view_matrix	self	script
+acacia-render	Acacia.Engine	method	RenderingPaths	contains	self	script
+acacia-render	Acacia.Engine	method	RenderingPaths	only	assoc	script
+acacia-render	Acacia.Engine	method	RenderingPaths	with	self	script
 acacia-render	Acacia.Engine	method	ScreenSize	height	self	script
 acacia-render	Acacia.Engine	method	ScreenSize	new	assoc	script
 acacia-render	Acacia.Engine	method	ScreenSize	set_height	self	script
@@ -6104,21 +6232,32 @@ acacia-render	Acacia.Engine	method	TextRenderer	with_sort_order	self	script
 acacia-render	Acacia.Engine	method	TextRenderer	with_text	self	script
 acacia-render	Acacia.Engine	method	TextRenderer	with_visible	self	script
 acacia-render	Acacia.Engine	struct	AcaciaRenderCamera			script
-acacia-render	Acacia.Engine	struct	AcaciaRenderPasses			script
 acacia-render	Acacia.Engine	struct	AcaciaRenderPipelineFrame			script
-acacia-render	Acacia.Engine	struct	AcaciaRenderTarget			script
-acacia-render	Acacia.Engine	struct	BlitPass			script
-acacia-render	Acacia.Engine	struct	BlurPass			script
+acacia-render	Acacia.Engine	struct	BlitDesc			script
+acacia-render	Acacia.Engine	struct	BlurDesc			script
 acacia-render	Acacia.Engine	struct	CameraViewport		pub_fields=x,y,width,height	script
-acacia-render	Acacia.Engine	struct	ClearTargetPass			script
-acacia-render	Acacia.Engine	struct	DrawMaterialPass			script
+acacia-render	Acacia.Engine	struct	ClearDesc			script
+acacia-render	Acacia.Engine	struct	ComputeDispatchDesc			script
+acacia-render	Acacia.Engine	struct	ComputePassBuilder			script
+acacia-render	Acacia.Engine	struct	DrawMeshDesc			script
 acacia-render	Acacia.Engine	struct	EnvironmentEffects			script
+acacia-render	Acacia.Engine	struct	GraphBufferDesc			script
+acacia-render	Acacia.Engine	struct	GraphBufferUsage			script
+acacia-render	Acacia.Engine	struct	GraphTextureDesc			script
 acacia-render	Acacia.Engine	struct	MaterialPassTag			script
+acacia-render	Acacia.Engine	struct	RasterPassBuilder			script
+acacia-render	Acacia.Engine	struct	RenderBufferHandle			script
+acacia-render	Acacia.Engine	struct	RenderGraph			script
+acacia-render	Acacia.Engine	struct	RenderGraphContext			script
+acacia-render	Acacia.Engine	struct	RenderStateBlock			script
+acacia-render	Acacia.Engine	struct	RenderTextureHandle			script
+acacia-render	Acacia.Engine	struct	RendererListDesc			script
+acacia-render	Acacia.Engine	struct	RenderingPaths			script
 acacia-render	Acacia.Engine	struct	ScreenSize			script
 acacia-render	Acacia.Engine	struct	SortLayerSettings			script
 acacia-render	Acacia.Engine	struct	TextRenderer			script
 acacia-render	Acacia.Engine	struct	TextureSampler		pub_fields=wrap_u,wrap_v,mag,min,mip	script
-acacia-render	Acacia.Engine	trait	AcaciaRenderFeatureScript			script
+acacia-render	Acacia.Engine	trait	AcaciaRenderFeature			script
 acacia-render	Acacia.Engine	trait	AcaciaRenderPipeline			script
 acacia-render	Acacia.Engine	variant	CameraClearMode	DepthOnly	unit	script
 acacia-render	Acacia.Engine	variant	CameraClearMode	DontClear	unit	script
@@ -6131,6 +6270,44 @@ acacia-render	Acacia.Engine	variant	CameraSourceKind	Camera3D	unit	script
 acacia-render	Acacia.Engine	variant	ExposureMode	Automatic	unit	script
 acacia-render	Acacia.Engine	variant	ExposureMode	Fixed	unit	script
 acacia-render	Acacia.Engine	variant	ExposureMode	Physical	unit	script
+acacia-render	Acacia.Engine	variant	GraphTextureSize	Fixed	data	script
+acacia-render	Acacia.Engine	variant	GraphTextureSize	Matching	data	script
+acacia-render	Acacia.Engine	variant	GraphTextureSize	OutputRelative	data	script
+acacia-render	Acacia.Engine	variant	GraphTextureSize	ViewportRelative	data	script
+acacia-render	Acacia.Engine	variant	PrimitiveTopology	LineList	unit	script
+acacia-render	Acacia.Engine	variant	PrimitiveTopology	LineStrip	unit	script
+acacia-render	Acacia.Engine	variant	PrimitiveTopology	PointList	unit	script
+acacia-render	Acacia.Engine	variant	PrimitiveTopology	TriangleList	unit	script
+acacia-render	Acacia.Engine	variant	PrimitiveTopology	TriangleStrip	unit	script
+acacia-render	Acacia.Engine	variant	RenderGraphError	CyclicDependency	unit	script
+acacia-render	Acacia.Engine	variant	RenderGraphError	DepthResolveUnavailable	data	script
+acacia-render	Acacia.Engine	variant	RenderGraphError	DuplicateResource	data	script
+acacia-render	Acacia.Engine	variant	RenderGraphError	GpuFailure	data	script
+acacia-render	Acacia.Engine	variant	RenderGraphError	IncompatibleTarget	data	script
+acacia-render	Acacia.Engine	variant	RenderGraphError	InvalidBufferUsage	unit	script
+acacia-render	Acacia.Engine	variant	RenderGraphError	InvalidColor	unit	script
+acacia-render	Acacia.Engine	variant	RenderGraphError	InvalidDepth	data	script
+acacia-render	Acacia.Engine	variant	RenderGraphError	InvalidDimensions	data	script
+acacia-render	Acacia.Engine	variant	RenderGraphError	InvalidHandle	unit	script
+acacia-render	Acacia.Engine	variant	RenderGraphError	InvalidInstanceCount	data	script
+acacia-render	Acacia.Engine	variant	RenderGraphError	InvalidKernelName	data	script
+acacia-render	Acacia.Engine	variant	RenderGraphError	InvalidMipLevels	data	script
+acacia-render	Acacia.Engine	variant	RenderGraphError	InvalidParameterName	data	script
+acacia-render	Acacia.Engine	variant	RenderGraphError	InvalidParameterValue	data	script
+acacia-render	Acacia.Engine	variant	RenderGraphError	InvalidSampleCount	data	script
+acacia-render	Acacia.Engine	variant	RenderGraphError	InvalidScale	data	script
+acacia-render	Acacia.Engine	variant	RenderGraphError	InvalidSigma	data	script
+acacia-render	Acacia.Engine	variant	RenderGraphError	InvalidSize	data	script
+acacia-render	Acacia.Engine	variant	RenderGraphError	InvalidTargetName	data	script
+acacia-render	Acacia.Engine	variant	RenderGraphError	InvalidWorkgroups	data	script
+acacia-render	Acacia.Engine	variant	RenderGraphError	NoOutput	unit	script
+acacia-render	Acacia.Engine	variant	RenderGraphError	OrphanWriter	data	script
+acacia-render	Acacia.Engine	variant	RenderGraphError	ResourceNotBuffer	data	script
+acacia-render	Acacia.Engine	variant	RenderGraphError	ResourceNotFound	data	script
+acacia-render	Acacia.Engine	variant	RenderGraphError	ResourceNotTexture	data	script
+acacia-render	Acacia.Engine	variant	RenderGraphError	ResourceNotWritten	data	script
+acacia-render	Acacia.Engine	variant	RenderGraphError	SameSourceAndDestination	data	script
+acacia-render	Acacia.Engine	variant	RenderGraphError	UnsupportedOperation	data	script
 acacia-render	Acacia.Engine	variant	RenderPassEvent	AfterComposite	unit	script
 acacia-render	Acacia.Engine	variant	RenderPassEvent	AfterGBuffer	unit	script
 acacia-render	Acacia.Engine	variant	RenderPassEvent	AfterOpaques	unit	script
@@ -6149,44 +6326,43 @@ acacia-render	Acacia.Engine	variant	RenderPassEvent	Shadows	unit	script
 acacia-render	Acacia.Engine	variant	RenderPassEvent	Skybox	unit	script
 acacia-render	Acacia.Engine	variant	RenderPassEvent	Transparents	unit	script
 acacia-render	Acacia.Engine	variant	RenderPassEvent	UI	unit	script
+acacia-render	Acacia.Engine	variant	RenderSortCriteria	BackToFront	unit	script
+acacia-render	Acacia.Engine	variant	RenderSortCriteria	CommonOpaque	unit	script
+acacia-render	Acacia.Engine	variant	RenderSortCriteria	CommonTransparent	unit	script
+acacia-render	Acacia.Engine	variant	RenderSortCriteria	FrontToBack	unit	script
+acacia-render	Acacia.Engine	variant	RenderSortCriteria	None	unit	script
 acacia-render	Acacia.Engine	variant	RenderingPath	Deferred	unit	script
 acacia-render	Acacia.Engine	variant	RenderingPath	Forward	unit	script
 acacia-render	Acacia.Engine	variant	RenderingPath	ForwardPlus	unit	script
-acacia-render	Acacia.Engine	variant	ScriptPassError	BufferTooLarge	data	script
-acacia-render	Acacia.Engine	variant	ScriptPassError	IncompatibleTarget	data	script
-acacia-render	Acacia.Engine	variant	ScriptPassError	InvalidBool	data	script
-acacia-render	Acacia.Engine	variant	ScriptPassError	InvalidColor	unit	script
-acacia-render	Acacia.Engine	variant	ScriptPassError	InvalidMagic	unit	script
-acacia-render	Acacia.Engine	variant	ScriptPassError	InvalidSigma	data	script
-acacia-render	Acacia.Engine	variant	ScriptPassError	InvalidTargetName	data	script
-acacia-render	Acacia.Engine	variant	ScriptPassError	InvalidUtf8	unit	script
-acacia-render	Acacia.Engine	variant	ScriptPassError	RenderGraph	data	script
-acacia-render	Acacia.Engine	variant	ScriptPassError	SameSourceAndDestination	data	script
-acacia-render	Acacia.Engine	variant	ScriptPassError	TooManyCommands	data	script
-acacia-render	Acacia.Engine	variant	ScriptPassError	TrailingBytes	data	script
-acacia-render	Acacia.Engine	variant	ScriptPassError	TruncatedBuffer	unit	script
-acacia-render	Acacia.Engine	variant	ScriptPassError	UnknownCommand	data	script
-acacia-render	Acacia.Engine	variant	ScriptPassError	UnknownTarget	data	script
-acacia-render	Acacia.Engine	variant	ScriptPassError	UnknownTargetTag	data	script
-acacia-render	Acacia.Engine	variant	ScriptPassError	UnsupportedFlags	data	script
-acacia-render	Acacia.Engine	variant	ScriptPassError	UnsupportedVersion	data	script
-acacia-render	Acacia.Engine	variant_field	ScriptPassError::BufferTooLarge	len		script
-acacia-render	Acacia.Engine	variant_field	ScriptPassError::BufferTooLarge	max		script
-acacia-render	Acacia.Engine	variant_field	ScriptPassError::IncompatibleTarget	reason		script
-acacia-render	Acacia.Engine	variant_field	ScriptPassError::IncompatibleTarget	target		script
-acacia-render	Acacia.Engine	variant_field	ScriptPassError::InvalidBool	value		script
-acacia-render	Acacia.Engine	variant_field	ScriptPassError::InvalidSigma	sigma		script
-acacia-render	Acacia.Engine	variant_field	ScriptPassError::InvalidTargetName	name		script
-acacia-render	Acacia.Engine	variant_field	ScriptPassError::RenderGraph	detail		script
-acacia-render	Acacia.Engine	variant_field	ScriptPassError::SameSourceAndDestination	target		script
-acacia-render	Acacia.Engine	variant_field	ScriptPassError::TooManyCommands	count		script
-acacia-render	Acacia.Engine	variant_field	ScriptPassError::TooManyCommands	max		script
-acacia-render	Acacia.Engine	variant_field	ScriptPassError::TrailingBytes	remaining		script
-acacia-render	Acacia.Engine	variant_field	ScriptPassError::UnknownCommand	tag		script
-acacia-render	Acacia.Engine	variant_field	ScriptPassError::UnknownTarget	target		script
-acacia-render	Acacia.Engine	variant_field	ScriptPassError::UnknownTargetTag	tag		script
-acacia-render	Acacia.Engine	variant_field	ScriptPassError::UnsupportedFlags	flags		script
-acacia-render	Acacia.Engine	variant_field	ScriptPassError::UnsupportedVersion	version		script
+acacia-render	Acacia.Engine	variant_field	GraphTextureSize::Fixed	height		script
+acacia-render	Acacia.Engine	variant_field	GraphTextureSize::Fixed	width		script
+acacia-render	Acacia.Engine	variant_field	GraphTextureSize::Matching	reference		script
+acacia-render	Acacia.Engine	variant_field	GraphTextureSize::Matching	scale		script
+acacia-render	Acacia.Engine	variant_field	GraphTextureSize::OutputRelative	scale		script
+acacia-render	Acacia.Engine	variant_field	GraphTextureSize::ViewportRelative	scale		script
+acacia-render	Acacia.Engine	variant_field	RenderGraphError::GpuFailure	detail		script
+acacia-render	Acacia.Engine	variant_field	RenderGraphError::IncompatibleTarget	reason		script
+acacia-render	Acacia.Engine	variant_field	RenderGraphError::IncompatibleTarget	target		script
+acacia-render	Acacia.Engine	variant_field	RenderGraphError::InvalidDepth	depth		script
+acacia-render	Acacia.Engine	variant_field	RenderGraphError::InvalidDimensions	height		script
+acacia-render	Acacia.Engine	variant_field	RenderGraphError::InvalidDimensions	width		script
+acacia-render	Acacia.Engine	variant_field	RenderGraphError::InvalidInstanceCount	count		script
+acacia-render	Acacia.Engine	variant_field	RenderGraphError::InvalidKernelName	name		script
+acacia-render	Acacia.Engine	variant_field	RenderGraphError::InvalidMipLevels	mip_levels		script
+acacia-render	Acacia.Engine	variant_field	RenderGraphError::InvalidParameterName	name		script
+acacia-render	Acacia.Engine	variant_field	RenderGraphError::InvalidParameterValue	name		script
+acacia-render	Acacia.Engine	variant_field	RenderGraphError::InvalidSampleCount	sample_count		script
+acacia-render	Acacia.Engine	variant_field	RenderGraphError::InvalidScale	scale		script
+acacia-render	Acacia.Engine	variant_field	RenderGraphError::InvalidSigma	sigma		script
+acacia-render	Acacia.Engine	variant_field	RenderGraphError::InvalidSize	size		script
+acacia-render	Acacia.Engine	variant_field	RenderGraphError::InvalidTargetName	name		script
+acacia-render	Acacia.Engine	variant_field	RenderGraphError::InvalidWorkgroups	x		script
+acacia-render	Acacia.Engine	variant_field	RenderGraphError::InvalidWorkgroups	y		script
+acacia-render	Acacia.Engine	variant_field	RenderGraphError::InvalidWorkgroups	z		script
+acacia-render	Acacia.Engine	variant_field	RenderGraphError::OrphanWriter	pass		script
+acacia-render	Acacia.Engine	variant_field	RenderGraphError::OrphanWriter	resource		script
+acacia-render	Acacia.Engine	variant_field	RenderGraphError::SameSourceAndDestination	target		script
+acacia-render	Acacia.Engine	variant_field	RenderGraphError::UnsupportedOperation	reason		script
 acacia-render2d	Acacia.Engine	const		FLAG_VISIBLE	mods=render2d,renderer	script
 acacia-render2d	Acacia.Engine	data_enum	PivotMode			script
 acacia-render2d	Acacia.Engine	method	Camera2D	background_color	self	script

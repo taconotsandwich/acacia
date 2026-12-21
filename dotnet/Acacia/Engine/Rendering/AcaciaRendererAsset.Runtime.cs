@@ -301,22 +301,33 @@ public abstract partial class AcaciaRendererAsset
         );
     }
 
-    internal void SubmitScriptFeaturePasses(AcaciaRenderFeatureAsset feature, AcaciaRenderCamera camera)
+    internal void RegisterScriptFeature(AcaciaRenderFeatureAsset feature)
     {
         ArgumentNullException.ThrowIfNull(feature);
-        ArgumentNullException.ThrowIfNull(camera);
-        if (feature.Event is not { } renderPassEvent)
-            throw new InvalidOperationException(
-                $"Script render feature '{feature.FeatureId}' must specify an Event before submitting passes."
-            );
 
-        var passes = new AcaciaRenderPasses();
-        feature.RecordPasses(passes, camera);
-        byte[] payload = passes.ToBytes();
         byte[] idBytes = RuntimeReferenceGuards.GetUtf8Bytes(feature.FeatureId.Value, nameof(feature));
-        byte[] eventBytes = RuntimeReferenceGuards.GetUtf8Bytes(renderPassEvent.ToString(), nameof(feature));
-        ulong cameraEntity = camera.Entity is { } entity ? entity.Bits : 0UL;
+        byte[] nameBytes = RuntimeReferenceGuards.GetUtf8Bytes(feature.Name, nameof(feature));
+        byte[] descriptionBytes = string.IsNullOrEmpty(feature.Description)
+            ? Array.Empty<byte>()
+            : RuntimeReferenceGuards.GetUtf8Bytes(feature.Description, nameof(feature));
+        byte[] eventBytes = feature.Event is { } renderPassEvent
+            ? RuntimeReferenceGuards.GetUtf8Bytes(renderPassEvent.ToString(), nameof(feature))
+            : Array.Empty<byte>();
         int order = feature.Order ?? 0;
+        uint flags = 0;
+        if (feature.IsActive)
+            flags |= 1u << 0;
+        if (feature.InCapture)
+            flags |= 1u << 1;
+        if (feature.Jitter)
+            flags |= 1u << 2;
+        if (feature.ReadsMotion)
+            flags |= 1u << 3;
+        if (feature.DrawnOnDemand)
+            flags |= 1u << 4;
+        if (feature.DrawsOncePerFrame)
+            flags |= 1u << 5;
+        byte renderingPathsBits = feature.RenderingPaths.Bits;
 
         WithRendererAddress(
             (kind, rendererPtr) =>
@@ -324,26 +335,30 @@ public abstract partial class AcaciaRendererAsset
                 unsafe
                 {
                     fixed (byte* idPtr = idBytes)
+                    fixed (byte* namePtr = nameBytes)
+                    fixed (byte* descPtr = descriptionBytes)
                     fixed (byte* eventPtr = eventBytes)
-                    fixed (byte* passesPtr = payload)
                     {
-                        var status = NativeMethods.acacia_render_pipeline_submit_script_feature_passes(
+                        var status = NativeMethods.acacia_render_feature_register(
                             kind,
                             rendererPtr,
                             (IntPtr)idPtr,
                             idBytes.Length,
-                            (IntPtr)eventPtr,
+                            (IntPtr)namePtr,
+                            nameBytes.Length,
+                            descriptionBytes.Length == 0 ? IntPtr.Zero : (IntPtr)descPtr,
+                            descriptionBytes.Length,
+                            eventBytes.Length == 0 ? IntPtr.Zero : (IntPtr)eventPtr,
                             eventBytes.Length,
                             order,
-                            cameraEntity,
-                            (IntPtr)passesPtr,
-                            payload.Length
+                            flags,
+                            renderingPathsBits
                         );
                         if (status != StatusCode.Ok)
                         {
                             throw new InvalidOperationException(
                                 NativeErrors.Describe(
-                                    $"Failed to submit script passes for feature '{feature.FeatureId}'",
+                                    $"Failed to register script feature '{feature.FeatureId}'",
                                     status
                                 )
                             );

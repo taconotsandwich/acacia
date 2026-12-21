@@ -12,7 +12,7 @@ use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, GpuError, api::ShaderAr
 use acacia_post::pipeline_cache::{PostPipelineCell, PostPipelineKey};
 use acacia_render::RenderPassEvent;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPath, RenderingPaths};
-use acacia_render::{CurrentPipelineWarmTarget, RenderGraph, RenderTargetSettings};
+use acacia_render::{CurrentPipelineWarmTarget, RenderTargetSettings, engine::RhiRenderGraph};
 use acacia_shader::ShaderVariantCache;
 
 use crate::{DiffusionProfileTable, DrawLists, MaterialStore, PbrMaterial};
@@ -112,7 +112,7 @@ pub(crate) fn profile_usage(world: &World) -> ProfileUsage {
     usage
 }
 
-pub(crate) fn enabled(graph: &RenderGraph, world: &World) -> bool {
+pub(crate) fn enabled(graph: &RhiRenderGraph, world: &World) -> bool {
     graph.schedules_feature("acacia::subsurface") && profile_usage(world).diffuse
 }
 
@@ -137,6 +137,98 @@ impl AcaciaRenderFeature for AcaciaSubsurfaceFeature {
     fn rendering_paths(&self) -> RenderingPaths {
         RenderingPaths::only(RenderingPath::Deferred)
     }
+
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            if !enabled(graph, world) {
+                return;
+            }
+            let ssr_attempt = acacia_post::SsrTemporalState::producer_attempt(
+                world,
+                graph,
+                acacia_post::ssr_temporal::SsrProducer::Subsurface,
+            );
+            if !graph.has_resource("sss_irradiance") {
+                return;
+            }
+            let source = graph.scene_color().to_owned();
+            let samples = graph.sample_count();
+            let format = world
+                .get_resource::<RenderTargetSettings>()
+                .map(|settings| *settings)
+                .unwrap_or_default()
+                .hdr_format;
+            let package = shader_package(world, samples).ok();
+            let cell = Arc::clone(&self.pipeline);
+            graph.add_pass("subsurface", move |builder| {
+                let sharp = if samples > 1 {
+                    builder.read_multisampled(&source)
+                } else {
+                    builder.read(&source)
+                };
+                if samples > 1 {
+                    builder.read_multisampled("sss_irradiance");
+                }
+                let irradiance = builder.read("sss_irradiance");
+                let albedo = builder.read("albedo");
+                let normal = builder.read("normal");
+                let model = builder.read("model");
+                let depth = builder.read("depth");
+                if samples > 1 {
+                    builder.read_depth("depth");
+                }
+                builder.write_color_matching("sss_hdr", format, &source);
+                builder.publish_scene_color("sss_hdr");
+                let inputs = gpu::Inputs {
+                    sharp,
+                    irradiance,
+                    albedo,
+                    normal,
+                    model,
+                    depth,
+                };
+                builder.set_execute_with_world(move |ctx, world, resources| {
+                    let Some(package) = package.as_ref() else {
+                        return;
+                    };
+                    let Some(deferred) = world.get_resource::<crate::DeferredLightingPipelineRes>() else {
+                        return;
+                    };
+                    let Ok(camera_layout) = resources.bind_groups.get_layout(deferred.layouts.camera_bg_layout) else {
+                        return;
+                    };
+                    let target = gpu::Target {
+                        format,
+                        samples,
+                        depth_format: (samples > 1).then_some(deferred.target.depth_format),
+                    };
+                    let Ok(pipeline) = subsurface_pipeline(&cell, resources.gpu, camera_layout, package, target) else {
+                        return;
+                    };
+                    let Some(group) = gpu::bind(resources, world, &pipeline.layout, inputs, samples) else {
+                        return;
+                    };
+                    let Some(camera) = world.get_resource::<crate::CameraUniformBuffer>() else {
+                        return;
+                    };
+                    let Ok(camera_group) = resources.bind_groups.get_group(camera.bind_group) else {
+                        return;
+                    };
+                    let pass = ctx.pass();
+                    pass.set_pipeline(&pipeline.pipeline);
+                    pass.set_bind_group(0, camera_group, &[]);
+                    pass.set_bind_group(1, &group, &[]);
+                    pass.draw(0..3, 0..1);
+                    if let Some(attempt) = &ssr_attempt {
+                        attempt.producer_encoded(acacia_post::ssr_temporal::SsrProducer::Subsurface);
+                    }
+                });
+            });
+        });
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for AcaciaSubsurfaceFeature {
     fn requires(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color("hdr".into()), PipelineSlot::Depth("depth".into())]
     }
@@ -193,93 +285,6 @@ impl AcaciaRenderFeature for AcaciaSubsurfaceFeature {
         let camera_layout = groups.get_layout(deferred.layouts.camera_bg_layout)?;
         subsurface_pipeline(&self.pipeline, &gpu, camera_layout, &package, target)?;
         Ok(())
-    }
-
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
-        if !enabled(graph, world) {
-            return;
-        }
-        let ssr_attempt = acacia_post::SsrTemporalState::producer_attempt(
-            world,
-            graph,
-            acacia_post::ssr_temporal::SsrProducer::Subsurface,
-        );
-        if !graph.has_resource("sss_irradiance") {
-            return;
-        }
-        let source = graph.scene_color().to_owned();
-        let samples = graph.sample_count();
-        let format = world
-            .get_resource::<RenderTargetSettings>()
-            .map(|settings| *settings)
-            .unwrap_or_default()
-            .hdr_format;
-        let package = shader_package(world, samples).ok();
-        let cell = Arc::clone(&self.pipeline);
-        graph.add_pass("subsurface", move |builder| {
-            let sharp = if samples > 1 {
-                builder.read_multisampled(&source)
-            } else {
-                builder.read(&source)
-            };
-            if samples > 1 {
-                builder.read_multisampled("sss_irradiance");
-            }
-            let irradiance = builder.read("sss_irradiance");
-            let albedo = builder.read("albedo");
-            let normal = builder.read("normal");
-            let model = builder.read("model");
-            let depth = builder.read("depth");
-            if samples > 1 {
-                builder.read_depth("depth");
-            }
-            builder.write_color_matching("sss_hdr", format, &source);
-            builder.publish_scene_color("sss_hdr");
-            let inputs = gpu::Inputs {
-                sharp,
-                irradiance,
-                albedo,
-                normal,
-                model,
-                depth,
-            };
-            builder.set_execute_with_world(move |ctx, world, resources| {
-                let Some(package) = package.as_ref() else {
-                    return;
-                };
-                let Some(deferred) = world.get_resource::<crate::DeferredLightingPipelineRes>() else {
-                    return;
-                };
-                let Ok(camera_layout) = resources.bind_groups.get_layout(deferred.layouts.camera_bg_layout) else {
-                    return;
-                };
-                let target = gpu::Target {
-                    format,
-                    samples,
-                    depth_format: (samples > 1).then_some(deferred.target.depth_format),
-                };
-                let Ok(pipeline) = subsurface_pipeline(&cell, resources.gpu, camera_layout, package, target) else {
-                    return;
-                };
-                let Some(group) = gpu::bind(resources, world, &pipeline.layout, inputs, samples) else {
-                    return;
-                };
-                let Some(camera) = world.get_resource::<crate::CameraUniformBuffer>() else {
-                    return;
-                };
-                let Ok(camera_group) = resources.bind_groups.get_group(camera.bind_group) else {
-                    return;
-                };
-                let pass = ctx.pass();
-                pass.set_pipeline(&pipeline.pipeline);
-                pass.set_bind_group(0, camera_group, &[]);
-                pass.set_bind_group(1, &group, &[]);
-                pass.draw(0..3, 0..1);
-                if let Some(attempt) = &ssr_attempt {
-                    attempt.producer_encoded(acacia_post::ssr_temporal::SsrProducer::Subsurface);
-                }
-            });
-        });
     }
 }
 

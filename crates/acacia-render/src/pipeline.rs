@@ -1,3 +1,4 @@
+mod quality;
 mod warmup;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -10,8 +11,12 @@ use acacia_loader::RendererManifest;
 use crate::camera_source::CameraSourceKind;
 use crate::config::{AcaciaRendererConfig, RenderConfigError};
 use crate::driver::KindCameras;
-use crate::feature::{AcaciaRenderFeature, AcaciaRenderFeatureInfo, PipelineSlot, RenderPassEvent, RenderingPath};
-use crate::graph::RenderGraph;
+use crate::feature::{
+    AcaciaRenderFeature, AcaciaRenderFeatureInfo, NativeRenderFeature, PipelineSlot, RenderPassEvent, RenderingPath,
+    ScriptFeatureAdapter,
+};
+use crate::graph::RhiRenderGraph;
+use crate::render_graph::{RenderGraph, RenderGraphContext};
 
 /// Vertex buffer layout for a unit quad carrying `Float32x2` position at
 /// location 0 and `Float32x2` UV at location 1.
@@ -71,7 +76,7 @@ impl std::error::Error for PipelineValidationError {}
 /// own unless an authored renderer set others.
 #[derive(Clone)]
 pub(crate) struct FeatureEntry {
-    pub(crate) feature: Arc<dyn AcaciaRenderFeature>,
+    pub(crate) feature: Arc<dyn NativeRenderFeature>,
     enabled: bool,
     pub(crate) event: Option<RenderPassEvent>,
     pub(crate) order: i32,
@@ -79,11 +84,11 @@ pub(crate) struct FeatureEntry {
 }
 
 impl FeatureEntry {
-    pub(crate) fn new(feature: Box<dyn AcaciaRenderFeature>, enabled: bool) -> Self {
+    pub(crate) fn new(feature: Box<dyn NativeRenderFeature>, enabled: bool) -> Self {
         Self::from_arc(feature.into(), enabled)
     }
 
-    pub(crate) fn from_arc(feature: Arc<dyn AcaciaRenderFeature>, enabled: bool) -> Self {
+    pub(crate) fn from_arc(feature: Arc<dyn NativeRenderFeature>, enabled: bool) -> Self {
         Self {
             event: feature.event(),
             order: feature.order(),
@@ -143,16 +148,21 @@ impl AcaciaRenderer {
         }
     }
 
-    /// Add a feature where it draws: at its
+    /// Add a native engine feature where it draws: at its
     /// [event](AcaciaRenderFeature::event) and
     /// [order](AcaciaRenderFeature::order) among the features already here.
-    pub fn add_feature(&mut self, feature: Box<dyn AcaciaRenderFeature>) {
+    pub fn add_feature(&mut self, feature: Box<dyn NativeRenderFeature>) {
         self.add_feature_enabled(feature, true);
     }
 
     /// [`AcaciaRenderer::add_feature`] with an explicit enabled state.
-    pub fn add_feature_enabled(&mut self, feature: Box<dyn AcaciaRenderFeature>, enabled: bool) {
+    pub fn add_feature_enabled(&mut self, feature: Box<dyn NativeRenderFeature>, enabled: bool) {
         self.place(FeatureEntry::new(feature, enabled));
+    }
+
+    /// Add a script [`AcaciaRenderFeature`] using default engine metadata.
+    pub fn add_script_feature<F: AcaciaRenderFeature>(&mut self, feature: F) {
+        self.add_feature(Box::new(ScriptFeatureAdapter(feature)));
     }
 
     /// Put `entry` with an event before the first feature that draws after
@@ -321,7 +331,7 @@ impl AcaciaRenderer {
     }
 
     /// Iterate active features and call build() on each.
-    pub fn build_graph(&self, graph: &mut RenderGraph, world: &World) {
+    pub fn build_graph(&self, graph: &mut RhiRenderGraph, world: &World) {
         self.build_output_graph(graph, world, true, false);
     }
 
@@ -329,7 +339,7 @@ impl AcaciaRenderer {
     /// those that draw once per frame only when `once_per_frame`.
     pub(crate) fn build_output_graph(
         &self,
-        graph: &mut RenderGraph,
+        graph: &mut RhiRenderGraph,
         world: &World,
         once_per_frame: bool,
         capture: bool,
@@ -339,7 +349,7 @@ impl AcaciaRenderer {
 
     pub(crate) fn build_output_graph_observed(
         &self,
-        graph: &mut RenderGraph,
+        graph: &mut RhiRenderGraph,
         world: &World,
         once_per_frame: bool,
         capture: bool,
@@ -363,12 +373,16 @@ impl AcaciaRenderer {
             }
         }
         graph.scheduled_features = scheduled.iter().map(|entry| entry.id()).collect();
+        let owned_rhi = std::mem::replace(graph, RhiRenderGraph::new(1, 1));
+        let mut script_graph = RenderGraph::from_rhi(owned_rhi, Some(world));
+        let ctx = RenderGraphContext::for_output(&script_graph.rhi, world);
         for entry in scheduled {
-            let scene = graph.resource_id(graph.scene_color());
-            let start = graph.passes.len();
-            entry.feature.build(graph, world);
-            observe(entry, scene, start..graph.passes.len());
+            let scene = script_graph.rhi.resource_id(script_graph.rhi.scene_color());
+            let start = script_graph.rhi.passes.len();
+            entry.feature.add_passes(&mut script_graph, &ctx);
+            observe(entry, scene, start..script_graph.rhi.passes.len());
         }
+        *graph = script_graph.into_rhi();
     }
 
     /// What the active features that draw once per frame draw over, if there
@@ -406,14 +420,18 @@ impl AcaciaRenderer {
 
     /// Add the frame passes of each active feature whose id is not in
     /// `built`, and add its id there.
-    pub(crate) fn build_frame_graph(&self, graph: &mut RenderGraph, world: &World, built: &mut Vec<&'static str>) {
+    pub(crate) fn build_frame_graph(&self, graph: &mut RhiRenderGraph, world: &World, built: &mut Vec<&'static str>) {
+        let owned_rhi = std::mem::replace(graph, RhiRenderGraph::frame_scoped(1, 1));
+        let mut script_graph = RenderGraph::from_rhi(owned_rhi, Some(world));
+        let ctx = RenderGraphContext::for_frame(&script_graph.rhi, world);
         for entry in self.active_features() {
             let id = entry.feature.id();
             if !built.contains(&id) {
                 built.push(id);
-                entry.feature.build_frame(graph, world);
+                entry.feature.add_frame_passes(&mut script_graph, &ctx);
             }
         }
+        *graph = script_graph.into_rhi();
     }
     pub(crate) fn schedules_frame_feature(&self, id: &str) -> bool {
         self.active_features().any(|entry| entry.feature.id() == id)
@@ -905,61 +923,6 @@ impl CameraRenderers {
             applied: chosen,
             substitutions,
         };
-    }
-
-    /// The quality level set for the renderers, which they draw at from the
-    /// start of the frame after it was set, or `None` while automatic
-    /// selection picks the highest level the device's capabilities meet.
-    /// With no level met, automatic selection draws with the render pipeline
-    /// settings' own renderers and render target.
-    pub fn quality_level(&self) -> Option<usize> {
-        self.quality.chosen
-    }
-
-    /// Draw at quality `level`, an index into the project's quality levels,
-    /// or at the one automatic selection picks for `None`, from the start of
-    /// the next frame. A choice whose level the renderers already draw at
-    /// assembles nothing.
-    pub fn set_quality_level(&mut self, level: Option<usize>) -> Result<(), RenderConfigError> {
-        let count = self
-            .quality
-            .manifest
-            .as_ref()
-            .map_or(0, |manifest| manifest.quality_levels.len());
-        if let Some(level) = level
-            && level >= count
-        {
-            return Err(RenderConfigError::UnknownQualityLevel { level, count });
-        }
-        self.quality.chosen = level;
-        Ok(())
-    }
-
-    /// The quality level the renderers were last assembled at, `None` for
-    /// the render pipeline settings' own.
-    pub(crate) fn assembled_quality_level(&self) -> Option<usize> {
-        self.quality.assembled
-    }
-
-    /// What to assemble the renderers from again, when the level set has
-    /// changed since they last took one.
-    pub(crate) fn pending_quality_switch(&self) -> Option<&RendererManifest> {
-        if self.quality.chosen == self.quality.applied {
-            return None;
-        }
-        self.quality.manifest.as_ref()
-    }
-
-    /// Take the level set as the renderers' own without assembling them
-    /// again, when they already draw at the level it selects.
-    pub(crate) fn settle_quality_switch(&mut self) {
-        self.quality.applied = self.quality.chosen;
-    }
-
-    /// Keep the renderers at the level they were assembled at, and set back
-    /// the level they took it from.
-    pub(crate) fn cancel_quality_switch(&mut self) {
-        self.quality.chosen = self.quality.applied;
     }
 
     pub fn kind_renderer(&self, kind: CameraSourceKind) -> Option<&AcaciaRenderer> {

@@ -4,8 +4,7 @@ use acacia_gpu::GpuTextureId;
 use acacia_rhi::TextureFormat;
 
 use crate::debug::compiled_pass_names;
-use crate::feature::AcaciaRenderFeature;
-use crate::graph::RenderGraph;
+use crate::graph::RhiRenderGraph;
 use crate::world_text::{
     AcaciaWorldTextFeature, TextRenderer, collect_visible_world_text_entries, font_asset_sync_system,
     world_text_prepare_system,
@@ -50,23 +49,23 @@ fn world_text_feature_adds_pass_unless_interleaved_and_filters_by_render_layers(
     });
     assert_eq!(collect_visible_world_text_entries(&app.world).len(), 1);
 
-    let mut interleaved = RenderGraph::new(64, 64);
+    let mut interleaved = RhiRenderGraph::new(64, 64);
     interleaved.import_texture("ldr", GpuTextureId::PLACEHOLDER);
     interleaved.add_pass("scene", |b| {
         b.write_color("ldr", TextureFormat::Rgba8Unorm);
     });
     interleaved.mark_world_text_interleaved();
-    AcaciaWorldTextFeature::new("ldr", false).build(&mut interleaved, &app.world);
+    crate::engine::run_feature_passes(&AcaciaWorldTextFeature::new("ldr", false), &mut interleaved, &app.world);
     interleaved.set_output("ldr");
     let compiled = interleaved.compile().unwrap();
     assert_eq!(compiled_pass_names(&interleaved, &compiled), vec!["scene"]);
 
-    let mut standalone = RenderGraph::new(64, 64);
+    let mut standalone = RhiRenderGraph::new(64, 64);
     standalone.import_texture("ldr", GpuTextureId::PLACEHOLDER);
     standalone.add_pass("scene", |b| {
         b.write_color("ldr", TextureFormat::Rgba8Unorm);
     });
-    AcaciaWorldTextFeature::new("ldr", false).build(&mut standalone, &app.world);
+    crate::engine::run_feature_passes(&AcaciaWorldTextFeature::new("ldr", false), &mut standalone, &app.world);
     standalone.set_output("ldr");
     let compiled = standalone.compile().unwrap();
     assert_eq!(compiled_pass_names(&standalone, &compiled), vec!["scene", "world_text"]);

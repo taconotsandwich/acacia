@@ -9,7 +9,6 @@ use acacia_gpu::api::{
 use acacia_gpu::{GpuDevice, GpuError};
 use acacia_render::RenderPassEvent;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
-use acacia_render::graph::RenderGraph;
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, TextureAspect, TextureSampleType,
     TextureViewDescriptor, TextureViewDimension,
@@ -93,6 +92,90 @@ impl AcaciaRenderFeature for AcaciaDepthCopyFeature {
         "Copies the depth buffer into a sampleable R32Float texture"
     }
 
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            let vp_width = graph.viewport_width();
+            let vp_height = graph.viewport_height();
+            let shader_package = crate::shader_package::fixed(world, "depth_copy");
+
+            let ssr_attempt =
+                crate::SsrTemporalState::producer_attempt(world, graph, crate::ssr_temporal::SsrProducer::DepthCopy);
+            graph.add_compute_pass("depth_copy", |b| {
+                let source_id = b.read("depth");
+                let depth_id = b.write_color("depth_linear", TextureFormat::R32Float);
+                b.set_compute_execute(move |ctx, res| {
+                    let Some(source_handle) = res.allocations.texture_handle(source_id) else {
+                        tracing::warn!("depth_copy: depth texture handle missing");
+                        return;
+                    };
+                    let Some(depth_handle) = res.allocations.texture_handle(depth_id) else {
+                        tracing::warn!("depth_copy: depth_linear texture handle missing");
+                        return;
+                    };
+                    let Ok(source) = res.textures.texture(source_handle) else {
+                        tracing::warn!("depth_copy: depth texture missing");
+                        return;
+                    };
+                    let source_view = source.create_view(&TextureViewDescriptor {
+                        label: Some("depth_copy_source_view".into()),
+                        aspect: TextureAspect::DepthOnly,
+                        ..Default::default()
+                    });
+                    let Ok(depth_view) = res.textures.view(depth_handle) else {
+                        tracing::warn!("depth_copy: depth_linear texture view failed");
+                        return;
+                    };
+
+                    let Some(shader_package) = shader_package.as_ref() else {
+                        tracing::warn!("depth_copy: baked shader package missing");
+                        return;
+                    };
+                    let Ok((bind_group_layout, pipeline)) = build_depth_copy_pipeline(res.gpu, shader_package) else {
+                        return;
+                    };
+
+                    let Ok(bind_group) = res.gpu.create_bind_group(&BindGroupDescriptor {
+                        label: Some("depth_copy_bg"),
+                        layout: &bind_group_layout,
+                        entries: &[
+                            BindGroupEntry {
+                                binding: 0,
+                                resource: BindingResource::TextureView(&source_view),
+                            },
+                            BindGroupEntry {
+                                binding: 1,
+                                resource: BindingResource::TextureView(depth_view),
+                            },
+                        ],
+                    }) else {
+                        return;
+                    };
+
+                    let wg_x = vp_width.div_ceil(8);
+                    let wg_y = vp_height.div_ceil(8);
+
+                    let pass = ctx.pass();
+                    pass.set_pipeline(&pipeline);
+                    pass.set_bind_group(0, &bind_group, &[]);
+                    pass.dispatch_workgroups(wg_x, wg_y, 1);
+                    if let Some(attempt) = &ssr_attempt {
+                        attempt.producer_encoded(crate::ssr_temporal::SsrProducer::DepthCopy);
+                    }
+
+                    tracing::trace!(
+                        "depth_copy: dispatched {}x{} workgroups ({}x{} pixels)",
+                        wg_x,
+                        wg_y,
+                        vp_width,
+                        vp_height,
+                    );
+                });
+            });
+        });
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for AcaciaDepthCopyFeature {
     fn requires(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Depth("depth".into())]
     }
@@ -114,86 +197,6 @@ impl AcaciaRenderFeature for AcaciaDepthCopyFeature {
         };
         build_depth_copy_pipeline(&gpu, &shader_package)?;
         Ok(())
-    }
-
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
-        let vp_width = graph.viewport_width();
-        let vp_height = graph.viewport_height();
-        let shader_package = crate::shader_package::fixed(world, "depth_copy");
-
-        let ssr_attempt =
-            crate::SsrTemporalState::producer_attempt(world, graph, crate::ssr_temporal::SsrProducer::DepthCopy);
-        graph.add_compute_pass("depth_copy", |b| {
-            let source_id = b.read("depth");
-            let depth_id = b.write_color("depth_linear", TextureFormat::R32Float);
-            b.set_compute_execute(move |ctx, res| {
-                let Some(source_handle) = res.allocations.texture_handle(source_id) else {
-                    tracing::warn!("depth_copy: depth texture handle missing");
-                    return;
-                };
-                let Some(depth_handle) = res.allocations.texture_handle(depth_id) else {
-                    tracing::warn!("depth_copy: depth_linear texture handle missing");
-                    return;
-                };
-                let Ok(source) = res.textures.texture(source_handle) else {
-                    tracing::warn!("depth_copy: depth texture missing");
-                    return;
-                };
-                let source_view = source.create_view(&TextureViewDescriptor {
-                    label: Some("depth_copy_source_view".into()),
-                    aspect: TextureAspect::DepthOnly,
-                    ..Default::default()
-                });
-                let Ok(depth_view) = res.textures.view(depth_handle) else {
-                    tracing::warn!("depth_copy: depth_linear texture view failed");
-                    return;
-                };
-
-                let Some(shader_package) = shader_package.as_ref() else {
-                    tracing::warn!("depth_copy: baked shader package missing");
-                    return;
-                };
-                let Ok((bind_group_layout, pipeline)) = build_depth_copy_pipeline(res.gpu, shader_package) else {
-                    return;
-                };
-
-                let Ok(bind_group) = res.gpu.create_bind_group(&BindGroupDescriptor {
-                    label: Some("depth_copy_bg"),
-                    layout: &bind_group_layout,
-                    entries: &[
-                        BindGroupEntry {
-                            binding: 0,
-                            resource: BindingResource::TextureView(&source_view),
-                        },
-                        BindGroupEntry {
-                            binding: 1,
-                            resource: BindingResource::TextureView(depth_view),
-                        },
-                    ],
-                }) else {
-                    return;
-                };
-
-                let wg_x = vp_width.div_ceil(8);
-                let wg_y = vp_height.div_ceil(8);
-
-                let pass = ctx.pass();
-                pass.set_pipeline(&pipeline);
-                pass.set_bind_group(0, &bind_group, &[]);
-                pass.dispatch_workgroups(wg_x, wg_y, 1);
-                if let Some(attempt) = &ssr_attempt {
-                    attempt.producer_encoded(crate::ssr_temporal::SsrProducer::DepthCopy);
-                }
-
-                tracing::trace!(
-                    "depth_copy: dispatched {}x{} workgroups ({}x{} pixels)",
-                    wg_x,
-                    wg_y,
-                    vp_width,
-                    vp_height,
-                );
-            });
-        });
     }
 }
 

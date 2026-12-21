@@ -18,8 +18,8 @@ use acacia_light3d::DirectionalLight3D;
 use acacia_material::{CameraUniformBuffer, MaterialStore, UnlitMaterial};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::RenderPassEvent;
+use acacia_render::engine::RhiRenderGraph;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
-use acacia_render::graph::RenderGraph;
 use acacia_render::{CameraClearMode, CameraViewport, FrameTarget, FrameTargetDescriptor, RenderTargetSettings};
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer};
 use acacia_rhi::{
@@ -547,41 +547,45 @@ impl AcaciaRenderFeature for DepthProbe {
         "Water depth probe"
     }
 
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            let hdr_format = world.resource::<RenderTargetSettings>().hdr_format;
+            let (pipeline, layout) = (Arc::clone(&self.pipeline), Arc::clone(&self.layout));
+            graph.add_pass("water_depth_probe", move |builder| {
+                let depth_id = builder.read("depth");
+                builder.write_color("hdr", hdr_format);
+                builder.set_execute_with_world(move |context, world, resources| {
+                    let camera = world.resource::<CameraUniformBuffer>();
+                    let camera = resources.bind_groups.get_group(camera.bind_group).unwrap();
+                    let depth = resources.allocations.texture_handle(depth_id).unwrap();
+                    let depth = resources
+                        .gpu
+                        .create_bind_group(&BindGroupDescriptor {
+                            label: Some("water_depth_probe"),
+                            layout: &layout,
+                            entries: &[BindGroupEntry {
+                                binding: 0,
+                                resource: BindingResource::TextureView(resources.textures.view(depth).unwrap()),
+                            }],
+                        })
+                        .unwrap();
+                    let pass = context.pass();
+                    pass.set_pipeline(&pipeline);
+                    pass.set_bind_group(0, camera, &[]);
+                    pass.set_bind_group(1, &depth, &[]);
+                    pass.draw(0..3, 0..1);
+                });
+            });
+        });
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for DepthProbe {
     fn requires(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color("hdr".into()), PipelineSlot::Depth("depth".into())]
     }
 
     fn produces(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color("hdr".into())]
-    }
-
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
-        let hdr_format = world.resource::<RenderTargetSettings>().hdr_format;
-        let (pipeline, layout) = (Arc::clone(&self.pipeline), Arc::clone(&self.layout));
-        graph.add_pass("water_depth_probe", move |builder| {
-            let depth_id = builder.read("depth");
-            builder.write_color("hdr", hdr_format);
-            builder.set_execute_with_world(move |context, world, resources| {
-                let camera = world.resource::<CameraUniformBuffer>();
-                let camera = resources.bind_groups.get_group(camera.bind_group).unwrap();
-                let depth = resources.allocations.texture_handle(depth_id).unwrap();
-                let depth = resources
-                    .gpu
-                    .create_bind_group(&BindGroupDescriptor {
-                        label: Some("water_depth_probe"),
-                        layout: &layout,
-                        entries: &[BindGroupEntry {
-                            binding: 0,
-                            resource: BindingResource::TextureView(resources.textures.view(depth).unwrap()),
-                        }],
-                    })
-                    .unwrap();
-                let pass = context.pass();
-                pass.set_pipeline(&pipeline);
-                pass.set_bind_group(0, camera, &[]);
-                pass.set_bind_group(1, &depth, &[]);
-                pass.draw(0..3, 0..1);
-            });
-        });
     }
 }

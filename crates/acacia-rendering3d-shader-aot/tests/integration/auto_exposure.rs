@@ -23,8 +23,8 @@ use acacia_post::{
 use acacia_render::camera::{CurrentRenderCameraOutput, ExposureMode};
 use acacia_render::{
     AcaciaRenderFeature, AcaciaRenderer, CameraSourceKind, CameraViewport, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget,
-    FrameTargetDescriptor, FrameTargetKind, PipelineSlot, RenderCorePlugin, RenderGraph, RenderOutputDescriptor,
-    RenderTargetSettings, ViewKey, ViewTarget, drive_render_pipeline,
+    FrameTargetDescriptor, FrameTargetKind, PipelineSlot, RenderCorePlugin, RenderOutputDescriptor,
+    RenderTargetSettings, ViewKey, ViewTarget, drive_render_pipeline, engine::RhiRenderGraph,
 };
 use acacia_render3d::{AutomaticExposure, Camera3D, ExposureMetering, ExposureSettings};
 use acacia_rhi::{
@@ -101,62 +101,66 @@ impl AcaciaRenderFeature for SceneFeature {
         "Exposure scene"
     }
 
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            let scene = world
+                .get_resource::<ScenePipeline>()
+                .map(|scene| scene.clone())
+                .expect("the scene pipeline");
+            let pre_exposure = world
+                .get_resource::<CurrentRenderCameraOutput>()
+                .map_or(1.0, |output| output.pre_exposure);
+            let split = (graph.viewport_width() / 2) as f32;
+            let uniform: Vec<u8> = [DIM * pre_exposure, BRIGHT * pre_exposure, split, 0.0]
+                .iter()
+                .flat_map(|value| value.to_le_bytes())
+                .collect();
+            graph.add_pass("scene", |builder| {
+                builder.write_color("hdr", TextureFormat::Rgba16Float);
+                builder.write_depth("depth", TextureFormat::Depth32Float);
+                builder.set_execute(move |context, resources| {
+                    let buffer = resources
+                        .gpu
+                        .create_buffer_init(&BufferInitDescriptor {
+                            label: Some("exposure_meter_scene"),
+                            contents: &uniform,
+                            usage: BufferUsages::UNIFORM,
+                        })
+                        .unwrap();
+                    let bind_group = resources
+                        .gpu
+                        .create_bind_group(&BindGroupDescriptor {
+                            label: Some("exposure_meter_scene"),
+                            layout: &scene.layout,
+                            entries: &[BindGroupEntry {
+                                binding: 0,
+                                resource: buffer.as_entire_binding(),
+                            }],
+                        })
+                        .unwrap();
+                    let pass = context.pass();
+                    pass.set_pipeline(&scene.pipeline);
+                    pass.set_bind_group(0, &bind_group, &[]);
+                    pass.draw(0..3, 0..1);
+                });
+            });
+            // The frame target needs a writer; what the view shows there is not
+            // what this test reads.
+            graph.add_pass("present", |builder| {
+                builder.read("hdr");
+                builder.write_to(FRAME_TARGET_GRAPH_OUTPUT);
+                builder.set_execute(|_, _| {});
+            });
+        });
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for SceneFeature {
     fn produces(&self) -> Vec<PipelineSlot> {
         vec![
             PipelineSlot::Color("hdr".into()),
             PipelineSlot::Color(FRAME_TARGET_GRAPH_OUTPUT.into()),
         ]
-    }
-
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
-        let scene = world
-            .get_resource::<ScenePipeline>()
-            .map(|scene| scene.clone())
-            .expect("the scene pipeline");
-        let pre_exposure = world
-            .get_resource::<CurrentRenderCameraOutput>()
-            .map_or(1.0, |output| output.pre_exposure);
-        let split = (graph.viewport_width() / 2) as f32;
-        let uniform: Vec<u8> = [DIM * pre_exposure, BRIGHT * pre_exposure, split, 0.0]
-            .iter()
-            .flat_map(|value| value.to_le_bytes())
-            .collect();
-        graph.add_pass("scene", |builder| {
-            builder.write_color("hdr", TextureFormat::Rgba16Float);
-            builder.write_depth("depth", TextureFormat::Depth32Float);
-            builder.set_execute(move |context, resources| {
-                let buffer = resources
-                    .gpu
-                    .create_buffer_init(&BufferInitDescriptor {
-                        label: Some("exposure_meter_scene"),
-                        contents: &uniform,
-                        usage: BufferUsages::UNIFORM,
-                    })
-                    .unwrap();
-                let bind_group = resources
-                    .gpu
-                    .create_bind_group(&BindGroupDescriptor {
-                        label: Some("exposure_meter_scene"),
-                        layout: &scene.layout,
-                        entries: &[BindGroupEntry {
-                            binding: 0,
-                            resource: buffer.as_entire_binding(),
-                        }],
-                    })
-                    .unwrap();
-                let pass = context.pass();
-                pass.set_pipeline(&scene.pipeline);
-                pass.set_bind_group(0, &bind_group, &[]);
-                pass.draw(0..3, 0..1);
-            });
-        });
-        // The frame target needs a writer; what the view shows there is not
-        // what this test reads.
-        graph.add_pass("present", |builder| {
-            builder.read("hdr");
-            builder.write_to(FRAME_TARGET_GRAPH_OUTPUT);
-            builder.set_execute(|_, _| {});
-        });
     }
 }
 

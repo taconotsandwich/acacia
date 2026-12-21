@@ -500,7 +500,7 @@ fn srgb_to_linear(byte: u8) -> f32 {
 
 #[test]
 fn temporal_aa_keeps_render_resolution_when_the_output_is_larger() {
-    use acacia_render::{AcaciaRenderFeature, RenderGraph, RenderPassEvent};
+    use acacia_render::{AcaciaRenderFeature, RenderPassEvent, engine::RhiRenderGraph};
     use std::sync::{Arc, Mutex};
     /// Reads the size of the temporal resolve, just after it draws.
     struct ResolveSize(Arc<Mutex<Vec<(u32, u32)>>>);
@@ -517,19 +517,23 @@ fn temporal_aa_keeps_render_resolution_when_the_output_is_larger() {
         fn name(&self) -> &str {
             "Temporal resolve size"
         }
-        fn build(&self, graph: &mut RenderGraph, _world: &acacia_ecs::World) {
-            let sizes = Arc::clone(&self.0);
-            graph.add_compute_pass("temporal_size_probe", |builder| {
-                let id = builder.read(acacia_post::temporal_aa::TEMPORAL_HDR);
-                builder.keep();
-                builder.set_compute_execute(move |_, resources| {
-                    let handle = resources.allocations.texture_handle(id).unwrap();
-                    let texture = resources.textures.texture(handle).unwrap();
-                    sizes.lock().unwrap().push((texture.width(), texture.height()));
+        fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+            let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, _world| {
+                let sizes = Arc::clone(&self.0);
+                graph.add_compute_pass("temporal_size_probe", |builder| {
+                    let id = builder.read(acacia_post::temporal_aa::TEMPORAL_HDR);
+                    builder.keep();
+                    builder.set_compute_execute(move |_, resources| {
+                        let handle = resources.allocations.texture_handle(id).unwrap();
+                        let texture = resources.textures.texture(handle).unwrap();
+                        sizes.lock().unwrap().push((texture.width(), texture.height()));
+                    });
                 });
             });
         }
     }
+
+    impl acacia_render::engine::NativeRenderFeature for ResolveSize {}
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };

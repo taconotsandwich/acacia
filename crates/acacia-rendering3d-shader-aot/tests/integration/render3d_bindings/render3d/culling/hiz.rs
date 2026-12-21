@@ -11,7 +11,9 @@ use acacia_post::AcaciaHiZBuildFeature;
 use acacia_render::RenderPassEvent;
 use acacia_render::camera::CameraClearMode;
 use acacia_render::feature::AcaciaRenderFeature;
-use acacia_render::{AcaciaRenderer, FrameTarget, FrameTargetDescriptor, RenderGraph, ScreenSize, hiz_mip_dims};
+use acacia_render::{
+    AcaciaRenderer, FrameTarget, FrameTargetDescriptor, ScreenSize, engine::RhiRenderGraph, hiz_mip_dims,
+};
 use acacia_render3d::{
     Camera3D, DrawIndexedIndirectArgs, MaterialId, MeshFilter, MeshRenderer, ProjectionType, RenderPlugin3D,
 };
@@ -168,9 +170,9 @@ pub fn hiz_pyramid_max_depth_reads_back_odd_dimensions(gpu: &GpuDevice) {
     );
     let readback_dst = Arc::clone(&readback);
 
-    let mut graph = RenderGraph::frame_scoped(width, height);
+    let mut graph = RhiRenderGraph::frame_scoped(width, height);
     graph.import_texture("depth_linear", depth_tex);
-    AcaciaHiZBuildFeature::new().build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaHiZBuildFeature::new(), &mut graph, &world);
     graph.add_compute_pass("readback_hiz", move |b| {
         let hiz_id = b.read_buffer("hiz_pyramid");
         b.set_side_effect();
@@ -243,62 +245,66 @@ impl AcaciaRenderFeature for TwoPhaseProbeFeature {
         "Copies phase-1/phase-2 indirect arguments, rejected count, and HiZ pyramid for readback"
     }
 
-    fn build(&self, graph: &mut RenderGraph, _world: &acacia_ecs::World) {
-        let has_p1 = graph.has_resource("opaque_indirect_args");
-        let has_rej = graph.has_resource("opaque_hiz_phase2_input");
-        let has_p2 = graph.has_resource("opaque_phase2_indirect_args");
-        let has_hiz = graph.has_resource("hiz_pyramid");
-        let slot = Arc::clone(&self.slot);
-        graph.add_compute_pass("two_phase_hiz_probe", move |b| {
-            let p1_id = has_p1.then(|| b.read_buffer("opaque_indirect_args"));
-            let rej_id = has_rej.then(|| b.read_buffer("opaque_hiz_phase2_input"));
-            let p2_id = has_p2.then(|| b.read_buffer("opaque_phase2_indirect_args"));
-            let hiz_id = has_hiz.then(|| b.read_buffer("hiz_pyramid"));
-            b.set_side_effect();
-            b.set_compute_execute(move |ctx, res| {
-                let resolve = |id: Option<acacia_render::VirtualResourceId>| {
-                    id.and_then(|id| res.allocations.buffer_handle(id))
-                        .and_then(|h| res.buffers.get(h).ok())
-                };
-                let copy_into = |ctx: &mut acacia_render::ComputePassContext<'_>, src: &Buffer, label: &str| {
-                    let dst = res
-                        .gpu
-                        .create_buffer(
-                            &BufferDescriptor::new(src.size(), BufferUsages::MAP_READ | BufferUsages::COPY_DST)
-                                .with_label(label),
-                        )
-                        .unwrap();
-                    ctx.copy_buffer(src, 0, &dst, 0, src.size());
-                    dst
-                };
-                let mut guard = slot.lock().unwrap();
-                guard.phase1_args = resolve(p1_id).map(|src| {
-                    guard.phase1_args_len = src.size() as usize / std::mem::size_of::<DrawIndexedIndirectArgs>();
-                    copy_into(ctx, src, "probe_p1_args")
-                });
-                guard.phase1_rejected = resolve(rej_id).map(|src| {
-                    let dst = res
-                        .gpu
-                        .create_buffer(
-                            &BufferDescriptor::new(4, BufferUsages::MAP_READ | BufferUsages::COPY_DST)
-                                .with_label("probe_p1_rejected"),
-                        )
-                        .unwrap();
-                    ctx.copy_buffer(src, 0, &dst, 0, 4);
-                    dst
-                });
-                guard.phase2_args = resolve(p2_id).map(|src| {
-                    guard.phase2_args_len = src.size() as usize / std::mem::size_of::<DrawIndexedIndirectArgs>();
-                    copy_into(ctx, src, "probe_p2_args")
-                });
-                guard.hiz_pyramid = resolve(hiz_id).map(|src| {
-                    guard.hiz_len = src.size() as usize / 4;
-                    copy_into(ctx, src, "probe_hiz")
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, _world| {
+            let has_p1 = graph.has_resource("opaque_indirect_args");
+            let has_rej = graph.has_resource("opaque_hiz_phase2_input");
+            let has_p2 = graph.has_resource("opaque_phase2_indirect_args");
+            let has_hiz = graph.has_resource("hiz_pyramid");
+            let slot = Arc::clone(&self.slot);
+            graph.add_compute_pass("two_phase_hiz_probe", move |b| {
+                let p1_id = has_p1.then(|| b.read_buffer("opaque_indirect_args"));
+                let rej_id = has_rej.then(|| b.read_buffer("opaque_hiz_phase2_input"));
+                let p2_id = has_p2.then(|| b.read_buffer("opaque_phase2_indirect_args"));
+                let hiz_id = has_hiz.then(|| b.read_buffer("hiz_pyramid"));
+                b.set_side_effect();
+                b.set_compute_execute(move |ctx, res| {
+                    let resolve = |id: Option<acacia_render::VirtualResourceId>| {
+                        id.and_then(|id| res.allocations.buffer_handle(id))
+                            .and_then(|h| res.buffers.get(h).ok())
+                    };
+                    let copy_into = |ctx: &mut acacia_render::ComputePassContext<'_>, src: &Buffer, label: &str| {
+                        let dst = res
+                            .gpu
+                            .create_buffer(
+                                &BufferDescriptor::new(src.size(), BufferUsages::MAP_READ | BufferUsages::COPY_DST)
+                                    .with_label(label),
+                            )
+                            .unwrap();
+                        ctx.copy_buffer(src, 0, &dst, 0, src.size());
+                        dst
+                    };
+                    let mut guard = slot.lock().unwrap();
+                    guard.phase1_args = resolve(p1_id).map(|src| {
+                        guard.phase1_args_len = src.size() as usize / std::mem::size_of::<DrawIndexedIndirectArgs>();
+                        copy_into(ctx, src, "probe_p1_args")
+                    });
+                    guard.phase1_rejected = resolve(rej_id).map(|src| {
+                        let dst = res
+                            .gpu
+                            .create_buffer(
+                                &BufferDescriptor::new(4, BufferUsages::MAP_READ | BufferUsages::COPY_DST)
+                                    .with_label("probe_p1_rejected"),
+                            )
+                            .unwrap();
+                        ctx.copy_buffer(src, 0, &dst, 0, 4);
+                        dst
+                    });
+                    guard.phase2_args = resolve(p2_id).map(|src| {
+                        guard.phase2_args_len = src.size() as usize / std::mem::size_of::<DrawIndexedIndirectArgs>();
+                        copy_into(ctx, src, "probe_p2_args")
+                    });
+                    guard.hiz_pyramid = resolve(hiz_id).map(|src| {
+                        guard.hiz_len = src.size() as usize / 4;
+                        copy_into(ctx, src, "probe_hiz")
+                    });
                 });
             });
         });
     }
 }
+
+impl acacia_render::engine::NativeRenderFeature for TwoPhaseProbeFeature {}
 
 fn sum_indirect_instances(gpu: &GpuDevice, buf: &Buffer, count: usize) -> u32 {
     let bytes = pollster::block_on(gpu.read_buffer(buf, 0..buf.size(), None)).unwrap();

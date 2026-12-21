@@ -30,15 +30,21 @@ impl crate::feature::AcaciaRenderFeature for FramePassFeature {
         self.0
     }
 
-    fn build_frame(&self, graph: &mut RenderGraph, world: &World) {
-        record(world, format!("frame {}", self.0));
-        graph.add_pass(self.0, |_| {});
+    fn add_frame_passes(&self, graph: &mut crate::RenderGraph, ctx: &crate::RenderGraphContext<'_>) {
+        let _ = crate::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            record(world, format!("frame {}", self.0));
+            graph.add_pass(self.0, |_| {});
+        });
     }
 
-    fn build(&self, _graph: &mut RenderGraph, world: &World) {
-        record(world, format!("output {}", self.0));
+    fn add_passes(&self, graph: &mut crate::RenderGraph, ctx: &crate::RenderGraphContext<'_>) {
+        let _ = crate::engine::with_rhi_and_world(graph, ctx, |_graph, world| {
+            record(world, format!("output {}", self.0));
+        });
     }
 }
+
+impl crate::engine::NativeRenderFeature for FramePassFeature {}
 
 fn pipeline_with(ids: &[&'static str]) -> AcaciaRenderer {
     let mut pipeline = AcaciaRenderer::new();
@@ -58,7 +64,7 @@ fn a_frame_runs_the_frame_passes_of_every_pipeline_once_before_its_outputs() {
     renderers.insert_kind(CameraSourceKind::Camera2D, pipeline_with(&["lut", "live"]));
     world.insert_resource(renderers);
     world.insert_resource(Builds::default());
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     let target = frame_target();
     let settings = RenderTargetSettings {
         sample_count: 4,

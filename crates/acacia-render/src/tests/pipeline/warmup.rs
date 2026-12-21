@@ -11,7 +11,7 @@ const HDR: TextureFormat = TextureFormat::Rgba16Float;
 const POST: TextureFormat = TextureFormat::Rgba32Float;
 const DEPTH: TextureFormat = TextureFormat::Depth32Float;
 
-type Declaration = fn(&mut RenderGraph);
+type Declaration = fn(&mut RhiRenderGraph);
 
 #[derive(Clone, Default)]
 struct Observations {
@@ -34,11 +34,15 @@ impl AcaciaRenderFeature for ObservedFeature {
         self.id
     }
 
-    fn build(&self, graph: &mut RenderGraph, _world: &World) {
-        self.observations.built.lock().unwrap().push(self.id);
-        (self.declare)(graph);
+    fn add_passes(&self, graph: &mut crate::RenderGraph, ctx: &crate::RenderGraphContext<'_>) {
+        let _ = crate::engine::with_rhi_and_world(graph, ctx, |graph, _world| {
+            self.observations.built.lock().unwrap().push(self.id);
+            (self.declare)(graph);
+        });
     }
+}
 
+impl crate::engine::NativeRenderFeature for ObservedFeature {
     fn warm(&self, world: &World, _path: RenderingPath) -> Result<(), crate::PipelineWarmupError> {
         let target = (*world.resource::<CurrentPipelineWarmTarget>()).clone();
         self.observations.warmed.lock().unwrap().push((self.id, target));
@@ -77,14 +81,14 @@ fn world() -> World {
     world
 }
 
-fn geometry(graph: &mut RenderGraph) {
+fn geometry(graph: &mut RhiRenderGraph) {
     graph.add_pass("opaque", |builder| {
         builder.write_color("hdr", HDR);
         builder.write_depth("depth", DEPTH);
     });
 }
 
-fn post(graph: &mut RenderGraph) {
+fn post(graph: &mut RhiRenderGraph) {
     graph.add_pass("post", |builder| {
         let scene = builder.read_scene_color();
         builder.write_color_sized(
@@ -99,14 +103,14 @@ fn post(graph: &mut RenderGraph) {
     });
 }
 
-fn output(graph: &mut RenderGraph) {
+fn output(graph: &mut RhiRenderGraph) {
     graph.add_pass("present", |builder| {
         builder.read_scene_color();
         builder.write_to(FRAME_TARGET_GRAPH_OUTPUT);
     });
 }
 
-fn discarded(graph: &mut RenderGraph) {
+fn discarded(graph: &mut RhiRenderGraph) {
     graph.add_compute_pass("discarded", |builder| {
         builder.read_scene_color();
     });

@@ -128,12 +128,16 @@ impl CurrentViewHistory {
     }
 
     /// The texture the view's graph kept under `name` in its previous
-    /// frame, with [`RenderGraph::keep_texture`](crate::RenderGraph::keep_texture).
+    /// frame, with [`RhiRenderGraph::keep_texture`](crate::engine::RhiRenderGraph::keep_texture).
     pub fn texture(&self, name: &str) -> Option<GpuTextureId> {
         self.textures
             .iter()
             .find(|(kept, _)| kept == name)
             .map(|&(_, texture)| texture)
+    }
+
+    pub(crate) fn textures_snapshot(&self) -> Vec<(String, GpuTextureId)> {
+        self.textures.clone()
     }
 
     /// What the view's features hold for it, which outlasts a change of

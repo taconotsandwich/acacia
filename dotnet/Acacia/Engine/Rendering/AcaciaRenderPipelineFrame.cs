@@ -4,14 +4,14 @@ namespace Acacia.Engine.Rendering;
 
 /// <summary>
 /// Narrow per-frame handle passed into <see cref="AcaciaRenderPipeline.Render"/>.
-/// Exposes camera inspection, camera rendering, and native declared pass execution.
+/// Exposes camera inspection, camera rendering, and native render graph execution.
 /// </summary>
 public sealed class AcaciaRenderPipelineFrame
 {
     private readonly IReadOnlyList<AcaciaRenderCamera> _cameras;
     private readonly Action? _renderCamerasOverride;
     private readonly Func<AcaciaRenderCamera, bool>? _renderCameraOverride;
-    private readonly Action<AcaciaRenderPasses>? _executePassesOverride;
+    private readonly Action<Action<RenderGraph, RenderGraphContext>>? _executeGraphOverride;
 
     internal AcaciaRenderPipelineFrame(IReadOnlyList<AcaciaRenderCamera> cameras)
     {
@@ -23,17 +23,17 @@ public sealed class AcaciaRenderPipelineFrame
         IReadOnlyList<AcaciaRenderCamera> cameras,
         Action renderCameras,
         Func<AcaciaRenderCamera, bool> renderCamera,
-        Action<AcaciaRenderPasses> executePasses
+        Action<Action<RenderGraph, RenderGraphContext>> executeGraph
     )
     {
         ArgumentNullException.ThrowIfNull(cameras);
         ArgumentNullException.ThrowIfNull(renderCameras);
         ArgumentNullException.ThrowIfNull(renderCamera);
-        ArgumentNullException.ThrowIfNull(executePasses);
+        ArgumentNullException.ThrowIfNull(executeGraph);
         _cameras = cameras;
         _renderCamerasOverride = renderCameras;
         _renderCameraOverride = renderCamera;
-        _executePassesOverride = executePasses;
+        _executeGraphOverride = executeGraph;
     }
 
     /// <summary>The cameras planned for this frame, in default render order.</summary>
@@ -76,37 +76,36 @@ public sealed class AcaciaRenderPipelineFrame
         throw new InvalidOperationException(NativeErrors.Describe("Failed to render frame camera", status));
     }
 
-    /// <summary>Execute declared passes natively on this frame's render graph.</summary>
-    public void ExecutePasses(AcaciaRenderPasses passes)
+    /// <summary>Build and execute passes natively on this frame's render graph.</summary>
+    public void ExecuteGraph(Action<RenderGraph, RenderGraphContext> build)
     {
-        ArgumentNullException.ThrowIfNull(passes);
-        if (_executePassesOverride is not null)
+        ArgumentNullException.ThrowIfNull(build);
+        if (_executeGraphOverride is not null)
         {
-            _executePassesOverride(passes);
+            _executeGraphOverride(build);
             return;
         }
 
-        if (passes.IsEmpty)
-        {
-            var emptyStatus = NativeMethods.acacia_render_pipeline_frame_execute_passes(IntPtr.Zero, 0);
-            if (emptyStatus != StatusCode.Ok)
-                throw new InvalidOperationException(
-                    NativeErrors.Describe("Failed to execute frame passes", emptyStatus)
-                );
-            return;
-        }
+        var beginStatus = NativeMethods.acacia_render_pipeline_frame_begin_graph();
+        if (beginStatus != StatusCode.Ok)
+            throw new InvalidOperationException(
+                NativeErrors.Describe("Failed to begin frame render graph", beginStatus)
+            );
 
-        byte[] payload = passes.ToBytes();
-        unsafe
+        bool committed = false;
+        try
         {
-            fixed (byte* ptr = payload)
-            {
-                var status = NativeMethods.acacia_render_pipeline_frame_execute_passes((IntPtr)ptr, payload.Length);
-                if (status != StatusCode.Ok)
-                    throw new InvalidOperationException(
-                        NativeErrors.Describe("Failed to execute frame passes", status)
-                    );
-            }
+            var graph = RenderGraph.NativeActive();
+            var context = RenderGraphContext.FromNative();
+            build(graph, context);
+            var execStatus = NativeMethods.acacia_render_pipeline_frame_execute_graph();
+            committed = true;
+            RenderGraph.ThrowIfFailed(execStatus, "Failed to execute frame render graph");
+        }
+        finally
+        {
+            if (!committed)
+                NativeMethods.acacia_render_pipeline_frame_abort_graph();
         }
     }
 }

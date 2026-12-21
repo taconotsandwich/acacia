@@ -2,7 +2,7 @@ use super::*;
 mod fixtures;
 use acacia_ecs::World;
 use acacia_render::camera::{CameraViewport, CameraViewportPixels};
-use acacia_render::graph::RenderGraph;
+use acacia_render::engine::RhiRenderGraph;
 use acacia_render::pipeline::AcaciaRenderer;
 use acacia_render3d::ProjectionType;
 use acacia_render3d::visibility::VisibilityBitset3D;
@@ -34,6 +34,7 @@ fn authored_draw_preparation_keeps_ordered_passes_in_each_render_phase() {
             opaque: opaque.clone(),
             transparent: transparent.clone(),
         },
+        custom_tags: Arc::from([]),
     };
     let mut draw_lists = DrawLists::new();
 
@@ -84,13 +85,13 @@ fn collect_draw_lists_clears_each_frame() {
 #[test]
 fn the_camera_3d_frame_draws_nothing_without_gpu() {
     let mut world = World::new();
-    world.insert_resource(RenderGraph::new(64, 64));
+    world.insert_resource(RhiRenderGraph::new(64, 64));
     world.insert_resource(AcaciaRenderer::new());
     register_camera_3d_frame(&mut world);
 
     acacia_render::render_pipeline_system(&mut world);
 
-    let graph = world.resource::<RenderGraph>();
+    let graph = world.resource::<RhiRenderGraph>();
     assert_eq!(graph.pass_count(), 0);
 }
 

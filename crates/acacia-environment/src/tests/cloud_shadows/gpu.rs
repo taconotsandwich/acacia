@@ -79,7 +79,7 @@ fn qualify(gpu: &GpuDevice) {
             .resource::<CloudShadows>()
             .field_dispatches
             .load(Ordering::Relaxed);
-        let mut graph = RenderGraph::frame_scoped(64, 64);
+        let mut graph = RhiRenderGraph::frame_scoped(64, 64);
         build_frame(&mut graph, &app.world);
         build_frame(&mut graph, &app.world);
         assert_eq!(graph.pass_count(), 1, "one shared producer per admitted frame");
@@ -192,7 +192,7 @@ fn qualify(gpu: &GpuDevice) {
     prepare_frame(&mut app.world).unwrap();
     assert!(app.world.resource::<CloudShadows>().fields.is_empty());
     assert!(app.world.get_resource::<CloudShadowView>().is_none());
-    let mut graph = RenderGraph::frame_scoped(64, 64);
+    let mut graph = RhiRenderGraph::frame_scoped(64, 64);
     build_frame(&mut graph, &app.world);
     assert_eq!(graph.pass_count(), 0);
 }
@@ -231,7 +231,7 @@ fn qualify_moving(gpu: &GpuDevice) {
         app.world.insert_resource(FrameRenderViews(vec![view]));
         prepare_frame(&mut app.world).unwrap();
         assert_eq!(app.world.resource::<CloudShadows>().encoded.load(Ordering::Acquire), 0);
-        let mut graph = RenderGraph::frame_scoped(64, 64);
+        let mut graph = RhiRenderGraph::frame_scoped(64, 64);
         build_frame(&mut graph, &app.world);
         crate::gpu_tests::execute(&mut app, gpu, &mut graph, &mut TexturePool::new());
         let state = app.world.resource::<CloudShadows>();
@@ -257,7 +257,7 @@ fn qualify_moving(gpu: &GpuDevice) {
     prepare_view(&mut app.world);
     assert!(app.world.get_resource::<CloudShadowView>().is_none());
     assert!(app.world.resource::<CloudShadows>().fields.is_empty());
-    let mut graph = RenderGraph::frame_scoped(64, 64);
+    let mut graph = RhiRenderGraph::frame_scoped(64, 64);
     build_frame(&mut graph, &app.world);
     assert_eq!(
         graph.pass_count(),

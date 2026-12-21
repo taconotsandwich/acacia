@@ -4,7 +4,7 @@ use std::sync::Arc;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::world::World;
 use acacia_loader::AssetServer;
-use acacia_render::graph::RenderGraph;
+use acacia_render::engine::RhiRenderGraph;
 use glam::{Quat, Vec3};
 
 use crate::buffer::TRAIL_SAMPLES;

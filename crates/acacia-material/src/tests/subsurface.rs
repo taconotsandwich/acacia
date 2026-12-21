@@ -9,14 +9,14 @@ use glam::{Mat4, Vec3};
 use crate::material::MaterialPassMask;
 use crate::{AcaciaGBufferFeature, AlphaMode, DiffusionProfile, DrawCommand, MaterialPassBindGroups};
 
-fn graph(world: &World, scatter: bool, samples: u32) -> RenderGraph {
+fn graph(world: &World, scatter: bool, samples: u32) -> RhiRenderGraph {
     let mut pipeline = AcaciaRenderer::new();
     pipeline.add_feature(Box::new(AcaciaGBufferFeature));
     pipeline.add_feature(Box::new(crate::AcaciaDeferredLightingFeature));
     if scatter {
         pipeline.add_feature(Box::new(AcaciaSubsurfaceFeature::new()));
     }
-    let mut graph = RenderGraph::new(32, 32);
+    let mut graph = RhiRenderGraph::new(32, 32);
     graph.set_sample_count(samples);
     pipeline.build_graph(&mut graph, world);
     graph

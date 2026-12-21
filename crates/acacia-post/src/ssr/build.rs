@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use acacia_ecs::World;
 use acacia_gpu::api::{BindGroupDescriptor, BindGroupEntry, BindingResource};
-use acacia_render::graph::RenderGraph;
+use acacia_render::engine::RhiRenderGraph;
 use acacia_rhi::TextureViewDescriptor;
 use glam::Mat4;
 
@@ -19,7 +19,7 @@ use super::resources::{
 use super::{AcaciaSsrFeature, store_ssr_history};
 
 impl AcaciaSsrFeature {
-    pub(super) fn build_passes(&self, graph: &mut RenderGraph, world: &World) {
+    pub(super) fn build_passes(&self, graph: &mut RhiRenderGraph, world: &World) {
         let vp_width = graph.viewport_width();
         let vp_height = graph.viewport_height();
         let max_steps = self.config.max_steps;

@@ -8,28 +8,42 @@ public sealed class CustomOutlineFeatureAsset : AcaciaRenderFeatureAsset
 {
     public Color Tint { get; set; } = Color.White;
     public int AddPassesCallCount { get; private set; }
+    public int AddFramePassesCallCount { get; private set; }
     public AcaciaRenderCamera? LastCamera { get; private set; }
 
-    protected override void AddPasses(AcaciaRenderPasses passes, AcaciaRenderCamera camera)
+    protected override void AddPasses(RenderGraph graph, RenderGraphContext context)
     {
         AddPassesCallCount++;
-        LastCamera = camera;
-        passes
-            .DrawMaterialPass(
-                new DrawMaterialPass(new MaterialPassTag("outline"), AcaciaRenderTarget.CameraColor)
-                {
-                    Name = "custom_outline",
-                    Depth = AcaciaRenderTarget.CameraDepth,
-                    CullingMask = camera.CullingMask,
-                }
-            )
-            .Blit(
-                new BlitPass(AcaciaRenderTarget.CameraColor, AcaciaRenderTarget.Named("outline_tinted"))
-                {
-                    Name = "outline_tint",
-                    Tint = Tint,
-                    PublishSceneColor = true,
-                }
+        LastCamera = context.Camera;
+
+        if (graph.CameraColor() is not { } color)
+            return;
+        RenderTextureHandle? depth = graph.CameraDepth();
+
+        graph.AddRasterPass("custom_outline", pass =>
+        {
+            pass.WriteColor(color);
+            if (depth is { } depthHandle)
+                pass.ReadDepth(depthHandle);
+            pass.DrawRendererList(
+                new RendererListDesc(new MaterialPassTag("outline")) { CullingMask = context.Camera?.CullingMask }
             );
+        });
+
+        RenderTextureHandle tinted = graph.CreateTexture(
+            new GraphTextureDesc("outline_tinted", TextureFormat.Rgba16Float)
+        );
+        graph.AddRasterPass("outline_tint", pass =>
+        {
+            pass.ReadTexture(color);
+            pass.WriteColor(tinted);
+            pass.Blit(new BlitDesc(color, tinted) { Tint = Tint });
+        });
+        graph.PublishSceneColor(tinted);
+    }
+
+    protected override void AddFramePasses(RenderGraph graph, RenderGraphContext context)
+    {
+        AddFramePassesCallCount++;
     }
 }

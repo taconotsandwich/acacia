@@ -10,7 +10,7 @@ use acacia_gpu::api::{
 use acacia_gpu::{GpuDevice, GpuTextureId, TextureStore};
 use acacia_render::RenderPassEvent;
 use acacia_render::feature::AcaciaRenderFeature;
-use acacia_render::{AcaciaRenderer as FeaturePipeline, RenderGraph};
+use acacia_render::{AcaciaRenderer as FeaturePipeline, engine::RhiRenderGraph};
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, ColorTargetState, ColorWrites, Extent3d,
     MultisampleState, PrimitiveState, ShaderStages, TextureDimension, TextureFormat, TextureSampleType, TextureUsages,
@@ -167,38 +167,42 @@ impl AcaciaRenderFeature for Diagnostic {
     fn name(&self) -> &str {
         "Untimed subsurface coverage"
     }
-    fn build(&self, graph: &mut RenderGraph, _world: &World) {
-        graph.import_texture(ID, self.0.target);
-        let coverage = Arc::clone(&self.0);
-        graph.add_pass(ID, |b| {
-            let sss_id = b.read("sss_irradiance");
-            b.write_to(ID);
-            b.set_side_effect();
-            b.set_execute_with_world(move |context, _, resources| {
-                let handle = resources.allocations.texture_handle(sss_id).unwrap();
-                let source = resources
-                    .textures
-                    .texture(handle)
-                    .unwrap()
-                    .create_view(&TextureViewDescriptor::default());
-                let group = resources
-                    .gpu
-                    .create_bind_group(&BindGroupDescriptor {
-                        label: Some(ID),
-                        layout: &coverage.layout,
-                        entries: &[BindGroupEntry {
-                            binding: 0,
-                            resource: BindingResource::TextureView(&source),
-                        }],
-                    })
-                    .unwrap();
-                let pass = context.pass();
-                pass.set_viewport(0.0, 0.0, WIDTH as f32, HEIGHT as f32, 0.0, 1.0);
-                pass.set_scissor_rect(0, 0, WIDTH, HEIGHT);
-                pass.set_pipeline(&coverage.pipeline);
-                pass.set_bind_group(0, &group, &[]);
-                pass.draw(0..3, 0..1);
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, _world| {
+            graph.import_texture(ID, self.0.target);
+            let coverage = Arc::clone(&self.0);
+            graph.add_pass(ID, |b| {
+                let sss_id = b.read("sss_irradiance");
+                b.write_to(ID);
+                b.set_side_effect();
+                b.set_execute_with_world(move |context, _, resources| {
+                    let handle = resources.allocations.texture_handle(sss_id).unwrap();
+                    let source = resources
+                        .textures
+                        .texture(handle)
+                        .unwrap()
+                        .create_view(&TextureViewDescriptor::default());
+                    let group = resources
+                        .gpu
+                        .create_bind_group(&BindGroupDescriptor {
+                            label: Some(ID),
+                            layout: &coverage.layout,
+                            entries: &[BindGroupEntry {
+                                binding: 0,
+                                resource: BindingResource::TextureView(&source),
+                            }],
+                        })
+                        .unwrap();
+                    let pass = context.pass();
+                    pass.set_viewport(0.0, 0.0, WIDTH as f32, HEIGHT as f32, 0.0, 1.0);
+                    pass.set_scissor_rect(0, 0, WIDTH, HEIGHT);
+                    pass.set_pipeline(&coverage.pipeline);
+                    pass.set_bind_group(0, &group, &[]);
+                    pass.draw(0..3, 0..1);
+                });
             });
         });
     }
 }
+
+impl acacia_render::engine::NativeRenderFeature for Diagnostic {}

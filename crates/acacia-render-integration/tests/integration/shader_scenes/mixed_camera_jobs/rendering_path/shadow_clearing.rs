@@ -16,7 +16,7 @@ use acacia_light3d::shadow::ShadowUniformBuffer;
 use acacia_light3d::{ShadowConfig, ShadowState};
 use acacia_material::shadow_feature::{AcaciaShadowFeature, ShadowCasters, ShadowDepthPipelineRes};
 use acacia_render::RenderPassEvent;
-use acacia_render::{AcaciaRenderFeature, CameraClearMode, MultiviewSupport, RenderGraph};
+use acacia_render::{AcaciaRenderFeature, CameraClearMode, MultiviewSupport, engine::RhiRenderGraph};
 use acacia_render3d::Camera3D;
 use acacia_rhi::{AttachmentOps, BufferDescriptor, LoadOp, StoreOp, TextureViewDescriptor, TextureViewDimension};
 use acacia_rhi::{
@@ -181,10 +181,10 @@ fn shadow_output(gpu: &GpuDevice, array: bool, casters: bool, contribute: bool) 
             .iter()
             .all(|v| *v == seed)
     );
-    let mut graph = RenderGraph::new(size, size);
+    let mut graph = RhiRenderGraph::new(size, size);
     graph.import_texture(name, handle);
     graph.set_depth_clear(false);
-    AcaciaShadowFeature.build(&mut graph, &app.world);
+    acacia_render::engine::run_feature_passes(&AcaciaShadowFeature, &mut graph, &app.world);
     if contribute {
         assert!(array);
         graph.add_pass("terrain_layer_contribution", |builder| {
@@ -280,17 +280,21 @@ impl AcaciaRenderFeature for ReceiverDepthClear {
         "Receiver depth clear"
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
-        let format = world
-            .resource::<acacia_render::target_settings::RenderTargetSettings>()
-            .depth_format;
-        graph.add_pass("receiver_scene_depth_clear", |builder| {
-            builder.write_depth("depth", format);
-            builder.clear_depth_attachment();
-            builder.set_execute(|_, _| {});
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            let format = world
+                .resource::<acacia_render::target_settings::RenderTargetSettings>()
+                .depth_format;
+            graph.add_pass("receiver_scene_depth_clear", |builder| {
+                builder.write_depth("depth", format);
+                builder.clear_depth_attachment();
+                builder.set_execute(|_, _| {});
+            });
         });
     }
 }
+
+impl acacia_render::engine::NativeRenderFeature for ReceiverDepthClear {}
 
 struct ReceiverObserver(Arc<Mutex<Vec<ReceiverFrame>>>);
 
@@ -303,40 +307,44 @@ impl AcaciaRenderFeature for ReceiverObserver {
         "Receiver observer"
     }
 
-    fn build(&self, graph: &mut RenderGraph, _world: &World) {
-        if !graph.has_resource("depth") || !graph.has_resource("albedo") {
-            return;
-        }
-        let frames = self.0.clone();
-        graph.add_compute_pass("observe_receiver", |builder| {
-            let depth_id = builder.read("depth");
-            let albedo_id = builder.read("albedo");
-            builder.set_side_effect();
-            builder.set_compute_execute_with_world(move |_, world, resources| {
-                let handle = |id| {
-                    resources
-                        .allocations
-                        .texture_handle(id)
-                        .expect("the real scene attachment")
-                };
-                let submitted_entities = world
-                    .resource::<acacia_material::DrawLists>()
-                    .gbuffer
-                    .iter()
-                    .map(|command| command.entity_index)
-                    .collect();
-                frames.lock().unwrap().push(ReceiverFrame {
-                    depth: handle(depth_id),
-                    albedo: handle(albedo_id),
-                    submitted_entities,
-                    clears_depth: world
-                        .resource::<acacia_render::camera::CurrentRenderCameraOutput>()
-                        .clears_depth,
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, _world| {
+            if !graph.has_resource("depth") || !graph.has_resource("albedo") {
+                return;
+            }
+            let frames = self.0.clone();
+            graph.add_compute_pass("observe_receiver", |builder| {
+                let depth_id = builder.read("depth");
+                let albedo_id = builder.read("albedo");
+                builder.set_side_effect();
+                builder.set_compute_execute_with_world(move |_, world, resources| {
+                    let handle = |id| {
+                        resources
+                            .allocations
+                            .texture_handle(id)
+                            .expect("the real scene attachment")
+                    };
+                    let submitted_entities = world
+                        .resource::<acacia_material::DrawLists>()
+                        .gbuffer
+                        .iter()
+                        .map(|command| command.entity_index)
+                        .collect();
+                    frames.lock().unwrap().push(ReceiverFrame {
+                        depth: handle(depth_id),
+                        albedo: handle(albedo_id),
+                        submitted_entities,
+                        clears_depth: world
+                            .resource::<acacia_render::camera::CurrentRenderCameraOutput>()
+                            .clears_depth,
+                    });
                 });
             });
         });
     }
 }
+
+impl acacia_render::engine::NativeRenderFeature for ReceiverObserver {}
 
 fn packed_albedo_pixel(gpu: &GpuDevice, texture: &Texture, x: u32, y: u32) -> [u8; 4] {
     let staging = gpu

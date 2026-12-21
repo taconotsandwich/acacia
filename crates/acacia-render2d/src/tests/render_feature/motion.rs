@@ -1,6 +1,6 @@
 use acacia_render::camera::{CurrentRenderCameraOutput, EnvironmentEffects};
 use acacia_render::motion::{MOTION, MOTION_FORMAT};
-use acacia_render::{CameraClearMode, RenderGraph};
+use acacia_render::{CameraClearMode, engine::RhiRenderGraph};
 use acacia_rhi::TextureFormat;
 use glam::Vec2;
 
@@ -36,7 +36,7 @@ fn motion_pass_requires_requested_motion_depth_and_a_motion_target() {
         });
         for has_target in [false, true] {
             for depth in [None, Some(TextureFormat::Depth32Float)] {
-                let mut graph = RenderGraph::new(64, 64);
+                let mut graph = RhiRenderGraph::new(64, 64);
                 graph.add_pass("opaque", |builder| {
                     builder.write_depth("depth", TextureFormat::Depth32Float);
                     if has_target {

@@ -58,14 +58,14 @@ fn motion_blur_reads_depth_motion_and_reactive_except_in_neighbour_pass() {
     assert!(history.is_valid());
     world.insert_resource(history);
 
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     graph.add_pass("scene", |b| {
         b.write_color("hdr", TextureFormat::Rgba16Float);
         b.write_depth(DEPTH, TextureFormat::Depth32Float);
         b.write_color(MOTION, MOTION_FORMAT);
         b.write_color(REACTIVE, REACTIVE_FORMAT);
     });
-    AcaciaMotionBlurFeature::new().build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaMotionBlurFeature::new(), &mut graph, &world);
 
     assert_eq!(pass_names(&graph), ["scene", TILES, NEIGHBOURS, COLOR]);
     assert_eq!(graph.scene_color(), COLOR);

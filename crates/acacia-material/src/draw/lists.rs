@@ -24,6 +24,7 @@ pub struct DrawLists {
     pub transmissive: Vec<DrawCommand>,
     pub authored_opaque: Vec<AuthoredDrawCommand>,
     pub authored_transparent: Vec<AuthoredDrawCommand>,
+    pub authored_custom: Vec<AuthoredDrawCommand>,
 }
 
 impl Resource for DrawLists {}
@@ -40,6 +41,7 @@ impl DrawLists {
             transmissive: Vec::new(),
             authored_opaque: Vec::new(),
             authored_transparent: Vec::new(),
+            authored_custom: Vec::new(),
         }
     }
 
@@ -53,6 +55,7 @@ impl DrawLists {
         self.transmissive.clear();
         self.authored_opaque.clear();
         self.authored_transparent.clear();
+        self.authored_custom.clear();
     }
 
     /// Give the slot of each entity drawn with lightmap UVs its published
@@ -81,7 +84,12 @@ impl DrawLists {
         for command in entity_draws().filter(|command| row(command).is_none()) {
             table.set_gi(command.slot, 0);
         }
-        for command in self.authored_opaque.iter().chain(self.authored_transparent.iter()) {
+        for command in self
+            .authored_opaque
+            .iter()
+            .chain(self.authored_transparent.iter())
+            .chain(self.authored_custom.iter())
+        {
             table.set_gi(command.slot, 0);
         }
         for command in entity_draws() {
@@ -91,13 +99,16 @@ impl DrawLists {
         }
     }
 
-    /// Route an authored draw to the list of its tag. The 3D renderer draws
-    /// opaque and transparent passes and skips every other tag.
+    /// Route an authored draw to the list of its tag. Built-in 3D passes read
+    /// `authored_opaque` and `authored_transparent`; custom [`MaterialPassTag`]
+    /// draws live in `authored_custom` for [`acacia_render::RendererListDesc`].
     pub fn push_authored(&mut self, command: AuthoredDrawCommand) {
         if command.tag == MaterialPassTag::OPAQUE {
             self.authored_opaque.push(command);
         } else if command.tag == MaterialPassTag::TRANSPARENT {
             self.authored_transparent.push(command);
+        } else {
+            self.authored_custom.push(command);
         }
     }
 }

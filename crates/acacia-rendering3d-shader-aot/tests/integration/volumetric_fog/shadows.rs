@@ -16,7 +16,7 @@ struct ShadowMaps {
 }
 impl Resource for ShadowMaps {}
 
-pub(super) fn build(graph: &mut RenderGraph, world: &World) {
+pub(super) fn build(graph: &mut RhiRenderGraph, world: &World) {
     let Some(maps) = world.get_resource::<ShadowMaps>() else {
         return;
     };

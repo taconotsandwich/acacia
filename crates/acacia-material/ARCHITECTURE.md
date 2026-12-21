@@ -27,7 +27,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 | `project_material` | Authored materials over `MaterialShader` and `MaterialInstance`: stores, runtime overrides, `AuthoredMaterialError`, GPU bind groups and pipelines |
 | `draw`, `sort_key` | `DrawCommand`, `DrawLists`, `MaterialBindGroupStore`; the 64-bit `SortKey` |
 | `systems` | PreRender systems (material sync, camera uniforms, draw collection, static instance draws); the `Camera3D` kind cameras and their frame steps (`src/systems/frame_plan.rs`), and probe-face capture |
-| `features`, `pbr_features` | `AcaciaOpaqueFeature` (unlit, lit, stylized, authored opaque), `AcaciaTransparentFeature` (GPU cull, `KeyedSort` back-to-front sort, compaction); `AcaciaGBufferFeature`, phase-1 depth copy, phase-2 G-buffer, `AcaciaDeferredLightingFeature`, depth-normal, forward opaque, forward HiZ, transmissive PBR |
+| `features`, `pbr_features`, `render_graph_executor` | `AcaciaOpaqueFeature` (authored on public `RenderGraph` verbs via `draw_renderer_list`), `AcaciaTransparentFeature` (GPU cull, `KeyedSort` sort, compaction); `MaterialRenderGraphExecutor` (`RenderGraphMaterialExecutor` backend for renderer lists, `draw_mesh`, and material blits); `AcaciaGBufferFeature`, phase-1/2, `AcaciaDeferredLightingFeature`, depth-normal, forward opaque/HiZ/transmissive PBR |
 | `opaque_batches`, `bindless` | `OpaqueBatches`, `AcaciaOpaqueCompactionFeature`, transparent cull/sort planning, per-view HiZ history and two-phase HiZ culling, indirect multi-draw helpers, and the bindless texture array |
 | `light_buffer`, `light_clusters`, `lighting_group`, `shadow_feature` | `LightBuffer3D` and `GpuLight3D`, clustered light lists, bind group 1 of every lit pass, shadow maps and casters; the shadow settings schema and the Camera3D settings hook that makes an enabled shadow entry's configuration the world's and builds the material pipelines again, and removes the world's `ShadowConfig` once the Camera3D pipeline draws no shadow pass, so no light takes a shadow slot (`src/shadow_feature/settings.rs`) |
 | `sky_feature`, `skybox_load`, `reflections`, `baked_indirect` | Sky pass, cubemap sky, baked and realtime reflection probes, lightmaps and probe volumes |
@@ -44,8 +44,8 @@ Package: `acacia-rendering3d`. Zone: runtime.
 - `OpaqueBatches`, `AcaciaOpaqueCompactionFeature`: per-view opaque, shadow and
   transparent batch plans over `MeshPool`, compacted on the GPU.
 - `AuthoredMaterialStore`, `AuthoredMaterialGpuStore`: authored assets and
-  prepared GPU state. The 3D renderer draws the passes tagged
-  `MaterialPassTag::OPAQUE` and `TRANSPARENT` and skips every other tag.
+  prepared GPU state. Built-in 3D passes draw `OPAQUE`/`TRANSPARENT`; custom
+  `MaterialPassTag` draws route to `DrawLists::authored_custom` for `RenderGraph`.
 
 ## Flow
 

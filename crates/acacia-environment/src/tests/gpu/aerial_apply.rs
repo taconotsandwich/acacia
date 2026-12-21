@@ -9,7 +9,7 @@ use acacia_gpu::api::{
 };
 use acacia_gpu::{GpuDevice, TexturePool, TextureStore};
 use acacia_material::{CameraUniformBuffer, CameraUniforms, PipelineTarget};
-use acacia_render::RenderGraph;
+use acacia_render::engine::RhiRenderGraph;
 use acacia_rhi::{
     BufferDataLayout, ColorTargetState, ColorWrites, DepthStencilState, Extent3d, MultisampleState, Origin3d,
     PrimitiveState, TextureAspect, TextureDimension, TextureFormat, TextureUsages,
@@ -156,7 +156,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
                         cache: None,
                     })
                     .unwrap();
-                let mut graph = RenderGraph::frame_scoped(3, 1);
+                let mut graph = RhiRenderGraph::frame_scoped(3, 1);
                 graph.set_sample_count(samples);
                 graph.set_color_load();
                 graph.set_depth_clear(true);

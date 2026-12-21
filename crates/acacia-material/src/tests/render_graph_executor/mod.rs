@@ -1,0 +1,237 @@
+use std::sync::Arc;
+
+use acacia_core::{AssetId, Color, MaterialPipelineKind};
+use acacia_ecs::World;
+use acacia_gpu::{GpuBindGroupId, GpuBufferId};
+use acacia_mesh::MeshVertexAttributes;
+use acacia_render::engine::{
+    PassGlobals, RenderGraphMaterialExecutor, RhiRenderGraph, render_graph_context_for_output, unwrap_rhi_graph,
+    wrap_rhi_graph,
+};
+use acacia_render::material::{MaterialPassTag, MaterialProperty, MaterialPropertyKind};
+use acacia_render::{AcaciaRenderFeature, RenderSortCriteria, RenderStateBlock, RendererListDesc};
+use acacia_render3d::{GpuMesh, InstanceTable, MaterialId};
+use acacia_value::Value;
+use glam::{Mat4, Vec3, Vec4};
+
+use super::{
+    GeometryCandidate, MaterialRenderGraphExecutor, collect_override_candidates, is_default_opaque_list,
+    matches_culling_mask, patch_authored_uniforms, sort_geometry_candidates,
+};
+use crate::draw::{AuthoredDrawCommand, DrawCommand, DrawLists, MaterialPassBindGroups};
+use crate::features::AcaciaOpaqueFeature;
+use crate::material::{AlphaMode, MaterialPassMask};
+use crate::sort_key::SortKey;
+
+#[test]
+fn opaque_feature_adds_unlit_forward_via_public_render_graph_verbs() {
+    let mut world = World::new();
+    world.insert_resource(RenderGraphMaterialExecutor::new(Arc::new(
+        MaterialRenderGraphExecutor::new(),
+    )));
+
+    let rhi = RhiRenderGraph::new(128, 128);
+    let ctx = render_graph_context_for_output(&rhi, &world);
+    let mut graph = wrap_rhi_graph(rhi, Some(&world));
+    AcaciaOpaqueFeature.add_passes(&mut graph, &ctx);
+    let mut rhi = unwrap_rhi_graph(graph);
+
+    assert_eq!(acacia_render::debug::pass_names(&rhi), ["unlit_forward"]);
+    assert!(rhi.has_resource("hdr"));
+    assert!(rhi.has_resource("depth"));
+    rhi.set_output("hdr");
+    let compiled = rhi.compile().expect("opaque graph compiles cleanly");
+    assert_eq!(
+        acacia_render::debug::compiled_pass_names(&rhi, &compiled),
+        ["unlit_forward"]
+    );
+}
+
+#[test]
+fn opaque_feature_reads_existing_depth_when_gbuffer_already_wrote_it() {
+    let mut world = World::new();
+    world.insert_resource(RenderGraphMaterialExecutor::new(Arc::new(
+        MaterialRenderGraphExecutor::new(),
+    )));
+
+    let mut rhi = RhiRenderGraph::new(64, 64);
+    rhi.add_pass("pre_gbuffer", |b| {
+        b.write_color("hdr", acacia_rhi::TextureFormat::Rgba16Float);
+        b.write_depth("depth", acacia_rhi::TextureFormat::Depth32Float);
+    });
+    let ctx = render_graph_context_for_output(&rhi, &world);
+    let mut graph = wrap_rhi_graph(rhi, Some(&world));
+    AcaciaOpaqueFeature.add_passes(&mut graph, &ctx);
+    let mut rhi = unwrap_rhi_graph(graph);
+
+    assert_eq!(acacia_render::debug::pass_names(&rhi), ["pre_gbuffer", "unlit_forward"]);
+    rhi.set_output("hdr");
+    let compiled = rhi
+        .compile()
+        .expect("deferred + opaque graph compiles without depth cycle");
+    assert_eq!(
+        acacia_render::debug::compiled_pass_names(&rhi, &compiled),
+        ["pre_gbuffer", "unlit_forward"]
+    );
+}
+
+#[test]
+fn default_opaque_predicate_distinguishes_fast_and_custom_renderer_lists() {
+    assert!(is_default_opaque_list(&RendererListDesc::new(MaterialPassTag::OPAQUE)));
+    assert!(!is_default_opaque_list(&RendererListDesc::new(
+        MaterialPassTag::TRANSPARENT
+    )));
+    assert!(!is_default_opaque_list(&RendererListDesc::new(MaterialPassTag::new(
+        "outline"
+    ))));
+    assert!(!is_default_opaque_list(
+        &RendererListDesc::new(MaterialPassTag::OPAQUE).with_sort_criteria(RenderSortCriteria::BackToFront)
+    ));
+    assert!(!is_default_opaque_list(
+        &RendererListDesc::new(MaterialPassTag::OPAQUE).with_culling_mask(0b11)
+    ));
+    assert!(!is_default_opaque_list(
+        &RendererListDesc::new(MaterialPassTag::OPAQUE).with_override_material(AssetId::new())
+    ));
+    assert!(!is_default_opaque_list(
+        &RendererListDesc::new(MaterialPassTag::OPAQUE)
+            .with_override_state(RenderStateBlock::new().with_depth_write(false))
+    ));
+    assert!(!is_default_opaque_list(
+        &RendererListDesc::new(MaterialPassTag::OPAQUE).with_view_matrix(Mat4::IDENTITY)
+    ));
+}
+
+#[test]
+fn patch_authored_uniforms_applies_pass_globals_and_blit_tint() {
+    let properties = vec![
+        MaterialProperty::uniform("strength", MaterialPropertyKind::Float, 0, Value::from_f32(1.0)),
+        MaterialProperty::uniform("offset", MaterialPropertyKind::Vec2, 4, Value::from_f32(0.0)),
+        MaterialProperty::uniform("tint", MaterialPropertyKind::Color, 16, Value::from_f32(1.0)),
+    ];
+    let mut words = vec![0u32; 8];
+    let mut globals = PassGlobals::default();
+    globals.set_float("strength", 2.5);
+    globals.set_vector("offset", Vec4::new(0.25, 0.75, 0.0, 0.0));
+
+    patch_authored_uniforms(
+        &properties,
+        &mut words,
+        &globals,
+        Some(Color::new(0.5, 0.25, 0.125, 1.0)),
+    );
+
+    assert_eq!(f32::from_bits(words[0]), 2.5);
+    assert_eq!(f32::from_bits(words[1]), 0.25);
+    assert_eq!(f32::from_bits(words[2]), 0.75);
+    assert_eq!(f32::from_bits(words[4]), 0.5);
+    assert_eq!(f32::from_bits(words[5]), 0.25);
+    assert_eq!(f32::from_bits(words[6]), 0.125);
+    assert_eq!(f32::from_bits(words[7]), 1.0);
+}
+
+#[test]
+fn custom_pass_tag_draws_route_to_authored_custom_and_respect_culling_and_sorting() {
+    let mut table = InstanceTable::new();
+    let range = table.allocate_range(2);
+    table.set_layer_mask(
+        acacia_render3d::InstanceRange {
+            first: range.first,
+            count: 1,
+        },
+        0b01,
+    );
+    table.set_layer_mask(
+        acacia_render3d::InstanceRange {
+            first: range.first + 1,
+            count: 1,
+        },
+        0b10,
+    );
+    assert!(matches_culling_mask(Some(&table), range.first, Some(0b01)));
+    assert!(!matches_culling_mask(Some(&table), range.first, Some(0b10)));
+    assert!(matches_culling_mask(Some(&table), range.first + 1, Some(0b10)));
+
+    let outline = MaterialPassTag::new("outline");
+    let mesh = GpuMesh {
+        vertex_buffer: GpuBufferId::PLACEHOLDER,
+        index_buffer: GpuBufferId::PLACEHOLDER,
+        vertex_count: 3,
+        index_count: 3,
+        vertex_format: MeshVertexAttributes::Position,
+        has_lightmap_uvs: false,
+    };
+    let mut lists = DrawLists::new();
+    lists.push_authored(AuthoredDrawCommand {
+        entity_index: 1,
+        material_id: MaterialId(AssetId::NIL),
+        gpu_mesh: mesh.clone(),
+        vertex_buffer_override: None,
+        model_matrix: Mat4::IDENTITY,
+        bounds_center: Vec3::new(0.0, 0.0, -10.0),
+        bounds_radius: 1.0,
+        material_bind_group: GpuBindGroupId::PLACEHOLDER,
+        slot: range.first,
+        pipelines: Arc::from([]),
+        tag: outline.clone(),
+        sort_key: SortKey::encode(0, 1, 0, 1),
+        crossfade: false,
+    });
+    lists.unlit.push(DrawCommand {
+        entity_index: 2,
+        material_id: MaterialId(AssetId::NIL),
+        gpu_mesh: mesh,
+        vertex_buffer_override: None,
+        model_matrix: Mat4::IDENTITY,
+        bounds_center: Vec3::new(0.0, 0.0, -2.0),
+        bounds_radius: 1.0,
+        material_bind_groups: MaterialPassBindGroups::for_passes(
+            MaterialPassMask::FORWARD,
+            GpuBindGroupId::PLACEHOLDER,
+        ),
+        slot: range.first + 1,
+        previous_vertex_buffer: None,
+        moving: false,
+        alpha_mode: AlphaMode::Opaque,
+        pipeline_kind: MaterialPipelineKind::Unlit,
+        material_passes: MaterialPassMask::FORWARD,
+        casts_shadows: true,
+        sort_key: SortKey::encode(0, 2, 0, 2),
+        crossfade: false,
+        double_sided: false,
+        instances: None,
+        lod_fade: 0.0,
+    });
+
+    assert_eq!(lists.authored_custom.len(), 1);
+    let mut custom_out: Vec<GeometryCandidate> = Vec::new();
+    collect_override_candidates(&lists, &outline, Some(&table), Some(0b01), &mut custom_out);
+    assert_eq!(custom_out.len(), 1);
+
+    let mut filtered_out: Vec<GeometryCandidate> = Vec::new();
+    collect_override_candidates(&lists, &outline, Some(&table), Some(0b10), &mut filtered_out);
+    assert!(filtered_out.is_empty());
+
+    let mut sorted = vec![
+        GeometryCandidate {
+            vertex_buffer: GpuBufferId::PLACEHOLDER,
+            index_buffer: GpuBufferId::PLACEHOLDER,
+            index_count: 3,
+            instance_range: 0..1,
+            sort_key: 2,
+            bounds_center: Vec3::new(0.0, 0.0, -10.0),
+        },
+        GeometryCandidate {
+            vertex_buffer: GpuBufferId::PLACEHOLDER,
+            index_buffer: GpuBufferId::PLACEHOLDER,
+            index_count: 3,
+            instance_range: 1..2,
+            sort_key: 1,
+            bounds_center: Vec3::new(0.0, 0.0, -2.0),
+        },
+    ];
+    sort_geometry_candidates(&mut sorted, RenderSortCriteria::FrontToBack, Vec3::ZERO);
+    assert_eq!(sorted[0].instance_range, 1..2);
+    sort_geometry_candidates(&mut sorted, RenderSortCriteria::BackToFront, Vec3::ZERO);
+    assert_eq!(sorted[0].instance_range, 0..1);
+}

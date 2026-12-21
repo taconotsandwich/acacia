@@ -24,10 +24,9 @@ use acacia_shader::{ShaderVariantCache, VariantKey};
 
 use crate::camera::{CurrentRenderView, RenderViewSpace};
 use crate::context::RenderResources;
-use crate::feature::RenderPassEvent;
-use crate::feature::{AcaciaRenderFeature, PipelineSlot};
+use crate::feature::{AcaciaRenderFeature, NativeRenderFeature, PipelineSlot, RenderPassEvent};
 use crate::frame_target::FRAME_TARGET_GRAPH_OUTPUT;
-use crate::graph::RenderGraph;
+use crate::render_graph::{RenderGraph, RenderGraphContext};
 use crate::resource::VirtualResourceId;
 use crate::target_settings::RenderTargetSettings;
 
@@ -466,81 +465,85 @@ impl AcaciaRenderFeature for AcaciaSelectionOutlineFeature {
         "The editor's ring around the selected and hovered shapes"
     }
 
+    fn add_passes(&self, graph: &mut RenderGraph, ctx: &RenderGraphContext<'_>) {
+        crate::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            let Some(outline) = world.get_resource::<SelectionOutline>() else {
+                return;
+            };
+            let vertices = outline.mask_vertices();
+            if vertices.is_empty() || !graph.has_resource(FRAME_TARGET_GRAPH_OUTPUT) {
+                return;
+            }
+            let Some(view) = world.get_resource::<CurrentRenderView>() else {
+                return;
+            };
+            let view_projection = view.unjittered_view_projection.to_cols_array_2d();
+            let depth_format = (view.space == RenderViewSpace::World3D && graph.has_resource(DEPTH)).then(|| {
+                world
+                    .get_resource::<RenderTargetSettings>()
+                    .map(|settings| *settings)
+                    .unwrap_or_default()
+                    .depth_format
+            });
+            let sample_count = if depth_format.is_some() {
+                graph.sample_count()
+            } else {
+                1
+            };
+            let rect = graph.native_output_rect();
+            let style = outline.style;
+
+            graph.add_pass("selection_outline_mask", |builder| {
+                builder.write_color_with_clear(SELECTION_OUTLINE_MASK, MASK_FORMAT, Color::TRANSPARENT);
+                if depth_format.is_some() {
+                    builder.read_depth(DEPTH);
+                }
+                builder.set_execute_with_world(move |context, world, resources| {
+                    let Some(gpu_outline) = world.get_resource::<SelectionOutlineGpu>() else {
+                        return;
+                    };
+                    gpu_outline.draw_mask(
+                        context.pass(),
+                        resources.gpu,
+                        view_projection,
+                        &vertices,
+                        sample_count,
+                        depth_format,
+                    );
+                });
+            });
+
+            graph.add_pass("selection_outline", |builder| {
+                let mask_id = builder.read(SELECTION_OUTLINE_MASK);
+                let target_id = builder.write_to(FRAME_TARGET_GRAPH_OUTPUT);
+                builder.set_execute_with_world(move |context, world, resources| {
+                    let Some(gpu_outline) = world.get_resource::<SelectionOutlineGpu>() else {
+                        return;
+                    };
+                    let Some(mask) = texture_view(resources, mask_id) else {
+                        return;
+                    };
+                    let Some(format) = texture_format(resources, target_id) else {
+                        return;
+                    };
+                    let uniform = outline_uniform(style, rect, format);
+                    let pass = context.pass();
+                    pass.set_viewport(rect.0 as f32, rect.1 as f32, rect.2 as f32, rect.3 as f32, 0.0, 1.0);
+                    pass.set_scissor_rect(rect.0, rect.1, rect.2, rect.3);
+                    gpu_outline.draw_outline(pass, resources.gpu, format, &uniform, mask);
+                });
+            });
+        });
+    }
+}
+
+impl NativeRenderFeature for AcaciaSelectionOutlineFeature {
     fn requires(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color(FRAME_TARGET_GRAPH_OUTPUT.into())]
     }
 
     fn produces(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color(FRAME_TARGET_GRAPH_OUTPUT.into())]
-    }
-
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
-        let Some(outline) = world.get_resource::<SelectionOutline>() else {
-            return;
-        };
-        let vertices = outline.mask_vertices();
-        if vertices.is_empty() || !graph.has_resource(FRAME_TARGET_GRAPH_OUTPUT) {
-            return;
-        }
-        let Some(view) = world.get_resource::<CurrentRenderView>() else {
-            return;
-        };
-        let view_projection = view.unjittered_view_projection.to_cols_array_2d();
-        let depth_format = (view.space == RenderViewSpace::World3D && graph.has_resource(DEPTH)).then(|| {
-            world
-                .get_resource::<RenderTargetSettings>()
-                .map(|settings| *settings)
-                .unwrap_or_default()
-                .depth_format
-        });
-        let sample_count = if depth_format.is_some() {
-            graph.sample_count()
-        } else {
-            1
-        };
-        let rect = graph.native_output_rect();
-        let style = outline.style;
-
-        graph.add_pass("selection_outline_mask", |builder| {
-            builder.write_color_with_clear(SELECTION_OUTLINE_MASK, MASK_FORMAT, Color::TRANSPARENT);
-            if depth_format.is_some() {
-                builder.read_depth(DEPTH);
-            }
-            builder.set_execute_with_world(move |context, world, resources| {
-                let Some(gpu_outline) = world.get_resource::<SelectionOutlineGpu>() else {
-                    return;
-                };
-                gpu_outline.draw_mask(
-                    context.pass(),
-                    resources.gpu,
-                    view_projection,
-                    &vertices,
-                    sample_count,
-                    depth_format,
-                );
-            });
-        });
-
-        graph.add_pass("selection_outline", |builder| {
-            let mask_id = builder.read(SELECTION_OUTLINE_MASK);
-            let target_id = builder.write_to(FRAME_TARGET_GRAPH_OUTPUT);
-            builder.set_execute_with_world(move |context, world, resources| {
-                let Some(gpu_outline) = world.get_resource::<SelectionOutlineGpu>() else {
-                    return;
-                };
-                let Some(mask) = texture_view(resources, mask_id) else {
-                    return;
-                };
-                let Some(format) = texture_format(resources, target_id) else {
-                    return;
-                };
-                let uniform = outline_uniform(style, rect, format);
-                let pass = context.pass();
-                pass.set_viewport(rect.0 as f32, rect.1 as f32, rect.2 as f32, rect.3 as f32, 0.0, 1.0);
-                pass.set_scissor_rect(rect.0, rect.1, rect.2, rect.3);
-                gpu_outline.draw_outline(pass, resources.gpu, format, &uniform, mask);
-            });
-        });
     }
 }
 

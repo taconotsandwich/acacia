@@ -36372,26 +36372,26 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Validate and submit a versioned per-camera declared pass buffer for a script render feature on the addressed renderer.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_pipeline_submit_script_feature_passes")]
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Register a host-driven script render feature with its full AcaciaRenderFeature metadata on the addressed renderer.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_feature_register")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_render_pipeline_submit_script_feature_passes_native(uint kind, IntPtr renderer_id_ptr, IntPtr feature_id_ptr, int feature_id_len, IntPtr event_ptr, int event_len, int order, ulong camera_entity, IntPtr passes_ptr, int passes_len);
+    private static partial StatusCode acacia_render_feature_register_native(uint kind, IntPtr renderer_id_ptr, IntPtr feature_id_ptr, int feature_id_len, IntPtr name_ptr, int name_len, IntPtr description_ptr, int description_len, IntPtr event_ptr, int event_len, int order, uint flags, byte rendering_paths_bits);
 
-    internal static StatusCode acacia_render_pipeline_submit_script_feature_passes(uint kind, IntPtr renderer_id_ptr, IntPtr feature_id_ptr, int feature_id_len, IntPtr event_ptr, int event_len, int order, ulong camera_entity, IntPtr passes_ptr, int passes_len)
+    internal static StatusCode acacia_render_feature_register(uint kind, IntPtr renderer_id_ptr, IntPtr feature_id_ptr, int feature_id_len, IntPtr name_ptr, int name_len, IntPtr description_ptr, int description_len, IntPtr event_ptr, int event_len, int order, uint flags, byte rendering_paths_bits)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_render_pipeline_submit_script_feature_passes_native(kind, renderer_id_ptr, feature_id_ptr, feature_id_len, event_ptr, event_len, order, camera_entity, passes_ptr, passes_len);
+            return acacia_render_feature_register_native(kind, renderer_id_ptr, feature_id_ptr, feature_id_len, name_ptr, name_len, description_ptr, description_len, event_ptr, event_len, order, flags, rendering_paths_bits);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_render_pipeline_submit_script_feature_passes_native(kind, renderer_id_ptr, feature_id_ptr, feature_id_len, event_ptr, event_len, order, camera_entity, passes_ptr, passes_len);
+            return acacia_render_feature_register_native(kind, renderer_id_ptr, feature_id_ptr, feature_id_len, name_ptr, name_len, description_ptr, description_len, event_ptr, event_len, order, flags, rendering_paths_bits);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_render_pipeline_submit_script_feature_passes", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_render_feature_register", __ffiStart);
         }
     }
 
@@ -36445,25 +36445,1324 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Validate and execute a versioned ARPB declared pass buffer natively on the active AcaciaRenderPipelineFrame.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_pipeline_frame_execute_passes")]
+    /// <summary>Begin a scoped frame-level RenderGraph on the active AcaciaRenderPipelineFrame.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_pipeline_frame_begin_graph")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_render_pipeline_frame_execute_passes_native(IntPtr passes_ptr, int passes_len);
+    private static partial StatusCode acacia_render_pipeline_frame_begin_graph_native();
 
-    internal static StatusCode acacia_render_pipeline_frame_execute_passes(IntPtr passes_ptr, int passes_len)
+    internal static StatusCode acacia_render_pipeline_frame_begin_graph()
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_render_pipeline_frame_execute_passes_native(passes_ptr, passes_len);
+            return acacia_render_pipeline_frame_begin_graph_native();
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_render_pipeline_frame_execute_passes_native(passes_ptr, passes_len);
+            return acacia_render_pipeline_frame_begin_graph_native();
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_render_pipeline_frame_execute_passes", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_render_pipeline_frame_begin_graph", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Execute the scoped frame-level RenderGraph natively on the active AcaciaRenderPipelineFrame.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_pipeline_frame_execute_graph")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_render_pipeline_frame_execute_graph_native();
+
+    internal static StatusCode acacia_render_pipeline_frame_execute_graph()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_render_pipeline_frame_execute_graph_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_render_pipeline_frame_execute_graph_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_render_pipeline_frame_execute_graph", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Abort and discard an uncommitted frame-level RenderGraph on the current thread.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_pipeline_frame_abort_graph")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial void acacia_render_pipeline_frame_abort_graph_native();
+
+    internal static void acacia_render_pipeline_frame_abort_graph()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            acacia_render_pipeline_frame_abort_graph_native();
+            return;
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            acacia_render_pipeline_frame_abort_graph_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_render_pipeline_frame_abort_graph", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Return the RenderGraphError code from the most recent failed render graph FFI call on this thread, or -1 if none.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_graph_last_error_code")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_render_graph_last_error_code_native();
+
+    internal static int acacia_render_graph_last_error_code()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_render_graph_last_error_code_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_render_graph_last_error_code_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_render_graph_last_error_code", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Get the active scene color RenderTextureHandle on the scoped RenderGraph (writes 0 when absent).</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_graph_camera_color")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_render_graph_camera_color_native(IntPtr out_handle);
+
+    internal static StatusCode acacia_render_graph_camera_color(IntPtr out_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_render_graph_camera_color_native(out_handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_render_graph_camera_color_native(out_handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_render_graph_camera_color", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Get the active camera depth RenderTextureHandle on the scoped RenderGraph (writes 0 when absent).</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_graph_camera_depth")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_render_graph_camera_depth_native(IntPtr out_handle);
+
+    internal static StatusCode acacia_render_graph_camera_depth(IntPtr out_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_render_graph_camera_depth_native(out_handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_render_graph_camera_depth_native(out_handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_render_graph_camera_depth", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Get the active camera LDR RenderTextureHandle on the scoped RenderGraph (writes 0 when absent).</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_graph_camera_ldr")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_render_graph_camera_ldr_native(IntPtr out_handle);
+
+    internal static StatusCode acacia_render_graph_camera_ldr(IntPtr out_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_render_graph_camera_ldr_native(out_handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_render_graph_camera_ldr_native(out_handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_render_graph_camera_ldr", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Get the frame output RenderTextureHandle on the scoped RenderGraph (writes 0 when absent).</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_graph_frame_output")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_render_graph_frame_output_native(IntPtr out_handle);
+
+    internal static StatusCode acacia_render_graph_frame_output(IntPtr out_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_render_graph_frame_output_native(out_handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_render_graph_frame_output_native(out_handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_render_graph_frame_output", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Look up a named RenderTextureHandle on the scoped RenderGraph (writes 0 when absent).</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_graph_texture")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_render_graph_texture_native(IntPtr name_ptr, int name_len, IntPtr out_handle);
+
+    internal static StatusCode acacia_render_graph_texture(IntPtr name_ptr, int name_len, IntPtr out_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_render_graph_texture_native(name_ptr, name_len, out_handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_render_graph_texture_native(name_ptr, name_len, out_handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_render_graph_texture", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Declare a transient texture on the scoped RenderGraph.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_graph_create_texture")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_render_graph_create_texture_native(IntPtr name_ptr, int name_len, byte format, byte size_kind, float scale, ulong reference_handle, uint width, uint height, uint mip_levels, uint sample_count, byte has_clear_color, float clear_r, float clear_g, float clear_b, float clear_a, IntPtr out_handle);
+
+    internal static StatusCode acacia_render_graph_create_texture(IntPtr name_ptr, int name_len, byte format, byte size_kind, float scale, ulong reference_handle, uint width, uint height, uint mip_levels, uint sample_count, byte has_clear_color, float clear_r, float clear_g, float clear_b, float clear_a, IntPtr out_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_render_graph_create_texture_native(name_ptr, name_len, format, size_kind, scale, reference_handle, width, height, mip_levels, sample_count, has_clear_color, clear_r, clear_g, clear_b, clear_a, out_handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_render_graph_create_texture_native(name_ptr, name_len, format, size_kind, scale, reference_handle, width, height, mip_levels, sample_count, has_clear_color, clear_r, clear_g, clear_b, clear_a, out_handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_render_graph_create_texture", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Declare a transient GPU buffer on the scoped RenderGraph.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_graph_create_buffer")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_render_graph_create_buffer_native(IntPtr name_ptr, int name_len, ulong size, uint usage_bits, IntPtr out_handle);
+
+    internal static StatusCode acacia_render_graph_create_buffer(IntPtr name_ptr, int name_len, ulong size, uint usage_bits, IntPtr out_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_render_graph_create_buffer_native(name_ptr, name_len, size, usage_bits, out_handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_render_graph_create_buffer_native(name_ptr, name_len, size, usage_bits, out_handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_render_graph_create_buffer", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Import a persistent RenderTexture handle into the scoped RenderGraph.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_graph_import_texture")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_render_graph_import_texture_native(IntPtr name_ptr, int name_len, ulong texture_handle, IntPtr out_handle);
+
+    internal static StatusCode acacia_render_graph_import_texture(IntPtr name_ptr, int name_len, ulong texture_handle, IntPtr out_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_render_graph_import_texture_native(name_ptr, name_len, texture_handle, out_handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_render_graph_import_texture_native(name_ptr, name_len, texture_handle, out_handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_render_graph_import_texture", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Import a persistent ComputeBuffer handle into the scoped RenderGraph.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_graph_import_buffer")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_render_graph_import_buffer_native(IntPtr name_ptr, int name_len, ulong buffer_handle, IntPtr out_handle);
+
+    internal static StatusCode acacia_render_graph_import_buffer(IntPtr name_ptr, int name_len, ulong buffer_handle, IntPtr out_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_render_graph_import_buffer_native(name_ptr, name_len, buffer_handle, out_handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_render_graph_import_buffer_native(name_ptr, name_len, buffer_handle, out_handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_render_graph_import_buffer", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Import a texture kept from the previous frame under name (writes 0 when unavailable).</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_graph_read_history")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_render_graph_read_history_native(IntPtr name_ptr, int name_len, IntPtr out_handle);
+
+    internal static StatusCode acacia_render_graph_read_history(IntPtr name_ptr, int name_len, IntPtr out_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_render_graph_read_history_native(name_ptr, name_len, out_handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_render_graph_read_history_native(name_ptr, name_len, out_handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_render_graph_read_history", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Keep a graph-owned texture after execution for next-frame history reads.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_graph_keep_history")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_render_graph_keep_history_native(IntPtr name_ptr, int name_len, ulong texture_handle);
+
+    internal static StatusCode acacia_render_graph_keep_history(IntPtr name_ptr, int name_len, ulong texture_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_render_graph_keep_history_native(name_ptr, name_len, texture_handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_render_graph_keep_history_native(name_ptr, name_len, texture_handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_render_graph_keep_history", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Publish a texture handle as the latest scene color on the scoped RenderGraph.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_graph_publish_scene_color")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_render_graph_publish_scene_color_native(ulong texture_handle);
+
+    internal static StatusCode acacia_render_graph_publish_scene_color(ulong texture_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_render_graph_publish_scene_color_native(texture_handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_render_graph_publish_scene_color_native(texture_handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_render_graph_publish_scene_color", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Read scalar metadata and presence flags from the active RenderGraphContext.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_graph_context_get_info")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_render_graph_context_get_info_native(IntPtr out_frame_index, IntPtr out_render_width, IntPtr out_render_height, IntPtr out_sample_count, IntPtr out_flags);
+
+    internal static StatusCode acacia_render_graph_context_get_info(IntPtr out_frame_index, IntPtr out_render_width, IntPtr out_render_height, IntPtr out_sample_count, IntPtr out_flags)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_render_graph_context_get_info_native(out_frame_index, out_render_width, out_render_height, out_sample_count, out_flags);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_render_graph_context_get_info_native(out_frame_index, out_render_width, out_render_height, out_sample_count, out_flags);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_render_graph_context_get_info", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Read the current and previous view-projection matrices from the active RenderGraphContext.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_graph_context_get_matrices")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_render_graph_context_get_matrices_native(IntPtr out_view_proj, IntPtr out_prev_view_proj);
+
+    internal static StatusCode acacia_render_graph_context_get_matrices(IntPtr out_view_proj, IntPtr out_prev_view_proj)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_render_graph_context_get_matrices_native(out_view_proj, out_prev_view_proj);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_render_graph_context_get_matrices_native(out_view_proj, out_prev_view_proj);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_render_graph_context_get_matrices", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Read the active camera snapshot from the active RenderGraphContext.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_graph_context_get_camera")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_render_graph_context_get_camera_native(IntPtr out_entity, IntPtr out_kind, IntPtr out_pixel_width, IntPtr out_pixel_height, IntPtr out_culling_mask, IntPtr out_clear_mode, IntPtr out_flags, IntPtr out_viewport, IntPtr out_renderer_id);
+
+    internal static StatusCode acacia_render_graph_context_get_camera(IntPtr out_entity, IntPtr out_kind, IntPtr out_pixel_width, IntPtr out_pixel_height, IntPtr out_culling_mask, IntPtr out_clear_mode, IntPtr out_flags, IntPtr out_viewport, IntPtr out_renderer_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_render_graph_context_get_camera_native(out_entity, out_kind, out_pixel_width, out_pixel_height, out_culling_mask, out_clear_mode, out_flags, out_viewport, out_renderer_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_render_graph_context_get_camera_native(out_entity, out_kind, out_pixel_width, out_pixel_height, out_culling_mask, out_clear_mode, out_flags, out_viewport, out_renderer_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_render_graph_context_get_camera", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Begin a scoped RasterPassBuilder on the active RenderGraph.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_raster_pass_begin")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_raster_pass_begin_native(IntPtr name_ptr, int name_len);
+
+    internal static StatusCode acacia_raster_pass_begin(IntPtr name_ptr, int name_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_raster_pass_begin_native(name_ptr, name_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_raster_pass_begin_native(name_ptr, name_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_raster_pass_begin", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Commit the active RasterPassBuilder into the scoped RenderGraph.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_raster_pass_end")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_raster_pass_end_native();
+
+    internal static StatusCode acacia_raster_pass_end()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_raster_pass_end_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_raster_pass_end_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_raster_pass_end", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Abort and discard the active RasterPassBuilder without modifying the graph.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_raster_pass_abort")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial void acacia_raster_pass_abort_native();
+
+    internal static void acacia_raster_pass_abort()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            acacia_raster_pass_abort_native();
+            return;
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            acacia_raster_pass_abort_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_raster_pass_abort", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Declare a sampled texture read on the active RasterPassBuilder.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_raster_pass_read_texture")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_raster_pass_read_texture_native(ulong handle);
+
+    internal static StatusCode acacia_raster_pass_read_texture(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_raster_pass_read_texture_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_raster_pass_read_texture_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_raster_pass_read_texture", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Declare a color attachment write on the active RasterPassBuilder.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_raster_pass_write_color")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_raster_pass_write_color_native(ulong handle);
+
+    internal static StatusCode acacia_raster_pass_write_color(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_raster_pass_write_color_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_raster_pass_write_color_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_raster_pass_write_color", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Declare a cleared color attachment write on the active RasterPassBuilder.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_raster_pass_write_color_cleared")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_raster_pass_write_color_cleared_native(ulong handle, float r, float g, float b, float a);
+
+    internal static StatusCode acacia_raster_pass_write_color_cleared(ulong handle, float r, float g, float b, float a)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_raster_pass_write_color_cleared_native(handle, r, g, b, a);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_raster_pass_write_color_cleared_native(handle, r, g, b, a);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_raster_pass_write_color_cleared", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Declare a read-only depth attachment on the active RasterPassBuilder.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_raster_pass_read_depth")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_raster_pass_read_depth_native(ulong handle);
+
+    internal static StatusCode acacia_raster_pass_read_depth(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_raster_pass_read_depth_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_raster_pass_read_depth_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_raster_pass_read_depth", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Declare a writable depth attachment on the active RasterPassBuilder.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_raster_pass_write_depth")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_raster_pass_write_depth_native(ulong handle);
+
+    internal static StatusCode acacia_raster_pass_write_depth(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_raster_pass_write_depth_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_raster_pass_write_depth_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_raster_pass_write_depth", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Declare a cleared writable depth attachment on the active RasterPassBuilder.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_raster_pass_write_depth_cleared")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_raster_pass_write_depth_cleared_native(ulong handle, float depth);
+
+    internal static StatusCode acacia_raster_pass_write_depth_cleared(ulong handle, float depth)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_raster_pass_write_depth_cleared_native(handle, depth);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_raster_pass_write_depth_cleared_native(handle, depth);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_raster_pass_write_depth_cleared", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Declare a buffer read on the active RasterPassBuilder.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_raster_pass_read_buffer")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_raster_pass_read_buffer_native(ulong handle);
+
+    internal static StatusCode acacia_raster_pass_read_buffer(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_raster_pass_read_buffer_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_raster_pass_read_buffer_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_raster_pass_read_buffer", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Declare a buffer write on the active RasterPassBuilder.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_raster_pass_write_buffer")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_raster_pass_write_buffer_native(ulong handle);
+
+    internal static StatusCode acacia_raster_pass_write_buffer(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_raster_pass_write_buffer_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_raster_pass_write_buffer_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_raster_pass_write_buffer", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Bind a per-pass float global on the active RasterPassBuilder.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_raster_pass_set_global_float")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_raster_pass_set_global_float_native(IntPtr name_ptr, int name_len, float value);
+
+    internal static StatusCode acacia_raster_pass_set_global_float(IntPtr name_ptr, int name_len, float value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_raster_pass_set_global_float_native(name_ptr, name_len, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_raster_pass_set_global_float_native(name_ptr, name_len, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_raster_pass_set_global_float", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Bind a per-pass vec4 global on the active RasterPassBuilder.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_raster_pass_set_global_vector")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_raster_pass_set_global_vector_native(IntPtr name_ptr, int name_len, float x, float y, float z, float w);
+
+    internal static StatusCode acacia_raster_pass_set_global_vector(IntPtr name_ptr, int name_len, float x, float y, float z, float w)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_raster_pass_set_global_vector_native(name_ptr, name_len, x, y, z, w);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_raster_pass_set_global_vector_native(name_ptr, name_len, x, y, z, w);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_raster_pass_set_global_vector", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Bind a per-pass mat4 global on the active RasterPassBuilder.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_raster_pass_set_global_matrix")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_raster_pass_set_global_matrix_native(IntPtr name_ptr, int name_len, IntPtr matrix_ptr);
+
+    internal static StatusCode acacia_raster_pass_set_global_matrix(IntPtr name_ptr, int name_len, IntPtr matrix_ptr)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_raster_pass_set_global_matrix_native(name_ptr, name_len, matrix_ptr);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_raster_pass_set_global_matrix_native(name_ptr, name_len, matrix_ptr);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_raster_pass_set_global_matrix", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Bind a per-pass texture global and declare its read on the active RasterPassBuilder.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_raster_pass_set_global_texture")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_raster_pass_set_global_texture_native(IntPtr name_ptr, int name_len, ulong texture_handle);
+
+    internal static StatusCode acacia_raster_pass_set_global_texture(IntPtr name_ptr, int name_len, ulong texture_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_raster_pass_set_global_texture_native(name_ptr, name_len, texture_handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_raster_pass_set_global_texture_native(name_ptr, name_len, texture_handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_raster_pass_set_global_texture", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Set a per-pass shader keyword on the active RasterPassBuilder.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_raster_pass_set_keyword")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_raster_pass_set_keyword_native(IntPtr name_ptr, int name_len, byte enabled);
+
+    internal static StatusCode acacia_raster_pass_set_keyword(IntPtr name_ptr, int name_len, byte enabled)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_raster_pass_set_keyword_native(name_ptr, name_len, enabled);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_raster_pass_set_keyword_native(name_ptr, name_len, enabled);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_raster_pass_set_keyword", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Control dead-pass culling on the active RasterPassBuilder.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_raster_pass_allow_pass_culling")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_raster_pass_allow_pass_culling_native(byte allow);
+
+    internal static StatusCode acacia_raster_pass_allow_pass_culling(byte allow)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_raster_pass_allow_pass_culling_native(allow);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_raster_pass_allow_pass_culling_native(allow);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_raster_pass_allow_pass_culling", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Record a clear command on the active RasterPassBuilder.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_raster_pass_clear")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_raster_pass_clear_native(byte has_color, float r, float g, float b, float a, byte has_depth, float depth);
+
+    internal static StatusCode acacia_raster_pass_clear(byte has_color, float r, float g, float b, float a, byte has_depth, float depth)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_raster_pass_clear_native(has_color, r, g, b, a, has_depth, depth);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_raster_pass_clear_native(has_color, r, g, b, a, has_depth, depth);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_raster_pass_clear", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Record a fullscreen blit command (optionally material-shaded) on the active RasterPassBuilder.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_raster_pass_blit")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_raster_pass_blit_native(ulong source, ulong destination, float tint_r, float tint_g, float tint_b, float tint_a, IntPtr material_id_ptr, uint pass_index);
+
+    internal static StatusCode acacia_raster_pass_blit(ulong source, ulong destination, float tint_r, float tint_g, float tint_b, float tint_a, IntPtr material_id_ptr, uint pass_index)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_raster_pass_blit_native(source, destination, tint_r, tint_g, tint_b, tint_a, material_id_ptr, pass_index);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_raster_pass_blit_native(source, destination, tint_r, tint_g, tint_b, tint_a, material_id_ptr, pass_index);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_raster_pass_blit", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Record a separable Gaussian blur command on the active RasterPassBuilder.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_raster_pass_blur")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_raster_pass_blur_native(ulong source, ulong destination, float sigma);
+
+    internal static StatusCode acacia_raster_pass_blur(ulong source, ulong destination, float sigma)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_raster_pass_blur_native(source, destination, sigma);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_raster_pass_blur_native(source, destination, sigma);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_raster_pass_blur", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Record a scene renderer list draw command on the active RasterPassBuilder.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_raster_pass_draw_renderer_list")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_raster_pass_draw_renderer_list_native(IntPtr pass_tag_ptr, int pass_tag_len, byte sort_criteria, byte has_culling_mask, uint culling_mask, IntPtr override_material_id_ptr, uint override_material_pass_index, uint state_present_mask, uint state_bool_mask, int depth_bias, float depth_bias_slope_scale, uint stencil_reference, IntPtr view_matrix_ptr, IntPtr projection_matrix_ptr);
+
+    internal static StatusCode acacia_raster_pass_draw_renderer_list(IntPtr pass_tag_ptr, int pass_tag_len, byte sort_criteria, byte has_culling_mask, uint culling_mask, IntPtr override_material_id_ptr, uint override_material_pass_index, uint state_present_mask, uint state_bool_mask, int depth_bias, float depth_bias_slope_scale, uint stencil_reference, IntPtr view_matrix_ptr, IntPtr projection_matrix_ptr)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_raster_pass_draw_renderer_list_native(pass_tag_ptr, pass_tag_len, sort_criteria, has_culling_mask, culling_mask, override_material_id_ptr, override_material_pass_index, state_present_mask, state_bool_mask, depth_bias, depth_bias_slope_scale, stencil_reference, view_matrix_ptr, projection_matrix_ptr);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_raster_pass_draw_renderer_list_native(pass_tag_ptr, pass_tag_len, sort_criteria, has_culling_mask, culling_mask, override_material_id_ptr, override_material_pass_index, state_present_mask, state_bool_mask, depth_bias, depth_bias_slope_scale, stencil_reference, view_matrix_ptr, projection_matrix_ptr);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_raster_pass_draw_renderer_list", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Record a single-mesh draw command on the active RasterPassBuilder.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_raster_pass_draw_mesh")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_raster_pass_draw_mesh_native(IntPtr mesh_id_ptr, IntPtr material_id_ptr, IntPtr transform_ptr, uint submesh_index, uint pass_index, uint instance_count, byte topology);
+
+    internal static StatusCode acacia_raster_pass_draw_mesh(IntPtr mesh_id_ptr, IntPtr material_id_ptr, IntPtr transform_ptr, uint submesh_index, uint pass_index, uint instance_count, byte topology)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_raster_pass_draw_mesh_native(mesh_id_ptr, material_id_ptr, transform_ptr, submesh_index, pass_index, instance_count, topology);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_raster_pass_draw_mesh_native(mesh_id_ptr, material_id_ptr, transform_ptr, submesh_index, pass_index, instance_count, topology);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_raster_pass_draw_mesh", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Begin a scoped ComputePassBuilder on the active RenderGraph.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_pass_begin")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_compute_pass_begin_native(IntPtr name_ptr, int name_len);
+
+    internal static StatusCode acacia_compute_pass_begin(IntPtr name_ptr, int name_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_compute_pass_begin_native(name_ptr, name_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_compute_pass_begin_native(name_ptr, name_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_compute_pass_begin", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Commit the active ComputePassBuilder into the scoped RenderGraph.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_pass_end")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_compute_pass_end_native();
+
+    internal static StatusCode acacia_compute_pass_end()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_compute_pass_end_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_compute_pass_end_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_compute_pass_end", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Abort and discard the active ComputePassBuilder without modifying the graph.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_pass_abort")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial void acacia_compute_pass_abort_native();
+
+    internal static void acacia_compute_pass_abort()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            acacia_compute_pass_abort_native();
+            return;
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            acacia_compute_pass_abort_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_compute_pass_abort", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Declare a sampled texture read on the active ComputePassBuilder.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_pass_read_texture")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_compute_pass_read_texture_native(ulong handle);
+
+    internal static StatusCode acacia_compute_pass_read_texture(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_compute_pass_read_texture_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_compute_pass_read_texture_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_compute_pass_read_texture", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Declare a storage texture write on the active ComputePassBuilder.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_pass_write_texture")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_compute_pass_write_texture_native(ulong handle);
+
+    internal static StatusCode acacia_compute_pass_write_texture(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_compute_pass_write_texture_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_compute_pass_write_texture_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_compute_pass_write_texture", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Declare a buffer read on the active ComputePassBuilder.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_pass_read_buffer")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_compute_pass_read_buffer_native(ulong handle);
+
+    internal static StatusCode acacia_compute_pass_read_buffer(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_compute_pass_read_buffer_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_compute_pass_read_buffer_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_compute_pass_read_buffer", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Declare a buffer write on the active ComputePassBuilder.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_pass_write_buffer")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_compute_pass_write_buffer_native(ulong handle);
+
+    internal static StatusCode acacia_compute_pass_write_buffer(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_compute_pass_write_buffer_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_compute_pass_write_buffer_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_compute_pass_write_buffer", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Bind a per-pass float global on the active ComputePassBuilder.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_pass_set_global_float")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_compute_pass_set_global_float_native(IntPtr name_ptr, int name_len, float value);
+
+    internal static StatusCode acacia_compute_pass_set_global_float(IntPtr name_ptr, int name_len, float value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_compute_pass_set_global_float_native(name_ptr, name_len, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_compute_pass_set_global_float_native(name_ptr, name_len, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_compute_pass_set_global_float", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Bind a per-pass vec4 global on the active ComputePassBuilder.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_pass_set_global_vector")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_compute_pass_set_global_vector_native(IntPtr name_ptr, int name_len, float x, float y, float z, float w);
+
+    internal static StatusCode acacia_compute_pass_set_global_vector(IntPtr name_ptr, int name_len, float x, float y, float z, float w)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_compute_pass_set_global_vector_native(name_ptr, name_len, x, y, z, w);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_compute_pass_set_global_vector_native(name_ptr, name_len, x, y, z, w);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_compute_pass_set_global_vector", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Bind a per-pass mat4 global on the active ComputePassBuilder.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_pass_set_global_matrix")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_compute_pass_set_global_matrix_native(IntPtr name_ptr, int name_len, IntPtr matrix_ptr);
+
+    internal static StatusCode acacia_compute_pass_set_global_matrix(IntPtr name_ptr, int name_len, IntPtr matrix_ptr)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_compute_pass_set_global_matrix_native(name_ptr, name_len, matrix_ptr);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_compute_pass_set_global_matrix_native(name_ptr, name_len, matrix_ptr);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_compute_pass_set_global_matrix", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Bind a per-pass texture global and declare its read on the active ComputePassBuilder.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_pass_set_global_texture")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_compute_pass_set_global_texture_native(IntPtr name_ptr, int name_len, ulong texture_handle);
+
+    internal static StatusCode acacia_compute_pass_set_global_texture(IntPtr name_ptr, int name_len, ulong texture_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_compute_pass_set_global_texture_native(name_ptr, name_len, texture_handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_compute_pass_set_global_texture_native(name_ptr, name_len, texture_handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_compute_pass_set_global_texture", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Set a per-pass shader keyword on the active ComputePassBuilder.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_pass_set_keyword")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_compute_pass_set_keyword_native(IntPtr name_ptr, int name_len, byte enabled);
+
+    internal static StatusCode acacia_compute_pass_set_keyword(IntPtr name_ptr, int name_len, byte enabled)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_compute_pass_set_keyword_native(name_ptr, name_len, enabled);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_compute_pass_set_keyword_native(name_ptr, name_len, enabled);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_compute_pass_set_keyword", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Control dead-pass culling on the active ComputePassBuilder.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_pass_allow_pass_culling")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_compute_pass_allow_pass_culling_native(byte allow);
+
+    internal static StatusCode acacia_compute_pass_allow_pass_culling(byte allow)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_compute_pass_allow_pass_culling_native(allow);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_compute_pass_allow_pass_culling_native(allow);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_compute_pass_allow_pass_culling", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Record a compute shader dispatch on the active ComputePassBuilder.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_pass_dispatch")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_compute_pass_dispatch_native(ulong shader_handle, IntPtr kernel_ptr, int kernel_len, uint groups_x, uint groups_y, uint groups_z);
+
+    internal static StatusCode acacia_compute_pass_dispatch(ulong shader_handle, IntPtr kernel_ptr, int kernel_len, uint groups_x, uint groups_y, uint groups_z)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_compute_pass_dispatch_native(shader_handle, kernel_ptr, kernel_len, groups_x, groups_y, groups_z);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_compute_pass_dispatch_native(shader_handle, kernel_ptr, kernel_len, groups_x, groups_y, groups_z);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_compute_pass_dispatch", __ffiStart);
         }
     }
 

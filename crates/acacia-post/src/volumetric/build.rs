@@ -3,7 +3,7 @@ use std::sync::Arc;
 use acacia_ecs::World;
 use acacia_gpu::api::{BindGroupDescriptor, BindGroupEntry, BindingResource, Buffer, BufferInitDescriptor};
 use acacia_light3d::shadow::ShadowUniformBuffer;
-use acacia_render::graph::RenderGraph;
+use acacia_render::engine::RhiRenderGraph;
 use acacia_rhi::{BufferUsages, TextureViewDescriptor, TextureViewDimension};
 use glam::{UVec3, Vec2};
 
@@ -18,7 +18,7 @@ use super::resources::{
 use super::uniforms::{FroxelParamsGpu, VolumetricParamsGpu};
 
 impl AcaciaVolumetricFeature {
-    pub(super) fn build_passes(&self, graph: &mut RenderGraph, world: &World) {
+    pub(super) fn build_passes(&self, graph: &mut RhiRenderGraph, world: &World) {
         if world
             .get_resource::<acacia_render::camera::CurrentRenderCameraOutput>()
             .is_some_and(|output| {

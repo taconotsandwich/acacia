@@ -11,7 +11,7 @@ use acacia_gpu::{BindGroupStore, BufferPool, BufferStore, PipelineCache, Sampler
 use acacia_render::shader_registry::VARIANT_SETS;
 use acacia_render::{
     AcaciaRenderFeature, AcaciaWorldTextFeature, CurrentRenderView, FRAME_TARGET_GRAPH_OUTPUT, RenderCorePlugin,
-    RenderGraph, RenderTargetSettings, RenderViewSpace, TextRenderer, font_asset_sync_system,
+    RenderTargetSettings, RenderViewSpace, TextRenderer, engine::RhiRenderGraph, font_asset_sync_system,
     world_text_gpu_upload_system, world_text_prepare_system,
 };
 use acacia_rhi::{
@@ -104,9 +104,13 @@ fn render_standalone_world_text(text: &str, visible: bool, format: TextureFormat
     )
     .unwrap();
 
-    let mut graph = RenderGraph::new(SIZE, SIZE);
+    let mut graph = RhiRenderGraph::new(SIZE, SIZE);
     graph.import_texture(FRAME_TARGET_GRAPH_OUTPUT, target);
-    AcaciaWorldTextFeature::new(FRAME_TARGET_GRAPH_OUTPUT, false).build(&mut graph, &app.world);
+    acacia_render::engine::run_feature_passes(
+        &AcaciaWorldTextFeature::new(FRAME_TARGET_GRAPH_OUTPUT, false),
+        &mut graph,
+        &app.world,
+    );
     graph.set_output(FRAME_TARGET_GRAPH_OUTPUT);
 
     let mut buffers = BufferStore::new();

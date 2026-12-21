@@ -3,7 +3,7 @@ use std::collections::{BTreeSet, HashMap};
 use acacia_core::Resource;
 use acacia_ecs::world::World;
 use acacia_gpu::{GpuDevice, GpuError};
-use acacia_render::graph::RenderGraph;
+use acacia_render::engine::RhiRenderGraph;
 use acacia_shader::{ShaderVariantCache, VariantKey};
 
 use super::targets::VFX_DEPTH_TARGET;
@@ -128,7 +128,7 @@ impl VfxOutputDepthGpu {
 }
 
 pub(super) fn add_vfx_output_depth(
-    graph: &mut RenderGraph,
+    graph: &mut RhiRenderGraph,
     format: acacia_rhi::TextureFormat,
     extent: acacia_rhi::Extent3d,
 ) {

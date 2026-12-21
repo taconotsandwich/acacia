@@ -1,6 +1,6 @@
 use acacia_ecs::World;
 use acacia_render::config::RenderFeatureConstructorRegistry;
-use acacia_render::{AcaciaRenderFeature, AcaciaRenderer, RenderGraph, RenderPassEvent};
+use acacia_render::{AcaciaRenderFeature, AcaciaRenderer, RenderPassEvent, engine::RhiRenderGraph};
 use acacia_rendering_ffi::render_pipeline::{
     acacia_render_pipeline_apply_config, acacia_render_pipeline_get_feature_count,
     acacia_render_pipeline_get_feature_enabled, acacia_render_pipeline_get_feature_id,
@@ -29,8 +29,10 @@ impl AcaciaRenderFeature for TestFeature {
     fn order(&self) -> i32 {
         plugin_place(self.id).1
     }
-    fn build(&self, _graph: &mut RenderGraph, _world: &World) {}
+    fn add_passes(&self, _graph: &mut acacia_render::RenderGraph, _ctx: &acacia_render::RenderGraphContext<'_>) {}
 }
+
+impl acacia_render::engine::NativeRenderFeature for TestFeature {}
 
 /// Where the plugin feature `id` draws. `acacia::unlit_gpu_cull` stands for
 /// a pass a plugin draws just before the forward opaque pass.

@@ -1734,6 +1734,34 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_compute_buffer_get_stride();
         #[cfg(feature = "acacia-compute")]
         fn acacia_compute_buffer_set_data();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_compute_pass_abort();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_compute_pass_allow_pass_culling();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_compute_pass_begin();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_compute_pass_dispatch();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_compute_pass_end();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_compute_pass_read_buffer();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_compute_pass_read_texture();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_compute_pass_set_global_float();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_compute_pass_set_global_matrix();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_compute_pass_set_global_texture();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_compute_pass_set_global_vector();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_compute_pass_set_keyword();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_compute_pass_write_buffer();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_compute_pass_write_texture();
         #[cfg(feature = "acacia-compute")]
         fn acacia_compute_shader_destroy();
         #[cfg(feature = "acacia-compute")]
@@ -2853,6 +2881,50 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_project_material_set_texture();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_project_material_set_uniform();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_raster_pass_abort();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_raster_pass_allow_pass_culling();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_raster_pass_begin();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_raster_pass_blit();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_raster_pass_blur();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_raster_pass_clear();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_raster_pass_draw_mesh();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_raster_pass_draw_renderer_list();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_raster_pass_end();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_raster_pass_read_buffer();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_raster_pass_read_depth();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_raster_pass_read_texture();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_raster_pass_set_global_float();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_raster_pass_set_global_matrix();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_raster_pass_set_global_texture();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_raster_pass_set_global_vector();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_raster_pass_set_keyword();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_raster_pass_write_buffer();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_raster_pass_write_color();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_raster_pass_write_color_cleared();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_raster_pass_write_depth();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_raster_pass_write_depth_cleared();
         #[cfg(feature = "acacia-compute")]
         fn acacia_readback_get_data();
         #[cfg(feature = "acacia-compute")]
@@ -2869,10 +2941,48 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_reflection_probe_request_capture();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_reflection_probe_set();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_render_feature_register();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_render_graph_camera_color();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_render_graph_camera_depth();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_render_graph_camera_ldr();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_render_graph_context_get_camera();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_render_graph_context_get_info();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_render_graph_context_get_matrices();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_render_graph_create_buffer();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_render_graph_create_texture();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_render_graph_frame_output();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_render_graph_import_buffer();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_render_graph_import_texture();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_render_graph_keep_history();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_render_graph_last_error_code();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_render_graph_publish_scene_color();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_render_graph_read_history();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_render_graph_texture();
         #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
         fn acacia_render_pipeline_apply_config();
         #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
-        fn acacia_render_pipeline_frame_execute_passes();
+        fn acacia_render_pipeline_frame_abort_graph();
+        #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
+        fn acacia_render_pipeline_frame_begin_graph();
+        #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
+        fn acacia_render_pipeline_frame_execute_graph();
         #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
         fn acacia_render_pipeline_frame_render_camera();
         #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
@@ -2881,8 +2991,6 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_render_pipeline_get_quality_level();
         #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
         fn acacia_render_pipeline_set_quality_level();
-        #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
-        fn acacia_render_pipeline_submit_script_feature_passes();
         #[cfg(feature = "acacia-rendering")]
         fn acacia_render_texture_create();
         #[cfg(feature = "acacia-rendering")]
@@ -5760,6 +5868,34 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_compute_buffer_get_stride as *const () as usize);
     #[cfg(feature = "acacia-compute")]
     black_box(acacia_compute_buffer_set_data as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_compute_pass_abort as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_compute_pass_allow_pass_culling as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_compute_pass_begin as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_compute_pass_dispatch as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_compute_pass_end as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_compute_pass_read_buffer as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_compute_pass_read_texture as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_compute_pass_set_global_float as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_compute_pass_set_global_matrix as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_compute_pass_set_global_texture as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_compute_pass_set_global_vector as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_compute_pass_set_keyword as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_compute_pass_write_buffer as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_compute_pass_write_texture as *const () as usize);
     #[cfg(feature = "acacia-compute")]
     black_box(acacia_compute_shader_destroy as *const () as usize);
     #[cfg(feature = "acacia-compute")]
@@ -6879,6 +7015,50 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_project_material_set_texture as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_project_material_set_uniform as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_raster_pass_abort as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_raster_pass_allow_pass_culling as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_raster_pass_begin as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_raster_pass_blit as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_raster_pass_blur as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_raster_pass_clear as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_raster_pass_draw_mesh as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_raster_pass_draw_renderer_list as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_raster_pass_end as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_raster_pass_read_buffer as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_raster_pass_read_depth as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_raster_pass_read_texture as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_raster_pass_set_global_float as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_raster_pass_set_global_matrix as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_raster_pass_set_global_texture as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_raster_pass_set_global_vector as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_raster_pass_set_keyword as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_raster_pass_write_buffer as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_raster_pass_write_color as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_raster_pass_write_color_cleared as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_raster_pass_write_depth as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_raster_pass_write_depth_cleared as *const () as usize);
     #[cfg(feature = "acacia-compute")]
     black_box(acacia_readback_get_data as *const () as usize);
     #[cfg(feature = "acacia-compute")]
@@ -6895,10 +7075,48 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_reflection_probe_request_capture as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_reflection_probe_set as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_render_feature_register as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_render_graph_camera_color as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_render_graph_camera_depth as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_render_graph_camera_ldr as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_render_graph_context_get_camera as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_render_graph_context_get_info as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_render_graph_context_get_matrices as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_render_graph_create_buffer as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_render_graph_create_texture as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_render_graph_frame_output as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_render_graph_import_buffer as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_render_graph_import_texture as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_render_graph_keep_history as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_render_graph_last_error_code as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_render_graph_publish_scene_color as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_render_graph_read_history as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_render_graph_texture as *const () as usize);
     #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
     black_box(acacia_render_pipeline_apply_config as *const () as usize);
     #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
-    black_box(acacia_render_pipeline_frame_execute_passes as *const () as usize);
+    black_box(acacia_render_pipeline_frame_abort_graph as *const () as usize);
+    #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
+    black_box(acacia_render_pipeline_frame_begin_graph as *const () as usize);
+    #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
+    black_box(acacia_render_pipeline_frame_execute_graph as *const () as usize);
     #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
     black_box(acacia_render_pipeline_frame_render_camera as *const () as usize);
     #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
@@ -6907,8 +7125,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_render_pipeline_get_quality_level as *const () as usize);
     #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
     black_box(acacia_render_pipeline_set_quality_level as *const () as usize);
-    #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
-    black_box(acacia_render_pipeline_submit_script_feature_passes as *const () as usize);
     #[cfg(feature = "acacia-rendering")]
     black_box(acacia_render_texture_create as *const () as usize);
     #[cfg(feature = "acacia-rendering")]

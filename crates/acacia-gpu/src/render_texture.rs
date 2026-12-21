@@ -123,6 +123,9 @@ impl RenderTextureRegistry {
                 let mut usage = TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING;
                 if rt.state.sample_count == 1 {
                     usage |= TextureUsages::COPY_SRC | TextureUsages::COPY_DST;
+                    if crate::engine::texture_format_supports_storage(rt.format) {
+                        usage |= TextureUsages::STORAGE_BINDING;
+                    }
                 }
                 let color_texture = textures.create(
                     gpu,

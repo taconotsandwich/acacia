@@ -9,7 +9,7 @@ use acacia_ecs::WorldTransform3D;
 use acacia_gpu::{GpuDevice, GpuTextureId, TexturePool, TextureStore};
 use acacia_material::{CameraUniformBuffer, CameraUniforms};
 use acacia_render::{
-    CameraSourceKind, CurrentRenderZones, EnvironmentEffects, RenderGraph, RenderTargetSettings, ViewHistoryStore,
+    CameraSourceKind, CurrentRenderZones, EnvironmentEffects, RenderTargetSettings, RhiRenderGraph, ViewHistoryStore,
     ViewKey, ViewShape, ViewTarget,
     camera::{CurrentRenderCameraOutput, CurrentRenderView, RenderViewSpace},
 };
@@ -307,7 +307,7 @@ impl Fixture {
             .unwrap();
         let group = self.scene.group.clone();
         let app = &mut self.scene.app;
-        let mut graph = RenderGraph::frame_scoped(render_size.0, render_size.1);
+        let mut graph = RhiRenderGraph::frame_scoped(render_size.0, render_size.1);
         graph.set_native_output_rect(0, 0, options.size.0, options.size.1);
         graph.set_sample_count(options.samples);
         graph.set_color_load();

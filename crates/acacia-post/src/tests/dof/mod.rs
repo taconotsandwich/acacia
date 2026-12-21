@@ -151,8 +151,8 @@ fn render_camera(world: &mut World, camera: Camera3D) -> Entity {
     entity
 }
 
-fn scene_graph(depth: bool) -> RenderGraph {
-    let mut graph = RenderGraph::new(64, 64);
+fn scene_graph(depth: bool) -> RhiRenderGraph {
+    let mut graph = RhiRenderGraph::new(64, 64);
     graph.add_pass("opaque", |builder| {
         builder.write_color("hdr", TextureFormat::Rgba16Float);
         if depth {
@@ -164,7 +164,7 @@ fn scene_graph(depth: bool) -> RenderGraph {
 
 fn draws_depth_of_field(world: &World, depth: bool) -> bool {
     let mut graph = scene_graph(depth);
-    AcaciaDepthOfFieldFeature::new().build(&mut graph, world);
+    acacia_render::engine::run_feature_passes(&AcaciaDepthOfFieldFeature::new(), &mut graph, world);
     let names = pass_names(&graph);
     let drawn = ["dof_setup", "dof_gather", "dof_composite"].map(|name| names.contains(&name));
     assert!(drawn.iter().all(|&d| d == drawn[0]), "passes {names:?}");
@@ -188,7 +188,7 @@ fn the_blur_lands_in_the_scene_colour_before_tone_mapping() {
     let mut world = World::new();
     render_camera(&mut world, fifty_millimetre_camera());
     let mut graph = scene_graph(true);
-    AcaciaDepthOfFieldFeature::new().build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaDepthOfFieldFeature::new(), &mut graph, &world);
     assert_eq!(graph.scene_color(), "hdr");
     graph.add_pass("tonemap", |builder| {
         builder.read("hdr");

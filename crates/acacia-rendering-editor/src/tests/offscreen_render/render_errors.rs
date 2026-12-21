@@ -18,6 +18,24 @@ impl acacia_render::AcaciaRenderFeature for FrameOutcomeFeature {
     fn name(&self) -> &str {
         "Frame outcome fixture"
     }
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, _world| {
+            graph.add_pass("frame_outcome_fixture", |builder| {
+                builder.write_color(
+                    acacia_render::FRAME_TARGET_GRAPH_OUTPUT,
+                    acacia_rhi::TextureFormat::Rgba8UnormSrgb,
+                );
+            });
+            if self.orphan {
+                graph.add_pass("unused_fixture_pass", |builder| {
+                    builder.write_color("unused_fixture_output", acacia_rhi::TextureFormat::Rgba8UnormSrgb);
+                });
+            }
+        });
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for FrameOutcomeFeature {
     fn requires(&self) -> Vec<acacia_render::PipelineSlot> {
         if self.invalid {
             vec![acacia_render::PipelineSlot::Color("missing_fixture_input".into())]
@@ -30,19 +48,6 @@ impl acacia_render::AcaciaRenderFeature for FrameOutcomeFeature {
             acacia_render::FRAME_TARGET_GRAPH_OUTPUT.into(),
         )]
     }
-    fn build(&self, graph: &mut acacia_render::RenderGraph, _world: &World) {
-        graph.add_pass("frame_outcome_fixture", |builder| {
-            builder.write_color(
-                acacia_render::FRAME_TARGET_GRAPH_OUTPUT,
-                acacia_rhi::TextureFormat::Rgba8UnormSrgb,
-            );
-        });
-        if self.orphan {
-            graph.add_pass("unused_fixture_pass", |builder| {
-                builder.write_color("unused_fixture_output", acacia_rhi::TextureFormat::Rgba8UnormSrgb);
-            });
-        }
-    }
 }
 
 fn frame_outcome_app(gpu: &acacia_gpu::GpuDevice) -> App {
@@ -54,7 +59,7 @@ fn frame_outcome_app(gpu: &acacia_gpu::GpuDevice) -> App {
     app.add_resource(acacia_gpu::BufferStore::new());
     app.add_resource(acacia_gpu::BufferPool::new());
     app.add_resource(acacia_gpu::TexturePool::new());
-    app.add_resource(acacia_render::RenderGraph::new(16, 16));
+    app.add_resource(acacia_render::engine::RhiRenderGraph::new(16, 16));
     let target = FrameTargetDescriptor::game_view(16, 16)
         .with_debug_readback()
         .with_usage(acacia_rhi::TextureUsages::COPY_DST)
@@ -260,15 +265,18 @@ fn editor_view_runs_custom_render_pipeline_and_falls_back_with_diagnostic_on_fai
 
     impl acacia_render::AcaciaRenderPipeline for GreenOverridePipeline {
         fn render(&mut self, frame: &mut acacia_render::AcaciaRenderPipelineFrame<'_>) {
-            let mut passes = acacia_render::script_feature::AcaciaRenderPasses::new();
-            passes.clear_target(
-                acacia_render::script_feature::ClearTargetPass::new(
-                    acacia_render::script_feature::AcaciaRenderTarget::FRAME_OUTPUT,
-                )
-                .with_name("editor_override_green_clear")
-                .with_color(acacia_core::Color::GREEN),
-            );
-            frame.execute_passes(&passes).expect("override clear pass must execute");
+            frame
+                .execute_graph(|graph, _ctx| {
+                    let output = graph
+                        .frame_output()
+                        .ok_or(acacia_render::RenderGraphError::InvalidHandle)?;
+                    graph.add_raster_pass("editor_override_green_clear", |pass| {
+                        pass.write_color(output)?;
+                        pass.clear(acacia_render::ClearDesc::new().with_color(acacia_core::Color::GREEN))?;
+                        Ok(())
+                    })
+                })
+                .expect("override clear pass must execute");
         }
     }
 

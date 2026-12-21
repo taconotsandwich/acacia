@@ -13,15 +13,18 @@ impl AcaciaRenderFeature for Prepass {
     fn name(&self) -> &str {
         "prepass"
     }
-    fn produces(&self) -> Vec<PipelineSlot> {
-        vec![depth(), normal()]
-    }
-    fn build(&self, _graph: &mut RenderGraph, _world: &World) {}
+    fn add_passes(&self, _graph: &mut crate::RenderGraph, _ctx: &crate::RenderGraphContext<'_>) {}
     fn rendering_paths(&self) -> RenderingPaths {
         RenderingPaths::only(RenderingPath::Forward).with(RenderingPath::ForwardPlus)
     }
     fn drawn_on_demand(&self) -> bool {
         true
+    }
+}
+
+impl crate::engine::NativeRenderFeature for Prepass {
+    fn produces(&self) -> Vec<PipelineSlot> {
+        vec![depth(), normal()]
     }
 }
 

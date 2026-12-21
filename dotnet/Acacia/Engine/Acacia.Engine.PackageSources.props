@@ -1769,14 +1769,31 @@
     <Compile Include="Rendering/AcaciaRenderFeatureInfo.cs" />
     <Compile Include="Rendering/AcaciaRenderQualityLevel.cs" />
     <Compile Include="Rendering/AcaciaRenderCamera.cs" />
-    <Compile Include="Rendering/AcaciaRenderPasses.cs" />
-    <Compile Include="Rendering/AcaciaRenderTarget.cs" />
-    <Compile Include="Rendering/BlitPass.cs" />
-    <Compile Include="Rendering/BlurPass.cs" />
-    <Compile Include="Rendering/ClearTargetPass.cs" />
-    <Compile Include="Rendering/DrawMaterialPass.cs" />
+    <Compile Include="Rendering/BlitDesc.cs" />
+    <Compile Include="Rendering/BlurDesc.cs" />
+    <Compile Include="Rendering/ClearDesc.cs" />
+    <Compile Include="Rendering/ComputeDispatchDesc.cs" />
+    <Compile Include="Rendering/ComputePassBuilder.cs" />
+    <Compile Include="Rendering/DrawMeshDesc.cs" />
+    <Compile Include="Rendering/GraphBufferDesc.cs" />
+    <Compile Include="Rendering/GraphBufferUsage.cs" />
+    <Compile Include="Rendering/GraphTextureDesc.cs" />
+    <Compile Include="Rendering/GraphTextureSize.cs" />
     <Compile Include="Rendering/MaterialPassTag.cs" />
+    <Compile Include="Rendering/PrimitiveTopology.cs" />
+    <Compile Include="Rendering/RasterPassBuilder.cs" />
+    <Compile Include="Rendering/RenderBufferHandle.cs" />
+    <Compile Include="Rendering/RenderGraph.cs" />
+    <Compile Include="Rendering/RenderGraphContext.cs" />
+    <Compile Include="Rendering/RenderGraphError.cs" />
+    <Compile Include="Rendering/RenderGraphException.cs" />
     <Compile Include="Rendering/RenderPassEvent.cs" />
+    <Compile Include="Rendering/RenderSortCriteria.cs" />
+    <Compile Include="Rendering/RenderStateBlock.cs" />
+    <Compile Include="Rendering/RenderTextureHandle.cs" />
+    <Compile Include="Rendering/RendererListDesc.cs" />
+    <Compile Include="Rendering/RenderingPaths.cs" />
+    <Compile Include="Rendering3D/RenderingPath.cs" />
     <Compile Include="Post/AntiAliasingMode.cs" />
     <Compile Include="Rendering/CameraSourceKind.cs" />
     <Compile Include="Post/ColorGradingMode.cs" />
@@ -1786,6 +1803,10 @@
     <Compile Include="Rendering/MsaaSampleCount.cs" />
     <Compile Include="Rendering/AcaciaRenderPipelineDiagnosticSeverity.cs" />
     <Compile Include="Lighting3D/ShadowQuality.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D;')) Or $([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))))">
+    <Compile Include="Rendering/ComputeDispatchDesc.Compute.cs" />
+    <Compile Include="Rendering/RenderGraph.Compute.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))))">
     <Compile Include="Rendering3D/Camera3D.cs" />
@@ -1859,8 +1880,8 @@
     <Compile Include="Rendering3D/TemporalAntiAliasingQuality.cs" />
     <Compile Include="Rendering3D/AcaciaWorldSpritesFeatureAsset.cs" />
     <Compile Include="Rendering3D/AcaciaVolumetricFeatureAsset.cs" />
+    <Compile Include="Rendering/DrawMeshDesc.Rendering3D.cs" />
     <Compile Include="Rendering3D/AcaciaRenderer3DAsset.cs" />
-    <Compile Include="Rendering3D/RenderingPath.cs" />
     <Compile Include="Rendering3D/BillboardRenderer.cs" />
     <Compile Include="Rendering3D/Decal.cs" />
     <Compile Include="Rendering3D/DecalChannels.cs" />

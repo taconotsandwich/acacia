@@ -13,7 +13,7 @@ fn config_with(packages: &[&str]) -> RuntimeConfig {
 fn renderer_domain_follows_project_packages() {
     let mut app_2d = App::new();
     add_renderer_plugin(&mut app_2d, &config_with(&["acacia-rendering", "acacia-rendering2d"]));
-    drop(app_2d.world.resource::<acacia_render::RenderGraph>());
+    drop(app_2d.world.resource::<acacia_render::engine::RhiRenderGraph>());
     assert!(
         app_2d
             .world

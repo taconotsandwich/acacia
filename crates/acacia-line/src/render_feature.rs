@@ -1,9 +1,7 @@
 use std::borrow::Cow;
 
 use acacia_ecs::World;
-use acacia_render::{
-    AcaciaRenderFeature, AcaciaRenderer, PipelineSlot, RenderGraph, RenderPassEvent, RenderTargetSettings,
-};
+use acacia_render::{AcaciaRenderFeature, AcaciaRenderer, PipelineSlot, RenderPassEvent, RenderTargetSettings};
 
 use crate::gpu::{LineGpuResources, LineRenderTarget, line_color_format};
 
@@ -56,6 +54,34 @@ impl AcaciaRenderFeature for AcaciaLineRenderFeature {
         "Draws depth-tested transparent 3D lines and trails"
     }
 
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
+            let settings = world
+                .get_resource::<RenderTargetSettings>()
+                .map(|settings| *settings)
+                .unwrap_or_default();
+            let target = self.target.clone();
+            let color_format = line_color_format(world, &target);
+
+            graph.add_pass("line_ribbons", move |builder| {
+                builder.write_color(&target, color_format);
+                if builder.has_resource(LINE_DEPTH_TARGET) {
+                    builder.read_depth(LINE_DEPTH_TARGET);
+                } else {
+                    builder.write_depth(LINE_DEPTH_TARGET, settings.depth_format);
+                }
+                builder.set_execute_with_world(|context, world, _resources| {
+                    let Some(resources) = world.get_resource::<LineGpuResources>() else {
+                        return;
+                    };
+                    resources.render(context.pass());
+                });
+            });
+        });
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for AcaciaLineRenderFeature {
     fn requires(&self) -> Vec<PipelineSlot> {
         Vec::new()
     }
@@ -65,30 +91,6 @@ impl AcaciaRenderFeature for AcaciaLineRenderFeature {
             PipelineSlot::Color(self.target.to_string()),
             PipelineSlot::Depth(LINE_DEPTH_TARGET.to_string()),
         ]
-    }
-
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
-        let settings = world
-            .get_resource::<RenderTargetSettings>()
-            .map(|settings| *settings)
-            .unwrap_or_default();
-        let target = self.target.clone();
-        let color_format = line_color_format(world, &target);
-
-        graph.add_pass("line_ribbons", move |builder| {
-            builder.write_color(&target, color_format);
-            if builder.has_resource(LINE_DEPTH_TARGET) {
-                builder.read_depth(LINE_DEPTH_TARGET);
-            } else {
-                builder.write_depth(LINE_DEPTH_TARGET, settings.depth_format);
-            }
-            builder.set_execute_with_world(|context, world, _resources| {
-                let Some(resources) = world.get_resource::<LineGpuResources>() else {
-                    return;
-                };
-                resources.render(context.pass());
-            });
-        });
     }
 }
 

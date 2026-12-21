@@ -3,7 +3,7 @@ use acacia_rhi::{BufferUsages, Color, Extent3d, TextureDimension, TextureFormat}
 
 use crate::context::{ComputePassContext, RenderPassContext, RenderResources};
 use crate::error::RenderGraphError;
-use crate::graph::RenderGraph;
+use crate::graph::RhiRenderGraph;
 use crate::pass::{MultiviewConfig, PassId, PassKind, StencilPassConfig};
 use crate::resource::{ResourceSizing, VirtualResourceDesc, VirtualResourceId};
 
@@ -13,9 +13,9 @@ mod packed_color;
 
 /// Builder for declaring a pass's resource inputs and outputs.
 ///
-/// Obtained from `RenderGraph::add_pass()` or `RenderGraph::add_compute_pass()`.
+/// Obtained from `RhiRenderGraph::add_pass()` or `RhiRenderGraph::add_compute_pass()`.
 pub struct PassBuilder<'g> {
-    pub(crate) graph: &'g mut RenderGraph,
+    pub(crate) graph: &'g mut RhiRenderGraph,
     pub(crate) pass_id: PassId,
 }
 
@@ -121,7 +121,9 @@ impl<'g> PassBuilder<'g> {
         assert!(
             matches!(
                 self.graph.resources[resource.0 as usize].desc,
-                VirtualResourceDesc::Texture { .. } | VirtualResourceDesc::ImportedTexture { .. }
+                VirtualResourceDesc::Texture { .. }
+                    | VirtualResourceDesc::ImportedTexture { .. }
+                    | VirtualResourceDesc::PendingRenderTexture { .. }
             ),
             "matching color sizing requires a texture"
         );
@@ -164,7 +166,14 @@ impl<'g> PassBuilder<'g> {
     /// Clear this pass's depth attachment independently of the camera policy.
     /// An explicit or implicit depth read still retains the earlier contents.
     pub fn clear_depth_attachment(&mut self) {
-        self.graph.passes[self.pass_id.0 as usize].clear_depth = true;
+        self.clear_depth_attachment_to(1.0);
+    }
+
+    /// Clear this pass's depth attachment to `depth` independently of the camera policy.
+    pub fn clear_depth_attachment_to(&mut self, depth: f32) {
+        let pass = &mut self.graph.passes[self.pass_id.0 as usize];
+        pass.clear_depth = true;
+        pass.depth_clear_value = depth;
     }
 
     /// Read an existing depth buffer for depth testing without becoming a writer.
@@ -364,11 +373,94 @@ impl<'g> PassBuilder<'g> {
         Ok(res_id)
     }
 
-    /// Set an explicit clear color for a color attachment written by this pass.
-    pub(crate) fn set_color_clear(&mut self, res_id: VirtualResourceId, clear: Color) {
-        self.graph.passes[self.pass_id.0 as usize]
-            .color_clears
-            .push((res_id, clear));
+    pub(crate) fn read_existing_texture(&mut self, res_id: VirtualResourceId) {
+        if !self.graph.passes[self.pass_id.0 as usize].sampled.contains(&res_id) {
+            self.sample(res_id);
+        }
+    }
+
+    pub(crate) fn write_existing_color(&mut self, res_id: VirtualResourceId, clear: Option<Color>) {
+        if !self.graph.passes[self.pass_id.0 as usize]
+            .color_outputs
+            .contains(&res_id)
+        {
+            if clear.is_some() {
+                self.write_to_resource_without_read(res_id);
+            } else {
+                self.write_to_resource(res_id);
+            }
+        }
+        if let Some(color) = clear {
+            let pass = &mut self.graph.passes[self.pass_id.0 as usize];
+            pass.reads.retain(|id| *id != res_id);
+            if let Some((_, existing)) = pass.color_clears.iter_mut().find(|(id, _)| *id == res_id) {
+                *existing = color;
+            } else {
+                pass.color_clears.push((res_id, color));
+            }
+        }
+    }
+
+    pub(crate) fn write_existing_compute_texture(&mut self, res_id: VirtualResourceId) {
+        if !self.graph.passes[self.pass_id.0 as usize]
+            .color_outputs
+            .contains(&res_id)
+        {
+            self.write_to_resource_without_read(res_id);
+        }
+    }
+
+    pub(crate) fn read_existing_depth(&mut self, res_id: VirtualResourceId) {
+        let readers = &mut self.graph.resources[res_id.0 as usize].readers;
+        if !readers.contains(&self.pass_id) {
+            readers.push(self.pass_id);
+        }
+        let pass = &mut self.graph.passes[self.pass_id.0 as usize];
+        if !pass.reads.contains(&res_id) {
+            pass.reads.push(res_id);
+        }
+        pass.depth_output = Some(res_id);
+    }
+
+    pub(crate) fn write_existing_depth(&mut self, res_id: VirtualResourceId, clear: Option<f32>) {
+        let has_prior_writer = self.graph.resources[res_id.0 as usize].writer.is_some();
+        let resource = &mut self.graph.resources[res_id.0 as usize];
+        resource.writer = Some(self.pass_id);
+        if !resource.writers.contains(&self.pass_id) {
+            resource.writers.push(self.pass_id);
+        }
+        let pass = &mut self.graph.passes[self.pass_id.0 as usize];
+        pass.depth_output = Some(res_id);
+        if let Some(depth) = clear {
+            pass.reads.retain(|id| *id != res_id);
+            pass.clear_depth = true;
+            pass.depth_clear_value = depth;
+        } else if has_prior_writer && !pass.reads.contains(&res_id) {
+            pass.reads.push(res_id);
+        }
+    }
+
+    pub(crate) fn read_existing_buffer(&mut self, res_id: VirtualResourceId) {
+        let readers = &mut self.graph.resources[res_id.0 as usize].readers;
+        if !readers.contains(&self.pass_id) {
+            readers.push(self.pass_id);
+        }
+        let pass = &mut self.graph.passes[self.pass_id.0 as usize];
+        if !pass.buffer_reads.contains(&res_id) {
+            pass.buffer_reads.push(res_id);
+        }
+    }
+
+    pub(crate) fn write_existing_buffer(&mut self, res_id: VirtualResourceId) {
+        let resource = &mut self.graph.resources[res_id.0 as usize];
+        resource.writer = Some(self.pass_id);
+        if !resource.writers.contains(&self.pass_id) {
+            resource.writers.push(self.pass_id);
+        }
+        let pass = &mut self.graph.passes[self.pass_id.0 as usize];
+        if !pass.buffer_writes.contains(&res_id) {
+            pass.buffer_writes.push(res_id);
+        }
     }
 
     fn write_to_resource(&mut self, res_id: VirtualResourceId) {
@@ -511,6 +603,9 @@ impl<'g> PassBuilder<'g> {
                     sizing,
                     dimension,
                     depth_or_array_layers,
+                    mip_levels: 1,
+                    sample_count: None,
+                    default_clear_color: None,
                 },
             ),
         };

@@ -30,10 +30,6 @@ using Acacia;
     "C# throws InvalidOperationException with the native message."
 )]
 [assembly: NoCSharpTwin(
-    "acacia_render::AcaciaRenderFeatureScript",
-    "C# script features subclass AcaciaRenderFeatureAsset and override AddPasses."
-)]
-[assembly: NoCSharpTwin(
     "acacia_ui_api::UIEvent::edited",
     "C# matches InputEvent and reads InputEvent.Property directly."
 )]

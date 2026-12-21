@@ -36,13 +36,13 @@ fn a_3d_view_depth_tests_its_sprites_at_every_sample_count() {
     // The sprites draw into the target the meshes draw into, at the sample
     // count of the depth that hides them behind nearer meshes.
     for sample_count in [1, 4] {
-        let mut graph = RenderGraph::new(64, 64);
+        let mut graph = RhiRenderGraph::new(64, 64);
         graph.set_sample_count(sample_count);
         graph.add_pass("opaque", |builder| {
             builder.write_color("hdr", TextureFormat::Rgba16Float);
             builder.write_depth("depth", TextureFormat::Depth32Float);
         });
-        AcaciaSpritesFeature::with_target("hdr").build(&mut graph, &world);
+        acacia_render::engine::run_feature_passes(&AcaciaSpritesFeature::with_target("hdr"), &mut graph, &world);
 
         let reads_depth = acacia_render::debug::to_dot(&graph).contains("[label=\"depth\"]");
         assert!(reads_depth, "{sample_count}x");
@@ -255,7 +255,7 @@ fn render2d_target_format_distinguishes_graph_output_ldr_and_hdr() {
         64,
         TextureFormat::Bgra8UnormSrgb,
     ));
-    let graph = RenderGraph::new(64, 64);
+    let graph = RhiRenderGraph::new(64, 64);
     let settings = RenderTargetSettings {
         hdr_format: TextureFormat::Rgba16Float,
         ldr_format: TextureFormat::Rgba8Unorm,
@@ -281,13 +281,13 @@ fn non_world3d_sprites_ignore_existing_depth_resource() {
     use acacia_rhi::TextureFormat;
 
     let world = World::new();
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     graph.add_pass("opaque", |builder| {
         builder.write_color("hdr", TextureFormat::Rgba16Float);
         builder.write_depth("depth", TextureFormat::Depth32Float);
     });
 
-    AcaciaSpritesFeature::with_target("hdr").build(&mut graph, &world);
+    acacia_render::engine::run_feature_passes(&AcaciaSpritesFeature::with_target("hdr"), &mut graph, &world);
 
     let reads_depth = acacia_render::debug::to_dot(&graph).contains("[label=\"depth\"]");
     assert!(!reads_depth);
