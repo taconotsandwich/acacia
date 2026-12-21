@@ -1,4 +1,5 @@
 pub mod inline;
+mod leaf;
 mod table;
 mod taffy_view;
 

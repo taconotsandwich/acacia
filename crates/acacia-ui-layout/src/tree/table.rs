@@ -13,7 +13,7 @@ use crate::table::{
 };
 use acacia_ui_style::{BorderCollapse, BorderStyle, CaptionSide, TableLayout};
 use grid::{Grid, build_grid};
-use sizing::{Metric, cell_widths, distribute, fixed_widths, grow};
+use sizing::{Metric, cell_widths, distribute, fixed_widths, grow, grow_colspan_min};
 use taffy::{
     AlignSelf, AvailableSpace, AxisStaticPosition, Baselines, BoxSizing, CompactLength, Layout, LayoutInput,
     LayoutOutput, LayoutPartialTree, Line, NodeId, OofCandidate, OofCandidates, OofPositioningArea, Point, Rect,
@@ -363,7 +363,11 @@ where
     let table_frame = match &borders {
         Some(borders) => {
             apply_cell_borders(view.tree, &grid, borders);
-            half_borders(borders, 0..row_count, 0..column_count)
+            if column_count == 0 || row_count == 0 {
+                Rect::ZERO
+            } else {
+                half_borders(borders, 0..row_count, 0..column_count)
+            }
         }
         None => frame(&view.tree.node(table).style, parent_width),
     };
@@ -384,7 +388,8 @@ where
         Size::ZERO
     };
     let inherent = inputs.sizing_mode == SizingMode::InherentSize;
-    let style_width = inherent
+    let aspect_ratio = style.aspect_ratio.filter(|ratio| *ratio > 0.0);
+    let mut style_width = inherent
         .then(|| length(style.size.width.into_raw(), parent_width))
         .flatten()
         .map(|w| w + adjust.width);
@@ -392,9 +397,20 @@ where
         .then(|| length(style.size.height.into_raw(), inputs.parent_size.height))
         .flatten()
         .map(|h| h + adjust.height);
-    let min_width = length(style.min_size.width.into_raw(), parent_width).map(|w| w + adjust.width);
+    let mut min_width = length(style.min_size.width.into_raw(), parent_width).map(|w| w + adjust.width);
     let max_width = length(style.max_size.width.into_raw(), parent_width).map(|w| w + adjust.width);
     let min_height = length(style.min_size.height.into_raw(), inputs.parent_size.height).map(|h| h + adjust.height);
+    if let Some(ratio) = aspect_ratio {
+        if let Some(min_h) = min_height {
+            let transferred = ((min_h - adjust.height).max(0.0) * ratio) + adjust.width;
+            min_width = Some(min_width.map_or(transferred, |w| w.max(transferred)));
+        }
+        if style_width.is_none()
+            && let Some(height) = style_height
+        {
+            style_width = Some(((height - adjust.height).max(0.0) * ratio) + adjust.width);
+        }
+    }
     let fixed_layout = format.layout == TableLayout::Fixed && style_width.is_some();
 
     let caption_min = grid
@@ -452,7 +468,13 @@ where
         });
     }
 
-    let inner_width = Some((table_width - frame_x).max(0.0));
+    let row_width = Some(span(&widths, &shown_columns, 0..column_count, spacing[0]));
+    let shown_row_count = shown_rows.iter().filter(|&&shown| shown).count();
+    let table_inner_height = inputs
+        .known_dimensions
+        .height
+        .or(style_height)
+        .map(|h| (h - frame_y - gaps(shown_row_count, spacing[1])).max(0.0));
     let mut column_x = vec![0.0; column_count];
     let mut x = table_frame.left + if column_count > 0 { spacing[0] } else { 0.0 };
     for column in 0..column_count {
@@ -491,7 +513,10 @@ where
         };
         let mut probe = input(RunMode::ComputeSize, sizing, RequestedAxis::Vertical);
         probe.known_dimensions.width = Some(width);
-        probe.parent_size.width = inner_width;
+        probe.parent_size.width = row_width;
+        if cell.anonymous {
+            probe.parent_size.height = table_inner_height;
+        }
         probe.available_space.width = AvailableSpace::Definite(width);
         let style = &view.tree.node(cell.node).style;
         let styled = (!cell.anonymous)
@@ -500,7 +525,7 @@ where
             .map(|height| {
                 height
                     + if style.box_sizing == BoxSizing::ContentBox {
-                        frame(style, inner_width).top + frame(style, inner_width).bottom
+                        frame(style, row_width).top + frame(style, row_width).bottom
                     } else {
                         0.0
                     }
@@ -509,7 +534,7 @@ where
         let baseline = if cell.align == CellAlign::Baseline && !cell.anonymous {
             let mut probe = input(RunMode::PerformLayout, SizingMode::InherentSize, RequestedAxis::Both);
             probe.known_dimensions.width = Some(width);
-            probe.parent_size.width = inner_width;
+            probe.parent_size.width = row_width;
             probe.available_space.width = AvailableSpace::Definite(width);
             view.compute_child_layout(cell.node, probe)
                 .baselines
@@ -587,13 +612,15 @@ where
     };
     let (top_height, bottom_height) = (captions_height(CaptionSide::Top), captions_height(CaptionSide::Bottom));
 
-    let shown_row_count = shown_rows.iter().filter(|&&shown| shown).count();
-    let content_height = frame_y + heights.iter().sum::<f32>() + gaps(shown_row_count, spacing[1]);
+    let effective_rows = if column_count > 0 { shown_row_count } else { 0 };
+    let content_height = frame_y + heights.iter().sum::<f32>() + gaps(effective_rows, spacing[1]);
+    let ratio_height = aspect_ratio.map(|ratio| ((table_width - adjust.width).max(0.0) / ratio) + adjust.height);
     let wanted = inputs
         .known_dimensions
         .height
         .map(|height| height - top_height - bottom_height)
         .or(style_height)
+        .or(ratio_height)
         .map(|height| min_height.map_or(height, |min| height.max(min)))
         .or(min_height);
     let grid_height = match wanted {
@@ -742,19 +769,32 @@ where
         }
         .max(0.0);
         if !cell.anonymous {
-            set_shift(view.tree, cell.node, lift, inner_width);
+            set_shift(view.tree, cell.node, lift, row_width);
         }
         let mut perform = input(RunMode::PerformLayout, SizingMode::InherentSize, RequestedAxis::Both);
         perform.known_dimensions = Size {
             width: Some(width),
             height: (!cell.anonymous).then_some(height),
         };
-        perform.parent_size.width = inner_width;
+        perform.known_dimensions_are_definite.height = cell.anonymous
+            || table_inner_height.is_some()
+            || length(
+                view.tree.node(cell.node).style.size.height.into_raw(),
+                table_inner_height,
+            )
+            .is_some();
+        perform.parent_size.width = row_width;
+        if cell.anonymous {
+            perform.parent_size.height = Some(height);
+        }
         perform.available_space = Size {
             width: AvailableSpace::Definite(width),
             height: AvailableSpace::Definite(height),
         };
         let mut output = view.compute_child_layout(cell.node, perform);
+        if !cell.anonymous {
+            output.size = Size { width, height };
+        }
         let at = Point {
             x: column_x[cell.column],
             y: row_y[cell.row],
@@ -770,7 +810,7 @@ where
             x: at.x - parent.x,
             y: at.y - parent.y,
         };
-        place(view.tree, cell.node, next_order(), location, &output, inner_width);
+        place(view.tree, cell.node, next_order(), location, &output, row_width);
         output.oof_candidates.translate(at);
         candidates.append(&mut output.oof_candidates);
         slots.push(TableCellSlot {
@@ -841,7 +881,19 @@ where
         });
     }
 
-    let baseline = (0..row_count).find_map(|row| ascent[row].map(|ascent| row_y[row] + ascent));
+    let baseline = if row_count == 0 {
+        None
+    } else if let Some(first_ascent) = ascent[0] {
+        Some(row_y[0] + first_ascent)
+    } else {
+        let mut fallback: Option<f32> = None;
+        for cell in grid.cells.iter().filter(|cell| cell.row == 0 && !cell.anonymous) {
+            let bottom_edge = frame(&view.tree.node(cell.node).style, row_width).bottom;
+            let content_bottom = (row_y[0] + heights[0] - bottom_edge).max(row_y[0]);
+            fallback = Some(fallback.map_or(content_bottom, |best| best.max(content_bottom)));
+        }
+        Some(fallback.unwrap_or(row_y[0]))
+    };
     view.tree
         .node_mut(table)
         .table
@@ -917,7 +969,7 @@ where
     spanning.sort_by_key(|(range, _)| range.len());
     for (range, widths) in spanning {
         let gaps = spacing * (range.len() - 1) as f32;
-        grow(&mut metrics[range.clone()], widths.min - gaps, |metric| &mut metric.min);
+        grow_colspan_min(&mut metrics[range.clone()], widths.min - gaps);
         grow(&mut metrics[range], widths.max - gaps, |metric| &mut metric.max);
     }
     for metric in &mut metrics {

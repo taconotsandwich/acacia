@@ -187,3 +187,52 @@ fn table_columns_make_no_box_and_captions_establish_a_formatting_context() {
         taffy::Display::FlowRoot
     );
 }
+
+#[test]
+fn alignment_defaults_vertical_left_right_and_last_baseline_fallback() {
+    let default = computed_to_taffy(&ComputedStyle::default());
+    assert_eq!(default.justify_content, taffy::JustifyContent::NORMAL);
+    assert_eq!(default.align_items, taffy::AlignItems::NORMAL);
+
+    for direction in [acacia_text::Direction::Ltr, acacia_text::Direction::Rtl] {
+        for jc in [
+            JustifyContent::Left,
+            JustifyContent::Right,
+            JustifyContent::SafeLeft,
+            JustifyContent::SafeRight,
+        ] {
+            let style = ComputedStyle {
+                display: acacia_ui_style::Display::Flex,
+                flex_direction: acacia_ui_style::FlexDirection::Column,
+                direction,
+                justify_content: jc,
+                ..Default::default()
+            };
+            let converted = computed_to_taffy(&style);
+            assert_eq!(
+                converted.justify_content.keyword,
+                taffy::AlignContentKeyword::Start,
+                "column flex justify-content {jc:?} in {direction:?} must fall back to start"
+            );
+        }
+    }
+
+    let col_align = ComputedStyle {
+        display: acacia_ui_style::Display::Flex,
+        flex_direction: acacia_ui_style::FlexDirection::Column,
+        direction: acacia_text::Direction::Rtl,
+        align_items: AlignItems::Right,
+        ..Default::default()
+    };
+    assert_eq!(computed_to_taffy(&col_align).align_items, taffy::AlignItems::START);
+
+    let abs_last_baseline = ComputedStyle {
+        position: acacia_ui_style::Position::Absolute,
+        align_self: Some(AlignItems::LastBaseline),
+        justify_self: Some(AlignItems::LastBaseline),
+        ..Default::default()
+    };
+    let converted = computed_to_taffy(&abs_last_baseline);
+    assert_eq!(converted.align_self, Some(taffy::AlignItems::END));
+    assert_eq!(converted.justify_self, Some(taffy::AlignItems::END));
+}

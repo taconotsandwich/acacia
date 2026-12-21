@@ -24,7 +24,7 @@ macro_rules! rows_flex {
                     "flex-start", "flex-end", "center", "space-between", "space-around", "space-evenly",
                     "normal", "start", "end", "stretch", "left", "right"
                 ]),
-            initial "flex-start",
+            initial "normal",
             kinds [Keyword], editor control::KEYWORD, damage LAYOUT;
 
         23, "align-items", AlignItems -> align_items,
@@ -34,7 +34,7 @@ macro_rules! rows_flex {
                     "first baseline", "last baseline",
                     "normal", "start", "end", "self-start", "self-end", "left", "right"
                 ]),
-            initial "stretch",
+            initial "normal",
             kinds [Keyword], editor control::KEYWORD, damage LAYOUT;
 
         // `auto` defers to the parent's `align-items`, so it is stored as no value

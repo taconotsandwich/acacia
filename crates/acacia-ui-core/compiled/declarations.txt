@@ -108,27 +108,27 @@ schema_version 0
 21 flex-wrap 1500 nowrap
 21 flex-wrap 1501 wrap
 21 flex-wrap 1502 wrap-reverse
+22 justify-content 1606 normal
 22 justify-content 1600 flex-start
 22 justify-content 1601 flex-end
 22 justify-content 1602 center
 22 justify-content 1603 space-between
 22 justify-content 1604 space-around
 22 justify-content 1605 space-evenly
-22 justify-content 1606 normal
 22 justify-content 1607 start
 22 justify-content 1608 end
 22 justify-content 1609 stretch
 22 justify-content 160a left
 22 justify-content 160b right
-23 align-items 1703 stretch
+23 align-items 1705 normal
 23 align-items 1705 auto
 23 align-items 1700 flex-start
 23 align-items 1701 flex-end
 23 align-items 1702 center
+23 align-items 1703 stretch
 23 align-items 1704 baseline
 23 align-items 170c first baseline
 23 align-items 170d last baseline
-23 align-items 1705 normal
 23 align-items 1706 start
 23 align-items 1707 end
 23 align-items 1708 self-start

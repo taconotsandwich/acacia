@@ -53,19 +53,20 @@ pub(crate) struct CalcOverrides {
 }
 
 /// A deferred `min-*` or `max-*` limit that `taffy::LengthPercentageAuto`
-/// cannot encode directly: either a mixed `calc()` expression or an intrinsic
-/// sizing keyword (`min-content`, `max-content`, `fit-content`).
+/// cannot encode directly: a mixed `calc()` expression, an intrinsic sizing
+/// keyword (`min-content`, `max-content`, `fit-content`), or `stretch`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum DeferredLimit {
     Calc(CalcId),
     MinContent,
     MaxContent,
     FitContent,
+    Stretch,
 }
 
 impl DeferredLimit {
     pub(crate) fn is_intrinsic(self) -> bool {
-        !matches!(self, Self::Calc(_))
+        matches!(self, Self::MinContent | Self::MaxContent | Self::FitContent)
     }
 }
 
@@ -155,44 +156,6 @@ impl NodeCalc {
         } else {
             AnchoredSizes::default()
         };
-        resolve_anchored_dim(
-            self.width,
-            anchored_sizes.width,
-            parent_size.width,
-            &mut style.size.width,
-        );
-        resolve_anchored_dim(
-            self.height,
-            anchored_sizes.height,
-            parent_size.height,
-            &mut style.size.height,
-        );
-        resolve_dim(self.flex_basis, flex_basis_parent, &mut style.flex_basis);
-        resolve_limit_calc(
-            self.min_width,
-            anchored_sizes.min_width,
-            parent_size.width,
-            &mut style.min_size.width,
-        );
-        resolve_limit_calc(
-            self.min_height,
-            anchored_sizes.min_height,
-            parent_size.height,
-            &mut style.min_size.height,
-        );
-        resolve_limit_calc(
-            self.max_width,
-            anchored_sizes.max_width,
-            parent_size.width,
-            &mut style.max_size.width,
-        );
-        resolve_limit_calc(
-            self.max_height,
-            anchored_sizes.max_height,
-            parent_size.height,
-            &mut style.max_size.height,
-        );
-
         resolve_anchored_margin(
             self.margin.left,
             anchored_sizes.margin.left,
@@ -227,6 +190,69 @@ impl NodeCalc {
         resolve_lp_zero(self.border.right, parent_size.width, &mut style.border.right);
         resolve_lp_zero(self.border.top, parent_size.width, &mut style.border.top);
         resolve_lp_zero(self.border.bottom, parent_size.width, &mut style.border.bottom);
+
+        use taffy::ResolveOrZero;
+        let resolved_margin = style.margin.resolve_or_zero(parent_size.width, |_, _| 0.0);
+        let box_adj = if style.box_sizing == taffy::BoxSizing::ContentBox {
+            let pad = style.padding.resolve_or_zero(parent_size.width, |_, _| 0.0);
+            let bdr = style.border.resolve_or_zero(parent_size.width, |_, _| 0.0);
+            taffy::Size {
+                width: pad.left + pad.right + bdr.left + bdr.right,
+                height: pad.top + pad.bottom + bdr.top + bdr.bottom,
+            }
+        } else {
+            taffy::Size::ZERO
+        };
+
+        resolve_anchored_dim(
+            self.width,
+            anchored_sizes.width,
+            parent_size.width,
+            &mut style.size.width,
+        );
+        resolve_anchored_dim(
+            self.height,
+            anchored_sizes.height,
+            parent_size.height,
+            &mut style.size.height,
+        );
+        resolve_dim(self.flex_basis, flex_basis_parent, &mut style.flex_basis);
+        resolve_limit(
+            self.min_width,
+            anchored_sizes.min_width,
+            parent_size.width,
+            resolved_margin.left + resolved_margin.right,
+            box_adj.width,
+            true,
+            &mut style.min_size.width,
+        );
+        resolve_limit(
+            self.min_height,
+            anchored_sizes.min_height,
+            parent_size.height,
+            resolved_margin.top + resolved_margin.bottom,
+            box_adj.height,
+            true,
+            &mut style.min_size.height,
+        );
+        resolve_limit(
+            self.max_width,
+            anchored_sizes.max_width,
+            parent_size.width,
+            resolved_margin.left + resolved_margin.right,
+            box_adj.width,
+            false,
+            &mut style.max_size.width,
+        );
+        resolve_limit(
+            self.max_height,
+            anchored_sizes.max_height,
+            parent_size.height,
+            resolved_margin.top + resolved_margin.bottom,
+            box_adj.height,
+            false,
+            &mut style.max_size.height,
+        );
 
         resolve_inset(self.inset.left, anchored.left, parent_size.width, &mut style.inset.left);
         resolve_inset(
@@ -496,22 +522,37 @@ fn resolve_inset(
     };
 }
 
-fn resolve_limit_calc(
+fn resolve_limit(
     limit: Option<DeferredLimit>,
     anchored: Option<taffy::LengthPercentageAuto>,
     basis: Option<f32>,
+    margin_sum: f32,
+    box_adj: f32,
+    is_min: bool,
     dst: &mut taffy::LengthPercentageAuto,
 ) {
-    let Some(DeferredLimit::Calc(id)) = limit else {
-        return;
-    };
-    *dst = match (anchored, basis) {
-        (Some(measured), _) => measured,
-        (None, Some(b)) => id
-            .evaluate_anchored_with(b, &mut |_, _| None, &mut |_, _| None)
-            .map_or_else(taffy::LengthPercentageAuto::auto, taffy::LengthPercentageAuto::length),
-        (None, None) => taffy::LengthPercentageAuto::auto(),
-    };
+    match limit {
+        Some(DeferredLimit::Calc(id)) => {
+            *dst = match (anchored, basis) {
+                (Some(measured), _) => measured,
+                (None, Some(b)) => id
+                    .evaluate_anchored_with(b, &mut |_, _| None, &mut |_, _| None)
+                    .map_or_else(taffy::LengthPercentageAuto::auto, taffy::LengthPercentageAuto::length),
+                (None, None) => taffy::LengthPercentageAuto::auto(),
+            };
+        }
+        Some(DeferredLimit::Stretch) => {
+            *dst = match basis {
+                Some(b) => {
+                    let outer = (b - margin_sum).max(0.0);
+                    taffy::LengthPercentageAuto::length((outer - box_adj).max(0.0))
+                }
+                None if is_min => taffy::LengthPercentageAuto::length(0.0),
+                None => taffy::LengthPercentageAuto::auto(),
+            };
+        }
+        _ => {}
+    }
 }
 
 fn resolve_anchored_margin(

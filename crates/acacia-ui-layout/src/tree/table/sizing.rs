@@ -155,30 +155,99 @@ pub(super) fn distribute(metrics: &[Metric], target: f32) -> Vec<f32> {
     widths
 }
 
+/// Distributes a colspan cell's minimum width across `tracks` per CSS Tables 3
+/// §4.3: below the min-content-specified guess, only fixed-width columns grow
+/// by an equal fraction of their room (`max - min`); above it, fixed columns
+/// reach their specified width and the remainder goes to non-fixed columns.
+pub(super) fn grow_colspan_min(tracks: &mut [Metric], need: f32) {
+    let min_sum: f32 = tracks.iter().map(|track| track.min).sum();
+    if need <= min_sum || tracks.is_empty() {
+        return;
+    }
+    let is_fixed = |track: &Metric| track.fixed && track.percent.is_none();
+    let spec_sum: f32 = tracks
+        .iter()
+        .map(|track| {
+            if is_fixed(track) {
+                track.max.max(track.min)
+            } else {
+                track.min
+            }
+        })
+        .sum();
+    if need <= spec_sum && spec_sum > min_sum {
+        let ratio = (need - min_sum) / (spec_sum - min_sum);
+        for track in tracks.iter_mut() {
+            if is_fixed(track) {
+                let room = (track.max - track.min).max(0.0);
+                track.min += room * ratio;
+            }
+        }
+        return;
+    }
+    for track in tracks.iter_mut() {
+        if is_fixed(track) {
+            track.min = track.min.max(track.max);
+        }
+    }
+    let have: f32 = tracks.iter().map(|track| track.min).sum();
+    if need <= have {
+        return;
+    }
+    let deficit = need - have;
+    let non_fixed: Vec<usize> = (0..tracks.len()).filter(|&i| !is_fixed(&tracks[i])).collect();
+    let recipients: Vec<usize> = if non_fixed.is_empty() {
+        (0..tracks.len()).collect()
+    } else {
+        non_fixed
+    };
+    let total: f32 = recipients.iter().map(|&i| tracks[i].max).sum();
+    let count = recipients.len() as f32;
+    for &i in &recipients {
+        let share = if total > 0.0 {
+            tracks[i].max / total
+        } else {
+            1.0 / count
+        };
+        tracks[i].min += deficit * share;
+    }
+}
+
 /// Column widths of the fixed table layout: the columns' own widths, then
 /// the widths of the cells in the first row, with what `inner` has left
-/// shared by the columns neither sets.
+/// shared by the columns neither sets (or, when none are `auto`, by fixed
+/// columns in proportion to their widths per CSS Tables 3 §4.4).
 pub(super) fn fixed_widths(tree: &LayoutTree, grid: &Grid, inner: f32, spacing: f32) -> Vec<f32> {
     let mut widths: Vec<Option<f32>> = grid
         .columns
         .iter()
         .map(|column| length(column.width.into_raw(), Some(inner)))
         .collect();
+    let mut is_percent: Vec<bool> = grid
+        .columns
+        .iter()
+        .map(|column| percent(column.width.into_raw()).is_some())
+        .collect();
     for cell in grid.cells.iter().filter(|cell| cell.row == 0 && !cell.anonymous) {
         let style = &tree.node(cell.node).style;
         let Some(width) = length(style.size.width.into_raw(), Some(inner)) else {
             continue;
         };
-        let adjust = if style.box_sizing == BoxSizing::ContentBox {
-            let padding = style.padding.resolve_or_zero(Some(inner), no_calc);
-            let border = style.border.resolve_or_zero(Some(inner), no_calc);
-            padding.left + padding.right + border.left + border.right
+        let cell_pct = percent(style.size.width.into_raw()).is_some();
+        let padding = style.padding.resolve_or_zero(Some(inner), no_calc);
+        let border = style.border.resolve_or_zero(Some(inner), no_calc);
+        let edges = padding.left + padding.right + border.left + border.right;
+        let outer = if style.box_sizing == BoxSizing::ContentBox {
+            width + edges
         } else {
-            0.0
+            width.max(edges)
         };
-        let each = ((width + adjust - spacing * (cell.columns - 1) as f32) / cell.columns as f32).max(0.0);
-        for slot in &mut widths[cell.column..cell.column + cell.columns] {
-            slot.get_or_insert(each);
+        let each = ((outer - spacing * (cell.columns - 1) as f32) / cell.columns as f32).max(0.0);
+        for index in cell.column..cell.column + cell.columns {
+            if widths[index].is_none() {
+                widths[index] = Some(each);
+                is_percent[index] = cell_pct;
+            }
         }
     }
     let assigned: f32 = widths.iter().flatten().sum();
@@ -190,13 +259,25 @@ pub(super) fn fixed_widths(tree: &LayoutTree, grid: &Grid, inner: f32, spacing: 
             .map(|width| width.unwrap_or(rest / open as f32))
             .collect();
     }
-    let count = widths.len() as f32;
-    widths
-        .into_iter()
-        .flatten()
-        .map(|width| {
-            let share = if assigned > 0.0 { width / assigned } else { 1.0 / count };
-            width + rest * share
-        })
-        .collect()
+    let mut resolved: Vec<f32> = widths.into_iter().flatten().collect();
+    if rest <= 0.0 || resolved.is_empty() {
+        return resolved;
+    }
+    let fixed_indices: Vec<usize> = (0..resolved.len()).filter(|&i| !is_percent[i]).collect();
+    let recipients: Vec<usize> = if fixed_indices.is_empty() {
+        (0..resolved.len()).collect()
+    } else {
+        fixed_indices
+    };
+    let recipient_sum: f32 = recipients.iter().map(|&i| resolved[i]).sum();
+    let count = recipients.len() as f32;
+    for &i in &recipients {
+        let share = if recipient_sum > 0.0 {
+            resolved[i] / recipient_sum
+        } else {
+            1.0 / count
+        };
+        resolved[i] += rest * share;
+    }
+    resolved
 }

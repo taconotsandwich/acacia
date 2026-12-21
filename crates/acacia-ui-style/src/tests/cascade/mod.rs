@@ -649,3 +649,68 @@ fn var_resolving_to_css_wide_keywords_acts_as_keyword_including_revert_and_all()
     assert_eq!(bad_diags.len(), 1);
     assert_eq!(bad.color, parent.color, "IACVT falls back to unset/inherited");
 }
+
+#[test]
+fn table_presentational_width_and_height_attributes_resolve_below_author_css() {
+    use crate::LengthPercentageAuto;
+    use crate::selector::DomAccess;
+    use acacia_core::Entity;
+
+    struct SingleEl<'a> {
+        tag: &'a str,
+        attrs: &'a [(&'a str, &'a str)],
+    }
+
+    impl DomAccess for SingleEl<'_> {
+        fn tag(&self, _: Entity) -> &str {
+            self.tag
+        }
+        fn id(&self, _: Entity) -> Option<&str> {
+            None
+        }
+        fn classes(&self, _: Entity) -> &[String] {
+            &[]
+        }
+        fn attribute(&self, _: Entity, name: &str) -> Option<&str> {
+            self.attrs.iter().find(|(k, _)| *k == name).map(|(_, v)| *v)
+        }
+        fn pseudo_state(&self, _: Entity) -> crate::PseudoState {
+            crate::PseudoState::empty()
+        }
+        fn parent_idx(&self, _: Entity) -> Option<Entity> {
+            None
+        }
+        fn child_count(&self, _: Entity) -> usize {
+            0
+        }
+        fn child_at(&self, _: Entity, _: usize) -> Option<Entity> {
+            None
+        }
+        fn inline_declarations(&self, _: Entity) -> &[crate::specified::Declaration] {
+            &[]
+        }
+    }
+
+    let e = Entity::new(0, 1);
+    let ctx = StyleContext::on(MediaEnvironment::default());
+
+    let td_pct = SingleEl {
+        tag: "td",
+        attrs: &[("width", "0.5%"), ("height", "25")],
+    };
+    let (style, _) = StyleResolver::resolve_with_diagnostics(&td_pct, e, None, &[], ctx);
+    assert_eq!(style.width, LengthPercentageAuto::Percent(0.5));
+    assert_eq!(style.height, LengthPercentageAuto::Px(25.0));
+
+    let td_zero = SingleEl {
+        tag: "td",
+        attrs: &[("width", "0"), ("height", "0%")],
+    };
+    let (zero_style, _) = StyleResolver::resolve_with_diagnostics(&td_zero, e, None, &[], ctx);
+    assert_eq!(zero_style.width, LengthPercentageAuto::Auto);
+    assert_eq!(zero_style.height, LengthPercentageAuto::Auto);
+
+    let sheet = crate::parse_stylesheet("td { width: 120px; }").unwrap();
+    let (override_style, _) = StyleResolver::resolve_with_diagnostics(&td_pct, e, None, &[sheet], ctx);
+    assert_eq!(override_style.width, LengthPercentageAuto::Px(120.0));
+}
