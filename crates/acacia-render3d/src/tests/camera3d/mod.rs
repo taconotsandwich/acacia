@@ -21,15 +21,15 @@ fn identity_transform() -> WorldTransform3D {
 #[test]
 fn viewport_aspect_tracks_target_size() {
     let full = CameraViewport::FULL;
-    assert!((full.aspect(1920, 1080) - 1920.0 / 1080.0).abs() < 1.0e-3);
-    assert!((full.aspect(800, 600) - 800.0 / 600.0).abs() < 1.0e-3);
+    assert!((acacia_render::engine::viewport_aspect(full, 1920, 1080) - 1920.0 / 1080.0).abs() < 1.0e-3);
+    assert!((acacia_render::engine::viewport_aspect(full, 800, 600) - 800.0 / 600.0).abs() < 1.0e-3);
     let half = CameraViewport {
         x: 0.5,
         y: 0.0,
         width: 0.5,
         height: 1.0,
     };
-    assert!((half.aspect(1000, 1000) - 0.5).abs() < 1.0e-2);
+    assert!((acacia_render::engine::viewport_aspect(half, 1000, 1000) - 0.5).abs() < 1.0e-2);
 }
 
 #[test]
@@ -207,7 +207,7 @@ fn viewport_converts_to_pixel_rect() {
         height: 0.25,
     };
     assert_eq!(
-        viewport.pixel_rect(1920, 1080),
+        acacia_render::engine::viewport_pixel_rect(viewport, 1920, 1080),
         CameraViewportPixels {
             x: 480,
             y: 540,

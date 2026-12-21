@@ -3,11 +3,7 @@ use acacia_environment::{VolumetricFog, register_fog_descriptor};
 
 #[test]
 fn fog_scene_loading_validates_the_medium() {
-    let authored = VolumetricFog {
-        anisotropy: -0.7,
-        density: 0.08,
-        ..Default::default()
-    };
+    let authored = VolumetricFog::default().with_anisotropy(-0.7).with_density(0.08);
     let mut registry = acacia_node::NodeComponentRegistry::new();
     register_fog_descriptor(&mut registry);
     let descriptor = registry.get_by_name("VolumetricFog").unwrap();

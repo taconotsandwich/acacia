@@ -234,15 +234,12 @@ fn render_fog_view(world: &mut World) {
 
 /// The camera at the origin, looking down +Z with +Y up.
 fn camera() -> Camera3D {
-    Camera3D {
-        projection_type: ProjectionType::Perspective {
-            fov_y: FOV_Y,
-            aspect: 1.0,
-            near: NEAR,
-            far: FAR,
-        },
-        ..Camera3D::default()
-    }
+    Camera3D::default().with_projection_type(ProjectionType::Perspective {
+        fov_y: FOV_Y,
+        aspect: 1.0,
+        near: NEAR,
+        far: FAR,
+    })
 }
 
 /// The depth-buffer value of a point `view_depth` metres in front of the

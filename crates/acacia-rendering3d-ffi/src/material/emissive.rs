@@ -84,7 +84,7 @@ pub unsafe extern "C" fn acacia_material_set_pbr_slot(
                 set_last_error("invalid PBR slot value");
                 return StatusCode::InvalidArgument;
             }
-            if let Err(error) = candidate.validate_subsurface() {
+            if let Err(error) = acacia_material::engine::pbr_validate_subsurface(&candidate) {
                 set_last_error(error);
                 return StatusCode::InvalidArgument;
             }

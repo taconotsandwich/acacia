@@ -257,8 +257,9 @@ fn build_chunk(
         };
         let first = instances.len() as u32;
         let mut bounds: Option<(Vec3, Vec3)> = None;
+        let mesh_bounds = mesh.bounds();
         for transform in transforms {
-            let (min, max) = transformed_box(mesh.bounds.min, mesh.bounds.max, transform);
+            let (min, max) = transformed_box(mesh_bounds.min, mesh_bounds.max, transform);
             bounds = Some(bounds.map_or((min, max), |(lo, hi)| (lo.min(min), hi.max(max))));
             let center = (min + max) * 0.5;
             instances.push(InstanceData {

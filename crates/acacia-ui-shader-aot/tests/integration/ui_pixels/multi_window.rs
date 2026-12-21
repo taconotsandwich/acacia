@@ -88,10 +88,7 @@ fn multi_window_world(gpu: &acacia_gpu::GpuDevice, format: TextureFormat) -> Wor
         ..WindowState::default()
     });
     world.insert_resource(windows);
-    world.insert_resource(ScreenSize {
-        width: SIZE,
-        height: SIZE,
-    });
+    world.insert_resource(ScreenSize::new(SIZE, SIZE));
     world.insert_resource(acacia_text::GlyphAtlas::new());
     world.insert_resource(UIGpuBuffers::new());
     world
@@ -127,10 +124,7 @@ fn secondary_window_renders_its_own_overlay_canvas_at_its_own_scale_and_excludes
 
     // Execute secondary window at 128x64: must draw green + 2x scaled blue layer, zero red bleed.
     world.insert_resource(CurrentRenderWindow(SECOND_WINDOW));
-    world.insert_resource(ScreenSize {
-        width: SIZE * 2,
-        height: SIZE,
-    });
+    world.insert_resource(ScreenSize::new(SIZE * 2, SIZE));
     acacia_ui_paint::ui_gpu_upload_system(&mut world);
     let secondary_pixels = render_prepared(
         &gpu,
@@ -160,10 +154,7 @@ fn secondary_window_renders_its_own_overlay_canvas_at_its_own_scale_and_excludes
 
     // Execute primary window at 64x64: must draw red only, zero green/blue bleed from secondary.
     world.insert_resource(CurrentRenderWindow(PRIMARY_WINDOW_ID));
-    world.insert_resource(ScreenSize {
-        width: SIZE,
-        height: SIZE,
-    });
+    world.insert_resource(ScreenSize::new(SIZE, SIZE));
     acacia_ui_paint::ui_gpu_upload_system(&mut world);
     let primary_pixels = render_prepared(
         &gpu,
@@ -219,10 +210,7 @@ fn secondary_window_renders_its_own_screen_camera_canvas_without_primary_bleed()
     world.insert_resource(list);
 
     world.insert_resource(CurrentRenderWindow(SECOND_WINDOW));
-    world.insert_resource(ScreenSize {
-        width: SIZE,
-        height: SIZE,
-    });
+    world.insert_resource(ScreenSize::new(SIZE, SIZE));
     acacia_ui_paint::ui_gpu_upload_system(&mut world);
 
     // Graph for secondary window emits only 1 ui_screen_camera pass (not primary's pass).

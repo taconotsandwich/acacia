@@ -188,9 +188,13 @@ pub fn sync_morph_targets_to_render(
             .expect("morph sync state was just cached");
 
         if let Some(renderer) = skinned_renderer {
-            if !unchanged || state.output_revision != renderer.morph_revision() {
-                renderer.set_morphs(Arc::clone(&state.targets), state.active.clone());
-                state.output_revision = renderer.morph_revision();
+            if !unchanged || state.output_revision != acacia_render3d::engine::skinned_mesh_morph_revision(renderer) {
+                acacia_render3d::engine::skinned_mesh_set_morphs(
+                    renderer,
+                    Arc::clone(&state.targets),
+                    state.active.clone(),
+                );
+                state.output_revision = acacia_render3d::engine::skinned_mesh_morph_revision(renderer);
             }
             continue;
         }
@@ -198,20 +202,20 @@ pub fn sync_morph_targets_to_render(
             continue;
         }
 
-        if mesh_filter.mesh.get().is_none() {
-            let mesh_id = mesh_filter.mesh.id();
+        if mesh_filter.mesh().get().is_none() {
+            let mesh_id = mesh_filter.mesh().id();
             match server.get_handle::<Mesh>(mesh_id) {
                 Some(handle) => {
-                    mesh_filter.mesh = handle;
+                    mesh_filter.set_mesh(handle);
                 }
                 _ => {
-                    if mesh_filter.mesh.state() == AssetState::NotLoaded && server.has_catalog_entry(mesh_id) {
-                        mesh_filter.mesh = server.load::<Mesh>(mesh_id);
+                    if mesh_filter.mesh().state() == AssetState::NotLoaded && server.has_catalog_entry(mesh_id) {
+                        mesh_filter.set_mesh(server.load::<Mesh>(mesh_id));
                     }
                 }
             }
         }
-        let Some(mesh) = mesh_filter.mesh.get() else {
+        let Some(mesh) = mesh_filter.mesh().get() else {
             continue;
         };
         let (Some(gpu), Some(buffers), Some(uploads), Some(overrides), Some(deformed)) = (

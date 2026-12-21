@@ -159,7 +159,7 @@ fn deferred_points_read_through_and_flush() {
         );
 
         assert_eq!(get_position(entity, 1).map(|p| p.x), Some(4.0));
-        let stored = scope.with_mut(|world| world.get_component::<LineRenderer>(e).unwrap().points.len());
+        let stored = scope.with_mut(|world| world.get_component::<LineRenderer>(e).unwrap().points().len());
         assert_eq!(stored, 0);
 
         end_script_overlay();
@@ -170,7 +170,8 @@ fn deferred_points_read_through_and_flush() {
     flush_core_commands(&mut world);
 
     let e = acacia_core::Entity::from(entity);
-    let points = &world.get_component::<LineRenderer>(e).unwrap().points;
+    let line = world.get_component::<LineRenderer>(e).unwrap();
+    let points = line.points();
     assert_eq!(points.len(), 2);
     assert_eq!(points[1], glam::Vec3::new(4.0, 5.0, 6.0));
 

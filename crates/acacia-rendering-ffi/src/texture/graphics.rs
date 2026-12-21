@@ -38,7 +38,7 @@ fn blit_texture_to_render_texture(world: &mut World, src: u64, dst: u64) -> Stat
             texture.width,
             texture.height,
             texture.format,
-            texture.cpu_buffer.clone(),
+            acacia_gpu::engine::RuntimeTextureState::of(texture).cpu_buffer.clone(),
         )
     };
 

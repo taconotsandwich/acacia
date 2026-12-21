@@ -1,12 +1,8 @@
-use std::any::Any;
 use std::collections::HashMap;
 
 use acacia_core::MaterialPipelineKind;
 use acacia_ecs::Resource;
-use acacia_gpu::{
-    BindGroupStore, BufferStore, GpuBindGroupId, GpuBindGroupLayoutId, GpuBufferId, GpuDevice, GpuSamplerId,
-    GpuTextureId, RuntimeTexture, SamplerCache, TextureStore,
-};
+use acacia_gpu::{GpuBindGroupLayoutId, GpuSamplerId, GpuTextureId, RuntimeTexture};
 use acacia_image::Texture;
 use acacia_loader::Handle;
 use acacia_render3d::MaterialId;
@@ -290,29 +286,12 @@ impl MaterialGpuSignature {
 }
 
 /// Marker trait for materials. Enables type-erased storage in MaterialStore.
-pub trait Material: Send + Sync + 'static {
-    fn as_any(&self) -> &dyn Any;
-    fn as_any_mut(&mut self) -> &mut dyn Any;
-    fn pipeline_kind(&self) -> MaterialPipelineKind;
+pub trait Material: crate::engine::MaterialEngine {
     fn alpha_mode(&self) -> AlphaMode;
     /// Whether the material renders both faces (disables back-face culling and
     /// flips the shading normal on back faces). Single-sided by default.
     fn double_sided(&self) -> bool {
         false
-    }
-    /// Drive the material's base-color from a live runtime texture (e.g. a video
-    /// surface). Materials that support a runtime base texture override this to
-    /// store the handle; the default is a no-op so unsupported materials simply
-    /// ignore the request. Setting the same handle each frame is cheap: the GPU
-    /// signature only changes when the handle itself does.
-    fn set_base_runtime_texture(&mut self, _texture: Option<GpuHandle<RuntimeTexture>>) {}
-    fn texture_sources(&self) -> MaterialTextureSources<'_> {
-        match self.pipeline_kind() {
-            MaterialPipelineKind::Unlit => MaterialTextureSources::Unlit(UnlitTextureSources::default()),
-            MaterialPipelineKind::Lit => MaterialTextureSources::Lit(LitTextureSources::default()),
-            MaterialPipelineKind::Pbr => MaterialTextureSources::Pbr(PbrTextureSources::default()),
-            MaterialPipelineKind::Stylized => MaterialTextureSources::Stylized(StylizedTextureSources::default()),
-        }
     }
 
     /// Whether this material declares shading lobes the G-buffer cannot
@@ -332,67 +311,6 @@ pub trait Material: Send + Sync + 'static {
     /// there.
     fn has_transmission(&self) -> bool {
         false
-    }
-
-    fn pass_info(&self) -> MaterialPassInfo {
-        MaterialPassInfo::for_builtin_with_lobes(
-            self.pipeline_kind(),
-            self.alpha_mode(),
-            self.has_forward_lobes(),
-            self.has_transmission(),
-        )
-    }
-
-    fn gpu_signature_for_textures(
-        &self,
-        texture_bindings: &MaterialTextureBindings,
-        _profiles: Option<&crate::DiffusionProfileTable>,
-    ) -> MaterialGpuSignature {
-        MaterialGpuSignature::new(self.pipeline_kind(), self.alpha_mode(), texture_bindings, &[])
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    #[doc(hidden)]
-    fn create_gpu_bind_group(
-        &self,
-        _gpu: &GpuDevice,
-        _buffers: &mut BufferStore,
-        _bind_groups: &mut BindGroupStore,
-        _textures: &TextureStore,
-        _samplers: &SamplerCache,
-        _layout: GpuBindGroupLayoutId,
-        _texture: GpuTextureId,
-        _sampler: GpuSamplerId,
-        _texture_ready: bool,
-    ) -> Option<(GpuBufferId, GpuBindGroupId)> {
-        None
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    #[doc(hidden)]
-    fn create_gpu_bind_group_with_textures(
-        &self,
-        gpu: &GpuDevice,
-        buffers: &mut BufferStore,
-        bind_groups: &mut BindGroupStore,
-        textures: &TextureStore,
-        samplers: &SamplerCache,
-        layout: GpuBindGroupLayoutId,
-        texture_bindings: MaterialTextureBindings,
-        _profiles: Option<&crate::DiffusionProfileTable>,
-    ) -> Option<(GpuBufferId, GpuBindGroupId)> {
-        let base = texture_bindings.base();
-        self.create_gpu_bind_group(
-            gpu,
-            buffers,
-            bind_groups,
-            textures,
-            samplers,
-            layout,
-            base.texture,
-            base.sampler,
-            base.ready,
-        )
     }
 }
 

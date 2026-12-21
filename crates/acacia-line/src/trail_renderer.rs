@@ -6,7 +6,8 @@ use acacia_ecs::{
 };
 use glam::Vec3;
 
-use crate::ribbon::{LineRibbon, RibbonShape};
+use crate::engine::TrailRendererState;
+use crate::ribbon::RibbonShape;
 use crate::types::{LineAlignment, TextureMode};
 
 const MAX_TRAIL_SAMPLES_PER_UPDATE: usize = 4096;
@@ -221,39 +222,30 @@ impl<'a> ExactSizeIterator for TrailPointIter<'a> {}
 #[component(name = "TrailRenderer", enableable)]
 pub struct TrailRenderer {
     /// Duration in seconds that each trail point persists.
-    pub time: f32,
+    pub(crate) time: f32,
     /// Minimum world-space distance before a new point is recorded.
-    pub min_vertex_distance: f32,
+    pub(crate) min_vertex_distance: f32,
     /// Width at the newest end of the trail.
-    pub start_width: f32,
+    pub(crate) start_width: f32,
     /// Width at the oldest (fading) end of the trail.
-    pub end_width: f32,
+    pub(crate) end_width: f32,
     /// RGBA color at the newest end.
-    pub start_color: Color,
+    pub(crate) start_color: Color,
     /// RGBA color at the oldest end.
-    pub end_color: Color,
+    pub(crate) end_color: Color,
     /// Number of smoothing subdivisions at corners.
-    pub corner_vertices: u32,
+    pub(crate) corner_vertices: u32,
     /// Number of rounded end-cap subdivisions.
-    pub end_cap_vertices: u32,
+    pub(crate) end_cap_vertices: u32,
     /// How the trail ribbon is oriented.
-    pub alignment: LineAlignment,
+    pub(crate) alignment: LineAlignment,
     /// How UV.x is generated along the trail.
-    pub texture_mode: TextureMode,
+    pub(crate) texture_mode: TextureMode,
     /// If true, destroy the entity when the trail fully fades and emission stops.
-    pub autodestruct: bool,
+    pub(crate) autodestruct: bool,
     /// Whether new points are being recorded.
-    pub emitting: bool,
-    /// Interpolated oldest point at the lifetime boundary for smooth expiry.
-    pub(crate) partial_point: Option<TrailPoint>,
-    /// Ring buffer of recorded trail points.
-    pub(crate) ring_buffer: TrailRingBuffer,
-    /// The points the GPU expands into the ribbon, rebuilt during `PreRender`.
-    #[doc(hidden)]
-    pub ribbon: LineRibbon,
-    /// Movement sampling state retained between frames.
-    #[doc(hidden)]
-    pub sampling: TrailSamplingState,
+    pub(crate) emitting: bool,
+    pub(crate) state: TrailRendererState,
 }
 
 impl Default for TrailRenderer {
@@ -271,25 +263,189 @@ impl Default for TrailRenderer {
             texture_mode: TextureMode::Stretch,
             autodestruct: false,
             emitting: true,
-            partial_point: None,
-            ring_buffer: TrailRingBuffer::default(),
-            ribbon: LineRibbon::default(),
-            sampling: TrailSamplingState::default(),
+            state: TrailRendererState::default(),
         }
     }
 }
 
 impl TrailRenderer {
+    pub fn time(&self) -> f32 {
+        self.time
+    }
+
+    pub fn set_time(&mut self, time: f32) {
+        self.time = time;
+    }
+
+    #[must_use]
+    pub fn with_time(mut self, time: f32) -> Self {
+        self.time = time;
+        self
+    }
+
+    pub fn min_vertex_distance(&self) -> f32 {
+        self.min_vertex_distance
+    }
+
+    pub fn set_min_vertex_distance(&mut self, distance: f32) {
+        self.min_vertex_distance = distance;
+    }
+
+    #[must_use]
+    pub fn with_min_vertex_distance(mut self, distance: f32) -> Self {
+        self.min_vertex_distance = distance;
+        self
+    }
+
+    pub fn start_width(&self) -> f32 {
+        self.start_width
+    }
+
+    pub fn set_start_width(&mut self, width: f32) {
+        self.start_width = width;
+    }
+
+    #[must_use]
+    pub fn with_start_width(mut self, width: f32) -> Self {
+        self.start_width = width;
+        self
+    }
+
+    pub fn end_width(&self) -> f32 {
+        self.end_width
+    }
+
+    pub fn set_end_width(&mut self, width: f32) {
+        self.end_width = width;
+    }
+
+    #[must_use]
+    pub fn with_end_width(mut self, width: f32) -> Self {
+        self.end_width = width;
+        self
+    }
+
+    pub fn start_color(&self) -> Color {
+        self.start_color
+    }
+
+    pub fn set_start_color(&mut self, color: Color) {
+        self.start_color = color;
+    }
+
+    #[must_use]
+    pub fn with_start_color(mut self, color: Color) -> Self {
+        self.start_color = color;
+        self
+    }
+
+    pub fn end_color(&self) -> Color {
+        self.end_color
+    }
+
+    pub fn set_end_color(&mut self, color: Color) {
+        self.end_color = color;
+    }
+
+    #[must_use]
+    pub fn with_end_color(mut self, color: Color) -> Self {
+        self.end_color = color;
+        self
+    }
+
+    pub fn corner_vertices(&self) -> u32 {
+        self.corner_vertices
+    }
+
+    pub fn set_corner_vertices(&mut self, count: u32) {
+        self.corner_vertices = count;
+    }
+
+    #[must_use]
+    pub fn with_corner_vertices(mut self, count: u32) -> Self {
+        self.corner_vertices = count;
+        self
+    }
+
+    pub fn end_cap_vertices(&self) -> u32 {
+        self.end_cap_vertices
+    }
+
+    pub fn set_end_cap_vertices(&mut self, count: u32) {
+        self.end_cap_vertices = count;
+    }
+
+    #[must_use]
+    pub fn with_end_cap_vertices(mut self, count: u32) -> Self {
+        self.end_cap_vertices = count;
+        self
+    }
+
+    pub fn alignment(&self) -> LineAlignment {
+        self.alignment
+    }
+
+    pub fn set_alignment(&mut self, alignment: LineAlignment) {
+        self.alignment = alignment;
+    }
+
+    #[must_use]
+    pub fn with_alignment(mut self, alignment: LineAlignment) -> Self {
+        self.alignment = alignment;
+        self
+    }
+
+    pub fn texture_mode(&self) -> TextureMode {
+        self.texture_mode
+    }
+
+    pub fn set_texture_mode(&mut self, texture_mode: TextureMode) {
+        self.texture_mode = texture_mode;
+    }
+
+    #[must_use]
+    pub fn with_texture_mode(mut self, texture_mode: TextureMode) -> Self {
+        self.texture_mode = texture_mode;
+        self
+    }
+
+    pub fn autodestruct(&self) -> bool {
+        self.autodestruct
+    }
+
+    pub fn set_autodestruct(&mut self, autodestruct: bool) {
+        self.autodestruct = autodestruct;
+    }
+
+    #[must_use]
+    pub fn with_autodestruct(mut self, autodestruct: bool) -> Self {
+        self.autodestruct = autodestruct;
+        self
+    }
+
+    pub fn emitting(&self) -> bool {
+        self.emitting
+    }
+
+    pub fn set_emitting(&mut self, emitting: bool) {
+        self.emitting = emitting;
+    }
+
+    #[must_use]
+    pub fn with_emitting(mut self, emitting: bool) -> Self {
+        self.emitting = emitting;
+        self
+    }
+
     /// Record the current world position when emitting and far enough from the
     /// newest trail point.
-    #[doc(hidden)]
-    pub fn record_position(&mut self, position: Vec3, current_time: f32) -> bool {
+    pub(crate) fn record_position(&mut self, position: Vec3, current_time: f32) -> bool {
         self.record_interpolated_positions(position, current_time) > 0
     }
 
     fn record_interpolated_positions(&mut self, position: Vec3, current_time: f32) -> usize {
         if !self.emitting {
-            self.sampling.reset();
+            self.state.sampling.reset();
             return 0;
         }
         if !position.is_finite() || !current_time.is_finite() {
@@ -300,12 +456,12 @@ impl TrailRenderer {
             position,
             timestamp: current_time,
         };
-        let Some(previous) = self.sampling.last_sample.replace(current) else {
-            self.sampling.distance_since_recorded = 0.0;
-            return usize::from(self.ring_buffer.record(position, current_time, 0.0));
+        let Some(previous) = self.state.sampling.last_sample.replace(current) else {
+            self.state.sampling.distance_since_recorded = 0.0;
+            return usize::from(self.state.ring_buffer.record(position, current_time, 0.0));
         };
         current.timestamp = current.timestamp.max(previous.timestamp);
-        self.sampling.last_sample = Some(current);
+        self.state.sampling.last_sample = Some(current);
 
         let segment = current.position - previous.position;
         let segment_length = segment.length();
@@ -315,43 +471,44 @@ impl TrailRenderer {
 
         let spacing = self.min_vertex_distance.max(0.0);
         if spacing <= f32::EPSILON {
-            self.sampling.distance_since_recorded = 0.0;
+            self.state.sampling.distance_since_recorded = 0.0;
             return usize::from(
-                self.ring_buffer
+                self.state
+                    .ring_buffer
                     .record(current.position, current.timestamp, f32::EPSILON),
             );
         }
 
-        let accumulated = self.sampling.distance_since_recorded + segment_length;
+        let accumulated = self.state.sampling.distance_since_recorded + segment_length;
         let requested = (accumulated / spacing).floor() as usize;
         if requested == 0 {
-            self.sampling.distance_since_recorded = accumulated;
+            self.state.sampling.distance_since_recorded = accumulated;
             return 0;
         }
         if requested > MAX_TRAIL_SAMPLES_PER_UPDATE {
             for sample in 1..=MAX_TRAIL_SAMPLES_PER_UPDATE {
                 let fraction = sample as f32 / MAX_TRAIL_SAMPLES_PER_UPDATE as f32;
-                self.ring_buffer.record(
+                self.state.ring_buffer.record(
                     previous.position.lerp(current.position, fraction),
                     previous.timestamp + (current.timestamp - previous.timestamp) * fraction,
                     0.0,
                 );
             }
-            self.sampling.distance_since_recorded = 0.0;
+            self.state.sampling.distance_since_recorded = 0.0;
             return MAX_TRAIL_SAMPLES_PER_UPDATE;
         }
 
-        let first_distance = spacing - self.sampling.distance_since_recorded;
+        let first_distance = spacing - self.state.sampling.distance_since_recorded;
         for sample in 0..requested {
             let distance = first_distance + sample as f32 * spacing;
             let fraction = (distance / segment_length).clamp(0.0, 1.0);
-            self.ring_buffer.record(
+            self.state.ring_buffer.record(
                 previous.position.lerp(current.position, fraction),
                 previous.timestamp + (current.timestamp - previous.timestamp) * fraction,
                 0.0,
             );
         }
-        self.sampling.distance_since_recorded = accumulated - requested as f32 * spacing;
+        self.state.sampling.distance_since_recorded = accumulated - requested as f32 * spacing;
         requested
     }
 
@@ -359,19 +516,20 @@ impl TrailRenderer {
     pub(crate) fn evict_expired(&mut self, current_time: f32) -> Option<TrailPoint> {
         let lifetime = self.time.max(0.0);
         let deadline = current_time - lifetime;
-        let previous_partial = self.partial_point;
+        let previous_partial = self.state.partial_point;
         let evicted_partial = self
+            .state
             .ring_buffer
             .evict(current_time, lifetime)
             .map(|(position, _)| TrailPoint {
                 position,
                 timestamp: deadline,
             });
-        self.partial_point = evicted_partial.or_else(|| {
-            let oldest = self.ring_buffer.active_points().next().copied()?;
+        self.state.partial_point = evicted_partial.or_else(|| {
+            let oldest = self.state.ring_buffer.active_points().next().copied()?;
             advance_partial_point(previous_partial?, oldest, deadline)
         });
-        self.partial_point
+        self.state.partial_point
     }
 
     /// Run one trail update step for the supplied world position.
@@ -391,13 +549,12 @@ impl TrailRenderer {
     /// it is drawn in.
     ///
     /// Returns true when the ribbon was rebuilt or cleared.
-    #[doc(hidden)]
-    pub fn rebuild_ribbon(&mut self, transform_z_axis: Vec3) -> bool {
-        let mut points = Vec::with_capacity(self.ring_buffer.len() + 1);
-        if let Some(partial) = self.partial_point {
+    pub(crate) fn rebuild_ribbon(&mut self, transform_z_axis: Vec3) -> bool {
+        let mut points = Vec::with_capacity(self.state.ring_buffer.len() + 1);
+        if let Some(partial) = self.state.partial_point {
             points.push(partial.position);
         }
-        for point in self.ring_buffer.active_points() {
+        for point in self.state.ring_buffer.active_points() {
             if points
                 .last()
                 .is_none_or(|position| position.distance_squared(point.position) > f32::EPSILON)
@@ -405,7 +562,7 @@ impl TrailRenderer {
                 points.push(point.position);
             }
         }
-        if let Some(head) = self.sampling.last_sample
+        if let Some(head) = self.state.sampling.last_sample
             && points
                 .last()
                 .is_none_or(|position| position.distance_squared(head.position) > f32::EPSILON)
@@ -414,14 +571,14 @@ impl TrailRenderer {
         }
 
         if points.len() < 2 {
-            if self.ribbon.is_empty() {
+            if self.state.ribbon.is_empty() {
                 return false;
             }
-            self.ribbon.clear();
+            self.state.ribbon.clear();
             return true;
         }
 
-        self.ribbon.rebuild(
+        self.state.ribbon.rebuild(
             &points,
             RibbonShape {
                 start_width: self.end_width,
@@ -445,10 +602,10 @@ impl TrailRenderer {
     }
 
     pub fn clear(&mut self) {
-        self.partial_point = None;
-        self.ring_buffer.clear();
-        self.ribbon.clear();
-        self.sampling.reset();
+        self.state.partial_point = None;
+        self.state.ring_buffer.clear();
+        self.state.ribbon.clear();
+        self.state.sampling.reset();
     }
 }
 
@@ -490,7 +647,11 @@ pub fn trail_renderer_update(
 
     for (entity, trail, transform) in trails.iter_mut() {
         trail.update_points(transform.position, current_time);
-        if trail.autodestruct && !trail.emitting && trail.ring_buffer.is_empty() && trail.partial_point.is_none() {
+        if trail.autodestruct
+            && !trail.emitting
+            && trail.state.ring_buffer.is_empty()
+            && trail.state.partial_point.is_none()
+        {
             commands.despawn(entity);
         }
     }

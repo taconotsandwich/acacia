@@ -41,13 +41,7 @@ fn an_automatic_camera_adapts_to_the_newest_luminance_of_its_views() {
         mode: Some(ExposureMode::Automatic),
         ..ExposureSettings::default()
     };
-    world.add_component(
-        camera,
-        Camera3D {
-            exposure: settings,
-            ..Camera3D::default()
-        },
-    );
+    world.add_component(camera, Camera3D::default().with_exposure(settings));
     let lit_bin = |bin: usize| {
         let mut bins = [0; 256];
         bins[bin] = 10;

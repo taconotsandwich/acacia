@@ -89,8 +89,14 @@ fn a_snapshot_reports_the_surface_it_names() {
     assert_eq!(snapshot.surface, id.token().value());
     assert_eq!(snapshot.surface_stable, 1);
     assert_eq!(snapshot.generation, 1);
-    assert_eq!(snapshot.state.0, VideoPlaybackState::Stopped.code());
-    assert_eq!(snapshot.readiness.0, VideoReadiness::Loading.code());
+    assert_eq!(
+        snapshot.state.0,
+        acacia_video::engine::video_playback_state_code(VideoPlaybackState::Stopped)
+    );
+    assert_eq!(
+        snapshot.readiness.0,
+        acacia_video::engine::video_readiness_code(VideoReadiness::Loading)
+    );
     assert_eq!(snapshot.error_category, FfiVideoErrorCategory(0));
     assert_eq!(snapshot.audio_underrun_frames, 0);
 }
@@ -157,10 +163,15 @@ fn a_failure_travels_as_a_category_here_and_a_message_alongside() {
     let status = enter_world(&mut world, |_| {
         let (status, snapshot) = read(failed.token().value());
         assert_eq!(status, StatusCode::Ok);
-        assert_eq!(snapshot.readiness.0, VideoReadiness::Failed.code());
+        assert_eq!(
+            snapshot.readiness.0,
+            acacia_video::engine::video_readiness_code(VideoReadiness::Failed)
+        );
         assert_eq!(
             snapshot.error_category,
-            FfiVideoErrorCategory(VideoErrorCategory::Source.code())
+            FfiVideoErrorCategory(acacia_video::engine::video_error_category_code(
+                VideoErrorCategory::Source
+            ))
         );
         assert_eq!(read_message(), "no such file");
 
@@ -180,7 +191,10 @@ fn the_deciding_backend_and_the_failing_one_are_separate_fields() {
     let failed = VideoSurfaceId::authored(id.entity(), "outro");
     world.get_resource_mut::<VideoState>().unwrap().fail(
         &failed,
-        VideoPlaybackError::decode(&VideoError::Decode("bad packet".into()), Some(BackendId::Av1Software)),
+        acacia_video::engine::video_playback_error_decode(
+            &VideoError::Decode("bad packet".into()),
+            Some(BackendId::Av1Software),
+        ),
     );
     let snapshot = enter_world(&mut world, |_| {
         let (_, snapshot) = read(failed.token().value());
@@ -211,10 +225,16 @@ fn the_transport_commands_reach_the_session() {
     })
     .expect("no world is bound");
 
-    assert_eq!(playing.state.0, VideoPlaybackState::Playing.code());
+    assert_eq!(
+        playing.state.0,
+        acacia_video::engine::video_playback_state_code(VideoPlaybackState::Playing)
+    );
     assert_eq!(playing.looping, 1);
     assert_eq!(playing.speed, 2.0);
-    assert_eq!(paused.state.0, VideoPlaybackState::Paused.code());
+    assert_eq!(
+        paused.state.0,
+        acacia_video::engine::video_playback_state_code(VideoPlaybackState::Paused)
+    );
 }
 
 /// The defaults a surface reports are what the routing hardcoded before these
@@ -269,7 +289,10 @@ fn the_audio_settings_apply_to_a_surface_with_no_session() {
 
     assert_eq!(status, StatusCode::Ok);
     assert_eq!(snapshot.audio_volume, 0.5);
-    assert_eq!(snapshot.readiness.0, VideoReadiness::Failed.code());
+    assert_eq!(
+        snapshot.readiness.0,
+        acacia_video::engine::video_readiness_code(VideoReadiness::Failed)
+    );
 }
 
 /// The presentation belongs to the surface the way the audio settings do, so
@@ -281,11 +304,14 @@ fn the_presentation_crosses_the_abi_and_reads_back() {
         let surface = id.token().value();
 
         let (_, before) = read(surface);
-        assert_eq!(before.fit.0, VideoFit::Contain.code());
+        assert_eq!(before.fit.0, acacia_video::engine::video_fit_code(VideoFit::Contain));
         assert_eq!(before.align_x, 0.5);
         assert_eq!(before.align_y, 0.5);
 
-        assert_eq!(acacia_video_set_fit(surface, VideoFit::Cover.code()), StatusCode::Ok);
+        assert_eq!(
+            acacia_video_set_fit(surface, acacia_video::engine::video_fit_code(VideoFit::Cover)),
+            StatusCode::Ok
+        );
         assert_eq!(acacia_video_set_alignment(surface, 0.0, 1.0), StatusCode::Ok);
 
         let (_, after) = read(surface);
@@ -293,7 +319,7 @@ fn the_presentation_crosses_the_abi_and_reads_back() {
     })
     .expect("no world is bound");
 
-    assert_eq!(after.fit.0, VideoFit::Cover.code());
+    assert_eq!(after.fit.0, acacia_video::engine::video_fit_code(VideoFit::Cover));
     assert_eq!(after.align_x, 0.0);
     assert_eq!(after.align_y, 1.0);
 }
@@ -311,7 +337,7 @@ fn a_fit_code_this_build_does_not_know_is_rejected() {
     .expect("no world is bound");
 
     assert_eq!(status, StatusCode::InvalidArgument);
-    assert_eq!(snapshot.fit.0, VideoFit::Contain.code());
+    assert_eq!(snapshot.fit.0, acacia_video::engine::video_fit_code(VideoFit::Contain));
 }
 
 #[test]
@@ -391,16 +417,46 @@ fn an_empty_or_invalid_source_is_rejected_before_the_surface_is_touched() {
 /// Two spellings of one contract are only worth having while they agree.
 #[test]
 fn the_generated_constants_match_the_engine_codes() {
-    assert_eq!(FfiVideoReadiness::LOADING.0, VideoReadiness::Loading.code());
-    assert_eq!(FfiVideoReadiness::READY.0, VideoReadiness::Ready.code());
-    assert_eq!(FfiVideoReadiness::FAILED.0, VideoReadiness::Failed.code());
-    assert_eq!(FfiVideoPlaybackState::STOPPED.0, VideoPlaybackState::Stopped.code());
-    assert_eq!(FfiVideoPlaybackState::PLAYING.0, VideoPlaybackState::Playing.code());
-    assert_eq!(FfiVideoPlaybackState::PAUSED.0, VideoPlaybackState::Paused.code());
-    assert_eq!(FfiVideoFit::CONTAIN.0, VideoFit::Contain.code());
-    assert_eq!(FfiVideoFit::COVER.0, VideoFit::Cover.code());
-    assert_eq!(FfiVideoFit::STRETCH.0, VideoFit::Stretch.code());
-    assert_eq!(FfiVideoFit::NATIVE.0, VideoFit::Native.code());
+    assert_eq!(
+        FfiVideoReadiness::LOADING.0,
+        acacia_video::engine::video_readiness_code(VideoReadiness::Loading)
+    );
+    assert_eq!(
+        FfiVideoReadiness::READY.0,
+        acacia_video::engine::video_readiness_code(VideoReadiness::Ready)
+    );
+    assert_eq!(
+        FfiVideoReadiness::FAILED.0,
+        acacia_video::engine::video_readiness_code(VideoReadiness::Failed)
+    );
+    assert_eq!(
+        FfiVideoPlaybackState::STOPPED.0,
+        acacia_video::engine::video_playback_state_code(VideoPlaybackState::Stopped)
+    );
+    assert_eq!(
+        FfiVideoPlaybackState::PLAYING.0,
+        acacia_video::engine::video_playback_state_code(VideoPlaybackState::Playing)
+    );
+    assert_eq!(
+        FfiVideoPlaybackState::PAUSED.0,
+        acacia_video::engine::video_playback_state_code(VideoPlaybackState::Paused)
+    );
+    assert_eq!(
+        FfiVideoFit::CONTAIN.0,
+        acacia_video::engine::video_fit_code(VideoFit::Contain)
+    );
+    assert_eq!(
+        FfiVideoFit::COVER.0,
+        acacia_video::engine::video_fit_code(VideoFit::Cover)
+    );
+    assert_eq!(
+        FfiVideoFit::STRETCH.0,
+        acacia_video::engine::video_fit_code(VideoFit::Stretch)
+    );
+    assert_eq!(
+        FfiVideoFit::NATIVE.0,
+        acacia_video::engine::video_fit_code(VideoFit::Native)
+    );
 }
 
 /// The stills are strings, so they travel as a pointer and a length and are read

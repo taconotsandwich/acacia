@@ -156,11 +156,17 @@ fn buffer_types() {
 
 #[test]
 fn from_u8_conversion() {
-    assert_eq!(ComputeBufferType::from_u8(0), Some(ComputeBufferType::Default));
     assert_eq!(
-        ComputeBufferType::from_u8(1),
+        crate::engine::compute_buffer_type_from_u8(0),
+        Some(ComputeBufferType::Default)
+    );
+    assert_eq!(
+        crate::engine::compute_buffer_type_from_u8(1),
         Some(ComputeBufferType::IndirectArguments)
     );
-    assert_eq!(ComputeBufferType::from_u8(2), Some(ComputeBufferType::Raw));
-    assert_eq!(ComputeBufferType::from_u8(3), None);
+    assert_eq!(
+        crate::engine::compute_buffer_type_from_u8(2),
+        Some(ComputeBufferType::Raw)
+    );
+    assert_eq!(crate::engine::compute_buffer_type_from_u8(3), None);
 }

@@ -14,27 +14,28 @@ fn decode(data: FfiProbeVolume) -> Option<ProbeVolume> {
         FfiProbeVolumeMode::BAKED => ProbeVolumeMode::Baked,
         _ => return None,
     };
-    let volume = ProbeVolume {
+    acacia_light3d::engine::check_probe_volume(
         mode,
-        size: glam::Vec3::new(data.size_x, data.size_y, data.size_z),
-        spacing: data.spacing,
-        blend_distance: data.blend_distance,
-        priority: data.priority,
-    };
-    volume.is_valid().then_some(volume)
+        glam::Vec3::new(data.size_x, data.size_y, data.size_z),
+        data.spacing,
+        data.blend_distance,
+        data.priority,
+    )
+    .ok()
 }
 
 fn encode(volume: &ProbeVolume) -> FfiProbeVolume {
+    let size = volume.size();
     FfiProbeVolume {
-        mode: match volume.mode {
+        mode: match volume.mode() {
             ProbeVolumeMode::Baked => FfiProbeVolumeMode::BAKED,
         },
-        size_x: volume.size.x,
-        size_y: volume.size.y,
-        size_z: volume.size.z,
-        spacing: volume.spacing,
-        blend_distance: volume.blend_distance,
-        priority: volume.priority,
+        size_x: size.x,
+        size_y: size.y,
+        size_z: size.z,
+        spacing: volume.spacing(),
+        blend_distance: volume.blend_distance(),
+        priority: volume.priority(),
     }
 }
 

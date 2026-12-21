@@ -113,24 +113,14 @@ impl Scene {
 
     fn point(&mut self, id: &str, position: Vec2, radius: f32) {
         let entity = self.node(id, position);
-        self.world.add_component(
-            entity,
-            PointLight2D {
-                radius,
-                ..PointLight2D::default()
-            },
-        );
+        self.world
+            .add_component(entity, PointLight2D::default().with_radius(radius));
     }
 
     fn directional(&mut self, id: &str, position: Vec2, direction: Vec2) {
         let entity = self.node(id, position);
-        self.world.add_component(
-            entity,
-            DirectionalLight2D {
-                direction,
-                ..DirectionalLight2D::default()
-            },
-        );
+        self.world
+            .add_component(entity, DirectionalLight2D::default().with_direction(direction));
     }
 
     /// The lines the guides draw with `selection` in `view_mode` while the
@@ -289,5 +279,5 @@ fn a_loaded_point_light_keeps_its_authored_radius() {
     let entity = renderer.node_entity(&id).expect("the node loaded");
     let world = renderer.world().expect("the view holds a world");
     let light = world.get_component::<PointLight2D>(entity).expect("the light loaded");
-    assert_eq!(light.radius, 7.5);
+    assert_eq!(light.radius(), 7.5);
 }

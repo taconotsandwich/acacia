@@ -14,9 +14,10 @@ use acacia_rhi::Handle as GpuHandle;
 
 use acacia_render::material::TextureSampler;
 
+use crate::engine::MaterialEngine;
 use crate::material::{
-    AlphaMode, BaseTextureSource, Material, MaterialGpuSignature, MaterialTextureBindings, MaterialTextureSources,
-    UnlitTextureSources,
+    AlphaMode, BaseTextureSource, Material, MaterialGpuSignature, MaterialPassInfo, MaterialTextureBindings,
+    MaterialTextureSources, UnlitTextureSources,
 };
 
 mod pipeline;
@@ -26,19 +27,19 @@ pub use pipeline::UnlitPipelineRes;
 /// Flat-color or textured material with no lighting response.
 #[derive(Debug, Clone)]
 pub struct UnlitMaterial {
-    pub base_color: Color,
-    pub albedo_texture: Option<Handle<Texture>>,
-    pub albedo_runtime_texture: Option<GpuHandle<RuntimeTexture>>,
-    pub alpha_mode: AlphaMode,
-    pub tiling: [f32; 2],
-    pub offset: [f32; 2],
+    pub(crate) base_color: Color,
+    pub(crate) albedo_texture: Option<Handle<Texture>>,
+    pub(crate) albedo_runtime_texture: Option<GpuHandle<RuntimeTexture>>,
+    pub(crate) alpha_mode: AlphaMode,
+    pub(crate) tiling: [f32; 2],
+    pub(crate) offset: [f32; 2],
     /// UV rotation in radians about the UV-space origin (0,0). Matches glTF
     /// `KHR_texture_transform` rotation; composed in KHR order (scale, then
     /// rotate, then translate) with `tiling`/`offset`. Default 0.0 is identity.
-    pub uv_rotation: f32,
-    pub double_sided: bool,
+    pub(crate) uv_rotation: f32,
+    pub(crate) double_sided: bool,
     /// Authored GPU sampler for the base-color texture.
-    pub base_color_sampler: TextureSampler,
+    pub(crate) base_color_sampler: TextureSampler,
 }
 
 impl acacia_core::Resource for UnlitMaterial {}
@@ -46,7 +47,7 @@ impl Asset for UnlitMaterial {
     const TYPE_NAME: &'static str = "acacia.material.unlitmaterial";
 }
 
-impl Material for UnlitMaterial {
+impl MaterialEngine for UnlitMaterial {
     fn as_any(&self) -> &dyn Any {
         self
     }
@@ -56,14 +57,11 @@ impl Material for UnlitMaterial {
     fn pipeline_kind(&self) -> MaterialPipelineKind {
         MaterialPipelineKind::Unlit
     }
-    fn alpha_mode(&self) -> AlphaMode {
-        self.alpha_mode
-    }
-    fn double_sided(&self) -> bool {
-        self.double_sided
-    }
     fn set_base_runtime_texture(&mut self, texture: Option<GpuHandle<RuntimeTexture>>) {
         self.albedo_runtime_texture = texture;
+    }
+    fn pass_info(&self) -> MaterialPassInfo {
+        MaterialPassInfo::for_builtin(MaterialPipelineKind::Unlit, self.alpha_mode)
     }
     fn texture_sources(&self) -> MaterialTextureSources<'_> {
         MaterialTextureSources::Unlit(UnlitTextureSources {
@@ -124,6 +122,15 @@ impl Material for UnlitMaterial {
     }
 }
 
+impl Material for UnlitMaterial {
+    fn alpha_mode(&self) -> AlphaMode {
+        self.alpha_mode
+    }
+    fn double_sided(&self) -> bool {
+        self.double_sided
+    }
+}
+
 impl Default for UnlitMaterial {
     fn default() -> Self {
         Self {
@@ -158,9 +165,120 @@ pub struct UnlitMaterialUniforms {
 }
 
 impl UnlitMaterial {
+    pub fn base_color(&self) -> Color {
+        self.base_color
+    }
+
+    pub fn set_base_color(&mut self, base_color: Color) {
+        self.base_color = base_color;
+    }
+
+    #[must_use]
+    pub fn with_base_color(mut self, base_color: Color) -> Self {
+        self.base_color = base_color;
+        self
+    }
+
+    pub fn albedo_texture(&self) -> Option<&Handle<Texture>> {
+        self.albedo_texture.as_ref()
+    }
+
+    pub fn set_albedo_texture(&mut self, albedo_texture: Option<Handle<Texture>>) {
+        self.albedo_texture = albedo_texture;
+    }
+
+    #[must_use]
+    pub fn with_albedo_texture(mut self, albedo_texture: Option<Handle<Texture>>) -> Self {
+        self.albedo_texture = albedo_texture;
+        self
+    }
+
+    pub fn alpha_mode(&self) -> AlphaMode {
+        self.alpha_mode
+    }
+
+    pub fn set_alpha_mode(&mut self, alpha_mode: AlphaMode) {
+        self.alpha_mode = alpha_mode;
+    }
+
+    #[must_use]
+    pub fn with_alpha_mode(mut self, alpha_mode: AlphaMode) -> Self {
+        self.alpha_mode = alpha_mode;
+        self
+    }
+
+    pub fn tiling(&self) -> [f32; 2] {
+        self.tiling
+    }
+
+    pub fn set_tiling(&mut self, tiling: [f32; 2]) {
+        self.tiling = tiling;
+    }
+
+    #[must_use]
+    pub fn with_tiling(mut self, tiling: [f32; 2]) -> Self {
+        self.tiling = tiling;
+        self
+    }
+
+    pub fn offset(&self) -> [f32; 2] {
+        self.offset
+    }
+
+    pub fn set_offset(&mut self, offset: [f32; 2]) {
+        self.offset = offset;
+    }
+
+    #[must_use]
+    pub fn with_offset(mut self, offset: [f32; 2]) -> Self {
+        self.offset = offset;
+        self
+    }
+
+    pub fn uv_rotation(&self) -> f32 {
+        self.uv_rotation
+    }
+
+    pub fn set_uv_rotation(&mut self, uv_rotation: f32) {
+        self.uv_rotation = uv_rotation;
+    }
+
+    #[must_use]
+    pub fn with_uv_rotation(mut self, uv_rotation: f32) -> Self {
+        self.uv_rotation = uv_rotation;
+        self
+    }
+
+    pub fn double_sided(&self) -> bool {
+        self.double_sided
+    }
+
+    pub fn set_double_sided(&mut self, double_sided: bool) {
+        self.double_sided = double_sided;
+    }
+
+    #[must_use]
+    pub fn with_double_sided(mut self, double_sided: bool) -> Self {
+        self.double_sided = double_sided;
+        self
+    }
+
+    pub fn base_color_sampler(&self) -> TextureSampler {
+        self.base_color_sampler
+    }
+
+    pub fn set_base_color_sampler(&mut self, base_color_sampler: TextureSampler) {
+        self.base_color_sampler = base_color_sampler;
+    }
+
+    #[must_use]
+    pub fn with_base_color_sampler(mut self, base_color_sampler: TextureSampler) -> Self {
+        self.base_color_sampler = base_color_sampler;
+        self
+    }
+
     /// Build the GPU uniforms from this material's CPU-side data.
-    #[doc(hidden)]
-    pub fn to_uniforms(&self) -> UnlitMaterialUniforms {
+    pub(crate) fn to_uniforms(&self) -> UnlitMaterialUniforms {
         let alpha_cutoff = match self.alpha_mode {
             AlphaMode::Cutoff(c) => c,
             _ => 0.0,
@@ -201,8 +319,7 @@ impl UnlitMaterial {
 
     /// Create the bind group layout for unlit material (group 3):
     /// binding 0 = uniform buffer, binding 1 = texture, binding 2 = sampler.
-    #[doc(hidden)]
-    pub fn bind_group_layout(gpu: &GpuDevice, bind_groups: &mut BindGroupStore) -> GpuBindGroupLayoutId {
+    pub(crate) fn bind_group_layout(gpu: &GpuDevice, bind_groups: &mut BindGroupStore) -> GpuBindGroupLayoutId {
         crate::binding_layouts::single_texture_material_layout(gpu, bind_groups, "unlit_material")
     }
 
@@ -211,8 +328,7 @@ impl UnlitMaterial {
     /// `texture_handle` is the albedo texture or a white fallback.
     /// `sampler_handle` is the sampler to use for the texture.
     #[allow(clippy::too_many_arguments)]
-    #[doc(hidden)]
-    pub fn create_bind_group(
+    pub(crate) fn create_bind_group(
         &self,
         gpu: &GpuDevice,
         buffers: &mut BufferStore,
@@ -239,8 +355,7 @@ impl UnlitMaterial {
 
     /// Create a bind group from raw uniforms (no full UnlitMaterial needed).
     #[allow(clippy::too_many_arguments)]
-    #[doc(hidden)]
-    pub fn create_bind_group_raw(
+    pub(crate) fn create_bind_group_raw(
         gpu: &GpuDevice,
         buffers: &mut BufferStore,
         bind_groups: &mut BindGroupStore,

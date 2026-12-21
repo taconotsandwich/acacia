@@ -30,10 +30,7 @@ fn sample_seed() -> u64 {
     *SAMPLE_SEED.get().expect("benchmark sample seed is initialized")
 }
 
-const SCREEN: ScreenSize = ScreenSize {
-    width: 1920,
-    height: 1080,
-};
+const SCREEN: ScreenSize = ScreenSize::new(1920, 1080);
 const PAN: Vec2 = Vec2::new(23.7, 13.3);
 const SPRITE_SIZE: f32 = 32.0;
 
@@ -154,12 +151,14 @@ fn fixture(params: CaseParams, gpu: &GpuDevice) -> Fixture {
 
     let atlases: Vec<Handle<TextureAtlas>> = (0..params.atlases)
         .map(|_| {
-            loaded(TextureAtlas {
-                gpu_texture: Some(atlas_tex),
-                width: 64,
-                height: 64,
-                ..Default::default()
-            })
+            loaded(acacia_render2d::engine::texture_atlas_from_data(
+                acacia_render2d::engine::TextureAtlasData {
+                    gpu_texture: Some(atlas_tex),
+                    width: 64,
+                    height: 64,
+                    ..Default::default()
+                },
+            ))
         })
         .collect();
     let sprites: Vec<Handle<Sprite>> = atlases

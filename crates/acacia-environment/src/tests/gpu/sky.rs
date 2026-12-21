@@ -327,10 +327,7 @@ fn sun_with_disc(
     intensity: f32,
     angular_diameter: f32,
 ) -> DirectionalLight3D {
-    DirectionalLight3D {
-        angular_diameter,
-        ..sun(atmosphere_light, color, intensity)
-    }
+    sun(atmosphere_light, color, intensity).with_angular_diameter(angular_diameter)
 }
 
 /// The view draws its sky-view table behind the scene and the discs of the

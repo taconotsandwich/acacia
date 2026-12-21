@@ -35,7 +35,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `texture_format`, `runtime_texture`, `render_texture`, `runtime_info` | Script-facing `TextureFormat`, `RuntimeTextureRegistry`, and `RenderTextureRegistry`; internal `GraphicsRuntimeInfo` |
 | `compute_shader`, `compute_buffer` | With `compute`: `ComputeShaderRegistry`, `ComputeBufferRegistry`; `compute_shader::dispatch` holds `ComputeDispatchQueue` and `execute_compute_dispatches` |
 | `plugin` | `GpuPlugin` and `GpuComputePlugin` |
-| `src/script.rs` | Explicit opt-in script API re-exports |
+| `src/script.rs`, `src/engine.rs` | Opt-in script re-exports; engine-only state (`RenderTextureState`, `RuntimeTextureState`) and RHI/u8 format conversions |
 | `test_helpers` | Hidden: the process-wide test device (`try_init_gpu`), `ACACIA_REQUIRE_GPU`, probe classification, exit teardown |
 
 ## Key types
@@ -147,4 +147,4 @@ Package: `acacia-rendering`. Zone: runtime.
 ## Entry points
 
 - `GpuPlugin` (`try_build`, `insert_device`), `GpuComputePlugin`, `GpuDevice::new_with_config`.
-- `script`: opt-in script surface re-exporting texture, render-texture and compute buffer types.
+- `script`: opt-in script surface (`RuntimeTexture`, `RenderTexture`, `TextureFormat`, `TextureFilterMode`, `ComputeBufferType`).

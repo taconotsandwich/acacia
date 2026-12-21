@@ -1,7 +1,7 @@
 use crate::overlays::overlay_get_sprite_renderer;
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_render2d::{FLAG_FLIP_X, FLAG_FLIP_Y, FLAG_VISIBLE, SpriteRenderer};
+use acacia_render2d::SpriteRenderer;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{with_alive_entity, write_world};
 use acacia_scripting_core::script_commands::{is_deferred, push_world_command};
@@ -24,25 +24,25 @@ fn sprite_renderer_for_alive(world: &World, entity: Entity) -> Result<SpriteRend
     };
     if let Some(pending) = pending {
         if let Some(sprite) = pending.sprite {
-            renderer.sprite = acacia_loader::Handle::new(sprite);
+            renderer.set_sprite(acacia_loader::Handle::new(sprite));
         }
         if let Some(color) = pending.color {
-            renderer.color = color;
+            renderer.set_color(color);
         }
         if let Some(fill) = pending.fill {
-            renderer.fill = fill;
+            renderer.set_fill(fill);
         }
         if let Some(flip) = pending.flip_x {
-            renderer.flags.set(FLAG_FLIP_X, flip);
+            renderer.set_flip_x(flip);
         }
         if let Some(flip) = pending.flip_y {
-            renderer.flags.set(FLAG_FLIP_Y, flip);
+            renderer.set_flip_y(flip);
         }
         if let Some(visible) = pending.visible {
-            renderer.flags.set(FLAG_VISIBLE, visible);
+            renderer.set_visible(visible);
         }
         if let Some(order) = pending.order_in_layer {
-            renderer.order_in_layer = order;
+            renderer.set_order_in_layer(order);
         }
     }
     Ok(renderer)

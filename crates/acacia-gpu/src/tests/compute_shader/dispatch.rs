@@ -172,7 +172,11 @@ fn execute_dispatch_binds_runtime_texture() {
         .map(|&bytes| u32::from_le_bytes(bytes))
         .collect::<Vec<_>>();
     assert_eq!(values, vec![2, 3]);
-    assert!(runtime_textures.get(texture).unwrap().gpu_texture.is_some());
+    assert!(
+        crate::engine::RuntimeTextureState::of(runtime_textures.get(texture).unwrap())
+            .gpu_texture
+            .is_some()
+    );
 }
 
 #[test]

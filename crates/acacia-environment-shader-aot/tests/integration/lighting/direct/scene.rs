@@ -88,21 +88,19 @@ pub(in crate::lighting) fn shader_library(gpu: &GpuDevice) -> Arc<ShaderLibrary>
 /// The camera, 3 m in front of the wall looking down -Z, its view spanning
 /// the wall from -1.5 m to 1.5 m both ways, at a fixed EV100 of 0.
 fn camera() -> (Camera3D, WorldTransform3D) {
-    let camera = Camera3D {
-        projection_type: ProjectionType::Perspective {
+    let camera = Camera3D::default()
+        .with_projection_type(ProjectionType::Perspective {
             fov_y: 2.0 * 0.5f32.atan(),
             aspect: 1.0,
             near: 0.1,
             far: 50.0,
-        },
-        exposure: ExposureSettings {
+        })
+        .with_exposure(ExposureSettings {
             mode: Some(ExposureMode::Fixed),
             ev100: 0.0,
             compensation: 0.0,
             ..ExposureSettings::default()
-        },
-        ..Default::default()
-    };
+        });
     let transform = WorldTransform3D {
         position: Vec3::new(0.0, 0.0, 3.0),
         rotation: Quat::from_rotation_y(PI),
@@ -177,10 +175,7 @@ impl LitScene {
         app.add_plugin(acacia_material::LitPlugin);
         app.add_plugin(acacia_material::PbrPlugin);
         app.add_plugin(acacia_line::LinePlugin);
-        app.add_resource(ScreenSize {
-            width: SIZE,
-            height: SIZE,
-        });
+        app.add_resource(ScreenSize::new(SIZE, SIZE));
         app.world.register_component::<WorldTransform3D>("WorldTransform3D");
         app.world.register_component::<MeshFilter>("MeshFilter");
         app.world.register_component::<MeshRenderer>("MeshRenderer");
@@ -207,13 +202,7 @@ impl LitScene {
         app.world.add_component(entity, camera);
         app.world.add_component(entity, transform);
         let wall = app.world.spawn();
-        app.world.add_component(
-            wall,
-            MeshFilter {
-                mesh: loaded(cube_mesh()),
-                lod_meshes: Vec::new(),
-            },
-        );
+        app.world.add_component(wall, MeshFilter::new(loaded(cube_mesh())));
         app.world.add_component(wall, MeshRenderer::default());
         app.world.add_component(
             wall,
@@ -274,7 +263,7 @@ impl LitScene {
             .world
             .get_component_mut::<MeshRenderer>(self.wall)
             .unwrap()
-            .material = id;
+            .set_material(id);
     }
 
     pub(in crate::lighting) fn spawn<L: Send + Sync + 'static>(
@@ -293,12 +282,10 @@ impl LitScene {
     }
 
     pub(super) fn expose(&mut self, ev100: f32) {
-        self.app
-            .world
-            .get_component_mut::<Camera3D>(self.camera)
-            .unwrap()
-            .exposure
-            .ev100 = ev100;
+        let camera = self.app.world.get_component_mut::<Camera3D>(self.camera).unwrap();
+        let mut exposure = camera.exposure();
+        exposure.ev100 = ev100;
+        camera.set_exposure(exposure);
     }
 
     pub(in crate::lighting) fn orient_receiver(&mut self, rotation: Quat, culling_mask: u32) {
@@ -316,7 +303,7 @@ impl LitScene {
             .world
             .get_component_mut::<Camera3D>(self.camera)
             .unwrap()
-            .culling_mask = culling_mask;
+            .set_culling_mask(culling_mask);
         let wall = self.app.world.get_component_mut::<WorldTransform3D>(self.wall).unwrap();
         wall.position = rotation * Vec3::new(0.0, 0.0, -0.5);
         wall.rotation = rotation;
@@ -330,12 +317,10 @@ impl LitScene {
     }
 
     pub(in crate::lighting) fn set_exposure(&mut self, ev100: f32) {
-        self.app
-            .world
-            .get_component_mut::<Camera3D>(self.camera)
-            .unwrap()
-            .exposure
-            .ev100 = ev100;
+        let camera = self.app.world.get_component_mut::<Camera3D>(self.camera).unwrap();
+        let mut exposure = camera.exposure();
+        exposure.ev100 = ev100;
+        camera.set_exposure(exposure);
     }
 
     pub(in crate::lighting) fn duplicate_camera(&mut self) -> Entity {
@@ -361,8 +346,8 @@ impl LitScene {
         let proj = authored.projection_matrix();
         let view_proj = proj * view;
         let inverse = view_proj.inverse();
-        let (near, far) = match &authored.projection_type {
-            ProjectionType::Perspective { near, far, .. } => (*near, *far),
+        let (near, far) = match authored.projection_type() {
+            ProjectionType::Perspective { near, far, .. } => (near, far),
             _ => panic!("the existing direct-light scene uses a perspective camera"),
         };
         let uploaded = CameraUniforms {

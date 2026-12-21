@@ -92,7 +92,7 @@ fn generated_lightmap_uvs_cover_split_vertices_without_triangle_overlap() {
     assert!(mesh.vertex_count() > source.positions.len(), "closed mesh needs seams");
     assert!(uv.iter().flatten().all(|v| v.is_finite() && (0.0..=1.0).contains(v)));
     let triangles: Vec<[[f32; 2]; 3]> = mesh
-        .indices
+        .indices()
         .as_chunks::<3>()
         .0
         .iter()
@@ -105,16 +105,16 @@ fn generated_lightmap_uvs_cover_split_vertices_without_triangle_overlap() {
             assert!(!positive_overlap(*a, *b), "UV triangle interiors overlap");
         }
     }
-    for (index, position) in mesh.positions.iter().enumerate() {
+    for (index, position) in mesh.positions().iter().enumerate() {
         let original = source.positions.iter().position(|p| p == position).unwrap();
-        assert_eq!(mesh.normals[index], source.normals[original]);
-        assert_eq!(mesh.uvs[index], source.uv_sets[0][original]);
-        assert_eq!(mesh.uv_sets[0][index], source.uv_sets[0][original]);
-        assert_eq!(mesh.colors[index], source.colors[original]);
-        assert_eq!(mesh.tangents[index], source.tangents[original]);
+        assert_eq!(mesh.normals()[index], source.normals[original]);
+        assert_eq!(mesh.uvs()[index], source.uv_sets[0][original]);
+        assert_eq!(mesh.uv_sets()[0][index], source.uv_sets[0][original]);
+        assert_eq!(mesh.colors()[index], source.colors[original]);
+        assert_eq!(mesh.tangents()[index], source.tangents[original]);
     }
-    for (&new, &old) in mesh.indices.iter().zip(&source.indices) {
-        assert_eq!(mesh.positions[new as usize], source.positions[old as usize]);
+    for (&new, &old) in mesh.indices().iter().zip(&source.indices) {
+        assert_eq!(mesh.positions()[new as usize], source.positions[old as usize]);
     }
 }
 
@@ -130,9 +130,9 @@ fn lightmap_seams_preserve_tangents_derived_from_the_original_surface() {
     source.tangents.clear();
     let original = emit(&source, false).0;
     let generated = emit(&source, true).0;
-    for (index, position) in generated.positions.iter().enumerate() {
-        let source_index = original.positions.iter().position(|p| p == position).unwrap();
-        assert_eq!(generated.tangents[index], original.tangents[source_index]);
+    for (index, position) in generated.positions().iter().enumerate() {
+        let source_index = original.positions().iter().position(|p| p == position).unwrap();
+        assert_eq!(generated.tangents()[index], original.tangents()[source_index]);
     }
 }
 
@@ -140,9 +140,9 @@ fn lightmap_seams_preserve_tangents_derived_from_the_original_surface() {
 fn authored_second_set_and_disabled_generation_preserve_mesh_bytes() {
     let mut source = tetrahedron();
     let plain = emit(&source, false).0;
-    assert_eq!(plain.positions, source.positions);
-    assert_eq!(plain.indices, source.indices);
-    assert_eq!(plain.uv_sets, source.uv_sets);
+    assert_eq!(plain.positions(), source.positions.as_slice());
+    assert_eq!(plain.indices(), source.indices.as_slice());
+    assert_eq!(plain.uv_sets(), source.uv_sets.as_slice());
     assert!(plain.lightmap_uvs().is_none());
     source
         .uv_sets
@@ -150,6 +150,6 @@ fn authored_second_set_and_disabled_generation_preserve_mesh_bytes() {
     let (disabled, bytes) = emit(&source, false);
     let (enabled, generated) = emit(&source, true);
     assert_eq!(generated, bytes);
-    assert_eq!(enabled.uv_sets, source.uv_sets);
+    assert_eq!(enabled.uv_sets(), source.uv_sets.as_slice());
     assert_eq!(encode_mesh(&enabled).unwrap(), encode_mesh(&disabled).unwrap());
 }

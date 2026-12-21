@@ -123,12 +123,12 @@ impl<H: Clone> LineRibbonCache<H> {
                 match command.source {
                     LineSource::Line => {
                         if let Some(line) = world.get_component::<LineRenderer>(command.entity) {
-                            self.sync_ribbon(key, &line.ribbon, MemoryIntent::CpuWriteOnce, &mut write)?;
+                            self.sync_ribbon(key, &line.state.ribbon, MemoryIntent::CpuWriteOnce, &mut write)?;
                         }
                     }
                     LineSource::Trail => {
                         if let Some(trail) = world.get_component::<TrailRenderer>(command.entity) {
-                            self.sync_ribbon(key, &trail.ribbon, MemoryIntent::CpuWriteOften, &mut write)?;
+                            self.sync_ribbon(key, &trail.state.ribbon, MemoryIntent::CpuWriteOften, &mut write)?;
                         }
                     }
                 }

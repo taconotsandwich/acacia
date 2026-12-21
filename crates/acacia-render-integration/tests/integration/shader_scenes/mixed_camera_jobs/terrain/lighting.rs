@@ -32,7 +32,12 @@ enum Control {
 }
 
 fn light(app: &mut App, gpu: &GpuDevice, camera: Entity, source: Source, control: Control) {
-    app.world.get_component_mut::<Camera3D>(camera).unwrap().exposure.ev100 = 0.0;
+    {
+        let cam = app.world.get_component_mut::<Camera3D>(camera).unwrap();
+        let mut exposure = cam.exposure();
+        exposure.ev100 = 0.0;
+        cam.set_exposure(exposure);
+    }
     match source {
         Source::DiffuseSky => {
             app.world.insert_resource(crate::uniform_sky::uniform_sky(gpu, 0.8));
@@ -46,46 +51,33 @@ fn light(app: &mut App, gpu: &GpuDevice, camera: Entity, source: Source, control
             match source {
                 Source::Directional => app.world.add_component(
                     entity,
-                    DirectionalLight3D {
-                        intensity: 2.0,
-                        casts_shadows: true,
-                        ..Default::default()
-                    },
+                    DirectionalLight3D::default()
+                        .with_intensity(2.0)
+                        .with_casts_shadows(true),
                 ),
                 Source::Point => app.world.add_component(
                     entity,
-                    PointLight3D {
-                        intensity: 80000.0,
-                        range: 100.0,
-                        casts_shadows: true,
-                        ..Default::default()
-                    },
+                    PointLight3D::default()
+                        .with_intensity(80000.0)
+                        .with_range(100.0)
+                        .with_casts_shadows(true),
                 ),
                 Source::Spot => app.world.add_component(
                     entity,
-                    SpotLight {
-                        intensity: 80000.0,
-                        range: 100.0,
-                        casts_shadows: true,
-                        ..Default::default()
-                    },
+                    SpotLight::default()
+                        .with_intensity(80000.0)
+                        .with_range(100.0)
+                        .with_casts_shadows(true),
                 ),
                 Source::Rect => app.world.add_component(
                     entity,
-                    RectLight {
-                        intensity: 80000.0,
-                        size: Vec2::splat(10.0),
-                        ..Default::default()
-                    },
+                    RectLight::default()
+                        .with_intensity(80000.0)
+                        .with_size(Vec2::splat(10.0)),
                 ),
-                Source::Disc => app.world.add_component(
-                    entity,
-                    DiscLight {
-                        intensity: 80000.0,
-                        radius: 5.0,
-                        ..Default::default()
-                    },
-                ),
+                Source::Disc => app
+                    .world
+                    .add_component(entity, DiscLight::default().with_intensity(80000.0).with_radius(5.0)),
                 Source::DiffuseSky | Source::SpecularSky => unreachable!(),
             }
             app.world.add_component(

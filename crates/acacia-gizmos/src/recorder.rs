@@ -238,13 +238,13 @@ macro_rules! define_gizmo_scope {
         impl<T: crate::recorder::$trait> core::ops::Deref for $scope<'_, T> {
             type Target = T;
 
-            fn deref(&self) -> &Self::Target {
+            fn deref(&self) -> &T {
                 self.inner
             }
         }
 
         impl<T: crate::recorder::$trait> core::ops::DerefMut for $scope<'_, T> {
-            fn deref_mut(&mut self) -> &mut Self::Target {
+            fn deref_mut(&mut self) -> &mut T {
                 self.inner
             }
         }

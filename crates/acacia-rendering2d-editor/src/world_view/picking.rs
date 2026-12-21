@@ -56,16 +56,17 @@ fn place_sprite(
 ) -> Option<(SpriteQuad, Arc<TextureAtlas>)> {
     let transform = *context.world.get_component::<WorldTransform2D>(entity)?;
     let sprite = resolve_pick_sprite(context, entity, sprite_renderer)?;
-    let atlas = resolve_world_view_asset(context.world, &sprite.atlas)?;
+    let atlas = resolve_world_view_asset(context.world, sprite.atlas())?;
     // Effective pivot follows the render path: the asset's baked pivot when
     // `FLAG_USE_ASSET_PIVOT` is set, else the renderer override.
-    let pivot = if sprite_renderer.flags.get(acacia_render2d::FLAG_USE_ASSET_PIVOT) {
-        sprite.pivot
-    } else {
-        sprite_renderer.pivot
-    };
-    let ppu_s = sprite.pixels_per_unit.max(f32::EPSILON);
-    let size = Vec2::new(sprite.rect.width() / ppu_s, sprite.rect.height() / ppu_s);
+    let pivot =
+        if acacia_render2d::engine::sprite_renderer_flags(sprite_renderer).get(acacia_render2d::FLAG_USE_ASSET_PIVOT) {
+            sprite.pivot()
+        } else {
+            sprite_renderer.pivot()
+        };
+    let ppu_s = sprite.pixels_per_unit().max(f32::EPSILON);
+    let size = Vec2::new(sprite.rect().width() / ppu_s, sprite.rect().height() / ppu_s);
     Some((SpriteQuad { transform, size, pivot }, atlas))
 }
 
@@ -87,9 +88,9 @@ fn resolve_pick_sprite(
         .world
         .get_component::<acacia_animation2d::Animator2D>(entity)
         .and_then(|animator| acacia_animation2d::engine::animator_current_sprite(&animator))
-        .unwrap_or_else(|| sprite_renderer.sprite.clone());
+        .unwrap_or_else(|| sprite_renderer.sprite().clone());
     #[cfg(not(feature = "animation2d"))]
-    let handle = sprite_renderer.sprite.clone();
+    let handle = sprite_renderer.sprite().clone();
     resolve_world_view_asset(context.world, &handle)
 }
 

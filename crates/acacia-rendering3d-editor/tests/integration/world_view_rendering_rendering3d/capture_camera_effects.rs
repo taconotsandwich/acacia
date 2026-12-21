@@ -27,17 +27,17 @@ fn scene_view_copies_only_the_game_camera_lens_and_effects() {
         .world
         .get_component::<WorldTransform3D>(renderer.camera)
         .unwrap();
-    assert_eq!(before.effects, CameraEffects::NONE);
+    assert_eq!(before.effects(), CameraEffects::NONE);
     renderer.set_follow_game_camera_effects(true);
     capture(&mut renderer);
     let editor = renderer.app.world.get_component::<Camera3D>(renderer.camera).unwrap();
     let source = renderer.app.world.get_component::<Camera3D>(game).unwrap();
-    assert_eq!(editor.lens, source.lens);
-    assert_eq!(editor.effects, CameraEffects::ALL);
-    assert_eq!(editor.projection_type, before.projection_type);
-    assert_eq!(editor.exposure, before.exposure);
-    assert_eq!(editor.shutter_time, before.shutter_time);
-    assert_eq!(editor.iso, before.iso);
+    assert_eq!(editor.lens(), source.lens());
+    assert_eq!(editor.effects(), CameraEffects::ALL);
+    assert_eq!(editor.projection_type(), before.projection_type());
+    assert_eq!(editor.exposure(), before.exposure());
+    assert_eq!(editor.shutter_time(), before.shutter_time());
+    assert_eq!(editor.iso(), before.iso());
     let after_pose = renderer
         .app
         .world
@@ -47,9 +47,9 @@ fn scene_view_copies_only_the_game_camera_lens_and_effects() {
         (after_pose.position, after_pose.rotation, after_pose.scale),
         (pose.position, pose.rotation, pose.scale)
     );
-    assert_eq!(source.lens.focus_distance, 2.5);
-    assert_eq!(source.shutter_time, 0.01);
-    assert_eq!(source.iso, 400.0);
+    assert_eq!(source.lens().focus_distance, 2.5);
+    assert_eq!(source.shutter_time(), 0.01);
+    assert_eq!(source.iso(), 400.0);
 }
 
 #[test]
@@ -67,7 +67,7 @@ fn followed_effects_reset_when_the_game_camera_changes_or_disappears() {
             .world
             .get_component::<Camera3D>(renderer.camera)
             .unwrap()
-            .lens
+            .lens()
             .focus_distance,
         2.0
     );
@@ -80,15 +80,15 @@ fn followed_effects_reset_when_the_game_camera_changes_or_disappears() {
             .world
             .get_component::<Camera3D>(renderer.camera)
             .unwrap()
-            .lens
+            .lens()
             .focus_distance,
         4.0
     );
     renderer.app.world.despawn(second);
     capture(&mut renderer);
     let editor = renderer.app.world.get_component::<Camera3D>(renderer.camera).unwrap();
-    assert_eq!(editor.lens, CameraLens::default());
-    assert_eq!(editor.effects, CameraEffects::NONE);
+    assert_eq!(editor.lens(), CameraLens::default());
+    assert_eq!(editor.effects(), CameraEffects::NONE);
     drop(editor);
     assert!(!renderer.app.world.resource::<CameraEffectAvailability>().enabled);
     assert!(
@@ -108,7 +108,7 @@ fn followed_effects_reset_when_the_game_camera_changes_or_disappears() {
             .world
             .get_component::<Camera3D>(renderer.camera)
             .unwrap()
-            .lens
+            .lens()
             .focus_distance,
         2.0
     );
@@ -120,7 +120,7 @@ fn followed_effects_reset_when_the_game_camera_changes_or_disappears() {
             .world
             .get_component::<Camera3D>(renderer.camera)
             .unwrap()
-            .effects,
+            .effects(),
         CameraEffects::NONE
     );
 }
@@ -134,8 +134,10 @@ fn an_unchanged_invalid_followed_lens_still_converges() {
     let game = game_camera(&mut renderer, f32::NAN);
     {
         let camera = renderer.app.world.get_component_mut::<Camera3D>(game).unwrap();
-        camera.effects = CameraEffects::NONE;
-        camera.lens.aperture = f32::NAN;
+        camera.set_effects(CameraEffects::NONE);
+        let mut lens = camera.lens();
+        lens.aperture = f32::NAN;
+        camera.set_lens(lens);
     }
     renderer.set_follow_game_camera_effects(true);
     capture(&mut renderer);

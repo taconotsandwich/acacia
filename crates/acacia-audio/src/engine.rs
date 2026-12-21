@@ -1,0 +1,3 @@
+//! Engine-facing audio traits and plumbing that sit outside the game script API.
+
+pub use acacia_audio_effects::AudioEffectProcessor;

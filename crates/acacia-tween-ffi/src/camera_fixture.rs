@@ -14,20 +14,15 @@ pub extern "C" fn acacia_test_tween_camera_create(kind: u8) -> u64 {
         write_world(|world| {
             world.register_component::<Camera2D>("Camera2D");
             world.register_component::<Camera3D>("Camera3D");
-            world.insert_resource(ScreenSize {
-                width: 800,
-                height: 600,
-            });
+            world.insert_resource(ScreenSize::new(800, 600));
             world.insert_resource(PixelsPerUnit(100.));
             let entity = world.spawn();
             if kind == 2 {
-                world.add_component(
-                    entity,
-                    Camera2D {
-                        viewport: [0., 0., 1., 0.5],
-                        ..Default::default()
-                    },
-                );
+                let mut camera = Camera2D::default();
+                let mut viewport = camera.viewport();
+                viewport.height = 0.5;
+                camera.set_viewport(viewport);
+                world.add_component(entity, camera);
             } else {
                 let projection = if kind == 0 {
                     ProjectionType::Perspective {
@@ -46,13 +41,7 @@ pub extern "C" fn acacia_test_tween_camera_create(kind: u8) -> u64 {
                         far: 500.,
                     }
                 };
-                world.add_component(
-                    entity,
-                    Camera3D {
-                        projection_type: projection,
-                        ..Default::default()
-                    },
-                );
+                world.add_component(entity, Camera3D::default().with_projection_type(projection));
             }
             (u64::from(entity.generation()) << 32) | u64::from(entity.index())
         })
@@ -65,7 +54,7 @@ pub extern "C" fn acacia_test_tween_camera_create(kind: u8) -> u64 {
 pub extern "C" fn acacia_test_tween_camera_resize(width: u32, height: u32) -> u8 {
     guard(|| {
         write_world(|world| {
-            world.insert_resource(ScreenSize { width, height });
+            world.insert_resource(ScreenSize::new(width, height));
             1
         })
         .unwrap_or(0)
@@ -82,7 +71,7 @@ pub extern "C" fn acacia_test_tween_camera_zoom(entity: u64) -> f32 {
                 let entity = acacia_core::Entity::new(entity as u32, (entity >> 32) as u32);
                 world
                     .get_component::<Camera2D>(entity)
-                    .map_or(f32::NAN, |camera| camera.zoom)
+                    .map_or(f32::NAN, |camera| camera.zoom())
             })
             .unwrap_or(f32::NAN)
         },

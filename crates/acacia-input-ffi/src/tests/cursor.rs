@@ -62,7 +62,11 @@ mod window {
         let mut registry = RuntimeTextureRegistry::new();
         let handle = registry.create(width, height, format).expect("a texture with an area");
         let texture = registry.get_mut(handle).expect("just created");
-        for (index, byte) in texture.cpu_buffer.iter_mut().enumerate() {
+        for (index, byte) in acacia_gpu::engine::RuntimeTextureState::of_mut(texture)
+            .cpu_buffer
+            .iter_mut()
+            .enumerate()
+        {
             *byte = index as u8;
         }
         world.insert_resource(registry);

@@ -46,16 +46,14 @@ fn clusters_span_the_render_cameras_clip_planes() {
         let entity = world.spawn();
         world.add_component(
             entity,
-            Camera3D {
-                projection_type: ProjectionType::Perspective {
+            Camera3D::default()
+                .with_projection_type(ProjectionType::Perspective {
                     fov_y: 1.0,
                     aspect: 1.0,
                     near,
                     far,
-                },
-                priority,
-                ..Camera3D::default()
-            },
+                })
+                .with_priority(priority),
         );
         world.add_component(entity, WorldTransform3D::identity());
         entity

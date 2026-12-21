@@ -65,8 +65,7 @@ impl ProbeVolumeData {
 
     /// Pack `samples`, x fastest, clamping each value to the Rgba16Float
     /// range and replacing NaN with zero.
-    #[doc(hidden)]
-    pub fn from_samples(counts: [u32; 3], samples: &[ProbeVolumeSample]) -> Result<Self, &'static str> {
+    pub(crate) fn from_samples(counts: [u32; 3], samples: &[ProbeVolumeSample]) -> Result<Self, &'static str> {
         let probes = probe_count(counts).ok_or("invalid probe volume counts")?;
         if samples.len() != probes {
             return Err("probe sample count does not match the volume's counts");
@@ -94,8 +93,7 @@ impl ProbeVolumeData {
     pub fn counts(&self) -> [u32; 3] {
         self.counts
     }
-    #[doc(hidden)]
-    pub fn probe_count(&self) -> usize {
+    pub(crate) fn probe_count(&self) -> usize {
         self.rgba16_float.len() / (PROBE_VOLUME_TEXELS_PER_PROBE * 4)
     }
     pub fn rgba16_float(&self) -> &[u16] {
@@ -103,8 +101,7 @@ impl ProbeVolumeData {
     }
 
     /// The probe at `index` (x fastest), or `None` past the last probe.
-    #[doc(hidden)]
-    pub fn sample(&self, index: usize) -> Option<ProbeVolumeSample> {
+    pub(crate) fn sample(&self, index: usize) -> Option<ProbeVolumeSample> {
         let probes = self.probe_count();
         if index >= probes {
             return None;
@@ -142,8 +139,7 @@ impl ProbeVolumeData {
         acacia_binary::typed_payload::encode(Self::TYPE_NAME, self)
     }
 
-    #[doc(hidden)]
-    pub fn decode(bytes: &[u8]) -> Result<Self, acacia_binary::BinaryError> {
+    pub(crate) fn decode(bytes: &[u8]) -> Result<Self, acacia_binary::BinaryError> {
         acacia_binary::typed_payload::decode(Self::TYPE_NAME, bytes)
     }
 }

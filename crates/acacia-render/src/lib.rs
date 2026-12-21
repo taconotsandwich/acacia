@@ -13,6 +13,7 @@ pub mod convergence;
 pub mod debug;
 pub mod depth_resolve;
 pub mod driver;
+pub mod engine;
 pub mod error;
 pub mod execute;
 pub mod feature;

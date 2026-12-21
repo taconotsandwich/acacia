@@ -51,10 +51,7 @@ fn other_motion(app: &App, gpu: &GpuDevice, output: GpuTextureId) -> Vec<u8> {
 fn box_at(app: &mut App, position: Vec3, size: Vec3, color: [f32; 4]) -> Entity {
     let entity = spawn_cube(
         app,
-        UnlitMaterial {
-            base_color: acacia_core::Color::new(color[0], color[1], color[2], color[3]),
-            ..Default::default()
-        },
+        UnlitMaterial::default().with_base_color(acacia_core::Color::new(color[0], color[1], color[2], color[3])),
         Vec2::ZERO,
     );
     *app.world.get_component_mut::<WorldTransform3D>(entity).unwrap() = WorldTransform3D {
@@ -119,7 +116,7 @@ impl Scene {
         };
         let other = app.world.spawn();
         let mut other_camera = app.world.get_component::<Camera3D>(camera).unwrap().clone();
-        other_camera.priority += 1;
+        other_camera.set_priority(other_camera.priority() + 1);
         app.world.add_component(other, other_camera);
         let pose = *app.world.get_component::<WorldTransform3D>(camera).unwrap();
         app.world.add_component(other, pose);
@@ -208,11 +205,9 @@ fn water_writes_motion_for_its_surface_and_each_view_history() {
             });
         let depth_witness = spawn_cube(
             &mut app,
-            UnlitMaterial {
-                base_color: acacia_core::Color::new(0.0, 1.0, 0.0, 1.0),
-                alpha_mode: acacia_material::AlphaMode::Blend,
-                ..Default::default()
-            },
+            UnlitMaterial::default()
+                .with_base_color(acacia_core::Color::new(0.0, 1.0, 0.0, 1.0))
+                .with_alpha_mode(acacia_material::AlphaMode::Blend),
             Vec2::ZERO,
         );
         *app.world.get_component_mut::<WorldTransform3D>(depth_witness).unwrap() = WorldTransform3D {

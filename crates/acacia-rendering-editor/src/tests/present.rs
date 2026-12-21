@@ -395,7 +395,7 @@ tint = {{ color = {{ r = {}, g = {}, b = {}, a = {} }} }}
                 },
             )
             .unwrap();
-        app.add_resource(ScreenSize { width: 64, height: 64 });
+        app.add_resource(ScreenSize::new(64, 64));
         let _ = app
             .world
             .resource_mut::<AcaciaRenderer>()
@@ -413,11 +413,9 @@ tint = {{ color = {{ r = {}, g = {}, b = {}, a = {} }} }}
         let camera = app.world.spawn();
         app.world.add_component(
             camera,
-            Camera3D {
-                clear_mode: CameraClearMode::SolidColor,
-                clear_color: [0.05, 0.05, 0.08, 1.0],
-                ..Camera3D::default()
-            },
+            Camera3D::default()
+                .with_clear_mode(CameraClearMode::SolidColor)
+                .with_clear_color([0.05, 0.05, 0.08, 1.0]),
         );
         let camera_rotation = Quat::from_rotation_y(std::f32::consts::PI);
         app.world.add_component(
@@ -441,20 +439,9 @@ tint = {{ color = {{ r = {}, g = {}, b = {}, a = {} }} }}
         mesh.set_loading();
         mesh.set_loaded(cube_mesh());
         let cube = app.world.spawn();
-        app.world.add_component(
-            cube,
-            MeshFilter {
-                mesh,
-                lod_meshes: Vec::new(),
-            },
-        );
-        app.world.add_component(
-            cube,
-            MeshRenderer {
-                material: MaterialId(material_id),
-                ..Default::default()
-            },
-        );
+        app.world.add_component(cube, MeshFilter::new(mesh));
+        app.world
+            .add_component(cube, MeshRenderer::default().with_material(MaterialId(material_id)));
         app.world.add_component(
             cube,
             Transform3D {
@@ -611,7 +598,10 @@ tint = {{ color = {{ r = {}, g = {}, b = {}, a = {} }} }}
         );
 
         // First-time failing asset (no last_good) draws nothing (flat clear color, not white).
-        app.world.get_component_mut::<MeshRenderer>(cube).unwrap().material = MaterialId(project.broken_instance_id);
+        app.world
+            .get_component_mut::<MeshRenderer>(cube)
+            .unwrap()
+            .set_material(MaterialId(project.broken_instance_id));
         let broken_out = project.root.join("play_broken.png");
         GPU_PRESENTER.capture(&mut app, 64, 64, &broken_out).unwrap();
         let broken_rgb = center_rgb_from_png(&broken_out);

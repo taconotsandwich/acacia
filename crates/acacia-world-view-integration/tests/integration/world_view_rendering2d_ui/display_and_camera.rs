@@ -23,13 +23,9 @@ fn viewport_renderer_screen_camera_preview_uses_explicit_target_size() {
     crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(1280, 720);
     let camera = r.app.world.spawn();
-    r.app.world.add_component(
-        camera,
-        acacia_render2d::Camera2D {
-            priority: 7,
-            ..Default::default()
-        },
-    );
+    r.app
+        .world
+        .add_component(camera, acacia_render2d::Camera2D::default().with_priority(7));
     r.app.world.add_component(camera, WorldTransform2D::identity());
 
     assert!(r.set_screen_camera_preview_target(960, 448, 1.0));
@@ -62,13 +58,9 @@ fn screen_space_overlay_guide_uses_active_camera_preview_rect() {
     crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(1280, 720);
     let camera = r.app.world.spawn();
-    r.app.world.add_component(
-        camera,
-        acacia_render2d::Camera2D {
-            priority: 7,
-            ..Default::default()
-        },
-    );
+    r.app
+        .world
+        .add_component(camera, acacia_render2d::Camera2D::default().with_priority(7));
     r.app.world.add_component(camera, WorldTransform2D::identity());
 
     assert!(r.set_screen_camera_preview_target(960, 448, 1.0));

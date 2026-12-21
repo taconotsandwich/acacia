@@ -33,20 +33,12 @@ fn camera_mask_3d_uses_highest_priority_camera_or_all_bits() {
     assert_eq!(camera_mask(&world), u32::MAX);
 
     let low = world.spawn();
-    let cam_low = Camera3D {
-        priority: 0,
-        culling_mask: 1 << 1,
-        ..Default::default()
-    };
+    let cam_low = Camera3D::default().with_priority(0).with_culling_mask(1 << 1);
     world.add_component(low, cam_low);
     world.add_component(low, WorldTransform3D::default());
 
     let high = world.spawn();
-    let cam_high = Camera3D {
-        priority: 10,
-        culling_mask: 1 << 5,
-        ..Default::default()
-    };
+    let cam_high = Camera3D::default().with_priority(10).with_culling_mask(1 << 5);
     world.add_component(high, cam_high);
     world.add_component(high, WorldTransform3D::default());
 

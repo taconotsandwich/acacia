@@ -1,20 +1,11 @@
 use super::*;
-use acacia_core::Aabb3D;
-use acacia_mesh::MeshVertexAttributes;
 
 fn mesh(vertex_count: usize, indices: Vec<u32>) -> Mesh {
-    Mesh {
+    acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData {
         positions: vec![[0.0; 3]; vertex_count],
-        normals: Vec::new(),
-        uvs: Vec::new(),
-        uv_sets: Vec::new(),
-        colors: Vec::new(),
-        tangents: Vec::new(),
         indices,
-        bounds: Aabb3D::ZERO,
-        vertex_format: MeshVertexAttributes::Position,
-        lods: Vec::new(),
-    }
+        ..Default::default()
+    })
 }
 
 #[test]

@@ -223,7 +223,7 @@ fn red_sky(app: &mut App) {
     });
     app.world
         .for_each_component_mut::<Camera3D>(IncludeInactive, |_, camera| {
-            camera.clear_mode = CameraClearMode::Sky;
+            camera.set_clear_mode(CameraClearMode::Sky);
         });
 }
 
@@ -316,19 +316,11 @@ fn fs_surface(input: AcaciaSurfaceVertexOutput) -> @location(0) vec4<f32> {{
     server.process_dependencies();
 
     let project_box = app.world.spawn();
+    app.world
+        .add_component(project_box, MeshFilter::new(loaded(cube_mesh())));
     app.world.add_component(
         project_box,
-        MeshFilter {
-            mesh: loaded(cube_mesh()),
-            lod_meshes: Vec::new(),
-        },
-    );
-    app.world.add_component(
-        project_box,
-        MeshRenderer {
-            material: MaterialId(instance_id),
-            ..Default::default()
-        },
+        MeshRenderer::default().with_material(MaterialId(instance_id)),
     );
     app.world.add_component(
         project_box,

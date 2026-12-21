@@ -27,8 +27,7 @@ use acacia_render::{
     AcaciaRenderer, CameraClearMode, FrameTargetDescriptor, GpuProfiler, RenderTargetSettings, ScreenSize,
 };
 use acacia_render2d::{
-    Camera2D, InterleavedCamera2DPlugin, PixelsPerUnit, RenderPlugin2D, Sprite, SpritePlugin, SpriteRenderer,
-    TextureAtlas, YSort,
+    Camera2D, InterleavedCamera2DPlugin, PixelsPerUnit, RenderPlugin2D, Sprite, SpritePlugin, SpriteRenderer, YSort,
 };
 use acacia_render3d::{BillboardRenderer, Camera3D, MaterialId, MeshFilter, MeshRenderer, ProjectionType};
 use acacia_rhi::{
@@ -139,20 +138,9 @@ fn add_unlit_material(app: &mut App, material: UnlitMaterial) -> MaterialId {
 
 fn spawn_mesh(app: &mut App, mesh: Handle<Mesh>, material: MaterialId, transform: WorldTransform3D) -> Entity {
     let entity = app.world.spawn();
-    app.world.add_component(
-        entity,
-        MeshFilter {
-            mesh,
-            lod_meshes: Vec::new(),
-        },
-    );
-    app.world.add_component(
-        entity,
-        MeshRenderer {
-            material,
-            ..Default::default()
-        },
-    );
+    app.world.add_component(entity, MeshFilter::new(mesh));
+    app.world
+        .add_component(entity, MeshRenderer::default().with_material(material));
     app.world.add_component(entity, transform);
     entity
 }
@@ -181,10 +169,7 @@ fn base_app(gpu: &GpuDevice, target: FrameTargetDescriptor) -> (App, Entity) {
     app.add_plugin(acacia_material::LitPlugin);
     app.add_plugin(acacia_material::PbrPlugin);
     app.add_plugin(acacia_line::LinePlugin);
-    app.add_resource(ScreenSize {
-        width: WIDTH,
-        height: HEIGHT,
-    });
+    app.add_resource(ScreenSize::new(WIDTH, HEIGHT));
     app.add_resource(PixelsPerUnit(1.0));
     app.add_plugin(SpritePlugin);
     app.add_plugin(RenderPlugin2D);
@@ -205,27 +190,22 @@ fn base_app(gpu: &GpuDevice, target: FrameTargetDescriptor) -> (App, Entity) {
     let camera = app.world.spawn();
     app.world.add_component(
         camera,
-        Camera3D {
-            clear_mode: CameraClearMode::SolidColor,
-            clear_color: [1.0, 0.0, 0.0, 1.0],
-            projection_type: ProjectionType::Perspective {
+        Camera3D::default()
+            .with_clear_mode(CameraClearMode::SolidColor)
+            .with_clear_color([1.0, 0.0, 0.0, 1.0])
+            .with_projection_type(ProjectionType::Perspective {
                 fov_y: FRAC_PI_3,
                 aspect: 1.0,
                 near: 0.1,
                 far: 1000.0,
-            },
-            ..Default::default()
-        },
+            }),
     );
     app.world.add_component(camera, WorldTransform3D::default());
     (app, camera)
 }
 
 fn white() -> PbrMaterial {
-    PbrMaterial {
-        base_color: acacia_core::Color::WHITE,
-        ..Default::default()
-    }
+    PbrMaterial::default().with_base_color(acacia_core::Color::WHITE)
 }
 
 /// [`base_app`] looking at the white wall's [`FACE`] from 12 units in front.
@@ -241,7 +221,10 @@ fn wall_app(gpu: &GpuDevice, target: FrameTargetDescriptor) -> (App, Entity) {
         },
     );
     // An exposure a lamp of a few hundred lumens shows under.
-    app.world.get_component_mut::<Camera3D>(camera).unwrap().exposure.ev100 = 0.0;
+    let view = app.world.get_component_mut::<Camera3D>(camera).unwrap();
+    let mut exposure = view.exposure();
+    exposure.ev100 = 0.0;
+    view.set_exposure(exposure);
     *app.world.get_component_mut::<WorldTransform3D>(camera).unwrap() = WorldTransform3D {
         position: FACE + 12.0 * Vec3::Z,
         rotation: Quat::from_rotation_y(PI),
@@ -316,12 +299,10 @@ pub(crate) fn shadow_scene(gpu: &GpuDevice, contact: bool) -> (App, Entity) {
     let light = app.world.spawn();
     app.world.add_component(
         light,
-        DirectionalLight3D {
-            intensity: 2.0,
-            casts_shadows: !contact,
-            contact_shadows: contact,
-            ..Default::default()
-        },
+        DirectionalLight3D::default()
+            .with_intensity(2.0)
+            .with_casts_shadows(!contact)
+            .with_contact_shadows(contact),
     );
     app.world.add_component(
         light,
@@ -349,7 +330,7 @@ pub(crate) fn set_cascades(app: &mut App, light: Entity, enabled: bool) {
     app.world
         .get_component_mut::<DirectionalLight3D>(light)
         .unwrap()
-        .casts_shadows = enabled;
+        .set_casts_shadows(enabled);
 }
 
 /// The wall filling the view, lit deferred or `forward` by eight shadowless
@@ -363,12 +344,15 @@ pub(crate) fn rect_light_scene(gpu: &GpuDevice, forward: bool) -> (App, [Entity;
         author(&mut app, 1, "acacia::light_clusters");
     }
     let aspect = WIDTH as f32 / HEIGHT as f32;
-    app.world.get_component_mut::<Camera3D>(camera).unwrap().projection_type = ProjectionType::Perspective {
-        fov_y: FRAC_PI_3,
-        aspect,
-        near: 0.1,
-        far: 1000.0,
-    };
+    app.world
+        .get_component_mut::<Camera3D>(camera)
+        .unwrap()
+        .set_projection_type(ProjectionType::Perspective {
+            fov_y: FRAC_PI_3,
+            aspect,
+            near: 0.1,
+            far: 1000.0,
+        });
     let half_height = 12.0 * (FRAC_PI_3 * 0.5).tan();
     let half_width = half_height * aspect;
     assert!(
@@ -382,13 +366,11 @@ pub(crate) fn rect_light_scene(gpu: &GpuDevice, forward: bool) -> (App, [Entity;
         Vec3::new(half_width, half_height, 0.0),
     ];
     let lights = std::array::from_fn(|index| {
-        let light = RectLight {
-            intensity: 800.0,
-            size: Vec2::new(2.0, 1.0),
-            casts_shadows: false,
-            contact_shadows: false,
-            ..Default::default()
-        };
+        let light = RectLight::default()
+            .with_intensity(800.0)
+            .with_size(Vec2::new(2.0, 1.0))
+            .with_casts_shadows(false)
+            .with_contact_shadows(false);
         let transform = WorldTransform3D {
             position: FACE + Vec3::new(index as f32 % 4.0 - 1.5, (index / 4) as f32 * 1.5 - 0.75, 6.0),
             rotation: Quat::from_rotation_y(PI),
@@ -421,18 +403,19 @@ pub(crate) fn subsurface_scene(gpu: &GpuDevice) -> App {
     let (mut app, camera) = base_app(gpu, FrameTargetDescriptor::game_view(WIDTH, HEIGHT));
     spawn_box(
         &mut app,
-        PbrMaterial {
-            base_color: acacia_core::Color::new(0.5, 0.5, 0.5, 1.0),
-            metallic: 0.0,
-            roughness: 1.0,
-            diffusion_profile: Some(loaded(DiffusionProfile {
-                scatter_color: Vec3::new(1.0, 0.4, 0.15),
-                scatter_distance: SCATTER_DISTANCE,
+        PbrMaterial::default()
+            .with_base_color(acacia_core::Color::new(0.5, 0.5, 0.5, 1.0))
+            .with_metallic(0.0)
+            .with_roughness(1.0)
+            .with_subsurface(acacia_material::Subsurface {
+                profile: Some(loaded(
+                    DiffusionProfile::default()
+                        .with_scatter_color(Vec3::new(1.0, 0.4, 0.15))
+                        .with_scatter_distance(SCATTER_DISTANCE),
+                )),
+                mask: 1.0,
                 ..Default::default()
-            })),
-            subsurface_mask: 1.0,
-            ..Default::default()
-        },
+            }),
         WorldTransform3D {
             position: Vec3::new(0.0, 0.0, 4.0),
             // Orthographic width is 32/9 m: this strip spans exactly 576 pixels.
@@ -441,25 +424,25 @@ pub(crate) fn subsurface_scene(gpu: &GpuDevice) -> App {
         },
     );
     let view = app.world.get_component_mut::<Camera3D>(camera).unwrap();
-    view.projection_type = ProjectionType::Orthographic {
+    view.set_projection_type(ProjectionType::Orthographic {
         left: -16.0 / 9.0,
         right: 16.0 / 9.0,
         bottom: -1.0,
         top: 1.0,
         near: 0.1,
         far: 10.0,
-    };
-    view.exposure.mode = Some(ExposureMode::Fixed);
-    view.exposure.ev100 = 11.0;
-    view.clear_color = [0.0, 0.0, 0.0, 1.0];
+    });
+    let mut exposure = view.exposure();
+    exposure.mode = Some(ExposureMode::Fixed);
+    exposure.ev100 = 11.0;
+    view.set_exposure(exposure);
+    view.set_clear_color([0.0, 0.0, 0.0, 1.0]);
     let light = app.world.spawn();
     app.world.add_component(
         light,
-        DirectionalLight3D {
-            intensity: 10_000.0,
-            casts_shadows: false,
-            ..Default::default()
-        },
+        DirectionalLight3D::default()
+            .with_intensity(10_000.0)
+            .with_casts_shadows(false),
     );
     app.world.add_component(light, WorldTransform3D::default());
     author(&mut app, 2, "acacia::subsurface");
@@ -501,11 +484,9 @@ pub(crate) fn transparent_scene(gpu: &GpuDevice, count: usize) -> App {
     let (mut app, _) = base_app(gpu, FrameTargetDescriptor::game_view(WIDTH, HEIGHT));
     let material = add_unlit_material(
         &mut app,
-        UnlitMaterial {
-            base_color: acacia_core::Color::new(0.2, 0.6, 0.9, 0.5),
-            alpha_mode: AlphaMode::Blend,
-            ..Default::default()
-        },
+        UnlitMaterial::default()
+            .with_base_color(acacia_core::Color::new(0.2, 0.6, 0.9, 0.5))
+            .with_alpha_mode(AlphaMode::Blend),
     );
     let mesh = loaded(cube_mesh());
     let mut side = count.isqrt();
@@ -537,11 +518,9 @@ pub(crate) fn billboard_scene(gpu: &GpuDevice, count: usize) -> App {
     let (mut app, _) = base_app(gpu, FrameTargetDescriptor::game_view(WIDTH, HEIGHT));
     let material = add_unlit_material(
         &mut app,
-        UnlitMaterial {
-            base_color: acacia_core::Color::new(0.9, 0.6, 0.2, 0.5),
-            alpha_mode: AlphaMode::Blend,
-            ..Default::default()
-        },
+        UnlitMaterial::default()
+            .with_base_color(acacia_core::Color::new(0.9, 0.6, 0.2, 0.5))
+            .with_alpha_mode(AlphaMode::Blend),
     );
     let mut side = count.isqrt();
     if side * side < count {
@@ -555,11 +534,9 @@ pub(crate) fn billboard_scene(gpu: &GpuDevice, count: usize) -> App {
         let entity = app.world.spawn();
         app.world.add_component(
             entity,
-            BillboardRenderer {
-                material,
-                size: Vec2::splat(spacing * 0.8),
-                ..Default::default()
-            },
+            BillboardRenderer::default()
+                .with_material(material)
+                .with_size(Vec2::splat(spacing * 0.8)),
         );
         app.world.add_component(
             entity,
@@ -648,12 +625,14 @@ pub(crate) fn tilemap_scene(gpu: &GpuDevice, side: u32, layers: u32, iso: bool) 
     let columns = TILE_ATLAS / tile.x;
     let tiles = columns * (TILE_ATLAS / tile.y);
     let tileset = loaded(acacia_tilemap::engine::tilemap2d::new_tileset_2d(
-        loaded(TextureAtlas {
-            gpu_texture: Some(texture),
-            width: TILE_ATLAS,
-            height: TILE_ATLAS,
-            ..Default::default()
-        }),
+        loaded(acacia_render2d::engine::texture_atlas_from_data(
+            acacia_render2d::engine::TextureAtlasData {
+                gpu_texture: Some(texture),
+                width: TILE_ATLAS,
+                height: TILE_ATLAS,
+                ..Default::default()
+            },
+        )),
         tile,
         (0..tiles)
             .map(|index| {
@@ -704,12 +683,10 @@ pub(crate) fn line_scene(gpu: &GpuDevice, count: usize) -> App {
         let line = app.world.spawn();
         app.world.add_component(
             line,
-            LineRenderer {
-                points,
-                start_width: 0.01,
-                end_width: 0.01,
-                ..Default::default()
-            },
+            LineRenderer::default()
+                .with_points(points)
+                .with_start_width(0.01)
+                .with_end_width(0.01),
         );
     }
     app
@@ -909,12 +886,14 @@ pub(crate) fn sprite_scene(gpu: &GpuDevice, count: u32, atlases: u32) -> App {
         )
         .unwrap();
         drop(textures);
-        atlas_handles.push(loaded(TextureAtlas {
-            gpu_texture: Some(texture),
-            width: SPRITE_ATLAS,
-            height: SPRITE_ATLAS,
-            ..Default::default()
-        }));
+        atlas_handles.push(loaded(acacia_render2d::engine::texture_atlas_from_data(
+            acacia_render2d::engine::TextureAtlasData {
+                gpu_texture: Some(texture),
+                width: SPRITE_ATLAS,
+                height: SPRITE_ATLAS,
+                ..Default::default()
+            },
+        )));
     }
 
     let sprites: Vec<Handle<Sprite>> = atlas_handles

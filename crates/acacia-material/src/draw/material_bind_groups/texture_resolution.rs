@@ -175,7 +175,7 @@ impl MaterialBindGroupStore {
         };
         ResolvedTextureBinding {
             texture,
-            sampler: samplers.get_or_create(gpu, &source.sampler.descriptor()),
+            sampler: samplers.get_or_create(gpu, &acacia_render::engine::texture_sampler_descriptor(&source.sampler)),
             ready,
         }
     }
@@ -192,7 +192,7 @@ impl MaterialBindGroupStore {
         let (texture, ready) = self.texture_for_asset_source(source.asset, color_space, gpu, textures, white_texture);
         ResolvedTextureBinding {
             texture,
-            sampler: samplers.get_or_create(gpu, &source.sampler.descriptor()),
+            sampler: samplers.get_or_create(gpu, &acacia_render::engine::texture_sampler_descriptor(&source.sampler)),
             ready,
         }
     }

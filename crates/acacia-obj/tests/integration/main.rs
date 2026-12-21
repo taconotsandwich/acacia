@@ -283,7 +283,7 @@ mod mesh_feature {
     }
 
     fn contains_position(mesh: &Mesh, target: [f32; 3]) -> bool {
-        mesh.positions
+        mesh.positions()
             .iter()
             .any(|p| (0..3).all(|axis| (p[axis] - target[axis]).abs() < EPS))
     }
@@ -300,7 +300,7 @@ mod mesh_feature {
 
         // Three quads per group -> 6 triangles -> 18 corner indices.
         for output in &meshes {
-            assert_eq!(decode_mesh(output).indices.len(), 18);
+            assert_eq!(decode_mesh(output).indices().len(), 18);
         }
 
         // Geometry stays in object space (AdjustTransforms), so the authored

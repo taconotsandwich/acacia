@@ -56,13 +56,14 @@ pub(crate) fn lighting_status(view: &dyn WorldView, profile: &LightingBakeProfil
         let counts = volume.probe_counts();
         let baked = baked_data::<ProbeVolumeData>(world, entity, ProbeVolumeData::baked_path)
             .map(|data| {
-                let valid = (0..data.probe_count())
-                    .filter(|&index| data.sample(index).is_some_and(|sample| sample.validity > 0.0))
+                let total = acacia_light3d::engine::probe_volume_data_probe_count(&data);
+                let valid = (0..total)
+                    .filter(|&index| {
+                        acacia_light3d::engine::probe_volume_data_sample(&data, index)
+                            .is_some_and(|sample| sample.validity > 0.0)
+                    })
                     .count();
-                format!(
-                    "baked validity: {valid}/{} (up to 512 nominal-grid markers)",
-                    data.probe_count()
-                )
+                format!("baked validity: {valid}/{total} (up to 512 nominal-grid markers)")
             })
             .unwrap_or_else(|| "no ready baked probe data".into());
         return format!("Probe grid: {} x {} x {}; {baked}", counts[0], counts[1], counts[2]);
@@ -82,7 +83,7 @@ pub(crate) fn lighting_status(view: &dyn WorldView, profile: &LightingBakeProfil
     let Some(filter) = world.get_component::<MeshFilter>(entity) else {
         return "Lightmap: no MeshFilter.".into();
     };
-    let Some(mesh) = filter.mesh.get() else {
+    let Some(mesh) = filter.mesh().get() else {
         return "Lightmap: imported mesh is not ready.".into();
     };
     let Some(transform) = world.get_component::<acacia_ecs::WorldTransform3D>(entity) else {
@@ -90,14 +91,14 @@ pub(crate) fn lighting_status(view: &dyn WorldView, profile: &LightingBakeProfil
     };
     let matrix =
         glam::Affine3A::from_scale_rotation_translation(transform.scale, transform.rotation, transform.position);
-    let mode = match renderer.global_illumination {
+    let mode = match renderer.global_illumination() {
         GlobalIllumination::Lightmap => "Lightmap",
         GlobalIllumination::ProbeVolumes => "Probe volumes",
     };
     match acacia_lightbake::lightmap_density(
         &mesh,
         matrix,
-        profile.lightmap_texels_per_unit as f32 * renderer.lightmap_scale,
+        profile.lightmap_texels_per_unit as f32 * renderer.lightmap_scale(),
         profile.lightmap_max_size,
     ) {
         Ok(report) => {

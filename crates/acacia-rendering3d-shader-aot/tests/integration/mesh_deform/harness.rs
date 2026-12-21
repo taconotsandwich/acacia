@@ -81,7 +81,7 @@ pub(crate) fn read_f32(bytes: &[u8], offset: usize) -> f32 {
 /// `mesh`'s canonical vertices in a storage buffer, as deformation reads them.
 #[cfg(feature = "acacia-animation3d")]
 pub(crate) fn base_vertices(gpu: &GpuDevice, buffers: &mut BufferStore, mesh: &Mesh) -> GpuBufferId {
-    let source = mesh.surface_vertices();
+    let source = acacia_mesh::engine::surface_vertices(mesh);
     buffers.create_init(
         gpu,
         "mesh_deform_base",

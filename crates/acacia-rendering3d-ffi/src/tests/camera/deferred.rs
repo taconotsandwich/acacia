@@ -259,7 +259,7 @@
                     world
                         .get_component::<acacia_render3d::Camera3D>(e)
                         .unwrap()
-                        .zone_layers,
+                        .zone_layers(),
                     0b1010
                 )
             });
@@ -295,7 +295,7 @@
                     world
                         .get_component::<acacia_render3d::Camera3D>(entity.into())
                         .unwrap()
-                        .environment_effects,
+                        .environment_effects(),
                     acacia_render::EnvironmentEffects::ALL
                 )
             });

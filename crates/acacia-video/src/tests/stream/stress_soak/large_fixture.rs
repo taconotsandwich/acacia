@@ -90,7 +90,7 @@ fn generate_large_fixture() -> Option<GeneratedFixture> {
 
 fn decode_four_surfaces(path: &Path) {
     let bytes = std::fs::read(path).expect("read generated full-HD fixture");
-    let clip = Arc::new(VideoClip::from_bytes(&bytes).expect("load generated full-HD fixture"));
+    let clip = Arc::new(VideoClip::from_bytes_internal(&bytes).expect("load generated full-HD fixture"));
     assert_eq!((clip.width, clip.height), (1920, 1080));
     let decode_budget = budget();
     let mut streams: Vec<StreamState> = (0..4)

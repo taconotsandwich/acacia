@@ -249,7 +249,7 @@ pub(crate) fn extract_view_cull_params(world: &World) -> Option<ViewCullParams> 
             return Some(view_params_from_frustum(
                 &frustum,
                 transform.position,
-                camera.culling_mask,
+                camera.culling_mask(),
             ));
         }
         let pos = world
@@ -267,7 +267,7 @@ pub(crate) fn extract_view_cull_params(world: &World) -> Option<ViewCullParams> 
     Some(view_params_from_frustum(
         &camera.frustum(&transform),
         transform.position,
-        camera.culling_mask,
+        camera.culling_mask(),
     ))
 }
 

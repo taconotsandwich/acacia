@@ -61,7 +61,7 @@ pub fn font_asset_sync_system(world: &mut World) {
             match handle.state() {
                 AssetState::Loaded => {
                     if let Some(font) = handle.get() {
-                        loaded_fonts.push((asset_id, font.bytes.clone()));
+                        loaded_fonts.push((asset_id, acacia_text::engine::FontState::of(&font).bytes.clone()));
                     } else {
                         pending = true;
                     }

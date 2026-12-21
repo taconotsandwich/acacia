@@ -64,28 +64,24 @@ fn setup_app(gpu: &GpuDevice, shaders: Arc<ShaderLibrary>, billboards: bool, cou
     let camera = app.world.spawn();
     app.world.add_component(
         camera,
-        Camera3D {
-            clear_mode: CameraClearMode::SolidColor,
-            clear_color: [0.0, 0.0, 0.0, 1.0],
-            projection_type: ProjectionType::Perspective {
+        Camera3D::default()
+            .with_clear_mode(CameraClearMode::SolidColor)
+            .with_clear_color([0.0, 0.0, 0.0, 1.0])
+            .with_projection_type(ProjectionType::Perspective {
                 fov_y: FRAC_PI_3,
                 aspect: 1.0,
                 near: 0.1,
                 far: 1000.0,
-            },
-            ..Default::default()
-        },
+            }),
     );
     app.world.add_component(camera, WorldTransform3D::default());
 
     let material = MaterialId(AssetId::new());
     app.world.resource_mut::<MaterialStore>().insert(
         material,
-        UnlitMaterial {
-            base_color: Color::new(0.4, 0.7, 0.9, 0.5),
-            alpha_mode: AlphaMode::Blend,
-            ..Default::default()
-        },
+        UnlitMaterial::default()
+            .with_base_color(Color::new(0.4, 0.7, 0.9, 0.5))
+            .with_alpha_mode(AlphaMode::Blend),
     );
     let mesh = loaded(cube_mesh());
     let mut side = count.isqrt();
@@ -113,27 +109,14 @@ fn setup_app(gpu: &GpuDevice, shaders: Arc<ShaderLibrary>, billboards: bool, cou
         if billboards {
             app.world.add_component(
                 entity,
-                BillboardRenderer {
-                    material,
-                    size: Vec2::splat(spacing * 0.8),
-                    ..Default::default()
-                },
+                BillboardRenderer::default()
+                    .with_material(material)
+                    .with_size(Vec2::splat(spacing * 0.8)),
             );
         } else {
-            app.world.add_component(
-                entity,
-                MeshFilter {
-                    mesh: mesh.clone(),
-                    lod_meshes: Vec::new(),
-                },
-            );
-            app.world.add_component(
-                entity,
-                MeshRenderer {
-                    material,
-                    ..Default::default()
-                },
-            );
+            app.world.add_component(entity, MeshFilter::new(mesh.clone()));
+            app.world
+                .add_component(entity, MeshRenderer::default().with_material(material));
         }
     }
 

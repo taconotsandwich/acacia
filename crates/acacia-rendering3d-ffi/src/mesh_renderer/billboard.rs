@@ -20,23 +20,22 @@ pub struct FfiBillboardRenderer {
 impl From<BillboardRenderer> for FfiBillboardRenderer {
     fn from(renderer: BillboardRenderer) -> Self {
         FfiBillboardRenderer {
-            material: *renderer.material.0.value().as_bytes(),
-            size_x: renderer.size.x,
-            size_y: renderer.size.y,
-            sort_order: renderer.sort_order,
-            sort_layer: renderer.sort_layer,
+            material: *renderer.material().0.value().as_bytes(),
+            size_x: renderer.size().x,
+            size_y: renderer.size().y,
+            sort_order: renderer.sort_order(),
+            sort_layer: renderer.sort_layer(),
         }
     }
 }
 
 impl From<FfiBillboardRenderer> for BillboardRenderer {
     fn from(ffi: FfiBillboardRenderer) -> Self {
-        BillboardRenderer {
-            material: MaterialId(AssetId::from_uuid(uuid::Uuid::from_bytes(ffi.material))),
-            size: glam::Vec2::new(ffi.size_x, ffi.size_y),
-            sort_layer: ffi.sort_layer,
-            sort_order: ffi.sort_order,
-        }
+        BillboardRenderer::default()
+            .with_material(MaterialId(AssetId::from_uuid(uuid::Uuid::from_bytes(ffi.material))))
+            .with_size(glam::Vec2::new(ffi.size_x, ffi.size_y))
+            .with_sort_layer(ffi.sort_layer)
+            .with_sort_order(ffi.sort_order)
     }
 }
 

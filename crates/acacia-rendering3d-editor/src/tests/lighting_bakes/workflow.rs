@@ -85,8 +85,8 @@ fn saved_scene_worker_reports_progress_and_publishes_canonical_source_without_wo
     assert!(path.is_file());
     let data = ProbeVolumeData::from_source(&std::fs::read_to_string(path).unwrap()).unwrap();
     assert_eq!(data.counts(), [2, 2, 2]);
-    for index in 0..data.probe_count() {
-        let sample = data.sample(index).unwrap();
+    for index in 0..acacia_light3d::engine::probe_volume_data_probe_count(&data) {
+        let sample = acacia_light3d::engine::probe_volume_data_sample(&data, index).unwrap();
         assert!(sample.validity > 0.0);
         assert_eq!(sample.l0, glam::Vec3::ZERO, "no surface emits static radiance");
         assert_eq!(sample.l1, [glam::Vec3::ZERO; 3]);

@@ -53,17 +53,27 @@ fn ordinary_clip_loader_and_retarget_sampling_context_consume_compressed_keys() 
     let source = source_clip();
     let settings = ClipCompressionSettings::default().resolve(&[]).unwrap();
     let packed = source.compressed(&settings).unwrap();
-    assert!(packed.tracks.resident().unwrap().bones[0].translations.is_compressed());
-    assert!(packed.tracks.resident().unwrap().bones[0].rotations.is_compressed());
-    assert!(packed.tracks.resident().unwrap().morphs[0].weights.is_compressed());
+    assert!(acacia_curve::engine::curve_is_compressed(
+        &packed.tracks.resident().unwrap().bones[0].translations
+    ));
+    assert!(acacia_curve::engine::curve_is_compressed(
+        &packed.tracks.resident().unwrap().bones[0].rotations
+    ));
+    assert!(acacia_curve::engine::curve_is_compressed(
+        &packed.tracks.resident().unwrap().morphs[0].weights
+    ));
     assert!(packed.tracks.resident().unwrap().bones[0].scales.is_empty());
-    assert!(!source.tracks.resident().unwrap().bones[0].translations.is_compressed());
+    assert!(!acacia_curve::engine::curve_is_compressed(
+        &source.tracks.resident().unwrap().bones[0].translations
+    ));
     let raw_bytes = crate::asset_codec::encode(&source).unwrap();
     let bytes = crate::asset_codec::encode(&packed).unwrap();
     assert!(bytes.len() < raw_bytes.len());
     let mut context = LoadContext::new(AssetId::new());
     let loaded = AnimationClipLoader.load(&bytes, &mut context).unwrap();
-    assert!(loaded.tracks.resident().unwrap().bones[0].translations.is_compressed());
+    assert!(acacia_curve::engine::curve_is_compressed(
+        &loaded.tracks.resident().unwrap().bones[0].translations
+    ));
     let mut skeleton = make_skeleton(1);
     skeleton.rest_pose[0].scale = Vec3::splat(2.0);
     let skeleton = Arc::new(skeleton);
@@ -113,9 +123,15 @@ fn per_track_error_overrides_and_diagnostics_are_explicit() {
     let decoded: ClipCompressionSettings = acacia_binary::value::from_value(authored).unwrap();
     assert_eq!(decoded, settings);
     let packed = source.compressed(&settings.resolve(&bones).unwrap()).unwrap();
-    assert!(!packed.tracks.resident().unwrap().bones[0].translations.is_compressed());
-    assert!(packed.tracks.resident().unwrap().bones[0].rotations.is_compressed());
-    assert!(!packed.tracks.resident().unwrap().morphs[0].weights.is_compressed());
+    assert!(!acacia_curve::engine::curve_is_compressed(
+        &packed.tracks.resident().unwrap().bones[0].translations
+    ));
+    assert!(acacia_curve::engine::curve_is_compressed(
+        &packed.tracks.resident().unwrap().bones[0].rotations
+    ));
+    assert!(!acacia_curve::engine::curve_is_compressed(
+        &packed.tracks.resident().unwrap().morphs[0].weights
+    ));
     settings.bone_tracks.insert("bone_40".into(), Default::default());
     let error = settings.resolve(&bones).unwrap_err();
     assert!(
@@ -159,11 +175,9 @@ fn per_track_error_overrides_and_diagnostics_are_explicit() {
     let lossless = source
         .compressed(&ClipCompressionSettings::lossless().resolve(&[]).unwrap())
         .unwrap();
-    assert!(
-        !lossless.tracks.resident().unwrap().bones[0]
-            .translations
-            .is_compressed()
-    );
+    assert!(!acacia_curve::engine::curve_is_compressed(
+        &lossless.tracks.resident().unwrap().bones[0].translations
+    ));
 }
 
 #[test]
@@ -207,7 +221,9 @@ fn morph_keys_have_one_reading_and_scoped_overrides_resolve_by_bone_name() {
     let packed = source
         .compressed(&settings.resolve(&names(&["Root", "Head"])).unwrap())
         .unwrap();
-    assert!(!packed.tracks.resident().unwrap().morphs[0].weights.is_compressed());
+    assert!(!acacia_curve::engine::curve_is_compressed(
+        &packed.tracks.resident().unwrap().morphs[0].weights
+    ));
     // The key follows Head to its new index, which this clip does not animate.
     let error = source
         .compressed(&settings.resolve(&names(&["Root", "Neck", "Head"])).unwrap())

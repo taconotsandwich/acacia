@@ -47,13 +47,7 @@ fn main_visibility_and_instance_table_use_current_skin_and_morph_bounds() {
             ..WorldTransform3D::identity()
         },
     );
-    world.insert(
-        entity,
-        MeshFilter {
-            mesh: loaded_mesh_handle(3),
-            lod_meshes: Vec::new(),
-        },
-    );
+    world.insert(entity, MeshFilter::new(loaded_mesh_handle(3)));
     world.insert(entity, MeshRenderer::default());
 
     let mut cull_sys = acacia_render3d::frustum_cull_system.into_system();
@@ -87,7 +81,8 @@ fn main_visibility_and_instance_table_use_current_skin_and_morph_bounds() {
         let renderer = world.get_component_mut::<SkinnedMeshRenderer>(entity).unwrap();
         renderer.set_skin_matrices(vec![Mat4::IDENTITY]);
         let shift = acacia_render3d::MorphTargetSet::new(std::sync::Arc::new(ShiftTarget));
-        renderer.set_morphs(
+        acacia_render3d::engine::skinned_mesh_set_morphs(
+            renderer,
             std::sync::Arc::new(shift),
             vec![acacia_render3d::MorphWeight { target: 0, weight: 1.0 }],
         );

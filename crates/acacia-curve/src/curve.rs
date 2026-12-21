@@ -34,8 +34,7 @@ pub enum CurveInterpolation {
 }
 
 impl CurveInterpolation {
-    #[doc(hidden)]
-    pub const fn from_u8(raw: u8) -> Option<Self> {
+    pub(crate) const fn from_u8_internal(raw: u8) -> Option<Self> {
         match raw {
             0 => Some(Self::Step),
             1 => Some(Self::Linear),
@@ -294,21 +293,21 @@ impl<T> Curve<T> {
     }
 
     /// Construct a curve backed by an immutable compressed or external key store.
-    #[doc(hidden)]
-    pub fn from_compressed(backing: Arc<dyn CurveBacking<T>>, interpolation: CurveInterpolation) -> Self {
+    pub(crate) fn from_compressed_internal(
+        backing: Arc<dyn CurveBacking<T>>,
+        interpolation: CurveInterpolation,
+    ) -> Self {
         Self {
             storage: CurveStorage::Compressed(backing),
             interpolation,
         }
     }
 
-    #[doc(hidden)]
-    pub fn is_compressed(&self) -> bool {
+    pub(crate) fn is_compressed_internal(&self) -> bool {
         matches!(self.storage, CurveStorage::Compressed(_))
     }
 
-    #[doc(hidden)]
-    pub fn compressed_backing(&self) -> Option<&dyn CurveBacking<T>> {
+    pub(crate) fn compressed_backing_internal(&self) -> Option<&dyn CurveBacking<T>> {
         match &self.storage {
             CurveStorage::Compressed(backing) => Some(backing.as_ref()),
             CurveStorage::Lossless(_) => None,
@@ -500,7 +499,7 @@ pub struct CurveKeyIter<'a, T> {
 impl<T: Clone> Iterator for CurveKeyIter<'_, T> {
     type Item = CurveKey<T>;
 
-    fn next(&mut self) -> Option<Self::Item> {
+    fn next(&mut self) -> Option<CurveKey<T>> {
         if self.index >= self.len {
             return None;
         }
@@ -539,8 +538,7 @@ impl<T: CurveValue> Curve<T> {
     }
 
     /// Validate that this curve is stored losslessly and satisfies normalized `[0, 1]` bounds.
-    #[doc(hidden)]
-    pub fn validate_normalized(&self) -> Result<(), CurveError> {
+    pub(crate) fn validate_normalized_internal(&self) -> Result<(), CurveError> {
         match &self.storage {
             CurveStorage::Lossless(keys) => validate_strict_keys(keys, self.interpolation, true),
             CurveStorage::Compressed(_) => Err(CurveError::InvalidEndpoints),

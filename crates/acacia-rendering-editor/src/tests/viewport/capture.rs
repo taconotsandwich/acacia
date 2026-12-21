@@ -72,12 +72,14 @@ pub fn counter_atlas(renderer: &mut ViewportRenderer) -> Handle<acacia_render2d:
     );
     let atlas = Handle::new(AssetId::new());
     atlas.set_loading();
-    atlas.set_loaded(acacia_render2d::TextureAtlas {
-        width: 256,
-        height: 256,
-        gpu_texture: Some(texture),
-        ..Default::default()
-    });
+    atlas.set_loaded(acacia_render2d::engine::texture_atlas_from_data(
+        acacia_render2d::engine::TextureAtlasData {
+            width: 256,
+            height: 256,
+            gpu_texture: Some(texture),
+            ..Default::default()
+        },
+    ));
     atlas
 }
 

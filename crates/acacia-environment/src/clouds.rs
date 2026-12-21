@@ -13,23 +13,23 @@ use serde::{Deserialize, Serialize};
 #[serde(try_from = "CloudFields")]
 pub struct VolumetricClouds {
     /// Bottom of the layer above sea level, in metres.
-    pub bottom_altitude: f32,
+    pub(crate) bottom_altitude: f32,
     /// Vertical extent of the layer, in metres.
-    pub thickness: f32,
+    pub(crate) thickness: f32,
     /// Covered fraction, from clear (zero) to overcast (one).
-    pub coverage: f32,
+    pub(crate) coverage: f32,
     /// Shape from stratus (zero) to cumulus (one).
-    pub cloud_type: f32,
+    pub(crate) cloud_type: f32,
     /// Extinction coefficient at unit density, per metre.
-    pub extinction: f32,
+    pub(crate) extinction: f32,
     /// Fraction of extinguished light scattered, in [0, 1].
-    pub scattering_albedo: f32,
+    pub(crate) scattering_albedo: f32,
     /// Horizontal velocity along world X and Z, in metres per second.
-    pub wind: Vec2,
+    pub(crate) wind: Vec2,
     /// Optional weather texture asset, with coverage and type in RG.
-    pub weather_map: AssetId,
+    pub(crate) weather_map: AssetId,
     /// Whether this layer attenuates the sun's light on the scene.
-    pub casts_shadows: bool,
+    pub(crate) casts_shadows: bool,
 }
 
 impl Default for VolumetricClouds {
@@ -64,9 +64,134 @@ impl fmt::Display for InvalidVolumetricClouds {
 impl std::error::Error for InvalidVolumetricClouds {}
 
 impl VolumetricClouds {
+    pub fn bottom_altitude(&self) -> f32 {
+        self.bottom_altitude
+    }
+
+    pub fn set_bottom_altitude(&mut self, bottom_altitude: f32) {
+        self.bottom_altitude = bottom_altitude;
+    }
+
+    #[must_use]
+    pub fn with_bottom_altitude(mut self, bottom_altitude: f32) -> Self {
+        self.bottom_altitude = bottom_altitude;
+        self
+    }
+
+    pub fn thickness(&self) -> f32 {
+        self.thickness
+    }
+
+    pub fn set_thickness(&mut self, thickness: f32) {
+        self.thickness = thickness;
+    }
+
+    #[must_use]
+    pub fn with_thickness(mut self, thickness: f32) -> Self {
+        self.thickness = thickness;
+        self
+    }
+
+    pub fn coverage(&self) -> f32 {
+        self.coverage
+    }
+
+    pub fn set_coverage(&mut self, coverage: f32) {
+        self.coverage = coverage;
+    }
+
+    #[must_use]
+    pub fn with_coverage(mut self, coverage: f32) -> Self {
+        self.coverage = coverage;
+        self
+    }
+
+    pub fn cloud_type(&self) -> f32 {
+        self.cloud_type
+    }
+
+    pub fn set_cloud_type(&mut self, cloud_type: f32) {
+        self.cloud_type = cloud_type;
+    }
+
+    #[must_use]
+    pub fn with_cloud_type(mut self, cloud_type: f32) -> Self {
+        self.cloud_type = cloud_type;
+        self
+    }
+
+    pub fn extinction(&self) -> f32 {
+        self.extinction
+    }
+
+    pub fn set_extinction(&mut self, extinction: f32) {
+        self.extinction = extinction;
+    }
+
+    #[must_use]
+    pub fn with_extinction(mut self, extinction: f32) -> Self {
+        self.extinction = extinction;
+        self
+    }
+
+    pub fn scattering_albedo(&self) -> f32 {
+        self.scattering_albedo
+    }
+
+    pub fn set_scattering_albedo(&mut self, scattering_albedo: f32) {
+        self.scattering_albedo = scattering_albedo;
+    }
+
+    #[must_use]
+    pub fn with_scattering_albedo(mut self, scattering_albedo: f32) -> Self {
+        self.scattering_albedo = scattering_albedo;
+        self
+    }
+
+    pub fn wind(&self) -> Vec2 {
+        self.wind
+    }
+
+    pub fn set_wind(&mut self, wind: Vec2) {
+        self.wind = wind;
+    }
+
+    #[must_use]
+    pub fn with_wind(mut self, wind: Vec2) -> Self {
+        self.wind = wind;
+        self
+    }
+
+    pub fn weather_map(&self) -> AssetId {
+        self.weather_map
+    }
+
+    pub fn set_weather_map(&mut self, weather_map: AssetId) {
+        self.weather_map = weather_map;
+    }
+
+    #[must_use]
+    pub fn with_weather_map(mut self, weather_map: AssetId) -> Self {
+        self.weather_map = weather_map;
+        self
+    }
+
+    pub fn casts_shadows(&self) -> bool {
+        self.casts_shadows
+    }
+
+    pub fn set_casts_shadows(&mut self, casts_shadows: bool) {
+        self.casts_shadows = casts_shadows;
+    }
+
+    #[must_use]
+    pub fn with_casts_shadows(mut self, casts_shadows: bool) -> Self {
+        self.casts_shadows = casts_shadows;
+        self
+    }
+
     /// Validate the authored values before loading or writing the layer.
-    #[doc(hidden)]
-    pub fn validate(&self) -> Result<(), InvalidVolumetricClouds> {
+    pub(crate) fn validate(&self) -> Result<(), InvalidVolumetricClouds> {
         let fail = |field, requirement| Err(InvalidVolumetricClouds { field, requirement });
         if !self.bottom_altitude.is_finite() {
             return fail("bottom_altitude", "finite");

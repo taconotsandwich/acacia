@@ -10,7 +10,7 @@ use acacia_core::{Aabb3D, AssetId, Entity};
 use acacia_ecs::{IntoSystem, System, World, WorldTransform3D};
 use acacia_gpu::GpuTextureId;
 use acacia_loader::Handle;
-use acacia_mesh::{Mesh, MeshVertexAttributes};
+use acacia_mesh::Mesh;
 use acacia_render::frame_target::{FrameTarget, FrameTargetKind};
 use acacia_render3d::components::MeshFilter;
 use acacia_render3d::visibility::VisibilityBitset3D;
@@ -25,18 +25,10 @@ const LOD_RATIO: f32 = 0.5;
 
 /// Build a unit-bounds mesh handle that the LOD system can interrogate.
 fn make_unit_mesh_handle() -> Handle<Mesh> {
-    let mesh = Mesh {
-        positions: Vec::new(),
-        normals: Vec::new(),
-        uvs: Vec::new(),
-        uv_sets: Vec::new(),
-        colors: Vec::new(),
-        tangents: Vec::new(),
-        indices: Vec::new(),
-        vertex_format: MeshVertexAttributes::Position,
+    let mesh = acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData {
         bounds: Aabb3D::new(Vec3::NEG_ONE, Vec3::ONE),
-        lods: Vec::new(),
-    };
+        ..Default::default()
+    });
     let handle = Handle::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(mesh);
@@ -77,16 +69,14 @@ fn spawn_camera(world: &mut World, position: Vec3) -> Entity {
     let camera = world.spawn();
     world.add_component(
         camera,
-        Camera3D {
-            projection_type: ProjectionType::Perspective {
+        Camera3D::default()
+            .with_projection_type(ProjectionType::Perspective {
                 fov_y: FOV_Y,
                 aspect: 1.0,
                 near: 0.1,
                 far: 100_000.0,
-            },
-            priority: 0,
-            ..Default::default()
-        },
+            })
+            .with_priority(0),
     );
     world.add_component(
         camera,
@@ -111,7 +101,7 @@ fn spawn_lod_entity(world: &mut World, position: Vec3, lod_count: usize) -> Enti
             scale: Vec3::ONE,
         },
     );
-    world.add_component(entity, MeshFilter { mesh, lod_meshes: lods });
+    world.add_component(entity, MeshFilter::new(mesh).with_lod_meshes(lods));
     world.resource_mut::<VisibilityBitset3D>().set(entity.index(), true);
     entity
 }

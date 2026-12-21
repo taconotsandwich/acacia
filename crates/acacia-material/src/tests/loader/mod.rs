@@ -1,4 +1,5 @@
 use super::*;
+use crate::engine::MaterialEngine as _;
 use crate::material::{
     MATERIAL_FLAG_ANISOTROPY, MATERIAL_FLAG_CLEARCOAT, MATERIAL_FLAG_SHEEN, MATERIAL_FLAG_SPECULAR,
     MATERIAL_FLAG_TRANSMISSION, Material, MaterialPassMask,

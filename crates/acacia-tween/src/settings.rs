@@ -120,7 +120,7 @@ impl TweenSettings {
         validate_time(self.time_scale)?;
         self.ease.validate().map_err(|_| TweenError::InvalidValue)?;
         if let Some(curve) = &self.curve {
-            curve.validate_normalized().map_err(|_| TweenError::InvalidValue)?;
+            acacia_curve::engine::curve_validate_normalized(curve).map_err(|_| TweenError::InvalidValue)?;
         }
         if duration.is_nan() || duration < 0.0 || (duration == 0.0 && self.repeat.legs == 0) {
             return Err(TweenError::InvalidTime);

@@ -72,11 +72,11 @@ pub fn upload_tilemap_atlas_textures_system(world: &mut acacia_ecs::world::World
             let Some(atlas) = atlas_handle.get() else {
                 continue;
             };
-            if atlas.gpu_texture.is_some() {
+            if acacia_render2d::engine::atlas_gpu_texture(&atlas).is_some() {
                 // Hand-populated fixture path — nothing to upload.
                 continue;
             }
-            let Some(texture_handle) = atlas.texture.as_ref() else {
+            let Some(texture_handle) = acacia_render2d::engine::atlas_texture(&atlas) else {
                 continue;
             };
             let image_id = texture_handle.id();

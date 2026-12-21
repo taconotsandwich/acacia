@@ -27,7 +27,7 @@ fn output(scene: &mut Scene, gpu: &GpuDevice, target: u64) {
             width: 0.75,
             height: 1.0,
         })
-        .with_culling_mask(camera.culling_mask);
+        .with_culling_mask(camera.culling_mask());
     scene.trace.clear();
     drive_render_pipeline(
         &mut scene.app.world,
@@ -74,7 +74,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
     for samples in [1, 4] {
         for scale in [1.0, 0.75] {
             let mut material = scene::material();
-            material.normal_texture = Some(scene::normal(SIZE));
+            material.set_normal_texture(Some(scene::normal(SIZE)));
             let mut scene = Scene::new(gpu, samples, scale, SIZE, SIZE, material);
             let main_capture = probe.install(&mut scene.app, gpu, scene.source_size);
             let before = scene.render(gpu);

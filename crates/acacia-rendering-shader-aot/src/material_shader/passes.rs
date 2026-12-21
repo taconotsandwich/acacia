@@ -48,7 +48,7 @@ pub(super) fn compile_passes(
     let mut compiled = Vec::with_capacity(descriptors.len());
     for pass in descriptors {
         super::validate_name("material pass", &pass.name)?;
-        super::validate_name("material pass tag", pass.tag.as_str())?;
+        super::validate_name("material pass tag", pass.tag.name())?;
         if !names.insert(pass.name.as_str()) {
             return Err(MaterialShaderCompileError::DuplicatePass {
                 name: pass.name.clone(),

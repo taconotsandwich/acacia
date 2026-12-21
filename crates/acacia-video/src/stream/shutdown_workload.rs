@@ -18,7 +18,9 @@ use std::{
 };
 
 pub(crate) fn clip() -> Arc<VideoClip> {
-    Arc::new(VideoClip::from_bytes(include_bytes!("../decode/fixtures/stereo_audio.webm")).expect("clip loads"))
+    Arc::new(
+        VideoClip::from_bytes_internal(include_bytes!("../decode/fixtures/stereo_audio.webm")).expect("clip loads"),
+    )
 }
 
 pub(crate) fn budget() -> Arc<DecodeBudget> {

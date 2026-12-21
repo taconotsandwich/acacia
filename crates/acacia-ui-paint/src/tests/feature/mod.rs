@@ -276,12 +276,9 @@ fn world_text_raster_density_tracks_dpi_and_camera_extent_without_changing_world
         glam::Quat::IDENTITY,
         None,
     ));
-    world.insert_resource(ScreenSize { width: 64, height: 64 });
+    world.insert_resource(ScreenSize::new(64, 64));
     assert_eq!(crate::world_ui_raster_scale(&world, &entry), Some(1.0));
-    world.insert_resource(ScreenSize {
-        width: 128,
-        height: 128,
-    });
+    world.insert_resource(ScreenSize::new(128, 128));
     assert_eq!(crate::world_ui_raster_scale(&world, &entry), Some(2.0));
     let mut providers = acacia_render::CameraViewportProviders::new();
     providers.register_viewport_provider(|world, viewports| {

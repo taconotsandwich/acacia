@@ -24,9 +24,10 @@ Package: `acacia-core`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `ease` | `Ease`, `EaseDirection`, `StepPosition`, `EaseWire`; evaluation, names, built-in indices, the wire form, `push_critical_points` |
-| `curve` | `Curve<T>`, `CurveKey`, `CurveInterpolation`, `CurveBacking`, `MAX_CURVE_KEYS`; segment search, sampling, `bake`, serde |
+| `ease` | `Ease`, `EaseDirection`, `StepPosition`, `EaseWire`; evaluation, names, built-in indices |
+| `curve` | `Curve<T>`, `CurveKey`, `CurveKeyIter`, `CurveInterpolation`, `CurveBacking`, `MAX_CURVE_KEYS`; segment search, sampling, `bake`, serde |
 | `curve::value` | `CurveValue` and its impls for `f32`, `f64`, the glam vectors, `Quat`, `Color`, `Length` and `Value`; `hermite_coefficients` |
+| `engine` | Cross-crate compressed-backing, wire-codec, raw-byte enum decode, normalized-curve validation and critical-point helpers |
 | `error` | `CurveError` |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
@@ -36,7 +37,7 @@ Package: `acacia-core`. Zone: runtime.
   returns 0 for non-finite input; `try_evaluate` validates first.
   `from_name` reads variant names and CSS keywords.
 - `Curve<T>`: lossless keys or an `Arc<dyn CurveBacking<T>>`
-  (`from_compressed`), which `acacia-animation3d` uses for its ACL clips.
+  (`engine::curve_from_compressed`), which `acacia-animation3d` uses for its ACL clips.
   `sample` clamps outside the key range; `try_evaluate` refuses
   non-finite time and empty curves.
 - `CurveValue`: what a key type supplies: zero, finiteness, step, lerp,
@@ -106,4 +107,5 @@ storage.
 
 ## Entry points
 
-- `script`: opt-in script surface re-exporting `Curve`, `CurveKey`, `Ease` and their enums.
+- `script`: opt-in script surface re-exporting `Curve`, `CurveError`, `CurveKey`, `CurveKeyIter`, `Ease` and their enums.
+- `engine`: cross-crate engine plumbing for compressed curve backings, `EaseWire` encoding/decoding, raw wire enum conversions, normalized-curve validation and critical-point collection.

@@ -20,7 +20,7 @@ fn position_only_meshes_regenerate_normals_and_every_tangent() {
 #[test]
 fn authored_normals_keep_theirs_and_generate_tangents_past_the_authored_ones() {
     let mut mesh = triangle_mesh(MeshVertexAttributes::PositionNormalUV);
-    mesh.tangents = vec![[1.0, 0.0, 0.0, 1.0]; 2];
+    *acacia_mesh::engine::tangents_mut(&mut mesh) = vec![[1.0, 0.0, 0.0, 1.0]; 2];
     let params = surface_frame(&mesh).expect("one tangent to generate");
     assert_eq!(params.flags, 0);
     assert_eq!(params.generated_start, 2);
@@ -30,18 +30,18 @@ fn authored_normals_keep_theirs_and_generate_tangents_past_the_authored_ones() {
 #[test]
 fn a_mesh_authoring_its_whole_frame_needs_no_surface_frame_pass() {
     let mut mesh = triangle_mesh(MeshVertexAttributes::PositionNormal);
-    mesh.tangents = vec![[1.0, 0.0, 0.0, 1.0]; 3];
+    *acacia_mesh::engine::tangents_mut(&mut mesh) = vec![[1.0, 0.0, 0.0, 1.0]; 3];
     assert!(surface_frame(&mesh).is_none());
 
     // Extra authored tangents cover every vertex too.
-    mesh.tangents.push([1.0, 0.0, 0.0, 1.0]);
+    acacia_mesh::engine::tangents_mut(&mut mesh).push([1.0, 0.0, 0.0, 1.0]);
     assert!(surface_frame(&mesh).is_none());
 }
 
 #[test]
 fn position_only_meshes_regenerate_normals_even_with_authored_tangents() {
     let mut mesh = triangle_mesh(MeshVertexAttributes::Position);
-    mesh.tangents = vec![[1.0, 0.0, 0.0, 1.0]; 3];
+    *acacia_mesh::engine::tangents_mut(&mut mesh) = vec![[1.0, 0.0, 0.0, 1.0]; 3];
     let params = surface_frame(&mesh).expect("normals to regenerate");
     assert_eq!(params.flags, FLAG_REGENERATE_NORMALS);
     assert_eq!(params.generated_start, 3);
@@ -92,7 +92,7 @@ fn static_morph_validation_and_entry_helpers_enforce_bounds() {
         &[super::super::tests::weight(0, f32::NAN)]
     ));
     let mut empty_mesh = mesh.clone();
-    empty_mesh.positions.clear();
+    acacia_mesh::engine::positions_mut(&mut empty_mesh).clear();
     assert!(!valid_static_morph_inputs(
         &empty_mesh,
         &targets,
@@ -141,7 +141,7 @@ fn static_morph_validation_and_entry_helpers_enforce_bounds() {
     assert!(needs_static_morph_recreate(3, 3, false, true));
     assert!(needs_static_morph_recreate(3, 3, true, false));
 
-    let expected_bytes = mesh.interleaved_vertex_data();
+    let expected_bytes = acacia_mesh::engine::interleaved_vertex_data(&mesh);
     assert_eq!(
         static_base_vertex_bytes(&mesh, expected_bytes.len() as u64),
         Some(expected_bytes.clone())

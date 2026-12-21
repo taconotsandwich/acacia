@@ -20,11 +20,7 @@ fn editor_2d_pan_and_zoom_drive_the_editor_camera() {
     let entity = r.app.world.spawn();
     r.app.world.add_component(
         entity,
-        acacia_render2d::Camera2D {
-            zoom: 2.0,
-            priority: 7,
-            ..Default::default()
-        },
+        acacia_render2d::Camera2D::default().with_zoom(2.0).with_priority(7),
     );
     r.app.world.add_component(entity, WorldTransform2D::identity());
 
@@ -53,11 +49,7 @@ fn editor_2d_unity_navigation_gestures_drive_the_editor_camera() {
     let entity = r.app.world.spawn();
     r.app.world.add_component(
         entity,
-        acacia_render2d::Camera2D {
-            zoom: 2.0,
-            priority: 7,
-            ..Default::default()
-        },
+        acacia_render2d::Camera2D::default().with_zoom(2.0).with_priority(7),
     );
     r.app.world.add_component(entity, WorldTransform2D::identity());
 
@@ -95,10 +87,11 @@ fn editor_2d_gizmo_draws_for_selected_transform2d_node() {
     r.configure_editor_camera_2d();
     r.update_gizmo();
     let mut batch = acacia_gizmos::GizmoPrimitiveBatch::default();
-    r.app
-        .world
-        .resource::<acacia_gizmos::Gizmos2D>()
-        .collect_into(&acacia_gizmos::GizmoConfigStore::new(), &mut batch);
+    acacia_gizmos::engine::collect_gizmos_2d(
+        &r.app.world.resource::<acacia_gizmos::Gizmos2D>(),
+        &acacia_gizmos::GizmoConfigStore::new(),
+        &mut batch,
+    );
     assert!(!batch.is_empty(), "2D selected node should emit GPU gizmo primitives");
 
     let mut headless = ViewportRenderer::new_without_gpu(256, 256);
@@ -145,11 +138,7 @@ fn viewport_view_mode_switches_between_3d_and_2d_navigation() {
     let entity = r.app.world.spawn();
     r.app.world.add_component(
         entity,
-        acacia_render2d::Camera2D {
-            zoom: 2.0,
-            priority: 7,
-            ..Default::default()
-        },
+        acacia_render2d::Camera2D::default().with_zoom(2.0).with_priority(7),
     );
     r.app.world.add_component(entity, WorldTransform2D::identity());
 

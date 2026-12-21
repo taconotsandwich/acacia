@@ -176,14 +176,12 @@ fn mixed_pixel(gpu: &GpuDevice, extra: Extra, layered: bool, spot: bool, area: b
         let entity = app.world.spawn();
         app.world.add_component(
             entity,
-            SpotLight {
-                color: Vec3::X,
-                intensity: 4000.0,
-                range: 30.0,
-                source_radius: 0.0,
-                casts_shadows: true,
-                ..Default::default()
-            },
+            SpotLight::default()
+                .with_color(Vec3::X)
+                .with_intensity(4000.0)
+                .with_range(30.0)
+                .with_source_radius(0.0)
+                .with_casts_shadows(true),
         );
         app.world.add_component(
             entity,
@@ -207,7 +205,10 @@ fn mixed_pixel(gpu: &GpuDevice, extra: Extra, layered: bool, spot: bool, area: b
                 power: 4000.0,
             },
         );
-        app.world.get_component_mut::<RectLight>(entity).unwrap().color = Vec3::Y;
+        app.world
+            .get_component_mut::<RectLight>(entity)
+            .unwrap()
+            .set_color(Vec3::Y);
     }
     if blocked {
         shadow_occluder(&mut app, FACE + Vec3::new(-1.0, 0.0, 1.0), 1.0);

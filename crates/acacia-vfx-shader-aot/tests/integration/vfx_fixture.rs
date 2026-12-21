@@ -50,10 +50,7 @@ pub(super) fn bare_vfx_app(gpu: &GpuDevice) -> (App, FrameTarget, Entity) {
     app.add_plugin(LitPlugin);
     app.add_plugin(PbrPlugin);
     app.add_plugin(acacia_line::LinePlugin);
-    app.add_resource(ScreenSize {
-        width: SIZE,
-        height: SIZE,
-    });
+    app.add_resource(ScreenSize::new(SIZE, SIZE));
     assert!(
         app.world
             .resource_mut::<AcaciaRenderer>()
@@ -68,11 +65,9 @@ pub(super) fn bare_vfx_app(gpu: &GpuDevice) -> (App, FrameTarget, Entity) {
     let camera = app.world.spawn();
     app.world.add_component(
         camera,
-        Camera3D {
-            clear_mode: CameraClearMode::SolidColor,
-            clear_color: [1.0, 0.0, 0.0, 1.0],
-            ..Default::default()
-        },
+        Camera3D::default()
+            .with_clear_mode(CameraClearMode::SolidColor)
+            .with_clear_color([1.0, 0.0, 0.0, 1.0]),
     );
     app.world.add_component(camera, WorldTransform3D::default());
     (app, target, camera)

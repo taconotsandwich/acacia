@@ -3,7 +3,7 @@ use acacia_core::{Aabb3D, Color};
 use acacia_mesh::MeshVertexAttributes;
 
 fn triangle(indices: Vec<u32>, uvs: Vec<[f32; 2]>, colors: Vec<Color>) -> Mesh {
-    Mesh {
+    acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData {
         positions: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
         normals: vec![[0.0, 0.0, 1.0]; 3],
         uvs,
@@ -14,7 +14,7 @@ fn triangle(indices: Vec<u32>, uvs: Vec<[f32; 2]>, colors: Vec<Color>) -> Mesh {
         bounds: Aabb3D::new(glam::Vec3::ZERO, glam::Vec3::new(1.0, 1.0, 0.0)),
         vertex_format: MeshVertexAttributes::PositionNormal,
         lods: Vec::new(),
-    }
+    })
 }
 
 #[test]

@@ -73,11 +73,9 @@ fn scene(gpu: &GpuDevice, map: Map, terrain: Extra) -> (App, FrameTarget, acacia
             let light = app.world.spawn();
             app.world.add_component(
                 light,
-                DirectionalLight3D {
-                    intensity: 2.0,
-                    casts_shadows: true,
-                    ..Default::default()
-                },
+                DirectionalLight3D::default()
+                    .with_intensity(2.0)
+                    .with_casts_shadows(true),
             );
             app.world.add_component(
                 light,
@@ -98,9 +96,12 @@ fn scene(gpu: &GpuDevice, map: Map, terrain: Extra) -> (App, FrameTarget, acacia
                     app.world
                         .get_component_mut::<acacia_light3d::SpotLight>(dummy)
                         .unwrap()
-                        .intensity = 0.0;
+                        .set_intensity(0.0);
                 } else {
-                    app.world.get_component_mut::<PointLight3D>(dummy).unwrap().intensity = 0.0;
+                    app.world
+                        .get_component_mut::<PointLight3D>(dummy)
+                        .unwrap()
+                        .set_intensity(0.0);
                 }
             }
             let light = occlusion::local_shadow_scene(&mut app, spot, false, layered, 0.0);
@@ -113,23 +114,24 @@ fn scene(gpu: &GpuDevice, map: Map, terrain: Extra) -> (App, FrameTarget, acacia
                 app.world
                     .get_component_mut::<acacia_light3d::SpotLight>(light)
                     .unwrap()
-                    .intensity = 16000.0;
+                    .set_intensity(16000.0);
             } else {
-                app.world.get_component_mut::<PointLight3D>(light).unwrap().intensity = 16000.0;
+                app.world
+                    .get_component_mut::<PointLight3D>(light)
+                    .unwrap()
+                    .set_intensity(16000.0);
             }
             let primary = app.world.spawn();
             app.world.add_component(
                 primary,
-                Camera3D {
-                    priority: 10,
-                    viewport: acacia_render::camera::CameraViewport {
+                Camera3D::default()
+                    .with_priority(10)
+                    .with_viewport(acacia_render::camera::CameraViewport {
                         x: 0.0,
                         y: 0.0,
                         width: 0.125,
                         height: 0.125,
-                    },
-                    ..Default::default()
-                },
+                    }),
             );
             app.world.add_component(
                 primary,

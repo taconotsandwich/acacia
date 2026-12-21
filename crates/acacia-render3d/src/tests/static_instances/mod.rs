@@ -155,7 +155,9 @@ fn baked_row_changes_and_evictions_replace_static_metadata_in_the_current_upload
     let mut records = instances(1);
     records[0].entity_index = 7;
     let mut geometry = acacia_mesh::cube_mesh();
-    geometry.uv_sets = vec![geometry.uvs.clone(), vec![[0.25, 0.75]; geometry.vertex_count()]];
+    let uvs = geometry.uvs().to_vec();
+    let count = geometry.vertex_count();
+    *acacia_mesh::engine::uv_sets_mut(&mut geometry) = vec![uvs, vec![[0.25, 0.75]; count]];
     let draw = batch(0, 1);
     draw.mesh.set_loading();
     draw.mesh.set_loaded(geometry);
@@ -283,7 +285,7 @@ fn upload_populates_unset_static_instance_bounds_and_preserves_existing() {
 
     let loaded_draw = batch(0, 2);
     let mut geometry = acacia_mesh::cube_mesh();
-    geometry.bounds = Aabb3D::new(Vec3::splat(-1.0), Vec3::splat(1.0));
+    geometry.set_bounds(Aabb3D::new(Vec3::splat(-1.0), Vec3::splat(1.0)));
     loaded_draw.mesh.set_loading();
     loaded_draw.mesh.set_loaded(geometry);
 

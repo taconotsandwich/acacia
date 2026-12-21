@@ -38,7 +38,7 @@ pub fn register_copy_importer_extensions(extensions: &mut CopyImporterExtensions
 }
 
 fn validate_font(source: &Path) -> Result<(), AssetRegistryError> {
-    acacia_text::Font::from_bytes(&fs::read(source)?)
+    acacia_text::engine::font_from_bytes(&fs::read(source)?)
         .map(|_| ())
         .map_err(|error| AssetRegistryError::Import(error.to_string()))
 }

@@ -12,10 +12,7 @@ use super::camera_viewport;
 struct DifferentCameraArchetype;
 
 fn camera(priority: i32) -> Camera2D {
-    Camera2D {
-        priority,
-        ..Camera2D::default()
-    }
+    Camera2D::default().with_priority(priority)
 }
 
 fn transform(position: Vec2) -> WorldTransform2D {
@@ -30,10 +27,7 @@ fn world() -> World {
     world.register_component::<Camera2D>("Camera2D");
     world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.register_component::<DifferentCameraArchetype>("DifferentCameraArchetype");
-    world.insert_resource(ScreenSize {
-        width: 200,
-        height: 100,
-    });
+    world.insert_resource(ScreenSize::new(200, 100));
     world.insert_resource(PixelsPerUnit(10.0));
     world
 }
@@ -100,10 +94,7 @@ fn a_camera_with_a_target_texture_sees_the_targets_extent() {
     world.insert_resource(targets);
     let camera = RenderCamera2D {
         entity: world.spawn(),
-        camera: Camera2D {
-            target_texture: target.value(),
-            ..Camera2D::default()
-        },
+        camera: Camera2D::default().with_target_texture(target.value()),
         transform: transform(Vec2::ZERO),
     };
 

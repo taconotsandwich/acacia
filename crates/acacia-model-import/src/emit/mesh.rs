@@ -10,7 +10,7 @@ pub(super) fn build_mesh(mesh: &ModelMesh) -> Mesh {
     } else {
         MeshVertexAttributes::Position
     };
-    Mesh {
+    acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData {
         positions: mesh.positions.clone(),
         normals: mesh.normals.clone(),
         uvs,
@@ -21,7 +21,7 @@ pub(super) fn build_mesh(mesh: &ModelMesh) -> Mesh {
         bounds: bounds_from_positions(&mesh.positions),
         vertex_format,
         lods: Vec::new(),
-    }
+    })
 }
 
 pub(crate) fn tangents(mesh: &ModelMesh) -> Vec<[f32; 4]> {

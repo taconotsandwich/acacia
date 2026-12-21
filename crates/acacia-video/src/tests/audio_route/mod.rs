@@ -22,7 +22,7 @@ fn mixer_speed_floor_matches_the_audio_timeline() {
 fn playing_at_zero_speed_does_not_open_an_audio_stream() {
     const WEBM: &[u8] = include_bytes!("../../decode/fixtures/contracts/tiny_av1_opus.webm");
 
-    let clip = Arc::new(VideoClip::from_bytes(WEBM).expect("fixture loads"));
+    let clip = Arc::new(VideoClip::from_bytes_internal(WEBM).expect("fixture loads"));
     let mut session = PlaybackSession::new(
         Handle::new(AssetId::new()),
         "clip.webm".into(),

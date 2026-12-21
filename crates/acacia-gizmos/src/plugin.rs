@@ -82,10 +82,10 @@ fn collect_gizmos_system(world: &mut World) {
 
     if config.is_enabled() {
         if let Some(g2) = world.get_resource::<Gizmos2D>() {
-            g2.collect_into(&config, &mut frame.batch_2d);
+            crate::engine::collect_gizmos_2d(&g2, &config, &mut frame.batch_2d);
         }
         if let Some(g3) = world.get_resource::<Gizmos3D>() {
-            g3.collect_into(&config, &mut frame.batch_3d);
+            crate::engine::collect_gizmos_3d(&g3, &config, &mut frame.batch_3d);
         }
 
         #[cfg(feature = "dimension-2d")]
@@ -143,10 +143,10 @@ fn collect_renderers_3d(world: &mut World, config: &GizmoConfigStore, out: &mut 
 fn advance_gizmos_system(world: &mut World) {
     let delta_secs = world.get_resource::<Time>().as_deref().map_or(0.0, Time::delta_secs);
     if let Some(g2) = world.get_resource_mut::<Gizmos2D>() {
-        g2.tick_and_clear_immediate(delta_secs);
+        crate::engine::tick_and_clear_gizmos_2d(g2, delta_secs);
     }
     if let Some(g3) = world.get_resource_mut::<Gizmos3D>() {
-        g3.tick_and_clear_immediate(delta_secs);
+        crate::engine::tick_and_clear_gizmos_3d(g3, delta_secs);
     }
     if let Some(frame) = world.get_resource_mut::<GizmoRenderFrame>() {
         frame.clear();

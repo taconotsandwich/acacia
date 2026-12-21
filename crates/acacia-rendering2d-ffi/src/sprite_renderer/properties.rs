@@ -2,7 +2,6 @@ use crate::overlays::{
     overlay_record_sprite_renderer_flip_x, overlay_record_sprite_renderer_flip_y, overlay_record_sprite_renderer_order,
     overlay_record_sprite_renderer_visible,
 };
-use acacia_render2d::{FLAG_FLIP_X, FLAG_FLIP_Y, FLAG_VISIBLE};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiBool, FfiEntity, StatusCode};
 
@@ -20,7 +19,7 @@ pub extern "C" fn acacia_sprite_renderer_set_flip_x(entity: FfiEntity, flip: Ffi
         update_sprite_renderer(
             entity,
             |e| overlay_record_sprite_renderer_flip_x(e, flip),
-            move |renderer| renderer.flags.set(FLAG_FLIP_X, flip),
+            move |renderer| renderer.set_flip_x(flip),
         )
     })
 }
@@ -48,7 +47,7 @@ pub extern "C" fn acacia_sprite_renderer_set_flip_y(entity: FfiEntity, flip: Ffi
         update_sprite_renderer(
             entity,
             |e| overlay_record_sprite_renderer_flip_y(e, flip),
-            move |renderer| renderer.flags.set(FLAG_FLIP_Y, flip),
+            move |renderer| renderer.set_flip_y(flip),
         )
     })
 }
@@ -76,7 +75,7 @@ pub extern "C" fn acacia_sprite_renderer_set_visible(entity: FfiEntity, visible:
         update_sprite_renderer(
             entity,
             |e| overlay_record_sprite_renderer_visible(e, visible),
-            move |renderer| renderer.flags.set(FLAG_VISIBLE, visible),
+            move |renderer| renderer.set_visible(visible),
         )
     })
 }
@@ -104,7 +103,7 @@ pub extern "C" fn acacia_sprite_renderer_set_sorting_order(entity: FfiEntity, or
         update_sprite_renderer(
             entity,
             |e| overlay_record_sprite_renderer_order(e, order),
-            move |renderer| renderer.order_in_layer = order,
+            move |renderer| renderer.set_order_in_layer(order),
         )
     })
 }
@@ -115,7 +114,7 @@ pub extern "C" fn acacia_sprite_renderer_set_sorting_order(entity: FfiEntity, or
 pub extern "C" fn acacia_sprite_renderer_get_sorting_order(entity: FfiEntity) -> i32 {
     acacia_ffi_abi::guard(|| {
         read_sprite_renderer(entity)
-            .map(|renderer| i32::from(renderer.order_in_layer))
+            .map(|renderer| i32::from(renderer.order_in_layer()))
             .unwrap_or(FFI_ERROR_I32)
     })
 }

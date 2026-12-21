@@ -15,7 +15,7 @@ use acacia_render2d::{Camera2D, ScreenSize, SpritePlugin, SpriteRenderer, collec
 use glam::Vec2;
 
 fn loaded_atlas() -> Handle<TextureAtlas> {
-    let atlas = TextureAtlas {
+    let atlas = acacia_render2d::engine::texture_atlas_from_data(acacia_render2d::engine::TextureAtlasData {
         key: "a".to_string(),
         sprites: vec![AtlasSpriteEntry {
             name: "s".to_string(),
@@ -33,7 +33,7 @@ fn loaded_atlas() -> Handle<TextureAtlas> {
         filter_mode: FilterMode::Linear,
         alpha_mode: SpriteAlphaEncoding::Premultiplied,
         ..Default::default()
-    };
+    });
     let handle = Handle::<TextureAtlas>::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(atlas);
@@ -77,10 +77,7 @@ fn app_with_camera() -> App {
     let mut app = App::new();
     app.add_plugin(SpritePlugin);
     app.add_plugin(AnimationPlugin2D);
-    app.world.insert_resource(ScreenSize {
-        width: 800,
-        height: 600,
-    });
+    app.world.insert_resource(ScreenSize::new(800, 600));
     let camera = app.world.spawn();
     app.world.add_component(camera, Camera2D::default());
     app.world.add_component(camera, make_global(Vec2::ZERO));
@@ -106,7 +103,7 @@ fn collect_clones_animator_resolved_sprite() {
     assert_eq!(frame.sprites.len(), 1);
     // The renderer's authored sprite is preserved.
     let renderer = app.world.get_component::<SpriteRenderer>(entity).unwrap();
-    assert_eq!(renderer.sprite.id(), authored.id());
+    assert_eq!(renderer.sprite().id(), authored.id());
 }
 
 #[test]

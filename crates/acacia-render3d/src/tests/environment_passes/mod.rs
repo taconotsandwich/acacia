@@ -14,10 +14,13 @@ fn cloud_quality_reads_each_authored_value_and_refuses_others() {
 
 #[test]
 fn cloud_quality_marches_a_fraction_of_the_depth_extent() {
-    assert_eq!(CloudQuality::Reference.resolution_scale(), 1.0);
-    assert_eq!(CloudQuality::Low.resolution_scale(), 0.25);
-    assert_eq!(CloudQuality::Medium.resolution_scale(), 0.5);
-    assert_eq!(CloudQuality::High.resolution_scale(), 0.5);
+    assert_eq!(
+        crate::engine::cloud_quality_resolution_scale(CloudQuality::Reference),
+        1.0
+    );
+    assert_eq!(crate::engine::cloud_quality_resolution_scale(CloudQuality::Low), 0.25);
+    assert_eq!(crate::engine::cloud_quality_resolution_scale(CloudQuality::Medium), 0.5);
+    assert_eq!(crate::engine::cloud_quality_resolution_scale(CloudQuality::High), 0.5);
 }
 
 #[test]

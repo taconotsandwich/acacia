@@ -7,18 +7,16 @@ use glam::Vec3;
 use crate::gpu_mesh::MeshGpuStore;
 
 fn loaded_triangle(uv_sets: Vec<Vec<[f32; 2]>>) -> Handle<Mesh> {
-    let mesh = Mesh {
+    let mesh = acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData {
         positions: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
         normals: vec![[0.0, 0.0, 1.0]; 3],
         uvs: uv_sets.first().cloned().unwrap_or_default(),
         uv_sets,
-        colors: Vec::new(),
-        tangents: Vec::new(),
         indices: vec![0, 1, 2],
         bounds: Aabb3D::new(Vec3::ZERO, Vec3::new(1.0, 1.0, 0.0)),
         vertex_format: MeshVertexAttributes::PositionNormalUV,
-        lods: Vec::new(),
-    };
+        ..Default::default()
+    });
     let handle = Handle::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(mesh);
@@ -42,7 +40,7 @@ fn lightmap_uvs_upload_in_the_canonical_surface_stream() {
         .expect("a loaded mesh uploads")
         .vertex_buffer;
     let buffer = buffers.get(stream).expect("the vertex buffer is live");
-    let expected = lit.get().expect("loaded mesh").interleaved_vertex_data();
+    let expected = acacia_mesh::engine::interleaved_vertex_data(lit.get().expect("loaded mesh").as_ref());
     let bytes =
         pollster::block_on(gpu.read_buffer(buffer, 0..expected.len() as u64, None)).expect("the stream reads back");
     assert_eq!(bytes, expected);
@@ -52,7 +50,7 @@ fn lightmap_uvs_upload_in_the_canonical_surface_stream() {
         lightmap
     );
 
-    let plain_data = plain.get().expect("loaded mesh").surface_vertices();
+    let plain_data = acacia_mesh::engine::surface_vertices(plain.get().expect("loaded mesh").as_ref());
     assert!(plain_data.iter().all(|vertex| vertex.lightmap_uv == [0.0; 2]));
 
     assert!(store.remove(lit.id(), &mut buffers));

@@ -194,7 +194,7 @@ pub struct AcaciaExposureMeterFeature;
 fn automatic_metering(world: &World) -> Option<ExposureMetering> {
     let entity = world.get_resource::<CurrentRenderCamera>()?.entity?;
     let camera = world.get_component::<Camera3D>(entity)?;
-    (camera_3d_exposure_mode(world, &camera) == ExposureMode::Automatic).then_some(camera.exposure.metering)
+    (camera_3d_exposure_mode(world, &camera) == ExposureMode::Automatic).then_some(camera.exposure().metering)
 }
 
 fn exposure_needs_frames(world: &World, history: &CurrentViewHistory, meter: &LuminanceMeter) -> bool {
@@ -305,7 +305,7 @@ impl AcaciaRenderFeature for AcaciaExposureMeterFeature {
             grid: UVec2::new(grid.0, grid.1),
             min_log2: LUMINANCE_HISTOGRAM_MIN_LOG2,
             log2_range: LUMINANCE_HISTOGRAM_MAX_LOG2 - LUMINANCE_HISTOGRAM_MIN_LOG2,
-            metering: metering.index(),
+            metering: acacia_render3d::engine::exposure_metering_index(metering),
         };
 
         graph.add_compute_pass("exposure_histogram", |builder| {

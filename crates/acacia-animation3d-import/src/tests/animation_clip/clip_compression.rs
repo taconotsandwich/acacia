@@ -127,9 +127,9 @@ fn authored_clip_bakes_compression_and_explicit_lossless_track_overrides() {
     for (compression, expected) in [("", true), ("[compression.bone_tracks.hips]\ntranslation = 0.0", false)] {
         let clip = import_with_skeleton(&["hips", "spine"], compression).unwrap();
         assert_eq!(
-            acacia_animation3d::engine::clip_tracks(&clip).resident().unwrap().bones[0]
-                .translations
-                .is_compressed(),
+            acacia_curve::engine::curve_is_compressed(
+                &acacia_animation3d::engine::clip_tracks(&clip).resident().unwrap().bones[0].translations,
+            ),
             expected
         );
         decoded.push(clip);
@@ -219,12 +219,13 @@ fn authored_clips_without_a_skeleton_accept_only_clip_level_morph_overrides() {
         let result = execute(&request).map_err(|error| error.to_string())?;
         let bytes = fs::read(&result.outputs[0].output_path).unwrap();
         let clip: AnimationClip = acacia_animation3d::asset_codec::decode(&bytes).unwrap();
-        Ok(acacia_animation3d::engine::clip_tracks(&clip)
-            .resident()
-            .unwrap()
-            .morphs[0]
-            .weights
-            .is_compressed())
+        Ok(acacia_curve::engine::curve_is_compressed(
+            &acacia_animation3d::engine::clip_tracks(&clip)
+                .resident()
+                .unwrap()
+                .morphs[0]
+                .weights,
+        ))
     };
     assert_eq!(import("default", ""), Ok(true));
     assert_eq!(import("unscoped", "[compression.morph_tracks]\nsmile = 0.0"), Ok(false));

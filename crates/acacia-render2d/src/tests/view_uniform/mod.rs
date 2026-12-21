@@ -9,10 +9,7 @@ fn vp_at_default_centers_origin() {
     // Identity camera (zoom=1, ppu=100, 800x600 screen, position (0, 0))
     // should produce a VP that maps world (0, 0) to clip (0, 0, ...).
     let cam = make_camera();
-    let screen = ScreenSize {
-        width: 800,
-        height: 600,
-    };
+    let screen = ScreenSize::new(800, 600);
     let ppu = PixelsPerUnit(100.0);
     let vp = build_view_projection(&cam, Vec2::ZERO, &screen, &ppu);
 
@@ -26,10 +23,7 @@ fn vp_at_default_centers_origin() {
 fn vp_translates_with_camera_position() {
     // A camera at world (5, 0) should map world (5, 0) to clip (0, 0).
     let cam = make_camera();
-    let screen = ScreenSize {
-        width: 800,
-        height: 600,
-    };
+    let screen = ScreenSize::new(800, 600);
     let ppu = PixelsPerUnit(100.0);
     let vp = build_view_projection(&cam, Vec2::new(5.0, 0.0), &screen, &ppu);
 
@@ -45,10 +39,7 @@ fn vp_at_default_maps_viewport_edges_to_unit_clip() {
     // ppu=100, zoom=1: half_h = 3.0, half_w = 4.0 (aspect 4:3).
     // World (4, 0) should map to clip x = +1.
     let cam = make_camera();
-    let screen = ScreenSize {
-        width: 800,
-        height: 600,
-    };
+    let screen = ScreenSize::new(800, 600);
     let ppu = PixelsPerUnit(100.0);
     let vp = build_view_projection(&cam, Vec2::ZERO, &screen, &ppu);
 
@@ -75,10 +66,7 @@ fn vp_zoom_scales_viewport() {
         zoom: 2.0,
         ..Default::default()
     };
-    let screen = ScreenSize {
-        width: 800,
-        height: 600,
-    };
+    let screen = ScreenSize::new(800, 600);
     let ppu = PixelsPerUnit(100.0);
     let vp = build_view_projection(&cam, Vec2::ZERO, &screen, &ppu);
 
@@ -94,10 +82,7 @@ fn vp_zoom_scales_viewport() {
 #[test]
 fn view_uniform_key_tracks_matrix_changes() {
     let cam = make_camera();
-    let screen = ScreenSize {
-        width: 800,
-        height: 600,
-    };
+    let screen = ScreenSize::new(800, 600);
     let ppu = PixelsPerUnit(100.0);
     let at = |position| build_view_projection(&cam, position, &screen, &ppu).to_cols_array_2d();
     let first = ViewUniform::new(at(Vec2::ZERO));

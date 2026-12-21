@@ -123,7 +123,7 @@ fn set_emitting() {
             StatusCode::InvalidArgument
         );
         let e = acacia_core::Entity::from(entity);
-        let emitting = scope.with_mut(|world| world.get_component::<TrailRenderer>(e).unwrap().emitting);
+        let emitting = scope.with_mut(|world| world.get_component::<TrailRenderer>(e).unwrap().emitting());
         assert!(!emitting);
     });
 }
@@ -140,7 +140,7 @@ fn deferred_emitting_flushes_without_immediate_world_write() {
         begin_script_overlay();
 
         assert_eq!(acacia_trail_renderer_set_emitting(entity, 0), StatusCode::Ok);
-        let emitting = scope.with_mut(|world| world.get_component::<TrailRenderer>(e).unwrap().emitting);
+        let emitting = scope.with_mut(|world| world.get_component::<TrailRenderer>(e).unwrap().emitting());
         assert!(emitting);
 
         end_script_overlay();
@@ -152,7 +152,7 @@ fn deferred_emitting_flushes_without_immediate_world_write() {
 
     let e = acacia_core::Entity::from(entity);
 
-    assert!(!world.get_component::<TrailRenderer>(e).unwrap().emitting);
+    assert!(!world.get_component::<TrailRenderer>(e).unwrap().emitting());
 
     reset_dispatch_state();
 }

@@ -15,23 +15,25 @@ fn check_camera_effects(gpu: &GpuDevice, path: Option<RenderingPath>) {
     }
     let mut right_camera = {
         let camera = app.world.get_component_mut::<Camera3D>(left).unwrap();
-        camera.priority = 0;
-        camera.clear_mode = CameraClearMode::Sky;
-        camera.clear_color = [0.0, 0.0, 0.0, 1.0];
-        camera.culling_mask = 0;
-        camera.viewport = CameraViewport {
+        camera.set_priority(0);
+        camera.set_clear_mode(CameraClearMode::Sky);
+        camera.set_clear_color([0.0, 0.0, 0.0, 1.0]);
+        camera.set_culling_mask(0);
+        camera.set_viewport(CameraViewport {
             x: 0.0,
             y: 0.0,
             width: 0.5,
             height: 1.0,
-        };
-        camera.environment_effects = EnvironmentEffects::ALL;
+        });
+        camera.set_environment_effects(EnvironmentEffects::ALL);
         camera.clone()
     };
     let transform = *app.world.get_component::<WorldTransform3D>(left).unwrap();
-    right_camera.priority = 1;
-    right_camera.viewport.x = 0.5;
-    right_camera.environment_effects = EnvironmentEffects::NONE;
+    right_camera.set_priority(1);
+    let mut right_viewport = right_camera.viewport();
+    right_viewport.x = 0.5;
+    right_camera.set_viewport(right_viewport);
+    right_camera.set_environment_effects(EnvironmentEffects::NONE);
     let right = app.world.spawn();
     app.world.add_component(right, right_camera);
     app.world.add_component(right, transform);
@@ -59,7 +61,7 @@ fn check_camera_effects(gpu: &GpuDevice, path: Option<RenderingPath>) {
                     app.world
                         .get_component_mut::<Camera3D>(entity)
                         .unwrap()
-                        .environment_effects = effects;
+                        .set_environment_effects(effects);
                 }
                 fill_green(&app, &target, gpu);
                 let pixels = render(&mut app, &target, gpu);

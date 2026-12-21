@@ -146,9 +146,9 @@ fn default_mode_preserves_a_canonical_container_byte_for_byte() {
 
     let cached = fs::read(&result.outputs[0].output_path).expect("read cached video");
     assert_eq!(cached, WEBM);
-    let clip = acacia_video::VideoClip::from_bytes(&cached).expect("cached video loads");
-    assert_eq!(clip.codec, VideoCodec::Av1);
-    assert_eq!(clip.container, VideoContainer::WebM);
+    let clip = acacia_video::engine::video_clip_from_bytes(&cached).expect("cached video loads");
+    assert_eq!(acacia_video::engine::video_clip_codec(&clip), &VideoCodec::Av1);
+    assert_eq!(acacia_video::engine::video_clip_container(&clip), &VideoContainer::WebM);
 
     fs::remove_dir_all(&source_dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
@@ -221,8 +221,8 @@ fn a_zero_import_budget_allows_a_forced_transcode() {
             .starts_with(&[0x1a, 0x45, 0xdf, 0xa3]),
         "the versioned envelope contains WebM media"
     );
-    let clip = acacia_video::VideoClip::from_bytes(&cached).expect("versioned artifact loads");
-    assert_eq!(clip.codec, VideoCodec::Av1);
+    let clip = acacia_video::engine::video_clip_from_bytes(&cached).expect("versioned artifact loads");
+    assert_eq!(acacia_video::engine::video_clip_codec(&clip), &VideoCodec::Av1);
 
     let inspection = inspect_output(&result);
     assert_eq!(inspection.codec, VideoCodec::Av1);

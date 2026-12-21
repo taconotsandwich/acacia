@@ -24,10 +24,7 @@ fn scene() -> (World, Entity, Entity) {
     let light = world.spawn();
     world.add_component(
         light,
-        DirectionalLight3D {
-            atmosphere_light: AtmosphereLight::Primary,
-            ..Default::default()
-        },
+        DirectionalLight3D::default().with_atmosphere_light(AtmosphereLight::Primary),
     );
     world.add_component(
         light,

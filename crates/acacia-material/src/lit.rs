@@ -12,9 +12,10 @@ use acacia_loader::Handle;
 use acacia_render::RenderTargetSettings;
 use acacia_rhi::Handle as GpuHandle;
 
+use crate::engine::MaterialEngine;
 use crate::material::{
     AlphaMode, BaseTextureSource, ForwardPipelineLayouts, LitTextureSources, Material, MaterialGpuSignature,
-    MaterialTextureBindings, MaterialTextureSources,
+    MaterialPassInfo, MaterialTextureBindings, MaterialTextureSources,
 };
 
 mod pipeline;
@@ -24,13 +25,13 @@ pub use pipeline::LitPipelineRes;
 /// Blinn-Phong material with diffuse and specular response to lights.
 #[derive(Debug, Clone)]
 pub struct LitMaterial {
-    pub base_color: Color,
-    pub albedo_texture: Option<Handle<Texture>>,
-    pub albedo_runtime_texture: Option<GpuHandle<RuntimeTexture>>,
-    pub shininess: f32,
-    pub alpha_mode: AlphaMode,
-    pub tiling: [f32; 2],
-    pub offset: [f32; 2],
+    pub(crate) base_color: Color,
+    pub(crate) albedo_texture: Option<Handle<Texture>>,
+    pub(crate) albedo_runtime_texture: Option<GpuHandle<RuntimeTexture>>,
+    pub(crate) shininess: f32,
+    pub(crate) alpha_mode: AlphaMode,
+    pub(crate) tiling: [f32; 2],
+    pub(crate) offset: [f32; 2],
 }
 
 #[cfg(test)]
@@ -41,7 +42,7 @@ impl Asset for LitMaterial {
     const TYPE_NAME: &'static str = "acacia.material.litmaterial";
 }
 
-impl Material for LitMaterial {
+impl MaterialEngine for LitMaterial {
     fn as_any(&self) -> &dyn Any {
         self
     }
@@ -51,8 +52,8 @@ impl Material for LitMaterial {
     fn pipeline_kind(&self) -> MaterialPipelineKind {
         MaterialPipelineKind::Lit
     }
-    fn alpha_mode(&self) -> AlphaMode {
-        self.alpha_mode
+    fn pass_info(&self) -> MaterialPassInfo {
+        MaterialPassInfo::for_builtin(MaterialPipelineKind::Lit, self.alpha_mode)
     }
     fn texture_sources(&self) -> MaterialTextureSources<'_> {
         MaterialTextureSources::Lit(LitTextureSources {
@@ -113,6 +114,12 @@ impl Material for LitMaterial {
     }
 }
 
+impl Material for LitMaterial {
+    fn alpha_mode(&self) -> AlphaMode {
+        self.alpha_mode
+    }
+}
+
 impl Default for LitMaterial {
     fn default() -> Self {
         Self {
@@ -142,9 +149,92 @@ pub struct LitMaterialUniforms {
 }
 
 impl LitMaterial {
+    pub fn base_color(&self) -> Color {
+        self.base_color
+    }
+
+    pub fn set_base_color(&mut self, base_color: Color) {
+        self.base_color = base_color;
+    }
+
+    #[must_use]
+    pub fn with_base_color(mut self, base_color: Color) -> Self {
+        self.base_color = base_color;
+        self
+    }
+
+    pub fn albedo_texture(&self) -> Option<&Handle<Texture>> {
+        self.albedo_texture.as_ref()
+    }
+
+    pub fn set_albedo_texture(&mut self, albedo_texture: Option<Handle<Texture>>) {
+        self.albedo_texture = albedo_texture;
+    }
+
+    #[must_use]
+    pub fn with_albedo_texture(mut self, albedo_texture: Option<Handle<Texture>>) -> Self {
+        self.albedo_texture = albedo_texture;
+        self
+    }
+
+    pub fn shininess(&self) -> f32 {
+        self.shininess
+    }
+
+    pub fn set_shininess(&mut self, shininess: f32) {
+        self.shininess = shininess;
+    }
+
+    #[must_use]
+    pub fn with_shininess(mut self, shininess: f32) -> Self {
+        self.shininess = shininess;
+        self
+    }
+
+    pub fn alpha_mode(&self) -> AlphaMode {
+        self.alpha_mode
+    }
+
+    pub fn set_alpha_mode(&mut self, alpha_mode: AlphaMode) {
+        self.alpha_mode = alpha_mode;
+    }
+
+    #[must_use]
+    pub fn with_alpha_mode(mut self, alpha_mode: AlphaMode) -> Self {
+        self.alpha_mode = alpha_mode;
+        self
+    }
+
+    pub fn tiling(&self) -> [f32; 2] {
+        self.tiling
+    }
+
+    pub fn set_tiling(&mut self, tiling: [f32; 2]) {
+        self.tiling = tiling;
+    }
+
+    #[must_use]
+    pub fn with_tiling(mut self, tiling: [f32; 2]) -> Self {
+        self.tiling = tiling;
+        self
+    }
+
+    pub fn offset(&self) -> [f32; 2] {
+        self.offset
+    }
+
+    pub fn set_offset(&mut self, offset: [f32; 2]) {
+        self.offset = offset;
+    }
+
+    #[must_use]
+    pub fn with_offset(mut self, offset: [f32; 2]) -> Self {
+        self.offset = offset;
+        self
+    }
+
     /// Build the GPU uniforms from this material's CPU-side data.
-    #[doc(hidden)]
-    pub fn to_uniforms(&self) -> LitMaterialUniforms {
+    pub(crate) fn to_uniforms(&self) -> LitMaterialUniforms {
         let alpha_cutoff = match self.alpha_mode {
             AlphaMode::Cutoff(c) => c,
             _ => 0.0,
@@ -185,15 +275,13 @@ impl LitMaterial {
 
     /// Create the bind group layout for lit material (group 3):
     /// binding 0 = uniform buffer, binding 1 = texture, binding 2 = sampler.
-    #[doc(hidden)]
-    pub fn bind_group_layout(gpu: &GpuDevice, bind_groups: &mut BindGroupStore) -> GpuBindGroupLayoutId {
+    pub(crate) fn bind_group_layout(gpu: &GpuDevice, bind_groups: &mut BindGroupStore) -> GpuBindGroupLayoutId {
         crate::binding_layouts::single_texture_material_layout(gpu, bind_groups, "lit_material")
     }
 
     /// Create a bind group for this material's uniforms, texture, and sampler.
     #[allow(clippy::too_many_arguments)]
-    #[doc(hidden)]
-    pub fn create_bind_group(
+    pub(crate) fn create_bind_group(
         &self,
         gpu: &GpuDevice,
         buffers: &mut BufferStore,
@@ -220,8 +308,7 @@ impl LitMaterial {
 
     /// Create a bind group from raw uniforms (no full LitMaterial needed).
     #[allow(clippy::too_many_arguments)]
-    #[doc(hidden)]
-    pub fn create_bind_group_raw(
+    pub(crate) fn create_bind_group_raw(
         gpu: &GpuDevice,
         buffers: &mut BufferStore,
         bind_groups: &mut BindGroupStore,

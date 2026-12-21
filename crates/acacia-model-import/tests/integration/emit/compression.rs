@@ -22,26 +22,24 @@ fn emitted_clip_keeps_quantized_storage_through_runtime_decode() {
     };
     let settings = no_lod_settings();
     let (packed, packed_size) = read_clip(&settings);
-    assert!(
-        acacia_animation3d::engine::clip_tracks(&packed)
+    assert!(acacia_curve::engine::curve_is_compressed(
+        &acacia_animation3d::engine::clip_tracks(&packed)
             .resident()
             .unwrap()
             .bones[0]
             .translations
-            .is_compressed()
-    );
+    ));
     let (lossless, lossless_size) = read_clip(&ModelImportSettings {
         animation_compression: ClipCompressionSettings::lossless(),
         ..settings
     });
-    assert!(
-        !acacia_animation3d::engine::clip_tracks(&lossless)
+    assert!(!acacia_curve::engine::curve_is_compressed(
+        &acacia_animation3d::engine::clip_tracks(&lossless)
             .resident()
             .unwrap()
             .bones[0]
             .translations
-            .is_compressed()
-    );
+    ));
     assert!(packed_size < lossless_size);
     for sample in 0..1024 {
         let time = sample as f32 / 1023.0;
@@ -93,14 +91,13 @@ fn model_overrides_apply_to_sparse_clips_without_hiding_unknown_tracks() {
     let outputs = by_subasset(&emitted.result);
     let bytes = std::fs::read(&outputs["animation/1.acaciadata"].output_path).unwrap();
     let clip: AnimationClip = acacia_animation3d::asset_codec::decode(&bytes).unwrap();
-    assert!(
-        !acacia_animation3d::engine::clip_tracks(&clip)
+    assert!(!acacia_curve::engine::curve_is_compressed(
+        &acacia_animation3d::engine::clip_tracks(&clip)
             .resident()
             .unwrap()
             .morphs[0]
             .weights
-            .is_compressed()
-    );
+    ));
 
     let output = tempfile::tempdir().unwrap();
     let ctx = execute_request(AssetId::new(), output.path());
@@ -185,7 +182,7 @@ fn bone_override_follows_its_bone_when_reimport_inserts_a_bone() {
             .map(|track| {
                 (
                     bone_names[usize::from(track.bone_index)].clone(),
-                    track.translations.is_compressed(),
+                    acacia_curve::engine::curve_is_compressed(&track.translations),
                 )
             })
             .collect::<Vec<_>>()

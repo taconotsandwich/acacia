@@ -74,7 +74,10 @@ fn render(world: &mut World, frame: &mut RenderFrame<'_>, _: RenderOutputDescrip
     let state = *world.resource::<RetainedOutput>();
     let camera = world.get_component::<Camera3D>(state.camera).unwrap().clone();
     let pose = *world.get_component::<WorldTransform3D>(state.camera).unwrap();
-    world.get_component_mut::<Camera3D>(state.camera).unwrap().render_type = CameraRenderType::Base;
+    world
+        .get_component_mut::<Camera3D>(state.camera)
+        .unwrap()
+        .set_render_type(CameraRenderType::Base);
     *world.get_component_mut::<WorldTransform3D>(state.camera).unwrap() = WorldTransform3D {
         position: state.pose.position + if state.mismatch { Vec3::X * 20.0 } else { Vec3::ZERO },
         ..state.pose
@@ -168,7 +171,7 @@ pub(super) fn check(fixture: &mut HitScene) {
         .world_mut()
         .get_component_mut::<Camera3D>(camera)
         .unwrap()
-        .render_type = CameraRenderType::Overlay;
+        .set_render_type(CameraRenderType::Overlay);
 
     let result = catch_unwind(AssertUnwindSafe(|| {
         fixture.fallback_frame("cold real entityless view starts with probe fallback");

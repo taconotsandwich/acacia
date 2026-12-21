@@ -42,10 +42,6 @@ using Acacia;
     "Rust registers a closure pointer by method name; C# subscribes with events and delegates."
 )]
 [assembly: NoCSharpTwin(
-    "acacia_audio::AudioEffectProcessor",
-    "Native effects run on the audio thread; C# configures effects and does not implement them."
-)]
-[assembly: NoCSharpTwin(
     "acacia_render::AcaciaRenderFeatureScript",
     "C# script features subclass AcaciaRenderFeatureAsset and override AddPasses."
 )]

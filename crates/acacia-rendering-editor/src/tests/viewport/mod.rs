@@ -105,7 +105,7 @@ fn point_light_range_handle(
 ) -> Option<acacia_editor_host::world_view::light_handles::LightHandle> {
     use acacia_editor_host::world_view::light_handles::{LightDrag, LightHandle};
     let position = world.get_component::<WorldTransform3D>(entity)?.position;
-    let range = world.get_component::<PointLight3D>(entity)?.range;
+    let range = world.get_component::<PointLight3D>(entity)?.range();
     Some(LightHandle {
         component: "PointLight3D",
         field: "range",
@@ -119,7 +119,7 @@ fn point_light_range_handle(
         },
         write: |world, entity, value| {
             if let Some(light) = world.get_component_mut::<PointLight3D>(entity) {
-                light.range = value;
+                light.set_range(value);
             }
         },
     })

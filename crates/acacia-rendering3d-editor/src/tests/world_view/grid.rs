@@ -35,15 +35,15 @@ fn grid_lines_fade_into_the_canvas_over_the_outer_part() {
     let inner = half * (1.0 - GRID_3D_FADE_OUTER_FRACTION);
     let grid = build_grid_mesh(half, 5, 0.01);
     let bars = (5 * 4 + 2) * EDITOR_GRID_BAR_PIECES as usize;
-    assert_eq!(grid.positions.len(), bars * cube_mesh().positions.len());
-    assert_eq!(grid.colors.len(), grid.positions.len());
+    assert_eq!(grid.positions().len(), bars * cube_mesh().positions().len());
+    assert_eq!(grid.colors().len(), grid.positions().len());
     let line_colors = [
         EDITOR_GRID_MINOR_COLOR,
         EDITOR_GRID_X_AXIS_COLOR,
         EDITOR_GRID_Z_AXIS_COLOR,
     ];
     let (mut kept, mut faded) = (0, 0);
-    for (position, color) in grid.positions.iter().zip(&grid.colors) {
+    for (position, color) in grid.positions().iter().zip(grid.colors()) {
         let reach = position[0].abs().max(position[2].abs());
         if reach <= inner {
             assert!(line_colors.contains(color), "{position:?} {color:?}");
@@ -57,7 +57,7 @@ fn grid_lines_fade_into_the_canvas_over_the_outer_part() {
     }
     assert!(kept > 0 && faded > 0, "kept {kept}, faded {faded}");
     assert!(
-        grid.positions
+        grid.positions()
             .iter()
             .all(|position| (position[0].abs() - 8.0).abs() > 1e-3),
         "bars break only at the inner edge and at the ends"

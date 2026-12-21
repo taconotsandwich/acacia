@@ -277,7 +277,7 @@ impl FrameApp {
             .world
             .resource::<RenderTextureRegistry>()
             .get(self.render_texture)
-            .and_then(|texture| texture.color_texture)
+            .and_then(|texture| acacia_gpu::engine::RenderTextureState::of(texture).color_texture)
             .expect("the render texture was drawn");
         let [left, right] = self.halves(target.texture, target.width, target.height);
         let [texture_left, texture_right] = self.halves(texture, SIZE, SIZE);

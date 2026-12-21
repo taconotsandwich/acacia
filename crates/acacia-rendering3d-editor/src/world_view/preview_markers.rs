@@ -35,30 +35,20 @@ pub(super) fn spawn(world: &mut World, markers: &PreviewMarkers) -> Vec<Entity> 
         for (material, color) in materials.iter().zip(COLORS) {
             store.insert(
                 *material,
-                UnlitMaterial {
-                    base_color: acacia_core::Color::new(color[0], color[1], color[2], color[3]),
-                    ..Default::default()
-                },
+                UnlitMaterial::default()
+                    .with_base_color(acacia_core::Color::new(color[0], color[1], color[2], color[3])),
             );
         }
     }
     let mut spawned = Vec::with_capacity(markers.markers.len());
     for marker in &markers.markers {
         let entity = world.spawn();
+        world.add_component(entity, MeshFilter::new(mesh.clone()));
         world.add_component(
             entity,
-            MeshFilter {
-                mesh: mesh.clone(),
-                lod_meshes: Vec::new(),
-            },
-        );
-        world.add_component(
-            entity,
-            MeshRenderer {
-                material: materials[marker.color % materials.len()],
-                casts_shadows: false,
-                ..Default::default()
-            },
+            MeshRenderer::default()
+                .with_material(materials[marker.color % materials.len()])
+                .with_casts_shadows(false),
         );
         world.add_component(
             entity,

@@ -68,30 +68,25 @@ fn fog_rejects_nonfinite_coefficients_and_invalid_pointer_calls() {
         for field in 0..3 {
             let mut fog = VolumetricFog::default();
             match field {
-                0 => fog.density = value,
-                1 => fog.scattering = value,
-                _ => fog.absorption = value,
+                0 => fog.set_density(value),
+                1 => fog.set_scattering(value),
+                _ => fog.set_absorption(value),
             }
-            assert!(fog.validate().is_err());
+            assert!(acacia_environment::engine::validate_volumetric_fog(&fog).is_err());
         }
     }
     for value in [-1.0, 1.0, f32::NAN, f32::INFINITY] {
         assert!(
-            VolumetricFog {
-                anisotropy: value,
-                ..Default::default()
-            }
-            .validate()
-            .is_err()
+            acacia_environment::engine::validate_volumetric_fog(&VolumetricFog::default().with_anisotropy(value))
+                .is_err()
         );
     }
     assert!(
-        VolumetricFog {
-            density: f32::MAX,
-            scattering: f32::MAX,
-            ..Default::default()
-        }
-        .validate()
+        acacia_environment::engine::validate_volumetric_fog(
+            &VolumetricFog::default()
+                .with_density(f32::MAX)
+                .with_scattering(f32::MAX)
+        )
         .is_err()
     );
     assert_eq!(

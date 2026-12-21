@@ -18,13 +18,13 @@ fn loader_keeps_video_compressed_and_probes_metadata() {
     assert_eq!(clip.codec, VideoCodec::Av1);
     assert_eq!(clip.container, VideoContainer::WebM);
     assert!(clip.duration > 0.0);
-    assert!(clip.audio().is_some());
+    assert!(clip.audio_internal().is_some());
     assert_eq!(
-        clip.audio().map(|audio| audio.codec.clone()),
+        clip.audio_internal().map(|audio| audio.codec.clone()),
         Some(VideoAudioCodec::Opus)
     );
 
-    let poster = clip.poster_frame().expect("poster decodes on demand");
+    let poster = clip.poster_frame_internal().expect("poster decodes on demand");
     assert_eq!((poster.width, poster.height), (64, 64));
 }
 
@@ -76,8 +76,8 @@ fn every_loader_extension_names_a_container_a_backend_demuxes() {
 fn a_clip_exposes_its_bytes_without_naming_a_backend() {
     // The clip is opened from memory, so the source it publishes must be the
     // bytes themselves rather than a path materialised for a decoder.
-    let clip = VideoClip::from_bytes(WEBM).expect("load fixture");
-    let source = clip.source();
+    let clip = VideoClip::from_bytes_internal(WEBM).expect("load fixture");
+    let source = clip.source_internal();
     assert_eq!(source.size(), WEBM.len() as u64);
     assert_eq!(source.path(), None, "a memory source has no path of its own");
 
@@ -94,9 +94,9 @@ fn no_surface_over_a_memory_clip_ever_touches_the_filesystem() {
     // before it could open anything. Nothing on the runtime path does now, so
     // the property to hold is the absence of a path rather than the sharing of
     // one spooled file.
-    let clip = VideoClip::from_bytes(WEBM).expect("load fixture");
+    let clip = VideoClip::from_bytes_internal(WEBM).expect("load fixture");
     assert!(
-        clip.source().path().is_none(),
+        clip.source_internal().path().is_none(),
         "a memory-backed clip has no path and must not acquire one"
     );
 
@@ -105,7 +105,7 @@ fn no_surface_over_a_memory_clip_ever_touches_the_filesystem() {
         .collect();
     assert_eq!(decoders.len(), 4);
     assert!(
-        clip.source().path().is_none(),
+        clip.source_internal().path().is_none(),
         "opening decoders must not spool the container"
     );
 }
@@ -114,7 +114,7 @@ fn no_surface_over_a_memory_clip_ever_touches_the_filesystem() {
 fn a_clip_reports_which_backend_decodes_it() {
     // Per device, not per build, so it cannot be inferred from the target and
     // has to be carried with the stream.
-    let clip = VideoClip::from_bytes(WEBM).expect("load fixture");
+    let clip = VideoClip::from_bytes_internal(WEBM).expect("load fixture");
     let (_, selection) = clip
         .open_decoder(DecodeThreads::default())
         .expect("a backend accepts the fixture");
@@ -129,7 +129,7 @@ fn a_clip_reports_which_backend_decodes_it() {
 /// covers both halves of it -- so a clip with a soundtrack stays there.
 #[test]
 fn a_clip_with_the_canonical_soundtrack_stays_on_the_software_backend() {
-    let clip = VideoClip::from_bytes(WEBM).expect("load fixture");
+    let clip = VideoClip::from_bytes_internal(WEBM).expect("load fixture");
     let (_, selection) = open_with_audio(&clip, VideoAudioCodec::Opus).expect("the canonical profile is served");
     assert_eq!(selection.chosen, BackendId::Av1Software);
 }
@@ -141,7 +141,7 @@ fn a_clip_with_the_canonical_soundtrack_stays_on_the_software_backend() {
 fn a_clip_with_a_foreign_soundtrack_is_refused_by_name() {
     use crate::decode::registry::{DeclineReason, SelectionError, Unsupported};
 
-    let clip = VideoClip::from_bytes(WEBM).expect("load fixture");
+    let clip = VideoClip::from_bytes_internal(WEBM).expect("load fixture");
     // The container's own audio is Opus; what the request names is what the
     // backends answer about, and this asks for one no backend can decode.
     let error = open_with_audio(&clip, VideoAudioCodec::Aac)
@@ -176,5 +176,5 @@ fn open_with_audio(
         DecodeRequest::new(clip.codec.clone(), clip.container.clone(), clip.width, clip.height).with_audio(Some(audio));
     crate::decode::default_registry()
         .expect("the default registry builds")
-        .open(&request, Arc::clone(clip.source()), DecodeOptions::default())
+        .open(&request, Arc::clone(clip.source_internal()), DecodeOptions::default())
 }

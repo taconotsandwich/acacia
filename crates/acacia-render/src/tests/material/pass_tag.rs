@@ -35,7 +35,7 @@ fn pass_table(value: &Value, list: &str) -> acacia_binary::Table {
 
 #[test]
 fn built_in_tags_keep_their_saved_names() {
-    let names: Vec<&str> = MaterialPassTag::BUILT_IN.iter().map(MaterialPassTag::as_str).collect();
+    let names: Vec<&str> = MaterialPassTag::BUILT_IN.iter().map(MaterialPassTag::name).collect();
     assert_eq!(names, ["opaque", "transparent", "shadow", "depth_only", "ui"]);
     assert!(MaterialPassTag::BUILT_IN.iter().all(MaterialPassTag::is_built_in));
 }
@@ -49,13 +49,13 @@ fn every_built_in_tag_round_trips_through_a_descriptor_by_name() {
         let saved = acacia_binary::to_value(&descriptor).unwrap();
         assert_eq!(
             pass_table(&saved, "passes").get("phase"),
-            Some(&Value::String(tag.as_str().to_owned()))
+            Some(&Value::String(tag.name().to_owned()))
         );
         let reloaded: MaterialShaderDescriptor = acacia_binary::from_value(saved).unwrap();
         assert_eq!(reloaded, descriptor);
 
         let json = serde_json::to_value(&descriptor).unwrap();
-        assert_eq!(json["passes"][0]["phase"], tag.as_str());
+        assert_eq!(json["passes"][0]["phase"], tag.name());
     }
 }
 
@@ -95,7 +95,7 @@ fn a_custom_tag_is_kept_by_name() {
     let descriptor = descriptor_with_pass("phase = \"outline\"");
     let tag = &descriptor.passes[0].tag;
     assert_eq!(tag, &MaterialPassTag::new("outline"));
-    assert_eq!(tag.as_str(), "outline");
+    assert_eq!(tag.name(), "outline");
     assert_eq!(tag.to_string(), "outline");
     assert!(!tag.is_built_in());
 }

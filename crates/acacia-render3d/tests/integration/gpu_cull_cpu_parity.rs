@@ -29,15 +29,12 @@ fn make_instance(position: Vec3, radius: f32) -> InstanceData {
 }
 
 fn default_camera_setup() -> (Camera3D, WorldTransform3D) {
-    let camera = Camera3D {
-        projection_type: ProjectionType::Perspective {
-            fov_y: std::f32::consts::FRAC_PI_2,
-            aspect: 16.0 / 9.0,
-            near: 0.1,
-            far: 100.0,
-        },
-        ..Default::default()
-    };
+    let camera = Camera3D::default().with_projection_type(ProjectionType::Perspective {
+        fov_y: std::f32::consts::FRAC_PI_2,
+        aspect: 16.0 / 9.0,
+        near: 0.1,
+        far: 100.0,
+    });
     let transform = WorldTransform3D {
         position: Vec3::ZERO,
         rotation: Quat::from_rotation_y(std::f32::consts::PI),

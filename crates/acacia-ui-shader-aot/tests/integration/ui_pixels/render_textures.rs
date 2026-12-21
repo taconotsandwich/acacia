@@ -163,7 +163,7 @@ fn draw_into(gpu: &GpuDevice, world: &World, target: Handle<RenderTexture>, top:
     let color = world
         .resource::<RenderTextureRegistry>()
         .get(target)
-        .and_then(|target| target.color_texture)
+        .and_then(|target| acacia_gpu::engine::RenderTextureState::of(target).color_texture)
         .expect("the render texture has a color target");
     let textures = world.resource::<TextureStore>();
     let pixels = [top.repeat(4), bottom.repeat(4)].concat();

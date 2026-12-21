@@ -15,5 +15,5 @@ pub use crate::driver::{AcaciaRenderPipeline, AcaciaRenderPipelineFrame};
 pub use crate::material::{MaterialPassTag, TextureSampler};
 pub use crate::script_feature::{
     AcaciaRenderCamera, AcaciaRenderFeatureScript, AcaciaRenderPasses, AcaciaRenderTarget, BlitPass, BlurPass,
-    ClearTargetPass, DrawMaterialPass,
+    ClearTargetPass, DrawMaterialPass, ScriptPassError,
 };

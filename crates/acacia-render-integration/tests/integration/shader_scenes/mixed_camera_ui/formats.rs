@@ -17,7 +17,10 @@ fn ui_draws_into_a_camera2ds_texture_of_another_format_than_the_window() {
         .with_debug_readback()
         .create(&gpu, app.world.resource_mut::<acacia_gpu::TextureStore>());
         app.add_resource(window.clone());
-        app.world.get_component_mut::<Camera3D>(camera3d).unwrap().culling_mask = 0;
+        app.world
+            .get_component_mut::<Camera3D>(camera3d)
+            .unwrap()
+            .set_culling_mask(0);
         let mut textures = acacia_gpu::RenderTextureRegistry::new();
         let target = textures
             .create_with_gpu(
@@ -32,13 +35,11 @@ fn ui_draws_into_a_camera2ds_texture_of_another_format_than_the_window() {
         let camera2d = app.world.spawn();
         app.world.add_component(
             camera2d,
-            Camera2D {
-                priority: 1,
-                target_texture: target.value(),
-                clear_mode: CameraClearMode::SolidColor as u8,
-                background_color: TEAL,
-                ..Default::default()
-            },
+            Camera2D::default()
+                .with_priority(1)
+                .with_target_texture(target.value())
+                .with_clear_mode(CameraClearMode::SolidColor)
+                .with_background_color(TEAL),
         );
         app.world.add_component(camera2d, WorldTransform2D::default());
         if in_world {
@@ -55,13 +56,14 @@ fn ui_draws_into_a_camera2ds_texture_of_another_format_than_the_window() {
             );
         }
         render(&mut app, &window, &gpu);
-        let handle = app
-            .world
-            .resource::<acacia_gpu::RenderTextureRegistry>()
-            .get(target)
-            .unwrap()
-            .color_texture
-            .unwrap();
+        let handle = acacia_gpu::engine::RenderTextureState::of(
+            app.world
+                .resource::<acacia_gpu::RenderTextureRegistry>()
+                .get(target)
+                .unwrap(),
+        )
+        .color_texture
+        .unwrap();
         let textures = app.world.resource::<acacia_gpu::TextureStore>();
         let pixels = pollster::block_on(acacia_gpu::read_texture_rgba8(
             &gpu,

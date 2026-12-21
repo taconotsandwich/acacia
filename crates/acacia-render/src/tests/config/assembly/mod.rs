@@ -262,7 +262,7 @@ fn a_kind_with_its_own_renderer_takes_its_default_in_place() {
 #[test]
 fn a_feature_off_the_rendering_path_is_a_typed_diagnostic() {
     let mut config = renderer_config("AcaciaRenderer3DAsset", &["acacia::deferred_only"]);
-    config.rendering_path = Some(RenderingPath::Forward.authored());
+    config.rendering_path = Some(crate::engine::rendering_path_authored(RenderingPath::Forward));
     let default = bake("forward-3d", &config);
     let mut world = World::new();
     let mut live = AcaciaRenderer::new();

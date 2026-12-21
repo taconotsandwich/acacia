@@ -33,23 +33,17 @@ fn install_core_plugins(app: &mut App) {
 fn spawn_vertical_entity(app: &mut App, mesh_id: AssetId, material_id: AssetId) -> Entity {
     let entity = create_node(&mut app.world, NodeDimension::D3);
     app.world.assign_id(entity);
+    app.world
+        .add_component(entity, MeshFilter::new(Handle::<Mesh>::new(mesh_id)));
     app.world.add_component(
         entity,
-        MeshFilter {
-            mesh: Handle::<Mesh>::new(mesh_id),
-            lod_meshes: Vec::new(),
-        },
-    );
-    app.world.add_component(
-        entity,
-        MeshRenderer {
-            material: MaterialId(material_id),
-            sort_layer: 1,
-            sort_order: 2,
-            casts_shadows: true,
-            global_illumination: acacia_render3d::GlobalIllumination::ProbeVolumes,
-            lightmap_scale: 1.0,
-        },
+        MeshRenderer::default()
+            .with_material(MaterialId(material_id))
+            .with_sort_layer(1)
+            .with_sort_order(2)
+            .with_casts_shadows(true)
+            .with_global_illumination(acacia_render3d::GlobalIllumination::ProbeVolumes)
+            .with_lightmap_scale(1.0),
     );
     app.world.add_component(entity, Collider3D::sphere(0.5));
     app.world.add_component(entity, ColliderProps3D::default());
@@ -151,14 +145,14 @@ fn core_node_round_trip_preserves_render_physics_audio_sources() {
         .world
         .get_component::<MeshFilter>(loaded)
         .expect("mesh filter should load");
-    assert_eq!(loaded_filter.mesh.id(), mesh_id);
+    assert_eq!(loaded_filter.mesh().id(), mesh_id);
     let loaded_renderer = loaded_app
         .world
         .get_component::<MeshRenderer>(loaded)
         .expect("mesh renderer should load");
-    assert_eq!(loaded_renderer.material.0, material_id);
-    assert_eq!(loaded_renderer.sort_layer, 1);
-    assert_eq!(loaded_renderer.sort_order, 2);
+    assert_eq!(loaded_renderer.material().0, material_id);
+    assert_eq!(loaded_renderer.sort_layer(), 1);
+    assert_eq!(loaded_renderer.sort_order(), 2);
     assert!(loaded_app.world.get_component::<Collider3D>(loaded).is_some());
     assert!(loaded_app.world.get_component::<ColliderProps3D>(loaded).is_some());
     assert!(loaded_app.world.get_component::<Rigidbody3D>(loaded).is_some());

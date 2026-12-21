@@ -249,9 +249,9 @@ struct StaticMorphSource<'a> {
 /// builder rebuilds them: normals for a position-only mesh and tangents past
 /// the authored ones. None when the mesh authors both.
 fn surface_frame(mesh: &Mesh) -> Option<SurfaceFrameParams> {
-    let vertex_count = mesh.positions.len();
-    let regenerate = matches!(mesh.vertex_format, MeshVertexAttributes::Position);
-    let generated_start = mesh.tangents.len().min(vertex_count);
+    let vertex_count = mesh.positions().len();
+    let regenerate = matches!(acacia_mesh::engine::vertex_format(mesh), MeshVertexAttributes::Position);
+    let generated_start = mesh.tangents().len().min(vertex_count);
     (regenerate || generated_start < vertex_count).then_some(SurfaceFrameParams {
         vertex_count: vertex_count as u32,
         vertex_words: VERTEX_WORDS,
@@ -276,7 +276,7 @@ fn static_params(targets: &MorphTargetSet, vertex_count: u32, weights: usize) ->
 }
 
 fn valid_static_morph_inputs(mesh: &Mesh, targets: &MorphTargetSet, weights: &[MorphWeight]) -> bool {
-    let vertex_count = mesh.positions.len();
+    let vertex_count = mesh.positions().len();
     vertex_count > 0
         && vertex_count == targets.vertex_count() as usize
         && !weights.is_empty()
@@ -294,7 +294,7 @@ fn needs_static_morph_recreate(
 }
 
 fn static_base_vertex_bytes(mesh: &Mesh, max_binding_bytes: u64) -> Option<Vec<u8>> {
-    let bytes = mesh.interleaved_vertex_data();
+    let bytes = acacia_mesh::engine::interleaved_vertex_data(mesh);
     ((bytes.len() as u64) <= max_binding_bytes).then_some(bytes)
 }
 
@@ -353,7 +353,7 @@ fn build_static_entry(
     gpu: &GpuDevice,
     buffers: &mut BufferStore,
 ) -> Option<StaticMorphEntry> {
-    let vertex_count = source.mesh.positions.len() as u32;
+    let vertex_count = source.mesh.positions().len() as u32;
     let output = buffers.create(
         gpu,
         &BufferDescriptor::labeled(

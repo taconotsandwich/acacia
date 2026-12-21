@@ -65,8 +65,8 @@ impl WatchedSource {
         }
         let reload = || {
             let bytes = std::fs::read(&self.path).map_err(|error| format!("hot reload '{src}' failed: {error}"))?;
-            let replacement =
-                VideoClip::from_bytes(&bytes).map_err(|error| format!("hot reload '{src}' failed: {error}"))?;
+            let replacement = VideoClip::from_bytes_internal(&bytes)
+                .map_err(|error| format!("hot reload '{src}' failed: {error}"))?;
             handle
                 .reload_with(replacement)
                 .then_some(())

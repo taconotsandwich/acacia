@@ -28,18 +28,17 @@ fn world_with_tilemap() -> (World, Entity) {
     world.register_component::<Camera2D>("Camera2D");
     world.register_component::<Tilemap2D>("Tilemap2D");
     world.register_component::<WorldTransform2D>("WorldTransform2D");
-    world.insert_resource(ScreenSize {
-        width: 200,
-        height: 100,
-    });
+    world.insert_resource(ScreenSize::new(200, 100));
     world.insert_resource(PixelsPerUnit(16.0));
     let atlas = Handle::<TextureAtlas>::new(AssetId::new());
     atlas.set_loading();
-    atlas.set_loaded(TextureAtlas {
-        width: 16,
-        height: 16,
-        ..Default::default()
-    });
+    atlas.set_loaded(acacia_render2d::engine::texture_atlas_from_data(
+        acacia_render2d::engine::TextureAtlasData {
+            width: 16,
+            height: 16,
+            ..Default::default()
+        },
+    ));
     let tileset = Handle::<Tileset2D>::new(AssetId::new());
     tileset.set_loading();
     tileset.set_loaded(Tileset2D {
@@ -66,13 +65,7 @@ fn world_with_tilemap() -> (World, Entity) {
 fn a_camera_job_prepares_the_tilemaps_that_camera_sees() {
     let (mut world, _) = world_with_tilemap();
     let active = world.spawn();
-    world.add_component(
-        active,
-        Camera2D {
-            priority: 1,
-            ..Camera2D::default()
-        },
-    );
+    world.add_component(active, Camera2D::default().with_priority(1));
     world.add_component(active, transform(1_000.0));
     let job = RenderCamera2D {
         entity: world.spawn(),
@@ -96,10 +89,7 @@ fn a_camera_job_prepares_only_the_tilemaps_on_its_culling_mask() {
     for (mask, expected) in [(u32::MAX, 1), (RenderLayers::DEFAULT.0, 0), (1 << 2, 1)] {
         let job = RenderCamera2D {
             entity: world.spawn(),
-            camera: Camera2D {
-                culling_mask: mask,
-                ..Camera2D::default()
-            },
+            camera: Camera2D::default().with_culling_mask(mask),
             transform: transform(0.0),
         };
         prepare_tilemap_camera_job(&mut world, &job);

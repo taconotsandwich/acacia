@@ -32,7 +32,7 @@ fn event_discriminants_are_exact() {
         (VideoEventKind::SeekCompleted, 9),
         (VideoEventKind::Stalled, 10),
     ] {
-        assert_eq!(kind.code(), expected, "{kind:?} changed its v1 value");
+        assert_eq!(kind.code_internal(), expected, "{kind:?} changed its v1 value");
     }
 }
 

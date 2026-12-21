@@ -32,7 +32,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `codec` | `GizmoCommandEncoder`, `GizmoOpcode`, `GizmoCodecError`; `src/codec/decoder.rs` holds `GizmoCommandDecoder` |
 | `transform_gizmo`, `handles`, `math` | `TransformGizmoState`, its draw and hit-test functions and `GizmoCameraView`; `Handles2D`, `Handles3D`, `HandleState`; axis hit tests and mouse-to-axis or plane projection |
 | `plugin` | `GizmosPlugin` and the `COLLECT_GIZMOS_SET` and `ADVANCE_GIZMOS_SET` system sets |
-| `src/script.rs` | Explicit opt-in script API re-exports |
+| `src/script.rs`, `src/engine.rs` | Opt-in script re-exports; engine-only collection/ticking, depth-mode wire tags, and validated config writes |
 
 ## Key types
 

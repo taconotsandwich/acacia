@@ -219,7 +219,7 @@ fn captures_keep_raw_scene_color_at_their_own_size_without_retaining_it() {
                     let pixels =
                         hdr_readback::read_hdr(&gpu, textures.texture(capture).unwrap(), CAPTURE_WIDTH, CAPTURE_HEIGHT);
                     assert_eq!(pixels.len(), (CAPTURE_WIDTH * CAPTURE_HEIGHT) as usize);
-                    let left = viewport.pixel_rect(CAPTURE_WIDTH, CAPTURE_HEIGHT).x;
+                    let left = acacia_render::engine::viewport_pixel_rect(viewport, CAPTURE_WIDTH, CAPTURE_HEIGHT).x;
                     assert!(
                         pixels.iter().enumerate().all(|(index, pixel)| {
                             let expected = if index as u32 % CAPTURE_WIDTH < left {

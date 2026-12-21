@@ -44,8 +44,7 @@ impl VideoErrorCategory {
     ///
     /// Zero is deliberately unused so a zeroed struct cannot read as a real
     /// category.
-    #[doc(hidden)]
-    pub fn code(self) -> u8 {
+    pub(crate) fn code_internal(self) -> u8 {
         match self {
             Self::Source => 1,
             Self::Unsupported => 2,
@@ -132,7 +131,7 @@ impl VideoPlaybackError {
 
     /// A decoder failed. `backend` is the one that was chosen, when the
     /// failure happened late enough for a choice to have been made.
-    pub fn decode(error: &VideoError, backend: Option<BackendId>) -> Self {
+    pub(crate) fn decode_internal(error: &VideoError, backend: Option<BackendId>) -> Self {
         Self {
             category: error.category(),
             message: error.to_string(),
@@ -148,7 +147,7 @@ impl VideoPlaybackError {
         &self.message
     }
 
-    pub fn backend(&self) -> Option<BackendId> {
+    pub(crate) fn backend_internal(&self) -> Option<BackendId> {
         self.backend
     }
 

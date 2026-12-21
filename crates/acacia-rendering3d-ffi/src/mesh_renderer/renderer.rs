@@ -75,7 +75,7 @@ pub extern "C" fn acacia_mesh_renderer_set(entity: FfiEntity, data: In<'_, FfiMe
 pub extern "C" fn acacia_mesh_renderer_set_color(entity: FfiEntity, r: f32, g: f32, b: f32, a: f32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         with_alive_entity_mut(acacia_core::Entity::from(entity), |world, e| {
-            let Some(material) = world.get_component::<MeshRenderer>(e).map(|mr| mr.material) else {
+            let Some(material) = world.get_component::<MeshRenderer>(e).map(|mr| mr.material()) else {
                 set_last_error("entity has no MeshRenderer");
                 return Err(StatusCode::ComponentNotFound);
             };
@@ -83,15 +83,15 @@ pub extern "C" fn acacia_mesh_renderer_set_color(entity: FfiEntity, r: f32, g: f
             let color = acacia_core::Color::new(r, g, b, a);
             if let Some(store) = store {
                 if let Some(mat) = store.get_mut::<acacia_material::UnlitMaterial>(material) {
-                    mat.base_color = color;
+                    mat.set_base_color(color);
                     return Ok(StatusCode::Ok);
                 }
                 if let Some(mat) = store.get_mut::<acacia_material::LitMaterial>(material) {
-                    mat.base_color = color;
+                    mat.set_base_color(color);
                     return Ok(StatusCode::Ok);
                 }
                 if let Some(mat) = store.get_mut::<acacia_material::PbrMaterial>(material) {
-                    mat.base_color = color;
+                    mat.set_base_color(color);
                     return Ok(StatusCode::Ok);
                 }
             }

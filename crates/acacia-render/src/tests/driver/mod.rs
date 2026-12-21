@@ -19,7 +19,7 @@ fn driver_noops_without_gpu() {
 #[test]
 fn full_viewport_covers_target() {
     assert!(viewport_covers_target(
-        CameraViewport::FULL.pixel_rect(1920, 1080),
+        crate::engine::viewport_pixel_rect(CameraViewport::FULL, 1920, 1080),
         1920,
         1080,
     ));
@@ -27,20 +27,23 @@ fn full_viewport_covers_target() {
 
 #[test]
 fn partial_viewport_does_not_cover_target() {
-    let viewport = CameraViewport {
-        x: 0.25,
-        y: 0.0,
-        width: 0.5,
-        height: 1.0,
-    }
-    .pixel_rect(1920, 1080);
+    let viewport = crate::engine::viewport_pixel_rect(
+        CameraViewport {
+            x: 0.25,
+            y: 0.0,
+            width: 0.5,
+            height: 1.0,
+        },
+        1920,
+        1080,
+    );
     assert!(!viewport_covers_target(viewport, 1920, 1080));
 }
 
 #[test]
 fn half_render_scale_sets_scaled_graph_extent_and_native_output_rect() {
     let mut graph = RenderGraph::new(1, 1);
-    let viewport = CameraViewport::FULL.pixel_rect(1920, 1080);
+    let viewport = crate::engine::viewport_pixel_rect(CameraViewport::FULL, 1920, 1080);
     let settings = RenderTargetSettings {
         render_scale: 0.5,
         ..Default::default()
@@ -55,8 +58,7 @@ fn half_render_scale_sets_scaled_graph_extent_and_native_output_rect() {
 #[test]
 fn unit_render_scale_leaves_both_graph_extents_native() {
     let mut graph = RenderGraph::new(1, 1);
-    let viewport = CameraViewport::FULL.pixel_rect(1920, 1080);
-
+    let viewport = crate::engine::viewport_pixel_rect(CameraViewport::FULL, 1920, 1080);
     configure_graph_extents(&mut graph, viewport, &RenderTargetSettings::default());
 
     assert_eq!(graph.viewport_rect(), (0, 0, 1920, 1080));

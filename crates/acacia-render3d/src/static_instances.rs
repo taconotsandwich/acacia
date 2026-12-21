@@ -301,7 +301,7 @@ pub(crate) fn populate_static_instance_bounds(instances: &mut [InstanceData], ba
             }
             if let Some(mesh) = mesh.as_deref() {
                 let model = Mat4::from_cols_array_2d(&record.model_matrix);
-                let center = model.transform_point3(mesh.bounds.center());
+                let center = model.transform_point3(mesh.bounds().center());
                 let max_scale = model
                     .x_axis
                     .truncate()
@@ -309,7 +309,7 @@ pub(crate) fn populate_static_instance_bounds(instances: &mut [InstanceData], ba
                     .max(model.y_axis.truncate().length())
                     .max(model.z_axis.truncate().length());
                 record.bounds_center = center.to_array();
-                record.bounds_radius = mesh.bounds.half_extents().length() * max_scale;
+                record.bounds_radius = mesh.bounds().half_extents().length() * max_scale;
             } else {
                 record.bounds_center = fallback_center;
                 record.bounds_radius = fallback_radius;

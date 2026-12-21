@@ -29,12 +29,12 @@ fn look_at_z0_from_z2(app: &mut App, camera3d: Entity, aspect: f32) {
     app.world
         .get_component_mut::<Camera3D>(camera3d)
         .unwrap()
-        .projection_type = ProjectionType::Perspective {
-        fov_y: FRAC_PI_3,
-        aspect,
-        near: 0.1,
-        far: 1000.0,
-    };
+        .set_projection_type(ProjectionType::Perspective {
+            fov_y: FRAC_PI_3,
+            aspect,
+            near: 0.1,
+            far: 1000.0,
+        });
     *app.world.get_component_mut::<WorldTransform3D>(camera3d).unwrap() = at_z2();
 }
 
@@ -53,20 +53,9 @@ fn spawn_box(app: &mut App, material: UnlitMaterial, position: Vec3, size: Vec3)
     app.world.register_component::<MeshFilter>("MeshFilter");
     app.world.register_component::<MeshRenderer>("MeshRenderer");
     let entity = app.world.spawn();
-    app.world.add_component(
-        entity,
-        MeshFilter {
-            mesh: loaded(cube_mesh()),
-            lod_meshes: Vec::new(),
-        },
-    );
-    app.world.add_component(
-        entity,
-        MeshRenderer {
-            material: id,
-            ..Default::default()
-        },
-    );
+    app.world.add_component(entity, MeshFilter::new(loaded(cube_mesh())));
+    app.world
+        .add_component(entity, MeshRenderer::default().with_material(id));
     app.world.add_component(
         entity,
         WorldTransform3D {
@@ -87,9 +76,11 @@ fn spawn_blue_plane(app: &mut App) {
 /// `focus_distance`.
 fn set_lens(app: &mut App, camera3d: Entity, effects: CameraEffects, focus_distance: f32) {
     let camera = app.world.get_component_mut::<Camera3D>(camera3d).unwrap();
-    camera.effects = effects;
-    camera.lens.aperture = 1.0;
-    camera.lens.focus_distance = focus_distance;
+    camera.set_effects(effects);
+    let mut lens = camera.lens();
+    lens.aperture = 1.0;
+    lens.focus_distance = focus_distance;
+    camera.set_lens(lens);
 }
 
 /// Leave out the filters that blend a pixel with its neighbours, which would
@@ -170,10 +161,7 @@ fn check_depth_of_field(gpu: &GpuDevice, samples: u32, scale: f32) {
 fn check_split_screen(app: &mut App, target: &FrameTarget, gpu: &GpuDevice, camera3d: Entity, config: &str) {
     // A camera whose viewport leaves part of the window out clears no
     // colour, so a red wall far behind the plane stands in for the clear.
-    let red = UnlitMaterial {
-        base_color: acacia_core::Color::new(1.0, 0.0, 0.0, 1.0),
-        ..Default::default()
-    };
+    let red = UnlitMaterial::default().with_base_color(acacia_core::Color::new(1.0, 0.0, 0.0, 1.0));
     spawn_box(app, red, Vec3::new(0.0, 0.0, -20.0), Vec3::new(100.0, 100.0, 0.01));
     let half = |x| CameraViewport {
         x,
@@ -181,17 +169,14 @@ fn check_split_screen(app: &mut App, target: &FrameTarget, gpu: &GpuDevice, came
         ..CameraViewport::FULL
     };
     look_at_z0_from_z2(app, camera3d, 0.5);
-    app.world.get_component_mut::<Camera3D>(camera3d).unwrap().viewport = half(0.0);
+    app.world
+        .get_component_mut::<Camera3D>(camera3d)
+        .unwrap()
+        .set_viewport(half(0.0));
     let camera = app.world.get_component::<Camera3D>(camera3d).unwrap().clone();
     let right = app.world.spawn();
-    app.world.add_component(
-        right,
-        Camera3D {
-            priority: 1,
-            viewport: half(0.5),
-            ..camera
-        },
-    );
+    app.world
+        .add_component(right, camera.with_priority(1).with_viewport(half(0.5)));
     app.world.add_component(right, at_z2());
 
     let (none, blur) = (CameraEffects::NONE, CameraEffects::DEPTH_OF_FIELD);
@@ -232,7 +217,7 @@ fn check_split_screen(app: &mut App, target: &FrameTarget, gpu: &GpuDevice, came
                 shows_edge(got, camera != suppressed),
                 "view gate changed another output at {config}: {got:?}"
             );
-            assert_eq!(app.world.get_component::<Camera3D>(camera).unwrap().effects, blur);
+            assert_eq!(app.world.get_component::<Camera3D>(camera).unwrap().effects(), blur);
         }
     }
     app.world.remove_resource::<acacia_post::CameraEffectAvailability>();
@@ -295,10 +280,7 @@ fn a_camera3d_spreads_highlights_out_of_focus_into_the_shape_of_its_lens_blades(
     look_at_z0_from_z2(&mut app, camera3d, 1.0);
     // A blue point two pixels across, a hundred times as bright as white, in
     // the middle of the view.
-    let highlight = UnlitMaterial {
-        base_color: acacia_core::Color::new(0.0, 0.0, 100.0, 1.0),
-        ..Default::default()
-    };
+    let highlight = UnlitMaterial::default().with_base_color(acacia_core::Color::new(0.0, 0.0, 100.0, 1.0));
     spawn_box(&mut app, highlight, Vec3::ZERO, Vec3::new(0.072, 0.072, 0.01));
     // A blur wider than a renderer's settings allow, a radius of 19 pixels,
     // so its shape spans enough of the view to read.
@@ -306,8 +288,10 @@ fn a_camera3d_spreads_highlights_out_of_focus_into_the_shape_of_its_lens_blades(
     set_lens(&mut app, camera3d, CameraEffects::DEPTH_OF_FIELD, 0.03);
     let mut heights = |blade_rotation: f32| {
         let camera = app.world.get_component_mut::<Camera3D>(camera3d).unwrap();
-        camera.lens.blade_count = 3;
-        camera.lens.blade_rotation = blade_rotation;
+        let mut lens = camera.lens();
+        lens.blade_count = 3;
+        lens.blade_rotation = blade_rotation;
+        camera.set_lens(lens);
         highlight_heights(&render(&mut app, &target, &gpu))
     };
 
@@ -375,13 +359,19 @@ fn zones_enable_and_cap_depth_of_field_for_each_camera_layer() {
             shows_edge(COLUMNS.map(|x| pixel(&blurred, x)), true),
             "the zone enables depth of field at {samples}x"
         );
-        app.world.get_component_mut::<Camera3D>(camera).unwrap().zone_layers = 2;
+        app.world
+            .get_component_mut::<Camera3D>(camera)
+            .unwrap()
+            .set_zone_layers(2);
         let outside = render(&mut app, &target, &gpu);
         assert!(
             shows_edge(COLUMNS.map(|x| pixel(&outside, x)), false),
             "the other layer remains sharp at {samples}x"
         );
-        app.world.get_component_mut::<Camera3D>(camera).unwrap().zone_layers = 1;
+        app.world
+            .get_component_mut::<Camera3D>(camera)
+            .unwrap()
+            .set_zone_layers(1);
         app.world
             .get_component_mut::<Zone3D>(zone)
             .unwrap()

@@ -131,10 +131,7 @@ fn configured_world(
         ldr_format: format,
         ..Default::default()
     });
-    world.insert_resource(ScreenSize {
-        width: SIZE,
-        height: SIZE,
-    });
+    world.insert_resource(ScreenSize::new(SIZE, SIZE));
     world.insert_resource(acacia_text::GlyphAtlas::new());
     world.insert_resource(UIGpuBuffers::new());
     let feature = modes::prepare(

@@ -304,21 +304,19 @@ fn ribbon_bytes(positions: &[Vec3], shape: &Shape) -> Vec<u8> {
 /// `acacia-line` API.
 fn component_vertex_count(positions: &[Vec3], shape: &Shape) -> u32 {
     let color = |[r, g, b, a]: [f32; 4]| Color::new(r, g, b, a);
-    let mut line = LineRenderer {
-        start_width: shape.start_width,
-        end_width: shape.end_width,
-        start_color: color(shape.start_color),
-        end_color: color(shape.end_color),
-        corner_vertices: shape.corner_vertices,
-        end_cap_vertices: shape.end_cap_vertices,
-        alignment: shape.alignment,
-        texture_mode: shape.texture_mode,
-        loop_line: shape.closed,
-        ..LineRenderer::default()
-    };
+    let mut line = LineRenderer::default()
+        .with_start_width(shape.start_width)
+        .with_end_width(shape.end_width)
+        .with_start_color(color(shape.start_color))
+        .with_end_color(color(shape.end_color))
+        .with_corner_vertices(shape.corner_vertices)
+        .with_end_cap_vertices(shape.end_cap_vertices)
+        .with_alignment(shape.alignment)
+        .with_texture_mode(shape.texture_mode)
+        .with_loop_line(shape.closed);
     line.set_positions(positions);
-    line.rebuild_ribbon(None);
-    line.ribbon.vertex_count()
+    acacia_line::engine::rebuild_line_ribbon(&mut line, None);
+    acacia_line::engine::LineRendererState::of(&line).ribbon.vertex_count()
 }
 
 /// One line drawn the way a `LineRenderer` would ask for it.

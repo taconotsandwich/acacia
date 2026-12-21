@@ -71,14 +71,12 @@ impl Bulb {
         let color = self.color;
         match self.kind {
             Kind::Sphere { power, radius } => scene.spawn(
-                PointLight3D {
-                    color,
-                    intensity: power,
-                    range: RANGE,
-                    casts_shadows: false,
-                    source_radius: radius,
-                    ..Default::default()
-                },
+                PointLight3D::default()
+                    .with_color(color)
+                    .with_intensity(power)
+                    .with_range(RANGE)
+                    .with_casts_shadows(false)
+                    .with_source_radius(radius),
                 self.transform,
             ),
             Kind::Spot {
@@ -87,26 +85,22 @@ impl Bulb {
                 inner,
                 outer,
             } => scene.spawn(
-                SpotLight {
-                    color,
-                    intensity: power,
-                    range: RANGE,
-                    inner_angle: inner,
-                    outer_angle: outer,
-                    casts_shadows: false,
-                    source_radius: radius,
-                    ..Default::default()
-                },
+                SpotLight::default()
+                    .with_color(color)
+                    .with_intensity(power)
+                    .with_range(RANGE)
+                    .with_inner_angle(inner)
+                    .with_outer_angle(outer)
+                    .with_casts_shadows(false)
+                    .with_source_radius(radius),
                 self.transform,
             ),
             Kind::Sun { illuminance, diameter } => scene.spawn(
-                DirectionalLight3D {
-                    color,
-                    intensity: illuminance,
-                    casts_shadows: false,
-                    angular_diameter: diameter,
-                    ..Default::default()
-                },
+                DirectionalLight3D::default()
+                    .with_color(color)
+                    .with_intensity(illuminance)
+                    .with_casts_shadows(false)
+                    .with_angular_diameter(diameter),
                 self.transform,
             ),
         }
@@ -292,7 +286,7 @@ fn very_glossy_point_highlights_match_the_unclipped_reference() {
         // 0.04 exercises the shared minimum on both paths.
         for roughness in [0.04, 20.0 / 255.0, 32.0 / 255.0, 0.2] {
             let mut material = POLISHED_METAL.material();
-            material.roughness = roughness;
+            material.set_roughness(roughness);
             scene.paint(material);
             let unlit = scene.render();
             let (x, y) = (unlit.width / 2, unlit.height / 2);
@@ -328,7 +322,7 @@ fn point_highlights_saturate_only_after_camera_pre_exposure() {
         scene.without_temporal_accumulation();
         for roughness in [0.04, 0.2] {
             let mut material = POLISHED_METAL.material();
-            material.roughness = roughness;
+            material.set_roughness(roughness);
             scene.paint(material);
             for ev100 in [0.0, 20.0] {
                 scene.expose(ev100);
@@ -372,7 +366,7 @@ fn point_highlights_saturate_only_after_camera_pre_exposure() {
 /// along the tangents the wall's cube carries.
 fn brushed(roughness: f32, strength: f32) -> PbrMaterial {
     let mut material = POLISHED_METAL.material();
-    material.roughness = roughness;
+    material.set_roughness(roughness);
     material.set_anisotropy(Anisotropy {
         strength,
         ..Default::default()

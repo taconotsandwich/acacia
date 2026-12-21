@@ -193,7 +193,7 @@ fn composite_keeps_the_ldr_colour_in_every_frame_output_format() {
     ] {
         let mut app = super::super::render2d_frame::render2d_resources(&gpu, &registries, AcaciaRenderer::new());
         let image = atlas(&mut app, &gpu, [GREY, GREY, GREY, 255]);
-        let ldr = image.get().unwrap().gpu_texture.unwrap();
+        let ldr = acacia_render2d::engine::atlas_gpu_texture(&image.get().unwrap()).unwrap();
         let mut pipeline = AcaciaRenderer::new();
         pipeline.add_feature(Box::new(CompositeLdrInput(ldr)));
         pipeline.add_feature(Box::new(acacia_post::AcaciaCompositeFeature));

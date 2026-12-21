@@ -18,21 +18,21 @@ use serde::{Deserialize, Serialize};
 #[serde(try_from = "SkyCubemapFields")]
 pub struct SkyCubemap {
     /// The face seen looking along +X.
-    pub positive_x: AssetId,
+    pub(crate) positive_x: AssetId,
     /// The face seen looking along -X.
-    pub negative_x: AssetId,
+    pub(crate) negative_x: AssetId,
     /// The face seen looking along +Y, up.
-    pub positive_y: AssetId,
+    pub(crate) positive_y: AssetId,
     /// The face seen looking along -Y, down.
-    pub negative_y: AssetId,
+    pub(crate) negative_y: AssetId,
     /// The face seen looking along +Z.
-    pub positive_z: AssetId,
+    pub(crate) positive_z: AssetId,
     /// The face seen looking along -Z.
-    pub negative_z: AssetId,
+    pub(crate) negative_z: AssetId,
     /// Luminance of a face texel of one, cd/m^2.
-    pub luminance: f32,
+    pub(crate) luminance: f32,
     /// Yaw in degrees around world +Y.
-    pub rotation: f32,
+    pub(crate) rotation: f32,
 }
 
 impl Default for SkyCubemap {
@@ -68,10 +68,121 @@ impl fmt::Display for InvalidSkyCubemap {
 impl std::error::Error for InvalidSkyCubemap {}
 
 impl SkyCubemap {
+    pub fn positive_x(&self) -> AssetId {
+        self.positive_x
+    }
+
+    pub fn set_positive_x(&mut self, positive_x: AssetId) {
+        self.positive_x = positive_x;
+    }
+
+    #[must_use]
+    pub fn with_positive_x(mut self, positive_x: AssetId) -> Self {
+        self.positive_x = positive_x;
+        self
+    }
+
+    pub fn negative_x(&self) -> AssetId {
+        self.negative_x
+    }
+
+    pub fn set_negative_x(&mut self, negative_x: AssetId) {
+        self.negative_x = negative_x;
+    }
+
+    #[must_use]
+    pub fn with_negative_x(mut self, negative_x: AssetId) -> Self {
+        self.negative_x = negative_x;
+        self
+    }
+
+    pub fn positive_y(&self) -> AssetId {
+        self.positive_y
+    }
+
+    pub fn set_positive_y(&mut self, positive_y: AssetId) {
+        self.positive_y = positive_y;
+    }
+
+    #[must_use]
+    pub fn with_positive_y(mut self, positive_y: AssetId) -> Self {
+        self.positive_y = positive_y;
+        self
+    }
+
+    pub fn negative_y(&self) -> AssetId {
+        self.negative_y
+    }
+
+    pub fn set_negative_y(&mut self, negative_y: AssetId) {
+        self.negative_y = negative_y;
+    }
+
+    #[must_use]
+    pub fn with_negative_y(mut self, negative_y: AssetId) -> Self {
+        self.negative_y = negative_y;
+        self
+    }
+
+    pub fn positive_z(&self) -> AssetId {
+        self.positive_z
+    }
+
+    pub fn set_positive_z(&mut self, positive_z: AssetId) {
+        self.positive_z = positive_z;
+    }
+
+    #[must_use]
+    pub fn with_positive_z(mut self, positive_z: AssetId) -> Self {
+        self.positive_z = positive_z;
+        self
+    }
+
+    pub fn negative_z(&self) -> AssetId {
+        self.negative_z
+    }
+
+    pub fn set_negative_z(&mut self, negative_z: AssetId) {
+        self.negative_z = negative_z;
+    }
+
+    #[must_use]
+    pub fn with_negative_z(mut self, negative_z: AssetId) -> Self {
+        self.negative_z = negative_z;
+        self
+    }
+
+    pub fn luminance(&self) -> f32 {
+        self.luminance
+    }
+
+    pub fn set_luminance(&mut self, luminance: f32) {
+        self.luminance = luminance;
+    }
+
+    #[must_use]
+    pub fn with_luminance(mut self, luminance: f32) -> Self {
+        self.luminance = luminance;
+        self
+    }
+
+    pub fn rotation(&self) -> f32 {
+        self.rotation
+    }
+
+    pub fn set_rotation(&mut self, rotation: f32) {
+        self.rotation = rotation;
+    }
+
+    #[must_use]
+    pub fn with_rotation(mut self, rotation: f32) -> Self {
+        self.rotation = rotation;
+        self
+    }
+
     /// Check every field against what a sky accepts. Unset faces are
     /// accepted: they leave the sky without a cubemap.
-    #[doc(hidden)]
-    pub fn validate(&self) -> Result<(), InvalidSkyCubemap> {
+    pub(crate) fn validate(&self) -> Result<(), InvalidSkyCubemap> {
         if !self.luminance.is_finite() || self.luminance < 0.0 {
             return Err(InvalidSkyCubemap {
                 field: "luminance",
@@ -88,8 +199,7 @@ impl SkyCubemap {
     }
 
     /// The faces in cube layer order: +X, -X, +Y, -Y, +Z, -Z.
-    #[doc(hidden)]
-    pub fn faces(&self) -> [AssetId; 6] {
+    pub(crate) fn faces(&self) -> [AssetId; 6] {
         [
             self.positive_x,
             self.negative_x,
@@ -101,8 +211,7 @@ impl SkyCubemap {
     }
 
     /// The faces in cube layer order when all six are set.
-    #[doc(hidden)]
-    pub fn cubemap(&self) -> Option<[AssetId; 6]> {
+    pub(crate) fn cubemap(&self) -> Option<[AssetId; 6]> {
         let faces = self.faces();
         (!faces.contains(&AssetId::NIL)).then_some(faces)
     }

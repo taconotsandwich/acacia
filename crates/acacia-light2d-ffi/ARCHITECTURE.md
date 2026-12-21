@@ -39,10 +39,11 @@ Package: `acacia-lighting2d`. Zone: runtime.
 
 ## Invariants and decisions
 
-1. A light write validates before it is stored or buffered: a known
-   tag, colour channels in `0..=1`, a non-negative intensity, a positive
-   point radius and falloff, and a finite, non-zero direction. The
-   buffered command checks again when it applies.
+1. A light write validates through `acacia_light2d::engine` before it is
+   stored or buffered: a known tag, colour channels in `0..=1`, a
+   non-negative intensity, a positive point radius and falloff, and a
+   finite, non-zero direction. The buffered command checks again when it
+   applies.
 2. In a deferred callback a write records an overlay, so a later read in
    the same callback sees it, and applies at the flush.
 3. `acacia_shadow_caster_get` with no buffer returns the vertex count;

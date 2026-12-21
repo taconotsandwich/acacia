@@ -11,7 +11,7 @@ use crate::plugin::ClothPlugin;
 /// A unit quad in the XY plane: four vertices, five unique edges, one
 /// interior edge shared by the two triangles.
 fn quad_mesh() -> Mesh {
-    Mesh {
+    acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData {
         positions: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, -1.0, 0.0], [1.0, -1.0, 0.0]],
         normals: vec![[0.0, 0.0, 1.0]; 4],
         uvs: Vec::new(),
@@ -22,7 +22,7 @@ fn quad_mesh() -> Mesh {
         bounds: Aabb3D::new(Vec3::new(0.0, -1.0, 0.0), Vec3::new(1.0, 0.0, 0.0)),
         vertex_format: MeshVertexAttributes::PositionNormal,
         lods: Vec::new(),
-    }
+    })
 }
 
 fn load_mesh(app: &mut App, id: AssetId, mesh: &Mesh) {

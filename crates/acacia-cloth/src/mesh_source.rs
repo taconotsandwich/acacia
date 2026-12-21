@@ -39,7 +39,7 @@ pub fn resolve_cloth_geometry(server: &AssetServer, mesh_id: AssetId) -> Option<
         return None;
     }
     let mesh = handle.get()?;
-    ClothGeometry::from_topology(&mesh.positions, &mesh.indices)
+    ClothGeometry::from_topology(mesh.positions(), mesh.indices())
 }
 
 /// Per-mesh cache of built [`ClothGeometry`], keyed by mesh [`AssetId`].

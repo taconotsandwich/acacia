@@ -261,11 +261,12 @@ fn face_pixel(
 
 fn face_view(app: &mut App, camera3d: acacia_ecs::Entity, distance: f32) {
     // An exposure a lamp of a few hundred lumens shows under.
-    app.world
-        .get_component_mut::<Camera3D>(camera3d)
-        .unwrap()
-        .exposure
-        .ev100 = 0.0;
+    {
+        let cam = app.world.get_component_mut::<Camera3D>(camera3d).unwrap();
+        let mut exposure = cam.exposure();
+        exposure.ev100 = 0.0;
+        cam.set_exposure(exposure);
+    }
     *app.world.get_component_mut::<WorldTransform3D>(camera3d).unwrap() = WorldTransform3D {
         position: FACE + distance * Vec3::Z,
         rotation: Quat::from_rotation_y(PI),
@@ -274,20 +275,15 @@ fn face_view(app: &mut App, camera3d: acacia_ecs::Entity, distance: f32) {
 }
 
 fn white() -> PbrMaterial {
-    PbrMaterial {
-        base_color: acacia_core::Color::WHITE,
-        ..Default::default()
-    }
+    PbrMaterial::default().with_base_color(acacia_core::Color::WHITE)
 }
 
 /// A black, smooth dielectric, which the [`lamp`] lights only through its
 /// highlight. Its roughness of 0.4 is exact in the G-buffer's eight bits.
 fn glossy_black() -> PbrMaterial {
-    PbrMaterial {
-        base_color: acacia_core::Color::BLACK,
-        roughness: 0.4,
-        ..Default::default()
-    }
+    PbrMaterial::default()
+        .with_base_color(acacia_core::Color::BLACK)
+        .with_roughness(0.4)
 }
 
 /// [`glossy_black`] with a diamond's index of refraction, whose F0 of 0.17
@@ -308,12 +304,10 @@ fn lamp(app: &mut App) {
     let lamp = app.world.spawn();
     app.world.add_component(
         lamp,
-        PointLight3D {
-            intensity: 200.0,
-            range: 15.0,
-            casts_shadows: false,
-            ..Default::default()
-        },
+        PointLight3D::default()
+            .with_intensity(200.0)
+            .with_range(15.0)
+            .with_casts_shadows(false),
     );
     app.world.add_component(
         lamp,
@@ -330,11 +324,9 @@ fn sun(app: &mut App) {
     let sun = app.world.spawn();
     app.world.add_component(
         sun,
-        DirectionalLight3D {
-            intensity: 2.0,
-            casts_shadows: true,
-            ..Default::default()
-        },
+        DirectionalLight3D::default()
+            .with_intensity(2.0)
+            .with_casts_shadows(true),
     );
     app.world.add_component(
         sun,
@@ -356,20 +348,9 @@ pub(super) fn shadow_occluder(app: &mut App, position: Vec3, size: f32) -> acaci
     let material = MaterialId(AssetId::new());
     app.world.resource_mut::<MaterialStore>().insert(material, white());
     let occluder = app.world.spawn();
-    app.world.add_component(
-        occluder,
-        MeshFilter {
-            mesh: loaded(cube_mesh()),
-            lod_meshes: Vec::new(),
-        },
-    );
-    app.world.add_component(
-        occluder,
-        MeshRenderer {
-            material,
-            ..Default::default()
-        },
-    );
+    app.world.add_component(occluder, MeshFilter::new(loaded(cube_mesh())));
+    app.world
+        .add_component(occluder, MeshRenderer::default().with_material(material));
     app.world.add_component(
         occluder,
         WorldTransform3D {
@@ -454,37 +435,25 @@ fn a_deferred_renderer_reflects_an_index_of_refraction_as_a_forward_one_does() {
 /// the clear past it, beyond the box and the sprite.
 fn spawn_fading_sheet(app: &mut App) {
     let mut mesh = cube_mesh();
-    mesh.colors = mesh
-        .positions
+    let colors = mesh
+        .positions()
         .iter()
         .map(|position| acacia_core::Color::new(1.0, 1.0, 1.0, position[0] + 0.5))
         .collect();
+    mesh.set_colors(colors);
     let material = MaterialId(AssetId::new());
     app.world.resource_mut::<MaterialStore>().insert(
         material,
-        PbrMaterial {
-            base_color: acacia_core::Color::BLACK,
-            emissive_color: [0.0, 1.0, 0.0],
-            emissive_strength: 1.0 / super::emissive::default_pre_exposure(),
-            alpha_mode: AlphaMode::Cutoff(0.3),
-            ..Default::default()
-        },
+        PbrMaterial::default()
+            .with_base_color(acacia_core::Color::BLACK)
+            .with_emissive_color([0.0, 1.0, 0.0])
+            .with_emissive_strength(1.0 / super::emissive::default_pre_exposure())
+            .with_alpha_mode(AlphaMode::Cutoff(0.3)),
     );
     let sheet = app.world.spawn();
-    app.world.add_component(
-        sheet,
-        MeshFilter {
-            mesh: loaded(mesh),
-            lod_meshes: Vec::new(),
-        },
-    );
-    app.world.add_component(
-        sheet,
-        MeshRenderer {
-            material,
-            ..Default::default()
-        },
-    );
+    app.world.add_component(sheet, MeshFilter::new(loaded(mesh)));
+    app.world
+        .add_component(sheet, MeshRenderer::default().with_material(material));
     app.world.add_component(
         sheet,
         WorldTransform3D {

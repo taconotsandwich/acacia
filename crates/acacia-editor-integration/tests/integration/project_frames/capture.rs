@@ -166,10 +166,7 @@ pub(super) fn player(project: &Path, frame: u32) -> Vec<u8> {
                         .resource_mut::<acacia_window::Windows>()
                         .sync_primary_state(&primary);
                 }
-                app.world.insert_resource(acacia_render::ScreenSize {
-                    width: WIDTH,
-                    height: HEIGHT,
-                });
+                app.world.insert_resource(acacia_render::ScreenSize::new(WIDTH, HEIGHT));
                 let gpu = app.world.resource::<GpuDevice>().clone();
                 let textures = app.world.resource_mut::<TextureStore>();
                 let target = FrameTargetDescriptor::game_view(WIDTH, HEIGHT)

@@ -79,7 +79,7 @@ pub fn line_renderer_collect_draws(
     draw_lists.clear();
 
     for (entity, line, transform) in lines.iter() {
-        let Some(center) = line.ribbon.center() else {
+        let Some(center) = line.state.ribbon.center() else {
             continue;
         };
         let sort_position = transform.map_or(center, |transform| transform.position);
@@ -93,7 +93,7 @@ pub fn line_renderer_collect_draws(
     }
 
     for (entity, trail) in trails.iter() {
-        let Some(center) = trail.ribbon.center() else {
+        let Some(center) = trail.state.ribbon.center() else {
             continue;
         };
         push_ribbon_draw(&mut draw_lists, entity, LineSource::Trail, center, camera_position);

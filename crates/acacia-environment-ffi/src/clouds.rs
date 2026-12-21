@@ -26,35 +26,34 @@ pub struct FfiVolumetricClouds {
 impl From<&VolumetricClouds> for FfiVolumetricClouds {
     fn from(clouds: &VolumetricClouds) -> Self {
         Self {
-            bottom_altitude: clouds.bottom_altitude,
-            thickness: clouds.thickness,
-            coverage: clouds.coverage,
-            cloud_type: clouds.cloud_type,
-            extinction: clouds.extinction,
-            scattering_albedo: clouds.scattering_albedo,
+            bottom_altitude: clouds.bottom_altitude(),
+            thickness: clouds.thickness(),
+            coverage: clouds.coverage(),
+            cloud_type: clouds.cloud_type(),
+            extinction: clouds.extinction(),
+            scattering_albedo: clouds.scattering_albedo(),
             wind: FfiVec2 {
-                x: clouds.wind.x,
-                y: clouds.wind.y,
+                x: clouds.wind().x,
+                y: clouds.wind().y,
             },
-            weather_map: asset_bytes(clouds.weather_map),
-            casts_shadows: u32::from(clouds.casts_shadows),
+            weather_map: asset_bytes(clouds.weather_map()),
+            casts_shadows: u32::from(clouds.casts_shadows()),
         }
     }
 }
 
 impl From<FfiVolumetricClouds> for VolumetricClouds {
     fn from(data: FfiVolumetricClouds) -> Self {
-        Self {
-            bottom_altitude: data.bottom_altitude,
-            thickness: data.thickness,
-            coverage: data.coverage,
-            cloud_type: data.cloud_type,
-            extinction: data.extinction,
-            scattering_albedo: data.scattering_albedo,
-            wind: glam::Vec2::new(data.wind.x, data.wind.y),
-            weather_map: asset_id(data.weather_map),
-            casts_shadows: data.casts_shadows != 0,
-        }
+        Self::default()
+            .with_bottom_altitude(data.bottom_altitude)
+            .with_thickness(data.thickness)
+            .with_coverage(data.coverage)
+            .with_cloud_type(data.cloud_type)
+            .with_extinction(data.extinction)
+            .with_scattering_albedo(data.scattering_albedo)
+            .with_wind(glam::Vec2::new(data.wind.x, data.wind.y))
+            .with_weather_map(asset_id(data.weather_map))
+            .with_casts_shadows(data.casts_shadows != 0)
     }
 }
 
@@ -77,7 +76,7 @@ pub extern "C" fn acacia_environment_clouds_set(entity: FfiEntity, data: In<'_, 
             if data.casts_shadows > 1 {
                 return Err("VolumetricClouds casts_shadows must be zero or one".to_string());
             }
-            checked(data, VolumetricClouds::validate).map_err(|invalid| invalid.to_string())
+            checked(data, acacia_environment::engine::validate_volumetric_clouds).map_err(|invalid| invalid.to_string())
         })
     })
 }

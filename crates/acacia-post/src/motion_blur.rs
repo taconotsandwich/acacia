@@ -162,7 +162,7 @@ fn config_in_view(world: &World, camera: &Camera3D, config: MotionBlurConfig) ->
     }
     crate::zone::in_view(
         world,
-        crate::MotionBlurOverride::from_base(camera.effects.contains(CameraEffects::MOTION_BLUR), config),
+        crate::MotionBlurOverride::from_base(camera.effects().contains(CameraEffects::MOTION_BLUR), config),
     )
     .applied_to(config)
 }

@@ -183,16 +183,14 @@ fn light_clusters_list_area_lights_where_they_reach() {
 
 /// A point light a metre behind the camera and half a metre above it.
 fn behind_the_camera() -> (PointLight3D, Reach) {
-    let light = PointLight3D {
-        intensity: 300.0,
-        range: 10.0,
-        casts_shadows: false,
-        ..Default::default()
-    };
+    let light = PointLight3D::default()
+        .with_intensity(300.0)
+        .with_range(10.0)
+        .with_casts_shadows(false);
     let reach = Reach {
         name: "point light behind the camera",
         centre: Vec3::new(0.0, 0.5, 4.0),
-        range: light.range,
+        range: light.range(),
         facing: None,
     };
     (light, reach)

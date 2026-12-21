@@ -41,6 +41,8 @@ mod cloud_zone;
 #[cfg(feature = "runtime")]
 pub mod clouds;
 #[cfg(feature = "runtime")]
+pub mod engine;
+#[cfg(feature = "runtime")]
 pub mod fog;
 #[cfg(feature = "runtime")]
 pub use fog::{InvalidVolumetricFog, VolumetricFog};

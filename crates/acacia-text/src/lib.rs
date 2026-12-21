@@ -6,6 +6,7 @@ pub mod direction;
 pub mod edit;
 mod editing;
 pub mod ellipsis;
+pub mod engine;
 pub mod error;
 mod font_asset;
 pub mod font_metrics;

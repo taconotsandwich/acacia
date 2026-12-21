@@ -223,7 +223,7 @@ pub fn world_text_prepare_system(world: &mut World) {
         };
         let server = resources.borrow::<AssetServer>();
         world.query_each::<(Entity, &TextRenderer), Active, ()>(|(entity, renderer)| {
-            if !renderer.visible || renderer.text.is_empty() || renderer.validate().is_err() {
+            if !renderer.visible || renderer.text.is_empty() || renderer.validate_internal().is_err() {
                 return;
             }
             let font = if renderer.font == AssetId::NIL {
@@ -246,7 +246,9 @@ pub fn world_text_prepare_system(world: &mut World) {
             let mut shaped = shaper.shape(
                 &mut fonts,
                 &PreparedText::verbatim(&renderer.text),
-                font.as_ref().map(|font| font.text_attributes()).unwrap_or_default(),
+                font.as_ref()
+                    .map(|font| acacia_text::engine::font_text_attributes(font))
+                    .unwrap_or_default(),
                 width,
             );
             shaped.sdf = true;

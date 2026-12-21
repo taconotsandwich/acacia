@@ -21,11 +21,11 @@ impl Sprites {
     }
 
     fn atlas(&self, sprite: AssetId) -> AssetId {
-        self.0[&sprite].atlas.id()
+        self.0[&sprite].atlas().id()
     }
 
     fn rect(&self, sprite: AssetId) -> Aabb2D {
-        self.0[&sprite].rect
+        self.0[&sprite].rect()
     }
 
     fn build(&self, points: &[ShapePoint], settings: &ShapeMeshSettings, profile: &ShapeProfile) -> ShapeMesh {

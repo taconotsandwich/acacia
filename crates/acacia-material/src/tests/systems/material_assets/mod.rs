@@ -192,13 +192,7 @@ fn material_world(material_id: AssetId, type_name: String, body: Vec<u8>) -> Wor
     let mut world = World::new();
     world.register_component::<MeshRenderer>("MeshRenderer");
     let entity = world.spawn();
-    world.add_component(
-        entity,
-        MeshRenderer {
-            material: MaterialId(material_id),
-            ..Default::default()
-        },
-    );
+    world.add_component(entity, MeshRenderer::default().with_material(MaterialId(material_id)));
     world.insert_resource(server);
     world.insert_resource(MaterialStore::new());
     world
@@ -278,13 +272,7 @@ fn a_material_absent_from_the_catalog_is_reported_once() {
     let mut world = World::new();
     world.register_component::<MeshRenderer>("MeshRenderer");
     let entity = world.spawn();
-    world.add_component(
-        entity,
-        MeshRenderer {
-            material: MaterialId(material_id),
-            ..Default::default()
-        },
-    );
+    world.add_component(entity, MeshRenderer::default().with_material(MaterialId(material_id)));
     world.insert_resource(AssetServer::new());
     world.insert_resource(MaterialStore::new());
 

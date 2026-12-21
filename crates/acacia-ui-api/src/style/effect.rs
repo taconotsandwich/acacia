@@ -212,7 +212,7 @@ crate::abi_record! {
         pub d: u32,
     }
     validate(this) {
-        if acacia_curve::Ease::from_wire((*this).into()).is_err() {
+        if acacia_curve::engine::ease_from_wire((*this).into()).is_err() {
             return Err(AbiDecodeError::OutOfRange {
                 record: "UIEase",
                 field: "tag",
@@ -223,7 +223,7 @@ crate::abi_record! {
 
 impl From<acacia_curve::Ease> for UIEase {
     fn from(ease: acacia_curve::Ease) -> Self {
-        let wire = ease.to_wire();
+        let wire = acacia_curve::engine::ease_to_wire(ease);
         Self {
             tag: wire.tag,
             a: wire.a,
@@ -250,6 +250,6 @@ impl TryFrom<UIEase> for acacia_curve::Ease {
     type Error = acacia_curve::CurveError;
 
     fn try_from(wire: UIEase) -> Result<Self, Self::Error> {
-        Self::from_wire(wire.into())
+        acacia_curve::engine::ease_from_wire(wire.into())
     }
 }

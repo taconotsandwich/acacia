@@ -65,10 +65,7 @@ fn resized_attachments_bound_overlay_and_camera_clips_when_window_metrics_lag() 
             let mut previous = TARGETS[0];
             for target in TARGETS {
                 eprintln!("UI resize: {mode:?}, isolated={isolated}, metrics={previous:?}, attachment={target:?}");
-                world.insert_resource(ScreenSize {
-                    width: previous[0],
-                    height: previous[1],
-                });
+                world.insert_resource(ScreenSize::new(previous[0], previous[1]));
                 acacia_ui_paint::ui_gpu_upload_system(&mut world);
                 let pixels = render_prepared(&gpu, &world, feature.as_ref(), FORMAT, mode, target);
                 let red = if isolated { 128 } else { 255 };
@@ -125,10 +122,7 @@ fn resized_backdrop_capture_uses_its_source_attachment_extent() {
     });
     let mut previous = TARGETS[0];
     for target in TARGETS {
-        world.insert_resource(ScreenSize {
-            width: previous[0],
-            height: previous[1],
-        });
+        world.insert_resource(ScreenSize::new(previous[0], previous[1]));
         acacia_ui_paint::ui_gpu_upload_system(&mut world);
         let pixels = render_prepared(&gpu, &world, feature.as_ref(), FORMAT, CanvasMode::Overlay, target);
         // The later empty canvas reads the red already drawn by the first

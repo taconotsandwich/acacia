@@ -50,7 +50,7 @@ pub fn hydrate_material_assets(
 
     let mut pending = Vec::new();
     world.for_each_instance::<MeshRenderer>(IncludeInactive, |entity, renderer| {
-        let id = renderer.material.0;
+        let id = renderer.material().0;
         if id != AssetId::NIL {
             pending.push((entity, id));
         }

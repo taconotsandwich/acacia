@@ -19,8 +19,14 @@ fn map_handle(app: &App) -> GpuTextureId {
 
 fn set_casts(world: &mut World, entity: Entity, shape: Shape, enabled: bool) {
     match shape {
-        Shape::Rect(_) => world.get_component_mut::<RectLight>(entity).unwrap().casts_shadows = enabled,
-        Shape::Disc(_) => world.get_component_mut::<DiscLight>(entity).unwrap().casts_shadows = enabled,
+        Shape::Rect(_) => world
+            .get_component_mut::<RectLight>(entity)
+            .unwrap()
+            .set_casts_shadows(enabled),
+        Shape::Disc(_) => world
+            .get_component_mut::<DiscLight>(entity)
+            .unwrap()
+            .set_casts_shadows(enabled),
     }
 }
 
@@ -56,16 +62,14 @@ fn area_maps_serve_secondary_outputs_and_clear_reuse_and_resize_between_frames()
             let primary = app.world.spawn();
             app.world.add_component(
                 primary,
-                Camera3D {
-                    priority: 10,
-                    viewport: acacia_render::CameraViewport {
+                Camera3D::default()
+                    .with_priority(10)
+                    .with_viewport(acacia_render::CameraViewport {
                         x: 0.0,
                         y: 0.0,
                         width: 0.125,
                         height: 0.125,
-                    },
-                    ..Default::default()
-                },
+                    }),
             );
             app.world.add_component(
                 primary,
@@ -221,11 +225,9 @@ fn area_slots_share_the_local_budget_and_keep_uploaded_light_indices_on_overflow
     let mut entities = Vec::new();
     let point = spawn_light(
         &mut app,
-        PointLight3D {
-            color: Vec3::new(1.0, 1.0, 1.0),
-            casts_shadows: true,
-            ..Default::default()
-        },
+        PointLight3D::default()
+            .with_color(Vec3::new(1.0, 1.0, 1.0))
+            .with_casts_shadows(true),
     );
     entities.push((point, 1.0));
     let mut spots = Vec::new();
@@ -233,11 +235,9 @@ fn area_slots_share_the_local_budget_and_keep_uploaded_light_indices_on_overflow
         let marker = 2.0 + index as f32;
         let entity = spawn_light(
             &mut app,
-            SpotLight {
-                color: Vec3::new(marker, 1.0, 1.0),
-                casts_shadows: true,
-                ..Default::default()
-            },
+            SpotLight::default()
+                .with_color(Vec3::new(marker, 1.0, 1.0))
+                .with_casts_shadows(true),
         );
         entities.push((entity, marker));
         spots.push(entity);
@@ -246,11 +246,9 @@ fn area_slots_share_the_local_budget_and_keep_uploaded_light_indices_on_overflow
         let marker = 4.0 + index as f32;
         let entity = spawn_light(
             &mut app,
-            RectLight {
-                color: Vec3::new(marker, 1.0, 1.0),
-                casts_shadows: true,
-                ..Default::default()
-            },
+            RectLight::default()
+                .with_color(Vec3::new(marker, 1.0, 1.0))
+                .with_casts_shadows(true),
         );
         entities.push((entity, marker));
     }
@@ -259,11 +257,9 @@ fn area_slots_share_the_local_budget_and_keep_uploaded_light_indices_on_overflow
         let marker = 11.0 + index as f32;
         let entity = spawn_light(
             &mut app,
-            DiscLight {
-                color: Vec3::new(marker, 1.0, 1.0),
-                casts_shadows: true,
-                ..Default::default()
-            },
+            DiscLight::default()
+                .with_color(Vec3::new(marker, 1.0, 1.0))
+                .with_casts_shadows(true),
         );
         entities.push((entity, marker));
         discs.push(entity);
@@ -279,7 +275,7 @@ fn area_slots_share_the_local_budget_and_keep_uploaded_light_indices_on_overflow
     app.world
         .get_component_mut::<SpotLight>(spots[0])
         .unwrap()
-        .casts_shadows = false;
+        .set_casts_shadows(false);
     render(&mut app, &target, &gpu);
     check_slots(&app, &gpu, &entities);
     assert!(

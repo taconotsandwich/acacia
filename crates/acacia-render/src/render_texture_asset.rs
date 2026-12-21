@@ -4,7 +4,7 @@ use acacia_app::App;
 use acacia_binary::{Table, Value};
 use acacia_core::{Asset, AssetId, AssetRef};
 use acacia_ecs::{Active, Component, ComponentClone, Entity, IncludeInactive, Phase, Resource, World};
-use acacia_gpu::{RenderTexture, RenderTextureRegistry, TextureFormat};
+use acacia_gpu::{RenderTexture, RenderTextureRegistry};
 use acacia_loader::{
     AssetError, AssetServer, Handle,
     loader::{AssetLoader, LoadContext},
@@ -251,7 +251,7 @@ fn resolve_target(world: &mut World, id: AssetId) -> Option<u64> {
                 let target = registry.create(
                     definition.width,
                     definition.height,
-                    TextureFormat::from_u8(definition.format)?,
+                    acacia_gpu::engine::texture_format_from_u8(definition.format)?,
                 )?;
                 entry.target = Some(target);
                 target

@@ -58,12 +58,11 @@ fn deferred_app(gpu: &GpuDevice, lit: bool) -> App {
         let decal = app.world.spawn();
         app.world.add_component(
             decal,
-            Decal {
-                material: material.0,
-                priority: 0,
-                layer_mask: u32::MAX,
-                channels: DecalChannels::ALL,
-            },
+            Decal::default()
+                .with_material(material.0)
+                .with_priority(0)
+                .with_layer_mask(u32::MAX)
+                .with_channels(DecalChannels::ALL),
         );
         app.world.add_component(
             decal,

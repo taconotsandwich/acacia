@@ -25,11 +25,11 @@ pub(super) fn make_tileset(tile_size: UVec2) -> Tileset2D {
 }
 
 pub(super) fn make_atlas(width: u32, height: u32) -> TextureAtlas {
-    TextureAtlas {
+    acacia_render2d::engine::texture_atlas_from_data(acacia_render2d::engine::TextureAtlasData {
         width,
         height,
         ..Default::default()
-    }
+    })
 }
 
 pub(super) fn bounds(x: i32, y: i32, width: i32, height: i32) -> RectInt {

@@ -98,7 +98,10 @@ fn a_decode_failure_crosses_with_category_backend_and_message() {
     let mut world = world_with_events([(
         surface,
         2,
-        VideoEventKind::Error(VideoPlaybackError::decode(&error, Some(BackendId::Vulkan))),
+        VideoEventKind::Error(acacia_video::engine::video_playback_error_decode(
+            &error,
+            Some(BackendId::Vulkan),
+        )),
     )]);
     enter_world(&mut world, |_| {
         let (events, arena) = drain_video_events();
@@ -107,7 +110,12 @@ fn a_decode_failure_crosses_with_category_backend_and_message() {
         assert_eq!(evt.event_id, EventId::VIDEO_ERROR.value());
         assert_eq!(evt.phase, EventPhase::Cancel as u8);
         assert_eq!(evt.u32_0, 2);
-        assert_eq!(evt.u32_1, u32::from(VideoErrorCategory::Decode.code()));
+        assert_eq!(
+            evt.u32_1,
+            u32::from(acacia_video::engine::video_error_category_code(
+                VideoErrorCategory::Decode
+            ))
+        );
         assert_eq!(evt.u32_2, u32::from(BackendId::Vulkan.code()));
         assert_eq!(evt.u32_3, 0, "a rejected bitstream fails again");
         let payload = &arena[evt.payload_offset as usize..(evt.payload_offset + evt.payload_len) as usize];
@@ -191,27 +199,39 @@ fn flush_video_events_populates_both_ecs_events_and_engine_queue() {
 #[test]
 fn the_generated_categories_match_the_engine_codes() {
     assert_eq!(
-        FfiVideoErrorCategory(VideoErrorCategory::Source.code()),
+        FfiVideoErrorCategory(acacia_video::engine::video_error_category_code(
+            VideoErrorCategory::Source
+        )),
         FfiVideoErrorCategory::SOURCE
     );
     assert_eq!(
-        FfiVideoErrorCategory(VideoErrorCategory::Unsupported.code()),
+        FfiVideoErrorCategory(acacia_video::engine::video_error_category_code(
+            VideoErrorCategory::Unsupported
+        )),
         FfiVideoErrorCategory::UNSUPPORTED
     );
     assert_eq!(
-        FfiVideoErrorCategory(VideoErrorCategory::Decode.code()),
+        FfiVideoErrorCategory(acacia_video::engine::video_error_category_code(
+            VideoErrorCategory::Decode
+        )),
         FfiVideoErrorCategory::DECODE
     );
     assert_eq!(
-        FfiVideoErrorCategory(VideoErrorCategory::Empty.code()),
+        FfiVideoErrorCategory(acacia_video::engine::video_error_category_code(
+            VideoErrorCategory::Empty
+        )),
         FfiVideoErrorCategory::EMPTY
     );
     assert_eq!(
-        FfiVideoErrorCategory(VideoErrorCategory::Presentation.code()),
+        FfiVideoErrorCategory(acacia_video::engine::video_error_category_code(
+            VideoErrorCategory::Presentation
+        )),
         FfiVideoErrorCategory::PRESENTATION
     );
     assert_eq!(
-        FfiVideoErrorCategory(VideoErrorCategory::Capacity.code()),
+        FfiVideoErrorCategory(acacia_video::engine::video_error_category_code(
+            VideoErrorCategory::Capacity
+        )),
         FfiVideoErrorCategory::CAPACITY
     );
     assert_eq!(FfiVideoErrorCategory(0), FfiVideoErrorCategory::NONE);
@@ -288,7 +308,7 @@ fn the_generated_event_types_and_table_specs_match_the_engine_codes() {
         ),
     ] {
         assert_eq!(
-            FfiVideoEventKind(kind.code()),
+            FfiVideoEventKind(acacia_video::engine::video_event_kind_code(&kind)),
             generated,
             "{kind:?} disagrees with schema"
         );

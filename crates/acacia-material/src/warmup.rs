@@ -72,23 +72,23 @@ pub(crate) fn usages(world: &World, store: &MaterialStore) -> Vec<Usage> {
     world.query_each::<(Entity, &MeshRenderer, Option<&MeshFilter>), IncludeInactive, ()>(
         |(_, (_, renderer, filter))| {
             let crossfade = filter.is_some_and(|filter| {
-                let mesh = filter.mesh.get().or_else(|| {
+                let mesh = filter.mesh().get().or_else(|| {
                     world
                         .get_resource::<acacia_loader::AssetServer>()
-                        .and_then(|server| server.get_handle::<acacia_mesh::Mesh>(filter.mesh.id()))
+                        .and_then(|server| server.get_handle::<acacia_mesh::Mesh>(filter.mesh().id()))
                         .and_then(|handle| handle.get())
                 });
-                !filter.lod_meshes.is_empty() || mesh.is_some_and(|mesh| !mesh.lods.is_empty())
+                !filter.lod_meshes().is_empty() || mesh.is_some_and(|mesh| !acacia_mesh::engine::lods(&mesh).is_empty())
             });
             uses.push(Usage {
-                material: renderer.material,
+                material: renderer.material(),
                 crossfade,
             });
         },
     );
     world.query_each::<&BillboardRenderer, IncludeInactive, ()>(|(_, renderer)| {
         uses.push(Usage {
-            material: renderer.material,
+            material: renderer.material(),
             crossfade: false,
         });
     });

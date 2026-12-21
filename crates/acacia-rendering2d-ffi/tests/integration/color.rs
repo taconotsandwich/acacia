@@ -21,7 +21,7 @@ fn tint_and_alpha_round_trip_immediately_and_during_script_dispatch() {
         assert_eq!(color_of(entity), Ok(first));
         scope.with_mut(|world| {
             assert_eq!(
-                world.get_component::<SpriteRenderer>(e).unwrap().color,
+                world.get_component::<SpriteRenderer>(e).unwrap().color(),
                 acacia_core::Color::new(0.25, 0.5, 0.75, 0.125)
             );
         });
@@ -40,14 +40,14 @@ fn tint_and_alpha_round_trip_immediately_and_during_script_dispatch() {
         );
         assert_eq!(color_of(entity), Ok(transparent_red));
         scope.with_mut(|world| {
-            assert_eq!(world.get_component::<SpriteRenderer>(e).unwrap().color.a, 0.125);
+            assert_eq!(world.get_component::<SpriteRenderer>(e).unwrap().color().a, 0.125);
         });
         end_script_overlay();
         exit_deferred();
         scope.with_mut(flush_core_commands);
         scope.with_mut(|world| {
             assert_eq!(
-                world.get_component::<SpriteRenderer>(e).unwrap().color,
+                world.get_component::<SpriteRenderer>(e).unwrap().color(),
                 acacia_core::Color::new(1.0, 0.0, 0.0, 0.0)
             );
         });

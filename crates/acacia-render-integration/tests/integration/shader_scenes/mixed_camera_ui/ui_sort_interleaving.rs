@@ -125,10 +125,7 @@ fn tilemap_sprite_world_canvas_and_text_renderer_interleave_by_project_sort_laye
         ..Default::default()
     });
     app.add_resource(AcaciaRenderer::new());
-    app.add_resource(ScreenSize {
-        width: SIZE,
-        height: SIZE,
-    });
+    app.add_resource(ScreenSize::new(SIZE, SIZE));
     app.add_resource(PixelsPerUnit(1.0));
     app.add_resource(WindowState {
         width: SIZE,
@@ -150,12 +147,10 @@ fn tilemap_sprite_world_canvas_and_text_renderer_interleave_by_project_sort_laye
     let camera = app.world.spawn();
     app.world.add_component(
         camera,
-        Camera2D {
-            viewport: [0.0, 0.0, 1.0, 1.0],
-            clear_mode: CameraClearMode::SolidColor as u8,
-            background_color: [0.0, 0.0, 0.0, 1.0],
-            ..Default::default()
-        },
+        Camera2D::default()
+            .with_viewport(acacia_render::CameraViewport::FULL)
+            .with_clear_mode(CameraClearMode::SolidColor)
+            .with_background_color([0.0, 0.0, 0.0, 1.0]),
     );
     app.world.add_component(camera, WorldTransform2D::default());
 
@@ -212,15 +207,13 @@ fn tilemap_sprite_world_canvas_and_text_renderer_interleave_by_project_sort_laye
     app.world.add_component(text_entity, WorldTransform2D::default());
     app.world.add_component(
         text_entity,
-        TextRenderer {
-            text: "HH".into(),
-            font_size: 16.0,
-            pixels_per_unit: 1.0,
-            sort_layer: fg,
-            sort_order: -5,
-            color: acacia_core::Color::WHITE,
-            ..Default::default()
-        },
+        TextRenderer::default()
+            .with_text("HH")
+            .with_font_size(16.0)
+            .with_pixels_per_unit(1.0)
+            .with_sort_layer(fg)
+            .with_sort_order(-5)
+            .with_color(acacia_core::Color::WHITE),
     );
 
     let output = texture(&gpu, app.world.resource_mut::<TextureStore>(), format);
@@ -312,8 +305,8 @@ fn tilemap_sprite_world_canvas_and_text_renderer_interleave_by_project_sort_laye
         canvas.sort_layer = mid;
         canvas.sort_order = 0;
         let text = app.world.get_component_mut::<TextRenderer>(text_entity).unwrap();
-        text.sort_layer = mid;
-        text.sort_order = 5;
+        text.set_sort_layer(mid);
+        text.set_sort_order(5);
     }
     let frame3 = render_and_read(&mut app);
     let all_yellow_in_core = (26..38).all(|y| (26..38).all(|x| close(pixel(&frame3, x, y), [255, 255, 0, 255])));

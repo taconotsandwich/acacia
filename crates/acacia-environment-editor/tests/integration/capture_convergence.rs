@@ -20,17 +20,15 @@ fn moving_cloud_capture_finishes_history_while_interactive_animation_stays_live(
     let clouds = renderer.app.world.spawn();
     renderer.app.world.insert(
         clouds,
-        acacia_environment::VolumetricClouds {
-            bottom_altitude: -1000.0,
-            thickness: 2000.0,
-            coverage: 1.0,
-            cloud_type: 0.5,
-            extinction: 0.001,
-            scattering_albedo: 0.0,
-            wind: glam::Vec2::new(2.0, 0.0),
-            casts_shadows: false,
-            ..Default::default()
-        },
+        acacia_environment::VolumetricClouds::default()
+            .with_bottom_altitude(-1000.0)
+            .with_thickness(2000.0)
+            .with_coverage(1.0)
+            .with_cloud_type(0.5)
+            .with_extinction(0.001)
+            .with_scattering_albedo(0.0)
+            .with_wind(glam::Vec2::new(2.0, 0.0))
+            .with_casts_shadows(false),
     );
     renderer
         .render_to_target(ViewportSurfaceKind::EditorWorld, renderer.target.clone())

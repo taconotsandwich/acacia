@@ -5,12 +5,11 @@ use acacia_ecs::Resource;
 use glam::{Affine2, Vec2, Vec3};
 
 use crate::asset::{GizmoAsset2D, affine2_to_mat4};
-use crate::config::GizmoConfigStore;
 use crate::recorder::{
     GizmoRecorder, define_gizmo_scope, style_with_cap, style_with_color, style_with_dash_period, style_with_depth_mode,
     style_with_duration, style_with_group, style_with_join, style_with_line_style, style_with_line_width,
 };
-use crate::stream::{GizmoBatchTransform, GizmoPrimitiveBatch};
+use crate::stream::GizmoBatchTransform;
 use crate::style::{GizmoCap, GizmoDepthMode, GizmoGroup, GizmoLineJoin, GizmoLineStyle, GizmoMarkerShape, GizmoStyle};
 use crate::tessellate::{self, TessellateTarget};
 
@@ -315,16 +314,13 @@ impl Gizmos2D {
         });
     }
 
-    /// Collect immediate and active timed primitives into `out`, filtered by `config`.
-    #[doc(hidden)]
-    pub fn collect_into(&self, config: &GizmoConfigStore, out: &mut GizmoPrimitiveBatch) {
+    #[cfg(test)]
+    pub(crate) fn collect_into(
+        &self,
+        config: &crate::config::GizmoConfigStore,
+        out: &mut crate::stream::GizmoPrimitiveBatch,
+    ) {
         self.recorder.collect_into(config, out);
-    }
-
-    /// Advance timed timers by `delta_secs` and clear single-frame immediate buffers.
-    #[doc(hidden)]
-    pub fn tick_and_clear_immediate(&mut self, delta_secs: f32) {
-        self.recorder.tick_and_clear_immediate(delta_secs);
     }
 
     /// Remove all immediate and timed primitives.

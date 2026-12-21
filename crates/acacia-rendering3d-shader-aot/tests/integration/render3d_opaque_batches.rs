@@ -349,10 +349,7 @@ fn setup_opaque_scene(gpu: &GpuDevice) -> OpaqueScene {
     app.add_plugin(LitPlugin);
     app.add_plugin(PbrPlugin);
     app.world.remove_resource::<acacia_loader::AssetServer>();
-    app.add_resource(ScreenSize {
-        width: SIZE,
-        height: SIZE,
-    });
+    app.add_resource(ScreenSize::new(SIZE, SIZE));
     assert!(
         app.world
             .resource_mut::<AcaciaRenderer>()
@@ -371,19 +368,17 @@ fn setup_opaque_scene(gpu: &GpuDevice) -> OpaqueScene {
     let camera = app.world.spawn();
     app.world.add_component(
         camera,
-        Camera3D {
-            projection_type: ProjectionType::Orthographic {
+        Camera3D::default()
+            .with_projection_type(ProjectionType::Orthographic {
                 left: -5.0,
                 right: 5.0,
                 bottom: -5.0,
                 top: 5.0,
                 near: 0.1,
                 far: 30.0,
-            },
-            clear_mode: CameraClearMode::SolidColor,
-            clear_color: [0.05, 0.05, 0.08, 1.0],
-            ..Default::default()
-        },
+            })
+            .with_clear_mode(CameraClearMode::SolidColor)
+            .with_clear_color([0.05, 0.05, 0.08, 1.0]),
     );
     app.world.add_component(
         camera,
@@ -395,13 +390,8 @@ fn setup_opaque_scene(gpu: &GpuDevice) -> OpaqueScene {
     );
 
     let light = app.world.spawn();
-    app.world.add_component(
-        light,
-        DirectionalLight3D {
-            intensity: 40_000.0,
-            ..Default::default()
-        },
-    );
+    app.world
+        .add_component(light, DirectionalLight3D::default().with_intensity(40_000.0));
     app.world.add_component(
         light,
         WorldTransform3D {
@@ -413,29 +403,23 @@ fn setup_opaque_scene(gpu: &GpuDevice) -> OpaqueScene {
 
     let cube = loaded(acacia_mesh::primitives::cube_mesh());
     let mut lod1_raw = acacia_mesh::primitives::cube_mesh();
-    lod1_raw.positions.iter_mut().for_each(|p| {
-        p[0] *= 0.85;
-        p[1] *= 0.85;
-        p[2] *= 0.85;
-    });
+    acacia_mesh::engine::positions_mut(&mut lod1_raw)
+        .iter_mut()
+        .for_each(|p| {
+            p[0] *= 0.85;
+            p[1] *= 0.85;
+            p[2] *= 0.85;
+        });
     let lod1_cube = loaded(lod1_raw);
 
     let spawn_tile = |world: &mut acacia_ecs::World, mesh: Handle<Mesh>, material: MaterialId, pos: Vec3| {
         let e = world.spawn();
+        world.add_component(e, MeshFilter::new(mesh));
         world.add_component(
             e,
-            MeshFilter {
-                mesh,
-                lod_meshes: Vec::new(),
-            },
-        );
-        world.add_component(
-            e,
-            MeshRenderer {
-                material,
-                casts_shadows: false,
-                ..Default::default()
-            },
+            MeshRenderer::default()
+                .with_material(material)
+                .with_casts_shadows(false),
         );
         world.add_component(
             e,
@@ -451,10 +435,7 @@ fn setup_opaque_scene(gpu: &GpuDevice) -> OpaqueScene {
     let unlit_mat = MaterialId(AssetId::new());
     app.world.resource_mut::<MaterialStore>().insert(
         unlit_mat,
-        UnlitMaterial {
-            base_color: Color::new(0.95, 0.25, 0.2, 1.0),
-            ..Default::default()
-        },
+        UnlitMaterial::default().with_base_color(Color::new(0.95, 0.25, 0.2, 1.0)),
     );
     // Two visible shared-mesh unlit entities plus one offscreen frustum-culled entity.
     let _u1 = spawn_tile(&mut app.world, cube.clone(), unlit_mat, Vec3::new(-3.2, 3.0, 0.0));
@@ -497,10 +478,7 @@ fn setup_opaque_scene(gpu: &GpuDevice) -> OpaqueScene {
     let lit_mat = MaterialId(AssetId::new());
     app.world.resource_mut::<MaterialStore>().insert(
         lit_mat,
-        LitMaterial {
-            base_color: Color::new(0.2, 0.45, 0.95, 1.0),
-            ..Default::default()
-        },
+        LitMaterial::default().with_base_color(Color::new(0.2, 0.45, 0.95, 1.0)),
     );
     let _lit = spawn_tile(&mut app.world, cube.clone(), lit_mat, Vec3::new(3.2, 3.0, 0.0));
 
@@ -508,32 +486,25 @@ fn setup_opaque_scene(gpu: &GpuDevice) -> OpaqueScene {
     let pbr_gbuffer_mat = MaterialId(AssetId::new());
     app.world.resource_mut::<MaterialStore>().insert(
         pbr_gbuffer_mat,
-        PbrMaterial {
-            base_color: Color::new(0.85, 0.75, 0.25, 1.0),
-            metallic: 0.1,
-            roughness: 0.55,
-            ..Default::default()
-        },
+        PbrMaterial::default()
+            .with_base_color(Color::new(0.85, 0.75, 0.25, 1.0))
+            .with_metallic(0.1)
+            .with_roughness(0.55),
     );
     let _pbr_gbuffer = spawn_tile(&mut app.world, cube.clone(), pbr_gbuffer_mat, Vec3::new(-3.2, 0.6, 0.0));
 
     let crossfade_entity = app.world.spawn();
     app.world.add_component(
         crossfade_entity,
-        MeshFilter {
-            mesh: cube.clone(),
-            lod_meshes: vec![cube.clone(), lod1_cube.clone()],
-        },
+        MeshFilter::new(cube.clone()).with_lod_meshes(vec![cube.clone(), lod1_cube.clone()]),
     );
     app.world.add_component(crossfade_entity, LodIndex(0));
     app.world.add_component(crossfade_entity, LodCrossfade(0.45));
     app.world.add_component(
         crossfade_entity,
-        MeshRenderer {
-            material: pbr_gbuffer_mat,
-            casts_shadows: false,
-            ..Default::default()
-        },
+        MeshRenderer::default()
+            .with_material(pbr_gbuffer_mat)
+            .with_casts_shadows(false),
     );
     app.world.add_component(
         crossfade_entity,
@@ -548,15 +519,22 @@ fn setup_opaque_scene(gpu: &GpuDevice) -> OpaqueScene {
     let pbr_forward_mat = MaterialId(AssetId::new());
     app.world.resource_mut::<MaterialStore>().insert(
         pbr_forward_mat,
-        PbrMaterial {
-            base_color: Color::new(0.8, 0.2, 0.75, 1.0),
-            clearcoat: 1.0,
-            sheen_color: [0.6, 0.4, 0.7],
-            specular: 0.5,
-            roughness: 0.35,
-            lobe_flags: MATERIAL_FLAG_CLEARCOAT | MATERIAL_FLAG_SPECULAR,
-            ..Default::default()
-        },
+        PbrMaterial::default()
+            .with_base_color(Color::new(0.8, 0.2, 0.75, 1.0))
+            .with_clearcoat(acacia_material::Clearcoat {
+                factor: 1.0,
+                ..Default::default()
+            })
+            .with_sheen(acacia_material::Sheen {
+                color: [0.6, 0.4, 0.7],
+                ..Default::default()
+            })
+            .with_specular(acacia_material::Specular {
+                factor: 0.5,
+                ..Default::default()
+            })
+            .with_roughness(0.35)
+            .with_lobe_flags(MATERIAL_FLAG_CLEARCOAT | MATERIAL_FLAG_SPECULAR),
     );
     let _pbr_forward = spawn_tile(&mut app.world, cube.clone(), pbr_forward_mat, Vec3::new(0.0, 0.6, 0.0));
 
@@ -565,15 +543,16 @@ fn setup_opaque_scene(gpu: &GpuDevice) -> OpaqueScene {
     let pbr_trans_mat = MaterialId(AssetId::new());
     app.world.resource_mut::<MaterialStore>().insert(
         pbr_trans_mat,
-        PbrMaterial {
-            base_color: Color::new(0.25, 0.9, 0.95, 1.0),
-            transmission: 0.85,
-            ior: 1.5,
-            thickness: 0.4,
-            roughness: 0.15,
-            lobe_flags: MATERIAL_FLAG_TRANSMISSION,
-            ..Default::default()
-        },
+        PbrMaterial::default()
+            .with_base_color(Color::new(0.25, 0.9, 0.95, 1.0))
+            .with_transmission(acacia_material::Transmission {
+                factor: 0.85,
+                thickness: 0.4,
+                ..Default::default()
+            })
+            .with_ior(1.5)
+            .with_roughness(0.15)
+            .with_lobe_flags(MATERIAL_FLAG_TRANSMISSION),
     );
     let _pbr_trans = spawn_tile(&mut app.world, cube.clone(), pbr_trans_mat, Vec3::new(1.6, 0.6, 0.0));
 
@@ -581,10 +560,7 @@ fn setup_opaque_scene(gpu: &GpuDevice) -> OpaqueScene {
     let stylized_mat = MaterialId(AssetId::new());
     app.world.resource_mut::<MaterialStore>().insert(
         stylized_mat,
-        StylizedMaterial {
-            base_color: Color::new(0.95, 0.55, 0.15, 1.0),
-            ..Default::default()
-        },
+        StylizedMaterial::default().with_base_color(Color::new(0.95, 0.55, 0.15, 1.0)),
     );
     let _stylized = spawn_tile(&mut app.world, cube.clone(), stylized_mat, Vec3::new(3.2, 0.6, 0.0));
 
@@ -597,7 +573,7 @@ fn setup_opaque_scene(gpu: &GpuDevice) -> OpaqueScene {
 
     // Vertex-override entity using Unlit material.
     let override_entity = spawn_tile(&mut app.world, cube.clone(), unlit_mat, Vec3::new(2.0, -2.2, 0.0));
-    let override_bytes = cube.get().unwrap().interleaved_vertex_data();
+    let override_bytes = acacia_mesh::engine::interleaved_vertex_data(&cube.get().unwrap());
     let override_vb = app.world.resource_mut::<BufferStore>().create_init(
         gpu,
         "test_override_vb",

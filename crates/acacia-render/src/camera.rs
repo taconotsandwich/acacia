@@ -93,39 +93,6 @@ impl CameraViewport {
 
         Self { x, y, width, height }
     }
-
-    #[doc(hidden)]
-    pub fn pixel_rect(self, target_width: u32, target_height: u32) -> CameraViewportPixels {
-        let target_width = target_width.max(1);
-        let target_height = target_height.max(1);
-        let sanitized = self.sanitized();
-
-        let left = (sanitized.x * target_width as f32)
-            .floor()
-            .clamp(0.0, target_width.saturating_sub(1) as f32) as u32;
-        let top = (sanitized.y * target_height as f32)
-            .floor()
-            .clamp(0.0, target_height.saturating_sub(1) as f32) as u32;
-        let right = ((sanitized.x + sanitized.width) * target_width as f32)
-            .ceil()
-            .clamp((left + 1) as f32, target_width as f32) as u32;
-        let bottom = ((sanitized.y + sanitized.height) * target_height as f32)
-            .ceil()
-            .clamp((top + 1) as f32, target_height as f32) as u32;
-
-        CameraViewportPixels {
-            x: left,
-            y: top,
-            width: right - left,
-            height: bottom - top,
-        }
-    }
-
-    #[doc(hidden)]
-    pub fn aspect(self, target_width: u32, target_height: u32) -> f32 {
-        let rect = self.pixel_rect(target_width, target_height);
-        rect.width as f32 / rect.height.max(1) as f32
-    }
 }
 
 impl Default for CameraViewport {

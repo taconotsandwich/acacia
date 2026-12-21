@@ -16,22 +16,10 @@ pub enum CloudQuality {
     High,
 }
 
-impl CloudQuality {
-    /// The fraction of the scene-depth extent marched along each axis.
-    #[doc(hidden)]
-    pub fn resolution_scale(self) -> f32 {
-        match self {
-            Self::Reference => 1.0,
-            Self::Low => 0.25,
-            Self::Medium | Self::High => 0.5,
-        }
-    }
-}
-
 impl TryFrom<u32> for CloudQuality {
     type Error = &'static str;
 
-    fn try_from(value: u32) -> Result<Self, Self::Error> {
+    fn try_from(value: u32) -> Result<Self, &'static str> {
         match value {
             0 => Ok(Self::Reference),
             1 => Ok(Self::Low),
@@ -137,7 +125,7 @@ pub enum SkyEnvironmentUpdate {
 impl TryFrom<u32> for SkyEnvironmentUpdate {
     type Error = &'static str;
 
-    fn try_from(value: u32) -> Result<Self, Self::Error> {
+    fn try_from(value: u32) -> Result<Self, &'static str> {
         match value {
             0 => Ok(Self::OnChange),
             1 => Ok(Self::EveryFrame),

@@ -73,18 +73,14 @@ fn live_camera_asset_edits_resolve_targets_and_preserve_authored_ids() {
                 .unwrap();
             let world = backend.play_session().unwrap().world();
             let bits = match camera {
-                "Camera2D" => {
-                    world
-                        .get_component::<acacia_render2d::Camera2D>(entity)
-                        .unwrap()
-                        .target_texture
-                }
-                _ => {
-                    world
-                        .get_component::<acacia_render3d::Camera3D>(entity)
-                        .unwrap()
-                        .target_texture
-                }
+                "Camera2D" => world
+                    .get_component::<acacia_render2d::Camera2D>(entity)
+                    .unwrap()
+                    .target_texture(),
+                _ => world
+                    .get_component::<acacia_render3d::Camera3D>(entity)
+                    .unwrap()
+                    .target_texture(),
             };
             if selected.is_empty() {
                 assert_eq!(bits, 0);

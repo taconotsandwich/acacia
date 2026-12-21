@@ -17,8 +17,9 @@ pub(crate) fn register(world: &mut World) {
             },
             uniform: output_view_uniform,
             output_rect: |world, native, width, height| {
-                let camera =
-                    active_camera(world).map_or(native, |(camera, _)| camera.viewport().pixel_rect(width, height));
+                let camera = active_camera(world).map_or(native, |(camera, _)| {
+                    acacia_render::engine::viewport_pixel_rect(camera.viewport(), width, height)
+                });
                 acacia_render::camera_pass_rect(camera, (native.x, native.y, native.width, native.height), None)
             },
             emitter_position: |world, entity| {
@@ -43,7 +44,7 @@ pub(crate) fn register(world: &mut World) {
 
 pub(crate) fn camera_mask(world: &World) -> u32 {
     active_camera(world)
-        .map(|(camera, _)| camera.culling_mask)
+        .map(|(camera, _)| camera.culling_mask())
         .or_else(|| world.get_resource::<acacia_render::CurrentRenderCamera>().map(|_| 0))
         .unwrap_or(u32::MAX)
 }

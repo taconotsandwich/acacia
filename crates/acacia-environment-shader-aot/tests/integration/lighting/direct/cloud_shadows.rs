@@ -62,44 +62,38 @@ fn qualify(gpu: &GpuDevice) {
         let mut scene = LitScene::new(gpu, &shaders, config);
         scene.install_environment();
         scene.orient_receiver(Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2), u32::MAX);
-        scene.paint(PbrMaterial {
-            base_color: acacia_core::Color::new(0.8, 0.8, 0.8, 1.0),
-            roughness: 1.0,
-            ..Default::default()
-        });
+        scene.paint(
+            PbrMaterial::default()
+                .with_base_color(acacia_core::Color::new(0.8, 0.8, 0.8, 1.0))
+                .with_roughness(1.0),
+        );
         let sun = scene.spawn(
-            DirectionalLight3D {
-                atmosphere_light: AtmosphereLight::Primary,
-                color: Vec3::Y,
-                intensity: 1000.0,
-                casts_shadows: false,
-                ..Default::default()
-            },
+            DirectionalLight3D::default()
+                .with_atmosphere_light(AtmosphereLight::Primary)
+                .with_color(Vec3::Y)
+                .with_intensity(1000.0)
+                .with_casts_shadows(false),
             WorldTransform3D {
                 rotation: Quat::from_rotation_arc(Vec3::Z, Vec3::NEG_Y),
                 ..Default::default()
             },
         );
         scene.spawn(
-            PointLight3D {
-                color: Vec3::Z,
-                intensity: 1000.0,
-                casts_shadows: false,
-                ..Default::default()
-            },
+            PointLight3D::default()
+                .with_color(Vec3::Z)
+                .with_intensity(1000.0)
+                .with_casts_shadows(false),
             WorldTransform3D {
                 position: Vec3::new(0.0, 2.0, 0.0),
                 ..Default::default()
             },
         );
-        let field = VolumetricClouds {
-            coverage: 1.0,
-            extinction: 0.1,
-            casts_shadows: false,
-            wind: glam::Vec2::ZERO,
-            ..Default::default()
-        };
-        field.validate().unwrap();
+        let field = VolumetricClouds::default()
+            .with_coverage(1.0)
+            .with_extinction(0.1)
+            .with_casts_shadows(false)
+            .with_wind(glam::Vec2::ZERO);
+        acacia_environment::engine::validate_volumetric_clouds(&field).unwrap();
         let field = scene.spawn(field, WorldTransform3D::default());
         // Settle the initial cloud capture before comparing a fixed field.
         let _ = scene.render();
@@ -113,7 +107,7 @@ fn qualify(gpu: &GpuDevice) {
             .world_mut()
             .get_component_mut::<VolumetricClouds>(field)
             .unwrap()
-            .casts_shadows = true;
+            .set_casts_shadows(true);
         let shadowed = scene.render();
         scene
             .world_mut()
@@ -125,7 +119,7 @@ fn qualify(gpu: &GpuDevice) {
             .world_mut()
             .get_component_mut::<VolumetricClouds>(field)
             .unwrap()
-            .casts_shadows = false;
+            .set_casts_shadows(false);
         let recovered = scene.render();
         scene
             .world_mut()
@@ -161,7 +155,7 @@ fn qualify(gpu: &GpuDevice) {
                 .world_mut()
                 .get_component_mut::<VolumetricClouds>(field)
                 .unwrap()
-                .casts_shadows = true;
+                .set_casts_shadows(true);
             let prepared_shadow = scene.render();
             scene
                 .world_mut()
@@ -182,7 +176,7 @@ fn qualify(gpu: &GpuDevice) {
                 .world_mut()
                 .get_component_mut::<VolumetricClouds>(field)
                 .unwrap()
-                .casts_shadows = false;
+                .set_casts_shadows(false);
             let prepared_recovered = scene.render();
             scene
                 .world_mut()
@@ -216,7 +210,7 @@ fn qualify(gpu: &GpuDevice) {
             .world_mut()
             .get_component_mut::<VolumetricClouds>(field)
             .unwrap()
-            .casts_shadows = true;
+            .set_casts_shadows(true);
         let shaders = scene
             .world_mut()
             .remove_resource::<acacia_shader::ShaderVariantCache>()

@@ -52,7 +52,7 @@ pub(crate) fn prepare_shadows(
         .iter()
         .take(MAX_LIGHTS_3D)
         .enumerate()
-        .find(|(_, (_, light, _))| light.casts_shadows);
+        .find(|(_, (_, light, _))| light.casts_shadows());
     let atlas_size = config.atlas_size.max(1);
     let cascade_count = if has_camera && csm_light.is_some() {
         config.cascade_count.clamp(1, MAX_CASCADES as u32)
@@ -95,12 +95,12 @@ pub(crate) fn prepare_shadows(
         }
         let light_index = light_count as u32;
         light_count += 1;
-        if !light.casts_shadows || next_cube >= MAX_POINT_SHADOWS {
+        if !light.casts_shadows() || next_cube >= MAX_POINT_SHADOWS {
             continue;
         }
         for face_index in 0..POINT_SHADOW_FACE_COUNT {
             state.local_shadows.push(LocalShadowData {
-                view_proj: compute_point_cube_face_view_proj(transform.position, face_index, light.range),
+                view_proj: compute_point_cube_face_view_proj(transform.position, face_index, light.range()),
                 world_position: transform.position,
                 viewport: [0, 0, point_resolution, point_resolution],
                 uv_rect: [0.0; 4],
@@ -122,7 +122,7 @@ pub(crate) fn prepare_shadows(
             &buffers,
             next_cube,
             transform.position,
-            light.range,
+            light.range(),
         );
         next_slot += POINT_SHADOW_FACE_COUNT;
         next_cube += 1;
@@ -140,9 +140,9 @@ pub(crate) fn prepare_shadows(
             (
                 entity,
                 transform,
-                light.casts_shadows,
-                light.range,
-                light.outer_angle,
+                light.casts_shadows(),
+                light.range(),
+                light.outer_angle(),
                 LocalShadowKind::Spot,
             )
         })
@@ -150,7 +150,7 @@ pub(crate) fn prepare_shadows(
             (
                 entity,
                 transform,
-                light.casts_shadows,
+                light.casts_shadows(),
                 light.range(),
                 area_outer_angle,
                 LocalShadowKind::Area,
@@ -160,7 +160,7 @@ pub(crate) fn prepare_shadows(
             (
                 entity,
                 transform,
-                light.casts_shadows,
+                light.casts_shadows(),
                 light.range(),
                 area_outer_angle,
                 LocalShadowKind::Area,

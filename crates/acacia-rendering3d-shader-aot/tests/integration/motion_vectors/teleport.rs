@@ -55,7 +55,7 @@ fn teleport_suppresses_only_the_jump_for_every_camera() {
         app.world.register_component::<Children>("Children");
         let other = app.world.spawn();
         let mut other_camera = app.world.get_component::<Camera3D>(camera).unwrap().clone();
-        other_camera.priority += 1;
+        other_camera.set_priority(other_camera.priority() + 1);
         let other_pose = *app.world.get_component::<WorldTransform3D>(camera).unwrap();
         app.world.add_component(other, other_camera);
         app.world.add_component(other, other_pose);

@@ -59,7 +59,11 @@ pub(crate) fn run_frame_passes(world: &mut World, frame_target: &FrameTarget, ta
     let graph = &mut frame_graph.0;
     graph.clear();
     let (width, height) = (frame_target.width.max(1), frame_target.height.max(1));
-    configure_graph_extents(graph, CameraViewport::FULL.pixel_rect(width, height), target_settings);
+    configure_graph_extents(
+        graph,
+        crate::engine::viewport_pixel_rect(CameraViewport::FULL, width, height),
+        target_settings,
+    );
     graph.set_sample_count(1);
     graph.set_color_load();
     graph.set_depth_clear(true);

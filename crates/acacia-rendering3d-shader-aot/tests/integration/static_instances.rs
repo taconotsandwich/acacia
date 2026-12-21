@@ -37,8 +37,8 @@ fn static_batch_draws_every_instance_in_one_draw() {
         {
             let store = scene.app.world.resource_mut::<MaterialStore>();
             let material = store.get_mut::<UnlitMaterial>(scene.material).unwrap();
-            material.alpha_mode = alpha_mode;
-            material.double_sided = double_sided;
+            material.set_alpha_mode(alpha_mode);
+            material.set_double_sided(double_sided);
         }
         let pixels = scene.render(&gpu);
         let lists = scene.app.world.resource::<DrawLists>();
@@ -60,14 +60,15 @@ fn static_batch_draws_every_instance_in_one_draw() {
             0
         );
     }
-    scene
+    let material = scene
         .app
         .world
         .resource_mut::<MaterialStore>()
         .get_mut::<UnlitMaterial>(scene.material)
-        .unwrap()
-        .base_color
-        .a = 0.25;
+        .unwrap();
+    let mut base_color = material.base_color();
+    base_color.a = 0.25;
+    material.set_base_color(base_color);
     let pixels = scene.render(&gpu);
     assert_eq!(scene.app.world.resource::<DrawLists>().unlit.len(), 1);
     for x in [16, 48, 80] {
@@ -97,7 +98,7 @@ fn culled_batch_issues_no_draw() {
         .world
         .get_component_mut::<Camera3D>(scene.camera)
         .unwrap()
-        .culling_mask = 2;
+        .set_culling_mask(2);
     let pixels = scene.render(&gpu);
     assert!(scene.app.world.resource::<DrawLists>().unlit.is_empty());
     assert_eq!(pixel(&pixels, 48), [0, 0, 0, 255]);
@@ -142,19 +143,13 @@ fn lit_static_batch_draws_every_instance() {
     };
     let mut scene = Scene::new(&gpu);
     scene.app.add_resource(crate::uniform_sky::uniform_sky(&gpu, 0.03));
-    scene
-        .app
-        .world
-        .get_component_mut::<Camera3D>(scene.camera)
-        .unwrap()
-        .exposure
-        .ev100 = -4.0;
+    let camera = scene.app.world.get_component_mut::<Camera3D>(scene.camera).unwrap();
+    let mut exposure = camera.exposure();
+    exposure.ev100 = -4.0;
+    camera.set_exposure(exposure);
     scene.app.world.resource_mut::<MaterialStore>().insert(
         scene.material,
-        acacia_material::LitMaterial {
-            base_color: acacia_core::Color::new(0.0, 1.0, 0.0, 1.0),
-            ..Default::default()
-        },
+        acacia_material::LitMaterial::default().with_base_color(acacia_core::Color::new(0.0, 1.0, 0.0, 1.0)),
     );
     scene.insert(0.0);
     for path in [0, 1] {
@@ -202,10 +197,7 @@ fn unsupported_static_materials_are_skipped_and_can_recover() {
     scene.insert(0.0);
     scene.app.world.resource_mut::<MaterialStore>().insert(
         scene.material,
-        UnlitMaterial {
-            alpha_mode: acacia_material::AlphaMode::Blend,
-            ..Default::default()
-        },
+        UnlitMaterial::default().with_alpha_mode(acacia_material::AlphaMode::Blend),
     );
     let pixels = scene.render(&gpu);
     assert!(scene.app.world.resource::<DrawLists>().unlit.is_empty());
@@ -220,10 +212,7 @@ fn unsupported_static_materials_are_skipped_and_can_recover() {
     assert_eq!(pixel(&pixels, 48), [0, 0, 0, 255]);
     scene.app.world.resource_mut::<MaterialStore>().insert(
         scene.material,
-        UnlitMaterial {
-            base_color: acacia_core::Color::new(1.0, 0.0, 0.0, 1.0),
-            ..Default::default()
-        },
+        UnlitMaterial::default().with_base_color(acacia_core::Color::new(1.0, 0.0, 0.0, 1.0)),
     );
     assert_colored_pixels(&scene.render(&gpu), &[16, 48, 80], 0);
 }
@@ -238,27 +227,18 @@ fn static_batches_coexist_with_a_renderer_on_the_same_owner() {
     let material = MaterialId(AssetId::new());
     scene.app.world.resource_mut::<MaterialStore>().insert(
         material,
-        UnlitMaterial {
-            base_color: acacia_core::Color::new(0.0, 0.0, 1.0, 1.0),
-            ..Default::default()
-        },
+        UnlitMaterial::default().with_base_color(acacia_core::Color::new(0.0, 0.0, 1.0, 1.0)),
     );
     scene.app.world.register_component::<MeshFilter>("MeshFilter");
     scene.app.world.register_component::<MeshRenderer>("MeshRenderer");
-    scene.app.world.add_component(
-        scene.owner.entity,
-        MeshFilter {
-            mesh: scene.mesh.clone(),
-            lod_meshes: Vec::new(),
-        },
-    );
-    scene.app.world.add_component(
-        scene.owner.entity,
-        MeshRenderer {
-            material,
-            ..Default::default()
-        },
-    );
+    scene
+        .app
+        .world
+        .add_component(scene.owner.entity, MeshFilter::new(scene.mesh.clone()));
+    scene
+        .app
+        .world
+        .add_component(scene.owner.entity, MeshRenderer::default().with_material(material));
     scene.app.world.add_component(
         scene.owner.entity,
         WorldTransform3D {
@@ -275,29 +255,28 @@ fn static_batches_coexist_with_a_renderer_on_the_same_owner() {
 
 impl Scene {
     fn pbr(&mut self, path: i64, extended: bool) {
-        self.app
-            .world
-            .get_component_mut::<Camera3D>(self.camera)
-            .unwrap()
-            .exposure
-            .ev100 = -4.0;
+        let camera = self.app.world.get_component_mut::<Camera3D>(self.camera).unwrap();
+        let mut exposure = camera.exposure();
+        exposure.ev100 = -4.0;
+        camera.set_exposure(exposure);
         self.app.world.resource_mut::<MaterialStore>().insert(
             self.material,
-            acacia_material::PbrMaterial {
-                base_color: acacia_core::Color::BLACK,
-                emissive_color: [1.0, 0.0, 0.0],
+            acacia_material::PbrMaterial::default()
+                .with_base_color(acacia_core::Color::BLACK)
+                .with_emissive_color([1.0, 0.0, 0.0])
                 // A specular lobe requires forward rendering; a lone clearcoat
                 // can fit in the deferred G-buffer.
-                specular: if extended { 0.5 } else { 1.0 },
-                lobe_flags: if extended {
+                .with_specular(acacia_material::Specular {
+                    factor: if extended { 0.5 } else { 1.0 },
+                    ..Default::default()
+                })
+                .with_lobe_flags(if extended {
                     acacia_material::MATERIAL_FLAG_SPECULAR
                 } else {
                     0
-                },
-                double_sided: true,
-                alpha_mode: acacia_material::AlphaMode::Cutoff(0.5),
-                ..Default::default()
-            },
+                })
+                .with_double_sided(true)
+                .with_alpha_mode(acacia_material::AlphaMode::Cutoff(0.5)),
         );
         self.path(path);
     }
@@ -356,11 +335,10 @@ fn transmissive_static_batches_are_skipped() {
     let mut scene = Scene::new(&gpu);
     scene.app.world.resource_mut::<MaterialStore>().insert(
         scene.material,
-        acacia_material::PbrMaterial {
-            transmission: 1.0,
-            lobe_flags: acacia_material::MATERIAL_FLAG_TRANSMISSION,
+        acacia_material::PbrMaterial::default().with_transmission(acacia_material::Transmission {
+            factor: 1.0,
             ..Default::default()
-        },
+        }),
     );
     scene.insert(0.0);
     let pixels = scene.render(&gpu);
@@ -382,12 +360,12 @@ fn static_batch_casts_a_shadow() {
         .world
         .get_component_mut::<Camera3D>(scene.camera)
         .unwrap()
-        .projection_type = ProjectionType::Perspective {
-        fov_y: 2.0 * 0.5_f32.atan(),
-        aspect: 1.0,
-        near: 0.1,
-        far: 20.0,
-    };
+        .set_projection_type(ProjectionType::Perspective {
+            fov_y: 2.0 * 0.5_f32.atan(),
+            aspect: 1.0,
+            near: 0.1,
+            far: 20.0,
+        });
     *scene
         .app
         .world
@@ -406,20 +384,15 @@ fn static_batch_casts_a_shadow() {
     scene.app.world.register_component::<MeshFilter>("MeshFilter");
     scene.app.world.register_component::<MeshRenderer>("MeshRenderer");
     let floor = scene.app.world.spawn();
+    scene
+        .app
+        .world
+        .add_component(floor, MeshFilter::new(scene.mesh.clone()));
     scene.app.world.add_component(
         floor,
-        MeshFilter {
-            mesh: scene.mesh.clone(),
-            lod_meshes: Vec::new(),
-        },
-    );
-    scene.app.world.add_component(
-        floor,
-        MeshRenderer {
-            material: floor_material,
-            casts_shadows: false,
-            ..Default::default()
-        },
+        MeshRenderer::default()
+            .with_material(floor_material)
+            .with_casts_shadows(false),
     );
     scene.app.world.add_component(
         floor,
@@ -488,20 +461,15 @@ fn static_batch_casts_a_shadow() {
         .resource_mut::<StaticInstanceBatches>()
         .remove(scene.owner);
     let ordinary = scene.app.world.spawn();
+    scene
+        .app
+        .world
+        .add_component(ordinary, MeshFilter::new(scene.mesh.clone()));
     scene.app.world.add_component(
         ordinary,
-        MeshFilter {
-            mesh: scene.mesh.clone(),
-            lod_meshes: Vec::new(),
-        },
-    );
-    scene.app.world.add_component(
-        ordinary,
-        MeshRenderer {
-            material: scene.material,
-            casts_shadows: true,
-            ..Default::default()
-        },
+        MeshRenderer::default()
+            .with_material(scene.material)
+            .with_casts_shadows(true),
     );
     scene.app.world.add_component(
         ordinary,

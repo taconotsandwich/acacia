@@ -121,14 +121,14 @@ pub fn prepare_lights(
             GpuLight3D {
                 position_range: [0.0, 0.0, 0.0, 0.0],
                 direction_type: [direction.x, direction.y, direction.z, 0.0],
-                color_intensity: [light.color.x, light.color.y, light.color.z, light.intensity],
+                color_intensity: [light.color().x, light.color().y, light.color().z, light.intensity()],
                 spot_angles: [0.0, 0.0, 0.0, 0.0],
-                shape: [0.0, 0.0, 0.0, (light.angular_diameter * 0.5).to_radians()],
+                shape: [0.0, 0.0, 0.0, (light.angular_diameter() * 0.5).to_radians()],
                 params: {
                     let mut params = light_params(
-                        light.casts_shadows,
-                        light.contact_shadows,
-                        atmosphere_role(light.atmosphere_light),
+                        light.casts_shadows(),
+                        light.contact_shadows(),
+                        atmosphere_role(light.atmosphere_light()),
                     );
                     if cloud_sun.as_deref().is_some_and(|sun| sun.entity == entity) {
                         params[3] = CLOUD_SHADOW_COOKIE_SLOT;
@@ -149,17 +149,17 @@ pub fn prepare_lights(
             entity,
             lights.len() as u32,
             GpuLight3D {
-                position_range: [pos.x, pos.y, pos.z, light.range],
+                position_range: [pos.x, pos.y, pos.z, light.range()],
                 direction_type: [0.0, 0.0, 0.0, 1.0],
                 color_intensity: [
-                    light.color.x,
-                    light.color.y,
-                    light.color.z,
-                    luminous_intensity(light.intensity, -1.0),
+                    light.color().x,
+                    light.color().y,
+                    light.color().z,
+                    luminous_intensity(light.intensity(), -1.0),
                 ],
                 spot_angles: [0.0, 0.0, 0.0, 0.0],
-                shape: [0.0, 0.0, 0.0, light.source_radius],
-                params: light_params(light.casts_shadows, light.contact_shadows, 0),
+                shape: [0.0, 0.0, 0.0, light.source_radius()],
+                params: light_params(light.casts_shadows(), light.contact_shadows(), 0),
             },
         ));
     }
@@ -175,17 +175,17 @@ pub fn prepare_lights(
             entity,
             lights.len() as u32,
             GpuLight3D {
-                position_range: [pos.x, pos.y, pos.z, light.range],
+                position_range: [pos.x, pos.y, pos.z, light.range()],
                 direction_type: [direction.x, direction.y, direction.z, 2.0],
                 color_intensity: [
-                    light.color.x,
-                    light.color.y,
-                    light.color.z,
-                    luminous_intensity(light.intensity, light.outer_angle.cos()),
+                    light.color().x,
+                    light.color().y,
+                    light.color().z,
+                    luminous_intensity(light.intensity(), light.outer_angle().cos()),
                 ],
-                spot_angles: [light.inner_angle.cos(), light.outer_angle.cos(), 0.0, 0.0],
-                shape: [0.0, 0.0, 0.0, light.source_radius],
-                params: light_params(light.casts_shadows, light.contact_shadows, 0),
+                spot_angles: [light.inner_angle().cos(), light.outer_angle().cos(), 0.0, 0.0],
+                shape: [0.0, 0.0, 0.0, light.source_radius()],
+                params: light_params(light.casts_shadows(), light.contact_shadows(), 0),
             },
         ));
     }
@@ -201,11 +201,11 @@ pub fn prepare_lights(
             area_light(
                 3.0,
                 transform,
-                light.color,
+                light.color(),
                 light.luminance(),
-                light.size * 0.5,
+                light.size() * 0.5,
                 light.range(),
-                light_params(light.casts_shadows, light.contact_shadows, 0),
+                light_params(light.casts_shadows(), light.contact_shadows(), 0),
             ),
         ));
     }
@@ -219,11 +219,11 @@ pub fn prepare_lights(
             area_light(
                 4.0,
                 transform,
-                light.color,
+                light.color(),
                 light.luminance(),
-                Vec2::splat(light.radius),
+                Vec2::splat(light.radius()),
                 light.range(),
-                light_params(light.casts_shadows, light.contact_shadows, 0),
+                light_params(light.casts_shadows(), light.contact_shadows(), 0),
             ),
         ));
     }

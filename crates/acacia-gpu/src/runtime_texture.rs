@@ -3,6 +3,7 @@ use acacia_ecs::Resource;
 use acacia_rhi::{BufferDataLayout, Extent3d, Handle, TextureDescriptor, TextureDimension, TextureUsages};
 
 use crate::device::GpuDevice;
+use crate::engine::{RuntimeTextureState, texture_format_to_rhi};
 use crate::handle::GpuTextureId;
 use crate::slot_map::SlotMap;
 use crate::texture_format::TextureFormat;
@@ -17,37 +18,14 @@ pub enum TextureFilterMode {
     Trilinear = 2,
 }
 
-impl TextureFilterMode {
-    #[doc(hidden)]
-    pub fn from_u8(v: u8) -> Option<Self> {
-        match v {
-            0 => Some(Self::Point),
-            1 => Some(Self::Bilinear),
-            2 => Some(Self::Trilinear),
-            _ => None,
-        }
-    }
-}
-
 /// A CPU-side runtime texture with an optional GPU backing texture.
 pub struct RuntimeTexture {
-    #[doc(hidden)]
-    pub cpu_buffer: Vec<u8>,
     pub width: u32,
     pub height: u32,
-    #[doc(hidden)]
     pub format: TextureFormat,
-    #[doc(hidden)]
     pub filter_mode: TextureFilterMode,
-    #[doc(hidden)]
     pub wrap_mode: acacia_core::TextureWrapMode,
-    /// True when the CPU buffer has been modified but the GPU texture has not
-    /// been updated yet.
-    #[doc(hidden)]
-    pub gpu_dirty: bool,
-    /// GPU texture handle (created lazily on first `Apply`).
-    #[doc(hidden)]
-    pub gpu_texture: Option<GpuTextureId>,
+    pub(crate) state: RuntimeTextureState,
 }
 
 /// Registry for runtime textures (Texture2D), backed by a generational slot map.
@@ -73,14 +51,16 @@ impl RuntimeTextureRegistry {
         }
         let buf_size = (width as usize) * (height as usize) * format.bytes_per_pixel();
         let tex = RuntimeTexture {
-            cpu_buffer: vec![0u8; buf_size],
             width,
             height,
             format,
             filter_mode: TextureFilterMode::Bilinear,
             wrap_mode: acacia_core::TextureWrapMode::Repeat,
-            gpu_dirty: false,
-            gpu_texture: None,
+            state: RuntimeTextureState {
+                cpu_buffer: vec![0u8; buf_size],
+                gpu_dirty: false,
+                gpu_texture: None,
+            },
         };
         Some(self.textures.insert(tex))
     }
@@ -93,7 +73,7 @@ impl RuntimeTextureRegistry {
         let Ok(texture) = self.textures.get(handle) else {
             return false;
         };
-        if texture.gpu_texture.is_some() {
+        if texture.state.gpu_texture.is_some() {
             return false;
         }
         self.textures.remove(handle).is_ok()
@@ -104,7 +84,7 @@ impl RuntimeTextureRegistry {
         let Ok(texture) = self.textures.remove(handle) else {
             return false;
         };
-        if let Some(gpu_texture) = texture.gpu_texture {
+        if let Some(gpu_texture) = texture.state.gpu_texture {
             let _ = textures.destroy(gpu_texture);
         }
         true
@@ -143,10 +123,10 @@ impl RuntimeTextureRegistry {
         }
         let bpp = tex.format.bytes_per_pixel();
         let offset = ((y as usize) * (tex.width as usize) + (x as usize)) * bpp;
-        if !write_pixel(&mut tex.cpu_buffer[offset..offset + bpp], tex.format, r, g, b, a) {
+        if !write_pixel(&mut tex.state.cpu_buffer[offset..offset + bpp], tex.format, r, g, b, a) {
             return false;
         }
-        tex.gpu_dirty = true;
+        tex.state.gpu_dirty = true;
         true
     }
 
@@ -159,7 +139,7 @@ impl RuntimeTextureRegistry {
         }
         let bpp = tex.format.bytes_per_pixel();
         let offset = ((y as usize) * (tex.width as usize) + (x as usize)) * bpp;
-        read_pixel(&tex.cpu_buffer[offset..offset + bpp], tex.format)
+        read_pixel(&tex.state.cpu_buffer[offset..offset + bpp], tex.format)
     }
 
     /// Replace the entire CPU buffer with raw pixel data. The data length must
@@ -173,15 +153,15 @@ impl RuntimeTextureRegistry {
         if data.len() != expected {
             return false;
         }
-        tex.cpu_buffer.copy_from_slice(data);
-        tex.gpu_dirty = true;
+        tex.state.cpu_buffer.copy_from_slice(data);
+        tex.state.gpu_dirty = true;
         true
     }
 
     /// Get a reference to the raw CPU pixel buffer.
     pub fn get_pixels(&self, handle: Handle<RuntimeTexture>) -> Option<&[u8]> {
         let tex = self.textures.get(handle).ok()?;
-        Some(&tex.cpu_buffer)
+        Some(&tex.state.cpu_buffer)
     }
 
     /// Ensure the runtime texture has an up-to-date GPU texture allocation.
@@ -192,7 +172,7 @@ impl RuntimeTextureRegistry {
         textures: &mut TextureStore,
     ) -> Option<GpuTextureId> {
         let tex = self.textures.get_mut(handle).ok()?;
-        let gpu_texture = match tex.gpu_texture {
+        let gpu_texture = match tex.state.gpu_texture {
             Some(gpu_texture) => gpu_texture,
             None => {
                 let handle = textures.create(
@@ -204,23 +184,23 @@ impl RuntimeTextureRegistry {
                             depth_or_array_layers: 1,
                         },
                         TextureDimension::D2,
-                        tex.format.color_format(),
+                        texture_format_to_rhi(tex.format),
                         TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST | TextureUsages::COPY_SRC,
                     )
                     .with_label("runtime_texture"),
                 );
-                tex.gpu_texture = Some(handle);
-                tex.gpu_dirty = true;
+                tex.state.gpu_texture = Some(handle);
+                tex.state.gpu_dirty = true;
                 handle
             }
         };
 
-        if tex.gpu_dirty {
+        if tex.state.gpu_dirty {
             textures
                 .write(
                     gpu,
                     gpu_texture,
-                    &tex.cpu_buffer,
+                    &tex.state.cpu_buffer,
                     BufferDataLayout {
                         offset: 0,
                         bytes_per_row: Some(tex.width * tex.format.bytes_per_pixel() as u32),
@@ -233,7 +213,7 @@ impl RuntimeTextureRegistry {
                     },
                 )
                 .ok()?;
-            tex.gpu_dirty = false;
+            tex.state.gpu_dirty = false;
         }
 
         Some(gpu_texture)

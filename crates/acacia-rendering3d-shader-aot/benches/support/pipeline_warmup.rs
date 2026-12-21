@@ -84,43 +84,28 @@ pub fn exercise(
     let camera = app.world.spawn();
     app.world.add_component(
         camera,
-        Camera3D {
-            clear_mode: CameraClearMode::SolidColor,
-            clear_color: [0.0, 0.0, 0.0, 1.0],
-            exposure: ExposureSettings {
+        Camera3D::default()
+            .with_clear_mode(CameraClearMode::SolidColor)
+            .with_clear_color([0.0, 0.0, 0.0, 1.0])
+            .with_exposure(ExposureSettings {
                 mode: Some(ExposureMode::Fixed),
                 ev100: 0.0,
                 ..Default::default()
-            },
-            ..Default::default()
-        },
+            }),
     );
     app.world.add_component(camera, WorldTransform3D::default());
     let material = MaterialId(AssetId::new());
     app.world.resource_mut::<MaterialStore>().insert(
         material,
-        PbrMaterial {
-            base_color: acacia_core::Color::BLACK,
-            emissive_color: [1.0, 0.0, 0.0],
-            emissive_strength: 4.0,
-            ..Default::default()
-        },
+        PbrMaterial::default()
+            .with_base_color(acacia_core::Color::BLACK)
+            .with_emissive_color([1.0, 0.0, 0.0])
+            .with_emissive_strength(4.0),
     );
     let cube = app.world.spawn();
-    app.world.add_component(
-        cube,
-        MeshFilter {
-            mesh: loaded(cube_mesh()),
-            lod_meshes: Vec::new(),
-        },
-    );
-    app.world.add_component(
-        cube,
-        MeshRenderer {
-            material,
-            ..Default::default()
-        },
-    );
+    app.world.add_component(cube, MeshFilter::new(loaded(cube_mesh())));
+    app.world
+        .add_component(cube, MeshRenderer::default().with_material(material));
     app.world.add_component(
         cube,
         WorldTransform3D {
@@ -192,7 +177,7 @@ pub fn exercise(
                     .resource_mut::<MaterialStore>()
                     .get_mut::<PbrMaterial>(material)
                     .unwrap()
-                    .double_sided = true;
+                    .set_double_sided(true);
                 changed = true;
             }
         });

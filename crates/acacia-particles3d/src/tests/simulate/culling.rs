@@ -204,7 +204,7 @@ fn simulate_3d_ignores_disabled_cameras() {
     *acacia_vfx::engine::effect::lod_mut(&mut effect) = Some(bands());
 
     let mut world = world_3d(effect_id, &effect);
-    let camera = spawn_camera_3d(&mut world, Vec3::ZERO, Camera3D { ..Camera3D::default() });
+    let camera = spawn_camera_3d(&mut world, Vec3::ZERO, Camera3D::default());
     world.set_component_enabled::<Camera3D>(camera, false);
     let emitter = spawn_emitter_3d(&mut world, effect_id, Vec3::new(0.0, 0.0, 1000.0));
     run_simulate_3d(&mut world);
@@ -222,22 +222,8 @@ fn simulate_3d_measures_distance_from_the_highest_priority_camera() {
     *acacia_vfx::engine::effect::lod_mut(&mut effect) = Some(bands());
 
     let mut world = world_3d(effect_id, &effect);
-    spawn_camera_3d(
-        &mut world,
-        Vec3::new(0.0, 0.0, -990.0),
-        Camera3D {
-            priority: 0,
-            ..Camera3D::default()
-        },
-    );
-    spawn_camera_3d(
-        &mut world,
-        Vec3::new(0.0, 0.0, 5.0),
-        Camera3D {
-            priority: 10,
-            ..Camera3D::default()
-        },
-    );
+    spawn_camera_3d(&mut world, Vec3::new(0.0, 0.0, -990.0), Camera3D::default().with_priority(0));
+    spawn_camera_3d(&mut world, Vec3::new(0.0, 0.0, 5.0), Camera3D::default().with_priority(10));
     let emitter = spawn_emitter_3d(&mut world, effect_id, Vec3::new(0.0, 0.0, 10.0));
     run_simulate_3d(&mut world);
 

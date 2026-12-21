@@ -42,10 +42,7 @@ fn viewport_rect_matches_spec_formula() {
     let r = viewport_rect(
         &cam,
         Vec2::new(10.0, 20.0),
-        &ScreenSize {
-            width: 800,
-            height: 600,
-        },
+        &ScreenSize::new(800, 600),
         &PixelsPerUnit(100.0),
     );
     assert!(vec2_approx_eq(r.min, Vec2::new(8.0, 18.5)));
@@ -60,15 +57,7 @@ fn viewport_rect_zoom_zero_is_finite() {
         zoom: 0.0,
         ..Default::default()
     };
-    let r = viewport_rect(
-        &cam,
-        Vec2::ZERO,
-        &ScreenSize {
-            width: 800,
-            height: 600,
-        },
-        &PixelsPerUnit(100.0),
-    );
+    let r = viewport_rect(&cam, Vec2::ZERO, &ScreenSize::new(800, 600), &PixelsPerUnit(100.0));
     assert!(r.min.x.is_finite() && r.min.y.is_finite());
     assert!(r.max.x.is_finite() && r.max.y.is_finite());
 }
@@ -76,15 +65,7 @@ fn viewport_rect_zoom_zero_is_finite() {
 #[test]
 fn viewport_rect_ppu_zero_is_finite() {
     let cam = Camera2D::default();
-    let r = viewport_rect(
-        &cam,
-        Vec2::ZERO,
-        &ScreenSize {
-            width: 800,
-            height: 600,
-        },
-        &PixelsPerUnit(0.0),
-    );
+    let r = viewport_rect(&cam, Vec2::ZERO, &ScreenSize::new(800, 600), &PixelsPerUnit(0.0));
     assert!(r.min.x.is_finite() && r.min.y.is_finite());
     assert!(r.max.x.is_finite() && r.max.y.is_finite());
 }
@@ -93,10 +74,7 @@ fn viewport_rect_ppu_zero_is_finite() {
 fn screen_world_round_trip_center() {
     // The screen center maps to the camera position.
     let cam = Camera2D::default();
-    let screen = ScreenSize {
-        width: 800,
-        height: 600,
-    };
+    let screen = ScreenSize::new(800, 600);
     let ppu = PixelsPerUnit(100.0);
     let world = screen_to_world(&cam, Vec2::new(5.0, 7.0), Vec2::new(400.0, 300.0), &screen, &ppu);
     assert!(vec2_approx_eq(world, Vec2::new(5.0, 7.0)));
@@ -108,10 +86,7 @@ fn screen_world_round_trip_center() {
 #[test]
 fn screen_world_round_trip_offset_point() {
     let cam = Camera2D::default();
-    let screen = ScreenSize {
-        width: 800,
-        height: 600,
-    };
+    let screen = ScreenSize::new(800, 600);
     let ppu = PixelsPerUnit(100.0);
     let cam_pos = Vec2::new(5.0, 7.0);
     let world_pt = Vec2::new(6.0, 8.0);

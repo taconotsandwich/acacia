@@ -14,10 +14,7 @@ struct Scene {
 
 fn contact_pixel(gpu: &GpuDevice, scene: Scene, enabled: bool, blocker: bool, transparent: bool) -> [u8; 4] {
     let material = if transparent {
-        PbrMaterial {
-            alpha_mode: AlphaMode::Blend,
-            ..white()
-        }
+        white().with_alpha_mode(AlphaMode::Blend)
     } else {
         white()
     };
@@ -41,24 +38,20 @@ fn contact_pixel(gpu: &GpuDevice, scene: Scene, enabled: bool, blocker: bool, tr
     if scene.local {
         app.world.add_component(
             light,
-            PointLight3D {
-                intensity: 200.0,
-                range: 10.0,
-                casts_shadows: false,
-                contact_shadows: enabled,
-                ..Default::default()
-            },
+            PointLight3D::default()
+                .with_intensity(200.0)
+                .with_range(10.0)
+                .with_casts_shadows(false)
+                .with_contact_shadows(enabled),
         );
     } else {
         app.world.add_component(
             light,
-            DirectionalLight3D {
-                intensity: 2.0,
-                color: if scene.secondary { Vec3::X } else { Vec3::ONE },
-                casts_shadows: false,
-                contact_shadows: enabled,
-                ..Default::default()
-            },
+            DirectionalLight3D::default()
+                .with_intensity(2.0)
+                .with_color(if scene.secondary { Vec3::X } else { Vec3::ONE })
+                .with_casts_shadows(false)
+                .with_contact_shadows(enabled),
         );
     }
     app.world.add_component(
@@ -73,13 +66,11 @@ fn contact_pixel(gpu: &GpuDevice, scene: Scene, enabled: bool, blocker: bool, tr
         let other = app.world.spawn();
         app.world.add_component(
             other,
-            DirectionalLight3D {
-                intensity: 2.0,
-                color: Vec3::Y,
-                casts_shadows: false,
-                contact_shadows: enabled,
-                ..Default::default()
-            },
+            DirectionalLight3D::default()
+                .with_intensity(2.0)
+                .with_color(Vec3::Y)
+                .with_casts_shadows(false)
+                .with_contact_shadows(enabled),
         );
         app.world.add_component(
             other,

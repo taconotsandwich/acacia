@@ -23,11 +23,7 @@ fn check_reflections(gpu: &GpuDevice) {
     let shaders = shader_library(gpu);
     for config in configs() {
         let mut scene = LitScene::new(gpu, &shaders, config);
-        scene.paint(PbrMaterial {
-            metallic: 1.0,
-            roughness: 0.1,
-            ..Default::default()
-        });
+        scene.paint(PbrMaterial::default().with_metallic(1.0).with_roughness(0.1));
         assert!(center(&mut scene).max_element() < 0.0001);
         let probes = packed_probes(&mut scene, vec![solid(Vec3::new(0.0, 0.0, 4.0))], config.samples == 1);
         let probe = probes[0].entity;
@@ -84,11 +80,7 @@ fn check_blending(gpu: &GpuDevice) {
         let mut scene = LitScene::new(gpu, &shaders, config);
         // Influence weights are evaluated at the unjittered pixel center.
         scene.without_temporal_accumulation();
-        scene.paint(PbrMaterial {
-            metallic: 1.0,
-            roughness: 0.1,
-            ..Default::default()
-        });
+        scene.paint(PbrMaterial::default().with_metallic(1.0).with_roughness(0.1));
         scene.world_mut().insert_resource(sky(gpu, Vec3::new(0.0, 4.0, 0.0)));
         let green = center(&mut scene);
         let probes = packed_probes(
@@ -109,7 +101,7 @@ fn check_blending(gpu: &GpuDevice) {
             .world_mut()
             .get_component_mut::<ReflectionProbe>(red_entity)
             .unwrap()
-            .importance = 1;
+            .set_importance(1);
         near(
             center(&mut scene),
             red,
@@ -128,10 +120,10 @@ fn check_blending(gpu: &GpuDevice) {
                 .world_mut()
                 .get_component_mut::<ReflectionProbe>(blue_entity)
                 .unwrap();
-            probe.influence = influence;
-            probe.size = Vec3::splat(4.0);
-            probe.radius = 2.0;
-            probe.blend_distance = 1.0;
+            probe.set_influence(influence);
+            probe.set_size(Vec3::splat(4.0));
+            probe.set_radius(2.0);
+            probe.set_blend_distance(1.0);
             near(
                 center(&mut scene),
                 (blue + green) * 0.5,
@@ -155,7 +147,7 @@ fn check_blending(gpu: &GpuDevice) {
             .world_mut()
             .get_component_mut::<ReflectionProbe>(blue_entity)
             .unwrap()
-            .center = Vec3::X * 10.0;
+            .set_center(Vec3::X * 10.0);
         near(
             center(&mut scene),
             Vec3::ZERO,
@@ -168,11 +160,7 @@ fn check_projection_and_mips(gpu: &GpuDevice) {
     let shaders = shader_library(gpu);
     for config in configs() {
         let mut scene = LitScene::new(gpu, &shaders, config);
-        scene.paint(PbrMaterial {
-            metallic: 1.0,
-            roughness: 0.1,
-            ..Default::default()
-        });
+        scene.paint(PbrMaterial::default().with_metallic(1.0).with_roughness(0.1));
         let red = Vec3::new(4.0, 0.0, 0.0);
         let blue = Vec3::new(0.0, 0.0, 4.0);
         let probes = packed_probes(
@@ -188,8 +176,8 @@ fn check_projection_and_mips(gpu: &GpuDevice) {
             .position = Vec3::new(-3.0, 0.0, 0.0);
         {
             let probe = scene.world_mut().get_component_mut::<ReflectionProbe>(entity).unwrap();
-            probe.box_projection = false;
-            probe.blend_distance = 0.0;
+            probe.set_box_projection(false);
+            probe.set_blend_distance(0.0);
         }
         let uncorrected = scene.render();
         let x = uncorrected.width * 5 / 6;
@@ -203,7 +191,7 @@ fn check_projection_and_mips(gpu: &GpuDevice) {
             .world_mut()
             .get_component_mut::<ReflectionProbe>(entity)
             .unwrap()
-            .box_projection = true;
+            .set_box_projection(true);
         let projected = scene.render();
         let after = projected.pixel(x, y) / projected.pre_exposure;
         assert!(
@@ -236,11 +224,7 @@ fn check_projection_and_mips(gpu: &GpuDevice) {
             smooth.z > smooth.x * 3.0,
             "{config}: smooth material reads the low-roughness source mip: {smooth:?}"
         );
-        scene.paint(PbrMaterial {
-            metallic: 1.0,
-            roughness: 0.9,
-            ..Default::default()
-        });
+        scene.paint(PbrMaterial::default().with_metallic(1.0).with_roughness(0.9));
         let rough = center(&mut scene);
         assert!(
             rough.x > rough.z * 3.0,

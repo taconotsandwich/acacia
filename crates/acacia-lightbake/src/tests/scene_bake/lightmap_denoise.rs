@@ -78,7 +78,7 @@ fn denoising_preserves_constant_values_and_stops_at_geometry_and_light_edges() {
 #[test]
 fn isolated_rasterized_charts_do_not_exchange_irradiance() {
     let mut mesh = acacia_mesh::plane_mesh();
-    mesh.positions = vec![
+    *acacia_mesh::engine::positions_mut(&mut mesh) = vec![
         [0.0, 0.0, 0.0],
         [1.0, 0.0, 0.0],
         [1.0, 1.0, 0.0],
@@ -88,8 +88,8 @@ fn isolated_rasterized_charts_do_not_exchange_irradiance() {
         [101.0, 1.0, 0.0],
         [100.0, 1.0, 0.0],
     ];
-    mesh.normals = vec![[0.0, 0.0, 1.0]; 8];
-    mesh.uv_sets = vec![
+    *acacia_mesh::engine::normals_mut(&mut mesh) = vec![[0.0, 0.0, 1.0]; 8];
+    *acacia_mesh::engine::uv_sets_mut(&mut mesh) = vec![
         vec![[0.0, 0.0]; 8],
         vec![
             [0.25, 0.25],
@@ -102,7 +102,7 @@ fn isolated_rasterized_charts_do_not_exchange_irradiance() {
             [0.5, 0.5],
         ],
     ];
-    mesh.indices = vec![0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7];
+    *acacia_mesh::engine::indices_mut(&mut mesh) = vec![0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7];
     for scale in [1.0, 0.001, 1000.0] {
         let surface =
             crate::scene_bake::lightmap_raster::rasterize(&mesh, glam::Affine3A::from_scale(Vec3::splat(scale)), 4)
@@ -129,13 +129,14 @@ fn isolated_rasterized_charts_do_not_exchange_irradiance() {
 #[test]
 fn raster_footprints_preserve_smoothing_across_triangles_and_nonuniform_scale() {
     let mut mesh = acacia_mesh::plane_mesh();
-    mesh.positions = vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 1.0, 0.0], [0.0, 1.0, 0.0]];
-    mesh.normals = vec![[0.0, 0.0, 1.0]; 4];
-    mesh.uv_sets = vec![
+    *acacia_mesh::engine::positions_mut(&mut mesh) =
+        vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 1.0, 0.0], [0.0, 1.0, 0.0]];
+    *acacia_mesh::engine::normals_mut(&mut mesh) = vec![[0.0, 0.0, 1.0]; 4];
+    *acacia_mesh::engine::uv_sets_mut(&mut mesh) = vec![
         vec![[0.0, 0.0]; 4],
         vec![[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]],
     ];
-    mesh.indices = vec![0, 1, 2, 0, 2, 3];
+    *acacia_mesh::engine::indices_mut(&mut mesh) = vec![0, 1, 2, 0, 2, 3];
     let (reference_surface, mut input) = fixture(6, 6);
     for (i, value) in input.iter_mut().enumerate() {
         value.l0 *= if (i % 6 + i / 6) % 2 == 0 { 1.2 } else { 0.8 };

@@ -21,16 +21,16 @@ pub enum ProbeVolumeMode {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Component)]
 #[component(enableable)]
 pub struct ProbeVolume {
-    pub mode: ProbeVolumeMode,
+    pub(crate) mode: ProbeVolumeMode,
     /// Full box dimensions in metres.
-    pub size: Vec3,
+    pub(crate) size: Vec3,
     /// The distance between neighbouring probes the grid aims for, in
     /// metres.
-    pub spacing: f32,
+    pub(crate) spacing: f32,
     /// The depth inside the box over which the volume fades out, in metres.
-    pub blend_distance: f32,
+    pub(crate) blend_distance: f32,
     /// Where volumes overlap, the one with the higher priority wins.
-    pub priority: i32,
+    pub(crate) priority: i32,
 }
 
 impl Default for ProbeVolume {
@@ -46,10 +46,79 @@ impl Default for ProbeVolume {
 }
 
 impl ProbeVolume {
+    pub fn mode(&self) -> ProbeVolumeMode {
+        self.mode
+    }
+
+    pub fn set_mode(&mut self, mode: ProbeVolumeMode) {
+        self.mode = mode;
+    }
+
+    #[must_use]
+    pub fn with_mode(mut self, mode: ProbeVolumeMode) -> Self {
+        self.mode = mode;
+        self
+    }
+
+    pub fn size(&self) -> Vec3 {
+        self.size
+    }
+
+    pub fn set_size(&mut self, size: Vec3) {
+        self.size = size;
+    }
+
+    #[must_use]
+    pub fn with_size(mut self, size: Vec3) -> Self {
+        self.size = size;
+        self
+    }
+
+    pub fn spacing(&self) -> f32 {
+        self.spacing
+    }
+
+    pub fn set_spacing(&mut self, spacing: f32) {
+        self.spacing = spacing;
+    }
+
+    #[must_use]
+    pub fn with_spacing(mut self, spacing: f32) -> Self {
+        self.spacing = spacing;
+        self
+    }
+
+    pub fn blend_distance(&self) -> f32 {
+        self.blend_distance
+    }
+
+    pub fn set_blend_distance(&mut self, blend_distance: f32) {
+        self.blend_distance = blend_distance;
+    }
+
+    #[must_use]
+    pub fn with_blend_distance(mut self, blend_distance: f32) -> Self {
+        self.blend_distance = blend_distance;
+        self
+    }
+
+    pub fn priority(&self) -> i32 {
+        self.priority
+    }
+
+    pub fn set_priority(&mut self, priority: i32) {
+        self.priority = priority;
+    }
+
+    #[must_use]
+    pub fn with_priority(mut self, priority: i32) -> Self {
+        self.priority = priority;
+        self
+    }
+
     /// Whether the size and spacing are positive and finite and the blend
     /// distance is finite and not negative.
-    #[doc(hidden)]
-    pub fn is_valid(&self) -> bool {
+    pub(crate) fn is_valid(&self) -> bool {
         self.size.is_finite()
             && self.size.min_element() > 0.0
             && self.spacing.is_finite()
@@ -69,8 +138,7 @@ impl ProbeVolume {
 
     /// The position of every probe in the volume's frame, x fastest, then
     /// y, then z.
-    #[doc(hidden)]
-    pub fn probe_positions(&self) -> Vec<Vec3> {
+    pub(crate) fn probe_positions(&self) -> Vec<Vec3> {
         let [nx, ny, nz] = self.probe_counts();
         let step = self.size / Vec3::new((nx - 1) as f32, (ny - 1) as f32, (nz - 1) as f32);
         let corner = self.size * -0.5;

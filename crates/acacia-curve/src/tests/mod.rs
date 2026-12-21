@@ -17,8 +17,8 @@ fn all_penner_and_spring_endpoints_match() {
         assert!((ease.evaluate(0.0) - 0.0).abs() < 1e-6, "{ease:?} at 0");
         assert!((ease.evaluate(1.0) - 1.0).abs() < 1e-6, "{ease:?} at 1");
         assert!(ease.is_valid(), "{ease:?} valid");
-        let wire = ease.to_wire();
-        assert_eq!(Ease::from_wire(wire), Ok(ease));
+        let wire = crate::engine::ease_to_wire(ease);
+        assert_eq!(crate::engine::ease_from_wire(wire), Ok(ease));
     }
 }
 
@@ -259,7 +259,7 @@ proptest! {
             Ease::steps(count, pos).unwrap(),
         ];
         for ease in cases {
-            prop_assert_eq!(Ease::from_wire(ease.to_wire()), Ok(ease));
+            prop_assert_eq!(crate::engine::ease_from_wire(crate::engine::ease_to_wire(ease)), Ok(ease));
         }
     }
 }

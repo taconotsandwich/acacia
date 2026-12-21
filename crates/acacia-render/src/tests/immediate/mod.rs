@@ -40,8 +40,8 @@ fn camera_output(pre_exposure: f32) -> CurrentRenderCameraOutput {
 fn collect_frame(g2: &Gizmos2D, g3: &Gizmos3D) -> GizmoRenderFrame {
     let mut frame = GizmoRenderFrame::default();
     let cfg = GizmoConfigStore::new();
-    g2.collect_into(&cfg, &mut frame.batch_2d);
-    g3.collect_into(&cfg, &mut frame.batch_3d);
+    acacia_gizmos::engine::collect_gizmos_2d(g2, &cfg, &mut frame.batch_2d);
+    acacia_gizmos::engine::collect_gizmos_3d(g3, &cfg, &mut frame.batch_3d);
     frame
 }
 

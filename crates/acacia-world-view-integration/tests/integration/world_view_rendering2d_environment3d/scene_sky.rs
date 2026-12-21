@@ -35,16 +35,15 @@ fn the_scene_view_draws_the_scenes_cubemap_sky() {
     let green = face(&r, SKY_FACE);
     // A texel of one leaves the default exposure at one.
     let exposure = ExposureSettings::default();
-    let sky = SkyCubemap {
-        positive_x: green,
-        negative_x: green,
-        positive_y: green,
-        negative_y: green,
-        positive_z: green,
-        negative_z: green,
-        luminance: 1.0 / exposure.exposure_multiplier_at(exposure.ev100),
-        rotation: 0.0,
-    };
+    let sky = SkyCubemap::default()
+        .with_positive_x(green)
+        .with_negative_x(green)
+        .with_positive_y(green)
+        .with_negative_y(green)
+        .with_positive_z(green)
+        .with_negative_z(green)
+        .with_luminance(1.0 / exposure.exposure_multiplier_at(exposure.ev100))
+        .with_rotation(0.0);
     let entity = r.app.world.spawn();
     r.app.world.add_component(entity, sky);
 

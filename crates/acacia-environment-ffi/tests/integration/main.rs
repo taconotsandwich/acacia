@@ -176,16 +176,15 @@ fn face(name: &str) -> AssetId {
 }
 
 fn dusk() -> SkyCubemap {
-    SkyCubemap {
-        positive_x: face("px"),
-        negative_x: face("nx"),
-        positive_y: face("py"),
-        negative_y: face("ny"),
-        positive_z: face("pz"),
-        negative_z: face("nz"),
-        luminance: 2_500.0,
-        rotation: 31.0,
-    }
+    SkyCubemap::default()
+        .with_positive_x(face("px"))
+        .with_negative_x(face("nx"))
+        .with_positive_y(face("py"))
+        .with_negative_y(face("ny"))
+        .with_positive_z(face("pz"))
+        .with_negative_z(face("nz"))
+        .with_luminance(2_500.0)
+        .with_rotation(31.0)
 }
 
 fn world_with_sky() -> (World, Entity) {
@@ -251,10 +250,7 @@ fn sky_cubemap_round_trips_through_the_ffi() {
         assert_eq!(get_sky(entity), Ok(SkyCubemap::default()));
         assert_eq!(set_sky(entity, &dusk()), StatusCode::Ok);
         assert_eq!(get_sky(entity), Ok(dusk()));
-        let infinite = SkyCubemap {
-            luminance: f32::INFINITY,
-            ..dusk()
-        };
+        let infinite = dusk().with_luminance(f32::INFINITY);
         assert_eq!(set_sky(entity, &infinite), StatusCode::InvalidArgument);
     })
     .expect("no world is bound");

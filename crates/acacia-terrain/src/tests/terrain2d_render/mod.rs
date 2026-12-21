@@ -1,7 +1,7 @@
 use super::*;
 use acacia_core::{Asset, AssetId};
 use acacia_loader::Handle;
-use acacia_render2d::{Camera2D, ScreenSize, Sprite, TextureAtlas};
+use acacia_render2d::{Camera2D, ScreenSize, Sprite};
 
 use crate::terrain2d::{
     ShapeAngleRange, ShapeFill, ShapePoint, ShapeProfile, TerrainPlugin2D, rebuild_terrain_2d_mesh_system,
@@ -15,11 +15,13 @@ fn ready<T: Asset>(value: T) -> Handle<T> {
 }
 
 fn profile() -> Handle<ShapeProfile> {
-    let atlas = ready(TextureAtlas {
-        width: 64,
-        height: 64,
-        ..TextureAtlas::default()
-    });
+    let atlas = ready(acacia_render2d::engine::texture_atlas_from_data(
+        acacia_render2d::engine::TextureAtlasData {
+            width: 64,
+            height: 64,
+            ..Default::default()
+        },
+    ));
     let edge = ready(Sprite::from_atlas(
         atlas,
         Aabb2D::new(Vec2::ZERO, Vec2::new(64.0, 16.0)),
@@ -79,10 +81,7 @@ fn one_draw_item_per_terrain2d() {
     app.add_plugin(TerrainRenderPlugin2D);
     app.world.register_component::<RenderLayers>("RenderLayers");
     app.world.register_component::<Camera2D>("Camera2D");
-    app.world.insert_resource(ScreenSize {
-        width: 320,
-        height: 200,
-    });
+    app.world.insert_resource(ScreenSize::new(320, 200));
     app.world.insert_resource(PixelsPerUnit(16.0));
 
     let profile = profile();
@@ -104,10 +103,7 @@ fn one_draw_item_per_terrain2d() {
 
     let camera = RenderCamera2D {
         entity: app.world.spawn(),
-        camera: Camera2D {
-            culling_mask: RenderLayers::DEFAULT.0,
-            ..Camera2D::default()
-        },
+        camera: Camera2D::default().with_culling_mask(RenderLayers::DEFAULT.0),
         transform: WorldTransform2D::default(),
     };
     app.world.add_component(camera.entity, camera.camera);
@@ -130,10 +126,7 @@ fn one_draw_item_per_terrain2d() {
     }
 
     let layer_camera = RenderCamera2D {
-        camera: Camera2D {
-            culling_mask: 1 << 2,
-            ..camera.camera
-        },
+        camera: camera.camera.with_culling_mask(1 << 2),
         ..camera
     };
     prepare_terrain_camera(&mut app.world, &layer_camera);
@@ -155,7 +148,7 @@ fn edge_variants_with_one_atlas_keep_distinct_normal_maps() {
             Vec2::splat(0.5),
             100.0,
         );
-        sprite.normal_map = Some(Handle::new(normal));
+        acacia_render2d::engine::set_sprite_normal_map(&mut sprite, Some(Handle::new(normal)));
         ready(sprite)
     });
     let profile = ShapeProfile {

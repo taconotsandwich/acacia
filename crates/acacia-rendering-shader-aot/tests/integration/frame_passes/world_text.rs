@@ -52,14 +52,12 @@ fn render_standalone_world_text(text: &str, visible: bool, format: TextureFormat
     app.world.add_component(entity, WorldTransform2D::identity());
     app.world.add_component(
         entity,
-        TextRenderer {
-            text: text.into(),
-            font_size: 28.0,
-            pixels_per_unit: 32.0,
-            color: Color::new(1.0, 0.0, 0.0, 0.5),
-            visible,
-            ..Default::default()
-        },
+        TextRenderer::default()
+            .with_text(text)
+            .with_font_size(28.0)
+            .with_pixels_per_unit(32.0)
+            .with_color(Color::new(1.0, 0.0, 0.0, 0.5))
+            .with_visible(visible),
     );
 
     font_asset_sync_system(&mut app.world);

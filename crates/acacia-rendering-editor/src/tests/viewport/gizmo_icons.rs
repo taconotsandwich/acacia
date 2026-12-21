@@ -47,13 +47,10 @@ fn view() -> ViewportRenderer {
 fn lamp(renderer: &mut ViewportRenderer, id: &str, position: Vec3, range: f32) -> Entity {
     let entity = renderer.app.world.spawn();
     renderer.app.world.add_component(entity, at(position));
-    renderer.app.world.add_component(
-        entity,
-        PointLight3D {
-            range,
-            ..PointLight3D::default()
-        },
-    );
+    renderer
+        .app
+        .world
+        .add_component(entity, PointLight3D::default().with_range(range));
     renderer.entity_to_node.insert(entity, id.to_owned());
     entity
 }
@@ -260,7 +257,7 @@ fn the_icons_follow_entity_order_and_the_nearest_takes_the_click() {
 fn a_light_handle_drags_the_active_light_and_escape_puts_it_back() {
     let mut renderer = view();
     let light = lamp(&mut renderer, "lamp", Vec3::ZERO, 2.0);
-    let range = |renderer: &ViewportRenderer| renderer.app.world.get_component::<PointLight3D>(light).unwrap().range;
+    let range = |renderer: &ViewportRenderer| renderer.app.world.get_component::<PointLight3D>(light).unwrap().range();
     let handle = screen(&renderer, Vec3::X * 2.0);
     let (x, y) = (f64::from(handle.x), f64::from(handle.y));
 

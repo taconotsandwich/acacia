@@ -125,25 +125,25 @@ mod color_rgba_serde {
 #[component(enableable)]
 pub struct TextRenderer {
     #[node_component(rename = "Text")]
-    pub text: String,
+    pub(crate) text: String,
     #[node_component(rename = "Font", group = FontAssetField)]
-    pub font: AssetId,
+    pub(crate) font: AssetId,
     #[node_component(rename = "FontSize", default = 24.0_f32)]
-    pub font_size: f32,
+    pub(crate) font_size: f32,
     #[serde(with = "color_rgba_serde")]
     #[node_component(rename = "Color", group = ColorRgbaField)]
-    pub color: Color,
+    pub(crate) color: Color,
     #[node_component(rename = "SortLayer", default = 1_u8)]
-    pub sort_layer: u8,
+    pub(crate) sort_layer: u8,
     #[node_component(rename = "SortOrder")]
-    pub sort_order: i16,
+    pub(crate) sort_order: i16,
     #[node_component(rename = "Visible", default = true)]
-    pub visible: bool,
+    pub(crate) visible: bool,
     #[node_component(rename = "PixelsPerUnit", default = 100.0_f32)]
-    pub pixels_per_unit: f32,
+    pub(crate) pixels_per_unit: f32,
     /// Wrap width in world units, or zero for unbounded lines.
     #[node_component(rename = "MaxWidth")]
-    pub max_width: f32,
+    pub(crate) max_width: f32,
 }
 
 impl Default for TextRenderer {
@@ -163,8 +163,133 @@ impl Default for TextRenderer {
 }
 
 impl TextRenderer {
-    #[doc(hidden)]
-    pub fn validate(&self) -> Result<(), &'static str> {
+    pub fn text(&self) -> &str {
+        &self.text
+    }
+
+    pub fn set_text(&mut self, text: String) {
+        self.text = text;
+    }
+
+    #[must_use]
+    pub fn with_text(mut self, text: impl Into<String>) -> Self {
+        self.text = text.into();
+        self
+    }
+
+    pub const fn font(&self) -> AssetId {
+        self.font
+    }
+
+    pub fn set_font(&mut self, font: AssetId) {
+        self.font = font;
+    }
+
+    #[must_use]
+    pub const fn with_font(mut self, font: AssetId) -> Self {
+        self.font = font;
+        self
+    }
+
+    pub const fn font_size(&self) -> f32 {
+        self.font_size
+    }
+
+    pub fn set_font_size(&mut self, font_size: f32) {
+        self.font_size = font_size;
+    }
+
+    #[must_use]
+    pub const fn with_font_size(mut self, font_size: f32) -> Self {
+        self.font_size = font_size;
+        self
+    }
+
+    pub const fn color(&self) -> Color {
+        self.color
+    }
+
+    pub fn set_color(&mut self, color: Color) {
+        self.color = color;
+    }
+
+    #[must_use]
+    pub const fn with_color(mut self, color: Color) -> Self {
+        self.color = color;
+        self
+    }
+
+    pub const fn sort_layer(&self) -> u8 {
+        self.sort_layer
+    }
+
+    pub fn set_sort_layer(&mut self, sort_layer: u8) {
+        self.sort_layer = sort_layer;
+    }
+
+    #[must_use]
+    pub const fn with_sort_layer(mut self, sort_layer: u8) -> Self {
+        self.sort_layer = sort_layer;
+        self
+    }
+
+    pub const fn sort_order(&self) -> i16 {
+        self.sort_order
+    }
+
+    pub fn set_sort_order(&mut self, sort_order: i16) {
+        self.sort_order = sort_order;
+    }
+
+    #[must_use]
+    pub const fn with_sort_order(mut self, sort_order: i16) -> Self {
+        self.sort_order = sort_order;
+        self
+    }
+
+    pub const fn visible(&self) -> bool {
+        self.visible
+    }
+
+    pub fn set_visible(&mut self, visible: bool) {
+        self.visible = visible;
+    }
+
+    #[must_use]
+    pub const fn with_visible(mut self, visible: bool) -> Self {
+        self.visible = visible;
+        self
+    }
+
+    pub const fn pixels_per_unit(&self) -> f32 {
+        self.pixels_per_unit
+    }
+
+    pub fn set_pixels_per_unit(&mut self, pixels_per_unit: f32) {
+        self.pixels_per_unit = pixels_per_unit;
+    }
+
+    #[must_use]
+    pub const fn with_pixels_per_unit(mut self, pixels_per_unit: f32) -> Self {
+        self.pixels_per_unit = pixels_per_unit;
+        self
+    }
+
+    pub const fn max_width(&self) -> f32 {
+        self.max_width
+    }
+
+    pub fn set_max_width(&mut self, max_width: f32) {
+        self.max_width = max_width;
+    }
+
+    #[must_use]
+    pub const fn with_max_width(mut self, max_width: f32) -> Self {
+        self.max_width = max_width;
+        self
+    }
+
+    pub(crate) fn validate_internal(&self) -> Result<(), &'static str> {
         if !self.font_size.is_finite() || self.font_size <= 0.0 {
             return Err("FontSize must be finite and greater than zero");
         }

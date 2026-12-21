@@ -30,61 +30,35 @@ fn usages_gathers_renderables_static_batches_and_uninstantiated_store_materials(
     }
 
     let plain_entity = world.spawn();
-    let plain_renderer = MeshRenderer {
-        material: mat_static_mesh,
-        ..Default::default()
-    };
+    let plain_renderer = MeshRenderer::default().with_material(mat_static_mesh);
     world.add_component(plain_entity, plain_renderer);
     let plain_handle = acacia_loader::Handle::new(AssetId::new());
-    world.add_component(
-        plain_entity,
-        MeshFilter {
-            mesh: plain_handle,
-            lod_meshes: Vec::new(),
-        },
-    );
+    world.add_component(plain_entity, MeshFilter::new(plain_handle));
 
     let lod_entity = world.spawn();
-    let lod_renderer = MeshRenderer {
-        material: mat_lod_handle,
-        ..Default::default()
-    };
+    let lod_renderer = MeshRenderer::default().with_material(mat_lod_handle);
     world.add_component(lod_entity, lod_renderer);
     world.add_component(
         lod_entity,
-        MeshFilter {
-            mesh: acacia_loader::Handle::new(AssetId::new()),
-            lod_meshes: vec![acacia_loader::Handle::new(AssetId::new())],
-        },
+        MeshFilter::new(acacia_loader::Handle::new(AssetId::new()))
+            .with_lod_meshes(vec![acacia_loader::Handle::new(AssetId::new())]),
     );
 
     let asset_entity = world.spawn();
-    let asset_renderer = MeshRenderer {
-        material: mat_mesh_asset,
-        ..Default::default()
-    };
+    let asset_renderer = MeshRenderer::default().with_material(mat_mesh_asset);
     world.add_component(asset_entity, asset_renderer);
     let mut lod_mesh = acacia_mesh::cube_mesh();
-    lod_mesh.lods.push(acacia_mesh::LodLevel {
+    acacia_mesh::engine::lods_mut(&mut lod_mesh).push(acacia_mesh::LodLevel {
         mesh: acacia_mesh::cube_mesh(),
         screen_threshold: 0.25,
     });
     let loaded_handle = acacia_loader::Handle::new(AssetId::new());
     loaded_handle.set_loading();
     loaded_handle.set_loaded(lod_mesh);
-    world.add_component(
-        asset_entity,
-        MeshFilter {
-            mesh: loaded_handle,
-            lod_meshes: Vec::new(),
-        },
-    );
+    world.add_component(asset_entity, MeshFilter::new(loaded_handle));
 
     let bb_entity = world.spawn();
-    let bb_renderer = BillboardRenderer {
-        material: mat_billboard,
-        ..Default::default()
-    };
+    let bb_renderer = BillboardRenderer::default().with_material(mat_billboard);
     world.add_component(bb_entity, bb_renderer);
 
     let mut batches = StaticInstanceBatches::new();

@@ -31,20 +31,9 @@ fn spawn(app: &mut App, material: PbrMaterial, x: f32, z: f32, width: f32) {
     let id = MaterialId(AssetId::new());
     app.world.resource_mut::<MaterialStore>().insert(id, material);
     let entity = app.world.spawn();
-    app.world.add_component(
-        entity,
-        MeshFilter {
-            mesh: loaded(cube_mesh()),
-            lod_meshes: Vec::new(),
-        },
-    );
-    app.world.add_component(
-        entity,
-        MeshRenderer {
-            material: id,
-            ..Default::default()
-        },
-    );
+    app.world.add_component(entity, MeshFilter::new(loaded(cube_mesh())));
+    app.world
+        .add_component(entity, MeshRenderer::default().with_material(id));
     app.world.add_component(
         entity,
         WorldTransform3D {
@@ -65,14 +54,14 @@ fn setup(app: &mut App, distance: f32, kind: Kind) {
     app.world
         .get_component_mut::<Camera3D>(cameras[0])
         .unwrap()
-        .projection_type = ProjectionType::Orthographic {
-        left: -1.0,
-        right: 1.0,
-        bottom: -1.0,
-        top: 1.0,
-        near: 0.1,
-        far: 10.0,
-    };
+        .set_projection_type(ProjectionType::Orthographic {
+            left: -1.0,
+            right: 1.0,
+            bottom: -1.0,
+            top: 1.0,
+            near: 0.1,
+            far: 10.0,
+        });
     let cubes: Vec<_> = app
         .world
         .entities()
@@ -80,11 +69,9 @@ fn setup(app: &mut App, distance: f32, kind: Kind) {
         .collect();
     assert_eq!(cubes.len(), 1);
     assert!(app.world.despawn(cubes[0]));
-    let profile = DiffusionProfile {
-        scatter_color: Vec3::new(1.0, 0.4, 0.15),
-        scatter_distance: distance,
-        ..Default::default()
-    };
+    let profile = DiffusionProfile::default()
+        .with_scatter_color(Vec3::new(1.0, 0.4, 0.15))
+        .with_scatter_distance(distance);
     let linked = loaded(profile);
     let step: Vec<_> = (0..64)
         .flat_map(|x| {
@@ -96,18 +83,19 @@ fn setup(app: &mut App, distance: f32, kind: Kind) {
         })
         .collect();
     let normal = texture(64, 1, step);
-    let base = PbrMaterial {
-        base_color: acacia_core::Color::new(0.5, 0.5, 0.5, 1.0),
-        metallic: 0.0,
-        roughness: 1.0,
-        diffusion_profile: Some(linked.clone()),
-        subsurface_mask: 1.0,
-        ..Default::default()
-    };
+    let base = PbrMaterial::default()
+        .with_base_color(acacia_core::Color::new(0.5, 0.5, 0.5, 1.0))
+        .with_metallic(0.0)
+        .with_roughness(1.0)
+        .with_subsurface(acacia_material::Subsurface {
+            profile: Some(linked.clone()),
+            mask: 1.0,
+            ..Default::default()
+        });
     match kind {
         Kind::Step | Kind::Checker => {
             let mut material = base;
-            material.normal_texture = Some(normal);
+            material.set_normal_texture(Some(normal));
             if kind == Kind::Checker {
                 let pixels = (0..64)
                     .flat_map(|i| {
@@ -115,28 +103,29 @@ fn setup(app: &mut App, distance: f32, kind: Kind) {
                         [v, v, v, 255]
                     })
                     .collect();
-                material.albedo_texture = Some(texture(8, 8, pixels));
+                material.set_albedo_texture(Some(texture(8, 8, pixels)));
             }
             spawn(app, material, 0.0, 4.0, 4.0);
         }
         Kind::Uniform => spawn(app, base, 0.0, 4.0, 4.0),
         Kind::ProfileEdge | Kind::DepthEdge | Kind::MaskEdge => {
             let mut left = base;
-            left.normal_texture = Some(texture(1, 1, vec![128, 128, 255, 255]));
-            let mut right = PbrMaterial {
-                base_color: acacia_core::Color::new(0.5, 0.5, 0.5, 1.0),
-                metallic: 0.0,
-                roughness: 1.0,
-                diffusion_profile: Some(if kind == Kind::ProfileEdge {
-                    loaded(profile)
-                } else {
-                    linked
-                }),
-                subsurface_mask: if kind == Kind::MaskEdge { 0.0 } else { 1.0 },
-                normal_texture: Some(texture(1, 1, vec![218, 128, 218, 255])),
-                ..Default::default()
-            };
-            right.subsurface_thickness = 1.0;
+            left.set_normal_texture(Some(texture(1, 1, vec![128, 128, 255, 255])));
+            let right = PbrMaterial::default()
+                .with_base_color(acacia_core::Color::new(0.5, 0.5, 0.5, 1.0))
+                .with_metallic(0.0)
+                .with_roughness(1.0)
+                .with_subsurface(acacia_material::Subsurface {
+                    profile: Some(if kind == Kind::ProfileEdge {
+                        loaded(profile)
+                    } else {
+                        linked
+                    }),
+                    mask: if kind == Kind::MaskEdge { 0.0 } else { 1.0 },
+                    thickness: 1.0,
+                    ..Default::default()
+                })
+                .with_normal_texture(Some(texture(1, 1, vec![218, 128, 218, 255])));
             spawn(app, left, -0.5, 4.0, 1.0);
             spawn(app, right, 0.5, if kind == Kind::DepthEdge { 4.6 } else { 4.0 }, 1.0);
         }

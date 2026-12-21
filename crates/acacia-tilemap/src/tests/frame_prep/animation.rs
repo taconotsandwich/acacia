@@ -28,11 +28,11 @@ fn apply_swaps_uv_and_geom_tables_when_animation_advances() {
         tile_size: UVec2::splat(16),
         tiles: vec![tile0, tile1],
     };
-    let atlas = TextureAtlas {
+    let atlas = acacia_render2d::engine::texture_atlas_from_data(acacia_render2d::engine::TextureAtlasData {
         width: 32,
         height: 16,
         ..Default::default()
-    };
+    });
     let tilemap = Tilemap2D::with_tiles(
         Handle::new(AssetId::new()),
         Handle::new(AssetId::new()),
@@ -84,11 +84,11 @@ fn apply_rebuilds_cached_tables_when_animation_step_advances_again() {
         tile_size: UVec2::splat(16),
         tiles: vec![tile0, tile1],
     };
-    let atlas = TextureAtlas {
+    let atlas = acacia_render2d::engine::texture_atlas_from_data(acacia_render2d::engine::TextureAtlasData {
         width: 32,
         height: 16,
         ..Default::default()
-    };
+    });
     let tilemap = Tilemap2D::with_tiles(
         Handle::new(AssetId::new()),
         Handle::new(AssetId::new()),

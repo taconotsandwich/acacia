@@ -14,9 +14,9 @@ fn rebuild_ribbon_builds_points_and_clears_dirty() {
 
     assert!(line.rebuild_ribbon(None));
 
-    assert!(!line.dirty);
-    assert_eq!(line.ribbon.vertex_count(), 12);
-    let points = line.ribbon.points();
+    assert!(!line.state.dirty);
+    assert_eq!(line.state.ribbon.vertex_count(), 12);
+    let points = line.state.ribbon.points();
     assert_eq!(points.len(), 3);
     let widths: Vec<f32> = points.iter().map(|point| point.width).collect();
     assert_eq!(widths, [0.5, 0.75, 1.0]);
@@ -28,10 +28,10 @@ fn rebuild_ribbon_skips_when_clean() {
     line.set_positions(&[Vec3::ZERO, Vec3::X]);
 
     assert!(line.rebuild_ribbon(None));
-    let revision = line.ribbon.revision();
+    let revision = line.state.ribbon.revision();
 
     assert!(!line.rebuild_ribbon(None));
-    assert_eq!(line.ribbon.revision(), revision);
+    assert_eq!(line.state.ribbon.revision(), revision);
 }
 
 #[test]
@@ -39,15 +39,15 @@ fn rebuild_ribbon_refreshes_after_direct_public_field_edit() {
     let mut line = LineRenderer::default();
     line.set_positions(&[Vec3::ZERO, Vec3::X]);
     assert!(line.rebuild_ribbon(None));
-    let first_revision = line.ribbon.revision();
+    let first_revision = line.state.ribbon.revision();
 
     line.start_width = 3.0;
     line.end_width = 3.0;
 
     assert!(line.rebuild_ribbon(None));
 
-    assert_ne!(line.ribbon.revision(), first_revision);
-    let points = line.ribbon.points();
+    assert_ne!(line.state.ribbon.revision(), first_revision);
+    let points = line.state.ribbon.points();
     assert!(
         points.iter().all(|point| point.width == 3.0),
         "expected direct width edit to rebuild a wider ribbon, got {points:?}"
@@ -63,9 +63,9 @@ fn rebuild_ribbon_clears_points_for_too_few_points() {
     line.set_point_count(1);
     assert!(line.rebuild_ribbon(None));
 
-    assert!(!line.dirty);
-    assert!(line.ribbon.is_empty());
-    assert_eq!(line.ribbon.vertex_count(), 0);
+    assert!(!line.state.dirty);
+    assert!(line.state.ribbon.is_empty());
+    assert_eq!(line.state.ribbon.vertex_count(), 0);
 }
 
 #[test]
@@ -82,7 +82,7 @@ fn rebuild_ribbon_transforms_local_points() {
 
     assert!(line.rebuild_ribbon(Some(&transform)));
 
-    let points = line.ribbon.points();
+    let points = line.state.ribbon.points();
     assert_eq!(points[0].position, [10.0, 0.0, 0.0]);
     assert_eq!(points[1].position, [11.0, 0.0, 0.0]);
 }
@@ -104,12 +104,12 @@ fn rebuild_ribbon_refreshes_local_points_when_transform_changes() {
     };
 
     assert!(line.rebuild_ribbon(Some(&first_transform)));
-    let first_revision = line.ribbon.revision();
+    let first_revision = line.state.ribbon.revision();
 
     assert!(line.rebuild_ribbon(Some(&second_transform)));
 
-    assert_ne!(line.ribbon.revision(), first_revision);
-    let points = line.ribbon.points();
+    assert_ne!(line.state.ribbon.revision(), first_revision);
+    let points = line.state.ribbon.points();
     assert_eq!(points[0].position, [10.0, 0.0, 0.0]);
 }
 
@@ -127,14 +127,14 @@ fn rebuild_ribbon_uses_transformed_z_axis_for_transform_z_alignment() {
 
     assert!(line.rebuild_ribbon(Some(&transform)));
 
-    let params = line.ribbon.params();
+    let params = line.state.ribbon.params();
     assert!(
         Vec3::from(params.transform_z).abs_diff_eq(Vec3::NEG_Y, 1.0e-6),
         "expected the transform's Z axis to turn the ribbon, got {params:?}"
     );
 
     assert!(line.rebuild_ribbon(None));
-    assert_eq!(line.ribbon.params().transform_z, [0.0, 0.0, 1.0]);
+    assert_eq!(line.state.ribbon.params().transform_z, [0.0, 0.0, 1.0]);
 }
 
 #[test]
@@ -152,11 +152,11 @@ fn rebuild_ribbon_refreshes_transform_z_world_space_when_transform_changes() {
     };
 
     assert!(line.rebuild_ribbon(Some(&first_transform)));
-    let first_revision = line.ribbon.revision();
+    let first_revision = line.state.ribbon.revision();
 
     assert!(line.rebuild_ribbon(Some(&second_transform)));
 
-    assert_ne!(line.ribbon.revision(), first_revision);
+    assert_ne!(line.state.ribbon.revision(), first_revision);
 }
 
 #[test]
@@ -169,7 +169,7 @@ fn rebuild_ribbon_closes_loop() {
 
     assert!(line.rebuild_ribbon(None));
 
-    assert_eq!(line.ribbon.vertex_count(), 18);
+    assert_eq!(line.state.ribbon.vertex_count(), 18);
 }
 
 #[test]
@@ -183,7 +183,7 @@ fn rebuild_ribbon_honors_rounded_corners_and_caps() {
 
     assert!(line.rebuild_ribbon(None));
 
-    assert_eq!(line.ribbon.vertex_count(), 48);
+    assert_eq!(line.state.ribbon.vertex_count(), 48);
 }
 
 #[test]
@@ -191,10 +191,10 @@ fn rebuild_ribbon_refreshes_after_rounding_edit() {
     let mut line = LineRenderer::default();
     line.set_positions(&[Vec3::NEG_X, Vec3::ZERO, Vec3::Y]);
     assert!(line.rebuild_ribbon(None));
-    let revision = line.ribbon.revision();
+    let revision = line.state.ribbon.revision();
 
     line.corner_vertices = 1;
 
     assert!(line.rebuild_ribbon(None));
-    assert_ne!(line.ribbon.revision(), revision);
+    assert_ne!(line.state.ribbon.revision(), revision);
 }

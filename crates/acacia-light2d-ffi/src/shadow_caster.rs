@@ -2,6 +2,7 @@ use std::mem::MaybeUninit;
 
 use acacia_ffi_abi::{query_out_slice, slice};
 use acacia_light2d::ShadowCaster;
+use acacia_light2d::engine::apply_set_shadow_caster_shape;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode, report};
@@ -61,7 +62,7 @@ pub unsafe extern "C" fn acacia_shadow_caster_get(entity: FfiEntity, buf: *mut F
                 set_last_error("entity has no ShadowCaster component");
                 return usize::MAX;
             };
-            write_shape(&sc.shape, out)
+            write_shape(sc.shape(), out)
         });
 
         match result {
@@ -113,7 +114,7 @@ pub unsafe extern "C" fn acacia_shadow_caster_set(entity: FfiEntity, verts: *con
             }
             match world.get_component_mut::<ShadowCaster>(e) {
                 Some(sc) => {
-                    sc.shape = new_shape.clone();
+                    apply_set_shadow_caster_shape(sc, new_shape.clone());
                     StatusCode::Ok
                 }
                 None => {
@@ -157,7 +158,7 @@ pub extern "C" fn acacia_shadow_caster_clear(entity: FfiEntity) -> StatusCode {
             }
             match world.get_component_mut::<ShadowCaster>(e) {
                 Some(sc) => {
-                    sc.shape.clear();
+                    apply_set_shadow_caster_shape(sc, Vec::new());
                     StatusCode::Ok
                 }
                 None => {

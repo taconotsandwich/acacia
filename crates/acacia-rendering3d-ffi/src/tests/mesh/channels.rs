@@ -143,7 +143,7 @@ fn null_optional_channel_with_zero_count_is_absent() {
             let status = call_with_null(acacia_mesh_create_from_data, &bytes, channel, 0);
             assert_eq!(status, StatusCode::Ok, "{channel:?}");
             let mesh = scope.with_mut(|world| mesh_for(world, id)).expect("mesh loaded");
-            let (normals, uvs, colors) = (mesh.normals.len(), mesh.uvs.len(), mesh.colors.len());
+            let (normals, uvs, colors) = (mesh.normals().len(), mesh.uvs().len(), mesh.colors().len());
             // Without normals the vertex format is position-only, which drops
             // the uvs as well.
             let expected = match channel {

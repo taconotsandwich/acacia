@@ -21,11 +21,13 @@ use glam::{IVec2, UVec2, Vec2};
 fn loaded_tileset_handle(atlas_id: AssetId, tile_size: UVec2) -> (Handle<Tileset2D>, AssetId) {
     let atlas_handle = Handle::<TextureAtlas>::new(atlas_id);
     atlas_handle.set_loading();
-    atlas_handle.set_loaded(TextureAtlas {
-        width: 64,
-        height: 64,
-        ..Default::default()
-    });
+    atlas_handle.set_loaded(acacia_render2d::engine::texture_atlas_from_data(
+        acacia_render2d::engine::TextureAtlasData {
+            width: 64,
+            height: 64,
+            ..Default::default()
+        },
+    ));
 
     let tileset_id = AssetId::new();
     let tileset_handle = Handle::<Tileset2D>::new(tileset_id);
@@ -49,10 +51,7 @@ fn loaded_tile_data_handle(tiles: Vec<TileCell2D>) -> Handle<TileData2D> {
 fn tilemap_plugins_drive_a_visible_tilemap_through_one_frame() {
     let mut app = App::new();
     app.add_resource(AcaciaRenderer::new());
-    app.add_resource(ScreenSize {
-        width: 256,
-        height: 256,
-    });
+    app.add_resource(ScreenSize::new(256, 256));
     app.add_resource(PixelsPerUnit(DEFAULT_PIXELS_PER_UNIT));
     app.add_plugin(SpritePlugin);
     app.add_plugin(TilemapPlugin2D);
@@ -125,7 +124,7 @@ fn tilemap_plugins_drive_a_visible_tilemap_through_one_frame() {
 fn prepared_frame_excludes_tilemaps_whose_viewport_does_not_intersect() {
     let mut app = App::new();
     app.add_resource(AcaciaRenderer::new());
-    app.add_resource(ScreenSize { width: 32, height: 32 });
+    app.add_resource(ScreenSize::new(32, 32));
     app.add_resource(PixelsPerUnit(DEFAULT_PIXELS_PER_UNIT));
     app.add_plugin(SpritePlugin);
     app.add_plugin(TilemapPlugin2D);
@@ -177,10 +176,7 @@ fn prepared_frame_excludes_tilemaps_whose_viewport_does_not_intersect() {
 fn prepared_frame_is_cleared_when_no_camera_is_active() {
     let mut app = App::new();
     app.add_resource(AcaciaRenderer::new());
-    app.add_resource(ScreenSize {
-        width: 256,
-        height: 256,
-    });
+    app.add_resource(ScreenSize::new(256, 256));
     app.add_resource(PixelsPerUnit(DEFAULT_PIXELS_PER_UNIT));
     app.add_plugin(SpritePlugin);
     app.add_plugin(TilemapPlugin2D);
@@ -238,10 +234,7 @@ fn prepared_frame_is_cleared_when_no_camera_is_active() {
 fn prepared_frame_is_sorted_across_multiple_tilemaps() {
     let mut app = App::new();
     app.add_resource(AcaciaRenderer::new());
-    app.add_resource(ScreenSize {
-        width: 256,
-        height: 256,
-    });
+    app.add_resource(ScreenSize::new(256, 256));
     app.add_resource(PixelsPerUnit(DEFAULT_PIXELS_PER_UNIT));
     app.add_plugin(SpritePlugin);
     app.add_plugin(TilemapPlugin2D);

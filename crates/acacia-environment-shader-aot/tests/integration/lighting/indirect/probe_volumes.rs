@@ -43,19 +43,17 @@ fn check_volume(gpu: &GpuDevice, role: &str) {
         assert!(removed.pixel(removed.width / 2, removed.height / 2).max_element() < 0.0001);
         println!("li33 {role} {config}: sky-positive and removal-black reached");
 
-        let volume = ProbeVolume {
-            size: Vec3::splat(8.0),
-            spacing: 8.0,
-            blend_distance: 0.0,
-            ..Default::default()
-        };
+        let volume = ProbeVolume::default()
+            .with_size(Vec3::splat(8.0))
+            .with_spacing(8.0)
+            .with_blend_distance(0.0);
         let sample = ProbeVolumeSample {
             l0: Vec3::new(0.3, 0.8, 1.5),
             l1: [Vec3::ZERO, Vec3::ZERO, Vec3::new(0.1, -0.2, 0.5)],
             validity: 1.0,
             sky_visibility: [0.0; 4],
         };
-        let data = ProbeVolumeData::from_samples(volume.probe_counts(), &[sample; 8]).unwrap();
+        let data = acacia_light3d::engine::probe_volume_data_from_samples(volume.probe_counts(), &[sample; 8]).unwrap();
         let source_path = "project://assets/volume-room.acacianode";
         let node = "aaeb805e-e015-423f-a99c-ae6869ac63b5".parse().unwrap();
         let key = ProbeVolumeData::baked_path(std::path::Path::new(source_path), node)

@@ -26,45 +26,45 @@ pub(super) fn pipeline_kind_to_u8(kind: MaterialPipelineKind) -> u8 {
 
 pub(super) fn material_base_color(store: &MaterialStore, mat_id: MaterialId) -> Option<[f32; 4]> {
     let color = if let Some(mat) = store.get::<UnlitMaterial>(mat_id) {
-        mat.base_color
+        mat.base_color()
     } else if let Some(mat) = store.get::<LitMaterial>(mat_id) {
-        mat.base_color
+        mat.base_color()
     } else if let Some(mat) = store.get::<PbrMaterial>(mat_id) {
-        mat.base_color
+        mat.base_color()
     } else {
-        store.get::<StylizedMaterial>(mat_id)?.base_color
+        store.get::<StylizedMaterial>(mat_id)?.base_color()
     };
     Some([color.r, color.g, color.b, color.a])
 }
 
 pub(super) fn material_base_texture(store: &MaterialStore, mat_id: MaterialId) -> Option<Option<AssetId>> {
     if let Some(mat) = store.get::<UnlitMaterial>(mat_id) {
-        return Some(mat.albedo_texture.as_ref().map(Handle::id));
+        return Some(mat.albedo_texture().map(Handle::id));
     }
     if let Some(mat) = store.get::<LitMaterial>(mat_id) {
-        return Some(mat.albedo_texture.as_ref().map(Handle::id));
+        return Some(mat.albedo_texture().map(Handle::id));
     }
     if let Some(mat) = store.get::<PbrMaterial>(mat_id) {
-        return Some(mat.albedo_texture.as_ref().map(Handle::id));
+        return Some(mat.albedo_texture().map(Handle::id));
     }
     if let Some(mat) = store.get::<StylizedMaterial>(mat_id) {
-        return Some(mat.albedo_texture.as_ref().map(Handle::id));
+        return Some(mat.albedo_texture().map(Handle::id));
     }
     None
 }
 
 pub(super) fn material_base_runtime_texture(store: &MaterialStore, mat_id: MaterialId) -> Option<Option<u64>> {
     if let Some(mat) = store.get::<UnlitMaterial>(mat_id) {
-        return Some(mat.albedo_runtime_texture.map(|texture| texture.value()));
+        return Some(acacia_material::engine::unlit_base_runtime_texture(mat).map(|texture| texture.value()));
     }
     if let Some(mat) = store.get::<LitMaterial>(mat_id) {
-        return Some(mat.albedo_runtime_texture.map(|texture| texture.value()));
+        return Some(acacia_material::engine::lit_base_runtime_texture(mat).map(|texture| texture.value()));
     }
     if let Some(mat) = store.get::<PbrMaterial>(mat_id) {
-        return Some(mat.albedo_runtime_texture.map(|texture| texture.value()));
+        return Some(acacia_material::engine::pbr_base_runtime_texture(mat).map(|texture| texture.value()));
     }
     if let Some(mat) = store.get::<StylizedMaterial>(mat_id) {
-        return Some(mat.albedo_runtime_texture.map(|texture| texture.value()));
+        return Some(acacia_material::engine::stylized_base_runtime_texture(mat).map(|texture| texture.value()));
     }
     None
 }
@@ -75,23 +75,23 @@ pub(super) fn set_material_base_texture(
     texture: Option<AssetId>,
 ) -> bool {
     if let Some(mat) = store.get_mut::<UnlitMaterial>(mat_id) {
-        mat.albedo_texture = texture.map(Handle::<Texture>::new);
-        mat.albedo_runtime_texture = None;
+        mat.set_albedo_texture(texture.map(Handle::<Texture>::new));
+        acacia_material::engine::set_unlit_base_runtime_texture(mat, None);
         return true;
     }
     if let Some(mat) = store.get_mut::<LitMaterial>(mat_id) {
-        mat.albedo_texture = texture.map(Handle::<Texture>::new);
-        mat.albedo_runtime_texture = None;
+        mat.set_albedo_texture(texture.map(Handle::<Texture>::new));
+        acacia_material::engine::set_lit_base_runtime_texture(mat, None);
         return true;
     }
     if let Some(mat) = store.get_mut::<PbrMaterial>(mat_id) {
-        mat.albedo_texture = texture.map(Handle::<Texture>::new);
-        mat.albedo_runtime_texture = None;
+        mat.set_albedo_texture(texture.map(Handle::<Texture>::new));
+        acacia_material::engine::set_pbr_base_runtime_texture(mat, None);
         return true;
     }
     if let Some(mat) = store.get_mut::<StylizedMaterial>(mat_id) {
-        mat.albedo_texture = texture.map(Handle::<Texture>::new);
-        mat.albedo_runtime_texture = None;
+        mat.set_albedo_texture(texture.map(Handle::<Texture>::new));
+        acacia_material::engine::set_stylized_base_runtime_texture(mat, None);
         return true;
     }
     false
@@ -104,23 +104,23 @@ pub(super) fn set_material_base_runtime_texture(
 ) -> bool {
     let texture = texture.map(|bits| GpuHandle::<RuntimeTexture>::from_bits(bits).unwrap_or(GpuHandle::PLACEHOLDER));
     if let Some(mat) = store.get_mut::<UnlitMaterial>(mat_id) {
-        mat.albedo_texture = None;
-        mat.albedo_runtime_texture = texture;
+        mat.set_albedo_texture(None);
+        acacia_material::engine::set_unlit_base_runtime_texture(mat, texture);
         return true;
     }
     if let Some(mat) = store.get_mut::<LitMaterial>(mat_id) {
-        mat.albedo_texture = None;
-        mat.albedo_runtime_texture = texture;
+        mat.set_albedo_texture(None);
+        acacia_material::engine::set_lit_base_runtime_texture(mat, texture);
         return true;
     }
     if let Some(mat) = store.get_mut::<PbrMaterial>(mat_id) {
-        mat.albedo_texture = None;
-        mat.albedo_runtime_texture = texture;
+        mat.set_albedo_texture(None);
+        acacia_material::engine::set_pbr_base_runtime_texture(mat, texture);
         return true;
     }
     if let Some(mat) = store.get_mut::<StylizedMaterial>(mat_id) {
-        mat.albedo_texture = None;
-        mat.albedo_runtime_texture = texture;
+        mat.set_albedo_texture(None);
+        acacia_material::engine::set_stylized_base_runtime_texture(mat, texture);
         return true;
     }
     false
@@ -157,13 +157,13 @@ pub(super) fn stylized_texture_slot(
 ) -> Option<AssetId> {
     let mat = store.get::<StylizedMaterial>(mat_id)?;
     match slot {
-        StylizedTextureSlot::Normal => mat.normal_texture_asset.as_ref().map(Handle::id),
-        StylizedTextureSlot::Shade => mat.shade_texture_asset.as_ref().map(Handle::id),
-        StylizedTextureSlot::ShadeMask => mat.shade_mask_texture_asset.as_ref().map(Handle::id),
-        StylizedTextureSlot::Matcap => mat.matcap_texture_asset.as_ref().map(Handle::id),
-        StylizedTextureSlot::MatcapMask => mat.matcap_mask_texture_asset.as_ref().map(Handle::id),
-        StylizedTextureSlot::RimMask => mat.rim_mask_texture_asset.as_ref().map(Handle::id),
-        StylizedTextureSlot::OutlineMask => mat.outline_mask_texture_asset.as_ref().map(Handle::id),
+        StylizedTextureSlot::Normal => mat.normal_texture_asset().map(Handle::id),
+        StylizedTextureSlot::Shade => mat.shade_texture_asset().map(Handle::id),
+        StylizedTextureSlot::ShadeMask => mat.shade_mask_texture_asset().map(Handle::id),
+        StylizedTextureSlot::Matcap => mat.matcap_texture_asset().map(Handle::id),
+        StylizedTextureSlot::MatcapMask => mat.matcap_mask_texture_asset().map(Handle::id),
+        StylizedTextureSlot::RimMask => mat.rim_mask_texture_asset().map(Handle::id),
+        StylizedTextureSlot::OutlineMask => mat.outline_mask_texture_asset().map(Handle::id),
     }
 }
 
@@ -178,13 +178,13 @@ pub(super) fn set_stylized_texture_slot(
     };
     let texture = texture.map(Handle::<Texture>::new);
     match slot {
-        StylizedTextureSlot::Normal => mat.normal_texture_asset = texture,
-        StylizedTextureSlot::Shade => mat.shade_texture_asset = texture,
-        StylizedTextureSlot::ShadeMask => mat.shade_mask_texture_asset = texture,
-        StylizedTextureSlot::Matcap => mat.matcap_texture_asset = texture,
-        StylizedTextureSlot::MatcapMask => mat.matcap_mask_texture_asset = texture,
-        StylizedTextureSlot::RimMask => mat.rim_mask_texture_asset = texture,
-        StylizedTextureSlot::OutlineMask => mat.outline_mask_texture_asset = texture,
+        StylizedTextureSlot::Normal => mat.set_normal_texture_asset(texture),
+        StylizedTextureSlot::Shade => mat.set_shade_texture_asset(texture),
+        StylizedTextureSlot::ShadeMask => mat.set_shade_mask_texture_asset(texture),
+        StylizedTextureSlot::Matcap => mat.set_matcap_texture_asset(texture),
+        StylizedTextureSlot::MatcapMask => mat.set_matcap_mask_texture_asset(texture),
+        StylizedTextureSlot::RimMask => mat.set_rim_mask_texture_asset(texture),
+        StylizedTextureSlot::OutlineMask => mat.set_outline_mask_texture_asset(texture),
     }
     true
 }
@@ -212,9 +212,9 @@ pub(super) fn stylized_color_slot(
 ) -> Option<[f32; 4]> {
     let mat = store.get::<StylizedMaterial>(mat_id)?;
     let color = match slot {
-        StylizedColorSlot::Shade => mat.shade_color,
-        StylizedColorSlot::Rim => mat.rim_color,
-        StylizedColorSlot::Outline => mat.outline_color,
+        StylizedColorSlot::Shade => mat.shade_color(),
+        StylizedColorSlot::Rim => mat.rim_color(),
+        StylizedColorSlot::Outline => mat.outline_color(),
     };
     Some([color.r, color.g, color.b, color.a])
 }
@@ -230,9 +230,9 @@ pub(super) fn set_stylized_color_slot(
     };
     let color = acacia_core::Color::new(color[0], color[1], color[2], color[3]);
     match slot {
-        StylizedColorSlot::Shade => mat.shade_color = color,
-        StylizedColorSlot::Rim => mat.rim_color = color,
-        StylizedColorSlot::Outline => mat.outline_color = color,
+        StylizedColorSlot::Shade => mat.set_shade_color(color),
+        StylizedColorSlot::Rim => mat.set_rim_color(color),
+        StylizedColorSlot::Outline => mat.set_outline_color(color),
     }
     true
 }
@@ -264,13 +264,13 @@ pub(super) fn stylized_scalar_slot_from_u8(value: u8) -> Option<StylizedScalarSl
 pub(super) fn stylized_scalar_slot(store: &MaterialStore, mat_id: MaterialId, slot: StylizedScalarSlot) -> Option<f32> {
     let mat = store.get::<StylizedMaterial>(mat_id)?;
     Some(match slot {
-        StylizedScalarSlot::ShadowStrength => mat.shadow_strength,
-        StylizedScalarSlot::ShadowThreshold => mat.shadow_threshold,
-        StylizedScalarSlot::ShadowSoftness => mat.shadow_softness,
-        StylizedScalarSlot::MatcapStrength => mat.matcap_strength,
-        StylizedScalarSlot::RimStrength => mat.rim_strength,
-        StylizedScalarSlot::RimWidth => mat.rim_width,
-        StylizedScalarSlot::OutlineWidth => mat.outline_width,
+        StylizedScalarSlot::ShadowStrength => mat.shadow_strength(),
+        StylizedScalarSlot::ShadowThreshold => mat.shadow_threshold(),
+        StylizedScalarSlot::ShadowSoftness => mat.shadow_softness(),
+        StylizedScalarSlot::MatcapStrength => mat.matcap_strength(),
+        StylizedScalarSlot::RimStrength => mat.rim_strength(),
+        StylizedScalarSlot::RimWidth => mat.rim_width(),
+        StylizedScalarSlot::OutlineWidth => mat.outline_width(),
     })
 }
 
@@ -284,13 +284,13 @@ pub(super) fn set_stylized_scalar_slot(
         return false;
     };
     match slot {
-        StylizedScalarSlot::ShadowStrength => mat.shadow_strength = value,
-        StylizedScalarSlot::ShadowThreshold => mat.shadow_threshold = value,
-        StylizedScalarSlot::ShadowSoftness => mat.shadow_softness = value,
-        StylizedScalarSlot::MatcapStrength => mat.matcap_strength = value,
-        StylizedScalarSlot::RimStrength => mat.rim_strength = value,
-        StylizedScalarSlot::RimWidth => mat.rim_width = value,
-        StylizedScalarSlot::OutlineWidth => mat.outline_width = value,
+        StylizedScalarSlot::ShadowStrength => mat.set_shadow_strength(value),
+        StylizedScalarSlot::ShadowThreshold => mat.set_shadow_threshold(value),
+        StylizedScalarSlot::ShadowSoftness => mat.set_shadow_softness(value),
+        StylizedScalarSlot::MatcapStrength => mat.set_matcap_strength(value),
+        StylizedScalarSlot::RimStrength => mat.set_rim_strength(value),
+        StylizedScalarSlot::RimWidth => mat.set_rim_width(value),
+        StylizedScalarSlot::OutlineWidth => mat.set_outline_width(value),
     }
     true
 }
@@ -298,19 +298,19 @@ pub(super) fn set_stylized_scalar_slot(
 pub(super) fn set_material_base_color(store: &mut MaterialStore, mat_id: MaterialId, color: [f32; 4]) -> bool {
     let color = acacia_core::Color::new(color[0], color[1], color[2], color[3]);
     if let Some(mat) = store.get_mut::<UnlitMaterial>(mat_id) {
-        mat.base_color = color;
+        mat.set_base_color(color);
         return true;
     }
     if let Some(mat) = store.get_mut::<LitMaterial>(mat_id) {
-        mat.base_color = color;
+        mat.set_base_color(color);
         return true;
     }
     if let Some(mat) = store.get_mut::<PbrMaterial>(mat_id) {
-        mat.base_color = color;
+        mat.set_base_color(color);
         return true;
     }
     if let Some(mat) = store.get_mut::<StylizedMaterial>(mat_id) {
-        mat.base_color = color;
+        mat.set_base_color(color);
         return true;
     }
     false
@@ -318,19 +318,19 @@ pub(super) fn set_material_base_color(store: &mut MaterialStore, mat_id: Materia
 
 pub(super) fn set_material_alpha_mode(store: &mut MaterialStore, mat_id: MaterialId, alpha_mode: AlphaMode) -> bool {
     if let Some(mat) = store.get_mut::<UnlitMaterial>(mat_id) {
-        mat.alpha_mode = alpha_mode;
+        mat.set_alpha_mode(alpha_mode);
         return true;
     }
     if let Some(mat) = store.get_mut::<LitMaterial>(mat_id) {
-        mat.alpha_mode = alpha_mode;
+        mat.set_alpha_mode(alpha_mode);
         return true;
     }
     if let Some(mat) = store.get_mut::<PbrMaterial>(mat_id) {
-        mat.alpha_mode = alpha_mode;
+        mat.set_alpha_mode(alpha_mode);
         return true;
     }
     if let Some(mat) = store.get_mut::<StylizedMaterial>(mat_id) {
-        mat.alpha_mode = alpha_mode;
+        mat.set_alpha_mode(alpha_mode);
         return true;
     }
     false
@@ -338,35 +338,35 @@ pub(super) fn set_material_alpha_mode(store: &mut MaterialStore, mat_id: Materia
 
 pub(super) fn material_tiling(store: &MaterialStore, mat_id: MaterialId) -> Option<[f32; 2]> {
     if let Some(mat) = store.get::<UnlitMaterial>(mat_id) {
-        return Some(mat.tiling);
+        return Some(mat.tiling());
     }
     if let Some(mat) = store.get::<LitMaterial>(mat_id) {
-        return Some(mat.tiling);
+        return Some(mat.tiling());
     }
     if let Some(mat) = store.get::<PbrMaterial>(mat_id) {
-        return Some(mat.tiling);
+        return Some(mat.tiling());
     }
     if let Some(mat) = store.get::<StylizedMaterial>(mat_id) {
-        return Some(mat.tiling);
+        return Some(mat.tiling());
     }
     None
 }
 
 pub(super) fn set_material_tiling(store: &mut MaterialStore, mat_id: MaterialId, tiling: [f32; 2]) -> bool {
     if let Some(mat) = store.get_mut::<UnlitMaterial>(mat_id) {
-        mat.tiling = tiling;
+        mat.set_tiling(tiling);
         return true;
     }
     if let Some(mat) = store.get_mut::<LitMaterial>(mat_id) {
-        mat.tiling = tiling;
+        mat.set_tiling(tiling);
         return true;
     }
     if let Some(mat) = store.get_mut::<PbrMaterial>(mat_id) {
-        mat.tiling = tiling;
+        mat.set_tiling(tiling);
         return true;
     }
     if let Some(mat) = store.get_mut::<StylizedMaterial>(mat_id) {
-        mat.tiling = tiling;
+        mat.set_tiling(tiling);
         return true;
     }
     false
@@ -374,35 +374,35 @@ pub(super) fn set_material_tiling(store: &mut MaterialStore, mat_id: MaterialId,
 
 pub(super) fn material_offset(store: &MaterialStore, mat_id: MaterialId) -> Option<[f32; 2]> {
     if let Some(mat) = store.get::<UnlitMaterial>(mat_id) {
-        return Some(mat.offset);
+        return Some(mat.offset());
     }
     if let Some(mat) = store.get::<LitMaterial>(mat_id) {
-        return Some(mat.offset);
+        return Some(mat.offset());
     }
     if let Some(mat) = store.get::<PbrMaterial>(mat_id) {
-        return Some(mat.offset);
+        return Some(mat.offset());
     }
     if let Some(mat) = store.get::<StylizedMaterial>(mat_id) {
-        return Some(mat.offset);
+        return Some(mat.offset());
     }
     None
 }
 
 pub(super) fn set_material_offset(store: &mut MaterialStore, mat_id: MaterialId, offset: [f32; 2]) -> bool {
     if let Some(mat) = store.get_mut::<UnlitMaterial>(mat_id) {
-        mat.offset = offset;
+        mat.set_offset(offset);
         return true;
     }
     if let Some(mat) = store.get_mut::<LitMaterial>(mat_id) {
-        mat.offset = offset;
+        mat.set_offset(offset);
         return true;
     }
     if let Some(mat) = store.get_mut::<PbrMaterial>(mat_id) {
-        mat.offset = offset;
+        mat.set_offset(offset);
         return true;
     }
     if let Some(mat) = store.get_mut::<StylizedMaterial>(mat_id) {
-        mat.offset = offset;
+        mat.set_offset(offset);
         return true;
     }
     false

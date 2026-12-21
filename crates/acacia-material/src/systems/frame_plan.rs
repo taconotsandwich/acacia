@@ -36,8 +36,8 @@ pub(super) fn camera_3d_cameras(world: &World) -> Vec<(i32, RenderOutputDescript
     camera_render_jobs(world)
         .into_iter()
         .map(|job| {
-            if job.camera.render_type == CameraRenderType::Base {
-                base_priority = job.camera.priority;
+            if job.camera.render_type() == CameraRenderType::Base {
+                base_priority = job.camera.priority();
             }
             let view = acacia_render3d::current_render_view_from_camera_3d(job.entity, &job.camera, &job.transform);
             (base_priority, job.render_output(Some(view)))

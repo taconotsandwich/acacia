@@ -14,7 +14,9 @@ pub fn authored_rendering_path(config: &AcaciaRendererConfig) -> Result<Option<R
     }
     config
         .rendering_path
-        .map(|value| RenderingPath::from_authored(value).ok_or(RenderConfigError::InvalidRenderingPath { value }))
+        .map(|value| {
+            crate::engine::rendering_path_from_authored(value).ok_or(RenderConfigError::InvalidRenderingPath { value })
+        })
         .transpose()
 }
 

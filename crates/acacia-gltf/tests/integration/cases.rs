@@ -315,8 +315,8 @@ mod mesh_feature {
         assert_eq!(primary.type_name, "acacia.mesh.mesh");
 
         let mesh = decode_mesh(primary);
-        assert_eq!(mesh.positions.len(), 3);
-        assert_eq!(mesh.indices.len(), 3);
+        assert_eq!(mesh.positions().len(), 3);
+        assert_eq!(mesh.indices().len(), 3);
     }
 
     #[test]
@@ -355,7 +355,7 @@ mod mesh_feature {
         let meshes = mesh_outputs(&imported.result);
         assert_eq!(meshes.len(), 2, "expected one mesh asset per primitive");
         for output in meshes {
-            assert_eq!(decode_mesh(output).indices.len(), 3);
+            assert_eq!(decode_mesh(output).indices().len(), 3);
         }
     }
 
@@ -366,9 +366,9 @@ mod mesh_feature {
         assert_eq!(meshes.len(), 1);
         let mesh = decode_mesh(meshes[0]);
         // A unit box: 24 split corner vertices, 12 triangles.
-        assert_eq!(mesh.positions.len(), 24);
-        assert_eq!(mesh.indices.len(), 36);
-        assert!(!mesh.colors.is_empty(), "COLOR_0 should survive import");
+        assert_eq!(mesh.positions().len(), 24);
+        assert_eq!(mesh.indices().len(), 36);
+        assert!(!mesh.colors().is_empty(), "COLOR_0 should survive import");
     }
 
     #[test]

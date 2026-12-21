@@ -144,20 +144,18 @@ impl SurfaceRenderer {
         });
         let atmosphere = Atmosphere::default();
         let sun = Vec3::new(0.0, 0.05, -1.0).normalize();
-        let radius = atmosphere.planet_radius + atmosphere.altitude(scene.altitude).max(0.01);
+        let radius = atmosphere.planet_radius() + atmosphere.altitude(scene.altitude).max(0.01);
         let transmission = atmosphere.medium().transmittance_to_top(radius, sun.y);
         let entity = app.world.spawn();
         app.world.add_component(entity, atmosphere);
         let entity = app.world.spawn();
         app.world.add_component(
             entity,
-            DirectionalLight3D {
-                atmosphere_light: if reference { AtmosphereLight::None } else { scene.role },
-                color: if reference { transmission } else { Vec3::ONE },
-                intensity: 10_000.0,
-                casts_shadows: false,
-                ..Default::default()
-            },
+            DirectionalLight3D::default()
+                .with_atmosphere_light(if reference { AtmosphereLight::None } else { scene.role })
+                .with_color(if reference { transmission } else { Vec3::ONE })
+                .with_intensity(10_000.0)
+                .with_casts_shadows(false),
         );
         app.world.add_component(
             entity,
@@ -169,15 +167,13 @@ impl SurfaceRenderer {
         let camera = app.world.spawn();
         app.world.add_component(
             camera,
-            Camera3D {
-                clear_mode: CameraClearMode::SolidColor,
-                exposure: ExposureSettings {
+            Camera3D::default()
+                .with_clear_mode(CameraClearMode::SolidColor)
+                .with_exposure(ExposureSettings {
                     mode: Some(ExposureMode::Fixed),
                     ev100: 11.0,
                     ..Default::default()
-                },
-                ..Default::default()
-            },
+                }),
         );
         app.world.add_component(
             camera,
@@ -202,64 +198,43 @@ impl SurfaceRenderer {
         match scene.kind {
             MaterialPipelineKind::Pbr => store.insert(
                 material,
-                PbrMaterial {
-                    base_color,
-                    transmission: scene.transmission,
-                    lobe_flags: if scene.transmission > 0.0 {
-                        acacia_material::MATERIAL_FLAG_TRANSMISSION
-                    } else {
-                        0
-                    },
-                    metallic: 0.0,
-                    roughness: 1.0,
-                    alpha_mode,
-                    ..Default::default()
-                },
+                PbrMaterial::default()
+                    .with_base_color(base_color)
+                    .with_transmission(acacia_material::Transmission {
+                        factor: scene.transmission,
+                        ..Default::default()
+                    })
+                    .with_metallic(0.0)
+                    .with_roughness(1.0)
+                    .with_alpha_mode(alpha_mode),
             ),
             MaterialPipelineKind::Unlit => store.insert(
                 material,
-                UnlitMaterial {
-                    base_color,
-                    alpha_mode,
-                    ..Default::default()
-                },
+                UnlitMaterial::default()
+                    .with_base_color(base_color)
+                    .with_alpha_mode(alpha_mode),
             ),
             MaterialPipelineKind::Lit => store.insert(
                 material,
-                LitMaterial {
-                    base_color,
-                    alpha_mode,
-                    ..Default::default()
-                },
+                LitMaterial::default()
+                    .with_base_color(base_color)
+                    .with_alpha_mode(alpha_mode),
             ),
             MaterialPipelineKind::Stylized => store.insert(
                 material,
-                StylizedMaterial {
-                    base_color,
-                    shade_color: base_color,
-                    rim_strength: 0.0,
-                    matcap_strength: 0.0,
-                    outline_width: 0.0,
-                    alpha_mode,
-                    ..Default::default()
-                },
+                StylizedMaterial::default()
+                    .with_base_color(base_color)
+                    .with_shade_color(base_color)
+                    .with_rim_strength(0.0)
+                    .with_matcap_strength(0.0)
+                    .with_outline_width(0.0)
+                    .with_alpha_mode(alpha_mode),
             ),
         };
         let cube = app.world.spawn();
-        app.world.add_component(
-            cube,
-            MeshFilter {
-                mesh: self.mesh.clone(),
-                lod_meshes: Vec::new(),
-            },
-        );
-        app.world.add_component(
-            cube,
-            MeshRenderer {
-                material,
-                ..Default::default()
-            },
-        );
+        app.world.add_component(cube, MeshFilter::new(self.mesh.clone()));
+        app.world
+            .add_component(cube, MeshRenderer::default().with_material(material));
         app.world.add_component(
             cube,
             WorldTransform3D {

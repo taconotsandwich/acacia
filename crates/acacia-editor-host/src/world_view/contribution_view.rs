@@ -45,7 +45,7 @@ impl ContributionView {
         };
         app.world.insert_resource(window.clone());
         app.world.insert_resource(acacia_window::Windows::from_primary(window));
-        app.world.insert_resource(acacia_render::ScreenSize { width, height });
+        app.world.insert_resource(acacia_render::ScreenSize::new(width, height));
         Self {
             app,
             entity_to_node: HashMap::new(),

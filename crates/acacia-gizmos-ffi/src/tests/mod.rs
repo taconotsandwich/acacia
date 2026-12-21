@@ -31,10 +31,10 @@ fn submit_batch_decodes_2d_and_3d_streams_into_world() {
         scope.with_mut(|world| {
             let cfg = GizmoConfigStore::new();
             let mut batch3 = GizmoPrimitiveBatch::default();
-            world.resource::<Gizmos3D>().collect_into(&cfg, &mut batch3);
+            acacia_gizmos::engine::collect_gizmos_3d(&world.resource::<Gizmos3D>(), &cfg, &mut batch3);
             assert_eq!(batch3.segments.len(), 1);
             let mut batch2 = GizmoPrimitiveBatch::default();
-            world.resource::<Gizmos2D>().collect_into(&cfg, &mut batch2);
+            acacia_gizmos::engine::collect_gizmos_2d(&world.resource::<Gizmos2D>(), &cfg, &mut batch2);
             assert!(batch2.segments.len() >= 16);
         });
 
@@ -42,10 +42,10 @@ fn submit_batch_decodes_2d_and_3d_streams_into_world() {
         scope.with_mut(|world| {
             let cfg = GizmoConfigStore::new();
             let mut batch2 = GizmoPrimitiveBatch::default();
-            world.resource::<Gizmos2D>().collect_into(&cfg, &mut batch2);
+            acacia_gizmos::engine::collect_gizmos_2d(&world.resource::<Gizmos2D>(), &cfg, &mut batch2);
             assert!(batch2.is_empty());
             let mut batch3 = GizmoPrimitiveBatch::default();
-            world.resource::<Gizmos3D>().collect_into(&cfg, &mut batch3);
+            acacia_gizmos::engine::collect_gizmos_3d(&world.resource::<Gizmos3D>(), &cfg, &mut batch3);
             assert_eq!(batch3.segments.len(), 1);
         });
 
@@ -53,7 +53,7 @@ fn submit_batch_decodes_2d_and_3d_streams_into_world() {
         scope.with_mut(|world| {
             let cfg = GizmoConfigStore::new();
             let mut batch3 = GizmoPrimitiveBatch::default();
-            world.resource::<Gizmos3D>().collect_into(&cfg, &mut batch3);
+            acacia_gizmos::engine::collect_gizmos_3d(&world.resource::<Gizmos3D>(), &cfg, &mut batch3);
             assert!(batch3.is_empty());
         });
     })

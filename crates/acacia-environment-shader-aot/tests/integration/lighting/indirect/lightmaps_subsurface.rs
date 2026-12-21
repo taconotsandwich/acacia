@@ -43,9 +43,15 @@ fn setup(gpu: &GpuDevice, shaders: &Arc<ShaderLibrary>, samples: u32) -> (LitSce
     scene.without_temporal_accumulation();
     let wall = scene.wall_entity();
     let mut mesh = cube_mesh();
-    mesh.uv_sets.resize_with(2, Vec::new);
-    mesh.uv_sets[1] = mesh.uvs.clone();
-    scene.world_mut().get_component_mut::<MeshFilter>(wall).unwrap().mesh = loaded(mesh);
+    let uvs = mesh.uvs().to_vec();
+    let uv_sets = acacia_mesh::engine::uv_sets_mut(&mut mesh);
+    uv_sets.resize_with(2, Vec::new);
+    uv_sets[1] = uvs;
+    scene
+        .world_mut()
+        .get_component_mut::<MeshFilter>(wall)
+        .unwrap()
+        .set_mesh(loaded(mesh));
     let source_path = "project://assets/lightmap-scattering.acacianode";
     let node = "5ae60aa1-774d-4588-9ffc-b48ae1ac7307".parse().unwrap();
     let key = LightmapData::baked_path(Path::new(source_path), node)
@@ -63,7 +69,7 @@ fn setup(gpu: &GpuDevice, shaders: &Arc<ShaderLibrary>, samples: u32) -> (LitSce
             sky_visibility: [0.0; 4],
         })
         .collect();
-    let data = LightmapData::from_samples([EDGE as u32, 1], &values).unwrap();
+    let data = acacia_light3d::engine::lightmap_data_from_samples([EDGE as u32, 1], &values).unwrap();
     let (_, handles) = super::reflection_assets::packed_assets::<LightmapData>(
         &mut scene,
         source_path,
@@ -103,22 +109,25 @@ fn render(
         .world_mut()
         .get_component_mut::<MeshRenderer>(wall)
         .unwrap()
-        .global_illumination = if baked {
-        GlobalIllumination::Lightmap
-    } else {
-        GlobalIllumination::ProbeVolumes
-    };
-    scene.paint(PbrMaterial {
-        base_color: acacia_core::Color::new(albedo.x, albedo.y, albedo.z, 1.0),
-        metallic: 0.0,
-        roughness: 1.0,
-        diffusion_profile: Some(profile.clone()),
-        subsurface_mask: mask,
-        emissive_color: [1.0; 3],
-        emissive_strength: if authored_emission { 0.3 } else { 0.0 },
-        emissive_texture: Some(emission.clone()),
-        ..Default::default()
-    });
+        .set_global_illumination(if baked {
+            GlobalIllumination::Lightmap
+        } else {
+            GlobalIllumination::ProbeVolumes
+        });
+    scene.paint(
+        PbrMaterial::default()
+            .with_base_color(acacia_core::Color::new(albedo.x, albedo.y, albedo.z, 1.0))
+            .with_metallic(0.0)
+            .with_roughness(1.0)
+            .with_subsurface(acacia_material::Subsurface {
+                profile: Some(profile.clone()),
+                mask,
+                ..Default::default()
+            })
+            .with_emissive_color([1.0; 3])
+            .with_emissive_strength(if authored_emission { 0.3 } else { 0.0 })
+            .with_emissive_texture(Some(emission.clone())),
+    );
     let frame = scene.render();
     let pixels = (0..frame.height)
         .flat_map(|y| (0..frame.width).map(move |x| (x, y)))
@@ -140,11 +149,11 @@ fn check(gpu: &GpuDevice, role: &str) {
     for samples in [1, 4] {
         let (mut scene, _handles) = setup(gpu, &shaders, samples);
         let profile = |distance| {
-            loaded(DiffusionProfile {
-                scatter_color: Vec3::new(1.0, 0.4, 0.15),
-                scatter_distance: distance,
-                ..Default::default()
-            })
+            loaded(
+                DiffusionProfile::default()
+                    .with_scatter_color(Vec3::new(1.0, 0.4, 0.15))
+                    .with_scatter_distance(distance),
+            )
         };
         let narrow = profile(0.000001);
         let wide = profile(0.3);

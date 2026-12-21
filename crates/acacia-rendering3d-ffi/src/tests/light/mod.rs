@@ -401,7 +401,7 @@ fn deferred_light_read_your_writes() {
         // Live component is untouched (write was only deferred + overlaid).
         scope.with_mut(|world| {
             let live = world.get_component::<acacia_light3d::PointLight3D>(e).unwrap();
-            assert_eq!(live.intensity, 1.0, "live world must not be mutated");
+            assert_eq!(live.intensity(), 1.0, "live world must not be mutated");
         });
 
         end_script_overlay();

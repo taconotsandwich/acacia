@@ -68,7 +68,7 @@ pub(super) fn is_skinned(renderer: &SkinnedMeshRenderer) -> bool {
 pub(super) fn valid_deformation_inputs(mesh: &Mesh, renderer: &SkinnedMeshRenderer) -> bool {
     // Morph extents are finite exactly when every delta and weighted sum is,
     // and the input buffer holds at most one weight per target.
-    if mesh.positions.is_empty()
+    if mesh.positions().is_empty()
         || renderer
             .morphs
             .as_ref()
@@ -84,7 +84,7 @@ pub(super) fn valid_deformation_inputs(mesh: &Mesh, renderer: &SkinnedMeshRender
         .skin_matrices()
         .iter()
         .all(|matrix| matrix.to_cols_array().iter().all(|value| value.is_finite()))
-        && renderer.influences().len() == mesh.positions.len()
+        && renderer.influences().len() == mesh.positions().len()
         && renderer.influences().iter().all(|influence| {
             let mut total = 0.0;
             for (joint, weight) in influence.joints().into_iter().zip(influence.weights()) {

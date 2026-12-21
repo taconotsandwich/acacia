@@ -47,10 +47,7 @@ fn build_app(gpu: &GpuDevice) -> (App, acacia_loader::Handle<Mesh>) {
     app.add_plugin(LitPlugin);
     app.add_plugin(PbrPlugin);
     acacia_render::config::assemble_default_renderers(&mut app.world).unwrap();
-    app.add_resource(ScreenSize {
-        width: SIZE,
-        height: SIZE,
-    });
+    app.add_resource(ScreenSize::new(SIZE, SIZE));
     app.world.register_component::<WorldTransform3D>("WorldTransform3D");
     app.world.register_component::<RenderLayers>("RenderLayers");
 
@@ -66,13 +63,9 @@ fn build_app(gpu: &GpuDevice) -> (App, acacia_loader::Handle<Mesh>) {
 
 fn unlit_mat(app: &mut App, r: f32, g: f32, b: f32) -> MaterialId {
     let id = MaterialId(AssetId::new());
-    app.world.resource_mut::<MaterialStore>().insert(
-        id,
-        UnlitMaterial {
-            base_color: Color::new(r, g, b, 1.0),
-            ..Default::default()
-        },
-    );
+    app.world
+        .resource_mut::<MaterialStore>()
+        .insert(id, UnlitMaterial::default().with_base_color(Color::new(r, g, b, 1.0)));
     id
 }
 
@@ -80,11 +73,9 @@ fn unlit_blend_mat(app: &mut App, r: f32, g: f32, b: f32, a: f32) -> MaterialId 
     let id = MaterialId(AssetId::new());
     app.world.resource_mut::<MaterialStore>().insert(
         id,
-        UnlitMaterial {
-            base_color: Color::new(r, g, b, a),
-            alpha_mode: AlphaMode::Blend,
-            ..Default::default()
-        },
+        UnlitMaterial::default()
+            .with_base_color(Color::new(r, g, b, a))
+            .with_alpha_mode(AlphaMode::Blend),
     );
     id
 }
@@ -97,20 +88,9 @@ fn spawn_cube(
     layer: u32,
 ) -> acacia_core::Entity {
     let entity = app.world.spawn();
-    app.world.add_component(
-        entity,
-        MeshFilter {
-            mesh: mesh.clone(),
-            lod_meshes: Vec::new(),
-        },
-    );
-    app.world.add_component(
-        entity,
-        MeshRenderer {
-            material,
-            ..Default::default()
-        },
-    );
+    app.world.add_component(entity, MeshFilter::new(mesh.clone()));
+    app.world
+        .add_component(entity, MeshRenderer::default().with_material(material));
     app.world.add_component(
         entity,
         WorldTransform3D {
@@ -134,21 +114,19 @@ fn check_extra_camera_gpu_cull(gpu: &GpuDevice) {
     let main_cam = app.world.spawn();
     app.world.add_component(
         main_cam,
-        Camera3D {
-            priority: 10,
-            culling_mask: 1,
-            clear_mode: CameraClearMode::SolidColor,
-            clear_color: [0.0, 0.0, 0.0, 1.0],
-            projection_type: ProjectionType::Orthographic {
+        Camera3D::default()
+            .with_priority(10)
+            .with_culling_mask(1)
+            .with_clear_mode(CameraClearMode::SolidColor)
+            .with_clear_color([0.0, 0.0, 0.0, 1.0])
+            .with_projection_type(ProjectionType::Orthographic {
                 left: -2.0,
                 right: 2.0,
                 bottom: -2.0,
                 top: 2.0,
                 near: 0.1,
                 far: 20.0,
-            },
-            ..Default::default()
-        },
+            }),
     );
     app.world.add_component(
         main_cam,
@@ -164,22 +142,20 @@ fn check_extra_camera_gpu_cull(gpu: &GpuDevice) {
         .resource_mut::<RenderTextureRegistry>()
         .create(SIZE, SIZE, TextureFormat::Rgba8UnormSrgb)
         .expect("extra camera render texture");
-    let extra_camera_cfg = Camera3D {
-        priority: 0,
-        culling_mask: (1 << 1) | (1 << 2),
-        target_texture: extra_rt.value(),
-        clear_mode: CameraClearMode::SolidColor,
-        clear_color: [0.0, 0.0, 0.0, 1.0],
-        projection_type: ProjectionType::Orthographic {
+    let extra_camera_cfg = Camera3D::default()
+        .with_priority(0)
+        .with_culling_mask((1 << 1) | (1 << 2))
+        .with_target_texture(extra_rt.value())
+        .with_clear_mode(CameraClearMode::SolidColor)
+        .with_clear_color([0.0, 0.0, 0.0, 1.0])
+        .with_projection_type(ProjectionType::Orthographic {
             left: -4.0,
             right: 4.0,
             bottom: -4.0,
             top: 4.0,
             near: 0.1,
             far: 20.0,
-        },
-        ..Default::default()
-    };
+        });
     let extra_transform = WorldTransform3D {
         position: Vec3::new(0.0, 0.0, 6.0),
         rotation: Quat::from_rotation_y(std::f32::consts::PI),
@@ -212,7 +188,7 @@ fn check_extra_camera_gpu_cull(gpu: &GpuDevice) {
         key: 0,
     };
     app.world.add_component(owner.entity, RenderLayers(1 << 2));
-    let mesh_bounds = cube.get().expect("cube mesh loaded").bounds;
+    let mesh_bounds = cube.get().expect("cube mesh loaded").bounds();
     let mesh_radius = mesh_bounds.half_extents().length();
     let static_positions = [Vec3::new(2.0, 0.0, 0.0), Vec3::new(24.0, 0.0, 0.0)];
     let static_records: Vec<InstanceData> = static_positions
@@ -238,7 +214,7 @@ fn check_extra_camera_gpu_cull(gpu: &GpuDevice) {
     // CPU reference visibility for extra camera.
     let extra_frustum = extra_camera_cfg.frustum(&extra_transform);
     let cpu_visible = |pos: Vec3, layer: u32| {
-        RenderLayers(1 << layer).intersects(extra_camera_cfg.culling_mask)
+        RenderLayers(1 << layer).intersects(extra_camera_cfg.culling_mask())
             && extra_frustum.contains_sphere(pos, mesh_radius)
     };
     assert!(cpu_visible(Vec3::new(-2.0, 0.0, 0.0), 1));
@@ -255,7 +231,7 @@ fn check_extra_camera_gpu_cull(gpu: &GpuDevice) {
         .world
         .resource::<RenderTextureRegistry>()
         .get(extra_rt)
-        .and_then(|rt| rt.color_texture)
+        .and_then(|rt| acacia_gpu::engine::RenderTextureState::of(rt).color_texture)
         .expect("extra camera color texture");
     let pixels = pollster::block_on(acacia_gpu::read_texture_rgba8(
         gpu,
@@ -325,22 +301,20 @@ fn probe_capture_gpu_culls_faces_and_layers_against_cpu_reference() {
     let main_cam = app.world.spawn();
     app.world.add_component(
         main_cam,
-        Camera3D {
-            clear_mode: CameraClearMode::SolidColor,
-            clear_color: [0.0, 0.0, 0.0, 1.0],
-            exposure: acacia_render3d::ExposureSettings {
+        Camera3D::default()
+            .with_clear_mode(CameraClearMode::SolidColor)
+            .with_clear_color([0.0, 0.0, 0.0, 1.0])
+            .with_exposure(acacia_render3d::ExposureSettings {
                 mode: Some(acacia_render::camera::ExposureMode::Fixed),
                 ev100: 0.0,
                 ..Default::default()
-            },
-            projection_type: ProjectionType::Perspective {
+            })
+            .with_projection_type(ProjectionType::Perspective {
                 fov_y: std::f32::consts::FRAC_PI_3,
                 aspect: 1.0,
                 near: 0.1,
                 far: 40.0,
-            },
-            ..Default::default()
-        },
+            }),
     );
     app.world.add_component(
         main_cam,
@@ -355,28 +329,15 @@ fn probe_capture_gpu_culls_faces_and_layers_against_cpu_reference() {
     let mirror_mat = MaterialId(AssetId::new());
     app.world.resource_mut::<MaterialStore>().insert(
         mirror_mat,
-        PbrMaterial {
-            base_color: Color::WHITE,
-            metallic: 1.0,
-            roughness: 0.0,
-            ..Default::default()
-        },
+        PbrMaterial::default()
+            .with_base_color(Color::WHITE)
+            .with_metallic(1.0)
+            .with_roughness(0.0),
     );
     let mirror = app.world.spawn();
-    app.world.add_component(
-        mirror,
-        MeshFilter {
-            mesh: cube.clone(),
-            lod_meshes: Vec::new(),
-        },
-    );
-    app.world.add_component(
-        mirror,
-        MeshRenderer {
-            material: mirror_mat,
-            ..Default::default()
-        },
-    );
+    app.world.add_component(mirror, MeshFilter::new(cube.clone()));
+    app.world
+        .add_component(mirror, MeshRenderer::default().with_material(mirror_mat));
     app.world.add_component(
         mirror,
         WorldTransform3D {
@@ -391,17 +352,15 @@ fn probe_capture_gpu_culls_faces_and_layers_against_cpu_reference() {
     let probe = app.world.spawn();
     app.world.add_component(
         probe,
-        ReflectionProbe {
-            mode: ReflectionProbeMode::Realtime,
-            update: ReflectionProbeUpdate::EveryFrame,
-            time_sliced: false,
-            culling_mask: 1 << 1,
-            size: Vec3::splat(30.0),
-            radius: 20.0,
-            blend_distance: 0.0,
-            box_projection: false,
-            ..Default::default()
-        },
+        ReflectionProbe::default()
+            .with_mode(ReflectionProbeMode::Realtime)
+            .with_update(ReflectionProbeUpdate::EveryFrame)
+            .with_time_sliced(false)
+            .with_culling_mask(1 << 1)
+            .with_size(Vec3::splat(30.0))
+            .with_radius(20.0)
+            .with_blend_distance(0.0)
+            .with_box_projection(false),
     );
     app.world.add_component(
         probe,
@@ -415,28 +374,15 @@ fn probe_capture_gpu_culls_faces_and_layers_against_cpu_reference() {
     let green_emit = MaterialId(AssetId::new());
     app.world.resource_mut::<MaterialStore>().insert(
         green_emit,
-        PbrMaterial {
-            base_color: Color::BLACK,
-            emissive_color: [0.0, 1.0, 0.0],
-            emissive_strength: 16.0,
-            ..Default::default()
-        },
+        PbrMaterial::default()
+            .with_base_color(Color::BLACK)
+            .with_emissive_color([0.0, 1.0, 0.0])
+            .with_emissive_strength(16.0),
     );
     let green_panel = app.world.spawn();
-    app.world.add_component(
-        green_panel,
-        MeshFilter {
-            mesh: cube.clone(),
-            lod_meshes: Vec::new(),
-        },
-    );
-    app.world.add_component(
-        green_panel,
-        MeshRenderer {
-            material: green_emit,
-            ..Default::default()
-        },
-    );
+    app.world.add_component(green_panel, MeshFilter::new(cube.clone()));
+    app.world
+        .add_component(green_panel, MeshRenderer::default().with_material(green_emit));
     app.world.add_component(
         green_panel,
         WorldTransform3D {
@@ -451,28 +397,15 @@ fn probe_capture_gpu_culls_faces_and_layers_against_cpu_reference() {
     let red_emit = MaterialId(AssetId::new());
     app.world.resource_mut::<MaterialStore>().insert(
         red_emit,
-        PbrMaterial {
-            base_color: Color::BLACK,
-            emissive_color: [1.0, 0.0, 0.0],
-            emissive_strength: 16.0,
-            ..Default::default()
-        },
+        PbrMaterial::default()
+            .with_base_color(Color::BLACK)
+            .with_emissive_color([1.0, 0.0, 0.0])
+            .with_emissive_strength(16.0),
     );
     let red_panel = app.world.spawn();
-    app.world.add_component(
-        red_panel,
-        MeshFilter {
-            mesh: cube,
-            lod_meshes: Vec::new(),
-        },
-    );
-    app.world.add_component(
-        red_panel,
-        MeshRenderer {
-            material: red_emit,
-            ..Default::default()
-        },
-    );
+    app.world.add_component(red_panel, MeshFilter::new(cube));
+    app.world
+        .add_component(red_panel, MeshRenderer::default().with_material(red_emit));
     app.world.add_component(
         red_panel,
         WorldTransform3D {
@@ -545,15 +478,12 @@ fn gpu_shadow_cull_matches_cpu_caster_sets_per_view_and_uses_table_lod() {
     let camera = app.world.spawn();
     app.world.add_component(
         camera,
-        Camera3D {
-            projection_type: ProjectionType::Perspective {
-                fov_y: std::f32::consts::FRAC_PI_2,
-                aspect: 1.0,
-                near: 0.1,
-                far: 120.0,
-            },
-            ..Default::default()
-        },
+        Camera3D::default().with_projection_type(ProjectionType::Perspective {
+            fov_y: std::f32::consts::FRAC_PI_2,
+            aspect: 1.0,
+            near: 0.1,
+            far: 120.0,
+        }),
     );
     app.world.add_component(
         camera,
@@ -565,13 +495,8 @@ fn gpu_shadow_cull_matches_cpu_caster_sets_per_view_and_uses_table_lod() {
     );
 
     let sun = app.world.spawn();
-    app.world.add_component(
-        sun,
-        DirectionalLight3D {
-            casts_shadows: true,
-            ..Default::default()
-        },
-    );
+    app.world
+        .add_component(sun, DirectionalLight3D::default().with_casts_shadows(true));
     app.world.add_component(
         sun,
         WorldTransform3D {
@@ -581,14 +506,8 @@ fn gpu_shadow_cull_matches_cpu_caster_sets_per_view_and_uses_table_lod() {
     );
 
     let point = app.world.spawn();
-    app.world.add_component(
-        point,
-        PointLight3D {
-            range: 25.0,
-            casts_shadows: true,
-            ..Default::default()
-        },
-    );
+    app.world
+        .add_component(point, PointLight3D::default().with_range(25.0).with_casts_shadows(true));
     app.world.add_component(
         point,
         WorldTransform3D {
@@ -598,14 +517,8 @@ fn gpu_shadow_cull_matches_cpu_caster_sets_per_view_and_uses_table_lod() {
     );
 
     let spot = app.world.spawn();
-    app.world.add_component(
-        spot,
-        SpotLight {
-            range: 30.0,
-            casts_shadows: true,
-            ..Default::default()
-        },
-    );
+    app.world
+        .add_component(spot, SpotLight::default().with_range(30.0).with_casts_shadows(true));
     app.world.add_component(
         spot,
         WorldTransform3D {
@@ -621,7 +534,7 @@ fn gpu_shadow_cull_matches_cpu_caster_sets_per_view_and_uses_table_lod() {
         .insert(material, PbrMaterial::default());
 
     let mut spawn_caster = |pos: Vec3, scale: f32, use_lod1: bool| -> acacia_core::Entity {
-        let lod1_mesh = Mesh {
+        let lod1_mesh = acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData {
             positions: vec![[0.0, 0.0, 0.0], [0.5, 0.0, 0.0], [0.0, 0.5, 0.0]],
             normals: vec![[0.0, 0.0, 1.0]; 3],
             uvs: vec![[0.0, 0.0]; 3],
@@ -632,27 +545,18 @@ fn gpu_shadow_cull_matches_cpu_caster_sets_per_view_and_uses_table_lod() {
             bounds: Aabb3D::new(Vec3::splat(-0.5), Vec3::splat(0.5)),
             vertex_format: MeshVertexAttributes::PositionNormalUV,
             lods: Vec::new(),
-        };
+        });
         let filter = if use_lod1 {
-            MeshFilter {
-                mesh: shared_cube.clone(),
-                lod_meshes: vec![shared_cube.clone(), acacia_shader_test_support::loaded(lod1_mesh)],
-            }
+            MeshFilter::new(shared_cube.clone())
+                .with_lod_meshes(vec![shared_cube.clone(), acacia_shader_test_support::loaded(lod1_mesh)])
         } else {
-            MeshFilter {
-                mesh: shared_cube.clone(),
-                lod_meshes: Vec::new(),
-            }
+            MeshFilter::new(shared_cube.clone())
         };
         let entity = app.world.spawn();
         app.world.add_component(entity, filter);
         app.world.add_component(
             entity,
-            MeshRenderer {
-                material,
-                casts_shadows: true,
-                ..Default::default()
-            },
+            MeshRenderer::default().with_material(material).with_casts_shadows(true),
         );
         app.world.add_component(
             entity,
@@ -723,7 +627,7 @@ fn gpu_shadow_cull_matches_cpu_caster_sets_per_view_and_uses_table_lod() {
 
         app.world
             .query_each::<(acacia_core::Entity, &MeshRenderer), acacia_ecs::Active, ()>(|(entity, renderer)| {
-                if !renderer.casts_shadows {
+                if !renderer.casts_shadows() {
                     return;
                 }
                 if let Some(slot) = table.slot_of(entity) {

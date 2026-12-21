@@ -189,14 +189,14 @@ fn entity_bounding_sphere(
         return mesh_filter
             .mesh
             .get()
-            .map(|mesh| render_bounding_sphere(&mesh.bounds, transform, Some(skinned)))
+            .map(|mesh| render_bounding_sphere(&mesh.bounds(), transform, Some(skinned)))
             .unwrap_or((transform.position, 0.0));
     }
     let selected = mesh_filter.lod_mesh(lod_level);
     selected
         .get()
         .or_else(|| mesh_filter.mesh.get())
-        .map(|mesh| bounding_sphere(&mesh.bounds, transform))
+        .map(|mesh| bounding_sphere(&mesh.bounds(), transform))
         .unwrap_or((transform.position, 0.0))
 }
 

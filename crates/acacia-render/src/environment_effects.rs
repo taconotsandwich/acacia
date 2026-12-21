@@ -79,7 +79,7 @@ impl From<EnvironmentEffects> for u8 {
 impl TryFrom<u8> for EnvironmentEffects {
     type Error = &'static str;
 
-    fn try_from(bits: u8) -> Result<Self, Self::Error> {
+    fn try_from(bits: u8) -> Result<Self, &'static str> {
         Self::from_bits(bits).ok_or("environment effects contain unknown bits")
     }
 }

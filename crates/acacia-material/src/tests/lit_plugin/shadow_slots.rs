@@ -3,13 +3,7 @@ use acacia_light3d::shadow::LightShadowSlots;
 
 pub(super) fn check_co_resident_components(mut world: World) {
     let entity = world.spawn();
-    world.add_component(
-        entity,
-        RectLight {
-            casts_shadows: false,
-            ..Default::default()
-        },
-    );
+    world.add_component(entity, RectLight::default().with_casts_shadows(false));
     world.add_component(entity, DiscLight::default());
     world.add_component(entity, WorldTransform3D::identity());
     let slot = |light_index, start| LightShadowSlots {
@@ -30,14 +24,23 @@ pub(super) fn check_co_resident_components(mut world: World) {
     };
     let disabled_rect = records(&read_uploaded_lights(&mut world));
 
-    world.get_component_mut::<RectLight>(entity).unwrap().casts_shadows = true;
+    world
+        .get_component_mut::<RectLight>(entity)
+        .unwrap()
+        .set_casts_shadows(true);
     world.resource_mut::<ShadowState>().light_slots.insert(0, slot(0, 5));
     let both_enabled = records(&read_uploaded_lights(&mut world));
 
     // Upload must still honor the current authoring flags if prepared state
     // survives while a light is disabled between the two prepare systems.
-    world.get_component_mut::<RectLight>(entity).unwrap().casts_shadows = false;
-    world.get_component_mut::<DiscLight>(entity).unwrap().casts_shadows = false;
+    world
+        .get_component_mut::<RectLight>(entity)
+        .unwrap()
+        .set_casts_shadows(false);
+    world
+        .get_component_mut::<DiscLight>(entity)
+        .unwrap()
+        .set_casts_shadows(false);
     let both_disabled = records(&read_uploaded_lights(&mut world));
 
     assert_eq!(

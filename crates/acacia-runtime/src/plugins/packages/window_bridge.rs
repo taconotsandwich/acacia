@@ -11,9 +11,9 @@ pub(super) fn sync_screen_size_from_window(world: &mut acacia_ecs::World) {
     }
     let needs_update = world
         .get_resource::<acacia_render2d::ScreenSize>()
-        .map(|s| s.width != width || s.height != height)
+        .map(|s| s.width() != width || s.height() != height)
         .unwrap_or(true);
     if needs_update {
-        world.insert_resource(acacia_render2d::ScreenSize { width, height });
+        world.insert_resource(acacia_render2d::ScreenSize::new(width, height));
     }
 }

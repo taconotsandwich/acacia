@@ -1,0 +1,340 @@
+//! Engine-facing 2D sprite/atlas construction, GPU/internal state accessors,
+//! and validated `check_*` / `apply_*` writes for [`Camera2D`] and [`SpriteRenderer`].
+
+use std::collections::HashMap;
+
+use acacia_core::{Aabb2D, AssetId, FilterMode, TextureColorSpace, TextureWrapMode};
+#[cfg(feature = "render")]
+use acacia_core::{Color, Entity};
+#[cfg(feature = "render")]
+use acacia_gpu::GpuTextureId;
+#[cfg(feature = "render")]
+use acacia_image::Texture;
+use acacia_loader::Handle;
+#[cfg(feature = "render")]
+use acacia_render::camera::AcaciaRenderer2DId;
+use glam::{Vec2, Vec4};
+
+#[cfg(feature = "render")]
+use crate::camera2d::Camera2D;
+#[cfg(feature = "render")]
+use crate::renderer::{SpriteRenderer, SpriteRendererFlags};
+use crate::sprite_asset::{AtlasSpriteEntry, Sprite, SpriteAlphaEncoding, SpriteMesh, TextureAtlas};
+
+/// Engine-side full field bundle for constructing a [`Sprite`].
+#[derive(Debug, Clone)]
+pub struct SpriteData {
+    pub atlas: Handle<TextureAtlas>,
+    pub rect: Aabb2D,
+    pub trim_rect: Option<Aabb2D>,
+    pub pivot: Vec2,
+    pub pixels_per_unit: f32,
+    pub border: Option<Vec4>,
+    pub mesh: Option<SpriteMesh>,
+    pub physics_shape: Option<Vec<Vec<Vec2>>>,
+    #[cfg(feature = "render")]
+    pub normal_map: Option<Handle<Texture>>,
+    pub color_space: TextureColorSpace,
+    pub premultiplied: bool,
+    pub filter: FilterMode,
+    pub wrap: TextureWrapMode,
+}
+
+/// Construct a [`Sprite`] from full engine [`SpriteData`].
+pub fn sprite_from_data(data: SpriteData) -> Sprite {
+    Sprite {
+        atlas: data.atlas,
+        rect: data.rect,
+        trim_rect: data.trim_rect,
+        pivot: data.pivot,
+        pixels_per_unit: data.pixels_per_unit,
+        border: data.border,
+        mesh: data.mesh,
+        physics_shape: data.physics_shape,
+        #[cfg(feature = "render")]
+        normal_map: data.normal_map,
+        color_space: data.color_space,
+        premultiplied: data.premultiplied,
+        filter: data.filter,
+        wrap: data.wrap,
+    }
+}
+
+pub fn sprite_mesh(sprite: &Sprite) -> Option<&SpriteMesh> {
+    sprite.mesh.as_ref()
+}
+
+pub fn set_sprite_mesh(sprite: &mut Sprite, mesh: Option<SpriteMesh>) {
+    sprite.mesh = mesh;
+}
+
+pub fn sprite_color_space(sprite: &Sprite) -> TextureColorSpace {
+    sprite.color_space
+}
+
+pub fn set_sprite_color_space(sprite: &mut Sprite, color_space: TextureColorSpace) {
+    sprite.color_space = color_space;
+}
+
+#[cfg(feature = "render")]
+pub fn sprite_normal_map(sprite: &Sprite) -> Option<&Handle<Texture>> {
+    sprite.normal_map.as_ref()
+}
+
+#[cfg(feature = "render")]
+pub fn set_sprite_normal_map(sprite: &mut Sprite, normal_map: Option<Handle<Texture>>) {
+    sprite.normal_map = normal_map;
+}
+
+/// Engine-side full field bundle for constructing a [`TextureAtlas`].
+#[derive(Debug, Clone, Default)]
+pub struct TextureAtlasData {
+    pub key: String,
+    #[cfg(feature = "render")]
+    pub texture: Option<Handle<Texture>>,
+    #[cfg(feature = "render")]
+    pub gpu_texture: Option<GpuTextureId>,
+    pub source_texture: AssetId,
+    pub sprites: Vec<AtlasSpriteEntry>,
+    pub sprites_by_name: HashMap<String, u32>,
+    pub width: u32,
+    pub height: u32,
+    pub filter_mode: FilterMode,
+    pub alpha_mode: SpriteAlphaEncoding,
+}
+
+/// Construct a [`TextureAtlas`] from full engine [`TextureAtlasData`].
+pub fn texture_atlas_from_data(data: TextureAtlasData) -> TextureAtlas {
+    TextureAtlas {
+        key: data.key,
+        #[cfg(feature = "render")]
+        texture: data.texture,
+        #[cfg(feature = "render")]
+        gpu_texture: data.gpu_texture,
+        source_texture: data.source_texture,
+        sprites: data.sprites,
+        sprites_by_name: data.sprites_by_name,
+        width: data.width,
+        height: data.height,
+        filter_mode: data.filter_mode,
+        alpha_mode: data.alpha_mode,
+    }
+}
+
+pub fn atlas_key(atlas: &TextureAtlas) -> &str {
+    &atlas.key
+}
+
+#[cfg(feature = "render")]
+pub fn atlas_texture(atlas: &TextureAtlas) -> Option<&Handle<Texture>> {
+    atlas.texture.as_ref()
+}
+
+#[cfg(feature = "render")]
+pub fn set_atlas_texture(atlas: &mut TextureAtlas, texture: Option<Handle<Texture>>) {
+    atlas.texture = texture;
+}
+
+#[cfg(feature = "render")]
+pub fn atlas_gpu_texture(atlas: &TextureAtlas) -> Option<GpuTextureId> {
+    atlas.gpu_texture
+}
+
+#[cfg(feature = "render")]
+pub fn set_atlas_gpu_texture(atlas: &mut TextureAtlas, gpu_texture: Option<GpuTextureId>) {
+    atlas.gpu_texture = gpu_texture;
+}
+
+pub fn atlas_source_texture(atlas: &TextureAtlas) -> AssetId {
+    atlas.source_texture
+}
+
+pub fn atlas_sprites(atlas: &TextureAtlas) -> &[AtlasSpriteEntry] {
+    &atlas.sprites
+}
+
+pub fn atlas_sprites_by_name(atlas: &TextureAtlas) -> &HashMap<String, u32> {
+    &atlas.sprites_by_name
+}
+
+pub fn atlas_sprite<'a>(atlas: &'a TextureAtlas, name: &str) -> Option<&'a AtlasSpriteEntry> {
+    let idx = *atlas.sprites_by_name.get(name)? as usize;
+    atlas.sprites.get(idx)
+}
+
+pub fn atlas_alpha_mode(atlas: &TextureAtlas) -> SpriteAlphaEncoding {
+    atlas.alpha_mode
+}
+
+pub fn set_atlas_alpha_mode(atlas: &mut TextureAtlas, mode: SpriteAlphaEncoding) {
+    atlas.alpha_mode = mode;
+}
+
+#[cfg(feature = "render")]
+pub fn camera_2d_renderer(camera: &Camera2D) -> AcaciaRenderer2DId {
+    camera.renderer
+}
+
+#[cfg(feature = "render")]
+pub fn set_camera_2d_renderer(camera: &mut Camera2D, renderer: AcaciaRenderer2DId) {
+    camera.renderer = renderer;
+}
+
+#[cfg(feature = "render")]
+pub fn camera_2d_viewport_raw(camera: &Camera2D) -> [f32; 4] {
+    camera.viewport
+}
+
+#[cfg(feature = "render")]
+pub fn camera_2d_clear_mode_raw(camera: &Camera2D) -> u8 {
+    camera.clear_mode
+}
+
+/// Validation failure for a [`Camera2D`] write.
+#[cfg(feature = "render")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Camera2DWriteError {
+    InvalidZoom,
+    InvalidColorChannel(&'static str),
+    NonFiniteViewport,
+    ViewportOriginOutOfRange,
+    NonPositiveViewportSize,
+    ViewportOutOfBounds,
+    InvalidClearMode,
+}
+
+#[cfg(feature = "render")]
+impl core::fmt::Display for Camera2DWriteError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::InvalidZoom => f.write_str("Camera2D zoom must be finite and greater than zero"),
+            Self::InvalidColorChannel(name) => write!(f, "{name} must be finite and in [0, 1]"),
+            Self::NonFiniteViewport => f.write_str("Camera2D viewport must be finite"),
+            Self::ViewportOriginOutOfRange => f.write_str("Camera2D viewport origin must be in [0, 1]"),
+            Self::NonPositiveViewportSize => {
+                f.write_str("Camera2D viewport width and height must be greater than zero")
+            }
+            Self::ViewportOutOfBounds => f.write_str("Camera2D viewport must fit within the normalized render target"),
+            Self::InvalidClearMode => f.write_str("Camera2D clear_mode must be 0, 1, 2, or 3"),
+        }
+    }
+}
+
+#[cfg(feature = "render")]
+impl std::error::Error for Camera2DWriteError {}
+
+/// Validated [`Camera2D`] snapshot ready to apply.
+#[cfg(feature = "render")]
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ValidatedCamera2D(Camera2D);
+
+#[cfg(feature = "render")]
+impl ValidatedCamera2D {
+    pub fn into_camera(self) -> Camera2D {
+        self.0
+    }
+}
+
+/// Validate all fields of a [`Camera2D`] write.
+#[cfg(feature = "render")]
+#[allow(clippy::too_many_arguments)]
+pub fn check_camera_2d(
+    zoom: f32,
+    background_color: [f32; 4],
+    viewport: [f32; 4],
+    target_texture: u64,
+    zone_anchor: Option<Entity>,
+    culling_mask: u32,
+    zone_layers: u32,
+    priority: i32,
+    clear_mode: u8,
+    renderer: AcaciaRenderer2DId,
+) -> Result<ValidatedCamera2D, Camera2DWriteError> {
+    if !zoom.is_finite() || zoom <= 0.0 {
+        return Err(Camera2DWriteError::InvalidZoom);
+    }
+    for (channel, name) in [
+        (background_color[0], "Camera2D background red"),
+        (background_color[1], "Camera2D background green"),
+        (background_color[2], "Camera2D background blue"),
+        (background_color[3], "Camera2D background alpha"),
+    ] {
+        if !channel.is_finite() || !(0.0..=1.0).contains(&channel) {
+            return Err(Camera2DWriteError::InvalidColorChannel(name));
+        }
+    }
+    if viewport.iter().any(|v| !v.is_finite()) {
+        return Err(Camera2DWriteError::NonFiniteViewport);
+    }
+    if !(0.0..=1.0).contains(&viewport[0]) || !(0.0..=1.0).contains(&viewport[1]) {
+        return Err(Camera2DWriteError::ViewportOriginOutOfRange);
+    }
+    if viewport[2] <= 0.0 || viewport[3] <= 0.0 {
+        return Err(Camera2DWriteError::NonPositiveViewportSize);
+    }
+    if viewport[0] + viewport[2] > 1.0 || viewport[1] + viewport[3] > 1.0 {
+        return Err(Camera2DWriteError::ViewportOutOfBounds);
+    }
+    if clear_mode > 3 {
+        return Err(Camera2DWriteError::InvalidClearMode);
+    }
+    Ok(ValidatedCamera2D(Camera2D {
+        zoom,
+        background_color,
+        viewport,
+        target_texture,
+        culling_mask,
+        zone_layers,
+        priority,
+        clear_mode,
+        renderer,
+        zone_anchor,
+    }))
+}
+
+#[cfg(feature = "render")]
+pub fn apply_camera_2d(camera: &mut Camera2D, validated: ValidatedCamera2D) {
+    *camera = validated.0;
+}
+
+#[cfg(feature = "render")]
+pub fn sprite_renderer_flags(renderer: &SpriteRenderer) -> SpriteRendererFlags {
+    renderer.flags
+}
+
+#[cfg(feature = "render")]
+pub fn set_sprite_renderer_flags(renderer: &mut SpriteRenderer, flags: SpriteRendererFlags) {
+    renderer.flags = flags;
+}
+
+/// Validation failure for a [`SpriteRenderer`] color or fill write.
+#[cfg(feature = "render")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SpriteColorOutOfRange(pub &'static str);
+
+#[cfg(feature = "render")]
+impl core::fmt::Display for SpriteColorOutOfRange {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "sprite {} channels must be finite and in range 0..1", self.0)
+    }
+}
+
+#[cfg(feature = "render")]
+impl std::error::Error for SpriteColorOutOfRange {}
+
+#[cfg(feature = "render")]
+pub const fn camera_2d_zoom_offset() -> usize {
+    core::mem::offset_of!(Camera2D, zoom)
+}
+
+#[cfg(feature = "render")]
+pub fn check_sprite_color(color: Color, name: &'static str) -> Result<Color, SpriteColorOutOfRange> {
+    if [color.r, color.g, color.b, color.a]
+        .iter()
+        .all(|channel| channel.is_finite() && (0.0..=1.0).contains(channel))
+    {
+        Ok(color)
+    } else {
+        Err(SpriteColorOutOfRange(name))
+    }
+}

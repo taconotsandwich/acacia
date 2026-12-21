@@ -27,19 +27,19 @@ pub enum ReflectionProbeInfluence {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Component)]
 #[component(enableable)]
 pub struct ReflectionProbe {
-    pub mode: ReflectionProbeMode,
-    pub update: ReflectionProbeUpdate,
-    pub time_sliced: bool,
-    pub influence: ReflectionProbeInfluence,
+    pub(crate) mode: ReflectionProbeMode,
+    pub(crate) update: ReflectionProbeUpdate,
+    pub(crate) time_sliced: bool,
+    pub(crate) influence: ReflectionProbeInfluence,
     /// Local-space offset of the influence volume from the capture position.
-    pub center: Vec3,
+    pub(crate) center: Vec3,
     /// Full box dimensions in metres.
-    pub size: Vec3,
-    pub radius: f32,
-    pub blend_distance: f32,
-    pub box_projection: bool,
-    pub importance: i32,
-    pub culling_mask: u32,
+    pub(crate) size: Vec3,
+    pub(crate) radius: f32,
+    pub(crate) blend_distance: f32,
+    pub(crate) box_projection: bool,
+    pub(crate) importance: i32,
+    pub(crate) culling_mask: u32,
 }
 
 impl Default for ReflectionProbe {
@@ -72,9 +72,163 @@ impl ReflectionProbeRequests {
 }
 
 impl ReflectionProbe {
+    pub fn mode(&self) -> ReflectionProbeMode {
+        self.mode
+    }
+
+    pub fn set_mode(&mut self, mode: ReflectionProbeMode) {
+        self.mode = mode;
+    }
+
+    #[must_use]
+    pub fn with_mode(mut self, mode: ReflectionProbeMode) -> Self {
+        self.mode = mode;
+        self
+    }
+
+    pub fn update(&self) -> ReflectionProbeUpdate {
+        self.update
+    }
+
+    pub fn set_update(&mut self, update: ReflectionProbeUpdate) {
+        self.update = update;
+    }
+
+    #[must_use]
+    pub fn with_update(mut self, update: ReflectionProbeUpdate) -> Self {
+        self.update = update;
+        self
+    }
+
+    pub fn time_sliced(&self) -> bool {
+        self.time_sliced
+    }
+
+    pub fn set_time_sliced(&mut self, time_sliced: bool) {
+        self.time_sliced = time_sliced;
+    }
+
+    #[must_use]
+    pub fn with_time_sliced(mut self, time_sliced: bool) -> Self {
+        self.time_sliced = time_sliced;
+        self
+    }
+
+    pub fn influence(&self) -> ReflectionProbeInfluence {
+        self.influence
+    }
+
+    pub fn set_influence(&mut self, influence: ReflectionProbeInfluence) {
+        self.influence = influence;
+    }
+
+    #[must_use]
+    pub fn with_influence(mut self, influence: ReflectionProbeInfluence) -> Self {
+        self.influence = influence;
+        self
+    }
+
+    pub fn center(&self) -> Vec3 {
+        self.center
+    }
+
+    pub fn set_center(&mut self, center: Vec3) {
+        self.center = center;
+    }
+
+    #[must_use]
+    pub fn with_center(mut self, center: Vec3) -> Self {
+        self.center = center;
+        self
+    }
+
+    pub fn size(&self) -> Vec3 {
+        self.size
+    }
+
+    pub fn set_size(&mut self, size: Vec3) {
+        self.size = size;
+    }
+
+    #[must_use]
+    pub fn with_size(mut self, size: Vec3) -> Self {
+        self.size = size;
+        self
+    }
+
+    pub fn radius(&self) -> f32 {
+        self.radius
+    }
+
+    pub fn set_radius(&mut self, radius: f32) {
+        self.radius = radius;
+    }
+
+    #[must_use]
+    pub fn with_radius(mut self, radius: f32) -> Self {
+        self.radius = radius;
+        self
+    }
+
+    pub fn blend_distance(&self) -> f32 {
+        self.blend_distance
+    }
+
+    pub fn set_blend_distance(&mut self, blend_distance: f32) {
+        self.blend_distance = blend_distance;
+    }
+
+    #[must_use]
+    pub fn with_blend_distance(mut self, blend_distance: f32) -> Self {
+        self.blend_distance = blend_distance;
+        self
+    }
+
+    pub fn box_projection(&self) -> bool {
+        self.box_projection
+    }
+
+    pub fn set_box_projection(&mut self, box_projection: bool) {
+        self.box_projection = box_projection;
+    }
+
+    #[must_use]
+    pub fn with_box_projection(mut self, box_projection: bool) -> Self {
+        self.box_projection = box_projection;
+        self
+    }
+
+    pub fn importance(&self) -> i32 {
+        self.importance
+    }
+
+    pub fn set_importance(&mut self, importance: i32) {
+        self.importance = importance;
+    }
+
+    #[must_use]
+    pub fn with_importance(mut self, importance: i32) -> Self {
+        self.importance = importance;
+        self
+    }
+
+    pub fn culling_mask(&self) -> u32 {
+        self.culling_mask
+    }
+
+    pub fn set_culling_mask(&mut self, culling_mask: u32) {
+        self.culling_mask = culling_mask;
+    }
+
+    #[must_use]
+    pub fn with_culling_mask(mut self, culling_mask: u32) -> Self {
+        self.culling_mask = culling_mask;
+        self
+    }
+
     /// Request a complete realtime capture, coalescing repeated requests. An
     /// in-progress cycle finishes before the next requested cycle begins.
-    pub fn request_capture(world: &mut acacia_ecs::World, entity: acacia_core::Entity) -> bool {
+    pub(crate) fn request_capture(world: &mut acacia_ecs::World, entity: acacia_core::Entity) -> bool {
         if !world
             .get_component::<Self>(entity)
             .is_some_and(|probe| probe.mode == ReflectionProbeMode::Realtime)

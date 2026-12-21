@@ -118,41 +118,36 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     );
     app.world.add_component(
         entity,
-        DirectionalLight3D {
-            atmosphere_light: acacia_light3d::AtmosphereLight::Primary,
-            color: Vec3::new(1.0, 0.95, 0.9),
-            intensity: 2.0,
-            casts_shadows: false,
-            contact_shadows: true,
-            angular_diameter: 0.8,
-            shadow_resolution: 512,
-        },
+        DirectionalLight3D::default()
+            .with_atmosphere_light(acacia_light3d::AtmosphereLight::Primary)
+            .with_color(Vec3::new(1.0, 0.95, 0.9))
+            .with_intensity(2.0)
+            .with_casts_shadows(false)
+            .with_contact_shadows(true)
+            .with_angular_diameter(0.8)
+            .with_shadow_resolution(512),
     );
     app.world.add_component(
         entity,
-        PointLight3D {
-            color: Vec3::new(0.2, 0.4, 1.0),
-            intensity: 500.0,
-            range: 12.0,
-            source_radius: 0.15,
-            contact_shadows: true,
-            shadow_resolution: 256,
-            ..Default::default()
-        },
+        PointLight3D::default()
+            .with_color(Vec3::new(0.2, 0.4, 1.0))
+            .with_intensity(500.0)
+            .with_range(12.0)
+            .with_source_radius(0.15)
+            .with_contact_shadows(true)
+            .with_shadow_resolution(256),
     );
     app.world.add_component(
         entity,
-        SpotLight {
-            color: Vec3::new(0.8, 0.9, 1.0),
-            intensity: 700.0,
-            range: 20.0,
-            inner_angle: 0.2,
-            outer_angle: 0.6,
-            casts_shadows: false,
-            source_radius: 0.25,
-            shadow_resolution: 128,
-            ..Default::default()
-        },
+        SpotLight::default()
+            .with_color(Vec3::new(0.8, 0.9, 1.0))
+            .with_intensity(700.0)
+            .with_range(20.0)
+            .with_inner_angle(0.2)
+            .with_outer_angle(0.6)
+            .with_casts_shadows(false)
+            .with_source_radius(0.25)
+            .with_shadow_resolution(128),
     );
 
     app.world.set_component_enabled::<MeshRenderer>(entity, false);
@@ -200,16 +195,16 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     assert!(loaded_app.world.get_component::<PointLight3D>(loaded).is_some());
     assert!(loaded_app.world.get_component::<SpotLight>(loaded).is_some());
     let sun = loaded_app.world.get_component::<DirectionalLight3D>(loaded).unwrap();
-    assert!(!sun.casts_shadows);
-    assert!(sun.contact_shadows);
-    assert_eq!(sun.angular_diameter, 0.8);
-    assert_eq!(sun.shadow_resolution, 512);
+    assert!(!sun.casts_shadows());
+    assert!(sun.contact_shadows());
+    assert_eq!(sun.angular_diameter(), 0.8);
+    assert_eq!(sun.shadow_resolution(), 512);
     let point = loaded_app.world.get_component::<PointLight3D>(loaded).unwrap();
-    assert!(point.contact_shadows);
-    assert_eq!(point.source_radius, 0.15);
-    assert_eq!(point.shadow_resolution, 256);
+    assert!(point.contact_shadows());
+    assert_eq!(point.source_radius(), 0.15);
+    assert_eq!(point.shadow_resolution(), 256);
     let spot = loaded_app.world.get_component::<SpotLight>(loaded).unwrap();
-    assert!(!spot.casts_shadows);
-    assert_eq!(spot.source_radius, 0.25);
-    assert_eq!(spot.shadow_resolution, 128);
+    assert!(!spot.casts_shadows());
+    assert_eq!(spot.source_radius(), 0.25);
+    assert_eq!(spot.shadow_resolution(), 128);
 }

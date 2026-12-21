@@ -115,10 +115,7 @@ fn base_3d_app(gpu: &GpuDevice, target: FrameTargetDescriptor) -> App {
     app.add_plugin(UnlitPlugin);
     app.add_plugin(LitPlugin);
     app.add_plugin(PbrPlugin);
-    app.add_resource(ScreenSize {
-        width: WIDTH,
-        height: HEIGHT,
-    });
+    app.add_resource(ScreenSize::new(WIDTH, HEIGHT));
     // A temporal resolve would add a pass the particle scene does not use.
     assert!(
         app.world
@@ -131,17 +128,15 @@ fn base_3d_app(gpu: &GpuDevice, target: FrameTargetDescriptor) -> App {
     let camera = app.world.spawn();
     app.world.add_component(
         camera,
-        Camera3D {
-            clear_mode: CameraClearMode::SolidColor,
-            clear_color: [1.0, 0.0, 0.0, 1.0],
-            projection_type: ProjectionType::Perspective {
+        Camera3D::default()
+            .with_clear_mode(CameraClearMode::SolidColor)
+            .with_clear_color([1.0, 0.0, 0.0, 1.0])
+            .with_projection_type(ProjectionType::Perspective {
                 fov_y: FRAC_PI_3,
                 aspect: 1.0,
                 near: 0.1,
                 far: 1000.0,
-            },
-            ..Default::default()
-        },
+            }),
     );
     app.world.add_component(camera, WorldTransform3D::default());
     app

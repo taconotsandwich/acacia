@@ -20,6 +20,7 @@
 #![forbid(unsafe_code)]
 
 mod components;
+pub mod engine;
 pub mod frame_prep;
 pub mod light_buffer;
 pub mod node_descriptors;

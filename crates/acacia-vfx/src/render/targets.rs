@@ -79,7 +79,7 @@ pub(crate) fn billboard_color_format(world: &World, target: &str) -> acacia_rhi:
                 world
                     .get_resource::<acacia_gpu::RenderTextureRegistry>()?
                     .get(handle)
-                    .map(|target| target.format.color_format())
+                    .map(|target| acacia_gpu::engine::texture_format_to_rhi(target.format))
             });
         camera_format
             .or_else(|| world.get_resource::<acacia_render::FrameTarget>().map(|ft| ft.format))

@@ -13,11 +13,11 @@ use glam::Vec3;
 use acacia_shader_test_support::loaded;
 
 fn setup(app: &mut App, enabled: bool, distance: f32) {
-    let profile = loaded(DiffusionProfile {
-        scatter_color: Vec3::new(1.0, 0.4, 0.15),
-        scatter_distance: distance,
-        ..Default::default()
-    });
+    let profile = loaded(
+        DiffusionProfile::default()
+            .with_scatter_color(Vec3::new(1.0, 0.4, 0.15))
+            .with_scatter_distance(distance),
+    );
     // A change in incident irradiance, rather than in albedo: the gather must
     // spread the former and apply the destination's albedo only afterwards.
     let pixels: Vec<u8> = (0..64)
@@ -39,9 +39,11 @@ fn setup(app: &mut App, enabled: bool, distance: f32) {
     let ids: Vec<_> = app.world.resource::<MaterialStore>().iter().map(|(id, _)| id).collect();
     for id in ids {
         if let Some(material) = app.world.resource_mut::<MaterialStore>().get_mut::<PbrMaterial>(id) {
-            material.diffusion_profile = Some(profile.clone());
-            material.normal_texture = Some(normal.clone());
-            material.roughness = 1.0;
+            let mut subsurface = material.subsurface();
+            subsurface.profile = Some(profile.clone());
+            material.set_subsurface(subsurface);
+            material.set_normal_texture(Some(normal.clone()));
+            material.set_roughness(1.0);
         }
     }
     let pipeline = app.world.resource_mut::<AcaciaRenderer>();

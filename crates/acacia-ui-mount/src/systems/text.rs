@@ -65,7 +65,7 @@ pub fn ui_font_asset_sync_system(world: &mut World) {
                 continue;
             };
             font_assets.registered.insert(*id, true);
-            loaded.push(asset.bytes.clone());
+            loaded.push(acacia_text::engine::FontState::of(&asset).bytes.clone());
         }
         let mut faces = Vec::new();
         for (key, entry) in font_assets.font_faces.iter_mut() {
@@ -85,7 +85,12 @@ pub fn ui_font_asset_sync_system(world: &mut World) {
                 continue;
             };
             entry.registered = true;
-            faces.push((key.family.clone(), key.weight, key.style, asset.bytes.clone()));
+            faces.push((
+                key.family.clone(),
+                key.weight,
+                key.style,
+                acacia_text::engine::FontState::of(&asset).bytes.clone(),
+            ));
         }
         (loaded, faces, pending)
     };

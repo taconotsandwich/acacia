@@ -56,27 +56,29 @@ fn qualify_material(renderer: &mut SurfaceRenderer, transparent: bool, kind: Mat
                                 });
                             for entity in cameras {
                                 let camera = app.world.get_component_mut::<Camera3D>(entity).unwrap();
-                                camera.clear_mode = if sky {
+                                camera.set_clear_mode(if sky {
                                     CameraClearMode::Sky
                                 } else {
                                     CameraClearMode::SolidColor
-                                };
-                                camera.environment_effects = if fog {
+                                });
+                                camera.set_environment_effects(if fog {
                                     EnvironmentEffects::ALL
                                 } else {
                                     EnvironmentEffects::SKY
-                                };
+                                });
                                 if transparent && transmission == 0.0 {
                                     // Keep layered alpha changes above 8-bit readback
                                     // quantization, including the two-sided stylized cube.
-                                    camera.exposure.ev100 = 9.0;
+                                    let mut exposure = camera.exposure();
+                                    exposure.ev100 = 9.0;
+                                    camera.set_exposure(exposure);
                                 }
-                                camera.projection_type = ProjectionType::Perspective {
+                                camera.set_projection_type(ProjectionType::Perspective {
                                     fov_y: 1.0,
                                     aspect: 1.0,
                                     near: 1.0,
                                     far: 20_000.0,
-                                };
+                                });
                             }
                             let mut meshes = Vec::new();
                             app.world

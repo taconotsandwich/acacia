@@ -144,10 +144,7 @@ fn the_first_player_frame_has_its_external_stylesheet_and_sprite_atlas() {
                     window.clone()
                 };
                 app.world.resource_mut::<Windows>().sync_primary_state(&primary);
-                app.world.insert_resource(ScreenSize {
-                    width: WIDTH,
-                    height: HEIGHT,
-                });
+                app.world.insert_resource(ScreenSize::new(WIDTH, HEIGHT));
                 let device = app.world.resource::<GpuDevice>().clone();
                 let target = FrameTargetDescriptor::game_view(WIDTH, HEIGHT)
                     .with_debug_readback()

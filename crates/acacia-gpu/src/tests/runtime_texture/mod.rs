@@ -7,7 +7,7 @@ fn create_and_get() {
     let tex = reg.get(h).unwrap();
     assert_eq!(tex.width, 4);
     assert_eq!(tex.height, 4);
-    assert_eq!(tex.cpu_buffer.len(), 4 * 4 * 4);
+    assert_eq!(tex.state.cpu_buffer.len(), 4 * 4 * 4);
 }
 
 #[test]

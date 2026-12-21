@@ -94,11 +94,9 @@ fn world_text_atlas_growth_refreshes_cached_dom_and_generated_glyphs_before_pain
         let label = world.spawn();
         world.add_component(
             label,
-            acacia_render::TextRenderer {
-                text,
-                font_size,
-                ..Default::default()
-            },
+            acacia_render::TextRenderer::default()
+                .with_text(text)
+                .with_font_size(font_size),
         );
     }
     acacia_render::world_text_prepare_system(&mut world);

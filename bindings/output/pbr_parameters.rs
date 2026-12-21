@@ -18,18 +18,6 @@ pub enum ShadingModel {
     Eye = 2,
 }
 
-impl ShadingModel {
-    #[doc(hidden)]
-    pub fn from_u32(value: u32) -> Option<Self> {
-        match value {
-            0 => Some(Self::Standard),
-            1 => Some(Self::Hair),
-            2 => Some(Self::Eye),
-            _ => None,
-        }
-    }
-}
-
 #[derive(Debug, Clone)]
 pub struct Clearcoat {
     pub factor: f32,
@@ -321,7 +309,8 @@ impl super::PbrMaterial {
     }
 
     pub fn shading_path(&self) -> ShadingPath {
-        use crate::material::{Material, MaterialPassMask};
+        use crate::engine::MaterialEngine as _;
+        use crate::material::MaterialPassMask;
         let passes = self.pass_info().passes;
         if passes.contains(MaterialPassMask::TRANSPARENT) {
             ShadingPath::Transparent

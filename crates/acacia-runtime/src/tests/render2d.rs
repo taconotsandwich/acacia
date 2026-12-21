@@ -193,7 +193,7 @@ fn runtime_2d_render_pipeline_draws_every_camera2d() {
     app.add_plugin(SpritePlugin);
     GpuPlugin::insert_device(&mut app, gpu.clone());
     app.add_resource(RenderGraph::new(16, 16));
-    app.add_resource(ScreenSize { width: 16, height: 16 });
+    app.add_resource(ScreenSize::new(16, 16));
     let target = FrameTargetDescriptor::game_view(16, 16).create(&gpu, app.world.resource_mut::<TextureStore>());
     app.add_resource(target.clone());
     app.add_resource(PreparedCameras::default());
@@ -207,13 +207,8 @@ fn runtime_2d_render_pipeline_draws_every_camera2d() {
     acacia_render::config::assemble_default_renderers(&mut app.world).unwrap();
     let cameras = [10, -10].map(|priority| {
         let entity = app.world.spawn();
-        app.world.add_component(
-            entity,
-            Camera2D {
-                priority,
-                ..Default::default()
-            },
-        );
+        app.world
+            .add_component(entity, Camera2D::default().with_priority(priority));
         app.world.add_component(entity, WorldTransform2D::default());
         entity
     });

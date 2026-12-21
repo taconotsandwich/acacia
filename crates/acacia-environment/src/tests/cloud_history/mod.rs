@@ -66,8 +66,8 @@ fn medium_to_high_invalidates_even_though_their_extents_match() {
     let previous = frame(1);
     let mut current = frame(2);
     assert_eq!(
-        CloudQuality::Medium.resolution_scale(),
-        CloudQuality::High.resolution_scale()
+        acacia_render3d::engine::cloud_quality_resolution_scale(CloudQuality::Medium),
+        acacia_render3d::engine::cloud_quality_resolution_scale(CloudQuality::High)
     );
     assert!(current.reproject_from(&previous).is_some());
     current.compatibility.quality = CloudQuality::High;
@@ -558,12 +558,10 @@ fn gpu_clouds_for_scene_samples_sun_transmittance_at_mid_cloud_altitude() {
     let sun_dir = Vec3::new(0.0, 0.05, 1.0).normalize();
     world.add_component(
         light_entity,
-        DirectionalLight3D {
-            atmosphere_light: AtmosphereLight::Primary,
-            color: Vec3::new(1.0, 0.9, 0.8),
-            intensity: 100.0,
-            ..Default::default()
-        },
+        DirectionalLight3D::default()
+            .with_atmosphere_light(AtmosphereLight::Primary)
+            .with_color(Vec3::new(1.0, 0.9, 0.8))
+            .with_intensity(100.0),
     );
     world.add_component(
         light_entity,

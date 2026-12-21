@@ -1,5 +1,4 @@
 use acacia_ffi_abi::{ArgError, Out};
-use acacia_gpu::TextureFormat;
 use acacia_gpu::render_texture::{RenderTexture, RenderTextureRegistry};
 use acacia_rhi::Handle;
 use acacia_scripting_core::StatusCode;
@@ -22,7 +21,7 @@ pub extern "C" fn acacia_render_texture_create(
         if out_handle.is_null() {
             return report("out_handle", ArgError::Null { len: None });
         }
-        let fmt = match TextureFormat::from_u8(format).filter(|f| f.supports_render_texture()) {
+        let fmt = match acacia_gpu::engine::texture_format_from_u8(format).filter(|f| f.supports_render_texture()) {
             Some(f) => f,
             None => {
                 set_last_error("invalid render texture format");

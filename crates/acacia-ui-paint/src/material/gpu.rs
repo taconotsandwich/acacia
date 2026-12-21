@@ -550,7 +550,7 @@ impl UIMaterialGpuState {
             return Ok(());
         }
         let sampler = gpu
-            .create_sampler(&state.descriptor())
+            .create_sampler(&acacia_render::engine::texture_sampler_descriptor(&state))
             .map_err(|error| format!("create UI material sampler: {error}"))?;
         self.samplers.insert(key, sampler);
         Ok(())

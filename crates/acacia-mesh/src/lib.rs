@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+pub mod engine;
 mod loader;
 pub mod lod;
 pub mod primitives;
@@ -38,20 +39,37 @@ pub fn bounds_from_positions(positions: &[[f32; 3]]) -> Aabb3D {
 /// CPU-side mesh data. GPU upload is deferred to the render graph phase.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Mesh {
-    pub positions: Vec<[f32; 3]>,
-    pub normals: Vec<[f32; 3]>,
-    pub uvs: Vec<[f32; 2]>,
-    pub uv_sets: Vec<Vec<[f32; 2]>>,
-    pub colors: Vec<acacia_core::Color>,
-    pub tangents: Vec<[f32; 4]>,
-    pub indices: Vec<u32>,
-    pub bounds: Aabb3D,
-    pub vertex_format: MeshVertexAttributes,
+    pub(crate) positions: Vec<[f32; 3]>,
+    pub(crate) normals: Vec<[f32; 3]>,
+    pub(crate) uvs: Vec<[f32; 2]>,
+    pub(crate) uv_sets: Vec<Vec<[f32; 2]>>,
+    pub(crate) colors: Vec<acacia_core::Color>,
+    pub(crate) tangents: Vec<[f32; 4]>,
+    pub(crate) indices: Vec<u32>,
+    pub(crate) bounds: Aabb3D,
+    pub(crate) vertex_format: MeshVertexAttributes,
     /// Decimated levels of detail, ordered highest detail first. Empty when no
     /// LODs were generated. A LOD level's own `mesh.lods` is always empty: LODs
     /// are never nested inside LODs.
     #[serde(default)]
-    pub lods: Vec<LodLevel>,
+    pub(crate) lods: Vec<LodLevel>,
+}
+
+impl Default for Mesh {
+    fn default() -> Self {
+        Self {
+            positions: Vec::new(),
+            normals: Vec::new(),
+            uvs: Vec::new(),
+            uv_sets: Vec::new(),
+            colors: Vec::new(),
+            tangents: Vec::new(),
+            indices: Vec::new(),
+            bounds: Aabb3D::ZERO,
+            vertex_format: MeshVertexAttributes::Position,
+            lods: Vec::new(),
+        }
+    }
 }
 
 impl Resource for Mesh {}
@@ -60,6 +78,118 @@ impl Asset for Mesh {
 }
 
 impl Mesh {
+    pub fn positions(&self) -> &[[f32; 3]] {
+        &self.positions
+    }
+
+    pub fn set_positions(&mut self, positions: Vec<[f32; 3]>) {
+        self.positions = positions;
+    }
+
+    #[must_use]
+    pub fn with_positions(mut self, positions: Vec<[f32; 3]>) -> Self {
+        self.positions = positions;
+        self
+    }
+
+    pub fn normals(&self) -> &[[f32; 3]] {
+        &self.normals
+    }
+
+    pub fn set_normals(&mut self, normals: Vec<[f32; 3]>) {
+        self.normals = normals;
+    }
+
+    #[must_use]
+    pub fn with_normals(mut self, normals: Vec<[f32; 3]>) -> Self {
+        self.normals = normals;
+        self
+    }
+
+    pub fn uvs(&self) -> &[[f32; 2]] {
+        &self.uvs
+    }
+
+    pub fn set_uvs(&mut self, uvs: Vec<[f32; 2]>) {
+        self.uvs = uvs;
+    }
+
+    #[must_use]
+    pub fn with_uvs(mut self, uvs: Vec<[f32; 2]>) -> Self {
+        self.uvs = uvs;
+        self
+    }
+
+    pub fn uv_sets(&self) -> &[Vec<[f32; 2]>] {
+        &self.uv_sets
+    }
+
+    pub fn set_uv_sets(&mut self, uv_sets: Vec<Vec<[f32; 2]>>) {
+        self.uv_sets = uv_sets;
+    }
+
+    #[must_use]
+    pub fn with_uv_sets(mut self, uv_sets: Vec<Vec<[f32; 2]>>) -> Self {
+        self.uv_sets = uv_sets;
+        self
+    }
+
+    pub fn colors(&self) -> &[acacia_core::Color] {
+        &self.colors
+    }
+
+    pub fn set_colors(&mut self, colors: Vec<acacia_core::Color>) {
+        self.colors = colors;
+    }
+
+    #[must_use]
+    pub fn with_colors(mut self, colors: Vec<acacia_core::Color>) -> Self {
+        self.colors = colors;
+        self
+    }
+
+    pub fn tangents(&self) -> &[[f32; 4]] {
+        &self.tangents
+    }
+
+    pub fn set_tangents(&mut self, tangents: Vec<[f32; 4]>) {
+        self.tangents = tangents;
+    }
+
+    #[must_use]
+    pub fn with_tangents(mut self, tangents: Vec<[f32; 4]>) -> Self {
+        self.tangents = tangents;
+        self
+    }
+
+    pub fn indices(&self) -> &[u32] {
+        &self.indices
+    }
+
+    pub fn set_indices(&mut self, indices: Vec<u32>) {
+        self.indices = indices;
+    }
+
+    #[must_use]
+    pub fn with_indices(mut self, indices: Vec<u32>) -> Self {
+        self.indices = indices;
+        self
+    }
+
+    pub fn bounds(&self) -> Aabb3D {
+        self.bounds
+    }
+
+    pub fn set_bounds(&mut self, bounds: Aabb3D) {
+        self.bounds = bounds;
+    }
+
+    #[must_use]
+    pub fn with_bounds(mut self, bounds: Aabb3D) -> Self {
+        self.bounds = bounds;
+        self
+    }
+
     pub fn vertex_count(&self) -> usize {
         self.positions.len()
     }
@@ -80,16 +210,14 @@ impl Mesh {
             .map(Vec::as_slice)
     }
 
-    /// Interleave vertex data into canonical `SurfaceVertex` bytes for GPU upload.
-    #[doc(hidden)]
-    pub fn interleaved_vertex_data(&self) -> Vec<u8> {
-        SurfaceVertex::encode(&self.surface_vertices())
+    #[cfg(test)]
+    pub(crate) fn interleaved_vertex_data(&self) -> Vec<u8> {
+        crate::engine::interleaved_vertex_data(self)
     }
 
-    /// Return the canonical GPU vertex buffer layout used for every mesh format.
-    #[doc(hidden)]
-    pub fn vertex_buffer_layout(&self) -> acacia_rhi::VertexBufferLayout {
-        SurfaceVertex::layout()
+    #[cfg(test)]
+    pub(crate) fn vertex_buffer_layout(&self) -> acacia_rhi::VertexBufferLayout {
+        crate::engine::vertex_buffer_layout(self)
     }
 }
 

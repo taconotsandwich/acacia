@@ -19,23 +19,18 @@ fn routed_default(scene: &mut LitScene, entity: Entity) -> bool {
 fn foreground_color(scene: &mut LitScene, material: MaterialId, color: Vec3) {
     scene.world_mut().resource_mut::<MaterialStore>().insert(
         material,
-        UnlitMaterial {
-            base_color: acacia_core::Color::new(color.x, color.y, color.z, 1.0),
-            ..Default::default()
-        },
+        UnlitMaterial::default().with_base_color(acacia_core::Color::new(color.x, color.y, color.z, 1.0)),
     );
 }
 
 fn generic_color(scene: &mut LitScene, material: MaterialId, color: Vec3) {
     scene.world_mut().resource_mut::<MaterialStore>().insert(
         material,
-        PbrMaterial {
-            base_color: acacia_core::Color::BLACK,
-            metallic: 1.0,
-            emissive_color: color.to_array(),
-            emissive_strength: 4.0,
-            ..Default::default()
-        },
+        PbrMaterial::default()
+            .with_base_color(acacia_core::Color::BLACK)
+            .with_metallic(1.0)
+            .with_emissive_color(color.to_array())
+            .with_emissive_strength(4.0),
     );
 }
 
@@ -89,45 +84,33 @@ fn check_gpu_driven_default(gpu: &GpuDevice) {
         let material = MaterialId(AssetId::new());
         foreground_color(&mut scene, material, Vec3::Y);
         let visible = scene.spawn(
-            MeshRenderer {
-                material,
-                casts_shadows: false,
-                ..Default::default()
-            },
+            MeshRenderer::default()
+                .with_material(material)
+                .with_casts_shadows(false),
             WorldTransform3D {
                 position: Vec3::new(-0.75, 0.0, 0.25),
                 scale: Vec3::new(1.0, 3.0, 0.125),
                 ..Default::default()
             },
         );
-        scene.world_mut().add_component(
-            visible,
-            MeshFilter {
-                mesh: loaded(cube_mesh()),
-                lod_meshes: Vec::new(),
-            },
-        );
+        scene
+            .world_mut()
+            .add_component(visible, MeshFilter::new(loaded(cube_mesh())));
         let generic_material = MaterialId(AssetId::new());
         generic_color(&mut scene, generic_material, Vec3::Z);
         let generic = scene.spawn(
-            MeshRenderer {
-                material: generic_material,
-                casts_shadows: false,
-                ..Default::default()
-            },
+            MeshRenderer::default()
+                .with_material(generic_material)
+                .with_casts_shadows(false),
             WorldTransform3D {
                 position: Vec3::new(0.75, 0.0, 0.5),
                 scale: Vec3::new(0.5, 0.5, 0.125),
                 ..Default::default()
             },
         );
-        scene.world_mut().add_component(
-            generic,
-            MeshFilter {
-                mesh: loaded(cube_mesh()),
-                lod_meshes: Vec::new(),
-            },
-        );
+        scene
+            .world_mut()
+            .add_component(generic, MeshFilter::new(loaded(cube_mesh())));
         let mut cameras = Vec::new();
         scene
             .world_mut()
@@ -160,7 +143,10 @@ fn check_gpu_driven_default(gpu: &GpuDevice) {
         let entity = probe(&mut scene, ReflectionProbeUpdate::OnDemand, false);
         foreground_color(&mut scene, material, Vec3::X);
         generic_color(&mut scene, generic_material, Vec3::new(1.0, 0.0, 1.0));
-        assert!(ReflectionProbe::request_capture(scene.world_mut(), entity));
+        assert!(acacia_light3d::engine::request_reflection_probe_capture(
+            scene.world_mut(),
+            entity
+        ));
         let (captured_default, captured_generic, captured_records) = default_samples(&mut scene, gpu, &instances);
         scene.world_mut().resource::<FrameTarget>().render_result().unwrap();
         let routed_after_capture = routed_default(&mut scene, visible);
@@ -204,7 +190,10 @@ fn check_gpu_driven_default(gpu: &GpuDevice) {
             .world_mut()
             .resource_mut::<AcaciaRenderer>()
             .add_feature(Box::new(CaptureError));
-        assert!(ReflectionProbe::request_capture(scene.world_mut(), entity));
+        assert!(acacia_light3d::engine::request_reflection_probe_capture(
+            scene.world_mut(),
+            entity
+        ));
         let (failed_default, failed_generic, failed_records) = default_samples(&mut scene, gpu, &instances);
         let error = scene.world_mut().resource::<FrameTarget>().render_result().unwrap_err();
         super::assert_capture_orphan_error(&error, &format!("{config}: reached recoverable capture error"));

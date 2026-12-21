@@ -30,11 +30,7 @@ pub fn qualify(gpu: &GpuDevice) {
                         let entity = app.world.spawn();
                         app.world.add_component(
                             entity,
-                            VolumetricFog {
-                                density,
-                                anisotropy: 0.3,
-                                ..Default::default()
-                            },
+                            VolumetricFog::default().with_density(density).with_anisotropy(0.3),
                         );
                         let pipeline = app.world.resource_mut::<AcaciaRenderer>();
                         pipeline.add_feature(Box::new(AcaciaVolumetricFeature::with_config(VolumetricConfig {
@@ -123,20 +119,16 @@ fn qualify_media(gpu: &GpuDevice, transparent: bool, transmission: f32) {
                                 }
                                 app.world
                                     .query_each_mut::<(&mut Camera3D,), acacia_ecs::Active, ()>(|(camera,)| {
-                                        camera.clear_mode = if sky_clear {
+                                        camera.set_clear_mode(if sky_clear {
                                             CameraClearMode::Sky
                                         } else {
                                             CameraClearMode::SolidColor
-                                        };
+                                        });
                                     });
                                 let entity = app.world.spawn();
                                 app.world.add_component(
                                     entity,
-                                    VolumetricFog {
-                                        density,
-                                        anisotropy: 0.3,
-                                        ..Default::default()
-                                    },
+                                    VolumetricFog::default().with_density(density).with_anisotropy(0.3),
                                 );
                                 let pipeline = app.world.resource_mut::<AcaciaRenderer>();
                                 pipeline.add_feature(Box::new(AcaciaVolumetricFeature::with_config(

@@ -74,8 +74,7 @@ impl ReflectionProbeData {
         acacia_binary::typed_payload::encode(Self::TYPE_NAME, self)
     }
 
-    #[doc(hidden)]
-    pub fn decode(bytes: &[u8]) -> Result<Self, acacia_binary::BinaryError> {
+    pub(crate) fn decode(bytes: &[u8]) -> Result<Self, acacia_binary::BinaryError> {
         acacia_binary::typed_payload::decode(Self::TYPE_NAME, bytes)
     }
 }

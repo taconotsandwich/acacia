@@ -1,7 +1,7 @@
 use acacia_core::{Aabb3D, AssetId, AssetState};
 use acacia_ecs::{RenderLayers, WorldTransform3D};
 use acacia_loader::{AssetServer, Handle};
-use acacia_mesh::{Mesh, MeshVertexAttributes};
+use acacia_mesh::Mesh;
 use glam::{Quat, Vec3};
 
 use crate::camera3d::{Camera3D, ProjectionType};
@@ -21,18 +21,11 @@ fn make_camera() -> Camera3D {
 }
 
 fn make_unit_mesh_handle() -> Handle<Mesh> {
-    let mesh = Mesh {
+    let mesh = acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData {
         positions: vec![[-1.0, -1.0, -1.0], [1.0, 1.0, 1.0]],
-        normals: vec![],
-        uvs: vec![],
-        uv_sets: Vec::new(),
-        colors: Vec::new(),
-        tangents: Vec::new(),
-        indices: vec![],
-        vertex_format: MeshVertexAttributes::Position,
         bounds: Aabb3D::new(Vec3::splat(-1.0), Vec3::splat(1.0)),
-        lods: Vec::new(),
-    };
+        ..Default::default()
+    });
     let handle = Handle::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(mesh);
@@ -69,7 +62,7 @@ fn cull_visible_entity() {
     };
     let mesh_handle = make_unit_mesh_handle();
     let mesh = mesh_handle.get().unwrap();
-    let (center, radius) = bounding_sphere(&mesh.bounds, &entity_transform);
+    let (center, radius) = bounding_sphere(&mesh.bounds(), &entity_transform);
 
     let mut vis = VisibilityBitset3D::new();
     vis.set(0, frustum.contains_sphere(center, radius));
@@ -90,7 +83,7 @@ fn cull_entity_behind_camera() {
     };
     let mesh_handle = make_unit_mesh_handle();
     let mesh = mesh_handle.get().unwrap();
-    let (center, radius) = bounding_sphere(&mesh.bounds, &entity_transform);
+    let (center, radius) = bounding_sphere(&mesh.bounds(), &entity_transform);
 
     let mut vis = VisibilityBitset3D::new();
     vis.set(0, frustum.contains_sphere(center, radius));
@@ -110,7 +103,7 @@ fn cull_entity_beyond_far_plane() {
     };
     let mesh_handle = make_unit_mesh_handle();
     let mesh = mesh_handle.get().unwrap();
-    let (center, radius) = bounding_sphere(&mesh.bounds, &entity_transform);
+    let (center, radius) = bounding_sphere(&mesh.bounds(), &entity_transform);
 
     let mut vis = VisibilityBitset3D::new();
     vis.set(0, frustum.contains_sphere(center, radius));
@@ -130,7 +123,7 @@ fn cull_entity_far_left() {
     };
     let mesh_handle = make_unit_mesh_handle();
     let mesh = mesh_handle.get().unwrap();
-    let (center, radius) = bounding_sphere(&mesh.bounds, &entity_transform);
+    let (center, radius) = bounding_sphere(&mesh.bounds(), &entity_transform);
 
     let mut vis = VisibilityBitset3D::new();
     vis.set(0, frustum.contains_sphere(center, radius));
@@ -202,7 +195,7 @@ fn culling_mask_rejects_non_intersecting_layers() {
     };
     let mesh_handle = make_unit_mesh_handle();
     let mesh = mesh_handle.get().unwrap();
-    let (center, radius) = bounding_sphere(&mesh.bounds, &entity_transform);
+    let (center, radius) = bounding_sphere(&mesh.bounds(), &entity_transform);
     let layers = RenderLayers(0b0100);
 
     let mut vis = VisibilityBitset3D::new();

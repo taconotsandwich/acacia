@@ -30,12 +30,10 @@ impl Default for LightingBakeProfile {
 
 impl LightingBakeProfile {
     /// The `type` an `.acaciadata` file names to hold a profile.
-    #[doc(hidden)]
-    pub const DATA_TYPE: &'static str = "LightingBakeProfileAsset";
+    pub(crate) const DATA_TYPE: &'static str = "LightingBakeProfileAsset";
 
     /// Whether the profile traces at least one path per probe.
-    #[doc(hidden)]
-    pub fn is_valid(&self) -> bool {
+    pub(crate) fn is_valid(&self) -> bool {
         self.samples > 0
             && self.lightmap_texels_per_unit > 0
             && (1..=crate::MAX_LIGHTMAP_SIZE).contains(&self.lightmap_max_size)

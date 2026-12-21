@@ -6,7 +6,7 @@ use acacia_mesh::MeshVertexAttributes;
 #[test]
 fn attribute_vertices_preserve_matching_attributes_and_fallback_partial_uvs() {
     let mut mesh = triangle_mesh(MeshVertexAttributes::PositionNormalUV);
-    mesh.colors = vec![Color::new(0.2, 0.4, 0.6, 0.8)];
+    *acacia_mesh::engine::colors_mut(&mut mesh) = vec![Color::new(0.2, 0.4, 0.6, 0.8)];
     let positions = [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]];
 
     let vertices = attribute_vertices(&mesh, &positions);
@@ -17,7 +17,7 @@ fn attribute_vertices_preserve_matching_attributes_and_fallback_partial_uvs() {
     assert_eq!(vertices[1].uv, [1.0, 0.0]);
     assert_eq!(vertices[1].color, [1.0, 1.0, 1.0, 1.0]);
 
-    mesh.uvs.pop();
+    acacia_mesh::engine::uvs_mut(&mut mesh).pop();
     let fallback = attribute_vertices(&mesh, &positions);
     assert!(fallback.iter().all(|vertex| vertex.uv == [0.0, 0.0]));
 }
@@ -28,7 +28,7 @@ fn position_stream_decisions_and_params_cover_validation_and_updates() {
     let positions = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
     assert!(valid_position_stream_inputs(&mesh, &positions));
     assert!(!valid_position_stream_inputs(&mesh, &positions[..2]));
-    mesh.positions.clear();
+    acacia_mesh::engine::positions_mut(&mut mesh).clear();
     assert!(!valid_position_stream_inputs(&mesh, &[]));
 
     assert!(!needs_position_stream_recreate(4, 4, true));

@@ -25,7 +25,8 @@ Package: `acacia-lighting2d`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `src/lib.rs` | `LightPlugin2D`, `add_light_2d_render_features` |
-| `components` | The light and caster components, `LightActive2D`, `LightViewport2D` |
+| `components` | The light and caster components (private fields with accessors), `LightActive2D`, `LightViewport2D` |
+| `engine` | Validated `check_*` / `apply_*` writes (`Light2DWriteError`, `ValidatedLight2D`) for `acacia-light2d-ffi` |
 | `node_descriptors` | Node descriptors; the colour and direction key groups (`src/node_descriptors/lights.rs`) and the caster's shape key |
 | `light_buffer`, `frame_prep` | `GpuLight2D`, `LightBuffer2D`; `prepare_lights_2d` and point-light culling |
 | `shadow`, `shadow_pass` | `prepare_shadow_frame` and `ShadowPreparedFrame`; the `shadow2d` compute pass, `ShadowMap2D` |

@@ -31,7 +31,7 @@ fn playing_surface(tag: &str) -> (World, VideoSurfaceId, acacia_loader::Handle<V
 
 /// Swap the media behind the handle and run until the session is decoding it.
 fn reload_clip(world: &mut World, id: &VideoSurfaceId, handle: &acacia_loader::Handle<VideoClip>) {
-    assert!(handle.reload_with(VideoClip::from_bytes(WEBM).expect("replacement clip")));
+    assert!(handle.reload_with(VideoClip::from_bytes_internal(WEBM).expect("replacement clip")));
     let replacement = handle.get().expect("replacement loaded");
     update_until(world, |world| {
         world
@@ -214,7 +214,7 @@ fn a_hidden_hot_reload_before_first_decode_advances_the_source_generation() {
     };
     clear_events(&mut world);
 
-    assert!(handle.reload_with(VideoClip::from_bytes(FULL_RANGE).expect("replacement clip")));
+    assert!(handle.reload_with(VideoClip::from_bytes_internal(FULL_RANGE).expect("replacement clip")));
     let replacement = handle.get().expect("replacement loaded");
     acacia_ui_mount::ui_extension_system(&mut world);
 

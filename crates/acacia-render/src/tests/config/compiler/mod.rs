@@ -539,7 +539,7 @@ fn every_rendering_path_round_trips_through_its_authored_value() {
         let renderer = table(&format!("type = \"AcaciaRenderer3DAsset\"\nrendering_path = {value}\n"));
         let config = compile_authored_renderer(&renderer, &registry(), |_| unreachable!()).unwrap();
         assert_eq!(authored_rendering_path(&config).unwrap(), Some(path));
-        assert_eq!(path.authored(), value);
+        assert_eq!(crate::engine::rendering_path_authored(path), value);
     }
 }
 

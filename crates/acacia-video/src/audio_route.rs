@@ -24,7 +24,7 @@ pub(crate) fn route_audio_and_master(
 ) -> Result<Option<f64>, VideoError> {
     reap_retired(session);
 
-    if clip.audio().is_none() {
+    if clip.audio_internal().is_none() {
         let _ = stop_audio(session, audio_state);
         return Ok(None);
     }

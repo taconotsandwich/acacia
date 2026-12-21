@@ -90,9 +90,9 @@ fn direct_import_emits_loadable_canonical_mesh() {
         .expect("cached FBX mesh should load");
     assert_eq!(mesh.vertex_count(), 3);
     assert_eq!(mesh.index_count(), 3);
-    assert_eq!(mesh.positions[0], [0.0, 0.0, 0.0]);
-    assert_eq!(mesh.positions[1], [1.0, 0.0, 0.0]);
-    assert_eq!(mesh.positions[2], [0.0, 1.0, 0.0]);
+    assert_eq!(mesh.positions()[0], [0.0, 0.0, 0.0]);
+    assert_eq!(mesh.positions()[1], [1.0, 0.0, 0.0]);
+    assert_eq!(mesh.positions()[2], [0.0, 1.0, 0.0]);
 
     let mut server = AssetServer::new();
     server.register_loader(acacia_mesh::MeshLoader);

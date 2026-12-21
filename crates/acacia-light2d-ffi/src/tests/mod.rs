@@ -217,8 +217,8 @@ fn deferred_light2d_write_flushes_through_package_registry() {
             let applied = world
                 .get_component::<PointLight2D>(entity_id)
                 .expect("deferred package command must write the light");
-            assert_eq!(applied.intensity, light.intensity);
-            assert_eq!(applied.radius, light.radius);
+            assert_eq!(applied.intensity(), light.intensity);
+            assert_eq!(applied.radius(), light.radius);
         });
     })
     .expect("no world is bound");
@@ -276,7 +276,7 @@ fn shadow_caster2d_round_trip() {
     enter_world(&mut world, |scope| {
         let entity = acacia_entity_create();
         scope.with_mut(|world| {
-            world.add_component(acacia_core::Entity::from(entity), ShadowCaster { shape: Vec::new() });
+            world.add_component(acacia_core::Entity::from(entity), ShadowCaster::default());
         });
 
         let verts = [
@@ -308,9 +308,7 @@ fn shadow_caster2d_clear() {
         scope.with_mut(|world| {
             world.add_component(
                 acacia_core::Entity::from(entity),
-                ShadowCaster {
-                    shape: vec![Vec2::ZERO, Vec2::ONE],
-                },
+                ShadowCaster::default().with_shape(vec![Vec2::ZERO, Vec2::ONE]),
             );
         });
 
@@ -332,9 +330,7 @@ fn shadow_caster2d_get_query_only_cap_zero() {
         scope.with_mut(|world| {
             world.add_component(
                 acacia_core::Entity::from(entity),
-                ShadowCaster {
-                    shape: vec![Vec2::ZERO; 5],
-                },
+                ShadowCaster::default().with_shape(vec![Vec2::ZERO; 5]),
             );
         });
 

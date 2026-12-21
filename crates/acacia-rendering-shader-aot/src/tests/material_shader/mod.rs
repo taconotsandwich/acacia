@@ -208,7 +208,7 @@ fn a_custom_tag_compiles_and_the_baked_pass_carries_its_name() {
     let compiled = compile(&custom, shader_source()).unwrap();
 
     assert_eq!(compiled.passes[0].tag, MaterialPassTag::new("outline"));
-    assert_eq!(compiled.passes[0].tag.as_str(), "outline");
+    assert_eq!(compiled.passes[0].tag.name(), "outline");
     assert_eq!(compiled.passes[0].blend, MaterialBlendMode::Alpha);
     assert!(compiled.passes[0].depth_write);
     assert_eq!(compiled.passes[1].tag, MaterialPassTag::OPAQUE);

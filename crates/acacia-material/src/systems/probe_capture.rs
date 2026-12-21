@@ -94,17 +94,15 @@ pub(crate) fn plan_probe_face(
         rotation: Quat::from_mat3(&Mat3::from_cols(up.cross(direction), up, direction)),
         scale: Vec3::ONE,
     };
-    let camera = Camera3D {
-        projection_type: ProjectionType::Perspective {
+    let camera = Camera3D::default()
+        .with_projection_type(ProjectionType::Perspective {
             fov_y: std::f32::consts::FRAC_PI_2,
             aspect: 1.0,
             near: 0.05,
             far: 1000.0,
-        },
-        culling_mask,
-        target_texture: 0,
-        ..Default::default()
-    };
+        })
+        .with_culling_mask(culling_mask)
+        .with_target_texture(0);
     let settings = ActiveCameraSettings {
         viewport: CameraViewport::FULL,
         clear_mode: CameraClearMode::Sky,
@@ -140,7 +138,7 @@ pub(crate) fn plan_probe_face(
 
 pub(crate) fn render_probe_face(world: &mut World, frame: &mut RenderFrame<'_>, face: &ProbeFace, target: u64) -> bool {
     let mut job = face.job.clone();
-    job.camera.target_texture = target;
+    job.camera.set_target_texture(target);
     job.settings.target_texture = Some(target);
     let mut view = face.view;
     view.target_texture = Some(target);

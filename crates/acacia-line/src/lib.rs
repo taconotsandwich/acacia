@@ -8,6 +8,7 @@
 #![forbid(unsafe_code)]
 
 pub mod draw;
+pub mod engine;
 pub mod gpu;
 pub mod line_renderer;
 pub mod plugin;

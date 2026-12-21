@@ -1,10 +1,15 @@
 //! C ABI exports submitting encoded 2D/3D gizmo command streams and group config.
 
 use acacia_ffi_abi::{self as abi, Out};
-use acacia_gizmos::{GizmoCommandDecoder, GizmoConfigStore, GizmoDepthMode, GizmoGroup, Gizmos2D, Gizmos3D};
+use acacia_gizmos::{GizmoCommandDecoder, GizmoConfigStore, GizmoGroup, Gizmos2D, Gizmos3D};
+use acacia_scripting_core::checked_write::{read_resource, write_resource};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
+use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{StatusCode, report};
+
+const GIZMO_CONFIG_OVERLAY_KEY: &str = "gizmo_config_store";
+const MISSING_GIZMO_CONFIG: &str = "GizmoConfigStore resource not found";
 
 fn no_world() -> StatusCode {
     set_last_error("no world pointer set");
@@ -98,12 +103,15 @@ pub unsafe extern "C" fn acacia_gizmos3d_submit_batch(data: *const u8, len: usiz
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_gizmos_set_enabled(enabled: u8) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        write_world(|world| {
-            ensure_gizmos_resources(world);
-            world.resource_mut::<GizmoConfigStore>().set_enabled(enabled != 0);
-            StatusCode::Ok
-        })
-        .unwrap_or_else(no_world)
+        if !script_commands::is_deferred() && write_world(ensure_gizmos_resources).is_none() {
+            return no_world();
+        }
+        write_resource::<GizmoConfigStore, _, core::convert::Infallible>(
+            GIZMO_CONFIG_OVERLAY_KEY,
+            MISSING_GIZMO_CONFIG,
+            |_| Ok(enabled != 0),
+            acacia_gizmos::engine::apply_set_enabled,
+        )
     })
 }
 
@@ -112,6 +120,12 @@ pub extern "C" fn acacia_gizmos_set_enabled(enabled: u8) -> StatusCode {
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_gizmos_get_enabled(out_enabled: Out<'_, u8>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
+        if script_commands::is_deferred()
+            && let Ok(cfg) = read_resource::<GizmoConfigStore>(GIZMO_CONFIG_OVERLAY_KEY, MISSING_GIZMO_CONFIG)
+        {
+            out_enabled.write(u8::from(cfg.is_enabled()));
+            return StatusCode::Ok;
+        }
         read_world(|world| {
             let enabled = world
                 .get_resource::<GizmoConfigStore>()
@@ -128,14 +142,15 @@ pub extern "C" fn acacia_gizmos_get_enabled(out_enabled: Out<'_, u8>) -> StatusC
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_gizmos_set_group_enabled(group: u16, enabled: u8) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        write_world(|world| {
-            ensure_gizmos_resources(world);
-            world
-                .resource_mut::<GizmoConfigStore>()
-                .set_group_enabled(GizmoGroup(group), enabled != 0);
-            StatusCode::Ok
-        })
-        .unwrap_or_else(no_world)
+        if !script_commands::is_deferred() && write_world(ensure_gizmos_resources).is_none() {
+            return no_world();
+        }
+        write_resource::<GizmoConfigStore, _, core::convert::Infallible>(
+            GIZMO_CONFIG_OVERLAY_KEY,
+            MISSING_GIZMO_CONFIG,
+            |_| Ok((GizmoGroup(group), enabled != 0)),
+            acacia_gizmos::engine::apply_set_group_enabled,
+        )
     })
 }
 
@@ -144,6 +159,12 @@ pub extern "C" fn acacia_gizmos_set_group_enabled(group: u16, enabled: u8) -> St
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_gizmos_get_group_enabled(group: u16, out_enabled: Out<'_, u8>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
+        if script_commands::is_deferred()
+            && let Ok(cfg) = read_resource::<GizmoConfigStore>(GIZMO_CONFIG_OVERLAY_KEY, MISSING_GIZMO_CONFIG)
+        {
+            out_enabled.write(u8::from(cfg.group(GizmoGroup(group)).enabled));
+            return StatusCode::Ok;
+        }
         read_world(|world| {
             let enabled = world
                 .get_resource::<GizmoConfigStore>()
@@ -166,41 +187,24 @@ pub extern "C" fn acacia_gizmos_set_group_style(
     occluded_alpha: f32,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        if !line_width_scale.is_finite() || line_width_scale <= 0.0 {
-            set_last_error("gizmo group line_width_scale must be finite and > 0");
-            return StatusCode::InvalidArgument;
+        if !script_commands::is_deferred() && write_world(ensure_gizmos_resources).is_none() {
+            return no_world();
         }
-        if !opacity.is_finite() || !(0.0..=1.0).contains(&opacity) {
-            set_last_error("gizmo group opacity must be in 0..=1");
-            return StatusCode::InvalidArgument;
-        }
-        let parsed_depth = if depth_override < 0 {
-            if depth_override != -1 {
-                set_last_error("gizmo depth_override must be -1 or 0..=2");
-                return StatusCode::InvalidArgument;
-            }
-            None
-        } else if let Ok(tag) = u8::try_from(depth_override) {
-            let Some(mode) = GizmoDepthMode::from_raw(tag, occluded_alpha) else {
-                set_last_error("invalid gizmo depth_override tag or occluded_alpha");
-                return StatusCode::InvalidArgument;
-            };
-            Some(mode)
-        } else {
-            set_last_error("gizmo depth_override out of range");
-            return StatusCode::InvalidArgument;
-        };
-
-        write_world(|world| {
-            ensure_gizmos_resources(world);
-            let cfg = world.resource_mut::<GizmoConfigStore>();
-            let entry = cfg.group_mut(GizmoGroup(group));
-            entry.line_width_scale = line_width_scale;
-            entry.opacity = opacity;
-            entry.depth_override = parsed_depth;
-            StatusCode::Ok
-        })
-        .unwrap_or_else(no_world)
+        write_resource(
+            GIZMO_CONFIG_OVERLAY_KEY,
+            MISSING_GIZMO_CONFIG,
+            |current| {
+                acacia_gizmos::engine::check_set_group_style(
+                    current,
+                    GizmoGroup(group),
+                    line_width_scale,
+                    opacity,
+                    depth_override,
+                    occluded_alpha,
+                )
+            },
+            acacia_gizmos::engine::apply_set_group_style,
+        )
     })
 }
 

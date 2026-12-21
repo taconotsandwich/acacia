@@ -15,7 +15,6 @@ use acacia_render::{
 };
 use acacia_render2d::{
     AcaciaSpritesFeature, Camera2D, PixelsPerUnit, RenderPlugin2D, SPRITE_NORMAL_TARGET, Sprite, SpritePlugin,
-    TextureAtlas,
 };
 use acacia_rhi::{
     BufferDataLayout, BufferDescriptor, BufferUsages, COPY_BYTES_PER_ROW_ALIGNMENT, Extent3d, Origin3d, TextureAspect,
@@ -56,10 +55,7 @@ fn fixture(gpu: &GpuDevice, lit: bool, normal_rgba: [u8; 4], reflected: bool) ->
     app.add_resource(ShaderVariantCache::new(Arc::new(shaders)));
     app.add_resource(RenderTargetSettings::default());
     app.add_resource(AcaciaRenderer::new());
-    app.add_resource(ScreenSize {
-        width: SIZE,
-        height: SIZE,
-    });
+    app.add_resource(ScreenSize::new(SIZE, SIZE));
     app.add_resource(PixelsPerUnit(1.0));
     app.add_plugin(SpritePlugin);
     app.add_plugin(RenderPlugin2D);
@@ -92,12 +88,14 @@ fn fixture(gpu: &GpuDevice, lit: bool, normal_rgba: [u8; 4], reflected: bool) ->
             },
         )
         .unwrap();
-    let atlas = loaded(TextureAtlas {
-        gpu_texture: Some(atlas_texture),
-        width: SIZE,
-        height: SIZE,
-        ..Default::default()
-    });
+    let atlas = loaded(acacia_render2d::engine::texture_atlas_from_data(
+        acacia_render2d::engine::TextureAtlasData {
+            gpu_texture: Some(atlas_texture),
+            width: SIZE,
+            height: SIZE,
+            ..Default::default()
+        },
+    ));
     let mut edge = Sprite::from_atlas(atlas, Aabb2D::new(Vec2::ZERO, Vec2::splat(8.0)), Vec2::splat(0.5), 1.0);
     let normal_image = app
         .world
@@ -106,7 +104,7 @@ fn fixture(gpu: &GpuDevice, lit: bool, normal_rgba: [u8; 4], reflected: bool) ->
         .unwrap()
         .get()
         .unwrap();
-    edge.normal_map = Some(loaded(normal_image.as_ref().clone()));
+    acacia_render2d::engine::set_sprite_normal_map(&mut edge, Some(loaded(normal_image.as_ref().clone())));
     let mut terrain = Terrain2D::default();
     terrain.fill_pixels_per_unit = 1.0;
     terrain.profile = loaded(ShapeProfile {

@@ -150,7 +150,10 @@ fn cursor_picture(
     // range: below zero is the first pixel, and the picture clamps the far
     // edge.
     WindowCursorImage::new(
-        texture.cpu_buffer.as_slice().into(),
+        acacia_gpu::engine::RuntimeTextureState::of(texture)
+            .cpu_buffer
+            .as_slice()
+            .into(),
         texture.width as u16,
         texture.height as u16,
         [hotspot[0] as u16, hotspot[1] as u16],

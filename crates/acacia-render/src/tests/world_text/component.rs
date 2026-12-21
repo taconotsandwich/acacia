@@ -11,29 +11,26 @@ fn authoring_round_trip_and_invalid_settings_share_component_validation() {
     let value = acacia_binary::to_value(&original).unwrap();
     let decoded: TextRenderer = acacia_binary::from_value(value).unwrap();
     assert_eq!(decoded, original);
-    assert!(decoded.validate().is_ok());
+    assert!(crate::engine::validate_text_renderer(&decoded).is_ok());
     assert!(
-        TextRenderer {
+        crate::engine::validate_text_renderer(&TextRenderer {
             pixels_per_unit: 0.0,
             ..Default::default()
-        }
-        .validate()
+        })
         .is_err()
     );
     assert!(
-        TextRenderer {
+        crate::engine::validate_text_renderer(&TextRenderer {
             font_size: f32::NAN,
             ..Default::default()
-        }
-        .validate()
+        })
         .is_err()
     );
     assert!(
-        TextRenderer {
+        crate::engine::validate_text_renderer(&TextRenderer {
             max_width: -1.0,
             ..Default::default()
-        }
-        .validate()
+        })
         .is_err()
     );
 }

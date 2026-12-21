@@ -273,7 +273,7 @@ pub(crate) fn compress_curve<T: AclCurveValue>(
             key.value.error(decoded) <= budget && arc
         });
         if valid {
-            return Ok(Curve::from_compressed(
+            return Ok(acacia_curve::engine::curve_from_compressed(
                 Arc::new(AclCurveBacking::new(packed)),
                 curve.interpolation,
             ));
@@ -286,8 +286,7 @@ pub(crate) fn compress_curve<T: AclCurveValue>(
 pub(crate) fn window_curve<T: AclCurveValue>(curve: &Curve<T>, start: f32, end: f32) -> Result<Curve<T>, String> {
     if let Some(keys) = curve.as_keys() {
         validate_lossless_keys(keys)?;
-    } else if let Some(acl) = curve
-        .compressed_backing()
+    } else if let Some(acl) = acacia_curve::engine::curve_compressed_backing(curve)
         .and_then(|backing| backing.as_any().downcast_ref::<AclCurveBacking<T>>())
     {
         acl.keys.validate::<T>()?;
@@ -305,8 +304,7 @@ pub(crate) fn window_curve<T: AclCurveValue>(curve: &Curve<T>, start: f32, end: 
     if let Some(keys) = curve.as_keys() {
         return Ok(Curve::new(keys[first..last].to_vec(), curve.interpolation));
     }
-    let backing = curve
-        .compressed_backing()
+    let backing = acacia_curve::engine::curve_compressed_backing(curve)
         .and_then(|backing| backing.as_any().downcast_ref::<AclCurveBacking<T>>())
         .expect("checked ACL backing above");
     let values: Vec<_> = (first..last)
@@ -316,7 +314,7 @@ pub(crate) fn window_curve<T: AclCurveValue>(curve: &Curve<T>, start: f32, end: 
         times: backing.keys.times[first..last].to_vec(),
         values: acacia_acl::Keyframes::encode(&values, T::COMPONENTS, 0.0).map_err(|error| error.to_string())?,
     };
-    Ok(Curve::from_compressed(
+    Ok(acacia_curve::engine::curve_from_compressed(
         Arc::new(AclCurveBacking::new(packed)),
         curve.interpolation,
     ))
@@ -329,8 +327,7 @@ pub(crate) mod serde_curve {
         curve: &Curve<T>,
         serializer: S,
     ) -> Result<S::Ok, S::Error> {
-        let keys = if let Some(acl) = curve
-            .compressed_backing()
+        let keys = if let Some(acl) = acacia_curve::engine::curve_compressed_backing(curve)
             .and_then(|backing| backing.as_any().downcast_ref::<AclCurveBacking<T>>())
         {
             CurveKeys::Acl(acl.keys.clone())
@@ -369,7 +366,7 @@ pub(crate) mod serde_curve {
             }
             CurveKeys::Acl(acl) => {
                 acl.validate::<T>().map_err(serde::de::Error::custom)?;
-                Ok(Curve::from_compressed(
+                Ok(acacia_curve::engine::curve_from_compressed(
                     Arc::new(AclCurveBacking::new(acl)),
                     payload.interpolation,
                 ))

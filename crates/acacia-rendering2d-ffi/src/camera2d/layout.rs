@@ -3,48 +3,40 @@ use crate::types::FfiCamera2D;
 use acacia_core::{AssetId, Entity};
 use acacia_render::AcaciaRenderer2DId;
 use acacia_render2d::Camera2D;
+use acacia_render2d::engine::{
+    ValidatedCamera2D, camera_2d_clear_mode_raw, camera_2d_renderer, camera_2d_viewport_raw, check_camera_2d,
+};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::validation::require_unit;
 use acacia_scripting_core::types::FfiEntity;
 
-fn invalid_camera_2d(message: &str) -> StatusCode {
-    set_last_error(message);
-    StatusCode::InvalidArgument
-}
-
-pub(super) fn validate_camera_2d(data: &FfiCamera2D) -> Result<(), StatusCode> {
-    if !data.zoom.is_finite() || data.zoom <= 0.0 {
-        return Err(invalid_camera_2d("Camera2D zoom must be finite and greater than zero"));
-    }
-    require_unit(data.background_color_r, "Camera2D background red")?;
-    require_unit(data.background_color_g, "Camera2D background green")?;
-    require_unit(data.background_color_b, "Camera2D background blue")?;
-    require_unit(data.background_color_a, "Camera2D background alpha")?;
-    if !data.viewport_x.is_finite()
-        || !data.viewport_y.is_finite()
-        || !data.viewport_width.is_finite()
-        || !data.viewport_height.is_finite()
-    {
-        return Err(invalid_camera_2d("Camera2D viewport must be finite"));
-    }
-    if !(0.0..=1.0).contains(&data.viewport_x) || !(0.0..=1.0).contains(&data.viewport_y) {
-        return Err(invalid_camera_2d("Camera2D viewport origin must be in [0, 1]"));
-    }
-    if data.viewport_width <= 0.0 || data.viewport_height <= 0.0 {
-        return Err(invalid_camera_2d(
-            "Camera2D viewport width and height must be greater than zero",
-        ));
-    }
-    if data.viewport_x + data.viewport_width > 1.0 || data.viewport_y + data.viewport_height > 1.0 {
-        return Err(invalid_camera_2d(
-            "Camera2D viewport must fit within the normalized render target",
-        ));
-    }
-    if data.clear_mode > 3 {
-        return Err(invalid_camera_2d("Camera2D clear_mode must be 0, 1, 2, or 3"));
-    }
-    Ok(())
+pub(super) fn check_camera_2d_ffi(camera: FfiCamera2D) -> Result<ValidatedCamera2D, StatusCode> {
+    check_camera_2d(
+        camera.zoom,
+        [
+            camera.background_color_r,
+            camera.background_color_g,
+            camera.background_color_b,
+            camera.background_color_a,
+        ],
+        [
+            camera.viewport_x,
+            camera.viewport_y,
+            camera.viewport_width,
+            camera.viewport_height,
+        ],
+        camera.target_texture,
+        (camera.zone_anchor.0 != 0).then(|| Entity::from(camera.zone_anchor)),
+        camera.culling_mask,
+        camera.zone_layers,
+        camera.priority,
+        camera.clear_mode,
+        AcaciaRenderer2DId(AssetId::from_uuid(uuid::Uuid::from_bytes(camera.renderer_id))),
+    )
+    .map_err(|error| {
+        set_last_error(&error.to_string());
+        StatusCode::InvalidArgument
+    })
 }
 
 pub(super) fn pending_from_ffi(f: FfiCamera2D) -> PendingCamera2D {
@@ -90,47 +82,24 @@ pub(super) fn ffi_from_pending(p: PendingCamera2D) -> FfiCamera2D {
 }
 
 pub(super) fn camera_to_ffi(camera: &Camera2D) -> FfiCamera2D {
+    let background = camera.background_color();
+    let viewport = camera_2d_viewport_raw(camera);
     FfiCamera2D {
-        zoom: camera.zoom,
-        background_color_r: camera.background_color[0],
-        background_color_g: camera.background_color[1],
-        background_color_b: camera.background_color[2],
-        background_color_a: camera.background_color[3],
-        viewport_x: camera.viewport[0],
-        viewport_y: camera.viewport[1],
-        viewport_width: camera.viewport[2],
-        viewport_height: camera.viewport[3],
-        target_texture: camera.target_texture,
-        zone_anchor: camera.zone_anchor.map_or(FfiEntity(0), FfiEntity::from),
-        culling_mask: camera.culling_mask,
-        zone_layers: camera.zone_layers,
-        priority: camera.priority,
-        clear_mode: camera.clear_mode,
-        renderer_id: *camera.renderer.0.value().as_bytes(),
-    }
-}
-
-pub(super) fn camera_from_ffi(camera: FfiCamera2D) -> Camera2D {
-    Camera2D {
-        zoom: camera.zoom,
-        background_color: [
-            camera.background_color_r,
-            camera.background_color_g,
-            camera.background_color_b,
-            camera.background_color_a,
-        ],
-        viewport: [
-            camera.viewport_x,
-            camera.viewport_y,
-            camera.viewport_width,
-            camera.viewport_height,
-        ],
-        target_texture: camera.target_texture,
-        zone_anchor: (camera.zone_anchor.0 != 0).then(|| Entity::from(camera.zone_anchor)),
-        culling_mask: camera.culling_mask,
-        zone_layers: camera.zone_layers,
-        priority: camera.priority,
-        clear_mode: camera.clear_mode,
-        renderer: AcaciaRenderer2DId(AssetId::from_uuid(uuid::Uuid::from_bytes(camera.renderer_id))),
+        zoom: camera.zoom(),
+        background_color_r: background[0],
+        background_color_g: background[1],
+        background_color_b: background[2],
+        background_color_a: background[3],
+        viewport_x: viewport[0],
+        viewport_y: viewport[1],
+        viewport_width: viewport[2],
+        viewport_height: viewport[3],
+        target_texture: camera.target_texture(),
+        zone_anchor: camera.zone_anchor().map_or(FfiEntity(0), FfiEntity::from),
+        culling_mask: camera.culling_mask(),
+        zone_layers: camera.zone_layers(),
+        priority: camera.priority(),
+        clear_mode: camera_2d_clear_mode_raw(camera),
+        renderer_id: *camera_2d_renderer(camera).0.value().as_bytes(),
     }
 }

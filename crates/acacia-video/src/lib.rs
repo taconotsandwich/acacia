@@ -35,6 +35,7 @@ pub mod clip;
 pub mod contract;
 pub mod control;
 pub mod decode;
+pub mod engine;
 pub mod error;
 pub mod events;
 pub mod filesystem;

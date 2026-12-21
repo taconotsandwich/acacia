@@ -39,13 +39,7 @@ fn pick_node_at_selects_the_cube_the_camera_frames() {
     let handle = Handle::<Mesh>::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(cube_mesh());
-    renderer.app.world.add_component(
-        entity,
-        MeshFilter {
-            mesh: handle,
-            lod_meshes: Vec::new(),
-        },
-    );
+    renderer.app.world.add_component(entity, MeshFilter::new(handle));
     renderer.entity_to_node.insert(entity, "cube-node".to_string());
 
     assert_eq!(renderer.pick_node_at(128.0, 128.0).as_deref(), Some("cube-node"));
@@ -161,10 +155,7 @@ fn rect_light_guide_outlines_the_light_at_its_size() {
         light_guide_pixels(|r, entity| {
             r.app.world.add_component(
                 entity,
-                acacia_light3d::RectLight {
-                    size: glam::Vec2::splat(size),
-                    ..Default::default()
-                },
+                acacia_light3d::RectLight::default().with_size(glam::Vec2::splat(size)),
             )
         })
     };
@@ -181,13 +172,9 @@ fn disc_light_guide_outlines_the_light_at_its_radius() {
     crate::initialize_editor_registry();
     let disc = |radius: f32| {
         light_guide_pixels(|r, entity| {
-            r.app.world.add_component(
-                entity,
-                acacia_light3d::DiscLight {
-                    radius,
-                    ..Default::default()
-                },
-            )
+            r.app
+                .world
+                .add_component(entity, acacia_light3d::DiscLight::default().with_radius(radius))
         })
     };
     let (small, large) = (disc(0.2), disc(0.4));

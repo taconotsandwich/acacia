@@ -36,7 +36,9 @@ pub(crate) fn camera_mask_2d(world: &acacia_ecs::world::World) -> u32 {
     if cameras.is_empty() {
         u32::MAX
     } else {
-        cameras.iter().fold(0, |mask, camera| mask | camera.camera.culling_mask)
+        cameras
+            .iter()
+            .fold(0, |mask, camera| mask | camera.camera.culling_mask())
     }
 }
 

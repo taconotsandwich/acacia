@@ -143,13 +143,11 @@ fn single_weight_oracle(fixture: &mut HitScene, gpu: &GpuDevice, frame: &Frame, 
 }
 
 fn emissive(color: Vec3) -> PbrMaterial {
-    PbrMaterial {
-        base_color: acacia_core::Color::BLACK,
-        roughness: 1.0,
-        emissive_color: color.to_array(),
-        emissive_strength: 8.0,
-        ..Default::default()
-    }
+    PbrMaterial::default()
+        .with_base_color(acacia_core::Color::BLACK)
+        .with_roughness(1.0)
+        .with_emissive_color(color.to_array())
+        .with_emissive_strength(8.0)
 }
 
 impl HitScene {
@@ -167,21 +165,14 @@ impl HitScene {
         });
         enabled(&mut scene, false);
         scene.tilt_receiver(Quat::from_rotation_y(55.0_f32.to_radians()));
-        scene.paint(PbrMaterial {
-            metallic: 1.0,
-            roughness: 0.1,
-            ..Default::default()
-        });
+        scene.paint(PbrMaterial::default().with_metallic(1.0).with_roughness(0.1));
         let material = MaterialId(AssetId::new());
         scene
             .world_mut()
             .resource_mut::<MaterialStore>()
             .insert(material, emissive(Vec3::Z));
         let source = scene.spawn(
-            MeshFilter {
-                mesh: loaded(cube_mesh()),
-                lod_meshes: Vec::new(),
-            },
+            MeshFilter::new(loaded(cube_mesh())),
             WorldTransform3D {
                 position: Vec3::new(1.15, 0.0, -0.44),
                 rotation: Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
@@ -190,11 +181,9 @@ impl HitScene {
         );
         scene.world_mut().add_component(
             source,
-            MeshRenderer {
-                material,
-                casts_shadows: false,
-                ..Default::default()
-            },
+            MeshRenderer::default()
+                .with_material(material)
+                .with_casts_shadows(false),
         );
         let probes = packed_probes(&mut scene, vec![solid(Vec3::X * 4.0)], false);
         let frame = scene.render();
@@ -260,7 +249,7 @@ impl HitScene {
                 .world_mut()
                 .get_component::<MeshRenderer>(self.source)
                 .unwrap()
-                .material,
+                .material(),
             self.material
         );
         self.scene
@@ -502,16 +491,19 @@ fn check_failed_producers(gpu: &GpuDevice) {
     fixture.fallback_frame("caught depth-copy encoding error cannot publish source history");
     fixture.hit(2, "depth producer recovery publishes a fresh source");
 
-    let profile = loaded(DiffusionProfile {
-        scatter_color: Vec3::new(1.0, 0.4, 0.15),
-        scatter_distance: 0.3,
-        ..Default::default()
-    });
+    let profile = loaded(
+        DiffusionProfile::default()
+            .with_scatter_color(Vec3::new(1.0, 0.4, 0.15))
+            .with_scatter_distance(0.3),
+    );
     {
         let store = fixture.scene.world_mut().resource_mut::<MaterialStore>();
         let material = store.get_mut::<PbrMaterial>(fixture.material).unwrap();
-        material.diffusion_profile = Some(profile);
-        material.subsurface_mask = 1.0;
+        material.set_subsurface(acacia_material::Subsurface {
+            profile: Some(profile),
+            mask: 1.0,
+            ..Default::default()
+        });
     }
     fixture
         .scene

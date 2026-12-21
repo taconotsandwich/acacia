@@ -25,18 +25,19 @@ pub(super) struct Scene {
 impl Scene {
     pub(super) fn new(gpu: &GpuDevice, probe: &std::sync::Arc<Probe>, samples: u32, channel: Option<usize>) -> Self {
         let scale = channel.map_or(DISTANCES[0], |c| DISTANCES[c]);
-        let material = PbrMaterial {
-            base_color: acacia_core::Color::WHITE,
-            metallic: 0.0,
-            roughness: 1.0,
-            subsurface_mask: 1.0,
-            diffusion_profile: Some(loaded(DiffusionProfile {
-                scatter_color: Vec3::new(1.0, 0.4, 0.15),
-                scatter_distance: DISTANCES[0],
+        let material = PbrMaterial::default()
+            .with_base_color(acacia_core::Color::WHITE)
+            .with_metallic(0.0)
+            .with_roughness(1.0)
+            .with_subsurface(acacia_material::Subsurface {
+                profile: Some(loaded(
+                    DiffusionProfile::default()
+                        .with_scatter_color(Vec3::new(1.0, 0.4, 0.15))
+                        .with_scatter_distance(DISTANCES[0]),
+                )),
+                mask: 1.0,
                 ..Default::default()
-            })),
-            ..Default::default()
-        };
+            });
         let extra = Extra {
             registries: &[],
             setup: |_| {},
@@ -56,36 +57,33 @@ impl Scene {
         };
         *app.world.get_component_mut::<WorldTransform3D>(camera).unwrap() = WorldTransform3D::default();
         let view = app.world.get_component_mut::<Camera3D>(camera).unwrap();
-        view.projection_type = ProjectionType::Orthographic {
+        view.set_projection_type(ProjectionType::Orthographic {
             left: -60.0 * scale,
             right: 60.0 * scale,
             bottom: -60.0 * scale,
             top: 60.0 * scale,
             near: 0.1 * scale,
             far: 100.0 * scale,
-        };
-        view.exposure.mode = Some(ExposureMode::Fixed);
-        view.exposure.ev100 = 0.0;
-        view.clear_color = [0.0, 0.0, 0.0, 1.0];
+        });
+        let mut exposure = view.exposure();
+        exposure.mode = Some(ExposureMode::Fixed);
+        exposure.ev100 = 0.0;
+        view.set_exposure(exposure);
+        view.set_clear_color([0.0, 0.0, 0.0, 1.0]);
         app.world.resource_mut::<RenderTargetSettings>().render_scale = 1.0;
         let target = FrameTargetDescriptor::game_view(SIZE, SIZE).create(gpu, app.world.resource_mut::<TextureStore>());
         app.add_resource(target);
-        app.add_resource(ScreenSize {
-            width: SIZE,
-            height: SIZE,
-        });
+        app.add_resource(ScreenSize::new(SIZE, SIZE));
         let light = app.world.spawn();
         app.world.add_component(
             light,
-            PointLight3D {
-                intensity: 0.0,
-                range: 20.0 * scale,
-                color: channel.map_or(Vec3::ONE, |c| {
+            PointLight3D::default()
+                .with_intensity(0.0)
+                .with_range(20.0 * scale)
+                .with_color(channel.map_or(Vec3::ONE, |c| {
                     Vec3::from_array(std::array::from_fn(|i| if i == c { 1.0 } else { 0.0 }))
-                }),
-                casts_shadows: false,
-                ..Default::default()
-            },
+                }))
+                .with_casts_shadows(false),
         );
         app.world.add_component(
             light,
@@ -112,7 +110,7 @@ impl Scene {
             .world
             .get_component_mut::<PointLight3D>(self.light)
             .unwrap()
-            .intensity = if on { self.intensity } else { 0.0 };
+            .set_intensity(if on { self.intensity } else { 0.0 });
         self.app.run_frame(FrameExecution::UpdateAndRender);
         gpu.poll_wait().unwrap();
         let table = self.app.world.resource::<DiffusionProfileTable>();

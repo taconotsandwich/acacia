@@ -70,10 +70,7 @@ pub(super) fn render2d_resources(gpu: &GpuDevice, registries: &[CrateRegistry], 
     app.add_resource(ShaderVariantCache::new(shaders));
     app.add_resource(RenderTargetSettings::default());
     app.add_resource(pipeline);
-    app.add_resource(ScreenSize {
-        width: SIZE,
-        height: SIZE,
-    });
+    app.add_resource(ScreenSize::new(SIZE, SIZE));
     app.add_resource(PixelsPerUnit(1.0));
     app
 }
@@ -149,12 +146,14 @@ pub(super) fn atlas(app: &mut App, gpu: &GpuDevice, texel: [u8; 4]) -> Handle<Te
         },
     )
     .unwrap();
-    loaded(TextureAtlas {
-        gpu_texture: Some(atlas_texture),
-        width: SIZE,
-        height: SIZE,
-        ..Default::default()
-    })
+    loaded(acacia_render2d::engine::texture_atlas_from_data(
+        acacia_render2d::engine::TextureAtlasData {
+            gpu_texture: Some(atlas_texture),
+            width: SIZE,
+            height: SIZE,
+            ..Default::default()
+        },
+    ))
 }
 
 fn fixture(gpu: &GpuDevice) -> App {
@@ -162,10 +161,12 @@ fn fixture(gpu: &GpuDevice) -> App {
     let camera = app.world.spawn();
     app.world.add_component(
         camera,
-        Camera2D {
-            viewport: [0.25, 0.125, 0.5, 0.5],
-            ..Default::default()
-        },
+        Camera2D::default().with_viewport(acacia_render::CameraViewport {
+            x: 0.25,
+            y: 0.125,
+            width: 0.5,
+            height: 0.5,
+        }),
     );
     app.world.add_component(camera, WorldTransform2D::default());
     app

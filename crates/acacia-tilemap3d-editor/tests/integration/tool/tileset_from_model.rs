@@ -28,10 +28,10 @@ fn read_model_mesh(world: &World, entity: Entity) -> Result<Option<ModelMesh>, &
     let renderer = world.get::<MeshRenderer>(entity).ok_or("has no material renderer")?;
     let transform = world.get::<WorldTransform3D>(entity).ok_or("has no 3D transform")?;
     Ok(Some(ModelMesh {
-        mesh: filter.mesh.id(),
-        material: renderer.material.0,
+        mesh: filter.mesh().id(),
+        material: renderer.material().0,
         transform: *transform,
-        casts_shadows: renderer.casts_shadows,
+        casts_shadows: renderer.casts_shadows(),
     }))
 }
 

@@ -233,7 +233,7 @@ impl RenderFrame<'_> {
                     output.kind,
                     AcaciaRenderer::once_per_frame_cover,
                 )?;
-                let viewport = output.viewport.pixel_rect(width.max(1), height.max(1));
+                let viewport = crate::engine::viewport_pixel_rect(output.viewport, width.max(1), height.max(1));
                 let covers = cover == OncePerFrameCover::FrameTarget || viewport_covers_target(viewport, width, height);
                 Some((output, covers))
             })
@@ -353,7 +353,7 @@ impl RenderFrame<'_> {
         warmup::install_output_context(world, &output);
 
         self.graph.clear();
-        let viewport = output.viewport.pixel_rect(output_width.max(1), output_height.max(1));
+        let viewport = crate::engine::viewport_pixel_rect(output.viewport, output_width.max(1), output_height.max(1));
         let settings = output_target_settings(self.target_settings, output.capture);
         configure_graph_extents(self.graph, viewport, &settings);
         self.graph.set_sample_count(self.target_settings.sample_count());
@@ -551,7 +551,7 @@ fn output_target_settings(settings: &RenderTargetSettings, capture: bool) -> Ren
 pub fn output_render_extent(world: &mut World, output: &RenderOutputDescriptor) -> Option<(u32, u32)> {
     let target = world.get_resource::<FrameTarget>().map(|target| target.clone())?;
     let (_, width, height) = resolve_output_target(world, &target, output.target_texture)?;
-    let viewport = output.viewport.pixel_rect(width.max(1), height.max(1));
+    let viewport = crate::engine::viewport_pixel_rect(output.viewport, width.max(1), height.max(1));
     let settings = world
         .get_resource::<RenderTargetSettings>()
         .map(|settings| *settings)

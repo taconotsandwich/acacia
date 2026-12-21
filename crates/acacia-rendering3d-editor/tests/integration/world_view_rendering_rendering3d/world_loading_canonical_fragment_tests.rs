@@ -137,9 +137,9 @@ fn canonical_fragment_instance_hydrates_every_member_mesh_and_material() {
             .world
             .get_component::<MeshFilter>(entity)
             .unwrap_or_else(|| panic!("{name} carries a MeshFilter"));
-        assert_eq!(filter.mesh.id(), mesh_id, "{name} references its own mesh");
+        assert_eq!(filter.mesh().id(), mesh_id, "{name} references its own mesh");
         assert_eq!(
-            filter.mesh.get().map(|loaded| loaded.vertex_count()),
+            filter.mesh().get().map(|loaded| loaded.vertex_count()),
             Some(mesh.vertex_count()),
             "{name} hydrates its real geometry from the project import store"
         );
@@ -149,11 +149,12 @@ fn canonical_fragment_instance_hydrates_every_member_mesh_and_material() {
             .get_component::<MeshRenderer>(entity)
             .unwrap_or_else(|| panic!("{name} carries a MeshRenderer"));
         assert_eq!(
-            renderer_component.material.0, material_id,
+            renderer_component.material().0,
+            material_id,
             "{name} references its own material"
         );
         assert!(
-            store.contains(renderer_component.material),
+            store.contains(renderer_component.material()),
             "{name}'s material hydrates into the MaterialStore"
         );
     }

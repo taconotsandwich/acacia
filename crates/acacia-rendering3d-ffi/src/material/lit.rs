@@ -19,7 +19,7 @@ pub extern "C" fn acacia_material_get_shininess(id_lo: u64, id_hi: u64, out_shin
                 set_last_error("Lit material not found in store");
                 return StatusCode::InternalError;
             };
-            out_shininess.write(mat.shininess);
+            out_shininess.write(mat.shininess());
             StatusCode::Ok
         }) {
             Some(Some(status)) => status,
@@ -45,7 +45,7 @@ pub extern "C" fn acacia_material_set_shininess(id_lo: u64, id_hi: u64, shinines
                 set_last_error("Lit material not found in store");
                 return StatusCode::InternalError;
             };
-            mat.shininess = shininess;
+            mat.set_shininess(shininess);
             StatusCode::Ok
         }) {
             Some(Some(status)) => status,

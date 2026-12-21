@@ -174,20 +174,10 @@ impl TemporalView {
         let id = MaterialId(AssetId::new());
         self.app.world.resource_mut::<MaterialStore>().insert(id, material);
         let quad = self.app.world.spawn();
-        self.app.world.add_component(
-            quad,
-            MeshFilter {
-                mesh: loaded(cube_mesh()),
-                lod_meshes: Vec::new(),
-            },
-        );
-        self.app.world.add_component(
-            quad,
-            MeshRenderer {
-                material: id,
-                ..Default::default()
-            },
-        );
+        self.app.world.add_component(quad, MeshFilter::new(loaded(cube_mesh())));
+        self.app
+            .world
+            .add_component(quad, MeshRenderer::default().with_material(id));
         self.app.world.add_component(quad, covering(left, z));
         quad
     }
@@ -332,8 +322,10 @@ fn a_change_of_exposure_rescales_the_history() {
         let config = view.config.clone();
         let exposure = {
             let camera = view.camera();
-            camera.exposure.mode = Some(ExposureMode::Fixed);
-            camera.exposure
+            let mut exposure = camera.exposure();
+            exposure.mode = Some(ExposureMode::Fixed);
+            camera.set_exposure(exposure);
+            exposure
         };
         // Both quads glow in the scene's light, which exposure scales,
         // at half of white at the first exposure: a red one behind the whole
@@ -346,7 +338,10 @@ fn a_change_of_exposure_rescales_the_history() {
 
         // Two stops brighter: the scene comes out four times as bright, and
         // so does the history, from the first frame.
-        view.camera().exposure.ev100 -= 2.0;
+        let camera = view.camera();
+        let mut exposure = camera.exposure();
+        exposure.ev100 -= 2.0;
+        camera.set_exposure(exposure);
         let first = view.frame(&gpu);
         let brighter = (before[RED_COLUMN as usize][0], first[RED_COLUMN as usize][0]);
         assert!(
@@ -468,20 +463,15 @@ fn covering(left: f32, z: f32) -> WorldTransform3D {
 }
 
 fn unlit_blue() -> UnlitMaterial {
-    UnlitMaterial {
-        base_color: acacia_core::Color::new(0.0, 0.0, 1.0, 1.0),
-        ..Default::default()
-    }
+    UnlitMaterial::default().with_base_color(acacia_core::Color::new(0.0, 0.0, 1.0, 1.0))
 }
 
 /// A black PBR material glowing `color` at `strength`.
 fn glowing(color: [f32; 3], strength: f32) -> PbrMaterial {
-    PbrMaterial {
-        base_color: acacia_core::Color::BLACK,
-        emissive_color: color,
-        emissive_strength: strength,
-        ..Default::default()
-    }
+    PbrMaterial::default()
+        .with_base_color(acacia_core::Color::BLACK)
+        .with_emissive_color(color)
+        .with_emissive_strength(strength)
 }
 
 /// The mean colour of `column` over `frames`.

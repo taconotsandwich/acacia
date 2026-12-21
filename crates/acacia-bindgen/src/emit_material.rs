@@ -62,12 +62,7 @@ pub fn rust_parameters(model: &ApiModel) -> String {
     for (id, name) in MODELS.iter().enumerate() {
         let _ = writeln!(out, "    {name} = {id},");
     }
-    out.push_str("}\n\nimpl ShadingModel {\n    #[doc(hidden)]\n");
-    out.push_str("    pub fn from_u32(value: u32) -> Option<Self> {\n        match value {\n");
-    for (id, name) in MODELS.iter().enumerate() {
-        let _ = writeln!(out, "            {id} => Some(Self::{name}),");
-    }
-    out.push_str("            _ => None,\n        }\n    }\n}\n\n");
+    out.push_str("}\n\n");
     for slot in model.material_slots.iter().filter(|slot| slot.group) {
         let _ = writeln!(out, "#[derive(Debug, Clone)]\npub struct {} {{", slot.name);
         for field in &slot.fields {
@@ -135,7 +130,7 @@ pub fn rust_parameters(model: &ApiModel) -> String {
             slot.flag, slot.active
         );
     }
-    out.push_str("    pub fn shading_path(&self) -> ShadingPath {\n        use crate::material::{Material, MaterialPassMask};\n        let passes = self.pass_info().passes;\n        if passes.contains(MaterialPassMask::TRANSPARENT) {\n            ShadingPath::Transparent\n        } else if passes.contains(MaterialPassMask::FORWARD_TRANSMISSIVE) {\n            ShadingPath::ForwardTransmissive\n        } else if passes.contains(MaterialPassMask::FORWARD_PBR) {\n            ShadingPath::ForwardOpaque\n        } else {\n            ShadingPath::Deferred\n        }\n    }\n}\n");
+    out.push_str("    pub fn shading_path(&self) -> ShadingPath {\n        use crate::engine::MaterialEngine as _;\n        use crate::material::MaterialPassMask;\n        let passes = self.pass_info().passes;\n        if passes.contains(MaterialPassMask::TRANSPARENT) {\n            ShadingPath::Transparent\n        } else if passes.contains(MaterialPassMask::FORWARD_TRANSMISSIVE) {\n            ShadingPath::ForwardTransmissive\n        } else if passes.contains(MaterialPassMask::FORWARD_PBR) {\n            ShadingPath::ForwardOpaque\n        } else {\n            ShadingPath::Deferred\n        }\n    }\n}\n");
     out
 }
 
@@ -149,35 +144,45 @@ pub fn rust_slots(model: &ApiModel) -> String {
     out.push_str("        _ => None,\n    }\n}\n\npub(crate) fn read_slot(mat: &acacia_material::PbrMaterial, slot: u8, words: &mut [u32]) {\n    match slot {\n");
     for slot in &model.material_slots {
         let _ = writeln!(out, "        {} => {{", slot.id);
+        if slot.group {
+            let _ = writeln!(out, "            let value = mat.{}();", snake(&slot.name));
+        }
         let mut offset = 0;
         for field in &slot.fields {
-            let native = &field.native;
+            let expr = if slot.group {
+                format!("value.{}", snake(&field.name))
+            } else if slot.read_only {
+                format!("mat.{}", field.native)
+            } else {
+                format!("mat.{}()", field.native)
+            };
             match field.kind {
                 MaterialSlotKind::Float => {
-                    let _ = writeln!(out, "            words[{offset}] = mat.{native}.to_bits();");
+                    let _ = writeln!(out, "            words[{offset}] = {expr}.to_bits();");
                 }
                 MaterialSlotKind::Samplers => {
-                    let _ = writeln!(out, "            write_samplers(&mat.{native}, words);");
+                    let _ = writeln!(out, "            write_samplers({expr}, words);");
                 }
                 MaterialSlotKind::Uint => {
-                    let _ = writeln!(out, "            words[{offset}] = mat.{native};");
+                    let _ = writeln!(out, "            words[{offset}] = {expr};");
                 }
                 MaterialSlotKind::Bool | MaterialSlotKind::Path | MaterialSlotKind::Model => {
-                    let _ = writeln!(out, "            words[{offset}] = mat.{native} as u32;");
+                    let _ = writeln!(out, "            words[{offset}] = {expr} as u32;");
                 }
                 MaterialSlotKind::Color => {
                     for channel in 0..3 {
                         let _ = writeln!(
                             out,
-                            "            words[{}] = mat.{native}[{channel}].to_bits();",
+                            "            words[{}] = {expr}[{channel}].to_bits();",
                             offset + channel
                         );
                     }
                 }
                 MaterialSlotKind::Texture | MaterialSlotKind::Asset => {
+                    let arg = if slot.group { format!("{expr}.as_ref()") } else { expr };
                     let _ = writeln!(
                         out,
-                        "            write_asset_words(mat.{native}.as_ref(), &mut words[{offset}..{}]);",
+                        "            write_asset_words({arg}, &mut words[{offset}..{}]);",
                         offset + 4
                     );
                 }
@@ -215,7 +220,7 @@ pub fn rust_slots(model: &ApiModel) -> String {
                 }
                 MaterialSlotKind::Uint => format!("words[{offset}]"),
                 MaterialSlotKind::Model => format!(
-                    "{{ let Some(model) = acacia_material::ShadingModel::from_u32(words[{offset}]) else {{ return false; }}; model }}"
+                    "{{ let Some(model) = acacia_material::engine::shading_model_from_u32(words[{offset}]) else {{ return false; }}; model }}"
                 ),
                 MaterialSlotKind::Samplers => {
                     "{ let Some(samplers) = read_samplers(words) else { return false; }; samplers }".to_owned()
@@ -225,7 +230,7 @@ pub fn rust_slots(model: &ApiModel) -> String {
             if slot.group {
                 let _ = writeln!(out, "                {}: {value},", snake(&field.name));
             } else {
-                let _ = writeln!(out, "            mat.{} = {value};", field.native);
+                let _ = writeln!(out, "            mat.set_{}({value});", field.native);
             }
             offset += width(field);
         }

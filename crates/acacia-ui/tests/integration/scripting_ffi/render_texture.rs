@@ -90,10 +90,10 @@ fn runtime_texture(world: &mut World, format: acacia_gpu::TextureFormat, uploade
     let registry = world.resource_mut::<acacia_gpu::RuntimeTextureRegistry>();
     let handle = registry.create(4, 2, format).expect("a texture with area is created");
     if uploaded {
-        registry
-            .get_mut(handle)
-            .expect("the texture was just created")
-            .gpu_texture = Some(acacia_gpu::GpuTextureId::from_parts(7, 1).unwrap());
+        acacia_gpu::engine::RuntimeTextureState::of_mut(
+            registry.get_mut(handle).expect("the texture was just created"),
+        )
+        .gpu_texture = Some(acacia_gpu::GpuTextureId::from_parts(7, 1).unwrap());
     }
     handle.value()
 }

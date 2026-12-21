@@ -26,7 +26,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 | `vertex` | `SurfaceVertex`, `SURFACE_VERTEX_STRIDE`, `MeshVertexAttributes`, `generate_normals`, `generate_tangents`, `orthonormalize_tangent` |
 | `primitives` | `cube_mesh`, `sphere_mesh`, `plane_mesh`, `capsule_mesh` |
 | `lod` | `LodLevel`, `LodGroup` (`select` by screen coverage), `LodGenConfig`, `generate_lods` |
-| `src/script.rs` | Explicit opt-in script API re-exports |
+| `src/script.rs`, `src/engine.rs` | Opt-in script re-exports; engine-only `MeshData` construction, LOD/vertex-format accessors and GPU vertex packing |
 
 ## Key types
 

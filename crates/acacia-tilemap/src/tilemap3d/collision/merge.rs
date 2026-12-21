@@ -70,20 +70,22 @@ impl ChunkMesh {
     /// swaps the winding back so the faces keep pointing out.
     pub(super) fn add_mesh(&mut self, mesh: &Mesh, transform: Affine3A) {
         let mirrored = transform.matrix3.determinant() < 0.0;
+        let positions = mesh.positions();
+        let indices = mesh.indices();
         let point = |index: u32| {
-            mesh.positions
+            positions
                 .get(index as usize)
                 .map(|position| transform.transform_point3(Vec3::from_array(*position)))
         };
-        let count = if mesh.indices.is_empty() {
-            mesh.positions.len()
+        let count = if indices.is_empty() {
+            positions.len()
         } else {
-            mesh.indices.len()
+            indices.len()
         };
         for first in (0..count - count % 3).step_by(3) {
             let index = |offset: usize| {
                 let at = first + offset;
-                mesh.indices.get(at).copied().unwrap_or(at as u32)
+                indices.get(at).copied().unwrap_or(at as u32)
             };
             let (Some(a), Some(b), Some(c)) = (point(index(0)), point(index(1)), point(index(2))) else {
                 continue;
@@ -240,7 +242,8 @@ fn tile_shape(
                 let Some(mesh) = loaded_mesh(server, part.mesh)? else {
                     continue;
                 };
-                let (min, max) = transformed_box(mesh.bounds.min, mesh.bounds.max, part.transform);
+                let mesh_bounds = mesh.bounds();
+                let (min, max) = transformed_box(mesh_bounds.min, mesh_bounds.max, part.transform);
                 bounds = Some(bounds.map_or((min, max), |(lo, hi)| (lo.min(min), hi.max(max))));
             }
             bounds.map_or(TileShape::None, |(min, max)| TileShape::Box(min, max))

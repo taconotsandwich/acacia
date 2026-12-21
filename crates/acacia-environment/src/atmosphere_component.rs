@@ -28,24 +28,24 @@ const MIE_ABSORPTION_PER_SCATTERING: f32 = 0.444 / 3.996;
 pub struct Atmosphere {
     /// World Y of the planet's surface, m. The camera's altitude in the
     /// atmosphere is its height above this.
-    pub sea_level: f32,
+    pub(crate) sea_level: f32,
     /// Radius of the planet, km.
-    pub planet_radius: f32,
+    pub(crate) planet_radius: f32,
     /// Height of the atmosphere above the surface, km.
-    pub thickness: f32,
+    pub(crate) thickness: f32,
     /// Molecular scattering at the surface, per km, for the red, green and
     /// blue primaries. Its rise towards blue is what makes the sky blue.
-    pub rayleigh: Vec3,
+    pub(crate) rayleigh: Vec3,
     /// Aerosol scattering at the surface at [`haze`](Self::haze) 1, per km.
     /// Aerosols also absorb, in Earth's proportion to what they scatter.
-    pub mie: Vec3,
+    pub(crate) mie: Vec3,
     /// Ozone absorption at the layer's peak, 25 km up, per km.
-    pub ozone: Vec3,
+    pub(crate) ozone: Vec3,
     /// Multiplier on the aerosol density: 0 is perfectly clean air, 1 is
     /// Earth's clear sky, and more is a hazier, whiter sky.
-    pub haze: f32,
+    pub(crate) haze: f32,
     /// Diffuse reflectance of the ground under the atmosphere, in `[0, 1]`.
-    pub ground_albedo: Vec3,
+    pub(crate) ground_albedo: Vec3,
 }
 
 impl Default for Atmosphere {
@@ -82,9 +82,120 @@ impl fmt::Display for InvalidAtmosphere {
 impl std::error::Error for InvalidAtmosphere {}
 
 impl Atmosphere {
+    pub fn sea_level(&self) -> f32 {
+        self.sea_level
+    }
+
+    pub fn set_sea_level(&mut self, sea_level: f32) {
+        self.sea_level = sea_level;
+    }
+
+    #[must_use]
+    pub fn with_sea_level(mut self, sea_level: f32) -> Self {
+        self.sea_level = sea_level;
+        self
+    }
+
+    pub fn planet_radius(&self) -> f32 {
+        self.planet_radius
+    }
+
+    pub fn set_planet_radius(&mut self, planet_radius: f32) {
+        self.planet_radius = planet_radius;
+    }
+
+    #[must_use]
+    pub fn with_planet_radius(mut self, planet_radius: f32) -> Self {
+        self.planet_radius = planet_radius;
+        self
+    }
+
+    pub fn thickness(&self) -> f32 {
+        self.thickness
+    }
+
+    pub fn set_thickness(&mut self, thickness: f32) {
+        self.thickness = thickness;
+    }
+
+    #[must_use]
+    pub fn with_thickness(mut self, thickness: f32) -> Self {
+        self.thickness = thickness;
+        self
+    }
+
+    pub fn rayleigh(&self) -> Vec3 {
+        self.rayleigh
+    }
+
+    pub fn set_rayleigh(&mut self, rayleigh: Vec3) {
+        self.rayleigh = rayleigh;
+    }
+
+    #[must_use]
+    pub fn with_rayleigh(mut self, rayleigh: Vec3) -> Self {
+        self.rayleigh = rayleigh;
+        self
+    }
+
+    pub fn mie(&self) -> Vec3 {
+        self.mie
+    }
+
+    pub fn set_mie(&mut self, mie: Vec3) {
+        self.mie = mie;
+    }
+
+    #[must_use]
+    pub fn with_mie(mut self, mie: Vec3) -> Self {
+        self.mie = mie;
+        self
+    }
+
+    pub fn ozone(&self) -> Vec3 {
+        self.ozone
+    }
+
+    pub fn set_ozone(&mut self, ozone: Vec3) {
+        self.ozone = ozone;
+    }
+
+    #[must_use]
+    pub fn with_ozone(mut self, ozone: Vec3) -> Self {
+        self.ozone = ozone;
+        self
+    }
+
+    pub fn haze(&self) -> f32 {
+        self.haze
+    }
+
+    pub fn set_haze(&mut self, haze: f32) {
+        self.haze = haze;
+    }
+
+    #[must_use]
+    pub fn with_haze(mut self, haze: f32) -> Self {
+        self.haze = haze;
+        self
+    }
+
+    pub fn ground_albedo(&self) -> Vec3 {
+        self.ground_albedo
+    }
+
+    pub fn set_ground_albedo(&mut self, ground_albedo: Vec3) {
+        self.ground_albedo = ground_albedo;
+    }
+
+    #[must_use]
+    pub fn with_ground_albedo(mut self, ground_albedo: Vec3) -> Self {
+        self.ground_albedo = ground_albedo;
+        self
+    }
+
     /// Check every field against what the medium accepts.
-    #[doc(hidden)]
-    pub fn validate(&self) -> Result<(), InvalidAtmosphere> {
+    pub(crate) fn validate(&self) -> Result<(), InvalidAtmosphere> {
         let fail = |field, requirement| Err(InvalidAtmosphere { field, requirement });
         if !self.sea_level.is_finite() {
             return fail("sea_level", "finite");

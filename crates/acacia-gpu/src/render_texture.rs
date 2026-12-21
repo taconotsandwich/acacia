@@ -5,6 +5,7 @@ use acacia_rhi::{
 };
 
 use crate::device::GpuDevice;
+use crate::engine::{RenderTextureState, texture_format_to_rhi};
 use crate::handle::GpuTextureId;
 use crate::slot_map::SlotMap;
 use crate::texture_format::TextureFormat;
@@ -15,11 +16,7 @@ pub struct RenderTexture {
     pub width: u32,
     pub height: u32,
     pub format: TextureFormat,
-    #[doc(hidden)]
-    pub sample_count: u32,
-    #[doc(hidden)]
-    pub color_texture: Option<GpuTextureId>,
-    pub(crate) depth_texture: Option<GpuTextureId>,
+    pub(crate) state: RenderTextureState,
 }
 
 /// GPU-backed color target for an offscreen render texture.
@@ -56,9 +53,11 @@ impl RenderTextureRegistry {
             width,
             height,
             format,
-            sample_count: 1,
-            color_texture: None,
-            depth_texture: None,
+            state: RenderTextureState {
+                sample_count: 1,
+                color_texture: None,
+                depth_texture: None,
+            },
         };
         Some(self.targets.insert(rt))
     }
@@ -88,7 +87,7 @@ impl RenderTextureRegistry {
         let Ok(rt) = self.targets.get(handle) else {
             return false;
         };
-        if rt.color_texture.is_some() || rt.depth_texture.is_some() {
+        if rt.state.color_texture.is_some() || rt.state.depth_texture.is_some() {
             return false;
         }
         self.targets.remove(handle).is_ok()
@@ -99,10 +98,10 @@ impl RenderTextureRegistry {
         let Ok(rt) = self.targets.remove(handle) else {
             return false;
         };
-        if let Some(color_texture) = rt.color_texture {
+        if let Some(color_texture) = rt.state.color_texture {
             let _ = textures.destroy(color_texture);
         }
-        if let Some(depth_texture) = rt.depth_texture {
+        if let Some(depth_texture) = rt.state.depth_texture {
             let _ = textures.destroy(depth_texture);
         }
         true
@@ -116,13 +115,13 @@ impl RenderTextureRegistry {
         textures: &mut TextureStore,
     ) -> Option<RenderTextureTarget> {
         let rt = self.targets.get_mut(handle).ok()?;
-        let color_texture = match rt.color_texture {
+        let color_texture = match rt.state.color_texture {
             Some(color_texture) => color_texture,
             None => {
                 // A multisampled texture cannot take part in a buffer-texture
                 // copy, so it must not ask for the copy usages.
                 let mut usage = TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING;
-                if rt.sample_count == 1 {
+                if rt.state.sample_count == 1 {
                     usage |= TextureUsages::COPY_SRC | TextureUsages::COPY_DST;
                 }
                 let color_texture = textures.create(
@@ -134,13 +133,13 @@ impl RenderTextureRegistry {
                             depth_or_array_layers: 1,
                         },
                         TextureDimension::D2,
-                        rt.format.color_format(),
+                        texture_format_to_rhi(rt.format),
                         usage,
                     )
-                    .with_sample_count(rt.sample_count)
+                    .with_sample_count(rt.state.sample_count)
                     .with_label("render_texture_color"),
                 );
-                rt.color_texture = Some(color_texture);
+                rt.state.color_texture = Some(color_texture);
                 color_texture
             }
         };
@@ -149,8 +148,8 @@ impl RenderTextureRegistry {
             color_texture,
             width: rt.width,
             height: rt.height,
-            format: rt.format.color_format(),
-            sample_count: rt.sample_count,
+            format: texture_format_to_rhi(rt.format),
+            sample_count: rt.state.sample_count,
         })
     }
 

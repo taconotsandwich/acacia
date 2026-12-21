@@ -62,18 +62,16 @@ fn check_single_group_uniform_and_multimesh_readback(gpu: &GpuDevice) {
     }
     uniform_scene.app.run_frame(FrameExecution::UpdateAndRender);
 
-    let narrow_cam = Camera3D {
-        projection_type: ProjectionType::Orthographic {
+    let narrow_cam = Camera3D::default()
+        .with_projection_type(ProjectionType::Orthographic {
             left: -6.0,
             right: 6.0,
             bottom: -6.0,
             top: 6.0,
             near: 0.1,
             far: 30.0,
-        },
-        culling_mask: 1,
-        ..Default::default()
-    };
+        })
+        .with_culling_mask(1);
     let pos_z_tf = WorldTransform3D {
         position: Vec3::new(0.0, 0.0, 12.0),
         rotation: Quat::from_rotation_y(std::f32::consts::PI),
@@ -248,19 +246,19 @@ fn check_multi_view_draw_order_readback(gpu: &GpuDevice) {
         acacia_material::opaque_batches::builder::instance_slice_alignment(min_align) as usize
     };
 
-    let ortho_cam = |culling_mask: u32| Camera3D {
-        projection_type: ProjectionType::Orthographic {
-            left: -6.0,
-            right: 6.0,
-            bottom: -6.0,
-            top: 6.0,
-            near: 0.1,
-            far: 30.0,
-        },
-        culling_mask,
-        clear_mode: CameraClearMode::SolidColor,
-        clear_color: [0.0, 0.0, 0.0, 1.0],
-        ..Default::default()
+    let ortho_cam = |culling_mask: u32| {
+        Camera3D::default()
+            .with_projection_type(ProjectionType::Orthographic {
+                left: -6.0,
+                right: 6.0,
+                bottom: -6.0,
+                top: 6.0,
+                near: 0.1,
+                far: 30.0,
+            })
+            .with_culling_mask(culling_mask)
+            .with_clear_mode(CameraClearMode::SolidColor)
+            .with_clear_color([0.0, 0.0, 0.0, 1.0])
     };
 
     let angled_tf = {
@@ -304,16 +302,14 @@ fn check_multi_view_draw_order_readback(gpu: &GpuDevice) {
         ),
         (
             "view_angled_perspective",
-            Camera3D {
-                projection_type: ProjectionType::Perspective {
+            Camera3D::default()
+                .with_projection_type(ProjectionType::Perspective {
                     fov_y: std::f32::consts::FRAC_PI_2,
                     aspect: 1.0,
                     near: 0.1,
                     far: 40.0,
-                },
-                culling_mask: 0b111,
-                ..Default::default()
-            },
+                })
+                .with_culling_mask(0b111),
             angled_tf,
         ),
     ];
@@ -395,21 +391,19 @@ fn transparent_multi_view_cameras_composite_opposing_orders_billboards_and_ties_
 
     // Main camera at z = +10 looking -Z (priority 10) and extra camera at z = -10 looking +Z (priority 0).
     let mut scene = TestScene::new(&gpu);
-    *scene.app.world.get_component_mut::<Camera3D>(scene.camera).unwrap() = Camera3D {
-        priority: 10,
-        projection_type: ProjectionType::Orthographic {
+    *scene.app.world.get_component_mut::<Camera3D>(scene.camera).unwrap() = Camera3D::default()
+        .with_priority(10)
+        .with_projection_type(ProjectionType::Orthographic {
             left: -3.0,
             right: 3.0,
             bottom: -3.0,
             top: 3.0,
             near: 0.1,
             far: 30.0,
-        },
-        clear_mode: CameraClearMode::SolidColor,
-        clear_color: [0.0, 0.0, 0.0, 1.0],
-        culling_mask: 1,
-        ..Default::default()
-    };
+        })
+        .with_clear_mode(CameraClearMode::SolidColor)
+        .with_clear_color([0.0, 0.0, 0.0, 1.0])
+        .with_culling_mask(1);
     *scene
         .app
         .world
@@ -429,22 +423,20 @@ fn transparent_multi_view_cameras_composite_opposing_orders_billboards_and_ties_
     let extra_cam = scene.app.world.spawn();
     scene.app.world.add_component(
         extra_cam,
-        Camera3D {
-            priority: 0,
-            target_texture: extra_rt.value(),
-            projection_type: ProjectionType::Orthographic {
+        Camera3D::default()
+            .with_priority(0)
+            .with_target_texture(extra_rt.value())
+            .with_projection_type(ProjectionType::Orthographic {
                 left: -3.0,
                 right: 3.0,
                 bottom: -3.0,
                 top: 3.0,
                 near: 0.1,
                 far: 30.0,
-            },
-            clear_mode: CameraClearMode::SolidColor,
-            clear_color: [0.0, 0.0, 0.0, 1.0],
-            culling_mask: 1,
-            ..Default::default()
-        },
+            })
+            .with_clear_mode(CameraClearMode::SolidColor)
+            .with_clear_color([0.0, 0.0, 0.0, 1.0])
+            .with_culling_mask(1),
     );
     scene.app.world.add_component(
         extra_cam,
@@ -469,7 +461,7 @@ fn transparent_multi_view_cameras_composite_opposing_orders_billboards_and_ties_
         .world
         .resource::<RenderTextureRegistry>()
         .get(extra_rt)
-        .and_then(|rt| rt.color_texture)
+        .and_then(|rt| acacia_gpu::engine::RenderTextureState::of(rt).color_texture)
         .expect("extra camera color texture");
     let extra_px = read_center_pixel(&gpu, &scene.app.world, extra_tex);
 
@@ -498,7 +490,7 @@ fn transparent_multi_view_cameras_composite_opposing_orders_billboards_and_ties_
         .world
         .get_component_mut::<Camera3D>(tie_scene.camera)
         .unwrap()
-        .culling_mask = 8;
+        .set_culling_mask(8);
     let empty_px = tie_scene.render_center_pixel(&gpu);
     assert_eq!(empty_px, [0, 0, 0, 255]);
     assert!(tie_scene.app.world.resource::<DrawLists>().transparent.is_empty());
@@ -544,20 +536,18 @@ fn transparent_gpu_grouped_mode_sorts_layers_and_within_each_group() {
         }
     }
 
-    *scene.app.world.get_component_mut::<Camera3D>(scene.camera).unwrap() = Camera3D {
-        projection_type: ProjectionType::Orthographic {
+    *scene.app.world.get_component_mut::<Camera3D>(scene.camera).unwrap() = Camera3D::default()
+        .with_projection_type(ProjectionType::Orthographic {
             left: -15.0,
             right: 15.0,
             bottom: -15.0,
             top: 15.0,
             near: 0.1,
             far: 50.0,
-        },
-        clear_mode: CameraClearMode::SolidColor,
-        clear_color: [0.0, 0.0, 0.0, 1.0],
-        culling_mask: 1,
-        ..Default::default()
-    };
+        })
+        .with_clear_mode(CameraClearMode::SolidColor)
+        .with_clear_color([0.0, 0.0, 0.0, 1.0])
+        .with_culling_mask(1);
     let px = scene.render_center_pixel(&gpu);
     assert!(
         px[1] > px[0] + 15,
@@ -567,18 +557,16 @@ fn transparent_gpu_grouped_mode_sorts_layers_and_within_each_group() {
     // Narrow camera frustum to [-3, 3] on GPU so 523 offscreen candidates are GPU-culled,
     // red (sort_layer=0, group index 22 after layer sort) has 4 back-to-front instances,
     // and green (sort_layer=2, group index 23) has 1 instance.
-    *scene.app.world.get_component_mut::<Camera3D>(scene.camera).unwrap() = Camera3D {
-        projection_type: ProjectionType::Orthographic {
+    *scene.app.world.get_component_mut::<Camera3D>(scene.camera).unwrap() = Camera3D::default()
+        .with_projection_type(ProjectionType::Orthographic {
             left: -3.0,
             right: 3.0,
             bottom: -3.0,
             top: 3.0,
             near: 0.1,
             far: 30.0,
-        },
-        culling_mask: 1,
-        ..Default::default()
-    };
+        })
+        .with_culling_mask(1);
     let rb = readback_transparent_graph(&gpu, &mut scene.app.world, 24, 528);
     assert_eq!(rb.args.iter().take(22).map(|a| a.instance_count).sum::<u32>(), 0);
     let red_group = rb.args[22];

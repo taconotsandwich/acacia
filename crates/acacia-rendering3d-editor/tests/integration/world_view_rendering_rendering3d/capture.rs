@@ -13,11 +13,9 @@ fn explicit_capture_drains_the_previous_frame_before_reading_current_pixels() {
     let camera = renderer.app.world.spawn();
     renderer.app.world.add_component(
         camera,
-        Camera3D {
-            clear_mode: CameraClearMode::SolidColor,
-            clear_color: [1.0, 0.0, 0.0, 1.0],
-            ..Default::default()
-        },
+        Camera3D::default()
+            .with_clear_mode(CameraClearMode::SolidColor)
+            .with_clear_color([1.0, 0.0, 0.0, 1.0]),
     );
     renderer.app.world.add_component(camera, WorldTransform3D::default());
     renderer.render_runtime();
@@ -27,7 +25,7 @@ fn explicit_capture_drains_the_previous_frame_before_reading_current_pixels() {
         .world
         .get_component_mut::<Camera3D>(camera)
         .unwrap()
-        .clear_color = [0.0, 1.0, 0.0, 1.0];
+        .set_clear_color([0.0, 1.0, 0.0, 1.0]);
     let green = renderer
         .capture_frame(
             ViewportSurfaceKind::RuntimeGameView,
@@ -46,7 +44,7 @@ fn explicit_capture_drains_the_previous_frame_before_reading_current_pixels() {
         .world
         .get_component_mut::<Camera3D>(camera)
         .unwrap()
-        .clear_color = [0.0, 0.0, 1.0, 1.0];
+        .set_clear_color([0.0, 0.0, 1.0, 1.0]);
     let blue = renderer
         .capture_frame(
             ViewportSurfaceKind::RuntimeGameView,
@@ -70,12 +68,10 @@ fn editor_frame_renders_only_the_editor_camera() {
     let camera = renderer.app.world.spawn();
     renderer.app.world.add_component(
         camera,
-        Camera3D {
-            priority: 2000,
-            clear_mode: CameraClearMode::SolidColor,
-            clear_color: [1.0, 0.0, 0.0, 1.0],
-            ..Default::default()
-        },
+        Camera3D::default()
+            .with_priority(2000)
+            .with_clear_mode(CameraClearMode::SolidColor)
+            .with_clear_color([1.0, 0.0, 0.0, 1.0]),
     );
     renderer.app.world.add_component(camera, WorldTransform3D::default());
 
@@ -158,12 +154,10 @@ fn capture_and_target_rendering_report_graph_errors_and_recover() {
             .world
             .resource_mut::<acacia_render::CameraRenderers>()
             .insert(id, pipeline);
-        renderer
-            .app
-            .world
-            .get_component_mut::<Camera3D>(camera)
-            .unwrap()
-            .renderer = acacia_render::AcaciaRenderer3DId(id);
+        acacia_render3d::engine::set_camera_3d_renderer(
+            renderer.app.world.get_component_mut::<Camera3D>(camera).unwrap(),
+            acacia_render::AcaciaRenderer3DId(id),
+        );
         let assert_expected_error = |error: &acacia_rendering_editor::viewport::ViewportError, context: &str| {
             let acacia_rendering_editor::viewport::ViewportError::RenderFailed(
                 acacia_render::FrameTargetError::Render(source),
@@ -203,12 +197,10 @@ fn capture_and_target_rendering_report_graph_errors_and_recover() {
             .render_to_target(ViewportSurfaceKind::RuntimeGameView, renderer.target.clone())
             .expect_err("target rendering must report a graph failure");
         assert_expected_error(&error, "target rendering must report a graph failure");
-        renderer
-            .app
-            .world
-            .get_component_mut::<Camera3D>(camera)
-            .unwrap()
-            .renderer = Default::default();
+        acacia_render3d::engine::set_camera_3d_renderer(
+            renderer.app.world.get_component_mut::<Camera3D>(camera).unwrap(),
+            Default::default(),
+        );
         let pixels = renderer
             .capture_frame(
                 ViewportSurfaceKind::RuntimeGameView,

@@ -140,8 +140,8 @@ fn collect_draws_includes_trail_ribbons() {
     world.insert_resource(LineDrawLists::new());
     let entity = world.spawn();
     let mut trail = TrailRenderer::default();
-    trail.ring_buffer.record(Vec3::ZERO, 0.0, 0.0);
-    trail.ring_buffer.record(Vec3::X, 1.0, 0.0);
+    trail.state.ring_buffer.record(Vec3::ZERO, 0.0, 0.0);
+    trail.state.ring_buffer.record(Vec3::X, 1.0, 0.0);
     trail.rebuild_ribbon(Vec3::Z);
     world.add_component(entity, trail);
 

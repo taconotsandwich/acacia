@@ -22,7 +22,10 @@ impl BlurView {
         look_orthographically(&mut app, camera);
         app.world.register_component::<MeshFilter>("MeshFilter");
         app.world.register_component::<MeshRenderer>("MeshRenderer");
-        app.world.get_component_mut::<Camera3D>(camera).unwrap().effects = CameraEffects::MOTION_BLUR;
+        app.world
+            .get_component_mut::<Camera3D>(camera)
+            .unwrap()
+            .set_effects(CameraEffects::MOTION_BLUR);
         let cube = spawn_cube(&mut app, unlit_blue(), Vec2::new(8.0, 24.0));
         spawn_cube(&mut app, unlit_blue(), Vec2::new(44.0, 24.0));
         let pipeline = app.world.resource_mut::<AcaciaRenderer>();
@@ -75,7 +78,7 @@ fn movement_blurs_only_while_the_camera_opts_in_and_the_object_moves() {
             .world
             .get_component_mut::<Camera3D>(view.camera)
             .unwrap()
-            .effects = CameraEffects::NONE;
+            .set_effects(CameraEffects::NONE);
         view.move_cube(24.0);
         let disabled = view.frame(&gpu);
         assert!(Pixel::Reddish.matches(pixel(&disabled, 23)));
@@ -94,7 +97,7 @@ fn zero_amount_keeps_a_moving_edge_sharp_whatever_the_shutter_time() {
         .world
         .get_component_mut::<Camera3D>(view.camera)
         .unwrap()
-        .shutter_time = 1.0;
+        .set_shutter_time(1.0);
     view.move_cube(16.0);
     let moving = view.frame(&gpu);
     assert!(Pixel::Reddish.matches(pixel(&moving, 15)));
@@ -133,7 +136,7 @@ fn physical_shutter_setting_does_not_control_blur_amount() {
             .world
             .get_component_mut::<Camera3D>(view.camera)
             .unwrap()
-            .shutter_time = shutter_time;
+            .set_shutter_time(shutter_time);
         view.frame(&gpu);
         view.move_cube(16.0);
         pixel(&view.frame(&gpu), 15)
@@ -160,7 +163,7 @@ fn zones_enable_motion_blur_and_control_amount_and_radius() {
             .world
             .get_component_mut::<Camera3D>(view.camera)
             .unwrap()
-            .effects = CameraEffects::NONE;
+            .set_effects(CameraEffects::NONE);
         acacia_zone::Zones::install(&mut view.app.world);
         acacia_post::install_fullscreen_pipelines(&mut view.app.world);
         let binding = view

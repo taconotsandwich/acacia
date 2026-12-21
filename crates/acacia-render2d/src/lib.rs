@@ -32,6 +32,7 @@ pub mod camera_selection;
 mod camera_viewports;
 #[cfg(feature = "render")]
 pub mod effective_sprite;
+pub mod engine;
 #[cfg(feature = "render")]
 pub mod frame_prep;
 #[cfg(feature = "render")]

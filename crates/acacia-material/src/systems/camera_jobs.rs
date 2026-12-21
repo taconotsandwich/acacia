@@ -64,14 +64,15 @@ fn pre_exposure(world: &acacia_ecs::World, entity: Entity, camera: &Camera3D) ->
 }
 
 fn camera_settings_with_pre_exposure(camera: &Camera3D, pre_exposure: f32) -> ActiveCameraSettings {
-    let (color_clear, clear_depth, draws_sky) = match camera.clear_mode {
+    let clear_color = camera.clear_color();
+    let (color_clear, clear_depth, draws_sky) = match camera.clear_mode() {
         CameraClearMode::Sky => (Some(acacia_rhi::Color::BLACK), true, true),
         CameraClearMode::SolidColor => (
             Some(acacia_rhi::Color {
-                r: clear_component(camera.clear_color[0], 0.0),
-                g: clear_component(camera.clear_color[1], 0.0),
-                b: clear_component(camera.clear_color[2], 0.0),
-                a: clear_component(camera.clear_color[3], 1.0),
+                r: clear_component(clear_color[0], 0.0),
+                g: clear_component(clear_color[1], 0.0),
+                b: clear_component(clear_color[2], 0.0),
+                a: clear_component(clear_color[3], 1.0),
             }),
             true,
             false,
@@ -81,35 +82,35 @@ fn camera_settings_with_pre_exposure(camera: &Camera3D, pre_exposure: f32) -> Ac
     };
 
     ActiveCameraSettings {
-        viewport: camera.viewport,
-        clear_mode: camera.clear_mode,
+        viewport: camera.viewport(),
+        clear_mode: camera.clear_mode(),
         color_clear,
         clear_depth,
         draws_sky: draws_sky
             && camera
-                .environment_effects
+                .environment_effects()
                 .contains(acacia_render::EnvironmentEffects::SKY),
-        environment_effects: camera.environment_effects,
+        environment_effects: camera.environment_effects(),
         pre_exposure,
-        target_texture: (camera.target_texture != 0).then_some(camera.target_texture),
-        renderer: camera.renderer.asset(),
-        culling_mask: camera.culling_mask,
+        target_texture: (camera.target_texture() != 0).then_some(camera.target_texture()),
+        renderer: acacia_render3d::engine::camera_3d_renderer(camera).asset(),
+        culling_mask: camera.culling_mask(),
     }
 }
 
 fn overlay_camera_settings_with_pre_exposure(camera: &Camera3D, pre_exposure: f32) -> ActiveCameraSettings {
-    let clear_depth = camera.clear_mode != CameraClearMode::DontClear;
+    let clear_depth = camera.clear_mode() != CameraClearMode::DontClear;
     ActiveCameraSettings {
-        viewport: camera.viewport,
-        clear_mode: camera.clear_mode,
+        viewport: camera.viewport(),
+        clear_mode: camera.clear_mode(),
         color_clear: None,
         clear_depth,
         draws_sky: false,
-        environment_effects: camera.environment_effects,
+        environment_effects: camera.environment_effects(),
         pre_exposure,
-        target_texture: (camera.target_texture != 0).then_some(camera.target_texture),
-        renderer: camera.renderer.asset(),
-        culling_mask: camera.culling_mask,
+        target_texture: (camera.target_texture() != 0).then_some(camera.target_texture()),
+        renderer: acacia_render3d::engine::camera_3d_renderer(camera).asset(),
+        culling_mask: camera.culling_mask(),
     }
 }
 
@@ -130,12 +131,12 @@ pub(super) fn active_camera_settings(world: &acacia_ecs::World) -> ActiveCameraS
     let exclusive = ExclusiveCamera3D::of(world);
     let mut best: Option<(i32, ActiveCameraSettings)> = None;
     world.query_each::<(Entity, &Camera3D, &WorldTransform3D), Active, ()>(|(entity, camera, _)| {
-        if camera.render_type == CameraRenderType::Base
+        if camera.render_type() == CameraRenderType::Base
             && ExclusiveCamera3D::admits(exclusive.as_ref(), entity)
             && acacia_render::render_texture_asset::render_texture_ready::<Camera3D>(world, entity)
-            && best.as_ref().is_none_or(|(priority, _)| camera.priority > *priority)
+            && best.as_ref().is_none_or(|(priority, _)| camera.priority() > *priority)
         {
-            best = Some((camera.priority, camera_settings(world, entity, camera)));
+            best = Some((camera.priority(), camera_settings(world, entity, camera)));
         }
     });
 
@@ -167,7 +168,7 @@ pub(super) fn camera_render_jobs(world: &acacia_ecs::World) -> Vec<CameraRenderJ
             acacia_render3d::camera_3d_zone_query(world, entity, camera, Some(transform.position));
         let pre_exposure =
             acacia_render3d::camera_3d_exposure_for_query(world, entity, camera, zone_query.as_ref()).pre_exposure;
-        let settings = match camera.render_type {
+        let settings = match camera.render_type() {
             CameraRenderType::Base => camera_settings_with_pre_exposure(camera, pre_exposure),
             CameraRenderType::Overlay => overlay_camera_settings_with_pre_exposure(camera, pre_exposure),
         };
@@ -181,13 +182,13 @@ pub(super) fn camera_render_jobs(world: &acacia_ecs::World) -> Vec<CameraRenderJ
             is_main: false,
         };
 
-        match camera.render_type {
+        match camera.render_type() {
             CameraRenderType::Base => base_cameras.push(job),
             CameraRenderType::Overlay => overlay_cameras.push((entity, job)),
         }
     });
 
-    base_cameras.sort_by_key(|job| job.camera.priority);
+    base_cameras.sort_by_key(|job| job.camera.priority());
     let main_base =
         acacia_render3d::select_main_camera_3d(base_cameras.iter().map(|job| (job.entity, job.camera.clone(), ())))
             .map(|(entity, _, _)| entity);
@@ -277,7 +278,7 @@ impl CameraRenderJob {
         let entity = output.camera_entity()?;
         let camera = world.get_component::<Camera3D>(entity)?.clone();
         let transform = *world.get_component::<WorldTransform3D>(entity)?;
-        let settings = match camera.render_type {
+        let settings = match camera.render_type() {
             CameraRenderType::Base => camera_settings_with_pre_exposure(&camera, output.pre_exposure()),
             CameraRenderType::Overlay => overlay_camera_settings_with_pre_exposure(&camera, output.pre_exposure()),
         };

@@ -263,7 +263,7 @@ pub extern "C" fn acacia_camera3d_get_exposure_ev100(entity: FfiEntity, out: Out
 pub extern "C" fn acacia_camera3d_get_culling_mask(entity: FfiEntity) -> u32 {
     acacia_ffi_abi::guard(|| {
         let e = acacia_core::Entity::from(entity);
-        read_component::<acacia_render3d::Camera3D, _>(e, |camera| camera.culling_mask).unwrap_or(u32::MAX)
+        read_component::<acacia_render3d::Camera3D, _>(e, |camera| camera.culling_mask()).unwrap_or(u32::MAX)
     })
 }
 
@@ -313,7 +313,7 @@ pub extern "C" fn acacia_camera3d_set_culling_mask(entity: FfiEntity, mask: u32)
                 .get_component::<acacia_render3d::Camera3D>(e)
                 .map(|camera| camera.clone())
                 .unwrap_or_default();
-            camera.culling_mask = mask;
+            camera.set_culling_mask(mask);
             world.add_component(e, camera);
             StatusCode::Ok
         }) {

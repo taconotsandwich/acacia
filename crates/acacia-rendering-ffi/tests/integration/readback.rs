@@ -164,9 +164,10 @@ fn image_texture_uploads_at_once_and_refuses_an_oversized_image() {
                     .get(Handle::from_bits(handle).unwrap())
                     .expect("the handle names the new texture");
                 assert_eq!(texture.format, GpuTextureFormat::Rgba8UnormSrgb);
-                assert_eq!(texture.cpu_buffer, rows());
-                assert!(texture.gpu_texture.is_some(), "the texture is drawable at once");
-                assert!(!texture.gpu_dirty);
+                let state = acacia_gpu::engine::RuntimeTextureState::of(texture);
+                assert_eq!(state.cpu_buffer, rows());
+                assert!(state.gpu_texture.is_some(), "the texture is drawable at once");
+                assert!(!state.gpu_dirty);
             });
 
             let wide = atex(ImageFormat::Rgba8, max + 1, 1, &vec![0; (max as usize + 1) * 4]);

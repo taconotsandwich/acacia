@@ -33,18 +33,16 @@ fn the_highest_priority_camera3d_is_described_with_its_projection() {
     let orthographic = world.spawn();
     world.add_component(
         orthographic,
-        Camera3D {
-            priority: 3,
-            projection_type: ProjectionType::Orthographic {
+        Camera3D::default()
+            .with_priority(3)
+            .with_projection_type(ProjectionType::Orthographic {
                 left: -2.0,
                 right: 2.0,
                 bottom: -1.5,
                 top: 1.5,
                 near: 0.1,
                 far: 100.0,
-            },
-            ..Camera3D::default()
-        },
+            }),
     );
     assert_eq!((camera3d().count)(&world), 2);
     assert_eq!(

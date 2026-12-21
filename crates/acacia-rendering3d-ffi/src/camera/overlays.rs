@@ -14,7 +14,7 @@ fn validate_base_camera(world: &acacia_ecs::World, entity: acacia_core::Entity) 
         return Err(StatusCode::ComponentNotFound);
     };
 
-    if camera.render_type != acacia_render::CameraRenderType::Base {
+    if camera.render_type() != acacia_render::CameraRenderType::Base {
         set_last_error("camera stack owner must use CameraRenderType.Base");
         return Err(StatusCode::InvalidArgument);
     }
@@ -33,7 +33,7 @@ fn validate_overlay_camera(world: &acacia_ecs::World, entity: acacia_core::Entit
         return Err(StatusCode::ComponentNotFound);
     };
 
-    if camera.render_type != acacia_render::CameraRenderType::Overlay {
+    if camera.render_type() != acacia_render::CameraRenderType::Overlay {
         set_last_error("overlay camera must use CameraRenderType.Overlay");
         return Err(StatusCode::InvalidArgument);
     }

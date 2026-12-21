@@ -157,22 +157,27 @@ fn render(gpu: &GpuDevice, shaders: &Arc<acacia_shader::ShaderLibrary>, row: Row
                 .get_mut::<PbrMaterial>(ids[0])
                 .unwrap();
             if row.hair() {
-                material.diffusion_profile = None;
-                material.shading_model = ShadingModel::Hair;
-                material.hair_scatter = 0.25;
+                let mut sub = material.subsurface();
+                sub.profile = None;
+                material.set_subsurface(sub);
+                material.set_shading_model(ShadingModel::Hair);
+                let mut hair = material.hair();
+                hair.scatter = 0.25;
+                material.set_hair(hair);
             } else if matches!(row, Row::Tilted | Row::Blocked | Row::Disabled) {
-                material.normal_texture = Some(case::texture([218, 128, 218, 255]));
+                material.set_normal_texture(Some(case::texture([218, 128, 218, 255])));
             }
-            assert!(material.validate_subsurface().is_ok());
+            assert!(acacia_material::engine::pbr_validate_subsurface(material).is_ok());
             // The mixed Hair output still schedules the same backside producer.
             spawn(
                 app,
-                PbrMaterial {
-                    diffusion_profile: Some(loaded(case.profile)),
-                    metallic: 0.0,
-                    roughness: 1.0,
-                    ..Default::default()
-                },
+                PbrMaterial::default()
+                    .with_subsurface(acacia_material::Subsurface {
+                        profile: Some(loaded(case.profile)),
+                        ..Default::default()
+                    })
+                    .with_metallic(0.0)
+                    .with_roughness(1.0),
                 Vec3::new(0.8, 0.8, 2.0),
                 Vec3::splat(0.2),
                 false,
@@ -204,9 +209,17 @@ fn render(gpu: &GpuDevice, shaders: &Arc<acacia_shader::ShaderLibrary>, row: Row
                 .filter(|&e| app.world.get_component::<Camera3D>(e).is_some()).collect();
             assert_eq!(cameras.len(), 1);
             if row.fine() {
-                app.world.get_component_mut::<Camera3D>(cameras[0]).unwrap().projection_type =
-                    ProjectionType::Orthographic { left: -0.016, right: 0.016,
-                        bottom: -0.016, top: 0.016, near: 0.1, far: 10.0 };
+                app.world
+                    .get_component_mut::<Camera3D>(cameras[0])
+                    .unwrap()
+                    .set_projection_type(ProjectionType::Orthographic {
+                        left: -0.016,
+                        right: 0.016,
+                        bottom: -0.016,
+                        top: 0.016,
+                        near: 0.1,
+                        far: 10.0,
+                    });
             }
             let view_proj = {
                 let camera = app.world.get_component::<Camera3D>(cameras[0]).unwrap();
@@ -436,17 +449,14 @@ pub(super) fn qualify(gpu: &GpuDevice) {
 
 #[test]
 fn contact_receiver_projection_and_mapped_basis_face_the_backlight() {
-    let camera = Camera3D {
-        projection_type: ProjectionType::Orthographic {
-            left: -1.0,
-            right: 1.0,
-            bottom: -1.0,
-            top: 1.0,
-            near: 0.1,
-            far: 10.0,
-        },
-        ..Default::default()
-    };
+    let camera = Camera3D::default().with_projection_type(ProjectionType::Orthographic {
+        left: -1.0,
+        right: 1.0,
+        bottom: -1.0,
+        top: 1.0,
+        near: 0.1,
+        far: 10.0,
+    });
     let view_proj = camera.projection_matrix() * camera.view_matrix(&WorldTransform3D::default());
     let centre = project(view_proj, Vec3::new(-0.45, 0.0, 3.0));
     assert_eq!(centre, (23, 16));
@@ -463,11 +473,11 @@ fn contact_receiver_projection_and_mapped_basis_face_the_backlight() {
     let old = position(view_proj.inverse(), 7, 16, depth);
     assert!(old.x > 0.0, "old region sampled the opposite side of the view");
     let mesh = acacia_mesh::primitives::cube_mesh();
-    let n = Vec3::from_array(mesh.normals[4]);
-    let t = Vec3::from_array(mesh.tangents[4][..3].try_into().unwrap());
+    let n = Vec3::from_array(mesh.normals()[4]);
+    let t = Vec3::from_array(mesh.tangents()[4][..3].try_into().unwrap());
     assert_eq!(n, -Vec3::Z);
     assert!((t + Vec3::X).length() < 1e-6);
-    let b = n.cross(t) * mesh.tangents[4][3];
+    let b = n.cross(t) * mesh.tangents()[4][3];
     let mapped = |r: u8| {
         let local = Vec3::new(f32::from(r), 128.0, 218.0) / 255.0 * 2.0 - Vec3::ONE;
         (t * local.x + b * local.y + n * local.z).normalize()

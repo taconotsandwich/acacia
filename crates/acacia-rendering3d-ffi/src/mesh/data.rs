@@ -124,7 +124,7 @@ pub(super) fn build_mesh_from_channels(channels: MeshChannels) -> Result<Mesh, S
     let uv_sets = if has_uvs { vec![uvs.clone()] } else { Vec::new() };
     let bounds = bounds_from_positions(&positions);
 
-    Ok(Mesh {
+    Ok(acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData {
         positions,
         normals,
         uvs,
@@ -135,7 +135,7 @@ pub(super) fn build_mesh_from_channels(channels: MeshChannels) -> Result<Mesh, S
         bounds,
         vertex_format,
         lods: Vec::new(),
-    })
+    }))
 }
 
 /// Create a renderable mesh asset from caller-supplied vertex data and register

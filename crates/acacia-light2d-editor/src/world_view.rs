@@ -53,7 +53,7 @@ impl WorldViewExtension for LightShapes2D {
                 return;
             };
             let color = color(entity);
-            wire_disc(center.extend(0.0), Vec3::Z, light.radius, &mut |from, to| {
+            wire_disc(center.extend(0.0), Vec3::Z, light.radius(), &mut |from, to| {
                 if let (Some(from), Some(to)) = (projection.screen_point(from), projection.screen_point(to)) {
                     painter.screen_line(from, to, scale, color);
                 }
@@ -66,7 +66,7 @@ impl WorldViewExtension for LightShapes2D {
             };
             let (Some(start), Some(toward)) = (
                 projection.screen_point(origin.extend(0.0)),
-                projection.screen_point((origin + light.direction).extend(0.0)),
+                projection.screen_point((origin + light.direction()).extend(0.0)),
             ) else {
                 return;
             };

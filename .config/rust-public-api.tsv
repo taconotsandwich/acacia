@@ -776,21 +776,6 @@ acacia-audio	Acacia.Engine	method	AudioEffectConfig	kind	self	script
 acacia-audio	Acacia.Engine	method	AudioEffectConfig	sidechain	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioEffectParameterInfo	new	assoc	script
 acacia-audio	Acacia.Engine	method	AudioEffectParameterValue	into_owned	self	script
-acacia-audio	Acacia.Engine	method	AudioEffectProcessor	kind	trait	script
-acacia-audio	Acacia.Engine	method	AudioEffectProcessor	latency_frames	trait	script
-acacia-audio	Acacia.Engine	method	AudioEffectProcessor	name	trait	script
-acacia-audio	Acacia.Engine	method	AudioEffectProcessor	param	trait|fallible	script
-acacia-audio	Acacia.Engine	method	AudioEffectProcessor	params	trait	script
-acacia-audio	Acacia.Engine	method	AudioEffectProcessor	process	trait	script
-acacia-audio	Acacia.Engine	method	AudioEffectProcessor	reset	trait	script
-acacia-audio	Acacia.Engine	method	AudioEffectProcessor	restore_snapshot	trait|fallible	script
-acacia-audio	Acacia.Engine	method	AudioEffectProcessor	set_param	trait	script
-acacia-audio	Acacia.Engine	method	AudioEffectProcessor	set_sidechain	trait	script
-acacia-audio	Acacia.Engine	method	AudioEffectProcessor	sidechain	trait|fallible	script
-acacia-audio	Acacia.Engine	method	AudioEffectProcessor	snapshot_size	trait|fallible	script
-acacia-audio	Acacia.Engine	method	AudioEffectProcessor	tail_samples	trait	script
-acacia-audio	Acacia.Engine	method	AudioEffectProcessor	tail_samples_with_params	trait	script
-acacia-audio	Acacia.Engine	method	AudioEffectProcessor	write_snapshot	trait|fallible	script
 acacia-audio	Acacia.Engine	method	AudioInput	close_all	self	script
 acacia-audio	Acacia.Engine	method	AudioInput	error	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioInput	managed_session	self|fallible	script
@@ -1276,7 +1261,6 @@ acacia-audio	Acacia.Engine	struct	MidiSamplerOptions		pub_fields=max_voices,drum
 acacia-audio	Acacia.Engine	struct	PreparedDecoder			script
 acacia-audio	Acacia.Engine	struct	VoiceMonitor			script
 acacia-audio	Acacia.Engine	trait	AudioDecoder			script
-acacia-audio	Acacia.Engine	trait	AudioEffectProcessor			script
 acacia-audio	Acacia.Engine	variant	AudioBackend	AAudio	unit	script
 acacia-audio	Acacia.Engine	variant	AudioBackend	Alsa	unit	script
 acacia-audio	Acacia.Engine	variant	AudioBackend	Asio	unit	script
@@ -2138,6 +2122,7 @@ acacia-curve	Acacia.Engine	const	Ease	EASE_IN_OUT		script
 acacia-curve	Acacia.Engine	const	Ease	EASE_OUT		script
 acacia-curve	Acacia.Engine	const	Ease	SMOOTH_STEP		script
 acacia-curve	Acacia.Engine	data_enum	Ease			script
+acacia-curve	Acacia.Engine	enum	CurveError			script
 acacia-curve	Acacia.Engine	enum	CurveInterpolation			script
 acacia-curve	Acacia.Engine	enum	EaseDirection			script
 acacia-curve	Acacia.Engine	enum	StepPosition			script
@@ -2187,6 +2172,20 @@ acacia-curve	Acacia.Engine	method	Ease	try_evaluate	self|fallible	script
 acacia-curve	Acacia.Engine	method	Ease	validate	self|fallible	script
 acacia-curve	Acacia.Engine	struct	Curve			script
 acacia-curve	Acacia.Engine	struct	CurveKey		pub_fields=time,value,in_tangent,out_tangent,ease	script
+acacia-curve	Acacia.Engine	struct	CurveKeyIter			script
+acacia-curve	Acacia.Engine	variant	CurveError	EmptyKeys	unit	script
+acacia-curve	Acacia.Engine	variant	CurveError	HermiteOverflow	unit	script
+acacia-curve	Acacia.Engine	variant	CurveError	InvalidAmplitude	unit	script
+acacia-curve	Acacia.Engine	variant	CurveError	InvalidBezierX	unit	script
+acacia-curve	Acacia.Engine	variant	CurveError	InvalidEndpoints	unit	script
+acacia-curve	Acacia.Engine	variant	CurveError	InvalidPeriod	unit	script
+acacia-curve	Acacia.Engine	variant	CurveError	InvalidStepCount	unit	script
+acacia-curve	Acacia.Engine	variant	CurveError	InvalidWireTag	unit	script
+acacia-curve	Acacia.Engine	variant	CurveError	NegativeOvershoot	unit	script
+acacia-curve	Acacia.Engine	variant	CurveError	NonFiniteTime	unit	script
+acacia-curve	Acacia.Engine	variant	CurveError	NonFiniteValue	unit	script
+acacia-curve	Acacia.Engine	variant	CurveError	TooManyKeys	unit	script
+acacia-curve	Acacia.Engine	variant	CurveError	UnsortedTime	unit	script
 acacia-curve	Acacia.Engine	variant	CurveInterpolation	CubicHermite	unit	script
 acacia-curve	Acacia.Engine	variant	CurveInterpolation	CubicSpline	unit	script
 acacia-curve	Acacia.Engine	variant	CurveInterpolation	Linear	unit	script
@@ -2548,14 +2547,6 @@ acacia-editor-rs	Acacia.Editor	variant_field	PropertyValue::Value	value		script
 acacia-editor-rs	Acacia.Editor	variant_field	ValidationResult::Refuse	fix		script
 acacia-editor-rs	Acacia.Editor	variant_field	ValidationResult::Refuse	message		script
 acacia-environment	Acacia.Engine	const	AtmosphereMedium	EARTH		script
-acacia-environment	Acacia.Engine	field	Atmosphere	ground_albedo		script
-acacia-environment	Acacia.Engine	field	Atmosphere	haze		script
-acacia-environment	Acacia.Engine	field	Atmosphere	mie		script
-acacia-environment	Acacia.Engine	field	Atmosphere	ozone		script
-acacia-environment	Acacia.Engine	field	Atmosphere	planet_radius		script
-acacia-environment	Acacia.Engine	field	Atmosphere	rayleigh		script
-acacia-environment	Acacia.Engine	field	Atmosphere	sea_level		script
-acacia-environment	Acacia.Engine	field	Atmosphere	thickness		script
 acacia-environment	Acacia.Engine	field	AtmosphereMedium	bottom_radius		script
 acacia-environment	Acacia.Engine	field	AtmosphereMedium	ground_albedo		script
 acacia-environment	Acacia.Engine	field	AtmosphereMedium	mie_absorption		script
@@ -2581,29 +2572,32 @@ acacia-environment	Acacia.Engine	field	CloudCoverageOverride	coverage		script
 acacia-environment	Acacia.Engine	field	MediumSample	extinction		script
 acacia-environment	Acacia.Engine	field	MediumSample	mie_scattering		script
 acacia-environment	Acacia.Engine	field	MediumSample	rayleigh_scattering		script
-acacia-environment	Acacia.Engine	field	SkyCubemap	luminance		script
-acacia-environment	Acacia.Engine	field	SkyCubemap	negative_x		script
-acacia-environment	Acacia.Engine	field	SkyCubemap	negative_y		script
-acacia-environment	Acacia.Engine	field	SkyCubemap	negative_z		script
-acacia-environment	Acacia.Engine	field	SkyCubemap	positive_x		script
-acacia-environment	Acacia.Engine	field	SkyCubemap	positive_y		script
-acacia-environment	Acacia.Engine	field	SkyCubemap	positive_z		script
-acacia-environment	Acacia.Engine	field	SkyCubemap	rotation		script
-acacia-environment	Acacia.Engine	field	VolumetricClouds	bottom_altitude		script
-acacia-environment	Acacia.Engine	field	VolumetricClouds	casts_shadows		script
-acacia-environment	Acacia.Engine	field	VolumetricClouds	cloud_type		script
-acacia-environment	Acacia.Engine	field	VolumetricClouds	coverage		script
-acacia-environment	Acacia.Engine	field	VolumetricClouds	extinction		script
-acacia-environment	Acacia.Engine	field	VolumetricClouds	scattering_albedo		script
-acacia-environment	Acacia.Engine	field	VolumetricClouds	thickness		script
-acacia-environment	Acacia.Engine	field	VolumetricClouds	weather_map		script
-acacia-environment	Acacia.Engine	field	VolumetricClouds	wind		script
-acacia-environment	Acacia.Engine	field	VolumetricFog	absorption		script
-acacia-environment	Acacia.Engine	field	VolumetricFog	anisotropy		script
-acacia-environment	Acacia.Engine	field	VolumetricFog	density		script
-acacia-environment	Acacia.Engine	field	VolumetricFog	scattering		script
 acacia-environment	Acacia.Engine	method	Atmosphere	altitude	self	script
+acacia-environment	Acacia.Engine	method	Atmosphere	ground_albedo	self	script
+acacia-environment	Acacia.Engine	method	Atmosphere	haze	self	script
 acacia-environment	Acacia.Engine	method	Atmosphere	medium	self	script
+acacia-environment	Acacia.Engine	method	Atmosphere	mie	self	script
+acacia-environment	Acacia.Engine	method	Atmosphere	ozone	self	script
+acacia-environment	Acacia.Engine	method	Atmosphere	planet_radius	self	script
+acacia-environment	Acacia.Engine	method	Atmosphere	rayleigh	self	script
+acacia-environment	Acacia.Engine	method	Atmosphere	sea_level	self	script
+acacia-environment	Acacia.Engine	method	Atmosphere	set_ground_albedo	self	script
+acacia-environment	Acacia.Engine	method	Atmosphere	set_haze	self	script
+acacia-environment	Acacia.Engine	method	Atmosphere	set_mie	self	script
+acacia-environment	Acacia.Engine	method	Atmosphere	set_ozone	self	script
+acacia-environment	Acacia.Engine	method	Atmosphere	set_planet_radius	self	script
+acacia-environment	Acacia.Engine	method	Atmosphere	set_rayleigh	self	script
+acacia-environment	Acacia.Engine	method	Atmosphere	set_sea_level	self	script
+acacia-environment	Acacia.Engine	method	Atmosphere	set_thickness	self	script
+acacia-environment	Acacia.Engine	method	Atmosphere	thickness	self	script
+acacia-environment	Acacia.Engine	method	Atmosphere	with_ground_albedo	self	script
+acacia-environment	Acacia.Engine	method	Atmosphere	with_haze	self	script
+acacia-environment	Acacia.Engine	method	Atmosphere	with_mie	self	script
+acacia-environment	Acacia.Engine	method	Atmosphere	with_ozone	self	script
+acacia-environment	Acacia.Engine	method	Atmosphere	with_planet_radius	self	script
+acacia-environment	Acacia.Engine	method	Atmosphere	with_rayleigh	self	script
+acacia-environment	Acacia.Engine	method	Atmosphere	with_sea_level	self	script
+acacia-environment	Acacia.Engine	method	Atmosphere	with_thickness	self	script
 acacia-environment	Acacia.Engine	method	AtmosphereMedium	distance_to_ground	self	script
 acacia-environment	Acacia.Engine	method	AtmosphereMedium	distance_to_top	self	script
 acacia-environment	Acacia.Engine	method	AtmosphereMedium	mie_density	self	script
@@ -2617,14 +2611,77 @@ acacia-environment	Acacia.Engine	method	AtmosphereMedium	transmittance	self	scri
 acacia-environment	Acacia.Engine	method	AtmosphereMedium	transmittance_to_top	self	script
 acacia-environment	Acacia.Engine	method	AtmosphereOverride	inherit	assoc	script
 acacia-environment	Acacia.Engine	method	CloudCoverageOverride	inherit	assoc	script
-acacia-environment	Acacia.Engine	struct	Atmosphere		pub_fields=sea_level,planet_radius,thickness,rayleigh,mie,ozone,haze,ground_albedo	script
+acacia-environment	Acacia.Engine	method	SkyCubemap	luminance	self	script
+acacia-environment	Acacia.Engine	method	SkyCubemap	negative_x	self	script
+acacia-environment	Acacia.Engine	method	SkyCubemap	negative_y	self	script
+acacia-environment	Acacia.Engine	method	SkyCubemap	negative_z	self	script
+acacia-environment	Acacia.Engine	method	SkyCubemap	positive_x	self	script
+acacia-environment	Acacia.Engine	method	SkyCubemap	positive_y	self	script
+acacia-environment	Acacia.Engine	method	SkyCubemap	positive_z	self	script
+acacia-environment	Acacia.Engine	method	SkyCubemap	rotation	self	script
+acacia-environment	Acacia.Engine	method	SkyCubemap	set_luminance	self	script
+acacia-environment	Acacia.Engine	method	SkyCubemap	set_negative_x	self	script
+acacia-environment	Acacia.Engine	method	SkyCubemap	set_negative_y	self	script
+acacia-environment	Acacia.Engine	method	SkyCubemap	set_negative_z	self	script
+acacia-environment	Acacia.Engine	method	SkyCubemap	set_positive_x	self	script
+acacia-environment	Acacia.Engine	method	SkyCubemap	set_positive_y	self	script
+acacia-environment	Acacia.Engine	method	SkyCubemap	set_positive_z	self	script
+acacia-environment	Acacia.Engine	method	SkyCubemap	set_rotation	self	script
+acacia-environment	Acacia.Engine	method	SkyCubemap	with_luminance	self	script
+acacia-environment	Acacia.Engine	method	SkyCubemap	with_negative_x	self	script
+acacia-environment	Acacia.Engine	method	SkyCubemap	with_negative_y	self	script
+acacia-environment	Acacia.Engine	method	SkyCubemap	with_negative_z	self	script
+acacia-environment	Acacia.Engine	method	SkyCubemap	with_positive_x	self	script
+acacia-environment	Acacia.Engine	method	SkyCubemap	with_positive_y	self	script
+acacia-environment	Acacia.Engine	method	SkyCubemap	with_positive_z	self	script
+acacia-environment	Acacia.Engine	method	SkyCubemap	with_rotation	self	script
+acacia-environment	Acacia.Engine	method	VolumetricClouds	bottom_altitude	self	script
+acacia-environment	Acacia.Engine	method	VolumetricClouds	casts_shadows	self	script
+acacia-environment	Acacia.Engine	method	VolumetricClouds	cloud_type	self	script
+acacia-environment	Acacia.Engine	method	VolumetricClouds	coverage	self	script
+acacia-environment	Acacia.Engine	method	VolumetricClouds	extinction	self	script
+acacia-environment	Acacia.Engine	method	VolumetricClouds	scattering_albedo	self	script
+acacia-environment	Acacia.Engine	method	VolumetricClouds	set_bottom_altitude	self	script
+acacia-environment	Acacia.Engine	method	VolumetricClouds	set_casts_shadows	self	script
+acacia-environment	Acacia.Engine	method	VolumetricClouds	set_cloud_type	self	script
+acacia-environment	Acacia.Engine	method	VolumetricClouds	set_coverage	self	script
+acacia-environment	Acacia.Engine	method	VolumetricClouds	set_extinction	self	script
+acacia-environment	Acacia.Engine	method	VolumetricClouds	set_scattering_albedo	self	script
+acacia-environment	Acacia.Engine	method	VolumetricClouds	set_thickness	self	script
+acacia-environment	Acacia.Engine	method	VolumetricClouds	set_weather_map	self	script
+acacia-environment	Acacia.Engine	method	VolumetricClouds	set_wind	self	script
+acacia-environment	Acacia.Engine	method	VolumetricClouds	thickness	self	script
+acacia-environment	Acacia.Engine	method	VolumetricClouds	weather_map	self	script
+acacia-environment	Acacia.Engine	method	VolumetricClouds	wind	self	script
+acacia-environment	Acacia.Engine	method	VolumetricClouds	with_bottom_altitude	self	script
+acacia-environment	Acacia.Engine	method	VolumetricClouds	with_casts_shadows	self	script
+acacia-environment	Acacia.Engine	method	VolumetricClouds	with_cloud_type	self	script
+acacia-environment	Acacia.Engine	method	VolumetricClouds	with_coverage	self	script
+acacia-environment	Acacia.Engine	method	VolumetricClouds	with_extinction	self	script
+acacia-environment	Acacia.Engine	method	VolumetricClouds	with_scattering_albedo	self	script
+acacia-environment	Acacia.Engine	method	VolumetricClouds	with_thickness	self	script
+acacia-environment	Acacia.Engine	method	VolumetricClouds	with_weather_map	self	script
+acacia-environment	Acacia.Engine	method	VolumetricClouds	with_wind	self	script
+acacia-environment	Acacia.Engine	method	VolumetricFog	absorption	self	script
+acacia-environment	Acacia.Engine	method	VolumetricFog	anisotropy	self	script
+acacia-environment	Acacia.Engine	method	VolumetricFog	density	self	script
+acacia-environment	Acacia.Engine	method	VolumetricFog	scattering	self	script
+acacia-environment	Acacia.Engine	method	VolumetricFog	set_absorption	self	script
+acacia-environment	Acacia.Engine	method	VolumetricFog	set_anisotropy	self	script
+acacia-environment	Acacia.Engine	method	VolumetricFog	set_density	self	script
+acacia-environment	Acacia.Engine	method	VolumetricFog	set_scattering	self	script
+acacia-environment	Acacia.Engine	method	VolumetricFog	with_absorption	self	script
+acacia-environment	Acacia.Engine	method	VolumetricFog	with_anisotropy	self	script
+acacia-environment	Acacia.Engine	method	VolumetricFog	with_density	self	script
+acacia-environment	Acacia.Engine	method	VolumetricFog	with_scattering	self	script
+acacia-environment	Acacia.Engine	struct	Atmosphere			script
 acacia-environment	Acacia.Engine	struct	AtmosphereMedium		pub_fields=bottom_radius,top_radius,rayleigh_scattering,rayleigh_scale_height,mie_scattering,mie_absorption,mie_scale_height,mie_anisotropy,ozone_absorption,ozone_peak_altitude,ozone_width,ground_albedo	script
 acacia-environment	Acacia.Engine	struct	AtmosphereOverride		pub_fields=enabled,sea_level,planet_radius,thickness,rayleigh,mie,ozone,haze,ground_albedo	script
 acacia-environment	Acacia.Engine	struct	CloudCoverageOverride		pub_fields=coverage	script
 acacia-environment	Acacia.Engine	struct	MediumSample		pub_fields=rayleigh_scattering,mie_scattering,extinction	script
-acacia-environment	Acacia.Engine	struct	SkyCubemap		pub_fields=positive_x,negative_x,positive_y,negative_y,positive_z,negative_z,luminance,rotation	script
-acacia-environment	Acacia.Engine	struct	VolumetricClouds		pub_fields=bottom_altitude,thickness,coverage,cloud_type,extinction,scattering_albedo,wind,weather_map,casts_shadows	script
-acacia-environment	Acacia.Engine	struct	VolumetricFog		pub_fields=density,scattering,absorption,anisotropy	script
+acacia-environment	Acacia.Engine	struct	SkyCubemap			script
+acacia-environment	Acacia.Engine	struct	VolumetricClouds			script
+acacia-environment	Acacia.Engine	struct	VolumetricFog			script
 acacia-gizmos	Acacia.Engine	const	GizmoGroup	ANIMATION		script
 acacia-gizmos	Acacia.Engine	const	GizmoGroup	AUDIO		script
 acacia-gizmos	Acacia.Engine	const	GizmoGroup	CAMERAS		script
@@ -2644,16 +2701,6 @@ acacia-gizmos	Acacia.Engine	enum	GizmoCap			script
 acacia-gizmos	Acacia.Engine	enum	GizmoLineJoin			script
 acacia-gizmos	Acacia.Engine	enum	GizmoLineStyle			script
 acacia-gizmos	Acacia.Engine	enum	GizmoMarkerShape			script
-acacia-gizmos	Acacia.Engine	field	GizmoRenderer2D	asset		script
-acacia-gizmos	Acacia.Engine	field	GizmoRenderer2D	enabled		script
-acacia-gizmos	Acacia.Engine	field	GizmoRenderer2D	group		script
-acacia-gizmos	Acacia.Engine	field	GizmoRenderer2D	layer_mask		script
-acacia-gizmos	Acacia.Engine	field	GizmoRenderer2D	tint		script
-acacia-gizmos	Acacia.Engine	field	GizmoRenderer3D	asset		script
-acacia-gizmos	Acacia.Engine	field	GizmoRenderer3D	enabled		script
-acacia-gizmos	Acacia.Engine	field	GizmoRenderer3D	group		script
-acacia-gizmos	Acacia.Engine	field	GizmoRenderer3D	layer_mask		script
-acacia-gizmos	Acacia.Engine	field	GizmoRenderer3D	tint		script
 acacia-gizmos	Acacia.Engine	field	GizmoStyle	cap		script
 acacia-gizmos	Acacia.Engine	field	GizmoStyle	color		script
 acacia-gizmos	Acacia.Engine	field	GizmoStyle	dash_period_px		script
@@ -2703,6 +2750,38 @@ acacia-gizmos	Acacia.Engine	method	GizmoAsset3D	with_color	self	script
 acacia-gizmos	Acacia.Engine	method	GizmoAsset3D	with_line_width	self	script
 acacia-gizmos	Acacia.Engine	method	GizmoAsset3D	with_pose	self	script
 acacia-gizmos	Acacia.Engine	method	GizmoAsset3D	with_style	self	script
+acacia-gizmos	Acacia.Engine	method	GizmoRenderer2D	asset	self	script
+acacia-gizmos	Acacia.Engine	method	GizmoRenderer2D	asset_mut	self	script
+acacia-gizmos	Acacia.Engine	method	GizmoRenderer2D	enabled	self	script
+acacia-gizmos	Acacia.Engine	method	GizmoRenderer2D	group	self	script
+acacia-gizmos	Acacia.Engine	method	GizmoRenderer2D	layer_mask	self	script
+acacia-gizmos	Acacia.Engine	method	GizmoRenderer2D	set_asset	self	script
+acacia-gizmos	Acacia.Engine	method	GizmoRenderer2D	set_enabled	self	script
+acacia-gizmos	Acacia.Engine	method	GizmoRenderer2D	set_group	self	script
+acacia-gizmos	Acacia.Engine	method	GizmoRenderer2D	set_layer_mask	self	script
+acacia-gizmos	Acacia.Engine	method	GizmoRenderer2D	set_tint	self	script
+acacia-gizmos	Acacia.Engine	method	GizmoRenderer2D	tint	self	script
+acacia-gizmos	Acacia.Engine	method	GizmoRenderer2D	with_asset	self	script
+acacia-gizmos	Acacia.Engine	method	GizmoRenderer2D	with_enabled	self	script
+acacia-gizmos	Acacia.Engine	method	GizmoRenderer2D	with_group	self	script
+acacia-gizmos	Acacia.Engine	method	GizmoRenderer2D	with_layer_mask	self	script
+acacia-gizmos	Acacia.Engine	method	GizmoRenderer2D	with_tint	self	script
+acacia-gizmos	Acacia.Engine	method	GizmoRenderer3D	asset	self	script
+acacia-gizmos	Acacia.Engine	method	GizmoRenderer3D	asset_mut	self	script
+acacia-gizmos	Acacia.Engine	method	GizmoRenderer3D	enabled	self	script
+acacia-gizmos	Acacia.Engine	method	GizmoRenderer3D	group	self	script
+acacia-gizmos	Acacia.Engine	method	GizmoRenderer3D	layer_mask	self	script
+acacia-gizmos	Acacia.Engine	method	GizmoRenderer3D	set_asset	self	script
+acacia-gizmos	Acacia.Engine	method	GizmoRenderer3D	set_enabled	self	script
+acacia-gizmos	Acacia.Engine	method	GizmoRenderer3D	set_group	self	script
+acacia-gizmos	Acacia.Engine	method	GizmoRenderer3D	set_layer_mask	self	script
+acacia-gizmos	Acacia.Engine	method	GizmoRenderer3D	set_tint	self	script
+acacia-gizmos	Acacia.Engine	method	GizmoRenderer3D	tint	self	script
+acacia-gizmos	Acacia.Engine	method	GizmoRenderer3D	with_asset	self	script
+acacia-gizmos	Acacia.Engine	method	GizmoRenderer3D	with_enabled	self	script
+acacia-gizmos	Acacia.Engine	method	GizmoRenderer3D	with_group	self	script
+acacia-gizmos	Acacia.Engine	method	GizmoRenderer3D	with_layer_mask	self	script
+acacia-gizmos	Acacia.Engine	method	GizmoRenderer3D	with_tint	self	script
 acacia-gizmos	Acacia.Engine	method	GizmoStyle	with_cap	self	script
 acacia-gizmos	Acacia.Engine	method	GizmoStyle	with_color	self	script
 acacia-gizmos	Acacia.Engine	method	GizmoStyle	with_dash_period	self	script
@@ -2807,8 +2886,8 @@ acacia-gizmos	Acacia.Engine	method	Gizmos3D	with_style	self	script
 acacia-gizmos	Acacia.Engine	struct	GizmoAsset2D			script
 acacia-gizmos	Acacia.Engine	struct	GizmoAsset3D			script
 acacia-gizmos	Acacia.Engine	struct	GizmoGroup			script
-acacia-gizmos	Acacia.Engine	struct	GizmoRenderer2D		pub_fields=asset,tint,enabled,group,layer_mask	script
-acacia-gizmos	Acacia.Engine	struct	GizmoRenderer3D		pub_fields=asset,tint,enabled,group,layer_mask	script
+acacia-gizmos	Acacia.Engine	struct	GizmoRenderer2D			script
+acacia-gizmos	Acacia.Engine	struct	GizmoRenderer3D			script
 acacia-gizmos	Acacia.Engine	struct	GizmoScope2D			script
 acacia-gizmos	Acacia.Engine	struct	GizmoScope3D			script
 acacia-gizmos	Acacia.Engine	struct	GizmoStyle			script
@@ -2840,14 +2919,16 @@ acacia-gpu	Acacia.Engine	enum	TextureFormat			script
 acacia-gpu	Acacia.Engine	field	RenderTexture	format		script
 acacia-gpu	Acacia.Engine	field	RenderTexture	height		script
 acacia-gpu	Acacia.Engine	field	RenderTexture	width		script
+acacia-gpu	Acacia.Engine	field	RuntimeTexture	filter_mode		script
+acacia-gpu	Acacia.Engine	field	RuntimeTexture	format		script
 acacia-gpu	Acacia.Engine	field	RuntimeTexture	height		script
 acacia-gpu	Acacia.Engine	field	RuntimeTexture	width		script
-acacia-gpu	Acacia.Engine	method	Texture	height	self	script
-acacia-gpu	Acacia.Engine	method	Texture	mip_level_count	self	script
-acacia-gpu	Acacia.Engine	method	Texture	width	self	script
+acacia-gpu	Acacia.Engine	field	RuntimeTexture	wrap_mode		script
+acacia-gpu	Acacia.Engine	method	TextureFormat	bytes_per_pixel	self	script
+acacia-gpu	Acacia.Engine	method	TextureFormat	supports_render_texture	self	script
+acacia-gpu	Acacia.Engine	method	TextureFormat	supports_runtime_texture	self	script
 acacia-gpu	Acacia.Engine	struct	RenderTexture			script
-acacia-gpu	Acacia.Engine	struct	RuntimeTexture		pub_fields=cpu_buffer,width,height,format,filter_mode,wrap_mode,gpu_dirty,gpu_texture	script
-acacia-gpu	Acacia.Engine	struct	Texture			script
+acacia-gpu	Acacia.Engine	struct	RuntimeTexture			script
 acacia-gpu	Acacia.Engine	variant	ComputeBufferType	Default	unit	script
 acacia-gpu	Acacia.Engine	variant	ComputeBufferType	IndirectArguments	unit	script
 acacia-gpu	Acacia.Engine	variant	ComputeBufferType	Raw	unit	script
@@ -3264,20 +3345,41 @@ acacia-input	Acacia.Engine	variant	Key	Tab	unit	script
 acacia-input	Acacia.Engine	variant	Key	Turbo	unit	script
 acacia-input	Acacia.Engine	variant	Key	Undo	unit	script
 acacia-input	Acacia.Engine	variant	Key	WakeUp	unit	script
-acacia-light2d	Acacia.Engine	field	AmbientLight	color		script
-acacia-light2d	Acacia.Engine	field	AmbientLight	intensity		script
-acacia-light2d	Acacia.Engine	field	DirectionalLight2D	color		script
-acacia-light2d	Acacia.Engine	field	DirectionalLight2D	direction		script
-acacia-light2d	Acacia.Engine	field	DirectionalLight2D	intensity		script
-acacia-light2d	Acacia.Engine	field	PointLight2D	color		script
-acacia-light2d	Acacia.Engine	field	PointLight2D	falloff		script
-acacia-light2d	Acacia.Engine	field	PointLight2D	intensity		script
-acacia-light2d	Acacia.Engine	field	PointLight2D	radius		script
-acacia-light2d	Acacia.Engine	field	ShadowCaster	shape		script
-acacia-light2d	Acacia.Engine	struct	AmbientLight		pub_fields=color,intensity	script
-acacia-light2d	Acacia.Engine	struct	DirectionalLight2D		pub_fields=color,intensity,direction	script
-acacia-light2d	Acacia.Engine	struct	PointLight2D		pub_fields=color,intensity,radius,falloff	script
-acacia-light2d	Acacia.Engine	struct	ShadowCaster		pub_fields=shape	script
+acacia-light2d	Acacia.Engine	method	AmbientLight	color	self	script
+acacia-light2d	Acacia.Engine	method	AmbientLight	intensity	self	script
+acacia-light2d	Acacia.Engine	method	AmbientLight	set_color	self	script
+acacia-light2d	Acacia.Engine	method	AmbientLight	set_intensity	self	script
+acacia-light2d	Acacia.Engine	method	AmbientLight	with_color	self	script
+acacia-light2d	Acacia.Engine	method	AmbientLight	with_intensity	self	script
+acacia-light2d	Acacia.Engine	method	DirectionalLight2D	color	self	script
+acacia-light2d	Acacia.Engine	method	DirectionalLight2D	direction	self	script
+acacia-light2d	Acacia.Engine	method	DirectionalLight2D	intensity	self	script
+acacia-light2d	Acacia.Engine	method	DirectionalLight2D	set_color	self	script
+acacia-light2d	Acacia.Engine	method	DirectionalLight2D	set_direction	self	script
+acacia-light2d	Acacia.Engine	method	DirectionalLight2D	set_intensity	self	script
+acacia-light2d	Acacia.Engine	method	DirectionalLight2D	with_color	self	script
+acacia-light2d	Acacia.Engine	method	DirectionalLight2D	with_direction	self	script
+acacia-light2d	Acacia.Engine	method	DirectionalLight2D	with_intensity	self	script
+acacia-light2d	Acacia.Engine	method	PointLight2D	color	self	script
+acacia-light2d	Acacia.Engine	method	PointLight2D	falloff	self	script
+acacia-light2d	Acacia.Engine	method	PointLight2D	intensity	self	script
+acacia-light2d	Acacia.Engine	method	PointLight2D	radius	self	script
+acacia-light2d	Acacia.Engine	method	PointLight2D	set_color	self	script
+acacia-light2d	Acacia.Engine	method	PointLight2D	set_falloff	self	script
+acacia-light2d	Acacia.Engine	method	PointLight2D	set_intensity	self	script
+acacia-light2d	Acacia.Engine	method	PointLight2D	set_radius	self	script
+acacia-light2d	Acacia.Engine	method	PointLight2D	with_color	self	script
+acacia-light2d	Acacia.Engine	method	PointLight2D	with_falloff	self	script
+acacia-light2d	Acacia.Engine	method	PointLight2D	with_intensity	self	script
+acacia-light2d	Acacia.Engine	method	PointLight2D	with_radius	self	script
+acacia-light2d	Acacia.Engine	method	ShadowCaster	clear	self	script
+acacia-light2d	Acacia.Engine	method	ShadowCaster	set_shape	self	script
+acacia-light2d	Acacia.Engine	method	ShadowCaster	shape	self	script
+acacia-light2d	Acacia.Engine	method	ShadowCaster	with_shape	self	script
+acacia-light2d	Acacia.Engine	struct	AmbientLight			script
+acacia-light2d	Acacia.Engine	struct	DirectionalLight2D			script
+acacia-light2d	Acacia.Engine	struct	PointLight2D			script
+acacia-light2d	Acacia.Engine	struct	ShadowCaster			script
 acacia-light3d	Acacia.Engine	enum	AtmosphereLight			script
 acacia-light3d	Acacia.Engine	enum	ProbeVolumeMode			script
 acacia-light3d	Acacia.Engine	enum	ReflectionProbeInfluence			script
@@ -3285,93 +3387,194 @@ acacia-light3d	Acacia.Engine	enum	ReflectionProbeMode			script
 acacia-light3d	Acacia.Engine	enum	ReflectionProbeUpdate			script
 acacia-light3d	Acacia.Engine	enum	ShadowFilter			script
 acacia-light3d	Acacia.Engine	enum	ShadowQuality			script
-acacia-light3d	Acacia.Engine	field	DirectionalLight3D	angular_diameter		script
-acacia-light3d	Acacia.Engine	field	DirectionalLight3D	atmosphere_light		script
-acacia-light3d	Acacia.Engine	field	DirectionalLight3D	casts_shadows		script
-acacia-light3d	Acacia.Engine	field	DirectionalLight3D	color		script
-acacia-light3d	Acacia.Engine	field	DirectionalLight3D	contact_shadows		script
-acacia-light3d	Acacia.Engine	field	DirectionalLight3D	intensity		script
-acacia-light3d	Acacia.Engine	field	DirectionalLight3D	shadow_resolution		script
-acacia-light3d	Acacia.Engine	field	DiscLight	casts_shadows		script
-acacia-light3d	Acacia.Engine	field	DiscLight	color		script
-acacia-light3d	Acacia.Engine	field	DiscLight	contact_shadows		script
-acacia-light3d	Acacia.Engine	field	DiscLight	intensity		script
-acacia-light3d	Acacia.Engine	field	DiscLight	radius		script
-acacia-light3d	Acacia.Engine	field	DiscLight	shadow_resolution		script
 acacia-light3d	Acacia.Engine	field	LightingBakeProfile	bounces		script
 acacia-light3d	Acacia.Engine	field	LightingBakeProfile	denoise_lightmaps		script
 acacia-light3d	Acacia.Engine	field	LightingBakeProfile	lightmap_max_size		script
 acacia-light3d	Acacia.Engine	field	LightingBakeProfile	lightmap_texels_per_unit		script
 acacia-light3d	Acacia.Engine	field	LightingBakeProfile	samples		script
 acacia-light3d	Acacia.Engine	field	LightingBakeProfile	seed		script
-acacia-light3d	Acacia.Engine	field	PointLight3D	casts_shadows		script
-acacia-light3d	Acacia.Engine	field	PointLight3D	color		script
-acacia-light3d	Acacia.Engine	field	PointLight3D	contact_shadows		script
-acacia-light3d	Acacia.Engine	field	PointLight3D	intensity		script
-acacia-light3d	Acacia.Engine	field	PointLight3D	range		script
-acacia-light3d	Acacia.Engine	field	PointLight3D	shadow_resolution		script
-acacia-light3d	Acacia.Engine	field	PointLight3D	source_radius		script
-acacia-light3d	Acacia.Engine	field	ProbeVolume	blend_distance		script
-acacia-light3d	Acacia.Engine	field	ProbeVolume	mode		script
-acacia-light3d	Acacia.Engine	field	ProbeVolume	priority		script
-acacia-light3d	Acacia.Engine	field	ProbeVolume	size		script
-acacia-light3d	Acacia.Engine	field	ProbeVolume	spacing		script
-acacia-light3d	Acacia.Engine	field	RectLight	casts_shadows		script
-acacia-light3d	Acacia.Engine	field	RectLight	color		script
-acacia-light3d	Acacia.Engine	field	RectLight	contact_shadows		script
-acacia-light3d	Acacia.Engine	field	RectLight	intensity		script
-acacia-light3d	Acacia.Engine	field	RectLight	shadow_resolution		script
-acacia-light3d	Acacia.Engine	field	RectLight	size		script
-acacia-light3d	Acacia.Engine	field	ReflectionProbe	blend_distance		script
-acacia-light3d	Acacia.Engine	field	ReflectionProbe	box_projection		script
-acacia-light3d	Acacia.Engine	field	ReflectionProbe	center		script
-acacia-light3d	Acacia.Engine	field	ReflectionProbe	culling_mask		script
-acacia-light3d	Acacia.Engine	field	ReflectionProbe	importance		script
-acacia-light3d	Acacia.Engine	field	ReflectionProbe	influence		script
-acacia-light3d	Acacia.Engine	field	ReflectionProbe	mode		script
-acacia-light3d	Acacia.Engine	field	ReflectionProbe	radius		script
-acacia-light3d	Acacia.Engine	field	ReflectionProbe	size		script
-acacia-light3d	Acacia.Engine	field	ReflectionProbe	time_sliced		script
-acacia-light3d	Acacia.Engine	field	ReflectionProbe	update		script
-acacia-light3d	Acacia.Engine	field	SpotLight	casts_shadows		script
-acacia-light3d	Acacia.Engine	field	SpotLight	color		script
-acacia-light3d	Acacia.Engine	field	SpotLight	contact_shadows		script
-acacia-light3d	Acacia.Engine	field	SpotLight	inner_angle		script
-acacia-light3d	Acacia.Engine	field	SpotLight	intensity		script
-acacia-light3d	Acacia.Engine	field	SpotLight	outer_angle		script
-acacia-light3d	Acacia.Engine	field	SpotLight	range		script
-acacia-light3d	Acacia.Engine	field	SpotLight	shadow_resolution		script
-acacia-light3d	Acacia.Engine	field	SpotLight	source_radius		script
+acacia-light3d	Acacia.Engine	method	DirectionalLight3D	angular_diameter	self	script
+acacia-light3d	Acacia.Engine	method	DirectionalLight3D	atmosphere_light	self	script
+acacia-light3d	Acacia.Engine	method	DirectionalLight3D	casts_shadows	self	script
+acacia-light3d	Acacia.Engine	method	DirectionalLight3D	color	self	script
+acacia-light3d	Acacia.Engine	method	DirectionalLight3D	contact_shadows	self	script
+acacia-light3d	Acacia.Engine	method	DirectionalLight3D	intensity	self	script
+acacia-light3d	Acacia.Engine	method	DirectionalLight3D	set_angular_diameter	self	script
+acacia-light3d	Acacia.Engine	method	DirectionalLight3D	set_atmosphere_light	self	script
+acacia-light3d	Acacia.Engine	method	DirectionalLight3D	set_casts_shadows	self	script
+acacia-light3d	Acacia.Engine	method	DirectionalLight3D	set_color	self	script
+acacia-light3d	Acacia.Engine	method	DirectionalLight3D	set_contact_shadows	self	script
+acacia-light3d	Acacia.Engine	method	DirectionalLight3D	set_intensity	self	script
+acacia-light3d	Acacia.Engine	method	DirectionalLight3D	set_shadow_resolution	self	script
+acacia-light3d	Acacia.Engine	method	DirectionalLight3D	shadow_resolution	self	script
+acacia-light3d	Acacia.Engine	method	DirectionalLight3D	with_angular_diameter	self	script
+acacia-light3d	Acacia.Engine	method	DirectionalLight3D	with_atmosphere_light	self	script
+acacia-light3d	Acacia.Engine	method	DirectionalLight3D	with_casts_shadows	self	script
+acacia-light3d	Acacia.Engine	method	DirectionalLight3D	with_color	self	script
+acacia-light3d	Acacia.Engine	method	DirectionalLight3D	with_contact_shadows	self	script
+acacia-light3d	Acacia.Engine	method	DirectionalLight3D	with_intensity	self	script
+acacia-light3d	Acacia.Engine	method	DirectionalLight3D	with_shadow_resolution	self	script
+acacia-light3d	Acacia.Engine	method	DiscLight	casts_shadows	self	script
+acacia-light3d	Acacia.Engine	method	DiscLight	color	self	script
+acacia-light3d	Acacia.Engine	method	DiscLight	contact_shadows	self	script
+acacia-light3d	Acacia.Engine	method	DiscLight	intensity	self	script
 acacia-light3d	Acacia.Engine	method	DiscLight	luminance	self	script
+acacia-light3d	Acacia.Engine	method	DiscLight	radius	self	script
 acacia-light3d	Acacia.Engine	method	DiscLight	range	self	script
+acacia-light3d	Acacia.Engine	method	DiscLight	set_casts_shadows	self	script
+acacia-light3d	Acacia.Engine	method	DiscLight	set_color	self	script
+acacia-light3d	Acacia.Engine	method	DiscLight	set_contact_shadows	self	script
+acacia-light3d	Acacia.Engine	method	DiscLight	set_intensity	self	script
+acacia-light3d	Acacia.Engine	method	DiscLight	set_radius	self	script
+acacia-light3d	Acacia.Engine	method	DiscLight	set_shadow_resolution	self	script
+acacia-light3d	Acacia.Engine	method	DiscLight	shadow_resolution	self	script
+acacia-light3d	Acacia.Engine	method	DiscLight	with_casts_shadows	self	script
+acacia-light3d	Acacia.Engine	method	DiscLight	with_color	self	script
+acacia-light3d	Acacia.Engine	method	DiscLight	with_contact_shadows	self	script
+acacia-light3d	Acacia.Engine	method	DiscLight	with_intensity	self	script
+acacia-light3d	Acacia.Engine	method	DiscLight	with_radius	self	script
+acacia-light3d	Acacia.Engine	method	DiscLight	with_shadow_resolution	self	script
 acacia-light3d	Acacia.Engine	method	LightmapData	baked_path	assoc	script
 acacia-light3d	Acacia.Engine	method	LightmapData	new	assoc|fallible	script
 acacia-light3d	Acacia.Engine	method	LightmapData	rgba16_float	self	script
 acacia-light3d	Acacia.Engine	method	LightmapData	size	self	script
+acacia-light3d	Acacia.Engine	method	PointLight3D	casts_shadows	self	script
+acacia-light3d	Acacia.Engine	method	PointLight3D	color	self	script
+acacia-light3d	Acacia.Engine	method	PointLight3D	contact_shadows	self	script
+acacia-light3d	Acacia.Engine	method	PointLight3D	intensity	self	script
+acacia-light3d	Acacia.Engine	method	PointLight3D	range	self	script
+acacia-light3d	Acacia.Engine	method	PointLight3D	set_casts_shadows	self	script
+acacia-light3d	Acacia.Engine	method	PointLight3D	set_color	self	script
+acacia-light3d	Acacia.Engine	method	PointLight3D	set_contact_shadows	self	script
+acacia-light3d	Acacia.Engine	method	PointLight3D	set_intensity	self	script
+acacia-light3d	Acacia.Engine	method	PointLight3D	set_range	self	script
+acacia-light3d	Acacia.Engine	method	PointLight3D	set_shadow_resolution	self	script
+acacia-light3d	Acacia.Engine	method	PointLight3D	set_source_radius	self	script
+acacia-light3d	Acacia.Engine	method	PointLight3D	shadow_resolution	self	script
+acacia-light3d	Acacia.Engine	method	PointLight3D	source_radius	self	script
+acacia-light3d	Acacia.Engine	method	PointLight3D	with_casts_shadows	self	script
+acacia-light3d	Acacia.Engine	method	PointLight3D	with_color	self	script
+acacia-light3d	Acacia.Engine	method	PointLight3D	with_contact_shadows	self	script
+acacia-light3d	Acacia.Engine	method	PointLight3D	with_intensity	self	script
+acacia-light3d	Acacia.Engine	method	PointLight3D	with_range	self	script
+acacia-light3d	Acacia.Engine	method	PointLight3D	with_shadow_resolution	self	script
+acacia-light3d	Acacia.Engine	method	PointLight3D	with_source_radius	self	script
+acacia-light3d	Acacia.Engine	method	ProbeVolume	blend_distance	self	script
+acacia-light3d	Acacia.Engine	method	ProbeVolume	mode	self	script
+acacia-light3d	Acacia.Engine	method	ProbeVolume	priority	self	script
 acacia-light3d	Acacia.Engine	method	ProbeVolume	probe_counts	self	script
+acacia-light3d	Acacia.Engine	method	ProbeVolume	set_blend_distance	self	script
+acacia-light3d	Acacia.Engine	method	ProbeVolume	set_mode	self	script
+acacia-light3d	Acacia.Engine	method	ProbeVolume	set_priority	self	script
+acacia-light3d	Acacia.Engine	method	ProbeVolume	set_size	self	script
+acacia-light3d	Acacia.Engine	method	ProbeVolume	set_spacing	self	script
+acacia-light3d	Acacia.Engine	method	ProbeVolume	size	self	script
+acacia-light3d	Acacia.Engine	method	ProbeVolume	spacing	self	script
+acacia-light3d	Acacia.Engine	method	ProbeVolume	with_blend_distance	self	script
+acacia-light3d	Acacia.Engine	method	ProbeVolume	with_mode	self	script
+acacia-light3d	Acacia.Engine	method	ProbeVolume	with_priority	self	script
+acacia-light3d	Acacia.Engine	method	ProbeVolume	with_size	self	script
+acacia-light3d	Acacia.Engine	method	ProbeVolume	with_spacing	self	script
 acacia-light3d	Acacia.Engine	method	ProbeVolumeData	baked_path	assoc	script
 acacia-light3d	Acacia.Engine	method	ProbeVolumeData	counts	self	script
 acacia-light3d	Acacia.Engine	method	ProbeVolumeData	new	assoc|fallible	script
 acacia-light3d	Acacia.Engine	method	ProbeVolumeData	rgba16_float	self	script
+acacia-light3d	Acacia.Engine	method	RectLight	casts_shadows	self	script
+acacia-light3d	Acacia.Engine	method	RectLight	color	self	script
+acacia-light3d	Acacia.Engine	method	RectLight	contact_shadows	self	script
+acacia-light3d	Acacia.Engine	method	RectLight	intensity	self	script
 acacia-light3d	Acacia.Engine	method	RectLight	luminance	self	script
 acacia-light3d	Acacia.Engine	method	RectLight	range	self	script
-acacia-light3d	Acacia.Engine	method	ReflectionProbe	request_capture	assoc	script
+acacia-light3d	Acacia.Engine	method	RectLight	set_casts_shadows	self	script
+acacia-light3d	Acacia.Engine	method	RectLight	set_color	self	script
+acacia-light3d	Acacia.Engine	method	RectLight	set_contact_shadows	self	script
+acacia-light3d	Acacia.Engine	method	RectLight	set_intensity	self	script
+acacia-light3d	Acacia.Engine	method	RectLight	set_shadow_resolution	self	script
+acacia-light3d	Acacia.Engine	method	RectLight	set_size	self	script
+acacia-light3d	Acacia.Engine	method	RectLight	shadow_resolution	self	script
+acacia-light3d	Acacia.Engine	method	RectLight	size	self	script
+acacia-light3d	Acacia.Engine	method	RectLight	with_casts_shadows	self	script
+acacia-light3d	Acacia.Engine	method	RectLight	with_color	self	script
+acacia-light3d	Acacia.Engine	method	RectLight	with_contact_shadows	self	script
+acacia-light3d	Acacia.Engine	method	RectLight	with_intensity	self	script
+acacia-light3d	Acacia.Engine	method	RectLight	with_shadow_resolution	self	script
+acacia-light3d	Acacia.Engine	method	RectLight	with_size	self	script
+acacia-light3d	Acacia.Engine	method	ReflectionProbe	blend_distance	self	script
+acacia-light3d	Acacia.Engine	method	ReflectionProbe	box_projection	self	script
+acacia-light3d	Acacia.Engine	method	ReflectionProbe	center	self	script
+acacia-light3d	Acacia.Engine	method	ReflectionProbe	culling_mask	self	script
+acacia-light3d	Acacia.Engine	method	ReflectionProbe	importance	self	script
+acacia-light3d	Acacia.Engine	method	ReflectionProbe	influence	self	script
+acacia-light3d	Acacia.Engine	method	ReflectionProbe	mode	self	script
+acacia-light3d	Acacia.Engine	method	ReflectionProbe	radius	self	script
+acacia-light3d	Acacia.Engine	method	ReflectionProbe	set_blend_distance	self	script
+acacia-light3d	Acacia.Engine	method	ReflectionProbe	set_box_projection	self	script
+acacia-light3d	Acacia.Engine	method	ReflectionProbe	set_center	self	script
+acacia-light3d	Acacia.Engine	method	ReflectionProbe	set_culling_mask	self	script
+acacia-light3d	Acacia.Engine	method	ReflectionProbe	set_importance	self	script
+acacia-light3d	Acacia.Engine	method	ReflectionProbe	set_influence	self	script
+acacia-light3d	Acacia.Engine	method	ReflectionProbe	set_mode	self	script
+acacia-light3d	Acacia.Engine	method	ReflectionProbe	set_radius	self	script
+acacia-light3d	Acacia.Engine	method	ReflectionProbe	set_size	self	script
+acacia-light3d	Acacia.Engine	method	ReflectionProbe	set_time_sliced	self	script
+acacia-light3d	Acacia.Engine	method	ReflectionProbe	set_update	self	script
+acacia-light3d	Acacia.Engine	method	ReflectionProbe	size	self	script
+acacia-light3d	Acacia.Engine	method	ReflectionProbe	time_sliced	self	script
+acacia-light3d	Acacia.Engine	method	ReflectionProbe	update	self	script
+acacia-light3d	Acacia.Engine	method	ReflectionProbe	with_blend_distance	self	script
+acacia-light3d	Acacia.Engine	method	ReflectionProbe	with_box_projection	self	script
+acacia-light3d	Acacia.Engine	method	ReflectionProbe	with_center	self	script
+acacia-light3d	Acacia.Engine	method	ReflectionProbe	with_culling_mask	self	script
+acacia-light3d	Acacia.Engine	method	ReflectionProbe	with_importance	self	script
+acacia-light3d	Acacia.Engine	method	ReflectionProbe	with_influence	self	script
+acacia-light3d	Acacia.Engine	method	ReflectionProbe	with_mode	self	script
+acacia-light3d	Acacia.Engine	method	ReflectionProbe	with_radius	self	script
+acacia-light3d	Acacia.Engine	method	ReflectionProbe	with_size	self	script
+acacia-light3d	Acacia.Engine	method	ReflectionProbe	with_time_sliced	self	script
+acacia-light3d	Acacia.Engine	method	ReflectionProbe	with_update	self	script
 acacia-light3d	Acacia.Engine	method	ReflectionProbeData	baked_path	assoc	script
 acacia-light3d	Acacia.Engine	method	ReflectionProbeData	face_size	self	script
 acacia-light3d	Acacia.Engine	method	ReflectionProbeData	mip_count	self	script
 acacia-light3d	Acacia.Engine	method	ReflectionProbeData	new	assoc|fallible	script
 acacia-light3d	Acacia.Engine	method	ReflectionProbeData	rgba16_float	self	script
-acacia-light3d	Acacia.Engine	struct	DirectionalLight3D		pub_fields=atmosphere_light,color,intensity,casts_shadows,contact_shadows,angular_diameter,shadow_resolution	script
-acacia-light3d	Acacia.Engine	struct	DiscLight		pub_fields=color,intensity,radius,casts_shadows,contact_shadows,shadow_resolution	script
+acacia-light3d	Acacia.Engine	method	SpotLight	casts_shadows	self	script
+acacia-light3d	Acacia.Engine	method	SpotLight	color	self	script
+acacia-light3d	Acacia.Engine	method	SpotLight	contact_shadows	self	script
+acacia-light3d	Acacia.Engine	method	SpotLight	inner_angle	self	script
+acacia-light3d	Acacia.Engine	method	SpotLight	intensity	self	script
+acacia-light3d	Acacia.Engine	method	SpotLight	outer_angle	self	script
+acacia-light3d	Acacia.Engine	method	SpotLight	range	self	script
+acacia-light3d	Acacia.Engine	method	SpotLight	set_casts_shadows	self	script
+acacia-light3d	Acacia.Engine	method	SpotLight	set_color	self	script
+acacia-light3d	Acacia.Engine	method	SpotLight	set_contact_shadows	self	script
+acacia-light3d	Acacia.Engine	method	SpotLight	set_inner_angle	self	script
+acacia-light3d	Acacia.Engine	method	SpotLight	set_intensity	self	script
+acacia-light3d	Acacia.Engine	method	SpotLight	set_outer_angle	self	script
+acacia-light3d	Acacia.Engine	method	SpotLight	set_range	self	script
+acacia-light3d	Acacia.Engine	method	SpotLight	set_shadow_resolution	self	script
+acacia-light3d	Acacia.Engine	method	SpotLight	set_source_radius	self	script
+acacia-light3d	Acacia.Engine	method	SpotLight	shadow_resolution	self	script
+acacia-light3d	Acacia.Engine	method	SpotLight	source_radius	self	script
+acacia-light3d	Acacia.Engine	method	SpotLight	with_casts_shadows	self	script
+acacia-light3d	Acacia.Engine	method	SpotLight	with_color	self	script
+acacia-light3d	Acacia.Engine	method	SpotLight	with_contact_shadows	self	script
+acacia-light3d	Acacia.Engine	method	SpotLight	with_inner_angle	self	script
+acacia-light3d	Acacia.Engine	method	SpotLight	with_intensity	self	script
+acacia-light3d	Acacia.Engine	method	SpotLight	with_outer_angle	self	script
+acacia-light3d	Acacia.Engine	method	SpotLight	with_range	self	script
+acacia-light3d	Acacia.Engine	method	SpotLight	with_shadow_resolution	self	script
+acacia-light3d	Acacia.Engine	method	SpotLight	with_source_radius	self	script
+acacia-light3d	Acacia.Engine	struct	DirectionalLight3D			script
+acacia-light3d	Acacia.Engine	struct	DiscLight			script
 acacia-light3d	Acacia.Engine	struct	LightingBakeProfile		pub_fields=samples,bounces,seed,lightmap_texels_per_unit,lightmap_max_size,denoise_lightmaps	script
 acacia-light3d	Acacia.Engine	struct	LightmapData			script
-acacia-light3d	Acacia.Engine	struct	PointLight3D		pub_fields=color,intensity,range,casts_shadows,contact_shadows,source_radius,shadow_resolution	script
-acacia-light3d	Acacia.Engine	struct	ProbeVolume		pub_fields=mode,size,spacing,blend_distance,priority	script
+acacia-light3d	Acacia.Engine	struct	PointLight3D			script
+acacia-light3d	Acacia.Engine	struct	ProbeVolume			script
 acacia-light3d	Acacia.Engine	struct	ProbeVolumeData			script
-acacia-light3d	Acacia.Engine	struct	RectLight		pub_fields=color,intensity,size,casts_shadows,contact_shadows,shadow_resolution	script
-acacia-light3d	Acacia.Engine	struct	ReflectionProbe		pub_fields=mode,update,time_sliced,influence,center,size,radius,blend_distance,box_projection,importance,culling_mask	script
+acacia-light3d	Acacia.Engine	struct	RectLight			script
+acacia-light3d	Acacia.Engine	struct	ReflectionProbe			script
 acacia-light3d	Acacia.Engine	struct	ReflectionProbeData			script
-acacia-light3d	Acacia.Engine	struct	SpotLight		pub_fields=color,intensity,range,inner_angle,outer_angle,casts_shadows,contact_shadows,source_radius,shadow_resolution	script
+acacia-light3d	Acacia.Engine	struct	SpotLight			script
 acacia-light3d	Acacia.Engine	variant	AtmosphereLight	None	unit	script
 acacia-light3d	Acacia.Engine	variant	AtmosphereLight	Primary	unit	script
 acacia-light3d	Acacia.Engine	variant	AtmosphereLight	Secondary	unit	script
@@ -3392,35 +3595,80 @@ acacia-light3d	Acacia.Engine	variant	ShadowQuality	Medium	unit	script
 acacia-light3d	Acacia.Engine	variant	ShadowQuality	Ultra	unit	script
 acacia-line	Acacia.Engine	enum	LineAlignment			script
 acacia-line	Acacia.Engine	enum	TextureMode			script
-acacia-line	Acacia.Engine	field	LineRenderer	alignment		script
-acacia-line	Acacia.Engine	field	LineRenderer	corner_vertices		script
-acacia-line	Acacia.Engine	field	LineRenderer	end_cap_vertices		script
-acacia-line	Acacia.Engine	field	LineRenderer	end_color		script
-acacia-line	Acacia.Engine	field	LineRenderer	end_width		script
-acacia-line	Acacia.Engine	field	LineRenderer	loop_line		script
-acacia-line	Acacia.Engine	field	LineRenderer	points		script
-acacia-line	Acacia.Engine	field	LineRenderer	start_color		script
-acacia-line	Acacia.Engine	field	LineRenderer	start_width		script
-acacia-line	Acacia.Engine	field	LineRenderer	texture_mode		script
-acacia-line	Acacia.Engine	field	LineRenderer	use_world_space		script
-acacia-line	Acacia.Engine	field	TrailRenderer	alignment		script
-acacia-line	Acacia.Engine	field	TrailRenderer	autodestruct		script
-acacia-line	Acacia.Engine	field	TrailRenderer	corner_vertices		script
-acacia-line	Acacia.Engine	field	TrailRenderer	emitting		script
-acacia-line	Acacia.Engine	field	TrailRenderer	end_cap_vertices		script
-acacia-line	Acacia.Engine	field	TrailRenderer	end_color		script
-acacia-line	Acacia.Engine	field	TrailRenderer	end_width		script
-acacia-line	Acacia.Engine	field	TrailRenderer	min_vertex_distance		script
-acacia-line	Acacia.Engine	field	TrailRenderer	start_color		script
-acacia-line	Acacia.Engine	field	TrailRenderer	start_width		script
-acacia-line	Acacia.Engine	field	TrailRenderer	texture_mode		script
-acacia-line	Acacia.Engine	field	TrailRenderer	time		script
+acacia-line	Acacia.Engine	method	LineRenderer	alignment	self	script
+acacia-line	Acacia.Engine	method	LineRenderer	corner_vertices	self	script
+acacia-line	Acacia.Engine	method	LineRenderer	end_cap_vertices	self	script
+acacia-line	Acacia.Engine	method	LineRenderer	end_color	self	script
+acacia-line	Acacia.Engine	method	LineRenderer	end_width	self	script
 acacia-line	Acacia.Engine	method	LineRenderer	get_position	self|fallible	script
+acacia-line	Acacia.Engine	method	LineRenderer	loop_line	self	script
+acacia-line	Acacia.Engine	method	LineRenderer	points	self	script
+acacia-line	Acacia.Engine	method	LineRenderer	set_alignment	self	script
+acacia-line	Acacia.Engine	method	LineRenderer	set_corner_vertices	self	script
+acacia-line	Acacia.Engine	method	LineRenderer	set_end_cap_vertices	self	script
+acacia-line	Acacia.Engine	method	LineRenderer	set_end_color	self	script
+acacia-line	Acacia.Engine	method	LineRenderer	set_end_width	self	script
+acacia-line	Acacia.Engine	method	LineRenderer	set_loop_line	self	script
 acacia-line	Acacia.Engine	method	LineRenderer	set_point_count	self	script
 acacia-line	Acacia.Engine	method	LineRenderer	set_position	self	script
 acacia-line	Acacia.Engine	method	LineRenderer	set_positions	self	script
+acacia-line	Acacia.Engine	method	LineRenderer	set_start_color	self	script
+acacia-line	Acacia.Engine	method	LineRenderer	set_start_width	self	script
+acacia-line	Acacia.Engine	method	LineRenderer	set_texture_mode	self	script
+acacia-line	Acacia.Engine	method	LineRenderer	set_use_world_space	self	script
+acacia-line	Acacia.Engine	method	LineRenderer	start_color	self	script
+acacia-line	Acacia.Engine	method	LineRenderer	start_width	self	script
+acacia-line	Acacia.Engine	method	LineRenderer	texture_mode	self	script
+acacia-line	Acacia.Engine	method	LineRenderer	use_world_space	self	script
+acacia-line	Acacia.Engine	method	LineRenderer	with_alignment	self	script
+acacia-line	Acacia.Engine	method	LineRenderer	with_corner_vertices	self	script
+acacia-line	Acacia.Engine	method	LineRenderer	with_end_cap_vertices	self	script
+acacia-line	Acacia.Engine	method	LineRenderer	with_end_color	self	script
+acacia-line	Acacia.Engine	method	LineRenderer	with_end_width	self	script
+acacia-line	Acacia.Engine	method	LineRenderer	with_loop_line	self	script
+acacia-line	Acacia.Engine	method	LineRenderer	with_points	self	script
+acacia-line	Acacia.Engine	method	LineRenderer	with_start_color	self	script
+acacia-line	Acacia.Engine	method	LineRenderer	with_start_width	self	script
+acacia-line	Acacia.Engine	method	LineRenderer	with_texture_mode	self	script
+acacia-line	Acacia.Engine	method	LineRenderer	with_use_world_space	self	script
+acacia-line	Acacia.Engine	method	TrailRenderer	alignment	self	script
+acacia-line	Acacia.Engine	method	TrailRenderer	autodestruct	self	script
 acacia-line	Acacia.Engine	method	TrailRenderer	clear	self	script
-acacia-line	Acacia.Engine	struct	LineRenderer		pub_fields=points,start_width,end_width,start_color,end_color,corner_vertices,end_cap_vertices,use_world_space,alignment,texture_mode,loop_line,dirty,ribbon	script
+acacia-line	Acacia.Engine	method	TrailRenderer	corner_vertices	self	script
+acacia-line	Acacia.Engine	method	TrailRenderer	emitting	self	script
+acacia-line	Acacia.Engine	method	TrailRenderer	end_cap_vertices	self	script
+acacia-line	Acacia.Engine	method	TrailRenderer	end_color	self	script
+acacia-line	Acacia.Engine	method	TrailRenderer	end_width	self	script
+acacia-line	Acacia.Engine	method	TrailRenderer	min_vertex_distance	self	script
+acacia-line	Acacia.Engine	method	TrailRenderer	set_alignment	self	script
+acacia-line	Acacia.Engine	method	TrailRenderer	set_autodestruct	self	script
+acacia-line	Acacia.Engine	method	TrailRenderer	set_corner_vertices	self	script
+acacia-line	Acacia.Engine	method	TrailRenderer	set_emitting	self	script
+acacia-line	Acacia.Engine	method	TrailRenderer	set_end_cap_vertices	self	script
+acacia-line	Acacia.Engine	method	TrailRenderer	set_end_color	self	script
+acacia-line	Acacia.Engine	method	TrailRenderer	set_end_width	self	script
+acacia-line	Acacia.Engine	method	TrailRenderer	set_min_vertex_distance	self	script
+acacia-line	Acacia.Engine	method	TrailRenderer	set_start_color	self	script
+acacia-line	Acacia.Engine	method	TrailRenderer	set_start_width	self	script
+acacia-line	Acacia.Engine	method	TrailRenderer	set_texture_mode	self	script
+acacia-line	Acacia.Engine	method	TrailRenderer	set_time	self	script
+acacia-line	Acacia.Engine	method	TrailRenderer	start_color	self	script
+acacia-line	Acacia.Engine	method	TrailRenderer	start_width	self	script
+acacia-line	Acacia.Engine	method	TrailRenderer	texture_mode	self	script
+acacia-line	Acacia.Engine	method	TrailRenderer	time	self	script
+acacia-line	Acacia.Engine	method	TrailRenderer	with_alignment	self	script
+acacia-line	Acacia.Engine	method	TrailRenderer	with_autodestruct	self	script
+acacia-line	Acacia.Engine	method	TrailRenderer	with_corner_vertices	self	script
+acacia-line	Acacia.Engine	method	TrailRenderer	with_emitting	self	script
+acacia-line	Acacia.Engine	method	TrailRenderer	with_end_cap_vertices	self	script
+acacia-line	Acacia.Engine	method	TrailRenderer	with_end_color	self	script
+acacia-line	Acacia.Engine	method	TrailRenderer	with_end_width	self	script
+acacia-line	Acacia.Engine	method	TrailRenderer	with_min_vertex_distance	self	script
+acacia-line	Acacia.Engine	method	TrailRenderer	with_start_color	self	script
+acacia-line	Acacia.Engine	method	TrailRenderer	with_start_width	self	script
+acacia-line	Acacia.Engine	method	TrailRenderer	with_texture_mode	self	script
+acacia-line	Acacia.Engine	method	TrailRenderer	with_time	self	script
+acacia-line	Acacia.Engine	struct	LineRenderer			script
 acacia-line	Acacia.Engine	struct	TrailRenderer			script
 acacia-line	Acacia.Engine	variant	LineAlignment	TransformZ	unit	script
 acacia-line	Acacia.Engine	variant	LineAlignment	View	unit	script
@@ -3444,70 +3692,11 @@ acacia-material	Acacia.Engine	field	Clearcoat	texture_asset		script
 acacia-material	Acacia.Engine	field	ContactShadowOverride	length		script
 acacia-material	Acacia.Engine	field	ContactShadowOverride	max_distance		script
 acacia-material	Acacia.Engine	field	ContactShadowOverride	thickness		script
-acacia-material	Acacia.Engine	field	DiffusionProfile	ior		script
-acacia-material	Acacia.Engine	field	DiffusionProfile	scatter_color		script
-acacia-material	Acacia.Engine	field	DiffusionProfile	scatter_distance		script
-acacia-material	Acacia.Engine	field	DiffusionProfile	thickness_range		script
-acacia-material	Acacia.Engine	field	DiffusionProfile	transmission_tint		script
 acacia-material	Acacia.Engine	field	Eye	cornea_ior		script
 acacia-material	Acacia.Engine	field	Eye	iris_depth		script
 acacia-material	Acacia.Engine	field	Hair	scatter		script
 acacia-material	Acacia.Engine	field	Hair	shift		script
 acacia-material	Acacia.Engine	field	Hair	specular		script
-acacia-material	Acacia.Engine	field	LitMaterial	albedo_runtime_texture		script
-acacia-material	Acacia.Engine	field	LitMaterial	albedo_texture		script
-acacia-material	Acacia.Engine	field	LitMaterial	alpha_mode		script
-acacia-material	Acacia.Engine	field	LitMaterial	base_color		script
-acacia-material	Acacia.Engine	field	LitMaterial	offset		script
-acacia-material	Acacia.Engine	field	LitMaterial	shininess		script
-acacia-material	Acacia.Engine	field	LitMaterial	tiling		script
-acacia-material	Acacia.Engine	field	PbrMaterial	albedo_runtime_texture		script
-acacia-material	Acacia.Engine	field	PbrMaterial	albedo_texture		script
-acacia-material	Acacia.Engine	field	PbrMaterial	alpha_mode		script
-acacia-material	Acacia.Engine	field	PbrMaterial	anisotropy_rotation		script
-acacia-material	Acacia.Engine	field	PbrMaterial	anisotropy_strength		script
-acacia-material	Acacia.Engine	field	PbrMaterial	anisotropy_texture		script
-acacia-material	Acacia.Engine	field	PbrMaterial	attenuation_color		script
-acacia-material	Acacia.Engine	field	PbrMaterial	attenuation_distance		script
-acacia-material	Acacia.Engine	field	PbrMaterial	base_color		script
-acacia-material	Acacia.Engine	field	PbrMaterial	clearcoat		script
-acacia-material	Acacia.Engine	field	PbrMaterial	clearcoat_normal_texture		script
-acacia-material	Acacia.Engine	field	PbrMaterial	clearcoat_roughness		script
-acacia-material	Acacia.Engine	field	PbrMaterial	clearcoat_texture		script
-acacia-material	Acacia.Engine	field	PbrMaterial	cornea_ior		script
-acacia-material	Acacia.Engine	field	PbrMaterial	diffusion_profile		script
-acacia-material	Acacia.Engine	field	PbrMaterial	double_sided		script
-acacia-material	Acacia.Engine	field	PbrMaterial	emissive_color		script
-acacia-material	Acacia.Engine	field	PbrMaterial	emissive_strength		script
-acacia-material	Acacia.Engine	field	PbrMaterial	emissive_texture		script
-acacia-material	Acacia.Engine	field	PbrMaterial	hair_scatter		script
-acacia-material	Acacia.Engine	field	PbrMaterial	hair_shift		script
-acacia-material	Acacia.Engine	field	PbrMaterial	hair_specular		script
-acacia-material	Acacia.Engine	field	PbrMaterial	ior		script
-acacia-material	Acacia.Engine	field	PbrMaterial	iris_depth		script
-acacia-material	Acacia.Engine	field	PbrMaterial	lobe_flags		script
-acacia-material	Acacia.Engine	field	PbrMaterial	metallic		script
-acacia-material	Acacia.Engine	field	PbrMaterial	metallic_roughness_texture		script
-acacia-material	Acacia.Engine	field	PbrMaterial	normal_scale		script
-acacia-material	Acacia.Engine	field	PbrMaterial	normal_texture		script
-acacia-material	Acacia.Engine	field	PbrMaterial	occlusion_strength		script
-acacia-material	Acacia.Engine	field	PbrMaterial	offset		script
-acacia-material	Acacia.Engine	field	PbrMaterial	roughness		script
-acacia-material	Acacia.Engine	field	PbrMaterial	samplers		script
-acacia-material	Acacia.Engine	field	PbrMaterial	shading_model		script
-acacia-material	Acacia.Engine	field	PbrMaterial	sheen_color		script
-acacia-material	Acacia.Engine	field	PbrMaterial	sheen_color_texture		script
-acacia-material	Acacia.Engine	field	PbrMaterial	sheen_roughness		script
-acacia-material	Acacia.Engine	field	PbrMaterial	specular		script
-acacia-material	Acacia.Engine	field	PbrMaterial	specular_color		script
-acacia-material	Acacia.Engine	field	PbrMaterial	specular_texture		script
-acacia-material	Acacia.Engine	field	PbrMaterial	subsurface_mask		script
-acacia-material	Acacia.Engine	field	PbrMaterial	subsurface_thickness		script
-acacia-material	Acacia.Engine	field	PbrMaterial	thickness		script
-acacia-material	Acacia.Engine	field	PbrMaterial	tiling		script
-acacia-material	Acacia.Engine	field	PbrMaterial	transmission		script
-acacia-material	Acacia.Engine	field	PbrMaterial	transmission_texture		script
-acacia-material	Acacia.Engine	field	PbrMaterial	uv_rotation		script
 acacia-material	Acacia.Engine	field	Sheen	color		script
 acacia-material	Acacia.Engine	field	Sheen	roughness		script
 acacia-material	Acacia.Engine	field	Sheen	texture_asset		script
@@ -3515,30 +3704,6 @@ acacia-material	Acacia.Engine	field	Specular	color		script
 acacia-material	Acacia.Engine	field	Specular	factor		script
 acacia-material	Acacia.Engine	field	Specular	ior		script
 acacia-material	Acacia.Engine	field	Specular	texture_asset		script
-acacia-material	Acacia.Engine	field	StylizedMaterial	albedo_runtime_texture		script
-acacia-material	Acacia.Engine	field	StylizedMaterial	albedo_texture		script
-acacia-material	Acacia.Engine	field	StylizedMaterial	alpha_mode		script
-acacia-material	Acacia.Engine	field	StylizedMaterial	base_color		script
-acacia-material	Acacia.Engine	field	StylizedMaterial	double_sided		script
-acacia-material	Acacia.Engine	field	StylizedMaterial	matcap_mask_texture_asset		script
-acacia-material	Acacia.Engine	field	StylizedMaterial	matcap_strength		script
-acacia-material	Acacia.Engine	field	StylizedMaterial	matcap_texture_asset		script
-acacia-material	Acacia.Engine	field	StylizedMaterial	normal_texture_asset		script
-acacia-material	Acacia.Engine	field	StylizedMaterial	offset		script
-acacia-material	Acacia.Engine	field	StylizedMaterial	outline_color		script
-acacia-material	Acacia.Engine	field	StylizedMaterial	outline_mask_texture_asset		script
-acacia-material	Acacia.Engine	field	StylizedMaterial	outline_width		script
-acacia-material	Acacia.Engine	field	StylizedMaterial	rim_color		script
-acacia-material	Acacia.Engine	field	StylizedMaterial	rim_mask_texture_asset		script
-acacia-material	Acacia.Engine	field	StylizedMaterial	rim_strength		script
-acacia-material	Acacia.Engine	field	StylizedMaterial	rim_width		script
-acacia-material	Acacia.Engine	field	StylizedMaterial	shade_color		script
-acacia-material	Acacia.Engine	field	StylizedMaterial	shade_mask_texture_asset		script
-acacia-material	Acacia.Engine	field	StylizedMaterial	shade_texture_asset		script
-acacia-material	Acacia.Engine	field	StylizedMaterial	shadow_softness		script
-acacia-material	Acacia.Engine	field	StylizedMaterial	shadow_strength		script
-acacia-material	Acacia.Engine	field	StylizedMaterial	shadow_threshold		script
-acacia-material	Acacia.Engine	field	StylizedMaterial	tiling		script
 acacia-material	Acacia.Engine	field	Subsurface	mask		script
 acacia-material	Acacia.Engine	field	Subsurface	profile		script
 acacia-material	Acacia.Engine	field	Subsurface	texture_asset		script
@@ -3548,58 +3713,236 @@ acacia-material	Acacia.Engine	field	Transmission	attenuation_distance		script
 acacia-material	Acacia.Engine	field	Transmission	factor		script
 acacia-material	Acacia.Engine	field	Transmission	texture_asset		script
 acacia-material	Acacia.Engine	field	Transmission	thickness		script
-acacia-material	Acacia.Engine	field	UnlitMaterial	albedo_runtime_texture		script
-acacia-material	Acacia.Engine	field	UnlitMaterial	albedo_texture		script
-acacia-material	Acacia.Engine	field	UnlitMaterial	alpha_mode		script
-acacia-material	Acacia.Engine	field	UnlitMaterial	base_color		script
-acacia-material	Acacia.Engine	field	UnlitMaterial	base_color_sampler		script
-acacia-material	Acacia.Engine	field	UnlitMaterial	double_sided		script
-acacia-material	Acacia.Engine	field	UnlitMaterial	offset		script
-acacia-material	Acacia.Engine	field	UnlitMaterial	tiling		script
-acacia-material	Acacia.Engine	field	UnlitMaterial	uv_rotation		script
 acacia-material	Acacia.Engine	method	ContactShadowOverride	inherit	assoc	script
+acacia-material	Acacia.Engine	method	DiffusionProfile	ior	self	script
+acacia-material	Acacia.Engine	method	DiffusionProfile	scatter_color	self	script
+acacia-material	Acacia.Engine	method	DiffusionProfile	scatter_distance	self	script
+acacia-material	Acacia.Engine	method	DiffusionProfile	set_ior	self	script
+acacia-material	Acacia.Engine	method	DiffusionProfile	set_scatter_color	self	script
+acacia-material	Acacia.Engine	method	DiffusionProfile	set_scatter_distance	self	script
+acacia-material	Acacia.Engine	method	DiffusionProfile	set_thickness_range	self	script
+acacia-material	Acacia.Engine	method	DiffusionProfile	set_transmission_tint	self	script
+acacia-material	Acacia.Engine	method	DiffusionProfile	thickness_range	self	script
+acacia-material	Acacia.Engine	method	DiffusionProfile	transmission_tint	self	script
+acacia-material	Acacia.Engine	method	DiffusionProfile	with_ior	self	script
+acacia-material	Acacia.Engine	method	DiffusionProfile	with_scatter_color	self	script
+acacia-material	Acacia.Engine	method	DiffusionProfile	with_scatter_distance	self	script
+acacia-material	Acacia.Engine	method	DiffusionProfile	with_thickness_range	self	script
+acacia-material	Acacia.Engine	method	DiffusionProfile	with_transmission_tint	self	script
+acacia-material	Acacia.Engine	method	LitMaterial	albedo_texture	self|fallible	script
+acacia-material	Acacia.Engine	method	LitMaterial	alpha_mode	self	script
+acacia-material	Acacia.Engine	method	LitMaterial	base_color	self	script
+acacia-material	Acacia.Engine	method	LitMaterial	offset	self	script
+acacia-material	Acacia.Engine	method	LitMaterial	set_albedo_texture	self	script
+acacia-material	Acacia.Engine	method	LitMaterial	set_alpha_mode	self	script
+acacia-material	Acacia.Engine	method	LitMaterial	set_base_color	self	script
+acacia-material	Acacia.Engine	method	LitMaterial	set_offset	self	script
+acacia-material	Acacia.Engine	method	LitMaterial	set_shininess	self	script
+acacia-material	Acacia.Engine	method	LitMaterial	set_tiling	self	script
+acacia-material	Acacia.Engine	method	LitMaterial	shininess	self	script
+acacia-material	Acacia.Engine	method	LitMaterial	tiling	self	script
+acacia-material	Acacia.Engine	method	LitMaterial	with_albedo_texture	self	script
+acacia-material	Acacia.Engine	method	LitMaterial	with_alpha_mode	self	script
+acacia-material	Acacia.Engine	method	LitMaterial	with_base_color	self	script
+acacia-material	Acacia.Engine	method	LitMaterial	with_offset	self	script
+acacia-material	Acacia.Engine	method	LitMaterial	with_shininess	self	script
+acacia-material	Acacia.Engine	method	LitMaterial	with_tiling	self	script
 acacia-material	Acacia.Engine	method	Material	alpha_mode	trait	script
-acacia-material	Acacia.Engine	method	Material	as_any	trait	script
-acacia-material	Acacia.Engine	method	Material	as_any_mut	trait	script
 acacia-material	Acacia.Engine	method	Material	double_sided	trait	script
-acacia-material	Acacia.Engine	method	Material	gpu_signature_for_textures	trait	script
 acacia-material	Acacia.Engine	method	Material	has_forward_lobes	trait	script
 acacia-material	Acacia.Engine	method	Material	has_transmission	trait	script
-acacia-material	Acacia.Engine	method	Material	pass_info	trait	script
-acacia-material	Acacia.Engine	method	Material	pipeline_kind	trait	script
-acacia-material	Acacia.Engine	method	Material	set_base_runtime_texture	trait	script
-acacia-material	Acacia.Engine	method	Material	texture_sources	trait	script
+acacia-material	Acacia.Engine	method	PbrMaterial	albedo_texture	self|fallible	script
+acacia-material	Acacia.Engine	method	PbrMaterial	alpha_mode	self	script
 acacia-material	Acacia.Engine	method	PbrMaterial	anisotropy	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	base_color	self	script
 acacia-material	Acacia.Engine	method	PbrMaterial	clearcoat	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	double_sided	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	emissive_color	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	emissive_strength	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	emissive_texture	self|fallible	script
 acacia-material	Acacia.Engine	method	PbrMaterial	eye	self	script
 acacia-material	Acacia.Engine	method	PbrMaterial	hair	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	ior	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	lobe_flags	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	metallic	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	metallic_roughness_texture	self|fallible	script
+acacia-material	Acacia.Engine	method	PbrMaterial	normal_scale	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	normal_texture	self|fallible	script
+acacia-material	Acacia.Engine	method	PbrMaterial	occlusion_strength	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	offset	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	roughness	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	samplers	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	set_albedo_texture	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	set_alpha_mode	self	script
 acacia-material	Acacia.Engine	method	PbrMaterial	set_anisotropy	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	set_base_color	self	script
 acacia-material	Acacia.Engine	method	PbrMaterial	set_clearcoat	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	set_double_sided	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	set_emissive_color	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	set_emissive_strength	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	set_emissive_texture	self	script
 acacia-material	Acacia.Engine	method	PbrMaterial	set_eye	self	script
 acacia-material	Acacia.Engine	method	PbrMaterial	set_hair	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	set_ior	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	set_lobe_flags	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	set_metallic	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	set_metallic_roughness_texture	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	set_normal_scale	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	set_normal_texture	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	set_occlusion_strength	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	set_offset	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	set_roughness	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	set_samplers	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	set_shading_model	self	script
 acacia-material	Acacia.Engine	method	PbrMaterial	set_sheen	self	script
 acacia-material	Acacia.Engine	method	PbrMaterial	set_specular	self	script
 acacia-material	Acacia.Engine	method	PbrMaterial	set_subsurface	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	set_tiling	self	script
 acacia-material	Acacia.Engine	method	PbrMaterial	set_transmission	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	set_uv_rotation	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	shading_model	self	script
 acacia-material	Acacia.Engine	method	PbrMaterial	shading_path	self	script
 acacia-material	Acacia.Engine	method	PbrMaterial	sheen	self	script
 acacia-material	Acacia.Engine	method	PbrMaterial	specular	self	script
 acacia-material	Acacia.Engine	method	PbrMaterial	subsurface	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	tiling	self	script
 acacia-material	Acacia.Engine	method	PbrMaterial	transmission	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	uv_rotation	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	with_albedo_texture	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	with_alpha_mode	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	with_anisotropy	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	with_base_color	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	with_clearcoat	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	with_double_sided	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	with_emissive_color	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	with_emissive_strength	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	with_emissive_texture	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	with_eye	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	with_hair	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	with_ior	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	with_lobe_flags	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	with_metallic	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	with_metallic_roughness_texture	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	with_normal_scale	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	with_normal_texture	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	with_occlusion_strength	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	with_offset	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	with_roughness	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	with_samplers	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	with_shading_model	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	with_sheen	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	with_specular	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	with_subsurface	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	with_tiling	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	with_transmission	self	script
+acacia-material	Acacia.Engine	method	PbrMaterial	with_uv_rotation	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	albedo_texture	self|fallible	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	alpha_mode	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	base_color	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	double_sided	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	matcap_mask_texture_asset	self|fallible	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	matcap_strength	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	matcap_texture_asset	self|fallible	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	normal_texture_asset	self|fallible	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	offset	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	outline_color	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	outline_mask_texture_asset	self|fallible	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	outline_width	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	rim_color	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	rim_mask_texture_asset	self|fallible	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	rim_strength	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	rim_width	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	set_albedo_texture	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	set_alpha_mode	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	set_base_color	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	set_double_sided	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	set_matcap_mask_texture_asset	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	set_matcap_strength	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	set_matcap_texture_asset	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	set_normal_texture_asset	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	set_offset	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	set_outline_color	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	set_outline_mask_texture_asset	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	set_outline_width	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	set_rim_color	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	set_rim_mask_texture_asset	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	set_rim_strength	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	set_rim_width	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	set_shade_color	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	set_shade_mask_texture_asset	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	set_shade_texture_asset	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	set_shadow_softness	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	set_shadow_strength	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	set_shadow_threshold	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	set_tiling	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	shade_color	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	shade_mask_texture_asset	self|fallible	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	shade_texture_asset	self|fallible	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	shadow_softness	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	shadow_strength	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	shadow_threshold	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	tiling	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	with_albedo_texture	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	with_alpha_mode	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	with_base_color	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	with_double_sided	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	with_matcap_mask_texture_asset	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	with_matcap_strength	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	with_matcap_texture_asset	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	with_normal_texture_asset	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	with_offset	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	with_outline_color	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	with_outline_mask_texture_asset	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	with_outline_width	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	with_rim_color	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	with_rim_mask_texture_asset	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	with_rim_strength	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	with_rim_width	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	with_shade_color	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	with_shade_mask_texture_asset	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	with_shade_texture_asset	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	with_shadow_softness	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	with_shadow_strength	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	with_shadow_threshold	self	script
+acacia-material	Acacia.Engine	method	StylizedMaterial	with_tiling	self	script
+acacia-material	Acacia.Engine	method	UnlitMaterial	albedo_texture	self|fallible	script
+acacia-material	Acacia.Engine	method	UnlitMaterial	alpha_mode	self	script
+acacia-material	Acacia.Engine	method	UnlitMaterial	base_color	self	script
+acacia-material	Acacia.Engine	method	UnlitMaterial	base_color_sampler	self	script
+acacia-material	Acacia.Engine	method	UnlitMaterial	double_sided	self	script
+acacia-material	Acacia.Engine	method	UnlitMaterial	offset	self	script
+acacia-material	Acacia.Engine	method	UnlitMaterial	set_albedo_texture	self	script
+acacia-material	Acacia.Engine	method	UnlitMaterial	set_alpha_mode	self	script
+acacia-material	Acacia.Engine	method	UnlitMaterial	set_base_color	self	script
+acacia-material	Acacia.Engine	method	UnlitMaterial	set_base_color_sampler	self	script
+acacia-material	Acacia.Engine	method	UnlitMaterial	set_double_sided	self	script
+acacia-material	Acacia.Engine	method	UnlitMaterial	set_offset	self	script
+acacia-material	Acacia.Engine	method	UnlitMaterial	set_tiling	self	script
+acacia-material	Acacia.Engine	method	UnlitMaterial	set_uv_rotation	self	script
+acacia-material	Acacia.Engine	method	UnlitMaterial	tiling	self	script
+acacia-material	Acacia.Engine	method	UnlitMaterial	uv_rotation	self	script
+acacia-material	Acacia.Engine	method	UnlitMaterial	with_albedo_texture	self	script
+acacia-material	Acacia.Engine	method	UnlitMaterial	with_alpha_mode	self	script
+acacia-material	Acacia.Engine	method	UnlitMaterial	with_base_color	self	script
+acacia-material	Acacia.Engine	method	UnlitMaterial	with_base_color_sampler	self	script
+acacia-material	Acacia.Engine	method	UnlitMaterial	with_double_sided	self	script
+acacia-material	Acacia.Engine	method	UnlitMaterial	with_offset	self	script
+acacia-material	Acacia.Engine	method	UnlitMaterial	with_tiling	self	script
+acacia-material	Acacia.Engine	method	UnlitMaterial	with_uv_rotation	self	script
 acacia-material	Acacia.Engine	struct	Anisotropy			script
 acacia-material	Acacia.Engine	struct	Clearcoat			script
 acacia-material	Acacia.Engine	struct	ContactShadowOverride		pub_fields=length,max_distance,thickness	script
-acacia-material	Acacia.Engine	struct	DiffusionProfile		pub_fields=scatter_color,scatter_distance,transmission_tint,ior,thickness_range	script
+acacia-material	Acacia.Engine	struct	DiffusionProfile			script
 acacia-material	Acacia.Engine	struct	Eye			script
 acacia-material	Acacia.Engine	struct	Hair			script
-acacia-material	Acacia.Engine	struct	LitMaterial		pub_fields=base_color,albedo_texture,albedo_runtime_texture,shininess,alpha_mode,tiling,offset	script
-acacia-material	Acacia.Engine	struct	PbrMaterial		pub_fields=base_color,metallic,roughness,albedo_texture,albedo_runtime_texture,normal_texture,metallic_roughness_texture,emissive_color,emissive_texture,normal_scale,occlusion_strength,emissive_strength,alpha_mode,tiling,offset,uv_rotation,double_sided,clearcoat,clearcoat_roughness,clearcoat_texture,clearcoat_normal_texture,sheen_color,sheen_roughness,sheen_color_texture,ior,specular,specular_color,specular_texture,transmission,transmission_texture,thickness,attenuation_color,attenuation_distance,anisotropy_strength,anisotropy_rotation,anisotropy_texture,shading_model,hair_specular,hair_shift,hair_scatter,cornea_ior,iris_depth,diffusion_profile,subsurface_mask,subsurface_thickness,lobe_flags,samplers	script
+acacia-material	Acacia.Engine	struct	LitMaterial			script
+acacia-material	Acacia.Engine	struct	PbrMaterial			script
 acacia-material	Acacia.Engine	struct	Sheen			script
 acacia-material	Acacia.Engine	struct	Specular			script
-acacia-material	Acacia.Engine	struct	StylizedMaterial		pub_fields=base_color,shade_color,rim_color,outline_color,albedo_texture,albedo_runtime_texture,normal_texture_asset,shade_texture_asset,shade_mask_texture_asset,matcap_texture_asset,matcap_mask_texture_asset,rim_mask_texture_asset,outline_mask_texture_asset,alpha_mode,tiling,offset,shadow_strength,shadow_threshold,shadow_softness,matcap_strength,rim_strength,rim_width,outline_width,double_sided	script
+acacia-material	Acacia.Engine	struct	StylizedMaterial			script
 acacia-material	Acacia.Engine	struct	Subsurface			script
 acacia-material	Acacia.Engine	struct	Transmission			script
-acacia-material	Acacia.Engine	struct	UnlitMaterial		pub_fields=base_color,albedo_texture,albedo_runtime_texture,alpha_mode,tiling,offset,uv_rotation,double_sided,base_color_sampler	script
+acacia-material	Acacia.Engine	struct	UnlitMaterial			script
 acacia-material	Acacia.Engine	trait	Material			script
 acacia-material	Acacia.Engine	variant	AlphaMode	Blend	unit	script
 acacia-material	Acacia.Engine	variant	AlphaMode	Cutoff	data	script
@@ -3611,20 +3954,34 @@ acacia-material	Acacia.Engine	variant	ShadingPath	Deferred	unit	script
 acacia-material	Acacia.Engine	variant	ShadingPath	ForwardOpaque	unit	script
 acacia-material	Acacia.Engine	variant	ShadingPath	ForwardTransmissive	unit	script
 acacia-material	Acacia.Engine	variant	ShadingPath	Transparent	unit	script
-acacia-mesh	Acacia.Engine	field	Mesh	bounds		script
-acacia-mesh	Acacia.Engine	field	Mesh	colors		script
-acacia-mesh	Acacia.Engine	field	Mesh	indices		script
-acacia-mesh	Acacia.Engine	field	Mesh	lods		script
-acacia-mesh	Acacia.Engine	field	Mesh	normals		script
-acacia-mesh	Acacia.Engine	field	Mesh	positions		script
-acacia-mesh	Acacia.Engine	field	Mesh	tangents		script
-acacia-mesh	Acacia.Engine	field	Mesh	uv_sets		script
-acacia-mesh	Acacia.Engine	field	Mesh	uvs		script
-acacia-mesh	Acacia.Engine	field	Mesh	vertex_format		script
+acacia-mesh	Acacia.Engine	method	Mesh	bounds	self	script
+acacia-mesh	Acacia.Engine	method	Mesh	colors	self	script
 acacia-mesh	Acacia.Engine	method	Mesh	index_count	self	script
+acacia-mesh	Acacia.Engine	method	Mesh	indices	self	script
 acacia-mesh	Acacia.Engine	method	Mesh	lightmap_uvs	self|fallible	script
+acacia-mesh	Acacia.Engine	method	Mesh	normals	self	script
+acacia-mesh	Acacia.Engine	method	Mesh	positions	self	script
+acacia-mesh	Acacia.Engine	method	Mesh	set_bounds	self	script
+acacia-mesh	Acacia.Engine	method	Mesh	set_colors	self	script
+acacia-mesh	Acacia.Engine	method	Mesh	set_indices	self	script
+acacia-mesh	Acacia.Engine	method	Mesh	set_normals	self	script
+acacia-mesh	Acacia.Engine	method	Mesh	set_positions	self	script
+acacia-mesh	Acacia.Engine	method	Mesh	set_tangents	self	script
+acacia-mesh	Acacia.Engine	method	Mesh	set_uv_sets	self	script
+acacia-mesh	Acacia.Engine	method	Mesh	set_uvs	self	script
+acacia-mesh	Acacia.Engine	method	Mesh	tangents	self	script
+acacia-mesh	Acacia.Engine	method	Mesh	uv_sets	self	script
+acacia-mesh	Acacia.Engine	method	Mesh	uvs	self	script
 acacia-mesh	Acacia.Engine	method	Mesh	vertex_count	self	script
-acacia-mesh	Acacia.Engine	struct	Mesh		pub_fields=positions,normals,uvs,uv_sets,colors,tangents,indices,bounds,vertex_format,lods	script
+acacia-mesh	Acacia.Engine	method	Mesh	with_bounds	self	script
+acacia-mesh	Acacia.Engine	method	Mesh	with_colors	self	script
+acacia-mesh	Acacia.Engine	method	Mesh	with_indices	self	script
+acacia-mesh	Acacia.Engine	method	Mesh	with_normals	self	script
+acacia-mesh	Acacia.Engine	method	Mesh	with_positions	self	script
+acacia-mesh	Acacia.Engine	method	Mesh	with_tangents	self	script
+acacia-mesh	Acacia.Engine	method	Mesh	with_uv_sets	self	script
+acacia-mesh	Acacia.Engine	method	Mesh	with_uvs	self	script
+acacia-mesh	Acacia.Engine	struct	Mesh			script
 acacia-navigation	Acacia.Engine	method	NavAreaCosts	get	self	script
 acacia-navigation	Acacia.Engine	method	NavAreaCosts	set	self	script
 acacia-navigation	Acacia.Engine	struct	NavAreaCosts			script
@@ -4758,6 +5115,7 @@ acacia-render	Acacia.Engine	const	MaterialPassTag	SHADOW		script
 acacia-render	Acacia.Engine	const	MaterialPassTag	TRANSPARENT		script
 acacia-render	Acacia.Engine	const	MaterialPassTag	UI		script
 acacia-render	Acacia.Engine	const	RenderPassEvent	ALL		script
+acacia-render	Acacia.Engine	data_enum	ScriptPassError			script
 acacia-render	Acacia.Engine	enum	CameraClearMode			script
 acacia-render	Acacia.Engine	enum	CameraRenderType			script
 acacia-render	Acacia.Engine	enum	CameraSourceKind			script
@@ -4768,18 +5126,6 @@ acacia-render	Acacia.Engine	field	CameraViewport	height		script
 acacia-render	Acacia.Engine	field	CameraViewport	width		script
 acacia-render	Acacia.Engine	field	CameraViewport	x		script
 acacia-render	Acacia.Engine	field	CameraViewport	y		script
-acacia-render	Acacia.Engine	field	ScreenSize	height		script
-acacia-render	Acacia.Engine	field	ScreenSize	width		script
-acacia-render	Acacia.Engine	field	SortLayerSettings	layers		script
-acacia-render	Acacia.Engine	field	TextRenderer	color		script
-acacia-render	Acacia.Engine	field	TextRenderer	font		script
-acacia-render	Acacia.Engine	field	TextRenderer	font_size		script
-acacia-render	Acacia.Engine	field	TextRenderer	max_width		script
-acacia-render	Acacia.Engine	field	TextRenderer	pixels_per_unit		script
-acacia-render	Acacia.Engine	field	TextRenderer	sort_layer		script
-acacia-render	Acacia.Engine	field	TextRenderer	sort_order		script
-acacia-render	Acacia.Engine	field	TextRenderer	text		script
-acacia-render	Acacia.Engine	field	TextRenderer	visible		script
 acacia-render	Acacia.Engine	field	TextureSampler	mag		script
 acacia-render	Acacia.Engine	field	TextureSampler	min		script
 acacia-render	Acacia.Engine	field	TextureSampler	mip		script
@@ -4872,6 +5218,44 @@ acacia-render	Acacia.Engine	method	MaterialPassTag	name	self	script
 acacia-render	Acacia.Engine	method	MaterialPassTag	new	assoc	script
 acacia-render	Acacia.Engine	method	RenderPassEvent	from_name	assoc|fallible	script
 acacia-render	Acacia.Engine	method	RenderPassEvent	name	self	script
+acacia-render	Acacia.Engine	method	ScreenSize	height	self	script
+acacia-render	Acacia.Engine	method	ScreenSize	new	assoc	script
+acacia-render	Acacia.Engine	method	ScreenSize	set_height	self	script
+acacia-render	Acacia.Engine	method	ScreenSize	set_width	self	script
+acacia-render	Acacia.Engine	method	ScreenSize	width	self	script
+acacia-render	Acacia.Engine	method	ScreenSize	with_height	self	script
+acacia-render	Acacia.Engine	method	ScreenSize	with_width	self	script
+acacia-render	Acacia.Engine	method	SortLayerSettings	layers	self	script
+acacia-render	Acacia.Engine	method	SortLayerSettings	new	assoc	script
+acacia-render	Acacia.Engine	method	SortLayerSettings	set_layers	self	script
+acacia-render	Acacia.Engine	method	SortLayerSettings	with_layers	self	script
+acacia-render	Acacia.Engine	method	TextRenderer	color	self	script
+acacia-render	Acacia.Engine	method	TextRenderer	font	self	script
+acacia-render	Acacia.Engine	method	TextRenderer	font_size	self	script
+acacia-render	Acacia.Engine	method	TextRenderer	max_width	self	script
+acacia-render	Acacia.Engine	method	TextRenderer	pixels_per_unit	self	script
+acacia-render	Acacia.Engine	method	TextRenderer	set_color	self	script
+acacia-render	Acacia.Engine	method	TextRenderer	set_font	self	script
+acacia-render	Acacia.Engine	method	TextRenderer	set_font_size	self	script
+acacia-render	Acacia.Engine	method	TextRenderer	set_max_width	self	script
+acacia-render	Acacia.Engine	method	TextRenderer	set_pixels_per_unit	self	script
+acacia-render	Acacia.Engine	method	TextRenderer	set_sort_layer	self	script
+acacia-render	Acacia.Engine	method	TextRenderer	set_sort_order	self	script
+acacia-render	Acacia.Engine	method	TextRenderer	set_text	self	script
+acacia-render	Acacia.Engine	method	TextRenderer	set_visible	self	script
+acacia-render	Acacia.Engine	method	TextRenderer	sort_layer	self	script
+acacia-render	Acacia.Engine	method	TextRenderer	sort_order	self	script
+acacia-render	Acacia.Engine	method	TextRenderer	text	self	script
+acacia-render	Acacia.Engine	method	TextRenderer	visible	self	script
+acacia-render	Acacia.Engine	method	TextRenderer	with_color	self	script
+acacia-render	Acacia.Engine	method	TextRenderer	with_font	self	script
+acacia-render	Acacia.Engine	method	TextRenderer	with_font_size	self	script
+acacia-render	Acacia.Engine	method	TextRenderer	with_max_width	self	script
+acacia-render	Acacia.Engine	method	TextRenderer	with_pixels_per_unit	self	script
+acacia-render	Acacia.Engine	method	TextRenderer	with_sort_layer	self	script
+acacia-render	Acacia.Engine	method	TextRenderer	with_sort_order	self	script
+acacia-render	Acacia.Engine	method	TextRenderer	with_text	self	script
+acacia-render	Acacia.Engine	method	TextRenderer	with_visible	self	script
 acacia-render	Acacia.Engine	struct	AcaciaRenderCamera			script
 acacia-render	Acacia.Engine	struct	AcaciaRenderPasses			script
 acacia-render	Acacia.Engine	struct	AcaciaRenderPipelineFrame			script
@@ -4883,9 +5267,9 @@ acacia-render	Acacia.Engine	struct	ClearTargetPass			script
 acacia-render	Acacia.Engine	struct	DrawMaterialPass			script
 acacia-render	Acacia.Engine	struct	EnvironmentEffects			script
 acacia-render	Acacia.Engine	struct	MaterialPassTag			script
-acacia-render	Acacia.Engine	struct	ScreenSize		pub_fields=width,height	script
-acacia-render	Acacia.Engine	struct	SortLayerSettings		pub_fields=layers	script
-acacia-render	Acacia.Engine	struct	TextRenderer		pub_fields=text,font,font_size,color,sort_layer,sort_order,visible,pixels_per_unit,max_width	script
+acacia-render	Acacia.Engine	struct	ScreenSize			script
+acacia-render	Acacia.Engine	struct	SortLayerSettings			script
+acacia-render	Acacia.Engine	struct	TextRenderer			script
 acacia-render	Acacia.Engine	struct	TextureSampler		pub_fields=wrap_u,wrap_v,mag,min,mip	script
 acacia-render	Acacia.Engine	trait	AcaciaRenderFeatureScript			script
 acacia-render	Acacia.Engine	trait	AcaciaRenderPipeline			script
@@ -4921,47 +5305,102 @@ acacia-render	Acacia.Engine	variant	RenderPassEvent	UI	unit	script
 acacia-render	Acacia.Engine	variant	RenderingPath	Deferred	unit	script
 acacia-render	Acacia.Engine	variant	RenderingPath	Forward	unit	script
 acacia-render	Acacia.Engine	variant	RenderingPath	ForwardPlus	unit	script
+acacia-render	Acacia.Engine	variant	ScriptPassError	BufferTooLarge	data	script
+acacia-render	Acacia.Engine	variant	ScriptPassError	IncompatibleTarget	data	script
+acacia-render	Acacia.Engine	variant	ScriptPassError	InvalidBool	data	script
+acacia-render	Acacia.Engine	variant	ScriptPassError	InvalidColor	unit	script
+acacia-render	Acacia.Engine	variant	ScriptPassError	InvalidMagic	unit	script
+acacia-render	Acacia.Engine	variant	ScriptPassError	InvalidSigma	data	script
+acacia-render	Acacia.Engine	variant	ScriptPassError	InvalidTargetName	data	script
+acacia-render	Acacia.Engine	variant	ScriptPassError	InvalidUtf8	unit	script
+acacia-render	Acacia.Engine	variant	ScriptPassError	RenderGraph	data	script
+acacia-render	Acacia.Engine	variant	ScriptPassError	SameSourceAndDestination	data	script
+acacia-render	Acacia.Engine	variant	ScriptPassError	TooManyCommands	data	script
+acacia-render	Acacia.Engine	variant	ScriptPassError	TrailingBytes	data	script
+acacia-render	Acacia.Engine	variant	ScriptPassError	TruncatedBuffer	unit	script
+acacia-render	Acacia.Engine	variant	ScriptPassError	UnknownCommand	data	script
+acacia-render	Acacia.Engine	variant	ScriptPassError	UnknownTarget	data	script
+acacia-render	Acacia.Engine	variant	ScriptPassError	UnknownTargetTag	data	script
+acacia-render	Acacia.Engine	variant	ScriptPassError	UnsupportedFlags	data	script
+acacia-render	Acacia.Engine	variant	ScriptPassError	UnsupportedVersion	data	script
+acacia-render	Acacia.Engine	variant_field	ScriptPassError::BufferTooLarge	len		script
+acacia-render	Acacia.Engine	variant_field	ScriptPassError::BufferTooLarge	max		script
+acacia-render	Acacia.Engine	variant_field	ScriptPassError::IncompatibleTarget	reason		script
+acacia-render	Acacia.Engine	variant_field	ScriptPassError::IncompatibleTarget	target		script
+acacia-render	Acacia.Engine	variant_field	ScriptPassError::InvalidBool	value		script
+acacia-render	Acacia.Engine	variant_field	ScriptPassError::InvalidSigma	sigma		script
+acacia-render	Acacia.Engine	variant_field	ScriptPassError::InvalidTargetName	name		script
+acacia-render	Acacia.Engine	variant_field	ScriptPassError::RenderGraph	detail		script
+acacia-render	Acacia.Engine	variant_field	ScriptPassError::SameSourceAndDestination	target		script
+acacia-render	Acacia.Engine	variant_field	ScriptPassError::TooManyCommands	count		script
+acacia-render	Acacia.Engine	variant_field	ScriptPassError::TooManyCommands	max		script
+acacia-render	Acacia.Engine	variant_field	ScriptPassError::TrailingBytes	remaining		script
+acacia-render	Acacia.Engine	variant_field	ScriptPassError::UnknownCommand	tag		script
+acacia-render	Acacia.Engine	variant_field	ScriptPassError::UnknownTarget	target		script
+acacia-render	Acacia.Engine	variant_field	ScriptPassError::UnknownTargetTag	tag		script
+acacia-render	Acacia.Engine	variant_field	ScriptPassError::UnsupportedFlags	flags		script
+acacia-render	Acacia.Engine	variant_field	ScriptPassError::UnsupportedVersion	version		script
 acacia-render2d	Acacia.Engine	const		FLAG_VISIBLE	mods=render2d,renderer	script
-acacia-render2d	Acacia.Engine	field	Camera2D	background_color		script
-acacia-render2d	Acacia.Engine	field	Camera2D	clear_mode		script
-acacia-render2d	Acacia.Engine	field	Camera2D	culling_mask		script
-acacia-render2d	Acacia.Engine	field	Camera2D	priority		script
-acacia-render2d	Acacia.Engine	field	Camera2D	renderer		script
-acacia-render2d	Acacia.Engine	field	Camera2D	target_texture		script
-acacia-render2d	Acacia.Engine	field	Camera2D	viewport		script
-acacia-render2d	Acacia.Engine	field	Camera2D	zone_anchor		script
-acacia-render2d	Acacia.Engine	field	Camera2D	zone_layers		script
-acacia-render2d	Acacia.Engine	field	Camera2D	zoom		script
-acacia-render2d	Acacia.Engine	field	Sprite	atlas		script
-acacia-render2d	Acacia.Engine	field	Sprite	border		script
-acacia-render2d	Acacia.Engine	field	Sprite	color_space		script
-acacia-render2d	Acacia.Engine	field	Sprite	filter		script
-acacia-render2d	Acacia.Engine	field	Sprite	mesh		script
-acacia-render2d	Acacia.Engine	field	Sprite	normal_map		script
-acacia-render2d	Acacia.Engine	field	Sprite	physics_shape		script
-acacia-render2d	Acacia.Engine	field	Sprite	pivot		script
-acacia-render2d	Acacia.Engine	field	Sprite	pixels_per_unit		script
-acacia-render2d	Acacia.Engine	field	Sprite	premultiplied		script
-acacia-render2d	Acacia.Engine	field	Sprite	rect		script
-acacia-render2d	Acacia.Engine	field	Sprite	trim_rect		script
-acacia-render2d	Acacia.Engine	field	Sprite	wrap		script
-acacia-render2d	Acacia.Engine	field	SpriteRenderer	color		script
-acacia-render2d	Acacia.Engine	field	SpriteRenderer	fill		script
-acacia-render2d	Acacia.Engine	field	SpriteRenderer	flags		script
-acacia-render2d	Acacia.Engine	field	SpriteRenderer	order_in_layer		script
-acacia-render2d	Acacia.Engine	field	SpriteRenderer	pivot		script
-acacia-render2d	Acacia.Engine	field	SpriteRenderer	sort_layer		script
-acacia-render2d	Acacia.Engine	field	SpriteRenderer	sprite		script
-acacia-render2d	Acacia.Engine	field	TextureAtlas	texture		script
+acacia-render2d	Acacia.Engine	data_enum	PivotMode			script
+acacia-render2d	Acacia.Engine	method	Camera2D	background_color	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	clear_mode	self	script
+acacia-render2d	Acacia.Engine	method	Camera2D	culling_mask	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	fit_zoom	self|fallible	script
+acacia-render2d	Acacia.Engine	method	Camera2D	priority	self	script
+acacia-render2d	Acacia.Engine	method	Camera2D	set_background_color	self	script
+acacia-render2d	Acacia.Engine	method	Camera2D	set_clear_mode	self	script
+acacia-render2d	Acacia.Engine	method	Camera2D	set_culling_mask	self	script
+acacia-render2d	Acacia.Engine	method	Camera2D	set_priority	self	script
+acacia-render2d	Acacia.Engine	method	Camera2D	set_target_texture	self	script
+acacia-render2d	Acacia.Engine	method	Camera2D	set_viewport	self	script
+acacia-render2d	Acacia.Engine	method	Camera2D	set_zone_anchor	self	script
+acacia-render2d	Acacia.Engine	method	Camera2D	set_zone_layers	self	script
+acacia-render2d	Acacia.Engine	method	Camera2D	set_zoom	self	script
+acacia-render2d	Acacia.Engine	method	Camera2D	target_texture	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	viewport	self	script
+acacia-render2d	Acacia.Engine	method	Camera2D	with_background_color	self	script
+acacia-render2d	Acacia.Engine	method	Camera2D	with_clear_mode	self	script
+acacia-render2d	Acacia.Engine	method	Camera2D	with_culling_mask	self	script
+acacia-render2d	Acacia.Engine	method	Camera2D	with_priority	self	script
+acacia-render2d	Acacia.Engine	method	Camera2D	with_target_texture	self	script
+acacia-render2d	Acacia.Engine	method	Camera2D	with_viewport	self	script
+acacia-render2d	Acacia.Engine	method	Camera2D	with_zone_anchor	self	script
+acacia-render2d	Acacia.Engine	method	Camera2D	with_zone_layers	self	script
+acacia-render2d	Acacia.Engine	method	Camera2D	with_zoom	self	script
+acacia-render2d	Acacia.Engine	method	Camera2D	zone_anchor	self|fallible	script
+acacia-render2d	Acacia.Engine	method	Camera2D	zone_layers	self	script
+acacia-render2d	Acacia.Engine	method	Camera2D	zoom	self	script
+acacia-render2d	Acacia.Engine	method	Sprite	atlas	self	script
+acacia-render2d	Acacia.Engine	method	Sprite	border	self|fallible	script
+acacia-render2d	Acacia.Engine	method	Sprite	filter	self	script
 acacia-render2d	Acacia.Engine	method	Sprite	from_atlas	assoc	script
+acacia-render2d	Acacia.Engine	method	Sprite	physics_shape	self|fallible	script
+acacia-render2d	Acacia.Engine	method	Sprite	pivot	self	script
+acacia-render2d	Acacia.Engine	method	Sprite	pixels_per_unit	self	script
+acacia-render2d	Acacia.Engine	method	Sprite	premultiplied	self	script
+acacia-render2d	Acacia.Engine	method	Sprite	rect	self	script
+acacia-render2d	Acacia.Engine	method	Sprite	trim_rect	self|fallible	script
+acacia-render2d	Acacia.Engine	method	Sprite	wrap	self	script
+acacia-render2d	Acacia.Engine	method	SpriteRenderer	color	self	script
+acacia-render2d	Acacia.Engine	method	SpriteRenderer	fill	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	flip_x	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	flip_y	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	is_visible	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	new	assoc	script
+acacia-render2d	Acacia.Engine	method	SpriteRenderer	order_in_layer	self	script
+acacia-render2d	Acacia.Engine	method	SpriteRenderer	pivot	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	pivot_mode	self	script
+acacia-render2d	Acacia.Engine	method	SpriteRenderer	set_color	self	script
+acacia-render2d	Acacia.Engine	method	SpriteRenderer	set_fill	self	script
+acacia-render2d	Acacia.Engine	method	SpriteRenderer	set_flip_x	self	script
+acacia-render2d	Acacia.Engine	method	SpriteRenderer	set_flip_y	self	script
+acacia-render2d	Acacia.Engine	method	SpriteRenderer	set_order_in_layer	self	script
+acacia-render2d	Acacia.Engine	method	SpriteRenderer	set_pivot	self	script
+acacia-render2d	Acacia.Engine	method	SpriteRenderer	set_sort_layer	self	script
+acacia-render2d	Acacia.Engine	method	SpriteRenderer	set_sprite	self	script
+acacia-render2d	Acacia.Engine	method	SpriteRenderer	set_visible	self	script
+acacia-render2d	Acacia.Engine	method	SpriteRenderer	sort_layer	self	script
+acacia-render2d	Acacia.Engine	method	SpriteRenderer	sprite	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	with_color	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	with_fill	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	with_flip	self	script
@@ -4969,11 +5408,17 @@ acacia-render2d	Acacia.Engine	method	SpriteRenderer	with_order	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	with_pivot	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	with_sort_layer	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	with_visible	self	script
-acacia-render2d	Acacia.Engine	struct	Camera2D		pub_fields=zoom,background_color,viewport,target_texture,culling_mask,zone_layers,priority,clear_mode,renderer,zone_anchor	script
+acacia-render2d	Acacia.Engine	method	TextureAtlas	filter_mode	self	script
+acacia-render2d	Acacia.Engine	method	TextureAtlas	height	self	script
+acacia-render2d	Acacia.Engine	method	TextureAtlas	sprite_count	self	script
+acacia-render2d	Acacia.Engine	method	TextureAtlas	width	self	script
+acacia-render2d	Acacia.Engine	struct	Camera2D			script
 acacia-render2d	Acacia.Engine	struct	PixelsPerUnit			script
-acacia-render2d	Acacia.Engine	struct	Sprite		pub_fields=atlas,rect,trim_rect,pivot,pixels_per_unit,border,mesh,physics_shape,normal_map,color_space,premultiplied,filter,wrap	script
-acacia-render2d	Acacia.Engine	struct	SpriteRenderer		pub_fields=sprite,pivot,color,fill,sort_layer,order_in_layer,flags	script
-acacia-render2d	Acacia.Engine	struct	TextureAtlas		pub_fields=key,texture,gpu_texture,source_texture,sprites,sprites_by_name,width,height,filter_mode,alpha_mode	script
+acacia-render2d	Acacia.Engine	struct	Sprite			script
+acacia-render2d	Acacia.Engine	struct	SpriteRenderer			script
+acacia-render2d	Acacia.Engine	struct	TextureAtlas			script
+acacia-render2d	Acacia.Engine	variant	PivotMode	Asset	unit	script
+acacia-render2d	Acacia.Engine	variant	PivotMode	Override	data	script
 acacia-render3d	Acacia.Engine	const	CameraEffects	ALL		script
 acacia-render3d	Acacia.Engine	const	CameraEffects	DEPTH_OF_FIELD		script
 acacia-render3d	Acacia.Engine	const	CameraEffects	MOTION_BLUR		script
@@ -4984,40 +5429,17 @@ acacia-render3d	Acacia.Engine	const	DecalChannels	NONE		script
 acacia-render3d	Acacia.Engine	const	DecalChannels	NORMAL		script
 acacia-render3d	Acacia.Engine	const	DecalChannels	ROUGHNESS		script
 acacia-render3d	Acacia.Engine	const	ExposureMetering	ALL		script
+acacia-render3d	Acacia.Engine	data_enum	CameraEffectsError			script
+acacia-render3d	Acacia.Engine	data_enum	ProjectionType			script
 acacia-render3d	Acacia.Engine	enum	CloudQuality			script
 acacia-render3d	Acacia.Engine	enum	ExposureMetering			script
 acacia-render3d	Acacia.Engine	enum	GlobalIllumination			script
 acacia-render3d	Acacia.Engine	enum	SkyEnvironmentUpdate			script
-acacia-render3d	Acacia.Engine	field	BillboardRenderer	material		script
-acacia-render3d	Acacia.Engine	field	BillboardRenderer	size		script
-acacia-render3d	Acacia.Engine	field	BillboardRenderer	sort_layer		script
-acacia-render3d	Acacia.Engine	field	BillboardRenderer	sort_order		script
-acacia-render3d	Acacia.Engine	field	Camera3D	clear_color		script
-acacia-render3d	Acacia.Engine	field	Camera3D	clear_mode		script
-acacia-render3d	Acacia.Engine	field	Camera3D	culling_mask		script
-acacia-render3d	Acacia.Engine	field	Camera3D	effects		script
-acacia-render3d	Acacia.Engine	field	Camera3D	environment_effects		script
-acacia-render3d	Acacia.Engine	field	Camera3D	exposure		script
-acacia-render3d	Acacia.Engine	field	Camera3D	iso		script
-acacia-render3d	Acacia.Engine	field	Camera3D	lens		script
-acacia-render3d	Acacia.Engine	field	Camera3D	priority		script
-acacia-render3d	Acacia.Engine	field	Camera3D	projection_type		script
-acacia-render3d	Acacia.Engine	field	Camera3D	render_type		script
-acacia-render3d	Acacia.Engine	field	Camera3D	renderer		script
-acacia-render3d	Acacia.Engine	field	Camera3D	shutter_time		script
-acacia-render3d	Acacia.Engine	field	Camera3D	target_texture		script
-acacia-render3d	Acacia.Engine	field	Camera3D	viewport		script
-acacia-render3d	Acacia.Engine	field	Camera3D	zone_anchor		script
-acacia-render3d	Acacia.Engine	field	Camera3D	zone_layers		script
 acacia-render3d	Acacia.Engine	field	CameraLens	aperture		script
 acacia-render3d	Acacia.Engine	field	CameraLens	blade_count		script
 acacia-render3d	Acacia.Engine	field	CameraLens	blade_rotation		script
 acacia-render3d	Acacia.Engine	field	CameraLens	focus_distance		script
 acacia-render3d	Acacia.Engine	field	CameraLens	sensor_height		script
-acacia-render3d	Acacia.Engine	field	Decal	channels		script
-acacia-render3d	Acacia.Engine	field	Decal	layer_mask		script
-acacia-render3d	Acacia.Engine	field	Decal	material		script
-acacia-render3d	Acacia.Engine	field	Decal	priority		script
 acacia-render3d	Acacia.Engine	field	ExposureOverride	compensation		script
 acacia-render3d	Acacia.Engine	field	ExposureOverride	ev100		script
 acacia-render3d	Acacia.Engine	field	ExposureOverride	max_ev100		script
@@ -5032,28 +5454,92 @@ acacia-render3d	Acacia.Engine	field	ExposureSettings	max_ev100		script
 acacia-render3d	Acacia.Engine	field	ExposureSettings	metering		script
 acacia-render3d	Acacia.Engine	field	ExposureSettings	min_ev100		script
 acacia-render3d	Acacia.Engine	field	ExposureSettings	mode		script
-acacia-render3d	Acacia.Engine	field	MeshFilter	lod_meshes		script
-acacia-render3d	Acacia.Engine	field	MeshFilter	mesh		script
-acacia-render3d	Acacia.Engine	field	MeshRenderer	casts_shadows		script
-acacia-render3d	Acacia.Engine	field	MeshRenderer	global_illumination		script
-acacia-render3d	Acacia.Engine	field	MeshRenderer	lightmap_scale		script
-acacia-render3d	Acacia.Engine	field	MeshRenderer	material		script
-acacia-render3d	Acacia.Engine	field	MeshRenderer	sort_layer		script
-acacia-render3d	Acacia.Engine	field	MeshRenderer	sort_order		script
+acacia-render3d	Acacia.Engine	method	BillboardRenderer	material	self	script
+acacia-render3d	Acacia.Engine	method	BillboardRenderer	set_material	self	script
+acacia-render3d	Acacia.Engine	method	BillboardRenderer	set_size	self	script
+acacia-render3d	Acacia.Engine	method	BillboardRenderer	set_sort_layer	self	script
+acacia-render3d	Acacia.Engine	method	BillboardRenderer	set_sort_order	self	script
+acacia-render3d	Acacia.Engine	method	BillboardRenderer	size	self	script
+acacia-render3d	Acacia.Engine	method	BillboardRenderer	sort_layer	self	script
+acacia-render3d	Acacia.Engine	method	BillboardRenderer	sort_order	self	script
+acacia-render3d	Acacia.Engine	method	BillboardRenderer	with_material	self	script
+acacia-render3d	Acacia.Engine	method	BillboardRenderer	with_size	self	script
+acacia-render3d	Acacia.Engine	method	BillboardRenderer	with_sort_layer	self	script
+acacia-render3d	Acacia.Engine	method	BillboardRenderer	with_sort_order	self	script
+acacia-render3d	Acacia.Engine	method	Camera3D	clear_color	self	script
+acacia-render3d	Acacia.Engine	method	Camera3D	clear_mode	self	script
+acacia-render3d	Acacia.Engine	method	Camera3D	culling_mask	self	script
+acacia-render3d	Acacia.Engine	method	Camera3D	effects	self	script
+acacia-render3d	Acacia.Engine	method	Camera3D	environment_effects	self	script
+acacia-render3d	Acacia.Engine	method	Camera3D	exposure	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	exposure_settings	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	far	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	focal_length	self|fallible	script
 acacia-render3d	Acacia.Engine	method	Camera3D	frustum	self	script
+acacia-render3d	Acacia.Engine	method	Camera3D	iso	self	script
+acacia-render3d	Acacia.Engine	method	Camera3D	lens	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	near	self	script
+acacia-render3d	Acacia.Engine	method	Camera3D	priority	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	projection_matrix	self	script
+acacia-render3d	Acacia.Engine	method	Camera3D	projection_type	self	script
+acacia-render3d	Acacia.Engine	method	Camera3D	render_type	self	script
+acacia-render3d	Acacia.Engine	method	Camera3D	set_clear_color	self	script
+acacia-render3d	Acacia.Engine	method	Camera3D	set_clear_mode	self	script
+acacia-render3d	Acacia.Engine	method	Camera3D	set_culling_mask	self	script
+acacia-render3d	Acacia.Engine	method	Camera3D	set_effects	self	script
+acacia-render3d	Acacia.Engine	method	Camera3D	set_environment_effects	self	script
+acacia-render3d	Acacia.Engine	method	Camera3D	set_exposure	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	set_focal_length	self	script
+acacia-render3d	Acacia.Engine	method	Camera3D	set_iso	self	script
+acacia-render3d	Acacia.Engine	method	Camera3D	set_lens	self	script
+acacia-render3d	Acacia.Engine	method	Camera3D	set_priority	self	script
+acacia-render3d	Acacia.Engine	method	Camera3D	set_projection_type	self	script
+acacia-render3d	Acacia.Engine	method	Camera3D	set_render_type	self	script
+acacia-render3d	Acacia.Engine	method	Camera3D	set_shutter_time	self	script
+acacia-render3d	Acacia.Engine	method	Camera3D	set_target_texture	self	script
+acacia-render3d	Acacia.Engine	method	Camera3D	set_viewport	self	script
+acacia-render3d	Acacia.Engine	method	Camera3D	set_zone_anchor	self	script
+acacia-render3d	Acacia.Engine	method	Camera3D	set_zone_layers	self	script
+acacia-render3d	Acacia.Engine	method	Camera3D	shutter_time	self	script
+acacia-render3d	Acacia.Engine	method	Camera3D	target_texture	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	view_matrix	self	script
+acacia-render3d	Acacia.Engine	method	Camera3D	viewport	self	script
+acacia-render3d	Acacia.Engine	method	Camera3D	with_clear_color	self	script
+acacia-render3d	Acacia.Engine	method	Camera3D	with_clear_mode	self	script
+acacia-render3d	Acacia.Engine	method	Camera3D	with_culling_mask	self	script
+acacia-render3d	Acacia.Engine	method	Camera3D	with_effects	self	script
+acacia-render3d	Acacia.Engine	method	Camera3D	with_environment_effects	self	script
+acacia-render3d	Acacia.Engine	method	Camera3D	with_exposure	self	script
+acacia-render3d	Acacia.Engine	method	Camera3D	with_iso	self	script
+acacia-render3d	Acacia.Engine	method	Camera3D	with_lens	self	script
+acacia-render3d	Acacia.Engine	method	Camera3D	with_priority	self	script
+acacia-render3d	Acacia.Engine	method	Camera3D	with_projection_type	self	script
+acacia-render3d	Acacia.Engine	method	Camera3D	with_render_type	self	script
+acacia-render3d	Acacia.Engine	method	Camera3D	with_shutter_time	self	script
+acacia-render3d	Acacia.Engine	method	Camera3D	with_target_texture	self	script
+acacia-render3d	Acacia.Engine	method	Camera3D	with_viewport	self	script
+acacia-render3d	Acacia.Engine	method	Camera3D	with_zone_anchor	self	script
+acacia-render3d	Acacia.Engine	method	Camera3D	with_zone_layers	self	script
+acacia-render3d	Acacia.Engine	method	Camera3D	zone_anchor	self|fallible	script
+acacia-render3d	Acacia.Engine	method	Camera3D	zone_layers	self	script
 acacia-render3d	Acacia.Engine	method	CameraEffects	bits	self	script
 acacia-render3d	Acacia.Engine	method	CameraEffects	contains	self	script
 acacia-render3d	Acacia.Engine	method	CameraEffects	from_bits	assoc|fallible	script
 acacia-render3d	Acacia.Engine	method	CameraEffects	set	self	script
 acacia-render3d	Acacia.Engine	method	CameraLens	focal_length_for_fov	self	script
 acacia-render3d	Acacia.Engine	method	CameraLens	fov_for_focal_length	self	script
+acacia-render3d	Acacia.Engine	method	Decal	channels	self	script
+acacia-render3d	Acacia.Engine	method	Decal	layer_mask	self	script
+acacia-render3d	Acacia.Engine	method	Decal	material	self	script
+acacia-render3d	Acacia.Engine	method	Decal	priority	self	script
+acacia-render3d	Acacia.Engine	method	Decal	set_channels	self	script
+acacia-render3d	Acacia.Engine	method	Decal	set_layer_mask	self	script
+acacia-render3d	Acacia.Engine	method	Decal	set_material	self	script
+acacia-render3d	Acacia.Engine	method	Decal	set_priority	self	script
+acacia-render3d	Acacia.Engine	method	Decal	with_channels	self	script
+acacia-render3d	Acacia.Engine	method	Decal	with_layer_mask	self	script
+acacia-render3d	Acacia.Engine	method	Decal	with_material	self	script
+acacia-render3d	Acacia.Engine	method	Decal	with_priority	self	script
 acacia-render3d	Acacia.Engine	method	DecalChannels	bits	self	script
 acacia-render3d	Acacia.Engine	method	DecalChannels	contains	self	script
 acacia-render3d	Acacia.Engine	method	DecalChannels	from_bits	assoc	script
@@ -5066,28 +5552,52 @@ acacia-render3d	Acacia.Engine	method	ExposureSettings	ev100_range	self	script
 acacia-render3d	Acacia.Engine	method	ExposureSettings	exposure_multiplier_at	self	script
 acacia-render3d	Acacia.Engine	method	ExposureSettings	metered_fractions	self	script
 acacia-render3d	Acacia.Engine	method	MeshFilter	lod_mesh	self	script
+acacia-render3d	Acacia.Engine	method	MeshFilter	lod_meshes	self	script
+acacia-render3d	Acacia.Engine	method	MeshFilter	mesh	self	script
+acacia-render3d	Acacia.Engine	method	MeshFilter	new	assoc	script
+acacia-render3d	Acacia.Engine	method	MeshFilter	set_lod_meshes	self	script
+acacia-render3d	Acacia.Engine	method	MeshFilter	set_mesh	self	script
+acacia-render3d	Acacia.Engine	method	MeshFilter	with_lod_meshes	self	script
+acacia-render3d	Acacia.Engine	method	MeshFilter	with_mesh	self	script
+acacia-render3d	Acacia.Engine	method	MeshRenderer	casts_shadows	self	script
+acacia-render3d	Acacia.Engine	method	MeshRenderer	global_illumination	self	script
+acacia-render3d	Acacia.Engine	method	MeshRenderer	lightmap_scale	self	script
+acacia-render3d	Acacia.Engine	method	MeshRenderer	material	self	script
+acacia-render3d	Acacia.Engine	method	MeshRenderer	set_casts_shadows	self	script
+acacia-render3d	Acacia.Engine	method	MeshRenderer	set_global_illumination	self	script
+acacia-render3d	Acacia.Engine	method	MeshRenderer	set_lightmap_scale	self	script
+acacia-render3d	Acacia.Engine	method	MeshRenderer	set_material	self	script
+acacia-render3d	Acacia.Engine	method	MeshRenderer	set_sort_layer	self	script
+acacia-render3d	Acacia.Engine	method	MeshRenderer	set_sort_order	self	script
+acacia-render3d	Acacia.Engine	method	MeshRenderer	sort_layer	self	script
+acacia-render3d	Acacia.Engine	method	MeshRenderer	sort_order	self	script
+acacia-render3d	Acacia.Engine	method	MeshRenderer	with_casts_shadows	self	script
+acacia-render3d	Acacia.Engine	method	MeshRenderer	with_global_illumination	self	script
+acacia-render3d	Acacia.Engine	method	MeshRenderer	with_lightmap_scale	self	script
+acacia-render3d	Acacia.Engine	method	MeshRenderer	with_material	self	script
+acacia-render3d	Acacia.Engine	method	MeshRenderer	with_sort_layer	self	script
+acacia-render3d	Acacia.Engine	method	MeshRenderer	with_sort_order	self	script
 acacia-render3d	Acacia.Engine	method	SkinnedMeshRenderer	clear_morphs	self	script
 acacia-render3d	Acacia.Engine	method	SkinnedMeshRenderer	clear_skinning	self	script
 acacia-render3d	Acacia.Engine	method	SkinnedMeshRenderer	influences	self	script
 acacia-render3d	Acacia.Engine	method	SkinnedMeshRenderer	local_bounds	self|fallible	script
-acacia-render3d	Acacia.Engine	method	SkinnedMeshRenderer	morph_targets	self|fallible	script
-acacia-render3d	Acacia.Engine	method	SkinnedMeshRenderer	morph_weights	self	script
-acacia-render3d	Acacia.Engine	method	SkinnedMeshRenderer	set_morphs	self	script
 acacia-render3d	Acacia.Engine	method	SkinnedMeshRenderer	set_skin_influences	self	script
 acacia-render3d	Acacia.Engine	method	SkinnedMeshRenderer	set_skin_matrices	self	script
 acacia-render3d	Acacia.Engine	method	SkinnedMeshRenderer	set_skinning	self	script
 acacia-render3d	Acacia.Engine	method	SkinnedMeshRenderer	skin_matrices	self	script
-acacia-render3d	Acacia.Engine	struct	BillboardRenderer		pub_fields=material,size,sort_layer,sort_order	script
-acacia-render3d	Acacia.Engine	struct	Camera3D		pub_fields=projection_type,lens,shutter_time,iso,exposure,effects,priority,clear_mode,render_type,clear_color,viewport,culling_mask,zone_layers,target_texture,renderer,environment_effects,zone_anchor	script
+acacia-render3d	Acacia.Engine	struct	BillboardRenderer			script
+acacia-render3d	Acacia.Engine	struct	Camera3D			script
 acacia-render3d	Acacia.Engine	struct	CameraEffects			script
 acacia-render3d	Acacia.Engine	struct	CameraLens		pub_fields=sensor_height,aperture,focus_distance,blade_count,blade_rotation	script
-acacia-render3d	Acacia.Engine	struct	Decal		pub_fields=material,priority,layer_mask,channels	script
+acacia-render3d	Acacia.Engine	struct	Decal			script
 acacia-render3d	Acacia.Engine	struct	DecalChannels			script
 acacia-render3d	Acacia.Engine	struct	ExposureOverride		pub_fields=ev100,compensation,min_ev100,max_ev100	script
 acacia-render3d	Acacia.Engine	struct	ExposureSettings		pub_fields=mode,ev100,compensation,min_ev100,max_ev100,dark_to_light_speed,light_to_dark_speed,metering,low_percent,high_percent	script
-acacia-render3d	Acacia.Engine	struct	MeshFilter		pub_fields=mesh,lod_meshes	script
-acacia-render3d	Acacia.Engine	struct	MeshRenderer		pub_fields=material,sort_layer,sort_order,casts_shadows,global_illumination,lightmap_scale	script
+acacia-render3d	Acacia.Engine	struct	MaterialId			script
+acacia-render3d	Acacia.Engine	struct	MeshFilter			script
+acacia-render3d	Acacia.Engine	struct	MeshRenderer			script
 acacia-render3d	Acacia.Engine	struct	SkinnedMeshRenderer			script
+acacia-render3d	Acacia.Engine	variant	CameraEffectsError	UnknownBits	data	script
 acacia-render3d	Acacia.Engine	variant	CloudQuality	High	unit	script
 acacia-render3d	Acacia.Engine	variant	CloudQuality	Low	unit	script
 acacia-render3d	Acacia.Engine	variant	CloudQuality	Medium	unit	script
@@ -5097,8 +5607,20 @@ acacia-render3d	Acacia.Engine	variant	ExposureMetering	CenterWeighted	unit	scrip
 acacia-render3d	Acacia.Engine	variant	ExposureMetering	Spot	unit	script
 acacia-render3d	Acacia.Engine	variant	GlobalIllumination	Lightmap	unit	script
 acacia-render3d	Acacia.Engine	variant	GlobalIllumination	ProbeVolumes	unit	script
+acacia-render3d	Acacia.Engine	variant	ProjectionType	Orthographic	data	script
+acacia-render3d	Acacia.Engine	variant	ProjectionType	Perspective	data	script
 acacia-render3d	Acacia.Engine	variant	SkyEnvironmentUpdate	EveryFrame	unit	script
 acacia-render3d	Acacia.Engine	variant	SkyEnvironmentUpdate	OnChange	unit	script
+acacia-render3d	Acacia.Engine	variant_field	ProjectionType::Orthographic	bottom		script
+acacia-render3d	Acacia.Engine	variant_field	ProjectionType::Orthographic	far		script
+acacia-render3d	Acacia.Engine	variant_field	ProjectionType::Orthographic	left		script
+acacia-render3d	Acacia.Engine	variant_field	ProjectionType::Orthographic	near		script
+acacia-render3d	Acacia.Engine	variant_field	ProjectionType::Orthographic	right		script
+acacia-render3d	Acacia.Engine	variant_field	ProjectionType::Orthographic	top		script
+acacia-render3d	Acacia.Engine	variant_field	ProjectionType::Perspective	aspect		script
+acacia-render3d	Acacia.Engine	variant_field	ProjectionType::Perspective	far		script
+acacia-render3d	Acacia.Engine	variant_field	ProjectionType::Perspective	fov_y		script
+acacia-render3d	Acacia.Engine	variant_field	ProjectionType::Perspective	near		script
 acacia-script-rs	Acacia.Editor	attribute		agentic_tool	proc_macro_attribute	script
 acacia-script-rs	Acacia.Editor	attribute		asset_postprocessor	proc_macro_attribute	script
 acacia-script-rs	Acacia.Editor	attribute		asset_preview_provider	proc_macro_attribute	script
@@ -5556,14 +6078,9 @@ acacia-test	Acacia.Testing	variant	TestHost	Player	unit	script
 acacia-test	Acacia.Testing	variant	TestPresentation	Headless	unit	script
 acacia-test	Acacia.Testing	variant	TestPresentation	Offscreen	unit	script
 acacia-test	Acacia.Testing	variant	TestPresentation	Windowed	unit	script
-acacia-text	Acacia.Engine	field	Font	bytes		script
-acacia-text	Acacia.Engine	field	Font	family		script
-acacia-text	Acacia.Engine	field	Font	stretch		script
-acacia-text	Acacia.Engine	field	Font	style		script
-acacia-text	Acacia.Engine	field	Font	weight		script
-acacia-text	Acacia.Engine	method	Font	from_bytes	assoc|fallible	script
-acacia-text	Acacia.Engine	method	Font	text_attributes	self	script
-acacia-text	Acacia.Engine	struct	Font		pub_fields=bytes,family,weight,style,stretch	script
+acacia-text	Acacia.Engine	method	Font	family	self	script
+acacia-text	Acacia.Engine	method	Font	weight	self	script
+acacia-text	Acacia.Engine	struct	Font			script
 acacia-tilemap	Acacia.Engine	const	CellAxis	ALL		script
 acacia-tilemap	Acacia.Engine	const	CellOrientation	COUNT		script
 acacia-tilemap	Acacia.Engine	const	CellOrientation	IDENTITY		script
@@ -6379,14 +6896,12 @@ acacia-vfx	Acacia.Engine	variant	ParticleSystemState	Finishing	unit	script
 acacia-vfx	Acacia.Engine	variant	ParticleSystemState	Paused	unit	script
 acacia-vfx	Acacia.Engine	variant	ParticleSystemState	Playing	unit	script
 acacia-vfx	Acacia.Engine	variant	ParticleSystemState	Stopped	unit	script
+acacia-video	Acacia.Engine	const	VideoSurfaceToken	NONE		script
 acacia-video	Acacia.Engine	data_enum	VideoEventKind			script
 acacia-video	Acacia.Engine	enum	VideoErrorCategory			script
 acacia-video	Acacia.Engine	enum	VideoFit			script
-acacia-video	Acacia.Engine	field	VideoClip	duration		script
-acacia-video	Acacia.Engine	field	VideoClip	frame_count		script
-acacia-video	Acacia.Engine	field	VideoClip	frame_rate		script
-acacia-video	Acacia.Engine	field	VideoClip	height		script
-acacia-video	Acacia.Engine	field	VideoClip	width		script
+acacia-video	Acacia.Engine	enum	VideoPlaybackState			script
+acacia-video	Acacia.Engine	enum	VideoReadiness			script
 acacia-video	Acacia.Engine	field	VideoEvent	generation		script
 acacia-video	Acacia.Engine	field	VideoEvent	kind		script
 acacia-video	Acacia.Engine	field	VideoEvent	surface		script
@@ -6401,17 +6916,44 @@ acacia-video	Acacia.Engine	field	VideoSnapshot	looping		script
 acacia-video	Acacia.Engine	field	VideoSnapshot	position		script
 acacia-video	Acacia.Engine	field	VideoSnapshot	presentation		script
 acacia-video	Acacia.Engine	field	VideoSnapshot	readiness		script
-acacia-video	Acacia.Engine	field	VideoSnapshot	selection		script
 acacia-video	Acacia.Engine	field	VideoSnapshot	speed		script
 acacia-video	Acacia.Engine	field	VideoSnapshot	state		script
 acacia-video	Acacia.Engine	field	VideoSnapshot	surface		script
 acacia-video	Acacia.Engine	field	VideoSnapshot	surface_is_stable		script
 acacia-video	Acacia.Engine	field	VideoSnapshot	width		script
+acacia-video	Acacia.Engine	method	VideoAudioSettings	bus	self	script
+acacia-video	Acacia.Engine	method	VideoAudioSettings	enabled	self	script
+acacia-video	Acacia.Engine	method	VideoAudioSettings	mixer_volume	self|fallible	script
+acacia-video	Acacia.Engine	method	VideoAudioSettings	muted	self	script
+acacia-video	Acacia.Engine	method	VideoAudioSettings	priority	self	script
+acacia-video	Acacia.Engine	method	VideoAudioSettings	set_bus	self	script
+acacia-video	Acacia.Engine	method	VideoAudioSettings	set_enabled	self	script
+acacia-video	Acacia.Engine	method	VideoAudioSettings	set_muted	self	script
+acacia-video	Acacia.Engine	method	VideoAudioSettings	set_priority	self	script
+acacia-video	Acacia.Engine	method	VideoAudioSettings	set_volume	self	script
+acacia-video	Acacia.Engine	method	VideoAudioSettings	volume	self	script
+acacia-video	Acacia.Engine	method	VideoClip	duration	self	script
+acacia-video	Acacia.Engine	method	VideoClip	frame_count	self|fallible	script
+acacia-video	Acacia.Engine	method	VideoClip	frame_rate	self	script
+acacia-video	Acacia.Engine	method	VideoClip	height	self	script
+acacia-video	Acacia.Engine	method	VideoClip	width	self	script
 acacia-video	Acacia.Engine	method	VideoErrorCategory	as_str	self	script
 acacia-video	Acacia.Engine	method	VideoErrorCategory	is_retryable	self	script
 acacia-video	Acacia.Engine	method	VideoEvent	entity	self	script
 acacia-video	Acacia.Engine	method	VideoEvent	token	self	script
 acacia-video	Acacia.Engine	method	VideoFit	from_name	assoc|fallible	script
+acacia-video	Acacia.Engine	method	VideoPlaybackError	category	self	script
+acacia-video	Acacia.Engine	method	VideoPlaybackError	is_retryable	self	script
+acacia-video	Acacia.Engine	method	VideoPlaybackError	message	self	script
+acacia-video	Acacia.Engine	method	VideoPlaybackError	presentation	assoc	script
+acacia-video	Acacia.Engine	method	VideoPlaybackError	source	assoc	script
+acacia-video	Acacia.Engine	method	VideoPresentation	alignment	self	script
+acacia-video	Acacia.Engine	method	VideoPresentation	fit	self	script
+acacia-video	Acacia.Engine	method	VideoPresentation	fit_transform	self	script
+acacia-video	Acacia.Engine	method	VideoPresentation	poster_when_stopped	self	script
+acacia-video	Acacia.Engine	method	VideoPresentation	set_alignment	self	script
+acacia-video	Acacia.Engine	method	VideoPresentation	set_fit	self	script
+acacia-video	Acacia.Engine	method	VideoPresentation	set_poster_when_stopped	self	script
 acacia-video	Acacia.Engine	method	VideoSurface	audio	self	script
 acacia-video	Acacia.Engine	method	VideoSurface	clear_source	self	script
 acacia-video	Acacia.Engine	method	VideoSurface	error_poster	self|fallible	script
@@ -6437,10 +6979,22 @@ acacia-video	Acacia.Engine	method	VideoSurface	set_speed	self	script
 acacia-video	Acacia.Engine	method	VideoSurface	set_volume	self	script
 acacia-video	Acacia.Engine	method	VideoSurface	stop	self	script
 acacia-video	Acacia.Engine	method	VideoSurface	token	self	script
+acacia-video	Acacia.Engine	method	VideoSurfaceId	authored	assoc	script
+acacia-video	Acacia.Engine	method	VideoSurfaceId	entity	self	script
+acacia-video	Acacia.Engine	method	VideoSurfaceId	is_stable	self	script
+acacia-video	Acacia.Engine	method	VideoSurfaceId	positional	assoc	script
+acacia-video	Acacia.Engine	method	VideoSurfaceId	token	self	script
+acacia-video	Acacia.Engine	method	VideoSurfaceToken	from_raw	assoc	script
+acacia-video	Acacia.Engine	method	VideoSurfaceToken	value	self	script
+acacia-video	Acacia.Engine	struct	VideoAudioSettings			script
 acacia-video	Acacia.Engine	struct	VideoClip			script
 acacia-video	Acacia.Engine	struct	VideoEvent		pub_fields=surface,generation,kind	script
-acacia-video	Acacia.Engine	struct	VideoSnapshot		pub_fields=surface,surface_is_stable,generation,readiness,state,position,duration,speed,looping,has_audio,audio_underrun_frames,audio,presentation,width,height,selection,last_error	script
+acacia-video	Acacia.Engine	struct	VideoPlaybackError			script
+acacia-video	Acacia.Engine	struct	VideoPresentation			script
+acacia-video	Acacia.Engine	struct	VideoSnapshot			script
 acacia-video	Acacia.Engine	struct	VideoSurface			script
+acacia-video	Acacia.Engine	struct	VideoSurfaceId			script
+acacia-video	Acacia.Engine	struct	VideoSurfaceToken			script
 acacia-video	Acacia.Engine	variant	VideoErrorCategory	Capacity	unit	script
 acacia-video	Acacia.Engine	variant	VideoErrorCategory	Decode	unit	script
 acacia-video	Acacia.Engine	variant	VideoErrorCategory	Empty	unit	script
@@ -6462,6 +7016,12 @@ acacia-video	Acacia.Engine	variant	VideoFit	Contain	unit	script
 acacia-video	Acacia.Engine	variant	VideoFit	Cover	unit	script
 acacia-video	Acacia.Engine	variant	VideoFit	Native	unit	script
 acacia-video	Acacia.Engine	variant	VideoFit	Stretch	unit	script
+acacia-video	Acacia.Engine	variant	VideoPlaybackState	Paused	unit	script
+acacia-video	Acacia.Engine	variant	VideoPlaybackState	Playing	unit	script
+acacia-video	Acacia.Engine	variant	VideoPlaybackState	Stopped	unit	script
+acacia-video	Acacia.Engine	variant	VideoReadiness	Failed	unit	script
+acacia-video	Acacia.Engine	variant	VideoReadiness	Loading	unit	script
+acacia-video	Acacia.Engine	variant	VideoReadiness	Ready	unit	script
 acacia-water	Acacia.Engine	enum	WaterKind			script
 acacia-water	Acacia.Engine	field	WaterSample	error_bound		script
 acacia-water	Acacia.Engine	field	WaterSample	height		script

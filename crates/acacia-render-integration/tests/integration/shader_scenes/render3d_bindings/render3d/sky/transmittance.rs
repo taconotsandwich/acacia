@@ -69,8 +69,8 @@ pub fn qualify_zones(gpu: &GpuDevice) {
                         renderer.render_pixels(&scene, false, |app| {
                             app.world
                                 .query_each_mut::<(&mut Camera3D,), acacia_ecs::Active, ()>(|(camera,)| {
-                                    camera.zone_layers = layers;
-                                    camera.clear_mode = CameraClearMode::Sky;
+                                    camera.set_zone_layers(layers);
+                                    camera.set_clear_mode(CameraClearMode::Sky);
                                 });
                             if zoned {
                                 let field = Table::from([
@@ -118,7 +118,7 @@ pub fn qualify_zones(gpu: &GpuDevice) {
                                 );
                             } else {
                                 app.world.query_each_mut::<(&mut Atmosphere,), acacia_ecs::Active, ()>(
-                                    |(atmosphere,)| atmosphere.haze = if layers == 1 { 4.0 } else { 1.0 },
+                                    |(atmosphere,)| atmosphere.set_haze(if layers == 1 { 4.0 } else { 1.0 }),
                                 );
                             }
                             app.world.resource_mut::<AcaciaRenderer>().shape_for(Some(path));

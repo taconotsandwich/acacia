@@ -13,16 +13,14 @@ use acacia_render3d::ProjectionType;
 use super::*;
 
 fn make_camera(priority: i32) -> Camera3D {
-    Camera3D {
-        priority,
-        projection_type: ProjectionType::Perspective {
+    Camera3D::default()
+        .with_priority(priority)
+        .with_projection_type(ProjectionType::Perspective {
             fov_y: std::f32::consts::FRAC_PI_2,
             aspect: 1.0,
             near: 0.1,
             far: 100.0,
-        },
-        ..Default::default()
-    }
+        })
 }
 
 fn camera_world() -> World {
@@ -45,21 +43,12 @@ fn each_camera_job_carries_the_renderer_its_camera_names() {
     let base_renderer = AssetId::from_stable_name("base-camera-renderer");
     let overlay_renderer = AssetId::from_stable_name("overlay-camera-renderer");
     let unnamed = spawn_camera(&mut world, make_camera(0));
-    let named = spawn_camera(
-        &mut world,
-        Camera3D {
-            renderer: AcaciaRenderer3DId(base_renderer),
-            ..make_camera(1)
-        },
-    );
-    let overlay = spawn_camera(
-        &mut world,
-        Camera3D {
-            render_type: CameraRenderType::Overlay,
-            renderer: AcaciaRenderer3DId(overlay_renderer),
-            ..make_camera(2)
-        },
-    );
+    let mut named_camera = make_camera(1);
+    acacia_render3d::engine::set_camera_3d_renderer(&mut named_camera, AcaciaRenderer3DId(base_renderer));
+    let named = spawn_camera(&mut world, named_camera);
+    let mut overlay_camera = make_camera(2).with_render_type(CameraRenderType::Overlay);
+    acacia_render3d::engine::set_camera_3d_renderer(&mut overlay_camera, AcaciaRenderer3DId(overlay_renderer));
+    let overlay = spawn_camera(&mut world, overlay_camera);
     let mut stack = CameraOverlayStack::default();
     stack.add_overlay(named, overlay);
     world.insert_resource(stack);
@@ -135,20 +124,12 @@ fn render3d_pipeline_builds_each_camera_with_its_renderer() {
         .insert(named_renderer, labelled_pipeline("named", &log));
     register_camera_3d_frame(&mut world);
     spawn_camera(&mut world, make_camera(0));
-    spawn_camera(
-        &mut world,
-        Camera3D {
-            renderer: AcaciaRenderer3DId(named_renderer),
-            ..make_camera(1)
-        },
-    );
-    spawn_camera(
-        &mut world,
-        Camera3D {
-            renderer: AcaciaRenderer3DId(unbaked_renderer),
-            ..make_camera(2)
-        },
-    );
+    let mut cam1 = make_camera(1);
+    acacia_render3d::engine::set_camera_3d_renderer(&mut cam1, AcaciaRenderer3DId(named_renderer));
+    spawn_camera(&mut world, cam1);
+    let mut cam2 = make_camera(2);
+    acacia_render3d::engine::set_camera_3d_renderer(&mut cam2, AcaciaRenderer3DId(unbaked_renderer));
+    spawn_camera(&mut world, cam2);
 
     acacia_render::render_pipeline_system(&mut world);
 

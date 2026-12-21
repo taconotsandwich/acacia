@@ -40,14 +40,7 @@ fn the_highest_priority_camera2d_is_described_where_it_stands() {
 
     // A camera without a transform stands at the origin.
     let unplaced = world.spawn();
-    world.add_component(
-        unplaced,
-        Camera2D {
-            priority: 3,
-            zoom: 2.0,
-            ..Camera2D::default()
-        },
-    );
+    world.add_component(unplaced, Camera2D::default().with_priority(3).with_zoom(2.0));
     assert_eq!((camera2d().count)(&world), 2);
     assert_eq!(
         (camera2d().describe)(&world, 320, 240).as_deref(),

@@ -44,7 +44,7 @@ fn planned_probe_receiver_retains_actual_query_and_unjittered_camera() {
         acacia_zone::ZoneLayerMask::ALL
     );
     assert_eq!(zones.anchor, None);
-    assert_eq!(planned.job.camera.culling_mask, 3);
+    assert_eq!(planned.job.camera.culling_mask(), 3);
     assert_eq!(receiver.inverse_view_projection, planned.view.view_projection.inverse());
     assert!(receiver.corners().iter().all(|corner| corner.is_finite()));
 }

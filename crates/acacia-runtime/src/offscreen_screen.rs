@@ -107,10 +107,7 @@ fn report(world: &mut World, screen: OffscreenScreen, resized: bool, focus_chang
         ..screen
     };
     #[cfg(feature = "acacia-rendering")]
-    world.insert_resource(acacia_render::ScreenSize {
-        width: screen.width,
-        height: screen.height,
-    });
+    world.insert_resource(acacia_render::ScreenSize::new(screen.width, screen.height));
     #[cfg(feature = "internal-window")]
     report_window(world, screen, resized, focus_changed);
     #[cfg(not(feature = "internal-window"))]

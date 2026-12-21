@@ -48,8 +48,8 @@ fn bind_material(
     kind: ValueShape,
     entity: Entity,
 ) -> Result<(), TweenError> {
-    let mesh = world.get_component::<MeshRenderer>(entity).map(|r| r.material);
-    let billboard = world.get_component::<BillboardRenderer>(entity).map(|r| r.material);
+    let mesh = world.get_component::<MeshRenderer>(entity).map(|r| r.material());
+    let billboard = world.get_component::<BillboardRenderer>(entity).map(|r| r.material());
     let material = match (mesh, billboard) {
         (Some(id), None) | (None, Some(id)) => id,
         (Some(a), Some(b)) if a == b => a,

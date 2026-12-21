@@ -13,6 +13,7 @@ pub mod camera_selection3d;
 pub mod camera_serde;
 pub mod components;
 pub mod decal;
+pub mod engine;
 pub mod environment_passes;
 mod volumetric_medium;
 pub use volumetric_medium::VolumetricMedium;

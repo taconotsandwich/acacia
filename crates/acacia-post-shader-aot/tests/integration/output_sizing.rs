@@ -289,7 +289,7 @@ fn post_keeps_native_input_dimensions_while_scene_and_depth_stay_scaled() {
             let mut reference = app(&gpu, &shaders, samples, 1.0, viewport);
             reference.run_frame(FrameExecution::RenderOnly);
             let expected = pixels(&reference, &gpu);
-            let rect = viewport.pixel_rect(SIZE, SIZE);
+            let rect = acacia_render::engine::viewport_pixel_rect(viewport, SIZE, SIZE);
             let at = |x: u32| expected[((rect.y * SIZE + rect.x + x) * 4) as usize];
             assert_ne!(at(1), at(5), "native checker survives post processing");
             for scale in [1.0, 0.5] {

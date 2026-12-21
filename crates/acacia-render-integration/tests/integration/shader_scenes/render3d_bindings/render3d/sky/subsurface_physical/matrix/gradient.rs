@@ -108,29 +108,33 @@ pub(super) fn qualify(gpu: &GpuDevice) {
             for mode in [Mode::Mask, Mode::Eye, Mode::Metal] {
                 let n = (SIZE as f32 * scale) as u32;
                 let mut material = scene::material();
-                material.normal_texture = Some(scene::normal(n));
+                material.set_normal_texture(Some(scene::normal(n)));
                 match mode {
                     Mode::Mask => {
-                        material.transmission_texture = Some(scene::texture(
+                        let mut sub = material.subsurface();
+                        sub.texture_asset = Some(scene::texture(
                             n,
                             (0..n * n).flat_map(|i| [0, 128, ramp(i % n, i / n, n), 255]).collect(),
-                        ))
+                        ));
+                        material.set_subsurface(sub);
                     }
                     Mode::Eye => {
-                        material.shading_model = ShadingModel::Eye;
-                        material.clearcoat_texture = Some(scene::texture(
+                        material.set_shading_model(ShadingModel::Eye);
+                        let mut coat = material.clearcoat();
+                        coat.texture_asset = Some(scene::texture(
                             n,
                             (0..n * n).flat_map(|i| [ramp(i % n, i / n, n), 128, 0, 255]).collect(),
                         ));
+                        material.set_clearcoat(coat);
                     }
                     Mode::Metal => {
-                        material.metallic = 1.0;
-                        material.metallic_roughness_texture = Some(scene::texture(
+                        material.set_metallic(1.0);
+                        material.set_metallic_roughness_texture(Some(scene::texture(
                             n,
                             (0..n * n)
                                 .flat_map(|i| [0, 255, if ramp(i % n, i / n, n) == 255 { 255 } else { 0 }, 255])
                                 .collect(),
-                        ));
+                        )));
                     }
                 }
                 let mut scene = Scene::new(gpu, samples, scale, SIZE, SIZE, material);

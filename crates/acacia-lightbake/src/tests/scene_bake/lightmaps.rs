@@ -9,13 +9,14 @@ use glam::{Quat, Vec2};
 
 fn mesh() -> Mesh {
     let mut mesh = acacia_mesh::plane_mesh();
-    mesh.positions = vec![[-0.5, -0.5, 0.0], [0.5, -0.5, 0.0], [0.5, 0.5, 0.0], [-0.5, 0.5, 0.0]];
-    mesh.normals = vec![[0.0, 0.0, 1.0]; 4];
-    mesh.uv_sets = vec![
+    *acacia_mesh::engine::positions_mut(&mut mesh) =
+        vec![[-0.5, -0.5, 0.0], [0.5, -0.5, 0.0], [0.5, 0.5, 0.0], [-0.5, 0.5, 0.0]];
+    *acacia_mesh::engine::normals_mut(&mut mesh) = vec![[0.0, 0.0, 1.0]; 4];
+    *acacia_mesh::engine::uv_sets_mut(&mut mesh) = vec![
         vec![[0.0, 0.0]; 4],
         vec![[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]],
     ];
-    mesh.indices = vec![0, 1, 2, 0, 2, 3];
+    *acacia_mesh::engine::indices_mut(&mut mesh) = vec![0, 1, 2, 0, 2, 3];
     mesh
 }
 
@@ -24,20 +25,12 @@ fn target(world: &mut World, mesh: Mesh, scale: f32) -> Entity {
     let handle = Handle::new(AssetId::new());
     handle.set_loading();
     assert!(handle.set_loaded(mesh));
+    world.add_component(entity, MeshFilter::new(handle));
     world.add_component(
         entity,
-        MeshFilter {
-            mesh: handle,
-            lod_meshes: Vec::new(),
-        },
-    );
-    world.add_component(
-        entity,
-        MeshRenderer {
-            global_illumination: GlobalIllumination::Lightmap,
-            lightmap_scale: scale,
-            ..Default::default()
-        },
+        MeshRenderer::default()
+            .with_global_illumination(GlobalIllumination::Lightmap)
+            .with_lightmap_scale(scale),
     );
     entity
 }
@@ -75,7 +68,7 @@ fn lightmap_raster_uses_uv1_world_transforms_and_density() {
 fn directional_lightmaps_preserve_emission_direction_coverage_and_output() {
     let mut app = bake_app();
     let mut mesh = mesh();
-    for uv in &mut mesh.uv_sets[1] {
+    for uv in &mut acacia_mesh::engine::uv_sets_mut(&mut mesh)[1] {
         uv[0] *= 0.5;
     }
     let entity = target(&mut app.world, mesh, 1.0);
@@ -106,7 +99,7 @@ fn directional_lightmaps_preserve_emission_direction_coverage_and_output() {
     let mut covered = 0;
     let mut empty = 0;
     for i in 0..25 {
-        let value = maps[0].data.sample(i).unwrap();
+        let value = acacia_light3d::engine::lightmap_data_sample(&maps[0].data, i).unwrap();
         if value.validity == 0.0 {
             empty += 1;
             assert_eq!(value.l0, Vec3::ZERO);
@@ -198,22 +191,22 @@ fn analytic_lights_do_not_bake_direct_diffuse_and_disabled_targets_are_skipped()
 #[test]
 fn invalid_uvs_and_overlapping_charts_fail_before_tracing() {
     let mut bad = mesh();
-    bad.uv_sets.truncate(1);
+    acacia_mesh::engine::uv_sets_mut(&mut bad).truncate(1);
     assert!(lightmap_raster::resolution(&bad, Affine3A::IDENTITY, 1.0, 16).is_err());
     bad = mesh();
-    bad.uv_sets[1][0] = [f32::NAN, 0.0];
+    acacia_mesh::engine::uv_sets_mut(&mut bad)[1][0] = [f32::NAN, 0.0];
     assert!(lightmap_raster::resolution(&bad, Affine3A::IDENTITY, 1.0, 16).is_err());
     bad = mesh();
-    bad.uv_sets[1] = vec![Vec2::ZERO.to_array(); 4];
+    acacia_mesh::engine::uv_sets_mut(&mut bad)[1] = vec![Vec2::ZERO.to_array(); 4];
     assert!(lightmap_raster::resolution(&bad, Affine3A::IDENTITY, 1.0, 16).is_err());
     bad = mesh();
-    bad.positions
-        .extend(bad.positions.clone().iter().map(|p| [p[0], p[1], 1.0]));
-    bad.normals.extend([[0.0, 0.0, 1.0]; 4]);
-    for uv in &mut bad.uv_sets {
+    let shifted: Vec<_> = bad.positions().iter().map(|p| [p[0], p[1], 1.0]).collect();
+    acacia_mesh::engine::positions_mut(&mut bad).extend(shifted);
+    acacia_mesh::engine::normals_mut(&mut bad).extend([[0.0, 0.0, 1.0]; 4]);
+    for uv in acacia_mesh::engine::uv_sets_mut(&mut bad) {
         uv.extend(uv.clone());
     }
-    bad.indices.extend([4, 5, 6, 4, 6, 7]);
+    acacia_mesh::engine::indices_mut(&mut bad).extend([4, 5, 6, 4, 6, 7]);
     assert_eq!(
         lightmap_raster::rasterize(&bad, Affine3A::IDENTITY, 4).unwrap_err(),
         "lightmap UV charts overlap"
@@ -264,7 +257,7 @@ fn a_low_sample_lightmap_smooths_noise_on_a_flat_surface() {
     let error = |data: &LightmapData| {
         (0..144)
             .map(|index| {
-                let sample = data.sample(index).unwrap();
+                let sample = acacia_light3d::engine::lightmap_data_sample(data, index).unwrap();
                 ((sample.l0 + sample.l1[2]).x - 5.0).powi(2)
             })
             .sum::<f32>()

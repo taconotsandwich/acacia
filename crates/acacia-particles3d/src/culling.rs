@@ -21,7 +21,7 @@ impl CameraView3D {
     /// [`acacia_render3d::frustum_cull_system`], so an emitter is culled against
     /// the very camera the mesh renderers are culled against.
     pub(crate) fn resolve<'a>(cameras: impl IntoIterator<Item = (&'a Camera3D, &'a WorldTransform3D)>) -> Option<Self> {
-        let (camera, transform) = cameras.into_iter().max_by_key(|(camera, _)| camera.priority)?;
+        let (camera, transform) = cameras.into_iter().max_by_key(|(camera, _)| camera.priority())?;
         Some(Self {
             position: transform.position,
             frustum: camera.frustum(transform),

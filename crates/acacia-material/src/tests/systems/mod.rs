@@ -13,15 +13,12 @@ mod lod_crossfade;
 mod skinned_bounds;
 
 fn make_camera() -> Camera3D {
-    Camera3D {
-        projection_type: ProjectionType::Perspective {
-            fov_y: std::f32::consts::FRAC_PI_2,
-            aspect: 1.0,
-            near: 0.1,
-            far: 100.0,
-        },
-        ..Default::default()
-    }
+    Camera3D::default().with_projection_type(ProjectionType::Perspective {
+        fov_y: std::f32::consts::FRAC_PI_2,
+        aspect: 1.0,
+        near: 0.1,
+        far: 100.0,
+    })
 }
 
 #[test]
@@ -106,38 +103,30 @@ fn active_camera_viewport_uses_highest_priority_camera() {
     let low = world.spawn();
     world.add_component(
         low,
-        Camera3D {
-            priority: 1,
-            viewport: CameraViewport {
-                x: 0.0,
-                y: 0.0,
-                width: 0.5,
-                height: 1.0,
-            },
-            ..make_camera()
-        },
+        make_camera().with_priority(1).with_viewport(CameraViewport {
+            x: 0.0,
+            y: 0.0,
+            width: 0.5,
+            height: 1.0,
+        }),
     );
     world.add_component(low, WorldTransform3D::identity());
 
     let high = world.spawn();
     world.add_component(
         high,
-        Camera3D {
-            priority: 10,
-            viewport: CameraViewport {
-                x: 0.5,
-                y: 0.0,
-                width: 0.5,
-                height: 1.0,
-            },
-            ..make_camera()
-        },
+        make_camera().with_priority(10).with_viewport(CameraViewport {
+            x: 0.5,
+            y: 0.0,
+            width: 0.5,
+            height: 1.0,
+        }),
     );
     world.add_component(high, WorldTransform3D::identity());
 
     let output = active_camera_settings(&world);
     assert_eq!(
-        output.viewport.pixel_rect(1920, 1080),
+        acacia_render::engine::viewport_pixel_rect(output.viewport, 1920, 1080),
         CameraViewportPixels {
             x: 960,
             y: 0,
@@ -154,13 +143,7 @@ fn active_camera_output_carries_render_texture_handle() {
     world.register_component::<WorldTransform3D>("WorldTransform3D");
 
     let camera = world.spawn();
-    world.add_component(
-        camera,
-        Camera3D {
-            target_texture: 42,
-            ..make_camera()
-        },
-    );
+    world.add_component(camera, make_camera().with_target_texture(42));
     world.add_component(camera, WorldTransform3D::identity());
 
     let output = active_camera_settings(&world);
@@ -175,19 +158,13 @@ fn camera_render_jobs_are_sorted_by_priority() {
 
     for priority in [5, -1, 10] {
         let entity = world.spawn();
-        world.add_component(
-            entity,
-            Camera3D {
-                priority,
-                ..make_camera()
-            },
-        );
+        world.add_component(entity, make_camera().with_priority(priority));
         world.add_component(entity, WorldTransform3D::identity());
     }
 
     let priorities = camera_render_jobs(&world)
         .into_iter()
-        .map(|job| job.camera.priority)
+        .map(|job| job.camera.priority())
         .collect::<Vec<_>>();
     assert_eq!(priorities, vec![-1, 5, 10]);
 }
@@ -199,24 +176,16 @@ fn camera_render_jobs_render_overlay_stack_after_base() {
     world.register_component::<WorldTransform3D>("WorldTransform3D");
 
     let base = world.spawn();
-    world.add_component(
-        base,
-        Camera3D {
-            priority: 5,
-            ..make_camera()
-        },
-    );
+    world.add_component(base, make_camera().with_priority(5));
     world.add_component(base, WorldTransform3D::identity());
 
     let overlay = world.spawn();
     world.add_component(
         overlay,
-        Camera3D {
-            priority: 100,
-            render_type: CameraRenderType::Overlay,
-            clear_mode: CameraClearMode::SolidColor,
-            ..make_camera()
-        },
+        make_camera()
+            .with_priority(100)
+            .with_render_type(CameraRenderType::Overlay)
+            .with_clear_mode(CameraClearMode::SolidColor),
     );
     world.add_component(overlay, WorldTransform3D::identity());
 
@@ -246,11 +215,9 @@ fn camera_render_jobs_skip_unstacked_overlay_camera() {
     let overlay = world.spawn();
     world.add_component(
         overlay,
-        Camera3D {
-            priority: 100,
-            render_type: CameraRenderType::Overlay,
-            ..make_camera()
-        },
+        make_camera()
+            .with_priority(100)
+            .with_render_type(CameraRenderType::Overlay),
     );
     world.add_component(overlay, WorldTransform3D::identity());
     world.insert_resource(CameraOverlayStack::default());
@@ -267,11 +234,9 @@ fn active_camera_output_uses_solid_clear_color() {
     let camera = world.spawn();
     world.add_component(
         camera,
-        Camera3D {
-            clear_mode: CameraClearMode::SolidColor,
-            clear_color: [0.2, 0.3, 0.4, 1.0],
-            ..make_camera()
-        },
+        make_camera()
+            .with_clear_mode(CameraClearMode::SolidColor)
+            .with_clear_color([0.2, 0.3, 0.4, 1.0]),
     );
     world.add_component(camera, WorldTransform3D::identity());
 
@@ -302,13 +267,7 @@ fn active_camera_output_draws_sky_only_for_skybox_clear() {
     let output = active_camera_settings(&world);
     assert!(output.draws_sky);
 
-    world.add_component(
-        camera,
-        Camera3D {
-            clear_mode: CameraClearMode::SolidColor,
-            ..make_camera()
-        },
-    );
+    world.add_component(camera, make_camera().with_clear_mode(CameraClearMode::SolidColor));
 
     let output = active_camera_settings(&world);
     assert!(!output.draws_sky);
@@ -323,11 +282,9 @@ fn active_camera_output_honors_depth_only_and_dont_clear() {
     let depth_only = world.spawn();
     world.add_component(
         depth_only,
-        Camera3D {
-            priority: 1,
-            clear_mode: CameraClearMode::DepthOnly,
-            ..make_camera()
-        },
+        make_camera()
+            .with_priority(1)
+            .with_clear_mode(CameraClearMode::DepthOnly),
     );
     world.add_component(depth_only, WorldTransform3D::identity());
 
@@ -338,11 +295,9 @@ fn active_camera_output_honors_depth_only_and_dont_clear() {
     let dont_clear = world.spawn();
     world.add_component(
         dont_clear,
-        Camera3D {
-            priority: 2,
-            clear_mode: CameraClearMode::DontClear,
-            ..make_camera()
-        },
+        make_camera()
+            .with_priority(2)
+            .with_clear_mode(CameraClearMode::DontClear),
     );
     world.add_component(dont_clear, WorldTransform3D::identity());
 
@@ -369,7 +324,7 @@ fn camera_output_viewport_uses_physical_target_size() {
 
     let output = settings.render_output(None, true, None);
     assert_eq!(
-        output.viewport().pixel_rect(1920, 1080),
+        acacia_render::engine::viewport_pixel_rect(output.viewport(), 1920, 1080),
         CameraViewportPixels {
             x: 0,
             y: 0,
@@ -381,17 +336,20 @@ fn camera_output_viewport_uses_physical_target_size() {
 
 #[test]
 fn partial_camera_viewport_does_not_cover_whole_target() {
-    let viewport = CameraViewport {
-        x: 0.25,
-        y: 0.0,
-        width: 0.5,
-        height: 1.0,
-    }
-    .pixel_rect(1920, 1080);
+    let viewport = acacia_render::engine::viewport_pixel_rect(
+        CameraViewport {
+            x: 0.25,
+            y: 0.0,
+            width: 0.5,
+            height: 1.0,
+        },
+        1920,
+        1080,
+    );
 
     assert!(!acacia_render::driver::viewport_covers_target(viewport, 1920, 1080));
     assert!(acacia_render::driver::viewport_covers_target(
-        CameraViewport::FULL.pixel_rect(1920, 1080),
+        acacia_render::engine::viewport_pixel_rect(CameraViewport::FULL, 1920, 1080),
         1920,
         1080
     ));
@@ -406,7 +364,7 @@ fn camera_uniforms_computation() {
         scale: Vec3::ONE,
     };
 
-    let pre_exposure = camera.exposure.exposure_multiplier_at(camera.exposure.ev100);
+    let pre_exposure = camera.exposure().exposure_multiplier_at(camera.exposure().ev100);
     let view = acacia_render3d::current_render_view_from_camera_3d(Entity::new(1, 0), &camera, &transform);
     let uniforms = camera_uniforms(&camera, &transform, pre_exposure, &view, 0);
 
@@ -497,10 +455,11 @@ fn resolve_lod_gpu_mesh_swaps_to_selected_lod_with_fallbacks() {
     let mut buffers = BufferStore::new();
     let mut store = MeshGpuStore::new();
 
-    let multi_lod = MeshFilter {
-        mesh: loaded_mesh_handle(3),
-        lod_meshes: vec![loaded_mesh_handle(30), loaded_mesh_handle(60), loaded_mesh_handle(90)],
-    };
+    let multi_lod = MeshFilter::new(loaded_mesh_handle(3)).with_lod_meshes(vec![
+        loaded_mesh_handle(30),
+        loaded_mesh_handle(60),
+        loaded_mesh_handle(90),
+    ]);
 
     // Forced LOD index picks the matching LOD mesh's index_count.
     let lod1 = resolve_lod_gpu_mesh(&multi_lod, 1, &mut store, &gpu, &mut buffers).expect("LOD 1 mesh resolves");
@@ -518,10 +477,7 @@ fn resolve_lod_gpu_mesh_swaps_to_selected_lod_with_fallbacks() {
     assert_eq!(oob.index_count, 3, "out-of-range index uses primary mesh");
 
     // Common case: no LOD meshes authored -> primary mesh at any level.
-    let no_lod = MeshFilter {
-        mesh: loaded_mesh_handle(12),
-        lod_meshes: Vec::new(),
-    };
+    let no_lod = MeshFilter::new(loaded_mesh_handle(12));
     let primary =
         resolve_lod_gpu_mesh(&no_lod, 3, &mut store, &gpu, &mut buffers).expect("no-LOD entity resolves primary mesh");
     assert_eq!(primary.index_count, 12, "empty lod_meshes uses primary mesh");
@@ -529,10 +485,7 @@ fn resolve_lod_gpu_mesh_swaps_to_selected_lod_with_fallbacks() {
     // Selected LOD asset not yet loaded -> primary mesh fallback (no pop).
     let loading: Handle<Mesh> = Handle::new(AssetId::new());
     loading.set_loading();
-    let pending_lod = MeshFilter {
-        mesh: loaded_mesh_handle(7),
-        lod_meshes: vec![loading],
-    };
+    let pending_lod = MeshFilter::new(loaded_mesh_handle(7)).with_lod_meshes(vec![loading]);
     let fallback = resolve_lod_gpu_mesh(&pending_lod, 0, &mut store, &gpu, &mut buffers)
         .expect("unloaded LOD mesh falls back to primary");
     assert_eq!(
@@ -554,13 +507,7 @@ fn camera_collection_skips_disabled_renderers() {
     let mut spawn_mesh = |skinned: bool| {
         let entity = world.spawn();
         world.add_component(entity, WorldTransform3D::identity());
-        world.add_component(
-            entity,
-            MeshFilter {
-                mesh: loaded_mesh_handle(3),
-                lod_meshes: Vec::new(),
-            },
-        );
+        world.add_component(entity, MeshFilter::new(loaded_mesh_handle(3)));
         world.add_component(entity, MeshRenderer::default());
         if skinned {
             world.add_component(entity, SkinnedMeshRenderer::default());
@@ -644,11 +591,9 @@ fn prepare_instance_table_billboard_collection_and_finalize_draws_work_on_gpu() 
     );
     world.add_component(
         billboard,
-        BillboardRenderer {
-            material: mat_id,
-            size: Vec2::new(1.0, 1.0),
-            ..Default::default()
-        },
+        BillboardRenderer::default()
+            .with_material(mat_id)
+            .with_size(Vec2::new(1.0, 1.0)),
     );
 
     let mut visibility = VisibilityBitset3D::new();
@@ -801,20 +746,8 @@ fn collect_skinned_entity_builds_draw_command_and_override() {
 
     let skinned = world.spawn();
     world.add_component(skinned, WorldTransform3D::identity());
-    world.add_component(
-        skinned,
-        MeshFilter {
-            mesh: loaded_mesh_handle(3),
-            lod_meshes: Vec::new(),
-        },
-    );
-    world.add_component(
-        skinned,
-        MeshRenderer {
-            material: mat_id,
-            ..Default::default()
-        },
-    );
+    world.add_component(skinned, MeshFilter::new(loaded_mesh_handle(3)));
+    world.add_component(skinned, MeshRenderer::default().with_material(mat_id));
     let mut skinned_renderer = SkinnedMeshRenderer::default();
     skinned_renderer.set_skinning(
         vec![Mat4::IDENTITY],

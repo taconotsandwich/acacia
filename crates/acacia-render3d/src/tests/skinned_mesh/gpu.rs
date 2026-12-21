@@ -55,7 +55,7 @@ fn weight_packing_preserves_target_and_weight_bits() {
 #[test]
 fn packed_inputs_preserve_weights_and_column_major_skin_matrices() {
     let mut renderer = test_renderer();
-    renderer.set_morphs(two_targets(), vec![weight(1, 0.75)]);
+    renderer.set_morphs_internal(two_targets(), vec![weight(1, 0.75)]);
     let layout = renderer_layout(&renderer, 3);
     let words = pack_deformation_inputs(&renderer, layout);
 
@@ -70,7 +70,7 @@ fn packed_inputs_preserve_weights_and_column_major_skin_matrices() {
 #[test]
 fn deformation_params_match_packed_word_offsets() {
     let mut renderer = test_renderer();
-    renderer.set_morphs(two_targets(), vec![weight(0, 1.0), weight(1, 0.5)]);
+    renderer.set_morphs_internal(two_targets(), vec![weight(0, 1.0), weight(1, 0.5)]);
     let layout = renderer_layout(&renderer, 3);
     let params = deformation_params(3, &renderer, layout);
     assert_eq!(size_of::<DeformationParams>(), 32);
@@ -108,14 +108,14 @@ fn deformation_validation_rejects_mismatched_or_invalid_inputs() {
     assert!(!valid_deformation_inputs(&mesh, &renderer));
 
     let mut renderer = test_renderer();
-    renderer.set_morphs(
+    renderer.set_morphs_internal(
         morph_set(3, vec![(vec![[f32::INFINITY, 0.0, 0.0]; 3], Vec::new())]),
         vec![weight(0, 1.0)],
     );
     assert!(!valid_deformation_inputs(&mesh, &renderer));
 
     let mut renderer = test_renderer();
-    renderer.set_morphs(two_targets(), vec![weight(0, 1.0); 3]);
+    renderer.set_morphs_internal(two_targets(), vec![weight(0, 1.0); 3]);
     assert!(!valid_deformation_inputs(&mesh, &renderer));
 }
 
@@ -124,7 +124,7 @@ fn unskinned_renderers_deform_with_skinning_off() {
     let mesh = triangle_mesh(MeshVertexAttributes::PositionNormal);
     let mut renderer = SkinnedMeshRenderer::default();
     assert!(valid_deformation_inputs(&mesh, &renderer));
-    renderer.set_morphs(two_targets(), vec![weight(1, 0.5)]);
+    renderer.set_morphs_internal(two_targets(), vec![weight(1, 0.5)]);
     assert!(valid_deformation_inputs(&mesh, &renderer));
 
     renderer.set_skin_matrices(vec![glam::Mat4::IDENTITY]);
@@ -152,7 +152,7 @@ fn layout_bytes_and_input_validation_boundaries() {
     let mesh = triangle_mesh(MeshVertexAttributes::PositionNormal);
     let mut renderer = test_renderer();
     let targets = two_targets();
-    renderer.set_morphs(Arc::clone(&targets), vec![weight(0, 0.25), weight(1, 0.75)]);
+    renderer.set_morphs_internal(Arc::clone(&targets), vec![weight(0, 0.25), weight(1, 0.75)]);
     assert!(valid_deformation_inputs(&mesh, &renderer));
 
     // Zero-weight influence slots may carry an out-of-range joint index safely.
@@ -287,13 +287,13 @@ fn skinned_store_decisions_judge_recreate_rebind_staleness_and_limits() {
 fn skinned_update_plan_detects_each_changed_input_independently() {
     let mut renderer = test_renderer();
     let targets = two_targets();
-    renderer.set_morphs(Arc::clone(&targets), vec![weight(0, 0.5)]);
+    renderer.set_morphs_internal(Arc::clone(&targets), vec![weight(0, 0.5)]);
     let layout = renderer_layout(&renderer, 3);
     let params = deformation_params(3, &renderer, layout);
 
     let idle = plan_skinned_update(
         renderer.influences_revision(),
-        renderer.morph_revision(),
+        renderer.morph_revision_internal(),
         renderer.skin_matrices_revision(),
         params,
         3,
@@ -308,7 +308,7 @@ fn skinned_update_plan_detects_each_changed_input_independently() {
     renderer.set_skin_matrices(vec![glam::Mat4::IDENTITY]);
     let mat_only = plan_skinned_update(
         renderer.influences_revision(),
-        renderer.morph_revision(),
+        renderer.morph_revision_internal(),
         renderer.skin_matrices_revision() - 1,
         params,
         3,
@@ -320,10 +320,10 @@ fn skinned_update_plan_detects_each_changed_input_independently() {
     assert!(mat_only.upload_skin_matrices);
     assert!(!mat_only.upload_params);
 
-    renderer.set_morphs(targets, vec![weight(0, 0.25), weight(1, 0.75)]);
+    renderer.set_morphs_internal(targets, vec![weight(0, 0.25), weight(1, 0.75)]);
     let morph_and_params = plan_skinned_update(
         renderer.influences_revision() - 1,
-        renderer.morph_revision() - 1,
+        renderer.morph_revision_internal() - 1,
         renderer.skin_matrices_revision(),
         params,
         3,
@@ -340,7 +340,7 @@ fn skinned_update_plan_detects_each_changed_input_independently() {
 fn skinned_input_state_and_empty_store_preserve_revisions_on_missing_buffers() {
     let mut renderer = test_renderer();
     let targets = two_targets();
-    renderer.set_morphs(Arc::clone(&targets), vec![weight(0, 0.5)]);
+    renderer.set_morphs_internal(Arc::clone(&targets), vec![weight(0, 0.5)]);
     let layout = renderer_layout(&renderer, 3);
     let params = deformation_params(3, &renderer, layout);
     let mut state = SkinnedInputState::new(
@@ -354,7 +354,7 @@ fn skinned_input_state_and_empty_store_preserve_revisions_on_missing_buffers() {
     let mut uploads = FrameUploadBatch::new();
 
     assert!(update_skinned_input_state(&mut state, 3, &renderer, &buffers, &mut uploads).is_ok());
-    assert_eq!(state.geometry_revision, renderer.geometry_revision());
+    assert_eq!(state.geometry_revision, renderer.geometry_revision_internal());
 
     renderer.set_skin_matrices(vec![glam::Mat4::IDENTITY]);
     assert!(update_skinned_input_state(&mut state, 3, &renderer, &buffers, &mut uploads).is_err());
@@ -378,9 +378,9 @@ fn skinned_input_state_and_empty_store_preserve_revisions_on_missing_buffers() {
         layout,
         &renderer,
     );
-    renderer.set_morphs(targets, vec![weight(0, 0.25)]);
+    renderer.set_morphs_internal(targets, vec![weight(0, 0.25)]);
     assert!(update_skinned_input_state(&mut morph_state, 3, &renderer, &buffers, &mut uploads).is_err());
-    assert_ne!(morph_state.morph_revision, renderer.morph_revision());
+    assert_ne!(morph_state.morph_revision, renderer.morph_revision_internal());
 
     let mut params_state = SkinnedInputState::new(
         GpuBufferId::PLACEHOLDER,

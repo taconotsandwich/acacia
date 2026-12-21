@@ -29,34 +29,28 @@ fn qualify(gpu: &GpuDevice) {
             );
             scene.world_mut().resource_mut::<MaterialStore>().insert(
                 card,
-                PbrMaterial {
-                    base_color: acacia_core::Color::new(0.8, 0.8, 0.8, 1.0),
-                    roughness: 1.0,
-                    ..Default::default()
-                },
+                PbrMaterial::default()
+                    .with_base_color(acacia_core::Color::new(0.8, 0.8, 0.8, 1.0))
+                    .with_roughness(1.0),
             );
             scene.spawn(
-                DirectionalLight3D {
-                    atmosphere_light: AtmosphereLight::Primary,
-                    color: Vec3::Y,
-                    intensity: 1000.0,
-                    casts_shadows: false,
-                    ..Default::default()
-                },
+                DirectionalLight3D::default()
+                    .with_atmosphere_light(AtmosphereLight::Primary)
+                    .with_color(Vec3::Y)
+                    .with_intensity(1000.0)
+                    .with_casts_shadows(false),
                 WorldTransform3D {
                     rotation: Quat::from_rotation_arc(Vec3::Z, -towards_sun),
                     ..Default::default()
                 },
             );
             let cloud = scene.spawn(
-                VolumetricClouds {
-                    coverage: 1.0,
-                    extinction: 0.1,
-                    scattering_albedo: 0.0,
-                    wind: glam::Vec2::ZERO,
-                    casts_shadows: false,
-                    ..Default::default()
-                },
+                VolumetricClouds::default()
+                    .with_coverage(1.0)
+                    .with_extinction(0.1)
+                    .with_scattering_albedo(0.0)
+                    .with_wind(glam::Vec2::ZERO)
+                    .with_casts_shadows(false),
                 WorldTransform3D::default(),
             );
             let _ = center(&mut scene);
@@ -66,7 +60,10 @@ fn qualify(gpu: &GpuDevice) {
                 "{config} ({label}): hidden PBR card requires a probe: {uncaptured:?}"
             );
             let entity = probe(&mut scene, ReflectionProbeUpdate::OnDemand, false);
-            assert!(ReflectionProbe::request_capture(scene.world_mut(), entity));
+            assert!(acacia_light3d::engine::request_reflection_probe_capture(
+                scene.world_mut(),
+                entity
+            ));
             let clear = center(&mut scene);
             scene.world_mut().resource::<FrameTarget>().render_result().unwrap();
             assert!(
@@ -78,12 +75,15 @@ fn qualify(gpu: &GpuDevice) {
                 .world_mut()
                 .get_component_mut::<VolumetricClouds>(cloud)
                 .unwrap()
-                .casts_shadows = true;
+                .set_casts_shadows(true);
             scene
                 .world_mut()
                 .resource_mut::<AcaciaRenderer>()
                 .add_feature(Box::new(super::controls::CaptureError));
-            assert!(ReflectionProbe::request_capture(scene.world_mut(), entity));
+            assert!(acacia_light3d::engine::request_reflection_probe_capture(
+                scene.world_mut(),
+                entity
+            ));
             let _ = center(&mut scene);
             let error = scene.world_mut().resource::<FrameTarget>().render_result().unwrap_err();
             super::controls::assert_capture_orphan_error(&error, &format!("{config} ({label})"));
@@ -110,7 +110,10 @@ fn qualify(gpu: &GpuDevice) {
                     "the independently refined oblique corridor is clear and preserves captured sunlight",
                 );
             }
-            assert!(ReflectionProbe::request_capture(scene.world_mut(), entity));
+            assert!(acacia_light3d::engine::request_reflection_probe_capture(
+                scene.world_mut(),
+                entity
+            ));
             unchanged(
                 center(&mut scene),
                 shadowed,
@@ -122,13 +125,16 @@ fn qualify(gpu: &GpuDevice) {
                 .world_mut()
                 .get_component_mut::<VolumetricClouds>(cloud)
                 .unwrap()
-                .casts_shadows = false;
+                .set_casts_shadows(false);
             unchanged(
                 center(&mut scene),
                 shadowed,
                 "OnDemand keeps the prior complete captured cube",
             );
-            assert!(ReflectionProbe::request_capture(scene.world_mut(), entity));
+            assert!(acacia_light3d::engine::request_reflection_probe_capture(
+                scene.world_mut(),
+                entity
+            ));
             let recovered = center(&mut scene);
             scene.world_mut().resource::<FrameTarget>().render_result().unwrap();
             unchanged(

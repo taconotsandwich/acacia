@@ -22,14 +22,14 @@ pub(crate) fn look_orthographically(app: &mut App, camera3d: Entity) {
     app.world
         .get_component_mut::<Camera3D>(camera3d)
         .unwrap()
-        .projection_type = ProjectionType::Orthographic {
-        left: -half,
-        right: half,
-        bottom: -half,
-        top: half,
-        near: 0.1,
-        far: 1000.0,
-    };
+        .set_projection_type(ProjectionType::Orthographic {
+            left: -half,
+            right: half,
+            bottom: -half,
+            top: half,
+            near: 0.1,
+            far: 1000.0,
+        });
     *app.world.get_component_mut::<WorldTransform3D>(camera3d).unwrap() = WorldTransform3D {
         position: Vec3::new(0.0, 0.0, 111.0),
         rotation: Quat::from_rotation_y(PI),
@@ -49,28 +49,14 @@ fn spawn_blue_quad(app: &mut App) {
     let material = MaterialId(AssetId::new());
     app.world.resource_mut::<MaterialStore>().insert(
         material,
-        UnlitMaterial {
-            base_color: acacia_core::Color::new(0.0, 0.0, 1.0, 1.0),
-            ..Default::default()
-        },
+        UnlitMaterial::default().with_base_color(acacia_core::Color::new(0.0, 0.0, 1.0, 1.0)),
     );
     app.world.register_component::<MeshFilter>("MeshFilter");
     app.world.register_component::<MeshRenderer>("MeshRenderer");
     let quad = app.world.spawn();
-    app.world.add_component(
-        quad,
-        MeshFilter {
-            mesh: loaded(cube_mesh()),
-            lod_meshes: Vec::new(),
-        },
-    );
-    app.world.add_component(
-        quad,
-        MeshRenderer {
-            material,
-            ..Default::default()
-        },
-    );
+    app.world.add_component(quad, MeshFilter::new(loaded(cube_mesh())));
+    app.world
+        .add_component(quad, MeshRenderer::default().with_material(material));
     // World x = pixel x - 32 and world y = 32 - pixel y; the unit cube is
     // centred on its position.
     let side = SIZE as f32;

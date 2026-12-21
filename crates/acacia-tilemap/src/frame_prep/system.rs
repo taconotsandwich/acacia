@@ -153,8 +153,8 @@ pub(super) fn tilemap_lookup_table_key(
         tileset: tileset_asset,
         atlas: tileset.atlas.id(),
         atlas_size_px: [
-            (atlas.width.max(1) as f32).to_bits(),
-            (atlas.height.max(1) as f32).to_bits(),
+            (atlas.width().max(1) as f32).to_bits(),
+            (atlas.height().max(1) as f32).to_bits(),
         ],
         tile_count: tileset.tiles.len() as u32,
         animation_step: 0,
@@ -227,7 +227,7 @@ pub(crate) fn prepare_tilemap_frame(world: &mut World, camera: Option<&RenderCam
         return;
     };
     let viewport = camera_viewport(world, camera);
-    let culling_mask = camera.camera.culling_mask;
+    let culling_mask = camera.camera.culling_mask();
     let ppu = world
         .get_resource::<PixelsPerUnit>()
         .map(|ppu| *ppu)
@@ -340,7 +340,7 @@ pub(crate) fn prepare_tilemap_frame(world: &mut World, camera: Option<&RenderCam
         if range.is_empty() {
             continue;
         }
-        let atlas_texture = atlas.gpu_texture.or_else(|| {
+        let atlas_texture = acacia_render2d::engine::atlas_gpu_texture(&atlas).or_else(|| {
             world
                 .get_resource::<SpriteAtlasTextures>()
                 .and_then(|cache| cache.get(atlas_id))
