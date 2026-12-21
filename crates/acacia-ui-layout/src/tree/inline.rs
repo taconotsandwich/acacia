@@ -249,10 +249,24 @@ impl InlineContext<'_, '_, '_> {
         if self.performs_layout() && !candidates.is_empty() {
             self.atomic_candidates.push((child, candidates));
         }
+        let last_baseline = {
+            let entry = self.tree.node(child);
+            let is_table = entry.table.is_some();
+            let block_scroll = !is_table
+                && matches!(entry.style.display, taffy::Display::Block | taffy::Display::FlowRoot)
+                && entry.style.overflow.y.is_scroll_container();
+            if block_scroll {
+                Some(output.size.height + margin.bottom)
+            } else {
+                self.tree
+                    .last_baseline(child)
+                    .or_else(|| (!is_table && output.baselines.first.is_none()).then_some(output.size.height + margin.bottom))
+            }
+        };
         AtomicLayout {
             size: [output.size.width, output.size.height],
             margin,
-            last_baseline: self.tree.last_baseline(child),
+            last_baseline,
             first_baseline: output.baselines.first,
         }
     }
@@ -349,18 +363,50 @@ impl LayoutTree {
         if entry.inline_context {
             return entry.inline_last_baseline;
         }
-        if entry.table.is_some() || !matches!(entry.style.display, taffy::Display::Block | taffy::Display::FlowRoot) {
+        if entry.table.is_some() {
             return None;
         }
-        entry.children.iter().rev().find_map(|&child| {
-            let child_entry = self.node(child);
-            let style = &child_entry.style;
-            if style.display == taffy::Display::None || style.position.is_out_of_flow() || style.float.is_floated() {
-                return None;
+        match entry.style.display {
+            taffy::Display::Block | taffy::Display::FlowRoot => {
+                if entry.style.overflow.y.is_scroll_container() {
+                    return Some(entry.unrounded_layout.size.height + entry.unrounded_layout.margin.bottom);
+                }
+                if entry.children.is_empty() {
+                    return entry.data.resolved_baseline;
+                }
+                entry.children.iter().rev().find_map(|&child| {
+                    let child_entry = self.node(child);
+                    let style = &child_entry.style;
+                    if style.display == taffy::Display::None
+                        || style.position.is_out_of_flow()
+                        || style.float.is_floated()
+                    {
+                        return None;
+                    }
+                    self.last_baseline(child)
+                        .map(|baseline| child_entry.unrounded_layout.location.y + baseline)
+                })
             }
-            self.last_baseline(child)
-                .map(|baseline| child_entry.unrounded_layout.location.y + baseline)
-        })
+            taffy::Display::Flex | taffy::Display::Grid => {
+                let mut last_inflow: Option<taffy::NodeId> = None;
+                for &child in entry.children.iter().rev() {
+                    let child_entry = self.node(child);
+                    let style = &child_entry.style;
+                    if style.display == taffy::Display::None || style.position.is_out_of_flow() {
+                        continue;
+                    }
+                    last_inflow.get_or_insert(child);
+                    if let Some(baseline) = self.last_baseline(child) {
+                        return Some(child_entry.unrounded_layout.location.y + baseline);
+                    }
+                }
+                last_inflow.map(|child| {
+                    let child_entry = self.node(child);
+                    child_entry.unrounded_layout.location.y + child_entry.unrounded_layout.size.height
+                })
+            }
+            taffy::Display::None => None,
+        }
     }
 }
 
