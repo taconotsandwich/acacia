@@ -25,21 +25,17 @@ fn area_light(app: &mut acacia_app::App, scene: Scene) -> acacia_ecs::Entity {
     match scene.shape {
         Shape::Rect(size) => app.world.add_component(
             entity,
-            RectLight {
-                intensity: scene.power,
-                size,
-                casts_shadows: scene.casts_shadows,
-                ..Default::default()
-            },
+            RectLight::default()
+                .with_intensity(scene.power)
+                .with_size(size)
+                .with_casts_shadows(scene.casts_shadows),
         ),
         Shape::Disc(radius) => app.world.add_component(
             entity,
-            DiscLight {
-                intensity: scene.power,
-                radius,
-                casts_shadows: scene.casts_shadows,
-                ..Default::default()
-            },
+            DiscLight::default()
+                .with_intensity(scene.power)
+                .with_radius(radius)
+                .with_casts_shadows(scene.casts_shadows),
         ),
     }
     app.world.add_component(

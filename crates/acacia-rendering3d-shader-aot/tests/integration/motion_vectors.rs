@@ -375,20 +375,8 @@ pub(super) fn spawn_cube(app: &mut App, material: impl Material, min: Vec2) -> E
     let id = MaterialId(AssetId::new());
     app.world.resource_mut::<MaterialStore>().insert(id, material);
     let cube = app.world.spawn();
-    app.world.add_component(
-        cube,
-        MeshFilter {
-            mesh: loaded(cube_mesh()),
-            lod_meshes: Vec::new(),
-        },
-    );
-    app.world.add_component(
-        cube,
-        MeshRenderer {
-            material: id,
-            ..Default::default()
-        },
-    );
+    app.world.add_component(cube, MeshFilter::new(loaded(cube_mesh())));
+    app.world.add_component(cube, MeshRenderer::default().with_material(id));
     app.world.add_component(cube, covering(min));
     cube
 }
@@ -408,28 +396,20 @@ pub(super) fn covering(min: Vec2) -> WorldTransform3D {
 }
 
 pub(super) fn unlit_blue() -> UnlitMaterial {
-    UnlitMaterial {
-        base_color: acacia_core::Color::new(0.0, 0.0, 1.0, 1.0),
-        ..Default::default()
-    }
+    UnlitMaterial::default().with_base_color(acacia_core::Color::new(0.0, 0.0, 1.0, 1.0))
 }
 
 /// A black PBR material, which the deferred path draws, glowing blue.
 fn glowing_blue() -> PbrMaterial {
-    let exposure = Camera3D::default().exposure;
-    PbrMaterial {
-        base_color: acacia_core::Color::BLACK,
-        emissive_color: [0.0, 0.0, 1.0],
-        emissive_strength: 1.0 / exposure.exposure_multiplier_at(exposure.ev100),
-        ..Default::default()
-    }
+    let exposure = Camera3D::default().exposure();
+    PbrMaterial::default()
+        .with_base_color(acacia_core::Color::BLACK)
+        .with_emissive_color([0.0, 0.0, 1.0])
+        .with_emissive_strength(1.0 / exposure.exposure_multiplier_at(exposure.ev100))
 }
 
 fn lit_blue() -> LitMaterial {
-    LitMaterial {
-        base_color: acacia_core::Color::new(0.0, 0.0, 1.0, 1.0),
-        ..Default::default()
-    }
+    LitMaterial::default().with_base_color(acacia_core::Color::new(0.0, 0.0, 1.0, 1.0))
 }
 
 fn spawn_front_directional_light(app: &mut App) {
@@ -462,14 +442,7 @@ fn moving_lit_and_unlit_meshes_write_object_motion() {
     let lit_min = Vec2::new(8.75, 40.25);
     let moving = [
         (
-            spawn_cube(
-                &mut app,
-                UnlitMaterial {
-                    double_sided: true,
-                    ..unlit_blue()
-                },
-                unlit_min - MOVE,
-            ),
+            spawn_cube(&mut app, unlit_blue().with_double_sided(true), unlit_min - MOVE),
             unlit_min,
         ),
         (spawn_cube(&mut app, lit_blue(), lit_min - MOVE), lit_min),
@@ -529,7 +502,7 @@ fn gpu_driven_instances_keep_their_own_previous_transforms() {
             .render_scale = scale;
         let second = app.world.spawn();
         let mut second_camera = app.world.get_component::<Camera3D>(camera).unwrap().clone();
-        second_camera.priority += 1;
+        second_camera.set_priority(second_camera.priority() + 1);
         let mut second_transform = *app.world.get_component::<WorldTransform3D>(camera).unwrap();
         second_transform.position.x += 64.0;
         app.world.add_component(second, second_camera);

@@ -26,11 +26,11 @@ pub(super) fn qualify(gpu: &GpuDevice) {
                 thickness: 0.0,
                 ..Default::default()
             };
-            base.profile.scatter_distance = 1e-6;
-            base.profile.scatter_color = Vec3::ONE;
-            base.profile.thickness_range = Vec2::ZERO;
-            base.profile.ior = 1.0;
-            base.profile.transmission_tint = Vec3::ZERO;
+            base.profile.set_scatter_distance(1e-6);
+            base.profile.set_scatter_color(Vec3::ONE);
+            base.profile.set_thickness_range(Vec2::ZERO);
+            base.profile.set_ior(1.0);
+            base.profile.set_transmission_tint(Vec3::ZERO);
             let unity_off = render(gpu, &shaders, &probe, &raw, State::Back, base);
             let unity = render(
                 gpu,
@@ -39,14 +39,11 @@ pub(super) fn qualify(gpu: &GpuDevice) {
                 &raw,
                 State::Back,
                 Case {
-                    profile: acacia_material::DiffusionProfile {
-                        transmission_tint: Vec3::ONE,
-                        ..base.profile
-                    },
+                    profile: base.profile.with_transmission_tint(Vec3::ONE),
                     ..base
                 },
             );
-            base.profile.ior = 1.4;
+            base.profile.set_ior(1.4);
             let off = render(gpu, &shaders, &probe, &raw, State::Back, base);
             let back = render(
                 gpu,
@@ -55,10 +52,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
                 &raw,
                 State::Back,
                 Case {
-                    profile: acacia_material::DiffusionProfile {
-                        transmission_tint: Vec3::ONE,
-                        ..base.profile
-                    },
+                    profile: base.profile.with_transmission_tint(Vec3::ONE),
                     ..base
                 },
             );
@@ -81,8 +75,8 @@ pub(super) fn qualify(gpu: &GpuDevice) {
                     }
                     let p = point(&back, x, y, 22);
                     let normal = point(&back, x, y, 12).normalize();
-                    let (coarse, _) = emitter.mean(p, -normal, f64::from(base.profile.ior), 512);
-                    let (mean, support) = emitter.mean(p, -normal, f64::from(base.profile.ior), 1024);
+                    let (coarse, _) = emitter.mean(p, -normal, f64::from(base.profile.ior()), 512);
+                    let (mean, support) = emitter.mean(p, -normal, f64::from(base.profile.ior()), 1024);
                     assert!(support > 100, "actual contributing finite back hemisphere");
                     assert!(
                         mean > 0.0 && (mean - coarse).abs() < 1e-4,
@@ -92,7 +86,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
                     min_support = min_support.min(support);
                     let exit = reference::interface(
                         normal.dot((-p).normalize()).clamp(0.0, 1.0),
-                        f64::from(base.profile.ior),
+                        f64::from(base.profile.ior()),
                     );
                     for c in 0..3 {
                         let incident = unity.value(x, y, 16 + c) - unity_off.value(x, y, 16 + c);

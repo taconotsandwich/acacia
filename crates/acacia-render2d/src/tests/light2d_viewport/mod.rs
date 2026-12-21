@@ -136,7 +136,7 @@ fn lighting_reconstructs_world_positions_over_the_target_or_the_cameras_viewport
     run_system(&mut world);
     let vp = world.resource::<LightViewport2D>();
     // A pass lights all of the target, or just the camera's viewport.
-    let own = vp.viewport.pixel_rect(800, 640);
+    let own = acacia_render::engine::viewport_pixel_rect(vp.viewport, 800, 640);
     for rect in [(0, 0, 800, 640), (own.x, own.y, own.width, own.height)] {
         let [cx, cy, hw, hh] = vp.uniform_over(800, 640, rect);
         let (x, y, width, height) = (rect.0 as f32, rect.1 as f32, rect.2 as f32, rect.3 as f32);

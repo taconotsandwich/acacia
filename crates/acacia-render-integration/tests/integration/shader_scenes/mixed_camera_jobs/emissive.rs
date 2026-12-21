@@ -2,7 +2,7 @@
 //! same on the forward paths as on the deferred one.
 
 use acacia_gpu::GpuDevice;
-use acacia_material::{AlphaMode, MATERIAL_FLAG_TRANSMISSION, PbrMaterial};
+use acacia_material::{AlphaMode, PbrMaterial, Transmission};
 use acacia_render3d::Camera3D;
 
 use super::{NO_EXTRA, Pixel, world_space_pixels};
@@ -11,17 +11,15 @@ use super::{NO_EXTRA, Pixel, world_space_pixels};
 /// [`world_space_app`](super::world_space_app) in, glowing blue as bright as
 /// the default exposure maps to white.
 pub(super) fn glowing_blue() -> PbrMaterial {
-    PbrMaterial {
-        base_color: acacia_core::Color::BLACK,
-        emissive_color: [0.0, 0.0, 1.0],
-        emissive_strength: 1.0 / default_pre_exposure(),
-        ..Default::default()
-    }
+    PbrMaterial::default()
+        .with_base_color(acacia_core::Color::BLACK)
+        .with_emissive_color([0.0, 0.0, 1.0])
+        .with_emissive_strength(1.0 / default_pre_exposure())
 }
 
 /// The factor the default camera's Fixed exposure scales scene light by.
 pub(super) fn default_pre_exposure() -> f32 {
-    let exposure = Camera3D::default().exposure;
+    let exposure = Camera3D::default().exposure();
     exposure.exposure_multiplier_at(exposure.ev100)
 }
 
@@ -46,10 +44,7 @@ fn a_blended_emissive_pbr_material_glows_as_it_does_deferred() {
     };
     // Blending at full opacity sends the box down the forward path and draws
     // it as it would be drawn opaque.
-    let blended = PbrMaterial {
-        alpha_mode: AlphaMode::Blend,
-        ..glowing_blue()
-    };
+    let blended = glowing_blue().with_alpha_mode(AlphaMode::Blend);
     check_same_as_deferred(&gpu, &blended);
 }
 
@@ -60,11 +55,10 @@ fn a_transmissive_emissive_pbr_material_glows_as_it_does_deferred() {
     };
     // Transmission sends the box down the forward transmissive path, and its
     // black base lets nothing of the scene through.
-    let transmissive = PbrMaterial {
-        transmission: 1.0,
-        lobe_flags: MATERIAL_FLAG_TRANSMISSION,
-        ..glowing_blue()
-    };
+    let transmissive = glowing_blue().with_transmission(Transmission {
+        factor: 1.0,
+        ..Default::default()
+    });
     check_same_as_deferred(&gpu, &transmissive);
 }
 
@@ -76,10 +70,7 @@ fn emissive_luminance_is_exposed_by_the_camera() {
     let disabled = ["acacia::world_sprites"];
     // One nit is far below what the default daylight exposure lifts to the
     // display, so it stays dark.
-    let one_nit = PbrMaterial {
-        emissive_strength: 1.0,
-        ..glowing_blue()
-    };
+    let one_nit = glowing_blue().with_emissive_strength(1.0);
     let [_, dim, _] = world_space_pixels(&gpu, 1, &one_nit, None, &disabled, NO_EXTRA);
     assert!(
         dim[..3].iter().all(|&channel| channel <= 8),

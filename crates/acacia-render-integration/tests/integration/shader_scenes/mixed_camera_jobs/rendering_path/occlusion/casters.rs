@@ -13,7 +13,7 @@ enum Caster {
 }
 
 fn add_caster(app: &mut acacia_app::App, kind: Caster) {
-    use acacia_material::{AlphaMode, Clearcoat, PbrMaterial, Sheen};
+    use acacia_material::{AlphaMode, Clearcoat, Sheen};
     use acacia_render3d::{
         InstanceData, InstanceRange, StaticInstanceBatch, StaticInstanceBatches, StaticInstanceOwner,
     };
@@ -45,13 +45,12 @@ fn add_caster(app: &mut acacia_app::App, kind: Caster) {
             assert_eq!(material.shading_path(), acacia_material::ShadingPath::ForwardOpaque);
         }
         Caster::Transmissive => {
-            material = PbrMaterial {
-                transmission: 1.0,
-                lobe_flags: acacia_material::MATERIAL_FLAG_TRANSMISSION,
-                ..material
-            };
+            material.set_transmission(acacia_material::Transmission {
+                factor: 1.0,
+                ..Default::default()
+            });
         }
-        Caster::Blended => material.alpha_mode = AlphaMode::Blend,
+        Caster::Blended => material.set_alpha_mode(AlphaMode::Blend),
         _ => {}
     }
     let id = MaterialId(AssetId::new());
@@ -85,20 +84,12 @@ fn add_caster(app: &mut acacia_app::App, kind: Caster) {
             }],
         );
     } else {
+        app.world.add_component(entity, MeshFilter::new(loaded(cube_mesh())));
         app.world.add_component(
             entity,
-            MeshFilter {
-                mesh: loaded(cube_mesh()),
-                lod_meshes: Vec::new(),
-            },
-        );
-        app.world.add_component(
-            entity,
-            MeshRenderer {
-                material: id,
-                casts_shadows: !matches!(kind, Caster::Disabled),
-                ..Default::default()
-            },
+            MeshRenderer::default()
+                .with_material(id)
+                .with_casts_shadows(!matches!(kind, Caster::Disabled)),
         );
         app.world.add_component(entity, transform);
     }
@@ -117,11 +108,12 @@ fn secondary_shadow_pixel(
     app.world
         .resource_mut::<acacia_render::RenderTargetSettings>()
         .render_scale = scale;
-    app.world
-        .get_component_mut::<Camera3D>(secondary)
-        .unwrap()
-        .exposure
-        .ev100 = 0.0;
+    {
+        let cam = app.world.get_component_mut::<Camera3D>(secondary).unwrap();
+        let mut exposure = cam.exposure();
+        exposure.ev100 = 0.0;
+        cam.set_exposure(exposure);
+    }
     *app.world.get_component_mut::<WorldTransform3D>(secondary).unwrap() = WorldTransform3D {
         position: FACE + 120.0 * Vec3::Z,
         rotation: Quat::from_rotation_y(PI),
@@ -132,16 +124,14 @@ fn secondary_shadow_pixel(
     let primary = app.world.spawn();
     app.world.add_component(
         primary,
-        Camera3D {
-            priority: 10,
-            viewport: acacia_render::camera::CameraViewport {
+        Camera3D::default()
+            .with_priority(10)
+            .with_viewport(acacia_render::camera::CameraViewport {
                 x: 0.0,
                 y: 0.0,
                 width: 0.125,
                 height: 0.125,
-            },
-            ..Default::default()
-        },
+            }),
     );
     app.world.add_component(
         primary,
@@ -221,7 +211,12 @@ fn directional_shadows_include_casters_behind_the_camera() {
             rotation: Quat::from_rotation_y(PI),
             scale: Vec3::ONE,
         };
-        app.world.get_component_mut::<Camera3D>(camera).unwrap().exposure.ev100 = 0.0;
+        {
+            let cam = app.world.get_component_mut::<Camera3D>(camera).unwrap();
+            let mut exposure = cam.exposure();
+            exposure.ev100 = 0.0;
+            cam.set_exposure(exposure);
+        }
         app.world
             .resource_mut::<acacia_light3d::shadow::ShadowConfig>()
             .max_distance = 60.0;
@@ -254,7 +249,7 @@ fn directional_shadows_include_casters_behind_the_camera() {
         app.world
             .get_component_mut::<MeshRenderer>(caster)
             .unwrap()
-            .casts_shadows = false;
+            .set_casts_shadows(false);
         let unshadowed = pixel(&render(&mut app, &target, &gpu), super::super::super::SIZE / 2);
         assert!(
             near(lit, unshadowed, 4),

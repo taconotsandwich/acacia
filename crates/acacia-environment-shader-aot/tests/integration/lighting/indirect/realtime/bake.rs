@@ -31,16 +31,14 @@ fn check_editor_bake(gpu: &GpuDevice) {
                 .world_mut()
                 .get_component_mut::<ReflectionProbe>(entity)
                 .unwrap()
-                .importance = 10;
+                .set_importance(10);
         }
         let entity = scene.spawn(
-            ReflectionProbe {
-                mode: ReflectionProbeMode::Baked,
-                update: ReflectionProbeUpdate::OnDemand,
-                importance: -10,
-                culling_mask: 2,
-                ..Default::default()
-            },
+            ReflectionProbe::default()
+                .with_mode(ReflectionProbeMode::Baked)
+                .with_update(ReflectionProbeUpdate::OnDemand)
+                .with_importance(-10)
+                .with_culling_mask(2),
             WorldTransform3D::default(),
         );
         assert!(
@@ -93,7 +91,11 @@ fn check_editor_bake(gpu: &GpuDevice) {
                 .all(|&value| half::f16::from_bits(value).is_finite())
         );
         assert_eq!(
-            scene.world_mut().get_component::<ReflectionProbe>(entity).unwrap().mode,
+            scene
+                .world_mut()
+                .get_component::<ReflectionProbe>(entity)
+                .unwrap()
+                .mode(),
             ReflectionProbeMode::Baked
         );
 

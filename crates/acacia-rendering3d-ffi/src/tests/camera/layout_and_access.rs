@@ -153,9 +153,9 @@
                 let camera = world
                     .get_component::<acacia_render3d::Camera3D>(acacia_core::Entity::from(entity))
                     .expect("the set adds the camera");
-                assert_eq!(camera.zone_anchor, Some(acacia_core::Entity::new(9, 2)));
+                assert_eq!(camera.zone_anchor(), Some(acacia_core::Entity::new(9, 2)));
                 assert_eq!(
-                    camera.renderer.asset(),
+                    acacia_render3d::engine::camera_3d_renderer(camera).asset(),
                     Some(acacia_core::AssetId::from_uuid(uuid::Uuid::from_bytes(
                         [0x33; 16]
                     )))
@@ -172,15 +172,14 @@
         enter_world(&mut world, |scope| {
             let entity = acacia_entity_create();
             let e = acacia_core::Entity::from(entity);
-            let authored = acacia_render3d::Camera3D {
-                exposure: acacia_render3d::ExposureSettings {
+            let authored = acacia_render3d::Camera3D::default().with_exposure(
+                acacia_render3d::ExposureSettings {
                     mode: Some(acacia_render::camera::ExposureMode::Physical),
                     ev100: 9.5,
                     compensation: 1.25,
                     ..acacia_render3d::ExposureSettings::default()
                 },
-                ..acacia_render3d::Camera3D::default()
-            };
+            );
             scope.with_mut(|world| world.add_component(e, authored));
 
             let mut ffi = get_cam(entity);
@@ -189,13 +188,13 @@
 
             scope.with_mut(|world| {
                 let camera = world.get_component::<acacia_render3d::Camera3D>(e).unwrap();
-                assert_eq!(camera.priority, 12);
+                assert_eq!(camera.priority(), 12);
                 assert_eq!(
-                    camera.exposure.mode,
+                    camera.exposure().mode,
                     Some(acacia_render::camera::ExposureMode::Physical)
                 );
-                assert_eq!(camera.exposure.ev100, 9.5);
-                assert_eq!(camera.exposure.compensation, 1.25);
+                assert_eq!(camera.exposure().ev100, 9.5);
+                assert_eq!(camera.exposure().compensation, 1.25);
             });
         })
         .expect("no world is bound");
@@ -309,7 +308,7 @@
                 let camera = world
                     .get_component::<acacia_render3d::Camera3D>(acacia_core::Entity::from(entity))
                     .unwrap();
-                assert_eq!(camera.exposure.ev100, -3.0);
+                assert_eq!(camera.exposure().ev100, -3.0);
             });
         })
         .expect("no world is bound");
@@ -343,7 +342,7 @@
                 let camera = world
                     .get_component::<acacia_render3d::Camera3D>(acacia_core::Entity::from(entity))
                     .unwrap();
-                assert_eq!(camera.culling_mask, 0b1010);
+                assert_eq!(camera.culling_mask(), 0b1010);
             });
         })
         .expect("no world is bound");
@@ -510,7 +509,7 @@
                         world
                             .get_component::<acacia_render3d::Camera3D>(entity.into())
                             .unwrap()
-                            .environment_effects
+                            .environment_effects()
                             .bits(),
                         bits
                     );

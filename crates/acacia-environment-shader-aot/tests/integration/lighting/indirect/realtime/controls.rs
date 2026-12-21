@@ -87,14 +87,12 @@ fn indirect_args(scene: &mut LitScene) -> Vec<DrawIndexedIndirectArgs> {
 }
 
 fn fallback_material() -> PbrMaterial {
-    PbrMaterial {
-        base_color: acacia_core::Color::BLACK,
-        metallic: 1.0,
-        roughness: 0.05,
-        emissive_color: [0.0, 1.0, 0.0],
-        emissive_strength: 16.0,
-        ..Default::default()
-    }
+    PbrMaterial::default()
+        .with_base_color(acacia_core::Color::BLACK)
+        .with_metallic(1.0)
+        .with_roughness(0.05)
+        .with_emissive_color([0.0, 1.0, 0.0])
+        .with_emissive_strength(16.0)
 }
 
 fn camera_type(scene: &mut LitScene, entity: Entity, render_type: CameraRenderType) {
@@ -102,16 +100,12 @@ fn camera_type(scene: &mut LitScene, entity: Entity, render_type: CameraRenderTy
         .world_mut()
         .get_component_mut::<Camera3D>(entity)
         .unwrap()
-        .render_type = render_type;
+        .set_render_type(render_type);
 }
 
 fn reflective_receiver(scene: &mut LitScene, camera: Entity) {
     camera_type(scene, camera, CameraRenderType::Base);
-    scene.paint(PbrMaterial {
-        metallic: 1.0,
-        roughness: 0.05,
-        ..Default::default()
-    });
+    scene.paint(PbrMaterial::default().with_metallic(1.0).with_roughness(0.05));
 }
 
 fn check_default_restoration(gpu: &GpuDevice, check_indirect: bool) {
@@ -135,7 +129,7 @@ fn check_default_restoration(gpu: &GpuDevice, check_indirect: bool) {
             .world_mut()
             .get_component_mut::<Camera3D>(camera)
             .unwrap()
-            .render_type = CameraRenderType::Overlay;
+            .set_render_type(CameraRenderType::Overlay);
         let authored = scene.world_mut().get_component::<Camera3D>(camera).unwrap().clone();
         let baseline = center(&mut scene);
         scene.world_mut().resource::<FrameTarget>().render_result().unwrap();
@@ -158,7 +152,7 @@ fn check_default_restoration(gpu: &GpuDevice, check_indirect: bool) {
         scene
             .world_mut()
             .query_each::<(Entity, &MeshRenderer), Active, ()>(|(entity, renderer)| {
-                if renderer.material == material {
+                if renderer.material() == material {
                     emitters.push(entity);
                 }
             });
@@ -167,9 +161,12 @@ fn check_default_restoration(gpu: &GpuDevice, check_indirect: bool) {
             .world_mut()
             .get_component_mut::<MeshRenderer>(emitters[0])
             .unwrap()
-            .casts_shadows = false;
+            .set_casts_shadows(false);
         let entity = probe(&mut scene, ReflectionProbeUpdate::OnDemand, false);
-        assert!(ReflectionProbe::request_capture(scene.world_mut(), entity));
+        assert!(acacia_light3d::engine::request_reflection_probe_capture(
+            scene.world_mut(),
+            entity
+        ));
         let captured = center(&mut scene);
         let captured_args = indirect_args(&mut scene);
         scene.world_mut().resource::<FrameTarget>().render_result().unwrap();
@@ -197,9 +194,9 @@ fn check_default_restoration(gpu: &GpuDevice, check_indirect: bool) {
             );
         }
         let actual = scene.world_mut().get_component::<Camera3D>(camera).unwrap();
-        assert_eq!(actual.render_type, authored.render_type);
-        assert_eq!(actual.culling_mask, authored.culling_mask);
-        assert_eq!(actual.target_texture, authored.target_texture);
+        assert_eq!(actual.render_type(), authored.render_type());
+        assert_eq!(actual.culling_mask(), authored.culling_mask());
+        assert_eq!(actual.target_texture(), authored.target_texture());
         assert_eq!(actual.projection_matrix(), authored.projection_matrix());
         drop(actual);
         unchanged(
@@ -213,7 +210,10 @@ fn check_default_restoration(gpu: &GpuDevice, check_indirect: bool) {
             .world_mut()
             .resource_mut::<AcaciaRenderer>()
             .add_feature(Box::new(CaptureError));
-        assert!(ReflectionProbe::request_capture(scene.world_mut(), entity));
+        assert!(acacia_light3d::engine::request_reflection_probe_capture(
+            scene.world_mut(),
+            entity
+        ));
         let failed_capture = center(&mut scene);
         let error = scene.world_mut().resource::<FrameTarget>().render_result().unwrap_err();
         assert_capture_orphan_error(&error, &format!("{config}: reached capture graph error"));
@@ -317,11 +317,7 @@ fn check_hdr_formats(gpu: &GpuDevice) {
             scene.world_mut().insert_resource(sky(gpu, Vec3::ZERO));
             scene.world_mut().register_component::<RenderLayers>("RenderLayers");
             scene.orient_receiver(Quat::IDENTITY, 1);
-            scene.paint(PbrMaterial {
-                metallic: 1.0,
-                roughness: 0.05,
-                ..Default::default()
-            });
+            scene.paint(PbrMaterial::default().with_metallic(1.0).with_roughness(0.05));
             let baked = packed_probes(&mut scene, vec![solid(Vec3::Z * 16.0)], false);
             let positive = center(&mut scene);
             scene.world_mut().resource::<FrameTarget>().render_result().unwrap();
@@ -342,7 +338,10 @@ fn check_hdr_formats(gpu: &GpuDevice) {
                 Vec3::Z,
             );
             let entity = probe(&mut scene, ReflectionProbeUpdate::OnDemand, false);
-            assert!(ReflectionProbe::request_capture(scene.world_mut(), entity));
+            assert!(acacia_light3d::engine::request_reflection_probe_capture(
+                scene.world_mut(),
+                entity
+            ));
             let captured = center(&mut scene);
             scene.world_mut().resource::<FrameTarget>().render_result().unwrap();
             assert!(

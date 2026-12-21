@@ -135,7 +135,10 @@ fn shadow_output(gpu: &GpuDevice, array: bool, casters: bool, contribute: bool) 
         cascade_count: 2,
         ..Default::default()
     };
-    app.world.get_component_mut::<Camera3D>(camera).unwrap().clear_mode = CameraClearMode::DontClear;
+    app.world
+        .get_component_mut::<Camera3D>(camera)
+        .unwrap()
+        .set_clear_mode(CameraClearMode::DontClear);
     sun(&mut app);
     let model_layout = app.world.resource::<ShadowDepthPipelineRes>().model_bg_layout;
     let shaders = app.world.resource::<ShaderVariantCache>().library().clone();
@@ -432,7 +435,10 @@ fn dont_clear_directional_shadows_release_a_removed_caster() {
     assert!(lit_clears_depth);
     assert!(lit_depth.is_finite() && lit_depth > 0.0 && lit_depth < 1.0);
     assert!(lit_albedo[..3].iter().all(|channel| *channel >= 128));
-    app.world.get_component_mut::<Camera3D>(camera).unwrap().clear_mode = CameraClearMode::DontClear;
+    app.world
+        .get_component_mut::<Camera3D>(camera)
+        .unwrap()
+        .set_clear_mode(CameraClearMode::DontClear);
 
     let no_caster = pixel(&render(&mut app, &target, &gpu), 32);
     let (held_depth, held_albedo, clears_depth) = receiver_sample(&app, &gpu, &frames, receiver);

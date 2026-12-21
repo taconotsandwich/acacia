@@ -142,7 +142,7 @@ FaceCamera = false
             .unwrap()
             .get()
             .unwrap()
-            .pixels_per_unit,
+            .pixels_per_unit(),
         2.0
     );
 

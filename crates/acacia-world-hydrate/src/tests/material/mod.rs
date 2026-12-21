@@ -13,13 +13,7 @@ fn world_with_material_renderer(material_id: AssetId) -> World {
     world.register_component::<MeshRenderer>("MeshRenderer");
     world.insert_resource(MaterialStore::new());
     let entity = world.spawn();
-    world.add_component(
-        entity,
-        MeshRenderer {
-            material: MaterialId(material_id),
-            ..Default::default()
-        },
-    );
+    world.add_component(entity, MeshRenderer::default().with_material(MaterialId(material_id)));
     world
 }
 

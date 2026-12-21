@@ -104,12 +104,12 @@ fn prepare_collected_tilemap(
             Vec2::splat(16.0),
         ))],
     };
-    let atlas = TextureAtlas {
+    let atlas = acacia_render2d::engine::texture_atlas_from_data(acacia_render2d::engine::TextureAtlasData {
         width: 16,
         height: 16,
         gpu_texture: atlas_texture,
         ..Default::default()
-    };
+    });
     let tilemap = Tilemap2D::with_tiles(
         Handle::new(AssetId::new()),
         Handle::new(AssetId::new()),

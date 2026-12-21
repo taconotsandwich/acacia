@@ -9,13 +9,7 @@ fn camera_world(effects: CameraEffects) -> World {
     let mut world = zoned_world();
     world.register_component::<Camera3D>("Camera3D");
     let camera = world.spawn();
-    world.add_component(
-        camera,
-        Camera3D {
-            effects,
-            ..Camera3D::default()
-        },
-    );
+    world.add_component(camera, Camera3D::default().with_effects(effects));
     world.insert_resource(CurrentRenderCamera {
         entity: Some(camera),
         is_main: true,
@@ -223,7 +217,7 @@ fn camera_motion_blur_requests_one_settling_frame_after_a_scene_edit() {
     world
         .get_component_mut::<Camera3D>(key.camera.unwrap())
         .unwrap()
-        .effects = CameraEffects::NONE;
+        .set_effects(CameraEffects::NONE);
     store.invalidate_convergence();
     let history = store.begin(key, shape, Some(projection), &mut pool);
     let convergence = history.state().get_or_default::<RenderConvergence>();
@@ -261,7 +255,7 @@ fn view_camera_effects_stay_suppressed_when_zones_enable_them() {
     world.resource_mut::<crate::CameraEffectAvailability>().enabled = true;
     assert_eq!(effect_passes(&world), (true, true));
     assert_eq!(
-        world.get_component::<Camera3D>(editor).unwrap().effects,
+        world.get_component::<Camera3D>(editor).unwrap().effects(),
         CameraEffects::NONE,
         "view availability never rewrites authored effects"
     );

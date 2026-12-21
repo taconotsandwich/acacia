@@ -43,12 +43,10 @@ fn still_frame_writes(gpu: &GpuDevice, extra: Extra, local_shadow: bool) -> Vec<
         let light = app.world.spawn();
         app.world.add_component(
             light,
-            acacia_light3d::PointLight3D {
-                intensity: 80000.0,
-                range: 1000.0,
-                casts_shadows: true,
-                ..Default::default()
-            },
+            acacia_light3d::PointLight3D::default()
+                .with_intensity(80000.0)
+                .with_range(1000.0)
+                .with_casts_shadows(true),
         );
         app.world.add_component(
             light,

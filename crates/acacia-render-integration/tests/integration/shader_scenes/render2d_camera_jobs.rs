@@ -78,13 +78,16 @@ fn spawn_camera(app: &mut App, camera: Camera2D, position: Vec2) {
 }
 
 fn camera(priority: i32, viewport: [f32; 4], mode: CameraClearMode, background: [f32; 4]) -> Camera2D {
-    Camera2D {
-        priority,
-        viewport,
-        clear_mode: mode as u8,
-        background_color: background,
-        ..Default::default()
-    }
+    Camera2D::default()
+        .with_priority(priority)
+        .with_viewport(acacia_render::CameraViewport {
+            x: viewport[0],
+            y: viewport[1],
+            width: viewport[2],
+            height: viewport[3],
+        })
+        .with_clear_mode(mode)
+        .with_background_color(background)
 }
 
 fn render(app: &mut App, gpu: &GpuDevice, output: GpuTextureId) -> Vec<u8> {
@@ -216,18 +219,12 @@ fn each_camera2d_draws_only_the_layers_in_its_culling_mask() {
     // Both cameras see the whole tile; only the first draws its layer.
     spawn_camera(
         &mut app,
-        Camera2D {
-            culling_mask: 1 << 2,
-            ..camera(0, [0.0, 0.0, 0.5, 1.0], CameraClearMode::SolidColor, RED)
-        },
+        camera(0, [0.0, 0.0, 0.5, 1.0], CameraClearMode::SolidColor, RED).with_culling_mask(1 << 2),
         Vec2::ZERO,
     );
     spawn_camera(
         &mut app,
-        Camera2D {
-            culling_mask: RenderLayers::DEFAULT.0,
-            ..camera(1, [0.5, 0.0, 0.5, 1.0], CameraClearMode::SolidColor, TEAL)
-        },
+        camera(1, [0.5, 0.0, 0.5, 1.0], CameraClearMode::SolidColor, TEAL).with_culling_mask(RenderLayers::DEFAULT.0),
         Vec2::ZERO,
     );
 
@@ -266,30 +263,22 @@ fn a_camera2d_renders_into_its_target_texture_at_the_targets_size() {
     // x = 32, texture pixel 8.
     spawn_camera(
         &mut app,
-        Camera2D {
-            culling_mask: 1 << 2,
-            target_texture: target.value(),
-            ..camera(0, [0.0, 0.0, 1.0, 1.0], CameraClearMode::SolidColor, RED)
-        },
+        camera(0, [0.0, 0.0, 1.0, 1.0], CameraClearMode::SolidColor, RED)
+            .with_culling_mask(1 << 2)
+            .with_target_texture(target.value()),
         Vec2::new(40.0, 0.0),
     );
     // Second on the texture, so it fills its own viewport there.
     spawn_camera(
         &mut app,
-        Camera2D {
-            target_texture: target.value(),
-            ..camera(1, [0.75, 0.0, 0.25, 1.0], CameraClearMode::SolidColor, TEAL)
-        },
+        camera(1, [0.75, 0.0, 0.25, 1.0], CameraClearMode::SolidColor, TEAL).with_target_texture(target.value()),
         Vec2::splat(1000.0),
     );
     // First on the window, so it clears all of it; it does not see the tile's
     // layer.
     spawn_camera(
         &mut app,
-        Camera2D {
-            culling_mask: RenderLayers::DEFAULT.0,
-            ..camera(2, [0.5, 0.0, 0.5, 1.0], CameraClearMode::SolidColor, TEAL)
-        },
+        camera(2, [0.5, 0.0, 0.5, 1.0], CameraClearMode::SolidColor, TEAL).with_culling_mask(RenderLayers::DEFAULT.0),
         Vec2::ZERO,
     );
 
@@ -480,8 +469,11 @@ fn sprite_preparation_skips_outputs_that_do_not_draw_the_sprite_feature() {
                 [0.0, 0.0, 0.0, 1.0],
             );
             if priority == 1 {
-                view.clear_mode = CameraClearMode::DontClear as u8;
-                view.renderer = acacia_render::camera::AcaciaRenderer2DId(id);
+                view.set_clear_mode(CameraClearMode::DontClear);
+                acacia_render2d::engine::set_camera_2d_renderer(
+                    &mut view,
+                    acacia_render::camera::AcaciaRenderer2DId(id),
+                );
             }
             spawn_camera(&mut app, view, Vec2::ZERO);
         }

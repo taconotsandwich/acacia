@@ -37,10 +37,13 @@ pub fn camera_clear_reaches_the_frame_target(fixture: &Fixture) {
     for channel in [0, 1] {
         let frames = exposures.map(|ev100| {
             let camera = app.world.get_component_mut::<Camera3D>(camera).unwrap();
-            camera.clear_mode = CameraClearMode::SolidColor;
-            camera.clear_color = [0.0, 0.0, 0.0, 1.0];
-            camera.clear_color[channel] = 1.0;
-            camera.exposure.ev100 = ev100;
+            camera.set_clear_mode(CameraClearMode::SolidColor);
+            let mut clear_color = [0.0, 0.0, 0.0, 1.0];
+            clear_color[channel] = 1.0;
+            camera.set_clear_color(clear_color);
+            let mut exposure = camera.exposure();
+            exposure.ev100 = ev100;
+            camera.set_exposure(exposure);
             app.run_frame(FrameExecution::UpdateAndRender);
             let textures = app.world.resource::<TextureStore>();
             pollster::block_on(acacia_gpu::read_texture_rgba8(

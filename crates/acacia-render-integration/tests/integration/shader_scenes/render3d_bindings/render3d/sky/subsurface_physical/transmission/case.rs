@@ -48,13 +48,12 @@ impl Default for Case {
         Self {
             label: "baseline",
             light: Light::Directional,
-            profile: DiffusionProfile {
-                scatter_color: Vec3::new(1.0, 0.4, 0.15),
-                scatter_distance: 0.05,
-                transmission_tint: Vec3::new(0.8, 0.5, 0.25),
-                ior: 1.4,
-                thickness_range: Vec2::new(0.01, 0.02),
-            },
+            profile: DiffusionProfile::default()
+                .with_scatter_color(Vec3::new(1.0, 0.4, 0.15))
+                .with_scatter_distance(0.05)
+                .with_transmission_tint(Vec3::new(0.8, 0.5, 0.25))
+                .with_ior(1.4)
+                .with_thickness_range(Vec2::new(0.01, 0.02)),
             mask: 1.0,
             thickness: 0.25,
             base: [0.5, 0.5, 0.5, 1.0],
@@ -130,25 +129,34 @@ pub(super) fn setup(app: &mut App, state: State, case: Case) {
         .collect();
     assert_eq!(cameras.len(), 1);
     let camera = app.world.get_component_mut::<Camera3D>(cameras[0]).unwrap();
-    camera.projection_type = ProjectionType::Orthographic {
+    camera.set_projection_type(ProjectionType::Orthographic {
         left: -1.0,
         right: 1.0,
         bottom: -1.0,
         top: 1.0,
         near: 0.1,
         far: 10.0,
-    };
-    camera.exposure.mode = Some(ExposureMode::Fixed);
-    camera.exposure.ev100 = case.ev100;
+    });
+    let mut exposure = camera.exposure();
+    exposure.mode = Some(ExposureMode::Fixed);
+    exposure.ev100 = case.ev100;
+    camera.set_exposure(exposure);
     let ids: Vec<_> = app.world.resource::<MaterialStore>().iter().map(|(id, _)| id).collect();
     assert_eq!(ids.len(), 1);
     let store = app.world.resource_mut::<MaterialStore>();
     let material = store.get_mut::<PbrMaterial>(ids[0]).unwrap();
-    material.diffusion_profile = Some(loaded(case.profile));
-    material.subsurface_mask = case.mask;
-    material.subsurface_thickness = case.thickness;
-    material.base_color = acacia_core::Color::new(case.base[0], case.base[1], case.base[2], case.base[3]);
-    material.transmission_texture = case.volume.map(texture);
+    material.set_subsurface(acacia_material::Subsurface {
+        profile: Some(loaded(case.profile)),
+        mask: case.mask,
+        thickness: case.thickness,
+        texture_asset: case.volume.map(texture),
+    });
+    material.set_base_color(acacia_core::Color::new(
+        case.base[0],
+        case.base[1],
+        case.base[2],
+        case.base[3],
+    ));
     let meshes: Vec<_> = app
         .world
         .entities()
@@ -158,7 +166,7 @@ pub(super) fn setup(app: &mut App, state: State, case: Case) {
     app.world
         .get_component_mut::<MeshRenderer>(meshes[0])
         .unwrap()
-        .casts_shadows = false;
+        .set_casts_shadows(false);
     let lights: Vec<_> = app
         .world
         .entities()
@@ -188,68 +196,58 @@ pub(super) fn setup(app: &mut App, state: State, case: Case) {
         Light::Directional => {
             app.world.add_component(
                 entity,
-                DirectionalLight3D {
-                    intensity,
-                    casts_shadows: case.shadows,
-                    contact_shadows: case.contacts,
-                    ..Default::default()
-                },
+                DirectionalLight3D::default()
+                    .with_intensity(intensity)
+                    .with_casts_shadows(case.shadows)
+                    .with_contact_shadows(case.contacts),
             );
         }
         Light::Point => {
             app.world.register_component::<PointLight3D>("PointLight3D");
             app.world.add_component(
                 entity,
-                PointLight3D {
-                    intensity,
-                    range: 8.0,
-                    casts_shadows: case.shadows,
-                    contact_shadows: case.contacts,
-                    shadow_resolution: 256,
-                    ..Default::default()
-                },
+                PointLight3D::default()
+                    .with_intensity(intensity)
+                    .with_range(8.0)
+                    .with_casts_shadows(case.shadows)
+                    .with_contact_shadows(case.contacts)
+                    .with_shadow_resolution(256),
             );
         }
         Light::Spot => {
             app.world.register_component::<SpotLight>("SpotLight");
             app.world.add_component(
                 entity,
-                SpotLight {
-                    intensity,
-                    range: 8.0,
-                    inner_angle: 20.0_f32.to_radians(),
-                    outer_angle: 40.0_f32.to_radians(),
-                    casts_shadows: case.shadows,
-                    contact_shadows: case.contacts,
-                    shadow_resolution: 256,
-                    ..Default::default()
-                },
+                SpotLight::default()
+                    .with_intensity(intensity)
+                    .with_range(8.0)
+                    .with_inner_angle(20.0_f32.to_radians())
+                    .with_outer_angle(40.0_f32.to_radians())
+                    .with_casts_shadows(case.shadows)
+                    .with_contact_shadows(case.contacts)
+                    .with_shadow_resolution(256),
             );
         }
         Light::Rect => {
             app.world.register_component::<RectLight>("RectLight");
             app.world.add_component(
                 entity,
-                RectLight {
-                    intensity,
-                    size: Vec2::ONE,
-                    casts_shadows: false,
-                    contact_shadows: false,
-                    ..Default::default()
-                },
+                RectLight::default()
+                    .with_intensity(intensity)
+                    .with_size(Vec2::ONE)
+                    .with_casts_shadows(false)
+                    .with_contact_shadows(false),
             );
         }
         Light::Disc => {
             app.world.register_component::<DiscLight>("DiscLight");
             app.world.add_component(
                 entity,
-                DiscLight {
-                    intensity,
-                    radius: 0.5,
-                    casts_shadows: false,
-                    contact_shadows: false,
-                    ..Default::default()
-                },
+                DiscLight::default()
+                    .with_intensity(intensity)
+                    .with_radius(0.5)
+                    .with_casts_shadows(false)
+                    .with_contact_shadows(false),
             );
         }
     }

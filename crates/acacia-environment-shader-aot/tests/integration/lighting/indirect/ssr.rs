@@ -51,19 +51,13 @@ fn check_miss(gpu: &GpuDevice) {
             ..Default::default()
         });
         enabled(&mut scene, false);
-        scene.paint(PbrMaterial {
-            metallic: 0.0,
-            roughness: 0.2,
-            ..Default::default()
-        });
+        scene.paint(PbrMaterial::default().with_metallic(0.0).with_roughness(0.2));
         scene.spawn(
-            PointLight3D {
-                color: Vec3::X,
-                intensity: 800.0,
-                range: 10.0,
-                casts_shadows: false,
-                ..Default::default()
-            },
+            PointLight3D::default()
+                .with_color(Vec3::X)
+                .with_intensity(800.0)
+                .with_range(10.0)
+                .with_casts_shadows(false),
             WorldTransform3D {
                 position: Vec3::new(2.0, 0.0, 2.0),
                 ..Default::default()

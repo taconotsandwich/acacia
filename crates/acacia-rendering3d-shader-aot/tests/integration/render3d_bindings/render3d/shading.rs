@@ -18,7 +18,8 @@ fn pbr_groups(fixture: &mut Fixture, material: &PbrMaterial) -> [GpuBindGroupId;
         &[geometry::instance(0.0)],
     )
     .unwrap();
-    let (_, material) = material.create_bind_group(
+    let (_, material) = acacia_material::engine::pbr_create_bind_group(
+        material,
         &gpu,
         &mut fixture.buffers,
         &mut fixture.groups,
@@ -68,13 +69,14 @@ fn forward_scene(fixture: &Fixture, sources: &LightingSources<'_>) -> (api::Bind
 /// Glass drawn blended reflects the same ambient light as glass drawn by the
 /// transmissive pass: the half it transmits reflects none.
 pub fn blended_glass_reflects_the_ambient_transmissive_glass_does(fixture: &mut Fixture) {
-    let glass = PbrMaterial {
-        base_color: acacia_core::Color::WHITE,
-        metallic: 0.0,
-        transmission: 0.5,
-        lobe_flags: MATERIAL_FLAG_TRANSMISSION,
-        ..Default::default()
-    };
+    let glass = PbrMaterial::default()
+        .with_base_color(acacia_core::Color::WHITE)
+        .with_metallic(0.0)
+        .with_transmission(acacia_material::Transmission {
+            factor: 0.5,
+            ..Default::default()
+        })
+        .with_lobe_flags(MATERIAL_FLAG_TRANSMISSION);
     let groups = pbr_groups(fixture, &glass);
     let sky = crate::uniform_sky::uniform_sky(&fixture.gpu, 0.03);
     let sources = LightingSources {
@@ -188,12 +190,10 @@ fn upload(fixture: &mut Fixture, lights: &[GpuLight3D]) {
 
 /// The model and material groups of the surface [`GBUFFER`] holds.
 fn surface_groups(fixture: &mut Fixture) -> [GpuBindGroupId; 2] {
-    let surface = PbrMaterial {
-        base_color: acacia_core::Color::new(0.8, 0.6, 0.4, 1.0),
-        metallic: 64.0 / 255.0,
-        roughness: 128.0 / 255.0,
-        ..Default::default()
-    };
+    let surface = PbrMaterial::default()
+        .with_base_color(acacia_core::Color::new(0.8, 0.6, 0.4, 1.0))
+        .with_metallic(64.0 / 255.0)
+        .with_roughness(128.0 / 255.0);
     pbr_groups(fixture, &surface)
 }
 

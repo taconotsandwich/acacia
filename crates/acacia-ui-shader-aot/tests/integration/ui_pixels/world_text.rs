@@ -26,14 +26,12 @@ fn text_pixels(gpu: &acacia_gpu::GpuDevice, text: &str, visible: bool, viewport:
             app.world.add_component(entity, WorldTransform2D::identity());
             app.world.add_component(
                 entity,
-                TextRenderer {
-                    text: text.into(),
-                    font_size: 24.0,
-                    pixels_per_unit: 32.0,
-                    color: acacia_core::Color::new(1.0, 0.0, 0.0, 0.5),
-                    visible,
-                    ..Default::default()
-                },
+                TextRenderer::default()
+                    .with_text(text)
+                    .with_font_size(24.0)
+                    .with_pixels_per_unit(32.0)
+                    .with_color(acacia_core::Color::new(1.0, 0.0, 0.0, 0.5))
+                    .with_visible(visible),
             );
             if viewport {
                 let mut providers = CameraViewportProviders::new();
@@ -118,14 +116,12 @@ fn scaled_world_text_renderer_renders_crisp_sdf_glyphs() {
             app.world.add_component(entity, WorldTransform2D::identity());
             app.world.add_component(
                 entity,
-                TextRenderer {
-                    text: "O".into(),
-                    font_size: 10.0,
-                    pixels_per_unit: 40.0,
-                    color: acacia_core::Color::new(1.0, 1.0, 1.0, 1.0),
-                    visible: true,
-                    ..Default::default()
-                },
+                TextRenderer::default()
+                    .with_text("O")
+                    .with_font_size(10.0)
+                    .with_pixels_per_unit(40.0)
+                    .with_color(acacia_core::Color::new(1.0, 1.0, 1.0, 1.0))
+                    .with_visible(true),
             );
             font_asset_sync_system(&mut app.world);
             world_text_prepare_system(&mut app.world);

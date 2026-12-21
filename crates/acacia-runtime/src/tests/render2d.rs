@@ -207,13 +207,8 @@ fn runtime_2d_render_pipeline_draws_every_camera2d() {
     acacia_render::config::assemble_default_renderers(&mut app.world).unwrap();
     let cameras = [10, -10].map(|priority| {
         let entity = app.world.spawn();
-        app.world.add_component(
-            entity,
-            Camera2D {
-                priority,
-                ..Default::default()
-            },
-        );
+        app.world
+            .add_component(entity, Camera2D::default().with_priority(priority));
         app.world.add_component(entity, WorldTransform2D::default());
         entity
     });

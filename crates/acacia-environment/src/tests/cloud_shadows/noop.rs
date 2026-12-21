@@ -83,13 +83,7 @@ fn cookie_sun_identity_follows_the_same_lowest_active_primary_and_cloud_lifecycl
     );
     let spawn = |world: &mut World, role| {
         let entity = world.spawn();
-        world.insert(
-            entity,
-            DirectionalLight3D {
-                atmosphere_light: role,
-                ..Default::default()
-            },
-        );
+        world.insert(entity, DirectionalLight3D::default().with_atmosphere_light(role));
         world.insert(entity, WorldTransform3D::default());
         entity
     };

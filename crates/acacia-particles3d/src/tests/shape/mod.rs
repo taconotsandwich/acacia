@@ -4,7 +4,7 @@ use acacia_mesh::MeshVertexAttributes;
 
 fn quad_mesh() -> Mesh {
     // Two triangles forming a unit quad in the XZ plane, normal +Y.
-    Mesh {
+    acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData {
         positions: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 1.0], [0.0, 0.0, 1.0]],
         normals: vec![[0.0, 1.0, 0.0]; 4],
         uvs: Vec::new(),
@@ -15,12 +15,12 @@ fn quad_mesh() -> Mesh {
         bounds: Aabb3D::new(glam::Vec3::ZERO, glam::Vec3::new(1.0, 0.0, 1.0)),
         vertex_format: MeshVertexAttributes::PositionNormal,
         lods: Vec::new(),
-    }
+    })
 }
 
 #[test]
 fn mesh_sample_data_from_empty_mesh_is_none() {
-    let mesh = Mesh {
+    let mesh = acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData {
         positions: vec![[0.0, 0.0, 0.0]],
         normals: Vec::new(),
         uvs: Vec::new(),
@@ -31,7 +31,7 @@ fn mesh_sample_data_from_empty_mesh_is_none() {
         bounds: Aabb3D::ZERO,
         vertex_format: MeshVertexAttributes::Position,
         lods: Vec::new(),
-    };
+    });
     assert!(MeshSampleData::from_mesh(&mesh).is_none());
 }
 
@@ -102,7 +102,7 @@ fn gpu_triangles_without_normals_use_face_normal() {
     // A mesh with no normals: the CPU triplicates the face normal across the
     // three vertices, so the packed normals are all the face normal and the
     // GPU's interpolated normal collapses to it (matching the CPU).
-    let mesh = Mesh {
+    let mesh = acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData {
         positions: vec![[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [0.0, 0.0, 2.0]],
         normals: Vec::new(),
         uvs: Vec::new(),
@@ -113,7 +113,7 @@ fn gpu_triangles_without_normals_use_face_normal() {
         bounds: Aabb3D::new(glam::Vec3::ZERO, glam::Vec3::new(2.0, 0.0, 2.0)),
         vertex_format: MeshVertexAttributes::Position,
         lods: Vec::new(),
-    };
+    });
     let data = MeshSampleData::from_mesh(&mesh).expect("one triangle");
     let tris = data.gpu_triangles();
     assert_eq!(tris.len(), 1);
@@ -133,7 +133,7 @@ fn gpu_triangles_without_normals_use_face_normal() {
 fn mesh_sample_data_without_indices_uses_sequential() {
     let mut mesh = quad_mesh();
     // Drop indices; positions become two sequential triangles (6 verts).
-    mesh.positions = vec![
+    *acacia_mesh::engine::positions_mut(&mut mesh) = vec![
         [0.0, 0.0, 0.0],
         [1.0, 0.0, 0.0],
         [1.0, 0.0, 1.0],
@@ -141,8 +141,8 @@ fn mesh_sample_data_without_indices_uses_sequential() {
         [1.0, 0.0, 1.0],
         [0.0, 0.0, 1.0],
     ];
-    mesh.normals = vec![[0.0, 1.0, 0.0]; 6];
-    mesh.indices = Vec::new();
+    *acacia_mesh::engine::normals_mut(&mut mesh) = vec![[0.0, 1.0, 0.0]; 6];
+    *acacia_mesh::engine::indices_mut(&mut mesh) = Vec::new();
     let data = MeshSampleData::from_mesh(&mesh).expect("two triangles");
     assert_eq!(data.triangle_count(), 2);
 }

@@ -278,11 +278,9 @@ pub fn lod_crossfade_dithers_complementary_pixels(fixture: &mut Fixture) {
     let model = table.bind_group().unwrap();
 
     let mut make_lit_bg = |r: f32, g: f32| {
-        acacia_material::LitMaterial {
-            base_color: acacia_core::Color::new(r, g, 0.0, 1.0),
-            ..Default::default()
-        }
-        .create_bind_group(
+        let material = acacia_material::LitMaterial::default().with_base_color(acacia_core::Color::new(r, g, 0.0, 1.0));
+        acacia_material::engine::lit_create_bind_group(
+            &material,
             &fixture.gpu,
             &mut fixture.buffers,
             &mut fixture.groups,

@@ -151,12 +151,14 @@ fn fixture(params: CaseParams, gpu: &GpuDevice) -> Fixture {
 
     let atlases: Vec<Handle<TextureAtlas>> = (0..params.atlases)
         .map(|_| {
-            loaded(TextureAtlas {
-                gpu_texture: Some(atlas_tex),
-                width: 64,
-                height: 64,
-                ..Default::default()
-            })
+            loaded(acacia_render2d::engine::texture_atlas_from_data(
+                acacia_render2d::engine::TextureAtlasData {
+                    gpu_texture: Some(atlas_tex),
+                    width: 64,
+                    height: 64,
+                    ..Default::default()
+                },
+            ))
         })
         .collect();
     let sprites: Vec<Handle<Sprite>> = atlases

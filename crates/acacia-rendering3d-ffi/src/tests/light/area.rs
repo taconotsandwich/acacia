@@ -34,19 +34,15 @@ fn area_lights_round_trip_shape_and_compute_read_only_values() {
             };
             let expected_range = |data: &FfiLight| {
                 if kind == FfiLightType::RECT {
-                    acacia_light3d::RectLight {
-                        intensity: data.intensity,
-                        size: glam::Vec2::new(data.size_x, data.size_y),
-                        ..Default::default()
-                    }
-                    .range()
+                    acacia_light3d::RectLight::default()
+                        .with_intensity(data.intensity)
+                        .with_size(glam::Vec2::new(data.size_x, data.size_y))
+                        .range()
                 } else {
-                    acacia_light3d::DiscLight {
-                        intensity: data.intensity,
-                        radius: data.radius,
-                        ..Default::default()
-                    }
-                    .range()
+                    acacia_light3d::DiscLight::default()
+                        .with_intensity(data.intensity)
+                        .with_radius(data.radius)
+                        .range()
                 }
             };
             assert_eq!(acacia_light3d_set(entity, Some(&data)), StatusCode::Ok);

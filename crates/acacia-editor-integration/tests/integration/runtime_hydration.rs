@@ -19,11 +19,9 @@ fn render3d_authoring_world() -> NodeFile {
     app.world.add_component(entity, acacia_render3d::Camera3D::default());
     app.world.add_component(
         entity,
-        acacia_light3d::DirectionalLight3D {
-            color: glam::Vec3::new(1.0, 0.9, 0.8),
-            intensity: 2.5,
-            ..Default::default()
-        },
+        acacia_light3d::DirectionalLight3D::default()
+            .with_color(glam::Vec3::new(1.0, 0.9, 0.8))
+            .with_intensity(2.5),
     );
 
     let registry = app.world.remove_resource::<NodeComponentRegistry>().unwrap();
@@ -90,7 +88,7 @@ fn enter_round_trips_render3d_components_in_headless_play() {
     let light = world
         .get_component::<acacia_light3d::DirectionalLight3D>(entity)
         .expect("DirectionalLight3D must load into the headless play world");
-    assert_eq!(light.intensity, 2.5);
+    assert_eq!(light.intensity(), 2.5);
     drop(light);
 
     let registry = world.get_resource::<NodeComponentRegistry>().unwrap();

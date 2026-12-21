@@ -300,15 +300,12 @@ fn scatter_inscatter_r(
     let cam_entity = world.spawn();
     world.add_component(
         cam_entity,
-        Camera3D {
-            projection_type: ProjectionType::Perspective {
-                fov_y: std::f32::consts::FRAC_PI_2,
-                aspect: 1.0,
-                near: 1.0,
-                far: 10.0,
-            },
-            ..Default::default()
-        },
+        Camera3D::default().with_projection_type(ProjectionType::Perspective {
+            fov_y: std::f32::consts::FRAC_PI_2,
+            aspect: 1.0,
+            near: 1.0,
+            far: 10.0,
+        }),
     );
     world.add_component(
         cam_entity,

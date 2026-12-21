@@ -113,12 +113,10 @@ impl Scene {
         let light = app.world.spawn();
         app.world.add_component(
             light,
-            DirectionalLight3D {
-                atmosphere_light: AtmosphereLight::Primary,
-                intensity: 100_000.0,
-                angular_diameter: SUN_DIAMETER,
-                ..Default::default()
-            },
+            DirectionalLight3D::default()
+                .with_atmosphere_light(AtmosphereLight::Primary)
+                .with_intensity(100_000.0)
+                .with_angular_diameter(SUN_DIAMETER),
         );
         app.world.add_component(
             light,
@@ -271,17 +269,15 @@ fn towards(elevation: f32, azimuth: f32) -> Vec3 {
 /// The camera, drawing the sky at a sunlit exposure, returning its
 /// view-projection.
 fn spawn_camera(world: &mut World) -> Mat4 {
-    let camera = Camera3D {
-        clear_mode: CameraClearMode::Sky,
-        clear_color: CLEAR,
-        exposure: ExposureSettings {
+    let camera = Camera3D::default()
+        .with_clear_mode(CameraClearMode::Sky)
+        .with_clear_color(CLEAR)
+        .with_exposure(ExposureSettings {
             mode: Some(ExposureMode::Fixed),
             ev100: EV100,
             compensation: 0.0,
             ..ExposureSettings::default()
-        },
-        ..Default::default()
-    };
+        });
     let transform = WorldTransform3D {
         position: CAMERA,
         rotation: Quat::from_rotation_x(PITCH.to_radians()),
@@ -299,26 +295,11 @@ fn spawn_box(world: &mut World) {
     let material = MaterialId(AssetId::new());
     world.resource_mut::<MaterialStore>().insert(
         material,
-        UnlitMaterial {
-            base_color: acacia_core::Color::new(1.0, 0.0, 0.0, 1.0),
-            ..Default::default()
-        },
+        UnlitMaterial::default().with_base_color(acacia_core::Color::new(1.0, 0.0, 0.0, 1.0)),
     );
     let entity = world.spawn();
-    world.add_component(
-        entity,
-        MeshFilter {
-            mesh: loaded(cube_mesh()),
-            lod_meshes: Vec::new(),
-        },
-    );
-    world.add_component(
-        entity,
-        MeshRenderer {
-            material,
-            ..Default::default()
-        },
-    );
+    world.add_component(entity, MeshFilter::new(loaded(cube_mesh())));
+    world.add_component(entity, MeshRenderer::default().with_material(material));
     world.add_component(
         entity,
         WorldTransform3D {

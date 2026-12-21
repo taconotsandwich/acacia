@@ -142,13 +142,7 @@ fn metering_weighs_the_points_by_their_distance_from_the_centre() {
 fn render_camera(world: &mut World, exposure: ExposureSettings) -> Entity {
     world.register_component::<Camera3D>("Camera3D");
     let entity = world.spawn();
-    world.add_component(
-        entity,
-        Camera3D {
-            exposure,
-            ..Camera3D::default()
-        },
-    );
+    world.add_component(entity, Camera3D::default().with_exposure(exposure));
     world.insert_resource(CurrentRenderCamera {
         entity: Some(entity),
         is_main: true,

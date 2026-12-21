@@ -18,13 +18,7 @@ fn pick_2d_path_does_not_engage_for_3d_world() {
     let handle = Handle::<Mesh>::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(cube_mesh());
-    r.app.world.add_component(
-        entity,
-        MeshFilter {
-            mesh: handle,
-            lod_meshes: Vec::new(),
-        },
-    );
+    r.app.world.add_component(entity, MeshFilter::new(handle));
     r.entity_to_node.insert(entity, "cube".to_string());
 
     assert!(!r.has_2d_editor_surface(), "3D world must not enter 2D mode");

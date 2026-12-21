@@ -18,27 +18,18 @@ fn check_realtime_capture(gpu: &GpuDevice) {
     let shaders = shader_library(gpu);
     for config in configs() {
         let mut scene = LitScene::new(gpu, &shaders, config);
-        scene.paint(PbrMaterial {
-            metallic: 1.0,
-            roughness: 0.1,
-            ..Default::default()
-        });
+        scene.paint(PbrMaterial::default().with_metallic(1.0).with_roughness(0.1));
         scene.world_mut().insert_resource(sky(gpu, Vec3::ZERO));
         let material = MaterialId(AssetId::new());
         scene.world_mut().resource_mut::<MaterialStore>().insert(
             material,
-            PbrMaterial {
-                base_color: acacia_core::Color::BLACK,
-                emissive_color: [0.0, 0.0, 1.0],
-                emissive_strength: 64.0,
-                ..Default::default()
-            },
+            PbrMaterial::default()
+                .with_base_color(acacia_core::Color::BLACK)
+                .with_emissive_color([0.0, 0.0, 1.0])
+                .with_emissive_strength(64.0),
         );
         let emitter = scene.spawn(
-            MeshRenderer {
-                material,
-                ..Default::default()
-            },
+            MeshRenderer::default().with_material(material),
             WorldTransform3D {
                 // Entirely behind the ordinary camera at z3, facing the probe.
                 position: Vec3::Z * 6.0,
@@ -46,13 +37,9 @@ fn check_realtime_capture(gpu: &GpuDevice) {
                 ..Default::default()
             },
         );
-        scene.world_mut().add_component(
-            emitter,
-            MeshFilter {
-                mesh: loaded(cube_mesh()),
-                lod_meshes: Vec::new(),
-            },
-        );
+        scene
+            .world_mut()
+            .add_component(emitter, MeshFilter::new(loaded(cube_mesh())));
         let baked = packed_probes(&mut scene, vec![solid(Vec3::Z * 16.0)], false);
         let control = center(&mut scene);
         assert!(control.z > 2.0, "{config}: baked positive control: {control:?}");
@@ -62,13 +49,11 @@ fn check_realtime_capture(gpu: &GpuDevice) {
             "{config}: hidden emission needs a reflection capture"
         );
         let probe = scene.spawn(
-            ReflectionProbe {
-                mode: ReflectionProbeMode::Realtime,
-                time_sliced: false,
-                blend_distance: 0.0,
-                box_projection: false,
-                ..Default::default()
-            },
+            ReflectionProbe::default()
+                .with_mode(ReflectionProbeMode::Realtime)
+                .with_time_sliced(false)
+                .with_blend_distance(0.0)
+                .with_box_projection(false),
             WorldTransform3D {
                 position: Vec3::Z,
                 ..Default::default()
@@ -104,11 +89,7 @@ fn runtime_scene(gpu: &GpuDevice, shaders: &Arc<ShaderLibrary>, config: Config) 
     let mut scene = LitScene::new(gpu, shaders, config);
     // Publication oracles measure this frame, before temporal reconstruction.
     scene.without_temporal_accumulation();
-    scene.paint(PbrMaterial {
-        metallic: 1.0,
-        roughness: 0.05,
-        ..Default::default()
-    });
+    scene.paint(PbrMaterial::default().with_metallic(1.0).with_roughness(0.05));
     scene.world_mut().insert_resource(sky(gpu, Vec3::ZERO));
     scene.world_mut().register_component::<RenderLayers>("RenderLayers");
     scene.orient_receiver(Quat::IDENTITY, 1);
@@ -119,23 +100,16 @@ fn emitter(scene: &mut LitScene, position: Vec3, rotation: Quat, scale: Vec3, co
     let material = MaterialId(AssetId::new());
     repaint(scene, material, color);
     let entity = scene.spawn(
-        MeshRenderer {
-            material,
-            ..Default::default()
-        },
+        MeshRenderer::default().with_material(material),
         WorldTransform3D {
             position,
             rotation,
             scale,
         },
     );
-    scene.world_mut().add_component(
-        entity,
-        MeshFilter {
-            mesh: loaded(cube_mesh()),
-            lod_meshes: Vec::new(),
-        },
-    );
+    scene
+        .world_mut()
+        .add_component(entity, MeshFilter::new(loaded(cube_mesh())));
     scene.world_mut().add_component(entity, RenderLayers(2));
     material
 }
@@ -143,26 +117,22 @@ fn emitter(scene: &mut LitScene, position: Vec3, rotation: Quat, scale: Vec3, co
 fn repaint(scene: &mut LitScene, material: MaterialId, color: Vec3) {
     scene.world_mut().resource_mut::<MaterialStore>().insert(
         material,
-        PbrMaterial {
-            base_color: acacia_core::Color::BLACK,
-            emissive_color: color.to_array(),
-            emissive_strength: 64.0,
-            ..Default::default()
-        },
+        PbrMaterial::default()
+            .with_base_color(acacia_core::Color::BLACK)
+            .with_emissive_color(color.to_array())
+            .with_emissive_strength(64.0),
     );
 }
 
 fn probe(scene: &mut LitScene, update: ReflectionProbeUpdate, sliced: bool) -> Entity {
     scene.spawn(
-        ReflectionProbe {
-            mode: ReflectionProbeMode::Realtime,
-            update,
-            time_sliced: sliced,
-            culling_mask: 2,
-            blend_distance: 0.0,
-            box_projection: false,
-            ..Default::default()
-        },
+        ReflectionProbe::default()
+            .with_mode(ReflectionProbeMode::Realtime)
+            .with_update(update)
+            .with_time_sliced(sliced)
+            .with_culling_mask(2)
+            .with_blend_distance(0.0)
+            .with_box_projection(false),
         WorldTransform3D::default(),
     )
 }
@@ -211,14 +181,17 @@ fn check_policies(gpu: &GpuDevice) {
         );
         repaint(&mut scene, card, Vec3::Y);
         unchanged(center(&mut scene), blue, "OnLoad keeps its complete image");
-        assert!(ReflectionProbe::request_capture(scene.world_mut(), entity));
+        assert!(acacia_light3d::engine::request_reflection_probe_capture(
+            scene.world_mut(),
+            entity
+        ));
         let green = center(&mut scene);
         assert!(green.y > 1.0 && green.z < 0.01, "{config}: explicit refresh{green:?}");
         scene
             .world_mut()
             .get_component_mut::<ReflectionProbe>(entity)
             .unwrap()
-            .update = ReflectionProbeUpdate::EveryFrame;
+            .set_update(ReflectionProbeUpdate::EveryFrame);
         repaint(&mut scene, card, Vec3::X);
         let red = center(&mut scene);
         assert!(red.x > 1.0 && red.y < 0.01, "{config}: EveryFrame refresh{red:?}");
@@ -226,20 +199,26 @@ fn check_policies(gpu: &GpuDevice) {
             .world_mut()
             .get_component_mut::<ReflectionProbe>(entity)
             .unwrap()
-            .update = ReflectionProbeUpdate::OnDemand;
+            .set_update(ReflectionProbeUpdate::OnDemand);
         repaint(&mut scene, card, Vec3::Z);
         unchanged(center(&mut scene), red, "OnDemand waits for request");
-        assert!(ReflectionProbe::request_capture(scene.world_mut(), entity));
+        assert!(acacia_light3d::engine::request_reflection_probe_capture(
+            scene.world_mut(),
+            entity
+        ));
         let blue = center(&mut scene);
         assert!(blue.z > 1.0 && blue.x < 0.01, "{config}: requested blue{blue:?}");
         scene
             .world_mut()
             .get_component_mut::<ReflectionProbe>(entity)
             .unwrap()
-            .time_sliced = true;
+            .set_time_sliced(true);
         let second_camera = scene.duplicate_camera();
         repaint(&mut scene, card, Vec3::Y);
-        assert!(ReflectionProbe::request_capture(scene.world_mut(), entity));
+        assert!(acacia_light3d::engine::request_reflection_probe_capture(
+            scene.world_mut(),
+            entity
+        ));
         for face in 1..6 {
             unchanged(
                 center(&mut scene),
@@ -263,16 +242,22 @@ fn check_policies(gpu: &GpuDevice) {
             .world_mut()
             .get_component_mut::<ReflectionProbe>(entity)
             .unwrap()
-            .time_sliced = false;
+            .set_time_sliced(false);
         repaint(&mut scene, card, Vec3::Z);
-        assert!(ReflectionProbe::request_capture(scene.world_mut(), entity));
+        assert!(acacia_light3d::engine::request_reflection_probe_capture(
+            scene.world_mut(),
+            entity
+        ));
         unchanged(
             center(&mut scene),
             blue,
             "fresh blue capture at EV3 matches scene radiance captured at EV0",
         );
         repaint(&mut scene, card, Vec3::Y);
-        assert!(ReflectionProbe::request_capture(scene.world_mut(), entity));
+        assert!(acacia_light3d::engine::request_reflection_probe_capture(
+            scene.world_mut(),
+            entity
+        ));
         unchanged(
             center(&mut scene),
             green,
@@ -282,17 +267,20 @@ fn check_policies(gpu: &GpuDevice) {
             .world_mut()
             .get_component_mut::<ReflectionProbe>(entity)
             .unwrap()
-            .time_sliced = true;
+            .set_time_sliced(true);
         scene.set_exposure(0.0);
         repaint(&mut scene, card, Vec3::X);
-        assert!(ReflectionProbe::request_capture(scene.world_mut(), entity));
+        assert!(acacia_light3d::engine::request_reflection_probe_capture(
+            scene.world_mut(),
+            entity
+        ));
         unchanged(center(&mut scene), green, "old image while requested cycle begins");
         unchanged(center(&mut scene), green, "old image while second face completes");
         scene
             .world_mut()
             .get_component_mut::<ReflectionProbe>(entity)
             .unwrap()
-            .culling_mask = 0;
+            .set_culling_mask(0);
         for face in 1..6 {
             unchanged(
                 center(&mut scene),
@@ -308,8 +296,11 @@ fn check_policies(gpu: &GpuDevice) {
             .world_mut()
             .get_component_mut::<ReflectionProbe>(entity)
             .unwrap()
-            .culling_mask = 2;
-        assert!(ReflectionProbe::request_capture(scene.world_mut(), entity));
+            .set_culling_mask(2);
+        assert!(acacia_light3d::engine::request_reflection_probe_capture(
+            scene.world_mut(),
+            entity
+        ));
         for _ in 1..6 {
             assert!(center(&mut scene).max_element() < 0.0001);
         }
@@ -321,8 +312,8 @@ fn check_policies(gpu: &GpuDevice) {
         assert!(center(&mut scene).max_element() < 0.0001);
         {
             let p = scene.world_mut().get_component_mut::<ReflectionProbe>(entity).unwrap();
-            p.update = ReflectionProbeUpdate::OnLoad;
-            p.time_sliced = true;
+            p.set_update(ReflectionProbeUpdate::OnLoad);
+            p.set_time_sliced(true);
         }
         scene.world_mut().set_component_enabled::<ReflectionProbe>(entity, true);
         for _ in 1..6 {
@@ -336,15 +327,15 @@ fn check_policies(gpu: &GpuDevice) {
             .world_mut()
             .get_component_mut::<ReflectionProbe>(entity)
             .unwrap()
-            .mode = ReflectionProbeMode::Baked;
+            .set_mode(ReflectionProbeMode::Baked);
         assert!(
             center(&mut scene).max_element() < 0.0001,
             "identity-free Baked cannot reuse a runtime image"
         );
         {
             let p = scene.world_mut().get_component_mut::<ReflectionProbe>(entity).unwrap();
-            p.mode = ReflectionProbeMode::Realtime;
-            p.time_sliced = false;
+            p.set_mode(ReflectionProbeMode::Realtime);
+            p.set_time_sliced(false);
         }
         assert!(center(&mut scene).x > 1.0);
         scene.despawn(entity);
@@ -391,7 +382,10 @@ fn check_orientations(gpu: &GpuDevice) {
             Vec3::new(2.0, 4.0, 0.1),
             Vec3::X,
         );
-        assert!(ReflectionProbe::request_capture(scene.world_mut(), entity));
+        assert!(acacia_light3d::engine::request_reflection_probe_capture(
+            scene.world_mut(),
+            entity
+        ));
         let frame = scene.render();
         let left = frame.pixel(frame.width / 4, frame.height / 2);
         let right = frame.pixel(frame.width * 3 / 4, frame.height / 2);
@@ -403,8 +397,11 @@ fn check_orientations(gpu: &GpuDevice) {
             .world_mut()
             .get_component_mut::<ReflectionProbe>(entity)
             .unwrap()
-            .culling_mask = 0;
-        assert!(ReflectionProbe::request_capture(scene.world_mut(), entity));
+            .set_culling_mask(0);
+        assert!(acacia_light3d::engine::request_reflection_probe_capture(
+            scene.world_mut(),
+            entity
+        ));
         assert!(
             center(&mut scene).max_element() < 0.0001,
             "{config}: no captured geometry after mask0"

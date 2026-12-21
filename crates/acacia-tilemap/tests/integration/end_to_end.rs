@@ -21,11 +21,13 @@ use glam::{IVec2, UVec2, Vec2};
 fn loaded_tileset_handle(atlas_id: AssetId, tile_size: UVec2) -> (Handle<Tileset2D>, AssetId) {
     let atlas_handle = Handle::<TextureAtlas>::new(atlas_id);
     atlas_handle.set_loading();
-    atlas_handle.set_loaded(TextureAtlas {
-        width: 64,
-        height: 64,
-        ..Default::default()
-    });
+    atlas_handle.set_loaded(acacia_render2d::engine::texture_atlas_from_data(
+        acacia_render2d::engine::TextureAtlasData {
+            width: 64,
+            height: 64,
+            ..Default::default()
+        },
+    ));
 
     let tileset_id = AssetId::new();
     let tileset_handle = Handle::<Tileset2D>::new(tileset_id);

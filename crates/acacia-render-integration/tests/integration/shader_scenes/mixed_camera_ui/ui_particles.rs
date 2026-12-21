@@ -153,33 +153,18 @@ fn ui_particles_runtime_refuses_without_vfx_plugin_and_tracks_camera_targets() {
 
     let cam_a = app.world.spawn();
     app.world.add_component(cam_a, Name::new("particles_cam"));
-    app.world.add_component(
-        cam_a,
-        Camera2D {
-            target_texture: rt_a,
-            ..Default::default()
-        },
-    );
+    app.world
+        .add_component(cam_a, Camera2D::default().with_target_texture(rt_a));
 
     let cam_b = app.world.spawn();
     app.world.add_component(cam_b, Name::new("secondary_cam"));
-    app.world.add_component(
-        cam_b,
-        Camera2D {
-            target_texture: rt_b,
-            ..Default::default()
-        },
-    );
+    app.world
+        .add_component(cam_b, Camera2D::default().with_target_texture(rt_b));
 
     let cam_hdr = app.world.spawn();
     app.world.add_component(cam_hdr, Name::new("hdr_cam"));
-    app.world.add_component(
-        cam_hdr,
-        Camera2D {
-            target_texture: rt_hdr,
-            ..Default::default()
-        },
-    );
+    app.world
+        .add_component(cam_hdr, Camera2D::default().with_target_texture(rt_hdr));
 
     let handle = app
         .world
@@ -338,13 +323,11 @@ fn vfx_view_presents_rendered_2d_particles_from_camera_render_texture() {
     let main_cam = app.world.spawn();
     app.world.add_component(
         main_cam,
-        Camera2D {
-            priority: 0,
-            culling_mask: 1 << 0,
-            clear_mode: CameraClearMode::SolidColor as u8,
-            background_color: [0.0, 0.0, 0.6, 1.0],
-            ..Default::default()
-        },
+        Camera2D::default()
+            .with_priority(0)
+            .with_culling_mask(1 << 0)
+            .with_clear_mode(CameraClearMode::SolidColor)
+            .with_background_color([0.0, 0.0, 0.6, 1.0]),
     );
     app.world.add_component(main_cam, WorldTransform2D::default());
 
@@ -353,14 +336,12 @@ fn vfx_view_presents_rendered_2d_particles_from_camera_render_texture() {
     app.world.add_component(vfx_cam, Name::new("particles_cam"));
     app.world.add_component(
         vfx_cam,
-        Camera2D {
-            priority: -1,
-            culling_mask: 1 << 1,
-            clear_mode: CameraClearMode::SolidColor as u8,
-            background_color: [0.0, 0.0, 0.0, 0.0],
-            target_texture: particle_target.value(),
-            ..Default::default()
-        },
+        Camera2D::default()
+            .with_priority(-1)
+            .with_culling_mask(1 << 1)
+            .with_clear_mode(CameraClearMode::SolidColor)
+            .with_background_color([0.0, 0.0, 0.0, 0.0])
+            .with_target_texture(particle_target.value()),
     );
     app.world.add_component(vfx_cam, WorldTransform2D::default());
 

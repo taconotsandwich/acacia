@@ -24,13 +24,7 @@ fn motion_blur_reads_depth_motion_and_reactive_except_in_neighbour_pass() {
     let mut world = World::new();
     world.register_component::<Camera3D>("Camera3D");
     let camera = world.spawn();
-    world.add_component(
-        camera,
-        Camera3D {
-            effects: CameraEffects::MOTION_BLUR,
-            ..Camera3D::default()
-        },
-    );
+    world.add_component(camera, Camera3D::default().with_effects(CameraEffects::MOTION_BLUR));
     world.insert_resource(CurrentRenderCamera {
         entity: Some(camera),
         is_main: true,

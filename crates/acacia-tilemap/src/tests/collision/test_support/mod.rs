@@ -32,11 +32,13 @@ pub(super) fn loaded_tileset(tile_size: UVec2, defs: Vec<TileDef2D>) -> (Handle<
     let atlas_id = AssetId::new();
     let atlas_handle = Handle::<TextureAtlas>::new(atlas_id);
     atlas_handle.set_loading();
-    atlas_handle.set_loaded(TextureAtlas {
-        width: 64,
-        height: 64,
-        ..Default::default()
-    });
+    atlas_handle.set_loaded(acacia_render2d::engine::texture_atlas_from_data(
+        acacia_render2d::engine::TextureAtlasData {
+            width: 64,
+            height: 64,
+            ..Default::default()
+        },
+    ));
 
     let id = AssetId::new();
     let handle = Handle::<Tileset2D>::new(id);

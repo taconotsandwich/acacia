@@ -70,7 +70,7 @@ pub(crate) fn grid_mesh(side: usize, vertex_format: MeshVertexAttributes) -> Mes
             indices.extend([corner + 1, corner + stride, corner + stride + 1]);
         }
     }
-    Mesh {
+    acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData {
         normals: vec![[0.0, 1.0, 0.0]; positions.len()],
         uvs: positions.iter().map(|position| [position[0], position[2]]).collect(),
         positions,
@@ -81,7 +81,7 @@ pub(crate) fn grid_mesh(side: usize, vertex_format: MeshVertexAttributes) -> Mes
         bounds: Aabb3D::new(Vec3::ZERO, Vec3::new(1.0, 0.0, 1.0)),
         vertex_format,
         lods: Vec::new(),
-    }
+    })
 }
 
 /// Each vertex's position and normal plus its weighted deltas, the deltas

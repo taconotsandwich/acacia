@@ -20,7 +20,7 @@ fn emitter_entity(scene: &mut LitScene, material: MaterialId) -> Entity {
     scene
         .world_mut()
         .query_each::<(Entity, &MeshRenderer), Active, ()>(|(entity, renderer)| {
-            if renderer.material == material {
+            if renderer.material() == material {
                 entities.push(entity);
             }
         });
@@ -29,7 +29,7 @@ fn emitter_entity(scene: &mut LitScene, material: MaterialId) -> Entity {
         .world_mut()
         .get_component_mut::<MeshRenderer>(entities[0])
         .unwrap()
-        .casts_shadows = false;
+        .set_casts_shadows(false);
     entities[0]
 }
 
@@ -74,10 +74,10 @@ fn check_current_geometry(gpu: &GpuDevice, skinned: bool) {
                 .world_mut()
                 .get_component::<MeshFilter>(entity)
                 .unwrap()
-                .mesh
+                .mesh()
                 .get()
                 .unwrap()
-                .positions
+                .positions()
                 .len();
             let mut skin = SkinnedMeshRenderer::default();
             skin.set_skinning(
@@ -92,7 +92,10 @@ fn check_current_geometry(gpu: &GpuDevice, skinned: bool) {
         }
         assert!(measured(&mut scene).max_element() < 0.0001);
         let reflection = probe(&mut scene, ReflectionProbeUpdate::OnDemand, false);
-        assert!(ReflectionProbe::request_capture(scene.world_mut(), reflection));
+        assert!(acacia_light3d::engine::request_reflection_probe_capture(
+            scene.world_mut(),
+            reflection
+        ));
         let blue = measured(&mut scene);
         assert!(
             blue.z > 1.0 && blue.x < 0.01 && blue.y < 0.01,
@@ -114,7 +117,10 @@ fn check_current_geometry(gpu: &GpuDevice, skinned: bool) {
         } else {
             static_pose(&mut scene, entity, card, Vec3::Z * 6.0 + Vec3::Y * 32.0);
         }
-        assert!(ReflectionProbe::request_capture(scene.world_mut(), reflection));
+        assert!(acacia_light3d::engine::request_reflection_probe_capture(
+            scene.world_mut(),
+            reflection
+        ));
         let moved = measured(&mut scene);
         assert!(
             moved.max_element() < 0.01,
@@ -130,7 +136,10 @@ fn check_current_geometry(gpu: &GpuDevice, skinned: bool) {
             static_pose(&mut scene, entity, card, Vec3::Z * 6.0);
         }
         repaint(&mut scene, card, Vec3::X);
-        assert!(ReflectionProbe::request_capture(scene.world_mut(), reflection));
+        assert!(acacia_light3d::engine::request_reflection_probe_capture(
+            scene.world_mut(),
+            reflection
+        ));
         let returned = measured(&mut scene);
         assert!(
             returned.x > 1.0 && returned.y < 0.01 && returned.z < 0.01,
@@ -175,10 +184,10 @@ fn realtime_capture_uses_current_skinned_deformation() {
 
 fn broad_influence(scene: &mut LitScene, entity: Entity) {
     let probe = scene.world_mut().get_component_mut::<ReflectionProbe>(entity).unwrap();
-    probe.size = Vec3::splat(40.0);
-    probe.blend_distance = 0.0;
-    probe.box_projection = false;
-    probe.importance = 0;
+    probe.set_size(Vec3::splat(40.0));
+    probe.set_blend_distance(0.0);
+    probe.set_box_projection(false);
+    probe.set_importance(0);
 }
 
 fn check_shared_atlas(gpu: &GpuDevice) {
@@ -212,7 +221,10 @@ fn check_shared_atlas(gpu: &GpuDevice) {
         assert!(measured(&mut scene).max_element() < 0.0001);
         let runtime = probe(&mut scene, ReflectionProbeUpdate::OnDemand, false);
         broad_influence(&mut scene, runtime);
-        assert!(ReflectionProbe::request_capture(scene.world_mut(), runtime));
+        assert!(acacia_light3d::engine::request_reflection_probe_capture(
+            scene.world_mut(),
+            runtime
+        ));
         let red = measured(&mut scene);
         assert!(red.x > 1.0 && red.y < 0.01 && red.z < 0.01);
         scene.orient_receiver(Quat::from_rotation_y(std::f32::consts::PI), 1);
@@ -233,7 +245,10 @@ fn check_shared_atlas(gpu: &GpuDevice) {
             "baked and realtime probes share equal-importance atlas blending",
         );
         repaint(&mut scene, front.unwrap(), Vec3::Y);
-        assert!(ReflectionProbe::request_capture(scene.world_mut(), runtime));
+        assert!(acacia_light3d::engine::request_reflection_probe_capture(
+            scene.world_mut(),
+            runtime
+        ));
         let expected_green = Vec3::Y * red.x;
         unchanged(
             measured(&mut scene),

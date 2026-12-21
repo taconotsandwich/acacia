@@ -51,19 +51,17 @@ impl Scene {
         let camera = app.world.spawn();
         app.world.add_component(
             camera,
-            Camera3D {
-                projection_type: ProjectionType::Orthographic {
+            Camera3D::default()
+                .with_projection_type(ProjectionType::Orthographic {
                     left: -3.0,
                     right: 3.0,
                     bottom: -3.0,
                     top: 3.0,
                     near: 0.1,
                     far: 20.0,
-                },
-                clear_mode: CameraClearMode::SolidColor,
-                clear_color: [0.0, 0.0, 0.0, 1.0],
-                ..Default::default()
-            },
+                })
+                .with_clear_mode(CameraClearMode::SolidColor)
+                .with_clear_color([0.0, 0.0, 0.0, 1.0]),
         );
         app.world.add_component(
             camera,
@@ -82,10 +80,7 @@ impl Scene {
         let material = MaterialId(AssetId::new());
         app.world.resource_mut::<MaterialStore>().insert(
             material,
-            UnlitMaterial {
-                base_color: acacia_core::Color::new(1.0, 0.0, 0.0, 1.0),
-                ..Default::default()
-            },
+            UnlitMaterial::default().with_base_color(acacia_core::Color::new(1.0, 0.0, 0.0, 1.0)),
         );
         Self {
             app,

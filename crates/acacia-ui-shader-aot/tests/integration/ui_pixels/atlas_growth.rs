@@ -81,15 +81,13 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
             app.world.add_component(label, WorldTransform2D::identity());
             app.world.add_component(
                 label,
-                TextRenderer {
-                    text: "42".into(),
-                    font_size: 24.0,
-                    pixels_per_unit: 32.0,
-                    color: acacia_core::Color::new(0.0, 1.0, 0.0, 1.0),
-                    sort_layer: 1,
-                    sort_order: 1,
-                    ..Default::default()
-                },
+                TextRenderer::default()
+                    .with_text("42")
+                    .with_font_size(24.0)
+                    .with_pixels_per_unit(32.0)
+                    .with_color(acacia_core::Color::new(0.0, 1.0, 0.0, 1.0))
+                    .with_sort_layer(1)
+                    .with_sort_order(1),
             );
             font_asset_sync_system(&mut app.world);
             ui_frame_context_system(&mut app.world);
@@ -116,13 +114,11 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
                 let distinct_glyphs: String = ('\u{0021}'..='\u{04FF}').filter(|ch| !ch.is_control()).collect();
                 app.world.add_component(
                     growth,
-                    TextRenderer {
-                        text: distinct_glyphs,
-                        font_size: 384.0,
-                        pixels_per_unit: 32.0,
-                        color: acacia_core::Color::new(0.0, 0.0, 0.0, 0.0),
-                        ..Default::default()
-                    },
+                    TextRenderer::default()
+                        .with_text(distinct_glyphs)
+                        .with_font_size(384.0)
+                        .with_pixels_per_unit(32.0)
+                        .with_color(acacia_core::Color::new(0.0, 0.0, 0.0, 0.0)),
                 );
                 for _ in 0..growth_frames {
                     ui_text_shaping_system(&mut app.world);

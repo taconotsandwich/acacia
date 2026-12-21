@@ -108,11 +108,9 @@ pub(crate) fn composed_mixed_app(
     let camera = app.world.spawn();
     app.world.add_component(
         camera,
-        Camera3D {
-            clear_mode: CameraClearMode::SolidColor,
-            clear_color: [1.0, 0.0, 0.0, 1.0],
-            ..Default::default()
-        },
+        Camera3D::default()
+            .with_clear_mode(CameraClearMode::SolidColor)
+            .with_clear_color([1.0, 0.0, 0.0, 1.0]),
     );
     app.world.add_component(camera, WorldTransform3D::default());
     (app, target, camera)
@@ -123,14 +121,14 @@ pub(crate) fn look_orthographically(app: &mut App, camera3d: Entity) {
     app.world
         .get_component_mut::<Camera3D>(camera3d)
         .unwrap()
-        .projection_type = ProjectionType::Orthographic {
-        left: -half,
-        right: half,
-        bottom: -half,
-        top: half,
-        near: 0.1,
-        far: 1000.0,
-    };
+        .set_projection_type(ProjectionType::Orthographic {
+            left: -half,
+            right: half,
+            bottom: -half,
+            top: half,
+            near: 0.1,
+            far: 1000.0,
+        });
     *app.world.get_component_mut::<WorldTransform3D>(camera3d).unwrap() = WorldTransform3D {
         position: Vec3::new(0.0, 0.0, 111.0),
         rotation: Quat::from_rotation_y(PI),
@@ -180,10 +178,12 @@ pub(crate) fn atlas(app: &mut App, gpu: &GpuDevice, texel: [u8; 4]) -> Handle<Te
         },
     )
     .unwrap();
-    acacia_shader_test_support::loaded(TextureAtlas {
-        gpu_texture: Some(atlas_texture),
-        width: SIZE,
-        height: SIZE,
-        ..Default::default()
-    })
+    acacia_shader_test_support::loaded(acacia_render2d::engine::texture_atlas_from_data(
+        acacia_render2d::engine::TextureAtlasData {
+            gpu_texture: Some(atlas_texture),
+            width: SIZE,
+            height: SIZE,
+            ..Default::default()
+        },
+    ))
 }

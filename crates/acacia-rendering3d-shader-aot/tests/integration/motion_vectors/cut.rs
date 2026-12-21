@@ -19,7 +19,7 @@ fn check_cut_motion(gpu: &GpuDevice) {
     look_orthographically(&mut app, camera);
     let second = app.world.spawn();
     let mut second_camera = app.world.get_component::<Camera3D>(camera).unwrap().clone();
-    second_camera.priority += 1;
+    second_camera.set_priority(second_camera.priority() + 1);
     let mut pose = *app.world.get_component::<WorldTransform3D>(camera).unwrap();
     pose.position.x += SIZE as f32;
     app.world.add_component(second, second_camera);

@@ -62,12 +62,10 @@ pub(super) fn spawn_light(app: &mut App, light: DirectionalLight3D, towards: Vec
 }
 
 pub(super) fn sun(atmosphere_light: AtmosphereLight, color: Vec3, intensity: f32) -> DirectionalLight3D {
-    DirectionalLight3D {
-        atmosphere_light,
-        color,
-        intensity,
-        ..DirectionalLight3D::default()
-    }
+    DirectionalLight3D::default()
+        .with_atmosphere_light(atmosphere_light)
+        .with_color(color)
+        .with_intensity(intensity)
 }
 
 /// Render `camera`'s output at `pre_exposure`, as the renderer does for a

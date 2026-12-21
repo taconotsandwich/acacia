@@ -84,7 +84,7 @@ fn world_sprites_write_motion_with_their_coverage_and_view_history() {
             .render_scale = scale;
         let other = app.world.spawn();
         let mut other_camera = app.world.get_component::<Camera3D>(camera).unwrap().clone();
-        other_camera.priority += 1;
+        other_camera.set_priority(other_camera.priority() + 1);
         let other_transform = *app.world.get_component::<WorldTransform3D>(camera).unwrap();
         app.world.add_component(other, other_camera);
         app.world.add_component(other, other_transform);

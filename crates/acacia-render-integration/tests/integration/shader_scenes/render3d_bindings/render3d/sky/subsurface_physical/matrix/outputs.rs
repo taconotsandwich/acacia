@@ -44,12 +44,10 @@ fn ordinary_without_subsurface(gpu: &GpuDevice, samples: u32) {
         1.0,
         SIZE,
         SIZE,
-        PbrMaterial {
-            base_color: acacia_core::Color::new(0.2, 0.4, 0.7, 1.0),
-            metallic: 0.0,
-            roughness: 1.0,
-            ..Default::default()
-        },
+        PbrMaterial::default()
+            .with_base_color(acacia_core::Color::new(0.2, 0.4, 0.7, 1.0))
+            .with_metallic(0.0)
+            .with_roughness(1.0),
     );
     let mut first: Option<Vec<[u8; 4]>> = None;
     for mode in [CameraClearMode::SolidColor, CameraClearMode::DontClear] {
@@ -58,7 +56,7 @@ fn ordinary_without_subsurface(gpu: &GpuDevice, samples: u32) {
             .world
             .get_component_mut::<Camera3D>(scene.camera)
             .unwrap()
-            .clear_mode = mode;
+            .set_clear_mode(mode);
         let pixels = scene.render(gpu);
         let trace = scene.trace.take();
         assert_eq!(trace.len(), 1);
@@ -86,7 +84,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
     for samples in [1, 4] {
         for scale in [1.0, 0.75] {
             let mut material = scene::material();
-            material.normal_texture = Some(scene::normal(SIZE));
+            material.set_normal_texture(Some(scene::normal(SIZE)));
             let mut scene = Scene::new(gpu, samples, scale, SIZE * 2, SIZE, material);
             // Keep the partial foreground and its ordinary background stable
             // from the first view: DontClear deliberately retains old depth.
@@ -97,28 +95,33 @@ pub(super) fn qualify(gpu: &GpuDevice) {
                 .unwrap()
                 .scale = Vec3::new(1.0, 1.0, 2.0);
             let a = scene.camera;
-            scene.app.world.get_component_mut::<Camera3D>(a).unwrap().viewport = CameraViewport {
-                x: 0.0,
-                y: 0.0,
-                width: 0.5,
-                height: 1.0,
-            };
+            scene
+                .app
+                .world
+                .get_component_mut::<Camera3D>(a)
+                .unwrap()
+                .set_viewport(CameraViewport {
+                    x: 0.0,
+                    y: 0.0,
+                    width: 0.5,
+                    height: 1.0,
+                });
             scene.spawn(
-                PbrMaterial {
-                    base_color: acacia_core::Color::new(0.2, 0.4, 0.7, 1.0),
-                    metallic: 0.0,
-                    roughness: 1.0,
-                    ..Default::default()
-                },
+                PbrMaterial::default()
+                    .with_base_color(acacia_core::Color::new(0.2, 0.4, 0.7, 1.0))
+                    .with_metallic(0.0)
+                    .with_roughness(1.0),
                 3,
                 6.0,
             );
             let b = scene.app.world.spawn();
             let mut camera = scene.app.world.get_component::<Camera3D>(a).unwrap().clone();
-            camera.viewport.x = 0.5;
-            camera.culling_mask = 2;
-            camera.priority = 1;
-            camera.render_type = CameraRenderType::Overlay;
+            let mut vp = camera.viewport();
+            vp.x = 0.5;
+            camera.set_viewport(vp);
+            camera.set_culling_mask(2);
+            camera.set_priority(1);
+            camera.set_render_type(CameraRenderType::Overlay);
             scene.app.world.add_component(b, camera);
             scene.app.world.add_component(b, WorldTransform3D::default());
             let capture = probe.install(&mut scene.app, gpu, scene.source_size);
@@ -135,8 +138,18 @@ pub(super) fn qualify(gpu: &GpuDevice) {
                 changed >= scene.source_size as usize,
                 "actual SSS response in isolated first output"
             );
-            scene.app.world.get_component_mut::<Camera3D>(a).unwrap().render_type = CameraRenderType::Overlay;
-            scene.app.world.get_component_mut::<Camera3D>(b).unwrap().render_type = CameraRenderType::Base;
+            scene
+                .app
+                .world
+                .get_component_mut::<Camera3D>(a)
+                .unwrap()
+                .set_render_type(CameraRenderType::Overlay);
+            scene
+                .app
+                .world
+                .get_component_mut::<Camera3D>(b)
+                .unwrap()
+                .set_render_type(CameraRenderType::Base);
             let isolated_b = scene.render(gpu);
             let trace_b = scene.trace.take();
             assert_eq!(trace_b.len(), 1);
@@ -145,7 +158,12 @@ pub(super) fn qualify(gpu: &GpuDevice) {
                 isolated_b[16 * (SIZE * 2) as usize + 48][..3].iter().any(|&v| v > 5),
                 "lit ordinary output"
             );
-            scene.app.world.get_component_mut::<Camera3D>(a).unwrap().render_type = CameraRenderType::Base;
+            scene
+                .app
+                .world
+                .get_component_mut::<Camera3D>(a)
+                .unwrap()
+                .set_render_type(CameraRenderType::Base);
             let combined = scene.render(gpu);
             observations(&scene.trace.take(), a, b, true);
             region(&combined, &isolated_a, 0, SIZE as usize, "isolated versus combined SSS");
@@ -159,16 +177,28 @@ pub(super) fn qualify(gpu: &GpuDevice) {
             let repeated = scene.render(gpu);
             observations(&scene.trace.take(), a, b, true);
             scene::exact(&repeated, &combined, "non-TAA multicamera repeat");
-            scene.app.world.get_component_mut::<Camera3D>(a).unwrap().priority = 2;
+            scene
+                .app
+                .world
+                .get_component_mut::<Camera3D>(a)
+                .unwrap()
+                .set_priority(2);
             let reversed = scene.render(gpu);
             observations(&scene.trace.take(), a, b, true);
             scene::exact(&reversed, &combined, "opposite camera order cannot leak output state");
             {
                 let camera = scene.app.world.get_component_mut::<Camera3D>(a).unwrap();
-                camera.viewport.x = 0.5;
-                camera.clear_mode = CameraClearMode::DontClear;
+                let mut vp = camera.viewport();
+                vp.x = 0.5;
+                camera.set_viewport(vp);
+                camera.set_clear_mode(CameraClearMode::DontClear);
             }
-            scene.app.world.get_component_mut::<Camera3D>(b).unwrap().viewport = CameraViewport::FULL;
+            scene
+                .app
+                .world
+                .get_component_mut::<Camera3D>(b)
+                .unwrap()
+                .set_viewport(CameraViewport::FULL);
             scene.set_sss(false);
             let no_diffusion = scene.render(gpu);
             observations(&scene.trace.take(), a, b, false);

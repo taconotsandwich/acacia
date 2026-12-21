@@ -77,20 +77,18 @@ impl TestScene {
         let camera = app.world.spawn();
         app.world.add_component(
             camera,
-            Camera3D {
-                projection_type: ProjectionType::Orthographic {
+            Camera3D::default()
+                .with_projection_type(ProjectionType::Orthographic {
                     left: -3.0,
                     right: 3.0,
                     bottom: -3.0,
                     top: 3.0,
                     near: 0.1,
                     far: 30.0,
-                },
-                clear_mode: CameraClearMode::SolidColor,
-                clear_color: [0.0, 0.0, 0.0, 1.0],
-                culling_mask: 1,
-                ..Default::default()
-            },
+                })
+                .with_clear_mode(CameraClearMode::SolidColor)
+                .with_clear_color([0.0, 0.0, 0.0, 1.0])
+                .with_culling_mask(1),
         );
         app.world.add_component(camera, WorldTransform3D::identity());
         Self { app, target, camera }
@@ -100,11 +98,9 @@ impl TestScene {
         let material = MaterialId(AssetId::new());
         self.app.world.resource_mut::<MaterialStore>().insert(
             material,
-            UnlitMaterial {
-                base_color: color,
-                alpha_mode: AlphaMode::Blend,
-                ..Default::default()
-            },
+            UnlitMaterial::default()
+                .with_base_color(color)
+                .with_alpha_mode(AlphaMode::Blend),
         );
         material
     }
@@ -127,22 +123,14 @@ impl TestScene {
                 scale: Vec3::splat(scale),
             },
         );
+        self.app.world.add_component(entity, MeshFilter::new(mesh));
         self.app.world.add_component(
             entity,
-            MeshFilter {
-                mesh,
-                lod_meshes: Vec::new(),
-            },
-        );
-        self.app.world.add_component(
-            entity,
-            MeshRenderer {
-                material,
-                sort_layer: sort.0,
-                sort_order: sort.1,
-                casts_shadows: false,
-                ..Default::default()
-            },
+            MeshRenderer::default()
+                .with_material(material)
+                .with_sort_layer(sort.0)
+                .with_sort_order(sort.1)
+                .with_casts_shadows(false),
         );
         self.app.world.add_component(entity, RenderLayers(layers));
         entity
@@ -167,12 +155,11 @@ impl TestScene {
         );
         self.app.world.add_component(
             entity,
-            BillboardRenderer {
-                material,
-                size: Vec2::splat(size),
-                sort_layer: sort.0,
-                sort_order: sort.1,
-            },
+            BillboardRenderer::default()
+                .with_material(material)
+                .with_size(Vec2::splat(size))
+                .with_sort_layer(sort.0)
+                .with_sort_order(sort.1),
         );
         self.app.world.add_component(entity, RenderLayers(layers));
         entity
@@ -321,7 +308,7 @@ pub(super) fn cpu_reference_order(
         .iter()
         .copied()
         .filter_map(|item| {
-            if (item.layer_mask & camera.culling_mask) == 0 {
+            if (item.layer_mask & camera.culling_mask()) == 0 {
                 return None;
             }
             let slot = table.slot_of(item.entity).expect("table slot");
@@ -389,18 +376,16 @@ pub(super) fn decode_interleaved_or_multimesh_order(
 }
 
 pub(super) fn wide_ortho_camera() -> Camera3D {
-    Camera3D {
-        projection_type: ProjectionType::Orthographic {
+    Camera3D::default()
+        .with_projection_type(ProjectionType::Orthographic {
             left: -100.0,
             right: 100.0,
             bottom: -100.0,
             top: 100.0,
             near: 0.1,
             far: 200.0,
-        },
-        culling_mask: u32::MAX,
-        clear_mode: CameraClearMode::SolidColor,
-        clear_color: [0.0, 0.0, 0.0, 1.0],
-        ..Default::default()
-    }
+        })
+        .with_culling_mask(u32::MAX)
+        .with_clear_mode(CameraClearMode::SolidColor)
+        .with_clear_color([0.0, 0.0, 0.0, 1.0])
 }

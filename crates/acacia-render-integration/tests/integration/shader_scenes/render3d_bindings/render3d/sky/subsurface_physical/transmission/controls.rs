@@ -18,11 +18,13 @@ fn compare(front: &super::Frame, off: &super::Frame, back: &super::Frame, case: 
     let mut observed = [0.0; 3];
     let mut expected = [0.0; 3];
     let mut budget = [0.0; 3];
-    let d = case.profile.channel_distances().to_array().map(f64::from);
-    let tint = case.profile.transmission_tint.to_array().map(f64::from);
+    let d = acacia_material::engine::diffusion_profile_channel_distances(&case.profile)
+        .to_array()
+        .map(f64::from);
+    let tint = case.profile.transmission_tint().to_array().map(f64::from);
     let normalized = case.controls()[1];
-    let thickness = f64::from(case.profile.thickness_range.x)
-        + f64::from(case.profile.thickness_range.y - case.profile.thickness_range.x) * normalized;
+    let thickness = f64::from(case.profile.thickness_range().x)
+        + f64::from(case.profile.thickness_range().y - case.profile.thickness_range().x) * normalized;
     for y in 12..20 {
         for x in 12..20 {
             for r in (8..16).chain(20..34) {
@@ -36,14 +38,14 @@ fn compare(front: &super::Frame, off: &super::Frame, back: &super::Frame, case: 
             let incident = case.incident(point, State::Back);
             let entry = (-normal.dot(incident)).clamp(0.0, 1.0);
             assert!(entry > 0.5 && exit > 0.9, "conditioned interface directions");
-            let mut through = reference::throughput(d, thickness, tint, f64::from(case.profile.ior), entry, exit);
+            let mut through = reference::throughput(d, thickness, tint, f64::from(case.profile.ior()), entry, exit);
             let mut boundary_relative = 0.0;
             if matches!(case.light, Light::Rect | Light::Disc) {
                 let emitter = Emitter::from_case(case);
-                let (coarse, _) = emitter.mean(point, -normal, f64::from(case.profile.ior), 128);
-                let (mean, positive) = emitter.mean(point, -normal, f64::from(case.profile.ior), 256);
+                let (coarse, _) = emitter.mean(point, -normal, f64::from(case.profile.ior()), 128);
+                let (mean, positive) = emitter.mean(point, -normal, f64::from(case.profile.ior()), 256);
                 assert!(positive > 1000 && mean > 0.9 && (mean - coarse).abs() < 1e-4);
-                let centre = reference::interface(entry, f64::from(case.profile.ior));
+                let centre = reference::interface(entry, f64::from(case.profile.ior()));
                 for value in &mut through {
                     *value *= mean / centre;
                 }
@@ -115,10 +117,10 @@ pub(super) fn profiles(gpu: &GpuDevice) {
     assert_eq!(base.packed(), [0xa0, 0x8b], "original red control");
     let mut zero = base;
     zero.label = "zero-thickness-distance-tint-ior-endpoints";
-    zero.profile.scatter_color = Vec3::new(1.0, 0.4, 0.0);
-    zero.profile.thickness_range = Vec2::ZERO;
-    zero.profile.transmission_tint = Vec3::new(0.8, 0.0, 0.25);
-    zero.profile.ior = 1.0;
+    zero.profile.set_scatter_color(Vec3::new(1.0, 0.4, 0.0));
+    zero.profile.set_thickness_range(Vec2::ZERO);
+    zero.profile.set_transmission_tint(Vec3::new(0.8, 0.0, 0.25));
+    zero.profile.set_ior(1.0);
     zero.thickness = 0.0;
     for case in [
         base,
@@ -158,8 +160,10 @@ pub(super) fn lights(gpu: &GpuDevice) {
         };
         if light == Light::Point {
             case.thickness = 1.0;
-            case.profile.scatter_color.z = 0.0;
-            case.profile.ior = 1.7;
+            let mut scatter = case.profile.scatter_color();
+            scatter.z = 0.0;
+            case.profile.set_scatter_color(scatter);
+            case.profile.set_ior(1.7);
         }
         if light == Light::Spot {
             case.volume = Some([0, 128, 64, 255]);

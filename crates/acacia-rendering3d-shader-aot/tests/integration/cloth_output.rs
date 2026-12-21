@@ -119,7 +119,7 @@ fn cloth_vertex_bytes_always_match_pipeline_layout() {
     let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
         return;
     };
-    let mesh = Mesh {
+    let mesh = acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData {
         positions: vec![[0.0, 0.0, 0.0]],
         normals: Vec::new(),
         uvs: Vec::new(),
@@ -130,7 +130,7 @@ fn cloth_vertex_bytes_always_match_pipeline_layout() {
         bounds: Aabb3D::ZERO,
         vertex_format: MeshVertexAttributes::Position,
         lods: Vec::new(),
-    };
+    });
 
     let bytes = rebuilt_vertex_bytes(&gpu, mesh, &[[1.0, 2.0, 3.0]]);
 
@@ -147,7 +147,7 @@ fn cloth_vertex_bytes_rebuild_deformed_normal_and_tangent_frames() {
         return;
     };
     let uvs = vec![[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]];
-    let mesh = Mesh {
+    let mesh = acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData {
         positions: vec![[0.0; 3]; 3],
         normals: vec![[0.0, 0.0, 1.0]; 3],
         uvs: uvs.clone(),
@@ -158,7 +158,7 @@ fn cloth_vertex_bytes_rebuild_deformed_normal_and_tangent_frames() {
         bounds: Aabb3D::new(Vec3::ZERO, Vec3::ONE),
         vertex_format: MeshVertexAttributes::PositionNormalUV,
         lods: Vec::new(),
-    };
+    });
     let positions = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]];
 
     let bytes = rebuilt_vertex_bytes(&gpu, mesh, &positions);
@@ -215,13 +215,7 @@ fn cloth_world(gpu: GpuDevice) -> (World, Entity) {
             ..Default::default()
         },
     );
-    world.add_component(
-        entity,
-        MeshFilter {
-            mesh: acacia_shader_test_support::loaded(test_mesh()),
-            lod_meshes: Vec::new(),
-        },
-    );
+    world.add_component(entity, MeshFilter::new(acacia_shader_test_support::loaded(test_mesh())));
     (world, entity)
 }
 
@@ -251,7 +245,7 @@ fn run_upload_system(world: &mut World) {
 
 fn test_mesh() -> Mesh {
     let uvs = vec![[0.5, 0.5]];
-    Mesh {
+    acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData {
         positions: vec![[0.0, 0.0, 0.0]],
         normals: vec![[0.0, 1.0, 0.0]],
         uvs: uvs.clone(),
@@ -262,5 +256,5 @@ fn test_mesh() -> Mesh {
         bounds: Aabb3D::ZERO,
         vertex_format: MeshVertexAttributes::PositionNormalUV,
         lods: Vec::new(),
-    }
+    })
 }

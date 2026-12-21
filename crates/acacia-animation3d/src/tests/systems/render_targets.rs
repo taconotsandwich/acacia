@@ -73,15 +73,10 @@ fn missing_morph_asset_clears_stale_skinned_morph_output() {
             weights: vec![("Smile".to_string(), 1.0)],
         },
     );
-    world.add_component(
-        entity,
-        MeshFilter {
-            mesh: Handle::new(AssetId::NIL),
-            lod_meshes: Vec::new(),
-        },
-    );
+    world.add_component(entity, MeshFilter::new(Handle::new(AssetId::NIL)));
     let mut renderer = SkinnedMeshRenderer::default();
-    renderer.set_morphs(
+    acacia_render3d::engine::skinned_mesh_set_morphs(
+        &mut renderer,
         Arc::new(MorphTargetSet::new(Arc::new(smile_and_blink_morph_data()))),
         vec![MorphWeight { target: 0, weight: 1.0 }],
     );
@@ -96,8 +91,8 @@ fn missing_morph_asset_clears_stale_skinned_morph_output() {
         .get_component::<SkinnedMeshRenderer>(entity)
 
         .unwrap();
-    assert!(renderer.morph_targets().is_none());
-    assert!(renderer.morph_weights().is_empty());
+    assert!(acacia_render3d::engine::skinned_mesh_morph_targets(&renderer).is_none());
+    assert!(acacia_render3d::engine::skinned_mesh_morph_weights(&renderer).is_empty());
 }
 
 #[test]
@@ -134,13 +129,7 @@ fn unchanged_skinned_morph_inputs_reuse_sync_snapshot() {
             weights: vec![("Smile".to_string(), 0.5)],
         },
     );
-    world.add_component(
-        entity,
-        MeshFilter {
-            mesh: Handle::new(AssetId::NIL),
-            lod_meshes: Vec::new(),
-        },
-    );
+    world.add_component(entity, MeshFilter::new(Handle::new(AssetId::NIL)));
     world.add_component(entity, SkinnedMeshRenderer::default());
 
     let mut sync = sync_morph_targets_to_render.into_system();
@@ -154,9 +143,9 @@ fn unchanged_skinned_morph_inputs_reuse_sync_snapshot() {
             .unwrap();
         (
             state.weights.as_ptr(),
-            Arc::as_ptr(renderer.morph_targets().unwrap()),
-            renderer.morph_weights().as_ptr(),
-            renderer.morph_revision(),
+            Arc::as_ptr(acacia_render3d::engine::skinned_mesh_morph_targets(&renderer).unwrap()),
+            acacia_render3d::engine::skinned_mesh_morph_weights(&renderer).as_ptr(),
+            acacia_render3d::engine::skinned_mesh_morph_revision(&renderer),
         )
     };
 
@@ -169,9 +158,9 @@ fn unchanged_skinned_morph_inputs_reuse_sync_snapshot() {
             .unwrap();
         (
             state.weights.as_ptr(),
-            Arc::as_ptr(renderer.morph_targets().unwrap()),
-            renderer.morph_weights().as_ptr(),
-            renderer.morph_revision(),
+            Arc::as_ptr(acacia_render3d::engine::skinned_mesh_morph_targets(&renderer).unwrap()),
+            acacia_render3d::engine::skinned_mesh_morph_weights(&renderer).as_ptr(),
+            acacia_render3d::engine::skinned_mesh_morph_revision(&renderer),
         )
     };
 
@@ -221,13 +210,7 @@ fn spawn_skinned_morph_entity(world: &mut World, animated: Vec<(String, f32)>) -
         },
     );
     world.add_component(entity, MorphWeights { weights: animated });
-    world.add_component(
-        entity,
-        MeshFilter {
-            mesh: Handle::new(AssetId::NIL),
-            lod_meshes: Vec::new(),
-        },
-    );
+    world.add_component(entity, MeshFilter::new(Handle::new(AssetId::NIL)));
     world.add_component(entity, SkinnedMeshRenderer::default());
     entity
 }
@@ -238,11 +221,11 @@ fn weighted_morph_deltas(world: &World, entity: Entity) -> (Vec<[f32; 3]>, Vec<[
     let renderer = world
         .get_component::<SkinnedMeshRenderer>(entity)
         .unwrap();
-    let targets = renderer.morph_targets().expect("morph targets synced");
+    let targets = acacia_render3d::engine::skinned_mesh_morph_targets(&renderer).expect("morph targets synced");
     let vertex_count = targets.vertex_count() as usize;
     let mut positions = vec![[0.0; 3]; vertex_count];
     let mut normals = vec![[0.0; 3]; vertex_count];
-    for weight in renderer.morph_weights() {
+    for weight in acacia_render3d::engine::skinned_mesh_morph_weights(&renderer) {
         let deltas = targets.target(weight.target as usize);
         add_weighted_deltas(&mut positions, deltas.positions, weight.weight);
         add_weighted_deltas(&mut normals, deltas.normals, weight.weight);
@@ -349,17 +332,19 @@ fn a_scripted_weight_change_alone_republishes_morph_output() {
     let mut sync = sync_morph_targets_to_render.into_system();
     sync.initialize(&mut world);
     sync.run(&mut world);
-    let published = world
-        .get_component::<SkinnedMeshRenderer>(entity)
-        .unwrap()
-        .morph_revision();
+    let published = acacia_render3d::engine::skinned_mesh_morph_revision(
+        &world
+            .get_component::<SkinnedMeshRenderer>(entity)
+            .unwrap(),
+    );
 
     sync.run(&mut world);
     assert_eq!(
-        world
-            .get_component::<SkinnedMeshRenderer>(entity)
-            .unwrap()
-            .morph_revision(),
+        acacia_render3d::engine::skinned_mesh_morph_revision(
+            &world
+                .get_component::<SkinnedMeshRenderer>(entity)
+                .unwrap(),
+        ),
         published,
         "an idle frame should reuse the cached morph output"
     );
@@ -375,6 +360,6 @@ fn a_scripted_weight_change_alone_republishes_morph_output() {
         .get_component::<SkinnedMeshRenderer>(entity)
 
         .unwrap();
-    assert!(renderer.morph_revision() > published);
+    assert!(acacia_render3d::engine::skinned_mesh_morph_revision(&renderer) > published);
     assert_eq!(weighted_morph_deltas(&world, entity).0, [[0.25, 0.0, 0.0]]);
 }

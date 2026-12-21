@@ -259,13 +259,9 @@ impl MeterApp {
         exposure: ExposureSettings,
     ) -> RenderOutputDescriptor {
         let entity: Entity = self.app.world.spawn();
-        self.app.world.add_component(
-            entity,
-            Camera3D {
-                exposure,
-                ..Camera3D::default()
-            },
-        );
+        self.app
+            .world
+            .add_component(entity, Camera3D::default().with_exposure(exposure));
         RenderOutputDescriptor::new(Some(entity), None)
             .with_viewport(viewport)
             .with_kind(Some(CameraSourceKind::Camera3D))

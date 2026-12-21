@@ -356,7 +356,7 @@ pub fn two_phase_hiz_compaction_culls_occluded_and_recovers_disoccluded(gpu: &Gp
     app.add_resource(target.clone());
 
     let cube_mesh = acacia_mesh::primitives::cube_mesh();
-    let base_radius = cube_mesh.bounds.half_extents().length();
+    let base_radius = cube_mesh.bounds().half_extents().length();
     let mesh_handle = loaded(cube_mesh);
 
     let (mat_blue, mat_green, mat_red) = {
@@ -364,47 +364,39 @@ pub fn two_phase_hiz_compaction_culls_occluded_and_recovers_disoccluded(gpu: &Gp
         let blue = MaterialId(AssetId::new());
         store.insert(
             blue,
-            PbrMaterial {
-                base_color: Color::new(0.05, 0.1, 0.2, 1.0),
-                emissive_color: [0.0, 0.05, 1.0],
-                emissive_strength: 50_000.0,
-                ..Default::default()
-            },
+            PbrMaterial::default()
+                .with_base_color(Color::new(0.05, 0.1, 0.2, 1.0))
+                .with_emissive_color([0.0, 0.05, 1.0])
+                .with_emissive_strength(50_000.0),
         );
         let green = MaterialId(AssetId::new());
         store.insert(
             green,
-            PbrMaterial {
-                base_color: Color::new(0.05, 0.2, 0.05, 1.0),
-                emissive_color: [0.0, 1.0, 0.0],
-                emissive_strength: 50_000.0,
-                ..Default::default()
-            },
+            PbrMaterial::default()
+                .with_base_color(Color::new(0.05, 0.2, 0.05, 1.0))
+                .with_emissive_color([0.0, 1.0, 0.0])
+                .with_emissive_strength(50_000.0),
         );
         let red = MaterialId(AssetId::new());
         store.insert(
             red,
-            PbrMaterial {
-                base_color: Color::new(0.2, 0.05, 0.05, 1.0),
-                emissive_color: [1.0, 0.0, 0.0],
-                emissive_strength: 50_000.0,
-                ..Default::default()
-            },
+            PbrMaterial::default()
+                .with_base_color(Color::new(0.2, 0.05, 0.05, 1.0))
+                .with_emissive_color([1.0, 0.0, 0.0])
+                .with_emissive_strength(50_000.0),
         );
         (blue, green, red)
     };
 
-    let camera = Camera3D {
-        projection_type: ProjectionType::Perspective {
+    let camera = Camera3D::default()
+        .with_projection_type(ProjectionType::Perspective {
             fov_y: PI / 3.0,
             aspect: 1.0,
             near: 0.1,
             far: 50.0,
-        },
-        clear_mode: CameraClearMode::SolidColor,
-        clear_color: [0.0, 0.0, 0.0, 1.0],
-        ..Default::default()
-    };
+        })
+        .with_clear_mode(CameraClearMode::SolidColor)
+        .with_clear_color([0.0, 0.0, 0.0, 1.0]);
     let cam_transform = WorldTransform3D {
         position: Vec3::new(0.0, 0.0, 6.0),
         rotation: Quat::from_rotation_y(PI),
@@ -417,20 +409,12 @@ pub fn two_phase_hiz_compaction_culls_occluded_and_recovers_disoccluded(gpu: &Gp
 
     let spawn_box = |world: &mut acacia_ecs::World, pos: Vec3, scale: Vec3, material| {
         let entity = world.spawn();
+        world.add_component(entity, MeshFilter::new(mesh_handle.clone()));
         world.add_component(
             entity,
-            MeshFilter {
-                mesh: mesh_handle.clone(),
-                lod_meshes: Vec::new(),
-            },
-        );
-        world.add_component(
-            entity,
-            MeshRenderer {
-                material,
-                casts_shadows: false,
-                ..Default::default()
-            },
+            MeshRenderer::default()
+                .with_material(material)
+                .with_casts_shadows(false),
         );
         world.add_component(
             entity,

@@ -95,7 +95,8 @@ fn a_late_font_load_reshapes_the_placeholder_instead_of_losing_it() {
 #[test]
 fn settled_unsuccessful_fonts_invalidate_the_pending_placeholder_shape() {
     use acacia_core::AssetState;
-    use acacia_loader::{AssetError, Handle };
+    use acacia_loader::{AssetError, Handle};
+    use acacia_text::Font;
     for terminal in [
         AssetState::Loaded,
         AssetState::Failed,

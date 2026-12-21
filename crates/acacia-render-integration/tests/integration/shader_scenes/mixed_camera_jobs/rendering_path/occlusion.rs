@@ -55,11 +55,12 @@ fn crease_and_open(gpu: &GpuDevice, extra: Extra) -> [[u8; 4]; 2] {
     let (mut app, target, camera3d, _) = world_space_app(gpu, 1, white(), extra);
     app.world.insert_resource(crate::uniform_sky::uniform_sky(gpu, 0.03));
     // An exposure the sky irradiance shows mid-grey under.
-    app.world
-        .get_component_mut::<Camera3D>(camera3d)
-        .unwrap()
-        .exposure
-        .ev100 = -4.0;
+    {
+        let cam = app.world.get_component_mut::<Camera3D>(camera3d).unwrap();
+        let mut exposure = cam.exposure();
+        exposure.ev100 = -4.0;
+        cam.set_exposure(exposure);
+    }
     *app.world.get_component_mut::<WorldTransform3D>(camera3d).unwrap() = WorldTransform3D {
         position: FACE + 4.0 * Vec3::Z,
         rotation: Quat::from_rotation_y(PI),
@@ -68,20 +69,9 @@ fn crease_and_open(gpu: &GpuDevice, extra: Extra) -> [[u8; 4]; 2] {
     let material = MaterialId(AssetId::new());
     app.world.resource_mut::<MaterialStore>().insert(material, white());
     let cube = app.world.spawn();
-    app.world.add_component(
-        cube,
-        MeshFilter {
-            mesh: loaded(cube_mesh()),
-            lod_meshes: Vec::new(),
-        },
-    );
-    app.world.add_component(
-        cube,
-        MeshRenderer {
-            material,
-            ..Default::default()
-        },
-    );
+    app.world.add_component(cube, MeshFilter::new(loaded(cube_mesh())));
+    app.world
+        .add_component(cube, MeshRenderer::default().with_material(material));
     app.world.add_component(
         cube,
         WorldTransform3D {
@@ -144,24 +134,20 @@ pub(super) fn local_shadow_scene(
     if spot {
         app.world.add_component(
             light,
-            acacia_light3d::SpotLight {
-                intensity: 4000.0,
-                source_radius,
-                range: 40.0,
-                casts_shadows: true,
-                ..Default::default()
-            },
+            acacia_light3d::SpotLight::default()
+                .with_intensity(4000.0)
+                .with_source_radius(source_radius)
+                .with_range(40.0)
+                .with_casts_shadows(true),
         );
     } else {
         app.world.add_component(
             light,
-            acacia_light3d::PointLight3D {
-                intensity: 4000.0,
-                source_radius,
-                range: 40.0,
-                casts_shadows: true,
-                ..Default::default()
-            },
+            acacia_light3d::PointLight3D::default()
+                .with_intensity(4000.0)
+                .with_source_radius(source_radius)
+                .with_range(40.0)
+                .with_casts_shadows(true),
         );
     }
     app.world.add_component(
@@ -232,12 +218,10 @@ fn directional_shadow_pixel(
         let light = app.world.spawn();
         app.world.add_component(
             light,
-            acacia_light3d::DirectionalLight3D {
-                intensity: 2.0,
-                angular_diameter: diameter,
-                casts_shadows: true,
-                ..Default::default()
-            },
+            acacia_light3d::DirectionalLight3D::default()
+                .with_intensity(2.0)
+                .with_angular_diameter(diameter)
+                .with_casts_shadows(true),
         );
         app.world.add_component(
             light,
@@ -383,10 +367,10 @@ fn local_shadows_consume_current_skinned_deformation_each_frame() {
                 .world
                 .get_component::<MeshFilter>(occluder)
                 .unwrap()
-                .mesh
+                .mesh()
                 .get()
                 .unwrap()
-                .positions
+                .positions()
                 .len();
             let mut skin = acacia_render3d::SkinnedMeshRenderer::default();
             skin.set_skinning(

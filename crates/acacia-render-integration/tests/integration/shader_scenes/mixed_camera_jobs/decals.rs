@@ -32,17 +32,15 @@ const RED: acacia_core::Color = acacia_core::Color::new(1.0, 0.0, 0.0, 1.0);
 
 /// A PBR material of `base_color` whose occlusion texture holds `occlusion`.
 fn occluded(base_color: acacia_core::Color, occlusion: u8) -> PbrMaterial {
-    PbrMaterial {
-        base_color,
-        metallic_roughness_texture: Some(loaded(Texture {
+    PbrMaterial::default()
+        .with_base_color(base_color)
+        .with_metallic_roughness_texture(Some(loaded(Texture {
             width: 1,
             height: 1,
             format: ImageFormat::Rgba8,
             data: vec![occlusion, 255, 255, 255],
             mips: Vec::new(),
-        })),
-        ..PbrMaterial::default()
-    }
+        })))
 }
 
 /// The pixel on the box of [`world_space_app`], drawn deferred in
@@ -66,30 +64,28 @@ fn box_pixel_authored(gpu: &GpuDevice, box_material: PbrMaterial, decal: bool, a
     app.world
         .resource_mut::<AcaciaRenderer>()
         .set_feature_enabled("acacia::world_sprites", false);
-    app.world.get_component_mut::<Camera3D>(camera3d).unwrap().exposure = ExposureSettings {
-        mode: Some(acacia_render::camera::ExposureMode::Fixed),
-        ev100: -5.0,
-        compensation: 0.0,
-        ..ExposureSettings::default()
-    };
+    app.world
+        .get_component_mut::<Camera3D>(camera3d)
+        .unwrap()
+        .set_exposure(ExposureSettings {
+            mode: Some(acacia_render::camera::ExposureMode::Fixed),
+            ev100: -5.0,
+            compensation: 0.0,
+            ..ExposureSettings::default()
+        });
     if decal {
         let material = MaterialId(AssetId::new());
-        app.world.resource_mut::<MaterialStore>().insert(
-            material,
-            PbrMaterial {
-                base_color: RED,
-                ..PbrMaterial::default()
-            },
-        );
+        app.world
+            .resource_mut::<MaterialStore>()
+            .insert(material, PbrMaterial::default().with_base_color(RED));
         let entity = app.world.spawn();
         app.world.add_component(
             entity,
-            Decal {
-                material: material.0,
-                priority: 0,
-                layer_mask: u32::MAX,
-                channels: DecalChannels::ALL,
-            },
+            Decal::default()
+                .with_material(material.0)
+                .with_priority(0)
+                .with_layer_mask(u32::MAX)
+                .with_channels(DecalChannels::ALL),
         );
         // Turning the decal's projection axis, its local y, onto the world z
         // of the box's front face at z = 10.5 keeps the face's normal. The

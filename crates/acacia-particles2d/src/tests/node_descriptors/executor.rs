@@ -35,26 +35,17 @@ fn camera_mask_2d_unions_active_cameras_or_returns_all_bits() {
     assert_eq!(camera_mask_2d(&world), u32::MAX);
 
     let first = world.spawn();
-    let cam_a = Camera2D {
-        culling_mask: 1 << 1,
-        ..Default::default()
-    };
+    let cam_a = Camera2D::default().with_culling_mask(1 << 1);
     world.add_component(first, cam_a);
     world.add_component(first, WorldTransform2D::default());
 
     let second = world.spawn();
-    let cam_b = Camera2D {
-        culling_mask: 1 << 4,
-        ..Default::default()
-    };
+    let cam_b = Camera2D::default().with_culling_mask(1 << 4);
     world.add_component(second, cam_b);
     world.add_component(second, WorldTransform2D::default());
 
     let third = world.spawn();
-    let cam_c = Camera2D {
-        culling_mask: (1 << 1) | (1 << 2),
-        ..Default::default()
-    };
+    let cam_c = Camera2D::default().with_culling_mask((1 << 1) | (1 << 2));
     world.add_component(third, cam_c);
     world.add_component(third, WorldTransform2D::default());
 

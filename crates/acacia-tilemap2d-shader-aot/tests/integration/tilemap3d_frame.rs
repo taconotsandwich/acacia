@@ -129,19 +129,17 @@ impl Scene {
         let camera = app.world.spawn();
         app.world.add_component(
             camera,
-            Camera3D {
-                projection_type: ProjectionType::Orthographic {
+            Camera3D::default()
+                .with_projection_type(ProjectionType::Orthographic {
                     left: -3.0,
                     right: 3.0,
                     bottom: -3.0,
                     top: 3.0,
                     near: 0.1,
                     far: 20.0,
-                },
-                clear_mode: CameraClearMode::SolidColor,
-                clear_color: [0.0, 0.0, 0.0, 1.0],
-                ..Default::default()
-            },
+                })
+                .with_clear_mode(CameraClearMode::SolidColor)
+                .with_clear_color([0.0, 0.0, 0.0, 1.0]),
         );
         app.world.add_component(
             camera,
@@ -156,13 +154,9 @@ impl Scene {
         load_cube(app.world.resource_mut::<AssetServer>(), cube);
         let (red, green) = (AssetId::new(), AssetId::new());
         for (id, base_color) in [(red, RED), (green, GREEN)] {
-            app.world.resource_mut::<MaterialStore>().insert(
-                MaterialId(id),
-                UnlitMaterial {
-                    base_color,
-                    ..Default::default()
-                },
-            );
+            app.world
+                .resource_mut::<MaterialStore>()
+                .insert(MaterialId(id), UnlitMaterial::default().with_base_color(base_color));
         }
         // Tile 0 fills the +X half of its cell, so a turn shows; tile 1
         // fills the cell.

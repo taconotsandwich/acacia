@@ -32,19 +32,20 @@ pub(super) fn texture(size: u32, data: Vec<u8>) -> acacia_loader::Handle<Texture
 }
 
 pub(super) fn material() -> PbrMaterial {
-    PbrMaterial {
-        base_color: acacia_core::Color::new(0.5, 0.5, 0.5, 1.0),
-        metallic: 0.0,
-        roughness: 1.0,
-        subsurface_mask: 1.0,
-        subsurface_thickness: 0.4,
-        diffusion_profile: Some(loaded(DiffusionProfile {
-            scatter_distance: 0.05,
-            scatter_color: Vec3::new(1.0, 0.4, 0.15),
+    PbrMaterial::default()
+        .with_base_color(acacia_core::Color::new(0.5, 0.5, 0.5, 1.0))
+        .with_metallic(0.0)
+        .with_roughness(1.0)
+        .with_subsurface(acacia_material::Subsurface {
+            profile: Some(loaded(
+                DiffusionProfile::default()
+                    .with_scatter_distance(0.05)
+                    .with_scatter_color(Vec3::new(1.0, 0.4, 0.15)),
+            )),
+            mask: 1.0,
+            thickness: 0.4,
             ..Default::default()
-        })),
-        ..Default::default()
-    }
+        })
 }
 
 pub(super) fn normal(size: u32) -> acacia_loader::Handle<Texture> {
@@ -142,18 +143,20 @@ impl Scene {
         app.world.add_component(mesh, RenderLayers(1));
         *app.world.get_component_mut::<WorldTransform3D>(camera).unwrap() = WorldTransform3D::default();
         let view = app.world.get_component_mut::<Camera3D>(camera).unwrap();
-        view.projection_type = ProjectionType::Orthographic {
+        view.set_projection_type(ProjectionType::Orthographic {
             left: -1.0,
             right: 1.0,
             bottom: -1.0,
             top: 1.0,
             near: 0.1,
             far: 10.0,
-        };
-        view.exposure.mode = Some(ExposureMode::Fixed);
-        view.exposure.ev100 = 11.0;
-        view.clear_color = [0.0, 0.0, 0.0, 1.0];
-        view.culling_mask = 1;
+        });
+        let mut exposure = view.exposure();
+        exposure.mode = Some(ExposureMode::Fixed);
+        exposure.ev100 = 11.0;
+        view.set_exposure(exposure);
+        view.set_clear_color([0.0, 0.0, 0.0, 1.0]);
+        view.set_culling_mask(1);
         app.world.resource_mut::<RenderTargetSettings>().render_scale = scale;
         let target = FrameTargetDescriptor::game_view(width, height)
             .with_debug_readback()
@@ -163,11 +166,9 @@ impl Scene {
         let light = app.world.spawn();
         app.world.add_component(
             light,
-            DirectionalLight3D {
-                intensity: 10_000.0,
-                casts_shadows: false,
-                ..Default::default()
-            },
+            DirectionalLight3D::default()
+                .with_intensity(10_000.0)
+                .with_casts_shadows(false),
         );
         app.world.add_component(light, WorldTransform3D::default());
         let pipeline = app.world.resource_mut::<AcaciaRenderer>();
@@ -218,20 +219,12 @@ impl Scene {
         let id = MaterialId(AssetId::new());
         self.app.world.resource_mut::<MaterialStore>().insert(id, material);
         let entity = self.app.world.spawn();
-        self.app.world.add_component(
-            entity,
-            MeshFilter {
-                mesh: loaded(acacia_mesh::primitives::cube_mesh()),
-                lod_meshes: Vec::new(),
-            },
-        );
-        self.app.world.add_component(
-            entity,
-            MeshRenderer {
-                material: id,
-                ..Default::default()
-            },
-        );
+        self.app
+            .world
+            .add_component(entity, MeshFilter::new(loaded(acacia_mesh::primitives::cube_mesh())));
+        self.app
+            .world
+            .add_component(entity, MeshRenderer::default().with_material(id));
         self.app.world.add_component(
             entity,
             WorldTransform3D {

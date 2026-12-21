@@ -288,11 +288,11 @@ impl Scene {
             .world
             .get_component_mut::<Camera3D>(self.camera)
             .unwrap()
-            .viewport = half(0.0);
+            .set_viewport(half(0.0));
         let far = spawn_camera(&mut self.app.world, Vec3::new(20_000.0, 10.0, 0.0));
         let camera = self.app.world.get_component_mut::<Camera3D>(far).unwrap();
-        camera.priority = 1;
-        camera.viewport = half(0.5);
+        camera.set_priority(1);
+        camera.set_viewport(half(0.5));
         let pixels = self.render();
         for (name, columns) in [("near", 2..WIDTH / 2 - 2), ("far", WIDTH / 2 + 2..WIDTH - 2)] {
             for y in 36..HEIGHT {
@@ -311,7 +311,7 @@ impl Scene {
             .world
             .get_component_mut::<Camera3D>(self.camera)
             .unwrap()
-            .viewport = CameraViewport::FULL;
+            .set_viewport(CameraViewport::FULL);
     }
 
     /// Calm water carries no foam. In a near gale the water whitens where its
@@ -370,17 +370,15 @@ fn spawn_camera(world: &mut World, position: Vec3) -> Entity {
     let camera = world.spawn();
     world.add_component(
         camera,
-        Camera3D {
-            clear_mode: CameraClearMode::SolidColor,
-            clear_color: [0.0, 0.0, 0.0, 1.0],
-            exposure: acacia_render3d::ExposureSettings {
+        Camera3D::default()
+            .with_clear_mode(CameraClearMode::SolidColor)
+            .with_clear_color([0.0, 0.0, 0.0, 1.0])
+            .with_exposure(acacia_render3d::ExposureSettings {
                 mode: Some(acacia_render::camera::ExposureMode::Fixed),
                 ev100: 10.0,
                 compensation: 0.0,
                 ..acacia_render3d::ExposureSettings::default()
-            },
-            ..Default::default()
-        },
+            }),
     );
     world.add_component(
         camera,
@@ -398,26 +396,11 @@ fn spawn_box(world: &mut World, position: Vec3, scale: Vec3) -> Entity {
     let material = MaterialId(AssetId::new());
     world.resource_mut::<MaterialStore>().insert(
         material,
-        UnlitMaterial {
-            base_color: acacia_core::Color::new(1.0, 0.0, 0.0, 1.0),
-            ..Default::default()
-        },
+        UnlitMaterial::default().with_base_color(acacia_core::Color::new(1.0, 0.0, 0.0, 1.0)),
     );
     let cube = world.spawn();
-    world.add_component(
-        cube,
-        MeshFilter {
-            mesh: loaded(cube_mesh()),
-            lod_meshes: Vec::new(),
-        },
-    );
-    world.add_component(
-        cube,
-        MeshRenderer {
-            material,
-            ..Default::default()
-        },
-    );
+    world.add_component(cube, MeshFilter::new(loaded(cube_mesh())));
+    world.add_component(cube, MeshRenderer::default().with_material(material));
     world.add_component(
         cube,
         WorldTransform3D {

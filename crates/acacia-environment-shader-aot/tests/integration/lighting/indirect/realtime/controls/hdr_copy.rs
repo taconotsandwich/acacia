@@ -61,11 +61,7 @@ fn rgba32_sky(gpu: &GpuDevice, color: Vec3) -> EnvironmentLighting {
 }
 
 fn paint_roughness(scene: &mut LitScene, roughness: f32) {
-    scene.paint(PbrMaterial {
-        metallic: 1.0,
-        roughness,
-        ..Default::default()
-    });
+    scene.paint(PbrMaterial::default().with_metallic(1.0).with_roughness(roughness));
 }
 
 fn check_rgba32_sky_copy(gpu: &GpuDevice) {

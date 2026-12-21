@@ -31,13 +31,15 @@ fn uploads_tilemap_tileset_atlas_texture_into_sprite_cache() {
     let atlas_id = AssetId::new();
     let atlas_handle = Handle::<TextureAtlas>::new(atlas_id);
     atlas_handle.set_loading();
-    atlas_handle.set_loaded(TextureAtlas {
-        texture: Some(tex_handle),
-        gpu_texture: None,
-        width: 2,
-        height: 2,
-        ..Default::default()
-    });
+    atlas_handle.set_loaded(acacia_render2d::engine::texture_atlas_from_data(
+        acacia_render2d::engine::TextureAtlasData {
+            texture: Some(tex_handle),
+            gpu_texture: None,
+            width: 2,
+            height: 2,
+            ..Default::default()
+        },
+    ));
 
     let tileset_handle = Handle::<Tileset2D>::new(AssetId::new());
     tileset_handle.set_loading();

@@ -3,7 +3,7 @@ use crate::morph::{MorphTarget, MorphTargetData, MorphTargetRef, MorphWeights};
 use acacia_core::Aabb3D;
 use acacia_ecs::{FrameExecution, Phase};
 use acacia_loader::Handle;
-use acacia_mesh::{Mesh, MeshVertexAttributes};
+use acacia_mesh::MeshVertexAttributes;
 use acacia_render3d::{Camera3D, MeshFilter, SkinnedMeshRenderer, VisibilityBitset3D};
 
 fn loaded<T: acacia_core::Asset + acacia_core::Resource>(value: T) -> Handle<T> {
@@ -23,7 +23,7 @@ fn scheduled_morph_sync_precedes_visibility_even_when_culling_is_registered_firs
     let camera = app.world.spawn();
     app.world.insert(camera, Camera3D::default());
     app.world.insert(camera, WorldTransform3D::identity());
-    let mesh = loaded(Mesh {
+    let mesh = loaded(acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData {
         vertex_format: MeshVertexAttributes::Position,
         positions: vec![[0.0; 3]; 3],
         normals: Vec::new(),
@@ -34,7 +34,7 @@ fn scheduled_morph_sync_precedes_visibility_even_when_culling_is_registered_firs
         indices: vec![0, 1, 2],
         lods: Vec::new(),
         bounds: Aabb3D::new(Vec3::splat(-1.0), Vec3::splat(1.0)),
-    });
+    }));
     let morphs = loaded(MorphTargetData {
         vertex_count: 3,
         targets: vec![MorphTarget {
@@ -45,13 +45,7 @@ fn scheduled_morph_sync_precedes_visibility_even_when_culling_is_registered_firs
         }],
     });
     let entity = app.world.spawn();
-    app.world.insert(
-        entity,
-        MeshFilter {
-            mesh,
-            lod_meshes: Vec::new(),
-        },
-    );
+    app.world.insert(entity, MeshFilter::new(mesh));
     app.world.insert(entity, SkinnedMeshRenderer::default());
     app.world.insert(entity, MorphTargetRef { morphs });
     app.world.insert(

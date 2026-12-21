@@ -2,7 +2,7 @@ use super::*;
 use acacia_core::{Aabb2D, AssetId, RectInt};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_loader::Handle;
-use acacia_render2d::{Camera2D, TextureAtlas};
+use acacia_render2d::Camera2D;
 use acacia_tilemap::{TileCell2D, prepare_tilemap};
 use glam::{IVec2, UVec2, Vec2};
 
@@ -41,11 +41,11 @@ fn collect_counts_the_occupied_cells_of_each_prepared_range() {
         tile_size: UVec2::splat(16),
         tiles: Vec::new(),
     };
-    let atlas = TextureAtlas {
+    let atlas = acacia_render2d::engine::texture_atlas_from_data(acacia_render2d::engine::TextureAtlasData {
         width: 64,
         height: 64,
         ..Default::default()
-    };
+    });
     let viewport = Aabb2D::new(Vec2::splat(0.05), Vec2::splat(1.95));
     let entity = world.spawn();
     let prepared = prepare_tilemap(entity, &map, &tileset, &atlas, 0, Vec2::ZERO, 16.0, viewport).unwrap();

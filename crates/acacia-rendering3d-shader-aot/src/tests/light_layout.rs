@@ -73,26 +73,23 @@ fn contact_receiver_continuation_preserves_projected_planes_and_rejects_steps() 
     use glam::{DMat4, DVec3};
 
     for perspective in [false, true] {
-        let camera = Camera3D {
-            projection_type: if perspective {
-                ProjectionType::Perspective {
-                    fov_y: 2.0 * (0.00025_f32 * 33.0 / 2.0).atan(),
-                    aspect: 1.0,
-                    near: 0.1,
-                    far: 10.0,
-                }
-            } else {
-                ProjectionType::Orthographic {
-                    left: -0.0165,
-                    right: 0.0165,
-                    bottom: -0.0165,
-                    top: 0.0165,
-                    near: 0.1,
-                    far: 10.0,
-                }
-            },
-            ..Default::default()
-        };
+        let camera = Camera3D::default().with_projection_type(if perspective {
+            ProjectionType::Perspective {
+                fov_y: 2.0 * (0.00025_f32 * 33.0 / 2.0).atan(),
+                aspect: 1.0,
+                near: 0.1,
+                far: 10.0,
+            }
+        } else {
+            ProjectionType::Orthographic {
+                left: -0.0165,
+                right: 0.0165,
+                bottom: -0.0165,
+                top: 0.0165,
+                near: 0.1,
+                far: 10.0,
+            }
+        });
         let matrix = camera.projection_matrix() * camera.view_matrix(&WorldTransform3D::default());
         let vp = DMat4::from_cols_array(&matrix.to_cols_array().map(f64::from));
         let inverse = vp.inverse();

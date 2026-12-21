@@ -46,12 +46,10 @@ fn lamp_at(app: &mut App, offset: Vec3, lumens: f32) {
     let lamp = app.world.spawn();
     app.world.add_component(
         lamp,
-        PointLight3D {
-            intensity: lumens,
-            range: 60.0,
-            casts_shadows: false,
-            ..Default::default()
-        },
+        PointLight3D::default()
+            .with_intensity(lumens)
+            .with_range(60.0)
+            .with_casts_shadows(false),
     );
     app.world.add_component(
         lamp,
@@ -124,15 +122,10 @@ fn a_deferred_renderer_shades_an_anisotropy_as_a_forward_one_does() {
 /// Blond strands running across the face, which scatter some light between
 /// them, and the same surface shaded as a Standard one.
 fn blond_hair() -> (PbrMaterial, PbrMaterial) {
-    let standard = PbrMaterial {
-        base_color: acacia_core::Color::new(0.6, 0.4, 0.2, 1.0),
-        roughness: 0.4,
-        ..Default::default()
-    };
-    let mut hair = PbrMaterial {
-        shading_model: ShadingModel::Hair,
-        ..standard.clone()
-    };
+    let standard = PbrMaterial::default()
+        .with_base_color(acacia_core::Color::new(0.6, 0.4, 0.2, 1.0))
+        .with_roughness(0.4);
+    let mut hair = standard.clone().with_shading_model(ShadingModel::Hair);
     hair.set_hair(Hair {
         scatter: 0.5,
         ..Default::default()
@@ -179,13 +172,11 @@ fn banded(model: ShadingModel, cornea_ior: f32) -> PbrMaterial {
         let level = if (u - 0.5).abs() < 0.225 { 255 } else { 0 };
         [level, level, level, 255]
     });
-    let mut material = PbrMaterial {
-        base_color: acacia_core::Color::WHITE,
-        roughness: 1.0,
-        albedo_texture: Some(loaded(band)),
-        shading_model: model,
-        ..Default::default()
-    };
+    let mut material = PbrMaterial::default()
+        .with_base_color(acacia_core::Color::WHITE)
+        .with_roughness(1.0)
+        .with_albedo_texture(Some(loaded(band)))
+        .with_shading_model(model);
     material.set_eye(Eye {
         cornea_ior,
         iris_depth: 0.3,
@@ -201,20 +192,9 @@ fn spawn_sheet(app: &mut App, material: PbrMaterial) {
     let id = MaterialId(AssetId::new());
     app.world.resource_mut::<MaterialStore>().insert(id, material);
     let sheet = app.world.spawn();
-    app.world.add_component(
-        sheet,
-        MeshFilter {
-            mesh: loaded(cube_mesh()),
-            lod_meshes: Vec::new(),
-        },
-    );
-    app.world.add_component(
-        sheet,
-        MeshRenderer {
-            material: id,
-            ..Default::default()
-        },
-    );
+    app.world.add_component(sheet, MeshFilter::new(loaded(cube_mesh())));
+    app.world
+        .add_component(sheet, MeshRenderer::default().with_material(id));
     app.world.add_component(
         sheet,
         WorldTransform3D {
@@ -230,11 +210,9 @@ fn overhead_sun(app: &mut App) {
     let sun = app.world.spawn();
     app.world.add_component(
         sun,
-        DirectionalLight3D {
-            intensity: 2.0,
-            casts_shadows: false,
-            ..Default::default()
-        },
+        DirectionalLight3D::default()
+            .with_intensity(2.0)
+            .with_casts_shadows(false),
     );
     app.world.add_component(
         sun,
@@ -250,11 +228,12 @@ fn overhead_sun(app: &mut App) {
 /// in under the [`overhead_sun`].
 fn row_green(gpu: &GpuDevice, extra: Extra, material: PbrMaterial) -> Vec<u8> {
     let (mut app, target, camera3d, _) = world_space_app(gpu, 1, PbrMaterial::default(), extra);
-    app.world
-        .get_component_mut::<Camera3D>(camera3d)
-        .unwrap()
-        .exposure
-        .ev100 = 0.0;
+    {
+        let cam = app.world.get_component_mut::<Camera3D>(camera3d).unwrap();
+        let mut exposure = cam.exposure();
+        exposure.ev100 = 0.0;
+        cam.set_exposure(exposure);
+    }
     spawn_sheet(&mut app, material);
     overhead_sun(&mut app);
     let pixels = render(&mut app, &target, gpu);
@@ -318,16 +297,14 @@ fn texel(rgba: [u8; 4]) -> Texture {
 /// texture tilts 60 degrees along the face's tangent, which halves the
 /// light the [`lamp`] in front of the face gives the iris.
 fn tilted_iris() -> (PbrMaterial, PbrMaterial) {
-    let plain = PbrMaterial {
-        base_color: acacia_core::Color::new(0.5, 0.5, 0.5, 1.0),
-        roughness: 1.0,
-        shading_model: ShadingModel::Eye,
-        ..Default::default()
-    };
-    let tilted = PbrMaterial {
-        clearcoat_normal_texture: Some(loaded(texel([238, 128, 191, 255]))),
-        ..plain.clone()
-    };
+    let plain = PbrMaterial::default()
+        .with_base_color(acacia_core::Color::new(0.5, 0.5, 0.5, 1.0))
+        .with_roughness(1.0)
+        .with_shading_model(ShadingModel::Eye);
+    let tilted = plain.clone().with_clearcoat(Clearcoat {
+        normal_texture_asset: Some(loaded(texel([238, 128, 191, 255]))),
+        ..plain.clearcoat()
+    });
     (plain, tilted)
 }
 
@@ -340,10 +317,10 @@ fn a_deferred_renderer_shades_an_iris_normal_as_a_forward_one_does() {
     check_deferred_as_forward(&gpu, plain.clone(), tilted.clone(), lamp);
     // Where the coat texture clears the iris mask, the cornea shows no iris
     // and the tilt shades nothing.
-    let irisless = PbrMaterial {
-        clearcoat_texture: Some(loaded(texel([0, 255, 0, 255]))),
-        ..tilted
-    };
+    let irisless = tilted.clone().with_clearcoat(Clearcoat {
+        texture_asset: Some(loaded(texel([0, 255, 0, 255]))),
+        ..tilted.clearcoat()
+    });
     for sample_count in [1, 4] {
         for extra in [FORWARD, NO_EXTRA] {
             let want = face_pixel(&gpu, sample_count, extra, plain.clone(), lamp);

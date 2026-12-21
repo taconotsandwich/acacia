@@ -13,11 +13,9 @@ fn a_camera3d_output_does_not_build_the_camera2d_lighting_layer() {
             let camera2d = app.world.spawn();
             app.world.add_component(
                 camera2d,
-                Camera2D {
-                    priority: -1,
-                    clear_mode: CameraClearMode::SolidColor as u8,
-                    ..Default::default()
-                },
+                Camera2D::default()
+                    .with_priority(-1)
+                    .with_clear_mode(CameraClearMode::SolidColor),
             );
             app.world.add_component(camera2d, WorldTransform2D::default());
         }
@@ -46,7 +44,10 @@ fn a_lit_camera2d_overlay_keeps_the_camera3d_image_behind_it() {
     };
     let application = || {
         let (mut app, target, camera3d) = composed_mixed_app(&gpu, true, &[], false, 1);
-        app.world.get_component_mut::<Camera3D>(camera3d).unwrap().clear_color = [0.2, 0.4, 0.6, 1.0];
+        app.world
+            .get_component_mut::<Camera3D>(camera3d)
+            .unwrap()
+            .set_clear_color([0.2, 0.4, 0.6, 1.0]);
         (app, target)
     };
     let reference = {
@@ -58,11 +59,9 @@ fn a_lit_camera2d_overlay_keeps_the_camera3d_image_behind_it() {
     let camera = app.world.spawn();
     app.world.add_component(
         camera,
-        Camera2D {
-            clear_mode: CameraClearMode::DontClear as u8,
-            background_color: [0.0, 0.0, 1.0, 1.0],
-            ..Default::default()
-        },
+        Camera2D::default()
+            .with_clear_mode(CameraClearMode::DontClear)
+            .with_background_color([0.0, 0.0, 1.0, 1.0]),
     );
     app.world.add_component(
         camera,
@@ -110,11 +109,9 @@ fn a_camera3d_lights_its_world_sprites_with_the_projects_2d_lights() {
                     let camera2d = app.world.spawn();
                     app.world.add_component(
                         camera2d,
-                        Camera2D {
-                            priority: -1,
-                            clear_mode: CameraClearMode::SolidColor as u8,
-                            ..Default::default()
-                        },
+                        Camera2D::default()
+                            .with_priority(-1)
+                            .with_clear_mode(CameraClearMode::SolidColor),
                     );
                     app.world.add_component(
                         camera2d,

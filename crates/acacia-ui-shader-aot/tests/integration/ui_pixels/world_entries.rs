@@ -42,15 +42,13 @@ fn draw(gpu: &GpuDevice, shared_entity: bool, empty_canvas: bool, text_first: bo
             app.world.add_component(text, WorldTransform2D::identity());
             app.world.add_component(
                 text,
-                TextRenderer {
-                    text: "HI".into(),
-                    font_size: 24.0,
-                    pixels_per_unit: 32.0,
-                    sort_layer: 1,
-                    sort_order: if text_first { -1 } else { 1 },
-                    color: acacia_core::Color::new(0.0, 1.0, 0.0, 0.5),
-                    ..Default::default()
-                },
+                TextRenderer::default()
+                    .with_text("HI")
+                    .with_font_size(24.0)
+                    .with_pixels_per_unit(32.0)
+                    .with_sort_layer(1)
+                    .with_sort_order(if text_first { -1 } else { 1 })
+                    .with_color(acacia_core::Color::new(0.0, 1.0, 0.0, 0.5)),
             );
             let canvas = if shared_entity {
                 text

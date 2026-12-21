@@ -23,7 +23,10 @@ fn fixture(gpu: &GpuDevice, bounce: f32, dampen: f32) -> (App, Entity) {
     let (mut app, _, camera) = bare_vfx_app(gpu);
     app.add_plugin(acacia_particles3d::ParticlePlugin3D);
     app.add_plugin(acacia_particles3d::ParticleRenderPlugin3D);
-    app.world.get_component_mut::<Camera3D>(camera).unwrap().culling_mask = 1;
+    app.world
+        .get_component_mut::<Camera3D>(camera)
+        .unwrap()
+        .set_culling_mask(1);
     app.world.register_component::<RenderLayers>("RenderLayers");
     assert!(
         app.world
@@ -58,20 +61,9 @@ fn fixture(gpu: &GpuDevice, bounce: f32, dampen: f32) -> (App, Entity) {
     app.world.register_component::<MeshFilter>("MeshFilter");
     app.world.register_component::<MeshRenderer>("MeshRenderer");
     let surface = app.world.spawn();
-    app.world.add_component(
-        surface,
-        MeshFilter {
-            mesh: loaded(cube_mesh()),
-            lod_meshes: Vec::new(),
-        },
-    );
-    app.world.add_component(
-        surface,
-        MeshRenderer {
-            material,
-            ..Default::default()
-        },
-    );
+    app.world.add_component(surface, MeshFilter::new(loaded(cube_mesh())));
+    app.world
+        .add_component(surface, MeshRenderer::default().with_material(material));
     app.world.add_component(
         surface,
         WorldTransform3D {

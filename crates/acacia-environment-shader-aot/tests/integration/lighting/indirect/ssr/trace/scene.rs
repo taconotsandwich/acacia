@@ -56,14 +56,14 @@ const EYE: DVec3 = DVec3::new(0.0, 0.0, 3.0);
 
 fn append_cube(output: &mut Vec<Triangle>, owner: Owner, position: DVec3, scale: DVec3, rotation: DQuat) {
     let mesh = cube_mesh();
-    assert_eq!((mesh.positions.len(), mesh.indices.len()), (24, 36));
+    assert_eq!((mesh.positions().len(), mesh.indices().len()), (24, 36));
     let transform = DMat4::from_scale_rotation_translation(scale, rotation, position);
     let vertices: Vec<_> = mesh
-        .positions
+        .positions()
         .iter()
         .map(|p| transform.transform_point3(Vec3::from_array(*p).as_dvec3()))
         .collect();
-    output.extend(mesh.indices.as_chunks::<3>().0.iter().map(|indices| Triangle {
+    output.extend(mesh.indices().as_chunks::<3>().0.iter().map(|indices| Triangle {
         vertices: std::array::from_fn(|i| vertices[indices[i] as usize]),
         owner,
     }));

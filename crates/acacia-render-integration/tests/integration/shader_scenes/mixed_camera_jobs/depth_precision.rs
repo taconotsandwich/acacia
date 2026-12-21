@@ -6,14 +6,17 @@ use acacia_material::PbrMaterial;
 /// of its middle and drawn through `path` at `samples` samples per pixel by
 /// its camera moved to `camera_y`. Returns the pixel at `x` on `row`.
 fn point_lit_box(gpu: &GpuDevice, path: i64, samples: u32, camera_y: f32, (x, row): (u32, u32)) -> [u8; 4] {
-    let material = PbrMaterial {
-        base_color: acacia_core::Color::new(0.4, 0.4, 0.4, 1.0),
-        metallic: 0.0,
-        roughness: 0.8,
-        ..Default::default()
-    };
+    let material = PbrMaterial::default()
+        .with_base_color(acacia_core::Color::new(0.4, 0.4, 0.4, 1.0))
+        .with_metallic(0.0)
+        .with_roughness(0.8);
     let (mut app, target, camera, _) = world_space_app(gpu, samples, material, NO_EXTRA);
-    app.world.get_component_mut::<Camera3D>(camera).unwrap().exposure.ev100 = 0.0;
+    {
+        let cam = app.world.get_component_mut::<Camera3D>(camera).unwrap();
+        let mut exposure = cam.exposure();
+        exposure.ev100 = 0.0;
+        cam.set_exposure(exposure);
+    }
     app.world
         .get_component_mut::<WorldTransform3D>(camera)
         .unwrap()
@@ -31,13 +34,7 @@ fn point_lit_box(gpu: &GpuDevice, path: i64, samples: u32, camera_y: f32, (x, ro
     .expect("the camera renderer applies");
     let light = app.world.spawn();
     app.world.register_component::<PointLight3D>("PointLight3D");
-    app.world.add_component(
-        light,
-        PointLight3D {
-            range: 12.0,
-            ..Default::default()
-        },
-    );
+    app.world.add_component(light, PointLight3D::default().with_range(12.0));
     app.world.add_component(
         light,
         WorldTransform3D {

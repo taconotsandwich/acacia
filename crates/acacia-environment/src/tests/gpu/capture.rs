@@ -8,8 +8,7 @@ use acacia_ecs::WorldTransform3D;
 use acacia_gpu::api::TexelCopyTextureInfo;
 use acacia_gpu::{GpuDevice, GpuTextureId, TextureStore};
 use acacia_light3d::{
-    AtmosphereLight, DirectionalLight3D, EnvironmentLighting, IblPrefilteredEnv, PREFILTER_BASE_SIZE,
-    PREFILTER_MIP_COUNT,
+    AtmosphereLight, EnvironmentLighting, IblPrefilteredEnv, PREFILTER_BASE_SIZE, PREFILTER_MIP_COUNT,
 };
 use acacia_render3d::SkyEnvironmentUpdate;
 use acacia_render3d::skybox::Skybox;
@@ -219,10 +218,7 @@ pub(super) fn check_atmosphere_capture(gpu: &GpuDevice) {
     let sun_towards = towards(20.0, 30.0);
     let primary = spawn_light(
         &mut app,
-        DirectionalLight3D {
-            angular_diameter: 5.0,
-            ..sun(AtmosphereLight::Primary, sun_color, 100_000.0)
-        },
+        sun(AtmosphereLight::Primary, sun_color, 100_000.0).with_angular_diameter(5.0),
         sun_towards,
     );
     let moon_color = Vec3::new(0.8, 0.85, 1.0);

@@ -65,9 +65,9 @@ fn deform_kernel_morphs_then_skins_like_the_cpu_reference() {
         .collect::<Vec<_>>();
     let mut renderer = SkinnedMeshRenderer::default();
     renderer.set_skinning(matrices.clone(), influences.clone());
-    renderer.set_morphs(Arc::clone(&targets), ACTIVE.to_vec());
+    acacia_render3d::engine::skinned_mesh_set_morphs(&mut renderer, Arc::clone(&targets), ACTIVE.to_vec());
     let skin = Some((matrices.as_slice(), influences.as_slice()));
-    let expected = reference_vertices(&mesh.surface_vertices(), &targets, &ACTIVE, skin);
+    let expected = reference_vertices(&acacia_mesh::engine::surface_vertices(&mesh), &targets, &ACTIVE, skin);
 
     let actual = deform_renderer(&gpu, mesh, &renderer);
 
@@ -82,8 +82,8 @@ fn deform_kernel_morphs_unskinned_renderers_like_the_cpu_reference() {
     let mesh = acacia_mesh::cube_mesh();
     let targets = wave_targets(mesh.vertex_count(), 3, 0.2);
     let mut renderer = SkinnedMeshRenderer::default();
-    renderer.set_morphs(Arc::clone(&targets), ACTIVE.to_vec());
-    let expected = reference_vertices(&mesh.surface_vertices(), &targets, &ACTIVE, None);
+    acacia_render3d::engine::skinned_mesh_set_morphs(&mut renderer, Arc::clone(&targets), ACTIVE.to_vec());
+    let expected = reference_vertices(&acacia_mesh::engine::surface_vertices(&mesh), &targets, &ACTIVE, None);
 
     let actual = deform_renderer(&gpu, mesh, &renderer);
 
@@ -109,7 +109,7 @@ fn new_morph_targets_keep_a_skinned_output_and_its_history() {
     let output = skinned_frame(&gpu, &mut world, &mut buffers, entity, &mesh, &renderer, base).expect("skinned output");
 
     let targets = wave_targets(count, 3, 0.2);
-    renderer.set_morphs(Arc::clone(&targets), ACTIVE.to_vec());
+    acacia_render3d::engine::skinned_mesh_set_morphs(&mut renderer, Arc::clone(&targets), ACTIVE.to_vec());
     let morphed = skinned_frame(&gpu, &mut world, &mut buffers, entity, &mesh, &renderer, base);
 
     assert_eq!(morphed, Some(output), "the output buffer stays");
@@ -124,7 +124,7 @@ fn new_morph_targets_keep_a_skinned_output_and_its_history() {
     let skin = Some((matrices.as_slice(), influences.as_slice()));
     assert_vertices_close(
         &read_vertices(&gpu, &buffers, output, count),
-        &reference_vertices(&mesh.surface_vertices(), &targets, &ACTIVE, skin),
+        &reference_vertices(&acacia_mesh::engine::surface_vertices(&mesh), &targets, &ACTIVE, skin),
         "morphed after a skinned frame",
     );
 }
@@ -135,7 +135,7 @@ fn static_morph_keeps_one_buffer_and_redeforms_when_weights_change() {
         return;
     };
     let mesh = Arc::new(acacia_mesh::cube_mesh());
-    let base = mesh.surface_vertices();
+    let base = acacia_mesh::engine::surface_vertices(&mesh);
     let targets = wave_targets(base.len(), 3, 0.2);
     let entity = Entity::new(1, 1);
     let mut buffers = BufferStore::new();
@@ -176,10 +176,10 @@ fn surface_frame_rebuilds_position_only_normals_like_acacia_mesh() {
         return;
     };
     let mesh = Arc::new(grid_mesh(8, MeshVertexAttributes::Position));
-    let base = mesh.surface_vertices();
+    let base = acacia_mesh::engine::surface_vertices(&mesh);
     let targets = wave_targets(base.len(), 3, 0.03);
     let (positions, _) = morphed_geometry(&base, &targets, &ACTIVE);
-    let expected = mesh.surface_vertices_for_geometry(&positions, &[]);
+    let expected = acacia_mesh::engine::surface_vertices_for_geometry(&mesh, &positions, &[]);
 
     let actual = static_morph_vertices(&gpu, &mesh, &targets, &ACTIVE);
 
@@ -194,12 +194,12 @@ fn surface_frame_generates_unauthored_tangents_like_acacia_mesh() {
     let mut mesh = grid_mesh(8, MeshVertexAttributes::PositionNormalUV);
     // The first vertices author tangents across the generated ones, with the
     // opposite handedness, and keep them; the rest are generated.
-    mesh.tangents = vec![[0.0, 0.0, 1.0, 1.0]; 20];
+    mesh.set_tangents(vec![[0.0, 0.0, 1.0, 1.0]; 20]);
     let mesh = Arc::new(mesh);
-    let base = mesh.surface_vertices();
+    let base = acacia_mesh::engine::surface_vertices(&mesh);
     let targets = wave_targets(base.len(), 3, 0.03);
     let (positions, normals) = morphed_geometry(&base, &targets, &ACTIVE);
-    let expected = mesh.surface_vertices_for_geometry(&positions, &normals);
+    let expected = acacia_mesh::engine::surface_vertices_for_geometry(&mesh, &positions, &normals);
 
     let actual = static_morph_vertices(&gpu, &mesh, &targets, &ACTIVE);
 
@@ -211,7 +211,7 @@ fn morph_output_preserves_canonical_tangent_stream() {
     let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
         return;
     };
-    let mesh = Mesh {
+    let mesh = acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData {
         positions: vec![[0.0, 0.0, 0.0]],
         normals: vec![[0.0, 1.0, 0.0]],
         uvs: vec![[0.0, 0.0]],
@@ -222,7 +222,7 @@ fn morph_output_preserves_canonical_tangent_stream() {
         bounds: Aabb3D::ZERO,
         vertex_format: MeshVertexAttributes::PositionNormalUV,
         lods: Vec::new(),
-    };
+    });
 
     let bytes = single_target_morph(&gpu, mesh, [0.0, 0.0, 0.0], [0.0, 0.0, 1.0]);
 
@@ -237,7 +237,7 @@ fn position_normal_morph_output_uses_canonical_stride() {
     let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
         return;
     };
-    let mesh = Mesh {
+    let mesh = acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData {
         positions: vec![[1.0, 2.0, 3.0]],
         normals: vec![[0.0, 1.0, 0.0]],
         uvs: Vec::new(),
@@ -248,7 +248,7 @@ fn position_normal_morph_output_uses_canonical_stride() {
         bounds: Aabb3D::new(Vec3::from_array([1.0, 2.0, 3.0]), Vec3::from_array([1.0, 2.0, 3.0])),
         vertex_format: MeshVertexAttributes::PositionNormal,
         lods: Vec::new(),
-    };
+    });
 
     let bytes = single_target_morph(&gpu, mesh, [2.0, -1.0, 0.5], [0.0, 0.0, 1.0]);
 
@@ -327,13 +327,7 @@ fn static_morph_override_persists_until_its_weights_clear() {
             weights: vec![("Smile".to_string(), 1.0)],
         },
     );
-    world.add_component(
-        entity,
-        MeshFilter {
-            mesh: acacia_shader_test_support::loaded(mesh),
-            lod_meshes: Vec::new(),
-        },
-    );
+    world.add_component(entity, MeshFilter::new(acacia_shader_test_support::loaded(mesh)));
 
     run_morph_sync(&mut world);
     let output = world

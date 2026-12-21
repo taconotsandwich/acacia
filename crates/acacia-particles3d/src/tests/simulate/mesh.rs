@@ -6,7 +6,7 @@ use acacia_vfx::{EmitterShapeDesc, MeshRef};
 /// The unit quad in the XZ plane (two triangles, +Y normals) — identical to
 /// the `shape.rs::quad_mesh` and the GPU test's `unit_quad_mesh`.
 fn quad_mesh() -> Mesh {
-    Mesh {
+    acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData {
         positions: vec![
             [0.0, 0.0, 0.0],
             [1.0, 0.0, 0.0],
@@ -22,7 +22,7 @@ fn quad_mesh() -> Mesh {
         bounds: Aabb3D::new(glam::Vec3::ZERO, glam::Vec3::new(1.0, 0.0, 1.0)),
         vertex_format: MeshVertexAttributes::PositionNormal,
         lods: Vec::new(),
-    }
+    })
 }
 
 /// An AssetServer with `MeshLoader` registered and `mesh` synchronously loaded

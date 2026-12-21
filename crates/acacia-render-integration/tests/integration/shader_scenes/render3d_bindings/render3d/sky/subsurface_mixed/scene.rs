@@ -7,8 +7,8 @@ use acacia_gpu::GpuDevice;
 use acacia_image::{ImageFormat, Texture};
 use acacia_light3d::AtmosphereLight;
 use acacia_material::{
-    AcaciaSubsurfaceFeature, DiffusionProfile, MATERIAL_FLAG_CLEARCOAT, MATERIAL_FLAG_SHEEN, MaterialStore,
-    PbrMaterial, ShadingModel,
+    AcaciaSubsurfaceFeature, Clearcoat, DiffusionProfile, Eye, Hair, MaterialStore, PbrMaterial, ShadingModel, Sheen,
+    Subsurface,
 };
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::{AcaciaRenderer, RenderingPath};
@@ -21,27 +21,32 @@ use super::{Frame, Ordinary, Row};
 use acacia_shader_test_support::loaded;
 
 fn ordinary(kind: Ordinary) -> PbrMaterial {
-    let mut material = PbrMaterial {
-        base_color: acacia_core::Color::new(0.5, 0.35, 0.2, 1.0),
-        metallic: 0.0,
-        roughness: 0.45,
-        ..Default::default()
-    };
+    let mut material = PbrMaterial::default()
+        .with_base_color(acacia_core::Color::new(0.5, 0.35, 0.2, 1.0))
+        .with_metallic(0.0)
+        .with_roughness(0.45);
     match kind {
         Ordinary::Hair => {
-            material.shading_model = ShadingModel::Hair;
-            material.hair_shift = 0.25;
-            material.hair_scatter = 0.25;
+            material.set_shading_model(ShadingModel::Hair);
+            material.set_hair(Hair {
+                shift: 0.25,
+                scatter: 0.25,
+                ..Default::default()
+            });
         }
         Ordinary::Coat => {
-            material.clearcoat = 1.0;
-            material.clearcoat_roughness = 0.25;
-            material.lobe_flags = MATERIAL_FLAG_CLEARCOAT;
+            material.set_clearcoat(Clearcoat {
+                factor: 1.0,
+                roughness: 0.25,
+                ..Default::default()
+            });
         }
         Ordinary::Sheen => {
-            material.sheen_color = [0.4, 0.2, 0.1];
-            material.sheen_roughness = 0.5;
-            material.lobe_flags = MATERIAL_FLAG_SHEEN;
+            material.set_sheen(Sheen {
+                color: [0.4, 0.2, 0.1],
+                roughness: 0.5,
+                ..Default::default()
+            });
         }
     }
     material
@@ -49,20 +54,9 @@ fn ordinary(kind: Ordinary) -> PbrMaterial {
 
 fn spawn(app: &mut App, material: MaterialId, position: Vec3, scale: Vec3, angle: f32) {
     let entity = app.world.spawn();
-    app.world.add_component(
-        entity,
-        MeshFilter {
-            mesh: loaded(cube_mesh()),
-            lod_meshes: Vec::new(),
-        },
-    );
-    app.world.add_component(
-        entity,
-        MeshRenderer {
-            material,
-            ..Default::default()
-        },
-    );
+    app.world.add_component(entity, MeshFilter::new(loaded(cube_mesh())));
+    app.world
+        .add_component(entity, MeshRenderer::default().with_material(material));
     app.world.add_component(
         entity,
         WorldTransform3D {
@@ -83,35 +77,39 @@ fn setup(app: &mut App, row: Row, state: u32) {
     assert!(app.world.despawn(cubes[0]));
     let ordinary_id = MaterialId(AssetId::new());
     let linked_id = MaterialId(AssetId::new());
-    let profile = loaded(DiffusionProfile {
-        scatter_distance: 0.000001,
-        ..Default::default()
-    });
-    let mut linked = PbrMaterial {
-        base_color: acacia_core::Color::new(0.5, 0.35, 0.2, 1.0),
-        metallic: 0.0,
-        roughness: 0.45,
-        shading_model: if row.eye {
+    let profile = loaded(DiffusionProfile::default().with_scatter_distance(0.000001));
+    let mut linked = PbrMaterial::default()
+        .with_base_color(acacia_core::Color::new(0.5, 0.35, 0.2, 1.0))
+        .with_metallic(0.0)
+        .with_roughness(0.45)
+        .with_shading_model(if row.eye {
             ShadingModel::Eye
         } else {
             ShadingModel::Standard
-        },
-        diffusion_profile: (state != 0).then_some(profile),
-        subsurface_mask: 0.5,
-        subsurface_thickness: 1.0,
-        ..Default::default()
-    };
+        })
+        .with_subsurface(Subsurface {
+            profile: (state != 0).then_some(profile),
+            mask: 0.5,
+            thickness: 1.0,
+            ..Default::default()
+        });
     if row.eye {
         // Eye reads the existing coat map as iris mask/depth. Without a
         // map its iris defaults to1, which is not eligible sclera.
-        linked.clearcoat_texture = Some(loaded(Texture {
-            width: 1,
-            height: 1,
-            format: ImageFormat::Rgba8,
-            data: vec![0, 128, 255, 255],
-            mips: Vec::new(),
-        }));
-        linked.iris_depth = 0.03;
+        linked.set_clearcoat(Clearcoat {
+            texture_asset: Some(loaded(Texture {
+                width: 1,
+                height: 1,
+                format: ImageFormat::Rgba8,
+                data: vec![0, 128, 255, 255],
+                mips: Vec::new(),
+            })),
+            ..linked.clearcoat()
+        });
+        linked.set_eye(Eye {
+            iris_depth: 0.03,
+            ..linked.eye()
+        });
     }
     app.world
         .resource_mut::<MaterialStore>()

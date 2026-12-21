@@ -84,14 +84,22 @@ fn render(
             }
             let table = app.world.resource::<DiffusionProfileTable>().gpu_profiles();
             let profile = &table[usize::from(frame.header(16, 16) >> 4)];
-            assert_eq!(&profile.scatter[..3], &case.profile.channel_distances().to_array());
+            assert_eq!(
+                &profile.scatter[..3],
+                &acacia_material::engine::diffusion_profile_channel_distances(&case.profile).to_array()
+            );
             assert_eq!(
                 profile.transmission,
-                case.profile.transmission_tint.extend(case.profile.ior).to_array()
+                case.profile.transmission_tint().extend(case.profile.ior()).to_array()
             );
             assert_eq!(
                 profile.thickness,
-                [case.profile.thickness_range.x, case.profile.thickness_range.y, 0.0, 0.0]
+                [
+                    case.profile.thickness_range().x,
+                    case.profile.thickness_range().y,
+                    0.0,
+                    0.0
+                ]
             );
             eprintln!(
                 "thin {} {state:?}:64 covered witnesses,256 raw controls,64 resolved controls; centre={:?}",

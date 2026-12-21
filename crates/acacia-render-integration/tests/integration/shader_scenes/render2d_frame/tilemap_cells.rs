@@ -341,12 +341,14 @@ fn block_atlas(app: &mut App, gpu: &GpuDevice) -> Handle<TextureAtlas> {
         },
     )
     .unwrap();
-    loaded(TextureAtlas {
-        gpu_texture: Some(atlas),
-        width: SIZE,
-        height: SIZE,
-        ..Default::default()
-    })
+    loaded(acacia_render2d::engine::texture_atlas_from_data(
+        acacia_render2d::engine::TextureAtlasData {
+            gpu_texture: Some(atlas),
+            width: SIZE,
+            height: SIZE,
+            ..Default::default()
+        },
+    ))
 }
 
 fn static_tiles(tile: u32) -> u32 {

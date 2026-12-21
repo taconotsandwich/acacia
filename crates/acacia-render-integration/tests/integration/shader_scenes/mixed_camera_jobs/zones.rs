@@ -82,14 +82,20 @@ fn a_camera3d_inside_a_zone_grades_its_view_with_the_zone_look() {
         "inside the zone: {inside:?}"
     );
 
-    app.world.get_component_mut::<Camera3D>(camera3d).unwrap().zone_layers = 2;
+    app.world
+        .get_component_mut::<Camera3D>(camera3d)
+        .unwrap()
+        .set_zone_layers(2);
     let off_layers = middle(&mut app, &target, &gpu);
     assert!(
         Pixel::Reddish.matches(off_layers),
         "off the zone's layers: {off_layers:?}"
     );
 
-    app.world.get_component_mut::<Camera3D>(camera3d).unwrap().zone_layers = 1;
+    app.world
+        .get_component_mut::<Camera3D>(camera3d)
+        .unwrap()
+        .set_zone_layers(1);
     app.world
         .get_component_mut::<WorldTransform3D>(camera3d)
         .unwrap()

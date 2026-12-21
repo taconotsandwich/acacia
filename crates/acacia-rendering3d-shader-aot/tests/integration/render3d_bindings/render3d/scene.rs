@@ -97,12 +97,12 @@ pub fn clustered_lit_and_transmission_use_the_scene_group(fixture: &mut Fixture)
     );
 
     let pyramid = acacia_material::SceneColorTarget::new(gpu, &fixture.shaders, SIZE, SIZE).unwrap();
-    let glass = acacia_material::PbrMaterial {
-        transmission: 1.0,
-        lobe_flags: acacia_material::material::MATERIAL_FLAG_TRANSMISSION,
+    let glass = acacia_material::PbrMaterial::default().with_transmission(acacia_material::Transmission {
+        factor: 1.0,
         ..Default::default()
-    };
-    let (_, material) = glass.create_bind_group(
+    });
+    let (_, material) = acacia_material::engine::pbr_create_bind_group(
+        &glass,
         gpu,
         &mut fixture.buffers,
         &mut fixture.groups,
@@ -210,57 +210,85 @@ pub fn all_lobe_textures_match_scalar_reference(fixture: &mut Fixture) {
             1,
         )
     });
-    let material = PbrMaterial {
-        base_color: acacia_core::Color::new(0.8, 0.7, 0.6, 1.0),
-        metallic: 0.4,
-        roughness: 0.5,
-        emissive_color: [0.1, 0.05, 0.02],
-        occlusion_strength: 0.0,
-        clearcoat: 0.7,
-        clearcoat_roughness: 0.4,
-        sheen_color: [0.2, 0.4, 0.6],
-        sheen_roughness: 0.5,
-        specular: 0.8,
-        specular_color: [0.9, 0.7, 0.5],
-        ior: 1.33,
-        transmission: 0.4,
-        thickness: 1.5,
-        attenuation_color: [0.8, 0.6, 0.4],
-        attenuation_distance: 2.0,
-        anisotropy_strength: 0.5,
-        lobe_flags: MATERIAL_LOBE_FLAGS,
-        ..Default::default()
-    };
+    let material = PbrMaterial::default()
+        .with_base_color(acacia_core::Color::new(0.8, 0.7, 0.6, 1.0))
+        .with_metallic(0.4)
+        .with_roughness(0.5)
+        .with_emissive_color([0.1, 0.05, 0.02])
+        .with_occlusion_strength(0.0)
+        .with_clearcoat(acacia_material::Clearcoat {
+            factor: 0.7,
+            roughness: 0.4,
+            ..Default::default()
+        })
+        .with_sheen(acacia_material::Sheen {
+            color: [0.2, 0.4, 0.6],
+            roughness: 0.5,
+            ..Default::default()
+        })
+        .with_specular(acacia_material::Specular {
+            factor: 0.8,
+            color: [0.9, 0.7, 0.5],
+            ior: 1.33,
+            ..Default::default()
+        })
+        .with_transmission(acacia_material::Transmission {
+            factor: 0.4,
+            thickness: 1.5,
+            attenuation_color: [0.8, 0.6, 0.4],
+            attenuation_distance: 2.0,
+            ..Default::default()
+        })
+        .with_anisotropy(acacia_material::Anisotropy {
+            strength: 0.5,
+            ..Default::default()
+        })
+        .with_lobe_flags(MATERIAL_LOBE_FLAGS);
     let mut reference = material.clone();
     let sample = |slot: usize, channel: usize| f32::from(pixels[slot][channel]) / 255.0;
-    reference.base_color.r *= sample(0, 0);
-    reference.base_color.g *= sample(0, 1);
-    reference.base_color.b *= sample(0, 2);
-    reference.base_color.a *= sample(0, 3);
-    reference.roughness *= sample(2, 1);
-    reference.metallic *= sample(2, 2);
+    let mut base_color = reference.base_color();
+    base_color.r *= sample(0, 0);
+    base_color.g *= sample(0, 1);
+    base_color.b *= sample(0, 2);
+    base_color.a *= sample(0, 3);
+    reference.set_base_color(base_color);
+    reference.set_roughness(reference.roughness() * sample(2, 1));
+    reference.set_metallic(reference.metallic() * sample(2, 2));
+    let mut emissive_color = reference.emissive_color();
+    let mut sheen = reference.sheen();
+    let mut specular = reference.specular();
     for channel in 0..3 {
-        reference.emissive_color[channel] *= sample(3, channel);
-        reference.sheen_color[channel] *= sample(6, channel);
-        reference.specular_color[channel] *= sample(7, channel);
+        emissive_color[channel] *= sample(3, channel);
+        sheen.color[channel] *= sample(6, channel);
+        specular.color[channel] *= sample(7, channel);
     }
-    reference.clearcoat *= sample(4, 0);
-    reference.clearcoat_roughness *= sample(4, 1);
-    reference.sheen_roughness *= sample(6, 3);
-    reference.specular *= sample(7, 3);
-    reference.transmission *= sample(8, 0);
-    reference.thickness *= sample(8, 1);
-    reference.anisotropy_strength *= sample(9, 2);
-    reference.anisotropy_rotation = (sample(9, 1) * 2.0 - 1.0).atan2(sample(9, 0) * 2.0 - 1.0);
+    reference.set_emissive_color(emissive_color);
+    let mut clearcoat = reference.clearcoat();
+    clearcoat.factor *= sample(4, 0);
+    clearcoat.roughness *= sample(4, 1);
+    reference.set_clearcoat(clearcoat);
+    sheen.roughness *= sample(6, 3);
+    reference.set_sheen(sheen);
+    specular.factor *= sample(7, 3);
+    reference.set_specular(specular);
+    let mut transmission = reference.transmission();
+    transmission.factor *= sample(8, 0);
+    transmission.thickness *= sample(8, 1);
+    reference.set_transmission(transmission);
+    let mut anisotropy = reference.anisotropy();
+    anisotropy.strength *= sample(9, 2);
+    anisotropy.rotation = (sample(9, 1) * 2.0 - 1.0).atan2(sample(9, 0) * 2.0 - 1.0);
+    reference.set_anisotropy(anisotropy);
+    reference.set_lobe_flags(MATERIAL_LOBE_FLAGS);
     let ready = (1 << PBR_TEXTURE_SLOT_COUNT) - 1 - PBR_TEXTURE_NORMAL - PBR_TEXTURE_CLEARCOAT_NORMAL;
-    let (_, packed_group) = PbrMaterial::create_bind_group_raw_full(
+    let (_, packed_group) = acacia_material::engine::pbr_create_bind_group_raw_full(
         gpu,
         &mut fixture.buffers,
         &mut fixture.groups,
         &fixture.textures,
         &fixture.samplers,
         fixture.init.pbr_material_bg_layout,
-        &material.to_uniforms_with_texture_flags(ready),
+        &acacia_material::engine::pbr_to_uniforms_with_texture_flags(&material, ready),
         handles[0],
         [fixture.init.material_sampler; PBR_TEXTURE_SLOT_COUNT],
         Some(handles[1]),
@@ -273,14 +301,14 @@ pub fn all_lobe_textures_match_scalar_reference(fixture: &mut Fixture) {
         Some(handles[8]),
         Some(handles[9]),
     );
-    let (_, scalar_group) = PbrMaterial::create_bind_group_raw(
+    let (_, scalar_group) = acacia_material::engine::pbr_create_bind_group_raw(
         gpu,
         &mut fixture.buffers,
         &mut fixture.groups,
         &fixture.textures,
         &fixture.samplers,
         fixture.init.pbr_material_bg_layout,
-        &reference.to_uniforms(),
+        &acacia_material::engine::pbr_to_uniforms(&reference),
         fixture.init.white_fallback_texture,
         fixture.init.material_sampler,
     );

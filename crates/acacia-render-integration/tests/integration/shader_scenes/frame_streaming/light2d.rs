@@ -24,11 +24,9 @@ fn sprite_app(gpu: &GpuDevice, lit: bool) -> (App, FrameTarget) {
     let camera2d = app.world.spawn();
     app.world.add_component(
         camera2d,
-        Camera2D {
-            priority: 1,
-            clear_mode: CameraClearMode::DontClear as u8,
-            ..Default::default()
-        },
+        Camera2D::default()
+            .with_priority(1)
+            .with_clear_mode(CameraClearMode::DontClear),
     );
     app.world.add_component(camera2d, WorldTransform2D::default());
     (app, target)

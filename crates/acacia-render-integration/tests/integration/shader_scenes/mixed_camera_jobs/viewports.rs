@@ -15,22 +15,20 @@ fn a_camera3d_clears_its_viewport_after_a_camera_that_drew_the_rest() {
     // The right half, clearing red, after a camera clearing the window green.
     {
         let camera = app.world.get_component_mut::<Camera3D>(camera3d).unwrap();
-        camera.priority = 1;
-        camera.viewport = CameraViewport {
+        camera.set_priority(1);
+        camera.set_viewport(CameraViewport {
             x: 0.5,
             y: 0.0,
             width: 0.5,
             height: 1.0,
-        };
+        });
     }
     let first = app.world.spawn();
     app.world.add_component(
         first,
-        Camera3D {
-            clear_mode: CameraClearMode::SolidColor,
-            clear_color: [0.0, 1.0, 0.0, 1.0],
-            ..Default::default()
-        },
+        Camera3D::default()
+            .with_clear_mode(CameraClearMode::SolidColor)
+            .with_clear_color([0.0, 1.0, 0.0, 1.0]),
     );
     app.world.add_component(first, WorldTransform3D::default());
 

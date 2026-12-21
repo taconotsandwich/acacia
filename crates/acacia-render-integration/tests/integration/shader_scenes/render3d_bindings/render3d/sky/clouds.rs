@@ -28,10 +28,10 @@ pub fn qualify(gpu: &GpuDevice) {
                     renderer.render_pixels(&scene, false, |app| {
                         app.world
                             .query_each_mut::<(&mut Camera3D,), acacia_ecs::Active, ()>(|(camera,)| {
-                                camera.clear_mode = CameraClearMode::Sky;
+                                camera.set_clear_mode(CameraClearMode::Sky);
                                 if !enabled {
-                                    camera.environment_effects =
-                                        camera.environment_effects & !EnvironmentEffects::CLOUDS;
+                                    let effects = camera.environment_effects() & !EnvironmentEffects::CLOUDS;
+                                    camera.set_environment_effects(effects);
                                 }
                             });
                         if let Some(coverage) = coverage {
@@ -102,7 +102,7 @@ pub fn qualify_depth(gpu: &GpuDevice) {
                     renderer.render_pixels(&scene, false, |app| {
                         app.world
                             .query_each_mut::<(&mut Camera3D,), acacia_ecs::Active, ()>(|(camera,)| {
-                                camera.clear_mode = CameraClearMode::Sky;
+                                camera.set_clear_mode(CameraClearMode::Sky);
                             });
                         if clouds {
                             let entity = app.world.spawn();

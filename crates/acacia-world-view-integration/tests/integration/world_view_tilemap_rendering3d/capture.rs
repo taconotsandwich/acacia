@@ -55,11 +55,9 @@ fn prepared_tile_counters_sum_outputs_and_reset_each_frame() {
         let camera = renderer.app.world.spawn();
         renderer.app.world.add_component(
             camera,
-            acacia_render2d::Camera2D {
-                priority,
-                culling_mask: layers.0,
-                ..Default::default()
-            },
+            acacia_render2d::Camera2D::default()
+                .with_priority(priority)
+                .with_culling_mask(layers.0),
         );
         renderer.app.world.add_component(camera, WorldTransform2D::default());
         cameras.push(camera);
@@ -67,13 +65,10 @@ fn prepared_tile_counters_sum_outputs_and_reset_each_frame() {
     // A 3D output does not draw tile contributions. Its prepared tile data
     // is left over from the last 2D output and must not be counted again.
     let camera = renderer.app.world.spawn();
-    renderer.app.world.add_component(
-        camera,
-        Camera3D {
-            priority: 2,
-            ..Default::default()
-        },
-    );
+    renderer
+        .app
+        .world
+        .add_component(camera, Camera3D::default().with_priority(2));
     renderer.app.world.add_component(camera, WorldTransform3D::default());
     let counters = |stats: acacia_editor_host::viewport_contract::ViewportDebugStats| {
         [
@@ -93,7 +88,7 @@ fn prepared_tile_counters_sum_outputs_and_reset_each_frame() {
         .world
         .get_component_mut::<acacia_render2d::Camera2D>(cameras[1])
         .unwrap()
-        .culling_mask = acacia_ecs::RenderLayers::DEFAULT.0 | second_layer.0;
+        .set_culling_mask(acacia_ecs::RenderLayers::DEFAULT.0 | second_layer.0);
     renderer.render_runtime();
     assert_eq!(counters(renderer.debug_stats()), [5; 5]);
     for entity in maps {

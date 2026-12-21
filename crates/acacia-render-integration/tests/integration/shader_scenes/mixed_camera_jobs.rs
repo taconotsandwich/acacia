@@ -158,11 +158,9 @@ pub(super) fn composed_mixed_app(
     let camera3d = app.world.spawn();
     app.world.add_component(
         camera3d,
-        Camera3D {
-            clear_mode: CameraClearMode::SolidColor,
-            clear_color: [1.0, 0.0, 0.0, 1.0],
-            ..Default::default()
-        },
+        Camera3D::default()
+            .with_clear_mode(CameraClearMode::SolidColor)
+            .with_clear_color([1.0, 0.0, 0.0, 1.0]),
     );
     app.world.add_component(camera3d, WorldTransform3D::default());
     (app, target, camera3d)
@@ -215,13 +213,16 @@ fn check_camera2d_cases(gpu: &GpuDevice, lit: bool, cases: &[(CameraClearMode, [
     app.world.add_component(camera2d, Camera2D::default());
     app.world.add_component(camera2d, WorldTransform2D::default());
     for &(mode, viewport, x, left, right) in cases {
-        *app.world.get_component_mut::<Camera2D>(camera2d).unwrap() = Camera2D {
-            priority: 1,
-            viewport,
-            clear_mode: mode as u8,
-            background_color: TEAL,
-            ..Default::default()
-        };
+        *app.world.get_component_mut::<Camera2D>(camera2d).unwrap() = Camera2D::default()
+            .with_priority(1)
+            .with_viewport(acacia_render::CameraViewport {
+                x: viewport[0],
+                y: viewport[1],
+                width: viewport[2],
+                height: viewport[3],
+            })
+            .with_clear_mode(mode)
+            .with_background_color(TEAL);
         app.world
             .get_component_mut::<WorldTransform2D>(camera2d)
             .unwrap()
@@ -296,11 +297,9 @@ fn a_camera2d_with_no_job_of_its_own_draws_its_layer_over_the_camera3d() {
     let camera2d = app.world.spawn();
     app.world.add_component(
         camera2d,
-        Camera2D {
-            priority: 1,
-            clear_mode: CameraClearMode::DontClear as u8,
-            ..Default::default()
-        },
+        Camera2D::default()
+            .with_priority(1)
+            .with_clear_mode(CameraClearMode::DontClear),
     );
     app.world.add_component(
         camera2d,
@@ -354,20 +353,9 @@ pub(super) fn world_space_app(
     app.world.register_component::<MeshFilter>("MeshFilter");
     app.world.register_component::<MeshRenderer>("MeshRenderer");
     let blue_box = app.world.spawn();
-    app.world.add_component(
-        blue_box,
-        MeshFilter {
-            mesh: loaded(cube_mesh()),
-            lod_meshes: Vec::new(),
-        },
-    );
-    app.world.add_component(
-        blue_box,
-        MeshRenderer {
-            material,
-            ..Default::default()
-        },
-    );
+    app.world.add_component(blue_box, MeshFilter::new(loaded(cube_mesh())));
+    app.world
+        .add_component(blue_box, MeshRenderer::default().with_material(material));
     app.world.add_component(
         blue_box,
         WorldTransform3D {
@@ -382,10 +370,7 @@ pub(super) fn world_space_app(
 
 /// The blue the forward path draws the box of [`world_space_app`] in.
 fn unlit_blue() -> UnlitMaterial {
-    UnlitMaterial {
-        base_color: acacia_core::Color::new(0.0, 0.0, 1.0, 1.0),
-        ..Default::default()
-    }
+    UnlitMaterial::default().with_base_color(acacia_core::Color::new(0.0, 0.0, 1.0, 1.0))
 }
 
 /// Put `camera3d` at z = 111 with a 60 degree view, which spans world
@@ -394,12 +379,12 @@ pub(super) fn look_at_z0_from_z111(app: &mut App, camera3d: Entity) {
     app.world
         .get_component_mut::<Camera3D>(camera3d)
         .unwrap()
-        .projection_type = ProjectionType::Perspective {
-        fov_y: FRAC_PI_3,
-        aspect: 1.0,
-        near: 0.1,
-        far: 1000.0,
-    };
+        .set_projection_type(ProjectionType::Perspective {
+            fov_y: FRAC_PI_3,
+            aspect: 1.0,
+            near: 0.1,
+            far: 1000.0,
+        });
     *app.world.get_component_mut::<WorldTransform3D>(camera3d).unwrap() = WorldTransform3D {
         position: Vec3::new(0.0, 0.0, 111.0),
         rotation: Quat::from_rotation_y(PI),
@@ -429,23 +414,27 @@ fn a_camera3d_draws_the_sprites_it_sees_in_world_space_behind_nearer_meshes() {
         "a Camera3D seeing layer 1",
         [Pixel::Reddish, Pixel::Bluish, Pixel::ToneMappedWhite],
     );
-    app.world.get_component_mut::<Camera3D>(camera3d).unwrap().culling_mask = 0b01;
+    app.world
+        .get_component_mut::<Camera3D>(camera3d)
+        .unwrap()
+        .set_culling_mask(0b01);
     check(
         &mut app,
         "a Camera3D not seeing layer 1",
         [Pixel::Reddish, Pixel::Bluish, Pixel::Reddish],
     );
-    app.world.get_component_mut::<Camera3D>(camera3d).unwrap().culling_mask = u32::MAX;
+    app.world
+        .get_component_mut::<Camera3D>(camera3d)
+        .unwrap()
+        .set_culling_mask(u32::MAX);
     // A Camera2D looking at nothing changes neither what the Camera3D draws
     // nor, since it does not clear, the image.
     let camera2d = app.world.spawn();
     app.world.add_component(
         camera2d,
-        Camera2D {
-            priority: 1,
-            clear_mode: CameraClearMode::DontClear as u8,
-            ..Default::default()
-        },
+        Camera2D::default()
+            .with_priority(1)
+            .with_clear_mode(CameraClearMode::DontClear),
     );
     app.world.add_component(
         camera2d,
@@ -469,13 +458,13 @@ fn a_camera3d_tone_maps_its_sprites_as_it_tone_maps_meshes_of_their_colour() {
     // The sprite's sRGB tint decodes to the box's linear grey.
     let grey = 128.0 / 255.0;
     let linear_grey = 0.215_861;
-    let box_material = UnlitMaterial {
-        base_color: acacia_core::Color::new(linear_grey, linear_grey, linear_grey, 1.0),
-        ..Default::default()
-    };
+    let box_material =
+        UnlitMaterial::default().with_base_color(acacia_core::Color::new(linear_grey, linear_grey, linear_grey, 1.0));
     let (mut app, target, _, sprite) = world_space_app(&gpu, 1, box_material, NO_EXTRA);
-    app.world.get_component_mut::<SpriteRenderer>(sprite).unwrap().color =
-        acacia_core::Color::new(grey, grey, grey, 1.0);
+    app.world
+        .get_component_mut::<SpriteRenderer>(sprite)
+        .unwrap()
+        .set_color(acacia_core::Color::new(grey, grey, grey, 1.0));
     let pixels = render(&mut app, &target, &gpu);
     let (on_box, on_sprite) = (pixel(&pixels, 24), pixel(&pixels, 40));
     assert!(

@@ -292,16 +292,14 @@ fn texture(gpu: &GpuDevice, size: u32, format: TextureFormat, bytes: Option<&[u8
 // The independently supplied uniform data uses the existing validated416-byte
 // SSR ABI. No production projection or trace implementation is copied here.
 fn parameters(samples: &Samples, levels: u32) -> Vec<u8> {
-    let projection = acacia_render3d::Camera3D {
-        projection_type: acacia_render3d::ProjectionType::Perspective {
+    let projection = acacia_render3d::Camera3D::default()
+        .with_projection_type(acacia_render3d::ProjectionType::Perspective {
             fov_y: 2.0 * 0.5_f32.atan(),
             aspect: 1.0,
             near: 0.1,
             far: 50.0,
-        },
-        ..Default::default()
-    }
-    .projection_matrix();
+        })
+        .projection_matrix();
     let view = Mat4::from_translation(Vec3::new(0.0, 0.0, -3.0));
     let previous = projection * view;
     let mut bytes = Vec::new();

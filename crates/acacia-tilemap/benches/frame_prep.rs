@@ -10,7 +10,7 @@ use acacia_ecs::World;
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_loader::Handle;
 use acacia_render::ScreenSize;
-use acacia_render2d::{Camera2D, PixelsPerUnit, TextureAtlas};
+use acacia_render2d::{Camera2D, PixelsPerUnit};
 use acacia_tilemap::{TileCell2D, TileDef2D, Tilemap2D, TilemapPreparedFrame, Tileset2D, prepare_tilemap_frame_system};
 use criterion::{BenchmarkGroup, Criterion, Throughput, criterion_main};
 use glam::{IVec2, UVec2, Vec2};
@@ -50,7 +50,7 @@ impl Fixture {
     /// keeps the view over the map.
     fn pan(&mut self) {
         self.frame += 1;
-        let view = Vec2::new(SCREEN.width as f32, SCREEN.height as f32);
+        let view = Vec2::new(SCREEN.width() as f32, SCREEN.height() as f32);
         let room = Vec2::splat((self.side * TILE) as f32) - view;
         let travel = PAN * self.frame as f32;
         let position = view * 0.5 + Vec2::new(travel.x % room.x, travel.y % room.y);
@@ -78,11 +78,13 @@ fn fixture(side: u32, layers: u32) -> Fixture {
 
     let columns = 8;
     let tileset = loaded(Tileset2D {
-        atlas: loaded(TextureAtlas {
-            width: columns * TILE,
-            height: TILES / columns * TILE,
-            ..Default::default()
-        }),
+        atlas: loaded(acacia_render2d::engine::texture_atlas_from_data(
+            acacia_render2d::engine::TextureAtlasData {
+                width: columns * TILE,
+                height: TILES / columns * TILE,
+                ..Default::default()
+            },
+        )),
         tile_size: UVec2::splat(TILE),
         tiles: (0..TILES)
             .map(|tile| {

@@ -68,13 +68,15 @@ fn atlas_with_alpha(
 ) -> Handle<TextureAtlas> {
     let base = atlas(app, gpu, texel);
     let inner = base.get().unwrap();
-    loaded(TextureAtlas {
-        gpu_texture: inner.gpu_texture,
-        width: inner.width,
-        height: inner.height,
-        alpha_mode,
-        ..Default::default()
-    })
+    loaded(acacia_render2d::engine::texture_atlas_from_data(
+        acacia_render2d::engine::TextureAtlasData {
+            gpu_texture: acacia_render2d::engine::atlas_gpu_texture(&inner),
+            width: inner.width(),
+            height: inner.height(),
+            alpha_mode,
+            ..Default::default()
+        },
+    ))
 }
 
 fn sprite_of(atlas: Handle<TextureAtlas>, side: f32) -> Handle<Sprite> {
@@ -98,13 +100,8 @@ fn gpu_cull_sort_and_pack_matches_cpu_reference_order_on_readback() {
     app.world.insert_resource(IsometricProjection::from_angle_degrees(30.0));
 
     let camera = app.world.spawn();
-    app.world.add_component(
-        camera,
-        Camera2D {
-            culling_mask: RenderLayers::DEFAULT.0,
-            ..Default::default()
-        },
-    );
+    app.world
+        .add_component(camera, Camera2D::default().with_culling_mask(RenderLayers::DEFAULT.0));
     app.world.add_component(camera, WorldTransform2D::default());
 
     let atlas_red = atlas_with_alpha(&mut app, &gpu, [255, 0, 0, 255], SpriteAlphaEncoding::Premultiplied);
@@ -383,7 +380,7 @@ fn panning_and_moving_subset_updates_gpu_table_incrementally() {
     app.world
         .get_component_mut::<SpriteRenderer>(stationary)
         .unwrap()
-        .order_in_layer = 5;
+        .set_order_in_layer(5);
     let (pixels3, instances3) = render_and_readback(&mut app, &gpu, output);
     assert_eq!(&pixels3[center..center + 4], &[255, 0, 0, 255]);
     assert_eq!(instances3[0].affine2_row0[2], 200.0);

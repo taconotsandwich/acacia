@@ -92,21 +92,22 @@ fn iris_material(model: acacia_material::ShadingModel, tilted: bool, black: bool
     use acacia_shader_test_support::loaded;
 
     let color = if black { 0.0 } else { 0.5 };
-    acacia_material::PbrMaterial {
-        base_color: acacia_core::Color::new(color, color, color, 1.0),
-        roughness: 1.0,
-        shading_model: model,
-        clearcoat_normal_texture: tilted.then(|| {
-            loaded(Texture {
-                width: 1,
-                height: 1,
-                format: ImageFormat::Rgba8,
-                data: vec![238, 128, 191, 255],
-                mips: Vec::new(),
-            })
-        }),
-        ..Default::default()
-    }
+    acacia_material::PbrMaterial::default()
+        .with_base_color(acacia_core::Color::new(color, color, color, 1.0))
+        .with_roughness(1.0)
+        .with_shading_model(model)
+        .with_clearcoat(acacia_material::Clearcoat {
+            normal_texture_asset: tilted.then(|| {
+                loaded(Texture {
+                    width: 1,
+                    height: 1,
+                    format: ImageFormat::Rgba8,
+                    data: vec![238, 128, 191, 255],
+                    mips: Vec::new(),
+                })
+            }),
+            ..Default::default()
+        })
 }
 
 /// The light alone at the wall's centre, in physical luminance. Subtracting
@@ -200,7 +201,7 @@ fn area_superposition_materials() -> [(&'static str, acacia_material::PbrMateria
         ..Default::default()
     });
     let mut hair = FINISHES[0].material();
-    hair.shading_model = ShadingModel::Hair;
+    hair.set_shading_model(ShadingModel::Hair);
     hair.set_hair(Hair {
         scatter: 0.5,
         ..Default::default()
@@ -227,12 +228,10 @@ fn coat_hair_and_eye_area_lights_add_their_individual_hdr_contributions() {
     let materials = area_superposition_materials();
     let point = |scene: &mut LitScene| {
         scene.spawn(
-            PointLight3D {
-                color: Vec3::new(0.3, 0.6, 1.0),
-                intensity: 100.0,
-                casts_shadows: false,
-                ..Default::default()
-            },
+            PointLight3D::default()
+                .with_color(Vec3::new(0.3, 0.6, 1.0))
+                .with_intensity(100.0)
+                .with_casts_shadows(false),
             WorldTransform3D {
                 position: Vec3::new(0.1, 0.4, 1.2),
                 ..Default::default()

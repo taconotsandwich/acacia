@@ -23,13 +23,12 @@ fn probe_volume_round_trips_settings_discovery_and_deferred_writes() {
     let mut world = acacia_ecs::World::new();
     world.register_component::<ProbeVolume>("ProbeVolume");
     let entity = world.spawn();
-    let authored = ProbeVolume {
-        mode: ProbeVolumeMode::Baked,
-        size: glam::Vec3::new(8.0, 3.0, 6.0),
-        spacing: 1.5,
-        blend_distance: 0.5,
-        priority: 4,
-    };
+    let authored = ProbeVolume::default()
+        .with_mode(ProbeVolumeMode::Baked)
+        .with_size(glam::Vec3::new(8.0, 3.0, 6.0))
+        .with_spacing(1.5)
+        .with_blend_distance(0.5)
+        .with_priority(4);
     let mut data = encode(&authored);
     enter_world(&mut world, |scope| {
         assert_eq!(acacia_probe_volume_set(entity.into(), Some(&data)), StatusCode::Ok);

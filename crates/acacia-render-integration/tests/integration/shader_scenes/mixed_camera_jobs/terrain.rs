@@ -211,7 +211,7 @@ fn the_terrain_lod_overlay_draws_into_a_render_texture_of_another_format() {
     app.world
         .get_component_mut::<Camera3D>(camera3d)
         .unwrap()
-        .target_texture = render_texture.value();
+        .set_target_texture(render_texture.value());
 
     app.run_frame(FrameExecution::UpdateAndRender);
 
@@ -254,28 +254,15 @@ fn add_grey_floor(app: &mut App) {
     let material = MaterialId(AssetId::new());
     app.world.resource_mut::<MaterialStore>().insert(
         material,
-        PbrMaterial {
-            base_color: acacia_core::Color::new(0.5, 0.5, 0.5, 1.0),
-            metallic: 0.0,
-            roughness: 0.5,
-            ..Default::default()
-        },
+        PbrMaterial::default()
+            .with_base_color(acacia_core::Color::new(0.5, 0.5, 0.5, 1.0))
+            .with_metallic(0.0)
+            .with_roughness(0.5),
     );
     let floor = app.world.spawn();
-    app.world.add_component(
-        floor,
-        MeshFilter {
-            mesh: loaded(cube_mesh()),
-            lod_meshes: Vec::new(),
-        },
-    );
-    app.world.add_component(
-        floor,
-        MeshRenderer {
-            material,
-            ..Default::default()
-        },
-    );
+    app.world.add_component(floor, MeshFilter::new(loaded(cube_mesh())));
+    app.world
+        .add_component(floor, MeshRenderer::default().with_material(material));
     app.world.add_component(
         floor,
         WorldTransform3D {

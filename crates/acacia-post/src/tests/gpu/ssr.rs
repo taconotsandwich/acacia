@@ -31,15 +31,12 @@ const WIDTH: u32 = 16;
 const HEIGHT: u32 = 16;
 
 fn ssr_camera() -> (Camera3D, WorldTransform3D) {
-    let camera = Camera3D {
-        projection_type: ProjectionType::Perspective {
-            fov_y: std::f32::consts::FRAC_PI_2,
-            aspect: 1.0,
-            near: 1.0,
-            far: 6.0,
-        },
-        ..Default::default()
-    };
+    let camera = Camera3D::default().with_projection_type(ProjectionType::Perspective {
+        fov_y: std::f32::consts::FRAC_PI_2,
+        aspect: 1.0,
+        near: 1.0,
+        far: 6.0,
+    });
     let pose = WorldTransform3D {
         position: Vec3::new(0.0, 0.0, 2.6),
         rotation: Quat::IDENTITY,

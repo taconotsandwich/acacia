@@ -74,15 +74,12 @@ fn shadow_cascades_are_fitted_and_uploaded_for_each_camera_output() {
     let first = cameras[0];
     app.world.add_component(
         first,
-        Camera3D {
-            projection_type: ProjectionType::Perspective {
-                fov_y: 0.6,
-                aspect: 1.0,
-                near: 0.2,
-                far: 30.0,
-            },
-            ..Default::default()
-        },
+        Camera3D::default().with_projection_type(ProjectionType::Perspective {
+            fov_y: 0.6,
+            aspect: 1.0,
+            near: 0.2,
+            far: 30.0,
+        }),
     );
     app.world.add_component(
         first,
@@ -94,18 +91,16 @@ fn shadow_cascades_are_fitted_and_uploaded_for_each_camera_output() {
     let second = app.world.spawn();
     app.world.add_component(
         second,
-        Camera3D {
-            projection_type: ProjectionType::Orthographic {
+        Camera3D::default()
+            .with_projection_type(ProjectionType::Orthographic {
                 left: -8.0,
                 right: 8.0,
                 bottom: -5.0,
                 top: 5.0,
                 near: 0.5,
                 far: 70.0,
-            },
-            priority: 10,
-            ..Default::default()
-        },
+            })
+            .with_priority(10),
     );
     app.world.add_component(
         second,
@@ -248,13 +243,11 @@ fn lit_app(gpu: &GpuDevice, casts_shadows: bool) -> App {
     let sun = app.world.spawn();
     app.world.add_component(
         sun,
-        DirectionalLight3D {
-            atmosphere_light: AtmosphereLight::Primary,
-            color: Vec3::ONE,
-            intensity: 3.0,
-            casts_shadows,
-            ..Default::default()
-        },
+        DirectionalLight3D::default()
+            .with_atmosphere_light(AtmosphereLight::Primary)
+            .with_color(Vec3::ONE)
+            .with_intensity(3.0)
+            .with_casts_shadows(casts_shadows),
     );
     app.world.add_component(
         sun,
@@ -267,14 +260,12 @@ fn lit_app(gpu: &GpuDevice, casts_shadows: bool) -> App {
     let lamp = app.world.spawn();
     app.world.add_component(
         lamp,
-        PointLight3D {
-            color: Vec3::ONE,
-            intensity: POINT_POWER,
-            range: 10.0,
-            casts_shadows,
-            source_radius: POINT_RADIUS,
-            ..Default::default()
-        },
+        PointLight3D::default()
+            .with_color(Vec3::ONE)
+            .with_intensity(POINT_POWER)
+            .with_range(10.0)
+            .with_casts_shadows(casts_shadows)
+            .with_source_radius(POINT_RADIUS),
     );
     app.world.add_component(
         lamp,
@@ -400,13 +391,8 @@ fn lights_can_disable_shadows_without_disabling_their_illumination() {
     };
     let mut app = lit_app(&gpu, false);
     let spot = app.world.spawn();
-    app.world.add_component(
-        spot,
-        SpotLight {
-            casts_shadows: false,
-            ..Default::default()
-        },
-    );
+    app.world
+        .add_component(spot, SpotLight::default().with_casts_shadows(false));
     app.world.add_component(spot, WorldTransform3D::identity());
 
     let lights = uploaded_lights(&mut app, &gpu);

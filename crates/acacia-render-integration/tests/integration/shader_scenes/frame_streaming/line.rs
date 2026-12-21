@@ -17,14 +17,12 @@ const STILL_FROM: usize = 4;
 /// camera of a mixed app, at the origin looking along +z, sees it across its
 /// middle row.
 fn upright_line(x: f32) -> LineRenderer {
-    LineRenderer {
-        points: vec![Vec3::new(x, -20.0, 10.0), Vec3::new(x, 20.0, 10.0)],
-        start_width: 2.0,
-        end_width: 2.0,
-        start_color: acacia_core::Color::GREEN,
-        end_color: acacia_core::Color::GREEN,
-        ..Default::default()
-    }
+    LineRenderer::default()
+        .with_points(vec![Vec3::new(x, -20.0, 10.0), Vec3::new(x, 20.0, 10.0)])
+        .with_start_width(2.0)
+        .with_end_width(2.0)
+        .with_start_color(acacia_core::Color::GREEN)
+        .with_end_color(acacia_core::Color::GREEN)
 }
 
 /// The writes of the still frames of a mixed app whose camera sees one line

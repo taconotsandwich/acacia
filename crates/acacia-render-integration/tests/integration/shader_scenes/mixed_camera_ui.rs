@@ -12,9 +12,7 @@ use acacia_ui_paint::{
     UIScreenCameraDrawList, UIWorldSpaceDrawList,
 };
 
-use super::mixed_camera_jobs::{
-    FULL, Pixel, TEAL, TEAL_PIXEL, composed_mixed_app, look_at_z0_from_z111, pixel, render,
-};
+use super::mixed_camera_jobs::{Pixel, TEAL, TEAL_PIXEL, composed_mixed_app, look_at_z0_from_z111, pixel, render};
 
 mod formats;
 #[cfg(feature = "acacia-particles2d")]
@@ -151,13 +149,11 @@ fn ui_canvases_draw_in_the_jobs_of_the_cameras_that_show_them() {
     let camera2d = app.world.spawn();
     app.world.add_component(
         camera2d,
-        Camera2D {
-            priority: 1,
-            viewport: FULL,
-            clear_mode: CameraClearMode::SolidColor as u8,
-            background_color: TEAL,
-            ..Default::default()
-        },
+        Camera2D::default()
+            .with_priority(1)
+            .with_viewport(CameraViewport::FULL)
+            .with_clear_mode(CameraClearMode::SolidColor)
+            .with_background_color(TEAL),
     );
     app.world.add_component(camera2d, WorldTransform2D::default());
     check(
@@ -178,7 +174,15 @@ fn ui_canvases_draw_in_the_jobs_of_the_cameras_that_show_them() {
     // On the right half the Camera2D clears only its own viewport, after the
     // Camera3D. A camera canvas drawn in the wrong job would be cleared or
     // never drawn.
-    app.world.get_component_mut::<Camera2D>(camera2d).unwrap().viewport = [0.5, 0.0, 0.5, 1.0];
+    app.world
+        .get_component_mut::<Camera2D>(camera2d)
+        .unwrap()
+        .set_viewport(CameraViewport {
+            x: 0.5,
+            y: 0.0,
+            width: 0.5,
+            height: 1.0,
+        });
     show(
         &mut app,
         Canvas::Camera(camera2d, [32, 0, 32, 64]),
@@ -236,24 +240,28 @@ fn a_world_canvas_draws_only_for_the_cameras_that_see_its_layer() {
     app.world.resource_mut::<UIWorldSpaceDrawList>().entries[0].entity = canvas;
 
     check(&mut app, "a Camera3D seeing every layer", Pixel::Greenish);
-    app.world.get_component_mut::<Camera3D>(camera3d).unwrap().culling_mask = RenderLayers::DEFAULT.0;
+    app.world
+        .get_component_mut::<Camera3D>(camera3d)
+        .unwrap()
+        .set_culling_mask(RenderLayers::DEFAULT.0);
     check(&mut app, "a Camera3D seeing the default layer alone", Pixel::Reddish);
 
     let camera2d = app.world.spawn();
     app.world.add_component(
         camera2d,
-        Camera2D {
-            priority: 1,
-            viewport: FULL,
-            clear_mode: CameraClearMode::SolidColor as u8,
-            background_color: TEAL,
-            culling_mask: RenderLayers::DEFAULT.0,
-            ..Default::default()
-        },
+        Camera2D::default()
+            .with_priority(1)
+            .with_viewport(CameraViewport::FULL)
+            .with_clear_mode(CameraClearMode::SolidColor)
+            .with_background_color(TEAL)
+            .with_culling_mask(RenderLayers::DEFAULT.0),
     );
     app.world.add_component(camera2d, WorldTransform2D::default());
     check(&mut app, "a Camera2D seeing the default layer alone", TEAL_PIXEL);
-    app.world.get_component_mut::<Camera2D>(camera2d).unwrap().culling_mask = 1 << 3;
+    app.world
+        .get_component_mut::<Camera2D>(camera2d)
+        .unwrap()
+        .set_culling_mask(1 << 3);
     check(&mut app, "a Camera2D seeing layer 3", Pixel::Greenish);
     assert!(failures.is_empty(), "{}", failures.join("; "));
 }
@@ -274,17 +282,23 @@ fn a_world_canvas_draws_in_the_viewport_of_a_camera2d() {
     let canvas = app.world.spawn();
     app.world.add_component(canvas, RenderLayers(1 << 3));
     app.world.resource_mut::<UIWorldSpaceDrawList>().entries[0].entity = canvas;
-    app.world.get_component_mut::<Camera3D>(camera3d).unwrap().culling_mask = RenderLayers::DEFAULT.0;
+    app.world
+        .get_component_mut::<Camera3D>(camera3d)
+        .unwrap()
+        .set_culling_mask(RenderLayers::DEFAULT.0);
     let camera2d = app.world.spawn();
     app.world.add_component(
         camera2d,
-        Camera2D {
-            priority: 1,
-            viewport: [0.5, 0.0, 0.5, 1.0],
-            clear_mode: CameraClearMode::SolidColor as u8,
-            background_color: TEAL,
-            ..Default::default()
-        },
+        Camera2D::default()
+            .with_priority(1)
+            .with_viewport(CameraViewport {
+                x: 0.5,
+                y: 0.0,
+                width: 0.5,
+                height: 1.0,
+            })
+            .with_clear_mode(CameraClearMode::SolidColor)
+            .with_background_color(TEAL),
     );
     app.world.add_component(camera2d, WorldTransform2D::default());
 
@@ -314,16 +328,13 @@ fn a_world_canvas_draws_in_each_half_of_a_split_screen() {
     };
     let camera = app.world.get_component::<Camera3D>(left).unwrap().clone();
     let transform = *app.world.get_component::<WorldTransform3D>(left).unwrap();
-    app.world.get_component_mut::<Camera3D>(left).unwrap().viewport = half(0.0);
+    app.world
+        .get_component_mut::<Camera3D>(left)
+        .unwrap()
+        .set_viewport(half(0.0));
     let right = app.world.spawn();
-    app.world.add_component(
-        right,
-        Camera3D {
-            priority: 1,
-            viewport: half(0.5),
-            ..camera
-        },
-    );
+    app.world
+        .add_component(right, camera.with_priority(1).with_viewport(half(0.5)));
     app.world.add_component(right, transform);
     // The 32x32 canvas of the first test, 16 pixels wide in each half.
     let node = app.world.spawn();
@@ -386,16 +397,13 @@ fn the_screen_overlay_covers_each_half_of_a_split_screen() {
         ..CameraViewport::FULL
     };
     let camera = app.world.get_component::<Camera3D>(left).unwrap().clone();
-    app.world.get_component_mut::<Camera3D>(left).unwrap().viewport = half(0.0);
+    app.world
+        .get_component_mut::<Camera3D>(left)
+        .unwrap()
+        .set_viewport(half(0.0));
     let right = app.world.spawn();
-    app.world.add_component(
-        right,
-        Camera3D {
-            priority: 1,
-            viewport: half(0.5),
-            ..camera
-        },
-    );
+    app.world
+        .add_component(right, camera.with_priority(1).with_viewport(half(0.5)));
     app.world.add_component(right, WorldTransform3D::default());
     show(&mut app, Canvas::Overlay, [64.0; 2], [0.0; 2], [64.0; 2]);
 
@@ -423,22 +431,25 @@ fn a_world_canvas_stays_in_a_camera2ds_viewport_when_that_camera_renders_first()
     app.world.resource_mut::<UIWorldSpaceDrawList>().entries[0].entity = canvas;
     {
         let camera = app.world.get_component_mut::<Camera3D>(camera3d).unwrap();
-        camera.culling_mask = RenderLayers::DEFAULT.0;
-        camera.viewport = CameraViewport {
+        camera.set_culling_mask(RenderLayers::DEFAULT.0);
+        camera.set_viewport(CameraViewport {
             width: 0.5,
             ..CameraViewport::FULL
-        };
+        });
     }
     let camera2d = app.world.spawn();
     app.world.add_component(
         camera2d,
-        Camera2D {
-            priority: -1,
-            viewport: [0.5, 0.0, 0.5, 1.0],
-            clear_mode: CameraClearMode::SolidColor as u8,
-            background_color: TEAL,
-            ..Default::default()
-        },
+        Camera2D::default()
+            .with_priority(-1)
+            .with_viewport(CameraViewport {
+                x: 0.5,
+                y: 0.0,
+                width: 0.5,
+                height: 1.0,
+            })
+            .with_clear_mode(CameraClearMode::SolidColor)
+            .with_background_color(TEAL),
     );
     app.world.add_component(camera2d, WorldTransform2D::default());
     let pixels = render(&mut app, &target, &gpu);
@@ -466,16 +477,17 @@ fn a_camera2d_chain_created_after_ui_gets_its_world_canvas() {
     };
     let (mut app, target, camera3d) = ui_app(&gpu, false);
     app.add_plugin(acacia_render2d::InterleavedCamera2DPlugin);
-    app.world.get_component_mut::<Camera3D>(camera3d).unwrap().culling_mask = 0;
+    app.world
+        .get_component_mut::<Camera3D>(camera3d)
+        .unwrap()
+        .set_culling_mask(0);
     let camera2d = app.world.spawn();
     app.world.add_component(
         camera2d,
-        Camera2D {
-            priority: 1,
-            clear_mode: CameraClearMode::SolidColor as u8,
-            background_color: TEAL,
-            ..Default::default()
-        },
+        Camera2D::default()
+            .with_priority(1)
+            .with_clear_mode(CameraClearMode::SolidColor)
+            .with_background_color(TEAL),
     );
     app.world.add_component(camera2d, WorldTransform2D::default());
     let node = app.world.spawn();

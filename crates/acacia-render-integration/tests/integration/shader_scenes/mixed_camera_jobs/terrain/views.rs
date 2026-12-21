@@ -19,9 +19,12 @@ const SEPARATED_TERRAINS: Extra = Extra {
 fn separated_outputs(gpu: &GpuDevice) -> (App, FrameTarget, GpuTextureId, Entity, Entity) {
     let (mut app, target, primary, _) = world_space_app(gpu, 1, glowing_blue(), SEPARATED_TERRAINS);
     show_lod_overlay_only(&mut app);
-    app.world.get_component_mut::<Camera3D>(primary).unwrap().priority = 20;
+    app.world
+        .get_component_mut::<Camera3D>(primary)
+        .unwrap()
+        .set_priority(20);
     let mut camera = app.world.get_component::<Camera3D>(primary).unwrap().clone();
-    camera.priority = 0;
+    camera.set_priority(0);
     let mut transform = *app.world.get_component::<WorldTransform3D>(primary).unwrap();
     transform.position.x += SECONDARY_CENTRE.x;
     let mut render_textures = RenderTextureRegistry::new();
@@ -38,7 +41,7 @@ fn separated_outputs(gpu: &GpuDevice) -> (App, FrameTarget, GpuTextureId, Entity
         .color_texture
         .unwrap();
     app.world.insert_resource(render_textures);
-    camera.target_texture = render_texture.value();
+    camera.set_target_texture(render_texture.value());
     let secondary = app.world.spawn();
     app.world.add_component(secondary, camera);
     app.world.add_component(secondary, transform);
@@ -103,8 +106,14 @@ fn terrain_outputs_match_independent_views_in_both_orders_and_after_secondary_mo
     );
 
     app.world.set_component_enabled::<Camera3D>(primary, true);
-    app.world.get_component_mut::<Camera3D>(primary).unwrap().priority = -20;
-    app.world.get_component_mut::<Camera3D>(secondary).unwrap().priority = 20;
+    app.world
+        .get_component_mut::<Camera3D>(primary)
+        .unwrap()
+        .set_priority(-20);
+    app.world
+        .get_component_mut::<Camera3D>(secondary)
+        .unwrap()
+        .set_priority(20);
     let reversed_primary = render(&mut app, &target, &gpu);
     let reversed_secondary = texture_pixels(&app, &gpu, texture);
     assert_eq!(

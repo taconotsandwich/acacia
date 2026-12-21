@@ -65,14 +65,20 @@ fn check_lightmaps(gpu: &GpuDevice, role: &str) {
         scene.paint(PbrMaterial::default());
         let wall = scene.wall_entity();
         let mut mesh = cube_mesh();
-        mesh.uv_sets.resize_with(2, Vec::new);
-        mesh.uv_sets[1] = vec![UV; mesh.vertex_count()];
-        scene.world_mut().get_component_mut::<MeshFilter>(wall).unwrap().mesh = loaded(mesh);
+        let count = mesh.vertex_count();
+        let uv_sets = acacia_mesh::engine::uv_sets_mut(&mut mesh);
+        uv_sets.resize_with(2, Vec::new);
+        uv_sets[1] = vec![UV; count];
+        scene
+            .world_mut()
+            .get_component_mut::<MeshFilter>(wall)
+            .unwrap()
+            .set_mesh(loaded(mesh));
         scene
             .world_mut()
             .get_component_mut::<MeshRenderer>(wall)
             .unwrap()
-            .global_illumination = GlobalIllumination::Lightmap;
+            .set_global_illumination(GlobalIllumination::Lightmap);
 
         let environment = crate::lighting::fixture::reflection_sky(gpu, Vec3::ZERO);
         let mut sh = [[0.0_f32; 4]; 9];
@@ -95,7 +101,7 @@ fn check_lightmaps(gpu: &GpuDevice, role: &str) {
         let key = LightmapData::baked_path(Path::new(source_path), node)
             .to_string_lossy()
             .into_owned();
-        let data = LightmapData::from_samples([2, 2], &samples()).unwrap();
+        let data = acacia_light3d::engine::lightmap_data_from_samples([2, 2], &samples()).unwrap();
         let (_, handles) = super::reflection_assets::packed_assets::<LightmapData>(
             &mut scene,
             source_path,
@@ -147,14 +153,14 @@ fn check_lightmaps(gpu: &GpuDevice, role: &str) {
             .world_mut()
             .get_component_mut::<MeshRenderer>(wall)
             .unwrap()
-            .global_illumination = GlobalIllumination::ProbeVolumes;
+            .set_global_illumination(GlobalIllumination::ProbeVolumes);
         let ordinary = scene.render();
         assert!(ordinary.pixel(ordinary.width / 2, ordinary.height / 2).max_element() < 0.0001);
         scene
             .world_mut()
             .get_component_mut::<MeshRenderer>(wall)
             .unwrap()
-            .global_illumination = GlobalIllumination::Lightmap;
+            .set_global_illumination(GlobalIllumination::Lightmap);
         scene
             .world_mut()
             .get_component_mut::<NodeInstanceSource>(wall)
@@ -188,7 +194,7 @@ fn check_lightmaps(gpu: &GpuDevice, role: &str) {
             validity: 1.0,
             sky_visibility: [0.0; 4],
         };
-        let right_data = LightmapData::from_samples([1, 1], &[right_sample]).unwrap();
+        let right_data = acacia_light3d::engine::lightmap_data_from_samples([1, 1], &[right_sample]).unwrap();
         let (_, right_handles) = super::reflection_assets::packed_assets::<LightmapData>(
             &mut scene,
             source_path,
@@ -217,8 +223,12 @@ fn check_lightmaps(gpu: &GpuDevice, role: &str) {
             },
         );
         assert_eq!(
-            scene.world_mut().get_component::<MeshRenderer>(right).unwrap().material,
-            renderer.material
+            scene
+                .world_mut()
+                .get_component::<MeshRenderer>(right)
+                .unwrap()
+                .material(),
+            renderer.material()
         );
         let split = scene.render();
         close(
@@ -237,7 +247,7 @@ fn check_lightmaps(gpu: &GpuDevice, role: &str) {
             .world_mut()
             .get_component_mut::<MeshRenderer>(right)
             .unwrap()
-            .global_illumination = GlobalIllumination::ProbeVolumes;
+            .set_global_illumination(GlobalIllumination::ProbeVolumes);
         let changed = scene.render();
         close(
             changed.pixel(changed.width / 4, changed.height / 2),
@@ -251,18 +261,19 @@ fn check_lightmaps(gpu: &GpuDevice, role: &str) {
             .world_mut()
             .get_component_mut::<MeshRenderer>(right)
             .unwrap()
-            .global_illumination = GlobalIllumination::Lightmap;
+            .set_global_illumination(GlobalIllumination::Lightmap);
         if role == "portable" && config.path == RenderingPath::Forward && config.samples == 1 && config.scale == 1.0 {
-            scene.paint(PbrMaterial {
-                alpha_mode: AlphaMode::Blend,
-                ..PbrMaterial::default()
-            });
-            let blended_material = scene.world_mut().get_component::<MeshRenderer>(wall).unwrap().material;
+            scene.paint(PbrMaterial::default().with_alpha_mode(AlphaMode::Blend));
+            let blended_material = scene
+                .world_mut()
+                .get_component::<MeshRenderer>(wall)
+                .unwrap()
+                .material();
             scene
                 .world_mut()
                 .get_component_mut::<MeshRenderer>(right)
                 .unwrap()
-                .material = blended_material;
+                .set_material(blended_material);
             let saved_indirect = scene.world_mut().remove_resource::<IndirectDrawBuffer>();
             let blended = scene.render();
             assert!(scene.world_mut().remove_resource::<IndirectDrawBuffer>().is_none());
@@ -290,7 +301,7 @@ fn check_lightmaps(gpu: &GpuDevice, role: &str) {
                     .world_mut()
                     .get_component_mut::<MeshRenderer>(entity)
                     .unwrap()
-                    .material = renderer.material;
+                    .set_material(renderer.material());
             }
             println!("li41 {role} {config}: actual direct blended shared-material per-instance GI selection reached");
         }
@@ -298,7 +309,7 @@ fn check_lightmaps(gpu: &GpuDevice, role: &str) {
             .world_mut()
             .get_component::<MeshFilter>(wall)
             .unwrap()
-            .mesh
+            .mesh()
             .clone();
         assert!(scene.world_mut().remove_component::<MeshFilter>(wall));
         assert!(scene.world_mut().remove_component::<MeshFilter>(right));
@@ -321,7 +332,7 @@ fn check_lightmaps(gpu: &GpuDevice, role: &str) {
             records.to_vec(),
             vec![StaticInstanceBatch {
                 mesh: static_mesh,
-                material: renderer.material,
+                material: renderer.material(),
                 range: InstanceRange { first: 1, count: 2 },
                 bounds: Aabb3D::new(Vec3::new(-1.35, -2.0, -1.0), Vec3::new(1.35, 2.0, 0.0)),
                 casts_shadows: false,
@@ -349,7 +360,7 @@ fn check_lightmaps(gpu: &GpuDevice, role: &str) {
             .world_mut()
             .get_component_mut::<MeshRenderer>(right)
             .unwrap()
-            .global_illumination = GlobalIllumination::ProbeVolumes;
+            .set_global_illumination(GlobalIllumination::ProbeVolumes);
         let static_changed = scene.render();
         close(
             static_changed.pixel(static_changed.width / 4, static_changed.height / 2),

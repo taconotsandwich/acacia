@@ -5,7 +5,7 @@ use glam::Quat;
 const BEHAVIOR_SCENE: &str = "project://assets/probe-behavior-room.acacianode";
 
 fn constant_data(color: Vec3, validity: f32, sky_visibility: f32) -> ProbeVolumeData {
-    ProbeVolumeData::from_samples(
+    acacia_light3d::engine::probe_volume_data_from_samples(
         [2; 3],
         &[ProbeVolumeSample {
             l0: color,
@@ -75,13 +75,11 @@ fn change_data(scene: &mut LitScene, entity: acacia_ecs::Entity, index: usize) {
 }
 
 fn volume(priority: i32) -> ProbeVolume {
-    ProbeVolume {
-        size: Vec3::splat(8.0),
-        spacing: 8.0,
-        blend_distance: 0.0,
-        priority,
-        ..Default::default()
-    }
+    ProbeVolume::default()
+        .with_size(Vec3::splat(8.0))
+        .with_spacing(8.0)
+        .with_blend_distance(0.0)
+        .with_priority(priority)
 }
 
 fn set_sky(scene: &mut LitScene, gpu: &GpuDevice, color: Vec3) {
@@ -191,7 +189,11 @@ fn check_blending(gpu: &GpuDevice, role: &str) {
             red * 0.25 + green * 0.75,
             "lower-priority remaining coverage",
         );
-        scene.world_mut().get_component_mut::<ProbeVolume>(a).unwrap().priority = -1;
+        scene
+            .world_mut()
+            .get_component_mut::<ProbeVolume>(a)
+            .unwrap()
+            .set_priority(-1);
         expect_diffuse(&mut scene, green, "signed priorities reorder actual volume rows");
         scene.despawn(c);
         change_data(&mut scene, a, 1);
@@ -268,19 +270,17 @@ fn check_spatial(gpu: &GpuDevice, role: &str) {
             ..Default::default()
         };
         let data = [
-            ProbeVolumeData::from_samples([2; 3], &linear).unwrap(),
-            ProbeVolumeData::from_samples([2; 3], &masked).unwrap(),
+            acacia_light3d::engine::probe_volume_data_from_samples([2; 3], &linear).unwrap(),
+            acacia_light3d::engine::probe_volume_data_from_samples([2; 3], &masked).unwrap(),
             constant_data(Vec3::new(0.0, 0.0, 2.0), 1.0, 0.0),
-            ProbeVolumeData::from_samples([2; 3], &[normal; 8]).unwrap(),
+            acacia_light3d::engine::probe_volume_data_from_samples([2; 3], &[normal; 8]).unwrap(),
         ];
         let (id, _handles) = load_behavior_data(&mut scene, &data);
         let entity = scene.spawn(
-            ProbeVolume {
-                size: Vec3::splat(4.0),
-                spacing: 4.0,
-                blend_distance: 0.0,
-                ..Default::default()
-            },
+            ProbeVolume::default()
+                .with_size(Vec3::splat(4.0))
+                .with_spacing(4.0)
+                .with_blend_distance(0.0),
             WorldTransform3D::default(),
         );
         attach_source(&mut scene, entity, Some(id), 0);
@@ -319,9 +319,9 @@ fn check_spatial(gpu: &GpuDevice, role: &str) {
         }
         {
             let volume = scene.world_mut().get_component_mut::<ProbeVolume>(entity).unwrap();
-            volume.size = Vec3::new(2.0, 8.0, 8.0);
-            volume.spacing = 8.0;
-            volume.blend_distance = 1.0;
+            volume.set_size(Vec3::new(2.0, 8.0, 8.0));
+            volume.set_spacing(8.0);
+            volume.set_blend_distance(1.0);
         }
         change_data(&mut scene, entity, 2);
         let frame = scene.render();
@@ -341,10 +341,7 @@ fn check_spatial(gpu: &GpuDevice, role: &str) {
         let rotation = Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
         scene.orient_receiver(rotation, u32::MAX);
         let entity = scene.spawn(
-            ProbeVolume {
-                size: Vec3::new(4.0, 8.0, 2.0),
-                ..volume(0)
-            },
+            volume(0).with_size(Vec3::new(4.0, 8.0, 2.0)),
             WorldTransform3D {
                 position: Vec3::new(0.25, 0.0, 0.0),
                 rotation,

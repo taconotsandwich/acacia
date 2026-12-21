@@ -534,15 +534,12 @@ fn vertex_shader_billboard_orientation_matches_cpu_reference_maths() {
         .unwrap();
     let target_view = target.create_view(&Default::default());
 
-    let camera = Camera3D {
-        projection_type: ProjectionType::Perspective {
-            fov_y: FRAC_PI_3,
-            aspect: 16.0 / 9.0,
-            near: 0.1,
-            far: 500.0,
-        },
-        ..Default::default()
-    };
+    let camera = Camera3D::default().with_projection_type(ProjectionType::Perspective {
+        fov_y: FRAC_PI_3,
+        aspect: 16.0 / 9.0,
+        near: 0.1,
+        far: 500.0,
+    });
 
     for (slot, case) in cases.iter().enumerate() {
         let (uniforms, view_proj) = build_camera_uniforms(&camera, &case.camera_transform);
@@ -624,31 +621,30 @@ fn live_app_billboards_face_orbiting_cameras_without_instance_rewrites() {
         return;
     };
     let (mut app, target, camera) = composed_mixed_app(&gpu, false, &[], false, 1);
-    app.world.get_component_mut::<Camera3D>(camera).unwrap().projection_type = ProjectionType::Perspective {
-        fov_y: FRAC_PI_3,
-        aspect: 1.0,
-        near: 0.1,
-        far: 200.0,
-    };
+    app.world
+        .get_component_mut::<Camera3D>(camera)
+        .unwrap()
+        .set_projection_type(ProjectionType::Perspective {
+            fov_y: FRAC_PI_3,
+            aspect: 1.0,
+            near: 0.1,
+            far: 200.0,
+        });
 
     let material = MaterialId(AssetId::new());
     app.world.resource_mut::<MaterialStore>().insert(
         material,
-        UnlitMaterial {
-            base_color: CoreColor::new(0.0, 0.0, 1.0, 1.0),
-            alpha_mode: AlphaMode::Opaque,
-            ..Default::default()
-        },
+        UnlitMaterial::default()
+            .with_base_color(CoreColor::new(0.0, 0.0, 1.0, 1.0))
+            .with_alpha_mode(AlphaMode::Opaque),
     );
 
     let billboard = app.world.spawn();
     app.world.add_component(
         billboard,
-        BillboardRenderer {
-            material,
-            size: Vec2::splat(24.0),
-            ..Default::default()
-        },
+        BillboardRenderer::default()
+            .with_material(material)
+            .with_size(Vec2::splat(24.0)),
     );
     app.world.add_component(
         billboard,

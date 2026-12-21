@@ -110,7 +110,7 @@ LightmapScale = 2.0
     assert_eq!(baked.lightmaps[0].data.size(), [8, 8]);
     assert_eq!(baked.lightmaps[0].node, Uuid::from_u128(0x10));
     for i in 0..64 {
-        let sample = baked.lightmaps[0].data.sample(i).unwrap();
+        let sample = acacia_light3d::engine::lightmap_data_sample(&baked.lightmaps[0].data, i).unwrap();
         assert_eq!(sample.validity, 1.0);
         assert_eq!(sample.l0, Vec3::ZERO);
     }

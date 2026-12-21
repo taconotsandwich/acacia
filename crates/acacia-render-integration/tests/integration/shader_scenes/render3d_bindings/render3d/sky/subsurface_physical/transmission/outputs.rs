@@ -28,21 +28,10 @@ pub(super) fn spawn(app: &mut App, material: PbrMaterial, position: Vec3, scale:
     let id = MaterialId(AssetId::new());
     app.world.resource_mut::<MaterialStore>().insert(id, material);
     let e = app.world.spawn();
-    app.world.add_component(
-        e,
-        MeshFilter {
-            mesh: loaded(acacia_mesh::primitives::cube_mesh()),
-            lod_meshes: Vec::new(),
-        },
-    );
-    app.world.add_component(
-        e,
-        MeshRenderer {
-            material: id,
-            casts_shadows: casts,
-            ..Default::default()
-        },
-    );
+    app.world
+        .add_component(e, MeshFilter::new(loaded(acacia_mesh::primitives::cube_mesh())));
+    app.world
+        .add_component(e, MeshRenderer::default().with_material(id).with_casts_shadows(casts));
     app.world.add_component(
         e,
         WorldTransform3D {
@@ -59,18 +48,27 @@ fn configure(app: &mut App, kind: Kind, linked: bool, case: Case) {
     let store = app.world.resource_mut::<MaterialStore>();
     let material = store.get_mut::<PbrMaterial>(ids[0]).unwrap();
     if !linked || matches!(kind, Kind::Profile0 | Kind::Hair) {
-        material.diffusion_profile = None;
+        let mut sub = material.subsurface();
+        sub.profile = None;
+        material.set_subsurface(sub);
     }
     match kind {
-        Kind::Mask0 => material.subsurface_mask = 0.0,
-        Kind::Metal => material.metallic = 1.0,
+        Kind::Mask0 => {
+            let mut sub = material.subsurface();
+            sub.mask = 0.0;
+            material.set_subsurface(sub);
+        }
+        Kind::Metal => material.set_metallic(1.0),
         Kind::Hair => {
-            material.shading_model = ShadingModel::Hair;
-            material.hair_scatter = 0.25;
+            material.set_shading_model(ShadingModel::Hair);
+            let mut hair = material.hair();
+            hair.scatter = 0.25;
+            material.set_hair(hair);
         }
         Kind::Iris | Kind::Sclera | Kind::MixedEye => {
-            material.shading_model = ShadingModel::Eye;
-            material.clearcoat_texture = Some(case::texture([
+            material.set_shading_model(ShadingModel::Eye);
+            let mut coat = material.clearcoat();
+            coat.texture_asset = Some(case::texture([
                 if kind == Kind::Iris {
                     255
                 } else if kind == Kind::MixedEye {
@@ -82,19 +80,21 @@ fn configure(app: &mut App, kind: Kind, linked: bool, case: Case) {
                 0,
                 255,
             ]));
+            material.set_clearcoat(coat);
         }
         _ => {}
     }
-    assert!(material.validate_subsurface().is_ok());
+    assert!(acacia_material::engine::pbr_validate_subsurface(material).is_ok());
     // A real eligible cohort keeps the split active for ineligible main pixels.
     spawn(
         app,
-        PbrMaterial {
-            diffusion_profile: Some(loaded(case.profile)),
-            metallic: 0.0,
-            roughness: 1.0,
-            ..Default::default()
-        },
+        PbrMaterial::default()
+            .with_subsurface(acacia_material::Subsurface {
+                profile: Some(loaded(case.profile)),
+                ..Default::default()
+            })
+            .with_metallic(0.0)
+            .with_roughness(1.0),
         Vec3::new(0.8, 0.8, 2.0),
         Vec3::splat(0.2),
         false,

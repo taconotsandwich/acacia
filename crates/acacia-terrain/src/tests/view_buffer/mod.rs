@@ -7,17 +7,15 @@ use acacia_render3d::{Camera3D, ProjectionType, main_camera_3d};
 use glam::Quat;
 
 fn perspective_camera(priority: i32) -> Camera3D {
-    Camera3D {
-        projection_type: ProjectionType::Perspective {
+    Camera3D::default()
+        .with_projection_type(ProjectionType::Perspective {
             fov_y: std::f32::consts::FRAC_PI_3,
             aspect: 16.0 / 9.0,
             near: 0.1,
             far: 1_000.0,
-        },
-        priority,
-        render_type: CameraRenderType::Base,
-        ..Camera3D::default()
-    }
+        })
+        .with_priority(priority)
+        .with_render_type(CameraRenderType::Base)
 }
 
 fn register_components(world: &mut World) {
@@ -48,7 +46,7 @@ fn returns_none_when_camera_is_overlay() {
     register_components(&mut world);
     let e = world.spawn();
     let mut cam = perspective_camera(0);
-    cam.render_type = CameraRenderType::Overlay;
+    cam.set_render_type(CameraRenderType::Overlay);
     world.add_component(e, cam);
     world.add_component(e, WorldTransform3D::default());
     assert!(active_camera_view_uniform(&world).is_none());

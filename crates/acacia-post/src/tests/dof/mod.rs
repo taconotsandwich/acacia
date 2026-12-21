@@ -8,14 +8,20 @@ use acacia_render3d::ProjectionType;
 /// A 50 mm lens on the default 24 mm sensor at f/2, focused at 5 m, that
 /// draws depth of field.
 fn fifty_millimetre_camera() -> Camera3D {
-    let mut camera = Camera3D {
-        effects: CameraEffects::DEPTH_OF_FIELD,
-        ..Camera3D::default()
-    };
-    camera.lens.aperture = 2.0;
-    camera.lens.focus_distance = 5.0;
+    let mut lens = acacia_render3d::CameraLens::default();
+    lens.aperture = 2.0;
+    lens.focus_distance = 5.0;
+    let mut camera = Camera3D::default()
+        .with_effects(CameraEffects::DEPTH_OF_FIELD)
+        .with_lens(lens);
     camera.set_focal_length(50.0);
     camera
+}
+
+fn update_lens(camera: &mut Camera3D, edit: impl FnOnce(&mut acacia_render3d::CameraLens)) {
+    let mut lens = camera.lens();
+    edit(&mut lens);
+    camera.set_lens(lens);
 }
 
 fn near(actual: f32, expected: f32) -> bool {
@@ -26,7 +32,7 @@ fn near(actual: f32, expected: f32) -> bool {
 fn a_camera_draws_no_depth_of_field_unless_its_effects_name_it() {
     let mut camera = fifty_millimetre_camera();
     assert!(lens_params(&camera, 0.015).is_some());
-    camera.effects = CameraEffects::NONE;
+    camera.set_effects(CameraEffects::NONE);
     assert_eq!(lens_params(&camera, 0.015), None);
     assert_eq!(lens_params(&Camera3D::default(), 0.015), None);
 }
@@ -51,7 +57,7 @@ fn the_circle_of_confusion_follows_a_thin_lens() {
 
     // Stopping down halves the aperture diameter and so the disc.
     let mut stopped = camera.clone();
-    stopped.lens.aperture = 4.0;
+    update_lens(&mut stopped, |lens| lens.aperture = 4.0);
     let half = lens_params(&stopped, 0.015).unwrap().coc_scale;
     assert!(near(half, params.coc_scale / 2.0));
 }
@@ -59,7 +65,7 @@ fn the_circle_of_confusion_follows_a_thin_lens() {
 #[test]
 fn a_lens_focused_inside_its_focal_length_blurs_by_a_finite_amount() {
     let mut camera = fifty_millimetre_camera();
-    camera.lens.focus_distance = 0.01;
+    update_lens(&mut camera, |lens| lens.focus_distance = 0.01);
     let params = lens_params(&camera, 0.015).unwrap();
     assert!(params.coc_scale.is_finite() && params.coc_scale > 0.0);
     assert!(params.focus_distance > 0.05);
@@ -70,17 +76,17 @@ fn a_lens_that_cannot_blur_draws_no_depth_of_field() {
     let camera = fifty_millimetre_camera();
     assert_eq!(lens_params(&camera, 0.0), None);
     let mut closed = camera.clone();
-    closed.lens.aperture = 0.0;
+    update_lens(&mut closed, |lens| lens.aperture = 0.0);
     assert_eq!(lens_params(&closed, 0.015), None);
     let mut orthographic = camera;
-    orthographic.projection_type = ProjectionType::Orthographic {
+    orthographic.set_projection_type(ProjectionType::Orthographic {
         left: -1.0,
         right: 1.0,
         bottom: -1.0,
         top: 1.0,
         near: 0.1,
         far: 100.0,
-    };
+    });
     assert_eq!(lens_params(&orthographic, 0.015), None);
 }
 
@@ -88,7 +94,7 @@ fn a_lens_that_cannot_blur_draws_no_depth_of_field() {
 fn an_f_number_that_is_not_positive_and_finite_draws_no_depth_of_field() {
     for aperture in [-2.0, f32::INFINITY, f32::NAN] {
         let mut camera = fifty_millimetre_camera();
-        camera.lens.aperture = aperture;
+        update_lens(&mut camera, |lens| lens.aperture = aperture);
         assert_eq!(lens_params(&camera, 0.015), None, "f/{aperture}");
     }
 }
@@ -96,8 +102,10 @@ fn an_f_number_that_is_not_positive_and_finite_draws_no_depth_of_field() {
 #[test]
 fn the_gather_takes_the_shape_of_the_lens_blades() {
     let mut camera = fifty_millimetre_camera();
-    camera.lens.blade_count = 6;
-    camera.lens.blade_rotation = 30.0;
+    update_lens(&mut camera, |lens| {
+        lens.blade_count = 6;
+        lens.blade_rotation = 30.0;
+    });
     let params = lens_params(&camera, 0.015).unwrap();
     assert_eq!(params.blade_count, 6);
     // A highlight's corner turns 30 degrees anticlockwise from straight up,
@@ -106,12 +114,12 @@ fn the_gather_takes_the_shape_of_the_lens_blades() {
     assert!(near(params.blade_angle, 60f32.to_radians()), "{}", params.blade_angle);
 
     // Half a turn more points the gather's corner the other way.
-    camera.lens.blade_rotation = 210.0;
+    update_lens(&mut camera, |lens| lens.blade_rotation = 210.0);
     let params = lens_params(&camera, 0.015).unwrap();
     assert!(near(params.blade_angle, 240f32.to_radians()), "{}", params.blade_angle);
 
     // A rotation that is not finite leaves the blades unturned.
-    camera.lens.blade_rotation = f32::NAN;
+    update_lens(&mut camera, |lens| lens.blade_rotation = f32::NAN);
     let params = lens_params(&camera, 0.015).unwrap();
     assert!(near(params.blade_angle, 90f32.to_radians()), "{}", params.blade_angle);
 }
@@ -120,10 +128,10 @@ fn the_gather_takes_the_shape_of_the_lens_blades() {
 fn a_lens_of_fewer_than_three_blades_blurs_round() {
     let mut camera = fifty_millimetre_camera();
     for blades in [0, 1, 2] {
-        camera.lens.blade_count = blades;
+        update_lens(&mut camera, |lens| lens.blade_count = blades);
         assert_eq!(lens_params(&camera, 0.015).unwrap().blade_count, 0);
     }
-    camera.lens.blade_count = 3;
+    update_lens(&mut camera, |lens| lens.blade_count = 3);
     assert_eq!(lens_params(&camera, 0.015).unwrap().blade_count, 3);
 }
 

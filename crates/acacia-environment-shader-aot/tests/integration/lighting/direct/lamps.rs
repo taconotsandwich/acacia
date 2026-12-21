@@ -31,23 +31,19 @@ pub(super) struct Lamp {
 
 impl Lamp {
     fn rect(&self, size: Vec2) -> RectLight {
-        RectLight {
-            color: self.color,
-            intensity: POWER,
-            size,
-            casts_shadows: false,
-            ..Default::default()
-        }
+        RectLight::default()
+            .with_color(self.color)
+            .with_intensity(POWER)
+            .with_size(size)
+            .with_casts_shadows(false)
     }
 
     fn disc(&self, radius: f32) -> DiscLight {
-        DiscLight {
-            color: self.color,
-            intensity: POWER,
-            radius,
-            casts_shadows: false,
-            ..Default::default()
-        }
+        DiscLight::default()
+            .with_color(self.color)
+            .with_intensity(POWER)
+            .with_radius(radius)
+            .with_casts_shadows(false)
     }
 
     pub(super) fn spawn(&self, scene: &mut LitScene) -> Entity {
@@ -180,12 +176,10 @@ pub(super) const POLISHED_METAL: Finish = Finish {
 impl Finish {
     pub(super) fn material(&self) -> PbrMaterial {
         let [r, g, b] = self.base;
-        PbrMaterial {
-            base_color: acacia_core::Color::new(r, g, b, 1.0),
-            metallic: self.metallic,
-            roughness: self.roughness,
-            ..Default::default()
-        }
+        PbrMaterial::default()
+            .with_base_color(acacia_core::Color::new(r, g, b, 1.0))
+            .with_metallic(self.metallic)
+            .with_roughness(self.roughness)
     }
 
     pub(super) fn surface(&self) -> Surface {
