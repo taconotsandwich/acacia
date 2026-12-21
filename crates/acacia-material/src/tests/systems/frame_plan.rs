@@ -67,11 +67,16 @@ fn exclusive_camera_receiver_matches_the_retained_output_and_actual_scaled_exten
         &zones.query,
         acacia_zone::ZoneQuery::Query3D(query) if query.point() == Vec3::new(7.0, 12.0, -4.0)
     ));
-    assert_eq!(zones.query.layers(), acacia_zone::ZoneLayerMask::new(3));
+    assert_eq!(
+        acacia_zone::engine::zone_query_layers(&zones.query),
+        acacia_zone::ZoneLayerMask::new(3)
+    );
     assert_eq!(zones.anchor, None);
     assert_eq!(
-        output.zone_query().map(|q| q.snapshot_revision()),
-        Some(zones.query.snapshot_revision())
+        output
+            .zone_query()
+            .map(acacia_zone::engine::zone_query_snapshot_revision),
+        Some(acacia_zone::engine::zone_query_snapshot_revision(&zones.query))
     );
     assert_eq!(receiver.clip_margin, Vec2::new(1.0 / 480.0, 1.0 / 540.0));
     assert_eq!(

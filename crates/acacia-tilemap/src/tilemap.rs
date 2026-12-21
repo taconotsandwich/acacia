@@ -143,8 +143,8 @@ pub struct Tilemap2D {
     /// The cell bounds and the row-major cells inside them; the tilemap
     /// edits them as a [`TileData2D`] grid.
     cells: TileData2D,
-    pub sort_layer: u8,
-    pub sort_order: i16,
+    sort_layer: u8,
+    sort_order: i16,
     /// World-space projection mode (orthogonal grid vs. isometric diamond).
     /// Programmatic constructors initialize it to `Orthogonal`.
     projection: TilemapProjection,
@@ -247,8 +247,39 @@ impl Tilemap2D {
         self.projection
     }
 
-    #[doc(hidden)]
-    pub fn revision(&self) -> u64 {
+    pub fn sort_layer(&self) -> u8 {
+        self.sort_layer
+    }
+
+    pub fn set_sort_layer(&mut self, sort_layer: u8) {
+        if self.sort_layer != sort_layer {
+            self.sort_layer = sort_layer;
+            self.bump_revision();
+        }
+    }
+
+    pub fn with_sort_layer(mut self, sort_layer: u8) -> Self {
+        self.set_sort_layer(sort_layer);
+        self
+    }
+
+    pub fn sort_order(&self) -> i16 {
+        self.sort_order
+    }
+
+    pub fn set_sort_order(&mut self, sort_order: i16) {
+        if self.sort_order != sort_order {
+            self.sort_order = sort_order;
+            self.bump_revision();
+        }
+    }
+
+    pub fn with_sort_order(mut self, sort_order: i16) -> Self {
+        self.set_sort_order(sort_order);
+        self
+    }
+
+    pub(crate) fn content_revision(&self) -> u64 {
         self.revision
     }
 
@@ -368,8 +399,7 @@ impl Tilemap2D {
 
     /// Replace the bounds and cells with a freshly loaded [`TileData2D`]
     /// payload.
-    #[doc(hidden)]
-    pub fn apply_tile_data(&mut self, data: &TileData2D) {
+    pub(crate) fn replace_tile_data(&mut self, data: &TileData2D) {
         if self.cells != *data {
             self.cells = data.clone();
             self.bounds_changed();

@@ -13,7 +13,7 @@ fn bytes(document: &Value) -> Vec<u8> {
     binary_value::encode(document).unwrap()
 }
 fn load(document: &Value, registry: &ZoneOverrideRegistry) -> Result<ZoneProfile, crate::ZoneError> {
-    ZoneProfile::decode(&bytes(document), registry)
+    ZoneProfile::decode_bytes(&bytes(document), registry)
 }
 fn save(profile: &ZoneProfile) -> Value {
     binary_value::decode(&profile.encode().unwrap()).unwrap()

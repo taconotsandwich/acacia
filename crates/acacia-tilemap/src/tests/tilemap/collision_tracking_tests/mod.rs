@@ -26,7 +26,7 @@ fn new_tilemap_starts_fully_invalidated() {
 #[test]
 fn tile_mutations_mark_only_their_fixed_chunks() {
     let mut map = tilemap(rect(0, 0, 192, 128));
-    let observed = map.revision();
+    let observed = map.content_revision();
 
     map.set_tile(IVec2::new(63, 63), TileCell2D::new(1)).unwrap();
     map.set_tile(IVec2::new(64, 63), TileCell2D::new(1)).unwrap();
@@ -45,7 +45,7 @@ fn tile_mutations_mark_only_their_fixed_chunks() {
 #[test]
 fn unchanged_tile_write_marks_nothing() {
     let mut map = tilemap(rect(0, 0, 32, 32));
-    let observed = map.revision();
+    let observed = map.content_revision();
 
     map.set_tile(IVec2::new(0, 0), TileCell2D::EMPTY).unwrap();
 
@@ -55,15 +55,15 @@ fn unchanged_tile_write_marks_nothing() {
 #[test]
 fn projection_and_bulk_data_changes_invalidate_all() {
     let mut map = tilemap(rect(0, 0, 2, 2));
-    let before_projection = map.revision();
+    let before_projection = map.content_revision();
     map = map.with_projection(TilemapProjection::Isometric);
     assert_eq!(
         map.collision_invalidation_since(before_projection),
         DirtyInvalidation::All
     );
 
-    let before_data = map.revision();
-    map.apply_tile_data(
+    let before_data = map.content_revision();
+    map.replace_tile_data(
         &TileData2D::new(
             rect(0, 0, 2, 2),
             vec![
@@ -82,18 +82,18 @@ fn projection_and_bulk_data_changes_invalidate_all() {
 fn dependency_and_grid_mutators_invalidate_all() {
     let mut map = tilemap(rect(0, 0, 2, 2));
 
-    let before_tileset = map.revision();
+    let before_tileset = map.content_revision();
     map.set_tileset(Handle::<Tileset2D>::new(AssetId::new()));
     assert_eq!(map.collision_invalidation_since(before_tileset), DirtyInvalidation::All);
 
-    let before_tile_data = map.revision();
+    let before_tile_data = map.content_revision();
     map.set_tile_data(Handle::<TileData2D>::new(AssetId::new()));
     assert_eq!(
         map.collision_invalidation_since(before_tile_data),
         DirtyInvalidation::All
     );
 
-    let before_grid = map.revision();
+    let before_grid = map.content_revision();
     map.resize_bounds(rect(0, 0, 3, 1)).unwrap();
     assert_eq!(map.cell_bounds(), rect(0, 0, 3, 1));
     assert_eq!(map.collision_invalidation_since(before_grid), DirtyInvalidation::All);
@@ -102,7 +102,7 @@ fn dependency_and_grid_mutators_invalidate_all() {
 #[test]
 fn chunks_count_from_the_bounds_min() {
     let mut map = tilemap(rect(-64, -64, 128, 128));
-    let observed = map.revision();
+    let observed = map.content_revision();
 
     map.set_tile(IVec2::new(-64, -64), TileCell2D::new(1)).unwrap();
     map.set_tile(IVec2::new(0, 0), TileCell2D::new(1)).unwrap();
@@ -119,7 +119,7 @@ fn chunks_count_from_the_bounds_min() {
 #[test]
 fn growing_the_bounds_invalidates_all() {
     let mut map = tilemap(rect(0, 0, 2, 2));
-    let observed = map.revision();
+    let observed = map.content_revision();
 
     map.set_tile(IVec2::new(-1, 0), TileCell2D::new(1)).unwrap();
 

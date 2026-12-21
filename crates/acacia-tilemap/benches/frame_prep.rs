@@ -11,7 +11,7 @@ use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_loader::Handle;
 use acacia_render::ScreenSize;
 use acacia_render2d::{Camera2D, PixelsPerUnit, TextureAtlas};
-use acacia_tilemap::{TileCell2D, TileDef2D, Tilemap2D, TilemapPreparedFrame, Tileset2D, prepare_tilemap_frame_system};
+use acacia_tilemap::{TileCell2D, TileDef2D, Tilemap2D, TilemapPreparedFrame, prepare_tilemap_frame_system};
 use criterion::{BenchmarkGroup, Criterion, Throughput, criterion_main};
 use glam::{IVec2, UVec2, Vec2};
 
@@ -80,20 +80,20 @@ fn fixture(side: u32, layers: u32) -> Fixture {
     world.insert_resource(PixelsPerUnit(1.0));
 
     let columns = 8;
-    let tileset = loaded(Tileset2D {
-        atlas: loaded(TextureAtlas {
+    let tileset = loaded(acacia_tilemap::engine::tilemap2d::new_tileset_2d(
+        loaded(TextureAtlas {
             width: columns * TILE,
             height: TILES / columns * TILE,
             ..Default::default()
         }),
-        tile_size: UVec2::splat(TILE),
-        tiles: (0..TILES)
+        UVec2::splat(TILE),
+        (0..TILES)
             .map(|tile| {
                 let min = (UVec2::new(tile % columns, tile / columns) * TILE).as_vec2();
                 TileDef2D::from_rect(Aabb2D::new(min, min + Vec2::splat(TILE as f32)))
             })
             .collect(),
-    });
+    ));
     let seed = sample_seed() as u32;
     for layer in 0..layers {
         let cells = (0..side * side)

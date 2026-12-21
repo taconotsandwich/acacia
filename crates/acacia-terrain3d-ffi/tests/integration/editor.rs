@@ -8,7 +8,7 @@
 /// texel pitch, the brush rect collapses to fewer than a handful
 /// of texels, hiding effects in rounding error.
 fn editor_terrain_data() -> TerrainData {
-    TerrainData {
+    acacia_terrain::engine::terrain3d::new_terrain_data(acacia_terrain::engine::terrain3d::TerrainDataFields {
         grid_size: UVec2::new(1, 1),
         tile_world_size: 64.0,
         height_range: (0.0, 100.0),
@@ -22,7 +22,7 @@ fn editor_terrain_data() -> TerrainData {
         collision_groups_membership: u32::MAX,
         collision_groups_filter: u32::MAX,
         tile_path_prefix: String::new(),
-    }
+    })
 }
 
 fn editor_flat_tile() -> TerrainTileData {
@@ -33,26 +33,28 @@ fn editor_flat_tile() -> TerrainTileData {
     for _ in 0..count {
         bytes.extend_from_slice(&0x8000u16.to_le_bytes());
     }
-    TerrainTileData {
-        coord: UVec2::ZERO,
-        heightmap: bytes,
-        heightmap_mips: Vec::new(),
-        // One RGBA8 splatmap (covers layers 0..3). Initial
-        // weights: (255, 0, 0, 0) so paint-into-channel-1 has
-        // weight to move out of channel 0.
-        splatmaps: vec![{
-            let mut s = Vec::with_capacity(count * 4);
-            for _ in 0..count {
-                s.extend_from_slice(&[255, 0, 0, 0]);
-            }
-            s
-        }],
-        hole_mask: HoleMask::new(17),
-        detail_density: Vec::new(),
-        // Precomputed-normals chunk left empty so the fragment
-        // shader falls back to the central-difference gradient.
-        normal_map: Vec::new(),
-    }
+    acacia_terrain::engine::terrain3d::new_terrain_tile_data(
+        acacia_terrain::engine::terrain3d::TerrainTileDataFields {
+            coord: UVec2::ZERO,
+            heightmap: bytes,
+            heightmap_mips: Vec::new(),
+            // One RGBA8 splatmap (covers layers 0..3). Initial
+            // weights: (255, 0, 0, 0) so paint-into-channel-1 has
+            // weight to move out of channel 0.
+            splatmaps: vec![{
+                let mut s = Vec::with_capacity(count * 4);
+                for _ in 0..count {
+                    s.extend_from_slice(&[255, 0, 0, 0]);
+                }
+                s
+            }],
+            hole_mask: HoleMask::new(17),
+            detail_density: Vec::new(),
+            // Precomputed-normals chunk left empty so the fragment
+            // shader falls back to the central-difference gradient.
+            normal_map: Vec::new(),
+        },
+    )
 }
 
 fn spawn_editor_terrain(world: &mut World) -> (Entity, Handle<TerrainTileData>) {
@@ -69,23 +71,22 @@ fn spawn_editor_terrain_at(
     let terrain_entity = world.spawn();
     world.add_component(
         terrain_entity,
-        Terrain3D {
-            terrain_data: data_handle,
-            grid_size: UVec2::new(1, 1),
-            tile_world_size: 64.0,
-            world_origin_xz,
-            streaming_config: StreamingConfig {
+        Terrain3D::default()
+            .with_terrain_data(data_handle)
+            .with_grid_size(UVec2::new(1, 1))
+            .with_tile_world_size(64.0)
+            .with_world_origin_xz(world_origin_xz)
+            .with_streaming_config(StreamingConfig {
                 load_distance: 1_000.0,
                 hysteresis_margin: 100.0,
                 memory_budget_mb: 0,
                 max_concurrent_loads: u32::MAX,
                 mip_streaming: true,
                 auto_save: false,
-            },
-            clipmap_levels: 6,
-            clipmap_base_resolution: 64,
-            collision_resolution: 0,
-        },
+            })
+            .with_clipmap_levels(6)
+            .with_clipmap_base_resolution(64)
+            .with_collision_resolution(0),
     );
     let child = world.spawn();
     let tile_handle = Handle::<TerrainTileData>::new(AssetId::new());
@@ -216,17 +217,17 @@ fn paint_modifies_splatmap() {
         .get_component::<Terrain3D>(terrain_entity)
         .map(|terrain| terrain.clone())
         .unwrap();
-    let mut data = (*terrain.terrain_data.get().unwrap()).clone();
+    let mut data = (*terrain.terrain_data().get().unwrap()).clone();
     // 4 dummy layers — names / albedos don't matter for the
     // splat sample, only the layer count.
     for i in 0..4 {
-        data.layers.push(acacia_terrain::TerrainLayer::new(
+        acacia_terrain::engine::terrain3d::terrain_data_layers_mut(&mut data).push(acacia_terrain::TerrainLayer::new(
             format!("L{i}"),
             acacia_loader::Handle::<acacia_image::Texture>::new(AssetId::new()),
             glam::Vec2::ONE,
         ));
     }
-    terrain.terrain_data.reload_with(data);
+    terrain.terrain_data().reload_with(data);
     with_scoped_world(&mut world, || {
         let entity = FfiEntity::from(terrain_entity);
         // Paint layer 1 (R channel idx 1) at full strength.

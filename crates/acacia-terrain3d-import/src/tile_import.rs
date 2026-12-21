@@ -33,8 +33,7 @@ use acacia_import_support::terrain_settings::{
 };
 use acacia_terrain::tile_loader::{derived::rebuild_derived_tile_data, payload::encode_tile};
 use acacia_terrain::{
-    HoleMask, HoleMaskOutOfBounds, MAX_GRID_AXIS, MAX_RESOLUTION, TerrainTileData, TileBlobError,
-    is_power_of_two_plus_one_resolution,
+    HoleMask, HoleMaskOutOfBounds, MAX_GRID_AXIS, MAX_RESOLUTION, TileBlobError, is_power_of_two_plus_one_resolution,
 };
 use glam::UVec2;
 use image::{DynamicImage, GenericImageView};
@@ -263,15 +262,17 @@ pub fn import_tile(input: TileImportInput) -> Result<Vec<u8>, ImportError> {
         None => vec![0u8; (resolution as usize) * (resolution as usize)],
     };
 
-    let mut tile = TerrainTileData {
-        coord: input.coord,
-        heightmap,
-        heightmap_mips: Vec::new(),
-        splatmaps,
-        hole_mask,
-        detail_density,
-        normal_map: Vec::new(),
-    };
+    let mut tile = acacia_terrain::engine::terrain3d::new_terrain_tile_data(
+        acacia_terrain::engine::terrain3d::TerrainTileDataFields {
+            coord: input.coord,
+            heightmap,
+            heightmap_mips: Vec::new(),
+            splatmaps,
+            hole_mask,
+            detail_density,
+            normal_map: Vec::new(),
+        },
+    );
     rebuild_derived_tile_data(
         &mut tile,
         input.heightmap_format,

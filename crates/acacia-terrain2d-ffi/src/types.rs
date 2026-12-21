@@ -45,7 +45,7 @@ impl TryFrom<FfiShapePoint> for ShapePoint {
             sprite_variant: value.sprite_variant,
             corner: value.corner != 0,
         };
-        point.validate().map_err(|error| invalid(error.to_string()))?;
+        acacia_terrain::engine::terrain2d::validate_shape_point(&point).map_err(|error| invalid(error.to_string()))?;
         Ok(point)
     }
 }

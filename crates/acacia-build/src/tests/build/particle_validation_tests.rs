@@ -50,8 +50,8 @@ const GPU_3D: &[&str] = &["GpuParticleSystem3D"];
 #[cfg(feature = "acacia-particles3d")]
 fn world_collision_effect() -> ParticleEffects {
     let mut effect = ParticleEffect::default();
-    effect.collision.mode = CollisionMode::World;
-    effect.collision.response = true;
+    acacia_vfx::engine::effect::collision_mut(&mut effect).mode = CollisionMode::World;
+    acacia_vfx::engine::effect::collision_mut(&mut effect).response = true;
     let mut effects = ParticleEffects::default();
     effects
         .insert(
@@ -105,7 +105,7 @@ fn an_emitter_on_a_capable_backend_passes() {
 #[test]
 fn an_invalid_effect_fails_on_its_own() {
     let mut effect = ParticleEffect::default();
-    effect.initial.speed = acacia_vfx::ParticleValue::binding("missing");
+    acacia_vfx::engine::effect::initial_mut(&mut effect).speed = acacia_vfx::ParticleValue::binding("missing");
     let error = ParticleEffects::default()
         .insert(AssetId::new(), "assets/effects/bad.acaciadata".to_string(), effect)
         .expect_err("a binding to an undeclared parameter is an error");

@@ -35,19 +35,19 @@ fn tile_to_world_returns_the_centre_and_world_to_tile_inverts_it() {
         rotation: Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
         scale: Vec3::splat(2.0),
     };
-    let centre = tilemap.tile_to_world(IVec3::ZERO, &transform);
+    let centre = tilemap.cell_to_world(IVec3::ZERO, &transform);
     assert!(centre.abs_diff_eq(Vec3::new(10.5, 1.0, -6.0), 1e-5), "{centre}");
     for cell in [IVec3::ZERO, IVec3::new(-3, 7, 2), IVec3::new(100, -40, -1000)] {
-        let world = tilemap.tile_to_world(cell, &transform);
-        assert_eq!(tilemap.world_to_tile(world, &transform), Some(cell), "{cell}");
+        let world = tilemap.cell_to_world(cell, &transform);
+        assert_eq!(tilemap.world_to_cell(world, &transform), Some(cell), "{cell}");
     }
 
     let flat = WorldTransform3D {
         scale: Vec3::new(1.0, 0.0, 1.0),
         ..transform
     };
-    assert_eq!(tilemap.world_to_tile(Vec3::ZERO, &flat), None);
-    assert_eq!(tilemap.world_to_tile(Vec3::NAN, &transform), None);
+    assert_eq!(tilemap.world_to_cell(Vec3::ZERO, &flat), None);
+    assert_eq!(tilemap.world_to_cell(Vec3::NAN, &transform), None);
 }
 
 #[test]
@@ -82,7 +82,7 @@ fn settings_refuse_bad_values_and_restamp_every_chunk() {
         cells
             .chunk_keys()
             .into_iter()
-            .map(|key| cells.chunk(key).unwrap().revision())
+            .map(|key| cells.chunk_by_key(key).unwrap().revision())
             .collect()
     };
 
@@ -101,10 +101,14 @@ fn settings_refuse_bad_values_and_restamp_every_chunk() {
     assert_eq!(tilemap.cell_size(), Vec3::ONE);
     assert_eq!(tilemap.tile_anchor(), Vec3::splat(0.5));
 
-    let revision = tilemap.revision();
+    let revision = tilemap.content_revision();
     tilemap.set_cell_size(Vec3::ONE).unwrap();
     tilemap.set_casts_shadows(true);
-    assert_eq!(tilemap.revision(), revision, "unchanged settings change nothing");
+    assert_eq!(
+        tilemap.content_revision(),
+        revision,
+        "unchanged settings change nothing"
+    );
 
     let changes: [fn(&mut Tilemap3D); 3] = [
         |t| t.set_cell_size(Vec3::splat(2.0)).unwrap(),
@@ -112,9 +116,13 @@ fn settings_refuse_bad_values_and_restamp_every_chunk() {
         |t| t.set_casts_shadows(false),
     ];
     for change in changes {
-        let before = tilemap.revision();
+        let before = tilemap.content_revision();
         change(&mut tilemap);
-        assert!(tilemap.revision() > before);
-        assert!(chunk_revisions(&tilemap).iter().all(|&r| r == tilemap.revision()));
+        assert!(tilemap.content_revision() > before);
+        assert!(
+            chunk_revisions(&tilemap)
+                .iter()
+                .all(|&r| r == tilemap.content_revision())
+        );
     }
 }

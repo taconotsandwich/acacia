@@ -6,7 +6,7 @@ use acacia_loader::AssetServer;
 use acacia_physics2d::{PhysicsWorlds2D, WorldId2D};
 use acacia_render2d::{Camera2D, PixelsPerUnit, ScreenSize};
 use acacia_vfx::VfxBudget;
-use acacia_vfx::unstable::component_kit::{
+use acacia_vfx::engine::component_kit::{
     CollisionProvider, CompiledEffectCache, ParticleOutputs, ParticleSystemComponent, SimulationInputs,
     SimulationResources, simulate_particle_system,
 };

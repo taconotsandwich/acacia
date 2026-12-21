@@ -439,7 +439,7 @@ pub extern "C" fn acacia_zone_snapshot2d_acquire(out: Out<'_, u64>) -> StatusCod
             return status(Err(invalid("snapshot output is null")));
         }
         with_query_host(|world, host| {
-            let snapshot = Zones::snapshot_2d(world);
+            let snapshot = acacia_zone::engine::snapshot_2d(world);
             out.write(insert_handle(&mut host.snapshots_2d, snapshot, "2D zone snapshot")?);
             Ok(())
         })
@@ -700,7 +700,7 @@ pub extern "C" fn acacia_zone_snapshot3d_acquire(out: Out<'_, u64>) -> StatusCod
             return status(Err(invalid("snapshot output is null")));
         }
         with_query_host(|world, host| {
-            let snapshot = Zones::snapshot_3d(world);
+            let snapshot = acacia_zone::engine::snapshot_3d(world);
             out.write(insert_handle(&mut host.snapshots_3d, snapshot, "3D zone snapshot")?);
             Ok(())
         })

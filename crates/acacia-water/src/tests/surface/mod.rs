@@ -13,10 +13,10 @@ fn lake(footprint: Vec2) -> WaterSurface {
 #[test]
 fn the_default_surface_is_a_valid_open_sea() {
     let surface = WaterSurface::default();
-    assert!(surface.validate().is_ok());
+    assert!(surface.validate_fields().is_ok());
     assert_eq!(surface.kind, WaterKind::Ocean);
     assert_eq!(surface.effective_fetch(), surface.fetch);
-    assert!(surface.spectrum().height_variance(0.0, f32::INFINITY) > 0.0);
+    assert!(surface.wave_spectrum().height_variance(0.0, f32::INFINITY) > 0.0);
 }
 
 #[test]
@@ -39,8 +39,8 @@ fn a_lake_raises_only_the_waves_its_longest_side_lets_the_wind_raise() {
     assert_eq!(small.effective_fetch(), 800.0);
 
     let ocean = WaterSurface::default();
-    let open = ocean.spectrum().height_variance(0.0, f32::INFINITY);
-    let enclosed = small.spectrum().height_variance(0.0, f32::INFINITY);
+    let open = ocean.wave_spectrum().height_variance(0.0, f32::INFINITY);
+    let enclosed = small.wave_spectrum().height_variance(0.0, f32::INFINITY);
     assert!(enclosed < 0.5 * open, "{enclosed} against {open}");
 
     let wide = lake(Vec2::splat(1.0e6));
@@ -155,7 +155,7 @@ fn validation_names_the_first_field_out_of_range() {
     ];
 
     for (field, surface) in cases {
-        let error = surface.validate().expect_err(field);
+        let error = surface.validate_fields().expect_err(field);
         assert_eq!(error.field, field);
         assert!(error.to_string().starts_with(&format!("WaterSurface {field} must be")));
     }
@@ -164,9 +164,12 @@ fn validation_names_the_first_field_out_of_range() {
 #[test]
 fn the_kind_keeps_its_index_on_the_scripting_surface() {
     for kind in [WaterKind::Ocean, WaterKind::Lake] {
-        assert_eq!(WaterKind::from_index(kind.index()), Some(kind));
+        assert_eq!(
+            crate::engine::water_kind_from_index(crate::engine::water_kind_index(kind)),
+            Some(kind)
+        );
     }
-    assert_eq!(WaterKind::from_index(2), None);
+    assert_eq!(crate::engine::water_kind_from_index(2), None);
 }
 
 #[test]

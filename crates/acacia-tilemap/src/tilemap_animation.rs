@@ -65,8 +65,7 @@ pub struct TilemapAnimationClip {
 }
 
 impl TilemapAnimationClip {
-    #[doc(hidden)]
-    pub fn new(
+    pub(crate) fn build(
         frames: Vec<TilemapAnimationFrame>,
         frame_durations: Vec<f32>,
         repeat_count: u32,
@@ -100,51 +99,44 @@ impl TilemapAnimationClip {
         &self.frames
     }
 
-    #[doc(hidden)]
-    pub fn frame_offsets(&self) -> &[f32] {
+    pub(crate) fn offsets(&self) -> &[f32] {
         &self.frame_offsets
     }
 
-    #[doc(hidden)]
-    pub fn repeat_count(&self) -> u32 {
+    pub(crate) fn repeats(&self) -> u32 {
         self.repeat_count
     }
 
-    #[doc(hidden)]
-    pub fn direction(&self) -> PlaybackDirection {
+    pub(crate) fn playback_direction(&self) -> PlaybackDirection {
         self.direction
     }
 
-    #[doc(hidden)]
-    pub fn traversal_duration(&self) -> f32 {
+    pub(crate) fn traversal_secs(&self) -> f32 {
         *self
             .frame_offsets
             .last()
             .expect("validated tilemap animation has frame offsets")
     }
 
-    #[doc(hidden)]
-    pub fn playback_duration(&self) -> Option<f32> {
+    pub(crate) fn playback_secs(&self) -> Option<f32> {
         playback_repeat_duration(&self.frame_offsets, self.repeat_count, self.direction)
     }
 
-    #[doc(hidden)]
-    pub fn cycle_duration(&self) -> f32 {
+    pub(crate) fn cycle_secs(&self) -> f32 {
         playback_cycle_duration(&self.frame_offsets, self.direction)
             .expect("validated tilemap animation has a finite cycle duration")
     }
 
-    #[doc(hidden)]
-    pub fn frame_at(&self, time: f32) -> usize {
+    pub(crate) fn frame_index_at(&self, time: f32) -> usize {
         playback_frame_at(time, &self.frame_offsets, self.repeat_count, self.direction)
             .expect("validated tilemap animation has at least one frame")
     }
 
     fn timing(&self) -> ClipTiming {
         ClipTiming {
-            traversal_duration: self.traversal_duration(),
-            cycle_duration: self.cycle_duration(),
-            playback_duration: self.playback_duration(),
+            traversal_duration: self.traversal_secs(),
+            cycle_duration: self.cycle_secs(),
+            playback_duration: self.playback_secs(),
         }
     }
 }
@@ -238,7 +230,7 @@ impl TilemapAnimator {
     }
 
     pub fn current_frame(&self) -> Option<usize> {
-        self.clip.get().map(|clip| clip.frame_at(self.time))
+        self.clip.get().map(|clip| clip.frame_index_at(self.time))
     }
 
     fn advance(&mut self, clip: &TilemapAnimationClip, dt: f32) {
@@ -271,7 +263,7 @@ pub fn tilemap_animator_tick_system(
 }
 
 fn apply_selected_frame(animator: &TilemapAnimator, clip: &TilemapAnimationClip, tilemap: &mut Tilemap2D) {
-    let frame = &clip.frames[clip.frame_at(animator.time)];
+    let frame = &clip.frames[clip.frame_index_at(animator.time)];
     tilemap.set_tile_data_frame(frame.tile_data.clone());
 }
 

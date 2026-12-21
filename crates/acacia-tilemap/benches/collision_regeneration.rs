@@ -48,11 +48,11 @@ fn no_collision_tile() -> TileDef2D {
 fn loaded_tileset() -> Handle<Tileset2D> {
     let handle = Handle::new(AssetId::new());
     handle.set_loading();
-    handle.set_loaded(Tileset2D {
-        atlas: Handle::<TextureAtlas>::new(AssetId::new()),
-        tile_size: UVec2::splat(16),
-        tiles: vec![full_tile(), no_collision_tile()],
-    });
+    handle.set_loaded(acacia_tilemap::engine::tilemap2d::new_tileset_2d(
+        Handle::<TextureAtlas>::new(AssetId::new()),
+        UVec2::splat(16),
+        vec![full_tile(), no_collision_tile()],
+    ));
     handle
 }
 
@@ -211,7 +211,7 @@ fn bench_bulk_tile_data(c: &mut Criterion<acacia_benchmark_support::Instructions
                         .world
                         .get_component_mut::<Tilemap2D>(fixture.tilemap)
                         .expect("fixture retains its tilemap");
-                    tilemap.apply_tile_data(&fixture.replacement);
+                    acacia_tilemap::engine::tilemap2d::tilemap_2d_apply_tile_data(tilemap, &fixture.replacement);
                     generate_tilemap_2d_colliders_system(&mut fixture.world);
                     black_box(generated_revision(&fixture));
                 },

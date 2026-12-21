@@ -32,21 +32,21 @@ mod draw;
 /// (linear curves, which the GPU's curve rows reproduce exactly).
 fn fountain(space: SimulationSpace) -> ParticleEffect {
     let mut effect = ParticleEffect::default();
-    effect.lifecycle.max_particles = 256;
-    effect.lifecycle.looping = true;
-    effect.lifecycle.simulation_space = space;
-    effect.emission.rate_over_time = ParticleValue::constant(45.0);
-    effect.shape = EmitterShapeDesc::Cone {
+    acacia_vfx::engine::effect::lifecycle_mut(&mut effect).max_particles = 256;
+    acacia_vfx::engine::effect::lifecycle_mut(&mut effect).looping = true;
+    acacia_vfx::engine::effect::lifecycle_mut(&mut effect).simulation_space = space;
+    acacia_vfx::engine::effect::emission_mut(&mut effect).rate_over_time = ParticleValue::constant(45.0);
+    *acacia_vfx::engine::effect::shape_mut(&mut effect) = EmitterShapeDesc::Cone {
         angle: 0.4,
         radius: 0.5,
     };
-    effect.initial.lifetime = ParticleValue::range(0.4, 1.2);
-    effect.initial.speed = ParticleValue::range(2.0, 4.0);
-    effect.initial.size = ParticleValue::range(0.1, 0.3);
-    effect.initial.rotation = ParticleValue::range(0.0, 6.0);
-    effect.initial.angular_velocity = ParticleValue::range(-1.0, 1.0);
-    effect.initial.color = ParticleColor::constant(Vec4::new(1.0, 0.5, 0.2, 1.0));
-    effect.modifiers = vec![
+    acacia_vfx::engine::effect::initial_mut(&mut effect).lifetime = ParticleValue::range(0.4, 1.2);
+    acacia_vfx::engine::effect::initial_mut(&mut effect).speed = ParticleValue::range(2.0, 4.0);
+    acacia_vfx::engine::effect::initial_mut(&mut effect).size = ParticleValue::range(0.1, 0.3);
+    acacia_vfx::engine::effect::initial_mut(&mut effect).rotation = ParticleValue::range(0.0, 6.0);
+    acacia_vfx::engine::effect::initial_mut(&mut effect).angular_velocity = ParticleValue::range(-1.0, 1.0);
+    acacia_vfx::engine::effect::initial_mut(&mut effect).color = ParticleColor::constant(Vec4::new(1.0, 0.5, 0.2, 1.0));
+    *acacia_vfx::engine::effect::modifiers_mut(&mut effect) = vec![
         ModifierDesc::Gravity(GravityModifier::new(Vec3::new(0.0, -9.81, 0.0))),
         ModifierDesc::LinearDrag(DragModifier::new(0.5)),
         ModifierDesc::ColorOverLifetime(ColorModifier::new(ParticleColor::gradient(Curve::from_pairs([
@@ -83,13 +83,11 @@ fn fixture(
     let entity = app.world.spawn();
     match backend {
         ParticleBackend::Gpu => {
-            let mut emitter = GpuParticleSystem3D::from_ref(AssetRef::new(id));
-            emitter.seed = SEED;
+            let emitter = GpuParticleSystem3D::from_ref(AssetRef::new(id)).with_seed(SEED);
             app.world.add_component(entity, emitter);
         }
         _ => {
-            let mut emitter = CpuParticleSystem3D::from_ref(AssetRef::new(id));
-            emitter.seed = SEED;
+            let emitter = CpuParticleSystem3D::from_ref(AssetRef::new(id)).with_seed(SEED);
             app.world.add_component(entity, emitter);
         }
     }
@@ -151,7 +149,7 @@ fn assert_parity(space: SimulationSpace, transform: WorldTransform3D) {
         step(&mut gpu_app);
         let expected = sorted(cpu_particles(&cpu_app, cpu));
         let actual = sorted(
-            acacia_particles3d::unstable::read_gpu_particles(&gpu_app.world, on_gpu)
+            acacia_particles3d::engine::read_gpu_particles(&gpu_app.world, on_gpu)
                 .unwrap_or_else(|| panic!("frame {frame}: the GPU emitter holds a device slot")),
         );
         assert_eq!(
@@ -189,13 +187,13 @@ fn set_max_particles(app: &mut App, entity: Entity, backend: ParticleBackend, ma
             app.world
                 .get_component_mut::<GpuParticleSystem3D>(entity)
                 .expect("the GPU emitter exists")
-                .max_particles = max_particles;
+                .set_max_particles(max_particles);
         }
         _ => {
             app.world
                 .get_component_mut::<CpuParticleSystem3D>(entity)
                 .expect("the CPU emitter exists")
-                .max_particles = max_particles;
+                .set_max_particles(max_particles);
         }
     }
 }
@@ -207,7 +205,7 @@ fn a_changed_cap_resizes_both_backends_alike() {
     };
     let shaders = library(&gpu);
     let mut effect = fountain(SimulationSpace::World);
-    effect.emission.rate_over_time = ParticleValue::constant(90.0);
+    acacia_vfx::engine::effect::emission_mut(&mut effect).rate_over_time = ParticleValue::constant(90.0);
     let at = WorldTransform3D::identity();
     let (mut cpu_app, cpu) = fixture(&gpu, &shaders, &effect, ParticleBackend::Cpu, at);
     let (mut gpu_app, on_gpu) = fixture(&gpu, &shaders, &effect, ParticleBackend::Gpu, at);
@@ -226,7 +224,7 @@ fn a_changed_cap_resizes_both_backends_alike() {
         step(&mut gpu_app);
         let expected = sorted(cpu_particles(&cpu_app, cpu));
         let actual = sorted(
-            acacia_particles3d::unstable::read_gpu_particles(&gpu_app.world, on_gpu)
+            acacia_particles3d::engine::read_gpu_particles(&gpu_app.world, on_gpu)
                 .unwrap_or_else(|| panic!("frame {frame}: the GPU emitter holds a device slot")),
         );
         assert_eq!(
@@ -276,13 +274,13 @@ fn a_finite_effect_finishes_on_the_gpu_no_sooner_than_on_the_cpu() {
     };
     let shaders = library(&gpu);
     let mut effect = fountain(SimulationSpace::World);
-    effect.lifecycle.looping = false;
-    effect.lifecycle.duration = Some(0.5);
+    acacia_vfx::engine::effect::lifecycle_mut(&mut effect).looping = false;
+    acacia_vfx::engine::effect::lifecycle_mut(&mut effect).duration = Some(0.5);
     for readback in [true, false] {
         let at = WorldTransform3D::identity();
         let (mut cpu_app, cpu) = fixture(&gpu, &shaders, &effect, ParticleBackend::Cpu, at);
         let (mut gpu_app, on_gpu) = fixture(&gpu, &shaders, &effect, ParticleBackend::Gpu, at);
-        acacia_vfx::unstable::set_gpu_particle_readback(&mut gpu_app.world, readback);
+        acacia_vfx::engine::set_gpu_particle_readback(&mut gpu_app.world, readback);
         // One particle outlives every lifetime the effect itself draws.
         let long = ParticleEmitParams3D::new().with_lifetime(2.0);
         cpu_app

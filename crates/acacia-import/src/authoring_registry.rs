@@ -219,12 +219,12 @@ pub fn authoring_components() -> AuthoringComponents {
     // here (each registers its CPU and GPU particle system).
     #[cfg(feature = "acacia-particles3d")]
     register_owned(&mut registry, &mut owners, &["acacia-particles3d"], |registry| {
-        acacia_particles3d::unstable::register_particle_system_3d_descriptors(registry);
+        acacia_particles3d::engine::register_particle_system_3d_descriptors(registry);
     });
 
     #[cfg(feature = "acacia-particles2d")]
     register_owned(&mut registry, &mut owners, &["acacia-particles2d"], |registry| {
-        acacia_particles2d::unstable::register_particle_system_2d_descriptors(registry);
+        acacia_particles2d::engine::register_particle_system_2d_descriptors(registry);
     });
 
     #[cfg(feature = "acacia-water")]
@@ -237,11 +237,11 @@ pub fn authoring_components() -> AuthoringComponents {
     // when it is built with 2D and Zone3D when it is built with 3D, which
     // these packages enable.
     register_owned(&mut registry, &mut owners, PACKAGES_2D, |registry| {
-        acacia_zone::Zones::register_zone_2d_descriptor(registry);
+        acacia_zone::engine::register_zone_2d_descriptor(registry);
     });
 
     register_owned(&mut registry, &mut owners, PACKAGES_3D, |registry| {
-        acacia_zone::Zones::register_zone_3d_descriptor(registry);
+        acacia_zone::engine::register_zone_3d_descriptor(registry);
     });
 
     AuthoringComponents { registry, owners }

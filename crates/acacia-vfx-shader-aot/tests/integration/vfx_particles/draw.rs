@@ -48,19 +48,17 @@ fn spawn_draw_app(
     let mut effect = effect.clone();
     if with_mesh {
         let mesh = load_cube_mesh(&mut app);
-        effect.render.mesh = MeshRef::new(mesh);
+        acacia_vfx::engine::effect::render_mut(&mut effect).mesh = MeshRef::new(mesh);
     }
     let id = load_effect(&mut app, &effect);
     let emitter = app.world.spawn();
     match backend {
         ParticleBackend::Cpu => {
-            let mut system = CpuParticleSystem3D::from_ref(AssetRef::new(id));
-            system.seed = super::SEED;
+            let system = CpuParticleSystem3D::from_ref(AssetRef::new(id)).with_seed(super::SEED);
             app.world.add_component(emitter, system);
         }
         _ => {
-            let mut system = GpuParticleSystem3D::from_ref(AssetRef::new(id));
-            system.seed = super::SEED;
+            let system = GpuParticleSystem3D::from_ref(AssetRef::new(id)).with_seed(super::SEED);
             app.world.add_component(emitter, system);
         }
     }
@@ -128,11 +126,11 @@ fn a_gpu_emitter_draws_its_billboards_into_the_frame() {
     acacia_render::config::assemble_default_renderers(&mut app.world).unwrap();
 
     let mut effect = ParticleEffect::default();
-    effect.lifecycle.max_particles = 8;
-    effect.lifecycle.looping = true;
-    effect.lifecycle.simulation_space = SimulationSpace::World;
-    effect.emission.rate_over_time = ParticleValue::constant(0.0);
-    effect.initial.lifetime = ParticleValue::constant(10.0);
+    acacia_vfx::engine::effect::lifecycle_mut(&mut effect).max_particles = 8;
+    acacia_vfx::engine::effect::lifecycle_mut(&mut effect).looping = true;
+    acacia_vfx::engine::effect::lifecycle_mut(&mut effect).simulation_space = SimulationSpace::World;
+    acacia_vfx::engine::effect::emission_mut(&mut effect).rate_over_time = ParticleValue::constant(0.0);
+    acacia_vfx::engine::effect::initial_mut(&mut effect).lifetime = ParticleValue::constant(10.0);
     let id = load_effect(&mut app, &effect);
     let emitter = app.world.spawn();
     app.world
@@ -177,13 +175,15 @@ fn cpu_and_gpu_billboards_and_stretched_billboards_draw_the_same_pixels() {
         ("stretched", RenderMode::StretchedBillboard),
     ] {
         let mut effect = ParticleEffect::default();
-        effect.lifecycle.max_particles = 8;
-        effect.lifecycle.simulation_space = SimulationSpace::World;
-        effect.emission.rate_over_time = ParticleValue::constant(0.0);
-        effect.initial.lifetime = ParticleValue::constant(10.0);
-        effect.render.mode = mode;
-        effect.render.stretch.length_scale = 2.0;
-        effect.render.stretch.velocity_scale = 1.5;
+        acacia_vfx::engine::effect::lifecycle_mut(&mut effect).max_particles = 8;
+        acacia_vfx::engine::effect::lifecycle_mut(&mut effect).simulation_space = SimulationSpace::World;
+        acacia_vfx::engine::effect::emission_mut(&mut effect).rate_over_time = ParticleValue::constant(0.0);
+        acacia_vfx::engine::effect::initial_mut(&mut effect).lifetime = ParticleValue::constant(10.0);
+        acacia_vfx::engine::effect::render_mut(&mut effect).mode = mode;
+        acacia_vfx::engine::effect::render_mut(&mut effect).stretch.length_scale = 2.0;
+        acacia_vfx::engine::effect::render_mut(&mut effect)
+            .stretch
+            .velocity_scale = 1.5;
 
         let render_backend = |backend| {
             let (mut app, target, emitter, _) =
@@ -222,10 +222,10 @@ fn cpu_and_gpu_meshes_draw_the_same_pixels() {
         return;
     };
     let mut effect = ParticleEffect::default();
-    effect.lifecycle.max_particles = 8;
-    effect.emission.rate_over_time = ParticleValue::constant(0.0);
-    effect.initial.lifetime = ParticleValue::constant(10.0);
-    effect.render.mode = RenderMode::Mesh;
+    acacia_vfx::engine::effect::lifecycle_mut(&mut effect).max_particles = 8;
+    acacia_vfx::engine::effect::emission_mut(&mut effect).rate_over_time = ParticleValue::constant(0.0);
+    acacia_vfx::engine::effect::initial_mut(&mut effect).lifetime = ParticleValue::constant(10.0);
+    acacia_vfx::engine::effect::render_mut(&mut effect).mode = RenderMode::Mesh;
 
     let render_backend = |backend| {
         let (mut app, target, emitter, _) = spawn_draw_app(&gpu, &effect, backend, WorldTransform3D::default(), true);
@@ -262,12 +262,13 @@ fn cpu_and_gpu_trails_draw_the_same_pixels() {
         return;
     };
     let mut effect = ParticleEffect::default();
-    effect.lifecycle.max_particles = 8;
-    effect.emission.rate_over_time = ParticleValue::constant(0.0);
-    effect.initial.lifetime = ParticleValue::constant(10.0);
-    effect.render.mode = RenderMode::Trail;
-    effect.render.trail.lifetime = 0.4;
-    effect.render.trail.width = ParticleValue::curve(Curve::from_pairs([(0.0, 1.5), (1.0, 0.25)]));
+    acacia_vfx::engine::effect::lifecycle_mut(&mut effect).max_particles = 8;
+    acacia_vfx::engine::effect::emission_mut(&mut effect).rate_over_time = ParticleValue::constant(0.0);
+    acacia_vfx::engine::effect::initial_mut(&mut effect).lifetime = ParticleValue::constant(10.0);
+    acacia_vfx::engine::effect::render_mut(&mut effect).mode = RenderMode::Trail;
+    acacia_vfx::engine::effect::render_mut(&mut effect).trail.lifetime = 0.4;
+    acacia_vfx::engine::effect::render_mut(&mut effect).trail.width =
+        ParticleValue::curve(Curve::from_pairs([(0.0, 1.5), (1.0, 0.25)]));
 
     let render_backend = |backend| {
         let (mut app, target, emitter, _) = spawn_draw_app(&gpu, &effect, backend, WorldTransform3D::default(), false);
@@ -303,11 +304,11 @@ fn cpu_and_gpu_sorted_and_local_emitters_draw_the_same_pixels() {
         return;
     };
     let mut effect = ParticleEffect::default();
-    effect.lifecycle.max_particles = 16;
-    effect.lifecycle.simulation_space = SimulationSpace::Local;
-    effect.emission.rate_over_time = ParticleValue::constant(0.0);
-    effect.initial.lifetime = ParticleValue::constant(10.0);
-    effect.render.sort = SortMode::ByDistance;
+    acacia_vfx::engine::effect::lifecycle_mut(&mut effect).max_particles = 16;
+    acacia_vfx::engine::effect::lifecycle_mut(&mut effect).simulation_space = SimulationSpace::Local;
+    acacia_vfx::engine::effect::emission_mut(&mut effect).rate_over_time = ParticleValue::constant(0.0);
+    acacia_vfx::engine::effect::initial_mut(&mut effect).lifetime = ParticleValue::constant(10.0);
+    acacia_vfx::engine::effect::render_mut(&mut effect).sort = SortMode::ByDistance;
     let transform = WorldTransform3D {
         position: Vec3::new(0.25, -0.25, 5.0),
         rotation: Quat::from_rotation_y(0.35),

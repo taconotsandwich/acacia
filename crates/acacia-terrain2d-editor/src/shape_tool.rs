@@ -71,7 +71,8 @@ impl Terrain2DShapeTool {
 
     /// Change one selected point in one undo step.
     pub fn set_selected_point(&self, index: usize, point: ShapePoint) -> Result<(), Terrain2DShapeToolError> {
-        point.validate().map_err(Terrain2DShapeToolError::InvalidPoint)?;
+        acacia_terrain::engine::terrain2d::validate_shape_point(&point)
+            .map_err(Terrain2DShapeToolError::InvalidPoint)?;
         self.context
             .invoke(
                 api::TERRAIN2D_SHAPE_TOOL_SET_SELECTED_POINT,

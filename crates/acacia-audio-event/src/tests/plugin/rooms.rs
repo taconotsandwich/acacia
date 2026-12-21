@@ -106,13 +106,11 @@ fn spawn_room_at(
     );
     app.world.add_component(
         entity,
-        Zone3D {
-            shape,
-            priority,
-            layers: ZoneLayerMask::ALL.value(),
-            profile: profile.unwrap_or_else(|| Handle::new(AssetId::NIL)),
-            ..Default::default()
-        },
+        Zone3D::default()
+            .with_shape(shape)
+            .with_priority(priority)
+            .with_layers(ZoneLayerMask::ALL.value())
+            .with_profile(profile.unwrap_or_else(|| Handle::new(AssetId::NIL))),
     );
     entity
 }
@@ -139,13 +137,11 @@ fn spawn_room_2d(
     );
     app.world.add_component(
         entity,
-        Zone2D {
-            shape,
-            priority,
-            layers: ZoneLayerMask::ALL.value(),
-            profile: profile.unwrap_or_else(|| Handle::new(AssetId::NIL)),
-            ..Default::default()
-        },
+        Zone2D::default()
+            .with_shape(shape)
+            .with_priority(priority)
+            .with_layers(ZoneLayerMask::ALL.value())
+            .with_profile(profile.unwrap_or_else(|| Handle::new(AssetId::NIL))),
     );
     entity
 }
@@ -159,13 +155,7 @@ fn spawn_portal_at(app: &mut App, component: AudioPortal, center: Vec3, shape: Z
             ..Default::default()
         },
     );
-    app.world.add_component(
-        entity,
-        Zone3D {
-            shape,
-            ..Default::default()
-        },
-    );
+    app.world.add_component(entity, Zone3D::default().with_shape(shape));
     entity
 }
 
@@ -481,7 +471,10 @@ fn a_room_owns_one_reverb_zone_that_follows_it() {
         .get_component_mut::<WorldTransform3D>(entity)
         .unwrap()
         .position = moved;
-    app.world.get_component_mut::<Zone3D>(entity).unwrap().profile = updated_profile;
+    app.world
+        .get_component_mut::<Zone3D>(entity)
+        .unwrap()
+        .set_profile(updated_profile);
     app.run_once();
     {
         let audio = app.world.resource::<AudioState>();
@@ -760,13 +753,8 @@ fn invalid_room_and_portal_zone_setups_emit_diagnostics() {
     app.world.set_component_enabled::<Zone3D>(disabled_room, false);
 
     let dual = spawn_room(&mut app, room("DualZone"), HALL);
-    app.world.add_component(
-        dual,
-        Zone2D {
-            shape: ZoneShape2D::Circle { radius: 2.0 },
-            ..Default::default()
-        },
-    );
+    app.world
+        .add_component(dual, Zone2D::default().with_shape(ZoneShape2D::Circle { radius: 2.0 }));
 
     spawn_room_at(&mut app, room("GlobalRoom"), HALL, ZoneShape3D::Global, 0, None);
     spawn_portal_at(&mut app, door(1.0), HALL, ZoneShape3D::Global);
@@ -868,13 +856,11 @@ fn room_and_soft_region_compose_without_double_counting_the_room_entity() {
     app.world.add_component(soft, WorldTransform3D::default());
     app.world.add_component(
         soft,
-        Zone3D {
-            shape: ZoneShape3D::Sphere { radius: 4.0 },
-            priority: 0,
-            layers: ZoneLayerMask::ALL.value(),
-            profile: soft_profile,
-            ..Default::default()
-        },
+        Zone3D::default()
+            .with_shape(ZoneShape3D::Sphere { radius: 4.0 })
+            .with_priority(0)
+            .with_layers(ZoneLayerMask::ALL.value())
+            .with_profile(soft_profile),
     );
 
     app.run_once();
@@ -905,7 +891,7 @@ fn listener_2d_zone_layers_filter_reverb_and_2d_room_tones_do_not_restart() {
         0,
         Some(profile_layer2),
     );
-    app.world.get_component_mut::<Zone2D>(hall).unwrap().layers = 0b10;
+    app.world.get_component_mut::<Zone2D>(hall).unwrap().set_layers(0b10);
     spawn_room_2d(
         &mut app,
         AudioRoom {

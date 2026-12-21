@@ -141,7 +141,7 @@ impl AssetLoader for Tileset3DLoader {
         let tileset = tileset_from_stored(stored).map_err(|error| AssetError::Deserialize(error.to_string()))?;
 
         let mut seen = HashSet::new();
-        for id in tileset.tiles().iter().flat_map(tile_dependencies) {
+        for id in tileset.all_tiles().iter().flat_map(tile_dependencies) {
             if seen.insert(id) {
                 ctx.add_dependency(id);
             }

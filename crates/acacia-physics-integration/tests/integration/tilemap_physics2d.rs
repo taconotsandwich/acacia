@@ -36,11 +36,11 @@ fn loaded_tileset(tile_size: UVec2, defs: Vec<TileDef2D>) -> Handle<Tileset2D> {
 
     let handle = Handle::<Tileset2D>::new(AssetId::new());
     handle.set_loading();
-    handle.set_loaded(Tileset2D {
-        atlas: atlas_handle,
+    handle.set_loaded(acacia_tilemap::engine::tilemap2d::new_tileset_2d(
+        atlas_handle,
         tile_size,
-        tiles: defs,
-    });
+        defs,
+    ));
     handle
 }
 

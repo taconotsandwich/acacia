@@ -36,11 +36,8 @@ fn collect_counts_the_occupied_cells_of_each_prepared_range() {
 
     // Two of the four occupied cells lie in the 2x2 range the viewport sees.
     let map = tilemap(&[IVec2::new(0, 0), IVec2::new(1, 1), IVec2::new(2, 0), IVec2::new(3, 3)]);
-    let tileset = Tileset2D {
-        atlas: Handle::new(AssetId::new()),
-        tile_size: UVec2::splat(16),
-        tiles: Vec::new(),
-    };
+    let tileset =
+        acacia_tilemap::engine::tilemap2d::new_tileset_2d(Handle::new(AssetId::new()), UVec2::splat(16), Vec::new());
     let atlas = TextureAtlas {
         width: 64,
         height: 64,

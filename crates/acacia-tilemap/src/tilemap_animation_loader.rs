@@ -40,7 +40,7 @@ impl AssetLoader for TilemapAnimationClipLoader {
             frames.push(TilemapAnimationFrame::new(Handle::<TileData2D>::new(frame.tile_data)));
             frame_durations.push(frame.duration);
         }
-        TilemapAnimationClip::new(frames, frame_durations, stored.repeat_count, stored.direction)
+        TilemapAnimationClip::build(frames, frame_durations, stored.repeat_count, stored.direction)
             .map_err(|error| AssetError::Deserialize(error.to_string()))
     }
 

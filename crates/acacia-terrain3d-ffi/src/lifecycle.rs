@@ -30,7 +30,7 @@ pub extern "C" fn acacia_terrain3d_release_tile(entity: FfiEntity, x: u32, y: u3
                 return StatusCode::ComponentNotFound;
             };
             let coord = UVec2::new(x, y);
-            if !coord_in_grid(coord, terrain.grid_size) {
+            if !coord_in_grid(coord, terrain.grid_size()) {
                 set_last_error("terrain tile coordinate is outside the grid");
                 return StatusCode::InvalidArgument;
             }
@@ -97,7 +97,7 @@ pub extern "C" fn acacia_terrain3d_get_tile_state(
                 return StatusCode::ComponentNotFound;
             };
             let coord = UVec2::new(x, y);
-            if !coord_in_grid(coord, terrain.grid_size) {
+            if !coord_in_grid(coord, terrain.grid_size()) {
                 set_last_error("terrain tile coordinate is outside the grid");
                 return StatusCode::InvalidArgument;
             }

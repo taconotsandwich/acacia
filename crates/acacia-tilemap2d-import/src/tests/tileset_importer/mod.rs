@@ -157,9 +157,12 @@ cell_size = [16, 16]
     let runtime_tileset = Tileset2DLoader
         .load(&tileset_bytes, &mut load_ctx)
         .expect("Tileset2DLoader should parse the emitted tileset");
-    assert_eq!(runtime_tileset.tiles.len(), 16);
-    assert_eq!(runtime_tileset.tile_size.x, 16);
-    assert_eq!(runtime_tileset.tile_size.y, 16);
+    assert_eq!(
+        acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&runtime_tileset).len(),
+        16
+    );
+    assert_eq!(runtime_tileset.tile_size().x, 16);
+    assert_eq!(runtime_tileset.tile_size().y, 16);
 
     fs::remove_dir_all(&dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
@@ -215,12 +218,14 @@ walkable = false
 
     use acacia_tilemap::tileset::TileCollision2D;
     assert_eq!(
-        runtime_tileset.tiles[0].collision,
+        acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&runtime_tileset)[0].collision,
         Some(TileCollision2D::Full),
         "tile 0 should have Full collision"
     );
     assert_eq!(
-        runtime_tileset.tiles[0].properties.get("walkable"),
+        acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&runtime_tileset)[0]
+            .properties
+            .get("walkable"),
         Some(&acacia_binary::Value::Boolean(false)),
         "tile 0 should carry the 'walkable' property"
     );
@@ -280,9 +285,10 @@ anchor = [32.0, 176.0]
     let runtime_tileset = Tileset2DLoader
         .load(&tileset_bytes, &mut load_ctx)
         .expect("Tileset2DLoader should parse the emitted tileset");
-    assert_eq!(runtime_tileset.tile_size.x, 64);
+    assert_eq!(runtime_tileset.tile_size().x, 64);
     assert_eq!(
-        runtime_tileset.tile_size.y, 32,
+        runtime_tileset.tile_size().y,
+        32,
         "pitch must come from cell_size, not the tallest sprite rect"
     );
 

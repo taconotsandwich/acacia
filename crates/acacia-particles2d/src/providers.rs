@@ -1,5 +1,5 @@
 use acacia_physics2d::{PhysicsLayerMask, PhysicsQueryFilter2D, PhysicsWorld2D, QueryTriggerMode2D};
-use acacia_vfx::unstable::component_kit::{CollisionHit, CollisionProvider};
+use acacia_vfx::engine::component_kit::{CollisionHit, CollisionProvider};
 use glam::Vec3;
 
 pub(crate) struct PhysicsCollisionProvider2D<'a> {

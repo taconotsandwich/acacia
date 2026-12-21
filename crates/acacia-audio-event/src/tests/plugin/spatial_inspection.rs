@@ -29,13 +29,11 @@ fn spatial_inspection_tracks_listener_eligibility_rooms_portals_fades_and_retiri
     let soft_profile = reverb_profile(&app.world, "HallVerb", 0.8, 0xFF, 0.02);
     let soft_entity = spawn(
         &mut app,
-        Zone3D {
-            shape: ZoneShape3D::Sphere { radius: 6.0 },
-            priority: 10,
-            layers: 0b10,
-            profile: soft_profile,
-            ..Default::default()
-        },
+        Zone3D::default()
+            .with_shape(ZoneShape3D::Sphere { radius: 6.0 })
+            .with_priority(10)
+            .with_layers(0b10)
+            .with_profile(soft_profile),
     );
     app.world.add_component(
         soft_entity,

@@ -28,13 +28,11 @@ fn zone(fixture: &mut Fixture, center: Vec3, radius: f32, coverage: f32, weight:
     let entity = fixture.scene.app.world.spawn();
     fixture.scene.app.world.insert(
         entity,
-        Zone3D {
-            shape: ZoneShape3D::Sphere { radius },
-            weight,
-            layers: 2,
-            profile,
-            ..Default::default()
-        },
+        Zone3D::default()
+            .with_shape(ZoneShape3D::Sphere { radius })
+            .with_weight(weight)
+            .with_layers(2)
+            .with_profile(profile),
     );
     fixture.scene.app.world.insert(
         entity,

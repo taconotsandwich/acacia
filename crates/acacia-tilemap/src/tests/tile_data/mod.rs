@@ -16,7 +16,7 @@ fn empty_tile_data_round_trips() {
     context.extension = Some("acaciadata".to_string());
     assert_eq!(
         TileData2DLoader
-            .load(&original.to_bytes().unwrap(), &mut context)
+            .load(&original.encode_bytes().unwrap(), &mut context)
             .unwrap(),
         original
     );
@@ -40,7 +40,7 @@ fn all_cell_state_and_bounds_round_trip() {
     context.extension = Some("acaciadata".to_string());
     assert_eq!(
         TileData2DLoader
-            .load(&original.to_bytes().unwrap(), &mut context)
+            .load(&original.encode_bytes().unwrap(), &mut context)
             .unwrap(),
         original
     );
@@ -166,7 +166,7 @@ fn loader_records_no_dependencies() {
     let mut ctx = LoadContext::new(AssetId::new());
     ctx.extension = Some("acaciadata".to_string());
     let _ = TileData2DLoader
-        .load(&TileData2D::default().to_bytes().unwrap(), &mut ctx)
+        .load(&TileData2D::default().encode_bytes().unwrap(), &mut ctx)
         .expect("load");
     assert!(ctx.dependencies.is_empty());
 }

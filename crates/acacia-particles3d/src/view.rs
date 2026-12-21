@@ -3,7 +3,7 @@ use acacia_render3d::{Camera3D, main_camera_3d};
 use glam::Vec3;
 
 use crate::{CpuParticleSystem3D, GpuParticleSystem3D};
-use acacia_vfx::unstable::component_kit::{VfxViewCamera, VfxViewDescriptor, VfxViewUniform, register_vfx_view};
+use acacia_vfx::engine::component_kit::{VfxViewCamera, VfxViewDescriptor, VfxViewUniform, register_vfx_view};
 
 pub(crate) fn register(world: &mut World) {
     register_vfx_view::<CpuParticleSystem3D, GpuParticleSystem3D>(

@@ -14,11 +14,12 @@ fn spawn_settings_terrain(world: &mut World) -> Entity {
         HeightmapFormat::R16Unorm,
         SETTINGS_HEIGHTMAP_RESOLUTION,
     );
-    world
+    let terrain_comp = world
         .get_component_mut::<Terrain3D>(terrain)
-        .expect("terrain component")
-        .streaming_config
-        .auto_save = true;
+        .expect("terrain component");
+    let mut cfg = terrain_comp.streaming_config();
+    cfg.auto_save = true;
+    terrain_comp.set_streaming_config(cfg);
     terrain
 }
 
@@ -55,10 +56,10 @@ fn read_settings(entity: FfiEntity) -> Result<FfiTerrainSettings, StatusCode> {
 fn component_settings(world: &World, terrain: Entity) -> (u32, u32, u32, StreamingConfig) {
     let terrain = world.get_component::<Terrain3D>(terrain).expect("terrain");
     (
-        terrain.clipmap_levels,
-        terrain.clipmap_base_resolution,
-        terrain.collision_resolution,
-        terrain.streaming_config,
+        terrain.clipmap_levels(),
+        terrain.clipmap_base_resolution(),
+        terrain.collision_resolution(),
+        terrain.streaming_config(),
     )
 }
 

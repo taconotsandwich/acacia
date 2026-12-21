@@ -71,8 +71,10 @@ fn execute(text: &str) -> Result<Value, String> {
     let mut data = match &request.operation {
         Operation::FromSource { source } => TileData3D::from_source(source).map_err(|error| error.to_string())?,
         _ => match request.bytes {
-            Some(bytes) => TileData3D::from_bytes(&BASE64.decode(bytes).map_err(|error| error.to_string())?)
-                .map_err(|error| error.to_string())?,
+            Some(bytes) => acacia_tilemap::engine::tilemap3d::tile_data_3d_from_bytes(
+                &BASE64.decode(bytes).map_err(|error| error.to_string())?,
+            )
+            .map_err(|error| error.to_string())?,
             None if matches!(&request.operation, Operation::New) => TileData3D::new(),
             None => return Err("TileData3D operations require encoded bytes".into()),
         },
@@ -152,7 +154,8 @@ fn execute(text: &str) -> Result<Value, String> {
     match result {
         Some(result) => Ok(result),
         None => {
-            let bytes = data.to_bytes().map_err(|error| error.to_string())?;
+            let bytes =
+                acacia_tilemap::engine::tilemap3d::tile_data_3d_to_bytes(&data).map_err(|error| error.to_string())?;
             Ok(json!(BASE64.encode(bytes)))
         }
     }

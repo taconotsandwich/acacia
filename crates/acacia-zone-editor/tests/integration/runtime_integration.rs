@@ -73,14 +73,13 @@ fn runtime_inspection_provider_captures_zone_debug_report_payload() {
     );
     world.add_component(
         ent,
-        Zone3D {
-            shape: ZoneShape3D::Global,
-            priority: 1,
-            blend_distance: 0.0,
-            weight: 1.0,
-            layers: ZoneLayerMask::ALL.value(),
-            profile: handle,
-        },
+        Zone3D::default()
+            .with_shape(ZoneShape3D::Global)
+            .with_priority(1)
+            .with_blend_distance(0.0)
+            .with_weight(1.0)
+            .with_layers(ZoneLayerMask::ALL.value())
+            .with_profile(handle),
     );
     Zones::prepare(&mut world);
 

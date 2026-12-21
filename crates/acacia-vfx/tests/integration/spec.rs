@@ -6,13 +6,13 @@ use acacia_vfx::{
 #[test]
 fn the_capability_table_matches_the_validator() {
     let mut world_collision = ParticleEffect::default();
-    world_collision.collision.mode = CollisionMode::World;
+    acacia_vfx::engine::effect::collision_mut(&mut world_collision).mode = CollisionMode::World;
     let mut depth_collision = ParticleEffect::default();
-    depth_collision.collision.mode = CollisionMode::Depth;
+    acacia_vfx::engine::effect::collision_mut(&mut depth_collision).mode = CollisionMode::Depth;
     let mut death_events = ParticleEffect::default();
-    death_events.events.death = true;
+    acacia_vfx::engine::effect::events_mut(&mut death_events).death = true;
     let mut collision_events = ParticleEffect::default();
-    collision_events.events.collision = true;
+    acacia_vfx::engine::effect::events_mut(&mut collision_events).collision = true;
     let mut covered = std::collections::BTreeSet::new();
 
     for effect in [world_collision, depth_collision, death_events, collision_events] {

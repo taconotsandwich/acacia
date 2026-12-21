@@ -14,6 +14,9 @@ use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::world::World;
 use acacia_loader::Handle;
 use acacia_physics3d::{Collider3D, ColliderProps3D};
+use acacia_terrain::engine::terrain3d::{
+    TerrainDataFields, TerrainTileDataFields, new_terrain_data, new_terrain_tile_data,
+};
 use acacia_terrain::{
     StreamingConfig, Terrain3D, TerrainCollider, TerrainData, TerrainTile, TerrainTileData, TileState,
     sync_terrain_colliders_system, terrain_streaming_system,
@@ -22,7 +25,7 @@ use glam::{UVec2, Vec3};
 
 fn flat_tile(resolution: u32) -> TerrainTileData {
     let pixels = (resolution * resolution) as usize;
-    TerrainTileData {
+    new_terrain_tile_data(TerrainTileDataFields {
         coord: UVec2::ZERO,
         heightmap: vec![0u8; pixels * 2],
         heightmap_mips: Vec::new(),
@@ -30,11 +33,11 @@ fn flat_tile(resolution: u32) -> TerrainTileData {
         hole_mask: acacia_terrain::HoleMask::new(resolution),
         detail_density: Vec::new(),
         normal_map: Vec::new(),
-    }
+    })
 }
 
 fn terrain_with_loaded_data(grid: UVec2, tile_world_size: f32, resolution: u32) -> Terrain3D {
-    let data = TerrainData {
+    let data = new_terrain_data(TerrainDataFields {
         grid_size: grid,
         tile_world_size,
         height_range: (0.0, 10.0),
@@ -48,16 +51,16 @@ fn terrain_with_loaded_data(grid: UVec2, tile_world_size: f32, resolution: u32) 
         collision_groups_membership: u32::MAX,
         collision_groups_filter: u32::MAX,
         tile_path_prefix: String::new(),
-    };
+    });
     let handle = Handle::<TerrainData>::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(data);
-    Terrain3D {
-        terrain_data: handle,
-        grid_size: grid,
-        tile_world_size,
-        world_origin_xz: glam::Vec2::ZERO,
-        streaming_config: StreamingConfig {
+    Terrain3D::default()
+        .with_terrain_data(handle)
+        .with_grid_size(grid)
+        .with_tile_world_size(tile_world_size)
+        .with_world_origin_xz(glam::Vec2::ZERO)
+        .with_streaming_config(StreamingConfig {
             load_distance: 100_000.0,
             hysteresis_margin: 10_000.0,
             memory_budget_mb: 0, // No eviction during the integration.
@@ -66,11 +69,10 @@ fn terrain_with_loaded_data(grid: UVec2, tile_world_size: f32, resolution: u32) 
             max_concurrent_loads: u32::MAX,
             mip_streaming: true,
             auto_save: false,
-        },
-        clipmap_levels: 6,
-        clipmap_base_resolution: 64,
-        collision_resolution: 0,
-    }
+        })
+        .with_clipmap_levels(6)
+        .with_clipmap_base_resolution(64)
+        .with_collision_resolution(0)
 }
 
 fn register_components(world: &mut World) {
@@ -101,7 +103,7 @@ fn resolve_loading_handles(world: &mut World, terrain_entity: Entity) {
             && let Some(handle) = &tile.tile_data
         {
             let mut data = flat_tile(513);
-            data.coord = tile.coord;
+            acacia_terrain::engine::terrain3d::terrain_tile_data_set_coord(&mut data, tile.coord);
             handle.set_loaded(data);
         }
     }
@@ -183,8 +185,10 @@ fn camera_move_past_unload_removes_collider_for_far_tile() {
     let terrain_entity = world.spawn();
     let mut terrain = terrain_with_loaded_data(UVec2::new(2, 2), 256.0, 513);
     // Tighter band so we can drive only the far tile out.
-    terrain.streaming_config.load_distance = 200.0;
-    terrain.streaming_config.hysteresis_margin = 50.0;
+    let mut streaming_config = terrain.streaming_config();
+    streaming_config.load_distance = 200.0;
+    streaming_config.hysteresis_margin = 50.0;
+    terrain.set_streaming_config(streaming_config);
     world.add_component(terrain_entity, terrain);
 
     // Reach Active for all 4 tiles.
@@ -291,7 +295,10 @@ fn stroke_end_rebuilds_collider_with_new_heights() {
         .unwrap();
     let handle = tile.tile_data.as_ref().expect("loaded tile has a handle");
     let mut new_data = handle.get().expect("tile data resolved").as_ref().clone();
-    for chunk in new_data.heightmap.as_chunks_mut::<2>().0 {
+    for chunk in acacia_terrain::engine::terrain3d::terrain_tile_data_heightmap_mut(&mut new_data)
+        .as_chunks_mut::<2>()
+        .0
+    {
         let bytes = (u16::MAX / 2).to_le_bytes();
         chunk[0] = bytes[0];
         chunk[1] = bytes[1];
@@ -390,7 +397,10 @@ fn stroke_end_rebuild_covers_multiple_affected_tiles() {
         // Two different write values per tile so a mix-up between
         // entities would be visible.
         let raw = if tile.coord.x == 0 { u16::MAX / 4 } else { u16::MAX / 2 };
-        for chunk in new_data.heightmap.as_chunks_mut::<2>().0 {
+        for chunk in acacia_terrain::engine::terrain3d::terrain_tile_data_heightmap_mut(&mut new_data)
+            .as_chunks_mut::<2>()
+            .0
+        {
             let bytes = raw.to_le_bytes();
             chunk[0] = bytes[0];
             chunk[1] = bytes[1];
@@ -459,7 +469,7 @@ fn spawn_scripted_active_tile(world: &mut World, terrain_entity: Entity, resolut
         chunk[0] = bytes[0];
         chunk[1] = bytes[1];
     }
-    let data = TerrainTileData {
+    let data = new_terrain_tile_data(TerrainTileDataFields {
         coord: UVec2::ZERO,
         heightmap,
         heightmap_mips: Vec::new(),
@@ -467,7 +477,7 @@ fn spawn_scripted_active_tile(world: &mut World, terrain_entity: Entity, resolut
         hole_mask: acacia_terrain::HoleMask::new(resolution),
         detail_density: Vec::new(),
         normal_map: Vec::new(),
-    };
+    });
     let handle = Handle::<TerrainTileData>::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(data);

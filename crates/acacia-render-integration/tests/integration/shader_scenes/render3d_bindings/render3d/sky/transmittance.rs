@@ -90,7 +90,7 @@ pub fn qualify_zones(gpu: &GpuDevice) {
                                     ("overrides".into(), Value::Array(vec![Value::Table(entry)])),
                                 ]));
                                 let registry = app.world.resource::<ZoneOverrideRegistry>();
-                                let loaded = ZoneProfile::decode(
+                                let loaded = acacia_zone::engine::decode_zone_profile(
                                     &acacia_binary::binary_value::encode(&document).unwrap(),
                                     &registry,
                                 )
@@ -102,14 +102,12 @@ pub fn qualify_zones(gpu: &GpuDevice) {
                                 let zone = app.world.spawn();
                                 app.world.insert(
                                     zone,
-                                    Zone3D {
-                                        shape: ZoneShape3D::Box {
+                                    Zone3D::default()
+                                        .with_shape(ZoneShape3D::Box {
                                             size: Vec3::splat(20.0),
-                                        },
-                                        layers: 1,
-                                        profile,
-                                        ..Default::default()
-                                    },
+                                        })
+                                        .with_layers(1)
+                                        .with_profile(profile),
                                 );
                                 app.world.insert(
                                     zone,

@@ -114,8 +114,7 @@ impl Tilemap3D {
     }
 
     /// Replace the bounds and cells with `data`'s, as hydration does.
-    #[doc(hidden)]
-    pub fn apply_tile_data(&mut self, data: &TileData3D) {
+    pub(crate) fn replace_tile_data(&mut self, data: &TileData3D) {
         self.cells.replace_with(data);
     }
 
@@ -126,9 +125,8 @@ impl Tilemap3D {
 
     /// Bumped by every change to the cells or to a setting that moves them;
     /// see [`TileData3D::revision`].
-    #[doc(hidden)]
-    pub fn revision(&self) -> u64 {
-        self.cells.revision()
+    pub(crate) fn content_revision(&self) -> u64 {
+        self.cells.content_revision()
     }
 
     pub fn cell_size(&self) -> Vec3 {
@@ -182,7 +180,7 @@ impl Tilemap3D {
     }
 
     pub fn get_used_cells_by_tile(&self, tile_id: u32) -> impl Iterator<Item = IVec3> + '_ {
-        self.cells.get_used_cells_by_tile(tile_id)
+        self.cells.used_cells_by_tile(tile_id)
     }
 
     pub fn get_tile(&self, cell: IVec3) -> TileCell3D {
@@ -200,7 +198,7 @@ impl Tilemap3D {
     }
 
     pub fn clear_all_cells(&mut self) -> bool {
-        self.cells.clear_all_cells()
+        self.cells.clear_cells()
     }
 
     /// See [`TileData3D::resize_bounds`].

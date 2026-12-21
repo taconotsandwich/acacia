@@ -42,8 +42,9 @@ Package: `acacia-tilemap3d`. Zone: runtime.
 3. An edit is checked against the committed component, then applied, or
    queued with `push_world_command` during script dispatch. `pending`
    records what queued writes, fills, clears and resizes leave in each
-   cell, so cell reads see the script's own writes; settings read back
-   their queued value. A queued edit whose entity or component is gone at
+   settings go through `acacia_scripting_core::checked_write` with
+   `acacia_tilemap::engine::tilemap3d` check/apply hooks so deferred reads
+   observe queued writes. A queued edit whose entity or component is gone at
    the flush is dropped.
 4. Coordinates and raycasts read the committed component and its
    `WorldTransform3D`, through the same math as the renderer and the

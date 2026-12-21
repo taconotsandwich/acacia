@@ -759,8 +759,7 @@ impl ZoneQuery {
 
     /// Unwraps a 2D zone query when this tagged view holds 2D data.
     #[cfg(feature = "dimension-2d")]
-    #[doc(hidden)]
-    pub fn into_2d(self) -> Option<ZoneQuery2D<'static>> {
+    pub(crate) fn unwrap_2d(self) -> Option<ZoneQuery2D<'static>> {
         match self {
             Self::Query2D(query) => Some(query),
             #[cfg(feature = "dimension-3d")]
@@ -770,8 +769,7 @@ impl ZoneQuery {
 
     /// Unwraps a 3D zone query when this tagged view holds 3D data.
     #[cfg(feature = "dimension-3d")]
-    #[doc(hidden)]
-    pub fn into_3d(self) -> Option<ZoneQuery3D<'static>> {
+    pub(crate) fn unwrap_3d(self) -> Option<ZoneQuery3D<'static>> {
         match self {
             #[cfg(feature = "dimension-2d")]
             Self::Query2D(_) => None,
@@ -779,8 +777,7 @@ impl ZoneQuery {
         }
     }
 
-    #[doc(hidden)]
-    pub fn layers(&self) -> ZoneLayerMask {
+    pub(crate) fn query_layers(&self) -> ZoneLayerMask {
         #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
         match *self {}
         #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
@@ -792,8 +789,7 @@ impl ZoneQuery {
         }
     }
 
-    #[doc(hidden)]
-    pub fn snapshot_revision(&self) -> u64 {
+    pub(crate) fn query_snapshot_revision(&self) -> u64 {
         #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
         match *self {}
         #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
@@ -844,8 +840,7 @@ impl ZoneQuery {
         }
     }
 
-    #[doc(hidden)]
-    pub fn resolve_override<T: crate::ZoneOverride>(&self, base: T) -> Result<T, ZoneError> {
+    pub(crate) fn resolve_typed_override<T: crate::ZoneOverride>(&self, base: T) -> Result<T, ZoneError> {
         #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
         {
             let _ = base;

@@ -97,18 +97,28 @@ impl TileDef2D {
 /// pixels, and a list of [`TileDef2D`] entries indexed by tile id.
 #[derive(Debug, Clone)]
 pub struct Tileset2D {
-    #[doc(hidden)]
-    pub atlas: Handle<TextureAtlas>,
-    pub tile_size: UVec2,
-    #[doc(hidden)]
-    pub tiles: Vec<TileDef2D>,
+    pub(crate) atlas: Handle<TextureAtlas>,
+    pub(crate) tile_size: UVec2,
+    pub(crate) tiles: Vec<TileDef2D>,
 }
 
 impl Tileset2D {
+    pub fn tile_size(&self) -> UVec2 {
+        self.tile_size
+    }
+
+    pub fn set_tile_size(&mut self, tile_size: UVec2) {
+        self.tile_size = tile_size;
+    }
+
+    pub fn with_tile_size(mut self, tile_size: UVec2) -> Self {
+        self.tile_size = tile_size;
+        self
+    }
+
     /// Look up a tile definition by id. Returns `None` if the id is out of
     /// range.
-    #[doc(hidden)]
-    pub fn tile(&self, id: u32) -> Option<&TileDef2D> {
+    pub(crate) fn tile_by_id(&self, id: u32) -> Option<&TileDef2D> {
         self.tiles.get(id as usize)
     }
 }

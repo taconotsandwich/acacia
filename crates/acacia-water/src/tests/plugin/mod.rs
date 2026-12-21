@@ -61,7 +61,7 @@ fn the_water_moves_with_each_fixed_step() {
     let origin = Vec3::new(5.0, 2.0, -5.0);
     water_at(&mut app, WaterSurface::default(), origin);
     let position = Vec3::new(12.0, 0.0, 3.0);
-    let mut waves = SurfaceWaves::new(&WaterSurface::default().spectrum(), 1.0, 0);
+    let mut waves = SurfaceWaves::new(&WaterSurface::default().wave_spectrum(), 1.0, 0);
 
     for step in 0..3 {
         app.update();

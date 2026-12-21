@@ -71,10 +71,10 @@ fn tilemap_ray_walks_in_world_space_and_measures_world_distance() {
         scale: Vec3::splat(2.0),
     };
     // Cell 3 starts at local x 3, world x 16.
-    let found = tilemap.raycast(Vec3::new(0.0, 0.5, 1.0), Vec3::X, 100.0, &transform);
+    let found = tilemap.raycast_world(Vec3::new(0.0, 0.5, 1.0), Vec3::X, 100.0, &transform);
     assert_eq!(found, hit(IVec3::new(3, 0, 0), IVec3::NEG_X, 16.0, 4));
     assert_eq!(
-        tilemap.raycast(Vec3::new(0.0, 0.5, 1.0), Vec3::X, 15.0, &transform),
+        tilemap.raycast_world(Vec3::new(0.0, 0.5, 1.0), Vec3::X, 15.0, &transform),
         None
     );
 
@@ -85,7 +85,7 @@ fn tilemap_ray_walks_in_world_space_and_measures_world_distance() {
         ..transform
     };
     let found = tilemap
-        .raycast(Vec3::new(11.0, 0.5, 20.0), Vec3::NEG_Z, 100.0, &turned)
+        .raycast_world(Vec3::new(11.0, 0.5, 20.0), Vec3::NEG_Z, 100.0, &turned)
         .expect("the turned tile is hit");
     assert_eq!((found.cell, found.normal), (IVec3::new(3, 0, 0), IVec3::NEG_X));
     assert!((found.distance - 26.0).abs() < 1e-4, "{found:?}");
@@ -94,7 +94,7 @@ fn tilemap_ray_walks_in_world_space_and_measures_world_distance() {
         scale: Vec3::new(1.0, 0.0, 1.0),
         ..transform
     };
-    assert_eq!(tilemap.raycast(Vec3::ZERO, Vec3::X, 100.0, &flat), None);
+    assert_eq!(tilemap.raycast_world(Vec3::ZERO, Vec3::X, 100.0, &flat), None);
 }
 
 #[test]

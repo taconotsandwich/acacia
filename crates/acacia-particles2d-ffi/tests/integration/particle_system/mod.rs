@@ -18,13 +18,13 @@ const SUITE: ParticleSystemTestSuite = ParticleSystemTestSuite {
         world
             .get_component_mut::<CpuParticleSystem2D>(entity)
             .expect("system")
-            .effect = AssetRef::new(effect);
+            .set_effect(AssetRef::new(effect));
     },
     set_cpu_max_particles: |world, entity, max_particles| {
         world
             .get_component_mut::<CpuParticleSystem2D>(entity)
             .expect("system")
-            .max_particles = max_particles;
+            .set_max_particles(max_particles);
     },
     get: acacia_particle_system2d_get,
     set: acacia_particle_system2d_set,

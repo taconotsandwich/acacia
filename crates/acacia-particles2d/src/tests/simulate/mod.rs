@@ -15,10 +15,10 @@ use acacia_vfx::{LodConfig, ParticleEffect, ParticleFinishedAction, ParticleValu
 
 fn point_effect(rate: f32, lifetime: f32) -> ParticleEffect {
     let mut effect = ParticleEffect::default();
-    effect.emission.rate_over_time = ParticleValue::constant(rate);
-    effect.initial.lifetime = ParticleValue::constant(lifetime);
-    effect.initial.speed = ParticleValue::constant(0.0);
-    effect.lifecycle.max_particles = 1000;
+    acacia_vfx::engine::effect::emission_mut(&mut effect).rate_over_time = ParticleValue::constant(rate);
+    acacia_vfx::engine::effect::initial_mut(&mut effect).lifetime = ParticleValue::constant(lifetime);
+    acacia_vfx::engine::effect::initial_mut(&mut effect).speed = ParticleValue::constant(0.0);
+    acacia_vfx::engine::effect::lifecycle_mut(&mut effect).max_particles = 1000;
     effect
 }
 
@@ -48,7 +48,7 @@ fn bands() -> LodConfig {
 /// shortest honest route to a loaded handle.
 fn server_with_loaded_effect(id: AssetId, effect: &ParticleEffect) -> AssetServer {
     let mut server = AssetServer::new();
-    server.register_loader(acacia_vfx::unstable::component_kit::ParticleEffectLoader);
+    server.register_loader(acacia_vfx::engine::component_kit::ParticleEffectLoader);
     let value = acacia_binary::to_value(effect).expect("test effect serializes");
     let handle = server.load_from_bytes::<ParticleEffect>(id, &encode_binary_value(&value).unwrap());
     assert_eq!(
@@ -132,7 +132,7 @@ fn emitter_2d(world: &World, entity: Entity) -> acacia_ecs::Borrow<'_, CpuPartic
 fn simulate_2d_lod_bands_follow_camera_distance() {
     let effect_id = AssetId::new();
     let mut effect = point_effect(RATE, 10.0);
-    effect.lod = Some(bands());
+    *acacia_vfx::engine::effect::lod_mut(&mut effect) = Some(bands());
 
     let mut world = world_2d(effect_id, &effect, Some(screen_800x600()));
     spawn_camera_2d(&mut world, Vec2::ZERO);
@@ -150,7 +150,7 @@ fn simulate_2d_lod_bands_follow_camera_distance() {
 fn simulate_2d_off_screen_emitter_freezes_when_effect_opts_out() {
     let effect_id = AssetId::new();
     let mut effect = point_effect(RATE, 10.0);
-    effect.culling.simulate_off_screen = false;
+    acacia_vfx::engine::effect::culling_mut(&mut effect).simulate_off_screen = false;
 
     let mut world = world_2d(effect_id, &effect, Some(screen_800x600()));
     spawn_camera_2d(&mut world, Vec2::ZERO);
@@ -166,7 +166,7 @@ fn simulate_2d_off_screen_emitter_freezes_when_effect_opts_out() {
 fn simulate_2d_culls_against_the_exclusive_camera_only() {
     let effect_id = AssetId::new();
     let mut effect = point_effect(RATE, 10.0);
-    effect.culling.simulate_off_screen = false;
+    acacia_vfx::engine::effect::culling_mut(&mut effect).simulate_off_screen = false;
 
     let mut world = world_2d(effect_id, &effect, Some(screen_800x600()));
     spawn_camera_2d(&mut world, Vec2::ZERO);
@@ -184,8 +184,8 @@ fn simulate_2d_culls_against_the_exclusive_camera_only() {
 fn simulate_2d_without_camera_keeps_full_lod_and_never_culls() {
     let effect_id = AssetId::new();
     let mut effect = point_effect(RATE, 10.0);
-    effect.lod = Some(bands());
-    effect.culling.simulate_off_screen = false;
+    *acacia_vfx::engine::effect::lod_mut(&mut effect) = Some(bands());
+    acacia_vfx::engine::effect::culling_mut(&mut effect).simulate_off_screen = false;
 
     let mut world = world_2d(effect_id, &effect, Some(screen_800x600()));
     let emitter = spawn_emitter_2d(&mut world, effect_id, Vec2::new(1000.0, 0.0));
@@ -202,7 +202,7 @@ fn simulate_2d_without_screen_size_does_not_cull() {
     // camera distance is still known and still drives LOD.
     let effect_id = AssetId::new();
     let mut effect = point_effect(RATE, 10.0);
-    effect.culling.simulate_off_screen = false;
+    acacia_vfx::engine::effect::culling_mut(&mut effect).simulate_off_screen = false;
 
     let mut world = world_2d(effect_id, &effect, None);
     spawn_camera_2d(&mut world, Vec2::ZERO);
@@ -236,8 +236,8 @@ fn circle_overlaps_rect_includes_the_zero_radius_point_case() {
 fn simulate_2d_keeps_emitters_seen_by_each_camera_at_the_nearest_views_lod() {
     let effect_id = AssetId::new();
     let mut effect = point_effect(RATE, 10.0);
-    effect.lod = Some(bands());
-    effect.culling.simulate_off_screen = false;
+    *acacia_vfx::engine::effect::lod_mut(&mut effect) = Some(bands());
+    acacia_vfx::engine::effect::culling_mut(&mut effect).simulate_off_screen = false;
     let mut world = world_2d(effect_id, &effect, Some(screen_800x600()));
     world.register_component::<acacia_ecs::RenderLayers>("RenderLayers");
     let first = spawn_camera_2d(&mut world, Vec2::ZERO);
@@ -259,7 +259,7 @@ fn simulate_2d_keeps_emitters_seen_by_each_camera_at_the_nearest_views_lod() {
 #[test]
 fn simulate_2d_respects_game_real_and_custom_clocks() {
     use acacia_core::ClockId;
-    use acacia_vfx::unstable::component_kit::ParticleSystemComponent;
+    use acacia_vfx::engine::component_kit::ParticleSystemComponent;
 
     let effect_id = AssetId::new();
     let effect = point_effect(RATE, 10.0);

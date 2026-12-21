@@ -112,7 +112,7 @@ impl TilesetAnimation {
         let mut changed = false;
         for animated in &mut self.tiles {
             let frame_tile = tileset
-                .tile(animated.tile)
+                .tile_by_id(animated.tile)
                 .and_then(|def| frame_tile_at(&def.animation, clock_secs))
                 .unwrap_or(animated.tile);
             changed |= frame_tile != animated.frame_tile;

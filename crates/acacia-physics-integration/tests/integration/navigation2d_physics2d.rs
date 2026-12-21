@@ -33,11 +33,11 @@ fn tilemap_generated_colliders_block_the_xy_nav_mesh_under_their_static_parent()
     ]));
     let tileset = Handle::<Tileset2D>::new(AssetId::new());
     tileset.set_loading();
-    tileset.set_loaded(Tileset2D {
-        atlas: Handle::<TextureAtlas>::new(AssetId::new()),
-        tile_size: UVec2::splat(100),
-        tiles: vec![full, polygon],
-    });
+    tileset.set_loaded(acacia_tilemap::engine::tilemap2d::new_tileset_2d(
+        Handle::<TextureAtlas>::new(AssetId::new()),
+        UVec2::splat(100),
+        vec![full, polygon],
+    ));
     let map = Tilemap2D::with_tiles(
         tileset,
         Handle::<TileData2D>::new(AssetId::new()),

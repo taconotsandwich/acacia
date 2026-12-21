@@ -18,14 +18,14 @@ impl Zones {
     /// Evaluates a 2D point query against the latest committed 2D zone snapshot.
     #[cfg(feature = "dimension-2d")]
     pub fn query_2d(world: &World, point: Vec2, layers: ZoneLayerMask) -> Result<ZoneQuery2D<'static>, ZoneError> {
-        let snapshot: ZoneSnapshot2D = Self::snapshot_2d(world);
+        let snapshot: ZoneSnapshot2D = crate::snapshot::snapshot_2d(world);
         snapshot.query(point, layers)
     }
 
     /// Evaluates a 3D point query against the latest committed 3D zone snapshot.
     #[cfg(feature = "dimension-3d")]
     pub fn query_3d(world: &World, point: Vec3, layers: ZoneLayerMask) -> Result<ZoneQuery3D<'static>, ZoneError> {
-        let snapshot: ZoneSnapshot3D = Self::snapshot_3d(world);
+        let snapshot: ZoneSnapshot3D = crate::snapshot::snapshot_3d(world);
         snapshot.query(point, layers)
     }
 

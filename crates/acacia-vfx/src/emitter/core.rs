@@ -31,7 +31,7 @@ pub(crate) struct StepScratch<V> {
 ///
 /// Each particle system component embeds one and delegates to it, so the
 /// lifecycle is written once. Its state is the engine's own: a component
-/// crate only stores it (see `unstable::component_kit`).
+/// crate only stores it (see `engine::component_kit`).
 #[derive(Debug, Clone)]
 pub struct EmitterCore<V: SimVec, E: ParticleEvents> {
     pub(crate) particles: ParticleBuffer<V>,

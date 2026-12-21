@@ -44,8 +44,7 @@ fn read(project_path: &str, id: &str, report_failed_load: impl FnOnce(FailedLoad
             }
             message
         })?;
-    let tiles = tileset
-        .tiles()
+    let tiles = acacia_tilemap::engine::tilemap3d::tileset_3d_tiles(&tileset)
         .iter()
         .map(|tile| {
             json!({

@@ -84,7 +84,7 @@ fn sparse_4096_3d_matches_equivalence_layer_masks_and_low_overlap() {
         }
     });
 
-    let snap = Zones::snapshot_3d(&world);
+    let snap = crate::engine::snapshot_3d(&world);
     let mut buf = ZoneQueryBuffer::new(32);
     for (idx, &point) in POINTS_3D.iter().enumerate() {
         let direct = Zones::evaluate_3d(&world, point, ZoneLayerMask::ALL, &b.fog, base()).unwrap();
@@ -141,7 +141,7 @@ fn sparse_4096_2d_matches_equivalence_layer_masks_and_low_overlap() {
         }
     });
 
-    let snap = Zones::snapshot_2d(&world);
+    let snap = crate::engine::snapshot_2d(&world);
     let mut buf = ZoneQueryBuffer::new(32);
     for (idx, &point) in POINTS_2D.iter().enumerate() {
         let direct = Zones::evaluate_2d(&world, point, ZoneLayerMask::ALL, &b.fog, base()).unwrap();
@@ -172,9 +172,9 @@ fn sparse_4096_2d_matches_equivalence_layer_masks_and_low_overlap() {
 #[test]
 fn complex_shapes_and_shared_multi_type_queries_are_consistent() {
     let (complex_3d, cb3) = complex_shapes_world_3d();
-    let snap_c3 = Zones::snapshot_3d(&complex_3d);
+    let snap_c3 = crate::engine::snapshot_3d(&complex_3d);
     let (complex_2d, cb2) = complex_shapes_world_2d();
-    let snap_c2 = Zones::snapshot_2d(&complex_2d);
+    let snap_c2 = crate::engine::snapshot_2d(&complex_2d);
     let mut buf = ZoneQueryBuffer::new(ZONES);
 
     for point in POINTS_3D {
@@ -191,7 +191,7 @@ fn complex_shapes_and_shared_multi_type_queries_are_consistent() {
     }
 
     let (multi_3d, b3) = crowded_multi_type_world_3d();
-    let snap_m3 = Zones::snapshot_3d(&multi_3d);
+    let snap_m3 = crate::engine::snapshot_3d(&multi_3d);
     let q3 = snap_m3.query_into(POINTS_3D[2], ZoneLayerMask::ALL, &mut buf).unwrap();
     assert_eq!(
         q3.resolve(&b3.bloom, RenderBloom::default(), None).unwrap(),
@@ -304,7 +304,7 @@ fn complex_shapes_and_shared_multi_type_queries_are_consistent() {
     );
 
     let (multi_2d, b2) = crowded_multi_type_world_2d();
-    let snap_m2 = Zones::snapshot_2d(&multi_2d);
+    let snap_m2 = crate::engine::snapshot_2d(&multi_2d);
     let q2 = snap_m2.query_into(POINTS_2D[2], ZoneLayerMask::ALL, &mut buf).unwrap();
     assert_eq!(
         q2.resolve(&b2.bloom, RenderBloom::default(), None).unwrap(),
@@ -365,17 +365,17 @@ fn reused_query_buffer_performs_zero_heap_allocations() {
     assert!(canary_allocs > 0, "counting allocator canary did not record allocation");
 
     let (multi_3d, _b3) = crowded_multi_type_world_3d();
-    let snap_m3 = Zones::snapshot_3d(&multi_3d);
+    let snap_m3 = crate::engine::snapshot_3d(&multi_3d);
     let (multi_2d, _b2) = crowded_multi_type_world_2d();
-    let snap_m2 = Zones::snapshot_2d(&multi_2d);
+    let snap_m2 = crate::engine::snapshot_2d(&multi_2d);
     let (sparse_3d, _sb3) = sparse_world_3d();
-    let snap_s3 = Zones::snapshot_3d(&sparse_3d);
+    let snap_s3 = crate::engine::snapshot_3d(&sparse_3d);
     let (sparse_2d, _sb2) = sparse_world_2d();
-    let snap_s2 = Zones::snapshot_2d(&sparse_2d);
+    let snap_s2 = crate::engine::snapshot_2d(&sparse_2d);
     let (complex_3d, _cb3) = complex_shapes_world_3d();
-    let snap_c3 = Zones::snapshot_3d(&complex_3d);
+    let snap_c3 = crate::engine::snapshot_3d(&complex_3d);
     let (complex_2d, _cb2) = complex_shapes_world_2d();
-    let snap_c2 = Zones::snapshot_2d(&complex_2d);
+    let snap_c2 = crate::engine::snapshot_2d(&complex_2d);
 
     let mut buf_256 = ZoneQueryBuffer::new(ZONES);
     let _ = snap_m3
@@ -468,9 +468,9 @@ fn reused_query_buffer_performs_zero_heap_allocations() {
 #[test]
 fn ordered_and_normalized_resolve_allocations_are_bounded() {
     let (multi_3d, b3) = crowded_multi_type_world_3d();
-    let snap_m3 = Zones::snapshot_3d(&multi_3d);
+    let snap_m3 = crate::engine::snapshot_3d(&multi_3d);
     let (multi_2d, b2) = crowded_multi_type_world_2d();
-    let snap_m2 = Zones::snapshot_2d(&multi_2d);
+    let snap_m2 = crate::engine::snapshot_2d(&multi_2d);
 
     let mut buf_256 = ZoneQueryBuffer::new(ZONES);
     let _ = snap_m3

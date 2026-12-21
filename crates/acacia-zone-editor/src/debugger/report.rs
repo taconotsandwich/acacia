@@ -6,7 +6,7 @@ use std::hash::{Hash, Hasher};
 use acacia_core::{SettingBlock, SettingSchema, SettingValue};
 use acacia_ecs::{Entity, Name, World, WorldTransform2D, WorldTransform3D};
 use acacia_node::NodeComponentRegistry;
-use acacia_zone::{ZoneLayerMask, ZoneOverrideRegistry, ZoneQuery2D, ZoneQuery3D, ZoneResolveMode, Zones};
+use acacia_zone::{ZoneLayerMask, ZoneOverrideRegistry, ZoneQuery2D, ZoneQuery3D, ZoneResolveMode};
 use glam::{Vec2, Vec3};
 use serde::{Deserialize, Serialize};
 
@@ -167,8 +167,8 @@ pub fn build_zone_debug_report_with_anchors(
     anchors: Vec<ZoneAnchorReport>,
 ) -> ZoneQueryDebugReport {
     let mut diagnostics = Vec::new();
-    let snap_2d = Zones::snapshot_2d(world);
-    let snap_3d = Zones::snapshot_3d(world);
+    let snap_2d = acacia_zone::engine::snapshot_2d(world);
+    let snap_3d = acacia_zone::engine::snapshot_3d(world);
     let rev_2d = snap_2d.revision();
     let rev_3d = snap_3d.revision();
     let count_2d = snap_2d.zone_count();

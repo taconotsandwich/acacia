@@ -39,10 +39,7 @@ impl PlaneProvider {
 impl CollisionProvider for PlaneProvider {
     fn raycast(&self, prev: Vec3, curr: Vec3, layers: u32) -> Option<CollisionHit> {
         self.queries.set(self.queries.get() + 1);
-        assert_eq!(
-            layers, self.expect_layers,
-            "raycast ran under the wrong mask"
-        );
+        assert_eq!(layers, self.expect_layers, "raycast ran under the wrong mask");
         let before = prev.dot(self.normal);
         let after = curr.dot(self.normal);
         if before < 0.0 || after > 0.0 {
@@ -50,11 +47,7 @@ impl CollisionProvider for PlaneProvider {
         }
         // Fraction of the segment consumed before the plane is reached.
         let t = before / (before - after);
-        Some(CollisionHit::new(
-            prev + (curr - prev) * t,
-            self.normal,
-            None,
-        ))
+        Some(CollisionHit::new(prev + (curr - prev) * t, self.normal, None))
     }
 }
 
@@ -81,7 +74,7 @@ fn colliding_effect(speed: f32, mut collision: CollisionConfig) -> ParticleEffec
 /// Step a fresh emitter at `+Y` once for a second, aimed along `aim`.
 fn launch(effect: &ParticleEffect, provider: &dyn CollisionProvider, aim: Vec3) -> TestCpuSystem {
     let mut emitter = TestCpuSystem::new(Handle::new(AssetId::new()));
-    emitter.max_particles = 100;
+    emitter.set_max_particles(100);
     let mut env = Env::at(Vec3::new(0.0, 1.0, 0.0));
     env.transform = EmitterTransform::new(
         env.transform.position,
@@ -139,10 +132,7 @@ fn zero_bounce_cancels_the_normal_component_and_keeps_the_slide() {
     let emitter = launch(&effect, &provider, Vec3::new(1.0, -1.0, 0.0));
 
     let velocity = emitter.particles().velocities()[0];
-    assert!(
-        velocity.y.abs() < 1e-5,
-        "normal component survived: {velocity}"
-    );
+    assert!(velocity.y.abs() < 1e-5, "normal component survived: {velocity}");
     assert!(velocity.x > 0.0, "tangential slide was lost: {velocity}");
 }
 
@@ -233,14 +223,8 @@ fn response_runs_without_collision_events_enabled() {
     let provider = PlaneProvider::new(Vec3::Y);
     let emitter = drop_onto_plane(&effect, &provider);
 
-    assert!(
-        provider.queries() > 0,
-        "response did not run the swept query"
-    );
-    assert!(
-        emitter.particles().velocities()[0].y > 0.0,
-        "response was not applied"
-    );
+    assert!(provider.queries() > 0, "response did not run the swept query");
+    assert!(emitter.particles().velocities()[0].y > 0.0, "response was not applied");
     // No event opt-in, so nothing is published to the rest of the engine.
     assert!(emitter.collision_events().is_empty());
 }
@@ -398,7 +382,7 @@ fn the_response_applies_to_two_dimensional_emitters() {
     effect.shape = EmitterShapeDesc::Edge { length: 0.0 };
     let provider = PlaneProvider::new(Vec3::Y);
     let mut emitter = TestCpuSystem2D::from_ref(AssetRef::new(AssetId::new()));
-    emitter.max_particles = 100;
+    emitter.set_max_particles(100);
     // Turn the edge's +Y launch half a turn, straight down.
     let mut env = Env::at(Vec2::new(0.0, 1.0));
     env.transform = EmitterTransform::new(env.transform.position, std::f32::consts::PI);

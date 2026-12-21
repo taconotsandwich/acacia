@@ -185,11 +185,11 @@ impl Scene {
             },
         ];
         tiles.push(animated);
-        let tileset = loaded(Tileset2D {
+        let tileset = loaded(acacia_tilemap::engine::tilemap2d::new_tileset_2d(
             atlas,
-            tile_size: layout.cell,
+            layout.cell,
             tiles,
-        });
+        ));
         let output = texture(
             gpu,
             app.world.resource_mut::<TextureStore>(),

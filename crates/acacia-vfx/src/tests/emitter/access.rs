@@ -191,14 +191,14 @@ fn a_parameter_override_drives_the_bound_value() {
 
     assert!(emitter.parameters_mut().reset("scale"));
     assert!(!emitter.parameters_mut().reset("scale"));
-    assert!(emitter.parameter_overrides.is_empty());
+    assert!(crate::engine::component_kit::ParticleSystemComponent::parameter_overrides(&emitter).is_empty());
 
     emitter.parameters_mut().set("scale", Value::from_f32(4.0));
     emitter.parameters_mut().set("extra", Value::Bool(true));
     assert_eq!(emitter.parameters_mut().get("scale"), Some(Value::from_f32(4.0)));
     assert!(emitter.parameters_mut().has("scale"));
     emitter.parameters_mut().clear();
-    assert!(emitter.parameter_overrides.is_empty());
+    assert!(crate::engine::component_kit::ParticleSystemComponent::parameter_overrides(&emitter).is_empty());
     assert_eq!(emitter.parameters().get("scale"), Some(Value::from_f32(1.0)));
 }
 
@@ -213,9 +213,11 @@ fn parameter_overrides_round_trip_through_serde() {
     emitter.parameters_mut().set("count", Value::Int(-3));
     let value = acacia_binary::to_value(&emitter).expect("serializes");
     let back: TestCpuSystem = acacia_binary::from_value(value).expect("deserializes");
-    assert_eq!(back.parameter_overrides, emitter.parameter_overrides);
-    let kinds: Vec<ValueShape> = back
-        .parameter_overrides
+    assert_eq!(
+        crate::engine::component_kit::ParticleSystemComponent::parameter_overrides(&back),
+        crate::engine::component_kit::ParticleSystemComponent::parameter_overrides(&emitter)
+    );
+    let kinds: Vec<ValueShape> = crate::engine::component_kit::ParticleSystemComponent::parameter_overrides(&back)
         .iter()
         .map(|(_, value)| value.shape())
         .collect();

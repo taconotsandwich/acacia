@@ -27,8 +27,8 @@ pub(super) fn collect_active_tile_data(
         out.push((
             tile.coord,
             ActiveTileSample {
-                heightmap: tile_data.heightmap.clone(),
-                hole_mask: tile_data.hole_mask.clone(),
+                heightmap: acacia_terrain::engine::terrain3d::terrain_tile_data_heightmap(&tile_data).to_vec(),
+                hole_mask: acacia_terrain::engine::terrain3d::terrain_tile_data_hole_mask(&tile_data).clone(),
             },
         ));
     }
@@ -57,11 +57,11 @@ pub(super) fn collect_active_tile_data_with_splat(
         let Some(tile_data) = handle.get() else {
             continue;
         };
-        let resolution = tile_data.hole_mask.resolution();
+        let resolution = acacia_terrain::engine::terrain3d::terrain_tile_data_hole_mask(&tile_data).resolution();
         out.push((
             tile.coord,
             ActiveTileSplatSample {
-                chunks: tile_data.splatmaps.clone(),
+                chunks: acacia_terrain::engine::terrain3d::terrain_tile_data_splatmaps(&tile_data).to_vec(),
                 resolution,
             },
         ));

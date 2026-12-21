@@ -21,7 +21,10 @@ fn lookup_tile_property(
             Ok(id) => id,
             Err(status) => return status,
         };
-        if let Some(value) = tileset.tiles[id as usize].properties.get(key) {
+        if let Some(value) = acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&tileset)[id as usize]
+            .properties
+            .get(key)
+        {
             let _ = extract(value);
         }
         StatusCode::Ok

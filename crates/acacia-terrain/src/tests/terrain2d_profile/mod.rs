@@ -109,26 +109,26 @@ sprite = "{CORNER}"
 #[test]
 fn overlapping_angle_ranges_are_rejected() {
     assert_eq!(
-        ShapeProfile::from_stored(stored(vec![range(-45.0, 45.0), range(30.0, 90.0)])).err(),
+        ShapeProfile::build_from_stored(stored(vec![range(-45.0, 45.0), range(30.0, 90.0)])).err(),
         Some(ShapeProfileError::OverlappingRanges { first: 0, second: 1 })
     );
     // Sharing an end is not an overlap.
-    assert!(ShapeProfile::from_stored(stored(vec![range(-45.0, 45.0), range(45.0, 90.0)])).is_ok());
+    assert!(ShapeProfile::build_from_stored(stored(vec![range(-45.0, 45.0), range(45.0, 90.0)])).is_ok());
     // A range inside another overlaps it.
-    assert!(ShapeProfile::from_stored(stored(vec![range(-90.0, 90.0), range(-10.0, 10.0)])).is_err());
+    assert!(ShapeProfile::build_from_stored(stored(vec![range(-90.0, 90.0), range(-10.0, 10.0)])).is_err());
 
     assert_eq!(
-        ShapeProfile::from_stored(stored(vec![range(-200.0, 0.0)])).err(),
+        ShapeProfile::build_from_stored(stored(vec![range(-200.0, 0.0)])).err(),
         Some(ShapeProfileError::RangeOutOfBounds { index: 0 })
     );
     assert_eq!(
-        ShapeProfile::from_stored(stored(vec![range(10.0, 10.0)])).err(),
+        ShapeProfile::build_from_stored(stored(vec![range(10.0, 10.0)])).err(),
         Some(ShapeProfileError::EmptyRange { index: 0 })
     );
     let mut bare = range(0.0, 10.0);
     bare.sprites.clear();
     assert_eq!(
-        ShapeProfile::from_stored(stored(vec![bare])).err(),
+        ShapeProfile::build_from_stored(stored(vec![bare])).err(),
         Some(ShapeProfileError::RangeWithoutSprites { index: 0 })
     );
     let corner = StoredShapeCorner {
@@ -140,7 +140,7 @@ fn overlapping_angle_ranges_are_rejected() {
         ..StoredShapeProfile::default()
     };
     assert_eq!(
-        ShapeProfile::from_stored(twice).err(),
+        ShapeProfile::build_from_stored(twice).err(),
         Some(ShapeProfileError::DuplicateCorner {
             kind: ShapeCornerKind::InnerBottomRight
         })
@@ -157,7 +157,7 @@ fn overlapping_angle_ranges_are_rejected() {
 
 #[test]
 fn angle_lookup_picks_the_containing_range() {
-    let profile = ShapeProfile::from_stored(stored(vec![
+    let profile = ShapeProfile::build_from_stored(stored(vec![
         range(-45.0, 45.0),
         range(45.0, 135.0),
         range(-135.0, -45.0),

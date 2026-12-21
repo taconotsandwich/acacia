@@ -151,7 +151,7 @@ fn write_tile_content(
         let splatmaps: Vec<Vec<u8>> = if splats.is_empty() {
             Vec::new()
         } else {
-            if splats.len() != data.splatmap_blob_len() {
+            if splats.len() != acacia_terrain::engine::terrain3d::terrain_data_splatmap_blob_len(&data) {
                 set_last_error("terrain tile splats must be empty or one RGBA8 splatmap at the splat resolution");
                 return StatusCode::InvalidArgument;
             }
@@ -177,7 +177,7 @@ fn write_tile_content(
             }
         }
 
-        let mut heightmap = vec![0u8; data.heightmap_blob_len()];
+        let mut heightmap = vec![0u8; acacia_terrain::engine::terrain3d::terrain_data_heightmap_blob_len(&data)];
         write_heights_region(
             &mut heightmap,
             format,
@@ -187,15 +187,17 @@ fn write_tile_content(
             heights,
         );
 
-        let tile_data = TerrainTileData {
-            coord,
-            heightmap,
-            heightmap_mips: Vec::new(),
-            splatmaps,
-            hole_mask,
-            detail_density: Vec::new(),
-            normal_map: Vec::new(),
-        };
+        let tile_data = acacia_terrain::engine::terrain3d::new_terrain_tile_data(
+            acacia_terrain::engine::terrain3d::TerrainTileDataFields {
+                coord,
+                heightmap,
+                heightmap_mips: Vec::new(),
+                splatmaps,
+                hole_mask,
+                detail_density: Vec::new(),
+                normal_map: Vec::new(),
+            },
+        );
 
         match mode {
             WriteMode::Create => {

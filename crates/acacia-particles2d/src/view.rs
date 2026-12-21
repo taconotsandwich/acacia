@@ -3,7 +3,7 @@ use acacia_render2d::{Camera2D, PixelsPerUnit, ScreenSize, active_camera_2d_with
 use glam::{Vec2, Vec3};
 
 use super::{CpuParticleSystem2D, GpuParticleSystem2D};
-use acacia_vfx::unstable::component_kit::{VfxViewCamera, VfxViewDescriptor, VfxViewUniform, register_vfx_view};
+use acacia_vfx::engine::component_kit::{VfxViewCamera, VfxViewDescriptor, VfxViewUniform, register_vfx_view};
 
 pub(crate) fn register(world: &mut World) {
     register_vfx_view::<CpuParticleSystem2D, GpuParticleSystem2D>(
@@ -29,7 +29,7 @@ pub(crate) fn register(world: &mut World) {
             prepare_draw_order: |world| {
                 if let Some(camera) = camera_position(world) {
                     let mask = camera_mask(world);
-                    acacia_vfx::unstable::component_kit::prepare_particle_draw_order(
+                    acacia_vfx::engine::component_kit::prepare_particle_draw_order(
                         world,
                         acacia_vfx::ParticleDimension::D2,
                         camera,

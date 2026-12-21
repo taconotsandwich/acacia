@@ -59,7 +59,7 @@ pub fn rebuild_terrain_2d_mesh_system(world: &mut World) {
         candidates.push((entity, terrain.clone()));
     });
     for (entity, mut terrain) in candidates {
-        if terrain.validate().is_err() {
+        if terrain.validate_fields().is_err() {
             continue;
         }
         let server = world.get_resource::<AssetServer>();

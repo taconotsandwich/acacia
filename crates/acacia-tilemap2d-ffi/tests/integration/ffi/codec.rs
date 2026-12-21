@@ -4,6 +4,7 @@
 
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_tilemap::TileData2D;
+use acacia_tilemap::engine::tilemap2d::{tile_data_2d_from_bytes, tile_data_2d_to_bytes};
 use acacia_tilemap2d_ffi::{
     acacia_tilemap2d_tile_data_compress_bounds, acacia_tilemap2d_tile_data_decode, acacia_tilemap2d_tile_data_dispose,
     acacia_tilemap2d_tile_data_encode, acacia_tilemap2d_tile_data_get_cell_bounds, acacia_tilemap2d_tile_data_get_tile,
@@ -74,7 +75,7 @@ fn ffi_tile_data_edits_encode_to_the_bytes_the_loader_reads() {
     assert_eq!(data_bounds(data), (-1, -1, 4, 3));
 
     let bytes = encode(data);
-    let decoded = TileData2D::from_bytes(&bytes).expect("the codec writes TileData2D bytes");
+    let decoded = tile_data_2d_from_bytes(&bytes).expect("the codec writes TileData2D bytes");
     assert_eq!(
         decoded.cell_bounds(),
         RectInt::new(IVec2::new(-1, -1), IVec2::new(4, 3))
@@ -108,11 +109,11 @@ fn ffi_tile_data_keeps_the_flips_of_untouched_cells() {
         vec![TileCell2D::transformed(3, true, false, true), TileCell2D::EMPTY],
     )
     .unwrap();
-    let data = decode(&original.to_bytes().unwrap());
+    let data = decode(&tile_data_2d_to_bytes(&original).unwrap());
     assert_ne!(data, 0);
     assert_eq!(acacia_tilemap2d_tile_data_set_tile(data, 1, 0, 4), StatusCode::Ok);
 
-    let round = TileData2D::from_bytes(&encode(data)).unwrap();
+    let round = tile_data_2d_from_bytes(&encode(data)).unwrap();
     assert_eq!(
         round.get_tile(IVec2::ZERO),
         TileCell2D::transformed(3, true, false, true)

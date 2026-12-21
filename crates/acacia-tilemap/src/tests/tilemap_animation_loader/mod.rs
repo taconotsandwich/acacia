@@ -32,12 +32,12 @@ fn loader_preserves_order_durations_and_playback() {
 
     assert_eq!(loaded.frames().len(), 2);
     assert_eq!(loaded.frames()[0].tile_data().id(), stored.frames[0].tile_data);
-    assert_eq!(loaded.frame_offsets(), &[0.0, 0.1, 0.35]);
+    assert_eq!(loaded.offsets(), &[0.0, 0.1, 0.35]);
     assert_eq!(loaded.frames()[1].tile_data().id(), stored.frames[1].tile_data);
-    assert_eq!(loaded.repeat_count(), 3);
-    assert_eq!(loaded.direction(), PlaybackDirection::PingPongReverse);
-    assert!((loaded.playback_duration().expect("finite") - 0.7).abs() < 1e-6);
-    assert_eq!(loaded.frame_at(0.7), 0);
+    assert_eq!(loaded.repeats(), 3);
+    assert_eq!(loaded.playback_direction(), PlaybackDirection::PingPongReverse);
+    assert!((loaded.playback_secs().expect("finite") - 0.7).abs() < 1e-6);
+    assert_eq!(loaded.frame_index_at(0.7), 0);
     assert_eq!(
         ctx.dependencies,
         vec![stored.frames[0].tile_data, stored.frames[1].tile_data]

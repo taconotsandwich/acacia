@@ -13,27 +13,20 @@
 //! `API_SOURCE_DIRS`. The table below is this crate's side of the
 //! [`acacia_scripting_core::domain_ffi`] contract.
 
-use acacia_ffi_abi::{self as abi, In, Out};
+use acacia_ffi_abi::{self as abi, ArgError, In, Out, required};
+use acacia_scripting_core::checked_write::{read_component, write_component};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world;
-use acacia_scripting_core::scripted_component::{ScriptedComponent, get_component, set_component};
 use acacia_scripting_core::{FfiEntity, FfiVec2, FfiVec3, StatusCode, report};
-use acacia_water::{Buoyancy, Water, WaterKind, WaterSample, WaterSurface};
+use acacia_water::{Buoyancy, Water, WaterSample, WaterSurface, engine};
 use glam::{Vec2, Vec3};
 
 mod component_probe;
 
-impl ScriptedComponent for FfiWaterSurface {
-    type Component = WaterSurface;
-    const OVERLAY: &'static str = "acacia.water.WaterSurface";
-    const MISSING: &'static str = "entity does not have a WaterSurface component";
-}
-
-impl ScriptedComponent for FfiBuoyancy {
-    type Component = Buoyancy;
-    const OVERLAY: &'static str = "acacia.water.Buoyancy";
-    const MISSING: &'static str = "entity does not have a Buoyancy component";
-}
+const WATER_SURFACE_OVERLAY: &str = "acacia.water.WaterSurface";
+const WATER_SURFACE_MISSING: &str = "entity does not have a WaterSurface component";
+const BUOYANCY_OVERLAY: &str = "acacia.water.Buoyancy";
+const BUOYANCY_MISSING: &str = "entity does not have a Buoyancy component";
 
 /// The FFI form of [`WaterSurface`], field for field; `kind` is the
 /// [`WaterKind::index`].
@@ -70,18 +63,21 @@ fn vec3(v: FfiVec3) -> Vec3 {
 
 impl From<&WaterSurface> for FfiWaterSurface {
     fn from(surface: &WaterSurface) -> Self {
+        let absorption = surface.absorption();
+        let scattering = surface.scattering();
+        let footprint = surface.footprint();
         Self {
-            kind: surface.kind.index(),
-            wind_speed: surface.wind_speed,
-            wind_direction: surface.wind_direction,
-            fetch: surface.fetch,
-            choppiness: surface.choppiness,
-            seed: surface.seed,
-            absorption: ffi_vec3(surface.absorption),
-            scattering: ffi_vec3(surface.scattering),
+            kind: engine::water_kind_index(surface.kind()),
+            wind_speed: surface.wind_speed(),
+            wind_direction: surface.wind_direction(),
+            fetch: surface.fetch(),
+            choppiness: surface.choppiness(),
+            seed: surface.seed(),
+            absorption: ffi_vec3(absorption),
+            scattering: ffi_vec3(scattering),
             footprint: FfiVec2 {
-                x: surface.footprint.x,
-                y: surface.footprint.y,
+                x: footprint.x,
+                y: footprint.y,
             },
         }
     }
@@ -92,20 +88,19 @@ impl TryFrom<FfiWaterSurface> for WaterSurface {
 
     /// The surface `data` describes, checked the way a scene load checks it.
     fn try_from(data: FfiWaterSurface) -> Result<Self, Self::Error> {
-        let kind = WaterKind::from_index(data.kind)
+        let kind = engine::water_kind_from_index(data.kind)
             .ok_or_else(|| "WaterSurface kind must be 0 (ocean) or 1 (lake)".to_string())?;
-        let surface = Self {
-            kind,
-            wind_speed: data.wind_speed,
-            wind_direction: data.wind_direction,
-            fetch: data.fetch,
-            choppiness: data.choppiness,
-            seed: data.seed,
-            absorption: vec3(data.absorption),
-            scattering: vec3(data.scattering),
-            footprint: Vec2::new(data.footprint.x, data.footprint.y),
-        };
-        surface.validate().map_err(|invalid| invalid.to_string())?;
+        let surface = Self::default()
+            .with_kind(kind)
+            .with_seed(data.seed)
+            .with_wind_speed(data.wind_speed)
+            .with_wind_direction(data.wind_direction)
+            .with_fetch(data.fetch)
+            .with_choppiness(data.choppiness)
+            .with_absorption(vec3(data.absorption))
+            .with_scattering(vec3(data.scattering))
+            .with_footprint(Vec2::new(data.footprint.x, data.footprint.y));
+        engine::validate_water_surface(&surface).map_err(|invalid| invalid.to_string())?;
         Ok(surface)
     }
 }
@@ -134,11 +129,11 @@ pub struct FfiBuoyancy {
 impl From<&Buoyancy> for FfiBuoyancy {
     fn from(buoyancy: &Buoyancy) -> Self {
         Self {
-            center: ffi_vec3(buoyancy.center),
-            size: ffi_vec3(buoyancy.size),
-            resolution: buoyancy.resolution,
-            water_density: buoyancy.water_density,
-            drag: buoyancy.drag,
+            center: ffi_vec3(buoyancy.center()),
+            size: ffi_vec3(buoyancy.size()),
+            resolution: buoyancy.resolution(),
+            water_density: buoyancy.water_density(),
+            drag: buoyancy.drag(),
         }
     }
 }
@@ -148,14 +143,13 @@ impl TryFrom<FfiBuoyancy> for Buoyancy {
 
     /// The buoyancy `data` describes, checked the way a scene load checks it.
     fn try_from(data: FfiBuoyancy) -> Result<Self, Self::Error> {
-        let buoyancy = Self {
-            center: vec3(data.center),
-            size: vec3(data.size),
-            resolution: data.resolution,
-            water_density: data.water_density,
-            drag: data.drag,
-        };
-        buoyancy.validate().map_err(|invalid| invalid.to_string())?;
+        let buoyancy = Self::default()
+            .with_center(vec3(data.center))
+            .with_size(vec3(data.size))
+            .with_resolution(data.resolution)
+            .with_water_density(data.water_density)
+            .with_drag(data.drag);
+        engine::validate_buoyancy(&buoyancy).map_err(|invalid| invalid.to_string())?;
         Ok(buoyancy)
     }
 }
@@ -169,7 +163,22 @@ fn no_world() -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_water_surface_get(entity: FfiEntity, out_data: Out<'_, FfiWaterSurface>) -> StatusCode {
-    acacia_ffi_abi::guard(|| get_component(entity, out_data))
+    acacia_ffi_abi::guard(|| {
+        if out_data.is_null() {
+            return report("out_data", ArgError::Null { len: None });
+        }
+        match read_component::<WaterSurface>(
+            acacia_core::Entity::from(entity),
+            WATER_SURFACE_OVERLAY,
+            WATER_SURFACE_MISSING,
+        ) {
+            Ok(surface) => {
+                out_data.write(FfiWaterSurface::from(&surface));
+                StatusCode::Ok
+            }
+            Err(status) => status,
+        }
+    })
 }
 
 /// Replace the entity's [`WaterSurface`] with `data`, after checking it
@@ -177,14 +186,44 @@ pub extern "C" fn acacia_water_surface_get(entity: FfiEntity, out_data: Out<'_, 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_water_surface_set(entity: FfiEntity, data: In<'_, FfiWaterSurface>) -> StatusCode {
-    acacia_ffi_abi::guard(|| set_component(entity, data, WaterSurface::try_from))
+    acacia_ffi_abi::guard(|| {
+        let data = match required(data) {
+            Ok(data) => *data,
+            Err(err) => return report("data", err),
+        };
+        let surface = match WaterSurface::try_from(data) {
+            Ok(surface) => surface,
+            Err(invalid) => {
+                set_last_error(&invalid);
+                return StatusCode::InvalidArgument;
+            }
+        };
+        write_component(
+            acacia_core::Entity::from(entity),
+            WATER_SURFACE_OVERLAY,
+            WATER_SURFACE_MISSING,
+            |current| engine::check_replace_water_surface(current, surface),
+            engine::apply_replace_water_surface,
+        )
+    })
 }
 
 /// Read the entity's [`Buoyancy`] into `out_data`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_water_buoyancy_get(entity: FfiEntity, out_data: Out<'_, FfiBuoyancy>) -> StatusCode {
-    acacia_ffi_abi::guard(|| get_component(entity, out_data))
+    acacia_ffi_abi::guard(|| {
+        if out_data.is_null() {
+            return report("out_data", ArgError::Null { len: None });
+        }
+        match read_component::<Buoyancy>(acacia_core::Entity::from(entity), BUOYANCY_OVERLAY, BUOYANCY_MISSING) {
+            Ok(buoyancy) => {
+                out_data.write(FfiBuoyancy::from(&buoyancy));
+                StatusCode::Ok
+            }
+            Err(status) => status,
+        }
+    })
 }
 
 /// Replace the entity's [`Buoyancy`] with `data`, after checking it the
@@ -192,7 +231,26 @@ pub extern "C" fn acacia_water_buoyancy_get(entity: FfiEntity, out_data: Out<'_,
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_water_buoyancy_set(entity: FfiEntity, data: In<'_, FfiBuoyancy>) -> StatusCode {
-    acacia_ffi_abi::guard(|| set_component(entity, data, Buoyancy::try_from))
+    acacia_ffi_abi::guard(|| {
+        let data = match required(data) {
+            Ok(data) => *data,
+            Err(err) => return report("data", err),
+        };
+        let buoyancy = match Buoyancy::try_from(data) {
+            Ok(buoyancy) => buoyancy,
+            Err(invalid) => {
+                set_last_error(&invalid);
+                return StatusCode::InvalidArgument;
+            }
+        };
+        write_component(
+            acacia_core::Entity::from(entity),
+            BUOYANCY_OVERLAY,
+            BUOYANCY_MISSING,
+            |current| engine::check_replace_buoyancy(current, buoyancy),
+            engine::apply_replace_buoyancy,
+        )
+    })
 }
 
 /// Sample the water over each of `count` world `positions`: where water

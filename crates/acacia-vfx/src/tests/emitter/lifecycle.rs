@@ -136,7 +136,7 @@ fn a_fixed_seed_replays_and_a_random_seed_varies() {
     let mut effect = rate_effect(40.0, 1.0);
     effect.initial.lifetime = ParticleValue::range(0.5, 1.5);
     let mut emitter = emitter();
-    emitter.seed = 7;
+    emitter.set_seed(7);
     step(&mut emitter, &effect, 0.25);
     let first = lifetimes(&emitter);
     assert_eq!(first.len(), 10);
@@ -145,7 +145,7 @@ fn a_fixed_seed_replays_and_a_random_seed_varies() {
     step(&mut emitter, &effect, 0.25);
     assert_eq!(lifetimes(&emitter), first, "a fixed seed replays");
 
-    emitter.seed_mode = ParticleSeedMode::Random;
+    emitter.set_seed_mode(ParticleSeedMode::Random);
     emitter.restart(false);
     step(&mut emitter, &effect, 0.25);
     let random = lifetimes(&emitter);
@@ -164,18 +164,18 @@ fn a_fixed_seed_replays_and_a_random_seed_varies() {
 fn simulation_speed_scales_the_frame_time() {
     let effect = rate_effect(10.0, 10.0);
     let mut emitter = emitter();
-    emitter.simulation_speed = 2.0;
+    emitter.set_simulation_speed(2.0);
     step(&mut emitter, &effect, 0.25);
     assert_eq!(emitter.playback_time(), 0.5);
     assert_eq!(emitter.particle_count(), 5);
 
-    emitter.simulation_speed = 0.0;
+    emitter.set_simulation_speed(0.0);
     step(&mut emitter, &effect, 0.25);
     assert_eq!(emitter.playback_time(), 0.5);
-    emitter.simulation_speed = f32::NAN;
+    emitter.set_simulation_speed(f32::NAN);
     step(&mut emitter, &effect, 0.25);
     assert_eq!(emitter.playback_time(), 0.5);
-    emitter.simulation_speed = -1.0;
+    emitter.set_simulation_speed(-1.0);
     step(&mut emitter, &effect, 0.25);
     assert_eq!(emitter.playback_time(), 0.5);
 }
@@ -353,7 +353,7 @@ fn burst_seed_mixes_cycle_and_fire_index_above_16_bits() {
     }];
 
     let mut emitter = emitter();
-    emitter.seed = 42;
+    emitter.set_seed(42);
 
     step(&mut emitter, &advance, 0.5);
     step(&mut emitter, &advance, 0.25);

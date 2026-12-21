@@ -245,11 +245,11 @@ fn gpu_sprites_interleave_with_tilemap_contributor_at_sort_boundaries_and_ties()
 
     // White 64x64 tilemap covering the whole screen at sort_layer = 1, order = 0.
     let tile_atlas = white_atlas(&mut app, &gpu);
-    let tileset = loaded(Tileset2D {
-        atlas: tile_atlas,
-        tile_size: UVec2::splat(SIZE),
-        tiles: vec![TileDef2D::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(SIZE as f32)))],
-    });
+    let tileset = loaded(acacia_tilemap::engine::tilemap2d::new_tileset_2d(
+        tile_atlas,
+        UVec2::splat(SIZE),
+        vec![TileDef2D::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(SIZE as f32)))],
+    ));
     let mut tilemap = Tilemap2D::empty(
         tileset,
         Handle::<TileData2D>::new(AssetId::new()),

@@ -12,8 +12,8 @@ fn skipped_gpu_submissions_keep_live_particles_finishing_until_execution_resumes
     };
     let shaders = library(&gpu);
     let mut effect = fountain(SimulationSpace::World);
-    effect.emission.rate_over_time = ParticleValue::constant(0.0);
-    effect.initial.lifetime = ParticleValue::constant(0.25);
+    acacia_vfx::engine::effect::emission_mut(&mut effect).rate_over_time = ParticleValue::constant(0.0);
+    acacia_vfx::engine::effect::initial_mut(&mut effect).lifetime = ParticleValue::constant(0.25);
     let (mut app, entity) = fixture(
         &gpu,
         &shaders,
@@ -21,7 +21,7 @@ fn skipped_gpu_submissions_keep_live_particles_finishing_until_execution_resumes
         ParticleBackend::Gpu,
         WorldTransform3D::identity(),
     );
-    acacia_vfx::unstable::set_gpu_particle_readback(&mut app.world, false);
+    acacia_vfx::engine::set_gpu_particle_readback(&mut app.world, false);
     {
         let emitter = app.world.get_component_mut::<GpuParticleSystem3D>(entity).unwrap();
         emitter.stop();
@@ -37,7 +37,7 @@ fn skipped_gpu_submissions_keep_live_particles_finishing_until_execution_resumes
         ParticleSystemState::Finishing
     );
     assert_eq!(
-        acacia_particles3d::unstable::read_gpu_particles(&app.world, entity)
+        acacia_particles3d::engine::read_gpu_particles(&app.world, entity)
             .unwrap()
             .len(),
         5
@@ -58,8 +58,8 @@ fn turning_readbacks_off_after_a_live_sample_still_allows_gpu_completion() {
     };
     let shaders = library(&gpu);
     let mut effect = fountain(SimulationSpace::World);
-    effect.emission.rate_over_time = ParticleValue::constant(0.0);
-    effect.initial.lifetime = ParticleValue::constant(2.0);
+    acacia_vfx::engine::effect::emission_mut(&mut effect).rate_over_time = ParticleValue::constant(0.0);
+    acacia_vfx::engine::effect::initial_mut(&mut effect).lifetime = ParticleValue::constant(2.0);
     let (mut app, entity) = fixture(
         &gpu,
         &shaders,
@@ -75,7 +75,7 @@ fn turning_readbacks_off_after_a_live_sample_still_allows_gpu_completion() {
     let mut saw_live_sample = false;
     for _ in 0..60 {
         step(&mut app);
-        acacia_particles3d::unstable::read_gpu_particles(&app.world, entity).unwrap();
+        acacia_particles3d::engine::read_gpu_particles(&app.world, entity).unwrap();
         if app
             .world
             .get_component::<GpuParticleSystem3D>(entity)
@@ -88,7 +88,7 @@ fn turning_readbacks_off_after_a_live_sample_still_allows_gpu_completion() {
         }
     }
     assert!(saw_live_sample);
-    acacia_vfx::unstable::set_gpu_particle_readback(&mut app.world, false);
+    acacia_vfx::engine::set_gpu_particle_readback(&mut app.world, false);
     for _ in 0..180 {
         step(&mut app);
     }
@@ -105,9 +105,9 @@ fn global_budget_holds_across_gpu_frames_with_and_without_readbacks() {
     };
     let shaders = library(&gpu);
     let mut effect = fountain(SimulationSpace::World);
-    effect.lifecycle.max_particles = 1000;
-    effect.emission.rate_over_time = ParticleValue::constant(3000.0);
-    effect.initial.lifetime = ParticleValue::constant(0.25);
+    acacia_vfx::engine::effect::lifecycle_mut(&mut effect).max_particles = 1000;
+    acacia_vfx::engine::effect::emission_mut(&mut effect).rate_over_time = ParticleValue::constant(3000.0);
+    acacia_vfx::engine::effect::initial_mut(&mut effect).lifetime = ParticleValue::constant(0.25);
     for readback in [false, true] {
         let (mut app, entity) = fixture(
             &gpu,
@@ -117,12 +117,12 @@ fn global_budget_holds_across_gpu_frames_with_and_without_readbacks() {
             WorldTransform3D::identity(),
         );
         app.world.insert_resource(VfxBudget::with_global_budget(100));
-        acacia_vfx::unstable::set_gpu_particle_readback(&mut app.world, readback);
+        acacia_vfx::engine::set_gpu_particle_readback(&mut app.world, readback);
         let mut peak = 0;
         let mut later_spawns = 0;
         for frame in 0..90 {
             step(&mut app);
-            let particles = acacia_particles3d::unstable::read_gpu_particles(&app.world, entity).unwrap();
+            let particles = acacia_particles3d::engine::read_gpu_particles(&app.world, entity).unwrap();
             assert!(
                 particles.len() <= 100,
                 "readback {readback}, frame {frame}: {} live",
@@ -148,8 +148,8 @@ fn a_replaced_gpu_component_starts_with_an_empty_pool() {
     };
     let shaders = library(&gpu);
     let mut effect = fountain(SimulationSpace::World);
-    effect.emission.rate_over_time = ParticleValue::constant(0.0);
-    effect.initial.lifetime = ParticleValue::constant(10.0);
+    acacia_vfx::engine::effect::emission_mut(&mut effect).rate_over_time = ParticleValue::constant(0.0);
+    acacia_vfx::engine::effect::initial_mut(&mut effect).lifetime = ParticleValue::constant(10.0);
     let (mut app, entity) = fixture(
         &gpu,
         &shaders,
@@ -160,13 +160,13 @@ fn a_replaced_gpu_component_starts_with_an_empty_pool() {
     let effect_ref = {
         let emitter = app.world.get_component_mut::<GpuParticleSystem3D>(entity).unwrap();
         emitter.emit(50);
-        emitter.effect
+        emitter.effect()
     };
     for _ in 0..4 {
         step(&mut app);
     }
     assert_eq!(
-        acacia_particles3d::unstable::read_gpu_particles(&app.world, entity)
+        acacia_particles3d::engine::read_gpu_particles(&app.world, entity)
             .unwrap()
             .len(),
         50
@@ -176,7 +176,7 @@ fn a_replaced_gpu_component_starts_with_an_empty_pool() {
     replacement.emit_with(2, ParticleEmitParams3D::new().with_position(Vec3::splat(90.0)));
     app.world.add_component(entity, replacement);
     step(&mut app);
-    let particles = acacia_particles3d::unstable::read_gpu_particles(&app.world, entity).unwrap();
+    let particles = acacia_particles3d::engine::read_gpu_particles(&app.world, entity).unwrap();
     assert_eq!(particles.len(), 2);
     assert!(particles.iter().all(|particle| particle.position.x > 80.0));
 }
@@ -188,9 +188,9 @@ fn gpu_children_cannot_release_more_than_the_global_reservation() {
     };
     let shaders = library(&gpu);
     let mut parent = fountain(SimulationSpace::World);
-    parent.emission.rate_over_time = ParticleValue::constant(0.0);
-    parent.emission.bursts = vec![Burst::once(0.0, 2)];
-    parent.initial.lifetime = ParticleValue::constant(100.0);
+    acacia_vfx::engine::effect::emission_mut(&mut parent).rate_over_time = ParticleValue::constant(0.0);
+    acacia_vfx::engine::effect::emission_mut(&mut parent).bursts = vec![Burst::once(0.0, 2)];
+    acacia_vfx::engine::effect::initial_mut(&mut parent).lifetime = ParticleValue::constant(100.0);
     let (mut app, entity) = fixture(
         &gpu,
         &shaders,
@@ -198,8 +198,9 @@ fn gpu_children_cannot_release_more_than_the_global_reservation() {
         ParticleBackend::Gpu,
         WorldTransform3D::identity(),
     );
-    let child_ref = app.world.get_component::<GpuParticleSystem3D>(entity).unwrap().effect;
-    parent.sub_emitters = vec![SubEmitterDesc::new(SubEmitterEventDesc::Birth, child_ref, 10)];
+    let child_ref = app.world.get_component::<GpuParticleSystem3D>(entity).unwrap().effect();
+    *acacia_vfx::engine::effect::sub_emitters_mut(&mut parent) =
+        vec![SubEmitterDesc::new(SubEmitterEventDesc::Birth, child_ref, 10)];
     let parent_id = AssetId::new();
     let child_id = child_ref.id();
     app.world.resource_mut::<AssetServer>().add_catalog(
@@ -228,14 +229,14 @@ keys = ["project://assets/child.acaciadata"]
     app.world
         .get_component_mut::<GpuParticleSystem3D>(entity)
         .unwrap()
-        .effect = AssetRef::new(parent_id);
+        .set_effect(AssetRef::new(parent_id));
     app.world.insert_resource(VfxBudget::with_global_budget(7));
     let mut observed_children = 0;
     for _ in 0..64 {
         step(&mut app);
         // Waiting for this submission also gives the readback worker its
         // device fence; its delayed sample reports both pools together.
-        let particles = acacia_particles3d::unstable::read_gpu_particles(&app.world, entity).unwrap();
+        let particles = acacia_particles3d::engine::read_gpu_particles(&app.world, entity).unwrap();
         assert_eq!(particles.len(), 2);
         let emitter = app.world.get_component::<GpuParticleSystem3D>(entity).unwrap();
         let children = emitter.sub_emitter_particle_count();

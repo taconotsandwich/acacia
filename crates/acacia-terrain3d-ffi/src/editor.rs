@@ -101,7 +101,8 @@ pub extern "C" fn acacia_terrain3d_editor_add_height(
             world_z,
             brush_radius,
             |tile_data, terrain, local_x, local_z| {
-                let span = (terrain.height_range.1 - terrain.height_range.0).max(f32::EPSILON);
+                let range = acacia_terrain::engine::terrain3d::terrain_data_height_range(terrain);
+                let span = (range.1 - range.0).max(f32::EPSILON);
                 let strength = (delta_height.abs() / span).clamp(0.0, 1.0);
                 let brush = build_brush(brush_radius, falloff, strength);
                 let hit = Vec3::new(local_x, 0.0, local_z);
@@ -357,7 +358,7 @@ fn apply_tool_to_overlapping_tiles(
             set_last_error("entity has no Terrain3D component");
             return StatusCode::EntityDead;
         };
-        let Some(terrain_data_arc) = terrain.terrain_data.get() else {
+        let Some(terrain_data_arc) = terrain.terrain_data().get() else {
             set_last_error("Terrain3D.terrain_data is not loaded");
             return StatusCode::InvalidArgument;
         };
@@ -365,8 +366,8 @@ fn apply_tool_to_overlapping_tiles(
         // Translate the cursor into terrain-local space so the
         // tile-overlap math runs against the asset's coordinate
         // frame (matches the read-side FFI's offset handling).
-        let local_x = world_x - terrain.world_origin_xz.x;
-        let local_z = world_z - terrain.world_origin_xz.y;
+        let local_x = world_x - terrain.world_origin_xz().x;
+        let local_z = world_z - terrain.world_origin_xz().y;
         // Collect the candidate tiles up front. We borrow the
         // children list, clone the per-tile (coord, entity, handle)
         // triples, then drop the immutable borrow before we start
@@ -389,7 +390,7 @@ fn apply_tool_to_overlapping_tiles(
                 let Some(handle) = tile.tile_data.clone() else {
                     continue;
                 };
-                if !tile_overlaps_brush(tile.coord, terrain.tile_world_size, local_x, local_z, brush_radius) {
+                if !tile_overlaps_brush(tile.coord, terrain.tile_world_size(), local_x, local_z, brush_radius) {
                     continue;
                 }
                 candidates.push(TileEditCandidate {
@@ -414,7 +415,7 @@ fn apply_tool_to_overlapping_tiles(
             // coord field may have been authored at (0, 0) when the
             // tile is loaded from a generic blob. Override with the
             // ECS-side coord so the world-to-texel math lines up.
-            working_copy.coord = candidate.coord;
+            acacia_terrain::engine::terrain3d::terrain_tile_data_set_coord(&mut working_copy, candidate.coord);
             // Tools expect positions in the terrain's local frame
             // because tile coords are already local.
             let dirty = apply(&mut working_copy, &terrain_data, local_x, local_z);

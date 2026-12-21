@@ -307,8 +307,8 @@ pub fn prepare_tilemap(
 fn prepare_tilemap_in_viewport(preparation: TilemapPreparation<'_>, viewport: Aabb2D) -> Option<CollectedTilemap> {
     let ppu = preparation.pixels_per_unit.abs().max(f32::EPSILON);
     let tile_world_size = Vec2::new(
-        preparation.tileset.tile_size.x as f32 / ppu,
-        preparation.tileset.tile_size.y as f32 / ppu,
+        preparation.tileset.tile_size().x as f32 / ppu,
+        preparation.tileset.tile_size().y as f32 / ppu,
     );
     let tile_geom: Arc<[[f32; 4]]> = build_tile_geom_table(preparation.tileset, tile_world_size).into();
     let range = tilemap_visible_range(
@@ -351,7 +351,7 @@ fn prepare_tilemap_with_prepared_tables(
         return None;
     }
     let ppu = pixels_per_unit.abs().max(f32::EPSILON);
-    let tile_world_size = Vec2::new(tileset.tile_size.x as f32 / ppu, tileset.tile_size.y as f32 / ppu);
+    let tile_world_size = Vec2::new(tileset.tile_size().x as f32 / ppu, tileset.tile_size().y as f32 / ppu);
     if range.is_empty() {
         return None;
     }
@@ -376,7 +376,7 @@ fn prepare_tilemap_with_prepared_tables(
 
     Some(CollectedTilemap {
         entity,
-        sort_key: encode_tilemap_sort_key(tilemap.sort_layer, tilemap.sort_order, atlas_index),
+        sort_key: encode_tilemap_sort_key(tilemap.sort_layer(), tilemap.sort_order(), atlas_index),
         info,
         tile_uvs,
         tile_geom,
@@ -438,7 +438,7 @@ pub fn build_tile_geom_table(tileset: &Tileset2D, tile_world_size: Vec2) -> Vec<
     // World units per source-image pixel, derived from how the cell's pixel
     // size maps onto its world size so oversized rects scale consistently
     // with their grid.
-    let scale = tile_world_size / Vec2::new(tileset.tile_size.x.max(1) as f32, tileset.tile_size.y.max(1) as f32);
+    let scale = tile_world_size / Vec2::new(tileset.tile_size().x.max(1) as f32, tileset.tile_size().y.max(1) as f32);
     tileset
         .tiles
         .iter()

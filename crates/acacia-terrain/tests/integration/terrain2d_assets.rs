@@ -172,9 +172,18 @@ fn profile_dependency_graph_loads_headless_and_builds_the_mesh() {
         assert_eq!(profile.state(), AssetState::Loaded, "{:?}", profile.error());
         let profile = server.get_handle::<ShapeProfile>(profile_id).unwrap();
         let profile = profile.get().expect("canonical profile must be loaded");
-        assert_eq!(profile.fill.texture, Some(fill_image_id));
-        assert_eq!(profile.fill.normal_map, Some(fill_normal_id));
-        assert_eq!(profile.angle_ranges[0].sprites[0].id(), sprite_id);
+        assert_eq!(
+            acacia_terrain::engine::terrain2d::shape_profile_fill(&profile).texture,
+            Some(fill_image_id)
+        );
+        assert_eq!(
+            acacia_terrain::engine::terrain2d::shape_profile_fill(&profile).normal_map,
+            Some(fill_normal_id)
+        );
+        assert_eq!(
+            acacia_terrain::engine::terrain2d::shape_profile_angle_ranges(&profile)[0].sprites[0].id(),
+            sprite_id
+        );
 
         let sprite = server.get_handle::<Sprite>(sprite_id).unwrap();
         assert_eq!(sprite.state(), AssetState::Loaded);
@@ -200,8 +209,7 @@ fn profile_dependency_graph_loads_headless_and_builds_the_mesh() {
         }
     }
 
-    let mut terrain = Terrain2D::default();
-    terrain.profile = Handle::new(profile_id);
+    let mut terrain = Terrain2D::default().with_profile(Handle::new(profile_id));
     terrain
         .set_points(&[
             ShapePoint::linear(Vec2::ZERO),
@@ -231,7 +239,7 @@ fn profile_dependency_graph_loads_headless_and_builds_the_mesh() {
         app.world
             .get_component::<Terrain2D>(entity)
             .unwrap()
-            .profile
+            .profile()
             .get()
             .is_some()
     );

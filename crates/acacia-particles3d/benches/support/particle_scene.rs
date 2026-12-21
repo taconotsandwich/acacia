@@ -29,7 +29,7 @@ const REGISTRIES: [CrateRegistry; 7] = [
     ("acacia-render", acacia_render::shader_registry::VARIANT_SETS),
     ("acacia-post", acacia_post::shader_registry::SHARED_VARIANT_SETS),
     ("acacia-post/post3d", acacia_post::shader_registry::POST3D_VARIANT_SETS),
-    ("acacia-vfx", acacia_vfx::unstable::SHADER_VARIANT_SETS),
+    ("acacia-vfx", acacia_vfx::engine::SHADER_VARIANT_SETS),
 ];
 
 /// The particles an indie, an AA or an AAA game draws at once: its CPU
@@ -151,19 +151,20 @@ fn base_3d_app(gpu: &GpuDevice, target: FrameTargetDescriptor) -> App {
 /// unsorted half-second trails.
 fn particle_effect(particles: u32, trail: bool) -> ParticleEffect {
     let mut effect = ParticleEffect::default();
-    effect.lifecycle.max_particles = particles;
-    effect.lifecycle.looping = true;
-    effect.lifecycle.simulation_space = SimulationSpace::World;
-    effect.emission.rate_over_time = ParticleValue::constant(particles as f32 / PARTICLE_LIFETIME);
-    effect.shape = EmitterShapeDesc::Sphere { radius: 1.0 };
-    effect.initial.lifetime = ParticleValue::constant(PARTICLE_LIFETIME);
-    effect.initial.speed = ParticleValue::constant(1.0);
-    effect.initial.size = ParticleValue::constant(0.3);
+    acacia_vfx::engine::effect::lifecycle_mut(&mut effect).max_particles = particles;
+    acacia_vfx::engine::effect::lifecycle_mut(&mut effect).looping = true;
+    acacia_vfx::engine::effect::lifecycle_mut(&mut effect).simulation_space = SimulationSpace::World;
+    acacia_vfx::engine::effect::emission_mut(&mut effect).rate_over_time =
+        ParticleValue::constant(particles as f32 / PARTICLE_LIFETIME);
+    *acacia_vfx::engine::effect::shape_mut(&mut effect) = EmitterShapeDesc::Sphere { radius: 1.0 };
+    acacia_vfx::engine::effect::initial_mut(&mut effect).lifetime = ParticleValue::constant(PARTICLE_LIFETIME);
+    acacia_vfx::engine::effect::initial_mut(&mut effect).speed = ParticleValue::constant(1.0);
+    acacia_vfx::engine::effect::initial_mut(&mut effect).size = ParticleValue::constant(0.3);
     if trail {
-        effect.render.mode = RenderMode::Trail;
-        effect.render.trail.lifetime = 0.5;
+        acacia_vfx::engine::effect::render_mut(&mut effect).mode = RenderMode::Trail;
+        acacia_vfx::engine::effect::render_mut(&mut effect).trail.lifetime = 0.5;
     } else {
-        effect.render.sort = SortMode::ByDistance;
+        acacia_vfx::engine::effect::render_mut(&mut effect).sort = SortMode::ByDistance;
     }
     effect
 }
@@ -192,8 +193,7 @@ pub(crate) fn particle_scene(gpu: &GpuDevice, scale: ParticleScale, trail: bool)
     let spacing = 24.0 / side as f32;
     let emitters: Vec<Entity> = (0..scale.emitters)
         .map(|index| {
-            let mut emitter = CpuParticleSystem3D::from_ref(AssetRef::new(id));
-            emitter.seed = u64::from(index);
+            let emitter = CpuParticleSystem3D::from_ref(AssetRef::new(id)).with_seed(u64::from(index));
             let cell = Vec2::new((index % side) as f32, (index / side) as f32) + 0.5;
             let entity = app.world.spawn();
             app.world.add_component(entity, emitter);

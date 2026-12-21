@@ -3,29 +3,32 @@ use acacia_core::AssetRef;
 use acacia_loader::Handle;
 use glam::{Quat, Vec3};
 
-use crate::unstable::component_kit::{EmitterCore, ParticleSystemComponent};
+use crate::engine::component_kit::{EmitterCore, ParticleSystemComponent};
 use crate::{
     Particle, ParticleBackend, ParticleEffect, ParticleEmitParams, ParticleFinishedAction, ParticleParameterOverrides,
     ParticleParameters, ParticleParametersMut, ParticleSeedMode, ParticleStopBehavior, ParticleSystemState,
 };
 
-crate::define_particle_system! {
-    TestCpuSystem, Vec3, Quat, "fixture", Cpu,
-    shadow = TestCpuAuthored = "TestCpuAuthored",
-    events = TestEvents, TestDeathEvent, TestCollisionEvent
-}
+#[allow(dead_code)]
+mod fixture_systems {
+    use super::*;
+    crate::define_particle_system! {
+        TestCpuSystem, Vec3, Quat, "fixture", Cpu,
+        events = TestEvents, TestDeathEvent, TestCollisionEvent
+    }
 
-crate::define_particle_system! {
-    TestGpuSystem, Vec3, Quat, "fixture", Gpu,
-    shadow = TestGpuAuthored = "TestGpuAuthored",
-    events = TestEvents, TestDeathEvent, TestCollisionEvent
+    crate::define_particle_system! {
+        TestGpuSystem, Vec3, Quat, "fixture", Gpu,
+        events = TestEvents, TestDeathEvent, TestCollisionEvent
+    }
 }
+pub(crate) use fixture_systems::{TestCpuSystem, TestGpuSystem};
 
 pub(crate) type TestParticle = Particle<Vec3>;
 pub(crate) type TestEmitParams = ParticleEmitParams<Vec3>;
 
 pub(crate) fn register_gpu_executor(world: &mut acacia_ecs::World) {
-    crate::unstable::component_kit::register_gpu_particle_system::<TestCpuSystem, TestGpuSystem>(
+    crate::engine::component_kit::register_gpu_particle_system::<TestCpuSystem, TestGpuSystem>(
         world,
         |world, entity| {
             world
@@ -37,7 +40,7 @@ pub(crate) fn register_gpu_executor(world: &mut acacia_ecs::World) {
 }
 
 pub(crate) fn register_view(world: &mut acacia_ecs::World) {
-    use crate::unstable::component_kit::{VfxViewCamera, VfxViewDescriptor, register_vfx_view};
+    use crate::engine::component_kit::{VfxViewCamera, VfxViewDescriptor, register_vfx_view};
     register_vfx_view::<TestCpuSystem, TestGpuSystem>(
         world,
         VfxViewDescriptor {
@@ -139,6 +142,16 @@ macro_rules! planar_fixture {
         }
 
         impl $name {
+            #[allow(dead_code)]
+            pub(crate) fn seed(&self) -> u64 {
+                self.seed
+            }
+
+            #[allow(dead_code)]
+            pub(crate) fn set_max_particles(&mut self, max_particles: u32) {
+                self.max_particles = max_particles;
+            }
+
             pub(crate) fn emit(&mut self, count: u32) {
                 crate::emitter::system::emit(self, count);
             }
@@ -177,7 +190,7 @@ impl TestCpuSystem2D {
 }
 
 pub(crate) fn register_view_2d(world: &mut acacia_ecs::World) {
-    use crate::unstable::component_kit::{VfxViewCamera, VfxViewDescriptor, register_vfx_view};
+    use crate::engine::component_kit::{VfxViewCamera, VfxViewDescriptor, register_vfx_view};
     register_vfx_view::<TestCpuSystem2D, TestGpuSystem2D>(
         world,
         VfxViewDescriptor {

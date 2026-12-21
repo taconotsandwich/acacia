@@ -24,14 +24,7 @@ fn world(value: AtmosphereOverride, weight: f32) -> World {
         )
     );
     let zone = world.spawn();
-    world.insert(
-        zone,
-        Zone3D {
-            profile,
-            weight,
-            ..Default::default()
-        },
-    );
+    world.insert(zone, Zone3D::default().with_profile(profile).with_weight(weight));
     world.insert(zone, WorldTransform3D::default());
     acacia_zone::Zones::prepare(&mut world);
     world
@@ -96,7 +89,7 @@ fn registered_profile_roundtrips_and_blends_authored_atmosphere_fields() {
         .encode()
         .unwrap();
     let registry = app.world.resource::<acacia_zone::ZoneOverrideRegistry>();
-    let loaded = ZoneProfile::decode(&document, &registry).unwrap();
+    let loaded = acacia_zone::engine::decode_zone_profile(&document, &registry).unwrap();
     assert_eq!(
         loaded.get(&registry.register::<AtmosphereOverride>().unwrap()).unwrap(),
         Some(value.clone())

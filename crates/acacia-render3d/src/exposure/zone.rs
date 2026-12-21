@@ -131,7 +131,7 @@ impl Camera3D {
             return self.exposure;
         };
         let base = ExposureOverride::from_base(&self.exposure);
-        match query.resolve_override(base) {
+        match acacia_zone::engine::zone_query_resolve_override(query, base) {
             Ok(resolved) => resolved.applied_to(self.exposure),
             Err(err) => {
                 if err.code != acacia_zone::ZoneErrorCode::UnknownType {

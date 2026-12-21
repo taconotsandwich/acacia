@@ -16,7 +16,7 @@ fn spawn_finishing_emitter_3d(
         .get_component_mut::<CpuParticleSystem3D>(entity)
         .expect("emitter component");
     emitter.stop_with(acacia_vfx::ParticleStopBehavior::StopEmittingAndClear);
-    emitter.finished_action = action;
+    emitter.set_finished_action(action);
     emitter.emit(count);
     entity
 }
@@ -34,7 +34,7 @@ fn run_simulate_3d_with_commands(world: &mut World) {
 fn simulate_3d_names_the_emitter_in_its_events_and_reports_it_finished() {
     let id = AssetId::new();
     let mut effect = point_effect(0.0, DT);
-    effect.events.death = true;
+    acacia_vfx::engine::effect::events_mut(&mut effect).death = true;
     let mut world = world_3d(id, &effect);
     let entity = spawn_finishing_emitter_3d(&mut world, id, 2, ParticleFinishedAction::None);
 
@@ -65,10 +65,7 @@ fn simulate_3d_names_the_emitter_in_its_events_and_reports_it_finished() {
         emitter_3d(&world, entity).state(),
         acacia_vfx::ParticleSystemState::Stopped
     );
-    assert!(
-        world.is_alive(entity),
-        "ParticleFinishedAction::None keeps the node"
-    );
+    assert!(world.is_alive(entity), "ParticleFinishedAction::None keeps the node");
 }
 
 #[test]
@@ -98,7 +95,7 @@ fn simulate_3d_deactivates_a_finished_emitter_that_asks_for_it() {
 #[test]
 fn simulate_3d_respects_game_real_and_custom_clocks() {
     use acacia_core::ClockId;
-    use acacia_vfx::unstable::component_kit::ParticleSystemComponent;
+    use acacia_vfx::engine::component_kit::ParticleSystemComponent;
 
     let id = AssetId::new();
     let effect = point_effect(RATE, 10.0);

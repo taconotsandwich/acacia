@@ -4,6 +4,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 use acacia_terrain::Terrain3D;
+use acacia_terrain::engine::terrain3d as terrain_engine;
 
 /// Returns the cached `(min, max)` height range from the loaded
 /// `TerrainData`, written into the two `f32` out-pointers. Returns
@@ -32,12 +33,13 @@ pub extern "C" fn acacia_terrain3d_get_height_range(
                 set_last_error("entity has no Terrain3D component");
                 return StatusCode::InvalidArgument;
             };
-            let Some(data) = terrain.terrain_data.get() else {
+            let Some(data) = terrain.terrain_data().get() else {
                 set_last_error("Terrain3D.terrain_data handle is not loaded");
                 return StatusCode::InvalidArgument;
             };
-            out_min.write(data.height_range.0);
-            out_max.write(data.height_range.1);
+            let height_range = terrain_engine::terrain_data_height_range(&data);
+            out_min.write(height_range.0);
+            out_max.write(height_range.1);
             StatusCode::Ok
         })
         .unwrap_or_else(|| {
@@ -73,8 +75,8 @@ pub extern "C" fn acacia_terrain3d_get_grid_size(
                 set_last_error("entity has no Terrain3D component");
                 return StatusCode::InvalidArgument;
             };
-            out_width.write(terrain.grid_size.x);
-            out_height.write(terrain.grid_size.y);
+            out_width.write(terrain.grid_size().x);
+            out_height.write(terrain.grid_size().y);
             StatusCode::Ok
         })
         .unwrap_or_else(|| {
@@ -99,10 +101,10 @@ pub extern "C" fn acacia_terrain3d_get_layer_count(entity: FfiEntity) -> i32 {
             let Some(terrain) = world.get_component::<Terrain3D>(e) else {
                 return -1;
             };
-            let Some(data) = terrain.terrain_data.get() else {
+            let Some(data) = terrain.terrain_data().get() else {
                 return -1;
             };
-            data.layers.len() as i32
+            terrain_engine::terrain_data_layers(&data).len() as i32
         })
         .unwrap_or(-1)
     })
@@ -122,7 +124,7 @@ pub extern "C" fn acacia_terrain3d_get_tile_world_size(entity: FfiEntity) -> f32
             let Some(terrain) = world.get_component::<Terrain3D>(e) else {
                 return 0.0;
             };
-            terrain.tile_world_size
+            terrain.tile_world_size()
         })
         .unwrap_or(0.0)
     })
@@ -155,12 +157,12 @@ pub extern "C" fn acacia_terrain3d_get_resolutions(
                 set_last_error("entity has no Terrain3D component");
                 return StatusCode::InvalidArgument;
             };
-            let Some(data) = terrain.terrain_data.get() else {
+            let Some(data) = terrain.terrain_data().get() else {
                 set_last_error("Terrain3D.terrain_data handle is not loaded");
                 return StatusCode::InvalidArgument;
             };
-            out_heightmap.write(data.heightmap_resolution);
-            out_splatmap.write(data.splatmap_resolution);
+            out_heightmap.write(terrain_engine::terrain_data_heightmap_resolution(&data));
+            out_splatmap.write(terrain_engine::terrain_data_splatmap_resolution(&data));
             StatusCode::Ok
         })
         .unwrap_or_else(|| {
@@ -190,15 +192,15 @@ pub extern "C" fn acacia_terrain3d_get_physics(entity: FfiEntity, out: Out<'_, F
                 set_last_error("entity has no Terrain3D component");
                 return StatusCode::ComponentNotFound;
             };
-            let Some(data) = terrain.terrain_data.get() else {
+            let Some(data) = terrain.terrain_data().get() else {
                 set_last_error("Terrain3D.terrain_data handle is not loaded");
                 return StatusCode::InvalidArgument;
             };
             out.write(FfiTerrainPhysics {
-                friction: data.friction,
-                restitution: data.restitution,
-                collision_groups_membership: data.collision_groups_membership,
-                collision_groups_filter: data.collision_groups_filter,
+                friction: terrain_engine::terrain_data_friction(&data),
+                restitution: terrain_engine::terrain_data_restitution(&data),
+                collision_groups_membership: terrain_engine::terrain_data_collision_groups_membership(&data),
+                collision_groups_filter: terrain_engine::terrain_data_collision_groups_filter(&data),
             });
             StatusCode::Ok
         })

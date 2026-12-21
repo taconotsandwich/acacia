@@ -16,7 +16,7 @@ fn spawn_finishing_emitter_2d(
         .get_component_mut::<CpuParticleSystem2D>(entity)
         .expect("emitter component");
     emitter.stop_with(acacia_vfx::ParticleStopBehavior::StopEmittingAndClear);
-    emitter.finished_action = action;
+    emitter.set_finished_action(action);
     emitter.emit(count);
     entity
 }
@@ -34,7 +34,7 @@ fn run_simulate_2d_with_commands(world: &mut World) {
 fn simulate_2d_names_the_emitter_in_its_events_and_reports_it_finished() {
     let id = AssetId::new();
     let mut effect = point_effect(0.0, DT);
-    effect.events.death = true;
+    acacia_vfx::engine::effect::events_mut(&mut effect).death = true;
     let mut world = world_2d(id, &effect, None);
     let entity = spawn_finishing_emitter_2d(&mut world, id, 2, ParticleFinishedAction::None);
 
@@ -65,10 +65,7 @@ fn simulate_2d_names_the_emitter_in_its_events_and_reports_it_finished() {
         emitter_2d(&world, entity).state(),
         acacia_vfx::ParticleSystemState::Stopped
     );
-    assert!(
-        world.is_alive(entity),
-        "ParticleFinishedAction::None keeps the node"
-    );
+    assert!(world.is_alive(entity), "ParticleFinishedAction::None keeps the node");
 }
 
 #[test]

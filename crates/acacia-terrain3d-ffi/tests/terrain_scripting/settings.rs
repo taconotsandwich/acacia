@@ -4,7 +4,7 @@
 
 use super::{ProbeExports, setup_world, spawn_terrain_root, terrain_data};
 use acacia_ecs::world::World;
-use acacia_terrain::{StreamingConfig, Terrain3D, TerrainData};
+use acacia_terrain::{StreamingConfig, Terrain3D};
 use glam::{UVec2, Vec2};
 
 const READ: i32 = 1;
@@ -29,11 +29,11 @@ const WRITTEN: [f32; 8] = [3.0, 48.0, 16.0, 500.0, 16.0, 256.0, 1.0, 1.0];
 
 /// The probe's eight settings, in its recording order, as `Terrain3D` holds them.
 fn settings_of(terrain: &Terrain3D) -> [f32; 8] {
-    let streaming = terrain.streaming_config;
+    let streaming = terrain.streaming_config();
     [
-        terrain.clipmap_levels as f32,
-        terrain.clipmap_base_resolution as f32,
-        terrain.collision_resolution as f32,
+        terrain.clipmap_levels() as f32,
+        terrain.clipmap_base_resolution() as f32,
+        terrain.collision_resolution() as f32,
         streaming.load_distance,
         streaming.hysteresis_margin,
         streaming.memory_budget_mb as f32,
@@ -47,19 +47,33 @@ fn script_reads_and_writes_its_terrains_settings_on_the_native_component() {
     let (_serial, host, assembly_dll, mut world) = setup_world();
     let probe = ProbeExports::resolve(host.runtime(), &assembly_dll, "TerrainSettingsProbe");
     // A 32-texel heightmap admits the probe's 16-vertex collider.
-    let data = TerrainData {
-        heightmap_resolution: 32,
-        ..terrain_data()
-    };
-    let terrain = spawn_terrain_root(&mut world, data, |terrain_data| Terrain3D {
-        terrain_data,
-        grid_size: UVec2::ONE,
-        tile_world_size: 4.0,
-        world_origin_xz: Vec2::ZERO,
-        streaming_config: authored_streaming(),
-        clipmap_levels: 9,
-        clipmap_base_resolution: 128,
-        collision_resolution: 8,
+    let data =
+        acacia_terrain::engine::terrain3d::new_terrain_data(acacia_terrain::engine::terrain3d::TerrainDataFields {
+            grid_size: UVec2::ONE,
+            tile_world_size: 4.0,
+            height_range: (0.0, 100.0),
+            heightmap_resolution: 32,
+            heightmap_format: acacia_core::HeightmapFormat::R16Unorm,
+            splatmap_resolution: super::RESOLUTION,
+            layers: Vec::new(),
+            collision_resolution: 0,
+            friction: 1.0,
+            restitution: 0.0,
+            collision_groups_membership: u32::MAX,
+            collision_groups_filter: u32::MAX,
+            tile_path_prefix: String::new(),
+        });
+    let _ = terrain_data();
+    let terrain = spawn_terrain_root(&mut world, data, |terrain_data| {
+        Terrain3D::default()
+            .with_terrain_data(terrain_data)
+            .with_grid_size(UVec2::ONE)
+            .with_tile_world_size(4.0)
+            .with_world_origin_xz(Vec2::ZERO)
+            .with_streaming_config(authored_streaming())
+            .with_clipmap_levels(9)
+            .with_clipmap_base_resolution(128)
+            .with_collision_resolution(8)
     });
     let authored = settings_of(&component(&world, terrain));
 
@@ -89,7 +103,7 @@ fn script_reads_and_writes_its_terrains_settings_on_the_native_component() {
         "the script's writes must land on the Rust component"
     );
     assert!(
-        written.streaming_config.auto_save,
+        written.streaming_config().auto_save,
         "StreamingConfig writes must leave the editor-only auto_save flag alone"
     );
 }

@@ -3,7 +3,7 @@ fn simulate_spawns_at_rate() {
     // rate 100, dt 0.01 over 100 steps => 100 spawns; long lifetime so none
     // die. (Hand-checked: 1 spawn per step.)
     let mut emitter = TestCpuSystem::new(Handle::new(AssetId::new()));
-    emitter.max_particles = 1000;
+    emitter.set_max_particles(1000);
     let effect = point_effect(100.0, 1000.0);
     for _ in 0..100 {
         step_3d(&mut emitter, &effect, 0.01, Vec3::ZERO);
@@ -15,7 +15,7 @@ fn simulate_spawns_at_rate() {
 fn age_kill_invariant_holds_after_step() {
     // Mixed lifetimes; after a step every live particle has age < lifetime.
     let mut emitter = TestCpuSystem::new(Handle::new(AssetId::new()));
-    emitter.max_particles = 1000;
+    emitter.set_max_particles(1000);
     let mut effect = point_effect(500.0, 0.05);
     effect.initial.lifetime = ParticleValue::range(0.02, 0.1);
     for _ in 0..20 {
@@ -36,7 +36,7 @@ fn age_kill_invariant_holds_after_step() {
 fn zero_lifetime_keeps_count_zero() {
     // Lifetime 0: spawned then immediately killed each frame.
     let mut emitter = TestCpuSystem::new(Handle::new(AssetId::new()));
-    emitter.max_particles = 1000;
+    emitter.set_max_particles(1000);
     let effect = point_effect(100.0, 0.0);
     for _ in 0..50 {
         step_3d(&mut emitter, &effect, 0.01, Vec3::ZERO);
@@ -48,7 +48,7 @@ fn zero_lifetime_keeps_count_zero() {
 fn capacity_does_not_overflow_and_keeps_running() {
     // rate far exceeds capacity; count saturates at max_particles, no panic.
     let mut emitter = TestCpuSystem::new(Handle::new(AssetId::new()));
-    emitter.max_particles = 10;
+    emitter.set_max_particles(10);
     let effect = point_effect(100000.0, 1000.0);
     for _ in 0..5 {
         step_3d(&mut emitter, &effect, 0.1, Vec3::ZERO);
@@ -62,7 +62,7 @@ fn burst_spawns_exactly_count_on_crossing() {
     // A single burst of 50 at time 0: exactly 50 on the frame crossing t=0,
     // none after. The rate is 0 so only the burst contributes.
     let mut emitter = TestCpuSystem::new(Handle::new(AssetId::new()));
-    emitter.max_particles = 1000;
+    emitter.set_max_particles(1000);
     let mut effect = point_effect(0.0, 1000.0);
     effect.emission.bursts = vec![Burst::once(0.0, 50)];
     // The emitter starts at elapsed 0, so the first step's window is
@@ -82,7 +82,7 @@ fn zero_dt_first_frame_fires_time_zero_burst_once() {
     // `time: 0` burst fires exactly N total, on the first real step.
     const N: u32 = 50;
     let mut emitter = TestCpuSystem::new(Handle::new(AssetId::new()));
-    emitter.max_particles = 1000;
+    emitter.set_max_particles(1000);
     let mut effect = point_effect(0.0, 1000.0); // no continuous rate
     effect.emission.bursts = vec![Burst::once(0.0, N)];
 
@@ -104,7 +104,7 @@ fn normal_first_frame_fires_time_zero_burst_once() {
     // time:0 burst exactly once.
     const N: u32 = 25;
     let mut emitter = TestCpuSystem::new(Handle::new(AssetId::new()));
-    emitter.max_particles = 1000;
+    emitter.set_max_particles(1000);
     let mut effect = point_effect(0.0, 1000.0);
     effect.emission.bursts = vec![Burst::once(0.0, N)];
     step_3d(&mut emitter, &effect, 0.016, Vec3::ZERO);
@@ -117,7 +117,7 @@ fn normal_first_frame_fires_time_zero_burst_once() {
 /// long lifetime, matching the gravity test's setup.
 fn emitter_with_one_particle(velocity: Vec3) -> TestCpuSystem {
     let mut emitter = TestCpuSystem::new(Handle::new(AssetId::new()));
-    emitter.max_particles = 1;
+    emitter.set_max_particles(1);
     *emitter.particles_mut() = ParticleBuffer::with_capacity(1);
     emitter.particles_mut().push(Vec3::ZERO, velocity, 1.0e9);
     emitter
@@ -154,21 +154,11 @@ fn non_finite_dt_produces_no_nan_and_does_not_integrate() {
         step_3d(&mut emitter, &effect, bad, Vec3::ZERO);
         // No spawns / no integration: the single injected particle is all
         // that remains, unmoved.
-        assert_eq!(
-            emitter.particle_count(),
-            1,
-            "non-finite dt spawned/killed (dt = {bad})"
-        );
+        assert_eq!(emitter.particle_count(), 1, "non-finite dt spawned/killed (dt = {bad})");
         let pos = emitter.particles().positions()[0];
         let vel = emitter.particles().velocities()[0];
-        assert!(
-            pos.is_finite(),
-            "position became non-finite (dt = {bad}): {pos:?}"
-        );
-        assert!(
-            vel.is_finite(),
-            "velocity became non-finite (dt = {bad}): {vel:?}"
-        );
+        assert!(pos.is_finite(), "position became non-finite (dt = {bad}): {pos:?}");
+        assert!(vel.is_finite(), "velocity became non-finite (dt = {bad}): {vel:?}");
         assert_eq!(pos, Vec3::ZERO, "particle moved on a non-finite dt ({bad})");
         // elapsed is untouched by the skipped step.
         assert_eq!(emitter.playback_time(), 0.0);
@@ -178,7 +168,7 @@ fn non_finite_dt_produces_no_nan_and_does_not_integrate() {
 #[test]
 fn pending_emit_is_drained_on_next_step() {
     let mut emitter = TestCpuSystem::new(Handle::new(AssetId::new()));
-    emitter.max_particles = 1000;
+    emitter.set_max_particles(1000);
     let effect = point_effect(0.0, 1000.0);
     emitter.emit(7);
     assert_eq!(emitter.pending_emit(), 7);
@@ -190,7 +180,7 @@ fn pending_emit_is_drained_on_next_step() {
 #[test]
 fn a_gpu_system_skips_cpu_simulation() {
     let mut emitter = TestGpuSystem::new(Handle::new(AssetId::new()));
-    emitter.max_particles = 1000;
+    emitter.set_max_particles(1000);
     let effect = point_effect(100.0, 1000.0);
     for _ in 0..10 {
         emitter.simulate_step(&effect, 0.1, Vec3::ZERO, Quat::IDENTITY);
@@ -202,7 +192,7 @@ fn a_gpu_system_skips_cpu_simulation() {
 #[test]
 fn paused_emitter_does_not_spawn() {
     let mut emitter = TestCpuSystem::new(Handle::new(AssetId::new()));
-    emitter.max_particles = 1000;
+    emitter.set_max_particles(1000);
     emitter.pause();
     let effect = point_effect(100.0, 1000.0);
     for _ in 0..10 {
@@ -221,7 +211,7 @@ fn gravity_integration_matches_semi_implicit_euler() {
     let g = -9.81_f32;
 
     let mut emitter = TestCpuSystem::new(Handle::new(AssetId::new()));
-    emitter.max_particles = 1;
+    emitter.set_max_particles(1);
     // No continuous spawn or bursts; inject one particle by hand. The
     // default buffer has zero capacity, so size it to 1 first (matching
     // what the lazy first-run sizing would do) before pushing — otherwise
@@ -231,9 +221,7 @@ fn gravity_integration_matches_semi_implicit_euler() {
 
     let mut effect = point_effect(0.0, 1000.0);
     effect.lifecycle.max_particles = 1;
-    effect.modifiers = vec![ModifierDesc::Gravity(GravityModifier::new(Vec3::new(
-        0.0, g, 0.0,
-    )))];
+    effect.modifiers = vec![ModifierDesc::Gravity(GravityModifier::new(Vec3::new(0.0, g, 0.0)))];
 
     for _ in 0..steps {
         step_3d(&mut emitter, &effect, dt, Vec3::ZERO);
@@ -243,11 +231,7 @@ fn gravity_integration_matches_semi_implicit_euler() {
     let py = emitter.particles().positions()[0].y;
     let vy = emitter.particles().velocities()[0].y;
     // Velocity is exact under Euler for constant acceleration.
-    assert!(
-        (vy - g * t).abs() < 1e-3,
-        "vy = {vy}, expected ~= {}",
-        g * t
-    );
+    assert!((vy - g * t).abs() < 1e-3, "vy = {vy}, expected ~= {}", g * t);
     // Position sits between analytic and (analytic - bias), bias = 0.5|g|dt*t.
     let analytic = 0.5 * g * t * t;
     let bias = 0.5 * (-g) * dt * t;
@@ -274,32 +258,14 @@ fn lod_reduced_band_halves_spawn_count() {
     effect.lod = Some(lod);
 
     let mut full = TestCpuSystem::new(Handle::new(AssetId::new()));
-    full.max_particles = 10_000;
+    full.set_max_particles(10_000);
     let mut reduced = TestCpuSystem::new(Handle::new(AssetId::new()));
-    reduced.max_particles = 10_000;
+    reduced.set_max_particles(10_000);
 
     for _ in 0..100 {
         // distance 10 => Full (scale 1.0); distance 35 => Reduced (0.5).
-        step_with(
-            &mut full,
-            &effect,
-            0.01,
-            Vec3::ZERO,
-            Some(10.0),
-            true,
-            None,
-            None,
-        );
-        step_with(
-            &mut reduced,
-            &effect,
-            0.01,
-            Vec3::ZERO,
-            Some(35.0),
-            true,
-            None,
-            None,
-        );
+        step_with(&mut full, &effect, 0.01, Vec3::ZERO, Some(10.0), true, None, None);
+        step_with(&mut reduced, &effect, 0.01, Vec3::ZERO, Some(35.0), true, None, None);
     }
     // Full = 100, Reduced ~= 50 (accumulator may carry a sub-1 fraction).
     assert_eq!(full.particle_count(), 100);
@@ -316,19 +282,10 @@ fn lod_culled_band_spawns_nothing() {
     let mut effect = point_effect(100.0, 1000.0);
     effect.lod = Some(lod);
     let mut emitter = TestCpuSystem::new(Handle::new(AssetId::new()));
-    emitter.max_particles = 1000;
+    emitter.set_max_particles(1000);
     for _ in 0..50 {
         // distance 100 => beyond far => scale 0.0.
-        step_with(
-            &mut emitter,
-            &effect,
-            0.01,
-            Vec3::ZERO,
-            Some(100.0),
-            true,
-            None,
-            None,
-        );
+        step_with(&mut emitter, &effect, 0.01, Vec3::ZERO, Some(100.0), true, None, None);
     }
     assert_eq!(emitter.particle_count(), 0);
 }
@@ -339,18 +296,9 @@ fn lod_absent_distance_uses_full_rate() {
     let mut effect = point_effect(100.0, 1000.0);
     effect.lod = Some(crate::lod::LodConfig::default());
     let mut emitter = TestCpuSystem::new(Handle::new(AssetId::new()));
-    emitter.max_particles = 1000;
+    emitter.set_max_particles(1000);
     for _ in 0..100 {
-        step_with(
-            &mut emitter,
-            &effect,
-            0.01,
-            Vec3::ZERO,
-            None,
-            true,
-            None,
-            None,
-        );
+        step_with(&mut emitter, &effect, 0.01, Vec3::ZERO, None, true, None, None);
     }
     assert_eq!(emitter.particle_count(), 100);
 }

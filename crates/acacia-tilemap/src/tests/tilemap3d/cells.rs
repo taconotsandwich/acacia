@@ -65,15 +65,15 @@ fn set_tile_outside_bounds_grows_them() {
     assert_eq!(data.get_tile(IVec3::new(90, 0, 0)), TileCell3D::EMPTY);
     assert_eq!(data.used_cell_count(), 2);
 
-    let revision = data.revision();
+    let revision = data.content_revision();
     assert_eq!(data.set_tile(IVec3::new(2, -1, 3), tile(7)), Ok(false));
     assert_eq!(data.set_tile(IVec3::new(50, 0, 0), TileCell3D::EMPTY), Ok(false));
-    assert_eq!(data.revision(), revision);
+    assert_eq!(data.content_revision(), revision);
     assert_eq!(data.cell_bounds(), bounds([-1, -1, 0], [4, 3, 4]));
 
     let turned = TileCell3D::new(7, CellOrientation::new(5).unwrap());
     assert_eq!(data.set_tile(IVec3::new(2, -1, 3), turned), Ok(true));
-    assert!(data.revision() > revision);
+    assert!(data.content_revision() > revision);
     assert_eq!(data.get_tile(IVec3::new(2, -1, 3)), turned);
 
     let before = data.clone();
@@ -86,7 +86,7 @@ fn set_tile_outside_bounds_grows_them() {
         })
     );
     assert_eq!(data, before);
-    assert_eq!(data.revision(), before.revision());
+    assert_eq!(data.content_revision(), before.content_revision());
 }
 
 #[test]
@@ -111,7 +111,7 @@ fn resize_bounds_removes_cells_outside() {
     assert_eq!(data.get_tile(IVec3::new(3, 0, 0)), tile(1));
     assert_eq!(data.get_tile(IVec3::new(20, 0, 0)), tile(1));
     assert_eq!(data.chunk_keys().len(), chunks, "resize keeps emptied chunks");
-    assert!(data.chunk(IVec3::new(-1, 0, -1)).unwrap().is_empty());
+    assert!(data.chunk_by_key(IVec3::new(-1, 0, -1)).unwrap().is_empty());
     assert!(!data.resize_bounds(bounds([1, 0, 0], [30, 1, 1])));
 
     assert!(data.resize_bounds(BoundsInt::default()));
@@ -135,8 +135,8 @@ fn compress_bounds_frees_empty_chunks() {
     assert_eq!(data.get_tile(IVec3::new(4, 2, 3)), tile(2));
     assert!(!data.compress_bounds());
 
-    assert!(data.clear_all_cells());
-    assert!(!data.clear_all_cells());
+    assert!(data.clear_cells());
+    assert!(!data.clear_cells());
     assert_eq!(data.chunk_keys(), vec![IVec3::ZERO], "clearing keeps chunks");
     assert!(data.compress_bounds());
     assert_eq!(data.cell_bounds(), BoundsInt::default());
@@ -155,12 +155,12 @@ fn box_fill_sets_every_cell_and_clearing_stays_inside_the_bounds() {
     assert_eq!(data.box_fill(area, tile(9)), Ok(false));
     assert_eq!(data.box_fill(bounds([0, 0, 0], [5, 0, 5]), tile(1)), Ok(false));
 
-    let revision = data.revision();
+    let revision = data.content_revision();
     assert_eq!(
         data.box_fill(bounds([100, 100, 100], [2, 2, 2]), TileCell3D::EMPTY),
         Ok(false)
     );
-    assert_eq!(data.revision(), revision);
+    assert_eq!(data.content_revision(), revision);
     assert_eq!(
         data.box_fill(bounds([0, -5, -5], [50, 50, 50]), TileCell3D::EMPTY),
         Ok(true)
@@ -199,7 +199,7 @@ fn used_cells_run_chunk_by_chunk_in_key_order() {
             (IVec3::new(17, 0, 0), Some(1)),
         ]
     );
-    let ones: Vec<_> = data.get_used_cells_by_tile(1).collect();
+    let ones: Vec<_> = data.used_cells_by_tile(1).collect();
     assert_eq!(ones, vec![IVec3::new(5, 1, 0), IVec3::new(17, 0, 0)]);
 }
 
@@ -209,16 +209,19 @@ fn chunk_revisions_mark_only_the_chunks_an_edit_touched() {
     data.set_tile(IVec3::ZERO, tile(1)).unwrap();
     data.set_tile(IVec3::new(16, 0, 0), tile(1)).unwrap();
     let (a, b) = (IVec3::ZERO, IVec3::X);
-    let before = (data.chunk(a).unwrap().revision(), data.chunk(b).unwrap().revision());
+    let before = (
+        data.chunk_by_key(a).unwrap().revision(),
+        data.chunk_by_key(b).unwrap().revision(),
+    );
 
     data.set_tile(IVec3::new(1, 0, 0), tile(2)).unwrap();
-    assert!(data.chunk(a).unwrap().revision() > before.0);
-    assert_eq!(data.chunk(b).unwrap().revision(), before.1);
-    assert_eq!(data.revision(), data.chunk(a).unwrap().revision());
+    assert!(data.chunk_by_key(a).unwrap().revision() > before.0);
+    assert_eq!(data.chunk_by_key(b).unwrap().revision(), before.1);
+    assert_eq!(data.content_revision(), data.chunk_by_key(a).unwrap().revision());
 
     data.resize_bounds(bounds([0, 0, 0], [16, 1, 1]));
-    assert!(data.chunk(b).unwrap().revision() > before.1);
-    assert!(data.chunk(b).unwrap().is_empty());
+    assert!(data.chunk_by_key(b).unwrap().revision() > before.1);
+    assert!(data.chunk_by_key(b).unwrap().is_empty());
 }
 
 #[test]
@@ -231,7 +234,7 @@ fn equality_ignores_revisions_and_empty_chunks() {
 
     let mut fresh = TileData3D::new();
     fresh.set_tile(IVec3::new(1, 1, 1), tile(5)).unwrap();
-    assert_ne!(edited.revision(), fresh.revision());
+    assert_ne!(edited.content_revision(), fresh.content_revision());
     assert_eq!(edited, fresh);
     assert_eq!(fresh, edited);
     fresh.set_tile(IVec3::new(1, 1, 1), tile(6)).unwrap();
@@ -264,15 +267,15 @@ fn bounds_error_display_includes_cell_and_bounds() {
 #[test]
 fn clear_all_cells_bumps_revision_and_empties_chunks() {
     let mut data = TileData3D::new();
-    assert!(!data.clear_all_cells());
+    assert!(!data.clear_cells());
 
     data.set_tile(IVec3::ZERO, tile(1)).unwrap();
     data.set_tile(IVec3::new(1, 0, 0), tile(2)).unwrap();
-    let rev_before = data.revision();
+    let rev_before = data.content_revision();
 
-    assert!(data.clear_all_cells());
-    assert_eq!(data.revision(), rev_before + 1);
+    assert!(data.clear_cells());
+    assert_eq!(data.content_revision(), rev_before + 1);
     assert_eq!(data.used_cell_count(), 0);
-    assert!(data.chunk(IVec3::ZERO).unwrap().is_empty());
-    assert_eq!(data.chunk(IVec3::ZERO).unwrap().revision(), rev_before + 1);
+    assert!(data.chunk_by_key(IVec3::ZERO).unwrap().is_empty());
+    assert_eq!(data.chunk_by_key(IVec3::ZERO).unwrap().revision(), rev_before + 1);
 }

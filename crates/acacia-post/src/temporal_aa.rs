@@ -65,8 +65,7 @@ pub enum TemporalAntiAliasingQuality {
 impl TemporalAntiAliasingQuality {
     /// The quality the authored setting `value` names: 0 low, 1 medium, 2
     /// high.
-    #[doc(hidden)]
-    pub fn from_index(value: u32) -> Option<Self> {
+    pub(crate) fn from_index(value: u32) -> Option<Self> {
         match value {
             0 => Some(Self::Low),
             1 => Some(Self::Medium),
@@ -76,8 +75,7 @@ impl TemporalAntiAliasingQuality {
     }
 
     /// The index the shader and the authored setting name this quality by.
-    #[doc(hidden)]
-    pub fn index(self) -> u32 {
+    pub(crate) fn index(self) -> u32 {
         match self {
             Self::Low => 0,
             Self::Medium => 1,

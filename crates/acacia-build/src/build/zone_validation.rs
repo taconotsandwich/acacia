@@ -76,10 +76,11 @@ pub(super) fn validate_zone_profile_payload(
     if type_name != ZoneProfile::TYPE_NAME {
         return Ok(None);
     }
-    let profile = ZoneProfile::decode(bytes, registry).map_err(|source| ZoneBuildError::DecodeProfile {
-        path: path.to_owned(),
-        source,
-    })?;
+    let profile =
+        acacia_zone::engine::decode_zone_profile(bytes, registry).map_err(|source| ZoneBuildError::DecodeProfile {
+            path: path.to_owned(),
+            source,
+        })?;
     Ok(Some(PackedZoneProfile {
         path: path.to_owned(),
         profile,

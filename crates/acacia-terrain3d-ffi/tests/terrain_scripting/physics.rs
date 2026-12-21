@@ -3,7 +3,7 @@
 //! every tile collider, not defaults of the managed wrapper.
 
 use super::{ProbeExports, setup_world, spawn_terrain_root, terrain_data};
-use acacia_terrain::{StreamingConfig, Terrain3D, TerrainData};
+use acacia_terrain::{StreamingConfig, Terrain3D};
 use glam::{UVec2, Vec2};
 
 const READ: i32 = 1;
@@ -14,22 +14,33 @@ fn script_reads_its_terrains_collider_material_from_the_terrain_data() {
     let probe = ProbeExports::resolve(host.runtime(), &assembly_dll, "TerrainPhysicsProbe");
     // Values unlike the managed defaults (1, 0, all layers, all layers) and
     // exact as `f32`, so the probe can report the masks in its float buffer.
-    let data = TerrainData {
+    use acacia_terrain::engine::terrain3d::{TerrainDataFields, new_terrain_data};
+    let data = new_terrain_data(TerrainDataFields {
+        grid_size: UVec2::ONE,
+        tile_world_size: 4.0,
+        height_range: (0.0, 100.0),
+        heightmap_resolution: super::RESOLUTION,
+        heightmap_format: acacia_core::HeightmapFormat::R16Unorm,
+        splatmap_resolution: super::RESOLUTION,
+        layers: Vec::new(),
+        collision_resolution: 0,
         friction: 0.25,
         restitution: 0.5,
         collision_groups_membership: 0b0101,
         collision_groups_filter: 0b0011_0000,
-        ..terrain_data()
-    };
-    let terrain = spawn_terrain_root(&mut world, data, |terrain_data| Terrain3D {
-        terrain_data,
-        grid_size: UVec2::ONE,
-        tile_world_size: 4.0,
-        world_origin_xz: Vec2::ZERO,
-        streaming_config: StreamingConfig::default(),
-        clipmap_levels: 6,
-        clipmap_base_resolution: 64,
-        collision_resolution: 0,
+        tile_path_prefix: String::new(),
+    });
+    let _ = terrain_data();
+    let terrain = spawn_terrain_root(&mut world, data, |terrain_data| {
+        Terrain3D::default()
+            .with_terrain_data(terrain_data)
+            .with_grid_size(UVec2::ONE)
+            .with_tile_world_size(4.0)
+            .with_world_origin_xz(Vec2::ZERO)
+            .with_streaming_config(StreamingConfig::default())
+            .with_clipmap_levels(6)
+            .with_clipmap_base_resolution(64)
+            .with_collision_resolution(0)
     });
 
     probe.run_on(&mut world, terrain, "TerrainPhysicsProbe");

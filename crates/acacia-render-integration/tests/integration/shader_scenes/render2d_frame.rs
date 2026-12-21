@@ -21,7 +21,7 @@ use acacia_shader_groups::CrateRegistry;
 use acacia_shader_test_support::{SIZE, loaded, shader_backend, texture};
 use acacia_tilemap::{
     TileCell2D, TileData2D, TileDef2D, Tilemap2D, TilemapGpuPreparedFrame, TilemapRenderPlugin2D,
-    TilemapRenderResources, Tileset2D,
+    TilemapRenderResources,
 };
 use glam::{IVec2, UVec2, Vec2};
 
@@ -94,11 +94,11 @@ pub(super) fn spawn_white_tile(app: &mut App, gpu: &GpuDevice) {
 /// on both axes.
 pub(super) fn spawn_tile(app: &mut App, gpu: &GpuDevice, texel: [u8; 4]) {
     let atlas = atlas(app, gpu, texel);
-    let tileset = loaded(Tileset2D {
+    let tileset = loaded(acacia_tilemap::engine::tilemap2d::new_tileset_2d(
         atlas,
-        tile_size: UVec2::splat(SIZE),
-        tiles: vec![TileDef2D::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(SIZE as f32)))],
-    });
+        UVec2::splat(SIZE),
+        vec![TileDef2D::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(SIZE as f32)))],
+    ));
     let mut tilemap = Tilemap2D::empty(
         tileset,
         Handle::<TileData2D>::new(AssetId::new()),

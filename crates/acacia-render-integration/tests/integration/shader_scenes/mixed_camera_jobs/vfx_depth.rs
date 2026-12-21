@@ -5,7 +5,7 @@ use acacia_particles3d::{CpuParticleSystem3D, GpuParticleSystem3D};
 use acacia_vfx::{ParticleColor, ParticleEffect, ParticleValue};
 
 const VFX: Extra = Extra {
-    registries: &[("acacia-vfx", acacia_vfx::unstable::SHADER_VARIANT_SETS)],
+    registries: &[("acacia-vfx", acacia_vfx::engine::SHADER_VARIANT_SETS)],
     setup: |_| {},
 };
 
@@ -27,12 +27,13 @@ fn assert_scaled_depth(on_gpu: bool) {
                 app.add_plugin(acacia_particles3d::ParticlePlugin3D);
                 app.add_plugin(acacia_particles3d::ParticleRenderPlugin3D);
                 let mut effect = ParticleEffect::default();
-                effect.lifecycle.max_particles = 4;
-                effect.emission.rate_over_time = ParticleValue::constant(0.0);
-                effect.initial.lifetime = ParticleValue::constant(10.0);
-                effect.initial.speed = ParticleValue::constant(0.0);
-                effect.initial.size = ParticleValue::constant(16.0);
-                effect.initial.color = ParticleColor::constant(glam::Vec4::new(1.0, 0.0, 0.0, 1.0));
+                acacia_vfx::engine::effect::lifecycle_mut(&mut effect).max_particles = 4;
+                acacia_vfx::engine::effect::emission_mut(&mut effect).rate_over_time = ParticleValue::constant(0.0);
+                acacia_vfx::engine::effect::initial_mut(&mut effect).lifetime = ParticleValue::constant(10.0);
+                acacia_vfx::engine::effect::initial_mut(&mut effect).speed = ParticleValue::constant(0.0);
+                acacia_vfx::engine::effect::initial_mut(&mut effect).size = ParticleValue::constant(16.0);
+                acacia_vfx::engine::effect::initial_mut(&mut effect).color =
+                    ParticleColor::constant(glam::Vec4::new(1.0, 0.0, 0.0, 1.0));
                 let id = AssetId::new();
                 let bytes = acacia_binary::binary_value::encode(&acacia_binary::to_value(&effect).unwrap()).unwrap();
                 let handle = app

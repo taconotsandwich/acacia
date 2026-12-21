@@ -37,10 +37,9 @@ fn bands() -> LodConfig {
 /// shortest honest route to a loaded handle.
 fn server_with_loaded_effect(id: AssetId, effect: &ParticleEffect) -> AssetServer {
     let mut server = AssetServer::new();
-    server.register_loader(acacia_vfx::unstable::component_kit::ParticleEffectLoader);
+    server.register_loader(acacia_vfx::engine::component_kit::ParticleEffectLoader);
     let value = acacia_binary::to_value(effect).expect("test effect serializes");
-    let handle =
-        server.load_from_bytes::<ParticleEffect>(id, &encode_binary_value(&value).unwrap());
+    let handle = server.load_from_bytes::<ParticleEffect>(id, &encode_binary_value(&value).unwrap());
     assert_eq!(
         handle.state(),
         AssetState::Loaded,
@@ -65,7 +64,7 @@ fn world_3d(effect_id: AssetId, effect: &ParticleEffect) -> World {
     world.register_event::<ParticleCollisionEvent3D>();
     world.register_event::<crate::ParticleSystemFinishedEvent3D>();
     world.insert_resource(server_with_loaded_effect(effect_id, effect));
-    world.insert_resource(acacia_vfx::unstable::component_kit::MeshSampleDataCache::new());
+    world.insert_resource(acacia_vfx::engine::component_kit::MeshSampleDataCache::new());
     world.insert_resource(crate::mesh::SOURCE);
     world.insert_resource(CompiledEffectCache::default());
     world.insert_resource(time_with_delta(DT));
@@ -91,10 +90,7 @@ fn spawn_camera_3d(world: &mut World, position: Vec3, camera: Camera3D) -> Entit
 
 fn spawn_emitter_3d(world: &mut World, effect_id: AssetId, position: Vec3) -> Entity {
     let entity = world.spawn();
-    world.add_component(
-        entity,
-        CpuParticleSystem3D::from_ref(AssetRef::new(effect_id)),
-    );
+    world.add_component(entity, CpuParticleSystem3D::from_ref(AssetRef::new(effect_id)));
     world.add_component(entity, transform_3d(position));
     entity
 }
@@ -118,7 +114,7 @@ fn simulate_3d_lod_bands_follow_camera_distance() {
     // camera-to-emitter distance is the only input that differs between them.
     let effect_id = AssetId::new();
     let mut effect = point_effect(RATE, 10.0);
-    effect.lod = Some(bands());
+    *acacia_vfx::engine::effect::lod_mut(&mut effect) = Some(bands());
 
     let mut world = world_3d(effect_id, &effect);
     spawn_camera_3d(&mut world, Vec3::ZERO, Camera3D::default());
@@ -151,7 +147,7 @@ fn simulate_3d_off_screen_emitter_freezes_when_effect_opts_out() {
     // test can separate them: +Z is in view, -Z is behind the camera.
     let effect_id = AssetId::new();
     let mut effect = point_effect(RATE, 10.0);
-    effect.culling.simulate_off_screen = false;
+    acacia_vfx::engine::effect::culling_mut(&mut effect).simulate_off_screen = false;
 
     let mut world = world_3d(effect_id, &effect);
     spawn_camera_3d(&mut world, Vec3::ZERO, Camera3D::default());
@@ -185,8 +181,8 @@ fn simulate_3d_without_camera_keeps_full_lod_and_never_culls() {
     // reported off-screen.
     let effect_id = AssetId::new();
     let mut effect = point_effect(RATE, 10.0);
-    effect.lod = Some(bands());
-    effect.culling.simulate_off_screen = false;
+    *acacia_vfx::engine::effect::lod_mut(&mut effect) = Some(bands());
+    acacia_vfx::engine::effect::culling_mut(&mut effect).simulate_off_screen = false;
 
     let mut world = world_3d(effect_id, &effect);
     let emitter = spawn_emitter_3d(&mut world, effect_id, Vec3::new(0.0, 0.0, 1000.0));
@@ -205,16 +201,10 @@ fn simulate_3d_ignores_disabled_cameras() {
     // no-camera behaviour rather than being culled by a camera nothing renders.
     let effect_id = AssetId::new();
     let mut effect = point_effect(RATE, 10.0);
-    effect.lod = Some(bands());
+    *acacia_vfx::engine::effect::lod_mut(&mut effect) = Some(bands());
 
     let mut world = world_3d(effect_id, &effect);
-    let camera = spawn_camera_3d(
-        &mut world,
-        Vec3::ZERO,
-        Camera3D {
-            ..Camera3D::default()
-        },
-    );
+    let camera = spawn_camera_3d(&mut world, Vec3::ZERO, Camera3D { ..Camera3D::default() });
     world.set_component_enabled::<Camera3D>(camera, false);
     let emitter = spawn_emitter_3d(&mut world, effect_id, Vec3::new(0.0, 0.0, 1000.0));
     run_simulate_3d(&mut world);
@@ -229,7 +219,7 @@ fn simulate_3d_measures_distance_from_the_highest_priority_camera() {
     // the same rule `frustum_cull_system` uses.
     let effect_id = AssetId::new();
     let mut effect = point_effect(RATE, 10.0);
-    effect.lod = Some(bands());
+    *acacia_vfx::engine::effect::lod_mut(&mut effect) = Some(bands());
 
     let mut world = world_3d(effect_id, &effect);
     spawn_camera_3d(

@@ -55,7 +55,7 @@ pub(crate) fn in_view<T: ZoneOverride>(world: &World, base: T) -> T {
     let Some(zones) = CurrentRenderZones::current(world) else {
         return base;
     };
-    zones.query.resolve_override(base.clone()).unwrap_or_else(|error| {
+    acacia_zone::engine::zone_query_resolve_override(&zones.query, base.clone()).unwrap_or_else(|error| {
         tracing::warn!("post zone evaluation failed: {error}");
         base
     })

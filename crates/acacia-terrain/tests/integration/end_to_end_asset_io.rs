@@ -13,7 +13,7 @@
 use acacia_core::{AssetId, HeightmapFormat};
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_terrain::tile_loader::{derived::rebuild_derived_tile_data, payload::encode_tile};
-use acacia_terrain::{HoleMask, TerrainTileData, TerrainTileDataLoader};
+use acacia_terrain::{HoleMask, TerrainTileDataLoader};
 use glam::UVec2;
 use std::fs;
 use std::path::PathBuf;
@@ -46,7 +46,8 @@ fn terrain_tile_round_trips_through_disk() {
         let value = ((i as u32 * u16::MAX as u32) / pixels as u32) as u16;
         heightmap.extend_from_slice(&value.to_le_bytes());
     }
-    let mut tile = TerrainTileData {
+    use acacia_terrain::engine::terrain3d as te;
+    let mut tile = te::new_terrain_tile_data(te::TerrainTileDataFields {
         coord: UVec2::new(3, 7),
         heightmap,
         heightmap_mips: Vec::new(),
@@ -54,7 +55,7 @@ fn terrain_tile_round_trips_through_disk() {
         hole_mask: HoleMask::new(resolution),
         detail_density: vec![0u8; pixels],
         normal_map: Vec::new(),
-    };
+    });
     rebuild_derived_tile_data(&mut tile, HeightmapFormat::R16Unorm, (0.0, 1.0), 1.0).expect("derive fixture data");
 
     let encoded = encode_tile(&tile, HeightmapFormat::R16Unorm).expect("encode");
@@ -65,13 +66,20 @@ fn terrain_tile_round_trips_through_disk() {
     let decoded = TerrainTileDataLoader
         .load(&bytes, &mut ctx)
         .expect("loader should parse typed terrain tile");
-    assert_eq!(decoded.coord, UVec2::new(3, 7));
-    assert_eq!(decoded.heightmap.len(), pixels * 2);
-    assert_eq!(decoded.heightmap, tile.heightmap, "heightmap bytes match");
-    assert_eq!(decoded.splatmaps.len(), 1);
-    assert_eq!(decoded.splatmaps[0], tile.splatmaps[0]);
-    assert_eq!(decoded.hole_mask.resolution(), resolution);
-    assert_eq!(decoded.detail_density.len(), pixels);
+    assert_eq!(te::terrain_tile_data_coord(&decoded), UVec2::new(3, 7));
+    assert_eq!(te::terrain_tile_data_heightmap(&decoded).len(), pixels * 2);
+    assert_eq!(
+        te::terrain_tile_data_heightmap(&decoded),
+        te::terrain_tile_data_heightmap(&tile),
+        "heightmap bytes match"
+    );
+    assert_eq!(te::terrain_tile_data_splatmaps(&decoded).len(), 1);
+    assert_eq!(
+        te::terrain_tile_data_splatmaps(&decoded)[0],
+        te::terrain_tile_data_splatmaps(&tile)[0]
+    );
+    assert_eq!(te::terrain_tile_data_hole_mask(&decoded).resolution(), resolution);
+    assert_eq!(te::terrain_tile_data_detail_density(&decoded).len(), pixels);
 
     let _ = fs::remove_dir_all(&dir);
 }

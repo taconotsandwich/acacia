@@ -6,7 +6,7 @@
 //! ([`ParticleBackend`]); [`VfxPlugin`] supplies their shared simulation
 //! resources and [`VfxRenderPlugin`] draws their registered views.
 //!
-//! The crate root is the whole supported API. [`unstable`] holds engine
+//! The crate root is the whole supported API. [`engine`] holds engine
 //! tooling hooks that may change in any release.
 //!
 //! # Model
@@ -396,12 +396,126 @@ pub use value::color::ParticleColor;
 pub use value::{ParticleValue, RandomMode, ValueType};
 
 /// Engine tooling hooks: node-descriptor registration for the authoring
-/// registry and the shader sources the offline compiler bakes.
+/// registry, effect field helpers, and the shader sources the offline
+/// compiler bakes.
 ///
 /// Nothing here is part of the supported API; game code should not depend on
 /// it.
-#[doc(hidden)]
-pub mod unstable {
+pub mod engine {
+    pub mod effect {
+        use crate::budget::CullingConfig;
+        use crate::effect::{
+            EmissionConfig, EmitterShapeDesc, InitialValues, LifecycleConfig, ModifierDesc, ParticleEffect,
+            RenderConfig, ShapeOptions, SubEmitterDesc,
+        };
+        use crate::events::{CollisionConfig, EventConfig};
+        use crate::lod::LodConfig;
+        use crate::parameters::ParameterDecl;
+
+        pub fn parameters(effect: &ParticleEffect) -> &[ParameterDecl] {
+            &effect.parameters
+        }
+
+        pub fn parameters_mut(effect: &mut ParticleEffect) -> &mut Vec<ParameterDecl> {
+            &mut effect.parameters
+        }
+
+        pub fn lifecycle(effect: &ParticleEffect) -> &LifecycleConfig {
+            &effect.lifecycle
+        }
+
+        pub fn lifecycle_mut(effect: &mut ParticleEffect) -> &mut LifecycleConfig {
+            &mut effect.lifecycle
+        }
+
+        pub fn emission(effect: &ParticleEffect) -> &EmissionConfig {
+            &effect.emission
+        }
+
+        pub fn emission_mut(effect: &mut ParticleEffect) -> &mut EmissionConfig {
+            &mut effect.emission
+        }
+
+        pub fn shape(effect: &ParticleEffect) -> &EmitterShapeDesc {
+            &effect.shape
+        }
+
+        pub fn shape_mut(effect: &mut ParticleEffect) -> &mut EmitterShapeDesc {
+            &mut effect.shape
+        }
+
+        pub fn shape_options(effect: &ParticleEffect) -> &ShapeOptions {
+            &effect.shape_options
+        }
+
+        pub fn shape_options_mut(effect: &mut ParticleEffect) -> &mut ShapeOptions {
+            &mut effect.shape_options
+        }
+
+        pub fn initial(effect: &ParticleEffect) -> &InitialValues {
+            &effect.initial
+        }
+
+        pub fn initial_mut(effect: &mut ParticleEffect) -> &mut InitialValues {
+            &mut effect.initial
+        }
+
+        pub fn modifiers(effect: &ParticleEffect) -> &[ModifierDesc] {
+            &effect.modifiers
+        }
+
+        pub fn modifiers_mut(effect: &mut ParticleEffect) -> &mut Vec<ModifierDesc> {
+            &mut effect.modifiers
+        }
+
+        pub fn render(effect: &ParticleEffect) -> &RenderConfig {
+            &effect.render
+        }
+
+        pub fn render_mut(effect: &mut ParticleEffect) -> &mut RenderConfig {
+            &mut effect.render
+        }
+
+        pub fn collision(effect: &ParticleEffect) -> &CollisionConfig {
+            &effect.collision
+        }
+
+        pub fn collision_mut(effect: &mut ParticleEffect) -> &mut CollisionConfig {
+            &mut effect.collision
+        }
+
+        pub fn events(effect: &ParticleEffect) -> &EventConfig {
+            &effect.events
+        }
+
+        pub fn events_mut(effect: &mut ParticleEffect) -> &mut EventConfig {
+            &mut effect.events
+        }
+
+        pub fn lod(effect: &ParticleEffect) -> Option<&LodConfig> {
+            effect.lod.as_ref()
+        }
+
+        pub fn lod_mut(effect: &mut ParticleEffect) -> &mut Option<LodConfig> {
+            &mut effect.lod
+        }
+
+        pub fn culling(effect: &ParticleEffect) -> &CullingConfig {
+            &effect.culling
+        }
+
+        pub fn culling_mut(effect: &mut ParticleEffect) -> &mut CullingConfig {
+            &mut effect.culling
+        }
+
+        pub fn sub_emitters(effect: &ParticleEffect) -> &[SubEmitterDesc] {
+            &effect.sub_emitters
+        }
+
+        pub fn sub_emitters_mut(effect: &mut ParticleEffect) -> &mut Vec<SubEmitterDesc> {
+            &mut effect.sub_emitters
+        }
+    }
     #[cfg(feature = "shader-authoring")]
     pub use crate::shader_registry::{
         DRAW_GPU, PARTICLE_COLLISION, PARTICLE_COMPACT, PARTICLE_EVENTS, PARTICLE_SIM, PARTICLE_SORT, PARTICLE_SPAWN,

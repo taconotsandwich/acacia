@@ -121,20 +121,20 @@ MipStreaming = false
         .get_component::<Terrain3D>(entity)
         .expect("Terrain3D component was attached");
 
-    assert_eq!(terrain.terrain_data.id(), data_id);
-    assert_eq!(terrain.grid_size, UVec2::new(4, 4));
-    assert!((terrain.tile_world_size - 256.0).abs() < 1e-5);
-    assert_eq!(terrain.world_origin_xz, Vec2::new(-64.0, 32.0));
-    assert_eq!(terrain.clipmap_levels, 5);
-    assert_eq!(terrain.clipmap_base_resolution, 128);
-    assert_eq!(terrain.collision_resolution, 65);
+    assert_eq!(terrain.terrain_data().id(), data_id);
+    assert_eq!(terrain.grid_size(), UVec2::new(4, 4));
+    assert!((terrain.tile_world_size() - 256.0).abs() < 1e-5);
+    assert_eq!(terrain.world_origin_xz(), Vec2::new(-64.0, 32.0));
+    assert_eq!(terrain.clipmap_levels(), 5);
+    assert_eq!(terrain.clipmap_base_resolution(), 128);
+    assert_eq!(terrain.collision_resolution(), 65);
 
     // Streaming sub-table is applied verbatim.
-    assert!((terrain.streaming_config.load_distance - 2000.0).abs() < 1e-3);
-    assert!((terrain.streaming_config.hysteresis_margin - 256.0).abs() < 1e-5);
-    assert_eq!(terrain.streaming_config.memory_budget_mb, 768);
-    assert_eq!(terrain.streaming_config.max_concurrent_loads, 6);
-    assert!(!terrain.streaming_config.mip_streaming);
+    assert!((terrain.streaming_config().load_distance - 2000.0).abs() < 1e-3);
+    assert!((terrain.streaming_config().hysteresis_margin - 256.0).abs() < 1e-5);
+    assert_eq!(terrain.streaming_config().memory_budget_mb, 768);
+    assert_eq!(terrain.streaming_config().max_concurrent_loads, 6);
+    assert!(!terrain.streaming_config().mip_streaming);
 
     let encoded = (descriptor
         .serialize_fn
@@ -178,17 +178,17 @@ TileWorldSize = 128.0
     (descriptor.deserialize_fn)(&mut world, entity, &value).expect("descriptor accepts the minimal schema");
 
     let terrain = world.get_component::<Terrain3D>(entity).unwrap();
-    assert_eq!(terrain.terrain_data.id(), data_id);
-    assert_eq!(terrain.grid_size, UVec2::new(2, 2));
-    assert!((terrain.tile_world_size - 128.0).abs() < 1e-5);
+    assert_eq!(terrain.terrain_data().id(), data_id);
+    assert_eq!(terrain.grid_size(), UVec2::new(2, 2));
+    assert!((terrain.tile_world_size() - 128.0).abs() < 1e-5);
     // Defaults:
-    assert_eq!(terrain.world_origin_xz, Vec2::ZERO);
-    assert_eq!(terrain.clipmap_levels, 6);
-    assert_eq!(terrain.clipmap_base_resolution, 64);
-    assert_eq!(terrain.collision_resolution, 0);
+    assert_eq!(terrain.world_origin_xz(), Vec2::ZERO);
+    assert_eq!(terrain.clipmap_levels(), 6);
+    assert_eq!(terrain.clipmap_base_resolution(), 64);
+    assert_eq!(terrain.collision_resolution(), 0);
 
     // StreamingConfig defaults pulled straight from
     // `StreamingConfig::default()`.
     let defaults = StreamingConfig::default();
-    assert_eq!(terrain.streaming_config, defaults);
+    assert_eq!(terrain.streaming_config(), defaults);
 }

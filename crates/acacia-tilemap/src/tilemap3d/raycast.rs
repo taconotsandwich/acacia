@@ -48,7 +48,7 @@ impl Tilemap3D {
     ///
     /// `None` when the ray hits no cell within reach, when `direction` is
     /// zero or not finite, or when the transform has no inverse.
-    pub fn raycast(
+    pub(crate) fn raycast_world(
         &self,
         origin: Vec3,
         direction: Vec3,
@@ -126,7 +126,7 @@ fn walk(data: &TileData3D, origin: Vec3, direction: Vec3, max_distance: f32) -> 
 
     while t <= end && bounds.contains(cell) {
         let key = chunk_key(cell);
-        match data.chunk(key).filter(|chunk| !chunk.is_empty()) {
+        match data.chunk_by_key(key).filter(|chunk| !chunk.is_empty()) {
             Some(chunk) => {
                 let value = chunk.get(local_index(cell));
                 if !value.is_empty() {

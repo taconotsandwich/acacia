@@ -108,9 +108,14 @@ fn changing_tile_world_size_rebuilds_decoded_normal_map() {
     )
     .expect("decode second tile");
 
-    assert_eq!(first_tile.heightmap, second_tile.heightmap);
+    use acacia_terrain::engine::terrain3d::{terrain_tile_data_heightmap, terrain_tile_data_normal_map};
+    assert_eq!(
+        terrain_tile_data_heightmap(&first_tile),
+        terrain_tile_data_heightmap(&second_tile)
+    );
     assert_ne!(
-        first_tile.normal_map, second_tile.normal_map,
+        terrain_tile_data_normal_map(&first_tile),
+        terrain_tile_data_normal_map(&second_tile),
         "tile_world_size change must recompute normal map slopes"
     );
 }

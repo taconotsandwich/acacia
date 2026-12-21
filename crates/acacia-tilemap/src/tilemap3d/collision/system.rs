@@ -140,7 +140,7 @@ fn plan(world: &World, entity: Entity) -> Option<Plan> {
         removed: Vec::new(),
     };
     for &key in &keys {
-        let chunk = cells.chunk(key).expect("listed chunk keys exist");
+        let chunk = cells.chunk_by_key(key).expect("listed chunk keys exist");
         let built = state.as_deref().and_then(|state| state.built_revision(key));
         if !rebuild_all && built == Some(chunk.revision()) {
             continue;

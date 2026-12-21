@@ -123,7 +123,7 @@ fn decode_point(component: &str, field: &str, value: &Value) -> Result<ShapePoin
         corner: group_key(component, "Corner", table, true)?,
     };
     point
-        .validate()
+        .validate_fields()
         .map_err(|error| acacia_node::node_component::field_error(component, field, error.to_string()))?;
     Ok(point)
 }

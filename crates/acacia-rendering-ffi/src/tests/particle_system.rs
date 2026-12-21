@@ -7,7 +7,7 @@ use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{
     FfiColor, FfiParticleEmitParams, FfiParticleParameterValue, FfiParticleSystem, FfiParticleSystemStatus, StatusCode,
 };
-use acacia_vfx::unstable::component_kit::{EmitterCore, ParticleSystemComponent};
+use acacia_vfx::engine::component_kit::{EmitterCore, ParticleSystemComponent};
 use acacia_vfx::{
     ParameterDecl, Particle, ParticleBackend, ParticleEffect, ParticleEmitParams, ParticleFinishedAction,
     ParticleParameterOverrides, ParticleParameters, ParticleParametersMut, ParticleSeedMode, ParticleStopBehavior,
@@ -28,13 +28,11 @@ acacia_vfx::define_particle_events! {
 
 acacia_vfx::define_particle_system! {
     TestCpuSystem, Vec3, Quat, "3D", Cpu,
-    shadow = TestCpuAuthored = "TestCpuAuthored",
     events = TestEvents, TestDeathEvent, TestCollisionEvent
 }
 
 acacia_vfx::define_particle_system! {
     TestGpuSystem, Vec3, Quat, "3D", Gpu,
-    shadow = TestGpuAuthored = "TestGpuAuthored",
     events = TestEvents, TestDeathEvent, TestCollisionEvent
 }
 
@@ -228,8 +226,7 @@ fn particle_system_get_parameter_encodes_declared_float_values() {
     let m = meta();
 
     let mut effect = ParticleEffect::default();
-    effect
-        .parameters
+    acacia_vfx::engine::effect::parameters_mut(&mut effect)
         .push(ParameterDecl::new("intensity", Value::from_f32(1.25)));
 
     enter_world(&mut world, |scope| {

@@ -12,7 +12,7 @@ Package: `acacia-rendering`. Zone: runtime.
 - Defines no concrete component. `acacia-particles3d` and
   `acacia-particles2d` invoke `define_particle_system!`, register their
   views, GPU executors and node descriptors through
-  `unstable::component_kit`, and supply a `CollisionProvider` over
+  `engine::component_kit`, and supply a `CollisionProvider` over
   physics.
 - Depends on no 2D or 3D renderer, no physics crate and no scripting
   crate. The C ABI lives in `acacia-rendering-ffi` (`particle_system`)
@@ -102,8 +102,8 @@ Package: `acacia-rendering`. Zone: runtime.
    the child asset and stop at one level (`SUB_EMITTER_CHAIN_LIMIT`).
 7. Documents require a schema field matching `CURRENT_SCHEMA`. The
    loader refuses both unknown keys and effects with validation errors.
-8. The crate root is the supported API; `unstable` is `#[doc(hidden)]`
-   engine plumbing that changes with its callers.
+8. The crate root is the supported API; `engine` holds engine plumbing
+   that changes with its callers.
 9. `authoring`, `shader-authoring` and `ui-authoring` are tooling features
    no game-linked edge turns on (`edge-feature-purity`).
 
@@ -130,7 +130,7 @@ Package: `acacia-rendering`. Zone: runtime.
 - `tests/integration/`: `api_surface` pins signatures at compile time;
   `api_snapshot` is an `insta` snapshot of the root exports of
   `acacia_vfx`, `acacia_particles3d` and `acacia_particles2d`, parsed
-  with `syn` and macros expanded, `unstable` left out: a difference is an
+  with `syn` and macros expanded, `engine` left out: a difference is an
   API change. `spec` checks `CAPABILITIES` against the validator;
   `example_effects` checks each `tests/fixtures/effects/*.acaciadata`
   against its `# targets:` and `# rejects:` lines.
@@ -142,5 +142,5 @@ Package: `acacia-rendering`. Zone: runtime.
 ## Entry points
 
 - `VfxPlugin`, `VfxRenderPlugin` (`build_particle_plugin`, `build_particle_render_plugin`).
-- `unstable::component_kit` hooks (`register_vfx_view`, `register_gpu_particle_system`, `register_particle_system_descriptor`), `SHADER_VARIANT_SETS`, `ui`.
+- `engine::component_kit` hooks (`register_vfx_view`, `register_gpu_particle_system`, `register_particle_system_descriptor`), `SHADER_VARIANT_SETS`, `ui`.
 - `script`: opt-in script surface re-exporting `ParticleEffect`, parameter and particle state enums.

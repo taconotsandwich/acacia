@@ -44,7 +44,7 @@ macro_rules! unresolved_transition {
                 {
                     let emitter = world.get_component_mut::<$cpu>(cpu).unwrap();
                     assert_eq!(emitter.set_particles(&particles), 4);
-                    emitter.effect = AssetRef::new(unavailable);
+                    emitter.set_effect(AssetRef::new(unavailable));
                     assert_eq!(
                         emitter.parameters().get("scale"),
                         None,
@@ -52,27 +52,30 @@ macro_rules! unresolved_transition {
                     );
                     assert_eq!(emitter.set_particles(&particles), 0);
                 }
-                world.get_component_mut::<$gpu>(gpu).unwrap().effect = AssetRef::new(unavailable);
+                world
+                    .get_component_mut::<$gpu>(gpu)
+                    .unwrap()
+                    .set_effect(AssetRef::new(unavailable));
                 update(&mut world);
                 {
                     let emitter = world.get_component_mut::<$cpu>(cpu).unwrap();
                     assert!(!emitter.parameters().has("scale"));
                     assert!(emitter.core().declared.is_empty());
                     assert_eq!(emitter.core().effect_max, None);
-                    emitter.max_particles = 20;
+                    emitter.set_max_particles(20);
                     assert_eq!(
                         emitter.set_particles(&particles),
                         0,
                         "override needs a resolved effect"
                     );
-                    emitter.max_particles = 0;
-                    emitter.effect = AssetRef::new(id);
+                    emitter.set_max_particles(0);
+                    emitter.set_effect(AssetRef::new(id));
                 }
                 {
                     let emitter = world.get_component_mut::<$gpu>(gpu).unwrap();
                     assert_eq!(emitter.parameters().get("scale"), None);
                     assert!(!emitter.parameters().has("scale"));
-                    emitter.effect = AssetRef::new(id);
+                    emitter.set_effect(AssetRef::new(id));
                 }
                 update(&mut world);
                 assert_eq!(
@@ -86,8 +89,14 @@ macro_rules! unresolved_transition {
                 );
             }
             let next = AssetId::new();
-            world.get_component_mut::<$cpu>(cpu).unwrap().effect = AssetRef::new(next);
-            world.get_component_mut::<$gpu>(gpu).unwrap().effect = AssetRef::new(next);
+            world
+                .get_component_mut::<$cpu>(cpu)
+                .unwrap()
+                .set_effect(AssetRef::new(next));
+            world
+                .get_component_mut::<$gpu>(gpu)
+                .unwrap()
+                .set_effect(AssetRef::new(next));
             update(&mut world);
             effect.lifecycle.max_particles = 2;
             effect.parameters = vec![ParameterDecl::new("next", Value::from_f32(5.0))];

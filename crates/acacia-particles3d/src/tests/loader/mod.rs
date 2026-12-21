@@ -31,8 +31,8 @@ mesh = "{render_mesh}"
 "#,
     ));
     let effect = effect.expect("effect with meshes should load");
-    assert_eq!(effect.render.mode, RenderMode::Mesh);
-    assert_eq!(effect.render.mesh.id(), render_mesh);
+    assert_eq!(acacia_vfx::engine::effect::render(&effect).mode, RenderMode::Mesh);
+    assert_eq!(acacia_vfx::engine::effect::render(&effect).mesh.id(), render_mesh);
     assert_eq!(ctx.dependencies, vec![render_mesh, shape_mesh]);
 }
 
@@ -40,6 +40,6 @@ mesh = "{render_mesh}"
 fn omitted_mesh_is_not_a_dependency() {
     let (effect, ctx) = load(&format!("schema = {CURRENT_SCHEMA}\n[render]\nmode = \"Mesh\"\n"));
     let effect = effect.expect("effect without mesh should load");
-    assert!(effect.render.mesh.is_nil());
+    assert!(acacia_vfx::engine::effect::render(&effect).mesh.is_nil());
     assert!(ctx.dependencies.is_empty());
 }

@@ -130,12 +130,12 @@ pub(super) fn tilemap_prepared_cache_key(
 ) -> TilemapPreparedCacheKey {
     TilemapPreparedCacheKey {
         entity,
-        tilemap_revision: tilemap.revision(),
+        tilemap_revision: tilemap.content_revision(),
         cell_bounds: tilemap.cell_bounds(),
         projection_kind: tilemap.projection() as u32,
         world_origin: [world_origin.x.to_bits(), world_origin.y.to_bits()],
-        sort_layer: tilemap.sort_layer,
-        sort_order: tilemap.sort_order,
+        sort_layer: tilemap.sort_layer(),
+        sort_order: tilemap.sort_order(),
         atlas_index,
         atlas_asset,
         atlas_texture,
@@ -328,8 +328,8 @@ pub(crate) fn prepare_tilemap_frame(world: &mut World, camera: Option<&RenderCam
             None => continue,
         };
         let tile_world_size = Vec2::new(
-            tileset.tile_size.x as f32 / ppu.abs().max(f32::EPSILON),
-            tileset.tile_size.y as f32 / ppu.abs().max(f32::EPSILON),
+            tileset.tile_size().x as f32 / ppu.abs().max(f32::EPSILON),
+            tileset.tile_size().y as f32 / ppu.abs().max(f32::EPSILON),
         );
         let tile_geom_key = tilemap_geometry_table_key(tileset_asset, &tileset, tile_world_size);
         let tile_uvs_key = tilemap_lookup_table_key(tileset_asset, &tileset, &atlas);

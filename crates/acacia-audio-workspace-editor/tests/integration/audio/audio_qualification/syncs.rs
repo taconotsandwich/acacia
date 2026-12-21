@@ -170,16 +170,10 @@ fn heard_from_the_yard(flow: &Flow, wall: Option<&AudioSurfaceMaterial>) -> f32 
             room_tone_volume: 1.0,
             wall_material,
         };
-        let walls = Zone3D {
-            shape: ZoneShape3D::Box {
-                size: [10.0, 6.0, 8.0].into(),
-            },
-            ..Default::default()
-        };
-        let open = Zone3D {
-            shape: ZoneShape3D::Sphere { radius: 10.0 },
-            ..Default::default()
-        };
+        let walls = Zone3D::default().with_shape(ZoneShape3D::Box {
+            size: [10.0, 6.0, 8.0].into(),
+        });
+        let open = Zone3D::default().with_shape(ZoneShape3D::Sphere { radius: 10.0 });
         world.add_component(hall, room("Hall", wall_material));
         world.add_component(hall, walls);
         world.add_component(yard, room("Yard", None));

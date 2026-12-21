@@ -28,7 +28,7 @@ impl ColliderDependencies {
     ) -> Self {
         Self {
             tileset_id,
-            tile_size: tileset.tile_size,
+            tile_size: tileset.tile_size(),
             tileset,
             bounds,
             projection,
@@ -39,7 +39,7 @@ impl ColliderDependencies {
     fn matches(&self, tilemap: &Tilemap2D, tileset: &Arc<Tileset2D>, ppu: f32) -> bool {
         self.tileset_id == tilemap.tileset().id()
             && Arc::ptr_eq(&self.tileset, tileset)
-            && self.tile_size == tileset.tile_size
+            && self.tile_size == tileset.tile_size()
             && self.bounds == tilemap.cell_bounds()
             && self.projection == tilemap.projection()
             && self.ppu_bits == ppu.to_bits()
@@ -79,7 +79,7 @@ impl TilemapColliderState {
     }
 
     pub(super) fn is_current(&self, tilemap: &Tilemap2D, tileset: &Arc<Tileset2D>, ppu: f32) -> bool {
-        self.tilemap_revision == tilemap.revision() && self.dependencies_match(tilemap, tileset, ppu)
+        self.tilemap_revision == tilemap.content_revision() && self.dependencies_match(tilemap, tileset, ppu)
     }
 }
 

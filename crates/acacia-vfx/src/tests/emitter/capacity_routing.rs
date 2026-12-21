@@ -16,17 +16,17 @@ fn cap(emitter: &TestCpuSystem, effect: &ParticleEffect) -> u32 {
 #[test]
 fn default_emitter_takes_its_cap_from_the_effect() {
     let emitter = TestCpuSystem::default();
-    assert_eq!(emitter.max_particles, 0, "0 means: use the effect's cap");
+    assert_eq!(emitter.max_particles(), 0, "0 means: use the effect's cap");
     assert_eq!(cap(&emitter, &effect_with_cap(48)), 48);
 }
 
 #[test]
 fn a_non_zero_component_cap_overrides_the_effect() {
     let mut emitter = TestCpuSystem::default();
-    emitter.max_particles = 12;
+    emitter.set_max_particles(12);
     assert_eq!(cap(&emitter, &effect_with_cap(48)), 12);
     // Overriding upward is allowed too: the component is the instance's say.
-    emitter.max_particles = 96;
+    emitter.set_max_particles(96);
     assert_eq!(cap(&emitter, &effect_with_cap(48)), 96);
 }
 
@@ -44,14 +44,14 @@ fn cpu_simulation_caps_a_zero_cap_emitter_at_the_effects_cap() {
 fn a_node_file_without_max_particles_deserializes_to_the_effect_cap() {
     // Older node files omit the field: it must not mean "zero particles".
     let mut authored = TestCpuSystem::from_ref(AssetRef::new(AssetId::new()));
-    authored.max_particles = 7;
+    authored.set_max_particles(7);
     let mut document = serde_json::to_value(&authored).expect("serialize");
     document
         .as_object_mut()
         .expect("emitter serializes as a table")
         .remove("max_particles");
     let emitter: TestCpuSystem = serde_json::from_value(document).expect("deserialize");
-    assert_eq!(emitter.max_particles, 0);
+    assert_eq!(emitter.max_particles(), 0);
     assert_eq!(cap(&emitter, &effect_with_cap(300)), 300);
 }
 
@@ -99,7 +99,7 @@ fn a_write_keeps_the_first_capped_particles() {
     let xs: Vec<f32> = kept.iter().map(|particle| particle.position.x).collect();
     assert_eq!(xs, (0..10).map(|i| i as f32).collect::<Vec<_>>());
 
-    emitter.max_particles = 3;
+    emitter.set_max_particles(3);
     assert_eq!(emitter.set_particles(&particles), 3, "the system's own cap wins");
 }
 
@@ -111,7 +111,7 @@ fn raising_the_cap_while_full_keeps_every_particle() {
     assert_eq!(emitter.particle_count(), 5, "10 asked for, 5 fit");
     let seeds = emitter.particles().seeds().to_vec();
 
-    emitter.max_particles = 20;
+    emitter.set_max_particles(20);
     emitter.simulate_step(&effect, 0.25, Vec3::ZERO, Quat::IDENTITY);
     assert_eq!(emitter.particle_count(), 15);
     assert_eq!(&emitter.particles().seeds()[..5], &seeds[..]);
@@ -124,7 +124,7 @@ fn lowering_the_cap_drains_without_killing() {
     emitter.simulate_step(&effect, 0.5, Vec3::ZERO, Quat::IDENTITY);
     assert_eq!(emitter.particle_count(), 20);
 
-    emitter.max_particles = 5;
+    emitter.set_max_particles(5);
     emitter.simulate_step(&effect, 0.5, Vec3::ZERO, Quat::IDENTITY);
     assert_eq!(
         emitter.particle_count(),

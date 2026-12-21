@@ -209,14 +209,14 @@ pub fn crowded_world() -> World {
             _ => ZoneShape3D::Sphere { radius: 2.0 },
         };
         let offset = index as f32 / ZONES as f32;
-        let zone = Zone3D {
-            shape,
-            priority: (index * 7 % 13) as i32 - 6,
-            blend_distance: 4.0,
-            weight: 0.5 + offset * 0.5,
-            profile: loaded(ZoneProfile::new().with(&binding::<Fog>(&world), fog(offset)).unwrap()),
-            ..Zone3D::default()
-        };
+        let zone = Zone3D::default()
+            .with_shape(shape)
+            .with_priority((index * 7 % 13) as i32 - 6)
+            .with_blend_distance(4.0)
+            .with_weight(0.5 + offset * 0.5)
+            .with_profile(loaded(
+                ZoneProfile::new().with(&binding::<Fog>(&world), fog(offset)).unwrap(),
+            ));
         let entity = world.spawn();
         world.add_component(entity, zone);
         world.add_component(
@@ -241,14 +241,14 @@ pub fn crowded_world_2d() -> World {
             _ => ZoneShape2D::Circle { radius: 2.0 },
         };
         let offset = index as f32 / ZONES as f32;
-        let zone = Zone2D {
-            shape,
-            priority: (index * 7 % 13) as i32 - 6,
-            blend_distance: 4.0,
-            weight: 0.5 + offset * 0.5,
-            profile: loaded(ZoneProfile::new().with(&binding::<Fog>(&world), fog(offset)).unwrap()),
-            ..Zone2D::default()
-        };
+        let zone = Zone2D::default()
+            .with_shape(shape)
+            .with_priority((index * 7 % 13) as i32 - 6)
+            .with_blend_distance(4.0)
+            .with_weight(0.5 + offset * 0.5)
+            .with_profile(loaded(
+                ZoneProfile::new().with(&binding::<Fog>(&world), fog(offset)).unwrap(),
+            ));
         let entity = world.spawn();
         world.add_component(entity, zone);
         world.add_component(
@@ -277,14 +277,12 @@ pub fn crowded_multi_type_world_3d() -> (World, BenchBindings) {
         let entity = world.spawn();
         world.add_component(
             entity,
-            Zone3D {
-                shape,
-                priority: (index * 7 % 13) as i32 - 6,
-                blend_distance: 4.0,
-                weight: 0.5 + offset * 0.5,
-                profile: handles[index % handles.len()].clone(),
-                ..Zone3D::default()
-            },
+            Zone3D::default()
+                .with_shape(shape)
+                .with_priority((index * 7 % 13) as i32 - 6)
+                .with_blend_distance(4.0)
+                .with_weight(0.5 + offset * 0.5)
+                .with_profile(handles[index % handles.len()].clone()),
         );
         world.add_component(
             entity,
@@ -314,14 +312,12 @@ pub fn crowded_multi_type_world_2d() -> (World, BenchBindings) {
         let entity = world.spawn();
         world.add_component(
             entity,
-            Zone2D {
-                shape,
-                priority: (index * 7 % 13) as i32 - 6,
-                blend_distance: 4.0,
-                weight: 0.5 + offset * 0.5,
-                profile: handles[index % handles.len()].clone(),
-                ..Zone2D::default()
-            },
+            Zone2D::default()
+                .with_shape(shape)
+                .with_priority((index * 7 % 13) as i32 - 6)
+                .with_blend_distance(4.0)
+                .with_weight(0.5 + offset * 0.5)
+                .with_profile(handles[index % handles.len()].clone()),
         );
         world.add_component(
             entity,
@@ -384,14 +380,13 @@ pub fn sparse_world_3d() -> (World, BenchBindings) {
         let e = world.spawn();
         world.add_component(
             e,
-            Zone3D {
-                shape,
-                priority,
-                blend_distance,
-                weight: 0.8,
-                layers: 1,
-                profile: handles[idx].clone(),
-            },
+            Zone3D::default()
+                .with_shape(shape)
+                .with_priority(priority)
+                .with_blend_distance(blend_distance)
+                .with_weight(0.8)
+                .with_layers(1)
+                .with_profile(handles[idx].clone()),
         );
         world.add_component(
             e,
@@ -431,14 +426,13 @@ pub fn sparse_world_3d() -> (World, BenchBindings) {
         let e = world.spawn();
         world.add_component(
             e,
-            Zone3D {
-                shape,
-                priority: (i % 11) as i32 - 5,
-                blend_distance: 2.0,
-                weight: 0.75,
-                layers,
-                profile: handles[i % handles.len()].clone(),
-            },
+            Zone3D::default()
+                .with_shape(shape)
+                .with_priority((i % 11) as i32 - 5)
+                .with_blend_distance(2.0)
+                .with_weight(0.75)
+                .with_layers(layers)
+                .with_profile(handles[i % handles.len()].clone()),
         );
         world.add_component(
             e,
@@ -493,14 +487,13 @@ pub fn sparse_world_2d() -> (World, BenchBindings) {
         let e = world.spawn();
         world.add_component(
             e,
-            Zone2D {
-                shape,
-                priority,
-                blend_distance,
-                weight: 0.8,
-                layers: 1,
-                profile: handles[idx].clone(),
-            },
+            Zone2D::default()
+                .with_shape(shape)
+                .with_priority(priority)
+                .with_blend_distance(blend_distance)
+                .with_weight(0.8)
+                .with_layers(1)
+                .with_profile(handles[idx].clone()),
         );
         world.add_component(
             e,
@@ -534,14 +527,13 @@ pub fn sparse_world_2d() -> (World, BenchBindings) {
         let e = world.spawn();
         world.add_component(
             e,
-            Zone2D {
-                shape,
-                priority: (i % 11) as i32 - 5,
-                blend_distance: 2.0,
-                weight: 0.75,
-                layers,
-                profile: handles[i % handles.len()].clone(),
-            },
+            Zone2D::default()
+                .with_shape(shape)
+                .with_priority((i % 11) as i32 - 5)
+                .with_blend_distance(2.0)
+                .with_weight(0.75)
+                .with_layers(layers)
+                .with_profile(handles[i % handles.len()].clone()),
         );
         world.add_component(
             e,
@@ -579,14 +571,13 @@ pub fn complex_shapes_world_3d() -> (World, BenchBindings) {
         let e = world.spawn();
         world.add_component(
             e,
-            Zone3D {
-                shape,
-                priority: (index * 7 % 13) as i32 - 6,
-                blend_distance: 4.0,
-                weight: 0.5 + offset * 0.5,
-                layers: 1,
-                profile: handles[index % handles.len()].clone(),
-            },
+            Zone3D::default()
+                .with_shape(shape)
+                .with_priority((index * 7 % 13) as i32 - 6)
+                .with_blend_distance(4.0)
+                .with_weight(0.5 + offset * 0.5)
+                .with_layers(1)
+                .with_profile(handles[index % handles.len()].clone()),
         );
         world.add_component(
             e,
@@ -621,14 +612,13 @@ pub fn complex_shapes_world_2d() -> (World, BenchBindings) {
         let e = world.spawn();
         world.add_component(
             e,
-            Zone2D {
-                shape,
-                priority: (index * 7 % 13) as i32 - 6,
-                blend_distance: 4.0,
-                weight: 0.5 + offset * 0.5,
-                layers: 1,
-                profile: handles[index % handles.len()].clone(),
-            },
+            Zone2D::default()
+                .with_shape(shape)
+                .with_priority((index * 7 % 13) as i32 - 6)
+                .with_blend_distance(4.0)
+                .with_weight(0.5 + offset * 0.5)
+                .with_layers(1)
+                .with_profile(handles[index % handles.len()].clone()),
         );
         world.add_component(
             e,
@@ -724,7 +714,7 @@ impl DirtyZoneRig3D {
         Zones::prepare(&mut world);
         let mut entities = Vec::new();
         world.query_each::<(Entity, &Zone3D), acacia_ecs::Active, ()>(|(e, zone)| {
-            if !matches!(zone.shape, ZoneShape3D::Global) {
+            if !matches!(zone.shape(), ZoneShape3D::Global) {
                 entities.push(e);
             }
         });
@@ -761,7 +751,7 @@ impl DirtyZoneRig2D {
         Zones::prepare(&mut world);
         let mut entities = Vec::new();
         world.query_each::<(Entity, &Zone2D), acacia_ecs::Active, ()>(|(e, zone)| {
-            if !matches!(zone.shape, ZoneShape2D::Global) {
+            if !matches!(zone.shape(), ZoneShape2D::Global) {
                 entities.push(e);
             }
         });
@@ -794,7 +784,7 @@ impl DirtyProfileRig {
         let mut handle = None;
         world.query_each::<&Zone3D, acacia_ecs::Active, ()>(|zone| {
             if handle.is_none() {
-                handle = Some(zone.profile.clone());
+                handle = Some(zone.profile().clone());
             }
         });
         let variants = [full_profile(&world, &b, 0.25, 0), full_profile(&world, &b, 0.75, 1)];
@@ -811,7 +801,7 @@ impl DirtyProfileRig {
         let mut handle = None;
         world.query_each::<&Zone2D, acacia_ecs::Active, ()>(|zone| {
             if handle.is_none() {
-                handle = Some(zone.profile.clone());
+                handle = Some(zone.profile().clone());
             }
         });
         let variants = [full_profile(&world, &b, 0.25, 0), full_profile(&world, &b, 0.75, 1)];

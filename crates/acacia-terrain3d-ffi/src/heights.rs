@@ -81,7 +81,7 @@ pub unsafe extern "C" fn acacia_terrain3d_write_heights(
             };
             let mut working: TerrainTileData = (*current).clone();
             write_heights_region(
-                &mut working.heightmap,
+                acacia_terrain::engine::terrain3d::terrain_tile_data_heightmap_mut(&mut working),
                 parts.format,
                 parts.resolution,
                 parts.height_range,
@@ -172,7 +172,7 @@ pub unsafe extern "C" fn acacia_terrain3d_read_heights(
                 for col in 0..region.width {
                     let idx = (row as usize) * (region.width as usize) + (col as usize);
                     out[idx].write(sample_height_nearest(
-                        &tile_data.heightmap,
+                        acacia_terrain::engine::terrain3d::terrain_tile_data_heightmap(&tile_data),
                         parts.format,
                         parts.resolution,
                         parts.height_range,

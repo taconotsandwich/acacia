@@ -77,7 +77,7 @@ impl WaterSurfaces {
                 .position(|placed| placed.entity == entity && placed.authored.raises_the_same_waves_as(authored))
                 .map(|index| previous.swap_remove(index).waves);
             let mut waves = kept.unwrap_or_else(|| {
-                SurfaceWaves::new(&authored.spectrum(), authored.choppiness, u64::from(authored.seed))
+                SurfaceWaves::new(&authored.wave_spectrum(), authored.choppiness, u64::from(authored.seed))
             });
             waves.advance_to(time);
             self.placed.push(PlacedSurface {

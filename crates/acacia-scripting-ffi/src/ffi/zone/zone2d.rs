@@ -21,7 +21,7 @@ fn revision_of(world: &World, entity: Entity, zone: &Zone2D) -> u64 {
         .get_resource::<ZoneRevisions>()
         .map_or(0, |revisions| revisions.seq_2d(entity));
     let mut hash = FNV_OFFSET;
-    match &zone.shape {
+    match zone.shape() {
         ZoneShape2D::Global => fnv_write(&mut hash, &[0]),
         ZoneShape2D::Rect { size } => {
             fnv_write(&mut hash, &[1]);
@@ -46,11 +46,11 @@ fn revision_of(world: &World, entity: Entity, zone: &Zone2D) -> u64 {
             }
         }
     }
-    fnv_write(&mut hash, &zone.priority.to_le_bytes());
-    fnv_write(&mut hash, &zone.blend_distance.to_bits().to_le_bytes());
-    fnv_write(&mut hash, &zone.weight.to_bits().to_le_bytes());
-    fnv_write(&mut hash, &zone.layers.to_le_bytes());
-    fnv_write(&mut hash, zone.profile.id().value().as_bytes());
+    fnv_write(&mut hash, &zone.priority().to_le_bytes());
+    fnv_write(&mut hash, &zone.blend_distance().to_bits().to_le_bytes());
+    fnv_write(&mut hash, &zone.weight().to_bits().to_le_bytes());
+    fnv_write(&mut hash, &zone.layers().to_le_bytes());
+    fnv_write(&mut hash, zone.profile().id().value().as_bytes());
     combine_revision(seq, hash)
 }
 
@@ -80,20 +80,19 @@ pub(super) fn decode_shape_2d(
 
 fn decode(data: &FfiZone2D, points: &[Vec2]) -> Result<ZoneShape2D, StatusCode> {
     let shape = decode_shape_2d(data.shape, data.size, data.radius, data.half_height, points)?;
-    let probe = Zone2D {
-        shape: shape.clone(),
-        priority: data.priority,
-        blend_distance: data.blend_distance,
-        weight: data.weight,
-        layers: data.layers,
-        profile: Handle::new(AssetId::NIL),
-    };
+    let probe = Zone2D::default()
+        .with_shape(shape.clone())
+        .with_priority(data.priority)
+        .with_blend_distance(data.blend_distance)
+        .with_weight(data.weight)
+        .with_layers(data.layers)
+        .with_profile(Handle::new(AssetId::NIL));
     probe.validate().map_err(zone_error)?;
     Ok(shape)
 }
 
 fn encode(world: &World, entity: Entity, zone: &Zone2D) -> FfiZone2D {
-    let (shape, size, radius, half_height, point_count) = match &zone.shape {
+    let (shape, size, radius, half_height, point_count) = match zone.shape() {
         ZoneShape2D::Global => (FfiZoneShape2D::GLOBAL, Vec2::ZERO, 0.0, 0.0, 0),
         ZoneShape2D::Rect { size } => (FfiZoneShape2D::RECT, *size, 0.0, 0.0, 0),
         ZoneShape2D::Circle { radius } => (FfiZoneShape2D::CIRCLE, Vec2::ZERO, *radius, 0.0, 0),
@@ -107,16 +106,16 @@ fn encode(world: &World, entity: Entity, zone: &Zone2D) -> FfiZone2D {
         ),
     };
     FfiZone2D {
-        profile: profile_bytes(&zone.profile),
+        profile: profile_bytes(zone.profile()),
         revision: revision_of(world, entity, zone),
         size,
         radius,
         half_height,
         point_count,
-        priority: zone.priority,
-        blend_distance: zone.blend_distance,
-        weight: zone.weight,
-        layers: zone.layers,
+        priority: zone.priority(),
+        blend_distance: zone.blend_distance(),
+        weight: zone.weight(),
+        layers: zone.layers(),
         shape,
         _pad0: 0,
         _pad1: 0,
@@ -158,7 +157,7 @@ pub unsafe extern "C" fn acacia_zone2d_get_points(
                 set_last_error("zone component revision mismatch");
                 return StatusCode::InvalidArgument;
             }
-            let points = match &zone.shape {
+            let points = match zone.shape() {
                 ZoneShape2D::Polygon { points } => points.as_slice(),
                 _ => &[],
             };
@@ -190,7 +189,7 @@ impl ZoneFfiComponent for Zone2D {
     }
 
     fn current_profile(zone: &Self) -> AssetId {
-        zone.profile.id()
+        zone.profile().id()
     }
 
     fn raw_profile(raw: &FfiZone2D) -> [u8; 16] {
@@ -198,13 +197,13 @@ impl ZoneFfiComponent for Zone2D {
     }
 
     fn apply(zone: &mut Self, shape: ZoneShape2D, d: &FfiZone2D, profile: Option<Handle<acacia_zone::ZoneProfile>>) {
-        zone.shape = shape;
-        zone.priority = d.priority;
-        zone.blend_distance = d.blend_distance;
-        zone.weight = d.weight;
-        zone.layers = d.layers;
+        zone.set_shape(shape);
+        zone.set_priority(d.priority);
+        zone.set_blend_distance(d.blend_distance);
+        zone.set_weight(d.weight);
+        zone.set_layers(d.layers);
         if let Some(profile) = profile {
-            zone.profile = profile;
+            zone.set_profile(profile);
         }
     }
 

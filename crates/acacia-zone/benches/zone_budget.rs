@@ -50,9 +50,9 @@ fn run(criterion: &mut Criterion<Instructions>) {
     });
 
     let (multi_3d, b3) = crowded_multi_type_world_3d();
-    let snap_multi_3d = Zones::snapshot_3d(&multi_3d);
+    let snap_multi_3d = acacia_zone::engine::snapshot_3d(&multi_3d);
     let (multi_2d, b2) = crowded_multi_type_world_2d();
-    let snap_multi_2d = Zones::snapshot_2d(&multi_2d);
+    let snap_multi_2d = acacia_zone::engine::snapshot_2d(&multi_2d);
 
     criterion_case!(group, "zone.query-only-256.3d", |bencher| {
         bencher.iter(|| {
@@ -149,9 +149,9 @@ fn run(criterion: &mut Criterion<Instructions>) {
 
     // 4,096-zone sparse workloads (BVH decision workload).
     let (sparse_3d, sb3) = sparse_world_3d();
-    let snap_sparse_3d = Zones::snapshot_3d(&sparse_3d);
+    let snap_sparse_3d = acacia_zone::engine::snapshot_3d(&sparse_3d);
     let (sparse_2d, sb2) = sparse_world_2d();
-    let snap_sparse_2d = Zones::snapshot_2d(&sparse_2d);
+    let snap_sparse_2d = acacia_zone::engine::snapshot_2d(&sparse_2d);
     let mut buf_sparse = ZoneQueryBuffer::new(32);
 
     criterion_case!(group, "zone.sparse-4096.3d", |bencher| {
@@ -247,9 +247,9 @@ fn run(criterion: &mut Criterion<Instructions>) {
 
     // Complex shape workloads (Capsule, Cylinder, 16-vertex ConvexHull; Capsule, notched concave Polygon).
     let (complex_3d, cb3) = complex_shapes_world_3d();
-    let snap_complex_3d = Zones::snapshot_3d(&complex_3d);
+    let snap_complex_3d = acacia_zone::engine::snapshot_3d(&complex_3d);
     let (complex_2d, cb2) = complex_shapes_world_2d();
-    let snap_complex_2d = Zones::snapshot_2d(&complex_2d);
+    let snap_complex_2d = acacia_zone::engine::snapshot_2d(&complex_2d);
 
     criterion_case!(group, "zone.shapes-complex-256.3d", |bencher| {
         bencher.iter(|| {

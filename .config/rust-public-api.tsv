@@ -4259,24 +4259,6 @@ acacia-node	Acacia.Engine	variant	NodeDimension	D3	unit	script
 acacia-node	Acacia.Engine	variant	NodeDimension	General	unit	script
 acacia-particles2d	Acacia.Engine	const	CpuParticleSystem2D	BACKEND		script
 acacia-particles2d	Acacia.Engine	const	GpuParticleSystem2D	BACKEND		script
-acacia-particles2d	Acacia.Engine	field	CpuParticleSystem2D	auto_play		script
-acacia-particles2d	Acacia.Engine	field	CpuParticleSystem2D	effect		script
-acacia-particles2d	Acacia.Engine	field	CpuParticleSystem2D	finished_action		script
-acacia-particles2d	Acacia.Engine	field	CpuParticleSystem2D	max_particles		script
-acacia-particles2d	Acacia.Engine	field	CpuParticleSystem2D	parameter_overrides		script
-acacia-particles2d	Acacia.Engine	field	CpuParticleSystem2D	seed		script
-acacia-particles2d	Acacia.Engine	field	CpuParticleSystem2D	seed_mode		script
-acacia-particles2d	Acacia.Engine	field	CpuParticleSystem2D	simulation_speed		script
-acacia-particles2d	Acacia.Engine	field	CpuParticleSystem2D	sorting_order		script
-acacia-particles2d	Acacia.Engine	field	GpuParticleSystem2D	auto_play		script
-acacia-particles2d	Acacia.Engine	field	GpuParticleSystem2D	effect		script
-acacia-particles2d	Acacia.Engine	field	GpuParticleSystem2D	finished_action		script
-acacia-particles2d	Acacia.Engine	field	GpuParticleSystem2D	max_particles		script
-acacia-particles2d	Acacia.Engine	field	GpuParticleSystem2D	parameter_overrides		script
-acacia-particles2d	Acacia.Engine	field	GpuParticleSystem2D	seed		script
-acacia-particles2d	Acacia.Engine	field	GpuParticleSystem2D	seed_mode		script
-acacia-particles2d	Acacia.Engine	field	GpuParticleSystem2D	simulation_speed		script
-acacia-particles2d	Acacia.Engine	field	GpuParticleSystem2D	sorting_order		script
 acacia-particles2d	Acacia.Engine	field	ParticleCollisionEvent2D	collided_node		script
 acacia-particles2d	Acacia.Engine	field	ParticleCollisionEvent2D	emitter		script
 acacia-particles2d	Acacia.Engine	field	ParticleCollisionEvent2D	normal		script
@@ -4286,11 +4268,14 @@ acacia-particles2d	Acacia.Engine	field	ParticleDeathEvent2D	lifetime		script
 acacia-particles2d	Acacia.Engine	field	ParticleDeathEvent2D	position		script
 acacia-particles2d	Acacia.Engine	field	ParticleDeathEvent2D	velocity		script
 acacia-particles2d	Acacia.Engine	field	ParticleSystemFinishedEvent2D	emitter		script
+acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	auto_play	self	script
 acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	clear	self	script
 acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	collision_events	self	script
 acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	death_events	self	script
+acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	effect	self	script
 acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	emit	self	script
 acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	emit_with	self	script
+acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	finished_action	self	script
 acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	from_ref	assoc	script
 acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	get_particles	self	script
 acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	is_alive	self	script
@@ -4299,6 +4284,7 @@ acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	is_paused	self	scrip
 acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	is_playing	self	script
 acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	is_stopped	self	script
 acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	live_particles	self	script
+acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	max_particles	self	script
 acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	new	assoc	script
 acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	parameters	self	script
 acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	parameters_mut	self	script
@@ -4307,21 +4293,45 @@ acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	pause	self	script
 acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	play	self	script
 acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	playback_time	self	script
 acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	restart	self	script
+acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	seed	self	script
+acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	seed_mode	self	script
+acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	set_auto_play	self	script
+acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	set_effect	self	script
+acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	set_finished_action	self	script
+acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	set_max_particles	self	script
 acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	set_particles	self	script
 acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	set_particles_from	self	script
+acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	set_seed	self	script
+acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	set_seed_mode	self	script
+acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	set_simulation_speed	self	script
+acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	set_sorting_order	self	script
 acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	simulate	self	script
+acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	simulation_speed	self	script
+acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	sorting_order	self	script
 acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	state	self	script
 acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	stop	self	script
 acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	stop_with	self	script
+acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	with_auto_play	self	script
+acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	with_effect	self	script
+acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	with_finished_action	self	script
+acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	with_max_particles	self	script
+acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	with_seed	self	script
+acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	with_seed_mode	self	script
+acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	with_simulation_speed	self	script
+acacia-particles2d	Acacia.Engine	method	CpuParticleSystem2D	with_sorting_order	self	script
+acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	auto_play	self	script
 acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	clear	self	script
+acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	effect	self	script
 acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	emit	self	script
 acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	emit_with	self	script
+acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	finished_action	self	script
 acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	from_ref	assoc	script
 acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	is_alive	self	script
 acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	is_emitting	self	script
 acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	is_paused	self	script
 acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	is_playing	self	script
 acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	is_stopped	self	script
+acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	max_particles	self	script
 acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	new	assoc	script
 acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	parameters	self	script
 acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	parameters_mut	self	script
@@ -4330,10 +4340,30 @@ acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	pause	self	script
 acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	play	self	script
 acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	playback_time	self	script
 acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	restart	self	script
+acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	seed	self	script
+acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	seed_mode	self	script
+acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	set_auto_play	self	script
+acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	set_effect	self	script
+acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	set_finished_action	self	script
+acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	set_max_particles	self	script
+acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	set_seed	self	script
+acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	set_seed_mode	self	script
+acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	set_simulation_speed	self	script
+acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	set_sorting_order	self	script
 acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	simulate	self	script
+acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	simulation_speed	self	script
+acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	sorting_order	self	script
 acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	state	self	script
 acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	stop	self	script
 acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	stop_with	self	script
+acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	with_auto_play	self	script
+acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	with_effect	self	script
+acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	with_finished_action	self	script
+acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	with_max_particles	self	script
+acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	with_seed	self	script
+acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	with_seed_mode	self	script
+acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	with_simulation_speed	self	script
+acacia-particles2d	Acacia.Engine	method	GpuParticleSystem2D	with_sorting_order	self	script
 acacia-particles2d	Acacia.Engine	method	ParticleCollisionEvent2D	new	assoc	script
 acacia-particles2d	Acacia.Engine	method	ParticleDeathEvent2D	new	assoc	script
 acacia-particles2d	Acacia.Engine	method	ParticleSystemFinishedEvent2D	new	assoc	script
@@ -4344,24 +4374,6 @@ acacia-particles2d	Acacia.Engine	struct	ParticleDeathEvent2D			script
 acacia-particles2d	Acacia.Engine	struct	ParticleSystemFinishedEvent2D			script
 acacia-particles3d	Acacia.Engine	const	CpuParticleSystem3D	BACKEND		script
 acacia-particles3d	Acacia.Engine	const	GpuParticleSystem3D	BACKEND		script
-acacia-particles3d	Acacia.Engine	field	CpuParticleSystem3D	auto_play		script
-acacia-particles3d	Acacia.Engine	field	CpuParticleSystem3D	effect		script
-acacia-particles3d	Acacia.Engine	field	CpuParticleSystem3D	finished_action		script
-acacia-particles3d	Acacia.Engine	field	CpuParticleSystem3D	max_particles		script
-acacia-particles3d	Acacia.Engine	field	CpuParticleSystem3D	parameter_overrides		script
-acacia-particles3d	Acacia.Engine	field	CpuParticleSystem3D	seed		script
-acacia-particles3d	Acacia.Engine	field	CpuParticleSystem3D	seed_mode		script
-acacia-particles3d	Acacia.Engine	field	CpuParticleSystem3D	simulation_speed		script
-acacia-particles3d	Acacia.Engine	field	CpuParticleSystem3D	sorting_order		script
-acacia-particles3d	Acacia.Engine	field	GpuParticleSystem3D	auto_play		script
-acacia-particles3d	Acacia.Engine	field	GpuParticleSystem3D	effect		script
-acacia-particles3d	Acacia.Engine	field	GpuParticleSystem3D	finished_action		script
-acacia-particles3d	Acacia.Engine	field	GpuParticleSystem3D	max_particles		script
-acacia-particles3d	Acacia.Engine	field	GpuParticleSystem3D	parameter_overrides		script
-acacia-particles3d	Acacia.Engine	field	GpuParticleSystem3D	seed		script
-acacia-particles3d	Acacia.Engine	field	GpuParticleSystem3D	seed_mode		script
-acacia-particles3d	Acacia.Engine	field	GpuParticleSystem3D	simulation_speed		script
-acacia-particles3d	Acacia.Engine	field	GpuParticleSystem3D	sorting_order		script
 acacia-particles3d	Acacia.Engine	field	ParticleCollisionEvent3D	collided_node		script
 acacia-particles3d	Acacia.Engine	field	ParticleCollisionEvent3D	emitter		script
 acacia-particles3d	Acacia.Engine	field	ParticleCollisionEvent3D	normal		script
@@ -4371,11 +4383,14 @@ acacia-particles3d	Acacia.Engine	field	ParticleDeathEvent3D	lifetime		script
 acacia-particles3d	Acacia.Engine	field	ParticleDeathEvent3D	position		script
 acacia-particles3d	Acacia.Engine	field	ParticleDeathEvent3D	velocity		script
 acacia-particles3d	Acacia.Engine	field	ParticleSystemFinishedEvent3D	emitter		script
+acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	auto_play	self	script
 acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	clear	self	script
 acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	collision_events	self	script
 acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	death_events	self	script
+acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	effect	self	script
 acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	emit	self	script
 acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	emit_with	self	script
+acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	finished_action	self	script
 acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	from_ref	assoc	script
 acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	get_particles	self	script
 acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	is_alive	self	script
@@ -4384,6 +4399,7 @@ acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	is_paused	self	scrip
 acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	is_playing	self	script
 acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	is_stopped	self	script
 acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	live_particles	self	script
+acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	max_particles	self	script
 acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	new	assoc	script
 acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	parameters	self	script
 acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	parameters_mut	self	script
@@ -4392,21 +4408,45 @@ acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	pause	self	script
 acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	play	self	script
 acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	playback_time	self	script
 acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	restart	self	script
+acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	seed	self	script
+acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	seed_mode	self	script
+acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	set_auto_play	self	script
+acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	set_effect	self	script
+acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	set_finished_action	self	script
+acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	set_max_particles	self	script
 acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	set_particles	self	script
 acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	set_particles_from	self	script
+acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	set_seed	self	script
+acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	set_seed_mode	self	script
+acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	set_simulation_speed	self	script
+acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	set_sorting_order	self	script
 acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	simulate	self	script
+acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	simulation_speed	self	script
+acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	sorting_order	self	script
 acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	state	self	script
 acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	stop	self	script
 acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	stop_with	self	script
+acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	with_auto_play	self	script
+acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	with_effect	self	script
+acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	with_finished_action	self	script
+acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	with_max_particles	self	script
+acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	with_seed	self	script
+acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	with_seed_mode	self	script
+acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	with_simulation_speed	self	script
+acacia-particles3d	Acacia.Engine	method	CpuParticleSystem3D	with_sorting_order	self	script
+acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	auto_play	self	script
 acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	clear	self	script
+acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	effect	self	script
 acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	emit	self	script
 acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	emit_with	self	script
+acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	finished_action	self	script
 acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	from_ref	assoc	script
 acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	is_alive	self	script
 acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	is_emitting	self	script
 acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	is_paused	self	script
 acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	is_playing	self	script
 acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	is_stopped	self	script
+acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	max_particles	self	script
 acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	new	assoc	script
 acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	parameters	self	script
 acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	parameters_mut	self	script
@@ -4415,10 +4455,30 @@ acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	pause	self	script
 acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	play	self	script
 acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	playback_time	self	script
 acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	restart	self	script
+acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	seed	self	script
+acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	seed_mode	self	script
+acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	set_auto_play	self	script
+acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	set_effect	self	script
+acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	set_finished_action	self	script
+acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	set_max_particles	self	script
+acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	set_seed	self	script
+acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	set_seed_mode	self	script
+acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	set_simulation_speed	self	script
+acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	set_sorting_order	self	script
 acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	simulate	self	script
+acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	simulation_speed	self	script
+acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	sorting_order	self	script
 acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	state	self	script
 acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	stop	self	script
 acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	stop_with	self	script
+acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	with_auto_play	self	script
+acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	with_effect	self	script
+acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	with_finished_action	self	script
+acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	with_max_particles	self	script
+acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	with_seed	self	script
+acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	with_seed_mode	self	script
+acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	with_simulation_speed	self	script
+acacia-particles3d	Acacia.Engine	method	GpuParticleSystem3D	with_sorting_order	self	script
 acacia-particles3d	Acacia.Engine	method	ParticleCollisionEvent3D	new	assoc	script
 acacia-particles3d	Acacia.Engine	method	ParticleDeathEvent3D	new	assoc	script
 acacia-particles3d	Acacia.Engine	method	ParticleSystemFinishedEvent3D	new	assoc	script
@@ -5334,7 +5394,9 @@ acacia-storage	Acacia.Engine	method	PersistenceBackend	read	trait|fallible	scrip
 acacia-storage	Acacia.Engine	method	PersistenceBackend	write	trait|fallible	script
 acacia-storage	Acacia.Engine	struct	FilesystemBackend			script
 acacia-storage	Acacia.Engine	trait	PersistenceBackend			script
+acacia-terrain	Acacia.Engine	data_enum	TerrainError			script
 acacia-terrain	Acacia.Engine	enum	ShapeCornerKind			script
+acacia-terrain	Acacia.Engine	enum	ShapePointError			script
 acacia-terrain	Acacia.Engine	enum	ShapeTangentMode			script
 acacia-terrain	Acacia.Engine	field	ShapePoint	corner		script
 acacia-terrain	Acacia.Engine	field	ShapePoint	height		script
@@ -5343,44 +5405,95 @@ acacia-terrain	Acacia.Engine	field	ShapePoint	mode		script
 acacia-terrain	Acacia.Engine	field	ShapePoint	position		script
 acacia-terrain	Acacia.Engine	field	ShapePoint	right_tangent		script
 acacia-terrain	Acacia.Engine	field	ShapePoint	sprite_variant		script
-acacia-terrain	Acacia.Engine	field	Terrain2D	collider_detail		script
-acacia-terrain	Acacia.Engine	field	Terrain2D	collider_offset		script
-acacia-terrain	Acacia.Engine	field	Terrain2D	color		script
-acacia-terrain	Acacia.Engine	field	Terrain2D	corner_angle_threshold		script
-acacia-terrain	Acacia.Engine	field	Terrain2D	fill_pixels_per_unit		script
-acacia-terrain	Acacia.Engine	field	Terrain2D	is_open_ended		script
-acacia-terrain	Acacia.Engine	field	Terrain2D	profile		script
-acacia-terrain	Acacia.Engine	field	Terrain2D	sort_layer		script
-acacia-terrain	Acacia.Engine	field	Terrain2D	sort_order		script
-acacia-terrain	Acacia.Engine	field	Terrain2D	spline_detail		script
-acacia-terrain	Acacia.Engine	field	Terrain2D	stretch_uv		script
-acacia-terrain	Acacia.Engine	field	Terrain2D	update_collider		script
-acacia-terrain	Acacia.Engine	field	Terrain2D	world_space_uv		script
-acacia-terrain	Acacia.Engine	field	Terrain3D	clipmap_base_resolution		script
-acacia-terrain	Acacia.Engine	field	Terrain3D	clipmap_levels		script
-acacia-terrain	Acacia.Engine	field	Terrain3D	collision_resolution		script
-acacia-terrain	Acacia.Engine	field	Terrain3D	grid_size		script
-acacia-terrain	Acacia.Engine	field	Terrain3D	streaming_config		script
-acacia-terrain	Acacia.Engine	field	Terrain3D	terrain_data		script
-acacia-terrain	Acacia.Engine	field	Terrain3D	tile_world_size		script
-acacia-terrain	Acacia.Engine	field	Terrain3D	world_origin_xz		script
+acacia-terrain	Acacia.Engine	field	StreamingConfig	auto_save		script
+acacia-terrain	Acacia.Engine	field	StreamingConfig	hysteresis_margin		script
+acacia-terrain	Acacia.Engine	field	StreamingConfig	load_distance		script
+acacia-terrain	Acacia.Engine	field	StreamingConfig	max_concurrent_loads		script
+acacia-terrain	Acacia.Engine	field	StreamingConfig	memory_budget_mb		script
+acacia-terrain	Acacia.Engine	field	StreamingConfig	mip_streaming		script
 acacia-terrain	Acacia.Engine	method	ShapePoint	curved	assoc	script
 acacia-terrain	Acacia.Engine	method	ShapePoint	linear	assoc	script
+acacia-terrain	Acacia.Engine	method	StreamingConfig	target_mip_for_distance	self	script
+acacia-terrain	Acacia.Engine	method	StreamingConfig	unload_distance	self	script
+acacia-terrain	Acacia.Engine	method	Terrain2D	collider_detail	self	script
+acacia-terrain	Acacia.Engine	method	Terrain2D	collider_offset	self	script
+acacia-terrain	Acacia.Engine	method	Terrain2D	color	self	script
+acacia-terrain	Acacia.Engine	method	Terrain2D	corner_angle_threshold	self	script
+acacia-terrain	Acacia.Engine	method	Terrain2D	fill_pixels_per_unit	self	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	get_outline	self	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	get_points	self	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	insert_point	self|fallible	script
+acacia-terrain	Acacia.Engine	method	Terrain2D	is_open_ended	self	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	local_bounds	self	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	point	self|fallible	script
+acacia-terrain	Acacia.Engine	method	Terrain2D	profile	self	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	remove_point	self|fallible	script
+acacia-terrain	Acacia.Engine	method	Terrain2D	set_collider_detail	self|fallible	script
+acacia-terrain	Acacia.Engine	method	Terrain2D	set_collider_offset	self|fallible	script
+acacia-terrain	Acacia.Engine	method	Terrain2D	set_color	self|fallible	script
+acacia-terrain	Acacia.Engine	method	Terrain2D	set_corner_angle_threshold	self|fallible	script
+acacia-terrain	Acacia.Engine	method	Terrain2D	set_fill_pixels_per_unit	self|fallible	script
+acacia-terrain	Acacia.Engine	method	Terrain2D	set_is_open_ended	self	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	set_point	self|fallible	script
 acacia-terrain	Acacia.Engine	method	Terrain2D	set_points	self|fallible	script
+acacia-terrain	Acacia.Engine	method	Terrain2D	set_profile	self	script
+acacia-terrain	Acacia.Engine	method	Terrain2D	set_sort_layer	self	script
+acacia-terrain	Acacia.Engine	method	Terrain2D	set_sort_order	self	script
+acacia-terrain	Acacia.Engine	method	Terrain2D	set_spline_detail	self|fallible	script
+acacia-terrain	Acacia.Engine	method	Terrain2D	set_stretch_uv	self	script
+acacia-terrain	Acacia.Engine	method	Terrain2D	set_update_collider	self	script
+acacia-terrain	Acacia.Engine	method	Terrain2D	set_world_space_uv	self	script
+acacia-terrain	Acacia.Engine	method	Terrain2D	sort_layer	self	script
+acacia-terrain	Acacia.Engine	method	Terrain2D	sort_order	self	script
+acacia-terrain	Acacia.Engine	method	Terrain2D	spline_detail	self	script
+acacia-terrain	Acacia.Engine	method	Terrain2D	stretch_uv	self	script
+acacia-terrain	Acacia.Engine	method	Terrain2D	update_collider	self	script
+acacia-terrain	Acacia.Engine	method	Terrain2D	with_collider_detail	self|fallible	script
+acacia-terrain	Acacia.Engine	method	Terrain2D	with_collider_offset	self|fallible	script
+acacia-terrain	Acacia.Engine	method	Terrain2D	with_color	self|fallible	script
+acacia-terrain	Acacia.Engine	method	Terrain2D	with_corner_angle_threshold	self|fallible	script
+acacia-terrain	Acacia.Engine	method	Terrain2D	with_fill_pixels_per_unit	self|fallible	script
+acacia-terrain	Acacia.Engine	method	Terrain2D	with_is_open_ended	self	script
+acacia-terrain	Acacia.Engine	method	Terrain2D	with_profile	self	script
+acacia-terrain	Acacia.Engine	method	Terrain2D	with_sort_layer	self	script
+acacia-terrain	Acacia.Engine	method	Terrain2D	with_sort_order	self	script
+acacia-terrain	Acacia.Engine	method	Terrain2D	with_spline_detail	self|fallible	script
+acacia-terrain	Acacia.Engine	method	Terrain2D	with_stretch_uv	self	script
+acacia-terrain	Acacia.Engine	method	Terrain2D	with_update_collider	self	script
+acacia-terrain	Acacia.Engine	method	Terrain2D	with_world_space_uv	self	script
+acacia-terrain	Acacia.Engine	method	Terrain2D	world_space_uv	self	script
+acacia-terrain	Acacia.Engine	method	Terrain3D	clipmap_base_resolution	self	script
+acacia-terrain	Acacia.Engine	method	Terrain3D	clipmap_levels	self	script
+acacia-terrain	Acacia.Engine	method	Terrain3D	collision_resolution	self	script
+acacia-terrain	Acacia.Engine	method	Terrain3D	grid_size	self	script
+acacia-terrain	Acacia.Engine	method	Terrain3D	set_clipmap_base_resolution	self	script
+acacia-terrain	Acacia.Engine	method	Terrain3D	set_clipmap_levels	self	script
+acacia-terrain	Acacia.Engine	method	Terrain3D	set_collision_resolution	self	script
+acacia-terrain	Acacia.Engine	method	Terrain3D	set_grid_size	self	script
+acacia-terrain	Acacia.Engine	method	Terrain3D	set_streaming_config	self	script
+acacia-terrain	Acacia.Engine	method	Terrain3D	set_terrain_data	self	script
+acacia-terrain	Acacia.Engine	method	Terrain3D	set_tile_world_size	self	script
+acacia-terrain	Acacia.Engine	method	Terrain3D	set_world_origin_xz	self	script
+acacia-terrain	Acacia.Engine	method	Terrain3D	streaming_config	self	script
+acacia-terrain	Acacia.Engine	method	Terrain3D	terrain_data	self	script
+acacia-terrain	Acacia.Engine	method	Terrain3D	tile_world_size	self	script
+acacia-terrain	Acacia.Engine	method	Terrain3D	with_clipmap_base_resolution	self	script
+acacia-terrain	Acacia.Engine	method	Terrain3D	with_clipmap_levels	self	script
+acacia-terrain	Acacia.Engine	method	Terrain3D	with_collision_resolution	self	script
+acacia-terrain	Acacia.Engine	method	Terrain3D	with_grid_size	self	script
+acacia-terrain	Acacia.Engine	method	Terrain3D	with_streaming_config	self	script
+acacia-terrain	Acacia.Engine	method	Terrain3D	with_terrain_data	self	script
+acacia-terrain	Acacia.Engine	method	Terrain3D	with_tile_world_size	self	script
+acacia-terrain	Acacia.Engine	method	Terrain3D	with_world_origin_xz	self	script
+acacia-terrain	Acacia.Engine	method	Terrain3D	world_origin_xz	self	script
 acacia-terrain	Acacia.Engine	struct	ShapePoint		pub_fields=position,left_tangent,right_tangent,mode,height,sprite_variant,corner	script
-acacia-terrain	Acacia.Engine	struct	ShapeProfile		pub_fields=fill,angle_ranges,corners	script
+acacia-terrain	Acacia.Engine	struct	ShapeProfile			script
+acacia-terrain	Acacia.Engine	struct	StreamingConfig		pub_fields=load_distance,hysteresis_margin,memory_budget_mb,max_concurrent_loads,mip_streaming,auto_save	script
 acacia-terrain	Acacia.Engine	struct	Terrain2D			script
-acacia-terrain	Acacia.Engine	struct	Terrain3D		pub_fields=terrain_data,grid_size,tile_world_size,world_origin_xz,clipmap_levels,clipmap_base_resolution,collision_resolution,streaming_config	script
-acacia-terrain	Acacia.Engine	struct	TerrainData		pub_fields=grid_size,tile_world_size,height_range,heightmap_resolution,splatmap_resolution,layers,heightmap_format,collision_resolution,friction,restitution,collision_groups_membership,collision_groups_filter,tile_path_prefix	script
+acacia-terrain	Acacia.Engine	struct	Terrain3D			script
+acacia-terrain	Acacia.Engine	struct	TerrainData			script
 acacia-terrain	Acacia.Engine	struct	TerrainStreamingSource			script
-acacia-terrain	Acacia.Engine	struct	TerrainTileData		pub_fields=coord,heightmap,heightmap_mips,splatmaps,hole_mask,detail_density,normal_map	script
+acacia-terrain	Acacia.Engine	struct	TerrainTileData			script
 acacia-terrain	Acacia.Engine	variant	ShapeCornerKind	InnerBottomLeft	unit	script
 acacia-terrain	Acacia.Engine	variant	ShapeCornerKind	InnerBottomRight	unit	script
 acacia-terrain	Acacia.Engine	variant	ShapeCornerKind	InnerTopLeft	unit	script
@@ -5389,9 +5502,17 @@ acacia-terrain	Acacia.Engine	variant	ShapeCornerKind	OuterBottomLeft	unit	script
 acacia-terrain	Acacia.Engine	variant	ShapeCornerKind	OuterBottomRight	unit	script
 acacia-terrain	Acacia.Engine	variant	ShapeCornerKind	OuterTopLeft	unit	script
 acacia-terrain	Acacia.Engine	variant	ShapeCornerKind	OuterTopRight	unit	script
+acacia-terrain	Acacia.Engine	variant	ShapePointError	NegativeHeight	unit	script
+acacia-terrain	Acacia.Engine	variant	ShapePointError	NonFinite	unit	script
 acacia-terrain	Acacia.Engine	variant	ShapeTangentMode	Broken	unit	script
 acacia-terrain	Acacia.Engine	variant	ShapeTangentMode	Continuous	unit	script
 acacia-terrain	Acacia.Engine	variant	ShapeTangentMode	Linear	unit	script
+acacia-terrain	Acacia.Engine	variant	TerrainError	CornerAngle	unit	script
+acacia-terrain	Acacia.Engine	variant	TerrainError	Detail	unit	script
+acacia-terrain	Acacia.Engine	variant	TerrainError	FillPixelsPerUnit	unit	script
+acacia-terrain	Acacia.Engine	variant	TerrainError	NonFinite	unit	script
+acacia-terrain	Acacia.Engine	variant	TerrainError	Point	data	script
+acacia-terrain	Acacia.Engine	variant	TerrainError	PointIndex	unit	script
 acacia-test	Acacia.Testing	attribute		acacia_test	proc_macro_attribute	script
 acacia-test	Acacia.Testing	attribute		after_each	proc_macro_attribute	script
 acacia-test	Acacia.Testing	attribute		before_each	proc_macro_attribute	script
@@ -5513,15 +5634,36 @@ acacia-text	Acacia.Engine	struct	Font		pub_fields=bytes,family,weight,style,stre
 acacia-tilemap	Acacia.Engine	const	CellAxis	ALL		script
 acacia-tilemap	Acacia.Engine	const	CellOrientation	COUNT		script
 acacia-tilemap	Acacia.Engine	const	CellOrientation	IDENTITY		script
+acacia-tilemap	Acacia.Engine	const	TileCell2D	EMPTY		script
 acacia-tilemap	Acacia.Engine	const	TileCell3D	EMPTY		script
+acacia-tilemap	Acacia.Engine	data_enum	TileCollision3D			script
+acacia-tilemap	Acacia.Engine	data_enum	Tilemap3DSettingError			script
+acacia-tilemap	Acacia.Engine	data_enum	TilemapBoundsError2D			script
 acacia-tilemap	Acacia.Engine	enum	CellAxis			script
+acacia-tilemap	Acacia.Engine	enum	TileNavigationSource3D			script
+acacia-tilemap	Acacia.Engine	enum	TilemapProjection			script
 acacia-tilemap	Acacia.Engine	field	CellHit	cell		script
 acacia-tilemap	Acacia.Engine	field	CellHit	distance		script
 acacia-tilemap	Acacia.Engine	field	CellHit	normal		script
 acacia-tilemap	Acacia.Engine	field	CellHit	value		script
-acacia-tilemap	Acacia.Engine	field	Tilemap2D	sort_layer		script
-acacia-tilemap	Acacia.Engine	field	Tilemap2D	sort_order		script
-acacia-tilemap	Acacia.Engine	field	Tileset2D	tile_size		script
+acacia-tilemap	Acacia.Engine	field	TileBox3D	center		script
+acacia-tilemap	Acacia.Engine	field	TileBox3D	size		script
+acacia-tilemap	Acacia.Engine	field	TileDataLenMismatch	actual		script
+acacia-tilemap	Acacia.Engine	field	TileDataLenMismatch	expected		script
+acacia-tilemap	Acacia.Engine	field	TileDef3D	casts_shadows		script
+acacia-tilemap	Acacia.Engine	field	TileDef3D	collision		script
+acacia-tilemap	Acacia.Engine	field	TileDef3D	id		script
+acacia-tilemap	Acacia.Engine	field	TileDef3D	name		script
+acacia-tilemap	Acacia.Engine	field	TileDef3D	navigation		script
+acacia-tilemap	Acacia.Engine	field	TileDef3D	navigation_area		script
+acacia-tilemap	Acacia.Engine	field	TileDef3D	parts		script
+acacia-tilemap	Acacia.Engine	field	TileDef3D	preview		script
+acacia-tilemap	Acacia.Engine	field	TileDef3D	properties		script
+acacia-tilemap	Acacia.Engine	field	TilePart3D	material		script
+acacia-tilemap	Acacia.Engine	field	TilePart3D	mesh		script
+acacia-tilemap	Acacia.Engine	field	TilePart3D	transform		script
+acacia-tilemap	Acacia.Engine	field	TilemapBoundsError3D	bounds		script
+acacia-tilemap	Acacia.Engine	field	TilemapBoundsError3D	cell		script
 acacia-tilemap	Acacia.Engine	method	CellAxis	direction	self	script
 acacia-tilemap	Acacia.Engine	method	CellOrientation	from_rotation	assoc	script
 acacia-tilemap	Acacia.Engine	method	CellOrientation	from_rows	assoc|fallible	script
@@ -5538,30 +5680,34 @@ acacia-tilemap	Acacia.Engine	method	CellOrientation	rows	self	script
 acacia-tilemap	Acacia.Engine	method	CellOrientation	to_mat3	self	script
 acacia-tilemap	Acacia.Engine	method	CellOrientation	to_quat	self	script
 acacia-tilemap	Acacia.Engine	method	CellOrientation	up	self	script
+acacia-tilemap	Acacia.Engine	method	TileCell2D	flip_diagonal	self	script
+acacia-tilemap	Acacia.Engine	method	TileCell2D	flip_horizontal	self	script
+acacia-tilemap	Acacia.Engine	method	TileCell2D	flip_vertical	self	script
+acacia-tilemap	Acacia.Engine	method	TileCell2D	is_empty	self	script
+acacia-tilemap	Acacia.Engine	method	TileCell2D	new	assoc	script
+acacia-tilemap	Acacia.Engine	method	TileCell2D	tile_id	self|fallible	script
+acacia-tilemap	Acacia.Engine	method	TileCell2D	transform_point	self	script
+acacia-tilemap	Acacia.Engine	method	TileCell2D	transformed	assoc	script
 acacia-tilemap	Acacia.Engine	method	TileCell3D	is_empty	self	script
 acacia-tilemap	Acacia.Engine	method	TileCell3D	new	assoc	script
 acacia-tilemap	Acacia.Engine	method	TileCell3D	orientation	self	script
 acacia-tilemap	Acacia.Engine	method	TileCell3D	tile_id	self|fallible	script
 acacia-tilemap	Acacia.Engine	method	TileData2D	cell_bounds	self	script
 acacia-tilemap	Acacia.Engine	method	TileData2D	compress_bounds	self|fallible	script
-acacia-tilemap	Acacia.Engine	method	TileData2D	from_bytes	assoc|fallible	script
 acacia-tilemap	Acacia.Engine	method	TileData2D	get_tile	self	script
 acacia-tilemap	Acacia.Engine	method	TileData2D	new	assoc|fallible	script
 acacia-tilemap	Acacia.Engine	method	TileData2D	resize_bounds	self|fallible	script
 acacia-tilemap	Acacia.Engine	method	TileData2D	set_tile	self|fallible	script
 acacia-tilemap	Acacia.Engine	method	TileData2D	tiles	self	script
-acacia-tilemap	Acacia.Engine	method	TileData2D	to_bytes	self|fallible	script
 acacia-tilemap	Acacia.Engine	method	TileData3D	box_fill	self|fallible	script
 acacia-tilemap	Acacia.Engine	method	TileData3D	cell_bounds	self	script
 acacia-tilemap	Acacia.Engine	method	TileData3D	compress_bounds	self	script
-acacia-tilemap	Acacia.Engine	method	TileData3D	from_bytes	assoc|fallible	script
 acacia-tilemap	Acacia.Engine	method	TileData3D	get_tile	self	script
 acacia-tilemap	Acacia.Engine	method	TileData3D	get_used_cells	self	script
 acacia-tilemap	Acacia.Engine	method	TileData3D	new	assoc	script
 acacia-tilemap	Acacia.Engine	method	TileData3D	raycast	self|fallible	script
 acacia-tilemap	Acacia.Engine	method	TileData3D	resize_bounds	self	script
 acacia-tilemap	Acacia.Engine	method	TileData3D	set_tile	self|fallible	script
-acacia-tilemap	Acacia.Engine	method	TileData3D	to_bytes	self|fallible	script
 acacia-tilemap	Acacia.Engine	method	TileData3D	used_cell_count	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap2D	cell_bounds	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap2D	cell_count	self	script
@@ -5573,15 +5719,21 @@ acacia-tilemap	Acacia.Engine	method	Tilemap2D	is_empty	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap2D	projection	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap2D	resize_bounds	self|fallible	script
 acacia-tilemap	Acacia.Engine	method	Tilemap2D	set_projection	self	script
+acacia-tilemap	Acacia.Engine	method	Tilemap2D	set_sort_layer	self	script
+acacia-tilemap	Acacia.Engine	method	Tilemap2D	set_sort_order	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap2D	set_tile	self|fallible	script
 acacia-tilemap	Acacia.Engine	method	Tilemap2D	set_tile_data	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap2D	set_tile_data_frame	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap2D	set_tileset	self	script
+acacia-tilemap	Acacia.Engine	method	Tilemap2D	sort_layer	self	script
+acacia-tilemap	Acacia.Engine	method	Tilemap2D	sort_order	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap2D	tile_data	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap2D	tile_has_navigation	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap2D	tiles	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap2D	tileset	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap2D	with_projection	self	script
+acacia-tilemap	Acacia.Engine	method	Tilemap2D	with_sort_layer	self	script
+acacia-tilemap	Acacia.Engine	method	Tilemap2D	with_sort_order	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap2D	with_tiles	assoc|fallible	script
 acacia-tilemap	Acacia.Engine	method	Tilemap3D	box_fill	self|fallible	script
 acacia-tilemap	Acacia.Engine	method	Tilemap3D	casts_shadows	self	script
@@ -5595,7 +5747,6 @@ acacia-tilemap	Acacia.Engine	method	Tilemap3D	get_used_cells	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap3D	get_used_cells_by_tile	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap3D	local_to_tile	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap3D	new	assoc	script
-acacia-tilemap	Acacia.Engine	method	Tilemap3D	raycast	self|fallible	script
 acacia-tilemap	Acacia.Engine	method	Tilemap3D	resize_bounds	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap3D	set_casts_shadows	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap3D	set_cell_size	self|fallible	script
@@ -5607,21 +5758,35 @@ acacia-tilemap	Acacia.Engine	method	Tilemap3D	tile_anchor	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap3D	tile_data	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap3D	tile_placement	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap3D	tile_to_local	self	script
-acacia-tilemap	Acacia.Engine	method	Tilemap3D	tile_to_world	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap3D	tileset	self	script
 acacia-tilemap	Acacia.Engine	method	Tilemap3D	used_cell_count	self	script
-acacia-tilemap	Acacia.Engine	method	Tilemap3D	world_to_tile	self|fallible	script
+acacia-tilemap	Acacia.Engine	method	Tilemap3DSettingError	check_cell_size	assoc|fallible	script
+acacia-tilemap	Acacia.Engine	method	Tilemap3DSettingError	check_tile_anchor	assoc|fallible	script
 acacia-tilemap	Acacia.Engine	method	TilemapAnimationClip	frames	self	script
+acacia-tilemap	Acacia.Engine	method	TilemapAnimationFrame	new	assoc	script
+acacia-tilemap	Acacia.Engine	method	TilemapAnimationFrame	tile_data	self	script
+acacia-tilemap	Acacia.Engine	method	TilemapProjection	cell_centre_local	self	script
+acacia-tilemap	Acacia.Engine	method	TilemapProjection	cell_from_local	self	script
+acacia-tilemap	Acacia.Engine	method	Tileset2D	set_tile_size	self	script
+acacia-tilemap	Acacia.Engine	method	Tileset2D	tile_size	self	script
+acacia-tilemap	Acacia.Engine	method	Tileset2D	with_tile_size	self	script
 acacia-tilemap	Acacia.Engine	method	Tileset3D	new	assoc|fallible	script
 acacia-tilemap	Acacia.Engine	struct	CellHit		pub_fields=cell,normal,distance,value	script
 acacia-tilemap	Acacia.Engine	struct	CellOrientation			script
+acacia-tilemap	Acacia.Engine	struct	TileBox3D		pub_fields=center,size	script
+acacia-tilemap	Acacia.Engine	struct	TileCell2D			script
 acacia-tilemap	Acacia.Engine	struct	TileCell3D			script
 acacia-tilemap	Acacia.Engine	struct	TileData2D			script
 acacia-tilemap	Acacia.Engine	struct	TileData3D			script
+acacia-tilemap	Acacia.Engine	struct	TileDataLenMismatch		pub_fields=expected,actual	script
+acacia-tilemap	Acacia.Engine	struct	TileDef3D		pub_fields=id,name,preview,parts,collision,navigation,navigation_area,casts_shadows,properties	script
+acacia-tilemap	Acacia.Engine	struct	TilePart3D		pub_fields=mesh,material,transform	script
 acacia-tilemap	Acacia.Engine	struct	Tilemap2D			script
 acacia-tilemap	Acacia.Engine	struct	Tilemap3D			script
 acacia-tilemap	Acacia.Engine	struct	TilemapAnimationClip			script
-acacia-tilemap	Acacia.Engine	struct	Tileset2D		pub_fields=atlas,tile_size,tiles	script
+acacia-tilemap	Acacia.Engine	struct	TilemapAnimationFrame			script
+acacia-tilemap	Acacia.Engine	struct	TilemapBoundsError3D		pub_fields=bounds,cell	script
+acacia-tilemap	Acacia.Engine	struct	Tileset2D			script
 acacia-tilemap	Acacia.Engine	struct	Tileset3D			script
 acacia-tilemap	Acacia.Engine	variant	CellAxis	NegativeX	unit	script
 acacia-tilemap	Acacia.Engine	variant	CellAxis	NegativeY	unit	script
@@ -5629,6 +5794,21 @@ acacia-tilemap	Acacia.Engine	variant	CellAxis	NegativeZ	unit	script
 acacia-tilemap	Acacia.Engine	variant	CellAxis	PositiveX	unit	script
 acacia-tilemap	Acacia.Engine	variant	CellAxis	PositiveY	unit	script
 acacia-tilemap	Acacia.Engine	variant	CellAxis	PositiveZ	unit	script
+acacia-tilemap	Acacia.Engine	variant	TileCollision3D	Box	data	script
+acacia-tilemap	Acacia.Engine	variant	TileCollision3D	Mesh	data	script
+acacia-tilemap	Acacia.Engine	variant	TileCollision3D	None	unit	script
+acacia-tilemap	Acacia.Engine	variant	TileNavigationSource3D	Collision	unit	script
+acacia-tilemap	Acacia.Engine	variant	TileNavigationSource3D	Mesh	unit	script
+acacia-tilemap	Acacia.Engine	variant	TileNavigationSource3D	None	unit	script
+acacia-tilemap	Acacia.Engine	variant	Tilemap3DSettingError	CellSize	data	script
+acacia-tilemap	Acacia.Engine	variant	Tilemap3DSettingError	TileAnchor	data	script
+acacia-tilemap	Acacia.Engine	variant	TilemapBoundsError2D	Allocation	data	script
+acacia-tilemap	Acacia.Engine	variant	TilemapBoundsError2D	Overflow	data	script
+acacia-tilemap	Acacia.Engine	variant	TilemapProjection	Isometric	unit	script
+acacia-tilemap	Acacia.Engine	variant	TilemapProjection	Orthogonal	unit	script
+acacia-tilemap	Acacia.Engine	variant_field	TilemapBoundsError2D::Allocation	bounds		script
+acacia-tilemap	Acacia.Engine	variant_field	TilemapBoundsError2D::Overflow	bounds		script
+acacia-tilemap	Acacia.Engine	variant_field	TilemapBoundsError2D::Overflow	cell		script
 acacia-tree	Acacia.Engine	field	RangeInt	length		script
 acacia-tree	Acacia.Engine	field	RangeInt	start		script
 acacia-tree	Acacia.Engine	method	RangeInt	new	assoc	script
@@ -6220,14 +6400,48 @@ acacia-vfx	Acacia.Engine	enum	ParticleFinishedAction			script
 acacia-vfx	Acacia.Engine	enum	ParticleSeedMode			script
 acacia-vfx	Acacia.Engine	enum	ParticleStopBehavior			script
 acacia-vfx	Acacia.Engine	enum	ParticleSystemState			script
+acacia-vfx	Acacia.Engine	field	Particle	age		script
+acacia-vfx	Acacia.Engine	field	Particle	angular_velocity		script
+acacia-vfx	Acacia.Engine	field	Particle	color		script
+acacia-vfx	Acacia.Engine	field	Particle	lifetime		script
+acacia-vfx	Acacia.Engine	field	Particle	position		script
+acacia-vfx	Acacia.Engine	field	Particle	rotation		script
+acacia-vfx	Acacia.Engine	field	Particle	size		script
+acacia-vfx	Acacia.Engine	field	Particle	velocity		script
+acacia-vfx	Acacia.Engine	field	ParticleEmitParams	angular_velocity		script
+acacia-vfx	Acacia.Engine	field	ParticleEmitParams	apply_shape_to_position		script
+acacia-vfx	Acacia.Engine	field	ParticleEmitParams	color		script
+acacia-vfx	Acacia.Engine	field	ParticleEmitParams	lifetime		script
+acacia-vfx	Acacia.Engine	field	ParticleEmitParams	position		script
+acacia-vfx	Acacia.Engine	field	ParticleEmitParams	rotation		script
+acacia-vfx	Acacia.Engine	field	ParticleEmitParams	size		script
+acacia-vfx	Acacia.Engine	field	ParticleEmitParams	velocity		script
+acacia-vfx	Acacia.Engine	method	Particle	new	assoc	script
+acacia-vfx	Acacia.Engine	method	ParticleEmitParams	new	assoc	script
+acacia-vfx	Acacia.Engine	method	ParticleEmitParams	with_angular_velocity	self	script
+acacia-vfx	Acacia.Engine	method	ParticleEmitParams	with_color	self	script
+acacia-vfx	Acacia.Engine	method	ParticleEmitParams	with_lifetime	self	script
+acacia-vfx	Acacia.Engine	method	ParticleEmitParams	with_position	self	script
+acacia-vfx	Acacia.Engine	method	ParticleEmitParams	with_rotation	self	script
+acacia-vfx	Acacia.Engine	method	ParticleEmitParams	with_shape_offset	self	script
+acacia-vfx	Acacia.Engine	method	ParticleEmitParams	with_size	self	script
+acacia-vfx	Acacia.Engine	method	ParticleEmitParams	with_velocity	self	script
 acacia-vfx	Acacia.Engine	method	ParticleParameter	from_name	assoc	script
 acacia-vfx	Acacia.Engine	method	ParticleParameter	from_raw	assoc	script
 acacia-vfx	Acacia.Engine	method	ParticleParameter	value	self	script
 acacia-vfx	Acacia.Engine	method	ParticleParameters	get	self|fallible	script
 acacia-vfx	Acacia.Engine	method	ParticleParameters	has	self	script
-acacia-vfx	Acacia.Engine	struct	ParticleEffect		pub_fields=parameters,lifecycle,emission,shape,shape_options,initial,modifiers,render,collision,events,lod,culling,sub_emitters	script
+acacia-vfx	Acacia.Engine	method	ParticleParametersMut	clear	self	script
+acacia-vfx	Acacia.Engine	method	ParticleParametersMut	get	self|fallible	script
+acacia-vfx	Acacia.Engine	method	ParticleParametersMut	has	self	script
+acacia-vfx	Acacia.Engine	method	ParticleParametersMut	reset	self	script
+acacia-vfx	Acacia.Engine	method	ParticleParametersMut	set	self	script
+acacia-vfx	Acacia.Engine	struct	Particle		pub_fields=position,velocity,age,lifetime,color,size,rotation,angular_velocity	script
+acacia-vfx	Acacia.Engine	struct	ParticleEffect			script
+acacia-vfx	Acacia.Engine	struct	ParticleEmitParams		pub_fields=position,velocity,lifetime,size,rotation,angular_velocity,color,apply_shape_to_position	script
 acacia-vfx	Acacia.Engine	struct	ParticleParameter			script
 acacia-vfx	Acacia.Engine	struct	ParticleParameters			script
+acacia-vfx	Acacia.Engine	struct	ParticleParametersMut			script
 acacia-vfx	Acacia.Engine	variant	ParticleBackend	Cpu	unit	script
 acacia-vfx	Acacia.Engine	variant	ParticleBackend	Gpu	unit	script
 acacia-vfx	Acacia.Engine	variant	ParticleFinishedAction	Destroy	unit	script
@@ -6325,31 +6539,58 @@ acacia-video	Acacia.Engine	variant	VideoFit	Cover	unit	script
 acacia-video	Acacia.Engine	variant	VideoFit	Native	unit	script
 acacia-video	Acacia.Engine	variant	VideoFit	Stretch	unit	script
 acacia-water	Acacia.Engine	enum	WaterKind			script
-acacia-water	Acacia.Engine	field	Buoyancy	center		script
-acacia-water	Acacia.Engine	field	Buoyancy	drag		script
-acacia-water	Acacia.Engine	field	Buoyancy	resolution		script
-acacia-water	Acacia.Engine	field	Buoyancy	size		script
-acacia-water	Acacia.Engine	field	Buoyancy	water_density		script
 acacia-water	Acacia.Engine	field	WaterSample	error_bound		script
 acacia-water	Acacia.Engine	field	WaterSample	height		script
 acacia-water	Acacia.Engine	field	WaterSample	normal		script
-acacia-water	Acacia.Engine	field	WaterSurface	absorption		script
-acacia-water	Acacia.Engine	field	WaterSurface	choppiness		script
-acacia-water	Acacia.Engine	field	WaterSurface	fetch		script
-acacia-water	Acacia.Engine	field	WaterSurface	footprint		script
-acacia-water	Acacia.Engine	field	WaterSurface	kind		script
-acacia-water	Acacia.Engine	field	WaterSurface	scattering		script
-acacia-water	Acacia.Engine	field	WaterSurface	seed		script
-acacia-water	Acacia.Engine	field	WaterSurface	wind_direction		script
-acacia-water	Acacia.Engine	field	WaterSurface	wind_speed		script
-acacia-water	Acacia.Engine	method	Buoyancy	pushes	self	script
+acacia-water	Acacia.Engine	method	Buoyancy	center	self	script
+acacia-water	Acacia.Engine	method	Buoyancy	drag	self	script
+acacia-water	Acacia.Engine	method	Buoyancy	resolution	self	script
+acacia-water	Acacia.Engine	method	Buoyancy	set_center	self	script
+acacia-water	Acacia.Engine	method	Buoyancy	set_drag	self	script
+acacia-water	Acacia.Engine	method	Buoyancy	set_resolution	self	script
+acacia-water	Acacia.Engine	method	Buoyancy	set_size	self	script
+acacia-water	Acacia.Engine	method	Buoyancy	set_water_density	self	script
+acacia-water	Acacia.Engine	method	Buoyancy	size	self	script
 acacia-water	Acacia.Engine	method	Buoyancy	volume	self	script
+acacia-water	Acacia.Engine	method	Buoyancy	water_density	self	script
+acacia-water	Acacia.Engine	method	Buoyancy	with_center	self	script
+acacia-water	Acacia.Engine	method	Buoyancy	with_drag	self	script
+acacia-water	Acacia.Engine	method	Buoyancy	with_resolution	self	script
+acacia-water	Acacia.Engine	method	Buoyancy	with_size	self	script
+acacia-water	Acacia.Engine	method	Buoyancy	with_water_density	self	script
 acacia-water	Acacia.Engine	method	Water	sample_many	assoc	script
 acacia-water	Acacia.Engine	method	Water	try_sample	assoc|fallible	script
-acacia-water	Acacia.Engine	struct	Buoyancy		pub_fields=center,size,resolution,water_density,drag	script
+acacia-water	Acacia.Engine	method	WaterSurface	absorption	self	script
+acacia-water	Acacia.Engine	method	WaterSurface	choppiness	self	script
+acacia-water	Acacia.Engine	method	WaterSurface	fetch	self	script
+acacia-water	Acacia.Engine	method	WaterSurface	footprint	self	script
+acacia-water	Acacia.Engine	method	WaterSurface	kind	self	script
+acacia-water	Acacia.Engine	method	WaterSurface	scattering	self	script
+acacia-water	Acacia.Engine	method	WaterSurface	seed	self	script
+acacia-water	Acacia.Engine	method	WaterSurface	set_absorption	self	script
+acacia-water	Acacia.Engine	method	WaterSurface	set_choppiness	self	script
+acacia-water	Acacia.Engine	method	WaterSurface	set_fetch	self	script
+acacia-water	Acacia.Engine	method	WaterSurface	set_footprint	self	script
+acacia-water	Acacia.Engine	method	WaterSurface	set_kind	self	script
+acacia-water	Acacia.Engine	method	WaterSurface	set_scattering	self	script
+acacia-water	Acacia.Engine	method	WaterSurface	set_seed	self	script
+acacia-water	Acacia.Engine	method	WaterSurface	set_wind_direction	self	script
+acacia-water	Acacia.Engine	method	WaterSurface	set_wind_speed	self	script
+acacia-water	Acacia.Engine	method	WaterSurface	wind_direction	self	script
+acacia-water	Acacia.Engine	method	WaterSurface	wind_speed	self	script
+acacia-water	Acacia.Engine	method	WaterSurface	with_absorption	self	script
+acacia-water	Acacia.Engine	method	WaterSurface	with_choppiness	self	script
+acacia-water	Acacia.Engine	method	WaterSurface	with_fetch	self	script
+acacia-water	Acacia.Engine	method	WaterSurface	with_footprint	self	script
+acacia-water	Acacia.Engine	method	WaterSurface	with_kind	self	script
+acacia-water	Acacia.Engine	method	WaterSurface	with_scattering	self	script
+acacia-water	Acacia.Engine	method	WaterSurface	with_seed	self	script
+acacia-water	Acacia.Engine	method	WaterSurface	with_wind_direction	self	script
+acacia-water	Acacia.Engine	method	WaterSurface	with_wind_speed	self	script
+acacia-water	Acacia.Engine	struct	Buoyancy			script
 acacia-water	Acacia.Engine	struct	Water			script
 acacia-water	Acacia.Engine	struct	WaterSample		pub_fields=height,normal,error_bound	script
-acacia-water	Acacia.Engine	struct	WaterSurface		pub_fields=kind,wind_speed,wind_direction,fetch,choppiness,seed,absorption,scattering,footprint	script
+acacia-water	Acacia.Engine	struct	WaterSurface			script
 acacia-water	Acacia.Engine	variant	WaterKind	Lake	unit	script
 acacia-water	Acacia.Engine	variant	WaterKind	Ocean	unit	script
 acacia-window	Acacia.Engine	const	WindowId	PRIMARY		script
@@ -6381,18 +6622,6 @@ acacia-zone	Acacia.Engine	data_enum	ZoneShape3D			script
 acacia-zone	Acacia.Engine	enum	ZoneDimension			script
 acacia-zone	Acacia.Engine	enum	ZoneErrorCode			script
 acacia-zone	Acacia.Engine	enum	ZoneResolveMode			script
-acacia-zone	Acacia.Engine	field	Zone2D	blend_distance		script
-acacia-zone	Acacia.Engine	field	Zone2D	layers		script
-acacia-zone	Acacia.Engine	field	Zone2D	priority		script
-acacia-zone	Acacia.Engine	field	Zone2D	profile		script
-acacia-zone	Acacia.Engine	field	Zone2D	shape		script
-acacia-zone	Acacia.Engine	field	Zone2D	weight		script
-acacia-zone	Acacia.Engine	field	Zone3D	blend_distance		script
-acacia-zone	Acacia.Engine	field	Zone3D	layers		script
-acacia-zone	Acacia.Engine	field	Zone3D	priority		script
-acacia-zone	Acacia.Engine	field	Zone3D	profile		script
-acacia-zone	Acacia.Engine	field	Zone3D	shape		script
-acacia-zone	Acacia.Engine	field	Zone3D	weight		script
 acacia-zone	Acacia.Engine	field	ZoneContribution	factor		script
 acacia-zone	Acacia.Engine	field	ZoneContribution	is_global		script
 acacia-zone	Acacia.Engine	field	ZoneContribution	priority		script
@@ -6406,8 +6635,44 @@ acacia-zone	Acacia.Engine	field	ZoneError	message		script
 acacia-zone	Acacia.Engine	field	ZoneError	profile		script
 acacia-zone	Acacia.Engine	field	ZoneError	source		script
 acacia-zone	Acacia.Engine	field	ZoneError	type_name		script
+acacia-zone	Acacia.Engine	method	Zone2D	blend_distance	self	script
+acacia-zone	Acacia.Engine	method	Zone2D	layers	self	script
+acacia-zone	Acacia.Engine	method	Zone2D	priority	self	script
+acacia-zone	Acacia.Engine	method	Zone2D	profile	self	script
+acacia-zone	Acacia.Engine	method	Zone2D	set_blend_distance	self	script
+acacia-zone	Acacia.Engine	method	Zone2D	set_layers	self	script
+acacia-zone	Acacia.Engine	method	Zone2D	set_priority	self	script
+acacia-zone	Acacia.Engine	method	Zone2D	set_profile	self	script
+acacia-zone	Acacia.Engine	method	Zone2D	set_shape	self	script
+acacia-zone	Acacia.Engine	method	Zone2D	set_weight	self	script
+acacia-zone	Acacia.Engine	method	Zone2D	shape	self	script
 acacia-zone	Acacia.Engine	method	Zone2D	validate	self|fallible	script
+acacia-zone	Acacia.Engine	method	Zone2D	weight	self	script
+acacia-zone	Acacia.Engine	method	Zone2D	with_blend_distance	self	script
+acacia-zone	Acacia.Engine	method	Zone2D	with_layers	self	script
+acacia-zone	Acacia.Engine	method	Zone2D	with_priority	self	script
+acacia-zone	Acacia.Engine	method	Zone2D	with_profile	self	script
+acacia-zone	Acacia.Engine	method	Zone2D	with_shape	self	script
+acacia-zone	Acacia.Engine	method	Zone2D	with_weight	self	script
+acacia-zone	Acacia.Engine	method	Zone3D	blend_distance	self	script
+acacia-zone	Acacia.Engine	method	Zone3D	layers	self	script
+acacia-zone	Acacia.Engine	method	Zone3D	priority	self	script
+acacia-zone	Acacia.Engine	method	Zone3D	profile	self	script
+acacia-zone	Acacia.Engine	method	Zone3D	set_blend_distance	self	script
+acacia-zone	Acacia.Engine	method	Zone3D	set_layers	self	script
+acacia-zone	Acacia.Engine	method	Zone3D	set_priority	self	script
+acacia-zone	Acacia.Engine	method	Zone3D	set_profile	self	script
+acacia-zone	Acacia.Engine	method	Zone3D	set_shape	self	script
+acacia-zone	Acacia.Engine	method	Zone3D	set_weight	self	script
+acacia-zone	Acacia.Engine	method	Zone3D	shape	self	script
 acacia-zone	Acacia.Engine	method	Zone3D	validate	self|fallible	script
+acacia-zone	Acacia.Engine	method	Zone3D	weight	self	script
+acacia-zone	Acacia.Engine	method	Zone3D	with_blend_distance	self	script
+acacia-zone	Acacia.Engine	method	Zone3D	with_layers	self	script
+acacia-zone	Acacia.Engine	method	Zone3D	with_priority	self	script
+acacia-zone	Acacia.Engine	method	Zone3D	with_profile	self	script
+acacia-zone	Acacia.Engine	method	Zone3D	with_shape	self	script
+acacia-zone	Acacia.Engine	method	Zone3D	with_weight	self	script
 acacia-zone	Acacia.Engine	method	ZoneLayerMask	get_mask	assoc|fallible	script
 acacia-zone	Acacia.Engine	method	ZoneLayerMask	layer_to_name	assoc|fallible	script
 acacia-zone	Acacia.Engine	method	ZoneLayerMask	name_to_layer	assoc|fallible	script
@@ -6418,7 +6683,6 @@ acacia-zone	Acacia.Engine	method	ZoneOverride	decode_fields	trait|fallible	scrip
 acacia-zone	Acacia.Engine	method	ZoneOverride	encode_fields	trait|fallible	script
 acacia-zone	Acacia.Engine	method	ZoneOverride	resolve_mode	trait	script
 acacia-zone	Acacia.Engine	method	ZoneOverride	schema	trait	script
-acacia-zone	Acacia.Engine	method	ZoneProfile	decode	assoc|fallible	script
 acacia-zone	Acacia.Engine	method	ZoneProfile	get	self|fallible	script
 acacia-zone	Acacia.Engine	method	ZoneProfile	insert	self|fallible	script
 acacia-zone	Acacia.Engine	method	ZoneProfile	load	assoc	script
@@ -6453,8 +6717,8 @@ acacia-zone	Acacia.Engine	method	Zones	install	assoc	script
 acacia-zone	Acacia.Engine	method	Zones	prepare	assoc	script
 acacia-zone	Acacia.Engine	method	Zones	query_2d	assoc|fallible	script
 acacia-zone	Acacia.Engine	method	Zones	query_3d	assoc|fallible	script
-acacia-zone	Acacia.Engine	struct	Zone2D		pub_fields=shape,priority,blend_distance,weight,layers,profile	script
-acacia-zone	Acacia.Engine	struct	Zone3D		pub_fields=shape,priority,blend_distance,weight,layers,profile	script
+acacia-zone	Acacia.Engine	struct	Zone2D			script
+acacia-zone	Acacia.Engine	struct	Zone3D			script
 acacia-zone	Acacia.Engine	struct	ZoneContribution		pub_fields=source,profile,priority,is_global,factor,resolved_weight,value	script
 acacia-zone	Acacia.Engine	struct	ZoneError		pub_fields=code,message,source,profile,type_name,field	script
 acacia-zone	Acacia.Engine	struct	ZoneLayerMask			script

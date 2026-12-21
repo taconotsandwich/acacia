@@ -57,7 +57,7 @@ fn gpu_plan(
     let compiled = CompiledEffect::compile(effect);
     let transform = EmitterTransform::default();
     let capacity = emitter.capacity_for(compiled.lifecycle.max_particles);
-    let mut inputs = StepInputs::standalone(transform, emitter.seed, capacity);
+    let mut inputs = StepInputs::standalone(transform, emitter.seed(), capacity);
     inputs.visible = visible;
     inputs.budget = budget;
     emitter.simulate_compiled(&compiled, dt, inputs);
@@ -88,10 +88,10 @@ fn backend_default_is_cpu() {
 fn new_records_effect_id_and_starts_playing() {
     let id = AssetId::new();
     let emitter = Emitter::new(Handle::new(id));
-    assert_eq!(emitter.effect.id(), id);
+    assert_eq!(emitter.effect().id(), id);
     assert!(emitter.is_playing());
     assert!(!emitter.is_paused());
-    assert!(emitter.auto_play);
+    assert!(emitter.auto_play());
     assert_eq!(emitter.particle_count(), 0);
 }
 
@@ -172,7 +172,7 @@ fn draining_event_buffers_preserves_internal_capacity() {
 #[test]
 fn state_machine_play_pause_stop_restart() {
     let mut emitter = Emitter::new(Handle::new(AssetId::new()));
-    emitter.max_particles = 16;
+    emitter.set_max_particles(16);
 
     // new -> playing
     assert!(emitter.is_playing());
@@ -223,7 +223,7 @@ fn emit_while_stopped_runs_the_emitter_until_its_particles_die() {
 #[test]
 fn clear_resets_particles_accumulator_and_pending() {
     let mut emitter = Emitter::new(Handle::new(AssetId::new()));
-    emitter.max_particles = 8;
+    emitter.set_max_particles(8);
     emitter.emit(3);
     emitter.clear();
     assert_eq!(emitter.particle_count(), 0);
@@ -234,18 +234,18 @@ fn clear_resets_particles_accumulator_and_pending() {
 fn emitter_serde_round_trip_authored_fields() {
     let id = AssetId::new();
     let mut emitter = Emitter::from_ref(AssetRef::new(id));
-    emitter.seed = 42;
-    emitter.max_particles = 512;
-    emitter.auto_play = false;
+    emitter.set_seed(42);
+    emitter.set_max_particles(512);
+    emitter.set_auto_play(false);
     let cutscene = acacia_core::ClockId::new("cutscene").unwrap();
     emitter.set_clock(cutscene);
 
     let json = serde_json::to_string(&emitter).expect("serialize");
     let parsed: Emitter = serde_json::from_str(&json).expect("deserialize");
-    assert_eq!(parsed.effect.id(), id);
-    assert_eq!(parsed.seed, 42);
-    assert_eq!(parsed.max_particles, 512);
-    assert!(!parsed.auto_play);
+    assert_eq!(parsed.effect().id(), id);
+    assert_eq!(parsed.seed(), 42);
+    assert_eq!(parsed.max_particles(), 512);
+    assert!(!parsed.auto_play());
     assert_eq!(parsed.clock(), cutscene);
     // Runtime-only fields rebuild from the authored data: `auto_play = false`
     // deserializes to a Stopped (non-playing) emitter, not Playing.
@@ -258,7 +258,7 @@ fn emitter_serde_round_trip_authored_fields() {
 fn auto_play_true_default_starts_playing() {
     // The default (and `new`/`from_ref`) keep auto_play = true -> Playing.
     let emitter = Emitter::default();
-    assert!(emitter.auto_play);
+    assert!(emitter.auto_play());
     assert!(emitter.is_playing());
     assert_eq!(emitter.state(), ParticleSystemState::Playing);
 }
@@ -269,7 +269,7 @@ fn auto_play_true_default_starts_playing() {
 /// back in.
 fn deserialize_emitter_with_auto_play(auto_play: bool) -> Emitter {
     let mut emitter = Emitter::default();
-    emitter.auto_play = auto_play;
+    emitter.set_auto_play(auto_play);
     let json = serde_json::to_string(&emitter).expect("serialize");
     serde_json::from_str(&json).expect("deserialize")
 }
@@ -279,7 +279,7 @@ fn auto_play_false_deserializes_to_non_playing() {
     // A node/asset authored with auto_play = false must NOT auto-start: it
     // deserializes straight into a non-playing (Stopped) state.
     let emitter = deserialize_emitter_with_auto_play(false);
-    assert!(!emitter.auto_play);
+    assert!(!emitter.auto_play());
     assert!(!emitter.is_playing());
     assert_eq!(emitter.state(), ParticleSystemState::Stopped);
 }
@@ -290,7 +290,7 @@ fn auto_play_false_emits_nothing_until_play() {
     // effect that would spawn briskly. Until Play() is called the simulate
     // step is gated off, so no particles appear; after Play() it emits.
     let mut emitter = deserialize_emitter_with_auto_play(false);
-    emitter.max_particles = 64;
+    emitter.set_max_particles(64);
     let effect = moving_effect(100.0, 64);
 
     // Not playing -> simulate is a no-op, nothing spawns.
@@ -310,7 +310,7 @@ fn auto_play_true_emits_immediately() {
     // The default auto_play = true emitter spawns on the first step without
     // any explicit Play() call.
     let mut emitter = Emitter::new(Handle::new(AssetId::new()));
-    emitter.max_particles = 64;
+    emitter.set_max_particles(64);
     assert!(emitter.is_playing());
     let effect = moving_effect(100.0, 64);
     step(&mut emitter, &effect, 0.1);
@@ -324,7 +324,7 @@ fn auto_play_true_emits_immediately() {
 fn gpu_emitter() -> GpuEmitter {
     let mut emitter = GpuEmitter::new(Handle::new(AssetId::new()));
     assert!(emitter.is_playing(), "the fixture starts its timeline");
-    emitter.max_particles = 1000;
+    emitter.set_max_particles(1000);
     emitter
 }
 
@@ -542,7 +542,7 @@ fn without_readbacks_a_gpu_system_waits_for_its_sub_emitters() {
     let capacity = emitter.capacity_for(effect.lifecycle.max_particles);
     let mut finished = None;
     for frame in 1..=100 {
-        let inputs = StepInputs::standalone(transform, emitter.seed, capacity);
+        let inputs = StepInputs::standalone(transform, emitter.seed(), capacity);
         emitter.simulate_compiled(&effect, 0.1, inputs);
         emitter.simulate_sub_emitters(&effect, &[Some(Arc::clone(&child))], 0.1, None);
         let plan = emitter.take_gpu_plan();

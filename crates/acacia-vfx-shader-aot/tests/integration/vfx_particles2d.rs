@@ -26,24 +26,24 @@ use super::vfx_parity_shared::{FRAMES, SEED, close, library, step};
 /// gravity, drag, in-plane noise and color over lifetime.
 fn spray(shape: EmitterShapeDesc, space: SimulationSpace) -> ParticleEffect {
     let mut effect = ParticleEffect::default();
-    effect.lifecycle.max_particles = 256;
-    effect.lifecycle.looping = true;
-    effect.lifecycle.simulation_space = space;
-    effect.emission.rate_over_time = ParticleValue::constant(45.0);
-    effect.shape = shape;
-    effect.shape_options.rotation = Vec3::new(0.0, 0.0, 0.4);
-    effect.initial.lifetime = ParticleValue::range(0.4, 1.2);
-    effect.initial.speed = ParticleValue::range(1.0, 3.0);
-    effect.initial.size = ParticleValue::range(0.1, 0.3);
-    effect.initial.rotation = ParticleValue::range(0.0, 6.0);
-    effect.initial.angular_velocity = ParticleValue::range(-1.0, 1.0);
-    effect.initial.color = ParticleColor::constant(Vec4::new(0.2, 0.6, 1.0, 1.0));
+    acacia_vfx::engine::effect::lifecycle_mut(&mut effect).max_particles = 256;
+    acacia_vfx::engine::effect::lifecycle_mut(&mut effect).looping = true;
+    acacia_vfx::engine::effect::lifecycle_mut(&mut effect).simulation_space = space;
+    acacia_vfx::engine::effect::emission_mut(&mut effect).rate_over_time = ParticleValue::constant(45.0);
+    *acacia_vfx::engine::effect::shape_mut(&mut effect) = shape;
+    acacia_vfx::engine::effect::shape_options_mut(&mut effect).rotation = Vec3::new(0.0, 0.0, 0.4);
+    acacia_vfx::engine::effect::initial_mut(&mut effect).lifetime = ParticleValue::range(0.4, 1.2);
+    acacia_vfx::engine::effect::initial_mut(&mut effect).speed = ParticleValue::range(1.0, 3.0);
+    acacia_vfx::engine::effect::initial_mut(&mut effect).size = ParticleValue::range(0.1, 0.3);
+    acacia_vfx::engine::effect::initial_mut(&mut effect).rotation = ParticleValue::range(0.0, 6.0);
+    acacia_vfx::engine::effect::initial_mut(&mut effect).angular_velocity = ParticleValue::range(-1.0, 1.0);
+    acacia_vfx::engine::effect::initial_mut(&mut effect).color = ParticleColor::constant(Vec4::new(0.2, 0.6, 1.0, 1.0));
     let mut noise = NoiseModifier::default();
     noise.amplitude = ParticleValue::constant(2.0);
     noise.frequency = 0.8;
     noise.octaves = 2;
     noise.scroll_speed = 0.5;
-    effect.modifiers = vec![
+    *acacia_vfx::engine::effect::modifiers_mut(&mut effect) = vec![
         ModifierDesc::Gravity(GravityModifier::new(Vec3::new(0.0, -4.0, 0.0))),
         ModifierDesc::LinearDrag(DragModifier::new(0.3)),
         ModifierDesc::Noise(noise),
@@ -77,13 +77,11 @@ fn fixture(
     let entity = app.world.spawn();
     match backend {
         ParticleBackend::Gpu => {
-            let mut emitter = GpuParticleSystem2D::from_ref(AssetRef::new(id));
-            emitter.seed = SEED;
+            let emitter = GpuParticleSystem2D::from_ref(AssetRef::new(id)).with_seed(SEED);
             app.world.add_component(entity, emitter);
         }
         _ => {
-            let mut emitter = CpuParticleSystem2D::from_ref(AssetRef::new(id));
-            emitter.seed = SEED;
+            let emitter = CpuParticleSystem2D::from_ref(AssetRef::new(id)).with_seed(SEED);
             app.world.add_component(entity, emitter);
         }
     }
@@ -142,7 +140,7 @@ fn assert_parity(effect: &ParticleEffect, transform: WorldTransform2D) {
         step(&mut gpu_app);
         let expected = sorted(cpu_particles(&cpu_app, cpu));
         let actual = sorted(
-            acacia_particles2d::unstable::read_gpu_particles(&gpu_app.world, on_gpu)
+            acacia_particles2d::engine::read_gpu_particles(&gpu_app.world, on_gpu)
                 .unwrap_or_else(|| panic!("frame {frame}: the GPU emitter holds a device slot")),
         );
         assert_eq!(

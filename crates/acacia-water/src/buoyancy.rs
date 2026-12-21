@@ -29,18 +29,18 @@ pub const MAX_BUOYANCY_RESOLUTION: u32 = 8;
 #[serde(try_from = "BuoyancyFields")]
 pub struct Buoyancy {
     /// Centre of the box that displaces water, m in the body's frame.
-    pub center: Vec3,
+    pub(crate) center: Vec3,
     /// Size of the box along the body's X, Y and Z, m.
-    pub size: Vec3,
+    pub(crate) size: Vec3,
     /// Columns the box is cut into along each of the body's X and Z, from 1
     /// to [`MAX_BUOYANCY_RESOLUTION`]. More columns follow shorter waves.
-    pub resolution: u32,
+    pub(crate) resolution: u32,
     /// Density of the water the body displaces, kg/m^3.
-    pub water_density: f32,
+    pub(crate) water_density: f32,
     /// How fast the water slows the body, 1/s: fully submerged and left
     /// alone, its speed through the water falls by a factor of e every
     /// `1 / drag` seconds.
-    pub drag: f32,
+    pub(crate) drag: f32,
 }
 
 impl Default for Buoyancy {
@@ -99,9 +99,73 @@ pub struct WaterPush {
 }
 
 impl Buoyancy {
+    pub fn center(&self) -> Vec3 {
+        self.center
+    }
+
+    pub fn set_center(&mut self, center: Vec3) {
+        self.center = center;
+    }
+
+    pub fn with_center(mut self, center: Vec3) -> Self {
+        self.center = center;
+        self
+    }
+
+    pub fn size(&self) -> Vec3 {
+        self.size
+    }
+
+    pub fn set_size(&mut self, size: Vec3) {
+        self.size = size;
+    }
+
+    pub fn with_size(mut self, size: Vec3) -> Self {
+        self.size = size;
+        self
+    }
+
+    pub fn resolution(&self) -> u32 {
+        self.resolution
+    }
+
+    pub fn set_resolution(&mut self, resolution: u32) {
+        self.resolution = resolution;
+    }
+
+    pub fn with_resolution(mut self, resolution: u32) -> Self {
+        self.resolution = resolution;
+        self
+    }
+
+    pub fn water_density(&self) -> f32 {
+        self.water_density
+    }
+
+    pub fn set_water_density(&mut self, water_density: f32) {
+        self.water_density = water_density;
+    }
+
+    pub fn with_water_density(mut self, water_density: f32) -> Self {
+        self.water_density = water_density;
+        self
+    }
+
+    pub fn drag(&self) -> f32 {
+        self.drag
+    }
+
+    pub fn set_drag(&mut self, drag: f32) {
+        self.drag = drag;
+    }
+
+    pub fn with_drag(mut self, drag: f32) -> Self {
+        self.drag = drag;
+        self
+    }
+
     /// Check every field against what the water accepts.
-    #[doc(hidden)]
-    pub fn validate(&self) -> Result<(), InvalidBuoyancy> {
+    pub(crate) fn validate_fields(&self) -> Result<(), InvalidBuoyancy> {
         let fail = |field, requirement| Err(InvalidBuoyancy { field, requirement });
         if !self.center.is_finite() {
             return fail("center", "finite");
@@ -127,11 +191,13 @@ impl Buoyancy {
 
     /// What the water does to `body` over a step of `dt` s under `gravity`
     /// m/s^2: one push for each column with water over its lower end.
-    ///
-    /// A column's lift is the weight of the water it displaces; its drag
-    /// takes the column's share of the body's mass towards rest in the
-    /// water, never past it, however long the step.
-    pub fn pushes(&self, body: &FloatingBody, water: &WaterSurfaces, gravity: Vec3, dt: f32) -> Vec<WaterPush> {
+    pub(crate) fn compute_pushes(
+        &self,
+        body: &FloatingBody,
+        water: &WaterSurfaces,
+        gravity: Vec3,
+        dt: f32,
+    ) -> Vec<WaterPush> {
         let side = self.resolution.clamp(1, MAX_BUOYANCY_RESOLUTION);
         let columns = (side * side) as f32;
         let column_volume = self.volume() / columns;
@@ -220,7 +286,7 @@ impl TryFrom<BuoyancyFields> for Buoyancy {
             water_density: fields.water_density,
             drag: fields.drag,
         };
-        buoyancy.validate()?;
+        buoyancy.validate_fields()?;
         Ok(buoyancy)
     }
 }

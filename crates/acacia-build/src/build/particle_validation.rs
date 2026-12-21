@@ -144,23 +144,31 @@ pub(super) fn particle_emitters(
             let decoded = match (name, value) {
                 #[cfg(feature = "acacia-particles3d")]
                 (Some("CpuParticleSystem3D"), value) => {
-                    effect_of(value, |system: &acacia_particles3d::CpuParticleSystem3D| system.effect)
-                        .map(|id| (id, acacia_vfx::ParticleBackend::Cpu, ParticleDimension::D3))
+                    effect_of(value, |system: &acacia_particles3d::CpuParticleSystem3D| {
+                        system.effect()
+                    })
+                    .map(|id| (id, acacia_vfx::ParticleBackend::Cpu, ParticleDimension::D3))
                 }
                 #[cfg(feature = "acacia-particles3d")]
                 (Some("GpuParticleSystem3D"), value) => {
-                    effect_of(value, |system: &acacia_particles3d::GpuParticleSystem3D| system.effect)
-                        .map(|id| (id, acacia_vfx::ParticleBackend::Gpu, ParticleDimension::D3))
+                    effect_of(value, |system: &acacia_particles3d::GpuParticleSystem3D| {
+                        system.effect()
+                    })
+                    .map(|id| (id, acacia_vfx::ParticleBackend::Gpu, ParticleDimension::D3))
                 }
                 #[cfg(feature = "acacia-particles2d")]
                 (Some("CpuParticleSystem2D"), value) => {
-                    effect_of(value, |system: &acacia_particles2d::CpuParticleSystem2D| system.effect)
-                        .map(|id| (id, acacia_vfx::ParticleBackend::Cpu, ParticleDimension::D2))
+                    effect_of(value, |system: &acacia_particles2d::CpuParticleSystem2D| {
+                        system.effect()
+                    })
+                    .map(|id| (id, acacia_vfx::ParticleBackend::Cpu, ParticleDimension::D2))
                 }
                 #[cfg(feature = "acacia-particles2d")]
                 (Some("GpuParticleSystem2D"), value) => {
-                    effect_of(value, |system: &acacia_particles2d::GpuParticleSystem2D| system.effect)
-                        .map(|id| (id, acacia_vfx::ParticleBackend::Gpu, ParticleDimension::D2))
+                    effect_of(value, |system: &acacia_particles2d::GpuParticleSystem2D| {
+                        system.effect()
+                    })
+                    .map(|id| (id, acacia_vfx::ParticleBackend::Gpu, ParticleDimension::D2))
                 }
                 _ => None,
             };

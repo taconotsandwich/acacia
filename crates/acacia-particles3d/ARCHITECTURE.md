@@ -75,7 +75,7 @@ Package: `acacia-particles3d`. Zone: runtime.
 ## Dependencies
 
 - `acacia-vfx` (no default features) for the engine and
-  `unstable::component_kit`; `acacia-render3d` and `acacia-render` for
+  `engine::component_kit`; `acacia-render3d` and `acacia-render` for
   cameras; `acacia-mesh`, `acacia-loader`, `acacia-node`,
   `acacia-api-desc`, `acacia-ecs`, `acacia-app`, `acacia-core`.
   `serde` serves the derives inside `define_particle_system!`.
@@ -112,6 +112,6 @@ Package: `acacia-particles3d`. Zone: runtime.
 - `ParticlePlugin3D`, added by `acacia-runtime` (`add_media_plugins`) and
   `acacia-editor-manifest`; `ParticleRenderPlugin3D`, added by the
   runtime's render plugins.
-- `unstable::register_particle_system_3d_descriptors`, called by
-  `acacia-build`; `unstable::read_gpu_particles` for the GPU tests.
+- `engine::register_particle_system_3d_descriptors`, called by
+  `acacia-build`; `engine::read_gpu_particles` for the GPU tests.
 - `script`: opt-in script surface re-exporting 3D CPU/GPU particle system components and events.

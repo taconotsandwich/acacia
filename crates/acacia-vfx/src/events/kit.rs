@@ -99,7 +99,7 @@ macro_rules! define_particle_events {
         #[derive(Debug, Clone)]
         pub struct $events;
 
-        impl $crate::unstable::component_kit::ParticleEvents for $events {
+        impl $crate::engine::component_kit::ParticleEvents for $events {
             type Death = $death;
             type Collision = $collision;
             type Finished = $finished;
@@ -107,8 +107,8 @@ macro_rules! define_particle_events {
             fn death(position: glam::Vec3, velocity: glam::Vec3, lifetime: f32) -> Self::Death {
                 $death::new(
                     Entity::PLACEHOLDER,
-                    <$vec as $crate::unstable::component_kit::ParticleVec>::from_vec3(position),
-                    <$vec as $crate::unstable::component_kit::ParticleVec>::from_vec3(velocity),
+                    <$vec as $crate::engine::component_kit::ParticleVec>::from_vec3(position),
+                    <$vec as $crate::engine::component_kit::ParticleVec>::from_vec3(velocity),
                     lifetime,
                 )
             }
@@ -116,23 +116,23 @@ macro_rules! define_particle_events {
             fn collision(position: glam::Vec3, normal: glam::Vec3, collided: Option<Entity>) -> Self::Collision {
                 $collision::new(
                     Entity::PLACEHOLDER,
-                    <$vec as $crate::unstable::component_kit::ParticleVec>::from_vec3(position),
-                    <$vec as $crate::unstable::component_kit::ParticleVec>::from_vec3(normal),
+                    <$vec as $crate::engine::component_kit::ParticleVec>::from_vec3(position),
+                    <$vec as $crate::engine::component_kit::ParticleVec>::from_vec3(normal),
                     collided,
                 )
             }
 
             fn death_vectors(event: &Self::Death) -> (glam::Vec3, glam::Vec3) {
                 (
-                    <$vec as $crate::unstable::component_kit::ParticleVec>::to_vec3(event.position),
-                    <$vec as $crate::unstable::component_kit::ParticleVec>::to_vec3(event.velocity),
+                    <$vec as $crate::engine::component_kit::ParticleVec>::to_vec3(event.position),
+                    <$vec as $crate::engine::component_kit::ParticleVec>::to_vec3(event.velocity),
                 )
             }
 
             fn collision_vectors(event: &Self::Collision) -> (glam::Vec3, glam::Vec3) {
                 (
-                    <$vec as $crate::unstable::component_kit::ParticleVec>::to_vec3(event.position),
-                    <$vec as $crate::unstable::component_kit::ParticleVec>::to_vec3(event.normal),
+                    <$vec as $crate::engine::component_kit::ParticleVec>::to_vec3(event.position),
+                    <$vec as $crate::engine::component_kit::ParticleVec>::to_vec3(event.normal),
                 )
             }
 

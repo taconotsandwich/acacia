@@ -93,11 +93,11 @@ impl TerrainDirectoryLoader {
 
         let stored: StoredTerrainData = toml::from_str(&text).map_err(|e| AssetError::Deserialize(e.to_string()))?;
 
-        if stored.layers.len() > TerrainData::MAX_LAYERS {
+        if stored.layers.len() > crate::MAX_LAYERS {
             return Err(AssetError::Deserialize(format!(
                 "terrain has {} layers, exceeds MAX_LAYERS={}",
                 stored.layers.len(),
-                TerrainData::MAX_LAYERS,
+                crate::MAX_LAYERS,
             )));
         }
         validate_header(&stored.terrain)?;

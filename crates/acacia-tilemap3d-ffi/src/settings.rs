@@ -1,56 +1,23 @@
 //! The tilemap-wide settings: the cell size, the tile anchor and shadow
-//! casting. A set defers during script dispatch, and the calling script
-//! reads its own pending value back.
+//! casting. A set validates through `acacia_tilemap::engine::tilemap3d` and
+//! routes through `checked_write` so deferred script callbacks read back
+//! their own pending values.
 
 use acacia_core::Entity;
 use acacia_ffi_abi::{ArgError, Out};
-use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::read_overlaid_field;
-use acacia_scripting_core::script_commands::{is_deferred, overlay_record_value};
+use acacia_scripting_core::checked_write::{read_component, write_component};
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode, report};
-use acacia_tilemap::tilemap3d::{Tilemap3D, Tilemap3DSettingError};
+use acacia_tilemap::engine::tilemap3d::{
+    apply_tilemap_3d_casts_shadows, apply_tilemap_3d_cell_size, apply_tilemap_3d_tile_anchor,
+    check_tilemap_3d_casts_shadows, check_tilemap_3d_cell_size, check_tilemap_3d_tile_anchor,
+};
+use acacia_tilemap::tilemap3d::Tilemap3D;
 use glam::Vec3;
 
-use crate::common::{apply, ffi_vec3, with_tilemap};
+use crate::common::ffi_vec3;
 
-const CELL_SIZE: &str = "acacia.tilemap3d.cell_size";
-const TILE_ANCHOR: &str = "acacia.tilemap3d.tile_anchor";
-const CASTS_SHADOWS: &str = "acacia.tilemap3d.casts_shadows";
-
-fn setting_status(result: Result<(), Tilemap3DSettingError>) -> StatusCode {
-    match result {
-        Ok(()) => StatusCode::Ok,
-        Err(err) => {
-            set_last_error(&err.to_string());
-            StatusCode::InvalidArgument
-        }
-    }
-}
-
-/// Set a setting now, or queue it and record it under `key` during
-/// deferred dispatch. The caller validated `value`.
-fn write<T: Copy + Send + Sync + 'static>(
-    entity: FfiEntity,
-    key: &'static str,
-    value: T,
-    set: fn(&mut Tilemap3D, T) -> Result<(), Tilemap3DSettingError>,
-) -> StatusCode {
-    let status = with_tilemap(entity, |_, _, _| StatusCode::Ok);
-    if status != StatusCode::Ok {
-        return status;
-    }
-    let e = Entity::from(entity);
-    if is_deferred() {
-        overlay_record_value(e, key, value);
-    }
-    apply(e, move |tilemap| setting_status(set(tilemap, value)))
-}
-
-/// Write the vector setting `read` returns, or the calling script's pending
-/// value under `key`.
-fn read_vec3(entity: FfiEntity, key: &'static str, read: fn(&Tilemap3D) -> Vec3, out: Out<'_, FfiVec3>) -> StatusCode {
-    read_overlaid_field::<Tilemap3D, _, _>(entity, key, "entity has no Tilemap3D", out, read, ffi_vec3)
-}
+const OVERLAY_KEY: &str = "acacia.tilemap3d.settings";
+const MISSING: &str = "entity has no Tilemap3D";
 
 /// Read the size of one cell in tilemap-local units.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -60,7 +27,13 @@ pub extern "C" fn acacia_tilemap3d_get_cell_size(entity: FfiEntity, out_cell_siz
         if out_cell_size.is_null() {
             return report("out_cell_size", ArgError::Null { len: None });
         }
-        read_vec3(entity, CELL_SIZE, Tilemap3D::cell_size, out_cell_size)
+        match read_component::<Tilemap3D>(Entity::from(entity), OVERLAY_KEY, MISSING) {
+            Ok(tilemap) => {
+                out_cell_size.write(ffi_vec3(tilemap.cell_size()));
+                StatusCode::Ok
+            }
+            Err(status) => status,
+        }
     })
 }
 
@@ -71,10 +44,13 @@ pub extern "C" fn acacia_tilemap3d_get_cell_size(entity: FfiEntity, out_cell_siz
 pub extern "C" fn acacia_tilemap3d_set_cell_size(entity: FfiEntity, cell_size: FfiVec3) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         let cell_size = Vec3::new(cell_size.x, cell_size.y, cell_size.z);
-        if let Err(err) = Tilemap3DSettingError::check_cell_size(cell_size) {
-            return setting_status(Err(err));
-        }
-        write(entity, CELL_SIZE, cell_size, Tilemap3D::set_cell_size)
+        write_component::<Tilemap3D, _, _>(
+            Entity::from(entity),
+            OVERLAY_KEY,
+            MISSING,
+            |tilemap| check_tilemap_3d_cell_size(tilemap, cell_size),
+            apply_tilemap_3d_cell_size,
+        )
     })
 }
 
@@ -86,7 +62,13 @@ pub extern "C" fn acacia_tilemap3d_get_tile_anchor(entity: FfiEntity, out_tile_a
         if out_tile_anchor.is_null() {
             return report("out_tile_anchor", ArgError::Null { len: None });
         }
-        read_vec3(entity, TILE_ANCHOR, Tilemap3D::tile_anchor, out_tile_anchor)
+        match read_component::<Tilemap3D>(Entity::from(entity), OVERLAY_KEY, MISSING) {
+            Ok(tilemap) => {
+                out_tile_anchor.write(ffi_vec3(tilemap.tile_anchor()));
+                StatusCode::Ok
+            }
+            Err(status) => status,
+        }
     })
 }
 
@@ -96,10 +78,13 @@ pub extern "C" fn acacia_tilemap3d_get_tile_anchor(entity: FfiEntity, out_tile_a
 pub extern "C" fn acacia_tilemap3d_set_tile_anchor(entity: FfiEntity, tile_anchor: FfiVec3) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         let tile_anchor = Vec3::new(tile_anchor.x, tile_anchor.y, tile_anchor.z);
-        if let Err(err) = Tilemap3DSettingError::check_tile_anchor(tile_anchor) {
-            return setting_status(Err(err));
-        }
-        write(entity, TILE_ANCHOR, tile_anchor, Tilemap3D::set_tile_anchor)
+        write_component::<Tilemap3D, _, _>(
+            Entity::from(entity),
+            OVERLAY_KEY,
+            MISSING,
+            |tilemap| check_tilemap_3d_tile_anchor(tilemap, tile_anchor),
+            apply_tilemap_3d_tile_anchor,
+        )
     })
 }
 
@@ -111,14 +96,13 @@ pub extern "C" fn acacia_tilemap3d_get_casts_shadows(entity: FfiEntity, out_cast
         if out_casts_shadows.is_null() {
             return report("out_casts_shadows", ArgError::Null { len: None });
         }
-        read_overlaid_field::<Tilemap3D, _, _>(
-            entity,
-            CASTS_SHADOWS,
-            "entity has no Tilemap3D",
-            out_casts_shadows,
-            Tilemap3D::casts_shadows,
-            u8::from,
-        )
+        match read_component::<Tilemap3D>(Entity::from(entity), OVERLAY_KEY, MISSING) {
+            Ok(tilemap) => {
+                out_casts_shadows.write(u8::from(tilemap.casts_shadows()));
+                StatusCode::Ok
+            }
+            Err(status) => status,
+        }
     })
 }
 
@@ -127,9 +111,12 @@ pub extern "C" fn acacia_tilemap3d_get_casts_shadows(entity: FfiEntity, out_cast
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap3d_set_casts_shadows(entity: FfiEntity, casts_shadows: u8) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        write(entity, CASTS_SHADOWS, casts_shadows != 0, |tilemap, cast| {
-            tilemap.set_casts_shadows(cast);
-            Ok(())
-        })
+        write_component::<Tilemap3D, _, _>(
+            Entity::from(entity),
+            OVERLAY_KEY,
+            MISSING,
+            |tilemap| check_tilemap_3d_casts_shadows(tilemap, casts_shadows != 0),
+            apply_tilemap_3d_casts_shadows,
+        )
     })
 }

@@ -56,13 +56,11 @@ fn each_view_blends_contact_lengths_without_changing_renderer_sampling() {
     let entity = app.world.spawn();
     app.world.add_component(
         entity,
-        Zone3D {
-            shape: ZoneShape3D::Box { size: Vec3::splat(2.0) },
-            layers: 1,
-            weight: 0.5,
-            profile,
-            ..Default::default()
-        },
+        Zone3D::default()
+            .with_shape(ZoneShape3D::Box { size: Vec3::splat(2.0) })
+            .with_layers(1)
+            .with_weight(0.5)
+            .with_profile(profile),
     );
     app.world.add_component(entity, WorldTransform3D::identity());
     let base = ContactShadowConfig {
@@ -118,13 +116,7 @@ fn inherited_contact_parameters_keep_the_renderer_value() {
         .resource::<AssetServer>()
         .load_from_bytes::<ZoneProfile>(AssetId::new(), &bytes);
     let entity = app.world.spawn();
-    app.world.add_component(
-        entity,
-        Zone3D {
-            profile,
-            ..Default::default()
-        },
-    );
+    app.world.add_component(entity, Zone3D::default().with_profile(profile));
     Zones::prepare(&mut app.world);
     let query = ZoneQuery::Query3D(Zones::query_3d(&app.world, Vec3::ZERO, ZoneLayerMask::new(1)).unwrap());
     app.world.insert_resource(CurrentRenderZones { query, anchor: None });

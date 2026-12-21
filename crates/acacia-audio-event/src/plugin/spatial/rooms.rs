@@ -88,7 +88,7 @@ fn place_zone_2d(
     tx: Option<&WorldTransform2D>,
     issues: &mut Vec<String>,
 ) -> Option<(ZoneGeometry2D, i32)> {
-    if matches!(zone.shape, ZoneShape2D::Global) {
+    if matches!(zone.shape(), ZoneShape2D::Global) {
         issues.push(format!("{kind} '{name}': Global Zone2D cannot define a boundary"));
         return None;
     }
@@ -98,8 +98,8 @@ fn place_zone_2d(
         ));
         return None;
     };
-    match ZoneGeometry2D::prepare(&zone.shape, tx.position, tx.rotation, tx.scale) {
-        Ok(geometry) => Some((geometry, zone.priority)),
+    match ZoneGeometry2D::prepare(zone.shape(), tx.position, tx.rotation, tx.scale) {
+        Ok(geometry) => Some((geometry, zone.priority())),
         Err(error) => {
             issues.push(format!("{kind} '{name}': invalid Zone2D geometry: {error}"));
             None
@@ -115,7 +115,7 @@ fn place_zone_3d(
     tx: Option<&WorldTransform3D>,
     issues: &mut Vec<String>,
 ) -> Option<(ZoneGeometry3D, i32)> {
-    if matches!(zone.shape, ZoneShape3D::Global) {
+    if matches!(zone.shape(), ZoneShape3D::Global) {
         issues.push(format!("{kind} '{name}': Global Zone3D cannot define a boundary"));
         return None;
     }
@@ -125,8 +125,8 @@ fn place_zone_3d(
         ));
         return None;
     };
-    match ZoneGeometry3D::prepare(&zone.shape, tx.position, tx.rotation, tx.scale) {
-        Ok(geometry) => Some((geometry, zone.priority)),
+    match ZoneGeometry3D::prepare(zone.shape(), tx.position, tx.rotation, tx.scale) {
+        Ok(geometry) => Some((geometry, zone.priority())),
         Err(error) => {
             issues.push(format!("{kind} '{name}': invalid Zone3D geometry: {error}"));
             None
@@ -298,7 +298,7 @@ fn run_room_update(
             (Some(_zone_2d), None) => {
                 #[cfg(feature = "dimension-2d")]
                 {
-                    if !matches!(_zone_2d.shape, ZoneShape2D::Rect { .. } | ZoneShape2D::Circle { .. }) {
+                    if !matches!(_zone_2d.shape(), ZoneShape2D::Rect { .. } | ZoneShape2D::Circle { .. }) {
                         issues.push(format!(
                             "portal '{}': requires a Rect or Circle Zone2D boundary",
                             portal.name
@@ -326,7 +326,7 @@ fn run_room_update(
             (None, Some(_zone_3d)) => {
                 #[cfg(feature = "dimension-3d")]
                 {
-                    if !matches!(_zone_3d.shape, ZoneShape3D::Box { .. } | ZoneShape3D::Sphere { .. }) {
+                    if !matches!(_zone_3d.shape(), ZoneShape3D::Box { .. } | ZoneShape3D::Sphere { .. }) {
                         issues.push(format!(
                             "portal '{}': requires a Box or Sphere Zone3D boundary",
                             portal.name
@@ -439,9 +439,9 @@ fn run_room_update(
         let mixer_guard = world.get_resource::<AudioMixer>();
         let mixer = mixer_guard.as_deref();
         #[cfg(feature = "dimension-2d")]
-        let snap_2d = Zones::snapshot_2d(world);
+        let snap_2d = acacia_zone::engine::snapshot_2d(world);
         #[cfg(feature = "dimension-3d")]
-        let snap_3d = Zones::snapshot_3d(world);
+        let snap_3d = acacia_zone::engine::snapshot_3d(world);
         match compile_audio_reverb_zones(
             audio.reverb_sends(),
             &bindings,

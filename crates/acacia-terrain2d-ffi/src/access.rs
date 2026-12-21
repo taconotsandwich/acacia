@@ -1,29 +1,15 @@
 use acacia_core::Entity;
 use acacia_ffi_abi::{ArgError, Out};
-use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::{no_world_status, observed_overlay_value, with_alive_entity};
-use acacia_scripting_core::ffi::world_ptr::with_world_mut;
-use acacia_scripting_core::script_commands::{is_deferred, overlay_record_value, push_world_command};
+use acacia_scripting_core::checked_write::{read_component, write_component};
 use acacia_scripting_core::{StatusCode, report, types::FfiEntity};
+use acacia_terrain::engine::terrain2d::{apply_terrain_2d, check_terrain_2d};
 use acacia_terrain::terrain2d::{Terrain2D, TerrainError};
 
-use crate::types::invalid;
-
 const OVERLAY: &str = "acacia.terrain.Terrain2D";
+const MISSING: &str = "entity has no Terrain2D";
 
 pub(super) fn read(entity: FfiEntity) -> Result<Terrain2D, StatusCode> {
-    with_alive_entity(Entity::from(entity), |world, entity| {
-        if let Some(terrain) = observed_overlay_value::<Terrain2D>(entity, OVERLAY) {
-            return Ok(terrain);
-        }
-        world
-            .get_component::<Terrain2D>(entity)
-            .map(|terrain| terrain.clone())
-            .ok_or_else(|| {
-                set_last_error("entity has no Terrain2D");
-                StatusCode::ComponentNotFound
-            })
-    })
+    read_component::<Terrain2D>(Entity::from(entity), OVERLAY, MISSING)
 }
 
 /// Writes one property of the entity's `Terrain2D` into `out_value`.
@@ -48,30 +34,17 @@ pub(super) fn mutate(
     entity: FfiEntity,
     change: impl Fn(&mut Terrain2D) -> Result<(), TerrainError> + Send + Sync + 'static,
 ) -> StatusCode {
-    let mut terrain = match read(entity) {
-        Ok(terrain) => terrain,
-        Err(status) => return status,
-    };
-    if let Err(error) = change(&mut terrain).and_then(|()| terrain.validate()) {
-        return invalid(error.to_string());
-    }
-    let entity = Entity::from(entity);
-    if is_deferred() {
-        overlay_record_value(entity, OVERLAY, terrain.clone());
-        push_world_command(move |world| {
-            if let Some(current) = world.get_component_mut::<Terrain2D>(entity) {
-                let mut updated = current.clone();
-                if change(&mut updated).and_then(|()| updated.validate()).is_ok() {
-                    *current = updated;
-                }
+    let change = std::sync::Arc::new(change);
+    let check_change = std::sync::Arc::clone(&change);
+    write_component(
+        Entity::from(entity),
+        OVERLAY,
+        MISSING,
+        move |current| check_terrain_2d(current, &*check_change).map(|_| ()),
+        move |target, ()| {
+            if let Ok(updated) = check_terrain_2d(target, &*change) {
+                apply_terrain_2d(target, updated);
             }
-        });
-        StatusCode::Ok
-    } else {
-        with_world_mut(|world| {
-            world.add_component(entity, terrain);
-            StatusCode::Ok
-        })
-        .unwrap_or_else(no_world_status)
-    }
+        },
+    )
 }

@@ -208,4 +208,5 @@ const TILEMAP_LIT_VARIANT: acacia_shader::ShaderVariantSet = acacia_shader::Shad
     define_sets: &[&["LIT_TARGET"]],
 };
 
+pub mod engine;
 pub mod script;

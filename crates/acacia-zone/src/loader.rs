@@ -25,7 +25,7 @@ impl AssetLoader for ZoneProfileLoader {
     type Asset = ZoneProfile;
 
     fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<ZoneProfile, AssetError> {
-        ZoneProfile::decode(bytes, &self.registry).map_err(|mut error| {
+        ZoneProfile::decode_bytes(bytes, &self.registry).map_err(|mut error| {
             error.profile = Some(ctx.asset_id);
             AssetError::Deserialize(error.to_string())
         })

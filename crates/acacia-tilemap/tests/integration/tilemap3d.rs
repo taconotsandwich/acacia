@@ -52,7 +52,7 @@ fn node_file_tilemap3d_hydrates_cells_from_its_data_asset() {
     data.set_tile(IVec3::new(-20, 0, 0), TileCell3D::new(1, CellOrientation::IDENTITY))
         .unwrap();
     let data_id = AssetId::new();
-    let bytes = data.to_bytes().unwrap();
+    let bytes = acacia_tilemap::engine::tilemap3d::tile_data_3d_to_bytes(&data).unwrap();
 
     let mut app = App::new();
     app.add_plugin(TilemapPlugin3D);
@@ -102,7 +102,7 @@ fn node_file_tilemap3d_hydrates_cells_from_its_data_asset() {
         let tilemap = app.world.get_component::<Tilemap3D>(entity).unwrap();
         assert_eq!(tilemap.cells(), &data);
         assert_eq!(tilemap.get_tile(IVec3::new(2, -1, 5)), TileCell3D::new(3, turned));
-        assert!(tilemap.revision() > 0);
+        assert!(acacia_tilemap::engine::tilemap3d::tilemap_3d_revision(&tilemap) > 0);
     }
     assert_eq!(
         app.world

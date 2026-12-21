@@ -46,7 +46,7 @@ pub unsafe extern "C" fn acacia_tilemap2d_tile_data_decode(bytes_ptr: *const u8,
                 "every tile data handle is in use",
                 bytes_ptr,
                 bytes_len,
-                TileData2D::from_bytes,
+                acacia_tilemap::engine::tilemap2d::tile_data_2d_from_bytes,
             )
         }
     })
@@ -85,7 +85,7 @@ pub unsafe extern "C" fn acacia_tilemap2d_tile_data_encode(
         // zero length.
         unsafe {
             encode_handle(&TILE_DATA, data, "tile data", out_buf, buf_len, out_len, |d| {
-                d.to_bytes()
+                acacia_tilemap::engine::tilemap2d::tile_data_2d_to_bytes(d)
             })
         }
     })

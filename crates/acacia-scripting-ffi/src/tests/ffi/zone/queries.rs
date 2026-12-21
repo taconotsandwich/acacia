@@ -168,11 +168,9 @@ fn snapshot2d_buffer_lease_and_snapshot_isolation_work_across_ffi() {
             let e = world.spawn();
             world.add_component(
                 e,
-                Zone2D {
-                    shape: ZoneShape2D::Circle { radius: 3.0 },
-                    profile,
-                    ..Default::default()
-                },
+                Zone2D::default()
+                    .with_shape(ZoneShape2D::Circle { radius: 3.0 })
+                    .with_profile(profile),
             );
             world.add_component(e, WorldTransform2D::identity());
         });
@@ -337,13 +335,11 @@ fn query3d_normalized_contributions_and_eligibility_mask_match_rust_core() {
                 let e = world.spawn();
                 world.add_component(
                     e,
-                    Zone3D {
-                        shape: ZoneShape3D::Box { size: Vec3::splat(4.0) },
-                        priority,
-                        weight,
-                        profile,
-                        ..Default::default()
-                    },
+                    Zone3D::default()
+                        .with_shape(ZoneShape3D::Box { size: Vec3::splat(4.0) })
+                        .with_priority(priority)
+                        .with_weight(weight)
+                        .with_profile(profile),
                 );
                 world.add_component(e, WorldTransform3D::identity());
             }
