@@ -38,6 +38,7 @@ mod script;
 include!("interaction_policy.rs");
 mod canvas_mount;
 mod caret_blink;
+mod input_prompts_collection;
 mod key_order;
 mod key_repeat;
 include!("native_controls.rs");
