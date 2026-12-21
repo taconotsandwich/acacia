@@ -172,13 +172,13 @@ fn convert_flex_direction(dir: &FlexDirection) -> taffy::FlexDirection {
     }
 }
 
-fn convert_justify_content(jc: &JustifyContent, direction: Direction) -> taffy::JustifyContent {
-    let left = if direction == Direction::Rtl {
+fn convert_justify_content(jc: &JustifyContent, direction: Direction, horizontal_axis: bool) -> taffy::JustifyContent {
+    let left = if horizontal_axis && direction == Direction::Rtl {
         taffy::JustifyContent::END
     } else {
         taffy::JustifyContent::START
     };
-    let right = if direction == Direction::Rtl {
+    let right = if !horizontal_axis || direction == Direction::Rtl {
         taffy::JustifyContent::START
     } else {
         taffy::JustifyContent::END
@@ -215,7 +215,12 @@ fn convert_justify_content(jc: &JustifyContent, direction: Direction) -> taffy::
     }
 }
 
-fn convert_align_items(ai: &AlignItems, direction: Direction, inline_axis: bool) -> taffy::AlignItems {
+fn convert_align_items(
+    ai: &AlignItems,
+    direction: Direction,
+    inline_axis: bool,
+    last_baseline_fallback_end: bool,
+) -> taffy::AlignItems {
     let left = if inline_axis && direction == Direction::Rtl {
         taffy::AlignItems::END
     } else {
@@ -231,7 +236,14 @@ fn convert_align_items(ai: &AlignItems, direction: Direction, inline_axis: bool)
         AlignItems::FlexEnd => taffy::AlignItems::FLEX_END,
         AlignItems::Center => taffy::AlignItems::CENTER,
         AlignItems::Stretch => taffy::AlignItems::STRETCH,
-        AlignItems::Baseline | AlignItems::FirstBaseline | AlignItems::LastBaseline => taffy::AlignItems::BASELINE,
+        AlignItems::Baseline | AlignItems::FirstBaseline => taffy::AlignItems::BASELINE,
+        AlignItems::LastBaseline => {
+            if last_baseline_fallback_end {
+                taffy::AlignItems::END
+            } else {
+                taffy::AlignItems::BASELINE
+            }
+        }
         AlignItems::Normal => taffy::AlignItems::NORMAL,
         AlignItems::Start => taffy::AlignItems::START,
         AlignItems::End => taffy::AlignItems::END,
@@ -561,6 +573,10 @@ pub fn computed_to_taffy_for_element(style: &ComputedStyle, is_replaced: bool) -
         bottom: calc_padding_ids.bottom.map(|id| (id, 0.0)),
     };
 
+    let is_column_flex = matches!(style.display, Display::Flex | Display::InlineFlex)
+        && matches!(style.flex_direction, FlexDirection::Column | FlexDirection::ColumnReverse);
+    let is_out_of_flow = matches!(style.position, Position::Absolute | Position::Fixed);
+
     let taffy_style = taffy::Style {
         display: convert_display(&style.display, is_replaced),
         // A table sizes itself from its columns rather than stretching to
@@ -577,17 +593,17 @@ pub fn computed_to_taffy_for_element(style: &ComputedStyle, is_replaced: bool) -
             convert_flex_direction(&style.flex_direction)
         },
         flex_wrap: convert_flex_wrap(&style.flex_wrap),
-        justify_content: convert_justify_content(&style.justify_content, style.direction),
-        justify_items: convert_align_items(&style.justify_items, style.direction, true),
+        justify_content: convert_justify_content(&style.justify_content, style.direction, !is_column_flex),
+        justify_items: convert_align_items(&style.justify_items, style.direction, true, true),
         justify_self: style
             .justify_self
             .as_ref()
-            .map(|ai| convert_align_items(ai, style.direction, true)),
-        align_items: convert_align_items(&style.align_items, style.direction, false),
+            .map(|ai| convert_align_items(ai, style.direction, true, true)),
+        align_items: convert_align_items(&style.align_items, style.direction, is_column_flex, is_column_flex),
         align_self: style
             .align_self
             .as_ref()
-            .map(|ai| convert_align_items(ai, style.direction, false)),
+            .map(|ai| convert_align_items(ai, style.direction, false, is_out_of_flow)),
         align_content: if non_replaced_inline {
             taffy::AlignContent::NORMAL
         } else {

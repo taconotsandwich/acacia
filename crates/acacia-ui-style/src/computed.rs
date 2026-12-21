@@ -489,10 +489,10 @@ impl Default for ComputedStyle {
         Self {
             display: Display::Inline,
             flex_direction: FlexDirection::Row,
-            justify_content: JustifyContent::FlexStart,
+            justify_content: JustifyContent::Normal,
             justify_items: AlignItems::Normal,
             justify_self: None,
-            align_items: AlignItems::Stretch,
+            align_items: AlignItems::Normal,
             align_self: None,
             flex_grow: 0.0,
             flex_shrink: 1.0,
