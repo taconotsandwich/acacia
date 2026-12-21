@@ -6,6 +6,7 @@ namespace Acacia.Engine.Benchmarks;
 [MemoryDiagnoser]
 public class UICommandEncodingBenchmarks
 {
+    private static readonly Element SampleElement = Element.FromWire((3UL << 32) | 9UL);
     private ulong _canvas;
     private EncodingCase _number = null!;
     private EncodingCase _text = null!;
@@ -36,7 +37,7 @@ public class UICommandEncodingBenchmarks
         _text = ControlProperty((uint)UIPropertyId.Text, label);
         _class = new(UIAbi.UIPresentationCommand.TrySetClass, UIAbi.UICommandTargetClass.Size, (b, a) =>
         {
-            UIMessageBuilder.Element(a, UIAbi.UICommandTargetClass.element, new(9, 3));
+            UIMessageBuilder.Element(a, UIAbi.UICommandTargetClass.element, SampleElement);
             b.Text(a, UIAbi.UICommandTargetClass.@class, "highlighted");
             UIMessageBuilder.U32(a, UIAbi.UICommandTargetClass.enabled, 1u);
         });
@@ -103,7 +104,7 @@ public class UICommandEncodingBenchmarks
     private static EncodingCase ControlProperty(uint property, UIPropertyValue value) =>
         new(UIAbi.UIPresentationCommand.WriteControlProperty, UIAbi.UICommandTargetValue.Size, (b, a) =>
         {
-            UIMessageBuilder.Element(a, UIAbi.UICommandTargetValue.element, new(9, 3));
+            UIMessageBuilder.Element(a, UIAbi.UICommandTargetValue.element, SampleElement);
             UIMessageBuilder.U32(a, UIAbi.UICommandTargetValue.property, property);
             b.ControlProperty(a, UIAbi.UICommandTargetValue.value, value);
         });
