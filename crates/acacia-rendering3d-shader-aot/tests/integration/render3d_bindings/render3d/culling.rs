@@ -3,7 +3,7 @@ use super::*;
 pub mod hiz;
 use acacia_ecs::World;
 use acacia_material::bindless::{BindlessTextures, MaterialParams};
-use acacia_render::{RenderGraph, feature::AcaciaRenderFeature};
+use acacia_render::{engine::RhiRenderGraph, feature::AcaciaRenderFeature};
 use acacia_render3d::{
     CULL_SEGMENT_INSTANCES, CulledDraws, DrawIndexedIndirectArgs, InstanceBuffer, InstanceData, MultiBatchArgs,
     MultiBatchCull, gpu_cull::AcaciaGpuCullFeature,
@@ -114,7 +114,7 @@ pub fn culled_instances_draw_through_the_compact_group(mut fixture: Fixture) {
             )
             .with_label("culled_geometry_output"),
         );
-        let mut graph = RenderGraph::new(geometry::SIZE, geometry::SIZE);
+        let mut graph = RhiRenderGraph::new(geometry::SIZE, geometry::SIZE);
         graph.import_texture("hdr", output);
         AcaciaGpuCullFeature {
             max_instances: batches.map_or(2, |cull: MultiBatchCull| cull.batch_count * cull.max_per_batch),

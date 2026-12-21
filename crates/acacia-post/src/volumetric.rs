@@ -25,8 +25,8 @@ use std::sync::Arc;
 use acacia_ecs::World;
 use acacia_gpu::StreamedBuffer;
 use acacia_render::RenderPassEvent;
+use acacia_render::engine::RhiRenderGraph;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
-use acacia_render::graph::RenderGraph;
 use acacia_rhi::BufferUsages;
 
 use crate::VolumetricConfig;
@@ -145,7 +145,7 @@ impl AcaciaRenderFeature for AcaciaVolumetricFeature {
         self.warm_pipelines(world)
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         self.build_passes(graph, world);
     }
 

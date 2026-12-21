@@ -2,7 +2,7 @@ use super::ReflectionLighting;
 use acacia_ecs::World;
 use acacia_light3d::{EnvironmentLighting, PREFILTER_BASE_SIZE};
 use acacia_render::RenderPassEvent;
-use acacia_render::{AcaciaRenderFeature, RenderGraph, RenderingPaths};
+use acacia_render::{AcaciaRenderFeature, RenderingPaths, engine::RhiRenderGraph};
 use std::sync::Arc;
 
 pub struct AcaciaReflectionProbesFeature;
@@ -31,7 +31,7 @@ impl AcaciaRenderFeature for AcaciaReflectionProbesFeature {
     fn required_by(&self) -> RenderingPaths {
         RenderingPaths::ALL
     }
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         if world
             .get_resource::<acacia_render::camera::CurrentRenderCameraOutput>()
             .is_some_and(|output| output.capture)

@@ -10,7 +10,7 @@ use acacia_gpu::api::{
 use acacia_gpu::{GpuDevice, GpuTextureId, TextureStore};
 use acacia_render::RenderPassEvent;
 use acacia_render::feature::AcaciaRenderFeature;
-use acacia_render::{AcaciaRenderer as FeaturePipeline, RenderGraph};
+use acacia_render::{AcaciaRenderer as FeaturePipeline, engine::RhiRenderGraph};
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, ColorTargetState, ColorWrites, Extent3d,
     MultisampleState, PrimitiveState, ShaderStages, TextureAspect, TextureDimension, TextureFormat, TextureSampleType,
@@ -212,7 +212,7 @@ impl AcaciaRenderFeature for Diagnostic {
     fn name(&self) -> &str {
         "Subsurface mixed-sample diagnostic"
     }
-    fn build(&self, graph: &mut RenderGraph, _world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, _world: &World) {
         assert_eq!(graph.sample_count(), 4);
         *self.source.lock().unwrap() = graph.scene_color().to_owned();
         graph.import_texture("subsurface_mixed_probe", self.target);

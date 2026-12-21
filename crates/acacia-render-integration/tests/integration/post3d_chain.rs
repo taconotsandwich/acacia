@@ -13,8 +13,8 @@ use acacia_gpu::GpuTextureId;
 use acacia_post::{AcaciaCompositeFeature, AcaciaTonemapFeature};
 use acacia_render::config::{RenderFeatureConstructorRegistry, apply_authored_pipeline};
 use acacia_render::debug::compiled_pass_names;
+use acacia_render::engine::RhiRenderGraph;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
-use acacia_render::graph::RenderGraph;
 use acacia_render::{
     AcaciaRenderFeatureConfig, AcaciaRenderer, AcaciaRendererConfig, FRAME_TARGET_GRAPH_OUTPUT, RenderPassEvent,
     RenderTargetSettings,
@@ -47,7 +47,7 @@ impl AcaciaRenderFeature for SceneGeometryStub {
         vec![PipelineSlot::Color("hdr".into()), PipelineSlot::Depth("depth".into())]
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         let settings = world
             .get_resource::<RenderTargetSettings>()
             .map(|settings| *settings)
@@ -198,7 +198,7 @@ fn renderer_3d_chain_schedules_the_ui_passes_before_anti_aliasing() {
     let pipeline = world
         .get_resource::<AcaciaRenderer>()
         .expect("3D baseline keeps its render pipeline");
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     graph.import_texture(FRAME_TARGET_GRAPH_OUTPUT, GpuTextureId::PLACEHOLDER);
     pipeline.build_graph(&mut graph, &world);
     graph.set_output(FRAME_TARGET_GRAPH_OUTPUT);

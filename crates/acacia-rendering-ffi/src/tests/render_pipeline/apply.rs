@@ -3,8 +3,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use acacia_ecs::World;
 use acacia_render::config::{RenderFeatureConstructorRegistry, RenderFeatureDescriptor};
 use acacia_render::{
-    AcaciaRenderFeature, AcaciaRenderer, AcaciaRendererConfig, CameraRenderers, CameraSourceKind, RenderGraph,
-    RenderPassEvent, RenderingPath, RenderingPaths,
+    AcaciaRenderFeature, AcaciaRenderer, AcaciaRendererConfig, CameraRenderers, CameraSourceKind, RenderPassEvent,
+    RenderingPath, RenderingPaths, engine::RhiRenderGraph,
 };
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 
@@ -32,7 +32,7 @@ impl AcaciaRenderFeature for DeferredOnlyFeature {
         RenderingPaths::only(RenderingPath::Deferred)
     }
 
-    fn build(&self, _graph: &mut RenderGraph, _world: &World) {}
+    fn build(&self, _graph: &mut RhiRenderGraph, _world: &World) {}
 }
 
 fn record_3d(_world: &mut World, _config: &AcaciaRendererConfig) {
@@ -73,7 +73,7 @@ impl AcaciaRenderFeature for Camera2DHostFeature {
         Some(RenderPassEvent::Opaques)
     }
 
-    fn build(&self, _graph: &mut RenderGraph, _world: &World) {}
+    fn build(&self, _graph: &mut RhiRenderGraph, _world: &World) {}
 }
 
 #[test]

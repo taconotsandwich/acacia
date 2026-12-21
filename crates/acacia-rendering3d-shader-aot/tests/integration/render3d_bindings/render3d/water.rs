@@ -18,8 +18,8 @@ use acacia_light3d::DirectionalLight3D;
 use acacia_material::{CameraUniformBuffer, MaterialStore, UnlitMaterial};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::RenderPassEvent;
+use acacia_render::engine::RhiRenderGraph;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
-use acacia_render::graph::RenderGraph;
 use acacia_render::{CameraClearMode, CameraViewport, FrameTarget, FrameTargetDescriptor, RenderTargetSettings};
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer};
 use acacia_rhi::{
@@ -555,7 +555,7 @@ impl AcaciaRenderFeature for DepthProbe {
         vec![PipelineSlot::Color("hdr".into())]
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         let hdr_format = world.resource::<RenderTargetSettings>().hdr_format;
         let (pipeline, layout) = (Arc::clone(&self.pipeline), Arc::clone(&self.layout));
         graph.add_pass("water_depth_probe", move |builder| {

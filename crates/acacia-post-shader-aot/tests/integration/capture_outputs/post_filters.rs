@@ -16,7 +16,7 @@ use acacia_gpu::{
 use acacia_post::{AcaciaBloomFeature, AcaciaColorGradingFeature, BloomConfig, ColorGradingConfig, ColorGradingMode};
 use acacia_render::feature::AcaciaRenderFeature;
 use acacia_render::shader_registry::VARIANT_SETS as RENDER_SHADERS;
-use acacia_render::{RenderCorePlugin, RenderGraph, RenderTargetSettings, SCENE_COLOR_GRAPH_TEXTURE};
+use acacia_render::{RenderCorePlugin, RenderTargetSettings, SCENE_COLOR_GRAPH_TEXTURE, engine::RhiRenderGraph};
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferDataLayout, BufferDescriptor, ColorTargetState,
     Origin3d, TextureAspect, TextureSampleType, TextureViewDimension,
@@ -280,7 +280,7 @@ fn run_hdr_readback(
     app: &App,
     gpu: &GpuDevice,
     textures: &mut TextureStore,
-    mut graph: RenderGraph,
+    mut graph: RhiRenderGraph,
     (read_slot, extra_reads): (&'static str, &[&'static str]),
     (copy_layout, copy_pipeline): (&Arc<BindGroupLayout>, &Arc<GpuPipeline>),
     out_size: (u32, u32),
@@ -393,7 +393,7 @@ fn color_grading_matches_hdr_reference() {
         }
     }
     let hdr_in = create_hdr_texture(&gpu, &mut textures, w, h, "grade_hdr_in", Some(&seed));
-    let mut graph = RenderGraph::new(w, h);
+    let mut graph = RhiRenderGraph::new(w, h);
     graph.import_texture(SCENE_COLOR_GRAPH_TEXTURE, hdr_in);
     let feature = AcaciaColorGradingFeature::with_config(cfg);
     feature
@@ -443,7 +443,7 @@ fn bloom_separable_blur_spreads_energy_and_combines_within_tolerance() {
     let hdr_in = create_hdr_texture(&gpu, &mut textures, w, h, "bloom_hdr_in", Some(&seed));
 
     let mut run_bloom = |cfg: BloomConfig, read_slot: &'static str, out_size: (u32, u32)| {
-        let mut graph = RenderGraph::new(w, h);
+        let mut graph = RhiRenderGraph::new(w, h);
         graph.import_texture(SCENE_COLOR_GRAPH_TEXTURE, hdr_in);
         let feature = AcaciaBloomFeature::with_config(cfg);
         feature.warm(&app.world, Default::default()).expect("warm bloom");

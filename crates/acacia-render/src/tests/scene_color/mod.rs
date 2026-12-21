@@ -5,15 +5,15 @@ use acacia_rhi::TextureFormat;
 
 const FORMAT: TextureFormat = TextureFormat::Rgba16Float;
 
-fn scene() -> RenderGraph {
-    let mut graph = RenderGraph::new(64, 64);
+fn scene() -> RhiRenderGraph {
+    let mut graph = RhiRenderGraph::new(64, 64);
     graph.add_pass("lighting", |b| {
         b.write_color("hdr", FORMAT);
     });
     graph
 }
 
-fn blur(graph: &mut RenderGraph) {
+fn blur(graph: &mut RhiRenderGraph) {
     graph.add_pass("blur", |b| {
         let input = b.read_scene_color();
         b.write_color_sized(

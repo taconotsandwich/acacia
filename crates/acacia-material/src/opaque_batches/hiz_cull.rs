@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use acacia_ecs::World;
 use acacia_gpu::StreamedBuffer;
 use acacia_gpu::api::{BindGroupDescriptor, BindGroupEntry, Buffer};
-use acacia_render::graph::RenderGraph;
+use acacia_render::engine::RhiRenderGraph;
 use acacia_rhi::BufferUsages;
 use bytemuck::{Pod, Zeroable};
 use glam::Mat4;
@@ -89,7 +89,7 @@ pub(crate) fn hiz_phase2_params(
 /// should consume [`OPAQUE_HIZ_PHASE1_INPUT_BUFFER`].
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn maybe_add_hiz_phase1_pass(
-    graph: &mut RenderGraph,
+    graph: &mut RhiRenderGraph,
     world: &World,
     batches: &OpaqueBatches,
     input_stream: &StreamedBuffer,
@@ -236,7 +236,7 @@ pub(crate) fn maybe_add_hiz_phase1_pass(
 /// should draw disoccluded G-buffer instances.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn add_hiz_phase2_compaction_passes(
-    graph: &mut RenderGraph,
+    graph: &mut RhiRenderGraph,
     world: &World,
     hiz_params_stream: &StreamedBuffer,
     compact_params_stream: &StreamedBuffer,

@@ -28,7 +28,7 @@ fn world_with_motion(motion_vectors: bool) -> World {
 /// The deferred opaque passes, the object motion, a pass that samples it,
 /// and the passes to the swapchain, as compiled.
 fn deferred_pass_names(world: &World) -> Vec<String> {
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     AcaciaGBufferFeature.build(&mut graph, world);
     AcaciaDeferredLightingFeature.build(&mut graph, world);
     AcaciaOpaqueFeature.build(&mut graph, world);
@@ -226,7 +226,7 @@ fn object_motion_pass_reads_opaque_compaction_when_present() {
     );
     world.insert_resource(plan);
 
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     AcaciaOpaqueCompactionFeature::new().build(&mut graph, &world);
     AcaciaGBufferFeature.build(&mut graph, &world);
     AcaciaObjectMotionFeature.build(&mut graph, &world);

@@ -5,7 +5,7 @@ use acacia_gpu::{
     BindGroupStore, BufferPool, BufferStore, FrameUploadBatch, GpuDevice, PipelineCache, SamplerCache, TexturePool,
     TextureStore,
 };
-use acacia_render::{AcaciaRenderFeature, RenderGraph};
+use acacia_render::{AcaciaRenderFeature, engine::RhiRenderGraph};
 use acacia_render3d::{
     AcaciaSkinnedMeshDeformFeature, SKINNED_DEFORMATION_READY, SkinnedMeshDeformerGpu, SkinnedMeshGpuStore,
     SkinnedMeshRenderer,
@@ -57,7 +57,7 @@ pub(crate) fn qualify(gpu: &GpuDevice) {
     uploads.submit(gpu).unwrap();
     let mut world = acacia_ecs::World::new();
     world.insert_resource(store);
-    let mut graph = RenderGraph::new(1, 1);
+    let mut graph = RhiRenderGraph::new(1, 1);
     AcaciaSkinnedMeshDeformFeature.build(&mut graph, &world);
     graph.set_output(SKINNED_DEFORMATION_READY);
     graph

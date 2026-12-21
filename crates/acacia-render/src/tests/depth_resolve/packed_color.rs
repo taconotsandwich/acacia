@@ -3,7 +3,7 @@ use crate::resource::PackedColorKind;
 
 #[test]
 fn packed_normal_resolve_retains_decal_vectors_and_repeats_when_they_change() {
-    let mut graph = RenderGraph::new(8, 8);
+    let mut graph = RhiRenderGraph::new(8, 8);
     graph.set_sample_count(4);
     graph.add_pass("geometry", |builder| {
         builder.write_color("normal", TextureFormat::Rgba16Uint);

@@ -47,7 +47,7 @@ fn render(world: &mut World, frame: &mut RenderFrame<'_>, output: RenderOutputDe
 fn world_with(kinds: &[(CameraSourceKind, Cameras)]) -> World {
     let mut world = World::new();
     world.insert_resource(pipeline_of("live"));
-    world.insert_resource(RenderGraph::new(64, 64));
+    world.insert_resource(RhiRenderGraph::new(64, 64));
     world.insert_resource(PreparedCameras::default());
     let mut preparers = RenderOutputPreparers::default();
     preparers.register(&[], record_prepared_camera);
@@ -212,11 +212,11 @@ impl crate::feature::AcaciaRenderFeature for FramePass {
         "frame pass"
     }
 
-    fn build_frame(&self, _graph: &mut RenderGraph, world: &World) {
+    fn build_frame(&self, _graph: &mut RhiRenderGraph, world: &World) {
         step(world, "frame passes".into());
     }
 
-    fn build(&self, _graph: &mut RenderGraph, _world: &World) {}
+    fn build(&self, _graph: &mut RhiRenderGraph, _world: &World) {}
 }
 
 fn failing_frame_step(

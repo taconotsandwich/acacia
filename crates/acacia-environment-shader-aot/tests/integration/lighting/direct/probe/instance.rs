@@ -75,7 +75,7 @@ impl AcaciaRenderFeature for InstanceProbeFeature {
         false
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         let readback = world.resource::<InstanceProbe>().0.clone();
         graph.add_compute_pass("lighting_generic_instance_probe", |builder| {
             builder.read_scene_color();

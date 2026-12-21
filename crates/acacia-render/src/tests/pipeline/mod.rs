@@ -24,7 +24,7 @@ impl AcaciaRenderFeature for TestFeature {
     fn produces(&self) -> Vec<PipelineSlot> {
         self.produces.clone()
     }
-    fn build(&self, _graph: &mut RenderGraph, _world: &World) {}
+    fn build(&self, _graph: &mut RhiRenderGraph, _world: &World) {}
     fn is_active(&self) -> bool {
         self.active
     }
@@ -68,7 +68,7 @@ impl AcaciaRenderFeature for PlacedFeature {
     fn produces(&self) -> Vec<PipelineSlot> {
         self.produces.clone()
     }
-    fn build(&self, _graph: &mut RenderGraph, _world: &World) {}
+    fn build(&self, _graph: &mut RhiRenderGraph, _world: &World) {}
 }
 
 fn placed(id: &'static str, event: RenderPassEvent, order: i32) -> Box<dyn AcaciaRenderFeature> {
@@ -322,7 +322,7 @@ fn build_graph_calls_active_features() {
         fn name(&self) -> &str {
             "counter"
         }
-        fn build(&self, _graph: &mut RenderGraph, _world: &World) {
+        fn build(&self, _graph: &mut RhiRenderGraph, _world: &World) {
             self.0.fetch_add(1, Ordering::SeqCst);
         }
     }
@@ -331,7 +331,7 @@ fn build_graph_calls_active_features() {
     pipeline.add_feature(Box::new(CountingFeature(counter.clone())));
     pipeline.add_feature(Box::new(CountingFeature(counter.clone())));
 
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     let world = World::new();
     pipeline.build_graph(&mut graph, &world);
 
@@ -356,7 +356,7 @@ fn build_graph_skips_disabled_features() {
         fn name(&self) -> &str {
             self.id
         }
-        fn build(&self, _graph: &mut RenderGraph, _world: &World) {
+        fn build(&self, _graph: &mut RhiRenderGraph, _world: &World) {
             self.counter.fetch_add(1, Ordering::SeqCst);
         }
     }
@@ -372,7 +372,7 @@ fn build_graph_skips_disabled_features() {
     }));
     pipeline.set_feature_enabled("b", false);
 
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     let world = World::new();
     pipeline.build_graph(&mut graph, &world);
 

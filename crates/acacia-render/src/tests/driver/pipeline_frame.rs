@@ -43,7 +43,7 @@ impl crate::feature::AcaciaRenderFeature for MockComputeFeature {
         Some(RenderPassEvent::Opaques)
     }
 
-    fn build(&self, graph: &mut RenderGraph, _world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, _world: &World) {
         graph.add_compute_pass("mock_compute_pass", |b| {
             b.set_side_effect();
             b.set_compute_execute(|_, _| {});
@@ -73,7 +73,7 @@ fn assembled_mock_world(target_kind: FrameTargetKind) -> (World, FrameTarget) {
     world.insert_resource(PipelineCache::new());
     world.insert_resource(BindGroupStore::new());
     world.insert_resource(SamplerCache::new());
-    world.insert_resource(RenderGraph::new(64, 64));
+    world.insert_resource(RhiRenderGraph::new(64, 64));
     let mut live = AcaciaRenderer::new();
     live.add_feature(Box::new(MockComputeFeature));
     world.insert_resource(live);
@@ -219,7 +219,7 @@ fn custom_rust_pipeline_validates_and_records_declared_passes_on_frame_graph() {
         *valid_result.lock().unwrap(),
         Some(Err(ScriptPassError::RenderGraph { .. }))
     ));
-    let graph = world.resource::<RenderGraph>();
+    let graph = world.resource::<RhiRenderGraph>();
     assert_eq!(graph.pass_count(), 1);
     assert_eq!(graph.pass(0).map(|pass| pass.name.as_str()), Some("custom_frame_clear"));
     assert!(
@@ -254,7 +254,7 @@ fn failing_override_falls_back_in_editor_views_and_records_diagnostic() {
     render_pipeline_system(&mut world);
 
     assert_eq!(target.render_failure(), None);
-    assert!(world.get_resource::<RenderGraph>().is_some());
+    assert!(world.get_resource::<RhiRenderGraph>().is_some());
     assert_eq!(rendered_entity_ids(&world), [Some(10), Some(20), Some(30)]);
 
     let diagnostics = world.resource_mut::<RenderPipelineDiagnostics>().take();
@@ -274,7 +274,7 @@ fn failing_host_callback_fails_frame_under_fail_frame_policy() {
     render_pipeline_system(&mut world);
 
     assert!(target.render_result().is_err());
-    assert!(world.get_resource::<RenderGraph>().is_some());
+    assert!(world.get_resource::<RhiRenderGraph>().is_some());
     assert!(rendered_entity_ids(&world).is_empty());
 
     let diagnostics = world.resource_mut::<RenderPipelineDiagnostics>().take();

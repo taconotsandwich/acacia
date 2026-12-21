@@ -9,7 +9,7 @@ use crate::filters::{
     add_color_matrix_pass, add_separable_blur_pass,
 };
 use crate::frame_target::{FRAME_TARGET_GRAPH_OUTPUT, graph_output_format};
-use crate::graph::RenderGraph;
+use crate::graph::RhiRenderGraph;
 use crate::material::MaterialPassTag;
 use crate::resource::VirtualResourceDesc;
 
@@ -56,7 +56,7 @@ impl ScriptMaterialPassDrawer {
 
 /// Record every pass in `buffer` natively into `graph`.
 pub fn record_script_passes(
-    graph: &mut RenderGraph,
+    graph: &mut RhiRenderGraph,
     world: &World,
     buffer: &ScriptPassBuffer,
 ) -> Result<(), ScriptPassError> {
@@ -71,7 +71,7 @@ pub fn record_script_passes(
     Ok(())
 }
 
-fn resolve_target_name(graph: &RenderGraph, target: &AcaciaRenderTarget) -> Result<String, ScriptPassError> {
+fn resolve_target_name(graph: &RhiRenderGraph, target: &AcaciaRenderTarget) -> Result<String, ScriptPassError> {
     match &target.kind {
         TargetKind::CameraColor => Ok(graph.scene_color().to_owned()),
         TargetKind::CameraDepth => Ok("depth".to_owned()),
@@ -92,7 +92,7 @@ fn resolve_target_name(graph: &RenderGraph, target: &AcaciaRenderTarget) -> Resu
 }
 
 fn require_existing_texture_format(
-    graph: &RenderGraph,
+    graph: &RhiRenderGraph,
     world: &World,
     name: &str,
 ) -> Result<TextureFormat, ScriptPassError> {
@@ -110,12 +110,16 @@ fn require_existing_texture_format(
             .ok_or_else(|| ScriptPassError::UnknownTarget {
                 target: name.to_owned(),
             }),
-        VirtualResourceDesc::Buffer { .. } | VirtualResourceDesc::ImportedBuffer { .. } => {
-            Err(ScriptPassError::IncompatibleTarget {
-                target: name.to_owned(),
-                reason: "target is a buffer, not a texture",
-            })
-        }
+        VirtualResourceDesc::Buffer { .. }
+        | VirtualResourceDesc::ImportedBuffer { .. }
+        | VirtualResourceDesc::ImportedGpuBuffer { .. }
+        | VirtualResourceDesc::PendingComputeBuffer { .. } => Err(ScriptPassError::IncompatibleTarget {
+            target: name.to_owned(),
+            reason: "target is a buffer, not a texture",
+        }),
+        VirtualResourceDesc::PendingRenderTexture { .. } => Err(ScriptPassError::UnknownTarget {
+            target: name.to_owned(),
+        }),
     }
 }
 
@@ -137,7 +141,11 @@ fn pass_label(name: &str, default_prefix: &str, index: usize) -> String {
     }
 }
 
-fn record_clear_target(graph: &mut RenderGraph, pass: &ClearTargetPass, index: usize) -> Result<(), ScriptPassError> {
+fn record_clear_target(
+    graph: &mut RhiRenderGraph,
+    pass: &ClearTargetPass,
+    index: usize,
+) -> Result<(), ScriptPassError> {
     let target_name = resolve_target_name(graph, pass.target())?;
     let Some(res_id) = graph.resource_id(&target_name) else {
         return Err(ScriptPassError::UnknownTarget { target: target_name });
@@ -147,8 +155,13 @@ fn record_clear_target(graph: &mut RenderGraph, pass: &ClearTargetPass, index: u
     if matches!(pass.target().kind, TargetKind::CameraDepth) || pass.clear_depth() {
         let format = match &graph.resources[res_id.0 as usize].desc {
             VirtualResourceDesc::Texture { format, .. } => *format,
-            VirtualResourceDesc::ImportedTexture { .. } => TextureFormat::Depth32Float,
-            VirtualResourceDesc::Buffer { .. } | VirtualResourceDesc::ImportedBuffer { .. } => {
+            VirtualResourceDesc::ImportedTexture { .. } | VirtualResourceDesc::PendingRenderTexture { .. } => {
+                TextureFormat::Depth32Float
+            }
+            VirtualResourceDesc::Buffer { .. }
+            | VirtualResourceDesc::ImportedBuffer { .. }
+            | VirtualResourceDesc::ImportedGpuBuffer { .. }
+            | VirtualResourceDesc::PendingComputeBuffer { .. } => {
                 return Err(ScriptPassError::IncompatibleTarget {
                     target: target_name,
                     reason: "target is a buffer, not a texture",
@@ -185,7 +198,7 @@ fn record_clear_target(graph: &mut RenderGraph, pass: &ClearTargetPass, index: u
 }
 
 fn resolve_filter_destination(
-    graph: &RenderGraph,
+    graph: &RhiRenderGraph,
     world: &World,
     source_name: &str,
     source_format: TextureFormat,
@@ -212,7 +225,12 @@ fn resolve_filter_destination(
     }
 }
 
-fn record_blit(graph: &mut RenderGraph, world: &World, pass: &BlitPass, index: usize) -> Result<(), ScriptPassError> {
+fn record_blit(
+    graph: &mut RhiRenderGraph,
+    world: &World,
+    pass: &BlitPass,
+    index: usize,
+) -> Result<(), ScriptPassError> {
     let source_name = resolve_target_name(graph, pass.source())?;
     let dest_name = resolve_target_name(graph, pass.destination())?;
     require_color_target(pass.source(), &source_name)?;
@@ -259,7 +277,12 @@ fn record_blit(graph: &mut RenderGraph, world: &World, pass: &BlitPass, index: u
     Ok(())
 }
 
-fn record_blur(graph: &mut RenderGraph, world: &World, pass: &BlurPass, index: usize) -> Result<(), ScriptPassError> {
+fn record_blur(
+    graph: &mut RhiRenderGraph,
+    world: &World,
+    pass: &BlurPass,
+    index: usize,
+) -> Result<(), ScriptPassError> {
     let source_name = resolve_target_name(graph, pass.source())?;
     let dest_name = resolve_target_name(graph, pass.destination())?;
     require_color_target(pass.source(), &source_name)?;
@@ -315,7 +338,7 @@ fn record_blur(graph: &mut RenderGraph, world: &World, pass: &BlurPass, index: u
 }
 
 fn record_draw_material_pass(
-    graph: &mut RenderGraph,
+    graph: &mut RhiRenderGraph,
     pass: &DrawMaterialPass,
     index: usize,
 ) -> Result<(), ScriptPassError> {

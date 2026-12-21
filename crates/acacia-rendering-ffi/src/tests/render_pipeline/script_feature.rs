@@ -4,7 +4,7 @@ use acacia_render::config::assemble_default_renderers;
 use acacia_render::script_feature::{
     AcaciaRenderPasses, AcaciaRenderTarget, ClearTargetPass, PASS_BUFFER_MAGIC, PASS_BUFFER_VERSION, encode_pass_buffer,
 };
-use acacia_render::{AcaciaRenderFeature, AcaciaRenderer, CameraRenderers, RenderGraph, RenderPassEvent};
+use acacia_render::{AcaciaRenderFeature, AcaciaRenderer, CameraRenderers, RenderPassEvent, engine::RhiRenderGraph};
 use acacia_rhi::TextureFormat;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
@@ -35,7 +35,7 @@ impl AcaciaRenderFeature for StubNativeFeature {
         self.order
     }
 
-    fn build(&self, graph: &mut RenderGraph, _world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, _world: &World) {
         let creates_hdr = self.creates_hdr;
         graph.add_pass(self.id, |b| {
             if creates_hdr {
@@ -101,7 +101,7 @@ fn submit_script_feature_passes_places_and_executes_in_order() {
         assert_eq!(status, StatusCode::Ok);
     });
 
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     world
         .resource::<AcaciaRenderer>()
         .clone()

@@ -401,7 +401,7 @@ fn billboard_color_format_follows_target() {
 #[test]
 fn billboard_feature_build_adds_vfx_billboard_pass() {
     let world = World::new();
-    let mut graph = acacia_render::graph::RenderGraph::new(64, 64);
+    let mut graph = acacia_render::engine::RhiRenderGraph::new(64, 64);
     AcaciaVfxBillboardFeature::new().build(&mut graph, &world);
     graph.set_output(VFX_COLOR_TARGET);
     let compiled = graph.compile().unwrap();

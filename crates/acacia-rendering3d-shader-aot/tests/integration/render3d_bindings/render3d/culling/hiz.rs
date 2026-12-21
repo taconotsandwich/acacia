@@ -11,7 +11,9 @@ use acacia_post::AcaciaHiZBuildFeature;
 use acacia_render::RenderPassEvent;
 use acacia_render::camera::CameraClearMode;
 use acacia_render::feature::AcaciaRenderFeature;
-use acacia_render::{AcaciaRenderer, FrameTarget, FrameTargetDescriptor, RenderGraph, ScreenSize, hiz_mip_dims};
+use acacia_render::{
+    AcaciaRenderer, FrameTarget, FrameTargetDescriptor, ScreenSize, engine::RhiRenderGraph, hiz_mip_dims,
+};
 use acacia_render3d::{
     Camera3D, DrawIndexedIndirectArgs, MaterialId, MeshFilter, MeshRenderer, ProjectionType, RenderPlugin3D,
 };
@@ -168,7 +170,7 @@ pub fn hiz_pyramid_max_depth_reads_back_odd_dimensions(gpu: &GpuDevice) {
     );
     let readback_dst = Arc::clone(&readback);
 
-    let mut graph = RenderGraph::frame_scoped(width, height);
+    let mut graph = RhiRenderGraph::frame_scoped(width, height);
     graph.import_texture("depth_linear", depth_tex);
     AcaciaHiZBuildFeature::new().build(&mut graph, &world);
     graph.add_compute_pass("readback_hiz", move |b| {
@@ -243,7 +245,7 @@ impl AcaciaRenderFeature for TwoPhaseProbeFeature {
         "Copies phase-1/phase-2 indirect arguments, rejected count, and HiZ pyramid for readback"
     }
 
-    fn build(&self, graph: &mut RenderGraph, _world: &acacia_ecs::World) {
+    fn build(&self, graph: &mut RhiRenderGraph, _world: &acacia_ecs::World) {
         let has_p1 = graph.has_resource("opaque_indirect_args");
         let has_rej = graph.has_resource("opaque_hiz_phase2_input");
         let has_p2 = graph.has_resource("opaque_phase2_indirect_args");

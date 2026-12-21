@@ -17,7 +17,7 @@ use acacia_light3d::DirectionalLight3D;
 use acacia_material::{LitMaterial, Material, MaterialStore, PbrMaterial, UnlitMaterial};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::motion::MOTION;
-use acacia_render::{AcaciaRenderFeature, AcaciaRenderer, FrameTarget, RenderGraph};
+use acacia_render::{AcaciaRenderFeature, AcaciaRenderer, FrameTarget, engine::RhiRenderGraph};
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer};
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferDataLayout, ColorTargetState, Origin3d,
@@ -104,7 +104,7 @@ impl AcaciaRenderFeature for MotionProbeFeature {
         true
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         if !graph.has_resource(MOTION) {
             return;
         }

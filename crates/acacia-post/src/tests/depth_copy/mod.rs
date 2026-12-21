@@ -29,7 +29,7 @@ fn depth_copy_id_and_name() {
 
 #[test]
 fn depth_copy_builds_compute_pass() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     let world = World::new();
 
     // Provide the depth input that depth_copy reads
@@ -44,7 +44,7 @@ fn depth_copy_builds_compute_pass() {
 
 #[test]
 fn depth_copy_appears_in_compiled_graph() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     let world = World::new();
 
     // gbuffer writes depth

@@ -34,7 +34,7 @@ use acacia_render::camera::{CurrentRenderCameraOutput, CurrentRenderView};
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPath};
 use acacia_render::motion::MOTION;
 use acacia_render::reactive::REACTIVE;
-use acacia_render::{CurrentViewHistory, RenderGraph, RenderTargetSettings, ResourceSizing};
+use acacia_render::{CurrentViewHistory, RenderTargetSettings, ResourceSizing, engine::RhiRenderGraph};
 use acacia_rhi::TextureFormat;
 use glam::{Mat4, Vec2, Vec3, Vec4};
 
@@ -308,7 +308,7 @@ impl AcaciaRenderFeature for AcaciaTemporalAntiAliasingFeature {
         Ok(())
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         let scene = graph.scene_color().to_owned();
         if !graph.has_resource(&scene) || !graph.has_resource(DEPTH) {
             return;
@@ -403,7 +403,7 @@ fn resolve_pipeline(
 /// Add `temporal_resolve`, which resolves the latest scene colour into
 /// `temporal_hdr` and publishes it.
 fn add_resolve_pass(
-    graph: &mut RenderGraph,
+    graph: &mut RhiRenderGraph,
     hdr_format: TextureFormat,
     params: TemporalAaParamsGpu,
     previous: Option<GpuTextureId>,

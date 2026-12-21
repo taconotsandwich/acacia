@@ -29,7 +29,7 @@ use acacia_gpu::{GpuDevice, GpuError, api::ShaderArtifactPackage};
 use acacia_render::RenderPassEvent;
 use acacia_render::camera::CurrentRenderCamera;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPath};
-use acacia_render::{RenderGraph, RenderResources, RenderTargetSettings, ResourceSizing, VirtualResourceId};
+use acacia_render::{RenderResources, RenderTargetSettings, ResourceSizing, VirtualResourceId, engine::RhiRenderGraph};
 use acacia_render3d::{Camera3D, CameraEffects};
 use acacia_rhi::TextureFormat;
 
@@ -249,7 +249,7 @@ impl AcaciaRenderFeature for AcaciaDepthOfFieldFeature {
         Ok(())
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         let Some(params) = current_lens_params(world, self.config.max_blur_radius) else {
             return;
         };
@@ -299,7 +299,7 @@ type Package = Option<Arc<ShaderArtifactPackage>>;
 /// Add the pass that draws `input` into a half-resolution target: `dof_half`
 /// for the setup, `dof_blur` for the gather.
 fn add_half_pass(
-    graph: &mut RenderGraph,
+    graph: &mut RhiRenderGraph,
     label: &'static str,
     kind: HalfPass,
     input: &str,
@@ -352,7 +352,7 @@ fn add_half_pass(
 /// Add the pass that blends `dof_blur` over `scene` in place, at the format
 /// and sample count of the scene colour's attachment.
 fn add_composite_pass(
-    graph: &mut RenderGraph,
+    graph: &mut RhiRenderGraph,
     scene: String,
     hdr_format: TextureFormat,
     params: DepthOfFieldParamsGpu,

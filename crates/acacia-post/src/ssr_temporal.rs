@@ -36,7 +36,7 @@ use acacia_gpu::GpuTextureId;
 use acacia_gpu::api::Texture;
 use acacia_gpu::{GpuDevice, GpuError};
 use acacia_render::camera::CurrentRenderCameraOutput;
-use acacia_render::{CurrentRenderView, CurrentViewHistory, RenderGraph};
+use acacia_render::{CurrentRenderView, CurrentViewHistory, engine::RhiRenderGraph};
 use acacia_render3d::render_camera_3d;
 use acacia_rhi::TextureFormat;
 
@@ -258,7 +258,7 @@ impl SsrTemporalState {
         (Some(state), resolves)
     }
 
-    pub fn attempt(world: &World, graph: &RenderGraph) -> Option<Arc<SsrAttempt>> {
+    pub fn attempt(world: &World, graph: &RhiRenderGraph) -> Option<Arc<SsrAttempt>> {
         if !graph.schedules_feature("acacia::ssr") {
             return None;
         }
@@ -273,7 +273,7 @@ impl SsrTemporalState {
             .cloned()
     }
 
-    pub fn producer_attempt(world: &World, graph: &RenderGraph, producer: SsrProducer) -> Option<Arc<SsrAttempt>> {
+    pub fn producer_attempt(world: &World, graph: &RhiRenderGraph, producer: SsrProducer) -> Option<Arc<SsrAttempt>> {
         let attempt = Self::attempt(world, graph)?;
         attempt.require_stages(producer as u32);
         Some(attempt)

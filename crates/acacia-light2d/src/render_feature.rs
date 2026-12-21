@@ -9,8 +9,8 @@ use acacia_ecs::World;
 use acacia_gpu::StreamedBuffer;
 use acacia_render::RenderPassEvent;
 use acacia_render::RenderTargetSettings;
+use acacia_render::engine::RhiRenderGraph;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
-use acacia_render::graph::RenderGraph;
 use acacia_rhi::BufferUsages;
 
 use crate::components::LightViewport2D;
@@ -89,7 +89,7 @@ impl AcaciaRenderFeature for AcaciaLightRenderFeature2D {
         vec![PipelineSlot::Color(self.target.to_string())]
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         if !graph.has_resource("sprite_color") || !graph.has_resource("sprite_normal") {
             return;
         }
@@ -250,7 +250,7 @@ fn target_clear(color: acacia_rhi::Color, encode_output: bool) -> acacia_rhi::Co
 }
 
 /// The size of the graph's output, the target the camera renders to.
-fn output_extent(graph: &RenderGraph, world: &World) -> Option<(u32, u32)> {
+fn output_extent(graph: &RhiRenderGraph, world: &World) -> Option<(u32, u32)> {
     let texture = graph.imported_texture(acacia_render::FRAME_TARGET_GRAPH_OUTPUT)?;
     let textures = world.get_resource::<acacia_gpu::TextureStore>()?;
     let texture = textures.texture(texture).ok()?;

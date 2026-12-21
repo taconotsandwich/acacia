@@ -15,7 +15,7 @@ impl AcaciaRenderFeature for DefaultTemporal {
     fn jitter(&self) -> bool {
         true
     }
-    fn build(&self, _graph: &mut crate::RenderGraph, _world: &World) {}
+    fn build(&self, _graph: &mut crate::graph::RhiRenderGraph, _world: &World) {}
 }
 
 fn screen_aa_enabled(pipeline: &AcaciaRenderer) -> bool {

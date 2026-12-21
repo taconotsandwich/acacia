@@ -20,7 +20,7 @@ use acacia_gpu::{
 use acacia_render::{
     AcaciaRenderFeature, AcaciaRenderer, CameraSourceKind, CameraViewport, CurrentViewHistory,
     FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetDescriptor, FrameTargetKind, PipelineSlot, RenderCorePlugin,
-    RenderGraph, RenderOutputDescriptor, RenderTargetSettings, drive_render_pipeline,
+    RenderOutputDescriptor, RenderTargetSettings, drive_render_pipeline, engine::RhiRenderGraph,
 };
 use acacia_rhi::{BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, ColorTargetState, DepthStencilState};
 use acacia_rhi::{
@@ -141,7 +141,7 @@ impl AcaciaRenderFeature for CounterFeature {
         vec![PipelineSlot::Color(FRAME_TARGET_GRAPH_OUTPUT.into())]
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         let pipelines = world
             .get_resource::<CounterPipelines>()
             .map(|pipelines| pipelines.clone())

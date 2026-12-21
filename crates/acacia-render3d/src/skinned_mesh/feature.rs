@@ -1,7 +1,7 @@
 use acacia_ecs::World;
 use acacia_render::RenderPassEvent;
+use acacia_render::engine::RhiRenderGraph;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
-use acacia_render::graph::RenderGraph;
 
 use super::SkinnedMeshGpuStore;
 
@@ -47,14 +47,14 @@ impl AcaciaRenderFeature for AcaciaSkinnedMeshDeformFeature {
         vec![PipelineSlot::Buffer(SKINNED_DEFORMATION_READY.into())]
     }
 
-    fn build_frame(&self, graph: &mut RenderGraph, world: &World) {
+    fn build_frame(&self, graph: &mut RhiRenderGraph, world: &World) {
         self.build(graph, world);
     }
 
     /// Both passes are kept: their outputs persist across frames and are
     /// dispatched only when their inputs change, so a frame that draws
     /// nothing must still deform.
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         let Some(batch) = world
             .get_resource::<SkinnedMeshGpuStore>()
             .and_then(|store| store.take_dispatch_batch())
@@ -113,7 +113,7 @@ fn plan_deform_passes(deform_count: usize, surface_count: usize) -> DeformPassPl
     }
 }
 
-fn add_deform_passes<FD, FS>(graph: &mut RenderGraph, plan: DeformPassPlan, on_deform: FD, on_surface: FS)
+fn add_deform_passes<FD, FS>(graph: &mut RhiRenderGraph, plan: DeformPassPlan, on_deform: FD, on_surface: FS)
 where
     FD: FnOnce(&mut acacia_render::PassBuilder<'_>),
     FS: FnOnce(&mut acacia_render::PassBuilder<'_>),

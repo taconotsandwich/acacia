@@ -4,8 +4,8 @@ use acacia_gpu::TexturePool;
 use acacia_render::debug::pass_names;
 use acacia_render::feature::AcaciaRenderFeature;
 use acacia_render::{
-    CameraSourceKind, CurrentViewHistory, FrameTargetKind, RenderGraph, ViewHistoryStore, ViewKey, ViewShape,
-    ViewTarget,
+    CameraSourceKind, CurrentViewHistory, FrameTargetKind, ViewHistoryStore, ViewKey, ViewShape, ViewTarget,
+    engine::RhiRenderGraph,
 };
 use glam::Vec3;
 
@@ -51,7 +51,7 @@ fn frame_of(store: &mut ViewHistoryStore, key: ViewKey) -> World {
 
 /// The passes SSAO adds to a graph of the frame in `world`.
 fn ssao_passes(world: &World) -> Vec<String> {
-    let mut graph = RenderGraph::new(SIZE.0, SIZE.1);
+    let mut graph = RhiRenderGraph::new(SIZE.0, SIZE.1);
     graph.add_compute_pass("depth_copy", |b| {
         b.write_color("depth_linear", TextureFormat::R32Float);
     });

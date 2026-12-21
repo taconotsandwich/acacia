@@ -36,7 +36,7 @@ impl PreparedWorldUI {
 /// Collect world-space UI entries visible to the active camera, declare their
 /// offscreen layer passes on `graph`, and return the prepared entries and plans.
 pub fn prepare_world_ui_passes(
-    graph: &mut RenderGraph,
+    graph: &mut RhiRenderGraph,
     world: &World,
     target: &str,
     format: acacia_rhi::TextureFormat,
@@ -243,7 +243,7 @@ impl AcaciaRenderFeature for AcaciaUIWorldSpaceFeature {
         vec![PipelineSlot::Color(self.target.into())]
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         let target = self.target;
         let native = graph.native_output_rect();
         let depth_attachment = self.depth_attachment;

@@ -40,7 +40,7 @@ impl AcaciaRenderFeature for TestFeature {
         self.id
     }
 
-    fn build(&self, _graph: &mut RenderGraph, _world: &World) {}
+    fn build(&self, _graph: &mut RhiRenderGraph, _world: &World) {}
 }
 
 #[test]
@@ -62,7 +62,7 @@ fn feature_declares_depth_and_color_slots() {
 #[test]
 fn feature_builds_color_and_depth_attachments() {
     let world = World::new();
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
 
     AcaciaLineRenderFeature::new().build(&mut graph, &world);
 

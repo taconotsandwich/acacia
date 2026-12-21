@@ -2,7 +2,7 @@ use crate::TimestampFrame;
 use crate::allocator::ResourceAllocations;
 use crate::depth_resolve::DepthResolveGpu;
 use crate::error::RenderGraphError;
-use crate::graph::RenderGraph;
+use crate::graph::RhiRenderGraph;
 use acacia_ecs::World;
 use acacia_ecs::schedule::ReadyRoute;
 use acacia_gpu::{
@@ -15,7 +15,7 @@ mod record;
 pub(crate) use record::PassJob;
 use record::record_pass;
 
-impl RenderGraph {
+impl RhiRenderGraph {
     /// Compile, allocate resources, execute all live passes, and release resources.
     #[allow(clippy::too_many_arguments)]
     pub fn execute(
@@ -235,18 +235,24 @@ impl RenderGraph {
         // submitted, and return the other graph-owned resources even when
         // submission reports an error.
         if submission.is_ok() {
-            self.kept_textures = self
-                .kept
-                .iter()
-                .filter_map(|name| {
-                    let id = *self.resource_names.get(name)?;
-                    Some((name.clone(), allocations.take_texture(id, pool)?))
-                })
-                .collect();
+            let mut kept_textures = Vec::with_capacity(self.kept.len() + self.kept_aliases.len());
+            for name in &self.kept {
+                if let Some(&id) = self.resource_names.get(name)
+                    && let Some(tex) = allocations.take_texture(id, pool)
+                {
+                    kept_textures.push((name.clone(), tex));
+                }
+            }
+            for (alias, id) in &self.kept_aliases {
+                if let Some(tex) = allocations.take_texture(*id, pool) {
+                    kept_textures.push((alias.clone(), tex));
+                }
+            }
+            self.kept_textures = kept_textures;
         }
         allocations.release_all(pool, buffer_pool);
 
-        Ok(Some(submission?))
+        Ok(Some(submission.map_err(crate::engine::render_graph_error_from_gpu)?))
     }
 }
 

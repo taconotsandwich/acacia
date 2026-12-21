@@ -6,7 +6,7 @@ use acacia_ecs::schedule::maximum_frontier_width;
 
 use crate::depth_resolve::{DepthResolve, plan_depth_resolves};
 use crate::error::RenderGraphError;
-use crate::graph::RenderGraph;
+use crate::graph::RhiRenderGraph;
 use crate::pass::PassId;
 use crate::resource::{VirtualResourceDesc, VirtualResourceId};
 
@@ -47,7 +47,7 @@ pub struct ResourceLifetime {
 
 const COMPILED_GRAPH_CACHE_CAPACITY: usize = 8;
 
-impl RenderGraph {
+impl RhiRenderGraph {
     /// Compile the graph with strict orphan-writer validation.
     pub fn compile(&self) -> Result<CompiledGraph, RenderGraphError> {
         self.compile_inner()
@@ -164,7 +164,11 @@ impl RenderGraph {
                 if resource.writer.is_none()
                     && !matches!(
                         resource.desc,
-                        VirtualResourceDesc::ImportedTexture { .. } | VirtualResourceDesc::ImportedBuffer { .. }
+                        VirtualResourceDesc::ImportedTexture { .. }
+                            | VirtualResourceDesc::ImportedBuffer { .. }
+                            | VirtualResourceDesc::ImportedGpuBuffer { .. }
+                            | VirtualResourceDesc::PendingRenderTexture { .. }
+                            | VirtualResourceDesc::PendingComputeBuffer { .. }
                     )
                 {
                     return Err(RenderGraphError::ResourceNotWritten(resource.name.clone()));
@@ -228,6 +232,7 @@ impl RenderGraph {
 
         self.frame_scoped.hash(&mut hasher);
         self.kept.hash(&mut hasher);
+        self.kept_aliases.hash(&mut hasher);
         self.resources.len().hash(&mut hasher);
         for resource in &self.resources {
             resource.name.hash(&mut hasher);
@@ -242,6 +247,9 @@ impl RenderGraph {
                     sizing,
                     dimension,
                     depth_or_array_layers,
+                    mip_levels,
+                    sample_count,
+                    default_clear_color,
                 } => {
                     0u8.hash(&mut hasher);
                     format.hash(&mut hasher);
@@ -267,6 +275,11 @@ impl RenderGraph {
                     }
                     dimension.hash(&mut hasher);
                     depth_or_array_layers.hash(&mut hasher);
+                    mip_levels.hash(&mut hasher);
+                    sample_count.hash(&mut hasher);
+                    default_clear_color
+                        .map(|c| (c.r.to_bits(), c.g.to_bits(), c.b.to_bits(), c.a.to_bits()))
+                        .hash(&mut hasher);
                 }
                 VirtualResourceDesc::Buffer { usage, size } => {
                     1u8.hash(&mut hasher);
@@ -278,6 +291,15 @@ impl RenderGraph {
                 }
                 VirtualResourceDesc::ImportedBuffer { .. } => {
                     3u8.hash(&mut hasher);
+                }
+                VirtualResourceDesc::ImportedGpuBuffer { .. } => {
+                    4u8.hash(&mut hasher);
+                }
+                VirtualResourceDesc::PendingRenderTexture { .. } => {
+                    5u8.hash(&mut hasher);
+                }
+                VirtualResourceDesc::PendingComputeBuffer { .. } => {
+                    6u8.hash(&mut hasher);
                 }
             }
         }
@@ -364,7 +386,7 @@ fn topological_sort(
 }
 
 /// BFS backward from the output and external effects to find all live passes.
-fn dead_pass_elimination(graph: &RenderGraph, output: VirtualResourceId) -> HashSet<PassId> {
+fn dead_pass_elimination(graph: &RhiRenderGraph, output: VirtualResourceId) -> HashSet<PassId> {
     let output = &graph.resources[output.0 as usize];
     let kept_passes = graph
         .passes
@@ -377,6 +399,10 @@ fn dead_pass_elimination(graph: &RenderGraph, output: VirtualResourceId) -> Hash
         .iter()
         .filter_map(|name| graph.resource_names.get(name))
         .flat_map(|id| graph.resources[id.0 as usize].writers.iter().copied());
+    let kept_alias_writers = graph
+        .kept_aliases
+        .iter()
+        .flat_map(|(_, id)| graph.resources[id.0 as usize].writers.iter().copied());
     let side_effect_passes = graph
         .passes
         .iter()
@@ -394,6 +420,7 @@ fn dead_pass_elimination(graph: &RenderGraph, output: VirtualResourceId) -> Hash
         .copied()
         .chain(kept_passes)
         .chain(kept_texture_writers)
+        .chain(kept_alias_writers)
         .chain(side_effect_passes);
 
     let mut live = HashSet::new();
@@ -436,7 +463,7 @@ fn dead_pass_elimination(graph: &RenderGraph, output: VirtualResourceId) -> Hash
 /// writer in a dropped sub-graph -- is preferred because it is the resource
 /// the user would expect a downstream pass to read.
 fn find_orphan_writer(
-    graph: &RenderGraph,
+    graph: &RhiRenderGraph,
     live_passes: &HashSet<PassId>,
     output: VirtualResourceId,
 ) -> Option<RenderGraphError> {
@@ -473,7 +500,7 @@ fn find_orphan_writer(
 
 /// Compute resource lifetimes as indices into the (pruned) pass_order.
 fn compute_resource_lifetimes(
-    graph: &RenderGraph,
+    graph: &RhiRenderGraph,
     pass_order: &[PassId],
 ) -> HashMap<VirtualResourceId, ResourceLifetime> {
     // PassId values are dense registration indices, so a vector reverse lookup

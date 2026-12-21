@@ -12,8 +12,8 @@ use acacia_ecs::World;
 use acacia_gpu::api::{ComputePass, TextureView};
 use acacia_gpu::{GpuDevice, GpuError, StreamedBuffer, StreamedBuffers};
 use acacia_render::RenderPassEvent;
+use acacia_render::engine::RhiRenderGraph;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPath};
-use acacia_render::graph::RenderGraph;
 use acacia_rhi::{BufferUsages, TextureFormat, TextureViewDescriptor};
 use glam::Mat4;
 
@@ -154,7 +154,7 @@ impl AcaciaRenderFeature for AcaciaSsrFeature {
         Ok(())
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         self.build_passes(graph, world);
     }
 

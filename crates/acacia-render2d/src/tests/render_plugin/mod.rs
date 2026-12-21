@@ -1,8 +1,8 @@
 use super::*;
 use acacia_ecs::World;
 use acacia_render::RenderPassEvent;
+use acacia_render::engine::RhiRenderGraph;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
-use acacia_render::graph::RenderGraph;
 
 /// A stand-in for the built-in feature `id`, drawing at its event and order.
 /// The UI overlay stands for one drawn on the frame.
@@ -27,7 +27,7 @@ impl AcaciaRenderFeature for TestFeature {
         self.id
     }
 
-    fn build(&self, _graph: &mut RenderGraph, _world: &World) {}
+    fn build(&self, _graph: &mut RhiRenderGraph, _world: &World) {}
 }
 
 impl TestFeature {
@@ -321,7 +321,7 @@ fn a_lit_camera2d_chain_lights_its_sprites_into_the_frame() {
     );
     let pipeline = renderers.kind_renderer(CameraSourceKind::Camera2D).unwrap();
     assert!(pipeline.validate().is_ok());
-    let mut graph = acacia_render::RenderGraph::new(64, 64);
+    let mut graph = acacia_render::engine::RhiRenderGraph::new(64, 64);
     pipeline.build_graph(&mut graph, &app.world);
     graph.set_output(FRAME_TARGET_GRAPH_OUTPUT);
     let compiled = graph.compile().expect("the lit sprite output consumes its shadow map");

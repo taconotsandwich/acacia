@@ -1,8 +1,8 @@
 //! Swapchain composite feature.
 
 use acacia_ecs::World;
-use acacia_render::RenderGraph;
 use acacia_render::RenderPassEvent;
+use acacia_render::engine::RhiRenderGraph;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 
 use crate::fullscreen::FullscreenPipelineRes;
@@ -10,7 +10,7 @@ use crate::fullscreen::FullscreenPipelineRes;
 /// Blit LDR result to the swapchain surface.
 pub struct AcaciaCompositeFeature;
 
-fn composite_output_rect(graph: &RenderGraph) -> (u32, u32, u32, u32) {
+fn composite_output_rect(graph: &RhiRenderGraph) -> (u32, u32, u32, u32) {
     graph.native_output_rect()
 }
 
@@ -47,7 +47,7 @@ impl AcaciaRenderFeature for AcaciaCompositeFeature {
         vec![PipelineSlot::Color(acacia_render::FRAME_TARGET_GRAPH_OUTPUT.into())]
     }
 
-    fn build(&self, graph: &mut RenderGraph, _world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, _world: &World) {
         let (viewport_x, viewport_y, viewport_width, viewport_height) = composite_output_rect(graph);
 
         graph.add_pass("composite", |b| {

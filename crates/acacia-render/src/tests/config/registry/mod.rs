@@ -7,7 +7,7 @@ use super::*;
 use crate::AcaciaRenderFeatureConfig;
 use crate::config::FeatureSettingError;
 use crate::config::settings::setting_u32;
-use crate::graph::RenderGraph;
+use crate::graph::RhiRenderGraph;
 
 /// A stand-in among the post effects, where features at the same order
 /// draw by id.
@@ -25,7 +25,7 @@ impl AcaciaRenderFeature for StubFeature {
     fn name(&self) -> &str {
         self.id
     }
-    fn build(&self, _graph: &mut RenderGraph, _world: &World) {}
+    fn build(&self, _graph: &mut RhiRenderGraph, _world: &World) {}
 }
 
 type StubResult = Result<Box<dyn AcaciaRenderFeature>, Box<dyn std::error::Error + Send + Sync>>;
@@ -186,7 +186,7 @@ impl AcaciaRenderFeature for SampledFeature {
     fn name(&self) -> &str {
         "Sampled"
     }
-    fn build(&self, _graph: &mut RenderGraph, _world: &World) {}
+    fn build(&self, _graph: &mut RhiRenderGraph, _world: &World) {}
     fn settings_schema(&self) -> SettingSchema {
         sampled_schema()
     }

@@ -9,8 +9,8 @@ use acacia_gpu::api::{
 };
 use acacia_gpu::{GpuDevice, GpuError, StreamedBuffers, api::ShaderArtifactPackage};
 use acacia_render::RenderPassEvent;
+use acacia_render::engine::RhiRenderGraph;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPath, RenderingPaths};
-use acacia_render::graph::RenderGraph;
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, TextureSampleType,
     TextureViewDimension,
@@ -161,7 +161,7 @@ impl AcaciaRenderFeature for AcaciaHiZBuildFeature {
         Ok(())
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         if !graph.has_resource("depth_linear") || graph.has_resource("hiz_pyramid") {
             return;
         }

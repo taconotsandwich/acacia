@@ -32,7 +32,7 @@ impl AcaciaRenderFeature for AcaciaTerrainShadowFeature {
         "Renders terrain depth into the shared directional and local shadow maps."
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         if graph.has_resource("shadow_cascades") {
             let Some(state) = world.get_resource::<ShadowState>() else {
                 return;
@@ -102,7 +102,7 @@ impl AcaciaRenderFeature for AcaciaTerrainShadowFeature {
         });
     }
 
-    fn build_frame(&self, graph: &mut RenderGraph, world: &World) {
+    fn build_frame(&self, graph: &mut RhiRenderGraph, world: &World) {
         let Some(state) = world.get_resource::<ShadowState>() else {
             return;
         };
@@ -247,7 +247,7 @@ impl AcaciaRenderFeature for AcaciaTerrainDebugLodFeature {
         "Replacement overlay that tints each clipmap ring with a distinct LOD colour."
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         let Some(settings) = world.get_resource::<TerrainDebugSettings>().map(|settings| *settings) else {
             return;
         };

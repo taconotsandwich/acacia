@@ -36,7 +36,7 @@ impl AcaciaRenderFeature for AcaciaUIScreenCameraFeature {
         AcaciaUIScreenCameraTargetFeature::default().produces()
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         AcaciaUIScreenCameraTargetFeature::default().build(graph, world);
     }
 }
@@ -100,7 +100,7 @@ impl AcaciaRenderFeature for AcaciaUIScreenCameraTargetFeature {
         vec![PipelineSlot::Color(self.target.into())]
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         let target = self.target;
         let depth_attachment = self.depth_attachment;
         let format = ui_target_format(world, target);

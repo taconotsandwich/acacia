@@ -44,7 +44,7 @@ fn camera_world(effects: CameraEffects) -> World {
 }
 
 fn effect_passes(world: &World) -> (bool, bool) {
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     graph.add_pass("opaque", |b| {
         b.write_color("hdr", HDR);
         b.write_depth("depth", acacia_rhi::TextureFormat::Depth32Float);
@@ -137,7 +137,7 @@ fn camera_effect_settings_blend_and_never_exceed_the_renderers_radius_budget() {
     assert!((dof.max_radius - 0.01).abs() < 1e-6);
     let blur = crate::motion_blur::current_params(
         &world,
-        &RenderGraph::new(64, 64),
+        &RhiRenderGraph::new(64, 64),
         crate::MotionBlurConfig {
             sample_count: 32,
             ..Default::default()
@@ -155,7 +155,7 @@ fn camera_effect_settings_blend_and_never_exceed_the_renderers_radius_budget() {
     assert!(
         crate::motion_blur::current_params(
             &world,
-            &RenderGraph::new(64, 64),
+            &RhiRenderGraph::new(64, 64),
             crate::MotionBlurConfig {
                 max_blur_radius: 0.0,
                 ..Default::default()

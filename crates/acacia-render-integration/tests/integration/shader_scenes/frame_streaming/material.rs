@@ -126,7 +126,7 @@ fn unchanged_lighting_bindings_and_cluster_parameters_write_nothing() {
     use acacia_material::{
         AcaciaLightClustersFeature, LightBuffer3D, LightingGroup, LightingSources, LightingVariant, ShadowMaps,
     };
-    use acacia_render::{AcaciaRenderFeature, RenderGraph};
+    use acacia_render::{AcaciaRenderFeature, engine::RhiRenderGraph};
 
     if try_init_gpu().is_none() {
         return;
@@ -171,7 +171,7 @@ fn unchanged_lighting_bindings_and_cluster_parameters_write_nothing() {
     };
     let feature = AcaciaLightClustersFeature::new();
     let mut draw = || {
-        let mut graph = RenderGraph::frame_scoped(64, 64);
+        let mut graph = RhiRenderGraph::frame_scoped(64, 64);
         feature.build(&mut graph, &app.world);
         assert!(graph.try_set_output("light_cluster_params").is_ok());
         assert!(graph.try_set_output("light_clusters").is_ok());
@@ -194,7 +194,7 @@ fn unchanged_lighting_bindings_and_cluster_parameters_write_nothing() {
 fn rebuilt_clusters_retain_each_graphs_parameter_snapshot() {
     use acacia_gpu::{BindGroupStore, BufferStore};
     use acacia_material::{AcaciaLightClustersFeature, LightClusterParamsGpu};
-    use acacia_render::{AcaciaRenderFeature, RenderGraph};
+    use acacia_render::{AcaciaRenderFeature, engine::RhiRenderGraph};
     use std::sync::{Arc, Mutex};
 
     if try_init_gpu().is_none() {
@@ -211,7 +211,7 @@ fn rebuilt_clusters_retain_each_graphs_parameter_snapshot() {
     let feature = AcaciaLightClustersFeature::new();
     let captured = Arc::new(Mutex::new(Vec::new()));
     let graphs = [64, 128].map(|width| {
-        let mut graph = RenderGraph::frame_scoped(width, 64);
+        let mut graph = RhiRenderGraph::frame_scoped(width, 64);
         feature.build(&mut graph, &app.world);
         let captured = Arc::clone(&captured);
         graph.add_compute_pass("inspect_cluster_parameters", |b| {

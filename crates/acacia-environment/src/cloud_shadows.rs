@@ -13,8 +13,8 @@ use acacia_gpu::{
 };
 use acacia_light3d::{CloudShadowSun, CloudShadowView, GpuCloudShadow};
 use acacia_render::{
-    CurrentRenderCamera, CurrentRenderZones, EnvironmentEffects, FrameRenderViews, FrameTarget, RenderGraph,
-    camera::CurrentRenderCameraOutput,
+    CurrentRenderCamera, CurrentRenderZones, EnvironmentEffects, FrameRenderViews, FrameTarget,
+    camera::CurrentRenderCameraOutput, engine::RhiRenderGraph,
 };
 use acacia_rhi::BufferUsages;
 use acacia_shader::{ShaderError, ShaderVariantCache};
@@ -230,7 +230,7 @@ pub(crate) fn prepare_frame(world: &mut World) -> Result<(), acacia_render3d::En
 
 /// The existing sky feature calls this once through its frame-pass hook. All
 /// dispatch inputs were snapshotted immutably before begin, without store guards.
-pub(crate) fn build_frame(graph: &mut RenderGraph, world: &World) {
+pub(crate) fn build_frame(graph: &mut RhiRenderGraph, world: &World) {
     if world.get_resource::<FrameRenderViews>().is_none() || graph.has_resource(CACHE) {
         return;
     }

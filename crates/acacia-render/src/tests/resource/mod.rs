@@ -50,6 +50,9 @@ fn virtual_resource_desc_texture() {
         sizing: ResourceSizing::ViewportRelative(1.0),
         dimension: acacia_rhi::TextureDimension::D2,
         depth_or_array_layers: 1,
+        mip_levels: 1,
+        sample_count: None,
+        default_clear_color: None,
     };
     match &desc {
         VirtualResourceDesc::Texture { format, .. } => {

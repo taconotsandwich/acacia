@@ -1,6 +1,6 @@
 use acacia_ecs::world::World;
 use acacia_gpu::{GpuDevice, GpuError};
-use acacia_render::graph::RenderGraph;
+use acacia_render::engine::RhiRenderGraph;
 use bytemuck::{Pod, Zeroable};
 
 use crate::compiled::CompiledEffect;
@@ -121,7 +121,7 @@ impl GpuParticleState {
 /// after the scene depth was written and before the particles draw, so a
 /// collision moves the particle the same frame. A pipeline without a scene
 /// depth texture runs no collision; that is reported once.
-pub(crate) fn add_depth_collision_pass(graph: &mut RenderGraph, world: &World) {
+pub(crate) fn add_depth_collision_pass(graph: &mut RhiRenderGraph, world: &World) {
     let Some(state) = world.get_resource::<GpuParticleState>() else {
         return;
     };
@@ -140,7 +140,7 @@ pub(crate) fn add_depth_collision_pass(graph: &mut RenderGraph, world: &World) {
     register_depth_collision_pass(graph);
 }
 
-pub(super) fn register_depth_collision_pass(graph: &mut RenderGraph) {
+pub(super) fn register_depth_collision_pass(graph: &mut RhiRenderGraph) {
     graph.add_compute_pass("vfx_particle_collision", |b| {
         let depth_id = b.read(DEPTH_LINEAR);
         // Particle and event storage belongs to the executor, outside the graph.

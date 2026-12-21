@@ -20,7 +20,7 @@ use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPath};
 use acacia_render::filters::{
     BlurAxis, FilterGpu, FilterGpuCell, FilterKind, FilterUniformSlot, SeparableBlurSpec, record_separable_blur,
 };
-use acacia_render::{RenderGraph, RenderTargetSettings, ResourceSizing};
+use acacia_render::{RenderTargetSettings, ResourceSizing, engine::RhiRenderGraph};
 use acacia_rhi::{BufferUsages, TextureFormat};
 use acacia_shader::ShaderVariantCache;
 
@@ -206,7 +206,7 @@ impl AcaciaRenderFeature for AcaciaBloomFeature {
         Ok(())
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         if !self.is_active() {
             return;
         }
@@ -383,7 +383,7 @@ impl AcaciaRenderFeature for AcaciaBloomFeature {
 }
 
 fn add_bloom_blur_pass(
-    graph: &mut RenderGraph,
+    graph: &mut RhiRenderGraph,
     (pass_name, source_name, target_name, axis): (&'static str, &'static str, &'static str, BlurAxis),
     hdr_format: TextureFormat,
     settings: BloomSettings,

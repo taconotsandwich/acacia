@@ -16,7 +16,7 @@ impl AcaciaRenderFeature for Prepass {
     fn produces(&self) -> Vec<PipelineSlot> {
         vec![depth(), normal()]
     }
-    fn build(&self, _graph: &mut RenderGraph, _world: &World) {}
+    fn build(&self, _graph: &mut RhiRenderGraph, _world: &World) {}
     fn rendering_paths(&self) -> RenderingPaths {
         RenderingPaths::only(RenderingPath::Forward).with(RenderingPath::ForwardPlus)
     }

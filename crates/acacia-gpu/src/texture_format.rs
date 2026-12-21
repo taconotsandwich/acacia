@@ -20,6 +20,12 @@ pub enum TextureFormat {
     R8Unorm = 7,
     /// 16-bit float RG.
     Rg16Float = 8,
+    /// 32-bit float depth.
+    Depth32Float = 9,
+    /// 24-bit or 32-bit depth.
+    Depth24Plus = 10,
+    /// 24-bit or 32-bit depth with 8-bit stencil.
+    Depth24PlusStencil8 = 11,
 }
 
 impl TextureFormat {
@@ -48,7 +54,14 @@ impl TextureFormat {
     /// Bytes per pixel for this format.
     pub const fn bytes_per_pixel(self) -> usize {
         match self {
-            Self::Rgba8UnormSrgb | Self::Rgba8Unorm | Self::R32Float | Self::Rg11B10Ufloat | Self::Rg16Float => 4,
+            Self::Rgba8UnormSrgb
+            | Self::Rgba8Unorm
+            | Self::R32Float
+            | Self::Rg11B10Ufloat
+            | Self::Rg16Float
+            | Self::Depth32Float
+            | Self::Depth24Plus
+            | Self::Depth24PlusStencil8 => 4,
             Self::Rgba16Float => 8,
             Self::Rgba32Float => 16,
             Self::Rg8Unorm => 2,
@@ -56,3 +69,7 @@ impl TextureFormat {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/texture_format/mod.rs"]
+mod tests;

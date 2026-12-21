@@ -139,7 +139,7 @@ impl Scene {
         self.app.run_frame(FrameExecution::UpdateAndRender);
         self.app
             .world
-            .resource::<acacia_render::RenderGraph>()
+            .resource::<acacia_render::engine::RhiRenderGraph>()
             .compile()
             .unwrap();
         let textures = self.app.world.resource::<TextureStore>();

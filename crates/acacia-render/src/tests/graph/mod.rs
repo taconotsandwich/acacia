@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn new_graph_is_empty() {
-    let graph = RenderGraph::new(1920, 1080);
+    let graph = RhiRenderGraph::new(1920, 1080);
     assert_eq!(graph.pass_count(), 0);
     assert_eq!(graph.resource_count(), 0);
     assert!(graph.output.is_none());
@@ -11,7 +11,7 @@ fn new_graph_is_empty() {
 
 #[test]
 fn sample_count_accepts_supported_values() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     graph.set_sample_count(4);
     assert_eq!(graph.sample_count(), 4);
 }
@@ -19,20 +19,20 @@ fn sample_count_accepts_supported_values() {
 #[test]
 #[should_panic(expected = "sample_count must be one of 1, 2, 4, or 8")]
 fn sample_count_rejects_unsupported_values() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     graph.set_sample_count(3);
 }
 
 #[test]
 fn add_pass_increments_count() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     graph.add_pass("test", |_| {});
     assert_eq!(graph.pass_count(), 1);
 }
 
 #[test]
 fn try_add_pass_returns_error_and_rolls_back_existing_resource_edges() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
 
     let err = graph
@@ -53,7 +53,7 @@ fn try_add_pass_returns_error_and_rolls_back_existing_resource_edges() {
 
 #[test]
 fn add_compute_pass_increments_count() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     graph.add_compute_pass("test", |_| {});
     assert_eq!(graph.pass_count(), 1);
     assert_eq!(graph.passes[0].kind, PassKind::Compute);
@@ -61,7 +61,7 @@ fn add_compute_pass_increments_count() {
 
 #[test]
 fn try_add_compute_pass_returns_error_and_rolls_back_new_resources() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
 
     let err = graph
         .try_add_compute_pass("bad", |builder| {
@@ -79,7 +79,7 @@ fn try_add_compute_pass_returns_error_and_rolls_back_new_resources() {
 
 #[test]
 fn a_failed_pass_setup_forgets_only_the_names_it_declared() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
 
     graph
@@ -98,7 +98,7 @@ fn a_failed_pass_setup_forgets_only_the_names_it_declared() {
 
 #[test]
 fn import_texture_creates_resource() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     let id = graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
     assert_eq!(graph.resource_count(), 1);
     assert_eq!(id, VirtualResourceId(0));
@@ -106,7 +106,7 @@ fn import_texture_creates_resource() {
 
 #[test]
 fn imported_texture_is_the_handle_imported_under_a_name() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     let handle = GpuTextureId::from_bits(0x0000_0001_0000_0007).unwrap();
     graph.import_texture("swapchain", handle);
 
@@ -116,7 +116,7 @@ fn imported_texture_is_the_handle_imported_under_a_name() {
 
 #[test]
 fn set_output_stores_resource() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
     graph.set_output("swapchain");
     assert_eq!(graph.output, Some(VirtualResourceId(0)));
@@ -124,7 +124,7 @@ fn set_output_stores_resource() {
 
 #[test]
 fn try_set_output_reports_missing_resource() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     let err = graph
         .try_set_output("missing")
         .expect_err("missing output should be an error");
@@ -133,7 +133,7 @@ fn try_set_output_reports_missing_resource() {
 
 #[test]
 fn clear_resets_state() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     graph.add_pass("test", |builder| {
         builder.write_color("color", TextureFormat::Rgba8Unorm);
     });
@@ -147,7 +147,7 @@ fn clear_resets_state() {
 
 #[test]
 fn taking_kept_textures_hands_over_what_the_last_run_kept_once() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     let history = GpuTextureId::from_bits(0x0000_0001_0000_0003).unwrap();
     graph.kept_textures = vec![("history".to_string(), history)];
 
@@ -157,7 +157,7 @@ fn taking_kept_textures_hands_over_what_the_last_run_kept_once() {
 
 #[test]
 fn set_viewport_updates_dimensions() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     graph.set_viewport(3840, 2160);
     assert_eq!(graph.viewport_x, 0);
     assert_eq!(graph.viewport_y, 0);
@@ -167,14 +167,14 @@ fn set_viewport_updates_dimensions() {
 
 #[test]
 fn set_viewport_rect_updates_origin_and_dimensions() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     graph.set_viewport_rect(120, 80, 640, 360);
     assert_eq!(graph.viewport_rect(), (120, 80, 640, 360));
 }
 
 #[test]
 fn set_clear_color_updates_color_load_policy() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     graph.set_clear_color(Color {
         r: 0.2,
         g: 0.3,
@@ -196,7 +196,7 @@ fn set_clear_color_updates_color_load_policy() {
 
 #[test]
 fn a_graph_keeping_imported_textures_still_clears_its_own_targets() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     let draw = graph.add_pass("draw", |b| {
         b.write_color("hdr", TextureFormat::Rgba16Float);
     });
@@ -219,7 +219,7 @@ fn a_graph_keeping_imported_textures_still_clears_its_own_targets() {
 
 #[test]
 fn set_depth_clear_updates_depth_policy() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     assert!(graph.clear_depth());
     graph.set_depth_clear(false);
     assert!(!graph.clear_depth());
@@ -227,7 +227,7 @@ fn set_depth_clear_updates_depth_policy() {
 
 #[test]
 fn two_pass_read_write_chain() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     graph.add_pass("gbuffer", |builder| {
         builder.write_color("albedo", TextureFormat::Rgba8Unorm);
         builder.write_depth("depth", TextureFormat::Depth32Float);
@@ -244,14 +244,14 @@ fn two_pass_read_write_chain() {
 #[test]
 #[should_panic(expected = "duplicate resource name")]
 fn import_duplicate_name_panics() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     graph.import_texture("swap", GpuTextureId::PLACEHOLDER);
     graph.import_texture("swap", GpuTextureId::PLACEHOLDER);
 }
 
 #[test]
 fn try_import_duplicate_name_returns_error() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     graph
         .try_import_texture("swap", GpuTextureId::PLACEHOLDER)
         .expect("first import should succeed");
@@ -263,7 +263,7 @@ fn try_import_duplicate_name_returns_error() {
 
 #[test]
 fn full_spec_graph_construction() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
 
     let _shadow_atlas = graph.import_texture("shadow_atlas", GpuTextureId::PLACEHOLDER);
 
@@ -320,7 +320,7 @@ fn full_spec_graph_construction() {
 fn camera_local_color_clears_preserve_imports_and_follow_explicit_policies() {
     use acacia_rhi::LoadOp;
 
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     let imported = graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
     graph.set_allocated_color_clear(Color::BLACK);
     let first = graph.add_pass("camera", |b| {
@@ -356,7 +356,7 @@ fn camera_local_color_clears_preserve_imports_and_follow_explicit_policies() {
 fn imported_and_fresh_attachment_loads_follow_reads_and_explicit_clears() {
     use acacia_rhi::LoadOp;
 
-    let mut graph = RenderGraph::new(32, 32);
+    let mut graph = RhiRenderGraph::new(32, 32);
     graph.set_allocated_color_clear(Color::BLACK);
     graph.set_depth_clear(false);
     let color = graph.import_texture("persistent_color", GpuTextureId::PLACEHOLDER);

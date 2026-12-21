@@ -37,8 +37,8 @@ fn camera_output(world: &mut World, pre_exposure: f32) {
     });
 }
 
-fn scene_graph(depth: bool, motion: bool) -> RenderGraph {
-    let mut graph = RenderGraph::new(64, 64);
+fn scene_graph(depth: bool, motion: bool) -> RhiRenderGraph {
+    let mut graph = RhiRenderGraph::new(64, 64);
     graph.add_pass("opaque", |builder| {
         builder.write_color("hdr", TextureFormat::Rgba16Float);
         if depth {
@@ -56,7 +56,7 @@ fn scene_graph(depth: bool, motion: bool) -> RenderGraph {
 
 /// Tone map the scene colour into the swapchain and compile, returning the
 /// passes that run in order.
-fn compiled_chain(graph: &mut RenderGraph) -> Vec<String> {
+fn compiled_chain(graph: &mut RhiRenderGraph) -> Vec<String> {
     let scene = graph.scene_color().to_owned();
     graph.add_pass("tonemap", |builder| {
         builder.read(&scene);

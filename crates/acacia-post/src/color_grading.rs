@@ -14,7 +14,7 @@ use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPath};
 use acacia_render::filters::{
     ColorMatrixSpec, FilterGpu, FilterGpuCell, FilterKind, FilterUniformSlot, record_color_matrix,
 };
-use acacia_render::{RenderGraph, RenderTargetSettings, ResourceSizing};
+use acacia_render::{RenderTargetSettings, ResourceSizing, engine::RhiRenderGraph};
 use acacia_shader::ShaderVariantCache;
 
 use crate::zone::{ColorGradingOverride, in_view};
@@ -202,7 +202,7 @@ impl AcaciaRenderFeature for AcaciaColorGradingFeature {
         Ok(())
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         if !self.is_active() {
             return;
         }

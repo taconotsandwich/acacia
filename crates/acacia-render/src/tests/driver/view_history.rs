@@ -35,7 +35,7 @@ fn render_history_frame(
     size: u32,
     outputs: &[RenderOutputDescriptor],
 ) -> Vec<Option<crate::view_history::CurrentViewHistory>> {
-    let mut graph = RenderGraph::new(size, size);
+    let mut graph = RhiRenderGraph::new(size, size);
     let target = FrameTarget::imported(
         crate::frame_target::FrameTargetKind::Swapchain,
         GpuTextureId::PLACEHOLDER,
@@ -186,7 +186,7 @@ impl crate::feature::AcaciaRenderFeature for JitterFeature {
         "Jitter"
     }
 
-    fn build(&self, graph: &mut RenderGraph, _world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, _world: &World) {
         graph.add_pass("resolve", |_| {});
     }
 
@@ -302,7 +302,7 @@ impl crate::feature::AcaciaRenderFeature for MotionFeature {
         "Motion"
     }
 
-    fn build(&self, graph: &mut RenderGraph, _world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, _world: &World) {
         graph.add_pass("blur", |_| {});
     }
 

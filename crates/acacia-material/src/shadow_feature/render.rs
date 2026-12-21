@@ -59,11 +59,11 @@ impl AcaciaRenderFeature for AcaciaShadowFeature {
         vec![PipelineSlot::Depth("shadow_atlas".into())]
     }
 
-    fn build_frame(&self, graph: &mut RenderGraph, world: &World) {
+    fn build_frame(&self, graph: &mut RhiRenderGraph, world: &World) {
         super::local_passes::build_frame(graph, world);
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         let config = world
             .get_resource::<ShadowConfig>()
             .map(|config| config.clone())

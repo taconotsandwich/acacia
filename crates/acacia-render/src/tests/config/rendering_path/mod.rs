@@ -1,7 +1,7 @@
 use acacia_ecs::World;
 
 use super::*;
-use crate::{AcaciaRenderFeature, RenderGraph, RenderingPaths};
+use crate::{AcaciaRenderFeature, RenderingPaths, engine::RhiRenderGraph};
 
 struct ClusterFeature {
     id: &'static str,
@@ -31,7 +31,7 @@ impl AcaciaRenderFeature for ClusterFeature {
         self.clusters
     }
 
-    fn build(&self, _graph: &mut RenderGraph, _world: &World) {}
+    fn build(&self, _graph: &mut RhiRenderGraph, _world: &World) {}
 }
 
 fn empty_3d_config() -> AcaciaRendererConfig {

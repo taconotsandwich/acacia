@@ -30,7 +30,7 @@ impl acacia_render::AcaciaRenderFeature for FrameOutcomeFeature {
             acacia_render::FRAME_TARGET_GRAPH_OUTPUT.into(),
         )]
     }
-    fn build(&self, graph: &mut acacia_render::RenderGraph, _world: &World) {
+    fn build(&self, graph: &mut acacia_render::engine::RhiRenderGraph, _world: &World) {
         graph.add_pass("frame_outcome_fixture", |builder| {
             builder.write_color(
                 acacia_render::FRAME_TARGET_GRAPH_OUTPUT,
@@ -54,7 +54,7 @@ fn frame_outcome_app(gpu: &acacia_gpu::GpuDevice) -> App {
     app.add_resource(acacia_gpu::BufferStore::new());
     app.add_resource(acacia_gpu::BufferPool::new());
     app.add_resource(acacia_gpu::TexturePool::new());
-    app.add_resource(acacia_render::RenderGraph::new(16, 16));
+    app.add_resource(acacia_render::engine::RhiRenderGraph::new(16, 16));
     let target = FrameTargetDescriptor::game_view(16, 16)
         .with_debug_readback()
         .with_usage(acacia_rhi::TextureUsages::COPY_DST)

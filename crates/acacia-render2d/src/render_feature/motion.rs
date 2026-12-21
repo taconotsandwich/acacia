@@ -5,7 +5,7 @@ use acacia_gpu::api::{BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupL
 use acacia_gpu::{GpuDevice, GpuDeviceId, GpuError, StreamedBuffer};
 use acacia_render::camera::{CurrentRenderCameraOutput, CurrentRenderView};
 use acacia_render::motion::{MOTION, MOTION_FORMAT};
-use acacia_render::{CurrentViewHistory, RenderGraph, RenderResources};
+use acacia_render::{CurrentViewHistory, RenderResources, engine::RhiRenderGraph};
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferUsages, ShaderStages,
     TextureFormat, VertexAttribute, VertexBufferLayout, VertexFormat, VertexStepMode,
@@ -132,7 +132,7 @@ pub(crate) fn previous_vertex_layout() -> VertexBufferLayout {
     )
 }
 
-pub(crate) fn build(graph: &mut RenderGraph, world: &World, depth: Option<TextureFormat>, has_gpu_sprites: bool) {
+pub(crate) fn build(graph: &mut RhiRenderGraph, world: &World, depth: Option<TextureFormat>, has_gpu_sprites: bool) {
     let Some(depth) = depth else {
         return;
     };

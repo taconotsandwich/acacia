@@ -11,8 +11,8 @@ use acacia_gpu::api::{
 use acacia_gpu::{GpuDevice, GpuTextureId, TexturePool, TextureStore};
 use acacia_render::{
     AcaciaRenderFeature, AcaciaRenderer, CameraViewport, FrameTarget, FrameTargetDescriptor, FrameTargetKind,
-    PipelineSlot, RenderCorePlugin, RenderGraph, RenderOutputDescriptor, RenderResources, RenderTargetSettings,
-    ResourceSizing, drive_render_pipeline,
+    PipelineSlot, RenderCorePlugin, RenderOutputDescriptor, RenderResources, RenderTargetSettings, ResourceSizing,
+    drive_render_pipeline, engine::RhiRenderGraph,
 };
 use acacia_rhi::{BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, ColorTargetState};
 use acacia_rhi::{
@@ -69,7 +69,7 @@ impl AcaciaRenderFeature for NativeFeature {
     fn produces(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color("hdr".into())]
     }
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         let pipeline = world.resource::<NativePipeline>().clone();
         let (_, _, native_width, native_height) = graph.native_output_rect();
         let render_width = graph.viewport_width();
@@ -133,7 +133,7 @@ impl AcaciaRenderFeature for CheckPost {
     fn name(&self) -> &str {
         "Check native post"
     }
-    fn build(&self, graph: &mut RenderGraph, _: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, _: &World) {
         let (_, _, width, height) = graph.native_output_rect();
         graph.add_compute_pass("check_post_sizes", |builder| {
             builder.keep();

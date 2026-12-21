@@ -9,8 +9,8 @@ use acacia_gpu::api::{
     PipelineLayoutDescriptor, ShaderModuleDescriptor,
 };
 use acacia_render::RenderPassEvent;
+use acacia_render::engine::RhiRenderGraph;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
-use acacia_render::graph::RenderGraph;
 use acacia_rhi::{BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType};
 use acacia_rhi::{BufferUsages, ShaderStages};
 use acacia_shader::{ShaderVariantCache, VariantKey};
@@ -292,7 +292,7 @@ impl AcaciaRenderFeature for AcaciaGpuCullFeature {
         produces
     }
 
-    fn build(&self, graph: &mut RenderGraph, _world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, _world: &World) {
         let instance_data_size = self.instance_data_size();
         let indirect_args_size = self.indirect_args_size();
         let visible_instances_size = self.visible_instances_size();

@@ -1,6 +1,7 @@
 use super::*;
+use crate::resource::VirtualResourceDesc;
 
-pub(crate) fn graph(graph: &mut RenderGraph, world: &mut World) -> Result<(), RenderGraphExecuteError> {
+pub(crate) fn graph(graph: &mut RhiRenderGraph, world: &mut World) -> Result<(), RenderGraphExecuteError> {
     if world.get_resource::<TextureStore>().is_none()
         || world.get_resource::<BufferStore>().is_none()
         || world.get_resource::<BufferPool>().is_none()
@@ -17,6 +18,19 @@ pub(crate) fn graph(graph: &mut RenderGraph, world: &mut World) -> Result<(), Re
     let pipelines = world.remove_resource::<PipelineCache>().unwrap_or_default();
     let bind_groups = world.remove_resource::<BindGroupStore>().unwrap_or_default();
     let samplers = world.remove_resource::<SamplerCache>().unwrap_or_default();
+
+    let import_result = resolve_pending_imports(graph, &gpu, &mut textures, &mut buffers, world);
+    if let Err(error) = import_result {
+        world.insert_resource(gpu);
+        world.insert_resource(pool);
+        world.insert_resource(buffer_pool);
+        world.insert_resource(textures);
+        world.insert_resource(buffers);
+        world.insert_resource(pipelines);
+        world.insert_resource(bind_groups);
+        world.insert_resource(samplers);
+        return Err(error.into());
+    }
 
     #[cfg(feature = "profiler-gpu")]
     let result = {
@@ -106,6 +120,73 @@ pub(crate) fn graph(graph: &mut RenderGraph, world: &mut World) -> Result<(), Re
     world.insert_resource(bind_groups);
     world.insert_resource(samplers);
     result?.ok_or(RenderGraphExecuteError::NotSubmitted)?;
+    Ok(())
+}
+
+fn resolve_pending_imports(
+    graph: &mut RhiRenderGraph,
+    gpu: &GpuDevice,
+    textures: &mut TextureStore,
+    buffers: &mut BufferStore,
+    world: &mut World,
+) -> Result<(), crate::RenderGraphError> {
+    let mut pending_textures = Vec::new();
+    let mut pending_buffers = Vec::new();
+    for (index, resource) in graph.resources.iter().enumerate() {
+        match resource.desc {
+            VirtualResourceDesc::PendingRenderTexture { handle_bits } => pending_textures.push((index, handle_bits)),
+            VirtualResourceDesc::PendingComputeBuffer { handle_bits } => pending_buffers.push((index, handle_bits)),
+            _ => {}
+        }
+    }
+
+    if !pending_textures.is_empty() {
+        let Some(mut registry) = world.remove_resource::<RenderTextureRegistry>() else {
+            return Err(crate::RenderGraphError::InvalidHandle);
+        };
+        let mut resolved = Vec::with_capacity(pending_textures.len());
+        let mut error = None;
+        for (index, handle_bits) in pending_textures {
+            let Some(handle) = acacia_rhi::Handle::<RenderTexture>::from_bits(handle_bits) else {
+                error = Some(crate::RenderGraphError::InvalidHandle);
+                break;
+            };
+            let Some(target) = registry.ensure_gpu_target(handle, gpu, textures) else {
+                error = Some(crate::RenderGraphError::InvalidHandle);
+                break;
+            };
+            resolved.push((index, target.color_texture));
+        }
+        world.insert_resource(registry);
+        if let Some(err) = error {
+            return Err(err);
+        }
+        for (index, handle) in resolved {
+            graph.resources[index].desc = VirtualResourceDesc::ImportedTexture { handle };
+        }
+    }
+
+    if !pending_buffers.is_empty() {
+        let Some(bridge) = world
+            .get_resource::<crate::render_graph::RenderGraphComputeBridge>()
+            .map(|b| b.clone())
+        else {
+            return Err(crate::RenderGraphError::UnsupportedOperation {
+                reason: "compute buffer import requires GpuComputePlugin",
+            });
+        };
+        let mut resolved = Vec::with_capacity(pending_buffers.len());
+        for (index, handle_bits) in pending_buffers {
+            let Some(handle) = bridge.ensure_gpu_buffer(world, handle_bits, gpu, buffers) else {
+                return Err(crate::RenderGraphError::InvalidHandle);
+            };
+            resolved.push((index, handle));
+        }
+        for (index, handle) in resolved {
+            graph.resources[index].desc = VirtualResourceDesc::ImportedGpuBuffer { handle };
+        }
+    }
+
     Ok(())
 }
 

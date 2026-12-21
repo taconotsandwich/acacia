@@ -7,10 +7,10 @@
 
 use crate::builder::PassBuilder;
 use crate::capture::SCENE_COLOR_GRAPH_TEXTURE;
-use crate::graph::RenderGraph;
+use crate::graph::RhiRenderGraph;
 use crate::resource::VirtualResourceId;
 
-impl RenderGraph {
+impl RhiRenderGraph {
     /// Name of the latest scene colour: the texture a pass last published
     /// with [`PassBuilder::publish_scene_color`], else
     /// [`SCENE_COLOR_GRAPH_TEXTURE`], which the scene passes draw into.

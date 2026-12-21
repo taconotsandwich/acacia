@@ -40,8 +40,8 @@ use acacia_ecs::{Active, With, World};
 use acacia_gpu::{GpuDevice, StreamedBuffers};
 use acacia_render::FRAME_TARGET_GRAPH_OUTPUT;
 use acacia_render::RenderPassEvent;
+use acacia_render::engine::RhiRenderGraph;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPath, RenderingPaths};
-use acacia_render::graph::RenderGraph;
 use acacia_render::target_settings::RenderTargetSettings;
 use acacia_rhi::TextureFormat;
 use glam::{Mat4, Vec2};
@@ -123,7 +123,7 @@ impl AcaciaRenderFeature for AcaciaTerrainGBufferFeature {
         ]
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         let depth_format = world
             .get_resource::<RenderTargetSettings>()
             .map(|settings| *settings)

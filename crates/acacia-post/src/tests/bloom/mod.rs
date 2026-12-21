@@ -48,7 +48,7 @@ fn disabled_bloom_is_inactive() {
 
 #[test]
 fn bloom_builds_expected_pass_names() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     let world = World::new();
 
     graph.add_pass("lighting", |b| {
@@ -66,7 +66,7 @@ fn bloom_builds_expected_pass_names() {
 
 #[test]
 fn bloom_passes_survive_when_hdr_is_consumed() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     let world = World::new();
 
     graph.add_pass("lighting", |b| {

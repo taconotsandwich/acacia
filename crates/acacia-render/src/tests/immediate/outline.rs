@@ -35,8 +35,8 @@ fn world(space: RenderViewSpace, shapes: Vec<OutlineShape>) -> World {
     world
 }
 
-fn scene_graph() -> RenderGraph {
-    let mut graph = RenderGraph::new(64, 64);
+fn scene_graph() -> RhiRenderGraph {
+    let mut graph = RhiRenderGraph::new(64, 64);
     graph.add_pass("scene", |builder| {
         builder.write_color("ldr", TextureFormat::Rgba8UnormSrgb);
         builder.write_depth(DEPTH, TextureFormat::Depth32Float);

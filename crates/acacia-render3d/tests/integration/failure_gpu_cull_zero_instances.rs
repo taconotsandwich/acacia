@@ -15,7 +15,7 @@
 //! instances the indirect path is a no-op and never emits a draw call.
 
 use acacia_ecs::World;
-use acacia_render::{AcaciaRenderFeature, RenderGraph};
+use acacia_render::{AcaciaRenderFeature, engine::RhiRenderGraph};
 use acacia_render3d::{
     AcaciaGpuCullFeature, DrawIndexedIndirectArgs, IndirectDispatcher, IndirectDrawBuffer, InstanceBuffer,
     dispatch_indirect_draws,
@@ -110,7 +110,7 @@ fn gpu_cull_pass_indirect_args_buffer_size_is_still_20_when_max_instances_is_zer
     assert_eq!(feature.visible_instances_size(), 0);
     assert_eq!(feature.instance_data_size(), 0);
 
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     let world = World::new();
     feature.build(&mut graph, &world);
 

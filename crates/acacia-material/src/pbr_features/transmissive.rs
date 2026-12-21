@@ -58,7 +58,7 @@ impl AcaciaRenderFeature for AcaciaForwardTransmissiveFeature {
         crate::warmup::warm_pass(world, WarmPass::Pbr(crate::PbrPass::ForwardTransmissive), path)
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         crate::opaque_batches::compact::ensure_gpu_cull_pass(graph, world);
         let target_settings = world
             .get_resource::<RenderTargetSettings>()

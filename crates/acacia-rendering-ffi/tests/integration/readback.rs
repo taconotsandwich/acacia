@@ -17,8 +17,8 @@ use acacia_render::script_feature::{
 };
 use acacia_render::{
     AcaciaRenderPipelineFrame, AcaciaRenderer, CameraRenderers, CameraSourceKind, CurrentRenderCamera,
-    FrameTargetDescriptor, FrameTargetKind, KindCameras, RenderFrame, RenderGraph, RenderOutputDescriptor,
-    RenderOutputPreparers, RenderPipelineCallback, RenderPipelineOverrideError, ScreenCaptureRequests,
+    FrameTargetDescriptor, FrameTargetKind, KindCameras, RenderFrame, RenderOutputDescriptor, RenderOutputPreparers,
+    RenderPipelineCallback, RenderPipelineOverrideError, ScreenCaptureRequests, engine::RhiRenderGraph,
     install_render_pipeline_host, render_pipeline_system,
 };
 use acacia_rendering_ffi::render_pipeline::{
@@ -85,7 +85,7 @@ fn rendered_frame_reads_back_through_screen_capture_calls() {
     world.insert_resource(BufferStore::new());
     world.insert_resource(BufferPool::new());
     world.insert_resource(TexturePool::new());
-    world.insert_resource(RenderGraph::new(width, height));
+    world.insert_resource(RhiRenderGraph::new(width, height));
     world.insert_resource(AcaciaRenderer::new());
     world.insert_resource(acacia_render::config::RenderFeatureConstructorRegistry::new());
     let empty_config = acacia_binary::binary_value::encode(&acacia_binary::Value::Table(acacia_binary::Table::new()))
@@ -243,7 +243,7 @@ fn setup_frame_world(gpu: GpuDevice, kind: FrameTargetKind) -> (World, acacia_re
     world.insert_resource(PipelineCache::new());
     world.insert_resource(BindGroupStore::new());
     world.insert_resource(SamplerCache::new());
-    world.insert_resource(RenderGraph::new(16, 16));
+    world.insert_resource(RhiRenderGraph::new(16, 16));
     world.insert_resource(AcaciaRenderer::new());
     world.insert_resource(RenderedCameras::default());
 

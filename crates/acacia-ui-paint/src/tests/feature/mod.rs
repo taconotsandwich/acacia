@@ -206,7 +206,7 @@ fn a_window_graph_builds_passes_only_for_its_own_canvases() {
     });
     world.insert_resource(UIDrawList::new());
     let overlay_passes = |world: &World| {
-        let mut graph = RenderGraph::new(64, 64);
+        let mut graph = RhiRenderGraph::new(64, 64);
         graph.add_pass("tonemap", |builder| {
             builder.write_color("ldr", acacia_rhi::TextureFormat::Rgba8UnormSrgb);
         });
@@ -240,7 +240,7 @@ fn a_window_graph_builds_screen_camera_passes_only_for_its_own_canvases() {
         ],
     });
     let screen_camera_passes = |world: &World| {
-        let mut graph = RenderGraph::new(64, 64);
+        let mut graph = RhiRenderGraph::new(64, 64);
         graph.add_pass("scene", |builder| {
             builder.write_color("ldr", acacia_rhi::TextureFormat::Rgba8UnormSrgb);
         });
@@ -359,7 +359,7 @@ fn overlay_pass_reads_only_its_own_canvass_root_layers() {
         entries: vec![entry_a, entry_b],
     });
 
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     graph.add_pass("tonemap", |b| {
         b.write_color("ldr", acacia_rhi::TextureFormat::Rgba8UnormSrgb);
     });
@@ -402,7 +402,7 @@ fn screen_camera_pass_reads_only_its_own_canvass_root_layers() {
         entries: vec![entry_a, entry_b],
     });
 
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     graph.add_pass("scene", |b| {
         b.write_color("ldr", acacia_rhi::TextureFormat::Rgba8UnormSrgb);
     });

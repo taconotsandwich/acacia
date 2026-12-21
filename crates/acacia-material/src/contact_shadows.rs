@@ -6,7 +6,7 @@ use acacia_gpu::{api, api::BindingResource};
 use acacia_render::RenderPassEvent;
 use acacia_render::config::FeatureSettingError;
 use acacia_render::config::settings::{setting_bool, setting_f32, setting_u32};
-use acacia_render::{AcaciaRenderFeature, PipelineSlot, RenderGraph, RenderResources, VirtualResourceId};
+use acacia_render::{AcaciaRenderFeature, PipelineSlot, RenderResources, VirtualResourceId, engine::RhiRenderGraph};
 
 use crate::camera_uniforms::CameraUniformBuffer;
 use crate::light_buffer::LightBuffer3D;
@@ -108,7 +108,7 @@ impl AcaciaRenderFeature for AcaciaContactShadowFeature {
     fn produces(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color(CONTACT_SHADOW_MASK.into())]
     }
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         let config = self.config_for_view(world);
         let pipeline = Arc::clone(&self.pipeline);
         let scale = if config.half_resolution { 0.5 } else { 1.0 };

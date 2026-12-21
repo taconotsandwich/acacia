@@ -33,7 +33,7 @@ fn ssao_id_and_name() {
 
 #[test]
 fn ssao_builds_two_compute_passes() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     let world = World::new();
 
     // Provide inputs that ssao reads
@@ -52,7 +52,7 @@ fn ssao_builds_two_compute_passes() {
 
 #[test]
 fn ssao_both_passes_in_compiled_graph() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     let world = World::new();
 
     // GBuffer writes depth and normal
@@ -88,7 +88,7 @@ fn ssao_both_passes_in_compiled_graph() {
 
 #[test]
 fn full_gbuffer_depth_ssao_chain() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     let world = World::new();
 
     graph.add_pass("gbuffer", |b| {

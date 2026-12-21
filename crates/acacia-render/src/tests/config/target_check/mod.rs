@@ -6,7 +6,7 @@ use acacia_rhi::{Fact, GraphicsFeatures, GraphicsLimits};
 
 use super::*;
 use crate::config::RenderFeatureDescriptor;
-use crate::graph::RenderGraph;
+use crate::graph::RhiRenderGraph;
 use crate::{AcaciaRenderFeature, AcaciaRenderFeatureConfig, RenderingPaths};
 
 /// A feature that draws only where the device has `needs`, and that the
@@ -24,7 +24,7 @@ impl AcaciaRenderFeature for Needs {
     fn name(&self) -> &str {
         self.id
     }
-    fn build(&self, _graph: &mut RenderGraph, _world: &World) {}
+    fn build(&self, _graph: &mut RhiRenderGraph, _world: &World) {}
     fn supported_on(&self, capabilities: &GraphicsCapabilities) -> bool {
         capabilities.features.contains(self.needs)
     }

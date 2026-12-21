@@ -10,7 +10,7 @@ use acacia_gpu::api::{
 use acacia_gpu::{GpuBindGroupLayoutId, GpuDevice, api::ShaderArtifactPackage};
 use acacia_material::{CameraUniformBuffer, LightingGroup, LightingInputs, LightingVariant};
 use acacia_render::RenderPassEvent;
-use acacia_render::{AcaciaRenderFeature, PipelineSlot, RenderGraph, RenderingPath, RenderingPaths};
+use acacia_render::{AcaciaRenderFeature, PipelineSlot, RenderingPath, RenderingPaths, engine::RhiRenderGraph};
 use acacia_rhi::{
     BlendState, ColorTargetState, ColorWrites, DepthBiasState, DepthStencilState, MultisampleState, PrimitiveState,
     PrimitiveTopology, StencilState, TextureFormat,
@@ -51,7 +51,7 @@ impl AcaciaRenderFeature for AcaciaTerrainForwardFeature {
         vec![PipelineSlot::Color("hdr".into())]
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         let scene = graph.scene_color().to_owned();
         if graph.has_resource("albedo") || !graph.has_resource(&scene) {
             return;

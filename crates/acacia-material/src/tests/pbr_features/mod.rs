@@ -117,7 +117,7 @@ fn draw_pbr_reports_whether_every_draw_was_encoded() {
     let encoded = Arc::new(Mutex::new(Vec::new()));
     let recorded = Arc::clone(&encoded);
     let command = gbuffer_command();
-    let mut graph = RenderGraph::new(4, 4);
+    let mut graph = RhiRenderGraph::new(4, 4);
     graph.import_texture("output", output);
     graph.add_pass("pbr", |b| {
         b.write_to("output");
@@ -150,7 +150,7 @@ fn draw_pbr_reports_whether_every_draw_was_encoded() {
 
 #[test]
 fn deferred_frame_graph_pass_order() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     let world = World::new();
 
     AcaciaGBufferFeature.build(&mut graph, &world);

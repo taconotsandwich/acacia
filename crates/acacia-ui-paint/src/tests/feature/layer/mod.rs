@@ -37,7 +37,7 @@ fn a_clip_is_cut_to_the_viewport_and_one_with_no_area_has_no_scissor() {
 
 #[test]
 fn ui_layer_handles_round_trip_through_from_map_get_and_into_iter() {
-    let mut graph = RenderGraph::new(16, 16);
+    let mut graph = RhiRenderGraph::new(16, 16);
     let result = graph.import_texture("result", acacia_gpu::GpuTextureId::PLACEHOLDER);
     let backdrop = graph.import_texture("backdrop", acacia_gpu::GpuTextureId::PLACEHOLDER);
     let mut tree = crate::UILayerTree::new();

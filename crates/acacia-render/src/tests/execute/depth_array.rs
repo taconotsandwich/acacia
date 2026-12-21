@@ -133,7 +133,7 @@ fn drawn_layers(
     let samplers = SamplerCache::new();
     let handle = half_depth_array(gpu, &mut textures, layer_count);
 
-    let mut graph = RenderGraph::new(SIZE, SIZE);
+    let mut graph = RhiRenderGraph::new(SIZE, SIZE);
     graph.import_texture("depth_array", handle);
     graph.set_depth_clear(false);
     for layer in layers {

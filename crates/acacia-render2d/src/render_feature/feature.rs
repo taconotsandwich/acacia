@@ -1,8 +1,8 @@
 use acacia_ecs::world::World;
 use acacia_render::RenderPassEvent;
 use acacia_render::camera_pass_rect;
+use acacia_render::engine::RhiRenderGraph;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
-use acacia_render::graph::RenderGraph;
 use acacia_render::sort_key::MAX_ATLAS_INDEX;
 use acacia_render::target_settings::RenderTargetSettings;
 use glam::Vec2;
@@ -146,7 +146,7 @@ impl AcaciaRenderFeature for AcaciaWorldSpritesFeature {
         render_2d_view(world).is_some_and(|view| Render2DLayer::World3D.draws(&view))
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         AcaciaSpritesFeature::world_sprites_inner().build_layer(graph, world);
     }
 }
@@ -165,7 +165,7 @@ fn light2d_active(world: &World) -> bool {
 
 fn render2d_target_format(
     world: &World,
-    graph: &RenderGraph,
+    graph: &RhiRenderGraph,
     settings: &RenderTargetSettings,
     target: &str,
 ) -> acacia_rhi::TextureFormat {
@@ -304,7 +304,7 @@ impl AcaciaRenderFeature for AcaciaSpritesFeature {
         self.layer == Render2DLayer::All || render_2d_view(world).is_some_and(|view| self.layer.draws(&view))
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         self.build_layer(graph, world);
     }
 }
@@ -322,7 +322,7 @@ impl AcaciaSpritesFeature {
         }
     }
 
-    fn build_layer(&self, graph: &mut RenderGraph, world: &World) {
+    fn build_layer(&self, graph: &mut RhiRenderGraph, world: &World) {
         let settings = world
             .get_resource::<RenderTargetSettings>()
             .map(|settings| *settings)

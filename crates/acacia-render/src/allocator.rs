@@ -11,7 +11,7 @@ use acacia_rhi::{
 
 use crate::compile::{CompiledGraph, ResourceLifetime};
 use crate::error::RenderGraphError;
-use crate::graph::RenderGraph;
+use crate::graph::RhiRenderGraph;
 use crate::motion::MOTION;
 use crate::pass::PassKind;
 use crate::resource::{ResourceSizing, VirtualResourceDesc, VirtualResourceId};
@@ -30,6 +30,7 @@ pub enum PhysicalResource {
     Buffer(GpuBufferId),
     Imported(GpuTextureId),
     ImportedBuffer(acacia_gpu::api::Buffer),
+    ImportedGpuBuffer(GpuBufferId),
 }
 
 /// Maps virtual resource IDs to their allocated physical resources.
@@ -41,7 +42,7 @@ pub struct ResourceAllocations {
 
 struct AllocationInputs<'a> {
     compiled: &'a CompiledGraph,
-    graph: &'a RenderGraph,
+    graph: &'a RhiRenderGraph,
     sizes: &'a HashMap<VirtualResourceId, (u32, u32)>,
     imported_buffers: &'a mut HashMap<VirtualResourceId, acacia_gpu::api::Buffer>,
     tex_scope: TextureAliasScope<'a>,
@@ -60,6 +61,9 @@ impl AllocationInputs<'_> {
                 sizing: _,
                 dimension,
                 depth_or_array_layers,
+                mip_levels,
+                sample_count: _,
+                default_clear_color: _,
             } => {
                 let (width, height) = self.sizes[&res_id];
                 let usage = accumulate_texture_usage(self.graph, self.compiled, res_id);
@@ -76,9 +80,11 @@ impl AllocationInputs<'_> {
                         *format,
                         usage,
                     )
+                    .with_mip_level_count(*mip_levels)
                     .with_label(&resource.name),
                 );
                 let resolve = sample_resolve(self.graph, res_id);
+                let attachment_samples = effective_sample_count(self.graph, res_id);
                 let attachment = if let Some(resolve) = resolve {
                     let sampled_by_pass = self.graph.passes.iter().enumerate().any(|(index, pass)| {
                         self.compiled.live_passes.contains(&crate::pass::PassId(index as u32))
@@ -129,7 +135,7 @@ impl AllocationInputs<'_> {
                                 usage,
                             )
                             .with_label(format!("{}_msaa", resource.name))
-                            .with_sample_count(self.graph.sample_count())
+                            .with_sample_count(attachment_samples)
                             .with_memory(memory),
                         ),
                     )
@@ -161,6 +167,10 @@ impl AllocationInputs<'_> {
                     .expect("pre-allocated imported buffer");
                 PhysicalResource::ImportedBuffer(buffer)
             }
+            VirtualResourceDesc::ImportedGpuBuffer { handle } => PhysicalResource::ImportedGpuBuffer(*handle),
+            VirtualResourceDesc::PendingRenderTexture { .. } | VirtualResourceDesc::PendingComputeBuffer { .. } => {
+                unreachable!("pending imports are rejected before allocation")
+            }
         }
     }
 
@@ -177,7 +187,12 @@ impl AllocationInputs<'_> {
             Some(PhysicalResource::Buffer(handle)) => {
                 self.buf_scope.retire(*handle);
             }
-            Some(PhysicalResource::Imported(_) | PhysicalResource::ImportedBuffer(_)) | None => {}
+            Some(
+                PhysicalResource::Imported(_)
+                | PhysicalResource::ImportedBuffer(_)
+                | PhysicalResource::ImportedGpuBuffer(_),
+            )
+            | None => {}
         }
     }
 }
@@ -186,13 +201,21 @@ impl ResourceAllocations {
     /// Allocate physical resources for all live virtual resources.
     pub fn allocate(
         compiled: &CompiledGraph,
-        graph: &RenderGraph,
+        graph: &RhiRenderGraph,
         pool: &mut TexturePool,
         buffer_pool: &mut BufferPool,
         textures: &mut TextureStore,
         buffers: &mut BufferStore,
         gpu: &GpuDevice,
     ) -> Result<Self, RenderGraphError> {
+        for &id in compiled.resource_lifetimes.keys() {
+            if matches!(
+                graph.resources[id.0 as usize].desc,
+                VirtualResourceDesc::PendingRenderTexture { .. } | VirtualResourceDesc::PendingComputeBuffer { .. }
+            ) {
+                return Err(RenderGraphError::InvalidHandle);
+            }
+        }
         let sizes: HashMap<_, _> = compiled
             .resource_lifetimes
             .keys()
@@ -207,7 +230,12 @@ impl ResourceAllocations {
             .resource_lifetimes
             .keys()
             .filter_map(|&id| match &graph.resources[id.0 as usize].desc {
-                VirtualResourceDesc::ImportedBuffer { buffer } => Some(buffer.allocate(gpu).map(|buf| (id, buf))),
+                VirtualResourceDesc::ImportedBuffer { buffer } => Some(
+                    buffer
+                        .allocate(gpu)
+                        .map_err(crate::engine::render_graph_error_from_gpu)
+                        .map(|buf| (id, buf)),
+                ),
                 _ => None,
             })
             .collect::<Result<_, _>>()?;
@@ -216,6 +244,7 @@ impl ResourceAllocations {
             .kept
             .iter()
             .filter_map(|name| graph.resource_names.get(name).copied())
+            .chain(graph.kept_aliases.iter().map(|(_, id)| *id))
             .collect();
         let mut release_at: HashMap<VirtualResourceId, usize> = compiled
             .resource_lifetimes
@@ -300,14 +329,16 @@ impl ResourceAllocations {
     pub fn texture_handle(&self, id: VirtualResourceId) -> Option<GpuTextureId> {
         match self.get(id)? {
             PhysicalResource::Texture { sampled, .. } | PhysicalResource::Imported(sampled) => Some(*sampled),
-            PhysicalResource::Buffer(_) | PhysicalResource::ImportedBuffer(_) => None,
+            PhysicalResource::Buffer(_)
+            | PhysicalResource::ImportedBuffer(_)
+            | PhysicalResource::ImportedGpuBuffer(_) => None,
         }
     }
 
-    /// Get the store handle of a graph-owned buffer. Imported buffers use [`Self::buffer`].
+    /// Get the store handle of a graph-owned or imported GPU buffer. Persistent buffers use [`Self::buffer`].
     pub fn buffer_handle(&self, id: VirtualResourceId) -> Option<GpuBufferId> {
         match self.get(id)? {
-            PhysicalResource::Buffer(h) => Some(*h),
+            PhysicalResource::Buffer(h) | PhysicalResource::ImportedGpuBuffer(h) => Some(*h),
             PhysicalResource::Texture { .. } | PhysicalResource::Imported(_) | PhysicalResource::ImportedBuffer(_) => {
                 None
             }
@@ -321,7 +352,7 @@ impl ResourceAllocations {
         buffers: &'a BufferStore,
     ) -> Option<&'a acacia_gpu::api::Buffer> {
         match self.get(id)? {
-            PhysicalResource::Buffer(handle) => buffers.get(*handle).ok(),
+            PhysicalResource::Buffer(handle) | PhysicalResource::ImportedGpuBuffer(handle) => buffers.get(*handle).ok(),
             PhysicalResource::ImportedBuffer(buffer) => Some(buffer),
             _ => None,
         }
@@ -334,7 +365,9 @@ impl ResourceAllocations {
                 sampled, attachment, ..
             } => Some(attachment.unwrap_or(*sampled)),
             PhysicalResource::Imported(h) => Some(*h),
-            PhysicalResource::Buffer(_) | PhysicalResource::ImportedBuffer(_) => None,
+            PhysicalResource::Buffer(_)
+            | PhysicalResource::ImportedBuffer(_)
+            | PhysicalResource::ImportedGpuBuffer(_) => None,
         }
     }
 
@@ -350,7 +383,8 @@ impl ResourceAllocations {
             PhysicalResource::Texture { .. }
             | PhysicalResource::Imported(_)
             | PhysicalResource::Buffer(_)
-            | PhysicalResource::ImportedBuffer(_) => None,
+            | PhysicalResource::ImportedBuffer(_)
+            | PhysicalResource::ImportedGpuBuffer(_) => None,
         }
     }
 
@@ -393,7 +427,7 @@ fn remove_owned_handle<T: PartialEq>(owned: &mut Vec<T>, handle: T) {
 
 fn resolve_size(
     sizing: &ResourceSizing,
-    graph: &RenderGraph,
+    graph: &RhiRenderGraph,
     textures: &TextureStore,
     remaining: usize,
 ) -> Result<(u32, u32), RenderGraphError> {
@@ -424,10 +458,16 @@ fn resolve_size(
                     Ok(relative(width, height, *scale))
                 }
                 VirtualResourceDesc::ImportedTexture { handle } => {
-                    let texture = textures.texture(*handle)?;
+                    let texture = textures
+                        .texture(*handle)
+                        .map_err(crate::engine::render_graph_error_from_gpu)?;
                     Ok(relative(texture.width(), texture.height(), *scale))
                 }
-                VirtualResourceDesc::Buffer { .. } | VirtualResourceDesc::ImportedBuffer { .. } => {
+                VirtualResourceDesc::PendingRenderTexture { .. } => Err(RenderGraphError::InvalidHandle),
+                VirtualResourceDesc::Buffer { .. }
+                | VirtualResourceDesc::ImportedBuffer { .. }
+                | VirtualResourceDesc::ImportedGpuBuffer { .. }
+                | VirtualResourceDesc::PendingComputeBuffer { .. } => {
                     Err(RenderGraphError::ResourceNotTexture(resource.name.clone()))
                 }
             }
@@ -435,12 +475,31 @@ fn resolve_size(
     }
 }
 
-fn needs_msaa_attachment(graph: &RenderGraph, res_id: VirtualResourceId) -> bool {
+pub(crate) fn effective_sample_count(graph: &RhiRenderGraph, res_id: VirtualResourceId) -> u32 {
+    if let VirtualResourceDesc::Texture {
+        sample_count: Some(count),
+        ..
+    } = graph.resources[res_id.0 as usize].desc
+    {
+        return count;
+    }
+    graph.sample_count()
+}
+
+fn needs_msaa_attachment(graph: &RhiRenderGraph, res_id: VirtualResourceId) -> bool {
+    let resource = &graph.resources[res_id.0 as usize];
+    if let VirtualResourceDesc::Texture {
+        sample_count: Some(count),
+        dimension,
+        ..
+    } = resource.desc
+    {
+        return count > 1 && dimension != TextureDimension::D3;
+    }
     if graph.sample_count() == 1 {
         return false;
     }
 
-    let resource = &graph.resources[res_id.0 as usize];
     if matches!(
         resource.desc,
         VirtualResourceDesc::Texture {
@@ -487,7 +546,7 @@ pub(crate) enum SampleResolve {
 
 /// How the multisampled attachment of a virtual resource is resolved, or
 /// `None` when the resource has no multisampled attachment.
-pub(crate) fn sample_resolve(graph: &RenderGraph, res_id: VirtualResourceId) -> Option<SampleResolve> {
+pub(crate) fn sample_resolve(graph: &RhiRenderGraph, res_id: VirtualResourceId) -> Option<SampleResolve> {
     if !needs_msaa_attachment(graph, res_id) {
         return None;
     }
@@ -511,12 +570,16 @@ pub(crate) fn sample_resolve(graph: &RenderGraph, res_id: VirtualResourceId) -> 
 }
 
 /// Whether the graph draws multisampled motion, resolved from nearest depth.
-pub(crate) fn is_multisampled_motion(graph: &RenderGraph, id: VirtualResourceId) -> bool {
+pub(crate) fn is_multisampled_motion(graph: &RhiRenderGraph, id: VirtualResourceId) -> bool {
     graph.resources[id.0 as usize].name == MOTION && sample_resolve(graph, id) == Some(SampleResolve::NearestSample)
 }
 
 /// Accumulate usage flags for a texture based on how it's used across passes.
-fn accumulate_texture_usage(graph: &RenderGraph, compiled: &CompiledGraph, res_id: VirtualResourceId) -> TextureUsages {
+fn accumulate_texture_usage(
+    graph: &RhiRenderGraph,
+    compiled: &CompiledGraph,
+    res_id: VirtualResourceId,
+) -> TextureUsages {
     let resource = &graph.resources[res_id.0 as usize];
     let mut usage = TextureUsages::empty();
 

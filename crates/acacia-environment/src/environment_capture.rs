@@ -21,7 +21,7 @@ use acacia_ecs::{Resource, World};
 use acacia_gpu::api::{BindGroup, Texture};
 use acacia_gpu::{GpuDevice, GpuDeviceId, GpuTextureId, TextureStore};
 use acacia_light3d::{EnvironmentLighting, IblPrefilteredEnv};
-use acacia_render::RenderGraph;
+use acacia_render::engine::RhiRenderGraph;
 use acacia_render3d::skybox::Skybox;
 use acacia_render3d::{AuthoredSkyCubemap, SkyEnvironmentUpdate};
 use acacia_rhi::{TextureViewDescriptor, TextureViewDimension};
@@ -321,7 +321,7 @@ impl Source {
 impl CaptureRun {
     /// The pass that captures the sky and filters it, after the tables when
     /// the graph builds them.
-    fn add_pass(self, graph: &mut RenderGraph) {
+    fn add_pass(self, graph: &mut RhiRenderGraph) {
         graph.add_compute_pass("environment_capture", |b| {
             for table in [TRANSMITTANCE_LUT, MULTISCATTERING_LUT] {
                 if b.has_resource(table) {
@@ -341,7 +341,7 @@ impl CaptureRun {
 
 /// Add the capture the scene's sky waits for to the frame graph of a
 /// pipeline that draws a sky, which captures again by `update`.
-pub(crate) fn add_capture(graph: &mut RenderGraph, world: &World, update: SkyEnvironmentUpdate) {
+pub(crate) fn add_capture(graph: &mut RhiRenderGraph, world: &World, update: SkyEnvironmentUpdate) {
     if let Some(run) = world
         .get_resource::<EnvironmentCapture>()
         .and_then(|capture| capture.pending(update))

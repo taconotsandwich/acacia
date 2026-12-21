@@ -55,7 +55,7 @@ impl AcaciaRenderFeature for AcaciaDeferredLightingFeature {
         vec![PipelineSlot::Color("hdr".into())]
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         let hdr_format = world
             .get_resource::<RenderTargetSettings>()
             .map(|settings| *settings)

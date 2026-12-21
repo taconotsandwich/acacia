@@ -3,7 +3,7 @@ use std::sync::{Arc, OnceLock};
 use acacia_core::ShaderBackend;
 use acacia_ecs::World;
 use acacia_gpu::GpuDevice;
-use acacia_render::graph::RenderGraph;
+use acacia_render::engine::RhiRenderGraph;
 use acacia_render::{RenderTargetSettings, ScreenSize};
 use acacia_rhi::TextureFormat;
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
@@ -198,7 +198,7 @@ fn render_prepared(
         )
         .with_label("ui_pixel_output"),
     );
-    let mut graph = RenderGraph::new(width, height);
+    let mut graph = RhiRenderGraph::new(width, height);
     graph.import_texture("ldr", output);
     let depth_attachment = !matches!(
         mode,

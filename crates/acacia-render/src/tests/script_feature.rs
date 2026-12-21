@@ -8,7 +8,7 @@ use crate::camera::{CameraClearMode, CameraViewport, CurrentRenderCamera, Curren
 use crate::camera_source::CameraSourceKind;
 use crate::config::assemble_default_renderers;
 use crate::feature::{AcaciaRenderFeature, RenderPassEvent};
-use crate::graph::RenderGraph;
+use crate::graph::RhiRenderGraph;
 use crate::material::MaterialPassTag;
 use crate::pipeline::{AcaciaRenderer, CameraRenderers};
 use crate::script_feature::{
@@ -43,7 +43,7 @@ impl AcaciaRenderFeature for NativeStubFeature {
         self.order
     }
 
-    fn build(&self, graph: &mut RenderGraph, _world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, _world: &World) {
         let creates_hdr = self.creates_hdr;
         graph.add_pass(self.pass_name, |b| {
             if creates_hdr {
@@ -249,7 +249,7 @@ fn invalid_descriptors_fail_cleanly_without_panicking() {
     let mut passes = AcaciaRenderPasses::new();
     passes.clear_target(ClearTargetPass::new(AcaciaRenderTarget::named("nonexistent")));
     let decoded = decode_pass_buffer(&encode_pass_buffer(&passes).unwrap()).unwrap();
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     let world = World::new();
     assert_eq!(
         record_script_passes(&mut graph, &world, &decoded),
@@ -319,7 +319,7 @@ fn rust_script_feature_records_passes_in_event_order_id_sequence() {
         jitters: false,
     });
 
-    let mut graph = RenderGraph::new(320, 180);
+    let mut graph = RhiRenderGraph::new(320, 180);
     let live = world.resource::<AcaciaRenderer>().clone();
     live.build_graph(&mut graph, &world);
 
@@ -409,7 +409,7 @@ fn submitted_per_camera_pass_buffer_and_host_callback_execute_in_order() {
         kind: Some(CameraSourceKind::Camera3D),
         culling_mask: u32::MAX,
     });
-    let mut graph_a = RenderGraph::new(128, 128);
+    let mut graph_a = RhiRenderGraph::new(128, 128);
     world
         .resource::<AcaciaRenderer>()
         .clone()
@@ -426,7 +426,7 @@ fn submitted_per_camera_pass_buffer_and_host_callback_execute_in_order() {
         kind: Some(CameraSourceKind::Camera3D),
         culling_mask: u32::MAX,
     });
-    let mut graph_b = RenderGraph::new(128, 128);
+    let mut graph_b = RhiRenderGraph::new(128, 128);
     world
         .resource::<AcaciaRenderer>()
         .clone()
@@ -459,7 +459,7 @@ fn submitted_per_camera_pass_buffer_and_host_callback_execute_in_order() {
         }
     }
     install_script_feature_host(&mut world, Arc::new(DynamicHost));
-    let mut graph_host = RenderGraph::new(256, 256);
+    let mut graph_host = RhiRenderGraph::new(256, 256);
     world
         .resource::<AcaciaRenderer>()
         .clone()
@@ -501,7 +501,7 @@ fn script_feature_missing_target_records_typed_error_without_panicking() {
     )
     .unwrap();
 
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     world
         .resource::<AcaciaRenderer>()
         .clone()
@@ -535,7 +535,7 @@ fn script_material_pass_drawer_receives_tag_and_culling_mask() {
             .with_culling_mask(Some(0x0F)),
     );
     let decoded = decode_pass_buffer(&encode_pass_buffer(&passes).unwrap()).unwrap();
-    let mut graph = RenderGraph::new(32, 32);
+    let mut graph = RhiRenderGraph::new(32, 32);
     graph.add_pass("seed", |b| {
         b.write_color("hdr", TextureFormat::Rgba16Float);
     });

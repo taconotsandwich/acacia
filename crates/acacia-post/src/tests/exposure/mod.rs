@@ -64,7 +64,7 @@ fn a_histogram_reads_its_bins_little_endian() {
 
 #[test]
 fn the_meter_measures_nothing_without_its_pipeline() {
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     graph.add_pass("scene", |builder| {
         builder.write_color("hdr", TextureFormat::Rgba16Float);
     });
@@ -210,7 +210,7 @@ fn automatic_exposure_requests_frames_while_waiting_for_its_first_measurement() 
     );
     let convergence = history.state().get_or_default::<RenderConvergence>();
     world.insert_resource(history);
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     graph.add_pass("scene", |builder| {
         builder.write_color("hdr", TextureFormat::Rgba16Float);
     });

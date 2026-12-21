@@ -27,7 +27,7 @@ use crate::context::RenderResources;
 use crate::feature::RenderPassEvent;
 use crate::feature::{AcaciaRenderFeature, PipelineSlot};
 use crate::frame_target::FRAME_TARGET_GRAPH_OUTPUT;
-use crate::graph::RenderGraph;
+use crate::graph::RhiRenderGraph;
 use crate::resource::VirtualResourceId;
 use crate::target_settings::RenderTargetSettings;
 
@@ -474,7 +474,7 @@ impl AcaciaRenderFeature for AcaciaSelectionOutlineFeature {
         vec![PipelineSlot::Color(FRAME_TARGET_GRAPH_OUTPUT.into())]
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         let Some(outline) = world.get_resource::<SelectionOutline>() else {
             return;
         };

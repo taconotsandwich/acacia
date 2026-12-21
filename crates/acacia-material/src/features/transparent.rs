@@ -67,7 +67,7 @@ impl AcaciaRenderFeature for AcaciaTransparentFeature {
         crate::warmup::warm_pass(world, WarmPass::Builtin { transparent: true }, path)
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         let target_settings = world
             .get_resource::<RenderTargetSettings>()
             .map(|settings| *settings)

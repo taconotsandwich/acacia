@@ -32,11 +32,11 @@ fn world_ui_setup(cull_second_canvas: bool) -> (World, UICanvasDrawEntry, UICanv
 #[test]
 fn prepared_world_ui_declares_reads_only_for_each_prepared_canvass_root_layers() {
     let empty_world = World::new();
-    let mut empty_graph = RenderGraph::new(64, 64);
+    let mut empty_graph = RhiRenderGraph::new(64, 64);
     assert!(prepare_world_ui_passes(&mut empty_graph, &empty_world, "ldr", TextureFormat::Rgba8UnormSrgb).is_none());
 
     let (world, entry_a, _, [outer_a, inner_a, root_b]) = world_ui_setup(true);
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     graph.add_pass("scene", |b| {
         b.write_color("ldr", TextureFormat::Rgba8UnormSrgb);
     });
@@ -87,7 +87,7 @@ fn prepared_world_ui_declares_reads_only_for_each_prepared_canvass_root_layers()
 fn world_space_feature_build_reads_only_each_canvass_root_layers() {
     let (world, _, _, _) = world_ui_setup(false);
 
-    let mut interleaved = RenderGraph::new(64, 64);
+    let mut interleaved = RhiRenderGraph::new(64, 64);
     interleaved.add_pass("scene", |b| {
         b.write_color("ldr", TextureFormat::Rgba8UnormSrgb);
     });
@@ -95,7 +95,7 @@ fn world_space_feature_build_reads_only_each_canvass_root_layers() {
     AcaciaUIWorldSpaceFeature::new("ldr", false).build(&mut interleaved, &world);
     assert_eq!(pass_names(&interleaved), ["scene"]);
 
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     graph.add_pass("scene", |b| {
         b.write_color("ldr", TextureFormat::Rgba8UnormSrgb);
     });

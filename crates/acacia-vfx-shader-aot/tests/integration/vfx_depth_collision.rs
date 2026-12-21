@@ -8,7 +8,7 @@ use acacia_material::{MaterialStore, PbrMaterial};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_particles3d::{GpuParticleSystem3D, ParticleEmitParams3D};
 use acacia_render::config::{AcaciaRenderFeatureConfig, add_configured_feature};
-use acacia_render::{AcaciaRenderer, RenderGraph, RenderPassEvent};
+use acacia_render::{AcaciaRenderer, RenderPassEvent, engine::RhiRenderGraph};
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer};
 use acacia_shader_test_support::loaded;
 use acacia_vfx::{CollisionMode, ParticleEffect, ParticleValue, SimulationSpace};
@@ -119,7 +119,7 @@ fn check_response(bounce: f32, dampen: f32, expected_velocity: f32) {
         acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<Time>()).advance_seconds_before_schedule(DT);
         app.run_frame(FrameExecution::UpdateAndRender);
         let pass_names: Vec<String> = {
-            let graph = app.world.resource::<RenderGraph>();
+            let graph = app.world.resource::<RhiRenderGraph>();
             let compiled = graph.compile().expect("the collision frame compiles");
             acacia_render::debug::compiled_pass_names(&graph, &compiled)
                 .into_iter()

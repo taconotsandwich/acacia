@@ -27,7 +27,7 @@ use acacia_gpu::{
     BindGroupStore, BufferPool, BufferStore, GpuDevice, GpuTextureId, PipelineCache, SamplerCache, TexturePool,
     TextureStore,
 };
-use acacia_render::RenderGraph;
+use acacia_render::engine::RhiRenderGraph;
 use acacia_render3d::{EnvironmentPasses, SkyEnvironmentUpdate};
 use acacia_rhi::Extent3d;
 use acacia_shader::ShaderVariantCache;
@@ -79,7 +79,7 @@ fn app(gpu: &GpuDevice) -> App {
 
 /// Run `graph` with the world's stores, allocating what it does not import
 /// from `pool`.
-pub(crate) fn execute(app: &mut App, gpu: &GpuDevice, graph: &mut RenderGraph, pool: &mut TexturePool) {
+pub(crate) fn execute(app: &mut App, gpu: &GpuDevice, graph: &mut RhiRenderGraph, pool: &mut TexturePool) {
     let mut textures = app.world.remove_resource::<TextureStore>().unwrap();
     let mut buffers = app.world.remove_resource::<BufferStore>().unwrap();
     let groups = app.world.remove_resource::<BindGroupStore>().unwrap();
@@ -110,7 +110,7 @@ fn render(app: &mut App, gpu: &GpuDevice) -> Vec<String> {
 /// [`render`] for a pipeline that captures its sky again by `update`.
 fn render_with(app: &mut App, gpu: &GpuDevice, update: SkyEnvironmentUpdate) -> Vec<String> {
     app.update();
-    let mut graph = RenderGraph::frame_scoped(64, 64);
+    let mut graph = RhiRenderGraph::frame_scoped(64, 64);
     graph.set_sample_count(1);
     graph.set_color_load();
     graph.set_depth_clear(true);

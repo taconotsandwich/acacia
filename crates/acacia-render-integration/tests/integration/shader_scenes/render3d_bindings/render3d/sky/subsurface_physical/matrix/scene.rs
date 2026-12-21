@@ -10,8 +10,8 @@ use acacia_material::{AcaciaSubsurfaceFeature, DiffusionProfile, MaterialStore, 
 use acacia_render::RenderPassEvent;
 use acacia_render::camera::{CurrentRenderCameraOutput, ExposureMode};
 use acacia_render::{
-    AcaciaRenderFeature, AcaciaRenderer, CurrentRenderCamera, FrameTarget, FrameTargetDescriptor, RenderGraph,
-    RenderTargetSettings, RenderingPath, ScreenSize,
+    AcaciaRenderFeature, AcaciaRenderer, CurrentRenderCamera, FrameTarget, FrameTargetDescriptor, RenderTargetSettings,
+    RenderingPath, ScreenSize, engine::RhiRenderGraph,
 };
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer, ProjectionType};
 use glam::Vec3;
@@ -97,7 +97,7 @@ impl AcaciaRenderFeature for Trace {
     fn name(&self) -> &str {
         "Subsurface matrix output trace"
     }
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         let camera = world.resource::<CurrentRenderCamera>();
         let output = world.resource::<CurrentRenderCameraOutput>();
         self.0.lock().unwrap().push(Observation {

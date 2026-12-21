@@ -18,8 +18,8 @@ use acacia_ecs::World;
 use acacia_gpu::api::{BindGroupDescriptor, BindGroupEntry, BindingResource};
 use acacia_gpu::{GpuDevice, StreamedBuffer};
 use acacia_render::RenderPassEvent;
+use acacia_render::engine::RhiRenderGraph;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPath};
-use acacia_render::graph::RenderGraph;
 use acacia_rhi::{BufferUsages, TextureViewDescriptor};
 
 use crate::SsaoConfig;
@@ -156,7 +156,7 @@ impl AcaciaRenderFeature for AcaciaSsaoFeature {
         Ok(())
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         let vp_width = graph.viewport_width();
         let vp_height = graph.viewport_height();
         let radius = self.config.radius;

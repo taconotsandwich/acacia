@@ -25,8 +25,8 @@ const HDR: acacia_rhi::TextureFormat = acacia_rhi::TextureFormat::Rgba16Float;
 
 /// A scene drawn into `hdr`, then a lens pass that publishes its own scene
 /// colour, as depth of field does, which only the scene colour helper finds.
-fn scene_through_a_lens() -> RenderGraph {
-    let mut graph = RenderGraph::new(64, 64);
+fn scene_through_a_lens() -> RhiRenderGraph {
+    let mut graph = RhiRenderGraph::new(64, 64);
     graph.add_pass("lighting", |b| {
         b.write_color("hdr", HDR);
     });
@@ -46,7 +46,7 @@ fn scene_through_a_lens() -> RenderGraph {
 }
 
 /// Present `ldr` and return the passes that run, in order.
-fn passes_that_run(graph: &mut RenderGraph) -> Vec<String> {
+fn passes_that_run(graph: &mut RhiRenderGraph) -> Vec<String> {
     graph.import_texture("swapchain", acacia_gpu::GpuTextureId::PLACEHOLDER);
     graph.add_pass("composite", |b| {
         b.read("ldr");

@@ -15,7 +15,8 @@ use acacia_gpu::{
 };
 use acacia_material::PipelineTarget;
 use acacia_render::{
-    CurrentRenderCamera, EnvironmentEffects, RenderGraph, RenderTargetSettings, camera::CurrentRenderCameraOutput,
+    CurrentRenderCamera, EnvironmentEffects, RenderTargetSettings, camera::CurrentRenderCameraOutput,
+    engine::RhiRenderGraph,
 };
 use acacia_render3d::{CloudQuality, SceneCameraBuffer};
 use acacia_shader::{ShaderError, ShaderVariantCache};
@@ -160,7 +161,7 @@ pub(crate) fn capture_field(world: &mut World) -> Option<CloudField> {
     }
 }
 
-pub(crate) fn build_march(graph: &mut RenderGraph, world: &World, quality: CloudQuality) {
+pub(crate) fn build_march(graph: &mut RhiRenderGraph, world: &World, quality: CloudQuality) {
     let resolution_scale = acacia_render3d::engine::cloud_quality_resolution_scale(quality);
     let Some(state) = world.get_resource::<CloudRender>() else {
         return;
@@ -229,7 +230,7 @@ pub(crate) fn build_march(graph: &mut RenderGraph, world: &World, quality: Cloud
     resolve.add_resolve(graph, &state, camera);
 }
 
-pub(crate) fn build_composite(graph: &mut RenderGraph, world: &World) {
+pub(crate) fn build_composite(graph: &mut RhiRenderGraph, world: &World) {
     if !graph.has_resource(TRANSPORT) {
         return;
     }

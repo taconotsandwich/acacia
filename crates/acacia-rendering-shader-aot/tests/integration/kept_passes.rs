@@ -17,7 +17,7 @@ use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_render::{
     AcaciaRenderFeature, AcaciaRenderer, CameraSourceKind, CameraViewport, CurrentViewHistory,
     FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetDescriptor, FrameTargetKind, PipelineSlot, RenderCorePlugin,
-    RenderGraph, RenderOutputDescriptor, RenderTargetSettings, drive_render_pipeline,
+    RenderOutputDescriptor, RenderTargetSettings, drive_render_pipeline, engine::RhiRenderGraph,
 };
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferDescriptor, ColorTargetState,
@@ -130,7 +130,7 @@ impl AcaciaRenderFeature for KeptFeature {
         vec![PipelineSlot::Color(FRAME_TARGET_GRAPH_OUTPUT.into())]
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         let kept = world.resource::<Kept>().clone();
         let count = kept.clone();
         graph.add_compute_pass("count_runs", |builder| {

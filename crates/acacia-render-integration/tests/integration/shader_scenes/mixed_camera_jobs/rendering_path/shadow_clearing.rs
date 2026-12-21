@@ -16,7 +16,7 @@ use acacia_light3d::shadow::ShadowUniformBuffer;
 use acacia_light3d::{ShadowConfig, ShadowState};
 use acacia_material::shadow_feature::{AcaciaShadowFeature, ShadowCasters, ShadowDepthPipelineRes};
 use acacia_render::RenderPassEvent;
-use acacia_render::{AcaciaRenderFeature, CameraClearMode, MultiviewSupport, RenderGraph};
+use acacia_render::{AcaciaRenderFeature, CameraClearMode, MultiviewSupport, engine::RhiRenderGraph};
 use acacia_render3d::Camera3D;
 use acacia_rhi::{AttachmentOps, BufferDescriptor, LoadOp, StoreOp, TextureViewDescriptor, TextureViewDimension};
 use acacia_rhi::{
@@ -181,7 +181,7 @@ fn shadow_output(gpu: &GpuDevice, array: bool, casters: bool, contribute: bool) 
             .iter()
             .all(|v| *v == seed)
     );
-    let mut graph = RenderGraph::new(size, size);
+    let mut graph = RhiRenderGraph::new(size, size);
     graph.import_texture(name, handle);
     graph.set_depth_clear(false);
     AcaciaShadowFeature.build(&mut graph, &app.world);
@@ -280,7 +280,7 @@ impl AcaciaRenderFeature for ReceiverDepthClear {
         "Receiver depth clear"
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         let format = world
             .resource::<acacia_render::target_settings::RenderTargetSettings>()
             .depth_format;
@@ -303,7 +303,7 @@ impl AcaciaRenderFeature for ReceiverObserver {
         "Receiver observer"
     }
 
-    fn build(&self, graph: &mut RenderGraph, _world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, _world: &World) {
         if !graph.has_resource("depth") || !graph.has_resource("albedo") {
             return;
         }

@@ -7,7 +7,7 @@ use acacia_text::{FontLoader, FontSystem, GlyphAtlas};
 use crate::camera::CameraViewportProviders;
 use crate::depth_resolve::prepare_depth_resolve_gpu;
 use crate::filters::prepare_filter_gpu;
-use crate::graph::RenderGraph;
+use crate::graph::RhiRenderGraph;
 #[cfg(feature = "immediate")]
 use crate::immediate::prepare_immediate_draw_gpu;
 use crate::material::{MaterialInstanceLoader, MaterialShaderLoader};
@@ -37,7 +37,7 @@ impl Plugin for RenderCorePlugin {
         if let Some(sort_layers) = sort_layers {
             app.add_resource(sort_layers);
         }
-        app.add_resource(RenderGraph::new(0, 0));
+        app.add_resource(RhiRenderGraph::new(0, 0));
         app.add_resource(ViewHistoryStore::default());
         if app.world.get_resource::<TransformMotionResets>().is_none() {
             app.add_resource(TransformMotionResets::default());

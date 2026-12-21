@@ -1,7 +1,7 @@
 use crate::resource::VirtualResourceId;
 use acacia_rhi::{Color, Extent3d, LoadOp, StoreOp};
 
-/// Index into `RenderGraph::passes`.
+/// Index into `RhiRenderGraph::passes`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct PassId(pub(crate) u32);
 
@@ -64,6 +64,8 @@ pub struct PassDescriptor {
     pub(crate) depth_output: Option<VirtualResourceId>,
     /// This depth output clears independently of the camera depth policy.
     pub(crate) clear_depth: bool,
+    /// Depth clear value used when [`Self::clear_depth`] is set.
+    pub(crate) depth_clear_value: f32,
     pub(crate) depth_region: Option<Extent3d>,
     pub(crate) stencil_config: Option<StencilPassConfig>,
     pub(crate) multiview: Option<MultiviewConfig>,
@@ -91,6 +93,7 @@ impl PassDescriptor {
             color_clears: Vec::new(),
             depth_output: None,
             clear_depth: false,
+            depth_clear_value: 1.0,
             depth_region: None,
             stencil_config: None,
             multiview: None,

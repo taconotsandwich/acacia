@@ -5,8 +5,8 @@ use acacia_ecs::Phase;
 use acacia_ecs::world::World;
 use acacia_gpu::TextureStore;
 use acacia_render::RenderPassEvent;
+use acacia_render::engine::RhiRenderGraph;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
-use acacia_render::graph::RenderGraph;
 use acacia_render::target_settings::RenderTargetSettings;
 
 use crate::render_gpu::state::GpuParticleState;
@@ -116,7 +116,7 @@ impl AcaciaRenderFeature for AcaciaVfxBillboardFeature {
         ]
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         // Color format follows the configured target so the pass attachment
         // matches the cached pipeline the lazy-init built (keyed off the same
         // target via `VfxBillboardTarget`). Frame output uses matching native

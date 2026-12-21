@@ -7,8 +7,8 @@ use acacia_gpu::{GpuDevice, GpuTextureId};
 use acacia_render::camera::{CameraClearMode, CurrentRenderCameraOutput};
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 use acacia_render::{
-    AcaciaRenderer, CameraSourceKind, EnvironmentEffects, FrameTargetKind, RenderGraph, ViewHistoryStore, ViewKey,
-    ViewShape, ViewTarget,
+    AcaciaRenderer, CameraSourceKind, EnvironmentEffects, FrameTargetKind, ViewHistoryStore, ViewKey, ViewShape,
+    ViewTarget, engine::RhiRenderGraph,
 };
 use acacia_render3d::{Camera3D, ProjectionType, current_render_view_from_camera_3d};
 use acacia_rhi::{
@@ -130,7 +130,7 @@ impl AcaciaRenderFeature for SeedSsrInputsFeature {
         ]
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         let depth_attempt = SsrTemporalState::producer_attempt(world, graph, SsrProducer::DepthCopy);
         let gbuffer_attempt = SsrTemporalState::producer_attempt(world, graph, SsrProducer::GBuffer);
         let light_attempt = SsrTemporalState::producer_attempt(world, graph, SsrProducer::DeferredLighting);
@@ -342,7 +342,7 @@ fn run_ssr_frame(
     pipeline.add_feature(Box::new(AcaciaSsrFeature::with_config(ssr_test_config())));
     pipeline.add_feature(Box::new(AcaciaSsrSceneHistoryFeature));
 
-    let mut graph = RenderGraph::new(WIDTH, HEIGHT);
+    let mut graph = RhiRenderGraph::new(WIDTH, HEIGHT);
     graph.import_texture("depth_linear", inputs.depth_linear);
     graph.import_texture("normal", inputs.normal);
     graph.import_texture("metallic_roughness", inputs.metallic_roughness);
@@ -429,7 +429,7 @@ fn ssr_hiz_pyramid_propagates_minimum_depth_across_every_mip() {
     pipeline.add_feature(Box::new(SeedSsrInputsFeature));
     pipeline.add_feature(Box::new(AcaciaSsrFeature::with_config(ssr_test_config())));
 
-    let mut graph = RenderGraph::new(WIDTH, HEIGHT);
+    let mut graph = RhiRenderGraph::new(WIDTH, HEIGHT);
     graph.import_texture("depth_linear", inputs.depth_linear);
     graph.import_texture("normal", inputs.normal);
     graph.import_texture("metallic_roughness", inputs.metallic_roughness);

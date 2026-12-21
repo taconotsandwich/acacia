@@ -6,7 +6,7 @@ use crate::camera::{CurrentRenderCamera, CurrentRenderCameraOutput, CurrentRende
 use crate::feature::RenderPassEvent;
 use crate::feature::{AcaciaRenderFeature, PipelineSlot};
 use crate::frame_target::FRAME_TARGET_GRAPH_OUTPUT;
-use crate::graph::RenderGraph;
+use crate::graph::RhiRenderGraph;
 use crate::reactive::{REACTIVE, REACTIVE_FORMAT};
 use crate::target_settings::RenderTargetSettings;
 
@@ -140,7 +140,7 @@ impl AcaciaRenderFeature for AcaciaImmediateDepthFeature {
         vec![PipelineSlot::Color("hdr".into())]
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         if !world
             .get_resource::<CurrentRenderView>()
             .is_some_and(|view| view.space == RenderViewSpace::World3D)
@@ -238,7 +238,7 @@ impl AcaciaRenderFeature for AcaciaImmediateOverlayFeature {
         vec![PipelineSlot::Color(FRAME_TARGET_GRAPH_OUTPUT.into())]
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         let Some(view) = world.get_resource::<CurrentRenderView>() else {
             return;
         };

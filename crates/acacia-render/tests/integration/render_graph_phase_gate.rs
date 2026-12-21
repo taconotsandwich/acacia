@@ -1,18 +1,18 @@
 use acacia_app::App;
 use acacia_gpu::GpuTextureId;
-use acacia_render::{RenderCorePlugin, RenderGraph, RenderGraphError};
+use acacia_render::{RenderCorePlugin, RenderGraphError, engine::RhiRenderGraph};
 
 #[test]
 fn plugin_registers_render_graph_resource() {
     let mut app = App::new();
     app.add_plugin(RenderCorePlugin);
-    let graph = app.world.resource::<RenderGraph>();
+    let graph = app.world.resource::<RhiRenderGraph>();
     assert_eq!(graph.pass_count(), 0);
 }
 
 #[test]
 fn build_compile_dot_export() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     graph.add_pass("gbuffer", |b| {
         b.write_color("albedo", acacia_rhi::TextureFormat::Rgba8Unorm);
     });
@@ -39,7 +39,7 @@ fn build_compile_dot_export() {
 
 #[test]
 fn orphan_pass_is_rejected_by_strict_compile() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     graph.add_pass("used", |b| {
         b.write_color("color", acacia_rhi::TextureFormat::Rgba8Unorm);
     });
@@ -90,7 +90,7 @@ fn gpu_minimal_clear_pass() {
         .with_label("output"),
     );
 
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     graph.import_texture("output", output);
     graph.add_pass("clear", |b| {
         b.write_to("output");
@@ -148,7 +148,7 @@ fn gpu_two_pass_pipeline() {
     use std::sync::atomic::{AtomicU32, Ordering};
     let counter = Arc::new(AtomicU32::new(0));
 
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
 
     let c = counter.clone();
     graph.add_pass("first", |b| {
@@ -241,7 +241,7 @@ fn gpu_pixel_readback_proves_clear() {
         .unwrap();
 
     // Execute graph: the render pass clears to Color::BLACK (r=0, g=0, b=0, a=1)
-    let mut graph = RenderGraph::new(width, height);
+    let mut graph = RhiRenderGraph::new(width, height);
     graph.import_texture("output", output);
     graph.add_pass("clear", |b| {
         b.write_to("output");
@@ -326,7 +326,7 @@ fn gpu_orphan_pass_callback_dropped_not_invoked() {
         drops: drop_count.clone(),
     };
 
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     graph.import_texture("output", output);
     graph.add_pass("live", |b| {
         b.write_to("output");
@@ -380,7 +380,7 @@ fn cycle_detection_returns_error() {
 
 #[test]
 fn missing_output_returns_no_output() {
-    let graph = RenderGraph::new(1920, 1080);
+    let graph = RhiRenderGraph::new(1920, 1080);
     let result = graph.compile();
     assert!(matches!(result, Err(RenderGraphError::NoOutput)));
 }
@@ -393,7 +393,7 @@ fn missing_output_returns_no_output() {
 /// and asserts the output matches a stored insta snapshot.
 #[test]
 fn dot_export_insta_snapshot() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
 
     graph.add_pass("shadow", |b| {
         b.write_depth("shadow_depth", acacia_rhi::TextureFormat::Depth32Float);
@@ -427,8 +427,8 @@ fn dot_export_insta_snapshot() {
 /// and is rejected as an orphan when tonemap does not read bloom_result.
 #[test]
 fn conditional_pass_registration_is_strict() {
-    let make_graph = |include_bloom: bool| -> RenderGraph {
-        let mut graph = RenderGraph::new(1920, 1080);
+    let make_graph = |include_bloom: bool| -> RhiRenderGraph {
+        let mut graph = RhiRenderGraph::new(1920, 1080);
         graph.add_pass("gbuffer", |b| {
             b.write_color("albedo", acacia_rhi::TextureFormat::Rgba8Unorm);
         });

@@ -1,8 +1,8 @@
 use acacia_app::App;
 use acacia_ecs::World;
 use acacia_render::config::assemble_default_renderers;
+use acacia_render::engine::RhiRenderGraph;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
-use acacia_render::graph::RenderGraph;
 use acacia_render::{AcaciaRenderer, CameraRenderers, CameraSourceKind, FRAME_TARGET_GRAPH_OUTPUT, RenderPassEvent};
 
 use crate::{LIGHT2D_FEATURE_ID, LightPlugin2D};
@@ -30,7 +30,7 @@ impl AcaciaRenderFeature for PostStub {
         self.order
     }
 
-    fn build(&self, _graph: &mut RenderGraph, _world: &World) {}
+    fn build(&self, _graph: &mut RhiRenderGraph, _world: &World) {}
 }
 
 fn tonemap() -> Box<dyn AcaciaRenderFeature> {

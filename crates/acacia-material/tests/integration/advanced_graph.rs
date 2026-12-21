@@ -8,8 +8,8 @@ use acacia_post::{
     AcaciaVolumetricFeature,
 };
 use acacia_render::debug::compiled_pass_names;
+use acacia_render::engine::RhiRenderGraph;
 use acacia_render::feature::AcaciaRenderFeature;
-use acacia_render::graph::RenderGraph;
 
 fn fog_world() -> World {
     let mut world = World::new();
@@ -25,7 +25,7 @@ fn fog_world() -> World {
 
 #[test]
 fn full_advanced_pipeline_compiles() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     let world = fog_world();
 
     // Build features in pipeline order
@@ -79,7 +79,7 @@ fn full_advanced_pipeline_compiles() {
 
 #[test]
 fn pipeline_without_ssao_eliminates_ssao_passes() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     let world = World::new();
 
     // Build without SSAO -- no AcaciaSsaoFeature
@@ -101,7 +101,7 @@ fn pipeline_without_ssao_eliminates_ssao_passes() {
 
 #[test]
 fn pipeline_without_volumetrics_eliminates_volumetric_passes() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     let world = World::new();
 
     AcaciaGBufferFeature.build(&mut graph, &world);
@@ -123,7 +123,7 @@ fn pipeline_without_volumetrics_eliminates_volumetric_passes() {
 
 #[test]
 fn render_graph_pass_order_snapshot() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     let world = fog_world();
 
     AcaciaGBufferFeature.build(&mut graph, &world);
@@ -175,7 +175,7 @@ fn media_composition_follows_the_scene_color_snapshot() {
             pipeline.add_feature_enabled(Box::new(AcaciaSkyFeature::default()), sky);
             pipeline.add_feature_enabled(Box::new(AcaciaSceneColorCopyFeature), snapshot);
             pipeline.add_feature_enabled(Box::new(AcaciaForwardTransmissiveFeature), snapshot);
-            let mut graph = RenderGraph::frame_scoped(32, 32);
+            let mut graph = RhiRenderGraph::frame_scoped(32, 32);
             pipeline.build_graph(&mut graph, &world);
             let compiled = graph.compile().expect("media graph");
             let names = compiled_pass_names(&graph, &compiled);

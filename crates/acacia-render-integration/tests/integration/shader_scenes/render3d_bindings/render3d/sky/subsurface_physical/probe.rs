@@ -12,7 +12,7 @@ use acacia_gpu::{GpuDevice, GpuTextureId, TextureStore};
 use acacia_material::CameraUniformBuffer;
 use acacia_render::RenderPassEvent;
 use acacia_render::feature::AcaciaRenderFeature;
-use acacia_render::{AcaciaRenderer as FeaturePipeline, RenderGraph};
+use acacia_render::{AcaciaRenderer as FeaturePipeline, engine::RhiRenderGraph};
 use acacia_rhi::{
     AttachmentOps, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, Color,
     ColorTargetState, ColorWrites, Extent3d, LoadOp, MultisampleState, PrimitiveState, ShaderStages, StoreOp,
@@ -252,7 +252,7 @@ impl AcaciaRenderFeature for Diagnostic {
     fn name(&self) -> &str {
         "Subsurface physical diagnostic"
     }
-    fn build(&self, graph: &mut RenderGraph, _world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, _world: &World) {
         if !graph.has_resource("sss_irradiance") {
             return;
         }

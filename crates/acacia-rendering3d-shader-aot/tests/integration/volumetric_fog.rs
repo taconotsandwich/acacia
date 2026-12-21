@@ -14,8 +14,8 @@ use acacia_post::{AcaciaVolumetricFeature, VolumetricConfig};
 use acacia_render::camera::CurrentRenderCameraOutput;
 use acacia_render::{
     AcaciaRenderFeature, AcaciaRenderer, CameraSourceKind, FRAME_TARGET_GRAPH_OUTPUT, FrameTargetDescriptor,
-    FrameTargetKind, PipelineSlot, RenderCorePlugin, RenderGraph, RenderOutputDescriptor, RenderTargetSettings,
-    drive_render_pipeline,
+    FrameTargetKind, PipelineSlot, RenderCorePlugin, RenderOutputDescriptor, RenderTargetSettings,
+    drive_render_pipeline, engine::RhiRenderGraph,
 };
 use acacia_render3d::{Camera3D, ProjectionType};
 use acacia_rhi::{BufferUsages, TextureFormat};
@@ -95,7 +95,7 @@ impl AcaciaRenderFeature for SceneFeature {
         vec![PipelineSlot::Color("hdr".into()), PipelineSlot::Depth("depth".into())]
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         shadows::build(graph, world);
         let pipelines = world.resource::<FogPipelines>().clone();
         let scene = *world.resource::<FogScene>();
@@ -170,7 +170,7 @@ impl AcaciaRenderFeature for ProbeFeature {
         vec![PipelineSlot::Color(FRAME_TARGET_GRAPH_OUTPUT.into())]
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         let pipelines = world.resource::<FogPipelines>().clone();
         graph.add_compute_pass("fog_probe", |builder| {
             let hdr_id = builder.read("hdr");

@@ -12,8 +12,8 @@ use acacia_mesh::SurfaceVertex;
 use acacia_render::RenderPassEvent;
 use acacia_render::RenderTargetSettings;
 use acacia_render::camera::CurrentRenderCameraOutput;
+use acacia_render::engine::RhiRenderGraph;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
-use acacia_render::graph::RenderGraph;
 use acacia_render::motion::{MOTION, MOTION_FORMAT};
 use acacia_render3d::InstanceTable;
 use acacia_rhi::Color;
@@ -95,7 +95,7 @@ impl AcaciaRenderFeature for AcaciaObjectMotionFeature {
         warmup::warm(world)
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         if !writes_motion(world) || !graph.has_resource("depth") {
             return;
         }

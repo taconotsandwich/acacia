@@ -151,8 +151,8 @@ fn render_camera(world: &mut World, camera: Camera3D) -> Entity {
     entity
 }
 
-fn scene_graph(depth: bool) -> RenderGraph {
-    let mut graph = RenderGraph::new(64, 64);
+fn scene_graph(depth: bool) -> RhiRenderGraph {
+    let mut graph = RhiRenderGraph::new(64, 64);
     graph.add_pass("opaque", |builder| {
         builder.write_color("hdr", TextureFormat::Rgba16Float);
         if depth {

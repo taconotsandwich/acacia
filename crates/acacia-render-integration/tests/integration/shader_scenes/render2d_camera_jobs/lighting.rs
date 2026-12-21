@@ -394,7 +394,9 @@ fn a_lit_camera2d_clears_in_the_format_of_the_ldr_it_lights() {
             );
             let pixels = render(&mut app, &gpu, output);
             assert!(
-                app.world.resource::<acacia_render::RenderGraph>().has_resource("ldr"),
+                app.world
+                    .resource::<acacia_render::engine::RhiRenderGraph>()
+                    .has_resource("ldr"),
                 "the probe must select the LDR camera chain"
             );
             let textures = app.world.resource::<acacia_gpu::TextureStore>();

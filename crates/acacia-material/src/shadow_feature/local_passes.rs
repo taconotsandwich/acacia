@@ -67,7 +67,7 @@ pub(super) fn local_layer_target(shadow: LocalShadowData) -> (&'static str, u32,
     }
 }
 
-pub(super) fn build_frame(graph: &mut RenderGraph, world: &World) {
+pub(super) fn build_frame(graph: &mut RhiRenderGraph, world: &World) {
     let Some(maps) = world.get_resource::<LocalShadowMaps>() else {
         return;
     };
@@ -310,7 +310,7 @@ pub(super) fn build_frame(graph: &mut RenderGraph, world: &World) {
 }
 
 fn build_layer(
-    graph: &mut RenderGraph,
+    graph: &mut RhiRenderGraph,
     shadow: LocalShadowData,
     caster_plan: Option<&Arc<OpaqueBatches>>,
     next_cull_slot: &mut usize,

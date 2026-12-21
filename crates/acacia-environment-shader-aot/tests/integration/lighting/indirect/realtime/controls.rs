@@ -1,7 +1,7 @@
 use super::*;
 use acacia_ecs::{Active, World};
 use acacia_render::camera::{CameraRenderType, CurrentRenderCameraOutput};
-use acacia_render::{AcaciaRenderFeature, AcaciaRenderer, FrameTarget, RenderGraph, RenderingPath};
+use acacia_render::{AcaciaRenderFeature, AcaciaRenderer, FrameTarget, RenderingPath, engine::RhiRenderGraph};
 use acacia_render3d::{Camera3D, DrawIndexedIndirectArgs};
 use acacia_rhi::{TextureFormat, TextureFormatFeatures, TextureUsages};
 
@@ -16,7 +16,7 @@ impl AcaciaRenderFeature for CaptureError {
         "Reflection capture error control"
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         if world
             .get_resource::<CurrentRenderCameraOutput>()
             .is_some_and(|output| output.capture)
@@ -62,7 +62,7 @@ fn capture_error_feature_fails_compile_recoverably_only_during_capture() {
             motion_vectors: false,
             jitters: false,
         });
-        let mut graph = RenderGraph::new(8, 8);
+        let mut graph = RhiRenderGraph::new(8, 8);
         graph.add_pass("ordinary", |builder| {
             builder.write_color("hdr", TextureFormat::Rgba8Unorm);
         });

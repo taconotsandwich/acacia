@@ -180,7 +180,7 @@ fn collect_decal_render_items_filters_layer_mask() {
 
 #[test]
 fn decals_pass_appears_after_gbuffer_and_depth_copy() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     let world = World::new();
 
     crate::pbr_features::AcaciaGBufferFeature.build(&mut graph, &world);
@@ -207,7 +207,7 @@ fn decals_pass_appears_after_gbuffer_and_depth_copy() {
 
 #[test]
 fn graph_compiles_with_decals_pass() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     let world = World::new();
 
     crate::pbr_features::AcaciaGBufferFeature.build(&mut graph, &world);

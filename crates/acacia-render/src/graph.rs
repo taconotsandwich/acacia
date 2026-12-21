@@ -50,14 +50,14 @@ pub(crate) enum ColorStart {
 
 /// A frame render graph: an explicit DAG of render and compute passes with
 /// declared inputs/outputs, rebuilt each frame.
-pub struct RenderGraph {
+pub struct RhiRenderGraph {
     pub(crate) passes: Vec<PassDescriptor>,
     pub(crate) scheduled_features: Vec<&'static str>,
     pub(crate) resources: Vec<VirtualResource>,
     pub(crate) resource_names: HashMap<String, VirtualResourceId>,
     pub(crate) output: Option<VirtualResourceId>,
     /// The texture a pass last published as the scene colour, if any. See
-    /// [`RenderGraph::scene_color`].
+    /// [`RhiRenderGraph::scene_color`].
     pub(crate) scene_color: Option<VirtualResourceId>,
     pub(crate) render_callbacks: HashMap<PassId, RenderExecuteFn>,
     pub(crate) compute_callbacks: HashMap<PassId, ComputeExecuteFn>,
@@ -80,15 +80,17 @@ pub struct RenderGraph {
     pub(crate) world_text_interleaved: bool,
     /// Textures the graph keeps once it has run, by name.
     pub(crate) kept: Vec<String>,
+    /// Graph-owned textures kept under explicit history key names.
+    pub(crate) kept_aliases: Vec<(String, VirtualResourceId)>,
     /// What the last run kept, until the caller takes it.
     pub(crate) kept_textures: Vec<(String, GpuTextureId)>,
     pub(crate) compiled_cache: Vec<CompiledGraphCache>,
     pub(crate) recording_executor: ReadyExecutor<PassJob, acacia_gpu::api::CommandBuffer>,
 }
 
-impl Resource for RenderGraph {}
+impl Resource for RhiRenderGraph {}
 
-impl RenderGraph {
+impl RhiRenderGraph {
     pub fn new(viewport_width: u32, viewport_height: u32) -> Self {
         Self {
             passes: Vec::new(),
@@ -113,6 +115,7 @@ impl RenderGraph {
             world_ui_interleaved: false,
             world_text_interleaved: false,
             kept: Vec::new(),
+            kept_aliases: Vec::new(),
             kept_textures: Vec::new(),
             compiled_cache: Vec::new(),
             recording_executor: ReadyExecutor::default(),
@@ -287,8 +290,69 @@ impl RenderGraph {
         self.render_world_callbacks.clear();
         self.compute_world_callbacks.clear();
         self.kept.clear();
+        self.kept_aliases.clear();
         self.world_ui_interleaved = false;
         self.world_text_interleaved = false;
+    }
+
+    /// Keep a graph-allocated texture resource under `history_name` once the graph has run.
+    pub(crate) fn keep_texture_as(
+        &mut self,
+        history_name: &str,
+        id: VirtualResourceId,
+    ) -> Result<(), RenderGraphError> {
+        let Some(resource) = self.resources.get(id.0 as usize) else {
+            return Err(RenderGraphError::InvalidHandle);
+        };
+        if !matches!(resource.desc, VirtualResourceDesc::Texture { .. }) {
+            return Err(RenderGraphError::IncompatibleTarget {
+                target: resource.name.clone(),
+                reason: "only graph-allocated textures can be kept as view history",
+            });
+        }
+        if self
+            .kept_aliases
+            .iter()
+            .any(|(existing_name, existing_id)| *existing_id == id && existing_name != history_name)
+        {
+            return Err(RenderGraphError::IncompatibleTarget {
+                target: resource.name.clone(),
+                reason: "texture is already kept under another history name",
+            });
+        }
+        if let Some(entry) = self
+            .kept_aliases
+            .iter_mut()
+            .find(|(existing_name, _)| existing_name == history_name)
+        {
+            entry.1 = id;
+        } else {
+            self.kept_aliases.push((history_name.to_owned(), id));
+        }
+        Ok(())
+    }
+
+    /// Pre-declare a virtual resource before any pass writes it.
+    pub(crate) fn declare_virtual_resource(
+        &mut self,
+        name: &str,
+        desc: VirtualResourceDesc,
+    ) -> Result<VirtualResourceId, RenderGraphError> {
+        if self.resource_names.contains_key(name) {
+            return Err(RenderGraphError::DuplicateResource(name.to_string()));
+        }
+        let id = VirtualResourceId(self.resources.len() as u32);
+        self.resources.push(VirtualResource {
+            name: name.to_string(),
+            desc,
+            writer: None,
+            writers: Vec::new(),
+            readers: Vec::new(),
+            packed_alpha: None,
+            packed_color: None,
+        });
+        self.resource_names.insert(name.to_string(), id);
+        Ok(id)
     }
 
     /// Keep the texture `name` once the graph has run, as history for the
@@ -423,7 +487,7 @@ impl RenderGraph {
         let desc = &self.passes[pass.0 as usize];
         let imported = matches!(
             self.resources[resource.0 as usize].desc,
-            VirtualResourceDesc::ImportedTexture { .. }
+            VirtualResourceDesc::ImportedTexture { .. } | VirtualResourceDesc::PendingRenderTexture { .. }
         );
         let graph_clear = match self.color_start {
             ColorStart::ClearAllocated(_) | ColorStart::LoadImported if imported => {
@@ -436,7 +500,14 @@ impl RenderGraph {
         if desc.reads.contains(&resource) {
             return LoadOp::Load;
         }
+        let default_clear = match self.resources[resource.0 as usize].desc {
+            VirtualResourceDesc::Texture {
+                default_clear_color, ..
+            } => default_clear_color,
+            _ => None,
+        };
         desc.color_clear(resource)
+            .or(default_clear)
             .or(graph_clear)
             .map(|clear| {
                 self.resources[resource.0 as usize]
@@ -451,12 +522,12 @@ impl RenderGraph {
         let desc = &self.passes[pass.0 as usize];
         let imported = matches!(
             self.resources[resource.0 as usize].desc,
-            VirtualResourceDesc::ImportedTexture { .. }
+            VirtualResourceDesc::ImportedTexture { .. } | VirtualResourceDesc::PendingRenderTexture { .. }
         );
         if desc.reads.contains(&resource) {
             LoadOp::Load
         } else if desc.clear_depth {
-            LoadOp::Clear(1.0)
+            LoadOp::Clear(desc.depth_clear_value)
         } else if imported && !self.clear_depth {
             LoadOp::Load
         } else {

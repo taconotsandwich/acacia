@@ -11,7 +11,7 @@ use crate::camera_source::CameraSourceKind;
 use crate::config::{AcaciaRendererConfig, RenderConfigError};
 use crate::driver::KindCameras;
 use crate::feature::{AcaciaRenderFeature, AcaciaRenderFeatureInfo, PipelineSlot, RenderPassEvent, RenderingPath};
-use crate::graph::RenderGraph;
+use crate::graph::RhiRenderGraph;
 
 /// Vertex buffer layout for a unit quad carrying `Float32x2` position at
 /// location 0 and `Float32x2` UV at location 1.
@@ -321,7 +321,7 @@ impl AcaciaRenderer {
     }
 
     /// Iterate active features and call build() on each.
-    pub fn build_graph(&self, graph: &mut RenderGraph, world: &World) {
+    pub fn build_graph(&self, graph: &mut RhiRenderGraph, world: &World) {
         self.build_output_graph(graph, world, true, false);
     }
 
@@ -329,7 +329,7 @@ impl AcaciaRenderer {
     /// those that draw once per frame only when `once_per_frame`.
     pub(crate) fn build_output_graph(
         &self,
-        graph: &mut RenderGraph,
+        graph: &mut RhiRenderGraph,
         world: &World,
         once_per_frame: bool,
         capture: bool,
@@ -339,7 +339,7 @@ impl AcaciaRenderer {
 
     pub(crate) fn build_output_graph_observed(
         &self,
-        graph: &mut RenderGraph,
+        graph: &mut RhiRenderGraph,
         world: &World,
         once_per_frame: bool,
         capture: bool,
@@ -406,7 +406,7 @@ impl AcaciaRenderer {
 
     /// Add the frame passes of each active feature whose id is not in
     /// `built`, and add its id there.
-    pub(crate) fn build_frame_graph(&self, graph: &mut RenderGraph, world: &World, built: &mut Vec<&'static str>) {
+    pub(crate) fn build_frame_graph(&self, graph: &mut RhiRenderGraph, world: &World, built: &mut Vec<&'static str>) {
         for entry in self.active_features() {
             let id = entry.feature.id();
             if !built.contains(&id) {

@@ -9,7 +9,7 @@ use crate::camera::{CurrentRenderCamera, CurrentRenderCameraOutput};
 use crate::camera_source::CameraSourceKind;
 use crate::config::RenderConfigError;
 use crate::feature::{AcaciaRenderFeature, RenderPassEvent};
-use crate::graph::RenderGraph;
+use crate::graph::RhiRenderGraph;
 use crate::pipeline::{AcaciaRenderer, CameraRenderers, FeatureEntry};
 
 use super::codec::{ScriptPassBuffer, decode_pass_buffer, encode_pass_buffer};
@@ -168,7 +168,7 @@ struct ScriptRenderFeature {
 }
 
 impl ScriptRenderFeature {
-    fn resolve_camera(graph: &RenderGraph, world: &World) -> AcaciaRenderCamera {
+    fn resolve_camera(graph: &RhiRenderGraph, world: &World) -> AcaciaRenderCamera {
         if let Some(current) = world.get_resource::<CurrentScriptRenderCamera>() {
             return current.0.clone();
         }
@@ -215,7 +215,7 @@ impl AcaciaRenderFeature for ScriptRenderFeature {
         self.order
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         let camera = Self::resolve_camera(graph, world);
         let decoded = match &self.source {
             ScriptFeatureSource::Rust(script) => {

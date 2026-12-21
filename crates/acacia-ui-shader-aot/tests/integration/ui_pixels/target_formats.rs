@@ -1,5 +1,5 @@
+use acacia_render::engine::RhiRenderGraph;
 use acacia_render::feature::AcaciaRenderFeature;
-use acacia_render::graph::RenderGraph;
 use acacia_render::{AcaciaRenderer, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind};
 use acacia_rhi::TextureFormat;
 use acacia_ui_paint::UIRectInstance;
@@ -87,7 +87,7 @@ fn ui_draws_into_every_format_its_renderer_targets() {
     assert_pixel(&world_pixels, [24, 24], [255, 0, 0, 255], 1);
     assert_pixel(&world_pixels, [10, 10], [0, 0, 0, 255], 1);
 
-    let mut graph = RenderGraph::new(SIZE, SIZE);
+    let mut graph = RhiRenderGraph::new(SIZE, SIZE);
     graph.import_texture(FRAME_TARGET_GRAPH_OUTPUT, frame_texture);
     graph.add_pass("scene", |pass| {
         pass.write_color(FRAME_TARGET_GRAPH_OUTPUT, frame);

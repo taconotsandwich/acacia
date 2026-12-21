@@ -8,12 +8,12 @@ mod preparation;
 #[test]
 fn driver_noops_without_gpu() {
     let mut world = World::new();
-    world.insert_resource(RenderGraph::new(64, 64));
+    world.insert_resource(RhiRenderGraph::new(64, 64));
     world.insert_resource(AcaciaRenderer::new());
 
     render_pipeline_system(&mut world);
 
-    assert_eq!(world.resource::<RenderGraph>().pass_count(), 0);
+    assert_eq!(world.resource::<RhiRenderGraph>().pass_count(), 0);
 }
 
 #[test]
@@ -42,7 +42,7 @@ fn partial_viewport_does_not_cover_target() {
 
 #[test]
 fn half_render_scale_sets_scaled_graph_extent_and_native_output_rect() {
-    let mut graph = RenderGraph::new(1, 1);
+    let mut graph = RhiRenderGraph::new(1, 1);
     let viewport = crate::engine::viewport_pixel_rect(CameraViewport::FULL, 1920, 1080);
     let settings = RenderTargetSettings {
         render_scale: 0.5,
@@ -57,7 +57,7 @@ fn half_render_scale_sets_scaled_graph_extent_and_native_output_rect() {
 
 #[test]
 fn unit_render_scale_leaves_both_graph_extents_native() {
-    let mut graph = RenderGraph::new(1, 1);
+    let mut graph = RhiRenderGraph::new(1, 1);
     let viewport = crate::engine::viewport_pixel_rect(CameraViewport::FULL, 1920, 1080);
     configure_graph_extents(&mut graph, viewport, &RenderTargetSettings::default());
 
@@ -76,7 +76,7 @@ impl crate::feature::AcaciaRenderFeature for PassFeature {
         self.0
     }
 
-    fn build(&self, graph: &mut RenderGraph, _world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, _world: &World) {
         graph.add_pass(self.0, |_| {});
     }
 }
@@ -108,7 +108,7 @@ fn an_output_draws_through_its_camera_kinds_pipeline_unless_its_renderer_has_one
     renderers.insert(renderer, pipeline_of("renderer"));
     renderers.insert_kind(CameraSourceKind::Camera2D, pipeline_of("camera2d"));
     world.insert_resource(renderers);
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     let target = frame_target();
     let settings = RenderTargetSettings::default();
     let mut frame = RenderFrame::begin(&mut world, &mut graph, &target, &settings);
@@ -177,7 +177,7 @@ fn renderer_resolution_and_output_choose_the_same_project_default() {
 fn a_frame_knows_each_target_an_output_drew_into() {
     let mut world = World::new();
     world.insert_resource(pipeline_of("live"));
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     let target = frame_target();
     let settings = RenderTargetSettings::default();
     let mut frame = RenderFrame::begin(&mut world, &mut graph, &target, &settings);
@@ -220,7 +220,7 @@ impl crate::feature::AcaciaRenderFeature for PreparedFeature {
         "prepared"
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         let current = world.get_resource::<CurrentRenderCamera>().map(|c| *c);
         if current.is_some() && world.resource::<PreparedCameras>().0.last() == current.as_ref() {
             graph.add_pass("prepared", |_| {});
@@ -240,7 +240,7 @@ fn each_output_is_prepared_for_its_camera_before_its_graph_is_built() {
     let mut preparers = RenderOutputPreparers::default();
     preparers.register(&[], record_prepared_camera);
     world.insert_resource(preparers);
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     let target = frame_target();
     let settings = RenderTargetSettings::default();
     let mut frame = RenderFrame::begin(&mut world, &mut graph, &target, &settings);
@@ -308,7 +308,7 @@ impl crate::feature::AcaciaRenderFeature for OncePerFrameFeature {
         vec![crate::feature::PipelineSlot::Color(target.into())]
     }
 
-    fn build(&self, graph: &mut RenderGraph, _world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, _world: &World) {
         graph.add_pass("once", |_| {});
     }
 
@@ -317,7 +317,7 @@ impl crate::feature::AcaciaRenderFeature for OncePerFrameFeature {
     }
 }
 
-fn has_pass(graph: &RenderGraph, name: &str) -> bool {
+fn has_pass(graph: &RhiRenderGraph, name: &str) -> bool {
     (0..graph.pass_count()).any(|index| graph.pass(index).is_some_and(|pass| pass.name == name))
 }
 
@@ -368,7 +368,7 @@ fn half(x: f32) -> CameraViewport {
 /// Which of `outputs` draw the features that draw once per frame, in a frame
 /// that plans them when `planned`.
 fn draws_once(world: &mut World, outputs: &[RenderOutputDescriptor], planned: bool) -> Vec<bool> {
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     let target = frame_target();
     let settings = RenderTargetSettings::default();
     let mut frame = RenderFrame::begin(world, &mut graph, &target, &settings);
@@ -430,7 +430,7 @@ impl crate::feature::AcaciaRenderFeature for SceneThenComposite {
         "scene then composite"
     }
 
-    fn build(&self, graph: &mut RenderGraph, _world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, _world: &World) {
         graph.add_pass("scene", |builder| {
             builder.write_color("hdr", acacia_rhi::TextureFormat::Rgba16Float);
             builder.write_depth("depth", acacia_rhi::TextureFormat::Depth32Float);
@@ -458,7 +458,7 @@ fn a_partial_viewport_keeps_the_target_but_clears_the_textures_its_graph_allocat
     let mut pipeline = AcaciaRenderer::new();
     pipeline.add_feature(Box::new(SceneThenComposite));
     world.insert_resource(pipeline);
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     let target = frame_target();
     let settings = RenderTargetSettings::default();
     let mut frame = RenderFrame::begin(&mut world, &mut graph, &target, &settings);
@@ -513,7 +513,7 @@ fn dont_clear_loads_imported_output_but_initializes_its_scratch_attachments() {
     let mut pipeline = AcaciaRenderer::new();
     pipeline.add_feature(Box::new(SceneThenComposite));
     world.insert_resource(pipeline);
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     let target = frame_target();
     let settings = RenderTargetSettings::default();
     let mut frame = RenderFrame::begin(&mut world, &mut graph, &target, &settings);
@@ -546,7 +546,7 @@ fn dont_clear_loads_imported_output_but_initializes_its_scratch_attachments() {
 fn inter_output_work_compiles_without_an_output_and_restores_the_view_graph_after_error() {
     let mut world = World::new();
     world.insert_resource(pipeline_of("ordinary"));
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     let target = frame_target();
     let settings = RenderTargetSettings::default();
     let mut frame = RenderFrame::begin(&mut world, &mut graph, &target, &settings);
@@ -637,7 +637,7 @@ impl crate::feature::AcaciaRenderFeature for ConditionalFeature {
         self.id
     }
 
-    fn build(&self, _graph: &mut RenderGraph, _world: &World) {}
+    fn build(&self, _graph: &mut RhiRenderGraph, _world: &World) {}
 
     fn is_active(&self) -> bool {
         self.active
@@ -660,7 +660,7 @@ fn feature_gated_output_preparers_run_only_when_their_feature_draws() {
 
     let mut run_with_pipeline = |pipeline: AcaciaRenderer| {
         world.insert_resource(pipeline);
-        let mut graph = RenderGraph::new(64, 64);
+        let mut graph = RhiRenderGraph::new(64, 64);
         let mut frame = RenderFrame::begin(&mut world, &mut graph, &target, &settings);
         frame.render_output(&mut world, RenderOutputDescriptor::default());
         world.resource::<GuardedPrepareCount>().0

@@ -168,7 +168,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
     app.world.insert_resource(CloudShadowSun { entity: sun, direction });
     app.world.insert_resource(FrameRenderViews(vec![receiver(camera)]));
     prepare_frame(&mut app.world).unwrap();
-    let mut graph = RenderGraph::frame_scoped(64, 64);
+    let mut graph = RhiRenderGraph::frame_scoped(64, 64);
     build_frame(&mut graph, &app.world);
     crate::gpu_tests::execute(&mut app, gpu, &mut graph, &mut TexturePool::new());
     let (field, metadata, view) = {

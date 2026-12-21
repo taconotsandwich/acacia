@@ -20,7 +20,7 @@ fn render_and_readback(
     ));
     app.run_frame(FrameExecution::RenderOnly);
 
-    let mut graph = RenderGraph::new(SIZE, SIZE);
+    let mut graph = RhiRenderGraph::new(SIZE, SIZE);
     graph.import_texture(FRAME_TARGET_GRAPH_OUTPUT, output);
     AcaciaSpritesFeature::default().build(&mut graph, &app.world);
     graph.set_output(FRAME_TARGET_GRAPH_OUTPUT);

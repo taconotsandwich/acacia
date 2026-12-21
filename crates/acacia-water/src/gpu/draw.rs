@@ -17,8 +17,8 @@ use acacia_render::RenderPassEvent;
 use acacia_render::camera::CurrentRenderCameraOutput;
 use acacia_render::motion::{MOTION, MOTION_FORMAT};
 use acacia_render::{
-    AcaciaRenderFeature, AcaciaRenderer as FramePipeline, PipelineSlot, RenderGraph, RenderResources,
-    RenderTargetSettings, ResourceSizing,
+    AcaciaRenderFeature, AcaciaRenderer as FramePipeline, PipelineSlot, RenderResources, RenderTargetSettings,
+    ResourceSizing, engine::RhiRenderGraph,
 };
 use acacia_rhi::{
     ColorTargetState, ColorWrites, DepthBiasState, DepthStencilState, MultisampleState, PrimitiveState,
@@ -234,7 +234,7 @@ impl AcaciaRenderFeature for AcaciaWaterFeature {
         ]
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         let hdr_format = world
             .get_resource::<RenderTargetSettings>()
             .map(|settings| *settings)

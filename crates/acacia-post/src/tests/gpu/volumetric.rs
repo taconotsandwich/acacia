@@ -6,7 +6,8 @@ use acacia_light3d::shadow::{MAX_CASCADES, MAX_LOCAL_SHADOW_SLOTS, ShadowBuffer,
 use acacia_render::camera::{CameraClearMode, CurrentRenderCameraOutput};
 use acacia_render::feature::{AcaciaRenderFeature, RenderingPath};
 use acacia_render::{
-    CurrentPipelineWarmTarget, EnvironmentEffects, PassKind, PipelineWarmPass, PipelineWarmupError, RenderGraph,
+    CurrentPipelineWarmTarget, EnvironmentEffects, PassKind, PipelineWarmPass, PipelineWarmupError,
+    engine::RhiRenderGraph,
 };
 use acacia_render3d::{Camera3D, ProjectionType, SceneCameraBuffer, VolumetricMedium};
 use acacia_rhi::{
@@ -354,7 +355,7 @@ fn scatter_inscatter_r(
         .with_label("post.gpu_test.vol_depth"),
     );
 
-    let mut graph = RenderGraph::new(16, 16);
+    let mut graph = RhiRenderGraph::new(16, 16);
     graph.import_texture("hdr", hdr);
     graph.import_texture("depth", depth);
 

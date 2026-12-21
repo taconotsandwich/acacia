@@ -114,7 +114,7 @@ impl acacia_render::AcaciaRenderFeature for FailedRenderFeature {
             acacia_render::FRAME_TARGET_GRAPH_OUTPUT.into(),
         )]
     }
-    fn build(&self, graph: &mut acacia_render::RenderGraph, _world: &acacia_ecs::World) {
+    fn build(&self, graph: &mut acacia_render::engine::RhiRenderGraph, _world: &acacia_ecs::World) {
         graph.add_pass("failed_frame_fixture", |b| {
             b.write_color(
                 acacia_render::FRAME_TARGET_GRAPH_OUTPUT,

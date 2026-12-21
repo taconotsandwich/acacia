@@ -10,7 +10,7 @@ use acacia_gpu::api::{
 use acacia_gpu::{GpuDevice, GpuTextureId, TextureStore};
 use acacia_render::RenderPassEvent;
 use acacia_render::feature::AcaciaRenderFeature;
-use acacia_render::{AcaciaRenderer as FeaturePipeline, RenderGraph};
+use acacia_render::{AcaciaRenderer as FeaturePipeline, engine::RhiRenderGraph};
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, ColorTargetState, ColorWrites, Extent3d,
     MultisampleState, PrimitiveState, ShaderStages, TextureDimension, TextureFormat, TextureSampleType, TextureUsages,
@@ -167,7 +167,7 @@ impl AcaciaRenderFeature for Diagnostic {
     fn name(&self) -> &str {
         "Untimed subsurface coverage"
     }
-    fn build(&self, graph: &mut RenderGraph, _world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, _world: &World) {
         graph.import_texture(ID, self.0.target);
         let coverage = Arc::clone(&self.0);
         graph.add_pass(ID, |b| {

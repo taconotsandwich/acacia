@@ -58,7 +58,7 @@ fn motion_blur_reads_depth_motion_and_reactive_except_in_neighbour_pass() {
     assert!(history.is_valid());
     world.insert_resource(history);
 
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     graph.add_pass("scene", |b| {
         b.write_color("hdr", TextureFormat::Rgba16Float);
         b.write_depth(DEPTH, TextureFormat::Depth32Float);

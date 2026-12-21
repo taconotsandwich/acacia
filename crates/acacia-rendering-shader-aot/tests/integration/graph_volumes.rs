@@ -11,8 +11,8 @@ use acacia_gpu::api::{
 use acacia_gpu::{GpuDevice, GpuTextureId, TexturePool, TextureStore};
 use acacia_render::{
     AcaciaRenderFeature, AcaciaRenderer, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetDescriptor,
-    FrameTargetKind, PipelineSlot, RenderCorePlugin, RenderGraph, RenderOutputDescriptor, RenderResources,
-    RenderTargetSettings, ResourceSizing, drive_render_pipeline,
+    FrameTargetKind, PipelineSlot, RenderCorePlugin, RenderOutputDescriptor, RenderResources, RenderTargetSettings,
+    ResourceSizing, drive_render_pipeline, engine::RhiRenderGraph,
 };
 use acacia_rhi::{BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, ColorTargetState};
 use acacia_rhi::{
@@ -81,7 +81,7 @@ impl AcaciaRenderFeature for VolumeFeature {
     fn produces(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color(FRAME_TARGET_GRAPH_OUTPUT.into())]
     }
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         let pipelines = world.resource::<VolumePipelines>().clone();
         let fill = pipelines.clone();
         graph.add_compute_pass("fill_volume", |builder| {

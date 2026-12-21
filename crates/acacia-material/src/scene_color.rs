@@ -27,8 +27,8 @@ use acacia_ecs::{Resource, World};
 use acacia_gpu::GpuDevice;
 use acacia_render::FrameTarget;
 use acacia_render::RenderPassEvent;
+use acacia_render::engine::RhiRenderGraph;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPath};
-use acacia_render::graph::RenderGraph;
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
 
 mod pipelines;
@@ -413,7 +413,7 @@ impl AcaciaRenderFeature for AcaciaSceneColorCopyFeature {
         Ok(())
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         graph.add_compute_pass("scene_color_copy", |b| {
             let scene = b.read_scene_color();
             b.write_buffer(SCENE_COLOR_READY, acacia_rhi::BufferUsages::STORAGE, 4);

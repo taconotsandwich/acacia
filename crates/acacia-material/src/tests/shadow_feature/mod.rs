@@ -23,7 +23,7 @@ fn shadow_feature_requires_nothing() {
 #[test]
 fn shadow_feature_builds_pass() {
     let feature = AcaciaShadowFeature;
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     let world = World::new();
     feature.build(&mut graph, &world);
     assert_eq!(graph.pass_count(), 1);
@@ -97,7 +97,7 @@ fn outputs_draw_no_local_shadow_maps() {
     world.insert_resource(local_shadow_state());
     world.insert_resource(MultiviewSupport(SPOT_MULTIVIEW_VIEWS));
     for _ in 0..2 {
-        let mut graph = RenderGraph::new(64, 64);
+        let mut graph = RhiRenderGraph::new(64, 64);
         AcaciaShadowFeature.build(&mut graph, &world);
         let names: Vec<_> = (0..graph.pass_count())
             .map(|index| graph.pass(index).unwrap().name())
@@ -120,14 +120,14 @@ fn the_frame_draws_local_shadow_layers_and_outputs_only_import_them() {
         spots: Some(acacia_gpu::GpuTextureId::PLACEHOLDER),
         ..Default::default()
     });
-    let mut frame = RenderGraph::frame_scoped(64, 64);
+    let mut frame = RhiRenderGraph::frame_scoped(64, 64);
     AcaciaShadowFeature.build_frame(&mut frame, &world);
     assert_eq!(frame.pass_count(), 7);
     assert!(frame.has_resource("shadow_point_cubes"));
     assert!(frame.has_resource("shadow_spot_array"));
     frame.compile().expect("imported local maps form a valid frame graph");
     for _ in 0..2 {
-        let mut output = RenderGraph::new(64, 64);
+        let mut output = RhiRenderGraph::new(64, 64);
         AcaciaShadowFeature.build(&mut output, &world);
         assert_eq!(output.pass_count(), 1);
         assert!(output.has_resource("shadow_point_cubes"));

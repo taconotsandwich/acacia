@@ -170,7 +170,7 @@ impl acacia_render::AcaciaRenderFeature for CompositeLdrInput {
     fn produces(&self) -> Vec<acacia_render::PipelineSlot> {
         vec![acacia_render::PipelineSlot::Color("ldr".into())]
     }
-    fn build(&self, graph: &mut acacia_render::RenderGraph, _world: &World) {
+    fn build(&self, graph: &mut acacia_render::engine::RhiRenderGraph, _world: &World) {
         graph.import_texture("ldr", self.0);
     }
 }

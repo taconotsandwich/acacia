@@ -14,7 +14,9 @@ use acacia_render::camera::{CurrentRenderCamera, CurrentRenderView};
 use acacia_render::feature::{PipelineSlot, RenderingPath};
 use acacia_render::motion::MOTION;
 use acacia_render::reactive::REACTIVE;
-use acacia_render::{AcaciaRenderFeature, CurrentViewHistory, RenderGraph, RenderTargetSettings, ResourceSizing};
+use acacia_render::{
+    AcaciaRenderFeature, CurrentViewHistory, RenderTargetSettings, ResourceSizing, engine::RhiRenderGraph,
+};
 use acacia_render3d::{Camera3D, CameraEffects};
 use acacia_rhi::TextureFormat;
 use glam::Vec2;
@@ -117,7 +119,7 @@ impl Pass {
 
 pub(crate) fn current_params(
     world: &World,
-    graph: &RenderGraph,
+    graph: &RhiRenderGraph,
     config: MotionBlurConfig,
 ) -> Option<MotionBlurParamsGpu> {
     let camera = world.get_resource::<CurrentRenderCamera>()?.entity?;
@@ -269,7 +271,7 @@ impl AcaciaRenderFeature for AcaciaMotionBlurFeature {
         Ok(())
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         if !graph.has_resource(graph.scene_color()) || !graph.has_resource(DEPTH) {
             return;
         }
@@ -285,7 +287,7 @@ impl AcaciaRenderFeature for AcaciaMotionBlurFeature {
 }
 
 fn add_pass(
-    graph: &mut RenderGraph,
+    graph: &mut RhiRenderGraph,
     kind: Pass,
     params: MotionBlurParamsGpu,
     hdr_format: TextureFormat,

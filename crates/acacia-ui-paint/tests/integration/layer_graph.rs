@@ -8,8 +8,8 @@
 //! fails to allocate, and passes that wait on each other fail to order.
 
 use acacia_ecs::World;
+use acacia_render::engine::RhiRenderGraph;
 use acacia_render::feature::AcaciaRenderFeature;
-use acacia_render::graph::RenderGraph;
 use acacia_render::{RenderTargetSettings, ScreenSize};
 use acacia_ui_api::{UIBlendMode, UIImageSampler};
 use acacia_ui_paint::batch::{BatchKind, UIBatch, UICanvasDrawEntry, UIDrawList, UIOverlayDrawList};
@@ -83,8 +83,8 @@ fn nested_layer_world() -> World {
 
 /// The graph as the overlay finds it: the frame target it draws over has
 /// already been produced by whatever ran before it.
-fn graph_with_target() -> RenderGraph {
-    let mut graph = RenderGraph::new(TARGET, TARGET);
+fn graph_with_target() -> RhiRenderGraph {
+    let mut graph = RhiRenderGraph::new(TARGET, TARGET);
     let format = RenderTargetSettings::default().ldr_format;
     graph.add_pass("scene", move |b| {
         b.write_color("ldr", format);
@@ -279,7 +279,7 @@ fn execute_layered_graph(gpu: &acacia_gpu::GpuDevice, world: World) {
         .with_label("ldr"),
     );
 
-    let mut graph = RenderGraph::new(TARGET, TARGET);
+    let mut graph = RhiRenderGraph::new(TARGET, TARGET);
     graph.import_texture("ldr", output);
     AcaciaUIOverlayFeature.build(&mut graph, &world);
     graph.set_output("ldr");

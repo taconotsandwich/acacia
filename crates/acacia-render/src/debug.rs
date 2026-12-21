@@ -1,8 +1,8 @@
 use crate::compile::CompiledGraph;
-use crate::graph::RenderGraph;
+use crate::graph::RhiRenderGraph;
 
 /// Export the full graph (all passes) as a DOT-format string for visualization.
-pub fn to_dot(graph: &RenderGraph) -> String {
+pub fn to_dot(graph: &RhiRenderGraph) -> String {
     let mut dot = String::from("digraph render_graph {\n    rankdir=LR;\n");
 
     for (i, pass) in graph.passes.iter().enumerate() {
@@ -25,7 +25,7 @@ pub fn to_dot(graph: &RenderGraph) -> String {
 }
 
 /// Export the compiled graph (live passes only) as a DOT-format string.
-pub fn compiled_to_dot(graph: &RenderGraph, compiled: &CompiledGraph) -> String {
+pub fn compiled_to_dot(graph: &RhiRenderGraph, compiled: &CompiledGraph) -> String {
     let mut dot = String::from("digraph compiled_graph {\n    rankdir=LR;\n");
 
     for &pass_id in &compiled.pass_order {
@@ -54,12 +54,12 @@ pub fn compiled_to_dot(graph: &RenderGraph, compiled: &CompiledGraph) -> String 
 }
 
 /// Get the names of all passes in the graph.
-pub fn pass_names(graph: &RenderGraph) -> Vec<&str> {
+pub fn pass_names(graph: &RhiRenderGraph) -> Vec<&str> {
     graph.passes.iter().map(|p| p.name.as_str()).collect()
 }
 
 /// Get the names of live passes in compiled execution order.
-pub fn compiled_pass_names<'a>(graph: &'a RenderGraph, compiled: &'a CompiledGraph) -> Vec<&'a str> {
+pub fn compiled_pass_names<'a>(graph: &'a RhiRenderGraph, compiled: &'a CompiledGraph) -> Vec<&'a str> {
     compiled
         .pass_order
         .iter()

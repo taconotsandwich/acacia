@@ -14,8 +14,8 @@ use acacia_gpu::{
 };
 use acacia_render::{
     AcaciaRenderFeature, AcaciaRenderer, CameraViewport, FrameTarget, FrameTargetDescriptor, FrameTargetKind,
-    PipelineSlot, RenderCorePlugin, RenderGraph, RenderOutputDescriptor, RenderTargetSettings,
-    SCENE_COLOR_GRAPH_TEXTURE, drive_render_pipeline,
+    PipelineSlot, RenderCorePlugin, RenderOutputDescriptor, RenderTargetSettings, SCENE_COLOR_GRAPH_TEXTURE,
+    drive_render_pipeline, engine::RhiRenderGraph,
 };
 use acacia_rhi::{Color, ColorWrites, Handle, MultisampleState, PrimitiveState, StencilState, TextureFormat};
 use acacia_rhi::{ColorTargetState, DepthStencilState};
@@ -81,7 +81,7 @@ impl AcaciaRenderFeature for SceneFeature {
     fn produces(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color(SCENE_COLOR_GRAPH_TEXTURE.into())]
     }
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         let pipeline = world.resource::<ScenePipeline>().0.clone();
         let (width, height) = (graph.viewport_width(), graph.viewport_height());
         graph.add_pass("capture_scene", |builder| {
@@ -195,7 +195,7 @@ fn captures_keep_raw_scene_color_at_their_own_size_without_retaining_it() {
                 for _ in 0..3 {
                     app.run_frame(FrameExecution::RenderOnly);
                     assert_eq!(
-                        app.world.resource::<RenderGraph>().pass_count(),
+                        app.world.resource::<RhiRenderGraph>().pass_count(),
                         1,
                         "capture omits the built-in post passes: {config}"
                     );

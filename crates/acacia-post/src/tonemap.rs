@@ -7,7 +7,7 @@ use acacia_render::RenderPassEvent;
 use acacia_render::config::FeatureSettingError;
 use acacia_render::config::settings::{f32_field, setting_f32};
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
-use acacia_render::{RenderGraph, RenderTargetSettings, ResourceSizing};
+use acacia_render::{RenderTargetSettings, ResourceSizing, engine::RhiRenderGraph};
 use acacia_rhi::BufferUsages;
 
 use crate::fullscreen::FullscreenPipelineRes;
@@ -113,7 +113,7 @@ impl AcaciaRenderFeature for AcaciaTonemapFeature {
         vec![PipelineSlot::Color("ldr".into())]
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         let contrast = self.view_config(world).contrast;
         let ldr_format = world
             .get_resource::<RenderTargetSettings>()

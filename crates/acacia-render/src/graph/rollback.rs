@@ -7,15 +7,17 @@ struct ResourceRollbackState {
     packed_color: Option<crate::resource::PackedColorInputs>,
 }
 
-pub(super) struct RenderGraphRollback {
+pub(crate) struct RenderGraphRollback {
     pass_count: usize,
     resource_count: usize,
     resource_states: Vec<ResourceRollbackState>,
     scene_color: Option<VirtualResourceId>,
+    kept_len: usize,
+    kept_aliases_len: usize,
 }
 
-impl RenderGraph {
-    pub(super) fn capture_rollback(&self) -> RenderGraphRollback {
+impl RhiRenderGraph {
+    pub(crate) fn capture_rollback(&self) -> RenderGraphRollback {
         RenderGraphRollback {
             pass_count: self.passes.len(),
             resource_count: self.resources.len(),
@@ -30,10 +32,12 @@ impl RenderGraph {
                 })
                 .collect(),
             scene_color: self.scene_color,
+            kept_len: self.kept.len(),
+            kept_aliases_len: self.kept_aliases.len(),
         }
     }
 
-    pub(super) fn rollback_to(&mut self, rollback: RenderGraphRollback) {
+    pub(crate) fn rollback_to(&mut self, rollback: RenderGraphRollback) {
         self.passes.truncate(rollback.pass_count);
 
         for (resource, state) in self.resources.iter_mut().zip(rollback.resource_states) {
@@ -54,6 +58,8 @@ impl RenderGraph {
             self.output = None;
         }
         self.scene_color = rollback.scene_color;
+        self.kept.truncate(rollback.kept_len);
+        self.kept_aliases.truncate(rollback.kept_aliases_len);
 
         self.render_callbacks
             .retain(|pass_id, _| (pass_id.0 as usize) < rollback.pass_count);

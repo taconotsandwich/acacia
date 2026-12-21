@@ -10,7 +10,7 @@ use acacia_gpu::api::{
 };
 use acacia_gpu::{GpuDevice, TexturePool, TextureStore};
 use acacia_material::{AcaciaSkyFeature, CloudQuality};
-use acacia_render::{AcaciaRenderFeature, RenderGraph, RenderTargetSettings};
+use acacia_render::{AcaciaRenderFeature, RenderTargetSettings, engine::RhiRenderGraph};
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferDescriptor, BufferUsages,
     ColorTargetState, ColorWrites, DepthStencilState, Extent3d, MultisampleState, PrimitiveState, ShaderStages,
@@ -226,7 +226,7 @@ impl Fixture {
         };
         self.app.add_resource(settings);
         cloud_render::prepare(&mut self.app.world);
-        let mut graph = RenderGraph::frame_scoped(WIDTH, HEIGHT);
+        let mut graph = RhiRenderGraph::frame_scoped(WIDTH, HEIGHT);
         graph.set_sample_count(samples);
         graph.set_color_load();
         graph.set_depth_clear(true);

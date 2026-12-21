@@ -1,8 +1,8 @@
 use super::*;
 use acacia_gpu::GpuTextureId;
 
-pub(super) fn simple_chain() -> RenderGraph {
-    let mut graph = RenderGraph::new(1920, 1080);
+pub(super) fn simple_chain() -> RhiRenderGraph {
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     graph.add_pass("a", |b| {
         b.write_color("color", acacia_rhi::TextureFormat::Rgba8Unorm);
     });
@@ -57,7 +57,7 @@ fn compile_cached_reuses_identical_rebuilt_graph() {
 
 #[test]
 fn diamond_dag() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     // A writes color and depth
     graph.add_pass("a", |b| {
         b.write_color("color", acacia_rhi::TextureFormat::Rgba8Unorm);
@@ -133,7 +133,7 @@ fn cycle_in_subgraph_detected() {
 
 #[test]
 fn single_pass() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     graph.import_texture("swap", GpuTextureId::PLACEHOLDER);
     graph.add_pass("only", |b| {
         b.write_to("swap");
@@ -147,7 +147,7 @@ fn single_pass() {
 
 #[test]
 fn multiple_independent_passes() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     graph.add_pass("a", |b| {
         b.write_color("a_out", acacia_rhi::TextureFormat::Rgba8Unorm);
     });
@@ -173,7 +173,7 @@ fn multiple_independent_passes() {
 
 #[test]
 fn later_writer_waits_for_all_prior_readers() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     graph.add_pass("write_first", |b| {
         b.write_color("shared", acacia_rhi::TextureFormat::Rgba8Unorm);
     });
@@ -207,7 +207,7 @@ fn later_writer_waits_for_all_prior_readers() {
 
 #[test]
 fn a_later_writer_waits_for_a_reader_whose_result_goes_elsewhere() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     graph.add_pass("write_first", |b| {
         b.write_color("shared", acacia_rhi::TextureFormat::Rgba8Unorm);
     });
@@ -242,7 +242,7 @@ fn a_later_writer_waits_for_a_reader_whose_result_goes_elsewhere() {
 
 #[test]
 fn imported_resource_no_writer_edge() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     graph.import_texture("shadow_atlas", GpuTextureId::PLACEHOLDER);
     graph.add_pass("lighting", |b| {
         b.read("shadow_atlas");
@@ -266,7 +266,7 @@ fn imported_resource_no_writer_edge() {
 
 #[test]
 fn no_output_returns_error() {
-    let graph = RenderGraph::new(1920, 1080);
+    let graph = RhiRenderGraph::new(1920, 1080);
     let result = graph.compile();
     assert!(matches!(result, Err(RenderGraphError::NoOutput)));
 }
@@ -275,7 +275,7 @@ fn no_output_returns_error() {
 
 #[test]
 fn unused_pass_is_rejected() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     graph.add_pass("used", |b| {
         b.write_color("color", acacia_rhi::TextureFormat::Rgba8Unorm);
     });
@@ -298,7 +298,7 @@ fn unused_pass_is_rejected() {
 
 #[test]
 fn unused_pass_chain_is_rejected() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     // A chain of passes: a -> b -> c, but only c writes to output
     // d -> e is an unrelated chain that should be eliminated
     graph.add_pass("a", |b| {
@@ -340,7 +340,7 @@ fn all_connected_passes_survive() {
 
 #[test]
 fn imported_resources_used_by_live_passes_survive() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     graph.import_texture("shadow_atlas", GpuTextureId::PLACEHOLDER);
     graph.add_pass("lighting", |b| {
         b.read("shadow_atlas");
@@ -379,7 +379,7 @@ fn lifetime_spans_first_write_to_last_read() {
 
 #[test]
 fn unconsumed_bloom_is_rejected() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     graph.add_pass("gbuffer", |b| {
         b.write_color("albedo", acacia_rhi::TextureFormat::Rgba8Unorm);
     });
@@ -413,7 +413,7 @@ fn unconsumed_bloom_is_rejected() {
 /// resource memory can be aliased by subsequent passes.
 #[test]
 fn resource_lifetime_acquire_release_order() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
 
     graph.add_pass("pass1", |b| {
         b.write_color("R", acacia_rhi::TextureFormat::Rgba8Unorm);
@@ -459,8 +459,8 @@ fn resource_lifetime_acquire_release_order() {
 /// must not be registered at all.
 #[test]
 fn conditional_pass_exclusion() {
-    let make_graph = |include_bloom: bool| -> RenderGraph {
-        let mut graph = RenderGraph::new(1920, 1080);
+    let make_graph = |include_bloom: bool| -> RhiRenderGraph {
+        let mut graph = RhiRenderGraph::new(1920, 1080);
         graph.add_pass("gbuffer", |b| {
             b.write_color("albedo", acacia_rhi::TextureFormat::Rgba8Unorm);
         });
@@ -515,7 +515,7 @@ fn conditional_pass_exclusion() {
 
 #[test]
 fn full_spec_graph_compiles() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
 
     graph.add_pass("shadow_csm_0", |b| {
         b.write_depth("shadow_atlas", acacia_rhi::TextureFormat::Depth32Float);
@@ -582,7 +582,7 @@ fn full_spec_graph_compiles() {
 
 #[test]
 fn overdraw_chain_all_writers_survive() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     graph.add_pass("unlit_forward", |b| {
         b.write_color("ldr", acacia_rhi::TextureFormat::Rgba8UnormSrgb);
     });
@@ -614,7 +614,7 @@ fn overdraw_chain_all_writers_survive() {
 
 #[test]
 fn overdraw_chain_topological_order() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     graph.add_pass("first", |b| {
         b.write_color("target", acacia_rhi::TextureFormat::Rgba8UnormSrgb);
     });

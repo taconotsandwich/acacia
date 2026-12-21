@@ -26,8 +26,8 @@ const ALL_INPUTS: Inputs = Inputs {
     depth: true,
 };
 
-fn scene_graph(inputs: Inputs) -> RenderGraph {
-    let mut graph = RenderGraph::new(1920, 1080);
+fn scene_graph(inputs: Inputs) -> RhiRenderGraph {
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     if inputs.lights {
         graph.add_compute_pass("light_cull", |b| {
             b.write_buffer("light_buffer", BufferUsages::STORAGE, 65536);
@@ -49,7 +49,7 @@ fn scene_graph(inputs: Inputs) -> RenderGraph {
     graph
 }
 
-fn finish(graph: &mut RenderGraph) {
+fn finish(graph: &mut RhiRenderGraph) {
     graph.add_pass("tonemap", |b| {
         b.read("hdr");
         b.write_color("final_out", TextureFormat::Rgba8Unorm);
@@ -252,7 +252,7 @@ fn absent_scene_medium_adds_no_fog_passes() {
     assert_eq!(graph.pass_count(), before);
 }
 
-struct ScheduledStub(&'static str, fn(&mut RenderGraph));
+struct ScheduledStub(&'static str, fn(&mut RhiRenderGraph));
 
 impl AcaciaRenderFeature for ScheduledStub {
     fn id(&self) -> &'static str {
@@ -263,7 +263,7 @@ impl AcaciaRenderFeature for ScheduledStub {
         self.0
     }
 
-    fn build(&self, graph: &mut RenderGraph, _world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, _world: &World) {
         (self.1)(graph);
     }
 }
@@ -289,7 +289,7 @@ fn volumetric_skips_atmosphere_apply_when_sky_or_scene_color_copy_is_scheduled()
         pipeline.add_feature(Box::new(ScheduledStub(scheduled_id, |_| {})));
         pipeline.add_feature(Box::new(AcaciaVolumetricFeature::new()));
 
-        let mut graph = RenderGraph::new(1920, 1080);
+        let mut graph = RhiRenderGraph::new(1920, 1080);
         pipeline.build_graph(&mut graph, &fog_world());
         let names = pass_names(&graph);
         assert!(names.contains(&"volumetric_scatter"), "{scheduled_id}: {names:?}");

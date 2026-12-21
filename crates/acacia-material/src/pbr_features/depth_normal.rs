@@ -59,7 +59,7 @@ impl AcaciaRenderFeature for AcaciaDepthNormalPrepassFeature {
         crate::warmup::warm_pass(world, WarmPass::Pbr(crate::PbrPass::DepthNormal), path)
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         crate::opaque_batches::compact::ensure_gpu_cull_pass(graph, world);
         let depth_format = world
             .get_resource::<RenderTargetSettings>()

@@ -23,7 +23,7 @@ pub mod frame_target;
 mod frame_views;
 #[cfg(feature = "profiler-gpu")]
 pub mod gpu_profiler;
-pub mod graph;
+pub(crate) mod graph;
 #[cfg(feature = "immediate")]
 pub mod immediate;
 pub mod jitter;
@@ -36,6 +36,7 @@ pub mod pipeline;
 pub use persistent_buffer::PersistentBuffer;
 pub mod plugin;
 pub mod reactive;
+pub mod render_graph;
 pub mod render_texture_asset;
 pub mod resource;
 pub mod screen;
@@ -100,7 +101,6 @@ pub use frame_views::{
 };
 #[cfg(feature = "profiler-gpu")]
 pub use gpu_profiler::GpuProfiler;
-pub use graph::RenderGraph;
 #[cfg(feature = "immediate")]
 pub use immediate::{
     AcaciaImmediateDepthFeature, AcaciaImmediateOverlayFeature, AcaciaSelectionOutlineFeature, ImmediateDrawGpu,
@@ -111,6 +111,11 @@ pub use pipeline::{
     AcaciaRenderer, CameraRenderers, CurrentPipelineWarmTarget, PipelineWarmPass, unit_quad_vertex_buffer_layout,
 };
 pub use plugin::RenderCorePlugin;
+pub use render_graph::{
+    BlitDesc, BlurDesc, ClearDesc, ComputeDispatchDesc, ComputePassBuilder, DrawMeshDesc, GraphBufferDesc,
+    GraphBufferUsage, GraphTextureDesc, GraphTextureSize, PrimitiveTopology, RasterPassBuilder, RenderBufferHandle,
+    RenderGraph, RenderGraphContext, RenderSortCriteria, RenderStateBlock, RenderTextureHandle, RendererListDesc,
+};
 pub use resource::{ResourceSizing, VirtualResourceDesc, VirtualResourceId};
 pub use screen::ScreenSize;
 pub use script_feature::{

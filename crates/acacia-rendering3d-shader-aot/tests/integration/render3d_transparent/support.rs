@@ -14,8 +14,8 @@ use acacia_material::{
 use acacia_mesh::Mesh;
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::camera::{CameraClearMode, CurrentRenderCamera, CurrentRenderView};
+use acacia_render::engine::RhiRenderGraph;
 use acacia_render::feature::AcaciaRenderFeature;
-use acacia_render::graph::RenderGraph;
 use acacia_render::{FrameTarget, FrameTargetDescriptor, ScreenSize};
 use acacia_render3d::{
     BillboardRenderer, Camera3D, DrawIndexedIndirectArgs, InstanceData, InstanceTable, MaterialId, MeshFilter,
@@ -168,7 +168,7 @@ impl TestScene {
         self.app.run_frame(FrameExecution::UpdateAndRender);
         self.app
             .world
-            .resource::<acacia_render::RenderGraph>()
+            .resource::<acacia_render::engine::RhiRenderGraph>()
             .compile()
             .unwrap();
         read_center_pixel(gpu, &self.app.world, self.target.texture)
@@ -220,7 +220,7 @@ pub(super) fn readback_transparent_graph(
 
     let staging_args_pass = staging_args.clone();
     let staging_inst_pass = staging_inst.clone();
-    let mut graph = RenderGraph::new(16, 16);
+    let mut graph = RhiRenderGraph::new(16, 16);
     AcaciaOpaqueFeature.build(&mut graph, world);
     AcaciaTransparentFeature.build(&mut graph, world);
     graph.set_output("hdr");

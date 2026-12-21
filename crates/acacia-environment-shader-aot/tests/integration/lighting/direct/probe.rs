@@ -11,7 +11,7 @@ use acacia_gpu::api::{
     ComputePipelineDescriptor, PipelineCompilationOptions, PipelineLayoutDescriptor, ShaderModuleDescriptor,
 };
 use acacia_render::camera::CurrentRenderCameraOutput;
-use acacia_render::{AcaciaRenderFeature, PipelineSlot, RenderGraph, RenderPassEvent};
+use acacia_render::{AcaciaRenderFeature, PipelineSlot, RenderPassEvent, engine::RhiRenderGraph};
 use acacia_rhi::{BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferDescriptor};
 use acacia_rhi::{BufferUsages, ShaderStages, TextureSampleType, TextureViewDimension};
 use acacia_shader::{ShaderLibrary, ShaderVariantSet, VariantKey};
@@ -339,7 +339,7 @@ impl AcaciaRenderFeature for PixelProbe {
         vec![PipelineSlot::Color("hdr".into())]
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         let probe = world.resource::<Probe>().clone();
         let pre_exposure = world
             .get_resource::<CurrentRenderCameraOutput>()
@@ -409,7 +409,7 @@ impl AcaciaRenderFeature for ClusterProbe {
         ]
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         let readback = world.resource::<Probe>().clusters.clone();
         graph.add_compute_pass("lighting_direct_cluster_probe", |builder| {
             let params_id = builder.read_buffer("light_cluster_params");

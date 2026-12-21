@@ -92,7 +92,7 @@ fn qualify(gpu: &GpuDevice) {
     assert!(Arc::ptr_eq(&scene_field.noise, &environment_field.noise));
 
     prepare_frame(&mut app.world).unwrap();
-    let mut graph = RenderGraph::frame_scoped(64, 64);
+    let mut graph = RhiRenderGraph::frame_scoped(64, 64);
     build_frame(&mut graph, &app.world);
     build_frame(&mut graph, &app.world);
     assert_eq!(graph.pass_count(), 1);

@@ -1,8 +1,8 @@
 use acacia_ecs::World;
 use acacia_gpu::test_helpers::{gpu_test_graphics_config, try_init_gpu, validate_gpu_test_adapter};
 use acacia_gpu::{GpuDevice, GpuTextureId, PipelineCache};
+use acacia_render::engine::RhiRenderGraph;
 use acacia_render::feature::AcaciaRenderFeature;
-use acacia_render::graph::RenderGraph;
 use acacia_rhi::{BackendId, TextureFormat};
 use acacia_ui_paint::{ClipId, ClipShape, UIColorMatrix, UIDrawList, UIEffect};
 
@@ -69,7 +69,7 @@ impl Frames {
             )
             .with_label("ui_streaming_output"),
         );
-        let mut graph = RenderGraph::new(SIZE, SIZE);
+        let mut graph = RhiRenderGraph::new(SIZE, SIZE);
         graph.import_texture("ldr", output);
         graph.import_texture("depth", modes::scene_depth(gpu, &mut self.textures, [SIZE; 2]));
         graph.add_pass("scene", |pass| {

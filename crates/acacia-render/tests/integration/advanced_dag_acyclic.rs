@@ -9,8 +9,8 @@
 //! - `decals` after `gbuffer`
 //!
 //! compiles without cycle errors. Verified by building the full pass set
-//! against the public `RenderGraph` API and asserting that
-//! `RenderGraph::compile()` returns `Ok`.
+//! against the public `RhiRenderGraph` API and asserting that
+//! `RhiRenderGraph::compile()` returns `Ok`.
 //!
 //! This test is intentionally placed in `acacia-render` so it does not pull
 //! in `acacia-post` or `acacia-material`. It models the dependency edges
@@ -20,10 +20,10 @@
 //! `crates/acacia-material/tests/integration/advanced_graph.rs`.
 
 use acacia_gpu::GpuTextureId;
-use acacia_render::{RenderGraph, RenderGraphError, ResourceSizing};
+use acacia_render::{RenderGraphError, ResourceSizing, engine::RhiRenderGraph};
 
 /// `volumetric_integrate`: froxel_grid -> the grid-sized volumetric_volume.
-fn volumetric_integrate(graph: &mut RenderGraph) {
+fn volumetric_integrate(graph: &mut RhiRenderGraph) {
     graph.add_compute_pass("volumetric_integrate", |b| {
         b.read_buffer("froxel_grid");
         b.write_volume(
@@ -36,7 +36,7 @@ fn volumetric_integrate(graph: &mut RenderGraph) {
 }
 
 /// `volumetric_apply`: fogs `hdr` by `depth` through volumetric_volume.
-fn volumetric_apply(graph: &mut RenderGraph) {
+fn volumetric_apply(graph: &mut RhiRenderGraph) {
     graph.add_pass("volumetric_apply", |b| {
         b.read("depth");
         b.read("volumetric_volume");
@@ -46,7 +46,7 @@ fn volumetric_apply(graph: &mut RenderGraph) {
 
 #[test]
 fn full_advanced_pass_set_compiles_without_cycle() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
 
     // upload_instances -- declares the instance_data buffer the cull pass
     // reads. Modelled after `gpu_cull::build`.
@@ -160,7 +160,7 @@ fn full_advanced_pass_set_compiles_without_cycle() {
 #[test]
 fn full_pass_set_topological_order_respects_edges() {
     // Re-build the same graph and inspect the compiled topological order.
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
 
     graph.add_compute_pass("upload_instances", |b| {
         b.write_buffer(

@@ -65,7 +65,7 @@ impl AcaciaRenderFeature for DepthNormalPrepass {
             PipelineSlot::Depth("depth".into()),
         ]
     }
-    fn build(&self, _graph: &mut RenderGraph, _world: &World) {}
+    fn build(&self, _graph: &mut RhiRenderGraph, _world: &World) {}
     fn rendering_paths(&self) -> RenderingPaths {
         RenderingPaths::only(RenderingPath::Forward).with(RenderingPath::ForwardPlus)
     }

@@ -22,7 +22,7 @@ fn unlit_feature_produces_hdr_and_depth() {
 
 #[test]
 fn frame_graph_pass_order() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     let world = World::new();
 
     AcaciaOpaqueFeature.build(&mut graph, &world);
@@ -39,7 +39,7 @@ fn frame_graph_pass_order() {
 
 #[test]
 fn transparent_feature_adds_its_pass() {
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     let world = World::new();
     AcaciaOpaqueFeature.build(&mut graph, &world);
     AcaciaTransparentFeature.build(&mut graph, &world);
@@ -63,7 +63,7 @@ fn pipeline_validates_with_pbr_and_unlit() {
 
 #[test]
 fn no_visible_entities_no_crash() {
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     let world = World::new();
 
     AcaciaOpaqueFeature.build(&mut graph, &world);
@@ -87,7 +87,7 @@ fn depth_normal_prepass_feature_adds_pass_and_opaque_predicates_filter_draws() {
     use acacia_render3d::{GpuMesh, MaterialId};
     use glam::{Mat4, Vec3};
 
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     let world = World::new();
     AcaciaDepthNormalPrepassFeature.build(&mut graph, &world);
     assert_eq!(acacia_render::debug::pass_names(&graph), ["depth_normal_prepass"]);

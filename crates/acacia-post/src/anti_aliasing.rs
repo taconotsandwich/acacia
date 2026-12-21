@@ -12,7 +12,7 @@ use acacia_render::RenderPassEvent;
 use acacia_render::config::FeatureSettingError;
 use acacia_render::config::settings::{enum_field, f32_field, setting_enum, setting_f32, setting_u32, u32_field};
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
-use acacia_render::{RenderGraph, RenderTargetSettings};
+use acacia_render::{RenderTargetSettings, engine::RhiRenderGraph};
 use acacia_rhi::{BufferUsages, TextureFormat};
 
 use crate::fullscreen::{
@@ -147,7 +147,7 @@ impl AcaciaRenderFeature for AcaciaAntiAliasingFeature {
         vec![PipelineSlot::Color("anti_aliased_ldr".into())]
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         if !self.is_active() {
             return;
         }

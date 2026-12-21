@@ -23,8 +23,8 @@ use acacia_post::{
 use acacia_render::camera::{CurrentRenderCameraOutput, ExposureMode};
 use acacia_render::{
     AcaciaRenderFeature, AcaciaRenderer, CameraSourceKind, CameraViewport, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget,
-    FrameTargetDescriptor, FrameTargetKind, PipelineSlot, RenderCorePlugin, RenderGraph, RenderOutputDescriptor,
-    RenderTargetSettings, ViewKey, ViewTarget, drive_render_pipeline,
+    FrameTargetDescriptor, FrameTargetKind, PipelineSlot, RenderCorePlugin, RenderOutputDescriptor,
+    RenderTargetSettings, ViewKey, ViewTarget, drive_render_pipeline, engine::RhiRenderGraph,
 };
 use acacia_render3d::{AutomaticExposure, Camera3D, ExposureMetering, ExposureSettings};
 use acacia_rhi::{
@@ -108,7 +108,7 @@ impl AcaciaRenderFeature for SceneFeature {
         ]
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         let scene = world
             .get_resource::<ScenePipeline>()
             .map(|scene| scene.clone())

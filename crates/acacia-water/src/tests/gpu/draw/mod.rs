@@ -17,7 +17,7 @@ impl AcaciaRenderFeature for Opaque {
         "Opaque"
     }
 
-    fn build(&self, graph: &mut RenderGraph, _world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, _world: &World) {
         let settings = RenderTargetSettings::default();
         graph.add_pass("opaque", |builder| {
             builder.write_color(COLOR_TARGET, settings.hdr_format);
@@ -36,7 +36,7 @@ fn feature_ids(world: &World) -> Vec<&'static str> {
 }
 
 fn pass_count(world: &World) -> usize {
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     world.resource::<FramePipeline>().build_graph(&mut graph, world);
     graph.pass_count()
 }

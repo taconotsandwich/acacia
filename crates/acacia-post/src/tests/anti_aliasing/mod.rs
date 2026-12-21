@@ -41,7 +41,7 @@ fn anti_aliasing_settings_are_bounded() {
 
 #[test]
 fn anti_aliasing_builds_expected_pass_names() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     let world = World::new();
 
     graph.add_pass("tonemap", |b| {
@@ -56,7 +56,7 @@ fn anti_aliasing_builds_expected_pass_names() {
 
 #[test]
 fn anti_aliasing_passes_survive_when_ldr_is_consumed() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     let world = World::new();
 
     graph.add_pass("tonemap", |b| {

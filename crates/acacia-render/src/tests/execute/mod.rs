@@ -98,7 +98,7 @@ fn minimal_clear_pass_executes() {
         .with_label("output"),
     );
 
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     graph.import_texture("output", output_handle);
     graph.add_pass("clear", |b| {
         b.write_to("output");
@@ -149,7 +149,7 @@ fn compute_pass_executes() {
         .with_label("output"),
     );
 
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     graph.add_compute_pass("compute", |b| {
         b.write_buffer("data", acacia_rhi::BufferUsages::STORAGE, 256);
         b.set_compute_execute(|_ctx, _res| {});
@@ -208,7 +208,7 @@ fn msaa_color_pass_resolves_for_later_single_sample_pass() {
         .with_label("output"),
     );
 
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     graph.set_sample_count(4);
     graph.add_pass("geometry", |b| {
         b.write_color("hdr", acacia_rhi::TextureFormat::Rgba8Unorm);
@@ -266,7 +266,7 @@ fn msaa_color_pass_keeps_its_samples_for_a_later_pass_that_loads_them() {
         .with_label("output"),
     );
 
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     graph.set_sample_count(4);
     graph.add_pass("opaque", |b| {
         b.write_color("hdr", acacia_rhi::TextureFormat::Rgba8Unorm);
@@ -337,7 +337,7 @@ fn two_pass_chain_executes_in_order() {
 
     let sequence = Arc::new(AtomicU32::new(0));
 
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
 
     let s1 = sequence.clone();
     graph.add_pass("first", |b| {
@@ -407,7 +407,7 @@ fn overdraw_uses_load_not_clear() {
         .with_label("output"),
     );
 
-    let mut graph = RenderGraph::new(width, height);
+    let mut graph = RhiRenderGraph::new(width, height);
     graph.add_pass("tonemap", |b| {
         b.write_color("ldr", acacia_rhi::TextureFormat::Rgba8Unorm);
         b.set_execute(|_ctx, _res| {});
@@ -490,7 +490,7 @@ fn orphan_pass_callback_never_invoked() {
 
     let dead_called = Arc::new(AtomicBool::new(false));
 
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
 
     graph.import_texture("output", output_handle);
     graph.add_pass("live", |b| {
@@ -555,7 +555,7 @@ fn failing_render_pass_reports_its_graph_pass_label() {
         .with_label("output"),
     );
 
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     graph.import_texture("output", output_handle);
     graph.add_pass("unpipelined_draw", |b| {
         b.write_to("output");

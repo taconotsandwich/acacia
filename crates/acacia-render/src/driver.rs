@@ -16,7 +16,7 @@ use crate::camera::{
 use crate::camera_source::CameraSourceKind;
 use crate::frame_passes::run_frame_passes;
 use crate::frame_target::FrameTarget;
-use crate::graph::{ColorStart, RenderGraph};
+use crate::graph::{ColorStart, RhiRenderGraph};
 use crate::pipeline::{AcaciaRenderer, CameraRenderers, OncePerFrameCover};
 use crate::target_settings::RenderTargetSettings;
 use crate::view_history::{ViewKey, ViewShape, ViewTarget, begin_view_history, keep_view_history};
@@ -36,7 +36,7 @@ pub use pipeline_frame::{
 };
 pub use warmup::warm_output_pipeline;
 
-/// Error executing a [`RenderGraph`] through [`RenderFrame::execute_graph`].
+/// Error executing a [`RhiRenderGraph`] through [`RenderFrame::execute_graph`].
 #[derive(Debug, Clone, thiserror::Error)]
 pub enum RenderGraphExecuteError {
     #[error("rendering requires TextureStore, BufferStore, BufferPool and TexturePool")]
@@ -167,7 +167,7 @@ enum OncePerFrame {
 /// [`drive_render_pipeline`]. Script code interacts with the narrowed
 /// [`AcaciaRenderPipelineFrame`] instead.
 pub struct RenderFrame<'a> {
-    graph: &'a mut RenderGraph,
+    graph: &'a mut RhiRenderGraph,
     pub(crate) frame_target: &'a FrameTarget,
     pub(crate) target_settings: &'a RenderTargetSettings,
     drawn_targets: Vec<Option<u64>>,
@@ -180,7 +180,7 @@ impl<'a> RenderFrame<'a> {
     /// pipeline, which come before any of the frame's outputs.
     pub(crate) fn begin(
         world: &mut World,
-        graph: &'a mut RenderGraph,
+        graph: &'a mut RhiRenderGraph,
         frame_target: &'a FrameTarget,
         target_settings: &'a RenderTargetSettings,
     ) -> Self {
@@ -255,7 +255,7 @@ impl RenderFrame<'_> {
     pub fn execute_graph(
         &mut self,
         world: &mut World,
-        build: impl FnOnce(&mut RenderGraph, &World),
+        build: impl FnOnce(&mut RhiRenderGraph, &World),
     ) -> Result<(), RenderGraphExecuteError> {
         let frame_scoped = self.graph.frame_scoped;
         self.graph.frame_scoped = true;
@@ -560,7 +560,7 @@ pub fn output_render_extent(world: &mut World, output: &RenderOutputDescriptor) 
 }
 
 pub(crate) fn configure_graph_extents(
-    graph: &mut RenderGraph,
+    graph: &mut RhiRenderGraph,
     viewport: crate::camera::CameraViewportPixels,
     target_settings: &RenderTargetSettings,
 ) {
@@ -587,7 +587,7 @@ fn drive_render_pipeline_owned<P>(
     };
     for (name, missing) in [
         ("GpuDevice", world.get_resource::<GpuDevice>().is_none()),
-        ("RenderGraph", world.get_resource::<RenderGraph>().is_none()),
+        ("RenderGraph", world.get_resource::<RhiRenderGraph>().is_none()),
         ("AcaciaRenderer", world.get_resource::<AcaciaRenderer>().is_none()),
     ] {
         if missing {
@@ -647,7 +647,7 @@ fn render_admitted_frame_owned<P>(
             return;
         }
     };
-    let mut graph = world.remove_resource::<RenderGraph>().unwrap();
+    let mut graph = world.remove_resource::<RhiRenderGraph>().unwrap();
     {
         let frame = RenderFrame::begin(world, &mut graph, frame_target, target_settings);
         render(world, frame, plan);

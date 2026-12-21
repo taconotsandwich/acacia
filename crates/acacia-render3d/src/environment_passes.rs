@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use acacia_ecs::{Resource, World};
-use acacia_render::RenderGraph;
+use acacia_render::engine::RhiRenderGraph;
 
 /// The authored cloud quality, shared by the sky feature and its environment builder.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -86,28 +86,28 @@ pub trait EnvironmentPassBuilder: Send + Sync + 'static {
     /// [`AcaciaRenderFeature::build_frame`](acacia_render::AcaciaRenderFeature::build_frame).
     /// `update` is when the pipeline drawing the sky wants the environment
     /// its scene is lit by captured again.
-    fn build_frame(&self, graph: &mut RenderGraph, world: &World, update: SkyEnvironmentUpdate);
+    fn build_frame(&self, graph: &mut RhiRenderGraph, world: &World, update: SkyEnvironmentUpdate);
 
     /// Add the passes of the view being rendered, which draws a sky, to its
     /// graph, before the sky feature's own. See
     /// [`AcaciaRenderFeature::build`](acacia_render::AcaciaRenderFeature::build).
-    fn build_view(&self, graph: &mut RenderGraph, world: &World);
+    fn build_view(&self, graph: &mut RhiRenderGraph, world: &World);
 
     /// Build this view's finite-distance atmosphere radiance and RGB
     /// transmission volumes. The caller must consume or retain both outputs.
-    fn build_aerial(&self, graph: &mut RenderGraph, world: &World, slices: u32) -> bool;
+    fn build_aerial(&self, graph: &mut RhiRenderGraph, world: &World, slices: u32) -> bool;
 
     /// Add the pass named `sky` that draws the sky of the view being
     /// rendered behind its scene, after [`Self::build_view`], when the
     /// environment draws that sky, and say whether it did. When it does not,
     /// the sky feature draws its cubemap sky.
-    fn build_sky(&self, graph: &mut RenderGraph, world: &World) -> bool;
+    fn build_sky(&self, graph: &mut RhiRenderGraph, world: &World) -> bool;
 
     /// March the available cloud layer for this view.
-    fn build_clouds(&self, graph: &mut RenderGraph, world: &World, quality: CloudQuality);
+    fn build_clouds(&self, graph: &mut RhiRenderGraph, world: &World, quality: CloudQuality);
 
     /// Compose the marched cloud transport after the view background.
-    fn composite_clouds(&self, graph: &mut RenderGraph, world: &World);
+    fn composite_clouds(&self, graph: &mut RhiRenderGraph, world: &World);
 }
 
 /// When a pipeline that draws a sky captures the environment its scene is

@@ -8,8 +8,8 @@ use acacia_gpu::api::{
 };
 use acacia_gpu::{GpuDevice, GpuError};
 use acacia_render::RenderPassEvent;
+use acacia_render::engine::RhiRenderGraph;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
-use acacia_render::graph::RenderGraph;
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, TextureAspect, TextureSampleType,
     TextureViewDescriptor, TextureViewDimension,
@@ -116,7 +116,7 @@ impl AcaciaRenderFeature for AcaciaDepthCopyFeature {
         Ok(())
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         let vp_width = graph.viewport_width();
         let vp_height = graph.viewport_height();
         let shader_package = crate::shader_package::fixed(world, "depth_copy");

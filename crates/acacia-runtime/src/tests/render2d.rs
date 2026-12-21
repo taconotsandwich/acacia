@@ -176,7 +176,7 @@ fn runtime_2d_render_pipeline_draws_every_camera2d() {
     use acacia_ecs::{Resource, WorldTransform2D};
     use acacia_gpu::{GpuPlugin, TextureStore};
     use acacia_render::{
-        CameraSourceKind, CurrentRenderCamera, FrameTargetDescriptor, RenderGraph, RenderOutputPreparers,
+        CameraSourceKind, CurrentRenderCamera, FrameTargetDescriptor, RenderOutputPreparers, engine::RhiRenderGraph,
     };
     use acacia_render2d::{Camera2D, ScreenSize, SpritePlugin};
 
@@ -192,7 +192,7 @@ fn runtime_2d_render_pipeline_draws_every_camera2d() {
     app.add_plugins(MinimalPlugins);
     app.add_plugin(SpritePlugin);
     GpuPlugin::insert_device(&mut app, gpu.clone());
-    app.add_resource(RenderGraph::new(16, 16));
+    app.add_resource(RhiRenderGraph::new(16, 16));
     app.add_resource(ScreenSize::new(16, 16));
     let target = FrameTargetDescriptor::game_view(16, 16).create(&gpu, app.world.resource_mut::<TextureStore>());
     app.add_resource(target.clone());

@@ -7,7 +7,7 @@ use acacia_loader::BakedRenderer;
 
 use super::*;
 use crate::config::RenderFeatureDescriptor;
-use crate::graph::RenderGraph;
+use crate::graph::RhiRenderGraph;
 use crate::{AcaciaRenderFeature, AcaciaRenderFeatureConfig, RenderPassEvent, RenderingPath, RenderingPaths};
 
 #[path = "logs.rs"]
@@ -36,7 +36,7 @@ impl AcaciaRenderFeature for Presence {
     fn name(&self) -> &str {
         self.id
     }
-    fn build(&self, _graph: &mut RenderGraph, _world: &World) {}
+    fn build(&self, _graph: &mut RhiRenderGraph, _world: &World) {}
     fn supported_on(&self, _capabilities: &GraphicsCapabilities) -> bool {
         self.supported
     }
@@ -430,7 +430,7 @@ impl AcaciaRenderFeature for ProbeFeature {
     fn name(&self) -> &str {
         self.id
     }
-    fn build(&self, _graph: &mut RenderGraph, _world: &World) {
+    fn build(&self, _graph: &mut RhiRenderGraph, _world: &World) {
         self.log.lock().unwrap().push((self.id, self.serial));
     }
 }
@@ -481,7 +481,7 @@ fn bloom_with_intensity(intensity: f64) -> AcaciaRenderFeatureConfig {
 
 fn built(pipeline: &AcaciaRenderer, world: &World, log: &BuildLog) -> Vec<(&'static str, usize)> {
     log.lock().unwrap().clear();
-    pipeline.build_graph(&mut RenderGraph::new(1, 1), world);
+    pipeline.build_graph(&mut RhiRenderGraph::new(1, 1), world);
     log.lock().unwrap().clone()
 }
 

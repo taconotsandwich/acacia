@@ -11,8 +11,8 @@ use acacia_gpu::api::{
 };
 use acacia_gpu::{GpuDevice, GpuDeviceId, StreamedBuffer};
 use acacia_render::RenderPassEvent;
+use acacia_render::engine::RhiRenderGraph;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
-use acacia_render::graph::RenderGraph;
 use acacia_render::{ComputePassContext, VirtualResourceId};
 use acacia_render3d::{INSTANCE_TABLE_LAYOUT_ENTRIES, InstanceData, InstanceTable};
 use acacia_rhi::{
@@ -387,7 +387,7 @@ impl AcaciaRenderFeature for AcaciaOpaqueCompactionFeature {
         Ok(())
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         if graph.has_resource(OPAQUE_INDIRECT_ARGS_BUFFER) {
             return;
         }
@@ -466,7 +466,7 @@ pub(crate) fn warm_opaque_compaction_pipeline(world: &World) -> Result<(), acaci
 
 /// Ensure GPU frustum/layer culling runs in `graph` for extra cameras and probe
 /// captures even when a custom authored renderer omitted [`AcaciaOpaqueCompactionFeature`].
-pub(crate) fn ensure_gpu_cull_pass(graph: &mut RenderGraph, world: &World) {
+pub(crate) fn ensure_gpu_cull_pass(graph: &mut RhiRenderGraph, world: &World) {
     if graph.has_resource(OPAQUE_INDIRECT_ARGS_BUFFER) {
         return;
     }
@@ -605,7 +605,7 @@ pub(crate) enum ShadowCullScope {
 
 /// Add one GPU frustum-union compaction pass for a shadow view or multiview window.
 pub(crate) fn add_shadow_compaction_pass(
-    graph: &mut RenderGraph,
+    graph: &mut RhiRenderGraph,
     key: &str,
     plan: Arc<OpaqueBatches>,
     views: &[Mat4],

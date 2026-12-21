@@ -15,7 +15,7 @@ use acacia_render::camera::{
 };
 use acacia_render::frame_target::FrameTargetKind;
 use acacia_render::motion::{MOTION, MOTION_FORMAT};
-use acacia_render::{RenderGraph, ViewHistoryStore, ViewKey, ViewShape, ViewTarget};
+use acacia_render::{ViewHistoryStore, ViewKey, ViewShape, ViewTarget, engine::RhiRenderGraph};
 use acacia_rhi::{
     AttachmentOps, Color, Extent3d, LoadOp, StoreOp, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages,
 };
@@ -432,7 +432,7 @@ fn world_sprite_motion_pass_records_frame_and_draws() {
         .with_label("render2d.gpu_test.motion"),
     );
 
-    let mut graph = RenderGraph::new(16, 16);
+    let mut graph = RhiRenderGraph::new(16, 16);
     graph.import_texture("depth", depth_handle);
     graph.import_texture(MOTION, motion_handle);
     motion::build(&mut graph, &world, Some(TextureFormat::Depth32Float), false);

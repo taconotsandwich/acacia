@@ -1,7 +1,7 @@
 use super::*;
 
-fn test_graph() -> RenderGraph {
-    RenderGraph::new(1920, 1080)
+fn test_graph() -> RhiRenderGraph {
+    RhiRenderGraph::new(1920, 1080)
 }
 
 #[test]

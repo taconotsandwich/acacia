@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 use acacia_ecs::{Resource, World};
 use acacia_gpu::api::{BindGroupDescriptor, BindGroupEntry, BindingResource};
 use acacia_gpu::{GpuDevice, GpuDeviceId, GpuError};
-use acacia_render::{RenderGraph, RenderTargetSettings, VirtualResourceId};
+use acacia_render::{RenderTargetSettings, VirtualResourceId, engine::RhiRenderGraph};
 use acacia_render3d::SceneCameraBuffer;
 use acacia_rhi::{TextureAspect, TextureFormat, TextureViewDescriptor};
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
@@ -136,7 +136,7 @@ impl AtmosphereApplyPipelines {
 /// Apply media after the sky and the scene-color snapshot, when present.
 /// The last of those features schedules this pass; standalone fog schedules
 /// it itself. Neither medium requires the other to be present.
-pub fn build_atmosphere_apply(graph: &mut RenderGraph, world: &World) {
+pub fn build_atmosphere_apply(graph: &mut RhiRenderGraph, world: &World) {
     let scene = graph.scene_color().to_owned();
     if !graph.has_resource(&scene) || !graph.has_resource("depth") {
         return;

@@ -3,7 +3,7 @@ use acacia_rhi::TextureFormat;
 
 #[test]
 fn output_sizing_uses_the_native_viewport_without_changing_render_sizing() {
-    let mut graph = RenderGraph::new(32, 16);
+    let mut graph = RhiRenderGraph::new(32, 16);
     graph.set_native_output_rect(40, 20, 64, 32);
     let textures = TextureStore::new();
     assert_eq!(
@@ -26,7 +26,7 @@ fn output_sizing_uses_the_native_viewport_without_changing_render_sizing() {
 
 #[test]
 fn matching_sizing_follows_scaled_virtual_chains() {
-    let mut graph = RenderGraph::new(32, 16);
+    let mut graph = RhiRenderGraph::new(32, 16);
     graph.add_pass("source", |builder| {
         builder.write_color_fixed("source", TextureFormat::Rgba8Unorm, 90, 70);
     });
@@ -47,7 +47,7 @@ fn matching_sizing_follows_scaled_virtual_chains() {
 
 #[test]
 fn matching_sizing_rejects_cycles_and_non_texture_sources() {
-    let mut graph = RenderGraph::new(8, 8);
+    let mut graph = RhiRenderGraph::new(8, 8);
     graph.add_pass("cycle", |builder| {
         builder.write_color("cycle", TextureFormat::Rgba8Unorm);
     });
@@ -59,6 +59,9 @@ fn matching_sizing_rejects_cycles_and_non_texture_sources() {
         },
         dimension: TextureDimension::D2,
         depth_or_array_layers: 1,
+        mip_levels: 1,
+        sample_count: None,
+        default_clear_color: None,
     };
     let sizing = ResourceSizing::Matching {
         resource: VirtualResourceId(0),

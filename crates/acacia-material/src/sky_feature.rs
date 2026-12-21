@@ -8,8 +8,8 @@ use acacia_render::RenderTargetSettings;
 use acacia_render::camera::CurrentRenderCameraOutput;
 use acacia_render::config::FeatureSettingError;
 use acacia_render::config::settings::{enum_field, setting_enum, setting_u32, u32_field};
+use acacia_render::engine::RhiRenderGraph;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
-use acacia_render::graph::RenderGraph;
 use acacia_render3d::skybox::Skybox;
 use acacia_render3d::{EnvironmentPasses, SkyEnvironmentUpdate};
 use acacia_shader::{ShaderError, ShaderLibrary};
@@ -99,7 +99,7 @@ impl AcaciaRenderFeature for AcaciaSkyFeature {
     /// The environment's shared work (the atmosphere's lookup tables and
     /// the capture of the environment the scene is lit by) runs in the
     /// frame graph of every pipeline that draws a sky.
-    fn build_frame(&self, graph: &mut RenderGraph, world: &World) {
+    fn build_frame(&self, graph: &mut RhiRenderGraph, world: &World) {
         let passes = world
             .get_resource::<EnvironmentPasses>()
             .map(|passes| Arc::clone(&passes.0));
@@ -116,7 +116,7 @@ impl AcaciaRenderFeature for AcaciaSkyFeature {
         acacia_post::atmosphere_apply::warm_atmosphere_apply(world)
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         let draws_sky = world.get_resource::<CurrentRenderCameraOutput>().is_some_and(|output| {
             output.draws_sky
                 && output
@@ -149,7 +149,7 @@ impl AcaciaRenderFeature for AcaciaSkyFeature {
 }
 
 impl AcaciaSkyFeature {
-    fn build_cubemap(graph: &mut RenderGraph, world: &World) {
+    fn build_cubemap(graph: &mut RhiRenderGraph, world: &World) {
         let hdr_format = world
             .get_resource::<RenderTargetSettings>()
             .map(|settings| *settings)

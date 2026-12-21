@@ -17,8 +17,8 @@ use acacia_gpu::{
 };
 use acacia_render::{
     AcaciaRenderFeature, AcaciaRenderer, CameraRenderers, CameraSourceKind, CameraViewport, FRAME_TARGET_GRAPH_OUTPUT,
-    FrameTarget, FrameTargetDescriptor, FrameTargetKind, PipelineSlot, RenderCorePlugin, RenderGraph,
-    RenderOutputDescriptor, RenderTargetSettings, drive_render_pipeline,
+    FrameTarget, FrameTargetDescriptor, FrameTargetKind, PipelineSlot, RenderCorePlugin, RenderOutputDescriptor,
+    RenderTargetSettings, drive_render_pipeline, engine::RhiRenderGraph,
 };
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BlendComponent, BlendFactor, BlendOperation,
@@ -121,7 +121,7 @@ impl AcaciaRenderFeature for TallyFeature {
         vec![PipelineSlot::Color(FRAME_TARGET_GRAPH_OUTPUT.into())]
     }
 
-    fn build_frame(&self, graph: &mut RenderGraph, world: &World) {
+    fn build_frame(&self, graph: &mut RhiRenderGraph, world: &World) {
         let tally = world.resource::<Tally>().clone();
         graph.import_texture(TALLY, tally.texture);
         graph.add_pass("add_to_tally", |builder| {
@@ -143,7 +143,7 @@ impl AcaciaRenderFeature for TallyFeature {
         });
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         let tally = world.resource::<Tally>().clone();
         graph.import_texture(TALLY, tally.texture);
         let (x, y, width, height) = graph.native_output_rect();

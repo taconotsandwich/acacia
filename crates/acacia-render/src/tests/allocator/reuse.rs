@@ -1,5 +1,5 @@
 use super::*;
-use crate::graph::RenderGraph;
+use crate::graph::RhiRenderGraph;
 use crate::motion::{MOTION, MOTION_FORMAT};
 use acacia_gpu::GpuTextureId;
 use acacia_rhi::{BufferUsages, TextureFormat};
@@ -14,7 +14,7 @@ fn textures_with_disjoint_lifetimes_share_one_texture() {
     let mut pool = TexturePool::new();
     let mut buffer_pool = BufferPool::new();
 
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     graph.add_pass("p0", |b| {
         b.write_color("a", TextureFormat::Rgba8Unorm);
     });
@@ -71,7 +71,7 @@ fn kept_textures_are_never_shared() {
     let mut pool = TexturePool::new();
     let mut buffer_pool = BufferPool::new();
 
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     graph.add_pass("p0", |b| {
         b.write_color("a", TextureFormat::Rgba8Unorm);
     });
@@ -123,7 +123,7 @@ fn buffers_with_disjoint_lifetimes_share_one_buffer() {
     let mut pool = TexturePool::new();
     let mut buffer_pool = BufferPool::new();
 
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     graph.add_compute_pass("p0", |b| {
         b.write_buffer("a", BufferUsages::STORAGE, 256);
     });
@@ -180,7 +180,7 @@ fn take_texture_keeps_aliased_handle_until_caller_releases_it() {
     let mut pool = TexturePool::new();
     let mut buffer_pool = BufferPool::new();
 
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     graph.add_pass("p0", |b| {
         b.write_color("a", TextureFormat::Rgba8Unorm);
     });
@@ -236,7 +236,7 @@ fn depth_resolve_extends_motion_lifetime_past_its_resolve_position() {
     let mut pool = TexturePool::new();
     let mut buffer_pool = BufferPool::new();
 
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     graph.set_sample_count(4);
     graph.add_pass("opaque", |b| {
         b.write_depth("depth", TextureFormat::Depth32Float);

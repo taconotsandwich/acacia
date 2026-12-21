@@ -3,10 +3,10 @@ use std::collections::HashMap;
 use acacia_ecs::{RenderLayers, World};
 use acacia_rhi::TextureFormat;
 
+use crate::graph::RhiRenderGraph;
 use crate::{
     AcaciaRenderFeature, CameraViewportPixels, CurrentRenderCamera, CurrentRenderView, FRAME_TARGET_GRAPH_OUTPUT,
-    FrameTarget, PipelineSlot, RenderGraph, RenderPassEvent, RenderTargetSettings, camera_pass_rect,
-    collect_camera_viewports,
+    FrameTarget, PipelineSlot, RenderPassEvent, RenderTargetSettings, camera_pass_rect, collect_camera_viewports,
 };
 
 use super::gpu::draw_world_text_entry;
@@ -119,7 +119,7 @@ impl AcaciaRenderFeature for AcaciaWorldTextFeature {
         vec![PipelineSlot::Color(self.target.into())]
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         if graph.is_world_text_interleaved() {
             return;
         }

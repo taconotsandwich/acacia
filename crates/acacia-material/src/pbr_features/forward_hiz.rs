@@ -2,7 +2,7 @@
 
 use acacia_post::AcaciaHiZBuildFeature;
 use acacia_render::RenderPassEvent;
-use acacia_render::graph::RenderGraph;
+use acacia_render::engine::RhiRenderGraph;
 
 use crate::opaque_batches::hiz_history::record_hiz_history_copy;
 
@@ -65,7 +65,7 @@ impl AcaciaRenderFeature for AcaciaForwardHiZFeature {
         self.hiz_build.warm(world, path)
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         if graph.sample_count() > 1
             || graph.has_resource("albedo")
             || graph.has_resource("hiz_pyramid")

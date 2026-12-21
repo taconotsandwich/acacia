@@ -11,7 +11,7 @@ use crate::camera::{
 };
 use crate::debug::compiled_pass_names;
 use crate::feature::AcaciaRenderFeature;
-use crate::graph::RenderGraph;
+use crate::graph::RhiRenderGraph;
 use crate::plugin::RenderCorePlugin;
 use crate::reactive::REACTIVE;
 use crate::target_settings::RenderTargetSettings;
@@ -56,7 +56,7 @@ fn features_register_on_opposite_sides_of_presentation() {
         .line(Vec3::ZERO, Vec3::Y, CoreColor::WHITE);
     world.insert_resource(collect_frame(&Gizmos2D::new(), &g3));
 
-    let mut graph = RenderGraph::new(128, 128);
+    let mut graph = RhiRenderGraph::new(128, 128);
     graph.add_pass("scene", |builder| {
         builder.write_color("hdr", acacia_rhi::TextureFormat::Rgba16Float);
         builder.write_depth("depth", acacia_rhi::TextureFormat::Depth32Float);
@@ -106,7 +106,7 @@ fn depth_feature_draws_vertex_colours_as_authored_under_any_exposure() {
     g3.triangle(Vec3::ZERO, Vec3::X, Vec3::Y, tri_c);
     world.insert_resource(collect_frame(&Gizmos2D::new(), &g3));
 
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     graph.add_pass("scene", |builder| {
         builder.write_color("hdr", acacia_rhi::TextureFormat::Rgba16Float);
         builder.write_depth("depth", acacia_rhi::TextureFormat::Depth32Float);
@@ -177,7 +177,7 @@ fn a_jittered_view_marks_what_its_depth_tested_primitives_cover_reactive() {
         g3.triangle(Vec3::ZERO, Vec3::X, Vec3::Y, CoreColor::WHITE);
         world.insert_resource(collect_frame(&Gizmos2D::new(), &g3));
 
-        let mut graph = RenderGraph::new(64, 64);
+        let mut graph = RhiRenderGraph::new(64, 64);
         graph.add_pass("scene", |builder| {
             builder.write_color("hdr", acacia_rhi::TextureFormat::Rgba16Float);
             builder.write_depth("depth", acacia_rhi::TextureFormat::Depth32Float);
@@ -225,7 +225,7 @@ fn a_2d_view_draws_overlay_primitives_without_the_3d_depth_pass() {
     g2.line(Vec2::ZERO, Vec2::Y, CoreColor::WHITE);
     world.insert_resource(collect_frame(&g2, &Gizmos3D::new()));
 
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     graph.add_pass("scene", |builder| {
         builder.write_color("hdr", acacia_rhi::TextureFormat::Rgba16Float);
         builder.write_depth("depth", acacia_rhi::TextureFormat::Depth32Float);

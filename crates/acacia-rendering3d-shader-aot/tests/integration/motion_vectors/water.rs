@@ -18,7 +18,7 @@ impl AcaciaRenderFeature for Jitter {
         true
     }
 
-    fn build(&self, _graph: &mut RenderGraph, _world: &World) {}
+    fn build(&self, _graph: &mut RhiRenderGraph, _world: &World) {}
 }
 
 fn motion_at(image: &[u8], scale: f32, point: Vec2, expected: Option<Vec2>) {

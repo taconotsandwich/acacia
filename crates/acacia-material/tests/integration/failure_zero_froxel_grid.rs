@@ -13,13 +13,13 @@ use acacia_gpu::GpuTextureId;
 use acacia_post::{AcaciaVolumetricFeature, VolumetricConfig};
 use acacia_render::AcaciaRenderFeature;
 use acacia_render::debug::compiled_pass_names;
-use acacia_render::graph::RenderGraph;
+use acacia_render::engine::RhiRenderGraph;
 use acacia_rhi::{BufferUsages, TextureFormat};
 use glam::UVec3;
 
 /// A lit scene: the lights, then a pass that lights `hdr` and writes `depth`.
-fn lit_scene() -> RenderGraph {
-    let mut graph = RenderGraph::new(1920, 1080);
+fn lit_scene() -> RhiRenderGraph {
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     graph.add_compute_pass("light_cull", |b| {
         b.write_buffer("light_buffer", BufferUsages::STORAGE, 65_536);
     });

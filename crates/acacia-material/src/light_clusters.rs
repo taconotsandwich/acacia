@@ -12,8 +12,8 @@ use acacia_gpu::{GpuBindGroupLayoutId, GpuDevice, GpuDeviceId};
 use acacia_render::RenderPassEvent;
 use acacia_render::config::FeatureSettingError;
 use acacia_render::config::settings::{setting_u32, u32_field};
+use acacia_render::engine::RhiRenderGraph;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPaths};
-use acacia_render::graph::RenderGraph;
 use acacia_render3d::render_camera_3d;
 
 use crate::camera_uniforms::CameraUniformBuffer;
@@ -235,7 +235,7 @@ impl AcaciaRenderFeature for AcaciaLightClustersFeature {
         Ok(())
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         let params = self.cluster_params(graph.viewport_width(), graph.viewport_height(), world);
         let cluster_count = params
             .tile_count_x

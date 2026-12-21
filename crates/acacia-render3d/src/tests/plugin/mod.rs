@@ -7,7 +7,7 @@ use acacia_light3d::{DirectionalLight3D, PointLight3D, SpotLight};
 use acacia_loader::Handle;
 use acacia_mesh::Mesh;
 use acacia_node::{NodeComponentRegistry, NodeDimension, NodePlugin, load_node, save_node, to_toml_string};
-use acacia_render::graph::RenderGraph;
+use acacia_render::engine::RhiRenderGraph;
 use acacia_render::settings::AcaciaRenderPipelineAsset;
 use glam::{Vec2, Vec3};
 use uuid::Uuid;
@@ -18,7 +18,7 @@ use crate::components::MaterialId;
 fn plugin_registers_render_graph() {
     let mut app = App::new();
     app.add_plugin(RenderPlugin3D);
-    let graph = app.world.resource::<RenderGraph>();
+    let graph = app.world.resource::<RhiRenderGraph>();
     assert_eq!(graph.pass_count(), 0);
     assert_eq!(graph.resource_count(), 0);
     let _ = app.world.resource::<BillboardQuadGpuMesh>();

@@ -2,7 +2,7 @@ use acacia_core::{SettingBlock, SettingSchema};
 use acacia_ecs::World;
 
 use crate::config::FeatureSettingError;
-use crate::graph::RenderGraph;
+use crate::graph::RhiRenderGraph;
 
 /// Error warming render pipelines before drawing a frame.
 #[derive(Debug, thiserror::Error)]
@@ -224,7 +224,7 @@ pub trait AcaciaRenderFeature: Send + Sync + 'static {
     }
 
     /// Add passes to the render graph.
-    fn build(&self, graph: &mut RenderGraph, world: &World);
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World);
 
     fn warm(&self, _world: &World, _path: RenderingPath) -> Result<(), PipelineWarmupError> {
         Ok(())
@@ -238,7 +238,7 @@ pub trait AcaciaRenderFeature: Send + Sync + 'static {
     /// graph in textures and buffers the feature imports, for the outputs
     /// to read. A feature in several pipelines builds its frame passes
     /// once.
-    fn build_frame(&self, _graph: &mut RenderGraph, _world: &World) {}
+    fn build_frame(&self, _graph: &mut RhiRenderGraph, _world: &World) {}
 
     /// Whether this feature is currently active. Inactive features are skipped.
     fn is_active(&self) -> bool {

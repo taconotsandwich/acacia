@@ -27,7 +27,7 @@ use acacia_gpu::{GpuDevice, GpuError};
 use acacia_render::RenderPassEvent;
 use acacia_render::camera::{CurrentRenderCamera, CurrentRenderCameraOutput, ExposureMode};
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
-use acacia_render::{CurrentViewHistory, RenderGraph, ViewHistoryStore, ViewKey};
+use acacia_render::{CurrentViewHistory, ViewHistoryStore, ViewKey, engine::RhiRenderGraph};
 use acacia_render3d::{Camera3D, ExposureMetering, adapt_automatic_exposure, camera_3d_exposure_mode};
 use acacia_rhi::{BufferUsages, SubmissionId};
 use glam::{UVec2, Vec2};
@@ -267,7 +267,7 @@ impl AcaciaRenderFeature for AcaciaExposureMeterFeature {
         vec![PipelineSlot::Color("hdr".into())]
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         if !graph.has_resource(graph.scene_color()) {
             return;
         }

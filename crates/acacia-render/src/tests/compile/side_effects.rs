@@ -1,7 +1,7 @@
 use super::*;
 
-fn graph_with_side_effect(kind: crate::pass::PassKind, enabled: bool) -> RenderGraph {
-    let mut graph = RenderGraph::new(64, 64);
+fn graph_with_side_effect(kind: crate::pass::PassKind, enabled: bool) -> RhiRenderGraph {
+    let mut graph = RhiRenderGraph::new(64, 64);
     graph.add_compute_pass("inputs", |b| {
         b.write_color("depth", acacia_rhi::TextureFormat::R32Float);
         b.write_buffer("data", acacia_rhi::BufferUsages::STORAGE, 16);
@@ -79,7 +79,7 @@ fn side_effect_declaration_invalidates_the_compiled_cache() {
 
 #[test]
 fn side_effects_without_reads_or_tracked_outputs_remain_live() {
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     graph.add_compute_pass("external_only", |b| b.set_side_effect());
     graph.add_pass("output", |b| {
         b.write_color("color", acacia_rhi::TextureFormat::Rgba8Unorm);

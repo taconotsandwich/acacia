@@ -1,4 +1,4 @@
-use acacia_render::{AcaciaRenderFeature, PipelineSlot, RenderGraph};
+use acacia_render::{AcaciaRenderFeature, PipelineSlot, engine::RhiRenderGraph};
 
 use super::*;
 
@@ -27,7 +27,7 @@ impl AcaciaRenderFeature for TestFeature {
         Vec::new()
     }
 
-    fn build(&self, _graph: &mut RenderGraph, _world: &acacia_ecs::World) {}
+    fn build(&self, _graph: &mut RhiRenderGraph, _world: &acacia_ecs::World) {}
 }
 
 #[test]

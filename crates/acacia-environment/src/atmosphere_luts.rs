@@ -18,7 +18,7 @@ use acacia_ecs::{Active, Resource, World};
 use acacia_gpu::api::BindGroupLayout;
 use acacia_gpu::{BindGroupStore, GpuDevice, GpuDeviceId, GpuTextureId, TextureStore};
 use acacia_material::CameraUniformBuffer;
-use acacia_render::{RenderGraph, RenderTargetSettings};
+use acacia_render::{RenderTargetSettings, engine::RhiRenderGraph};
 use acacia_render3d::{AuthoredSkyCubemap, CloudQuality, EnvironmentPassBuilder, SkyEnvironmentUpdate};
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
 
@@ -130,7 +130,7 @@ impl AtmosphereLuts {
         }
     }
 
-    fn build_output_tables(&self, graph: &mut RenderGraph) {
+    fn build_output_tables(&self, graph: &mut RhiRenderGraph) {
         if self.output_tables
             && !graph.has_resource(TRANSMITTANCE_LUT)
             && let Some(build) = self.output.pending()
@@ -205,7 +205,7 @@ impl AtmosphereLuts {
 }
 
 impl LutBuild {
-    fn add_passes(self, graph: &mut RenderGraph) {
+    fn add_passes(self, graph: &mut RhiRenderGraph) {
         let handles: [(&str, GpuTextureId); 2] = [
             (TRANSMITTANCE_LUT, self.gpu.transmittance),
             (MULTISCATTERING_LUT, self.gpu.multiscattering),
@@ -240,7 +240,7 @@ impl EnvironmentPassBuilder for AtmospherePasses {
         crate::cloud_shadows::prepare_frame(world)
     }
 
-    fn build_frame(&self, graph: &mut RenderGraph, world: &World, update: SkyEnvironmentUpdate) {
+    fn build_frame(&self, graph: &mut RhiRenderGraph, world: &World, update: SkyEnvironmentUpdate) {
         crate::cloud_shadows::build_frame(graph, world);
         if let Some(build) = world.get_resource::<AtmosphereLuts>().and_then(|luts| luts.pending()) {
             build.add_passes(graph);
@@ -248,22 +248,22 @@ impl EnvironmentPassBuilder for AtmospherePasses {
         crate::environment_capture::add_capture(graph, world, update);
     }
 
-    fn build_clouds(&self, graph: &mut RenderGraph, world: &World, quality: CloudQuality) {
+    fn build_clouds(&self, graph: &mut RhiRenderGraph, world: &World, quality: CloudQuality) {
         crate::cloud_render::build_march(graph, world, quality);
     }
 
-    fn composite_clouds(&self, graph: &mut RenderGraph, world: &World) {
+    fn composite_clouds(&self, graph: &mut RhiRenderGraph, world: &World) {
         crate::cloud_render::build_composite(graph, world);
     }
 
-    fn build_aerial(&self, graph: &mut RenderGraph, world: &World, slices: u32) -> bool {
+    fn build_aerial(&self, graph: &mut RhiRenderGraph, world: &World, slices: u32) -> bool {
         aerial::build(graph, world, slices)
     }
 
     /// The sky-view table, for a view whose sky is the atmosphere's: the
     /// sky is the table's one reader, and the graph refuses a pass whose
     /// result nothing reads.
-    fn build_view(&self, graph: &mut RenderGraph, world: &World) {
+    fn build_view(&self, graph: &mut RhiRenderGraph, world: &World) {
         let Some((gpu, _, _)) = atmosphere_sky(world) else {
             return;
         };
@@ -279,7 +279,7 @@ impl EnvironmentPassBuilder for AtmospherePasses {
         });
     }
 
-    fn build_sky(&self, graph: &mut RenderGraph, world: &World) -> bool {
+    fn build_sky(&self, graph: &mut RhiRenderGraph, world: &World) -> bool {
         let Some((lut, sky, settings)) = atmosphere_sky(world) else {
             return false;
         };

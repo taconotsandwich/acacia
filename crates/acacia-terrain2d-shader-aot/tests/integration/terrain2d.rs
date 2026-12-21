@@ -10,8 +10,8 @@ use acacia_image::{ImageFormat, ImageLoader, Texture};
 use acacia_light2d::{AcaciaLightRenderFeature2D, LightActive2D, LightPlugin2D};
 use acacia_loader::AssetServer;
 use acacia_render::{
-    AcaciaRenderer, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind, RenderGraph, RenderTargetSettings,
-    ScreenSize, feature::AcaciaRenderFeature,
+    AcaciaRenderer, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind, RenderTargetSettings, ScreenSize,
+    engine::RhiRenderGraph, feature::AcaciaRenderFeature,
 };
 use acacia_render2d::{
     AcaciaSpritesFeature, Camera2D, PixelsPerUnit, RenderPlugin2D, SPRITE_NORMAL_TARGET, Sprite, SpritePlugin,
@@ -155,7 +155,7 @@ fn fixture(gpu: &GpuDevice, lit: bool, normal_rgba: [u8; 4], reflected: bool) ->
 
 fn draw(app: &mut App, gpu: &GpuDevice, color: GpuTextureId, normal: GpuTextureId) -> TextureStore {
     app.run_frame(FrameExecution::RenderOnly);
-    let mut graph = RenderGraph::new(SIZE, SIZE);
+    let mut graph = RhiRenderGraph::new(SIZE, SIZE);
     graph.import_texture(FRAME_TARGET_GRAPH_OUTPUT, color);
     graph.import_texture(SPRITE_NORMAL_TARGET, normal);
     if app.world.get_resource::<LightActive2D>().is_some() {

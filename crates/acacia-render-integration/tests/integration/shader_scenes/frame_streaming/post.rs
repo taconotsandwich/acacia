@@ -8,8 +8,8 @@ use acacia_post::{
     AcaciaAntiAliasingFeature, AcaciaBloomFeature, AcaciaColorGradingFeature, AcaciaHiZBuildFeature, AcaciaSsaoFeature,
     AcaciaSsrFeature, AcaciaTonemapFeature, AcaciaVolumetricFeature,
 };
+use acacia_render::engine::RhiRenderGraph;
 use acacia_render::feature::AcaciaRenderFeature;
-use acacia_render::graph::RenderGraph;
 use acacia_render::{
     CurrentViewHistory, FrameTargetKind, RenderTargetSettings, ViewHistoryStore, ViewKey, ViewShape, ViewTarget,
 };
@@ -81,7 +81,7 @@ fn draw(
     features: &[Box<dyn AcaciaRenderFeature>],
     target: GpuTextureId,
 ) {
-    let mut graph = RenderGraph::new(SIZE, SIZE);
+    let mut graph = RhiRenderGraph::new(SIZE, SIZE);
     graph.add_pass("scene", |pass| {
         pass.write_color("hdr", TextureFormat::Rgba16Float);
         pass.write_depth("depth", TextureFormat::Depth32Float);

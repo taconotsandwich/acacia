@@ -2,7 +2,7 @@ use std::borrow::Cow;
 
 use acacia_ecs::World;
 use acacia_render::{
-    AcaciaRenderFeature, AcaciaRenderer, PipelineSlot, RenderGraph, RenderPassEvent, RenderTargetSettings,
+    AcaciaRenderFeature, AcaciaRenderer, PipelineSlot, RenderPassEvent, RenderTargetSettings, engine::RhiRenderGraph,
 };
 
 use crate::gpu::{LineGpuResources, LineRenderTarget, line_color_format};
@@ -67,7 +67,7 @@ impl AcaciaRenderFeature for AcaciaLineRenderFeature {
         ]
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         let settings = world
             .get_resource::<RenderTargetSettings>()
             .map(|settings| *settings)

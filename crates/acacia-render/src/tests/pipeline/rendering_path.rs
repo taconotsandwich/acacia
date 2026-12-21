@@ -16,7 +16,7 @@ impl AcaciaRenderFeature for PathFeature {
     fn name(&self) -> &str {
         self.id
     }
-    fn build(&self, _graph: &mut RenderGraph, _world: &World) {}
+    fn build(&self, _graph: &mut RhiRenderGraph, _world: &World) {}
     fn rendering_paths(&self) -> RenderingPaths {
         self.paths
     }

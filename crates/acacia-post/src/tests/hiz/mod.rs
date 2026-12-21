@@ -72,7 +72,7 @@ fn each_mip_starts_after_every_texel_of_the_mips_before_it() {
 
 #[test]
 fn hiz_builds_compute_pass() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     let world = World::new();
 
     // Provide depth_linear that hiz_build reads
@@ -87,7 +87,7 @@ fn hiz_builds_compute_pass() {
 
 #[test]
 fn hiz_appears_in_compiled_graph() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     let world = World::new();
 
     // Provide depth -> depth_copy -> depth_linear -> hiz_build
@@ -123,7 +123,7 @@ fn hiz_appears_in_compiled_graph() {
 
 #[test]
 fn full_depth_pipeline_pass_order() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     let world = World::new();
 
     graph.add_pass("gbuffer", |b| {
@@ -169,7 +169,7 @@ fn odd_dimension_pyramid_layout_matches_shifted_mips() {
 
 #[test]
 fn hiz_skips_pass_when_depth_linear_absent() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     let world = World::new();
 
     AcaciaHiZBuildFeature::new().build(&mut graph, &world);

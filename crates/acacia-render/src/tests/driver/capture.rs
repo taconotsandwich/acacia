@@ -41,7 +41,7 @@ impl AcaciaRenderFeature for CaptureFeature {
     fn produces(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color(self.output.into())]
     }
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         let (_, _, width, height) = graph.viewport_rect();
         world.resource::<Built>().0.lock().unwrap().push((
             self.id,
@@ -79,7 +79,7 @@ fn captures_keep_the_scene_at_native_size_without_post_or_its_dependants() {
     }
     world.insert_resource(pipeline);
     world.insert_resource(Built::default());
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     let target = frame_target();
     let settings = RenderTargetSettings {
         render_scale: 0.5,
@@ -141,7 +141,7 @@ fn partial_capture_keeps_the_authored_scene_clear() {
     }));
     world.insert_resource(pipeline);
     world.insert_resource(Built::default());
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     let target = frame_target();
     let settings = RenderTargetSettings::default();
     let clear = acacia_rhi::Color {

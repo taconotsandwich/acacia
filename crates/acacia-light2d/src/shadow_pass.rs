@@ -16,8 +16,8 @@
 use acacia_ecs::{Resource, World};
 use acacia_gpu::{GpuDevice, StreamedBuffer};
 use acacia_render::RenderPassEvent;
+use acacia_render::engine::RhiRenderGraph;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
-use acacia_render::graph::RenderGraph;
 use acacia_rhi::BufferUsages;
 
 use crate::frame_prep::SHADOW_LIGHT_SOFT_CAP;
@@ -106,7 +106,7 @@ impl AcaciaRenderFeature for AcaciaShadowRenderFeature2D {
         vec![PipelineSlot::Color(SHADOW_MAP_2D_NAME.into())]
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         let shader_package = crate::shader_package::fixed(world, "shadow2d");
         graph.add_compute_pass("shadow2d", move |b| {
             let shadow_id = b.write_color_fixed(

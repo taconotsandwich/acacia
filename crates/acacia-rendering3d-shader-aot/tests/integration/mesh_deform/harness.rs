@@ -12,7 +12,7 @@ use acacia_gpu::{
 };
 #[cfg(feature = "acacia-animation3d")]
 use acacia_mesh::{Mesh, SURFACE_VERTEX_STRIDE, SurfaceVertex};
-use acacia_render::{AcaciaRenderFeature, RenderGraph};
+use acacia_render::{AcaciaRenderFeature, engine::RhiRenderGraph};
 use acacia_render3d::{
     AcaciaSkinnedMeshDeformFeature, SKINNED_DEFORMATION_READY, SkinnedMeshDeformerGpu, SkinnedMeshGpuStore,
 };
@@ -37,7 +37,7 @@ pub(crate) fn deformer_store(gpu: &GpuDevice) -> SkinnedMeshGpuStore {
 /// Runs the dispatches the store in `world` queued, as a frame's render
 /// graph does.
 pub(crate) fn run_deformation(gpu: &GpuDevice, world: &World, buffers: &mut BufferStore) {
-    let mut graph = RenderGraph::new(1, 1);
+    let mut graph = RhiRenderGraph::new(1, 1);
     AcaciaSkinnedMeshDeformFeature.build(&mut graph, world);
     graph.set_output(SKINNED_DEFORMATION_READY);
     graph

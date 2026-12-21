@@ -81,7 +81,7 @@ fn build_creates_cluster_buffers() {
         cluster_count_z: 8,
         max_lights_per_cluster: 32,
     });
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     let world = World::new();
     feature.build(&mut graph, &world);
 
@@ -93,7 +93,7 @@ fn build_creates_cluster_buffers() {
 #[test]
 fn opaque_pass_keeps_the_light_clusters_pass_live() {
     let feature = AcaciaLightClustersFeature::new();
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     let world = World::new();
     feature.build(&mut graph, &world);
     crate::features::AcaciaOpaqueFeature.build(&mut graph, &world);

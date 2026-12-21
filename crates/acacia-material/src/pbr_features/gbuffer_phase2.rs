@@ -8,7 +8,7 @@ use acacia_gpu::api::{
 };
 use acacia_gpu::{GpuDevice, GpuError, StreamedBuffer};
 use acacia_render::RenderPassEvent;
-use acacia_render::graph::RenderGraph;
+use acacia_render::engine::RhiRenderGraph;
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferUsages, ShaderStages, StorageTextureAccess,
     TextureAspect, TextureFormat, TextureSampleType, TextureViewDescriptor, TextureViewDimension,
@@ -87,7 +87,7 @@ pub(super) fn warm_depth_copy_pipeline(world: &World) -> Result<(), acacia_rende
 
 /// Add a compute pass that copies single-sampled `depth` into `depth_linear`
 /// for HiZ pyramid construction without claiming SSR's `DepthCopy` producer slot.
-pub(super) fn add_depth_copy_compute_pass(graph: &mut RenderGraph, world: &World, pass_name: &'static str) {
+pub(super) fn add_depth_copy_compute_pass(graph: &mut RhiRenderGraph, world: &World, pass_name: &'static str) {
     let vp_width = graph.viewport_width();
     let vp_height = graph.viewport_height();
     let shader_package = world
@@ -195,7 +195,7 @@ impl AcaciaRenderFeature for AcaciaPhase1DepthCopyFeature {
         warm_depth_copy_pipeline(world)
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         if graph.sample_count() > 1 || !graph.has_resource("depth") {
             return;
         }
@@ -281,7 +281,7 @@ impl AcaciaRenderFeature for AcaciaGBufferPhase2Feature {
         warm_opaque_compaction_pipeline(world)
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         let has_phase2_draws = add_hiz_phase2_compaction_passes(
             graph,
             world,

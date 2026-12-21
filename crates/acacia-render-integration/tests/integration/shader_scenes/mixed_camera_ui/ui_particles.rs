@@ -11,8 +11,8 @@ use acacia_loader::AssetServer;
 use acacia_node::NodeAsset;
 use acacia_particles2d::{CpuParticleSystem2D, ParticlePlugin2D, ParticleRenderPlugin2D};
 use acacia_render::{
-    AcaciaRenderer, CameraClearMode, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind, RenderGraph,
-    RenderTargetSettings, ScreenSize,
+    AcaciaRenderer, CameraClearMode, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind, RenderTargetSettings,
+    ScreenSize, engine::RhiRenderGraph,
 };
 use acacia_render2d::{Camera2D, Camera2DJobsPlugin, PixelsPerUnit, RenderPlugin2D, SpritePlugin};
 use acacia_rhi::TextureFormat;
@@ -284,7 +284,7 @@ fn vfx_view_presents_rendered_2d_particles_from_camera_render_texture() {
     app.add_resource(ShaderVariantCache::new(shaders));
     app.add_resource(RenderTargetSettings::default());
     app.add_resource(AcaciaRenderer::new());
-    app.add_resource(RenderGraph::new(SIZE, SIZE));
+    app.add_resource(RhiRenderGraph::new(SIZE, SIZE));
     app.add_resource(ScreenSize::new(SIZE, SIZE));
     app.add_resource(WindowState {
         width: SIZE,

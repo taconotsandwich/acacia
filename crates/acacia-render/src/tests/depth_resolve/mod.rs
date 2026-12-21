@@ -6,13 +6,13 @@ use acacia_gpu::{
 use acacia_rhi::{Color, TextureFormat};
 
 use crate::error::RenderGraphError;
-use crate::graph::RenderGraph;
+use crate::graph::RhiRenderGraph;
 use crate::motion::{MOTION, MOTION_FORMAT};
 use crate::timestamp_test_support::Fixture;
 
 /// Draws "depth", samples it twice, draws over it, then samples it again.
-fn sampled_depth_graph(sample_count: u32) -> RenderGraph {
-    let mut graph = RenderGraph::new(64, 64);
+fn sampled_depth_graph(sample_count: u32) -> RhiRenderGraph {
+    let mut graph = RhiRenderGraph::new(64, 64);
     graph.set_sample_count(sample_count);
     graph.add_pass("opaque", |b| {
         b.write_color("hdr", TextureFormat::Rgba16Float);
@@ -44,7 +44,7 @@ fn sampled_depth_graph(sample_count: u32) -> RenderGraph {
 }
 
 /// The passes resolved before, by name.
-fn resolved_before(graph: &RenderGraph) -> Vec<String> {
+fn resolved_before(graph: &RhiRenderGraph) -> Vec<String> {
     let compiled = graph.compile().unwrap();
     let depth = graph.resource_names["depth"];
     compiled
@@ -79,7 +79,7 @@ fn samplers_share_a_resolve_until_a_pass_draws_into_depth_again() {
 /// against the multisampled depth and samples its resolve.
 #[test]
 fn a_pass_sampling_the_depth_it_draws_over_resolves_it_first() {
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     graph.set_sample_count(4);
     graph.add_pass("opaque", |b| {
         b.write_color("hdr", TextureFormat::Rgba16Float);
@@ -97,8 +97,8 @@ fn a_pass_sampling_the_depth_it_draws_over_resolves_it_first() {
 }
 
 /// Draws "depth", then "motion" against it, then samples one of them.
-fn motion_graph(sample_count: u32, sampled: &'static str) -> RenderGraph {
-    let mut graph = RenderGraph::new(64, 64);
+fn motion_graph(sample_count: u32, sampled: &'static str) -> RhiRenderGraph {
+    let mut graph = RhiRenderGraph::new(64, 64);
     graph.set_sample_count(sample_count);
     graph.add_pass("opaque", |b| {
         b.write_color("hdr", TextureFormat::Rgba16Float);
@@ -122,7 +122,7 @@ fn motion_graph(sample_count: u32, sampled: &'static str) -> RenderGraph {
 }
 
 /// The resolves the graph plans: `(pass resolved before, resolves motion)`.
-fn motion_resolves(graph: &RenderGraph) -> Vec<(String, bool)> {
+fn motion_resolves(graph: &RhiRenderGraph) -> Vec<(String, bool)> {
     let compiled = graph.compile().unwrap();
     let motion = graph.resource_names[MOTION];
     compiled
@@ -195,7 +195,7 @@ fn sampling_multisampled_depth_without_a_resolve_fails_to_execute() {
 /// resolves in the pass that draws it.
 #[test]
 fn a_pass_sampling_a_multisampled_integer_target_resolves_it_first() {
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     graph.set_sample_count(4);
     graph.add_pass("gbuffer", |b| {
         b.write_color("albedo", TextureFormat::Rgba8Unorm);
@@ -227,7 +227,7 @@ fn a_pass_sampling_a_multisampled_integer_target_resolves_it_first() {
 
 #[test]
 fn packed_alpha_uses_the_existing_nearest_sample_resolve() {
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     graph.set_sample_count(4);
     graph.add_pass("geometry", |b| {
         b.write_color("emissive", TextureFormat::Rgba16Float);
@@ -279,7 +279,7 @@ fn packed_alpha_uses_the_existing_nearest_sample_resolve() {
 
 #[test]
 fn an_explicit_multisample_reader_keeps_samples_until_its_read() {
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     graph.set_sample_count(4);
     graph.add_pass("first", |b| {
         b.write_color("hdr", TextureFormat::Rgba16Float);
@@ -300,7 +300,7 @@ fn an_explicit_multisample_reader_keeps_samples_until_its_read() {
 
 #[test]
 fn changing_the_alpha_model_association_invalidates_the_compiled_plan() {
-    let mut graph = RenderGraph::new(16, 16);
+    let mut graph = RhiRenderGraph::new(16, 16);
     graph.set_sample_count(4);
     graph.add_pass("geometry", |b| {
         b.write_color("emissive", TextureFormat::Rgba16Float);
@@ -331,7 +331,7 @@ fn changing_the_alpha_model_association_invalidates_the_compiled_plan() {
 
 #[test]
 fn an_earlier_colour_reader_resolves_with_both_raw_material_inputs() {
-    let mut graph = RenderGraph::new(32, 32);
+    let mut graph = RhiRenderGraph::new(32, 32);
     graph.set_sample_count(4);
     graph.add_pass("geometry", |b| {
         b.write_color("emissive", TextureFormat::Rgba16Float);

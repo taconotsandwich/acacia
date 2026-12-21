@@ -41,7 +41,7 @@ impl AcaciaRenderFeature for AcaciaOpaqueFeature {
         crate::warmup::warm_pass(world, WarmPass::Builtin { transparent: false }, path)
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         Self::build_unlit_forward(graph, world);
     }
 }

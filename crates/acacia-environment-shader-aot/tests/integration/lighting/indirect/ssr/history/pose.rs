@@ -3,7 +3,7 @@ use acacia_ecs::{Resource, World};
 use acacia_render::camera::CameraRenderType;
 use acacia_render::{
     AcaciaRenderFeature, AcaciaRenderer, CameraRenderers, CameraSourceKind, CurrentRenderCamera, CurrentRenderView,
-    CurrentViewHistory, KindCameras, RenderFrame, RenderGraph, RenderOutputDescriptor, ViewKey,
+    CurrentViewHistory, KindCameras, RenderFrame, RenderOutputDescriptor, ViewKey, engine::RhiRenderGraph,
 };
 use acacia_render3d::{Camera3D, render_camera_3d};
 use glam::Mat4;
@@ -32,7 +32,7 @@ impl AcaciaRenderFeature for ObserveOutput {
     fn name(&self) -> &str {
         "SSR actual output pose witness"
     }
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         let observed = world
             .get_resource::<CurrentRenderView>()
             .zip(world.get_resource::<CurrentViewHistory>())

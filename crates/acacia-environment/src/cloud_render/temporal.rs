@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use acacia_ecs::World;
 use acacia_gpu::{GpuError, GpuTextureId, api::Buffer};
-use acacia_render::{CurrentViewHistory, RenderConvergence, RenderGraph, camera::CurrentRenderView};
+use acacia_render::{CurrentViewHistory, RenderConvergence, camera::CurrentRenderView, engine::RhiRenderGraph};
 use acacia_render3d::CloudQuality;
 use acacia_rhi::{BufferDescriptor, BufferUsages};
 use glam::Mat4;
@@ -52,7 +52,7 @@ pub(super) struct TemporalPass {
 
 impl TemporalPass {
     pub fn prepare(
-        graph: &mut RenderGraph,
+        graph: &mut RhiRenderGraph,
         world: &World,
         prepared: &PreparedCloudView,
         quality: CloudQuality,
@@ -210,7 +210,12 @@ impl TemporalPass {
         Ok(())
     }
 
-    pub fn add_resolve(self: Arc<Self>, graph: &mut RenderGraph, state: &CloudRender, camera: acacia_gpu::GpuBufferId) {
+    pub fn add_resolve(
+        self: Arc<Self>,
+        graph: &mut RhiRenderGraph,
+        state: &CloudRender,
+        camera: acacia_gpu::GpuBufferId,
+    ) {
         let Some(frame) = self.frame else {
             return;
         };

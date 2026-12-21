@@ -2,7 +2,7 @@ use acacia_core::AssetId;
 use acacia_core::SettingBlend;
 use acacia_ecs::WorldTransform3D;
 use acacia_loader::Handle;
-use acacia_render::{AcaciaRenderFeature, RenderGraph};
+use acacia_render::{AcaciaRenderFeature, engine::RhiRenderGraph};
 use acacia_zone::engine::Zones;
 use acacia_zone::{Zone2D, Zone3D, ZoneLayerMask, ZoneOverrideRegistry, ZoneProfile, ZoneQuery, ZoneShape3D};
 use glam::{Quat, Vec2, Vec3};
@@ -181,7 +181,7 @@ const HDR: acacia_rhi::TextureFormat = acacia_rhi::TextureFormat::Rgba16Float;
 /// The passes that run when `features` build a view of `world` between a
 /// lighting pass and the presentation of `ldr`, in order.
 fn passes_that_run(world: &World, features: &[&dyn AcaciaRenderFeature]) -> Vec<String> {
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     graph.add_pass("lighting", |b| {
         b.write_color("hdr", HDR);
     });

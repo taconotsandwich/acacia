@@ -26,7 +26,7 @@ impl AcaciaRenderFeature for TaggedFeature {
     fn order(&self) -> i32 {
         self.place.map_or(0, |(_, order)| order)
     }
-    fn build(&self, _graph: &mut crate::RenderGraph, _world: &World) {}
+    fn build(&self, _graph: &mut crate::graph::RhiRenderGraph, _world: &World) {}
 }
 
 /// Where the built-in feature `id` draws, for the ones these tests stand in

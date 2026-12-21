@@ -11,7 +11,8 @@ use acacia_gpu::{BindGroupStore, BufferPool, BufferStore, PipelineCache, Sampler
 use acacia_render::shader_registry::VARIANT_SETS;
 use acacia_render::{
     AcaciaRenderFeature, AcaciaSelectionOutlineFeature, CurrentRenderView, FRAME_TARGET_GRAPH_OUTPUT, OutlineKind,
-    OutlineShape, OutlineStyle, RenderCorePlugin, RenderGraph, RenderTargetSettings, RenderViewSpace, SelectionOutline,
+    OutlineShape, OutlineStyle, RenderCorePlugin, RenderTargetSettings, RenderViewSpace, SelectionOutline,
+    engine::RhiRenderGraph,
 };
 use acacia_rhi::{
     BufferDataLayout, Extent3d, Origin3d, TextureAspect, TextureDescriptor, TextureDimension, TextureFormat,
@@ -123,7 +124,7 @@ fn render_outline(kind: OutlineKind, style: OutlineStyle, format: TextureFormat)
     )
     .unwrap();
 
-    let mut graph = RenderGraph::new(SIZE, SIZE);
+    let mut graph = RhiRenderGraph::new(SIZE, SIZE);
     graph.import_texture(FRAME_TARGET_GRAPH_OUTPUT, target);
     AcaciaSelectionOutlineFeature.build(&mut graph, &app.world);
     graph.set_output(FRAME_TARGET_GRAPH_OUTPUT);

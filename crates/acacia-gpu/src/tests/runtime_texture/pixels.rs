@@ -111,7 +111,10 @@ fn from_u8_maps_each_texture_format_code() {
         (6, Some(TextureFormat::Rg8Unorm)),
         (7, Some(TextureFormat::R8Unorm)),
         (8, Some(TextureFormat::Rg16Float)),
-        (9, None),
+        (9, Some(TextureFormat::Depth32Float)),
+        (10, Some(TextureFormat::Depth24Plus)),
+        (11, Some(TextureFormat::Depth24PlusStencil8)),
+        (12, None),
         (255, None),
     ];
     for (code, format) in expected {

@@ -16,7 +16,7 @@ fn composite_feature_requires_ldr_and_produces_frame_target() {
 
 #[test]
 fn composite_output_rect_stays_native_when_render_extent_is_scaled() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     graph.set_viewport_rect(0, 0, 960, 540);
     graph.set_native_output_rect(0, 0, 1920, 1080);
 
@@ -25,7 +25,7 @@ fn composite_output_rect_stays_native_when_render_extent_is_scaled() {
 
 #[test]
 fn composite_builds_pass_reading_ldr_and_writing_swapchain() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     graph.add_pass("tonemap", |b| {
         b.write_color("ldr", TextureFormat::Rgba8UnormSrgb);
     });
@@ -43,7 +43,7 @@ fn composite_builds_pass_reading_ldr_and_writing_swapchain() {
 
 #[test]
 fn composite_prefers_anti_aliased_ldr_when_present() {
-    let mut graph = RenderGraph::new(1920, 1080);
+    let mut graph = RhiRenderGraph::new(1920, 1080);
     graph.add_pass("tonemap", |b| {
         b.write_color("ldr", TextureFormat::Rgba8UnormSrgb);
     });

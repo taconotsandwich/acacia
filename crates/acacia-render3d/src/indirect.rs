@@ -12,8 +12,8 @@ use acacia_core::{SettingBlock, SettingSchema};
 use acacia_render::RenderPassEvent;
 use acacia_render::config::FeatureSettingError;
 use acacia_render::config::settings::{bool_field, setting_bool, setting_u32, u32_field};
+use acacia_render::engine::RhiRenderGraph;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
-use acacia_render::graph::RenderGraph;
 
 /// Mirrors wgpu's `DrawIndexedIndirectArgs` layout for indirect draw calls.
 #[repr(C)]
@@ -494,7 +494,7 @@ impl AcaciaRenderFeature for AcaciaIndirectDrawFeature {
         vec![PipelineSlot::Buffer("indirect_draw_args".into())]
     }
 
-    fn build(&self, graph: &mut RenderGraph, _world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, _world: &World) {
         let size = self.indirect_args_size();
         graph.add_compute_pass("prepare_indirect_draws", |b| {
             b.write_buffer(

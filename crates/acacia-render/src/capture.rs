@@ -3,7 +3,8 @@ use acacia_gpu::api::{CommandEncoderDescriptor, TexelCopyTextureInfo};
 use acacia_gpu::{GpuDevice, GpuTextureId, TexturePool, TextureStore};
 use acacia_rhi::{Extent3d, Origin3d, TextureAspect, TextureDimension, TextureUsages};
 
-use crate::{CameraViewportPixels, RenderGraph};
+use crate::CameraViewportPixels;
+use crate::graph::RhiRenderGraph;
 
 pub const SCENE_COLOR_GRAPH_TEXTURE: &str = "hdr";
 
@@ -14,7 +15,7 @@ pub(crate) struct CaptureSource {
     release: bool,
 }
 
-pub(crate) fn keep_capture_source(graph: &mut RenderGraph) -> CaptureSource {
+pub(crate) fn keep_capture_source(graph: &mut RhiRenderGraph) -> CaptureSource {
     let name = graph.scene_color().to_owned();
     let release = !graph.kept.contains(&name);
     graph.keep_texture(&name);

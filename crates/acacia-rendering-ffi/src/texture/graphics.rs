@@ -189,7 +189,11 @@ fn read_runtime_texture_pixel(
             0.0,
             1.0,
         ]),
-        GpuTextureFormat::Rgba32Float | GpuTextureFormat::Rg11B10Ufloat => None,
+        GpuTextureFormat::Rgba32Float
+        | GpuTextureFormat::Rg11B10Ufloat
+        | GpuTextureFormat::Depth32Float
+        | GpuTextureFormat::Depth24Plus
+        | GpuTextureFormat::Depth24PlusStencil8 => None,
     }
 }
 

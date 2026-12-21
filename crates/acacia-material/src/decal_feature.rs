@@ -3,8 +3,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use acacia_ecs::{Active, Entity, RenderLayers, World, WorldTransform3D};
 use acacia_gpu::StreamedBuffers;
 use acacia_render::RenderPassEvent;
+use acacia_render::engine::RhiRenderGraph;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPath, RenderingPaths};
-use acacia_render::graph::RenderGraph;
 use acacia_render::{CurrentRenderCamera, RenderTargetSettings};
 use acacia_render3d::{Camera3D, Decal, DecalChannels, MaterialId};
 use glam::{Mat4, Vec3};
@@ -131,7 +131,7 @@ impl AcaciaRenderFeature for AcaciaDecalFeature {
         ]
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         let sample_count = world
             .get_resource::<RenderTargetSettings>()
             .map(|settings| *settings)

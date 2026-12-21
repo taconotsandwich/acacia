@@ -56,8 +56,27 @@ pub const fn texture_format_from_u8(v: u8) -> Option<TextureFormat> {
         6 => Some(TextureFormat::Rg8Unorm),
         7 => Some(TextureFormat::R8Unorm),
         8 => Some(TextureFormat::Rg16Float),
+        9 => Some(TextureFormat::Depth32Float),
+        10 => Some(TextureFormat::Depth24Plus),
+        11 => Some(TextureFormat::Depth24PlusStencil8),
         _ => None,
     }
+}
+
+/// Whether `format` is a depth or depth-stencil format.
+pub const fn texture_format_is_depth(format: TextureFormat) -> bool {
+    matches!(
+        format,
+        TextureFormat::Depth32Float | TextureFormat::Depth24Plus | TextureFormat::Depth24PlusStencil8
+    )
+}
+
+/// Whether `format` supports `TextureUsages::STORAGE_BINDING` on every portable backend.
+pub const fn texture_format_supports_storage(format: TextureFormat) -> bool {
+    matches!(
+        format,
+        TextureFormat::Rgba8Unorm | TextureFormat::Rgba16Float | TextureFormat::R32Float | TextureFormat::Rgba32Float
+    )
 }
 
 /// Convert a [`TextureFormat`] into the corresponding RHI texture format.
@@ -72,6 +91,9 @@ pub const fn texture_format_to_rhi(format: TextureFormat) -> RhiTextureFormat {
         TextureFormat::Rg8Unorm => RhiTextureFormat::Rg8Unorm,
         TextureFormat::R8Unorm => RhiTextureFormat::R8Unorm,
         TextureFormat::Rg16Float => RhiTextureFormat::Rg16Float,
+        TextureFormat::Depth32Float => RhiTextureFormat::Depth32Float,
+        TextureFormat::Depth24Plus => RhiTextureFormat::Depth24Plus,
+        TextureFormat::Depth24PlusStencil8 => RhiTextureFormat::Depth24PlusStencil8,
     }
 }
 
@@ -87,6 +109,9 @@ pub const fn texture_format_from_rhi(format: RhiTextureFormat) -> Option<Texture
         RhiTextureFormat::Rg8Unorm => Some(TextureFormat::Rg8Unorm),
         RhiTextureFormat::R8Unorm => Some(TextureFormat::R8Unorm),
         RhiTextureFormat::Rg16Float => Some(TextureFormat::Rg16Float),
+        RhiTextureFormat::Depth32Float => Some(TextureFormat::Depth32Float),
+        RhiTextureFormat::Depth24Plus => Some(TextureFormat::Depth24Plus),
+        RhiTextureFormat::Depth24PlusStencil8 => Some(TextureFormat::Depth24PlusStencil8),
         _ => None,
     }
 }

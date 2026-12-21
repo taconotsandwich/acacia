@@ -12,7 +12,7 @@ fn resolve_alpha(variant: AlphaVariant) -> AlphaMode {
 }
 
 impl AcaciaOpaqueFeature {
-    pub(super) fn build_unlit_forward(graph: &mut RenderGraph, world: &World) {
+    pub(super) fn build_unlit_forward(graph: &mut RhiRenderGraph, world: &World) {
         crate::opaque_batches::compact::ensure_gpu_cull_pass(graph, world);
         let target_settings = world
             .get_resource::<RenderTargetSettings>()

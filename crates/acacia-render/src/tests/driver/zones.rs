@@ -50,7 +50,7 @@ impl crate::AcaciaRenderFeature for ZoneFeature {
         "Zone test"
     }
 
-    fn build_frame(&self, _graph: &mut RenderGraph, world: &World) {
+    fn build_frame(&self, _graph: &mut RhiRenderGraph, world: &World) {
         world
             .resource::<Observed>()
             .frame_had_zones
@@ -59,7 +59,7 @@ impl crate::AcaciaRenderFeature for ZoneFeature {
             .push(world.get_resource::<crate::CurrentRenderZones>().is_some());
     }
 
-    fn build(&self, _graph: &mut RenderGraph, world: &World) {
+    fn build(&self, _graph: &mut RhiRenderGraph, world: &World) {
         world.resource::<Observed>().built.lock().unwrap().push(amount(world));
     }
 }
@@ -123,7 +123,7 @@ fn each_camera_evaluates_its_own_zones_before_preparation_and_building() {
     let mut preparers = RenderOutputPreparers::default();
     preparers.register(&[], prepare);
     world.insert_resource(preparers);
-    let mut graph = RenderGraph::new(64, 64);
+    let mut graph = RhiRenderGraph::new(64, 64);
     let target = frame_target();
     let settings = RenderTargetSettings::default();
     let mut frame = RenderFrame::begin(&mut world, &mut graph, &target, &settings);

@@ -1,7 +1,7 @@
 use acacia_ecs::World;
 use acacia_render::RenderPassEvent;
+use acacia_render::engine::RhiRenderGraph;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
-use acacia_render::graph::RenderGraph;
 use acacia_rhi::TextureFormat;
 
 use crate::ssr_temporal::SsrTemporalState;
@@ -37,7 +37,7 @@ impl AcaciaRenderFeature for AcaciaSsrSceneHistoryFeature {
     fn requires(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color("hdr".into())]
     }
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         let Some(attempt) = SsrTemporalState::attempt(world, graph) else {
             return;
         };

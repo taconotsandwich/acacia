@@ -9,8 +9,9 @@ Package: `acacia-rendering`. Zone: runtime.
 
 ## Responsibilities
 
-- Owns `RenderGraph`: passes declared by the resources they read and
-  write, compiled, allocated from the `acacia-gpu` pools and submitted.
+- Owns `RenderGraph` (script-safe typed handles, pass builders, descriptors,
+  history/import verbs) over `engine::RhiRenderGraph` (compiled DAG allocated
+  from `acacia-gpu` pools and submitted).
 - Owns `AcaciaRenderFeature`, `AcaciaRenderer`, `CameraRenderers`, authored
   `AcaciaRendererConfig` and the registry of feature descriptors and
   constructors packages fill; it names no package's feature.
@@ -25,7 +26,8 @@ Package: `acacia-rendering`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `graph`, `builder`, `pass`, `resource`, `context` | `RenderGraph`, `PassBuilder` declarations, `PassDescriptor`, `VirtualResourceDesc` and `ResourceSizing`, the pass contexts and `RenderResources` |
+| `render_graph` | Script-safe `RenderGraph`, `RenderGraphContext`, `RenderTextureHandle`, `RenderBufferHandle`, `GraphTextureDesc`, `GraphTextureSize`, `GraphBufferDesc`, `GraphBufferUsage`, `RasterPassBuilder`, `ComputePassBuilder`, pass descriptors (`ClearDesc`, `BlitDesc`, `BlurDesc`, `RendererListDesc`, `RenderStateBlock`, `RenderSortCriteria`, `DrawMeshDesc`, `ComputeDispatchDesc`, `PrimitiveTopology`), and native execution hooks (`RenderGraphMaterialExecutor`, `RenderGraphCompositeBlitHook`, `RenderGraphComputeBridge`) |
+| `graph`, `builder`, `pass`, `resource`, `context` | Engine-only `RhiRenderGraph`, `PassBuilder` declarations, `PassDescriptor`, `VirtualResourceDesc` and `ResourceSizing`, the pass contexts and `RenderResources` |
 | `compile`, `debug` | `CompiledGraph`: topological order, dead-pass elimination, read and orphan-writer checks, lifetimes, recording schedule, depth resolves; DOT export |
 | `execute`, `allocator`, `persistent_buffer` | Allocation (`ResourceAllocations`), pass recording (`src/execute/record.rs`) via `acacia_ecs::schedule::ReadyExecutor`, ordered submission, kept textures |
 | `timestamp_frame`, `gpu_profiler` | Per-pass GPU timestamps; `GpuProfiler` with `profiler-gpu` |
@@ -40,12 +42,13 @@ Package: `acacia-rendering`. Zone: runtime.
 | `settings`, `target_settings`, `sort_layers`, `sort_key`, `environment_effects` | `AcaciaRenderPipelineAsset` with its `AcaciaRenderQualityLevel`s (`src/settings/quality_level.rs`), `RenderTargetSettings`, `SortLayers`; the `u128` sprite sort key; `EnvironmentEffects` |
 | `shader_registry` | `VARIANT_SETS` and `SHARED_VARIANT_SETS`, with `shader-authoring` |
 | `script_feature` | `AcaciaRenderTarget`, `AcaciaRenderCamera`, `AcaciaRenderPasses`, pass descriptors (`ClearTargetPass`, `BlitPass`, `BlurPass`, `DrawMaterialPass`), `AcaciaRenderFeatureScript`, versioned `ARPB` pass buffer codec, native `RenderGraph` recording (`record_script_passes`, `ScriptMaterialPassDrawer`), host callback (`ScriptFeatureHost`, `install_script_feature_host`), `register_script_feature` and `submit_script_feature_passes` |
-| `src/script.rs`, `src/engine.rs` | Explicit opt-in script API re-exports (never `AcaciaRenderer`, `AcaciaRenderFeature`, `RenderGraph`, `PassBuilder` or `PipelineSlot`); engine-facing viewport, authoring, sampler and validated `TextRenderer` write helpers |
+| `src/script.rs`, `src/engine.rs` | Explicit opt-in script API re-exports (`RenderGraph`, handles, builders, descriptors); engine-only `RhiRenderGraph`, execution hooks, viewport, authoring, sampler and validated `TextRenderer` write helpers |
 
 ## Key types
 
-- `RenderGraph`: rebuilt for every output. A frame graph
-  (`RenderGraph::frame_scoped`) has no output and keeps every pass.
+- `RenderGraph` / `engine::RhiRenderGraph`: rebuilt for every output; script
+  passes lower into `RhiRenderGraph`. Frame graphs (`RhiRenderGraph::frame_scoped`)
+  have no output and keep every pass.
 - `AcaciaRenderFeature`: adds passes (`build`, `build_frame`), `requires` and
   `produces` slots, jitter, `reads_motion`, `clusters_lights`, per-frame and on-demand flags.
 - `AcaciaRenderer`: one renderer's features, each placed once, when added, by its
@@ -144,4 +147,4 @@ Package: `acacia-rendering`. Zone: runtime.
 ## Entry points
 
 - `RenderCorePlugin`, `render_pipeline_system`, `drive_render_pipeline`, `install_render_pipeline`, `install_render_pipeline_host`, `clear_render_pipeline_host`, `config::{assemble_default_renderers, assemble_renderers, apply_authored_config}`; `RenderFeatureConstructorRegistry::{ensure_in, register_feature, register_renderer_settings}`, `RenderOutputPreparers::{register, register_frame, register_before_cameras}`, `CameraRenderers::{renderer_mut, is_assembled, register_baseline_hook, record_kind_post_assembly, register_kind_cameras, register_kind_settings, set_quality_level}`; `script_feature::{install_script_feature_host, register_script_feature, submit_script_feature_passes}`.
-- `script`: opt-in script surface re-exporting camera, sampler, `ScreenSize`, `SortLayerSettings`, `TextRenderer`, `RenderPassEvent`, `MaterialPassTag`, `AcaciaRenderPipeline`, `AcaciaRenderPipelineFrame`, `AcaciaRenderTarget`, `AcaciaRenderCamera`, `AcaciaRenderPasses`, pass descriptors, `ScriptPassError` and `AcaciaRenderFeatureScript`.
+- `script`: opt-in script surface re-exporting `RenderGraph`, `RenderGraphContext`, handles, builders, descriptors, `RenderGraphError`, camera, sampler, `ScreenSize`, `SortLayerSettings`, `TextRenderer`, `RenderPassEvent`, `MaterialPassTag`, `AcaciaRenderPipeline`, `AcaciaRenderPipelineFrame`, `AcaciaRenderTarget`, `AcaciaRenderCamera`, `AcaciaRenderPasses`, pass descriptors, `ScriptPassError` and `AcaciaRenderFeatureScript`.

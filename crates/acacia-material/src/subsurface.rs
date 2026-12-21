@@ -12,7 +12,7 @@ use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, GpuError, api::ShaderAr
 use acacia_post::pipeline_cache::{PostPipelineCell, PostPipelineKey};
 use acacia_render::RenderPassEvent;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPath, RenderingPaths};
-use acacia_render::{CurrentPipelineWarmTarget, RenderGraph, RenderTargetSettings};
+use acacia_render::{CurrentPipelineWarmTarget, RenderTargetSettings, engine::RhiRenderGraph};
 use acacia_shader::ShaderVariantCache;
 
 use crate::{DiffusionProfileTable, DrawLists, MaterialStore, PbrMaterial};
@@ -112,7 +112,7 @@ pub(crate) fn profile_usage(world: &World) -> ProfileUsage {
     usage
 }
 
-pub(crate) fn enabled(graph: &RenderGraph, world: &World) -> bool {
+pub(crate) fn enabled(graph: &RhiRenderGraph, world: &World) -> bool {
     graph.schedules_feature("acacia::subsurface") && profile_usage(world).diffuse
 }
 
@@ -195,7 +195,7 @@ impl AcaciaRenderFeature for AcaciaSubsurfaceFeature {
         Ok(())
     }
 
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
+    fn build(&self, graph: &mut RhiRenderGraph, world: &World) {
         if !enabled(graph, world) {
             return;
         }

@@ -70,7 +70,7 @@ impl LocalShadowMaps {
         *previous_resolution = resolution;
     }
 
-    pub(super) fn import(&self, graph: &mut RenderGraph) -> bool {
+    pub(super) fn import(&self, graph: &mut RhiRenderGraph) -> bool {
         let (Some(points), Some(spots)) = (self.points, self.spots) else {
             return false;
         };

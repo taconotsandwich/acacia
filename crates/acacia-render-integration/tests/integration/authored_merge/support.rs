@@ -6,7 +6,9 @@ use acacia_binary::{Table, Value};
 use acacia_ecs::World;
 use acacia_render::CameraSourceKind;
 use acacia_render::config::RenderFeatureConstructorRegistry;
-use acacia_render::{AcaciaRenderFeature, AcaciaRenderer, AcaciaRendererConfig, RenderGraph, RenderPassEvent};
+use acacia_render::{
+    AcaciaRenderFeature, AcaciaRenderer, AcaciaRendererConfig, RenderPassEvent, engine::RhiRenderGraph,
+};
 
 /// A plugin-registered feature the authored catalog does not know. It must
 /// survive an additive merge untouched, standing in for the terrain/tilemap
@@ -30,7 +32,7 @@ impl AcaciaRenderFeature for PluginFeature {
     fn order(&self) -> i32 {
         -100
     }
-    fn build(&self, _graph: &mut RenderGraph, _world: &World) {}
+    fn build(&self, _graph: &mut RhiRenderGraph, _world: &World) {}
 }
 
 /// A registry populated by every render package that owns catalog features, so
