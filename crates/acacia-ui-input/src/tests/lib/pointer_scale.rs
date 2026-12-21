@@ -111,7 +111,7 @@ fn unscaled_window_pointer_keeps_physical_and_logical_coordinates_aligned() {
 /// The logical window position one published pointer action reports.
 fn pointer_window_position(record: &acacia_ui_mount::action_events::UIActionRecord) -> [f32; 2] {
     match record.event.payload.data() {
-        Ok(UIActionPayloadData::Pointer(facts)) => [facts.window_x, facts.window_y],
+        UIActionPayloadData::Pointer(facts) => [facts.window_x, facts.window_y],
         other => panic!("a pointer action must carry pointer facts, got {other:?}"),
     }
 }

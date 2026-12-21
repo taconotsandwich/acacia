@@ -1,6 +1,7 @@
 //! Script-facing API re-exports.
 
 pub use crate::CommandEvent;
+pub use crate::DomRect;
 pub use crate::DragEvent;
 pub use crate::FocusEvent;
 pub use crate::InputEvent;
@@ -10,20 +11,25 @@ pub use crate::ToggleEvent;
 pub use crate::UIActionId;
 pub use crate::UIActionModifiers;
 pub use crate::UIBindingId;
+pub use crate::UIBindingWrite;
 pub use crate::UICollectionChange;
+pub use crate::UICollectionField;
 pub use crate::UICollectionFieldId;
 pub use crate::UICollectionId;
 pub use crate::UICollectionKey;
+pub use crate::UICollectionKeyKind;
 pub use crate::UICollectionRecord;
 pub use crate::UICommandError;
 pub use crate::UIDispatchPhase;
 pub use crate::UIDocumentInstanceId;
-pub use crate::UIElementRect;
+pub use crate::UIDrawKind;
 pub use crate::UIEvent;
 pub use crate::UIFillRule;
 pub use crate::UIFocusDirection;
 pub use crate::UILengthPercentage;
 pub use crate::UILengthPercentageUnit;
+#[cfg(feature = "ecs")]
+pub use crate::UIListener;
 pub use crate::UIListenerId;
 pub use crate::UIListenerOptions;
 pub use crate::UIPointerButton;
@@ -35,9 +41,8 @@ pub use crate::UIPosition2;
 pub use crate::UIPropertyId;
 pub use crate::UIScrollAlignment;
 pub use crate::UIStateId;
+pub use crate::UITextRange;
 pub use crate::UIValue;
 pub use crate::UIValueKind;
 pub use crate::UIWheelDeltaMode;
 pub use crate::WheelEvent;
-pub use crate::presentation::UIBindingWrite;
-pub use crate::presentation::UICollectionField;

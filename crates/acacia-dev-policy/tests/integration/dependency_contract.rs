@@ -271,7 +271,6 @@ fn runtime_facing_crates_exclude_the_editor() {
         "acacia-render3d",
         "acacia-ui",
         "acacia-ui-mount",
-        "acacia-ui-script",
         "acacia-ui-draw",
         "acacia-ui-input",
     ] {

@@ -1,10 +1,51 @@
 #[test]
-fn presentation_bridge_copies_owned_results_and_releases_each_heap_once() {
+fn buffer_release_bridge_copies_owned_results_and_releases_each_heap_once() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let model = ApiModel::load_workspace(&root).unwrap();
+    let workspace_model = ApiModel::load_workspace(&root).unwrap();
+    let workspace_c = emit_web_bridge_c(&workspace_model);
+    assert!(workspace_c.contains("acacia_ui_document_get_element_by_id"));
+    assert!(workspace_c.contains("acacia_ui_element_get_text_content"));
+    assert!(workspace_c.contains("acacia_events_drain"));
+
+    let model = ApiModel::load_str(
+        r#"
+[[types]]
+name = "u8"
+kind = "primitive"
+
+[[types]]
+name = "i32"
+kind = "primitive"
+
+[[types]]
+name = "StatusCode"
+kind = "enum"
+repr = "i32"
+variants = ["Ok", "InvalidArgument"]
+
+[[functions]]
+name = "acacia_test_owned_execute"
+returns = "StatusCode"
+params = [
+    { name = "input", type = "*const u8" },
+    { name = "input_len", type = "i32" },
+    { name = "out_message", type = "*mut *mut u8", web_buffer_release = "acacia_test_owned_release" },
+    { name = "out_len", type = "*mut i32", web_single_value = true },
+]
+
+[[functions]]
+name = "acacia_test_owned_release"
+web_release_buffer = true
+returns = "StatusCode"
+params = [
+    { name = "message", type = "*mut u8" },
+    { name = "len", type = "i32" },
+]
+"#,
+    )
+    .unwrap();
     let c = emit_web_bridge_c(&model);
     assert!(c.contains("uint8_t** out_message, int32_t* out_len"));
-    assert!(c.contains("acacia_events_drain"));
     let mut script = emit_web_bridge_js(&model);
     script.push_str(r#"
 const assert = (condition, message) => { if (!condition) throw new Error(message); };
@@ -47,7 +88,7 @@ const rust = {
   memory: rustMemory,
   acacia_web_bridge_alloc: allocate,
   acacia_web_bridge_free: release,
-  acacia_ui_presentation_execute(input, len, output, outLen) {
+  acacia_test_owned_execute(input, len, output, outLen) {
     executeCalls++;
     assert(allocations.get(output).size === 4, "output pointer slot must contain a wasm32 pointer");
     assert(allocations.get(outLen).size === 4, "output length slot must contain one i32");
@@ -63,7 +104,7 @@ const rust = {
     rustView().setInt32(outLen, response.length, true);
     return 0;
   },
-  acacia_ui_presentation_result_release(ptr, len) {
+  acacia_test_owned_release(ptr, len) {
     releaseCalls++;
     release(ptr, len, 1);
   },
@@ -72,7 +113,7 @@ const bridge = installAcaciaWebBridge(rust);
 const invoke = (name, args) => bridge.invoke(name, dotHeap, dotMalloc, dotFree, args);
 for (let i = 0; i < 10; i++) {
   dotHeap().set([1, 22, 93], 64);
-  const status = invoke("acacia_ui_presentation_execute", [64, 3, 128, 132]);
+  const status = invoke("acacia_test_owned_execute", [64, 3, 128, 132]);
   assert(status === 0, `execute status ${status}`);
   const view = new DataView(managedMemory.buffer);
   const ptr = view.getUint32(128, true);
@@ -80,18 +121,18 @@ for (let i = 0; i < 10; i++) {
   assert(len === response.length, "output length");
   assert(dotHeap().subarray(ptr, ptr + len).every((byte, index) => byte === response[index]), "binary output");
   assert(allocations.size === 0, "Rust result and temporary slots must already be released");
-  invoke("acacia_ui_presentation_result_release", [ptr, len]);
+  invoke("acacia_test_owned_release", [ptr, len]);
   assert(releaseCalls === i + 1, "managed release must not free or copy a Rust allocation again");
   assert(managedAllocations.size === 0, "managed result released");
 }
 dotHeap()[64] = 0;
-assert(invoke("acacia_ui_presentation_execute", [64, 3, 128, 132]) === 1, "error status");
+assert(invoke("acacia_test_owned_execute", [64, 3, 128, 132]) === 1, "error status");
 assert(new DataView(managedMemory.buffer).getUint32(128, true) === 0, "error output cleared");
 assert(allocations.size === 0, "failed call leaked temporary allocations");
 dotHeap()[64] = 1;
 failManagedAllocation = true;
 let allocationFailed = false;
-try { invoke("acacia_ui_presentation_execute", [64, 3, 128, 132]); }
+try { invoke("acacia_test_owned_execute", [64, 3, 128, 132]); }
 catch (error) { allocationFailed = error.message.includes("could not allocate output buffer"); }
 assert(allocationFailed && allocations.size === 0, "managed allocation failure must release Rust result");
 assert(executeCalls === 12, "each command must execute exactly once");

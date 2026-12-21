@@ -1,7 +1,7 @@
 use super::default_action;
 use super::publish::push_number_input;
 use super::*;
-use acacia_ui_api::{UIActionCommand, UIActionPayloadData, UIOptionValue, UIValue};
+use acacia_ui_api::{UIActionCommand, UIActionPayloadData, UIValue};
 use acacia_ui_mount::mounted::interaction::DefaultAction;
 use controls::field_variant;
 
@@ -188,10 +188,7 @@ pub(super) fn keyboard(
                 window,
                 UIEventId::Submit.at(UIEventPhase::Cancel),
                 modifiers,
-                UIActionPayloadData::Command(UIActionCommand {
-                    action,
-                    argument: UIOptionValue::none(),
-                }),
+                UIActionPayloadData::Command(UIActionCommand { action, argument: None }),
             );
             escape_consumed = true;
         }
@@ -347,9 +344,6 @@ fn submit(
         return;
     };
     let value = state.direct_text_content(world, focused).unwrap_or_default();
-    let Some(text) = stream.push_text(&value) else {
-        return;
-    };
     let action = {
         let views = UIWorldViews::new(world);
         acacia_ui_mount::action_id_for_node(views.tree(state), focused).unwrap_or(acacia_ui_api::UIActionId::NONE)
@@ -365,7 +359,7 @@ fn submit(
         modifiers,
         UIActionPayloadData::Command(UIActionCommand {
             action,
-            argument: UIOptionValue::some(UIValue::text(text)),
+            argument: Some(UIValue::Text(value)),
         }),
     );
 }

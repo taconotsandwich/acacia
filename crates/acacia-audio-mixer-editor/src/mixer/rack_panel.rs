@@ -150,9 +150,9 @@ pub(super) fn out_of_view() {
 /// Read the game for the page, when the page is what shows. Call from the
 /// window's `on_update`.
 pub(super) fn update<T: EditorWindow>(gui: &EditorGui<T>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-    let presentation = gui.presentation()?;
-    let shown = match &presentation {
-        Some(presentation) => presentation.find_element(LIVE_CHAIN)?.is_some(),
+    let doc = gui.document()?;
+    let shown = match &doc {
+        Some(doc) => doc.get_element_by_id(LIVE_CHAIN)?.is_some(),
         None => false,
     };
     if !shown {
@@ -160,14 +160,14 @@ pub(super) fn update<T: EditorWindow>(gui: &EditorGui<T>) -> Result<(), Box<dyn 
         return Ok(());
     }
     let lines = BENCH.with_borrow_mut(RackBench::refresh)?;
-    let Some(presentation) = presentation else {
+    let Some(doc) = doc else {
         return Ok(());
     };
     for (id, text) in lines {
-        let (Some(text), Some(element)) = (text, presentation.find_element(id)?) else {
+        let (Some(text), Some(element)) = (text, doc.get_element_by_id(id)?) else {
             continue;
         };
-        presentation.set_text(element, &text)?;
+        element.set_text_content(&text)?;
     }
     Ok(())
 }

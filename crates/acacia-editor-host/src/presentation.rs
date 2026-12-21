@@ -1,6 +1,16 @@
 use std::{any::Any, cell::RefCell, rc::Rc};
 
 use acacia_core::Entity;
+use acacia_ui_api::UIDocumentInstanceId;
+
+mod apply;
+mod forward;
+mod proxy;
+
+pub use acacia_editor_rs::native::{EditorDomOp, EditorDrawItem};
+pub use apply::apply_editor_dom_ops;
+pub use forward::{EditorDomForward, EditorDomForwarder, ForwardedUIEvent};
+pub use proxy::EditorDomProxy;
 
 pub type PresentationPayload = Box<dyn Any + Send>;
 
@@ -24,14 +34,18 @@ pub struct PresentationUIEvent {
     pub wire: Vec<u8>,
 }
 
-/// The frontend's thread-confined endpoint. The host orders deliveries and
-/// batches without interpreting their contents.
+/// The frontend's thread-confined endpoint bridging the editor session thread
+/// and the main-thread ECS UI world.
 pub trait PresentationEndpoint {
     fn bind(&self) -> Box<dyn Any>;
     fn receive(&self, payload: PresentationPayload);
-    fn take(&self) -> Vec<Vec<u8>>;
+    fn take(&self) -> Vec<EditorDomOp>;
     fn presents(&self, canvas: Entity) -> bool;
-    fn execute(&self, message: &[u8]) -> Result<Vec<u8>, PresentationError>;
+    fn document_instance(&self, canvas: Entity) -> Option<UIDocumentInstanceId>;
+    fn root(&self, canvas: Entity) -> Option<Entity>;
+    fn get_element(&self, canvas: Entity, element: Entity) -> bool;
+    fn get_element_by_id(&self, canvas: Entity, id: &str) -> Option<Entity>;
+    fn record_op(&self, op: EditorDomOp) -> bool;
     fn take_events(&self, canvas: Entity) -> Vec<PresentationUIEvent>;
 }
 
@@ -74,7 +88,7 @@ impl SessionPresentation {
         }
     }
 
-    pub(crate) fn take(&self) -> Vec<Vec<u8>> {
+    pub(crate) fn take(&self) -> Vec<EditorDomOp> {
         self.0.as_ref().map_or_else(Vec::new, |endpoint| endpoint.take())
     }
 }
@@ -83,7 +97,8 @@ thread_local! {
     static BOUND: RefCell<Option<Rc<dyn PresentationEndpoint>>> = const { RefCell::new(None) };
 }
 
-pub(crate) fn bound() -> Option<Rc<dyn PresentationEndpoint>> {
+/// The presentation endpoint currently bound on this thread, if any.
+pub fn bound() -> Option<Rc<dyn PresentationEndpoint>> {
     BOUND.with(|bound| bound.borrow().clone())
 }
 
@@ -97,3 +112,7 @@ impl Drop for PresentationBinding {
         BOUND.with(|bound| bound.replace(self.previous.take()));
     }
 }
+
+#[cfg(test)]
+#[path = "tests/presentation.rs"]
+mod tests;

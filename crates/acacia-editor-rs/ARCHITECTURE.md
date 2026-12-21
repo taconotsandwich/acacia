@@ -29,7 +29,7 @@ Package: none. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | crate root | Re-exports, `declarations`, and the `__private` items the macros expand to |
-| `window`, `window_state`, `panels`, `gui` | Editor windows, overlays, settings pages, their UI presentation and saved window state |
+| `window`, `window_state`, `panels`, `gui` | Editor windows, overlays, settings pages, their DOM `Document`/`Element` GUI (`EditorGui`, `EditorDomOp`, `EditorDrawItem`) and saved window state |
 | `inspectors`, `curve` | Component editors, field drawers, `PropertyValue`, curve editing |
 | `tool`, `viewport`, `gizmos`, `handles` | Viewport tools, `SnapSettings`, gizmo drawing and handle interaction |
 | `session`, `session_error` | `EditorPluginSession` and `EditorSessionError`; `src/session/` holds commands, previews, processors and tools |
@@ -65,7 +65,7 @@ Package: none. Zone: runtime.
    every linked plugin is compiled in.
 6. Attribute misuse fails at compile time; the trybuild fixtures in
    `tests/fixtures/` pin those diagnostics.
-7. `EditorGui::presentation` is `Ok(None)` while the editor has mounted no
+7. `EditorGui::document` is `Ok(None)` while the editor has mounted no
    canvas for the GUI (before the first mount, and after a remount clears
    the old one) and `Err` only for a real failure, such as a retired
    owner. Callers treat `None` as not up yet and try again on a later

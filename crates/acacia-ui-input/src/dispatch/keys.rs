@@ -1,7 +1,7 @@
 //! What a step's keys do on the canvas the window's keys are going to.
 
 use acacia_ui_api::{
-    UIActionPayloadData, UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType, UIUnitScalar,
+    UIActionPayloadData, UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType,
 };
 
 use super::super::publish::{
@@ -263,7 +263,7 @@ pub(super) fn context_menu(
         window_y,
         delta_x: 0.0,
         delta_y: 0.0,
-        pressure: UIUnitScalar::ZERO,
+        pressure: 0.0,
         click_count: 1,
     };
     acacia_ui_mount::systems::push_node_event(

@@ -36,12 +36,7 @@ pub(crate) fn commands(world: &World) -> Vec<(acacia_core::Entity, Entity, acaci
         .iter()
         .filter(|record| record.event.what() == (UIEventId::Command, UIEventPhase::End))
         .map(|record| {
-            let acacia_ui_api::UIActionPayloadData::Command(command) = record
-                .event
-                .payload
-                .data()
-                .expect("a published command should decode")
-            else {
+            let acacia_ui_api::UIActionPayloadData::Command(command) = record.event.payload.data() else {
                 panic!("a command must carry a command payload");
             };
             (record.canvas, record.node, command.action)

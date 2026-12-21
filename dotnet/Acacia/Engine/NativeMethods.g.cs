@@ -44539,73 +44539,2041 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-    /// <summary>Whether presentation calls reach a UICanvas from this thread: it is alive in the world entered here, or the presentation proxy bound to a thread without a world presents it.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_presentation_canvas_alive")]
+    /// <summary>Write 1 if the canvas currently has a mounted UI document reachable from this thread, else 0.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_document_is_mounted")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_ui_presentation_canvas_alive_native(Entity canvas_entity);
+    private static partial StatusCode acacia_ui_document_is_mounted_native(Entity canvas, IntPtr out_mounted);
 
-    internal static byte acacia_ui_presentation_canvas_alive(Entity canvas_entity)
+    internal static StatusCode acacia_ui_document_is_mounted(Entity canvas, IntPtr out_mounted)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_ui_presentation_canvas_alive_native(canvas_entity);
+            return acacia_ui_document_is_mounted_native(canvas, out_mounted);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_ui_presentation_canvas_alive_native(canvas_entity);
+            return acacia_ui_document_is_mounted_native(canvas, out_mounted);
         }
         finally
         {
-            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_presentation_canvas_alive", __ffiStart);
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_document_is_mounted", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-    /// <summary>Execute one canonical command message exactly once and return an owned DirectResult buffer.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_presentation_execute")]
+    /// <summary>Write the mounted document instance identifier for canvas, or 0 if unmounted.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_document_get_instance")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_ui_presentation_execute_native(IntPtr input, int input_len, IntPtr out_message, IntPtr out_len);
+    private static partial StatusCode acacia_ui_document_get_instance_native(Entity canvas, IntPtr out_instance);
 
-    internal static StatusCode acacia_ui_presentation_execute(IntPtr input, int input_len, IntPtr out_message, IntPtr out_len)
+    internal static StatusCode acacia_ui_document_get_instance(Entity canvas, IntPtr out_instance)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_ui_presentation_execute_native(input, input_len, out_message, out_len);
+            return acacia_ui_document_get_instance_native(canvas, out_instance);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_ui_presentation_execute_native(input, input_len, out_message, out_len);
+            return acacia_ui_document_get_instance_native(canvas, out_instance);
         }
         finally
         {
-            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_presentation_execute", __ffiStart);
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_document_get_instance", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-    /// <summary>Release the unchanged pointer and length pair returned by execute, exactly once.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_presentation_result_release")]
+    /// <summary>Write the root element entity of canvas, or placeholder if unmounted.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_document_root")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_ui_presentation_result_release_native(IntPtr message, int len);
+    private static partial StatusCode acacia_ui_document_root_native(Entity canvas, IntPtr out_element);
 
-    internal static StatusCode acacia_ui_presentation_result_release(IntPtr message, int len)
+    internal static StatusCode acacia_ui_document_root(Entity canvas, IntPtr out_element)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_ui_presentation_result_release_native(message, len);
+            return acacia_ui_document_root_native(canvas, out_element);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_ui_presentation_result_release_native(message, len);
+            return acacia_ui_document_root_native(canvas, out_element);
         }
         finally
         {
-            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_presentation_result_release", __ffiStart);
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_document_root", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Write the currently focused element entity of canvas, or placeholder if none.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_document_active_element")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_document_active_element_native(Entity canvas, IntPtr out_element);
+
+    internal static StatusCode acacia_ui_document_active_element(Entity canvas, IntPtr out_element)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_document_active_element_native(canvas, out_element);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_document_active_element_native(canvas, out_element);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_document_active_element", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Write 1 if element is a live UI entity belonging to canvas, else 0.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_document_get_element")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_document_get_element_native(Entity canvas, Entity element, IntPtr out_valid);
+
+    internal static StatusCode acacia_ui_document_get_element(Entity canvas, Entity element, IntPtr out_valid)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_document_get_element_native(canvas, element, out_valid);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_document_get_element_native(canvas, element, out_valid);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_document_get_element", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Find a live element in canvas by acacia-id or HTML id.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_document_get_element_by_id")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_document_get_element_by_id_native(Entity canvas, IntPtr id_ptr, int id_len, IntPtr out_element);
+
+    internal static StatusCode acacia_ui_document_get_element_by_id(Entity canvas, IntPtr id_ptr, int id_len, IntPtr out_element)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_document_get_element_by_id_native(canvas, id_ptr, id_len, out_element);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_document_get_element_by_id_native(canvas, id_ptr, id_len, out_element);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_document_get_element_by_id", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Find the first live element in canvas matching CSS selector.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_document_query_selector")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_document_query_selector_native(Entity canvas, IntPtr selector_ptr, int selector_len, IntPtr out_element);
+
+    internal static StatusCode acacia_ui_document_query_selector(Entity canvas, IntPtr selector_ptr, int selector_len, IntPtr out_element)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_document_query_selector_native(canvas, selector_ptr, selector_len, out_element);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_document_query_selector_native(canvas, selector_ptr, selector_len, out_element);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_document_query_selector", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Write all live elements in canvas matching CSS selector in document order.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_document_query_selector_all")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_document_query_selector_all_native(Entity canvas, IntPtr selector_ptr, int selector_len, IntPtr out_elements, int out_cap, IntPtr out_count);
+
+    internal static StatusCode acacia_ui_document_query_selector_all(Entity canvas, IntPtr selector_ptr, int selector_len, IntPtr out_elements, int out_cap, IntPtr out_count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_document_query_selector_all_native(canvas, selector_ptr, selector_len, out_elements, out_cap, out_count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_document_query_selector_all_native(canvas, selector_ptr, selector_len, out_elements, out_cap, out_count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_document_query_selector_all", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Write the topmost live element in canvas at logical window coordinates (x, y).</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_document_element_from_point")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_document_element_from_point_native(Entity canvas, float x, float y, IntPtr out_element);
+
+    internal static StatusCode acacia_ui_document_element_from_point(Entity canvas, float x, float y, IntPtr out_element)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_document_element_from_point_native(canvas, x, y, out_element);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_document_element_from_point_native(canvas, x, y, out_element);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_document_element_from_point", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Create a detached UI element of tag name owned by canvas.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_document_create_element")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_document_create_element_native(Entity canvas, IntPtr tag_ptr, int tag_len, IntPtr out_element);
+
+    internal static StatusCode acacia_ui_document_create_element(Entity canvas, IntPtr tag_ptr, int tag_len, IntPtr out_element)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_document_create_element_native(canvas, tag_ptr, tag_len, out_element);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_document_create_element_native(canvas, tag_ptr, tag_len, out_element);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_document_create_element", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Intern a CSS custom state name for :state(...) matching (0 when empty).</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_document_resolve_state")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_document_resolve_state_native(IntPtr name_ptr, int name_len, IntPtr out_state_id);
+
+    internal static StatusCode acacia_ui_document_resolve_state(IntPtr name_ptr, int name_len, IntPtr out_state_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_document_resolve_state_native(name_ptr, name_len, out_state_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_document_resolve_state_native(name_ptr, name_len, out_state_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_document_resolve_state", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Clear keyboard focus on canvas.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_document_clear_focus")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_document_clear_focus_native(Entity canvas, IntPtr out_changed);
+
+    internal static StatusCode acacia_ui_document_clear_focus(Entity canvas, IntPtr out_changed)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_document_clear_focus_native(canvas, out_changed);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_document_clear_focus_native(canvas, out_changed);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_document_clear_focus", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Move keyboard focus in direction on canvas and write the newly focused element or placeholder.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_document_move_focus")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_document_move_focus_native(Entity canvas, uint direction, IntPtr out_element);
+
+    internal static StatusCode acacia_ui_document_move_focus(Entity canvas, uint direction, IntPtr out_element)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_document_move_focus_native(canvas, direction, out_element);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_document_move_focus_native(canvas, direction, out_element);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_document_move_focus", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Find the first descendant element of element matching CSS selector.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_query_selector")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_query_selector_native(Entity canvas, Entity element, IntPtr selector_ptr, int selector_len, IntPtr out_element);
+
+    internal static StatusCode acacia_ui_element_query_selector(Entity canvas, Entity element, IntPtr selector_ptr, int selector_len, IntPtr out_element)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_query_selector_native(canvas, element, selector_ptr, selector_len, out_element);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_query_selector_native(canvas, element, selector_ptr, selector_len, out_element);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_query_selector", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Write all descendant elements of element matching CSS selector.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_query_selector_all")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_query_selector_all_native(Entity canvas, Entity element, IntPtr selector_ptr, int selector_len, IntPtr out_elements, int out_cap, IntPtr out_count);
+
+    internal static StatusCode acacia_ui_element_query_selector_all(Entity canvas, Entity element, IntPtr selector_ptr, int selector_len, IntPtr out_elements, int out_cap, IntPtr out_count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_query_selector_all_native(canvas, element, selector_ptr, selector_len, out_elements, out_cap, out_count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_query_selector_all_native(canvas, element, selector_ptr, selector_len, out_elements, out_cap, out_count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_query_selector_all", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Write the lowercase tag name of element.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_tag_name")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_tag_name_native(Entity canvas, Entity element, IntPtr out_ptr, int out_cap, IntPtr out_len);
+
+    internal static StatusCode acacia_ui_element_tag_name(Entity canvas, Entity element, IntPtr out_ptr, int out_cap, IntPtr out_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_tag_name_native(canvas, element, out_ptr, out_cap, out_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_tag_name_native(canvas, element, out_ptr, out_cap, out_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_tag_name", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Write the id or acacia-id of element.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_id")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_id_native(Entity canvas, Entity element, IntPtr out_ptr, int out_cap, IntPtr out_len);
+
+    internal static StatusCode acacia_ui_element_id(Entity canvas, Entity element, IntPtr out_ptr, int out_cap, IntPtr out_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_id_native(canvas, element, out_ptr, out_cap, out_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_id_native(canvas, element, out_ptr, out_cap, out_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_id", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Write the parent element of element inside canvas, or placeholder for root/detached.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_parent_element")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_parent_element_native(Entity canvas, Entity element, IntPtr out_parent);
+
+    internal static StatusCode acacia_ui_element_parent_element(Entity canvas, Entity element, IntPtr out_parent)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_parent_element_native(canvas, element, out_parent);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_parent_element_native(canvas, element, out_parent);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_parent_element", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Append child as the last child of parent within canvas.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_append")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_append_native(Entity canvas, Entity parent, Entity child);
+
+    internal static StatusCode acacia_ui_element_append(Entity canvas, Entity parent, Entity child)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_append_native(canvas, parent, child);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_append_native(canvas, parent, child);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_append", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Remove and despawn element (and its descendants) from canvas.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_remove")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_remove_native(Entity canvas, Entity element);
+
+    internal static StatusCode acacia_ui_element_remove(Entity canvas, Entity element)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_remove_native(canvas, element);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_remove_native(canvas, element);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_remove", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Clone element (shallow or deep) into a detached element owned by canvas.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_clone_node")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_clone_node_native(Entity canvas, Entity element, byte deep, IntPtr out_element);
+
+    internal static StatusCode acacia_ui_element_clone_node(Entity canvas, Entity element, byte deep, IntPtr out_element)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_clone_node_native(canvas, element, deep, out_element);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_clone_node_native(canvas, element, deep, out_element);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_clone_node", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Write the text content of element.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_get_text_content")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_get_text_content_native(Entity canvas, Entity element, IntPtr out_ptr, int out_cap, IntPtr out_len);
+
+    internal static StatusCode acacia_ui_element_get_text_content(Entity canvas, Entity element, IntPtr out_ptr, int out_cap, IntPtr out_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_get_text_content_native(canvas, element, out_ptr, out_cap, out_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_get_text_content_native(canvas, element, out_ptr, out_cap, out_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_get_text_content", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Replace the text content of element.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_set_text_content")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_set_text_content_native(Entity canvas, Entity element, IntPtr text_ptr, int text_len, IntPtr out_changed);
+
+    internal static StatusCode acacia_ui_element_set_text_content(Entity canvas, Entity element, IntPtr text_ptr, int text_len, IntPtr out_changed)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_set_text_content_native(canvas, element, text_ptr, text_len, out_changed);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_set_text_content_native(canvas, element, text_ptr, text_len, out_changed);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_set_text_content", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Read attribute name on element.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_get_attribute")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_get_attribute_native(Entity canvas, Entity element, IntPtr name_ptr, int name_len, IntPtr out_present, IntPtr out_ptr, int out_cap, IntPtr out_len);
+
+    internal static StatusCode acacia_ui_element_get_attribute(Entity canvas, Entity element, IntPtr name_ptr, int name_len, IntPtr out_present, IntPtr out_ptr, int out_cap, IntPtr out_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_get_attribute_native(canvas, element, name_ptr, name_len, out_present, out_ptr, out_cap, out_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_get_attribute_native(canvas, element, name_ptr, name_len, out_present, out_ptr, out_cap, out_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_get_attribute", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Write attribute name to value on element.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_set_attribute")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_set_attribute_native(Entity canvas, Entity element, IntPtr name_ptr, int name_len, IntPtr value_ptr, int value_len, IntPtr out_changed);
+
+    internal static StatusCode acacia_ui_element_set_attribute(Entity canvas, Entity element, IntPtr name_ptr, int name_len, IntPtr value_ptr, int value_len, IntPtr out_changed)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_set_attribute_native(canvas, element, name_ptr, name_len, value_ptr, value_len, out_changed);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_set_attribute_native(canvas, element, name_ptr, name_len, value_ptr, value_len, out_changed);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_set_attribute", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Remove attribute name from element.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_remove_attribute")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_remove_attribute_native(Entity canvas, Entity element, IntPtr name_ptr, int name_len, IntPtr out_changed);
+
+    internal static StatusCode acacia_ui_element_remove_attribute(Entity canvas, Entity element, IntPtr name_ptr, int name_len, IntPtr out_changed)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_remove_attribute_native(canvas, element, name_ptr, name_len, out_changed);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_remove_attribute_native(canvas, element, name_ptr, name_len, out_changed);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_remove_attribute", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Write 1 if element carries attribute name, else 0.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_has_attribute")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_has_attribute_native(Entity canvas, Entity element, IntPtr name_ptr, int name_len, IntPtr out_present);
+
+    internal static StatusCode acacia_ui_element_has_attribute(Entity canvas, Entity element, IntPtr name_ptr, int name_len, IntPtr out_present)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_has_attribute_native(canvas, element, name_ptr, name_len, out_present);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_has_attribute_native(canvas, element, name_ptr, name_len, out_present);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_has_attribute", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Add or remove CSS class token on element.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_class_set")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_class_set_native(Entity canvas, Entity element, IntPtr token_ptr, int token_len, byte enabled, IntPtr out_changed);
+
+    internal static StatusCode acacia_ui_element_class_set(Entity canvas, Entity element, IntPtr token_ptr, int token_len, byte enabled, IntPtr out_changed)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_class_set_native(canvas, element, token_ptr, token_len, enabled, out_changed);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_class_set_native(canvas, element, token_ptr, token_len, enabled, out_changed);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_class_set", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Write 1 if CSS class token is present on element, else 0.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_class_contains")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_class_contains_native(Entity canvas, Entity element, IntPtr token_ptr, int token_len, IntPtr out_present);
+
+    internal static StatusCode acacia_ui_element_class_contains(Entity canvas, Entity element, IntPtr token_ptr, int token_len, IntPtr out_present)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_class_contains_native(canvas, element, token_ptr, token_len, out_present);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_class_contains_native(canvas, element, token_ptr, token_len, out_present);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_class_contains", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Replace CSS class old token with new token on element when old token is present.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_class_replace")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_class_replace_native(Entity canvas, Entity element, IntPtr old_ptr, int old_len, IntPtr new_ptr, int new_len, IntPtr out_replaced);
+
+    internal static StatusCode acacia_ui_element_class_replace(Entity canvas, Entity element, IntPtr old_ptr, int old_len, IntPtr new_ptr, int new_len, IntPtr out_replaced)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_class_replace_native(canvas, element, old_ptr, old_len, new_ptr, new_len, out_replaced);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_class_replace_native(canvas, element, old_ptr, old_len, new_ptr, new_len, out_replaced);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_class_replace", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Write inline CSS property value of element.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_style_get_property")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_style_get_property_native(Entity canvas, Entity element, IntPtr prop_ptr, int prop_len, IntPtr out_ptr, int out_cap, IntPtr out_len);
+
+    internal static StatusCode acacia_ui_element_style_get_property(Entity canvas, Entity element, IntPtr prop_ptr, int prop_len, IntPtr out_ptr, int out_cap, IntPtr out_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_style_get_property_native(canvas, element, prop_ptr, prop_len, out_ptr, out_cap, out_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_style_get_property_native(canvas, element, prop_ptr, prop_len, out_ptr, out_cap, out_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_style_get_property", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Set inline CSS property on element (empty value removes it).</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_style_set_property")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_style_set_property_native(Entity canvas, Entity element, IntPtr prop_ptr, int prop_len, IntPtr val_ptr, int val_len, IntPtr out_changed);
+
+    internal static StatusCode acacia_ui_element_style_set_property(Entity canvas, Entity element, IntPtr prop_ptr, int prop_len, IntPtr val_ptr, int val_len, IntPtr out_changed)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_style_set_property_native(canvas, element, prop_ptr, prop_len, val_ptr, val_len, out_changed);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_style_set_property_native(canvas, element, prop_ptr, prop_len, val_ptr, val_len, out_changed);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_style_set_property", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Remove inline CSS property from element.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_style_remove_property")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_style_remove_property_native(Entity canvas, Entity element, IntPtr prop_ptr, int prop_len, IntPtr out_removed);
+
+    internal static StatusCode acacia_ui_element_style_remove_property(Entity canvas, Entity element, IntPtr prop_ptr, int prop_len, IntPtr out_removed)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_style_remove_property_native(canvas, element, prop_ptr, prop_len, out_removed);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_style_remove_property_native(canvas, element, prop_ptr, prop_len, out_removed);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_style_remove_property", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Write 1 if element has the hidden attribute, else 0.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_get_hidden")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_get_hidden_native(Entity canvas, Entity element, IntPtr out_value);
+
+    internal static StatusCode acacia_ui_element_get_hidden(Entity canvas, Entity element, IntPtr out_value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_get_hidden_native(canvas, element, out_value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_get_hidden_native(canvas, element, out_value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_get_hidden", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Set or clear the hidden attribute on element.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_set_hidden")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_set_hidden_native(Entity canvas, Entity element, byte value, IntPtr out_changed);
+
+    internal static StatusCode acacia_ui_element_set_hidden(Entity canvas, Entity element, byte value, IntPtr out_changed)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_set_hidden_native(canvas, element, value, out_changed);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_set_hidden_native(canvas, element, value, out_changed);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_set_hidden", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Write 1 if control element is enabled, else 0.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_get_enabled")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_get_enabled_native(Entity canvas, Entity element, IntPtr out_value);
+
+    internal static StatusCode acacia_ui_element_get_enabled(Entity canvas, Entity element, IntPtr out_value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_get_enabled_native(canvas, element, out_value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_get_enabled_native(canvas, element, out_value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_get_enabled", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Set whether control element is enabled.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_set_enabled")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_set_enabled_native(Entity canvas, Entity element, byte value, IntPtr out_changed);
+
+    internal static StatusCode acacia_ui_element_set_enabled(Entity canvas, Entity element, byte value, IntPtr out_changed)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_set_enabled_native(canvas, element, value, out_changed);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_set_enabled_native(canvas, element, value, out_changed);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_set_enabled", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Write string control value of element.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_get_value")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_get_value_native(Entity canvas, Entity element, IntPtr out_ptr, int out_cap, IntPtr out_len);
+
+    internal static StatusCode acacia_ui_element_get_value(Entity canvas, Entity element, IntPtr out_ptr, int out_cap, IntPtr out_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_get_value_native(canvas, element, out_ptr, out_cap, out_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_get_value_native(canvas, element, out_ptr, out_cap, out_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_get_value", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Write string control value onto element.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_set_value")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_set_value_native(Entity canvas, Entity element, IntPtr val_ptr, int val_len, IntPtr out_changed);
+
+    internal static StatusCode acacia_ui_element_set_value(Entity canvas, Entity element, IntPtr val_ptr, int val_len, IntPtr out_changed)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_set_value_native(canvas, element, val_ptr, val_len, out_changed);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_set_value_native(canvas, element, val_ptr, val_len, out_changed);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_set_value", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Read HTML valueAsNumber on element.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_get_value_as_number")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_get_value_as_number_native(Entity canvas, Entity element, IntPtr out_has_value, IntPtr out_value);
+
+    internal static StatusCode acacia_ui_element_get_value_as_number(Entity canvas, Entity element, IntPtr out_has_value, IntPtr out_value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_get_value_as_number_native(canvas, element, out_has_value, out_value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_get_value_as_number_native(canvas, element, out_has_value, out_value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_get_value_as_number", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Write or clear HTML valueAsNumber on element.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_set_value_as_number")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_set_value_as_number_native(Entity canvas, Entity element, byte has_value, double value, IntPtr out_changed);
+
+    internal static StatusCode acacia_ui_element_set_value_as_number(Entity canvas, Entity element, byte has_value, double value, IntPtr out_changed)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_set_value_as_number_native(canvas, element, has_value, value, out_changed);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_set_value_as_number_native(canvas, element, has_value, value, out_changed);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_set_value_as_number", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Write 1 if two-state control element is checked, else 0.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_get_checked")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_get_checked_native(Entity canvas, Entity element, IntPtr out_value);
+
+    internal static StatusCode acacia_ui_element_get_checked(Entity canvas, Entity element, IntPtr out_value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_get_checked_native(canvas, element, out_value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_get_checked_native(canvas, element, out_value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_get_checked", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Set checked state on a two-state control element.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_set_checked")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_set_checked_native(Entity canvas, Entity element, byte value, IntPtr out_changed);
+
+    internal static StatusCode acacia_ui_element_set_checked(Entity canvas, Entity element, byte value, IntPtr out_changed)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_set_checked_native(canvas, element, value, out_changed);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_set_checked_native(canvas, element, value, out_changed);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_set_checked", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Write 1 if readonly is set on element, else 0.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_get_read_only")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_get_read_only_native(Entity canvas, Entity element, IntPtr out_value);
+
+    internal static StatusCode acacia_ui_element_get_read_only(Entity canvas, Entity element, IntPtr out_value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_get_read_only_native(canvas, element, out_value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_get_read_only_native(canvas, element, out_value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_get_read_only", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Set or clear readonly on element.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_set_read_only")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_set_read_only_native(Entity canvas, Entity element, byte value, IntPtr out_changed);
+
+    internal static StatusCode acacia_ui_element_set_read_only(Entity canvas, Entity element, byte value, IntPtr out_changed)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_set_read_only_native(canvas, element, value, out_changed);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_set_read_only_native(canvas, element, value, out_changed);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_set_read_only", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Write inputmode attribute value of element.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_get_input_mode")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_get_input_mode_native(Entity canvas, Entity element, IntPtr out_ptr, int out_cap, IntPtr out_len);
+
+    internal static StatusCode acacia_ui_element_get_input_mode(Entity canvas, Entity element, IntPtr out_ptr, int out_cap, IntPtr out_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_get_input_mode_native(canvas, element, out_ptr, out_cap, out_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_get_input_mode_native(canvas, element, out_ptr, out_cap, out_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_ui_element_get_input_mode", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Write inputmode attribute value onto element.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_set_input_mode")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_set_input_mode_native(Entity canvas, Entity element, IntPtr val_ptr, int val_len, IntPtr out_changed);
+
+    internal static StatusCode acacia_ui_element_set_input_mode(Entity canvas, Entity element, IntPtr val_ptr, int val_len, IntPtr out_changed)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_set_input_mode_native(canvas, element, val_ptr, val_len, out_changed);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_set_input_mode_native(canvas, element, val_ptr, val_len, out_changed);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_ui_element_set_input_mode", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Write 1 if details or aria-expanded element is expanded, else 0.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_get_expanded")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_get_expanded_native(Entity canvas, Entity element, IntPtr out_value);
+
+    internal static StatusCode acacia_ui_element_get_expanded(Entity canvas, Entity element, IntPtr out_value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_get_expanded_native(canvas, element, out_value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_get_expanded_native(canvas, element, out_value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_get_expanded", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Set expanded state on details or aria-expanded element.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_set_expanded")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_set_expanded_native(Entity canvas, Entity element, byte value, IntPtr out_changed);
+
+    internal static StatusCode acacia_ui_element_set_expanded(Entity canvas, Entity element, byte value, IntPtr out_changed)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_set_expanded_native(canvas, element, value, out_changed);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_set_expanded_native(canvas, element, value, out_changed);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_set_expanded", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Read selected index on element.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_get_selected_index")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_get_selected_index_native(Entity canvas, Entity element, IntPtr out_has_value, IntPtr out_index);
+
+    internal static StatusCode acacia_ui_element_get_selected_index(Entity canvas, Entity element, IntPtr out_has_value, IntPtr out_index)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_get_selected_index_native(canvas, element, out_has_value, out_index);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_get_selected_index_native(canvas, element, out_has_value, out_index);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_get_selected_index", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Set or clear selected index on element.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_set_selected_index")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_set_selected_index_native(Entity canvas, Entity element, byte has_value, long index, IntPtr out_changed);
+
+    internal static StatusCode acacia_ui_element_set_selected_index(Entity canvas, Entity element, byte has_value, long index, IntPtr out_changed)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_set_selected_index_native(canvas, element, has_value, index, out_changed);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_set_selected_index_native(canvas, element, has_value, index, out_changed);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_set_selected_index", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Write encoded selected collection key of element.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_get_selected_key")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_get_selected_key_native(Entity canvas, Entity element, IntPtr out_has_value, IntPtr out_ptr, int out_cap, IntPtr out_len);
+
+    internal static StatusCode acacia_ui_element_get_selected_key(Entity canvas, Entity element, IntPtr out_has_value, IntPtr out_ptr, int out_cap, IntPtr out_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_get_selected_key_native(canvas, element, out_has_value, out_ptr, out_cap, out_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_get_selected_key_native(canvas, element, out_has_value, out_ptr, out_cap, out_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_get_selected_key", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Set or clear single selected collection key on element.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_set_selected_key")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_set_selected_key_native(Entity canvas, Entity element, byte has_value, IntPtr key_ptr, int key_len, IntPtr out_changed);
+
+    internal static StatusCode acacia_ui_element_set_selected_key(Entity canvas, Entity element, byte has_value, IntPtr key_ptr, int key_len, IntPtr out_changed)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_set_selected_key_native(canvas, element, has_value, key_ptr, key_len, out_changed);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_set_selected_key_native(canvas, element, has_value, key_ptr, key_len, out_changed);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_set_selected_key", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Write encoded list of selected collection keys of element.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_get_selected_keys")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_get_selected_keys_native(Entity canvas, Entity element, IntPtr out_ptr, int out_cap, IntPtr out_len);
+
+    internal static StatusCode acacia_ui_element_get_selected_keys(Entity canvas, Entity element, IntPtr out_ptr, int out_cap, IntPtr out_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_get_selected_keys_native(canvas, element, out_ptr, out_cap, out_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_get_selected_keys_native(canvas, element, out_ptr, out_cap, out_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_get_selected_keys", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Replace selected collection keys on element.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_set_selected_keys")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_set_selected_keys_native(Entity canvas, Entity element, IntPtr keys_ptr, int keys_len, IntPtr out_changed);
+
+    internal static StatusCode acacia_ui_element_set_selected_keys(Entity canvas, Entity element, IntPtr keys_ptr, int keys_len, IntPtr out_changed)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_set_selected_keys_native(canvas, element, keys_ptr, keys_len, out_changed);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_set_selected_keys_native(canvas, element, keys_ptr, keys_len, out_changed);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_set_selected_keys", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Read text selection (anchor, focus) UTF-8 byte offsets on element.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_get_text_selection")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_get_text_selection_native(Entity canvas, Entity element, IntPtr out_has_value, IntPtr out_anchor, IntPtr out_focus);
+
+    internal static StatusCode acacia_ui_element_get_text_selection(Entity canvas, Entity element, IntPtr out_has_value, IntPtr out_anchor, IntPtr out_focus)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_get_text_selection_native(canvas, element, out_has_value, out_anchor, out_focus);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_get_text_selection_native(canvas, element, out_has_value, out_anchor, out_focus);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_get_text_selection", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Set text selection (anchor, focus) UTF-8 byte offsets on element.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_set_text_selection")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_set_text_selection_native(Entity canvas, Entity element, uint anchor, uint focus, IntPtr out_changed);
+
+    internal static StatusCode acacia_ui_element_set_text_selection(Entity canvas, Entity element, uint anchor, uint focus, IntPtr out_changed)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_set_text_selection_native(canvas, element, anchor, focus, out_changed);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_set_text_selection_native(canvas, element, anchor, focus, out_changed);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_set_text_selection", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Replace the current text selection in a text control element with text.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_replace_selection")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_replace_selection_native(Entity canvas, Entity element, IntPtr text_ptr, int text_len, IntPtr out_changed);
+
+    internal static StatusCode acacia_ui_element_replace_selection(Entity canvas, Entity element, IntPtr text_ptr, int text_len, IntPtr out_changed)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_replace_selection_native(canvas, element, text_ptr, text_len, out_changed);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_replace_selection_native(canvas, element, text_ptr, text_len, out_changed);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_replace_selection", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Replace styled text ranges on element.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_set_text_ranges")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_set_text_ranges_native(Entity canvas, Entity element, IntPtr ranges_ptr, int ranges_len, IntPtr out_changed);
+
+    internal static StatusCode acacia_ui_element_set_text_ranges(Entity canvas, Entity element, IntPtr ranges_ptr, int ranges_len, IntPtr out_changed)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_set_text_ranges_native(canvas, element, ranges_ptr, ranges_len, out_changed);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_set_text_ranges_native(canvas, element, ranges_ptr, ranges_len, out_changed);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_set_text_ranges", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Write 1 if tree branch key is expanded on tree element, else 0.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_get_tree_expanded")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_get_tree_expanded_native(Entity canvas, Entity element, IntPtr key_ptr, int key_len, IntPtr out_expanded);
+
+    internal static StatusCode acacia_ui_element_get_tree_expanded(Entity canvas, Entity element, IntPtr key_ptr, int key_len, IntPtr out_expanded)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_get_tree_expanded_native(canvas, element, key_ptr, key_len, out_expanded);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_get_tree_expanded_native(canvas, element, key_ptr, key_len, out_expanded);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_get_tree_expanded", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Expand or collapse tree branch key on tree element.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_set_tree_expanded")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_set_tree_expanded_native(Entity canvas, Entity element, IntPtr key_ptr, int key_len, byte expanded, IntPtr out_changed);
+
+    internal static StatusCode acacia_ui_element_set_tree_expanded(Entity canvas, Entity element, IntPtr key_ptr, int key_len, byte expanded, IntPtr out_changed)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_set_tree_expanded_native(canvas, element, key_ptr, key_len, expanded, out_changed);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_set_tree_expanded_native(canvas, element, key_ptr, key_len, expanded, out_changed);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_set_tree_expanded", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Write 1 if custom CSS state :state(name) is active on element, else 0.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_get_state")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_get_state_native(Entity canvas, Entity element, IntPtr name_ptr, int name_len, IntPtr out_active);
+
+    internal static StatusCode acacia_ui_element_get_state(Entity canvas, Entity element, IntPtr name_ptr, int name_len, IntPtr out_active)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_get_state_native(canvas, element, name_ptr, name_len, out_active);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_get_state_native(canvas, element, name_ptr, name_len, out_active);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_get_state", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Set or clear custom CSS state :state(name) on element.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_set_state")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_set_state_native(Entity canvas, Entity element, IntPtr name_ptr, int name_len, byte enabled, IntPtr out_changed);
+
+    internal static StatusCode acacia_ui_element_set_state(Entity canvas, Entity element, IntPtr name_ptr, int name_len, byte enabled, IntPtr out_changed)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_set_state_native(canvas, element, name_ptr, name_len, enabled, out_changed);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_set_state_native(canvas, element, name_ptr, name_len, enabled, out_changed);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_set_state", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Write element bounding rectangle in logical window coordinates.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_get_bounding_client_rect")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_get_bounding_client_rect_native(Entity canvas, Entity element, IntPtr out_rect);
+
+    internal static StatusCode acacia_ui_element_get_bounding_client_rect(Entity canvas, Entity element, IntPtr out_rect)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_get_bounding_client_rect_native(canvas, element, out_rect);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_get_bounding_client_rect_native(canvas, element, out_rect);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_get_bounding_client_rect", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Write element scroll offset (x, y) in logical pixels.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_get_scroll_offset")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_get_scroll_offset_native(Entity canvas, Entity element, IntPtr out_offset);
+
+    internal static StatusCode acacia_ui_element_get_scroll_offset(Entity canvas, Entity element, IntPtr out_offset)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_get_scroll_offset_native(canvas, element, out_offset);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_get_scroll_offset_native(canvas, element, out_offset);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_get_scroll_offset", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Set element scroll offset (x, y) in logical pixels.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_set_scroll_offset")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_set_scroll_offset_native(Entity canvas, Entity element, Vec2 offset, IntPtr out_changed);
+
+    internal static StatusCode acacia_ui_element_set_scroll_offset(Entity canvas, Entity element, Vec2 offset, IntPtr out_changed)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_set_scroll_offset_native(canvas, element, offset, out_changed);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_set_scroll_offset_native(canvas, element, offset, out_changed);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_set_scroll_offset", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Move keyboard focus to element.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_focus")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_focus_native(Entity canvas, Entity element, IntPtr out_changed);
+
+    internal static StatusCode acacia_ui_element_focus(Entity canvas, Entity element, IntPtr out_changed)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_focus_native(canvas, element, out_changed);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_focus_native(canvas, element, out_changed);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_focus", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Remove keyboard focus if element currently holds it.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_blur")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_blur_native(Entity canvas, Entity element, IntPtr out_changed);
+
+    internal static StatusCode acacia_ui_element_blur(Entity canvas, Entity element, IntPtr out_changed)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_blur_native(canvas, element, out_changed);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_blur_native(canvas, element, out_changed);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_blur", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Open dialog element modally.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_show_modal")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_show_modal_native(Entity canvas, Entity element, IntPtr out_changed);
+
+    internal static StatusCode acacia_ui_element_show_modal(Entity canvas, Entity element, IntPtr out_changed)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_show_modal_native(canvas, element, out_changed);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_show_modal_native(canvas, element, out_changed);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_show_modal", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Close dialog or popover element.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_close")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_close_native(Entity canvas, Entity element, IntPtr out_changed);
+
+    internal static StatusCode acacia_ui_element_close(Entity canvas, Entity element, IntPtr out_changed)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_close_native(canvas, element, out_changed);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_close_native(canvas, element, out_changed);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_close", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Show popover element.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_show_popover")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_show_popover_native(Entity canvas, Entity element, IntPtr out_changed);
+
+    internal static StatusCode acacia_ui_element_show_popover(Entity canvas, Entity element, IntPtr out_changed)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_show_popover_native(canvas, element, out_changed);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_show_popover_native(canvas, element, out_changed);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_show_popover", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Toggle popover element open or closed and write whether it is open.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_toggle_popover")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_toggle_popover_native(Entity canvas, Entity element, byte has_force, byte force, IntPtr out_open);
+
+    internal static StatusCode acacia_ui_element_toggle_popover(Entity canvas, Entity element, byte has_force, byte force, IntPtr out_open)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_toggle_popover_native(canvas, element, has_force, force, out_open);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_toggle_popover_native(canvas, element, has_force, force, out_open);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_toggle_popover", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Scroll element into view inside its scroll ancestors.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_scroll_into_view")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_scroll_into_view_native(Entity canvas, Entity element, uint block, uint inline_align, IntPtr out_changed);
+
+    internal static StatusCode acacia_ui_element_scroll_into_view(Entity canvas, Entity element, uint block, uint inline_align, IntPtr out_changed)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_scroll_into_view_native(canvas, element, block, inline_align, out_changed);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_scroll_into_view_native(canvas, element, block, inline_align, out_changed);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_scroll_into_view", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Register a managed DOM event listener on element.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_add_event_listener")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_add_event_listener_native(Entity canvas, Entity element, IntPtr event_type_ptr, int event_type_len, byte capture, byte passive, byte once, ulong callback_handle, IntPtr out_listener_id);
+
+    internal static StatusCode acacia_ui_element_add_event_listener(Entity canvas, Entity element, IntPtr event_type_ptr, int event_type_len, byte capture, byte passive, byte once, ulong callback_handle, IntPtr out_listener_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_add_event_listener_native(canvas, element, event_type_ptr, event_type_len, capture, passive, once, callback_handle, out_listener_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_add_event_listener_native(canvas, element, event_type_ptr, event_type_len, capture, passive, once, callback_handle, out_listener_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_add_event_listener", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Remove a previously registered DOM event listener from element.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_remove_event_listener")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_remove_event_listener_native(Entity canvas, Entity element, ulong listener_id, IntPtr out_removed);
+
+    internal static StatusCode acacia_ui_element_remove_event_listener(Entity canvas, Entity element, ulong listener_id, IntPtr out_removed)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_remove_event_listener_native(canvas, element, listener_id, out_removed);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_remove_event_listener_native(canvas, element, listener_id, out_removed);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_remove_event_listener", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Dispatch a synthetic encoded DOM event on element.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_dispatch_event")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_dispatch_event_native(Entity canvas, Entity element, IntPtr event_ptr, int event_len, IntPtr out_not_canceled);
+
+    internal static StatusCode acacia_ui_element_dispatch_event(Entity canvas, Entity element, IntPtr event_ptr, int event_len, IntPtr out_not_canceled)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_dispatch_event_native(canvas, element, event_ptr, event_len, out_not_canceled);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_dispatch_event_native(canvas, element, event_ptr, event_len, out_not_canceled);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_dispatch_event", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Write encoded last committed value of binding slot binding_id.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_binding_get")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_binding_get_native(Entity canvas, uint binding_id, IntPtr out_has_value, IntPtr out_ptr, int out_cap, IntPtr out_len);
+
+    internal static StatusCode acacia_ui_binding_get(Entity canvas, uint binding_id, IntPtr out_has_value, IntPtr out_ptr, int out_cap, IntPtr out_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_binding_get_native(canvas, binding_id, out_has_value, out_ptr, out_cap, out_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_binding_get_native(canvas, binding_id, out_has_value, out_ptr, out_cap, out_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_binding_get", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Write encoded UIValue into binding slot binding_id.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_binding_set")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_binding_set_native(Entity canvas, uint binding_id, IntPtr val_ptr, int val_len, IntPtr out_changed);
+
+    internal static StatusCode acacia_ui_binding_set(Entity canvas, uint binding_id, IntPtr val_ptr, int val_len, IntPtr out_changed)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_binding_set_native(canvas, binding_id, val_ptr, val_len, out_changed);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_binding_set_native(canvas, binding_id, val_ptr, val_len, out_changed);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_binding_set", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Apply a transactional encoded batch of binding writes.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_binding_apply")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_binding_apply_native(Entity canvas, IntPtr batch_ptr, int batch_len, IntPtr out_changed);
+
+    internal static StatusCode acacia_ui_binding_apply(Entity canvas, IntPtr batch_ptr, int batch_len, IntPtr out_changed)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_binding_apply_native(canvas, batch_ptr, batch_len, out_changed);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_binding_apply_native(canvas, batch_ptr, batch_len, out_changed);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_binding_apply", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Write the number of records currently stored in collection_id.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_collection_get_count")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_collection_get_count_native(Entity canvas, uint collection_id, IntPtr out_count);
+
+    internal static StatusCode acacia_ui_collection_get_count(Entity canvas, uint collection_id, IntPtr out_count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_collection_get_count_native(canvas, collection_id, out_count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_collection_get_count_native(canvas, collection_id, out_count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_collection_get_count", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Replace all records in collection_id from encoded collection records.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_collection_replace")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_collection_replace_native(Entity canvas, uint collection_id, IntPtr records_ptr, int records_len, IntPtr out_changed);
+
+    internal static StatusCode acacia_ui_collection_replace(Entity canvas, uint collection_id, IntPtr records_ptr, int records_len, IntPtr out_changed)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_collection_replace_native(canvas, collection_id, records_ptr, records_len, out_changed);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_collection_replace_native(canvas, collection_id, records_ptr, records_len, out_changed);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_collection_replace", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Apply incremental encoded collection changes to collection_id.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_collection_apply_diff")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_collection_apply_diff_native(Entity canvas, uint collection_id, IntPtr changes_ptr, int changes_len, IntPtr out_changed);
+
+    internal static StatusCode acacia_ui_collection_apply_diff(Entity canvas, uint collection_id, IntPtr changes_ptr, int changes_len, IntPtr out_changed)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_collection_apply_diff_native(canvas, collection_id, changes_ptr, changes_len, out_changed);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_collection_apply_diff_native(canvas, collection_id, changes_ptr, changes_len, out_changed);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_collection_apply_diff", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Find a materialized element by local id inside collection row key of view.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_collection_find_item")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_collection_find_item_native(Entity canvas, Entity view, IntPtr key_ptr, int key_len, IntPtr local_ptr, int local_len, IntPtr out_element);
+
+    internal static StatusCode acacia_ui_collection_find_item(Entity canvas, Entity view, IntPtr key_ptr, int key_len, IntPtr local_ptr, int local_len, IntPtr out_element)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_collection_find_item_native(canvas, view, key_ptr, key_len, local_ptr, local_len, out_element);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_collection_find_item_native(canvas, view, key_ptr, key_len, local_ptr, local_len, out_element);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_collection_find_item", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Scroll and focus element by local id inside collection row key of view.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_collection_focus_item")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_collection_focus_item_native(Entity canvas, Entity view, IntPtr key_ptr, int key_len, IntPtr local_ptr, int local_len, IntPtr out_element);
+
+    internal static StatusCode acacia_ui_collection_focus_item(Entity canvas, Entity view, IntPtr key_ptr, int key_len, IntPtr local_ptr, int local_len, IntPtr out_element)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_collection_focus_item_native(canvas, view, key_ptr, key_len, local_ptr, local_len, out_element);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_collection_focus_item_native(canvas, view, key_ptr, key_len, local_ptr, local_len, out_element);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_collection_focus_item", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Replace the encoded draw item list of a canvas element.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_draw_replace")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_draw_replace_native(Entity canvas, Entity element, IntPtr items_ptr, int items_len, IntPtr out_changed);
+
+    internal static StatusCode acacia_ui_draw_replace(Entity canvas, Entity element, IntPtr items_ptr, int items_len, IntPtr out_changed)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_draw_replace_native(canvas, element, items_ptr, items_len, out_changed);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_draw_replace_native(canvas, element, items_ptr, items_len, out_changed);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_draw_replace", __ffiStart);
         }
     }
 

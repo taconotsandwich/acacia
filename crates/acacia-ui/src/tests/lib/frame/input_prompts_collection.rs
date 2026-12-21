@@ -212,7 +212,8 @@ fn input_prompts_inside_eager_and_virtual_collections_sync_resize_and_cleanup() 
         "<span id=\"label\" acacia-bind-text=\"$item.label\"></span>",
         "</div></template></head><body>",
         "<div id=\"eager\" acacia-items=\"eager\" acacia-item-template=\"prompt-row\"></div>",
-        "<acacia-list-view id=\"vlist\" acacia-items=\"virtual\" acacia-item-template=\"prompt-row\" acacia-overscan=\"0\"></acacia-list-view>",
+        "<acacia-list-view id=\"vlist\" acacia-items=\"virtual\" ",
+        "acacia-item-template=\"prompt-row\" acacia-overscan=\"0\"></acacia-list-view>",
         "</body></html>",
     );
     let (mut app, xbox_glyph, ps_glyph) = setup_app();

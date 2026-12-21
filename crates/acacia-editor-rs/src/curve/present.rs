@@ -1,20 +1,19 @@
 use super::{CurveDomain, CurveEditor, CurveSurface, editor::CurveEdit};
-use crate::{EditorGui, EditorGuiError, UIPresentation, UIPresentationError};
-use acacia_core::Entity;
+use crate::{Document, EditorDomError, EditorGui, EditorGuiError, Element};
 use acacia_ui_api::{UIEvent, UIPointerButton};
 use std::{fmt, rc::Rc};
 
 /// Why presenting a [`CurveEditor`] to its UI document failed.
 #[derive(Debug)]
 pub enum CurvePresentError {
-    UIPresentation(UIPresentationError),
+    Dom(EditorDomError),
     MissingElement { id: String },
 }
 
 impl fmt::Display for CurvePresentError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::UIPresentation(error) => fmt::Display::fmt(error, f),
+            Self::Dom(error) => fmt::Display::fmt(error, f),
             Self::MissingElement { id } => write!(f, "The curve document has no element '{id}'"),
         }
     }
@@ -23,15 +22,15 @@ impl fmt::Display for CurvePresentError {
 impl std::error::Error for CurvePresentError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::UIPresentation(error) => Some(error),
+            Self::Dom(error) => Some(error),
             Self::MissingElement { .. } => None,
         }
     }
 }
 
-impl From<UIPresentationError> for CurvePresentError {
-    fn from(error: UIPresentationError) -> Self {
-        Self::UIPresentation(error)
+impl From<EditorDomError> for CurvePresentError {
+    fn from(error: EditorDomError) -> Self {
+        Self::Dom(error)
     }
 }
 
@@ -40,19 +39,19 @@ type Slot = Option<([f32; 2], bool)>;
 
 /// The elements of one mounted document, and what was last written to them.
 pub(super) struct Presented {
-    points: Vec<Entity>,
-    inserts: Vec<Entity>,
+    points: Vec<Element>,
+    inserts: Vec<Element>,
     sent_points: Vec<Slot>,
     sent_inserts: Vec<Slot>,
     line: Option<String>,
     readout: Option<String>,
 }
 
-fn pool(ui: &UIPresentation, id: &str, part: &str, count: usize) -> Result<Vec<Entity>, CurvePresentError> {
+fn pool(doc: &Document, id: &str, part: &str, count: usize) -> Result<Vec<Element>, CurvePresentError> {
     (0..count)
         .map(|index| {
             let name = format!("{id}-{part}-{index}");
-            ui.find_element(&name)?
+            doc.get_element_by_id(&name)?
                 .ok_or(CurvePresentError::MissingElement { id: name })
         })
         .collect()
@@ -63,16 +62,16 @@ impl<D: CurveDomain> CurveEditor<D> {
     /// calls this once its document can have mounted, as from `on_update`; a
     /// control bound with [`bind_curve`] then keeps itself current. Before the
     /// document mounts there is nothing to write.
-    pub fn present(&mut self, ui: &UIPresentation) -> Result<(), CurvePresentError> {
-        let Some(document) = ui.document_instance()? else {
+    pub fn present(&mut self, doc: &Document) -> Result<(), CurvePresentError> {
+        let Some(document) = doc.document_instance()? else {
             return Ok(());
         };
         let id = self.surface.id.clone();
         if self.mounted != Some(document) || self.presented.is_none() {
             let capacity = self.surface.capacity;
             self.presented = Some(Presented {
-                points: pool(ui, &id, "point", capacity)?,
-                inserts: pool(ui, &id, "insert", capacity.saturating_sub(1))?,
+                points: pool(doc, &id, "point", capacity)?,
+                inserts: pool(doc, &id, "insert", capacity.saturating_sub(1))?,
                 sent_points: vec![None; capacity],
                 sent_inserts: vec![None; capacity.saturating_sub(1)],
                 line: None,
@@ -82,7 +81,7 @@ impl<D: CurveDomain> CurveEditor<D> {
             // A fresh document shows every pooled handle until told otherwise.
             let presented = self.presented.as_mut().unwrap();
             for element in presented.points.iter().chain(&presented.inserts) {
-                ui.set_hidden(*element, true)?;
+                element.set_hidden(true)?;
             }
         }
         let points = self.point_handles();
@@ -93,31 +92,31 @@ impl<D: CurveDomain> CurveEditor<D> {
         let half = self.surface.handle / 2.0;
         let presented = self.presented.as_mut().unwrap();
         if presented.line.as_ref() != Some(&line) {
-            ui.set_binding(&format!("{id}-line"), line.as_str())?;
+            doc.set_binding(&format!("{id}-line"), line.as_str())?;
             presented.line = Some(line);
         }
         if presented.readout.as_ref() != Some(&readout) {
-            ui.set_binding(&format!("{id}-readout"), readout.as_str())?;
+            doc.set_binding(&format!("{id}-readout"), readout.as_str())?;
             presented.readout = Some(readout);
         }
-        let place = |part: &str, index: usize, element: Entity, sent: &mut Slot, wanted: Slot| {
+        let place = |part: &str, index: usize, element: &Element, sent: &mut Slot, wanted: Slot| {
             if *sent == wanted {
-                return Ok::<_, UIPresentationError>(());
+                return Ok::<_, EditorDomError>(());
             }
             match wanted {
                 None => {
-                    ui.set_hidden(element, true)?;
+                    element.set_hidden(true)?;
                 }
                 Some(([x, y], chosen)) => {
                     if sent.is_none() {
-                        ui.set_hidden(element, false)?;
+                        element.set_hidden(false)?;
                     }
                     if sent.is_none_or(|(at, _)| at != [x, y]) {
-                        ui.set_binding(&format!("{id}-{part}-{index}-x"), f64::from(x - half))?;
-                        ui.set_binding(&format!("{id}-{part}-{index}-y"), f64::from(y - half))?;
+                        doc.set_binding(&format!("{id}-{part}-{index}-x"), f64::from(x - half))?;
+                        doc.set_binding(&format!("{id}-{part}-{index}-y"), f64::from(y - half))?;
                     }
                     if sent.is_none_or(|(_, was)| was != chosen) {
-                        ui.set_class(element, "selected", chosen)?;
+                        element.class_list().set("selected", chosen)?;
                     }
                 }
             }
@@ -130,12 +129,12 @@ impl<D: CurveDomain> CurveEditor<D> {
                 .copied()
                 .flatten()
                 .map(|at| (at, selected == Some(index)));
-            place("point", index, *element, &mut presented.sent_points[index], wanted)?;
+            place("point", index, element, &mut presented.sent_points[index], wanted)?;
         }
         if let Some(inserts) = inserts {
             for (index, element) in presented.inserts.iter().enumerate() {
                 let wanted = inserts.get(index).copied().flatten().map(|at| (at, false));
-                place("insert", index, *element, &mut presented.sent_inserts[index], wanted)?;
+                place("insert", index, element, &mut presented.sent_inserts[index], wanted)?;
             }
         }
         Ok(())
@@ -177,11 +176,11 @@ where
                 let _ = editor(window).set_points(edit.previous.clone());
             })
         });
-        if let Some(presentation) = gui.presentation()? {
-            if focus_surface && let Some(surface_element) = presentation.find_element(&surface_id)? {
-                let _ = presentation.try_focus(surface_element);
+        if let Some(doc) = gui.document()? {
+            if focus_surface && let Some(surface_element) = doc.get_element_by_id(&surface_id)? {
+                let _ = surface_element.focus();
             }
-            editor(window).present(&presentation)?;
+            editor(window).present(&doc)?;
         }
         written
     };

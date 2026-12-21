@@ -11,8 +11,7 @@ use acacia_editor::{
     state::FieldRange,
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UIActionModifiers, UIPointerButton, UIPointerButtons};
-use acacia_ui_script::UIEvent;
+use acacia_ui_api::{UIActionModifiers, UIEvent, UIPointerButton, UIPointerButtons};
 
 use super::draft::{Draft, Edit, commit};
 use crate::ui_event;

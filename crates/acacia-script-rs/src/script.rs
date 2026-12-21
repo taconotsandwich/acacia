@@ -16,8 +16,6 @@ pub use acacia_script_host::ctx::{
 pub use acacia_script_host::profiler::{Profiler, ProfilerScope};
 pub use acacia_script_host::reference::{NodePath, NodeRef};
 pub use acacia_script_host::registry::records::InspectorAttribute;
-#[cfg(feature = "ui")]
-pub use acacia_script_host::ui::{UIListener, UIPresentation};
 #[cfg(feature = "plugin")]
 pub use acacia_script_rs_derive::{data, inspector_attribute, options, script, script_methods, serializable};
 pub use acacia_script_time::time::TimeResource;

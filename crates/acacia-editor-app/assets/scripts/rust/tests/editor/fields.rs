@@ -141,16 +141,11 @@ pub(super) fn element(app: &App, entity: acacia_core::Entity, row: &InspectorRow
 }
 
 pub(super) fn scroll(app: &mut App, entity: acacia_core::Entity, offset: f32) {
-    let view = app
-        .world
-        .resource::<UIDocumentStore>()
-        .get(entity)
+    let doc = acacia_ui_mount::engine::document_from_world(&mut app.world, entity);
+    doc.get_element_by_id("inspector-fields")
         .unwrap()
-        .element_handle(&app.world, "inspector-fields")
+        .set_scroll_offset([0.0, offset].into())
         .unwrap();
-    app.world
-        .resource_mut::<acacia_ui_script::UIPresentationCommands>()
-        .set_scroll_offset(view, [0.0, offset]);
     for _ in 0..8 {
         app.update();
     }

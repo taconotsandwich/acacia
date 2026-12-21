@@ -9,14 +9,14 @@ use acacia_ui_api::{UIActionModifiers, UIPointerButton};
 pub(super) fn handle(
     view: View,
     event: &UIEvent,
-    snapshot: &UIPresentationSnapshot,
+    doc: &Document<'_>,
     session: &SessionHandle,
 ) -> Option<Result<(), crate::actions::ShellActionError>> {
     if !matches!(event.event_type(), "pointerdown" | "pointermove" | "pointerup") {
         return None;
     }
     let pointer = event.as_pointer()?;
-    let rect = snapshot.element(event.target())?.rect.get()?;
+    let rect = crate::presentation::element_rect(doc, event.target())?;
     let kind = event.event_type().to_owned();
     let modifiers = event.modifiers();
     let button = match pointer.button {
@@ -36,15 +36,8 @@ pub(super) fn handle(
                     View::World => render.viewport_size(),
                     View::Game => render.game_view_frame_size(&services.session().borrow()),
                 };
-                let (x, y) = panel_point_to_buffer_px(
-                    rect.width.get(),
-                    rect.height.get(),
-                    1.0,
-                    size.0,
-                    size.1,
-                    position[0],
-                    position[1],
-                );
+                let (x, y) =
+                    panel_point_to_buffer_px(rect.width, rect.height, 1.0, size.0, size.1, position[0], position[1]);
                 if view == View::Game {
                     let edge = match kind.as_str() {
                         "pointerdown" => Some((button, "down")),

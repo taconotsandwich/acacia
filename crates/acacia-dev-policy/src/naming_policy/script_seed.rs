@@ -100,7 +100,6 @@ pub const DEFAULT_SEED_CRATES: &[&str] = &[
     "acacia-ui-api",
     "acacia-ui-core",
     "acacia-ui-mount",
-    "acacia-ui-script",
     "acacia-ui-style",
     "acacia-ui-input",
     "acacia-video",

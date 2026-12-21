@@ -1,17 +1,20 @@
-//! Semantic action envelope and payload rules.
+//! Semantic action event table and payload rules.
 
-use crate::abi::{AbiDecodeError, AbiType, UIUnitScalar};
-use crate::ids::{UIActionId, UIPointerId, UIPropertyId};
-use crate::input::{UIActionModifiers, UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerType};
-use crate::navigation::UIPopupReason;
-use crate::option::UIOptionValue;
-use crate::value::UIValue;
+use acacia_core::Entity;
+use acacia_events::entity_to_u64;
 
 use crate::action::{
     UI_EVENT_NAMES, UI_EVENT_TABLE, UIActionCommand, UIActionDrag, UIActionPayload, UIActionPayloadData,
     UIActionPayloadKind, UIActionPopup, UIActionScroll, UIActionWheel, UIDispatchPhase, UIEventId, UIEventKey,
-    UIEventPhase, UIEventRecord, UIEventSet, dom_event_name, dom_event_pairs, is_dom_event_name,
+    UIEventPhase, UIEventSet, dom_event_name, dom_event_pairs, is_dom_event_name,
 };
+use crate::engine::event_from_action;
+use crate::ids::{UIActionId, UIPointerId, UIPropertyId};
+use crate::input::{
+    UIActionModifiers, UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerType, UIWheelDeltaMode,
+};
+use crate::navigation::UIPopupReason;
+use crate::value::UIValue;
 
 fn facts(delta_x: f32, delta_y: f32) -> UIPointerFacts {
     UIPointerFacts {
@@ -23,19 +26,28 @@ fn facts(delta_x: f32, delta_y: f32) -> UIPointerFacts {
         window_y: 20.0,
         delta_x,
         delta_y,
-        pressure: UIUnitScalar::ONE,
+        pressure: 1.0,
         click_count: 1,
     }
 }
 
-fn event(key: UIEventKey, payload: UIActionPayload) -> Option<UIEventRecord> {
-    UIEventRecord::new(7, 9, 1, (1u64 << 32) | 3, key, UIActionModifiers::SHIFT, payload)
-}
-
-fn encoded<T: AbiType>(value: &T) -> Vec<u8> {
-    let mut bytes = vec![0u8; T::ABI_SIZE as usize];
-    value.abi_write(&mut bytes);
-    bytes
+fn build_event(key: UIEventKey, payload: &UIActionPayloadData) -> Option<crate::UIEvent> {
+    let target = Entity::new(3, 1);
+    event_from_action(
+        Entity::new(1, 1),
+        7,
+        9,
+        1,
+        target,
+        target,
+        UIDispatchPhase::Target,
+        key,
+        UIActionModifiers::SHIFT,
+        String::new(),
+        None,
+        None,
+        payload,
+    )
 }
 
 #[test]
@@ -59,12 +71,10 @@ fn a_key_event_carries_key_name_text_and_derived_subject() {
     assert_eq!(key.id, UIEventId::Key);
     assert_eq!(key.phase, UIEventPhase::Start);
     assert_ne!(key.subject, 0);
-    let payload = UIActionPayload::new(UIActionPayloadData::Value(UIValue::text(crate::UIStringRef {
-        offset: 0,
-        byte_len: 5,
-    })));
-    let action = event(key, payload).expect("key event payload should be accepted");
-    assert_eq!(UIEventRecord::abi_read(&encoded(&action)), Ok(action));
+    let payload = UIActionPayloadData::Value(UIValue::Text("Enter".into()));
+    let event = build_event(key, &payload).expect("key event payload should be accepted");
+    assert_eq!(event.event_type(), "keydown");
+    assert_eq!(event.as_keyboard().unwrap().key, "Enter");
 }
 
 #[test]
@@ -94,63 +104,16 @@ fn every_payload_kind_is_carried_by_some_row() {
 }
 
 #[test]
-fn an_action_round_trips_with_its_declared_payload() {
-    let payload = UIActionPayload::new(UIActionPayloadData::Pointer(facts(1.0, 2.0)));
-    let action = event(UIEventId::Click.at(UIEventPhase::End), payload).expect("the payload should be accepted");
-    let bytes = encoded(&action);
-    assert_eq!(UIEventRecord::abi_read(&bytes), Ok(action));
-    assert_eq!(action.origin, action.source);
-    assert_eq!(action.dispatch_phase, UIDispatchPhase::Target);
-    assert_eq!((action.event, action.phase), (UIEventId::Click, UIEventPhase::End));
-    assert_eq!(<UIEventRecord as AbiType>::ABI_SIZE, 216);
-}
-
-#[test]
 fn an_action_carrying_the_wrong_payload_is_refused() {
-    let payload = UIActionPayload::new(UIActionPayloadData::Scroll(UIActionScroll {
+    let payload = UIActionPayloadData::Scroll(UIActionScroll {
         delta_x: 1.0,
         delta_y: 0.0,
-    }));
-    assert!(event(UIEventId::Click.at(UIEventPhase::End), payload).is_none());
+    });
+    assert!(build_event(UIEventId::Click.at(UIEventPhase::End), &payload).is_none());
 }
 
 #[test]
-fn a_mismatched_pair_is_rejected_on_decode() {
-    let payload = UIActionPayload::new(UIActionPayloadData::Scroll(UIActionScroll {
-        delta_x: 1.0,
-        delta_y: 2.0,
-    }));
-    let mut action = event(UIEventId::Scroll.at(UIEventPhase::Update), payload).expect("scroll payload is accepted");
-    (action.event, action.phase) = (UIEventId::Click, UIEventPhase::End);
-    let bytes = encoded(&action);
-    assert!(matches!(
-        UIEventRecord::abi_read(&bytes),
-        Err(AbiDecodeError::PayloadKindMismatch { .. })
-    ));
-}
-
-#[test]
-fn a_pair_the_table_does_not_carry_is_rejected_on_decode() {
-    let payload = UIActionPayload::new(UIActionPayloadData::Pointer(facts(0.0, 0.0)));
-    let mut action = event(UIEventId::Click.at(UIEventPhase::End), payload).expect("click payload is accepted");
-    action.phase = UIEventPhase::Start;
-    assert!(matches!(
-        UIEventRecord::abi_read(&encoded(&action)),
-        Err(AbiDecodeError::PayloadKindMismatch { .. })
-    ));
-}
-
-#[test]
-fn a_row_of_the_table_is_all_an_event_needs_to_be_published() {
-    let nothing = UIActionPayload::new(UIActionPayloadData::None);
-    let reset = event(UIEventId::Reset.at(UIEventPhase::End), nothing).expect("the table carries the pair");
-    assert_eq!(reset.what(), (UIEventId::Reset, UIEventPhase::End));
-    assert_eq!(UIEventRecord::abi_read(&encoded(&reset)), Ok(reset));
-    assert!(event(UIEventId::Load.at(UIEventPhase::End), nothing).is_none());
-}
-
-#[test]
-fn every_payload_variant_round_trips() {
+fn every_payload_variant_reports_its_kind() {
     let payloads = [
         UIActionPayloadData::None,
         UIActionPayloadData::Pointer(facts(0.0, 0.0)),
@@ -158,63 +121,34 @@ fn every_payload_variant_round_trips() {
             delta_x: -1.0,
             delta_y: 2.0,
         }),
-        UIActionPayloadData::Focus((1u64 << 32) | 2),
-        UIActionPayloadData::Value(UIValue::integer(3)),
+        UIActionPayloadData::Focus(entity_to_u64(Entity::new(2, 1))),
+        UIActionPayloadData::Value(UIValue::Integer(3)),
         UIActionPayloadData::Command(UIActionCommand {
             action: UIActionId::from_name("play"),
-            argument: UIOptionValue::none(),
+            argument: None,
         }),
         UIActionPayloadData::Drag(UIActionDrag {
-            source: (1u64 << 32) | 1,
+            source: entity_to_u64(Entity::new(1, 1)),
             target: 0,
             facts: facts(0.5, 0.5),
-            value: UIValue::none(),
+            value: UIValue::None,
         }),
         UIActionPayloadData::Wheel(UIActionWheel {
             facts: facts(0.0, 0.0),
             delta_x: 2.0,
             delta_y: -3.0,
-            delta_mode: crate::UIWheelDeltaMode::Line,
-            reserved: crate::UIReserved32::ZERO,
+            delta_mode: UIWheelDeltaMode::Line,
         }),
         UIActionPayloadData::Popup(UIActionPopup {
-            popup: (1u64 << 32) | 5,
+            popup: entity_to_u64(Entity::new(5, 1)),
             reason: UIPopupReason::Escape,
         }),
     ];
     assert_eq!(payloads.len(), UIActionPayloadKind::ALL.len());
     for data in payloads {
-        let payload = UIActionPayload::new(data);
-        assert_eq!(payload.data(), Ok(data));
-        assert_eq!(UIActionPayload::abi_read(&encoded(&payload)), Ok(payload));
+        let payload = UIActionPayload::new(data.clone());
+        assert_eq!(payload.data(), &data);
     }
-}
-
-#[test]
-fn wheel_rejects_invalid_units_deltas_and_reserved_bytes() {
-    let wheel = UIActionWheel {
-        facts: facts(0.0, 0.0),
-        delta_x: 1.0,
-        delta_y: -2.0,
-        delta_mode: crate::UIWheelDeltaMode::Line,
-        reserved: crate::UIReserved32::ZERO,
-    };
-    assert_eq!(<UIActionWheel as AbiType>::ABI_SIZE, 64);
-    for (offset, value) in [(48, f32::INFINITY.to_bits()), (56, 3), (60, 1)] {
-        let mut bytes = encoded(&wheel);
-        bytes[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
-        assert!(UIActionWheel::abi_read(&bytes).is_err());
-    }
-
-    let payload = UIActionPayload::new(UIActionPayloadData::Wheel(wheel));
-    let mut action = event(UIEventId::Wheel.at(UIEventPhase::End), payload).unwrap();
-    for phase in UIDispatchPhase::ALL {
-        action.dispatch_phase = *phase;
-        assert_eq!(UIEventRecord::abi_read(&encoded(&action)), Ok(action));
-    }
-    let mut bytes = encoded(&action);
-    bytes[208] = 3;
-    assert!(UIEventRecord::abi_read(&bytes).is_err());
 }
 
 #[test]
@@ -245,8 +179,6 @@ fn dom_event_flags_follow_the_web_event_types() {
             .iter()
             .find(|row| (row.id, row.phase) == (named.id, named.phase))
             .unwrap();
-        // A dialog's `cancel` stays at the dialog; a file input's bubbles
-        // (HTML §4.10.5.1.18).
         let file_cancel = (named.id, named.phase) == (UIEventId::Input, UIEventPhase::Cancel);
         assert_eq!(
             row.bubbles,
@@ -262,9 +194,6 @@ fn dom_event_flags_follow_the_web_event_types() {
     assert!(!UIEventId::Load.composed(UIEventPhase::End));
 }
 
-/// The events whose default a listener may cancel are the web's `click`,
-/// `submit`, `reset`, `command`, `keydown` and `keyup`; a key's cancel
-/// record, a dialog's `cancel` and every other pair are not.
 #[test]
 fn a_listener_can_cancel_a_click_a_submit_a_reset_a_command_and_a_key() {
     use UIEventPhase::{End, Start};
@@ -283,7 +212,7 @@ fn a_listener_can_cancel_a_click_a_submit_a_reset_a_command_and_a_key() {
     }
     assert!(!UIEventId::Key.cancelable(UIEventPhase::Cancel));
     assert!(!UIEventId::Submit.cancelable(UIEventPhase::Cancel));
-    assert!(!UIEventId::Click.cancelable(Start), "a pair the UI never publishes");
+    assert!(!UIEventId::Click.cancelable(Start));
 }
 
 #[test]
@@ -311,24 +240,23 @@ fn a_movement_names_the_property_or_the_keyframes_it_moves_by() {
             id: UIEventId::Animation,
             phase: UIEventPhase::Start,
             subject: UIActionId::from_name("fade").value(),
-        },
-        "a keyframes name derives the number every authored name derives"
+        }
     );
 }
 
 #[test]
 fn only_a_change_names_the_property_it_changed() {
     let checked = UIPropertyId::new(1004);
-    let value = UIActionPayload::new(UIActionPayloadData::Value(UIValue::boolean(true)));
-    let change = event(UIEventKey::change(checked), value).expect("a change carries a value");
+    let value = UIActionPayloadData::Value(UIValue::Boolean(true));
+    let change = build_event(UIEventKey::change(checked), &value).expect("a change carries a value");
     assert_eq!(change.changed(), Some(checked));
     assert_eq!(change.edited(), Some(checked));
-    let input = event(UIEventKey::input(checked), value).expect("an input carries a value");
+    let input = build_event(UIEventKey::input(checked), &value).expect("an input carries a value");
     assert_eq!(input.changed(), None);
     assert_eq!(input.edited(), Some(checked));
 
-    let pointer = UIActionPayload::new(UIActionPayloadData::Pointer(facts(0.0, 0.0)));
-    let click = event(UIEventId::Click.at(UIEventPhase::End), pointer).expect("a click carries a pointer");
+    let pointer = UIActionPayloadData::Pointer(facts(0.0, 0.0));
+    let click = build_event(UIEventId::Click.at(UIEventPhase::End), &pointer).expect("a click carries a pointer");
     assert_eq!(click.changed(), None);
 }
 

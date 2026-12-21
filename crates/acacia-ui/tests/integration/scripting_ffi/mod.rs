@@ -14,7 +14,7 @@ use acacia_scripting_core::ffi::world_ptr::{cross_world, enter_world};
 use acacia_scripting_core::{FfiEntity, StatusCode};
 use acacia_ui_api::{UIEventId, UIEventPhase};
 use acacia_ui_ffi::{FfiUICanvas, acacia_ui_canvas_add};
-use acacia_ui_mount::action_events::{UIActionQueueExt, decode_ui_engine_record};
+use acacia_ui_mount::action_events::{UIActionQueueExt, UIDecodedAction, decode_ui_engine_record};
 use std::sync::{Arc, Mutex};
 
 mod direct;
@@ -145,7 +145,7 @@ fn canvas_add_loads_document_through_asset_server() {
 }
 
 /// Read one canvas's batch through the unified FFI drain and decode its UI action events.
-fn read_decoded_actions(canvas: FfiEntity, mut cursor: u64) -> (Vec<acacia_ui_api::UIEventRecord>, u64) {
+fn read_decoded_actions(canvas: FfiEntity, mut cursor: u64) -> (Vec<UIDecodedAction>, u64) {
     let mut out = Vec::new();
     let mut events = vec![FfiEngineEvent::default(); 64];
     let mut arena = vec![0u8; 16 * 1024];
@@ -177,7 +177,7 @@ fn read_decoded_actions(canvas: FfiEntity, mut cursor: u64) -> (Vec<acacia_ui_ap
         for rec in &events[..info.read_count as usize] {
             let start = rec.payload_offset as usize;
             let end = start + rec.payload_len as usize;
-            let (action_rec, _local) = decode_ui_engine_record(rec, &arena[start..end]).expect("UI action decodes");
+            let action_rec = decode_ui_engine_record(rec, &arena[start..end]).expect("UI action decodes");
             out.push(action_rec.event);
         }
         cursor = info.next_cursor;
@@ -207,7 +207,7 @@ fn presentation_reads_semantic_actions_without_exposing_dom_handles() {
                 acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Command(
                     acacia_ui_api::UIActionCommand {
                         action: acacia_ui_api::UIActionId::from_name("--play"),
-                        argument: acacia_ui_api::UIOptionValue::none(),
+                        argument: None,
                     }
                 )),
             ));
@@ -221,7 +221,7 @@ fn presentation_reads_semantic_actions_without_exposing_dom_handles() {
             acacia_events::entity_to_u64(child),
             "an action is addressed by element identity, never by a DOM index"
         );
-        match events[0].payload.data().expect("the payload decodes") {
+        match events[0].payload.data() {
             acacia_ui_api::UIActionPayloadData::Command(command) => assert_eq!(
                 command.action,
                 acacia_ui_api::UIActionId::from_name("--play"),
@@ -257,7 +257,7 @@ fn presentation_action_read_reports_the_length_it_needs_before_writing() {
                 acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Command(
                     acacia_ui_api::UIActionCommand {
                         action: acacia_ui_api::UIActionId::from_name("--play"),
-                        argument: acacia_ui_api::UIOptionValue::none(),
+                        argument: None,
                     }
                 )),
             ));
@@ -420,7 +420,7 @@ fn presentation_actions_read_sees_this_frame_input_from_update() {
                 .filter(|event| event.what() == (UIEventId::Command, UIEventPhase::End))
                 .all(|event| matches!(
                     event.payload.data(),
-                    Ok(acacia_ui_api::UIActionPayloadData::Command(command)) if command.action == play
+                    acacia_ui_api::UIActionPayloadData::Command(command) if command.action == play
                 )),
             "actions stay addressed by authored name, never by DOM index"
         );

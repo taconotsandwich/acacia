@@ -285,6 +285,9 @@ pub struct MountedUIInstance {
     pub presentation_revision: u64,
     /// Cached parsed selector lists for queries against this canvas.
     pub selectors: select::SelectorCache,
+    /// Detached dynamically created or cloned element subtrees owned by this
+    /// canvas until appended or unmounted.
+    pub(crate) detached_elements: Vec<Entity>,
 }
 
 impl MountedUIInstance {
@@ -419,6 +422,7 @@ impl MountedUIInstance {
             semantics: UISemanticTree::default(),
             presentation_revision: 0,
             selectors: select::SelectorCache::default(),
+            detached_elements: Vec::new(),
         };
         // An unwritten hidden binding starts hidden so an element guarded by
         // `acacia-bind-hidden` never flashes visible on the first frame.
@@ -467,6 +471,11 @@ impl MountedUIInstance {
         for template in self.item_templates.iter() {
             if world.is_alive(template.root) {
                 world.despawn_recursive(template.root);
+            }
+        }
+        for &entity in &self.detached_elements {
+            if world.is_alive(entity) {
+                world.despawn_recursive(entity);
             }
         }
     }
@@ -565,6 +574,24 @@ impl MountedUIInstance {
             world
                 .get::<UIElement>(entity)
                 .is_some_and(|el| el.local_id.as_deref() == Some(authored_id) || el.id.as_deref() == Some(authored_id))
+        })
+    }
+
+    /// Live element in this document matching `id` by `acacia-id` or HTML `id`,
+    /// covering authored, projected, and dynamically created elements.
+    pub fn get_element_by_id(&self, world: &World, id: &str) -> Option<Entity> {
+        if id.is_empty() {
+            return None;
+        }
+        if let Some(found) = self.find_authored_node(world, id) {
+            return Some(found);
+        }
+        let views = UIWorldViews::new(world);
+        let tree = views.tree(self);
+        tree.pre_order().into_iter().find(|&entity| {
+            views.elements.get(entity).is_some_and(|el| {
+                el.local_id.as_deref() == Some(id) || el.id.as_deref() == Some(id) || el.own_attribute("id") == Some(id)
+            })
         })
     }
 
@@ -747,11 +774,25 @@ impl MountedUIInstance {
     }
 }
 
+/// What one mounted canvas settled on at the end of a frame.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct UISettledMark {
+    pub(crate) canvas: Entity,
+    pub(crate) instance: UIDocumentInstanceId,
+    pub(crate) generation: u32,
+    pub(crate) revision: u64,
+    pub(crate) focused: Option<Entity>,
+    pub(crate) mount: Option<crate::UICanvasMount>,
+    pub(crate) window: acacia_window::WindowId,
+    pub(crate) frame: Option<([f32; 4], (f32, f32))>,
+}
+
 /// The mounted documents of every canvas in a world.
 pub struct UIDocumentStore {
     canvases: BTreeMap<Entity, Box<MountedUIInstance>>,
     pub(crate) dispatch_queue: Arc<crate::action_events::dispatch::DispatchQueue>,
     pub(crate) accessibility_ids: crate::systems::accessibility::AccessibilityNodeIds,
+    pub(crate) settled_marks: Vec<UISettledMark>,
 }
 
 impl Resource for UIDocumentStore {}
@@ -762,6 +803,7 @@ impl UIDocumentStore {
             canvases: BTreeMap::new(),
             dispatch_queue: Default::default(),
             accessibility_ids: crate::systems::accessibility::AccessibilityNodeIds::new(),
+            settled_marks: Vec::new(),
         }
     }
 
@@ -867,9 +909,9 @@ impl UIDocumentStore {
     /// [`acacia_events::EventListeners`].
     pub fn remove_event_listener(
         world: &mut World,
-        registration: acacia_ui_api::UICommandListenerId,
+        element: Entity,
+        listener: acacia_ui_api::UIListenerId,
     ) -> Result<bool, acacia_ui_api::UICommandError> {
-        let element = acacia_events::u64_to_entity(registration.element);
         let entity = {
             let Some(store) = world.get_resource::<Self>() else {
                 return Err(acacia_ui_api::UICommandError::UnknownElement);
@@ -879,9 +921,7 @@ impl UIDocumentStore {
             state.resolve(world, element)?
         };
         Ok(crate::action_events::dispatch::remove_entity_listener(
-            world,
-            entity,
-            registration.listener,
+            world, entity, listener,
         ))
     }
 

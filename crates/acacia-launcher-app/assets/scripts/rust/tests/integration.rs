@@ -382,7 +382,6 @@ impl Fixture {
                 .unwrap();
             queue.begin_frame();
             let mut stream = acacia_ui_mount::UIActionSink::new(&mut queue);
-            let value = stream.push_text(value).unwrap();
             assert!(stream.push_mounted(
                 &self.app.world,
                 document,
@@ -392,7 +391,7 @@ impl Fixture {
                 acacia_ui_api::UIEventKey::input(acacia_ui_api::UIPropertyId::TEXT),
                 acacia_ui_api::UIActionModifiers::EMPTY,
                 acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Value(
-                    acacia_ui_api::UIValue::text(value)
+                    acacia_ui_api::UIValue::Text(value.to_owned())
                 ))
             ));
         }

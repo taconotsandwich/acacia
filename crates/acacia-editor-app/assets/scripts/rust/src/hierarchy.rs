@@ -1,11 +1,11 @@
 use acacia_editor::{session::AssetCreation, state::EditorPanelSnapshot};
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_script::UIEvent;
+use acacia_ui_api::UIEvent;
+use acacia_ui_mount::dom::Document;
 
 use crate::{
     actions,
     authoring::{self, EditorAuthoring},
-    elements::Elements,
     ui_event,
 };
 
@@ -42,13 +42,13 @@ impl Hierarchy {
         &mut self,
         event: &UIEvent,
         session: &SessionHandle,
-        elements: &Elements,
+        doc: &Document<'_>,
     ) -> Option<Result<(), crate::actions::ShellActionError>> {
         let id = event.authored_id();
         let in_tree = id == "hierarchy"
             || event
                 .collection_view()
-                .is_some_and(|view| Some(view) == elements.get("hierarchy"));
+                .is_some_and(|view| Some(view) == doc.get_element_by_id("hierarchy").map(|el| el.entity()));
         if in_tree && event.event_type() == "contextmenu" {
             // The disclosure chevron raises no menu, as Slint's does, and
             // leaves the selection alone.

@@ -283,10 +283,8 @@ pub use acacia_tilemap::script::tilemap2d;
 pub use acacia_tilemap::script::tilemap3d;
 #[cfg(feature = "acacia-tweening")]
 pub use acacia_tween::script as tweening;
-// `ui` and `graph` are whole crates, not script modules, until the UI API
-// review settles what a script names there.
 #[cfg(feature = "acacia-ui")]
-pub use acacia_ui as ui;
+pub use acacia_ui::script as ui;
 #[cfg(any(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
 pub use acacia_vfx::script as particles;
 #[cfg(feature = "acacia-video")]

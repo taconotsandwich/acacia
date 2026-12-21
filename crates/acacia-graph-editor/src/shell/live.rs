@@ -6,12 +6,14 @@
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_editor_ui::{
     actions::ShellActionError,
-    elements::Elements,
     presentation::{flag, text},
     ui_event,
 };
-use acacia_ui_api::UIDocumentInstanceId;
-use acacia_ui_script::{UICollectionRow, UICollectionRows, UIEvent, UIPresentationCommands};
+use acacia_ui_api::UIEvent;
+use acacia_ui_mount::{
+    dom::{Document, UICollectionRow, UICollectionRows},
+    engine::show_modal_at,
+};
 
 use crate::live::{GraphLiveState, STALE_GRAPH_MESSAGE, has_live_adapter};
 use crate::session::GraphEditing;
@@ -146,17 +148,11 @@ impl Live {
         }
     }
 
-    pub fn publish(
-        &mut self,
-        commands: &mut UIPresentationCommands,
-        document: UIDocumentInstanceId,
-        elements: &Elements,
-        collections: &mut UICollectionRows,
-    ) {
+    pub fn publish(&mut self, doc: &Document<'_>, collections: &mut UICollectionRows) {
         let active = self.state.active;
         let stale = active && self.state.stale;
-        flag(commands, document, "graph-live", active);
-        flag(commands, document, "graph-live-stale", stale);
+        flag(doc, "graph-live", active);
+        flag(doc, "graph-live-stale", stale);
 
         let live_class = if stale {
             "stale"
@@ -165,13 +161,8 @@ impl Live {
         } else {
             ""
         };
-        text(commands, document, "graph-live-class", live_class);
-        text(
-            commands,
-            document,
-            "graph-surface-class",
-            if stale { "live-stale" } else { "" },
-        );
+        text(doc, "graph-live-class", live_class);
+        text(doc, "graph-surface-class", if stale { "live-stale" } else { "" });
 
         let target_label = if !active {
             ""
@@ -184,14 +175,14 @@ impl Live {
         } else {
             "No running target"
         };
-        text(commands, document, "graph-debug-target-label", target_label);
+        text(doc, "graph-debug-target-label", target_label);
 
         let stale_text = if stale {
             self.state.diagnostic.as_deref().unwrap_or(STALE_GRAPH_MESSAGE)
         } else {
             ""
         };
-        text(commands, document, "graph-live-stale-text", stale_text);
+        text(doc, "graph-live-stale-text", stale_text);
 
         let tooltip = if stale {
             stale_text
@@ -200,7 +191,7 @@ impl Live {
         } else {
             "Debug target: follows Hierarchy selection or first running entity"
         };
-        text(commands, document, "graph-live-tooltip", tooltip);
+        text(doc, "graph-live-tooltip", tooltip);
 
         let mut rows = Vec::new();
         if active {
@@ -235,19 +226,19 @@ impl Live {
                 );
             }
         }
-        collections.publish(commands, document, "graph-debug-targets", rows);
+        collections.publish(doc, "graph-debug-targets", rows);
 
         if !active {
             self.picker_open = false;
         }
         if self.picker_shown != self.picker_open {
-            if let Some(popup) = elements.get(POPUP_ID) {
+            if let Some(popup) = doc.get_element_by_id(POPUP_ID) {
                 if self.picker_open {
-                    let anchor = elements.get(BUTTON_ID);
-                    commands.open_modal(popup, anchor);
+                    let anchor = doc.get_element_by_id(BUTTON_ID).map(|el| el.entity());
+                    let _ = show_modal_at(&popup, anchor);
                     self.picker_shown = true;
                 } else {
-                    commands.close_popup(popup);
+                    let _ = popup.close();
                     self.picker_shown = false;
                 }
             } else if !self.picker_open {

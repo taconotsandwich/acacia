@@ -41,7 +41,6 @@ pub(crate) fn type_field(
                 .unwrap();
             queue.begin_frame();
             let mut stream = acacia_ui_mount::UIActionSink::new(&mut queue);
-            let value = stream.push_text(value).unwrap();
             assert!(stream.push_mounted(
                 world_ref,
                 document,
@@ -51,7 +50,7 @@ pub(crate) fn type_field(
                 acacia_ui_api::UIEventKey::input(acacia_ui_api::UIPropertyId::TEXT),
                 acacia_ui_api::UIActionModifiers::EMPTY,
                 acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Value(
-                    acacia_ui_api::UIValue::text(value)
+                    acacia_ui_api::UIValue::Text(value.to_owned())
                 ))
             ));
         })
@@ -83,7 +82,7 @@ pub(crate) fn submit_field(app: &mut App, entity: acacia_core::Entity, source: a
             acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Command(
                 acacia_ui_api::UIActionCommand {
                     action: acacia_ui_api::UIActionId::from_name("submit"),
-                    argument: acacia_ui_api::UIOptionValue::none()
+                    argument: None
                 }
             ))
         ));
@@ -135,16 +134,11 @@ pub(crate) mod fields {
     }
 
     pub(crate) fn scroll(app: &mut App, entity: acacia_core::Entity, offset: f32) {
-        let view = app
-            .world
-            .resource::<UIDocumentStore>()
-            .get(entity)
-            .unwrap()
-            .element_handle(&app.world, "inspector-fields")
-            .unwrap();
-        app.world
-            .resource_mut::<acacia_ui_script::UIPresentationCommands>()
-            .set_scroll_offset(view, [0.0, offset]);
+        {
+            let doc = acacia_ui_mount::engine::document_from_world(&mut app.world, entity);
+            let view = doc.get_element_by_id("inspector-fields").unwrap();
+            view.set_scroll_offset(glam::Vec2::new(0.0, offset)).unwrap();
+        }
         for _ in 0..8 {
             app.update();
         }

@@ -1,10 +1,9 @@
 use acacia_core::Entity;
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UIActionId, UIDocumentInstanceId, UIPropertyId};
-use acacia_ui_script::{UICollectionRow, UICollectionRows, UIEvent, UIPresentationCommands};
+use acacia_ui_api::{UIActionId, UIEvent, UIPropertyId};
+use acacia_ui_mount::dom::{Document, UICollectionRow, UICollectionRows};
 
 use crate::{
-    elements::Elements,
     platform::{EditorPlatform, PlatformRequest},
     presentation, ui_event,
 };
@@ -97,41 +96,35 @@ impl Projects {
         false
     }
 
-    pub fn publish(
-        &mut self,
-        commands: &mut UIPresentationCommands,
-        document: UIDocumentInstanceId,
-        window: u64,
-        elements: &Elements,
-        rows: &mut UICollectionRows,
-    ) {
+    pub fn publish(&mut self, doc: &Document<'_>, window: u64, rows: &mut UICollectionRows) {
         let Some((draft, owner, busy)) = &self.previous else {
             return;
         };
         let open = draft.open && *owner == Some(window);
         if open {
-            if let Some(dialog) = elements.get("new-project-dialog")
-                && self.dialog != Some(dialog)
+            if let Some(dialog) = doc.get_element_by_id("new-project-dialog")
+                && self.dialog != Some(dialog.entity())
             {
-                commands.open_modal(dialog, None);
-                self.dialog = Some(dialog);
+                let _ = dialog.show_modal();
+                self.dialog = Some(dialog.entity());
             }
-        } else if let Some(dialog) = self.dialog.take() {
-            commands.close_popup(dialog);
+        } else if let Some(dialog_entity) = self.dialog.take()
+            && let Some(dialog) = doc.get_element(dialog_entity)
+        {
+            let _ = dialog.close();
         }
-        presentation::flag(commands, document, "new-project-editable", !busy);
-        presentation::flag(commands, document, "new-project-has-error", !draft.error.is_empty());
+        presentation::flag(doc, "new-project-editable", !busy);
+        presentation::flag(doc, "new-project-has-error", !draft.error.is_empty());
         for (name, value) in [
             ("name", &draft.name),
             ("location", &draft.location),
             ("error", &draft.error),
         ] {
-            presentation::text(commands, document, &format!("new-project-{name}"), value);
+            presentation::text(doc, &format!("new-project-{name}"), value);
         }
-        presentation::text(commands, document, "new-project-target", &draft.target_path());
+        presentation::text(doc, "new-project-target", &draft.target_path());
         rows.publish(
-            commands,
-            document,
+            doc,
             "project-templates",
             self.templates
                 .iter()

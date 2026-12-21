@@ -26,7 +26,7 @@
 //! menu with the very press that chose an item on it.
 
 use acacia_ui_api::{
-    UIActionCommand, UIActionId, UIActionModifiers, UIActionPayloadData, UIOptionValue, UIPointerButton, UIPopupReason,
+    UIActionCommand, UIActionId, UIActionModifiers, UIActionPayloadData, UIPointerButton, UIPopupReason,
 };
 
 use acacia_ui_style::Visibility;
@@ -611,7 +611,7 @@ pub(super) fn invoke_command(
         modifiers,
         UIActionPayloadData::Command(UIActionCommand {
             action: UIActionId::from_name(&command),
-            argument: UIOptionValue::none(),
+            argument: None,
         }),
     );
     if let Some(event) = stream.as_deref().and_then(UIActionSink::pending_default) {
@@ -756,7 +756,7 @@ pub(super) fn submit_or_cancel(
             // The button may also stand for a named command, which is what a
             // consumer branches on when a dialog has more than one way out.
             action,
-            argument: UIOptionValue::none(),
+            argument: None,
         }),
     );
     // A submission a listener may cancel closes the popup once it has not.

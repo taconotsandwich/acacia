@@ -9,8 +9,8 @@ use crate::{
 };
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::UIDocumentInstanceId;
-use acacia_ui_script::{UICollectionRow, UICollectionRows, UIEvent, UIPresentationCommands};
+use acacia_ui_api::UIEvent;
+use acacia_ui_mount::dom::{Document, UICollectionRow, UICollectionRows};
 
 use acacia_editor_ui::presentation::{flag, text};
 
@@ -32,8 +32,7 @@ impl MontagePanel {
 
     pub(super) fn publish(
         &mut self,
-        commands: &mut UIPresentationCommands,
-        document: UIDocumentInstanceId,
+        doc: &Document<'_>,
         snapshot: &EditorPanelSnapshot,
         collections: &mut UICollectionRows,
     ) {
@@ -51,24 +50,18 @@ impl MontagePanel {
             ("montage-undo", view.is_some_and(|view| view.can_undo)),
             ("montage-redo", view.is_some_and(|view| view.can_redo)),
         ] {
-            flag(commands, document, key, value);
+            flag(doc, key, value);
         }
-        text(commands, document, "montage-create-name", self.fields.name());
+        text(doc, "montage-create-name", self.fields.name());
         let Some(view) = view else {
-            collections.publish(commands, document, "montage-sections", Vec::new());
-            collections.publish(commands, document, "montage-events", Vec::new());
+            collections.publish(doc, "montage-sections", Vec::new());
+            collections.publish(doc, "montage-events", Vec::new());
             return;
         };
         let descriptor = &view.descriptor;
+        text(doc, "montage-name", &view.source_path.display().to_string());
         text(
-            commands,
-            document,
-            "montage-name",
-            &view.source_path.display().to_string(),
-        );
-        text(
-            commands,
-            document,
+            doc,
             "montage-status",
             match &view.validation {
                 Ok(()) if view.dirty => "Valid draft. Apply saves one undoable asset edit.",
@@ -85,7 +78,7 @@ impl MontagePanel {
             ("montage-time", preview.map_or(0.0, |preview| preview.time).to_string()),
         ] {
             let value = self.fields.shown(key, value);
-            text(commands, document, key, &value);
+            text(doc, key, &value);
         }
         for (key, value) in [
             (
@@ -119,7 +112,7 @@ impl MontagePanel {
                 ),
             ),
         ] {
-            text(commands, document, key, &value);
+            text(doc, key, &value);
         }
         let (status, active, outgoing) = match &view.preview {
             Ok(preview) => (
@@ -143,11 +136,10 @@ impl MontagePanel {
             ),
             Err(error) => (error.clone(), String::new(), String::new()),
         };
-        text(commands, document, "montage-preview-status", &status);
-        text(commands, document, "montage-preview-active", &active);
+        text(doc, "montage-preview-status", &status);
+        text(doc, "montage-preview-active", &active);
         text(
-            commands,
-            document,
+            doc,
             "montage-preview-outgoing",
             &if outgoing.is_empty() {
                 "Outgoing: none".to_owned()
@@ -156,8 +148,7 @@ impl MontagePanel {
             },
         );
         collections.publish(
-            commands,
-            document,
+            doc,
             "montage-sections",
             descriptor
                 .sections
@@ -167,8 +158,7 @@ impl MontagePanel {
                 .collect(),
         );
         collections.publish(
-            commands,
-            document,
+            doc,
             "montage-events",
             descriptor
                 .sections

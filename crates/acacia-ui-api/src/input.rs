@@ -1,10 +1,10 @@
 //! Pointer facts and modifier state carried by semantic actions.
 
-use crate::abi::UIUnitScalar;
 use crate::ids::UIPointerId;
 
-crate::abi_enum! {
+ui_enum! {
     /// The kind of device behind a pointer.
+    #[derive(serde::Serialize, serde::Deserialize)]
     pub enum UIPointerType {
         /// An indirect device such as a mouse or trackpad.
         Mouse = 0,
@@ -17,8 +17,9 @@ crate::abi_enum! {
     }
 }
 
-crate::abi_enum! {
+ui_enum! {
     /// The button a pointer action names.
+    #[derive(serde::Serialize, serde::Deserialize)]
     pub enum UIPointerButton {
         /// No button, for moves and hovers.
         None = 0,
@@ -35,7 +36,7 @@ crate::abi_enum! {
     }
 }
 
-crate::abi_mask! {
+ui_mask! {
     /// Which pointer buttons are held. `None` has no bit.
     pub struct UIPointerButtons(u32) {
         PRIMARY = 0x0000_0001,
@@ -46,7 +47,7 @@ crate::abi_mask! {
     }
 }
 
-crate::abi_mask! {
+ui_mask! {
     /// Which modifier keys are held.
     pub struct UIActionModifiers(u32) {
         SHIFT = 0x0000_0001,
@@ -56,8 +57,9 @@ crate::abi_mask! {
     }
 }
 
-crate::abi_enum! {
+ui_enum! {
     /// The shape a window's pointer takes.
+    #[derive(serde::Serialize, serde::Deserialize)]
     pub enum UICursorIcon {
         /// The platform's default pointer.
         Default = 0,
@@ -98,8 +100,9 @@ crate::abi_enum! {
     }
 }
 
-crate::abi_enum! {
+ui_enum! {
     /// Unit of the horizontal and vertical wheel deltas.
+    #[derive(serde::Serialize, serde::Deserialize)]
     pub enum UIWheelDeltaMode {
         /// Logical pixels.
         Pixel = 0,
@@ -110,33 +113,32 @@ crate::abi_enum! {
     }
 }
 
-crate::abi_record! {
-    /// Everything a pointer action reports about the pointer that caused it.
-    ///
-    /// Coordinates and deltas are logical window units.
-    pub struct UIPointerFacts {
-        /// Identity of the pointer.
-        pub pointer: UIPointerId,
-        /// Device kind behind the pointer.
-        pub pointer_type: UIPointerType,
-        /// Button this action names.
-        pub button: UIPointerButton,
-        /// Buttons held while this action occurred.
-        pub buttons: UIPointerButtons,
-        /// Horizontal position.
-        pub window_x: f32,
-        /// Vertical position.
-        pub window_y: f32,
-        /// Horizontal movement since the previous action.
-        pub delta_x: f32,
-        /// Vertical movement since the previous action.
-        pub delta_y: f32,
-        /// Contact pressure in the closed interval `[0, 1]`.
-        pub pressure: UIUnitScalar,
-        /// How many presses in quick succession this action is the latest of,
-        /// counting itself: one for a single press, two for a double click.
-        pub click_count: u32,
-    }
+/// Everything a pointer action reports about the pointer that caused it.
+///
+/// Coordinates and deltas are logical window units.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct UIPointerFacts {
+    /// Identity of the pointer.
+    pub pointer: UIPointerId,
+    /// Device kind behind the pointer.
+    pub pointer_type: UIPointerType,
+    /// Button this action names.
+    pub button: UIPointerButton,
+    /// Buttons held while this action occurred.
+    pub buttons: UIPointerButtons,
+    /// Horizontal position.
+    pub window_x: f32,
+    /// Vertical position.
+    pub window_y: f32,
+    /// Horizontal movement since the previous action.
+    pub delta_x: f32,
+    /// Vertical movement since the previous action.
+    pub delta_y: f32,
+    /// Contact pressure in the closed interval `[0, 1]`.
+    pub pressure: f32,
+    /// How many presses in quick succession this action is the latest of,
+    /// counting itself: one for a single press, two for a double click.
+    pub click_count: u32,
 }
 
 #[cfg(test)]

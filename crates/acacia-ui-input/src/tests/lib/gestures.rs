@@ -18,7 +18,7 @@ fn frame_clicks(world: &World, pointer: UIPointerType) -> Vec<Entity> {
         .filter(|record| {
             matches!(
                 record.event.payload.data(),
-                Ok(UIActionPayloadData::Pointer(facts)) if facts.pointer_type == pointer
+                UIActionPayloadData::Pointer(facts) if facts.pointer_type == pointer
             )
         })
         .map(|record| record.node)

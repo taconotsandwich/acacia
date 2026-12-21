@@ -9,9 +9,9 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Responsibilities
 
-- Polls the shell document's elements and each panel's own elements from
-  the `UIPresentationSnapshot`, and writes their contents through
-  `UIPresentationCommands`.
+- Reads and writes the shell document's elements and each panel's own
+  elements through `acacia_ui_mount::dom::Document` and `UICollectionRows`,
+  and receives DOM `UIEvent`s through root capture listeners.
 - Lays out the dock: reflows each window's tree to its bounds, handles tab
   drags and floating windows through `EditorDock`. Tabs mark the focused
   panel and whether Play runs.
@@ -42,7 +42,7 @@ Package: `acacia-editor`. Zone: tooling.
 | Module | Responsibility |
 |---|---|
 | crate root | `EditorShell` and its `Update` |
-| `elements`, `collection_elements`, `presentation`, `follow_up`, `ui_event` | Element lookup, collection rows, presentation checks, follow-up frames, and `UIEvent` payload helpers |
+| `presentation`, `follow_up`, `ui_event` | Presentation helpers, follow-up frames, and `UIEvent` payload extractors |
 | `dock`, `shell_dock` | `EditorDock`, the dock view in `src/dock/view.rs` |
 | `hierarchy`, `tree_drag`, `tree_input`, `rename` | Hierarchy rows, drag and drop, keyboard and rename |
 | `inspector`, `component_guis`, `component_icons` | Inspector rows, drafts, pickers, menus, pointer scrubbing (`src/inspector/scrub.rs`) and component editor GUIs |
@@ -103,9 +103,8 @@ Package: `acacia-editor`. Zone: tooling.
     inputs and task `<progress>` elements bind their numeric values
     directly with `acacia-bind-value`; finite states and pointer
     cursors use classes.
-11. The asset browser requests each asset's tile (`asset-entry`) into
-    the presentation snapshot: `AssetDrag` cancels a drag whose source
-    tile is missing from the snapshot or hidden.
+11. `AssetDrag` checks each drag source tile directly against the live
+    `Document` and cancels a drag whose source element is gone or hidden.
 12. A canvas of a document editor code presents leaves a switch to another
     document to the canvas sync, which unmounts the old one and mounts the
     new one; a new revision of its document replaces it in place, as a hot
@@ -115,10 +114,9 @@ Package: `acacia-editor`. Zone: tooling.
 
 - `acacia-editor-host`, `acacia-editor`, `acacia-editor-protocol`,
   `acacia-editor-theme`, `acacia-editor-shaders`, `acacia-script-rs`,
-  `acacia-ui-script`, `acacia-ui-core`, `acacia-ui-mount`,
-  `acacia-ui-style`, `acacia-ui-api`, `acacia-ui-controls`,
-  `acacia-window`, `acacia-app`, `acacia-curve`, `acacia-profiler`,
-  `linkme`.
+  `acacia-ui-core`, `acacia-ui-mount`, `acacia-ui-style`, `acacia-ui-api`,
+  `acacia-ui-controls`, `acacia-window`, `acacia-app`, `acacia-curve`,
+  `acacia-profiler`, `linkme`.
 - Dependents: `acacia-editor-app`, the package editor crates that add
   shell panels (`acacia-graph-editor`, `acacia-ui-editor`,
   `acacia-timeline-editor`, `acacia-animation3d-editor`,

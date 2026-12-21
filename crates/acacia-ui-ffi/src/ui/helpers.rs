@@ -1,5 +1,8 @@
+use acacia_core::Entity;
+use acacia_ffi_abi::{ArgError, Out, out_slice, slice, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::{FfiEntity, StatusCode};
+use acacia_scripting_core::{FfiEntity, StatusCode, report};
+use acacia_ui_api::{UICodecError, UICommandError, value_codec::MAX_CODEC_BYTES};
 
 /// FFI-safe UICanvas data. The `document_id` is a 16-byte UUID (RFC 4122
 /// big-endian). `render_mode` encodes: 0 = ScreenSpaceOverlay, 1 =
@@ -41,6 +44,16 @@ pub struct FfiUICanvas {
 pub struct FfiUICanvasMount {
     pub host: u64,
     pub element: u64,
+}
+
+/// FFI-safe DOM bounding rectangle in logical window coordinates.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct FfiDomRect {
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
 }
 
 pub(crate) fn render_mode_to_u8(mode: acacia_ui_mount::RenderMode) -> u8 {
@@ -252,4 +265,219 @@ pub(crate) fn validate_canvas_world_settings(ffi: &FfiUICanvas) -> Result<(), St
         return Err(StatusCode::InvalidArgument);
     }
     Ok(())
+}
+
+pub(crate) fn optional_ffi_entity(entity: Option<Entity>) -> FfiEntity {
+    FfiEntity(optional_entity_to_bits(entity))
+}
+
+pub(crate) fn resolve_canvas_arg(canvas: FfiEntity) -> Entity {
+    bits_to_optional_entity(canvas.0).unwrap_or(Entity::PLACEHOLDER)
+}
+
+pub(crate) fn require_out<T>(name: &'static str, out: &Out<'_, T>) -> Result<(), StatusCode> {
+    if out.is_null() {
+        return Err(report(name, ArgError::Null { len: None }));
+    }
+    Ok(())
+}
+
+/// # Safety
+/// Caller must guarantee `ptr` points to `len` readable bytes when `len > 0`.
+pub(crate) unsafe fn read_utf8_arg<'a>(name: &'static str, ptr: *const u8, len: i32) -> Result<&'a str, StatusCode> {
+    // SAFETY: forwarded from caller's FFI contract.
+    match unsafe { utf8(ptr, len) } {
+        Ok(text) => {
+            if text.len() > MAX_CODEC_BYTES {
+                set_last_error("UI string argument exceeded maximum size");
+                return Err(StatusCode::InvalidArgument);
+            }
+            Ok(text)
+        }
+        Err(err) => Err(report(name, err)),
+    }
+}
+
+/// # Safety
+/// Caller must guarantee `ptr` points to `len` readable bytes when `len > 0`.
+pub(crate) unsafe fn read_bytes_arg<'a>(name: &'static str, ptr: *const u8, len: i32) -> Result<&'a [u8], StatusCode> {
+    // SAFETY: forwarded from caller's FFI contract.
+    match unsafe { slice(ptr, len) } {
+        Ok(bytes) => {
+            if bytes.len() > MAX_CODEC_BYTES {
+                set_last_error("UI byte buffer argument exceeded maximum size");
+                return Err(StatusCode::InvalidArgument);
+            }
+            Ok(bytes)
+        }
+        Err(err) => Err(report(name, err)),
+    }
+}
+
+/// Write `bytes` into a caller-owned buffer following the Acacia probe
+/// contract: always writes `bytes.len()` to `out_len`; when `out_cap < bytes.len()`
+/// writes zero bytes to `out_ptr` and returns `StatusCode::Ok` so the caller can
+/// resize and retry.
+///
+/// # Safety
+/// Caller must guarantee `out_ptr` points to `out_cap` writable bytes when
+/// `out_cap > 0`.
+pub(crate) unsafe fn write_bytes_out(
+    bytes: &[u8],
+    out_ptr: *mut u8,
+    out_cap: i32,
+    out_len: Out<'_, u32>,
+) -> StatusCode {
+    if out_len.is_null() {
+        return report("out_len", ArgError::Null { len: None });
+    }
+    // SAFETY: caller guarantees `out_ptr` has `out_cap` writable bytes when `out_cap > 0`.
+    let out = match unsafe { out_slice(out_ptr, out_cap) } {
+        Ok(out) => out,
+        Err(err) => return report("out_ptr", err),
+    };
+    let Ok(needed) = u32::try_from(bytes.len()) else {
+        set_last_error("UI output buffer exceeded u32 length");
+        return StatusCode::InternalError;
+    };
+    out_len.write(needed);
+    if bytes.is_empty() || out.len() < bytes.len() {
+        return StatusCode::Ok;
+    }
+    for (dst, &src) in out.iter_mut().zip(bytes) {
+        dst.write(src);
+    }
+    StatusCode::Ok
+}
+
+/// Write `entities` into a caller-owned `FfiEntity` buffer following the same
+/// probe contract as [`write_bytes_out`].
+///
+/// # Safety
+/// Caller must guarantee `out_elements` points to `out_cap` writable
+/// `FfiEntity` slots when `out_cap > 0`.
+pub(crate) unsafe fn write_entities_out(
+    entities: &[Entity],
+    out_elements: *mut FfiEntity,
+    out_cap: i32,
+    out_count: Out<'_, u32>,
+) -> StatusCode {
+    if out_count.is_null() {
+        return report("out_count", ArgError::Null { len: None });
+    }
+    // SAFETY: caller guarantees `out_elements` has `out_cap` writable slots when `out_cap > 0`.
+    let out = match unsafe { out_slice(out_elements, out_cap) } {
+        Ok(out) => out,
+        Err(err) => return report("out_elements", err),
+    };
+    let Ok(needed) = u32::try_from(entities.len()) else {
+        set_last_error("UI entity list exceeded u32 length");
+        return StatusCode::InternalError;
+    };
+    out_count.write(needed);
+    if entities.is_empty() || out.len() < entities.len() {
+        return StatusCode::Ok;
+    }
+    for (dst, &entity) in out.iter_mut().zip(entities) {
+        dst.write(FfiEntity::from(entity));
+    }
+    StatusCode::Ok
+}
+
+pub(crate) fn ui_error_status(err: UICommandError) -> StatusCode {
+    let (msg, status) = match err {
+        UICommandError::UnknownElement => ("UI element or canvas not found", StatusCode::EntityDead),
+        UICommandError::StaleGeneration => ("UI element handle is stale", StatusCode::EntityDead),
+        UICommandError::WrongValueKind => ("UI value kind is incompatible with target", StatusCode::InvalidArgument),
+        UICommandError::PropertyNotWritable => ("UI property is not writable", StatusCode::InvalidArgument),
+        UICommandError::TopologyMutation => ("UI topology mutation is invalid", StatusCode::InvalidArgument),
+        UICommandError::TransactionRejected => ("UI transaction rejected", StatusCode::InvalidArgument),
+        UICommandError::UnknownProperty => ("unknown UI property", StatusCode::InvalidArgument),
+        UICommandError::PropertyNotReadable => ("UI property is not readable", StatusCode::InvalidArgument),
+    };
+    set_last_error(msg);
+    status
+}
+
+pub(crate) fn codec_error_status(err: UICodecError) -> StatusCode {
+    set_last_error(&err.to_string());
+    StatusCode::InvalidArgument
+}
+
+pub(crate) fn no_world_status() -> StatusCode {
+    if crate::fallback::with_dom_fallback(|_| ()).is_some() {
+        set_last_error("UI operation requires the live world");
+        StatusCode::Unsupported
+    } else {
+        set_last_error("no world pointer set");
+        StatusCode::InternalError
+    }
+}
+
+pub(crate) fn resolve_canvas_in_world(
+    world: &acacia_ecs::World,
+    canvas: FfiEntity,
+    element: Entity,
+) -> Result<Entity, StatusCode> {
+    acacia_ui_mount::dom::ops::resolve_canvas(world, resolve_canvas_arg(canvas), element).map_err(ui_error_status)
+}
+
+pub(crate) fn with_instance_read<T>(
+    canvas: FfiEntity,
+    element: Option<Entity>,
+    f: impl FnOnce(&acacia_ecs::World, &acacia_ui_mount::MountedUIInstance) -> Result<T, UICommandError>,
+) -> Option<Result<T, StatusCode>> {
+    acacia_scripting_core::ffi::access::read_world(|world| {
+        let canvas_entity = match element {
+            Some(el) => resolve_canvas_in_world(world, canvas, el)?,
+            None => resolve_canvas_arg(canvas),
+        };
+        let Some(store) = world.get_resource::<acacia_ui_mount::UIDocumentStore>() else {
+            return Err(ui_error_status(UICommandError::UnknownElement));
+        };
+        let Some(state) = store.get(canvas_entity) else {
+            return Err(ui_error_status(UICommandError::UnknownElement));
+        };
+        f(world, state).map_err(ui_error_status)
+    })
+}
+
+pub(crate) fn with_instance_write<T>(
+    canvas: FfiEntity,
+    element: Option<Entity>,
+    f: impl FnOnce(&mut acacia_ecs::World, &mut acacia_ui_mount::MountedUIInstance) -> Result<T, UICommandError>,
+) -> Option<Result<T, StatusCode>> {
+    acacia_scripting_core::ffi::access::write_world(|world| {
+        let canvas_entity = match element {
+            Some(el) => resolve_canvas_in_world(world, canvas, el)?,
+            None => resolve_canvas_arg(canvas),
+        };
+        acacia_ui_mount::UIDocumentStore::with_instance_mut(world, canvas_entity, f)
+            .unwrap_or(Err(UICommandError::UnknownElement))
+            .map_err(ui_error_status)
+    })
+}
+
+pub(crate) fn finish_bool_write(
+    world_result: Option<Result<bool, StatusCode>>,
+    fallback: impl FnOnce(&dyn crate::fallback::UIDomFallback) -> Result<bool, StatusCode>,
+    out_changed: Out<'_, u8>,
+) -> StatusCode {
+    let result = match world_result {
+        Some(res) => res,
+        None => match crate::fallback::with_dom_fallback(fallback) {
+            Some(res) => res,
+            None => {
+                set_last_error("no world pointer set");
+                return StatusCode::InternalError;
+            }
+        },
+    };
+    match result {
+        Ok(changed) => {
+            out_changed.write(u8::from(changed));
+            StatusCode::Ok
+        }
+        Err(status) => status,
+    }
 }

@@ -4,8 +4,7 @@
 //! in `acacia-ui-style`, and element state in `acacia-ui-api`. This module
 //! projects the reachable event-subject identifiers into
 //! `dotnet/Acacia/Engine/UI/UIPropertyId.g.cs` — CSS transition subjects and
-//! control-change subjects — while `emit_ui_property_accessors` projects the
-//! typed control accessors from `STATE_PROPERTIES`.
+//! control-change subjects.
 //!
 //! The enum decides nothing: names and numbers are the registry's own. It is
 //! rewritten by this generator and compared byte for byte by
@@ -16,8 +15,6 @@ use std::fmt::Write as _;
 
 use acacia_ui_api::{STATE_PROPERTIES, UIPropertyAccess, UIPropertyId};
 use acacia_ui_style::longhands;
-
-use crate::emit_ui_property_accessors::emit_csharp_property_accessors;
 
 /// Path of the generated property enum, relative to the managed source root.
 pub const CSHARP_PROPERTY_IDS_PATH: &str = "Engine/UI/UIPropertyId.g.cs";
@@ -88,7 +85,7 @@ pub fn emit_csharp_property_ids() -> (String, String) {
 
 /// Every C# file this surface generates.
 pub fn emit_csharp_property_surfaces() -> Vec<(String, String)> {
-    vec![emit_csharp_property_ids(), emit_csharp_property_accessors()]
+    vec![emit_csharp_property_ids()]
 }
 
 #[cfg(test)]

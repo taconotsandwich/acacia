@@ -6,7 +6,7 @@ use acacia_core::Entity;
 use acacia_editor::dock::controller::DockLeaf;
 use acacia_editor_host::managed_editor::presentation::ShortcutEntry;
 use acacia_script_rs::script::ScriptCtx;
-use acacia_ui_script::UIPresentationSnapshot;
+use acacia_ui_mount::engine::{element_focus_within, element_is_shown};
 use acacia_window::{WindowId, WindowInputFrames, WindowKeyPress, WindowMenu, WindowMenuEntry, WindowMenus, Windows};
 
 use crate::{
@@ -105,17 +105,12 @@ impl EditorShell {
             }
             let dock = cx.resource::<EditorDock>()?;
             let frame = dock.frames.get(&window.0)?;
-            let snapshot = cx.resource::<UIPresentationSnapshot>()?;
-            let control = snapshot
-                .documents()
-                .iter()
-                .find(|document| document.canvas == cx.entity())
-                .and_then(|document| document.focused);
-            let panel = self.dock.focused_panel(&snapshot, frame).or_else(|| {
+            let doc = cx.ui_document(cx.entity());
+            let control = doc.active_element().map(|el| el.entity());
+            let panel = self.dock.focused_panel(&doc, frame).or_else(|| {
                 crate::dock::PANEL_ELEMENTS.iter().find_map(|(panel, name)| {
-                    snapshot
-                        .element(self.elements.get(name)?)
-                        .filter(|element| element.visible.get() && element.focus_within.get())
+                    doc.get_element_by_id(name)
+                        .filter(|el| element_is_shown(el) && element_focus_within(el))
                         .map(|_| *panel)
                 })
             });

@@ -8,7 +8,7 @@ use acacia_ui_api::{
 use acacia_ui_mount::UIActionQueueExt;
 use acacia_window::WindowInputFrames;
 
-pub(crate) type Delivered = Arc<Mutex<Vec<(Entity, Entity, Entity, UIDispatchPhase, UIEventId, UIEventPhase)>>>;
+pub(crate) type Delivered = Arc<Mutex<Vec<(Entity, Entity, Entity, UIDispatchPhase, String)>>>;
 
 struct TestListener {
     node: Entity,
@@ -20,11 +20,10 @@ impl UIListenerCallback for TestListener {
     fn call(&self, _world: &mut World, call: UIListenerCall<'_>, outcome: &mut UIDispatchOutcome) {
         self.log.lock().unwrap().push((
             self.node,
-            u64_to_entity(call.action.source),
-            u64_to_entity(call.action.origin),
-            call.action.dispatch_phase,
-            call.action.event,
-            call.action.phase,
+            call.event.current_target(),
+            call.event.target(),
+            call.event.dispatch_phase(),
+            call.event.event_type().to_owned(),
         ));
         if self.stop {
             outcome.propagation_stopped = true;
@@ -45,9 +44,9 @@ pub(crate) fn listen(world: &mut World, node: Entity, event_type: &str, capture:
                 node,
                 event_type,
                 UIListenerOptions {
-                    capture: capture.into(),
-                    passive: true.into(),
-                    once: false.into(),
+                    capture,
+                    passive: true,
+                    once: false,
                 },
                 Arc::new(TestListener {
                     node,
@@ -75,14 +74,7 @@ pub fn a_listening_ancestor_receives_a_copy_naming_where_it_happened() {
     let heard = log.lock().unwrap();
     assert_eq!(
         *heard,
-        [(
-            outer,
-            outer_id,
-            inner_id,
-            UIDispatchPhase::Bubble,
-            UIEventId::Click,
-            UIEventPhase::End,
-        )]
+        [(outer, outer_id, inner_id, UIDispatchPhase::Bubble, "click".to_owned(),)]
     );
 }
 

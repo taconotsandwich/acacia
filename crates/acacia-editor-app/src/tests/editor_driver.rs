@@ -48,29 +48,18 @@ pub fn run_until_idle(app: &mut App) {
             return;
         }
     }
-    let published = published_documents(app);
     let commands = host_frame(app);
     if !demand.has_untimed_update_work() {
         return;
     }
-    let news = published != published_documents(app)
-        || app
-            .world
-            .get_resource::<acacia_ui_script::UIPresentationSnapshot>()
-            .is_some_and(|snapshot| !snapshot.command_results().is_empty());
     let follow_ups = app
         .world
         .get_resource::<acacia_editor_ui::platform::EditorPlatform>()
         .map(|platform| platform.follow_ups.clone())
         .unwrap_or_default();
     panic!(
-        "the editor still asks for a frame after {FRAME_CAP} frames; the last one {}, asked \
+        "the editor still asks for a frame after {FRAME_CAP} frames; the last one asked \
          for the next frame for {follow_ups:?} and queued the window commands {commands:?}",
-        if news {
-            "published snapshot news"
-        } else {
-            "published no snapshot news"
-        },
     );
 }
 
@@ -182,13 +171,6 @@ fn update_window(app: &mut App, id: WindowId, change: impl Fn(&mut WindowState))
     if id == primary {
         change(app.world.resource_mut::<WindowState>());
     }
-}
-
-/// What the presentation snapshot holds for scripts to read.
-fn published_documents(app: &App) -> Option<(Vec<acacia_ui_script::UIDocumentSnapshot>, Vec<u8>)> {
-    app.world
-        .get_resource::<acacia_ui_script::UIPresentationSnapshot>()
-        .map(|snapshot| (snapshot.documents().to_vec(), snapshot.arena().to_vec()))
 }
 
 pub fn compiled_document_bytes(markup: &str) -> Vec<u8> {
@@ -469,6 +451,6 @@ pub fn fixture_with_document(
 fn receive_session_presentation(world: &mut acacia_ecs::World) {
     let frame = world.resource::<SessionHandle>().take_frame();
     if let Some(frame) = frame {
-        acacia_ui_script::apply_presentation_messages(world, &frame.presentation);
+        acacia_editor_host::presentation::apply_editor_dom_ops(world, &frame.presentation);
     }
 }

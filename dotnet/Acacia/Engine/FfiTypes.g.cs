@@ -2689,6 +2689,58 @@ internal struct FfiUICanvasMount
 }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiDomRect
+{
+    public float X;
+    public float Y;
+    public float Width;
+    public float Height;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiUIEvent
+{
+    public ulong Target;
+    public ulong CurrentTarget;
+    public ulong Canvas;
+    public ulong Frame;
+    public ulong Sequence;
+    public ulong Window;
+    public ulong CollectionView;
+    public long CollectionKeyInt;
+    public ulong PointerId;
+    public ulong RelatedOrSource;
+    public ulong DropTarget;
+    public uint Modifiers;
+    public uint Subject;
+    public uint EventTypeOffset;
+    public uint EventTypeLen;
+    public uint AuthoredIdOffset;
+    public uint AuthoredIdLen;
+    public uint CollectionKeyTextOffset;
+    public uint CollectionKeyTextLen;
+    public uint DetailOffset;
+    public uint DetailLen;
+    public float F0;
+    public float F1;
+    public float F2;
+    public float F3;
+    public float F4;
+    public uint U0;
+    public uint U1;
+    public uint U2;
+    public byte Flags;
+    public byte DispatchPhase;
+    public byte DetailKind;
+    public byte CollectionKeyKind;
+    public uint Reserved;
+}
+
+#endif
 internal enum VideoBackend : byte
 {
     Unknown = 0,

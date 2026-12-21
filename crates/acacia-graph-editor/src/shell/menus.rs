@@ -4,13 +4,15 @@ use crate::session::GraphEditing;
 use crate::snapshot::GraphSnapshot;
 use acacia_editor::dock::controller::DockWindow;
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UIDocumentInstanceId, UIPropertyId};
-use acacia_ui_script::{UICollectionRow, UICollectionRows, UIEvent, UIPresentationCommands};
+use acacia_ui_api::{UICollectionKey, UIEvent, UIPropertyId};
+use acacia_ui_mount::{
+    dom::{Document, UICollectionRow, UICollectionRows},
+    engine::show_modal_at,
+};
 use acacia_window::{WindowId, WindowInputFrames};
 
 use super::geometry;
 use acacia_editor_ui::{
-    elements::Elements,
     presentation::{flag, text},
     ui_event,
 };
@@ -411,29 +413,16 @@ impl Menus {
         ]
     }
 
-    pub fn publish(
-        &mut self,
-        commands: &mut UIPresentationCommands,
-        document: UIDocumentInstanceId,
-        elements: &Elements,
-        collections: &mut UICollectionRows,
-        bounds: [f32; 4],
-    ) {
+    pub fn publish(&mut self, doc: &Document<'_>, collections: &mut UICollectionRows, bounds: [f32; 4]) {
         if (self.current == Some("graph-create-popup") && !self.view.create_open)
             || (self.current == Some("graph-enum-popup") && !self.view.enum_open)
         {
             self.current = None;
         }
-        text(commands, document, "graph-create-filter", &self.view.filter);
-        flag(
-            commands,
-            document,
-            "graph-create-has-filter",
-            !self.view.filter.is_empty(),
-        );
+        text(doc, "graph-create-filter", &self.view.filter);
+        flag(doc, "graph-create-has-filter", !self.view.filter.is_empty());
         collections.publish(
-            commands,
-            document,
+            doc,
             "graph-create-options",
             self.view
                 .rows
@@ -455,8 +444,7 @@ impl Menus {
                 .collect(),
         );
         collections.publish(
-            commands,
-            document,
+            doc,
             "graph-enum-options",
             self.view
                 .enum_options
@@ -478,19 +466,17 @@ impl Menus {
                 .collect(),
         );
         if let Some(key) = self.enum_focus.take()
-            && let Some(popup) = elements.get("graph-enum-popup")
+            && let Some(popup) = doc.get_element_by_id("graph-enum-popup")
         {
-            let key = commands.text_key(&key);
-            commands.try_focus_collection_item(popup, key, "graph-enum-option");
+            let _ = doc.focus_collection_item(&popup, &UICollectionKey::Text(key), "graph-enum-option");
         }
-        let anchor = elements.get("graph-menu-anchor");
+        let anchor = doc.get_element_by_id("graph-menu-anchor").map(|el| el.entity());
         if self.current.is_some() {
             // Restated every frame: the popover follows its own height as
             // the filter changes how many rows it holds.
             let [x, y] = self.popover_origin(bounds);
             geometry::rect(
-                commands,
-                document,
+                doc,
                 "graph-menu-anchor",
                 acacia_core::Rect {
                     x,
@@ -501,11 +487,11 @@ impl Menus {
             );
         }
         if self.shown != self.current {
-            if let Some(old) = self.shown.and_then(|id| elements.get(id)) {
-                commands.close_popup(old);
+            if let Some(old) = self.shown.and_then(|id| doc.get_element_by_id(id)) {
+                let _ = old.close();
             }
-            if let Some(popup) = self.current.and_then(|id| elements.get(id)) {
-                commands.open_modal(popup, anchor);
+            if let Some(popup) = self.current.and_then(|id| doc.get_element_by_id(id)) {
+                let _ = show_modal_at(&popup, anchor);
                 self.shown = self.current;
             } else if self.current.is_none() {
                 self.shown = None;

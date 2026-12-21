@@ -475,7 +475,7 @@ fn toolbar_controls_switch_target_gpu_detail_and_publish_metrics() {
             acacia_ui_api::UIEventKey::change(acacia_ui_api::UIPropertyId::VALUE),
             acacia_ui_api::UIActionModifiers::EMPTY,
             acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Value(
-                acacia_ui_api::UIValue::boolean(true),
+                acacia_ui_api::UIValue::Boolean(true),
             )),
         ));
     }

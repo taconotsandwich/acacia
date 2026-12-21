@@ -41,7 +41,6 @@ pub(crate) fn type_field(
                 .unwrap();
             queue.begin_frame();
             let mut stream = acacia_ui_mount::UIActionSink::new(&mut queue);
-            let value = stream.push_text(value).unwrap();
             assert!(stream.push_mounted(
                 world_ref,
                 document,
@@ -51,7 +50,7 @@ pub(crate) fn type_field(
                 acacia_ui_api::UIEventKey::input(acacia_ui_api::UIPropertyId::TEXT),
                 acacia_ui_api::UIActionModifiers::EMPTY,
                 acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Value(
-                    acacia_ui_api::UIValue::text(value)
+                    acacia_ui_api::UIValue::Text(value.to_owned())
                 ))
             ));
         })
@@ -112,16 +111,11 @@ pub(crate) mod fields {
     }
 
     pub(crate) fn scroll(app: &mut App, entity: acacia_core::Entity, offset: f32) {
-        let view = app
-            .world
-            .resource::<UIDocumentStore>()
-            .get(entity)
-            .unwrap()
-            .element_handle(&app.world, "inspector-fields")
-            .unwrap();
-        app.world
-            .resource_mut::<acacia_ui_script::UIPresentationCommands>()
-            .set_scroll_offset(view, [0.0, offset]);
+        {
+            let doc = acacia_ui_mount::engine::document_from_world(&mut app.world, entity);
+            let view = doc.get_element_by_id("inspector-fields").unwrap();
+            view.set_scroll_offset(glam::Vec2::new(0.0, offset)).unwrap();
+        }
         for _ in 0..8 {
             app.update();
         }
@@ -132,11 +126,11 @@ pub(crate) mod field_focus {
     use super::*;
     use acacia_core::Entity;
 
-    fn focused(app: &App) -> Option<Entity> {
+    fn focused(app: &App, entity: Entity) -> Option<Entity> {
         app.world
-            .resource::<acacia_ui_script::UIPresentationSnapshot>()
-            .documents()[0]
-            .focused
+            .resource::<UIDocumentStore>()
+            .get(entity)
+            .and_then(|document| document.focused_node)
     }
 
     /// Type `text` into the focused field, as the platform commits it.
@@ -183,7 +177,7 @@ pub(crate) mod field_focus {
         fields::scroll(app, entity, index as f32 * 26.0);
         let field = fields::element(app, entity, &rows[index], local);
         click_at(app, center(app, entity, field));
-        assert_eq!(focused(app), Some(field), "a click focuses {key} {local}");
+        assert_eq!(focused(app, entity), Some(field), "a click focuses {key} {local}");
         field
     }
 }

@@ -195,9 +195,11 @@ fn a_press_moves_focus_as_slint_does() {
     let (mut app, thread, entity) = fixture();
     activity::show(&mut app, "log");
     let input = activity::source(&app, entity, "console-command");
-    app.world
-        .resource_mut::<acacia_ui_script::UIPresentationCommands>()
-        .focus(input.node);
+    acacia_ui_mount::engine::document_from_world(&mut app.world, entity)
+        .get_element(input.node)
+        .unwrap()
+        .focus()
+        .unwrap();
     run_until_idle(&mut app);
     assert_eq!(focused(&app, entity), Some(input.node));
     for control in ["log-clear", "log-info"] {

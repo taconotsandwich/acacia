@@ -1,10 +1,10 @@
 #![forbid(unsafe_code)]
 
 use acacia_core::Entity;
-use acacia_script_rs::script::{ScriptCtx, UIListener, Update, script};
-use acacia_ui_api::{UICommandId, UICommandResultValueData, UIDocumentInstanceId, UIListenerOptions};
+use acacia_script_rs::script::{ScriptCtx, Update, script};
+use acacia_ui_api::{UIDocumentInstanceId, UIEvent, UIListenerOptions};
 use acacia_ui_mount::UITextEditQueue;
-use acacia_ui_script::{UICollectionRows, UIEvent, UIPresentationCommands, UIPresentationSnapshot};
+use acacia_ui_mount::dom::{Document, Element, UICollectionRows};
 use acacia_window::{
     PRIMARY_WINDOW_ID, TextInputClaims, TextInputOwner, WindowCommands, WindowInputFrames, WindowMenus, Windows,
 };
@@ -18,36 +18,18 @@ mod view;
 use menu::PopupRequest;
 use state::LauncherState;
 
-pub(crate) fn wire_to_entity(bits: u64) -> Entity {
-    if bits == 0 {
-        Entity::PLACEHOLDER
-    } else {
-        Entity::new(bits as u32, (bits >> 32) as u32)
-    }
-}
-
 #[derive(Clone, Default)]
 struct CreateDialog {
     element: Option<Entity>,
-    lookup: Option<UICommandId>,
     open: bool,
 }
 
 impl CreateDialog {
-    fn mount(&mut self, commands: &mut UIPresentationCommands, document: UIDocumentInstanceId) {
+    fn mount(&mut self, document: &Document<'_>) {
         *self = Self {
-            lookup: Some(commands.find_element(document, "new-project-sheet")),
-            ..Self::default()
+            element: document.get_element_by_id("new-project-sheet").map(|el| el.entity()),
+            open: false,
         };
-    }
-
-    fn poll(&mut self, snapshot: &UIPresentationSnapshot) {
-        if let Some(result) = self.lookup.and_then(|lookup| snapshot.result(lookup)) {
-            if let Ok(UICommandResultValueData::Element(bits)) = result.value.data() {
-                self.element = Some(wire_to_entity(bits));
-            }
-            self.lookup = None;
-        }
     }
 
     fn follow(&mut self, event: &UIEvent) {
@@ -63,17 +45,17 @@ impl CreateDialog {
         self.element.is_some() && self.open != wanted
     }
 
-    fn apply(&mut self, commands: &mut UIPresentationCommands, wanted: bool) {
-        let Some(element) = self.element else {
+    fn apply(&mut self, document: &Document<'_>, wanted: bool) {
+        let Some(element) = self.element.and_then(|entity| document.get_element(entity)) else {
             return;
         };
         if self.open == wanted {
             return;
         }
         if wanted {
-            commands.open_modal(element, None);
+            let _ = element.show_modal();
         } else {
-            commands.close_popup(element);
+            let _ = element.close();
         }
         self.open = wanted;
     }
@@ -90,17 +72,7 @@ const LAUNCHER_EVENTS: &[&str] = &[
     "toggle",
 ];
 
-#[script(access(
-    resource_read(UIPresentationSnapshot, Windows, TextInputClaims),
-    resource_write(
-        LauncherState,
-        UIPresentationCommands,
-        UITextEditQueue,
-        WindowInputFrames,
-        WindowCommands,
-        WindowMenus
-    )
-))]
+#[script]
 #[derive(Clone, Default)]
 pub struct LauncherShell {
     document: Option<(UIDocumentInstanceId, u32)>,
@@ -121,16 +93,15 @@ impl LauncherShell {
         self.pending_events.push(event.clone());
     }
 
-    fn bind_listeners(&self, cx: &mut ScriptCtx, canvas: Entity, root: Entity) {
+    fn bind_listeners(&self, cx: &ScriptCtx, root: &Element<'_, '_>) {
         let options = UIListenerOptions {
-            capture: true.into(),
-            passive: true.into(),
-            once: false.into(),
+            capture: true,
+            passive: true,
+            once: false,
         };
         for &event_type in LAUNCHER_EVENTS {
-            let listener = UIListener::method(cx, Self::on_ui_event);
-            cx.ui_presentation(canvas)
-                .add_event_listener(root, event_type, options, listener);
+            let listener = cx.ui_listener(Self::on_ui_event);
+            let _ = root.add_event_listener(event_type, options, listener);
         }
     }
 }
@@ -183,29 +154,21 @@ impl Update for LauncherShell {
         }
 
         let canvas = cx.entity();
-        let Some((document, root, focused)) = cx.resource::<UIPresentationSnapshot>().and_then(|snapshot| {
-            self.keys.poll(&snapshot);
-            self.menu.poll(&snapshot);
-            self.create_dialog.poll(&snapshot);
-            snapshot
-                .documents()
-                .iter()
-                .find(|document| document.canvas == canvas)
-                .map(|document| {
-                    (
-                        (document.document_instance, document.generation),
-                        document.root,
-                        document.focused,
-                    )
-                })
-        }) else {
-            if text_edited && let Some(mut commands) = cx.resource_mut::<UIPresentationCommands>() {
-                commands.request_frame_after(std::time::Duration::ZERO);
+        let doc = cx.ui_document(canvas);
+        let Some(((instance, generation), root)) = doc
+            .document_instance()
+            .zip(acacia_ui_mount::engine::document_generation(&doc))
+            .zip(doc.root())
+        else {
+            if text_edited {
+                acacia_ui_mount::engine::request_frame_after(&doc, std::time::Duration::ZERO);
             }
             return;
         };
+        let document = (instance, generation);
+        let focused = doc.active_element().map(|el| el.entity());
         if self.document != Some(document) {
-            self.bind_listeners(cx, canvas, root);
+            self.bind_listeners(cx, &root);
         }
         let scale = cx
             .resource::<Windows>()
@@ -272,24 +235,21 @@ impl Update for LauncherShell {
         {
             return;
         }
-        let Some(mut commands) = cx.resource_mut::<UIPresentationCommands>() else {
-            return;
-        };
         if self.document != Some(document) {
             self.collections.clear();
-            self.keys.mount(&mut commands, document.0);
-            self.menu.mount(&mut commands, document.0);
-            self.create_dialog.mount(&mut commands, document.0);
+            self.keys.mount(&doc);
+            self.menu.mount(&doc);
+            self.create_dialog.mount(&doc);
         }
         if let Some(view) = view {
-            view.publish(&mut commands, document.0, &mut self.collections);
+            view.publish(&doc, &mut self.collections);
         }
         if text_edited {
-            commands.request_frame_after(std::time::Duration::ZERO);
+            acacia_ui_mount::engine::request_frame_after(&doc, std::time::Duration::ZERO);
         }
-        self.keys.focus(&mut commands);
-        self.menu.apply(&mut commands);
-        self.create_dialog.apply(&mut commands, create_open);
+        self.keys.focus(&doc);
+        self.menu.apply(&doc);
+        self.create_dialog.apply(&doc, create_open);
         self.document = Some(document);
     }
 }
@@ -306,7 +266,3 @@ fn copy(cx: &mut ScriptCtx, text: String) {
         commands.queue.append(&mut queued.queue);
     }
 }
-
-#[cfg(test)]
-#[path = "tests/mod.rs"]
-mod tests;

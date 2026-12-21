@@ -5,11 +5,11 @@ use std::cell::Cell;
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
-use acacia_editor_rs::ui::presentation::{UICollectionField, UICollectionRecord, UIValue};
-use acacia_editor_rs::ui::{UIEvent, UIPropertyId};
+use acacia_editor_rs::ui::{UICollectionField, UICollectionRecord, UIEvent, UIPropertyId, UIValue};
 
-use acacia_editor_rs::{EditorContext, EditorEventKind, EditorGui, EditorWindow, EditorWindows};
-use acacia_editor_rs::{UIPresentation, WindowHandle};
+use acacia_editor_rs::{
+    Document, EditorContext, EditorEventKind, EditorGui, EditorWindow, EditorWindows, WindowHandle,
+};
 
 use super::DocumentError;
 use super::check::Diagnostic;
@@ -98,11 +98,11 @@ impl DocumentDeck {
                 .err()
                 .map(|error| error.to_string())
                 .unwrap_or_default();
-            let Some(presentation) = gui.presentation()? else {
+            let Some(doc) = gui.document()? else {
                 return Ok(());
             };
-            if let Some(status) = presentation.find_element(status_id)? {
-                presentation.set_text(status, &message)?;
+            if let Some(status) = doc.get_element_by_id(status_id)? {
+                status.set_text_content(&message)?;
             }
             Ok(())
         })?;
@@ -318,11 +318,11 @@ impl DocumentDeck {
         let Some((id, text)) = news else {
             return Ok(());
         };
-        let Some(presentation) = self.presentation(gui)? else {
+        let Some(doc) = self.document(gui)? else {
             return Ok(());
         };
-        if let Ok(Some(element)) = presentation.find_element(id) {
-            let _ = presentation.set_text(element, &text);
+        if let Ok(Some(element)) = doc.get_element_by_id(id) {
+            let _ = element.set_text_content(&text);
         }
         let _ = gui.request_repaint();
         Ok(())
@@ -340,52 +340,52 @@ impl DocumentDeck {
         }
     }
 
-    /// The presentation of the mounted panel's document, once it is up. A
-    /// window with no canvas yet has none; a failing GUI returns an error.
-    fn presentation<T: EditorWindow>(&self, gui: &EditorGui<T>) -> Result<Option<UIPresentation>, DocumentError> {
+    /// The mounted panel's DOM document, once it is up. A window with no canvas
+    /// yet has none; a failing GUI returns an error.
+    fn document<T: EditorWindow>(&self, gui: &EditorGui<T>) -> Result<Option<Document>, DocumentError> {
         let Some(mounted) = &self.mounted else {
             return Ok(None);
         };
-        let Some(presentation) = gui.presentation()? else {
+        let Some(doc) = gui.document()? else {
             return Ok(None);
         };
-        if presentation
-            .find_element(mounted.registration.landmark)
+        if doc
+            .get_element_by_id(mounted.registration.landmark)
             .ok()
             .flatten()
             .is_none()
         {
             return Ok(None);
         }
-        Ok(Some(presentation))
+        Ok(Some(doc))
     }
 
     fn present<T: EditorWindow>(&mut self, gui: &EditorGui<T>) -> Result<(), DocumentError> {
-        let Some(presentation) = self.presentation(gui)? else {
+        let Some(doc) = self.document(gui)? else {
             return Ok(());
         };
         let (Some(session), Some(mounted)) = (&mut self.session, &mut self.mounted) else {
             return Ok(());
         };
         if std::mem::take(&mut self.pending) {
-            if let Err(error) = list_panels(&presentation, session.data_type(), mounted) {
+            if let Err(error) = list_panels(&doc, session.data_type(), mounted) {
                 session.report(Diagnostic::error(None, error.to_string()));
             }
             let mut host = PanelHost {
                 document: session,
-                presentation: &presentation,
+                presentation: &doc,
             };
             if let Err(error) = mounted.panel.present(&mut host) {
                 session.report(Diagnostic::error(None, error.to_string()));
             }
         }
         self.stale_chrome = false;
-        self.show_chrome(&presentation);
+        self.show_chrome(&doc);
         let _ = gui.request_repaint();
         Ok(())
     }
 
-    fn show_chrome(&self, presentation: &UIPresentation) {
+    fn show_chrome(&self, doc: &Document) {
         let (Some(session), Some(mounted)) = (&self.session, &self.mounted) else {
             return;
         };
@@ -404,8 +404,8 @@ impl DocumentDeck {
             .collect::<Vec<_>>()
             .join("\n");
         for (id, text) in [(TITLE, title.as_str()), (STATUS, status), (DIAGNOSTICS, &diagnostics)] {
-            if let Ok(Some(element)) = presentation.find_element(id) {
-                let _ = presentation.set_text(element, text);
+            if let Ok(Some(element)) = doc.get_element_by_id(id) {
+                let _ = element.set_text_content(text);
             }
         }
     }
@@ -494,7 +494,7 @@ impl DocumentDeck {
         if self.pending {
             self.present(gui)?;
         }
-        let Some(presentation) = self.presentation(gui)? else {
+        let Some(doc) = self.document(gui)? else {
             return Ok(());
         };
         let (Some(session), Some(mounted)) = (&mut self.session, &mut self.mounted) else {
@@ -505,12 +505,12 @@ impl DocumentDeck {
         }
         let mut host = PanelHost {
             document: session,
-            presentation: &presentation,
+            presentation: &doc,
         };
         if let Err(error) = mounted.panel.action(&mut host, event) {
             session.report(Diagnostic::error(None, error.to_string()));
         }
-        self.show_chrome(&presentation);
+        self.show_chrome(&doc);
         let _ = gui.request_repaint();
         Ok(())
     }
@@ -518,19 +518,19 @@ impl DocumentDeck {
 
 /// List the document's panels in the picker, each keyed by its place in
 /// `panels_for`, and mark the one mounted.
-fn list_panels(presentation: &UIPresentation, data_type: &str, mounted: &Mounted) -> Result<(), DocumentError> {
+fn list_panels(doc: &Document, data_type: &str, mounted: &Mounted) -> Result<(), DocumentError> {
     let panels = panels_for(data_type);
     let records: Vec<_> = panels
         .iter()
         .enumerate()
         .map(|(index, panel)| UICollectionRecord::new(index as i64, vec![UICollectionField::new("title", panel.title)]))
         .collect();
-    presentation.replace_collection(PANELS, &records)?;
+    doc.replace_collection(PANELS, &records)?;
     let current = panels
         .iter()
         .position(|panel| panel.id == mounted.registration.id)
         .unwrap_or(0);
-    presentation.set_binding(CURRENT_PANEL, current as i64)?;
+    doc.set_binding(CURRENT_PANEL, current as i64)?;
     Ok(())
 }
 

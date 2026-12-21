@@ -275,12 +275,10 @@ fn graph_tab_passes_over_checkboxes_and_dropdowns() {
         .collect();
     let focused = |app: &App| {
         app.world
-            .resource::<acacia_ui_script::UIPresentationSnapshot>()
-            .documents()
-            .iter()
-            .find(|document| document.canvas == entity)
+            .resource::<UIDocumentStore>()
+            .get(entity)
             .unwrap()
-            .focused
+            .focused_node
     };
     let first = point(&app, entity, &format!("property:{SOURCE}:position"), "graph-property-0");
     let tab = |app: &mut App| viewport::keys(app, &[("Tab", true), ("Tab", false)]);

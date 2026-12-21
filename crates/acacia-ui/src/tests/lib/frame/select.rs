@@ -49,37 +49,28 @@ option:active { background-color: red; }
         {
             let stream = world.resource::<acacia_events::EngineEventQueue>();
             let changed = |subject: acacia_ui_api::UIPropertyId| {
-                let (record, arena) = stream
-                    .ui_actions_with_arena().into_iter()
-                    .find(|(record, _)| {
-                        matches!(record.event.changed(), Some(UIPropertyId::SELECTED_INDEX | UIPropertyId::SELECTED_KEYS))
-                            && record.event.subject == subject.value()
+                let record = stream
+                    .ui_actions()
+                    .into_iter()
+                    .find(|record| {
+                        matches!(
+                            record.event.changed(),
+                            Some(UIPropertyId::SELECTED_INDEX | UIPropertyId::SELECTED_KEYS)
+                        ) && record.event.subject == subject.value()
                     })
                     .unwrap();
-                let acacia_ui_api::UIActionPayloadData::Value(value) =
-                    record.event.payload.data().unwrap()
-                else {
+                let acacia_ui_api::UIActionPayloadData::Value(value) = record.event.payload.data() else {
                     panic!("selection payload")
                 };
-                (value.data().unwrap(), arena)
+                value.clone()
             };
-            let (index, _) = changed(acacia_ui_api::UIPropertyId::SELECTED_INDEX);
-            assert!(matches!(index, acacia_ui_api::UIValueData::Integer(2)));
-            let (acacia_ui_api::UIValueData::CollectionKeys(keys), arena) =
-                changed(acacia_ui_api::UIPropertyId::SELECTED_KEYS)
+            let index = changed(acacia_ui_api::UIPropertyId::SELECTED_INDEX);
+            assert_eq!(index, acacia_ui_api::UIValue::Integer(2));
+            let acacia_ui_api::UIValue::CollectionKeys(keys) = changed(acacia_ui_api::UIPropertyId::SELECTED_KEYS)
             else {
                 panic!("selection keys")
             };
-            use acacia_ui_api::AbiType;
-            let start = keys.offset() as usize;
-            let key = acacia_ui_api::UICollectionKey::abi_read(
-                &arena[start..start + acacia_ui_api::UICollectionKey::ABI_SIZE as usize],
-            )
-            .unwrap();
-            assert_eq!(
-                &arena[key.text.offset as usize..(key.text.offset + key.text.byte_len) as usize],
-                b"c"
-            );
+            assert_eq!(keys, vec![acacia_ui_api::UICollectionKey::Text("c".to_owned())]);
         }
         hold_keys(&mut world, &[]);
         tap_key(&mut world, &[], "Enter");

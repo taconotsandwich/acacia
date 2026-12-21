@@ -3,8 +3,8 @@ use std::sync::{Arc, Mutex};
 
 use acacia_ecs::World;
 use acacia_ui_api::{
-    UIBool, UICommandId, UICommandListenerId, UIDispatchOutcome, UIDispatchPhase, UIListenerCall, UIListenerCallback,
-    UIListenerHostKind, UIListenerId, UIListenerOptions,
+    UIDispatchOutcome, UIDispatchPhase, UIListenerCall, UIListenerCallback, UIListenerHostKind, UIListenerId,
+    UIListenerOptions,
 };
 
 use super::*;
@@ -63,8 +63,8 @@ impl UIListenerCallback for Recorder {
         self.calls
             .lock()
             .unwrap()
-            .push((self.index, call.action.dispatch_phase, outcome.default_prevented));
-        if !call.options.passive.get() {
+            .push((self.index, call.event.dispatch_phase(), outcome.default_prevented));
+        if !call.options.passive {
             outcome.default_prevented = true;
         }
         if self.stop {
@@ -172,11 +172,7 @@ fn listen_on(
                 world,
                 element,
                 "click",
-                UIListenerOptions {
-                    capture: UIBool::new(capture),
-                    passive: UIBool::new(passive),
-                    once: UIBool::new(once),
-                },
+                UIListenerOptions { capture, passive, once },
                 recorder.build(),
             )
             .unwrap()
@@ -226,15 +222,7 @@ fn dispatch(world: &mut World, canvas: Entity, node: Entity) -> UIDispatchOutcom
 }
 
 fn remove(world: &mut World, element: Entity, listener: UIListenerId) -> bool {
-    crate::UIDocumentStore::remove_event_listener(
-        world,
-        UICommandListenerId {
-            command: UICommandId::new(1),
-            element: entity_to_u64(element),
-            listener,
-        },
-    )
-    .unwrap()
+    crate::UIDocumentStore::remove_event_listener(world, element, listener).unwrap()
 }
 
 fn replace(world: &mut World, canvas: Entity, document: &acacia_node::NodeAsset) -> bool {

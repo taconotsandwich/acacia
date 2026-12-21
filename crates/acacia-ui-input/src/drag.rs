@@ -358,7 +358,7 @@ fn publish(
     let Some(stream) = stream else {
         return;
     };
-    let value = dragged_value(world, stream, state, report.source);
+    let value = dragged_value(world, state, report.source);
     let target = report.target.map_or(0, entity_to_u64);
     push_ui_event(
         world,
@@ -380,13 +380,10 @@ fn publish(
 
 /// What the drag carries: the value its source holds, as text. A source
 /// holding no value carries none rather than something invented for it.
-fn dragged_value(world: &World, stream: &mut UIActionSink<'_>, state: &MountedUIInstance, source: Entity) -> UIValue {
-    let Some(text) = state.value_at(world, source, "value") else {
-        return UIValue::none();
-    };
-    match stream.push_text(&text) {
-        Some(text) => UIValue::text(text),
-        None => UIValue::none(),
+fn dragged_value(world: &World, state: &MountedUIInstance, source: Entity) -> UIValue {
+    match state.value_at(world, source, "value") {
+        Some(text) => UIValue::Text(text),
+        None => UIValue::None,
     }
 }
 

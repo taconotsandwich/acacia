@@ -679,6 +679,18 @@ pub(crate) fn attach_ui_runtime_components(world: &mut World, entities: &[Entity
 /// archetype transition.
 pub(crate) fn spawn_ui_element(world: &mut World, element: UIElement) -> Entity {
     let entity = world.spawn();
+    insert_ui_element_bundle(world, entity, element);
+    entity
+}
+
+/// Materialize one UI element onto a pre-reserved entity with its full
+/// component bundle.
+pub(crate) fn spawn_ui_element_into(world: &mut World, entity: Entity, element: UIElement) {
+    world.flush_reserved_entity(entity);
+    insert_ui_element_bundle(world, entity, element);
+}
+
+fn insert_ui_element_bundle(world: &mut World, entity: Entity, element: UIElement) {
     world.insert_bundle(
         entity,
         (
@@ -692,7 +704,6 @@ pub(crate) fn spawn_ui_element(world: &mut World, element: UIElement) -> Entity 
             UITextState::default(),
         ),
     );
-    entity
 }
 
 /// Spawn one UI text node entity with its component bundle in a single

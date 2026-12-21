@@ -1,20 +1,27 @@
+use std::sync::atomic::{AtomicU64, Ordering};
+
 use super::*;
 use acacia_app::Plugin;
-use acacia_events::u64_to_entity;
+use acacia_events::{EngineEventQueue, entity_to_u64, u64_to_entity};
 use acacia_loader::{
     Handle,
     loader::{AssetLoader, LoadContext},
 };
 use acacia_ui_api::{
     UIActionModifiers, UIActionPayload, UIActionPayloadData, UIEventId, UIEventPhase, UIPointerButton,
-    UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType, UIUnitScalar,
+    UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType,
 };
 use acacia_window::{PRIMARY_WINDOW_ID, WindowCommands, WindowId, WindowState, Windows};
 use {
     acacia_node::NodeAssetLoader,
     acacia_ui::UIPlugin,
-    acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UISelectionKey},
+    acacia_ui_mount::engine::document_from_world,
+    acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas},
 };
+
+static LISTENER_CANVAS: AtomicU64 = AtomicU64::new(0);
+static PRESENTATION_CANVAS_A: AtomicU64 = AtomicU64::new(0);
+static PRESENTATION_CANVAS_B: AtomicU64 = AtomicU64::new(0);
 
 const STYLES: &str = "\
 html, body { margin: 0; padding: 0; }
@@ -226,57 +233,51 @@ fn a_linked_script_mutates_compiled_mounts_and_rejects_recycled_handles() {
     app.add_resource(WindowCommands::default());
     let canvases = [canvas(&mut app, PRIMARY_WINDOW_ID), canvas(&mut app, secondary)];
     app.run_once();
-    assert_eq!(app.world.resource::<UIPresentationSnapshot>().documents().len(), 2);
+    assert_eq!(app.world.resource::<UIDocumentStore>().canvas_entities().len(), 2);
     wire_native_rust_scripts(&mut app).unwrap();
     PendingScriptFields::register(&mut app.world);
-    author_on_new(&mut app, "acacia_runtime::MountedDriver");
+    author_on(&mut app, canvases[0], "acacia_runtime::MountedDriver");
     run_native_boot_attach(&mut app).unwrap();
-    for _ in 0..7 {
+    for _ in 0..5 {
         app.update();
     }
-    assert_eq!(script_fixture::script_ui_plugin_mounted_stage(), 6);
+    assert_eq!(script_fixture::script_ui_plugin_mounted_stage(), 4);
     let instance = script_fixture::script_ui_plugin_mounted_instance();
-    {
-        let store = app.world.resource::<UIDocumentStore>();
-        for entity in canvases {
-            let state = store.get(entity).unwrap();
-            let title = state.element_handle(&app.world, "title").unwrap();
-            let changed = state.document_instance().value() == instance;
-            assert_eq!(
-                acacia_ui_mount::presentation_text(&app.world, state, title).unwrap(),
-                if changed { "bound in the plugin" } else { "authored" }
-            );
-            let records =
-                acacia_ui_mount::presentation_collection(state, acacia_ui_api::UICollectionId::from_name("rows"))
-                    .unwrap();
-            assert_eq!(records.len(), usize::from(changed));
-            if changed {
-                let label = state
-                    .collection_item_handle(
-                        &app.world,
-                        state.element_handle(&app.world, "view").unwrap(),
-                        &UISelectionKey::Integer(2),
-                        "label",
-                    )
-                    .unwrap();
-                assert_eq!(
-                    acacia_ui_mount::presentation_text(&app.world, state, label).unwrap(),
-                    "written after recycling"
-                );
-            }
+    let old_item = script_fixture::script_ui_plugin_mounted_old_item();
+    for entity in canvases {
+        let doc = document_from_world(&mut app.world, entity);
+        let changed = doc.document_instance().unwrap().value() == instance;
+        let title = doc.get_element_by_id("title").unwrap();
+        assert_eq!(
+            title.text_content(),
+            if changed { "bound in the plugin" } else { "authored" }
+        );
+        assert_eq!(
+            doc.get_collection_count(acacia_ui_api::UICollectionId::from_name("rows"))
+                .unwrap(),
+            usize::from(changed)
+        );
+        if changed {
+            let view = doc.get_element_by_id("view").unwrap();
+            let label = doc
+                .find_collection_item(&view, &acacia_ui_api::UICollectionKey::Integer(2), "label")
+                .unwrap();
+            assert_eq!(label.text_content(), "written after recycling");
+            assert!(doc.get_element(old_item).is_none());
         }
     }
     for entity in canvases {
         app.world.despawn(entity);
     }
     app.update();
-    assert!(app.world.resource::<UIPresentationSnapshot>().documents().is_empty());
+    assert!(app.world.resource::<UIDocumentStore>().canvas_entities().is_empty());
 }
 
 #[derive(Clone, Default)]
 #[acacia_script_rs::script::script]
 struct ListenerDriver {
     registered: bool,
+    canvas: Option<Entity>,
 }
 
 impl acacia_script_rs::script::Update for ListenerDriver {
@@ -284,44 +285,43 @@ impl acacia_script_rs::script::Update for ListenerDriver {
         if self.registered {
             return;
         }
-        let Some((canvas, title)) = ctx.resource::<UIPresentationSnapshot>().and_then(|snapshot| {
-            let document = snapshot.documents().first()?;
-            Some((document.canvas, u64_to_entity(document.elements.first()?.element)))
-        }) else {
+        let canvas = u64_to_entity(LISTENER_CANVAS.load(Ordering::SeqCst));
+        let doc = ctx.ui_document(canvas);
+        let Some(title) = doc.get_element_by_id("title") else {
             return;
         };
-        let listeners =
-            [Self::fault, Self::write].map(|method| acacia_script_rs::script::UIListener::method(ctx, method));
-        let mut presentation = ctx.ui_presentation(canvas);
-        for listener in listeners {
-            presentation
+        for listener in [ctx.ui_listener(Self::fault), ctx.ui_listener(Self::write)] {
+            title
                 .add_event_listener(
-                    title,
                     "click",
                     acacia_ui_api::UIListenerOptions {
-                        capture: false.into(),
-                        passive: false.into(),
-                        once: true.into(),
+                        capture: false,
+                        passive: false,
+                        once: true,
                     },
                     listener,
                 )
                 .expect("the player installed the Rust listener host");
         }
+        self.canvas = Some(canvas);
         self.registered = true;
     }
 }
 
 impl ListenerDriver {
-    fn fault(&mut self, _event: &mut acacia_ui_script::UIEvent, _ctx: &mut acacia_script_rs::script::ScriptCtx<'_>) {
+    fn fault(&mut self, _event: &mut acacia_ui_api::UIEvent, _ctx: &mut acacia_script_rs::script::ScriptCtx<'_>) {
         panic!("listener fault fixture");
     }
 
-    fn write(&mut self, event: &mut acacia_ui_script::UIEvent, ctx: &mut acacia_script_rs::script::ScriptCtx<'_>) {
+    fn write(&mut self, event: &mut acacia_ui_api::UIEvent, ctx: &mut acacia_script_rs::script::ScriptCtx<'_>) {
         assert_eq!(event.target(), event.current_target());
         event.prevent_default();
-        ctx.resource_mut::<UIPresentationCommands>()
-            .unwrap()
-            .set_text(event.target(), "listener wrote");
+        let canvas = self.canvas.expect("canvas recorded on registration");
+        ctx.ui_document(canvas)
+            .get_element(event.target())
+            .expect("event target lives on canvas")
+            .set_text_content("listener wrote")
+            .unwrap();
     }
 }
 
@@ -338,15 +338,11 @@ fn listener_driver_app() -> (App, Entity, Entity, Entity) {
     });
     let canvas = canvas(&mut app, PRIMARY_WINDOW_ID);
     app.run_once();
-    let title = app
-        .world
-        .resource::<UIDocumentStore>()
-        .get(canvas)
+    let title = document_from_world(&mut app.world, canvas)
+        .get_element_by_id("title")
         .unwrap()
-        .element_handle(&app.world, "title")
-        .unwrap();
-    app.world.resource_mut::<UIPresentationCommands>().declare_access(title);
-    ui_script_snapshot_system(&mut app.world);
+        .entity();
+    LISTENER_CANVAS.store(entity_to_u64(canvas), Ordering::SeqCst);
     wire_native_rust_scripts(&mut app).unwrap();
     PendingScriptFields::register(&mut app.world);
     let driver = author_on_new(&mut app, "acacia_runtime::ListenerDriver");
@@ -395,15 +391,17 @@ fn a_rust_listener_fault_does_not_stop_the_next_bound_method() {
                 window_y: 0.0,
                 delta_x: 0.0,
                 delta_y: 0.0,
-                pressure: UIUnitScalar::ZERO,
+                pressure: 0.0,
                 click_count: 1,
             })),
         ));
     }
     assert!(dispatch_next(&mut app.world).unwrap().2.default_prevented);
-    let store = app.world.resource::<UIDocumentStore>();
     assert_eq!(
-        acacia_ui_mount::presentation_text(&app.world, store.get(canvas).unwrap(), title).unwrap(),
+        document_from_world(&mut app.world, canvas)
+            .get_element(title)
+            .unwrap()
+            .text_content(),
         "listener wrote"
     );
 }
@@ -424,75 +422,61 @@ fn a_despawned_rust_script_leaves_no_listener_on_the_document() {
 struct PresentationDriver {
     stage: u32,
     first_id: Option<acacia_ui_api::UIListenerId>,
+    canvas_a: Option<Entity>,
+    canvas_b: Option<Entity>,
 }
 
 impl acacia_script_rs::script::Update for PresentationDriver {
     fn update(&mut self, ctx: &mut acacia_script_rs::script::ScriptCtx<'_>) {
-        let docs: Vec<_> = ctx
-            .resource::<UIPresentationSnapshot>()
-            .map(|snapshot| {
-                snapshot
-                    .documents()
-                    .iter()
-                    .filter_map(|doc| Some((doc.canvas, u64_to_entity(doc.elements.first()?.element))))
-                    .collect()
-            })
-            .unwrap_or_default();
-        if docs.len() < 2 {
+        let canvas_a = u64_to_entity(PRESENTATION_CANVAS_A.load(Ordering::SeqCst));
+        let canvas_b = u64_to_entity(PRESENTATION_CANVAS_B.load(Ordering::SeqCst));
+        let doc_a = ctx.ui_document(canvas_a);
+        let doc_b = ctx.ui_document(canvas_b);
+        let (Some(title_a), Some(title_b)) = (doc_a.get_element_by_id("title"), doc_b.get_element_by_id("title"))
+        else {
             return;
-        }
-        let [(canvas_a, title_a), (canvas_b, title_b)] = [docs[0], docs[1]];
+        };
+        self.canvas_a = Some(canvas_a);
+        self.canvas_b = Some(canvas_b);
         let opts = acacia_ui_api::UIListenerOptions {
-            capture: false.into(),
-            passive: false.into(),
-            once: false.into(),
+            capture: false,
+            passive: false,
+            once: false,
         };
         match self.stage {
             0 => {
-                // Element belonging to another canvas must be rejected.
-                let wrong_canvas = acacia_script_rs::script::UIListener::method(ctx, Self::on_click);
-                assert!(
-                    ctx.ui_presentation(canvas_a)
-                        .add_event_listener(title_b, "click", opts, wrong_canvas)
-                        .is_none()
-                );
+                // Element belonging to another canvas must not resolve on the wrong document.
+                assert!(doc_a.get_element(title_b.entity()).is_none());
+                assert!(doc_b.get_element(title_a.entity()).is_none());
                 // Unknown DOM event name must be rejected without leaking.
-                let bad_event = acacia_script_rs::script::UIListener::method(ctx, Self::on_click);
-                assert!(
-                    ctx.ui_presentation(canvas_a)
-                        .add_event_listener(title_a, "not-a-dom-event", opts, bad_event)
-                        .is_none()
-                );
-                let listener_a = acacia_script_rs::script::UIListener::method(ctx, Self::on_click);
-                let id_a = ctx
-                    .ui_presentation(canvas_a)
-                    .add_event_listener(title_a, "click", opts, listener_a)
+                let bad_event = ctx.ui_listener(Self::on_click);
+                assert!(title_a.add_event_listener("not-a-dom-event", opts, bad_event).is_err());
+                let listener_a = ctx.ui_listener(Self::on_click);
+                let id_a = title_a
+                    .add_event_listener("click", opts, listener_a)
                     .expect("owning canvas registers listener");
-                let listener_b = acacia_script_rs::script::UIListener::method(ctx, Self::on_click);
-                let id_b = ctx
-                    .ui_presentation(canvas_b)
-                    .add_event_listener(title_b, "click", opts, listener_b)
+                let listener_b = ctx.ui_listener(Self::on_click);
+                let id_b = title_b
+                    .add_event_listener("click", opts, listener_b)
                     .expect("second canvas registers listener");
                 assert_ne!(id_a, id_b);
-                // Wrong canvas and wrong element must not remove id_a.
-                assert!(!ctx.ui_presentation(canvas_b).remove_event_listener(title_a, id_a));
-                assert!(!ctx.ui_presentation(canvas_a).remove_event_listener(title_b, id_a));
+                // Wrong canvas/element must not remove id_a.
+                assert!(!title_b.remove_event_listener(id_a));
                 self.first_id = Some(id_a);
                 self.stage = 1;
             }
             1 => {
                 let id_a = self.first_id.expect("registered in stage 0");
-                assert!(ctx.ui_presentation(canvas_a).remove_event_listener(title_a, id_a));
-                assert!(!ctx.ui_presentation(canvas_a).remove_event_listener(title_a, id_a));
+                assert!(title_a.remove_event_listener(id_a));
+                assert!(!title_a.remove_event_listener(id_a));
                 // Registering again answers a fresh id, never the removed one.
-                let replacement = acacia_script_rs::script::UIListener::method(ctx, Self::on_click);
-                let id_fresh = ctx
-                    .ui_presentation(canvas_a)
-                    .add_event_listener(title_a, "click", opts, replacement)
+                let replacement = ctx.ui_listener(Self::on_click);
+                let id_fresh = title_a
+                    .add_event_listener("click", opts, replacement)
                     .expect("replacement listener registers");
                 assert_ne!(id_fresh, id_a);
-                assert!(!ctx.ui_presentation(canvas_a).remove_event_listener(title_a, id_a));
-                assert!(ctx.ui_presentation(canvas_a).remove_event_listener(title_a, id_fresh));
+                assert!(!title_a.remove_event_listener(id_a));
+                assert!(title_a.remove_event_listener(id_fresh));
                 self.stage = 2;
             }
             _ => {}
@@ -501,11 +485,19 @@ impl acacia_script_rs::script::Update for PresentationDriver {
 }
 
 impl PresentationDriver {
-    fn on_click(&mut self, event: &mut acacia_ui_script::UIEvent, ctx: &mut acacia_script_rs::script::ScriptCtx<'_>) {
+    fn on_click(&mut self, event: &mut acacia_ui_api::UIEvent, ctx: &mut acacia_script_rs::script::ScriptCtx<'_>) {
         event.prevent_default();
-        ctx.resource_mut::<UIPresentationCommands>()
-            .unwrap()
-            .set_text(event.target(), "presentation clicked");
+        let doc_a = ctx.ui_document(self.canvas_a.expect("canvas_a recorded"));
+        if let Some(el) = doc_a.get_element(event.target()) {
+            el.set_text_content("presentation clicked").unwrap();
+            return;
+        }
+        let doc_b = ctx.ui_document(self.canvas_b.expect("canvas_b recorded"));
+        doc_b
+            .get_element(event.target())
+            .expect("event target belongs to canvas_a or canvas_b")
+            .set_text_content("presentation clicked")
+            .unwrap();
     }
 }
 
@@ -530,7 +522,7 @@ fn push_click(app: &mut App, canvas_entity: Entity, element: Entity) {
             window_y: 0.0,
             delta_x: 0.0,
             delta_y: 0.0,
-            pressure: UIUnitScalar::ZERO,
+            pressure: 0.0,
             click_count: 1,
         })),
     ));
@@ -551,43 +543,30 @@ fn a_rust_presentation_scopes_listeners_to_its_canvas_and_supports_removal() {
     let canvas_a = canvas(&mut app, PRIMARY_WINDOW_ID);
     let canvas_b = canvas(&mut app, PRIMARY_WINDOW_ID);
     app.run_once();
-    let (title_a, title_b) = {
-        let store = app.world.resource::<UIDocumentStore>();
-        (
-            store
-                .get(canvas_a)
-                .unwrap()
-                .element_handle(&app.world, "title")
-                .unwrap(),
-            store
-                .get(canvas_b)
-                .unwrap()
-                .element_handle(&app.world, "title")
-                .unwrap(),
-        )
-    };
-    {
-        let commands = app.world.resource_mut::<UIPresentationCommands>();
-        commands.declare_access(title_a);
-        commands.declare_access(title_b);
-    }
-    ui_script_snapshot_system(&mut app.world);
+    let title_a = document_from_world(&mut app.world, canvas_a)
+        .get_element_by_id("title")
+        .unwrap()
+        .entity();
+    let title_b = document_from_world(&mut app.world, canvas_b)
+        .get_element_by_id("title")
+        .unwrap()
+        .entity();
+    PRESENTATION_CANVAS_A.store(entity_to_u64(canvas_a), Ordering::SeqCst);
+    PRESENTATION_CANVAS_B.store(entity_to_u64(canvas_b), Ordering::SeqCst);
     wire_native_rust_scripts(&mut app).unwrap();
     PendingScriptFields::register(&mut app.world);
     author_on_new(&mut app, "acacia_runtime::PresentationDriver");
     run_native_boot_attach(&mut app).unwrap();
 
-    // Stage 0: registers id_a on canvas_a and id_b on canvas_b, rejects cross-canvas calls.
+    // Stage 0: registers id_a on canvas_a and id_b on canvas_b, rejects cross-canvas lookups.
     app.update();
     push_click(&mut app, canvas_a, title_a);
     assert!(dispatch_next(&mut app.world).unwrap().2.default_prevented);
     assert_eq!(
-        acacia_ui_mount::presentation_text(
-            &app.world,
-            app.world.resource::<UIDocumentStore>().get(canvas_a).unwrap(),
-            title_a,
-        )
-        .unwrap(),
+        document_from_world(&mut app.world, canvas_a)
+            .get_element(title_a)
+            .unwrap()
+            .text_content(),
         "presentation clicked"
     );
 
@@ -598,12 +577,10 @@ fn a_rust_presentation_scopes_listeners_to_its_canvas_and_supports_removal() {
     push_click(&mut app, canvas_b, title_b);
     assert!(dispatch_next(&mut app.world).unwrap().2.default_prevented);
     assert_eq!(
-        acacia_ui_mount::presentation_text(
-            &app.world,
-            app.world.resource::<UIDocumentStore>().get(canvas_b).unwrap(),
-            title_b,
-        )
-        .unwrap(),
+        document_from_world(&mut app.world, canvas_b)
+            .get_element(title_b)
+            .unwrap()
+            .text_content(),
         "presentation clicked"
     );
 

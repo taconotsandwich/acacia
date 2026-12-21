@@ -1,6 +1,7 @@
 use acacia_core::Entity;
-use acacia_ui_api::UIDocumentInstanceId;
-use acacia_ui_script::{UIEvent, UIPresentationCommands, UIPresentationSnapshot};
+use acacia_ui_api::UIEvent;
+use acacia_ui_mount::dom::Document;
+use acacia_ui_mount::engine::show_popover_at;
 
 /// A combo field's option list, which opens under the field as Slint's
 /// combo list does.
@@ -14,11 +15,10 @@ pub struct ComboList {
 
 impl ComboList {
     /// Ask the list open under the field `event` pressed.
-    pub fn ask(&mut self, event: &UIEvent, snapshot: Option<&UIPresentationSnapshot>) {
-        let width = snapshot
-            .and_then(|snapshot| snapshot.element(event.target()))
-            .and_then(|record| record.rect.get())
-            .map_or(0.0, |rect| rect.width.get());
+    pub fn ask(&mut self, event: &UIEvent, doc: Option<&Document<'_>>) {
+        let width = doc
+            .and_then(|doc| crate::presentation::element_rect(doc, event.target()))
+            .map_or(0.0, |rect| rect.width);
         self.open = Some(width);
     }
 
@@ -31,20 +31,22 @@ impl ComboList {
     /// row per option up to 260, or closes it.
     pub fn show(
         &mut self,
-        commands: &mut UIPresentationCommands,
-        document: UIDocumentInstanceId,
+        doc: &Document<'_>,
         prefix: &str,
         field: Option<Entity>,
         popup: Option<Entity>,
         count: usize,
     ) {
-        let (Some(field), Some(popup)) = (field, popup) else {
+        let (Some(field_entity), Some(popup_entity)) = (field, popup) else {
+            return;
+        };
+        let (Some(field), Some(popup)) = (doc.get_element(field_entity), doc.get_element(popup_entity)) else {
             return;
         };
         let Some(width) = self.open else {
             if self.shown.take().is_some() {
-                commands.close_popup(popup);
-                commands.set_class(field, "picker-open", false);
+                let _ = popup.close();
+                let _ = field.class_list().remove("picker-open");
             }
             return;
         };
@@ -52,9 +54,9 @@ impl ComboList {
             return;
         }
         let height = (count as f32 * 24.0 + 2.0).min(260.0);
-        crate::presentation::size(commands, document, prefix, [width.max(120.0), height]);
-        commands.set_class(field, "picker-open", true);
-        commands.open_popup(popup, Some(field));
-        self.shown = Some(popup);
+        crate::presentation::size(doc, prefix, [width.max(120.0), height]);
+        let _ = field.class_list().add("picker-open");
+        let _ = show_popover_at(&popup, Some(field_entity));
+        self.shown = Some(popup_entity);
     }
 }

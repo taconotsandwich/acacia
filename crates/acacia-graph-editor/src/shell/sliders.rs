@@ -2,15 +2,15 @@ use crate::graph_projection::GraphPropertyProjection;
 use crate::snapshot::GraphSnapshot;
 use acacia_core::Entity;
 use acacia_editor_host::session_thread::SessionHandle;
+use acacia_ui_api::{UICollectionKey, UIEvent};
 use acacia_ui_controls::value_edit::ValueContext;
-use acacia_ui_script::{UICollectionRow, UIEvent, UIPresentationCommands, UIPresentationSnapshot};
+use acacia_ui_mount::dom::{Document, UICollectionRow};
 use acacia_window::WindowInputFrames;
 
 use super::editing::{Target, commit_value};
-use acacia_editor_ui::{collection_elements::CollectionElements, slider::Slider, ui_event};
+use acacia_editor_ui::{slider::Slider, ui_event};
 
 pub(super) const ID: &str = "graph-property-slider";
-pub(super) const ELEMENTS: [&str; 3] = [ID, "graph-property-slider-host", "graph-property-slider-input"];
 
 #[derive(Clone)]
 struct Active {
@@ -34,6 +34,12 @@ fn context(value: f32, target: &str) -> ValueContext<'_> {
     }
 }
 
+fn slider_element(doc: &Document<'_>, key: &str, id: &str) -> Option<Entity> {
+    let view = doc.get_element_by_id("graph-items")?;
+    doc.find_collection_item(&view, &UICollectionKey::Text(key.into()), id)
+        .map(|el| el.entity())
+}
+
 impl Sliders {
     pub fn cancel(&mut self) -> bool {
         self.active.as_mut().is_some_and(|active| {
@@ -46,9 +52,8 @@ impl Sliders {
 
     pub fn observe(
         &mut self,
-        snapshot: &UIPresentationSnapshot,
+        doc: &Document<'_>,
         frames: &WindowInputFrames,
-        items: &CollectionElements,
         session: &SessionHandle,
         hidden: bool,
     ) -> bool {
@@ -92,8 +97,8 @@ impl Sliders {
         }
         active
             .slider
-            .observe(&context(active.bound, &active.target.stamp()), snapshot, frames, |id| {
-                items.get(&format!("graph-items/{}/{id}", active.key))
+            .observe(&context(active.bound, &active.target.stamp()), doc, frames, |id| {
+                slider_element(doc, &active.key, id)
             })
             .is_some()
     }
@@ -102,8 +107,7 @@ impl Sliders {
         &mut self,
         event: &UIEvent,
         session: &SessionHandle,
-        snapshot: &UIPresentationSnapshot,
-        items: &CollectionElements,
+        doc: &Document<'_>,
     ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
         if !matches!(event.authored_id(), ID | "graph-property-slider-input") {
             return None;
@@ -139,9 +143,7 @@ impl Sliders {
             });
         }
         let active = self.active.as_mut()?;
-        active
-            .slider
-            .measure(snapshot, |id| items.get(&format!("graph-items/{}/{id}", active.key)));
+        active.slider.measure(doc, |id| slider_element(doc, &active.key, id));
         let effect = active
             .slider
             .handle(event, &context(active.bound, &active.target.stamp()));
@@ -176,10 +178,9 @@ impl Sliders {
             )
     }
 
-    pub fn paint(&mut self, key: &str, commands: &mut UIPresentationCommands, items: &CollectionElements) {
-        let element = |id: &str| -> Option<Entity> { items.get(&format!("graph-items/{key}/{id}")) };
+    pub fn paint(&mut self, key: &str, doc: &Document<'_>) {
         if let Some(active) = self.active.as_mut().filter(|active| active.key == key) {
-            active.slider.paint(commands, element);
+            active.slider.paint(doc, |id| slider_element(doc, key, id));
         }
     }
 }

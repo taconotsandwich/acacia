@@ -2,21 +2,14 @@
 
 use acacia_editor::panels::VIEWPORT;
 use acacia_editor_host::editor_services::PresentedOverlay;
-use acacia_ui_api::UIDocumentInstanceId;
-use acacia_ui_script::{UICollectionRow, UICollectionRows, UIPresentationCommands};
+use acacia_ui_mount::dom::{Document, UICollectionRow, UICollectionRows};
 
 /// One panel per overlay the world viewport holds, shown while the overlay
 /// is displayed and its `Visible` holds. A hidden panel keeps its item, so
 /// the canvas mounted in it keeps its retained document.
-pub(crate) fn publish(
-    commands: &mut UIPresentationCommands,
-    document: UIDocumentInstanceId,
-    overlays: &[PresentedOverlay],
-    rows: &mut UICollectionRows,
-) {
+pub(crate) fn publish(doc: &Document<'_>, overlays: &[PresentedOverlay], rows: &mut UICollectionRows) {
     rows.publish(
-        commands,
-        document,
+        doc,
         "viewport-overlays",
         overlays
             .iter()

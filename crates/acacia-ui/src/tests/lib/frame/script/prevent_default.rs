@@ -12,39 +12,39 @@ html, body { margin: 0; }
 fn pointer_on_box(world: &mut World, held: bool) {
     let frames = world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
-    frames.drive_pointer(PRIMARY_WINDOW_ID, [10.0, 10.0], if held { &["LeftButton"] } else { &[] });
+    frames.drive_pointer(
+        PRIMARY_WINDOW_ID,
+        [10.0, 10.0],
+        if held { &["LeftButton"] } else { &[] },
+    );
 }
 
-fn box_checked(world: &World, canvas: Entity) -> bool {
-    let store = world.resource::<UIDocumentStore>();
-    let state = store.get(canvas).expect("the canvas is mounted");
-    let node = state.query_selector(world, "#box").expect("the document authors #box");
-    state.is_checked(world, node)
+fn box_checked(world: &mut World, canvas: Entity) -> bool {
+    document_from_world(world, canvas)
+        .get_element_by_id("box")
+        .expect("the document authors #box")
+        .checked()
 }
 
-/// Put a `once` listener on `element`'s slot, the way a script's direct
+/// Put a `once` listener on the element named `id`, the way a script's DOM
 /// registration does.
 fn listen_once(
     world: &mut World,
-    element: Entity,
+    canvas: Entity,
+    id: &str,
     event_type: &str,
     listener: std::sync::Arc<dyn UIListenerCallback>,
 ) {
-    let canvas = {
-        let store = world.resource::<UIDocumentStore>();
-        acacia_ui_mount::presentation::element_owner(world, &store, element).expect("the element is mounted")
-    };
+    let doc = document_from_world(world, canvas);
+    let target = doc.get_element_by_id(id).expect("the document authors the element");
     let options = UIListenerOptions {
-        capture: false.into(),
-        passive: false.into(),
-        once: true.into(),
+        capture: false,
+        passive: false,
+        once: true,
     };
-    UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
-        state
-            .add_event_listener(world, element, event_type, options, listener)
-            .expect("the element hears the event");
-    })
-    .expect("the canvas is mounted");
+    target
+        .add_event_listener(event_type, options, acacia_ui_api::engine::ui_listener(listener))
+        .expect("the element hears the event");
 }
 
 struct CheckboxListener {
@@ -54,15 +54,18 @@ struct CheckboxListener {
 
 impl UIListenerCallback for CheckboxListener {
     fn call(&self, world: &mut World, call: UIListenerCall<'_>, outcome: &mut UIDispatchOutcome) {
-        let mut event = acacia_ui_api::UIEvent::from_listener_call(&call, outcome).unwrap();
+        let mut event = acacia_ui_api::engine::event_for_listener_call(&call, outcome);
         assert!(event.cancelable());
         assert_eq!(event.target(), event.current_target());
-        assert!(box_checked(world, self.canvas), "the checkbox is preactivated during dispatch");
+        assert!(
+            box_checked(world, self.canvas),
+            "the checkbox is preactivated during dispatch"
+        );
         if self.cancel {
             event.prevent_default();
         }
         assert_eq!(event.default_prevented(), self.cancel);
-        event.write_dispatch_outcome(outcome);
+        acacia_ui_api::engine::write_event_dispatch_outcome(&event, outcome);
     }
 
     fn owner(&self) -> UIListenerHostKind {
@@ -73,51 +76,46 @@ impl UIListenerCallback for CheckboxListener {
 #[test]
 fn a_listener_can_roll_back_checkbox_activation_in_the_release_frame() {
     let (mut world, canvas) = world(CHECKBOX);
-    let element = world
-        .resource::<UIDocumentStore>()
-        .get(canvas)
-        .unwrap()
-        .element_handle(&world, "box")
-        .unwrap();
     for cancel in [true, false] {
         let listener = std::sync::Arc::new(CheckboxListener { canvas, cancel });
-        listen_once(&mut world, element, "click", listener);
+        listen_once(&mut world, canvas, "box", "click", listener);
         pointer_on_box(&mut world, true);
         frame(&mut world);
         pointer_on_box(&mut world, false);
         frame(&mut world);
-        assert_eq!(box_checked(&world, canvas), !cancel);
+        assert_eq!(box_checked(&mut world, canvas), !cancel);
     }
 }
-
 
 #[test]
 fn listener_mutations_are_visible_before_queued_focus_dispatch() {
     use std::sync::{Arc, Mutex};
 
     struct React {
+        canvas: Entity,
         input: Entity,
         modal: Entity,
-        seen: Arc<Mutex<Vec<UIEventId>>>,
+        seen: Arc<Mutex<Vec<String>>>,
     }
     impl UIListenerCallback for React {
         fn call(&self, world: &mut World, call: UIListenerCall<'_>, _: &mut UIDispatchOutcome) {
-            self.seen.lock().unwrap().push(call.action.event);
-            if call.action.event == UIEventId::Click {
-                let commands = world.resource_mut::<UIPresentationCommands>();
-                commands.focus(self.input);
-                commands.set_text(self.input, "written during click");
-                commands.open_modal(self.modal, None);
-                ui_script_command_system(world);
-                assert_eq!(*self.seen.lock().unwrap(), [UIEventId::Click]);
+            self.seen.lock().unwrap().push(call.event.event_type().to_owned());
+            if call.event.event_type() == "click" {
+                let doc = document_from_world(world, self.canvas);
+                let input = doc.get_element(self.input).unwrap();
+                let modal = doc.get_element(self.modal).unwrap();
+                input.focus().unwrap();
+                input.set_value("written during click").unwrap();
+                modal.show_modal().unwrap();
+                assert_eq!(*self.seen.lock().unwrap(), ["click"]);
             } else {
+                let value = document_from_world(world, self.canvas)
+                    .get_element(self.input)
+                    .unwrap()
+                    .value();
+                assert_eq!(value, "written during click");
                 let store = world.resource::<UIDocumentStore>();
-                let canvas = acacia_ui_mount::presentation::element_owner(world, &store, self.input).unwrap();
-                let state = store.get(canvas).unwrap();
-                assert_eq!(
-                    acacia_ui_mount::presentation_text(world, state, self.input).unwrap(),
-                    "written during click"
-                );
+                let state = store.get(self.canvas).unwrap();
                 assert!(state.popups.is_open(state.resolve(world, self.modal).unwrap()));
             }
         }
@@ -131,21 +129,25 @@ fn listener_mutations_are_visible_before_queued_focus_dispatch() {
         r#"<input id="field" type="text"><dialog id="modal"></dialog></body>"#,
     );
     let (mut world, canvas) = world(&page);
-    let [button, input, modal] = {
-        let store = world.resource::<UIDocumentStore>();
-        let state = store.get(canvas).unwrap();
-        ["box", "field", "modal"].map(|name| state.element_handle(&world, name).unwrap())
+    let [input, modal] = {
+        let doc = document_from_world(&mut world, canvas);
+        ["field", "modal"].map(|name| doc.get_element_by_id(name).unwrap().entity())
     };
     let seen = Arc::new(Mutex::new(Vec::new()));
-    let react = Arc::new(React { input, modal, seen: seen.clone() });
-    for (element, event_type) in [(button, "click"), (input, "focus")] {
-        listen_once(&mut world, element, event_type, react.clone());
+    let react = Arc::new(React {
+        canvas,
+        input,
+        modal,
+        seen: seen.clone(),
+    });
+    for (id, event_type) in [("box", "click"), ("field", "focus")] {
+        listen_once(&mut world, canvas, id, event_type, react.clone());
     }
     pointer_on_box(&mut world, true);
     frame(&mut world);
     pointer_on_box(&mut world, false);
     frame(&mut world);
-    assert_eq!(*seen.lock().unwrap(), [UIEventId::Click, UIEventId::Focus]);
+    assert_eq!(*seen.lock().unwrap(), ["click", "focus"]);
 }
 
 #[test]
@@ -165,14 +167,8 @@ fn a_listener_can_despawn_the_canvas_before_a_click_default() {
         r#"<form><button id="box" type="submit">Go</button></form>"#,
     );
     let (mut world, canvas) = world(&html);
-    let button = world
-        .resource::<UIDocumentStore>()
-        .get(canvas)
-        .unwrap()
-        .element_handle(&world, "box")
-        .unwrap();
     let despawn = std::sync::Arc::new(Despawn(canvas));
-    listen_once(&mut world, button, "click", despawn);
+    listen_once(&mut world, canvas, "box", "click", despawn);
     pointer_on_box(&mut world, true);
     frame(&mut world);
     pointer_on_box(&mut world, false);

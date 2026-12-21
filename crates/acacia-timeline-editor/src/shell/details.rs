@@ -13,8 +13,8 @@ use acacia_editor_ui::{
     presentation::{flag, text},
     ui_event,
 };
-use acacia_ui_api::UIDocumentInstanceId;
-use acacia_ui_script::{UICollectionRow, UICollectionRows, UIEvent, UIPresentationCommands};
+use acacia_ui_api::UIEvent;
+use acacia_ui_mount::dom::{Document, UICollectionRow, UICollectionRows};
 
 use crate::{project::BUILTIN_TRACK_TYPES, session::TimelineKeys};
 
@@ -29,9 +29,6 @@ pub(super) struct Details {
     /// The value a clip's first key is added with. A curve whose kind nothing
     /// declares takes its kind from this value, so it has no other source.
     first_key: String,
-    clear_focus: Option<u64>,
-    /// The window the last typed draft came from.
-    window: Option<u64>,
 }
 
 fn stamp(selection: &TimelineSelection) -> String {
@@ -88,8 +85,7 @@ impl Details {
 
     pub(super) fn publish(
         &mut self,
-        commands: &mut UIPresentationCommands,
-        document: UIDocumentInstanceId,
+        doc: &Document<'_>,
         snapshot: &EditorPanelSnapshot,
         collections: &mut UICollectionRows,
     ) {
@@ -98,18 +94,14 @@ impl Details {
         if self.stamp != current {
             // A field being typed in belongs to what was selected. It is
             // dropped, and leaves focus so it shows what is selected now.
-            let typing = !self.drafts.is_empty() || !self.first_key.is_empty();
-            if let (true, Some(window)) = (typing, self.window) {
-                self.clear_focus = Some(window);
+            if !self.drafts.is_empty() || !self.first_key.is_empty() {
+                let _ = doc.clear_focus();
             }
             self.drafts.clear();
             self.first_key.clear();
             self.stamp = current;
         }
-        if let Some(window) = self.clear_focus.take() {
-            commands.clear_focus(window);
-        }
-        text(commands, document, "timeline-track-type", self.track_type());
+        text(doc, "timeline-track-type", self.track_type());
         let view = snapshot.timeline_panel.as_ref();
         let track = view.and_then(|view| view.tracks.iter().find(|row| row.id == selection.track));
         let clip = view.and_then(|view| {
@@ -128,19 +120,17 @@ impl Details {
         if let Some(track) = track {
             field_rows(&mut rows, self, "track", "Track", &track.fields);
         }
-        collections.publish(commands, document, "timeline-fields", rows);
+        collections.publish(doc, "timeline-fields", rows);
         let keyed = clip.filter(|clip| clip.curve);
-        flag(commands, document, "timeline-keyed", keyed.is_some());
+        flag(doc, "timeline-keyed", keyed.is_some());
         flag(
-            commands,
-            document,
+            doc,
             "timeline-first-key",
             keyed.is_some_and(|clip| clip.keys.is_empty()),
         );
-        text(commands, document, "timeline-first-key-value", &self.first_key);
+        text(doc, "timeline-first-key-value", &self.first_key);
         text(
-            commands,
-            document,
+            doc,
             "timeline-key-kind",
             match keyed {
                 Some(clip) if clip.discrete => "Keys · discrete: each holds until the next",
@@ -171,7 +161,7 @@ impl Details {
                     .text("class", if selection.key == Some(index) { "selected" } else { "" })
             })
             .collect();
-        collections.publish(commands, document, "timeline-keys", rows);
+        collections.publish(doc, "timeline-keys", rows);
     }
 
     pub(super) fn handle(
@@ -210,7 +200,6 @@ impl Details {
                 match event.event_type() {
                     "input" => {
                         self.first_key = ui_event::text(event)?.to_owned();
-                        self.window = Some(event.window());
                     }
                     "submit" => {
                         let value = self.first_key.clone();
@@ -242,7 +231,6 @@ impl Details {
                 let value = ui_event::text(event)?.to_owned();
                 let stamp = self.stamp.clone();
                 self.drafts.entry(field).or_insert_with(|| (String::new(), stamp)).0 = value;
-                self.window = Some(event.window());
                 return Some(Ok(()));
             }
             "cancel" => {

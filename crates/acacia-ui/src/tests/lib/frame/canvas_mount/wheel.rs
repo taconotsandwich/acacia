@@ -222,7 +222,7 @@ fn scrolls(world: &World) -> Vec<(acacia_core::Entity, acacia_core::Entity, [f32
         .iter()
         .filter(|record| record.event.what() == (UIEventId::Scroll, UIEventPhase::Update))
         .map(|record| match record.event.payload.data() {
-            Ok(UIActionPayloadData::Scroll(scroll)) => (record.canvas, record.node, [scroll.delta_x, scroll.delta_y]),
+            UIActionPayloadData::Scroll(scroll) => (record.canvas, record.node, [scroll.delta_x, scroll.delta_y]),
             other => panic!("a scroll action must carry a scroll, got {other:?}"),
         })
         .collect()

@@ -1,10 +1,10 @@
 use crate::native::{HostRequest, PresentationOperation};
-use crate::{ComponentEditor, EditorPluginSession, InspectorGui, UIPresentation, Value, component_editor, json};
+use crate::{ComponentEditor, Document, EditorPluginSession, InspectorGui, Value, component_editor, json};
 use std::cell::{Cell, RefCell};
 
 thread_local! {
     static KEPT: RefCell<Option<InspectorGui<Retiring>>> = const { RefCell::new(None) };
-    static PRESENTATION: RefCell<Option<UIPresentation>> = const { RefCell::new(None) };
+    static DOCUMENT: RefCell<Option<Document>> = const { RefCell::new(None) };
     static DROPS: Cell<usize> = const { Cell::new(0) };
 }
 struct DropAction(InspectorGui<Retiring>);
@@ -35,16 +35,15 @@ impl ComponentEditor for Retiring {
 #[acacia_script_rs::script::editor::menu_item("Tests/Inspector Presentation")]
 fn remember_presentation() {
     KEPT.with(|kept| {
-        PRESENTATION
-            .with(|held| *held.borrow_mut() = Some(kept.borrow().as_ref().unwrap().presentation().unwrap().unwrap()))
+        DOCUMENT.with(|held| *held.borrow_mut() = Some(kept.borrow().as_ref().unwrap().document().unwrap().unwrap()))
     });
 }
 #[acacia_script_rs::script::editor::menu_item("Tests/Inspector Remounted")]
 fn remounted_presentation() {
-    PRESENTATION.with(|held| {
+    DOCUMENT.with(|held| {
         assert!(matches!(
             held.borrow().as_ref().unwrap().is_mounted(),
-            Err(crate::UIPresentationError::Remounted)
+            Err(crate::EditorDomError::Remounted)
         ))
     });
 }
@@ -104,7 +103,7 @@ fn retiring_an_inspector_drops_actions_after_disable_failure_and_rejects_old_can
     );
     assert!(session.shutdown().is_empty());
     KEPT.with(|kept| kept.borrow_mut().take());
-    PRESENTATION.with(|held| held.borrow_mut().take());
+    DOCUMENT.with(|held| held.borrow_mut().take());
 }
 
 #[test]

@@ -435,8 +435,14 @@ impl MountedUIInstance {
     /// Tear down one outgoing projected item, removing its layout/cache entries
     /// and despawning its ECS subtree and owned tooltips.
     fn despawn_item(&mut self, world: &mut World, item: ProjectedItem) {
-        let mut all_entities = collect_pre_order(world, item.root);
-        for &node in &item.nodes {
+        self.despawn_subtree(world, item.root, &item.nodes);
+    }
+
+    /// Tear down `root` and any `extra_nodes`, removing layout, cache, focus,
+    /// hover, popup, and structural tracking before despawning the ECS subtree.
+    pub(crate) fn despawn_subtree(&mut self, world: &mut World, root: Entity, extra_nodes: &[Entity]) {
+        let mut all_entities = collect_pre_order(world, root);
+        for &node in extra_nodes {
             if !all_entities.contains(&node) {
                 all_entities.push(node);
             }
@@ -447,8 +453,9 @@ impl MountedUIInstance {
             .collect();
         all_entities.extend(&hints);
 
-        if let Some(parent) = ui_parent(world, self.root, item.root) {
-            self.structural_readers.parent_changed(item.root);
+        let parent = ui_parent(world, self.root, root);
+        if let Some(parent) = parent {
+            self.structural_readers.parent_changed(root);
             self.structural_readers.children_changed(parent);
             self.text_changed(world, parent);
         }
@@ -459,6 +466,23 @@ impl MountedUIInstance {
             if ui_parent(world, doc_root, hint).is_some() {
                 self.structural_readers.parent_changed(hint);
                 detached_hints = true;
+            }
+        }
+
+        if self.focused_node.is_some_and(|focused| all_entities.contains(&focused)) {
+            self.focused_node = None;
+            self.typed_field = None;
+            self.focused_field_commit = None;
+        }
+        if self.hovered_node.is_some_and(|hovered| all_entities.contains(&hovered)) {
+            self.hovered_node = None;
+        }
+        self.hovered_chain.retain(|entity| !all_entities.contains(entity));
+        self.authored_nodes.retain(|entity| !all_entities.contains(entity));
+        self.detached_elements.retain(|entity| !all_entities.contains(entity));
+        for &entity in &all_entities {
+            if self.popups.is_open(entity) {
+                self.close_popup(world, entity);
             }
         }
 
@@ -489,6 +513,7 @@ impl MountedUIInstance {
             self.placements.evict(entity);
             self.geometry_cache.remove(entity);
             self.wheel_boxes.remove(&entity);
+            self.forgotten_gesture_nodes.push(entity);
             self.pending_scroll_motions
                 .push(crate::systems::scroll::wheel::PendingScrollMotion::Stop { node: entity });
         }
@@ -498,13 +523,22 @@ impl MountedUIInstance {
                 world.despawn_recursive(hint);
             }
         }
-        if world.is_alive(item.root) {
-            world.despawn_recursive(item.root);
+        if world.is_alive(root) {
+            world.despawn_recursive(root);
         }
-        for entity in item.nodes {
+        for &entity in extra_nodes {
             if world.is_alive(entity) {
                 world.despawn(entity);
             }
+        }
+        if let Some(parent) = parent {
+            if world
+                .get::<UILayoutState>(parent)
+                .is_some_and(|l| l.taffy_node.is_some())
+            {
+                self.queue_layout_subtree(parent);
+            }
+            self.mark_dirty_slot(world, parent, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
         }
         if detached_hints
             && world

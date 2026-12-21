@@ -5,7 +5,7 @@
 
 use acacia_core::Rect;
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_script::UIPresentationSnapshot;
+use acacia_ui_mount::dom::Document;
 use acacia_window::{TextInputClaim, WindowId, Windows};
 
 use super::{View, Viewport};
@@ -16,7 +16,7 @@ impl Viewport {
     pub fn game_text_input(
         &self,
         session: &SessionHandle,
-        snapshot: Option<&UIPresentationSnapshot>,
+        doc: &Document<'_>,
         windows: Option<&Windows>,
     ) -> Option<(WindowId, TextInputClaim)> {
         let focus = self.focus.as_ref().filter(|focus| focus.view == View::Game)?;
@@ -25,19 +25,19 @@ impl Viewport {
         // The frame element is laid out over the drawn frame, in the
         // window's logical pixels; the platform places candidates in its
         // physical ones.
-        let frame = snapshot.and_then(|snapshot| snapshot.element(focus.element)?.rect.get());
+        let frame = crate::presentation::element_rect(doc, focus.element);
         let scale = windows
             .and_then(|windows| windows.get(window))
             .map_or(1.0, |state| state.scale_factor as f32);
-        let candidate_area = text.candidate_area.zip(frame).map(|([x, y, width, height], frame)| {
-            let (frame_width, frame_height) = (frame.width.get(), frame.height.get());
-            Rect {
-                x: (frame.x + x * frame_width) * scale,
-                y: (frame.y + y * frame_height) * scale,
-                width: width * frame_width * scale,
-                height: height * frame_height * scale,
-            }
-        });
+        let candidate_area = text
+            .candidate_area
+            .zip(frame)
+            .map(|([x, y, width, height], frame)| Rect {
+                x: (frame.x + x * frame.width) * scale,
+                y: (frame.y + y * frame.height) * scale,
+                width: width * frame.width * scale,
+                height: height * frame.height * scale,
+            });
         Some((
             window,
             TextInputClaim {

@@ -73,8 +73,8 @@ impl SessionFeed {
         self.parked.lock().unwrap_or_else(PoisonError::into_inner).take()
     }
 
-    /// The presentation batches the frame not taken yet carries, ahead of it.
-    pub(super) fn take_presentation(&self) -> Vec<Vec<u8>> {
+    /// The DOM writes the frame not taken yet carries, ahead of it.
+    pub(super) fn take_presentation(&self) -> Vec<crate::presentation::EditorDomOp> {
         self.parked
             .lock()
             .unwrap_or_else(PoisonError::into_inner)

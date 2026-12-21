@@ -31,7 +31,6 @@ test-support = ["acacia-ui-style/test-support", "acacia-ui-mount/test-support"]
 acacia-ui-input = { path = "../acacia-ui-input" }
 acacia-ui-draw = { path = "../acacia-ui-draw" }
 acacia-ui-mount = { path = "../acacia-ui-mount" }
-acacia-ui-script = { path = "../acacia-ui-script" }
 cssparser.workspace = true
 acacia-binary = { path = "../acacia-binary", features = ["typed-payload-encoding"] }
 acacia-api-desc = { path = "../acacia-api-desc" }
@@ -63,7 +62,6 @@ tracing = { workspace = true }
 acacia-ui-input = { path = "../acacia-ui-input", features = ["test-support"] }
 acacia-ui-draw = { path = "../acacia-ui-draw", features = ["test-support"] }
 acacia-ui-mount = { path = "../acacia-ui-mount", features = ["test-support", "authoring"] }
-acacia-ui-script = { path = "../acacia-ui-script", features = ["test-support"] }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 # The work counters read the style resolver's match attempts.
 acacia-ui-style = { path = "../acacia-ui-style", features = ["test-support"] }

@@ -48,10 +48,10 @@ html, body { margin: 0; padding: 0; }
     assert_eq!(commands.len(), 1);
     assert_eq!(commands[0].event.source, acacia_events::entity_to_u64(owner));
     assert_eq!(
-        commands[0].event.payload.data().unwrap(),
-        UIActionPayloadData::Command(UIActionCommand {
+        commands[0].event.payload.data(),
+        &UIActionPayloadData::Command(UIActionCommand {
             action: UIActionId::from_name("--open"),
-            argument: UIOptionValue::none(),
+            argument: None,
         })
     );
 }

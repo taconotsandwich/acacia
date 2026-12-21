@@ -51,7 +51,7 @@ plugin = ["dep:acacia-dylib", "dep:linkme"]
 # compiles nothing. `acacia-script-rs` forwards it, and a game turns that on in
 # its dev-dependencies only, so no player build carries it.
 test-harness = ["plugin"]
-ui = ["std", "dep:acacia-ui-api", "dep:acacia-ui-script"]
+ui = ["std", "dep:acacia-ui-api", "dep:acacia-ui-mount"]
 profiler = ["std", "dep:acacia-profiler"]
 replication = ["std", "acacia-scripting-core/managed-data", "acacia-script-fields/managed-data"]
 # The asset seam's local arm. With this on, `AssetSeam::local` points its
@@ -105,7 +105,7 @@ acacia-script-time = { path = "../acacia-script-time", default-features = false 
 acacia-script-manifest = { path = "../acacia-script-manifest", default-features = false }
 acacia-tree = { path = "../acacia-tree", default-features = false }
 acacia-ui-api = { path = "../acacia-ui-api", features = ["ecs"], optional = true }
-acacia-ui-script = { path = "../acacia-ui-script", optional = true }
+acacia-ui-mount = { path = "../acacia-ui-mount", optional = true }
 glam = { version = "=0.34.2", default-features = false, features = ["i32", "nostd-libm"] }
 linkme = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }

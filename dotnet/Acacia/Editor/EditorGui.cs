@@ -10,14 +10,14 @@ public class EditorGui
 {
     private readonly Dictionary<string, List<Action<UIEvent>>> _handlers = new(StringComparer.Ordinal);
     private readonly Action _repaint;
-    private UIPresentation? _presentation;
+    private Document? _document;
 
     internal EditorGui(Action repaint)
     {
         _repaint = repaint;
     }
 
-    /// <summary>Raised when this surface binds to a mounted canvas presentation.</summary>
+    /// <summary>Raised when this surface binds to a mounted canvas document.</summary>
     internal event Action? Presented;
 
     /// <summary>
@@ -25,18 +25,18 @@ public class EditorGui
     /// </summary>
     internal string? DocumentPath { get; private set; }
 
-    /// <summary>Whether this surface is bound to a mounted canvas presentation.</summary>
-    internal bool IsPresented => _presentation is not null;
+    /// <summary>Whether this surface is bound to a mounted canvas document.</summary>
+    internal bool IsPresented => _document is not null;
 
-    /// <summary>The retained presentation of the loaded document on this surface's canvas.</summary>
+    /// <summary>The DOM document of this surface's mounted canvas.</summary>
     /// <exception cref="InvalidOperationException">The surface is not presented yet.</exception>
-    public UIPresentation Presentation =>
-        _presentation ?? throw new InvalidOperationException("The editor UI canvas has not been mounted yet.");
+    public Document Document =>
+        _document ?? throw new InvalidOperationException("The editor UI canvas has not been mounted yet.");
 
-    /// <summary>Binds the presentation of this surface's canvas once the editor mounts its document.</summary>
-    internal void Present(UIPresentation canvasPresentation)
+    /// <summary>Binds the document of this surface's canvas once the editor mounts its document.</summary>
+    internal void Present(Document canvasDocument)
     {
-        _presentation = canvasPresentation;
+        _document = canvasDocument;
         Presented?.Invoke();
     }
 

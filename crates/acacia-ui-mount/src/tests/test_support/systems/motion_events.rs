@@ -100,9 +100,9 @@ pub fn listener_delivery_and_suppression() {
                 node,
                 "transitionstart",
                 acacia_ui_api::UIListenerOptions {
-                    capture: false.into(),
-                    passive: false.into(),
-                    once: false.into(),
+                    capture: false,
+                    passive: false,
+                    once: false,
                 },
                 Arc::new(MotionRecorder {
                     received: Arc::clone(&received),
@@ -153,9 +153,9 @@ pub fn listener_delivery_and_suppression() {
             outer,
             "animationstart",
             acacia_ui_api::UIListenerOptions {
-                capture: false.into(),
-                passive: false.into(),
-                once: false.into(),
+                capture: false,
+                passive: false,
+                once: false,
             },
             Arc::new(MotionRecorder {
                 received: Arc::clone(&received),
@@ -169,9 +169,9 @@ pub fn listener_delivery_and_suppression() {
             boxed,
             "animationstart",
             acacia_ui_api::UIListenerOptions {
-                capture: false.into(),
-                passive: false.into(),
-                once: false.into(),
+                capture: false,
+                passive: false,
+                once: false,
             },
             Arc::new(MotionRecorder {
                 received: Arc::clone(&received),

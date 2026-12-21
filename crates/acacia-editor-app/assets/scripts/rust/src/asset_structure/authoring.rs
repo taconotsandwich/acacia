@@ -1,8 +1,9 @@
 use acacia_editor::{presentation::asset_structure::AssetStructurePanel, state::EditorPanelSnapshot};
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_script::UIEvent;
+use acacia_ui_api::UIEvent;
+use acacia_ui_mount::dom::Document;
 
-use crate::{actions, elements::Elements, ui_event};
+use crate::{actions, ui_event};
 
 #[derive(Clone)]
 struct Target {
@@ -23,12 +24,12 @@ impl Authoring {
         &mut self,
         event: &UIEvent,
         session: &SessionHandle,
-        elements: &Elements,
+        doc: &Document<'_>,
     ) -> Option<Result<(), crate::actions::ShellActionError>> {
         if (event.authored_id() == "asset-structure"
             || event
                 .collection_view()
-                .is_some_and(|view| Some(view) == elements.get("asset-structure")))
+                .is_some_and(|view| Some(view) == doc.get_element_by_id("asset-structure").map(|el| el.entity())))
             && event.event_type() == "contextmenu"
         {
             self.target = None;

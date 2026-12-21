@@ -1,267 +1,165 @@
-use super::*;
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use acacia_core::Entity;
 use acacia_ffi_abi::Out;
-use acacia_ui_api::*;
+use acacia_ui_api::value_codec::{
+    decode_collection_keys, encode_collection_key, encode_collection_records, encode_value,
+};
+use acacia_ui_api::{
+    UIBindingId, UICollectionField, UICollectionFieldId, UICollectionId, UICollectionKey, UICollectionRecord, UIValue,
+};
 use acacia_ui_ffi::{
-    acacia_ui_presentation_canvas_alive, acacia_ui_presentation_execute, acacia_ui_presentation_result_release,
+    UIDomFallback, acacia_ui_binding_get, acacia_ui_binding_set, acacia_ui_collection_find_item,
+    acacia_ui_collection_replace, acacia_ui_document_create_element, acacia_ui_document_get_element_by_id,
+    acacia_ui_document_is_mounted, acacia_ui_element_append, acacia_ui_element_get_selected_keys,
+    acacia_ui_element_get_text_content, acacia_ui_element_remove, acacia_ui_element_set_text_content,
+    bind_dom_fallback,
 };
 
-fn call(writer: UIMessageWriter, commands: &[UIPresentationCommand]) -> Vec<u8> {
-    let mut writer = writer;
-    let list = writer.push_list(commands).unwrap();
-    let input = writer
-        .finish(&UIPresentationCommands {
-            producing_frame: 0,
-            commands: list,
-        })
-        .unwrap();
-    let (status, pointer, len) = execute(&input);
-    assert_eq!(status, StatusCode::Ok);
-    // SAFETY: on Ok the export hands over a `len`-byte allocation that stays
-    // valid until it is released.
-    let bytes = unsafe { std::slice::from_raw_parts(pointer, len as usize) }.to_vec();
-    assert_eq!(acacia_ui_presentation_result_release(pointer, len), StatusCode::Ok);
-    bytes
-}
+use super::*;
 
-/// Run one encoded batch through the export, returning its status and both
-/// outputs.
-fn execute(input: &[u8]) -> (StatusCode, *mut u8, i32) {
-    let mut message = std::ptr::NonNull::dangling().as_ptr();
-    let mut len = 0_i32;
-    // SAFETY: `input` is readable for its whole length.
-    let status = unsafe {
-        acacia_ui_presentation_execute(
-            input.as_ptr(),
-            input.len() as i32,
-            Out::from(&mut message),
+fn read_text(canvas: Entity, element: Entity) -> Result<String, StatusCode> {
+    let mut len = 0_u32;
+    // SAFETY: zero-capacity probe writes only `len`.
+    let probe = unsafe {
+        acacia_ui_element_get_text_content(
+            FfiEntity::from(canvas),
+            FfiEntity::from(element),
+            std::ptr::null_mut(),
+            0,
             Out::from(&mut len),
         )
     };
-    (status, message, len)
+    if probe != StatusCode::Ok {
+        return Err(probe);
+    }
+    let mut buf = vec![0_u8; len as usize];
+    let mut written = 0_u32;
+    // SAFETY: `buf` holds `len` writable bytes.
+    let status = unsafe {
+        acacia_ui_element_get_text_content(
+            FfiEntity::from(canvas),
+            FfiEntity::from(element),
+            buf.as_mut_ptr(),
+            buf.len() as i32,
+            Out::from(&mut written),
+        )
+    };
+    if status != StatusCode::Ok {
+        return Err(status);
+    }
+    assert_eq!(written, len);
+    Ok(String::from_utf8(buf).expect("UTF-8 text"))
 }
 
-fn results(bytes: &[u8]) -> Vec<UICommandResult> {
-    let message = UIMessage::parse(bytes).unwrap();
-    assert_eq!(message.header().root_kind, UIMessageRootKind::DirectResult);
-    message.list(message.root::<UIDirectResult>().unwrap().results).unwrap()
+fn write_text(canvas: Entity, element: Entity, text: &str) -> Result<bool, StatusCode> {
+    let mut changed = 0_u8;
+    // SAFETY: `text` is valid UTF-8 for `text.len()` bytes.
+    let status = unsafe {
+        acacia_ui_element_set_text_content(
+            FfiEntity::from(canvas),
+            FfiEntity::from(element),
+            text.as_ptr(),
+            text.len() as i32,
+            Out::from(&mut changed),
+        )
+    };
+    if status != StatusCode::Ok {
+        return Err(status);
+    }
+    Ok(changed != 0)
 }
 
 #[test]
-fn direct_commands_resolve_handles_and_own_result_text() {
+fn per_call_dom_exports_resolve_elements_mutate_text_and_reject_stale_handles() {
     let mut world = setup();
     enter_world(&mut world, |scope| {
         let (canvas, _) = scope.with_mut(mount_test_document);
-        let instance = scope.with_mut(|world| {
-            world
-                .resource::<acacia_ui_mount::UIDocumentStore>()
-                .get(canvas)
-                .unwrap()
-                .document_instance()
-        });
-        let mut writer = UIMessageWriter::new(UIMessageRootKind::PresentationCommands);
-        let authored_id = writer.push_str("label").unwrap();
-        let lookup = call(
-            writer,
-            &[UIPresentationCommand::new(UIPresentationCommandData::TryFindElement(
-                UICommandFindElement {
-                    command: UICommandId::new(1),
-                    document_instance: instance,
-                    authored_id,
-                },
-            ))],
+        let mut element = FfiEntity(0);
+        // SAFETY: `"label"` is valid UTF-8 for 5 bytes.
+        let status = unsafe {
+            acacia_ui_document_get_element_by_id(FfiEntity::from(canvas), b"label".as_ptr(), 5, Out::from(&mut element))
+        };
+        assert_eq!(status, StatusCode::Ok);
+        assert_ne!(element.0, 0);
+        let label = Entity::from(element);
+
+        assert_eq!(write_text(canvas, label, "Hero"), Ok(true));
+        assert_eq!(read_text(canvas, label), Ok("Hero".to_owned()));
+
+        // Dynamic topology via create_element / append / remove works through per-call FFI.
+        let mut created = FfiEntity(0);
+        assert_eq!(
+            // SAFETY: `"span"` is valid UTF-8 for 4 bytes.
+            unsafe {
+                acacia_ui_document_create_element(FfiEntity::from(canvas), b"span".as_ptr(), 4, Out::from(&mut created))
+            },
+            StatusCode::Ok
         );
-        let UICommandResultValueData::Element(element) = results(&lookup)[0].value.data().unwrap() else {
-            panic!("handle");
-        };
-        let mut writer = UIMessageWriter::new(UIMessageRootKind::PresentationCommands);
-        let text = writer.push_str("Hero").unwrap();
-        let response = call(
-            writer,
-            &[
-                UIPresentationCommand::new(UIPresentationCommandData::WriteControlProperty(UICommandTargetValue {
-                    command: UICommandId::new(1),
-                    element,
-                    property: UIPropertyId::TEXT,
-                    value: UIPropertyValue::new(UIPropertyValueData::String(text)),
-                })),
-                UIPresentationCommand::new(UIPresentationCommandData::ReadControlProperty(
-                    UICommandTargetProperty {
-                        command: UICommandId::new(2),
-                        element,
-                        property: UIPropertyId::TEXT,
-                    },
-                )),
-            ],
+        let span = Entity::from(created);
+        assert_eq!(write_text(canvas, span, "Dynamic"), Ok(true));
+        assert_eq!(read_text(canvas, span), Ok("Dynamic".to_owned()));
+        let mut panel = FfiEntity(0);
+        assert_eq!(
+            // SAFETY: `"panel"` is valid UTF-8 for 5 bytes.
+            unsafe {
+                acacia_ui_document_get_element_by_id(
+                    FfiEntity::from(canvas),
+                    b"panel".as_ptr(),
+                    5,
+                    Out::from(&mut panel),
+                )
+            },
+            StatusCode::Ok
         );
-        let answer = results(&response);
-        assert!(answer.iter().all(|a| a.error.get().is_none()));
-        let UICommandResultValueData::Property(value) = answer[1].value.data().unwrap() else {
-            panic!("value");
-        };
-        let UIPropertyValueData::String(text) = value.data().unwrap() else {
-            panic!("text");
-        };
-        assert_eq!(UIMessage::parse(&response).unwrap().string(text).unwrap(), "Hero");
+        assert_eq!(
+            acacia_ui_element_append(FfiEntity::from(canvas), panel, created),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_ui_element_remove(FfiEntity::from(canvas), created),
+            StatusCode::Ok
+        );
+        assert_eq!(read_text(canvas, span), Err(StatusCode::EntityDead));
+
         scope.with_mut(|world| {
             world.resource_mut::<acacia_ui_mount::UIDocumentStore>().remove(canvas);
         });
-        let stale = call(
-            UIMessageWriter::new(UIMessageRootKind::PresentationCommands),
-            &[UIPresentationCommand::new(
-                UIPresentationCommandData::ReadControlProperty(UICommandTargetProperty {
-                    command: UICommandId::new(1),
-                    element,
-                    property: UIPropertyId::TEXT,
-                }),
-            )],
-        );
-        assert!(results(&stale)[0].error.is_present());
+        assert_eq!(read_text(canvas, label), Err(StatusCode::EntityDead));
     })
     .expect("no world is bound");
 }
 
 #[test]
-fn malformed_nested_reference_refuses_the_entire_batch_before_mutation() {
-    let mut world = setup();
-    enter_world(&mut world, |scope| {
-        let (canvas, _) = scope.with_mut(mount_test_document);
-        let element = scope.with_mut(|world| {
-            world
-                .resource::<acacia_ui_mount::UIDocumentStore>()
-                .get(canvas)
-                .unwrap()
-                .element_handle(world, "label")
-                .unwrap()
-        });
-        let element_bits = acacia_events::entity_to_u64(element);
-        for followup in [
-            UIPresentationCommandData::WriteControlProperty(UICommandTargetValue {
-                command: UICommandId::new(2),
-                element: element_bits,
-                property: UIPropertyId::TEXT_RANGES,
-                value: UIPropertyValue::new(UIPropertyValueData::RangeList(UISliceRef::new(8, 1))),
-            }),
-            UIPresentationCommandData::TryFocusCollectionItem(UICommandCollectionFocus {
-                command: UICommandId::new(2),
-                element: element_bits,
-                key: UICollectionKey::text(UIStringRef {
-                    offset: u32::MAX,
-                    byte_len: 1,
-                }),
-                local_id: UIStringRef::EMPTY,
-            }),
-            UIPresentationCommandData::TryFocusCollectionItem(UICommandCollectionFocus {
-                command: UICommandId::new(2),
-                element: element_bits,
-                key: UICollectionKey::integer(0),
-                local_id: UIStringRef {
-                    offset: u32::MAX,
-                    byte_len: 1,
-                },
-            }),
-            UIPresentationCommandData::TryReplaceSelection(UICommandTargetText {
-                command: UICommandId::new(2),
-                element: element_bits,
-                text: UIStringRef {
-                    offset: u32::MAX,
-                    byte_len: 1,
-                },
-            }),
-        ] {
-            let mut writer = UIMessageWriter::new(UIMessageRootKind::PresentationCommands);
-            let text = writer.push_str("must not apply").unwrap();
-            let commands = writer
-                .push_list(&[
-                    UIPresentationCommand::new(UIPresentationCommandData::WriteControlProperty(UICommandTargetValue {
-                        command: UICommandId::new(1),
-                        element: element_bits,
-                        property: UIPropertyId::TEXT,
-                        value: UIPropertyValue::new(UIPropertyValueData::String(text)),
-                    })),
-                    UIPresentationCommand::new(followup),
-                ])
-                .unwrap();
-            let input = writer
-                .finish(&UIPresentationCommands {
-                    producing_frame: 0,
-                    commands,
-                })
-                .unwrap();
-            let (status, pointer, len) = execute(&input);
-            assert_eq!(status, StatusCode::InvalidArgument);
-            assert!(pointer.is_null());
-            assert_eq!(len, 0);
-            scope.with_mut(|world| {
-                assert_eq!(
-                    acacia_ui_mount::presentation_text(
-                        world,
-                        world
-                            .resource::<acacia_ui_mount::UIDocumentStore>()
-                            .get(canvas)
-                            .unwrap(),
-                        element
-                    )
-                    .unwrap(),
-                    "old"
-                );
-            });
-        }
-    })
-    .expect("no world is bound");
-}
-
-#[test]
-fn direct_transport_checks_buffers_and_world_presence() {
+fn per_call_dom_exports_check_buffers_and_world_presence() {
+    let dummy = FfiEntity(1);
     assert_eq!(
-        // SAFETY: `out_message` and `out_len` are null, so `required(out_message)` returns before
-        // `input` is read; the null `input` comes with length 0, which `slice` would also accept as
-        // empty.
-        unsafe { acacia_ui_presentation_execute(std::ptr::null(), 0, Out::null(), Out::null()) },
+        // SAFETY: null `out_element` is checked before reading `id_ptr`.
+        unsafe { acacia_ui_document_get_element_by_id(dummy, std::ptr::null(), 0, Out::null()) },
         StatusCode::InvalidArgument
     );
     assert_eq!(
         acacia_scripting_core::error_buffer::peek_last_error(),
-        "out_message: null pointer"
+        "out_element: null pointer"
     );
-    let (status, pointer, _) = execute(&[0u8; 32]);
-    assert_eq!(status, StatusCode::InternalError);
-    assert!(pointer.is_null());
-    assert_eq!(
-        acacia_ui_presentation_result_release(std::ptr::null_mut(), 0),
-        StatusCode::Ok
-    );
-}
 
-#[test]
-fn direct_input_errors_name_the_argument() {
-    let mut message = std::ptr::null_mut::<u8>();
-    let mut len = 0_i32;
-    for (input_len, error) in [
-        (5, "input: null pointer with length 5"),
-        (-1, "input: negative length -1"),
-    ] {
-        // SAFETY: a null input with a nonzero length is refused before it is
-        // read.
-        let status = unsafe {
-            acacia_ui_presentation_execute(
-                std::ptr::null(),
-                input_len,
-                Out::from(&mut message),
-                Out::from(&mut len),
-            )
-        };
+    let mut out = FfiEntity(0);
+    for (len, error) in [(5, "id: null pointer with length 5"), (-1, "id: negative length -1")] {
+        // SAFETY: bad length/null input is refused before dereference.
+        let status = unsafe { acacia_ui_document_get_element_by_id(dummy, std::ptr::null(), len, Out::from(&mut out)) };
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(acacia_scripting_core::error_buffer::peek_last_error(), error);
     }
-    // SAFETY: a zero length never reads the input.
-    let status =
-        unsafe { acacia_ui_presentation_execute(std::ptr::null(), 0, Out::from(&mut message), Out::from(&mut len)) };
-    assert_eq!(status, execute(&[]).0, "a null input of length 0 is the empty batch");
-    assert_eq!(status, StatusCode::InternalError, "and finds no world");
+
+    // Without a world or fallback, document lookup returns InternalError.
+    // SAFETY: empty length does not dereference null.
+    let status = unsafe { acacia_ui_document_get_element_by_id(dummy, std::ptr::null(), 0, Out::from(&mut out)) };
+    assert_eq!(status, StatusCode::InternalError);
 }
 
 #[test]
-fn direct_collection_projection_and_typed_selection_share_document_scoped_bindings() {
+fn per_call_collection_projection_and_typed_selection_share_document_scoped_bindings() {
     let mut world = setup();
     let markup = r#"<!DOCTYPE html><html><head><template name="choice"><option id="option" acacia-item-key="$key" acacia-bind-text="$item.label"></option></template></head><body><select id="pick" multiple acacia-bind-selected-keys="chosen" acacia-items="choices" acacia-item-template="choice"></select></body></html>"#;
     let mut mounts = Vec::new();
@@ -279,117 +177,155 @@ fn direct_collection_projection_and_typed_selection_share_document_scoped_bindin
             canvas_build_config(),
         );
         let view = state.element_handle(&world, "pick").unwrap();
-        let instance = state.document_instance();
         world
             .resource_mut::<acacia_ui_mount::UIDocumentStore>()
             .insert(canvas, state);
-        mounts.push((instance, view));
+        mounts.push((canvas, view));
     }
     enter_world(&mut world, |_| {
-        let (document_instance, view) = mounts[1];
-        let view_bits = acacia_events::entity_to_u64(view);
-        let mut writer = UIMessageWriter::new(UIMessageRootKind::PresentationCommands);
-        let empty = UICollectionKey::text(writer.push_str("").unwrap());
-        let keys = [UICollectionKey::integer(0), empty];
-        let mut records = Vec::new();
-        for (key, text) in keys.into_iter().zip(["zero", "empty"]) {
-            let text = writer.push_str(text).unwrap();
-            let fields = writer
-                .push_list(&[UICollectionFieldValue {
-                    field: UICollectionFieldId::from_name("label"),
-                    value: UIValue::new(UIValueData::Text(text)),
-                }])
-                .unwrap();
-            records.push(UICollectionRecord {
+        let (canvas, view) = mounts[1];
+        let keys = vec![UICollectionKey::Integer(0), UICollectionKey::Text(String::new())];
+        let records: Vec<UICollectionRecord> = keys
+            .iter()
+            .cloned()
+            .zip(["zero", "empty"])
+            .map(|(key, text)| UICollectionRecord {
                 key,
-                parent: UIOptionCollectionKey::none(),
-                fields,
-            });
-        }
-        let records = writer.push_list(&records).unwrap();
-        let selected = writer.push_list(&keys).unwrap();
-        let authored_id = writer.push_str("option").unwrap();
-        let response = call(
-            writer,
-            &[
-                UIPresentationCommand::new(UIPresentationCommandData::ReplaceCollection(
-                    UICommandCollectionRecords {
-                        command: UICommandId::new(1),
-                        document_instance,
-                        collection: UICollectionId::from_name("choices"),
-                        records,
-                    },
-                )),
-                UIPresentationCommand::new(UIPresentationCommandData::TrySetBinding(UICommandBindingValue {
-                    command: UICommandId::new(2),
-                    document_instance,
-                    binding: UIBindingId::from_name("chosen"),
-                    value: UIValue::new(UIValueData::CollectionKeys(selected)),
-                })),
-                UIPresentationCommand::new(UIPresentationCommandData::ReadControlProperty(
-                    UICommandTargetProperty {
-                        command: UICommandId::new(3),
-                        element: view_bits,
-                        property: UIPropertyId::SELECTED_KEYS,
-                    },
-                )),
-                UIPresentationCommand::new(UIPresentationCommandData::TryFindCollectionItem(UICommandFindItem {
-                    command: UICommandId::new(4),
-                    view: view_bits,
-                    key: empty,
-                    authored_id,
-                })),
-                UIPresentationCommand::new(UIPresentationCommandData::TryGetBinding(UICommandBinding {
-                    command: UICommandId::new(5),
-                    document_instance: mounts[0].0,
-                    binding: UIBindingId::from_name("chosen"),
-                })),
-            ],
+                parent: None,
+                fields: vec![UICollectionField {
+                    field: UICollectionFieldId::from_name("label"),
+                    value: UIValue::Text(text.to_owned()),
+                }],
+            })
+            .collect();
+        let encoded_records = encode_collection_records(&records).unwrap();
+        let mut changed = 0_u8;
+        assert_eq!(
+            // SAFETY: `encoded_records` is valid for its length.
+            unsafe {
+                acacia_ui_collection_replace(
+                    FfiEntity::from(canvas),
+                    UICollectionId::from_name("choices").value(),
+                    encoded_records.as_ptr(),
+                    encoded_records.len() as i32,
+                    Out::from(&mut changed),
+                )
+            },
+            StatusCode::Ok
         );
-        let answers = results(&response);
-        assert!(answers.iter().all(|answer| answer.error.get().is_none()), "{answers:?}");
-        let message = UIMessage::parse(&response).unwrap();
-        let UICommandResultValueData::Property(value) = answers[2].value.data().unwrap() else {
-            panic!("selection value")
-        };
-        let UIPropertyValueData::CollectionKeyList(selected) = value.data().unwrap() else {
-            panic!("key list")
-        };
-        let selected = message.list(selected).unwrap();
-        assert_eq!(selected, keys);
-        let UICommandResultValueData::Element(option) = answers[3].value.data().unwrap() else {
-            panic!("projected handle")
-        };
-        let text = call(
-            UIMessageWriter::new(UIMessageRootKind::PresentationCommands),
-            &[UIPresentationCommand::new(
-                UIPresentationCommandData::ReadControlProperty(UICommandTargetProperty {
-                    command: UICommandId::new(1),
-                    element: option,
-                    property: UIPropertyId::TEXT,
-                }),
-            )],
+        assert_eq!(changed, 1);
+
+        let encoded_selected = encode_value(&UIValue::CollectionKeys(keys.clone())).unwrap();
+        assert_eq!(
+            // SAFETY: `encoded_selected` is valid for its length.
+            unsafe {
+                acacia_ui_binding_set(
+                    FfiEntity::from(canvas),
+                    UIBindingId::from_name("chosen").value(),
+                    encoded_selected.as_ptr(),
+                    encoded_selected.len() as i32,
+                    Out::from(&mut changed),
+                )
+            },
+            StatusCode::Ok
         );
-        let UICommandResultValueData::Property(value) = results(&text)[0].value.data().unwrap() else {
-            panic!("option text");
-        };
-        let UIPropertyValueData::String(text_ref) = value.data().unwrap() else {
-            panic!("text")
-        };
-        assert_eq!(UIMessage::parse(&text).unwrap().string(text_ref).unwrap(), "empty");
-        let UICommandResultValueData::Binding(binding) = answers[4].value.data().unwrap() else {
-            panic!("binding")
-        };
-        assert_eq!(binding.value.data().unwrap(), UIValueData::None);
+
+        let mut needed = 0_u32;
+        assert_eq!(
+            // SAFETY: zero-cap probe writes only `needed`.
+            unsafe {
+                acacia_ui_element_get_selected_keys(
+                    FfiEntity::from(canvas),
+                    FfiEntity::from(view),
+                    std::ptr::null_mut(),
+                    0,
+                    Out::from(&mut needed),
+                )
+            },
+            StatusCode::Ok
+        );
+        let mut selected_buf = vec![0_u8; needed as usize];
+        assert_eq!(
+            // SAFETY: `selected_buf` has `needed` writable bytes.
+            unsafe {
+                acacia_ui_element_get_selected_keys(
+                    FfiEntity::from(canvas),
+                    FfiEntity::from(view),
+                    selected_buf.as_mut_ptr(),
+                    selected_buf.len() as i32,
+                    Out::from(&mut needed),
+                )
+            },
+            StatusCode::Ok
+        );
+        assert_eq!(decode_collection_keys(&selected_buf).unwrap(), keys);
+
+        let encoded_empty_key = encode_collection_key(&UICollectionKey::Text(String::new())).unwrap();
+        let mut option = FfiEntity(0);
+        assert_eq!(
+            // SAFETY: `encoded_empty_key` and `"option"` match their lengths.
+            unsafe {
+                acacia_ui_collection_find_item(
+                    FfiEntity::from(canvas),
+                    FfiEntity::from(view),
+                    encoded_empty_key.as_ptr(),
+                    encoded_empty_key.len() as i32,
+                    b"option".as_ptr(),
+                    6,
+                    Out::from(&mut option),
+                )
+            },
+            StatusCode::Ok
+        );
+        assert_ne!(option.0, 0);
+        assert_eq!(read_text(canvas, Entity::from(option)), Ok("empty".to_owned()));
+
+        // The other mounted canvas keeps its own binding slot untouched.
+        let mut has_value = 99_u8;
+        let mut len = 99_u32;
+        assert_eq!(
+            // SAFETY: zero-cap probe writes only `has_value` and `len`.
+            unsafe {
+                acacia_ui_binding_get(
+                    FfiEntity::from(mounts[0].0),
+                    UIBindingId::from_name("chosen").value(),
+                    Out::from(&mut has_value),
+                    std::ptr::null_mut(),
+                    0,
+                    Out::from(&mut len),
+                )
+            },
+            StatusCode::Ok
+        );
+        assert_eq!(has_value, 0);
+        assert_eq!(len, 0);
     })
     .expect("no world is bound");
 }
 
-/// A thread entered into no world presents through the proxy bound to it: it
-/// reaches only the canvases forwarded to it, its writes are taken for the
-/// thread holding the world, and what only that world can answer is refused.
+struct TestFallback {
+    canvas: Entity,
+    label: Entity,
+    writes: RefCell<Vec<(Entity, Entity, String)>>,
+}
+
+impl UIDomFallback for TestFallback {
+    fn is_mounted(&self, canvas: Entity) -> bool {
+        canvas == self.canvas
+    }
+
+    fn get_element_by_id(&self, canvas: Entity, id: &str) -> Option<Entity> {
+        (canvas == self.canvas && id == "label").then_some(self.label)
+    }
+
+    fn set_text_content(&self, canvas: Entity, element: Entity, text: &str) -> Result<bool, StatusCode> {
+        self.writes.borrow_mut().push((canvas, element, text.to_owned()));
+        Ok(true)
+    }
+}
+
 #[test]
-fn a_thread_without_a_world_presents_through_its_bound_proxy() {
+fn a_thread_without_a_world_presents_through_its_bound_dom_fallback() {
     let mut world = setup();
     let canvas = enter_world(&mut world, |scope| {
         let (canvas, _) = scope.with_mut(mount_test_document);
@@ -403,53 +339,48 @@ fn a_thread_without_a_world_presents_through_its_bound_proxy() {
         .element_handle(&world, "label")
         .unwrap();
     let unpresented = world.spawn();
-    let mut forwarder = acacia_ui_script::UIPresentationForwarder::default();
-    forwarder.present(canvas);
-    let forward = forwarder.forward(&world).unwrap();
-    let reaches =
-        |entity: acacia_core::Entity| bool::from(acacia_ui_presentation_canvas_alive(FfiEntity::from(entity)));
-    assert!(!reaches(canvas), "without a world or a proxy nothing is reached");
 
-    let proxy = acacia_ui_script::UIPresentationProxy::default();
-    let binding = proxy.bind();
-    proxy.receive(forward);
+    let reaches = |entity: Entity| {
+        let mut mounted = 0_u8;
+        assert_eq!(
+            acacia_ui_document_is_mounted(FfiEntity::from(entity), Out::from(&mut mounted)),
+            StatusCode::Ok
+        );
+        mounted != 0
+    };
+    assert!(!reaches(canvas), "without a world or a fallback nothing is reached");
+
+    let fallback = Rc::new(TestFallback {
+        canvas,
+        label,
+        writes: RefCell::new(Vec::new()),
+    });
+    let guard = bind_dom_fallback(Rc::clone(&fallback) as Rc<dyn UIDomFallback>);
     assert!(reaches(canvas));
     assert!(!reaches(unpresented));
-    let mut writer = UIMessageWriter::new(UIMessageRootKind::PresentationCommands);
-    let text = writer.push_str("proxied").unwrap();
-    let label_bits = acacia_events::entity_to_u64(label);
-    let written = call(
-        writer,
-        &[UIPresentationCommand::new(
-            UIPresentationCommandData::WriteControlProperty(UICommandTargetValue {
-                command: UICommandId::new(1),
-                element: label_bits,
-                property: UIPropertyId::TEXT,
-                value: UIPropertyValue::new(UIPropertyValueData::String(text)),
-            }),
-        )],
-    );
-    assert!(results(&written).iter().all(|result| result.error.get().is_none()));
-    let mut writer = UIMessageWriter::new(UIMessageRootKind::PresentationCommands);
-    let commands = writer
-        .push_list(&[UIPresentationCommand::new(
-            UIPresentationCommandData::ReadControlProperty(UICommandTargetProperty {
-                command: UICommandId::new(2),
-                element: label_bits,
-                property: UIPropertyId::TEXT,
-            }),
-        )])
-        .unwrap();
-    let read = writer
-        .finish(&UIPresentationCommands {
-            producing_frame: 0,
-            commands,
-        })
-        .unwrap();
-    assert_eq!(execute(&read).0, StatusCode::Unsupported, "a live read needs the world");
-    drop(binding);
 
-    acacia_ui_script::apply_presentation_messages(&mut world, &proxy.take_recorded());
+    let mut found = FfiEntity(0);
+    assert_eq!(
+        // SAFETY: `"label"` is valid UTF-8 for 5 bytes.
+        unsafe {
+            acacia_ui_document_get_element_by_id(FfiEntity::from(canvas), b"label".as_ptr(), 5, Out::from(&mut found))
+        },
+        StatusCode::Ok
+    );
+    assert_eq!(found, FfiEntity::from(label));
+    assert_eq!(write_text(canvas, label, "proxied"), Ok(true));
+    assert_eq!(
+        read_text(canvas, label),
+        Err(StatusCode::Unsupported),
+        "a live read needs the world"
+    );
+    drop(guard);
+
+    for (target_canvas, target_el, text) in fallback.writes.borrow().iter() {
+        acacia_ui_mount::UIDocumentStore::with_instance_mut(&mut world, *target_canvas, |world, state| {
+            acacia_ui_mount::dom::ops::set_text_content(world, state, *target_el, text).unwrap()
+        });
+    }
     let store = world.resource::<acacia_ui_mount::UIDocumentStore>();
     assert_eq!(
         acacia_ui_mount::presentation_text(&world, store.get(canvas).unwrap(), label).unwrap(),

@@ -6,13 +6,13 @@ use acacia_editor::{
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_editor_ui::{
     actions::ShellActionError,
-    elements::Elements,
     panels::{SHELL_PANELS, ShellPanel, ShellPanelProvider},
     ui_event,
 };
-use acacia_ui_api::UIPointerButton;
+use acacia_ui_api::{UIEvent, UIPointerButton};
 use acacia_ui_controls::TimeSpanDrag;
-use acacia_ui_script::{UIEvent, UIPresentationSnapshot};
+use acacia_ui_mount::dom::{Document, UICollectionRows};
+use acacia_ui_mount::engine::{element_is_shown, element_layout_rect};
 use acacia_window::WindowInputFrames;
 
 use crate::session::{TimelineGestures, TimelineKeys, TimelineScrub};
@@ -44,12 +44,10 @@ struct Capture {
 
 #[derive(Clone, Default)]
 pub struct Timeline {
-    document: Option<(acacia_ui_api::UIDocumentInstanceId, u32)>,
     bounds: [f32; 4],
     context: String,
     capture: Option<Capture>,
     tween: tween::TweenControls,
-    access: Vec<(Entity, bool)>,
     details: details::Details,
     /// What the viewport last showed of an open preview.
     shown: Option<(f32, TimelinePanelView)>,
@@ -62,7 +60,6 @@ impl Timeline {
         let Some(capture) = self.capture.take() else {
             return Ok(());
         };
-        self.access.push((capture.source, false));
         match capture.kind {
             CaptureKind::Scrub => {
                 session.with_session(|session| session.stop_timeline_preview());
@@ -81,24 +78,22 @@ impl Timeline {
 
     pub fn observe(
         &mut self,
-        snapshot: &UIPresentationSnapshot,
+        doc: &Document<'_>,
         frames: &WindowInputFrames,
-        elements: &Elements,
         visible: bool,
         session: &SessionHandle,
     ) -> Option<Result<(), ShellActionError>> {
-        let bounds = elements
-            .get("timeline-ruler")
-            .and_then(|element| snapshot.element(element))
-            .filter(|element| visible && element.visible.get())
-            .and_then(|element| element.rect.get())
-            .map(|rect| [rect.x, rect.y, rect.width.get(), rect.height.get()])
+        let bounds = doc
+            .get_element_by_id("timeline-ruler")
+            .filter(|element| visible && element_is_shown(element))
+            .and_then(|element| element_layout_rect(&element))
+            .map(|rect| [rect.x, rect.y, rect.width, rect.height])
             .unwrap_or_default();
         let changed = self.bounds != bounds;
         self.bounds = bounds;
         let cancelled = self.capture.as_ref().is_some_and(|capture| {
             changed
-                || acacia_editor_ui::presentation::element_hidden(snapshot, capture.source)
+                || acacia_editor_ui::presentation::element_hidden(doc, capture.source)
                 || session.read().snapshot.timeline_selection.context != capture.context
                 || acacia_editor_ui::presentation::escape_pressed(frames, capture.window, true)
         });
@@ -273,7 +268,6 @@ impl Timeline {
                 context: snapshot.timeline_selection.context.clone(),
                 kind,
             });
-            self.access.push((event.target(), true));
             if kind == CaptureKind::Scrub
                 && let Err(error) = self.scrub(session, &snapshot, pointer.client_x)
             {
@@ -307,7 +301,6 @@ impl Timeline {
             }
             "pointerup" if pointer.button == UIPointerButton::Primary => {
                 let capture = self.capture.take().unwrap();
-                self.access.push((capture.source, false));
                 let result = match capture.kind {
                     // The pose holds until the preview is stopped.
                     CaptureKind::Scrub => return Some(Ok(())),
@@ -376,14 +369,13 @@ impl ShellPanel for Timeline {
 
     fn observe(
         &mut self,
-        snapshot: &UIPresentationSnapshot,
+        doc: &Document<'_>,
         frames: &WindowInputFrames,
-        elements: &Elements,
         visible: bool,
         session: &SessionHandle,
         _now: f64,
     ) -> Option<Result<(), ShellActionError>> {
-        Timeline::observe(self, snapshot, frames, elements, visible, session)
+        Timeline::observe(self, doc, frames, visible, session)
     }
 
     /// A timeline gesture's end changes nothing the shell shows.
@@ -397,14 +389,12 @@ impl ShellPanel for Timeline {
 
     fn publish(
         &mut self,
-        commands: &mut acacia_ui_script::UIPresentationCommands,
-        document: acacia_ui_api::UIDocumentInstanceId,
+        doc: &Document<'_>,
         generation: u32,
         snapshot: &EditorPanelSnapshot,
-        elements: &Elements,
-        collections: &mut acacia_ui_script::UICollectionRows,
+        collections: &mut UICollectionRows,
     ) {
-        Timeline::publish(self, commands, document, generation, snapshot, elements, collections);
+        Timeline::publish(self, doc, generation, snapshot, collections);
     }
 }
 

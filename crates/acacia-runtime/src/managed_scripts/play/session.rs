@@ -213,7 +213,7 @@ pub(super) fn reset_native_play_administrative_state(
     _world: &mut acacia_ecs::World,
 ) -> Result<(), ManagedPlayShutdownError> {
     #[cfg(feature = "acacia-ui")]
-    acacia_ui_script::remove_listeners_of(_world, acacia_ui_api::UIListenerHostKind::Managed, None);
+    acacia_ui_mount::dom::ops::remove_listeners_of(_world, acacia_ui_api::UIListenerHostKind::Managed, None);
     acacia_script_cs::reset_administrative_state().map_err(ManagedPlayShutdownError::ResetAdministrativeState)?;
     Ok(())
 }

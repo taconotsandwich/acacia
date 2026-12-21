@@ -5,8 +5,10 @@ pub mod canvas;
 pub mod canvas_state;
 pub mod components;
 pub mod containers;
+pub mod dom;
 pub mod ecs_dom;
 pub mod element_image;
+pub mod engine;
 pub mod extension;
 pub mod geometry_cache;
 pub mod inspection;
@@ -22,14 +24,12 @@ pub mod text_edit_queue;
 pub use acacia_core::ClockId;
 pub use text_edit_queue::{UITextEditCommand, UITextEditQueue};
 
-pub use acacia_ui_api::UI_ABI_MAX_MESSAGE_BYTES;
 pub use acacia_ui_api::{
-    AbiType, UIActionCommand, UIActionId, UIActionModifiers, UIActionPayload, UIActionPayloadData, UIActionScroll,
+    DomRect, UIActionCommand, UIActionId, UIActionModifiers, UIActionPayload, UIActionPayloadData, UIActionScroll,
     UIBindingId, UICollectionFieldId, UICollectionId, UICommandError, UIDrawKind, UIElementRect, UIEventId, UIEventKey,
-    UIEventPhase, UIEventRecord, UIFillRule, UIFocusDirection, UIMessage, UIOptionValue, UIPointerButton,
-    UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType, UIPresentationHit, UIPropertyId, UIPropertyValue,
-    UIPropertyValueData, UIPropertyValueKind, UIScrollAlignment, UISelectionMode, UIStateId, UIUnitScalar, UIValue,
-    UIValueData,
+    UIEventPhase, UIFillRule, UIFocusDirection, UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId,
+    UIPointerType, UIPresentationHit, UIPropertyId, UIPropertyValueKind, UIScrollAlignment, UISelectionMode, UIStateId,
+    UITextRange, UIValue,
 };
 use acacia_ui_core::css_loader;
 pub use acacia_ui_core::{
@@ -53,6 +53,7 @@ pub use components::{
     UIGeneratedChild, UIHandleRefusal, UILayoutState, UIPartStyles, UIText, UITextState, VectorImageSource,
     register_ui_element_components,
 };
+pub use dom::{CssStyleDeclaration, Document, DomTokenList, Element, UICollectionRow, UICollectionRows};
 pub use ecs_dom::{UITreeView, UIWorldViews};
 pub use element_image::{
     UIElementImage, UIElementImageRefusal, UIElementImages, set_element_image, ui_element_image_pump,

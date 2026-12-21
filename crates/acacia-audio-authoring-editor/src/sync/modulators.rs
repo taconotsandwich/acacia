@@ -208,9 +208,9 @@ impl ModulatorPanel {
             let field = format!("{id}-field");
             let element = host
                 .presentation
-                .find_element(&field)?
+                .get_element_by_id(&field)?
                 .ok_or(PanelError::MissingElement { id: field })?;
-            host.presentation.set_hidden(element, !taken.contains(&id))?;
+            element.set_hidden(!taken.contains(&id))?;
         }
         host.set_text(LIMITS, &self.form.limits())
     }

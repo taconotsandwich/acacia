@@ -2,8 +2,7 @@ use crate::graph_surface::GraphSurfaceState;
 use crate::session::GraphEditing;
 use crate::snapshot::GraphSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::UIActionId;
-use acacia_ui_script::UIEvent;
+use acacia_ui_api::{UIActionId, UIEvent};
 
 use super::Graph;
 

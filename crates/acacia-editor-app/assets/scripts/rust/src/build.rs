@@ -4,12 +4,11 @@ use acacia_editor::{
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UIActionId, UIDocumentInstanceId, UIPropertyId};
-use acacia_ui_script::{UICollectionRow, UICollectionRows, UIEvent, UIPresentationCommands, UIPresentationSnapshot};
+use acacia_ui_api::{UIActionId, UIEvent, UIPropertyId};
+use acacia_ui_mount::dom::{Document, UICollectionRow, UICollectionRows};
 
 use crate::{
     combo::ComboList,
-    elements::Elements,
     presentation::{flag, text},
     ui_event,
     workflow::EditorWorkflow,
@@ -28,13 +27,13 @@ impl Build {
         event: &UIEvent,
         session: &SessionHandle,
         workflow: &EditorWorkflow,
-        snapshot: Option<&UIPresentationSnapshot>,
+        doc: Option<&Document<'_>>,
     ) -> Option<Result<(), crate::actions::ShellActionError>> {
         let release = match (event.authored_id(), event.event_type()) {
             ("build-dev", "change") if event.changed() == Some(UIPropertyId::VALUE) => Some(false),
             ("build-release", "change") if event.changed() == Some(UIPropertyId::VALUE) => Some(true),
             ("build-target", "command") => {
-                self.list.ask(event, snapshot);
+                self.list.ask(event, doc);
                 return Some(Ok(()));
             }
             ("build-target-popup", "toggle") if ui_event::is_popup_close(event) => {
@@ -61,15 +60,12 @@ impl Build {
         Some(crate::actions::result(result))
     }
 
-    #[allow(clippy::too_many_arguments)]
     pub fn publish(
         &mut self,
-        commands: &mut UIPresentationCommands,
-        document: UIDocumentInstanceId,
+        doc: &Document<'_>,
         snapshot: &EditorPanelSnapshot,
         workflow: &EditorWorkflow,
         rows: &mut UICollectionRows,
-        elements: &Elements,
     ) {
         let panel = BuildPanel::from_snapshot(snapshot);
         let actions = BuildActions::new(
@@ -79,8 +75,7 @@ impl Build {
             snapshot.play_session_state.is_active(),
         );
         rows.publish(
-            commands,
-            document,
+            doc,
             "build-targets",
             panel
                 .targets
@@ -98,14 +93,12 @@ impl Build {
             .ok()
             .and_then(|index| panel.targets.get(index));
         text(
-            commands,
-            document,
+            doc,
             "build-target-label",
             selected.map_or("No platform targets enabled", |target| target.label),
         );
         text(
-            commands,
-            document,
+            doc,
             "build-run-tooltip",
             if panel.run_supported {
                 "Build and launch the selected target"
@@ -114,8 +107,7 @@ impl Build {
             },
         );
         text(
-            commands,
-            document,
+            doc,
             "build-detail",
             if panel.targets.is_empty() {
                 "No platform targets"
@@ -123,26 +115,16 @@ impl Build {
                 "Platform output"
             },
         );
-        flag(commands, document, "build-dev", !panel.release);
-        flag(commands, document, "build-release", panel.release);
-        text(
-            commands,
-            document,
-            "build-dev-class",
-            if panel.release { "" } else { "active" },
-        );
-        text(
-            commands,
-            document,
-            "build-release-class",
-            if panel.release { "active" } else { "" },
-        );
-        text(commands, document, "build-error", &panel.error);
-        flag(commands, document, "build-error-visible", !panel.error.is_empty());
-        flag(commands, document, "build-configure", actions.configure);
-        flag(commands, document, "build-enabled", actions.build);
-        flag(commands, document, "build-run-enabled", actions.run);
-        flag(commands, document, "build-running", workflow.is_building);
+        flag(doc, "build-dev", !panel.release);
+        flag(doc, "build-release", panel.release);
+        text(doc, "build-dev-class", if panel.release { "" } else { "active" });
+        text(doc, "build-release-class", if panel.release { "active" } else { "" });
+        text(doc, "build-error", &panel.error);
+        flag(doc, "build-error-visible", !panel.error.is_empty());
+        flag(doc, "build-configure", actions.configure);
+        flag(doc, "build-enabled", actions.build);
+        flag(doc, "build-run-enabled", actions.run);
+        flag(doc, "build-running", workflow.is_building);
         let status = snapshot
             .jobs
             .iter()
@@ -153,16 +135,15 @@ impl Build {
                     && !job.message.is_empty()
             })
             .map_or("Build running in Tasks", |job| job.message.as_str());
-        text(commands, document, "build-status", status);
+        text(doc, "build-status", status);
         if !actions.build {
             self.list.close();
         }
         self.list.show(
-            commands,
-            document,
+            doc,
             "build-target-popup",
-            elements.get("build-target"),
-            elements.get("build-target-popup"),
+            doc.get_element_by_id("build-target").map(|el| el.entity()),
+            doc.get_element_by_id("build-target-popup").map(|el| el.entity()),
             panel.targets.len(),
         );
     }

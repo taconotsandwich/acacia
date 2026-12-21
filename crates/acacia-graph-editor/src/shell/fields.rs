@@ -12,7 +12,7 @@ use crate::{
 use acacia_core::Entity;
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_script::UIEvent;
+use acacia_ui_api::UIEvent;
 
 use super::{
     Graph,

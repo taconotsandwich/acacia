@@ -41,15 +41,14 @@ pub(crate) fn type_field(
     let queue = app.world.resource_mut::<acacia_events::EngineEventQueue>();
     queue.begin_frame();
     let mut stream = acacia_ui_mount::UIActionSink::new(queue);
-    let value = stream.push_text(value).unwrap();
     assert!(stream.push(
         entity,
         source.clone(),
         0,
         acacia_ui_api::UIEventKey::input(acacia_ui_api::UIPropertyId::TEXT),
         acacia_ui_api::UIActionModifiers::EMPTY,
-        acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Value(acacia_ui_api::UIValue::text(
-            value
+        acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Value(acacia_ui_api::UIValue::Text(
+            value.to_owned()
         )))
     ));
     run_until_idle(app);
@@ -100,16 +99,11 @@ pub(crate) mod fields {
     }
 
     pub(crate) fn scroll(app: &mut App, entity: acacia_core::Entity, offset: f32) {
-        let view = app
-            .world
-            .resource::<UIDocumentStore>()
-            .get(entity)
+        acacia_ui_mount::engine::document_from_world(&mut app.world, entity)
+            .get_element_by_id("inspector-fields")
             .unwrap()
-            .element_handle(&app.world, "inspector-fields")
+            .set_scroll_offset(glam::Vec2::new(0.0, offset))
             .unwrap();
-        app.world
-            .resource_mut::<acacia_ui_script::UIPresentationCommands>()
-            .set_scroll_offset(view, [0.0, offset]);
         for _ in 0..8 {
             app.update();
         }

@@ -17,8 +17,8 @@ use acacia_scripting_build::script_test_assembly::{ScriptTestAssemblyPaths, buil
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_ui::UIPlugin;
 use acacia_ui_api::{
-    UIActionModifiers, UIActionPayload, UIActionPayloadData, UICollectionId, UIEventId, UIEventPhase, UIPointerButton,
-    UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType, UIUnitScalar,
+    UIActionModifiers, UIActionPayload, UIActionPayloadData, UIBindingId, UICollectionId, UIDocumentInstanceId,
+    UIEventId, UIEventPhase, UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType, UIValue,
 };
 use acacia_ui_compiler::{assemble_authoring_manifest, compile_ui_node_document};
 use acacia_ui_mount::{
@@ -214,12 +214,7 @@ fn managed_presentation_mutates_compiled_mounts_and_reports_recycled_handles() {
         assert!(app.world.despawn(canvas));
     }
     app.update();
-    assert!(
-        app.world
-            .resource::<acacia_ui_script::UIPresentationSnapshot>()
-            .documents()
-            .is_empty()
-    );
+    assert!(app.world.resource::<UIDocumentStore>().canvas_entities().is_empty());
 }
 
 /// One click on `element` of `canvas`, reported the way the input pass reports
@@ -234,7 +229,7 @@ fn click(app: &mut App, canvas: Entity, element: Entity) {
         window_y: 2.0,
         delta_x: 0.0,
         delta_y: 0.0,
-        pressure: UIUnitScalar::ZERO,
+        pressure: 0.0,
         click_count: 1,
     };
     assert!(app.world.resource_mut::<EngineEventQueue>().push_ui_action(
@@ -250,11 +245,106 @@ fn click(app: &mut App, canvas: Entity, element: Entity) {
     ));
 }
 
+#[derive(Clone)]
+enum RecordedOp {
+    SetText {
+        canvas: Entity,
+        element: Entity,
+        text: String,
+    },
+    SetBinding {
+        canvas: Entity,
+        binding: UIBindingId,
+        value: UIValue,
+    },
+}
+
+struct ForwardSnapshot {
+    canvas: Entity,
+    instance: UIDocumentInstanceId,
+    root: Entity,
+    elements: std::collections::HashMap<String, Entity>,
+    events: Vec<(u64, u64, Vec<u8>)>,
+}
+
+struct FallbackMount {
+    canvas: Entity,
+    instance: UIDocumentInstanceId,
+    root: Entity,
+    elements: std::collections::HashMap<String, Entity>,
+}
+
+#[derive(Default)]
+struct TestFallback {
+    snapshot: std::cell::RefCell<Option<FallbackMount>>,
+    recorded: std::cell::RefCell<Vec<RecordedOp>>,
+}
+
+impl acacia_ui_ffi::UIDomFallback for TestFallback {
+    fn is_mounted(&self, canvas: Entity) -> bool {
+        self.document_instance(canvas).is_some()
+    }
+
+    fn document_instance(&self, canvas: Entity) -> Option<UIDocumentInstanceId> {
+        self.snapshot
+            .borrow()
+            .as_ref()
+            .filter(|m| m.canvas == canvas)
+            .map(|m| m.instance)
+    }
+
+    fn root(&self, canvas: Entity) -> Option<Entity> {
+        self.snapshot
+            .borrow()
+            .as_ref()
+            .filter(|m| m.canvas == canvas)
+            .map(|m| m.root)
+    }
+
+    fn get_element(&self, canvas: Entity, element: Entity) -> bool {
+        self.snapshot
+            .borrow()
+            .as_ref()
+            .is_some_and(|m| m.canvas == canvas && (m.root == element || m.elements.values().any(|&e| e == element)))
+    }
+
+    fn get_element_by_id(&self, canvas: Entity, id: &str) -> Option<Entity> {
+        self.snapshot
+            .borrow()
+            .as_ref()
+            .filter(|m| m.canvas == canvas)
+            .and_then(|m| m.elements.get(id).copied())
+    }
+
+    fn set_text_content(
+        &self,
+        canvas: Entity,
+        element: Entity,
+        text: &str,
+    ) -> Result<bool, acacia_scripting_core::StatusCode> {
+        self.recorded.borrow_mut().push(RecordedOp::SetText {
+            canvas,
+            element,
+            text: text.to_owned(),
+        });
+        Ok(true)
+    }
+
+    fn set_binding(
+        &self,
+        canvas: Entity,
+        binding: UIBindingId,
+        value: UIValue,
+    ) -> Result<bool, acacia_scripting_core::StatusCode> {
+        self.recorded
+            .borrow_mut()
+            .push(RecordedOp::SetBinding { canvas, binding, value });
+        Ok(true)
+    }
+}
+
 #[test]
 fn managed_presentation_on_a_thread_without_the_world_reaches_it_through_a_proxy() {
-    use acacia_ui_script::{
-        UIPresentationForward, UIPresentationForwarder, UIPresentationProxy, apply_presentation_messages,
-    };
     let (host, assembly_dll) = host();
     let _serial = host.serial();
     // SAFETY: `Step` is an `[UnmanagedCallersOnly]` method with exactly this
@@ -270,42 +360,94 @@ fn managed_presentation_on_a_thread_without_the_world_reaches_it_through_a_proxy
     let (mut app, canvases) = app_with_two_mounts();
     let bits = canvases.map(|entity| ((entity.generation() as u64) << 32) | entity.index() as u64);
 
-    // The presenting thread holds no world, only a proxy for the one canvas
-    // this thread presents to it.
-    let (deliver, deliveries) = std::sync::mpsc::channel::<(u32, UIPresentationForward)>();
-    let (answer, answers) = std::sync::mpsc::channel::<(i32, Vec<Vec<u8>>, Vec<acacia_ui_api::UIEvent>)>();
+    // The presenting thread holds no world, only a bound `UIDomFallback` for
+    // the one canvas this thread presents to it.
+    let (deliver, deliveries) = std::sync::mpsc::channel::<(u32, ForwardSnapshot)>();
+    let (answer, answers) = std::sync::mpsc::channel::<(i32, Vec<RecordedOp>, Vec<acacia_ui_api::UIEvent>)>();
     let target_canvas = canvases[1];
     let presenter = std::thread::spawn(move || {
-        let proxy = UIPresentationProxy::default();
-        let _bound = proxy.bind();
+        let fallback = std::rc::Rc::new(TestFallback::default());
+        let _bound = acacia_ui_ffi::bind_dom_fallback(fallback.clone());
         for (stage, forward) in deliveries {
-            proxy.receive(forward);
+            *fallback.snapshot.borrow_mut() = Some(FallbackMount {
+                canvas: forward.canvas,
+                instance: forward.instance,
+                root: forward.root,
+                elements: forward.elements,
+            });
             let status = if stage == 0 {
                 // SAFETY: `step` is `UIPresentationProxyProbe.Step`, resolved above with its exact
                 // native signature from the static shared runtime, which accepts calls from any native
-                // thread. It takes only plain values (stage and canvas bits); this thread binds no
-                // world, so the probe reaches presentation state only through the bound `proxy`.
+                // thread. This thread binds no world, so the probe reaches DOM operations only through
+                // the bound `UIDomFallback`.
                 unsafe { step(stage, bits[0], bits[1]) }
             } else {
                 0
             };
-            let events = proxy.take_events(target_canvas);
-            answer.send((status, proxy.take_recorded(), events)).unwrap();
+            let ops = std::mem::take(&mut *fallback.recorded.borrow_mut());
+            let events = forward
+                .events
+                .into_iter()
+                .map(|(frame, sequence, wire)| {
+                    acacia_ui_api::event_codec::decode_ui_event(&wire, Some(target_canvas), Some(frame), Some(sequence))
+                        .unwrap()
+                })
+                .collect();
+            answer.send((status, ops, events)).unwrap();
         }
     });
-    let mut forwarder = UIPresentationForwarder::default();
-    forwarder.present(canvases[1]);
+
+    let mut cursor = 0u64;
     let mut run = |app: &mut App, stage: u32| {
-        let forward = forwarder.forward(&app.world).expect("something to deliver");
-        deliver.send((stage, forward)).unwrap();
+        let (instance, root, elements) = {
+            let store = app.world.resource::<UIDocumentStore>();
+            let state = store.get(canvases[1]).unwrap();
+            (
+                state.document_instance(),
+                state.root(),
+                state.authored_handles(&app.world),
+            )
+        };
+        let (next, wire) = app
+            .world
+            .resource::<EngineEventQueue>()
+            .ui_event_wire_since(cursor, Some(canvases[1]));
+        cursor = next;
+        let events = wire.into_iter().map(|r| (r.frame, r.sequence, r.wire)).collect();
+        deliver
+            .send((
+                stage,
+                ForwardSnapshot {
+                    canvas: canvases[1],
+                    instance,
+                    root,
+                    elements,
+                    events,
+                },
+            ))
+            .unwrap();
         let (status, recorded, events) = answers.recv().unwrap();
         assert_eq!(status, 0, "managed proxy stage {stage}");
         (recorded, events)
     };
 
     let (recorded, _) = run(&mut app, 0);
-    assert_eq!(recorded.len(), 2, "each write batch is recorded once");
-    apply_presentation_messages(&mut app.world, &recorded);
+    assert_eq!(recorded.len(), 2, "each write is recorded once");
+    for op in recorded {
+        match op {
+            RecordedOp::SetText { canvas, element, text } => {
+                UIDocumentStore::with_instance_mut(&mut app.world, canvas, |w, s| {
+                    acacia_ui_mount::dom::ops::set_text_content(w, s, element, &text).unwrap()
+                });
+            }
+            RecordedOp::SetBinding { canvas, binding, value } => {
+                let converted = acacia_ui_mount::dom::ops::to_binding_value(&value).unwrap();
+                UIDocumentStore::with_instance_mut(&mut app.world, canvas, |w, s| {
+                    acacia_ui_mount::set_presentation_binding(w, s, binding, converted).unwrap()
+                });
+            }
+        }
+    }
     app.update();
     let note = {
         let store = app.world.resource::<UIDocumentStore>();

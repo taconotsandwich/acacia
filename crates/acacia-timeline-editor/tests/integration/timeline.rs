@@ -474,7 +474,7 @@ fn timeline_commands_do_not_apply_while_bounds_are_zero() {
         let payload = acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Command(
             acacia_ui_api::UIActionCommand {
                 action: acacia_ui_api::UIActionId::from_name("timeline-add-track"),
-                argument: acacia_ui_api::UIOptionValue::none(),
+                argument: None,
             },
         ));
         assert!(stream.push_mounted(

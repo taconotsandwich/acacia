@@ -247,7 +247,6 @@ acacia-ui = [
     "dep:acacia-ui-authoring",
     "dep:acacia-ui-compiler",
     "dep:acacia-ui-core",
-    "dep:acacia-ui-script",
     "dep:acacia-ui-editor",
     "acacia-ui-editor/host",
     "acacia-ui-editor/world-view",
@@ -509,7 +508,6 @@ acacia-ui-authoring = { path = "../acacia-ui-authoring", optional = true }
 acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"], optional = true }
 acacia-ui-core = { path = "../acacia-ui-core", default-features = false, features = ["authoring"], optional = true }
 acacia-ui-mount = { path = "../acacia-ui-mount", optional = true }
-acacia-ui-script = { path = "../acacia-ui-script", optional = true }
 acacia-video = { path = "../acacia-video", default-features = false, features = ["authoring"], optional = true }
 acacia-window = { path = "../acacia-window", default-features = false, optional = true }
 

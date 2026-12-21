@@ -1,15 +1,11 @@
 //! Unified UI semantic action codec and helpers over [`EngineEventQueue`].
 //!
 //! UI actions are stored directly inside [`EngineEventQueue`] under the `0x0500`
-//! UI domain block (`0x0500..=0x05FF`). This module provides zero-retention
-//! staging helpers (`UIActionSink`) and non-draining cursor/codec helpers
-//! (`UIActionQueueExt`, `action_batch`) without maintaining any secondary
-//! stream resource in the ECS world.
+//! UI domain block (`0x0500..=0x05FF`) as canonical `[FfiUIEvent][tail]` bytes
+//! encoded by `acacia_ui_api::event_codec`.
 
-mod arena;
 pub mod dispatch;
 
-use arena::{LocalArena, copy_collection_key, copy_payload, slice_bytes, slice_str};
 use dispatch::PendingEvent;
 
 use acacia_core::Entity;
@@ -17,10 +13,12 @@ use acacia_events::{
     EngineEventEntry, EngineEventQueue, EventBlock, EventDraft, EventId, EventPhase, FfiEngineEvent, entity_to_u64,
     u64_to_entity,
 };
+use acacia_ui_api::engine::event_from_action;
+use acacia_ui_api::event_codec::{decode_ui_event, encode_ui_event};
 use acacia_ui_api::{
-    AbiDecodeError, AbiType, UI_ABI_MAX_ACTION_COUNT, UIActionModifiers, UIActionPayload, UICollectionKey,
-    UIDispatchPhase, UIEvent, UIEventKey, UIEventPhase, UIEventRecord, UIMessageWriter, UIOptionCollectionKey,
-    UISliceRef, UIStringRef, UIValue, UIValueData,
+    UIActionCommand, UIActionDrag, UIActionModifiers, UIActionPayload, UIActionPayloadData, UIActionPopup,
+    UIActionScroll, UIActionWheel, UICollectionKey, UIDispatchPhase, UIEvent, UIEventId, UIEventKey, UIEventPhase,
+    UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType, UIPropertyId, UIValue,
 };
 
 /// How many frames of events the unified queue retains (re-exported for UI tests).
@@ -29,13 +27,58 @@ pub const UI_RETAINED_ACTION_FRAMES: usize = acacia_events::RETAINED_EVENT_FRAME
 /// Largest byte arena one frame's UI action payloads may occupy.
 pub const UI_ACTION_FRAME_ARENA_BYTES: usize = acacia_events::MAX_FRAME_ARENA_BYTES;
 
+/// Maximum UI actions recorded in a single frame.
+const UI_ACTION_MAX_COUNT: usize = 16_384;
+
+/// Decoded UI action fields reconstructed from an [`EngineEventQueue`] entry.
+#[derive(Clone, Debug, PartialEq)]
+pub struct UIDecodedAction {
+    pub event: UIEventId,
+    pub phase: UIEventPhase,
+    pub subject: u32,
+    pub frame: u64,
+    pub sequence: u64,
+    pub window: u64,
+    pub source: u64,
+    pub origin: u64,
+    pub modifiers: UIActionModifiers,
+    pub payload: UIActionPayload,
+    pub authored_id: String,
+    pub collection_view: u64,
+    pub collection_key: Option<UICollectionKey>,
+    pub dispatch_phase: UIDispatchPhase,
+}
+
+impl UIDecodedAction {
+    /// Event identifier and stage.
+    pub const fn what(&self) -> (UIEventId, UIEventPhase) {
+        (self.event, self.phase)
+    }
+
+    /// Property edited by an input or change event.
+    pub const fn edited(&self) -> Option<UIPropertyId> {
+        match (self.event, self.phase) {
+            (UIEventId::Input | UIEventId::Change, UIEventPhase::End) => Some(UIPropertyId::new(self.subject)),
+            _ => None,
+        }
+    }
+
+    /// Property committed by a change event.
+    pub const fn changed(&self) -> Option<UIPropertyId> {
+        match (self.event, self.phase) {
+            (UIEventId::Change, UIEventPhase::End) => Some(UIPropertyId::new(self.subject)),
+            _ => None,
+        }
+    }
+}
+
 /// One published UI event with the runtime coordinates a direct in-process
 /// consumer addresses it by.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct UIActionRecord {
     pub canvas: Entity,
     pub node: Entity,
-    pub event: UIEventRecord,
+    pub event: UIDecodedAction,
 }
 
 /// The target element one event is addressed to, together with its ancestor
@@ -69,72 +112,20 @@ pub fn has_listener(
     instance.has_code_listener_on_node(world, node, key, true)
 }
 
-/// Scoped staging writer over [`EngineEventQueue`] for UI passes that intern
-/// strings/slices before publishing one or more [`UIEventRecord`] records.
+/// Scoped writer over [`EngineEventQueue`] for UI passes publishing events.
 /// Holds no persistent queue or retained frames.
 pub struct UIActionSink<'a> {
     queue: &'a mut EngineEventQueue,
-    staging: Vec<u8>,
-    scratch_arena: Vec<u8>,
     pending: Option<u64>,
 }
 
 impl<'a> UIActionSink<'a> {
     pub fn new(queue: &'a mut EngineEventQueue) -> Self {
-        Self {
-            queue,
-            staging: Vec::new(),
-            scratch_arena: Vec::new(),
-            pending: None,
-        }
+        Self { queue, pending: None }
     }
 
     pub fn queue(&self) -> &EngineEventQueue {
         self.queue
-    }
-
-    pub fn push_text(&mut self, text: &str) -> Option<UIStringRef> {
-        if text.is_empty() {
-            return Some(UIStringRef::EMPTY);
-        }
-        let projected = self
-            .queue
-            .open_arena_len()
-            .saturating_add(self.staging.len())
-            .saturating_add(text.len())
-            .saturating_add(<UIEventRecord as AbiType>::ABI_SIZE as usize);
-        if projected > UI_ACTION_FRAME_ARENA_BYTES {
-            return None;
-        }
-        let offset = self.staging.len() as u32;
-        self.staging.extend_from_slice(text.as_bytes());
-        Some(UIStringRef {
-            offset,
-            byte_len: text.len() as u32,
-        })
-    }
-
-    pub fn push_slice<T: AbiType>(&mut self, values: &[T]) -> Option<UISliceRef<T>> {
-        if values.is_empty() {
-            return Some(UISliceRef::EMPTY);
-        }
-        let align = T::ABI_ALIGN as usize;
-        let start = self.staging.len().div_ceil(align) * align;
-        let size = T::ABI_SIZE as usize;
-        let end = start.checked_add(values.len().checked_mul(size)?)?;
-        let projected = self
-            .queue
-            .open_arena_len()
-            .saturating_add(end)
-            .saturating_add(<UIEventRecord as AbiType>::ABI_SIZE as usize);
-        if projected > UI_ACTION_FRAME_ARENA_BYTES {
-            return None;
-        }
-        self.staging.resize(end, 0);
-        for (value, bytes) in values.iter().zip(self.staging[start..].chunks_exact_mut(size)) {
-            value.abi_write(bytes);
-        }
-        Some(UISliceRef::new(start as u32, values.len() as u32))
     }
 
     pub fn push(
@@ -155,14 +146,7 @@ impl<'a> UIActionSink<'a> {
             payload,
             origin: source.node,
         };
-        deliver_source_to_queue(
-            self.queue,
-            &mut self.scratch_arena,
-            &source,
-            &action,
-            UIDispatchPhase::Target,
-            &self.staging,
-        )
+        deliver_source_to_queue(self.queue, &source, &action, UIDispatchPhase::Target)
     }
 
     /// Dispatch one event directly from `instance`, queuing for code listeners
@@ -217,23 +201,12 @@ impl<'a> UIActionSink<'a> {
             payload,
             origin: source.node,
         };
-        if !deliver_source_to_queue(
-            self.queue,
-            &mut self.scratch_arena,
-            &source,
-            &action,
-            UIDispatchPhase::Target,
-            &self.staging,
-        ) {
+        if !deliver_source_to_queue(self.queue, &source, &action, UIDispatchPhase::Target) {
             return false;
         }
         if instance.dispatch_queue.dispatching() || instance.has_code_listener(world, &source, key, false) {
             let cancelable = key.id.cancelable(key.phase) && instance.has_code_listener(world, &source, key, true);
-            let id = instance.dispatch_queue.push(PendingEvent {
-                action,
-                source,
-                arena: self.staging.clone(),
-            });
+            let id = instance.dispatch_queue.push(PendingEvent { action, source });
             self.pending = cancelable.then_some(id);
         }
         true
@@ -272,7 +245,6 @@ pub trait UIActionQueueExt {
 
     fn ui_frame(&self) -> u64;
     fn ui_actions(&self) -> Vec<UIActionRecord>;
-    fn ui_actions_with_arena(&self) -> Vec<(UIActionRecord, &[u8])>;
     fn current_frame_ui_actions(&self) -> Vec<UIActionRecord>;
     fn ui_events_since(&self, cursor: u64, canvas: Option<Entity>) -> (u64, Vec<UIEvent>);
     fn ui_event_wire_since(&self, cursor: u64, canvas: Option<Entity>) -> (u64, Vec<UIEventWireRecord>);
@@ -298,12 +270,6 @@ impl UIActionQueueExt for EngineEventQueue {
 
     fn ui_actions(&self) -> Vec<UIActionRecord> {
         self.iter_from(EventBlock::UI_MASK, 0)
-            .filter_map(|entry| decode_ui_action_entry(entry).map(|(record, _)| record))
-            .collect()
-    }
-
-    fn ui_actions_with_arena(&self) -> Vec<(UIActionRecord, &[u8])> {
-        self.iter_from(EventBlock::UI_MASK, 0)
             .filter_map(decode_ui_action_entry)
             .collect()
     }
@@ -312,7 +278,7 @@ impl UIActionQueueExt for EngineEventQueue {
         let frame = self.frame();
         self.iter_from(EventBlock::UI_MASK, 0)
             .filter(|entry| entry.record.frame == frame)
-            .filter_map(|entry| decode_ui_action_entry(entry).map(|(record, _)| record))
+            .filter_map(decode_ui_action_entry)
             .collect()
     }
 
@@ -327,9 +293,12 @@ impl UIActionQueueExt for EngineEventQueue {
             if canvas.is_some_and(|wanted| wanted != producer) {
                 continue;
             }
-            if let Ok(event) =
-                UIEvent::from_wire_bytes(producer, entry.payload, entry.record.frame, entry.record.sequence)
-            {
+            if let Ok(event) = decode_ui_event(
+                entry.payload,
+                Some(producer),
+                Some(entry.record.frame),
+                Some(entry.record.sequence),
+            ) {
                 out.push(event);
             }
         }
@@ -358,95 +327,137 @@ impl UIActionQueueExt for EngineEventQueue {
     }
 }
 
-/// Decodes one stored engine event entry from the UI block (`0x0500..=0x05FF`) into its
-/// [`UIActionRecord`] alongside its trailing self-contained payload arena slice.
-pub fn decode_ui_action_entry(entry: EngineEventEntry<'_>) -> Option<(UIActionRecord, &'_ [u8])> {
+/// Decodes one stored engine event entry from the UI block (`0x0500..=0x05FF`)
+/// into a [`UIActionRecord`].
+pub fn decode_ui_action_entry(entry: EngineEventEntry<'_>) -> Option<UIActionRecord> {
     decode_ui_engine_record(entry.record, entry.payload)
 }
 
-/// Decodes an [`FfiEngineEvent`] record and arena payload from the UI block (`0x0500..=0x05FF`).
-pub fn decode_ui_engine_record<'a>(record: &FfiEngineEvent, payload: &'a [u8]) -> Option<(UIActionRecord, &'a [u8])> {
+/// Decodes an [`FfiEngineEvent`] record and canonical `[FfiUIEvent][tail]`
+/// payload from the UI block (`0x0500..=0x05FF`).
+pub fn decode_ui_engine_record(record: &FfiEngineEvent, payload: &[u8]) -> Option<UIActionRecord> {
     if EventBlock::base(EventId(record.event_id)) != EventBlock::UI {
         return None;
     }
-    const EVENT_BYTES: usize = <UIEventRecord as AbiType>::ABI_SIZE as usize;
-    if payload.len() < EVENT_BYTES {
-        return None;
-    }
-    let mut event = UIEventRecord::abi_read(&payload[..EVENT_BYTES]).ok()?;
-    event.frame = record.frame;
-    event.sequence = record.sequence;
-    Some((
-        UIActionRecord {
-            canvas: u64_to_entity(record.source_entity),
-            node: if record.u32_3 == 0 {
-                Entity::PLACEHOLDER
-            } else {
-                Entity::new(record.u32_2, record.u32_3)
-            },
-            event,
-        },
-        &payload[EVENT_BYTES..],
-    ))
-}
-
-/// Encodes one [`UIEventRecord`] and its local payload arena into an [`EventDraft`] and byte buffer
-/// ready for `EngineEventQueue`.
-pub fn encode_ui_event_for_engine_arena(
-    canvas: Entity,
-    node: Entity,
-    action: &UIEventRecord,
-    source_arena: &[u8],
-) -> Option<(EventDraft, Vec<u8>)> {
-    let mut arena = LocalArena::default();
-    let authored_str = slice_str(source_arena, action.authored_id).ok()?;
-    let authored_id = arena.push_str(authored_str)?;
-    let collection_key = match action.collection_key.get() {
-        Some(key) => UIOptionCollectionKey::some(copy_collection_key(key, source_arena, &mut arena)?),
-        None => UIOptionCollectionKey::none(),
+    let event_id = UIEventId::from_u32(u32::from(record.event_id - EventBlock::UI))?;
+    let phase = engine_phase_to_ui_phase(record.phase)?;
+    let canvas = u64_to_entity(record.source_entity);
+    let ui_event = decode_ui_event(payload, Some(canvas), Some(record.frame), Some(record.sequence)).ok()?;
+    let node = if record.u32_3 == 0 {
+        Entity::PLACEHOLDER
+    } else {
+        Entity::new(record.u32_2, record.u32_3)
     };
-    let payload = copy_payload(action.payload, source_arena, &mut arena)?;
-
-    let mut copied = *action;
-    copied.authored_id = authored_id;
-    copied.collection_key = collection_key;
-    copied.payload = payload;
-    copied.frame = 0;
-    copied.sequence = 0;
-
-    if !encodes(&copied) {
-        return None;
-    }
-
-    const EVENT_BYTES: usize = <UIEventRecord as AbiType>::ABI_SIZE as usize;
-    let mut out = Vec::with_capacity(EVENT_BYTES + arena.bytes.len());
-    out.resize(EVENT_BYTES, 0);
-    copied.abi_write(&mut out[..EVENT_BYTES]);
-    out.extend_from_slice(&arena.bytes);
-
-    let mut draft = EventDraft::new(
-        EventId(EventBlock::UI + action.event as u16),
-        ui_phase_to_engine_phase(action.phase),
-    );
-    draft.source_entity = canvas;
-    draft.source_id = action.source;
-    draft.target_id = action.origin;
-    draft.subject_u64 = u64::from(action.subject);
-    draft.u64_aux = action.window;
-    draft.u32_0 = action.subject;
-    draft.u32_1 = action.modifiers.bits();
-    draft.u32_2 = node.index();
-    draft.u32_3 = node.generation();
-    Some((draft, out))
+    let action_payload = action_payload_from_ui_event(&ui_event, [record.f32_0, record.f32_1]);
+    Some(UIActionRecord {
+        canvas,
+        node,
+        event: UIDecodedAction {
+            event: event_id,
+            phase,
+            subject: ui_event.subject(),
+            frame: record.frame,
+            sequence: record.sequence,
+            window: ui_event.window(),
+            source: entity_to_u64(ui_event.current_target()),
+            origin: entity_to_u64(ui_event.target()),
+            modifiers: ui_event.modifiers(),
+            payload: UIActionPayload::new(action_payload),
+            authored_id: ui_event.authored_id().to_owned(),
+            collection_view: ui_event.collection_view().map_or(0, entity_to_u64),
+            collection_key: ui_event.collection_key().cloned(),
+            dispatch_phase: ui_event.dispatch_phase(),
+        },
+    })
 }
 
-struct UIAction {
-    canvas: Entity,
-    window: u64,
-    key: UIEventKey,
-    modifiers: UIActionModifiers,
-    payload: UIActionPayload,
-    origin: Entity,
+fn action_payload_from_ui_event(event: &UIEvent, drag_delta: [f32; 2]) -> UIActionPayloadData {
+    if let Some(p) = event.as_pointer() {
+        return UIActionPayloadData::Pointer(UIPointerFacts {
+            pointer: p.pointer_id,
+            pointer_type: p.pointer_type,
+            button: p.button,
+            buttons: p.buttons,
+            window_x: p.client_x,
+            window_y: p.client_y,
+            delta_x: p.movement_x,
+            delta_y: p.movement_y,
+            pressure: p.pressure,
+            click_count: p.click_count,
+        });
+    }
+    if let Some(kb) = event.as_keyboard() {
+        return UIActionPayloadData::Value(UIValue::Text(kb.key.clone()));
+    }
+    if let Some(focus) = event.as_focus() {
+        return UIActionPayloadData::Focus(focus.related_target.map_or(0, entity_to_u64));
+    }
+    if let Some(input) = event.as_input() {
+        return UIActionPayloadData::Value(input.value.clone());
+    }
+    if let Some(wheel) = event.as_wheel() {
+        return UIActionPayloadData::Wheel(UIActionWheel {
+            facts: UIPointerFacts {
+                pointer: UIPointerId::NONE,
+                pointer_type: UIPointerType::Mouse,
+                button: UIPointerButton::None,
+                buttons: UIPointerButtons::EMPTY,
+                window_x: wheel.client_x,
+                window_y: wheel.client_y,
+                delta_x: 0.0,
+                delta_y: 0.0,
+                pressure: 0.0,
+                click_count: 0,
+            },
+            delta_x: wheel.delta_x,
+            delta_y: wheel.delta_y,
+            delta_mode: wheel.delta_mode,
+        });
+    }
+    if let Some(drag) = event.as_drag() {
+        return UIActionPayloadData::Drag(UIActionDrag {
+            source: entity_to_u64(drag.source),
+            target: drag.drop_target.map_or(0, entity_to_u64),
+            facts: UIPointerFacts {
+                pointer: UIPointerId::NONE,
+                pointer_type: UIPointerType::Mouse,
+                button: UIPointerButton::None,
+                buttons: UIPointerButtons::EMPTY,
+                window_x: drag.client_x,
+                window_y: drag.client_y,
+                delta_x: drag_delta[0],
+                delta_y: drag_delta[1],
+                pressure: 0.0,
+                click_count: 0,
+            },
+            value: drag.value.clone(),
+        });
+    }
+    if let Some(toggle) = event.as_toggle() {
+        return UIActionPayloadData::Popup(UIActionPopup {
+            popup: entity_to_u64(toggle.popup),
+            reason: toggle.reason,
+        });
+    }
+    if let Some(cmd) = event.as_command() {
+        return UIActionPayloadData::Command(UIActionCommand {
+            action: cmd.command,
+            argument: cmd.argument.clone(),
+        });
+    }
+    if let Some([delta_x, delta_y]) = event.scroll_delta() {
+        return UIActionPayloadData::Scroll(UIActionScroll { delta_x, delta_y });
+    }
+    UIActionPayloadData::None
+}
+
+pub(super) struct UIAction {
+    pub(super) canvas: Entity,
+    pub(super) window: u64,
+    pub(super) key: UIEventKey,
+    pub(super) modifiers: UIActionModifiers,
+    pub(super) payload: UIActionPayload,
+    pub(super) origin: Entity,
 }
 
 #[derive(Clone, Copy)]
@@ -468,20 +479,11 @@ impl<'a> From<&'a UIActionSource> for BorrowedSource<'a> {
 
 fn deliver_source_to_queue(
     queue: &mut EngineEventQueue,
-    scratch_arena: &mut Vec<u8>,
     source: &UIActionSource,
     action: &UIAction,
     dispatch_phase: UIDispatchPhase,
-    staging: &[u8],
 ) -> bool {
-    deliver_borrowed_to_queue(
-        queue,
-        scratch_arena,
-        BorrowedSource::from(source),
-        action,
-        dispatch_phase,
-        staging,
-    )
+    deliver_borrowed_to_queue(queue, BorrowedSource::from(source), action, dispatch_phase)
 }
 
 impl UIActionSink<'_> {
@@ -512,133 +514,112 @@ impl UIActionSink<'_> {
             authored_id,
             collection,
         };
-        deliver_borrowed_to_queue(
-            self.queue,
-            &mut self.scratch_arena,
-            target,
-            action,
-            UIDispatchPhase::Target,
-            &self.staging,
-        )
+        deliver_borrowed_to_queue(self.queue, target, action, UIDispatchPhase::Target)
     }
+}
+
+fn to_api_collection_key(key: &crate::UISelectionKey) -> UICollectionKey {
+    match key {
+        crate::UISelectionKey::Integer(value) => UICollectionKey::Integer(*value),
+        crate::UISelectionKey::Text(value) => UICollectionKey::Text(value.clone()),
+    }
+}
+
+pub(super) fn ui_event_for_delivery(
+    frame: u64,
+    sequence: u64,
+    current_target: Entity,
+    target_source: &UIActionSource,
+    action: &UIAction,
+    dispatch_phase: UIDispatchPhase,
+) -> Option<UIEvent> {
+    let (collection_view, collection_key) = match &target_source.collection {
+        Some((view, key)) => (Some(*view), Some(to_api_collection_key(key))),
+        None => (None, None),
+    };
+    event_from_action(
+        action.canvas,
+        frame,
+        sequence,
+        action.window,
+        action.origin,
+        current_target,
+        dispatch_phase,
+        action.key,
+        action.modifiers,
+        target_source.authored_id.clone(),
+        collection_view,
+        collection_key,
+        action.payload.data(),
+    )
 }
 
 fn deliver_borrowed_to_queue(
     queue: &mut EngineEventQueue,
-    scratch_arena: &mut Vec<u8>,
     source: BorrowedSource<'_>,
     action: &UIAction,
     dispatch_phase: UIDispatchPhase,
-    staging: &[u8],
 ) -> bool {
-    if queue.open_records_len() >= UI_ABI_MAX_ACTION_COUNT as usize {
+    if queue.open_records_len() >= UI_ACTION_MAX_COUNT {
         return false;
     }
-    let bytes = std::mem::take(scratch_arena);
-    let Some((event, bytes)) = action_for_delivery(
-        DeliveryTarget {
-            frame: queue.frame(),
-            sequence: queue.next_cursor(),
-            current_target: source.node,
-            target: source,
-            dispatch_phase,
-        },
-        action,
-        staging,
-        bytes,
+    let (collection_view, collection_key) = match source.collection {
+        Some((view, key)) => (Some(view), Some(to_api_collection_key(key))),
+        None => (None, None),
+    };
+    let Some(ui_event) = event_from_action(
+        action.canvas,
+        queue.frame(),
+        queue.next_cursor(),
+        action.window,
+        action.origin,
+        source.node,
+        dispatch_phase,
+        action.key,
+        action.modifiers,
+        source.authored_id.to_owned(),
+        collection_view,
+        collection_key,
+        action.payload.data(),
     ) else {
         return false;
     };
-    let result = (|| -> bool {
-        const EVENT_BYTES: usize = <UIEventRecord as AbiType>::ABI_SIZE as usize;
-        if queue.open_arena_len() + EVENT_BYTES + bytes.len() > UI_ACTION_FRAME_ARENA_BYTES {
-            return false;
-        }
-        if !encodes(&event) {
-            return false;
-        }
-
-        let mut draft = EventDraft::new(
-            EventId(EventBlock::UI + action.key.id as u16),
-            ui_phase_to_engine_phase(action.key.phase),
-        );
-        if let Some(row) = acacia_events::lookup_event_row(draft.id, draft.phase) {
-            draft.value_shape = Some(row.shape);
-        } else {
-            return false;
-        }
-        draft.source_entity = action.canvas;
-        draft.source_id = entity_to_u64(source.node);
-        draft.target_id = entity_to_u64(action.origin);
-        draft.subject_u64 = u64::from(action.key.subject);
-        draft.u64_aux = action.window;
-        draft.u32_0 = action.key.subject;
-        draft.u32_1 = action.modifiers.bits();
-        draft.u32_2 = source.node.index();
-        draft.u32_3 = source.node.generation();
-
-        let mut event_bytes = [0u8; EVENT_BYTES];
-        event.abi_write(&mut event_bytes);
-        queue
-            .push_with_arena(draft, |writer| {
-                writer.write_bytes(&event_bytes) && writer.write_bytes(&bytes)
-            })
-            .is_some()
-    })();
-    *scratch_arena = bytes;
-    result
-}
-
-struct DeliveryTarget<'a> {
-    frame: u64,
-    sequence: u64,
-    current_target: Entity,
-    target: BorrowedSource<'a>,
-    dispatch_phase: UIDispatchPhase,
-}
-
-fn action_for_delivery(
-    delivery: DeliveryTarget<'_>,
-    action: &UIAction,
-    staging: &[u8],
-    mut bytes: Vec<u8>,
-) -> Option<(UIEventRecord, Vec<u8>)> {
-    let event = UIEventRecord::new(
-        delivery.frame,
-        delivery.sequence,
-        action.window,
-        entity_to_u64(delivery.current_target),
-        action.key,
-        action.modifiers,
-        action.payload,
-    )?;
-    bytes.clear();
-    let mut arena = LocalArena { bytes };
-    let authored_id = arena.push_str(delivery.target.authored_id)?;
-    let (collection_view, collection_key) = match delivery.target.collection {
-        Some((view, key)) => {
-            let key = match key {
-                crate::UISelectionKey::Integer(value) => UICollectionKey::integer(*value),
-                crate::UISelectionKey::Text(value) => {
-                    let text = arena.push_str(value)?;
-                    UICollectionKey::text(text)
-                }
-            };
-            (entity_to_u64(view), UIOptionCollectionKey::some(key))
-        }
-        None => (0, UIOptionCollectionKey::none()),
+    let Ok(encoded) = encode_ui_event(&ui_event) else {
+        return false;
     };
-    let payload = copy_payload(action.payload, staging, &mut arena)?;
+    if queue.open_arena_len().saturating_add(encoded.len()) > UI_ACTION_FRAME_ARENA_BYTES {
+        return false;
+    }
 
-    let mut event = event;
-    event.origin = entity_to_u64(action.origin);
-    event.authored_id = authored_id;
-    event.collection_view = collection_view;
-    event.collection_key = collection_key;
-    event.payload = payload;
-    event.dispatch_phase = delivery.dispatch_phase;
+    let mut draft = EventDraft::new(
+        EventId(EventBlock::UI + action.key.id as u16),
+        ui_phase_to_engine_phase(action.key.phase),
+    );
+    if let Some(row) = acacia_events::lookup_event_row(draft.id, draft.phase) {
+        draft.value_shape = Some(row.shape);
+    } else {
+        return false;
+    }
+    draft.source_entity = action.canvas;
+    draft.source_id = entity_to_u64(source.node);
+    draft.target_id = entity_to_u64(action.origin);
+    draft.subject_u64 = u64::from(action.key.subject);
+    draft.u64_aux = action.window;
+    draft.u32_0 = action.key.subject;
+    draft.u32_1 = action.modifiers.bits();
+    draft.u32_2 = source.node.index();
+    draft.u32_3 = source.node.generation();
+    if let UIActionPayloadData::Drag(drag) = action.payload.data() {
+        if !drag.facts.delta_x.is_finite() || !drag.facts.delta_y.is_finite() {
+            return false;
+        }
+        draft.f32_0 = drag.facts.delta_x;
+        draft.f32_1 = drag.facts.delta_y;
+    }
 
-    Some((event, arena.bytes))
+    queue
+        .push_with_arena(draft, |writer| writer.write_bytes(&encoded))
+        .is_some()
 }
 
 const fn ui_phase_to_engine_phase(phase: UIEventPhase) -> EventPhase {
@@ -650,78 +631,14 @@ const fn ui_phase_to_engine_phase(phase: UIEventPhase) -> EventPhase {
     }
 }
 
-fn encodes(event: &UIEventRecord) -> bool {
-    const SIZE: usize = <UIEventRecord as AbiType>::ABI_SIZE as usize;
-    let mut bytes = [0u8; SIZE];
-    event.abi_write(&mut bytes);
-    UIEventRecord::abi_read(&bytes).is_ok()
-}
-
-pub fn rewrite_str(
-    text: UIStringRef,
-    arena: &[u8],
-    writer: &mut UIMessageWriter,
-) -> Result<UIStringRef, AbiDecodeError> {
-    if text.is_empty() {
-        return Ok(UIStringRef::EMPTY);
+const fn engine_phase_to_ui_phase(phase: u8) -> Option<UIEventPhase> {
+    match phase {
+        0 => Some(UIEventPhase::Start),
+        1 => Some(UIEventPhase::Update),
+        2 => Some(UIEventPhase::End),
+        3 => Some(UIEventPhase::Cancel),
+        _ => None,
     }
-    let text = slice_str(arena, text)?;
-    writer.push_str(text)
-}
-
-pub fn rewrite_value(value: UIValue, arena: &[u8], writer: &mut UIMessageWriter) -> Result<UIValue, AbiDecodeError> {
-    Ok(match value.data()? {
-        UIValueData::Text(text) => UIValue::new(UIValueData::Text(rewrite_str(text, arena, writer)?)),
-        UIValueData::CollectionKey(key) => UIValue::new(UIValueData::CollectionKey(rewrite_key(key, arena, writer)?)),
-        UIValueData::CollectionKeys(keys) => {
-            UIValue::new(UIValueData::CollectionKeys(rewrite_keys(keys, arena, writer)?))
-        }
-        _ => value,
-    })
-}
-
-pub fn rewrite_key(
-    key: UICollectionKey,
-    arena: &[u8],
-    writer: &mut UIMessageWriter,
-) -> Result<UICollectionKey, AbiDecodeError> {
-    Ok(UICollectionKey {
-        text: rewrite_str(key.text, arena, writer)?,
-        ..key
-    })
-}
-
-pub fn rewrite_keys(
-    keys: UISliceRef<UICollectionKey>,
-    arena: &[u8],
-    writer: &mut UIMessageWriter,
-) -> Result<UISliceRef<UICollectionKey>, AbiDecodeError> {
-    if keys.is_empty() {
-        return Ok(UISliceRef::EMPTY);
-    }
-    let size = <UICollectionKey as AbiType>::ABI_SIZE;
-    let mut copied = Vec::with_capacity(keys.count() as usize);
-    for index in 0..keys.count() {
-        let offset = keys
-            .offset()
-            .checked_add(index.checked_mul(size).ok_or(AbiDecodeError::ArenaOutOfBounds {
-                what: "action selection keys",
-                offset: keys.offset(),
-                len: size,
-            })?)
-            .ok_or(AbiDecodeError::ArenaOutOfBounds {
-                what: "action selection keys",
-                offset: keys.offset(),
-                len: size,
-            })?;
-        let bytes = slice_bytes(arena, offset, size, "action selection keys")?;
-        copied.push(rewrite_key(
-            <UICollectionKey as AbiType>::abi_read(bytes)?,
-            arena,
-            writer,
-        )?);
-    }
-    writer.push_list(&copied)
 }
 
 #[cfg(test)]

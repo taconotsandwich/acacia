@@ -376,9 +376,6 @@ pub fn push_text_input(
     modifiers: UIActionModifiers,
     text: &str,
 ) {
-    let Some(text) = stream.push_text(text) else {
-        return;
-    };
     push_ui_event(
         world,
         state,
@@ -388,7 +385,7 @@ pub fn push_text_input(
         window,
         UIEventKey::input(UIPropertyId::TEXT),
         modifiers,
-        UIActionPayloadData::Value(UIValue::text(text)),
+        UIActionPayloadData::Value(UIValue::Text(text.to_owned())),
     );
 }
 
@@ -403,9 +400,6 @@ pub fn push_text_changed(
     modifiers: UIActionModifiers,
     text: &str,
 ) {
-    let Some(text) = stream.push_text(text) else {
-        return;
-    };
     push_ui_event(
         world,
         state,
@@ -415,7 +409,7 @@ pub fn push_text_changed(
         window,
         UIEventKey::change(UIPropertyId::TEXT),
         modifiers,
-        UIActionPayloadData::Value(UIValue::text(text)),
+        UIActionPayloadData::Value(UIValue::Text(text.to_owned())),
     );
 }
 
@@ -429,7 +423,7 @@ pub fn action_modifiers(facts: acacia_window::WindowKeyModifiers) -> UIActionMod
         (facts.meta, UIActionModifiers::META),
     ] {
         if active {
-            modifiers = modifiers.with(bit);
+            modifiers |= bit;
         }
     }
     modifiers

@@ -144,9 +144,10 @@ fn text(app: &App, entity: Entity, element: Entity) -> String {
 
 fn focused(app: &App) -> Option<Entity> {
     app.world
-        .resource::<acacia_ui_script::UIPresentationSnapshot>()
-        .documents()[0]
-        .focused
+        .resource::<UIDocumentStore>()
+        .iter()
+        .next()
+        .and_then(|(_, doc)| doc.focused_node)
 }
 
 /// A primary click whose modifier goes down only after the press, so only a

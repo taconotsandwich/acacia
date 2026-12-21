@@ -230,7 +230,7 @@ mod deck_edges {
                 stale_chrome: false,
                 ..DocumentDeck::default()
             };
-            assert!(deck.presentation(&retired_gui).is_err());
+            assert!(deck.document(&retired_gui).is_err());
             assert!(deck.present(&retired_gui).is_err());
             assert!(deck.update(&retired_gui, &handle).is_err());
 

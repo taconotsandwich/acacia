@@ -3,16 +3,13 @@
 //! the knob holds it until the pointer moves, and the value commits when the
 //! press ends. The field beside it still takes a typed value.
 
-use std::collections::BTreeMap;
-
-use acacia_core::Entity;
 use acacia_editor::presentation::inspector::InspectorRow;
 use acacia_editor::state::FieldRange;
-use acacia_ui_api::{UIPointerButton, UIPropertyId};
+use acacia_ui_api::{UIEvent, UIPointerButton, UIPropertyId};
 use acacia_ui_controls::value_edit::{ValueContext, ValueEdit, ValueEvent};
-use acacia_ui_script::{UIEvent, UIPresentationCommands, UIPresentationSnapshot};
+use acacia_ui_mount::dom::Document;
+use acacia_ui_mount::engine::{element_is_shown, element_layout_rect, set_element_number};
 
-use crate::collection_elements::CollectionElements;
 use crate::ui_event;
 
 /// The slider's id in the row template.
@@ -21,10 +18,6 @@ pub const ID: &str = "field-range";
 #[derive(Clone, Default)]
 pub struct Ranges {
     drag: Option<Drag>,
-    /// The shown range input of each row, keyed as `slider:<row>`.
-    parts: CollectionElements,
-    /// Where each shown slider sat when last measured, by row key.
-    sliders: BTreeMap<String, [f32; 4]>,
 }
 
 #[derive(Clone)]
@@ -72,42 +65,9 @@ fn context(row: &InspectorRow) -> ValueContext<'_> {
 }
 
 impl Ranges {
-    pub fn poll(&mut self, snapshot: &UIPresentationSnapshot) -> Vec<Entity> {
-        self.parts.poll(snapshot)
-    }
-
-    pub fn clear(&mut self, commands: &mut UIPresentationCommands) {
-        self.parts.clear(commands);
-        self.sliders.clear();
-        self.drag = None;
-    }
-
-    /// Reads where each shown slider sits, so a press can tell its thumb from
-    /// the track.
-    pub fn measure(&mut self, snapshot: &UIPresentationSnapshot) {
-        self.sliders = self
-            .parts
-            .iter()
-            .filter_map(|(slot, element)| {
-                let key = slot.strip_prefix("slider:")?;
-                let rect = snapshot
-                    .element(element)
-                    .filter(|record| record.visible.get())?
-                    .rect
-                    .get()?;
-                Some((key.into(), [rect.x, rect.y, rect.width.get(), rect.height.get()]))
-            })
-            .collect();
-    }
-
     /// Handles an event from `row`'s slider, answering the value to commit
     /// when the event ends a change. A drag previews without committing.
-    pub fn handle(
-        &mut self,
-        event: &UIEvent,
-        row: Option<&InspectorRow>,
-        commands: &mut UIPresentationCommands,
-    ) -> Option<String> {
+    pub fn handle(&mut self, event: &UIEvent, row: Option<&InspectorRow>, doc: &Document<'_>) -> Option<String> {
         let Some((row, range)) = row
             .filter(|row| row.editable && shows(row))
             .and_then(|row| Some((row, row.hints.range?)))
@@ -127,7 +87,9 @@ impl Ranges {
                 match drag {
                     // The slider moved itself under a held press; it goes back.
                     Some(drag) if drag.hold.is_some() => {
-                        commands.set_number(event.target(), context.value.into());
+                        if let Some(el) = doc.get_element(event.target()) {
+                            let _ = set_element_number(&el, context.value.into());
+                        }
                         None
                     }
                     Some(drag) => {
@@ -144,13 +106,17 @@ impl Ranges {
                     return None;
                 }
                 let point = [pointer.client_x, pointer.client_y];
-                let on_knob = self.sliders.get(&row.key).is_some_and(|[sx, sy, sw, sh]| {
-                    let track_x = sx + 6.0;
-                    let track_w = (sw - 12.0).max(0.0);
-                    let x = track_x + track_w * context.value - 6.0;
-                    let y = sy + sh * 0.5 - 6.0;
-                    (x..=x + 12.0).contains(&point[0]) && (y..=y + 12.0).contains(&point[1])
-                });
+                let on_knob = doc
+                    .get_element(event.target())
+                    .filter(|el| element_is_shown(el))
+                    .and_then(|el| element_layout_rect(&el))
+                    .is_some_and(|rect| {
+                        let track_x = rect.x + 6.0;
+                        let track_w = (rect.width - 12.0).max(0.0);
+                        let x = track_x + track_w * context.value - 6.0;
+                        let y = rect.y + rect.height * 0.5 - 6.0;
+                        (x..=x + 12.0).contains(&point[0]) && (y..=y + 12.0).contains(&point[1])
+                    });
                 let mut edit = ValueEdit::default();
                 edit.transition(ValueEvent::Begin(context.value), &context);
                 self.drag = Some(Drag {
@@ -185,30 +151,5 @@ impl Ranges {
             .as_ref()
             .filter(|drag| drag.edit.dragging)
             .map(|drag| (drag.key.as_str(), drag.edit.preview))
-    }
-
-    /// Looks up each slider in `rows`, the rows shown now, so pointer presses
-    /// can tell the thumb from the track.
-    pub fn publish(
-        &mut self,
-        commands: &mut UIPresentationCommands,
-        view: Option<Entity>,
-        rows: &[&InspectorRow],
-        refresh: bool,
-    ) {
-        let keys: Vec<&str> = rows
-            .iter()
-            .filter(|row| shows(row))
-            .map(|row| row.key.as_str())
-            .collect();
-        if let Some(view) = view {
-            for key in &keys {
-                self.parts
-                    .request(commands, view, format!("slider:{key}"), key, ID, refresh);
-            }
-        }
-        self.parts.retain(commands, |slot, _| {
-            slot.strip_prefix("slider:").is_some_and(|key| keys.contains(&key))
-        });
     }
 }

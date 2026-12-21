@@ -53,16 +53,11 @@ fn open_field(app: &mut App, thread: &SessionThread, entity: acacia_core::Entity
         .enumerate()
         .find(|(_, row)| row.editor_kind == kind)
         .unwrap();
-    let view = app
-        .world
-        .resource::<UIDocumentStore>()
-        .get(entity)
+    acacia_ui_mount::engine::document_from_world(&mut app.world, entity)
+        .get_element_by_id("inspector-fields")
         .unwrap()
-        .element_handle(&app.world, "inspector-fields")
+        .set_scroll_offset([0.0, index as f32 * 26.0].into())
         .unwrap();
-    app.world
-        .resource_mut::<acacia_ui_script::UIPresentationCommands>()
-        .set_scroll_offset(view, [0.0, index as f32 * 26.0]);
     run_until_idle(app);
     let source = item(app, entity, "inspector-fields", &field.key, "field-picker");
     click_element(app, entity, source);
@@ -156,9 +151,10 @@ fn rect(app: &App, entity: acacia_core::Entity, element: acacia_core::Entity) ->
 
 fn focused(app: &App) -> Option<acacia_core::Entity> {
     app.world
-        .resource::<acacia_ui_script::UIPresentationSnapshot>()
-        .documents()[0]
-        .focused
+        .resource::<UIDocumentStore>()
+        .iter()
+        .next()
+        .and_then(|(_, doc)| doc.focused_node)
 }
 
 /// The field popup and the field it opened from.

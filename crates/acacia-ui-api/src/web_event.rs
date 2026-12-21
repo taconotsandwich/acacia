@@ -1,23 +1,13 @@
 //! DOM-style UI event types exposed to Rust and C# scripts.
-//!
-//! [`UIEvent`] is the single event type delivered to synchronous event
-//! listeners and off-thread presentation handlers. Typed payload details are
-//! accessed via [`UIEvent::as_pointer`], [`UIEvent::as_keyboard`],
-//! [`UIEvent::as_focus`], [`UIEvent::as_input`], [`UIEvent::as_wheel`],
-//! [`UIEvent::as_drag`], [`UIEvent::as_toggle`], and [`UIEvent::as_command`].
 
 use acacia_core::Entity;
 use acacia_events::{PropagationOutcome, u64_to_entity};
 
-use crate::abi::{AbiDecodeError, AbiType};
-use crate::action::{UIActionPayloadData, UIDispatchPhase, UIEventId, UIEventPhase, UIEventRecord, dom_event_name};
-use crate::arena::UIStringRef;
+use crate::action::{UIActionPayloadData, UIDispatchPhase, UIEventId, UIEventKey, UIEventPhase, dom_event_name};
 use crate::ids::{UIActionId, UIPointerId, UIPropertyId};
 use crate::input::{UIActionModifiers, UIPointerButton, UIPointerButtons, UIPointerType, UIWheelDeltaMode};
-#[cfg(feature = "ecs")]
-use crate::listener::{UIDispatchOutcome, UIListenerCall};
 use crate::navigation::UIPopupReason;
-use crate::presentation::{UICollectionKey, UIValue};
+use crate::value::{UICollectionKey, UIValue};
 
 /// Pointer event data for `"pointerenter"`, `"pointermove"`, `"pointerleave"`,
 /// `"pointerdown"`, `"pointerup"`, `"pointercancel"`, `"click"`, `"dblclick"`,
@@ -98,7 +88,7 @@ pub struct CommandEvent {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-enum UIEventDetail {
+pub(crate) enum UIEventDetail {
     None,
     Pointer(PointerEvent),
     Keyboard(KeyboardEvent),
@@ -114,29 +104,122 @@ enum UIEventDetail {
 /// One DOM UI event delivered to a listener or off-thread handler.
 #[derive(Clone, Debug, PartialEq)]
 pub struct UIEvent {
-    canvas: Entity,
-    event_type: String,
-    target: Entity,
-    current_target: Entity,
-    dispatch_phase: UIDispatchPhase,
-    bubbles: bool,
-    cancelable: bool,
-    composed: bool,
-    is_trusted: bool,
-    frame: u64,
-    sequence: u64,
-    window: u64,
-    modifiers: UIActionModifiers,
-    authored_id: String,
-    collection_view: Option<Entity>,
-    collection_key: Option<UICollectionKey>,
-    subject: u32,
-    passive: bool,
-    outcome: PropagationOutcome,
-    detail: UIEventDetail,
+    pub(crate) canvas: Entity,
+    pub(crate) event_type: String,
+    pub(crate) target: Entity,
+    pub(crate) current_target: Entity,
+    pub(crate) dispatch_phase: UIDispatchPhase,
+    pub(crate) bubbles: bool,
+    pub(crate) cancelable: bool,
+    pub(crate) composed: bool,
+    pub(crate) is_trusted: bool,
+    pub(crate) frame: u64,
+    pub(crate) sequence: u64,
+    pub(crate) window: u64,
+    pub(crate) modifiers: UIActionModifiers,
+    pub(crate) authored_id: String,
+    pub(crate) collection_view: Option<Entity>,
+    pub(crate) collection_key: Option<UICollectionKey>,
+    pub(crate) subject: u32,
+    pub(crate) passive: bool,
+    pub(crate) outcome: PropagationOutcome,
+    pub(crate) detail: UIEventDetail,
 }
 
 impl UIEvent {
+    /// Construct a synthetic (untrusted) DOM event for `Element::dispatch_event`.
+    pub fn new(event_type: impl Into<String>, bubbles: bool, cancelable: bool) -> Self {
+        Self {
+            canvas: Entity::PLACEHOLDER,
+            event_type: event_type.into(),
+            target: Entity::PLACEHOLDER,
+            current_target: Entity::PLACEHOLDER,
+            dispatch_phase: UIDispatchPhase::Target,
+            bubbles,
+            cancelable,
+            composed: false,
+            is_trusted: false,
+            frame: 0,
+            sequence: 0,
+            window: 0,
+            modifiers: UIActionModifiers::EMPTY,
+            authored_id: String::new(),
+            collection_view: None,
+            collection_key: None,
+            subject: 0,
+            passive: false,
+            outcome: PropagationOutcome::default(),
+            detail: UIEventDetail::None,
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn from_action(
+        canvas: Entity,
+        frame: u64,
+        sequence: u64,
+        window: u64,
+        target: Entity,
+        current_target: Entity,
+        dispatch_phase: UIDispatchPhase,
+        key: UIEventKey,
+        modifiers: UIActionModifiers,
+        authored_id: String,
+        collection_view: Option<Entity>,
+        collection_key: Option<UICollectionKey>,
+        payload: &UIActionPayloadData,
+    ) -> Option<Self> {
+        let name = dom_event_name(key.id, key.phase)?;
+        if key.id.payload_kind(key.phase) != Some(payload_kind(payload)) {
+            return None;
+        }
+        let detail = detail_from_payload(key, modifiers, payload);
+        Some(Self {
+            canvas,
+            event_type: name.to_owned(),
+            target,
+            current_target,
+            dispatch_phase,
+            bubbles: key.id.bubbles(key.phase),
+            cancelable: key.id.cancelable(key.phase),
+            composed: key.id.composed(key.phase),
+            is_trusted: true,
+            frame,
+            sequence,
+            window,
+            modifiers,
+            authored_id,
+            collection_view,
+            collection_key,
+            subject: key.subject,
+            passive: false,
+            outcome: PropagationOutcome::default(),
+            detail,
+        })
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn prepare_synthetic(
+        &mut self,
+        canvas: Entity,
+        target: Entity,
+        current_target: Entity,
+        window: u64,
+        authored_id: String,
+        dispatch_phase: UIDispatchPhase,
+        passive: bool,
+        outcome: PropagationOutcome,
+    ) {
+        self.canvas = canvas;
+        self.target = target;
+        self.current_target = current_target;
+        self.window = window;
+        self.authored_id = authored_id;
+        self.dispatch_phase = dispatch_phase;
+        self.passive = passive;
+        self.outcome = outcome;
+    }
+
     /// Lowercase DOM event name (for example `"click"`, `"keydown"`, `"input"`).
     pub fn event_type(&self) -> &str {
         &self.event_type
@@ -310,19 +393,6 @@ impl UIEvent {
         }
     }
 
-    /// Canvas entity that produced this event.
-    #[doc(hidden)]
-    pub const fn canvas(&self) -> Entity {
-        self.canvas
-    }
-
-    /// Monotonic queue sequence number for this event, or zero during
-    /// synchronous listener dispatch.
-    #[doc(hidden)]
-    pub const fn sequence(&self) -> u64 {
-        self.sequence
-    }
-
     /// Property edited by an `"input"` or `"change"` event.
     pub fn edited(&self) -> Option<UIPropertyId> {
         self.as_input().map(|input| input.property)
@@ -334,112 +404,26 @@ impl UIEvent {
             .then(|| self.as_input().map(|input| input.property))
             .flatten()
     }
+}
 
-    /// Attach synchronous dispatch flags before invoking a listener.
-    #[doc(hidden)]
-    pub const fn with_dispatch_state(mut self, passive: bool, outcome: PropagationOutcome) -> Self {
-        self.passive = passive;
-        self.outcome = outcome;
-        self
-    }
-
-    /// Current propagation outcome after listener execution.
-    #[doc(hidden)]
-    pub const fn propagation_outcome(&self) -> PropagationOutcome {
-        self.outcome
-    }
-
-    /// Decode a synchronous listener delivery with its passive flag and current
-    /// dispatch outcome.
-    #[cfg(feature = "ecs")]
-    #[doc(hidden)]
-    pub fn from_listener_call(call: &UIListenerCall<'_>, outcome: &UIDispatchOutcome) -> Result<Self, AbiDecodeError> {
-        let event = Self::from_wire(call.canvas, &call.action, call.arena)?;
-        Ok(event.with_dispatch_state(
-            call.options.passive.get(),
-            PropagationOutcome {
-                default_prevented: outcome.default_prevented,
-                propagation_stopped: outcome.propagation_stopped,
-                immediate_propagation_stopped: outcome.immediate_propagation_stopped,
-            },
-        ))
-    }
-
-    /// Write back any propagation or default-prevention flags set during a
-    /// synchronous listener callback.
-    #[cfg(feature = "ecs")]
-    #[doc(hidden)]
-    pub fn write_dispatch_outcome(&self, outcome: &mut UIDispatchOutcome) {
-        outcome.default_prevented |= self.outcome.default_prevented;
-        outcome.propagation_stopped |= self.outcome.propagation_stopped;
-        outcome.immediate_propagation_stopped |= self.outcome.immediate_propagation_stopped;
-    }
-
-    /// Decode a [`UIEvent`] from a validated wire [`UIEventRecord`] and its
-    /// trailing local arena bytes.
-    #[doc(hidden)]
-    pub fn from_wire(canvas: Entity, record: &UIEventRecord, arena: &[u8]) -> Result<Self, AbiDecodeError> {
-        let Some(name) = dom_event_name(record.event, record.phase) else {
-            return Err(AbiDecodeError::PayloadKindMismatch {
-                union_name: "UIActionPayload",
-                kind: record.event.to_u32(),
-                payload: "UIEventRecord",
-            });
-        };
-        let authored_id = read_arena_str(arena, record.authored_id)?.to_owned();
-        let collection_view = wire_optional_entity(record.collection_view);
-        let collection_key = match record.collection_key.get() {
-            Some(key) => Some(UICollectionKey::from_wire(key, arena)?),
-            None => None,
-        };
-        let detail = decode_detail(record, arena)?;
-        Ok(Self {
-            canvas,
-            event_type: name.to_owned(),
-            target: u64_to_entity(record.origin),
-            current_target: u64_to_entity(record.source),
-            dispatch_phase: record.dispatch_phase,
-            bubbles: record.event.bubbles(record.phase),
-            cancelable: record.event.cancelable(record.phase),
-            composed: record.event.composed(record.phase),
-            is_trusted: true,
-            frame: record.frame,
-            sequence: record.sequence,
-            window: record.window,
-            modifiers: record.modifiers,
-            authored_id,
-            collection_view,
-            collection_key,
-            subject: record.subject,
-            passive: false,
-            outcome: PropagationOutcome::default(),
-            detail,
-        })
-    }
-
-    /// Decode a [`UIEvent`] from one `EngineEventQueue` UI payload buffer
-    /// (`[UIEventRecord bytes][local arena bytes]`).
-    #[doc(hidden)]
-    pub fn from_wire_bytes(canvas: Entity, bytes: &[u8], frame: u64, sequence: u64) -> Result<Self, AbiDecodeError> {
-        const RECORD_BYTES: usize = <UIEventRecord as AbiType>::ABI_SIZE as usize;
-        if bytes.len() < RECORD_BYTES {
-            return Err(AbiDecodeError::Truncated {
-                record: <UIEventRecord as AbiType>::ABI_NAME,
-                needed: <UIEventRecord as AbiType>::ABI_SIZE,
-                available: bytes.len() as u32,
-            });
-        }
-        let mut record = UIEventRecord::abi_read(&bytes[..RECORD_BYTES])?;
-        record.frame = frame;
-        record.sequence = sequence;
-        Self::from_wire(canvas, &record, &bytes[RECORD_BYTES..])
+fn payload_kind(payload: &UIActionPayloadData) -> crate::UIActionPayloadKind {
+    match payload {
+        UIActionPayloadData::None => crate::UIActionPayloadKind::None,
+        UIActionPayloadData::Pointer(_) => crate::UIActionPayloadKind::Pointer,
+        UIActionPayloadData::Scroll(_) => crate::UIActionPayloadKind::Scroll,
+        UIActionPayloadData::Focus(_) => crate::UIActionPayloadKind::Focus,
+        UIActionPayloadData::Value(_) => crate::UIActionPayloadKind::Value,
+        UIActionPayloadData::Command(_) => crate::UIActionPayloadKind::Command,
+        UIActionPayloadData::Drag(_) => crate::UIActionPayloadKind::Drag,
+        UIActionPayloadData::Popup(_) => crate::UIActionPayloadKind::Popup,
+        UIActionPayloadData::Wheel(_) => crate::UIActionPayloadKind::Wheel,
     }
 }
 
-fn decode_detail(record: &UIEventRecord, arena: &[u8]) -> Result<UIEventDetail, AbiDecodeError> {
-    match record.payload.data()? {
-        UIActionPayloadData::None => Ok(UIEventDetail::None),
-        UIActionPayloadData::Pointer(facts) => Ok(UIEventDetail::Pointer(PointerEvent {
+fn detail_from_payload(key: UIEventKey, modifiers: UIActionModifiers, payload: &UIActionPayloadData) -> UIEventDetail {
+    match payload {
+        UIActionPayloadData::None => UIEventDetail::None,
+        UIActionPayloadData::Pointer(facts) => UIEventDetail::Pointer(PointerEvent {
             pointer_id: facts.pointer,
             pointer_type: facts.pointer_type,
             button: facts.button,
@@ -448,88 +432,57 @@ fn decode_detail(record: &UIEventRecord, arena: &[u8]) -> Result<UIEventDetail, 
             client_y: facts.window_y,
             movement_x: facts.delta_x,
             movement_y: facts.delta_y,
-            pressure: facts.pressure.get(),
+            pressure: facts.pressure,
             click_count: facts.click_count,
-        })),
-        UIActionPayloadData::Scroll(scroll) => Ok(UIEventDetail::Scroll([scroll.delta_x, scroll.delta_y])),
-        UIActionPayloadData::Focus(related) => Ok(UIEventDetail::Focus(FocusEvent {
-            related_target: wire_optional_entity(related),
-        })),
+        }),
+        UIActionPayloadData::Scroll(scroll) => UIEventDetail::Scroll([scroll.delta_x, scroll.delta_y]),
+        UIActionPayloadData::Focus(related) => UIEventDetail::Focus(FocusEvent {
+            related_target: (*related != 0).then(|| u64_to_entity(*related)),
+        }),
         UIActionPayloadData::Value(value) => {
-            let value = UIValue::from_wire(value, arena)?;
-            if record.event == UIEventId::Key {
-                let key = match value {
-                    UIValue::Text(text) => text,
+            if key.id == UIEventId::Key {
+                let key_name = match value {
+                    UIValue::Text(text) => text.clone(),
                     _ => String::new(),
                 };
-                Ok(UIEventDetail::Keyboard(KeyboardEvent {
-                    key,
-                    shift_key: record.modifiers.contains(UIActionModifiers::SHIFT),
-                    ctrl_key: record.modifiers.contains(UIActionModifiers::CONTROL),
-                    alt_key: record.modifiers.contains(UIActionModifiers::ALT),
-                    meta_key: record.modifiers.contains(UIActionModifiers::META),
-                }))
+                UIEventDetail::Keyboard(KeyboardEvent {
+                    key: key_name,
+                    shift_key: modifiers.contains(UIActionModifiers::SHIFT),
+                    ctrl_key: modifiers.contains(UIActionModifiers::CONTROL),
+                    alt_key: modifiers.contains(UIActionModifiers::ALT),
+                    meta_key: modifiers.contains(UIActionModifiers::META),
+                })
             } else {
-                Ok(UIEventDetail::Input(InputEvent {
-                    property: UIPropertyId::new(record.subject),
-                    value,
-                }))
+                UIEventDetail::Input(InputEvent {
+                    property: UIPropertyId::new(key.subject),
+                    value: value.clone(),
+                })
             }
         }
-        UIActionPayloadData::Command(command) => {
-            let argument = match command.argument.get() {
-                Some(value) => Some(UIValue::from_wire(value, arena)?),
-                None => None,
-            };
-            Ok(UIEventDetail::Command(CommandEvent {
-                command: command.action,
-                argument,
-            }))
-        }
-        UIActionPayloadData::Drag(drag) => Ok(UIEventDetail::Drag(DragEvent {
+        UIActionPayloadData::Command(command) => UIEventDetail::Command(CommandEvent {
+            command: command.action,
+            argument: command.argument.clone(),
+        }),
+        UIActionPayloadData::Drag(drag) => UIEventDetail::Drag(DragEvent {
             source: u64_to_entity(drag.source),
-            drop_target: wire_optional_entity(drag.target),
+            drop_target: (drag.target != 0).then(|| u64_to_entity(drag.target)),
             client_x: drag.facts.window_x,
             client_y: drag.facts.window_y,
-            value: UIValue::from_wire(drag.value, arena)?,
-        })),
-        UIActionPayloadData::Popup(popup) => Ok(UIEventDetail::Toggle(ToggleEvent {
+            value: drag.value.clone(),
+        }),
+        UIActionPayloadData::Popup(popup) => UIEventDetail::Toggle(ToggleEvent {
             popup: u64_to_entity(popup.popup),
-            is_open: record.phase == UIEventPhase::Start,
+            is_open: key.phase == UIEventPhase::Start,
             reason: popup.reason,
-        })),
-        UIActionPayloadData::Wheel(wheel) => Ok(UIEventDetail::Wheel(WheelEvent {
+        }),
+        UIActionPayloadData::Wheel(wheel) => UIEventDetail::Wheel(WheelEvent {
             delta_x: wheel.delta_x,
             delta_y: wheel.delta_y,
             delta_mode: wheel.delta_mode,
             client_x: wheel.facts.window_x,
             client_y: wheel.facts.window_y,
-        })),
+        }),
     }
-}
-
-fn wire_optional_entity(bits: u64) -> Option<Entity> {
-    (bits != 0).then(|| u64_to_entity(bits))
-}
-
-pub(crate) fn read_arena_str(arena: &[u8], text: UIStringRef) -> Result<&str, AbiDecodeError> {
-    if text.is_empty() {
-        return Ok("");
-    }
-    let start = text.offset as usize;
-    let end = start
-        .checked_add(text.byte_len as usize)
-        .ok_or(AbiDecodeError::ArenaOutOfBounds {
-            what: "text",
-            offset: text.offset,
-            len: text.byte_len,
-        })?;
-    let bytes = arena.get(start..end).ok_or(AbiDecodeError::ArenaOutOfBounds {
-        what: "text",
-        offset: text.offset,
-        len: text.byte_len,
-    })?;
-    core::str::from_utf8(bytes).map_err(|_| AbiDecodeError::InvalidUtf8 { what: "text" })
 }
 
 #[cfg(test)]

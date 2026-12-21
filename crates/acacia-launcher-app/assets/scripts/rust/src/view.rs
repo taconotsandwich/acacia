@@ -2,8 +2,8 @@
 //! built from the launcher state one region at a time.
 
 use acacia_editor_protocol::startup::unix_now_ms;
-use acacia_ui_api::{UIBindingId, UIDocumentInstanceId, UIValue, UIValueData};
-use acacia_ui_script::{UICollectionRow, UICollectionRows, UIPresentationCommands};
+use acacia_ui_api::{UIBindingId, UICollectionKey, UIValue};
+use acacia_ui_mount::dom::{Document, UICollectionRow, UICollectionRows};
 
 use crate::state::LauncherState;
 
@@ -59,28 +59,24 @@ impl View {
         self.collections.push((name, rows));
     }
 
-    pub fn publish(
-        self,
-        commands: &mut UIPresentationCommands,
-        document: UIDocumentInstanceId,
-        collections: &mut UICollectionRows,
-    ) {
+    pub fn publish(self, document: &Document<'_>, collections: &mut UICollectionRows) {
         for (name, text) in self.text {
-            let value = commands.text_value(&text);
-            commands.set_binding(document, UIBindingId::from_name(name), value);
+            let _ = document.set_binding(UIBindingId::from_name(name), UIValue::Text(text));
         }
         for (name, flag) in self.flags {
-            commands.set_binding(document, UIBindingId::from_name(name), UIValue::boolean(flag));
+            let _ = document.set_binding(UIBindingId::from_name(name), UIValue::Boolean(flag));
         }
         for (name, number) in self.numbers {
-            commands.set_binding(document, UIBindingId::from_name(name), UIValue::number(number));
+            let _ = document.set_binding(UIBindingId::from_name(name), UIValue::Number(number));
         }
         for (name, key) in self.keys {
-            let value = UIValue::new(UIValueData::CollectionKey(commands.text_key(key)));
-            commands.set_binding(document, UIBindingId::from_name(name), value);
+            let _ = document.set_binding(
+                UIBindingId::from_name(name),
+                UIValue::CollectionKey(UICollectionKey::Text(key.to_owned())),
+            );
         }
         for (name, rows) in self.collections {
-            collections.publish(commands, document, name, rows);
+            collections.publish(document, name, rows);
         }
     }
 }

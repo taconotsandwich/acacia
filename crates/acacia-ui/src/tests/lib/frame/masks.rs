@@ -28,37 +28,15 @@ fn writing_the_start_angle_turns_the_filled_sector() {
     }
 }
 
-/// Toggle an authored gradient-mask class on `#outer` through the canonical
-/// presentation command batch.
+/// Toggle an authored gradient-mask class on `#outer` through the DOM API.
 fn set_quarter_fill_class(world: &mut World, canvas: acacia_core::Entity, class_name: &str) {
-    use acacia_ui_api::{
-        UIBool, UICommandId, UICommandTargetClass, UIMessageRootKind, UIMessageWriter, UIPresentationCommand,
-        UIPresentationCommandData, UIPresentationCommands,
-    };
-    let element = world
-        .resource::<UIDocumentStore>()
-        .get(canvas)
-        .expect("the canvas is mounted")
-        .element_handle(world, "outer")
+    let doc = acacia_ui_mount::engine::document_from_world(world, canvas);
+    let outer = doc
+        .get_element_by_id("outer")
         .expect("the document authors `#outer`");
-    let mut writer = UIMessageWriter::new(UIMessageRootKind::PresentationCommands);
-    let class = writer.push_str(class_name).expect("the class name fits");
-    let write = UIPresentationCommand::new(UIPresentationCommandData::TrySetClass(UICommandTargetClass {
-        command: UICommandId::new(1),
-        element: acacia_events::entity_to_u64(element),
-        class,
-        enabled: UIBool::from(true),
-    }));
-    let commands = writer.push_list(&[write]).expect("the command fits");
-    let batch = writer
-        .finish(&UIPresentationCommands {
-            producing_frame: 0,
-            commands,
-        })
-        .expect("the batch finishes");
-    let answer = crate::execute_presentation_message(world, &batch, &mut |_| None).expect("the batch decodes");
-    let message = acacia_ui_api::UIMessage::parse(&answer).expect("the answer is a message");
-    let root: acacia_ui_api::UIDirectResult = message.root().expect("a direct result");
-    let result = message.element(root.results, 0).expect("one result");
-    assert_eq!(result.error.get(), None, "the class write is taken");
+    assert_eq!(
+        outer.class_list().add(class_name),
+        Ok(true),
+        "the class write is taken"
+    );
 }

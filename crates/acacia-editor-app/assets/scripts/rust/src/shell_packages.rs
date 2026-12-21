@@ -1,15 +1,9 @@
 use super::*;
 
 impl EditorShell {
-    pub(super) fn poll_package_elements(&mut self, snapshot: &UIPresentationSnapshot, found: &mut Vec<Entity>) {
-        for panel in self.panels.iter_mut() {
-            found.extend(panel.poll(snapshot));
-        }
-    }
-
     pub(super) fn observe_package_panels(
         &mut self,
-        snapshot: &UIPresentationSnapshot,
+        doc: &Document<'_>,
         frames: &WindowInputFrames,
         dock_frame: Option<&dock::DockFrame>,
         session: &SessionHandle,
@@ -18,7 +12,7 @@ impl EditorShell {
         let mut changed = false;
         for panel in self.panels.iter_mut() {
             let visible = shows(dock_frame, panel.dock_panel());
-            if let Some(result) = panel.observe(snapshot, frames, &self.elements, visible, session, now) {
+            if let Some(result) = panel.observe(doc, frames, visible, session, now) {
                 self.notifications.report(now, result);
                 changed = true;
             }

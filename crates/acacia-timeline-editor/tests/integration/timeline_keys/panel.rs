@@ -7,7 +7,6 @@ use acacia_editor::{
     presentation::timeline::TimelineSelection,
     state::{TimelineClipView, TimelinePanelView},
 };
-use acacia_ui_script::UIPresentationCommands;
 
 const FIELDS: &str = "timeline-fields";
 
@@ -150,10 +149,11 @@ impl Panel {
     }
 
     pub(super) fn scroll(&mut self, column: Entity, offset: f32) {
-        self.app
-            .world
-            .resource_mut::<UIPresentationCommands>()
-            .set_scroll_offset(column, [0.0, offset]);
+        {
+            let doc = acacia_ui_mount::engine::document_from_world(&mut self.app.world, self.entity);
+            let element = doc.get_element(column).unwrap();
+            element.set_scroll_offset(glam::Vec2::new(0.0, offset)).unwrap();
+        }
         run_until_idle(&mut self.app);
     }
 

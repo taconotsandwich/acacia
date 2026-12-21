@@ -4,7 +4,7 @@
 use std::path::Path;
 
 use acacia_launcher::project::slug_from_project_name;
-use acacia_ui_script::UICollectionRow;
+use acacia_ui_mount::dom::UICollectionRow;
 
 use super::View;
 use crate::state::LauncherState;

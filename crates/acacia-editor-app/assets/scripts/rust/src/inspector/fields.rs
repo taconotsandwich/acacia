@@ -2,16 +2,14 @@ use std::collections::BTreeMap;
 
 use super::rows::{RowContext, field_row};
 use crate::{
-    collection_elements::CollectionElements,
     component_icons::{IconImages, IconView},
-    elements::Elements,
     thumbnails::ThumbnailTarget,
 };
 use acacia_core::Entity;
 use acacia_editor::presentation::inspector::{FieldFeedback, InspectorPanel, InspectorRow};
 use acacia_editor::state::AssetEntry;
-use acacia_ui_api::UIDocumentInstanceId;
-use acacia_ui_script::{UICollectionRows, UIPresentationCommands, UIPresentationSnapshot};
+use acacia_ui_api::UICollectionKey;
+use acacia_ui_mount::dom::{Document, UICollectionRows};
 
 /// The in-list Add Component button, which the component picker opens over.
 const ADD: &str = "inspector-add";
@@ -21,73 +19,36 @@ pub struct Fields {
     /// The sliders of the shown fields a `Range` bounds.
     pub(super) ranges: super::range::Ranges,
     pub(super) scrub: super::scrub::Scrub,
-    scrub_inputs: CollectionElements,
-    anchors: CollectionElements,
+    add_row_key: Option<String>,
     /// Each section header's icon image and the box it sits in, by row key.
     icons: IconImages,
-    viewport: Option<[f32; 2]>,
-    refresh: bool,
 }
 
 impl Fields {
-    pub fn poll(&mut self, snapshot: &UIPresentationSnapshot) -> Vec<Entity> {
-        let mut found = self.anchors.poll(snapshot);
-        found.extend(self.icons.poll(snapshot));
-        found.extend(self.ranges.poll(snapshot));
-        found.extend(self.scrub_inputs.poll(snapshot));
-        found
-    }
-
-    pub fn clear(&mut self, commands: &mut UIPresentationCommands) {
-        self.anchors.clear(commands);
-        self.icons.clear(commands);
-        self.ranges.clear(commands);
-        self.scrub_inputs.clear(commands);
-        self.scrub.clear();
-    }
-
     /// The section header icons shown now, for the thumbnail pipeline to
     /// draw their images into.
-    pub fn thumbnails(
-        &self,
-        canvas: Entity,
-        snapshot: &UIPresentationSnapshot,
-        elements: &Elements,
-        project: &str,
-    ) -> Vec<ThumbnailTarget> {
-        self.icons
-            .thumbnails(canvas, snapshot, elements.get("inspector-fields"), project)
+    pub fn thumbnails(&self, doc: &Document<'_>, project: &str) -> Vec<ThumbnailTarget> {
+        let view = doc.get_element_by_id("inspector-fields").map(|el| el.entity());
+        self.icons.thumbnails(doc, view, project)
     }
 
     /// The Add Component button in the action band, once it is mounted.
-    pub fn add_button(&self) -> Option<Entity> {
-        self.anchors.get(ADD)
-    }
-
-    pub fn observe(&mut self, snapshot: &UIPresentationSnapshot, elements: &Elements) -> bool {
-        let viewport = elements
-            .get("inspector-fields")
-            .and_then(|id| snapshot.element(id))
-            .filter(|record| record.visible.get())
-            .and_then(|record| record.rect.get().map(|rect| [record.scroll_y, rect.height.get()]));
-        self.ranges.measure(snapshot);
-        let changed = self.viewport != viewport;
-        self.viewport = viewport;
-        self.refresh |= changed;
-        changed
+    pub fn add_button(&self, doc: &Document<'_>) -> Option<Entity> {
+        let key = self.add_row_key.as_deref()?;
+        let view = doc.get_element_by_id("inspector-fields")?;
+        doc.find_collection_item(&view, &UICollectionKey::Text(key.into()), ADD)
+            .map(|el| el.entity())
     }
 
     #[allow(clippy::too_many_arguments)]
     pub fn publish(
         &mut self,
-        commands: &mut UIPresentationCommands,
-        document: UIDocumentInstanceId,
+        doc: &Document<'_>,
         panel: &InspectorPanel,
         feedback: &FieldFeedback,
         assets: &[AssetEntry],
         gui_heights: &BTreeMap<String, f32>,
         collections: &mut UICollectionRows,
-        elements: &Elements,
         cx: RowContext,
     ) {
         let rows = panel.rows.iter().filter(|row| cx.shows(row)).collect::<Vec<_>>();
@@ -112,22 +73,15 @@ impl Fields {
                 )
             })
             .collect();
-        let changed = collections.publish(commands, document, "inspector-fields", published_rows);
-        let refresh = changed || self.refresh;
-        self.refresh = false;
-        let view = elements.get("inspector-fields");
-        let add = rows
+        let changed = collections.publish(doc, "inspector-fields", published_rows);
+        self.add_row_key = rows
             .iter()
             .find(|row| row.editor_kind == "inspector-actions")
-            .filter(|_| cx.node);
-        if let (Some(view), Some(row)) = (view, add) {
-            self.anchors.request(commands, view, ADD.into(), &row.key, ADD, refresh);
-        }
-        self.anchors.retain(commands, |_, _| add.is_some() && view.is_some());
+            .filter(|_| cx.node)
+            .map(|row| row.key.clone());
         self.icons.publish(
-            commands,
+            doc,
             IconView {
-                view,
                 image: "field-icon-image",
                 container: "field-icon",
             },
@@ -135,23 +89,9 @@ impl Fields {
                 .filter(|row| cx.node && row.editor_kind == "section-header")
                 .map(|row| (row.key.as_str(), row.icon_path.as_str())),
             assets,
-            refresh,
+            changed,
         );
-        let mut shown = Vec::new();
-        if let (Some(_), Some([scroll, height])) = (view, self.viewport) {
-            // Unmeasured rows use the 26px estimate; rows measure 24 to 34px.
-            // Cover either bound while virtualization settles its cache. A
-            // component editor's GUI is as tall as its document, so above
-            // one no row can be told off the scroll.
-            let first = if rows.iter().any(|row| row.editor_kind == "component-gui") {
-                0
-            } else {
-                (scroll.max(0.0) / 34.0).floor() as usize
-            };
-            let end = ((scroll.max(0.0) + height) / 24.0).ceil() as usize + 3;
-            shown.extend(rows.iter().copied().take(end).skip(first.saturating_sub(3)));
-        }
-        if let (Some(view), Some((key, channel, text))) = (view, self.scrub.preview_target()) {
+        if let Some((key, channel, text)) = self.scrub.preview_target() {
             let local_id = match channel {
                 None => Some("field-value"),
                 Some(0) => Some("field-channel-0"),
@@ -160,21 +100,13 @@ impl Fields {
                 Some(3) => Some("field-channel-3"),
                 _ => None,
             };
-            if let Some(local_id) = local_id {
-                let slot = format!("{local_id}:{key}");
-                self.scrub_inputs
-                    .request(commands, view, slot.clone(), key, local_id, refresh);
-                if let Some(element) = self.scrub_inputs.get(&slot) {
-                    commands.set_text(element, text);
-                }
-                self.scrub_inputs.retain(commands, |held, _| held == slot);
-            } else {
-                self.scrub_inputs.retain(commands, |_, _| false);
+            if let Some(local_id) = local_id
+                && let Some(view) = doc.get_element_by_id("inspector-fields")
+                && let Some(el) = doc.find_collection_item(&view, &UICollectionKey::Text(key.into()), local_id)
+            {
+                let _ = el.set_value(text);
             }
-        } else {
-            self.scrub_inputs.retain(commands, |_, _| false);
         }
-        self.ranges.publish(commands, view, &shown, refresh);
     }
 }
 

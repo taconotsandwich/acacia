@@ -1,4 +1,3 @@
-use acacia_ui_script::{UICollectionRow, UICollectionRows};
 use std::sync::Arc;
 
 use acacia_core::Resource;
@@ -6,8 +5,8 @@ use acacia_editor_host::{
     profiler_projection as rows, render_coordinator::tick::ProfilerPanelUpdate, session_thread::SessionHandle,
 };
 use acacia_profiler::{ProfilerDetailLevel, ProfilerTarget};
-use acacia_ui_api::{UIDocumentInstanceId, UIPropertyId};
-use acacia_ui_script::{UIEvent, UIPresentationCommands};
+use acacia_ui_api::{UIEvent, UIPropertyId};
+use acacia_ui_mount::dom::{Document, UICollectionRow, UICollectionRows};
 
 use crate::{
     platform::{EditorPlatform, PlatformRequest},
@@ -94,8 +93,7 @@ impl Profiler {
 
     pub fn publish(
         &mut self,
-        commands: &mut UIPresentationCommands,
-        document: UIDocumentInstanceId,
+        doc: &Document<'_>,
         data: &EditorProfiler,
         view: &acacia_editor::presentation::ProfilerView,
         collections: &mut UICollectionRows,
@@ -105,9 +103,9 @@ impl Profiler {
         let target = frame_data.map_or(view.target, |frame| frame.target);
         let gpu_enabled = frame_data.map_or(view.gpu_profiling, |frame| frame.config.gpu_profiling);
         let detail_level = frame_data.map_or(view.detail_level, |frame| frame.config.detail_level);
-        flag(commands, document, "profiler-enabled", enabled);
-        flag(commands, document, "profiler-live", view.follow_live);
-        flag(commands, document, "profiler-gpu-enabled", gpu_enabled);
+        flag(doc, "profiler-enabled", enabled);
+        flag(doc, "profiler-live", view.follow_live);
+        flag(doc, "profiler-gpu-enabled", gpu_enabled);
         for (binding, active) in [
             ("profiler-target-viewport", target == ProfilerTarget::EditorViewport),
             ("profiler-target-play", target == ProfilerTarget::PlayMode),
@@ -122,7 +120,7 @@ impl Profiler {
                 detail_level == ProfilerDetailLevel::Detailed,
             ),
         ] {
-            text(commands, document, binding, if active { "active" } else { "" });
+            text(doc, binding, if active { "active" } else { "" });
         }
 
         let snapshot = frame_data.map(|frame| &frame.snapshot);
@@ -138,18 +136,17 @@ impl Profiler {
             (None, Some(note)) => format!("{target_label} | {note}"),
             (None, None) => format!("{target_label} | No frames captured"),
         };
-        text(commands, document, "profiler-status", &status);
+        text(doc, "profiler-status", &status);
         let bars = snapshot
             .map(|snapshot| rows::frame_summary_rows(&snapshot.summaries, detail.map(|detail| detail.frame_number)))
             .unwrap_or_default();
-        flag(commands, document, "profiler-empty", bars.is_empty());
+        flag(doc, "profiler-empty", bars.is_empty());
         let empty_text = target_note.unwrap_or("No frames captured. Enable Profiling and run or render a frame.");
-        text(commands, document, "profiler-empty-text", empty_text);
+        text(doc, "profiler-empty-text", empty_text);
         // A bar's height comes with its row, so the newest frames stand at
         // theirs on the update they arrive however many arrive together.
         collections.publish(
-            commands,
-            document,
+            doc,
             "profiler-frames",
             bars.iter()
                 .map(|bar| {
@@ -170,8 +167,7 @@ impl Profiler {
         );
         let phases = detail.map(rows::phase_rows).unwrap_or_default();
         collections.publish(
-            commands,
-            document,
+            doc,
             "profiler-phases",
             phases
                 .iter()
@@ -185,8 +181,7 @@ impl Profiler {
         );
         let systems = detail.map(rows::system_rows).unwrap_or_default();
         collections.publish(
-            commands,
-            document,
+            doc,
             "profiler-systems",
             systems
                 .into_iter()
@@ -200,10 +195,9 @@ impl Profiler {
                 .collect(),
         );
         let spans = detail.map(rows::span_rows).unwrap_or_default();
-        flag(commands, document, "profiler-no-spans", spans.is_empty());
+        flag(doc, "profiler-no-spans", spans.is_empty());
         collections.publish(
-            commands,
-            document,
+            doc,
             "profiler-spans",
             spans
                 .iter()
@@ -220,17 +214,15 @@ impl Profiler {
                 .collect(),
         );
         let gpu = detail.map(rows::gpu_pass_rows).unwrap_or_default();
-        flag(commands, document, "profiler-no-gpu", gpu.is_empty());
+        flag(doc, "profiler-no-gpu", gpu.is_empty());
         // The caption widens the column while it shows, as in Slint.
         text(
-            commands,
-            document,
+            doc,
             "profiler-gpu-class",
             if gpu.is_empty() { "uncaptured" } else { "" },
         );
         collections.publish(
-            commands,
-            document,
+            doc,
             "profiler-gpu",
             gpu.into_iter()
                 .enumerate()
@@ -242,10 +234,9 @@ impl Profiler {
                 .collect(),
         );
         let counters = frame_data.map(|frame| frame.counters.as_slice()).unwrap_or_default();
-        flag(commands, document, "profiler-no-counters", counters.is_empty());
+        flag(doc, "profiler-no-counters", counters.is_empty());
         collections.publish(
-            commands,
-            document,
+            doc,
             "profiler-counters",
             counters
                 .iter()
@@ -258,10 +249,9 @@ impl Profiler {
                 .collect(),
         );
         let gauges = frame_data.map(|frame| frame.gauges.as_slice()).unwrap_or_default();
-        flag(commands, document, "profiler-no-gauges", gauges.is_empty());
+        flag(doc, "profiler-no-gauges", gauges.is_empty());
         collections.publish(
-            commands,
-            document,
+            doc,
             "profiler-gauges",
             gauges
                 .iter()

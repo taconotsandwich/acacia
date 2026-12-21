@@ -1,4 +1,4 @@
-use crate::presentation::PresentationPayload;
+use crate::presentation::{EditorDomOp, PresentationPayload};
 
 impl super::SessionHandle {
     /// Hand the session thread what the shell's world presents to it, and
@@ -13,7 +13,7 @@ impl super::SessionHandle {
         canvases: std::collections::BTreeMap<String, acacia_core::Entity>,
         overlays: OverlayCanvasMap,
         settings_page: Option<(u64, acacia_core::Entity)>,
-    ) -> Option<Vec<Vec<u8>>> {
+    ) -> Option<Vec<EditorDomOp>> {
         let (taken, took) = std::sync::mpsc::channel();
         let feed = self.feed.clone();
         self.run_state(move |state| {

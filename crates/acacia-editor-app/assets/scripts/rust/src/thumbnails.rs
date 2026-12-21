@@ -1,6 +1,7 @@
 use acacia_core::{Entity, Resource};
-use acacia_ui_api::UIElementRect;
-use acacia_ui_script::UIPresentationSnapshot;
+use acacia_ui_api::DomRect;
+use acacia_ui_mount::dom::Document;
+use acacia_ui_mount::engine::{element_is_shown, element_layout_rect};
 
 #[derive(Clone)]
 pub struct ThumbnailTarget {
@@ -20,23 +21,23 @@ impl Resource for EditorThumbnails {}
 
 /// The rect of the scroll view `view` while it shows, which the images
 /// drawn inside it are clipped to.
-pub fn clip(snapshot: &UIPresentationSnapshot, view: Option<Entity>) -> Option<UIElementRect> {
-    let record = snapshot.element(view?)?;
-    record.rect.get().filter(|_| record.visible.get())
+pub fn clip(doc: &Document<'_>, view: Option<Entity>) -> Option<DomRect> {
+    let el = doc.get_element(view?)?;
+    element_is_shown(&el).then(|| element_layout_rect(&el)).flatten()
 }
 
 /// Whether `container` is laid out, visible and inside `clip`, so an image
 /// drawn into it would be seen.
-pub fn shown(snapshot: &UIPresentationSnapshot, clip: &UIElementRect, container: Entity) -> bool {
-    snapshot
-        .element(container)
-        .and_then(|record| record.rect.get().filter(|_| record.visible.get()))
+pub fn shown(doc: &Document<'_>, clip: &DomRect, container: Entity) -> bool {
+    doc.get_element(container)
+        .filter(|el| element_is_shown(el))
+        .and_then(|el| element_layout_rect(&el))
         .is_some_and(|rect| {
-            rect.width.get() > 0.0
-                && rect.height.get() > 0.0
-                && rect.x < clip.x + clip.width.get()
-                && rect.x + rect.width.get() > clip.x
-                && rect.y < clip.y + clip.height.get()
-                && rect.y + rect.height.get() > clip.y
+            rect.width > 0.0
+                && rect.height > 0.0
+                && rect.x < clip.x + clip.width
+                && rect.x + rect.width > clip.x
+                && rect.y < clip.y + clip.height
+                && rect.y + rect.height > clip.y
         })
 }

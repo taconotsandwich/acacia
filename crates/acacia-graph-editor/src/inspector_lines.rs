@@ -60,15 +60,15 @@ pub(crate) fn paint<T: EditorWindow>(
     painted: &mut Vec<(String, String)>,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     // The canvas mounts after the window opens.
-    let Some(presentation) = gui.presentation()? else {
+    let Some(document) = gui.document()? else {
         return Ok(());
     };
     if lines == *painted {
         return Ok(());
     }
     for (element, text) in &lines {
-        if let Some(element) = presentation.find_element(element)? {
-            presentation.set_text(element, text)?;
+        if let Some(element) = document.get_element_by_id(element)? {
+            element.set_text_content(text)?;
         }
     }
     gui.request_repaint()?;

@@ -11,35 +11,36 @@ use acacia_events::{
     DispatchPhase, EngineEventQueue, EntityEventCallback, EntityEventContext, EventListeners, ListenerId,
     ListenerOptions, PropagationOutcome, ancestor_chain, dispatch_on_parent_chain, propagate,
 };
+use acacia_ui_api::engine::{prepare_synthetic_event, ui_listener_id};
 use acacia_ui_api::{
-    AbiType, UIBool, UICommandError, UIDispatchOutcome, UIDispatchPhase, UIEventKey, UIListenerCall,
-    UIListenerCallback, UIListenerHostKind, UIListenerId, UIListenerOptions, dom_event_name, is_dom_event_name,
+    UICommandError, UIDispatchOutcome, UIDispatchPhase, UIEvent, UIEventKey, UIListenerCall, UIListenerCallback,
+    UIListenerHostKind, UIListenerId, UIListenerOptions, dom_event_name,
 };
 
-use super::{BorrowedSource, DeliveryTarget, UIAction, UIActionSource, action_for_delivery};
+use super::{UIAction, UIActionSource, ui_event_for_delivery};
 use crate::{MountedUIInstance, UIDocumentStore};
 
 fn to_listener_id(id: UIListenerId) -> Option<ListenerId> {
     ListenerId::from_raw(id.value())
 }
 
-fn to_ui_listener_id(id: ListenerId) -> UIListenerId {
-    UIListenerId::abi_read(&id.value().to_le_bytes()).expect("u64 decodes as UIListenerId")
+const fn to_ui_listener_id(id: ListenerId) -> UIListenerId {
+    ui_listener_id(id.value())
 }
 
-fn to_event_options(options: UIListenerOptions) -> ListenerOptions {
+const fn to_event_options(options: UIListenerOptions) -> ListenerOptions {
     ListenerOptions {
-        capture: options.capture.get(),
-        passive: options.passive.get(),
-        once: options.once.get(),
+        capture: options.capture,
+        passive: options.passive,
+        once: options.once,
     }
 }
 
-fn to_ui_options(options: ListenerOptions) -> UIListenerOptions {
+const fn to_ui_options(options: ListenerOptions) -> UIListenerOptions {
     UIListenerOptions {
-        capture: UIBool::new(options.capture),
-        passive: UIBool::new(options.passive),
-        once: UIBool::new(options.once),
+        capture: options.capture,
+        passive: options.passive,
+        once: options.once,
     }
 }
 
@@ -52,11 +53,19 @@ const fn to_ui_dispatch_phase(phase: DispatchPhase) -> UIDispatchPhase {
 }
 
 /// Payload carried through [`dispatch_on_parent_chain`] for UI events.
-struct UIDispatchPayload {
-    action: UIAction,
-    target_source: UIActionSource,
-    arena: Vec<u8>,
-    frame: u64,
+enum UIDispatchPayload {
+    Queued {
+        action: UIAction,
+        target_source: UIActionSource,
+        frame: u64,
+    },
+    Synthetic {
+        canvas: Entity,
+        target: Entity,
+        window: u64,
+        authored_id: String,
+        event: UIEvent,
+    },
 }
 
 /// Adapter storing a [`UIListenerCallback`] inside [`EventListeners`].
@@ -70,45 +79,125 @@ impl EntityEventCallback for UIEntityListenerCallback {
         let Some(payload) = event.downcast_ref::<UIDispatchPayload>() else {
             return;
         };
-        if self.canvas != payload.action.canvas {
-            return;
+        match payload {
+            UIDispatchPayload::Queued {
+                action,
+                target_source,
+                frame,
+            } => {
+                if self.canvas != action.canvas {
+                    return;
+                }
+                let Some(ui_event) = ui_event_for_delivery(
+                    *frame,
+                    0,
+                    context.current_target,
+                    target_source,
+                    action,
+                    to_ui_dispatch_phase(context.phase),
+                ) else {
+                    return;
+                };
+                let mut ui_outcome = UIDispatchOutcome {
+                    default_prevented: outcome.default_prevented,
+                    propagation_stopped: outcome.propagation_stopped,
+                    immediate_propagation_stopped: outcome.immediate_propagation_stopped,
+                };
+                self.inner.call(
+                    world,
+                    UIListenerCall {
+                        canvas: action.canvas,
+                        options: to_ui_options(context.options),
+                        event: &ui_event,
+                    },
+                    &mut ui_outcome,
+                );
+                outcome.default_prevented = ui_outcome.default_prevented;
+                outcome.propagation_stopped = ui_outcome.propagation_stopped;
+                outcome.immediate_propagation_stopped = ui_outcome.immediate_propagation_stopped;
+            }
+            UIDispatchPayload::Synthetic {
+                canvas,
+                target,
+                window,
+                authored_id,
+                event,
+            } => {
+                if self.canvas != *canvas {
+                    return;
+                }
+                let mut prepared = event.clone();
+                let mut ui_outcome = UIDispatchOutcome {
+                    default_prevented: outcome.default_prevented,
+                    propagation_stopped: outcome.propagation_stopped,
+                    immediate_propagation_stopped: outcome.immediate_propagation_stopped,
+                };
+                prepare_synthetic_event(
+                    &mut prepared,
+                    *canvas,
+                    *target,
+                    context.current_target,
+                    *window,
+                    authored_id.clone(),
+                    to_ui_dispatch_phase(context.phase),
+                    context.options.passive,
+                    PropagationOutcome {
+                        default_prevented: ui_outcome.default_prevented,
+                        propagation_stopped: ui_outcome.propagation_stopped,
+                        immediate_propagation_stopped: ui_outcome.immediate_propagation_stopped,
+                    },
+                );
+                self.inner.call(
+                    world,
+                    UIListenerCall {
+                        canvas: *canvas,
+                        options: to_ui_options(context.options),
+                        event: &prepared,
+                    },
+                    &mut ui_outcome,
+                );
+                outcome.default_prevented = ui_outcome.default_prevented;
+                outcome.propagation_stopped = ui_outcome.propagation_stopped;
+                outcome.immediate_propagation_stopped = ui_outcome.immediate_propagation_stopped;
+            }
         }
-        let Some((record, arena)) = action_for_delivery(
-            DeliveryTarget {
-                frame: payload.frame,
-                sequence: 0,
-                current_target: context.current_target,
-                target: BorrowedSource::from(&payload.target_source),
-                dispatch_phase: to_ui_dispatch_phase(context.phase),
-            },
-            &payload.action,
-            &payload.arena,
-            Vec::new(),
-        ) else {
-            return;
-        };
-        let mut ui_outcome = UIDispatchOutcome {
-            default_prevented: outcome.default_prevented,
-            propagation_stopped: outcome.propagation_stopped,
-            immediate_propagation_stopped: outcome.immediate_propagation_stopped,
-        };
-        self.inner.call(
-            world,
-            UIListenerCall {
-                canvas: payload.action.canvas,
-                options: to_ui_options(context.options),
-                action: record,
-                arena: &arena,
-            },
-            &mut ui_outcome,
-        );
-        outcome.default_prevented = ui_outcome.default_prevented;
-        outcome.propagation_stopped = ui_outcome.propagation_stopped;
-        outcome.immediate_propagation_stopped = ui_outcome.immediate_propagation_stopped;
     }
 
     fn as_any(&self) -> Option<&dyn Any> {
         Some(self)
+    }
+}
+
+/// Dispatch a synthetic DOM event synchronously along `target`'s `Parent` chain.
+pub(crate) fn dispatch_synthetic(
+    world: &mut World,
+    canvas: Entity,
+    target: Entity,
+    window: u64,
+    authored_id: String,
+    event: &mut UIEvent,
+) -> UIDispatchOutcome {
+    let payload = UIDispatchPayload::Synthetic {
+        canvas,
+        target,
+        window,
+        authored_id,
+        event: event.clone(),
+    };
+    let prop = dispatch_on_parent_chain(world, target, event.event_type(), event.bubbles(), &payload);
+    if prop.default_prevented {
+        event.prevent_default();
+    }
+    if prop.propagation_stopped {
+        event.stop_propagation();
+    }
+    if prop.immediate_propagation_stopped {
+        event.stop_immediate_propagation();
+    }
+    UIDispatchOutcome {
+        default_prevented: prop.default_prevented,
+        propagation_stopped: prop.propagation_stopped,
+        immediate_propagation_stopped: prop.immediate_propagation_stopped,
     }
 }
 
@@ -169,7 +258,7 @@ impl MountedUIInstance {
         callback: Arc<dyn UIListenerCallback>,
     ) -> Result<UIListenerId, UICommandError> {
         let entity = self.resolve(world, element)?;
-        if !is_dom_event_name(event_type) {
+        if event_type.is_empty() {
             return Err(UICommandError::TransactionRejected);
         }
         let wrapped: Arc<dyn EntityEventCallback> = Arc::new(UIEntityListenerCallback {
@@ -191,7 +280,7 @@ impl MountedUIInstance {
         callback: Arc<dyn UIListenerCallback>,
     ) -> Result<UIListenerId, UICommandError> {
         let entity = self.resolve(world, element)?;
-        if !is_dom_event_name(event_type) {
+        if event_type.is_empty() {
             return Err(UICommandError::TransactionRejected);
         }
         let Some(mut listeners) = world.resources().borrow_mut::<EventListeners>() else {
@@ -218,15 +307,43 @@ impl MountedUIInstance {
         let Ok(entity) = self.resolve(world, element) else {
             return false;
         };
-        let Some(id) = to_listener_id(listener) else {
-            return false;
-        };
-        world
-            .resources()
-            .borrow_mut::<EventListeners>()
-            .is_some_and(|mut listeners| listeners.remove(entity, id))
+        remove_reserved_event_listener_in_world(world, entity, listener)
     }
+}
 
+pub(crate) fn add_reserved_event_listener_in_world(
+    world: &World,
+    canvas: Entity,
+    entity: Entity,
+    event_type: &str,
+    options: UIListenerOptions,
+    callback: Arc<dyn UIListenerCallback>,
+) -> Result<UIListenerId, UICommandError> {
+    if event_type.is_empty() {
+        return Err(UICommandError::TransactionRejected);
+    }
+    let Some(mut listeners) = world.resources().borrow_mut::<EventListeners>() else {
+        return Err(UICommandError::TransactionRejected);
+    };
+    let wrapped: Arc<dyn EntityEventCallback> = Arc::new(UIEntityListenerCallback {
+        canvas,
+        inner: callback,
+    });
+    let id = listeners.add(entity, event_type, to_event_options(options), 0, wrapped);
+    Ok(to_ui_listener_id(id))
+}
+
+pub(crate) fn remove_reserved_event_listener_in_world(world: &World, entity: Entity, listener: UIListenerId) -> bool {
+    let Some(id) = to_listener_id(listener) else {
+        return false;
+    };
+    world
+        .resources()
+        .borrow_mut::<EventListeners>()
+        .is_some_and(|mut listeners| listeners.remove(entity, id))
+}
+
+impl MountedUIInstance {
     pub(crate) fn has_code_listener(
         &self,
         world: &World,
@@ -307,7 +424,6 @@ fn has_entity_path_listener(
 pub(super) struct PendingEvent {
     pub(super) action: UIAction,
     pub(super) source: UIActionSource,
-    pub(super) arena: Vec<u8>,
 }
 
 #[derive(Default)]
@@ -364,10 +480,9 @@ fn dispatch(world: &mut World, mut pending: PendingEvent) -> UIDispatchOutcome {
         {
             pending.source.ancestors = UIActionSource::ancestors_of(world, state, target);
         }
-        let payload = UIDispatchPayload {
+        let payload = UIDispatchPayload::Queued {
             action: pending.action,
             target_source: pending.source,
-            arena: pending.arena,
             frame,
         };
         let prop_outcome = dispatch_on_parent_chain(world, target, event_type, bubbles, &payload);
@@ -390,10 +505,9 @@ fn dispatch(world: &mut World, mut pending: PendingEvent) -> UIDispatchOutcome {
     if captured_ancestors.is_empty() {
         return UIDispatchOutcome::default();
     }
-    let payload = UIDispatchPayload {
+    let payload = UIDispatchPayload::Queued {
         action: pending.action,
         target_source: pending.source,
-        arena: pending.arena,
         frame,
     };
     let prop_outcome = propagate(&captured_ancestors, target, bubbles, |node, phase, capture, outcome| {

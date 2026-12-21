@@ -11,123 +11,111 @@ const ROWS: &str = concat!(
     r#"</div></body></html>"#,
 );
 
-/// The elements a served `FindAll` answered, read out of the snapshot's own
-/// arena.
-fn served_elements(world: &World, command: UICommandId) -> Vec<Entity> {
-    let UICommandResultValueData::Elements(list) = served(world, command) else {
-        panic!("expected an element list");
-    };
-    arena_slice(snapshot(world).arena(), list)
-        .expect("published elements name the snapshot's own arena")
-        .into_iter()
-        .map(u64_to_entity)
-        .collect()
-}
-
-/// One `FindAll` command for `selector`, written into `writer`'s arena.
-fn find_all_command(
-    writer: &mut acacia_ui_api::UIMessageWriter,
-    document_instance: acacia_ui_api::UIDocumentInstanceId,
-    selector: &str,
-) -> acacia_ui_api::UIPresentationCommandData {
-    acacia_ui_api::UIPresentationCommandData::FindAll(acacia_ui_api::UICommandFindAll {
-        command: UICommandId::new(1),
-        document_instance,
-        selector: writer.push_str(selector).unwrap(),
-    })
-}
-
 #[test]
 fn find_all_answers_every_match_in_document_order() {
     let (mut world, canvas) = world(ROWS);
-    let instance = collection_instance(&world, canvas);
-    let (rows, listed, nothing) = queue(&mut world, |commands| {
-        (
-            commands.find_all(instance, ".row"),
-            commands.find_all(instance, "#second, label.row"),
-            commands.find_all(instance, ".absent"),
-        )
-    });
-    frame(&mut world);
-    let [first, second, third] =
-        ["first", "second", "third"].map(|id| element(&world, canvas, id));
-    assert_eq!(served_elements(&world, rows), [first, second, third]);
+    let doc = document_from_world(&mut world, canvas);
+    let [first, second, third] = ["first", "second", "third"].map(|id| doc.get_element_by_id(id).unwrap().entity());
+
     assert_eq!(
-        served_elements(&world, listed),
+        doc.query_selector_all(".row")
+            .iter()
+            .map(acacia_ui_mount::Element::entity)
+            .collect::<Vec<_>>(),
+        [first, second, third]
+    );
+    assert_eq!(
+        doc.query_selector_all("#second, label.row")
+            .iter()
+            .map(acacia_ui_mount::Element::entity)
+            .collect::<Vec<_>>(),
         [first, second],
         "each match is answered once, in document order"
     );
-    assert_eq!(
-        served(&world, nothing),
-        UICommandResultValueData::Elements(acacia_ui_api::UISliceRef::EMPTY),
-        "a selector that matches nothing is served an empty list"
+    assert!(
+        doc.query_selector_all(".absent").is_empty(),
+        "a selector that matches nothing returns an empty list"
     );
+    assert_eq!(doc.query_selector(".row").map(|el| el.entity()), Some(first));
+    assert!(doc.query_selector(".absent").is_none());
 }
 
 #[test]
-fn find_all_sees_the_writes_queued_before_it() {
+fn find_all_sees_the_writes_before_it() {
     let (mut world, canvas) = world(ROWS);
-    let instance = collection_instance(&world, canvas);
-    let third = element(&world, canvas, "third");
-    let (before, after) = queue(&mut world, |commands| {
-        let before = commands.find_all(instance, ".picked");
-        commands.set_class(third, "picked", true);
-        (before, commands.find_all(instance, ".row.picked"))
-    });
-    frame(&mut world);
-    assert!(served_elements(&world, before).is_empty());
-    assert_eq!(served_elements(&world, after), [third]);
-}
-
-#[test]
-fn find_all_refuses_a_source_that_is_no_selector_and_a_document_that_is_absent() {
-    let (mut world, canvas) = world(ROWS);
-    let instance = collection_instance(&world, canvas);
-    let absent = acacia_ui_api::UIDocumentInstanceId::new(u64::MAX);
-    let (broken, foreign) = queue(&mut world, |commands| {
-        (
-            commands.find_all(instance, "label["),
-            commands.find_all(absent, ".row"),
-        )
-    });
-    frame(&mut world);
-    assert_eq!(refused(&world, broken), UICommandError::WrongValueKind);
-    assert_eq!(refused(&world, foreign), UICommandError::UnknownElement);
-}
-
-#[test]
-fn a_direct_find_all_answer_owns_the_elements_it_names() {
-    let (mut world, canvas) = world(ROWS);
-    let instance = collection_instance(&world, canvas);
-    let read = batch(|writer| vec![find_all_command(writer, instance, "label")]);
-    let answer = crate::execute_presentation_message(&mut world, &read, &mut |_| None).expect("the batch decodes");
-    let message = acacia_ui_api::UIMessage::parse(&answer).expect("the answer is a message");
-    let root: acacia_ui_api::UIDirectResult = message.root().expect("a direct result");
-    let result = message.element(root.results, 0).expect("one result");
-    let UICommandResultValueData::Elements(list) = result.value.data().expect("a value decodes")
-    else {
-        panic!("expected an element list");
+    let third_entity = {
+        let doc = document_from_world(&mut world, canvas);
+        let third = doc.get_element_by_id("third").unwrap();
+        assert!(doc.query_selector_all(".picked").is_empty());
+        assert_eq!(third.class_list().add("picked"), Ok(true));
+        assert_eq!(
+            doc.query_selector_all(".row.picked")
+                .iter()
+                .map(acacia_ui_mount::Element::entity)
+                .collect::<Vec<_>>(),
+            [third.entity()]
+        );
+        third.entity()
     };
+    frame(&mut world);
+
     assert_eq!(
-        message.list(list),
-        Ok(vec![
-            entity_to_u64(element(&world, canvas, "first")),
-            entity_to_u64(element(&world, canvas, "second")),
-        ]),
-        "the elements are in the answer itself, not in the arena the command ran with"
+        document_from_world(&mut world, canvas)
+            .query_selector_all(".row.picked")
+            .iter()
+            .map(acacia_ui_mount::Element::entity)
+            .collect::<Vec<_>>(),
+        [third_entity]
     );
 }
 
 #[test]
-fn a_proxy_leaves_find_all_to_the_world() {
-    let (world, canvas) = world(ROWS);
-    let instance = collection_instance(&world, canvas);
-    let (_, proxy) = presenting(&world, canvas);
-    let read = batch(|writer| vec![find_all_command(writer, instance, ".row")]);
+fn find_all_handles_invalid_selector_and_unmounted_document() {
+    let (mut world, canvas) = world(ROWS);
+    {
+        let doc = document_from_world(&mut world, canvas);
+        assert!(doc.query_selector_all("label[").is_empty());
+        assert!(doc.query_selector("label[").is_none());
+    }
+    {
+        let store = world.resource::<UIDocumentStore>();
+        let state = store.get(canvas).unwrap();
+        assert_eq!(state.query_selector_all_in(&world, state.root(), "label["), None);
+        assert_eq!(
+            state.query_selector_all_in(&world, state.root(), ".absent"),
+            Some(Vec::new())
+        );
+    }
+
+    let unmounted = document_from_world(&mut world, Entity::PLACEHOLDER);
+    assert!(!unmounted.is_mounted());
+    assert!(unmounted.query_selector_all(".row").is_empty());
+}
+
+#[test]
+fn scoped_query_selector_all_restricts_matches_to_descendants() {
+    let (mut world, canvas) = world(ROWS);
+    let doc = document_from_world(&mut world, canvas);
+    let list = doc.get_element_by_id("list").unwrap();
+    let first = doc.get_element_by_id("first").unwrap().entity();
+    let second = doc.get_element_by_id("second").unwrap().entity();
+
     assert_eq!(
-        proxy.execute(&read),
-        Err(UIProxyError::NeedsWorld(
-            acacia_ui_api::UIPresentationCommandKind::FindAll
-        ))
+        doc.query_selector_all("label")
+            .iter()
+            .map(acacia_ui_mount::Element::entity)
+            .collect::<Vec<_>>(),
+        [first, second]
+    );
+    assert_eq!(
+        list.query_selector_all("label")
+            .iter()
+            .map(acacia_ui_mount::Element::entity)
+            .collect::<Vec<_>>(),
+        [first, second]
+    );
+    assert!(
+        list.query_selector_all("#list").is_empty(),
+        "an element's own query_selector_all searches only its descendants"
     );
 }

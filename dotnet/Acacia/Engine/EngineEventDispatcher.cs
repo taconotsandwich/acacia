@@ -525,7 +525,7 @@ internal static class EngineEventDispatcher
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
     private static void DispatchUI(in FfiEngineEvent evt, ReadOnlySpan<byte> payload)
     {
-        UI.UIEvent uiEvent = UI.UIWire.ReadEngineUIEvent(payload, evt.Frame, evt.Sequence);
+        UI.UIEvent uiEvent = UI.UIEventCodec.Read(payload, evt.Frame, evt.Sequence);
         Events.Send(uiEvent);
         if (TryLiveNode(evt.SourceEntity) is { } node)
         {

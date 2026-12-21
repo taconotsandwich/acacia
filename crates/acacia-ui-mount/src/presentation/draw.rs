@@ -25,6 +25,55 @@ pub struct UIDrawItem {
 }
 
 impl UIDrawItem {
+    /// SVG path data placed at `origin`, filled and then stroked.
+    pub fn path(
+        data: impl Into<String>,
+        origin: [f32; 2],
+        fill: Color,
+        stroke: Color,
+        stroke_width: f32,
+        fill_rule: UIFillRule,
+    ) -> Self {
+        Self {
+            kind: UIDrawKind::Path,
+            fill_rule,
+            bounds: [origin[0], origin[1], 0.0, 0.0],
+            fill,
+            stroke,
+            stroke_width,
+            font_size: 0.0,
+            data: data.into(),
+        }
+    }
+
+    /// A rectangle of `bounds` (`[x, y, width, height]`), filled and then stroked.
+    pub fn rect(bounds: [f32; 4], fill: Color, stroke: Color, stroke_width: f32) -> Self {
+        Self {
+            kind: UIDrawKind::Rect,
+            fill_rule: UIFillRule::NonZero,
+            bounds,
+            fill,
+            stroke,
+            stroke_width,
+            font_size: 0.0,
+            data: String::new(),
+        }
+    }
+
+    /// Text drawn at `origin` in `font_size` and `color`, wrapping at `wrap_width` when positive.
+    pub fn text(text: impl Into<String>, origin: [f32; 2], font_size: f32, color: Color, wrap_width: f32) -> Self {
+        Self {
+            kind: UIDrawKind::Text,
+            fill_rule: UIFillRule::NonZero,
+            bounds: [origin[0], origin[1], wrap_width, 0.0],
+            fill: color,
+            stroke: Color::new(0.0, 0.0, 0.0, 0.0),
+            stroke_width: 0.0,
+            font_size,
+            data: text.into(),
+        }
+    }
+
     fn drawable(&self) -> bool {
         let finite = self
             .bounds

@@ -2,13 +2,12 @@ use std::collections::BTreeSet;
 
 use acacia_core::Entity;
 use acacia_editor::state::EditorPanelSnapshot;
-use acacia_ui_api::{UIDocumentInstanceId, UIPropertyId};
-use acacia_ui_script::{UICollectionRow, UICollectionRows, UIEvent, UIPresentationCommands, UIPresentationSnapshot};
+use acacia_ui_api::{UIEvent, UIPropertyId};
+use acacia_ui_mount::dom::{Document, UICollectionRow, UICollectionRows};
+use acacia_ui_mount::engine::{element_is_shown, element_layout_rect};
 use acacia_window::{WindowMenu, WindowMenuEntry};
 
-use crate::{
-    authoring::EditorAuthoring, dock::DockFrame, elements::Elements, follow_up::FollowUp, presentation, ui_event,
-};
+use crate::{authoring::EditorAuthoring, dock::DockFrame, follow_up::FollowUp, presentation, ui_event};
 
 const MAX_DEFAULT_PER_DYNAMIC_KIND: usize = 32;
 const MAX_RESULTS: usize = 80;
@@ -62,16 +61,15 @@ impl CommandPalette {
         self.dirty || (self.open && self.focus_attempts > 0)
     }
 
-    pub fn observe(&mut self, snapshot: &UIPresentationSnapshot, elements: &Elements) -> bool {
+    pub fn observe(&mut self, doc: &Document<'_>) -> bool {
         if !self.open {
             self.viewport = None;
             return false;
         }
-        let next = elements
-            .get("command-palette-results")
-            .and_then(|id| snapshot.element(id))
-            .filter(|record| record.visible.get())
-            .and_then(|record| record.rect.get().map(|rect| [record.scroll_y, rect.height.get()]));
+        let next = doc
+            .get_element_by_id("command-palette-results")
+            .filter(|el| element_is_shown(el))
+            .and_then(|el| element_layout_rect(&el).map(|rect| [el.scroll_offset().y, rect.height]));
         let changed = self.viewport != next;
         self.viewport = next;
         changed
@@ -94,7 +92,7 @@ impl CommandPalette {
         self.catalog = build_catalog(snapshot, menus, dock_frame, authoring);
     }
 
-    pub fn close(&mut self, commands: Option<&mut UIPresentationCommands>) {
+    pub fn close(&mut self, doc: Option<&Document<'_>>) {
         if !self.open {
             return;
         }
@@ -105,26 +103,22 @@ impl CommandPalette {
         self.scroll_to = false;
         self.reset_scroll = false;
         self.dirty = true;
-        if let Some(commands) = commands
-            && let Some(dialog) = self.dialog.take()
+        if let Some(doc) = doc
+            && let Some(dialog_entity) = self.dialog.take()
+            && let Some(dialog) = doc.get_element(dialog_entity)
         {
-            commands.close_popup(dialog);
+            let _ = dialog.close();
         }
     }
 
-    pub fn handle_event(
-        &mut self,
-        event: &UIEvent,
-        elements: &Elements,
-        mut commands: Option<&mut UIPresentationCommands>,
-    ) -> Option<PaletteEvent> {
+    pub fn handle_event(&mut self, event: &UIEvent, doc: &Document<'_>) -> Option<PaletteEvent> {
         if !self.open {
             return None;
         }
         let id = event.authored_id();
         if id == "command-palette-dialog" && ui_event::is_popup_close(event) {
             self.dialog = None;
-            self.close(commands.as_deref_mut());
+            self.close(Some(doc));
             return Some(PaletteEvent::Consumed);
         }
         if id == "command-palette-input"
@@ -140,7 +134,7 @@ impl CommandPalette {
             return Some(PaletteEvent::Consumed);
         }
         if id == "command-palette-input" && event.event_type() == "submit" {
-            if let Some(target) = self.take_selected(commands.as_deref_mut()) {
+            if let Some(target) = self.take_selected(Some(doc)) {
                 return Some(PaletteEvent::Activate(target));
             }
             return Some(PaletteEvent::Consumed);
@@ -149,12 +143,12 @@ impl CommandPalette {
             && event.event_type() == "command"
         {
             if cmd.command == acacia_ui_api::UIActionId::from_name("--command-palette-cancel") {
-                self.close(commands.as_deref_mut());
+                self.close(Some(doc));
                 return Some(PaletteEvent::Consumed);
             }
             if cmd.command == acacia_ui_api::UIActionId::from_name("--command-palette-select")
                 && let Some(key) = ui_event::item_text_key(event)
-                && let Some(target) = self.take_by_key(key, commands.as_deref_mut())
+                && let Some(target) = self.take_by_key(key, Some(doc))
             {
                 return Some(PaletteEvent::Activate(target));
             }
@@ -162,9 +156,9 @@ impl CommandPalette {
         if event.event_type() == "click"
             && event
                 .collection_view()
-                .is_some_and(|view| Some(view) == elements.get("command-palette-results"))
+                .is_some_and(|view| Some(view) == doc.get_element_by_id("command-palette-results").map(|e| e.entity()))
             && let Some(key) = ui_event::item_text_key(event)
-            && let Some(target) = self.take_by_key(key, commands)
+            && let Some(target) = self.take_by_key(key, Some(doc))
         {
             return Some(PaletteEvent::Activate(target));
         }
@@ -175,18 +169,18 @@ impl CommandPalette {
         &mut self,
         presses: &[acacia_window::WindowKeyPress],
         focused: Option<Entity>,
-        elements: &Elements,
-        commands: &mut UIPresentationCommands,
+        doc: &Document<'_>,
     ) -> Option<PaletteTarget> {
         if !self.open {
             return None;
         }
+        let input = doc.get_element_by_id("command-palette-input").map(|el| el.entity());
         for press in presses {
             match press.control_path.as_str() {
                 "Keyboard/ArrowDown" => self.move_selection(1),
                 "Keyboard/ArrowUp" => self.move_selection(-1),
-                "Keyboard/Enter" if focused != elements.get("command-palette-input") => {
-                    if let Some(target) = self.take_selected(Some(commands)) {
+                "Keyboard/Enter" if focused != input => {
+                    if let Some(target) = self.take_selected(Some(doc)) {
                         return Some(target);
                     }
                 }
@@ -198,29 +192,29 @@ impl CommandPalette {
 
     pub fn publish(
         &mut self,
-        commands: &mut UIPresentationCommands,
-        document: UIDocumentInstanceId,
+        doc: &Document<'_>,
         _window: Option<u64>,
-        elements: &Elements,
         collections: &mut UICollectionRows,
         follow_up: &mut FollowUp,
     ) {
         self.dirty = false;
-        presentation::text(commands, document, "command-palette-query", &self.query);
+        presentation::text(doc, "command-palette-query", &self.query);
         if !self.open {
-            if let Some(dialog) = self.dialog.take() {
-                commands.close_popup(dialog);
+            if let Some(dialog_entity) = self.dialog.take()
+                && let Some(dialog) = doc.get_element(dialog_entity)
+            {
+                let _ = dialog.close();
             }
-            presentation::flag(commands, document, "command-palette-has-results", false);
-            presentation::flag(commands, document, "command-palette-empty", false);
-            collections.publish(commands, document, "command-palette-results", Vec::new());
+            presentation::flag(doc, "command-palette-has-results", false);
+            presentation::flag(doc, "command-palette-empty", false);
+            collections.publish(doc, "command-palette-results", Vec::new());
             return;
         }
-        if let Some(dialog) = elements.get("command-palette-dialog")
-            && self.dialog != Some(dialog)
+        if let Some(dialog) = doc.get_element_by_id("command-palette-dialog")
+            && self.dialog != Some(dialog.entity())
         {
-            commands.open_modal(dialog, None);
-            self.dialog = Some(dialog);
+            let _ = dialog.show_modal();
+            self.dialog = Some(dialog.entity());
         }
         let filtered = self.filtered();
         let has_results = !filtered.is_empty();
@@ -229,13 +223,13 @@ impl CommandPalette {
         } else {
             0
         };
-        presentation::flag(commands, document, "command-palette-has-results", has_results);
+        presentation::flag(doc, "command-palette-has-results", has_results);
         let count = match filtered.len() {
             1 => String::from("1 match"),
             count => format!("{count} matches"),
         };
-        presentation::text(commands, document, "command-palette-count", &count);
-        presentation::flag(commands, document, "command-palette-empty", !has_results);
+        presentation::text(doc, "command-palette-count", &count);
+        presentation::flag(doc, "command-palette-empty", !has_results);
         let rows: Vec<_> = filtered
             .iter()
             .enumerate()
@@ -251,28 +245,28 @@ impl CommandPalette {
             .collect();
         let _ = filtered;
         self.selected = selected;
-        collections.publish(commands, document, "command-palette-results", rows);
-        if let Some(list) = elements.get("command-palette-results") {
+        collections.publish(doc, "command-palette-results", rows);
+        if let Some(list) = doc.get_element_by_id("command-palette-results") {
             if std::mem::take(&mut self.reset_scroll) {
-                commands.set_scroll_offset(list, [0.0, 0.0]);
+                let _ = list.set_scroll_offset([0.0, 0.0].into());
             } else if std::mem::take(&mut self.scroll_to) {
                 let top = self.selected as f32 * ROW_HEIGHT;
                 let bottom = top + ROW_HEIGHT;
                 let [scroll_y, height] = self.viewport.unwrap_or([0.0, 320.0]);
                 if top < scroll_y {
-                    commands.set_scroll_offset(list, [0.0, top]);
+                    let _ = list.set_scroll_offset([0.0, top].into());
                 } else if height > 0.0 && bottom > scroll_y + height {
-                    commands.set_scroll_offset(list, [0.0, (bottom - height).max(0.0)]);
+                    let _ = list.set_scroll_offset([0.0, (bottom - height).max(0.0)].into());
                 }
             }
         }
         if self.focus_attempts > 0
-            && let Some(input) = elements.get("command-palette-input")
+            && let Some(input) = doc.get_element_by_id("command-palette-input")
         {
-            commands.focus(input);
+            let _ = input.focus();
             self.focus_attempts -= 1;
             if self.focus_attempts > 0 {
-                follow_up.request(commands, "command palette input takes focus once open");
+                follow_up.request(doc, "command palette input takes focus once open");
             }
         }
     }
@@ -292,19 +286,19 @@ impl CommandPalette {
         }
     }
 
-    fn take_selected(&mut self, commands: Option<&mut UIPresentationCommands>) -> Option<PaletteTarget> {
+    fn take_selected(&mut self, doc: Option<&Document<'_>>) -> Option<PaletteTarget> {
         let target = self.filtered().get(self.selected).map(|item| item.target.clone())?;
-        self.close(commands);
+        self.close(doc);
         Some(target)
     }
 
-    fn take_by_key(&mut self, key: &str, commands: Option<&mut UIPresentationCommands>) -> Option<PaletteTarget> {
+    fn take_by_key(&mut self, key: &str, doc: Option<&Document<'_>>) -> Option<PaletteTarget> {
         let target = self
             .catalog
             .iter()
             .find(|item| item.key == key)
             .map(|item| item.target.clone())?;
-        self.close(commands);
+        self.close(doc);
         Some(target)
     }
 

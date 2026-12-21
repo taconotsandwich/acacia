@@ -12,8 +12,8 @@ impl ComponentEditor for TurretEditor {
                     "node": gui.node(), "componentType": "script://GameAssembly/Game.Turret", "path": "Count", "value": 1
                 }))?;
                 if editor.changes.get() != 1 { return Err("OnChanged did not run on this GUI's cached editor".into()); }
-                let presentation = gui.presentation()?.ok_or("The editor UI canvas is not mounted")?;
-                if let Some(status) = presentation.find_element("turret-status")? { presentation.set_text(status, "fired")?; }
+                let doc = gui.document()?.ok_or("The editor UI canvas is not mounted")?;
+                if let Some(status) = doc.get_element_by_id("turret-status")? { status.set_text_content("fired")?; }
             }
             Ok(())
         })?;

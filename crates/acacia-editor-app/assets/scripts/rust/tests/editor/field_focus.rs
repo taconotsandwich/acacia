@@ -10,9 +10,10 @@ use acacia_editor::presentation::inspector::InspectorRow;
 
 fn focused(app: &App) -> Option<Entity> {
     app.world
-        .resource::<acacia_ui_script::UIPresentationSnapshot>()
-        .documents()[0]
-        .focused
+        .resource::<UIDocumentStore>()
+        .iter()
+        .next()
+        .and_then(|(_, doc)| doc.focused_node)
 }
 
 pub(super) fn row(thread: &SessionThread, key: &str) -> InspectorRow {

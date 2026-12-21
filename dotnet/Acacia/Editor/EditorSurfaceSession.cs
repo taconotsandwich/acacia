@@ -25,7 +25,7 @@ internal sealed class EditorSurfaceSession(EditorGui gui)
             if (Canvas != canvas)
             {
                 Canvas = canvas;
-                Gui.Present(new UIPresentation(new Acacia.Engine.Entity(canvas)));
+                Gui.Present(new Document(new Acacia.Engine.Entity(canvas)));
             }
 
             if (events is null || events.Count == 0)
@@ -35,7 +35,7 @@ internal sealed class EditorSurfaceSession(EditorGui gui)
             {
                 if (!isCurrent())
                     break;
-                UIEvent uiEvent = UIWire.ReadEngineUIEvent(item.Wire, item.Frame, item.Sequence);
+                UIEvent uiEvent = UIEventCodec.Read(item.Wire, item.Frame, item.Sequence);
                 Gui.Dispatch(uiEvent);
             }
         }

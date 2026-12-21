@@ -9,7 +9,6 @@ use acacia_ui_style::longhands;
 
 use super::{CSHARP_PROPERTY_IDS_PATH, emit_csharp_property_surfaces, is_event_control_subject, pascal_case};
 use crate::checkout::workspace_root;
-use crate::emit_ui_property_accessors::CSHARP_PROPERTY_ACCESSORS_PATH;
 
 /// Set to rewrite the committed enums after a registry row changes.
 const UPDATE: &str = "UPDATE_UI_PROPERTY_SURFACES";
@@ -133,32 +132,6 @@ fn the_committed_enum_agrees_with_the_registry_identifiers() {
         members(&committed).into_iter().map(|(id, _)| id).collect::<Vec<_>>(),
         ids
     );
-}
-
-/// A typed accessor exists for exactly what its row allows: a getter when the
-/// state may be read, a setter when it may be written, and a nullable pair
-/// when it may be cleared.
-#[test]
-fn typed_accessors_follow_what_each_row_allows() {
-    let accessors = emitted(CSHARP_PROPERTY_ACCESSORS_PATH);
-    let has = |member: &str| accessors.contains(member);
-    assert!(has("bool TryGetChecked(Element element, out bool value)"));
-    assert!(has("bool TrySetChecked(Element element, bool value)"));
-    // A value is a number on a range control and text on a text field.
-    assert!(has("bool TryGetValue(Element element, out double value)"));
-    assert!(has("bool TryGetValue(Element element, out string value)"));
-    // A selection may hold nothing.
-    assert!(has("bool TryGetSelectedIndex(Element element, out long? value)"));
-    assert!(has("bool TrySetSelectedIndex(Element element, long? value)"));
-    assert!(has("TryClearControl(element, ControlSelectedIndex)"));
-    // An empty list is how several keys hold nothing.
-    assert!(!has("TryClearControl(element, ControlSelectedKeys)"));
-    // Read-only and write-only state get one half.
-    assert!(has("TryGetRect(") && !has("TrySetRect("));
-    assert!(has("TrySetExpanded(") && !has("TryGetExpanded("));
-    // Bind-only state gets no direct control accessor.
-    assert!(!has("Class("));
-    assert!(!has("StrokeWidth("));
 }
 
 #[test]

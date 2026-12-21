@@ -3,7 +3,6 @@ use acacia_editor::state::ConsoleEntry;
 use acacia_ui_api::{
     UIActionPayload, UIActionPayloadData, UICollectionId, UIEventId, UIEventKey, UIEventPhase, UIPropertyId, UIValue,
 };
-use acacia_ui_script::UIPresentationCommands;
 
 #[path = "activity/follow.rs"]
 mod follow;
@@ -44,9 +43,11 @@ pub(super) fn rows(app: &App, canvas: acacia_core::Entity, name: &str) -> Vec<ac
 
 fn scroll(app: &App, canvas: acacia_core::Entity) -> (f32, f32) {
     let element = source(app, canvas, "logs").node;
-    let snapshot = app.world.resource::<acacia_ui_script::UIPresentationSnapshot>();
-    let record = snapshot.element(element).unwrap();
-    (record.scroll_y, record.scroll_extent_y.get())
+    let store = app.world.resource::<UIDocumentStore>();
+    let state = store.get(canvas).unwrap();
+    let offset = acacia_ui_mount::dom::ops::scroll_offset(&app.world, state, element).unwrap();
+    let extent = acacia_ui_mount::dom::ops::scroll_extent(&app.world, state, element).unwrap();
+    (offset[1], extent[1])
 }
 
 #[test]
@@ -69,13 +70,19 @@ fn log_follow_preserves_reader_position_and_console_drafts() {
     assert!(extent > 0.0);
     assert_eq!(position, extent);
     let input = source(&app, canvas, "console-command");
-    app.world.resource_mut::<UIPresentationCommands>().focus(input.node);
+    acacia_ui_mount::engine::document_from_world(&mut app.world, canvas)
+        .get_element(input.node)
+        .unwrap()
+        .focus()
+        .unwrap();
     run_until_idle(&mut app);
     type_field(&mut app, canvas, &input, "help");
     let logs = source(&app, canvas, "logs");
-    app.world
-        .resource_mut::<UIPresentationCommands>()
-        .set_scroll_offset(logs.node, [0.0, 100.0]);
+    acacia_ui_mount::engine::document_from_world(&mut app.world, canvas)
+        .get_element(logs.node)
+        .unwrap()
+        .set_scroll_offset([0.0, 100.0].into())
+        .unwrap();
     run_until_idle(&mut app);
     thread
         .handle()
@@ -155,7 +162,7 @@ fn activity_rows_filter_logs_and_clear_only_finished_jobs() {
             0,
             UIEventKey::change(UIPropertyId::VALUE),
             acacia_ui_api::UIActionModifiers::EMPTY,
-            UIActionPayload::new(UIActionPayloadData::Value(UIValue::boolean(false)))
+            UIActionPayload::new(UIActionPayloadData::Value(UIValue::Boolean(false)))
         ));
     }
     while acacia_ui_mount::action_events::dispatch::dispatch_next(&mut app.world).is_some() {}
@@ -245,7 +252,11 @@ fn showing_the_log_focuses_its_command_field() {
     assert!(focused(&app));
     show(&mut app, "assets");
     let editor = source(&app, canvas, "editor").node;
-    app.world.resource_mut::<UIPresentationCommands>().focus(editor);
+    acacia_ui_mount::engine::document_from_world(&mut app.world, canvas)
+        .get_element(editor)
+        .unwrap()
+        .focus()
+        .unwrap();
     run_until_idle(&mut app);
     assert!(!focused(&app));
     show(&mut app, "log");

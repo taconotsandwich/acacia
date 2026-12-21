@@ -144,11 +144,11 @@ fn create_button(
                 .create_and_open(gui, &name, &text, label)
                 .map_err(|error| error.to_string())
         });
-        let Some(presentation) = gui.presentation()? else {
+        let Some(doc) = gui.document()? else {
             return Ok(());
         };
-        if let Some(status) = presentation.find_element(STATUS)? {
-            presentation.set_text(status, &created.err().unwrap_or_default())?;
+        if let Some(status) = doc.get_element_by_id(STATUS)? {
+            status.set_text_content(&created.err().unwrap_or_default())?;
         }
         Ok(())
     })

@@ -161,54 +161,43 @@ fn debugger_refresh_and_profile_paint_update_elements_and_propagate_errors() {
     use std::collections::{BTreeMap, BTreeSet};
     use std::rc::Rc;
 
-    use acacia_editor_rs::native::{HostRequest, PresentationOperation, PresentationUIEvent};
-    use acacia_editor_rs::ui::{
-        UICommandResult, UICommandResultValue, UICommandResultValueData, UIDirectResult, UIDocumentInstanceId,
-        UIMessage, UIMessageRootKind, UIMessageWriter, UIPresentationCommandData, UIPropertyId, UIPropertyValueData,
-    };
+    use acacia_editor_rs::native::{EditorDomOp, HostRequest, PresentationOperation, PresentationUIEvent};
     use acacia_editor_rs::{LinkedEditorSession, LinkedEditors, json};
 
     fn execute(
-        message: &[u8],
+        operation: PresentationOperation,
         elements: &mut Vec<String>,
         texts: &mut BTreeMap<String, String>,
         refused: &Option<String>,
-    ) -> Result<Vec<u8>, String> {
-        let parsed = UIMessage::parse(message).unwrap();
-        let commands = parsed.presentation_commands().unwrap();
-        let id = commands[0].command().unwrap();
-        let value = match commands[0].data().unwrap() {
-            UIPresentationCommandData::TryGetDocumentInstance(_) => {
-                UICommandResultValue::new(UICommandResultValueData::DocumentInstance(UIDocumentInstanceId::new(1)))
-            }
-            UIPresentationCommandData::TryFindElement(find) => {
-                let authored = parsed.string(find.authored_id).unwrap().to_owned();
-                let index = match elements.iter().position(|known| *known == authored) {
+    ) -> Result<serde_json::Value, String> {
+        match operation {
+            PresentationOperation::TakeEvents => Ok(json!(Vec::<PresentationUIEvent>::new())),
+            PresentationOperation::DocumentInstance => Ok(json!(1_u64)),
+            PresentationOperation::GetElementById { id } => {
+                let index = match elements.iter().position(|known| *known == id) {
                     Some(index) => index,
                     None => {
-                        elements.push(authored);
+                        elements.push(id);
                         elements.len() - 1
                     }
                 };
                 let slot = u64::try_from(index).unwrap() + 1;
-                UICommandResultValue::new(UICommandResultValueData::Element((1_u64 << 32) | slot))
+                Ok(json!((1_u64 << 32) | slot))
             }
-            UIPresentationCommandData::WriteControlProperty(set) if set.property == UIPropertyId::TEXT => {
-                if let Ok(UIPropertyValueData::String(text)) = set.value.data() {
-                    let index = usize::try_from(set.element as u32).unwrap() - 1;
-                    if refused.as_ref() == Some(&elements[index]) {
-                        return Err(format!("Refused '{}'", elements[index]));
-                    }
-                    let text = parsed.string(text).unwrap().to_owned();
-                    texts.insert(elements[index].clone(), text);
+            PresentationOperation::Apply {
+                op: EditorDomOp::SetTextContent { element, text, .. },
+            } => {
+                let index = usize::try_from(element as u32).unwrap() - 1;
+                if refused.as_ref() == Some(&elements[index]) {
+                    return Err(format!("Refused '{}'", elements[index]));
                 }
-                UICommandResultValue::none()
+                texts.insert(elements[index].clone(), text);
+                Ok(json!(true))
             }
-            _ => UICommandResultValue::none(),
-        };
-        let mut writer = UIMessageWriter::new(UIMessageRootKind::DirectResult);
-        let results = writer.push_list(&[UICommandResult::served(id, value)]).unwrap();
-        Ok(writer.finish(&UIDirectResult { results }).unwrap())
+            PresentationOperation::Apply { .. } => Ok(json!(true)),
+            PresentationOperation::GetElement { .. } => Ok(json!(false)),
+            PresentationOperation::Root | PresentationOperation::ResolveState { .. } => Ok(json!(null)),
+        }
     }
 
     let project = tempfile::tempdir().unwrap();
@@ -231,20 +220,12 @@ fn debugger_refresh_and_profile_paint_update_elements_and_propagate_errors() {
     let host = Box::new(move |request| match request {
         HostRequest::Editor { api, .. } => Err(format!("No route '{api}'")),
         HostRequest::ClaimToken => Ok(json!(tokens.replace(tokens.get() + 1))),
-        HostRequest::Presentation {
-            operation: PresentationOperation::TakeEvents,
-            ..
-        } => Ok(json!(Vec::<PresentationUIEvent>::new())),
-        HostRequest::Presentation {
-            operation: PresentationOperation::Execute { message },
-            ..
-        } => execute(
-            &message,
+        HostRequest::Presentation { operation, .. } => execute(
+            operation,
             &mut elements_ref.borrow_mut(),
             &mut texts_ref.borrow_mut(),
             &refused_ref.borrow(),
-        )
-        .map(|result| json!(result)),
+        ),
         HostRequest::PluginFunction { .. } => Err("No plugin function".into()),
     });
 

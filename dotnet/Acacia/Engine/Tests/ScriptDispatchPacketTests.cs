@@ -132,19 +132,16 @@ public sealed partial class ScriptDispatchPacketTests : IDisposable
     [Fact]
     public void AddEventListenerRejectsNullBeforeContactingTheWorld()
     {
-        var presentation = new UI.UIPresentation(default);
-        Assert.Throws<ArgumentNullException>(() => presentation.AddEventListener(default, "click", default, null!));
-        Assert.Throws<ArgumentException>(() => presentation.AddEventListener(default, "", default, static _ => { }));
+        var element = new UI.Element(default);
+        Assert.Throws<ArgumentNullException>(() => element.AddEventListener("click", default, null!));
+        Assert.Throws<ArgumentException>(() => element.AddEventListener("", default, static _ => { }));
     }
 
     [Fact]
     public void PassiveUIEventCannotCancelButCanStopPropagation()
     {
-        var evt = UI.UIWire.ReadEngineUIEvent(
-            UIDispatchRequest().AsSpan(CanonicalEntryOffset + 16, UI.UIAbi.UIEventRecord.Size),
-            0,
-            0
-        );
+        byte[] encoded = UI.UIEventCodec.Write(new UI.UIEvent("click", bubbles: true, cancelable: true));
+        var evt = UI.UIEventCodec.Read(encoded);
         evt.BeginDispatch(passive: true, outcome: 0);
         evt.PreventDefault();
         evt.StopPropagation();
@@ -185,7 +182,8 @@ public sealed partial class ScriptDispatchPacketTests : IDisposable
 
     private static byte[] UIDispatchRequest(params ulong[] listeners)
     {
-        int length = 8 + 16 * listeners.Length + UI.UIAbi.UIEventRecord.Size;
+        byte[] encodedEvent = UI.UIEventCodec.Write(new UI.UIEvent("click", bubbles: true, cancelable: true));
+        int length = 8 + 16 * listeners.Length + encodedEvent.Length;
         int used = CanonicalEntryOffset + 8 + ScriptPacketWire.Align8(length);
         var packet = new byte[Math.Max(Capacity, used)];
         ScriptPacketWire.WriteHeader(
@@ -218,17 +216,7 @@ public sealed partial class ScriptDispatchPacketTests : IDisposable
             BinaryPrimitives.WriteUInt64LittleEndian(call, listeners[i]);
             BinaryPrimitives.WriteUInt32LittleEndian(call[12..], 1);
         }
-        Span<byte> action = entry[(16 + 16 * listeners.Length)..];
-        BinaryPrimitives.WriteUInt32LittleEndian(action[UI.UIAbi.UIEventRecord.@event..], (uint)UI.UIEventId.Click);
-        BinaryPrimitives.WriteUInt32LittleEndian(action[UI.UIAbi.UIEventRecord.phase..], (uint)UI.UIEventPhase.End);
-        BinaryPrimitives.WriteUInt32LittleEndian(
-            action[UI.UIAbi.UIEventRecord.dispatch_phase..],
-            (uint)UI.UIDispatchPhase.Target
-        );
-        BinaryPrimitives.WriteUInt32LittleEndian(
-            action[UI.UIAbi.UIEventRecord.payload..],
-            (uint)UI.UIActionPayloadKind.Pointer
-        );
+        encodedEvent.CopyTo(entry[(16 + 16 * listeners.Length)..]);
         return packet;
     }
 #endif

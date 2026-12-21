@@ -281,7 +281,6 @@ pub(crate) fn supports_windows(package: &str) -> Result<bool, CargoHackMatrixErr
         | "acacia-tween-ffi"
         | "acacia-ui"
         | "acacia-ui-mount"
-        | "acacia-ui-script"
         | "acacia-ui-draw"
         | "acacia-ui-input"
         | "acacia-ui-ffi"

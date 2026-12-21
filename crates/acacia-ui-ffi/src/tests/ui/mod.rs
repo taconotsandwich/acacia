@@ -3,6 +3,7 @@ use acacia_ecs::world::World;
 use acacia_ffi_abi::Out;
 use acacia_scripting_core::ffi::world_ptr::{cross_world, enter_world};
 
+mod dom;
 mod mount;
 mod render_texture;
 

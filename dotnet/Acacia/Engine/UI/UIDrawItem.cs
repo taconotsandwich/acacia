@@ -18,7 +18,7 @@ namespace Acacia.Engine.UI;
 /// <param name="FontSize">The size text is set in.</param>
 /// <param name="Data">A path's SVG path data, or the text of a text item.</param>
 /// <param name="FillRule">How a path decides its inside.</param>
-internal readonly record struct UIDrawItem(
+public readonly record struct UIDrawItem(
     UIDrawKind Kind,
     Vector4 Bounds,
     Color Fill,
@@ -49,32 +49,4 @@ internal readonly record struct UIDrawItem(
     /// </summary>
     public static UIDrawItem Text(string text, Vector2 origin, float fontSize, Color color, float wrapWidth = 0) =>
         new(UIDrawKind.Text, new Vector4(origin.X, origin.Y, wrapWidth, 0), color, default, 0, fontSize, text);
-
-    internal void Write(UIMessageBuilder builder, Span<byte> target, int offset)
-    {
-        UIMessageBuilder.U32(target, offset + UIAbi.UIDrawRecord.kind, (uint)Kind);
-        UIMessageBuilder.U32(target, offset + UIAbi.UIDrawRecord.fill_rule, (uint)FillRule);
-        Vector(target, offset + UIAbi.UIDrawRecord.bounds, Bounds);
-        WriteColor(target, offset + UIAbi.UIDrawRecord.fill, Fill);
-        WriteColor(target, offset + UIAbi.UIDrawRecord.stroke, Stroke);
-        UIMessageBuilder.F32(target, offset + UIAbi.UIDrawRecord.stroke_width, StrokeWidth);
-        UIMessageBuilder.F32(target, offset + UIAbi.UIDrawRecord.font_size, FontSize);
-        builder.Text(target, offset + UIAbi.UIDrawRecord.data, Data ?? string.Empty);
-    }
-
-    private static void WriteColor(Span<byte> target, int offset, Color value)
-    {
-        UIMessageBuilder.F32(target, offset, value.R);
-        UIMessageBuilder.F32(target, offset + 4, value.G);
-        UIMessageBuilder.F32(target, offset + 8, value.B);
-        UIMessageBuilder.F32(target, offset + 12, value.A);
-    }
-
-    private static void Vector(Span<byte> target, int offset, Vector4 value)
-    {
-        UIMessageBuilder.F32(target, offset, value.X);
-        UIMessageBuilder.F32(target, offset + 4, value.Y);
-        UIMessageBuilder.F32(target, offset + 8, value.Z);
-        UIMessageBuilder.F32(target, offset + 12, value.W);
-    }
 }

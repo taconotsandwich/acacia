@@ -8,14 +8,17 @@ use crate::{
 use acacia_core::{Entity, Rect};
 use acacia_editor::dock::controller::DockWindow;
 use acacia_editor_host::{input_focus::InputContext, session_thread::SessionHandle};
-use acacia_ui_api::{UIActionModifiers, UIPointerButton, UIPropertyId};
-use acacia_ui_script::{UIEvent, UIPresentationSnapshot};
+use acacia_ui_api::{UIActionModifiers, UIEvent, UIPointerButton, UIPropertyId};
+use acacia_ui_mount::dom::Document;
 use acacia_window::{WindowId, WindowInputFrames};
 
 use super::Graph;
 
 mod keyboard;
-use acacia_editor_ui::{elements::Elements, ui_event};
+use acacia_editor_ui::{
+    presentation::{element_hidden, element_rect_by_id},
+    ui_event,
+};
 
 #[derive(Clone)]
 struct Focus {
@@ -32,7 +35,6 @@ struct Capture {
     button: UIPointerButton,
     context: (acacia_core::AssetId, u64),
     minimap: Option<(MinimapTransform, [f32; 2])>,
-    owns_access: bool,
 }
 
 #[derive(Clone, Default)]
@@ -44,7 +46,6 @@ pub(super) struct Input {
     cursor: [f32; 2],
     canvas_click: bool,
     pub preview: GraphGesturePreview,
-    pub access: Vec<(Entity, bool)>,
     pub focus_canvas: Option<Entity>,
     pub hovered_port: Option<String>,
     pub rejected_port: Option<(String, f64)>,
@@ -68,14 +69,7 @@ impl Input {
         self.canvas_click = false;
         self.gesture.cancel();
         self.preview = Default::default();
-        if let Some(capture) = self.capture.take() {
-            if capture.owns_access {
-                self.access.push((capture.source, false));
-            }
-            true
-        } else {
-            false
-        }
+        self.capture.take().is_some()
     }
 
     fn release_focus(&mut self, session: &SessionHandle) -> bool {
@@ -88,7 +82,7 @@ impl Input {
 
     pub fn observe(
         &mut self,
-        snapshot: &UIPresentationSnapshot,
+        doc: &Document<'_>,
         frames: &WindowInputFrames,
         session: &SessionHandle,
         changed: bool,
@@ -108,9 +102,7 @@ impl Input {
         let cancelled = self.capture.as_ref().is_some_and(|capture| {
             changed
                 || context != Some(capture.context)
-                || snapshot
-                    .element(capture.source)
-                    .is_some_and(|element| !element.visible.get())
+                || element_hidden(doc, capture.source)
                 // The drag outlives its window's focus, as Slint's press does:
                 // the platform still reports the release to this window.
                 || frames.get(WindowId(capture.window)).is_some_and(|frame| {
@@ -125,9 +117,7 @@ impl Input {
         }
         let lost = self.focus.as_ref().is_some_and(|focus| {
             context.is_none()
-                || snapshot
-                    .element(focus.element)
-                    .is_none_or(|element| !element.visible.get())
+                || element_hidden(doc, focus.element)
                 // Slint lets the graph's keyboard claim go when its window
                 // loses focus (`clear_window_input`); a press in a window
                 // without focus keeps it for when the window gets focus.
@@ -152,7 +142,7 @@ impl Graph {
         let cancelled = self.input.cancel_capture();
         let edited = self.editing.cancel();
         let slider = self.sliders.cancel();
-        let plane = self.plane.cancel(&mut self.input.access);
+        let plane = self.plane.cancel();
         let menu = self.menus.cancel(session);
         self.input.release_focus(session) || cancelled || edited || slider || plane || menu
     }
@@ -161,8 +151,7 @@ impl Graph {
         &mut self,
         event: &UIEvent,
         owner: Option<&DockWindow>,
-        snapshot: &UIPresentationSnapshot,
-        elements: &Elements,
+        doc: &Document<'_>,
         session: &SessionHandle,
         now: f64,
     ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
@@ -172,7 +161,7 @@ impl Graph {
         }
         if let Some(result) = self
             .sliders
-            .handle(event, session, snapshot, &self.items)
+            .handle(event, session, doc)
             .or_else(|| self.editing.handle(event, session))
         {
             if matches!(event.event_type(), "focus" | "pointerdown") {
@@ -280,11 +269,11 @@ impl Graph {
             }
             self.input.cancel_capture();
             let owner = owner?.clone();
-            let canvas = elements.get("graph-canvas")?;
+            let canvas = doc.get_element_by_id("graph-canvas")?.entity();
             self.input.claim_focus(canvas, event.window(), owner, session)?;
             self.input.focus_canvas = Some(canvas);
             let minimap = if id == "graph-minimap" {
-                let rect = snapshot.element(elements.get("graph-minimap")?)?.rect.get()?;
+                let rect = element_rect_by_id(doc, "graph-minimap")?;
                 let viewport = Rect {
                     x: -panel.pan[0] / panel.zoom,
                     y: -panel.pan[1] / panel.zoom,
@@ -294,7 +283,7 @@ impl Graph {
                 Some((
                     super::geometry::minimap_fit(
                         minimap_fit_region(panel.content, viewport),
-                        [rect.width.get(), rect.height.get()],
+                        [rect.width, rect.height],
                     ),
                     [rect.x, rect.y],
                 ))
@@ -340,18 +329,13 @@ impl Graph {
             })?;
             self.input.gesture = gesture;
             self.input.preview = preview;
-            let owns_access = event.target() != canvas && Some(event.target()) != elements.get("graph-minimap");
             self.input.capture = Some(Capture {
                 source: event.target(),
                 window: event.window(),
                 button: pointer.button,
                 context: context?,
                 minimap,
-                owns_access,
             });
-            if owns_access {
-                self.input.access.push((event.target(), true));
-            }
             return Some(Ok(()));
         }
         let capture = self.input.capture.as_ref()?;

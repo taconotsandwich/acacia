@@ -46,7 +46,7 @@ fn drive_touch_contact(world: &mut World, slot: u64, position: [f32; 2], pressur
 /// The pointer facts one published action carries.
 fn pointer_facts(record: &acacia_ui_mount::action_events::UIActionRecord) -> acacia_ui_api::UIPointerFacts {
     match record.event.payload.data() {
-        Ok(UIActionPayloadData::Pointer(facts)) => facts,
+        UIActionPayloadData::Pointer(facts) => *facts,
         other => panic!("a pointer action must carry pointer facts, got {other:?}"),
     }
 }
@@ -83,7 +83,7 @@ fn a_touch_contact_publishes_its_own_identity_kind_and_pressure() {
         "a touch contact must not be published as the mouse"
     );
     assert_eq!(
-        facts.pressure.get(),
+        facts.pressure,
         0.5,
         "the pressure the device reported reaches the action verbatim"
     );
@@ -106,7 +106,7 @@ fn the_mouse_cursor_publishes_the_mouse_identity_and_a_full_press() {
     );
     assert_eq!(facts.pointer_type, acacia_ui_api::UIPointerType::Mouse);
     assert_eq!(
-        facts.pressure.get(),
+        facts.pressure,
         1.0,
         "a mouse has no force sensor, so a held button is a full press"
     );
@@ -121,7 +121,7 @@ fn a_hovering_mouse_reports_no_pressure() {
 
     let (_node, facts) = action_for(&world, (UIEventId::Hover, UIEventPhase::Start));
     assert_eq!(
-        facts.pressure.get(),
+        facts.pressure,
         0.0,
         "a cursor holding nothing presses on nothing"
     );

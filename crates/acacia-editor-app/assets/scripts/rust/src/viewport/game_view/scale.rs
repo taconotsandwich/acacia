@@ -3,10 +3,10 @@ use acacia_editor::{
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::{game_view_metrics::ViewportSurfaceMetrics, session_thread::SessionHandle};
-use acacia_ui_api::{UIBindingId, UIDocumentInstanceId, UIPointerButton, UIPropertyId, UIValue};
-use acacia_ui_script::{UIEvent, UIPresentationCommands};
+use acacia_ui_api::{UIEvent, UIPointerButton, UIPropertyId};
+use acacia_ui_mount::dom::Document;
 
-use crate::presentation::text;
+use crate::presentation::{number, text};
 use crate::ui_event;
 
 #[derive(Clone, Default)]
@@ -108,13 +108,7 @@ impl ScaleControl {
         None
     }
 
-    pub fn publish(
-        &self,
-        commands: &mut UIPresentationCommands,
-        document: UIDocumentInstanceId,
-        snapshot: &EditorPanelSnapshot,
-        stage: Option<[f32; 3]>,
-    ) {
+    pub fn publish(&self, doc: &Document<'_>, snapshot: &EditorPanelSnapshot, stage: Option<[f32; 3]>) {
         let scale = snapshot.presentation.game_view.scale;
         let minimum = stage.map_or(1.0, |stage| fit(snapshot, stage)).min(5.0);
         let fraction = match scale {
@@ -127,14 +121,9 @@ impl ScaleControl {
                 }
             }
         };
-        commands.set_binding(
-            document,
-            UIBindingId::from_name("game-scale"),
-            UIValue::number(f64::from(fraction)),
-        );
+        number(doc, "game-scale", f64::from(fraction));
         text(
-            commands,
-            document,
+            doc,
             "game-scale-label",
             &match scale {
                 GameViewScale::Fit => "Fit".into(),

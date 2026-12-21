@@ -156,8 +156,8 @@ fn interpolation(
     if let Some(edit) = curve(window).set_interpolation(mode)? {
         commit(window, &edit)?;
     }
-    let presentation = gui.presentation()?.ok_or("The editor UI canvas is not mounted")?;
-    curve(window).present(&presentation)?;
+    let doc = gui.document()?.ok_or("The editor UI canvas is not mounted")?;
+    curve(window).present(&doc)?;
     Ok(())
 }
 
@@ -237,7 +237,7 @@ impl EditorWindow for CurveWindow {
         let Some(gui) = self.gui.clone() else {
             return Ok(());
         };
-        let Some(ui) = gui.presentation()? else {
+        let Some(doc) = gui.document()? else {
             return Ok(());
         };
         let text = std::fs::read_to_string(project_file(DOCUMENT)?)?;
@@ -245,7 +245,7 @@ impl EditorWindow for CurveWindow {
             curve(self).set_points(parse(&text)?)?;
             self.loaded = text;
         }
-        curve(self).present(&ui)?;
+        curve(self).present(&doc)?;
         Ok(())
     }
 }

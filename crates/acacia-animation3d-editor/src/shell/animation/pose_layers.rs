@@ -10,8 +10,8 @@ use acacia_editor_host::session_thread::SessionHandle;
 use acacia_graph_editor::session::GraphEditing;
 #[cfg(feature = "graph")]
 use acacia_graph_editor::snapshot::GraphSnapshot;
-use acacia_ui_api::UIDocumentInstanceId;
-use acacia_ui_script::{UICollectionRow, UICollectionRows, UIEvent, UIPresentationCommands};
+use acacia_ui_api::UIEvent;
+use acacia_ui_mount::dom::{Document, UICollectionRow, UICollectionRows};
 
 use acacia_editor_ui::presentation::{flag, text};
 
@@ -69,11 +69,11 @@ impl Drafts {
         Some(result)
     }
 
-    pub(super) fn publish(&mut self, commands: &mut UIPresentationCommands) {
+    pub(super) fn publish(&mut self, doc: &Document<'_>) {
         for (element, value) in self.replacements.drain(..) {
-            commands.declare_access(element);
-            commands.set_text(element, &value);
-            commands.release_access(element);
+            if let Some(el) = doc.get_element(element) {
+                let _ = el.set_value(&value);
+            }
         }
     }
 }
@@ -86,12 +86,11 @@ pub(super) struct PoseLayers {
 impl PoseLayers {
     pub(super) fn publish(
         &mut self,
-        commands: &mut UIPresentationCommands,
-        document: UIDocumentInstanceId,
+        doc: &Document<'_>,
         snapshot: &EditorPanelSnapshot,
         collections: &mut UICollectionRows,
     ) {
-        self.weights.publish(commands);
+        self.weights.publish(doc);
         let stack = snapshot
             .graph_panel()
             .graph_editor
@@ -101,20 +100,10 @@ impl PoseLayers {
             .unwrap_or_default();
         let mask = snapshot.extensions.get::<PoseMaskView>();
         let layered = stack.iter().any(|row| row.kind != PoseLayerKind::Base);
-        flag(commands, document, "pose-layers-visible", layered && mask.is_none());
-        flag(commands, document, "pose-mask-open", mask.is_some());
-        text(
-            commands,
-            document,
-            "pose-mask-title",
-            mask.map_or("", |mask| mask.title.as_str()),
-        );
-        text(
-            commands,
-            document,
-            "pose-mask-status",
-            mask.map_or("", |mask| mask.status.as_str()),
-        );
+        flag(doc, "pose-layers-visible", layered && mask.is_none());
+        flag(doc, "pose-mask-open", mask.is_some());
+        text(doc, "pose-mask-title", mask.map_or("", |mask| mask.title.as_str()));
+        text(doc, "pose-mask-status", mask.map_or("", |mask| mask.status.as_str()));
         let rows = stack
             .iter()
             .enumerate()
@@ -131,13 +120,8 @@ impl PoseLayers {
                     .flag("can-mask", row.mask.is_some())
             })
             .collect();
-        collections.publish(commands, document, "pose-layers", rows);
-        collections.publish(
-            commands,
-            document,
-            "pose-mask-bones",
-            mask.map(bone_rows).unwrap_or_default(),
-        );
+        collections.publish(doc, "pose-layers", rows);
+        collections.publish(doc, "pose-mask-bones", mask.map(bone_rows).unwrap_or_default());
     }
 
     pub(super) fn handle(

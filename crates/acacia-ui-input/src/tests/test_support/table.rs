@@ -57,9 +57,9 @@ pub fn table_pointer_and_keyboard_sort_preserve_keys_and_source_records() {
     let queue = world.resource::<acacia_events::EngineEventQueue>();
     assert!(
         queue
-            .ui_actions_with_arena()
+            .ui_actions()
             .into_iter()
-            .any(|(record, _)| record.event.changed() == Some(acacia_ui_api::UIPropertyId::VALUE))
+            .any(|record| record.event.changed() == Some(acacia_ui_api::UIPropertyId::VALUE))
     );
 }
 

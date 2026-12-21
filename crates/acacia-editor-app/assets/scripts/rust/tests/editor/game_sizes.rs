@@ -1,5 +1,4 @@
 use super::*;
-use acacia_ui_script::UIPresentationCommands;
 
 fn choose(app: &mut App, entity: acacia_core::Entity, key: &str) {
     press(app, entity, "game-profile");
@@ -9,9 +8,11 @@ fn choose(app: &mut App, entity: acacia_core::Entity, key: &str) {
         let list = document.element_handle(&app.world, "game-profile-options").unwrap();
         acacia_ui_mount::UIActionSource::new(&app.world, document, document.resolve(&app.world, list).unwrap()).node
     };
-    app.world
-        .resource_mut::<UIPresentationCommands>()
-        .set_scroll_offset(list, [0.0, 10000.0]);
+    acacia_ui_mount::engine::document_from_world(&mut app.world, entity)
+        .get_element(list)
+        .unwrap()
+        .set_scroll_offset([0.0, 10000.0].into())
+        .unwrap();
     run_until_idle(app);
     let option = {
         let store = app.world.resource::<UIDocumentStore>();
@@ -24,12 +25,7 @@ fn choose(app: &mut App, entity: acacia_core::Entity, key: &str) {
                 "game-profile-option",
             )
             .unwrap_or_else(|| {
-                let snapshot = app.world.resource::<acacia_ui_script::UIPresentationSnapshot>();
-                panic!(
-                    "missing {key}; list {:?}; rows {:?}",
-                    snapshot.element(list),
-                    activity::rows(app, entity, "game-profiles")
-                );
+                panic!("missing {key}; rows {:?}", activity::rows(app, entity, "game-profiles"));
             })
     };
     click_at(app, hierarchy::center(app, entity, option));

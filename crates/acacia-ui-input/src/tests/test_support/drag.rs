@@ -72,7 +72,7 @@ pub(crate) fn drag_action(world: &World, kind: (UIEventId, UIEventPhase)) -> (En
         .find(|record| record.event.what() == kind)
         .unwrap_or_else(|| panic!("{kind:?} should be published, got {:?}", frame_kinds(world)));
     match record.event.payload.data() {
-        Ok(UIActionPayloadData::Drag(drag)) => (record.node, drag),
+        UIActionPayloadData::Drag(drag) => (record.node, drag.clone()),
         other => panic!("a drag action must carry drag state, got {other:?}"),
     }
 }

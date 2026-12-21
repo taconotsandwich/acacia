@@ -16,7 +16,6 @@ use acacia_graph::{
 #[cfg(feature = "graph")]
 use acacia_graph_editor::session::GraphEditing;
 use acacia_graph_editor::session::schemas::{GraphConnectionProposal, GraphSchemaHookError, GraphSchemaHooks};
-use acacia_ui_script::UIPresentationCommands;
 
 const SKELETON: &str = "acacia.animation3d.skeleton";
 const GRAPH: &str = "assets/graphs/ik.acaciadata";
@@ -250,10 +249,11 @@ impl Panel {
 
     fn scroll_panel(&mut self, offset: f32) {
         let panel = self.element("ik-panel");
-        self.app
-            .world
-            .resource_mut::<UIPresentationCommands>()
-            .set_scroll_offset(panel, [0.0, offset]);
+        {
+            let doc = acacia_ui_mount::engine::document_from_world(&mut self.app.world, self.entity);
+            let element = doc.get_element(panel).unwrap();
+            element.set_scroll_offset(glam::Vec2::new(0.0, offset)).unwrap();
+        }
         for _ in 0..8 {
             self.app.update();
         }

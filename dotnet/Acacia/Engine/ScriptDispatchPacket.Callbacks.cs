@@ -250,9 +250,9 @@ internal static partial class ScriptDispatchPacket
         if ((outcome & ~7U) != 0 || count == 0 || actionOffset > payload.Length)
             throw new InvalidDataException("Invalid UI dispatch batch.");
         ReadOnlySpan<byte> actionBytes = payload[actionOffset..];
-        if (actionBytes.Length < UI.UIAbi.UIEventRecord.Size)
+        if (actionBytes.Length < UI.UIEventCodec.HeaderSize)
             throw new InvalidDataException("Truncated UI dispatch action.");
-        UI.UIEvent evt = UI.UIWire.ReadEngineUIEvent(actionBytes, ReadUInt64LittleEndian(actionBytes), 0);
+        UI.UIEvent evt = UI.UIEventCodec.Read(actionBytes);
         for (int i = 0; i < count; i++)
         {
             var call = payload[(8 + 16 * i)..];

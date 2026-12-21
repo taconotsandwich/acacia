@@ -58,11 +58,11 @@ impl EditorWindow for SpatialWindow {
         })?;
         DocumentDeck::on_hub_button(gui, CHECK_WORLD, DIAGNOSTICS, |_window, gui| {
             let report = format_diagnostics(&diagnose_open_world()?);
-            let Some(presentation) = gui.presentation()? else {
+            let Some(doc) = gui.document()? else {
                 return Ok(());
             };
-            if let Some(element) = presentation.find_element(DIAGNOSTICS)? {
-                presentation.set_text(element, &report)?;
+            if let Some(element) = doc.get_element_by_id(DIAGNOSTICS)? {
+                element.set_text_content(&report)?;
             }
             Ok(())
         })?;

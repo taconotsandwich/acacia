@@ -4,94 +4,75 @@ const BOUND_VISIBILITY: &str = r#"<!DOCTYPE html><html><head><style>
     <div id="plain"></div></body></html>"#;
 
 fn visibility_binding(world: &mut World, canvas: Entity, visible: bool) {
-    let instance = world
-        .resource::<UIDocumentStore>()
-        .get(canvas)
-        .unwrap()
-        .document_instance();
-    queue(world, |commands| {
-        commands.set_binding(
-            instance,
-            UIBindingId::from_name("shown"),
-            UIValue::boolean(visible),
-        )
-    });
+    document_from_world(world, canvas)
+        .set_binding(UIBindingId::from_name("shown"), UIValue::Boolean(visible))
+        .expect("visibility binding writes");
 }
 
-fn presented_visibility(world: &World, screen: Entity, visible: bool) {
-    let published = snapshot(world);
-    let record = published.element(screen).unwrap();
-    assert_eq!(bool::from(record.visible), visible);
-    let rect = record.rect.get();
-    assert_eq!(rect.is_some_and(|rect| rect.width.get() > 0.0), visible);
-    assert_eq!(rect.is_some_and(|rect| rect.height.get() > 0.0), visible);
+fn presented_visibility(world: &mut World, canvas: Entity, visible: bool) {
+    let doc = document_from_world(world, canvas);
+    let screen = doc.get_element_by_id("screen").expect("document authors #screen");
+    assert_eq!(element_is_shown(&screen), visible);
+    let rect = element_layout_rect(&screen);
+    assert_eq!(rect.is_some_and(|rect| rect.width > 0.0), visible);
+    assert_eq!(rect.is_some_and(|rect| rect.height > 0.0), visible);
 }
 
 #[test]
 fn unwritten_visibility_binding_is_hidden_on_the_first_frame() {
     let (mut world, canvas) = bare_world(BOUND_VISIBILITY, 0);
-    let screen = element(&world, canvas, "screen");
-    let plain = element(&world, canvas, "plain");
-    queue(&mut world, |commands| {
-        commands.declare_access(screen);
-        commands.declare_access(plain);
-    });
     frame(&mut world);
-    presented_visibility(&world, screen, false);
-    assert!(bool::from(snapshot(&world).element(plain).unwrap().visible));
+    presented_visibility(&mut world, canvas, false);
+    assert!(element_is_shown(
+        &document_from_world(&mut world, canvas)
+            .get_element_by_id("plain")
+            .unwrap()
+    ));
 }
 
 #[test]
 fn visibility_binding_true_is_presented_on_the_frame_it_is_applied() {
     for before_first_frame in [true, false] {
         let (mut world, canvas) = bare_world(BOUND_VISIBILITY, 0);
-        let screen = element(&world, canvas, "screen");
-        queue(&mut world, |commands| commands.declare_access(screen));
         if !before_first_frame {
             frame(&mut world);
-            presented_visibility(&world, screen, false);
+            presented_visibility(&mut world, canvas, false);
         }
         visibility_binding(&mut world, canvas, true);
         frame(&mut world);
-        presented_visibility(&world, screen, true);
+        presented_visibility(&mut world, canvas, true);
     }
 }
 
 #[test]
 fn visibility_binding_false_hides_on_the_frame_it_is_applied() {
     let (mut world, canvas) = bare_world(BOUND_VISIBILITY, 0);
-    let screen = element(&world, canvas, "screen");
-    queue(&mut world, |commands| commands.declare_access(screen));
     frame(&mut world);
-    presented_visibility(&world, screen, false);
+    presented_visibility(&mut world, canvas, false);
     visibility_binding(&mut world, canvas, false);
     frame(&mut world);
-    presented_visibility(&world, screen, false);
+    presented_visibility(&mut world, canvas, false);
     visibility_binding(&mut world, canvas, true);
     frame(&mut world);
-    presented_visibility(&world, screen, true);
+    presented_visibility(&mut world, canvas, true);
     visibility_binding(&mut world, canvas, false);
     frame(&mut world);
-    presented_visibility(&world, screen, false);
+    presented_visibility(&mut world, canvas, false);
 }
 
 #[test]
 fn visibility_binding_reload_hides_until_the_new_source_is_written() {
     let (mut world, canvas) = bare_world(BOUND_VISIBILITY, 0);
-    let screen = element(&world, canvas, "screen");
-    queue(&mut world, |commands| commands.declare_access(screen));
     visibility_binding(&mut world, canvas, true);
     frame(&mut world);
-    presented_visibility(&world, screen, true);
+    presented_visibility(&mut world, canvas, true);
     for (source, plain) in [
         ("shown", "reloaded"),
         ("replacement", "rebound"),
         ("shown", "plain"),
     ] {
         let replacement = acacia_ui_mount::test_support::document(
-            &BOUND_VISIBILITY
-                .replace("shown", source)
-                .replace("plain", plain),
+            &BOUND_VISIBILITY.replace("shown", source).replace("plain", plain),
         );
         assert!(
             UIDocumentStore::with_instance_mut(&mut world, canvas, |world, state| {
@@ -100,23 +81,12 @@ fn visibility_binding_reload_hides_until_the_new_source_is_written() {
             .unwrap(),
             "the replacement document differs"
         );
-        let screen = element(&world, canvas, "screen");
-        queue(&mut world, |commands| commands.declare_access(screen));
         frame(&mut world);
-        presented_visibility(&world, screen, false);
-        let instance = world
-            .resource::<UIDocumentStore>()
-            .get(canvas)
-            .unwrap()
-            .document_instance();
-        queue(&mut world, |commands| {
-            commands.set_binding(
-                instance,
-                UIBindingId::from_name(source),
-                UIValue::boolean(true),
-            )
-        });
+        presented_visibility(&mut world, canvas, false);
+        document_from_world(&mut world, canvas)
+            .set_binding(UIBindingId::from_name(source), UIValue::Boolean(true))
+            .unwrap();
         frame(&mut world);
-        presented_visibility(&world, screen, true);
+        presented_visibility(&mut world, canvas, true);
     }
 }

@@ -1,5 +1,4 @@
 #nullable enable
-using System.Buffers.Binary;
 using System.Text.Json;
 
 namespace Acacia.Engine.Curves;
@@ -349,15 +348,6 @@ public readonly struct Ease : IEquatable<Ease>
                 ease = default;
                 return false;
         }
-    }
-
-    internal void WriteUIWire(Span<byte> bytes)
-    {
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes, Wire.Tag);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes[4..], Wire.A);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes[8..], Wire.B);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes[12..], Wire.C);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes[16..], Wire.D);
     }
 
     private static uint FloatBits(float value) => BitConverter.SingleToUInt32Bits(value == 0f ? 0f : value);

@@ -51,12 +51,10 @@ fn zoom(thread: &SessionThread) -> f32 {
 
 fn focused(app: &App, entity: acacia_core::Entity) -> Option<acacia_core::Entity> {
     app.world
-        .resource::<acacia_ui_script::UIPresentationSnapshot>()
-        .documents()
-        .iter()
-        .find(|document| document.canvas == entity)
+        .resource::<UIDocumentStore>()
+        .get(entity)
         .unwrap()
-        .focused
+        .focused_node
 }
 
 fn wheel(app: &mut App, lines: f32, focus_lost: bool) {

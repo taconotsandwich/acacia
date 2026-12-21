@@ -8,12 +8,13 @@ use crate::session::{SpriteFrames, SpritePreviewing};
 use acacia_core::Entity;
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_script::{UIEvent, UIPresentationSnapshot};
+use acacia_ui_api::UIEvent;
+use acacia_ui_mount::dom::Document;
+use acacia_ui_mount::engine::{element_is_shown, element_layout_rect};
 
 use acacia_editor_ui::{
-    elements::Elements,
     reference_field::{ReferenceField, ReferenceTarget},
-    thumbnails::{ThumbnailTarget, clip, shown},
+    thumbnails::ThumbnailTarget,
 };
 
 /// How often a playing preview asks for a frame. A clip's frame shorter than this
@@ -149,15 +150,10 @@ pub(super) fn reference_field(event: &UIEvent, session: &SessionHandle) -> Optio
 }
 
 /// The image of the frame the preview is on.
-pub(super) fn thumbnails(
-    canvas: acacia_core::Entity,
-    snapshot: &UIPresentationSnapshot,
-    editor: &EditorPanelSnapshot,
-    elements: &Elements,
-) -> Vec<ThumbnailTarget> {
+pub(super) fn thumbnails(doc: &Document<'_>, editor: &EditorPanelSnapshot) -> Vec<ThumbnailTarget> {
     let (Some(image), Some(container)) = (
-        elements.get("animation-preview-image"),
-        elements.get("animation-preview-sprite"),
+        doc.get_element_by_id("animation-preview-image"),
+        doc.get_element_by_id("animation-preview-sprite"),
     ) else {
         return Vec::new();
     };
@@ -169,16 +165,15 @@ pub(super) fn thumbnails(
     else {
         return Vec::new();
     };
-    let Some(area) = clip(snapshot, Some(container)) else {
-        return Vec::new();
-    };
-    if !shown(snapshot, &area, container) {
+    if !element_is_shown(&container)
+        || !element_layout_rect(&container).is_some_and(|rect| rect.width > 0.0 && rect.height > 0.0)
+    {
         return Vec::new();
     }
     vec![ThumbnailTarget {
-        canvas,
-        image,
-        container,
+        canvas: doc.canvas(),
+        image: image.entity(),
+        container: container.entity(),
         project: editor.project_path.clone(),
         asset: asset.to_owned(),
     }]

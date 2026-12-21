@@ -50,7 +50,7 @@ pub use curve::{
     CurveSurface, CurveView, bind_curve,
 };
 #[cfg(feature = "plugin")]
-pub use gui::{EditorGui, UIPresentation, UIPresentationError};
+pub use gui::{CssStyleDeclaration, Document, DomTokenList, EditorDomError, EditorGui, Element};
 #[cfg(feature = "plugin")]
 pub use window::{
     DeclaredEditorWindow, EditorWindow, EditorWindowDeclaration, EditorWindowError, EditorWindowInstances,

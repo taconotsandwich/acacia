@@ -5,9 +5,8 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use acacia_editor_rs::ui::presentation::UIValue;
-use acacia_editor_rs::ui::{AbiDecodeError, UIEvent, UIPropertyId};
-use acacia_editor_rs::{CurveEditorError, CurvePresentError, EditorContextError, UIPresentation, UIPresentationError};
+use acacia_editor_rs::ui::{UIEvent, UIPropertyId, UIValue};
+use acacia_editor_rs::{CurveEditorError, CurvePresentError, Document, EditorContextError, EditorDomError};
 
 use super::DocumentError;
 use super::check::Diagnostic;
@@ -24,8 +23,7 @@ pub enum PanelError {
     Live(LiveError),
     Audio(AudioError),
     EditorContext(EditorContextError),
-    UIPresentation(UIPresentationError),
-    ActionDecode(AbiDecodeError),
+    EditorDom(EditorDomError),
     CurveEditor(CurveEditorError),
     CurvePresent(CurvePresentError),
     MissingElement { id: String },
@@ -63,15 +61,9 @@ impl From<EditorContextError> for PanelError {
     }
 }
 
-impl From<UIPresentationError> for PanelError {
-    fn from(error: UIPresentationError) -> Self {
-        Self::UIPresentation(error)
-    }
-}
-
-impl From<AbiDecodeError> for PanelError {
-    fn from(error: AbiDecodeError) -> Self {
-        Self::ActionDecode(error)
+impl From<EditorDomError> for PanelError {
+    fn from(error: EditorDomError) -> Self {
+        Self::EditorDom(error)
     }
 }
 
@@ -95,8 +87,7 @@ impl fmt::Display for PanelError {
             Self::Live(error) => write!(f, "{error}"),
             Self::Audio(error) => write!(f, "{error}"),
             Self::EditorContext(error) => write!(f, "{error}"),
-            Self::UIPresentation(error) => write!(f, "{error}"),
-            Self::ActionDecode(error) => write!(f, "{error}"),
+            Self::EditorDom(error) => write!(f, "{error}"),
             Self::CurveEditor(error) => write!(f, "{error}"),
             Self::CurvePresent(error) => write!(f, "{error}"),
             Self::MissingElement { id } => write!(f, "The panel document has no element '{id}'"),
@@ -114,8 +105,7 @@ impl std::error::Error for PanelError {
             Self::Live(error) => Some(error),
             Self::Audio(error) => Some(error),
             Self::EditorContext(error) => Some(error),
-            Self::UIPresentation(error) => Some(error),
-            Self::ActionDecode(error) => Some(error),
+            Self::EditorDom(error) => Some(error),
             Self::CurveEditor(error) => Some(error),
             Self::CurvePresent(error) => Some(error),
             _ => None,
@@ -126,7 +116,7 @@ impl std::error::Error for PanelError {
 /// What a panel works on while it presents or handles an action.
 pub struct PanelHost<'a> {
     pub document: &'a mut DocumentSession,
-    pub presentation: &'a UIPresentation,
+    pub presentation: &'a Document,
 }
 
 impl PanelHost<'_> {
@@ -134,9 +124,9 @@ impl PanelHost<'_> {
     pub fn set_text(&self, id: &str, text: &str) -> Result<(), PanelError> {
         let element = self
             .presentation
-            .find_element(id)?
+            .get_element_by_id(id)?
             .ok_or_else(|| PanelError::MissingElement { id: id.into() })?;
-        self.presentation.set_text(element, text)?;
+        element.set_text_content(text)?;
         Ok(())
     }
 }

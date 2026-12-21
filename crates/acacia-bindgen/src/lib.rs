@@ -8,11 +8,8 @@ pub mod emit_material;
 pub mod emit_plugin;
 pub mod emit_rust;
 pub mod emit_timeline;
-pub mod emit_ui_contract;
 #[cfg(feature = "ui")]
 pub mod emit_ui_properties;
-#[cfg(feature = "ui")]
-pub mod emit_ui_property_accessors;
 pub mod emit_web_bridge;
 pub mod loader;
 pub mod schema;

@@ -5,11 +5,11 @@
 use super::*;
 use acacia_core::Entity;
 
-fn focused(app: &App) -> Option<Entity> {
+fn focused(app: &App, entity: Entity) -> Option<Entity> {
     app.world
-        .resource::<acacia_ui_script::UIPresentationSnapshot>()
-        .documents()[0]
-        .focused
+        .resource::<UIDocumentStore>()
+        .get(entity)
+        .and_then(|document| document.focused_node)
 }
 
 /// Click the hierarchy filter, which takes focus, as a person does before
@@ -24,7 +24,7 @@ fn focus_the_filter(app: &mut App, entity: Entity) -> Entity {
             .element_handle(&app.world, "hierarchy-filter")
             .unwrap()
     };
-    assert_eq!(focused(app), Some(filter), "a click focuses the filter");
+    assert_eq!(focused(app, entity), Some(filter), "a click focuses the filter");
     filter
 }
 
@@ -34,7 +34,7 @@ fn a_press_on_the_timeline_playhead_leaves_focus_where_it_was() {
     let filter = focus_the_filter(&mut app, entity);
     let at = menus::point(&app, entity, "timeline-scrub", None);
     click_at(&mut app, at);
-    assert_eq!(focused(&app), Some(filter));
+    assert_eq!(focused(&app, entity), Some(filter));
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
@@ -90,7 +90,7 @@ fn a_press_on_a_timeline_clip_after_a_refused_edit_adds_no_toast() {
 
     let clip = clip_body(&app, &thread, entity);
     click_at(&mut app, clip);
-    assert_eq!(focused(&app), Some(field), "a clip takes no focus");
+    assert_eq!(focused(&app, entity), Some(field), "a clip takes no focus");
     assert_eq!(
         toast_words(&app, entity),
         refused,
@@ -100,7 +100,7 @@ fn a_press_on_a_timeline_clip_after_a_refused_edit_adds_no_toast() {
 
     let panel = menus::point(&app, entity, "timeline-panel", None);
     click_at(&mut app, panel);
-    assert_ne!(focused(&app), Some(field), "the panel takes focus");
+    assert_ne!(focused(&app, entity), Some(field), "the panel takes focus");
     menus::open(&mut app, entity, "menu-edit");
     let undo = menus::point(&app, entity, "menu-edit", Some("undo"));
     click_at(&mut app, undo);

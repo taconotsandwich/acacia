@@ -4,7 +4,7 @@
 //! the trailing action band, or a field editor.
 
 use acacia_editor::presentation::inspector::{ArrayActions, FieldFeedback, InspectorRow};
-use acacia_ui_script::UICollectionRow;
+use acacia_ui_mount::dom::UICollectionRow;
 
 /// What the rows of one inspector target show beyond their own data.
 #[derive(Clone, Copy, Default)]

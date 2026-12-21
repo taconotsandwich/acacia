@@ -2,7 +2,7 @@
 //! at the top of the inspector for the selected project.
 
 use acacia_launcher::presentation::notices::{self, Notice};
-use acacia_ui_script::UICollectionRow;
+use acacia_ui_mount::dom::UICollectionRow;
 
 use super::View;
 use super::projects::display_path;

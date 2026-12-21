@@ -330,6 +330,43 @@ pub fn authored_element_is_void(tag: &str) -> bool {
     VOID_ELEMENTS.contains(&tag.to_ascii_lowercase().as_str())
 }
 
+/// Elements that mount as replaced media, SVG graphics, or canvas surfaces.
+const MEDIA_AND_GRAPHICS_ELEMENTS: &[&str] = &["img", "svg", "path", "circle", "line", "rect", "canvas"];
+
+/// Elements that mount as collection views or HTML tables.
+const COLLECTION_AND_TABLE_ELEMENTS: &[&str] = &[
+    "acacia-list-view",
+    "acacia-tree-view",
+    "table",
+    "caption",
+    "thead",
+    "tbody",
+    "tfoot",
+    "tr",
+    "th",
+    "td",
+    "colgroup",
+    "col",
+];
+
+/// Whether `tag` names a known mountable core HTML or Acacia UI element.
+///
+/// Document-frame tags (`html`, `head`, `body`, `style`, `link`, `meta`, `title`)
+/// and compile-time definitions (`acacia-component`, `acacia-param`, `slot`,
+/// `template`) return `false` so dynamic `createElement` refuses non-mountable
+/// and unknown elements alike.
+pub fn is_known_core_element(tag: &str) -> bool {
+    let lowered = tag.to_ascii_lowercase();
+    let name = lowered.as_str();
+    BOX_ELEMENTS.contains(&name)
+        || TEXT_ELEMENTS.contains(&name)
+        || MEDIA_AND_GRAPHICS_ELEMENTS.contains(&name)
+        || CONTROL_ELEMENTS.contains(&name)
+        || INPUT_PROMPT_ELEMENTS.contains(&name)
+        || POPUP_ELEMENTS.contains(&name)
+        || COLLECTION_AND_TABLE_ELEMENTS.contains(&name)
+}
+
 /// Every element and attribute the engine itself implements.
 ///
 /// # Panics

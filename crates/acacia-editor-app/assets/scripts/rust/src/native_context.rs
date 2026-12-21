@@ -1,6 +1,7 @@
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_script_rs::script::ScriptCtx;
-use acacia_ui_script::{UIEvent, UIPresentationCommands, UIPresentationSnapshot};
+use acacia_ui_api::UIEvent;
+use acacia_ui_mount::engine::element_layout_rect;
 use acacia_window::{WindowContextMenuId, WindowId, WindowInputFrames, WindowMenus, Windows};
 
 use crate::ui_event;
@@ -134,12 +135,11 @@ impl crate::EditorShell {
             .and_then(|frames| frames.get(window).and_then(|frame| frame.cursor_position()))
             .map(|point| [point[0] as f64 / scale, point[1] as f64 / scale])
             .unwrap_or([0.0, 0.0]);
+        let doc = cx.ui_document(cx.entity());
         let switcher_position = (popup == "project-switcher-menu")
             .then(|| {
-                cx.resource::<UIPresentationSnapshot>().and_then(|snapshot| {
-                    let rect = snapshot.element(self.elements.get("project-switcher")?)?.rect.get()?;
-                    Some([rect.x as f64, (rect.y + rect.height.get()) as f64])
-                })
+                let rect = element_layout_rect(&doc.get_element_by_id("project-switcher")?)?;
+                Some([rect.x as f64, (rect.y + rect.height) as f64])
             })
             .flatten();
         let position = switcher_position
@@ -153,10 +153,9 @@ impl crate::EditorShell {
         };
         self.native_context = Some(NativeContext { id, window, popup });
         if popup != "project-switcher-menu"
-            && let Some(mut commands) = cx.resource_mut::<UIPresentationCommands>()
+            && let Some(target) = doc.get_element(event.target())
         {
-            commands.declare_access(event.target());
-            commands.close_popup(event.target());
+            let _ = target.close();
         }
         true
     }

@@ -29,27 +29,27 @@ fn removing_a_focused_record_publishes_its_replacement_once() {
     crate::systems::selection_actions::flush_world(&world);
     let stream = world.resource::<acacia_events::EngineEventQueue>();
     let changes: Vec<_> = stream
-        .ui_actions_with_arena()
+        .ui_actions()
         .into_iter()
-        .filter(|(record, _)| {
+        .filter(|record| {
             record.event.sequence >= cursor
                 && matches!(
                     record.event.what(),
                     (UIEventId::Focus, UIEventPhase::Start) | (UIEventId::Focus, UIEventPhase::End)
                 )
         })
-        .map(|(record, _)| (record.event.what(), record.event.collection_key.get()))
+        .map(|record| (record.event.what(), record.event.collection_key))
         .collect();
     assert_eq!(
         changes,
         vec![
             (
                 (UIEventId::Focus, UIEventPhase::End),
-                Some(acacia_ui_api::UICollectionKey::integer(1))
+                Some(acacia_ui_api::UICollectionKey::Integer(1))
             ),
             (
                 (UIEventId::Focus, UIEventPhase::Start),
-                Some(acacia_ui_api::UICollectionKey::integer(2))
+                Some(acacia_ui_api::UICollectionKey::Integer(2))
             ),
         ]
     );
@@ -98,9 +98,9 @@ fn keyed_selection_prunes_atomically_and_never_selects_a_recycled_position() {
     crate::systems::selection_actions::flush_world(&world);
     let stream = world.resource::<acacia_events::EngineEventQueue>();
     let events: Vec<_> = stream
-        .ui_actions_with_arena()
+        .ui_actions()
         .into_iter()
-        .filter(|(record, _)| {
+        .filter(|record| {
             record.event.sequence >= start
                 && matches!(
                     record.event.changed(),
@@ -112,14 +112,13 @@ fn keyed_selection_prunes_atomically_and_never_selects_a_recycled_position() {
     // An emptied selection has no position to report, so its keys are the
     // one change published.
     assert_eq!(
-        events[0].0.event.subject,
+        events[0].event.subject,
         acacia_ui_api::UIPropertyId::SELECTED_KEYS.value()
     );
-    let acacia_ui_api::UIActionPayloadData::Value(value) = events[0].0.event.payload.data().unwrap() else {
-        panic!("selection event");
-    };
-    let Ok(acacia_ui_api::UIValueData::CollectionKeys(keys)) = value.data() else {
-        panic!("selection keys");
+    let acacia_ui_api::UIActionPayloadData::Value(acacia_ui_api::UIValue::CollectionKeys(keys)) =
+        events[0].event.payload.data()
+    else {
+        panic!("selection keys event");
     };
     assert!(keys.is_empty());
 }

@@ -37,7 +37,7 @@ fn an_ancestor_hears_only_the_events_it_named() {
         [(inner, inner_id, inner_id), (inner, inner_id, inner_id)],
         "a press and its release, and neither reaches the click listener"
     );
-    assert!(log.lock().unwrap().iter().all(|entry| entry.4 == UIEventId::Click));
+    assert!(log.lock().unwrap().iter().all(|entry| entry.4 == "click"));
 }
 
 #[test]
@@ -55,7 +55,7 @@ fn listeners_are_reached_nearest_first() {
         .lock()
         .unwrap()
         .iter()
-        .filter(|entry| entry.4 == UIEventId::Click)
+        .filter(|entry| entry.4 == "click")
         .map(|entry| entry.0)
         .collect();
 
@@ -94,15 +94,15 @@ fn per_phase_listeners_and_stops_match_only_the_named_phase() {
         .lock()
         .unwrap()
         .iter()
-        .filter(|entry| entry.4 == UIEventId::Press)
-        .map(|entry| (entry.0, entry.5))
+        .filter(|entry| matches!(entry.4.as_str(), "pointerdown" | "pointerup"))
+        .map(|entry| (entry.0, entry.4.clone()))
         .collect();
     assert_eq!(
         press_phases,
         [
-            (inner, UIEventPhase::Start),
-            (inner, UIEventPhase::End),
-            (outer, UIEventPhase::End),
+            (inner, "pointerdown".to_owned()),
+            (inner, "pointerup".to_owned()),
+            (outer, "pointerup".to_owned()),
         ],
         "pointerdown stops at inner while pointerup still reaches outer"
     );
@@ -127,7 +127,7 @@ fn non_bubbling_pointerenter_and_pointerleave_do_not_bubble_to_ancestors() {
         .lock()
         .unwrap()
         .iter()
-        .filter(|entry| (entry.4, entry.5) == (UIEventId::Hover, UIEventPhase::Start))
+        .filter(|entry| entry.4 == "pointerenter")
         .map(|entry| (entry.0, entry.3, entry.2))
         .collect();
     let inner_id = element(&world, inner);
@@ -151,7 +151,7 @@ fn non_bubbling_pointerenter_and_pointerleave_do_not_bubble_to_ancestors() {
         .lock()
         .unwrap()
         .iter()
-        .filter(|entry| (entry.4, entry.5) == (UIEventId::Hover, UIEventPhase::Update))
+        .filter(|entry| entry.4 == "pointermove")
         .map(|entry| (entry.0, entry.3))
         .collect();
     assert_eq!(

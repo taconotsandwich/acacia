@@ -40,7 +40,7 @@ impl EditorWindow for Palette {
         Ok(())
     }
     fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-        assert!(gui.presentation().unwrap().is_none());
+        assert!(gui.document().unwrap().is_none());
         for refused in [
             "../outside.html",
             "package://",

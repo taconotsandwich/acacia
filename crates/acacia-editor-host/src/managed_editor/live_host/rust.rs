@@ -134,10 +134,30 @@ fn presentation(
         return Err("The editor UI canvas is no longer mounted".into());
     }
     match operation {
-        PresentationOperation::Execute { message } => proxy
-            .execute(&message)
-            .map(|bytes| serde_json::json!(bytes))
-            .map_err(|error| error.to_string()),
+        PresentationOperation::DocumentInstance => {
+            Ok(serde_json::json!(proxy.document_instance(entity).map(|id| id.value())))
+        }
+        PresentationOperation::Root => Ok(serde_json::json!(proxy.root(entity).map(acacia_events::entity_to_u64))),
+        PresentationOperation::GetElement { element } => {
+            let el = if element == 0 {
+                acacia_core::Entity::PLACEHOLDER
+            } else {
+                acacia_core::Entity::new(element as u32, (element >> 32) as u32)
+            };
+            Ok(serde_json::json!(proxy.get_element(entity, el)))
+        }
+        PresentationOperation::GetElementById { id } => Ok(serde_json::json!(
+            proxy.get_element_by_id(entity, &id).map(acacia_events::entity_to_u64)
+        )),
+        PresentationOperation::ResolveState { name } => {
+            let trimmed = name.trim();
+            if trimmed.is_empty() {
+                Ok(serde_json::Value::Null)
+            } else {
+                Ok(serde_json::json!(acacia_ui_mount::intern_custom_state(trimmed).value()))
+            }
+        }
+        PresentationOperation::Apply { op } => Ok(serde_json::json!(proxy.record_op(op))),
         PresentationOperation::TakeEvents => {
             let events: Vec<acacia_editor_rs::native::PresentationUIEvent> = proxy
                 .take_events(entity)

@@ -72,30 +72,21 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     step_ui_input(&mut world);
 
     let stream = world.resource::<acacia_events::EngineEventQueue>();
-    let actions = stream.ui_actions_with_arena();
+    let actions = stream.ui_actions();
     let starts: Vec<_> = actions
         .iter()
-        .filter(|(r, _)| r.event.what() == (UIEventId::Key, UIEventPhase::Start))
+        .filter(|r| r.event.what() == (UIEventId::Key, UIEventPhase::Start))
         .collect();
     assert_eq!(starts.len(), 1);
-    assert_eq!(starts[0].0.node, btn);
+    assert_eq!(starts[0].node, btn);
     assert_eq!(
-        starts[0].0.event.subject,
+        starts[0].event.subject,
         UIEventKey::key("KeyG", UIEventPhase::Start).subject
     );
-    let UIActionPayloadData::Value(val) = starts[0].0.event.payload.data().expect("valid payload") else {
+    let UIActionPayloadData::Value(acacia_ui_api::UIValue::Text(key_text)) = starts[0].event.payload.data() else {
         panic!("UIEventId::Key payload must be Value(Text)");
     };
-    let acacia_ui_api::UIValueData::Text(text_ref) = val.data().expect("valid value") else {
-        panic!("UIEventId::Key value must be Text");
-    };
-    let start_byte = text_ref.offset as usize;
-    let end_byte = start_byte + text_ref.byte_len as usize;
-    assert_eq!(
-        std::str::from_utf8(&starts[0].1[start_byte..end_byte]).ok(),
-        Some("KeyG"),
-        "UIEventId::Key payload carries the key name"
-    );
+    assert_eq!(key_text.as_str(), "KeyG", "UIEventId::Key payload carries the key name");
     drop(stream);
 
     // Frame 2: Focus lost -> active KeyG receives UIEventId::Key Cancel
@@ -175,7 +166,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
             .resource::<acacia_events::EngineEventQueue>()
             .current_frame_ui_actions()
             .into_iter()
-            .find_map(|r| match (r.event.what(), r.event.payload.data().ok()?) {
+            .find_map(|r| match (r.event.what(), r.event.payload.data()) {
                 ((UIEventId::Click, UIEventPhase::End), UIActionPayloadData::Pointer(facts)) => Some(facts.click_count),
                 _ => None,
             })

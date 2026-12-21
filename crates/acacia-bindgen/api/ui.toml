@@ -60,6 +60,64 @@ fields = [
     { name = "element", type = "u64" },
 ]
 
+[[types]]
+name = "FfiDomRect"
+kind = "struct"
+generate_ffi = true
+rust_module = "ui"
+fields = [
+    { name = "x", type = "f32" },
+    { name = "y", type = "f32" },
+    { name = "width", type = "f32" },
+    { name = "height", type = "f32" },
+]
+
+[[types]]
+name = "FfiUIEvent"
+kind = "struct"
+generate_ffi = true
+rust_module = "ui"
+fields = [
+    { name = "target", type = "u64" },
+    { name = "current_target", type = "u64" },
+    { name = "canvas", type = "u64" },
+    { name = "frame", type = "u64" },
+    { name = "sequence", type = "u64" },
+    { name = "window", type = "u64" },
+    { name = "collection_view", type = "u64" },
+    { name = "collection_key_int", type = "i64" },
+    { name = "pointer_id", type = "u64" },
+    { name = "related_or_source", type = "u64" },
+    { name = "drop_target", type = "u64" },
+    { name = "modifiers", type = "u32" },
+    { name = "subject", type = "u32" },
+    { name = "event_type_offset", type = "u32" },
+    { name = "event_type_len", type = "u32" },
+    { name = "authored_id_offset", type = "u32" },
+    { name = "authored_id_len", type = "u32" },
+    { name = "collection_key_text_offset", type = "u32" },
+    { name = "collection_key_text_len", type = "u32" },
+    { name = "detail_offset", type = "u32" },
+    { name = "detail_len", type = "u32" },
+    { name = "f0", type = "f32" },
+    { name = "f1", type = "f32" },
+    { name = "f2", type = "f32" },
+    { name = "f3", type = "f32" },
+    { name = "f4", type = "f32" },
+    { name = "u0", type = "u32" },
+    { name = "u1", type = "u32" },
+    { name = "u2", type = "u32" },
+    { name = "flags", type = "u8" },
+    { name = "dispatch_phase", type = "u8" },
+    { name = "detail_kind", type = "u8" },
+    { name = "collection_key_kind", type = "u8" },
+    { name = "reserved", type = "u32" },
+]
+
+# ---------------------------------------------------------------------------
+# Canvas component & mount
+# ---------------------------------------------------------------------------
+
 [[functions]]
 name = "acacia_ui_canvas_get"
 returns = "StatusCode"
@@ -100,7 +158,7 @@ name = "acacia_ui_canvas_get_clock"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "out_ptr", type = "*mut u8" },
+    { name = "out_ptr", type = "*mut u8", web_length = "out_cap" },
     { name = "out_cap", type = "i32" },
     { name = "out_len", type = "*mut u32", web_single_value = true },
 ]
@@ -121,7 +179,7 @@ name = "acacia_ui_canvas_get_effective_clock"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "out_ptr", type = "*mut u8" },
+    { name = "out_ptr", type = "*mut u8", web_length = "out_cap" },
     { name = "out_cap", type = "i32" },
     { name = "out_len", type = "*mut u32", web_single_value = true },
 ]
@@ -165,31 +223,1005 @@ params = [
 ]
 doc = "Show an applied Rgba8UnormSrgb runtime Texture in an element of a UICanvas, or with texture 0 stop showing it."
 
-[[functions]]
-name = "acacia_ui_presentation_canvas_alive"
-returns = "bool"
-params = [{ name = "canvas_entity", type = "Entity" }]
-doc = """Whether presentation calls reach a UICanvas from this thread: it is alive in the world entered \
-here, or the presentation proxy bound to a thread without a world presents it."""
-
+# ---------------------------------------------------------------------------
+# Document
+# ---------------------------------------------------------------------------
 
 [[functions]]
-name = "acacia_ui_presentation_execute"
+name = "acacia_ui_document_is_mounted"
 returns = "StatusCode"
 params = [
-    { name = "input", type = "*const u8" },
-    { name = "input_len", type = "i32" },
-    { name = "out_message", type = "*mut *mut u8", web_buffer_release = "acacia_ui_presentation_result_release" },
-    { name = "out_len", type = "*mut i32", web_single_value = true },
+    { name = "canvas", type = "Entity" },
+    { name = "out_mounted", type = "*mut u8" },
 ]
-doc = "Execute one canonical command message exactly once and return an owned DirectResult buffer."
+doc = "Write 1 if the canvas currently has a mounted UI document reachable from this thread, else 0."
 
 [[functions]]
-name = "acacia_ui_presentation_result_release"
-web_release_buffer = true
+name = "acacia_ui_document_get_instance"
 returns = "StatusCode"
 params = [
-    { name = "message", type = "*mut u8" },
-    { name = "len", type = "i32" },
+    { name = "canvas", type = "Entity" },
+    { name = "out_instance", type = "*mut u64" },
 ]
-doc = "Release the unchanged pointer and length pair returned by execute, exactly once."
+doc = "Write the mounted document instance identifier for canvas, or 0 if unmounted."
+
+[[functions]]
+name = "acacia_ui_document_root"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "out_element", type = "*mut Entity" },
+]
+doc = "Write the root element entity of canvas, or placeholder if unmounted."
+
+[[functions]]
+name = "acacia_ui_document_active_element"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "out_element", type = "*mut Entity" },
+]
+doc = "Write the currently focused element entity of canvas, or placeholder if none."
+
+[[functions]]
+name = "acacia_ui_document_get_element"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "out_valid", type = "*mut u8" },
+]
+doc = "Write 1 if element is a live UI entity belonging to canvas, else 0."
+
+[[functions]]
+name = "acacia_ui_document_get_element_by_id"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "id_ptr", type = "*const u8" },
+    { name = "id_len", type = "i32" },
+    { name = "out_element", type = "*mut Entity", web_single_value = true },
+]
+doc = "Find a live element in canvas by acacia-id or HTML id."
+
+[[functions]]
+name = "acacia_ui_document_query_selector"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "selector_ptr", type = "*const u8" },
+    { name = "selector_len", type = "i32" },
+    { name = "out_element", type = "*mut Entity", web_single_value = true },
+]
+doc = "Find the first live element in canvas matching CSS selector."
+
+[[functions]]
+name = "acacia_ui_document_query_selector_all"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "selector_ptr", type = "*const u8" },
+    { name = "selector_len", type = "i32" },
+    { name = "out_elements", type = "*mut Entity", web_length = "out_cap" },
+    { name = "out_cap", type = "i32" },
+    { name = "out_count", type = "*mut u32", web_single_value = true },
+]
+doc = "Write all live elements in canvas matching CSS selector in document order."
+
+[[functions]]
+name = "acacia_ui_document_element_from_point"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "x", type = "f32" },
+    { name = "y", type = "f32" },
+    { name = "out_element", type = "*mut Entity" },
+]
+doc = "Write the topmost live element in canvas at logical window coordinates (x, y)."
+
+[[functions]]
+name = "acacia_ui_document_create_element"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "tag_ptr", type = "*const u8" },
+    { name = "tag_len", type = "i32" },
+    { name = "out_element", type = "*mut Entity", web_single_value = true },
+]
+doc = "Create a detached UI element of tag name owned by canvas."
+
+[[functions]]
+name = "acacia_ui_document_resolve_state"
+returns = "StatusCode"
+params = [
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "out_state_id", type = "*mut u32", web_single_value = true },
+]
+doc = "Intern a CSS custom state name for :state(...) matching (0 when empty)."
+
+[[functions]]
+name = "acacia_ui_document_clear_focus"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "out_changed", type = "*mut u8" },
+]
+doc = "Clear keyboard focus on canvas."
+
+[[functions]]
+name = "acacia_ui_document_move_focus"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "direction", type = "u32" },
+    { name = "out_element", type = "*mut Entity" },
+]
+doc = "Move keyboard focus in direction on canvas and write the newly focused element or placeholder."
+
+# ---------------------------------------------------------------------------
+# Element queries, metadata & topology
+# ---------------------------------------------------------------------------
+
+[[functions]]
+name = "acacia_ui_element_query_selector"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "selector_ptr", type = "*const u8" },
+    { name = "selector_len", type = "i32" },
+    { name = "out_element", type = "*mut Entity", web_single_value = true },
+]
+doc = "Find the first descendant element of element matching CSS selector."
+
+[[functions]]
+name = "acacia_ui_element_query_selector_all"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "selector_ptr", type = "*const u8" },
+    { name = "selector_len", type = "i32" },
+    { name = "out_elements", type = "*mut Entity", web_length = "out_cap" },
+    { name = "out_cap", type = "i32" },
+    { name = "out_count", type = "*mut u32", web_single_value = true },
+]
+doc = "Write all descendant elements of element matching CSS selector."
+
+[[functions]]
+name = "acacia_ui_element_tag_name"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "out_ptr", type = "*mut u8", web_length = "out_cap" },
+    { name = "out_cap", type = "i32" },
+    { name = "out_len", type = "*mut u32", web_single_value = true },
+]
+doc = "Write the lowercase tag name of element."
+
+[[functions]]
+name = "acacia_ui_element_id"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "out_ptr", type = "*mut u8", web_length = "out_cap" },
+    { name = "out_cap", type = "i32" },
+    { name = "out_len", type = "*mut u32", web_single_value = true },
+]
+doc = "Write the id or acacia-id of element."
+
+[[functions]]
+name = "acacia_ui_element_parent_element"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "out_parent", type = "*mut Entity" },
+]
+doc = "Write the parent element of element inside canvas, or placeholder for root/detached."
+
+[[functions]]
+name = "acacia_ui_element_append"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "parent", type = "Entity" },
+    { name = "child", type = "Entity" },
+]
+doc = "Append child as the last child of parent within canvas."
+
+[[functions]]
+name = "acacia_ui_element_remove"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+]
+doc = "Remove and despawn element (and its descendants) from canvas."
+
+[[functions]]
+name = "acacia_ui_element_clone_node"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "deep", type = "u8" },
+    { name = "out_element", type = "*mut Entity" },
+]
+doc = "Clone element (shallow or deep) into a detached element owned by canvas."
+
+# ---------------------------------------------------------------------------
+# Element content, attributes, classes & inline styles
+# ---------------------------------------------------------------------------
+
+[[functions]]
+name = "acacia_ui_element_get_text_content"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "out_ptr", type = "*mut u8", web_length = "out_cap" },
+    { name = "out_cap", type = "i32" },
+    { name = "out_len", type = "*mut u32", web_single_value = true },
+]
+doc = "Write the text content of element."
+
+[[functions]]
+name = "acacia_ui_element_set_text_content"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "text_ptr", type = "*const u8" },
+    { name = "text_len", type = "i32" },
+    { name = "out_changed", type = "*mut u8", web_single_value = true },
+]
+doc = "Replace the text content of element."
+
+[[functions]]
+name = "acacia_ui_element_get_attribute"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "out_present", type = "*mut u8", web_single_value = true },
+    { name = "out_ptr", type = "*mut u8", web_length = "out_cap" },
+    { name = "out_cap", type = "i32" },
+    { name = "out_len", type = "*mut u32", web_single_value = true },
+]
+doc = "Read attribute name on element."
+
+[[functions]]
+name = "acacia_ui_element_set_attribute"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "value_ptr", type = "*const u8" },
+    { name = "value_len", type = "i32" },
+    { name = "out_changed", type = "*mut u8", web_single_value = true },
+]
+doc = "Write attribute name to value on element."
+
+[[functions]]
+name = "acacia_ui_element_remove_attribute"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "out_changed", type = "*mut u8", web_single_value = true },
+]
+doc = "Remove attribute name from element."
+
+[[functions]]
+name = "acacia_ui_element_has_attribute"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "out_present", type = "*mut u8", web_single_value = true },
+]
+doc = "Write 1 if element carries attribute name, else 0."
+
+[[functions]]
+name = "acacia_ui_element_class_set"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "token_ptr", type = "*const u8" },
+    { name = "token_len", type = "i32" },
+    { name = "enabled", type = "u8" },
+    { name = "out_changed", type = "*mut u8", web_single_value = true },
+]
+doc = "Add or remove CSS class token on element."
+
+[[functions]]
+name = "acacia_ui_element_class_contains"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "token_ptr", type = "*const u8" },
+    { name = "token_len", type = "i32" },
+    { name = "out_present", type = "*mut u8", web_single_value = true },
+]
+doc = "Write 1 if CSS class token is present on element, else 0."
+
+[[functions]]
+name = "acacia_ui_element_class_replace"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "old_ptr", type = "*const u8" },
+    { name = "old_len", type = "i32" },
+    { name = "new_ptr", type = "*const u8" },
+    { name = "new_len", type = "i32" },
+    { name = "out_replaced", type = "*mut u8", web_single_value = true },
+]
+doc = "Replace CSS class old token with new token on element when old token is present."
+
+[[functions]]
+name = "acacia_ui_element_style_get_property"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "prop_ptr", type = "*const u8" },
+    { name = "prop_len", type = "i32" },
+    { name = "out_ptr", type = "*mut u8", web_length = "out_cap" },
+    { name = "out_cap", type = "i32" },
+    { name = "out_len", type = "*mut u32", web_single_value = true },
+]
+doc = "Write inline CSS property value of element."
+
+[[functions]]
+name = "acacia_ui_element_style_set_property"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "prop_ptr", type = "*const u8" },
+    { name = "prop_len", type = "i32" },
+    { name = "val_ptr", type = "*const u8" },
+    { name = "val_len", type = "i32" },
+    { name = "out_changed", type = "*mut u8", web_single_value = true },
+]
+doc = "Set inline CSS property on element (empty value removes it)."
+
+[[functions]]
+name = "acacia_ui_element_style_remove_property"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "prop_ptr", type = "*const u8" },
+    { name = "prop_len", type = "i32" },
+    { name = "out_removed", type = "*mut u8", web_single_value = true },
+]
+doc = "Remove inline CSS property from element."
+
+# ---------------------------------------------------------------------------
+# Element control state, selection, geometry, scroll, focus & popups
+# ---------------------------------------------------------------------------
+
+[[functions]]
+name = "acacia_ui_element_get_hidden"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "out_value", type = "*mut u8" },
+]
+doc = "Write 1 if element has the hidden attribute, else 0."
+
+[[functions]]
+name = "acacia_ui_element_set_hidden"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "value", type = "u8" },
+    { name = "out_changed", type = "*mut u8" },
+]
+doc = "Set or clear the hidden attribute on element."
+
+[[functions]]
+name = "acacia_ui_element_get_enabled"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "out_value", type = "*mut u8" },
+]
+doc = "Write 1 if control element is enabled, else 0."
+
+[[functions]]
+name = "acacia_ui_element_set_enabled"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "value", type = "u8" },
+    { name = "out_changed", type = "*mut u8" },
+]
+doc = "Set whether control element is enabled."
+
+[[functions]]
+name = "acacia_ui_element_get_value"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "out_ptr", type = "*mut u8", web_length = "out_cap" },
+    { name = "out_cap", type = "i32" },
+    { name = "out_len", type = "*mut u32", web_single_value = true },
+]
+doc = "Write string control value of element."
+
+[[functions]]
+name = "acacia_ui_element_set_value"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "val_ptr", type = "*const u8" },
+    { name = "val_len", type = "i32" },
+    { name = "out_changed", type = "*mut u8", web_single_value = true },
+]
+doc = "Write string control value onto element."
+
+[[functions]]
+name = "acacia_ui_element_get_value_as_number"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "out_has_value", type = "*mut u8" },
+    { name = "out_value", type = "*mut f64" },
+]
+doc = "Read HTML valueAsNumber on element."
+
+[[functions]]
+name = "acacia_ui_element_set_value_as_number"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "has_value", type = "u8" },
+    { name = "value", type = "f64" },
+    { name = "out_changed", type = "*mut u8" },
+]
+doc = "Write or clear HTML valueAsNumber on element."
+
+[[functions]]
+name = "acacia_ui_element_get_checked"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "out_value", type = "*mut u8" },
+]
+doc = "Write 1 if two-state control element is checked, else 0."
+
+[[functions]]
+name = "acacia_ui_element_set_checked"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "value", type = "u8" },
+    { name = "out_changed", type = "*mut u8" },
+]
+doc = "Set checked state on a two-state control element."
+
+[[functions]]
+name = "acacia_ui_element_get_read_only"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "out_value", type = "*mut u8" },
+]
+doc = "Write 1 if readonly is set on element, else 0."
+
+[[functions]]
+name = "acacia_ui_element_set_read_only"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "value", type = "u8" },
+    { name = "out_changed", type = "*mut u8" },
+]
+doc = "Set or clear readonly on element."
+
+[[functions]]
+name = "acacia_ui_element_get_input_mode"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "out_ptr", type = "*mut u8", web_length = "out_cap" },
+    { name = "out_cap", type = "i32" },
+    { name = "out_len", type = "*mut u32", web_single_value = true },
+]
+doc = "Write inputmode attribute value of element."
+
+[[functions]]
+name = "acacia_ui_element_set_input_mode"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "val_ptr", type = "*const u8" },
+    { name = "val_len", type = "i32" },
+    { name = "out_changed", type = "*mut u8", web_single_value = true },
+]
+doc = "Write inputmode attribute value onto element."
+
+[[functions]]
+name = "acacia_ui_element_get_expanded"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "out_value", type = "*mut u8" },
+]
+doc = "Write 1 if details or aria-expanded element is expanded, else 0."
+
+[[functions]]
+name = "acacia_ui_element_set_expanded"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "value", type = "u8" },
+    { name = "out_changed", type = "*mut u8" },
+]
+doc = "Set expanded state on details or aria-expanded element."
+
+[[functions]]
+name = "acacia_ui_element_get_selected_index"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "out_has_value", type = "*mut u8" },
+    { name = "out_index", type = "*mut i64" },
+]
+doc = "Read selected index on element."
+
+[[functions]]
+name = "acacia_ui_element_set_selected_index"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "has_value", type = "u8" },
+    { name = "index", type = "i64" },
+    { name = "out_changed", type = "*mut u8" },
+]
+doc = "Set or clear selected index on element."
+
+[[functions]]
+name = "acacia_ui_element_get_selected_key"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "out_has_value", type = "*mut u8", web_single_value = true },
+    { name = "out_ptr", type = "*mut u8", web_length = "out_cap" },
+    { name = "out_cap", type = "i32" },
+    { name = "out_len", type = "*mut u32", web_single_value = true },
+]
+doc = "Write encoded selected collection key of element."
+
+[[functions]]
+name = "acacia_ui_element_set_selected_key"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "has_value", type = "u8" },
+    { name = "key_ptr", type = "*const u8" },
+    { name = "key_len", type = "i32" },
+    { name = "out_changed", type = "*mut u8", web_single_value = true },
+]
+doc = "Set or clear single selected collection key on element."
+
+[[functions]]
+name = "acacia_ui_element_get_selected_keys"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "out_ptr", type = "*mut u8", web_length = "out_cap" },
+    { name = "out_cap", type = "i32" },
+    { name = "out_len", type = "*mut u32", web_single_value = true },
+]
+doc = "Write encoded list of selected collection keys of element."
+
+[[functions]]
+name = "acacia_ui_element_set_selected_keys"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "keys_ptr", type = "*const u8" },
+    { name = "keys_len", type = "i32" },
+    { name = "out_changed", type = "*mut u8", web_single_value = true },
+]
+doc = "Replace selected collection keys on element."
+
+[[functions]]
+name = "acacia_ui_element_get_text_selection"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "out_has_value", type = "*mut u8" },
+    { name = "out_anchor", type = "*mut u32" },
+    { name = "out_focus", type = "*mut u32" },
+]
+doc = "Read text selection (anchor, focus) UTF-8 byte offsets on element."
+
+[[functions]]
+name = "acacia_ui_element_set_text_selection"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "anchor", type = "u32" },
+    { name = "focus", type = "u32" },
+    { name = "out_changed", type = "*mut u8" },
+]
+doc = "Set text selection (anchor, focus) UTF-8 byte offsets on element."
+
+[[functions]]
+name = "acacia_ui_element_replace_selection"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "text_ptr", type = "*const u8" },
+    { name = "text_len", type = "i32" },
+    { name = "out_changed", type = "*mut u8", web_single_value = true },
+]
+doc = "Replace the current text selection in a text control element with text."
+
+[[functions]]
+name = "acacia_ui_element_set_text_ranges"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "ranges_ptr", type = "*const u8" },
+    { name = "ranges_len", type = "i32" },
+    { name = "out_changed", type = "*mut u8", web_single_value = true },
+]
+doc = "Replace styled text ranges on element."
+
+[[functions]]
+name = "acacia_ui_element_get_tree_expanded"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "key_ptr", type = "*const u8" },
+    { name = "key_len", type = "i32" },
+    { name = "out_expanded", type = "*mut u8", web_single_value = true },
+]
+doc = "Write 1 if tree branch key is expanded on tree element, else 0."
+
+[[functions]]
+name = "acacia_ui_element_set_tree_expanded"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "key_ptr", type = "*const u8" },
+    { name = "key_len", type = "i32" },
+    { name = "expanded", type = "u8" },
+    { name = "out_changed", type = "*mut u8", web_single_value = true },
+]
+doc = "Expand or collapse tree branch key on tree element."
+
+[[functions]]
+name = "acacia_ui_element_get_state"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "out_active", type = "*mut u8", web_single_value = true },
+]
+doc = "Write 1 if custom CSS state :state(name) is active on element, else 0."
+
+[[functions]]
+name = "acacia_ui_element_set_state"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "enabled", type = "u8" },
+    { name = "out_changed", type = "*mut u8", web_single_value = true },
+]
+doc = "Set or clear custom CSS state :state(name) on element."
+
+[[functions]]
+name = "acacia_ui_element_get_bounding_client_rect"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "out_rect", type = "*mut FfiDomRect" },
+]
+doc = "Write element bounding rectangle in logical window coordinates."
+
+[[functions]]
+name = "acacia_ui_element_get_scroll_offset"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "out_offset", type = "*mut Vec2" },
+]
+doc = "Write element scroll offset (x, y) in logical pixels."
+
+[[functions]]
+name = "acacia_ui_element_set_scroll_offset"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "offset", type = "Vec2" },
+    { name = "out_changed", type = "*mut u8" },
+]
+doc = "Set element scroll offset (x, y) in logical pixels."
+
+[[functions]]
+name = "acacia_ui_element_focus"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "out_changed", type = "*mut u8" },
+]
+doc = "Move keyboard focus to element."
+
+[[functions]]
+name = "acacia_ui_element_blur"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "out_changed", type = "*mut u8" },
+]
+doc = "Remove keyboard focus if element currently holds it."
+
+[[functions]]
+name = "acacia_ui_element_show_modal"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "out_changed", type = "*mut u8" },
+]
+doc = "Open dialog element modally."
+
+[[functions]]
+name = "acacia_ui_element_close"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "out_changed", type = "*mut u8" },
+]
+doc = "Close dialog or popover element."
+
+[[functions]]
+name = "acacia_ui_element_show_popover"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "out_changed", type = "*mut u8" },
+]
+doc = "Show popover element."
+
+[[functions]]
+name = "acacia_ui_element_toggle_popover"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "has_force", type = "u8" },
+    { name = "force", type = "u8" },
+    { name = "out_open", type = "*mut u8" },
+]
+doc = "Toggle popover element open or closed and write whether it is open."
+
+[[functions]]
+name = "acacia_ui_element_scroll_into_view"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "block", type = "u32" },
+    { name = "inline_align", type = "u32" },
+    { name = "out_changed", type = "*mut u8" },
+]
+doc = "Scroll element into view inside its scroll ancestors."
+
+# ---------------------------------------------------------------------------
+# Element events
+# ---------------------------------------------------------------------------
+
+[[functions]]
+name = "acacia_ui_element_add_event_listener"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "event_type_ptr", type = "*const u8" },
+    { name = "event_type_len", type = "i32" },
+    { name = "capture", type = "u8" },
+    { name = "passive", type = "u8" },
+    { name = "once", type = "u8" },
+    { name = "callback_handle", type = "u64" },
+    { name = "out_listener_id", type = "*mut u64", web_single_value = true },
+]
+doc = "Register a managed DOM event listener on element."
+
+[[functions]]
+name = "acacia_ui_element_remove_event_listener"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "listener_id", type = "u64" },
+    { name = "out_removed", type = "*mut u8" },
+]
+doc = "Remove a previously registered DOM event listener from element."
+
+[[functions]]
+name = "acacia_ui_element_dispatch_event"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "event_ptr", type = "*const u8" },
+    { name = "event_len", type = "i32" },
+    { name = "out_not_canceled", type = "*mut u8", web_single_value = true },
+]
+doc = "Dispatch a synthetic encoded DOM event on element."
+
+# ---------------------------------------------------------------------------
+# Bindings, collections & draw lists
+# ---------------------------------------------------------------------------
+
+[[functions]]
+name = "acacia_ui_binding_get"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "binding_id", type = "u32" },
+    { name = "out_has_value", type = "*mut u8", web_single_value = true },
+    { name = "out_ptr", type = "*mut u8", web_length = "out_cap" },
+    { name = "out_cap", type = "i32" },
+    { name = "out_len", type = "*mut u32", web_single_value = true },
+]
+doc = "Write encoded last committed value of binding slot binding_id."
+
+[[functions]]
+name = "acacia_ui_binding_set"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "binding_id", type = "u32" },
+    { name = "val_ptr", type = "*const u8" },
+    { name = "val_len", type = "i32" },
+    { name = "out_changed", type = "*mut u8", web_single_value = true },
+]
+doc = "Write encoded UIValue into binding slot binding_id."
+
+[[functions]]
+name = "acacia_ui_binding_apply"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "batch_ptr", type = "*const u8" },
+    { name = "batch_len", type = "i32" },
+    { name = "out_changed", type = "*mut u8", web_single_value = true },
+]
+doc = "Apply a transactional encoded batch of binding writes."
+
+[[functions]]
+name = "acacia_ui_collection_get_count"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "collection_id", type = "u32" },
+    { name = "out_count", type = "*mut u32" },
+]
+doc = "Write the number of records currently stored in collection_id."
+
+[[functions]]
+name = "acacia_ui_collection_replace"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "collection_id", type = "u32" },
+    { name = "records_ptr", type = "*const u8" },
+    { name = "records_len", type = "i32" },
+    { name = "out_changed", type = "*mut u8", web_single_value = true },
+]
+doc = "Replace all records in collection_id from encoded collection records."
+
+[[functions]]
+name = "acacia_ui_collection_apply_diff"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "collection_id", type = "u32" },
+    { name = "changes_ptr", type = "*const u8" },
+    { name = "changes_len", type = "i32" },
+    { name = "out_changed", type = "*mut u8", web_single_value = true },
+]
+doc = "Apply incremental encoded collection changes to collection_id."
+
+[[functions]]
+name = "acacia_ui_collection_find_item"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "view", type = "Entity" },
+    { name = "key_ptr", type = "*const u8" },
+    { name = "key_len", type = "i32" },
+    { name = "local_ptr", type = "*const u8" },
+    { name = "local_len", type = "i32" },
+    { name = "out_element", type = "*mut Entity", web_single_value = true },
+]
+doc = "Find a materialized element by local id inside collection row key of view."
+
+[[functions]]
+name = "acacia_ui_collection_focus_item"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "view", type = "Entity" },
+    { name = "key_ptr", type = "*const u8" },
+    { name = "key_len", type = "i32" },
+    { name = "local_ptr", type = "*const u8" },
+    { name = "local_len", type = "i32" },
+    { name = "out_element", type = "*mut Entity", web_single_value = true },
+]
+doc = "Scroll and focus element by local id inside collection row key of view."
+
+[[functions]]
+name = "acacia_ui_draw_replace"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "items_ptr", type = "*const u8" },
+    { name = "items_len", type = "i32" },
+    { name = "out_changed", type = "*mut u8", web_single_value = true },
+]
+doc = "Replace the encoded draw item list of a canvas element."

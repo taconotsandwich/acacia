@@ -1,9 +1,10 @@
 use acacia_core::Entity;
-use acacia_ui_api::{UIDocumentInstanceId, UIPopupReason};
-use acacia_ui_script::{UICollectionRows, UIEvent, UIPresentationCommands, UIPresentationSnapshot};
+use acacia_ui_api::{UICollectionKey, UIEvent, UIPopupReason};
+use acacia_ui_mount::dom::{Document, UICollectionRows};
+use acacia_ui_mount::engine::show_popover_at;
 use acacia_window::{WindowKeyPress, WindowMenu, WindowMenuEntry};
 
-use crate::{collection_elements::CollectionElements, elements::Elements, presentation, ui_event};
+use crate::{presentation, ui_event};
 
 pub(crate) mod assets;
 mod context;
@@ -76,9 +77,6 @@ pub struct Menus {
     restore: Option<Entity>,
     focused: Option<Entity>,
     model: Vec<WindowMenu>,
-    /// The submenu rows, which a submenu opened from the keyboard opens
-    /// against.
-    anchors: CollectionElements,
     /// A menu closed and the pointer has not moved since, so the title under
     /// it shows no hover.
     quiet: bool,
@@ -93,8 +91,6 @@ pub struct Menus {
     chosen: Option<(&'static str, String)>,
     /// The row under the pointer, which a move highlights.
     hovered: Option<(&'static str, usize)>,
-    /// A context menu opened whose submenu rows are not asked for yet.
-    anchors_due: bool,
     /// A menu closed via ClickAway during the active pointer gesture.
     dismissed_click_away: bool,
 }
@@ -109,10 +105,11 @@ impl Menus {
         self.dismissed_click_away
     }
 
-    pub fn begin_events(&mut self, canvas: acacia_core::Entity, events: &[UIEvent], elements: &Elements) {
+    pub fn begin_events(&mut self, doc: &Document<'_>, events: &[UIEvent]) {
+        let canvas = doc.canvas();
         let mut open = self.is_open();
         for event in events {
-            if event.canvas() != canvas {
+            if acacia_ui_api::engine::event_canvas(event) != canvas {
                 continue;
             }
             if !open && event.event_type() == "pointerdown" {
@@ -125,7 +122,7 @@ impl Menus {
                 && self
                     .levels
                     .iter()
-                    .any(|item| elements.get(item.group) == Some(closed.popup))
+                    .any(|item| doc.get_element_by_id(item.group).map(|el| el.entity()) == Some(closed.popup))
             {
                 self.dismissed_click_away = true;
                 open = false;
@@ -133,10 +130,11 @@ impl Menus {
         }
     }
 
-    pub fn finish_events(&mut self, canvas: acacia_core::Entity, events: &[UIEvent]) {
+    pub fn finish_events(&mut self, canvas: Entity, events: &[UIEvent]) {
         if !self.is_open()
             && events.iter().any(|event| {
-                event.canvas() == canvas && matches!(event.event_type(), "pointerup" | "pointercancel" | "click")
+                acacia_ui_api::engine::event_canvas(event) == canvas
+                    && matches!(event.event_type(), "pointerup" | "pointercancel" | "click")
             })
         {
             self.dismissed_click_away = false;
@@ -146,15 +144,9 @@ impl Menus {
     /// menu items. A menu closed by Escape or a press away gives focus back,
     /// and any popup that is up keeps the editor's shortcut scope out, as
     /// Slint's popups do.
-    pub fn observe(
-        &mut self,
-        event: &UIEvent,
-        elements: &Elements,
-        commands: &mut UIPresentationCommands,
-        now: f64,
-    ) -> bool {
+    pub fn observe(&mut self, event: &UIEvent, doc: &Document<'_>, now: f64) -> bool {
         self.now = now;
-        if self.raised(event, elements, commands) || self.released(event, elements, commands) {
+        if self.raised(event, doc) || self.released(event, doc) {
             return true;
         }
         let Some(toggle) = event.as_toggle() else {
@@ -171,17 +163,17 @@ impl Menus {
             self.popups.retain(|popup| *popup != toggle.popup);
             // The Escape that closes the component picker goes on to the
             // editor scope and clears the selection, as in Slint.
-            self.escaped |=
-                toggle.reason == UIPopupReason::Escape && elements.get("component-picker-popup") != Some(toggle.popup);
+            self.escaped |= toggle.reason == UIPopupReason::Escape
+                && doc.get_element_by_id("component-picker-popup").map(|el| el.entity()) != Some(toggle.popup);
             let Some(level) = self
                 .levels
                 .iter()
-                .position(|open| elements.get(open.group) == Some(toggle.popup))
+                .position(|open| doc.get_element_by_id(open.group).map(|el| el.entity()) == Some(toggle.popup))
             else {
                 return false;
             };
             if level == 0 {
-                self.finish(commands);
+                self.finish(doc);
             } else {
                 self.levels.truncate(level);
                 self.focus = self.focus.min(level - 1);
@@ -192,14 +184,7 @@ impl Menus {
     }
 
     /// Runs a press, hover or click on a menu title or row.
-    pub fn handle(
-        &mut self,
-        event: &UIEvent,
-        elements: &Elements,
-        commands: &mut UIPresentationCommands,
-        text_focused: bool,
-        now: f64,
-    ) -> bool {
+    pub fn handle(&mut self, event: &UIEvent, doc: &Document<'_>, text_focused: bool, now: f64) -> bool {
         self.now = now;
         let kind = event.event_type();
         if kind == "pointerdown" {
@@ -223,11 +208,11 @@ impl Menus {
                 _ => false,
             };
             if show {
-                self.show(group, event.target(), event.window(), elements, commands, text_focused);
+                self.show(group, event.target(), doc, text_focused);
             }
             return show || kind == "command";
         }
-        let Some((level, index)) = self.row_of(event, elements) else {
+        let Some((level, index)) = self.row_of(event, doc) else {
             return false;
         };
         let group = self.levels[level].group;
@@ -261,13 +246,13 @@ impl Menus {
             // A submenu opens as its row is pressed.
             "pointerdown" => {
                 if let Some(Row::Menu(child)) = row {
-                    self.activate(level, Row::Menu(child), Some(event.target()), elements, commands);
+                    self.activate(level, Row::Menu(child), Some(event.target()), doc);
                 }
                 true
             }
             "command" => {
                 if let Some(row) = row {
-                    self.activate(level, row, Some(event.target()), elements, commands);
+                    self.activate(level, row, Some(event.target()), doc);
                 }
                 true
             }
@@ -277,7 +262,7 @@ impl Menus {
 
     /// Runs the open menu's keys and its submenu timers, and notes what holds
     /// focus while no menu is open.
-    pub fn frame(&mut self, frame: MenuFrame, elements: &Elements, commands: &mut UIPresentationCommands) -> bool {
+    pub fn frame(&mut self, frame: MenuFrame<'_>, doc: &Document<'_>) -> bool {
         let mut changed = false;
         if self.quiet && frame.moved {
             self.quiet = false;
@@ -302,7 +287,7 @@ impl Menus {
                 }
             }
         }
-        changed |= self.keys(frame.presses, elements, commands);
+        changed |= self.keys(frame.presses, doc);
         while let Some(level) = self
             .levels
             .iter()
@@ -313,8 +298,8 @@ impl Menus {
             open.since = None;
             let (group, current) = (open.group, open.current);
             match current.map(|index| self.enabled_row(group, index)) {
-                Some(Some(Row::Menu(child))) => self.submenu(level, child, None, elements, commands),
-                Some(_) => self.close_from(level + 1, elements, commands),
+                Some(Some(Row::Menu(child))) => self.submenu(level, child, None, doc),
+                Some(_) => self.close_from(level + 1, doc),
                 None => {}
             }
         }
@@ -322,125 +307,81 @@ impl Menus {
     }
 
     /// Shows `group` from its title, as Slint's `MenuBarImpl` does on a press.
-    fn show(
-        &mut self,
-        group: &'static str,
-        title: Entity,
-        window: u64,
-        elements: &Elements,
-        commands: &mut UIPresentationCommands,
-        text_focused: bool,
-    ) {
+    fn show(&mut self, group: &'static str, title: Entity, doc: &Document<'_>, text_focused: bool) {
         if self.levels.is_empty() {
             // Slint's `show_popup` takes focus from what had it, and closing
             // the popup gives it back.
             self.text_owner = text_focused;
             self.restore = self.focused;
-            commands.clear_focus(window);
+            let _ = doc.clear_focus();
         }
         self.quiet = false;
         self.dismissed_click_away = false;
         if self.levels.first().is_some_and(|open| open.group == group) {
             // Shown again, the open menu starts afresh.
-            self.close_from(1, elements, commands);
+            self.close_from(1, doc);
             self.levels[0] = Level::new(group, self.now);
             self.focus = 0;
             return;
         }
-        self.open(0, group, Some(title), elements, commands);
+        self.open(0, group, Some(title), doc);
     }
 
     /// Opens `group` at `level` against `anchor`, in place of what was open
     /// there.
-    fn open(
-        &mut self,
-        level: usize,
-        group: &'static str,
-        anchor: Option<Entity>,
-        elements: &Elements,
-        commands: &mut UIPresentationCommands,
-    ) {
-        self.close_from(level, elements, commands);
+    fn open(&mut self, level: usize, group: &'static str, anchor: Option<Entity>, doc: &Document<'_>) {
+        self.close_from(level, doc);
         self.levels.push(Level::new(group, self.now));
         self.focus = level;
-        let Some(popup) = elements.get(group) else {
+        let Some(popup) = doc.get_element_by_id(group) else {
             return;
         };
-        if let Some(anchor) = anchor {
-            commands.declare_access(anchor);
-        }
-        commands.open_popup(popup, anchor);
-        self.request_anchors(commands, popup, group);
-    }
-
-    /// Asks for the rows of `group`'s submenus, which a submenu opened from
-    /// the keyboard opens against.
-    fn request_anchors(&mut self, commands: &mut UIPresentationCommands, popup: Entity, group: &'static str) {
-        let entries = lookup(&self.model, &self.context, group).map_or(&[][..], |menu| &menu.entries);
-        for entry in entries {
-            if let WindowMenuEntry::Menu(child) = entry {
-                self.anchors.request(
-                    commands,
-                    popup,
-                    format!("{group}/{}", child.id),
-                    &format!("submenu:{}", child.id),
-                    "menu-row",
-                    true,
-                );
-            }
-        }
+        let _ = show_popover_at(&popup, anchor);
     }
 
     /// Opens the submenu `child` of a row at `level` beside that row, unless
     /// it is the submenu already open there. It opens against the row's
     /// whole 32 px, as Slint shows a submenu at its row's y, or else against
     /// `anchor`, the row's button.
-    fn submenu(
-        &mut self,
-        level: usize,
-        child: &'static str,
-        anchor: Option<Entity>,
-        elements: &Elements,
-        commands: &mut UIPresentationCommands,
-    ) {
+    fn submenu(&mut self, level: usize, child: &'static str, anchor: Option<Entity>, doc: &Document<'_>) {
         if self.levels.get(level + 1).is_some_and(|open| open.group == child) {
             return;
         }
-        let anchor = self
-            .anchors
-            .get(&format!("{}/{child}", self.levels[level].group))
+        let anchor = doc
+            .get_element_by_id(self.levels[level].group)
+            .and_then(|popup| {
+                doc.find_collection_item(&popup, &UICollectionKey::Text(format!("submenu:{child}")), "menu-row")
+            })
+            .map(|el| el.entity())
             .or(anchor);
-        self.open(level + 1, child, anchor, elements, commands);
+        self.open(level + 1, child, anchor, doc);
     }
 
     /// Chooses a row at `level`: a submenu opens, and an item runs and closes
     /// the whole menu. A context menu's item is its owner's to run.
-    fn activate(
-        &mut self,
-        level: usize,
-        row: Row,
-        anchor: Option<Entity>,
-        elements: &Elements,
-        commands: &mut UIPresentationCommands,
-    ) {
+    fn activate(&mut self, level: usize, row: Row, anchor: Option<Entity>, doc: &Document<'_>) {
         self.levels[level].since = None;
         match row {
-            Row::Menu(child) => self.submenu(level, child, anchor, elements, commands),
+            Row::Menu(child) => self.submenu(level, child, anchor, doc),
             Row::Item(id) => {
                 match context::root(self.levels[0].group) {
                     Some(root) => self.chosen = Some((root, id)),
                     None => self.activated = Some((id, self.text_owner)),
                 }
-                self.close_from(0, elements, commands);
-                self.finish(commands);
+                self.close_from(0, doc);
+                self.finish(doc);
             }
         }
     }
 
     /// Closes the popups from `level` on; closing one closes what it opened.
-    fn close_from(&mut self, level: usize, elements: &Elements, commands: &mut UIPresentationCommands) {
-        if let Some(popup) = self.levels.get(level).and_then(|open| elements.get(open.group)) {
-            commands.close_popup(popup);
+    fn close_from(&mut self, level: usize, doc: &Document<'_>) {
+        if let Some(popup) = self
+            .levels
+            .get(level)
+            .and_then(|open| doc.get_element_by_id(open.group))
+        {
+            let _ = popup.close();
         }
         self.levels.truncate(level);
         self.focus = self.focus.min(level.saturating_sub(1));
@@ -459,13 +400,15 @@ impl Menus {
 
     /// Forgets the closed menu and gives focus back, as Slint's
     /// `close_popup_impl` restores `focus_item_in_parent`.
-    fn finish(&mut self, commands: &mut UIPresentationCommands) {
+    fn finish(&mut self, doc: &Document<'_>) {
         self.levels.clear();
         self.focus = 0;
         self.quiet = true;
         self.hovered = None;
-        if let Some(element) = self.restore.take() {
-            commands.focus(element);
+        if let Some(element) = self.restore.take()
+            && let Some(el) = doc.get_element(element)
+        {
+            let _ = el.focus();
         }
     }
 
@@ -478,7 +421,7 @@ impl Menus {
     }
 
     /// The open level and the row a menu item's event comes from.
-    fn row_of(&self, event: &UIEvent, elements: &Elements) -> Option<(usize, usize)> {
+    fn row_of(&self, event: &UIEvent, doc: &Document<'_>) -> Option<(usize, usize)> {
         if event.authored_id() != "menu-command" {
             return None;
         }
@@ -486,7 +429,7 @@ impl Menus {
         let level = self
             .levels
             .iter()
-            .position(|open| elements.get(open.group) == Some(view))?;
+            .position(|open| doc.get_element_by_id(open.group).map(|el| el.entity()) == Some(view))?;
         let key = ui_event::item_text_key(event)?;
         let index = lookup(&self.model, &self.context, self.levels[level].group)?
             .entries
@@ -502,10 +445,6 @@ impl Menus {
             .iter()
             .find(|open| open.group == group)
             .and_then(|open| open.current)
-    }
-
-    pub fn poll(&mut self, snapshot: &UIPresentationSnapshot) -> Vec<Entity> {
-        self.anchors.poll(snapshot)
     }
 
     pub fn is_open(&self) -> bool {
@@ -552,11 +491,9 @@ impl Menus {
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
     pub fn publish(
         &mut self,
-        commands: &mut UIPresentationCommands,
-        document: UIDocumentInstanceId,
+        doc: &Document<'_>,
         menus: &[WindowMenu],
         switcher: &WindowMenu,
         menu_bar: bool,
@@ -565,10 +502,9 @@ impl Menus {
     ) {
         self.model = menus.to_vec();
         self.model.push(switcher.clone());
-        presentation::flag(commands, document, "authored-menu-bar", menu_bar);
+        presentation::flag(doc, "authored-menu-bar", menu_bar);
         presentation::text(
-            commands,
-            document,
+            doc,
             "menu-bar-class",
             if !self.levels.is_empty() {
                 "open"
@@ -580,21 +516,21 @@ impl Menus {
         );
         let text_focused = self.text_focused(text_focused);
         for (title, group) in model::GROUPS {
-            presentation::text(commands, document, group, title);
+            presentation::text(doc, group, title);
             let records = rows::records(find(menus, group), self.current(group), text_focused);
-            rows.publish(commands, document, group, records);
+            rows.publish(doc, group, records);
         }
         let switcher_rows = rows::records(Some(switcher), self.current("project-switcher-menu"), text_focused);
-        rows.publish(commands, document, "project-switcher-menu", switcher_rows);
+        rows.publish(doc, "project-switcher-menu", switcher_rows);
         // A declared menu's slot takes its title, and a bar slot shows its
         // title only while a menu holds it.
         for slot in model::BAR_SLOTS.into_iter().chain(model::SUBMENU_SLOTS) {
             let menu = find(menus, slot);
             let title = menu.map_or("", |menu| menu.label.as_str());
-            presentation::text(commands, document, slot, title);
-            presentation::flag(commands, document, &format!("{slot}-shown"), menu.is_some());
+            presentation::text(doc, slot, title);
+            presentation::flag(doc, &format!("{slot}-shown"), menu.is_some());
             let records = rows::records(menu, self.current(slot), text_focused);
-            rows.publish(commands, document, slot, records);
+            rows.publish(doc, slot, records);
         }
     }
 }

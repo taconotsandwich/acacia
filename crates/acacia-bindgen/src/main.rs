@@ -279,12 +279,6 @@ fn csharp_outputs(model: &ApiModel, project_subfolder: Option<&str>) -> Vec<(Str
             outputs.push((csharp_project_relative_path(project_subfolder, &path), content));
         }
     }
-    let contract = if project_subfolder == Some("Engine") {
-        "UI/UIAbi.g.cs"
-    } else {
-        "Engine/UI/UIAbi.g.cs"
-    };
-    outputs.push((contract.to_string(), acacia_bindgen::emit_ui_contract::emit()));
     outputs
 }
 

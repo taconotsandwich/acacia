@@ -2,14 +2,14 @@ use std::fmt;
 
 use acacia_app::{SettingsDecodeError, SettingsError};
 use acacia_bindgen::audio_bus_gen::AudioBusGenError;
-use acacia_editor_rs::{EditorContextError, EditorGuiError, EditorWindowError, UIPresentationError};
+use acacia_editor_rs::{EditorContextError, EditorDomError, EditorGuiError, EditorWindowError};
 
 /// Failure when reading, writing, staging, or presenting an editor audio document.
 #[derive(Debug)]
 pub enum DocumentError {
     EditorContext(EditorContextError),
     EditorGui(EditorGuiError),
-    UIPresentation(UIPresentationError),
+    EditorDom(EditorDomError),
     EditorWindow(EditorWindowError),
     UnexpectedReply {
         route: &'static str,
@@ -61,9 +61,9 @@ impl From<EditorGuiError> for DocumentError {
     }
 }
 
-impl From<UIPresentationError> for DocumentError {
-    fn from(error: UIPresentationError) -> Self {
-        Self::UIPresentation(error)
+impl From<EditorDomError> for DocumentError {
+    fn from(error: EditorDomError) -> Self {
+        Self::EditorDom(error)
     }
 }
 
@@ -120,7 +120,7 @@ impl fmt::Display for DocumentError {
         match self {
             Self::EditorContext(error) => write!(f, "{error}"),
             Self::EditorGui(error) => write!(f, "{error}"),
-            Self::UIPresentation(error) => write!(f, "{error}"),
+            Self::EditorDom(error) => write!(f, "{error}"),
             Self::EditorWindow(error) => write!(f, "{error}"),
             Self::MissingGui(message) => write!(f, "{message}"),
             Self::SettingsTable(error) => write!(f, "{error}"),
@@ -160,7 +160,7 @@ impl std::error::Error for DocumentError {
         match self {
             Self::EditorContext(error) => Some(error),
             Self::EditorGui(error) => Some(error),
-            Self::UIPresentation(error) => Some(error),
+            Self::EditorDom(error) => Some(error),
             Self::EditorWindow(error) => Some(error),
             Self::InvalidBase64 { source, .. } => Some(source),
             Self::SerializeToml(error) => Some(error),

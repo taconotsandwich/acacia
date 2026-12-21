@@ -13,8 +13,11 @@ use crate::{
 };
 use acacia_editor::{presentation::inspector::asset_reference_label, state::AssetEntry};
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::UIPointerButton;
-use acacia_ui_script::{UICollectionRow, UIEvent, UIPresentationSnapshot};
+use acacia_ui_api::{UIEvent, UIPointerButton};
+use acacia_ui_mount::{
+    dom::{Document, UICollectionRow},
+    engine::{element_is_shown, element_layout_rect},
+};
 use acacia_window::{WindowId, WindowInputFrames};
 
 use super::{
@@ -23,7 +26,7 @@ use super::{
     rows::property_item,
     sliders::Sliders,
 };
-use acacia_editor_ui::{elements::Elements, ui_event};
+use acacia_editor_ui::ui_event;
 
 const POINT_RADIUS: f32 = 6.0;
 
@@ -118,29 +121,17 @@ pub(super) struct Plane {
 }
 
 impl Plane {
-    pub fn cancel(&mut self, access: &mut Vec<(Entity, bool)>) -> bool {
+    pub fn cancel(&mut self) -> bool {
         self.preview = None;
-        let Some(drag) = self.drag.take() else {
-            return false;
-        };
-        access.push((drag.source, false));
-        true
+        self.drag.take().is_some()
     }
 
-    pub fn observe(
-        &mut self,
-        snapshot: &UIPresentationSnapshot,
-        frames: &WindowInputFrames,
-        elements: &Elements,
-        session: &SessionHandle,
-        access: &mut Vec<(Entity, bool)>,
-    ) -> bool {
-        let bounds = elements
-            .get("graph-point-plane")
-            .and_then(|element| snapshot.element(element))
-            .filter(|element| element.visible.get())
-            .and_then(|element| element.rect.get())
-            .map(|rect| [rect.x, rect.y, rect.width.get(), rect.height.get()])
+    pub fn observe(&mut self, doc: &Document<'_>, frames: &WindowInputFrames, session: &SessionHandle) -> bool {
+        let bounds = doc
+            .get_element_by_id("graph-point-plane")
+            .filter(|el| element_is_shown(el))
+            .and_then(|el| element_layout_rect(&el))
+            .map(|rect| [rect.x, rect.y, rect.width, rect.height])
             .unwrap_or_default();
         let resized = self.bounds != bounds;
         self.bounds = bounds;
@@ -161,7 +152,7 @@ impl Plane {
                 })
         });
         if cancelled {
-            self.cancel(access);
+            self.cancel();
         }
         resized || cancelled
     }
@@ -243,14 +234,13 @@ impl Graph {
                 };
                 if id == "graph-plane-point" {
                     let index = ui_event::item_text_key(event)?.parse().ok()?;
-                    self.plane.cancel(&mut self.input.access);
+                    self.plane.cancel();
                     self.plane.drag = Some(Drag {
                         source: event.target(),
                         window: event.window(),
                         index,
                         target,
                     });
-                    self.input.access.push((event.target(), true));
                     return Some(Ok(()));
                 }
                 let field = plane.position.clone();
@@ -271,7 +261,7 @@ impl Graph {
                 let drag = self.plane.drag.as_ref().filter(|drag| drag.source == event.target())?;
                 let (index, target) = (drag.index, drag.target.clone());
                 let moved = self.plane.preview.take();
-                self.plane.cancel(&mut self.input.access);
+                self.plane.cancel();
                 let Some(moved) = moved else {
                     return Some(Ok(()));
                 };

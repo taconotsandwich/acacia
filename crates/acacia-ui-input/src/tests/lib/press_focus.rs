@@ -516,7 +516,7 @@ html, body { margin: 0; padding: 0; width: 400px; height: 300px; }
         .current_frame_ui_actions()
         .into_iter()
         .filter(|r| r.event.what() == (UIEventId::Command, UIEventPhase::End))
-        .map(|r| match r.event.payload.data().unwrap() {
+        .map(|r| match r.event.payload.data() {
             acacia_ui_api::UIActionPayloadData::Command(cmd) => (r.node, cmd.action),
             other => panic!("expected command payload, got {other:?}"),
         })
@@ -551,7 +551,7 @@ html, body { margin: 0; padding: 0; width: 400px; height: 300px; }
         .current_frame_ui_actions()
         .into_iter()
         .filter(|r| r.event.what() == (UIEventId::Command, UIEventPhase::End))
-        .map(|r| match r.event.payload.data().unwrap() {
+        .map(|r| match r.event.payload.data() {
             acacia_ui_api::UIActionPayloadData::Command(cmd) => (r.node, cmd.action),
             other => panic!("expected command payload, got {other:?}"),
         })

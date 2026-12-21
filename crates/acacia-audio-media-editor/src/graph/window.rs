@@ -152,12 +152,12 @@ fn button(
     })
 }
 
-fn show(gui: &EditorGui<AudioGraphWindow>, id: &str, text: &str) -> Result<(), acacia_editor_rs::UIPresentationError> {
-    let Some(presentation) = gui.presentation()? else {
+fn show(gui: &EditorGui<AudioGraphWindow>, id: &str, text: &str) -> Result<(), acacia_editor_rs::EditorDomError> {
+    let Some(doc) = gui.document()? else {
         return Ok(());
     };
-    if let Some(element) = presentation.find_element(id)? {
-        presentation.set_text(element, text)?;
+    if let Some(element) = doc.get_element_by_id(id)? {
+        element.set_text_content(text)?;
     }
     Ok(())
 }

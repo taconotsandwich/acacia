@@ -32,6 +32,6 @@ fn a_secondary_press_or_a_macos_control_click_asks_for_a_context_menu() {
     // elsewhere Control with a click adds to a selection.
     assert_eq!(menu_button(&frame(Some(Primary), None), control, true), Some(Primary));
     assert_eq!(menu_button(&frame(Some(Primary), None), control, false), None);
-    let control_shift = control.with(UIActionModifiers::SHIFT);
+    let control_shift = control | UIActionModifiers::SHIFT;
     assert_eq!(menu_button(&frame(Some(Primary), None), control_shift, true), None);
 }

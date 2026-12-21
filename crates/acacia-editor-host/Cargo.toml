@@ -46,6 +46,7 @@ acacia-scripting-tools = { path = "../acacia-scripting-tools" }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-file-lock = { path = "../acacia-file-lock" }
 acacia-ecs = { path = "../acacia-ecs" }
+acacia-events = { path = "../acacia-events", default-features = false, features = ["std", "ecs"] }
 acacia-gpu = { path = "../acacia-gpu", features = ["editor-backend"] }
 acacia-import = { path = "../acacia-import", default-features = false }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring", "lz4", "zstd"] }
@@ -70,6 +71,8 @@ acacia-script-cs = { path = "../acacia-script-cs", features = ["dotnet"] }
 acacia-script-manifest = { path = "../acacia-script-manifest" }
 acacia-scripting-build = { path = "../acacia-scripting-build" }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false }
+acacia-ui-api = { path = "../acacia-ui-api", features = ["ecs"] }
+acacia-ui-mount = { path = "../acacia-ui-mount" }
 acacia-window = { path = "../acacia-window" }
 image.workspace = true
 base64.workspace = true
@@ -97,9 +100,6 @@ acacia-play-child = { path = "../acacia-play-child", default-features = false }
 acacia-editor-rs = { path = "../acacia-editor-rs", default-features = false, features = ["host", "plugin"] }
 # A package editor crate the tests link, as the editor app links its packages'.
 acacia-package-editor-fixture = { path = "../acacia-package-editor-fixture" }
-# Tests write presentation commands the way managed code writes them.
-acacia-ui-api = { path = "../acacia-ui-api" }
-acacia-ui-mount = { path = "../acacia-ui-mount" }
 acacia-window = { path = "../acacia-window" }
 insta = { workspace = true }
 tempfile = { workspace = true }

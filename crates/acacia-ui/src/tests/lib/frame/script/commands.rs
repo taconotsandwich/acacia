@@ -1,5 +1,5 @@
 // -----------------------------------------------------------------------
-// The command queue: one request, one answer
+// Direct DOM operations: immediate reads, writes, selection, states, bindings
 // -----------------------------------------------------------------------
 
 /// One of every control the presentation surface drives, plus a writable text
@@ -27,74 +27,91 @@ const BOUND: &str = concat!(
 );
 
 #[test]
-fn every_queued_command_is_answered_once_by_its_own_identity() {
+fn dom_reads_writes_and_unknown_lookups_reflect_live_state() {
     let (mut world, canvas) = world(CONTROLS);
-    let caption = element(&world, canvas, "caption");
-    let switch = element(&world, canvas, "switch");
 
-    let (read, write, gone) = queue(&mut world, |commands| {
-        (
-            commands.get_text(caption),
-            commands.set_checked(switch, true),
-            // An identity no mount ever handed out: still a command, so still
-            // an answer.
-            commands.get_text(Entity::PLACEHOLDER),
-        )
-    });
+    {
+        let doc = document_from_world(&mut world, canvas);
+        let caption = doc.get_element_by_id("caption").unwrap();
+        let switch = doc.get_element_by_id("switch").unwrap();
+
+        assert_eq!(caption.text_content(), "old");
+        assert_eq!(switch.set_checked(true), Ok(true));
+        assert!(switch.checked());
+        assert!(doc.get_element(Entity::PLACEHOLDER).is_none());
+    }
     frame(&mut world);
 
+    {
+        let doc = document_from_world(&mut world, canvas);
+        assert_eq!(doc.get_element_by_id("caption").unwrap().text_content(), "old");
+        assert!(doc.get_element_by_id("switch").unwrap().checked());
+    }
+
+    let unmounted = document_from_world(&mut world, Entity::PLACEHOLDER);
+    assert!(!unmounted.is_mounted());
+    assert!(unmounted.get_element_by_id("caption").is_none());
     assert_eq!(
-        snapshot(&world).command_results().len(),
-        3,
-        "three requests are three answers"
-    );
-    assert_ne!(read, write);
-    assert_ne!(write, gone);
-    assert_eq!(served_text(&world, read), "old");
-    assert_eq!(served(&world, write), UICommandResultValueData::None);
-    assert_eq!(refused(&world, gone), UICommandError::UnknownElement);
-}
-
-#[test]
-fn a_command_identity_is_never_reused_across_frames() {
-    let (mut world, canvas) = world(CONTROLS);
-    let caption = element(&world, canvas, "caption");
-
-    let first = queue(&mut world, |commands| commands.get_text(caption));
-    frame(&mut world);
-    let second = queue(&mut world, |commands| commands.get_text(caption));
-    frame(&mut world);
-
-    assert_ne!(
-        first, second,
-        "the identity counter survives the frame that drained the queue, so a \
-         late result can never be matched to a later request"
-    );
-    assert!(
-        snapshot(&world).result(first).is_none(),
-        "a frame publishes the results it retired, not the ones before it"
+        unmounted.set_binding(UIBindingId::from_name("score"), UIValue::Text("x".into())),
+        Err(UICommandError::UnknownElement)
     );
 }
 
 #[test]
-fn a_write_is_visible_to_a_read_queued_behind_it_in_the_same_frame() {
+fn element_writes_persist_and_overwrite_cleanly_across_frames() {
     let (mut world, canvas) = world(CONTROLS);
-    let caption = element(&world, canvas, "caption");
 
-    let (write, read) = queue(&mut world, |commands| {
-        (
-            commands.set_text(caption, "new"),
-            commands.get_text(caption),
-        )
-    });
+    {
+        let doc = document_from_world(&mut world, canvas);
+        let caption = doc.get_element_by_id("caption").unwrap();
+        assert_eq!(caption.set_text_content("first"), Ok(true));
+    }
+    frame(&mut world);
+    assert_eq!(
+        document_from_world(&mut world, canvas)
+            .get_element_by_id("caption")
+            .unwrap()
+            .text_content(),
+        "first"
+    );
+
+    {
+        let doc = document_from_world(&mut world, canvas);
+        let caption = doc.get_element_by_id("caption").unwrap();
+        assert_eq!(caption.set_text_content("second"), Ok(true));
+    }
+    frame(&mut world);
+    assert_eq!(
+        document_from_world(&mut world, canvas)
+            .get_element_by_id("caption")
+            .unwrap()
+            .text_content(),
+        "second"
+    );
+}
+
+#[test]
+fn a_write_is_immediately_visible_to_a_subsequent_read() {
+    let (mut world, canvas) = world(CONTROLS);
+
+    {
+        let doc = document_from_world(&mut world, canvas);
+        let caption = doc.get_element_by_id("caption").unwrap();
+        assert_eq!(caption.set_text_content("new"), Ok(true));
+        assert_eq!(
+            caption.text_content(),
+            "new",
+            "direct DOM writes apply immediately, so a read behind them sees the updated text"
+        );
+    }
     frame(&mut world);
 
-    assert_eq!(served(&world, write), UICommandResultValueData::None);
     assert_eq!(
-        served_text(&world, read),
-        "new",
-        "commands apply in the order they were written, so the frame's own \
-         write is what the read behind it sees"
+        document_from_world(&mut world, canvas)
+            .get_element_by_id("caption")
+            .unwrap()
+            .text_content(),
+        "new"
     );
 }
 
@@ -104,31 +121,37 @@ fn a_handle_from_an_earlier_mount_is_refused_as_stale_not_as_unknown() {
     let live = element(&world, canvas, "caption");
     let stale = Entity::new(live.index(), live.generation().wrapping_add(1));
 
-    let (unknown, expired) = queue(&mut world, |commands| {
-        (
-            commands.get_text(Entity::PLACEHOLDER),
-            commands.get_text(stale),
-        )
-    });
-    frame(&mut world);
+    {
+        let store = world.resource::<UIDocumentStore>();
+        let state = store.get(canvas).unwrap();
+        assert_eq!(
+            acacia_ui_mount::dom::ops::text_content(&world, state, Entity::PLACEHOLDER),
+            Err(UICommandError::UnknownElement),
+            "an identity outside every mounted range names no element at all"
+        );
+        assert_eq!(
+            acacia_ui_mount::dom::ops::text_content(&world, state, stale),
+            Err(UICommandError::StaleGeneration),
+            "an identity inside a live range but of an earlier mount names an \
+             element that is gone, which is a different answer"
+        );
+    }
 
-    assert_eq!(
-        refused(&world, unknown),
-        UICommandError::UnknownElement,
-        "an identity outside every mounted range names no element at all"
-    );
-    assert_eq!(
-        refused(&world, expired),
-        UICommandError::StaleGeneration,
-        "an identity inside a live range but of an earlier mount names an \
-         element that is gone, which is a different answer"
-    );
+    let doc = document_from_world(&mut world, canvas);
+    assert!(doc.get_element(Entity::PLACEHOLDER).is_none());
+    assert!(doc.get_element(stale).is_none());
+    let temp = doc.create_element("span").unwrap();
+    temp.remove().unwrap();
+    assert_eq!(temp.set_text_content("after"), Err(UICommandError::StaleGeneration));
 }
 
 #[test]
 fn a_remount_makes_the_handles_it_replaced_stale() {
     let (mut world, canvas) = world(CONTROLS);
-    let before = element(&world, canvas, "caption");
+    let before = document_from_world(&mut world, canvas)
+        .get_element_by_id("caption")
+        .unwrap()
+        .entity();
 
     let replacement = acacia_ui_mount::test_support::document(CONTROLS.replace("old", "fresh").as_str());
     assert!(
@@ -138,28 +161,42 @@ fn a_remount_makes_the_handles_it_replaced_stale() {
         .expect("the canvas is mounted"),
         "the replacement document differs"
     );
-
-    let read = queue(&mut world, |commands| commands.get_text(before));
     frame(&mut world);
 
-    assert_eq!(refused(&world, read), UICommandError::StaleGeneration);
-    let after = element(&world, canvas, "caption");
-    assert_ne!(after, before, "a remount hands out fresh identities");
+    {
+        let store = world.resource::<UIDocumentStore>();
+        let state = store.get(canvas).unwrap();
+        assert_eq!(
+            acacia_ui_mount::dom::ops::text_content(&world, state, before),
+            Err(UICommandError::StaleGeneration)
+        );
+    }
+    let doc = document_from_world(&mut world, canvas);
+    assert!(doc.get_element(before).is_none());
+    let after = doc.get_element_by_id("caption").unwrap();
+    assert_ne!(after.entity(), before, "a remount hands out fresh identities");
+    assert_eq!(after.text_content(), "fresh");
 }
 
 #[test]
 fn a_control_refuses_a_facet_it_does_not_have() {
     let (mut world, canvas) = world(CONTROLS);
-    let caption = element(&world, canvas, "caption");
-
-    let wrong = queue(&mut world, |commands| commands.get_checked(caption));
-    frame(&mut world);
+    let doc = document_from_world(&mut world, canvas);
+    let caption = doc.get_element_by_id("caption").unwrap();
 
     assert_eq!(
-        refused(&world, wrong),
-        UICommandError::WrongValueKind,
-        "a label is not a toggle, and asking it whether it is checked is \
-         refused rather than answered with a default"
+        caption.set_checked(true),
+        Err(UICommandError::PropertyNotWritable),
+        "a label is not a toggle, and writing checked is refused"
+    );
+    assert_eq!(
+        element_number(&caption),
+        Err(UICommandError::WrongValueKind),
+        "a label is not a numeric control, and reading its number is refused"
+    );
+    assert_eq!(
+        set_element_number(&caption, 1.0),
+        Err(UICommandError::PropertyNotWritable)
     );
 }
 
@@ -168,109 +205,97 @@ fn a_control_refuses_a_facet_it_does_not_have() {
 // -----------------------------------------------------------------------
 
 #[test]
-fn a_selected_index_is_written_and_read_back_through_the_queue() {
+fn a_selected_index_is_written_and_read_back_through_the_document() {
     let (mut world, canvas) = world(CONTROLS);
-    let menu = element(&world, canvas, "menu");
 
-    let (write, read) = queue(&mut world, |commands| {
-        (
-            commands.set_selected_index(menu, Some(2)),
-            commands.get_selected_index(menu),
-        )
-    });
+    {
+        let doc = document_from_world(&mut world, canvas);
+        let menu = doc.get_element_by_id("menu").unwrap();
+        assert_eq!(menu.set_selected_index(Some(2)), Ok(true));
+        assert_eq!(menu.selected_index(), Some(2));
+    }
     frame(&mut world);
 
-    assert_eq!(served(&world, write), UICommandResultValueData::None);
-    assert_eq!(served_value(&world, read), UIValueData::Integer(2));
-
-    let cleared = queue(&mut world, |commands| {
-        commands.set_selected_index(menu, None);
-        commands.get_selected_index(menu)
-    });
+    {
+        let doc = document_from_world(&mut world, canvas);
+        let menu = doc.get_element_by_id("menu").unwrap();
+        assert_eq!(menu.selected_index(), Some(2));
+        assert_eq!(menu.set_selected_index(None), Ok(true));
+        assert_eq!(
+            menu.selected_index(),
+            None,
+            "clearing a selection is a selection of nothing, not a refusal"
+        );
+    }
     frame(&mut world);
     assert_eq!(
-        served(&world, cleared),
-        UICommandResultValueData::None,
-        "clearing a selection is a selection of nothing, not a refusal"
+        document_from_world(&mut world, canvas)
+            .get_element_by_id("menu")
+            .unwrap()
+            .selected_index(),
+        None
     );
 }
 
 #[test]
-fn a_text_selected_key_survives_the_queue_that_carried_it() {
+fn a_text_selected_key_round_trips_through_the_document() {
     let (mut world, canvas) = world(CONTROLS);
-    let menu = element(&world, canvas, "menu");
+    let key = UICollectionKey::Text("green".into());
 
-    let (write, read) = queue(&mut world, |commands| {
-        let key = commands.text_key("green");
-        (
-            commands.set_selected_key(menu, Some(key)),
-            commands.get_selected_key(menu),
-        )
-    });
+    {
+        let doc = document_from_world(&mut world, canvas);
+        let menu = doc.get_element_by_id("menu").unwrap();
+        assert_eq!(menu.set_selected_key(Some(&key)), Ok(true));
+        assert_eq!(menu.selected_key(), Some(key.clone()));
+    }
     frame(&mut world);
 
-    assert_eq!(served(&world, write), UICommandResultValueData::None);
-    let published = snapshot(&world);
-    let UIPropertyValueData::CollectionKey(key) = served_property(&world, read) else {
-        panic!("a selected key reads back as a collection key");
-    };
     assert_eq!(
-        arena_str(published.arena(), key.text),
-        Some("green"),
-        "the key was written into the queue's arena and read back out of the \
-         snapshot's own, so neither reference outlives what it names"
+        document_from_world(&mut world, canvas)
+            .get_element_by_id("menu")
+            .unwrap()
+            .selected_key(),
+        Some(key)
     );
 }
 
 #[test]
 fn selected_keys_round_trip_as_a_set() {
     let (mut world, canvas) = world(CONTROLS);
-    let tags = element(&world, canvas, "tags");
+    let keys = [
+        UICollectionKey::Text("red".into()),
+        UICollectionKey::Integer(7),
+        UICollectionKey::Text("blue".into()),
+    ];
 
-    let read = queue(&mut world, |commands| {
-        let keys = [
-            commands.text_key("red"),
-            UICollectionKey::integer(7),
-            commands.text_key("blue"),
-        ];
-        commands.set_selected_keys(tags, &keys);
-        commands.get_selected_keys(tags)
-    });
+    {
+        let doc = document_from_world(&mut world, canvas);
+        let tags = doc.get_element_by_id("tags").unwrap();
+        assert_eq!(tags.set_selected_keys(&keys), Ok(true));
+        assert_eq!(tags.selected_keys(), keys);
+    }
     frame(&mut world);
 
-    let published = snapshot(&world);
-    let UIPropertyValueData::CollectionKeyList(keys) = served_property(&world, read) else {
-        panic!("selected keys read back as a key list");
-    };
-    let keys = arena_slice(published.arena(), keys).expect("the key list decodes");
-    let spelled: Vec<String> = keys
-        .iter()
-        .map(|key| match key.kind {
-            acacia_ui_api::UICollectionKeyKind::Integer => key.integer.to_string(),
-            acacia_ui_api::UICollectionKeyKind::Text => arena_str(published.arena(), key.text)
-                .expect("a text key names the snapshot's arena")
-                .to_owned(),
-        })
-        .collect();
-    assert_eq!(spelled, ["red", "7", "blue"]);
+    assert_eq!(
+        document_from_world(&mut world, canvas)
+            .get_element_by_id("tags")
+            .unwrap()
+            .selected_keys(),
+        keys
+    );
 }
 
 #[test]
 fn a_single_selection_element_refuses_a_multiple_selection_write() {
     let (mut world, canvas) = world(CONTROLS);
-    let menu = element(&world, canvas, "menu");
-
-    let refusal = queue(&mut world, |commands| {
-        let keys = [UICollectionKey::integer(1), UICollectionKey::integer(2)];
-        commands.set_selected_keys(menu, &keys)
-    });
-    frame(&mut world);
+    let doc = document_from_world(&mut world, canvas);
+    let menu = doc.get_element_by_id("menu").unwrap();
+    let keys = [UICollectionKey::Integer(1), UICollectionKey::Integer(2)];
 
     assert_eq!(
-        refused(&world, refusal),
-        UICommandError::PropertyNotWritable,
-        "what an element can select is what it declared, and the queue does \
-         not widen it"
+        menu.set_selected_keys(&keys),
+        Err(UICommandError::PropertyNotWritable),
+        "what an element can select is what it declared, and the DOM does not widen it"
     );
 }
 
@@ -279,34 +304,38 @@ fn a_single_selection_element_refuses_a_multiple_selection_write() {
 // -----------------------------------------------------------------------
 
 #[test]
-fn a_custom_state_is_set_and_read_back_by_identity() {
+fn a_custom_state_is_set_and_read_back_by_name() {
     let (mut world, canvas) = world(CONTROLS);
-    let go = element(&world, canvas, "go");
-    let busy = acacia_ui_style::intern_custom_state("busy");
-    let idle = acacia_ui_style::intern_custom_state("idle");
 
-    let (set, held, other) = queue(&mut world, |commands| {
-        (
-            commands.set_state(go, busy, true),
-            commands.get_state(go, busy),
-            commands.get_state(go, idle),
-        )
-    });
+    {
+        let doc = document_from_world(&mut world, canvas);
+        assert!(doc.resolve_state("busy").is_some());
+        assert!(doc.resolve_state("   ").is_none());
+        let go = doc.get_element_by_id("go").unwrap();
+        assert_eq!(go.set_state("busy", true), Ok(true));
+        assert!(go.get_state("busy"));
+        assert!(
+            !go.get_state("idle"),
+            "a state nobody set is off rather than absent"
+        );
+    }
     frame(&mut world);
 
-    assert_eq!(served(&world, set), UICommandResultValueData::None);
-    assert!(served_bool(&world, held));
+    {
+        let doc = document_from_world(&mut world, canvas);
+        let go = doc.get_element_by_id("go").unwrap();
+        assert!(go.get_state("busy"));
+        assert_eq!(go.set_state("busy", false), Ok(true));
+        assert!(!go.get_state("busy"));
+    }
+    frame(&mut world);
+
     assert!(
-        !served_bool(&world, other),
-        "a state nobody set is off rather than absent"
+        !document_from_world(&mut world, canvas)
+            .get_element_by_id("go")
+            .unwrap()
+            .get_state("busy")
     );
-
-    let cleared = queue(&mut world, |commands| {
-        commands.set_state(go, busy, false);
-        commands.get_state(go, busy)
-    });
-    frame(&mut world);
-    assert!(!served_bool(&world, cleared));
 }
 
 // -----------------------------------------------------------------------
@@ -316,116 +345,100 @@ fn a_custom_state_is_set_and_read_back_by_identity() {
 #[test]
 fn a_binding_reads_back_what_the_frame_committed_into_it() {
     let (mut world, canvas) = world(BOUND);
-    let score = element(&world, canvas, "score");
+    let score = UIBindingId::from_name("score");
 
-    let document_instance = collection_instance(&world, canvas);
-    let read = queue(&mut world, |commands| {
-        let value = commands.text_value("9");
-        commands.set_binding(document_instance, UIBindingId::from_name("score"), value);
-        commands.get_binding(document_instance, UIBindingId::from_name("score"))
-    });
+    {
+        let doc = document_from_world(&mut world, canvas);
+        assert_eq!(doc.set_binding(score, UIValue::Text("9".into())), Ok(true));
+        assert_eq!(doc.get_binding(score), Ok(Some(UIValue::Text("9".into()))));
+        assert_eq!(
+            doc.get_element_by_id("score").unwrap().text_content(),
+            "9",
+            "writing the slot drove the element that bound it"
+        );
+    }
     frame(&mut world);
 
-    let published = snapshot(&world);
-    let UICommandResultValueData::Binding(readback) = served(&world, read) else {
-        panic!("a binding read answers with a readback");
-    };
-    assert_eq!(readback.binding, UIBindingId::from_name("score"));
-    let UIValueData::Text(text) = readback.value.data().expect("the value decodes") else {
-        panic!("the slot holds text");
-    };
-    assert_eq!(arena_str(published.arena(), text), Some("9"));
-    drop(published);
-
-    let element_text = queue(&mut world, |commands| commands.get_text(score));
-    frame(&mut world);
-    assert_eq!(
-        served_text(&world, element_text),
-        "9",
-        "writing the slot drove the element that bound it"
-    );
+    let doc = document_from_world(&mut world, canvas);
+    assert_eq!(doc.get_binding(score), Ok(Some(UIValue::Text("9".into()))));
+    assert_eq!(doc.get_element_by_id("score").unwrap().text_content(), "9");
 }
 
 #[test]
 fn a_binding_no_document_declares_is_refused() {
-    let (mut world, _canvas) = world(BOUND);
+    let (mut world, canvas) = world(BOUND);
+    let doc = document_from_world(&mut world, canvas);
 
-    let document_instance = collection_instance(&world, _canvas);
-    let missing = queue(&mut world, |commands| {
-        commands.get_binding(
-            document_instance,
-            UIBindingId::from_name("nothing-declares-this"),
-        )
-    });
-    frame(&mut world);
-
-    assert_eq!(refused(&world, missing), UICommandError::UnknownElement);
+    assert_eq!(
+        doc.get_binding(UIBindingId::from_name("nothing-declares-this")),
+        Err(UICommandError::UnknownElement)
+    );
 }
 
 #[test]
-fn a_rejected_batch_publishes_one_refusal_and_applies_nothing() {
+fn a_rejected_batch_refuses_and_applies_nothing() {
     let (mut world, canvas) = world(BOUND);
-    let score = element(&world, canvas, "score");
 
-    // The first update is well typed and the second is not: a colour is not
-    // something a checked slot can hold.
-    let document_instance = collection_instance(&world, canvas);
-    let batch = queue(&mut world, |commands| {
-        let good = UIBindingUpdate {
-            binding: UIBindingId::from_name("score"),
-            value: commands.text_value("42"),
-        };
-        let bad = UIBindingUpdate {
-            binding: UIBindingId::from_name("muted"),
-            value: UIValue::color([1.0, 0.0, 0.0, 1.0]),
-        };
-        commands.apply_bindings(document_instance, &[good, bad])
-    });
+    {
+        let doc = document_from_world(&mut world, canvas);
+        // The first update is well typed and the second mismatches the boolean
+        // slot kind: the whole transaction is rejected atomically.
+        let mismatched = [
+            UIBindingWrite::new("score", "42"),
+            UIBindingWrite::new("muted", 1.0_f64),
+        ];
+        assert_eq!(
+            doc.apply_bindings(&mismatched),
+            Err(UICommandError::TransactionRejected)
+        );
+        assert_eq!(
+            doc.get_element_by_id("score").unwrap().text_content(),
+            "0",
+            "the well-typed half of a rejected transaction is not applied either"
+        );
+
+        // An unwritable value variant is refused before committing anything.
+        let invalid_kind = [
+            UIBindingWrite::new("score", "42"),
+            UIBindingWrite {
+                binding: UIBindingId::from_name("muted"),
+                value: UIValue::Color([1.0, 0.0, 0.0, 1.0]),
+            },
+        ];
+        assert_eq!(
+            doc.apply_bindings(&invalid_kind),
+            Err(UICommandError::WrongValueKind)
+        );
+        assert_eq!(doc.get_element_by_id("score").unwrap().text_content(), "0");
+    }
     frame(&mut world);
 
     assert_eq!(
-        snapshot(&world).command_results().len(),
-        1,
-        "a batch is one command and one result, whatever it holds"
-    );
-    assert_eq!(refused(&world, batch), UICommandError::TransactionRejected);
-
-    let after = queue(&mut world, |commands| commands.get_text(score));
-    frame(&mut world);
-    assert_eq!(
-        served_text(&world, after),
-        "0",
-        "the well-typed half of a rejected transaction is not applied either"
+        document_from_world(&mut world, canvas)
+            .get_element_by_id("score")
+            .unwrap()
+            .text_content(),
+        "0"
     );
 }
 
 #[test]
 fn an_accepted_batch_applies_every_update_together() {
     let (mut world, canvas) = world(BOUND);
-    let score = element(&world, canvas, "score");
-    let mute = element(&world, canvas, "mute");
 
-    let document_instance = collection_instance(&world, canvas);
-    let batch = queue(&mut world, |commands| {
+    {
+        let doc = document_from_world(&mut world, canvas);
         let updates = [
-            UIBindingUpdate {
-                binding: UIBindingId::from_name("score"),
-                value: commands.text_value("42"),
-            },
-            UIBindingUpdate {
-                binding: UIBindingId::from_name("muted"),
-                value: UIValue::boolean(true),
-            },
+            UIBindingWrite::new("score", "42"),
+            UIBindingWrite::new("muted", true),
         ];
-        commands.apply_bindings(document_instance, &updates)
-    });
+        assert_eq!(doc.apply_bindings(&updates), Ok(true));
+        assert_eq!(doc.get_element_by_id("score").unwrap().text_content(), "42");
+        assert!(doc.get_element_by_id("mute").unwrap().checked());
+    }
     frame(&mut world);
-    assert_eq!(served(&world, batch), UICommandResultValueData::None);
 
-    let (text, checked) = queue(&mut world, |commands| {
-        (commands.get_text(score), commands.get_checked(mute))
-    });
-    frame(&mut world);
-    assert_eq!(served_text(&world, text), "42");
-    assert!(served_bool(&world, checked));
+    let doc = document_from_world(&mut world, canvas);
+    assert_eq!(doc.get_element_by_id("score").unwrap().text_content(), "42");
+    assert!(doc.get_element_by_id("mute").unwrap().checked());
 }
