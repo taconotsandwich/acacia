@@ -71,7 +71,7 @@ fn make_test_app() -> App {
     });
     app.add_plugin(NavigationPlugin3D);
     let nav = app.world.resource_mut::<NavigationWorld3D>();
-    nav.load_nav_mesh(0, flat_quad_grid(10));
+    acacia_navigation3d::engine::load_nav_mesh(nav, 0, flat_quad_grid(10));
     app
 }
 
@@ -115,13 +115,12 @@ fn tick(app: &mut App, ticks: usize) {
 }
 
 fn box_obstacle(half: f32, threshold: f32) -> NavMeshObstacle3D {
-    NavMeshObstacle3D {
-        shape: ObstacleShape3D::Box {
+    NavMeshObstacle3D::default()
+        .with_shape(ObstacleShape3D::Box {
             half_extents: Vec3::new(half, 1.0, half),
-        },
-        carve: true,
-        carve_move_threshold: threshold,
-    }
+        })
+        .with_carve(true)
+        .with_carve_move_threshold(threshold)
 }
 
 #[test]
@@ -132,7 +131,7 @@ fn obstacle_spawn_triggers_carving_on_first_tick() {
     {
         let nav = app.world.resource::<NavigationWorld3D>();
         assert!(
-            !nav.is_carved(0),
+            !acacia_navigation3d::engine::is_carved(&nav, 0),
             "freshly-spawned obstacle should not carve before the system runs"
         );
     }
@@ -141,7 +140,7 @@ fn obstacle_spawn_triggers_carving_on_first_tick() {
 
     let nav = app.world.resource::<NavigationWorld3D>();
     assert!(
-        nav.is_carved(0),
+        acacia_navigation3d::engine::is_carved(&nav, 0),
         "obstacle spawn must trigger carving on the first system tick"
     );
 }
@@ -155,8 +154,12 @@ fn obstacle_moving_within_threshold_does_not_recarve() {
     tick(&mut app, 1);
     let initial_poly_count = {
         let nav = app.world.resource::<NavigationWorld3D>();
-        assert!(nav.is_carved(0));
-        nav.query(0).unwrap().nav_mesh().polygons().len()
+        assert!(acacia_navigation3d::engine::is_carved(&nav, 0));
+        acacia_navigation3d::engine::query(&nav, 0)
+            .unwrap()
+            .nav_mesh()
+            .polygons()
+            .len()
     };
 
     // Move by 0.1 m -- well below threshold 0.5. The system should not
@@ -165,8 +168,15 @@ fn obstacle_moving_within_threshold_does_not_recarve() {
     tick(&mut app, 1);
     let after_small_move = {
         let nav = app.world.resource::<NavigationWorld3D>();
-        assert!(nav.is_carved(0), "carved variant must survive a no-op tick");
-        nav.query(0).unwrap().nav_mesh().polygons().len()
+        assert!(
+            acacia_navigation3d::engine::is_carved(&nav, 0),
+            "carved variant must survive a no-op tick"
+        );
+        acacia_navigation3d::engine::query(&nav, 0)
+            .unwrap()
+            .nav_mesh()
+            .polygons()
+            .len()
     };
     assert_eq!(
         initial_poly_count, after_small_move,
@@ -214,14 +224,17 @@ fn removing_all_obstacles_clears_carved_variant() {
     let mut app = make_test_app();
     let entity = spawn_obstacle(&mut app, Vec3::new(5.0, 0.0, 5.0), box_obstacle(1.0, 0.1));
     tick(&mut app, 1);
-    assert!(app.world.resource::<NavigationWorld3D>().is_carved(0));
+    assert!(acacia_navigation3d::engine::is_carved(
+        &app.world.resource::<NavigationWorld3D>(),
+        0
+    ));
 
     // Despawn the obstacle entity. The next tick should drop the carved
     // variant because no carving obstacles remain.
     app.world.despawn(entity);
     tick(&mut app, 1);
     assert!(
-        !app.world.resource::<NavigationWorld3D>().is_carved(0),
+        !acacia_navigation3d::engine::is_carved(&app.world.resource::<NavigationWorld3D>(), 0),
         "carved variant must clear when the last obstacle disappears"
     );
 }
@@ -232,17 +245,16 @@ fn carve_false_obstacle_does_not_carve_nav_mesh() {
     let _obstacle_entity = spawn_obstacle(
         &mut app,
         Vec3::new(5.0, 0.0, 5.0),
-        NavMeshObstacle3D {
-            shape: ObstacleShape3D::Box {
+        NavMeshObstacle3D::default()
+            .with_shape(ObstacleShape3D::Box {
                 half_extents: Vec3::new(1.0, 1.0, 1.0),
-            },
-            carve: false,
-            carve_move_threshold: 0.1,
-        },
+            })
+            .with_carve(false)
+            .with_carve_move_threshold(0.1),
     );
     tick(&mut app, 5);
     assert!(
-        !app.world.resource::<NavigationWorld3D>().is_carved(0),
+        !acacia_navigation3d::engine::is_carved(&app.world.resource::<NavigationWorld3D>(), 0),
         "carve=false obstacles must not install a carved variant"
     );
 }

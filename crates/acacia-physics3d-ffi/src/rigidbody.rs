@@ -1,9 +1,13 @@
 use crate::ffi_types::FfiRigidbody3D;
 use acacia_ffi_abi::{ArgError, In, Out, required};
+use acacia_scripting_core::checked_write;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{FfiEntity, FfiVec3};
 use acacia_scripting_core::{StatusCode, report};
+
+const RIGIDBODY_3D_OVERLAY_KEY: &str = "acacia.rigidbody3d.component";
+const MISSING_RIGIDBODY_3D: &str = "entity has no Rigidbody3D";
 
 /// Copy the entity's `Rigidbody3D` into `out`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -27,6 +31,12 @@ pub extern "C" fn acacia_rigidbody3d_get(entity: FfiEntity, out: Out<'_, FfiRigi
                     // own writes within the same callback.
                     let ffi_rb = if acacia_scripting_core::script_commands::is_deferred() {
                         crate::overlays::overlay_get_rigidbody(e)
+                            .or_else(|| {
+                                acacia_scripting_core::script_commands::overlay_get_value::<
+                                    acacia_physics3d::Rigidbody3D,
+                                >(e, RIGIDBODY_3D_OVERLAY_KEY)
+                                .map(crate::conversions::rigidbody_to_ffi)
+                            })
                             .unwrap_or_else(|| crate::conversions::rigidbody_to_ffi(*rb))
                     } else {
                         crate::conversions::rigidbody_to_ffi(*rb)
@@ -35,7 +45,7 @@ pub extern "C" fn acacia_rigidbody3d_get(entity: FfiEntity, out: Out<'_, FfiRigi
                     StatusCode::Ok
                 }
                 None => {
-                    set_last_error("entity has no Rigidbody3D");
+                    set_last_error(MISSING_RIGIDBODY_3D);
                     StatusCode::ComponentNotFound
                 }
             }
@@ -66,8 +76,31 @@ pub extern "C" fn acacia_rigidbody3d_set(entity: FfiEntity, data: In<'_, FfiRigi
             Err(status) => return status,
         };
 
+        let e = acacia_core::Entity::from(entity);
+        let existing = with_world(|world| {
+            world.is_alive(e).then(|| {
+                world
+                    .get_component::<acacia_physics3d::Rigidbody3D>(e)
+                    .map(|prev| *prev)
+            })
+        });
+        if let Some(Some(Some(current))) = existing
+            && current.body_type() == rb.body_type()
+        {
+            let status = checked_write::write_component(
+                e,
+                RIGIDBODY_3D_OVERLAY_KEY,
+                MISSING_RIGIDBODY_3D,
+                |cur| acacia_physics3d::engine::check_set_rigidbody_3d(cur, rb),
+                acacia_physics3d::engine::apply_set_rigidbody_3d,
+            );
+            if status == StatusCode::Ok && acacia_scripting_core::script_commands::is_deferred() {
+                crate::overlays::overlay_record_rigidbody(e, ffi_rb);
+            }
+            return status;
+        }
+
         if acacia_scripting_core::script_commands::is_deferred() {
-            let e = acacia_core::Entity::from(entity);
             crate::overlays::overlay_record_rigidbody(e, ffi_rb);
             acacia_scripting_core::script_commands::push_world_command(move |world| {
                 if !world.is_alive(e) {
@@ -137,7 +170,7 @@ pub extern "C" fn acacia_rigidbody3d_get_mass(entity: FfiEntity) -> f32 {
             }
             world
                 .get_component::<acacia_physics3d::Rigidbody3D>(e)
-                .map(|rb| rb.mass_override.unwrap_or(1.0))
+                .map(|rb| rb.mass_override().unwrap_or(1.0))
                 .unwrap_or(0.0)
         })
         .unwrap_or(0.0)

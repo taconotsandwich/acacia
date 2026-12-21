@@ -23,13 +23,8 @@ fn writeback_marks_only_bodies_that_moved() {
     // With no gravity and no velocity, this body rests where it was put.
     spawn_body(&mut app, Vec3::new(5.0, 0.0, 0.0));
     let fixed = spawn_body(&mut app, Vec3::new(-5.0, 0.0, 0.0));
-    app.world.add_component(
-        fixed,
-        Rigidbody3D {
-            body_type: BodyType::Static,
-            ..Rigidbody3D::default()
-        },
-    );
+    app.world
+        .add_component(fixed, Rigidbody3D::default().with_body_type(BodyType::Static));
     app.update();
 
     let cursor = app.world.change_cursor();

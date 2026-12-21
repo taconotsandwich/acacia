@@ -95,7 +95,7 @@ fn make_test_app() -> App {
 
 fn install_nav(app: &mut App, mesh: NavMesh3D) {
     let nav = app.world.resource_mut::<NavigationWorld3D>();
-    nav.load_nav_mesh(0, mesh);
+    acacia_navigation3d::engine::load_nav_mesh(nav, 0, mesh);
 }
 
 fn enable_debug(app: &mut App, flags: NavDebugFlags) {
@@ -159,14 +159,15 @@ fn debug_system_disabled_leaves_buffer_empty() {
 fn debug_system_with_off_mesh_links_pushes_arcs() {
     let mut app = make_test_app();
     let mut mesh = flat_grid_nav_mesh(4, 4);
-    mesh.push_off_mesh_link(OffMeshLink {
-        start: Vec3::new(1.0, 0.0, 1.0),
-        end: Vec3::new(3.0, 0.0, 3.0),
-        bidirectional: true,
-        area: 2,
-        width: 0.5,
-        tag: "jump".to_string(),
-    });
+    mesh.push_off_mesh_link(
+        OffMeshLink::default()
+            .with_start(Vec3::new(1.0, 0.0, 1.0))
+            .with_end(Vec3::new(3.0, 0.0, 3.0))
+            .with_bidirectional(true)
+            .with_area(2)
+            .with_width(0.5)
+            .with_tag("jump".to_string()),
+    );
     install_nav(&mut app, mesh);
     enable_debug(&mut app, NavDebugFlags::OFF_MESH_LINKS);
     tick(&mut app);
@@ -187,9 +188,9 @@ fn debug_system_with_agent_paths_pushes_lines() {
     enable_debug(&mut app, NavDebugFlags::AGENT_PATHS);
 
     let mut agent = NavMeshAgent3D::default();
-    agent.speed = 3.0;
-    agent.avoidance_enabled = false;
-    agent.acceleration = 100.0;
+    agent.set_speed(3.0);
+    agent.set_avoidance_enabled(false);
+    agent.set_acceleration(100.0);
     agent.set_destination(Vec3::new(15.0, 0.0, 15.0));
     spawn_agent(&mut app, Vec3::new(2.0, 0.0, 2.0), agent);
 

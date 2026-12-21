@@ -66,7 +66,7 @@ fn an_agent_plans_on_the_2d_world_nav_mesh() {
         Vec2::new(0.0, 2.0),
     ];
     let nav_mesh = NavMesh2D::from_convex_polygons(0, &[(strip, 0)]).expect("valid strip");
-    app.world.resource_mut::<NavigationWorld2D>().load_nav_mesh(0, nav_mesh);
+    acacia_navigation2d::engine::load_nav_mesh(app.world.resource_mut::<NavigationWorld2D>(), 0, nav_mesh);
     let entity = spawn_agent_2d(&mut app, Vec2::new(1.0, 1.0));
     let goal = Vec2::new(9.0, 1.0);
     app.world
@@ -114,7 +114,7 @@ fn an_agent_that_opts_out_of_avoidance_leaves_the_simulation() {
     app.world
         .get_component_mut::<NavMeshAgent2D>(entity)
         .unwrap()
-        .avoidance_enabled = false;
+        .set_avoidance_enabled(false);
     tick(&mut app);
     assert!(!in_rvo(&app, entity));
 }

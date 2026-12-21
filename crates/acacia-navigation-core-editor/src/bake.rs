@@ -71,8 +71,7 @@ fn bake(vertices: &[f32], indices: &[u32], params: &NavBakeParams) -> Result<Nav
         indices: indices.to_vec(),
         area_override: None,
     });
-    let nav_mesh = builder
-        .bake(&agent, &settings)
+    let nav_mesh = acacia_navigation3d::engine::builder_bake(&builder, &agent, &settings)
         .map_err(|err| PlayError::backend(format!("navmesh bake failed: {err}")))?;
 
     let (min, max) = nav_mesh.bounds();

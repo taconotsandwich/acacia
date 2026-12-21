@@ -42,7 +42,7 @@ fn bake_flat_quad(size: f32) -> NavMesh3D {
     builder.add_surface(surface);
     let agent = AgentType::default();
     let settings = NavMeshBakeSettings3D::default();
-    builder.bake(&agent, &settings).expect("flat quad bake")
+    acacia_navigation3d::engine::builder_bake(&builder, &agent, &settings).expect("flat quad bake")
 }
 
 /// A large flat 30x30 m surface, voxelized aggressively so the polygon mesh
@@ -76,7 +76,7 @@ fn bake_dumbbell() -> NavMesh3D {
         merge_region_area: 1,
         ..Default::default()
     };
-    builder.bake(&agent, &settings).expect("large surface bake")
+    acacia_navigation3d::engine::builder_bake(&builder, &agent, &settings).expect("large surface bake")
 }
 
 /// Manually-clustered fixture: a 3-polygon strip with each polygon in its own
@@ -232,7 +232,7 @@ fn compute_cluster_section_start(mesh: &NavMesh3D) -> usize {
     offset += mesh.detail_triangles().len() * 4;
     // off_mesh_links: variable size (start12 + end12 + 2 flags + width4 + tag_len4 + tag_len bytes)
     for link in mesh.off_mesh_links() {
-        offset += 34 + link.tag.len();
+        offset += 34 + link.tag().len();
     }
     // area_ids
     offset += 4 + mesh.area_ids().len();

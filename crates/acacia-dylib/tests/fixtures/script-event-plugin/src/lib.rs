@@ -44,9 +44,9 @@ use std::mem::{align_of, offset_of, size_of};
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 
 use acacia_dylib::export_plugin;
-use acacia_physics3d::events::{CollisionEvent3D, ContactPoint3D, JointBrokenEvent3D, TriggerEvent3D};
 use acacia_physics3d::Rigidbody3D;
-use acacia_script_rs::script::{script, ScriptCtx, Update};
+use acacia_physics3d::events::{CollisionEvent3D, ContactPoint3D, JointBrokenEvent3D, TriggerEvent3D};
+use acacia_script_rs::script::{ScriptCtx, Update, script};
 
 /// "Nothing observed": no valid entity index, kind code or `f32` bit pattern
 /// this fixture ever stores collides with it.
@@ -114,9 +114,7 @@ impl Update for Listener {
         self.seen += events.len() as u32;
         JOINT_COUNT.store(events.len(), Ordering::SeqCst);
         JOINT_FORCE_BITS.store(
-            events
-                .first()
-                .map_or(NONE, |event| event.breaking_force.to_bits()),
+            events.first().map_or(NONE, |event| event.breaking_force.to_bits()),
             Ordering::SeqCst,
         );
     }
@@ -140,15 +138,15 @@ fn respond_to_contacts(cx: &mut ScriptCtx) -> (usize, usize) {
             continue;
         }
         hits += 1;
-        contacts += event.contacts.len();
+        contacts += event.contacts().len();
     }
     if hits == 0 {
         return (0, 0);
     }
     if let Some(body) = cx.get_mut::<Rigidbody3D>() {
-        body.gravity_scale = LANDED_GRAVITY_SCALE;
+        body.set_gravity_scale(LANDED_GRAVITY_SCALE);
         if contacts > 0 {
-            body.linear_damping = contacts as f32;
+            body.set_linear_damping(contacts as f32);
         }
     }
     (hits, contacts)
@@ -222,7 +220,7 @@ pub extern "C" fn script_event_plugin_collision_layout() -> u64 {
         offset_of!(CollisionEvent3D, entity_a),
         offset_of!(CollisionEvent3D, entity_b),
         offset_of!(CollisionEvent3D, phase),
-        offset_of!(CollisionEvent3D, contacts),
+        acacia_physics3d::engine::collision_event_3d_contacts_offset(),
         offset_of!(CollisionEvent3D, total_normal_impulse),
         offset_of!(CollisionEvent3D, total_tangent_impulse),
         size_of::<ContactPoint3D>(),
@@ -233,8 +231,8 @@ pub extern "C" fn script_event_plugin_collision_layout() -> u64 {
         offset_of!(ContactPoint3D, normal_impulse),
         size_of::<Rigidbody3D>(),
         align_of::<Rigidbody3D>(),
-        offset_of!(Rigidbody3D, gravity_scale),
-        offset_of!(Rigidbody3D, linear_damping),
+        acacia_physics3d::engine::rigidbody_3d_field_offsets().0,
+        acacia_physics3d::engine::rigidbody_3d_field_offsets().1,
     ])
 }
 

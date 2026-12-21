@@ -60,7 +60,11 @@ fn bake_for_agent_types_produces_one_nav_mesh_per_type() {
         max_slope: 0.785,
     };
 
-    let results = builder.bake_for_agent_types(&[humanoid.clone(), large.clone()], &bake_settings());
+    let results = acacia_navigation3d::engine::builder_bake_for_agent_types(
+        &builder,
+        &[humanoid.clone(), large.clone()],
+        &bake_settings(),
+    );
     assert_eq!(results.len(), 2, "one bake per agent type");
     assert_eq!(results[0].0, 1);
     assert_eq!(results[1].0, 2);
@@ -111,13 +115,19 @@ fn bake_all_from_config_loads_nav_meshes_into_world() {
     };
 
     let mut nav = NavigationWorld3D::new();
-    let results = nav.bake_all_from_config(&builder, &cfg, &bake_settings());
+    let results = acacia_navigation3d::engine::bake_all_from_config(&mut nav, &builder, &cfg, &bake_settings());
     assert_eq!(results.len(), 2);
     for (id, result) in &results {
         result
             .as_ref()
             .unwrap_or_else(|e| panic!("bake for agent type {id} failed: {e:?}"));
     }
-    assert!(nav.query(10).is_some(), "agent type 10 navmesh should be loaded");
-    assert!(nav.query(11).is_some(), "agent type 11 navmesh should be loaded");
+    assert!(
+        acacia_navigation3d::engine::query(&nav, 10).is_some(),
+        "agent type 10 navmesh should be loaded"
+    );
+    assert!(
+        acacia_navigation3d::engine::query(&nav, 11).is_some(),
+        "agent type 11 navmesh should be loaded"
+    );
 }

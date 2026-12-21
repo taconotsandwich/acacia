@@ -16,13 +16,7 @@ fn ticking_app() -> App {
 
 fn spawn_floating(app: &mut App, pos: Vec2) -> Entity {
     let e = app.world.spawn();
-    app.world.insert(
-        e,
-        Rigidbody2D {
-            gravity_scale: 0.0,
-            ..Rigidbody2D::default()
-        },
-    );
+    app.world.insert(e, Rigidbody2D::default().with_gravity_scale(0.0));
     app.world.insert(e, Collider2D::circle(0.5));
     app.world.insert(e, local(pos));
     app.world.insert(e, global(pos));
@@ -30,10 +24,7 @@ fn spawn_floating(app: &mut App, pos: Vec2) -> Entity {
 }
 
 /// Answer `check` about the default 2D world.
-fn default_world(
-    app: &App,
-    check: impl FnOnce(&acacia_physics2d::resources::PhysicsWorld2D) -> bool,
-) -> bool {
+fn default_world(app: &App, check: impl FnOnce(&acacia_physics2d::resources::PhysicsWorld2D) -> bool) -> bool {
     let worlds = app.world.resource::<PhysicsWorlds2D>();
     check(worlds.get(WorldId2D(0)).expect("the default 2D world exists"))
 }
@@ -48,7 +39,10 @@ fn a_disabled_collider_leaves_the_simulation_and_returns_on_enable() {
     app.world.set_component_enabled::<Collider2D>(e, false);
     app.update();
     assert!(!default_world(&app, |world| world.has_collider(e)));
-    assert!(default_world(&app, |world| world.has_body(e)), "the body keeps simulating");
+    assert!(
+        default_world(&app, |world| world.has_body(e)),
+        "the body keeps simulating"
+    );
 
     app.world.set_component_enabled::<Collider2D>(e, true);
     app.update();
@@ -66,7 +60,10 @@ fn a_disabled_collider_leaves_a_script_driven_simulation() {
     app.world.set_component_enabled::<Collider2D>(e, false);
     app.physics_2d_simulate(0.016);
     assert!(!default_world(&app, |world| world.has_collider(e)));
-    assert!(default_world(&app, |world| world.has_body(e)), "the body keeps simulating");
+    assert!(
+        default_world(&app, |world| world.has_body(e)),
+        "the body keeps simulating"
+    );
 
     app.world.set_component_enabled::<Collider2D>(e, true);
     app.physics_2d_simulate(0.016);

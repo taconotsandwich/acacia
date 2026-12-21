@@ -27,15 +27,15 @@ fn push_collision_2d(queue: &mut EngineEventQueue, ev: &CollisionEvent2D) {
     draft.source_entity = ev.entity_a;
     draft.target_entity = ev.entity_b;
     draft.u32_0 = kind;
-    draft.u32_1 = ev.contacts.len() as u32;
+    draft.u32_1 = ev.contacts().len() as u32;
     draft.f32_0 = ev.total_normal_impulse;
     draft.f32_1 = ev.total_tangent_impulse;
-    if ev.contacts.is_empty() {
+    if ev.contacts().is_empty() {
         queue.push(draft);
         return;
     }
     queue.push_with_arena(draft, |arena| {
-        for c in &ev.contacts {
+        for c in ev.contacts() {
             if !(arena.write_f32(c.position.x)
                 && arena.write_f32(c.position.y)
                 && arena.write_f32(c.normal.x)

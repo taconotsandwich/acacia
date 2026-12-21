@@ -76,7 +76,7 @@ pub(crate) fn animation_drive_physics(
     cache.body_types.clear();
     cache
         .body_types
-        .extend(bodies.iter().map(|(entity, body)| (entity, body.body_type)));
+        .extend(bodies.iter().map(|(entity, body)| (entity, body.body_type())));
     cache.body_targets.clear();
     let mut seen = HashSet::new();
     let mut reports = HashSet::new();

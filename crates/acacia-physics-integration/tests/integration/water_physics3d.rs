@@ -46,13 +46,8 @@ fn still_water(app: &mut App) {
 fn raft(app: &mut App, mass: f32, position: Vec3) -> Entity {
     let size = Vec3::new(2.0, 0.5, 2.0);
     let body = app.world.spawn();
-    app.world.insert(
-        body,
-        Rigidbody3D {
-            mass_override: Some(mass),
-            ..Rigidbody3D::default()
-        },
-    );
+    app.world
+        .insert(body, Rigidbody3D::default().with_mass_override(Some(mass)));
     app.world.insert(body, Collider3D::cuboid(size * 0.5));
     app.world.insert(
         body,

@@ -88,7 +88,10 @@ pub fn animation_prepare_ragdolls(world: &mut World) {
     // on the authored binding order when bodies themselves form a hierarchy.
     for plan in &plans {
         for &(body, body_type, global) in &plan.bodies {
-            world.get_component_mut::<Rigidbody3D>(body).unwrap().body_type = body_type;
+            world
+                .get_component_mut::<Rigidbody3D>(body)
+                .unwrap()
+                .set_body_type(body_type);
             if let Some(global) = global {
                 world.insert(body, global);
             }
@@ -179,7 +182,7 @@ fn plan(
         if owners.get(&body) != Some(&1)
             || rigidbody
                 .as_ref()
-                .is_none_or(|row| row.get().body_type == BodyType::Static)
+                .is_none_or(|row| row.get().body_type() == BodyType::Static)
             || world.get_component::<Transform3D>(body).is_none()
         {
             return Err(RagdollError::Body(body));

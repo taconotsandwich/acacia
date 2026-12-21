@@ -66,7 +66,7 @@ pub(super) fn set_streaming_policy(handle: u64, policy: TileStreamingPolicy) -> 
     let Some(tiled) = tiled(handle) else {
         return false;
     };
-    tiled.set_streaming_policy(policy);
+    acacia_navigation3d::engine::tiled_set_streaming_policy(&tiled, policy);
     true
 }
 
@@ -74,6 +74,6 @@ pub(super) fn set_streaming_source(handle: u64, source: Arc<dyn TileSource>) -> 
     let Some(tiled) = tiled(handle) else {
         return false;
     };
-    tiled.set_streaming_source(source);
+    acacia_navigation3d::engine::tiled_set_streaming_source(&tiled, source);
     true
 }

@@ -38,6 +38,7 @@ Package: `acacia-navigation3d`. Zone: runtime.
 | `components`, `node_descriptors`, `settings` | The four node components, the five descriptor functions, `NavigationSettings3D` |
 | `systems`, `runtime` | Area-cost sync, obstacles, agents, the RVO step and integration, debug draw; installing the world once per app |
 | `plugin` | `NavigationPlugin3D`, `register_navigation_3d_components`, `register_navigation_3d_node_descriptors` |
+| `src/engine.rs` | Engine-internal APIs for `NavigationWorld3D`, `NavMeshBuilder3D`, `NavMeshTile` and `TiledNavMesh` |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
@@ -146,4 +147,4 @@ Package: `acacia-navigation3d`. Zone: runtime.
 
 - `NavigationPlugin3D` (`acacia-runtime`, `acacia-editor-manifest`, `acacia::navigation3d`).
 - `bake_all_from_world` collects a world's off-mesh links and area modifiers and bakes every configured agent type.
-- `script`: opt-in script surface re-exporting 3D navigation components, bake, query and tiled navmesh types.
+- `script`: opt-in script surface re-exporting 3D navigation components, `NavPath3D`, bake, query and tiled navmesh types.

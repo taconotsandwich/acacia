@@ -3679,31 +3679,21 @@ acacia-mesh	Acacia.Engine	method	Mesh	lightmap_uvs	self|fallible	script
 acacia-mesh	Acacia.Engine	method	Mesh	vertex_count	self	script
 acacia-mesh	Acacia.Engine	struct	Mesh		pub_fields=positions,normals,uvs,uv_sets,colors,tangents,indices,bounds,vertex_format,lods	script
 acacia-navigation	Acacia.Engine	method	NavAreaCosts	get	self	script
-acacia-navigation	Acacia.Engine	method	NavAreaCosts	set	self|fallible	script
+acacia-navigation	Acacia.Engine	method	NavAreaCosts	set	self	script
 acacia-navigation	Acacia.Engine	struct	NavAreaCosts			script
 acacia-navigation2d	Acacia.Engine	data_enum	ObstacleShape2D			script
-acacia-navigation2d	Acacia.Engine	field	NavMeshAgent2D	acceleration		script
-acacia-navigation2d	Acacia.Engine	field	NavMeshAgent2D	agent_type_id		script
-acacia-navigation2d	Acacia.Engine	field	NavMeshAgent2D	angular_speed		script
-acacia-navigation2d	Acacia.Engine	field	NavMeshAgent2D	auto_braking		script
-acacia-navigation2d	Acacia.Engine	field	NavMeshAgent2D	avoidance_enabled		script
-acacia-navigation2d	Acacia.Engine	field	NavMeshAgent2D	avoidance_priority		script
-acacia-navigation2d	Acacia.Engine	field	NavMeshAgent2D	radius		script
-acacia-navigation2d	Acacia.Engine	field	NavMeshAgent2D	speed		script
-acacia-navigation2d	Acacia.Engine	field	NavMeshAgent2D	stopping_distance		script
 acacia-navigation2d	Acacia.Engine	field	NavMeshBakeSettings2D	max_verts_per_poly		script
 acacia-navigation2d	Acacia.Engine	field	NavMeshHit2D	area		script
 acacia-navigation2d	Acacia.Engine	field	NavMeshHit2D	distance		script
 acacia-navigation2d	Acacia.Engine	field	NavMeshHit2D	normal		script
 acacia-navigation2d	Acacia.Engine	field	NavMeshHit2D	polygon_index		script
 acacia-navigation2d	Acacia.Engine	field	NavMeshHit2D	position		script
-acacia-navigation2d	Acacia.Engine	field	NavMeshObstacle2D	carve		script
-acacia-navigation2d	Acacia.Engine	field	NavMeshObstacle2D	carve_move_threshold		script
-acacia-navigation2d	Acacia.Engine	field	NavMeshObstacle2D	shape		script
-acacia-navigation2d	Acacia.Engine	field	NavMeshSurface2D	agent_type_ids		script
-acacia-navigation2d	Acacia.Engine	field	NavMeshSurface2D	area_override		script
-acacia-navigation2d	Acacia.Engine	field	NavMeshSurface2D	collect_children		script
-acacia-navigation2d	Acacia.Engine	field	NavMeshSurface2D	outline		script
+acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	acceleration	self	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	agent_type_id	self	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	angular_speed	self	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	auto_braking	self	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	avoidance_enabled	self	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	avoidance_priority	self	script
 acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	desired_velocity	self	script
 acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	destination	self|fallible	script
 acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	has_path	self	script
@@ -3712,43 +3702,77 @@ acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	move_by	self	script
 acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	path	self	script
 acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	path_generation	self	script
 acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	path_pending	self	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	radius	self	script
 acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	remaining_distance	self	script
 acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	reset_path	self	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	set_acceleration	self	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	set_agent_type_id	self	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	set_angular_speed	self	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	set_auto_braking	self	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	set_avoidance_enabled	self	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	set_avoidance_priority	self	script
 acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	set_destination	self	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	set_radius	self	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	set_speed	self	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	set_stopping_distance	self	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	speed	self	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	stopping_distance	self	script
 acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	velocity	self	script
 acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	warp	self	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	with_acceleration	self	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	with_agent_type_id	self	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	with_angular_speed	self	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	with_auto_braking	self	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	with_avoidance_enabled	self	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	with_avoidance_priority	self	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	with_radius	self	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	with_speed	self	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshAgent2D	with_stopping_distance	self	script
 acacia-navigation2d	Acacia.Engine	method	NavMeshBuilder2D	add_obstacle_box	self	script
 acacia-navigation2d	Acacia.Engine	method	NavMeshBuilder2D	add_obstacle_circle	self	script
 acacia-navigation2d	Acacia.Engine	method	NavMeshBuilder2D	add_obstacle_polygon	self	script
 acacia-navigation2d	Acacia.Engine	method	NavMeshBuilder2D	add_obstacle_polyline	self	script
 acacia-navigation2d	Acacia.Engine	method	NavMeshBuilder2D	add_outline	self	script
-acacia-navigation2d	Acacia.Engine	method	NavMeshBuilder2D	add_source	self	script
-acacia-navigation2d	Acacia.Engine	method	NavMeshBuilder2D	add_sources	self	script
-acacia-navigation2d	Acacia.Engine	method	NavMeshBuilder2D	bake	self|fallible	script
 acacia-navigation2d	Acacia.Engine	method	NavMeshBuilder2D	clear	self	script
 acacia-navigation2d	Acacia.Engine	method	NavMeshBuilder2D	new	assoc	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshObstacle2D	carve	self	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshObstacle2D	carve_move_threshold	self	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshObstacle2D	set_carve	self	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshObstacle2D	set_carve_move_threshold	self	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshObstacle2D	set_shape	self	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshObstacle2D	shape	self	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshObstacle2D	with_carve	self	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshObstacle2D	with_carve_move_threshold	self	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshObstacle2D	with_shape	self	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshSurface2D	agent_type_ids	self	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshSurface2D	area_override	self|fallible	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshSurface2D	collect_children	self	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshSurface2D	outline	self	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshSurface2D	set_agent_type_ids	self	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshSurface2D	set_area_override	self	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshSurface2D	set_collect_children	self	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshSurface2D	set_outline	self	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshSurface2D	with_agent_type_ids	self	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshSurface2D	with_area_override	self	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshSurface2D	with_collect_children	self	script
+acacia-navigation2d	Acacia.Engine	method	NavMeshSurface2D	with_outline	self	script
 acacia-navigation2d	Acacia.Engine	method	NavPath2D	empty	assoc	script
 acacia-navigation2d	Acacia.Engine	method	NavPath2D	is_complete	self	script
 acacia-navigation2d	Acacia.Engine	method	NavPath2D	is_empty	self	script
 acacia-navigation2d	Acacia.Engine	method	NavPath2D	total_length	self	script
 acacia-navigation2d	Acacia.Engine	method	NavPath2D	waypoints	self	script
-acacia-navigation2d	Acacia.Engine	method	NavigationWorld2D	bake_scene	assoc|fallible	script
 acacia-navigation2d	Acacia.Engine	method	NavigationWorld2D	find_path	self	script
-acacia-navigation2d	Acacia.Engine	method	NavigationWorld2D	find_path_async	self	script
 acacia-navigation2d	Acacia.Engine	method	NavigationWorld2D	is_reachable	self	script
 acacia-navigation2d	Acacia.Engine	method	NavigationWorld2D	loaded_agent_types	self	script
 acacia-navigation2d	Acacia.Engine	method	NavigationWorld2D	nav_mesh_generation	self	script
-acacia-navigation2d	Acacia.Engine	method	NavigationWorld2D	nav_mesh_stats	self|fallible	script
 acacia-navigation2d	Acacia.Engine	method	NavigationWorld2D	new	assoc	script
-acacia-navigation2d	Acacia.Engine	method	NavigationWorld2D	query	self|fallible	script
-acacia-navigation2d	Acacia.Engine	method	NavigationWorld2D	raycast	self|fallible	script
 acacia-navigation2d	Acacia.Engine	method	NavigationWorld2D	sample_position	self|fallible	script
 acacia-navigation2d	Acacia.Engine	struct	NavMeshAgent2D			script
 acacia-navigation2d	Acacia.Engine	struct	NavMeshBakeSettings2D		pub_fields=max_verts_per_poly	script
 acacia-navigation2d	Acacia.Engine	struct	NavMeshBuilder2D			script
 acacia-navigation2d	Acacia.Engine	struct	NavMeshHit2D		pub_fields=position,normal,distance,polygon_index,area	script
-acacia-navigation2d	Acacia.Engine	struct	NavMeshObstacle2D		pub_fields=shape,carve,carve_move_threshold	script
-acacia-navigation2d	Acacia.Engine	struct	NavMeshSurface2D		pub_fields=agent_type_ids,area_override,collect_children,outline	script
+acacia-navigation2d	Acacia.Engine	struct	NavMeshObstacle2D			script
+acacia-navigation2d	Acacia.Engine	struct	NavMeshSurface2D			script
 acacia-navigation2d	Acacia.Engine	struct	NavigationWorld2D			script
 acacia-navigation2d	Acacia.Engine	type_alias	NavPath2D		alias_of=acacia-navigation::NavPath|alias_kind=struct	script
 acacia-navigation2d	Acacia.Engine	variant	ObstacleShape2D	Box	data	script
@@ -3770,15 +3794,6 @@ acacia-navigation3d	Acacia.Engine	field	BakeProgress	stage		script
 acacia-navigation3d	Acacia.Engine	field	BakeSurface	area_override		script
 acacia-navigation3d	Acacia.Engine	field	BakeSurface	indices		script
 acacia-navigation3d	Acacia.Engine	field	BakeSurface	vertices		script
-acacia-navigation3d	Acacia.Engine	field	NavMeshAgent3D	acceleration		script
-acacia-navigation3d	Acacia.Engine	field	NavMeshAgent3D	agent_type_id		script
-acacia-navigation3d	Acacia.Engine	field	NavMeshAgent3D	angular_speed		script
-acacia-navigation3d	Acacia.Engine	field	NavMeshAgent3D	auto_braking		script
-acacia-navigation3d	Acacia.Engine	field	NavMeshAgent3D	avoidance_enabled		script
-acacia-navigation3d	Acacia.Engine	field	NavMeshAgent3D	avoidance_priority		script
-acacia-navigation3d	Acacia.Engine	field	NavMeshAgent3D	radius		script
-acacia-navigation3d	Acacia.Engine	field	NavMeshAgent3D	speed		script
-acacia-navigation3d	Acacia.Engine	field	NavMeshAgent3D	stopping_distance		script
 acacia-navigation3d	Acacia.Engine	field	NavMeshBakeSettings3D	bounds		script
 acacia-navigation3d	Acacia.Engine	field	NavMeshBakeSettings3D	cell_height		script
 acacia-navigation3d	Acacia.Engine	field	NavMeshBakeSettings3D	cell_size		script
@@ -3795,24 +3810,18 @@ acacia-navigation3d	Acacia.Engine	field	NavMeshHit3D	distance		script
 acacia-navigation3d	Acacia.Engine	field	NavMeshHit3D	normal		script
 acacia-navigation3d	Acacia.Engine	field	NavMeshHit3D	polygon_index		script
 acacia-navigation3d	Acacia.Engine	field	NavMeshHit3D	position		script
-acacia-navigation3d	Acacia.Engine	field	NavMeshObstacle3D	carve		script
-acacia-navigation3d	Acacia.Engine	field	NavMeshObstacle3D	carve_move_threshold		script
-acacia-navigation3d	Acacia.Engine	field	NavMeshObstacle3D	shape		script
-acacia-navigation3d	Acacia.Engine	field	NavMeshSurface3D	agent_type_ids		script
-acacia-navigation3d	Acacia.Engine	field	NavMeshSurface3D	area_override		script
-acacia-navigation3d	Acacia.Engine	field	NavMeshSurface3D	collect_children		script
-acacia-navigation3d	Acacia.Engine	field	OffMeshLink	area		script
-acacia-navigation3d	Acacia.Engine	field	OffMeshLink	bidirectional		script
-acacia-navigation3d	Acacia.Engine	field	OffMeshLink	end		script
-acacia-navigation3d	Acacia.Engine	field	OffMeshLink	start		script
-acacia-navigation3d	Acacia.Engine	field	OffMeshLink	tag		script
-acacia-navigation3d	Acacia.Engine	field	OffMeshLink	width		script
 acacia-navigation3d	Acacia.Engine	field	TileCoord	x		script
 acacia-navigation3d	Acacia.Engine	field	TileCoord	z		script
 acacia-navigation3d	Acacia.Engine	field	TiledPoly	poly		script
 acacia-navigation3d	Acacia.Engine	field	TiledPoly	tile		script
 acacia-navigation3d	Acacia.Engine	method	BakeAreaModifier	from_bounds	assoc	script
 acacia-navigation3d	Acacia.Engine	method	BakeProgress	for_stage	assoc	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	acceleration	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	agent_type_id	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	angular_speed	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	auto_braking	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	avoidance_enabled	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	avoidance_priority	self	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	complete_off_mesh_link	self	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	current_off_mesh_link	self|fallible	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	desired_velocity	self	script
@@ -3825,38 +3834,85 @@ acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	move_by	self	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	path	self	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	path_generation	self	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	path_pending	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	radius	self	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	remaining_distance	self	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	reset_path	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	set_acceleration	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	set_agent_type_id	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	set_angular_speed	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	set_auto_braking	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	set_avoidance_enabled	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	set_avoidance_priority	self	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	set_destination	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	set_radius	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	set_speed	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	set_stopping_distance	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	speed	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	stopping_distance	self	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	velocity	self	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	warp	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	with_acceleration	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	with_agent_type_id	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	with_angular_speed	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	with_auto_braking	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	with_avoidance_enabled	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	with_avoidance_priority	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	with_radius	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	with_speed	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshAgent3D	with_stopping_distance	self	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshBuilder3D	add_area_modifier	self	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshBuilder3D	add_obstacle	self	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshBuilder3D	add_obstacle_box	self	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshBuilder3D	add_obstacle_cylinder	self	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshBuilder3D	add_off_mesh_link	self	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshBuilder3D	add_surface	self	script
-acacia-navigation3d	Acacia.Engine	method	NavMeshBuilder3D	bake	self|fallible	script
-acacia-navigation3d	Acacia.Engine	method	NavMeshBuilder3D	bake_async	self	script
-acacia-navigation3d	Acacia.Engine	method	NavMeshBuilder3D	bake_for_agent_types	self	script
-acacia-navigation3d	Acacia.Engine	method	NavMeshBuilder3D	bake_tiled	self|fallible	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshBuilder3D	clear	self	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshBuilder3D	new	assoc	script
-acacia-navigation3d	Acacia.Engine	method	NavMeshBuilder3D	with_progress_callback	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshObstacle3D	carve	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshObstacle3D	carve_move_threshold	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshObstacle3D	set_carve	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshObstacle3D	set_carve_move_threshold	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshObstacle3D	set_shape	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshObstacle3D	shape	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshObstacle3D	with_carve	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshObstacle3D	with_carve_move_threshold	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshObstacle3D	with_shape	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshSurface3D	agent_type_ids	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshSurface3D	area_override	self|fallible	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshSurface3D	collect_children	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshSurface3D	set_agent_type_ids	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshSurface3D	set_area_override	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshSurface3D	set_collect_children	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshSurface3D	with_agent_type_ids	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshSurface3D	with_area_override	self	script
+acacia-navigation3d	Acacia.Engine	method	NavMeshSurface3D	with_collect_children	self	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshTile	coord	self	script
 acacia-navigation3d	Acacia.Engine	method	NavMeshTile	polygon_count	self	script
+acacia-navigation3d	Acacia.Engine	method	NavPath3D	empty	assoc	script
+acacia-navigation3d	Acacia.Engine	method	NavPath3D	is_complete	self	script
+acacia-navigation3d	Acacia.Engine	method	NavPath3D	is_empty	self	script
+acacia-navigation3d	Acacia.Engine	method	NavPath3D	total_length	self	script
+acacia-navigation3d	Acacia.Engine	method	NavPath3D	waypoints	self	script
 acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	find_path	self	script
-acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	find_path_async	self	script
 acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	is_reachable	self	script
 acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	loaded_agent_types	self	script
 acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	nav_mesh_generation	self	script
-acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	nav_mesh_stats	self|fallible	script
 acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	new	assoc	script
-acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	query	self|fallible	script
-acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	raycast	self|fallible	script
 acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	register_tiled_nav_mesh	self|fallible	script
 acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	sample_position	self|fallible	script
 acacia-navigation3d	Acacia.Engine	method	NavigationWorld3D	unregister_tiled_nav_mesh	self|fallible	script
+acacia-navigation3d	Acacia.Engine	method	OffMeshLink	area	self	script
+acacia-navigation3d	Acacia.Engine	method	OffMeshLink	bidirectional	self	script
+acacia-navigation3d	Acacia.Engine	method	OffMeshLink	end	self	script
+acacia-navigation3d	Acacia.Engine	method	OffMeshLink	start	self	script
+acacia-navigation3d	Acacia.Engine	method	OffMeshLink	tag	self	script
+acacia-navigation3d	Acacia.Engine	method	OffMeshLink	width	self	script
+acacia-navigation3d	Acacia.Engine	method	OffMeshLink	with_area	self	script
+acacia-navigation3d	Acacia.Engine	method	OffMeshLink	with_bidirectional	self	script
+acacia-navigation3d	Acacia.Engine	method	OffMeshLink	with_end	self	script
+acacia-navigation3d	Acacia.Engine	method	OffMeshLink	with_start	self	script
+acacia-navigation3d	Acacia.Engine	method	OffMeshLink	with_tag	self	script
+acacia-navigation3d	Acacia.Engine	method	OffMeshLink	with_width	self	script
 acacia-navigation3d	Acacia.Engine	method	TileCoord	from_world	assoc	script
 acacia-navigation3d	Acacia.Engine	method	TileCoord	new	assoc	script
 acacia-navigation3d	Acacia.Engine	method	TileCoord	world_origin	self	script
@@ -3871,8 +3927,6 @@ acacia-navigation3d	Acacia.Engine	method	TiledNavMesh	loaded_tiles	self	script
 acacia-navigation3d	Acacia.Engine	method	TiledNavMesh	new	assoc	script
 acacia-navigation3d	Acacia.Engine	method	TiledNavMesh	pending_streaming_tiles	self	script
 acacia-navigation3d	Acacia.Engine	method	TiledNavMesh	query_tiles_in_aabb	self	script
-acacia-navigation3d	Acacia.Engine	method	TiledNavMesh	set_streaming_policy	self	script
-acacia-navigation3d	Acacia.Engine	method	TiledNavMesh	set_streaming_source	self	script
 acacia-navigation3d	Acacia.Engine	method	TiledNavMesh	tile	self|fallible	script
 acacia-navigation3d	Acacia.Engine	method	TiledNavMesh	tile_size	self	script
 acacia-navigation3d	Acacia.Engine	method	TiledNavMesh	unload_tile	self	script
@@ -3890,15 +3944,16 @@ acacia-navigation3d	Acacia.Engine	struct	NavMeshAgent3D			script
 acacia-navigation3d	Acacia.Engine	struct	NavMeshBakeSettings3D		pub_fields=cell_size,cell_height,min_region_area,merge_region_area,max_edge_length,max_simplification_error,max_verts_per_poly,detail_sample_distance,detail_sample_max_error,bounds,two_sided_surfaces	script
 acacia-navigation3d	Acacia.Engine	struct	NavMeshBuilder3D			script
 acacia-navigation3d	Acacia.Engine	struct	NavMeshHit3D		pub_fields=position,normal,distance,polygon_index,area	script
-acacia-navigation3d	Acacia.Engine	struct	NavMeshObstacle3D		pub_fields=shape,carve,carve_move_threshold	script
-acacia-navigation3d	Acacia.Engine	struct	NavMeshSurface3D		pub_fields=agent_type_ids,area_override,collect_children	script
+acacia-navigation3d	Acacia.Engine	struct	NavMeshObstacle3D			script
+acacia-navigation3d	Acacia.Engine	struct	NavMeshSurface3D			script
 acacia-navigation3d	Acacia.Engine	struct	NavMeshTile			script
 acacia-navigation3d	Acacia.Engine	struct	NavigationWorld3D			script
-acacia-navigation3d	Acacia.Engine	struct	OffMeshLink		pub_fields=start,end,bidirectional,area,width,tag	script
+acacia-navigation3d	Acacia.Engine	struct	OffMeshLink			script
 acacia-navigation3d	Acacia.Engine	struct	TileCoord		pub_fields=x,z	script
 acacia-navigation3d	Acacia.Engine	struct	TiledNavMesh			script
 acacia-navigation3d	Acacia.Engine	struct	TiledNavMeshQuery			script
 acacia-navigation3d	Acacia.Engine	struct	TiledPoly		pub_fields=tile,poly	script
+acacia-navigation3d	Acacia.Engine	type_alias	NavPath3D		alias_of=acacia-navigation::NavPath|alias_kind=struct	script
 acacia-navigation3d	Acacia.Engine	variant	AreaModifierShape	Box	data	script
 acacia-navigation3d	Acacia.Engine	variant	AreaModifierShape	Sphere	data	script
 acacia-navigation3d	Acacia.Engine	variant	BakeStage	BuildRegions	unit	script
@@ -4372,8 +4427,15 @@ acacia-particles3d	Acacia.Engine	struct	GpuParticleSystem3D			script
 acacia-particles3d	Acacia.Engine	struct	ParticleCollisionEvent3D			script
 acacia-particles3d	Acacia.Engine	struct	ParticleDeathEvent3D			script
 acacia-particles3d	Acacia.Engine	struct	ParticleSystemFinishedEvent3D			script
+acacia-physics-core	Acacia.Engine	const	PhysicsLayerMask	ALL		script
+acacia-physics-core	Acacia.Engine	const	PhysicsLayerMask	DEFAULT		script
+acacia-physics-core	Acacia.Engine	const	PhysicsLayerMask	NONE		script
+acacia-physics-core	Acacia.Engine	method	PhysicsLayerMask	new	assoc	script
+acacia-physics-core	Acacia.Engine	method	PhysicsLayerMask	value	self	script
+acacia-physics-core	Acacia.Engine	struct	PhysicsLayerMask			script
 acacia-physics2d	Acacia.Engine	const	Collider2D	EDGE_MIN_POINTS		script
 acacia-physics2d	Acacia.Engine	data_enum	Collider2D			script
+acacia-physics2d	Acacia.Engine	data_enum	JointType2D			script
 acacia-physics2d	Acacia.Engine	data_enum	QueryShape2D			script
 acacia-physics2d	Acacia.Engine	enum	Interpolation			script
 acacia-physics2d	Acacia.Engine	enum	QueryTriggerMode2D			script
@@ -4388,12 +4450,15 @@ acacia-physics2d	Acacia.Engine	field	CharacterController2D	slope_limit		script
 acacia-physics2d	Acacia.Engine	field	CharacterController2D	snap_to_ground		script
 acacia-physics2d	Acacia.Engine	field	CharacterController2D	step_height		script
 acacia-physics2d	Acacia.Engine	field	CharacterController2D	velocity		script
-acacia-physics2d	Acacia.Engine	field	CollisionEvent2D	contacts		script
 acacia-physics2d	Acacia.Engine	field	CollisionEvent2D	entity_a		script
 acacia-physics2d	Acacia.Engine	field	CollisionEvent2D	entity_b		script
 acacia-physics2d	Acacia.Engine	field	CollisionEvent2D	phase		script
 acacia-physics2d	Acacia.Engine	field	CollisionEvent2D	total_normal_impulse		script
 acacia-physics2d	Acacia.Engine	field	CollisionEvent2D	total_tangent_impulse		script
+acacia-physics2d	Acacia.Engine	field	ContactPoint2D	normal		script
+acacia-physics2d	Acacia.Engine	field	ContactPoint2D	normal_impulse		script
+acacia-physics2d	Acacia.Engine	field	ContactPoint2D	penetration		script
+acacia-physics2d	Acacia.Engine	field	ContactPoint2D	position		script
 acacia-physics2d	Acacia.Engine	field	Joint2D	anchor_a		script
 acacia-physics2d	Acacia.Engine	field	Joint2D	anchor_b		script
 acacia-physics2d	Acacia.Engine	field	Joint2D	body_a		script
@@ -4408,6 +4473,11 @@ acacia-physics2d	Acacia.Engine	field	JointBrokenEvent2D	body_b		script
 acacia-physics2d	Acacia.Engine	field	JointBrokenEvent2D	breaking_force		script
 acacia-physics2d	Acacia.Engine	field	JointBrokenEvent2D	breaking_torque		script
 acacia-physics2d	Acacia.Engine	field	JointBrokenEvent2D	joint_entity		script
+acacia-physics2d	Acacia.Engine	field	JointMotor	damping		script
+acacia-physics2d	Acacia.Engine	field	JointMotor	max_force		script
+acacia-physics2d	Acacia.Engine	field	JointMotor	stiffness		script
+acacia-physics2d	Acacia.Engine	field	JointMotor	target_position		script
+acacia-physics2d	Acacia.Engine	field	JointMotor	target_velocity		script
 acacia-physics2d	Acacia.Engine	field	PhysicsHit2D	distance		script
 acacia-physics2d	Acacia.Engine	field	PhysicsHit2D	entity		script
 acacia-physics2d	Acacia.Engine	field	PhysicsHit2D	normal		script
@@ -4416,16 +4486,6 @@ acacia-physics2d	Acacia.Engine	field	PhysicsOverlap2D	entity		script
 acacia-physics2d	Acacia.Engine	field	PhysicsQueryFilter2D	ignore		script
 acacia-physics2d	Acacia.Engine	field	PhysicsQueryFilter2D	layers		script
 acacia-physics2d	Acacia.Engine	field	PhysicsQueryFilter2D	trigger_mode		script
-acacia-physics2d	Acacia.Engine	field	Rigidbody2D	angular_damping		script
-acacia-physics2d	Acacia.Engine	field	Rigidbody2D	body_type		script
-acacia-physics2d	Acacia.Engine	field	Rigidbody2D	ccd_enabled		script
-acacia-physics2d	Acacia.Engine	field	Rigidbody2D	freeze_position		script
-acacia-physics2d	Acacia.Engine	field	Rigidbody2D	freeze_rotation		script
-acacia-physics2d	Acacia.Engine	field	Rigidbody2D	gravity_scale		script
-acacia-physics2d	Acacia.Engine	field	Rigidbody2D	interpolation		script
-acacia-physics2d	Acacia.Engine	field	Rigidbody2D	linear_damping		script
-acacia-physics2d	Acacia.Engine	field	Rigidbody2D	mass_override		script
-acacia-physics2d	Acacia.Engine	field	Rigidbody2D	world_id		script
 acacia-physics2d	Acacia.Engine	field	TriggerEvent2D	entity_a		script
 acacia-physics2d	Acacia.Engine	field	TriggerEvent2D	entity_b		script
 acacia-physics2d	Acacia.Engine	field	TriggerEvent2D	phase		script
@@ -4435,14 +4495,47 @@ acacia-physics2d	Acacia.Engine	method	Collider2D	edge	assoc	script
 acacia-physics2d	Acacia.Engine	method	Collider2D	is_valid_edge	assoc	script
 acacia-physics2d	Acacia.Engine	method	Collider2D	polygon	assoc	script
 acacia-physics2d	Acacia.Engine	method	Collider2D	rect	assoc	script
-acacia-physics2d	Acacia.Engine	struct	CollisionEvent2D		pub_fields=entity_a,entity_b,phase,contacts,total_normal_impulse,total_tangent_impulse	script
+acacia-physics2d	Acacia.Engine	method	CollisionEvent2D	contacts	self	script
+acacia-physics2d	Acacia.Engine	method	Rigidbody2D	angular_damping	self	script
+acacia-physics2d	Acacia.Engine	method	Rigidbody2D	body_type	self	script
+acacia-physics2d	Acacia.Engine	method	Rigidbody2D	ccd_enabled	self	script
+acacia-physics2d	Acacia.Engine	method	Rigidbody2D	freeze_position	self	script
+acacia-physics2d	Acacia.Engine	method	Rigidbody2D	freeze_rotation	self	script
+acacia-physics2d	Acacia.Engine	method	Rigidbody2D	gravity_scale	self	script
+acacia-physics2d	Acacia.Engine	method	Rigidbody2D	interpolation	self	script
+acacia-physics2d	Acacia.Engine	method	Rigidbody2D	linear_damping	self	script
+acacia-physics2d	Acacia.Engine	method	Rigidbody2D	mass_override	self|fallible	script
+acacia-physics2d	Acacia.Engine	method	Rigidbody2D	set_angular_damping	self	script
+acacia-physics2d	Acacia.Engine	method	Rigidbody2D	set_body_type	self	script
+acacia-physics2d	Acacia.Engine	method	Rigidbody2D	set_ccd_enabled	self	script
+acacia-physics2d	Acacia.Engine	method	Rigidbody2D	set_freeze_position	self	script
+acacia-physics2d	Acacia.Engine	method	Rigidbody2D	set_freeze_rotation	self	script
+acacia-physics2d	Acacia.Engine	method	Rigidbody2D	set_gravity_scale	self	script
+acacia-physics2d	Acacia.Engine	method	Rigidbody2D	set_interpolation	self	script
+acacia-physics2d	Acacia.Engine	method	Rigidbody2D	set_linear_damping	self	script
+acacia-physics2d	Acacia.Engine	method	Rigidbody2D	set_mass_override	self	script
+acacia-physics2d	Acacia.Engine	method	Rigidbody2D	set_world_id	self	script
+acacia-physics2d	Acacia.Engine	method	Rigidbody2D	with_angular_damping	self	script
+acacia-physics2d	Acacia.Engine	method	Rigidbody2D	with_body_type	self	script
+acacia-physics2d	Acacia.Engine	method	Rigidbody2D	with_ccd_enabled	self	script
+acacia-physics2d	Acacia.Engine	method	Rigidbody2D	with_freeze_position	self	script
+acacia-physics2d	Acacia.Engine	method	Rigidbody2D	with_freeze_rotation	self	script
+acacia-physics2d	Acacia.Engine	method	Rigidbody2D	with_gravity_scale	self	script
+acacia-physics2d	Acacia.Engine	method	Rigidbody2D	with_interpolation	self	script
+acacia-physics2d	Acacia.Engine	method	Rigidbody2D	with_linear_damping	self	script
+acacia-physics2d	Acacia.Engine	method	Rigidbody2D	with_mass_override	self	script
+acacia-physics2d	Acacia.Engine	method	Rigidbody2D	with_world_id	self	script
+acacia-physics2d	Acacia.Engine	method	Rigidbody2D	world_id	self	script
+acacia-physics2d	Acacia.Engine	struct	CollisionEvent2D			script
 acacia-physics2d	Acacia.Engine	struct	JointBrokenEvent2D		pub_fields=joint_entity,body_a,body_b,breaking_force,breaking_torque	script
+acacia-physics2d	Acacia.Engine	struct	JointMotor		pub_fields=target_velocity,target_position,stiffness,damping,max_force	script
 acacia-physics2d	Acacia.Engine	struct	PhysicsHit2D		pub_fields=entity,point,normal,distance	script
 acacia-physics2d	Acacia.Engine	struct	PhysicsOverlap2D		pub_fields=entity	script
 acacia-physics2d	Acacia.Engine	struct	PhysicsQueryFilter2D		pub_fields=layers,trigger_mode,ignore	script
-acacia-physics2d	Acacia.Engine	struct	Rigidbody2D		pub_fields=body_type,gravity_scale,linear_damping,angular_damping,freeze_rotation,freeze_position,ccd_enabled,mass_override,world_id,interpolation	script
+acacia-physics2d	Acacia.Engine	struct	Rigidbody2D			script
 acacia-physics2d	Acacia.Engine	struct	TriggerEvent2D		pub_fields=entity_a,entity_b,phase	script
 acacia-physics2d	Acacia.Engine	type_alias	CharacterController2D		alias_of=acacia-physics-core::CharacterController|alias_kind=struct|pub_fields=shape,skin_width,slope_limit,step_height,snap_to_ground,layers,max_iterations,is_grounded,ground_normal,velocity,ground_entity	script
+acacia-physics2d	Acacia.Engine	type_alias	ContactPoint2D		alias_of=acacia-physics-core::ContactPoint|alias_kind=struct|pub_fields=position,normal,penetration,normal_impulse	script
 acacia-physics2d	Acacia.Engine	type_alias	Joint2D		alias_of=acacia-physics-core::Joint|alias_kind=struct|pub_fields=body_a,body_b,joint_type,anchor_a,anchor_b,break_force,break_torque,enable_collision,broken	script
 acacia-physics2d	Acacia.Engine	variant	Collider2D	Box	data	script
 acacia-physics2d	Acacia.Engine	variant	Collider2D	Capsule	data	script
@@ -4451,6 +4544,11 @@ acacia-physics2d	Acacia.Engine	variant	Collider2D	Edge	data	script
 acacia-physics2d	Acacia.Engine	variant	Collider2D	Polygon	data	script
 acacia-physics2d	Acacia.Engine	variant	Interpolation	Interpolate	unit	script
 acacia-physics2d	Acacia.Engine	variant	Interpolation	None	unit	script
+acacia-physics2d	Acacia.Engine	variant	JointType2D	Distance	data	script
+acacia-physics2d	Acacia.Engine	variant	JointType2D	Fixed	unit	script
+acacia-physics2d	Acacia.Engine	variant	JointType2D	Prismatic	data	script
+acacia-physics2d	Acacia.Engine	variant	JointType2D	Revolute	data	script
+acacia-physics2d	Acacia.Engine	variant	JointType2D	Spring	data	script
 acacia-physics2d	Acacia.Engine	variant	QueryShape2D	Box	data	script
 acacia-physics2d	Acacia.Engine	variant	QueryShape2D	Capsule	data	script
 acacia-physics2d	Acacia.Engine	variant	QueryShape2D	Circle	data	script
@@ -4464,6 +4562,15 @@ acacia-physics2d	Acacia.Engine	variant_field	Collider2D::Capsule	radius		script
 acacia-physics2d	Acacia.Engine	variant_field	Collider2D::Circle	radius		script
 acacia-physics2d	Acacia.Engine	variant_field	Collider2D::Edge	points		script
 acacia-physics2d	Acacia.Engine	variant_field	Collider2D::Polygon	vertices		script
+acacia-physics2d	Acacia.Engine	variant_field	JointType2D::Distance	max_distance		script
+acacia-physics2d	Acacia.Engine	variant_field	JointType2D::Prismatic	axis		script
+acacia-physics2d	Acacia.Engine	variant_field	JointType2D::Prismatic	limits		script
+acacia-physics2d	Acacia.Engine	variant_field	JointType2D::Prismatic	motor		script
+acacia-physics2d	Acacia.Engine	variant_field	JointType2D::Revolute	limits		script
+acacia-physics2d	Acacia.Engine	variant_field	JointType2D::Revolute	motor		script
+acacia-physics2d	Acacia.Engine	variant_field	JointType2D::Spring	damping		script
+acacia-physics2d	Acacia.Engine	variant_field	JointType2D::Spring	rest_length		script
+acacia-physics2d	Acacia.Engine	variant_field	JointType2D::Spring	stiffness		script
 acacia-physics2d	Acacia.Engine	variant_field	QueryShape2D::Box	half_extents		script
 acacia-physics2d	Acacia.Engine	variant_field	QueryShape2D::Capsule	half_height		script
 acacia-physics2d	Acacia.Engine	variant_field	QueryShape2D::Capsule	radius		script
@@ -4481,12 +4588,15 @@ acacia-physics3d	Acacia.Engine	const	PhysicsDebugFlags	VELOCITY_VECTORS		script
 acacia-physics3d	Acacia.Engine	data_enum	Collider3D			script
 acacia-physics3d	Acacia.Engine	data_enum	QueryShape3D			script
 acacia-physics3d	Acacia.Engine	enum	QueryTriggerMode3D			script
-acacia-physics3d	Acacia.Engine	field	CollisionEvent3D	contacts		script
 acacia-physics3d	Acacia.Engine	field	CollisionEvent3D	entity_a		script
 acacia-physics3d	Acacia.Engine	field	CollisionEvent3D	entity_b		script
 acacia-physics3d	Acacia.Engine	field	CollisionEvent3D	phase		script
 acacia-physics3d	Acacia.Engine	field	CollisionEvent3D	total_normal_impulse		script
 acacia-physics3d	Acacia.Engine	field	CollisionEvent3D	total_tangent_impulse		script
+acacia-physics3d	Acacia.Engine	field	ContactPoint3D	normal		script
+acacia-physics3d	Acacia.Engine	field	ContactPoint3D	normal_impulse		script
+acacia-physics3d	Acacia.Engine	field	ContactPoint3D	penetration		script
+acacia-physics3d	Acacia.Engine	field	ContactPoint3D	position		script
 acacia-physics3d	Acacia.Engine	field	JointBrokenEvent3D	body_a		script
 acacia-physics3d	Acacia.Engine	field	JointBrokenEvent3D	body_b		script
 acacia-physics3d	Acacia.Engine	field	JointBrokenEvent3D	breaking_force		script
@@ -4501,14 +4611,6 @@ acacia-physics3d	Acacia.Engine	field	PhysicsQueryFilter3D	hit_backfaces		script
 acacia-physics3d	Acacia.Engine	field	PhysicsQueryFilter3D	ignore		script
 acacia-physics3d	Acacia.Engine	field	PhysicsQueryFilter3D	layers		script
 acacia-physics3d	Acacia.Engine	field	PhysicsQueryFilter3D	trigger_mode		script
-acacia-physics3d	Acacia.Engine	field	Rigidbody3D	angular_damping		script
-acacia-physics3d	Acacia.Engine	field	Rigidbody3D	body_type		script
-acacia-physics3d	Acacia.Engine	field	Rigidbody3D	ccd_enabled		script
-acacia-physics3d	Acacia.Engine	field	Rigidbody3D	freeze_position		script
-acacia-physics3d	Acacia.Engine	field	Rigidbody3D	freeze_rotation		script
-acacia-physics3d	Acacia.Engine	field	Rigidbody3D	gravity_scale		script
-acacia-physics3d	Acacia.Engine	field	Rigidbody3D	linear_damping		script
-acacia-physics3d	Acacia.Engine	field	Rigidbody3D	mass_override		script
 acacia-physics3d	Acacia.Engine	field	TriggerEvent3D	entity_a		script
 acacia-physics3d	Acacia.Engine	field	TriggerEvent3D	entity_b		script
 acacia-physics3d	Acacia.Engine	field	TriggerEvent3D	phase		script
@@ -4520,6 +4622,7 @@ acacia-physics3d	Acacia.Engine	method	Collider3D	cylinder	assoc	script
 acacia-physics3d	Acacia.Engine	method	Collider3D	heightfield	assoc	script
 acacia-physics3d	Acacia.Engine	method	Collider3D	mesh	assoc	script
 acacia-physics3d	Acacia.Engine	method	Collider3D	sphere	assoc	script
+acacia-physics3d	Acacia.Engine	method	CollisionEvent3D	contacts	self	script
 acacia-physics3d	Acacia.Engine	method	PhysicsDebugFlags	all	assoc	script
 acacia-physics3d	Acacia.Engine	method	PhysicsDebugFlags	bits	self	script
 acacia-physics3d	Acacia.Engine	method	PhysicsDebugFlags	complement	self	script
@@ -4542,14 +4645,39 @@ acacia-physics3d	Acacia.Engine	method	PhysicsDebugFlags	set	self	script
 acacia-physics3d	Acacia.Engine	method	PhysicsDebugFlags	symmetric_difference	self	script
 acacia-physics3d	Acacia.Engine	method	PhysicsDebugFlags	toggle	self	script
 acacia-physics3d	Acacia.Engine	method	PhysicsDebugFlags	union	self	script
-acacia-physics3d	Acacia.Engine	struct	CollisionEvent3D		pub_fields=entity_a,entity_b,phase,contacts,total_normal_impulse,total_tangent_impulse	script
+acacia-physics3d	Acacia.Engine	method	Rigidbody3D	angular_damping	self	script
+acacia-physics3d	Acacia.Engine	method	Rigidbody3D	body_type	self	script
+acacia-physics3d	Acacia.Engine	method	Rigidbody3D	ccd_enabled	self	script
+acacia-physics3d	Acacia.Engine	method	Rigidbody3D	freeze_position	self	script
+acacia-physics3d	Acacia.Engine	method	Rigidbody3D	freeze_rotation	self	script
+acacia-physics3d	Acacia.Engine	method	Rigidbody3D	gravity_scale	self	script
+acacia-physics3d	Acacia.Engine	method	Rigidbody3D	linear_damping	self	script
+acacia-physics3d	Acacia.Engine	method	Rigidbody3D	mass_override	self|fallible	script
+acacia-physics3d	Acacia.Engine	method	Rigidbody3D	set_angular_damping	self	script
+acacia-physics3d	Acacia.Engine	method	Rigidbody3D	set_body_type	self	script
+acacia-physics3d	Acacia.Engine	method	Rigidbody3D	set_ccd_enabled	self	script
+acacia-physics3d	Acacia.Engine	method	Rigidbody3D	set_freeze_position	self	script
+acacia-physics3d	Acacia.Engine	method	Rigidbody3D	set_freeze_rotation	self	script
+acacia-physics3d	Acacia.Engine	method	Rigidbody3D	set_gravity_scale	self	script
+acacia-physics3d	Acacia.Engine	method	Rigidbody3D	set_linear_damping	self	script
+acacia-physics3d	Acacia.Engine	method	Rigidbody3D	set_mass_override	self	script
+acacia-physics3d	Acacia.Engine	method	Rigidbody3D	with_angular_damping	self	script
+acacia-physics3d	Acacia.Engine	method	Rigidbody3D	with_body_type	self	script
+acacia-physics3d	Acacia.Engine	method	Rigidbody3D	with_ccd_enabled	self	script
+acacia-physics3d	Acacia.Engine	method	Rigidbody3D	with_freeze_position	self	script
+acacia-physics3d	Acacia.Engine	method	Rigidbody3D	with_freeze_rotation	self	script
+acacia-physics3d	Acacia.Engine	method	Rigidbody3D	with_gravity_scale	self	script
+acacia-physics3d	Acacia.Engine	method	Rigidbody3D	with_linear_damping	self	script
+acacia-physics3d	Acacia.Engine	method	Rigidbody3D	with_mass_override	self	script
+acacia-physics3d	Acacia.Engine	struct	CollisionEvent3D			script
 acacia-physics3d	Acacia.Engine	struct	JointBrokenEvent3D		pub_fields=joint_entity,body_a,body_b,breaking_force,breaking_torque	script
 acacia-physics3d	Acacia.Engine	struct	PhysicsDebugFlags			script
 acacia-physics3d	Acacia.Engine	struct	PhysicsHit3D		pub_fields=entity,point,normal,distance	script
 acacia-physics3d	Acacia.Engine	struct	PhysicsOverlap3D		pub_fields=entity	script
 acacia-physics3d	Acacia.Engine	struct	PhysicsQueryFilter3D		pub_fields=layers,trigger_mode,hit_backfaces,ignore	script
-acacia-physics3d	Acacia.Engine	struct	Rigidbody3D		pub_fields=body_type,gravity_scale,linear_damping,angular_damping,freeze_rotation,freeze_position,ccd_enabled,mass_override	script
+acacia-physics3d	Acacia.Engine	struct	Rigidbody3D			script
 acacia-physics3d	Acacia.Engine	struct	TriggerEvent3D		pub_fields=entity_a,entity_b,phase	script
+acacia-physics3d	Acacia.Engine	type_alias	ContactPoint3D		alias_of=acacia-physics-core::ContactPoint|alias_kind=struct|pub_fields=position,normal,penetration,normal_impulse	script
 acacia-physics3d	Acacia.Engine	variant	Collider3D	Box	data	script
 acacia-physics3d	Acacia.Engine	variant	Collider3D	Capsule	data	script
 acacia-physics3d	Acacia.Engine	variant	Collider3D	Cone	data	script

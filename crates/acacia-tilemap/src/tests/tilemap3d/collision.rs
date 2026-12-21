@@ -58,13 +58,7 @@ fn spawn_tilemap(world: &mut World, tiles: Vec<TileDef3D>, cells: &[IVec3]) -> E
     }
     let entity = world.spawn();
     world.add_component(entity, tilemap);
-    world.add_component(
-        entity,
-        Rigidbody3D {
-            body_type: BodyType::Static,
-            ..Rigidbody3D::default()
-        },
-    );
+    world.add_component(entity, Rigidbody3D::default().with_body_type(BodyType::Static));
     entity
 }
 

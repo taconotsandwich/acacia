@@ -7,6 +7,7 @@ pub mod bake;
 mod bake_mesh;
 mod collect;
 pub mod components;
+pub mod engine;
 pub mod nav_mesh;
 pub mod node_descriptors;
 #[cfg(feature = "physics-2d")]

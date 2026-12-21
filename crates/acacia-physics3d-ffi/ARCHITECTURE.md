@@ -28,7 +28,9 @@ Package: `acacia-physics3d`. Zone: runtime.
 1. Every `#[unsafe(no_mangle)]` export is in the `domain_ffi_exports!`
    table in `src/lib.rs`, one table for all six domains.
 2. A setter called during script dispatch defers through
-   `script_commands::push_world_command`; rigidbody and joint getters read
+   `script_commands::push_world_command` (existing `Rigidbody3D`,
+   `CharacterController3D`, and `PhysicsDebugConfig` setters route through
+   `acacia_scripting_core::checked_write`); rigidbody and joint getters read
    the overlay first, so a script sees its own pending writes.
 
 ## Dependencies

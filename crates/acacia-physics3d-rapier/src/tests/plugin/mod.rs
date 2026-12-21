@@ -54,13 +54,8 @@ fn ticking_app() -> App {
 
 fn spawn_body(app: &mut App, position: Vec3) -> Entity {
     let entity = app.world.spawn();
-    app.world.add_component(
-        entity,
-        Rigidbody3D {
-            gravity_scale: 0.0,
-            ..Rigidbody3D::default()
-        },
-    );
+    app.world
+        .add_component(entity, Rigidbody3D::default().with_gravity_scale(0.0));
     app.world.add_component(entity, Collider3D::sphere(0.5));
     app.world.add_component(entity, make_transform(position));
     app.world.add_component(entity, make_global_transform(position));
@@ -128,16 +123,15 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     );
     app.world.add_component(
         entity,
-        Rigidbody3D {
-            body_type: BodyType::Kinematic,
-            gravity_scale: 0.5,
-            linear_damping: 0.1,
-            angular_damping: 0.2,
-            freeze_rotation: BVec3::new(true, false, true),
-            freeze_position: BVec3::new(false, true, false),
-            ccd_enabled: true,
-            mass_override: Some(12.0),
-        },
+        Rigidbody3D::default()
+            .with_body_type(BodyType::Kinematic)
+            .with_gravity_scale(0.5)
+            .with_linear_damping(0.1)
+            .with_angular_damping(0.2)
+            .with_freeze_rotation(BVec3::new(true, false, true))
+            .with_freeze_position(BVec3::new(false, true, false))
+            .with_ccd_enabled(true)
+            .with_mass_override(Some(12.0)),
     );
     app.world.add_component(
         entity,
@@ -174,9 +168,9 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
         .world
         .get_component::<Rigidbody3D>(loaded)
         .expect("rigidbody should load");
-    assert_eq!(body.body_type, BodyType::Kinematic);
-    assert_eq!(body.freeze_rotation, BVec3::new(true, false, true));
-    assert_eq!(body.mass_override, Some(12.0));
+    assert_eq!(body.body_type(), BodyType::Kinematic);
+    assert_eq!(body.freeze_rotation(), BVec3::new(true, false, true));
+    assert_eq!(body.mass_override(), Some(12.0));
     let controller = loaded_app
         .world
         .get_component::<CharacterController3D>(loaded)
@@ -268,13 +262,8 @@ fn static_body_does_not_move() {
     let mut app = make_app();
 
     let entity = app.world.spawn();
-    app.world.insert(
-        entity,
-        Rigidbody3D {
-            body_type: BodyType::Static,
-            ..Rigidbody3D::default()
-        },
-    );
+    app.world
+        .insert(entity, Rigidbody3D::default().with_body_type(BodyType::Static));
     app.world.insert(entity, Collider3D::sphere(0.5));
     app.world.insert(entity, make_transform(Vec3::new(0.0, 5.0, 0.0)));
     app.world
@@ -297,13 +286,8 @@ fn kinematic_body_not_affected_by_gravity() {
     let mut app = make_app();
 
     let entity = app.world.spawn();
-    app.world.insert(
-        entity,
-        Rigidbody3D {
-            body_type: BodyType::Kinematic,
-            ..Rigidbody3D::default()
-        },
-    );
+    app.world
+        .insert(entity, Rigidbody3D::default().with_body_type(BodyType::Kinematic));
     app.world.insert(entity, make_transform(Vec3::new(0.0, 5.0, 0.0)));
     app.world
         .insert(entity, make_global_transform(Vec3::new(0.0, 5.0, 0.0)));
@@ -377,13 +361,7 @@ fn force_via_buffer_moves_body() {
     let mut app = make_app();
 
     let entity = app.world.spawn();
-    app.world.insert(
-        entity,
-        Rigidbody3D {
-            gravity_scale: 0.0,
-            ..Rigidbody3D::default()
-        },
-    );
+    app.world.insert(entity, Rigidbody3D::default().with_gravity_scale(0.0));
     app.world.insert(entity, Collider3D::sphere(0.5));
     app.world.insert(entity, make_transform(Vec3::ZERO));
     app.world.insert(entity, make_global_transform(Vec3::ZERO));
@@ -417,13 +395,7 @@ fn fixed_update_uses_the_authoritative_clock_for_one_second() {
     app.world.resource_mut::<PhysicsSettings3D>().fixed_timestep = 1.0 / 120.0;
 
     let entity = app.world.spawn();
-    app.world.insert(
-        entity,
-        Rigidbody3D {
-            gravity_scale: 0.0,
-            ..Rigidbody3D::default()
-        },
-    );
+    app.world.insert(entity, Rigidbody3D::default().with_gravity_scale(0.0));
     app.world.insert(entity, Collider3D::sphere(0.5));
     app.world.insert(entity, make_transform(Vec3::ZERO));
     app.world.insert(entity, make_global_transform(Vec3::ZERO));
@@ -470,13 +442,7 @@ fn set_filter_3d(app: &mut App, entity: acacia_core::Entity, membership: u32, ma
 }
 fn spawn_filtered_body_3d(app: &mut App, pos: Vec3, membership: u32, mask: u32) -> acacia_core::Entity {
     let e = app.world.spawn();
-    app.world.insert(
-        e,
-        Rigidbody3D {
-            gravity_scale: 0.0,
-            ..Default::default()
-        },
-    );
+    app.world.insert(e, Rigidbody3D::default().with_gravity_scale(0.0));
     app.world.insert(e, Collider3D::sphere(0.5));
     set_filter_3d(app, e, membership, mask);
     app.world.insert(e, make_transform(pos));
@@ -534,12 +500,10 @@ fn buffered_force_at_point_acts_for_one_step() {
     let entity = app.world.spawn();
     app.world.insert(
         entity,
-        Rigidbody3D {
-            gravity_scale: 0.0,
-            linear_damping: 0.0,
-            angular_damping: 0.0,
-            ..Rigidbody3D::default()
-        },
+        Rigidbody3D::default()
+            .with_gravity_scale(0.0)
+            .with_linear_damping(0.0)
+            .with_angular_damping(0.0),
     );
     app.world.insert(entity, Collider3D::cuboid(Vec3::splat(0.5)));
     app.world.insert(entity, make_transform(Vec3::ZERO));

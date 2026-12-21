@@ -215,13 +215,8 @@ fn build(tier: &Tier) -> App {
             BodyType::Static
         };
         let position = body_position(index);
-        app.world.insert(
-            entity,
-            Rigidbody3D {
-                body_type,
-                ..Rigidbody3D::default()
-            },
-        );
+        app.world
+            .insert(entity, Rigidbody3D::default().with_body_type(body_type));
         app.world.insert(entity, Collider3D::sphere(0.5));
         app.world.insert(
             entity,

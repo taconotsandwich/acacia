@@ -34,6 +34,8 @@ Package: `acacia-navigation2d`. Zone: runtime.
    default agent type when none is configured, and loads the result into
    `NavigationWorld2D` with the current `NavAreaCosts`, inserting the
    world when it is missing.
+3. Agent mutations (`reset_path`, `warp`) route through
+   `acacia_navigation_ffi::query::agent_mutate` and `checked_write`.
 
 ## Dependencies
 

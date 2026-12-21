@@ -97,7 +97,7 @@ fn install_mesh_with_link(app: &mut App, link: OffMeshLink) {
     let mut mesh = flat_grid_nav_mesh(20, 20);
     mesh.push_off_mesh_link(link);
     let nav = app.world.resource_mut::<NavigationWorld3D>();
-    nav.load_nav_mesh(0, mesh);
+    acacia_navigation3d::engine::load_nav_mesh(nav, 0, mesh);
 }
 
 fn spawn_agent(app: &mut App, position: Vec3, agent: NavMeshAgent3D) -> Entity {
@@ -135,21 +135,20 @@ fn agent_current_off_mesh_link_exposes_full_link_data() {
     // (start, end, tag, bidirectional) is fully populated once the agent
     // pauses at the link.
     let mut app = make_test_app();
-    let link = OffMeshLink {
-        start: Vec3::new(10.0, 0.0, 5.0),
-        end: Vec3::new(13.0, 0.0, 5.0),
-        bidirectional: false,
-        area: 2,
-        width: 0.5,
-        tag: "jump".to_string(),
-    };
+    let link = OffMeshLink::default()
+        .with_start(Vec3::new(10.0, 0.0, 5.0))
+        .with_end(Vec3::new(13.0, 0.0, 5.0))
+        .with_bidirectional(false)
+        .with_area(2)
+        .with_width(0.5)
+        .with_tag("jump".to_string());
     install_mesh_with_link(&mut app, link);
 
     let mut agent = NavMeshAgent3D::default();
-    agent.speed = 4.0;
-    agent.stopping_distance = 0.5;
-    agent.avoidance_enabled = false;
-    agent.acceleration = 100.0;
+    agent.set_speed(4.0);
+    agent.set_stopping_distance(0.5);
+    agent.set_avoidance_enabled(false);
+    agent.set_acceleration(100.0);
     agent.set_destination(Vec3::new(15.0, 0.0, 5.0));
 
     let entity = spawn_agent(&mut app, Vec3::new(1.0, 0.0, 5.0), agent);
@@ -165,10 +164,10 @@ fn agent_current_off_mesh_link_exposes_full_link_data() {
         }
     }
     let paused_link = paused_link.expect("agent should pause on the off-mesh link");
-    assert_eq!(paused_link.tag, "jump");
-    assert!(!paused_link.bidirectional);
-    assert!((paused_link.start.x - 10.0).abs() < 1e-3);
-    assert!((paused_link.end.x - 13.0).abs() < 1e-3);
+    assert_eq!(paused_link.tag(), "jump");
+    assert!(!paused_link.bidirectional());
+    assert!((paused_link.start().x - 10.0).abs() < 1e-3);
+    assert!((paused_link.end().x - 13.0).abs() < 1e-3);
 
     // After complete_off_mesh_link the link is cleared.
     {
@@ -183,21 +182,20 @@ fn agent_current_off_mesh_link_exposes_full_link_data() {
 fn off_mesh_link_pauses_agent_and_fires_event() {
     let mut app = make_test_app();
 
-    let link = OffMeshLink {
-        start: Vec3::new(10.0, 0.0, 10.0),
-        end: Vec3::new(12.0, 0.0, 10.0),
-        bidirectional: false,
-        area: 2,
-        width: 0.5,
-        tag: "jump".to_string(),
-    };
+    let link = OffMeshLink::default()
+        .with_start(Vec3::new(10.0, 0.0, 10.0))
+        .with_end(Vec3::new(12.0, 0.0, 10.0))
+        .with_bidirectional(false)
+        .with_area(2)
+        .with_width(0.5)
+        .with_tag("jump".to_string());
     install_mesh_with_link(&mut app, link);
 
     let mut agent = NavMeshAgent3D::default();
-    agent.speed = 4.0;
-    agent.stopping_distance = 0.5;
-    agent.avoidance_enabled = false;
-    agent.acceleration = 100.0;
+    agent.set_speed(4.0);
+    agent.set_stopping_distance(0.5);
+    agent.set_avoidance_enabled(false);
+    agent.set_acceleration(100.0);
     agent.set_destination(Vec3::new(15.0, 0.0, 10.0));
 
     let entity = spawn_agent(&mut app, Vec3::new(1.0, 0.0, 10.0), agent);

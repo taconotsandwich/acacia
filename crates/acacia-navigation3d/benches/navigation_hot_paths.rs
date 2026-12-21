@@ -11,7 +11,7 @@ use acacia_navigation3d::bake::{BakeObstacle, BakeSurface, NavMeshBakeSettings3D
 use acacia_navigation3d::nav_mesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::obstacle::{ObstacleShape3D, ObstacleVolume};
 use acacia_navigation3d::query::NavMeshQuery3D;
-use acacia_navigation3d::tiled::{TileCoord, format::NavMeshTile, mesh::TiledNavMesh, query::TiledNavMeshQuery};
+use acacia_navigation3d::tiled::{TileCoord, mesh::TiledNavMesh, query::TiledNavMeshQuery};
 use acacia_navigation3d::{NavBvh, NavMeshBuilder3D, NavigationWorld3D};
 use criterion::{BatchSize, Criterion, criterion_main};
 use glam::{Quat, Vec2, Vec3};
@@ -149,7 +149,7 @@ fn obstacle_bake_fixture(sample_offset: f32) -> (NavMeshBuilder3D, AgentType, Na
 
 fn recarve_fixture(sample_seed: u64) -> (NavigationWorld3D, Vec<ObstacleVolume>) {
     let mut world = NavigationWorld3D::new();
-    world.load_nav_mesh(0, triangle_grid_nav_mesh(50, 50));
+    acacia_navigation3d::engine::load_nav_mesh(&mut world, 0, triangle_grid_nav_mesh(50, 50));
     let mut seed = sample_seed as u32;
     let mut next = || {
         seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
@@ -213,7 +213,7 @@ fn rebake_fixture(sample_offset: f32) -> RebakeFixture {
     builder.add_surface(quad_surface(offset, 200.0));
     let agent = AgentType::default();
     let settings = rebake_settings();
-    let initial = builder.bake(&agent, &settings).expect("initial bake");
+    let initial = acacia_navigation3d::engine::builder_bake(&builder, &agent, &settings).expect("initial bake");
     let dirty = Aabb3D::from_min_max(
         Vec3::new(95.0, -1.0, 95.0) + offset,
         Vec3::new(105.0, 1.0, 105.0) + offset,
@@ -278,7 +278,10 @@ fn tiled_fixture(sample_seed: u64) -> (TiledNavMeshQuery, Vec<(Vec3, Vec3)>) {
     for row in 0..10 {
         for column in 0..10 {
             let coordinate = TileCoord::new(column, row);
-            tiled.load_tile(coordinate, NavMeshTile::from_nav_mesh(&mesh, coordinate, 10.0));
+            tiled.load_tile(
+                coordinate,
+                acacia_navigation3d::engine::tile_from_nav_mesh(&mesh, coordinate, 10.0),
+            );
         }
     }
     let mut random = sample_seed;
@@ -333,7 +336,7 @@ fn benchmark_suite(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
                 },
                 BatchSize::LargeInput,
             );
-        },
+        }
     );
 
     let path_query = NavMeshQuery3D::new(Arc::new(triangle_grid_nav_mesh(32, 32)));
@@ -349,7 +352,9 @@ fn benchmark_suite(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
         b.iter_batched(
             || dense_bake_fixture(sample_offset),
             |(builder, agent, settings)| {
-                std::hint::black_box(builder.bake(&agent, &settings).expect("dense bake"));
+                std::hint::black_box(
+                    acacia_navigation3d::engine::builder_bake(&builder, &agent, &settings).expect("dense bake"),
+                );
             },
             BatchSize::LargeInput,
         );
@@ -358,7 +363,7 @@ fn benchmark_suite(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
         b.iter_batched(
             || recarve_fixture(sample_seed),
             |(mut world, footprints)| {
-                world.recarve(0, &footprints);
+                acacia_navigation3d::engine::recarve(&mut world, 0, &footprints);
                 std::hint::black_box(world.nav_mesh_generation(0));
             },
             BatchSize::LargeInput,
@@ -368,7 +373,9 @@ fn benchmark_suite(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
         b.iter_batched(
             || obstacle_bake_fixture(sample_offset),
             |(builder, agent, settings)| {
-                std::hint::black_box(builder.bake(&agent, &settings).expect("obstacle bake"));
+                std::hint::black_box(
+                    acacia_navigation3d::engine::builder_bake(&builder, &agent, &settings).expect("obstacle bake"),
+                );
             },
             BatchSize::LargeInput,
         );
@@ -378,9 +385,7 @@ fn benchmark_suite(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
             || rebake_fixture(sample_offset),
             |fixture| {
                 std::hint::black_box(
-                    fixture
-                        .builder
-                        .bake(&fixture.agent, &fixture.settings)
+                    acacia_navigation3d::engine::builder_bake(&fixture.builder, &fixture.agent, &fixture.settings)
                         .expect("full rebake"),
                 );
             },

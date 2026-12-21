@@ -58,17 +58,11 @@ fn insert_transform_2d(world: &mut World, entity: Entity, pos: Vec2) {
 }
 
 fn make_dynamic(gravity_scale: f32) -> Rigidbody2D {
-    Rigidbody2D {
-        gravity_scale,
-        ..Rigidbody2D::default()
-    }
+    Rigidbody2D::default().with_gravity_scale(gravity_scale)
 }
 
 fn make_static() -> Rigidbody2D {
-    Rigidbody2D {
-        body_type: BodyType::Static,
-        ..Rigidbody2D::default()
-    }
+    Rigidbody2D::default().with_body_type(BodyType::Static)
 }
 
 fn collision_events_for_pair(app: &App, a: Entity, b: Entity) -> Vec<(Entity, Entity, &'static str)> {

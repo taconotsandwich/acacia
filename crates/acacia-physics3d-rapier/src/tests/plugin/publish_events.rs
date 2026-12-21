@@ -9,13 +9,8 @@ fn make_ball_on_floor(initial_y: f32) -> (App, acacia_core::Entity, acacia_core:
     let mut app = make_app();
 
     let floor = app.world.spawn();
-    app.world.insert(
-        floor,
-        Rigidbody3D {
-            body_type: BodyType::Static,
-            ..Rigidbody3D::default()
-        },
-    );
+    app.world
+        .insert(floor, Rigidbody3D::default().with_body_type(BodyType::Static));
     app.world.insert(floor, Collider3D::cuboid(Vec3::new(10.0, 0.5, 10.0)));
     app.world.insert(floor, make_transform(Vec3::ZERO));
     app.world.insert(floor, make_global_transform(Vec3::ZERO));
@@ -63,7 +58,7 @@ fn collision_enter_reaches_the_ecs_event_stream() {
 
     let enter = enter.expect("collision Enter must reach EventReader<CollisionEvent3D>");
     assert!(
-        !enter.contacts.is_empty(),
+        !enter.contacts().is_empty(),
         "published Enter must carry its contact points"
     );
 }
@@ -73,13 +68,8 @@ fn trigger_enter_reaches_the_ecs_event_stream() {
     let mut app = make_app();
 
     let sensor = app.world.spawn();
-    app.world.insert(
-        sensor,
-        Rigidbody3D {
-            body_type: BodyType::Static,
-            ..Rigidbody3D::default()
-        },
-    );
+    app.world
+        .insert(sensor, Rigidbody3D::default().with_body_type(BodyType::Static));
     app.world.insert(sensor, Collider3D::sphere(2.0));
     app.world.insert(
         sensor,
@@ -92,13 +82,7 @@ fn trigger_enter_reaches_the_ecs_event_stream() {
     app.world.insert(sensor, make_global_transform(Vec3::ZERO));
 
     let mover = app.world.spawn();
-    app.world.insert(
-        mover,
-        Rigidbody3D {
-            gravity_scale: 0.0,
-            ..Rigidbody3D::default()
-        },
-    );
+    app.world.insert(mover, Rigidbody3D::default().with_gravity_scale(0.0));
     app.world.insert(mover, Collider3D::sphere(0.5));
     app.world.insert(mover, make_transform(Vec3::new(0.5, 0.0, 0.0)));
     app.world.insert(mover, make_global_transform(Vec3::new(0.5, 0.0, 0.0)));

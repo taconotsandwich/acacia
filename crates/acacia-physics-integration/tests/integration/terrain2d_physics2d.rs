@@ -77,13 +77,8 @@ fn check_curved_ground(child: bool) {
     app.world.add_component(ground, terrain);
     if child {
         let parent = app.world.spawn();
-        app.world.add_component(
-            parent,
-            Rigidbody2D {
-                body_type: BodyType::Static,
-                ..Rigidbody2D::default()
-            },
-        );
+        app.world
+            .add_component(parent, Rigidbody2D::default().with_body_type(BodyType::Static));
         insert_transform(&mut app.world, parent, Vec2::ZERO);
         app.world.set_parent(ground, parent);
     }
@@ -108,11 +103,9 @@ fn check_curved_ground(child: bool) {
     // keeps rocking across the bowl's minimum instead of coming to rest.
     app.world.add_component(
         ball,
-        Rigidbody2D {
-            linear_damping: 2.0,
-            angular_damping: 2.0,
-            ..Rigidbody2D::default()
-        },
+        Rigidbody2D::default()
+            .with_linear_damping(2.0)
+            .with_angular_damping(2.0),
     );
     app.world.add_component(ball, Collider2D::circle(0.3));
     app.world.add_component(ball, ColliderProps2D::default());

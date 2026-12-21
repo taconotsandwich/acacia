@@ -12,15 +12,18 @@ fn tick_streaming_concurrent_ticks_serialize() {
 
     let dir = write_grid_tiles_to_tempdir();
     let tiled = Arc::new(TiledNavMesh::new(TILE_SIZE, 0));
-    tiled.set_streaming_source(Arc::new(FilesystemTileSource::new(dir.path())));
-    tiled.set_streaming_policy(TileStreamingPolicy {
-        // Anchor in the centre with a radius wide enough to cover the
-        // whole 3x3 grid -- maximises contention on the eviction pass.
-        anchor: Vec3::new(24.0, 0.0, 24.0),
-        prefetch_radius: 40.0,
-        max_loaded_tiles: 16,
-        ..Default::default()
-    });
+    acacia_navigation3d::engine::tiled_set_streaming_source(&tiled, Arc::new(FilesystemTileSource::new(dir.path())));
+    acacia_navigation3d::engine::tiled_set_streaming_policy(
+        &tiled,
+        TileStreamingPolicy {
+            // Anchor in the centre with a radius wide enough to cover the
+            // whole 3x3 grid -- maximises contention on the eviction pass.
+            anchor: Vec3::new(24.0, 0.0, 24.0),
+            prefetch_radius: 40.0,
+            max_loaded_tiles: 16,
+            ..Default::default()
+        },
+    );
 
     let rt = Arc::new(build_runtime());
     let thread_count = 4_usize;
@@ -38,7 +41,7 @@ fn tick_streaming_concurrent_ticks_serialize() {
                     // Each tick acquires the streaming mutex internally.
                     // No panics, no deadlocks: this is the contract under
                     // test.
-                    let _ = tiled.tick_streaming(&handle);
+                    let _ = acacia_navigation3d::engine::tiled_tick_streaming(&tiled, &handle);
                 }
             })
         })
@@ -50,7 +53,7 @@ fn tick_streaming_concurrent_ticks_serialize() {
     // Drain any leftover pending futures before asserting the steady state.
     rt.block_on(async {
         for _ in 0..40 {
-            let r = tiled.tick_streaming(&tokio::runtime::Handle::current());
+            let r = acacia_navigation3d::engine::tiled_tick_streaming(&tiled, &tokio::runtime::Handle::current());
             if r.pending == 0 {
                 break;
             }
@@ -61,13 +64,19 @@ fn tick_streaming_concurrent_ticks_serialize() {
     // Reference run (single-threaded) on a fresh navmesh with the same
     // policy. Both runs should converge on the same loaded tile set.
     let reference = TiledNavMesh::new(TILE_SIZE, 0);
-    reference.set_streaming_source(Arc::new(FilesystemTileSource::new(dir.path())));
-    reference.set_streaming_policy(TileStreamingPolicy {
-        anchor: Vec3::new(24.0, 0.0, 24.0),
-        prefetch_radius: 40.0,
-        max_loaded_tiles: 16,
-        ..Default::default()
-    });
+    acacia_navigation3d::engine::tiled_set_streaming_source(
+        &reference,
+        Arc::new(FilesystemTileSource::new(dir.path())),
+    );
+    acacia_navigation3d::engine::tiled_set_streaming_policy(
+        &reference,
+        TileStreamingPolicy {
+            anchor: Vec3::new(24.0, 0.0, 24.0),
+            prefetch_radius: 40.0,
+            max_loaded_tiles: 16,
+            ..Default::default()
+        },
+    );
     let _ = drive_until_idle(&rt, &reference, 40);
 
     let mut shared_loaded = tiled.loaded_tiles();
@@ -89,19 +98,22 @@ fn tick_streaming_concurrent_ticks_serialize() {
 fn tick_streaming_reports_excess_in_range_when_budget_too_small() {
     let dir = write_grid_tiles_to_tempdir();
     let tiled = TiledNavMesh::new(TILE_SIZE, 0);
-    tiled.set_streaming_source(Arc::new(FilesystemTileSource::new(dir.path())));
+    acacia_navigation3d::engine::tiled_set_streaming_source(&tiled, Arc::new(FilesystemTileSource::new(dir.path())));
     // 9 in-range tiles, budget of 4 -> excess_in_range == 5.
-    tiled.set_streaming_policy(TileStreamingPolicy {
-        anchor: Vec3::new(24.0, 0.0, 24.0),
-        prefetch_radius: 40.0,
-        max_loaded_tiles: 4,
-        ..Default::default()
-    });
+    acacia_navigation3d::engine::tiled_set_streaming_policy(
+        &tiled,
+        TileStreamingPolicy {
+            anchor: Vec3::new(24.0, 0.0, 24.0),
+            prefetch_radius: 40.0,
+            max_loaded_tiles: 4,
+            ..Default::default()
+        },
+    );
     let rt = build_runtime();
     let mut last_excess = 0_u32;
     rt.block_on(async {
         for _ in 0..30 {
-            let r = tiled.tick_streaming(&tokio::runtime::Handle::current());
+            let r = acacia_navigation3d::engine::tiled_tick_streaming(&tiled, &tokio::runtime::Handle::current());
             last_excess = r.excess_in_range;
             if r.pending == 0 {
                 break;
@@ -116,16 +128,19 @@ fn tick_streaming_reports_excess_in_range_when_budget_too_small() {
 fn tick_streaming_reports_zero_excess_in_range_when_budget_fits() {
     let dir = write_grid_tiles_to_tempdir();
     let tiled = TiledNavMesh::new(TILE_SIZE, 0);
-    tiled.set_streaming_source(Arc::new(FilesystemTileSource::new(dir.path())));
-    tiled.set_streaming_policy(TileStreamingPolicy {
-        anchor: Vec3::new(24.0, 0.0, 24.0),
-        prefetch_radius: 4.0,
-        max_loaded_tiles: 16,
-        ..Default::default()
-    });
+    acacia_navigation3d::engine::tiled_set_streaming_source(&tiled, Arc::new(FilesystemTileSource::new(dir.path())));
+    acacia_navigation3d::engine::tiled_set_streaming_policy(
+        &tiled,
+        TileStreamingPolicy {
+            anchor: Vec3::new(24.0, 0.0, 24.0),
+            prefetch_radius: 4.0,
+            max_loaded_tiles: 16,
+            ..Default::default()
+        },
+    );
     let rt = build_runtime();
     rt.block_on(async {
-        let r = tiled.tick_streaming(&tokio::runtime::Handle::current());
+        let r = acacia_navigation3d::engine::tiled_tick_streaming(&tiled, &tokio::runtime::Handle::current());
         assert_eq!(r.excess_in_range, 0, "budget should accommodate the in-range set");
     });
 }
@@ -174,18 +189,21 @@ fn tick_streaming_retries_transient_failures_until_success() {
         attempts: std::sync::Mutex::new(std::collections::HashMap::new()),
     });
     let tiled = TiledNavMesh::new(TILE_SIZE, 0);
-    tiled.set_streaming_source(flaky.clone());
-    tiled.set_streaming_policy(TileStreamingPolicy {
-        anchor: Vec3::new(8.0, 0.0, 8.0),
-        prefetch_radius: 2.0,
-        max_loaded_tiles: 4,
-        retry_policy: TileRetryPolicy {
-            max_retries: 5,
-            initial_backoff_ms: 5,
-            backoff_multiplier: 2.0,
-            max_backoff_ms: 50,
+    acacia_navigation3d::engine::tiled_set_streaming_source(&tiled, flaky.clone());
+    acacia_navigation3d::engine::tiled_set_streaming_policy(
+        &tiled,
+        TileStreamingPolicy {
+            anchor: Vec3::new(8.0, 0.0, 8.0),
+            prefetch_radius: 2.0,
+            max_loaded_tiles: 4,
+            retry_policy: TileRetryPolicy {
+                max_retries: 5,
+                initial_backoff_ms: 5,
+                backoff_multiplier: 2.0,
+                max_backoff_ms: 50,
+            },
         },
-    });
+    );
     let rt = build_runtime();
     let (loaded, _, pending, failed) = drive_until_idle(&rt, &tiled, 60);
     assert!(loaded >= 1, "tile must eventually load after retries");
@@ -209,18 +227,21 @@ fn tick_streaming_gives_up_after_max_retries() {
         counter: std::sync::Mutex::new(Vec::new()),
     });
     let tiled = TiledNavMesh::new(TILE_SIZE, 0);
-    tiled.set_streaming_source(always_fail.clone());
-    tiled.set_streaming_policy(TileStreamingPolicy {
-        anchor: Vec3::new(8.0, 0.0, 8.0),
-        prefetch_radius: 2.0,
-        max_loaded_tiles: 4,
-        retry_policy: TileRetryPolicy {
-            max_retries: 2,
-            initial_backoff_ms: 5,
-            backoff_multiplier: 2.0,
-            max_backoff_ms: 50,
+    acacia_navigation3d::engine::tiled_set_streaming_source(&tiled, always_fail.clone());
+    acacia_navigation3d::engine::tiled_set_streaming_policy(
+        &tiled,
+        TileStreamingPolicy {
+            anchor: Vec3::new(8.0, 0.0, 8.0),
+            prefetch_radius: 2.0,
+            max_loaded_tiles: 4,
+            retry_policy: TileRetryPolicy {
+                max_retries: 2,
+                initial_backoff_ms: 5,
+                backoff_multiplier: 2.0,
+                max_backoff_ms: 50,
+            },
         },
-    });
+    );
     let rt = build_runtime();
     let (loaded, _, pending, failed) = drive_until_idle(&rt, &tiled, 60);
     assert_eq!(loaded, 0, "always-fail source must not load any tile");

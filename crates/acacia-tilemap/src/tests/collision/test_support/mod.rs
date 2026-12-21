@@ -76,10 +76,7 @@ pub(super) fn def_no_collision() -> TileDef2D {
 }
 
 pub(super) fn make_static_body() -> Rigidbody2D {
-    Rigidbody2D {
-        body_type: BodyType::Static,
-        ..Default::default()
-    }
+    Rigidbody2D::default().with_body_type(BodyType::Static)
 }
 
 pub(super) fn spawn_tilemap(

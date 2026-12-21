@@ -85,7 +85,7 @@ fn collision_event_correctness() {
             let ids = [ev.entity_a, ev.entity_b];
             if ids.contains(&entity_a) && ids.contains(&entity_b) && ev.phase == PhysicsEventPhase::Enter {
                 collision_found = true;
-                assert!(!ev.contacts.is_empty() || ev.total_normal_impulse >= 0.0);
+                assert!(!ev.contacts().is_empty() || ev.total_normal_impulse >= 0.0);
                 break;
             }
         }
@@ -105,24 +105,12 @@ fn revolute_joint_constrains_to_axis() {
     let mut app = new_app();
 
     let body_a = app.world.spawn();
-    app.world.insert(
-        body_a,
-        Rigidbody3D {
-            gravity_scale: 0.0,
-            ..Rigidbody3D::default()
-        },
-    );
+    app.world.insert(body_a, Rigidbody3D::default().with_gravity_scale(0.0));
     app.world.insert(body_a, Collider3D::sphere(0.5));
     insert_transform(&mut app.world, body_a, Vec3::ZERO);
 
     let body_b = app.world.spawn();
-    app.world.insert(
-        body_b,
-        Rigidbody3D {
-            gravity_scale: 0.0,
-            ..Rigidbody3D::default()
-        },
-    );
+    app.world.insert(body_b, Rigidbody3D::default().with_gravity_scale(0.0));
     app.world.insert(body_b, Collider3D::sphere(0.5));
     insert_transform(&mut app.world, body_b, Vec3::new(2.0, 0.0, 0.0));
 
@@ -318,12 +306,10 @@ fn partitioning_equal_fixed_steps_preserves_bit_exact_transforms() {
         let entity = app.world.spawn();
         app.world.insert(
             entity,
-            Rigidbody3D {
-                gravity_scale: 1.0,
-                linear_damping: 0.0,
-                angular_damping: 0.05,
-                ..Rigidbody3D::default()
-            },
+            Rigidbody3D::default()
+                .with_gravity_scale(1.0)
+                .with_linear_damping(0.0)
+                .with_angular_damping(0.05),
         );
         app.world.insert(entity, Collider3D::sphere(0.5));
         insert_transform(&mut app.world, entity, Vec3::new(0.0, 10.0, 0.0));
@@ -373,13 +359,11 @@ fn zero_gravity_free_body_preserves_authored_transform_bits() {
     let entity = app.world.spawn();
     app.world.insert(
         entity,
-        Rigidbody3D {
-            body_type: BodyType::Dynamic,
-            gravity_scale: 0.0,
-            linear_damping: 0.0,
-            angular_damping: 0.0,
-            ..Rigidbody3D::default()
-        },
+        Rigidbody3D::default()
+            .with_body_type(BodyType::Dynamic)
+            .with_gravity_scale(0.0)
+            .with_linear_damping(0.0)
+            .with_angular_damping(0.0),
     );
     app.world.insert(entity, Collider3D::sphere(0.5));
     let initial_pos = Vec3::new(2.0, 10.0, -3.0);

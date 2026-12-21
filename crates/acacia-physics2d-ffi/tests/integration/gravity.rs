@@ -56,10 +56,7 @@ fn query_2d_trigger_mode_only_hits_trigger_and_skips_solid() {
     {
         let worlds = world.resource_mut::<PhysicsWorlds2D>();
         let pw = worlds.get_or_default(WorldId2D(0));
-        let static_rb = Rigidbody2D {
-            body_type: BodyType::Static,
-            ..Default::default()
-        };
+        let static_rb = Rigidbody2D::default().with_body_type(BodyType::Static);
         let circle = Collider2D::circle(1.0);
         let trigger_props = ColliderProps2D {
             is_trigger: true,
@@ -126,10 +123,7 @@ fn query_2d_shapecast_and_depenetration_hit_and_push_all_shapes() {
     {
         let worlds = world.resource_mut::<PhysicsWorlds2D>();
         let pw = worlds.get_or_default(WorldId2D(0));
-        let static_rb = Rigidbody2D {
-            body_type: BodyType::Static,
-            ..Default::default()
-        };
+        let static_rb = Rigidbody2D::default().with_body_type(BodyType::Static);
         pw.sync_entity(
             wall,
             &static_rb,
@@ -244,10 +238,7 @@ fn query_2d_boxcast_orders_half_extents_before_angle() {
     {
         let worlds = world.resource_mut::<PhysicsWorlds2D>();
         let pw = worlds.get_or_default(WorldId2D(0));
-        let static_rb = Rigidbody2D {
-            body_type: BodyType::Static,
-            ..Default::default()
-        };
+        let static_rb = Rigidbody2D::default().with_body_type(BodyType::Static);
         pw.sync_entity(
             wall,
             &static_rb,
@@ -323,10 +314,7 @@ fn query_2d_overlap_box_orders_half_extents_before_angle() {
     {
         let worlds = world.resource_mut::<PhysicsWorlds2D>();
         let pw = worlds.get_or_default(WorldId2D(0));
-        let static_rb = Rigidbody2D {
-            body_type: BodyType::Static,
-            ..Default::default()
-        };
+        let static_rb = Rigidbody2D::default().with_body_type(BodyType::Static);
         pw.sync_entity(
             target,
             &static_rb,

@@ -29,22 +29,154 @@ pub enum Interpolation {
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Component)]
 #[component(enableable)]
 pub struct Rigidbody2D {
-    pub body_type: BodyType,
-    pub gravity_scale: f32,
-    pub linear_damping: f32,
-    pub angular_damping: f32,
-    pub freeze_rotation: bool,
-    pub freeze_position: BVec2,
+    body_type: BodyType,
+    gravity_scale: f32,
+    linear_damping: f32,
+    angular_damping: f32,
+    freeze_rotation: bool,
+    freeze_position: BVec2,
     /// Enable continuous-collision detection on this body to prevent
     /// tunneling at high speed.
-    pub ccd_enabled: bool,
-    pub mass_override: Option<f32>,
+    ccd_enabled: bool,
+    mass_override: Option<f32>,
     /// Which physics world this body lives in. Default `WorldId2D(0)`.
     #[serde(default, rename = "world")]
-    pub world_id: WorldId2D,
+    world_id: WorldId2D,
     /// Render-rate interpolation mode. Default `None`.
     #[serde(default)]
-    pub interpolation: Interpolation,
+    interpolation: Interpolation,
+}
+
+impl Rigidbody2D {
+    pub fn body_type(&self) -> BodyType {
+        self.body_type
+    }
+
+    pub fn set_body_type(&mut self, value: BodyType) {
+        self.body_type = value;
+    }
+
+    pub fn with_body_type(mut self, value: BodyType) -> Self {
+        self.body_type = value;
+        self
+    }
+
+    pub fn gravity_scale(&self) -> f32 {
+        self.gravity_scale
+    }
+
+    pub fn set_gravity_scale(&mut self, value: f32) {
+        self.gravity_scale = value;
+    }
+
+    pub fn with_gravity_scale(mut self, value: f32) -> Self {
+        self.gravity_scale = value;
+        self
+    }
+
+    pub fn linear_damping(&self) -> f32 {
+        self.linear_damping
+    }
+
+    pub fn set_linear_damping(&mut self, value: f32) {
+        self.linear_damping = value;
+    }
+
+    pub fn with_linear_damping(mut self, value: f32) -> Self {
+        self.linear_damping = value;
+        self
+    }
+
+    pub fn angular_damping(&self) -> f32 {
+        self.angular_damping
+    }
+
+    pub fn set_angular_damping(&mut self, value: f32) {
+        self.angular_damping = value;
+    }
+
+    pub fn with_angular_damping(mut self, value: f32) -> Self {
+        self.angular_damping = value;
+        self
+    }
+
+    pub fn freeze_rotation(&self) -> bool {
+        self.freeze_rotation
+    }
+
+    pub fn set_freeze_rotation(&mut self, value: bool) {
+        self.freeze_rotation = value;
+    }
+
+    pub fn with_freeze_rotation(mut self, value: bool) -> Self {
+        self.freeze_rotation = value;
+        self
+    }
+
+    pub fn freeze_position(&self) -> BVec2 {
+        self.freeze_position
+    }
+
+    pub fn set_freeze_position(&mut self, value: BVec2) {
+        self.freeze_position = value;
+    }
+
+    pub fn with_freeze_position(mut self, value: BVec2) -> Self {
+        self.freeze_position = value;
+        self
+    }
+
+    pub fn ccd_enabled(&self) -> bool {
+        self.ccd_enabled
+    }
+
+    pub fn set_ccd_enabled(&mut self, value: bool) {
+        self.ccd_enabled = value;
+    }
+
+    pub fn with_ccd_enabled(mut self, value: bool) -> Self {
+        self.ccd_enabled = value;
+        self
+    }
+
+    pub fn mass_override(&self) -> Option<f32> {
+        self.mass_override
+    }
+
+    pub fn set_mass_override(&mut self, value: Option<f32>) {
+        self.mass_override = value;
+    }
+
+    pub fn with_mass_override(mut self, value: Option<f32>) -> Self {
+        self.mass_override = value;
+        self
+    }
+
+    pub fn world_id(&self) -> u32 {
+        self.world_id.0
+    }
+
+    pub fn set_world_id(&mut self, value: u32) {
+        self.world_id = WorldId2D(value);
+    }
+
+    pub fn with_world_id(mut self, value: u32) -> Self {
+        self.world_id = WorldId2D(value);
+        self
+    }
+
+    pub fn interpolation(&self) -> Interpolation {
+        self.interpolation
+    }
+
+    pub fn set_interpolation(&mut self, value: Interpolation) {
+        self.interpolation = value;
+    }
+
+    pub fn with_interpolation(mut self, value: Interpolation) -> Self {
+        self.interpolation = value;
+        self
+    }
 }
 
 impl Default for Rigidbody2D {

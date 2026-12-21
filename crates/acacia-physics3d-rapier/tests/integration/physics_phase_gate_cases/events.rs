@@ -117,11 +117,11 @@ fn contact_normal_direction() {
     let events = collision_events(&app);
     let contact_event = events.as_deref().unwrap_or_default().iter().find(|ev| {
         let ids = [ev.entity_a, ev.entity_b];
-        ids.contains(&entity_a) && ids.contains(&entity_b) && !ev.contacts.is_empty()
+        ids.contains(&entity_a) && ids.contains(&entity_b) && !ev.contacts().is_empty()
     });
 
     if let Some(ev) = contact_event {
-        for cp in &ev.contacts {
+        for cp in ev.contacts() {
             assert!(
                 cp.normal.x.abs() > 0.7,
                 "contact normal should be primarily along X axis, got normal={:?}",
@@ -169,13 +169,8 @@ fn collision_event_sequence_snapshot() {
     let mut app = new_app();
 
     let floor = app.world.spawn();
-    app.world.insert(
-        floor,
-        Rigidbody3D {
-            body_type: BodyType::Static,
-            ..Rigidbody3D::default()
-        },
-    );
+    app.world
+        .insert(floor, Rigidbody3D::default().with_body_type(BodyType::Static));
     app.world.insert(floor, Collider3D::cuboid(Vec3::new(10.0, 0.5, 10.0)));
     insert_transform(&mut app.world, floor, Vec3::new(0.0, 0.0, 0.0));
 

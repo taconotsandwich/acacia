@@ -66,8 +66,7 @@ impl NavMeshTile {
 
     /// The polygon mesh for this tile. Exposed so callers can use existing
     /// [`NavMesh3D`] accessors against tile contents.
-    #[doc(hidden)]
-    pub fn mesh(&self) -> &NavMesh3D {
+    pub(crate) fn mesh(&self) -> &NavMesh3D {
         &self.mesh
     }
 
@@ -77,8 +76,7 @@ impl NavMeshTile {
     }
 
     /// Portal records owned by this tile.
-    #[doc(hidden)]
-    pub fn portals(&self) -> &[TilePortal] {
+    pub(crate) fn portals(&self) -> &[TilePortal] {
         &self.portals
     }
 
@@ -97,8 +95,7 @@ impl NavMeshTile {
     /// Used for testing and tooling: real tile baking would feed Recast
     /// per-tile-region directly. This helper lets us bake one big mesh and
     /// then slice it.
-    #[doc(hidden)]
-    pub fn from_nav_mesh(source: &NavMesh3D, coord: TileCoord, tile_size: f32) -> Self {
+    pub(crate) fn from_nav_mesh(source: &NavMesh3D, coord: TileCoord, tile_size: f32) -> Self {
         let tile_aabb = (
             coord.world_origin(tile_size),
             coord.world_origin(tile_size) + Vec3::new(tile_size, 0.0, tile_size),

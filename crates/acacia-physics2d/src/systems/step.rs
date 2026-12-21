@@ -6,7 +6,7 @@ use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, FixedTimestep};
 use acacia_physics_core::inspection::{PhysicsDimension, PhysicsInspectionState, PhysicsPhase, PhysicsPhaseGuard};
 
-use crate::components::Rigidbody2D;
+use crate::components::{Rigidbody2D, WorldId2D};
 use crate::resources::{ForceBuffer2D, PhysicsRoutingCache2D, PhysicsSettings2D, PhysicsWorlds2D, SimulationMode2D};
 
 pub fn physics_step_2d(
@@ -23,7 +23,9 @@ pub fn physics_step_2d(
     }
     let _phase = PhysicsPhaseGuard::begin(inspection.as_deref(), PhysicsDimension::Dim2, PhysicsPhase::Solve);
     routing.body_world.clear();
-    routing.body_world.extend(bodies.iter().map(|(e, rb)| (e, rb.world_id)));
+    routing
+        .body_world
+        .extend(bodies.iter().map(|(e, rb)| (e, WorldId2D(rb.world_id()))));
     for entry in forces.drain_entries() {
         let entity = entry.entity();
         if let Some(wid) = routing.body_world.get(&entity)

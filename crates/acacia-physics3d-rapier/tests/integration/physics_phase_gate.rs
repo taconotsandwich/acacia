@@ -28,24 +28,15 @@ fn insert_transform(world: &mut World, entity: Entity, pos: Vec3) {
 }
 
 fn make_dynamic(gravity_scale: f32) -> Rigidbody3D {
-    Rigidbody3D {
-        gravity_scale,
-        ..Rigidbody3D::default()
-    }
+    Rigidbody3D::default().with_gravity_scale(gravity_scale)
 }
 
 fn make_static() -> Rigidbody3D {
-    Rigidbody3D {
-        body_type: BodyType::Static,
-        ..Rigidbody3D::default()
-    }
+    Rigidbody3D::default().with_body_type(BodyType::Static)
 }
 
 fn make_kinematic() -> Rigidbody3D {
-    Rigidbody3D {
-        body_type: BodyType::Kinematic,
-        ..Rigidbody3D::default()
-    }
+    Rigidbody3D::default().with_body_type(BodyType::Kinematic)
 }
 
 fn new_app() -> App {

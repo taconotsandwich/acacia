@@ -482,10 +482,7 @@ fn generic_joint_sync_locks_requested_axes_and_constrains_motion() {
         gravity: Vec3::ZERO,
         ..PhysicsSettings3D::default()
     };
-    let rb = Rigidbody3D {
-        gravity_scale: 0.0,
-        ..Rigidbody3D::default()
-    };
+    let rb = Rigidbody3D::default().with_gravity_scale(0.0);
     let tf_a = WorldTransform3D {
         position: Vec3::ZERO,
         rotation: Quat::IDENTITY,
@@ -541,10 +538,7 @@ fn get_mass_reflects_non_unit_mass_and_missing_entity() {
     assert_eq!(world.mass(Entity::new(99, 1)), None);
 
     let entity = Entity::new(1, 1);
-    let rb = Rigidbody3D {
-        mass_override: Some(5.0),
-        ..Rigidbody3D::default()
-    };
+    let rb = Rigidbody3D::default().with_mass_override(Some(5.0));
     let tf = WorldTransform3D {
         position: Vec3::ZERO,
         rotation: Quat::IDENTITY,
@@ -574,14 +568,8 @@ fn joint_break_magnitudes_scales_impulses_by_inv_dt_and_returns_none_for_missing
         fixed_timestep: 1.0 / 60.0,
         ..PhysicsSettings3D::default()
     };
-    let rb_static = Rigidbody3D {
-        body_type: acacia_core::BodyType::Static,
-        ..Rigidbody3D::default()
-    };
-    let rb_dynamic = Rigidbody3D {
-        gravity_scale: 0.0,
-        ..Rigidbody3D::default()
-    };
+    let rb_static = Rigidbody3D::default().with_body_type(acacia_core::BodyType::Static);
+    let rb_dynamic = Rigidbody3D::default().with_gravity_scale(0.0);
     let tf_a = WorldTransform3D {
         position: Vec3::ZERO,
         rotation: Quat::IDENTITY,
@@ -654,14 +642,8 @@ fn a_spherical_joint_carries_force_and_no_torque() {
         fixed_timestep: 1.0 / 60.0,
         ..PhysicsSettings3D::default()
     };
-    let rb_static = Rigidbody3D {
-        body_type: acacia_core::BodyType::Static,
-        ..Rigidbody3D::default()
-    };
-    let rb_dynamic = Rigidbody3D {
-        gravity_scale: 0.0,
-        ..Rigidbody3D::default()
-    };
+    let rb_static = Rigidbody3D::default().with_body_type(acacia_core::BodyType::Static);
+    let rb_dynamic = Rigidbody3D::default().with_gravity_scale(0.0);
     let at = |position| WorldTransform3D {
         position,
         rotation: Quat::IDENTITY,

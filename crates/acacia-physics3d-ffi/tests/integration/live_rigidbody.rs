@@ -62,10 +62,7 @@ fn sync_kinematic(world: &mut World, e: acacia_core::Entity) {
     sync_body(
         world,
         e,
-        Rigidbody3D {
-            body_type: BodyType::Kinematic,
-            ..Rigidbody3D::default()
-        },
+        Rigidbody3D::default().with_body_type(BodyType::Kinematic),
         Vec3::ZERO,
         None,
         None,
@@ -106,13 +103,7 @@ fn get_mass_prefers_live_physics_body() {
             );
         });
         scope.with_mut(|world| {
-            world.add_component(
-                e,
-                Rigidbody3D {
-                    mass_override: Some(2.0),
-                    ..Default::default()
-                },
-            );
+            world.add_component(e, Rigidbody3D::default().with_mass_override(Some(2.0)));
         });
 
         let mass = acacia_rigidbody3d_get_mass(entity);

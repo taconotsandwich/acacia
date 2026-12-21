@@ -11,6 +11,7 @@ pub mod area;
 pub mod area_costs;
 pub mod corridor;
 pub mod debug;
+pub mod engine;
 pub mod funnel;
 pub mod geometry;
 pub mod path;

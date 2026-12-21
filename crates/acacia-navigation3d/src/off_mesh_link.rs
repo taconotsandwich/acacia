@@ -11,17 +11,73 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Component)]
 pub struct OffMeshLink {
     /// Start position (must be on or near the navmesh).
-    pub start: Vec3,
+    pub(crate) start: Vec3,
     /// End position (must be on or near the navmesh).
-    pub end: Vec3,
+    pub(crate) end: Vec3,
     /// Whether the link is bidirectional.
-    pub bidirectional: bool,
+    pub(crate) bidirectional: bool,
     /// Area type for cost calculation.
-    pub area: u8,
+    pub(crate) area: u8,
     /// Width of the link (agents wider than this cannot use it).
-    pub width: f32,
+    pub(crate) width: f32,
     /// User-defined tag for gameplay logic (e.g., "jump", "ladder", "teleport").
-    pub tag: String,
+    pub(crate) tag: String,
+}
+
+impl OffMeshLink {
+    pub fn start(&self) -> Vec3 {
+        self.start
+    }
+
+    pub fn with_start(mut self, value: Vec3) -> Self {
+        self.start = value;
+        self
+    }
+
+    pub fn end(&self) -> Vec3 {
+        self.end
+    }
+
+    pub fn with_end(mut self, value: Vec3) -> Self {
+        self.end = value;
+        self
+    }
+
+    pub fn bidirectional(&self) -> bool {
+        self.bidirectional
+    }
+
+    pub fn with_bidirectional(mut self, value: bool) -> Self {
+        self.bidirectional = value;
+        self
+    }
+
+    pub fn area(&self) -> u8 {
+        self.area
+    }
+
+    pub fn with_area(mut self, value: u8) -> Self {
+        self.area = value;
+        self
+    }
+
+    pub fn width(&self) -> f32 {
+        self.width
+    }
+
+    pub fn with_width(mut self, value: f32) -> Self {
+        self.width = value;
+        self
+    }
+
+    pub fn tag(&self) -> &str {
+        &self.tag
+    }
+
+    pub fn with_tag(mut self, value: String) -> Self {
+        self.tag = value;
+        self
+    }
 }
 
 impl Default for OffMeshLink {

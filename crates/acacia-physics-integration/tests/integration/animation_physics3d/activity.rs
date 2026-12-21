@@ -65,7 +65,7 @@ fn disabled_rigidbody_cannot_be_taken_over_by_a_ragdoll_transition() {
     assert!(!control.owns_root_motion());
     assert_eq!(control.weight(), 0.0);
     assert_eq!(
-        app.world.get::<Rigidbody3D>(body).unwrap().body_type,
+        app.world.get::<Rigidbody3D>(body).unwrap().body_type(),
         BodyType::Kinematic
     );
 }
@@ -88,5 +88,8 @@ fn disabled_controller_does_not_compete_for_a_body() {
         .unwrap();
     tick(&mut app);
     assert!(app.world.get::<RagdollControl>(controller).unwrap().owns_root_motion());
-    assert_eq!(app.world.get::<Rigidbody3D>(body).unwrap().body_type, BodyType::Dynamic);
+    assert_eq!(
+        app.world.get::<Rigidbody3D>(body).unwrap().body_type(),
+        BodyType::Dynamic
+    );
 }

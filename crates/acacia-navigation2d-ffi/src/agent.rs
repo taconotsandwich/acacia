@@ -34,7 +34,9 @@ pub extern "C" fn acacia_nav_agent2d_set_destination(entity: FfiEntity, target: 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent2d_reset_path(entity: FfiEntity) -> StatusCode {
-    acacia_ffi_abi::guard(|| agent_mutate::<NavMeshAgent2D>(entity, MISSING_AGENT, NavMeshAgent2D::reset_path))
+    acacia_ffi_abi::guard(|| {
+        agent_mutate::<NavMeshAgent2D>(entity, "NavMeshAgent2D", MISSING_AGENT, NavMeshAgent2D::reset_path)
+    })
 }
 
 /// Move the entity by a relative 2D offset without touching destination state.
@@ -54,7 +56,10 @@ pub extern "C" fn acacia_nav_agent2d_move_by(entity: FfiEntity, offset: FfiVec2)
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent2d_warp(entity: FfiEntity, position: FfiVec2) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        agent_mutate::<NavMeshAgent2D>(entity, MISSING_AGENT, |agent| agent.warp(vec2_from_ffi(position)))
+        let position = vec2_from_ffi(position);
+        agent_mutate::<NavMeshAgent2D>(entity, "NavMeshAgent2D", MISSING_AGENT, move |agent| {
+            agent.warp(position)
+        })
     })
 }
 

@@ -7,6 +7,7 @@ use acacia_core::Entity;
 use acacia_ecs::Resource;
 use acacia_ffi_abi::{ArgError, Out, query_out_slice, write_iter};
 use acacia_navigation::path::{NavPath, NavPoint};
+use acacia_scripting_core::checked_write::write_component;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, read_world, write_component_or_report, write_world};
 use acacia_scripting_core::handle_tables::AsyncOpTable;
@@ -182,13 +183,20 @@ pub fn agent_set_destination<A: 'static>(
         .unwrap_or(FFI_ERROR)
 }
 
-/// Resets/warps an agent component and returns a `StatusCode`.
-pub fn agent_mutate<A: 'static>(entity: FfiEntity, missing_agent: &str, mutate: impl FnOnce(&mut A)) -> StatusCode {
-    write_component_or_report::<A, _>(Entity::from(entity), missing_agent, |agent| {
-        mutate(agent);
-        StatusCode::Ok
-    })
-    .unwrap_or_else(|status| status)
+/// Resets/warps an agent component through `checked_write` and returns a `StatusCode`.
+pub fn agent_mutate<A: acacia_ecs::Component + Clone>(
+    entity: FfiEntity,
+    overlay_key: &'static str,
+    missing_agent: &str,
+    mutate: impl Fn(&mut A) + Send + Sync + 'static,
+) -> StatusCode {
+    write_component::<A, _, &'static str>(
+        Entity::from(entity),
+        overlay_key,
+        missing_agent,
+        |_| Ok(()),
+        move |agent, ()| mutate(agent),
+    )
 }
 
 /// Moves an entity possessing agent component `A` by modifying its local

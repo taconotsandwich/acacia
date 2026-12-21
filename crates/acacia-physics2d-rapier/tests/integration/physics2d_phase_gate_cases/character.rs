@@ -6,13 +6,8 @@ use super::*;
 
 fn spawn_character(app: &mut App, pos: Vec2) -> Entity {
     let e = app.world.spawn();
-    app.world.insert(
-        e,
-        Rigidbody2D {
-            body_type: BodyType::Kinematic,
-            ..Rigidbody2D::default()
-        },
-    );
+    app.world
+        .insert(e, Rigidbody2D::default().with_body_type(BodyType::Kinematic));
     // Box character shape is easier to reason about for the integration tests
     // (no capsule rounding interacting with axis-aligned floors). Mirrors the
     // 3D analogue, where the Box variant exists for the same reason.

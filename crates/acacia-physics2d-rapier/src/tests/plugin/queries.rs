@@ -9,13 +9,8 @@ fn raycast_hits_closest_collider() {
     // hit is at x=0.5).
     for x in [1.0_f32, 3.0, 5.0] {
         let e = app.world.spawn();
-        app.world.insert(
-            e,
-            Rigidbody2D {
-                body_type: BodyType::Static,
-                ..Default::default()
-            },
-        );
+        app.world
+            .insert(e, Rigidbody2D::default().with_body_type(BodyType::Static));
         app.world.insert(e, Collider2D::rect(Vec2::splat(0.5)));
         app.world.insert(e, local(Vec2::new(x, 0.0)));
         app.world.insert(e, global(Vec2::new(x, 0.0)));
@@ -53,13 +48,8 @@ fn raycast_misses_when_no_collider() {
 fn raycast_respects_max_distance() {
     let mut app = make_app();
     let e = app.world.spawn();
-    app.world.insert(
-        e,
-        Rigidbody2D {
-            body_type: BodyType::Static,
-            ..Default::default()
-        },
-    );
+    app.world
+        .insert(e, Rigidbody2D::default().with_body_type(BodyType::Static));
     app.world.insert(e, Collider2D::rect(Vec2::splat(0.5)));
     app.world.insert(e, local(Vec2::new(3.0, 0.0)));
     app.world.insert(e, global(Vec2::new(3.0, 0.0)));
@@ -72,10 +62,7 @@ fn raycast_respects_max_distance() {
         0.5,
         PhysicsQueryFilter2D::default(),
     );
-    assert!(
-        hit.is_none(),
-        "raycast with max_distance < target should miss"
-    );
+    assert!(hit.is_none(), "raycast with max_distance < target should miss");
 }
 
 #[test]
@@ -83,13 +70,8 @@ fn raycast_all_returns_multiple_hits_sorted_by_distance() {
     let mut app = make_app();
     for x in [1.0_f32, 3.0, 5.0] {
         let e = app.world.spawn();
-        app.world.insert(
-            e,
-            Rigidbody2D {
-                body_type: BodyType::Static,
-                ..Default::default()
-            },
-        );
+        app.world
+            .insert(e, Rigidbody2D::default().with_body_type(BodyType::Static));
         app.world.insert(e, Collider2D::rect(Vec2::splat(0.2)));
         app.world.insert(e, local(Vec2::new(x, 0.0)));
         app.world.insert(e, global(Vec2::new(x, 0.0)));
@@ -111,24 +93,14 @@ fn raycast_all_returns_multiple_hits_sorted_by_distance() {
 fn raycast_ignore_entity_skips_self() {
     let mut app = make_app();
     let inner = app.world.spawn();
-    app.world.insert(
-        inner,
-        Rigidbody2D {
-            body_type: BodyType::Static,
-            ..Default::default()
-        },
-    );
+    app.world
+        .insert(inner, Rigidbody2D::default().with_body_type(BodyType::Static));
     app.world.insert(inner, Collider2D::rect(Vec2::splat(0.5)));
     app.world.insert(inner, local(Vec2::ZERO));
     app.world.insert(inner, global(Vec2::ZERO));
     let outer = app.world.spawn();
-    app.world.insert(
-        outer,
-        Rigidbody2D {
-            body_type: BodyType::Static,
-            ..Default::default()
-        },
-    );
+    app.world
+        .insert(outer, Rigidbody2D::default().with_body_type(BodyType::Static));
     app.world.insert(outer, Collider2D::rect(Vec2::splat(0.5)));
     app.world.insert(outer, local(Vec2::new(3.0, 0.0)));
     app.world.insert(outer, global(Vec2::new(3.0, 0.0)));
@@ -155,13 +127,8 @@ fn raycast_ignore_entity_skips_self() {
 fn shapecast_circle_finds_first_obstacle() {
     let mut app = make_app();
     let e = app.world.spawn();
-    app.world.insert(
-        e,
-        Rigidbody2D {
-            body_type: BodyType::Static,
-            ..Default::default()
-        },
-    );
+    app.world
+        .insert(e, Rigidbody2D::default().with_body_type(BodyType::Static));
     app.world.insert(e, Collider2D::rect(Vec2::splat(0.5)));
     app.world.insert(e, local(Vec2::new(3.0, 0.0)));
     app.world.insert(e, global(Vec2::new(3.0, 0.0)));
@@ -194,13 +161,8 @@ fn overlap_circle_finds_overlapping_bodies() {
     let mut entities = Vec::new();
     for offset in [Vec2::ZERO, Vec2::new(0.3, 0.0), Vec2::new(0.0, 0.3)] {
         let e = app.world.spawn();
-        app.world.insert(
-            e,
-            Rigidbody2D {
-                body_type: BodyType::Static,
-                ..Default::default()
-            },
-        );
+        app.world
+            .insert(e, Rigidbody2D::default().with_body_type(BodyType::Static));
         app.world.insert(e, Collider2D::circle(0.1));
         app.world.insert(e, local(offset));
         app.world.insert(e, global(offset));
@@ -208,28 +170,20 @@ fn overlap_circle_finds_overlapping_bodies() {
     }
     // Place a far-away ball as a non-hit.
     let far = app.world.spawn();
-    app.world.insert(
-        far,
-        Rigidbody2D {
-            body_type: BodyType::Static,
-            ..Default::default()
-        },
-    );
+    app.world
+        .insert(far, Rigidbody2D::default().with_body_type(BodyType::Static));
     app.world.insert(far, Collider2D::circle(0.1));
     app.world.insert(far, local(Vec2::new(10.0, 0.0)));
     app.world.insert(far, global(Vec2::new(10.0, 0.0)));
     app.update();
 
     let worlds = app.world.resource::<PhysicsWorlds2D>();
-    let hits = worlds
-        .get(WorldId2D(0))
-        .expect("world 0 should exist")
-        .overlap_circle(Vec2::ZERO, 1.0, PhysicsQueryFilter2D::default());
-    assert_eq!(
-        hits.len(),
-        3,
-        "should find 3 overlapping bodies within radius 1"
+    let hits = worlds.get(WorldId2D(0)).expect("world 0 should exist").overlap_circle(
+        Vec2::ZERO,
+        1.0,
+        PhysicsQueryFilter2D::default(),
     );
+    assert_eq!(hits.len(), 3, "should find 3 overlapping bodies within radius 1");
     let entity_ids: std::collections::HashSet<Entity> = hits.iter().map(|h| h.entity).collect();
     for e in &entities {
         assert!(entity_ids.contains(e), "missing entity {:?}", e);
@@ -240,24 +194,14 @@ fn overlap_circle_finds_overlapping_bodies() {
 fn point_inside_returns_only_overlapping_collider() {
     let mut app = make_app();
     let inner = app.world.spawn();
-    app.world.insert(
-        inner,
-        Rigidbody2D {
-            body_type: BodyType::Static,
-            ..Default::default()
-        },
-    );
+    app.world
+        .insert(inner, Rigidbody2D::default().with_body_type(BodyType::Static));
     app.world.insert(inner, Collider2D::circle(1.0));
     app.world.insert(inner, local(Vec2::ZERO));
     app.world.insert(inner, global(Vec2::ZERO));
     let outer = app.world.spawn();
-    app.world.insert(
-        outer,
-        Rigidbody2D {
-            body_type: BodyType::Static,
-            ..Default::default()
-        },
-    );
+    app.world
+        .insert(outer, Rigidbody2D::default().with_body_type(BodyType::Static));
     app.world.insert(outer, Collider2D::circle(1.0));
     app.world.insert(outer, local(Vec2::new(10.0, 0.0)));
     app.world.insert(outer, global(Vec2::new(10.0, 0.0)));
@@ -276,13 +220,8 @@ fn point_inside_returns_only_overlapping_collider() {
 fn point_inside_excludes_sensors_in_ignore_mode() {
     let mut app = make_app();
     let sensor = app.world.spawn();
-    app.world.insert(
-        sensor,
-        Rigidbody2D {
-            body_type: BodyType::Static,
-            ..Default::default()
-        },
-    );
+    app.world
+        .insert(sensor, Rigidbody2D::default().with_body_type(BodyType::Static));
     app.world.insert(sensor, Collider2D::circle(1.0));
     app.world.insert(
         sensor,
@@ -304,10 +243,7 @@ fn point_inside_excludes_sensors_in_ignore_mode() {
             ..Default::default()
         },
     );
-    assert!(
-        hits_ignore.is_empty(),
-        "trigger_mode = Ignore must exclude sensors"
-    );
+    assert!(hits_ignore.is_empty(), "trigger_mode = Ignore must exclude sensors");
 
     let hits_collide = world.point_inside(
         Vec2::ZERO,
@@ -316,11 +252,7 @@ fn point_inside_excludes_sensors_in_ignore_mode() {
             ..Default::default()
         },
     );
-    assert_eq!(
-        hits_collide.len(),
-        1,
-        "trigger_mode = Collide must include sensors"
-    );
+    assert_eq!(hits_collide.len(), 1, "trigger_mode = Collide must include sensors");
 }
 
 #[test]
@@ -328,25 +260,15 @@ fn queries_honors_trigger_mode_only_skipping_solids() {
     let mut app = make_app();
 
     let solid = app.world.spawn();
-    app.world.insert(
-        solid,
-        Rigidbody2D {
-            body_type: BodyType::Static,
-            ..Default::default()
-        },
-    );
+    app.world
+        .insert(solid, Rigidbody2D::default().with_body_type(BodyType::Static));
     app.world.insert(solid, Collider2D::circle(1.0));
     app.world.insert(solid, local(Vec2::new(3.0, 0.0)));
     app.world.insert(solid, global(Vec2::new(3.0, 0.0)));
 
     let sensor = app.world.spawn();
-    app.world.insert(
-        sensor,
-        Rigidbody2D {
-            body_type: BodyType::Static,
-            ..Default::default()
-        },
-    );
+    app.world
+        .insert(sensor, Rigidbody2D::default().with_body_type(BodyType::Static));
     app.world.insert(sensor, Collider2D::circle(1.0));
     app.world.insert(
         sensor,
@@ -408,13 +330,8 @@ fn queries_honors_trigger_mode_only_skipping_solids() {
 fn physics_world_2d_cast_and_check_query_twins() {
     let mut app = make_app();
     let target = app.world.spawn();
-    app.world.insert(
-        target,
-        Rigidbody2D {
-            body_type: BodyType::Static,
-            ..Default::default()
-        },
-    );
+    app.world
+        .insert(target, Rigidbody2D::default().with_body_type(BodyType::Static));
     app.world.insert(target, Collider2D::rect(Vec2::new(1.0, 1.0)));
     app.world.insert(target, local(Vec2::new(5.0, 0.0)));
     app.world.insert(target, global(Vec2::new(5.0, 0.0)));
@@ -455,15 +372,9 @@ fn bodies_on_disabled_pair_do_not_collide() {
     // Two dynamic balls falling onto floor; layers chosen so they don't
     // collide with each other but BOTH collide with the floor (layer 0).
     let floor = app.world.spawn();
-    app.world.insert(
-        floor,
-        Rigidbody2D {
-            body_type: BodyType::Static,
-            ..Default::default()
-        },
-    );
     app.world
-        .insert(floor, Collider2D::rect(Vec2::new(10.0, 0.1)));
+        .insert(floor, Rigidbody2D::default().with_body_type(BodyType::Static));
+    app.world.insert(floor, Collider2D::rect(Vec2::new(10.0, 0.1)));
     set_filter_2d(&mut app, floor, 1 << 0, u32::MAX);
     app.world.insert(floor, local(Vec2::ZERO));
     app.world.insert(floor, global(Vec2::ZERO));
@@ -489,10 +400,9 @@ fn bodies_on_disabled_pair_do_not_collide() {
     let evs = collision_events(&app);
     // Two balls share x near zero; if layer filtering disabled their pair,
     // there should be NO event where a == ball_a and b == ball_b.
-    let a_b_collided = evs.iter().any(|e| {
-        (e.entity_a == ball_a && e.entity_b == ball_b)
-            || (e.entity_a == ball_b && e.entity_b == ball_a)
-    });
+    let a_b_collided = evs
+        .iter()
+        .any(|e| (e.entity_a == ball_a && e.entity_b == ball_b) || (e.entity_a == ball_b && e.entity_b == ball_a));
     assert!(
         !a_b_collided,
         "balls on disabled layers (1, 2) must not produce a collision event"
@@ -500,14 +410,12 @@ fn bodies_on_disabled_pair_do_not_collide() {
 
     // Both must still have collided with the floor (layer 0 vs 1 and 0 vs 2
     // are still enabled).
-    let a_floor = evs.iter().any(|e| {
-        (e.entity_a == ball_a || e.entity_b == ball_a)
-            && (e.entity_a == floor || e.entity_b == floor)
-    });
-    let b_floor = evs.iter().any(|e| {
-        (e.entity_a == ball_b || e.entity_b == ball_b)
-            && (e.entity_a == floor || e.entity_b == floor)
-    });
+    let a_floor = evs
+        .iter()
+        .any(|e| (e.entity_a == ball_a || e.entity_b == ball_a) && (e.entity_a == floor || e.entity_b == floor));
+    let b_floor = evs
+        .iter()
+        .any(|e| (e.entity_a == ball_b || e.entity_b == ball_b) && (e.entity_a == floor || e.entity_b == floor));
     assert!(a_floor, "ball A must still collide with floor");
     assert!(b_floor, "ball B must still collide with floor");
 }
@@ -517,26 +425,16 @@ fn query_layer_filter_excludes_wrong_layer() {
     let mut app = make_app();
     // Two boxes at x=1 and x=2, on layer 1 and layer 2 respectively.
     let on_one = app.world.spawn();
-    app.world.insert(
-        on_one,
-        Rigidbody2D {
-            body_type: BodyType::Static,
-            ..Default::default()
-        },
-    );
+    app.world
+        .insert(on_one, Rigidbody2D::default().with_body_type(BodyType::Static));
     app.world.insert(on_one, Collider2D::rect(Vec2::splat(0.2)));
     set_filter_2d(&mut app, on_one, 1 << 1, u32::MAX);
     app.world.insert(on_one, local(Vec2::new(1.0, 0.0)));
     app.world.insert(on_one, global(Vec2::new(1.0, 0.0)));
 
     let on_two = app.world.spawn();
-    app.world.insert(
-        on_two,
-        Rigidbody2D {
-            body_type: BodyType::Static,
-            ..Default::default()
-        },
-    );
+    app.world
+        .insert(on_two, Rigidbody2D::default().with_body_type(BodyType::Static));
     app.world.insert(on_two, Collider2D::rect(Vec2::splat(0.2)));
     set_filter_2d(&mut app, on_two, 1 << 2, u32::MAX);
     app.world.insert(on_two, local(Vec2::new(2.0, 0.0)));

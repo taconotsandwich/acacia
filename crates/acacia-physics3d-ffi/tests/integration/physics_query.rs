@@ -238,10 +238,7 @@ fn raycast_trigger_mode_collide_and_capsulecast_pose_hit_expected_targets() {
         let horiz_target = acacia_entity_create();
 
         scope.with_mut(|world| {
-            let static_rb = Rigidbody3D {
-                body_type: acacia_core::BodyType::Static,
-                ..Rigidbody3D::default()
-            };
+            let static_rb = Rigidbody3D::default().with_body_type(acacia_core::BodyType::Static);
             let trigger_props = ColliderProps3D {
                 is_trigger: true,
                 ..ColliderProps3D::default()
@@ -393,10 +390,7 @@ fn point_inside_honors_trigger_mode_and_ignore_entity() {
         let solid_entity = acacia_entity_create();
 
         scope.with_mut(|world| {
-            let static_rb = Rigidbody3D {
-                body_type: acacia_core::BodyType::Static,
-                ..Rigidbody3D::default()
-            };
+            let static_rb = Rigidbody3D::default().with_body_type(acacia_core::BodyType::Static);
             let trigger_props = ColliderProps3D {
                 is_trigger: true,
                 ..ColliderProps3D::default()
@@ -538,10 +532,7 @@ fn depenetration_pushes_overlapping_shapes_out_of_collider() {
         let wall_entity = acacia_entity_create();
         scope.with_mut(|world| {
             let config = world.resource::<PhysicsSettings3D>().clone();
-            let static_rb = Rigidbody3D {
-                body_type: acacia_core::BodyType::Static,
-                ..Rigidbody3D::default()
-            };
+            let static_rb = Rigidbody3D::default().with_body_type(acacia_core::BodyType::Static);
             let pw = world.resource_mut::<PhysicsWorld3D>();
             pw.sync_entity(
                 acacia_core::Entity::from(wall_entity),

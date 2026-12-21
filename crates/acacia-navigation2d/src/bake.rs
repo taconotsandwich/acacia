@@ -118,11 +118,11 @@ impl NavMeshBuilder2D {
         self.obstructions.push(Obstruction::Polyline(points.to_vec()));
     }
 
-    pub fn add_sources(&mut self, world: &World, root: Entity) {
+    pub(crate) fn add_sources(&mut self, world: &World, root: Entity) {
         crate::collect::add_sources(world, root, self);
     }
 
-    pub fn add_source(&mut self, source: &NavMeshSource, transform: Affine2) {
+    pub(crate) fn add_source(&mut self, source: &NavMeshSource, transform: Affine2) {
         for outline in &source.outlines {
             self.add_outline(&transform_points(&outline.points, transform), outline.area);
         }
@@ -136,7 +136,11 @@ impl NavMeshBuilder2D {
         self.obstructions.clear();
     }
 
-    pub fn bake(&self, agent_type: &AgentType, settings: &NavMeshBakeSettings2D) -> Result<NavMesh2D, BakeError2D> {
+    pub(crate) fn bake(
+        &self,
+        agent_type: &AgentType,
+        settings: &NavMeshBakeSettings2D,
+    ) -> Result<NavMesh2D, BakeError2D> {
         if settings.max_verts_per_poly < 3 {
             return Err(BakeError2D::InvalidSettings("max_verts_per_poly must be at least 3"));
         }

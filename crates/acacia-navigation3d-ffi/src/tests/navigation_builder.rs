@@ -47,7 +47,7 @@ fn add_surface_rejects_zero_counts() {
             0,
             std::ptr::null(),
             0,
-            0,
+            0
         ));
     }
     assert!(acacia_nav3d_builder_destroy(h));
@@ -65,7 +65,7 @@ fn add_surface_rejects_invalid_handle() {
             verts.len() as u32,
             indices.as_ptr(),
             indices.len() as u32,
-            u8::MAX,
+            u8::MAX
         ));
     }
 }
@@ -166,7 +166,7 @@ fn add_off_mesh_link_validates_width_and_tag() {
             FfiBool::FALSE,
             2,
             std::ptr::null(),
-            0,
+            0
         ));
         assert!(!acacia_nav3d_builder_add_off_mesh_link(
             h,
@@ -176,7 +176,7 @@ fn add_off_mesh_link_validates_width_and_tag() {
             FfiBool::FALSE,
             2,
             std::ptr::null(),
-            0,
+            0
         ));
         assert!(acacia_nav3d_builder_add_off_mesh_link(
             h,
@@ -186,7 +186,7 @@ fn add_off_mesh_link_validates_width_and_tag() {
             FfiBool::TRUE,
             2,
             tag.as_ptr(),
-            tag.len() as u32,
+            tag.len() as u32
         ));
         assert!(acacia_nav3d_builder_add_off_mesh_link(
             h,
@@ -196,7 +196,7 @@ fn add_off_mesh_link_validates_width_and_tag() {
             FfiBool(2),
             2,
             std::ptr::null(),
-            0,
+            0
         ));
     }
     assert!(acacia_nav3d_builder_destroy(h));
@@ -232,7 +232,7 @@ fn bake_and_rebake_region_load_into_navigation_world() {
             verts.len() as u32,
             indices.as_ptr(),
             indices.len() as u32,
-            u8::MAX,
+            u8::MAX
         ));
     }
     let mut world = World::new();
@@ -247,7 +247,7 @@ fn bake_and_rebake_region_load_into_navigation_world() {
                     y: -1.0,
                     z: 2.0
                 },
-                FfiVec3 { x: 8.0, y: 2.0, z: 8.0 },
+                FfiVec3 { x: 8.0, y: 2.0, z: 8.0 }
             ),
             StatusCode::InvalidArgument
         );
@@ -265,7 +265,7 @@ fn bake_and_rebake_region_load_into_navigation_world() {
                     y: -1.0,
                     z: 2.0
                 },
-                FfiVec3 { x: 8.0, y: 2.0, z: 8.0 },
+                FfiVec3 { x: 8.0, y: 2.0, z: 8.0 }
             ),
             StatusCode::Ok
         );
@@ -327,7 +327,7 @@ fn bake_tiled_round_trip() {
             verts.len() as u32,
             indices.as_ptr(),
             indices.len() as u32,
-            u8::MAX,
+            u8::MAX
         ));
     }
     let iter_handle = acacia_nav3d_builder_bake_tiled(h, default_settings(), 16.0, 0);
@@ -366,19 +366,19 @@ fn progress_callback_and_bake_async_complete_and_release_context_once() {
             0,
             Some(record_progress),
             Some(release_progress),
-            std::ptr::dangling_mut::<c_void>(),
+            std::ptr::dangling_mut::<c_void>()
         ));
         assert!(!acacia_nav3d_builder_set_progress_callback(
             h,
             None,
             Some(release_progress),
-            std::ptr::dangling_mut::<c_void>(),
+            std::ptr::dangling_mut::<c_void>()
         ));
         assert!(!acacia_nav3d_builder_set_progress_callback(
             h,
             Some(record_progress),
             Some(release_progress),
-            std::ptr::null_mut(),
+            std::ptr::null_mut()
         ));
     }
 
@@ -416,7 +416,7 @@ fn progress_callback_and_bake_async_complete_and_release_context_once() {
             verts.len() as u32,
             indices.as_ptr(),
             indices.len() as u32,
-            u8::MAX,
+            u8::MAX
         ));
     }
 
@@ -440,9 +440,7 @@ fn progress_callback_and_bake_async_complete_and_release_context_once() {
     .expect("world bound");
 
     assert!(
-        world
-            .resource::<NavigationWorld3D>()
-            .nav_mesh_stats(0)
+        acacia_navigation3d::engine::nav_mesh_stats(&world.resource::<NavigationWorld3D>(), 0)
             .is_some_and(|stats| stats.polygon_count > 0)
     );
     let events = recorder.events.lock().unwrap().clone();

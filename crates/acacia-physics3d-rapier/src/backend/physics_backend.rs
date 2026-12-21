@@ -53,25 +53,25 @@ impl PhysicsBackend3D for RapierBackend3D {
             };
             if !matches && let Some(body) = self.core.rigid_body_set.get_mut(body_handle) {
                 body.set_position(iso, true);
-                body.set_body_type(body_type_to_rapier(rb.body_type), true);
-                body.set_gravity_scale(rb.gravity_scale, true);
-                body.set_linear_damping(rb.linear_damping);
-                body.set_angular_damping(rb.angular_damping);
+                body.set_body_type(body_type_to_rapier(rb.body_type()), true);
+                body.set_gravity_scale(rb.gravity_scale(), true);
+                body.set_linear_damping(rb.linear_damping());
+                body.set_angular_damping(rb.angular_damping());
                 body.set_enabled_translations(
-                    !rb.freeze_position.x,
-                    !rb.freeze_position.y,
-                    !rb.freeze_position.z,
+                    !rb.freeze_position().x,
+                    !rb.freeze_position().y,
+                    !rb.freeze_position().z,
                     true,
                 );
                 body.set_enabled_rotations(
-                    !rb.freeze_rotation.x,
-                    !rb.freeze_rotation.y,
-                    !rb.freeze_rotation.z,
+                    !rb.freeze_rotation().x,
+                    !rb.freeze_rotation().y,
+                    !rb.freeze_rotation().z,
                     true,
                 );
-                body.enable_ccd(rb.ccd_enabled);
+                body.enable_ccd(rb.ccd_enabled());
             }
-            apply_mass_override(rb.mass_override, body_handle, self);
+            apply_mass_override(rb.mass_override(), body_handle, self);
         } else {
             if self.lookup_collider(entity).is_some() {
                 self.remove_collider(entity);
@@ -82,9 +82,9 @@ impl PhysicsBackend3D for RapierBackend3D {
             if let Some(collider_shape) = collider {
                 let is_heightfield = matches!(collider_shape, EcsCollider::Heightfield { .. });
                 let is_trimesh_on_dynamic =
-                    matches!(collider_shape, EcsCollider::Mesh { .. }) && rb.body_type != BodyType::Static;
+                    matches!(collider_shape, EcsCollider::Mesh { .. }) && rb.body_type() != BodyType::Static;
 
-                if is_heightfield && rb.body_type != BodyType::Static {
+                if is_heightfield && rb.body_type() != BodyType::Static {
                     tracing::error!("Heightfield colliders require a Static body (entity {:?})", entity);
                 } else {
                     let rapier_collider = build_rapier_collider_inner(collider_shape, props, is_trimesh_on_dynamic);
@@ -92,7 +92,7 @@ impl PhysicsBackend3D for RapierBackend3D {
                 }
             }
 
-            apply_mass_override(rb.mass_override, body_handle, self);
+            apply_mass_override(rb.mass_override(), body_handle, self);
         }
     }
 
@@ -190,14 +190,14 @@ impl PhysicsBackend3D for RapierBackend3D {
             entity,
             false,
             |entity_a, entity_b| {
-                pending_collisions.push(CollisionEvent3D {
+                pending_collisions.push(acacia_physics3d::engine::collision_event_3d(
                     entity_a,
                     entity_b,
-                    phase: PhysicsEventPhase::Exit,
-                    contacts: SmallVec::new(),
-                    total_normal_impulse: 0.0,
-                    total_tangent_impulse: Vec3::ZERO,
-                });
+                    PhysicsEventPhase::Exit,
+                    SmallVec::new(),
+                    0.0,
+                    Vec3::ZERO,
+                ));
             },
             |entity_a, entity_b| {
                 pending_triggers.push(TriggerEvent3D {

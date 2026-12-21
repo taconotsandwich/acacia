@@ -29,6 +29,7 @@ Package: `acacia-cloth`. Zone: runtime.
 |---|---|
 | `cloth_data` | `ClothData`, `ClothParticle`, `DistanceConstraint`, `BendConstraint`, `ClothSkinningCoefficient`, `ClothCapsuleCollider`, `ClothSphereCollider` and their world-space forms `CapsuleColliderDef`, `SphereColliderDef` |
 | `constraint` | `generate_stretch_constraints`, `generate_bend_constraints`, dihedral measurement |
+| `engine` | `ClothConfigError` and pure `check_*` / infallible `apply_*` write helpers for `ClothData` |
 | `generate` | `ClothGeometry`, `vertex_inv_mass`, `apply_pinning`, `clear_generated_geometry`; free of the asset layer |
 | `solver` | `simulate`: one fixed step in substeps; `src/solver/bend.rs` holds the dihedral gradients |
 | `collision` | `ContactParams`, `vertex_collision_radius`, capsule and sphere contacts with friction |

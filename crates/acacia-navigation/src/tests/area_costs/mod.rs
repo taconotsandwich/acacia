@@ -28,7 +28,7 @@ fn default_costs_are_the_built_in_areas() {
 
 #[test]
 fn from_config_applies_settings_with_the_last_duplicate_winning() {
-    let costs = NavAreaCosts::from_config(&config_with(vec![
+    let costs = crate::engine::area_costs_from_config(&config_with(vec![
         area(5, 0.5),
         area(5, 2.5),
         area(6, -1.0),
@@ -43,7 +43,7 @@ fn from_config_applies_settings_with_the_last_duplicate_winning() {
 #[test]
 fn set_overrides_one_agent_type_only() {
     let mut costs = NavAreaCosts::default();
-    costs.set(1, 4, 3.0).expect("area 4 is in range");
+    costs.set(1, 4, 3.0);
     assert_eq!(costs.get(1, 4), 3.0);
     assert_eq!(costs.get(0, 4), 1.0);
     assert_eq!(costs.get(1, AREA_JUMP), COST_JUMP);
@@ -53,18 +53,36 @@ fn set_overrides_one_agent_type_only() {
 #[test]
 fn set_rejects_areas_from_max_areas_up_and_bad_costs() {
     let mut costs = NavAreaCosts::default();
-    assert_eq!(costs.set(0, 64, 1.0), Err(AreaCostError::AreaOutOfRange));
-    assert_eq!(costs.set(0, 255, 1.0), Err(AreaCostError::AreaOutOfRange));
-    assert_eq!(costs.set(0, 3, -1.0), Err(AreaCostError::InvalidCost));
-    assert_eq!(costs.set(0, 3, f32::NAN), Err(AreaCostError::InvalidCost));
-    assert_eq!(costs.set(0, 3, f32::INFINITY), Err(AreaCostError::InvalidCost));
+    assert_eq!(
+        crate::engine::set_area_cost(&mut costs, 0, 64, 1.0),
+        Err(AreaCostError::AreaOutOfRange)
+    );
+    assert_eq!(
+        crate::engine::set_area_cost(&mut costs, 0, 255, 1.0),
+        Err(AreaCostError::AreaOutOfRange)
+    );
+    assert_eq!(
+        crate::engine::set_area_cost(&mut costs, 0, 3, -1.0),
+        Err(AreaCostError::InvalidCost)
+    );
+    assert_eq!(
+        crate::engine::set_area_cost(&mut costs, 0, 3, f32::NAN),
+        Err(AreaCostError::InvalidCost)
+    );
+    assert_eq!(
+        crate::engine::set_area_cost(&mut costs, 0, 3, f32::INFINITY),
+        Err(AreaCostError::InvalidCost)
+    );
+    costs.set(0, 64, 1.0);
+    costs.set(0, 3, -1.0);
+    costs.set(0, 3, f32::NAN);
     assert_eq!(costs.generation(), 0);
 }
 
 #[test]
 fn apply_config_writes_overridden_tables_and_skips_unchanged_settings() {
     let mut costs = NavAreaCosts::default();
-    costs.set(2, 5, 9.0).expect("area 5 is in range");
+    costs.set(2, 5, 9.0);
     let config = config_with(vec![area(5, 0.25)]);
 
     costs.apply_config(&config);
@@ -72,7 +90,7 @@ fn apply_config_writes_overridden_tables_and_skips_unchanged_settings() {
     assert_eq!(costs.get(0, 5), 0.25);
     let generation = costs.generation();
 
-    costs.set(2, 5, 4.0).expect("area 5 is in range");
+    costs.set(2, 5, 4.0);
     costs.apply_config(&config);
     assert_eq!(costs.get(2, 5), 4.0, "unchanged settings keep the override");
     assert_eq!(costs.generation(), generation + 1);

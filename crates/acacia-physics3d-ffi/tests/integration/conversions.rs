@@ -25,16 +25,15 @@ fn body_type_rejects_invalid_ffi_value() {
 
 #[test]
 fn rigidbody_round_trip() {
-    let rb = Rigidbody3D {
-        body_type: BodyType::Kinematic,
-        gravity_scale: 2.5,
-        linear_damping: 0.1,
-        angular_damping: 0.05,
-        freeze_rotation: glam::BVec3::new(true, false, true),
-        freeze_position: glam::BVec3::new(false, true, false),
-        ccd_enabled: true,
-        mass_override: Some(42.0),
-    };
+    let rb = Rigidbody3D::default()
+        .with_body_type(BodyType::Kinematic)
+        .with_gravity_scale(2.5)
+        .with_linear_damping(0.1)
+        .with_angular_damping(0.05)
+        .with_freeze_rotation(glam::BVec3::new(true, false, true))
+        .with_freeze_position(glam::BVec3::new(false, true, false))
+        .with_ccd_enabled(true)
+        .with_mass_override(Some(42.0));
     let ffi = rigidbody_to_ffi(rb);
     let back = rigidbody_from_ffi(ffi).unwrap();
     assert_eq!(rb, back);
@@ -42,14 +41,11 @@ fn rigidbody_round_trip() {
 
 #[test]
 fn rigidbody_no_mass_override_round_trip() {
-    let rb = Rigidbody3D {
-        mass_override: None,
-        ..Default::default()
-    };
+    let rb = Rigidbody3D::default().with_mass_override(None);
     let ffi = rigidbody_to_ffi(rb);
     assert_eq!(ffi.has_mass_override, 0);
     let back = rigidbody_from_ffi(ffi).unwrap();
-    assert_eq!(back.mass_override, None);
+    assert_eq!(back.mass_override(), None);
 }
 
 #[test]

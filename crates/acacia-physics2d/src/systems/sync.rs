@@ -124,7 +124,7 @@ fn resolve_owning_body(
 /// iterate over rapier handle counts, not entity counts.
 fn populate_body_world_map_from_routing(routing: &[RigidbodySnapshot2D], out: &mut HashMap<Entity, WorldId2D>) {
     out.clear();
-    out.extend(routing.iter().map(|(e, rb, _, _, _)| (*e, rb.world_id)));
+    out.extend(routing.iter().map(|(e, rb, _, _, _)| (*e, WorldId2D(rb.world_id()))));
 }
 
 fn migrate_or_drop_stale_handles(

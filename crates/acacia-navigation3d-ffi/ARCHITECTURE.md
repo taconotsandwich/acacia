@@ -33,6 +33,9 @@ Package: `acacia-navigation3d`. Zone: runtime.
    tiles loaded or streamed through the C ABI reach agents of that type.
 3. Streaming runs on one lazily built tokio runtime per process; on
    wasm32 it has one thread and refuses filesystem sources.
+4. Agent mutations (`reset_path`, `warp`, `complete_off_mesh_link`) route
+   through `acacia_navigation_ffi::query::agent_mutate` and
+   `checked_write`.
 
 ## Dependencies
 

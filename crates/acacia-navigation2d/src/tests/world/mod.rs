@@ -92,7 +92,7 @@ fn synced_area_costs_reach_loaded_and_later_nav_meshes() {
     let mut world = NavigationWorld2D::new();
     world.load_nav_mesh(5, two_squares(5));
     let mut costs = NavAreaCosts::default();
-    costs.set(5, 3, 0.0).expect("area 3 takes a cost");
+    costs.set(5, 3, 0.0);
 
     world.sync_area_costs(&costs);
     assert!(world.find_path(START, GOAL, 5).is_empty());

@@ -11,7 +11,7 @@ use acacia_ecs::{Active, Commands, Mut, Transform2D, World, WorldTransform2D};
 use acacia_physics_core::inspection::{PhysicsDimension, PhysicsInspectionState, PhysicsPhase, PhysicsPhaseGuard};
 use glam::Vec2;
 
-use crate::components::{PrevWorldTransform2D, Rigidbody2D};
+use crate::components::{PrevWorldTransform2D, Rigidbody2D, WorldId2D};
 use crate::resources::{PhysicsParentTransformCache2D, PhysicsWorld2D, PhysicsWorlds2D};
 
 /// One entity's writeback payload: its post-step global / local transforms plus
@@ -51,10 +51,10 @@ pub fn physics_writeback_2d(
 ) {
     let _phase = PhysicsPhaseGuard::begin(inspection.as_deref(), PhysicsDimension::Dim2, PhysicsPhase::Writeback);
     for (entity, rb, mut transform, mut global_transform, maybe_prev, maybe_parent) in query.iter_mut() {
-        if rb.body_type == BodyType::Static {
+        if rb.body_type() == BodyType::Static {
             continue;
         }
-        let Some(w) = worlds.get(rb.world_id) else {
+        let Some(w) = worlds.get(WorldId2D(rb.world_id())) else {
             continue;
         };
         let Some((world_pos, world_angle)) = w.body_pose(entity) else {
@@ -166,10 +166,10 @@ pub fn collect_writeback_data_into(world: &World, out: &mut Vec<WritebackSnapsho
     let worlds = world.resource::<PhysicsWorlds2D>();
     out.clear();
     world.query_each::<(Entity, &Rigidbody2D), Active, ()>(|(entity, rb)| {
-        if rb.body_type == BodyType::Static {
+        if rb.body_type() == BodyType::Static {
             return;
         }
-        let Some(w) = worlds.get(rb.world_id) else {
+        let Some(w) = worlds.get(WorldId2D(rb.world_id())) else {
             return;
         };
         let Some((world_pos, world_angle)) = w.body_pose(entity) else {

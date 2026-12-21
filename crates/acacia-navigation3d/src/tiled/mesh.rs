@@ -271,7 +271,7 @@ impl TiledNavMesh {
     /// Set the [`TileSource`] consulted by [`tick_streaming`](Self::tick_streaming)
     /// to fetch tiles inside the prefetch radius. Replaces any previously
     /// installed source.
-    pub fn set_streaming_source(&self, source: Arc<dyn TileSource>) {
+    pub(crate) fn set_streaming_source(&self, source: Arc<dyn TileSource>) {
         let mut state = self.streaming_lock();
         state.source = Some(source);
         Self::ensure_streaming_channel(&mut state);
@@ -279,7 +279,7 @@ impl TiledNavMesh {
 
     /// Set the [`TileStreamingPolicy`] driving [`tick_streaming`](Self::tick_streaming).
     /// Replaces any previously installed policy.
-    pub fn set_streaming_policy(&self, policy: TileStreamingPolicy) {
+    pub(crate) fn set_streaming_policy(&self, policy: TileStreamingPolicy) {
         let mut state = self.streaming_lock();
         state.policy = Some(policy);
         Self::ensure_streaming_channel(&mut state);
@@ -322,8 +322,7 @@ impl TiledNavMesh {
     ///
     /// Returns a [`StreamingTickResult`] with the counters this tick
     /// produced.
-    #[doc(hidden)]
-    pub fn tick_streaming(&self, runtime: &tokio::runtime::Handle) -> StreamingTickResult {
+    pub(crate) fn tick_streaming(&self, runtime: &tokio::runtime::Handle) -> StreamingTickResult {
         let mut result = StreamingTickResult::default();
 
         // Snapshot the policy and source without holding the streaming lock

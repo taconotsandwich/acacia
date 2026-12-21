@@ -4,32 +4,31 @@ use acacia_core::BodyType;
 #[test]
 fn rigidbody_defaults_match_spec() {
     let rb = Rigidbody2D::default();
-    assert_eq!(rb.body_type, BodyType::Dynamic);
-    assert_eq!(rb.gravity_scale, 1.0);
-    assert_eq!(rb.linear_damping, 0.0);
-    assert_eq!(rb.angular_damping, 0.05);
-    assert!(!rb.freeze_rotation);
-    assert_eq!(rb.freeze_position, BVec2::FALSE);
-    assert!(!rb.ccd_enabled);
-    assert!(rb.mass_override.is_none());
-    assert_eq!(rb.world_id, WorldId2D(0));
-    assert_eq!(rb.interpolation, Interpolation::None);
+    assert_eq!(rb.body_type(), BodyType::Dynamic);
+    assert_eq!(rb.gravity_scale(), 1.0);
+    assert_eq!(rb.linear_damping(), 0.0);
+    assert_eq!(rb.angular_damping(), 0.05);
+    assert!(!rb.freeze_rotation());
+    assert_eq!(rb.freeze_position(), BVec2::FALSE);
+    assert!(!rb.ccd_enabled());
+    assert!(rb.mass_override().is_none());
+    assert_eq!(rb.world_id(), 0);
+    assert_eq!(rb.interpolation(), Interpolation::None);
 }
 
 #[test]
 fn rigidbody_serde_round_trip() {
-    let rb = Rigidbody2D {
-        body_type: BodyType::Kinematic,
-        gravity_scale: 0.5,
-        linear_damping: 0.1,
-        angular_damping: 0.2,
-        freeze_rotation: true,
-        freeze_position: BVec2::new(false, true),
-        ccd_enabled: true,
-        mass_override: Some(10.0),
-        world_id: WorldId2D(7),
-        interpolation: Interpolation::Interpolate,
-    };
+    let rb = Rigidbody2D::default()
+        .with_body_type(BodyType::Kinematic)
+        .with_gravity_scale(0.5)
+        .with_linear_damping(0.1)
+        .with_angular_damping(0.2)
+        .with_freeze_rotation(true)
+        .with_freeze_position(BVec2::new(false, true))
+        .with_ccd_enabled(true)
+        .with_mass_override(Some(10.0))
+        .with_world_id(7)
+        .with_interpolation(Interpolation::Interpolate);
     let json = serde_json::to_string(&rb).unwrap();
     let decoded: Rigidbody2D = serde_json::from_str(&json).unwrap();
     assert_eq!(rb, decoded);

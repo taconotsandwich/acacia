@@ -7,15 +7,9 @@
 fn make_ball_on_floor(initial_y: f32) -> (App, Entity, Entity) {
     let mut app = make_app();
     let floor = app.world.spawn();
-    app.world.insert(
-        floor,
-        Rigidbody2D {
-            body_type: BodyType::Static,
-            ..Default::default()
-        },
-    );
     app.world
-        .insert(floor, Collider2D::rect(Vec2::new(10.0, 0.1)));
+        .insert(floor, Rigidbody2D::default().with_body_type(BodyType::Static));
+    app.world.insert(floor, Collider2D::rect(Vec2::new(10.0, 0.1)));
     app.world.insert(floor, local(Vec2::ZERO));
     app.world.insert(floor, global(Vec2::ZERO));
 
@@ -65,7 +59,7 @@ fn collision_enter_event_fires_on_first_contact() {
                 && (ev.entity_a == floor || ev.entity_b == floor)
             {
                 assert!(
-                    !ev.contacts.is_empty(),
+                    !ev.contacts().is_empty(),
                     "Enter event must carry at least one contact point"
                 );
                 seen_enter = true;
@@ -143,13 +137,8 @@ fn trigger_enter_event_fires_when_overlap_starts() {
     let mut app = make_app();
     // Static sensor at origin.
     let sensor = app.world.spawn();
-    app.world.insert(
-        sensor,
-        Rigidbody2D {
-            body_type: BodyType::Static,
-            ..Default::default()
-        },
-    );
+    app.world
+        .insert(sensor, Rigidbody2D::default().with_body_type(BodyType::Static));
     app.world.insert(sensor, Collider2D::circle(1.0));
     app.world.insert(
         sensor,
@@ -171,10 +160,10 @@ fn trigger_enter_event_fires_when_overlap_starts() {
     let mut seen = false;
     for _ in 0..120 {
         app.update();
-        if trigger_events(&app).iter().any(|e| {
-            matches!(e.phase, PhysicsEventPhase::Enter)
-                && (e.entity_a == ball || e.entity_b == ball)
-        }) {
+        if trigger_events(&app)
+            .iter()
+            .any(|e| matches!(e.phase, PhysicsEventPhase::Enter) && (e.entity_a == ball || e.entity_b == ball))
+        {
             seen = true;
             break;
         }
@@ -221,10 +210,7 @@ fn drain_collision_events_returns_pending_then_empties() {
     // already drained. Confirm:
     let drained = {
         let worlds = app.world.resource_mut::<PhysicsWorlds2D>();
-        worlds
-            .get_mut(WorldId2D(0))
-            .unwrap()
-            .drain_collision_events()
+        worlds.get_mut(WorldId2D(0)).unwrap().drain_collision_events()
     };
     assert!(
         drained.is_empty(),
@@ -235,32 +221,21 @@ fn drain_collision_events_returns_pending_then_empties() {
 #[test]
 fn events_isolated_per_world() {
     let mut app = make_app();
-    app.world
-        .resource_mut::<PhysicsWorlds2D>()
-        .get_or_default(WorldId2D(1));
+    app.world.resource_mut::<PhysicsWorlds2D>().get_or_default(WorldId2D(1));
 
     fn spawn_pair(app: &mut App, world: WorldId2D) -> (Entity, Entity) {
         let floor = app.world.spawn();
         app.world.insert(
             floor,
-            Rigidbody2D {
-                body_type: BodyType::Static,
-                world_id: world,
-                ..Default::default()
-            },
+            Rigidbody2D::default()
+                .with_body_type(BodyType::Static)
+                .with_world_id((world).0),
         );
-        app.world
-            .insert(floor, Collider2D::rect(Vec2::new(10.0, 0.1)));
+        app.world.insert(floor, Collider2D::rect(Vec2::new(10.0, 0.1)));
         app.world.insert(floor, local(Vec2::ZERO));
         app.world.insert(floor, global(Vec2::ZERO));
         let ball = app.world.spawn();
-        app.world.insert(
-            ball,
-            Rigidbody2D {
-                world_id: world,
-                ..Default::default()
-            },
-        );
+        app.world.insert(ball, Rigidbody2D::default().with_world_id((world).0));
         app.world.insert(ball, Collider2D::circle(0.5));
         app.world.insert(ball, local(Vec2::new(0.0, 1.5)));
         app.world.insert(ball, global(Vec2::new(0.0, 1.5)));
@@ -287,14 +262,8 @@ fn events_isolated_per_world() {
             }
         }
     }
-    assert!(
-        world0_enters > 0,
-        "world 0 should produce an Enter for its ball"
-    );
-    assert!(
-        world1_enters > 0,
-        "world 1 should produce an Enter for its ball"
-    );
+    assert!(world0_enters > 0, "world 0 should produce an Enter for its ball");
+    assert!(world1_enters > 0, "world 1 should produce an Enter for its ball");
 }
 
 #[test]
@@ -304,13 +273,8 @@ fn trigger_on_disabled_pair_does_not_fire() {
 
     // Sensor on layer 1.
     let sensor = app.world.spawn();
-    app.world.insert(
-        sensor,
-        Rigidbody2D {
-            body_type: BodyType::Static,
-            ..Default::default()
-        },
-    );
+    app.world
+        .insert(sensor, Rigidbody2D::default().with_body_type(BodyType::Static));
     app.world.insert(sensor, Collider2D::circle(1.0));
     app.world.insert(
         sensor,
@@ -335,9 +299,9 @@ fn trigger_on_disabled_pair_does_not_fire() {
         app.update();
     }
     let evs = trigger_events(&app);
-    let crossed = evs.iter().any(|e| {
-        (e.entity_a == ball || e.entity_b == ball) && (e.entity_a == sensor || e.entity_b == sensor)
-    });
+    let crossed = evs
+        .iter()
+        .any(|e| (e.entity_a == ball || e.entity_b == ball) && (e.entity_a == sensor || e.entity_b == sensor));
     assert!(
         !crossed,
         "trigger between layers 1 and 2 (matrix disabled) must NOT fire"
@@ -367,8 +331,7 @@ fn event_pair_ordering_is_deterministic() {
     // Canonical: smaller entity index first.
     assert!(
         ev.entity_a.index() <= ev.entity_b.index()
-            || (ev.entity_a.index() == ev.entity_b.index()
-                && ev.entity_a.generation() <= ev.entity_b.generation()),
+            || (ev.entity_a.index() == ev.entity_b.index() && ev.entity_a.generation() <= ev.entity_b.generation()),
         "entity_a should be the canonical-smaller entity; got a={:?}, b={:?}",
         ev.entity_a,
         ev.entity_b

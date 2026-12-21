@@ -58,7 +58,8 @@ fn area_modifier_applies_area_to_overlapping_cells() {
         transform_rot: Quat::IDENTITY,
     });
     let agent = AgentType::default();
-    let mesh = builder.bake(&agent, &bake_settings()).expect("bake should succeed");
+    let mesh =
+        acacia_navigation3d::engine::builder_bake(&builder, &agent, &bake_settings()).expect("bake should succeed");
 
     // At least one polygon should carry area 3 (the modifier area).
     let any_area_three = mesh.polygons().iter().any(|p| p.area == 3);
@@ -85,7 +86,8 @@ fn area_modifier_routes_path_through_cheap_road() {
         transform_rot: Quat::IDENTITY,
     });
     let agent = AgentType::default();
-    let mesh = builder.bake(&agent, &bake_settings()).expect("bake should succeed");
+    let mesh =
+        acacia_navigation3d::engine::builder_bake(&builder, &agent, &bake_settings()).expect("bake should succeed");
 
     let mut query = NavMeshQuery3D::new(Arc::new(mesh));
     query.set_area_cost(0, 5.0);

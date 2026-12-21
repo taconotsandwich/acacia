@@ -122,13 +122,8 @@ fn mixed_pattern_covers_every_solid_tile_and_misses_every_empty() {
     app.world.add_component(entity, tilemap);
     app.world.add_component(entity, Transform2D::default());
     app.world.add_component(entity, WorldTransform2D::default());
-    app.world.add_component(
-        entity,
-        Rigidbody2D {
-            body_type: BodyType::Static,
-            ..Default::default()
-        },
-    );
+    app.world
+        .add_component(entity, Rigidbody2D::default().with_body_type(BodyType::Static));
 
     app.run_once();
 
@@ -186,13 +181,8 @@ fn runtime_tile_edit_triggers_regeneration() {
     app.world.add_component(entity, tilemap);
     app.world.add_component(entity, Transform2D::default());
     app.world.add_component(entity, WorldTransform2D::default());
-    app.world.add_component(
-        entity,
-        Rigidbody2D {
-            body_type: BodyType::Static,
-            ..Default::default()
-        },
-    );
+    app.world
+        .add_component(entity, Rigidbody2D::default().with_body_type(BodyType::Static));
 
     app.run_once();
 
@@ -267,13 +257,8 @@ fn dynamic_body_lands_on_tilemap_via_compound_collider() {
     app.world.add_component(map_entity, tilemap);
     app.world.add_component(map_entity, Transform2D::default());
     app.world.add_component(map_entity, WorldTransform2D::default());
-    app.world.add_component(
-        map_entity,
-        Rigidbody2D {
-            body_type: BodyType::Static,
-            ..Default::default()
-        },
-    );
+    app.world
+        .add_component(map_entity, Rigidbody2D::default().with_body_type(BodyType::Static));
 
     // Dynamic ball above the strip's centre at x = 0.32 (centre of 4 cells
     // of width 0.16) and y = 2.0 (well above the top of the tiles at 0.16).

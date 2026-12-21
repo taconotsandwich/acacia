@@ -60,21 +60,21 @@ pub(super) fn body_matches(body: &RigidBody, rb: &Rigidbody3D, pose: &Pose) -> b
     let locked = body.locked_axes();
     body.position() == pose
         && body.next_position() == pose
-        && body.body_type() == body_type_to_rapier(rb.body_type)
-        && body.gravity_scale() == rb.gravity_scale
-        && body.linear_damping() == rb.linear_damping
-        && body.angular_damping() == rb.angular_damping
-        && locked.contains(LockedAxes::TRANSLATION_LOCKED_X) == rb.freeze_position.x
-        && locked.contains(LockedAxes::TRANSLATION_LOCKED_Y) == rb.freeze_position.y
-        && locked.contains(LockedAxes::TRANSLATION_LOCKED_Z) == rb.freeze_position.z
-        && locked.contains(LockedAxes::ROTATION_LOCKED_X) == rb.freeze_rotation.x
-        && locked.contains(LockedAxes::ROTATION_LOCKED_Y) == rb.freeze_rotation.y
-        && locked.contains(LockedAxes::ROTATION_LOCKED_Z) == rb.freeze_rotation.z
-        && body.is_ccd_enabled() == rb.ccd_enabled
+        && body.body_type() == body_type_to_rapier(rb.body_type())
+        && body.gravity_scale() == rb.gravity_scale()
+        && body.linear_damping() == rb.linear_damping()
+        && body.angular_damping() == rb.angular_damping()
+        && locked.contains(LockedAxes::TRANSLATION_LOCKED_X) == rb.freeze_position().x
+        && locked.contains(LockedAxes::TRANSLATION_LOCKED_Y) == rb.freeze_position().y
+        && locked.contains(LockedAxes::TRANSLATION_LOCKED_Z) == rb.freeze_position().z
+        && locked.contains(LockedAxes::ROTATION_LOCKED_X) == rb.freeze_rotation().x
+        && locked.contains(LockedAxes::ROTATION_LOCKED_Y) == rb.freeze_rotation().y
+        && locked.contains(LockedAxes::ROTATION_LOCKED_Z) == rb.freeze_rotation().z
+        && body.is_ccd_enabled() == rb.ccd_enabled()
 }
 
 pub fn build_rapier_body(rb: &Rigidbody3D, transform: &WorldTransform3D, config: &PhysicsSettings3D) -> RigidBody {
-    let builder = match rb.body_type {
+    let builder = match rb.body_type() {
         BodyType::Dynamic => RigidBodyBuilder::dynamic(),
         BodyType::Kinematic => RigidBodyBuilder::kinematic_position_based(),
         BodyType::Static => RigidBodyBuilder::fixed(),
@@ -83,12 +83,20 @@ pub fn build_rapier_body(rb: &Rigidbody3D, transform: &WorldTransform3D, config:
     let iso = isometry_to_rapier(transform.position, transform.rotation);
     let mut body = builder
         .pose(iso)
-        .gravity_scale(rb.gravity_scale)
-        .linear_damping(rb.linear_damping)
-        .angular_damping(rb.angular_damping)
-        .enabled_translations(!rb.freeze_position.x, !rb.freeze_position.y, !rb.freeze_position.z)
-        .enabled_rotations(!rb.freeze_rotation.x, !rb.freeze_rotation.y, !rb.freeze_rotation.z)
-        .ccd_enabled(rb.ccd_enabled)
+        .gravity_scale(rb.gravity_scale())
+        .linear_damping(rb.linear_damping())
+        .angular_damping(rb.angular_damping())
+        .enabled_translations(
+            !rb.freeze_position().x,
+            !rb.freeze_position().y,
+            !rb.freeze_position().z,
+        )
+        .enabled_rotations(
+            !rb.freeze_rotation().x,
+            !rb.freeze_rotation().y,
+            !rb.freeze_rotation().z,
+        )
+        .ccd_enabled(rb.ccd_enabled())
         .build();
 
     body.activation_mut().normalized_linear_threshold = config.linear_sleep_threshold;

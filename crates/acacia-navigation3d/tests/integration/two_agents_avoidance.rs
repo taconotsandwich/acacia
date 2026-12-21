@@ -94,7 +94,7 @@ fn make_test_app() -> App {
 fn install_nav_mesh(app: &mut App, width: usize, depth: usize) {
     let mesh = flat_grid_nav_mesh(width, depth);
     let nav = app.world.resource_mut::<NavigationWorld3D>();
-    nav.load_nav_mesh(0, mesh);
+    acacia_navigation3d::engine::load_nav_mesh(nav, 0, mesh);
 }
 
 fn spawn_agent(app: &mut App, position: Vec3, agent: NavMeshAgent3D) -> acacia_core::Entity {
@@ -137,19 +137,19 @@ fn two_agents_walking_through_each_other_avoid() {
     install_nav_mesh(&mut app, 20, 20);
 
     let mut agent_a = NavMeshAgent3D::default();
-    agent_a.speed = 3.0;
-    agent_a.stopping_distance = 0.5;
-    agent_a.avoidance_enabled = true;
-    agent_a.avoidance_priority = 50;
-    agent_a.acceleration = 100.0;
+    agent_a.set_speed(3.0);
+    agent_a.set_stopping_distance(0.5);
+    agent_a.set_avoidance_enabled(true);
+    agent_a.set_avoidance_priority(50);
+    agent_a.set_acceleration(100.0);
     agent_a.set_destination(Vec3::new(18.0, 0.0, 10.0));
 
     let mut agent_b = NavMeshAgent3D::default();
-    agent_b.speed = 3.0;
-    agent_b.stopping_distance = 0.5;
-    agent_b.avoidance_enabled = true;
-    agent_b.avoidance_priority = 50;
-    agent_b.acceleration = 100.0;
+    agent_b.set_speed(3.0);
+    agent_b.set_stopping_distance(0.5);
+    agent_b.set_avoidance_enabled(true);
+    agent_b.set_avoidance_priority(50);
+    agent_b.set_acceleration(100.0);
     agent_b.set_destination(Vec3::new(2.0, 0.0, 10.0));
 
     let a = spawn_agent(&mut app, Vec3::new(2.0, 0.0, 10.0), agent_a);

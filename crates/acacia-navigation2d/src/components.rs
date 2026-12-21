@@ -13,12 +13,66 @@ use crate::NavPath2D;
 #[component(enableable)]
 pub struct NavMeshSurface2D {
     /// Which agent types this surface contributes to. Empty means all.
-    pub agent_type_ids: SmallVec<[u32; 2]>,
+    pub(crate) agent_type_ids: SmallVec<[u32; 2]>,
     /// Area override. `None` uses the walkable default.
-    pub area_override: Option<u8>,
+    pub(crate) area_override: Option<u8>,
     /// Whether to include child nodes' geometry.
-    pub collect_children: bool,
-    pub outline: Vec<Vec2>,
+    pub(crate) collect_children: bool,
+    pub(crate) outline: Vec<Vec2>,
+}
+
+impl NavMeshSurface2D {
+    pub fn agent_type_ids(&self) -> &[u32] {
+        &self.agent_type_ids
+    }
+
+    pub fn set_agent_type_ids(&mut self, value: Vec<u32>) {
+        self.agent_type_ids = SmallVec::from_vec(value);
+    }
+
+    pub fn with_agent_type_ids(mut self, value: Vec<u32>) -> Self {
+        self.set_agent_type_ids(value);
+        self
+    }
+
+    pub fn area_override(&self) -> Option<u8> {
+        self.area_override
+    }
+
+    pub fn set_area_override(&mut self, value: Option<u8>) {
+        self.area_override = value;
+    }
+
+    pub fn with_area_override(mut self, value: Option<u8>) -> Self {
+        self.set_area_override(value);
+        self
+    }
+
+    pub fn collect_children(&self) -> bool {
+        self.collect_children
+    }
+
+    pub fn set_collect_children(&mut self, value: bool) {
+        self.collect_children = value;
+    }
+
+    pub fn with_collect_children(mut self, value: bool) -> Self {
+        self.set_collect_children(value);
+        self
+    }
+
+    pub fn outline(&self) -> &[Vec2] {
+        &self.outline
+    }
+
+    pub fn set_outline(&mut self, value: Vec<Vec2>) {
+        self.outline = value;
+    }
+
+    pub fn with_outline(mut self, value: Vec<Vec2>) -> Self {
+        self.set_outline(value);
+        self
+    }
 }
 
 impl Default for NavMeshSurface2D {
@@ -37,15 +91,15 @@ impl Default for NavMeshSurface2D {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Component)]
 #[component(enableable)]
 pub struct NavMeshAgent2D {
-    pub agent_type_id: u32,
-    pub speed: f32,
-    pub angular_speed: f32,
-    pub acceleration: f32,
-    pub stopping_distance: f32,
-    pub radius: f32,
-    pub avoidance_enabled: bool,
-    pub avoidance_priority: u8,
-    pub auto_braking: bool,
+    pub(crate) agent_type_id: u32,
+    pub(crate) speed: f32,
+    pub(crate) angular_speed: f32,
+    pub(crate) acceleration: f32,
+    pub(crate) stopping_distance: f32,
+    pub(crate) radius: f32,
+    pub(crate) avoidance_enabled: bool,
+    pub(crate) avoidance_priority: u8,
+    pub(crate) auto_braking: bool,
     #[serde(skip)]
     pub(crate) state: NavAgentState<Vec2>,
 }
@@ -68,6 +122,123 @@ impl Default for NavMeshAgent2D {
 }
 
 impl NavMeshAgent2D {
+    pub fn agent_type_id(&self) -> u32 {
+        self.agent_type_id
+    }
+
+    pub fn set_agent_type_id(&mut self, value: u32) {
+        self.agent_type_id = value;
+    }
+
+    pub fn with_agent_type_id(mut self, value: u32) -> Self {
+        self.set_agent_type_id(value);
+        self
+    }
+
+    pub fn speed(&self) -> f32 {
+        self.speed
+    }
+
+    pub fn set_speed(&mut self, value: f32) {
+        self.speed = value;
+    }
+
+    pub fn with_speed(mut self, value: f32) -> Self {
+        self.set_speed(value);
+        self
+    }
+
+    pub fn angular_speed(&self) -> f32 {
+        self.angular_speed
+    }
+
+    pub fn set_angular_speed(&mut self, value: f32) {
+        self.angular_speed = value;
+    }
+
+    pub fn with_angular_speed(mut self, value: f32) -> Self {
+        self.set_angular_speed(value);
+        self
+    }
+
+    pub fn acceleration(&self) -> f32 {
+        self.acceleration
+    }
+
+    pub fn set_acceleration(&mut self, value: f32) {
+        self.acceleration = value;
+    }
+
+    pub fn with_acceleration(mut self, value: f32) -> Self {
+        self.set_acceleration(value);
+        self
+    }
+
+    pub fn stopping_distance(&self) -> f32 {
+        self.stopping_distance
+    }
+
+    pub fn set_stopping_distance(&mut self, value: f32) {
+        self.stopping_distance = value;
+    }
+
+    pub fn with_stopping_distance(mut self, value: f32) -> Self {
+        self.set_stopping_distance(value);
+        self
+    }
+
+    pub fn radius(&self) -> f32 {
+        self.radius
+    }
+
+    pub fn set_radius(&mut self, value: f32) {
+        self.radius = value;
+    }
+
+    pub fn with_radius(mut self, value: f32) -> Self {
+        self.set_radius(value);
+        self
+    }
+
+    pub fn avoidance_enabled(&self) -> bool {
+        self.avoidance_enabled
+    }
+
+    pub fn set_avoidance_enabled(&mut self, value: bool) {
+        self.avoidance_enabled = value;
+    }
+
+    pub fn with_avoidance_enabled(mut self, value: bool) -> Self {
+        self.set_avoidance_enabled(value);
+        self
+    }
+
+    pub fn avoidance_priority(&self) -> u8 {
+        self.avoidance_priority
+    }
+
+    pub fn set_avoidance_priority(&mut self, value: u8) {
+        self.avoidance_priority = value;
+    }
+
+    pub fn with_avoidance_priority(mut self, value: u8) -> Self {
+        self.set_avoidance_priority(value);
+        self
+    }
+
+    pub fn auto_braking(&self) -> bool {
+        self.auto_braking
+    }
+
+    pub fn set_auto_braking(&mut self, value: bool) {
+        self.auto_braking = value;
+    }
+
+    pub fn with_auto_braking(mut self, value: bool) -> Self {
+        self.set_auto_braking(value);
+        self
+    }
+
     pub fn set_destination(&mut self, target: Vec2) -> bool {
         self.state.set_destination(target)
     }
@@ -152,9 +323,50 @@ impl Default for ObstacleShape2D {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Component)]
 #[component(enableable)]
 pub struct NavMeshObstacle2D {
-    pub shape: ObstacleShape2D,
-    pub carve: bool,
-    pub carve_move_threshold: f32,
+    pub(crate) shape: ObstacleShape2D,
+    pub(crate) carve: bool,
+    pub(crate) carve_move_threshold: f32,
+}
+
+impl NavMeshObstacle2D {
+    pub fn shape(&self) -> &ObstacleShape2D {
+        &self.shape
+    }
+
+    pub fn set_shape(&mut self, value: ObstacleShape2D) {
+        self.shape = value;
+    }
+
+    pub fn with_shape(mut self, value: ObstacleShape2D) -> Self {
+        self.set_shape(value);
+        self
+    }
+
+    pub fn carve(&self) -> bool {
+        self.carve
+    }
+
+    pub fn set_carve(&mut self, value: bool) {
+        self.carve = value;
+    }
+
+    pub fn with_carve(mut self, value: bool) -> Self {
+        self.set_carve(value);
+        self
+    }
+
+    pub fn carve_move_threshold(&self) -> f32 {
+        self.carve_move_threshold
+    }
+
+    pub fn set_carve_move_threshold(&mut self, value: f32) {
+        self.carve_move_threshold = value;
+    }
+
+    pub fn with_carve_move_threshold(mut self, value: f32) -> Self {
+        self.set_carve_move_threshold(value);
+        self
+    }
 }
 
 impl Default for NavMeshObstacle2D {

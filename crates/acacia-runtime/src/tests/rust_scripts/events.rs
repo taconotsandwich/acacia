@@ -83,13 +83,8 @@ fn a_linked_script_responds_to_a_real_physics_collision() {
     app.add_plugin(PhysicsPlugin3D);
 
     let floor = app.world.spawn();
-    app.world.insert(
-        floor,
-        Rigidbody3D {
-            body_type: BodyType::Static,
-            ..Rigidbody3D::default()
-        },
-    );
+    app.world
+        .insert(floor, Rigidbody3D::default().with_body_type(BodyType::Static));
     app.world.insert(floor, Collider3D::cuboid(Vec3::new(10.0, 0.5, 10.0)));
     let floor_transform = transform_at(0.0, 0.0);
     app.world.insert(floor, floor_transform);
@@ -167,14 +162,15 @@ fn a_linked_script_responds_to_a_real_physics_collision() {
             .get::<Rigidbody3D>(ball)
             .expect("the ball keeps its rigidbody");
         assert_eq!(
-            body.gravity_scale, LANDED_GRAVITY_SCALE,
+            body.gravity_scale(),
+            LANDED_GRAVITY_SCALE,
             "the {arm} script saw its collision but its write never reached the world"
         );
         assert!(
-            body.linear_damping >= 1.0,
+            body.linear_damping() >= 1.0,
             "the {arm} script's world write must carry the contact-point count it \
              read, got {}",
-            body.linear_damping
+            body.linear_damping()
         );
     }
 
@@ -184,7 +180,7 @@ fn a_linked_script_responds_to_a_real_physics_collision() {
         app.world
             .get::<Rigidbody3D>(floor)
             .expect("the floor keeps its rigidbody")
-            .gravity_scale,
-        Rigidbody3D::default().gravity_scale
+            .gravity_scale(),
+        Rigidbody3D::default().gravity_scale()
     );
 }

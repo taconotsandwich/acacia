@@ -78,7 +78,7 @@ fn tile_navigation_sources_auto_bake_and_tile_edits_update_the_world_mesh() {
     tick(&mut app);
     {
         let nav = app.world.resource::<NavigationWorld2D>();
-        let mesh = nav.query(0).unwrap().nav_mesh();
+        let mesh = acacia_navigation2d::engine::query(&nav, 0).unwrap().nav_mesh();
         assert_eq!(mesh.polygons().len(), 1);
         assert_eq!(mesh.bounds(), (Vec2::new(10.0, 20.0), Vec2::new(74.0, 84.0)));
         assert!(mesh.polygons().iter().all(|polygon| polygon.area == 3));
@@ -107,14 +107,14 @@ fn tile_navigation_sources_auto_bake_and_tile_edits_update_the_world_mesh() {
     tick(&mut app);
     {
         let nav = app.world.resource::<NavigationWorld2D>();
-        let mesh = nav.query(0).unwrap().nav_mesh();
+        let mesh = acacia_navigation2d::engine::query(&nav, 0).unwrap().nav_mesh();
         assert!(mesh.locate(Vec2::new(31.0, 41.0)).is_none());
         assert!(mesh.locate(Vec2::new(28.0, 41.0)).is_some());
         let path = nav.find_path(Vec2::new(28.0, 41.0), Vec2::new(38.0, 41.0), 0);
         assert!(path.is_complete());
         assert!(path.waypoints().len() > 2);
         assert!(
-            !nav.raycast(Vec2::new(28.0, 41.0), Vec2::new(38.0, 41.0), 0)
+            !acacia_navigation2d::engine::raycast(&nav, Vec2::new(28.0, 41.0), Vec2::new(38.0, 41.0), 0)
                 .unwrap()
                 .hit
         );

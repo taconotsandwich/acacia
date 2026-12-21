@@ -128,10 +128,10 @@ fn obstacle_on_ground_floor_does_not_carve_second_floor() {
     // centered at (1.5, 0, 1.5) so its Y range is [-1, 1]. Even with the
     // 1m head-clearance tolerance the upper floor at Y=5 is out of reach.
     let mut nav = NavigationWorld3D::new();
-    nav.load_nav_mesh(0, two_floor_nav_mesh(0.0, 5.0));
+    acacia_navigation3d::engine::load_nav_mesh(&mut nav, 0, two_floor_nav_mesh(0.0, 5.0));
 
-    let base_ground = polygons_at_floor(nav.query(0).unwrap().nav_mesh(), 0.0);
-    let base_upper = polygons_at_floor(nav.query(0).unwrap().nav_mesh(), 5.0);
+    let base_ground = polygons_at_floor(acacia_navigation3d::engine::query(&nav, 0).unwrap().nav_mesh(), 0.0);
+    let base_upper = polygons_at_floor(acacia_navigation3d::engine::query(&nav, 0).unwrap().nav_mesh(), 5.0);
     assert_eq!(base_ground, N * N, "ground floor must start with NxN polys");
     assert_eq!(base_upper, N * N, "upper floor must start with NxN polys");
 
@@ -140,9 +140,9 @@ fn obstacle_on_ground_floor_does_not_carve_second_floor() {
         y_min: -1.0,
         y_max: 1.0,
     };
-    nav.recarve(0, &[obstacle]);
+    acacia_navigation3d::engine::recarve(&mut nav, 0, &[obstacle]);
 
-    let carved = nav.query(0).unwrap().nav_mesh();
+    let carved = acacia_navigation3d::engine::query(&nav, 0).unwrap().nav_mesh();
     let carved_ground = polygons_at_floor(carved, 0.0);
     let carved_upper = polygons_at_floor(carved, 5.0);
 
@@ -203,19 +203,19 @@ fn tall_column_obstacle_carves_both_floors() {
     // half_extents (1, 3, 1) spans Y=[-0.5, 5.5], reaching both the
     // ground floor at Y=0 and the upper floor at Y=5.
     let mut nav = NavigationWorld3D::new();
-    nav.load_nav_mesh(0, two_floor_nav_mesh(0.0, 5.0));
+    acacia_navigation3d::engine::load_nav_mesh(&mut nav, 0, two_floor_nav_mesh(0.0, 5.0));
 
-    let base_ground = polygons_at_floor(nav.query(0).unwrap().nav_mesh(), 0.0);
-    let base_upper = polygons_at_floor(nav.query(0).unwrap().nav_mesh(), 5.0);
+    let base_ground = polygons_at_floor(acacia_navigation3d::engine::query(&nav, 0).unwrap().nav_mesh(), 0.0);
+    let base_upper = polygons_at_floor(acacia_navigation3d::engine::query(&nav, 0).unwrap().nav_mesh(), 5.0);
 
     let column = ObstacleVolume {
         footprint_xz: box_xz_footprint(1.5, 1.5, 1.0),
         y_min: -0.5,
         y_max: 5.5,
     };
-    nav.recarve(0, &[column]);
+    acacia_navigation3d::engine::recarve(&mut nav, 0, &[column]);
 
-    let carved = nav.query(0).unwrap().nav_mesh();
+    let carved = acacia_navigation3d::engine::query(&nav, 0).unwrap().nav_mesh();
     let carved_ground = polygons_at_floor(carved, 0.0);
     let carved_upper = polygons_at_floor(carved, 5.0);
     // With boundary retriangulation each floor's polygon count may
@@ -278,18 +278,18 @@ fn obstacle_above_nav_mesh_does_not_carve() {
     // head-clearance tolerance the expanded range [8.5, 11.5] is far
     // above the navmesh's Y=0, so no polygons should be carved.
     let mut nav = NavigationWorld3D::new();
-    nav.load_nav_mesh(0, two_floor_nav_mesh(0.0, 100.0));
+    acacia_navigation3d::engine::load_nav_mesh(&mut nav, 0, two_floor_nav_mesh(0.0, 100.0));
 
-    let base_ground = polygons_at_floor(nav.query(0).unwrap().nav_mesh(), 0.0);
+    let base_ground = polygons_at_floor(acacia_navigation3d::engine::query(&nav, 0).unwrap().nav_mesh(), 0.0);
 
     let floating = ObstacleVolume {
         footprint_xz: box_xz_footprint(1.5, 1.5, 1.0),
         y_min: 9.5,
         y_max: 10.5,
     };
-    nav.recarve(0, &[floating]);
+    acacia_navigation3d::engine::recarve(&mut nav, 0, &[floating]);
 
-    let carved = nav.query(0).unwrap().nav_mesh();
+    let carved = acacia_navigation3d::engine::query(&nav, 0).unwrap().nav_mesh();
     let carved_ground = polygons_at_floor(carved, 0.0);
     assert_eq!(
         carved_ground, base_ground,

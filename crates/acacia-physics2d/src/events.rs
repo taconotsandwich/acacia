@@ -20,10 +20,34 @@ pub struct CollisionEvent2D {
     pub entity_a: Entity,
     pub entity_b: Entity,
     pub phase: PhysicsEventPhase,
-    pub contacts: SmallVec<[ContactPoint2D; 4]>,
+    contacts: SmallVec<[ContactPoint2D; 4]>,
     pub total_normal_impulse: f32,
     /// Scalar in 2D (rapier `TangentImpulse = Vector1<f32>`).
     pub total_tangent_impulse: f32,
+}
+
+impl CollisionEvent2D {
+    pub fn contacts(&self) -> &[ContactPoint2D] {
+        &self.contacts
+    }
+
+    pub(crate) fn from_parts(
+        entity_a: Entity,
+        entity_b: Entity,
+        phase: PhysicsEventPhase,
+        contacts: SmallVec<[ContactPoint2D; 4]>,
+        total_normal_impulse: f32,
+        total_tangent_impulse: f32,
+    ) -> Self {
+        Self {
+            entity_a,
+            entity_b,
+            phase,
+            contacts,
+            total_normal_impulse,
+            total_tangent_impulse,
+        }
+    }
 }
 
 impl Event for CollisionEvent2D {}

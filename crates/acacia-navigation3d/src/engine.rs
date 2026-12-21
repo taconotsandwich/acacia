@@ -1,0 +1,148 @@
+//! Engine-internal APIs for 3D navigation worlds, builders, and tiled meshes.
+
+use std::sync::Arc;
+
+use acacia_ecs::World;
+use acacia_navigation::agent_type::AgentType;
+use acacia_navigation::area_costs::NavAreaCosts;
+use acacia_navigation::settings::NavigationSettings;
+use glam::Vec3;
+
+use crate::bake::{
+    BakeError3D, BakeHandle, BakeProgressCallback, NavMeshBakeSettings3D, NavMeshBuilder3D, TiledBakeOutput,
+};
+use crate::nav_mesh::{NavMesh3D, NavMeshStats3D};
+use crate::obstacle::ObstacleVolume;
+use crate::query::{NavMeshQuery3D, NavMeshRaycastResult3D};
+use crate::resources::{NavigationWorld3D, PathHandle3D};
+use crate::tiled::TileCoord;
+use crate::tiled::format::{NavMeshTile, TilePortal};
+use crate::tiled::mesh::TiledNavMesh;
+use crate::tiled_streaming::{StreamingTickResult, TileSource, TileStreamingPolicy};
+
+pub fn sync_area_costs(world: &mut NavigationWorld3D, costs: &NavAreaCosts) {
+    world.sync_area_costs(costs);
+}
+
+pub fn load_nav_mesh(world: &mut NavigationWorld3D, agent_type_id: u32, nav_mesh: NavMesh3D) {
+    world.load_nav_mesh(agent_type_id, nav_mesh);
+}
+
+pub fn unload_nav_mesh(world: &mut NavigationWorld3D, agent_type_id: u32) {
+    world.unload_nav_mesh(agent_type_id);
+}
+
+pub fn query(world: &NavigationWorld3D, agent_type_id: u32) -> Option<&NavMeshQuery3D> {
+    world.query(agent_type_id)
+}
+
+pub fn nav_mesh_stats(world: &NavigationWorld3D, agent_type_id: u32) -> Option<NavMeshStats3D> {
+    world.nav_mesh_stats(agent_type_id)
+}
+
+pub fn recarve(world: &mut NavigationWorld3D, agent_type_id: u32, obstacles: &[ObstacleVolume]) {
+    world.recarve(agent_type_id, obstacles);
+}
+
+pub fn clear_carved(world: &mut NavigationWorld3D, agent_type_id: u32) {
+    world.clear_carved(agent_type_id);
+}
+
+pub fn is_carved(world: &NavigationWorld3D, agent_type_id: u32) -> bool {
+    world.is_carved(agent_type_id)
+}
+
+pub fn tiled_nav_mesh(world: &NavigationWorld3D, agent_type_id: u32) -> Option<&Arc<TiledNavMesh>> {
+    world.tiled_nav_mesh(agent_type_id)
+}
+
+pub fn find_path_async(world: &NavigationWorld3D, start: Vec3, goal: Vec3, agent_type_id: u32) -> PathHandle3D {
+    world.find_path_async(start, goal, agent_type_id)
+}
+
+pub fn raycast(
+    world: &NavigationWorld3D,
+    start: Vec3,
+    end: Vec3,
+    agent_type_id: u32,
+) -> Option<NavMeshRaycastResult3D> {
+    world.raycast(start, end, agent_type_id)
+}
+
+pub fn agent_types(world: &NavigationWorld3D) -> &[AgentType] {
+    world.agent_types()
+}
+
+pub fn bake_all_from_config(
+    world: &mut NavigationWorld3D,
+    builder: &NavMeshBuilder3D,
+    config: &NavigationSettings,
+    settings: &NavMeshBakeSettings3D,
+) -> Vec<(u32, Result<(), BakeError3D>)> {
+    world.bake_all_from_config(builder, config, settings)
+}
+
+pub fn builder_add_off_mesh_links_from_world(builder: &mut NavMeshBuilder3D, world: &World) {
+    builder.add_off_mesh_links_from_world(world);
+}
+
+pub fn builder_with_progress_callback(builder: NavMeshBuilder3D, callback: BakeProgressCallback) -> NavMeshBuilder3D {
+    builder.with_progress_callback(callback)
+}
+
+pub fn builder_bake(
+    builder: &NavMeshBuilder3D,
+    agent_type: &AgentType,
+    settings: &NavMeshBakeSettings3D,
+) -> Result<NavMesh3D, BakeError3D> {
+    builder.bake(agent_type, settings)
+}
+
+pub fn builder_bake_for_agent_types(
+    builder: &NavMeshBuilder3D,
+    agent_types: &[AgentType],
+    settings: &NavMeshBakeSettings3D,
+) -> Vec<(u32, Result<NavMesh3D, BakeError3D>)> {
+    builder.bake_for_agent_types(agent_types, settings)
+}
+
+pub fn builder_bake_tiled(
+    builder: &NavMeshBuilder3D,
+    tile_size: f32,
+    agent_type: &AgentType,
+    settings: &NavMeshBakeSettings3D,
+) -> Result<TiledBakeOutput, BakeError3D> {
+    builder.bake_tiled(tile_size, agent_type, settings)
+}
+
+pub fn builder_bake_async(
+    builder: &NavMeshBuilder3D,
+    agent_type: &AgentType,
+    settings: &NavMeshBakeSettings3D,
+) -> BakeHandle {
+    builder.bake_async(agent_type, settings)
+}
+
+pub fn tile_mesh(tile: &NavMeshTile) -> &NavMesh3D {
+    tile.mesh()
+}
+
+pub fn tile_portals(tile: &NavMeshTile) -> &[TilePortal] {
+    tile.portals()
+}
+
+pub fn tile_from_nav_mesh(source: &NavMesh3D, coord: TileCoord, tile_size: f32) -> NavMeshTile {
+    NavMeshTile::from_nav_mesh(source, coord, tile_size)
+}
+
+pub fn tiled_set_streaming_source(tiled: &TiledNavMesh, source: Arc<dyn TileSource>) {
+    tiled.set_streaming_source(source);
+}
+
+pub fn tiled_set_streaming_policy(tiled: &TiledNavMesh, policy: TileStreamingPolicy) {
+    tiled.set_streaming_policy(policy);
+}
+
+pub fn tiled_tick_streaming(tiled: &TiledNavMesh, runtime: &tokio::runtime::Handle) -> StreamingTickResult {
+    tiled.tick_streaming(runtime)
+}

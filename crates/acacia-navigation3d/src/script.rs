@@ -13,6 +13,7 @@ pub use crate::NavMeshHit3D;
 pub use crate::NavMeshObstacle3D;
 pub use crate::NavMeshSurface3D;
 pub use crate::NavMeshTile;
+pub use crate::NavPath3D;
 pub use crate::NavigationWorld3D;
 pub use crate::ObstacleShape3D;
 pub use crate::OffMeshLink;
