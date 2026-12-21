@@ -57,7 +57,7 @@ fn strip_world() -> World {
     ];
     let nav_mesh = NavMesh2D::from_convex_polygons(0, &[(left, 0), (right, 3)]).expect("valid strip");
     let mut nav = NavigationWorld2D::new();
-    nav.load_nav_mesh(0, nav_mesh);
+    acacia_navigation2d::engine::load_nav_mesh(&mut nav, 0, nav_mesh);
     let mut world = World::new();
     world.insert_resource(nav);
     world

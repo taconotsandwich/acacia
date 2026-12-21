@@ -109,12 +109,12 @@ fn config_area_costs_apply_to_loaded_query_after_tick() {
     // configured costs into the query.
     {
         let nav = app.world.resource_mut::<NavigationWorld3D>();
-        nav.load_nav_mesh(0, flat_quad_grid(5));
+        acacia_navigation3d::engine::load_nav_mesh(nav, 0, flat_quad_grid(5));
     }
     tick(&mut app);
 
     let nav = app.world.resource::<NavigationWorld3D>();
-    let query = nav.query(0).expect("query for type 0 loaded");
+    let query = acacia_navigation3d::engine::query(&nav, 0).expect("query for type 0 loaded");
     let road_cost = query.area_cost(3);
     let mud_cost = query.area_cost(4);
     assert!(
@@ -145,12 +145,12 @@ fn nav_mesh_loaded_after_config_inherits_costs() {
     // Load a navmesh AFTER the costs have been published.
     {
         let nav = app.world.resource_mut::<NavigationWorld3D>();
-        nav.load_nav_mesh(7, flat_quad_grid(5));
+        acacia_navigation3d::engine::load_nav_mesh(nav, 7, flat_quad_grid(5));
     }
     // The freshly-loaded query should inherit the configured cost (the
     // `load_nav_mesh` accessor reads the cached config costs immediately).
     let nav = app.world.resource::<NavigationWorld3D>();
-    let query = nav.query(7).expect("query for type 7 loaded");
+    let query = acacia_navigation3d::engine::query(&nav, 7).expect("query for type 7 loaded");
     let water = query.area_cost(5);
     assert!(
         (water - 9.5).abs() < 1e-6,

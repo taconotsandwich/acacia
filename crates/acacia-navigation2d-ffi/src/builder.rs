@@ -3,7 +3,7 @@ use acacia_navigation::agent_type::AgentType;
 use acacia_navigation::area::{AREA_WALKABLE, MAX_AREAS};
 use acacia_navigation::area_costs::NavAreaCosts;
 use acacia_navigation::settings::NavigationSettings;
-use acacia_navigation2d::{NavMeshBakeSettings2D, NavMeshBuilder2D, NavigationWorld2D};
+use acacia_navigation2d::{NavMeshBakeSettings2D, NavMeshBuilder2D, NavigationWorld2D, engine};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode, report};
@@ -183,7 +183,7 @@ pub extern "C" fn acacia_nav2d_builder_add_sources(handle: u64, root: FfiEntity)
                 set_last_error("source root entity is dead");
                 return StatusCode::EntityDead;
             }
-            if mutate(handle, |builder| builder.add_sources(world, root)) {
+            if mutate(handle, |builder| engine::builder_add_sources(builder, world, root)) {
                 StatusCode::Ok
             } else {
                 StatusCode::InvalidHandle
@@ -217,7 +217,8 @@ pub extern "C" fn acacia_nav2d_builder_bake(
                 set_last_error("unknown agent type for 2D navmesh bake");
                 return StatusCode::InvalidArgument;
             };
-            let mesh = match builder.bake(
+            let mesh = match engine::builder_bake(
+                &builder,
                 agent,
                 &NavMeshBakeSettings2D {
                     max_verts_per_poly: settings.max_verts_per_poly,
@@ -237,8 +238,8 @@ pub extern "C" fn acacia_nav2d_builder_bake(
                 world.insert_resource(NavigationWorld2D::new());
             }
             let nav_world = world.resource_mut::<NavigationWorld2D>();
-            nav_world.sync_area_costs(&costs);
-            nav_world.load_nav_mesh(agent_type_id, mesh);
+            engine::sync_area_costs(nav_world, &costs);
+            engine::load_nav_mesh(nav_world, agent_type_id, mesh);
             StatusCode::Ok
         })
         .unwrap_or_else(no_world)
@@ -249,7 +250,7 @@ pub extern "C" fn acacia_nav2d_builder_bake(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav2d_bake_scene(agent_type_id: u32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        write_world(|world| match NavigationWorld2D::bake_scene(world, agent_type_id) {
+        write_world(|world| match engine::bake_scene(world, agent_type_id) {
             Ok(()) => StatusCode::Ok,
             Err(error) => {
                 set_last_error(&error.to_string());

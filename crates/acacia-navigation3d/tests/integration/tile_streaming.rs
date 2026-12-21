@@ -18,7 +18,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use acacia_navigation3d::tiled::{TileCoord, format::NavMeshTile, mesh::TiledNavMesh, query::TiledNavMeshQuery};
+use acacia_navigation3d::tiled::{TileCoord, mesh::TiledNavMesh, query::TiledNavMeshQuery};
 use acacia_navigation3d::{
     FilesystemTileSource, TileRetryPolicy, TileSource, TileSourceError, TileStreamingPolicy, write_tile,
 };
@@ -41,7 +41,7 @@ fn write_grid_tiles_to_tempdir() -> TempDir {
     for tx in 0..3 {
         for tz in 0..3 {
             let coord = TileCoord::new(tx, tz);
-            let tile = NavMeshTile::from_nav_mesh(&parent_mesh, coord, TILE_SIZE);
+            let tile = acacia_navigation3d::engine::tile_from_nav_mesh(&parent_mesh, coord, TILE_SIZE);
             assert!(tile.polygon_count() > 0, "tile {:?} unexpectedly empty", coord);
             let bytes = write_tile(&tile);
             let path = dir.path().join(format!("tile_{}_{}.atil", coord.x, coord.z));
@@ -136,7 +136,7 @@ fn drive_until_idle(rt: &tokio::runtime::Runtime, tiled: &TiledNavMesh, max_tick
         let mut total_failed = 0_u32;
         let mut last_pending = 0_u32;
         for _ in 0..max_ticks {
-            let r = tiled.tick_streaming(&tokio::runtime::Handle::current());
+            let r = acacia_navigation3d::engine::tiled_tick_streaming(tiled, &tokio::runtime::Handle::current());
             total_loaded += r.loaded;
             total_unloaded += r.unloaded;
             total_failed += r.failed;

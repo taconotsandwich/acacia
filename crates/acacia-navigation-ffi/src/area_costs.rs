@@ -3,9 +3,11 @@
 
 use acacia_navigation::area::MAX_AREAS;
 use acacia_navigation::area_costs::{AreaCostError, NavAreaCosts};
+use acacia_navigation::engine;
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::checked_write::write_resource;
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource_optional};
+use acacia_scripting_core::ffi::access::read_resource_optional;
 
 /// Set the traversal cost of an area for one agent type. The cost is kept
 /// whether or not a navmesh is loaded; every navigation world copies it on
@@ -18,21 +20,16 @@ pub extern "C" fn acacia_nav_set_area_cost(agent_type_id: u32, area_index: u32, 
             set_last_error(&AreaCostError::AreaOutOfRange.to_string());
             return StatusCode::InvalidArgument;
         };
-        match write_resource_optional::<NavAreaCosts, _>(|costs| costs.set(agent_type_id, area, cost)) {
-            Some(Some(Ok(()))) => StatusCode::Ok,
-            Some(Some(Err(error))) => {
-                set_last_error(&error.to_string());
-                StatusCode::InvalidArgument
-            }
-            Some(None) => {
-                set_last_error("NavAreaCosts resource not found");
-                StatusCode::ComponentNotFound
-            }
-            None => {
-                set_last_error("no world pointer set");
-                StatusCode::InternalError
-            }
+        if matches!(read_resource_optional::<NavAreaCosts, _>(|_| ()), Some(None)) {
+            set_last_error("NavAreaCosts resource not found");
+            return StatusCode::ComponentNotFound;
         }
+        write_resource::<NavAreaCosts, _, _>(
+            "NavAreaCosts",
+            "NavAreaCosts resource not found",
+            |_| engine::check_set_area_cost(area, cost),
+            move |costs, ()| engine::apply_set_area_cost(costs, agent_type_id, area, cost),
+        )
     })
 }
 

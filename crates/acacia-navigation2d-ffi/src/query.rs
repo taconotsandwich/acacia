@@ -78,7 +78,9 @@ pub unsafe extern "C" fn acacia_nav2d_find_path(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav2d_find_path_async(start: FfiVec2, goal: FfiVec2, agent_type_id: u32) -> u64 {
     acacia_ffi_abi::guard(|| {
-        match query_world(|nav| nav.find_path_async(vec2_from_ffi(start), vec2_from_ffi(goal), agent_type_id)) {
+        match query_world(|nav| {
+            acacia_navigation2d::engine::find_path_async(nav, vec2_from_ffi(start), vec2_from_ffi(goal), agent_type_id)
+        }) {
             Ok(handle) => ASYNC_PATHS.insert(handle),
             Err(_) => 0,
         }
@@ -188,7 +190,7 @@ pub extern "C" fn acacia_nav2d_raycast(
             return FFI_ERROR;
         }
         match sample_world_resource::<NavigationWorld2D, _>("NavigationWorld2D resource not found", |nav| {
-            nav.raycast(vec2_from_ffi(start), vec2_from_ffi(end), agent_type_id)
+            acacia_navigation2d::engine::raycast(nav, vec2_from_ffi(start), vec2_from_ffi(end), agent_type_id)
         }) {
             Ok(Some(result)) => {
                 out_hit.write(FfiNavMeshHit2D {

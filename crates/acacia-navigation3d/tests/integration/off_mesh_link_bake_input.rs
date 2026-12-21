@@ -15,14 +15,13 @@ fn add_off_mesh_links_from_world_picks_up_components() {
     let entity = world.spawn();
     world.add_component(
         entity,
-        OffMeshLink {
-            start: Vec3::new(0.0, 0.0, 0.0),
-            end: Vec3::new(5.0, 0.0, 0.0),
-            bidirectional: false,
-            area: 2,
-            width: 0.5,
-            tag: "jump".to_string(),
-        },
+        OffMeshLink::default()
+            .with_start(Vec3::new(0.0, 0.0, 0.0))
+            .with_end(Vec3::new(5.0, 0.0, 0.0))
+            .with_bidirectional(false)
+            .with_area(2)
+            .with_width(0.5)
+            .with_tag("jump".to_string()),
     );
 
     let mesh = bake_links_from(&world);
@@ -33,16 +32,16 @@ fn add_off_mesh_links_from_world_picks_up_components() {
         "expected 1 off-mesh link, got {}",
         mesh.off_mesh_links().len()
     );
-    assert_eq!(mesh.off_mesh_links()[0].tag, "jump");
-    assert_eq!(mesh.off_mesh_links()[0].start, Vec3::new(0.0, 0.0, 0.0));
-    assert_eq!(mesh.off_mesh_links()[0].end, Vec3::new(5.0, 0.0, 0.0));
+    assert_eq!(mesh.off_mesh_links()[0].tag(), "jump");
+    assert_eq!(mesh.off_mesh_links()[0].start(), Vec3::new(0.0, 0.0, 0.0));
+    assert_eq!(mesh.off_mesh_links()[0].end(), Vec3::new(5.0, 0.0, 0.0));
 }
 
 #[test]
 fn add_off_mesh_links_from_world_with_no_components_is_noop() {
     let world = World::new();
     let mut builder = NavMeshBuilder3D::new();
-    builder.add_off_mesh_links_from_world(&world);
+    acacia_navigation3d::engine::builder_add_off_mesh_links_from_world(&mut builder, &world);
     // Smoke test: builder still functional.
     let v0 = Vec3::new(0.0, 0.0, 0.0);
     let v1 = Vec3::new(1.0, 0.0, 0.0);
@@ -53,7 +52,7 @@ fn add_off_mesh_links_from_world_with_no_components_is_noop() {
         area_override: None,
     });
     let settings = NavMeshBakeSettings3D::default();
-    let result = builder.bake(&AgentType::default(), &settings);
+    let result = acacia_navigation3d::engine::builder_bake(&builder, &AgentType::default(), &settings);
     assert!(result.is_ok(), "bake without links should still succeed");
 }
 
@@ -65,28 +64,27 @@ fn add_off_mesh_links_from_world_skips_inactive_links() {
         let entity = world.spawn();
         world.add_component(
             entity,
-            OffMeshLink {
-                start: Vec3::ZERO,
-                end: Vec3::new(5.0, 0.0, 0.0),
-                bidirectional: false,
-                area: 2,
-                width: 0.5,
-                tag: tag.to_string(),
-            },
+            OffMeshLink::default()
+                .with_start(Vec3::ZERO)
+                .with_end(Vec3::new(5.0, 0.0, 0.0))
+                .with_bidirectional(false)
+                .with_area(2)
+                .with_width(0.5)
+                .with_tag(tag.to_string()),
         );
         world.set_active(entity, tag == "active");
     }
 
     let mesh = bake_links_from(&world);
 
-    let tags: Vec<_> = mesh.off_mesh_links().iter().map(|link| link.tag.as_str()).collect();
+    let tags: Vec<_> = mesh.off_mesh_links().iter().map(|link| link.tag()).collect();
     assert_eq!(tags, ["active"]);
 }
 
 /// Bake a small quad far from the links, with the links `world` authors.
 fn bake_links_from(world: &World) -> NavMesh3D {
     let mut builder = NavMeshBuilder3D::new();
-    builder.add_off_mesh_links_from_world(world);
+    acacia_navigation3d::engine::builder_add_off_mesh_links_from_world(&mut builder, world);
 
     // A small quad surface far from the link.
     let v0 = Vec3::new(-1.0, 0.0, -1.0);
@@ -113,7 +111,5 @@ fn bake_links_from(world: &World) -> NavMesh3D {
         bounds: None,
         two_sided_surfaces: false,
     };
-    builder
-        .bake(&AgentType::default(), &settings)
-        .expect("bake should succeed")
+    acacia_navigation3d::engine::builder_bake(&builder, &AgentType::default(), &settings).expect("bake should succeed")
 }

@@ -49,7 +49,7 @@ impl NavigationWorld2D {
         Self::default()
     }
 
-    pub fn bake_scene(world: &mut World, agent_type_id: u32) -> Result<(), BakeError2D> {
+    pub(crate) fn bake_scene(world: &mut World, agent_type_id: u32) -> Result<(), BakeError2D> {
         let mut config = world
             .get_resource::<acacia_navigation::settings::NavigationSettings>()
             .map(|config| config.clone())
@@ -84,21 +84,22 @@ impl NavigationWorld2D {
 
     /// Load `nav_mesh` for `agent_type_id` with the costs synced last,
     /// replacing the one loaded before.
-    #[doc(hidden)]
-    pub fn load_nav_mesh(&mut self, agent_type_id: u32, nav_mesh: NavMesh2D) {
+    pub(crate) fn load_nav_mesh(&mut self, agent_type_id: u32, nav_mesh: NavMesh2D) {
         let nav_mesh = Arc::new(nav_mesh);
         self.base_meshes.insert(agent_type_id, nav_mesh.clone());
         self.carved_footprints.remove(&agent_type_id);
         self.auto_baked.remove(&agent_type_id);
         let mut query = NavMeshQuery2D::new(nav_mesh);
-        query.set_area_costs(self.area_costs.costs(agent_type_id));
+        query.set_area_costs(acacia_navigation::engine::area_costs_for_agent(
+            &self.area_costs,
+            agent_type_id,
+        ));
         self.queries.insert(agent_type_id, query);
         self.bump_generation(agent_type_id);
     }
 
     /// Drop the navmesh of `agent_type_id`.
-    #[doc(hidden)]
-    pub fn unload_nav_mesh(&mut self, agent_type_id: u32) {
+    pub(crate) fn unload_nav_mesh(&mut self, agent_type_id: u32) {
         self.base_meshes.remove(&agent_type_id);
         self.carved_footprints.remove(&agent_type_id);
         self.auto_baked.remove(&agent_type_id);
@@ -107,7 +108,7 @@ impl NavigationWorld2D {
     }
 
     /// The query over the navmesh of `agent_type_id`, if one is loaded.
-    pub fn query(&self, agent_type_id: u32) -> Option<&NavMeshQuery2D> {
+    pub(crate) fn query(&self, agent_type_id: u32) -> Option<&NavMeshQuery2D> {
         self.queries.get(&agent_type_id)
     }
 
@@ -121,7 +122,7 @@ impl NavigationWorld2D {
     /// Bake-time statistics for the navmesh loaded for `agent_type_id`, or
     /// `None` when none is loaded. When obstacles have carved the navmesh,
     /// stats reflect the active carved mesh.
-    pub fn nav_mesh_stats(&self, agent_type_id: u32) -> Option<crate::nav_mesh::NavMeshStats2D> {
+    pub(crate) fn nav_mesh_stats(&self, agent_type_id: u32) -> Option<crate::nav_mesh::NavMeshStats2D> {
         let query = self.queries.get(&agent_type_id)?;
         let mesh = query.nav_mesh();
         let (bounds_min, bounds_max) = mesh.bounds();
@@ -142,11 +143,13 @@ impl NavigationWorld2D {
 
     /// Copy each agent type's costs into its query, and keep them for
     /// navmeshes loaded later.
-    #[doc(hidden)]
-    pub fn sync_area_costs(&mut self, costs: &NavAreaCosts) {
+    pub(crate) fn sync_area_costs(&mut self, costs: &NavAreaCosts) {
         self.area_costs = costs.clone();
         for (agent_type_id, query) in &mut self.queries {
-            query.set_area_costs(self.area_costs.costs(*agent_type_id));
+            query.set_area_costs(acacia_navigation::engine::area_costs_for_agent(
+                &self.area_costs,
+                *agent_type_id,
+            ));
         }
     }
 
@@ -157,8 +160,7 @@ impl NavigationWorld2D {
     }
 
     /// Subtract already-expanded world-space footprints from the original mesh.
-    #[doc(hidden)]
-    pub fn recarve(&mut self, agent_type_id: u32, footprints: &[Vec<Vec2>]) {
+    pub(crate) fn recarve(&mut self, agent_type_id: u32, footprints: &[Vec<Vec2>]) {
         if footprints.is_empty() {
             self.clear_carved(agent_type_id);
             return;
@@ -200,7 +202,10 @@ impl NavigationWorld2D {
         match crate::bake_mesh::build_mesh(agent_type_id, polygons, base.max_verts_per_poly) {
             Ok(mesh) => {
                 let mut query = NavMeshQuery2D::new(Arc::new(mesh));
-                query.set_area_costs(self.area_costs.costs(agent_type_id));
+                query.set_area_costs(acacia_navigation::engine::area_costs_for_agent(
+                    &self.area_costs,
+                    agent_type_id,
+                ));
                 self.queries.insert(agent_type_id, query);
             }
             Err(BakeError2D::NoWalkableArea) => {
@@ -215,14 +220,16 @@ impl NavigationWorld2D {
         self.bump_generation(agent_type_id);
     }
 
-    #[doc(hidden)]
-    pub fn clear_carved(&mut self, agent_type_id: u32) {
+    pub(crate) fn clear_carved(&mut self, agent_type_id: u32) {
         if self.carved_footprints.remove(&agent_type_id).is_none() {
             return;
         }
         if let Some(base) = self.base_meshes.get(&agent_type_id) {
             let mut query = NavMeshQuery2D::new(base.clone());
-            query.set_area_costs(self.area_costs.costs(agent_type_id));
+            query.set_area_costs(acacia_navigation::engine::area_costs_for_agent(
+                &self.area_costs,
+                agent_type_id,
+            ));
             self.queries.insert(agent_type_id, query);
             self.bump_generation(agent_type_id);
         }
@@ -236,7 +243,7 @@ impl NavigationWorld2D {
     }
 
     /// [`Self::find_path`] on a worker thread.
-    pub fn find_path_async(&self, start: Vec2, goal: Vec2, agent_type_id: u32) -> PathHandle2D {
+    pub(crate) fn find_path_async(&self, start: Vec2, goal: Vec2, agent_type_id: u32) -> PathHandle2D {
         let Some(query) = self.query(agent_type_id).cloned() else {
             return PathHandle2D::ready_empty();
         };
@@ -252,7 +259,7 @@ impl NavigationWorld2D {
 
     /// [`NavMeshQuery2D::raycast`] for `agent_type_id`; `None` when no
     /// navmesh is loaded for it.
-    pub fn raycast(&self, start: Vec2, end: Vec2, agent_type_id: u32) -> Option<NavMeshRaycastResult2D> {
+    pub(crate) fn raycast(&self, start: Vec2, end: Vec2, agent_type_id: u32) -> Option<NavMeshRaycastResult2D> {
         Some(self.query(agent_type_id)?.raycast(start, end))
     }
 

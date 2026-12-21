@@ -59,7 +59,7 @@ impl NavMeshQuery2D {
     pub fn new(nav_mesh: Arc<NavMesh2D>) -> Self {
         Self {
             nav_mesh,
-            area_costs: *NavAreaCosts::default().costs(0),
+            area_costs: *acacia_navigation::engine::area_costs_for_agent(&NavAreaCosts::default(), 0),
         }
     }
 

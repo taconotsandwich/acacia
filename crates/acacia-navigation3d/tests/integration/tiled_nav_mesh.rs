@@ -11,7 +11,7 @@ use acacia_navigation3d::nav_mesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::query::NavMeshQuery3D;
 use acacia_navigation3d::tiled::{
     TileCoord,
-    format::{NavMeshTile, read_tile, write_tile},
+    format::{read_tile, write_tile},
     mesh::TiledNavMesh,
     query::TiledNavMeshQuery,
 };
@@ -95,7 +95,7 @@ fn split_into_tiled(mesh: &NavMesh3D, tile_size: f32, cols: i32, rows: i32) -> T
     for z in 0..rows {
         for x in 0..cols {
             let coord = TileCoord::new(x, z);
-            let tile = NavMeshTile::from_nav_mesh(mesh, coord, tile_size);
+            let tile = acacia_navigation3d::engine::tile_from_nav_mesh(mesh, coord, tile_size);
             tiled.load_tile(coord, tile);
         }
     }
@@ -156,21 +156,26 @@ fn portal_pairs_match_across_tiles() {
     let mut portal_count = 0;
     for coord in tiled.loaded_tiles() {
         let tile = tiled.tile(coord).unwrap();
-        for portal in tile.portals() {
+        for portal in acacia_navigation3d::engine::tile_portals(&tile) {
             portal_count += 1;
             // Verify a matching reverse portal exists on the neighbor.
             let neighbor = tiled
                 .tile(portal.to_tile)
                 .expect("neighbor must be loaded for this test");
-            let matches = neighbor.portals().iter().any(|other| {
-                other.to_tile == coord
-                    && approx_eq(other.edge_a, portal.edge_b)
-                    && approx_eq(other.edge_b, portal.edge_a)
-            }) || neighbor.portals().iter().any(|other| {
-                other.to_tile == coord
-                    && approx_eq(other.edge_a, portal.edge_a)
-                    && approx_eq(other.edge_b, portal.edge_b)
-            });
+            let matches = acacia_navigation3d::engine::tile_portals(&neighbor)
+                .iter()
+                .any(|other| {
+                    other.to_tile == coord
+                        && approx_eq(other.edge_a, portal.edge_b)
+                        && approx_eq(other.edge_b, portal.edge_a)
+                })
+                || acacia_navigation3d::engine::tile_portals(&neighbor)
+                    .iter()
+                    .any(|other| {
+                        other.to_tile == coord
+                            && approx_eq(other.edge_a, portal.edge_a)
+                            && approx_eq(other.edge_b, portal.edge_b)
+                    });
             assert!(
                 matches,
                 "no matching portal on neighbor {:?} for {:?}",
@@ -193,11 +198,11 @@ fn unloaded_tile_blocks_paths() {
     // Load (0,0) and (1,0). Don't load (0,1).
     tiled.load_tile(
         TileCoord::new(0, 0),
-        NavMeshTile::from_nav_mesh(&mesh, TileCoord::new(0, 0), tile_size),
+        acacia_navigation3d::engine::tile_from_nav_mesh(&mesh, TileCoord::new(0, 0), tile_size),
     );
     tiled.load_tile(
         TileCoord::new(1, 0),
-        NavMeshTile::from_nav_mesh(&mesh, TileCoord::new(1, 0), tile_size),
+        acacia_navigation3d::engine::tile_from_nav_mesh(&mesh, TileCoord::new(1, 0), tile_size),
     );
     let q = TiledNavMeshQuery::new(Arc::new(tiled));
 
@@ -219,7 +224,10 @@ fn load_unload_mutates_query_results() {
     let tile_size = 10.0;
     let tiled = Arc::new(TiledNavMesh::new(tile_size, 0));
     let coord = TileCoord::new(0, 0);
-    tiled.load_tile(coord, NavMeshTile::from_nav_mesh(&mesh, coord, tile_size));
+    tiled.load_tile(
+        coord,
+        acacia_navigation3d::engine::tile_from_nav_mesh(&mesh, coord, tile_size),
+    );
     let pos = Vec3::new(5.0, 0.0, 5.0);
 
     // Build the query over the shared Arc so we can verify that mutations
@@ -327,7 +335,10 @@ fn funnel_across_three_tiles_matches_single_mesh() {
     let tiled = TiledNavMesh::new(tile_size, 0);
     for x in 0..3 {
         let coord = TileCoord::new(x, 0);
-        tiled.load_tile(coord, NavMeshTile::from_nav_mesh(&mesh, coord, tile_size));
+        tiled.load_tile(
+            coord,
+            acacia_navigation3d::engine::tile_from_nav_mesh(&mesh, coord, tile_size),
+        );
     }
 
     let single = NavMeshQuery3D::new(Arc::new(mesh));
@@ -386,7 +397,10 @@ fn single_triangle_tiled(verts: [Vec3; 3]) -> TiledNavMesh {
     let tile_size = 10.0;
     let coord = TileCoord::new(0, 0);
     let tiled = TiledNavMesh::new(tile_size, 0);
-    tiled.load_tile(coord, NavMeshTile::from_nav_mesh(&mesh, coord, tile_size));
+    tiled.load_tile(
+        coord,
+        acacia_navigation3d::engine::tile_from_nav_mesh(&mesh, coord, tile_size),
+    );
     tiled
 }
 
@@ -487,7 +501,10 @@ fn cross_tile_funnel_omits_goal_when_distance_squared_equals_threshold() {
     let tile_size = 10.0;
     let tiled = TiledNavMesh::new(tile_size, 0);
     for coord in [TileCoord::new(-1, 0), TileCoord::new(0, 0), TileCoord::new(0, -1)] {
-        tiled.load_tile(coord, NavMeshTile::from_nav_mesh(&mesh, coord, tile_size));
+        tiled.load_tile(
+            coord,
+            acacia_navigation3d::engine::tile_from_nav_mesh(&mesh, coord, tile_size),
+        );
     }
 
     let query = TiledNavMeshQuery::new(Arc::new(tiled));

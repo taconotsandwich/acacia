@@ -13,7 +13,6 @@ use std::sync::Arc;
 
 use acacia_core::Entity;
 use acacia_navigation::area::AREA_WALKABLE;
-use acacia_navigation::area_costs::NavAreaCosts;
 use acacia_navigation::settings::NavigationSettings;
 use acacia_navigation::{
     agent_type::AgentType,
@@ -64,7 +63,7 @@ fn single_quad_nav_mesh() -> NavMesh3D {
 
 fn loaded_world() -> NavigationWorld3D {
     let mut world = NavigationWorld3D::new();
-    world.load_nav_mesh(0, single_quad_nav_mesh());
+    acacia_navigation3d::engine::load_nav_mesh(&mut world, 0, single_quad_nav_mesh());
     world
 }
 

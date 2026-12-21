@@ -62,14 +62,14 @@ fn rebake_full_coverage_matches_full_bake() {
     builder.add_surface(quad_surface(Vec3::ZERO, 10.0));
     let agent = AgentType::default();
     let settings = small_grid_settings();
-    let initial = builder.bake(&agent, &settings).expect("initial bake");
+    let initial = acacia_navigation3d::engine::builder_bake(&builder, &agent, &settings).expect("initial bake");
 
     // Dirty AABB covers the entire input footprint -- the rebake must fall
     // back to a full bake and produce something identical to a fresh bake
     // from scratch.
     let big = Aabb3D::from_min_max(Vec3::new(-100.0, -100.0, -100.0), Vec3::new(100.0, 100.0, 100.0));
     let rebake = rebake_region(&builder, &agent, &settings, &initial, big).expect("rebake");
-    let fresh = builder.bake(&agent, &settings).expect("fresh bake");
+    let fresh = acacia_navigation3d::engine::builder_bake(&builder, &agent, &settings).expect("fresh bake");
     assert_eq!(
         rebake.polygons().len(),
         fresh.polygons().len(),
@@ -92,7 +92,7 @@ fn rebake_with_obstacle_carves_only_dirty_region() {
     builder.add_surface(quad_surface(Vec3::ZERO, 20.0));
     let agent = AgentType::default();
     let settings = small_grid_settings();
-    let initial = builder.bake(&agent, &settings).expect("initial bake");
+    let initial = acacia_navigation3d::engine::builder_bake(&builder, &agent, &settings).expect("initial bake");
     // Snapshot the polygon centroids that lie outside the planned dirty
     // rectangle. After the rebake, those centroids must still be reachable
     // (the polygons outside the dirty region must be preserved).
@@ -140,7 +140,7 @@ fn rebake_keeps_seam_neighbor_links_valid() {
     builder.add_surface(quad_surface(Vec3::ZERO, 20.0));
     let agent = AgentType::default();
     let settings = small_grid_settings();
-    let initial = builder.bake(&agent, &settings).expect("initial bake");
+    let initial = acacia_navigation3d::engine::builder_bake(&builder, &agent, &settings).expect("initial bake");
 
     // Rebake a sub-rect. The resulting mesh must have a valid
     // neighbor->reverse-neighbor relationship on every interior edge.
@@ -155,7 +155,7 @@ fn rebake_preserves_cluster_index() {
     builder.add_surface(quad_surface(Vec3::ZERO, 30.0));
     let agent = AgentType::default();
     let settings = small_grid_settings();
-    let initial = builder.bake(&agent, &settings).expect("initial bake");
+    let initial = acacia_navigation3d::engine::builder_bake(&builder, &agent, &settings).expect("initial bake");
     let dirty = Aabb3D::from_min_max(Vec3::new(10.0, -1.0, 10.0), Vec3::new(20.0, 1.0, 20.0));
     let after = rebake_region(&builder, &agent, &settings, &initial, dirty).expect("rebake");
 
@@ -174,7 +174,7 @@ fn rebake_pathfinding_round_trip_across_seam() {
     builder.add_surface(quad_surface(Vec3::ZERO, 30.0));
     let agent = AgentType::default();
     let settings = small_grid_settings();
-    let initial = builder.bake(&agent, &settings).expect("initial bake");
+    let initial = acacia_navigation3d::engine::builder_bake(&builder, &agent, &settings).expect("initial bake");
     let dirty = Aabb3D::from_min_max(Vec3::new(10.0, -1.0, 10.0), Vec3::new(20.0, 1.0, 20.0));
     let after = rebake_region(&builder, &agent, &settings, &initial, dirty).expect("rebake");
 
@@ -212,13 +212,13 @@ fn rebake_with_larger_than_input_aabb_falls_back_to_full_bake() {
     builder.add_surface(quad_surface(Vec3::ZERO, 5.0));
     let agent = AgentType::default();
     let settings = small_grid_settings();
-    let initial = builder.bake(&agent, &settings).expect("initial bake");
+    let initial = acacia_navigation3d::engine::builder_bake(&builder, &agent, &settings).expect("initial bake");
 
     // Dirty AABB many times larger than the input -- must still produce a
     // working mesh equivalent to a full bake.
     let huge = Aabb3D::from_min_max(Vec3::new(-1000.0, -1000.0, -1000.0), Vec3::new(1000.0, 1000.0, 1000.0));
     let after = rebake_region(&builder, &agent, &settings, &initial, huge).expect("rebake");
-    let fresh = builder.bake(&agent, &settings).expect("fresh bake");
+    let fresh = acacia_navigation3d::engine::builder_bake(&builder, &agent, &settings).expect("fresh bake");
     assert_eq!(after.polygons().len(), fresh.polygons().len());
 }
 
@@ -228,7 +228,7 @@ fn rebake_with_empty_aabb_returns_existing_unchanged() {
     builder.add_surface(quad_surface(Vec3::ZERO, 10.0));
     let agent = AgentType::default();
     let settings = small_grid_settings();
-    let initial = builder.bake(&agent, &settings).expect("initial bake");
+    let initial = acacia_navigation3d::engine::builder_bake(&builder, &agent, &settings).expect("initial bake");
 
     // Inverted box (min > max on each axis).
     let empty = Aabb3D {
@@ -246,7 +246,7 @@ fn rebake_with_zero_volume_aabb_returns_existing_unchanged() {
     builder.add_surface(quad_surface(Vec3::ZERO, 10.0));
     let agent = AgentType::default();
     let settings = small_grid_settings();
-    let initial = builder.bake(&agent, &settings).expect("initial bake");
+    let initial = acacia_navigation3d::engine::builder_bake(&builder, &agent, &settings).expect("initial bake");
 
     // Degenerate: min == max.
     let degenerate = Aabb3D::from_min_max(Vec3::new(5.0, 0.0, 5.0), Vec3::new(5.0, 0.0, 5.0));
@@ -260,7 +260,7 @@ fn rebake_result_anav_round_trip() {
     builder.add_surface(quad_surface(Vec3::ZERO, 15.0));
     let agent = AgentType::default();
     let settings = small_grid_settings();
-    let initial = builder.bake(&agent, &settings).expect("initial bake");
+    let initial = acacia_navigation3d::engine::builder_bake(&builder, &agent, &settings).expect("initial bake");
 
     builder.add_obstacle(BakeObstacle {
         shape: ObstacleShape3D::Box {

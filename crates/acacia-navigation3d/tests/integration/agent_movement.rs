@@ -98,7 +98,7 @@ fn make_test_app() -> App {
 fn install_flat_nav_mesh(app: &mut App, width: usize, depth: usize) {
     let mesh = flat_grid_nav_mesh(width, depth);
     let nav = app.world.resource_mut::<NavigationWorld3D>();
-    nav.load_nav_mesh(0, mesh);
+    acacia_navigation3d::engine::load_nav_mesh(nav, 0, mesh);
 }
 
 fn spawn_agent_entity(app: &mut App, position: Vec3, agent: NavMeshAgent3D) -> acacia_core::Entity {
@@ -143,10 +143,10 @@ fn agent_reaches_destination_on_flat_nav_mesh() {
     install_flat_nav_mesh(&mut app, 20, 20);
 
     let mut agent = NavMeshAgent3D::default();
-    agent.speed = 4.0;
-    agent.stopping_distance = 0.5;
-    agent.avoidance_enabled = false;
-    agent.acceleration = 100.0;
+    agent.set_speed(4.0);
+    agent.set_stopping_distance(0.5);
+    agent.set_avoidance_enabled(false);
+    agent.set_acceleration(100.0);
     agent.set_destination(Vec3::new(15.0, 0.0, 15.0));
 
     let entity = spawn_agent_entity(&mut app, Vec3::new(1.0, 0.0, 1.0), agent);
@@ -175,9 +175,9 @@ fn agent_with_avoidance_disabled_skips_rvo() {
     install_flat_nav_mesh(&mut app, 10, 10);
 
     let mut agent = NavMeshAgent3D::default();
-    agent.speed = 3.0;
-    agent.avoidance_enabled = false;
-    agent.acceleration = 100.0;
+    agent.set_speed(3.0);
+    agent.set_avoidance_enabled(false);
+    agent.set_acceleration(100.0);
     agent.set_destination(Vec3::new(8.0, 0.0, 5.0));
 
     let entity = spawn_agent_entity(&mut app, Vec3::new(2.0, 0.0, 5.0), agent);
@@ -219,11 +219,11 @@ fn agent_stops_within_stopping_distance() {
 
     let stop = 0.75_f32;
     let mut agent = NavMeshAgent3D::default();
-    agent.speed = 4.0;
-    agent.stopping_distance = stop;
-    agent.avoidance_enabled = false;
-    agent.acceleration = 100.0;
-    agent.auto_braking = true;
+    agent.set_speed(4.0);
+    agent.set_stopping_distance(stop);
+    agent.set_avoidance_enabled(false);
+    agent.set_acceleration(100.0);
+    agent.set_auto_braking(true);
     agent.set_destination(Vec3::new(8.0, 0.0, 5.0));
 
     let entity = spawn_agent_entity(&mut app, Vec3::new(1.0, 0.0, 5.0), agent);
@@ -249,9 +249,9 @@ fn agent_with_unreachable_destination_stops_safely() {
     install_flat_nav_mesh(&mut app, 10, 10);
 
     let mut agent = NavMeshAgent3D::default();
-    agent.agent_type_id = 99; // unused type
-    agent.speed = 4.0;
-    agent.avoidance_enabled = false;
+    agent.set_agent_type_id(99); // unused type
+    agent.set_speed(4.0);
+    agent.set_avoidance_enabled(false);
     agent.set_destination(Vec3::new(8.0, 0.0, 5.0));
 
     let entity = spawn_agent_entity(&mut app, Vec3::new(5.0, 0.0, 5.0), agent);
@@ -274,9 +274,9 @@ fn agent_velocity_never_exceeds_configured_speed() {
     install_flat_nav_mesh(&mut app, 10, 10);
 
     let mut agent = NavMeshAgent3D::default();
-    agent.speed = 10.0;
-    agent.acceleration = 1.0; // very slow ramp
-    agent.avoidance_enabled = false;
+    agent.set_speed(10.0);
+    agent.set_acceleration(1.0); // very slow ramp
+    agent.set_avoidance_enabled(false);
     agent.set_destination(Vec3::new(8.0, 0.0, 5.0));
 
     let entity = spawn_agent_entity(&mut app, Vec3::new(1.0, 0.0, 5.0), agent);
@@ -285,10 +285,10 @@ fn agent_velocity_never_exceeds_configured_speed() {
         tick(&mut app, 1);
         let agent = app.world.get_component::<NavMeshAgent3D>(entity).unwrap();
         assert!(
-            agent.velocity().length() <= agent.speed + 1e-3,
+            agent.velocity().length() <= agent.speed() + 1e-3,
             "velocity {:?} should not exceed configured speed {}",
             agent.velocity(),
-            agent.speed
+            agent.speed()
         );
     }
 }
@@ -350,7 +350,7 @@ fn an_agent_that_opts_out_of_avoidance_leaves_the_simulation() {
     app.world
         .get_component_mut::<NavMeshAgent3D>(entity)
         .unwrap()
-        .avoidance_enabled = false;
+        .set_avoidance_enabled(false);
     tick(&mut app, 1);
     assert!(
         app.world

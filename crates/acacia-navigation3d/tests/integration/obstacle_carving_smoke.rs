@@ -72,7 +72,7 @@ fn make_test_app() -> App {
     });
     app.add_plugin(NavigationPlugin3D);
     let nav = app.world.resource_mut::<NavigationWorld3D>();
-    nav.load_nav_mesh(0, flat_quad_grid(10));
+    acacia_navigation3d::engine::load_nav_mesh(nav, 0, flat_quad_grid(10));
     app
 }
 
@@ -106,13 +106,12 @@ fn spawn_obstacle(app: &mut App, pos: Vec3) -> acacia_core::Entity {
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,
     };
-    let obstacle = NavMeshObstacle3D {
-        shape: ObstacleShape3D::Box {
+    let obstacle = NavMeshObstacle3D::default()
+        .with_shape(ObstacleShape3D::Box {
             half_extents: Vec3::new(1.0, 1.0, 1.0),
-        },
-        carve: true,
-        carve_move_threshold: 0.1,
-    };
+        })
+        .with_carve(true)
+        .with_carve_move_threshold(0.1);
     app.world.insert(entity, local);
     app.world.insert(entity, global);
     app.world.insert(entity, obstacle);
@@ -136,10 +135,10 @@ fn agent_navigates_around_dynamically_placed_obstacle() {
     let mut app = make_test_app();
 
     let mut agent = NavMeshAgent3D::default();
-    agent.speed = 4.0;
-    agent.acceleration = 100.0;
-    agent.stopping_distance = 0.5;
-    agent.avoidance_enabled = false;
+    agent.set_speed(4.0);
+    agent.set_acceleration(100.0);
+    agent.set_stopping_distance(0.5);
+    agent.set_avoidance_enabled(false);
     agent.set_destination(Vec3::new(9.0, 0.0, 9.0));
     let agent_entity = spawn_agent(&mut app, Vec3::new(1.0, 0.0, 1.0), agent);
 
@@ -156,7 +155,7 @@ fn agent_navigates_around_dynamically_placed_obstacle() {
     // agent system runs again with the new mesh.
     tick(&mut app, 2);
     assert!(
-        app.world.resource::<NavigationWorld3D>().is_carved(0),
+        acacia_navigation3d::engine::is_carved(&app.world.resource::<NavigationWorld3D>(), 0),
         "obstacle spawn must trigger carving"
     );
 

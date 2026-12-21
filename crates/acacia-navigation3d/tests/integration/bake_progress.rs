@@ -45,11 +45,13 @@ fn small_quad_settings() -> NavMeshBakeSettings3D {
 fn progress_callback_observes_all_five_stages_plus_complete() {
     let stages: Arc<Mutex<Vec<BakeStage>>> = Arc::new(Mutex::new(Vec::new()));
     let stages_for_cb = Arc::clone(&stages);
-    let builder = small_quad_builder().with_progress_callback(Box::new(move |p| {
-        stages_for_cb.lock().unwrap().push(p.stage);
-    }));
-    let mesh = builder
-        .bake(&AgentType::default(), &small_quad_settings())
+    let builder = acacia_navigation3d::engine::builder_with_progress_callback(
+        small_quad_builder(),
+        Box::new(move |p| {
+            stages_for_cb.lock().unwrap().push(p.stage);
+        }),
+    );
+    let mesh = acacia_navigation3d::engine::builder_bake(&builder, &AgentType::default(), &small_quad_settings())
         .expect("bake should succeed");
     assert!(!mesh.polygons().is_empty(), "bake should produce polygons");
     let observed = stages.lock().unwrap().clone();
@@ -71,11 +73,13 @@ fn progress_callback_observes_all_five_stages_plus_complete() {
 fn progress_callback_fractions_are_monotonically_increasing() {
     let fractions: Arc<Mutex<Vec<f32>>> = Arc::new(Mutex::new(Vec::new()));
     let fractions_for_cb = Arc::clone(&fractions);
-    let builder = small_quad_builder().with_progress_callback(Box::new(move |p| {
-        fractions_for_cb.lock().unwrap().push(p.fraction);
-    }));
-    let _ = builder
-        .bake(&AgentType::default(), &small_quad_settings())
+    let builder = acacia_navigation3d::engine::builder_with_progress_callback(
+        small_quad_builder(),
+        Box::new(move |p| {
+            fractions_for_cb.lock().unwrap().push(p.fraction);
+        }),
+    );
+    let _ = acacia_navigation3d::engine::builder_bake(&builder, &AgentType::default(), &small_quad_settings())
         .expect("bake should succeed");
     let observed = fractions.lock().unwrap().clone();
     for pair in observed.windows(2) {
@@ -90,13 +94,17 @@ fn bake_async_progress_callback_runs_on_worker_thread() {
     let main_thread = std::thread::current().id();
     let worker_thread: Arc<Mutex<Option<std::thread::ThreadId>>> = Arc::new(Mutex::new(None));
     let worker_for_cb = Arc::clone(&worker_thread);
-    let builder = small_quad_builder().with_progress_callback(Box::new(move |_p| {
-        let mut slot = worker_for_cb.lock().unwrap();
-        if slot.is_none() {
-            *slot = Some(std::thread::current().id());
-        }
-    }));
-    let handle = builder.bake_async(&AgentType::default(), &small_quad_settings());
+    let builder = acacia_navigation3d::engine::builder_with_progress_callback(
+        small_quad_builder(),
+        Box::new(move |_p| {
+            let mut slot = worker_for_cb.lock().unwrap();
+            if slot.is_none() {
+                *slot = Some(std::thread::current().id());
+            }
+        }),
+    );
+    let handle =
+        acacia_navigation3d::engine::builder_bake_async(&builder, &AgentType::default(), &small_quad_settings());
     let _ = handle.wait().expect("async bake should succeed");
     let observed = *worker_thread.lock().unwrap();
     assert!(observed.is_some(), "callback should have fired at least once");
@@ -110,8 +118,8 @@ fn bake_async_progress_callback_runs_on_worker_thread() {
 #[test]
 fn bake_without_callback_succeeds_silently() {
     // Sanity check: omitting the callback must not break the bake.
-    let mesh = small_quad_builder()
-        .bake(&AgentType::default(), &small_quad_settings())
-        .expect("bake should succeed without progress callback");
+    let mesh =
+        acacia_navigation3d::engine::builder_bake(&small_quad_builder(), &AgentType::default(), &small_quad_settings())
+            .expect("bake should succeed without progress callback");
     assert!(!mesh.polygons().is_empty());
 }

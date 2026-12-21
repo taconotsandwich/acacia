@@ -91,7 +91,7 @@ fn make_triangle(verts: [u32; 3], neighbors: [u32; 3], area: u8) -> NavMeshPolyg
 fn setup_world_with_nav_mesh() -> World {
     let mut world = World::new();
     let mut nav = NavigationWorld3D::new();
-    nav.load_nav_mesh(0, flat_grid_nav_mesh(10, 10));
+    acacia_navigation3d::engine::load_nav_mesh(&mut nav, 0, flat_grid_nav_mesh(10, 10));
     world.insert_resource(nav);
     world
 }

@@ -47,7 +47,7 @@ fn find_path_with_start_equal_to_goal_returns_path_with_zero_or_one_waypoint() {
 #[test]
 fn find_path_with_goal_inside_carved_obstacle_returns_partial_or_empty() {
     let mut world = NavigationWorld3D::new();
-    world.load_nav_mesh(0, single_quad_nav_mesh());
+    acacia_navigation3d::engine::load_nav_mesh(&mut world, 0, single_quad_nav_mesh());
     // Carve a square obstacle covering the upper-right corner. The carved
     // mesh splits the quad; goal at (3.5, 0, 3.5) lands inside the carved
     // footprint.
@@ -57,7 +57,7 @@ fn find_path_with_goal_inside_carved_obstacle_returns_partial_or_empty() {
         Vec2::new(4.5, 4.5),
         Vec2::new(2.5, 4.5),
     ];
-    world.recarve(0, &[ObstacleVolume::unbounded(obstacle)]);
+    acacia_navigation3d::engine::recarve(&mut world, 0, &[ObstacleVolume::unbounded(obstacle)]);
     let path = world.find_path(Vec3::new(0.5, 0.0, 0.5), Vec3::new(3.5, 0.0, 3.5), 0);
     for wp in path.waypoints() {
         assert!(wp.is_finite(), "waypoint is non-finite: {wp:?}");

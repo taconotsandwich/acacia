@@ -77,10 +77,7 @@ pub extern "C" fn acacia_nav3d_tiled_bake_test_grid_tile(x: i32, z: i32, out_len
 }
 
 fn bake_test_grid_tile(x: i32, z: i32) -> (*mut u8, u32) {
-    use acacia_navigation3d::tiled::{
-        TileCoord,
-        format::{NavMeshTile, write_tile},
-    };
+    use acacia_navigation3d::tiled::{TileCoord, format::write_tile};
 
     if x < 0 || z < 0 || x as usize >= TEST_GRID_TILE_SPAN || z as usize >= TEST_GRID_TILE_SPAN {
         set_last_error("test grid tile coord out of range");
@@ -88,7 +85,7 @@ fn bake_test_grid_tile(x: i32, z: i32) -> (*mut u8, u32) {
     }
 
     let mesh = build_test_grid_nav_mesh();
-    let tile = NavMeshTile::from_nav_mesh(&mesh, TileCoord::new(x, z), TEST_GRID_TILE_SIZE);
+    let tile = acacia_navigation3d::engine::tile_from_nav_mesh(&mesh, TileCoord::new(x, z), TEST_GRID_TILE_SIZE);
     let bytes = write_tile(&tile).into_boxed_slice();
     TILE_BUFFERS
         .lock()

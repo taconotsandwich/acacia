@@ -213,7 +213,7 @@ pub extern "C" fn acacia_nav3d_tiled_tick_streaming(
             return false;
         };
         let runtime = streaming_runtime();
-        let result = tiled.tick_streaming(runtime.handle());
+        let result = acacia_navigation3d::engine::tiled_tick_streaming(&tiled, runtime.handle());
         for (out, value) in [
             (out_loaded, result.loaded),
             (out_unloaded, result.unloaded),

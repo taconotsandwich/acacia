@@ -32,7 +32,7 @@ fn simple_nav_mesh() -> NavMesh3D {
 fn world_with_nav(agent_type_id: u32) -> World {
     let mut world = World::new();
     let mut nav = NavigationWorld3D::new();
-    nav.load_nav_mesh(agent_type_id, simple_nav_mesh());
+    acacia_navigation3d::engine::load_nav_mesh(&mut nav, agent_type_id, simple_nav_mesh());
     world.insert_resource(nav);
     world.insert_resource(NavDebugConfig::default());
     world.insert_resource(NavDebugDrawBuffer::new());
@@ -59,9 +59,7 @@ fn loaded_agent_types_returns_count_and_writes_buffer() {
 #[test]
 fn loaded_agent_types_truncated_reports_the_total_and_succeeds() {
     let mut world = world_with_nav(7);
-    world
-        .resource_mut::<NavigationWorld3D>()
-        .load_nav_mesh(8, simple_nav_mesh());
+    acacia_navigation3d::engine::load_nav_mesh(world.resource_mut::<NavigationWorld3D>(), 8, simple_nav_mesh());
     enter_world(&mut world, |_| {
         let mut buf = [0u32; 1];
         // SAFETY: `buf` holds 1 writable `u32` slot.

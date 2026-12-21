@@ -52,7 +52,9 @@ pub extern "C" fn acacia_nav_agent3d_set_destination(entity: FfiEntity, target: 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent3d_reset_path(entity: FfiEntity) -> StatusCode {
-    acacia_ffi_abi::guard(|| agent_mutate::<NavMeshAgent3D>(entity, MISSING_AGENT, NavMeshAgent3D::reset_path))
+    acacia_ffi_abi::guard(|| {
+        agent_mutate::<NavMeshAgent3D>(entity, "NavMeshAgent3D", MISSING_AGENT, NavMeshAgent3D::reset_path)
+    })
 }
 
 /// Move the entity by a relative offset without touching its destination or cached path.
@@ -72,7 +74,10 @@ pub extern "C" fn acacia_nav_agent3d_move_by(entity: FfiEntity, offset: FfiVec3)
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent3d_warp(entity: FfiEntity, position: FfiVec3) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        agent_mutate::<NavMeshAgent3D>(entity, MISSING_AGENT, |agent| agent.warp(vec3_from_ffi(position)))
+        let position = vec3_from_ffi(position);
+        agent_mutate::<NavMeshAgent3D>(entity, "NavMeshAgent3D", MISSING_AGENT, move |agent| {
+            agent.warp(position)
+        })
     })
 }
 
@@ -81,7 +86,12 @@ pub extern "C" fn acacia_nav_agent3d_warp(entity: FfiEntity, position: FfiVec3) 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent3d_complete_off_mesh_link(entity: FfiEntity) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        agent_mutate::<NavMeshAgent3D>(entity, MISSING_AGENT, NavMeshAgent3D::complete_off_mesh_link)
+        agent_mutate::<NavMeshAgent3D>(
+            entity,
+            "NavMeshAgent3D",
+            MISSING_AGENT,
+            NavMeshAgent3D::complete_off_mesh_link,
+        )
     })
 }
 
@@ -138,14 +148,14 @@ pub extern "C" fn acacia_nav_agent3d_get_current_off_mesh_link(
     acacia_ffi_abi::guard(|| {
         read_agent_option::<NavMeshAgent3D, _>(entity, out_data, "out_data", MISSING_AGENT, |agent| {
             agent.current_off_mesh_link().map(|link| FfiOffMeshLinkData {
-                start: vec3_to_ffi(link.start),
-                end: vec3_to_ffi(link.end),
-                bidirectional: link.bidirectional as u8,
-                area: link.area,
+                start: vec3_to_ffi(link.start()),
+                end: vec3_to_ffi(link.end()),
+                bidirectional: link.bidirectional() as u8,
+                area: link.area(),
                 _pad0: 0,
                 _pad1: 0,
-                width: link.width,
-                tag_len: link.tag.len() as u32,
+                width: link.width(),
+                tag_len: link.tag().len() as u32,
             })
         })
     })
@@ -177,7 +187,7 @@ pub unsafe extern "C" fn acacia_nav_agent3d_get_current_off_mesh_link_tag(
         let tag = with_world(|world| {
             world
                 .get_component::<NavMeshAgent3D>(e)
-                .map(|agent| agent.current_off_mesh_link().map(|l| l.tag.clone()))
+                .map(|agent| agent.current_off_mesh_link().map(|l| l.tag().to_string()))
         });
         let tag = match tag {
             Some(Some(Some(t))) => t,

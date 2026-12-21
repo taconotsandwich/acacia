@@ -66,8 +66,7 @@ fn bake_tiled_emits_tiles_for_full_aabb() {
     let builder = build_builder_with_flat_surface(64.0);
     let agent = AgentType::default();
     let settings = default_bake_settings();
-    let output: TiledBakeOutput = builder
-        .bake_tiled(32.0, &agent, &settings)
+    let output: TiledBakeOutput = acacia_navigation3d::engine::builder_bake_tiled(&builder, 32.0, &agent, &settings)
         .expect("bake_tiled should succeed");
 
     assert_eq!(output.tile_size, 32.0);
@@ -108,10 +107,11 @@ fn bake_tiled_poly_count_sum_equals_full_bake() {
     let agent = AgentType::default();
     let settings = default_bake_settings();
 
-    let full_mesh = builder.bake(&agent, &settings).expect("full bake");
+    let full_mesh = acacia_navigation3d::engine::builder_bake(&builder, &agent, &settings).expect("full bake");
     let full_polys = full_mesh.polygons().len();
 
-    let output = builder.bake_tiled(32.0, &agent, &settings).expect("tiled bake");
+    let output =
+        acacia_navigation3d::engine::builder_bake_tiled(&builder, 32.0, &agent, &settings).expect("tiled bake");
     let mut tiled_polys = 0_usize;
     for bytes in output.tiles.values() {
         let tile = read_tile(bytes).expect("tile decode");
@@ -131,7 +131,8 @@ fn bake_tiled_portals_have_matching_endpoints() {
     let builder = build_builder_with_flat_surface(64.0);
     let agent = AgentType::default();
     let settings = default_bake_settings();
-    let output = builder.bake_tiled(32.0, &agent, &settings).expect("tiled bake");
+    let output =
+        acacia_navigation3d::engine::builder_bake_tiled(&builder, 32.0, &agent, &settings).expect("tiled bake");
 
     // Decode every tile up-front so we can index endpoints across the set.
     let mut tiles: std::collections::HashMap<TileCoord, NavMeshTile> = std::collections::HashMap::new();
@@ -152,7 +153,7 @@ fn bake_tiled_portals_have_matching_endpoints() {
     let mut total_portals = 0_usize;
     let mut matched_portals = 0_usize;
     for (from_coord, tile) in &tiles {
-        for portal in tile.portals() {
+        for portal in acacia_navigation3d::engine::tile_portals(tile) {
             total_portals += 1;
             let neighbor = match tiles.get(&portal.to_tile) {
                 Some(n) => n,
@@ -165,7 +166,7 @@ fn bake_tiled_portals_have_matching_endpoints() {
                     );
                 }
             };
-            let found = neighbor.portals().iter().any(|q| {
+            let found = acacia_navigation3d::engine::tile_portals(neighbor).iter().any(|q| {
                 q.to_tile == *from_coord
                     && ((close(q.edge_a, portal.edge_a) && close(q.edge_b, portal.edge_b))
                         || (close(q.edge_a, portal.edge_b) && close(q.edge_b, portal.edge_a)))
@@ -192,15 +193,16 @@ fn bake_tiled_equals_manual_split() {
     let agent = AgentType::default();
     let settings = default_bake_settings();
 
-    let full_mesh = builder.bake(&agent, &settings).expect("full bake");
-    let output = builder.bake_tiled(32.0, &agent, &settings).expect("tiled bake");
+    let full_mesh = acacia_navigation3d::engine::builder_bake(&builder, &agent, &settings).expect("full bake");
+    let output =
+        acacia_navigation3d::engine::builder_bake_tiled(&builder, 32.0, &agent, &settings).expect("tiled bake");
 
     for x in 0..2 {
         for z in 0..2 {
             let coord = TileCoord::new(x, z);
             let bytes = output.tiles.get(&coord).expect("tile must exist");
             let bake_tile = read_tile(bytes).expect("tile decode");
-            let manual_tile = NavMeshTile::from_nav_mesh(&full_mesh, coord, 32.0);
+            let manual_tile = acacia_navigation3d::engine::tile_from_nav_mesh(&full_mesh, coord, 32.0);
             // Compare polygon count (the polygon partition is deterministic;
             // bytes must also match because we use the same write_tile path).
             assert_eq!(
@@ -210,8 +212,8 @@ fn bake_tiled_equals_manual_split() {
                 coord
             );
             assert_eq!(
-                bake_tile.portals().len(),
-                manual_tile.portals().len(),
+                acacia_navigation3d::engine::tile_portals(&bake_tile).len(),
+                acacia_navigation3d::engine::tile_portals(&manual_tile).len(),
                 "portal count mismatch at tile {:?}",
                 coord
             );
@@ -238,10 +240,11 @@ fn bake_tiled_load_then_pathfind_matches_full_mesh() {
     let agent = AgentType::default();
     let settings = default_bake_settings();
 
-    let full_mesh = builder.bake(&agent, &settings).expect("full bake");
+    let full_mesh = acacia_navigation3d::engine::builder_bake(&builder, &agent, &settings).expect("full bake");
     let full_query = NavMeshQuery3D::new(Arc::new(full_mesh));
 
-    let output = builder.bake_tiled(32.0, &agent, &settings).expect("tiled bake");
+    let output =
+        acacia_navigation3d::engine::builder_bake_tiled(&builder, 32.0, &agent, &settings).expect("tiled bake");
     let tiled = Arc::new(TiledNavMesh::new(output.tile_size, agent.id));
     for bytes in output.tiles.values() {
         let tile = read_tile(bytes).expect("tile blob must decode");
@@ -288,8 +291,7 @@ fn bake_tiled_obstacle_at_tile_seam_allows_diagonal_path() {
     let agent = AgentType::default();
     let settings = default_bake_settings();
 
-    let output = builder
-        .bake_tiled(32.0, &agent, &settings)
+    let output = acacia_navigation3d::engine::builder_bake_tiled(&builder, 32.0, &agent, &settings)
         .expect("bake_tiled should succeed");
     let tiled = Arc::new(TiledNavMesh::new(output.tile_size, agent.id));
     for bytes in output.tiles.values() {
@@ -320,7 +322,7 @@ fn bake_single_mesh_obstacle_at_seam_allows_diagonal_path() {
     let agent = AgentType::default();
     let settings = default_bake_settings();
 
-    let mesh = builder.bake(&agent, &settings).expect("bake should succeed");
+    let mesh = acacia_navigation3d::engine::builder_bake(&builder, &agent, &settings).expect("bake should succeed");
     let query = NavMeshQuery3D::new(Arc::new(mesh));
 
     let start = Vec3::new(2.0, 0.0, 2.0);
@@ -335,19 +337,16 @@ fn bake_tiled_invalid_tile_size_returns_error() {
     let builder = build_builder_with_flat_surface(64.0);
     let agent = AgentType::default();
     let settings = default_bake_settings();
-    let err = builder
-        .bake_tiled(0.0, &agent, &settings)
+    let err = acacia_navigation3d::engine::builder_bake_tiled(&builder, 0.0, &agent, &settings)
         .expect_err("tile_size = 0 must be rejected");
     match err {
         BakeError3D::InvalidSettings { .. } => {}
         other => panic!("expected InvalidSettings, got {:?}", other),
     }
-    let err = builder
-        .bake_tiled(-1.0, &agent, &settings)
+    let err = acacia_navigation3d::engine::builder_bake_tiled(&builder, -1.0, &agent, &settings)
         .expect_err("tile_size < 0 must be rejected");
     assert!(matches!(err, BakeError3D::InvalidSettings { .. }));
-    let err = builder
-        .bake_tiled(f32::NAN, &agent, &settings)
+    let err = acacia_navigation3d::engine::builder_bake_tiled(&builder, f32::NAN, &agent, &settings)
         .expect_err("NaN tile_size must be rejected");
     assert!(matches!(err, BakeError3D::InvalidSettings { .. }));
 }
@@ -360,8 +359,7 @@ fn bake_tiled_empty_mesh_returns_error() {
     let builder = NavMeshBuilder3D::new();
     let agent = AgentType::default();
     let settings = default_bake_settings();
-    let err = builder
-        .bake_tiled(32.0, &agent, &settings)
+    let err = acacia_navigation3d::engine::builder_bake_tiled(&builder, 32.0, &agent, &settings)
         .expect_err("empty builder must error");
     assert!(matches!(err, BakeError3D::NoGeometry));
 }
@@ -398,7 +396,7 @@ fn bake_tiled_with_obstacle_splits_polygons_consistently() {
 
     // Full-bake reference: the obstacle's footprint must remove polygons
     // around the (32, 32) seam.
-    let full_mesh = builder.bake(&agent, &settings).expect("full bake");
+    let full_mesh = acacia_navigation3d::engine::builder_bake(&builder, &agent, &settings).expect("full bake");
     let full_polys = full_mesh.polygons().len();
 
     // Compare to an obstacle-free bake to confirm the obstacle actually
@@ -406,7 +404,8 @@ fn bake_tiled_with_obstacle_splits_polygons_consistently() {
     // the test would tell us nothing about the carving path.
     let mut control_builder = NavMeshBuilder3D::new();
     control_builder.add_surface(flat_surface(64.0));
-    let control_mesh = control_builder.bake(&agent, &settings).expect("control bake");
+    let control_mesh =
+        acacia_navigation3d::engine::builder_bake(&control_builder, &agent, &settings).expect("control bake");
     assert_ne!(
         full_polys,
         control_mesh.polygons().len(),
@@ -416,7 +415,8 @@ fn bake_tiled_with_obstacle_splits_polygons_consistently() {
     // Tiled bake must produce the same total polygon count as the full
     // bake. (`from_nav_mesh` is a strict centroid partition, so each poly
     // ends up in exactly one tile.)
-    let output: TiledBakeOutput = builder.bake_tiled(32.0, &agent, &settings).expect("tiled bake");
+    let output: TiledBakeOutput =
+        acacia_navigation3d::engine::builder_bake_tiled(&builder, 32.0, &agent, &settings).expect("tiled bake");
     let mut tiled_polys = 0usize;
     let mut tiles: std::collections::HashMap<TileCoord, NavMeshTile> = std::collections::HashMap::new();
     for (coord, bytes) in &output.tiles {
@@ -439,11 +439,11 @@ fn bake_tiled_with_obstacle_splits_polygons_consistently() {
             && (a.z - b.z).abs() <= PORTAL_EDGE_EPS
     };
     for (from_coord, tile) in &tiles {
-        for portal in tile.portals() {
+        for portal in acacia_navigation3d::engine::tile_portals(tile) {
             let neighbor = tiles
                 .get(&portal.to_tile)
                 .expect("portal must reference an emitted tile");
-            let found = neighbor.portals().iter().any(|q| {
+            let found = acacia_navigation3d::engine::tile_portals(neighbor).iter().any(|q| {
                 q.to_tile == *from_coord
                     && ((close(q.edge_a, portal.edge_a) && close(q.edge_b, portal.edge_b))
                         || (close(q.edge_a, portal.edge_b) && close(q.edge_b, portal.edge_a)))
@@ -477,14 +477,13 @@ fn bake_tiled_with_area_modifier_preserves_area_ids() {
     let agent = AgentType::default();
     let settings = default_bake_settings();
 
-    let output = builder
-        .bake_tiled(32.0, &agent, &settings)
+    let output = acacia_navigation3d::engine::builder_bake_tiled(&builder, 32.0, &agent, &settings)
         .expect("tiled bake with area modifier");
 
     let mut total_road_polys = 0usize;
     for bytes in output.tiles.values() {
         let tile = read_tile(bytes).expect("tile decode");
-        for poly in tile.mesh().polygons() {
+        for poly in acacia_navigation3d::engine::tile_mesh(&tile).polygons() {
             if poly.area == ROAD_AREA {
                 total_road_polys += 1;
             }
@@ -509,18 +508,18 @@ fn bake_tiled_with_off_mesh_link_assigns_to_tile() {
     {
         let mut builder = NavMeshBuilder3D::new();
         builder.add_surface(flat_surface(64.0));
-        builder.add_off_mesh_link(OffMeshLink {
-            start: Vec3::new(4.0, 0.0, 4.0),
-            end: Vec3::new(8.0, 0.0, 8.0),
-            bidirectional: true,
-            area: 2, // AREA_JUMP
-            width: 1.0,
-            tag: String::new(),
-        });
+        builder.add_off_mesh_link(
+            OffMeshLink::default()
+                .with_start(Vec3::new(4.0, 0.0, 4.0))
+                .with_end(Vec3::new(8.0, 0.0, 8.0))
+                .with_bidirectional(true)
+                .with_area(2)
+                .with_width(1.0)
+                .with_tag(String::new()),
+        );
         let agent = AgentType::default();
         let settings = default_bake_settings();
-        let output = builder
-            .bake_tiled(32.0, &agent, &settings)
+        let output = acacia_navigation3d::engine::builder_bake_tiled(&builder, 32.0, &agent, &settings)
             .expect("bake with off-mesh link");
 
         // `NavMeshTile::from_nav_mesh` (the wrap-and-split splitter) does not
@@ -539,7 +538,9 @@ fn bake_tiled_with_off_mesh_link_assigns_to_tile() {
             // Off-mesh links are currently elided per the v1 splitter
             // contract documented in `partition_nav_mesh_into_tile`.
             assert!(
-                tile.mesh().off_mesh_links().is_empty(),
+                acacia_navigation3d::engine::tile_mesh(&tile)
+                    .off_mesh_links()
+                    .is_empty(),
                 "v1 wrap-and-split does not split off-mesh links per-tile; \
                  if this changes, update bake_tiled_with_off_mesh_link_assigns_to_tile"
             );
@@ -552,20 +553,18 @@ fn bake_tiled_with_off_mesh_link_assigns_to_tile() {
     {
         let mut builder = NavMeshBuilder3D::new();
         builder.add_surface(flat_surface(64.0));
-        builder.add_off_mesh_link(OffMeshLink {
-            // Inside tile (0, 0).
-            start: Vec3::new(28.0, 0.0, 16.0),
-            // Inside tile (1, 0).
-            end: Vec3::new(36.0, 0.0, 16.0),
-            bidirectional: false,
-            area: 2,
-            width: 1.0,
-            tag: String::new(),
-        });
+        builder.add_off_mesh_link(
+            OffMeshLink::default()
+                .with_start(Vec3::new(28.0, 0.0, 16.0))
+                .with_end(Vec3::new(36.0, 0.0, 16.0))
+                .with_bidirectional(false)
+                .with_area(2)
+                .with_width(1.0)
+                .with_tag(String::new()),
+        );
         let agent = AgentType::default();
         let settings = default_bake_settings();
-        let output = builder
-            .bake_tiled(32.0, &agent, &settings)
+        let output = acacia_navigation3d::engine::builder_bake_tiled(&builder, 32.0, &agent, &settings)
             .expect("bake with cross-tile off-mesh link");
         assert!(output.tiles.len() >= 2, "expected coverage across multiple tiles");
     }

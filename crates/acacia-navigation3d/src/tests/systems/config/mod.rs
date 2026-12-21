@@ -4,7 +4,7 @@ use acacia_navigation::area::NavMeshArea;
 use acacia_navigation::settings::NavigationSettings;
 
 fn road_costs() -> NavAreaCosts {
-    NavAreaCosts::from_config(&NavigationSettings {
+    acacia_navigation::engine::area_costs_from_config(&NavigationSettings {
         areas: vec![NavMeshArea {
             index: 5,
             name: "Road".to_string(),
@@ -39,7 +39,7 @@ fn synced_agent_costs_reach_only_that_agent_type() {
     nav.load_nav_mesh(0, NavMesh3D::new(0));
     nav.load_nav_mesh(1, NavMesh3D::new(1));
     let mut costs = NavAreaCosts::default();
-    costs.set(1, 5, 4.0).expect("area 5 is in range");
+    costs.set(1, 5, 4.0);
     nav.sync_area_costs(&costs);
     assert!((nav.query(0).expect("type 0").area_cost(5) - 1.0).abs() < 1e-6);
     assert!((nav.query(1).expect("type 1").area_cost(5) - 4.0).abs() < 1e-6);

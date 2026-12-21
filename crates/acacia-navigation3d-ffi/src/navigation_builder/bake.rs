@@ -26,7 +26,9 @@ fn resolve_agent_type(world: &acacia_ecs::World, agent_type_id: u32) -> AgentTyp
         return agent.clone();
     }
     if let Some(nav_world) = world.get_resource::<NavigationWorld3D>()
-        && let Some(agent) = nav_world.agent_types().iter().find(|agent| agent.id == agent_type_id)
+        && let Some(agent) = acacia_navigation3d::engine::agent_types(&nav_world)
+            .iter()
+            .find(|agent| agent.id == agent_type_id)
     {
         return agent.clone();
     }
@@ -54,7 +56,7 @@ pub extern "C" fn acacia_nav3d_builder_bake(
             return no_world();
         };
         let bake_settings: NavMeshBakeSettings3D = settings.into();
-        let mesh = match builder.bake(&agent, &bake_settings) {
+        let mesh = match acacia_navigation3d::engine::builder_bake(&builder, &agent, &bake_settings) {
             Ok(mesh) => mesh,
             Err(err) => {
                 set_last_error(&format!("bake failed: {err}"));
@@ -90,9 +92,9 @@ pub extern "C" fn acacia_nav3d_builder_rebake_region(
         };
         let Some(snapshot) = read_world(|world| {
             let agent = resolve_agent_type(world, agent_type_id);
-            let existing = world
-                .get_resource::<NavigationWorld3D>()
-                .and_then(|nav| nav.query(agent_type_id).map(|query| query.nav_mesh().clone()));
+            let existing = world.get_resource::<NavigationWorld3D>().as_ref().and_then(|nav| {
+                acacia_navigation3d::engine::query(nav, agent_type_id).map(|query| query.nav_mesh().clone())
+            });
             (agent, existing)
         }) else {
             return no_world();
@@ -148,13 +150,14 @@ pub extern "C" fn acacia_nav3d_builder_bake_tiled(
             ..AgentType::default()
         };
         let bake_settings: NavMeshBakeSettings3D = settings.into();
-        let output: TiledBakeOutput = match builder.bake_tiled(tile_size, &agent, &bake_settings) {
-            Ok(o) => o,
-            Err(err) => {
-                set_last_error(&format!("bake_tiled failed: {err}"));
-                return 0;
-            }
-        };
+        let output: TiledBakeOutput =
+            match acacia_navigation3d::engine::builder_bake_tiled(&builder, tile_size, &agent, &bake_settings) {
+                Ok(o) => o,
+                Err(err) => {
+                    set_last_error(&format!("bake_tiled failed: {err}"));
+                    return 0;
+                }
+            };
 
         insert_bake_tiled_output_for_builder(output)
     })
@@ -170,8 +173,8 @@ fn install_nav_mesh_in_world(agent_type_id: u32, mesh: acacia_navigation3d::NavM
             world.insert_resource(NavigationWorld3D::new());
         }
         let nav_world = world.resource_mut::<NavigationWorld3D>();
-        nav_world.sync_area_costs(&costs);
-        nav_world.load_nav_mesh(agent_type_id, mesh);
+        acacia_navigation3d::engine::sync_area_costs(nav_world, &costs);
+        acacia_navigation3d::engine::load_nav_mesh(nav_world, agent_type_id, mesh);
         StatusCode::Ok
     })
     .unwrap_or_else(no_world)
@@ -197,7 +200,7 @@ pub extern "C" fn acacia_nav3d_builder_bake_async(
             return 0;
         };
         let bake_settings: NavMeshBakeSettings3D = settings.into();
-        let bake_handle = builder.bake_async(&agent, &bake_settings);
+        let bake_handle = acacia_navigation3d::engine::builder_bake_async(&builder, &agent, &bake_settings);
         let id = registry::insert_async_bake(agent_type_id, bake_handle);
         if id == 0 {
             set_last_error("failed to register async bake handle");

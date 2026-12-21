@@ -72,7 +72,7 @@ fn is_static(world: &World, mut entity: Entity) -> bool {
         if world.get_component::<Rigidbody2D>(entity).is_some() {
             return world
                 .query_one::<&Rigidbody2D, Active, ()>(entity)
-                .is_some_and(|body| body.get().body_type == BodyType::Static);
+                .is_some_and(|body| body.get().body_type() == BodyType::Static);
         }
         let Some(parent) = world.get_component::<Parent>(entity) else {
             return true;

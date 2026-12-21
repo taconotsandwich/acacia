@@ -5,7 +5,7 @@ use acacia_navigation::agent_type::AgentType;
 use acacia_navigation::settings::NavigationSettings;
 use acacia_navigation2d::{
     NavMeshBakeSettings2D, NavMeshBuilder2D, NavMeshSurface2D, NavigationPlugin2D, NavigationSettings2D,
-    NavigationWorld2D,
+    NavigationWorld2D, engine,
 };
 use acacia_physics2d::{Collider2D, ColliderProps2D, Rigidbody2D};
 use glam::Vec2;
@@ -39,13 +39,8 @@ fn app() -> App {
 
 fn surface(app: &mut App) -> Entity {
     let entity = app.world.spawn();
-    app.world.add_component(
-        entity,
-        NavMeshSurface2D {
-            outline: room(),
-            ..Default::default()
-        },
-    );
+    app.world
+        .add_component(entity, NavMeshSurface2D::default().with_outline(room()));
     entity
 }
 
@@ -63,9 +58,7 @@ fn collider(app: &mut App, shape: Collider2D, position: Vec2) -> Entity {
 }
 
 fn contains(app: &App, point: Vec2) -> bool {
-    app.world
-        .resource::<NavigationWorld2D>()
-        .query(0)
+    engine::query(&app.world.resource::<NavigationWorld2D>(), 0)
         .unwrap()
         .nav_mesh()
         .locate(point)
@@ -73,7 +66,7 @@ fn contains(app: &App, point: Vec2) -> bool {
 }
 
 fn bake(app: &mut App) {
-    NavigationWorld2D::bake_scene(&mut app.world, 0).unwrap();
+    engine::bake_scene(&mut app.world, 0).unwrap();
 }
 
 #[test]
@@ -150,11 +143,13 @@ fn edge_colliders_are_open_barriers_grown_by_the_agent_radius() {
     assert!(!contains(&app, Vec2::new(2.0, 5.1)));
     assert!(!contains(&app, Vec2::new(3.1, 6.0)));
     assert!(contains(&app, Vec2::new(2.0, 6.0)));
-    let result = app
-        .world
-        .resource::<NavigationWorld2D>()
-        .raycast(Vec2::new(2.0, 4.0), Vec2::new(2.0, 6.0), 0)
-        .unwrap();
+    let result = engine::raycast(
+        &app.world.resource::<NavigationWorld2D>(),
+        Vec2::new(2.0, 4.0),
+        Vec2::new(2.0, 6.0),
+        0,
+    )
+    .unwrap();
     assert!(!result.hit);
     assert!(result.position.y < 5.0);
 }
@@ -164,10 +159,8 @@ fn nearest_body_activity_layers_and_triggers_control_collection() {
     let mut app = app();
     surface(&mut app);
     let root = app.world.spawn();
-    app.world.add_component(
-        root,
-        Rigidbody2D::default().with_body_type(BodyType::Static),
-    );
+    app.world
+        .add_component(root, Rigidbody2D::default().with_body_type(BodyType::Static));
     let middle = app.world.spawn();
     app.world.set_parent(middle, root);
     let entity = collider(&mut app, Collider2D::circle(1.0), Vec2::ZERO);
@@ -183,17 +176,13 @@ fn nearest_body_activity_layers_and_triggers_control_collection() {
     bake(&mut app);
     assert!(!contains(&app, Vec2::ZERO));
     for body_type in [BodyType::Dynamic, BodyType::Kinematic] {
-        app.world.add_component(
-            middle,
-            Rigidbody2D::default().with_body_type(body_type),
-        );
+        app.world
+            .add_component(middle, Rigidbody2D::default().with_body_type(body_type));
         bake(&mut app);
         assert!(contains(&app, Vec2::ZERO));
     }
-    app.world.add_component(
-        middle,
-        Rigidbody2D::default().with_body_type(BodyType::Static),
-    );
+    app.world
+        .add_component(middle, Rigidbody2D::default().with_body_type(BodyType::Static));
     app.world.set_component_enabled::<Rigidbody2D>(middle, false);
     bake(&mut app);
     assert!(contains(&app, Vec2::ZERO));
@@ -236,19 +225,19 @@ fn rooted_sources_exclude_outside_colliders_and_direct_collection_uses_its_mask(
     app.world.set_parent(entity, root);
     collider(&mut app, Collider2D::circle(1.0), Vec2::new(8.0, 0.0));
     let mut builder = NavMeshBuilder2D::new();
-    builder.add_sources(&app.world, root);
+    engine::builder_add_sources(&mut builder, &app.world, root);
     let agent = AgentType {
         radius: 0.0,
         ..Default::default()
     };
-    let mesh = builder.bake(&agent, &NavMeshBakeSettings2D::default()).unwrap();
+    let mesh = engine::builder_bake(&builder, &agent, &NavMeshBakeSettings2D::default()).unwrap();
     assert!(mesh.locate(Vec2::ZERO).is_none());
     assert!(mesh.locate(Vec2::new(8.0, 0.0)).is_some());
     for mask in [0, 1] {
         builder.clear();
         builder.add_outline(&room(), 0);
         acacia_navigation2d::physics::collect_collider_obstacles(&app.world, mask, &mut builder);
-        let mesh = builder.bake(&agent, &NavMeshBakeSettings2D::default()).unwrap();
+        let mesh = engine::builder_bake(&builder, &agent, &NavMeshBakeSettings2D::default()).unwrap();
         assert_eq!(mesh.locate(Vec2::ZERO).is_none(), mask == 1);
         assert_eq!(mesh.locate(Vec2::new(8.0, 0.0)).is_none(), mask == 1);
     }

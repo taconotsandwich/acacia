@@ -34,7 +34,9 @@ Package: `acacia-navigation`. Zone: runtime.
 2. An area cost is kept whether or not a navmesh is loaded; an
    out-of-range area or invalid cost is an `InvalidArgument` with the
    reason in the error buffer.
-3. The `u8` helpers here (`ffi_bool`, `read_agent_bool`,
+3. Resource writes route through `acacia_navigation::engine` check/apply
+   helpers and `acacia_scripting_core::checked_write::write_resource`.
+4. The `u8` helpers here (`ffi_bool`, `read_agent_bool`,
    `sample_world_resource`) answer `FFI_TRUE` or `FFI_FALSE`, and
    `FFI_ERROR` when they cannot answer, so a failure is never read as a
    valid boolean.

@@ -99,7 +99,8 @@ fn settings() -> NavMeshBakeSettings3D {
 }
 
 fn bake(world: &World) -> NavMeshQuery3D {
-    let nav_mesh = surfaces(world).bake(&agent(), &settings()).expect("the tilemap bakes");
+    let nav_mesh =
+        acacia_navigation3d::engine::builder_bake(&surfaces(world), &agent(), &settings()).expect("the tilemap bakes");
     NavMeshQuery3D::new(Arc::new(nav_mesh))
 }
 
@@ -140,7 +141,7 @@ fn navigation_none_tiles_add_no_surface() {
     let tiles = vec![tile(0, UNIT_BOX, TileNavigationSource3D::None)];
     spawn_tilemap(&mut alone.world, Vec3::ZERO, tiles, &floor(0..=2, 0..=2, 0));
     assert!(matches!(
-        surfaces(&alone.world).bake(&agent(), &settings()),
+        acacia_navigation3d::engine::builder_bake(&surfaces(&alone.world), &agent(), &settings()),
         Err(BakeError3D::NoGeometry)
     ));
 

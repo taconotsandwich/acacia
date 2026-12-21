@@ -263,14 +263,15 @@ pub unsafe extern "C" fn acacia_nav3d_builder_add_off_mesh_link(
             }
         };
         registry::with_builder_mut(handle, |entry| {
-            entry.add_off_mesh_link(OffMeshLink {
-                start,
-                end,
-                bidirectional: bool::from(bidirectional),
-                area: area_id,
-                width,
-                tag,
-            });
+            entry.add_off_mesh_link(
+                OffMeshLink::default()
+                    .with_start(start)
+                    .with_end(end)
+                    .with_bidirectional(bool::from(bidirectional))
+                    .with_area(area_id)
+                    .with_width(width)
+                    .with_tag(tag),
+            );
         })
         .is_some()
     })
@@ -345,9 +346,12 @@ pub unsafe extern "C" fn acacia_nav3d_builder_set_progress_callback(
         });
         let installed = registry::with_builder_mut(handle, |entry| {
             let owned = guard.take().expect("guard present once");
-            let builder = std::mem::take(entry).with_progress_callback(Box::new(move |progress: BakeProgress| {
-                owned.call(progress);
-            }));
+            let builder = acacia_navigation3d::engine::builder_with_progress_callback(
+                std::mem::take(entry),
+                Box::new(move |progress: BakeProgress| {
+                    owned.call(progress);
+                }),
+            );
             *entry = builder;
         })
         .is_some();

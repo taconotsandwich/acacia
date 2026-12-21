@@ -30,6 +30,7 @@ Package: `acacia-navigation`. Zone: runtime.
 | `rvo` | `RvoSimulation` and `RvoAgentParams`; `orca` builds half-planes, `linear_program` solves them, `kdtree` finds neighbours through `kiddo`; `RvoAgentRegistry` |
 | `debug` | `NavDebugFlags`, `NavDebugConfig`, `NavDebugDrawBuffer` and its primitives (`DebugTri`, `DebugLine`, `DebugPoint`, `DebugArc`), `NavDebugPlane`, and draw helpers such as `push_agent_debug` |
 | `runtime` | The set names (`NAV_CONFIG_INIT_SET`, `NAV_OBSTACLE_CARVE_SET`, `NAV_AGENT_UPDATE_SET`, `NAV_RVO_STEP_SET`, `NAV_DEBUG_DRAW_SET`), `install_navigation_runtime`, `NavigationPluginError` |
+| `src/engine.rs` | Engine-internal helpers and validated mutation primitives for `NavAreaCosts` and `NavDebugConfig` |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
@@ -77,9 +78,10 @@ Package: `acacia-navigation`. Zone: runtime.
 4. `install_navigation_runtime` runs once per app through a schedule
    marker. Both dimension plugins call it, so an app with both shares one
    settings resource, cost table and debug buffer.
-5. `NavAreaCosts::set` refuses an area from `MAX_AREAS` up and a negative
-   or non-finite cost. Each dimension's navigation world copies the table
-   when its `generation` differs from the shared one.
+5. `engine::set_area_cost` refuses an area from `MAX_AREAS` up and a
+   negative or non-finite cost (`NavAreaCosts::set` ignores invalid
+   inputs). Each dimension's navigation world copies the table when its
+   `generation` differs from the shared one.
 6. The clear system is added to `NAV_DEBUG_DRAW_SET` before any producer;
    systems in one set run in insertion order.
 7. `authoring` is a tooling feature no game-linked edge turns on

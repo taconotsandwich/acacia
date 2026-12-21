@@ -115,8 +115,7 @@ prop_compose! {
             Vec3::new(cx - hx, y, cz - hz),
             Vec3::new(cx + hx, y, cz - hz),
             Vec3::new(cx + hx, y, cz + hz),
-            Vec3::new(cx - hx, y, cz + hz),
-        )
+            Vec3::new(cx - hx, y, cz + hz))
     }
 }
 
@@ -159,8 +158,7 @@ proptest! {
         sx in -50.0_f32..50.0,
         sz in -50.0_f32..50.0,
         gx in -50.0_f32..50.0,
-        gz in -50.0_f32..50.0,
-    ) {
+        gz in -50.0_f32..50.0) {
         let mesh = flat_grid_nav_mesh(side, side);
         let query = NavMeshQuery3D::new(Arc::new(mesh));
         let _path = query.find_path(Vec3::new(sx, 0.0, sz), Vec3::new(gx, 0.0, gz));
@@ -173,8 +171,7 @@ proptest! {
         sx in 0.1_f32..5.0,
         sz in 0.1_f32..5.0,
         gx in 0.1_f32..5.0,
-        gz in 0.1_f32..5.0,
-    ) {
+        gz in 0.1_f32..5.0) {
         let side_f = side as f32;
         let sx = sx.min(side_f - 0.1);
         let sz = sz.min(side_f - 0.1);
@@ -229,8 +226,7 @@ proptest! {
     /// BakeError3D.
     #[test]
     fn proptest_bake_random_quad_inputs_never_panics(
-        quads in proptest::collection::vec(arb_axis_aligned_quad(), 1..6),
-    ) {
+        quads in proptest::collection::vec(arb_axis_aligned_quad(), 1..6)) {
         let mut all_vertices: Vec<Vec3> = Vec::new();
         let mut all_indices: Vec<u32> = Vec::new();
         for (a, b, c, d) in &quads {
@@ -249,7 +245,7 @@ proptest! {
             cell_size: 0.5,
             ..NavMeshBakeSettings3D::default()
         };
-        let _ = builder.bake(&agent, &settings);
+        let _ = acacia_navigation3d::engine::builder_bake(&builder, &agent, &settings);
     }
 }
 
@@ -278,17 +274,16 @@ proptest! {
     /// polygon count beyond the base mesh.
     #[test]
     fn proptest_recarve_with_random_obstacles_monotonically_reduces_walkable_area(
-        footprints in proptest::collection::vec(arb_obstacle_footprint(), 1..6),
-    ) {
+        footprints in proptest::collection::vec(arb_obstacle_footprint(), 1..6)) {
         let mut world = NavigationWorld3D::new();
-        world.load_nav_mesh(0, flat_grid_nav_mesh(10, 10));
-        let base_count = world.query(0).unwrap().nav_mesh().polygons().len();
+        acacia_navigation3d::engine::load_nav_mesh(&mut world, 0, flat_grid_nav_mesh(10, 10));
+        let base_count = acacia_navigation3d::engine::query(&world, 0).unwrap().nav_mesh().polygons().len();
         let volumes = footprints
             .into_iter()
             .map(ObstacleVolume::unbounded)
             .collect::<Vec<_>>();
-        world.recarve(0, &volumes);
-        let carved_count = world.query(0).unwrap().nav_mesh().polygons().len();
+        acacia_navigation3d::engine::recarve(&mut world, 0, &volumes);
+        let carved_count = acacia_navigation3d::engine::query(&world, 0).unwrap().nav_mesh().polygons().len();
         prop_assert!(
             carved_count <= base_count + 64,
             "recarved poly count {carved_count} exceeded base {base_count} + 64 (carve may add some polys via splitting, but not unboundedly)"
@@ -310,14 +305,13 @@ prop_compose! {
          tag in "[a-zA-Z0-9_]{0,16}")
         -> OffMeshLink
     {
-        OffMeshLink {
-            start: Vec3::new(sx, sy, sz),
-            end: Vec3::new(ex, ey, ez),
-            bidirectional: bidir,
-            area,
-            width,
-            tag,
-        }
+        OffMeshLink::default()
+            .with_start(Vec3::new(sx, sy, sz))
+            .with_end(Vec3::new(ex, ey, ez))
+            .with_bidirectional(bidir)
+            .with_area(area)
+            .with_width(width)
+            .with_tag(tag)
     }
 }
 
@@ -330,8 +324,7 @@ proptest! {
     #[test]
     fn proptest_anav_binary_format_roundtrip_for_random_nav_mesh(
         side in 1_usize..=4,
-        links in proptest::collection::vec(arb_off_mesh_link(), 0..3),
-    ) {
+        links in proptest::collection::vec(arb_off_mesh_link(), 0..3)) {
         let mut mesh = flat_grid_nav_mesh(side, side);
         for link in links {
             mesh.push_off_mesh_link(link);
@@ -427,8 +420,7 @@ proptest! {
     fn proptest_a_star_optimality_against_brute_force(
         side in 2_usize..=3,
         start_poly in 0u32..1, // both anchored to poly 0 for stability
-        _goal_poly in 0u32..1,
-    ) {
+        _goal_poly in 0u32..1) {
         let mesh = flat_grid_nav_mesh(side, side);
         let mesh_clone = mesh.clone();
         let n_polys = mesh.polygons().len() as u32;
@@ -444,8 +436,7 @@ proptest! {
         // bottom triangle, last poly is the top-right.
         let path = query.find_path(
             Vec3::new(0.1, 0.0, 0.1),
-            Vec3::new(side as f32 - 0.1, 0.0, side as f32 - 0.1),
-        );
+            Vec3::new(side as f32 - 0.1, 0.0, side as f32 - 0.1));
         if path.waypoints().is_empty() {
             // No path: brute-force should also report unreachable (mesh is
             // connected, so this should never happen for a connected grid).
@@ -477,8 +468,7 @@ proptest! {
     /// system tick.
     #[test]
     fn proptest_rvo_step_never_outputs_nan(
-        agents in proptest::collection::vec((arb_xz_position(), arb_xz_position(), arb_rvo_params()), 1..6),
-    ) {
+        agents in proptest::collection::vec((arb_xz_position(), arb_xz_position(), arb_rvo_params()), 1..6)) {
         let mut sim = RvoSimulation::new();
         let mut entities = Vec::with_capacity(agents.len());
         for (i, (pos, pref, params)) in agents.iter().enumerate() {

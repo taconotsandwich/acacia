@@ -17,11 +17,52 @@ use crate::obstacle::ObstacleShape3D;
 #[component(enableable)]
 pub struct NavMeshSurface3D {
     /// Which agent types this surface contributes to. Empty = all.
-    pub agent_type_ids: SmallVec<[u32; 2]>,
+    pub(crate) agent_type_ids: SmallVec<[u32; 2]>,
     /// Area override. `None` = use default (Walkable).
-    pub area_override: Option<u8>,
+    pub(crate) area_override: Option<u8>,
     /// Whether to include child nodes' geometry.
-    pub collect_children: bool,
+    pub(crate) collect_children: bool,
+}
+
+impl NavMeshSurface3D {
+    pub fn agent_type_ids(&self) -> &[u32] {
+        &self.agent_type_ids
+    }
+
+    pub fn set_agent_type_ids(&mut self, value: Vec<u32>) {
+        self.agent_type_ids = SmallVec::from_vec(value);
+    }
+
+    pub fn with_agent_type_ids(mut self, value: Vec<u32>) -> Self {
+        self.set_agent_type_ids(value);
+        self
+    }
+
+    pub fn area_override(&self) -> Option<u8> {
+        self.area_override
+    }
+
+    pub fn set_area_override(&mut self, value: Option<u8>) {
+        self.area_override = value;
+    }
+
+    pub fn with_area_override(mut self, value: Option<u8>) -> Self {
+        self.set_area_override(value);
+        self
+    }
+
+    pub fn collect_children(&self) -> bool {
+        self.collect_children
+    }
+
+    pub fn set_collect_children(&mut self, value: bool) {
+        self.collect_children = value;
+    }
+
+    pub fn with_collect_children(mut self, value: bool) -> Self {
+        self.set_collect_children(value);
+        self
+    }
 }
 
 impl Default for NavMeshSurface3D {
@@ -41,26 +82,26 @@ impl Default for NavMeshSurface3D {
 #[component(enableable)]
 pub struct NavMeshAgent3D {
     /// Agent type this agent uses for pathfinding.
-    pub agent_type_id: u32,
+    pub(crate) agent_type_id: u32,
     /// Movement speed in world units per second.
-    pub speed: f32,
+    pub(crate) speed: f32,
     /// Angular speed in radians per second.
-    pub angular_speed: f32,
+    pub(crate) angular_speed: f32,
     /// Acceleration in world units per second squared.
-    pub acceleration: f32,
+    pub(crate) acceleration: f32,
     /// Stopping distance from the destination.
-    pub stopping_distance: f32,
+    pub(crate) stopping_distance: f32,
     /// Runtime agent radius for RVO avoidance and debug-draw overlays. The
     /// bake-time radius (used to erode walls) is set per agent type; this
     /// runtime value can be smaller without invalidating the navmesh.
-    pub radius: f32,
+    pub(crate) radius: f32,
     /// Whether the agent participates in RVO avoidance.
-    pub avoidance_enabled: bool,
+    pub(crate) avoidance_enabled: bool,
     /// Avoidance priority (0 = highest, 99 = lowest). Higher-priority agents are
     /// avoided more aggressively by lower-priority agents.
-    pub avoidance_priority: u8,
+    pub(crate) avoidance_priority: u8,
     /// Auto-braking: decelerate as the agent approaches the destination.
-    pub auto_braking: bool,
+    pub(crate) auto_braking: bool,
     // -- Runtime state (managed by the system, not serialized) --
     #[serde(skip)]
     pub(crate) state: NavAgentState<Vec3>,
@@ -98,6 +139,123 @@ impl Default for NavMeshAgent3D {
 }
 
 impl NavMeshAgent3D {
+    pub fn agent_type_id(&self) -> u32 {
+        self.agent_type_id
+    }
+
+    pub fn set_agent_type_id(&mut self, value: u32) {
+        self.agent_type_id = value;
+    }
+
+    pub fn with_agent_type_id(mut self, value: u32) -> Self {
+        self.set_agent_type_id(value);
+        self
+    }
+
+    pub fn speed(&self) -> f32 {
+        self.speed
+    }
+
+    pub fn set_speed(&mut self, value: f32) {
+        self.speed = value;
+    }
+
+    pub fn with_speed(mut self, value: f32) -> Self {
+        self.set_speed(value);
+        self
+    }
+
+    pub fn angular_speed(&self) -> f32 {
+        self.angular_speed
+    }
+
+    pub fn set_angular_speed(&mut self, value: f32) {
+        self.angular_speed = value;
+    }
+
+    pub fn with_angular_speed(mut self, value: f32) -> Self {
+        self.set_angular_speed(value);
+        self
+    }
+
+    pub fn acceleration(&self) -> f32 {
+        self.acceleration
+    }
+
+    pub fn set_acceleration(&mut self, value: f32) {
+        self.acceleration = value;
+    }
+
+    pub fn with_acceleration(mut self, value: f32) -> Self {
+        self.set_acceleration(value);
+        self
+    }
+
+    pub fn stopping_distance(&self) -> f32 {
+        self.stopping_distance
+    }
+
+    pub fn set_stopping_distance(&mut self, value: f32) {
+        self.stopping_distance = value;
+    }
+
+    pub fn with_stopping_distance(mut self, value: f32) -> Self {
+        self.set_stopping_distance(value);
+        self
+    }
+
+    pub fn radius(&self) -> f32 {
+        self.radius
+    }
+
+    pub fn set_radius(&mut self, value: f32) {
+        self.radius = value;
+    }
+
+    pub fn with_radius(mut self, value: f32) -> Self {
+        self.set_radius(value);
+        self
+    }
+
+    pub fn avoidance_enabled(&self) -> bool {
+        self.avoidance_enabled
+    }
+
+    pub fn set_avoidance_enabled(&mut self, value: bool) {
+        self.avoidance_enabled = value;
+    }
+
+    pub fn with_avoidance_enabled(mut self, value: bool) -> Self {
+        self.set_avoidance_enabled(value);
+        self
+    }
+
+    pub fn avoidance_priority(&self) -> u8 {
+        self.avoidance_priority
+    }
+
+    pub fn set_avoidance_priority(&mut self, value: u8) {
+        self.avoidance_priority = value;
+    }
+
+    pub fn with_avoidance_priority(mut self, value: u8) -> Self {
+        self.set_avoidance_priority(value);
+        self
+    }
+
+    pub fn auto_braking(&self) -> bool {
+        self.auto_braking
+    }
+
+    pub fn set_auto_braking(&mut self, value: bool) {
+        self.auto_braking = value;
+    }
+
+    pub fn with_auto_braking(mut self, value: bool) -> Self {
+        self.set_auto_braking(value);
+        self
+    }
+
     /// Set a new destination. Returns `true` if the destination differs from
     /// the previously requested target (and therefore will be re-pathed on the
     /// next tick) or there was no prior destination. The actual nearest-
@@ -212,12 +370,53 @@ impl NavMeshAgent3D {
 #[component(enableable)]
 pub struct NavMeshObstacle3D {
     /// Obstacle shape for carving.
-    pub shape: ObstacleShape3D,
+    pub(crate) shape: ObstacleShape3D,
     /// Whether carving is enabled. When `false`, the obstacle only
     /// participates in RVO.
-    pub carve: bool,
+    pub(crate) carve: bool,
     /// Threshold: obstacle must move more than this distance before re-carving.
-    pub carve_move_threshold: f32,
+    pub(crate) carve_move_threshold: f32,
+}
+
+impl NavMeshObstacle3D {
+    pub fn shape(&self) -> &ObstacleShape3D {
+        &self.shape
+    }
+
+    pub fn set_shape(&mut self, value: ObstacleShape3D) {
+        self.shape = value;
+    }
+
+    pub fn with_shape(mut self, value: ObstacleShape3D) -> Self {
+        self.set_shape(value);
+        self
+    }
+
+    pub fn carve(&self) -> bool {
+        self.carve
+    }
+
+    pub fn set_carve(&mut self, value: bool) {
+        self.carve = value;
+    }
+
+    pub fn with_carve(mut self, value: bool) -> Self {
+        self.set_carve(value);
+        self
+    }
+
+    pub fn carve_move_threshold(&self) -> f32 {
+        self.carve_move_threshold
+    }
+
+    pub fn set_carve_move_threshold(&mut self, value: f32) {
+        self.carve_move_threshold = value;
+    }
+
+    pub fn with_carve_move_threshold(mut self, value: f32) -> Self {
+        self.set_carve_move_threshold(value);
+        self
+    }
 }
 
 impl Default for NavMeshObstacle3D {

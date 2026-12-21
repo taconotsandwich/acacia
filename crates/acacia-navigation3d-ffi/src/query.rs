@@ -75,7 +75,7 @@ pub unsafe extern "C" fn acacia_nav3d_find_path(
 pub extern "C" fn acacia_nav3d_find_path_async(start: FfiVec3, goal: FfiVec3, agent_type_id: u32) -> u64 {
     acacia_ffi_abi::guard(|| {
         match query_world_resource::<NavigationWorld3D, _>("NavigationWorld3D resource not found", |nav| {
-            nav.find_path_async(vec3_from_ffi(start), vec3_from_ffi(goal), agent_type_id)
+            acacia_navigation3d::engine::find_path_async(nav, vec3_from_ffi(start), vec3_from_ffi(goal), agent_type_id)
         }) {
             Ok(handle) => ASYNC_PATHS.insert(handle),
             Err(_) => 0,
@@ -184,7 +184,7 @@ pub extern "C" fn acacia_nav3d_raycast(
             return FFI_ERROR;
         }
         match sample_world_resource::<NavigationWorld3D, _>("NavigationWorld3D resource not found", |nav| {
-            nav.raycast(vec3_from_ffi(start), vec3_from_ffi(end), agent_type_id)
+            acacia_navigation3d::engine::raycast(nav, vec3_from_ffi(start), vec3_from_ffi(end), agent_type_id)
         }) {
             Ok(Some(result)) => {
                 out_hit.write(FfiNavMeshHit3D {

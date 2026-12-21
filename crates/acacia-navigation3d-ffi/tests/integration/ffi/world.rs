@@ -37,7 +37,7 @@ fn nav_world_register_unregister_round_trip() {
         scope.with_mut(|world| {
             let nav = world.get_resource::<NavigationWorld3D>().unwrap();
             assert!(
-                nav.tiled_nav_mesh(0).is_some(),
+                acacia_navigation3d::engine::tiled_nav_mesh(&nav, 0).is_some(),
                 "register call must populate NavigationWorld3D::tiled_nav_meshes"
             );
         });

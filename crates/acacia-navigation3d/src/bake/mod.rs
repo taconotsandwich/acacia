@@ -350,8 +350,7 @@ impl NavMeshBuilder3D {
     /// Collect ECS-authored [`crate::off_mesh_link::OffMeshLink`] components
     /// from `world` and append them to this builder. Useful when baking is
     /// triggered from editor or runtime code that has a live ECS world.
-    #[doc(hidden)]
-    pub fn add_off_mesh_links_from_world(&mut self, world: &acacia_ecs::world::World) {
+    pub(crate) fn add_off_mesh_links_from_world(&mut self, world: &acacia_ecs::world::World) {
         let mut collected: Vec<OffMeshLink> = Vec::new();
         world.query_each::<&OffMeshLink, Active, ()>(|link| {
             collected.push(link.clone());
@@ -368,7 +367,7 @@ impl NavMeshBuilder3D {
     /// The editor typically constructs the callback as a `flume` sender
     /// that pushes [`BakeProgress`] values into a channel and polls the
     /// receiver each frame to update its bake progress bar.
-    pub fn with_progress_callback(mut self, callback: BakeProgressCallback) -> Self {
+    pub(crate) fn with_progress_callback(mut self, callback: BakeProgressCallback) -> Self {
         self.progress = Some(std::sync::Arc::new(callback));
         self
     }
@@ -385,7 +384,11 @@ impl NavMeshBuilder3D {
     /// Runs the five-stage Recast pipeline (voxelize -> regions -> contours
     /// -> polygons -> detail), then builds the [`NavBvh`] spatial index and
     /// returns a [`NavMesh3D`] ready for queries.
-    pub fn bake(&self, agent_type: &AgentType, settings: &NavMeshBakeSettings3D) -> Result<NavMesh3D, BakeError3D> {
+    pub(crate) fn bake(
+        &self,
+        agent_type: &AgentType,
+        settings: &NavMeshBakeSettings3D,
+    ) -> Result<NavMesh3D, BakeError3D> {
         if self.surfaces.is_empty() {
             return Err(BakeError3D::NoGeometry);
         }
@@ -477,7 +480,7 @@ impl NavMeshBuilder3D {
     /// bakes; only the agent type's radius/height/step-height/slope vary,
     /// which yields a different navmesh per type (e.g. a wider agent has
     /// fewer reachable polygons).
-    pub fn bake_for_agent_types(
+    pub(crate) fn bake_for_agent_types(
         &self,
         agent_types: &[AgentType],
         settings: &NavMeshBakeSettings3D,
@@ -508,7 +511,7 @@ impl NavMeshBuilder3D {
     /// Returns [`BakeError3D::InvalidSettings`] when `tile_size` is not
     /// strictly positive and finite; propagates any error from the
     /// underlying [`Self::bake`] call otherwise.
-    pub fn bake_tiled(
+    pub(crate) fn bake_tiled(
         &self,
         tile_size: f32,
         agent_type: &AgentType,
@@ -585,7 +588,7 @@ impl NavMeshBuilder3D {
     /// Clones the builder onto a `std::thread::spawn` worker and returns a
     /// [`BakeHandle`] backed by a `flume::bounded(1)` channel. Polling cost
     /// is one channel `try_recv` per call.
-    pub fn bake_async(&self, agent_type: &AgentType, settings: &NavMeshBakeSettings3D) -> BakeHandle {
+    pub(crate) fn bake_async(&self, agent_type: &AgentType, settings: &NavMeshBakeSettings3D) -> BakeHandle {
         // Fast path: empty input is rejected synchronously so callers can
         // observe NoGeometry without spinning up a thread.
         if self.surfaces.is_empty() {

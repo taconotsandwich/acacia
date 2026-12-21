@@ -118,7 +118,7 @@ fn area_cost_set_before_any_nav_mesh_is_kept_for_that_agent_type() {
         scope.with_mut(|world| {
             let costs = world.resource::<NavAreaCosts>();
             assert_eq!(costs.get(4, 7), 3.0);
-            assert_eq!(costs.generation(), 1);
+            assert_eq!(acacia_navigation::engine::area_costs_generation(&costs), 1);
         });
     })
     .expect("no world is bound");
@@ -134,7 +134,12 @@ fn area_cost_rejects_areas_from_64_up() {
             assert!(acacia_nav_get_area_cost(0, area).is_nan());
             assert_eq!(peek_last_error(), "area index must be below 64");
         }
-        scope.with_mut(|world| assert_eq!(world.resource::<NavAreaCosts>().generation(), 0));
+        scope.with_mut(|world| {
+            assert_eq!(
+                acacia_navigation::engine::area_costs_generation(&world.resource::<NavAreaCosts>()),
+                0
+            )
+        });
     })
     .expect("no world is bound");
 }

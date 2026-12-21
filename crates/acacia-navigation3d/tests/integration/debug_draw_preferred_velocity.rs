@@ -94,7 +94,7 @@ fn make_test_app() -> App {
 
 fn install_nav(app: &mut App, mesh: NavMesh3D) {
     let nav = app.world.resource_mut::<NavigationWorld3D>();
-    nav.load_nav_mesh(0, mesh);
+    acacia_navigation3d::engine::load_nav_mesh(nav, 0, mesh);
 }
 
 fn enable_debug(app: &mut App, flags: NavDebugFlags) {
@@ -138,9 +138,9 @@ fn preferred_vs_actual_emits_both_velocity_arrows() {
     enable_debug(&mut app, NavDebugFlags::PREFERRED_VS_ACTUAL);
 
     let mut agent = NavMeshAgent3D::default();
-    agent.speed = 3.0;
-    agent.avoidance_enabled = false;
-    agent.acceleration = 100.0;
+    agent.set_speed(3.0);
+    agent.set_avoidance_enabled(false);
+    agent.set_acceleration(100.0);
     agent.set_destination(Vec3::new(15.0, 0.0, 1.0));
 
     let _entity = spawn_agent(&mut app, Vec3::new(1.0, 0.0, 1.0), agent);
