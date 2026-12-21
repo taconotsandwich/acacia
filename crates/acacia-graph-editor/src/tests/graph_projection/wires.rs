@@ -115,6 +115,8 @@ fn a_selected_edge_shows_the_fields_its_schema_declares_on_a_card_of_its_own() {
         settings: Vec::new(),
         variable_types: Vec::new(),
         point_surfaces: Vec::new(),
+        node_previews: Vec::new(),
+        subgraphs: Vec::new(),
         domain: source.domain.clone(),
         version: 1,
         capabilities: GraphCapabilities::empty(),

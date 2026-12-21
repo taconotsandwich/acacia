@@ -6,7 +6,7 @@
 use acacia_api_desc::{DescriptorKey, DescriptorRef};
 use serde::{Deserialize, Serialize};
 
-use acacia_core::DiagnosticSeverity;
+use acacia_core::{AssetId, DiagnosticSeverity, PortDirection};
 
 use crate::descriptor::{descriptor_ref_serde, validate_descriptor_ref};
 use crate::{
@@ -38,6 +38,62 @@ pub struct GraphSchema {
     /// The node lists an editor lays out as points on a plane.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub point_surfaces: Vec<GraphPointSurface>,
+    /// The node kinds that render an inline preview in the graph canvas.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub node_previews: Vec<GraphNodePreviewSpec>,
+    /// The node kinds that instantiate another graph asset as a subgraph.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub subgraphs: Vec<GraphSubgraphSpec>,
+}
+
+/// How an editor renders an inline preview for a node kind.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+#[non_exhaustive]
+pub enum GraphNodePreviewMode {
+    #[default]
+    None,
+    Texture2D,
+    Summary,
+}
+
+/// Associates a node kind with its inline preview mode.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GraphNodePreviewSpec {
+    #[serde(with = "descriptor_ref_serde")]
+    pub node_kind: DescriptorRef,
+    pub mode: GraphNodePreviewMode,
+}
+
+/// Declares that a node kind instantiates a subgraph referenced by an asset
+/// property on that node.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GraphSubgraphSpec {
+    #[serde(with = "descriptor_ref_serde")]
+    pub node_kind: DescriptorRef,
+    #[serde(with = "descriptor_ref_serde")]
+    pub asset_property: DescriptorRef,
+}
+
+/// One interface port exposed by a subgraph document.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct GraphSubgraphPort {
+    pub direction: PortDirection,
+    pub name: String,
+    #[serde(with = "descriptor_ref_serde")]
+    pub data_type: DescriptorRef,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default_value: Option<GraphValue>,
+}
+
+/// The palette and interface summary derived from a subgraph document.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct GraphSubgraphDescriptor {
+    pub asset_id: AssetId,
+    pub title: String,
+    pub category: String,
+    #[serde(default)]
+    pub ports: Vec<GraphSubgraphPort>,
 }
 
 /// A type authors may create document variables of.
@@ -167,6 +223,46 @@ impl GraphSchema {
         for surface in &self.point_surfaces {
             self.validate_point_surface(surface)?;
         }
+        for preview in &self.node_previews {
+            self.validate_node_preview(preview)?;
+        }
+        for subgraph in &self.subgraphs {
+            self.validate_subgraph(subgraph)?;
+        }
+        Ok(())
+    }
+
+    fn validate_node_preview(&self, preview: &GraphNodePreviewSpec) -> Result<(), GraphRegistryError> {
+        validate_descriptor_ref(&preview.node_kind)?;
+        if self.node_kind(&preview.node_kind.key).is_none() {
+            return Err(GraphRegistryError::NodePreview {
+                node_kind: preview.node_kind.key.clone(),
+                message: "the schema declares no such node kind".to_string(),
+            });
+        }
+        Ok(())
+    }
+
+    fn validate_subgraph(&self, subgraph: &GraphSubgraphSpec) -> Result<(), GraphRegistryError> {
+        validate_descriptor_ref(&subgraph.node_kind)?;
+        validate_descriptor_ref(&subgraph.asset_property)?;
+        let invalid = |message: String| GraphRegistryError::Subgraph {
+            node_kind: subgraph.node_kind.key.clone(),
+            message,
+        };
+        let kind = self
+            .node_kind(&subgraph.node_kind.key)
+            .ok_or_else(|| invalid("the schema declares no such node kind".to_string()))?;
+        if !kind
+            .properties
+            .iter()
+            .any(|held| held.reference == subgraph.asset_property)
+        {
+            return Err(invalid(format!(
+                "the kind declares no property '{}'",
+                subgraph.asset_property.key
+            )));
+        }
         Ok(())
     }
 
@@ -218,4 +314,21 @@ impl GraphSchema {
             .find(|edge| edge.port_types.contains(data_type))
             .or_else(|| self.edges.iter().find(|edge| edge.port_types.is_empty()))
     }
+
+    /// The declared inline preview mode for `key`, or [`GraphNodePreviewMode::None`].
+    pub fn node_preview_mode(&self, key: &DescriptorKey) -> GraphNodePreviewMode {
+        self.node_previews
+            .iter()
+            .find(|spec| &spec.node_kind.key == key)
+            .map_or(GraphNodePreviewMode::None, |spec| spec.mode)
+    }
+
+    /// The declared subgraph specification for `key`, if any.
+    pub fn subgraph_spec(&self, key: &DescriptorKey) -> Option<&GraphSubgraphSpec> {
+        self.subgraphs.iter().find(|spec| &spec.node_kind.key == key)
+    }
 }
+
+#[cfg(test)]
+#[path = "tests/schema/mod.rs"]
+mod tests;

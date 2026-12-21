@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, HashSet};
 
 use acacia_api_desc::DescriptorKey;
+use serde::{Deserialize, Serialize};
 
 use acacia_core::PortCapacity;
 
@@ -12,7 +13,7 @@ use crate::{
 mod hierarchy;
 mod paste;
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum GraphCommand {
     CreateNode {
         node: GraphNode,

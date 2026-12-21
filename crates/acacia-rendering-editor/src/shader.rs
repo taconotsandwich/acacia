@@ -39,6 +39,8 @@ impl GraphSchemaProvider for ShaderGraphSchema {
             settings: Vec::new(),
             variable_types: Vec::new(),
             point_surfaces: Vec::new(),
+            node_previews: Vec::new(),
+            subgraphs: Vec::new(),
             domain: shader_graph_domain(),
             version: SHADER_GRAPH_DOMAIN_VERSION,
             capabilities: GraphCapabilities::VARIABLES | GraphCapabilities::GROUPS | GraphCapabilities::NOTES,

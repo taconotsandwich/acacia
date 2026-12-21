@@ -26,7 +26,7 @@ Package: `acacia-graph`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `document`, `ids`, `value` | `GraphDocument` and its nodes, ports, edges, variables, groups and notes; UUID ids (`NodeId`, `PortId`, ...) and `GraphElementId`; `GraphValue` and `PropertyMap` |
-| `descriptor`, `schema`, `registry` | Port, property, node-kind, edge-kind and type descriptors; `GraphSchema` with templates, settings, variable types and point surfaces; `GraphSchemaProvider`; the descriptor registries |
+| `descriptor`, `schema`, `action`, `registry` | Port, property, node-kind, edge-kind and type descriptors; `GraphSchema` with templates, settings, variable types, point surfaces, node previews (`GraphNodePreviewSpec`) and subgraphs (`GraphSubgraphSpec`, `GraphSubgraphDescriptor`); `GraphContextTarget`, `GraphContextAction`, `GraphActionOutcome`, `GraphActionError`; `GraphSchemaProvider`; the descriptor registries |
 | `command`, `transaction`, `change` | `GraphCommand` and its application (`src/command/paste.rs`, `src/command/hierarchy.rs`); `GraphTransaction`, `GraphPreview`, `GraphCommit`, `CoalesceKey`; `GraphChangeSet` and `GraphChangeHints` |
 | `validation`, `diagnostics` | `validate_core` and `validate_core_result`; `GraphDiagnostic` codes and `GraphQuickFix` |
 | `source` | `GraphSourceDocument`: original bytes, `toml_edit` syntax, `GraphSourceIndex` spans; `GraphSourceEdit` splices; `apply_document_change` (`src/source/splices.rs`, `src/source/empty_arrays.rs`) |
@@ -104,7 +104,8 @@ Package: `acacia-graph`. Zone: runtime.
   (with `proptest`), transactions (hierarchy, paste), compiler contracts,
   source round-trips and splices. Fixtures
   in `tests/fixtures/` (`minimal`, `rich`, `unknown`, `corrupt`).
-- `src/tests/ids` and `src/tests/change` are unit tests.
+- `src/tests/ids`, `src/tests/change`, `src/tests/schema` and
+  `src/tests/action` are unit tests.
 - Steps: `breadth.acacia-graph`.
 
 ## Entry points

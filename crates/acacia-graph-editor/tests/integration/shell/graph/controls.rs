@@ -441,6 +441,8 @@ fn graph_point_plane_scales_vertical_point_position_by_plane_height() {
             x_range: descriptor("acacia.test.x_range").unwrap(),
             y_range: Some(descriptor("acacia.test.y_range").unwrap()),
         }],
+        node_previews: Vec::new(),
+        subgraphs: Vec::new(),
     };
     let (_temp, mut app, thread, entity, _source) = project_fixture();
     let sample = GraphValue::List(GraphListValue {

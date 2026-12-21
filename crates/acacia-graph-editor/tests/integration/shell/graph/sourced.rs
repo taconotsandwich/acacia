@@ -78,6 +78,8 @@ fn schema() -> GraphSchema {
         settings: Vec::new(),
         variable_types: Vec::new(),
         point_surfaces: Vec::new(),
+        node_previews: Vec::new(),
+        subgraphs: Vec::new(),
         nodes: vec![NodeKindDescriptor {
             reference: descriptor("acacia.test.node.source").unwrap(),
             version: 1,

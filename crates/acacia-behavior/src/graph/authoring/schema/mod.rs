@@ -69,6 +69,8 @@ impl GraphSchemaProvider for BehaviorGraphSchema {
             settings: Vec::new(),
             variable_types: Vec::new(),
             point_surfaces: Vec::new(),
+            node_previews: Vec::new(),
+            subgraphs: Vec::new(),
         }
     }
 
