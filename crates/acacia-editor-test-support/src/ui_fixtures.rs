@@ -3,7 +3,7 @@ use acacia_loader::Handle;
 
 pub fn world_space_canvas(placement: Entity, world_size: [f32; 2], sort_order: i16) -> acacia_ui_mount::UICanvas {
     acacia_ui_mount::UICanvas {
-        document_id: Handle::<acacia_ui_core::CompiledUIDocument>::new(AssetId::new()),
+        document_id: Handle::<acacia_node::NodeAsset>::new(AssetId::new()),
         mode: acacia_ui_mount::RenderMode::WorldSpace,
         scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
         target_window: acacia_window::WindowId::PRIMARY,
@@ -22,7 +22,7 @@ pub fn world_space_canvas(placement: Entity, world_size: [f32; 2], sort_order: i
     }
 }
 
-pub fn screen_space_canvas(document: Handle<acacia_ui_core::CompiledUIDocument>) -> acacia_ui_mount::UICanvas {
+pub fn screen_space_canvas(document: Handle<acacia_node::NodeAsset>) -> acacia_ui_mount::UICanvas {
     acacia_ui_mount::UICanvas {
         document_id: document,
         mode: acacia_ui_mount::RenderMode::ScreenSpaceOverlay,
@@ -43,16 +43,16 @@ pub fn screen_space_canvas(document: Handle<acacia_ui_core::CompiledUIDocument>)
     }
 }
 
-pub fn loaded_ui_document(source: &str) -> Handle<acacia_ui_core::CompiledUIDocument> {
+pub fn loaded_ui_document(source: &str) -> Handle<acacia_node::NodeAsset> {
     let document = crate::ui_documents::document(source);
-    let handle = Handle::<acacia_ui_core::CompiledUIDocument>::new(AssetId::new());
+    let handle = Handle::<acacia_node::NodeAsset>::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(document);
     handle
 }
 
 pub fn screen_camera_canvas(
-    document: Handle<acacia_ui_core::CompiledUIDocument>,
+    document: Handle<acacia_node::NodeAsset>,
     camera: acacia_core::Entity,
 ) -> acacia_ui_mount::UICanvas {
     acacia_ui_mount::UICanvas {

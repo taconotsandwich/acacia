@@ -46,7 +46,7 @@ fn ui_canvas_node_appends_ui_document_rows() {
     state.set_assets(vec![AssetEntry::new(
         "ui-asset",
         "hud.html",
-        "acacia.uicore.compileduidocument",
+        "acacia.node.nodeasset",
         "assets/ui/hud.html",
     )]);
     state.select_node("node-1");
@@ -125,7 +125,7 @@ fn ui_document_inspector_appends_linked_stylesheet_rows() {
     state.set_assets(vec![AssetEntry::new(
         "ui-asset",
         "hud.html",
-        "acacia.uicore.compileduidocument",
+        "acacia.node.nodeasset",
         "assets/ui/hud.html",
     )]);
     state.select_asset("ui-asset");
@@ -270,12 +270,7 @@ fn ui_document_missing_authoring_ids_is_explicit_prepare_guidance() {
     assert_eq!(row.name.as_str(), "Authoring IDs required");
     assert!(row.value.as_str().contains("acacia-id"));
 
-    let asset = AssetEntry::new(
-        "ui-asset",
-        "hud.html",
-        "acacia.uicore.compileduidocument",
-        "assets/ui/hud.html",
-    );
+    let asset = AssetEntry::new("ui-asset", "hud.html", "acacia.node.nodeasset", "assets/ui/hud.html");
     let action = ui_document_prepare_authoring_row(&asset);
     assert_eq!(action.editor_kind.as_str(), "ui-authoring-action-row");
     assert_eq!(action.raw_value.as_str(), "ui-asset");
@@ -298,7 +293,7 @@ fn ui_document_asset_without_authoring_ids_shows_guidance_rows() {
     state.set_assets(vec![AssetEntry::new(
         "ui-asset",
         "hud.html",
-        "acacia.uicore.compileduidocument",
+        "acacia.node.nodeasset",
         "assets/ui/hud.html",
     )]);
     state.select_asset("ui-asset");

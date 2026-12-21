@@ -50,8 +50,7 @@ Package: `acacia-ui`. Zone: runtime.
 
 - `acacia-ui-mount`, `acacia-ui-script`, `acacia-ui-api`,
   `acacia-ui-core`, `acacia-ffi-abi`, `acacia-scripting-core`,
-  `acacia-scripting-ffi`. `test-fixtures` adds `acacia-ui-compiler`.
-  Dependent: `acacia-runtime`.
+  `acacia-scripting-ffi`. Dependent: `acacia-runtime`.
 
 ## Testing
 

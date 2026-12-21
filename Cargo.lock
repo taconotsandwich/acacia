@@ -2080,7 +2080,9 @@ name = "acacia-editor-build"
 version = "0.1.0"
 dependencies = [
  "acacia-editor-theme",
+ "acacia-node",
  "acacia-ui-compiler",
+ "acacia-ui-core",
  "tempfile",
 ]
 
@@ -3352,6 +3354,7 @@ dependencies = [
  "acacia-input",
  "acacia-launcher",
  "acacia-loader",
+ "acacia-node",
  "acacia-runtime",
  "acacia-script-fields",
  "acacia-script-rs",
@@ -4471,6 +4474,7 @@ dependencies = [
  "acacia-loader",
  "acacia-material",
  "acacia-mesh",
+ "acacia-node",
  "acacia-particles2d",
  "acacia-particles3d",
  "acacia-post",
@@ -5117,7 +5121,6 @@ dependencies = [
  "acacia-tween-ffi",
  "acacia-ui",
  "acacia-ui-api",
- "acacia-ui-compiler",
  "acacia-ui-core",
  "acacia-ui-ffi",
  "acacia-ui-mount",
@@ -6014,6 +6017,7 @@ dependencies = [
  "acacia-input",
  "acacia-loader",
  "acacia-material",
+ "acacia-node",
  "acacia-profiler",
  "acacia-render",
  "acacia-render2d",
@@ -6182,6 +6186,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-api-desc",
  "acacia-core",
+ "acacia-node",
  "acacia-ui-api",
  "acacia-ui-core",
  "acacia-ui-style",
@@ -6189,6 +6194,7 @@ dependencies = [
  "markup5ever",
  "tempfile",
  "thiserror 2.0.21",
+ "uuid",
 ]
 
 [[package]]
@@ -6203,14 +6209,15 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-loader",
+ "acacia-node",
  "acacia-text",
  "acacia-ui-api",
  "acacia-ui-style",
- "postcard",
  "serde",
  "thiserror 2.0.21",
  "tracing",
  "tracing-subscriber",
+ "uuid",
 ]
 
 [[package]]
@@ -6301,6 +6308,7 @@ dependencies = [
  "acacia-ffi-abi",
  "acacia-input",
  "acacia-loader",
+ "acacia-node",
  "acacia-render",
  "acacia-script-cs",
  "acacia-scripting-build",
@@ -6325,6 +6333,7 @@ dependencies = [
  "acacia-import-core",
  "acacia-import-test-support",
  "acacia-loader",
+ "acacia-node",
  "acacia-ui-authoring",
  "acacia-ui-compiler",
  "acacia-ui-core",
@@ -6346,9 +6355,9 @@ dependencies = [
  "acacia-input",
  "acacia-input-core",
  "acacia-loader",
+ "acacia-node",
  "acacia-text",
  "acacia-ui-api",
- "acacia-ui-compiler",
  "acacia-ui-controls",
  "acacia-ui-core",
  "acacia-ui-layout",
@@ -6465,6 +6474,7 @@ dependencies = [
  "acacia-image",
  "acacia-import-support",
  "acacia-loader",
+ "acacia-node",
  "acacia-render",
  "acacia-rhi",
  "acacia-shader",
@@ -6618,6 +6628,7 @@ dependencies = [
  "acacia-events",
  "acacia-gpu",
  "acacia-loader",
+ "acacia-node",
  "acacia-process-supervisor",
  "acacia-project",
  "acacia-render",

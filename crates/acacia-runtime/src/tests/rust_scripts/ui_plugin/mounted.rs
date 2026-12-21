@@ -11,32 +11,167 @@ use acacia_ui_api::{
 };
 use acacia_window::{PRIMARY_WINDOW_ID, WindowCommands, WindowId, WindowState, Windows};
 use {
+    acacia_node::NodeAssetLoader,
     acacia_ui::UIPlugin,
-    acacia_ui_core::CompiledUIDocumentLoader,
     acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UISelectionKey},
 };
 
-const MARKUP: &str = r#"<!DOCTYPE html><html><head><style>
+const STYLES: &str = "\
 html, body { margin: 0; padding: 0; }
 #title, #input { display: block; width: 180px; height: 24px; }
 #view { width: 180px; height: 60px; overflow-y: scroll; }
-.row { display: block; width: 160px; height: 20px; }
-</style><template name="row"><label id="label" class="row"
-acacia-item-key="$key" acacia-bind-text="$item.label"></label></template></head>
-<body><label id="title" acacia-bind-text="caption">authored</label>
-<input id="input" type="text" value="initial" />
-<acacia-list-view id="view" acacia-items="rows" acacia-item-template="row"></acacia-list-view>
-</body></html>"#;
+.row { display: block; width: 160px; height: 20px; }";
+
+fn build_conformance_ui_document() -> acacia_node::NodeAsset {
+    use acacia_ui_api::{UIBindingId, UICollectionFieldId, UICollectionId, UIPropertyId};
+    use acacia_ui_core::node_document::{
+        UIBindingKind, UIBindingSlotDef, UIBindingTarget, UICollectionFieldDef, UICollectionViewDef, UIElementBinding,
+        UIElementNode, UIItemBindingDef, UIItemSource, UIItemTemplateDef, UINode, UINodeDocument, UINodeKind,
+        UISourceLocation, UIStyleEntry,
+    };
+    use uuid::Uuid;
+
+    let src = UISourceLocation {
+        document: "conformance.html".into(),
+        line: 1,
+    };
+    let html_id = Uuid::from_u128(1);
+    let body_id = Uuid::from_u128(2);
+    let title_id = Uuid::from_u128(3);
+    let title_text_id = Uuid::from_u128(4);
+    let input_id = Uuid::from_u128(5);
+    let view_id = Uuid::from_u128(6);
+    let tpl_label_id = Uuid::from_u128(7);
+    let label_field = UICollectionFieldId::from_name("label");
+    let digest = acacia_ui_api::merge_authoring_fragments(&[acacia_ui_core::core_authoring_fragment()])
+        .unwrap()
+        .digest();
+    let elem =
+        |tag: &str, dom_id: Option<&str>, classes: Vec<&str>, attributes: Vec<(&str, &str)>, children: Vec<Uuid>| {
+            UINodeKind::Element(UIElementNode {
+                tag: tag.into(),
+                dom_id: dom_id.map(str::to_owned),
+                classes: classes.into_iter().map(str::to_owned).collect(),
+                local_id: None,
+                attributes: attributes
+                    .into_iter()
+                    .map(|(k, v)| (k.to_owned(), v.to_owned()))
+                    .collect(),
+                inline_style_css: None,
+                is_select_picker: false,
+                children,
+            })
+        };
+    UINodeDocument {
+        root: html_id,
+        nodes: vec![
+            UINode {
+                id: html_id,
+                parent: None,
+                instance: None,
+                source: src.clone(),
+                kind: elem("html", None, vec![], vec![], vec![body_id]),
+            },
+            UINode {
+                id: body_id,
+                parent: Some(html_id),
+                instance: None,
+                source: src.clone(),
+                kind: elem("body", None, vec![], vec![], vec![title_id, input_id, view_id]),
+            },
+            UINode {
+                id: title_id,
+                parent: Some(body_id),
+                instance: None,
+                source: src.clone(),
+                kind: elem("label", Some("title"), vec![], vec![], vec![title_text_id]),
+            },
+            UINode {
+                id: title_text_id,
+                parent: Some(title_id),
+                instance: None,
+                source: src.clone(),
+                kind: UINodeKind::Text("authored".into()),
+            },
+            UINode {
+                id: input_id,
+                parent: Some(body_id),
+                instance: None,
+                source: src.clone(),
+                kind: elem(
+                    "input",
+                    Some("input"),
+                    vec![],
+                    vec![("type", "text"), ("value", "initial")],
+                    vec![],
+                ),
+            },
+            UINode {
+                id: view_id,
+                parent: Some(body_id),
+                instance: None,
+                source: src.clone(),
+                kind: elem("acacia-list-view", Some("view"), vec![], vec![], vec![]),
+            },
+            UINode {
+                id: tpl_label_id,
+                parent: None,
+                instance: None,
+                source: src,
+                kind: elem("label", Some("label"), vec!["row"], vec![], vec![]),
+            },
+        ],
+        instances: Vec::new(),
+        styles: vec![UIStyleEntry::Inline(STYLES.into())],
+        binding_slots: vec![UIBindingSlotDef {
+            id: UIBindingId::from_name("caption"),
+            name: "caption".into(),
+            kind: UIBindingKind::Text,
+        }],
+        bindings: vec![UIElementBinding {
+            element: title_id,
+            target: UIBindingTarget::Property(UIPropertyId::TEXT),
+            slot: 0,
+            inverted: false,
+        }],
+        item_templates: vec![UIItemTemplateDef {
+            name: "row".into(),
+            root: tpl_label_id,
+        }],
+        item_bindings: vec![UIItemBindingDef {
+            template: 0,
+            element: tpl_label_id,
+            target: UIBindingTarget::Property(UIPropertyId::TEXT),
+            source: UIItemSource::Field(label_field),
+            inverted: false,
+        }],
+        collection_views: vec![UICollectionViewDef {
+            element: view_id,
+            collection: UICollectionId::from_name("rows"),
+            name: "rows".into(),
+            template: 0,
+            overscan: None,
+        }],
+        tables: Vec::new(),
+        collection_fields: vec![UICollectionFieldDef {
+            id: label_field,
+            name: "label".into(),
+            kind: UIBindingKind::Text,
+        }],
+        packages: Vec::new(),
+        package_elements: Vec::new(),
+        manifest_digest: digest,
+        source_document: "conformance.html".into(),
+    }
+    .to_node_asset()
+    .unwrap()
+}
 
 fn canvas(app: &mut App, target_window: WindowId) -> Entity {
-    let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
-    let bytes = acacia_ui_compiler::compile_ui_document("conformance.html", MARKUP, &manifest)
-        .unwrap()
-        .to_bytes();
+    let compiled = build_conformance_ui_document();
+    let bytes = acacia_node::binary::write::write_binary(&compiled.0).unwrap();
     let id = acacia_core::AssetId::new();
-    let document = CompiledUIDocumentLoader
-        .load(&bytes, &mut LoadContext::new(id))
-        .unwrap();
+    let document = NodeAssetLoader.load(&bytes, &mut LoadContext::new(id)).unwrap();
     let handle = Handle::new(id);
     assert!(handle.set_loading());
     assert!(handle.set_loaded(document));

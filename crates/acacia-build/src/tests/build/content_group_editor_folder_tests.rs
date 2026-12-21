@@ -59,8 +59,8 @@ enabled = ["acacia-ui"]
             .read_output(&target, id)
             .unwrap()
             .expect("the editor-folder document has a compiled output");
-        acacia_ui_core::CompiledUIDocument::from_bytes(&bytes)
-            .expect("the output is a compiled UI document");
+        acacia_ui_core::UINodeDocument::from_node_bytes(&bytes)
+            .expect("the output is a UI node document");
     }
 
     build_and_pack_content_groups(&ctx).unwrap();

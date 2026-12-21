@@ -9,16 +9,14 @@ publish = false
 default = []
 dimension-2d = ["acacia-ecs/dimension-2d"]
 dimension-3d = ["acacia-ecs/dimension-3d"]
-test-fixtures = [
-    "dep:acacia-ui-compiler",
-    "acacia-ui-compiler/authoring",
-]
+test-fixtures = []
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-events = { path = "../acacia-events", default-features = false, features = ["std", "ecs"] }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
 acacia-render = { path = "../acacia-render" }
 acacia-ffi-abi = { path = "../acacia-ffi-abi" }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std", "managed"] }
@@ -26,7 +24,6 @@ acacia-scripting-ffi = { path = "../acacia-scripting-ffi", default-features = fa
 acacia-ui-script = { path = "../acacia-ui-script" }
 acacia-ui-core = { path = "../acacia-ui-core" }
 acacia-ui-api = { path = "../acacia-ui-api" }
-acacia-ui-compiler = { path = "../acacia-ui-compiler", optional = true }
 acacia-ui-mount = { path = "../acacia-ui-mount" }
 acacia-window = { path = "../acacia-window" }
 uuid.workspace = true

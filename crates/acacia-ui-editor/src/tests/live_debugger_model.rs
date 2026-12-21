@@ -647,15 +647,14 @@ fn embedded_live_debugger_document_compiles_with_expected_controls() {
         .iter()
         .find(|asset| asset.package == "acacia-ui" && asset.path == "ui-live-debugger.html")
         .expect("ui-live-debugger.html embedded into package assets");
-    let document = acacia_ui_core::CompiledUIDocument::from_bytes(embedded.bytes).unwrap();
+    let (_asset, document) = acacia_ui_core::UINodeDocument::from_node_bytes(embedded.bytes).unwrap();
     let dom_ids: Vec<&str> = document
-        .nodes()
+        .nodes
         .iter()
         .filter_map(|node| match &node.kind {
-            acacia_ui_core::compiled::node::CompiledNodeKind::Element(element) => element.dom_id,
-            acacia_ui_core::compiled::node::CompiledNodeKind::Text(_) => None,
+            acacia_ui_core::node_document::UINodeKind::Element(element) => element.dom_id.as_deref(),
+            acacia_ui_core::node_document::UINodeKind::Text(_) => None,
         })
-        .map(|id| document.string(id))
         .collect();
     for expected in [
         "ui-live-debugger",

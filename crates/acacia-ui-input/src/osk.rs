@@ -16,7 +16,6 @@ use acacia_events::EngineEventQueue;
 use acacia_loader::Handle;
 use acacia_text::{TextEditKeys, TextFieldOp};
 use acacia_ui_api::{UIActionModifiers, UIFocusDirection};
-use acacia_ui_core::CompiledUIDocument;
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_mount::action_events::{UIActionSink, UIActionSource};
 use acacia_ui_mount::canvas::{
@@ -37,13 +36,6 @@ use super::with_optional_resource;
 
 /// Bottom inset (in layout pixels) reserved when the modal fallback OSK is active.
 pub const OSK_KEYBOARD_INSET_HEIGHT: f32 = 220.0;
-
-const OSK_TEXT_BYTES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/osk_text.uic"));
-const OSK_EMAIL_BYTES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/osk_email.uic"));
-const OSK_URL_BYTES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/osk_url.uic"));
-const OSK_NUMBER_BYTES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/osk_number.uic"));
-const OSK_DECIMAL_BYTES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/osk_decimal.uic"));
-const OSK_PHONE_BYTES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/osk_phone.uic"));
 
 const SYMBOL_BANK: &[char] = &[
     '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '!', '@', '#', '$', '%', '&', '*', '(', ')', '-', '_', '=', '+',
@@ -138,8 +130,7 @@ pub fn open_for_field(
         })
         .unwrap_or_default();
 
-    let bytes = template_bytes_for_purpose(purpose);
-    let doc = CompiledUIDocument::from_bytes(bytes).expect("embedded OSK document decodes cleanly");
+    let doc = crate::osk_layout::document_for_purpose(purpose);
     let doc_id = AssetId::new();
     register_canvas_components(world);
     if !world.resources().contains::<UIDocumentAssets>() {
@@ -647,15 +638,4 @@ fn apply_key_mode_labels(world: &mut World, window: WindowId, shift: bool, symbo
             let _ = state.write_text_slot(world, node_idx, &next_ch);
         }
     });
-}
-
-fn template_bytes_for_purpose(purpose: TextInputPurpose) -> &'static [u8] {
-    match purpose {
-        TextInputPurpose::Number => OSK_NUMBER_BYTES,
-        TextInputPurpose::Decimal => OSK_DECIMAL_BYTES,
-        TextInputPurpose::Phone => OSK_PHONE_BYTES,
-        TextInputPurpose::Email => OSK_EMAIL_BYTES,
-        TextInputPurpose::Url => OSK_URL_BYTES,
-        TextInputPurpose::Text | TextInputPurpose::Password | TextInputPurpose::Search => OSK_TEXT_BYTES,
-    }
 }

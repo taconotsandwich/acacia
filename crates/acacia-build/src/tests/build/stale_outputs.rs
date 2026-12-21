@@ -97,7 +97,7 @@ fn a_ui_document_that_does_not_decode_is_imported_again_from_source() {
 
     let (digest, bytes) = published_output(project.path(), &target, HUD);
     assert_ne!(digest, stale);
-    acacia_ui_core::CompiledUIDocument::from_bytes(&bytes).expect("the fresh document decodes");
+    acacia_ui_core::UINodeDocument::from_node_bytes(&bytes).expect("the fresh document decodes");
     service.shutdown().unwrap();
 }
 

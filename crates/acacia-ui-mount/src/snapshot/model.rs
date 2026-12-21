@@ -1,23 +1,24 @@
 use acacia_ui_api::{UICollectionFieldId, UICollectionId};
-use acacia_ui_core::compiled::CompiledNodeId;
+use acacia_ui_core::node_document::UINodeDocument;
 use serde::{Deserialize, Serialize};
+use uuid::Uuid;
 
 use crate::{MountedSelection, UIBindingValue, UICollectionRecord, UISelectionKey};
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Address {
-    Authored(CompiledNodeId),
+    Authored(Uuid),
     Item {
-        view: CompiledNodeId,
+        view: Uuid,
         key: UISelectionKey,
-        node: CompiledNodeId,
+        node: Uuid,
     },
 }
 
 #[derive(Serialize, Deserialize)]
 pub struct Snapshot {
     pub schema: u32,
-    pub document: Vec<u8>,
+    pub document: UINodeDocument,
     pub document_key: Option<String>,
     pub bindings: Vec<Option<UIBindingValue>>,
     pub collections: Vec<(UICollectionId, Vec<UICollectionRecord>)>,
@@ -36,7 +37,7 @@ pub struct Snapshot {
 
 #[derive(Serialize, Deserialize)]
 pub struct Projection {
-    pub view: CompiledNodeId,
+    pub view: Uuid,
     pub expanded: Vec<UISelectionKey>,
     pub selection_anchor: Option<UISelectionKey>,
     pub sort: Option<(UICollectionFieldId, bool)>,

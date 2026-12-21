@@ -3,8 +3,7 @@
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::World;
 use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UIBindingId, UICommandError, UIPropertyId, UISelectionMode};
-use acacia_ui_core::compiled::binding_selection_mode;
-use acacia_ui_core::{CompiledBindingKind, CompiledBindingTarget};
+use acacia_ui_core::node_document::{UIBindingKind, UIBindingTarget, binding_selection_mode};
 use acacia_value::{Value, ValueShape};
 
 use super::value::set_enabled_at;
@@ -93,16 +92,16 @@ impl UIBindingValue {
         }
     }
 
-    pub fn kind(&self) -> Option<CompiledBindingKind> {
+    pub fn kind(&self) -> Option<UIBindingKind> {
         match self {
-            Self::Value(Value::Bool(_)) => Some(CompiledBindingKind::Boolean),
-            Self::Value(Value::Int(_)) => Some(CompiledBindingKind::Integer),
-            Self::Value(Value::Float(_)) => Some(CompiledBindingKind::Number),
-            Self::Value(Value::String(_)) => Some(CompiledBindingKind::Text),
-            Self::Value(Value::Asset(_)) => Some(CompiledBindingKind::Asset),
+            Self::Value(Value::Bool(_)) => Some(UIBindingKind::Boolean),
+            Self::Value(Value::Int(_)) => Some(UIBindingKind::Integer),
+            Self::Value(Value::Float(_)) => Some(UIBindingKind::Number),
+            Self::Value(Value::String(_)) => Some(UIBindingKind::Text),
+            Self::Value(Value::Asset(_)) => Some(UIBindingKind::Asset),
             Self::Value(_) => None,
-            Self::CollectionKey(_) => Some(CompiledBindingKind::CollectionKey),
-            Self::CollectionKeys(_) => Some(CompiledBindingKind::CollectionKeys),
+            Self::CollectionKey(_) => Some(UIBindingKind::CollectionKey),
+            Self::CollectionKeys(_) => Some(UIBindingKind::CollectionKeys),
         }
     }
 
@@ -167,7 +166,7 @@ pub fn apply_presentation_bindings(
     Ok(changed)
 }
 
-fn slot_of(state: &MountedUIInstance, binding: UIBindingId) -> Result<(u32, CompiledBindingKind), UICommandError> {
+fn slot_of(state: &MountedUIInstance, binding: UIBindingId) -> Result<(u32, UIBindingKind), UICommandError> {
     state
         .binding_slot(binding)
         .map(|(index, slot)| (index, slot.kind))
@@ -189,7 +188,7 @@ fn validate(
     }
     for bound in state.bindings_of(slot) {
         writable(world, state, bound.element, bound.target)?;
-        if let CompiledBindingTarget::Property(property) = bound.target {
+        if let UIBindingTarget::Property(property) = bound.target {
             state.validate_selection_binding(world, bound.element, property, value)?;
         }
     }
@@ -200,7 +199,7 @@ pub fn writable(
     world: &World,
     state: &MountedUIInstance,
     element: Entity,
-    target: CompiledBindingTarget,
+    target: UIBindingTarget,
 ) -> Result<(), UICommandError> {
     if state.resolve(world, element).is_err() {
         return Err(UICommandError::UnknownElement);
@@ -209,8 +208,8 @@ pub fn writable(
         return Err(UICommandError::PropertyNotWritable);
     };
     let property = match target {
-        CompiledBindingTarget::Property(property) => property,
-        CompiledBindingTarget::CustomProperty { declaration } => {
+        UIBindingTarget::Property(property) => property,
+        UIBindingTarget::CustomProperty { declaration } => {
             let offered = el
                 .authored_inline_style
                 .get(declaration as usize)
@@ -273,7 +272,7 @@ pub(crate) fn invert_boolean(value: &UIBindingValue) -> UIBindingValue {
 
 fn commit(world: &mut World, state: &mut MountedUIInstance, slot: u32, value: UIBindingValue) -> bool {
     let previous = state.bindings[slot as usize].take();
-    let bound: Vec<(Entity, CompiledBindingTarget, bool)> = state
+    let bound: Vec<(Entity, UIBindingTarget, bool)> = state
         .bindings_of(slot)
         .map(|binding| (binding.element, binding.target, binding.inverted))
         .collect();
@@ -294,13 +293,13 @@ pub fn drive(
     world: &mut World,
     state: &mut MountedUIInstance,
     element: Entity,
-    target: CompiledBindingTarget,
+    target: UIBindingTarget,
     value: &UIBindingValue,
     previous: Option<&UIBindingValue>,
 ) -> bool {
     let property = match target {
-        CompiledBindingTarget::Property(property) => property,
-        CompiledBindingTarget::CustomProperty { declaration } => {
+        UIBindingTarget::Property(property) => property,
+        UIBindingTarget::CustomProperty { declaration } => {
             return match value {
                 UIBindingValue::Value(Value::Float(number)) => {
                     state.write_bound_custom_property(world, element, declaration, *number)

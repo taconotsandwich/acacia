@@ -1,22 +1,22 @@
 //! Bindings: what an element offers, and the named slot a consumer writes.
 
 use acacia_ui_api::{UIBindingId, UIPropertyId};
-use acacia_ui_core::compiled::{CompiledBindingKind, CompiledBindingTarget, CompiledUIDocument};
+use acacia_ui_core::node_document::{UIBindingKind, UIBindingTarget, UINodeDocument};
 
 use super::{compile, document, kinds};
 use crate::diagnostic::{UICompileErrorKind, UICompileErrors};
 
 /// The document `markup` is the body of.
-fn body(markup: &str) -> Result<CompiledUIDocument, UICompileErrors> {
+fn body(markup: &str) -> Result<UINodeDocument, UICompileErrors> {
     compile(&document("", markup))
 }
 
 /// The kind the one binding in `markup` compiles to.
-fn kind(markup: &str) -> CompiledBindingKind {
+fn kind(markup: &str) -> UIBindingKind {
     let compiled = body(markup).expect("the document compiles");
-    let binding = compiled.bindings()[0];
+    let binding = &compiled.bindings[0];
     compiled
-        .binding_slot_of(&binding)
+        .binding_slot_of(binding)
         .expect("the binding names a slot")
         .kind
 }
@@ -25,21 +25,21 @@ fn kind(markup: &str) -> CompiledBindingKind {
 fn a_numeric_field_value_is_a_number_and_multiline_values_are_text() {
     assert_eq!(
         kind(r#"<input type="number" acacia-bind-value="quantity">"#),
-        CompiledBindingKind::Number
+        UIBindingKind::Number
     );
     assert_eq!(
         kind(r#"<textarea acacia-bind-value="message"></textarea>"#),
-        CompiledBindingKind::Text
+        UIBindingKind::Text
     );
 }
 
 #[test]
 fn a_text_binding_needs_an_unambiguous_slot() {
     let document = body(r#"<label acacia-bind-text="score">0</label>"#).expect("a text slot binding compiles");
-    let binding = document.bindings()[0];
-    assert_eq!(binding.target, CompiledBindingTarget::Property(UIPropertyId::TEXT));
-    let slot = document.binding_slot_of(&binding).expect("the binding names a slot");
-    assert_eq!(document.string(slot.name), "score");
+    let binding = &document.bindings[0];
+    assert_eq!(binding.target, UIBindingTarget::Property(UIPropertyId::TEXT));
+    let slot = document.binding_slot_of(binding).expect("the binding names a slot");
+    assert_eq!(slot.name, "score");
 
     let errors =
         body(r#"<p acacia-bind-text="score">a<span>b</span></p>"#).expect_err("mixed content has no writable slot");
@@ -77,18 +77,18 @@ fn binding_names_must_name_exactly_one_thing() {
 #[test]
 fn binding_attributes_leave_the_attribute_table() {
     let document = body(r#"<input name="hp" acacia-bind-value="health">"#).expect("the input compiles");
-    let body_node = document.element(document.root()).unwrap().children[0];
+    let body_node = document.element(document.root).unwrap().children[0];
     let input = document.element(body_node).unwrap().children[0];
     let names: Vec<&str> = document
         .element(input)
         .unwrap()
         .attributes
         .iter()
-        .map(|attribute| document.string(attribute.name))
+        .map(|(name, _)| name.as_str())
         .collect();
 
     assert_eq!(names, ["name"], "a binding is a slot, not an attribute");
-    assert_eq!(document.bindings().len(), 1);
+    assert_eq!(document.bindings.len(), 1);
 }
 
 #[test]
@@ -102,15 +102,15 @@ fn a_binding_name_is_one_slot_and_its_identity_is_the_name() {
 
     let score = UIBindingId::from_name("score");
     let slot = document.binding_slot(score).expect("the slot is declared");
-    assert_eq!(document.string(slot.name), "score");
-    assert_eq!(document.binding_slots().len(), 2);
+    assert_eq!(slot.name, "score");
+    assert_eq!(document.binding_slots.len(), 2);
     assert_eq!(
         document.bindings_of(score).count(),
         2,
         "one write drives every element that binds the name"
     );
     let bound: Vec<_> = document.bindings_of(score).map(|binding| binding.element).collect();
-    let body_node = document.element(document.root()).unwrap().children[0];
+    let body_node = document.element(document.root).unwrap().children[0];
     let labels = &document.element(body_node).unwrap().children;
     assert_eq!(bound, labels[..2]);
     assert!(
@@ -126,7 +126,7 @@ fn each_expansion_binds_the_element_it_holds_through_one_slot() {
          </acacia-component>";
     let document = compile(&document(definition, "<x-row></x-row><x-row></x-row>")).expect("the document compiles");
 
-    assert_eq!(document.binding_slots().len(), 1, "one authored name");
+    assert_eq!(document.binding_slots.len(), 1, "one authored name");
     assert_eq!(
         document.bindings_of(UIBindingId::from_name("score")).count(),
         2,
@@ -140,51 +140,42 @@ fn a_slot_carries_the_kind_its_target_and_element_decide() {
         "<input acacia-bind-readonly='locked'>",
         "<textarea acacia-bind-readonly='locked'></textarea>",
     ] {
-        assert_eq!(kind(markup), CompiledBindingKind::Boolean);
+        assert_eq!(kind(markup), UIBindingKind::Boolean);
     }
     for markup in [
         "<input acacia-bind-inputmode='digits'>",
         "<textarea acacia-bind-inputmode='digits'></textarea>",
     ] {
-        assert_eq!(kind(markup), CompiledBindingKind::Text);
+        assert_eq!(kind(markup), UIBindingKind::Text);
     }
     assert!(body("<button acacia-bind-readonly='locked'></button>").is_err());
     assert!(body("<button acacia-bind-inputmode='digits'></button>").is_err());
-    assert_eq!(
-        kind(r#"<label acacia-bind-text="a">0</label>"#),
-        CompiledBindingKind::Text
-    );
-    assert_eq!(kind(r#"<div acacia-bind-class="a"></div>"#), CompiledBindingKind::Text);
-    assert_eq!(
-        kind(r#"<div acacia-bind-hidden="!a"></div>"#),
-        CompiledBindingKind::Boolean
-    );
-    assert_eq!(
-        kind(r#"<div acacia-bind-disabled="!a"></div>"#),
-        CompiledBindingKind::Boolean
-    );
-    assert_eq!(kind(r#"<input acacia-bind-value="a">"#), CompiledBindingKind::Text);
+    assert_eq!(kind(r#"<label acacia-bind-text="a">0</label>"#), UIBindingKind::Text);
+    assert_eq!(kind(r#"<div acacia-bind-class="a"></div>"#), UIBindingKind::Text);
+    assert_eq!(kind(r#"<div acacia-bind-hidden="!a"></div>"#), UIBindingKind::Boolean);
+    assert_eq!(kind(r#"<div acacia-bind-disabled="!a"></div>"#), UIBindingKind::Boolean);
+    assert_eq!(kind(r#"<input acacia-bind-value="a">"#), UIBindingKind::Text);
     assert_eq!(
         kind(r#"<input type="range" acacia-bind-value="a">"#),
-        CompiledBindingKind::Number,
+        UIBindingKind::Number,
         "one attribute, and the element decides what it carries"
     );
     assert_eq!(
         kind(r#"<input type="checkbox" acacia-bind-checked="a">"#),
-        CompiledBindingKind::Boolean
+        UIBindingKind::Boolean
     );
-    assert_eq!(kind(r#"<img acacia-bind-src="a">"#), CompiledBindingKind::Asset);
+    assert_eq!(kind(r#"<img acacia-bind-src="a">"#), UIBindingKind::Asset);
     assert_eq!(
         kind(r#"<acacia-list-view aria-multiselectable="false" acacia-bind-selected-index="a"></acacia-list-view>"#),
-        CompiledBindingKind::Integer
+        UIBindingKind::Integer
     );
     assert_eq!(
         kind(r#"<acacia-list-view aria-multiselectable="false" acacia-bind-selected-key="a"></acacia-list-view>"#),
-        CompiledBindingKind::CollectionKey
+        UIBindingKind::CollectionKey
     );
     assert_eq!(
         kind(r#"<acacia-list-view aria-multiselectable="true" acacia-bind-selected-keys="a"></acacia-list-view>"#),
-        CompiledBindingKind::CollectionKeys
+        UIBindingKind::CollectionKeys
     );
 }
 
@@ -290,9 +281,9 @@ fn leading_bang_and_disabled_hidden_bindings_record_inversion_only_on_booleans()
          <div acacia-items=\"rows\" acacia-item-template=\"row\"></div>",
     ))
     .unwrap();
-    let inverted: Vec<bool> = compiled.bindings().iter().map(|b| b.inverted).collect();
+    let inverted: Vec<bool> = compiled.bindings.iter().map(|b| b.inverted).collect();
     assert_eq!(inverted, [false, true, true, false, true]);
-    let item_inverted: Vec<bool> = compiled.item_bindings().iter().map(|b| b.inverted).collect();
+    let item_inverted: Vec<bool> = compiled.item_bindings.iter().map(|b| b.inverted).collect();
     assert_eq!(item_inverted, [true, true]);
 
     // Leading `!` on non-Boolean, double `!`, bare `!`, or `! x` are rejected.
@@ -307,7 +298,7 @@ fn leading_bang_and_disabled_hidden_bindings_record_inversion_only_on_booleans()
 
     // Legacy `data-bind-visible` is author data, not an engine binding. // legacy-rejected-in-test
     let legacy = body(r#"<div data-bind-visible="shown"></div>"#).unwrap(); // legacy-rejected-in-test
-    assert!(legacy.bindings().is_empty());
+    assert!(legacy.bindings.is_empty());
 }
 
 #[test]
@@ -322,31 +313,28 @@ fn style_bindings_compile_for_slots_and_templates() {
     ))
     .expect("valid style bindings compile");
 
-    assert_eq!(compiled.bindings().len(), 1);
-    let slot_binding = compiled.bindings()[0];
-    assert_eq!(
-        slot_binding.target,
-        CompiledBindingTarget::CustomProperty { declaration: 0 }
-    );
+    assert_eq!(compiled.bindings.len(), 1);
+    let slot_binding = &compiled.bindings[0];
+    assert_eq!(slot_binding.target, UIBindingTarget::CustomProperty { declaration: 0 });
     assert!(!slot_binding.inverted);
-    let slot = compiled.binding_slot_of(&slot_binding).unwrap();
-    assert_eq!(compiled.string(slot.name), "height");
-    assert_eq!(slot.kind, CompiledBindingKind::Number);
+    let slot = compiled.binding_slot_of(slot_binding).unwrap();
+    assert_eq!(slot.name, "height");
+    assert_eq!(slot.kind, UIBindingKind::Number);
 
-    assert_eq!(compiled.item_bindings().len(), 2);
+    assert_eq!(compiled.item_bindings.len(), 2);
     assert_eq!(
-        compiled.item_bindings()[0].target,
-        CompiledBindingTarget::CustomProperty { declaration: 1 }
+        compiled.item_bindings[0].target,
+        UIBindingTarget::CustomProperty { declaration: 1 }
     );
     assert_eq!(
-        compiled.item_bindings()[1].target,
-        CompiledBindingTarget::CustomProperty { declaration: 2 }
+        compiled.item_bindings[1].target,
+        UIBindingTarget::CustomProperty { declaration: 2 }
     );
     assert!(
         compiled
-            .collection_fields()
+            .collection_fields
             .iter()
-            .all(|f| f.kind == CompiledBindingKind::Number)
+            .all(|f| f.kind == UIBindingKind::Number)
     );
 }
 

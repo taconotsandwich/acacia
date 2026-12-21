@@ -3,21 +3,21 @@ use super::*;
 fn select_compiles_options_into_a_picker_popup_and_infers_selection_bindings() {
     let document = compile(r#"<select id="pick" acacia-bind-selected-key="pick"><option value="a">Alpha</option><option value="b" selected>Beta</option></select><select multiple acacia-bind-selected-keys="picks"><option>A</option></select>"#).unwrap();
     let select = document
-        .nodes()
+        .nodes
         .iter()
         .find_map(|node| match &node.kind {
-            CompiledNodeKind::Element(element) if document.string(element.tag) == "select" => Some(element),
+            UINodeKind::Element(element) if element.tag == "select" => Some(element),
             _ => None,
         })
         .unwrap();
     assert_eq!(select.children.len(), 1);
     let popup = document.element(select.children[0]).unwrap();
-    assert_eq!(document.string(popup.tag), "menu");
+    assert_eq!(popup.tag, "menu");
     assert!(popup.is_select_picker);
     assert_eq!(popup.children.len(), 2);
-    assert_eq!(document.bindings().len(), 2);
-    let bytes = document.to_bytes();
-    assert_eq!(CompiledUIDocument::from_bytes(&bytes).unwrap(), document);
+    assert_eq!(document.bindings.len(), 2);
+    let bytes = document.to_node_bytes().unwrap();
+    assert_eq!(UINodeDocument::from_node_bytes(&bytes).unwrap().1, document);
 }
 
 #[test]
@@ -37,12 +37,12 @@ fn a_select_keeps_a_leading_button_as_its_own_child_after_the_picker() {
         r#"<option>A</option><option>B</option></select>"#,
     ))
     .unwrap();
-    let tag_of = |id: CompiledNodeId| document.string(document.element(id).unwrap().tag);
+    let tag_of = |id: Uuid| document.element(id).unwrap().tag.as_str();
     let select = document
-        .nodes()
+        .nodes
         .iter()
         .find_map(|node| match &node.kind {
-            CompiledNodeKind::Element(element) if document.string(element.tag) == "select" => Some(element),
+            UINodeKind::Element(element) if element.tag == "select" => Some(element),
             _ => None,
         })
         .unwrap();
@@ -59,7 +59,9 @@ fn a_select_keeps_a_leading_button_as_its_own_child_after_the_picker() {
         button.children.iter().map(|&id| tag_of(id)).collect::<Vec<_>>(),
         ["selectedcontent"]
     );
-    assert!(select.children[0].value() < select.children[1].value());
+    let picker_pos = document.nodes.iter().position(|n| n.id == select.children[0]).unwrap();
+    let button_pos = document.nodes.iter().position(|n| n.id == select.children[1]).unwrap();
+    assert!(picker_pos < button_pos);
 
     let errors = compile(r#"<select><option>A</option><button>late</button></select>"#).unwrap_err();
     assert!(
@@ -82,10 +84,10 @@ fn select_accepts_optgroup_children_and_collection_backed_optgroups() {
     ))
     .unwrap();
     let select = document
-        .nodes()
+        .nodes
         .iter()
         .find_map(|node| match &node.kind {
-            CompiledNodeKind::Element(element) if document.string(element.tag) == "select" => Some(element),
+            UINodeKind::Element(element) if element.tag == "select" => Some(element),
             _ => None,
         })
         .unwrap();
@@ -93,17 +95,17 @@ fn select_accepts_optgroup_children_and_collection_backed_optgroups() {
     assert!(popup.is_select_picker);
     assert_eq!(popup.children.len(), 2);
     let first_group = document.element(popup.children[0]).unwrap();
-    assert_eq!(document.string(first_group.tag), "optgroup");
+    assert_eq!(first_group.tag, "optgroup");
     assert_eq!(first_group.children.len(), 2);
     let first_opt = document.element(first_group.children[0]).unwrap();
     assert!(
         first_opt
             .attributes
             .iter()
-            .any(|attr| document.string(attr.name) == "value" && document.string(attr.value) == "Alpha")
+            .any(|(name, value)| name == "value" && value == "Alpha")
     );
-    assert_eq!(document.collection_views().len(), 1);
-    assert_eq!(document.collection_views()[0].element, popup.children[1]);
+    assert_eq!(document.collection_views.len(), 1);
+    assert_eq!(document.collection_views[0].element, popup.children[1]);
 
     let dup = compile(
         r#"<select><option value="a">A</option><optgroup label="G"><option value="a">B</option></optgroup></select>"#,

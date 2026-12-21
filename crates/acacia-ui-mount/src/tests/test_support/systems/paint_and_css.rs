@@ -99,7 +99,7 @@ pub fn input_canvas_with_mode(
 /// The world [`input_canvas_with_mode`] makes for an already compiled
 /// document, laying text out with `fonts`.
 pub fn mount_document(
-    doc: &crate::CompiledUIDocument,
+    doc: &acacia_node::NodeAsset,
     width: u32,
     height: u32,
     scale_factor: f64,

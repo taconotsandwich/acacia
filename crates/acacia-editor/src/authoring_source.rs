@@ -9,7 +9,16 @@ pub fn project_source_file(project_path: &str, source: &str) -> Option<PathBuf> 
 }
 
 pub fn is_node_asset(asset: &AssetEntry) -> bool {
-    asset.kind == "acacia.node.nodeasset" || node_asset_source_path(&asset.path).is_some()
+    (asset.kind == "acacia.node.nodeasset" && !is_ui_document_path(&asset.path))
+        || node_asset_source_path(&asset.path).is_some()
+}
+
+pub fn is_ui_document_path(path: &str) -> bool {
+    let source = path.split_once('#').map(|(file, _)| file).unwrap_or(path);
+    Path::new(source)
+        .extension()
+        .and_then(|value| value.to_str())
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("html") || ext.eq_ignore_ascii_case("htm"))
 }
 
 pub fn node_asset_source_path(path: &str) -> Option<String> {

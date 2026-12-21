@@ -4,15 +4,12 @@
 /// The bytes an import writes for `markup`, which only the viewport's
 /// tests load.
 pub fn compiled_bytes(markup: &str) -> Vec<u8> {
-    let manifest =
-        acacia_ui_compiler::assemble_authoring_manifest(&[]).expect("the engine's own authoring surface merges");
-    acacia_ui_compiler::compile_ui_document("tests/document.html", &with_doctype(markup), &manifest)
-        .unwrap_or_else(|errors| panic!("test markup must compile:\n{errors}"))
-        .to_bytes()
+    let asset = document(markup);
+    acacia_node::binary::write::write_binary(&asset.0).expect("UI NodeAsset encodes")
 }
 
 /// The document a canvas mounts for `markup`.
-pub fn document(markup: &str) -> acacia_ui_core::CompiledUIDocument {
+pub fn document(markup: &str) -> acacia_node::NodeAsset {
     let manifest =
         acacia_ui_compiler::assemble_authoring_manifest(&[]).expect("the engine's own authoring surface merges");
     acacia_ui_compiler::compile_ui_document("tests/document.html", &with_doctype(markup), &manifest)

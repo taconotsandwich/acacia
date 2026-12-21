@@ -101,7 +101,7 @@ fn edit_node_asset_node_field_rejects_noncanonical_registry_type() {
         .register_imported_source(
             &mut registry,
             relative_path,
-            "acacia.uicore.compileduidocument",
+            "acacia.loader.text",
         )
         .unwrap();
     write_test_registry(&project_dir, &registry);

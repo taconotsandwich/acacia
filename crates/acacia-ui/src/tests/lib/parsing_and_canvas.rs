@@ -1,7 +1,7 @@
 use acacia_app::App;
 use acacia_core::AssetId;
 use acacia_loader::{AssetEvent, Handle};
-use acacia_node::{NodeComponentRegistry, NodePlugin};
+use acacia_node::{NodeAsset, NodeAssetLoader, NodeComponentRegistry, NodePlugin};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::{
     UIDrawList, UIGpuBuffers, UIOverlayDrawList, UIScreenCameraAuthoringPreview,
@@ -24,7 +24,7 @@ use {
     acacia_ui_mount::systems::style::ui_style_resolution_system,
     acacia_ui_draw::ui_paint_system,
 };
-use acacia_ui_core::{CompiledUIDocument, CompiledUIDocumentLoader};
+use acacia_ui_core::UINodeDocument;
 
 #[test]
 fn document_exposes_ids_classes_and_text() {
@@ -205,26 +205,27 @@ fn css_extraction_from_style_tag() {
         r#"<!DOCTYPE html>
 <html><head><style>.x { color: red; }</style></head><body><div class="x">test</div></body></html>"#,
     );
-    let loader = CompiledUIDocumentLoader;
+    let loader = NodeAssetLoader;
     let mut ctx = LoadContext::new(AssetId::new());
-    let doc = loader.load(&bytes, &mut ctx).unwrap();
+    let asset = loader.load(&bytes, &mut ctx).unwrap();
+    let doc = UINodeDocument::from_node_asset(&asset).unwrap();
     assert!(
-        !doc.rules().is_empty(),
+        !doc.styles.is_empty(),
         "should extract at least one stylesheet from <style> tag"
     );
     assert!(
-        !doc.rules().is_empty(),
+        !doc.parse_inline_stylesheets().is_empty(),
         "stylesheet should contain parsed rules"
     );
 }
 
 #[test]
-fn document_loader_accepts_only_html_extension() {
+fn document_loader_accepts_node_extension() {
     use acacia_loader::loader::AssetLoader;
 
-    let loader = CompiledUIDocumentLoader;
+    let loader = NodeAssetLoader;
 
-    assert_eq!(loader.extensions(), &["html"]);
+    assert_eq!(loader.extensions(), &["acacia"]);
 }
 
 #[test]
@@ -274,16 +275,16 @@ fn plugin_registers_ui_document_loader() {
     let bytes = acacia_ui_mount::test_support::compiled_bytes(r#"<!DOCTYPE html>
 <html><body><div id="a">hi</div></body></html>"#);
     let id = AssetId::new();
-    let handle = server.load_from_bytes::<CompiledUIDocument>(id, &bytes);
+    let handle = server.load_from_bytes::<NodeAsset>(id, &bytes);
 
     assert_eq!(
         handle.state(),
         AssetState::Loaded,
-        "CompiledUIDocumentLoader should hydrate compiled document bytes synchronously"
+        "NodeAssetLoader should hydrate compiled UI node document bytes synchronously"
     );
     let doc = handle
         .get()
-        .expect("CompiledUIDocument should be available");
+        .expect("NodeAsset should be available");
     assert!(
         acacia_ui_mount::test_support::fixture_dom(&doc)
             .query_selector("#a")

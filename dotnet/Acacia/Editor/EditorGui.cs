@@ -25,6 +25,9 @@ public class EditorGui
     /// </summary>
     internal string? DocumentPath { get; private set; }
 
+    /// <summary>Whether this surface is bound to a mounted canvas presentation.</summary>
+    internal bool IsPresented => _presentation is not null;
+
     /// <summary>The retained presentation of the loaded document on this surface's canvas.</summary>
     /// <exception cref="InvalidOperationException">The surface is not presented yet.</exception>
     public UIPresentation Presentation =>

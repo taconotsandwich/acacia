@@ -107,7 +107,7 @@ fn projected_content_keeps_its_identity_and_provenance() {
         .into_iter()
         .find(|&child| compiled.element(child).is_some())
         .unwrap();
-    assert_eq!(compiled.source().line(div), Some(4));
+    assert_eq!(compiled.source_line(div), Some(4));
     let [holder] = compiled.instance_path(div)[..] else {
         panic!("the card body stands in one instance");
     };
@@ -115,7 +115,7 @@ fn projected_content_keeps_its_identity_and_provenance() {
         .element_by_local_id_in(Some(holder), "tag")
         .expect("the authored identity survives projection");
     assert_eq!(
-        compiled.source().line(span),
+        compiled.source_line(span),
         Some(7),
         "provenance is the line the use site wrote it on"
     );
@@ -125,7 +125,7 @@ fn projected_content_keeps_its_identity_and_provenance() {
         "projected content takes the path of the component holding it"
     );
     let instance = compiled.instance(holder).expect("the instance resolves");
-    assert_eq!(compiled.string(instance.component), "x-card");
+    assert_eq!(instance.component, "x-card");
     assert_eq!(instance.source.line, 6, "the instance remembers the use site");
 }
 
@@ -150,11 +150,8 @@ fn projected_content_reads_the_scope_it_was_written_in() {
     let span = compiled.element(div).unwrap().children[0];
     let path = compiled.instance_path(span);
     assert_eq!(path.len(), 2);
-    assert_eq!(
-        compiled.string(compiled.instance(path[0]).unwrap().component),
-        "x-outer"
-    );
-    assert_eq!(compiled.string(compiled.instance(path[1]).unwrap().component), "x-card");
+    assert_eq!(compiled.instance(path[0]).unwrap().component, "x-outer");
+    assert_eq!(compiled.instance(path[1]).unwrap().component, "x-card");
 }
 
 #[test]
@@ -212,7 +209,7 @@ fn a_component_forwards_its_own_slot_into_another() {
     let path = compiled.instance_path(span);
     let names: Vec<&str> = path
         .iter()
-        .map(|instance| compiled.string(compiled.instance(*instance).unwrap().component))
+        .map(|instance| compiled.instance(*instance).unwrap().component.as_str())
         .collect();
     assert_eq!(
         names,

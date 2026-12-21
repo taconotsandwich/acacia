@@ -8,7 +8,7 @@ publish = false
 [features]
 world-view = ["dep:acacia-binary", "dep:acacia-ecs", "dep:acacia-node", "dep:glam", "dep:uuid"]
 import-fixtures = ["dep:acacia-asset", "dep:toml"]
-ui-fixtures = ["dep:acacia-ui-core", "dep:acacia-ui-mount", "dep:acacia-ui-compiler", "dep:acacia-core", "dep:acacia-ecs", "dep:acacia-loader", "dep:acacia-window"]
+ui-fixtures = ["dep:acacia-node", "dep:acacia-ui-core", "dep:acacia-ui-mount", "dep:acacia-ui-compiler", "dep:acacia-core", "dep:acacia-ecs", "dep:acacia-loader", "dep:acacia-window"]
 rendering2d-fixtures = ["dep:acacia-core", "dep:acacia-loader", "dep:acacia-render2d", "dep:glam"]
 tilemap-fixtures = ["rendering2d-fixtures", "dep:acacia-tilemap"]
 

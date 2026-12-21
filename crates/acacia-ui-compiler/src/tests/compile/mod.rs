@@ -10,10 +10,11 @@ mod table;
 
 use acacia_api_desc::DescriptorKey;
 use acacia_ui_api::{UIAuthoringEntryKind, UIAuthoringFragment, UIAuthoringManifest};
-use acacia_ui_core::compiled::{CompiledNodeId, CompiledNodeKind, CompiledUIDocument};
-use acacia_ui_style::{CssDropReason, CssProperty};
+use acacia_ui_core::node_document::{UINodeDocument, UINodeKind, UIStyleEntry};
+use acacia_ui_style::{CssDropReason, CssProperty, StyleRule};
+use uuid::Uuid;
 
-use super::compile_ui_document;
+use super::{compile_ui_document, compile_ui_node_document};
 use crate::diagnostic::{UICompileErrorKind, UICompileErrors};
 use crate::manifest::assemble_authoring_manifest;
 
@@ -35,8 +36,8 @@ fn manifest_with_package() -> UIAuthoringManifest {
     assemble_authoring_manifest(&[fragment]).expect("one package merges with the engine")
 }
 
-pub(super) fn compile(markup: &str) -> Result<CompiledUIDocument, UICompileErrors> {
-    compile_ui_document("ui/test.html", &with_doctype(markup), &manifest())
+pub(super) fn compile(markup: &str) -> Result<UINodeDocument, UICompileErrors> {
+    compile_ui_node_document("ui/test.html", &with_doctype(markup), &manifest())
 }
 
 /// `markup` as a page: the doctype shares the first line, so authored line
@@ -55,38 +56,73 @@ pub(super) fn document(definitions: &str, content: &str) -> String {
 }
 
 /// The tag of every element under the root, in document order.
-pub(super) fn tags(document: &CompiledUIDocument) -> Vec<&str> {
+pub(super) fn tags(document: &UINodeDocument) -> Vec<&str> {
     document
-        .nodes()
+        .nodes
         .iter()
-        .enumerate()
-        .filter_map(|(index, _)| {
-            let id = CompiledNodeId::new(index as u32);
-            document.element(id).map(|element| document.string(element.tag))
+        .filter_map(|node| match &node.kind {
+            UINodeKind::Element(element) => Some(element.tag.as_str()),
+            UINodeKind::Text(_) => None,
         })
         .collect()
 }
 
 /// The text of every text node, in document order.
-pub(super) fn texts(document: &CompiledUIDocument) -> Vec<&str> {
+pub(super) fn texts(document: &UINodeDocument) -> Vec<&str> {
     document
-        .nodes()
+        .nodes
         .iter()
-        .enumerate()
-        .filter_map(|(index, _)| document.text(CompiledNodeId::new(index as u32)))
+        .filter_map(|node| match &node.kind {
+            UINodeKind::Text(text) => Some(text.as_str()),
+            UINodeKind::Element(_) => None,
+        })
         .collect()
 }
 
 /// The elements under the body, in order.
-pub(super) fn body_children(document: &CompiledUIDocument) -> Vec<CompiledNodeId> {
+pub(super) fn body_children(document: &UINodeDocument) -> Vec<Uuid> {
     let body = *document
-        .element(document.root())
+        .element(document.root)
         .unwrap()
         .children
         .iter()
         .find(|&&child| document.element(child).is_some())
         .unwrap();
     document.element(body).unwrap().children.clone()
+}
+
+/// All parsed inline CSS rules in cascade order.
+pub(super) fn inline_rules(document: &UINodeDocument) -> Vec<StyleRule> {
+    document
+        .parse_inline_stylesheets()
+        .into_iter()
+        .flat_map(|sheet| sheet.rules.to_vec())
+        .collect()
+}
+
+/// Every stylesheet link: its `href` and how many inline rules, `@keyframes`
+/// and `@font-face` rules precede it.
+pub(super) fn links(document: &UINodeDocument) -> Vec<(&str, u32, u32, u32)> {
+    let mut rules = 0u32;
+    let mut keyframes = 0u32;
+    let mut font_faces = 0u32;
+    let mut out = Vec::new();
+    for entry in &document.styles {
+        match entry {
+            UIStyleEntry::Inline(css) => {
+                let (sheet, _) = acacia_ui_style::parse_stylesheet_with_diagnostics(css);
+                for rule in sheet.rules.iter() {
+                    rules += rule.selectors.len() as u32;
+                }
+                keyframes += sheet.keyframes.len() as u32;
+                font_faces += sheet.font_faces.len() as u32;
+            }
+            UIStyleEntry::Link(href) => {
+                out.push((href.as_str(), rules, keyframes, font_faces));
+            }
+        }
+    }
+    out
 }
 
 #[test]
@@ -98,14 +134,13 @@ fn compiles_the_html_root_and_body_subtree_with_provenance() {
     );
     let document = compile(markup).expect("the document compiles");
 
-    let root = document.root();
+    let root = document.root;
     let html = document.element(root).unwrap();
-    assert_eq!(document.string(html.tag), "html");
-    assert_eq!(document.string(html.dom_id.unwrap()), "doc-root");
-    assert_eq!(document.string(html.local_id.unwrap()), "root-id");
-    let html_classes: Vec<&str> = html.classes.iter().map(|class| document.string(*class)).collect();
-    assert_eq!(html_classes, ["doc-root"]);
-    assert!(!html.inline_style.is_empty());
+    assert_eq!(html.tag, "html");
+    assert_eq!(html.dom_id.as_deref(), Some("doc-root"));
+    assert_eq!(html.local_id.as_deref(), Some("root-id"));
+    assert_eq!(html.classes, ["doc-root"]);
+    assert!(!html.inline_declarations().is_empty());
     let elements: Vec<_> = html
         .children
         .iter()
@@ -116,7 +151,7 @@ fn compiles_the_html_root_and_body_subtree_with_provenance() {
         panic!("body is the only element under html");
     };
     let body = *body;
-    assert_eq!(document.string(document.element(body).unwrap().tag), "body");
+    assert_eq!(document.element(body).unwrap().tag, "body");
     let div = *document
         .element(body)
         .unwrap()
@@ -125,11 +160,10 @@ fn compiles_the_html_root_and_body_subtree_with_provenance() {
         .find(|&&child| document.element(child).is_some())
         .unwrap();
     let element = document.element(div).expect("the div is an element");
-    assert_eq!(document.string(element.dom_id.unwrap()), "main");
-    let classes: Vec<&str> = element.classes.iter().map(|class| document.string(*class)).collect();
-    assert_eq!(classes, ["panel", "wide"]);
-    assert_eq!(document.source().line(div), Some(4));
-    assert_eq!(document.string(document.source().document), "ui/test.html");
+    assert_eq!(element.dom_id.as_deref(), Some("main"));
+    assert_eq!(element.classes, ["panel", "wide"]);
+    assert_eq!(document.source_line(div), Some(4));
+    assert_eq!(document.source_document, "ui/test.html");
 }
 
 #[test]
@@ -192,30 +226,27 @@ fn a_page_with_a_doctype_compiles() {
 
 #[test]
 fn a_selected_package_declares_its_element_and_its_runtime_extension() {
-    let document = compile_ui_document(
+    let document = compile_ui_node_document(
         "ui/test.html",
         "<!DOCTYPE html><html><body><gizmo></gizmo></body></html>",
         &manifest_with_package(),
     )
     .expect("the package's element compiles");
 
-    let requirement = &document.packages()[0];
-    assert_eq!(document.string(requirement.owner), PACKAGE_OWNER);
+    let requirement = &document.packages[0];
+    assert_eq!(requirement.owner, PACKAGE_OWNER);
     assert_eq!(requirement.schema_version, u32::MAX);
-    assert_eq!(
-        document.string(requirement.runtime_extension.unwrap()),
-        "acacia-test-package.ui"
-    );
-    let package_element = &document.package_elements()[0];
+    assert_eq!(requirement.runtime_extension.as_deref(), Some("acacia-test-package.ui"));
+    let package_element = &document.package_elements[0];
     assert_eq!(package_element.package, 0);
     assert_eq!(
         document
             .element(package_element.element)
-            .map(|element| document.string(element.tag)),
+            .map(|element| element.tag.as_str()),
         Some("gizmo")
     );
     // Core elements stay out of the package tables.
-    assert_eq!(document.package_elements().len(), 1);
+    assert_eq!(document.package_elements.len(), 1);
 }
 
 #[test]
@@ -225,10 +256,7 @@ fn records_authoring_identities_and_rejects_bad_ones() {
     let root = document
         .element_by_local_id("root")
         .expect("the identity resolves to its element");
-    assert_eq!(
-        document.element(root).unwrap().local_id.map(|id| document.string(id)),
-        Some("root")
-    );
+    assert_eq!(document.element(root).unwrap().local_id.as_deref(), Some("root"));
 
     let errors = compile(concat!(
         "<html><body>",
@@ -289,35 +317,24 @@ fn inline_styles_and_style_blocks_are_compiled_once() {
     );
     let document = compile(markup).expect("the document compiles");
 
-    let selectors: Vec<String> = document.rules().iter().map(|rule| rule.selector.to_string()).collect();
+    let rules = inline_rules(&document);
+    let selectors: Vec<String> = rules.iter().map(|rule| rule.selectors[0].to_string()).collect();
     assert_eq!(
         selectors,
         [".panel", ".a", ".b"],
         "a selector list becomes one rule each"
     );
-    let orders: Vec<u32> = document.rules().iter().map(|rule| rule.order).collect();
-    assert_eq!(orders, [0, 1, 2]);
-    assert_eq!(document.rules()[0].selector.specificity(), [0, 1, 0]);
+    assert_eq!(rules[0].selectors[0].specificity(), [0, 1, 0]);
     assert_eq!(links(&document), [("theme.css", 3, 0, 0)]);
 
     let div = body_children(&document)[0];
-    let inline = &document.element(div).unwrap().inline_style;
+    let inline = document.element(div).unwrap().inline_declarations();
     assert!(matches!(inline[0].parsed(), Some(CssProperty::Width(_))));
     assert_eq!(
         inline[0].value.css(),
         "5px",
         "a compiled declaration keeps the component values the author wrote"
     );
-}
-
-/// Every stylesheet link: its `href` and how many inline rules, `@keyframes`
-/// and `@font-face` rules precede it.
-fn links(document: &CompiledUIDocument) -> Vec<(&str, u32, u32, u32)> {
-    document
-        .stylesheet_links()
-        .iter()
-        .map(|link| (document.string(link.href), link.rules, link.keyframes, link.font_faces))
-        .collect()
 }
 
 #[test]
@@ -336,15 +353,11 @@ fn style_blocks_and_stylesheet_links_cascade_in_tree_order() {
     );
     let document = compile(markup).expect("the document compiles");
 
-    let rules: Vec<(String, u32)> = document
-        .rules()
+    let selectors: Vec<String> = inline_rules(&document)
         .iter()
-        .map(|rule| (rule.selector.to_string(), rule.order))
+        .map(|rule| rule.selectors[0].to_string())
         .collect();
-    assert_eq!(
-        rules,
-        [(".a".to_owned(), 0), (".b".to_owned(), 1), (".c".to_owned(), 2)]
-    );
+    assert_eq!(selectors, [".a", ".b", ".c"]);
     assert_eq!(
         links(&document),
         [("base.css", 0, 0, 0), ("theme.css", 1, 0, 0), ("late.css", 3, 1, 1)],
@@ -363,12 +376,11 @@ fn a_media_block_compiles_its_condition_beside_every_rule_it_holds() {
     );
     let document = compile(markup).expect("the document compiles");
 
-    let rules: Vec<(String, Option<String>)> = document
-        .rules()
+    let rules: Vec<(String, Option<String>)> = inline_rules(&document)
         .iter()
         .map(|rule| {
             (
-                rule.selector.to_string(),
+                rule.selectors[0].to_string(),
                 rule.condition.as_ref().map(ToString::to_string),
             )
         })
@@ -395,12 +407,11 @@ fn a_container_block_compiles_its_condition_beside_every_rule_it_holds() {
     );
     let document = compile(markup).expect("the document compiles");
 
-    let rules: Vec<(String, Option<String>, Vec<String>)> = document
-        .rules()
+    let rules: Vec<(String, Option<String>, Vec<String>)> = inline_rules(&document)
         .iter()
         .map(|rule| {
             (
-                rule.selector.to_string(),
+                rule.selectors[0].to_string(),
                 rule.condition.as_ref().map(ToString::to_string),
                 rule.containers.iter().map(ToString::to_string).collect(),
             )
@@ -441,23 +452,25 @@ fn a_compiled_document_survives_a_byte_round_trip() {
         "<body><div acacia-id=\"hud\" id=\"hud\"><label acacia-bind-text=\"score\">0</label></div></body></html>"
     );
     let document = compile(markup).expect("the document compiles");
-    let decoded = CompiledUIDocument::from_bytes(&document.to_bytes()).expect("the bytes decode");
+    let bytes = document.to_node_bytes().expect("node binary encodes");
+    let (asset, decoded) = UINodeDocument::from_node_bytes(&bytes).expect("the bytes decode");
 
+    assert_eq!(asset.0.header.format_version, acacia_node::NODE_FILE_FORMAT);
     assert_eq!(decoded, document);
-    assert_eq!(decoded.manifest_digest(), manifest().digest());
+    assert_eq!(decoded.manifest_digest, manifest().digest());
 }
 
 #[test]
 fn the_document_digest_follows_the_selected_packages() {
     let core = compile("<html><body><div></div></body></html>").expect("the document compiles");
-    let with_package = compile_ui_document(
+    let with_package = compile_ui_node_document(
         "ui/test.html",
         "<!DOCTYPE html><html><body><div></div></body></html>",
         &manifest_with_package(),
     )
     .expect("the same markup compiles against a larger manifest");
 
-    assert_ne!(core.manifest_digest(), with_package.manifest_digest());
+    assert_ne!(core.manifest_digest, with_package.manifest_digest);
 }
 
 #[test]
@@ -531,10 +544,7 @@ fn whitespace_between_sibling_elements_survives_for_runtime_inline_layout() {
         let div = body_children(&document)[0];
         let children = &document.element(div).unwrap().children;
         assert_eq!(children.len(), 3);
-        assert!(matches!(
-            document.node(children[1]).unwrap().kind,
-            CompiledNodeKind::Text(_)
-        ));
+        assert!(matches!(document.node(children[1]).unwrap().kind, UINodeKind::Text(_)));
     }
 }
 
@@ -552,7 +562,7 @@ fn whitespace_between_inline_replaced_siblings_is_preserved() {
         let children = &document.element(div).unwrap().children;
         assert_eq!(children.len(), 3, "{body}");
         assert!(
-            matches!(document.node(children[1]).unwrap().kind, CompiledNodeKind::Text(_)),
+            matches!(document.node(children[1]).unwrap().kind, UINodeKind::Text(_)),
             "{body}"
         );
     }
@@ -564,8 +574,8 @@ fn whitespace_between_inline_replaced_siblings_is_preserved() {
     let block_div = body_children(&block_doc)[0];
     let children = &block_doc.element(block_div).unwrap().children;
     assert_eq!(children.len(), 3);
-    let CompiledNodeKind::Text(text) = &block_doc.node(children[1]).unwrap().kind else {
+    let UINodeKind::Text(text) = &block_doc.node(children[1]).unwrap().kind else {
         panic!("the space between the blocks is a text node");
     };
-    assert_eq!(block_doc.string(*text), " ");
+    assert_eq!(text, " ");
 }

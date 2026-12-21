@@ -1,7 +1,7 @@
 //! Item templates: what one record looks like, and which element repeats it.
 
 use acacia_ui_api::{UICollectionFieldId, UICollectionId, UIPropertyId};
-use acacia_ui_core::compiled::{CompiledBindingKind, CompiledItemSource, CompiledUIDocument};
+use acacia_ui_core::node_document::{UIBindingKind, UIBindingTarget, UIItemSource, UINodeDocument};
 
 use super::{body_children, compile, document, kinds};
 use crate::diagnostic::UICompileErrorKind;
@@ -27,12 +27,13 @@ fn virtual_list_configuration_is_typed_and_rejects_invalid_overscan() {
         )
     };
     let compiled = compile(&markup("acacia-overscan=\"3\"")).unwrap();
-    assert_eq!(compiled.collection_views()[0].overscan, Some(3));
+    assert_eq!(compiled.collection_views[0].overscan, Some(3));
     assert_eq!(
-        CompiledUIDocument::from_bytes(&compiled.to_bytes())
+        UINodeDocument::from_node_bytes(&compiled.to_node_bytes().unwrap())
             .unwrap()
-            .collection_views(),
-        compiled.collection_views()
+            .1
+            .collection_views,
+        compiled.collection_views
     );
     // legacy-rejected-in-test: legacy item-height/estimated-item-height attributes are UnknownAttribute
     for attributes in [
@@ -58,31 +59,31 @@ fn template_local_ids_are_scoped_to_their_definition() {
         "<template name=\"a\"><div acacia-item-key=\"$key\" acacia-id=\"row\"></div></template><template name=\"b\"><div acacia-item-key=\"$key\" acacia-id=\"row\"></div></template>",
         "<div acacia-id=\"row\"></div>",
     )).expect("each template and the document have their own identity scope");
-    assert!(CompiledUIDocument::from_bytes(&compiled.to_bytes()).is_ok());
+    assert!(UINodeDocument::from_node_bytes(&compiled.to_node_bytes().unwrap()).is_ok());
 }
 
 /// The sources every binding of `compiled` reads, in compiled order.
-fn sources(compiled: &CompiledUIDocument) -> Vec<CompiledItemSource> {
-    compiled.item_bindings().iter().map(|binding| binding.source).collect()
+fn sources(compiled: &UINodeDocument) -> Vec<UIItemSource> {
+    compiled.item_bindings.iter().map(|binding| binding.source).collect()
 }
 
 #[test]
 fn a_template_compiles_once_where_the_document_root_does_not_reach_it() {
     let compiled = compile(&document(ROW, LIST)).expect("the document compiles");
 
-    let template = compiled.item_templates()[0];
-    assert_eq!(compiled.string(template.name), "row");
+    let template = &compiled.item_templates[0];
+    assert_eq!(template.name, "row");
     assert_eq!(
         compiled.node(template.root).unwrap().parent,
         None,
         "a template is copied per record, never walked to from the root"
     );
-    assert_eq!(compiled.string(compiled.element(template.root).unwrap().tag), "div");
+    assert_eq!(compiled.element(template.root).unwrap().tag, "div");
 
-    let view = compiled.collection_views()[0];
+    let view = &compiled.collection_views[0];
     assert_eq!(view.element, body_children(&compiled)[0]);
     assert_eq!(view.collection, UICollectionId::from_name("rows"));
-    assert_eq!(compiled.string(view.name), "rows");
+    assert_eq!(view.name, "rows");
     assert_eq!(view.template, 0);
     assert!(
         compiled.element(view.element).unwrap().children.is_empty(),
@@ -103,25 +104,18 @@ fn a_template_binding_reads_a_field_a_key_or_a_position() {
     let label = UICollectionFieldId::from_name("label");
     assert_eq!(
         sources(&compiled),
-        [
-            CompiledItemSource::Field(label),
-            CompiledItemSource::Index,
-            CompiledItemSource::Key,
-        ],
+        [UIItemSource::Field(label), UIItemSource::Index, UIItemSource::Key,],
         "a binding is recorded once the element that carries it is compiled"
     );
-    assert!(compiled.item_bindings().iter().all(|binding| binding.template == 0));
+    assert!(compiled.item_bindings.iter().all(|binding| binding.template == 0));
 
-    let field = compiled.collection_fields()[0];
+    let field = &compiled.collection_fields[0];
     assert_eq!(field.id, label);
-    assert_eq!(compiled.string(field.name), "label");
-    assert_eq!(field.kind, CompiledBindingKind::Text);
-    let root = compiled.item_bindings()[2];
-    assert_eq!(
-        root.target,
-        acacia_ui_core::CompiledBindingTarget::Property(UIPropertyId::CLASS)
-    );
-    assert_eq!(root.element, compiled.item_templates()[0].root);
+    assert_eq!(field.name, "label");
+    assert_eq!(field.kind, UIBindingKind::Text);
+    let root = &compiled.item_bindings[2];
+    assert_eq!(root.target, UIBindingTarget::Property(UIPropertyId::CLASS));
+    assert_eq!(root.element, compiled.item_templates[0].root);
 }
 
 #[test]

@@ -1,22 +1,22 @@
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_ui_core::compiled::CompiledNodeId;
+use uuid::Uuid;
 
 use super::{UISnapshotError, invalid, model::Address};
 use crate::MountedUIInstance;
 use crate::components::{UIElement, UIText};
 use crate::mounted::keyed_focus::CollectionFocus;
 
-pub(super) fn compiled_id_of(world: &World, entity: Entity) -> Option<CompiledNodeId> {
+pub(super) fn node_id_of(world: &World, entity: Entity) -> Option<Uuid> {
     world
         .get::<UIElement>(entity)
-        .and_then(|el| el.compiled_node)
-        .or_else(|| world.get::<UIText>(entity).and_then(|text| text.compiled_node))
+        .and_then(|el| el.node_id)
+        .or_else(|| world.get::<UIText>(entity).and_then(|text| text.node_id))
 }
 
 pub fn capture(world: &World, state: &MountedUIInstance, node: Entity) -> Option<Address> {
     if state.authored_nodes.contains(&node) {
-        return compiled_id_of(world, node).map(Address::Authored);
+        return node_id_of(world, node).map(Address::Authored);
     }
     let (view, item) = state.projected_item(node)?;
     let definition = &state.collection_views[view];
@@ -25,9 +25,9 @@ pub fn capture(world: &World, state: &MountedUIInstance, node: Entity) -> Option
     let (key, projected) = projection.mounted.get(item)?;
     let offset = projected.offset_of(node)? as usize;
     Some(Address::Item {
-        view: compiled_id_of(world, definition.element)?,
+        view: node_id_of(world, definition.element)?,
         key: key.clone(),
-        node: *template.compiled_nodes.get(offset)?,
+        node: *template.node_ids.get(offset)?,
     })
 }
 
@@ -35,12 +35,12 @@ pub(super) fn require(world: &World, state: &MountedUIInstance, node: Entity) ->
     capture(world, state, node).ok_or_else(|| invalid("snapshot references an unmounted node"))
 }
 
-pub fn authored(world: &World, state: &MountedUIInstance, id: CompiledNodeId) -> Result<Entity, UISnapshotError> {
+pub fn authored(world: &World, state: &MountedUIInstance, id: Uuid) -> Result<Entity, UISnapshotError> {
     state
         .authored_nodes
         .iter()
         .copied()
-        .find(|&entity| compiled_id_of(world, entity) == Some(id))
+        .find(|&entity| node_id_of(world, entity) == Some(id))
         .ok_or_else(|| invalid("snapshot names no authored node"))
 }
 
@@ -60,7 +60,7 @@ pub fn resolve(world: &World, state: &MountedUIInstance, address: &Address) -> R
                 .ok_or_else(|| invalid("snapshot record is not projected"))?;
             let template = &state.item_templates[state.collection_views[index].template as usize];
             let local = template
-                .compiled_nodes
+                .node_ids
                 .iter()
                 .position(|id| id == node)
                 .ok_or_else(|| invalid("snapshot node is outside its item template"))?;
@@ -84,13 +84,13 @@ pub(super) fn capture_logical_focus(
         .get(focus.view)
         .ok_or_else(|| invalid("logical focus names no collection view"))?;
     let node = state.item_templates[view.template as usize]
-        .compiled_nodes
+        .node_ids
         .get(focus.local as usize)
         .ok_or_else(|| invalid("logical focus names no template node"))?;
-    let view_compiled =
-        compiled_id_of(world, view.element).ok_or_else(|| invalid("logical focus names uncompiled collection view"))?;
+    let view_node_id =
+        node_id_of(world, view.element).ok_or_else(|| invalid("logical focus names uncompiled collection view"))?;
     Ok(Address::Item {
-        view: view_compiled,
+        view: view_node_id,
         key: focus.key.clone(),
         node: *node,
     })
@@ -121,7 +121,7 @@ pub(super) fn restore_logical_focus(
         return Err(invalid("logical focus names no virtual collection record"));
     }
     let local = state.item_templates[view.template as usize]
-        .compiled_nodes
+        .node_ids
         .iter()
         .position(|id| id == node)
         .ok_or_else(|| invalid("logical focus names no template node"))?;

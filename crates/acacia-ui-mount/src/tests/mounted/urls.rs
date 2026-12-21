@@ -1,6 +1,6 @@
 use crate::mounted::compiled::MountSeed;
 use crate::systems::canvas_sync::resolve_css_href;
-use crate::test_support::document;
+use crate::test_support::compile_document;
 
 const PAGE: &str = r#"<!DOCTYPE html><html><head><style>
 .a { background-image: url(art/bg.png); }
@@ -21,7 +21,8 @@ fn css_of(declaration: &acacia_ui_style::Declaration) -> &str {
 fn page_urls_resolve_against_the_page() {
     let mut world = acacia_ecs::World::new();
     let canvas = world.spawn();
-    let seed = MountSeed::spawn_from_compiled(&mut world, canvas, &document(PAGE), Some("ui/menu/page.html"));
+    let seed =
+        MountSeed::spawn_from_node_document(&mut world, canvas, &compile_document(PAGE), Some("ui/menu/page.html"));
     let element = |id: &str| {
         seed.authored_nodes
             .iter()
@@ -49,7 +50,8 @@ fn page_urls_resolve_against_the_page() {
 fn stylesheet_urls_resolve_against_the_page_that_holds_them() {
     let mut world = acacia_ecs::World::new();
     let canvas = world.spawn();
-    let seed = MountSeed::spawn_from_compiled(&mut world, canvas, &document(PAGE), Some("ui/menu/page.html"));
+    let seed =
+        MountSeed::spawn_from_node_document(&mut world, canvas, &compile_document(PAGE), Some("ui/menu/page.html"));
     let urls: Vec<String> = seed
         .stylesheets
         .iter()
@@ -80,10 +82,10 @@ fn stylesheet_urls_resolve_against_the_page_that_holds_them() {
 fn an_asset_keyed_page_leaves_relative_urls_as_written() {
     let mut world = acacia_ecs::World::new();
     let canvas = world.spawn();
-    let seed = MountSeed::spawn_from_compiled(
+    let seed = MountSeed::spawn_from_node_document(
         &mut world,
         canvas,
-        &document(PAGE),
+        &compile_document(PAGE),
         Some("asset:00000000-0000-0000-0000-000000000002"),
     );
     let pic = seed

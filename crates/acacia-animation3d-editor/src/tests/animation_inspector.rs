@@ -16,8 +16,8 @@ use acacia_core::playback::{
 };
 use acacia_editor_rs::__private::EDITOR_PACKAGE_ASSETS;
 use acacia_editor_rs::{Value, json};
-use acacia_ui_core::CompiledUIDocument;
-use acacia_ui_core::compiled::node::CompiledNodeKind;
+use acacia_ui_core::UINodeDocument;
+use acacia_ui_core::node_document::UINodeKind;
 
 use super::AnimationInspector;
 use super::model::{AnimationInspection, EntrySelection, short};
@@ -550,16 +550,15 @@ fn the_document_holds_a_line_for_every_line_the_window_draws() {
         .iter()
         .find(|asset| asset.package == "acacia-animation3d" && asset.path == "animation-inspector.html")
         .expect("the package embeds the window's document");
-    let document = CompiledUIDocument::from_bytes(embedded.bytes).unwrap();
+    let (_asset, document) = UINodeDocument::from_node_bytes(embedded.bytes).unwrap();
 
     let ids = document
-        .nodes()
+        .nodes
         .iter()
         .filter_map(|node| match &node.kind {
-            CompiledNodeKind::Element(element) => element.dom_id,
-            CompiledNodeKind::Text(_) => None,
+            UINodeKind::Element(element) => element.dom_id.as_deref(),
+            UINodeKind::Text(_) => None,
         })
-        .map(|id| document.string(id))
         .collect::<Vec<_>>();
 
     let lines = AnimationInspector::lines(&window.core.inspection);

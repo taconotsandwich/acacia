@@ -10,7 +10,7 @@ use acacia_script_fields::ScriptReferenceRegistryError;
 pub enum StaleOutputDecodeError {
     #[cfg(feature = "acacia-ui")]
     #[error(transparent)]
-    UIDocument(#[from] acacia_ui_core::CompiledUIDocumentError),
+    UIDocument(#[from] acacia_ui_core::UINodeDocumentError),
     #[error(transparent)]
     Binary(#[from] acacia_binary::BinaryError),
     #[cfg(any(feature = "acacia-particles2d", feature = "acacia-particles3d"))]

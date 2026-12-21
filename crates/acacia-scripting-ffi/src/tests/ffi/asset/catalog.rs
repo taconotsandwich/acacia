@@ -201,10 +201,10 @@ fn resolve_ui_catalog_keys_without_loading_payloads() {
     struct TestUIPackage;
 
     let stylesheet_type = "acacia.uicore.cascadingstylesheets";
-    let document_type = "acacia.uicore.compileduidocument";
+    let document_type = "acacia.node.nodeasset";
     acacia_scripting_core::requested_assets::register::<TestUIPackage>(&[
         "acacia.uicore.cascadingstylesheets",
-        "acacia.uicore.compileduidocument",
+        "acacia.node.nodeasset",
     ]);
     let entries = [
         ("project://assets/ui/menu.css", stylesheet_type),

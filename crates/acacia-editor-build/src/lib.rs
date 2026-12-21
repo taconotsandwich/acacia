@@ -37,6 +37,10 @@ pub enum PrepareAssetsError {
         uri: String,
         source: acacia_ui_compiler::UICompileErrors,
     },
+    Encode {
+        uri: String,
+        source: acacia_node::NodeError,
+    },
 }
 
 impl fmt::Display for PrepareAssetsError {
@@ -56,6 +60,7 @@ impl fmt::Display for PrepareAssetsError {
                 write!(f, "{document}: cannot find the <link> to '{href}'")
             }
             Self::Compile { uri, source } => write!(f, "{uri}:\n{source}"),
+            Self::Encode { uri, source } => write!(f, "{uri}: {source}"),
         }
     }
 }
@@ -66,6 +71,7 @@ impl std::error::Error for PrepareAssetsError {
             Self::AuthoringManifest(source) => Some(source.as_ref()),
             Self::IO { source, .. } => Some(source),
             Self::Compile { source, .. } => Some(source),
+            Self::Encode { source, .. } => Some(source),
             Self::InvalidPackageId { .. }
             | Self::NonUtf8Path { .. }
             | Self::InvalidStylesheetHref { .. }
@@ -115,9 +121,14 @@ pub fn prepare_assets(package: &str, root: &Path, out: &Path) -> Result<Vec<Stri
             let markup = read(&root.join(path))?;
             let markup = inline_stylesheets(root, path, &markup)?;
             let markup = with_package_base_styles(&markup);
-            acacia_ui_compiler::compile_ui_document(&uri, &markup, &manifest)
-                .map_err(|source| PrepareAssetsError::Compile { uri, source })?
-                .to_bytes()
+            let asset = acacia_ui_compiler::compile_ui_document(&uri, &markup, &manifest).map_err(|source| {
+                PrepareAssetsError::Compile {
+                    uri: uri.clone(),
+                    source,
+                }
+            })?;
+            acacia_node::binary::write::write_binary(&asset.0)
+                .map_err(|source| PrepareAssetsError::Encode { uri, source })?
         } else {
             let source_path = root.join(path);
             std::fs::read(&source_path).map_err(|source| PrepareAssetsError::IO {

@@ -7,7 +7,7 @@ use acacia_ui_paint::batch::{BatchKind, UIBatch, UIOverlayDrawList, UIScreenCame
 use acacia_ui_paint::clip::{ClipId, ClipShape};
 use acacia_ui_paint::{UIColorMatrix, UIDrawList, UIEffect, UILayerId, UIRectInstance};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
-use {acacia_ui_core::CompiledUIDocument, acacia_ui_mount::UIDocumentStore};
+use {acacia_node::NodeAsset, acacia_ui_mount::UIDocumentStore};
 use {
     acacia_ui_draw::ui_paint_system, acacia_ui_mount::systems::UIFrameContext,
     acacia_ui_mount::systems::canvas_sync::ui_canvas_sync_system, acacia_ui_mount::systems::layout::ui_layout_system,
@@ -185,7 +185,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
         &manifest,
     )
     .unwrap();
-    let document = Handle::<CompiledUIDocument>::new(acacia_core::AssetId::new());
+    let document = Handle::<NodeAsset>::new(acacia_core::AssetId::new());
     assert!(document.set_loading());
     assert!(document.set_loaded(compiled));
     let mut world = World::new();

@@ -1,15 +1,15 @@
 # acacia-ui-mount
 
-The mounted half of a UI document: what one canvas makes of a shared
-compiled document, and the per-frame passes that style it, lay it out,
-place its popups and answer where the pointer lands.
+The mounted half of a UI document: what one canvas makes of a shared UI
+`NodeAsset`, and the per-frame style, layout, popup, and hit-test passes.
 
 Package: `acacia-ui`. Zone: runtime.
 
 ## Responsibilities
 
-- Declares `UICanvas`, mounting each compiled document
-  as a `MountedUIInstance` in `UIDocumentStore`.
+- Declares `UICanvas` (`Handle<NodeAsset>`), mounting each UI `NodeAsset`
+  as a `MountedUIInstance` in `UIDocumentStore` with `NodeInstanceSource`
+  on `<acacia-component>` expansions.
 - Resolves styles against window themes (CSS Display 3 §2.7
   blockification), settles container queries, lays out boxes through
   `taffy`, shapes text and fills the glyph atlas.
@@ -51,8 +51,9 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Invariants and decisions
 
-1. A `CompiledUIDocument` is shared and immutable; only `MountedUIInstance`
-   mutates, so canvases mounting one document stay independent.
+1. A UI `NodeAsset` (`UINodeDocument`) is shared and immutable; only
+   `MountedUIInstance` mutates, so canvases mounting one document stay
+   independent.
 2. The presentation surface never alters topology; refusals come from the
    closed `UICommandError` set.
 3. Missing packages, schema versions or extensions refuse mount whole

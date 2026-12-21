@@ -295,7 +295,7 @@ fn mounted_child_control_focus_belongs_to_its_host_window_without_declared_child
     let (mut app, thread, entity) = service_fixture();
     show_window(&mut app, &thread);
     let window = item(&app, entity, "dock-extensions", WINDOW, "dock-extension");
-    let document = acacia_loader::Handle::<acacia_ui_core::CompiledUIDocument>::new(acacia_core::AssetId::new());
+    let document = acacia_loader::Handle::<acacia_node::NodeAsset>::new(acacia_core::AssetId::new());
     assert!(document.set_loading());
     assert!(document.set_loaded(load_document(
         r#"<!DOCTYPE html><html><body>

@@ -75,18 +75,13 @@ fn one_write_drives_every_element_that_bound_the_name() {
         read(&state, "score"),
         Some(UIBindingValue::text("9".into()))
     );
-    let authored_dom = crate::test_support::fixture_dom(&state.document);
-    let doc_score = world
-        .get::<UIElement>(score)
-        .unwrap()
-        .compiled_node
-        .unwrap()
-        .value();
-    assert_eq!(
-        authored_dom.direct_text_content(doc_score).as_deref(),
-        Some("0"),
-        "the authored document is never rewritten"
-    );
+    let authored_doc = state.ui_document();
+    let doc_score = world.get::<UIElement>(score).unwrap().node_id.unwrap();
+    let score_text = authored_doc
+        .text_slot(doc_score)
+        .and_then(|slot| slot.text)
+        .and_then(|id| authored_doc.text(id));
+    assert_eq!(score_text, Some("0"), "the authored document is never rewritten");
 }
 
 #[test]

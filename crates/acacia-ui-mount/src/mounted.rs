@@ -1,11 +1,12 @@
 //! The mounted half of a UI document.
 //!
-//! A [`CompiledUIDocument`] is what the author wrote: immutable, shareable, and
-//! the same for every canvas that mounts it. A [`MountedUIInstance`] is what
-//! one canvas made of it: live ECS element and text entities parented under the
-//! canvas entity via [`acacia_ecs::Parent`]/[`acacia_ecs::Children`], paired
-//! with the canvas's layout tree, visual order, paint list, popups, semantics,
-//! and interaction state.
+//! A UI `NodeAsset` (`UINodeDocument`) is what the author wrote: immutable,
+//! shareable, and the same for every canvas that mounts it. A
+//! [`MountedUIInstance`] is what one canvas made of it: live ECS element and
+//! text entities parented under the canvas entity via
+//! [`acacia_ecs::Parent`]/[`acacia_ecs::Children`], paired with the canvas's
+//! layout tree, visual order, paint list, popups, semantics, and interaction
+//! state.
 
 pub mod collection;
 pub mod compiled;
@@ -40,9 +41,10 @@ static NEXT_DOCUMENT_INSTANCE: AtomicU64 = AtomicU64::new(1);
 use acacia_core::{AssetId, ClockId, Entity, Rect};
 use acacia_ecs::{Resource, World};
 use acacia_loader::Handle;
+use acacia_node::NodeAsset;
 use acacia_text::{ShapedText, TextComposition, TextFieldState, TextSelection};
 use acacia_ui_api::{UIDocumentInstanceId, UIPropertyId};
-use acacia_ui_core::CompiledUIDocument;
+use acacia_ui_core::node_document::{UIBindingTarget, UINodeDocument, UINodeDocumentError};
 use acacia_ui_layout::{DirtyFlags, LayoutTree, VisualOrder};
 use acacia_ui_paint::PaintList;
 use acacia_ui_style::{ComputedStyle, Stylesheet};
@@ -113,8 +115,10 @@ pub struct MountedUIInstance {
     /// Authored direct children of each collection view entity before any
     /// projected items are appended.
     pub(crate) authored_children: HashMap<Entity, Vec<Entity>>,
-    /// The document this instance mounted. Shared, and never written.
-    pub document: Arc<CompiledUIDocument>,
+    /// The `NodeAsset` this instance mounted. Shared, and never written.
+    pub document: Arc<NodeAsset>,
+    /// Validated UI document decoded from [`Self::document`].
+    pub ui_document: Arc<UINodeDocument>,
     pub text_slots: Vec<UITextSlot>,
     pub binding_slots: Vec<UIBindingSlot>,
     pub bound_elements: Vec<UIBinding>,
@@ -285,14 +289,32 @@ pub struct MountedUIInstance {
 impl MountedUIInstance {
     /// Spawn `document`'s ECS element and text entities under `canvas`, with
     /// style, layout and paint left to be computed.
-    pub fn mount(
+    pub fn mount(world: &mut World, canvas: Entity, document: Arc<NodeAsset>, document_key: Option<&str>) -> Self {
+        Self::try_mount(world, canvas, document, document_key).expect("validated UI NodeAsset")
+    }
+
+    /// Decode and mount `document` under `canvas`, refusing non-UI or malformed
+    /// `NodeAsset` payloads.
+    pub fn try_mount(
         world: &mut World,
         canvas: Entity,
-        document: Arc<CompiledUIDocument>,
+        document: Arc<NodeAsset>,
+        document_key: Option<&str>,
+    ) -> Result<Self, UINodeDocumentError> {
+        let ui_document = Arc::new(UINodeDocument::from_node_asset(&document)?);
+        Ok(Self::mount_parsed(world, canvas, document, ui_document, document_key))
+    }
+
+    /// Mount an already-decoded [`UINodeDocument`] alongside its backing [`NodeAsset`].
+    pub(crate) fn mount_parsed(
+        world: &mut World,
+        canvas: Entity,
+        document: Arc<NodeAsset>,
+        ui_document: Arc<UINodeDocument>,
         document_key: Option<&str>,
     ) -> Self {
-        let seed = MountSeed::spawn_from_compiled(world, canvas, &document, document_key);
-        let stylesheet_links = document.stylesheet_links().len();
+        let seed = MountSeed::spawn_from_node_document(world, canvas, &ui_document, document_key);
+        let stylesheet_links = ui_document.stylesheet_links().len();
         let node_count = seed.authored_nodes.len();
         let mut instance = Self {
             canvas,
@@ -311,6 +333,7 @@ impl MountedUIInstance {
             collection_fields: seed.collection_fields,
             tables: seed.tables,
             document,
+            ui_document,
             document_instance: UIDocumentInstanceId::new(NEXT_DOCUMENT_INSTANCE.fetch_add(1, Ordering::Relaxed)),
             generation: 1,
             pending_scroll_anchors: None,
@@ -401,7 +424,7 @@ impl MountedUIInstance {
         let hidden_bound: Vec<Entity> = instance
             .bound_elements
             .iter()
-            .filter(|binding| binding.target == acacia_ui_core::CompiledBindingTarget::Property(UIPropertyId::HIDDEN))
+            .filter(|binding| binding.target == UIBindingTarget::Property(UIPropertyId::HIDDEN))
             .map(|binding| binding.element)
             .collect();
         for element in hidden_bound {
@@ -433,9 +456,14 @@ impl MountedUIInstance {
         self.canvas
     }
 
-    /// The document this instance mounted.
-    pub fn document(&self) -> &CompiledUIDocument {
+    /// The `NodeAsset` this instance mounted.
+    pub fn document(&self) -> &NodeAsset {
         &self.document
+    }
+
+    /// The decoded UI document this instance mounted.
+    pub fn ui_document(&self) -> &UINodeDocument {
+        &self.ui_document
     }
 
     /// Root element entity of this mounted document.

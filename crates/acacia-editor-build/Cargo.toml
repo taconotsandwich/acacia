@@ -7,9 +7,11 @@ publish = false
 
 [dependencies]
 acacia-editor-theme = { path = "../acacia-editor-theme" }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
 acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"] }
 
 [dev-dependencies]
+acacia-ui-core = { path = "../acacia-ui-core" }
 tempfile.workspace = true
 
 [lints]

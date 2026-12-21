@@ -2253,7 +2253,6 @@ files = [
   "UI/UIValue.cs",
   "UI/UIValueKind.cs",
   "UI/CascadingStyleSheetsAsset.cs",
-  "UI/CompiledUIDocumentAsset.cs",
   "UI/CanvasScaleMode.cs",
   "UI/CanvasScreenMatchMode.cs",
   "UI/RenderMode.cs",

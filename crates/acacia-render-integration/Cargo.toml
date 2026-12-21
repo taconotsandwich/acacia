@@ -79,6 +79,7 @@ acacia-post = [
 ]
 acacia-ui = [
     "acacia-window",
+    "dep:acacia-node",
     "dep:acacia-ui",
     "dep:acacia-ui-compiler",
     "dep:acacia-ui-core",
@@ -194,6 +195,7 @@ acacia-light3d = { path = "../acacia-light3d", features = ["shader-authoring"], 
 acacia-line = { path = "../acacia-line", features = ["shader-authoring"], optional = true }
 acacia-material = { path = "../acacia-material", features = ["shader-authoring"], optional = true }
 acacia-mesh = { path = "../acacia-mesh", optional = true }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring"], optional = true }
 acacia-particles2d = { path = "../acacia-particles2d", optional = true }
 acacia-particles3d = { path = "../acacia-particles3d", optional = true }
 acacia-post = { path = "../acacia-post", optional = true }

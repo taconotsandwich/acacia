@@ -90,7 +90,7 @@ const SECOND_CSS: &str = "#second-marker { width: 20px; }";
 const SHELL: &str = r#"<!DOCTYPE html><html><body><div id="ui-designer-canvas"></div></body></html>"#;
 
 /// A canvas on the primary window showing `document`.
-fn shell_canvas(document: acacia_ui_core::CompiledUIDocument) -> UICanvas {
+fn shell_canvas(document: acacia_node::NodeAsset) -> UICanvas {
     let handle = Handle::new(AssetId::new());
     assert!(handle.set_loading());
     assert!(handle.set_loaded(document));

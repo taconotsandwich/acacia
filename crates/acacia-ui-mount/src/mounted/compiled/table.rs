@@ -1,6 +1,9 @@
+use std::collections::HashMap;
+
 use acacia_core::Entity;
 use acacia_ui_api::UICollectionFieldId;
-use acacia_ui_core::compiled::CompiledUIDocument;
+use acacia_ui_core::node_document::UINodeDocument;
+use uuid::Uuid;
 
 #[derive(Clone, Debug)]
 pub struct UITableColumn {
@@ -18,28 +21,28 @@ pub struct UITable {
     pub columns: Vec<UITableColumn>,
 }
 
-pub fn tables(compiled: &CompiledUIDocument, mounted: &[Option<Entity>]) -> Vec<UITable> {
-    compiled
-        .tables()
+pub fn tables(document: &UINodeDocument, mounted: &HashMap<Uuid, Entity>) -> Vec<UITable> {
+    document
+        .tables
         .iter()
         .map(|table| {
-            let view = compiled
-                .collection_views()
+            let view = document
+                .collection_views
                 .iter()
                 .find(|view| view.element == table.view)
                 .expect("validated table");
-            let root = compiled.item_templates()[view.template as usize].root;
-            let mut cells = vec![None; compiled.nodes().len()];
-            super::push_compiled_node(compiled, root, None, &mut Vec::new(), &mut cells, None);
+            let root = document.item_templates[view.template as usize].root;
+            let mut cells: HashMap<Uuid, u32> = HashMap::new();
+            super::push_node_subtree(document, root, None, &mut Vec::new(), &mut cells, None);
             UITable {
-                view: mounted[table.view.value() as usize].expect("mounted table"),
-                header: mounted[table.header.value() as usize].expect("mounted header"),
+                view: *mounted.get(&table.view).expect("mounted table"),
+                header: *mounted.get(&table.header).expect("mounted header"),
                 columns: table
                     .columns
                     .iter()
                     .map(|column| UITableColumn {
-                        header: mounted[column.header.value() as usize].expect("mounted column"),
-                        cell: cells[column.cell.value() as usize].expect("template cell"),
+                        header: *mounted.get(&column.header).expect("mounted column"),
+                        cell: *cells.get(&column.cell).expect("template cell"),
                         field: column.field,
                         sortable: column.sortable,
                     })

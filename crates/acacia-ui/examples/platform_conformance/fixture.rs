@@ -12,8 +12,8 @@ use acacia_window::{
     WindowInputFrames, WindowState, Windows,
 };
 use {
+    acacia_node::{NodeAsset, NodeAssetLoader},
     acacia_ui::UIPlugin,
-    acacia_ui_core::{CompiledUIDocument, CompiledUIDocumentLoader},
     acacia_ui_mount::{
         CanvasScaleMode, CanvasScreenMatchMode, MountedUIInstance, RenderMode, UIActionRecord, UICanvas,
         UIDocumentStore,
@@ -38,19 +38,17 @@ pub struct Fixture {
     pub primary: Entity,
     pub secondary: Entity,
     pub scale: f32,
-    document: Handle<CompiledUIDocument>,
+    document: Handle<NodeAsset>,
 }
 
 impl Fixture {
     pub fn new(scale: f32) -> Self {
         let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
         let compiled = acacia_ui_compiler::compile_ui_document("conformance/platform.html", MARKUP, &manifest).unwrap();
-        let bytes = compiled.to_bytes();
+        let bytes = acacia_node::binary::write::write_binary(&compiled.0).unwrap();
         let asset_id = AssetId::new();
-        let loaded = CompiledUIDocumentLoader
-            .load(&bytes, &mut LoadContext::new(asset_id))
-            .unwrap();
-        assert_eq!(loaded.bytes(), bytes.as_slice());
+        let loaded = NodeAssetLoader.load(&bytes, &mut LoadContext::new(asset_id)).unwrap();
+        assert_eq!(loaded.0.nodes.len(), compiled.0.nodes.len());
         let document = Handle::new(asset_id);
         assert!(document.set_loading());
         assert!(document.set_loaded(loaded));
@@ -214,7 +212,7 @@ impl Fixture {
     }
 }
 
-fn canvas(document: Handle<CompiledUIDocument>, target_window: WindowId) -> UICanvas {
+fn canvas(document: Handle<NodeAsset>, target_window: WindowId) -> UICanvas {
     UICanvas {
         document_id: document,
         target_window,

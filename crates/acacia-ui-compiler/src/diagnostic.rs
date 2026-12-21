@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use acacia_ui_core::compiled::CompiledUIDocumentError;
+use acacia_ui_core::node_document::UINodeDocumentError;
 use acacia_ui_style::CssDiagnostic;
 
 use crate::source::UISourceRange;
@@ -219,7 +219,7 @@ pub enum UICompileErrorKind {
     #[error("dropped CSS: {diagnostic}")]
     DroppedCss { diagnostic: CssDiagnostic },
     #[error("{0}")]
-    InvalidDocument(CompiledUIDocumentError),
+    InvalidDocument(UINodeDocumentError),
 }
 
 impl UICompileErrorKind {

@@ -267,7 +267,7 @@ fn direct_collection_projection_and_typed_selection_share_document_scoped_bindin
     let mut mounts = Vec::new();
     for _ in 0..2 {
         let mut context = LoadContext::new(acacia_core::AssetId::new());
-        let document = acacia_ui_core::CompiledUIDocumentLoader
+        let document = acacia_node::NodeAssetLoader
             .load(&compiled_document(markup), &mut context)
             .unwrap();
         let canvas = world.spawn();

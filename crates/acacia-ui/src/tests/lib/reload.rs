@@ -5,14 +5,14 @@
 // injected to prove the sync system responds correctly when one arrives.
 // -----------------------------------------------------------------------
 
-fn loaded_document_handle(markup: &str) -> Handle<CompiledUIDocument> {
-    let handle = Handle::<CompiledUIDocument>::new(AssetId::new());
+fn loaded_document_handle(markup: &str) -> Handle<NodeAsset> {
+    let handle = Handle::<NodeAsset>::new(AssetId::new());
     assert!(handle.set_loading());
     assert!(handle.set_loaded(acacia_ui_mount::test_support::document(markup)));
     handle
 }
 
-fn overlay_canvas(handle: Handle<CompiledUIDocument>) -> UICanvas {
+fn overlay_canvas(handle: Handle<NodeAsset>) -> UICanvas {
     UICanvas {
         document_id: handle,
         mode: RenderMode::ScreenSpaceOverlay,
@@ -41,7 +41,7 @@ fn world_with_mounted_canvas(
 ) -> (
     acacia_ecs::World,
     acacia_core::Entity,
-    Handle<CompiledUIDocument>,
+    Handle<NodeAsset>,
 ) {
     let mut world = acacia_ecs::World::new();
     world.register_event::<AssetEvent>();

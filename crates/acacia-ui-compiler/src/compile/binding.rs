@@ -2,28 +2,21 @@
 
 use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UIBindingId, UIPropertyId, UISelectionMode};
 use acacia_ui_core::authoring::BIND_STYLE_ATTRIBUTE;
-use acacia_ui_core::compiled::{
-    CompiledBinding, CompiledBindingKind, CompiledBindingSlot, CompiledBindingSurface, CompiledBindingTarget,
-    CompiledItemBinding, CompiledItemSource, CompiledNodeId, CompiledNodeKind, INDEX_REFERENCE, ITEM_REFERENCE,
-    KEY_REFERENCE, binding_inverts, binding_selection_mode, bound_property,
+use acacia_ui_core::node_document::{
+    INDEX_REFERENCE, ITEM_REFERENCE, KEY_REFERENCE, UIBindingKind, UIBindingSlotDef, UIBindingSurface, UIBindingTarget,
+    UIElementBinding, UIItemBindingDef, UIItemSource, binding_inverts, binding_selection_mode, bound_property,
 };
+use uuid::Uuid;
 
 use crate::compile::{DocumentBuilder, is_authoring_identity};
 use crate::diagnostic::UICompileErrorKind;
 use crate::source::{UISourceElement, UISourceRange};
 
 impl DocumentBuilder<'_> {
-    /// Record every binding attribute the element declares.
-    ///
-    /// A binding is checked against what the element itself offers: the tag
-    /// decides whether there is a value, a checked state or an image source to
-    /// drive, and the authored `aria-multiselectable` or `multiple` decides whether there is a
-    /// selection. A document that binds what an element does not have is
-    /// rejected here rather than mounting and dropping the write.
     pub(crate) fn record_bindings(
         &mut self,
         element: &UISourceElement,
-        id: CompiledNodeId,
+        id: Uuid,
         has_text_slot: bool,
         range: UISourceRange,
     ) {
@@ -38,7 +31,7 @@ impl DocumentBuilder<'_> {
             .find(|(name, _)| name == "type")
             .map(|(_, value)| self.substitute(value, range));
         let multiple = element.attribute("multiple").map(|value| self.substitute(value, range));
-        let surface = CompiledBindingSurface {
+        let surface = UIBindingSurface {
             input_type: input_type.as_deref(),
             tag: &element.tag,
             selection_mode: UISelectionMode::for_element(&element.tag, declared_mode.as_deref(), multiple.as_deref()),
@@ -97,7 +90,7 @@ impl DocumentBuilder<'_> {
                 self.error(range, unbindable(target, name, &element.tag));
                 continue;
             };
-            if bang && kind != CompiledBindingKind::Boolean {
+            if bang && kind != UIBindingKind::Boolean {
                 self.error(
                     range,
                     UICompileErrorKind::InvalidBindingName {
@@ -108,7 +101,7 @@ impl DocumentBuilder<'_> {
                 continue;
             }
             let inverted = binding_inverts(name) ^ bang;
-            let target = CompiledBindingTarget::Property(target);
+            let target = UIBindingTarget::Property(target);
             match self.template {
                 Some(template) => {
                     self.record_item_binding(template, id, target, name, slot_name, kind, inverted, range);
@@ -119,8 +112,7 @@ impl DocumentBuilder<'_> {
         self.record_style_bindings(element, id, range);
     }
 
-    /// Record every `acacia-bind-style` custom property binding on `element`.
-    fn record_style_bindings(&mut self, element: &UISourceElement, id: CompiledNodeId, range: UISourceRange) {
+    fn record_style_bindings(&mut self, element: &UISourceElement, id: Uuid, range: UISourceRange) {
         let mut seen_attribute = false;
         let mut declared_properties: Vec<String> = Vec::new();
         for (name, raw_value) in &element.attributes {
@@ -149,7 +141,6 @@ impl DocumentBuilder<'_> {
                 );
                 continue;
             }
-            // Allow one optional trailing semicolon as in CSS declaration lists.
             let body = trimmed.strip_suffix(';').unwrap_or(trimmed);
             if body.trim().is_empty() {
                 self.error(
@@ -180,7 +171,7 @@ impl DocumentBuilder<'_> {
 
     fn record_style_binding_entry(
         &mut self,
-        id: CompiledNodeId,
+        id: Uuid,
         entry: &str,
         declared_properties: &mut Vec<String>,
         range: UISourceRange,
@@ -229,15 +220,17 @@ impl DocumentBuilder<'_> {
         }
         declared_properties.push(prop.to_owned());
 
-        let matching: Vec<u32> = match &self.nodes[id.value() as usize].kind {
-            CompiledNodeKind::Element(compiled) => compiled
-                .inline_style
-                .iter()
-                .enumerate()
-                .filter_map(|(idx, decl)| (decl.value.custom_property() == Some(prop)).then_some(idx as u32))
-                .collect(),
-            CompiledNodeKind::Text(_) => Vec::new(),
-        };
+        let matching: Vec<u32> = self
+            .inline_declarations
+            .get(&id)
+            .map(|decls| {
+                decls
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(idx, decl)| (decl.value.custom_property() == Some(prop)).then_some(idx as u32))
+                    .collect()
+            })
+            .unwrap_or_default();
         let declaration = match matching.as_slice() {
             [declaration] => *declaration,
             [] => {
@@ -283,7 +276,7 @@ impl DocumentBuilder<'_> {
             return;
         }
 
-        let target = CompiledBindingTarget::CustomProperty { declaration };
+        let target = UIBindingTarget::CustomProperty { declaration };
         match self.template {
             Some(template) => {
                 if source == KEY_REFERENCE || source == INDEX_REFERENCE {
@@ -319,14 +312,14 @@ impl DocumentBuilder<'_> {
                     );
                     return;
                 }
-                let Some(field_id) = self.item_field(field, CompiledBindingKind::Number, range) else {
+                let Some(field_id) = self.item_field(field, UIBindingKind::Number, range) else {
                     return;
                 };
-                self.item_bindings.push(CompiledItemBinding {
+                self.item_bindings.push(UIItemBindingDef {
                     template,
                     element: id,
                     target,
-                    source: CompiledItemSource::Field(field_id),
+                    source: UIItemSource::Field(field_id),
                     inverted: false,
                 });
             }
@@ -351,10 +344,10 @@ impl DocumentBuilder<'_> {
                     );
                     return;
                 }
-                let Some(slot) = self.binding_slot(source, CompiledBindingKind::Number, range) else {
+                let Some(slot) = self.binding_slot(source, UIBindingKind::Number, range) else {
                     return;
                 };
-                self.bindings.push(CompiledBinding {
+                self.bindings.push(UIElementBinding {
                     element: id,
                     target,
                     slot,
@@ -364,19 +357,14 @@ impl DocumentBuilder<'_> {
         }
     }
 
-    /// Record one binding that reads a declared slot.
-    ///
-    /// A record reference at document scope is refused rather than taken for a
-    /// slot name: `$item.label` outside a template names nothing, and a slot
-    /// called `$item.label` is not what the author meant to declare.
     #[allow(clippy::too_many_arguments)]
     fn record_slot_binding(
         &mut self,
-        id: CompiledNodeId,
-        target: CompiledBindingTarget,
+        id: Uuid,
+        target: UIBindingTarget,
         attribute: &str,
         value: &str,
-        kind: CompiledBindingKind,
+        kind: UIBindingKind,
         inverted: bool,
         range: UISourceRange,
     ) {
@@ -393,7 +381,7 @@ impl DocumentBuilder<'_> {
         let Some(slot) = self.binding_slot(value, kind, range) else {
             return;
         };
-        self.bindings.push(CompiledBinding {
+        self.bindings.push(UIElementBinding {
             element: id,
             target,
             slot,
@@ -401,21 +389,15 @@ impl DocumentBuilder<'_> {
         });
     }
 
-    /// Record one binding that reads the record being projected.
-    ///
-    /// Inside a template there are exactly three things to read -- a field of
-    /// the record, its key, or where it landed -- and each says what it
-    /// carries. A target that holds something else is refused here, so a
-    /// projection never has to decide what to do with a value it cannot write.
     #[allow(clippy::too_many_arguments)]
     fn record_item_binding(
         &mut self,
         template: u32,
-        id: CompiledNodeId,
-        target: CompiledBindingTarget,
+        id: Uuid,
+        target: UIBindingTarget,
         attribute: &str,
         value: &str,
-        kind: CompiledBindingKind,
+        kind: UIBindingKind,
         inverted: bool,
         range: UISourceRange,
     ) {
@@ -433,7 +415,7 @@ impl DocumentBuilder<'_> {
             );
             return;
         }
-        self.item_bindings.push(CompiledItemBinding {
+        self.item_bindings.push(UIItemBindingDef {
             template,
             element: id,
             target,
@@ -442,19 +424,18 @@ impl DocumentBuilder<'_> {
         });
     }
 
-    /// What `value` reads off the record, or the reason it reads nothing.
     fn item_source(
         &mut self,
         attribute: &str,
         value: &str,
-        kind: CompiledBindingKind,
+        kind: UIBindingKind,
         range: UISourceRange,
-    ) -> Option<CompiledItemSource> {
+    ) -> Option<UIItemSource> {
         if value == KEY_REFERENCE {
-            return Some(CompiledItemSource::Key);
+            return Some(UIItemSource::Key);
         }
         if value == INDEX_REFERENCE {
-            return Some(CompiledItemSource::Index);
+            return Some(UIItemSource::Index);
         }
         if let Some(field) = value.strip_prefix(ITEM_REFERENCE) {
             let field = field.strip_prefix('.').unwrap_or_default();
@@ -477,7 +458,7 @@ impl DocumentBuilder<'_> {
                 );
                 return None;
             }
-            return self.item_field(field, kind, range).map(CompiledItemSource::Field);
+            return self.item_field(field, kind, range).map(UIItemSource::Field);
         }
         let kind = if value.starts_with('$') {
             UICompileErrorKind::UnknownItemReference {
@@ -494,35 +475,27 @@ impl DocumentBuilder<'_> {
         None
     }
 
-    /// The slot `name` names, declaring it when nothing has bound it yet.
-    ///
-    /// One name is one slot: every element that binds the name is driven by
-    /// one write, so a second element has to agree with the first about what
-    /// the name carries. Two names that derive one identity would merge into
-    /// a slot neither author wrote, so the document is rejected instead.
-    fn binding_slot(&mut self, name: &str, kind: CompiledBindingKind, range: UISourceRange) -> Option<u32> {
+    fn binding_slot(&mut self, name: &str, kind: UIBindingKind, range: UISourceRange) -> Option<u32> {
         let id = UIBindingId::from_name(name);
-        let interned = self.strings.intern(name);
         let known = self
             .binding_slots
             .iter()
             .position(|slot| slot.id == id)
-            .map(|index| (index as u32, self.binding_slots[index]));
+            .map(|index| (index as u32, self.binding_slots[index].clone()));
         let Some((index, slot)) = known else {
-            self.binding_slots.push(CompiledBindingSlot {
+            self.binding_slots.push(UIBindingSlotDef {
                 id,
-                name: interned,
+                name: name.to_owned(),
                 kind,
             });
             return Some(self.binding_slots.len() as u32 - 1);
         };
-        if slot.name != interned {
-            let other = self.strings.get(slot.name).unwrap_or_default().to_owned();
+        if slot.name != name {
             self.error(
                 range,
                 UICompileErrorKind::BindingNameCollision {
                     name: name.to_owned(),
-                    other,
+                    other: slot.name,
                 },
             );
             return None;
@@ -542,7 +515,6 @@ impl DocumentBuilder<'_> {
     }
 }
 
-/// Whether `name` is a syntactically valid CSS custom property identifier.
 pub(crate) fn is_custom_property_name(name: &str) -> bool {
     let Some(rest) = name.strip_prefix("--") else {
         return false;
@@ -553,12 +525,10 @@ pub(crate) fn is_custom_property_name(name: &str) -> bool {
             .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_') || !ch.is_ascii())
 }
 
-/// Whether `source` is a valid non-template slot name for `acacia-bind-style`.
 pub(crate) fn is_style_binding_slot_name(source: &str) -> bool {
     !matches!(source, "true" | "false") && source.split('.').all(is_authoring_identity)
 }
 
-/// Why `attribute` binds nothing on this element.
 fn unbindable(target: UIPropertyId, attribute: &str, tag: &str) -> UICompileErrorKind {
     match binding_selection_mode(target).authored() {
         Some(mode) => UICompileErrorKind::SelectionModeRequired {

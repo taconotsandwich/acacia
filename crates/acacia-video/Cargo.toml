@@ -7,7 +7,7 @@ publish = false
 
 [features]
 counter-benchmarks = ["benchmarks"]
-benchmarks = ["audio", "ui", "dep:acacia-benchmark-support", "dep:acacia-ui-compiler", "acacia-ui-compiler/authoring"]
+benchmarks = ["audio", "ui", "dep:acacia-benchmark-support", "dep:acacia-node", "dep:acacia-ui-compiler", "acacia-ui-compiler/authoring"]
 # `ui` wires video playback into the acacia-ui paint pipeline (the `<Video>`
 # element). Default on. Disable for a headless decode-only build.
 default = ["ui", "audio"]
@@ -28,6 +28,7 @@ audio = ["dep:acacia-audio"]
 server = []
 
 [dependencies]
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std"], optional = true }
 acacia-ui-compiler = { path = "../acacia-ui-compiler", optional = true }
 acacia-benchmark-support = { path = "../acacia-benchmark-support", optional = true }
 acacia-core   = { path = "../acacia-core" }
@@ -81,6 +82,7 @@ acacia-ui-authoring = { path = "../acacia-ui-authoring" }
 acacia-text = { path = "../acacia-text" }
 acacia-audio = { path = "../acacia-audio", features = ["test-support"] }
 acacia-loader = { path = "../acacia-loader", features = ["authoring"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
 acacia-render = { path = "../acacia-render", features = ["shader-authoring"] }
 acacia-rhi = { path = "../acacia-rhi" }
 acacia-shader = { path = "../acacia-shader" }

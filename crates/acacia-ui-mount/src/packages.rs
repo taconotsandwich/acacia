@@ -10,7 +10,7 @@
 
 use acacia_core::Resource;
 use acacia_ui_api::UIAuthoringFragment;
-use acacia_ui_core::{CompiledUIDocument, compiled::CompiledPackageRequirement};
+use acacia_ui_core::node_document::{UINodeDocument, UIPackageRequirement};
 
 /// One engine package a runtime has registered.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -105,15 +105,12 @@ impl UIPackageRegistry {
 
     /// Why this runtime cannot mount a document that needs `required`, or
     /// `None` when it can.
-    pub fn refusal(&self, document: &CompiledUIDocument) -> Option<UIPackageRefusal> {
-        document
-            .packages()
-            .iter()
-            .find_map(|package| self.refuse(document, package))
+    pub fn refusal(&self, document: &UINodeDocument) -> Option<UIPackageRefusal> {
+        document.packages.iter().find_map(|package| self.refuse(package))
     }
 
-    fn refuse(&self, document: &CompiledUIDocument, package: &CompiledPackageRequirement) -> Option<UIPackageRefusal> {
-        let owner = document.string(package.owner);
+    fn refuse(&self, package: &UIPackageRequirement) -> Option<UIPackageRefusal> {
+        let owner = package.owner.as_str();
         let Some(registered) = self.get(owner) else {
             return Some(UIPackageRefusal::MissingPackage {
                 owner: owner.to_owned(),
@@ -126,7 +123,7 @@ impl UIPackageRegistry {
                 runtime: registered.schema_version,
             });
         }
-        match package.runtime_extension.map(|id| document.string(id)) {
+        match package.runtime_extension.as_deref() {
             Some(extension) if registered.runtime_extension.as_deref() != Some(extension) => {
                 Some(UIPackageRefusal::MissingExtension {
                     owner: owner.to_owned(),

@@ -17,8 +17,7 @@ pub use acacia_ui_api::{
     UIUnitScalar, UIValue, UIValueData, WheelEvent,
 };
 pub use acacia_ui_core::{
-    CascadingStyleSheets, CompiledBindingKind, CompiledUIDocument, CompiledUIDocumentLoader, CssLoader, DomNode,
-    DomNodeKind, DomTree, PseudoState,
+    CascadingStyleSheets, CssLoader, DomNode, DomNodeKind, DomTree, PseudoState, UIBindingKind, UINodeDocument,
 };
 pub use acacia_ui_core::{css_loader, dom};
 pub use acacia_ui_mount::action_events::{

@@ -112,20 +112,21 @@ fn presentation_updates_mounted_state_without_touching_the_document() {
 
     // The document a second canvas would mount says what the author wrote.
     assert_eq!(state.node_count(&world), node_count);
-    let authored_dom = crate::test_support::fixture_dom(&state.document);
-    let doc_label = world.get::<UIElement>(label).unwrap().compiled_node.unwrap().value();
-    let doc_panel = world.get::<UIElement>(panel).unwrap().compiled_node.unwrap().value();
-    assert_eq!(
-        authored_dom.direct_text_content(doc_label).as_deref(),
-        Some("old"),
-        "the authored text is never rewritten"
-    );
+    let authored_doc = state.ui_document();
+    let doc_label = world.get::<UIElement>(label).unwrap().node_id.unwrap();
+    let doc_panel = world.get::<UIElement>(panel).unwrap().node_id.unwrap();
+    let label_text = authored_doc
+        .text_slot(doc_label)
+        .and_then(|slot| slot.text)
+        .and_then(|id| authored_doc.text(id));
+    assert_eq!(label_text, Some("old"), "the authored text is never rewritten");
+    let panel_el = authored_doc.element(doc_panel).unwrap();
     assert!(
-        authored_dom.nodes[doc_panel as usize].classes.is_empty(),
+        panel_el.classes.is_empty(),
         "the authored class list is never rewritten"
     );
     assert!(
-        authored_dom.nodes[doc_panel as usize].inline_style.is_empty(),
+        panel_el.inline_declarations().is_empty(),
         "the authored inline style is never rewritten"
     );
 }

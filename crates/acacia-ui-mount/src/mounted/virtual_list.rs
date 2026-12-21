@@ -1,6 +1,6 @@
 use super::project::ProjectionGeometry;
 use super::{UICollectionRecord, UISelectionKey};
-use acacia_ui_core::compiled::collection::CompiledListLayout;
+use acacia_ui_core::node_document::UIListLayout;
 
 /// Extents belong to record keys; mounted copies are only the visible window.
 #[derive(Clone, Debug, Default)]
@@ -65,7 +65,7 @@ impl VirtualRows {
         &mut self,
         records: &[UICollectionRecord],
         source: &[UICollectionRecord],
-        layout: CompiledListLayout,
+        layout: UIListLayout,
         offset: f32,
         geometry: ProjectionGeometry,
     ) -> f32 {
@@ -101,8 +101,8 @@ impl VirtualRows {
             .iter()
             .map(|record| {
                 let height = match layout {
-                    CompiledListLayout::Fixed { height, .. } => height,
-                    CompiledListLayout::Variable { estimate, .. } => self
+                    UIListLayout::Fixed { height, .. } => height,
+                    UIListLayout::Variable { estimate, .. } => self
                         .heights
                         .iter()
                         .find(|(key, _)| !width_changed && key == &record.key)

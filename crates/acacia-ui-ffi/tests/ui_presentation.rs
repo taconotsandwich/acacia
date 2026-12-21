@@ -11,6 +11,7 @@ use acacia_loader::{
     Handle,
     loader::{AssetLoader, LoadContext},
 };
+use acacia_node::{NodeAsset, NodeAssetLoader};
 use acacia_script_cs::test_harness::CoreClrTestHost;
 use acacia_scripting_build::script_test_assembly::{ScriptTestAssemblyPaths, build_script_test_assembly};
 use acacia_scripting_core::ffi::world_ptr::enter_world;
@@ -19,8 +20,7 @@ use acacia_ui_api::{
     UIActionModifiers, UIActionPayload, UIActionPayloadData, UICollectionId, UIEventId, UIEventPhase, UIPointerButton,
     UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType, UIUnitScalar,
 };
-use acacia_ui_compiler::{assemble_authoring_manifest, compile_ui_document};
-use acacia_ui_core::{CompiledUIDocument, CompiledUIDocumentLoader};
+use acacia_ui_compiler::{assemble_authoring_manifest, compile_ui_node_document};
 use acacia_ui_mount::{
     CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UIActionQueueExt, UIActionSource, UICanvas, UIDocumentStore,
     UISelectionKey, presentation_collection, presentation_element_rect, presentation_text,
@@ -58,7 +58,7 @@ fn host() -> (&'static CoreClrTestHost, PathBuf) {
     (host, paths.assembly_dll.clone())
 }
 
-fn mount(app: &mut App, document: Handle<CompiledUIDocument>, window: WindowId) -> Entity {
+fn mount(app: &mut App, document: Handle<NodeAsset>, window: WindowId) -> Entity {
     let entity = app.world.spawn();
     app.world.add_component(
         entity,
@@ -86,13 +86,12 @@ fn mount(app: &mut App, document: Handle<CompiledUIDocument>, window: WindowId) 
 
 fn app_with_two_mounts() -> (App, [Entity; 2]) {
     let manifest = assemble_authoring_manifest(&[]).unwrap();
-    let bytes = compile_ui_document("managed-ui.html", MARKUP, &manifest)
+    let bytes = compile_ui_node_document("managed-ui.html", MARKUP, &manifest)
         .unwrap()
-        .to_bytes();
-    let id = AssetId::new();
-    let document = CompiledUIDocumentLoader
-        .load(&bytes, &mut LoadContext::new(id))
+        .to_node_bytes()
         .unwrap();
+    let id = AssetId::new();
+    let document = NodeAssetLoader.load(&bytes, &mut LoadContext::new(id)).unwrap();
     let handle = Handle::new(id);
     assert!(handle.set_loading());
     assert!(handle.set_loaded(document));

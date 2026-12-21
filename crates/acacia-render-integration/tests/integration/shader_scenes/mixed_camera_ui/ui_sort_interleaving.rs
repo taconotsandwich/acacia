@@ -177,10 +177,11 @@ fn tilemap_sprite_world_canvas_and_text_renderer_interleave_by_project_sort_laye
         &manifest,
     )
     .unwrap();
+    let doc_bytes = acacia_node::binary::write::write_binary(&doc.0).unwrap();
     let doc_handle = app
         .world
         .resource::<AssetServer>()
-        .load_from_bytes::<acacia_ui_core::CompiledUIDocument>(AssetId::new(), &doc.to_bytes());
+        .load_from_bytes::<acacia_node::NodeAsset>(AssetId::new(), &doc_bytes);
     let ui_placement = app.world.spawn();
     app.world.add_component(ui_placement, WorldTransform2D::default());
     let ui_entity = app.world.spawn();

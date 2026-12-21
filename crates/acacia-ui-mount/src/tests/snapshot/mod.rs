@@ -185,7 +185,7 @@ fn asset_remount_restores_presentation_focus_popup_and_composition() {
     )
     .unwrap();
     assert!(target.resolve(&target_world, old).is_err());
-    assert_eq!(target.document.bytes(), source.document.bytes());
+    assert_eq!(target.ui_document(), source.ui_document());
     let field = target
         .resolve(&target_world, target.element_handle(&target_world, "field").unwrap())
         .unwrap();

@@ -3,7 +3,7 @@
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_ui_api::{UICollectionFieldId, UICollectionId, UICommandError};
-use acacia_ui_core::CompiledItemSource;
+use acacia_ui_core::node_document::UIItemSource;
 
 use crate::MountedUIInstance;
 use crate::ecs_dom::UIWorldViews;
@@ -193,7 +193,7 @@ fn required_fields(state: &MountedUIInstance, collection: UICollectionId) -> Vec
             continue;
         };
         for binding in &template.bindings {
-            if let CompiledItemSource::Field(field) = binding.source
+            if let UIItemSource::Field(field) = binding.source
                 && !fields.contains(&field)
             {
                 fields.push(field);

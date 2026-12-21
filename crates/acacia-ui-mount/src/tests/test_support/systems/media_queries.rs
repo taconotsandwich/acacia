@@ -10,7 +10,7 @@
 ///
 /// A document reaches the runtime as compiled bytes, so every test here also
 /// says that a condition survives the compiler and is read back the same.
-pub fn conditional_document() -> crate::CompiledUIDocument {
+pub fn conditional_document() -> acacia_node::NodeAsset {
     crate::test_support::document(
         r#"
             <html>

@@ -4,11 +4,10 @@ use std::sync::Arc;
 use acacia_core::{AssetId, Entity, Rect};
 use acacia_ecs::Resource;
 use acacia_loader::Handle;
+use acacia_node::NodeAsset;
 use acacia_text::{BreakPolicy, Font};
 use acacia_text::{Direction, FontStyle, TextAlign, TextTransform, UnicodeBidi, WhiteSpace};
 use acacia_ui_style::{ComputedStyle, PseudoElement};
-
-use acacia_ui_core::CompiledUIDocument;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct TextMeasureKey {
@@ -76,7 +75,7 @@ pub struct TextMeasureKey {
 // ---------------------------------------------------------------------------
 
 pub struct UIDocumentAssets {
-    documents: HashMap<AssetId, Arc<CompiledUIDocument>>,
+    documents: HashMap<AssetId, Arc<NodeAsset>>,
 }
 
 impl Resource for UIDocumentAssets {}
@@ -88,15 +87,15 @@ impl UIDocumentAssets {
         }
     }
 
-    pub fn insert(&mut self, id: AssetId, doc: CompiledUIDocument) {
+    pub fn insert(&mut self, id: AssetId, doc: NodeAsset) {
         self.documents.insert(id, Arc::new(doc));
     }
 
-    pub fn get(&self, id: AssetId) -> Option<&Arc<CompiledUIDocument>> {
+    pub fn get(&self, id: AssetId) -> Option<&Arc<NodeAsset>> {
         self.documents.get(&id)
     }
 
-    pub fn remove(&mut self, id: AssetId) -> Option<Arc<CompiledUIDocument>> {
+    pub fn remove(&mut self, id: AssetId) -> Option<Arc<NodeAsset>> {
         self.documents.remove(&id)
     }
 }

@@ -33,8 +33,8 @@ pub use acacia_ui_api::{
 };
 use acacia_ui_core::css_loader;
 pub use acacia_ui_core::{
-    CascadingStyleSheets, CompiledBindingKind, CompiledBindingTarget, CompiledUIDocument, CompiledUIDocumentLoader,
-    CssLoader, DomNode, DomNodeKind, DomTree, PseudoState,
+    CascadingStyleSheets, CssLoader, DomNode, DomNodeKind, DomTree, PseudoState, UIBindingKind, UIBindingTarget,
+    UINodeDocument,
 };
 pub use acacia_ui_style::{
     ColorScheme, HoverKind, MediaEnvironment, PointerPrecision, custom_state_id, custom_state_name, intern_custom_state,

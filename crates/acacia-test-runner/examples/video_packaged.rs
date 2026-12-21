@@ -386,7 +386,7 @@ pub fn document_id(project: &Path) -> String {
 id = "{id}"
 path = "assets/ui/video.html"
 key = "project://assets/ui/video.html"
-type_name = "acacia.uicore.compileduidocument"
+type_name = "acacia.node.nodeasset"
 [assets.importer]
 importer_id = "ui-document"
 [assets.importer.settings]

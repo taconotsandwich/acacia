@@ -33,7 +33,7 @@ pub fn read_ui_document_outline(
 }
 
 pub fn is_ui_document_asset(asset: &AssetEntry) -> bool {
-    asset.kind == "acacia.uicore.compileduidocument" || ui_document_source_path(&asset.path).is_some()
+    ui_document_source_path(&asset.path).is_some()
 }
 
 pub fn is_css_stylesheet_asset(asset: &AssetEntry) -> bool {

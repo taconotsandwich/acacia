@@ -1,50 +1,38 @@
-use acacia_binary::typed_payload;
-use acacia_core::{Asset, AssetId};
-use acacia_loader::loader::{AssetLoader, LoadContext};
-use acacia_ui_api::{UIAuthoringDigest, UIBindingId, UIPropertyId, merge_authoring_fragments};
-use acacia_ui_style::{
-    CssProperty, Declaration, MediaEnvironment, Viewport, parse_container_condition, parse_inline_style,
-    parse_media_condition, parse_stylesheet,
-};
-use serde::Serialize;
 use std::sync::{Arc, Mutex};
+
+use acacia_core::AssetId;
+use acacia_loader::loader::{AssetLoader, LoadContext};
+use acacia_node::{NodeAsset, NodeAssetLoader, NodeInstanceSource};
+use acacia_ui_api::{UIAuthoringDigest, UIBindingId, UIPropertyId, merge_authoring_fragments};
+use acacia_ui_core::authoring::core_authoring_fragment;
+use acacia_ui_core::node_document::{
+    UI_NODE_NAMESPACE, UIBindingKind, UIBindingSlotDef, UIBindingTarget, UIElementBinding, UIElementNode, UINode,
+    UINodeDocument, UINodeKind, UIPackageRequirement, UISourceLocation, UIStyleEntry,
+};
+use acacia_ui_style::{CssProperty, MediaEnvironment, Viewport, parse_stylesheet};
 use tracing::field::Field;
 use tracing::subscriber::{DefaultGuard, set_default};
 use tracing::{Event, Subscriber};
 use tracing_subscriber::Layer;
 use tracing_subscriber::layer::{Context, SubscriberExt};
+use uuid::Uuid;
 
 use crate::DomTree;
 use crate::MountedUIInstance;
 use crate::mounted::compiled::{UIBinding, UIBindingSlot, UITextSlot};
-use acacia_ui_core::CompiledUIDocumentLoader;
-use acacia_ui_core::authoring::core_authoring_fragment;
-use acacia_ui_core::compiled::{
-    COMPILED_UI_DOCUMENT_SCHEMA_VERSION, CompiledAttribute, CompiledBinding, CompiledBindingKind, CompiledBindingSlot,
-    CompiledElement, CompiledNode, CompiledNodeId, CompiledNodeKind, CompiledPackageRequirement, CompiledSource,
-    CompiledStringId, CompiledStringsBuilder, CompiledStyleRule, CompiledStylesheetLink, CompiledTextSlot,
-    CompiledUIDocument, CompiledUIDocumentParts,
-};
 
-/// The one rule the fixture document carries, as its author wrote it.
 const RULE: &str = ".a { width: 8px; }";
-
-/// A media condition the fixture can put a rule under.
 const CONDITION: &str = "(min-width: 600px)";
-
-/// A container condition the fixture can put a rule under.
 const CONTAINER: &str = "card (min-width: 400px)";
 
-const BODY: CompiledNodeId = CompiledNodeId::new(0);
-const PANEL: CompiledNodeId = CompiledNodeId::new(1);
-const TEXT: CompiledNodeId = CompiledNodeId::new(2);
-
-/// The writer's view of the payload, so a test can write a version the runtime
-/// refuses.
-#[derive(Serialize)]
-struct Payload<'a> {
-    schema_version: u32,
-    document: &'a CompiledUIDocumentParts,
+fn body_id() -> Uuid {
+    Uuid::new_v5(&UI_NODE_NAMESPACE, b"mounted-test:body")
+}
+fn panel_id() -> Uuid {
+    Uuid::new_v5(&UI_NODE_NAMESPACE, b"mounted-test:panel")
+}
+fn text_id() -> Uuid {
+    Uuid::new_v5(&UI_NODE_NAMESPACE, b"mounted-test:text")
 }
 
 fn digest() -> UIAuthoringDigest {
@@ -53,100 +41,59 @@ fn digest() -> UIAuthoringDigest {
         .digest()
 }
 
-/// `<body><div id="panel" class="a b" acacia-id="panel" command="--play"
-/// style="color: red">hi</div></body>`, with one `<style>` rule and one
-/// `<link>`, compiled by hand.
-fn parts() -> CompiledUIDocumentParts {
-    fixture().parts
-}
-
-/// The fixture and the string ids a test needs to refer to it by.
-struct Fixture {
-    parts: CompiledUIDocumentParts,
-    owner: CompiledStringId,
-    extension: CompiledStringId,
-    /// A binding name, interned in the document's own string table.
-    binding: CompiledStringId,
-}
-
-fn fixture() -> Fixture {
-    let mut strings = CompiledStringsBuilder::new();
-    let document = strings.intern("ui/test.html");
-    let body = strings.intern("body");
-    let div = strings.intern("div");
-    let panel = strings.intern("panel");
-    let class_a = strings.intern("a");
-    let class_b = strings.intern("b");
-    let action = strings.intern("command");
-    let play = strings.intern("--play");
-    let text = strings.intern("hi");
-    let selector = acacia_ui_style::parse_selector_list(".a").unwrap().remove(0);
-    let href = strings.intern("ui/theme.css");
-    let owner = strings.intern("acacia-video");
-    let extension = strings.intern("acacia-video.ui");
-    let binding = strings.intern("tone");
-
-    let parts = CompiledUIDocumentParts {
+fn doc_fixture() -> UINodeDocument {
+    let loc = UISourceLocation {
+        document: "ui/test.html".to_owned(),
+        line: 1,
+    };
+    UINodeDocument {
+        root: body_id(),
         nodes: vec![
-            CompiledNode {
+            UINode {
+                id: body_id(),
                 parent: None,
                 instance: None,
-                kind: CompiledNodeKind::Element(CompiledElement {
-                    tag: body,
+                source: loc.clone(),
+                kind: UINodeKind::Element(UIElementNode {
+                    tag: "body".to_owned(),
                     dom_id: None,
                     classes: Vec::new(),
                     local_id: None,
                     attributes: Vec::new(),
-                    inline_style: Vec::new(),
+                    inline_style_css: None,
                     is_select_picker: false,
-                    children: vec![PANEL],
+                    children: vec![panel_id()],
                 }),
             },
-            CompiledNode {
-                parent: Some(BODY),
+            UINode {
+                id: panel_id(),
+                parent: Some(body_id()),
                 instance: None,
-                kind: CompiledNodeKind::Element(CompiledElement {
-                    tag: div,
-                    dom_id: Some(panel),
-                    classes: vec![class_a, class_b],
-                    local_id: Some(panel),
-                    attributes: vec![CompiledAttribute {
-                        name: action,
-                        value: play,
-                    }],
-                    inline_style: declarations("color: red"),
+                source: loc.clone(),
+                kind: UINodeKind::Element(UIElementNode {
+                    tag: "div".to_owned(),
+                    dom_id: Some("panel".to_owned()),
+                    classes: vec!["a".to_owned(), "b".to_owned()],
+                    local_id: Some("panel".to_owned()),
+                    attributes: vec![("command".to_owned(), "--play".to_owned())],
+                    inline_style_css: Some("color: red".to_owned()),
                     is_select_picker: false,
-                    children: vec![TEXT],
+                    children: vec![text_id()],
                 }),
             },
-            CompiledNode {
-                parent: Some(PANEL),
+            UINode {
+                id: text_id(),
+                parent: Some(panel_id()),
                 instance: None,
-                kind: CompiledNodeKind::Text(text),
+                source: loc,
+                kind: UINodeKind::Text("hi".to_owned()),
             },
         ],
         instances: Vec::new(),
-        root: BODY,
-        rules: vec![CompiledStyleRule {
-            selector,
-            order: 0,
-            condition: None,
-            containers: Vec::new(),
-            layer: Vec::new(),
-            declarations: rule_declarations(RULE),
-        }],
-        keyframes: Vec::new(),
-        font_faces: Vec::new(),
-        layer_order: Vec::new(),
-        stylesheet_links: vec![CompiledStylesheetLink {
-            href,
-            rules: 1,
-            keyframes: 0,
-            font_faces: 0,
-            layers: 0,
-        }],
-        local_ids: Vec::new(),
-        text_slots: Vec::new(),
+        styles: vec![
+            UIStyleEntry::Inline(RULE.to_owned()),
+            UIStyleEntry::Link("ui/theme.css".to_owned()),
+        ],
         binding_slots: Vec::new(),
         bindings: Vec::new(),
         item_templates: Vec::new(),
@@ -157,46 +104,19 @@ fn fixture() -> Fixture {
         packages: Vec::new(),
         package_elements: Vec::new(),
         manifest_digest: digest(),
-        source: CompiledSource {
-            document,
-            locations: vec![acacia_ui_core::compiled::CompiledSourceLocation { document, line: 1 }; 3],
-        },
-        strings: strings.finish(),
-    };
-    Fixture {
-        parts,
-        owner,
-        extension,
-        binding,
+        source_document: "ui/test.html".to_owned(),
     }
 }
 
-fn declarations(style: &str) -> Vec<Declaration> {
-    parse_inline_style(style)
+fn asset(doc: &UINodeDocument) -> NodeAsset {
+    doc.to_node_asset().expect("fixture node asset encodes")
 }
 
-/// The declarations the compiler writes for a rule: the ones the style parser
-/// read out of that rule's source, the places they were written included.
-fn rule_declarations(css: &str) -> Vec<Declaration> {
-    let stylesheet = parse_stylesheet(css).expect("the fixture parses");
-    stylesheet.rules.into_iter().next().unwrap().declarations
+fn load(bytes: &[u8]) -> Result<NodeAsset, acacia_loader::error::AssetError> {
+    let mut ctx = LoadContext::new(AssetId::new());
+    NodeAssetLoader.load(bytes, &mut ctx)
 }
 
-fn document(parts: CompiledUIDocumentParts) -> CompiledUIDocument {
-    CompiledUIDocument::new(parts).expect("the parts describe a document")
-}
-
-fn load(bytes: &[u8]) -> Result<CompiledUIDocument, acacia_loader::error::AssetError> {
-    load_as(AssetId::new(), bytes)
-}
-
-fn load_as(id: AssetId, bytes: &[u8]) -> Result<CompiledUIDocument, acacia_loader::error::AssetError> {
-    let mut ctx = LoadContext::new(id);
-    CompiledUIDocumentLoader.load(bytes, &mut ctx)
-}
-
-/// Every `ERROR` event written on this thread, with its target, so a
-/// diagnostic is asserted on rather than eyeballed.
 #[derive(Clone, Default)]
 struct ErrorCapture {
     events: Arc<Mutex<Vec<String>>>,
@@ -227,8 +147,6 @@ impl<S: Subscriber> Layer<S> for ErrorCapture {
     }
 }
 
-/// Captures errors for as long as the returned guard lives. The default is
-/// per-thread, so tests running beside this one are unaffected.
 fn capture_errors() -> (ErrorCapture, DefaultGuard) {
     let capture = ErrorCapture::default();
     let subscriber = tracing_subscriber::registry().with(capture.clone());
@@ -236,9 +154,16 @@ fn capture_errors() -> (ErrorCapture, DefaultGuard) {
     (capture, guard)
 }
 
+fn mount(compiled: &NodeAsset) -> (acacia_ecs::World, MountedUIInstance) {
+    let mut world = acacia_ecs::World::new();
+    let canvas = world.spawn();
+    let instance = MountedUIInstance::mount(&mut world, canvas, Arc::new(compiled.clone()), None);
+    (world, instance)
+}
+
 #[test]
 fn the_projected_dom_carries_the_identity_the_compiler_resolved() {
-    let compiled = document(parts());
+    let compiled = asset(&doc_fixture());
     let (world, projected) = mount(&compiled);
     let views = crate::ecs_dom::UIWorldViews::new(&world);
     let tree = views.tree(&projected);
@@ -252,8 +177,6 @@ fn the_projected_dom_carries_the_identity_the_compiler_resolved() {
     assert_eq!(panel.authored_classes, vec!["a".to_owned(), "b".to_owned()]);
     assert_eq!(panel.local_id.as_deref(), Some("panel"));
     assert_eq!(panel.authored_attribute("command"), Some("--play"));
-    // The structural attributes are the typed slots above, not attributes a
-    // consumer has to split or reparse.
     assert_eq!(panel.authored_attribute("class"), None);
     assert_eq!(panel.authored_attribute("style"), None);
     assert_eq!(panel.authored_attributes.len(), 1);
@@ -264,8 +187,35 @@ fn the_projected_dom_carries_the_identity_the_compiler_resolved() {
 }
 
 #[test]
-fn inline_declarations_reach_the_cascade_without_being_reparsed() {
-    let compiled = document(parts());
+fn component_expansions_attach_node_instance_source_at_mount() {
+    let compiled = crate::test_support::compile(concat!(
+        "<!DOCTYPE html><html><body>",
+        "<acacia-component name=\"x-badge\"><span id=\"b\">ready</span></acacia-component>",
+        "<x-badge></x-badge>",
+        "</body></html>"
+    ));
+    let (world, projected) = mount(&compiled);
+    let badge = projected
+        .find_authored_node(&world, "b")
+        .expect("expanded span mounted");
+    let root_source = world
+        .get::<NodeInstanceSource>(badge)
+        .expect("expanded root carries NodeInstanceSource");
+    assert_eq!(root_source.instance_root, badge);
+    assert_eq!(root_source.source_path, "tests/document.html#x-badge");
+    let text_child = crate::ecs_dom::UIWorldViews::new(&world)
+        .tree(&projected)
+        .children(badge)[0];
+    let child_source = world
+        .get::<NodeInstanceSource>(text_child)
+        .expect("descendant carries NodeInstanceSource");
+    assert_eq!(child_source.instance_root, badge);
+    assert_eq!(child_source.source_path, "tests/document.html#x-badge");
+}
+
+#[test]
+fn inline_declarations_reach_the_cascade() {
+    let compiled = asset(&doc_fixture());
     let (world, projected) = mount(&compiled);
     let panel_entity = projected.find_authored_node(&world, "panel").unwrap();
     let panel = world.get::<crate::components::UIElement>(panel_entity).unwrap();
@@ -277,7 +227,7 @@ fn inline_declarations_reach_the_cascade_without_being_reparsed() {
 
 #[test]
 fn compiled_rules_rebuild_the_stylesheet_the_author_wrote() {
-    let compiled = document(parts());
+    let compiled = asset(&doc_fixture());
     let (_world, projected) = mount(&compiled);
 
     let expected = parse_stylesheet(RULE).expect("the fixture parses");
@@ -287,13 +237,7 @@ fn compiled_rules_rebuild_the_stylesheet_the_author_wrote() {
         vec![expected, empty.clone(), empty],
         "the rule above the fixture's link, the link's place, and the empty run after it"
     );
-    let links: Vec<&str> = projected
-        .document
-        .stylesheet_links()
-        .iter()
-        .map(|link| projected.document.string(link.href))
-        .collect();
-    assert_eq!(links, vec!["ui/theme.css"]);
+    assert_eq!(projected.ui_document().stylesheet_links(), vec!["ui/theme.css"]);
 }
 
 #[test]
@@ -324,10 +268,9 @@ fn inline_styles_split_into_runs_at_each_stylesheet_link() {
 
 #[test]
 fn a_compiled_rule_is_rebuilt_under_the_condition_it_was_written_in() {
-    let fixture = fixture();
-    let mut parts = fixture.parts;
-    parts.rules[0].condition = Some(parse_media_condition(CONDITION).unwrap());
-    let (_world, projected) = mount(&document(parts));
+    let mut doc = doc_fixture();
+    doc.styles[0] = UIStyleEntry::Inline(format!("@media {CONDITION} {{ {RULE} }}"));
+    let (_world, projected) = mount(&asset(&doc));
 
     let rule = &projected.stylesheets[0].rules[0];
     assert!(rule.applies_in(MediaEnvironment {
@@ -345,10 +288,9 @@ fn a_compiled_rule_is_rebuilt_under_the_condition_it_was_written_in() {
 
 #[test]
 fn a_compiled_rule_is_rebuilt_under_the_container_it_was_written_in() {
-    let fixture = fixture();
-    let mut parts = fixture.parts;
-    parts.rules[0].containers = vec![parse_container_condition(CONTAINER).unwrap()];
-    let (_world, projected) = mount(&document(parts));
+    let mut doc = doc_fixture();
+    doc.styles[0] = UIStyleEntry::Inline(format!("@container {CONTAINER} {{ {RULE} }}"));
+    let (_world, projected) = mount(&asset(&doc));
 
     let rule = &projected.stylesheets[0].rules[0];
     assert_eq!(
@@ -360,79 +302,44 @@ fn a_compiled_rule_is_rebuilt_under_the_container_it_was_written_in() {
 
 #[test]
 fn a_document_carries_the_packages_a_runtime_must_have_registered() {
-    let fixture = fixture();
-    let mut parts = fixture.parts;
-    parts.packages = vec![CompiledPackageRequirement {
-        owner: fixture.owner,
+    let mut doc = doc_fixture();
+    doc.packages = vec![UIPackageRequirement {
+        owner: "acacia-video".to_owned(),
         schema_version: 3,
-        runtime_extension: Some(fixture.extension),
+        runtime_extension: Some("acacia-video.ui".to_owned()),
     }];
 
-    let (_world, projected) = mount(&document(parts));
-    let compiled = projected.document();
-    let package = &compiled.packages()[0];
-    assert_eq!(compiled.string(package.owner), "acacia-video");
+    let (_world, projected) = mount(&asset(&doc));
+    let package = &projected.ui_document().packages[0];
+    assert_eq!(package.owner, "acacia-video");
     assert_eq!(package.schema_version, 3);
-    assert_eq!(
-        package.runtime_extension.map(|id| compiled.string(id)),
-        Some("acacia-video.ui")
-    );
+    assert_eq!(package.runtime_extension.as_deref(), Some("acacia-video.ui"));
 }
 
 #[test]
 fn the_loader_reads_the_bytes_an_import_wrote() {
-    let compiled = document(parts());
-    let loaded = load(&compiled.to_bytes()).expect("compiled bytes load");
+    let bytes = doc_fixture().to_node_bytes().expect("node bytes encode");
+    let loaded = load(&bytes).expect("compiled node bytes load");
+    let decoded = UINodeDocument::from_node_asset(&loaded).expect("UI node document decodes");
 
-    assert_eq!(loaded.nodes().len(), 3);
+    assert_eq!(decoded.nodes.len(), 3);
     assert_eq!(
-        loaded
-            .element(PANEL)
-            .and_then(|element| element.dom_id)
-            .map(|id| loaded.string(id)),
+        decoded
+            .element(panel_id())
+            .and_then(|element| element.dom_id.as_deref()),
         Some("panel")
     );
-    assert_eq!(CompiledUIDocumentLoader.extensions(), &["html"]);
 }
 
-#[test]
-fn bytes_from_another_schema_version_do_not_load() {
-    let parts = parts();
-    let bytes = typed_payload::encode(
-        CompiledUIDocument::TYPE_NAME,
-        &Payload {
-            schema_version: COMPILED_UI_DOCUMENT_SCHEMA_VERSION + 1,
-            document: &parts,
-        },
-    )
-    .unwrap();
-
-    let Err(error) = load(&bytes) else {
-        panic!("a document from another schema version is refused");
-    };
-    assert!(
-        error.to_string().contains(&format!(
-            "compiled ui document: unsupported version {}; expected {COMPILED_UI_DOCUMENT_SCHEMA_VERSION}",
-            COMPILED_UI_DOCUMENT_SCHEMA_VERSION + 1
-        )),
-        "the refusal names the version: {error}"
-    );
-}
-
-/// Bytes that will not read are the end of the road for the canvas that asked
-/// for them: it never mounts, and a canvas that never mounts draws nothing.
-/// The asset server reports a decoder refusal once, using the same diagnostic
-/// path as activation and ordinary asynchronous loading.
 #[test]
 fn bytes_that_will_not_read_are_reported_with_the_reason_the_caller_gets() {
     let id = AssetId::new();
     let (errors, _guard) = capture_errors();
 
     let mut server = acacia_loader::AssetServer::new();
-    server.register_loader(CompiledUIDocumentLoader);
-    let handle =
-        server.load_from_bytes::<CompiledUIDocument>(id, b"<!DOCTYPE html><html><body><div>hi</div></body></html>");
-    let error = handle.error().expect("the runtime reads compiled bytes, not markup");
+    server.register_loader(NodeAssetLoader);
+    let handle = server.load_from_bytes::<NodeAsset>(id, b"<!DOCTYPE html><html><body><div>hi</div></body></html>");
+    let error = handle.error().expect("the runtime reads packed node bytes, not markup");
     server.drain_events();
 
     let lines = errors.lines();
@@ -452,15 +359,12 @@ fn bytes_that_will_not_read_are_reported_with_the_reason_the_caller_gets() {
     );
 }
 
-/// The line above is a diagnostic, not a trace: a document that reads is not
-/// worth a word, so a log with one in it names a document that is actually
-/// broken.
 #[test]
 fn bytes_an_import_wrote_are_read_without_a_word() {
-    let bytes = document(parts()).to_bytes();
+    let bytes = doc_fixture().to_node_bytes().expect("node bytes encode");
     let (errors, _guard) = capture_errors();
 
-    load(&bytes).expect("the bytes an import wrote are a document");
+    load(&bytes).expect("the bytes an import wrote are a node asset");
 
     assert!(errors.lines().is_empty(), "{:?}", errors.lines());
 }
@@ -468,7 +372,7 @@ fn bytes_an_import_wrote_are_read_without_a_word() {
 #[test]
 fn authored_markup_is_not_a_document() {
     let Err(error) = load(b"<!DOCTYPE html><html><body><div>hi</div></body></html>") else {
-        panic!("the runtime reads compiled bytes, not markup");
+        panic!("the runtime reads packed node bytes, not markup");
     };
     assert!(
         matches!(error, acacia_loader::error::AssetError::Deserialize(ref message) if !message.is_empty()),
@@ -476,17 +380,9 @@ fn authored_markup_is_not_a_document() {
     );
 }
 
-/// The compiled table is document order, and the projection is that table: a
-/// node keeps its index, so a slot the compiler wrote still names the element
-/// and the run it was written for.
 #[test]
-fn the_projection_keeps_node_indices_and_the_text_slots_that_name_them() {
-    let mut parts = parts();
-    parts.text_slots = vec![CompiledTextSlot {
-        element: PANEL,
-        text: Some(TEXT),
-    }];
-    let (world, projected) = mount(&document(parts));
+fn the_projection_keeps_node_order_and_the_text_slots_that_name_them() {
+    let (world, projected) = mount(&asset(&doc_fixture()));
     let nodes = crate::ecs_dom::collect_pre_order(&world, projected.root());
     assert_eq!(nodes.len(), 3);
     let [body_entity, panel_entity, text_entity] = [nodes[0], nodes[1], nodes[2]];
@@ -506,35 +402,31 @@ fn the_projection_keeps_node_indices_and_the_text_slots_that_name_them() {
     assert_eq!(
         projected.text_slot(body_entity),
         None,
-        "an element the compiler wrote no slot for has none here either"
+        "an element with element children has no writable text slot"
     );
 }
 
-/// A binding reaches the element it drives the same way: the slot table is
-/// carried over as it was compiled, and each binding names the entity the
-/// projection spawned the compiled element as.
 #[test]
 fn the_projection_carries_the_binding_slots_and_what_they_drive() {
-    let fixture = fixture();
-    let mut parts = fixture.parts;
-    parts.binding_slots = vec![CompiledBindingSlot {
+    let mut doc = doc_fixture();
+    doc.binding_slots = vec![UIBindingSlotDef {
         id: UIBindingId::from_name("tone"),
-        name: fixture.binding,
-        kind: CompiledBindingKind::Text,
+        name: "tone".to_owned(),
+        kind: UIBindingKind::Text,
     }];
-    parts.bindings = vec![CompiledBinding {
-        element: PANEL,
-        target: acacia_ui_core::CompiledBindingTarget::Property(UIPropertyId::CLASS),
+    doc.bindings = vec![UIElementBinding {
+        element: panel_id(),
+        target: UIBindingTarget::Property(UIPropertyId::CLASS),
         slot: 0,
         inverted: false,
     }];
-    let (world, projected) = mount(&document(parts));
+    let (world, projected) = mount(&asset(&doc));
     let panel_entity = projected.find_authored_node(&world, "panel").unwrap();
 
     let slot = UIBindingSlot {
         id: UIBindingId::from_name("tone"),
         name: "tone".to_owned(),
-        kind: CompiledBindingKind::Text,
+        kind: UIBindingKind::Text,
     };
     assert_eq!(projected.binding_slots, vec![slot.clone()]);
     assert_eq!(
@@ -547,7 +439,7 @@ fn the_projection_carries_the_binding_slots_and_what_they_drive() {
         projected.bindings_of(0).collect::<Vec<_>>(),
         [&UIBinding {
             element: panel_entity,
-            target: acacia_ui_core::CompiledBindingTarget::Property(UIPropertyId::CLASS),
+            target: UIBindingTarget::Property(UIPropertyId::CLASS),
             slot: 0,
             inverted: false,
         }],
@@ -556,9 +448,6 @@ fn the_projection_carries_the_binding_slots_and_what_they_drive() {
     assert_eq!(projected.bindings_of(1).count(), 0);
 }
 
-/// A document the runtime built itself answers the slot question with the same
-/// rule the compiler used, so a projection is writable exactly where authored
-/// markup of the same shape would be.
 #[test]
 fn compiled_fixtures_mount_the_declared_writable_slots() {
     let mut dom = DomTree::new();
@@ -604,40 +493,33 @@ fn compiled_fixtures_mount_the_declared_writable_slots() {
     assert_eq!(built.text_slot(run_entity), None, "a text node is not an element");
 }
 
-fn mount(compiled: &CompiledUIDocument) -> (acacia_ecs::World, MountedUIInstance) {
-    let mut world = acacia_ecs::World::new();
-    let canvas = world.spawn();
-    let instance = MountedUIInstance::mount(&mut world, canvas, Arc::new(compiled.clone()), None);
-    (world, instance)
-}
-
 #[test]
 fn a_binding_table_change_remounts_even_when_nodes_and_rules_are_identical() {
-    let fixture = fixture();
-    let mut parts = fixture.parts;
+    let mut doc = doc_fixture();
     let old = UIBindingId::from_name("tone");
     let new = UIBindingId::from_name("acacia-video");
-    parts.binding_slots.push(CompiledBindingSlot {
+    doc.binding_slots.push(UIBindingSlotDef {
         id: old,
-        name: fixture.binding,
-        kind: CompiledBindingKind::Boolean,
+        name: "tone".to_owned(),
+        kind: UIBindingKind::Boolean,
     });
-    parts.bindings.push(CompiledBinding {
-        element: PANEL,
-        target: acacia_ui_core::CompiledBindingTarget::Property(UIPropertyId::ENABLED),
+    doc.bindings.push(UIElementBinding {
+        element: panel_id(),
+        target: UIBindingTarget::Property(UIPropertyId::ENABLED),
         slot: 0,
         inverted: false,
     });
-    let before = document(parts.clone());
+    let before = asset(&doc);
     let (mut world, mut mounted) = mount(&before);
     let panel = mounted.find_authored_node(&world, "panel").unwrap();
     let handle = panel;
     crate::set_presentation_binding(&mut world, &mut mounted, old, crate::UIBindingValue::boolean(false)).unwrap();
-    parts.binding_slots[0].id = new;
-    parts.binding_slots[0].name = fixture.owner;
-    let after = document(parts);
-    assert_eq!(before.nodes(), after.nodes());
-    assert_eq!(before.rules(), after.rules());
+    let mut after_doc = doc.clone();
+    after_doc.binding_slots[0].id = new;
+    after_doc.binding_slots[0].name = "acacia-video".to_owned();
+    let after = asset(&after_doc);
+    assert_eq!(doc.nodes, after_doc.nodes);
+    assert_eq!(doc.styles, after_doc.styles);
     let _ = crate::systems::replace_canvas_state_document(&mut world, &mut mounted, &after);
     assert!(mounted.resolve(&world, handle).is_err());
     assert!(

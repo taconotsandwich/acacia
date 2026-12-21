@@ -45,10 +45,7 @@ pub fn describe(path: Option<&Path>, markup: &str) -> Result<UIDocumentDescripti
 }
 
 /// Compile `markup` the way the importer will.
-pub(crate) fn compile(
-    path: Option<&Path>,
-    markup: &str,
-) -> Result<acacia_ui_compiler::CompiledUIDocument, UIDocumentError> {
+pub(crate) fn compile(path: Option<&Path>, markup: &str) -> Result<acacia_node::NodeAsset, UIDocumentError> {
     let manifest = authoring_manifest()?;
     compile_ui_source(&document_name(path), &resolved_source(path, markup)?, &manifest)
         .map_err(UIDocumentError::Compile)

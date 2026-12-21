@@ -97,8 +97,8 @@ Package: `acacia-ui`. Zone: tooling.
 
 - `acacia-ui-compiler` (with `authoring`), `acacia-ui-authoring`,
   `acacia-ui-style`, `acacia-ui-api`, `acacia-editor-protocol`,
-  `acacia-binary`, `acacia-core`; `linkme`, `quick-xml`, `serde_json`,
-  `thiserror`, `uuid`.
+  `acacia-binary`, `acacia-core`, `acacia-node`; `linkme`, `quick-xml`,
+  `serde_json`, `thiserror`, `uuid`.
 - Optional, by feature: `acacia-editor`, `acacia-editor-host`,
   `acacia-editor-theme`, `acacia-editor-ui`, `acacia-editor-rs`,
   `acacia-editor-play`, `acacia-editor-runtime`, `acacia-import`,

@@ -5,7 +5,7 @@
 
 /// A document whose elements each measure themselves against one axis of the
 /// viewport, one axis of it whichever that turns out to be, or nothing.
-pub fn viewport_document() -> crate::CompiledUIDocument {
+pub fn viewport_document() -> acacia_node::NodeAsset {
     crate::test_support::document(
         r#"
             <html>

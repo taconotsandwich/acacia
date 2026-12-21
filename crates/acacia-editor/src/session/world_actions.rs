@@ -13,7 +13,7 @@ impl EditorSession {
         if !snapshot
             .assets
             .iter()
-            .any(|asset| asset.id == snapshot.selected_asset_id && asset.kind == "acacia.node.nodeasset")
+            .any(|asset| asset.id == snapshot.selected_asset_id && crate::authoring_source::is_node_asset(asset))
         {
             return EditorCommandResult::no_op("Select a node asset to instantiate.", "world", Vec::new());
         }
@@ -159,7 +159,9 @@ fn classify_world_asset_drop(assets: &[AssetEntry], asset_id: &str) -> WorldAsse
         return WorldAssetDrop::Unsupported;
     };
     match entry.kind.as_str() {
-        "acacia.node.nodeasset" => WorldAssetDrop::InstantiateNode(entry.path.clone()),
+        "acacia.node.nodeasset" if !crate::authoring_source::is_ui_document_path(&entry.path) => {
+            WorldAssetDrop::InstantiateNode(entry.path.clone())
+        }
         "acacia.mesh.mesh" | "acacia.asset.model" => {
             let sibling = format!("{}#node.acacia", entry.path);
             if assets.iter().any(|asset| asset.path == sibling) {

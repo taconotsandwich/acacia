@@ -108,7 +108,6 @@ fn asset_kind_icon_maps_known_kinds_to_heroicon_tokens() {
     assert_eq!(asset_kind_icon("acacia.asset.script"), "document-text");
     assert_eq!(asset_kind_icon("acacia.tilemap.tileset"), "map");
     assert_eq!(asset_kind_icon("acacia.tilemap.tiledata"), "map");
-    assert_eq!(asset_kind_icon("acacia.uicore.compileduidocument"), "rectangle-group");
 }
 
 #[test]
@@ -178,6 +177,8 @@ fn asset_icon_lets_a_concrete_kind_win_over_the_data_bucket() {
     assert_eq!(asset_icon(&generic), "circle-stack");
     let untyped = AssetEntry::new("t1", "Hero", "acacia.image.texture", "art/hero.png");
     assert_eq!(asset_icon(&untyped), "photo");
+    let ui_doc = AssetEntry::new("u1", "Hud", "acacia.node.nodeasset", "ui/hud.html");
+    assert_eq!(asset_icon(&ui_doc), "rectangle-group");
 }
 
 #[test]

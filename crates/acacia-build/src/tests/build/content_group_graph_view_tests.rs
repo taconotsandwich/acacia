@@ -85,7 +85,7 @@ importer_id = "image"
 id = "{assigned_view}"
 path = "assets/ui/graph/assigned.html"
 key = "project://assets/ui/graph/assigned.html"
-type_name = "acacia.uicore.compileduidocument"
+type_name = "acacia.node.nodeasset"
 labels = ["graph-view:acacia.test.node.assigned"]
 
 [assets.importer]
@@ -114,7 +114,7 @@ importer_id = "image"
 id = "{default_view}"
 path = "assets/ui/graph/default.html"
 key = "project://assets/ui/graph/default.html"
-type_name = "acacia.uicore.compileduidocument"
+type_name = "acacia.node.nodeasset"
 labels = ["graph-view:acacia.test.node.default"]
 
 [assets.importer]
@@ -194,7 +194,7 @@ schema = {FIXTURE_REGISTRY_SCHEMA}
 id = "{view_id}"
 path = "assets/ui/view.html"
 key = "project://assets/ui/view.html"
-type_name = "acacia.uicore.compileduidocument"
+type_name = "acacia.node.nodeasset"
 labels = ["graph-view:acacia.test"]
 
 [assets.importer]
@@ -248,7 +248,7 @@ schema = {FIXTURE_REGISTRY_SCHEMA}
 id = "{view_id}"
 path = "assets/ui/view.html"
 key = "project://assets/ui/view.html"
-type_name = "acacia.uicore.compileduidocument"
+type_name = "acacia.node.nodeasset"
 labels = ["graph-view:acacia.test"]
 
 [assets.importer]
@@ -299,7 +299,7 @@ schema = {FIXTURE_REGISTRY_SCHEMA}
 id = "{view_id}"
 path = "assets/ui/view.html"
 key = "project://assets/ui/view.html"
-type_name = "acacia.uicore.compileduidocument"
+type_name = "acacia.node.nodeasset"
 labels = ["graph-view:acacia.test"]
 
 [assets.importer]
@@ -339,9 +339,9 @@ fn source_markup(head: &str) -> String {
 fn compiled_ui_document(markup: &str) -> Vec<u8> {
     let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[])
         .expect("the engine's own authoring surface merges");
-    acacia_ui_compiler::compile_ui_document("assets/ui/view.html", markup, &manifest)
-        .unwrap_or_else(|errors| panic!("fixture markup must compile:\n{errors}"))
-        .to_bytes()
+    let asset = acacia_ui_compiler::compile_ui_document("assets/ui/view.html", markup, &manifest)
+        .unwrap_or_else(|errors| panic!("fixture markup must compile:\n{errors}"));
+    acacia_node::binary::write::write_binary(&asset.0).expect("UI NodeAsset encodes")
 }
 
 #[test]
@@ -350,13 +350,13 @@ fn incompatible_runtime_ui_payload_is_rejected_before_packing() {
     let bytes = compiled_ui_document("<!DOCTYPE html><html><body><button>Save</button></body></html>");
     validate_ui_payload(
         "assets/ui/editor.html",
-        "acacia.uicore.compileduidocument",
+        "acacia.node.nodeasset",
         &bytes,
     )
     .unwrap();
     let error = validate_ui_payload(
         "assets/ui/editor.html",
-        "acacia.uicore.compileduidocument",
+        "acacia.node.nodeasset",
         &bytes[..bytes.len() - 1],
     )
     .unwrap_err();

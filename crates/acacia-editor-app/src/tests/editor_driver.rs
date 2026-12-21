@@ -15,8 +15,8 @@ use acacia_window::{
     WindowEventKind, WindowId, WindowInputFrames, WindowMenus, WindowState, Windows,
 };
 use {
+    acacia_node::{NodeAsset, NodeAssetLoader},
     acacia_ui::UIPlugin,
-    acacia_ui_core::CompiledUIDocumentLoader,
     acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UIDocumentStore},
 };
 
@@ -213,7 +213,7 @@ pub fn compiled_document_bytes(markup: &str) -> Vec<u8> {
     let entry = acacia_paths::engine_source_root().join("crates/acacia-editor-app/assets/ui/editor.html");
     let source = acacia_ui_compiler::source::resolve_ui_source(&entry, &markup).unwrap();
     let compiled = acacia_ui_compiler::compile_ui_source(entry.to_str().unwrap(), &source, &manifest).unwrap();
-    compiled.to_bytes()
+    acacia_node::binary::write::write_binary(&compiled.0).unwrap()
 }
 
 pub fn prepare_document(destination: &std::path::Path) -> Result<(), String> {
@@ -221,19 +221,19 @@ pub fn prepare_document(destination: &std::path::Path) -> Result<(), String> {
     std::fs::write(destination.join("editor.acaciaui"), bytes).map_err(|error| error.to_string())
 }
 
-pub fn load_compiled_document(bytes: &[u8]) -> acacia_ui_core::CompiledUIDocument {
-    CompiledUIDocumentLoader
+pub fn load_compiled_document(bytes: &[u8]) -> NodeAsset {
+    NodeAssetLoader
         .load(bytes, &mut LoadContext::new(acacia_core::AssetId::new()))
         .unwrap()
 }
 
-pub fn load_document(markup: &str) -> acacia_ui_core::CompiledUIDocument {
+pub fn load_document(markup: &str) -> NodeAsset {
     load_compiled_document(&compiled_document_bytes(markup))
 }
 
 /// The editor document with one visible text changed, so a reload replaces the
 /// mounted document instead of repeating it.
-pub fn edited_document() -> acacia_ui_core::CompiledUIDocument {
+pub fn edited_document() -> NodeAsset {
     load_document(&include_str!("../../assets/ui/editor.html").replace("Drop panels here", "Drop panels there"))
 }
 
@@ -334,7 +334,7 @@ pub fn fixture_with(
 pub fn fixture_with_document(
     thread: SessionThread,
     install_ui: impl FnOnce(&mut App),
-    loaded: acacia_ui_core::CompiledUIDocument,
+    loaded: NodeAsset,
 ) -> (App, SessionThread, acacia_core::Entity) {
     crate::initialize_editor_registry();
     acacia_runtime::retain_managed_pinvoke_exports();

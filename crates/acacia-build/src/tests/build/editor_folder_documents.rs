@@ -106,7 +106,7 @@ fn player_without_ui_still_rejects_a_game_document_binding() {
 id = "{id}"
 path = "assets/ui/hud.html"
 key = "project://assets/ui/hud.html"
-type_name = "acacia.uicore.compileduidocument"
+type_name = "acacia.node.nodeasset"
 [assets.importer]
 importer_id = "ui-document"
 [assets.importer.settings]

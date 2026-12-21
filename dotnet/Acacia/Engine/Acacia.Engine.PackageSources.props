@@ -2095,7 +2095,6 @@
     <Compile Include="UI/UIValue.cs" />
     <Compile Include="UI/UIValueKind.cs" />
     <Compile Include="UI/CascadingStyleSheetsAsset.cs" />
-    <Compile Include="UI/CompiledUIDocumentAsset.cs" />
     <Compile Include="UI/CanvasScaleMode.cs" />
     <Compile Include="UI/CanvasScreenMatchMode.cs" />
     <Compile Include="UI/RenderMode.cs" />

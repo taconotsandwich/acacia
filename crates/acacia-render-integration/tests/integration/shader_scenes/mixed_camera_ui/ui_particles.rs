@@ -8,6 +8,7 @@ use acacia_gpu::{
     BufferPool, BufferStore, RenderTextureRegistry, TextureFormat as GpuTextureFormat, TexturePool, TextureStore,
 };
 use acacia_loader::AssetServer;
+use acacia_node::NodeAsset;
 use acacia_particles2d::{CpuParticleSystem2D, ParticlePlugin2D, ParticleRenderPlugin2D};
 use acacia_render::{
     AcaciaRenderer, CameraClearMode, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind, RenderGraph,
@@ -20,7 +21,7 @@ use acacia_shader_aot::build_shader_library;
 use acacia_shader_test_support::{SIZE, shader_backend, texture};
 use acacia_ui::UIPlugin;
 use acacia_ui_compiler::{assemble_authoring_manifest, compile_ui_document};
-use acacia_ui_core::CompiledUIDocument;
+use acacia_ui_core::UINodeDocument;
 use acacia_ui_mount::{
     CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UIDocumentStore, UIElementImages, UIExtensionAttachments,
     UIMountedExtensions, UIPackageRefusal, UIPackageRegistry, canvas::UICanvas, ui_extension_system,
@@ -31,7 +32,7 @@ use acacia_vfx::{ParticleColor, ParticleEffect, ParticleValue};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 use glam::Vec4;
 
-fn overlay_canvas(document: acacia_loader::Handle<CompiledUIDocument>) -> UICanvas {
+fn overlay_canvas(document: acacia_loader::Handle<NodeAsset>) -> UICanvas {
     UICanvas {
         document_id: document,
         mode: RenderMode::ScreenSpaceOverlay,
@@ -65,7 +66,7 @@ const VFX_MARKUP: &str = r#"<!doctype html>
   </body>
 </html>"#;
 
-fn compiled_vfx_doc(markup: &str) -> Arc<CompiledUIDocument> {
+fn compiled_vfx_doc(markup: &str) -> Arc<NodeAsset> {
     let manifest = assemble_authoring_manifest(&[vfx_authoring_fragment()]).expect("vfx UI fragment merges");
     Arc::new(compile_ui_document("assets/ui/vfx.html", markup, &manifest).expect("vfx UI markup compiles"))
 }
@@ -91,18 +92,19 @@ fn ui_particles_authoring_requires_vfx_fragment_and_records_package() {
     );
     let compiled = compile_ui_document("assets/ui/vfx.html", VFX_MARKUP, &vfx_manifest)
         .expect("<acacia-vfx> compiles with VFX fragment");
-    assert!(compiled.packages().iter().any(|pkg| {
-        compiled.string(pkg.owner) == VFX_AUTHORING_OWNER
-            && compiled.string(pkg.runtime_extension.expect("extension")) == VFX_RUNTIME_EXTENSION
+    let decoded = UINodeDocument::from_node_asset(&compiled).expect("valid UI node document");
+    assert!(decoded.packages.iter().any(|pkg| {
+        pkg.owner == VFX_AUTHORING_OWNER && pkg.runtime_extension.as_deref() == Some(VFX_RUNTIME_EXTENSION)
     }));
 }
 
 #[test]
 fn ui_particles_runtime_refuses_without_vfx_plugin_and_tracks_camera_targets() {
     let doc = compiled_vfx_doc(VFX_MARKUP);
+    let ui_doc = UINodeDocument::from_node_asset(&doc).expect("valid UI node document");
     let empty_registry = UIPackageRegistry::new();
     assert_eq!(
-        empty_registry.refusal(&doc),
+        empty_registry.refusal(&ui_doc),
         Some(UIPackageRefusal::MissingPackage {
             owner: VFX_AUTHORING_OWNER.to_string(),
         })
@@ -123,7 +125,7 @@ fn ui_particles_runtime_refuses_without_vfx_plugin_and_tracks_camera_targets() {
     app.add_plugin(ParticlePlugin2D);
 
     assert!(
-        app.world.resource::<UIPackageRegistry>().refusal(&doc).is_none(),
+        app.world.resource::<UIPackageRegistry>().refusal(&ui_doc).is_none(),
         "VfxPlugin must register the VFX authoring descriptor"
     );
     assert!(
@@ -181,10 +183,11 @@ fn ui_particles_runtime_refuses_without_vfx_plugin_and_tracks_camera_targets() {
         },
     );
 
+    let doc_bytes = acacia_node::binary::write::write_binary(&doc.0).expect("encode UI node document");
     let handle = app
         .world
         .resource_mut::<AssetServer>()
-        .load_from_bytes::<CompiledUIDocument>(AssetId::new(), &doc.to_bytes());
+        .load_from_bytes::<NodeAsset>(AssetId::new(), &doc_bytes);
     let canvas = app.world.spawn();
     app.world.add_component(canvas, overlay_canvas(handle));
 
@@ -390,10 +393,11 @@ fn vfx_view_presents_rendered_2d_particles_from_camera_render_texture() {
     app.world.add_component(emitter, RenderLayers(1 << 1));
 
     let doc = compiled_vfx_doc(VFX_MARKUP);
+    let doc_bytes = acacia_node::binary::write::write_binary(&doc.0).expect("encode UI node document");
     let ui_handle = app
         .world
         .resource_mut::<AssetServer>()
-        .load_from_bytes::<CompiledUIDocument>(AssetId::new(), &doc.to_bytes());
+        .load_from_bytes::<NodeAsset>(AssetId::new(), &doc_bytes);
     let canvas = app.world.spawn();
     app.world.add_component(canvas, overlay_canvas(ui_handle));
 

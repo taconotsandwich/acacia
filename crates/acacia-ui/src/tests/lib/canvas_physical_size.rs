@@ -97,7 +97,7 @@ fn constant_physical_size_saves_and_loads() {
         entity,
         UICanvas {
             scale_mode: CanvasScaleMode::ConstantPhysicalSize,
-            ..overlay_canvas(Handle::<CompiledUIDocument>::new(document))
+            ..overlay_canvas(Handle::<NodeAsset>::new(document))
         },
     );
     let node_file = save_world_node(&app.world, uuid::Uuid::new_v4(), "UINode", &[entity])

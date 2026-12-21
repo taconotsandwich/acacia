@@ -40,7 +40,7 @@ world-view = [
     "dep:acacia-app",
     "dep:acacia-ecs",
     "dep:acacia-loader",
-    "dep:acacia-node",
+    "acacia-node/authoring",
     "dep:acacia-render",
     "dep:acacia-ui", "dep:acacia-ui-mount", "dep:acacia-ui-core",
     "dep:acacia-ui-paint",
@@ -67,7 +67,7 @@ acacia-ecs = { path = "../acacia-ecs", optional = true }
 acacia-editor-play = { path = "../acacia-editor-play", optional = true }
 acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
-acacia-node = { path = "../acacia-node", features = ["authoring"], optional = true }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-ui-paint = { path = "../acacia-ui-paint", optional = true }
 glam = { workspace = true, optional = true }

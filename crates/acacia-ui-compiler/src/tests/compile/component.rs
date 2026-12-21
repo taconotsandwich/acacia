@@ -16,14 +16,33 @@ fn a_component_expands_into_the_nodes_its_body_declares() {
     assert_eq!(tags(&document), ["html", "body", "span"]);
     assert_eq!(texts(&document), ["ready"]);
     let span = body_children(&document)[0];
-    let classes: Vec<&str> = document
-        .element(span)
+    assert_eq!(
+        document.element(span).unwrap().classes,
+        ["badge"],
+        "the body's own attributes come with it"
+    );
+    let inst_ref = document
+        .node(span)
         .unwrap()
-        .classes
-        .iter()
-        .map(|class| document.string(*class))
-        .collect();
-    assert_eq!(classes, ["badge"], "the body's own attributes come with it");
+        .instance
+        .as_ref()
+        .expect("expanded component node carries NodeInstance provenance");
+    assert!(inst_ref.is_root);
+    assert_eq!(inst_ref.instance_root, span);
+    assert_eq!(inst_ref.source_path, "ui/test.html#x-badge");
+    let text_child = document.element(span).unwrap().children[0];
+    let child_inst_ref = document
+        .node(text_child)
+        .unwrap()
+        .instance
+        .as_ref()
+        .expect("descendant carries NodeInstanceSource provenance");
+    assert!(!child_inst_ref.is_root);
+    assert_eq!(child_inst_ref.instance_root, span);
+    assert_eq!(
+        text_child,
+        acacia_node::remap_descendant_id(child_inst_ref.instance_root, child_inst_ref.source_node)
+    );
 }
 
 #[test]
@@ -35,7 +54,7 @@ fn a_definition_mounts_nothing_of_its_own() {
         ["html", "body", "div"],
         "the definition is compiled away, not mounted"
     );
-    assert!(document.instances().is_empty(), "nothing was expanded");
+    assert!(document.instances.is_empty(), "nothing was expanded");
 }
 
 #[test]
@@ -60,7 +79,7 @@ fn every_use_site_stands_in_its_own_instance() {
     );
     for path in [first, second] {
         let instance = document.instance(path[0]).expect("the instance resolves");
-        assert_eq!(document.string(instance.component), "x-badge");
+        assert_eq!(instance.component, "x-badge");
         assert_eq!(instance.parent, None, "both were used at document scope");
     }
 }
@@ -87,7 +106,7 @@ fn a_nested_instance_extends_the_path_of_the_one_it_stands_in() {
     assert_eq!(inner_path.len(), 2);
     assert_eq!(inner_path[0], outer_path[0], "the inner path is the outer one extended");
     let inner = document.instance(inner_path[1]).expect("it resolves");
-    assert_eq!(document.string(inner.component), "x-badge");
+    assert_eq!(inner.component, "x-badge");
     assert_eq!(inner.parent, Some(outer_path[0]));
 }
 
@@ -387,9 +406,8 @@ fn a_parameter_reaches_an_attribute_as_well_as_text() {
 
     let span = body_children(&document)[0];
     let element = document.element(span).expect("the span is an element");
-    let classes: Vec<&str> = element.classes.iter().map(|class| document.string(*class)).collect();
-    assert_eq!(classes, ["badge", "warn"]);
-    assert_eq!(document.string(element.attributes[0].value), "--warn-pressed");
+    assert_eq!(element.classes, ["badge", "warn"]);
+    assert_eq!(element.attributes[0].1, "--warn-pressed");
 }
 
 #[test]
@@ -402,7 +420,7 @@ fn an_expanded_node_keeps_the_line_its_body_was_authored_on() {
         .find(|&child| document.element(child).is_some())
         .unwrap();
     assert_eq!(
-        document.source().line(span),
+        document.source_line(span),
         Some(4),
         "provenance is where the author wrote it, not where it was used"
     );

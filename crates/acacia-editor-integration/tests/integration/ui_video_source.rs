@@ -10,7 +10,9 @@
 //! the editor does and take it again.
 
 use acacia_ui_api::UIAuthoringEntryKind;
-use acacia_ui_compiler::{CompiledBindingKind, CompiledUIDocument, compile_ui_document};
+use acacia_ui_compiler::compile_ui_document;
+use acacia_ui_core::{UIBindingKind, UINodeDocument, UINodeKind};
+use uuid::Uuid;
 
 use acacia_ui_editor::ui_document::html_spans::{InsertPosition, delete_element, insert_element, set_text};
 use acacia_ui_editor::ui_document::{
@@ -112,27 +114,36 @@ const NOTE: &str = r#"<label acacia-id="note">note</label>"#;
 fn shipped_bytes(markup: &str) -> Vec<u8> {
     register_video_authoring();
     let manifest = authoring_manifest().expect("this build selected the UI package");
-    compile_ui_document(DOCUMENT_PATH, markup, &manifest)
-        .expect("the authored document compiles")
-        .to_bytes()
+    let asset = compile_ui_document(DOCUMENT_PATH, markup, &manifest).expect("the authored document compiles");
+    acacia_node::binary::write::write_binary(&asset.0).expect("encode compiled UI NodeAsset")
 }
 
 /// The document a runtime loads for `markup`: the import's bytes, read back.
-fn shipped(markup: &str) -> CompiledUIDocument {
-    CompiledUIDocument::from_bytes(&shipped_bytes(markup)).expect("the bytes an import wrote are a document")
+fn shipped(markup: &str) -> UINodeDocument {
+    UINodeDocument::from_node_bytes(&shipped_bytes(markup))
+        .expect("the bytes an import wrote are a document")
+        .1
+}
+
+/// Every element carrying `acacia-id == name` in document order.
+fn local_elements<'a>(document: &'a UINodeDocument, name: &str) -> Vec<Uuid> {
+    document
+        .nodes
+        .iter()
+        .filter(|node| matches!(&node.kind, UINodeKind::Element(el) if el.local_id.as_deref() == Some(name)))
+        .map(|node| node.id)
+        .collect()
 }
 
 /// The text each element named `name` carries, one entry per expansion that
 /// copied it, in document order. The lookup is the writable text slot, so an
 /// empty answer means the element has no text to write rather than no slot.
-fn texts_of<'a>(document: &'a CompiledUIDocument, name: &str) -> Vec<&'a str> {
-    document
-        .local_ids()
-        .iter()
-        .filter(|local| document.string(local.name) == name)
-        .map(|local| {
+fn texts_of<'a>(document: &'a UINodeDocument, name: &str) -> Vec<&'a str> {
+    local_elements(document, name)
+        .into_iter()
+        .map(|element| {
             document
-                .text_slot(local.element)
+                .text_slot(element)
                 .and_then(|slot| slot.text)
                 .and_then(|text| document.text(text))
                 .unwrap_or_default()
@@ -143,16 +154,20 @@ fn texts_of<'a>(document: &'a CompiledUIDocument, name: &str) -> Vec<&'a str> {
 /// The expansion each element named `name` stands in, as the instance indices
 /// on its path, in document order. An identity written inside a component body
 /// answers once per expansion, and the path is what tells those answers apart.
-fn scopes_of(document: &CompiledUIDocument, name: &str) -> Vec<Vec<u32>> {
-    document
-        .local_ids()
-        .iter()
-        .filter(|local| document.string(local.name) == name)
-        .map(|local| {
+fn scopes_of(document: &UINodeDocument, name: &str) -> Vec<Vec<usize>> {
+    local_elements(document, name)
+        .into_iter()
+        .map(|element| {
             document
-                .instance_path(local.element)
-                .iter()
-                .map(|instance| instance.value())
+                .instance_path(element)
+                .into_iter()
+                .map(|instance_id| {
+                    document
+                        .instances
+                        .iter()
+                        .position(|inst| inst.id == instance_id)
+                        .expect("instance id present in document")
+                })
                 .collect()
         })
         .collect()
@@ -161,19 +176,17 @@ fn scopes_of(document: &CompiledUIDocument, name: &str) -> Vec<Vec<u32>> {
 /// The tags of the element children of each element named `name`, in document
 /// order. This is what a slot projected: the content a use site wrote, standing
 /// where the definition put the slot.
-fn children_of<'a>(document: &'a CompiledUIDocument, name: &str) -> Vec<Vec<&'a str>> {
-    document
-        .local_ids()
-        .iter()
-        .filter(|local| document.string(local.name) == name)
-        .map(|local| {
+fn children_of<'a>(document: &'a UINodeDocument, name: &str) -> Vec<Vec<&'a str>> {
+    local_elements(document, name)
+        .into_iter()
+        .map(|element| {
             document
-                .element(local.element)
+                .element(element)
                 .expect("an identity names an element")
                 .children
                 .iter()
                 .filter_map(|child| document.element(*child))
-                .map(|child| document.string(child.tag))
+                .map(|child| child.tag.as_str())
                 .collect()
         })
         .collect()
@@ -202,7 +215,7 @@ fn an_authored_component_expands_into_what_the_import_ships() {
     );
     assert_eq!(
         scopes_of(&document, "hud"),
-        [Vec::<u32>::new()],
+        [Vec::<usize>::new()],
         "what the author wrote outside a component stands at document scope"
     );
 
@@ -219,31 +232,31 @@ fn an_authored_component_expands_into_what_the_import_ships() {
 fn the_bound_values_and_the_package_element_survive_the_trip() {
     let document = shipped(DOCUMENT);
 
-    let driven: Vec<(&str, CompiledBindingKind)> = document
-        .bindings()
+    let driven: Vec<(&str, UIBindingKind)> = document
+        .bindings
         .iter()
         .map(|binding| {
             let slot = document
                 .binding_slot_of(binding)
                 .expect("every binding names a slot the document declares");
-            (document.string(slot.name), slot.kind)
+            (slot.name.as_str(), slot.kind)
         })
         .collect();
     assert_eq!(
         driven,
         [
-            ("status", CompiledBindingKind::Text),
-            ("volume", CompiledBindingKind::Number),
-            ("status", CompiledBindingKind::Text)
+            ("status", UIBindingKind::Text),
+            ("volume", UIBindingKind::Number),
+            ("status", UIBindingKind::Text)
         ],
         "one attribute and the element it sits on decide what a binding carries"
     );
     assert_eq!(
-        document.binding_slots().len(),
+        document.binding_slots.len(),
         2,
         "a name is one slot however many elements read it"
     );
-    let status = document.binding_slots()[0].id;
+    let status = document.binding_slots[0].id;
     assert_eq!(
         document.bindings_of(status).count(),
         2,
@@ -252,26 +265,24 @@ fn the_bound_values_and_the_package_element_survive_the_trip() {
 
     // The package the document needs is the one that declared the element the
     // author wrote, and the element still points at the entry that declares it.
-    let [requirement] = document.packages() else {
+    let [requirement] = document.packages.as_slice() else {
         panic!("the document needs the one package whose element it writes");
     };
-    assert_eq!(document.string(requirement.owner), "acacia-video");
+    assert_eq!(requirement.owner, "acacia-video");
     assert_eq!(requirement.schema_version, acacia_video::VIDEO_AUTHORING_SCHEMA_VERSION);
     assert_eq!(
-        requirement.runtime_extension.map(|id| document.string(id)),
+        requirement.runtime_extension.as_deref(),
         Some("acacia-video.ui"),
         "a mount needs the extension before the element can play"
     );
-    let [element] = document.package_elements() else {
+    let [element] = document.package_elements.as_slice() else {
         panic!("one element in the document comes from a package");
     };
     assert_eq!(element.package, 0);
-    let clip = document
-        .local_ids()
-        .iter()
-        .find(|local| document.string(local.name) == "clip")
-        .expect("the projected <video> kept its identity");
-    assert_eq!(element.element, clip.element);
+    let [clip] = local_elements(&document, "clip").as_slice() else {
+        panic!("the projected <video> kept its identity");
+    };
+    assert_eq!(element.element, *clip);
     let manifest = authoring_manifest().expect("this build selected the UI package");
     let entry = manifest
         .entry(UIAuthoringEntryKind::Element, "video")

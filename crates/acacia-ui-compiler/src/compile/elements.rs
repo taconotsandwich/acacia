@@ -2,16 +2,16 @@
 
 use acacia_ui_api::{UIAuthoringEntry, UIAuthoringEntryKind, UIAuthoringObligation};
 use acacia_ui_core::authoring::{BIND_STYLE_ATTRIBUTE, is_author_data_attribute};
+use acacia_ui_core::node_document::{
+    UIElementNode, UINode, UINodeKind, UIPackageElement, UIPackageRequirement, UISourceLocation, bound_property,
+    writable_text_slot,
+};
+use uuid::Uuid;
 
 #[path = "select.rs"]
 mod select;
 #[path = "table.rs"]
 mod table;
-use acacia_ui_core::compiled::{
-    CompiledAttribute, CompiledElement, CompiledLocalId, CompiledNode, CompiledNodeId, CompiledNodeKind,
-    CompiledPackageElement, CompiledPackageRequirement, CompiledStringId, CompiledTextSlot, bound_property,
-    writable_text_slot,
-};
 
 use crate::compile::DocumentBuilder;
 use crate::compile::component::{COMPONENT_LINK_REL, COMPONENT_TAG, SLOT_ATTRIBUTE, SLOT_TAG};
@@ -20,36 +20,46 @@ use crate::diagnostic::UICompileErrorKind;
 use crate::source::{LOCAL_ID_ATTRIBUTE, UISourceDocument, UISourceElement, UISourceNodeKind, UISourceRange};
 
 impl DocumentBuilder<'_> {
-    /// Compile the node at `index` and everything under it.
-    pub(crate) fn compile_node(
-        &mut self,
-        source: &UISourceDocument,
-        index: u32,
-        parent: Option<CompiledNodeId>,
-    ) -> Option<CompiledNodeId> {
+    pub(crate) fn compile_node(&mut self, source: &UISourceDocument, index: u32, parent: Option<Uuid>) -> Option<Uuid> {
         let node = source.node(index)?;
         let range = node.range();
         match &node.kind {
-            UISourceNodeKind::Text(text) => Some(self.push_text(text, range, parent)),
+            UISourceNodeKind::Text(text) => Some(self.push_text(index, text, range, parent)),
             UISourceNodeKind::Element(element) => Some(self.push_element(source, index, element, range, parent)),
         }
     }
 
-    fn push(&mut self, node: CompiledNode, range: UISourceRange) -> CompiledNodeId {
-        let id = CompiledNodeId::new(self.nodes.len() as u32);
-        self.nodes.push(node);
-        self.source_ranges.push(range);
+    pub(crate) fn push_node(
+        &mut self,
+        source_index: u32,
+        parent: Option<Uuid>,
+        range: UISourceRange,
+        kind: UINodeKind,
+    ) -> Uuid {
+        let (id, instance) = self.allocate_node_identity(source_index);
+        let source = UISourceLocation {
+            document: self.documents[range.document as usize].clone(),
+            line: range.start,
+        };
+        let idx = self.nodes.len();
+        self.nodes.push(UINode {
+            id,
+            parent,
+            instance,
+            source,
+            kind,
+        });
+        self.node_indices.insert(id, idx);
+        self.source_ranges.insert(id, range);
         id
     }
 
-    /// Compile one child, which may be a definition that compiles to nothing
-    /// or an instance that compiles to a whole body.
     pub(crate) fn compile_child(
         &mut self,
         source: &UISourceDocument,
         index: u32,
-        parent: Option<CompiledNodeId>,
-        out: &mut Vec<CompiledNodeId>,
+        parent: Option<Uuid>,
+        out: &mut Vec<Uuid>,
     ) {
         let Some(node) = source.node(index) else {
             return;
@@ -73,8 +83,6 @@ impl DocumentBuilder<'_> {
                 _ => {}
             }
         }
-        // SVG renders no character data outside text content elements, and
-        // the SVG subset has none, so whitespace in an `<svg>` is never seen.
         if node
             .text()
             .is_some_and(|text| text.bytes().all(|byte| byte.is_ascii_whitespace()))
@@ -87,17 +95,9 @@ impl DocumentBuilder<'_> {
         }
     }
 
-    fn push_text(&mut self, text: &str, range: UISourceRange, parent: Option<CompiledNodeId>) -> CompiledNodeId {
-        let text = self.intern_substituted(text, range);
-        let instance = self.expansion.instance;
-        self.push(
-            CompiledNode {
-                parent,
-                instance,
-                kind: CompiledNodeKind::Text(text),
-            },
-            range,
-        )
+    fn push_text(&mut self, source_index: u32, text: &str, range: UISourceRange, parent: Option<Uuid>) -> Uuid {
+        let text = self.substitute(text, range);
+        self.push_node(source_index, parent, range, UINodeKind::Text(text))
     }
 
     fn push_element(
@@ -106,27 +106,23 @@ impl DocumentBuilder<'_> {
         index: u32,
         element: &UISourceElement,
         range: UISourceRange,
-        parent: Option<CompiledNodeId>,
-    ) -> CompiledNodeId {
+        parent: Option<Uuid>,
+    ) -> Uuid {
         let entry = self.declared_element(&element.tag, range);
-        let tag = self.strings.intern(&element.tag);
-        let instance = self.expansion.instance;
-        let id = self.push(
-            CompiledNode {
-                parent,
-                instance,
-                kind: CompiledNodeKind::Element(CompiledElement {
-                    tag,
-                    dom_id: None,
-                    classes: Vec::new(),
-                    local_id: None,
-                    attributes: Vec::new(),
-                    inline_style: Vec::new(),
-                    is_select_picker: false,
-                    children: Vec::new(),
-                }),
-            },
+        let id = self.push_node(
+            index,
+            parent,
             range,
+            UINodeKind::Element(UIElementNode {
+                tag: element.tag.clone(),
+                dom_id: None,
+                classes: Vec::new(),
+                local_id: None,
+                attributes: Vec::new(),
+                inline_style_css: None,
+                is_select_picker: false,
+                children: Vec::new(),
+            }),
         );
         if let Some(entry) = entry {
             self.record_package_element(&entry, id);
@@ -139,20 +135,20 @@ impl DocumentBuilder<'_> {
             (element.tag == "select").then(|| self.compile_select(source, index, id, range, &mut compiled));
         let picker = select_children.as_ref().and_then(|children| children.first().copied());
         let children = select_children.unwrap_or_else(|| self.compile_children(source, index, id));
-        let slot = text_slot(&children, &self.nodes);
-        if let CompiledNodeKind::Element(node) = &mut self.nodes[id.value() as usize].kind {
+        let has_text_slot = self.has_text_slot(&children);
+        if !compiled.inline_declarations.is_empty() {
+            self.inline_declarations.insert(id, compiled.inline_declarations);
+        }
+        if let UINodeKind::Element(node) = &mut self.node_mut(id).kind {
             node.dom_id = compiled.dom_id;
             node.classes = compiled.classes;
             node.local_id = compiled.local_id;
             node.attributes = compiled.attributes;
-            node.inline_style = compiled.inline_style;
+            node.inline_style_css = compiled.inline_style_css;
             node.children = children;
         }
-        if let Some(text) = slot {
-            self.text_slots.push(CompiledTextSlot { element: id, text });
-        }
         self.validate_panel(id, range);
-        self.record_bindings(element, id, slot.is_some(), range);
+        self.record_bindings(element, id, has_text_slot, range);
         self.record_collection_view(element, picker.unwrap_or(id), range);
         if is_virtual_table {
             self.record_table(id, range);
@@ -160,7 +156,15 @@ impl DocumentBuilder<'_> {
         id
     }
 
-    /// The manifest entry that declares `<tag>`, or an error naming it.
+    fn has_text_slot(&self, children: &[Uuid]) -> bool {
+        writable_text_slot(
+            children
+                .iter()
+                .map(|&child| (child, matches!(self.node(child).kind, UINodeKind::Text(_)))),
+        )
+        .is_some()
+    }
+
     fn declared_element(&mut self, tag: &str, range: UISourceRange) -> Option<UIAuthoringEntry> {
         let entry = self.manifest.entry(UIAuthoringEntryKind::Element, tag).cloned();
         if entry.is_none() {
@@ -169,28 +173,27 @@ impl DocumentBuilder<'_> {
         entry
     }
 
-    /// Record what an element owned by a package needs from the runtime.
-    fn record_package_element(&mut self, entry: &UIAuthoringEntry, element: CompiledNodeId) {
+    fn record_package_element(&mut self, entry: &UIAuthoringEntry, element: Uuid) {
         let UIAuthoringObligation::Package { owner, .. } = entry.obligation() else {
             return;
         };
         let Some(package) = self.manifest.package(owner) else {
             return;
         };
-        let owner_id = self.strings.intern(owner.as_str());
-        let index = match self.packages.iter().position(|known| known.owner == owner_id) {
+        let owner_str = owner.as_str();
+        let index = match self.packages.iter().position(|known| known.owner == owner_str) {
             Some(index) => index,
             None => {
-                let runtime_extension = package.runtime_extension().map(|key| self.strings.intern(key.as_str()));
-                self.packages.push(CompiledPackageRequirement {
-                    owner: owner_id,
+                let runtime_extension = package.runtime_extension().map(|key| key.as_str().to_owned());
+                self.packages.push(UIPackageRequirement {
+                    owner: owner_str.to_owned(),
                     schema_version: package.schema_version(),
                     runtime_extension,
                 });
                 self.packages.len() - 1
             }
         };
-        self.package_elements.push(CompiledPackageElement {
+        self.package_elements.push(UIPackageElement {
             element,
             entry: entry.id(),
             package: index as u32,
@@ -201,29 +204,26 @@ impl DocumentBuilder<'_> {
         &mut self,
         element: &UISourceElement,
         index: u32,
-        id: CompiledNodeId,
+        id: Uuid,
         range: UISourceRange,
     ) -> CompiledAttributes {
         let mut compiled = CompiledAttributes::default();
         for (name, value) in &element.attributes {
-            let value = &self.substitute(value, range);
+            let value = self.substitute(value, range);
             match name.as_str() {
-                "id" => compiled.dom_id = Some(self.strings.intern(value)),
+                "id" => compiled.dom_id = Some(value),
                 "class" => {
-                    compiled.classes = value
-                        .split_ascii_whitespace()
-                        .map(|class| self.strings.intern(class))
-                        .collect()
+                    compiled.classes = value.split_ascii_whitespace().map(str::to_owned).collect();
                 }
-                "style" => compiled.inline_style = self.compile_inline_style(value, range),
-                LOCAL_ID_ATTRIBUTE => compiled.local_id = self.compile_local_id(value, index, id, range),
+                "style" => {
+                    let (css, decls) = self.compile_inline_style(&value, range);
+                    compiled.inline_style_css = css;
+                    compiled.inline_declarations = decls;
+                }
+                LOCAL_ID_ATTRIBUTE => compiled.local_id = self.compile_local_id(&value, index, range),
                 ITEM_TEMPLATE_ATTRIBUTE | SLOT_ATTRIBUTE => {}
                 ITEM_KEY_ATTRIBUTE => {
-                    // A key names one record, so it belongs on the element a
-                    // record is projected as and nowhere else. The template's
-                    // own root is checked for it; anywhere else the attribute
-                    // would say nothing, so it is refused rather than dropped.
-                    let root = self.nodes[id.value() as usize].parent.is_none();
+                    let root = self.node(id).parent.is_none();
                     if self.template.is_none() || !root {
                         self.error(range, UICompileErrorKind::ItemKeyOutsideTemplate);
                     }
@@ -236,31 +236,14 @@ impl DocumentBuilder<'_> {
                     self.error(range, UICompileErrorKind::UnknownAttribute { name: name.to_owned() });
                 }
                 _ => {
-                    let name = self.strings.intern(name);
-                    let value = self.strings.intern(value);
-                    compiled.attributes.push(CompiledAttribute { name, value });
+                    compiled.attributes.push((name.clone(), value));
                 }
             }
         }
         compiled
     }
 
-    /// Check and record one authored `acacia-id`.
-    ///
-    /// An identity is recorded once per expansion, so the element it names is
-    /// addressed inside the instance it stands in. The same authored element
-    /// declaring it again in the next expansion is that same identity; a
-    /// second authored element claiming the name is a duplicate wherever it
-    /// stands, because a definition and the document that uses it are one
-    /// source file and the editor addresses an identity by the element that
-    /// carries it.
-    fn compile_local_id(
-        &mut self,
-        value: &str,
-        index: u32,
-        element: CompiledNodeId,
-        range: UISourceRange,
-    ) -> Option<CompiledStringId> {
+    fn compile_local_id(&mut self, value: &str, index: u32, range: UISourceRange) -> Option<String> {
         if value.is_empty() {
             self.error(range, UICompileErrorKind::EmptyLocalId);
             return None;
@@ -274,11 +257,10 @@ impl DocumentBuilder<'_> {
             );
             return None;
         }
-        let name = self.strings.intern(value);
         let declared = self
             .declared_ids
             .iter()
-            .find(|(known, template, _)| *known == name && *template == self.template)
+            .find(|(known, template, _)| known == value && *template == self.template)
             .map(|(_, _, declarer)| *declarer);
         match declared {
             Some(declarer) if declarer != index => {
@@ -291,14 +273,12 @@ impl DocumentBuilder<'_> {
                 return None;
             }
             Some(_) => {}
-            None => self.declared_ids.push((name, self.template, index)),
+            None => self.declared_ids.push((value.to_owned(), self.template, index)),
         }
-        self.local_ids.push(CompiledLocalId { name, element });
-        Some(name)
+        Some(value.to_owned())
     }
 
-    /// Compile every child, retaining text for the resolved CSS white-space mode.
-    fn compile_children(&mut self, source: &UISourceDocument, index: u32, id: CompiledNodeId) -> Vec<CompiledNodeId> {
+    fn compile_children(&mut self, source: &UISourceDocument, index: u32, id: Uuid) -> Vec<Uuid> {
         let Some(node) = source.node(index) else {
             return Vec::new();
         };
@@ -311,7 +291,6 @@ impl DocumentBuilder<'_> {
     }
 }
 
-/// Whether the node at `index` sits inside an `<svg>`.
 fn within_svg(source: &UISourceDocument, index: u32) -> bool {
     std::iter::successors(source.node(index).and_then(|node| node.parent), |&ancestor| {
         source.node(ancestor).and_then(|node| node.parent)
@@ -324,32 +303,17 @@ fn within_svg(source: &UISourceDocument, index: u32) -> bool {
     })
 }
 
-/// The parts of an element that are normalized out of its attribute list.
 #[derive(Default)]
 struct CompiledAttributes {
-    dom_id: Option<CompiledStringId>,
-    classes: Vec<CompiledStringId>,
-    local_id: Option<CompiledStringId>,
-    attributes: Vec<CompiledAttribute>,
-    inline_style: Vec<acacia_ui_style::Declaration>,
-}
-
-/// The writable text slot `children` form, or `None` when replacing the
-/// element's text would delete authored content.
-fn text_slot(children: &[CompiledNodeId], nodes: &[CompiledNode]) -> Option<Option<CompiledNodeId>> {
-    writable_text_slot(children.iter().map(|child| {
-        (
-            *child,
-            matches!(nodes[child.value() as usize].kind, CompiledNodeKind::Text(_)),
-        )
-    }))
+    dom_id: Option<String>,
+    classes: Vec<String>,
+    local_id: Option<String>,
+    attributes: Vec<(String, String)>,
+    inline_style_css: Option<String>,
+    inline_declarations: Vec<acacia_ui_style::Declaration>,
 }
 
 /// Whether `value` is an authoring identity.
-///
-/// One statement of the `acacia-id` grammar: a letter, then letters,
-/// digits, `-` or `_`. The editor stamps ids against this rather than keeping
-/// a second idea of what an identity is.
 pub fn is_authoring_identity(value: &str) -> bool {
     let mut characters = value.chars();
     characters.next().is_some_and(|first| first.is_ascii_alphabetic())

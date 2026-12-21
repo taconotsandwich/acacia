@@ -37,7 +37,8 @@ fn canvas_state_layout_root_follows_dom_root() {
         .layout_tree
         .root()
         .expect("canvas layout tree should have a root");
-    assert_eq!(document.root().value(), 1);
+    let decoded = acacia_ui_core::UINodeDocument::from_node_asset(&document).unwrap();
+    assert_eq!(decoded.element(decoded.root).unwrap().tag, "body");
     assert_eq!(state.layout_tree.node_data(root).entity, state.root());
     assert_eq!(UIWorldViews::new(&world).tree(&state).tag(state.root()), "body");
 }
