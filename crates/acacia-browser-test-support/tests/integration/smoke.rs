@@ -12,7 +12,8 @@ use std::{
     time::{Duration, Instant},
 };
 
-use acacia_browser_test_support::{Browser, Launch, Missing, chrome_for_testing, serve_isolated, version};
+use acacia_browser_test_support::{Browser, Launch, Missing, chrome_for_testing, version};
+use acacia_web_bundle_server::{WebBundleServer, WebBundleServerOptions};
 use serde_json::json;
 
 const INIT_SCRIPT: &str = "globalThis.smokeOrder = ['init'];";
@@ -63,7 +64,7 @@ fn the_pinned_browser_drives_a_loopback_page_and_leaves_nothing_running() {
     fs::create_dir_all(&site).unwrap();
     fs::write(site.join("index.html"), PAGE).unwrap();
     fs::write(site.join("smoke.js"), SCRIPT).unwrap();
-    let server = serve_isolated(&site);
+    let server = WebBundleServer::start(&site, WebBundleServerOptions::default()).unwrap();
 
     let mut browser = Browser::launch(
         &chrome,
@@ -81,7 +82,7 @@ fn the_pinned_browser_drives_a_loopback_page_and_leaves_nothing_running() {
     let processes = descendants();
     assert!(!processes.is_empty(), "the browser is not a child of the test");
 
-    browser.navigate(server.url());
+    browser.navigate(&server.url());
     browser.wait_for("globalThis.smokeThrown === true", WAIT);
     assert_eq!(browser.evaluate("globalThis.smokeOrder"), json!(["init", "page"]));
     assert_eq!(browser.evaluate("isSecureContext"), json!(true));
@@ -126,7 +127,7 @@ fn the_pinned_browser_drives_a_loopback_page_and_leaves_nothing_running() {
             },
         );
         processes = descendants();
-        browser.navigate(server.url());
+        browser.navigate(&server.url());
         browser.wait_for("globalThis.smokeThrown === true", WAIT);
         panic!("browser smoke: a deliberate failure, to leave evidence");
     }));

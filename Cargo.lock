@@ -392,6 +392,7 @@ dependencies = [
  "acacia-browser-test-support",
  "acacia-file-lock",
  "acacia-loader",
+ "acacia-web-bundle-server",
  "cpal",
  "hound",
  "insta",
@@ -1404,6 +1405,7 @@ name = "acacia-browser-test-support"
 version = "0.1.0"
 dependencies = [
  "acacia-chrome-for-testing",
+ "acacia-web-bundle-server",
  "base64 0.23.1",
  "serde_json",
  "tempfile",
@@ -1539,6 +1541,7 @@ dependencies = [
  "acacia-scripting-build",
  "acacia-test",
  "acacia-test-runner",
+ "acacia-web-bundle-server",
  "base64 0.23.1",
  "clap",
  "ctrlc",
@@ -5804,6 +5807,7 @@ dependencies = [
  "acacia-scripting-build",
  "acacia-test",
  "acacia-validation",
+ "acacia-web-bundle-server",
  "dunce",
  "image",
  "serde",

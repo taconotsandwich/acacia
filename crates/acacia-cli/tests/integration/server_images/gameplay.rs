@@ -1,11 +1,11 @@
 use super::{Command, Duration, Path, ProcessGuard, browser, fs, json, output, run, staging};
-use acacia_browser_test_support::{IsolatedServer, serve_isolated};
+use acacia_web_bundle_server::{WebBundleServer, WebBundleServerOptions};
 use serde_json::Value;
 use std::{ffi::OsString, path::PathBuf, time::Instant};
 
 pub(super) struct Gameplay {
     bundle: PathBuf,
-    server: IsolatedServer,
+    server: WebBundleServer,
     browser_version: String,
     wasm: Vec<String>,
 }
@@ -42,7 +42,8 @@ impl Gameplay {
         let mut wasm = Vec::new();
         collect_wasm(workspace, &bundle, &mut wasm);
         assert!(wasm.len() >= 2, "browser must contain engine and .NET WebAssembly");
-        let server = serve_isolated(&bundle);
+        let server =
+            WebBundleServer::start(&bundle, WebBundleServerOptions::default()).expect("serve the browser bundle");
         Self {
             bundle,
             server,
@@ -59,7 +60,8 @@ impl Gameplay {
             format!("acacia-gameplay-{}-{variant}", std::process::id()),
             &logs,
         );
-        let origin = self.server.url().trim_end_matches('/');
+        let url = self.server.url();
+        let origin = url.trim_end_matches('/');
         output(
             workspace,
             engine,

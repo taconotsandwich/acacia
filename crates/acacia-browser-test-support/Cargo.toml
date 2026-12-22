@@ -12,5 +12,8 @@ tungstenite.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
 
+[dev-dependencies]
+acacia-web-bundle-server = { path = "../acacia-web-bundle-server" }
+
 [lints]
 workspace = true

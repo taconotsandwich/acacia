@@ -3,7 +3,8 @@
 use std::{fs, path::Path, process::Command};
 
 use acacia_benchmark_support::{record_measurement, set_case};
-use acacia_browser_test_support::{chrome_for_testing, serve_isolated};
+use acacia_browser_test_support::chrome_for_testing;
+use acacia_web_bundle_server::{WebBundleServer, WebBundleServerOptions};
 use serde_json::Value;
 
 use super::shared::{Host, build, locked_wasm_bindgen, run};
@@ -127,7 +128,8 @@ pub(crate) fn execute(root: &Path, destination: &Path, timed: bool) {
                 host.name()
             );
         }
-        let server = serve_isolated(&site);
+        let server = WebBundleServer::start(&site, WebBundleServerOptions::default())
+            .unwrap_or_else(|error| panic!("serving web input {}: {error}", host.name()));
         let mut captured_frames = None;
         for case in CASES {
             let mut command = Command::new("node");

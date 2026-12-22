@@ -27,7 +27,7 @@ Package: none. Zone: tooling.
 | `build`, `import_worker` | `project_image`: prepares editor imports, runs host `dev` `[build.native.<id>]` steps once per image, builds `ProjectTestImage::App` for discovery/`App`, `ProjectTestImage::Editor` for `Editor`, and the packaged Player image for `Player`; `import_worker`: installed import worker lookup and `stage_import_worker` |
 | `runner` | `TestRunner`: discovery, `run` (`src/runner/execution.rs`), one case per worker (`src/runner/case.rs`), `run_image_case` for prebuilt device images |
 | `worker` | `WorkerClient`: the line channel to one worker and the lease (native process, browser or device) it runs under |
-| `browser` | `BrowserLease`: a local HTTP server for the web bundle, the socket bridge to the page, console capture, and a pinned Chrome for Testing |
+| `browser` | `BrowserLease`: a pinned Chrome for Testing on the web bundle, which `BrowserServer` serves with `acacia-web-bundle-server`; its routes under `/__acacia_test/` are the bridge between the worker's socket and the page, and the console capture |
 | `device` | `DeviceLease`: Android (`adb`) and iOS simulator (`xcrun simctl`) device selection, install, launch, port forwarding, cleanup and a per-device file lock (`src/device/lease.rs`) |
 | `evidence` | Uploads a project's baselines folder (tests/baselines) to remote workers and copies case evidence back, under the `acacia-test` size limits |
 | `coverage`, `report` | `contract_coverage` against an `acacia-validation` catalog; `TestRunReport`, `write_json`, `write_junit` |
@@ -98,11 +98,11 @@ Package: none. Zone: tooling.
 ## Dependencies
 
 - `acacia-test` (protocol and types), `acacia-validation` (catalogs),
-  `acacia-process-supervisor` (channels, containment, cancellation,
-  executable writes), `acacia-file-lock`, `acacia-chrome-for-testing`,
-  `acacia-download` (pinned nextest archives), `acacia-paths` (the
-  installed tools' layout); optional `acacia-asset`, `acacia-build`,
-  `acacia-import`, `acacia-project`, `acacia-gpu-test-support`.
+  `acacia-process-supervisor` (channels, containment, cancellation, executable
+  writes), `acacia-file-lock`, `acacia-chrome-for-testing`,
+  `acacia-web-bundle-server`, `acacia-download` (pinned nextest archives),
+  `acacia-paths` (the installed tools' layout); optional `acacia-asset`,
+  `acacia-build`, `acacia-import`, `acacia-project`, `acacia-gpu-test-support`.
 - Dependents: `acacia-cli` (`project_test`) and
   `acacia-target-device-runner`.
 

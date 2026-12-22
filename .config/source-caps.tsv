@@ -628,7 +628,6 @@ crates/acacia-test-derive/src/parse.rs	-	1
 crates/acacia-test-host/src/evidence/images.rs	-	1
 crates/acacia-test-host/src/evidence/snapshots.rs	-	1
 crates/acacia-test-runner/examples/video_packaged.rs	-	3
-crates/acacia-test-runner/src/browser/server.rs	-	3
 crates/acacia-test-runner/src/runner.rs	-	1
 crates/acacia-test-runner/src/tests/execution.rs	-	1
 crates/acacia-test-runner/tests/integration/audio_project.rs	-	1

@@ -2,7 +2,8 @@
 
 use std::{fs, path::Path, process::Command, thread, time::Duration};
 
-use acacia_browser_test_support::{Browser, Launch, chrome_for_testing, serve_isolated};
+use acacia_browser_test_support::{Browser, Launch, chrome_for_testing};
+use acacia_web_bundle_server::{WebBundleServer, WebBundleServerOptions};
 use serde_json::{Value, json};
 
 use super::shared::{Host, build, locked_wasm_bindgen, run};
@@ -82,9 +83,10 @@ pub(crate) fn execute(root: &Path, destination: &Path, timed: bool) {
     } else {
         destination.join("evidence")
     };
-    let server = serve_isolated(&site);
+    let server = WebBundleServer::start(&site, WebBundleServerOptions::default())
+        .unwrap_or_else(|error| panic!("serving web output: {error}"));
     for host in [Host::AudioWorklet, Host::WebAudio] {
-        let drift = accept(&chrome, server.url(), host, &evidence.join(host.name()), timed);
+        let drift = accept(&chrome, &server.url(), host, &evidence.join(host.name()), timed);
         if timed {
             set_case(&format!("web.audio-output.{}", host.name()));
             record_measurement("nanoseconds", drift * 1_000_000_000.0);

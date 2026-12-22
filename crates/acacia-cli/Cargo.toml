@@ -52,6 +52,7 @@ acacia-binary = { path = "../acacia-binary" }
 acacia-browser-test-support = { path = "../acacia-browser-test-support" }
 acacia-core = { path = "../acacia-core" }
 acacia-file-lock = { path = "../acacia-file-lock" }
+acacia-web-bundle-server = { path = "../acacia-web-bundle-server" }
 base64.workspace = true
 glam.workspace = true
 rcgen = { workspace = true }
