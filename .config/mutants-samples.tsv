@@ -114,6 +114,7 @@ acacia-shader	16
 acacia-shader-aot	16
 acacia-terrain	84
 acacia-test-host	12
+acacia-text	45
 acacia-tilemap	40
 acacia-tilemap2d-import	21
 acacia-timeline-editor	28
@@ -135,7 +136,6 @@ acacia-ui-mount	314
 acacia-ui-paint	85
 acacia-ui-shader-aot	1
 acacia-ui-style	166
-acacia-text	45
 acacia-validation	22
 acacia-value	5
 acacia-vfx	74
