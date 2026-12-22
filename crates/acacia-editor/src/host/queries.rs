@@ -41,7 +41,7 @@ impl EditorHost {
             return package_recovery_response(&snapshot.package_refresh_recovery_message);
         }
         let answered = match route {
-            HostRoute::Headless(route) => session::answer_headless(snapshot, route, request),
+            HostRoute::Headless(route) => session::answer_headless(snapshot, route),
             HostRoute::Application(route) => session::answer_application(snapshot, route),
             HostRoute::Build(route) => session::answer_build(snapshot, route),
             HostRoute::Diagnostics(route) => session::answer_diagnostics(snapshot, route, request),

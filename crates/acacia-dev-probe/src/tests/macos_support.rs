@@ -233,7 +233,7 @@ fn wait_for_live_editor(socket: &Path, timeout: Duration) {
     let started = Instant::now();
     while started.elapsed() < timeout {
         if socket.exists()
-            && let Ok(value) = live_request(socket, &serde_json::json!({ "api": "list", "arguments": {} }))
+            && let Ok(value) = live_request(socket, &serde_json::json!({ "api": "list", "arguments": { "limit": 1 } }))
             && value["error"].is_null()
         {
             return;

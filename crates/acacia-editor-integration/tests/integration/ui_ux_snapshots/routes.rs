@@ -29,12 +29,7 @@ fn route_and_error_ux_contract_snapshot() {
         "Acacia.Editor.EditorApplication.RenderFrame",
     ]
     .into_iter()
-    .map(|route| {
-        dispatch_json(
-            &mut host,
-            EditorHostRequest::new("Acacia.Editor.Headless.DescribeRoute").with_argument("api", route.into()),
-        )
-    })
+    .map(|route| serde_json::to_value(acacia_editor_protocol::routes::route_spec(route).unwrap().descriptor()).unwrap())
     .collect();
 
     let errors = json!([
@@ -43,14 +38,6 @@ fn route_and_error_ux_contract_snapshot() {
             "response": dispatch_json(
                 &mut host,
                 EditorHostRequest::new("Acacia.Editor.Nope.DoesNotExist"),
-            ),
-        },
-        {
-            "case": "missing route descriptor",
-            "response": dispatch_json(
-                &mut host,
-                EditorHostRequest::new("Acacia.Editor.Headless.DescribeRoute")
-                    .with_argument("api", "Acacia.Editor.Nope.DoesNotExist".into()),
             ),
         },
         {

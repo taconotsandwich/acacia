@@ -360,7 +360,7 @@ crates/acacia-editor-protocol/src/routes/registry/assets.rs	-	53
 crates/acacia-editor-protocol/src/routes/registry/authoring.rs	-	7
 crates/acacia-editor-protocol/src/routes/registry/build.rs	-	13
 crates/acacia-editor-protocol/src/routes/registry/diagnostics.rs	-	9
-crates/acacia-editor-protocol/src/routes/registry/headless.rs	-	4
+crates/acacia-editor-protocol/src/routes/registry/headless.rs	-	1
 crates/acacia-editor-protocol/src/routes/registry/inspection.rs	-	41
 crates/acacia-editor-protocol/src/routes/registry/jobs.rs	-	1
 crates/acacia-editor-protocol/src/routes/registry/launcher.rs	-	10

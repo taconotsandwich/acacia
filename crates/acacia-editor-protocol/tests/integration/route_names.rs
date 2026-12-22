@@ -53,8 +53,6 @@ const UNCONFORMING: &[&str] = &[
     "Acacia.Editor.GameView.RenderFrame",
     "Acacia.Editor.GameView.SendInput",
     "Acacia.Editor.GameView.SendText",
-    "Acacia.Editor.Headless.DescribeRoute",
-    "Acacia.Editor.Headless.DescribeRoutes",
     "Acacia.Editor.Headless.Snapshot",
     "Acacia.Editor.Launcher.Launcher.CreateProject",
     "Acacia.Editor.Launcher.Launcher.OpenProject",

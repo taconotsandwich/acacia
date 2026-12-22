@@ -47,9 +47,10 @@ Package: none. Zone: runtime.
 
 ## Key types
 
-- `RouteSpec`: one route's full description. `descriptor` renders it
-  for the host's route description queries, and `route_descriptor` turns
-  it into an agentic tool with input and output schemas.
+- `RouteSpec`: one route's full description. `descriptor` feeds
+  `registry_fingerprint` (returned by `list`), and
+  `route_descriptor` turns it into an agentic tool with input and output
+  schemas.
 - `RouteBinding`: which surface serves a route: the host session
   (`HostRoute`), the live windowed editor (`LiveRoute`), both
   (`Override`), or the socket transport surface (`AgenticRoute`, queried
@@ -73,8 +74,8 @@ Package: none. Zone: runtime.
    each api string has exactly one literal in production code: its
    registry constant.
 2. `registry_fingerprint` is a 64-bit FNV-1a digest of every descriptor
-   in registry order, so a client can tell when the routes it holds
-   differ from the host's.
+   in registry order, returned by `list` as `registryFingerprint`
+   so a client can tell when the routes it holds differ from the host's.
 3. Only queries and the routes in `UndoableRoutes` may run inside an
    atomic batch, whose rollback is one undo.
 4. Every job route answers with one shape on every surface: a job id, or

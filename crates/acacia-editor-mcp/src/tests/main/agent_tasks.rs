@@ -142,20 +142,9 @@ async fn an_agent_sets_a_value_takes_it_back_and_keeps_it_on_disk() {
     lamp_socket(&socket);
     let (mut client, _) = McpClient::connect(EditorClient::new(socket)).await;
 
-    // Learn what the property route takes before using it.
-    let described = call(
-        &mut client,
-        api::HEADLESS_DESCRIBE_ROUTE,
-        json!({ "api": api::INSPECTION_INSPECTOR_SET_VALUE }),
-    )
-    .await
-    .unwrap();
-    let arguments: Vec<&str> = described["arguments"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|argument| argument["name"].as_str().unwrap())
-        .collect();
+    // Verify the property route descriptor matches the arguments used below.
+    let spec = acacia_editor_protocol::routes::route_spec(api::INSPECTION_INSPECTOR_SET_VALUE).unwrap();
+    let arguments: Vec<&str> = spec.arguments.iter().map(|argument| argument.name).collect();
     assert_eq!(arguments, ["node", "nodes", "componentType", "path", "value"]);
 
     let lamp = create_lamp(&mut client, &project).await;

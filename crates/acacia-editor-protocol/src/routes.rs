@@ -320,7 +320,7 @@ pub fn route_count() -> usize {
 /// A digest of every route descriptor in registry order. It changes whenever a
 /// route is added, removed, renamed or changes its arguments, result or
 /// requirements, so a driver that holds route names or schemas from an earlier
-/// `DescribeRoutes` compares it to notice that the registry moved.
+/// `list` compares it to notice that the registry moved.
 pub fn registry_fingerprint() -> String {
     // 64-bit FNV-1a over each descriptor's JSON: stable across builds and
     // toolchains, unlike the standard library's hasher.

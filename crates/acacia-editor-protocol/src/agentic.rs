@@ -144,7 +144,7 @@ pub fn editor_tool_definitions() -> [AgenticToolDefinition; 3] {
             name: "editor.list",
             description: concat!(
                 "Search the selected host's loaded operations. Request one operation with schema=true ",
-                "for typed inputs and outputs. Results are paginated."
+                "for typed inputs and outputs. Results are paginated and include registryFingerprint."
             ),
             schema: list_schema,
         },

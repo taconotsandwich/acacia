@@ -114,16 +114,18 @@ fn ui_document_style_route_validation_snapshot() {
     let snapshot = json!({
         "createdUiDocument": document_path,
         "describedRoutes": [
-            dispatch_json(
-                &mut host,
-                EditorHostRequest::new("Acacia.Editor.Headless.DescribeRoute")
-                    .with_argument("api", "Acacia.Editor.UI.UIDocuments.SetStylesheetField".into()),
-            ),
-            dispatch_json(
-                &mut host,
-                EditorHostRequest::new("Acacia.Editor.Headless.DescribeRoute")
-                    .with_argument("api", "Acacia.Editor.UI.UIDocuments.SetStyleProperty".into()),
-            ),
+            serde_json::to_value(
+                acacia_editor_protocol::routes::route_spec("Acacia.Editor.UI.UIDocuments.SetStylesheetField")
+                    .unwrap()
+                    .descriptor(),
+            )
+            .unwrap(),
+            serde_json::to_value(
+                acacia_editor_protocol::routes::route_spec("Acacia.Editor.UI.UIDocuments.SetStyleProperty")
+                    .unwrap()
+                    .descriptor(),
+            )
+            .unwrap(),
         ],
         "successfulEdits": {
             "stylesheet": stylesheet_edit,
