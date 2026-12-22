@@ -24,6 +24,12 @@ impl WebTestApp {
     }
 }
 
+/// Boot the project of the page for a test session.
+///
+/// Its launch values are those of the page's own address, as a player's are:
+/// a browser has no other source for them. They are in the world before any
+/// plugin builds. The session prints no published launch value; the values
+/// stay in the world for the test to read.
 pub async fn build_web_test_app(
     canvas_id: &str,
     data_base_url: &str,

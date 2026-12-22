@@ -68,7 +68,7 @@ fn the_relay_takes_only_its_own_websocket_paths() {
 
 #[test]
 fn builds_default_browser_commands_for_desktop_hosts() {
-    let url = "http://127.0.0.1:4321/";
+    let url = "http://127.0.0.1:4321/?inspect.connect=%2Finspect&inspect.token=00";
     assert_eq!(
         browser_launch_command("macos", url).unwrap(),
         BrowserLaunchCommand {
@@ -79,8 +79,8 @@ fn builds_default_browser_commands_for_desktop_hosts() {
     assert_eq!(
         browser_launch_command("windows", url).unwrap(),
         BrowserLaunchCommand {
-            program: "cmd",
-            args: vec!["/C".to_string(), "start".to_string(), String::new(), url.to_string(),],
+            program: "rundll32",
+            args: vec!["url.dll,FileProtocolHandler".to_string(), url.to_string()],
         }
     );
     assert_eq!(
@@ -200,12 +200,20 @@ fn websocket_relay_bridges_player_and_remote_inspection_clients() {
             token.to_hex()
         )
     );
+    let query = relay.player_query_suffix();
+    let parameters: Vec<_> = query
+        .strip_prefix('?')
+        .unwrap()
+        .split('&')
+        .map(|parameter| parameter.split_once('=').unwrap())
+        .map(|(name, value)| (name, value.replace("%2F", "/")))
+        .collect();
     assert_eq!(
-        relay.player_query_suffix(),
-        format!(
-            "?inspect_ws=%2F__acacia%2Finspect%2Fplayer&inspect_token={}",
-            token.to_hex()
-        )
+        parameters,
+        [
+            ("inspect.connect", "/__acacia/inspect/player".to_owned()),
+            ("inspect.token", token.to_hex()),
+        ]
     );
     let mut tcp_client = RemoteInspectionClient::connect(RemoteEndpoint::Tcp(tcp_addr), token.clone());
     assert_eq!(tcp_client.wait_connected(Duration::from_secs(3)), Ok(session));

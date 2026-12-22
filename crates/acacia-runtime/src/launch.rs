@@ -1,23 +1,33 @@
 //! The launch values a process starts with, and the lines it prints for the
 //! values it publishes while it runs.
 
+#[cfg(not(target_arch = "wasm32"))]
 use std::ffi::OsString;
 
-use acacia_app::engine::{LaunchKey, LaunchValuesState, PublishedValue, parse_assignment};
-use acacia_app::{LaunchValueError, LaunchValues};
+use acacia_app::LaunchValues;
+use acacia_app::engine::{LaunchKey, LaunchValuesState, PublishedValue};
+#[cfg(not(target_arch = "wasm32"))]
+use acacia_app::{LaunchValueError, engine::parse_assignment};
 use acacia_ecs::World;
 
 /// Packed project data to use in place of the data discovered beside the
 /// executable, when that directory exists.
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) const DATA_DIR: &str = "data.dir";
 /// The address remote inspection listens on. Unset means it does not run.
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) const INSPECT_LISTEN: &str = "inspect.listen";
+/// The path on the page's own host at which a player in a browser reaches the
+/// inspection relay. Unset means remote inspection does not run.
+#[cfg(all(feature = "remote-inspection", any(test, target_arch = "wasm32")))]
+pub(crate) const INSPECT_CONNECT: &str = "inspect.connect";
 /// The 64-character hex bearer token of remote inspection. Unset means a
-/// generated one.
+/// generated one, except in a browser, where a client could not learn it.
 #[cfg(feature = "remote-inspection")]
 pub(crate) const INSPECT_TOKEN: &str = "inspect.token";
 
 /// The address of an `--inspect` that names none: loopback, any free port.
+#[cfg(not(target_arch = "wasm32"))]
 const DEFAULT_INSPECT_LISTEN: &str = "127.0.0.1:0";
 
 /// The launch values of a process, from its environment and its command line.
@@ -30,6 +40,7 @@ const DEFAULT_INSPECT_LISTEN: &str = "127.0.0.1:0";
 /// later argument than an earlier one. Any other argument is left alone.
 ///
 /// An error names the key at most, because a value can be a secret.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn launch_values(
     vars: impl IntoIterator<Item = (OsString, OsString)>,
     args: impl IntoIterator<Item = OsString>,
@@ -58,6 +69,7 @@ pub fn launch_values(
 /// Apply one `<key>=<value>` argument. `is_utf8` is whether the argument was
 /// text to begin with: `assignment` is its lossy form, and a key that survived
 /// the conversion leaves the value as the part that did not.
+#[cfg(not(target_arch = "wasm32"))]
 fn set(values: &mut LaunchValuesState, assignment: &str, is_utf8: bool) -> Result<(), LaunchValueError> {
     let (key, value) = parse_assignment(assignment)?;
     if !is_utf8 {
@@ -67,6 +79,7 @@ fn set(values: &mut LaunchValuesState, assignment: &str, is_utf8: bool) -> Resul
     Ok(())
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn set_inspect_listen(values: &mut LaunchValuesState, address: &str) -> Result<(), LaunchValueError> {
     let address = match address.trim() {
         "" => DEFAULT_INSPECT_LISTEN,
@@ -104,7 +117,60 @@ pub(crate) fn launch_file_values(vars: impl IntoIterator<Item = (OsString, OsStr
     values
 }
 
+/// The launch values of a web page, from its address: every query parameter
+/// whose name is a launch key, such as
+/// `?net.connect=wss%3A%2F%2Fexample.com%2Facacia&instance.name=player-2`. A
+/// value is percent-encoded UTF-8 in which `+` is a space, the later of two
+/// parameters with one key counts, and any other parameter is left alone.
+///
+/// Whoever wrote the link that opened the page chose these values, not the
+/// player and not the site, so a game must not treat them as trusted.
+///
+/// A value that cannot be decoded is skipped. The warning names the key only,
+/// because a value can be a secret.
+#[cfg(any(test, target_arch = "wasm32"))]
+pub(crate) fn page_launch_values(address: &str) -> LaunchValues {
+    let mut values = LaunchValues::default();
+    let state = LaunchValuesState::of_mut(&mut values);
+    let address = address.split_once('#').map_or(address, |(address, _)| address);
+    let query = address.split_once('?').map_or("", |(_, query)| query);
+    for parameter in query.split('&') {
+        let (name, value) = parameter.split_once('=').unwrap_or((parameter, ""));
+        let Ok(key) = LaunchKey::new(name) else {
+            continue;
+        };
+        match decode_query_component(value) {
+            Some(value) => state.set(key, value),
+            None => {
+                tracing::warn!("skipped launch key `{key}` of the page address: its value is no percent-encoded UTF-8")
+            }
+        }
+    }
+    values
+}
+
+/// The text a query component encodes: `%XX` is a byte and `+` a space. `None`
+/// for a `%` without two hex digits and for bytes that are not UTF-8.
+#[cfg(any(test, target_arch = "wasm32"))]
+fn decode_query_component(raw: &str) -> Option<String> {
+    fn hex_nibble(digit: Option<u8>) -> Option<u8> {
+        char::from(digit?).to_digit(16).map(|nibble| nibble as u8)
+    }
+
+    let mut decoded = Vec::with_capacity(raw.len());
+    let mut bytes = raw.bytes();
+    while let Some(byte) = bytes.next() {
+        decoded.push(match byte {
+            b'+' => b' ',
+            b'%' => (hex_nibble(bytes.next())? << 4) | hex_nibble(bytes.next())?,
+            byte => byte,
+        });
+    }
+    String::from_utf8(decoded).ok()
+}
+
 /// The value of `key`, trimmed. A blank value means unset.
+#[cfg(any(not(target_arch = "wasm32"), feature = "remote-inspection"))]
 pub(crate) fn launch_value<'a>(values: &'a LaunchValues, key: &str) -> Option<&'a str> {
     values.get(key).map(str::trim).filter(|value| !value.is_empty())
 }
@@ -132,7 +198,7 @@ fn take_published(world: &mut World) -> Vec<PublishedValue> {
 
 /// A supervisor may close the stream while the process runs on, and `println!`
 /// would panic then.
-#[cfg(not(target_os = "android"))]
+#[cfg(not(any(target_os = "android", target_arch = "wasm32")))]
 fn print_line(published: &PublishedValue) {
     use std::io::Write;
     let _ = writeln!(std::io::stdout().lock(), "{published}");
@@ -142,6 +208,12 @@ fn print_line(published: &PublishedValue) {
 #[cfg(target_os = "android")]
 fn print_line(published: &PublishedValue) {
     tracing::info!("{published}");
+}
+
+/// A page has no standard output, so the line goes to the browser console.
+#[cfg(target_arch = "wasm32")]
+fn print_line(published: &PublishedValue) {
+    web_sys::console::log_1(&published.to_string().into());
 }
 
 #[cfg(test)]

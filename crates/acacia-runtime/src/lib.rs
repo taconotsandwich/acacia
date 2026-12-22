@@ -33,11 +33,25 @@ mod ffi_exports;
 mod graphics;
 mod graphics_backend_override;
 pub use graphics_backend_override::{GraphicsBackendOverrideError, graphics_backend_override};
-#[cfg(feature = "remote-inspection")]
+#[cfg(all(
+    feature = "remote-inspection",
+    any(
+        not(target_arch = "wasm32"),
+        all(feature = "acacia-rendering", feature = "internal-window", not(feature = "server"))
+    )
+))]
 mod inspect_remote;
 #[cfg(all(feature = "remote-inspection", not(target_arch = "wasm32")))]
 pub use inspect_remote::RemoteInspectionPlugin;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(any(
+    not(target_arch = "wasm32"),
+    all(
+        target_arch = "wasm32",
+        feature = "acacia-rendering",
+        feature = "internal-window",
+        not(feature = "server")
+    )
+))]
 mod launch;
 #[cfg(not(target_arch = "wasm32"))]
 pub use launch::launch_values;

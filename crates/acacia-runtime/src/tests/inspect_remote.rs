@@ -11,7 +11,9 @@ use acacia_inspection::{
 use uuid::Uuid;
 
 use super::native::*;
+use super::web_config::*;
 use crate::StartupError;
+use crate::launch::page_launch_values;
 
 struct DummyProvider;
 impl InspectionProvider for DummyProvider {
@@ -176,4 +178,100 @@ fn plugin_serves_paused_ondemand_world_over_early_update() {
             domain: "nonexistent.domain".to_owned(),
         })
     );
+}
+
+/// What a page at `protocol` and `host` with `query` in its address dials for
+/// remote inspection.
+fn page_config(protocol: &str, host: &str, query: &str) -> Result<Option<WebInspectConfig>, String> {
+    let values = page_launch_values(&format!("{protocol}//{host}/index.html?{query}"));
+    web_inspect_config(&values, protocol, host)
+}
+
+#[test]
+fn a_page_without_an_inspection_address_dials_nothing() {
+    let token = InspectToken::generate().to_hex();
+    for query in [
+        String::new(),
+        format!("inspect.token={token}"),
+        format!("inspect.connect=&inspect.token={token}"),
+        format!("inspect.connect=+&inspect.token={token}"),
+        "inspect.token=hunter2".to_owned(),
+        format!("inspect_ws=%2Finspect&inspect_token={token}"),
+        format!("inspect.listen=%2Finspect&inspect.token={token}"),
+    ] {
+        assert_eq!(page_config("http:", "localhost:4321", &query), Ok(None), "{query}");
+    }
+}
+
+#[test]
+fn a_page_dials_the_inspection_path_on_its_own_host_with_the_scheme_of_the_page() {
+    let token = InspectToken::generate();
+    let query = format!(
+        "inspect.connect=%2F__acacia%2Finspect%2Fplayer&inspect.token={}",
+        token.to_hex()
+    );
+    for (protocol, host, ws_url) in [
+        ("http:", "127.0.0.1:4321", "ws://127.0.0.1:4321/__acacia/inspect/player"),
+        ("https:", "example.com", "wss://example.com/__acacia/inspect/player"),
+        ("HTTPS:", "example.com", "wss://example.com/__acacia/inspect/player"),
+    ] {
+        assert_eq!(
+            page_config(protocol, host, &query),
+            Ok(Some(WebInspectConfig {
+                ws_url: ws_url.to_owned(),
+                token: token.clone(),
+            })),
+            "{protocol}"
+        );
+    }
+}
+
+#[test]
+fn a_page_refuses_an_inspection_address_that_is_no_path_on_its_own_host() {
+    let token = InspectToken::generate().to_hex();
+    for address in [
+        "ws://hunter2.example/inspect",
+        "wss://hunter2.example/inspect",
+        "//hunter2.example/inspect",
+        "hunter2.example/inspect",
+        "hunter2",
+    ] {
+        let query = format!("inspect.connect={address}&inspect.token={token}");
+        assert_eq!(
+            page_config("https:", "example.com", &query),
+            Err(
+                "`inspect.connect` must be a path on the page's own host: it starts with one `/` and names no scheme \
+                 and no host"
+                    .to_owned()
+            ),
+            "{address}"
+        );
+    }
+
+    let query = format!("inspect.connect=%2Fhunter2.example%2Finspect&inspect.token={token}");
+    assert_eq!(
+        page_config("file:", "", &query),
+        Err("`inspect.connect` needs a page that came from a host".to_owned())
+    );
+}
+
+#[test]
+fn a_page_needs_a_valid_token_to_be_inspected_and_does_not_show_the_one_it_got() {
+    for (query, message) in [
+        ("inspect.connect=%2Finspect", "`inspect.connect` needs `inspect.token`"),
+        (
+            "inspect.connect=%2Finspect&inspect.token=+",
+            "`inspect.connect` needs `inspect.token`",
+        ),
+        (
+            "inspect.connect=%2Finspect&inspect.token=hunter2",
+            "invalid remote inspection config: invalid inspect token: expected 64 hex characters, got 7",
+        ),
+    ] {
+        assert_eq!(
+            page_config("https:", "example.com", query),
+            Err(message.to_owned()),
+            "{query}"
+        );
+    }
 }

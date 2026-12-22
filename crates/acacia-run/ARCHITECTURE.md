@@ -47,10 +47,10 @@ Package: none. Zone: tooling.
 - `WebInspectRelay`: bridges the browser player's WebSocket at
   `/__acacia/inspect/player` and native `RemoteInspectionClient` peers,
   over raw TCP on the inspect address or WebSocket at
-  `/__acacia/inspect/client`. It forwards frames without reading them;
-  the page gets the token in its `inspect_token` query and the handshake
-  runs end to end. Frames for a player not connected wait in a queue of
-  at most `MAX_PENDING_FRAMES`.
+  `/__acacia/inspect/client`. It forwards frames without reading them.
+  The page's address sets the player's launch values `inspect.connect` and
+  `inspect.token`, and the handshake runs end to end. Frames for a player
+  not connected wait in a queue of at most `MAX_PENDING_FRAMES`.
 
 ## Flow
 

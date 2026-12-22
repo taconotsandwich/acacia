@@ -102,9 +102,11 @@ fn browser_launch_command(os: &str, url: &str) -> Result<BrowserLaunchCommand, R
             program: "open",
             args: vec![url.to_string()],
         },
+        // `cmd /C start` would end the address at its first `&`, which starts
+        // the next command there.
         "windows" => BrowserLaunchCommand {
-            program: "cmd",
-            args: vec!["/C".to_string(), "start".to_string(), String::new(), url.to_string()],
+            program: "rundll32",
+            args: vec!["url.dll,FileProtocolHandler".to_string(), url.to_string()],
         },
         "linux" | "freebsd" | "openbsd" | "netbsd" | "dragonfly" => BrowserLaunchCommand {
             program: "xdg-open",

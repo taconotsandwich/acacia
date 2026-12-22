@@ -124,9 +124,11 @@ impl WebInspectRelay {
         format!("{ENDPOINT_LOG_PREFIX} {} {}", self.local_addr, self.token.to_hex())
     }
 
+    /// The launch values of the player's page, as the query of its address: the
+    /// path of this relay on the page's own host, and the token.
     pub(super) fn player_query_suffix(&self) -> String {
         format!(
-            "?inspect_ws=%2F__acacia%2Finspect%2Fplayer&inspect_token={}",
+            "?inspect.connect=%2F__acacia%2Finspect%2Fplayer&inspect.token={}",
             self.token.to_hex()
         )
     }
