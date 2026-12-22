@@ -61,19 +61,6 @@ public static class WorldNodes
             EditorApi.Arg("enabled", enabled)
         );
 
-    public static NodeViewportState GetViewportState(NodeRef node) =>
-        EditorApi.Invoke<NodeViewportState>(
-            EditorRoutes.WORLD_WORLD_NODES_GET_VIEWPORT_STATE,
-            EditorApi.Arg("node", node)
-        );
-
-    public static void SetViewportState(NodeRef node, NodeViewportState state) =>
-        EditorApi.Invoke(
-            EditorRoutes.WORLD_WORLD_NODES_SET_VIEWPORT_STATE,
-            EditorApi.Arg("node", node),
-            EditorApi.Arg("state", state)
-        );
-
     /// <summary>Get a 2D node's planar transform.</summary>
     public static NodePose2D GetTransform2D(NodeRef node) =>
         EditorApi.Invoke<NodePose2D>(EditorRoutes.WORLD_WORLD_NODES_GET_TRANSFORM2_D, EditorApi.Arg("node", node));

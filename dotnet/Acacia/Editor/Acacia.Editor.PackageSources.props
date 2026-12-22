@@ -102,11 +102,7 @@
     <Compile Include="Packages/EnginePackages.cs" />
     <Compile Include="ProjectTestEditorHost.cs" />
     <Compile Include="Properties/AssemblyInfo.cs" />
-    <Compile Include="Reflection/EditorInspectableTypeKind.cs" />
     <Compile Include="Reflection/EditorMemberKind.cs" />
-    <Compile Include="Reflection/EditorInspectableType.cs" />
-    <Compile Include="Reflection/EditorInspectableMember.cs" />
-    <Compile Include="Reflection/IEditorSchemaProvider.cs" />
     <Compile Include="Reflection/EditorReflection.cs" />
     <Compile Include="../Shared/EditorDeclarationValidation.cs" Link="Shared/EditorDeclarationValidation.cs" />
     <Compile Include="../Shared/EditorShortcutChord.cs" Link="Shared/EditorShortcutChord.cs" />
@@ -117,7 +113,6 @@
     <Compile Include="World/NodeDeleteOptions.cs" />
     <Compile Include="World/ReparentOptions.cs" />
     <Compile Include="World/WorldNodeInfo.cs" />
-    <Compile Include="World/NodeViewportState.cs" />
     <Compile Include="World/SelectionChangedEvent.cs" />
     <Compile Include="World/WorldDocumentId.cs" />
     <Compile Include="World/WorldDocument.cs" />
@@ -430,25 +425,15 @@
     <Compile Include="Undo/OperationScope.cs" />
     <Compile Include="Undo/EditorUndo.cs" />
     <Compile Include="Viewports/ViewportId.cs" />
-    <Compile Include="Viewports/ViewportMode.cs" />
     <Compile Include="Viewports/ViewportTool.cs" />
-    <Compile Include="Viewports/TransformSpace.cs" />
     <Compile Include="Viewports/SnapSettings.cs" />
-    <Compile Include="Viewports/ViewportCameraState.cs" />
-    <Compile Include="Viewports/ViewportOptions.cs" />
-    <Compile Include="Viewports/PickResult.cs" />
-    <Compile Include="Viewports/GizmoDragPhase.cs" />
-    <Compile Include="Viewports/GizmoDrag.cs" />
     <Compile Include="Viewports/OverlayAttribute.cs" />
     <Compile Include="Viewports/EditorOverlayDescriptor.cs" />
     <Compile Include="Viewports/EditorOverlay.cs" />
     <Compile Include="Viewports/EditorOverlayRegistry.cs" />
     <Compile Include="Viewports/EditorGizmos.cs" />
     <Compile Include="Viewports/Viewport.cs" />
-    <Compile Include="Viewports/Viewports.cs" />
     <Compile Include="Windows/DockArea.cs" />
-    <Compile Include="Windows/DockTarget.cs" />
-    <Compile Include="Windows/DockLayout.cs" />
     <Compile Include="Windows/EditorWindowInstances.cs" />
     <Compile Include="Windows/EditorWindowDescriptor.cs" />
     <Compile Include="Windows/EditorWindowOpens.cs" />
@@ -460,7 +445,6 @@
     <Compile Include="Windows/EditorWindowRegistry.cs" />
     <Compile Include="Windows/EditorWindows.cs" />
     <Compile Include="Windows/EditorCommands.cs" />
-    <Compile Include="Windows/Docking.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_UI;'))))">
     <Compile Include="Authoring/ToolDrawContext.Mesh.cs" AcaciaEnginePackages="acacia-rendering3d" />

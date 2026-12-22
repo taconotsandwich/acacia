@@ -38,9 +38,6 @@ internal sealed class NativeEditorHost : IEditorHost
                     or EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_CLOSE
                     or EditorRoutes.WINDOWS_EDITOR_WINDOW_REPAINT
                     or EditorRoutes.WINDOWS_EDITOR_WINDOW_CLOSE
-                    or EditorRoutes.WINDOWS_DOCKING_LOAD_LAYOUT
-                    or EditorRoutes.WINDOWS_DOCKING_RESET_LAYOUT
-                    or EditorRoutes.WINDOWS_DOCKING_MOVE_WINDOW
         )
         {
             return EditorHostResponse.Failure(

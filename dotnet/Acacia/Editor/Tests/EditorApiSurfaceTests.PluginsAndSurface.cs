@@ -2,7 +2,6 @@ using System.Text.Json;
 using Acacia.Editor.Authoring;
 using Acacia.Editor.Build;
 using Acacia.Editor.Diagnostics;
-using Acacia.Editor.Reflection;
 using Acacia.Editor.Viewports;
 using Acacia.Editor.Windows;
 using Acacia.Editor.World;
@@ -15,11 +14,10 @@ namespace Acacia.Editor.Tests;
 public sealed partial class EditorApiSurfaceTests
 {
     [Fact]
-    public void EditorSurface_IncludesLauncherDiagnosticsAndReflectionLayers()
+    public void EditorSurface_IncludesLauncherAndDiagnosticsLayers()
     {
         Assert.Throws<EditorBridgeUnavailableException>(() => EditorLauncher.RecentProjects);
         Assert.Throws<EditorBridgeUnavailableException>(() => EditorConsole.GetEntries());
-        Assert.Throws<EditorBridgeUnavailableException>(() => EditorReflection.GetInspectableTypes());
     }
 
     [Fact]
@@ -305,21 +303,6 @@ public sealed partial class EditorApiSurfaceTests
         Assert.True(WorldDocumentId.Empty.IsEmpty);
         Assert.True(BuildProfileId.Empty.IsEmpty);
         Assert.True(ViewportId.Empty.IsEmpty);
-    }
-
-    [Fact]
-    public void ViewportAuthoringSurface_ExposesOptionsAndEditorOnlyNodeState()
-    {
-        var options = new ViewportOptions();
-        var state = new NodeViewportState();
-
-        Assert.True(options.ShowGrid);
-        Assert.True(options.ShowUIBounds);
-        Assert.True(options.ShowCameraFrames);
-        Assert.True(options.ShowSelectionOutlines);
-        Assert.True(state.VisibleInViewport);
-        Assert.True(state.Pickable);
-        Assert.False(state.Locked);
     }
 
     [Fact]
