@@ -15,7 +15,7 @@ pub enum CliError {
 
     #[cfg(feature = "editor")]
     #[error(transparent)]
-    EditorCli(#[from] acacia_editor_cli::EditorCliError),
+    EditorCli(Box<acacia_editor_cli::EditorCliError>),
 
     #[cfg(feature = "acacia-agent")]
     #[error(transparent)]
@@ -255,6 +255,13 @@ impl From<acacia_build::BuildError> for CliError {
 impl From<acacia_run::RunError> for CliError {
     fn from(error: acacia_run::RunError) -> Self {
         Self::Run(Box::new(error))
+    }
+}
+
+#[cfg(feature = "editor")]
+impl From<acacia_editor_cli::EditorCliError> for CliError {
+    fn from(error: acacia_editor_cli::EditorCliError) -> Self {
+        Self::EditorCli(Box::new(error))
     }
 }
 
