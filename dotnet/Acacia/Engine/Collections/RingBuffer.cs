@@ -65,21 +65,23 @@ public sealed class RingBuffer<T>
         }
     }
 
-    /// <summary>Access an element by position from the front. <c>this[0]</c> is the oldest element.</summary>
+    /// <summary>Read or replace an element by position from the front. <c>this[0]</c> is the oldest element.</summary>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="index"/> is outside <c>[0, Count)</c>.</exception>
     public T this[int index]
     {
-        get
-        {
-            if ((uint)index >= (uint)_count)
-                throw new ArgumentOutOfRangeException(
-                    nameof(index),
-                    index,
-                    "Index is outside the current element range [0, Count)."
-                );
-            int physical = (_readHead + index) % _storage.Length;
-            return _storage[physical];
-        }
+        get => _storage[Physical(index)];
+        set => _storage[Physical(index)] = value;
+    }
+
+    private int Physical(int index)
+    {
+        if ((uint)index >= (uint)_count)
+            throw new ArgumentOutOfRangeException(
+                nameof(index),
+                index,
+                "Index is outside the current element range [0, Count)."
+            );
+        return (_readHead + index) % _storage.Length;
     }
 
     /// <summary>

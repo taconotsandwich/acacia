@@ -29,7 +29,7 @@ Package: `acacia-collections`. Zone: runtime.
 | `spatial_map` | `SpatialMap`, `SpatialMapConfig`; the octree storage in `src/spatial_map/octree.rs` and the traversals in `src/spatial_map/query.rs` |
 | `kd_tree` | `KdTree`, `NearestResult`; construction in `src/kd_tree/build.rs`, search in `src/kd_tree/query.rs` |
 | `bvh_tree` | `BvhTree`, `RayHit`; traversal in `src/bvh_tree/query.rs` |
-| `src/script.rs` | Explicit opt-in script API re-exports |
+| `src/script.rs` | Explicit opt-in script API re-exports, `RingBuffer` and `OverflowPolicy` from `acacia-core` among them |
 
 ## Key types
 
@@ -69,8 +69,9 @@ Package: `acacia-collections`. Zone: runtime.
 
 ## Dependencies
 
-- Workspace: `acacia-core`, for `Aabb3D` and `Frustum`, without default
-  features. External: `glam`, `parry3d`, `smallvec`.
+- Workspace: `acacia-core`, for `Aabb3D`, `Frustum` and the `RingBuffer`
+  its script API re-exports, without default features. External: `glam`,
+  `parry3d`, `smallvec`.
 - Dependents: `acacia-collections-ffi` and the `acacia` facade, behind
   their `acacia-collections` features.
 
@@ -92,4 +93,4 @@ Package: `acacia-collections`. Zone: runtime.
 ## Entry points
 
 - `SpatialMap::new`, `KdTree::build`, `BvhTree::build`.
-- `script`: opt-in script surface re-exporting the spatial containers, `SpatialMapConfig`, handles and query hits.
+- `script`: opt-in script surface re-exporting the spatial containers, `SpatialMapConfig`, handles and query hits, and `RingBuffer` and `OverflowPolicy` from `acacia-core`, so they sit beside the C# `Collections` twins.

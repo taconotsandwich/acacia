@@ -1809,6 +1809,7 @@ acacia-binary	Acacia.Engine	variant	Value	Table	data	script
 acacia-cloth	Acacia.Engine	field	ClothSkinningCoefficient	collision_sphere_distance		script
 acacia-cloth	Acacia.Engine	field	ClothSkinningCoefficient	max_distance		script
 acacia-cloth	Acacia.Engine	struct	ClothSkinningCoefficient		pub_fields=max_distance,collision_sphere_distance	script
+acacia-collections	Acacia.Engine	enum	OverflowPolicy			script
 acacia-collections	Acacia.Engine	field	NearestResult	distance_sq		script
 acacia-collections	Acacia.Engine	field	NearestResult	position		script
 acacia-collections	Acacia.Engine	field	NearestResult	value		script
@@ -1839,6 +1840,16 @@ acacia-collections	Acacia.Engine	method	KdTree	len	self	script
 acacia-collections	Acacia.Engine	method	KdTree	nearest	self|fallible	script
 acacia-collections	Acacia.Engine	method	KdTree	within_radius	self	script
 acacia-collections	Acacia.Engine	method	KdTree	within_radius_into	self	script
+acacia-collections	Acacia.Engine	method	RingBuffer	back	self|fallible	script
+acacia-collections	Acacia.Engine	method	RingBuffer	capacity	self	script
+acacia-collections	Acacia.Engine	method	RingBuffer	clear	self	script
+acacia-collections	Acacia.Engine	method	RingBuffer	front	self|fallible	script
+acacia-collections	Acacia.Engine	method	RingBuffer	is_empty	self	script
+acacia-collections	Acacia.Engine	method	RingBuffer	is_full	self	script
+acacia-collections	Acacia.Engine	method	RingBuffer	len	self	script
+acacia-collections	Acacia.Engine	method	RingBuffer	new	assoc	script
+acacia-collections	Acacia.Engine	method	RingBuffer	pop	self|fallible	script
+acacia-collections	Acacia.Engine	method	RingBuffer	push	self|fallible	script
 acacia-collections	Acacia.Engine	method	SpatialMap	clear	self	script
 acacia-collections	Acacia.Engine	method	SpatialMap	from_iter	assoc	script
 acacia-collections	Acacia.Engine	method	SpatialMap	insert	self	script
@@ -1859,9 +1870,12 @@ acacia-collections	Acacia.Engine	struct	BvhTree			script
 acacia-collections	Acacia.Engine	struct	KdTree			script
 acacia-collections	Acacia.Engine	struct	NearestResult		pub_fields=value,position,distance_sq	script
 acacia-collections	Acacia.Engine	struct	RayHit		pub_fields=value,distance	script
+acacia-collections	Acacia.Engine	struct	RingBuffer			script
 acacia-collections	Acacia.Engine	struct	SpatialHandle			script
 acacia-collections	Acacia.Engine	struct	SpatialMap			script
 acacia-collections	Acacia.Engine	struct	SpatialMapConfig		pub_fields=bounds,max_leaf_elements,max_depth	script
+acacia-collections	Acacia.Engine	variant	OverflowPolicy	Error	unit	script
+acacia-collections	Acacia.Engine	variant	OverflowPolicy	OverwriteOldest	unit	script
 acacia-core	Acacia.Engine	const	Aabb2D	EMPTY		script
 acacia-core	Acacia.Engine	const	Aabb2D	ZERO		script
 acacia-core	Acacia.Engine	const	Aabb3D	EMPTY		script

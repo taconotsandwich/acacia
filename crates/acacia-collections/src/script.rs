@@ -8,3 +8,5 @@ pub use crate::RayHit;
 pub use crate::SpatialHandle;
 pub use crate::SpatialMap;
 pub use crate::SpatialMapConfig;
+pub use acacia_core::OverflowPolicy;
+pub use acacia_core::RingBuffer;

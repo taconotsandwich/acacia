@@ -78,7 +78,8 @@ Package: `acacia-core`. Zone: runtime.
   drops the oldest under `OverflowPolicy::OverwriteOldest` and hands the
   value back under `OverflowPolicy::Error`. The playback and behavior
   histories, the input intent log and the trail points keep their values
-  in one.
+  in one. Scripts reach it as `acacia::collections::RingBuffer`, the twin
+  of C# `Collections.RingBuffer<T>`.
 - `SaveTask<T>`: an async save operation's result, polled without
   blocking; dropping it detaches the operation. It is `Sync` for any
   `Send` output, so a script can hold one.
