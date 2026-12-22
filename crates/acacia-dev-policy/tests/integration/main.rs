@@ -9,6 +9,7 @@ mod host_profile;
 mod line_endings;
 mod local_env;
 mod local_tools;
+mod lockfiles;
 mod managed_native_ffi;
 #[cfg(unix)]
 mod profile;
