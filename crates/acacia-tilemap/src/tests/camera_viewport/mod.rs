@@ -1,5 +1,5 @@
-use acacia_core::Aabb2D;
 use acacia_core::ComponentTypeId;
+use acacia_core::Rect;
 use acacia_ecs::{World, WorldTransform2D};
 use acacia_gpu::{RenderTextureRegistry, TextureFormat};
 use acacia_render2d::{Camera2D, PixelsPerUnit, RenderCamera2D, ScreenSize, active_render_camera_2d};
@@ -40,7 +40,7 @@ fn camera_iteration_order(world: &World) -> Vec<acacia_core::Entity> {
         .collect()
 }
 
-fn active_viewport(world: &World) -> Option<Aabb2D> {
+fn active_viewport(world: &World) -> Option<Rect> {
     active_render_camera_2d(world).map(|camera| camera_viewport(world, &camera))
 }
 
@@ -98,7 +98,7 @@ fn a_camera_with_a_target_texture_sees_the_targets_extent() {
     let viewport = camera_viewport(&world, &camera);
 
     assert_eq!(
-        (viewport.min, viewport.max),
+        (viewport.min(), viewport.max()),
         (Vec2::new(-2.0, -1.0), Vec2::new(2.0, 1.0))
     );
 }

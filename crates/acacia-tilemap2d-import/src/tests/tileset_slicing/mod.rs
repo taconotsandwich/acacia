@@ -252,13 +252,13 @@ fn to_stored_tileset_produces_correct_shape() {
     assert_eq!(stored.tiles.len(), 2);
 
     let t0 = &stored.tiles[0];
-    assert_eq!(t0.sprite_rect.min, Vec2::ZERO);
-    assert_eq!(t0.sprite_rect.max, Vec2::new(16.0, 16.0));
+    assert_eq!(t0.sprite_rect.min(), Vec2::ZERO);
+    assert_eq!(t0.sprite_rect.max(), Vec2::new(16.0, 16.0));
     assert!(t0.collision.is_none());
 
     let t1 = &stored.tiles[1];
-    assert_eq!(t1.sprite_rect.min, Vec2::new(16.0, 0.0));
-    assert_eq!(t1.sprite_rect.max, Vec2::new(32.0, 16.0));
+    assert_eq!(t1.sprite_rect.min(), Vec2::new(16.0, 0.0));
+    assert_eq!(t1.sprite_rect.max(), Vec2::new(32.0, 16.0));
 }
 
 // -----------------------------------------------------------------------

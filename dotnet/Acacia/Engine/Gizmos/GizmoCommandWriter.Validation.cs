@@ -2,7 +2,6 @@
 
 using System.Numerics;
 using Acacia.Engine.Mathematics;
-using AcaciaPlane = Acacia.Engine.Mathematics.Plane;
 
 namespace Acacia.Engine.Gizmos;
 
@@ -39,7 +38,7 @@ internal sealed partial class GizmoCommandWriter
             );
     }
 
-    private static void RequirePlane(AcaciaPlane plane, string name)
+    private static void RequirePlane(Plane plane, string name)
     {
         RequireFinite(plane.Normal, name);
         RuntimeReferenceGuards.RequireFinite(plane.D, name);

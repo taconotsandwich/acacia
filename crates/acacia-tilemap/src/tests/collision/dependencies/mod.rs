@@ -1,5 +1,5 @@
-use acacia_core::Aabb2D;
 use acacia_core::AssetId;
+use acacia_core::Rect;
 use acacia_core::RectInt;
 use acacia_loader::Handle;
 use acacia_render2d::TextureAtlas;
@@ -19,7 +19,7 @@ fn loaded_tileset(collision: Option<TileCollision2D>) -> Handle<Tileset2D> {
             atlas: Handle::<TextureAtlas>::new(AssetId::new()),
             tile_size: UVec2::splat(16),
             tiles: vec![TileDef2D {
-                sprite_rect: Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)),
+                sprite_rect: Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
                 anchor: None,
                 collision,
                 navigation: None,
@@ -80,7 +80,7 @@ fn tileset_reload_changes_asset_generation_identity() {
         Tileset2D {
             atlas: Handle::<TextureAtlas>::new(AssetId::new()),
             tile_size: UVec2::splat(16),
-            tiles: vec![TileDef2D::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0),))],
+            tiles: vec![TileDef2D::from_rect(Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0),))],
         }
     ));
     let reloaded = handle.get().unwrap();

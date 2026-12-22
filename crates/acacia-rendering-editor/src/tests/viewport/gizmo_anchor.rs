@@ -7,7 +7,7 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use acacia_core::{Aabb2D, NodePose3D};
+use acacia_core::{NodePose3D, Rect};
 use acacia_editor_host::world_view::extensions::{WorldViewContext, WorldViewGesture};
 use acacia_gizmos::GizmoSnapSpec;
 use glam::Vec2;
@@ -238,7 +238,7 @@ fn a_locked_axis_of_the_anchored_gizmo_takes_no_press_and_no_drag_moves_along_it
 fn the_2d_view_draws_the_anchored_gizmo_at_the_anchor_in_move_mode() {
     let mut scene = scene(None);
     scene.renderer.set_gizmo_tool(GizmoTool::Rotate);
-    let rect = Aabb2D::new(Vec2::splat(-8.0), Vec2::splat(8.0));
+    let rect = Rect::from_min_max(Vec2::splat(-8.0), Vec2::splat(8.0));
     let pixel_at = |scene: &Scene, position: Vec3, offset: i32| {
         let mut marks = OverlayMarks::new(WIDTH, HEIGHT);
         scene.renderer.draw_2d_gizmo(&mut marks, rect);

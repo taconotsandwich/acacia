@@ -6,7 +6,7 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use acacia_core::Aabb2D;
+use acacia_core::Rect;
 use acacia_editor::dock::controller::DockState;
 use acacia_editor::session::EditorSession;
 use acacia_editor::state::NodeDimension;
@@ -48,7 +48,7 @@ fn viewport(nodes: &[String; 3], picked: Option<&str>) -> TestWorldView {
 
 /// The `viewport` of `nodes` behind a render coordinator, and the marquee it
 /// shows.
-fn render(nodes: &[String; 3], picked: Option<&str>) -> (RenderCoordinator, Rc<Cell<Option<Aabb2D>>>) {
+fn render(nodes: &[String; 3], picked: Option<&str>) -> (RenderCoordinator, Rc<Cell<Option<Rect>>>) {
     let viewport = viewport(nodes, picked);
     let marquee = Rc::clone(&viewport.marquee);
     let render = RenderCoordinator::new(
@@ -65,7 +65,7 @@ fn render(nodes: &[String; 3], picked: Option<&str>) -> (RenderCoordinator, Rc<C
 /// The live services around `session`, whose World View is the `viewport`
 /// of `nodes`, and the marquee it shows: the path the editor's World View
 /// pointer and its Escape key take.
-fn services(session: EditorSession, nodes: &[String; 3]) -> (Rc<EditorServices>, Rc<Cell<Option<Aabb2D>>>) {
+fn services(session: EditorSession, nodes: &[String; 3]) -> (Rc<EditorServices>, Rc<Cell<Option<Rect>>>) {
     let viewport = viewport(nodes, None);
     let marquee = Rc::clone(&viewport.marquee);
     let (_, logs) = acacia_console::LogCollector::channel();
@@ -261,7 +261,7 @@ fn a_marquee_from_the_world_pointer_takes_shift_to_add_command_to_remove_and_esc
         assert!(pointer(WorldPointerPhase::Move, to, modifiers).is_none());
         assert_eq!(
             marquee.get(),
-            Some(Aabb2D::new(glam::Vec2::from(from), glam::Vec2::from(to)))
+            Some(Rect::from_min_max(glam::Vec2::from(from), glam::Vec2::from(to)))
         );
         assert_eq!(selected(), before, "the box selects nothing before its release");
         let result = pointer(WorldPointerPhase::Up, to, modifiers).expect("a box selection");
@@ -352,7 +352,7 @@ fn the_marquee_shows_once_the_pointer_leaves_the_click_slop() {
     input.move_pointer(&mut session, &render, [inside + 1.0, 12.0], [inside + 1.0, 12.0]);
     assert_eq!(
         marquee.get(),
-        Some(Aabb2D::new(
+        Some(Rect::from_min_max(
             glam::Vec2::new(10.0, 10.0),
             glam::Vec2::new(inside + 1.0, 12.0)
         ))
@@ -362,7 +362,10 @@ fn the_marquee_shows_once_the_pointer_leaves_the_click_slop() {
     input.move_pointer(&mut session, &render, [11.0, 11.0], [11.0, 11.0]);
     assert_eq!(
         marquee.get(),
-        Some(Aabb2D::new(glam::Vec2::new(10.0, 10.0), glam::Vec2::new(11.0, 11.0))),
+        Some(Rect::from_min_max(
+            glam::Vec2::new(10.0, 10.0),
+            glam::Vec2::new(11.0, 11.0)
+        )),
         "back inside the slop the box keeps following the pointer"
     );
 }

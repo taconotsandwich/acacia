@@ -1,5 +1,5 @@
 use super::*;
-use acacia_core::{Aabb2D, AssetId, RectInt};
+use acacia_core::{AssetId, Rect, RectInt};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_loader::Handle;
 use acacia_render2d::Camera2D;
@@ -43,7 +43,7 @@ fn collect_counts_the_occupied_cells_of_each_prepared_range() {
         height: 64,
         ..Default::default()
     });
-    let viewport = Aabb2D::new(Vec2::splat(0.05), Vec2::splat(1.95));
+    let viewport = Rect::from_min_max(Vec2::splat(0.05), Vec2::splat(1.95));
     let entity = world.spawn();
     let prepared = prepare_tilemap(entity, &map, &tileset, &atlas, 0, Vec2::ZERO, 16.0, viewport).unwrap();
     world.add_component(entity, map);

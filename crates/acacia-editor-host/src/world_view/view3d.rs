@@ -3,7 +3,7 @@
 //! the package keeps the camera's renderer state, the overlays it draws and
 //! the 3D components it reads. No package registered means no 3D drawn.
 
-use acacia_core::Aabb2D;
+use acacia_core::Rect;
 use std::cell::RefCell;
 use std::collections::HashSet;
 
@@ -27,7 +27,7 @@ pub enum ViewPose {
         far: f32,
     },
     /// Looking straight down -Z at the z = 0 plane over this rectangle.
-    Flat(Aabb2D),
+    Flat(Rect),
 }
 
 /// What the view decided for the editor camera's frame.

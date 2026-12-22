@@ -1,5 +1,5 @@
-use acacia_core::Aabb2D;
 use acacia_core::AssetId;
+use acacia_core::Rect;
 use acacia_editor_test_support::rendering2d_fixtures::loaded_atlas_2d;
 use acacia_render2d::Sprite;
 use acacia_rendering_editor::viewport::ViewportRenderer;
@@ -54,7 +54,7 @@ fn clicking_an_open_terrain2d_edge_selects_it() {
     // 0.5 units tall, centred on the line.
     let edge = Sprite::from_atlas(
         loaded_atlas_2d(),
-        Aabb2D::new(Vec2::ZERO, Vec2::new(100.0, 50.0)),
+        Rect::from_min_max(Vec2::ZERO, Vec2::new(100.0, 50.0)),
         Vec2::splat(0.5),
         100.0,
     );

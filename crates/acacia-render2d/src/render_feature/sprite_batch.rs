@@ -1,4 +1,4 @@
-use acacia_core::Aabb2D;
+use acacia_core::Rect;
 use acacia_ecs::world::World;
 #[cfg(feature = "lighting-2d")]
 use acacia_gpu::GpuTextureId;
@@ -111,7 +111,7 @@ pub(crate) fn cull_and_sort_table_records(
     params: &SpriteCullParams,
 ) -> Vec<FallbackSpriteEntry> {
     use crate::gpu_table::{FLAG_ATLAS_READY, FLAG_VISIBLE, SORT_MODE_ISO, SORT_MODE_SHIFT, SORT_MODE_YSORT};
-    let viewport = Aabb2D::new(
+    let viewport = Rect::from_min_max(
         Vec2::new(params.viewport_min_x, params.viewport_min_y),
         Vec2::new(params.viewport_max_x, params.viewport_max_y),
     );
@@ -124,7 +124,7 @@ pub(crate) fn cull_and_sort_table_records(
             continue;
         }
         if params.cull_bounds != 0
-            && !quad_bounds((rec.r0, rec.r1), Vec2::new(rec.pivot_x, rec.pivot_y)).intersects_open(&viewport)
+            && !quad_bounds((rec.r0, rec.r1), Vec2::new(rec.pivot_x, rec.pivot_y)).intersects_open(viewport)
         {
             continue;
         }

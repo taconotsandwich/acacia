@@ -1,6 +1,6 @@
 use acacia_app::{App, Plugin};
-use acacia_core::Aabb2D;
 use acacia_core::Entity;
+use acacia_core::Rect;
 use acacia_ecs::{Active, Phase, RenderLayers, Resource, World, WorldTransform2D};
 use acacia_gpu::{GpuDevice, TextureStore, api::RenderPass};
 use acacia_render::sort_key;
@@ -74,7 +74,7 @@ fn prepare_terrain_camera(world: &mut World, camera: &RenderCamera2D) {
             return;
         }
         let transform = transform.copied().unwrap_or_default();
-        if world_bounds(cache.mesh.bounds, &transform).intersects_open(&viewport) {
+        if world_bounds(cache.mesh.bounds, &transform).intersects_open(viewport) {
             draws.push((
                 entity,
                 sort_key::encode(terrain.sort_layer, true, terrain.sort_order, 0.0, 0, 0),
@@ -85,16 +85,16 @@ fn prepare_terrain_camera(world: &mut World, camera: &RenderCamera2D) {
     prepare_gpu_shapes(world);
 }
 
-fn world_bounds(bounds: Aabb2D, transform: &WorldTransform2D) -> Aabb2D {
+fn world_bounds(bounds: Rect, transform: &WorldTransform2D) -> Rect {
     let affine = transform.affine();
     let corners = [
-        bounds.min,
-        Vec2::new(bounds.max.x, bounds.min.y),
-        bounds.max,
-        Vec2::new(bounds.min.x, bounds.max.y),
+        bounds.min(),
+        Vec2::new(bounds.max().x, bounds.min().y),
+        bounds.max(),
+        Vec2::new(bounds.min().x, bounds.max().y),
     ]
     .map(|point| affine.transform_point2(point));
-    Aabb2D::new(
+    Rect::from_min_max(
         corners.into_iter().fold(Vec2::splat(f32::INFINITY), Vec2::min),
         corners.into_iter().fold(Vec2::splat(f32::NEG_INFINITY), Vec2::max),
     )

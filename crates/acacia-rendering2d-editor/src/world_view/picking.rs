@@ -66,7 +66,7 @@ fn place_sprite(
             sprite_renderer.pivot()
         };
     let ppu_s = sprite.pixels_per_unit().max(f32::EPSILON);
-    let size = Vec2::new(sprite.rect().width() / ppu_s, sprite.rect().height() / ppu_s);
+    let size = Vec2::new(sprite.rect().width / ppu_s, sprite.rect().height / ppu_s);
     Some((SpriteQuad { transform, size, pivot }, atlas))
 }
 

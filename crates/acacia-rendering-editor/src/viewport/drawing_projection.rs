@@ -1,43 +1,43 @@
 macro_rules! world_view_visibility {
     ($test_visibility:vis) => {
-use acacia_core::Aabb2D;
+use acacia_core::Rect;
 use glam::{Mat4, Vec2, Vec3};
 
 #[doc(hidden)]
 $test_visibility fn world_point_to_screen_2d(
-    rect: Aabb2D,
+    rect: Rect,
     point: Vec2,
     width: u32,
     height: u32,
 ) -> Option<(i32, i32)> {
-    if width == 0 || height == 0 || rect.width() <= f32::EPSILON || rect.height() <= f32::EPSILON {
+    if width == 0 || height == 0 || rect.width <= f32::EPSILON || rect.height <= f32::EPSILON {
         return None;
     }
-    let x = ((point.x - rect.min.x) / rect.width() * width as f32).round() as i32;
-    let y = ((rect.max.y - point.y) / rect.height() * height as f32).round() as i32;
+    let x = ((point.x - rect.min().x) / rect.width * width as f32).round() as i32;
+    let y = ((rect.max().y - point.y) / rect.height * height as f32).round() as i32;
     Some((x, y))
 }
 
 #[doc(hidden)]
 $test_visibility fn screen_rect_from_world_rect(
-    view_rect: Aabb2D,
-    rect: Aabb2D,
+    view_rect: Rect,
+    rect: Rect,
     width: u32,
     height: u32,
 ) -> Option<[i32; 4]> {
     if width == 0
         || height == 0
-        || view_rect.width() <= f32::EPSILON
-        || view_rect.height() <= f32::EPSILON
+        || view_rect.width <= f32::EPSILON
+        || view_rect.height <= f32::EPSILON
     {
         return None;
     }
     let width_f = width as f32;
     let height_f = height as f32;
-    let x0 = (rect.min.x - view_rect.min.x) / view_rect.width() * width_f;
-    let x1 = (rect.max.x - view_rect.min.x) / view_rect.width() * width_f;
-    let y0 = (view_rect.max.y - rect.max.y) / view_rect.height() * height_f;
-    let y1 = (view_rect.max.y - rect.min.y) / view_rect.height() * height_f;
+    let x0 = (rect.min().x - view_rect.min().x) / view_rect.width * width_f;
+    let x1 = (rect.max().x - view_rect.min().x) / view_rect.width * width_f;
+    let y0 = (view_rect.max().y - rect.max().y) / view_rect.height * height_f;
+    let y1 = (view_rect.max().y - rect.min().y) / view_rect.height * height_f;
     if !x0.is_finite() || !x1.is_finite() || !y0.is_finite() || !y1.is_finite() {
         return None;
     }

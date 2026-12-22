@@ -16,7 +16,7 @@
 //!   produce an empty range — a degenerate tilemap can't intersect anything
 //!   meaningfully.
 
-use acacia_core::Aabb2D;
+use acacia_core::Rect;
 use glam::{UVec2, Vec2};
 
 /// A half-open rectangle of tile indices. Iterate as
@@ -66,12 +66,7 @@ impl TileRange {
 ///   `Tilemap2D::cell_bounds`.
 /// - `viewport` — the camera's world-space viewport rect (from
 ///   `acacia_render2d::camera2d::viewport_rect`).
-pub fn visible_tile_range(
-    tilemap_origin: Vec2,
-    tile_world_size: Vec2,
-    grid_size: UVec2,
-    viewport: Aabb2D,
-) -> TileRange {
+pub fn visible_tile_range(tilemap_origin: Vec2, tile_world_size: Vec2, grid_size: UVec2, viewport: Rect) -> TileRange {
     if grid_size.x == 0 || grid_size.y == 0 || tile_world_size.x <= 0.0 || tile_world_size.y <= 0.0 {
         return TileRange::EMPTY;
     }
@@ -79,8 +74,8 @@ pub fn visible_tile_range(
     let grid_x = grid_size.x as i64;
     let grid_y = grid_size.y as i64;
 
-    let local_min = viewport.min - tilemap_origin;
-    let local_max = viewport.max - tilemap_origin;
+    let local_min = viewport.min() - tilemap_origin;
+    let local_max = viewport.max() - tilemap_origin;
 
     // A cell `(cx, cy)` covers world AABB `[origin + (cx, cy)·s, origin + (cx+1, cy+1)·s]`.
     // The AABB intersects the viewport iff
@@ -123,7 +118,7 @@ pub fn visible_tile_range_iso(
     tilemap_origin: Vec2,
     tile_world_size: Vec2,
     grid_size: UVec2,
-    viewport: Aabb2D,
+    viewport: Rect,
 ) -> TileRange {
     if grid_size.x == 0 || grid_size.y == 0 || tile_world_size.x <= 0.0 || tile_world_size.y <= 0.0 {
         return TileRange::EMPTY;
@@ -132,10 +127,10 @@ pub fn visible_tile_range_iso(
     let grid_y = grid_size.y as i64;
 
     let corners = [
-        viewport.min - tilemap_origin,
-        Vec2::new(viewport.max.x, viewport.min.y) - tilemap_origin,
-        Vec2::new(viewport.min.x, viewport.max.y) - tilemap_origin,
-        viewport.max - tilemap_origin,
+        viewport.min() - tilemap_origin,
+        Vec2::new(viewport.max().x, viewport.min().y) - tilemap_origin,
+        Vec2::new(viewport.min().x, viewport.max().y) - tilemap_origin,
+        viewport.max() - tilemap_origin,
     ];
 
     let mut min_gx = f32::INFINITY;

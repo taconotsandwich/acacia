@@ -24,7 +24,7 @@ fn profile() -> Handle<ShapeProfile> {
     ));
     let edge = ready(Sprite::from_atlas(
         atlas,
-        Aabb2D::new(Vec2::ZERO, Vec2::new(64.0, 16.0)),
+        Rect::from_min_max(Vec2::ZERO, Vec2::new(64.0, 16.0)),
         Vec2::splat(0.5),
         32.0,
     ));
@@ -143,7 +143,7 @@ fn edge_variants_with_one_atlas_keep_distinct_normal_maps() {
     let sprites = normal_ids.map(|normal| {
         let mut sprite = Sprite::from_atlas(
             atlas.clone(),
-            Aabb2D::new(Vec2::ZERO, Vec2::splat(100.0)),
+            Rect::from_min_max(Vec2::ZERO, Vec2::splat(100.0)),
             Vec2::splat(0.5),
             100.0,
         );

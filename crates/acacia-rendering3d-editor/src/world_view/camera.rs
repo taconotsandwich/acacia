@@ -1,6 +1,6 @@
 //! The editor camera's pose and projection, as `Camera3D` draws them.
 
-use acacia_core::Aabb2D;
+use acacia_core::Rect;
 use acacia_ecs::WorldTransform3D;
 use acacia_editor_host::world_view::view3d::ViewPose;
 use acacia_render3d::{Camera3D, ProjectionType};
@@ -42,9 +42,9 @@ pub fn view_projection(transform: &WorldTransform3D, projection: ProjectionType)
 /// The pose and projection that draw the 3D world over `rect` of the z = 0
 /// plane where the 2D view draws its layer: looking down -Z with +Y up, from
 /// in front of everything within [`EDITOR_2D_VIEW_DEPTH`] of the plane.
-pub fn orthographic_view_of(rect: Aabb2D) -> (WorldTransform3D, ProjectionType) {
-    let center = (rect.min + rect.max) * 0.5;
-    let half = (rect.max - rect.min) * 0.5;
+pub fn orthographic_view_of(rect: Rect) -> (WorldTransform3D, ProjectionType) {
+    let center = (rect.min() + rect.max()) * 0.5;
+    let half = (rect.max() - rect.min()) * 0.5;
     let transform = acacia_ecs::engine::world_transform_3d(
         center.extend(EDITOR_2D_VIEW_DEPTH),
         Quat::from_xyzw(0.0, 1.0, 0.0, 0.0),

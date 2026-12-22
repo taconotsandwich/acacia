@@ -1,6 +1,6 @@
 use core::f32::consts::TAU;
 
-use acacia_core::{Aabb2D, AssetId, Color, NodePose2D};
+use acacia_core::{AssetId, Color, NodePose2D, Rect};
 use acacia_ecs::Resource;
 use glam::{Affine2, Vec2, Vec3};
 
@@ -227,7 +227,7 @@ impl Gizmos2D {
     }
 
     /// Draw an axis-aligned 2D bounding box.
-    pub fn aabb(&mut self, bounds: Aabb2D, color: Color) {
+    pub fn aabb(&mut self, bounds: Rect, color: Color) {
         if bounds.is_empty() {
             return;
         }

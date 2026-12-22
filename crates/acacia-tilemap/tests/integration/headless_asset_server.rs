@@ -2,7 +2,7 @@
 
 use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
 
-use acacia_core::Aabb2D;
+use acacia_core::Rect;
 use acacia_core::RectInt;
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
@@ -27,7 +27,7 @@ struct FixtureTileset {
 
 #[derive(Serialize)]
 struct FixtureTile {
-    sprite_rect: Aabb2D,
+    sprite_rect: Rect,
     anchor: Option<[f32; 2]>,
     collision: Option<FixtureCollision>,
     properties: HashMap<String, acacia_binary::Value>,
@@ -81,7 +81,7 @@ fn authored_tileset_dependency_chain_hydrates_and_generates_collision() {
         sprites: vec![StoredAtlasEntry {
             name: "solid".to_string(),
             sprite_id,
-            rect: Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)),
+            rect: Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
             pivot: [0.5, 0.5],
         }],
         filter_mode: FilterMode::Nearest,
@@ -91,7 +91,7 @@ fn authored_tileset_dependency_chain_hydrates_and_generates_collision() {
         atlas: atlas_id,
         tile_size: [16, 16],
         tiles: vec![FixtureTile {
-            sprite_rect: Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)),
+            sprite_rect: Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
             anchor: None,
             collision: Some(FixtureCollision::Full),
             properties: HashMap::new(),

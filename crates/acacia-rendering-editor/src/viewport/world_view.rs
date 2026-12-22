@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use acacia_core::{Aabb2D, AssetId, Entity, GizmoPivotMode, GizmoTool, NodePose3D, TransformSpace};
+use acacia_core::{AssetId, Entity, GizmoPivotMode, GizmoTool, NodePose3D, Rect, TransformSpace};
 use acacia_editor::play::PlayUICanvasSnapshot;
 use acacia_editor::play::frame_ring::FrameRing;
 use acacia_editor::session::FrameSlotExporter;
@@ -465,11 +465,11 @@ impl WorldView for ViewportRenderer {
         drive_world_view!(self, { ViewportRenderer::end_anchor_drag(self, keep) })
     }
 
-    fn nodes_in_rect(&self, rect: Aabb2D) -> Vec<String> {
+    fn nodes_in_rect(&self, rect: Rect) -> Vec<String> {
         ViewportRenderer::nodes_in_rect(self, rect)
     }
 
-    fn set_marquee(&mut self, rect: Option<Aabb2D>) {
+    fn set_marquee(&mut self, rect: Option<Rect>) {
         drive_world_view!(self, { ViewportRenderer::set_marquee(self, rect) })
     }
 }

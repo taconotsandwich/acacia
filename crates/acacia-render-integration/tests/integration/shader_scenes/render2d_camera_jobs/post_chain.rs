@@ -2,7 +2,7 @@
 //! its tone map reads, so the layer must write linear light there.
 
 use acacia_app::App;
-use acacia_core::Aabb2D;
+use acacia_core::Rect;
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{Phase, World};
 use acacia_gpu::GpuDevice;
@@ -102,7 +102,7 @@ fn a_2d_post_chain_tone_maps_the_linear_light_of_its_sprites() {
     let atlas = atlas(&mut app, &gpu, [GREY, GREY, GREY, 255]);
     let sprite = loaded(Sprite::from_atlas(
         atlas,
-        Aabb2D::new(Vec2::ZERO, Vec2::splat(SIZE as f32)),
+        Rect::from_min_max(Vec2::ZERO, Vec2::splat(SIZE as f32)),
         Vec2::splat(0.5),
         1.0,
     ));

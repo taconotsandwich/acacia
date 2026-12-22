@@ -14,7 +14,7 @@ impl Sprites {
     /// centred pivot, and returns its id.
     fn add(&mut self, x: f32, y: f32, width: f32, height: f32, pixels_per_unit: f32) -> AssetId {
         let id = AssetId::new();
-        let rect = Aabb2D::new(Vec2::new(x, y), Vec2::new(x + width, y + height));
+        let rect = Rect::from_min_max(Vec2::new(x, y), Vec2::new(x + width, y + height));
         let sprite = Sprite::from_atlas(Handle::new(AssetId::new()), rect, Vec2::splat(0.5), pixels_per_unit);
         self.0.insert(id, sprite);
         id
@@ -24,7 +24,7 @@ impl Sprites {
         self.0[&sprite].atlas().id()
     }
 
-    fn rect(&self, sprite: AssetId) -> Aabb2D {
+    fn rect(&self, sprite: AssetId) -> Rect {
         self.0[&sprite].rect()
     }
 
@@ -53,10 +53,10 @@ fn batch(mesh: &ShapeMesh, atlas: AssetId) -> &ShapeEdgeBatch {
         .unwrap_or_else(|| panic!("no batch for atlas {atlas:?} in {:?}", mesh.edge_batches))
 }
 
-fn span(vertices: &[ShapeVertex]) -> Aabb2D {
+fn span(vertices: &[ShapeVertex]) -> Rect {
     let first = vertices[0].position;
-    vertices.iter().fold(Aabb2D::new(first, first), |b, v| {
-        Aabb2D::new(b.min.min(v.position), b.max.max(v.position))
+    vertices.iter().fold(Rect::from_min_max(first, first), |b, v| {
+        Rect::from_min_max(b.min().min(v.position), b.max().max(v.position))
     })
 }
 
@@ -64,8 +64,8 @@ fn assert_close(actual: f32, expected: f32) {
     assert!((actual - expected).abs() < EPSILON, "expected {expected}, got {actual}");
 }
 
-fn assert_rect(actual: Aabb2D, expected: Aabb2D) {
-    let near = actual.min.distance(expected.min) < EPSILON && actual.max.distance(expected.max) < EPSILON;
+fn assert_rect(actual: Rect, expected: Rect) {
+    let near = actual.min().distance(expected.min()) < EPSILON && actual.max().distance(expected.max()) < EPSILON;
     assert!(near, "expected {expected:?}, got {actual:?}");
 }
 
@@ -143,7 +143,7 @@ fn square_fill_has_two_triangles_with_tiled_uvs() {
         assert!(vertex.uv.distance(vertex.position * 100.0) < EPSILON, "{vertex:?}");
     }
     assert!(mesh.edge_batches.is_empty());
-    assert_eq!(mesh.bounds, Aabb2D::new(Vec2::ZERO, Vec2::splat(2.0)));
+    assert_eq!(mesh.bounds, Rect::from_min_max(Vec2::ZERO, Vec2::splat(2.0)));
 
     // The offset insets the fill along the joint normals.
     profile.fill.offset = 0.5;
@@ -155,7 +155,7 @@ fn square_fill_has_two_triangles_with_tiled_uvs() {
     assert_close(triangle_area(&inset.fill_vertices, &inset.fill_indices), 1.0);
     assert_rect(
         span(&inset.fill_vertices),
-        Aabb2D::new(Vec2::splat(0.5), Vec2::splat(1.5)),
+        Rect::from_min_max(Vec2::splat(0.5), Vec2::splat(1.5)),
     );
     let corner = inset
         .fill_vertices
@@ -193,15 +193,15 @@ fn top_side_uses_the_top_range_sprite() {
     let top_batch = batch(&mesh, sprites.atlas(top));
     assert_rect(
         span(&top_batch.vertices),
-        Aabb2D::new(Vec2::new(-0.25, 3.75), Vec2::new(4.0, 4.25)),
+        Rect::from_min_max(Vec2::new(-0.25, 3.75), Vec2::new(4.0, 4.25)),
     );
     // The sprite's top texel row faces out.
     let top_rect = sprites.rect(top);
     for vertex in &top_batch.vertices {
         let expected = if vertex.position.y > 4.0 {
-            top_rect.min.y
+            top_rect.min().y
         } else {
-            top_rect.max.y
+            top_rect.max().y
         };
         assert_close(vertex.uv.y, expected);
     }
@@ -209,7 +209,7 @@ fn top_side_uses_the_top_range_sprite() {
     let wall_batch = batch(&mesh, sprites.atlas(wall));
     assert_rect(
         span(&wall_batch.vertices),
-        Aabb2D::new(Vec2::new(-0.25, 0.0), Vec2::new(0.25, 4.25)),
+        Rect::from_min_max(Vec2::new(-0.25, 0.0), Vec2::new(0.25, 4.25)),
     );
 }
 
@@ -235,9 +235,9 @@ fn run_fits_an_integer_number_of_copies() {
     for (copy, quad) in copies.vertices.chunks(4).enumerate() {
         let start = copy as f32 * 1.03;
         assert_close(quad[0].position.x, start);
-        assert_close(quad[0].uv.x, rect.min.x);
+        assert_close(quad[0].uv.x, rect.min().x);
         assert_close(quad[2].position.x, start + 1.03);
-        assert_close(quad[2].uv.x, rect.max.x);
+        assert_close(quad[2].uv.x, rect.max().x);
     }
 
     // A copy draws the variant of the point that starts its segment.
@@ -279,9 +279,9 @@ fn stretch_uv_uses_one_copy_per_run() {
     assert_eq!(strip.vertices.len(), 4);
     assert_eq!(strip.indices.len(), 6);
     let rect = sprites.rect(ground);
-    assert_close(strip.vertices[0].uv.x, rect.min.x);
+    assert_close(strip.vertices[0].uv.x, rect.min().x);
     assert_close(strip.vertices[2].position.x, 10.3);
-    assert_close(strip.vertices[2].uv.x, rect.max.x);
+    assert_close(strip.vertices[2].uv.x, rect.max().x);
 }
 
 #[test]
@@ -369,10 +369,10 @@ fn clockwise_segments_keep_their_starting_sprite_variants() {
     // In the authored clockwise order, the left, top, right and bottom
     // segments start with variants 0, 1, 2 and 3 respectively.
     let expected = [
-        Aabb2D::new(Vec2::new(-0.25, -0.25), Vec2::new(0.25, 4.25)),
-        Aabb2D::new(Vec2::new(-0.25, 3.75), Vec2::new(4.25, 4.25)),
-        Aabb2D::new(Vec2::new(3.75, -0.25), Vec2::new(4.25, 4.25)),
-        Aabb2D::new(Vec2::new(-0.25, -0.25), Vec2::new(4.25, 0.25)),
+        Rect::from_min_max(Vec2::new(-0.25, -0.25), Vec2::new(0.25, 4.25)),
+        Rect::from_min_max(Vec2::new(-0.25, 3.75), Vec2::new(4.25, 4.25)),
+        Rect::from_min_max(Vec2::new(3.75, -0.25), Vec2::new(4.25, 4.25)),
+        Rect::from_min_max(Vec2::new(-0.25, -0.25), Vec2::new(4.25, 0.25)),
     ];
     assert_eq!(mesh.edge_batches.len(), variants.len());
     for (sprite, expected) in variants.into_iter().zip(expected) {
@@ -400,14 +400,14 @@ fn convex_turn_above_threshold_places_an_outer_corner() {
     assert_eq!(last.vertices.len(), 4);
     assert_rect(
         span(&last.vertices),
-        Aabb2D::new(Vec2::new(-0.5, 3.5), Vec2::new(0.5, 4.5)),
+        Rect::from_min_max(Vec2::new(-0.5, 3.5), Vec2::new(0.5, 4.5)),
     );
     assert!(mesh.edge_batches.iter().all(|batch| batch.order <= last.order));
     // The top run stops at the quad's right edge.
     let top_batch = batch(&mesh, sprites.atlas(top));
-    assert_close(span(&top_batch.vertices).min.x, 0.5);
-    assert_eq!(mesh.bounds.min.x, -0.5);
-    assert_eq!(mesh.bounds.max.y, 4.5);
+    assert_close(span(&top_batch.vertices).min().x, 0.5);
+    assert_eq!(mesh.bounds.min().x, -0.5);
+    assert_eq!(mesh.bounds.max().y, 4.5);
 
     // A 90 degree turn under the threshold keeps the joint.
     let settings = ShapeMeshSettings {
@@ -442,7 +442,7 @@ fn corner_flag_off_keeps_the_joint() {
     );
     // The top run reaches the joint, mitred into the left side.
     let top_batch = batch(&mesh, sprites.atlas(top));
-    assert_close(span(&top_batch.vertices).min.x, -0.25);
+    assert_close(span(&top_batch.vertices).min().x, -0.25);
 }
 
 #[test]
@@ -463,7 +463,7 @@ fn open_shape_has_no_fill() {
     // The ground line still draws, facing up.
     let ground_batch = batch(&mesh, sprites.atlas(ground));
     assert!(!ground_batch.indices.is_empty());
-    assert_close(span(&ground_batch.vertices).max.y, 0.25);
+    assert_close(span(&ground_batch.vertices).max().y, 0.25);
 
     // The same points closed have a fill.
     let closed = sprites.build(&points, &ShapeMeshSettings::default(), &profile);

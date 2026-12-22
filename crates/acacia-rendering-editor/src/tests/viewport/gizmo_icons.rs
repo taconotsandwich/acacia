@@ -3,7 +3,7 @@
 
 use std::collections::HashSet;
 
-use acacia_core::Aabb2D;
+use acacia_core::Rect;
 use acacia_editor::session::EditorSession;
 use acacia_editor::state::NodeDimension;
 use acacia_editor_host::render_coordinator::{RenderCoordinator, VisibleRenderers};
@@ -221,7 +221,7 @@ fn a_box_meets_a_light_by_its_icon_while_its_group_shows() {
     let half = ICON_PX * 0.5;
     let beside = |gap: f32| {
         let min = Vec2::new(centre.x + half + gap, centre.y - 2.0);
-        Aabb2D::new(min, min + Vec2::splat(4.0))
+        Rect::from_min_max(min, min + Vec2::splat(4.0))
     };
     assert_eq!(
         renderer.nodes_in_rect(beside(-1.0)),

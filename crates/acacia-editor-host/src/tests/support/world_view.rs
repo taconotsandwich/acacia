@@ -2,7 +2,7 @@ use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use acacia_core::{Aabb2D, AssetId, Entity, GizmoPivotMode, GizmoTool, NodePose3D, TransformSpace};
+use acacia_core::{AssetId, Entity, GizmoPivotMode, GizmoTool, NodePose3D, Rect, TransformSpace};
 use acacia_editor::play::{PlayUICanvasSnapshot, frame_ring::FrameRing};
 use acacia_editor::session::FrameSlotExporter;
 use acacia_editor::viewport::ViewportSurfaceKind;
@@ -93,7 +93,7 @@ pub struct TestWorldView {
     /// holds their pixel.
     pub(crate) node_points: Vec<(String, [f32; 2])>,
     /// The box selection marquee the view shows, shared with the test.
-    pub(crate) marquee: Rc<Cell<Option<Aabb2D>>>,
+    pub(crate) marquee: Rc<Cell<Option<Rect>>>,
     /// What the view's extensions answer a pointer, shared with the test.
     pub(crate) pointer_script: Option<Rc<std::cell::RefCell<PointerScript>>>,
     /// The move gizmo an extension placed, shared with the test.
@@ -633,15 +633,15 @@ impl WorldView for TestWorldView {
         self.anchor_call(AnchorCall::End { keep })
     }
 
-    fn nodes_in_rect(&self, rect: Aabb2D) -> Vec<String> {
+    fn nodes_in_rect(&self, rect: Rect) -> Vec<String> {
         self.node_points
             .iter()
-            .filter(|(_, point)| rect.contains_point(glam::Vec2::from_array(*point)))
+            .filter(|(_, point)| rect.contains(glam::Vec2::from_array(*point)))
             .map(|(node, _)| node.clone())
             .collect()
     }
 
-    fn set_marquee(&mut self, rect: Option<Aabb2D>) {
+    fn set_marquee(&mut self, rect: Option<Rect>) {
         self.marquee.set(rect);
     }
 

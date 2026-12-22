@@ -182,7 +182,6 @@ files = [
   "ManagedComponentKinds.g.cs",
   "ManagedSha256.cs",
   "MarshalHelper.cs",
-  "Mathematics/Aabb2D.cs",
   "Mathematics/Aabb3D.cs",
   "Mathematics/AcaciaMath.cs",
   "Mathematics/BoundsInt.cs",
@@ -191,7 +190,7 @@ files = [
   "Mathematics/Color.cs",
   "Mathematics/Color32.cs",
   "Mathematics/Frustum.cs",
-  "Mathematics/Plane.cs",
+  "Mathematics/PlaneExtensions.cs",
   "Mathematics/RangeInt.cs",
   "Mathematics/Ray.cs",
   "Mathematics/Rect.cs",
@@ -2240,7 +2239,6 @@ files = [
     "Tweening/TweenHandle.Playback.cs",
   "Tweening/TweenGuards.cs",
   "Tweening/TweenHandle.cs",
-  "Tweening/TweenMath.cs",
   "Tweening/TweenPlugin.cs",
   "Tweening/TweenSequence.cs",
   "Tweening/TweenClock.cs",
@@ -2897,9 +2895,9 @@ excluded_directories = ["bin", "obj"]
 [[projects.groups]]
 requirements = []
 files = [
-  "Aabb2DTests.cs",
   "Aabb3DTests.cs",
   "AcaciaHttpCollection.cs",
+  "AcaciaMathTests.cs",
   "AggregateRootWriteBatchHarness.cs",
   "AggregateRootWriteBatchTests.cs",
   "AnimationCurveValidationTests.cs",
@@ -2984,6 +2982,7 @@ files = [
   "PlayModeEnterOmissionTests.cs",
   "PluginErrorTests.cs",
   "RectIntTests.cs",
+  "RectTests.cs",
   "IReloadPerk.cs",
   "ReloadGaitAfter.cs",
   "ReloadGaitBefore.cs",

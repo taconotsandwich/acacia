@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use acacia_app::{App, FrameExecution};
-use acacia_core::{Aabb2D, AssetId, ClockId, RectInt};
+use acacia_core::{AssetId, ClockId, Rect, RectInt};
 use acacia_ecs::Entity;
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_gpu::{GpuDevice, TextureStore};
@@ -34,7 +34,7 @@ fn spawn_sorted_sprite(
     let tex_atlas = atlas(app, gpu, color);
     let sprite = loaded(Sprite::from_atlas(
         tex_atlas,
-        Aabb2D::new(Vec2::ZERO, Vec2::splat(SIZE as f32)),
+        Rect::from_min_max(Vec2::ZERO, Vec2::splat(SIZE as f32)),
         Vec2::splat(0.5),
         1.0,
     ));
@@ -61,7 +61,10 @@ fn spawn_sorted_tilemap(app: &mut App, gpu: &GpuDevice, color: [u8; 4], sort_lay
     let tileset = loaded(acacia_tilemap::engine::tilemap2d::new_tileset_2d(
         tileset_atlas,
         glam::UVec2::splat(SIZE),
-        vec![TileDef2D::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(SIZE as f32)))],
+        vec![TileDef2D::from_rect(Rect::from_min_max(
+            Vec2::ZERO,
+            Vec2::splat(SIZE as f32),
+        ))],
     ));
     let mut tilemap = Tilemap2D::empty(
         tileset,

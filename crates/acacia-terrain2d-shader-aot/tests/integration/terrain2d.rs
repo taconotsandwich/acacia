@@ -1,4 +1,4 @@
-use acacia_core::Aabb2D;
+use acacia_core::Rect;
 use std::sync::Arc;
 
 use acacia_app::{App, FrameExecution};
@@ -95,7 +95,12 @@ fn fixture(gpu: &GpuDevice, lit: bool, normal_rgba: [u8; 4], reflected: bool) ->
             ..Default::default()
         },
     ));
-    let mut edge = Sprite::from_atlas(atlas, Aabb2D::new(Vec2::ZERO, Vec2::splat(8.0)), Vec2::splat(0.5), 1.0);
+    let mut edge = Sprite::from_atlas(
+        atlas,
+        Rect::from_min_max(Vec2::ZERO, Vec2::splat(8.0)),
+        Vec2::splat(0.5),
+        1.0,
+    );
     let normal_image = app
         .world
         .resource::<AssetServer>()

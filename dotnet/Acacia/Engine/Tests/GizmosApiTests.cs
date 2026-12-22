@@ -7,7 +7,6 @@ using Acacia.Engine.Gizmos;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Serialization;
 using Xunit;
-using AcaciaPlane = Acacia.Engine.Mathematics.Plane;
 
 namespace Acacia.Engine.Tests;
 
@@ -83,17 +82,17 @@ public class GizmosApiTests
         {
             var pose = new NodePose3D(new Vector3(1f, 2f, 3f), Quaternion.Identity, new Vector3(2f, 3f, 4f));
             var frustum = new Frustum(
-                new AcaciaPlane(Vector3.UnitX, 1f),
-                new AcaciaPlane(-Vector3.UnitX, 2f),
-                new AcaciaPlane(Vector3.UnitY, 3f),
-                new AcaciaPlane(-Vector3.UnitY, 4f),
-                new AcaciaPlane(Vector3.UnitZ, 5f),
-                new AcaciaPlane(-Vector3.UnitZ, 6f)
+                new Plane(Vector3.UnitX, 1f),
+                new Plane(-Vector3.UnitX, 2f),
+                new Plane(Vector3.UnitY, 3f),
+                new Plane(-Vector3.UnitY, 4f),
+                new Plane(Vector3.UnitZ, 5f),
+                new Plane(-Vector3.UnitZ, 6f)
             );
 
             Gizmos3D.WireBox(pose, new Vector3(1f, 2f, 3f), Color.Red);
             Gizmos3D.Frustum(frustum, Color.Blue);
-            Gizmos3D.Plane(new AcaciaPlane(Vector3.UnitY, 3f), 4f, Color.Green);
+            Gizmos3D.Plane(new Plane(Vector3.UnitY, -3f), 4f, Color.Green);
             ReadOnlySpan<Vector3> meshVertices = stackalloc Vector3[] { Vector3.Zero, Vector3.UnitX, Vector3.UnitY };
             ReadOnlySpan<uint> meshIndices = stackalloc uint[] { 0u, 1u, 2u };
             Gizmos3D.MeshFilled(meshVertices, meshIndices, Color.White);

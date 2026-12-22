@@ -1,6 +1,6 @@
 use acacia_app::{App, FrameExecution};
-use acacia_core::Aabb2D;
 use acacia_core::Entity;
+use acacia_core::Rect;
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{Active, Phase, RenderLayers};
 use acacia_gpu::{
@@ -369,7 +369,7 @@ fn each_camera2d_sees_its_own_parallax_offset() {
         let atlas = white_atlas(&mut app, &gpu);
         let sprite = loaded(Sprite::from_atlas(
             atlas,
-            Aabb2D::new(Vec2::ZERO, Vec2::splat(64.0)),
+            Rect::from_min_max(Vec2::ZERO, Vec2::splat(64.0)),
             Vec2::splat(0.5),
             1.0,
         ));
@@ -401,7 +401,7 @@ fn a_camera2d_recomputes_parallax_when_it_moves_in_a_render_only_frame() {
     let atlas = super::render2d_frame::white_atlas(&mut app, &gpu);
     let sprite = acacia_shader_test_support::loaded(acacia_render2d::Sprite::from_atlas(
         atlas,
-        acacia_core::Aabb2D::new(Vec2::ZERO, Vec2::splat(64.0)),
+        acacia_core::Rect::from_min_max(Vec2::ZERO, Vec2::splat(64.0)),
         Vec2::splat(0.5),
         1.0,
     ));
@@ -439,7 +439,7 @@ fn sprite_preparation_skips_outputs_that_do_not_draw_the_sprite_feature() {
         let atlas = super::render2d_frame::atlas(&mut app, &gpu, [255; 4]);
         let sprite = acacia_shader_test_support::loaded(acacia_render2d::Sprite::from_atlas(
             atlas,
-            acacia_core::Aabb2D::new(Vec2::ZERO, Vec2::splat(SIZE as f32)),
+            acacia_core::Rect::from_min_max(Vec2::ZERO, Vec2::splat(SIZE as f32)),
             Vec2::splat(0.5),
             1.0,
         ));

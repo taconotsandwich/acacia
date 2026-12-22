@@ -5,7 +5,7 @@ use std::hint::black_box;
 use std::sync::OnceLock;
 
 use acacia_benchmark_support::criterion_parameterized_cases_with_setup;
-use acacia_core::{Aabb2D, Asset, AssetId, Entity, RectInt};
+use acacia_core::{Asset, AssetId, Entity, Rect, RectInt};
 use acacia_ecs::World;
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_loader::Handle;
@@ -90,7 +90,7 @@ fn fixture(side: u32, layers: u32) -> Fixture {
         (0..TILES)
             .map(|tile| {
                 let min = (UVec2::new(tile % columns, tile / columns) * TILE).as_vec2();
-                TileDef2D::from_rect(Aabb2D::new(min, min + Vec2::splat(TILE as f32)))
+                TileDef2D::from_rect(Rect::from_min_max(min, min + Vec2::splat(TILE as f32)))
             })
             .collect(),
     ));

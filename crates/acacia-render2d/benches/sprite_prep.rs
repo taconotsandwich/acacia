@@ -6,7 +6,7 @@ use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use acacia_benchmark_support::{BenchmarkSamples, Instructions, criterion_parameterized_cases_with_setup};
-use acacia_core::{Aabb2D, Asset, AssetId, Color};
+use acacia_core::{Asset, AssetId, Color, Rect};
 use acacia_ecs::World;
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_gpu::{GpuDevice, TextureStore};
@@ -167,7 +167,7 @@ fn fixture(params: CaseParams, gpu: &GpuDevice) -> Fixture {
         .map(|atlas| {
             loaded(Sprite::from_atlas(
                 atlas.clone(),
-                Aabb2D::new(Vec2::ZERO, Vec2::splat(SPRITE_SIZE)),
+                Rect::from_min_max(Vec2::ZERO, Vec2::splat(SPRITE_SIZE)),
                 Vec2::splat(0.5),
                 1.0,
             ))

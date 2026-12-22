@@ -98,7 +98,7 @@ fn overlay_lines_are_as_thick_as_the_rounded_scale_factor() {
 #[test]
 fn the_2d_grid_spaces_theme_lines_in_logical_pixels() {
     use crate::viewport::drawing::draw_editor_2d_grid;
-    use acacia_core::Aabb2D;
+    use acacia_core::Rect;
     use glam::Vec2;
 
     // One world unit per screen pixel: about 48 logical pixels picks a step
@@ -109,7 +109,7 @@ fn the_2d_grid_spaces_theme_lines_in_logical_pixels() {
             &mut frame,
             200,
             200,
-            Aabb2D::new(Vec2::splat(-100.0), Vec2::splat(100.0)),
+            Rect::from_min_max(Vec2::splat(-100.0), Vec2::splat(100.0)),
             scale_factor,
         );
         (0..200_usize)

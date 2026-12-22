@@ -165,7 +165,6 @@
     <Compile Include="ManagedComponentKinds.g.cs" />
     <Compile Include="ManagedSha256.cs" />
     <Compile Include="MarshalHelper.cs" />
-    <Compile Include="Mathematics/Aabb2D.cs" />
     <Compile Include="Mathematics/Aabb3D.cs" />
     <Compile Include="Mathematics/AcaciaMath.cs" />
     <Compile Include="Mathematics/BoundsInt.cs" />
@@ -174,7 +173,7 @@
     <Compile Include="Mathematics/Color.cs" />
     <Compile Include="Mathematics/Color32.cs" />
     <Compile Include="Mathematics/Frustum.cs" />
-    <Compile Include="Mathematics/Plane.cs" />
+    <Compile Include="Mathematics/PlaneExtensions.cs" />
     <Compile Include="Mathematics/RangeInt.cs" />
     <Compile Include="Mathematics/Ray.cs" />
     <Compile Include="Mathematics/Rect.cs" />
@@ -2082,7 +2081,6 @@
     <Compile Include="Tweening/TweenHandle.Playback.cs" />
     <Compile Include="Tweening/TweenGuards.cs" />
     <Compile Include="Tweening/TweenHandle.cs" />
-    <Compile Include="Tweening/TweenMath.cs" />
     <Compile Include="Tweening/TweenPlugin.cs" />
     <Compile Include="Tweening/TweenSequence.cs" />
     <Compile Include="Tweening/TweenClock.cs" />

@@ -120,7 +120,7 @@ fn ffi_set_points_marks_the_mesh_dirty() {
     {
         let cache = app.world.get_component::<ShapeMeshCache>(entity).unwrap();
         assert_eq!(cache.revision, original_revision + 1);
-        assert_eq!(cache.mesh.bounds.max, Vec2::splat(6.0));
+        assert_eq!(cache.mesh.bounds.max(), Vec2::splat(6.0));
     }
     rebuild_terrain_2d_mesh_system(&mut app.world);
     assert_eq!(

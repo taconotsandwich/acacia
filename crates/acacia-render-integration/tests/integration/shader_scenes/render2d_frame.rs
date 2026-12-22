@@ -1,4 +1,4 @@
-use acacia_core::Aabb2D;
+use acacia_core::Rect;
 use acacia_core::RectInt;
 use std::sync::Arc;
 
@@ -94,7 +94,10 @@ pub(super) fn spawn_tile(app: &mut App, gpu: &GpuDevice, texel: [u8; 4]) {
     let tileset = loaded(acacia_tilemap::engine::tilemap2d::new_tileset_2d(
         atlas,
         UVec2::splat(SIZE),
-        vec![TileDef2D::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(SIZE as f32)))],
+        vec![TileDef2D::from_rect(Rect::from_min_max(
+            Vec2::ZERO,
+            Vec2::splat(SIZE as f32),
+        ))],
     ));
     let mut tilemap = Tilemap2D::empty(
         tileset,

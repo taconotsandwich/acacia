@@ -1,4 +1,4 @@
-use acacia_core::Aabb2D;
+use acacia_core::Rect;
 use acacia_core::RectInt;
 use std::hint::black_box;
 use std::sync::OnceLock;
@@ -32,7 +32,7 @@ struct Fixture {
 
 fn full_tile() -> TileDef2D {
     TileDef2D {
-        sprite_rect: Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)),
+        sprite_rect: Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
         anchor: None,
         collision: Some(TileCollision2D::Full),
         navigation: None,
@@ -42,7 +42,7 @@ fn full_tile() -> TileDef2D {
 }
 
 fn no_collision_tile() -> TileDef2D {
-    TileDef2D::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)))
+    TileDef2D::from_rect(Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)))
 }
 
 fn loaded_tileset() -> Handle<Tileset2D> {

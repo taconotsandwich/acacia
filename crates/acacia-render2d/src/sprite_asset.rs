@@ -12,7 +12,7 @@
 //! and runtime handles. The `Stored*` siblings below carry the on-disk
 //! representations that the loader deserialises.
 
-use acacia_core::Aabb2D;
+use acacia_core::Rect;
 use std::collections::HashMap;
 
 use acacia_core::{Asset, AssetId, FilterMode, Resource, TextureColorSpace, TextureWrapMode};
@@ -60,10 +60,10 @@ pub enum SpriteAlphaEncoding {
 #[derive(Debug, Clone)]
 pub struct Sprite {
     pub(crate) atlas: Handle<TextureAtlas>,
-    pub(crate) rect: Aabb2D,
+    pub(crate) rect: Rect,
     /// Optional trimmed inner rect for atlas-packed sprites with stripped
     /// transparent margins.
-    pub(crate) trim_rect: Option<Aabb2D>,
+    pub(crate) trim_rect: Option<Rect>,
     pub(crate) pivot: Vec2,
     pub(crate) pixels_per_unit: f32,
     /// 9-slice borders in pixels `(left, bottom, right, top)`.
@@ -87,7 +87,7 @@ impl Sprite {
     /// default to importer-baseline values (no trim, no border, no mesh, no
     /// physics, no normal map; sRGB; premultiplied; nearest+clamp). Intended
     /// for tests and code that builds sprites directly without the importer.
-    pub fn from_atlas(atlas: Handle<TextureAtlas>, rect: Aabb2D, pivot: Vec2, pixels_per_unit: f32) -> Self {
+    pub fn from_atlas(atlas: Handle<TextureAtlas>, rect: Rect, pivot: Vec2, pixels_per_unit: f32) -> Self {
         Self {
             atlas,
             rect,
@@ -110,11 +110,11 @@ impl Sprite {
         &self.atlas
     }
 
-    pub const fn rect(&self) -> Aabb2D {
+    pub const fn rect(&self) -> Rect {
         self.rect
     }
 
-    pub const fn trim_rect(&self) -> Option<Aabb2D> {
+    pub const fn trim_rect(&self) -> Option<Rect> {
         self.trim_rect
     }
 
@@ -247,7 +247,7 @@ impl Asset for TextureAtlas {
 pub struct AtlasSpriteEntry {
     pub name: String,
     pub sprite_id: AssetId,
-    pub rect: Aabb2D,
+    pub rect: Rect,
     pub pivot: Vec2,
 }
 
@@ -261,8 +261,8 @@ pub struct AtlasSpriteEntry {
 #[serde(deny_unknown_fields)]
 pub struct StoredSprite {
     pub atlas: AssetId,
-    pub rect: Aabb2D,
-    pub trim_rect: Option<Aabb2D>,
+    pub rect: Rect,
+    pub trim_rect: Option<Rect>,
     pub pivot: [f32; 2],
     pub pixels_per_unit: f32,
     pub border: Option<[f32; 4]>,
@@ -294,7 +294,7 @@ pub struct StoredTextureAtlas {
 pub struct StoredAtlasEntry {
     pub name: String,
     pub sprite_id: AssetId,
-    pub rect: Aabb2D,
+    pub rect: Rect,
     pub pivot: [f32; 2],
 }
 

@@ -4,7 +4,6 @@ using System.Buffers.Binary;
 using System.Numerics;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Serialization;
-using AcaciaPlane = Acacia.Engine.Mathematics.Plane;
 
 namespace Acacia.Engine.Gizmos;
 
@@ -311,7 +310,7 @@ internal sealed partial class GizmoCommandWriter
         _hasPrimitives = true;
     }
 
-    internal void WriteAabb2D(Aabb2D bounds, Color color)
+    internal void WriteAabb2D(Rect bounds, Color color)
     {
         RequireFinite(bounds.Min, nameof(bounds));
         RequireFinite(bounds.Max, nameof(bounds));
@@ -636,12 +635,12 @@ internal sealed partial class GizmoCommandWriter
         _hasPrimitives = true;
     }
 
-    internal void WritePlane3D(AcaciaPlane plane, float size, Color color)
+    internal void WritePlane3D(Plane plane, float size, Color color)
     {
         RequirePlane(plane, nameof(plane));
         float lenSq = plane.Normal.LengthSquared();
         Vector3 unitNormal = lenSq > 1e-12f ? plane.Normal / MathF.Sqrt(lenSq) : Vector3.UnitY;
-        Vector3 point = lenSq > 1e-12f ? plane.Normal * (plane.D / lenSq) : Vector3.Zero;
+        Vector3 point = lenSq > 1e-12f ? plane.Normal * (-plane.D / lenSq) : Vector3.Zero;
         WritePlane3D(point, unitNormal, size, color);
     }
 
@@ -878,7 +877,7 @@ internal sealed partial class GizmoCommandWriter
         WriteSingle(q.W);
     }
 
-    private void WritePlane(AcaciaPlane plane)
+    private void WritePlane(Plane plane)
     {
         WriteVec3(plane.Normal);
         WriteSingle(plane.D);

@@ -1,4 +1,4 @@
-use acacia_core::{Aabb2D, AssetId, FilterMode};
+use acacia_core::{AssetId, FilterMode, Rect};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{RenderLayers, World};
 use acacia_gpu::{RenderTextureRegistry, TextureFormat};
@@ -23,7 +23,7 @@ fn loaded_atlas() -> Handle<TextureAtlas> {
         sprites: vec![AtlasSpriteEntry {
             name: "s".to_string(),
             sprite_id: AssetId::new(),
-            rect: Aabb2D::new(Vec2::ZERO, Vec2::splat(64.0)),
+            rect: Rect::from_min_max(Vec2::ZERO, Vec2::splat(64.0)),
             pivot: Vec2::splat(0.5),
         }],
         sprites_by_name: {
@@ -47,7 +47,7 @@ fn loaded_atlas() -> Handle<TextureAtlas> {
 fn loaded_sprite(atlas: Handle<TextureAtlas>) -> Handle<Sprite> {
     let sprite = Sprite::from_atlas(
         atlas,
-        Aabb2D::new(Vec2::ZERO, Vec2::splat(64.0)),
+        Rect::from_min_max(Vec2::ZERO, Vec2::splat(64.0)),
         Vec2::splat(0.5),
         100.0,
     );

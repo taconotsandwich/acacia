@@ -39,9 +39,8 @@ Package: none. Zone: runtime.
   `PluginHost`, the editor service and, with `editor-assets`, the native importer ABI and the request codec). The
   curve types (`Curve`, `CurveKey`, `Ease`, `ValueCurve`, ...) are in `curves` alone, as C# keeps them in
   `Acacia.Engine.Curves`.
-- `mathematics`: the `acacia-core` bounds, `Color`, `Color32`, `Ray`, `Fnv1a64` and seeded random helpers
-  (`split_mix64`, `unit_f32_from_u32`, ...), all of `glam` and `Uuid`. `zones`: `acacia-zone`'s script module, on with
-  `std`, which the crate needs; C# gates Zones on the core.
+- `mathematics`: the `acacia-core` bounds, `Color`, `Color32`, `Frustum`, `Plane` and `Ray`, all of `glam` and
+  `Uuid`. `zones`: `acacia-zone`'s script module, on with `std`, which the crate needs; C# gates Zones on the core.
 - Optional modules take the names of their C# namespaces, not of their crates: `networking` is `acacia-net`,
   `tweening` `acacia-tween`, `lighting2d` and `lighting3d` `acacia-light2d` and `acacia-light3d`, `environments`
   `acacia-environment`, `http` `acacia-http-server`, `particles` `acacia-vfx` (on either particle feature).

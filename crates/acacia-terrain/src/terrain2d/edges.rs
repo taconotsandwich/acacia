@@ -332,16 +332,16 @@ fn tile_run(
             let (position, normal, height) = line.at(&arc, cursor, s);
             let extent = normal * height * thickness;
             let tangent = travel_direction(normal.normalize_or_zero(), closed);
-            let u = rect.min.x + (s - s0) / (s1 - s0) * rect.width();
+            let u = rect.min().x + (s - s0) / (s1 - s0) * rect.width;
             vertices.push(ShapeVertex {
                 position: position + extent * (1.0 - frame.pivot.y),
-                uv: Vec2::new(u, rect.min.y),
+                uv: Vec2::new(u, rect.min().y),
                 tangent,
                 bitangent: normal.normalize_or_zero(),
             });
             vertices.push(ShapeVertex {
                 position: position - extent * frame.pivot.y,
-                uv: Vec2::new(u, rect.max.y),
+                uv: Vec2::new(u, rect.max().y),
                 tangent,
                 bitangent: normal.normalize_or_zero(),
             });
@@ -379,10 +379,10 @@ fn corner_quad(corner: &PlacedCorner) -> (Vec<ShapeVertex>, Vec<u32>) {
         bitangent: Vec2::Y,
     };
     let vertices = vec![
-        vertex(q.min.x, q.min.y, r.min.x, r.max.y),
-        vertex(q.max.x, q.min.y, r.max.x, r.max.y),
-        vertex(q.max.x, q.max.y, r.max.x, r.min.y),
-        vertex(q.min.x, q.max.y, r.min.x, r.min.y),
+        vertex(q.min().x, q.min().y, r.min().x, r.max().y),
+        vertex(q.max().x, q.min().y, r.max().x, r.max().y),
+        vertex(q.max().x, q.max().y, r.max().x, r.min().y),
+        vertex(q.min().x, q.max().y, r.min().x, r.min().y),
     ];
     (vertices, vec![0, 1, 2, 0, 2, 3])
 }

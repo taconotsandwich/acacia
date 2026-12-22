@@ -1,5 +1,5 @@
-use acacia_core::Aabb2D;
 use acacia_core::Entity;
+use acacia_core::Rect;
 use acacia_ecs::{WorldTransform2D, WorldTransform3D};
 use acacia_editor_host::world_view::extensions::{
     WorldViewContext, WorldViewGuidePainter, WorldViewInfo, WorldViewPointer, WorldViewPointerOutcome,
@@ -114,7 +114,7 @@ impl ViewportRenderer {
 impl WorldViewProjection for ViewportRenderer {
     fn rect_2d(&self) -> Option<[f32; 4]> {
         self.editor_2d_view_rect()
-            .map(|rect| [rect.min.x, rect.min.y, rect.max.x, rect.max.y])
+            .map(|rect| [rect.min().x, rect.min().y, rect.max().x, rect.max().y])
     }
 
     fn view_projection_3d(&self) -> Mat4 {
@@ -162,7 +162,7 @@ impl WorldViewGuidePainter for GuidePainter<'_> {
     fn rectangle_2d(&mut self, view: [f32; 4], transform: &WorldTransform2D, size: Vec2, color: [u8; 4]) {
         self.renderer.draw_canvas2d_rect(
             self.marks,
-            Aabb2D::new(Vec2::new(view[0], view[1]), Vec2::new(view[2], view[3])),
+            Rect::from_min_max(Vec2::new(view[0], view[1]), Vec2::new(view[2], view[3])),
             transform,
             size.to_array(),
             color,

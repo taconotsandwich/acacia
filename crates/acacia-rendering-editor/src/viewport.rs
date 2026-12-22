@@ -283,7 +283,7 @@ pub struct ViewportRenderer {
     /// The grabbed handle of the active node's light, if any.
     light_drag: Option<light_handles::LightHandleDrag>,
     /// The box selection marquee, in buffer pixels, if one is dragged.
-    marquee: Option<acacia_core::Aabb2D>,
+    marquee: Option<acacia_core::Rect>,
     /// Explicit authoring camera mode. 3D keeps Z/perspective/orbit; 2D uses the
     /// flat XY editor camera when the world has 2D-renderable content.
     view_mode: ViewportViewMode,

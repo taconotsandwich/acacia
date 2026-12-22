@@ -1,5 +1,5 @@
 use acacia_app::App;
-use acacia_core::{Aabb2D, AssetId, BodyType, RectInt};
+use acacia_core::{AssetId, BodyType, Rect, RectInt};
 use acacia_ecs::{Transform2D, WorldTransform2D};
 use acacia_loader::Handle;
 use acacia_navigation::agent_type::{AgentType, NavAgentTypeId};
@@ -23,7 +23,7 @@ fn tilemap_generated_colliders_block_the_xy_nav_mesh_under_their_static_parent()
         radius: 0.0,
         ..Default::default()
     }];
-    let mut full = TileDef2D::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(100.0)));
+    let mut full = TileDef2D::from_rect(Rect::from_min_max(Vec2::ZERO, Vec2::splat(100.0)));
     full.collision = Some(TileCollision2D::Full);
     let mut polygon = full.clone();
     polygon.collision = Some(TileCollision2D::Shape(vec![

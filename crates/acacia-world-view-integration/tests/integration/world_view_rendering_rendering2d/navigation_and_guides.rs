@@ -1,4 +1,4 @@
-use acacia_core::Aabb2D;
+use acacia_core::Rect;
 use acacia_ecs::WorldTransform2D;
 use acacia_editor_host::viewport_contract::ViewportViewMode;
 use acacia_editor_test_support::rendering2d_fixtures::loaded_sprite_2d;
@@ -123,7 +123,7 @@ fn editor_2d_grid_draws_world_axes() {
         &mut frame,
         width as u32,
         height as u32,
-        Aabb2D::new(Vec2::splat(-2.0), Vec2::splat(2.0)),
+        Rect::from_min_max(Vec2::splat(-2.0), Vec2::splat(2.0)),
         1.0,
     );
 

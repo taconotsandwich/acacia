@@ -6,7 +6,7 @@
 
 use std::collections::{TryReserveError, VecDeque};
 
-use acacia_core::Aabb2D;
+use acacia_core::Rect;
 use glam::Vec2;
 
 use crate::sprite_settings::{FrameEntry, SpriteMode, SpriteSettings};
@@ -82,8 +82,8 @@ pub struct SpriteEmission {
     pub id_basis: String,
     /// Human-readable name surfaced in the atlas metadata.
     pub name: String,
-    pub rect: Aabb2D,
-    pub trim_rect: Option<Aabb2D>,
+    pub rect: Rect,
+    pub trim_rect: Option<Rect>,
     pub pivot: Vec2,
     pub border: Option<[f32; 4]>,
     pub mesh: Option<EmittedMesh>,
@@ -121,7 +121,7 @@ fn pivot_from(settings: &SpriteSettings) -> Vec2 {
 }
 
 fn single_sprite(width: u32, height: u32, settings: &SpriteSettings) -> SpriteEmission {
-    let rect = Aabb2D::new(Vec2::ZERO, Vec2::new(width as f32, height as f32));
+    let rect = Rect::from_min_max(Vec2::ZERO, Vec2::new(width as f32, height as f32));
     SpriteEmission {
         id_basis: "single".to_string(),
         name: "single".to_string(),
@@ -179,7 +179,7 @@ fn grid_sprites(width: u32, height: u32, settings: &SpriteSettings) -> Result<Ve
             let end_x = x
                 .checked_add(cell[0])
                 .ok_or(SpriteSliceError::GridArithmeticOverflow { context: "x endpoint" })?;
-            let rect = Aabb2D::new(Vec2::new(x as f32, y as f32), Vec2::new(end_x as f32, end_y as f32));
+            let rect = Rect::from_min_max(Vec2::new(x as f32, y as f32), Vec2::new(end_x as f32, end_y as f32));
             let name = format!("{prefix}_{row}_{col}");
             emissions.push(SpriteEmission {
                 id_basis: name.clone(),
@@ -263,7 +263,7 @@ fn emission_from_frame(frame: &FrameEntry, width: u32, height: u32) -> Result<Sp
             height,
         });
     }
-    let rect = Aabb2D::new(
+    let rect = Rect::from_min_max(
         Vec2::new(frame.rect[0] as f32, frame.rect[1] as f32),
         Vec2::new(end_x as f32, end_y as f32),
     );
@@ -290,7 +290,7 @@ fn polygon_sprites(
     settings: &SpriteSettings,
 ) -> Result<Vec<SpriteEmission>, SpriteSliceError> {
     let polygon = &settings.polygon;
-    let rect = Aabb2D::new(Vec2::ZERO, Vec2::new(width as f32, height as f32));
+    let rect = Rect::from_min_max(Vec2::ZERO, Vec2::new(width as f32, height as f32));
     let pivot = pivot_from(settings);
     let border = Some(settings.border);
 
@@ -312,7 +312,7 @@ fn polygon_sprites(
     }])
 }
 
-fn regular_polygon_mesh(rect: Aabb2D, sides: u32) -> Result<EmittedMesh, SpriteSliceError> {
+fn regular_polygon_mesh(rect: Rect, sides: u32) -> Result<EmittedMesh, SpriteSliceError> {
     if !(3..=u32::from(u16::MAX)).contains(&sides) {
         return Err(SpriteSliceError::InvalidPolygonSides { sides });
     }
@@ -339,7 +339,7 @@ fn regular_polygon_mesh(rect: Aabb2D, sides: u32) -> Result<EmittedMesh, SpriteS
     triangulate_outline(&[outline], rect)
 }
 
-fn triangulate_outline(outlines: &[Vec<[f32; 2]>], rect: Aabb2D) -> Result<EmittedMesh, SpriteSliceError> {
+fn triangulate_outline(outlines: &[Vec<[f32; 2]>], rect: Rect) -> Result<EmittedMesh, SpriteSliceError> {
     if outlines.is_empty() {
         return Err(SpriteSliceError::EmptyPolygonOutline);
     }
@@ -412,12 +412,12 @@ fn triangulate_outline(outlines: &[Vec<[f32; 2]>], rect: Aabb2D) -> Result<Emitt
         .iter()
         .map(|v| {
             let u = if size.x > 0.0 {
-                (v[0] - rect.min.x) / size.x
+                (v[0] - rect.min().x) / size.x
             } else {
                 0.0
             };
             let w = if size.y > 0.0 {
-                (v[1] - rect.min.y) / size.y
+                (v[1] - rect.min().y) / size.y
             } else {
                 0.0
             };
@@ -493,7 +493,7 @@ fn automatic_sprites(
                 context: "automatic region y endpoint",
                 integer: "u32",
             })?;
-            let outer_rect = Aabb2D::new(
+            let outer_rect = Rect::from_min_max(
                 Vec2::new(min[0] as f32, min[1] as f32),
                 Vec2::new(max_x as f32, max_y as f32),
             );

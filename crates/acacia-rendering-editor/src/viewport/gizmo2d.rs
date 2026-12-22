@@ -1,6 +1,6 @@
 macro_rules! world_view_visibility {
     ($test_visibility:vis) => {
-use acacia_core::{Aabb2D, GizmoTool};
+use acacia_core::{Rect, GizmoTool};
 use acacia_editor_theme::TEXT;
 use acacia_editor_theme::viewport::{AXIS_X, AXIS_Y, AXIS_Z, GIZMO_2D_LENGTH_PX, rgba_u8};
 
@@ -33,7 +33,7 @@ impl ViewportRenderer {
     /// Draw the 2D view's gizmo at an extension's anchor or on the
     /// selected node.
     #[doc(hidden)]
-    $test_visibility fn draw_2d_gizmo(&self, marks: &mut OverlayMarks, rect: Aabb2D) {
+    $test_visibility fn draw_2d_gizmo(&self, marks: &mut OverlayMarks, rect: Rect) {
         let Some(target) = self.gizmo_target() else {
             return;
         };

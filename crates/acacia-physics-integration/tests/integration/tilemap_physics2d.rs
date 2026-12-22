@@ -12,7 +12,7 @@
 //! tick.
 
 use acacia_app::App;
-use acacia_core::{Aabb2D, AssetId, BodyType, Entity, RectInt};
+use acacia_core::{AssetId, BodyType, Entity, Rect, RectInt};
 use acacia_ecs::transform2d::{Transform2D, WorldTransform2D};
 use acacia_loader::Handle;
 use acacia_physics2d::{Collider2D, Rigidbody2D};
@@ -60,7 +60,7 @@ fn loaded_tile_data(bounds: RectInt, tiles: Vec<TileCell2D>) -> Handle<TileData2
 
 fn def_full() -> TileDef2D {
     TileDef2D {
-        sprite_rect: Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)),
+        sprite_rect: Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
         anchor: None,
         collision: Some(TileCollision2D::Full),
         navigation: None,

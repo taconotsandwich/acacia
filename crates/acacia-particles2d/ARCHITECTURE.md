@@ -25,7 +25,7 @@ Package: `acacia-particles2d`. Zone: runtime.
 | `components` | The two components, `Particle2D`, `ParticleEmitParams2D`, the GPU executor registration and the node descriptors (`register_particle_system_2d_descriptors`) |
 | `events` | `ParticleDeathEvent2D`, `ParticleCollisionEvent2D`, `ParticleSystemFinishedEvent2D` and the `ParticleEvents2D` bundle |
 | `simulate` | `particle_simulate_2d`, the `Update` system run once per component type |
-| `culling` | `CameraView2D`, `emitter_lod_inputs_2d` and `circle_overlaps_rect`: distance and viewport tests against every admitted camera |
+| `culling` | `CameraView2D` and `emitter_lod_inputs_2d`: distance and viewport tests against every admitted camera |
 | `view` | The `VfxViewDescriptor` for the draw pass: camera, culling mask, output rect, view uniform and draw order |
 | `providers` | `PhysicsCollisionProvider2D`, a ray query per particle step; built with `physics-2d` |
 | `plugin` | `ParticlePlugin2D` and `ParticleRenderPlugin2D` |
@@ -62,7 +62,7 @@ Package: `acacia-particles2d`. Zone: runtime.
    one of its layers. LOD follows the nearest such camera, and any such
    viewport keeps it visible. With no camera, or no known target size,
    nothing is culled.
-2. `circle_overlaps_rect` is a closed test, so an emitter with no
+2. `Rect::intersects_circle` is a closed test, so an emitter with no
    particles (radius zero) under the camera counts as visible.
 3. The rotation is a scalar about `+Z`; the GPU executor passes it as a
    quaternion about `Z` and places particles at `z = 0`.

@@ -1,6 +1,6 @@
 use acacia_app::{App, Time};
-use acacia_core::Aabb2D;
 use acacia_core::AssetId;
+use acacia_core::Rect;
 use acacia_core::RectInt;
 use acacia_ecs::{FixedTimestep, WorldTransform2D};
 use acacia_loader::Handle;
@@ -37,7 +37,7 @@ fn tile_navigation_sources_auto_bake_and_tile_edits_update_the_world_mesh() {
         radius: 0.0,
         ..Default::default()
     }];
-    let mut floor = TileDef2D::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)));
+    let mut floor = TileDef2D::from_rect(Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)));
     floor.navigation = Some(TileNavigation2D {
         area: 3,
         shape: TileNavigationShape2D::Full,

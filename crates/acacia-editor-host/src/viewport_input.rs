@@ -1,4 +1,4 @@
-use acacia_core::{Aabb2D, NodePose3D};
+use acacia_core::{NodePose3D, Rect};
 use acacia_editor::state::BuiltinTool;
 use acacia_editor_protocol::viewport::ToolModifiers;
 use glam::{Quat, Vec3};
@@ -89,13 +89,13 @@ enum BoxPressEnd {
     /// A click on the node the press landed on, or on empty space.
     Click(Option<String>),
     /// A box selection over this rectangle, in buffer pixels.
-    Box(Aabb2D),
+    Box(Rect),
 }
 
 /// The rectangle, in buffer pixels, with corners `a` and `b`.
-fn spanned(a: [f32; 2], b: [f32; 2]) -> Aabb2D {
+fn spanned(a: [f32; 2], b: [f32; 2]) -> Rect {
     let (a, b) = (glam::Vec2::from_array(a), glam::Vec2::from_array(b));
-    Aabb2D::new(a.min(b), a.max(b))
+    Rect::from_min_max(a.min(b), a.max(b))
 }
 
 /// UI-thread input state for the viewport camera: the active mouse drag, whether
@@ -235,7 +235,7 @@ impl ViewportInput {
     /// Move the held press to `point`, buffer pixel `buffer`: the marquee,
     /// in buffer pixels, once the pointer has left [`CLICK_SLOP`] of the
     /// press.
-    fn box_drag_to(&mut self, point: (f32, f32), buffer: [f32; 2]) -> Option<Aabb2D> {
+    fn box_drag_to(&mut self, point: (f32, f32), buffer: [f32; 2]) -> Option<Rect> {
         let press = self.box_press.as_mut()?;
         if !press.dragging && (point.0 - press.point.0).hypot(point.1 - press.point.1) <= CLICK_SLOP {
             return None;

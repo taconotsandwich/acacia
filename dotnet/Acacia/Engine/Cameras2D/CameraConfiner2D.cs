@@ -11,10 +11,10 @@ public sealed partial class CameraConfiner2D : AcaciaScript2D, ILateUpdate
 
     public void LateUpdate()
     {
-        Transform2D.WorldPosition = Clamp(Transform2D.WorldPosition, Aabb2D.FromCenterSize(BoundsCenter, BoundsSize));
+        Transform2D.WorldPosition = Clamp(Transform2D.WorldPosition, Rect.FromCenterSize(BoundsCenter, BoundsSize));
     }
 
-    internal static Vector2 Clamp(Vector2 position, Aabb2D bounds)
+    internal static Vector2 Clamp(Vector2 position, Rect bounds)
     {
         RuntimeReferenceGuards.RequireFinite(position, nameof(position));
         Vector2 min = bounds.Min;

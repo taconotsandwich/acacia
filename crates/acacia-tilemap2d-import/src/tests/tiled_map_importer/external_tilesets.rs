@@ -132,13 +132,13 @@ fn external_only_tmj_resolves_nested_tsj_assets_and_tile_metadata() {
     assert_eq!(
         acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&tileset)[0]
             .sprite_rect
-            .min,
+            .min(),
         Vec2::new(1.0, 1.0)
     );
     assert_eq!(
         acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&tileset)[1]
             .sprite_rect
-            .min,
+            .min(),
         Vec2::new(11.0, 1.0)
     );
     assert_eq!(

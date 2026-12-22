@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use acacia_app::{App, DefaultPlugins, FrameExecution, Time};
 use acacia_core::ShaderBackend;
-use acacia_core::{Aabb2D, Asset, AssetId, AssetRef, RectInt};
+use acacia_core::{Asset, AssetId, AssetRef, Rect, RectInt};
 use acacia_ecs::{Entity, WorldTransform2D, WorldTransform3D};
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_light3d::{DirectionalLight3D, RectLight, ShadowConfig, ShadowFilter};
@@ -633,7 +633,7 @@ pub(crate) fn tilemap_scene(gpu: &GpuDevice, side: u32, layers: u32, iso: bool) 
         (0..tiles)
             .map(|index| {
                 let min = (UVec2::new(index % columns, index / columns) * tile).as_vec2();
-                TileDef2D::from_rect(Aabb2D::new(min, min + tile.as_vec2()))
+                TileDef2D::from_rect(Rect::from_min_max(min, min + tile.as_vec2()))
             })
             .collect(),
     ));
@@ -895,7 +895,7 @@ pub(crate) fn sprite_scene(gpu: &GpuDevice, count: u32, atlases: u32) -> App {
         .map(|atlas| {
             loaded(Sprite::from_atlas(
                 atlas,
-                Aabb2D::new(Vec2::ZERO, Vec2::splat(SPRITE_ATLAS as f32)),
+                Rect::from_min_max(Vec2::ZERO, Vec2::splat(SPRITE_ATLAS as f32)),
                 Vec2::splat(0.5),
                 1.0,
             ))

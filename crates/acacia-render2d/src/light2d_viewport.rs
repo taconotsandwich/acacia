@@ -85,12 +85,12 @@ fn light_viewport(
 ) -> LightViewport2D {
     let rect = viewport_rect_from_transform(camera, transform, screen, ppu);
     let cam_pos = transform.position();
-    let half_w = (rect.max.x - rect.min.x) * 0.5;
-    let half_h = (rect.max.y - rect.min.y) * 0.5;
+    let half_w = (rect.max().x - rect.min().x) * 0.5;
+    let half_h = (rect.max().y - rect.min().y) * 0.5;
 
     // The lighting pass maps this onto the part of the target it lights.
     LightViewport2D {
-        world_rect: [rect.min.x, rect.min.y, rect.max.x, rect.max.y],
+        world_rect: [rect.min().x, rect.min().y, rect.max().x, rect.max().y],
         cam_uniform: [cam_pos.x, cam_pos.y, half_w, half_h],
         viewport: camera.viewport(),
     }

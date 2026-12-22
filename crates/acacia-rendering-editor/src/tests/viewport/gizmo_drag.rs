@@ -1,4 +1,4 @@
-use acacia_core::Aabb2D;
+use acacia_core::Rect;
 use glam::{Vec2, Vec3};
 
 use super::GizmoCamera;
@@ -6,7 +6,7 @@ use super::GizmoCamera;
 #[test]
 fn flat_project_onto_axis_projects_cursor_relative_to_origin() {
     let flat = GizmoCamera::Flat {
-        rect: Aabb2D::new(Vec2::splat(-20.0), Vec2::splat(20.0)),
+        rect: Rect::from_min_max(Vec2::splat(-20.0), Vec2::splat(20.0)),
         width: 100,
         height: 100,
         scale_factor: 1.0,
@@ -21,7 +21,7 @@ fn flat_project_onto_axis_projects_cursor_relative_to_origin() {
 #[test]
 fn gizmo_sizes_follow_the_window_scale_factor() {
     let flat = |scale_factor| GizmoCamera::Flat {
-        rect: Aabb2D::new(Vec2::splat(-20.0), Vec2::splat(20.0)),
+        rect: Rect::from_min_max(Vec2::splat(-20.0), Vec2::splat(20.0)),
         width: 100,
         height: 100,
         scale_factor,

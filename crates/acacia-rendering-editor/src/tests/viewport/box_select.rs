@@ -1,7 +1,7 @@
 //! Box selection: the nodes a screen rectangle meets by their framing
 //! bounds, and the marquee drawn over the rectangle.
 
-use acacia_core::Aabb2D;
+use acacia_core::Rect;
 use acacia_editor_theme::viewport::{ViewportPalette, rgba_u8, with_alpha};
 
 use super::*;
@@ -28,9 +28,9 @@ fn cube(renderer: &mut ViewportRenderer, id: &str, position: Vec3) -> Entity {
 }
 
 /// The screen rectangle spanning the world points `from` and `to`.
-fn spanning(renderer: &ViewportRenderer, from: Vec3, to: Vec3) -> Aabb2D {
+fn spanning(renderer: &ViewportRenderer, from: Vec3, to: Vec3) -> Rect {
     let [a, b] = [from, to].map(|point| renderer.screen_position(point).expect("in front of the view"));
-    Aabb2D::new(a.min(b), a.max(b))
+    Rect::from_min_max(a.min(b), a.max(b))
 }
 
 #[test]
@@ -74,7 +74,7 @@ fn a_node_with_no_bounds_or_icon_is_never_met() {
     let mut renderer = ViewportRenderer::new_without_gpu(WIDTH, HEIGHT);
     install_test_view_3d(&mut renderer, None, 0);
     cube(&mut renderer, "empty", Vec3::ZERO);
-    let everything = Aabb2D::new(glam::Vec2::ZERO, glam::Vec2::new(WIDTH as f32, HEIGHT as f32));
+    let everything = Rect::from_min_max(glam::Vec2::ZERO, glam::Vec2::new(WIDTH as f32, HEIGHT as f32));
     assert!(renderer.nodes_in_rect(everything).is_empty());
 }
 
@@ -99,7 +99,7 @@ fn the_marquee_fills_its_rect_with_the_accent_at_0_12_and_rings_it_in_the_accent
     );
 
     let without = renderer.authoring_overlay_marks();
-    renderer.set_marquee(Some(Aabb2D::new(
+    renderer.set_marquee(Some(Rect::from_min_max(
         glam::Vec2::new(10.0, 20.0),
         glam::Vec2::new(50.0, 60.0),
     )));

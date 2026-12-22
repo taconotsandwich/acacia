@@ -1,0 +1,54 @@
+# Shared values for the scalar helpers. The Rust acacia_core::acacia_math tests
+# and the C# AcaciaMath tests check every row. Columns, tab-separated: the Rust
+# helper name, its arguments, the expected result. approximately expects 1 for
+# true and 0 for false; smooth_damp takes current, target, velocity,
+# smooth_time, max_speed and delta_time and expects the result, then the
+# velocity it leaves. Angles are radians.
+lerp	0 10 0.5	5
+lerp	0 10 -1	0
+lerp	0 10 2	10
+lerp	10 0 0.25	7.5
+inverse_lerp	0 4 1	0.25
+inverse_lerp	4 0 1	0.75
+inverse_lerp	0 4 9	1
+inverse_lerp	0 4 -3	0
+inverse_lerp	5 5 99	0
+remap	0 10 0 100 5	50
+remap	0 10 0 100 20	100
+remap	0 10 100 200 -5	100
+remap	10 0 0 1 2.5	0.75
+smooth_step	10 20 0	10
+smooth_step	10 20 0.25	11.5625
+smooth_step	10 20 0.5	15
+smooth_step	10 20 -1	10
+smooth_step	10 20 2	20
+smooth_step	10 0 0.5	5
+smooth_damp	0 10 0 1 100 0.1	0.17263412 3.2757885
+smooth_damp	0 10 0 1 2 0.1	0.034526825 0.65515774
+smooth_damp	9.99 10 50 0.1 1000 0.1	10 0
+smooth_damp	5 -5 -1 0.5 100 0.02	4.9520645 -3.803572
+delta_angle	0 0.5	0.5
+delta_angle	0.5 0	-0.5
+delta_angle	0.25 6.0331855	-0.5
+delta_angle	6.0331855 0.25	0.5
+delta_angle	0 3.1415927	3.1415927
+delta_angle	0 -3.1415927	3.1415927
+delta_angle	1 13.566371	0
+lerp_angle	0 1 0.5	0.5
+lerp_angle	6.0331855 0.25 0.5	6.2831855
+lerp_angle	6.0331855 0.25 2	6.5331855
+lerp_angle	6.0331855 0.25 -1	6.0331855
+move_towards_angle	0.25 1 0.2	0.45
+move_towards_angle	0.25 6.0331855 0.2	0.05
+move_towards_angle	0.25 6.0331855 1	-0.25
+ping_pong	0 2	0
+ping_pong	1 2	1
+ping_pong	3 2	1
+ping_pong	4 2	0
+ping_pong	5.5 2	1.5
+ping_pong	-1 2	1
+approximately	1 1.0000001	1
+approximately	1 1.00001	0
+approximately	0 0	1
+approximately	1000000 1000000.5	1
+approximately	0 0.000001	0

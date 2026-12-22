@@ -25,8 +25,8 @@ fn editor_2d_gizmo_hit_tests_and_drags_with_the_2d_camera() {
         .expect("a selected sprite puts the scene view in 2D");
 
     // Where the 2D overlay draws the gizmo origin and its handles.
-    let origin_x = f64::from((0.0 - rect.min.x) / rect.width() * r.width as f32);
-    let origin_y = f64::from(rect.max.y / rect.height() * r.height as f32);
+    let origin_x = f64::from((0.0 - rect.min().x) / rect.width * r.width as f32);
+    let origin_y = f64::from(rect.max().y / rect.height * r.height as f32);
     let x_handle = (origin_x + 30.0, origin_y);
     let y_handle = (origin_x, origin_y - 30.0);
     assert_eq!(
@@ -45,7 +45,7 @@ fn editor_2d_gizmo_hit_tests_and_drags_with_the_2d_camera() {
     let moved = r
         .gizmo_drag_to(x_handle.0 + 40.0, x_handle.1 + 17.0)
         .expect("a drag is live");
-    let world_per_pixel = rect.width() / r.width as f32;
+    let world_per_pixel = rect.width / r.width as f32;
     assert!(
         (moved.position.x - 40.0 * world_per_pixel).abs() < 1e-4,
         "a 40 px drag along X moves the node {} world units, got {}",
@@ -72,8 +72,8 @@ fn editor_2d_rotate_tool_draws_and_drags_a_ring_about_z() {
     let rect = r
         .editor_2d_view_rect()
         .expect("a selected sprite puts the scene view in 2D");
-    let origin_x = f64::from((0.0 - rect.min.x) / rect.width() * r.width as f32);
-    let origin_y = f64::from(rect.max.y / rect.height() * r.height as f32);
+    let origin_x = f64::from((0.0 - rect.min().x) / rect.width * r.width as f32);
+    let origin_y = f64::from(rect.max().y / rect.height * r.height as f32);
     // A point on the ring half way between where the X and Y arrows point.
     let reach = f64::from(EDITOR_GIZMO_2D_ROTATE_RADIUS_PX) / std::f64::consts::SQRT_2;
     let on_ring = (origin_x + reach, origin_y - reach);

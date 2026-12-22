@@ -1,6 +1,5 @@
 //! Script-facing API re-exports.
 
-pub use crate::Aabb2D;
 pub use crate::Aabb3D;
 pub use crate::Asset;
 pub use crate::AssetId;
@@ -48,14 +47,19 @@ pub use crate::SettingValue;
 pub use crate::SettingValueKind;
 pub use crate::SkinInfluence;
 pub use crate::TextureWrapMode;
-pub use crate::hash::Fnv1a64;
+pub use crate::acacia_math::approximately;
+pub use crate::acacia_math::delta_angle;
+pub use crate::acacia_math::inverse_lerp;
+pub use crate::acacia_math::lerp;
+pub use crate::acacia_math::lerp_angle;
+pub use crate::acacia_math::move_towards_angle;
+pub use crate::acacia_math::ping_pong;
+pub use crate::acacia_math::remap;
+pub use crate::acacia_math::smooth_damp;
+pub use crate::acacia_math::smooth_step;
 pub use crate::playback::PlaybackContribution;
 pub use crate::playback::PlaybackHandle;
 pub use crate::playback::PlaybackOwner;
 pub use crate::playback::PlaybackResult;
 pub use crate::playback::PlaybackStatus;
 pub use crate::playback::PlaybackStop;
-pub use crate::random::split_mix64;
-pub use crate::random::split_mix64_finalize;
-pub use crate::random::split_mix64_mix;
-pub use crate::random::unit_f32_from_u32;

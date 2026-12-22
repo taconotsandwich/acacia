@@ -1,6 +1,6 @@
 use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
 
-use acacia_core::Aabb2D;
+use acacia_core::Rect;
 use std::time::{Duration, Instant};
 
 use acacia_app::App;
@@ -65,7 +65,7 @@ fn profile_dependency_graph_loads_headless_and_builds_the_mesh() {
         sprites: vec![StoredAtlasEntry {
             name: "top".to_string(),
             sprite_id,
-            rect: Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)),
+            rect: Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
             pivot: [0.5, 0.5],
         }],
         filter_mode: FilterMode::Nearest,
@@ -73,7 +73,7 @@ fn profile_dependency_graph_loads_headless_and_builds_the_mesh() {
     });
     let sprite_bytes = encode_fixture(&StoredSprite {
         atlas: atlas_id,
-        rect: Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)),
+        rect: Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
         trim_rect: None,
         pivot: [0.5, 0.5],
         pixels_per_unit: 16.0,

@@ -8,8 +8,8 @@
 use std::collections::BTreeMap;
 use std::collections::HashMap;
 
-use acacia_core::Aabb2D;
 use acacia_core::AssetId;
+use acacia_core::Rect;
 use acacia_tilemap::tileset::{StoredTileCollision2D, StoredTileDef2D, StoredTileNavigation2D, StoredTileset2D};
 use glam::Vec2;
 
@@ -206,13 +206,14 @@ pub fn slice_explicit(
 /// match the `cell_size` used when slicing.
 ///
 /// The `sprite_rect` on each `StoredTileDef2D` uses the tile's pixel-space
-/// bounding box expressed as a [`Aabb2D`].
+/// bounding box expressed as a [`Rect`].
 pub fn to_stored_tileset(sliced: &[SlicedTile], atlas_id: AssetId, tile_size_px: [u32; 2]) -> StoredTileset2D {
     let tiles: Vec<StoredTileDef2D> = sliced
         .iter()
         .map(|t| {
             let [x, y, w, h] = t.rect;
-            let sprite_rect = Aabb2D::new(Vec2::new(x as f32, y as f32), Vec2::new((x + w) as f32, (y + h) as f32));
+            let sprite_rect =
+                Rect::from_min_max(Vec2::new(x as f32, y as f32), Vec2::new((x + w) as f32, (y + h) as f32));
             StoredTileDef2D {
                 sprite_rect,
                 anchor: t.anchor,

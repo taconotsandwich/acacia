@@ -399,7 +399,7 @@ fn camera2d_viewports_are_available_without_ui_images() {
 
 #[test]
 fn prepare_render2d_output_adds_live_sprites_to_frame_total() {
-    use acacia_core::Aabb2D;
+    use acacia_core::Rect;
     use acacia_ecs::RenderLayers;
     use acacia_loader::Handle;
 
@@ -436,7 +436,7 @@ fn prepare_render2d_output_adds_live_sprites_to_frame_total() {
         &sprite_handle,
         Sprite::from_atlas(
             atlas_handle,
-            Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)),
+            Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
             Vec2::splat(0.5),
             1.0,
         ),

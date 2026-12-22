@@ -91,7 +91,7 @@ fn prepare_collected_tilemap(
     grid_size: IVec2,
     atlas_texture: Option<GpuTextureId>,
 ) -> (Tilemap2D, CollectedTilemap) {
-    use acacia_core::Aabb2D;
+    use acacia_core::Rect;
     use acacia_render2d::TextureAtlas;
     use glam::{UVec2, Vec2};
 
@@ -99,7 +99,7 @@ fn prepare_collected_tilemap(
     let tileset = Tileset2D {
         atlas: Handle::<TextureAtlas>::new(AssetId::new()),
         tile_size: UVec2::splat(16),
-        tiles: vec![crate::tileset::TileDef2D::from_rect(Aabb2D::new(
+        tiles: vec![crate::tileset::TileDef2D::from_rect(Rect::from_min_max(
             Vec2::ZERO,
             Vec2::splat(16.0),
         ))],
@@ -127,7 +127,7 @@ fn prepare_collected_tilemap(
         0,
         Vec2::ZERO,
         16.0,
-        Aabb2D::new(Vec2::splat(-16.0), Vec2::splat(32.0)),
+        Rect::from_min_max(Vec2::splat(-16.0), Vec2::splat(32.0)),
     )
     .unwrap();
     (tilemap, collected)
