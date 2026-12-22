@@ -17,9 +17,9 @@
 //! [--tls-cert <path> --tls-key <path>] [--allow-plain-http]`, or the environment
 //! equivalents `ACACIA_EDITOR_MCP_PROJECT=<path>`,
 //! `ACACIA_EDITOR_MCP_SOCKET=<path>` and `ACACIA_EDITOR_MCP_HTTP=<addr>`.
-//! `--project` finds the session registered for that project; `--socket` names a
+//! `--project` finds the editor that has that project open; `--socket` names a
 //! socket outright, and with `--project` also checks which project it has open.
-//! A missing or ambiguous target is an error rather than a guess.
+//! A missing target is an error rather than a guess.
 //! `ACACIA_EDITOR_MCP_HTTP_TOKEN=<token>` sets the bearer token HTTP requests
 //! must carry, and `ACACIA_EDITOR_MCP_HTTP_READ_TOKEN=<token>` one that can only
 //! read; they are taken from the environment only, so they never show in a
@@ -36,7 +36,8 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use acacia_editor_client::{EditorClient, HostMode, Target, resolve_target};
+use acacia_editor_client::{EditorClient, Target, resolve_target};
+use acacia_editor_protocol::editor_lock::HostMode;
 use rmcp::ServiceExt;
 
 use server::EditorMcpServer;
@@ -84,9 +85,7 @@ async fn run() -> Result<(), String> {
     .map_err(|err| format!("failed to initialize tracing: {err}"))?;
     let started = std::time::Instant::now();
     tracing::info!(target: "acacia::mcp", "mcp startup resolving target");
-    let client = resolve_target(options.socket, options.target)
-        .await
-        .map_err(|error| error.to_string())?;
+    let client = resolve_target(options.socket, options.target).map_err(|error| error.to_string())?;
     tracing::info!(
         target: "acacia::mcp",
         elapsed_ms = started.elapsed().as_secs_f64() * 1000.0,

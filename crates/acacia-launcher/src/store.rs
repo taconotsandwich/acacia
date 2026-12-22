@@ -90,8 +90,7 @@ impl LauncherStore {
         self.paths.launcher_cache_dir()
     }
 
-    /// Where an editor opening `project` reports its start, and holds the lock
-    /// that says it runs.
+    /// Where an editor opening `project` reports its start.
     pub fn startup_files(&self, project: &Path) -> StartupFiles {
         StartupFiles::in_dir(self.paths.project_state_dir(project).join("startup"))
     }

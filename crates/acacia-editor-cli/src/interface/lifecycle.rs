@@ -1,10 +1,10 @@
 use crate::error::EditorCliError as Error;
-use acacia_editor_client::{EditorClient, HostMode, Target, registered_sessions};
+use acacia_editor_client::{EditorClient, Target};
 use acacia_editor_protocol::{
     EditorHostResponse,
-    agentic::{SessionRegistration, session_record_path, sessions_dir},
+    agentic::SessionRegistration,
+    editor_lock::{EditorLockError, EditorRecord, HostMode, OpenEditor, editor_dir, ensure_closed, find_editor},
 };
-use acacia_file_lock::FileLock;
 use std::{
     os::unix::process::CommandExt,
     path::{Path, PathBuf},
@@ -14,6 +14,9 @@ use std::{
 /// How long a session started for a detached run waits for more work. Nobody is
 /// holding it open, and its results stay readable after it has stopped.
 const DETACHED_IDLE_TIMEOUT: Duration = Duration::from_secs(15 * 60);
+
+/// The time between two looks at an editor that is starting or stopping.
+const LOOK_INTERVAL: Duration = Duration::from_millis(100);
 
 pub(super) fn ephemeral_socket() -> PathBuf {
     static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -31,41 +34,62 @@ pub(super) async fn start_session(
     idle_timeout: Option<Duration>,
 ) -> Result<(), Error> {
     let project = project.canonicalize()?;
+    ensure_closed(&project)?;
     super::output(spawn_session(&project, socket.unwrap_or_else(ephemeral_socket), idle_timeout).await?)
 }
 
 /// The socket of the session detached work belongs to: the one already serving
 /// `project`, or one started now, which stops itself when it runs out of work.
+///
+/// Detached runs started together share one session: the project's editor lock
+/// lets one of the hosts they start through, and the others find that one.
 pub(super) async fn session_for_detached_run(project: &Path, idle_timeout: Option<Duration>) -> Result<PathBuf, Error> {
     let project = project.canonicalize()?;
-    let directory = sessions_dir(&project);
-    std::fs::create_dir_all(&directory)?;
-    let starting = std::fs::File::create(directory.join("starting.lock"))?;
-    // Until the new session is registered, so that detached runs started together
-    // share one session instead of each editing a world of its own. Nothing else
-    // on this thread has anything to do while waiting.
-    let _starting = FileLock::lock(starting)?;
-    let target = Target {
-        mode: HostMode::Headless,
-        project: Some(project.clone()),
-        session: None,
-    };
-    let sessions = registered_sessions(&target).await?;
-    match sessions.as_slice() {
-        [] => {}
-        [session] => return Ok(session.socket_path().to_owned()),
-        _ => return Err(Error::MultipleMatchingSessions),
-    }
     let idle_timeout = idle_timeout.unwrap_or(DETACHED_IDLE_TIMEOUT);
-    let socket = ephemeral_socket();
-    let started = spawn_session(&project, socket.clone(), Some(idle_timeout)).await?;
-    let started: SessionRegistration = serde_json::to_value(&started.value).and_then(serde_json::from_value)?;
-    eprintln!(
-        "Started headless session {}; it stops after {} seconds with nothing to do",
-        started.session,
-        idle_timeout.as_secs()
-    );
-    Ok(socket)
+    loop {
+        match find_editor(&project)? {
+            Some(OpenEditor {
+                record:
+                    Some(EditorRecord {
+                        mode: HostMode::Headless,
+                        endpoint: Some(endpoint),
+                        ..
+                    }),
+            }) => return Ok(endpoint.socket),
+            Some(
+                editor @ OpenEditor {
+                    record: Some(EditorRecord {
+                        mode: HostMode::Live, ..
+                    }),
+                },
+            ) => return Err(EditorLockError::AlreadyOpen { project, editor }.into()),
+            Some(_) => tokio::time::sleep(LOOK_INTERVAL).await,
+            None => {
+                let socket = ephemeral_socket();
+                let started = match spawn_session(&project, socket.clone(), Some(idle_timeout)).await {
+                    Err(Error::HostExitedDuringStartup { .. }) if find_editor(&project)?.is_some() => continue,
+                    started => started?,
+                };
+                let started: SessionRegistration =
+                    serde_json::to_value(&started.value).and_then(serde_json::from_value)?;
+                eprintln!(
+                    "Started headless session {}; it stops after {} seconds with nothing to do",
+                    started.session,
+                    idle_timeout.as_secs()
+                );
+                return Ok(socket);
+            }
+        }
+    }
+}
+
+/// Wait until the editor process `pid` has let go of `project`, so that the next
+/// command can open it.
+pub(super) async fn wait_until_closed(project: &Path, pid: u32) -> Result<(), Error> {
+    while find_editor(project)?.is_some_and(|editor| editor.record.is_none_or(|record| record.pid == pid)) {
+        tokio::time::sleep(LOOK_INTERVAL).await;
+    }
+    Ok(())
 }
 
 fn staging_log_path(directory: &Path) -> PathBuf {
@@ -90,8 +114,8 @@ fn rename_host_log(staging_log: PathBuf, directory: &Path, host_pid: u32) -> Pat
     }
 }
 
-/// Start a session's own host process, and answer once it is serving and any
-/// later command can find it.
+/// Start a session's own host process, and answer once the editor record of the
+/// project names it, so that any later command can find it.
 ///
 /// No deadline: a first start downloads the pinned .NET SDK for as long as the
 /// network takes, and the host bounds that itself. A host that fails exits.
@@ -110,7 +134,7 @@ async fn spawn_session(
     if socket.try_exists()? {
         return Err(Error::SocketAlreadyExists { path: socket });
     }
-    let directory = sessions_dir(project);
+    let directory = editor_dir(project);
     std::fs::create_dir_all(&directory)?;
     let staging_log = staging_log_path(&directory);
     let stderr = std::fs::File::create(&staging_log)?;
@@ -159,34 +183,26 @@ async fn spawn_session(
                 log,
             });
         }
-        if let Ok(Ok(response)) = tokio::time::timeout(
-            Duration::from_millis(500),
-            client.invoke(
-                acacia_editor_protocol::routes::api::AGENTIC_SESSION,
-                serde_json::json!({}),
-            ),
-        )
-        .await
+        let answers = find_editor(project)?
+            .and_then(|editor| editor.record)
+            .is_some_and(|record| record.pid == child.id() && record.endpoint.is_some());
+        if answers
+            && let Ok(mut response) = client
+                .invoke(
+                    acacia_editor_protocol::routes::api::AGENTIC_SESSION,
+                    serde_json::json!({}),
+                )
+                .await
             && response.is_success()
         {
-            let mut response = response;
             let mut registration: SessionRegistration =
                 serde_json::to_value(&response.value).and_then(serde_json::from_value)?;
-            if registration.pid != Some(child.id()) {
-                let _ = child.kill();
-                let _ = child.wait();
-                return Err(Error::SocketOwnedByAnotherHost);
-            }
-            // The host answers before it registers, and a session nothing
-            // can find is not yet started.
-            if session_record_path(project, &registration.session).exists() {
-                registration.socket = Some(socket);
-                let value = serde_json::to_value(&registration)?;
-                response.value = Some(acacia_editor_protocol::EditorHostValue::from_json(value));
-                return Ok(response);
-            }
+            registration.socket = Some(socket);
+            let value = serde_json::to_value(&registration)?;
+            response.value = Some(acacia_editor_protocol::EditorHostValue::from_json(value));
+            return Ok(response);
         }
-        tokio::time::sleep(Duration::from_millis(100)).await;
+        tokio::time::sleep(LOOK_INTERVAL).await;
     }
 }
 

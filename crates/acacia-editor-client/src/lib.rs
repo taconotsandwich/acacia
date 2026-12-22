@@ -18,7 +18,7 @@ use std::path::{Path, PathBuf};
 mod error;
 mod target;
 pub use error::EditorClientError;
-pub use target::{registered_sessions, resolve_target, HostMode, Target};
+pub use target::{resolve_target, Target};
 
 use acacia_editor_protocol::{
     decode_response, encode_request, routes::RouteKind, EditorHostRequest, EditorHostResponse,

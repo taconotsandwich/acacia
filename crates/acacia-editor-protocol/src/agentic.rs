@@ -15,15 +15,6 @@ pub const MAX_RUN_MAX_BYTES: usize = 8 * 1024 * 1024;
 pub const DEFAULT_OBSERVE_LIMIT: usize = 64;
 pub const MAX_OBSERVE_LIMIT: usize = 128;
 pub const MAX_OBSERVE_WAIT_MS: u64 = 30_000;
-pub const SESSIONS_DIR: &str = ".acacia/editor/sessions";
-
-pub fn sessions_dir(project: &std::path::Path) -> std::path::PathBuf {
-    project.join(SESSIONS_DIR)
-}
-
-pub fn session_record_path(project: &std::path::Path, session: &str) -> std::path::PathBuf {
-    sessions_dir(project).join(format!("{session}.json"))
-}
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]

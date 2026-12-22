@@ -79,6 +79,7 @@ mod node_asset;
 mod package_manifest_refresh;
 #[path = "project/paths.rs"]
 mod paths;
+mod project_lock;
 #[path = "project/script_freshness.rs"]
 mod script_freshness;
 #[path = "project/scripts/mod.rs"]
@@ -160,6 +161,8 @@ pub use paths::{
     normalize_asset_stem, open_project_dir_from_state, registry_source_file, resolve_asset_source_file,
     source_path_from_registry_path, writable_project_relative_file, write_project_file_atomically,
 };
+pub(crate) use project_lock::ProjectClaim;
+pub use project_lock::ProjectLock;
 pub use script_freshness::{ScriptBuildState, built_script_assembly, script_build_state};
 pub use scripts::DATA_MANIFEST_FILE;
 pub(crate) use scripts::DATA_MANIFEST_SCHEMA;

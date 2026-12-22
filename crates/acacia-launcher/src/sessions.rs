@@ -1,5 +1,7 @@
 use std::path::Path;
 
+use acacia_editor_protocol::editor_lock::find_editor;
+
 use crate::LauncherError;
 use crate::config::LauncherConfig;
 use crate::project::expand_user_path;
@@ -13,7 +15,7 @@ pub fn delete_project<T: Trash>(
 ) -> Result<(), LauncherError> {
     let path = expand_user_path(path.as_ref())?;
     clean_inactive_sessions(config);
-    if editor_running(store, config, &path)? {
+    if editor_running(config, &path)? {
         return Err(LauncherError::ProjectInUse(path.display().to_string()));
     }
     if !path.exists() {
@@ -35,7 +37,7 @@ pub fn unregister_project(
 ) -> Result<(), LauncherError> {
     let path = expand_user_path(path.as_ref())?;
     clean_inactive_sessions(config);
-    if editor_running(store, config, &path)? {
+    if editor_running(config, &path)? {
         return Err(LauncherError::ProjectInUse(path.display().to_string()));
     }
     remove_project_records(config, &path);
@@ -46,11 +48,11 @@ pub fn unregister_project(
 }
 
 /// Whether an editor has the project at `path` open: a session a launcher
-/// started still runs, or an editor holds the project's startup lock. The
-/// lock also finds the editors whose session is not on record, such as one
-/// whose session another launcher wrote over when it saved, or one started
-/// while the state file was set aside.
-pub fn editor_running(store: &LauncherStore, config: &LauncherConfig, path: &Path) -> Result<bool, LauncherError> {
+/// started still runs, or an editor, windowed or headless, holds the project's
+/// lock. The session finds an editor that has not taken the lock yet; the lock
+/// finds every editor no session is on record for, such as one no launcher
+/// started.
+pub fn editor_running(config: &LauncherConfig, path: &Path) -> Result<bool, LauncherError> {
     if config
         .active_sessions
         .iter()
@@ -58,11 +60,11 @@ pub fn editor_running(store: &LauncherStore, config: &LauncherConfig, path: &Pat
     {
         return Ok(true);
     }
-    let files = store.startup_files(path);
-    files.editor_running().map_err(|source| LauncherError::StartupDir {
-        path: files.dir().display().to_string(),
+    let editor = find_editor(path).map_err(|source| LauncherError::EditorLock {
+        path: path.display().to_string(),
         source,
-    })
+    })?;
+    Ok(editor.is_some())
 }
 
 fn remove_project_records(config: &mut LauncherConfig, path: &Path) {

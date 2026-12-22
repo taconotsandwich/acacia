@@ -1,23 +1,7 @@
 use crate::{EditorClient, EditorClientError};
-use acacia_editor_protocol::agentic::{sessions_dir, SessionRegistration};
-use serde::{Deserialize, Serialize};
+use acacia_editor_protocol::agentic::SessionRegistration;
+use acacia_editor_protocol::editor_lock::{find_editor, HostMode};
 use std::path::{Path, PathBuf};
-
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum HostMode {
-    Live,
-    Headless,
-}
-
-impl HostMode {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Live => "live",
-            Self::Headless => "headless",
-        }
-    }
-}
 
 #[derive(Clone, Debug)]
 pub struct Target {
@@ -60,73 +44,37 @@ fn canonical(path: &Path) -> Result<PathBuf, EditorClientError> {
         })
 }
 
-pub async fn resolve_target(socket: Option<PathBuf>, target: Target) -> Result<EditorClient, EditorClientError> {
+/// The editor `target` names: the one that answers on `socket`, or else the one
+/// that has the project open. The editor's own answer is checked against
+/// `target` before each targeted request.
+pub fn resolve_target(socket: Option<PathBuf>, target: Target) -> Result<EditorClient, EditorClientError> {
     if let Some(socket) = socket {
         return Ok(EditorClient::targeted(socket, target));
     }
-    let mut matches = registered_sessions(&target).await?;
-    match matches.len() {
-        1 => Ok(matches.remove(0)),
-        0 => Err(EditorClientError::NoMatchingSession { mode: target.mode }),
-        _ => Err(EditorClientError::MultipleMatchingSessions),
-    }
-}
-
-/// The running sessions `target` matches among those its project has registered.
-/// Finding none is an answer here; [`resolve_target`] is what makes it an error.
-pub async fn registered_sessions(target: &Target) -> Result<Vec<EditorClient>, EditorClientError> {
     let project = target
         .project
         .as_ref()
         .ok_or(EditorClientError::MissingTargetSelector)?;
-    let directory = sessions_dir(project);
-    let entries = match std::fs::read_dir(&directory) {
-        Ok(entries) => entries,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(source) => {
-            return Err(EditorClientError::ReadSessionsDir {
-                path: directory,
-                source,
-            });
-        }
-    };
-    let mut matches = Vec::new();
-    for entry in entries {
-        let path = entry
-            .map_err(|source| EditorClientError::ReadSessionsDir {
-                path: directory.clone(),
-                source,
-            })?
-            .path();
-        if path.extension().is_none_or(|ext| ext != "json") {
-            continue;
-        }
-        let record: SessionRegistration = match std::fs::read(&path)
-            .ok()
-            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-        {
-            Some(record) => record,
-            None => continue,
-        };
-        if target.validate(&record).is_err() {
-            continue;
-        }
-        let Some(socket) = record.socket else {
-            continue;
-        };
-        let mut candidate = EditorClient::targeted(socket, target.clone());
-        if tokio::time::timeout(
-            std::time::Duration::from_secs(2),
-            candidate.invoke(
-                acacia_editor_protocol::routes::api::AGENTIC_SESSION,
-                serde_json::json!({}),
-            ),
-        )
-        .await
-        .is_ok_and(|result| result.is_ok_and(|response| response.is_success()))
-        {
-            matches.push(candidate);
-        }
+    let open = find_editor(project).map_err(|source| EditorClientError::EditorLock {
+        project: project.clone(),
+        source,
+    })?;
+    let endpoint = open
+        .and_then(|editor| editor.record)
+        .filter(|record| record.mode == target.mode)
+        .and_then(|record| record.endpoint)
+        .filter(|endpoint| {
+            target
+                .session
+                .as_ref()
+                .is_none_or(|session| *session == endpoint.session)
+        });
+    match endpoint {
+        Some(endpoint) => Ok(EditorClient::targeted(endpoint.socket, target)),
+        None => Err(EditorClientError::NoMatchingSession { mode: target.mode }),
     }
-    Ok(matches)
 }
+
+#[cfg(test)]
+#[path = "tests/target.rs"]
+mod tests;

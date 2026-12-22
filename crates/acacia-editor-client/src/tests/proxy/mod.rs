@@ -5,7 +5,7 @@
 //! an editor or an MCP session in the way.
 
 use super::*;
-use acacia_editor_protocol::routes::api;
+use acacia_editor_protocol::{editor_lock::HostMode, routes::api};
 
 use serde_json::{json, Value};
 use tokio::net::UnixListener;

@@ -52,7 +52,8 @@ Package: `acacia-editor`. Zone: tooling.
 
 - `EditorSession`: the single owner of authoring state; the workspace
   domain swaps state, import service and file history together when a
-  project is replaced.
+  project is replaced, and the editor lock with them through its
+  `project::ProjectLock`; a bare session takes no lock.
 - `EditorHost`: a stateless dispatcher over a session.
 - `SnapshotHandle`: a versioned shared slot holding the latest
   `EditorPanelSnapshot`.

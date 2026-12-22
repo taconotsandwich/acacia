@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex};
 use std::task::Waker;
 
 use acacia_core::GraphicsBackendPreference;
+use acacia_editor_protocol::editor_lock::{OpenEditor, find_editor};
 use acacia_editor_protocol::startup::snapshot::{StartupSnapshot, StartupVerdict, StepDuration};
 use acacia_editor_protocol::startup::{StartupFiles, unix_now_ms};
 use acacia_engine_packages::EditorPackageBuildManifest;
@@ -149,17 +150,17 @@ impl LauncherController {
                 });
             }
         }
-        let running = editor_running(&self.store, &self.config, path).unwrap_or(false);
+        let running = editor_running(&self.config, path).unwrap_or(false);
         running.then(|| EditorOpen {
-            since_ms: self
-                .store
-                .startup_files(path)
-                .read_current()
-                .ok()
-                .flatten()
-                .as_ref()
-                .and_then(ready_at),
+            since_ms: self.opened_at(path),
         })
+    }
+    /// When the editor that holds the lock of the project at `path` finished
+    /// opening it, if it reports its start.
+    fn opened_at(&self, path: &Path) -> Option<u64> {
+        let editor = find_editor(path).ok()??.record?;
+        let snapshot = self.store.startup_files(path).read_current().ok()??;
+        (snapshot.pid == editor.pid).then(|| ready_at(&snapshot))?
     }
     pub fn wizard(&self) -> &ProjectWizard {
         &self.wizard
@@ -176,8 +177,7 @@ impl LauncherController {
     pub fn select(&mut self, index: i32) {
         self.selected = self.projects.get(index as usize).map(|project| project.path.clone());
     }
-    /// Scan the projects again, and follow the editors an earlier launcher
-    /// started on them.
+    /// Scan the projects again, and follow the editors that have them open.
     pub fn refresh(&mut self) {
         // A refresh also forgets the editors that have exited since the last
         // one. A failed save keeps their sessions on disk until a later save,
@@ -224,7 +224,7 @@ impl LauncherController {
     /// invalid pick leaves the existing entry in the list.
     pub fn relocate(&mut self, old_path: &Path, new_path: PathBuf) -> Result<ProjectInfo, LauncherError> {
         let old_path = expand_user_path(old_path)?;
-        if editor_running(&self.store, &self.config, &old_path)? {
+        if editor_running(&self.config, &old_path)? {
             return Err(LauncherError::ProjectInUse(old_path.display().to_string()));
         }
         let project = register_project(&self.store, &mut self.config, new_path)?;
@@ -372,11 +372,13 @@ impl LauncherController {
         std::mem::take(&mut *self.news.lock().unwrap())
     }
 
-    /// Follow the editors an earlier launcher started on the listed projects,
+    /// Follow the editors this launcher did not start on the listed projects,
     /// found by the lock each holds. One still starting is followed as it
     /// reports, and cannot be cancelled from here; one that opened is
-    /// followed until it closes. A start that failed, or whose snapshot
-    /// cannot be read, is not followed.
+    /// followed until it closes. An editor no launcher started reports no
+    /// start, so it counts as open; the snapshot beside it is another
+    /// editor's. A start that failed, or whose snapshot cannot be read, is
+    /// not followed.
     fn reattach(&mut self) {
         let paths: Vec<PathBuf> = self
             .projects
@@ -385,14 +387,13 @@ impl LauncherController {
             .filter(|path| !self.openings.contains_key(path))
             .collect();
         for path in paths {
-            let files = self.store.startup_files(&path);
-            if !files.editor_running().unwrap_or(false) {
+            let Ok(Some(OpenEditor { record: Some(editor) })) = find_editor(&path) else {
                 continue;
-            }
+            };
+            let files = self.store.startup_files(&path);
             let mut progress = OpeningProgress::new(false, unix_now_ms());
             match files.read_current() {
-                Ok(None) => {}
-                Ok(Some(snapshot)) => {
+                Ok(Some(snapshot)) if snapshot.pid == editor.pid => {
                     match snapshot.verdict {
                         None => {}
                         Some(StartupVerdict::Ready { .. }) => {
@@ -402,6 +403,7 @@ impl LauncherController {
                     }
                     progress.snapshot = Some(snapshot);
                 }
+                Ok(_) => progress.outcome = Some(OpeningOutcome::Ready),
                 Err(_) => continue,
             }
             let history = read_history(&files);
@@ -446,6 +448,7 @@ impl LauncherController {
                 Some(outcome) => outcome,
                 None => {
                     let followed = Followed {
+                        project: &project,
                         files: &files,
                         log: &log,
                         log_start,
@@ -464,7 +467,7 @@ impl LauncherController {
             if progress.lock().unwrap().exited {
                 return;
             }
-            let crash = wait_exit(&files, &mut editor, &stop);
+            let crash = wait_exit(&project, &mut editor, &stop);
             progress.lock().unwrap().exited = true;
             if outcome == OpeningOutcome::Ready {
                 news.lock().unwrap().push((project, EditorNews::Closed { crash }));

@@ -36,6 +36,9 @@ pub enum LauncherError {
     #[error("editor executable was not found next to the launcher: {0}")]
     EditorNotFound(String),
 
+    #[error("could not tell whether an editor has the project at {path} open: {source}")]
+    EditorLock { path: String, source: std::io::Error },
+
     #[error("could not use the editor startup directory {path}: {source}")]
     StartupDir { path: String, source: std::io::Error },
 

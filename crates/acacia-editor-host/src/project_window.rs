@@ -5,7 +5,9 @@ use std::process::{Child, Command};
 use acacia_editor::host::LauncherProjectCommand;
 use acacia_editor::recent::{LauncherProjectResult, LauncherServiceError};
 use acacia_editor::session::EditorSession;
+use acacia_editor_protocol::editor_lock::{EditorLockError, ensure_closed};
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, routes::LauncherRoute};
+use acacia_project::manifest::normalize_project_dir_input;
 
 pub mod workflow;
 
@@ -23,6 +25,9 @@ pub struct ProjectWindowCoordinator {
 
 #[derive(Debug, thiserror::Error)]
 pub enum ProjectWindowError {
+    /// An editor has the project open, or its lock could not be read.
+    #[error(transparent)]
+    EditorLock(#[from] EditorLockError),
     #[error("project validation or scaffolding failed: {0}")]
     Project(#[source] Box<LauncherServiceError>),
     #[error("the project was prepared but its editor window could not start: {source}")]
@@ -50,12 +55,17 @@ impl ProjectWindowCoordinator {
     }
 
     /// Validate and record an existing project before launching its editor.
-    /// The supplied session remains loaded with its current project.
+    /// The supplied session remains loaded with its current project. A project
+    /// that is open already is refused here, where the user sees why: the
+    /// editor launched on it would be refused by the project's lock and exit.
     pub fn open(
         &self,
         session: &mut EditorSession,
         project_root: &Path,
     ) -> Result<LauncherProjectResult, ProjectWindowError> {
+        if let Ok(project_dir) = normalize_project_dir_input(project_root) {
+            ensure_closed(&project_dir)?;
+        }
         let result = session
             .open_project_for_new_window(project_root)
             .map_err(|error| ProjectWindowError::Project(Box::new(error)))?;
@@ -94,6 +104,7 @@ impl ProjectWindowCoordinator {
         };
         match result {
             Ok(result) => command.success_response(result),
+            Err(ProjectWindowError::EditorLock(error)) => command.failure_response(EditorHostErrorKind::State, error),
             Err(ProjectWindowError::Project(error)) => command.service_error_response(*error),
             Err(ProjectWindowError::Spawn { source, .. }) => command.failure_response(EditorHostErrorKind::IO, source),
         }

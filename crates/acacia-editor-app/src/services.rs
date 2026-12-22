@@ -1,11 +1,12 @@
 use std::{cell::RefCell, path::Path, rc::Rc};
 
 use acacia_console::LogCollectorReceiver;
+use acacia_editor::project::ProjectLock;
 use acacia_editor_host::{
     editor_services::{EditorServiceInputs, EditorServices, EditorServicesInitError},
     startup::{EditorStartupError, create_dock, prepare_editor},
 };
-use acacia_editor_protocol::startup::StartupStep;
+use acacia_editor_protocol::{editor_lock::EditorPresence, startup::StartupStep};
 use acacia_gpu::GpuDevice;
 
 #[derive(Debug)]
@@ -32,8 +33,11 @@ impl std::error::Error for EditorServicesCreateError {
     }
 }
 
+/// Open `project` in a session that takes over `presence`, the editor lock of
+/// that project. An editor that recovers without its project releases it.
 pub fn create(
     project: &Path,
+    presence: EditorPresence,
     logs: LogCollectorReceiver,
     startup: &crate::startup::EditorStartup,
     gpu: GpuDevice,
@@ -43,11 +47,13 @@ pub fn create(
     // The dock resolves the user's folders once; the session keeps its recent
     // projects there too.
     let dock = create_dock();
-    let prepared = prepare_editor(project, false, dock.user_paths(), &|event| startup.report(event))
+    let mut prepared = prepare_editor(project, false, dock.user_paths(), &|event| startup.report(event))
         .map_err(|error| EditorServicesCreateError::Prepare(Box::new(error)))?;
     if let Some(failure) = &prepared.failure {
         startup.failed(failure.to_string());
+        presence.release();
     }
+    prepared.session.set_project_lock(ProjectLock::of(presence));
     startup.step(StartupStep::Renderers);
     #[cfg(feature = "editor-package-acacia-rendering3d")]
     let (session, world_views) = {

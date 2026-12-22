@@ -1,4 +1,4 @@
-use acacia_editor_protocol::startup::report::StartupReport;
+use acacia_editor_protocol::editor_lock::{EditorLock, EditorRecord, HostMode, lock_path, record_path};
 
 use super::*;
 use crate::config::EditorSession;
@@ -87,7 +87,7 @@ fn a_project_with_a_running_session_is_neither_unregistered_nor_trashed() {
     assert_eq!(config.known_projects.len(), 1);
 }
 
-/// An editor whose session is not on record, such as one another launcher
+/// An editor whose session is not on record, such as one no launcher
 /// started, still holds the project's lock. The test holding it stands in
 /// for that editor, since a lock is per open file.
 #[test]
@@ -96,7 +96,7 @@ fn a_project_whose_lock_is_held_is_neither_unregistered_nor_trashed() {
     let store = LauncherStore::at(temp.path().join("state"));
     let mut config = store.load_config().unwrap().config;
     let path = project(&store, &mut config, temp.path(), "locked");
-    let editor = StartupReport::to_dir(store.startup_files(&path), 1).unwrap();
+    let editor = EditorLock::acquire(&path, HostMode::Live).unwrap();
     let trash = MockTrash::new();
 
     assert!(matches!(
@@ -119,6 +119,7 @@ fn an_editor_runs_while_its_session_runs_or_it_holds_the_lock() {
     let mut config = store.load_config().unwrap().config;
     let by_session = temp.path().join("by-session");
     let by_lock = temp.path().join("by-lock");
+    std::fs::create_dir(&by_lock).unwrap();
     let stale = temp.path().join("stale");
     config.active_sessions.push(EditorSession {
         project_path: by_session.clone(),
@@ -128,14 +129,44 @@ fn an_editor_runs_while_its_session_runs_or_it_holds_the_lock() {
         project_path: stale.clone(),
         pid: exited_pid(),
     });
-    let editor = StartupReport::to_dir(store.startup_files(&by_lock), 1).unwrap();
+    assert!(editor_running(&config, &by_session).unwrap());
+    assert!(!editor_running(&config, &stale).unwrap());
+    assert!(!editor_running(&config, &temp.path().join("never-opened")).unwrap());
+    for mode in [HostMode::Live, HostMode::Headless] {
+        let editor = EditorLock::acquire(&by_lock, mode).unwrap();
+        assert!(editor_running(&config, &by_lock).unwrap(), "{mode:?}");
+        drop(editor);
+        assert!(!editor_running(&config, &by_lock).unwrap(), "{mode:?}");
+    }
+}
 
-    assert!(editor_running(&store, &config, &by_session).unwrap());
-    assert!(editor_running(&store, &config, &by_lock).unwrap());
-    assert!(!editor_running(&store, &config, &stale).unwrap());
-    assert!(!editor_running(&store, &config, &temp.path().join("never-opened")).unwrap());
-    drop(editor);
-    assert!(!editor_running(&store, &config, &by_lock).unwrap());
+#[test]
+fn a_record_beside_a_free_lock_is_no_running_editor() {
+    let temp = tempfile::tempdir().unwrap();
+    drop(EditorLock::acquire(temp.path(), HostMode::Live).unwrap());
+    let record = EditorRecord {
+        pid: std::process::id(),
+        mode: HostMode::Live,
+        endpoint: None,
+    };
+    std::fs::write(record_path(temp.path()), serde_json::to_vec(&record).unwrap()).unwrap();
+
+    assert!(!editor_running(&LauncherConfig::default(), temp.path()).unwrap());
+}
+
+#[cfg(unix)]
+#[test]
+fn a_lock_that_cannot_be_probed_says_so() {
+    let temp = tempfile::tempdir().unwrap();
+    let lock = lock_path(temp.path());
+    std::fs::create_dir_all(lock.parent().unwrap()).unwrap();
+    std::os::unix::fs::symlink(&lock, &lock).unwrap();
+
+    let error = editor_running(&LauncherConfig::default(), temp.path()).unwrap_err();
+    assert!(
+        matches!(&error, LauncherError::EditorLock { path, .. } if *path == temp.path().display().to_string()),
+        "{error}"
+    );
 }
 
 #[test]

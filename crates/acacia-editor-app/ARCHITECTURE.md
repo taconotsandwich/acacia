@@ -13,13 +13,14 @@ Package: `acacia-editor`. Zone: tooling.
   startup world, UI documents and two native plugins: this crate and the
   `acacia-editor-ui` script crate.
 - Registers the `acacia-editor` `ApplicationPlugin`, whose `install`
-  resolves the startup project, spawns the `SessionThread` with the
-  editor services, activates extensions and runs session frames every
-  `SESSION_FRAME_INTERVAL`.
+  takes the editor lock of the project it was started on (`Opening`),
+  spawns the `SessionThread` with the editor services, activates
+  extensions and runs session frames every `SESSION_FRAME_INTERVAL`.
 - Exposes `SessionHandle`, the window resources and the editor UI
   resources to native scripts.
 - Opens the live control endpoint (`--serve`), or one named after the
-  process so `acacia editor live` can find it.
+  process; the editor record of the project names it for
+  `acacia editor live`.
 - Reports its start to the launcher that started it (`EditorStartup`):
   each step from boot to the window, then Ready once the shell document
   shows, into the directory `ACACIA_EDITOR_STARTUP_DIR` names.
@@ -39,6 +40,7 @@ Package: `acacia-editor`. Zone: tooling.
 | Path | Responsibility |
 |---|---|
 | `src/lib.rs` | The `APPLICATION_PLUGINS` entry, `install_editor` and the editor registry |
+| `src/opening.rs` | `Opening`: the startup project and its editor lock |
 | `src/services.rs`, `src/startup.rs`, `src/arguments.rs` | Service construction, startup reporting, command line |
 | `src/control.rs` | The control endpoint (Unix only) |
 | `src/native_windows.rs` | Floating panel windows; drag, actions and session sync in `src/native_windows/` |
@@ -55,16 +57,18 @@ Package: `acacia-editor`. Zone: tooling.
 - `EDITOR`: the `ApplicationPlugin` named `acacia-editor`; a failed
   install is reported to the launcher as the start's failure and fails
   the app.
-- `EditorStartup`: the editor's `StartupReport`, a resource for the
-  app's life so the editor lock lives as long. Service construction and
-  extension startup report the Packages to Layout steps through it, and
-  `install` reports Window.
+- `Opening`: what the command line asks for, with the `EditorPresence`
+  that holds the project's lock; the session takes the presence over.
+- `EditorStartup`: the editor's `StartupReport`, a resource. Service
+  construction and extension startup report the Packages to Layout steps
+  through it, and `install` reports Window.
 - `SurfaceSources`: where the UI samples each surface's frames, as the
   World View that renders it publishes them.
-- `EditorArgsError`, `ControlInstallError`, `EditorServicesCreateError`,
-  `EditorUIDocumentError`, `TearoffWorkloadError`: error enums for CLI
-  argument parsing, control endpoint installation, service creation,
-  editor UI document loading, and tearoff benchmark workloads.
+- `EditorArgsError`, `OpeningError`, `ControlInstallError`,
+  `EditorServicesCreateError`, `EditorUIDocumentError`,
+  `TearoffWorkloadError`: error enums for CLI argument parsing, taking
+  the project, control endpoint installation, service creation, editor UI
+  document loading, and tearoff benchmark workloads.
 
 ## Invariants and decisions
 
@@ -81,9 +85,12 @@ Package: `acacia-editor`. Zone: tooling.
 5. A failed floating window returns its panel to the dock before the
    failure is reported.
 6. No unsafe code: the crate forbids it.
-7. An editor started without `ACACIA_EDITOR_STARTUP_DIR`, as from the
-   command line, reports nothing and takes no lock. One whose report
-   cannot open logs a warning and starts anyway.
+7. Every windowed editor holds its project's lock, whoever started it:
+   a second one fails before it opens anything, names the editor that has
+   the project, and leaves that editor's startup report alone. One started
+   without `ACACIA_EDITOR_STARTUP_DIR`, as from the command line, reports
+   nothing; one whose report cannot open logs a warning and starts anyway.
+   An editor whose project did not open lets go of the lock.
 8. Asset tile thumbnails in `assets/ui/editor.html` take their height
    from `asset-thumbnail-h`, which follows the browser zoom; the Asset
    Preview panel's image and overlay take `asset-preview-x`, `-y`, `-w`
@@ -117,8 +124,8 @@ Package: `acacia-editor`. Zone: tooling.
 ## Testing
 
 - `src/tests/`: arguments, asset images, chrome, the editor driver, editor
-  UI documents, native dialogs and windows, session presentation, startup
-  reporting and surfaces. Other crates' tests include the editor driver
+  UI documents, native dialogs and windows, taking the project,
+  session presentation, startup reporting and surfaces. Other crates' tests include the editor driver
   by path; it routes menu shortcuts with Control as the primary modifier
   on every host, so their results do not depend on the host.
 - `tests/integration/`: play overlay, photometric exposure and texture

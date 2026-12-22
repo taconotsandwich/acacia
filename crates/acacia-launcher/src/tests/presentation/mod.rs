@@ -3,6 +3,7 @@ use std::fs;
 use std::process::{Child, Command};
 use std::time::{Duration, Instant};
 
+use acacia_editor_protocol::editor_lock::{EditorLock, HostMode};
 use acacia_editor_protocol::startup::report::StartupReport;
 use acacia_editor_protocol::startup::{StartupEvent, StartupStep};
 
@@ -220,10 +221,29 @@ fn with_project(root: &Path, name: &str) -> (LauncherController, PathBuf) {
     (controller, path)
 }
 
-/// A report on the project at `path`, held by the test in the place of an
-/// editor, since a lock is per open file.
+/// The report the editor `pid` keeps of its start on the project at `path`.
 fn editor_report(controller: &LauncherController, path: &Path, pid: u32) -> StartupReport {
     StartupReport::to_dir(controller.store.startup_files(path), pid).unwrap()
+}
+
+/// The test in the place of an editor that has a project open, since a lock is
+/// per open file. Dropping it closes the project.
+struct TestEditor {
+    report: StartupReport,
+    _lock: EditorLock,
+}
+
+impl TestEditor {
+    fn open(controller: &LauncherController, path: &Path) -> Self {
+        Self {
+            _lock: EditorLock::acquire(path, HostMode::Live).unwrap(),
+            report: editor_report(controller, path, std::process::id()),
+        }
+    }
+
+    fn record(&self, event: StartupEvent) {
+        self.report.record(event);
+    }
 }
 
 /// The news, once there are at least `count` of them.
@@ -255,9 +275,9 @@ fn follow_spawned(controller: &mut LauncherController, path: &Path, child: Child
 fn a_restarted_launcher_follows_an_editor_still_opening_by_its_lock() {
     let root = tempfile::tempdir().unwrap();
     let (mut controller, path) = with_project(root.path(), "opening-project");
-    let report = editor_report(&controller, &path, 4242);
-    report.record(step(StartupStep::Boot));
-    report.record(step(StartupStep::Import));
+    let editor = TestEditor::open(&controller, &path);
+    editor.record(step(StartupStep::Boot));
+    editor.record(step(StartupStep::Import));
 
     controller.refresh();
 
@@ -269,7 +289,7 @@ fn a_restarted_launcher_follows_an_editor_still_opening_by_its_lock() {
     assert!(!opening.cancellable);
     assert!(!controller.stop_editor(&path), "it is not this launcher's");
 
-    drop(report);
+    drop(editor);
     let news = news(&mut controller, 1);
     assert_eq!(
         news,
@@ -292,26 +312,40 @@ fn a_restarted_launcher_follows_an_editor_still_opening_by_its_lock() {
 }
 
 #[test]
-fn a_restarted_launcher_shows_an_editor_that_has_not_reported_as_starting() {
+fn an_editor_that_reports_no_start_counts_as_open_until_it_closes() {
     let root = tempfile::tempdir().unwrap();
-    let (mut controller, path) = with_project(root.path(), "booting-project");
-    let report = editor_report(&controller, &path, 4242);
+    for (name, mode) in [
+        ("windowed-project", HostMode::Live),
+        ("headless-project", HostMode::Headless),
+    ] {
+        let (mut controller, path) = with_project(root.path(), name);
+        // An earlier editor's start, under way when that editor died.
+        editor_report(&controller, &path, std::process::id() + 1).record(step(StartupStep::Import));
+        let lock = EditorLock::acquire(&path, mode).unwrap();
 
-    controller.refresh();
+        controller.refresh();
 
-    let opening = controller.opening(&path).expect("the editor holds the lock");
-    assert_eq!(opening.snapshot, None);
-    assert_eq!(opening.running().map(|step| step.step), Some(StartupStep::Boot));
-    drop(report);
+        let opening = controller.opening(&path).expect("the editor holds the lock");
+        assert_eq!(opening.outcome, Some(OpeningOutcome::Ready), "{mode:?}");
+        assert_eq!(opening.snapshot, None, "{mode:?}");
+        assert_eq!(controller.editor_open(&path), Some(EditorOpen { since_ms: None }));
+
+        drop(lock);
+        assert_eq!(
+            news(&mut controller, 1),
+            [(path.clone(), EditorNews::Closed { crash: None })]
+        );
+        assert_eq!(controller.editor_open(&path), None);
+    }
 }
 
 #[test]
 fn an_editor_found_open_is_followed_until_it_closes() {
     let root = tempfile::tempdir().unwrap();
     let (mut controller, path) = with_project(root.path(), "open-project");
-    let report = editor_report(&controller, &path, 4242);
-    report.record(step(StartupStep::Window));
-    report.record(StartupEvent::Ready);
+    let editor = TestEditor::open(&controller, &path);
+    editor.record(step(StartupStep::Window));
+    editor.record(StartupEvent::Ready);
 
     controller.refresh();
 
@@ -320,7 +354,7 @@ fn an_editor_found_open_is_followed_until_it_closes() {
     assert!(opening.steps().iter().all(|step| step.state == StepState::Done));
     assert!(controller.take_news().is_empty(), "its start ended before");
 
-    drop(report);
+    drop(editor);
     assert_eq!(
         news(&mut controller, 1),
         [(path.clone(), EditorNews::Closed { crash: None })]
@@ -335,25 +369,25 @@ fn an_editor_found_after_a_failed_start_or_with_no_lock_is_not_followed() {
     let (mut controller, path) = with_project(root.path(), "quiet-project");
 
     // An editor that reported and exited left its snapshot, not its lock.
-    let report = editor_report(&controller, &path, 4242);
-    report.record(step(StartupStep::Import));
-    drop(report);
+    let editor = TestEditor::open(&controller, &path);
+    editor.record(step(StartupStep::Import));
+    drop(editor);
     controller.refresh();
     assert!(controller.opening(&path).is_none());
 
-    let report = editor_report(&controller, &path, 4243);
-    report.record(StartupEvent::Failed {
+    let editor = TestEditor::open(&controller, &path);
+    editor.record(StartupEvent::Failed {
         reason: "missing world".into(),
     });
     controller.refresh();
     assert!(controller.opening(&path).is_none());
-    drop(report);
+    drop(editor);
 
-    let report = editor_report(&controller, &path, 4244);
+    let editor = TestEditor::open(&controller, &path);
     fs::write(controller.store.startup_files(&path).current(), "{").unwrap();
     controller.refresh();
     assert!(controller.opening(&path).is_none());
-    drop(report);
+    drop(editor);
 }
 
 #[test]
@@ -385,8 +419,8 @@ fn a_project_with_no_editor_to_start_shows_why_until_dismissed() {
 fn opening_a_project_that_is_opening_leaves_it_to_its_editor() {
     let root = tempfile::tempdir().unwrap();
     let (mut controller, path) = with_project(root.path(), "busy-project");
-    let report = editor_report(&controller, &path, 4242);
-    report.record(step(StartupStep::Boot));
+    let editor = TestEditor::open(&controller, &path);
+    editor.record(step(StartupStep::Boot));
     controller.refresh();
     let index = controller.selected_index();
 
@@ -396,7 +430,7 @@ fn opening_a_project_that_is_opening_leaves_it_to_its_editor() {
         controller.opening(&path).is_some(),
         "a start under way cannot be dismissed"
     );
-    drop(report);
+    drop(editor);
 }
 
 #[test]
@@ -405,8 +439,8 @@ fn every_start_followed_is_listed_with_its_log_once_there_is_one() {
     let mut controller = controller(root.path());
     let failed = controller.create("not-started-project").unwrap().path;
     let opening = controller.create("opening-project").unwrap().path;
-    let report = editor_report(&controller, &opening, 4242);
-    report.record(step(StartupStep::Boot));
+    let editor = TestEditor::open(&controller, &opening);
+    editor.record(step(StartupStep::Boot));
     controller.refresh();
     let index = controller
         .projects()
@@ -433,31 +467,31 @@ fn every_start_followed_is_listed_with_its_log_once_there_is_one() {
     fs::create_dir_all(log.parent().unwrap()).unwrap();
     fs::write(&log, "editor log\n").unwrap();
     assert_eq!(controller.startup_log(&opening), Some(log));
-    drop(report);
+    drop(editor);
 }
 
 #[test]
 fn a_start_compares_with_the_last_start_that_opened() {
     let root = tempfile::tempdir().unwrap();
     let (mut controller, path) = with_project(root.path(), "timed-project");
-    let report = editor_report(&controller, &path, 4242);
-    report.record(step(StartupStep::Boot));
+    let editor = TestEditor::open(&controller, &path);
+    editor.record(step(StartupStep::Boot));
     std::thread::sleep(Duration::from_millis(5));
-    report.record(step(StartupStep::Import));
+    editor.record(step(StartupStep::Import));
     std::thread::sleep(Duration::from_millis(5));
-    report.record(StartupEvent::Ready);
-    drop(report);
+    editor.record(StartupEvent::Ready);
+    drop(editor);
     let files = controller.store.startup_files(&path);
     let last = files.read_last().unwrap().unwrap().durations();
     assert_eq!(last.len(), 2);
 
-    let report = editor_report(&controller, &path, 4243);
-    report.record(step(StartupStep::Boot));
+    let editor = TestEditor::open(&controller, &path);
+    editor.record(step(StartupStep::Boot));
     controller.refresh();
 
     assert_eq!(controller.last_startup(&path), last);
     assert!(controller.last_startup(&root.path().join("elsewhere")).is_empty());
-    drop(report);
+    drop(editor);
 }
 
 #[test]

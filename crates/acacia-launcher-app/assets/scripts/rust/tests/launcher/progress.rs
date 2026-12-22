@@ -4,6 +4,7 @@
 use std::path::Path;
 use std::time::{Duration, Instant};
 
+use acacia_editor_protocol::editor_lock::{EditorLock, HostMode};
 use acacia_editor_protocol::startup::report::StartupReport;
 use acacia_editor_protocol::startup::{StartupEvent, StartupStep};
 use acacia_launcher::launch::progress::OpeningProgress;
@@ -11,11 +12,19 @@ use acacia_launcher::launch::progress::OpeningProgress;
 use super::*;
 use crate::parity::{create, select};
 
-/// The start of an editor opening `project`, reported as the editor reports
-/// it: the report holds the editor's lock until it is dropped.
-fn editor(fixture: &Fixture, project: &Path) -> StartupReport {
+/// The test in the place of an editor opening a project: it holds the
+/// project's lock until it is dropped, and reports its start.
+struct TestEditor {
+    report: StartupReport,
+    _lock: EditorLock,
+}
+
+fn editor(fixture: &Fixture, project: &Path) -> TestEditor {
     let store = LauncherStore::at(fixture.directory.path().join("user-data"));
-    StartupReport::to_dir(store.startup_files(project), std::process::id()).unwrap()
+    TestEditor {
+        _lock: EditorLock::acquire(project, HostMode::Live).unwrap(),
+        report: StartupReport::to_dir(store.startup_files(project), std::process::id()).unwrap(),
+    }
 }
 
 fn step(step: StartupStep, detail: &str) -> StartupEvent {
@@ -92,7 +101,7 @@ fn an_editor_still_opening_shows_each_step_the_item_it_is_on_and_how_it_failed()
     let mut fixture = Fixture::new();
     let project = create(&mut fixture, "demo");
     let key = project.to_str().unwrap().to_owned();
-    let report = editor(&fixture, &project);
+    let editor = editor(&fixture, &project);
     for event in [
         step(StartupStep::Boot, "Metal"),
         step(StartupStep::Packages, ""),
@@ -104,7 +113,7 @@ fn an_editor_still_opening_shows_each_step_the_item_it_is_on_and_how_it_failed()
             label: "assets/rock.png".into(),
         },
     ] {
-        report.record(event);
+        editor.report.record(event);
     }
     rescan(&mut fixture);
     follow_until(&mut fixture, &project, |progress| progress.item().is_some());
@@ -191,7 +200,7 @@ fn an_editor_still_opening_shows_each_step_the_item_it_is_on_and_how_it_failed()
         text(&fixture, "status-detail")
     );
 
-    report.record(StartupEvent::Failed {
+    editor.report.record(StartupEvent::Failed {
         reason: "the asset database could not be opened".into(),
     });
     follow_until(&mut fixture, &project, |progress| progress.outcome.is_some());
@@ -227,7 +236,7 @@ fn an_editor_still_opening_shows_each_step_the_item_it_is_on_and_how_it_failed()
     );
     assert_eq!(fixture.state().status, "");
 
-    drop(report);
+    drop(editor);
     follow_until(&mut fixture, &project, |progress| progress.exited);
 
     assert!(!fixture.shows(fixture.element("retry-blocked")));
@@ -281,11 +290,11 @@ fn an_editor_that_could_not_start_says_why_and_can_be_tried_again() {
 fn a_long_failure_scrolls_and_keeps_what_can_be_done_in_view() {
     let mut fixture = Fixture::new();
     let project = create(&mut fixture, "demo");
-    let report = editor(&fixture, &project);
-    report.record(step(StartupStep::Boot, "Metal"));
+    let editor = editor(&fixture, &project);
+    editor.report.record(step(StartupStep::Boot, "Metal"));
     rescan(&mut fixture);
     follow_until(&mut fixture, &project, |progress| progress.snapshot.is_some());
-    report.record(StartupEvent::Failed {
+    editor.report.record(StartupEvent::Failed {
         reason: vec!["the asset database could not be opened"; 60].join("\n"),
     });
     follow_until(&mut fixture, &project, |progress| progress.outcome.is_some());

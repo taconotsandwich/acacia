@@ -1,10 +1,11 @@
 use crate::error::EditorCliError as Error;
-use acacia_editor_client::{HostMode, Target, resolve_target};
+use acacia_editor_client::{Target, resolve_target};
 use acacia_editor_protocol::{
     agentic::{
         DEFAULT_LIST_LIMIT, DEFAULT_OBSERVE_LIMIT, DEFAULT_RUN_MAX_BYTES, ListArguments, MAX_MESSAGE_BYTES,
-        ObserveArguments, RunArguments,
+        ObserveArguments, RunArguments, SessionRegistration,
     },
+    editor_lock::HostMode,
     jobs::{Job, JobStatus},
 };
 use clap::{Args, Subcommand};
@@ -190,7 +191,7 @@ async fn execute(mode: HostMode, mut options: EditorOptions) -> Result<(), Error
         project: options.project,
         session: options.session,
     };
-    let mut client = resolve_target(socket, target).await?;
+    let mut client = resolve_target(socket, target)?;
     let result = match options.action {
         Operation::List {
             query,
@@ -251,6 +252,14 @@ async fn execute(mode: HostMode, mut options: EditorOptions) -> Result<(), Error
             } else {
                 serde_json::to_value(run_args)?
             };
+            let stopping: Option<SessionRegistration> = if stop {
+                let session = client
+                    .invoke(acacia_editor_protocol::routes::api::AGENTIC_SESSION, json!({}))
+                    .await?;
+                Some(serde_json::to_value(&session.value).and_then(serde_json::from_value)?)
+            } else {
+                None
+            };
             let response = client
                 .invoke(
                     if stop {
@@ -261,6 +270,15 @@ async fn execute(mode: HostMode, mut options: EditorOptions) -> Result<(), Error
                     payload,
                 )
                 .await?;
+            if response.is_success()
+                && let Some(SessionRegistration {
+                    pid: Some(pid),
+                    project: Some(project),
+                    ..
+                }) = stopping
+            {
+                lifecycle::wait_until_closed(&project, pid).await?;
+            }
             // jobs.cancel answers with the state of the job it stopped, which is
             // not this command's own to wait for.
             if detach || stop || !response.is_success() || operation.as_deref() == Some("jobs.cancel") {

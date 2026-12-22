@@ -25,7 +25,7 @@ Package: `acacia-editor`. Zone: tooling.
 | Path | Responsibility |
 |---|---|
 | `src/interface.rs` | `EditorAction`, `cmd_editor`: option parsing, target resolution, batch and stream output |
-| `src/interface/lifecycle.rs` | Session start and reuse: `start_session`, `session_for_detached_run`, `spawn_session` (renaming the host's stderr log to `host-<pid>.log`), `ephemeral_socket` |
+| `src/interface/lifecycle.rs` | Session start and reuse: `start_session`, `session_for_detached_run`, `spawn_session` (renaming the host's stderr log to `host-<pid>.log`), `wait_until_closed`, `ephemeral_socket` |
 | `src/host.rs` | Headless host startup and `serve_headless` |
 | `src/editor.rs` | `InternalEditorAction`, `cmd_internal_editor`, `open_in_process`, `SessionDriver`, the component manifest for a project |
 | `src/package_editors.rs` | Generated `register` calls of the package editor crates |
@@ -38,30 +38,34 @@ Package: `acacia-editor`. Zone: tooling.
   session selectors and one operation.
 - `SessionDriver`: a `SessionThread` holding the editor session, with the
   play backend (`PlayChild`) installed and the project opened.
-- `EditorCliError`: manifest, I/O, play-session, replay, extension, and
-  session-thread lifecycle errors.
+- `EditorCliError`: manifest, I/O, editor lock, play-session, replay,
+  extension, and session-thread lifecycle errors.
 
 ## Flow
 
 A headless `run` with no `--session` or `--socket` either starts a host
 in this process on an ephemeral socket, or, with `--detach`, reuses the
-project's registered session or re-runs the current executable as
-`internal editor-host` in a process group of its own. `spawn_session` polls `agentic.session` until the
-host answers with its own pid and its session record exists, then the
-command proceeds through `resolve_target` and `EditorClient`.
+headless editor that has the project open or re-runs the current
+executable as `internal editor-host` in a process group of its own.
+`spawn_session` waits until the project's editor record names the host it
+started and the socket it answers on, then the command proceeds through
+`resolve_target` and `EditorClient`.
 
 ## Invariants and decisions
 
 1. Every session gets the built-in component manifest for its project
    before it opens, so inspector routes and package components work
    headless as in the windowed editor.
-2. Detached runs started together share one session: a file lock in the
-   project's sessions folder covers lookup and spawn, and a session
+2. Every headless host holds the editor lock of its project
+   (`EditorPresence`), in this process or its own, so it refuses a project
+   that another editor, windowed or headless, has open, and names it.
+   `replay` and `open_in_process` take no lock.
+3. Detached runs started together share one session: the lock lets one of
+   the hosts they start through, and the others use that one. A session
    started for detached work stops after `DETACHED_IDLE_TIMEOUT` idle.
-3. A spawned host whose registration names another pid is killed: the
-   socket belongs to someone else.
 4. `session.start` belongs to headless mode, and `session.stop` needs an
-   explicit session or socket.
+   explicit session or socket. `session.stop` answers once the host has
+   let go of its project, so the next command can open it.
 5. The session thread owns the session; this process only holds a
    handle, and a stopped thread is an error, never a hang.
 
@@ -70,7 +74,7 @@ command proceeds through `resolve_target` and `EditorClient`.
 - `acacia-editor`, `acacia-editor-host`, `acacia-editor-client`,
   `acacia-editor-protocol`, `acacia-editor-manifest`, `acacia-editor-play`,
   `acacia-editor-shaders`, `acacia-bindgen` (`emit_editor_routes`),
-  `acacia-import`, `acacia-file-lock`, `acacia-process-supervisor`,
+  `acacia-import`, `acacia-process-supervisor`,
   `acacia-project`, `clap`, `tokio`; each package editor crate is optional.
 - Dependents: `acacia-cli` and `acacia-dev-inspect`.
 

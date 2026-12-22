@@ -158,8 +158,12 @@ How they connect:
   CLI, the import worker, the managed assemblies and the sample templates.
 - The launcher spawns the editor for a project with
   `ACACIA_EDITOR_STARTUP_DIR` set and follows the startup snapshot the
-  editor keeps there (`startup` in `acacia-editor-protocol`). The lock
-  the editor holds in that directory tells every launcher it runs.
+  editor keeps there (`startup` in `acacia-editor-protocol`).
+- One editor, windowed or headless, has a project open at a time. It
+  holds `.acacia/editor/editor.lock` in the project and names itself and
+  its control socket in `editor.json` beside it (`editor_lock` in
+  `acacia-editor-protocol`), which is how the launcher, the CLI and the
+  MCP server find it.
 - Play is the `PlayModeBackend` trait of `acacia-editor-play`. Its
   `ipc_backend` sends each call to the play child over a line-framed
   channel (`LineChannel`, `acacia-process-supervisor`); frames come back

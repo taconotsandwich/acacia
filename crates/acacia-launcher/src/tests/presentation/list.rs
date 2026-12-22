@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 
+use acacia_editor_protocol::editor_lock::{EditorLock, HostMode};
 use acacia_editor_protocol::startup::StartupEvent;
 use acacia_editor_protocol::startup::report::StartupReport;
 
@@ -234,8 +235,9 @@ fn an_editor_holding_the_lock_has_its_project_open_since_it_said_so() {
         None,
     );
     let project = controller.create("locked").unwrap();
-    let editor = StartupReport::to_dir(store.startup_files(&project.path), 1).unwrap();
-    editor.record(StartupEvent::Ready);
+    let lock = EditorLock::acquire(&project.path, HostMode::Live).unwrap();
+    let report = StartupReport::to_dir(store.startup_files(&project.path), std::process::id()).unwrap();
+    report.record(StartupEvent::Ready);
     let ready = store
         .startup_files(&project.path)
         .read_current()
@@ -247,6 +249,17 @@ fn an_editor_holding_the_lock_has_its_project_open_since_it_said_so() {
         controller.editor_open(&project.path),
         Some(EditorOpen { since_ms: ready })
     );
-    drop(editor);
+    assert!(ready.is_some());
+    drop(lock);
     assert_eq!(controller.editor_open(&project.path), None);
+
+    // The snapshot an earlier editor left says nothing about this one.
+    let another = std::process::id() + 1;
+    let report = StartupReport::to_dir(store.startup_files(&project.path), another).unwrap();
+    report.record(StartupEvent::Ready);
+    let _lock = EditorLock::acquire(&project.path, HostMode::Headless).unwrap();
+    assert_eq!(
+        controller.editor_open(&project.path),
+        Some(EditorOpen { since_ms: None })
+    );
 }

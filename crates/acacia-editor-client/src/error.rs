@@ -1,7 +1,7 @@
 use std::fmt;
 use std::path::PathBuf;
 
-use crate::HostMode;
+use acacia_editor_protocol::editor_lock::HostMode;
 
 /// Failure communicating with, validating, or discovering an editor control socket.
 #[derive(Debug)]
@@ -58,9 +58,8 @@ pub enum EditorClientError {
     NoMatchingSession {
         mode: HostMode,
     },
-    MultipleMatchingSessions,
-    ReadSessionsDir {
-        path: PathBuf,
+    EditorLock {
+        project: PathBuf,
         source: std::io::Error,
     },
 }
@@ -128,10 +127,13 @@ impl fmt::Display for EditorClientError {
                 };
                 write!(f, "No matching {} editor session is running. {hint}", mode.as_str())
             }
-            Self::MultipleMatchingSessions => {
-                write!(f, "Multiple editor sessions match; specify --session or --socket")
+            Self::EditorLock { project, source } => {
+                write!(
+                    f,
+                    "cannot tell whether an editor has {} open: {source}",
+                    project.display()
+                )
             }
-            Self::ReadSessionsDir { path, source } => write!(f, "{}: {source}", path.display()),
         }
     }
 }
@@ -145,7 +147,7 @@ impl std::error::Error for EditorClientError {
             | Self::PeerCred { source, .. }
             | Self::Write(source)
             | Self::Read(source)
-            | Self::ReadSessionsDir { source, .. } => Some(source),
+            | Self::EditorLock { source, .. } => Some(source),
             Self::UncertainMutation { source, .. } => Some(source),
             _ => None,
         }

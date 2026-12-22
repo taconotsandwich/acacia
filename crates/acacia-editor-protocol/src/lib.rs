@@ -5,6 +5,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error as _, se
 pub mod assets;
 pub mod build;
 pub mod callback;
+pub mod editor_lock;
 pub mod events;
 pub mod field_path;
 pub mod launcher;

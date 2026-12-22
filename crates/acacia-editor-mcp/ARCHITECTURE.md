@@ -37,7 +37,7 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Invariants and decisions
 
-1. A missing or ambiguous target is an error, never a guess.
+1. A missing target is an error, never a guess.
 2. A tool call is cut off after `REQUEST_TIMEOUT` (35 seconds, longer
    than the longest `editor.observe` wait) or on cancellation. Both are
    checked before the operation, and an interrupted call is reported as

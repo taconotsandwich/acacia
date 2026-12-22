@@ -1,3 +1,4 @@
+use acacia_file_lock::{FileLock, TryLockError};
 use serde_json::{Value, json};
 use std::{
     fs,
@@ -62,6 +63,28 @@ fn success(project: &Path, arguments: &[&str]) -> Value {
     serde_json::from_slice(&output.stdout).unwrap()
 }
 
+const EDITOR_DIR: &str = ".acacia/editor";
+const EDITOR_LOCK: &str = ".acacia/editor/editor.lock";
+const EDITOR_RECORD: &str = ".acacia/editor/editor.json";
+
+/// The record of the editor that has `project` open, null in the instants it
+/// has none, or `None` when no process holds the project's lock.
+fn open_editor(project: &Path) -> Option<Value> {
+    let lock = match fs::File::open(project.join(EDITOR_LOCK)) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return None,
+        lock => lock.unwrap(),
+    };
+    match FileLock::try_lock_shared(lock) {
+        Ok(_) => None,
+        Err(TryLockError::WouldBlock(_)) => Some(
+            fs::read(project.join(EDITOR_RECORD))
+                .map(|record| serde_json::from_slice(&record).unwrap())
+                .unwrap_or_default(),
+        ),
+        Err(TryLockError::IO(error)) => panic!("{error}"),
+    }
+}
+
 struct Session<'a> {
     project: &'a Path,
     id: String,
@@ -81,7 +104,7 @@ impl Drop for Session<'_> {
 }
 
 #[test]
-fn persistent_headless_session_keeps_edits_and_ephemeral_authoring_is_independent() {
+fn a_persistent_headless_session_keeps_its_edits_and_the_project_to_itself() {
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path();
     fs::write(
@@ -97,8 +120,15 @@ fn persistent_headless_session_keeps_edits_and_ephemeral_authoring_is_independen
         socket: started["socket"].as_str().unwrap().into(),
     };
     assert_eq!(started["mode"], "headless");
-    let record = project.join(format!(".acacia/editor/sessions/{}.json", session.id));
-    assert!(record.exists());
+    let pid = &started["pid"];
+    assert_eq!(
+        open_editor(project),
+        Some(json!({
+            "pid": pid,
+            "mode": "headless",
+            "endpoint": { "session": session.id, "socket": session.socket },
+        }))
+    );
     let create = "Acacia.Editor.World.WorldNodes.CreateNode";
     let snapshot = "Acacia.Editor.Headless.Snapshot";
     let new_world = "Acacia.Editor.World.WorldDocument.New";
@@ -118,14 +148,18 @@ fn persistent_headless_session_keeps_edits_and_ephemeral_authoring_is_independen
             .iter()
             .any(|node| node["name"] == "Kept in session")
     );
-    let ephemeral = success(project, &["editor", "headless", "run", snapshot]);
-    assert!(
-        !ephemeral["result"]["value"]["nodes"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|node| node["name"] == "Kept in session")
-    );
+    for second in [
+        vec!["editor", "headless", "run", snapshot],
+        vec!["editor", "headless", "run", "session.start"],
+    ] {
+        let refused = run(project, &second);
+        assert!(!refused.status.success(), "{second:?}");
+        let stderr = String::from_utf8(refused.stderr).unwrap();
+        assert!(
+            stderr.contains(&format!("already open in the headless editor with process id {pid}")),
+            "{second:?}: {stderr}"
+        );
+    }
     let wrong_mode = run(project, &["editor", "live", "--socket", &session.socket, "list"]);
     assert!(!wrong_mode.status.success());
     assert!(String::from_utf8_lossy(&wrong_mode.stderr).contains("Expected a live host"));
@@ -201,7 +235,89 @@ fn persistent_headless_session_keeps_edits_and_ephemeral_authoring_is_independen
     let socket = session.socket.clone();
     drop(session);
     assert!(!Path::new(&socket).exists());
-    assert!(!record.exists());
+    assert_eq!(open_editor(project), None);
+    let fresh = success(project, &["editor", "headless", "run", snapshot]);
+    assert!(
+        !fresh["result"]["value"]["nodes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|node| node["name"] == "Kept in session")
+    );
+    assert_eq!(open_editor(project), None);
+}
+
+/// The test stands in for the windowed editor by holding the project's lock
+/// beside the record such an editor writes.
+#[test]
+fn headless_hosts_refuse_a_project_that_a_windowed_editor_has_open() {
+    let temp = tempfile::tempdir().unwrap();
+    let project = temp.path();
+    project_fixture(project);
+    fs::create_dir_all(project.join(EDITOR_DIR)).unwrap();
+    let window = FileLock::try_lock(fs::File::create(project.join(EDITOR_LOCK)).unwrap()).unwrap();
+    let record = json!({ "pid": 4242, "mode": "live", "endpoint": null });
+    fs::write(project.join(EDITOR_RECORD), record.to_string()).unwrap();
+    let named = "already open in the windowed editor with process id 4242";
+    let snapshot = "Acacia.Editor.Headless.Snapshot";
+    let host_socket = project.join("host.sock").display().to_string();
+    let project_path = project.display().to_string();
+    for headless in [
+        vec!["editor", "headless", "run", snapshot],
+        vec!["editor", "headless", "run", "session.start"],
+        vec!["editor", "headless", "run", snapshot, "--detach"],
+        vec![
+            "internal",
+            "editor-host",
+            "--project",
+            &project_path,
+            "--socket",
+            &host_socket,
+        ],
+    ] {
+        let refused = run(project, &headless);
+        assert!(!refused.status.success(), "{headless:?}");
+        let stderr = String::from_utf8(refused.stderr).unwrap();
+        assert!(stderr.contains(named), "{headless:?}: {stderr}");
+    }
+    assert_eq!(open_editor(project), Some(record));
+
+    drop(window);
+    success(project, &["editor", "headless", "run", snapshot]);
+}
+
+#[test]
+fn killing_a_session_frees_its_project_whatever_its_record_says() {
+    let temp = tempfile::tempdir().unwrap();
+    let project = temp.path();
+    project_fixture(project);
+    let started = success(project, &["editor", "headless", "run", "session.start"]);
+    let killed = Command::new("kill")
+        .args(["-9", &started["pid"].to_string()])
+        .status()
+        .unwrap();
+    assert!(killed.success());
+    let deadline = std::time::Instant::now() + Duration::from_secs(10);
+    while open_editor(project).is_some() {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the dead session still holds the lock"
+        );
+        std::thread::sleep(Duration::from_millis(25));
+    }
+    let left_behind: Value = serde_json::from_slice(&fs::read(project.join(EDITOR_RECORD)).unwrap()).unwrap();
+    assert_eq!(left_behind["pid"], started["pid"]);
+    let live = run(project, &["editor", "live", "list"]);
+    assert!(String::from_utf8_lossy(&live.stderr).contains("No matching live editor session"));
+
+    let again = success(project, &["editor", "headless", "run", "session.start"]);
+    assert_eq!(open_editor(project).unwrap()["pid"], again["pid"]);
+    drop(Session {
+        project,
+        id: again["session"].as_str().unwrap().into(),
+        socket: again["socket"].as_str().unwrap().into(),
+    });
+    assert_eq!(open_editor(project), None);
 }
 
 fn project_fixture(project: &Path) {
@@ -227,8 +343,7 @@ fn a_detached_run_starts_a_session_that_stops_itself_when_idle() {
     let first: Value = serde_json::from_slice(&first.stdout).unwrap();
     let id = first["jobId"].as_str().unwrap();
     let (session, _) = id.rsplit_once(':').unwrap();
-    let record = project.join(format!(".acacia/editor/sessions/{session}.json"));
-    assert!(record.exists());
+    assert_eq!(open_editor(project).unwrap()["endpoint"]["session"], session);
 
     let second = run(project, &detached);
     assert!(second.status.success(), "{second:?}");
@@ -255,7 +370,7 @@ fn a_detached_run_starts_a_session_that_stops_itself_when_idle() {
     assert!(!missing.status.success());
 
     let deadline = std::time::Instant::now() + Duration::from_secs(30);
-    while record.exists() {
+    while open_editor(project).is_some() {
         assert!(std::time::Instant::now() < deadline, "the session never stopped itself");
         std::thread::sleep(Duration::from_millis(100));
     }
@@ -464,14 +579,10 @@ fn a_temporary_session_stays_up_until_a_job_has_really_finished() {
     assert_eq!(baked["status"], "succeeded", "{baked}");
     let report = &baked["result"]["value"]["result"];
     assert!(report["polygonCount"].as_u64().unwrap() >= 1, "{baked}");
-    let registered = project.join(".acacia/editor/sessions");
-    assert!(
-        fs::read_dir(&registered).is_ok_and(|mut entries| !entries.any(|entry| entry
-            .unwrap()
-            .path()
-            .extension()
-            .is_some_and(|extension| extension == "json"))),
-        "the temporary session is still registered"
+    assert_eq!(
+        open_editor(project),
+        None,
+        "the temporary session still has the project open"
     );
 }
 
@@ -589,18 +700,18 @@ fn persistent_session_log_is_named_after_host_pid_and_captures_warnings_and_cons
         socket: started["socket"].as_str().unwrap().into(),
     };
 
-    let sessions_dir = project.join(".acacia/editor/sessions");
-    let expected_log = sessions_dir.join(format!("host-{host_pid}.log"));
+    let logs = project.join(EDITOR_DIR);
+    let expected_log = logs.join(format!("host-{host_pid}.log"));
     assert!(
         expected_log.exists(),
         "expected host log at {}, found: {:?}",
         expected_log.display(),
-        fs::read_dir(&sessions_dir)
+        fs::read_dir(&logs)
             .unwrap()
             .map(|entry| entry.unwrap().file_name())
             .collect::<Vec<_>>()
     );
-    let host_logs: Vec<_> = fs::read_dir(&sessions_dir)
+    let host_logs: Vec<_> = fs::read_dir(&logs)
         .unwrap()
         .filter_map(|entry| {
             let name = entry.unwrap().file_name().to_string_lossy().into_owned();

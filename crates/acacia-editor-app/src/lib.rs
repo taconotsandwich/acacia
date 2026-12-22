@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use acacia_app::{App, FrameDemand};
 use acacia_editor_host::session_thread::{SessionHandle, SessionThread};
-use acacia_editor_host::startup::paths;
+use acacia_editor_protocol::editor_lock::EditorLockError;
 use acacia_editor_protocol::startup::StartupStep;
 use acacia_runtime::application::{APPLICATION_PLUGINS, ApplicationPlugin};
 use acacia_runtime::{AppBootInfo, NativeScriptHost};
@@ -22,10 +22,13 @@ mod control;
 mod editor_ui_documents;
 mod native_dialogs;
 mod native_windows;
+mod opening;
 mod presentation;
 mod services;
 mod startup;
 mod surfaces;
+
+use opening::{Opening, OpeningError};
 
 #[cfg(any(test, feature = "benchmarks"))]
 #[allow(dead_code)]
@@ -53,8 +56,17 @@ fn install(app: &mut App, _: &AppBootInfo) -> Result<(), Box<dyn std::error::Err
         .get_resource::<acacia_gpu::GpuDevice>()
         .map(|gpu| gpu.backend().name.clone())
         .unwrap_or_default();
+    let opening = Opening::from_args(std::env::args_os().skip(1));
+    // The start report of a project belongs to the editor that has it open, so
+    // an editor refused for that leaves the report alone.
+    if let Err(OpeningError::EditorLock(error @ EditorLockError::AlreadyOpen { .. })) = opening {
+        return Err(error.into());
+    }
     let startup = startup::EditorStartup::from_env(&backend);
-    if let Err(error) = install_editor(app, startup.clone()) {
+    let installed = opening
+        .map_err(|error| error.to_string())
+        .and_then(|opening| install_editor(app, opening, startup.clone()));
+    if let Err(error) = installed {
         startup.failed(error.clone());
         return Err(error.into());
     }
@@ -62,18 +74,14 @@ fn install(app: &mut App, _: &AppBootInfo) -> Result<(), Box<dyn std::error::Err
     Ok(())
 }
 
-fn install_editor(app: &mut App, startup: startup::EditorStartup) -> Result<(), String> {
+fn install_editor(app: &mut App, opening: Opening, startup: startup::EditorStartup) -> Result<(), String> {
     initialize_editor_registry();
     acacia_editor::project::EnvOverrides::read(|name| std::env::var_os(name)).install();
-    let arguments =
-        arguments::EditorArguments::parse(std::env::args_os().skip(1)).map_err(|error| error.to_string())?;
-    let project =
-        paths::startup_project_path_from(arguments.project, std::env::var_os("ACACIA_EDITOR_PROJECT"), || {
-            paths::resolve_default_project_path_from_executable(
-                std::env::current_exe().ok().as_deref(),
-                &acacia_paths::engine_source_root().join("samples/sample-3d-minimal"),
-            )
-        });
+    let Opening {
+        project,
+        serve,
+        presence,
+    } = opening;
     // The viewports render on the device the window presents with, so the UI
     // can sample what they render without the frame leaving the GPU.
     let gpu = app
@@ -91,7 +99,7 @@ fn install_editor(app: &mut App, startup: startup::EditorStartup) -> Result<(), 
     let published = sources.clone();
     let services_startup = startup.clone();
     let thread = SessionThread::spawn_services(move || {
-        services::create(&project, receiver, &services_startup, gpu, published).map_err(Into::into)
+        services::create(&project, presence, receiver, &services_startup, gpu, published).map_err(Into::into)
     })
     .map_err(|error| error.to_string())?;
     let extensions_startup = startup.clone();
@@ -115,7 +123,7 @@ fn install_editor(app: &mut App, startup: startup::EditorStartup) -> Result<(), 
         Ok(())
     });
     #[cfg(unix)]
-    control::install(app, arguments.serve, &control_project).map_err(|error| error.to_string())?;
+    control::install(app, serve, &control_project).map_err(|error| error.to_string())?;
     #[cfg(feature = "editor-package-acacia-input")]
     acacia_input_editor::play_key_labels::install(app);
     chrome::install(app);

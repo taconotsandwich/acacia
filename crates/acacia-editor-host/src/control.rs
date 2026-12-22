@@ -22,9 +22,9 @@ use std::thread::JoinHandle;
 use std::time::Duration;
 
 use acacia_editor::protocol::session_error_json;
+use acacia_editor_protocol::editor_lock::{EditorEndpoint, EditorPresence};
 
 pub mod dispatch;
-mod registration;
 
 /// How often a connected-but-idle client is polled so the server stays responsive
 /// to a shutdown request (`ControlGuard::drop`) without losing partial input.
@@ -75,18 +75,37 @@ fn write_response(writer: &mut UnixStream, reply: &[u8], stop: &AtomicBool) -> b
     !stop.load(Ordering::SeqCst) && writer.flush().is_ok()
 }
 
-/// A running control server bound to a Unix socket. Dropping it stops accepting,
-/// joins the listener thread, and removes the socket file.
+/// A running control server bound to a Unix socket. Dropping it takes the
+/// endpoint out of the editor's record, stops accepting, joins the listener
+/// thread, and removes the socket file.
 pub struct ControlGuard {
     stop: Arc<AtomicBool>,
     socket_path: PathBuf,
     socket_identity: (u64, u64),
     thread: Option<JoinHandle<()>>,
-    registration: Option<JoinHandle<()>>,
+    /// The editor whose record names this endpoint.
+    presence: Option<EditorPresence>,
+}
+
+impl ControlGuard {
+    /// Name this endpoint, which answers for `session`, in the record of the
+    /// editor `presence` stands for, for as long as the guard lives.
+    pub(crate) fn announce(&mut self, presence: EditorPresence, session: String) -> std::io::Result<()> {
+        let endpoint = EditorEndpoint {
+            session,
+            socket: std::path::absolute(&self.socket_path)?,
+        };
+        self.presence.insert(presence).answer_on(Some(endpoint))
+    }
 }
 
 impl Drop for ControlGuard {
     fn drop(&mut self) {
+        if let Some(presence) = self.presence.take()
+            && let Err(error) = presence.answer_on(None)
+        {
+            tracing::warn!(%error, "could not take the control endpoint out of the editor record");
+        }
         self.stop.store(true, Ordering::SeqCst);
         if let Some(thread) = self.thread.take() {
             thread.thread().unpark();
@@ -96,10 +115,6 @@ impl Drop for ControlGuard {
             metadata.file_type().is_socket() && (metadata.dev(), metadata.ino()) == self.socket_identity
         }) {
             let _ = std::fs::remove_file(&self.socket_path);
-        }
-        if let Some(thread) = self.registration.take() {
-            thread.thread().unpark();
-            let _ = thread.join();
         }
     }
 }
@@ -141,7 +156,7 @@ where
         socket_path,
         socket_identity,
         thread: Some(thread),
-        registration: None,
+        presence: None,
     })
 }
 
