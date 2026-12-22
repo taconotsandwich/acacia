@@ -20,6 +20,7 @@ acacia-loader = { path = "../acacia-loader", default-features = false, features 
 acacia-app = { path = "../acacia-app" }
 image = { workspace = true, optional = true }
 serde.workspace = true
+thiserror.workspace = true
 
 [dev-dependencies]
 acacia-loader = { path = "../acacia-loader", features = ["development"] }

@@ -15,32 +15,16 @@ pub(crate) const NO_RUNTIME_CODECS: &str = "this build was compiled without runt
      transcoded to ATEX by the asset pipeline";
 
 /// Why [`decode_image`] made no texture.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum ImageDecodeError {
     /// The bytes are no ATEX texture, and this build has no runtime image
     /// codecs to decode anything else with.
+    #[error("the bytes are no ATEX texture, and {}", NO_RUNTIME_CODECS)]
     NoCodecs,
     /// The bytes are no image this build decodes, or an ATEX texture whose
     /// pixels are block-compressed.
-    Invalid(AssetError),
-}
-
-impl std::fmt::Display for ImageDecodeError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::NoCodecs => write!(f, "the bytes are no ATEX texture, and {NO_RUNTIME_CODECS}"),
-            Self::Invalid(error) => error.fmt(f),
-        }
-    }
-}
-
-impl std::error::Error for ImageDecodeError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::NoCodecs => None,
-            Self::Invalid(error) => Some(error),
-        }
-    }
+    #[error("{0}")]
+    Invalid(#[source] AssetError),
 }
 
 /// Decode `bytes` into an RGBA8 texture, picking the decoder by what they
