@@ -2081,7 +2081,6 @@
     <Compile Include="Tweening/TweenHandle.Playback.cs" />
     <Compile Include="Tweening/TweenGuards.cs" />
     <Compile Include="Tweening/TweenHandle.cs" />
-    <Compile Include="Tweening/TweenMath.cs" />
     <Compile Include="Tweening/TweenPlugin.cs" />
     <Compile Include="Tweening/TweenSequence.cs" />
     <Compile Include="Tweening/TweenClock.cs" />

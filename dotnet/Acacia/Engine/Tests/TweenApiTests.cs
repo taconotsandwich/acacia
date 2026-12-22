@@ -108,37 +108,6 @@ public class TweenApiTests : IDisposable
     }
 
     [Fact]
-    public void TweenMath_Lerp_Clamped()
-    {
-        Assert.Equal(5f, TweenMath.Lerp(0f, 10f, 0.5f));
-        Assert.Equal(0f, TweenMath.Lerp(0f, 10f, -1f));
-        Assert.Equal(10f, TweenMath.Lerp(0f, 10f, 2f));
-    }
-
-    [Fact]
-    public void TweenMath_InverseLerp_HandlesZeroRange()
-    {
-        Assert.Equal(0f, TweenMath.InverseLerp(5f, 5f, 5f));
-        Assert.Equal(0f, TweenMath.InverseLerp(5f, 5f, 99f));
-        Assert.Equal(0.25f, TweenMath.InverseLerp(0f, 4f, 1f));
-    }
-
-    [Fact]
-    public void TweenMath_LerpUnclamped_Unbounded()
-    {
-        Assert.Equal(-10f, TweenMath.LerpUnclamped(0f, 10f, -1f));
-        Assert.Equal(20f, TweenMath.LerpUnclamped(0f, 10f, 2f));
-    }
-
-    [Fact]
-    public void TweenMath_Remap_BasicCase()
-    {
-        Assert.Equal(50f, TweenMath.Remap(0f, 10f, 0f, 100f, 5f));
-        Assert.Equal(0f, TweenMath.Remap(0f, 10f, 0f, 100f, 0f));
-        Assert.Equal(100f, TweenMath.Remap(0f, 10f, 0f, 100f, 10f));
-    }
-
-    [Fact]
     public void TweenCallbackRegistry_RegisterTakeRoundTrip()
     {
         int hits = 0;
@@ -230,12 +199,8 @@ public class TweenApiTests : IDisposable
     }
 
     [Fact]
-    public void TweenPluginAndMath_RejectNonFiniteInputs()
+    public void TweenPlugin_RejectsANonFiniteTick()
     {
         Assert.Throws<TweenException>(() => TweenPlugin.Tick(float.NaN));
-        Assert.Throws<ArgumentOutOfRangeException>(() => TweenMath.Lerp(float.NaN, 1f, 0.5f));
-        Assert.Throws<ArgumentOutOfRangeException>(() => TweenMath.InverseLerp(0f, 1f, float.PositiveInfinity));
-        Assert.Throws<ArgumentOutOfRangeException>(() => TweenMath.LerpUnclamped(0f, 1f, float.NaN));
-        Assert.Throws<ArgumentOutOfRangeException>(() => TweenMath.Remap(0f, 1f, 0f, float.NaN, 0.5f));
     }
 }

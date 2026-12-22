@@ -6,6 +6,37 @@ namespace Acacia.Engine.Tests;
 public class AcaciaMathTests
 {
     [Fact]
+    public void Lerp_Clamped()
+    {
+        Assert.Equal(5f, AcaciaMath.Lerp(0f, 10f, 0.5f));
+        Assert.Equal(0f, AcaciaMath.Lerp(0f, 10f, -1f));
+        Assert.Equal(10f, AcaciaMath.Lerp(0f, 10f, 2f));
+    }
+
+    [Fact]
+    public void InverseLerp_HandlesZeroRange()
+    {
+        Assert.Equal(0f, AcaciaMath.InverseLerp(5f, 5f, 5f));
+        Assert.Equal(0f, AcaciaMath.InverseLerp(5f, 5f, 99f));
+        Assert.Equal(0.25f, AcaciaMath.InverseLerp(0f, 4f, 1f));
+    }
+
+    [Fact]
+    public void LerpUnclamped_Unbounded()
+    {
+        Assert.Equal(-10f, AcaciaMath.LerpUnclamped(0f, 10f, -1f));
+        Assert.Equal(20f, AcaciaMath.LerpUnclamped(0f, 10f, 2f));
+    }
+
+    [Fact]
+    public void Remap_BasicCase()
+    {
+        Assert.Equal(50f, AcaciaMath.Remap(0f, 10f, 0f, 100f, 5f));
+        Assert.Equal(0f, AcaciaMath.Remap(0f, 10f, 0f, 100f, 0f));
+        Assert.Equal(100f, AcaciaMath.Remap(0f, 10f, 0f, 100f, 10f));
+    }
+
+    [Fact]
     public void SmoothStep_InterpolatesFromToWithEasedEnds()
     {
         Assert.Equal(10f, AcaciaMath.SmoothStep(10f, 20f, 0f));

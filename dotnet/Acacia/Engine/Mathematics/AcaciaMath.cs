@@ -22,6 +22,10 @@ public static class AcaciaMath
         return MathF.Max(0f, MathF.Min(1f, (value - a) / (b - a)));
     }
 
+    /// <summary>Maps value from [inMin, inMax] to [outMin, outMax], clamped to the output range.</summary>
+    public static float Remap(float inMin, float inMax, float outMin, float outMax, float value) =>
+        Lerp(outMin, outMax, InverseLerp(inMin, inMax, value));
+
     /// <summary>
     /// Interpolates from <paramref name="from"/> to <paramref name="to"/>, easing in and out: t is clamped to
     /// [0, 1] and shaped by <c>3t^2 - 2t^3</c>.

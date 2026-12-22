@@ -2239,7 +2239,6 @@ files = [
     "Tweening/TweenHandle.Playback.cs",
   "Tweening/TweenGuards.cs",
   "Tweening/TweenHandle.cs",
-  "Tweening/TweenMath.cs",
   "Tweening/TweenPlugin.cs",
   "Tweening/TweenSequence.cs",
   "Tweening/TweenClock.cs",
