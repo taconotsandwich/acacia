@@ -5,7 +5,7 @@ linux-local-ci-tests:
 
 # Export a desktop Linux game through the shipped CLI, launch it, and verify clean exit.
 [private, group("gpu")]
-[metadata("id=linux.cli-export", "timeout=1800", "host=linux-x86_64", "probe=gpu-adapter-any", "resource=gpu,acacia-cli-bin", "kind=libtest", "packages=acacia-rendering2d,acacia-window")]
+[metadata("id=linux.cli-export", "timeout=1800", "host=linux-x86_64", "probe=gpu-adapter-any", "resource=gpu,acacia-cli-bin", "kind=libtest", "packages=acacia-rendering2d")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
