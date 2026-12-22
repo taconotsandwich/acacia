@@ -76,7 +76,8 @@ printf '{"reason":"build-finished","success":true}\n'
             false,
             "acacia-runtime/server,acacia-runtime/scripting,acacia-runtime/scripting-rs,\
              acacia-runtime/acacia-networking,acacia-runtime/acacia-http-server,\
-             acacia-runtime/dimension-2d,acacia-runtime/dimension-3d,acacia-runtime/parallel",
+             acacia-runtime/dimension-2d,acacia-runtime/dimension-3d,acacia-runtime/parallel,\
+             acacia-runtime/test-fixtures",
         ),
     ] {
         let _ = fs::remove_file(&features_log);
