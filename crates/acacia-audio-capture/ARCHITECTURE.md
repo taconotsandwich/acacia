@@ -94,7 +94,7 @@ Package: `acacia-audio`. Zone: runtime.
   `acacia-audio-source-graph`, `acacia-audio-voice`,
   `acacia-audio-effects`, `acacia-audio-spatial`, `acacia-audio-analysis`,
   `acacia-audio-pcm`, `acacia-audio-midi`, `acacia-audio-clock`,
-  `acacia-audio-core`; `serde_json` for payloads.
+  `acacia-audio-core`; `serde_json` for payloads; `thiserror`.
 - Must not be a dependency of `acacia-audio-mixer` or any crate below it:
   that would be a cycle.
 - Dependents: `acacia-audio-device` (owns the slot, exposes capture and

@@ -1,66 +1,27 @@
-use std::fmt;
-
 use acacia_audio_core::AudioError;
 
 /// Failure when resolving or validating an audio backend or host.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum AudioBackendError {
-    InvalidDevice(AudioError),
+    #[error("{0}")]
+    InvalidDevice(#[from] AudioError),
     #[cfg(any(target_os = "macos", target_os = "ios"))]
+    #[error("PHASE provides output only; select an input-capable backend for capture")]
     PhaseOutputOnly,
     #[cfg(not(target_arch = "wasm32"))]
+    #[error("audio device {device:?}: {source}")]
     InvalidDeviceId {
         device: String,
+        #[source]
         source: cpal::Error,
     },
+    #[error("audio backend {} is not compiled for this target", .0.id())]
     NotCompiled(AudioBackend),
     #[cfg(not(target_arch = "wasm32"))]
-    HostUnavailable(cpal::Error),
+    #[error("{0}")]
+    HostUnavailable(#[source] cpal::Error),
+    #[error("'{0}' is not an audio backend.")]
     UnknownBackend(String),
-}
-
-impl From<AudioError> for AudioBackendError {
-    fn from(error: AudioError) -> Self {
-        Self::InvalidDevice(error)
-    }
-}
-
-impl fmt::Display for AudioBackendError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::InvalidDevice(error) => write!(f, "{error}"),
-            #[cfg(any(target_os = "macos", target_os = "ios"))]
-            Self::PhaseOutputOnly => {
-                write!(
-                    f,
-                    "PHASE provides output only; select an input-capable backend for capture"
-                )
-            }
-            #[cfg(not(target_arch = "wasm32"))]
-            Self::InvalidDeviceId { device, source } => write!(f, "audio device {device:?}: {source}"),
-            Self::NotCompiled(backend) => {
-                write!(f, "audio backend {} is not compiled for this target", backend.id())
-            }
-            #[cfg(not(target_arch = "wasm32"))]
-            Self::HostUnavailable(error) => write!(f, "{error}"),
-            Self::UnknownBackend(id) => write!(f, "'{id}' is not an audio backend."),
-        }
-    }
-}
-
-impl std::error::Error for AudioBackendError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::InvalidDevice(error) => Some(error),
-            #[cfg(not(target_arch = "wasm32"))]
-            Self::InvalidDeviceId { source, .. } => Some(source),
-            #[cfg(not(target_arch = "wasm32"))]
-            Self::HostUnavailable(error) => Some(error),
-            #[cfg(any(target_os = "macos", target_os = "ios"))]
-            Self::PhaseOutputOnly => None,
-            Self::NotCompiled(_) | Self::UnknownBackend(_) => None,
-        }
-    }
 }
 
 #[cfg(not(target_arch = "wasm32"))]

@@ -111,6 +111,7 @@ dependencies = [
  "glam",
  "serde",
  "serde_json",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -252,6 +253,7 @@ dependencies = [
  "midir",
  "serde",
  "serde_json",
+ "thiserror 2.0.21",
  "uuid",
  "wasm-bindgen",
  "wasm-bindgen-futures",
@@ -306,6 +308,7 @@ dependencies = [
  "objc2-foundation",
  "rtrb",
  "serde",
+ "thiserror 2.0.21",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
@@ -372,6 +375,7 @@ dependencies = [
  "rtrb",
  "serde",
  "serde_json",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

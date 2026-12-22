@@ -94,7 +94,7 @@ Window documents sit under `editor-assets/media/` and
   `acacia-audio-session-editor` (catalog, document panels, preview
   output, `follow_play`), `acacia-audio`, `acacia-audio-codec`,
   `acacia-audio-mixer`, `acacia-audio-event-model`, `acacia-app`,
-  `acacia-editor-rs`, `acacia-script-rs`, `serde_json` and `toml`;
+  `acacia-editor-rs`, `acacia-script-rs`, `serde_json`, `thiserror` and `toml`;
   `acacia-editor-build` builds the assets.
 - `graph` adds `acacia-audio-source-graph`, `acacia-graph`,
   `acacia-graph-editor` and `acacia-core`; `timeline` adds

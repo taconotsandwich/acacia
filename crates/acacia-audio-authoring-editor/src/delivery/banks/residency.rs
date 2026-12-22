@@ -3,7 +3,6 @@
 //! clips or what refuses to fit.
 
 use std::collections::BTreeMap;
-use std::fmt;
 use std::path::Path;
 
 use acacia_audio::{
@@ -19,39 +18,16 @@ use super::groups::{CatalogAsset, GroupClosure};
 const MAX_FRAMES: u64 = 48_000 * 600;
 
 /// Failure when loading, pinning, referencing, unloading, or limiting audio banks.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum BankResidencyError {
+    #[error("'{group}' is not loaded.")]
     NotLoaded { group: String },
+    #[error("Nothing holds a reference on '{group}'.")]
     NoReference { group: String },
-    ReadAsset(Box<dyn std::error::Error + Send + Sync>),
-    Audio(AudioError),
-}
-
-impl From<AudioError> for BankResidencyError {
-    fn from(error: AudioError) -> Self {
-        Self::Audio(error)
-    }
-}
-
-impl fmt::Display for BankResidencyError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::NotLoaded { group } => write!(f, "'{group}' is not loaded."),
-            Self::NoReference { group } => write!(f, "Nothing holds a reference on '{group}'."),
-            Self::ReadAsset(error) => write!(f, "{error}"),
-            Self::Audio(error) => write!(f, "{error}"),
-        }
-    }
-}
-
-impl std::error::Error for BankResidencyError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::ReadAsset(error) => Some(error.as_ref()),
-            Self::Audio(error) => Some(error),
-            Self::NotLoaded { .. } | Self::NoReference { .. } => None,
-        }
-    }
+    #[error("{0}")]
+    ReadAsset(#[source] Box<dyn std::error::Error + Send + Sync>),
+    #[error("{0}")]
+    Audio(#[from] AudioError),
 }
 
 #[derive(Default)]

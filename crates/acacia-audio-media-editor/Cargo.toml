@@ -22,6 +22,7 @@ shell = [
     "dep:acacia-editor-rs",
     "dep:acacia-script-rs",
     "dep:serde_json",
+    "dep:thiserror",
     "dep:toml",
 ]
 graph = [
@@ -63,6 +64,7 @@ acacia-graph-editor = { path = "../acacia-graph-editor", features = ["host"], op
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
 acacia-timeline-editor = { path = "../acacia-timeline-editor", optional = true }
 serde_json = { workspace = true, features = ["float_roundtrip"], optional = true }
+thiserror = { workspace = true, optional = true }
 toml = { workspace = true, features = ["parse", "display"], optional = true }
 toml_edit = { workspace = true, optional = true }
 

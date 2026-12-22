@@ -2,38 +2,22 @@
 //! come, and writes only what changed.
 
 use std::collections::HashMap;
-use std::fmt;
 use std::time::{Duration, Instant};
 
 use acacia_editor_rs::ui::UIDocumentInstanceId;
 use acacia_editor_rs::{EditorDomError, EditorGui};
 
 /// Failure when writing live view bindings to an editor window's document.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum PresentError {
-    EditorDom(EditorDomError),
+    #[error("{0}")]
+    EditorDom(#[source] EditorDomError),
+    #[error("{source}")]
     SetBinding {
         binding: &'static str,
+        #[source]
         source: EditorDomError,
     },
-}
-
-impl fmt::Display for PresentError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::EditorDom(source) => write!(f, "{source}"),
-            Self::SetBinding { source, .. } => write!(f, "{source}"),
-        }
-    }
-}
-
-impl std::error::Error for PresentError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::EditorDom(source) => Some(source),
-            Self::SetBinding { source, .. } => Some(source),
-        }
-    }
 }
 
 pub type Mailbox<T> = acacia_audio_session_editor::Mailbox<Option<T>>;

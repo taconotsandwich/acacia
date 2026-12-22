@@ -106,8 +106,8 @@ Each page's document sits under `editor-assets/mixer/`, embedded with
   `acacia-audio-effects`, `acacia-app` and `acacia-loader` for headless
   measurement and settings decoding, `acacia-bindgen` for bus ids
   (`audio_bus_gen`), `acacia-zone-editor` for the name scope,
-  `acacia-editor-rs` and `acacia-script-rs` for windows and assets,
-  `serde`, `serde_json`, `toml`; `acacia-editor-build` builds the assets.
+  `acacia-editor-rs` and `acacia-script-rs` for windows and assets, `serde`,
+  `serde_json`, `thiserror`, `toml`; `acacia-editor-build` builds the assets.
 - Must not depend on `acacia-editor-app`
   (`nothing_depends_on_the_editor_app`) or the dependents below (a cycle).
 - Dependents: `acacia-audio-workspace-editor` (opens the window),

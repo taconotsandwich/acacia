@@ -2,16 +2,9 @@ use serde::ser::{self, Serialize, Serializer};
 
 pub(super) struct Finite;
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
+#[error("non-finite command capture value")]
 pub(super) struct NonFinite;
-
-impl std::fmt::Display for NonFinite {
-    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        out.write_str("non-finite command capture value")
-    }
-}
-
-impl std::error::Error for NonFinite {}
 
 impl ser::Error for NonFinite {
     fn custom<T: std::fmt::Display>(_: T) -> Self {

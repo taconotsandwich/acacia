@@ -10,15 +10,17 @@
 //! [`AudioInput::permission`]: super::AudioInput::permission
 //! [`AudioInput::request_permission`]: super::AudioInput::request_permission
 
-use std::fmt;
 use std::sync::Arc;
 
 /// Failure when polling or watching microphone permission.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, thiserror::Error)]
 pub enum PermissionError {
-    WatchSpawnFailed(Arc<std::io::Error>),
+    #[error("Nothing can watch the permission: {0}")]
+    WatchSpawnFailed(#[source] Arc<std::io::Error>),
     #[cfg(all(target_os = "android", not(test)))]
-    Android(Arc<crate::android::AndroidAudioError>),
+    #[error("{0}")]
+    Android(#[source] Arc<crate::android::AndroidAudioError>),
+    #[error("{0}")]
     QueryFailed(String),
 }
 
@@ -45,28 +47,6 @@ impl PartialEq for PermissionError {
             (Self::Android(left), Self::Android(right)) => left.to_string() == right.to_string(),
             (Self::QueryFailed(left), Self::QueryFailed(right)) => left == right,
             _ => false,
-        }
-    }
-}
-
-impl fmt::Display for PermissionError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::WatchSpawnFailed(error) => write!(f, "Nothing can watch the permission: {error}"),
-            #[cfg(all(target_os = "android", not(test)))]
-            Self::Android(error) => write!(f, "{error}"),
-            Self::QueryFailed(message) => write!(f, "{message}"),
-        }
-    }
-}
-
-impl std::error::Error for PermissionError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::WatchSpawnFailed(error) => Some(error.as_ref()),
-            #[cfg(all(target_os = "android", not(test)))]
-            Self::Android(error) => Some(error.as_ref()),
-            Self::QueryFailed(_) => None,
         }
     }
 }

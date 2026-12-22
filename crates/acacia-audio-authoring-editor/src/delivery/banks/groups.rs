@@ -3,39 +3,16 @@
 //! labels, and a bank is what a group loads.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
-use std::fmt;
 
 use serde::Deserialize;
 
 /// Failure when parsing content groups from `acacia.toml` or resolving their catalog closure.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum ContentGroupError {
-    ParseManifest(toml::de::Error),
-    CatalogLookup(Box<dyn std::error::Error + Send + Sync>),
-}
-
-impl From<toml::de::Error> for ContentGroupError {
-    fn from(error: toml::de::Error) -> Self {
-        Self::ParseManifest(error)
-    }
-}
-
-impl fmt::Display for ContentGroupError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::ParseManifest(error) => write!(f, "{error}"),
-            Self::CatalogLookup(error) => write!(f, "{error}"),
-        }
-    }
-}
-
-impl std::error::Error for ContentGroupError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::ParseManifest(error) => Some(error),
-            Self::CatalogLookup(error) => Some(error.as_ref()),
-        }
-    }
+    #[error("{0}")]
+    ParseManifest(#[from] toml::de::Error),
+    #[error("{0}")]
+    CatalogLookup(#[source] Box<dyn std::error::Error + Send + Sync>),
 }
 
 #[derive(Default, Deserialize)]

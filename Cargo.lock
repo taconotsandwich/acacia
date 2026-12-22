@@ -442,6 +442,7 @@ dependencies = [
  "crossbeam-channel",
  "serde",
  "tempfile",
+ "thiserror 2.0.21",
  "toml",
 ]
 
@@ -483,6 +484,7 @@ dependencies = [
  "glam 0.34.2",
  "serde",
  "serde_json",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -673,6 +675,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+ "thiserror 2.0.21",
  "toml",
  "uuid",
  "wasm-bindgen",
@@ -815,6 +818,7 @@ dependencies = [
  "rtrb",
  "serde",
  "tempfile",
+ "thiserror 2.0.21",
  "uuid",
  "wasm-bindgen",
  "wasm-bindgen-futures",
@@ -847,6 +851,7 @@ dependencies = [
  "acacia-timeline-editor",
  "serde_json",
  "tempfile",
+ "thiserror 2.0.21",
  "toml",
  "toml_edit",
 ]
@@ -926,6 +931,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+ "thiserror 2.0.21",
  "toml",
  "uuid",
 ]
@@ -974,6 +980,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+ "thiserror 2.0.21",
  "toml",
 ]
 
@@ -1001,6 +1008,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+ "thiserror 2.0.21",
  "toml",
 ]
 
@@ -1060,6 +1068,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+ "thiserror 2.0.21",
  "toml",
  "toml_edit",
  "tracing",
@@ -1134,6 +1143,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+ "thiserror 2.0.21",
  "toml",
 ]
 

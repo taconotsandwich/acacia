@@ -1,40 +1,24 @@
 //! Shared Android activity access and JNI exception translation for audio.
 
 use std::ffi::c_void;
-use std::fmt;
 use std::sync::atomic::{AtomicPtr, Ordering};
 
 use jni::objects::{JClass, JObject, JString};
 use jni::{Env, JavaVM};
 
 /// Failure when calling into the Android audio JNI layer.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum AndroidAudioError {
+    #[error("Android audio: no activity")]
     NoActivity,
-    Jni(jni::errors::Error),
+    #[error("Android audio: {0}")]
+    Jni(#[source] jni::errors::Error),
+    #[error("Android audio: {exception}")]
     JavaException {
         exception: String,
+        #[source]
         source: jni::errors::Error,
     },
-}
-
-impl fmt::Display for AndroidAudioError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::NoActivity => write!(f, "Android audio: no activity"),
-            Self::Jni(error) => write!(f, "Android audio: {error}"),
-            Self::JavaException { exception, .. } => write!(f, "Android audio: {exception}"),
-        }
-    }
-}
-
-impl std::error::Error for AndroidAudioError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::NoActivity => None,
-            Self::Jni(error) | Self::JavaException { source: error, .. } => Some(error),
-        }
-    }
 }
 
 /// The process's JavaVM and a JNI reference to the activity, handed over

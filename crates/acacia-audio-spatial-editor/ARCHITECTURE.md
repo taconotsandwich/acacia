@@ -103,8 +103,8 @@ Package: `acacia-audio`. Zone: tooling.
   graphs; `acacia-zone` and `acacia-zone-editor` for zone shapes and
   their gizmos; `acacia-editor-rs`, `acacia-editor-protocol` and
   `acacia-script-rs` for the window, tool and routes; `acacia-core`,
-  `glam`, `serde`, `serde_json`. `acacia-editor-build` builds the assets.
-  With `world-view`, `acacia-editor-host`, `acacia-editor-theme`,
+  `glam`, `serde`, `serde_json`, `thiserror`. `acacia-editor-build` builds
+  the assets. With `world-view`, `acacia-editor-host`, `acacia-editor-theme`,
   `acacia-app`, `acacia-ecs` and `acacia-node` for the guide and stage.
 - Must not depend on `acacia-editor-app` (`nothing_depends_on_the_editor_app`
   in `crates/acacia-dev-policy/tests/integration/dependency_contract.rs`)

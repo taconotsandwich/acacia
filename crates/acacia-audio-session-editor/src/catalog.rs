@@ -1,7 +1,5 @@
 //! The events, state groups and mixer of the whole project, read as they are saved.
 
-use std::fmt;
-
 use acacia_app::{SettingsDecodeError, SettingsError, SettingsProvider};
 use acacia_audio::{AudioEvent, AudioMixerSettings, AudioStateGroup};
 use acacia_editor_rs::{EditorContext, EditorContextError};
@@ -9,64 +7,24 @@ use acacia_editor_rs::{EditorContext, EditorContextError};
 use crate::document::{DocumentError, DocumentSession, MIXER_SETTINGS_PATH, host};
 
 /// Failure when reading audio documents or mixer settings from the open project.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum CatalogError {
-    EditorContext(EditorContextError),
+    #[error("{0}")]
+    EditorContext(#[from] EditorContextError),
+    #[error("No project is open")]
     NoProjectOpen,
-    Document(DocumentError),
-    IO { path: String, source: std::io::Error },
-    SettingsTable(SettingsDecodeError),
-    Settings(SettingsError),
-}
-
-impl From<EditorContextError> for CatalogError {
-    fn from(error: EditorContextError) -> Self {
-        Self::EditorContext(error)
-    }
-}
-
-impl From<DocumentError> for CatalogError {
-    fn from(error: DocumentError) -> Self {
-        Self::Document(error)
-    }
-}
-
-impl From<SettingsDecodeError> for CatalogError {
-    fn from(error: SettingsDecodeError) -> Self {
-        Self::SettingsTable(error)
-    }
-}
-
-impl From<SettingsError> for CatalogError {
-    fn from(error: SettingsError) -> Self {
-        Self::Settings(error)
-    }
-}
-
-impl fmt::Display for CatalogError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::EditorContext(error) => write!(f, "{error}"),
-            Self::SettingsTable(error) => write!(f, "{error}"),
-            Self::NoProjectOpen => write!(f, "No project is open"),
-            Self::Document(error) => write!(f, "{error}"),
-            Self::IO { source, .. } => write!(f, "{source}"),
-            Self::Settings(error) => write!(f, "{error}"),
-        }
-    }
-}
-
-impl std::error::Error for CatalogError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::EditorContext(error) => Some(error),
-            Self::Document(error) => Some(error),
-            Self::IO { source, .. } => Some(source),
-            Self::SettingsTable(error) => Some(error),
-            Self::Settings(error) => Some(error),
-            _ => None,
-        }
-    }
+    #[error("{0}")]
+    Document(#[from] DocumentError),
+    #[error("{source}")]
+    IO {
+        path: String,
+        #[source]
+        source: std::io::Error,
+    },
+    #[error("{0}")]
+    SettingsTable(#[from] SettingsDecodeError),
+    #[error("{0}")]
+    Settings(#[from] SettingsError),
 }
 
 pub const EVENT_DATA_TYPE: &str = "acacia.audio.audioevent";

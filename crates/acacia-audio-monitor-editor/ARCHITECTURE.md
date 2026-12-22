@@ -89,7 +89,7 @@ Package: `acacia-audio`. Zone: tooling.
   `acacia-zone-editor` (zone query debugger), `acacia-app`,
   `acacia-loader`, `acacia-paths`, `acacia-editor-rs`,
   `acacia-editor-protocol`, `acacia-script-rs`, `serde`, `serde_json`,
-  `toml`. `acacia-editor-build` builds the assets.
+  `thiserror`, `toml`. `acacia-editor-build` builds the assets.
 - Must not depend on `acacia-editor-app` (`nothing_depends_on_the_editor_app`
   in `crates/acacia-dev-policy/tests/integration/dependency_contract.rs`)
   or `acacia-audio-workspace-editor` (a cycle).

@@ -1,6 +1,5 @@
 //! The snapshot document's panel and its checks.
 
-use std::fmt;
 use std::num::ParseFloatError;
 
 use acacia_audio::AudioSnapshot;
@@ -59,28 +58,16 @@ pub fn format_bus_volumes(volumes: &[(String, f32)]) -> String {
 }
 
 /// Failure when parsing a `bus=volume` list for a snapshot document.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum BusVolumeParseError {
+    #[error("'{entry}' is not bus=volume.")]
     MissingSeparator { entry: String },
-    InvalidVolume { entry: String, source: ParseFloatError },
-}
-
-impl fmt::Display for BusVolumeParseError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::MissingSeparator { entry } => write!(f, "'{entry}' is not bus=volume."),
-            Self::InvalidVolume { entry, .. } => write!(f, "'{entry}' does not give a volume in dB."),
-        }
-    }
-}
-
-impl std::error::Error for BusVolumeParseError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::InvalidVolume { source, .. } => Some(source),
-            Self::MissingSeparator { .. } => None,
-        }
-    }
+    #[error("'{entry}' does not give a volume in dB.")]
+    InvalidVolume {
+        entry: String,
+        #[source]
+        source: ParseFloatError,
+    },
 }
 
 pub fn parse_bus_volumes(text: &str) -> Result<Vec<(String, f32)>, BusVolumeParseError> {

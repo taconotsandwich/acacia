@@ -2,8 +2,6 @@
 //! up. The points are the crossfade's own values, so a drag writes what the
 //! runtime reads, and the line is the gain it plays.
 
-use std::fmt;
-
 use acacia_audio::AudioEvent;
 use acacia_audio_effects::CurveShape;
 use acacia_audio_event_model::layer_crossfade::LayerCrossfade;
@@ -109,31 +107,19 @@ pub(super) fn points_of(crossfade: &LayerCrossfade) -> Vec<CurvePoint<CurveShape
 }
 
 /// Failure when editing or deriving a layer crossfade on the blend panel.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub(super) enum BlendError {
+    #[error("Only a layered instrument blends.")]
     NotLayered,
+    #[error("This instrument has no such layer.")]
     MissingLayer,
+    #[error("Name the parameter this layer fades over.")]
     MissingParameter,
+    #[error("This layer has no crossfade.")]
     MissingCrossfade,
+    #[error("A layer with no point at full level never sounds; keep one at the top.")]
     NoPeakPoint,
 }
-
-impl fmt::Display for BlendError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::NotLayered => write!(f, "Only a layered instrument blends."),
-            Self::MissingLayer => write!(f, "This instrument has no such layer."),
-            Self::MissingParameter => write!(f, "Name the parameter this layer fades over."),
-            Self::MissingCrossfade => write!(f, "This layer has no crossfade."),
-            Self::NoPeakPoint => write!(
-                f,
-                "A layer with no point at full level never sounds; keep one at the top."
-            ),
-        }
-    }
-}
-
-impl std::error::Error for BlendError {}
 
 /// The crossfade `points` draw, in the runtime's values. The range is where the
 /// points begin and end, and the fades run to the first and last at full level.

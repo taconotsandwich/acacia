@@ -1,7 +1,6 @@
 //! A recording on disk: a game's command capture, which can replay, or the looks
 //! an editor took at a game, which can only be read.
 
-use std::fmt;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -105,35 +104,30 @@ pub enum Recording {
 }
 
 /// Failure when reading, writing, or opening an audio recording file.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum RecordingError {
-    ReadFile { path: PathBuf, source: io::Error },
-    InvalidRecording(serde_json::Error),
-    WriteLooks { path: PathBuf, source: io::Error },
-    SerializeLooks { path: PathBuf, source: serde_json::Error },
-    SpawnWorker(io::Error),
-}
-
-impl fmt::Display for RecordingError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::ReadFile { source, .. } => write!(f, "{source}"),
-            Self::InvalidRecording(error) => write!(f, "This is not a recording: {error}"),
-            Self::WriteLooks { path, source } => write!(f, "{}: {source}", path.display()),
-            Self::SerializeLooks { path, source } => write!(f, "{}: {source}", path.display()),
-            Self::SpawnWorker(error) => write!(f, "{error}"),
-        }
-    }
-}
-
-impl std::error::Error for RecordingError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::ReadFile { source, .. } | Self::WriteLooks { source, .. } | Self::SpawnWorker(source) => Some(source),
-            Self::InvalidRecording(error) => Some(error),
-            Self::SerializeLooks { source, .. } => Some(source),
-        }
-    }
+    #[error("{source}")]
+    ReadFile {
+        path: PathBuf,
+        #[source]
+        source: io::Error,
+    },
+    #[error("This is not a recording: {0}")]
+    InvalidRecording(#[source] serde_json::Error),
+    #[error("{}: {source}", .path.display())]
+    WriteLooks {
+        path: PathBuf,
+        #[source]
+        source: io::Error,
+    },
+    #[error("{}: {source}", .path.display())]
+    SerializeLooks {
+        path: PathBuf,
+        #[source]
+        source: serde_json::Error,
+    },
+    #[error("{0}")]
+    SpawnWorker(#[source] io::Error),
 }
 
 /// The recording in a file. Whole files are read: this belongs on a worker.

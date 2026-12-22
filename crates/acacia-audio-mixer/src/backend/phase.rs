@@ -1,36 +1,20 @@
 use acacia_dylib::{DylibError, DynamicLibrary};
 use objc2::runtime::AnyClass;
 use std::{
-    fmt,
     path::Path,
     sync::{Arc, OnceLock},
 };
 
 /// Failure when loading the system PHASE framework.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, thiserror::Error)]
 pub enum PhaseLoadError {
-    FrameworkUnavailable(Arc<DylibError>),
+    #[error("PHASE framework unavailable: {0}")]
+    FrameworkUnavailable(#[source] Arc<DylibError>),
 }
 
 impl From<DylibError> for PhaseLoadError {
     fn from(error: DylibError) -> Self {
         Self::FrameworkUnavailable(Arc::new(error))
-    }
-}
-
-impl fmt::Display for PhaseLoadError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::FrameworkUnavailable(error) => write!(f, "PHASE framework unavailable: {error}"),
-        }
-    }
-}
-
-impl std::error::Error for PhaseLoadError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::FrameworkUnavailable(error) => Some(error.as_ref()),
-        }
     }
 }
 

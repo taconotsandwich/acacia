@@ -95,8 +95,8 @@ Package: `acacia-audio`. Zone: runtime.
   (clock, transport, session state), `acacia-audio-voice` (streaming
   voices, diagnostics), `acacia-audio-pcm`, `acacia-audio-effects`,
   `acacia-audio-spatial`, `acacia-audio-core`, `acacia-ecs`; `cpal`,
-  `rtrb`, and per-target `objc2-*`, `coreaudio-rs`, `jni`, `windows`,
-  `web-sys`.
+  `rtrb`, `thiserror`, and per-target `objc2-*`, `coreaudio-rs`, `jni`,
+  `windows`, `web-sys`.
 - Must not be a dependency of `acacia-audio-mixer` or the crates below
   it: that would be a cycle.
 - Dependents: `acacia-audio-device` (runtime state and plugin),

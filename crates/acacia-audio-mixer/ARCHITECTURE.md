@@ -106,7 +106,7 @@ dropped off the audio thread.
   `acacia-loader`, `acacia-dylib` (not wasm32), `acacia-node` and
   `acacia-api-desc` (dimension features); `cpal`, `objc2` (Apple),
   `rtrb`, `crossbeam-channel`, `bitflags`, `glam`, `serde`,
-  `serde_json`, `postcard`.
+  `serde_json`, `postcard`, `thiserror`.
 - Dependents: `acacia-audio-capture`, `acacia-audio-io`,
   `acacia-audio-event-model`, `acacia-audio-bank`,
   `acacia-audio-mixer-control`, `acacia-audio-device`,

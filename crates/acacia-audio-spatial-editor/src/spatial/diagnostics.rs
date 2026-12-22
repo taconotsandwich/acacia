@@ -2,7 +2,6 @@
 //! co-located `Zone2D` / `Zone3D` bounds.
 
 use std::collections::HashMap;
-use std::fmt;
 
 use acacia_zone::{ZoneGeometry2D, ZoneGeometry3D, ZoneShape2D, ZoneShape3D};
 
@@ -69,31 +68,16 @@ pub(crate) struct SpatialNodeRecord {
 }
 
 /// Failure while reading the active open editor world to diagnose spatial audio nodes.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum SpatialDiagnosticsError {
-    ReadWorld(acacia_editor_rs::EditorContextError),
+    #[error("{0}")]
+    ReadWorld(#[source] acacia_editor_rs::EditorContextError),
+    #[error("{source}")]
     ReadWorldPose {
         node_id: String,
+        #[source]
         source: acacia_editor_rs::EditorContextError,
     },
-}
-
-impl fmt::Display for SpatialDiagnosticsError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::ReadWorld(source) => write!(f, "{source}"),
-            Self::ReadWorldPose { source, .. } => write!(f, "{source}"),
-        }
-    }
-}
-
-impl std::error::Error for SpatialDiagnosticsError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::ReadWorld(source) => Some(source),
-            Self::ReadWorldPose { source, .. } => Some(source),
-        }
-    }
 }
 
 /// Validates all `AudioRoom` and `AudioPortal` nodes in the active open editor world.

@@ -1,7 +1,6 @@
 //! The voice graph view: the newest look at the mix, for every voice or the one
 //! the box names.
 
-use std::fmt;
 use std::num::ParseIntError;
 use std::sync::Arc;
 
@@ -13,32 +12,20 @@ use crate::live::views::{LiveSource, status_line};
 use acacia_audio_session_editor::live::{LiveObservation, LiveStatus};
 
 /// Failure when resolving a listener zone debug query from the voice graph view.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum VoiceGraphQueryError {
+    #[error("Connect to a playing game to inspect a listener zone query.")]
     NotConnected,
-    InvalidListenerIndex { value: String, source: ParseIntError },
+    #[error("'{value}' is not a listener slot index.")]
+    InvalidListenerIndex {
+        value: String,
+        #[source]
+        source: ParseIntError,
+    },
+    #[error("Listener slot {index} is not active.")]
     InactiveListener { index: usize },
+    #[error("No active audio listener is present.")]
     NoActiveListener,
-}
-
-impl fmt::Display for VoiceGraphQueryError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::NotConnected => write!(f, "Connect to a playing game to inspect a listener zone query."),
-            Self::InvalidListenerIndex { value, .. } => write!(f, "'{value}' is not a listener slot index."),
-            Self::InactiveListener { index } => write!(f, "Listener slot {index} is not active."),
-            Self::NoActiveListener => write!(f, "No active audio listener is present."),
-        }
-    }
-}
-
-impl std::error::Error for VoiceGraphQueryError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::InvalidListenerIndex { source, .. } => Some(source),
-            Self::NotConnected | Self::InactiveListener { .. } | Self::NoActiveListener => None,
-        }
-    }
 }
 
 /// What the document shows, one value per binding.
