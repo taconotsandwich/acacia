@@ -47,7 +47,7 @@ public sealed class NativeTextTests
     [Theory]
     [InlineData(2)]
     [InlineData(4)]
-    public void ReadOptional_ThrowsWhenTheLengthChangesBetweenTheReads(int secondLength)
+    public void ReadOptional_ThrowsWhenTheSecondReadReportsAnotherLength(int secondLength)
     {
         if (!NativeLastErrorAvailable())
             return;
