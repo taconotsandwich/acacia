@@ -192,36 +192,23 @@ pub fn camera_2d_clear_mode_raw(camera: &Camera2D) -> u8 {
 
 /// Validation failure for a [`Camera2D`] write.
 #[cfg(feature = "render")]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum Camera2DWriteError {
+    #[error("Camera2D zoom must be finite and greater than zero")]
     InvalidZoom,
+    #[error("{0} must be finite and in [0, 1]")]
     InvalidColorChannel(&'static str),
+    #[error("Camera2D viewport must be finite")]
     NonFiniteViewport,
+    #[error("Camera2D viewport origin must be in [0, 1]")]
     ViewportOriginOutOfRange,
+    #[error("Camera2D viewport width and height must be greater than zero")]
     NonPositiveViewportSize,
+    #[error("Camera2D viewport must fit within the normalized render target")]
     ViewportOutOfBounds,
+    #[error("Camera2D clear_mode must be 0, 1, 2, or 3")]
     InvalidClearMode,
 }
-
-#[cfg(feature = "render")]
-impl core::fmt::Display for Camera2DWriteError {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        match self {
-            Self::InvalidZoom => f.write_str("Camera2D zoom must be finite and greater than zero"),
-            Self::InvalidColorChannel(name) => write!(f, "{name} must be finite and in [0, 1]"),
-            Self::NonFiniteViewport => f.write_str("Camera2D viewport must be finite"),
-            Self::ViewportOriginOutOfRange => f.write_str("Camera2D viewport origin must be in [0, 1]"),
-            Self::NonPositiveViewportSize => {
-                f.write_str("Camera2D viewport width and height must be greater than zero")
-            }
-            Self::ViewportOutOfBounds => f.write_str("Camera2D viewport must fit within the normalized render target"),
-            Self::InvalidClearMode => f.write_str("Camera2D clear_mode must be 0, 1, 2, or 3"),
-        }
-    }
-}
-
-#[cfg(feature = "render")]
-impl std::error::Error for Camera2DWriteError {}
 
 /// Validated [`Camera2D`] snapshot ready to apply.
 #[cfg(feature = "render")]
@@ -309,18 +296,9 @@ pub fn set_sprite_renderer_flags(renderer: &mut SpriteRenderer, flags: SpriteRen
 
 /// Validation failure for a [`SpriteRenderer`] color or fill write.
 #[cfg(feature = "render")]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error("sprite {0} channels must be finite and in range 0..1")]
 pub struct SpriteColorOutOfRange(pub &'static str);
-
-#[cfg(feature = "render")]
-impl core::fmt::Display for SpriteColorOutOfRange {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        write!(f, "sprite {} channels must be finite and in range 0..1", self.0)
-    }
-}
-
-#[cfg(feature = "render")]
-impl std::error::Error for SpriteColorOutOfRange {}
 
 #[cfg(feature = "render")]
 pub const fn camera_2d_zoom_offset() -> usize {
