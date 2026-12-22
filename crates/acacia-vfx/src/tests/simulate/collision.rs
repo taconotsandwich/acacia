@@ -108,7 +108,7 @@ fn elastic_bounce_preserves_speed_and_flips_the_normal_component() {
     let emitter = drop_onto_plane(&effect, &provider);
 
     assert_eq!(emitter.particle_count(), 1);
-    let velocity = emitter.particles().velocities()[0];
+    let velocity = emitter.particle_buffer().velocities()[0];
     assert!(
         (velocity - Vec3::new(0.0, 2.0, 0.0)).length() < 1e-5,
         "velocity = {velocity}"
@@ -131,7 +131,7 @@ fn zero_bounce_cancels_the_normal_component_and_keeps_the_slide() {
     // Aim down and to the right: the +X half must survive the contact.
     let emitter = launch(&effect, &provider, Vec3::new(1.0, -1.0, 0.0));
 
-    let velocity = emitter.particles().velocities()[0];
+    let velocity = emitter.particle_buffer().velocities()[0];
     assert!(velocity.y.abs() < 1e-5, "normal component survived: {velocity}");
     assert!(velocity.x > 0.0, "tangential slide was lost: {velocity}");
 }
@@ -157,11 +157,11 @@ fn dampen_removes_a_fraction_of_the_contact_speed() {
     );
 
     let elastic_speed = drop_onto_plane(&elastic, &PlaneProvider::new(Vec3::Y))
-        .particles()
+        .particle_buffer()
         .velocities()[0]
         .length();
     let damped_speed = drop_onto_plane(&damped, &PlaneProvider::new(Vec3::Y))
-        .particles()
+        .particle_buffer()
         .velocities()[0]
         .length();
 
@@ -182,7 +182,7 @@ fn full_dampen_stops_the_particle_at_the_contact() {
         },
     );
     let emitter = drop_onto_plane(&effect, &PlaneProvider::new(Vec3::Y));
-    let velocity = emitter.particles().velocities()[0];
+    let velocity = emitter.particle_buffer().velocities()[0];
     assert!(velocity.length() < 1e-5, "velocity = {velocity}");
 }
 
@@ -198,7 +198,7 @@ fn a_bounced_particle_ends_the_step_outside_the_surface() {
         },
     );
     let emitter = drop_onto_plane(&effect, &PlaneProvider::new(Vec3::Y));
-    let position = emitter.particles().positions()[0];
+    let position = emitter.particle_buffer().positions()[0];
     assert!(
         position.y > 0.0,
         "particle ended the step at or through the surface: {position}"
@@ -224,7 +224,7 @@ fn response_runs_without_collision_events_enabled() {
     let emitter = drop_onto_plane(&effect, &provider);
 
     assert!(provider.queries() > 0, "response did not run the swept query");
-    assert!(emitter.particles().velocities()[0].y > 0.0, "response was not applied");
+    assert!(emitter.particle_buffer().velocities()[0].y > 0.0, "response was not applied");
     // No event opt-in, so nothing is published to the rest of the engine.
     assert!(emitter.core().collision_events.is_empty());
 }
@@ -241,8 +241,8 @@ fn events_without_response_leave_the_particle_untouched() {
     let emitter = drop_onto_plane(&effect, &provider);
 
     assert_eq!(emitter.core().collision_events.len(), 1);
-    let velocity = emitter.particles().velocities()[0];
-    let position = emitter.particles().positions()[0];
+    let velocity = emitter.particle_buffer().velocities()[0];
+    let position = emitter.particle_buffer().positions()[0];
     assert!((velocity - Vec3::new(0.0, -2.0, 0.0)).length() < 1e-5);
     // Started at y = 1, fell 2 units in the 1 s step, straight through.
     assert!((position.y + 1.0).abs() < 1e-5, "position = {position}");
@@ -286,7 +286,7 @@ fn the_response_query_runs_under_the_authored_layer_mask() {
     let provider = PlaneProvider::with_layers(Vec3::Y, 0x00C0FFEE);
     let emitter = drop_onto_plane(&effect, &provider);
     assert_eq!(provider.queries(), 1);
-    assert!(emitter.particles().velocities()[0].y > 0.0);
+    assert!(emitter.particle_buffer().velocities()[0].y > 0.0);
 }
 
 #[test]
@@ -317,9 +317,9 @@ fn lifetime_loss_retires_the_particle_on_contact() {
     assert_eq!(emitter.particle_count(), 1);
     // age = 1 s stepped + 0.5 * 10 s lifetime lost.
     assert!(
-        (emitter.particles().ages()[0] - 6.0).abs() < 1e-5,
+        (emitter.particle_buffer().ages()[0] - 6.0).abs() < 1e-5,
         "age = {}",
-        emitter.particles().ages()[0]
+        emitter.particle_buffer().ages()[0]
     );
 }
 
@@ -338,8 +338,8 @@ fn a_missed_segment_leaves_the_particle_alone() {
     let emitter = drop_onto_plane(&effect, &provider);
 
     assert_eq!(provider.queries(), 1);
-    let velocity = emitter.particles().velocities()[0];
-    let position = emitter.particles().positions()[0];
+    let velocity = emitter.particle_buffer().velocities()[0];
+    let position = emitter.particle_buffer().positions()[0];
     assert!((velocity - Vec3::new(0.0, -0.5, 0.0)).length() < 1e-5);
     assert!((position.y - 0.5).abs() < 1e-5, "position = {position}");
 }
@@ -359,13 +359,13 @@ fn a_ribbon_records_the_bounced_position() {
     effect.render.mode = RenderMode::Trail;
 
     let emitter = drop_onto_plane(&effect, &PlaneProvider::new(Vec3::Y));
-    let trails = emitter.particles().trails().expect("trail enabled");
+    let trails = emitter.particle_buffer().trails().expect("trail enabled");
     assert!(
         trails[0][0].y > 0.0,
         "newest trail sample is through the surface: {}",
         trails[0][0]
     );
-    assert_eq!(trails[0][0], emitter.particles().positions()[0]);
+    assert_eq!(trails[0][0], emitter.particle_buffer().positions()[0]);
 }
 
 #[test]
@@ -390,8 +390,8 @@ fn the_response_applies_to_two_dimensional_emitters() {
     step_env(&mut emitter, &effect, 1.0, env);
 
     assert_eq!(emitter.particle_count(), 1);
-    let velocity = emitter.particles().velocities()[0];
-    let position = emitter.particles().positions()[0];
+    let velocity = emitter.particle_buffer().velocities()[0];
+    let position = emitter.particle_buffer().positions()[0];
     assert!(
         (velocity - Vec2::new(0.0, 2.0)).length() < 1e-5,
         "velocity = {velocity}"

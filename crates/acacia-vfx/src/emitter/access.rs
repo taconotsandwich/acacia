@@ -11,7 +11,7 @@ use super::core::EmitterCore;
 // Per-particle read and write (CPU backend)
 // ---------------------------------------------------------------------------
 
-/// One particle's state, as `get_particles`
+/// One particle's state, as `particles`
 /// reports it and `set_particles`
 /// takes it. Positions and velocities are in world space.
 #[derive(Debug, Clone, Copy, PartialEq)]

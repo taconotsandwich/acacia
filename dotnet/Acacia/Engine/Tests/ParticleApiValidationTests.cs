@@ -37,6 +37,7 @@ public class ParticleApiValidationTests
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             particles.SetParticles(new[] { new Particle3D { Lifetime = -1f } })
         );
+        Assert.Throws<ArgumentNullException>(() => particles.Particles((List<Particle3D>)null!));
         Assert.Throws<ArgumentException>(() => particles.Parameters.SetFloat("", 1f));
         Assert.Throws<ArgumentOutOfRangeException>(() => particles.Parameters.SetFloat("rate", float.NaN));
         var effect = AssetRef<ParticleEffectAsset>.From(Guid.NewGuid());
@@ -84,6 +85,7 @@ public class ParticleApiValidationTests
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             particles.SetParticles(new[] { new Particle2D { Lifetime = -1f } })
         );
+        Assert.Throws<ArgumentNullException>(() => particles.Particles((List<Particle2D>)null!));
         Assert.Throws<ArgumentException>(() => particles.Parameters.SetFloat("", 1f));
         Assert.Throws<ArgumentOutOfRangeException>(() => particles.Parameters.SetFloat("rate", float.NaN));
         var effect = AssetRef<ParticleEffectAsset>.From(Guid.NewGuid());
@@ -122,7 +124,7 @@ public class ParticleApiValidationTests
         Assert.Equal(ParticleBackend.Cpu, new CpuParticleSystem2D(TestEntity(65)).Backend);
         Assert.Equal(ParticleBackend.Gpu, new GpuParticleSystem2D(TestEntity(66)).Backend);
         Assert.Null(typeof(ParticleSystem3D).GetProperty(nameof(ParticleSystem3D.Backend))!.SetMethod);
-        Assert.Null(typeof(GpuParticleSystem3D).GetMethod(nameof(CpuParticleSystem3D.GetParticles)));
+        Assert.Null(typeof(GpuParticleSystem3D).GetMethod(nameof(CpuParticleSystem3D.Particles)));
         Assert.Null(typeof(GpuParticleSystem2D).GetMethod(nameof(CpuParticleSystem2D.SetParticles)));
     }
 

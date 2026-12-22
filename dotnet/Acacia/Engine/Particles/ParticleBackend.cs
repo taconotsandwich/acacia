@@ -9,7 +9,7 @@ public enum ParticleBackend : byte
     /// <summary>
     /// The CPU simulates the particles (<c>CpuParticleSystem3D</c>,
     /// <c>CpuParticleSystem2D</c>). Only CPU particles can be read and written
-    /// (<c>GetParticles</c>/<c>SetParticles</c>) and collide with physics
+    /// (<c>Particles</c>/<c>SetParticles</c>) and collide with physics
     /// colliders.
     /// </summary>
     Cpu = 0,

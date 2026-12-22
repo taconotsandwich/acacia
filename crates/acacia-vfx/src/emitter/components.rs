@@ -20,18 +20,19 @@
 macro_rules! define_particle_system {
     (@backend Cpu, $name:ident, $vec:ty) => {
         impl $name {
-            /// Append every live particle, in world space, to `out` after
-            /// clearing it.
-            pub fn get_particles(&self, out: &mut Vec<Particle<$vec>>) {
-                out.clear();
-                out.extend(self.live_particles());
+            /// The live particles, in world space, one at a time.
+            pub fn particles(&self) -> impl ExactSizeIterator<Item = Particle<$vec>> + '_ {
+                $crate::engine::component_kit::system::particles(self)
             }
 
-            /// The live particles, in world space, one at a time: what
-            /// [`get_particles`](Self::get_particles) collects, with no
-            /// buffer to fill.
-            pub fn live_particles(&self) -> impl ExactSizeIterator<Item = Particle<$vec>> + '_ {
-                $crate::engine::component_kit::system::live_particles(self)
+            /// Append every live particle, in world space, to `out`, keeping
+            /// what it already holds. Returns how many were appended: the
+            /// live count.
+            pub fn particles_into(&self, out: &mut Vec<Particle<$vec>>) -> usize {
+                let particles = self.particles();
+                let count = particles.len();
+                out.extend(particles);
+                count
             }
 
             /// Replace the live particles with `particles` (world space),

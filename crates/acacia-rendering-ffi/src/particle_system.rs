@@ -477,7 +477,7 @@ pub unsafe fn particle_system_get_particles<Cpu: ParticleSystemComponent>(
         Err(err) => return report("out_particles", err),
     };
     dispatch_cpu(meta, entity, backend, read_component_or_report, |system: &Cpu| {
-        let live = system::live_particles(system);
+        let live = system::particles(system);
         let count = live.len();
         let _ = write_iter(out_particles, live.map(|particle| encode_particle(&particle)));
         out_count.write(i32::try_from(count).unwrap_or(i32::MAX));

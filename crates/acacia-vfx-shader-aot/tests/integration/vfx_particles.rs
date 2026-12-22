@@ -100,7 +100,7 @@ fn cpu_particles(app: &App, entity: Entity) -> Vec<Particle3D> {
     app.world
         .get_component::<CpuParticleSystem3D>(entity)
         .expect("the CPU emitter exists")
-        .get_particles(&mut out);
+        .particles_into(&mut out);
     out
 }
 

@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Runtime.InteropServices;
 using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine.Particles;
@@ -254,7 +255,7 @@ internal abstract class ParticleSystemNative
     // -- Particle access -----------------------------------------------------
 
     /// <summary>Copy up to <paramref name="destination"/>'s length of live particles.</summary>
-    /// <returns>The number of particles copied.</returns>
+    /// <returns>The live particle count, which may exceed the destination's length.</returns>
     internal unsafe int GetParticles(Span<FfiParticle> destination)
     {
         int live;
@@ -264,27 +265,42 @@ internal abstract class ParticleSystemNative
         }
         if (live < 0)
             throw new InvalidOperationException($"Native {_typeName} returned a negative particle count.");
-        return Math.Min(live, destination.Length);
+        return live;
     }
 
     internal delegate T FromFfiParticle<out T>(in FfiParticle particle);
 
     internal delegate FfiParticle ToFfiParticle<T>(in T particle);
 
+    /// <summary>Copy up to <paramref name="destination"/>'s length of live particles.</summary>
+    /// <returns>The live particle count, which may exceed the destination's length.</returns>
     internal int GetParticles<T>(Span<T> destination, FromFfiParticle<T> fromFfi)
     {
         FfiParticle[] buffer = ArrayPool<FfiParticle>.Shared.Rent(destination.Length);
         try
         {
-            int copied = GetParticles(buffer.AsSpan(0, destination.Length));
+            int live = GetParticles(buffer.AsSpan(0, destination.Length));
+            int copied = Math.Min(live, destination.Length);
             for (int i = 0; i < copied; i++)
                 destination[i] = fromFfi(in buffer[i]);
-            return copied;
+            return live;
         }
         finally
         {
             ArrayPool<FfiParticle>.Shared.Return(buffer);
         }
+    }
+
+    /// <summary>Clear <paramref name="destination"/> and fill it with every live particle.</summary>
+    /// <returns>The live particle count, the list's new length.</returns>
+    internal int GetParticles<T>(List<T> destination, FromFfiParticle<T> fromFfi)
+    {
+        ArgumentNullException.ThrowIfNull(destination);
+        int live = GetParticles(Span<FfiParticle>.Empty);
+        CollectionsMarshal.SetCount(destination, live);
+        int copied = Math.Min(GetParticles(CollectionsMarshal.AsSpan(destination), fromFfi), live);
+        CollectionsMarshal.SetCount(destination, copied);
+        return copied;
     }
 
     internal int SetParticles<T>(ReadOnlySpan<T> particles, ToFfiParticle<T> toFfi)

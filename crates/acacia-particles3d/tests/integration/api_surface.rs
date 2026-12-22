@@ -81,10 +81,10 @@ macro_rules! lock_emitter {
 /// Pin what only a CPU particle system has: particle access.
 macro_rules! lock_cpu_emitter {
     ($name:ty, $vec:ty) => {{
-        let _: fn(&$name, &mut Vec<Particle<$vec>>) = <$name>::get_particles;
+        let _: fn(&$name, &mut Vec<Particle<$vec>>) -> usize = <$name>::particles_into;
         let _: fn(&mut $name, &[Particle<$vec>]) -> u32 = <$name>::set_particles;
         let _: fn(&mut $name, Vec<Particle<$vec>>) -> u32 = <$name>::set_particles_from;
-        let _ = |system: &$name| -> usize { system.live_particles().len() };
+        let _ = |system: &$name| -> usize { system.particles().len() };
     }};
 }
 

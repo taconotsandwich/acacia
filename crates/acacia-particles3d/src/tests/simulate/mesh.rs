@@ -91,7 +91,7 @@ fn mesh_surface_emitter_spawns_on_mesh_surface() {
     let count = emitter.particle_count() as usize;
     assert!(count > 0, "MeshSurface emitter must spawn particles");
     let mut total_off_origin = 0u32;
-    for particle in emitter.live_particles() {
+    for particle in emitter.particles() {
         let pos = particle.position;
         assert!(pos.y.abs() < 1e-4, "particle off the quad plane: {pos:?}");
         assert!(
@@ -129,7 +129,7 @@ fn mesh_surface_emitter_without_loaded_mesh_falls_back_to_point() {
     run_simulate_3d(&mut world);
     let emitter = emitter_3d(&world, entity);
     assert!(emitter.particle_count() > 0, "Point fallback still spawns particles");
-    for particle in emitter.live_particles() {
+    for particle in emitter.particles() {
         assert_eq!(
             particle.position,
             Vec3::ZERO,

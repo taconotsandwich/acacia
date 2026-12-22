@@ -37,7 +37,7 @@ fn cpu_simulation_caps_a_zero_cap_emitter_at_the_effects_cap() {
     emitter.emit(20);
     emitter.simulate_step(&effect, 0.016, Vec3::ZERO, Quat::IDENTITY);
     assert_eq!(emitter.particle_count(), 5);
-    assert_eq!(emitter.particles().capacity(), 5);
+    assert_eq!(emitter.particle_buffer().capacity(), 5);
 }
 
 #[test]
@@ -95,7 +95,7 @@ fn a_write_keeps_the_first_capped_particles() {
     emitter.simulate_step(&effect, 0.016, Vec3::ZERO, Quat::IDENTITY);
     assert_eq!(emitter.set_particles(&particles), 10, "the effect's cap");
     let mut kept = Vec::new();
-    emitter.get_particles(&mut kept);
+    emitter.particles_into(&mut kept);
     let xs: Vec<f32> = kept.iter().map(|particle| particle.position.x).collect();
     assert_eq!(xs, (0..10).map(|i| i as f32).collect::<Vec<_>>());
 
@@ -109,12 +109,12 @@ fn raising_the_cap_while_full_keeps_every_particle() {
     let mut emitter = TestCpuSystem::default();
     emitter.simulate_step(&effect, 0.25, Vec3::ZERO, Quat::IDENTITY);
     assert_eq!(emitter.particle_count(), 5, "10 asked for, 5 fit");
-    let seeds = emitter.particles().seeds().to_vec();
+    let seeds = emitter.particle_buffer().seeds().to_vec();
 
     emitter.set_max_particles(20);
     emitter.simulate_step(&effect, 0.25, Vec3::ZERO, Quat::IDENTITY);
     assert_eq!(emitter.particle_count(), 15);
-    assert_eq!(&emitter.particles().seeds()[..5], &seeds[..]);
+    assert_eq!(&emitter.particle_buffer().seeds()[..5], &seeds[..]);
 }
 
 #[test]

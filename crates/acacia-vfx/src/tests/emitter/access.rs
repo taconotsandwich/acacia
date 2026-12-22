@@ -21,8 +21,24 @@ fn step_at(emitter: &mut TestCpuSystem, effect: &ParticleEffect, dt: f32, at: Ve
 
 fn read(emitter: &TestCpuSystem) -> Vec<TestParticle> {
     let mut particles = Vec::new();
-    emitter.get_particles(&mut particles);
+    emitter.particles_into(&mut particles);
     particles
+}
+
+#[test]
+fn particles_into_appends_the_live_particles_and_returns_their_count() {
+    let effect = rate_effect(0.0, 1.0);
+    let mut emitter = emitter();
+    emitter.emit(3);
+    step_at(&mut emitter, &effect, 0.1, Vec3::ZERO);
+    let live: Vec<TestParticle> = emitter.particles().collect();
+    assert_eq!(live.len(), 3);
+
+    let mut out = vec![live[0]];
+    assert_eq!(emitter.particles_into(&mut out), 3);
+    assert_eq!(out.len(), 4);
+    assert_eq!(out[0], live[0]);
+    assert_eq!(out[1..], live[..]);
 }
 
 #[test]
@@ -63,7 +79,7 @@ fn emit_with_overrides_reach_packed_gpu_particles_for_a_default_effect() {
     step_at(&mut emitter, &effect, 0.25, Vec3::ZERO);
 
     let mut packed = Vec::new();
-    crate::render_gpu::cpu::pack_particles(emitter.particles(), &mut packed);
+    crate::render_gpu::cpu::pack_particles(emitter.particle_buffer(), &mut packed);
     assert_eq!(packed.len(), 2);
     for particle in packed {
         assert_eq!(particle.size, 2.0);
@@ -83,8 +99,11 @@ fn emit_with_overrides_reach_packed_trail_samples_for_a_default_effect() {
 
     let mut packed = Vec::new();
     let mut trails = Vec::new();
-    crate::render_gpu::cpu::pack_particles(emitter.particles(), &mut packed);
-    assert!(crate::render_gpu::cpu::pack_trails(emitter.particles(), &mut trails));
+    crate::render_gpu::cpu::pack_particles(emitter.particle_buffer(), &mut packed);
+    assert!(crate::render_gpu::cpu::pack_trails(
+        emitter.particle_buffer(),
+        &mut trails
+    ));
     assert_eq!(packed.len(), 2);
     assert_eq!(trails.len(), 2 * crate::buffer::TRAIL_SAMPLES);
     for particle in packed {
@@ -107,7 +126,7 @@ fn emit_with_takes_world_positions_in_a_local_space_effect() {
     assert_eq!(particles.len(), 1);
     assert!((particles[0].position - Vec3::new(11.0, 0.0, 0.0)).length() < 1e-5);
     assert!(
-        (emitter.particles().positions()[0] - Vec3::X).length() < 1e-5,
+        (emitter.particle_buffer().positions()[0] - Vec3::X).length() < 1e-5,
         "stored in the emitter's frame"
     );
 }
@@ -250,7 +269,7 @@ fn written_particles_read_back_in_world_space() {
     assert_eq!(emitter.particle_count(), 2);
     assert_eq!(read(&emitter), vec![particle, particle]);
     assert!(
-        (emitter.particles().positions()[0] - Vec3::X).length() < 1e-5,
+        (emitter.particle_buffer().positions()[0] - Vec3::X).length() < 1e-5,
         "stored in the emitter's frame"
     );
 }
@@ -260,16 +279,16 @@ fn rewriting_particles_keeps_the_survivors_seeds() {
     let effect = rate_effect(8.0, 10.0);
     let mut emitter = emitter();
     step_at(&mut emitter, &effect, 0.5, Vec3::ZERO);
-    let seeds = emitter.particles().seeds().to_vec();
+    let seeds = emitter.particle_buffer().seeds().to_vec();
     assert_eq!(seeds.len(), 4);
     let mut particles = read(&emitter);
     particles.push(TestParticle::new(Vec3::ZERO, Vec3::ZERO, 1.0));
     assert_eq!(emitter.set_particles(&particles), 5);
-    let after = emitter.particles().seeds();
+    let after = emitter.particle_buffer().seeds();
     assert_eq!(&after[..4], &seeds[..]);
     assert!(!seeds.contains(&after[4]), "a new slot gets a fresh seed");
 
     particles.truncate(2);
     emitter.set_particles(&particles);
-    assert_eq!(emitter.particles().seeds(), &seeds[..2]);
+    assert_eq!(emitter.particle_buffer().seeds(), &seeds[..2]);
 }

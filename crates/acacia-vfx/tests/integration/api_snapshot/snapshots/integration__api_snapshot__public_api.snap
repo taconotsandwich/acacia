@@ -25,18 +25,18 @@ impl CpuParticleSystem2D {
         auto_play: bool,
     ) -> Self {}
     pub fn from_ref(effect: AssetRef<ParticleEffect>) -> Self {}
-    pub fn get_particles(&self, out: &mut Vec<Particle<Vec2>>) {}
     pub fn is_alive(&self) -> bool {}
     pub fn is_emitting(&self) -> bool {}
     pub fn is_paused(&self) -> bool {}
     pub fn is_playing(&self) -> bool {}
     pub fn is_stopped(&self) -> bool {}
-    pub fn live_particles(&self) -> impl ExactSizeIterator<Item = Particle<Vec2>> + '_ {}
     pub fn max_particles(&self) -> u32 {}
     pub fn new(effect: Handle<ParticleEffect>) -> Self {}
     pub fn parameters(&self) -> ParticleParameters<'_> {}
     pub fn parameters_mut(&mut self) -> ParticleParametersMut<'_> {}
     pub fn particle_count(&self) -> u32 {}
+    pub fn particles(&self) -> impl ExactSizeIterator<Item = Particle<Vec2>> + '_ {}
+    pub fn particles_into(&self, out: &mut Vec<Particle<Vec2>>) -> usize {}
     pub fn pause(&mut self) {}
     pub fn pending_emit(&self) -> u32 {}
     pub fn play(&mut self) {}
@@ -261,18 +261,18 @@ impl CpuParticleSystem3D {
         auto_play: bool,
     ) -> Self {}
     pub fn from_ref(effect: AssetRef<ParticleEffect>) -> Self {}
-    pub fn get_particles(&self, out: &mut Vec<Particle<Vec3>>) {}
     pub fn is_alive(&self) -> bool {}
     pub fn is_emitting(&self) -> bool {}
     pub fn is_paused(&self) -> bool {}
     pub fn is_playing(&self) -> bool {}
     pub fn is_stopped(&self) -> bool {}
-    pub fn live_particles(&self) -> impl ExactSizeIterator<Item = Particle<Vec3>> + '_ {}
     pub fn max_particles(&self) -> u32 {}
     pub fn new(effect: Handle<ParticleEffect>) -> Self {}
     pub fn parameters(&self) -> ParticleParameters<'_> {}
     pub fn parameters_mut(&mut self) -> ParticleParametersMut<'_> {}
     pub fn particle_count(&self) -> u32 {}
+    pub fn particles(&self) -> impl ExactSizeIterator<Item = Particle<Vec3>> + '_ {}
+    pub fn particles_into(&self, out: &mut Vec<Particle<Vec3>>) -> usize {}
     pub fn pause(&mut self) {}
     pub fn pending_emit(&self) -> u32 {}
     pub fn play(&mut self) {}

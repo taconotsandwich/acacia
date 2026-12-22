@@ -234,10 +234,11 @@
 //!
 //! # Particle access
 //!
-//! A script can read the live particles of a CPU system (`get_particles`,
-//! C# `GetParticles`) and replace them (`set_particles`, C#
-//! `SetParticles`), in world space, each as a [`Particle`]; Rust can also
-//! iterate them (`live_particles`) and write them from an iterator
+//! A script can read the live particles of a CPU system (`particles` as an
+//! iterator, `particles_into` appending to a `Vec`; C# `Particles` into a
+//! span, returning the live count, or into a list it clears and fills) and
+//! replace them (`set_particles`, C# `SetParticles`), in world space, each
+//! as a [`Particle`]; Rust can also write them from an iterator
 //! (`set_particles_from`) without an intermediate buffer.
 //!
 //! A read is a snapshot of the particles alive at that moment, in no
