@@ -5,7 +5,7 @@ namespace Acacia.Engine.Behavior;
 /// <summary>
 /// An immutable region descriptor: either an FSM (states + transitions) or a behavior tree (root node).
 /// </summary>
-public sealed class RegionDescriptor
+internal sealed class RegionDescriptor
 {
     private static readonly IReadOnlyList<StateDescriptor> EmptyStates = Array.Empty<StateDescriptor>();
     private static readonly IReadOnlyList<TransitionDescriptor> EmptyTransitions = Array.Empty<TransitionDescriptor>();

@@ -29,7 +29,7 @@ public class BehaviorLifecycleTests
     public void ReenteringTheSameNode_GetsANewExecution()
     {
         var leaves = new LeafTable();
-        var seen = new List<ulong>();
+        var seen = new List<ExecutionId>();
         ManagedBehaviorOracle? runner = null;
         leaves.Task("Step", () =>
         {
@@ -43,7 +43,7 @@ public class BehaviorLifecycleTests
         runner.Tick(0.1f);
 
         Assert.Equal(2, seen.Count);
-        Assert.NotEqual(0ul, seen[0]);
+        Assert.NotEqual(default(ExecutionId), seen[0]);
         Assert.NotEqual(seen[0], seen[1]);
         Assert.Equal(seen, exits.Select(e => e.Execution));
     }
@@ -52,7 +52,7 @@ public class BehaviorLifecycleTests
     public void RunningTask_KeepsItsExecutionUntilItEnds()
     {
         var leaves = new LeafTable();
-        var seen = new List<ulong>();
+        var seen = new List<ExecutionId>();
         var results = new Queue<LayerStatus>(new[] { LayerStatus.Running, LayerStatus.Running, LayerStatus.Failure });
         ManagedBehaviorOracle? runner = null;
         leaves.Task("Step", () =>
@@ -293,7 +293,7 @@ public class BehaviorLifecycleTests
         root.State("A");
         root.State("B");
         var runner = new ManagedBehaviorOracle(builder.Build(), leaves);
-        var entered = new List<ulong>();
+        var entered = new List<ExecutionId>();
         runner.OnStateChanged += (_, e) => entered.Add(e.Execution);
 
         runner.Tick(0.1f);
@@ -307,7 +307,7 @@ public class BehaviorLifecycleTests
     public void Pause_FreezesTheSameExecution_AndResumeContinuesIt()
     {
         var leaves = new LeafTable();
-        var seen = new List<ulong>();
+        var seen = new List<ExecutionId>();
         ManagedBehaviorOracle? runner = null;
         leaves.Task("Hold", () =>
         {
@@ -338,7 +338,7 @@ public class BehaviorLifecycleTests
     public void Stop_EndsEveryTask_RejectsTicks_AndResetStartsNewIdentities()
     {
         var leaves = new LeafTable();
-        var seen = new List<ulong>();
+        var seen = new List<ExecutionId>();
         ManagedBehaviorOracle? runner = null;
         leaves.Task("Hold", () =>
         {

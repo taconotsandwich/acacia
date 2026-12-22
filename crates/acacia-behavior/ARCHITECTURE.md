@@ -145,4 +145,6 @@ Package: `acacia-behavior`. Zone: runtime.
   `authoring::BehaviorGraphSchema` and `authored_revision`, used by
   `acacia-graph-editor`.
 - `inspection::behavior_inspection_provider` (`acacia.behavior` domain).
-- `script`: opt-in script surface re-exporting behavior graph, node, status and policy types.
+- `script`: opt-in script surface re-exporting the compiled
+  `BehaviorGraph` and the status, clock and policy enums. It holds no way
+  to build or inspect a graph's nodes: graphs come from the editor.

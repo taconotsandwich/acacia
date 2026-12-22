@@ -24,7 +24,7 @@ public sealed partial class EnemyBrain : AgentBrain
     public int IdleUpdates;
 
     // Blackboard scratch key.
-    public const string AttackCountKey = "attackCount";
+    public static readonly BlackboardKey<int> AttackCountKey = new("attackCount");
 
     [Condition]
     public bool SeesTarget() => SeesEnemy;
@@ -49,12 +49,12 @@ public sealed partial class EnemyBrain : AgentBrain
     {
         AttackTicks++;
         // Demonstrate the blackboard: accumulate a count across ticks.
-        Scratch.Set(AttackCountKey, Scratch.GetOrDefault<int>(AttackCountKey) + 1);
+        Scratch.Set(AttackCountKey, Scratch.GetOrDefault(AttackCountKey) + 1);
         return Success;
     }
 
     /// <summary>Surfaces the blackboard-accumulated attack count for assertions (Scratch is protected).</summary>
-    public int ScratchAttackCount => Scratch.GetOrDefault<int>(AttackCountKey);
+    public int ScratchAttackCount => Scratch.GetOrDefault(AttackCountKey);
 
     /// <summary>Builds the worked-example graph as an in-memory asset.</summary>
     public static BehaviorGraphAsset BuildGraph()

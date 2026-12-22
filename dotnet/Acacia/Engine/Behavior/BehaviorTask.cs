@@ -21,7 +21,7 @@ public abstract class BehaviorTask
     /// <summary>
     /// Receives an outcome posted for this activation, at the start of the evaluation that delivers it.
     /// </summary>
-    protected virtual void Feedback(BehaviorTaskContext context, uint kind, ulong value) { }
+    protected virtual void Feedback(BehaviorTaskContext context, FeedbackKind kind, ulong value) { }
 
     // The hooks are protected, not protected internal, so an override reads the same in every
     // assembly, including those the engine grants internal access to.
@@ -31,7 +31,8 @@ public abstract class BehaviorTask
 
     internal void RunExit(BehaviorTaskContext context, ExitCause cause) => Exit(context, cause);
 
-    internal void RunFeedback(BehaviorTaskContext context, uint kind, ulong value) => Feedback(context, kind, value);
+    internal void RunFeedback(BehaviorTaskContext context, FeedbackKind kind, ulong value) =>
+        Feedback(context, kind, value);
 }
 
 /// <summary>A <see cref="BehaviorTask"/> with typed configuration authored per node.</summary>

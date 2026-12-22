@@ -3,7 +3,7 @@
 namespace Acacia.Engine.Behavior;
 
 /// <summary>Builds a behavior-tree region: a single root node.</summary>
-public sealed class BtRegionBuilder : RegionBuilder
+internal sealed class BtRegionBuilder : RegionBuilder
 {
     private readonly string _name;
     private BtNode? _root;

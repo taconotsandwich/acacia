@@ -7,7 +7,7 @@ namespace Acacia.Engine.Behavior;
 /// <see cref="Body"/> names a sub-region ticked while the state is active, and <see cref="Terminal"/>
 /// marks the status this region reports upward while the state is active.
 /// </summary>
-public sealed class StateDescriptor
+internal sealed class StateDescriptor
 {
     private static readonly IReadOnlyList<string> EmptyNames = Array.Empty<string>();
 

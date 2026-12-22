@@ -6,7 +6,7 @@ namespace Acacia.Engine.Behavior;
 /// An immutable, serializable-friendly behavior-tree node. Leaves reference logic by name only;
 /// no delegates are stored here. Build trees via <see cref="GraphBuilder"/> rather than directly.
 /// </summary>
-public sealed class BtNode
+internal sealed class BtNode
 {
     private static readonly IReadOnlyList<BtNode> EmptyChildren = Array.Empty<BtNode>();
 

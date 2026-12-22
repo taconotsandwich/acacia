@@ -16,7 +16,7 @@ public sealed class BindPoseFloatTask : BindPoseParameterTask<BindPoseFloatTaskC
 
     private protected override AnimationParameterKind Kind => AnimationParameterKind.Float;
 
-    private protected override string BlackboardKey => Configuration.BlackboardKey;
+    private protected override string BlackboardName => Configuration.BlackboardKey;
 
     private protected override void Write(Animator3D animator, PlaybackOwner owner, float value) =>
         animator.SetOwnedByName(owner, Configuration.Parameter, value);

@@ -41,7 +41,7 @@ internal sealed partial class BehaviorRunner
         finally
         {
             _leafJustEntered = false;
-            _leafExecution = 0;
+            _leafExecution = default;
             _leafDeltaTime = 0f;
             _driving = false;
         }
@@ -55,7 +55,7 @@ internal sealed partial class BehaviorRunner
         {
             ValidateYieldPadding(next);
             BehaviorGraphBinding binding = ResolveYieldBinding(next.GraphRevision, candidate);
-            _leafExecution = next.Kind == YieldLeaf ? next.Execution : 0;
+            _leafExecution = next.Kind == YieldLeaf ? new ExecutionId(next.Execution) : default;
             _leafDeltaTime = next.Kind == YieldLeaf ? next.DeltaTime : 0f;
             switch (next.Kind)
             {
@@ -71,15 +71,10 @@ internal sealed partial class BehaviorRunner
                     next = ContinueEventNative();
                     break;
                 case YieldFeedback:
-                    _activations.Feedback(
-                        TaskContext(next.Execution, deltaTime: 0f),
-                        next.OutcomeKind,
-                        next.OutcomeValue
-                    );
-                    OnFeedback?.Invoke(
-                        this,
-                        new FeedbackEventArgs(next.Execution, next.OutcomeKind, next.OutcomeValue)
-                    );
+                    var execution = new ExecutionId(next.Execution);
+                    var kind = new FeedbackKind(next.OutcomeKind);
+                    _activations.Feedback(TaskContext(execution, deltaTime: 0f), kind, next.OutcomeValue);
+                    OnFeedback?.Invoke(this, new FeedbackEventArgs(execution, kind, next.OutcomeValue));
                     next = ContinueEventNative();
                     break;
                 case YieldComplete:
@@ -173,7 +168,7 @@ internal sealed partial class BehaviorRunner
     private static Func<LayerStatus> RequireTask(BehaviorLeafBinding leaf) =>
         leaf.Task ?? throw new InvalidOperationException($"Task leaf '{leaf.Requirement.Name}' has no bound delegate.");
 
-    private BehaviorTaskContext TaskContext(ulong execution, float deltaTime) =>
+    private BehaviorTaskContext TaskContext(ExecutionId execution, float deltaTime) =>
         new(_owner.Entity, execution, deltaTime, _blackboard);
 
     private void ExitActivations(ExitCause cause) =>
@@ -224,23 +219,24 @@ internal sealed partial class BehaviorRunner
         bool forced = ReadBool(change.Forced, "forced-state flag");
         OnStateChanged?.Invoke(
             this,
-            new StateChangedEventArgs(region.Name, from, to, change.Priority, forced, change.Execution)
+            new StateChangedEventArgs(region.Name, from, to, change.Priority, forced, new ExecutionId(change.Execution))
         );
     }
 
     private void DispatchTaskExited(BehaviorGraphBinding binding, FfiBehaviorYield exit)
     {
         BehaviorLeafBinding leaf = binding.GetLeaf(exit.LeafIndex, exit.LeafKind);
+        var execution = new ExecutionId(exit.Execution);
         var args = new TaskExitEventArgs(
             leaf.Requirement.Name,
-            exit.Execution,
+            execution,
             ReadStatus(exit.Status, "task exit"),
             ReadExitCause(exit.Cause),
             binding.Revision
         );
         try
         {
-            _activations.Exit(TaskContext(exit.Execution, deltaTime: 0f), args.Cause);
+            _activations.Exit(TaskContext(execution, deltaTime: 0f), args.Cause);
         }
         catch (Exception failure)
         {

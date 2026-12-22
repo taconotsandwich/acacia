@@ -8,7 +8,7 @@ namespace ScriptTestAssembly;
 [BehaviorTaskType("script-test.hold")]
 public sealed class BehaviorLifecycleHoldTask : BehaviorTask<BehaviorLifecycleHoldTask.Config>
 {
-    private const string OwnerKey = "script-test.owner";
+    private static readonly BlackboardKey<Entity> OwnerKey = new("script-test.owner");
 
     internal const ulong FinishValue = 99;
 
@@ -34,7 +34,7 @@ public sealed class BehaviorLifecycleHoldTask : BehaviorTask<BehaviorLifecycleHo
     protected override void Exit(BehaviorTaskContext context, ExitCause cause) =>
         BehaviorLifecycleBrain.Events.Add($"exit:{cause}:{context.Execution}");
 
-    protected override void Feedback(BehaviorTaskContext context, uint kind, ulong value)
+    protected override void Feedback(BehaviorTaskContext context, FeedbackKind kind, ulong value)
     {
         _finished = value == FinishValue;
         BehaviorLifecycleBrain.Events.Add($"hook:{kind}:{value}:{context.Execution}");

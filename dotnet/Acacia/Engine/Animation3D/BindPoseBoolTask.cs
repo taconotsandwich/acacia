@@ -16,7 +16,7 @@ public sealed class BindPoseBoolTask : BindPoseParameterTask<BindPoseBoolTaskCon
 
     private protected override AnimationParameterKind Kind => AnimationParameterKind.Bool;
 
-    private protected override string BlackboardKey => Configuration.BlackboardKey;
+    private protected override string BlackboardName => Configuration.BlackboardKey;
 
     private protected override void Write(Animator3D animator, PlaybackOwner owner, bool value) =>
         animator.SetOwnedByName(owner, Configuration.Parameter, value);

@@ -7,9 +7,9 @@ namespace Acacia.Engine.Tests;
 [BehaviorTaskType("test.recording", Category = "Test", Tooltip = "Records its lifecycle.")]
 public sealed class RecordingTask : BehaviorTask<RecordingTaskConfig>
 {
-    internal const string ConfigKey = "recording.config";
-    internal const string OwnerKey = "recording.owner";
-    internal const string EntriesKey = "recording.entries";
+    internal static readonly BlackboardKey<RecordingTaskConfig> ConfigKey = new("recording.config");
+    internal static readonly BlackboardKey<Entity> OwnerKey = new("recording.owner");
+    internal static readonly BlackboardKey<int> EntriesKey = new("recording.entries");
 
     private int _ticks;
 
@@ -31,6 +31,6 @@ public sealed class RecordingTask : BehaviorTask<RecordingTaskConfig>
     protected override void Exit(BehaviorTaskContext context, ExitCause cause) =>
         TaskFixtureLog.Add(new("exit", context.Execution, _ticks, context.DeltaTime, cause));
 
-    protected override void Feedback(BehaviorTaskContext context, uint kind, ulong value) =>
+    protected override void Feedback(BehaviorTaskContext context, FeedbackKind kind, ulong value) =>
         TaskFixtureLog.Add(new("feedback", context.Execution, _ticks, context.DeltaTime, Value: value));
 }

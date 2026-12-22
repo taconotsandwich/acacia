@@ -13,7 +13,7 @@ namespace Acacia.Engine.Tests;
 /// </summary>
 public class BehaviorTaskLifecycleTests
 {
-    private const uint OutcomeKind = 3;
+    private static readonly FeedbackKind OutcomeKind = new(3);
 
     private readonly List<TaskFixtureEvent> _events = TaskFixtureLog.Start();
 
@@ -33,7 +33,7 @@ public class BehaviorTaskLifecycleTests
 
     private IEnumerable<TaskFixtureEvent> Exits() => _events.Where(entry => entry.Hook == "exit");
 
-    private ulong LastExecution() => _events[^1].Execution;
+    private ExecutionId LastExecution() => _events[^1].Execution;
 
     [Fact]
     public void AnActivation_EntersOnceTicksPerEvaluationAndExitsOnce()
@@ -59,7 +59,7 @@ public class BehaviorTaskLifecycleTests
 
         oracle.Tick(0.1f);
         oracle.Tick(0.1f);
-        ulong first = LastExecution();
+        ExecutionId first = LastExecution();
         _events.Clear();
         oracle.Tick(0.1f);
 
@@ -101,7 +101,7 @@ public class BehaviorTaskLifecycleTests
     {
         ManagedBehaviorOracle oracle = Oracle(Recording(0));
         oracle.Tick(0.1f);
-        ulong first = LastExecution();
+        ExecutionId first = LastExecution();
 
         oracle.Reset();
         oracle.Tick(0.1f);
@@ -178,7 +178,7 @@ public class BehaviorTaskLifecycleTests
     {
         ManagedBehaviorOracle oracle = Oracle(Parallel(ParallelPolicy.RequireAll, Recording(0), Recording(0)));
         oracle.Tick(0.1f);
-        ulong[] executions = _events.Select(entry => entry.Execution).Distinct().ToArray();
+        ExecutionId[] executions = _events.Select(entry => entry.Execution).Distinct().ToArray();
         _events.Clear();
 
         Assert.Equal(FeedbackResult.Queued, oracle.PostFeedback(executions[1], OutcomeKind, 9));
@@ -210,7 +210,7 @@ public class BehaviorTaskLifecycleTests
     {
         ManagedBehaviorOracle oracle = Oracle(Recording(1));
         oracle.Tick(0.1f);
-        ulong ended = LastExecution();
+        ExecutionId ended = LastExecution();
 
         oracle.Tick(0.1f);
         _events.Clear();

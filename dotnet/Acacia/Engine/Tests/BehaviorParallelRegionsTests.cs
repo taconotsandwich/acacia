@@ -14,7 +14,7 @@ namespace Acacia.Engine.Tests;
 public class BehaviorParallelRegionsTests
 {
     private const string AttackTask = "test.recording";
-    private const uint OutcomeKind = 3;
+    private static readonly FeedbackKind OutcomeKind = new(3);
     private const float Delta = 0.25f;
 
     private static readonly string[] GameplayStates = { "Grounded", "Airborne", "Attacking" };
@@ -44,7 +44,7 @@ public class BehaviorParallelRegionsTests
     private readonly List<FeedbackEventArgs> _feedback = new();
     private readonly List<float> _taskDeltas = new();
     private readonly HashSet<string> _conditions = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, ulong> _executions = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ExecutionId> _executions = new(StringComparer.Ordinal);
     private ManagedBehaviorOracle _oracle = null!;
 
     private static BehaviorGraphDescriptor Graph(
@@ -176,10 +176,10 @@ public class BehaviorParallelRegionsTests
         Evaluate();
     }
 
-    private ulong LastAttack() => _events.Last(entry => entry.Hook == "tick").Execution;
+    private ExecutionId LastAttack() => _events.Last(entry => entry.Hook == "tick").Execution;
 
     /// <summary>Attacking with its first activation running.</summary>
-    private ulong Attacking()
+    private ExecutionId Attacking()
     {
         Started();
         Evaluate("AttackPressed");
@@ -223,7 +223,7 @@ public class BehaviorParallelRegionsTests
     public void AGameplayTransition_LeavesTheBodyRunning()
     {
         Started();
-        ulong locomotion = _executions["LocomotionTask"];
+        ExecutionId locomotion = _executions["LocomotionTask"];
 
         Assert.Equal(
             new[] { "task:GroundedTask", "exited:GroundedTask:Preempted", "exit:LeaveGrounded", "task:LocomotionTask" },
@@ -236,7 +236,7 @@ public class BehaviorParallelRegionsTests
     [Fact]
     public void ABodyTransition_LeavesTheTypedTaskRunning()
     {
-        ulong attack = Attacking();
+        ExecutionId attack = Attacking();
 
         Assert.Equal(
             new[] { "task:LocomotionTask", "exited:LocomotionTask:Preempted", "exit:LeaveLocomotion" },
@@ -279,13 +279,13 @@ public class BehaviorParallelRegionsTests
     [Fact]
     public void AReenteredAttack_IsANewExecutionWithCleanState_AndItsOldFeedbackIsStale()
     {
-        ulong first = Attacking();
+        ExecutionId first = Attacking();
 
         Evaluate("AttackFinished");
         Assert.Equal(FeedbackResult.StaleExecution, _oracle.PostFeedback(first, OutcomeKind, 1));
         Evaluate("AttackPressed");
         Evaluate();
-        ulong second = LastAttack();
+        ExecutionId second = LastAttack();
 
         Assert.NotEqual(first, second);
         Assert.Equal(1, _events.Last(entry => entry.Hook == "tick").Ticks);
@@ -301,7 +301,7 @@ public class BehaviorParallelRegionsTests
     [Fact]
     public void FeedbackQueuedForAnAttackThatEndedFirst_IsDroppedNotDelivered()
     {
-        ulong attack = Attacking();
+        ExecutionId attack = Attacking();
         Assert.Equal(FeedbackResult.Queued, _oracle.PostFeedback(attack, OutcomeKind, 1));
 
         _oracle.ForceState("Gameplay", "Grounded");
@@ -315,8 +315,8 @@ public class BehaviorParallelRegionsTests
     [Fact]
     public void Feedback_ReachesOnlyTheExecutionItWasPostedFor()
     {
-        ulong attack = Attacking();
-        ulong locomotion = _executions["LocomotionTask"];
+        ExecutionId attack = Attacking();
+        ExecutionId locomotion = _executions["LocomotionTask"];
 
         Assert.Equal(FeedbackResult.Queued, _oracle.PostFeedback(attack, OutcomeKind, 1));
         Assert.Equal(FeedbackResult.Queued, _oracle.PostFeedback(locomotion, OutcomeKind, 2));
@@ -335,11 +335,11 @@ public class BehaviorParallelRegionsTests
         Start(Graph(attack: Task("test.await-feedback", BehaviorTaskConfig.Empty)));
         Evaluate();
         Evaluate();
-        ulong locomotion = _executions["LocomotionTask"];
+        ExecutionId locomotion = _executions["LocomotionTask"];
         Evaluate("AttackPressed");
         Assert.Equal(new[] { "task:LocomotionTask" }, Evaluate());
         Assert.Equal(new[] { "task:LocomotionTask" }, Evaluate());
-        ulong attack = LastAttack();
+        ExecutionId attack = LastAttack();
 
         Assert.Equal(FeedbackResult.Queued, _oracle.PostFeedback(attack, OutcomeKind, 1));
         Assert.Equal(
@@ -361,7 +361,7 @@ public class BehaviorParallelRegionsTests
     public void Teardown_EndsBothRegionsChildFirstWithOneExitPerActivation(ExitCause cause)
     {
         MidFlight();
-        ulong attack = LastAttack();
+        ExecutionId attack = LastAttack();
 
         switch (cause)
         {
@@ -396,8 +396,8 @@ public class BehaviorParallelRegionsTests
     public void AfterRestarting_BothRegionsRunAgainWithNewExecutions(ExitCause cause)
     {
         MidFlight();
-        ulong pivot = _executions["PivotTask"];
-        ulong attack = LastAttack();
+        ExecutionId pivot = _executions["PivotTask"];
+        ExecutionId attack = LastAttack();
 
         if (cause == ExitCause.Reset)
         {
@@ -411,8 +411,8 @@ public class BehaviorParallelRegionsTests
         TakeTrace();
         Assert.Empty(Evaluate());
         Assert.Equal(new[] { "task:GroundedTask", "task:LocomotionTask" }, Evaluate());
-        Assert.True(_executions["GroundedTask"] > Math.Max(pivot, attack));
-        Assert.True(_executions["LocomotionTask"] > Math.Max(pivot, attack));
+        Assert.True(_executions["GroundedTask"].Value > Math.Max(pivot.Value, attack.Value));
+        Assert.True(_executions["LocomotionTask"].Value > Math.Max(pivot.Value, attack.Value));
     }
 
     [Fact]
@@ -433,7 +433,7 @@ public class BehaviorParallelRegionsTests
     public void OwnerRelease_EndsTheTypedTaskAndReachesNothingElse()
     {
         MidFlight();
-        ulong attack = LastAttack();
+        ExecutionId attack = LastAttack();
 
         _oracle.ReleaseOwner();
 
@@ -446,7 +446,7 @@ public class BehaviorParallelRegionsTests
     public void ForcingOneRegion_LeavesTheOtherRunning()
     {
         Started();
-        ulong locomotion = _executions["LocomotionTask"];
+        ExecutionId locomotion = _executions["LocomotionTask"];
 
         _oracle.ForceState("Gameplay", "Airborne");
 

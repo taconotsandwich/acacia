@@ -11,14 +11,14 @@ namespace Acacia.Engine.Tests;
 /// </summary>
 public class BehaviorClockAndFeedbackTests
 {
-    private const uint OutcomeKind = 7;
+    private static readonly FeedbackKind OutcomeKind = new(7);
 
     private sealed class Harness
     {
         public readonly List<string> Trace = new();
         public readonly List<float> TaskDeltas = new();
         public readonly ManagedBehaviorOracle Oracle;
-        public ulong Execution;
+        public ExecutionId Execution;
         public LayerStatus Result = LayerStatus.Running;
         public Action? DuringTask;
 
@@ -300,9 +300,9 @@ public class BehaviorClockAndFeedbackTests
     public void OutcomesForEndedOrUnknownActivations_AreRefused()
     {
         var harness = Running();
-        Assert.Equal(FeedbackResult.StaleExecution, harness.Oracle.PostFeedback(9999, OutcomeKind, 1));
+        Assert.Equal(FeedbackResult.StaleExecution, harness.Oracle.PostFeedback(new ExecutionId(9999), OutcomeKind, 1));
 
-        ulong running = harness.Execution;
+        ExecutionId running = harness.Execution;
         harness.Oracle.Reset();
         Assert.Equal(FeedbackResult.StaleExecution, harness.Oracle.PostFeedback(running, OutcomeKind, 1));
 
@@ -414,11 +414,11 @@ public class BehaviorClockAndFeedbackTests
         root.State("A");
         root.State("B");
         var oracle = new ManagedBehaviorOracle(builder.Build(), new LeafTable());
-        var entered = new List<ulong>();
+        var entered = new List<ExecutionId>();
         oracle.OnStateChanged += (_, e) => entered.Add(e.Execution);
 
         oracle.Tick(0.25f);
-        ulong first = entered[^1];
+        ExecutionId first = entered[^1];
         Assert.Equal(FeedbackResult.Queued, oracle.PostFeedback(first, OutcomeKind, 1));
 
         oracle.ForceState("B");

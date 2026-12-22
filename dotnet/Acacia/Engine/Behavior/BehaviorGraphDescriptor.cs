@@ -8,7 +8,7 @@ namespace Acacia.Engine.Behavior;
 /// An immutable behavior-graph descriptor: a set of named regions, one marked root. This is pure
 /// data; bind logic via a <see cref="LeafTable"/> and execute with a <see cref="BehaviorRunner"/>.
 /// </summary>
-public sealed class BehaviorGraphDescriptor
+internal sealed class BehaviorGraphDescriptor
 {
     private readonly Dictionary<string, RegionDescriptor> _regionsByName;
 

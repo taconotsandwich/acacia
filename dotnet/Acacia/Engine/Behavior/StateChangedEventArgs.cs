@@ -24,7 +24,7 @@ public sealed class StateChangedEventArgs : EventArgs
         string toState,
         int transitionPriority,
         bool wasForced,
-        ulong execution
+        ExecutionId execution
     )
     {
         BehaviorGuards.RequireName(region, nameof(region));
@@ -54,5 +54,5 @@ public sealed class StateChangedEventArgs : EventArgs
     public bool WasForced { get; }
 
     /// <summary>Gets the identity of the state activation that began; re-entering a state yields a new one.</summary>
-    public ulong Execution { get; }
+    public ExecutionId Execution { get; }
 }

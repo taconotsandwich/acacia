@@ -32,7 +32,7 @@ internal sealed partial class ManagedBehaviorOracle
         private string? _previousState;
         private RegionRuntime? _bodyRuntime;
         private LayerStatus _bodyStatus = LayerStatus.Running;
-        private ulong _execution;
+        private ExecutionId _execution;
         private bool _exited;
 
         public FsmRegionRuntime(ManagedBehaviorOracle runner, RegionDescriptor descriptor)
@@ -350,7 +350,7 @@ internal sealed partial class ManagedBehaviorOracle
         {
             ExitCurrentState();
             Runner.EndExecution(_execution);
-            _execution = 0;
+            _execution = default;
         }
 
         public override void Capture(List<string> path, List<BtNodeStatus> nodeStatuses, List<ActiveDelayTimer> delays)

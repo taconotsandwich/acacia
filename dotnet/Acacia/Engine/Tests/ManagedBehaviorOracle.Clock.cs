@@ -9,7 +9,7 @@ internal sealed partial class ManagedBehaviorOracle
     internal const int FeedbackCapacity = 64;
 
     private readonly Queue<FeedbackEventArgs> _feedback = new();
-    private readonly HashSet<ulong> _liveExecutions = new();
+    private readonly HashSet<ExecutionId> _liveExecutions = new();
     private ulong? _lastStep;
     private float _pendingDelta;
 
@@ -98,7 +98,7 @@ internal sealed partial class ManagedBehaviorOracle
     }
 
     /// <summary>Queues an outcome for a later evaluation without running the graph.</summary>
-    public FeedbackResult PostFeedback(ulong execution, uint kind, ulong value)
+    public FeedbackResult PostFeedback(ExecutionId execution, FeedbackKind kind, ulong value)
     {
         if (!_liveExecutions.Contains(execution))
         {

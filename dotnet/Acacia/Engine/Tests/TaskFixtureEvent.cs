@@ -7,7 +7,7 @@ namespace Acacia.Engine.Tests;
 /// <summary>One hook call on a fixture task, with the tick count its instance had reached.</summary>
 internal readonly record struct TaskFixtureEvent(
     string Hook,
-    ulong Execution,
+    ExecutionId Execution,
     int Ticks,
     float DeltaTime,
     ExitCause? Cause = null,

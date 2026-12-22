@@ -1723,14 +1723,7 @@ acacia-behavior	Acacia.Engine	enum	PausePolicy			script
 acacia-behavior	Acacia.Engine	enum	RegionKind			script
 acacia-behavior	Acacia.Engine	enum	RootCompletion			script
 acacia-behavior	Acacia.Engine	method	BehaviorGraph	target_brain	self|fallible	script
-acacia-behavior	Acacia.Engine	method	BtNode	abort_policy	self	script
-acacia-behavior	Acacia.Engine	method	BtNode	children	self	script
-acacia-behavior	Acacia.Engine	method	BtNode	kind	self	script
-acacia-behavior	Acacia.Engine	method	BtNode	parallel_policy	self	script
-acacia-behavior	Acacia.Engine	method	BtNode	repeat_count	self	script
-acacia-behavior	Acacia.Engine	method	BtNode	seconds	self	script
 acacia-behavior	Acacia.Engine	struct	BehaviorGraph			script
-acacia-behavior	Acacia.Engine	struct	BtNode			script
 acacia-behavior	Acacia.Engine	variant	AbortPolicy	Both	unit	script
 acacia-behavior	Acacia.Engine	variant	AbortPolicy	LowerPriority	unit	script
 acacia-behavior	Acacia.Engine	variant	AbortPolicy	None	unit	script
