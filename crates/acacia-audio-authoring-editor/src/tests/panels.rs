@@ -138,11 +138,11 @@ mod window_tests {
                 return answer;
             }
             match route {
-                api::UNDO_EDITOR_UNDO_UNDO => {
+                api::EDITOR_SESSION_UNDO_UNDO => {
                     undo.set(undo.get() + 1);
                     Ok(Value::Null)
                 }
-                api::EDITOR_APPLICATION_PLAY_MODE_STATE => Ok(json!({ "playing": false })),
+                api::EDITOR_SESSION_APPLICATION_PLAY_MODE_STATE => Ok(json!({ "playing": false })),
                 _ => Err(format!("No route '{route}'")),
             }
         })

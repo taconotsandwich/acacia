@@ -44,7 +44,7 @@ const PACKAGES: [&str; 4] = [
 ];
 const BRAIN_NAME: &str = "HeroBrain";
 const WORLD_PATH: &str = "assets/worlds/hero.acacia";
-const DEPENDENCIES: &str = "Acacia.Editor.Assets.EditorAssets.GetDependencies";
+const DEPENDENCIES: &str = "Acacia.Editor.Session.Assets.GetDependencies";
 const ASSET_TYPE: &str = "graph.asset_type";
 /// A child can take this long to load what its world names.
 const CHILD_TIMEOUT: Duration = Duration::from_secs(120);

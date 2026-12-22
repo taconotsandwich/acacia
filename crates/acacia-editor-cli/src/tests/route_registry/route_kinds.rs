@@ -1,5 +1,5 @@
-//! Pins the route classification as data: the per-kind, per-surface and
-//! per-group counts of every route spec in `ROUTE_GROUPS`, package routes
+//! Pins the route classification as data: the per-kind, per-scope, per-surface
+//! and per-group counts of every route spec in `ROUTE_GROUPS`, package routes
 //! included, are fixed literals. Work that answers query routes from a
 //! snapshot or turns mutating routes into messages is measured against these
 //! numbers, so a route added or reclassified without updating this file fails
@@ -8,7 +8,7 @@
 use std::collections::BTreeSet;
 
 use acacia_editor_protocol::routes::{
-    ROUTE_GROUPS, RouteBinding, RouteKind, RouteSpec, route_count, route_ids, route_specs,
+    ROUTE_GROUPS, RouteBinding, RouteKind, RouteScope, RouteSpec, route_count, route_ids, route_specs,
 };
 
 /// Every route spec declared across `ROUTE_GROUPS`.
@@ -34,9 +34,17 @@ const TOTAL_COMMAND: usize = 76;
 const TOTAL_COMMAND_VALUE: usize = 89;
 const TOTAL_JOB: usize = 4;
 
-/// Managed route ids carry no spec; `route_ids` chains them after the specs.
+/// Every route per scope.
+const PROJECT_ROUTES: usize = 8;
+const LAUNCHER_ROUTES: usize = 7;
+const SESSION_ROUTES: usize = 199;
+const WINDOW_ROUTES: usize = 11;
+
+/// Managed routes and built-in tools carry no spec; `route_ids` chains their
+/// ids after the specs.
 const MANAGED_ROUTE_IDS: usize = 30;
-const DECLARED_ROUTE_IDS: usize = TOTAL_ROUTES + MANAGED_ROUTE_IDS;
+const BUILTIN_TOOL_IDS: usize = 3;
+const DECLARED_ROUTE_IDS: usize = TOTAL_ROUTES + MANAGED_ROUTE_IDS + BUILTIN_TOOL_IDS;
 
 /// `ROUTE_GROUPS` in declaration order, with the group size each one pins.
 const GROUP_LENGTHS: [(&str, usize); 25] = [
@@ -116,6 +124,21 @@ fn route_kind_counts_match_the_pinned_totals() {
 }
 
 #[test]
+fn route_scope_counts_match_the_pinned_totals() {
+    crate::initialize_editor_registry();
+    let count = |scope| route_specs().filter(|spec| spec.scope == scope).count();
+    assert_eq!(count(RouteScope::Project), PROJECT_ROUTES);
+    assert_eq!(count(RouteScope::Launcher), LAUNCHER_ROUTES);
+    assert_eq!(count(RouteScope::Session), SESSION_ROUTES);
+    assert_eq!(count(RouteScope::Window), WINDOW_ROUTES);
+    assert_eq!(
+        PROJECT_ROUTES + LAUNCHER_ROUTES + SESSION_ROUTES + WINDOW_ROUTES,
+        TOTAL_ROUTES,
+        "the pinned scopes no longer add up"
+    );
+}
+
+#[test]
 fn route_surface_counts_match_the_pinned_totals() {
     crate::initialize_editor_registry();
     let host_bound = route_specs().filter(|spec| is_host_bound(spec)).count();
@@ -179,7 +202,7 @@ fn the_route_id_set_has_no_duplicates() {
     assert_eq!(spec_apis.len(), TOTAL_ROUTES, "two route specs share an api string");
     assert_eq!(
         ids.len() - spec_apis.len(),
-        MANAGED_ROUTE_IDS,
-        "managed route id count moved"
+        MANAGED_ROUTE_IDS + BUILTIN_TOOL_IDS,
+        "the count of route ids without a spec moved"
     );
 }

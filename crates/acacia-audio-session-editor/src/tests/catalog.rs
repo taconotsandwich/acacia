@@ -47,16 +47,16 @@ fn source(id: &str) -> Result<&'static str, String> {
 #[test]
 fn the_project_documents_are_read_by_their_data_type() {
     let editor = Editor::new(|route, arguments| match route {
-        api::ASSETS_EDITOR_ASSETS_SEARCH => Ok(json!({
+        api::EDITOR_SESSION_ASSETS_SEARCH => Ok(json!({
             "assets": ASSETS
                 .iter()
                 .map(|(id, path, _)| json!({ "id": id, "name": id, "path": path }))
                 .collect::<Vec<_>>(),
         })),
-        api::ASSETS_EDITOR_ASSETS_READ_BYTES => {
+        api::EDITOR_SESSION_ASSETS_READ_BYTES => {
             source(arguments["id"].as_str().unwrap_or_default()).map(|text| json!(BASE64.encode(text)))
         }
-        api::ASSETS_EDITOR_ASSETS_GET_SOURCE_REVISION => Ok(json!("r1")),
+        api::EDITOR_SESSION_ASSETS_GET_SOURCE_REVISION => Ok(json!("r1")),
         _ => Err(format!("No route '{route}' in this editor")),
     });
     let documents = editor.inside(|| project_documents().unwrap());

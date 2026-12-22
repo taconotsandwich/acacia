@@ -34,7 +34,7 @@ with log_path.open("wb") as log:
                 json.dumps(
                     {
                         "api": "run",
-                        "arguments": {"operation": "Acacia.Editor.Headless.Snapshot", "args": {}},
+                        "arguments": {"operation": "Acacia.Editor.Session.Snapshot", "args": {}},
                     }
                 ).encode()
                 + b"\n"

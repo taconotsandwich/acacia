@@ -97,14 +97,14 @@ fn mac_ui_native_editor_smoke() {
 
     let selected = live_value(
         &socket,
-        "Acacia.Editor.Dock.SelectPanel",
+        "Acacia.Editor.Window.Dock.SelectPanel",
         serde_json::json!({ "panel": "game-view" }),
     );
     assert_eq!(selected["panel"].as_str(), Some("game-view"));
 
     let snapshot = live_value(
         &socket,
-        "Acacia.Editor.Headless.Snapshot",
+        "Acacia.Editor.Session.Snapshot",
         serde_json::json!({}),
     );
     let project_path = snapshot["projectPath"].as_str().unwrap_or_default();
@@ -118,7 +118,7 @@ fn mac_ui_native_editor_smoke() {
         expected_project.display()
     );
 
-    let build_response = live_run(&socket, "Acacia.Editor.Build.BuildScripts", serde_json::json!({}))
+    let build_response = live_run(&socket, "Acacia.Project.Scripts.Build", serde_json::json!({}))
         .unwrap_or_else(|err| panic!("BuildScripts failed to send: {err}"));
     if build_response["status"] != "succeeded" {
         let jobs = live_value(
@@ -128,7 +128,7 @@ fn mac_ui_native_editor_smoke() {
         );
         let console = live_value(
             &socket,
-            "Acacia.Editor.Diagnostics.EditorConsole.GetEntries",
+            "Acacia.Editor.Session.Console.GetEntries",
             serde_json::json!({}),
         );
         panic!(
@@ -147,7 +147,7 @@ fn mac_ui_native_editor_smoke() {
 
     let play = live_value(
         &socket,
-        "Acacia.Editor.GameView.Play",
+        "Acacia.Editor.Window.GameView.Play",
         serde_json::json!({ "action": "enter" }),
     );
     assert_eq!(play["playing"].as_bool(), Some(true), "play state: {play}");
@@ -158,7 +158,7 @@ fn mac_ui_native_editor_smoke() {
 
     let _ = live_value(
         &socket,
-        "Acacia.Editor.GameView.Play",
+        "Acacia.Editor.Window.GameView.Play",
         serde_json::json!({ "action": "stop" }),
     );
 

@@ -10,8 +10,7 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 use acacia_editor_protocol::routes::api::{
-    EDITOR_APPLICATION_PLAY_INSPECT as PLAY_INSPECT,
-    EDITOR_APPLICATION_PLAY_INSPECTION_SESSION as PLAY_INSPECTION_SESSION,
+    EDITOR_SESSION_PLAY_INSPECT as PLAY_INSPECT, EDITOR_SESSION_PLAY_SESSION as PLAY_INSPECTION_SESSION,
 };
 
 /// Failure refreshing the UI Live Debugger model from Play inspection routes.

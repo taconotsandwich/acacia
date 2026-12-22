@@ -40,7 +40,7 @@ fn import_nested_model(tools: &TileTools) -> String {
     assert!(session.refresh_assets().is_success());
     dispatch(
         &mut session,
-        "Acacia.Editor.Packages.EnginePackages.SetEnabled",
+        "Acacia.Project.EnginePackages.SetEnabled",
         json!({"enabled": ["acacia-tilemap3d", "acacia-ui", "acacia-import-gltf"]}),
     );
     assert!(session.refresh_assets().is_success());
@@ -70,7 +70,7 @@ fn import_nested_model(tools: &TileTools) -> String {
     });
     let response = dispatch(
         &mut session,
-        "Acacia.Editor.Assets.EditorAssets.WriteBytes",
+        "Acacia.Editor.Session.Assets.WriteBytes",
         json!({
             "path": "assets/nested.gltf", "bytes": BASE64.encode(serde_json::to_vec(&model).unwrap()), "undoLabel": "Import nested model"
         }),
@@ -98,7 +98,7 @@ fn import_nested_model(tools: &TileTools) -> String {
         "the model owns its primary mesh output and the second mesh fragment"
     );
     assert!(session.select_asset(&id).is_success());
-    dispatch(&mut session, "Acacia.Editor.Undo.EditorUndo.Clear", json!({}));
+    dispatch(&mut session, "Acacia.Editor.Session.Undo.Clear", json!({}));
     id
 }
 
@@ -195,10 +195,10 @@ fn model_menu_preserves_nested_mesh_nodes_and_journals_one_undo_redo() {
     let (id, stored) = created(&tools, "assets/nested-tileset3d.acaciadata");
     assert_parts(&tools, &stored, StoredTileCollisionKind3D::Box);
     assert_eq!(node_ids(&tools), nodes);
-    tools.history("Acacia.Editor.Undo.EditorUndo.Undo");
+    tools.history("Acacia.Editor.Session.Undo.Undo");
     assert_eq!(asset_files(&tools.project.join("assets")), files);
     assert!(!tools.services.session().borrow().snapshot().can_undo);
-    tools.history("Acacia.Editor.Undo.EditorUndo.Redo");
+    tools.history("Acacia.Editor.Session.Undo.Redo");
     assert_eq!(created(&tools, "assets/nested-tileset3d.acaciadata"), (id, stored));
 }
 
@@ -217,7 +217,7 @@ fn model_menu_collision_choices_keep_transformed_parts() {
             .unwrap();
         let (_, stored) = created(&tools, "assets/nested-tileset3d.acaciadata");
         assert_parts(&tools, &stored, kind);
-        tools.history("Acacia.Editor.Undo.EditorUndo.Undo");
+        tools.history("Acacia.Editor.Session.Undo.Undo");
         assert!(!tools.services.session().borrow().snapshot().can_undo);
     }
 }
@@ -244,7 +244,7 @@ fn model_menu_preserves_occupied_unimported_destinations() {
     assert_parts(&tools, &stored, StoredTileCollisionKind3D::Box);
     assert_eq!(std::fs::read(&file).unwrap(), b"unimported source bytes");
     assert!(directory.is_dir());
-    tools.history("Acacia.Editor.Undo.EditorUndo.Undo");
+    tools.history("Acacia.Editor.Session.Undo.Undo");
     assert_eq!(asset_files(&tools.project.join("assets")), before);
     assert!(!tools.services.session().borrow().snapshot().can_undo);
 }
@@ -280,7 +280,7 @@ fn model_menu_refuses_missing_selection_and_bare_mesh_without_residue() {
         .id
         .clone();
     assert!(tools.services.session().borrow_mut().select_asset(&id).is_success());
-    tools.history("Acacia.Editor.Undo.EditorUndo.Clear");
+    tools.history("Acacia.Editor.Session.Undo.Clear");
     assert!(!tools.services.session().borrow().snapshot().can_undo);
     check();
 }

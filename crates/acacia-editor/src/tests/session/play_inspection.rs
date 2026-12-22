@@ -217,9 +217,9 @@ fn a_command_reaches_the_running_session_and_an_answer_from_another_is_refused()
     assert_eq!(game.lock().unwrap().asked, asked, "outside Play nothing is asked");
 }
 
-const PLAY_INSPECTION_SESSION: &str = "Acacia.Editor.Inspection.Play.Session";
-const PLAY_INSPECT: &str = "Acacia.Editor.Inspection.Play.Inspect";
-const PLAY_INSPECTION_COMMAND: &str = "Acacia.Editor.Inspection.Play.Command";
+const PLAY_INSPECTION_SESSION: &str = "Acacia.Editor.Session.Play.Session";
+const PLAY_INSPECT: &str = "Acacia.Editor.Session.Play.Inspect";
+const PLAY_INSPECTION_COMMAND: &str = "Acacia.Editor.Session.Play.Command";
 
 fn route_value(session: &mut EditorSession, request: EditorHostRequest) -> EditorHostValue {
     let response = EditorHost::new().dispatch(session, request);

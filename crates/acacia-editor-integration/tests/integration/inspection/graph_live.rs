@@ -230,7 +230,7 @@ fn open_project_with_packages(packages: &[&str]) -> (tempfile::TempDir, std::pat
         .collect();
     let pkg = host.dispatch(
         &mut session,
-        EditorHostRequest::new("Acacia.Editor.Packages.EnginePackages.SetEnabled")
+        EditorHostRequest::new("Acacia.Project.EnginePackages.SetEnabled")
             .with_argument("enabled", EditorHostValue::List(enabled)),
     );
     assert!(pkg.is_success(), "{pkg:?}");
@@ -534,7 +534,10 @@ fn play_session_drives_behavior_graph_live_state_and_detects_stale_edits() {
     assert!(session.step_play_mode(1).unwrap().is_success());
 
     let host = EditorHost::new();
-    let response = host.dispatch(&mut session, EditorHostRequest::new(api::AUTHORING_GRAPH_LIVE_STATE));
+    let response = host.dispatch(
+        &mut session,
+        EditorHostRequest::new(api::EDITOR_SESSION_GRAPH_LIVE_STATE),
+    );
     assert!(response.is_success(), "{response:?}");
     let EditorHostValue::Object(fields) = response.value.unwrap() else {
         panic!("expected live state object");
@@ -556,7 +559,7 @@ fn play_session_drives_behavior_graph_live_state_and_detects_stale_edits() {
 
     let pin = host.dispatch(
         &mut session,
-        EditorHostRequest::new(api::AUTHORING_GRAPH_SET_DEBUG_TARGET)
+        EditorHostRequest::new(api::EDITOR_SESSION_GRAPH_SET_DEBUG_TARGET)
             .with_argument("entity", EditorHostValue::String(second.to_string())),
     );
     assert!(pin.is_success(), "{pin:?}");
@@ -677,7 +680,10 @@ fn play_session_drives_animation3d_graph_live_state_and_detects_stale_edits() {
     assert!(live.edges.get(&edge_idle_id).unwrap().active);
 
     let host = EditorHost::new();
-    let response = host.dispatch(&mut session, EditorHostRequest::new(api::AUTHORING_GRAPH_LIVE_STATE));
+    let response = host.dispatch(
+        &mut session,
+        EditorHostRequest::new(api::EDITOR_SESSION_GRAPH_LIVE_STATE),
+    );
     assert!(response.is_success(), "{response:?}");
 
     let edit = session.graphs_mut().apply_graph_commands(

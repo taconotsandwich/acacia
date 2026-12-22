@@ -204,7 +204,7 @@ fn headless_instanced_world_handles_edits_reimport_and_enter_play_before_render_
     );
 
     let host = acacia_editor::host::EditorHost::new();
-    let create = EditorHostRequest::new(api::WORLD_WORLD_NODES_CREATE_NODE).with_argument(
+    let create = EditorHostRequest::new(api::EDITOR_SESSION_WORLD_NODES_CREATE_NODE).with_argument(
         "options",
         EditorHostValue::Object(
             [
@@ -256,12 +256,12 @@ fn headless_instanced_world_handles_edits_reimport_and_enter_play_before_render_
 
     // Entering Play before any `Viewport.RenderFrame` must seed the viewport
     // without failing on a missing project root.
-    let enter = EditorHostRequest::new(api::EDITOR_APPLICATION_ENTER_PLAY_MODE);
+    let enter = EditorHostRequest::new(api::EDITOR_SESSION_APPLICATION_ENTER_PLAY_MODE);
     let entered = services.dispatch(&host, metrics(), &enter);
     assert!(entered.is_success(), "{entered:?}");
     assert!(services.session().borrow().play_session_state().is_active());
 
-    let exit = EditorHostRequest::new(api::EDITOR_APPLICATION_EXIT_PLAY_MODE);
+    let exit = EditorHostRequest::new(api::EDITOR_SESSION_APPLICATION_EXIT_PLAY_MODE);
     assert!(services.dispatch(&host, metrics(), &exit).is_success());
 
     let errors: Vec<_> = services
@@ -299,7 +299,7 @@ fn headless_project_without_rendering_registers_no_views_and_rejects_capture() {
         .install_play_backend(Backend::default())
         .unwrap();
     let host = acacia_editor::host::EditorHost::new();
-    let create = EditorHostRequest::new(api::WORLD_WORLD_NODES_CREATE_NODE).with_argument(
+    let create = EditorHostRequest::new(api::EDITOR_SESSION_WORLD_NODES_CREATE_NODE).with_argument(
         "options",
         EditorHostValue::Object(
             [
@@ -316,7 +316,7 @@ fn headless_project_without_rendering_registers_no_views_and_rejects_capture() {
             .dispatch(
                 &host,
                 metrics(),
-                &EditorHostRequest::new(api::EDITOR_APPLICATION_ENTER_PLAY_MODE)
+                &EditorHostRequest::new(api::EDITOR_SESSION_APPLICATION_ENTER_PLAY_MODE)
             )
             .is_success()
     );
@@ -325,7 +325,7 @@ fn headless_project_without_rendering_registers_no_views_and_rejects_capture() {
             .dispatch(
                 &host,
                 metrics(),
-                &EditorHostRequest::new(api::EDITOR_APPLICATION_EXIT_PLAY_MODE)
+                &EditorHostRequest::new(api::EDITOR_SESSION_APPLICATION_EXIT_PLAY_MODE)
             )
             .is_success()
     );

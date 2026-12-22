@@ -44,7 +44,7 @@ fn the_game_view_in_play_shows_the_frame_the_built_player_renders() {
 #[test]
 fn inspector_edits_in_play_reach_the_frame_the_game_view_shows() {
     assert_inspector_edit_reaches_frame(
-        EditorHostRequest::new("Acacia.Editor.World.WorldInspector.SetComponentField")
+        EditorHostRequest::new("Acacia.Editor.Session.WorldInspector.SetComponentField")
             .with_argument("component", "Camera2D".into())
             .with_argument("field", "Zoom".into())
             .with_argument("value", "2.0".into()),
@@ -54,7 +54,7 @@ fn inspector_edits_in_play_reach_the_frame_the_game_view_shows() {
 #[test]
 fn typed_inspector_edits_in_play_reach_the_frame_the_game_view_shows() {
     assert_inspector_edit_reaches_frame(
-        EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.SetValue")
+        EditorHostRequest::new("Acacia.Editor.Session.Inspector.SetValue")
             .with_argument("componentType", "Camera2D".into())
             .with_argument("path", "Zoom".into())
             .with_argument(

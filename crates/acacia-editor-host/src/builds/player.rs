@@ -13,7 +13,7 @@ pub enum PlayerBuildOrigin {
     /// The Build window or `BuildPipeline`: the project must enable
     /// `acacia-platform-build` and the build's target.
     Pipeline,
-    /// `Build.BuildPlayer`, an agent's direct `acacia build`: any target the
+    /// `Project.Build`, an agent's direct `acacia build`: any target the
     /// CLI knows, with no platform-build package needed.
     Direct,
 }

@@ -204,11 +204,11 @@ fn reloading_the_extension_code_closes_a_scope_left_open() {
         )
     };
     let begun = dispatch(
-        EditorHostRequest::new("Acacia.Editor.Undo.EditorUndo.BeginOperationScope")
+        EditorHostRequest::new("Acacia.Editor.Session.Undo.BeginOperationScope")
             .with_argument("label", "Pending".into()),
     );
     assert!(begun.is_success(), "begin: {begun:?}");
-    assert!(!dispatch(EditorHostRequest::new(api::UNDO_EDITOR_UNDO_UNDO)).is_success());
+    assert!(!dispatch(EditorHostRequest::new(api::EDITOR_SESSION_UNDO_UNDO)).is_success());
     let reports = || {
         services
             .session()
@@ -224,7 +224,7 @@ fn reloading_the_extension_code_closes_a_scope_left_open() {
         .install_extensions(LoadedEditorDeclarations::default())
         .unwrap();
     assert_eq!(reports(), 1);
-    let undo = dispatch(EditorHostRequest::new(api::UNDO_EDITOR_UNDO_UNDO));
+    let undo = dispatch(EditorHostRequest::new(api::EDITOR_SESSION_UNDO_UNDO));
     assert!(undo.is_success(), "undo after the reload: {undo:?}");
 
     services

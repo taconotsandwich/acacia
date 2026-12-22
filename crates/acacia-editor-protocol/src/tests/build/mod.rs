@@ -9,7 +9,7 @@ use serde_json::json;
 fn request(arguments: serde_json::Value) -> EditorHostRequest {
     EditorHostRequest {
         target: None,
-        api: crate::routes::api::BUILD_BUILD_PLAYER.into(),
+        api: crate::routes::api::PROJECT_BUILD.into(),
         arguments: serde_json::from_value(arguments).unwrap(),
     }
 }
@@ -233,7 +233,7 @@ fn clean_route_is_live_and_takes_exactly_one_profile_id() {
     crate::initialize_editor_registry();
     let clean = |arguments: serde_json::Value| EditorHostRequest {
         target: None,
-        api: crate::routes::api::BUILD_BUILD_PIPELINE_CLEAN.into(),
+        api: crate::routes::api::PROJECT_CLEAN.into(),
         arguments: serde_json::from_value(arguments).unwrap(),
     };
     let parsed = resolve_live_arguments(&clean(json!({"id": "linux-release-server"}))).unwrap();

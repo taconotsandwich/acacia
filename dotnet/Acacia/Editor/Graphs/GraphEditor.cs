@@ -8,7 +8,7 @@ public static class GraphEditor
 {
     public static GraphSessionHandle Open(AssetId assetId)
     {
-        var reply = InvokeJson(EditorRoutes.AUTHORING_GRAPH_OPEN, EditorApi.Arg("asset", assetId.ToString()));
+        var reply = InvokeJson(Routes.EDITOR_SESSION_GRAPH_OPEN, EditorApi.Arg("asset", assetId.ToString()));
         var snapshot = GraphJson.DecodeSnapshot(reply);
         if (snapshot.SessionId is not { } sessionId)
         {
@@ -23,7 +23,7 @@ public static class GraphEditor
 
     public static GraphSessionHandle OpenNew(AssetId assetId)
     {
-        var reply = InvokeJson(EditorRoutes.AUTHORING_GRAPH_OPEN_NEW, EditorApi.Arg("asset", assetId.ToString()));
+        var reply = InvokeJson(Routes.EDITOR_SESSION_GRAPH_OPEN_NEW, EditorApi.Arg("asset", assetId.ToString()));
         var snapshot = GraphJson.DecodeSnapshot(reply);
         if (snapshot.SessionId is not { } sessionId)
         {
@@ -39,7 +39,7 @@ public static class GraphEditor
     public static GraphSessionHandle CreateFromTemplate(string template, string name)
     {
         var reply = InvokeJson(
-            EditorRoutes.AUTHORING_GRAPH_CREATE_FROM_TEMPLATE,
+            Routes.EDITOR_SESSION_GRAPH_CREATE_FROM_TEMPLATE,
             EditorApi.Arg("template", template),
             EditorApi.Arg("name", name)
         );
@@ -50,13 +50,13 @@ public static class GraphEditor
 
     public static IReadOnlyList<GraphSessionSummary> OpenSessions()
     {
-        var reply = InvokeJson(EditorRoutes.AUTHORING_GRAPH_LIST_SESSIONS);
+        var reply = InvokeJson(Routes.EDITOR_SESSION_GRAPH_LIST_SESSIONS);
         return GraphJson.DecodeSessionSummaries(reply);
     }
 
     public static GraphSessionHandle? ActiveSession()
     {
-        var reply = InvokeJson(EditorRoutes.AUTHORING_GRAPH_LIST_SESSIONS);
+        var reply = InvokeJson(Routes.EDITOR_SESSION_GRAPH_LIST_SESSIONS);
         if (!reply.TryGetProperty("activeSessionId", out var activeProp) || activeProp.ValueKind == JsonValueKind.Null)
         {
             return null;
@@ -91,7 +91,7 @@ public static class GraphEditor
     public static GraphEditorSnapshot SetActiveSession(GraphSessionId session)
     {
         var reply = InvokeJson(
-            EditorRoutes.AUTHORING_GRAPH_SET_ACTIVE_SESSION,
+            Routes.EDITOR_SESSION_GRAPH_SET_ACTIVE_SESSION,
             EditorApi.Arg("session", session.ToString())
         );
         return GraphJson.DecodeSnapshot(reply);
@@ -100,7 +100,7 @@ public static class GraphEditor
     public static GraphEditorSnapshot EmbedInWindow(GraphSessionId session, string windowId)
     {
         var reply = InvokeJson(
-            EditorRoutes.AUTHORING_GRAPH_EMBED_IN_WINDOW,
+            Routes.EDITOR_SESSION_GRAPH_EMBED_IN_WINDOW,
             EditorApi.Arg("session", session.ToString()),
             EditorApi.Arg("window", windowId)
         );

@@ -21,27 +21,27 @@ fn route_schema_and_session_replay_ux_contract_snapshot() {
     let mut log = SessionReplayLog::new();
     let requests = [
         json!({
-            "api": "Acacia.Editor.Diagnostics.EditorConsole.Execute",
+            "api": "Acacia.Editor.Session.Console.Execute",
             "arguments": { "commandLine": "help" },
         })
         .to_string(),
         json!({
-            "api": "Acacia.Editor.Diagnostics.EditorConsole.GetEntries",
+            "api": "Acacia.Editor.Session.Console.GetEntries",
             "arguments": { "filter": { "minimumLevel": "Info" } },
         })
         .to_string(),
         json!({
-            "api": "Acacia.Editor.Diagnostics.EditorConsole.Execute",
+            "api": "Acacia.Editor.Session.Console.Execute",
             "arguments": { "commandLine": "unknown-command" },
         })
         .to_string(),
         json!({
-            "api": "Acacia.Editor.Diagnostics.EditorConsole.GetEntries",
+            "api": "Acacia.Editor.Session.Console.GetEntries",
             "arguments": { "filter": { "minimumLevel": "Warn" } },
         })
         .to_string(),
         json!({
-            "api": "Acacia.Editor.EditorApplication.SendPointer",
+            "api": "Acacia.Editor.Session.Application.SendPointer",
             "arguments": { "x": 16.0 },
         })
         .to_string(),
@@ -94,6 +94,7 @@ fn route_schema_inventory(descriptors: &[Value]) -> Vec<Value> {
             json!({
                 "api": descriptor["api"],
                 "kind": descriptor["kind"],
+                "scope": descriptor["scope"],
                 "surfaces": descriptor["surfaces"],
                 "requirements": descriptor["requirements"],
                 "arguments": descriptor["arguments"]

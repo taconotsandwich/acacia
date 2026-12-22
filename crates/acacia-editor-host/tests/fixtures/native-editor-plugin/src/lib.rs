@@ -21,7 +21,7 @@ pub struct ProbeV1 {
 static PROBE: AtomicPtr<ProbeV1> = AtomicPtr::new(std::ptr::null_mut());
 static EDITOR: AtomicPtr<EditorService> = AtomicPtr::new(std::ptr::null_mut());
 
-const API: &CStr = c"Acacia.Editor.Scripting.ScriptReloadState";
+const API: &CStr = c"Acacia.Editor.Session.Scripting.ScriptReloadState";
 
 fn report(message: impl Into<String>) {
     let message = CString::new(message.into()).unwrap();

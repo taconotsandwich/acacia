@@ -12,7 +12,7 @@ Package: `acacia-graph`. Zone: tooling.
   editor sessions and commits each gesture as one graph transaction on its
   source bytes.
 - Projects the active graph into the rows, geometry and hit rects the Graph
-  panel draws, and serves the `Acacia.Editor.Authoring.Graph.*` routes.
+  panel draws, and serves the `Acacia.Editor.Session.Graph.*` routes.
 - Holds no domain schema, preview renderer or inspector window: each domain
   registers its schema, live adapter, preview provider and companion windows
   in its own editor crate.

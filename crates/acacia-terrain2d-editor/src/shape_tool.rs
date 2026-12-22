@@ -75,7 +75,7 @@ impl Terrain2DShapeTool {
             .map_err(Terrain2DShapeToolError::InvalidPoint)?;
         self.context
             .invoke(
-                api::TERRAIN2D_SHAPE_TOOL_SET_SELECTED_POINT,
+                api::EDITOR_SESSION_TERRAIN2D_SHAPE_TOOL_SET_SELECTED_POINT,
                 serde_json::json!({"index": index, "point": point}),
             )
             .map(|_| ())
@@ -95,7 +95,10 @@ impl Terrain2DShapeTool {
     fn state(&self) -> Result<State, Terrain2DShapeToolError> {
         let value = self
             .context
-            .invoke(api::TERRAIN2D_SHAPE_TOOL_GET_STATE, serde_json::json!({}))
+            .invoke(
+                api::EDITOR_SESSION_TERRAIN2D_SHAPE_TOOL_GET_STATE,
+                serde_json::json!({}),
+            )
             .map_err(Terrain2DShapeToolError::EditorContext)?;
         serde_json::from_value(value).map_err(Terrain2DShapeToolError::InvalidState)
     }

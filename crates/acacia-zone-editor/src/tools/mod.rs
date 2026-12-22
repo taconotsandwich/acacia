@@ -2,8 +2,8 @@
 
 use acacia_core::Ray;
 use acacia_editor_protocol::routes::api::{
-    INSPECTION_INSPECTOR_INSPECT, INSPECTION_INSPECTOR_SET_VALUE, WORLD_SELECTION_ACTIVE,
-    WORLD_WORLD_NODES_GET_TRANSFORM2_D, WORLD_WORLD_NODES_GET_TRANSFORM3_D,
+    EDITOR_SESSION_INSPECTOR_INSPECT, EDITOR_SESSION_INSPECTOR_SET_VALUE, EDITOR_SESSION_SELECTION_ACTIVE,
+    EDITOR_SESSION_WORLD_NODES_GET_TRANSFORM2D, EDITOR_SESSION_WORLD_NODES_GET_TRANSFORM3D,
 };
 use acacia_editor_rs::{
     EditorContext, EditorContextError, EditorTool, PropertyValue, ToolDrawContext, ToolDrawError, ToolPointerEvent,
@@ -342,7 +342,7 @@ fn commit_inspector_value(
     };
     EditorContext::current()?
         .invoke(
-            INSPECTION_INSPECTOR_SET_VALUE,
+            EDITOR_SESSION_INSPECTOR_SET_VALUE,
             json!({
                 "node": node,
                 "componentType": component,
@@ -355,7 +355,7 @@ fn commit_inspector_value(
 
 fn active_node() -> Result<Option<(EditorContext, String)>, EditorContextError> {
     let context = EditorContext::current()?;
-    let selection = context.invoke(WORLD_SELECTION_ACTIVE, json!({}))?;
+    let selection = context.invoke(EDITOR_SESSION_SELECTION_ACTIVE, json!({}))?;
     let Some(node) = selection.get("selectedNode").and_then(Value::as_str) else {
         return Ok(None);
     };
@@ -378,12 +378,12 @@ fn read_selected_zone_2d() -> Result<Option<SelectedZone2D>, EditorContextError>
     let Some((context, node)) = active_node()? else {
         return Ok(None);
     };
-    let inspected = context.invoke(INSPECTION_INSPECTOR_INSPECT, json!({ "node": &node }))?;
+    let inspected = context.invoke(EDITOR_SESSION_INSPECTOR_INSPECT, json!({ "node": &node }))?;
     let Some(fields) = inspect_component(&inspected, "Zone2D") else {
         return Ok(None);
     };
     let Ok(tx) = context.invoke(
-        WORLD_WORLD_NODES_GET_TRANSFORM2_D,
+        EDITOR_SESSION_WORLD_NODES_GET_TRANSFORM2D,
         json!({ "node": &node, "worldSpace": true }),
     ) else {
         return Ok(None);
@@ -407,12 +407,12 @@ fn read_selected_zone_3d() -> Result<Option<SelectedZone3D>, EditorContextError>
     let Some((context, node)) = active_node()? else {
         return Ok(None);
     };
-    let inspected = context.invoke(INSPECTION_INSPECTOR_INSPECT, json!({ "node": &node }))?;
+    let inspected = context.invoke(EDITOR_SESSION_INSPECTOR_INSPECT, json!({ "node": &node }))?;
     let Some(fields) = inspect_component(&inspected, "Zone3D") else {
         return Ok(None);
     };
     let Ok(tx) = context.invoke(
-        WORLD_WORLD_NODES_GET_TRANSFORM3_D,
+        EDITOR_SESSION_WORLD_NODES_GET_TRANSFORM3D,
         json!({ "node": &node, "worldSpace": true }),
     ) else {
         return Ok(None);

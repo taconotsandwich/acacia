@@ -90,7 +90,11 @@ fn a_finished_job_outlives_its_session() {
     let read = dispatch(&second, "observe", json!({"jobId":id}))["job"].clone();
     assert_eq!(read, finished);
     assert_eq!(
-        dispatch(&second, "run", json!({"operation":"jobs.cancel","args":{"jobId":id}})),
+        dispatch(
+            &second,
+            "run",
+            json!({"operation":"Acacia.Editor.Session.Jobs.Cancel","args":{"jobId":id}})
+        ),
         finished,
         "cancelling another session's finished job only reports it"
     );

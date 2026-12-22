@@ -50,7 +50,7 @@ fn edit_fields(
     revision: Option<&str>,
     edits: Vec<EditorHostValue>,
 ) -> EditorHostResponse {
-    let mut request = EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.EditFields")
+    let mut request = EditorHostRequest::new("Acacia.Editor.Session.Assets.EditFields")
         .with_argument("id", id.into())
         .with_argument("undoLabel", "Add a wave".into())
         .with_argument("edits", EditorHostValue::List(edits));
@@ -82,7 +82,7 @@ fn an_extension_edits_data_fields_as_one_step_against_the_revision_it_read() {
     let path = "assets/waves.acaciadata";
     let file = project_dir.join(path);
     let written = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.WriteBytes")
+        EditorHostRequest::new("Acacia.Editor.Session.Assets.WriteBytes")
             .with_argument("path", path.into())
             .with_argument(
                 "bytes",
@@ -97,7 +97,7 @@ fn an_extension_edits_data_fields_as_one_step_against_the_revision_it_read() {
     assert!(written.is_success(), "{written:?}");
     let id = written.value.unwrap().as_str().unwrap().to_string();
     let revision = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.GetSourceRevision")
+        EditorHostRequest::new("Acacia.Editor.Session.Assets.GetSourceRevision")
             .with_argument("id", id.as_str().into()),
     );
     assert!(revision.is_success(), "{revision:?}");
@@ -120,7 +120,7 @@ fn an_extension_edits_data_fields_as_one_step_against_the_revision_it_read() {
     );
     assert!(added.is_success(), "{added:?}");
     assert_eq!(enemies(&file), ["bat", "slime"]);
-    let label = host.dispatch(EditorHostRequest::new("Acacia.Editor.Undo.EditorUndo.NextUndoLabel"));
+    let label = host.dispatch(EditorHostRequest::new("Acacia.Editor.Session.Undo.NextUndoLabel"));
     assert_eq!(label.value.unwrap().as_str(), Some("Add a wave"));
 
     let stale = edit_fields(
@@ -139,7 +139,7 @@ fn an_extension_edits_data_fields_as_one_step_against_the_revision_it_read() {
     assert!(!malformed.is_success(), "{malformed:?}");
     assert_eq!(enemies(&file), ["bat", "slime"]);
 
-    let undone = host.dispatch(EditorHostRequest::new("Acacia.Editor.Undo.EditorUndo.Undo"));
+    let undone = host.dispatch(EditorHostRequest::new("Acacia.Editor.Session.Undo.Undo"));
     assert!(undone.is_success(), "{undone:?}");
     assert_eq!(enemies(&file), ["slime"]);
 }

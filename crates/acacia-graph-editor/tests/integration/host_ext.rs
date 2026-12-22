@@ -257,7 +257,7 @@ fn multi_session_routes_open_list_activate_edit_and_close_independently() {
 
     let created = host.dispatch(
         &mut session,
-        EditorHostRequest::new(api::AUTHORING_GRAPH_CREATE_FROM_TEMPLATE)
+        EditorHostRequest::new(api::EDITOR_SESSION_GRAPH_CREATE_FROM_TEMPLATE)
             .with_argument("template", EXT_TEMPLATE.into())
             .with_argument("name", "First".into()),
     );
@@ -269,7 +269,7 @@ fn multi_session_routes_open_list_activate_edit_and_close_independently() {
     let asset_b = create_graph_file(&mut session, &project_dir, "assets/graphs/second.acaciadata");
     let opened_b = host.dispatch(
         &mut session,
-        EditorHostRequest::new(api::AUTHORING_GRAPH_OPEN_NEW).with_argument("asset", asset_b.clone().into()),
+        EditorHostRequest::new(api::EDITOR_SESSION_GRAPH_OPEN_NEW).with_argument("asset", asset_b.clone().into()),
     );
     assert!(opened_b.is_success(), "{opened_b:?}");
     let session_b = object_field(opened_b.value.as_ref().unwrap(), "sessionId")
@@ -278,7 +278,10 @@ fn multi_session_routes_open_list_activate_edit_and_close_independently() {
         .to_owned();
     assert_ne!(session_a, session_b);
 
-    let listed = host.dispatch(&mut session, EditorHostRequest::new(api::AUTHORING_GRAPH_LIST_SESSIONS));
+    let listed = host.dispatch(
+        &mut session,
+        EditorHostRequest::new(api::EDITOR_SESSION_GRAPH_LIST_SESSIONS),
+    );
     assert!(listed.is_success(), "{listed:?}");
     let listed_val = listed.value.unwrap();
     assert_eq!(
@@ -293,7 +296,7 @@ fn multi_session_routes_open_list_activate_edit_and_close_independently() {
     // Create a node specifically inside session_a while session_b stays active.
     let created_node = host.dispatch(
         &mut session,
-        EditorHostRequest::new(api::AUTHORING_GRAPH_CREATE_NODE)
+        EditorHostRequest::new(api::EDITOR_SESSION_GRAPH_CREATE_NODE)
             .with_argument("kind", EXT_NODE.into())
             .with_argument(
                 "position",
@@ -305,7 +308,7 @@ fn multi_session_routes_open_list_activate_edit_and_close_independently() {
 
     let snap_a = host.dispatch(
         &mut session,
-        EditorHostRequest::new(api::AUTHORING_GRAPH_SNAPSHOT).with_argument("session", session_a.clone().into()),
+        EditorHostRequest::new(api::EDITOR_SESSION_GRAPH_SNAPSHOT).with_argument("session", session_a.clone().into()),
     );
     assert!(snap_a.is_success(), "{snap_a:?}");
     let doc_a = object_field(snap_a.value.as_ref().unwrap(), "document");
@@ -314,7 +317,7 @@ fn multi_session_routes_open_list_activate_edit_and_close_independently() {
     };
     assert_eq!(nodes_a.len(), 1);
 
-    let snap_b = host.dispatch(&mut session, EditorHostRequest::new(api::AUTHORING_GRAPH_SNAPSHOT));
+    let snap_b = host.dispatch(&mut session, EditorHostRequest::new(api::EDITOR_SESSION_GRAPH_SNAPSHOT));
     assert!(snap_b.is_success(), "{snap_b:?}");
     let doc_b = object_field(snap_b.value.as_ref().unwrap(), "document");
     let EditorHostValue::List(nodes_b) = object_field(doc_b, "nodes") else {
@@ -325,7 +328,7 @@ fn multi_session_routes_open_list_activate_edit_and_close_independently() {
     // Switch active session to A and close B explicitly.
     let activated = host.dispatch(
         &mut session,
-        EditorHostRequest::new(api::AUTHORING_GRAPH_SET_ACTIVE_SESSION)
+        EditorHostRequest::new(api::EDITOR_SESSION_GRAPH_SET_ACTIVE_SESSION)
             .with_argument("session", session_a.clone().into()),
     );
     assert!(activated.is_success(), "{activated:?}");
@@ -337,7 +340,7 @@ fn multi_session_routes_open_list_activate_edit_and_close_independently() {
     // Embed session A into a custom window id via the EmbedInWindow route.
     let embedded = host.dispatch(
         &mut session,
-        EditorHostRequest::new(api::AUTHORING_GRAPH_EMBED_IN_WINDOW)
+        EditorHostRequest::new(api::EDITOR_SESSION_GRAPH_EMBED_IN_WINDOW)
             .with_argument("session", session_a.clone().into())
             .with_argument("window", "ext.shader.window".into()),
     );
@@ -353,13 +356,13 @@ fn multi_session_routes_open_list_activate_edit_and_close_independently() {
 
     let closed_b = host.dispatch(
         &mut session,
-        EditorHostRequest::new(api::AUTHORING_GRAPH_CLOSE).with_argument("session", session_b.clone().into()),
+        EditorHostRequest::new(api::EDITOR_SESSION_GRAPH_CLOSE).with_argument("session", session_b.clone().into()),
     );
     assert!(closed_b.is_success(), "{closed_b:?}");
 
     let missing_b = host.dispatch(
         &mut session,
-        EditorHostRequest::new(api::AUTHORING_GRAPH_SNAPSHOT).with_argument("session", session_b.into()),
+        EditorHostRequest::new(api::EDITOR_SESSION_GRAPH_SNAPSHOT).with_argument("session", session_b.into()),
     );
     assert_eq!(missing_b.error.unwrap().kind, EditorHostErrorKind::State);
 }
@@ -380,7 +383,7 @@ fn blackboard_variable_routes_commit_atomically_and_undo_cleanly() {
     let asset = create_graph_file(&mut session, &project_dir, "assets/graphs/vars.acaciadata");
     let opened = host.dispatch(
         &mut session,
-        EditorHostRequest::new(api::AUTHORING_GRAPH_OPEN).with_argument("asset", asset.into()),
+        EditorHostRequest::new(api::EDITOR_SESSION_GRAPH_OPEN).with_argument("asset", asset.into()),
     );
     assert!(opened.is_success(), "{opened:?}");
     let session_id = object_field(opened.value.as_ref().unwrap(), "sessionId")
@@ -390,7 +393,7 @@ fn blackboard_variable_routes_commit_atomically_and_undo_cleanly() {
 
     let added = host.dispatch(
         &mut session,
-        EditorHostRequest::new(api::AUTHORING_GRAPH_ADD_VARIABLE)
+        EditorHostRequest::new(api::EDITOR_SESSION_GRAPH_ADD_VARIABLE)
             .with_argument("dataType", EXT_FLOAT.into())
             .with_argument("name", "Speed".into())
             .with_argument("defaultValue", "2.5".into())
@@ -411,7 +414,7 @@ fn blackboard_variable_routes_commit_atomically_and_undo_cleanly() {
 
     let renamed = host.dispatch(
         &mut session,
-        EditorHostRequest::new(api::AUTHORING_GRAPH_RENAME_VARIABLE)
+        EditorHostRequest::new(api::EDITOR_SESSION_GRAPH_RENAME_VARIABLE)
             .with_argument("variable", var_id.clone().into())
             .with_argument("name", "Velocity".into())
             .with_argument("session", session_id.clone().into()),
@@ -424,7 +427,7 @@ fn blackboard_variable_routes_commit_atomically_and_undo_cleanly() {
 
     let set_default = host.dispatch(
         &mut session,
-        EditorHostRequest::new(api::AUTHORING_GRAPH_SET_VARIABLE_DEFAULT)
+        EditorHostRequest::new(api::EDITOR_SESSION_GRAPH_SET_VARIABLE_DEFAULT)
             .with_argument("variable", var_id.clone().into())
             .with_argument("value", "7.25".into())
             .with_argument("session", session_id.clone().into()),
@@ -437,7 +440,7 @@ fn blackboard_variable_routes_commit_atomically_and_undo_cleanly() {
 
     let cleared_default = host.dispatch(
         &mut session,
-        EditorHostRequest::new(api::AUTHORING_GRAPH_SET_VARIABLE_DEFAULT)
+        EditorHostRequest::new(api::EDITOR_SESSION_GRAPH_SET_VARIABLE_DEFAULT)
             .with_argument("variable", var_id.clone().into())
             .with_argument("value", EditorHostValue::Null)
             .with_argument("session", session_id.clone().into()),
@@ -450,7 +453,7 @@ fn blackboard_variable_routes_commit_atomically_and_undo_cleanly() {
 
     let removed = host.dispatch(
         &mut session,
-        EditorHostRequest::new(api::AUTHORING_GRAPH_REMOVE_VARIABLE)
+        EditorHostRequest::new(api::EDITOR_SESSION_GRAPH_REMOVE_VARIABLE)
             .with_argument("variable", var_id.into())
             .with_argument("session", session_id.into()),
     );
@@ -490,14 +493,14 @@ fn context_actions_search_entries_node_previews_and_dynamic_live_adapter_routes_
         }));
     let opened = host.dispatch(
         &mut session,
-        EditorHostRequest::new(api::AUTHORING_GRAPH_OPEN).with_argument("asset", main_asset.into()),
+        EditorHostRequest::new(api::EDITOR_SESSION_GRAPH_OPEN).with_argument("asset", main_asset.into()),
     );
     assert!(opened.is_success(), "{opened:?}");
 
     // 1. SearchEntries returns dynamic domain entries.
     let search = host.dispatch(
         &mut session,
-        EditorHostRequest::new(api::AUTHORING_GRAPH_SEARCH_ENTRIES).with_argument("query", "dynamic".into()),
+        EditorHostRequest::new(api::EDITOR_SESSION_GRAPH_SEARCH_ENTRIES).with_argument("query", "dynamic".into()),
     );
     assert!(search.is_success(), "{search:?}");
     let EditorHostValue::List(entries) = search.value.unwrap() else {
@@ -512,7 +515,8 @@ fn context_actions_search_entries_node_previews_and_dynamic_live_adapter_routes_
     );
     let actions = host.dispatch(
         &mut session,
-        EditorHostRequest::new(api::AUTHORING_GRAPH_CONTEXT_ACTIONS).with_argument("target", canvas_target.clone()),
+        EditorHostRequest::new(api::EDITOR_SESSION_GRAPH_CONTEXT_ACTIONS)
+            .with_argument("target", canvas_target.clone()),
     );
     assert!(actions.is_success(), "{actions:?}");
     let EditorHostValue::List(action_list) = actions.value.unwrap() else {
@@ -523,7 +527,7 @@ fn context_actions_search_entries_node_previews_and_dynamic_live_adapter_routes_
 
     let executed = host.dispatch(
         &mut session,
-        EditorHostRequest::new(api::AUTHORING_GRAPH_EXECUTE_CONTEXT_ACTION)
+        EditorHostRequest::new(api::EDITOR_SESSION_GRAPH_EXECUTE_CONTEXT_ACTION)
             .with_argument("action", "ext.add_and_reveal".into())
             .with_argument("target", canvas_target),
     );
@@ -543,7 +547,10 @@ fn context_actions_search_entries_node_previews_and_dynamic_live_adapter_routes_
     let created_node_id = snapshot.document.nodes[0].id;
 
     // 3. NodePreviews returns Unavailable before provider registration, and Rgba8 after.
-    let unavailable = host.dispatch(&mut session, EditorHostRequest::new(api::AUTHORING_GRAPH_NODE_PREVIEWS));
+    let unavailable = host.dispatch(
+        &mut session,
+        EditorHostRequest::new(api::EDITOR_SESSION_GRAPH_NODE_PREVIEWS),
+    );
     assert!(unavailable.is_success(), "{unavailable:?}");
     let EditorHostValue::List(unavail_list) = unavailable.value.unwrap() else {
         panic!("expected preview list");
@@ -557,7 +564,10 @@ fn context_actions_search_entries_node_previews_and_dynamic_live_adapter_routes_
     session
         .graphs_mut()
         .register_node_preview_provider(Arc::new(ExtPreviewProvider));
-    let previews = host.dispatch(&mut session, EditorHostRequest::new(api::AUTHORING_GRAPH_NODE_PREVIEWS));
+    let previews = host.dispatch(
+        &mut session,
+        EditorHostRequest::new(api::EDITOR_SESSION_GRAPH_NODE_PREVIEWS),
+    );
     assert!(previews.is_success(), "{previews:?}");
     let EditorHostValue::List(preview_list) = previews.value.unwrap() else {
         panic!("expected preview list");
@@ -614,7 +624,7 @@ fn context_actions_search_entries_node_previews_and_dynamic_live_adapter_routes_
         EditorHostValue::from_json(serde_json::to_value(GraphContextTarget::Node(created_node_id)).unwrap());
     let opened_linked = host.dispatch(
         &mut session,
-        EditorHostRequest::new(api::AUTHORING_GRAPH_EXECUTE_CONTEXT_ACTION)
+        EditorHostRequest::new(api::EDITOR_SESSION_GRAPH_EXECUTE_CONTEXT_ACTION)
             .with_argument("action", "ext.open_linked".into())
             .with_argument("target", node_target),
     );

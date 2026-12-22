@@ -129,9 +129,9 @@ fn a_persistent_headless_session_keeps_its_edits_and_the_project_to_itself() {
             "endpoint": { "session": started["session"], "socket": session.socket },
         }))
     );
-    let create = "Acacia.Editor.World.WorldNodes.CreateNode";
-    let snapshot = "Acacia.Editor.Headless.Snapshot";
-    let new_world = "Acacia.Editor.World.WorldDocument.New";
+    let create = "Acacia.Editor.Session.WorldNodes.CreateNode";
+    let snapshot = "Acacia.Editor.Session.Snapshot";
+    let new_world = "Acacia.Editor.Session.WorldDocument.New";
     let batch = json!([{"operation":new_world},{"operation":create,"args":{"options":{"name":"Kept in session","dimension":"general"}}}]).to_string();
     success(project, &["editor", "headless", "run", "--batch", &batch]);
     let state = success(project, &["editor", "headless", "run", snapshot]);
@@ -150,8 +150,15 @@ fn a_persistent_headless_session_keeps_its_edits_and_the_project_to_itself() {
         "{stderr}"
     );
     for live in [
-        vec!["editor", "live", "run", "session.status"],
-        vec!["editor", "live", "--socket", &session.socket, "run", "session.status"],
+        vec!["editor", "live", "run", "Acacia.Editor.Session.Status"],
+        vec![
+            "editor",
+            "live",
+            "--socket",
+            &session.socket,
+            "run",
+            "Acacia.Editor.Session.Status",
+        ],
     ] {
         let status = success(project, &live);
         assert_eq!(status["result"]["value"]["session"], started["session"], "{live:?}");
@@ -230,7 +237,7 @@ fn headless_hosts_refuse_a_project_that_a_windowed_editor_has_open() {
     project_fixture(project);
     let (window, record) = windowed_editor(project, Value::Null);
     let named = "already open in the windowed editor with process id 4242";
-    let snapshot = "Acacia.Editor.Headless.Snapshot";
+    let snapshot = "Acacia.Editor.Session.Snapshot";
     let host_socket = project.join("host.sock").display().to_string();
     let project_path = project.display().to_string();
     for headless in [
@@ -288,7 +295,7 @@ fn commands_reach_a_windowed_editor_from_its_project_and_never_stop_it() {
     });
     let (_window, _) = windowed_editor(project, json!({ "session": "window", "socket": socket }));
 
-    let status = ["run", "session.status"];
+    let status = ["run", "Acacia.Editor.Session.Status"];
     for command in [
         [&["editor", "live"], &status[..]].concat(),
         [&["editor", "headless"], &status[..]].concat(),
@@ -353,7 +360,7 @@ fn a_detached_run_starts_a_session_that_stops_itself_when_idle() {
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path();
     project_fixture(project);
-    let snapshot = "Acacia.Editor.Headless.Snapshot";
+    let snapshot = "Acacia.Editor.Session.Snapshot";
     let detached = ["editor", "headless", "run", snapshot, "--detach", "--idle-timeout", "5"];
 
     let first = run(project, &detached);
@@ -402,14 +409,21 @@ fn only_a_session_this_command_starts_takes_an_idle_timeout() {
     project_fixture(project);
     let output = run(
         project,
-        &["editor", "headless", "run", "session.status", "--idle-timeout", "5"],
+        &[
+            "editor",
+            "headless",
+            "run",
+            "Acacia.Editor.Session.Status",
+            "--idle-timeout",
+            "5",
+        ],
     );
     assert!(!output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("--idle-timeout"));
 }
 
-const CREATE_NODE: &str = "Acacia.Editor.World.WorldNodes.CreateNode";
-const SET_ENABLED: &str = "Acacia.Editor.World.WorldNodes.SetEnabled";
+const CREATE_NODE: &str = "Acacia.Editor.Session.WorldNodes.CreateNode";
+const SET_ENABLED: &str = "Acacia.Editor.Session.WorldNodes.SetEnabled";
 
 fn create_step(name: &str) -> Value {
     json!({"operation":CREATE_NODE,"args":{"options":{"name":name,"dimension":"general"}}})
@@ -444,7 +458,7 @@ fn a_world_is_authored_end_to_end_without_a_window() {
         serde_json::from_slice(&output.stdout).unwrap()
     };
     let node_names = || -> Vec<String> {
-        read(&["run", "Acacia.Editor.Headless.Snapshot"])["result"]["value"]["nodes"]
+        read(&["run", "Acacia.Editor.Session.Snapshot"])["result"]["value"]["nodes"]
             .as_array()
             .unwrap()
             .iter()
@@ -452,7 +466,7 @@ fn a_world_is_authored_end_to_end_without_a_window() {
             .collect()
     };
 
-    let status = read(&["run", "session.status"]);
+    let status = read(&["run", "Acacia.Editor.Session.Status"]);
     assert_eq!(status["status"], "succeeded", "{status}");
     assert_eq!(status["result"]["value"]["projectOpen"], true, "{status}");
     assert_eq!(status["result"]["value"]["mode"], "headless", "{status}");
@@ -460,7 +474,7 @@ fn a_world_is_authored_end_to_end_without_a_window() {
     let world_path = "assets/worlds/main.acacia";
     fs::create_dir(project.join("assets/worlds")).unwrap();
     let batch = json!([
-        {"operation":"Acacia.Editor.World.WorldDocument.New","args":{"path":world_path}},
+        {"operation":"Acacia.Editor.Session.WorldDocument.New","args":{"path":world_path}},
         create_step("Ground")
     ])
     .to_string();
@@ -487,7 +501,7 @@ fn a_world_is_authored_end_to_end_without_a_window() {
     let revision = || -> u64 {
         let mut last = u64::MAX;
         loop {
-            let current = read(&["run", "session.status"])["result"]["value"]["worldRevision"]
+            let current = read(&["run", "Acacia.Editor.Session.Status"])["result"]["value"]["worldRevision"]
                 .as_u64()
                 .unwrap();
             if current == last {
@@ -523,11 +537,11 @@ fn a_world_is_authored_end_to_end_without_a_window() {
 
     // Cancelling answers with the job's state at once rather than waiting on it.
     let cancel_args = json!({"jobId":fresh_job}).to_string();
-    let cancelled = read(&["run", "jobs.cancel", "--args", &cancel_args]);
+    let cancelled = read(&["run", "Acacia.Editor.Session.Jobs.Cancel", "--args", &cancel_args]);
     assert_eq!(cancelled["status"], "succeeded", "{cancelled}");
 
     let save_args = json!({"id":world_id}).to_string();
-    read(&["run", "Acacia.Editor.World.WorldDocument.Save", "--args", &save_args]);
+    read(&["run", "Acacia.Editor.Session.WorldDocument.Save", "--args", &save_args]);
     let saved = fs::read_to_string(project.join(world_path)).unwrap();
     assert!(saved.contains("Ground") && saved.contains("Fresh"), "{saved}");
     assert!(!saved.contains("Rolled back") && !saved.contains("Stale"));
@@ -574,7 +588,7 @@ fn a_temporary_session_stays_up_until_a_job_has_really_finished() {
             "editor",
             "headless",
             "run",
-            "Acacia.Editor.Authoring.Navigation.Bake",
+            "Acacia.Editor.Session.Navigation.Bake",
             "--args",
             &quad,
         ],
@@ -630,7 +644,7 @@ fn headless_runs_and_batches_print_warnings_on_stderr_while_stdout_stays_json() 
     fs::create_dir_all(project.join(".acacia/editor")).unwrap();
     fs::write(project.join(".acacia/editor/jobs"), b"blocker").unwrap();
 
-    let snapshot = "Acacia.Editor.Headless.Snapshot";
+    let snapshot = "Acacia.Editor.Session.Snapshot";
     let single = run_default_log(project, &["editor", "headless", "run", snapshot]);
     let single_stdout = String::from_utf8(single.stdout).unwrap();
     let single_stderr = String::from_utf8(single.stderr).unwrap();
@@ -649,7 +663,7 @@ fn headless_runs_and_batches_print_warnings_on_stderr_while_stdout_stays_json() 
         "piped stderr should not emit ANSI: {single_stderr}"
     );
 
-    let console_get = "Acacia.Editor.Diagnostics.EditorConsole.GetEntries";
+    let console_get = "Acacia.Editor.Session.Console.GetEntries";
     let batch = json!([
         {"operation": snapshot},
         {"operation": console_get}
@@ -725,18 +739,13 @@ fn persistent_session_log_is_named_after_host_pid_and_captures_warnings_and_cons
     fs::write(project.join(".acacia/editor/jobs"), b"blocker").unwrap();
     let snapshot = success(
         project,
-        &["editor", "headless", "run", "Acacia.Editor.Headless.Snapshot"],
+        &["editor", "headless", "run", "Acacia.Editor.Session.Snapshot"],
     );
     assert_eq!(snapshot["status"], "succeeded", "{snapshot}");
 
     let console = success(
         project,
-        &[
-            "editor",
-            "headless",
-            "run",
-            "Acacia.Editor.Diagnostics.EditorConsole.GetEntries",
-        ],
+        &["editor", "headless", "run", "Acacia.Editor.Session.Console.GetEntries"],
     );
     let entries = console["result"]["value"].as_array().expect("console entries");
     assert!(

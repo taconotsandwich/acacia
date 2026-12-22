@@ -82,9 +82,9 @@ public sealed class EditorAssetsTests
             var arguments = document.RootElement.GetProperty("arguments");
             switch (api)
             {
-                case "Acacia.Editor.Assets.EditorAssets.GetSourceRevision":
+                case "Acacia.Editor.Session.Assets.GetSourceRevision":
                     return Response(JsonSerializer.Serialize(Revision));
-                case "Acacia.Editor.Assets.EditorAssets.EditFields":
+                case "Acacia.Editor.Session.Assets.EditFields":
                     EditArguments = arguments.Clone();
                     return Response("null");
                 default:
@@ -120,12 +120,12 @@ public sealed class EditorAssetsTests
             var arguments = document.RootElement.GetProperty("arguments");
             switch (api)
             {
-                case "Acacia.Editor.Assets.EditorAssets.WriteBytes":
+                case "Acacia.Editor.Session.Assets.WriteBytes":
                     WrittenPath = arguments.GetProperty("path").GetString();
                     UndoLabel = arguments.GetProperty("undoLabel").GetString();
                     _storedBytes = arguments.GetProperty("bytes").GetString();
                     return Success(Id.ToString());
-                case "Acacia.Editor.Assets.EditorAssets.ReadBytes":
+                case "Acacia.Editor.Session.Assets.ReadBytes":
                     Assert.Equal(Id.ToString(), arguments.GetProperty("id").GetString());
                     return Success(_storedBytes);
                 default:

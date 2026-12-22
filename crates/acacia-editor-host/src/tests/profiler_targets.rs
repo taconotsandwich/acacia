@@ -304,7 +304,7 @@ fn live_services_dispatch_editor_profiler_routes_on_viewport() {
     let snap = services.dispatch(
         &host,
         metrics,
-        &EditorHostRequest::new(api::DIAGNOSTICS_EDITOR_PROFILER_GET_SNAPSHOT),
+        &EditorHostRequest::new(api::EDITOR_SESSION_PROFILER_GET_SNAPSHOT),
     );
     assert!(snap.is_success(), "{snap:?}");
     let summaries = snap.value.unwrap();
@@ -321,7 +321,7 @@ fn live_services_dispatch_editor_profiler_routes_on_viewport() {
     let resume = services.dispatch(
         &host,
         metrics,
-        &EditorHostRequest::new(api::DIAGNOSTICS_EDITOR_PROFILER_RESUME),
+        &EditorHostRequest::new(api::EDITOR_SESSION_PROFILER_RESUME),
     );
     assert!(resume.is_success());
     assert!(services.render().profiler_config().enabled);

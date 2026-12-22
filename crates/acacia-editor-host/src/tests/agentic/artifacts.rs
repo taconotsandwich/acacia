@@ -49,7 +49,7 @@ fn read_whole(owner: &SessionThread, artifact: &Value, max_bytes: usize) -> Stri
             owner,
             "run",
             json!({
-                "operation":"jobs.artifact",
+                "operation":"Acacia.Project.Jobs.ReadArtifact",
                 "args":{"artifact":artifact,"offset":offset,"maxBytes":max_bytes}
             }),
         );
@@ -119,7 +119,7 @@ fn artifacts_refuse_bad_requests_and_paths_outside_the_store() {
         let answer = dispatch(
             &owner,
             "run",
-            json!({"operation":"jobs.artifact","args":{"artifact":artifact}}),
+            json!({"operation":"Acacia.Project.Jobs.ReadArtifact","args":{"artifact":artifact}}),
         );
         assert!(!answer.is_success(), "{artifact}");
     }
@@ -132,7 +132,11 @@ fn artifacts_refuse_bad_requests_and_paths_outside_the_store() {
         // Inside the first two-byte character, after `{"value":"acacia `.
         json!({"artifact":artifact,"offset":18}),
     ] {
-        let answer = dispatch(&owner, "run", json!({"operation":"jobs.artifact","args":args}));
+        let answer = dispatch(
+            &owner,
+            "run",
+            json!({"operation":"Acacia.Project.Jobs.ReadArtifact","args":args}),
+        );
         assert!(!answer.is_success(), "{args}");
     }
     owner.stop().unwrap();

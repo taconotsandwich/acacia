@@ -79,7 +79,7 @@ impl Tilemap3DBrush {
     pub fn state(&self) -> Result<Tilemap3DBrushState, Tilemap3DBrushError> {
         decode(
             self.context
-                .invoke(api::TILEMAP3D_BRUSH_GET_STATE, serde_json::json!({}))
+                .invoke(api::EDITOR_SESSION_TILEMAP3D_BRUSH_GET_STATE, serde_json::json!({}))
                 .map_err(Tilemap3DBrushError::EditorContext)?,
         )
     }
@@ -90,7 +90,7 @@ impl Tilemap3DBrush {
         decode(
             self.context
                 .invoke(
-                    api::TILEMAP3D_BRUSH_SET_STATE,
+                    api::EDITOR_SESSION_TILEMAP3D_BRUSH_SET_STATE,
                     serde_json::json!({"state": {
                         "tileId": state.tile_id, "orientation": state.orientation.index(), "mode": state.mode as u8,
                         "floorAxis": state.floor_axis as u8, "floorLevel": state.floor_level,

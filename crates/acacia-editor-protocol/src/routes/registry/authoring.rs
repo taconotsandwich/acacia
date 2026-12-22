@@ -1,9 +1,10 @@
 route_group! {
     pub enum AuthoringRoute;
     pub static ROUTES;
-    AUTHORING_EDITOR_TOOLS_SET_ACTIVE => AuthoringEditorToolsSetActive {
-        api: "Acacia.Editor.Authoring.EditorTools.SetActive",
+    EDITOR_WINDOW_TOOLS_SET_ACTIVE => AuthoringEditorToolsSetActive {
+        api: "Acacia.Editor.Window.Tools.SetActive",
         kind: Command,
+        scope: Window,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Authoring(AuthoringRoute::AuthoringEditorToolsSetActive)),
         description: "Make a viewport tool active: a built-in tool (select, move, rotate, scale) or a tool an editor plugin declares. Undo returns to the previous tool.",
         arguments: [
@@ -14,9 +15,10 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::Viewport, crate::routes::RefreshTarget::History],
         notes: ["Fails without changing the active tool when the id is unknown, or when the tool targets a component no selected node holds. A declared tool's OnActivated runs on the next editor frame."],
     }
-    VIEWPORTS_VIEWPORT_SNAP_SETTINGS => ViewportsViewportSnapSettings {
-        api: "Acacia.Editor.Viewports.Viewport.SnapSettings",
+    EDITOR_WINDOW_VIEWPORT_SNAP_SETTINGS => ViewportsViewportSnapSettings {
+        api: "Acacia.Editor.Window.Viewport.SnapSettings",
         kind: CommandValue,
+        scope: Window,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Authoring(AuthoringRoute::ViewportsViewportSnapSettings)),
         description: "Read or set the world viewport's authoring snap settings for this editor session.",
         arguments: [
@@ -28,9 +30,10 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::Viewport],
         notes: ["Snap preferences are session presentation state, not world edits or undo operations."],
     }
-    VIEWPORTS_VIEWPORT_ACTIVE_TOOL => ViewportsViewportActiveTool {
-        api: "Acacia.Editor.Viewports.Viewport.ActiveTool",
+    EDITOR_WINDOW_VIEWPORT_ACTIVE_TOOL => ViewportsViewportActiveTool {
+        api: "Acacia.Editor.Window.Viewport.ActiveTool",
         kind: CommandValue,
+        scope: Window,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Authoring(AuthoringRoute::ViewportsViewportActiveTool)),
         description: "Read or set the session's active viewport tool.",
         arguments: [

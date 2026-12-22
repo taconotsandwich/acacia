@@ -19,7 +19,7 @@ impl EditorServices {
             .request_failed_load_retry(&mut self.session.borrow_mut(), failed)
     }
 
-    /// `EditorAssets.Import`: import on the worker that imports saved files, so
+    /// `Project.Import`: import on the worker that imports saved files, so
     /// a slow importer holds up nothing else, and answer at once with the job's
     /// id. A session with no watcher has no such worker.
     pub(crate) fn import_assets_route(

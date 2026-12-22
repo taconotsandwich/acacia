@@ -7,10 +7,10 @@ public static class EditorTools
 {
     // Tools are declared with [EditorTool]; the declaration table registers them.
     internal static void Register(EditorToolDescriptor descriptor) =>
-        EditorApi.Invoke(EditorRoutes.AUTHORING_EDITOR_TOOLS_REGISTER, EditorApi.Arg("descriptor", descriptor));
+        EditorApi.Invoke(Routes.EDITOR_WINDOW_TOOLS_REGISTER, EditorApi.Arg("descriptor", descriptor));
 
     public static IReadOnlyList<EditorToolDescriptor> GetRegisteredTools() =>
-        EditorApi.Invoke<IReadOnlyList<EditorToolDescriptor>>(EditorRoutes.AUTHORING_EDITOR_TOOLS_GET_REGISTERED_TOOLS);
+        EditorApi.Invoke<IReadOnlyList<EditorToolDescriptor>>(Routes.EDITOR_WINDOW_TOOLS_GET_REGISTERED_TOOLS);
 
     /// <summary>
     /// Make the declared tool <typeparamref name="TTool"/> the active viewport
@@ -29,5 +29,5 @@ public static class EditorTools
 
     /// <summary>Make <paramref name="tool"/>, a built-in or declared tool, the active viewport tool.</summary>
     public static void SetActive(ViewportTool tool) =>
-        EditorApi.Invoke(EditorRoutes.AUTHORING_EDITOR_TOOLS_SET_ACTIVE, EditorApi.Arg("tool", tool.Id));
+        EditorApi.Invoke(Routes.EDITOR_WINDOW_TOOLS_SET_ACTIVE, EditorApi.Arg("tool", tool.Id));
 }

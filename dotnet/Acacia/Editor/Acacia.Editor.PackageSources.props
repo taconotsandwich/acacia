@@ -70,7 +70,7 @@
     <Compile Include="EditorHostBridge.cs" />
     <Compile Include="EditorLighting.cs" />
     <Compile Include="EditorReports.cs" />
-    <Compile Include="EditorRoutes.g.cs" />
+    <Compile Include="Routes.g.cs" />
     <Compile Include="Inspection/InspectorFieldKind.cs" />
     <Compile Include="Inspection/InspectorSchemaSource.cs" />
     <Compile Include="Inspection/PropertyValueKind.cs" />

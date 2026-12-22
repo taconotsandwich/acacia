@@ -61,14 +61,14 @@ pub(crate) fn queue_mutating_route(handle: &SessionHandle, route: &'static str) 
 /// no open project needed, so each one is a real answer through a different
 /// part of the query table rather than a requirement error.
 pub(crate) const BURST_QUERIES: [&str; 8] = [
-    api::SCRIPTING_SCRIPT_RELOAD_STATE,
-    api::UNDO_EDITOR_UNDO_CAN_UNDO,
-    api::UNDO_EDITOR_UNDO_CAN_REDO,
-    api::UNDO_EDITOR_UNDO_NEXT_UNDO_LABEL,
-    api::UNDO_EDITOR_UNDO_NEXT_REDO_LABEL,
-    api::WORLD_SELECTION_NODES,
-    api::WORLD_SELECTION_ACTIVE,
-    api::WORLD_WORLD_NODES_GET_ROOT_NODES,
+    api::EDITOR_SESSION_SCRIPTING_SCRIPT_RELOAD_STATE,
+    api::EDITOR_SESSION_UNDO_CAN_UNDO,
+    api::EDITOR_SESSION_UNDO_CAN_REDO,
+    api::EDITOR_SESSION_UNDO_NEXT_UNDO_LABEL,
+    api::EDITOR_SESSION_UNDO_NEXT_REDO_LABEL,
+    api::EDITOR_SESSION_SELECTION_NODES,
+    api::EDITOR_SESSION_SELECTION_ACTIVE,
+    api::EDITOR_SESSION_WORLD_NODES_GET_ROOT_NODES,
 ];
 
 /// Passes over `BURST_QUERIES` each source thread makes, and the source threads
@@ -172,7 +172,7 @@ pub(crate) fn query_burst(
                 answer.error.is_none(),
                 "query '{route}' while the session thread was held: {answer:?}"
             );
-            if route == api::SCRIPTING_SCRIPT_RELOAD_STATE {
+            if route == api::EDITOR_SESSION_SCRIPTING_SCRIPT_RELOAD_STATE {
                 assert_eq!(
                     locked_flag(&answer),
                     Some(false),
@@ -217,7 +217,7 @@ pub fn measure(recents: PathBuf) -> QueryMeasurements {
     validate_queries();
     let thread = spawn_session(recents.clone());
     let handle = thread.handle();
-    let (slow, release) = hold_the_session_thread(&handle, api::SCRIPTING_LOCK_SCRIPT_RELOAD);
+    let (slow, release) = hold_the_session_thread(&handle, api::EDITOR_SESSION_SCRIPTING_LOCK_SCRIPT_RELOAD);
     let elapsing = timer();
     let bursts: Vec<_> = (0..BURST_THREADS)
         .map(|_| {
@@ -240,21 +240,25 @@ pub fn measure(recents: PathBuf) -> QueryMeasurements {
     assert!(held.reply.response.error.is_none());
     assert_eq!(held.reply.hints, vec![EditorRefreshHint::Project]);
     assert_eq!(
-        locked_flag(&handle.dispatch(EditorHostRequest::new(api::SCRIPTING_SCRIPT_RELOAD_STATE))),
+        locked_flag(&handle.dispatch(EditorHostRequest::new(
+            api::EDITOR_SESSION_SCRIPTING_SCRIPT_RELOAD_STATE
+        ))),
         Some(true)
     );
     thread.stop().unwrap();
 
     let thread = spawn_session(recents);
     let handle = thread.handle();
-    let (slow, release) = hold_the_session_thread(&handle, api::SCRIPTING_LOCK_SCRIPT_RELOAD);
+    let (slow, release) = hold_the_session_thread(&handle, api::EDITOR_SESSION_SCRIPTING_LOCK_SCRIPT_RELOAD);
     let (queuing, queued) = mpsc::channel();
     let second = std::thread::spawn({
         let flag = release.flag();
         move || {
             let started = std::time::Instant::now();
             queuing.send(()).unwrap();
-            let reply = handle.dispatch_reply(EditorHostRequest::new(api::SCRIPTING_UNLOCK_SCRIPT_RELOAD));
+            let reply = handle.dispatch_reply(EditorHostRequest::new(
+                api::EDITOR_SESSION_SCRIPTING_UNLOCK_SCRIPT_RELOAD,
+            ));
             (reply, started.elapsed(), flag.load(Ordering::SeqCst))
         }
     });

@@ -23,7 +23,7 @@ fn session_dispatch_uses_plain_json_values() {
     let outcome = dispatch_session_line(
         &host,
         &mut session,
-        r#"{"api":"Acacia.Editor.EditorApplication.PlayModeState","arguments":{}}"#,
+        r#"{"api":"Acacia.Editor.Session.Application.PlayModeState","arguments":{}}"#,
     );
     let response = acacia_editor_protocol::decode_response(&outcome.json).unwrap();
     assert_eq!(response.value, Some(EditorHostValue::String("Edit".into())));

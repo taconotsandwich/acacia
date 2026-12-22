@@ -81,12 +81,12 @@ public sealed class EditorUndoTests
             var arguments = document.RootElement.GetProperty("arguments");
             switch (api)
             {
-                case "Acacia.Editor.Undo.EditorUndo.BeginOperationScope":
+                case "Acacia.Editor.Session.Undo.BeginOperationScope":
                     _lastId++;
                     _open.Push(_lastId);
                     Calls.Add($"begin '{arguments.GetProperty("label").GetString()}' as {_lastId}");
                     return Response(_lastId.ToString(), error: null);
-                case "Acacia.Editor.Undo.EditorUndo.EndOperationScope":
+                case "Acacia.Editor.Session.Undo.EndOperationScope":
                     var id = arguments.GetProperty("id").GetUInt64();
                     if (!_open.TryPeek(out var innermost) || innermost != id)
                     {

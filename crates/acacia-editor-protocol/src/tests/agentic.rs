@@ -10,13 +10,13 @@ fn message_byte_limit_is_sixteen_mebibytes() {
 #[test]
 fn run_arguments_resolve_single_operation_and_batch_calls() {
     let default_args = RunArguments {
-        operation: Some("session.status".into()),
+        operation: Some("Acacia.Editor.Session.Status".into()),
         ..Default::default()
     };
     assert_eq!(
         default_args.calls().unwrap(),
         vec![AgenticCall {
-            operation: "session.status".into(),
+            operation: "Acacia.Editor.Session.Status".into(),
             args: json!({}),
         }]
     );
@@ -35,7 +35,7 @@ fn run_arguments_resolve_single_operation_and_batch_calls() {
     );
 
     let batch = vec![AgenticCall {
-        operation: "session.status".into(),
+        operation: "Acacia.Editor.Session.Status".into(),
         args: json!({}),
     }];
     let batch_args = RunArguments {
@@ -47,7 +47,7 @@ fn run_arguments_resolve_single_operation_and_batch_calls() {
     for invalid in [
         RunArguments::default(),
         RunArguments {
-            operation: Some("session.status".into()),
+            operation: Some("Acacia.Editor.Session.Status".into()),
             batch: Some(batch),
             ..Default::default()
         },
@@ -56,7 +56,7 @@ fn run_arguments_resolve_single_operation_and_batch_calls() {
             ..Default::default()
         },
         RunArguments {
-            operation: Some("session.status".into()),
+            operation: Some("Acacia.Editor.Session.Status".into()),
             args: Some(json!([1, 2])),
             ..Default::default()
         },

@@ -1,9 +1,10 @@
 route_group! {
     pub enum WorldDocumentRoute;
     pub static ROUTES;
-    WORLD_WORLD_DOCUMENT_CURRENT => WorldWorldDocumentCurrent {
-        api: "Acacia.Editor.World.WorldDocument.Current",
+    EDITOR_SESSION_WORLD_DOCUMENT_CURRENT => WorldWorldDocumentCurrent {
+        api: "Acacia.Editor.Session.WorldDocument.Current",
         kind: Query,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::WorldDocument(WorldDocumentRoute::WorldWorldDocumentCurrent)),
         description: "Return the active world document, or null when no world document is loaded.",
         arguments: [
@@ -13,9 +14,10 @@ route_group! {
         refresh: [],
         notes: [],
     }
-    WORLD_WORLD_DOCUMENT_NEW => WorldWorldDocumentNew {
-        api: "Acacia.Editor.World.WorldDocument.New",
+    EDITOR_SESSION_WORLD_DOCUMENT_NEW => WorldWorldDocumentNew {
+        api: "Acacia.Editor.Session.WorldDocument.New",
         kind: CommandValue,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::WorldDocument(WorldDocumentRoute::WorldWorldDocumentNew)),
         description: "Create a new empty world document as the active document. Held in memory until saved.",
         arguments: [
@@ -26,9 +28,10 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::World],
         notes: [],
     }
-    WORLD_WORLD_DOCUMENT_OPEN => WorldWorldDocumentOpen {
-        api: "Acacia.Editor.World.WorldDocument.Open",
+    EDITOR_SESSION_WORLD_DOCUMENT_OPEN => WorldWorldDocumentOpen {
+        api: "Acacia.Editor.Session.WorldDocument.Open",
         kind: CommandValue,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::WorldDocument(WorldDocumentRoute::WorldWorldDocumentOpen)),
         description: "Open a project-relative world document as the active document.",
         arguments: [
@@ -39,9 +42,10 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::World],
         notes: ["Errors if no project is open, or the path escapes the project or does not exist."],
     }
-    WORLD_WORLD_DOCUMENT_SAVE => WorldWorldDocumentSave {
-        api: "Acacia.Editor.World.WorldDocument.Save",
+    EDITOR_SESSION_WORLD_DOCUMENT_SAVE => WorldWorldDocumentSave {
+        api: "Acacia.Editor.Session.WorldDocument.Save",
         kind: Command,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::WorldDocument(WorldDocumentRoute::WorldWorldDocumentSave)),
         description: "Save the addressed active world document.",
         arguments: [
@@ -52,9 +56,10 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::World],
         notes: ["Errors when no world document is loaded or the id is not the active document."],
     }
-    WORLD_WORLD_DOCUMENT_SAVE_AS => WorldWorldDocumentSaveAs {
-        api: "Acacia.Editor.World.WorldDocument.SaveAs",
+    EDITOR_SESSION_WORLD_DOCUMENT_SAVE_AS => WorldWorldDocumentSaveAs {
+        api: "Acacia.Editor.Session.WorldDocument.SaveAs",
         kind: Command,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::WorldDocument(WorldDocumentRoute::WorldWorldDocumentSaveAs)),
         description: "Repoint the addressed active world document at a new project-relative path and save it there.",
         arguments: [
@@ -66,9 +71,10 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::World],
         notes: ["Errors when no world document is loaded, the id is not active, or the path escapes the project."],
     }
-    WORLD_WORLD_DOCUMENT_CLOSE => WorldWorldDocumentClose {
-        api: "Acacia.Editor.World.WorldDocument.Close",
+    EDITOR_SESSION_WORLD_DOCUMENT_CLOSE => WorldWorldDocumentClose {
+        api: "Acacia.Editor.Session.WorldDocument.Close",
         kind: Command,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::WorldDocument(WorldDocumentRoute::WorldWorldDocumentClose)),
         description: "Close the addressed active world document and clear the loaded world.",
         arguments: [
@@ -79,9 +85,10 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::World],
         notes: ["Errors when no world document is loaded or the id is not the active document."],
     }
-    WORLD_WORLD_DOCUMENT_PATH => WorldWorldDocumentPath {
-        api: "Acacia.Editor.World.WorldDocument.Path",
+    EDITOR_SESSION_WORLD_DOCUMENT_PATH => WorldWorldDocumentPath {
+        api: "Acacia.Editor.Session.WorldDocument.Path",
         kind: Query,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::WorldDocument(WorldDocumentRoute::WorldWorldDocumentPath)),
         description: "Return the project-relative path for the addressed active world document.",
         arguments: [
@@ -92,9 +99,10 @@ route_group! {
         refresh: [],
         notes: ["Errors when no world document is loaded or the id is not the active document."],
     }
-    WORLD_WORLD_DOCUMENT_NAME => WorldWorldDocumentName {
-        api: "Acacia.Editor.World.WorldDocument.Name",
+    EDITOR_SESSION_WORLD_DOCUMENT_NAME => WorldWorldDocumentName {
+        api: "Acacia.Editor.Session.WorldDocument.Name",
         kind: Query,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::WorldDocument(WorldDocumentRoute::WorldWorldDocumentName)),
         description: "Return the display name for the addressed active world document.",
         arguments: [
@@ -105,9 +113,10 @@ route_group! {
         refresh: [],
         notes: ["Errors when no world document is loaded or the id is not the active document."],
     }
-    WORLD_WORLD_DOCUMENT_IS_DIRTY => WorldWorldDocumentIsDirty {
-        api: "Acacia.Editor.World.WorldDocument.IsDirty",
+    EDITOR_SESSION_WORLD_DOCUMENT_IS_DIRTY => WorldWorldDocumentIsDirty {
+        api: "Acacia.Editor.Session.WorldDocument.IsDirty",
         kind: Query,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::WorldDocument(WorldDocumentRoute::WorldWorldDocumentIsDirty)),
         description: "Return whether the addressed active world document has unsaved authored-node changes.",
         arguments: [
@@ -118,9 +127,10 @@ route_group! {
         refresh: [],
         notes: ["Errors when no world document is loaded or the id is not the active document."],
     }
-    WORLD_WORLD_DOCUMENT_ROOTS => WorldWorldDocumentRoots {
-        api: "Acacia.Editor.World.WorldDocument.Roots",
+    EDITOR_SESSION_WORLD_DOCUMENT_ROOTS => WorldWorldDocumentRoots {
+        api: "Acacia.Editor.Session.WorldDocument.Roots",
         kind: Query,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::WorldDocument(WorldDocumentRoute::WorldWorldDocumentRoots)),
         description: "Return root node ids for the addressed active world document.",
         arguments: [

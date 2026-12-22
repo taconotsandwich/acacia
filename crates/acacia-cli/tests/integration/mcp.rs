@@ -129,7 +129,7 @@ async fn stdio_process_forwards_tools_rejects_restarted_session_and_exits_on_eof
             "tools/call",
             json!({
                 "name": "run",
-                "arguments": { "operation": api::WORLD_SELECTION_SET, "args": arguments }
+                "arguments": { "operation": api::EDITOR_SESSION_SELECTION_SET, "args": arguments }
             }),
         )
         .await;
@@ -137,7 +137,7 @@ async fn stdio_process_forwards_tools_rejects_restarted_session_and_exits_on_eof
     assert_eq!(value["request"]["api"], "run");
     assert_eq!(
         value["request"]["arguments"],
-        json!({"operation":api::WORLD_SELECTION_SET,"args":arguments})
+        json!({"operation":api::EDITOR_SESSION_SELECTION_SET,"args":arguments})
     );
     assert!(
         value["request"]["target"]["session"]
@@ -148,7 +148,11 @@ async fn stdio_process_forwards_tools_rejects_restarted_session_and_exits_on_eof
         .request(
             "tools/call",
             json!({
-                "name": "run", "arguments": {"operation":api::VIEWPORT_RENDER_FRAME,"args":{ "width": 1, "height": 1 }}
+                "name": "run",
+                "arguments": {
+                    "operation": api::EDITOR_SESSION_VIEWPORT_RENDER_FRAME,
+                    "args": { "width": 1, "height": 1 }
+                }
             }),
         )
         .await;
@@ -265,7 +269,7 @@ async fn assert_http_clients_share_the_editor(version: ProtocolVersion, lifecycl
     assert_eq!(second.peer_info().unwrap().protocol_version, version);
     let request = |marker| {
         CallToolRequestParams::new("run").with_arguments(
-            json!({ "operation": api::HEADLESS_SNAPSHOT, "args": { "marker": marker } })
+            json!({ "operation": api::EDITOR_SESSION_SNAPSHOT, "args": { "marker": marker } })
                 .as_object()
                 .unwrap()
                 .clone(),

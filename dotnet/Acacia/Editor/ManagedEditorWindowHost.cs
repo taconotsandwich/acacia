@@ -28,19 +28,19 @@ internal sealed partial class ManagedEditorWindowHost
         {
             response = request.Api switch
             {
-                EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_REGISTER => Register(request),
-                EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_GET_REGISTERED_WINDOWS => EditorHostResponse.Success(
+                Routes.EDITOR_WINDOW_WINDOW_REGISTRY_REGISTER => Register(request),
+                Routes.EDITOR_WINDOW_WINDOW_REGISTRY_GET_REGISTERED_WINDOWS => EditorHostResponse.Success(
                     GetRegisteredWindows()
                 ),
-                EditorRoutes.WINDOWS_EDITOR_WINDOWS_OPEN => OpenType(request, createNew: false),
-                EditorRoutes.WINDOWS_EDITOR_WINDOWS_OPEN_NEW => OpenType(request, createNew: true),
-                EditorRoutes.WINDOWS_EDITOR_WINDOWS_TRY_FIND => EditorHostResponse.Success(
+                Routes.EDITOR_WINDOW_WINDOWS_OPEN => OpenType(request, createNew: false),
+                Routes.EDITOR_WINDOW_WINDOWS_OPEN_NEW => OpenType(request, createNew: true),
+                Routes.EDITOR_WINDOW_WINDOWS_TRY_FIND => EditorHostResponse.Success(
                     Find(request.RequiredArgument<Type>("windowType"))
                 ),
-                EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_CLOSE => Close(request),
-                EditorRoutes.WINDOWS_EDITOR_WINDOW_CLOSE => CloseInstance(request),
-                EditorRoutes.WINDOWS_EDITOR_WINDOW_REPAINT => Repaint(request),
-                EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_GET_OPEN_WINDOWS => EditorHostResponse.Success(
+                Routes.EDITOR_WINDOW_WINDOW_REGISTRY_CLOSE => Close(request),
+                Routes.EDITOR_WINDOW_WINDOWS_CLOSE => CloseInstance(request),
+                Routes.EDITOR_WINDOW_WINDOWS_REPAINT => Repaint(request),
+                Routes.EDITOR_WINDOW_WINDOW_REGISTRY_GET_OPEN_WINDOWS => EditorHostResponse.Success(
                     GetOpenWindows()
                 ),
                 _ => EditorHostResponse.Failure(
@@ -61,15 +61,15 @@ internal sealed partial class ManagedEditorWindowHost
         }
 
         return request.Api
-            is EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_REGISTER
-                or EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_GET_REGISTERED_WINDOWS
-                or EditorRoutes.WINDOWS_EDITOR_WINDOWS_OPEN
-                or EditorRoutes.WINDOWS_EDITOR_WINDOWS_OPEN_NEW
-                or EditorRoutes.WINDOWS_EDITOR_WINDOWS_TRY_FIND
-                or EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_CLOSE
-                or EditorRoutes.WINDOWS_EDITOR_WINDOW_CLOSE
-                or EditorRoutes.WINDOWS_EDITOR_WINDOW_REPAINT
-                or EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_GET_OPEN_WINDOWS;
+            is Routes.EDITOR_WINDOW_WINDOW_REGISTRY_REGISTER
+                or Routes.EDITOR_WINDOW_WINDOW_REGISTRY_GET_REGISTERED_WINDOWS
+                or Routes.EDITOR_WINDOW_WINDOWS_OPEN
+                or Routes.EDITOR_WINDOW_WINDOWS_OPEN_NEW
+                or Routes.EDITOR_WINDOW_WINDOWS_TRY_FIND
+                or Routes.EDITOR_WINDOW_WINDOW_REGISTRY_CLOSE
+                or Routes.EDITOR_WINDOW_WINDOWS_CLOSE
+                or Routes.EDITOR_WINDOW_WINDOWS_REPAINT
+                or Routes.EDITOR_WINDOW_WINDOW_REGISTRY_GET_OPEN_WINDOWS;
     }
 
     /// <summary>What each open window presents: its document and how many repaints it asked for.</summary>

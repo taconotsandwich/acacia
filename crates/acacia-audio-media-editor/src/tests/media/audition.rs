@@ -13,7 +13,7 @@ const WINDOW: &str = "acacia-audio.clip-audition";
 #[test]
 fn an_update_with_no_clip_says_how_to_open_one() {
     let editor = Editor::new(|route, _| match route {
-        acacia_editor_protocol::routes::api::EDITOR_APPLICATION_PLAY_MODE_STATE => Ok(json!("Edit")),
+        acacia_editor_protocol::routes::api::EDITOR_SESSION_APPLICATION_PLAY_MODE_STATE => Ok(json!("Edit")),
         _ => Err(format!("No route '{route}' in this editor")),
     })
     .with_panel_window();
@@ -32,7 +32,7 @@ fn clicking_play_with_no_preview_worker_shows_why_in_audition_message() {
     use acacia_editor_rs::ui::{UIEventId, UIEventPhase};
 
     let editor = Editor::new(|route, _| match route {
-        acacia_editor_protocol::routes::api::EDITOR_APPLICATION_PLAY_MODE_STATE => Ok(json!("Edit")),
+        acacia_editor_protocol::routes::api::EDITOR_SESSION_APPLICATION_PLAY_MODE_STATE => Ok(json!("Edit")),
         _ => Err(format!("No route '{route}' in this editor")),
     })
     .with_panel_window();
@@ -69,7 +69,7 @@ fn clicking_play_with_released_preview_shows_worker_message_even_without_clip() 
     std::fs::write(&wav_path, crate::preview::tests::wav(48_000)).unwrap();
 
     let editor = Editor::new(|route, _| match route {
-        acacia_editor_protocol::routes::api::EDITOR_APPLICATION_PLAY_MODE_STATE => Ok(json!("Edit")),
+        acacia_editor_protocol::routes::api::EDITOR_SESSION_APPLICATION_PLAY_MODE_STATE => Ok(json!("Edit")),
         _ => Err(format!("No route '{route}' in this editor")),
     })
     .with_panel_window();
@@ -159,7 +159,7 @@ impl AuditionHarness {
 
         let project = tempfile::tempdir().unwrap();
         let editor = Editor::new(|route, _| match route {
-            acacia_editor_protocol::routes::api::EDITOR_APPLICATION_PLAY_MODE_STATE => Ok(json!("Edit")),
+            acacia_editor_protocol::routes::api::EDITOR_SESSION_APPLICATION_PLAY_MODE_STATE => Ok(json!("Edit")),
             _ => Err(format!("No route '{route}' in this editor")),
         })
         .with_panel_window();

@@ -164,7 +164,7 @@ fn show(gui: &EditorGui<AudioGraphWindow>, id: &str, text: &str) -> Result<(), a
 
 fn in_edit_mode() -> bool {
     EditorContext::current()
-        .and_then(|context| context.invoke(api::EDITOR_APPLICATION_PLAY_MODE_STATE, json!({})))
+        .and_then(|context| context.invoke(api::EDITOR_SESSION_APPLICATION_PLAY_MODE_STATE, json!({})))
         .is_ok_and(|state| state.as_str() == Some("Edit"))
 }
 
@@ -177,7 +177,7 @@ struct OpenGraph {
 
 fn open_graph() -> Result<Option<OpenGraph>, String> {
     let snapshot = EditorContext::current()
-        .and_then(|context| context.invoke(graph_api::AUTHORING_GRAPH_SNAPSHOT, json!({})))
+        .and_then(|context| context.invoke(graph_api::EDITOR_SESSION_GRAPH_SNAPSHOT, json!({})))
         .map_err(|error| error.to_string())?;
     let text = |value: &serde_json::Value| value.as_str().map(ToString::to_string);
     let (Some(asset), Some(source_hash)) = (text(&snapshot["assetId"]), text(&snapshot["sourceHash"])) else {
@@ -205,7 +205,7 @@ fn set_selected_clip(path: &str) -> Result<(), String> {
     EditorContext::current()
         .and_then(|context| {
             context.invoke(
-                graph_api::AUTHORING_GRAPH_SET_NODE_PROPERTY,
+                graph_api::EDITOR_SESSION_GRAPH_SET_NODE_PROPERTY,
                 json!({
                     "node": node,
                     "property": Keys::property("clip"),

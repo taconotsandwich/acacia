@@ -1,9 +1,10 @@
 route_group! {
     pub enum HeadlessRoute;
     pub static ROUTES;
-    HEADLESS_SNAPSHOT => HeadlessSnapshot {
-        api: "Acacia.Editor.Headless.Snapshot",
+    EDITOR_SESSION_SNAPSHOT => HeadlessSnapshot {
+        api: "Acacia.Editor.Session.Snapshot",
         kind: Query,
+        scope: Session,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Headless(HeadlessRoute::HeadlessSnapshot)),
         description: "Return one compact editor state snapshot for agent synchronization.",
         arguments: [

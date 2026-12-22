@@ -72,7 +72,7 @@ fn edit_fields(
     label: &str,
     edits: Vec<EditorHostValue>,
 ) -> EditorHostResponse {
-    let mut request = EditorHostRequest::new("Acacia.Editor.Settings.SettingsPage.EditFields")
+    let mut request = EditorHostRequest::new("Acacia.Editor.Session.SettingsPage.EditFields")
         .with_argument("category", category.into())
         .with_argument("undoLabel", label.into())
         .with_argument("edits", EditorHostValue::List(edits));
@@ -84,7 +84,7 @@ fn edit_fields(
 
 fn get_revision(host: &mut EditorFixture, category: &str) -> EditorHostResponse {
     host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Settings.SettingsPage.GetRevision")
+        EditorHostRequest::new("Acacia.Editor.Session.SettingsPage.GetRevision")
             .with_argument("category", category.into()),
     )
 }
@@ -96,7 +96,7 @@ fn revision(host: &mut EditorFixture) -> String {
 }
 
 fn next_undo_label(host: &mut EditorFixture) -> Option<String> {
-    let response = host.dispatch(EditorHostRequest::new("Acacia.Editor.Undo.EditorUndo.NextUndoLabel"));
+    let response = host.dispatch(EditorHostRequest::new("Acacia.Editor.Session.Undo.NextUndoLabel"));
     assert!(response.is_success(), "{response:?}");
     response.value.and_then(|label| label.as_str().map(str::to_string))
 }
@@ -249,12 +249,12 @@ fn a_route_batch_is_one_undo_step_that_restores_the_source() {
     assert!(after.contains("# Mixer"), "{after}");
     assert_eq!(next_undo_label(&mut host).as_deref(), Some("Mix the buses"));
 
-    let undone = host.dispatch(EditorHostRequest::new("Acacia.Editor.Undo.EditorUndo.Undo"));
+    let undone = host.dispatch(EditorHostRequest::new("Acacia.Editor.Session.Undo.Undo"));
     assert!(undone.is_success(), "{undone:?}");
     assert_eq!(source(&path), before);
     assert_eq!(next_undo_label(&mut host), prior_label);
 
-    let redone = host.dispatch(EditorHostRequest::new("Acacia.Editor.Undo.EditorUndo.Redo"));
+    let redone = host.dispatch(EditorHostRequest::new("Acacia.Editor.Session.Undo.Redo"));
     assert!(redone.is_success(), "{redone:?}");
     assert_eq!(source(&path), after);
 }
@@ -310,7 +310,7 @@ fn settings_page_value_returns_provider_default_when_unset_and_authored_when_set
 
     let read = |host: &mut EditorFixture| {
         let response = host.dispatch(
-            EditorHostRequest::new("Acacia.Editor.Settings.SettingsPage.Value")
+            EditorHostRequest::new("Acacia.Editor.Session.SettingsPage.Value")
                 .with_argument("field", format!("{BUSES}/master_db").into()),
         );
         assert!(response.is_success(), "{response:?}");
@@ -324,7 +324,7 @@ fn settings_page_value_returns_provider_default_when_unset_and_authored_when_set
     assert_eq!(read(&mut host), "-2.5");
 
     let written = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Settings.SettingsPage.Value")
+        EditorHostRequest::new("Acacia.Editor.Session.SettingsPage.Value")
             .with_argument("field", format!("{BUSES}/master_db").into())
             .with_argument("value", "-6".into()),
     );
@@ -333,7 +333,7 @@ fn settings_page_value_returns_provider_default_when_unset_and_authored_when_set
     assert_eq!(read(&mut host), "-6");
     assert!(path.exists());
 
-    let undone = host.dispatch(EditorHostRequest::new("Acacia.Editor.Undo.EditorUndo.Undo"));
+    let undone = host.dispatch(EditorHostRequest::new("Acacia.Editor.Session.Undo.Undo"));
     assert!(undone.is_success(), "{undone:?}");
     assert!(!path.exists());
     assert_eq!(read(&mut host), "-2.5");

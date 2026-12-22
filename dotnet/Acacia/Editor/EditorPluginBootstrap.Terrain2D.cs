@@ -24,7 +24,7 @@ internal static partial class EditorPluginBootstrap
                 var api = fields["api"].AsString();
                 var arguments = fields["arguments"].AsObject();
                 var active = Terrain2DShapeTool.Active;
-                if (api == EditorRoutes.TERRAIN2D_SHAPE_TOOL_GET_STATE)
+                if (api == Routes.EDITOR_SESSION_TERRAIN2D_SHAPE_TOOL_GET_STATE)
                 {
                     _terrainToolResponse = JsonSerializer.SerializeToUtf8Bytes(
                         new
@@ -34,7 +34,7 @@ internal static partial class EditorPluginBootstrap
                         }
                     );
                 }
-                else if (api == EditorRoutes.TERRAIN2D_SHAPE_TOOL_SET_SELECTED_POINT)
+                else if (api == Routes.EDITOR_SESSION_TERRAIN2D_SHAPE_TOOL_SET_SELECTED_POINT)
                 {
                     if (active is null)
                         throw new InvalidOperationException("The terrain shape tool is not active.");

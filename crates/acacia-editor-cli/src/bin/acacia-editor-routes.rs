@@ -1,4 +1,4 @@
-//! Writes `dotnet/Acacia/Editor/EditorRoutes.g.cs` from every route the
+//! Writes `dotnet/Acacia/Editor/Routes.g.cs` from every route the
 //! editor CLI's linked package editors register, or with `--check` compares it
 //! with the committed file and exits nonzero when it drifted.
 
@@ -10,7 +10,7 @@ mod package_editors;
 use acacia_bindgen::emit_editor_routes;
 use acacia_editor_protocol::routes::route_ids;
 
-const EDITOR_ROUTES: &str = "dotnet/Acacia/Editor/EditorRoutes.g.cs";
+const EDITOR_ROUTES: &str = "dotnet/Acacia/Editor/Routes.g.cs";
 const REGENERATE: &str = "cargo run -p acacia-editor-cli --bin acacia-editor-routes --locked";
 
 fn main() {

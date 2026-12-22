@@ -83,7 +83,7 @@ pub(crate) fn dispatch(
     route: &str,
     arguments: &Value,
 ) -> Option<Result<Value, crate::EditorContextError>> {
-    match route.strip_prefix("Acacia.Editor.Windows.EditorCommands.")? {
+    match route.strip_prefix("Acacia.Editor.Window.Commands.")? {
         "Execute" => Some(
             execute(
                 plugins,

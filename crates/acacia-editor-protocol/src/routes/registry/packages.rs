@@ -1,9 +1,10 @@
 route_group! {
     pub enum PackagesRoute;
     pub static ROUTES;
-    PACKAGES_ENGINE_PACKAGES_GET_PACKAGES => PackagesEnginePackagesGetPackages {
-        api: "Acacia.Editor.Packages.EnginePackages.GetPackages",
+    PROJECT_ENGINE_PACKAGES_LIST => PackagesEnginePackagesGetPackages {
+        api: "Acacia.Project.EnginePackages.List",
         kind: CommandValue,
+        scope: Project,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Packages(PackagesRoute::PackagesEnginePackagesGetPackages)),
         description: "Recover interrupted package refreshes, then return the engine package catalog and the open project's requested/resolved package state.",
         arguments: [
@@ -13,9 +14,10 @@ route_group! {
         refresh: [],
         notes: ["`engine` is required and appears only in the resolved enabled list, never in requested."],
     }
-    PACKAGES_ENGINE_PACKAGES_SET_ENABLED => PackagesEnginePackagesSetEnabled {
-        api: "Acacia.Editor.Packages.EnginePackages.SetEnabled",
+    PROJECT_ENGINE_PACKAGES_SET_ENABLED => PackagesEnginePackagesSetEnabled {
+        api: "Acacia.Project.EnginePackages.SetEnabled",
         kind: CommandValue,
+        scope: Project,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Packages(PackagesRoute::PackagesEnginePackagesSetEnabled)),
         description: "Replace the open project's requested optional engine packages.",
         arguments: [

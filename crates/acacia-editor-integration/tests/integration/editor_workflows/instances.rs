@@ -6,7 +6,7 @@ fn headless_node_instance_override_workflow() {
     let project_dir = temp.path().join("node-asset-project");
     let mut host = EditorFixture::new();
     let created = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Launcher.Launcher.CreateProject")
+        EditorHostRequest::new("Acacia.Launcher.Projects.Create")
             .with_argument("path", project_dir.display().to_string().into()),
     );
     assert!(created.is_success(), "create project failed: {created:?}");
@@ -21,7 +21,7 @@ fn headless_node_instance_override_workflow() {
 
     let root_id = host.session.snapshot().nodes[0].id.clone();
     let instantiated = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.World.NodeAssets.Instantiate")
+        EditorHostRequest::new("Acacia.Editor.Session.NodeAssets.Instantiate")
             .with_argument("nodeAssetPath", node_asset_rel.into())
             .with_argument("parent", root_id.into()),
     );
@@ -39,7 +39,7 @@ fn headless_node_instance_override_workflow() {
     ]);
     let inspect = |host: &mut EditorFixture| {
         host.dispatch(
-            EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.Inspect")
+            EditorHostRequest::new("Acacia.Editor.Session.Inspector.Inspect")
                 .with_argument("node", instance_id.clone().into()),
         )
     };
@@ -54,7 +54,7 @@ fn headless_node_instance_override_workflow() {
 
     // Overriding gain records a delta and flips isOverridden.
     let edit = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.SetValue")
+        EditorHostRequest::new("Acacia.Editor.Session.Inspector.SetValue")
             .with_argument("node", instance_id.clone().into())
             .with_argument("componentType", component_type.clone())
             .with_argument("path", "gain".into())
@@ -74,7 +74,7 @@ fn headless_node_instance_override_workflow() {
 
     // Reverting clears the override.
     let reverted = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.RevertProperty")
+        EditorHostRequest::new("Acacia.Editor.Session.Inspector.RevertProperty")
             .with_argument("node", instance_id.clone().into())
             .with_argument("componentType", component_type)
             .with_argument("path", "gain".into()),

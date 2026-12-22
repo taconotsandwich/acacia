@@ -12,7 +12,7 @@ public static class NodeAssets
     /// </summary>
     public static NodeRef Instantiate(string nodeAssetPath, NodeRef? parent = null) =>
         EditorApi.Invoke<NodeRef>(
-            EditorRoutes.WORLD_NODE_ASSETS_INSTANTIATE,
+            Routes.EDITOR_SESSION_NODE_ASSETS_INSTANTIATE,
             EditorApi.Arg("nodeAssetPath", nodeAssetPath),
             EditorApi.Arg("parent", parent)
         );

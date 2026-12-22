@@ -23,7 +23,7 @@ internal static partial class EditorPluginBootstrap
                 var fields = JsonSerializer.Deserialize<EditorHostWireValue>(bytes)!.AsObject();
                 string api = fields["api"].AsString();
                 var brush = Tilemap3DBrush.Current;
-                if (api == EditorRoutes.TILEMAP3D_BRUSH_SET_STATE)
+                if (api == Routes.EDITOR_SESSION_TILEMAP3D_BRUSH_SET_STATE)
                 {
                     var state = fields["arguments"].AsObject()["state"].AsObject();
                     brush.Apply(
@@ -34,7 +34,7 @@ internal static partial class EditorPluginBootstrap
                         checked((int)state["floorLevel"].AsI64())
                     );
                 }
-                else if (api != EditorRoutes.TILEMAP3D_BRUSH_GET_STATE)
+                else if (api != Routes.EDITOR_SESSION_TILEMAP3D_BRUSH_GET_STATE)
                     throw new ArgumentException("Unknown tilemap brush operation.");
                 _tilemapBrushResponse = JsonSerializer.SerializeToUtf8Bytes(
                     new

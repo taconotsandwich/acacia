@@ -47,7 +47,7 @@ fn number(value: f64) -> EditorHostValue {
 }
 
 fn request(api: &str, node: Uuid, path: &str) -> EditorHostRequest {
-    EditorHostRequest::new(format!("Acacia.Editor.Inspection.Inspector.{api}"))
+    EditorHostRequest::new(format!("Acacia.Editor.Session.Inspector.{api}"))
         .with_argument("node", node.to_string().into())
         .with_argument("componentType", "Fan".into())
         .with_argument("path", path.into())

@@ -10,23 +10,23 @@ fn route_and_error_ux_contract_snapshot() {
 
     let general_id = dispatch_string(
         &mut host,
-        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
+        EditorHostRequest::new("Acacia.Editor.Session.WorldNodes.CreateNode").with_argument(
             "options",
             object_value([("name", "Rules".into()), ("dimension", "general".into())]),
         ),
     );
 
     let route_descriptors: Vec<Value> = [
-        "Acacia.Editor.Headless.Snapshot",
-        "Acacia.Editor.World.WorldNodes.CreateNode",
-        "Acacia.Editor.World.WorldNodes.SetTransform3D",
-        "Acacia.Editor.Inspection.Inspector.Inspect",
-        "Acacia.Editor.Inspection.Inspector.AttachComponent",
-        "Acacia.Editor.Inspection.Inspector.SetValue",
-        "Acacia.Editor.Assets.EditorAssets.CreateMaterial",
-        "Acacia.Editor.Assets.EditorAssets.CreateUIDocument",
-        "Acacia.Editor.Diagnostics.EditorConsole.Execute",
-        "Acacia.Editor.EditorApplication.RenderFrame",
+        "Acacia.Editor.Session.Snapshot",
+        "Acacia.Editor.Session.WorldNodes.CreateNode",
+        "Acacia.Editor.Session.WorldNodes.SetTransform3D",
+        "Acacia.Editor.Session.Inspector.Inspect",
+        "Acacia.Editor.Session.Inspector.AttachComponent",
+        "Acacia.Editor.Session.Inspector.SetValue",
+        "Acacia.Editor.Session.Assets.CreateMaterial",
+        "Acacia.Editor.Session.Assets.CreateUIDocument",
+        "Acacia.Editor.Session.Console.Execute",
+        "Acacia.Editor.Session.Application.RenderFrame",
     ]
     .into_iter()
     .map(|route| serde_json::to_value(acacia_editor_protocol::routes::route_spec(route).unwrap().descriptor()).unwrap())
@@ -44,7 +44,7 @@ fn route_and_error_ux_contract_snapshot() {
             "case": "general node cannot carry a transform",
             "response": dispatch_json(
                 &mut host,
-                EditorHostRequest::new("Acacia.Editor.World.WorldNodes.CreateNode")
+                EditorHostRequest::new("Acacia.Editor.Session.WorldNodes.CreateNode")
                     .with_argument(
                         "options",
                         object_value([
@@ -66,7 +66,7 @@ fn route_and_error_ux_contract_snapshot() {
             "case": "dimension blocked component attach",
             "response": dispatch_json(
                 &mut host,
-                EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.AttachComponent")
+                EditorHostRequest::new("Acacia.Editor.Session.Inspector.AttachComponent")
                     .with_argument("node", general_id.into())
                     .with_argument("componentType", spatial_only_type()),
             ),
@@ -75,7 +75,7 @@ fn route_and_error_ux_contract_snapshot() {
             "case": "missing node transform",
             "response": dispatch_json(
                 &mut host,
-                EditorHostRequest::new("Acacia.Editor.World.WorldNodes.GetTransform3D")
+                EditorHostRequest::new("Acacia.Editor.Session.WorldNodes.GetTransform3D")
                     .with_argument("node", "99999999-9999-9999-9999-999999999999".into()),
             ),
         },

@@ -123,7 +123,7 @@ public sealed partial class EditorApiSurfaceTests
 
         Assert.Equal(
             new object?[] { DeclaredTool.Id, "move" },
-            host.Calls.Where(call => call.Api == EditorRoutes.AUTHORING_EDITOR_TOOLS_SET_ACTIVE)
+            host.Calls.Where(call => call.Api == Routes.EDITOR_WINDOW_TOOLS_SET_ACTIVE)
                 .Select(call => call.Arguments["tool"])
         );
     }

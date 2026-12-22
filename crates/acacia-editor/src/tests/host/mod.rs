@@ -351,7 +351,7 @@ fn u64_field(value: &EditorHostValue, name: &str) -> u64 {
 fn create_top_level_node(host: &mut EditorFixture, dimension: &str) -> String {
     host.session.select_nodes(&[]);
     let response = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.CreateNode")
+        EditorHostRequest::new("Acacia.Editor.Session.WorldNodes.CreateNode")
             .with_argument("options", object([("dimension", dimension.into())])),
     );
     assert!(response.is_success(), "create {dimension} node: {response:?}");
@@ -404,7 +404,7 @@ fn host_with_saved_node_asset() -> (EditorFixture, String, tempfile::TempDir) {
     let child_id = child_id.expect("child node created");
     let mut host = EditorFixture::with_session(session);
     let saved = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.World.NodeAssets.CreateNodeAsset")
+        EditorHostRequest::new("Acacia.Editor.Session.NodeAssets.CreateNodeAsset")
             .with_argument("node", child_id.into())
             .with_argument("name", "Reusable".into()),
     );

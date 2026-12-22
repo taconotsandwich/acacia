@@ -261,12 +261,12 @@ async fn a_read_only_token_only_ever_asks_the_session_for_queries() {
         let reply = serde_json::to_value(reply).unwrap();
         tool_value(&reply)["request"]["arguments"].clone()
     };
-    let run = json!({"operation":api::HEADLESS_SNAPSHOT});
+    let run = json!({"operation":api::EDITOR_SESSION_SNAPSHOT});
     assert_eq!(asked_with("read-secret", run.clone()).await["readOnly"], true);
     assert_eq!(
         asked_with(
             "read-secret",
-            json!({"operation":api::HEADLESS_SNAPSHOT,"readOnly":false})
+            json!({"operation":api::EDITOR_SESSION_SNAPSHOT,"readOnly":false})
         )
         .await["readOnly"],
         true,

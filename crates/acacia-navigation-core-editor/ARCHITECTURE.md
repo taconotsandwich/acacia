@@ -1,14 +1,14 @@
 # acacia-navigation-core-editor
 
 The editor parts the 2D and 3D navigation packages share: the
-`Authoring.Navigation.Bake` route, its host handlers, the play-child
+`Session.Navigation.Bake` route, its host handlers, the play-child
 baker behind it, and the navigation debug overlay in the World View.
 
 Package: `acacia-navigation2d`, `acacia-navigation3d`. Zone: tooling.
 
 ## Responsibilities
 
-- Describes the `Acacia.Editor.Authoring.Navigation.Bake` job route and
+- Describes the `Acacia.Editor.Session.Navigation.Bake` job route and
   answers it in a bare session and in a running editor.
 - Bakes the request's triangles into a navmesh in the play child, through
   `NavMeshBuilder3D` from `acacia-navigation3d`.

@@ -12,7 +12,7 @@ fn the_linked_graph_query_agrees_with_session_dispatch_without_a_graph() {
     crate::initialize_editor_registry();
     let host = EditorHost::new();
     let mut session = EditorSession::new();
-    let request = EditorHostRequest::new(api::AUTHORING_GRAPH_SNAPSHOT);
+    let request = EditorHostRequest::new(api::EDITOR_SESSION_GRAPH_SNAPSHOT);
     let spec = route_spec(&request.api).unwrap();
     let snapshot = host.answer_query(&session.snapshot(), spec.binding.host().unwrap(), &request);
     let dispatch = host.dispatch_spec_through_session(&mut session, spec, &request);
@@ -26,15 +26,18 @@ fn graph_commands_reach_the_linked_handler_and_keep_argument_validation() {
     crate::initialize_editor_registry();
     let host = EditorHost::new();
     let mut session = EditorSession::new();
-    let close = host.dispatch(&mut session, EditorHostRequest::new(api::AUTHORING_GRAPH_CLOSE));
+    let close = host.dispatch(&mut session, EditorHostRequest::new(api::EDITOR_SESSION_GRAPH_CLOSE));
     assert!(close.is_success(), "{close:?}");
-    let open = host.dispatch(&mut session, EditorHostRequest::new(api::AUTHORING_GRAPH_OPEN));
+    let open = host.dispatch(&mut session, EditorHostRequest::new(api::EDITOR_SESSION_GRAPH_OPEN));
     assert_eq!(open.error.unwrap().kind, EditorHostErrorKind::InvalidArguments);
-    let live = host.dispatch(&mut session, EditorHostRequest::new(api::AUTHORING_GRAPH_LIVE_STATE));
+    let live = host.dispatch(
+        &mut session,
+        EditorHostRequest::new(api::EDITOR_SESSION_GRAPH_LIVE_STATE),
+    );
     assert!(live.is_success(), "{live:?}");
     let set_target = host.dispatch(
         &mut session,
-        EditorHostRequest::new(api::AUTHORING_GRAPH_SET_DEBUG_TARGET)
+        EditorHostRequest::new(api::EDITOR_SESSION_GRAPH_SET_DEBUG_TARGET)
             .with_argument("entity", EditorHostValue::String("not-a-uuid".to_owned())),
     );
     assert_eq!(set_target.error.unwrap().kind, EditorHostErrorKind::Validation);
@@ -48,7 +51,7 @@ fn shader_graph_compile_route_accepts_graph_color_vector_args() {
     }
     let host = EditorHost::new();
     let mut session = EditorSession::new();
-    let request = EditorHostRequest::new(api::AUTHORING_SHADER_GRAPH_COMPILE)
+    let request = EditorHostRequest::new(api::EDITOR_SESSION_SHADER_GRAPH_COMPILE)
         .with_argument(
             "nodes",
             EditorHostValue::List(vec![acacia_editor::host::object([

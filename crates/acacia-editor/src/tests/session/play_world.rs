@@ -260,7 +260,7 @@ fn hierarchy_rename_host_route_reaches_the_running_game_once() {
 
     let (mut session, game) = playing();
     let bullet = inspect_spawned(&mut session, &game, "Bullet");
-    let request = EditorHostRequest::new("Acacia.Editor.World.WorldNodes.Rename")
+    let request = EditorHostRequest::new("Acacia.Editor.Session.WorldNodes.Rename")
         .with_argument("node", bullet.to_string().into())
         .with_argument("name", "Shell".into());
     let response = crate::host::EditorHost::new().dispatch(&mut session, request);

@@ -18,25 +18,25 @@ fn authoring_routes_mutate_undo_and_save_only_the_copied_project() {
     let root = project();
     let host = EditorTestHost::open(root.path(), "fixture", None).unwrap();
     let invoke = host.native_callback();
-    let nodes = invoke(api::WORLD_WORLD_NODES_GET_ROOT_NODES, json!({})).unwrap();
+    let nodes = invoke(api::EDITOR_SESSION_WORLD_NODES_GET_ROOT_NODES, json!({})).unwrap();
     let id = nodes[0]["node"].as_str().unwrap();
     let original = nodes[0]["name"].clone();
     invoke(
-        api::WORLD_WORLD_NODES_RENAME,
+        api::EDITOR_SESSION_WORLD_NODES_RENAME,
         json!({"node":id,"name":"Edited by test"}),
     )
     .unwrap();
     assert_eq!(
-        invoke(api::WORLD_WORLD_NODES_GET_NODE, json!({"node":id})).unwrap()["name"],
+        invoke(api::EDITOR_SESSION_WORLD_NODES_GET_NODE, json!({"node":id})).unwrap()["name"],
         "Edited by test"
     );
-    invoke(api::UNDO_EDITOR_UNDO_UNDO, json!({})).unwrap();
+    invoke(api::EDITOR_SESSION_UNDO_UNDO, json!({})).unwrap();
     assert_eq!(
-        invoke(api::WORLD_WORLD_NODES_GET_NODE, json!({"node":id})).unwrap()["name"],
+        invoke(api::EDITOR_SESSION_WORLD_NODES_GET_NODE, json!({"node":id})).unwrap()["name"],
         original
     );
-    invoke(api::UNDO_EDITOR_UNDO_REDO, json!({})).unwrap();
-    invoke(api::EDITOR_APPLICATION_SAVE_ALL, json!({})).unwrap();
+    invoke(api::EDITOR_SESSION_UNDO_REDO, json!({})).unwrap();
+    invoke(api::EDITOR_SESSION_APPLICATION_SAVE_ALL, json!({})).unwrap();
     let copied = PathBuf::from(host.session.borrow().project_path());
     assert_ne!(copied, root.path().join("fixture"));
     assert_eq!(
@@ -62,7 +62,7 @@ fn cached_managed_transport_response_does_not_repeat_the_mutation() {
     let root = project();
     let host = EditorTestHost::open(root.path(), "fixture", None).unwrap();
     let initial = host.session.borrow().snapshot().nodes.len();
-    let request = serde_json::to_vec(&json!({"api":api::WORLD_WORLD_NODES_CREATE_NODE,
+    let request = serde_json::to_vec(&json!({"api":api::EDITOR_SESSION_WORLD_NODES_CREATE_NODE,
         "arguments":{"options":{"name":"Created once","dimension":"general"}}}))
     .unwrap();
     // SAFETY: request stays readable for its full length. The null output
@@ -91,10 +91,10 @@ fn folder_validation_and_shell_capabilities_fail_explicitly() {
     let outside = tempfile::tempdir().unwrap();
     assert!(validate_fixture(root.path(), outside.path().to_str().unwrap()).is_err());
     let host = EditorTestHost::open(root.path(), "fixture", None).unwrap();
-    let failure = host.native_callback()(api::BUILD_BUILD_SCRIPTS, json!({})).unwrap_err();
+    let failure = host.native_callback()(api::PROJECT_SCRIPTS_BUILD, json!({})).unwrap_err();
     assert_eq!(failure.kind, FailureKind::Capability);
     assert!(host.session.borrow().jobs().is_empty());
-    let failure = host.native_callback()(api::EDITOR_APPLICATION_ENTER_PLAY_MODE, json!({})).unwrap_err();
+    let failure = host.native_callback()(api::EDITOR_SESSION_APPLICATION_ENTER_PLAY_MODE, json!({})).unwrap_err();
     assert_eq!(failure.kind, FailureKind::Capability);
 }
 
@@ -103,14 +103,14 @@ fn authoring_host_installs_typed_component_metadata_for_real_inspector_mutations
     let root = project();
     let host = EditorTestHost::open(root.path(), "fixture", None).unwrap();
     let invoke = host.native_callback();
-    let nodes = invoke(api::WORLD_WORLD_NODES_GET_ROOT_NODES, json!({})).unwrap();
+    let nodes = invoke(api::EDITOR_SESSION_WORLD_NODES_GET_ROOT_NODES, json!({})).unwrap();
     let id = nodes[0]["node"].as_str().unwrap();
     invoke(
-        api::INSPECTION_INSPECTOR_ATTACH_COMPONENT,
+        api::EDITOR_SESSION_INSPECTOR_ATTACH_COMPONENT,
         json!({"node":id, "componentType":"acacia.core.Disabled"}),
     )
     .unwrap();
-    let schemas = invoke(api::INSPECTION_INSPECTOR_GET_COMPONENT_SCHEMAS, json!({"node":id})).unwrap();
+    let schemas = invoke(api::EDITOR_SESSION_INSPECTOR_GET_COMPONENT_SCHEMAS, json!({"node":id})).unwrap();
     assert!(
         schemas
             .as_array()
@@ -118,8 +118,8 @@ fn authoring_host_installs_typed_component_metadata_for_real_inspector_mutations
             .iter()
             .any(|schema| schema["componentType"]["stableId"] == "acacia.core.Disabled")
     );
-    invoke(api::UNDO_EDITOR_UNDO_UNDO, json!({})).unwrap();
-    let restored = invoke(api::INSPECTION_INSPECTOR_GET_COMPONENT_SCHEMAS, json!({"node":id})).unwrap();
+    invoke(api::EDITOR_SESSION_UNDO_UNDO, json!({})).unwrap();
+    let restored = invoke(api::EDITOR_SESSION_INSPECTOR_GET_COMPONENT_SCHEMAS, json!({"node":id})).unwrap();
     assert!(
         !restored
             .as_array()

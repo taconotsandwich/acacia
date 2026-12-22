@@ -9,7 +9,7 @@ use acacia_editor_protocol::{
 fn build_player_pipeline_checks_project_state_instead_of_missing_its_route() {
     crate::initialize_editor_registry();
     let services = crate::editor_services::fixture::services_for_session(EditorSession::new());
-    let request = EditorHostRequest::new(api::BUILD_BUILD_PLAYER).with_argument(
+    let request = EditorHostRequest::new(api::PROJECT_BUILD).with_argument(
         "id",
         acacia_editor_protocol::EditorHostValue::String("linux-dev".into()),
     );
@@ -37,7 +37,7 @@ fn resolve_control_route_json(line: &str) -> Result<ControlRoute, String> {
 fn registry_resolves_live_host_override_and_missing_routes() {
     assert!(matches!(
         resolve_control_route_json(
-            r#"{"api":"Acacia.Editor.Viewport.RenderFrame","arguments":{"width":320,"height":180}}"#
+            r#"{"api":"Acacia.Editor.Session.Viewport.RenderFrame","arguments":{"width":320,"height":180}}"#
         ),
         Ok(ControlRoute::Live(LiveArguments::ViewportRenderFrame {
             width: Some(320),
@@ -46,7 +46,7 @@ fn registry_resolves_live_host_override_and_missing_routes() {
     ));
     assert!(matches!(
         resolve_control_route_json(
-            r#"{"api":"Acacia.Editor.GameView.RenderFrame","arguments":{"width":640,"height":360}}"#
+            r#"{"api":"Acacia.Editor.Session.GameView.RenderFrame","arguments":{"width":640,"height":360}}"#
         ),
         Ok(ControlRoute::Live(LiveArguments::GameViewRenderFrame {
             width: Some(640),
@@ -54,35 +54,35 @@ fn registry_resolves_live_host_override_and_missing_routes() {
         }))
     ));
     assert!(matches!(
-        resolve_control_route_json(r#"{"api":"Acacia.Editor.GameView.Play","arguments":{"action":"pause"}}"#),
+        resolve_control_route_json(r#"{"api":"Acacia.Editor.Window.GameView.Play","arguments":{"action":"pause"}}"#),
         Ok(ControlRoute::Live(LiveArguments::GameViewPlay(PlayAction::Pause)))
     ));
     assert!(matches!(
-        resolve_control_route_json(r#"{"api":"Acacia.Editor.Build.BuildScripts","arguments":{}}"#),
+        resolve_control_route_json(r#"{"api":"Acacia.Project.Scripts.Build","arguments":{}}"#),
         Ok(ControlRoute::Live(LiveArguments::BuildScripts))
     ));
     assert!(matches!(
-        resolve_control_route_json(r#"{"api":"Acacia.Editor.Build.BuildPlayer","arguments":{"target":"web"}}"#),
+        resolve_control_route_json(r#"{"api":"Acacia.Project.Build","arguments":{"target":"web"}}"#),
         Ok(ControlRoute::Live(LiveArguments::BuildPlayer(
             acacia_editor_protocol::build::PlayerBuildCall::Direct(_)
         )))
     ));
     assert!(matches!(
-        resolve_control_route_json(r#"{"api":"Acacia.Editor.Build.BuildPlayer","arguments":{"id":"linux-dev"}}"#),
+        resolve_control_route_json(r#"{"api":"Acacia.Project.Build","arguments":{"id":"linux-dev"}}"#),
         Ok(ControlRoute::Live(LiveArguments::BuildPlayer(
             acacia_editor_protocol::build::PlayerBuildCall::Pipeline(_)
         )))
     ));
     assert!(matches!(
-        resolve_control_route_json(r#"{"api":"Acacia.Editor.Scripting.ReloadScripts","arguments":{}}"#),
+        resolve_control_route_json(r#"{"api":"Acacia.Editor.Session.Scripting.ReloadScripts","arguments":{}}"#),
         Ok(ControlRoute::Live(LiveArguments::ReloadScripts))
     ));
     assert!(matches!(
-        resolve_control_route_json(r#"{"api":"Acacia.Editor.Headless.Snapshot","arguments":{}}"#),
+        resolve_control_route_json(r#"{"api":"Acacia.Editor.Session.Snapshot","arguments":{}}"#),
         Ok(ControlRoute::Host(_))
     ));
     assert!(matches!(
-        resolve_control_route_json(r#"{"api":"Acacia.Editor.Live.RenderFrame","arguments":{}}"#),
+        resolve_control_route_json(r#"{"api":"Acacia.Editor.Session.Live.RenderFrame","arguments":{}}"#),
         Ok(ControlRoute::Missing)
     ));
 }
@@ -91,12 +91,9 @@ fn registry_resolves_live_host_override_and_missing_routes() {
 fn visible_project_window_routes_are_intercepted_by_typed_host_bindings() {
     crate::initialize_editor_registry();
     for (api_name, expected) in [
+        (api::LAUNCHER_EDITOR_START, LauncherRoute::LauncherLauncherOpenProject),
         (
-            api::LAUNCHER_LAUNCHER_OPEN_PROJECT,
-            LauncherRoute::LauncherLauncherOpenProject,
-        ),
-        (
-            api::LAUNCHER_LAUNCHER_CREATE_PROJECT,
+            api::LAUNCHER_PROJECTS_CREATE,
             LauncherRoute::LauncherLauncherCreateProject,
         ),
     ] {
@@ -113,7 +110,8 @@ fn visible_project_window_routes_are_intercepted_by_typed_host_bindings() {
 fn visible_host_intercepts_preserve_canonical_request_validation() {
     crate::initialize_editor_registry();
     let host = acacia_editor::host::EditorHost::new();
-    let request = EditorHostRequest::new(api::EDITOR_APPLICATION_ENTER_PLAY_MODE).with_argument("unknown", true.into());
+    let request =
+        EditorHostRequest::new(api::EDITOR_SESSION_APPLICATION_ENTER_PLAY_MODE).with_argument("unknown", true.into());
     let spec = match resolve_control_route(&request).unwrap() {
         ControlRoute::Host(spec) => spec,
         _ => panic!("EnterPlayMode must resolve as a host route"),
@@ -137,7 +135,7 @@ fn visible_host_dispatch_runs_undo_and_preserves_refresh_hints() {
     let host = acacia_editor::host::EditorHost::new();
     let mut session = EditorSession::new();
     session.activate_tool("move");
-    let request = EditorHostRequest::new(api::UNDO_EDITOR_UNDO_UNDO);
+    let request = EditorHostRequest::new(api::EDITOR_SESSION_UNDO_UNDO);
     let spec = match resolve_control_route(&request).unwrap() {
         ControlRoute::Host(spec) => spec,
         _ => panic!("Undo must resolve through the visible host adapter"),
@@ -154,18 +152,21 @@ fn visible_host_dispatch_runs_undo_and_preserves_refresh_hints() {
 #[test]
 fn registry_validates_live_arguments_before_dispatch() {
     assert!(matches!(
-        resolve_control_route_json(r#"{"api":"Acacia.Editor.GameView.Play","arguments":{}}"#),
+        resolve_control_route_json(r#"{"api":"Acacia.Editor.Window.GameView.Play","arguments":{}}"#),
         Ok(ControlRoute::Live(LiveArguments::GameViewPlay(PlayAction::State)))
     ));
     assert!(
-        resolve_control_route_json(r#"{"api":"Acacia.Editor.GameView.Play","arguments":{"action":"exit"}}"#).is_err()
+        resolve_control_route_json(r#"{"api":"Acacia.Editor.Window.GameView.Play","arguments":{"action":"exit"}}"#)
+            .is_err()
     );
-    assert!(resolve_control_route_json(r#"{"api":"Acacia.Editor.GameView.SendText","arguments":{}}"#).is_err());
+    assert!(resolve_control_route_json(r#"{"api":"Acacia.Editor.Window.GameView.SendText","arguments":{}}"#).is_err());
     assert!(
-        resolve_control_route_json(r#"{"api":"Acacia.Editor.GameView.SendInput","arguments":{"keys":[1]}}"#).is_err()
+        resolve_control_route_json(r#"{"api":"Acacia.Editor.Window.GameView.SendInput","arguments":{"keys":[1]}}"#)
+            .is_err()
     );
     assert!(
-        resolve_control_route_json(r#"{"api":"Acacia.Editor.Viewport.RenderFrame","arguments":{"bogus":1}}"#).is_err()
+        resolve_control_route_json(r#"{"api":"Acacia.Editor.Session.Viewport.RenderFrame","arguments":{"bogus":1}}"#)
+            .is_err()
     );
 }
 
@@ -173,14 +174,14 @@ fn registry_validates_live_arguments_before_dispatch() {
 fn registry_validates_select_and_timeline_scrub_arguments() {
     assert!(matches!(
         resolve_control_route_json(
-            r#"{"api":"Acacia.Editor.Live.SelectAsset","arguments":{"path":"assets/timelines/Intro.acaciadata"}}"#
+            r#"{"api":"Acacia.Editor.Window.Assets.Select","arguments":{"path":"assets/timelines/Intro.acaciadata"}}"#
         ),
         Ok(ControlRoute::Live(LiveArguments::SelectAsset(path)))
             if path == "assets/timelines/Intro.acaciadata"
     ));
     assert!(matches!(
         resolve_control_route_json(
-            r#"{"api":"Acacia.Editor.Live.TimelineScrub","arguments":{"action":"begin","time":1.5}}"#
+            r#"{"api":"Acacia.Editor.Window.Timeline.Scrub","arguments":{"action":"begin","time":1.5}}"#
         ),
         Ok(ControlRoute::Live(LiveArguments::TimelineScrub(
             TimelineScrubAction::Begin { time }
@@ -188,25 +189,25 @@ fn registry_validates_select_and_timeline_scrub_arguments() {
     ));
     assert!(matches!(
         resolve_control_route_json(
-            r#"{"api":"Acacia.Editor.Live.TimelineScrub","arguments":{"action":"update","time":2.0}}"#
+            r#"{"api":"Acacia.Editor.Window.Timeline.Scrub","arguments":{"action":"update","time":2.0}}"#
         ),
         Ok(ControlRoute::Live(LiveArguments::TimelineScrub(
             TimelineScrubAction::Update { time }
         ))) if (time - 2.0).abs() < 1e-6
     ));
     assert!(matches!(
-        resolve_control_route_json(r#"{"api":"Acacia.Editor.Live.TimelineScrub","arguments":{"action":"end"}}"#),
+        resolve_control_route_json(r#"{"api":"Acacia.Editor.Window.Timeline.Scrub","arguments":{"action":"end"}}"#),
         Ok(ControlRoute::Live(LiveArguments::TimelineScrub(
             TimelineScrubAction::End
         )))
     ));
     assert!(
-        resolve_control_route_json(r#"{"api":"Acacia.Editor.Live.TimelineScrub","arguments":{"action":"begin"}}"#)
+        resolve_control_route_json(r#"{"api":"Acacia.Editor.Window.Timeline.Scrub","arguments":{"action":"begin"}}"#)
             .is_err()
     );
     assert!(
         resolve_control_route_json(
-            r#"{"api":"Acacia.Editor.Live.TimelineScrub","arguments":{"action":"end","time":1.0}}"#
+            r#"{"api":"Acacia.Editor.Window.Timeline.Scrub","arguments":{"action":"end","time":1.0}}"#
         )
         .is_err()
     );
@@ -214,7 +215,7 @@ fn registry_validates_select_and_timeline_scrub_arguments() {
 
 #[test]
 fn live_control_decoder_rejects_incomplete_envelopes() {
-    assert!(acacia_editor_protocol::decode_request(r#"{"api":"Acacia.Editor.GameView.Play"}"#).is_err());
+    assert!(acacia_editor_protocol::decode_request(r#"{"api":"Acacia.Editor.Window.GameView.Play"}"#).is_err());
 }
 
 #[test]

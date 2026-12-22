@@ -72,7 +72,7 @@ expression: value
         "refreshHints": [],
         "value": "tampered"
       },
-      "request": "{\"api\":\"Acacia.Editor.Headless.Snapshot\",\"arguments\":{}}",
+      "request": "{\"api\":\"Acacia.Editor.Session.Snapshot\",\"arguments\":{}}",
       "step": 0
     },
     "mismatchCount": 1,

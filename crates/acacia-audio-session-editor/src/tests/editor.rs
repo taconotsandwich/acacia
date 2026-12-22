@@ -523,13 +523,13 @@ impl Assets {
         let by_path = assets.iter().position(|asset| asset.path == path);
         let missing = || format!("No asset '{id}{path}'");
         Some(match route {
-            api::ASSETS_EDITOR_ASSETS_READ_BYTES => by_id
+            api::EDITOR_SESSION_ASSETS_READ_BYTES => by_id
                 .map(|at| json!(encode(assets[at].text.as_bytes())))
                 .ok_or_else(missing),
-            api::ASSETS_EDITOR_ASSETS_GET_SOURCE_REVISION => by_id
+            api::EDITOR_SESSION_ASSETS_GET_SOURCE_REVISION => by_id
                 .map(|at| json!(format!("r{}", assets[at].revision)))
                 .ok_or_else(missing),
-            api::ASSETS_EDITOR_ASSETS_WRITE_BYTES => by_path
+            api::EDITOR_SESSION_ASSETS_WRITE_BYTES => by_path
                 .map(|at| {
                     let asset = &mut assets[at];
                     asset.text = String::from_utf8(decode(arguments["bytes"].as_str().unwrap_or_default())).unwrap();
@@ -537,12 +537,12 @@ impl Assets {
                     json!(asset.id)
                 })
                 .ok_or_else(missing),
-            api::ASSETS_EDITOR_ASSETS_GET_ASSET => Ok(by_id.map_or(Value::Null, |at| assets[at].info())),
-            api::ASSETS_EDITOR_ASSETS_GET_ASSET_AT_PATH => Ok(by_path.map_or(Value::Null, |at| assets[at].info())),
-            api::ASSETS_EDITOR_ASSETS_SEARCH => {
+            api::EDITOR_SESSION_ASSETS_GET_ASSET => Ok(by_id.map_or(Value::Null, |at| assets[at].info())),
+            api::EDITOR_SESSION_ASSETS_GET_ASSET_AT_PATH => Ok(by_path.map_or(Value::Null, |at| assets[at].info())),
+            api::EDITOR_SESSION_ASSETS_SEARCH => {
                 Ok(json!({ "assets": assets.iter().map(Asset::info).collect::<Vec<_>>() }))
             }
-            api::SETTINGS_SETTINGS_PAGE_GET_REVISION => Ok(json!("r1")),
+            api::EDITOR_SESSION_SETTINGS_PAGE_GET_REVISION => Ok(json!("r1")),
             _ => return None,
         })
     }

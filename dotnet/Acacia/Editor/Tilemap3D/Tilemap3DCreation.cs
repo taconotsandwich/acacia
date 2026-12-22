@@ -26,7 +26,7 @@ internal static class Tilemap3DCreation
         if (!EnginePackages.GetPackages().Enabled.Contains("acacia-tilemap3d"))
             throw new InvalidOperationException("Enable the Tilemap 3D package before creating a tileset.");
         var result = EditorApi.Invoke<Tilemap3DModelSource>(
-            EditorRoutes.TILESET3D_FROM_SELECTED_MODEL,
+            Routes.EDITOR_SESSION_TILESET3D_FROM_SELECTED_MODEL,
             EditorApi.Arg("collision", collision)
         );
         EditorAssets.WriteBytes(

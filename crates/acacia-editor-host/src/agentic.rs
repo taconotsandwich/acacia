@@ -37,7 +37,14 @@ pub(crate) fn answer_off_thread(
     let operation = (route == routes::AgenticRoute::Run)
         .then(|| request.arguments.get("operation")?.as_str())
         .flatten();
-    let direct = matches!(operation, Some("jobs.cancel" | "jobs.artifact" | "session.status"));
+    let direct = matches!(
+        operation,
+        Some(
+            routes::api::EDITOR_SESSION_JOBS_CANCEL
+                | routes::api::PROJECT_JOBS_READ_ARTIFACT
+                | routes::api::EDITOR_SESSION_STATUS
+        )
+    );
     if !direct && !matches!(route, routes::AgenticRoute::Observe | routes::AgenticRoute::Session) {
         return None;
     }
@@ -55,9 +62,9 @@ pub(crate) fn answer_off_thread(
             let read_only = args.read_only;
             let call = args.args.unwrap_or(Value::Null);
             match operation {
-                Some("jobs.cancel") if read_only => Err(jobs::read_only_refusal("jobs.cancel")),
-                Some("jobs.cancel") => jobs::cancel_call(board, call, project.as_deref()),
-                Some("session.status") => Ok(already_over("session.status", board.status(snapshot))),
+                Some(name @ routes::api::EDITOR_SESSION_JOBS_CANCEL) if read_only => Err(jobs::read_only_refusal(name)),
+                Some(routes::api::EDITOR_SESSION_JOBS_CANCEL) => jobs::cancel_call(board, call, project.as_deref()),
+                Some(name @ routes::api::EDITOR_SESSION_STATUS) => Ok(already_over(name, board.status(snapshot))),
                 _ => {
                     let artifact = call["artifact"].as_str().unwrap_or_default().to_owned();
                     JobStore::read_artifact(project.as_deref(), call).map(|page| already_over(&artifact, page))
@@ -164,9 +171,37 @@ fn provider(services: &EditorServices, owner: ExtensionProvider) -> Box<dyn Agen
     }
 }
 
-fn descriptors(
-    services: &EditorServices,
-) -> Result<Vec<(AgenticToolDescriptor, Option<ExtensionProvider>)>, AgenticError> {
+/// One operation `list` names and `run` accepts.
+struct Tool {
+    descriptor: AgenticToolDescriptor,
+    /// What the operation acts on. An extension's tool declares none.
+    scope: Option<routes::RouteScope>,
+    /// The extension that owns the tool; none for a route or a tool every
+    /// session has.
+    provider: Option<ExtensionProvider>,
+}
+
+impl Tool {
+    fn listed(&self, schema: bool) -> Value {
+        let tool = &self.descriptor;
+        let mut listed = if schema {
+            json!(tool)
+        } else {
+            json!({"name":tool.name,"description":tool.description,"kind":tool.kind})
+        };
+        if let Some(scope) = self.scope {
+            listed["scope"] = scope.as_str().into();
+        }
+        listed
+    }
+}
+
+fn tools(services: &EditorServices) -> Result<Vec<Tool>, AgenticError> {
+    let scoped = |descriptor, scope| Tool {
+        descriptor,
+        scope: Some(scope),
+        provider: None,
+    };
     let mut tools: Vec<_> = routes::route_specs()
         .filter(|spec| {
             !services.agentic_board.headless()
@@ -176,21 +211,28 @@ fn descriptors(
                     Some(routes::LiveRoute::ViewportRenderFrame | routes::LiveRoute::GameViewRenderFrame)
                 )
         })
-        .map(|spec| (route_descriptor(spec), None))
+        .map(|spec| scoped(route_descriptor(spec), spec.scope))
         .collect();
-    tools.push((jobs::cancel_descriptor(), None));
-    tools.push((jobs::artifact_descriptor(), None));
-    tools.push((jobs::status_descriptor(), None));
+    tools.push(scoped(jobs::cancel_descriptor(), routes::RouteScope::Session));
+    tools.push(scoped(jobs::artifact_descriptor(), routes::RouteScope::Project));
+    tools.push(scoped(jobs::status_descriptor(), routes::RouteScope::Session));
     let mut owners = services.rust_providers();
     if services.uses_managed_extensions() {
         owners.push(ExtensionProvider::CoreClr);
     }
     for owner in owners {
         let declared = provider(services, owner).list()?;
-        tools.extend(declared.into_iter().map(|tool| (tool, Some(owner))));
+        tools.extend(declared.into_iter().map(|descriptor| Tool {
+            descriptor,
+            scope: None,
+            provider: Some(owner),
+        }));
     }
-    tools.sort_by(|(a, _), (b, _)| a.name.cmp(&b.name));
-    if tools.windows(2).any(|pair| pair[0].0.name == pair[1].0.name) {
+    tools.sort_by(|a, b| a.descriptor.name.cmp(&b.descriptor.name));
+    if tools
+        .windows(2)
+        .any(|pair| pair[0].descriptor.name == pair[1].descriptor.name)
+    {
         return Err(AgenticError::new(
             "duplicate_tool",
             "A loaded extension conflicts with another tool name",
@@ -207,23 +249,17 @@ fn list(services: &EditorServices, args: ListArguments) -> Result<Value, Agentic
             format!("limit must be 1–{MAX_LIST_LIMIT}"),
         ));
     }
-    let tools = descriptors(services)?;
-    let tools: Vec<_> = tools
+    let tools: Vec<_> = tools(services)?
         .into_iter()
-        .filter(|(tool, _)| {
+        .filter(|tool| {
+            let tool = &tool.descriptor;
             args.operation.as_ref().is_none_or(|name| name == &tool.name)
                 && args.query.as_ref().is_none_or(|query| {
                     let query = query.to_lowercase();
                     tool.name.to_lowercase().contains(&query) || tool.description.to_lowercase().contains(&query)
                 })
         })
-        .map(|(tool, _)| {
-            if args.schema {
-                json!(tool)
-            } else {
-                json!({"name":tool.name,"description":tool.description,"kind":tool.kind})
-            }
-        })
+        .map(|tool| tool.listed(args.schema))
         .collect();
     if args.operation.is_some() && tools.is_empty() {
         return Err(AgenticError::new("missing_tool", "No matching operation is loaded"));

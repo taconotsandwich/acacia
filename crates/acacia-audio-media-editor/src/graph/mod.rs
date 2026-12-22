@@ -82,7 +82,7 @@ pub fn create_empty_graph(name: &str) -> Result<String, AudioGraphCreateError> {
 }
 
 fn create_from(template: &str, name: &str) -> Result<String, AudioGraphCreateError> {
-    let route = api::AUTHORING_GRAPH_CREATE_FROM_TEMPLATE;
+    let route = api::EDITOR_SESSION_GRAPH_CREATE_FROM_TEMPLATE;
     let reply = EditorContext::current()?.invoke(route, json!({ "template": template, "name": name }))?;
     reply["assetId"]
         .as_str()

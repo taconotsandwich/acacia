@@ -15,7 +15,7 @@ public sealed partial class EditorApiSurfaceTests
     public void SectionEnable_PreservesTheSectionKey(string key)
     {
         var transport = new RecordingTransport();
-        const string api = "Acacia.Editor.Inspection.Inspector.SetSectionEnabled";
+        const string api = "Acacia.Editor.Session.Inspector.SetSectionEnabled";
         transport.ResponsesByApi[api] = HostSuccessNull();
         using (EditorApi.InstallNativeHost(transport))
         {

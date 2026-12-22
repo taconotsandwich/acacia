@@ -118,7 +118,7 @@ pub fn preview_output() -> PreviewOutput {
 /// subscription is given up.
 pub fn follow_play(playing: &Arc<AtomicBool>) -> Result<u64, PreviewOutputError> {
     let context = EditorContext::current()?;
-    let state = context.invoke(api::EDITOR_APPLICATION_PLAY_MODE_STATE, json!({}))?;
+    let state = context.invoke(api::EDITOR_SESSION_APPLICATION_PLAY_MODE_STATE, json!({}))?;
     playing.store(state.as_str() != Some("Edit"), Ordering::Release);
     let playing = playing.clone();
     Ok(context.subscribe(EditorEventKind::PlayModeChanged, move |event| {

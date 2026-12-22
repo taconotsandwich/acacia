@@ -62,8 +62,8 @@ fn the_step_after_an_import_finds_the_imported_asset() {
     let project = Project::start();
     std::fs::write(project.temp.path().join("assets/hero.txt"), "hero").unwrap();
     let job = project.run(json!({"batch":[
-        {"operation":routes::api::ASSETS_EDITOR_ASSETS_IMPORT,"args":{"paths":["assets/hero.txt"]}},
-        {"operation":routes::api::ASSETS_EDITOR_ASSETS_GET_ASSET_AT_PATH,"args":{"path":"assets/hero.txt"}}
+        {"operation":routes::api::PROJECT_IMPORT,"args":{"paths":["assets/hero.txt"]}},
+        {"operation":routes::api::EDITOR_SESSION_ASSETS_GET_ASSET_AT_PATH,"args":{"path":"assets/hero.txt"}}
     ]}));
     assert_eq!(job["status"], "succeeded", "{job}");
     let results = &job["result"]["results"];
@@ -81,7 +81,7 @@ fn the_step_after_an_import_finds_the_imported_asset() {
 
     std::fs::write(project.temp.path().join("assets/guest.txt"), "guest").unwrap();
     let job = project.run(json!({
-        "operation":routes::api::ASSETS_EDITOR_ASSETS_IMPORT,
+        "operation":routes::api::PROJECT_IMPORT,
         "args":{"paths":["assets/guest.txt","assets/hero.txt"],"force":true}
     }));
     assert_eq!(job["status"], "succeeded", "{job}");
@@ -98,7 +98,7 @@ fn the_step_after_an_import_finds_the_imported_asset() {
 fn an_import_of_a_missing_file_fails_before_it_starts_a_job() {
     let project = Project::start();
     let job = project.run(json!({
-        "operation":routes::api::ASSETS_EDITOR_ASSETS_IMPORT,"args":{"paths":["assets/missing.txt"]}
+        "operation":routes::api::PROJECT_IMPORT,"args":{"paths":["assets/missing.txt"]}
     }));
     assert_eq!(job["status"], "failed", "{job}");
     assert!(
@@ -119,8 +119,7 @@ fn an_import_answers_at_once_with_its_job_and_what_it_imports() {
     let import = |paths: &[&str]| {
         let paths = paths.iter().map(|path| (*path).into()).collect();
         project.owner.handle().dispatch(
-            EditorHostRequest::new(routes::api::ASSETS_EDITOR_ASSETS_IMPORT)
-                .with_argument("paths", EditorHostValue::List(paths)),
+            EditorHostRequest::new(routes::api::PROJECT_IMPORT).with_argument("paths", EditorHostValue::List(paths)),
         )
     };
 

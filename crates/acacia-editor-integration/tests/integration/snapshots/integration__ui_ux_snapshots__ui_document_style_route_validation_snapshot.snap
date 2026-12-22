@@ -7,7 +7,7 @@ expression: value
   "createdUiDocument": "assets/ui/hud.html",
   "describedRoutes": [
     {
-      "api": "Acacia.Editor.UI.UIDocuments.SetStylesheetField",
+      "api": "Acacia.Editor.Session.UIDocuments.SetStylesheetField",
       "arguments": [
         {
           "description": "UIDocument asset id.",
@@ -47,12 +47,13 @@ expression: value
         "acacia-ui"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]
     },
     {
-      "api": "Acacia.Editor.UI.UIDocuments.SetStyleProperty",
+      "api": "Acacia.Editor.Session.UIDocuments.SetStyleProperty",
       "arguments": [
         {
           "description": "UIDocument asset id.",
@@ -92,6 +93,7 @@ expression: value
         "acacia-ui"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]

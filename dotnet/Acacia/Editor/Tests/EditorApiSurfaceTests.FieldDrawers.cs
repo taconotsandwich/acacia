@@ -85,7 +85,7 @@ public sealed partial class EditorApiSurfaceTests
     public void FieldHandle_ReadsAndWritesItsFieldThroughTheInspector()
     {
         var host = new RecordingHost();
-        host.ReturnValues["Acacia.Editor.Inspection.Inspector.GetValue"] = PropertyValue.Float(30);
+        host.ReturnValues["Acacia.Editor.Session.Inspector.GetValue"] = PropertyValue.Float(30);
         var component = new ComponentTypeRef("script://GameAssembly/Game.Turret", "script://GameAssembly/Game.Turret");
         var field = new FieldHandle(
             [new NodeRef("node")],
@@ -101,11 +101,11 @@ public sealed partial class EditorApiSurfaceTests
             field.SetValue(PropertyValue.Float(45));
         }
 
-        var get = Assert.Single(host.Calls, call => call.Api == "Acacia.Editor.Inspection.Inspector.GetValue");
+        var get = Assert.Single(host.Calls, call => call.Api == "Acacia.Editor.Session.Inspector.GetValue");
         Assert.Equal(new NodeRef("node"), get.Arguments["node"]);
         Assert.Equal(component, get.Arguments["componentType"]);
         Assert.Equal(new PropertyPath("Range"), get.Arguments["path"]);
-        var set = Assert.Single(host.Calls, call => call.Api == "Acacia.Editor.Inspection.Inspector.SetValue");
+        var set = Assert.Single(host.Calls, call => call.Api == "Acacia.Editor.Session.Inspector.SetValue");
         Assert.Equal(
             new[] { new NodeRef("node") },
             Assert.IsAssignableFrom<IEnumerable<NodeRef>>(set.Arguments["nodes"])

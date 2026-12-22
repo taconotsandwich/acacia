@@ -76,7 +76,7 @@ fn a_new_document_is_written_under_its_name_and_a_bad_name_is_refused() {
     }
 
     let editor = Editor::new(|route, arguments| match route {
-        api::ASSETS_EDITOR_ASSETS_WRITE_BYTES => {
+        api::EDITOR_SESSION_ASSETS_WRITE_BYTES => {
             assert_eq!(arguments["path"], "assets/audio/Rain Loop.acaciadata");
             assert_eq!(arguments["undoLabel"], "Create Rain Loop");
             Ok(json!("rain-loop"))

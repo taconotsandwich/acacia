@@ -66,7 +66,7 @@ fn world_transform_2d_composes_runtime_transforms_and_stops_at_general_parents()
         state.new_world_with_root("assets/shape.node", NodeDimension::D2);
         state.set_nodes(vec![parent, child]);
         let mut session = EditorSession::from_state(state);
-        let request = EditorHostRequest::new("Acacia.Editor.World.WorldNodes.GetTransform2D")
+        let request = EditorHostRequest::new("Acacia.Editor.Session.WorldNodes.GetTransform2D")
             .with_argument("node", "child".into())
             .with_argument("worldSpace", true.into());
         let response = EditorHost::new().dispatch(&mut session, request);

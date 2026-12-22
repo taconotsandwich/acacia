@@ -13,7 +13,7 @@ fn fixture() -> (EditorFixture, String, String) {
 }
 
 fn request(api: &str, id: &str, path: &str) -> EditorHostRequest {
-    EditorHostRequest::new(format!("Acacia.Editor.Inspection.Inspector.{api}"))
+    EditorHostRequest::new(format!("Acacia.Editor.Session.Inspector.{api}"))
         .with_argument("node", id.to_string().into())
         .with_argument(
             "componentType",

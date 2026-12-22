@@ -19,7 +19,7 @@ fn section_enable_wrapper_preserves_all_component_keys_and_scripts() {
                 let crate::native::HostRequest::Editor { api, arguments } = request else {
                     panic!("expected editor request");
                 };
-                assert_eq!(api, "Acacia.Editor.Inspection.Inspector.SetSectionEnabled");
+                assert_eq!(api, "Acacia.Editor.Session.Inspector.SetSectionEnabled");
                 assert_eq!(arguments["node"], "actor");
                 assert_eq!(arguments["section"], expected);
                 assert!(arguments["enabled"].is_boolean());
@@ -134,7 +134,7 @@ fn declared_menu_and_shortcut_callbacks_execute_their_commands() {
 fn relay_command() {
     let editor = EditorContext::current().unwrap();
     let commands = editor
-        .invoke("Acacia.Editor.Windows.EditorCommands.GetRegisteredCommands", json!({}))
+        .invoke("Acacia.Editor.Window.Commands.GetRegisteredCommands", json!({}))
         .unwrap();
     assert!(
         commands
@@ -144,14 +144,11 @@ fn relay_command() {
             .any(|entry| entry["id"] == "fixture.next")
     );
     let found = editor
-        .invoke(
-            "Acacia.Editor.Windows.EditorCommands.Search",
-            json!({"query": "fixture.next"}),
-        )
+        .invoke("Acacia.Editor.Window.Commands.Search", json!({"query": "fixture.next"}))
         .unwrap();
     assert_eq!(found.as_array().unwrap().len(), 1);
     let menus = editor
-        .invoke("Acacia.Editor.Windows.EditorCommands.GetRegisteredMenuItems", json!({}))
+        .invoke("Acacia.Editor.Window.Commands.GetRegisteredMenuItems", json!({}))
         .unwrap();
     assert!(
         menus
@@ -161,7 +158,7 @@ fn relay_command() {
             .any(|entry| entry["path"] == "Tools/Run Rust")
     );
     let shortcuts = editor
-        .invoke("Acacia.Editor.Windows.EditorCommands.GetRegisteredShortcuts", json!({}))
+        .invoke("Acacia.Editor.Window.Commands.GetRegisteredShortcuts", json!({}))
         .unwrap();
     assert!(
         shortcuts
@@ -172,7 +169,7 @@ fn relay_command() {
     );
     editor
         .invoke(
-            "Acacia.Editor.Windows.EditorCommands.Execute",
+            "Acacia.Editor.Window.Commands.Execute",
             json!({"context": {"commandId": "fixture.next", "arguments": {}}}),
         )
         .unwrap();

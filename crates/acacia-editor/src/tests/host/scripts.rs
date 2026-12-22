@@ -5,7 +5,7 @@ fn host_attaches_and_detaches_scripts_over_routes() {
     let (mut host, node_id) = script_attach_host();
 
     let available = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.GetAttachableScripts")
+        EditorHostRequest::new("Acacia.Editor.Session.Inspector.GetAttachableScripts")
             .with_argument("node", node_id.clone().into()),
     );
     let Some(EditorHostValue::List(scripts)) = available.value else {
@@ -14,7 +14,7 @@ fn host_attaches_and_detaches_scripts_over_routes() {
     assert_eq!(scripts, vec![EditorHostValue::String("Game.SampleBehaviour".into())]);
 
     let attach = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.AttachScript")
+        EditorHostRequest::new("Acacia.Editor.Session.Inspector.AttachScript")
             .with_argument("node", node_id.clone().into())
             .with_argument("script", "Game.SampleBehaviour".into()),
     );
@@ -32,7 +32,7 @@ fn host_attaches_and_detaches_scripts_over_routes() {
 
     // The script no longer appears as attachable once attached.
     let available = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.GetAttachableScripts")
+        EditorHostRequest::new("Acacia.Editor.Session.Inspector.GetAttachableScripts")
             .with_argument("node", node_id.clone().into()),
     );
     let Some(EditorHostValue::List(scripts)) = available.value else {
@@ -41,7 +41,7 @@ fn host_attaches_and_detaches_scripts_over_routes() {
     assert!(scripts.is_empty());
 
     let detach = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.DetachScript")
+        EditorHostRequest::new("Acacia.Editor.Session.Inspector.DetachScript")
             .with_argument("node", node_id.clone().into())
             .with_argument("script", "Game.SampleBehaviour".into()),
     );
@@ -63,7 +63,7 @@ fn host_attaches_and_detaches_scripts_over_routes() {
 fn host_attach_script_requires_script_argument() {
     let (mut host, node_id) = script_attach_host();
     let response = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.AttachScript").with_argument("node", node_id.into()),
+        EditorHostRequest::new("Acacia.Editor.Session.Inspector.AttachScript").with_argument("node", node_id.into()),
     );
     assert_eq!(response.error.unwrap().kind, EditorHostErrorKind::InvalidArguments);
 }
@@ -74,7 +74,7 @@ fn host_dispatches_serialized_json_requests() {
     let project_dir = temp.path().join("sample-project");
     let (session, _) = EditorSession::create_project(&project_dir, None).unwrap();
     let mut host = EditorFixture::with_session(session);
-    let request = serde_json::to_string(&EditorHostRequest::new("Acacia.Editor.EditorApplication.Session")).unwrap();
+    let request = serde_json::to_string(&EditorHostRequest::new("Acacia.Editor.Session.Application.Summary")).unwrap();
 
     let response_json = host.dispatch_json(&request);
     let response: EditorHostResponse = serde_json::from_str(&response_json).unwrap();
@@ -100,21 +100,31 @@ fn host_serialized_dispatch_reports_bad_payloads() {
 fn host_reports_script_reload_state_policy_and_lock() {
     let mut host = EditorFixture::new();
 
-    let initial = host.dispatch(EditorHostRequest::new("Acacia.Editor.Scripting.ScriptReloadState"));
+    let initial = host.dispatch(EditorHostRequest::new(
+        "Acacia.Editor.Session.Scripting.ScriptReloadState",
+    ));
     assert!(initial.is_success());
     let initial_value = initial.value.as_ref().expect("state value");
     assert_eq!(string_field(initial_value, "state"), "Idle");
     assert_eq!(string_field(initial_value, "policy"), "ReloadAndContinue");
     assert!(!bool_field(initial_value, "locked"));
 
-    let locked = host.dispatch(EditorHostRequest::new("Acacia.Editor.Scripting.LockScriptReload"));
+    let locked = host.dispatch(EditorHostRequest::new(
+        "Acacia.Editor.Session.Scripting.LockScriptReload",
+    ));
     assert!(locked.is_success());
-    let after_lock = host.dispatch(EditorHostRequest::new("Acacia.Editor.Scripting.ScriptReloadState"));
+    let after_lock = host.dispatch(EditorHostRequest::new(
+        "Acacia.Editor.Session.Scripting.ScriptReloadState",
+    ));
     assert!(bool_field(after_lock.value.as_ref().expect("state value"), "locked"));
 
-    let unlocked = host.dispatch(EditorHostRequest::new("Acacia.Editor.Scripting.UnlockScriptReload"));
+    let unlocked = host.dispatch(EditorHostRequest::new(
+        "Acacia.Editor.Session.Scripting.UnlockScriptReload",
+    ));
     assert!(unlocked.is_success());
-    let after_unlock = host.dispatch(EditorHostRequest::new("Acacia.Editor.Scripting.ScriptReloadState"));
+    let after_unlock = host.dispatch(EditorHostRequest::new(
+        "Acacia.Editor.Session.Scripting.ScriptReloadState",
+    ));
     assert!(!bool_field(after_unlock.value.as_ref().expect("state value"), "locked"));
 }
 
@@ -123,7 +133,7 @@ fn host_script_change_policy_accepts_only_canonical_names() {
     let mut host = EditorFixture::new();
 
     let accepted = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Scripting.SetScriptChangePolicy")
+        EditorHostRequest::new("Acacia.Editor.Session.Scripting.SetScriptChangePolicy")
             .with_argument("policy", "ReloadAfterPlay".into()),
     );
     assert!(accepted.is_success());
@@ -131,7 +141,7 @@ fn host_script_change_policy_accepts_only_canonical_names() {
     assert_eq!(string_field(value, "policy"), "ReloadAfterPlay");
 
     let rejected = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Scripting.SetScriptChangePolicy")
+        EditorHostRequest::new("Acacia.Editor.Session.Scripting.SetScriptChangePolicy")
             .with_argument("policy", "reload_after_play".into()),
     );
     assert_eq!(rejected.error.unwrap().kind, EditorHostErrorKind::InvalidArguments);

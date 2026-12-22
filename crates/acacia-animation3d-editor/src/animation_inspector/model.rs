@@ -184,7 +184,7 @@ impl AnimationInspection {
     /// Read what is running. Whatever an earlier source showed goes, so nothing on screen is older
     /// than the source it says it is.
     pub fn refresh(&mut self, routes: InspectorRoutes<'_>) -> Result<(), AnimationInspectorError> {
-        let answer = routes(api::AUTHORING_ANIMATION_INSPECT, json!({}))?;
+        let answer = routes(api::EDITOR_SESSION_ANIMATION_INSPECT, json!({}))?;
         match answer["status"].as_str() {
             Some("ok") => self.read(&answer),
             Some("none") => {
@@ -210,7 +210,7 @@ impl AnimationInspection {
             return Ok(EntrySelection::NoTarget);
         };
         let answer = routes(
-            api::AUTHORING_ANIMATION_REVEAL_ENTRY,
+            api::EDITOR_SESSION_ANIMATION_REVEAL_ENTRY,
             json!({ "source": row.source, "target": target }),
         )?;
         let selection = match (answer["status"].as_str(), answer["reason"].as_str()) {
@@ -229,11 +229,15 @@ impl AnimationInspection {
 
     /// Preview the graph open in the editor, in place of any open preview.
     pub fn open_preview(&mut self, routes: InspectorRoutes<'_>) -> Result<(), AnimationInspectorError> {
-        self.act(api::AUTHORING_ANIMATION_OPEN_PREVIEW, json!({}), routes)
+        self.act(api::EDITOR_SESSION_ANIMATION_OPEN_PREVIEW, json!({}), routes)
     }
 
     pub fn step_preview(&mut self, delta: f32, routes: InspectorRoutes<'_>) -> Result<(), AnimationInspectorError> {
-        self.act(api::AUTHORING_ANIMATION_STEP_PREVIEW, json!({ "delta": delta }), routes)
+        self.act(
+            api::EDITOR_SESSION_ANIMATION_STEP_PREVIEW,
+            json!({ "delta": delta }),
+            routes,
+        )
     }
 
     pub fn play_preview_state(
@@ -245,7 +249,7 @@ impl AnimationInspection {
             return Ok(());
         };
         self.act(
-            api::AUTHORING_ANIMATION_PLAY_PREVIEW_STATE,
+            api::EDITOR_SESSION_ANIMATION_PLAY_PREVIEW_STATE,
             json!({ "channel": state.channel, "state": state.state, "fade": PREVIEW_FADE }),
             routes,
         )
@@ -253,11 +257,11 @@ impl AnimationInspection {
 
     /// End what the open preview plays, keeping the preview to read how it ended.
     pub fn interrupt_preview(&mut self, routes: InspectorRoutes<'_>) -> Result<(), AnimationInspectorError> {
-        self.act(api::AUTHORING_ANIMATION_INTERRUPT_PREVIEW, json!({}), routes)
+        self.act(api::EDITOR_SESSION_ANIMATION_INTERRUPT_PREVIEW, json!({}), routes)
     }
 
     pub fn close_preview(&mut self, routes: InspectorRoutes<'_>) -> Result<(), AnimationInspectorError> {
-        self.act(api::AUTHORING_ANIMATION_CLOSE_PREVIEW, json!({}), routes)
+        self.act(api::EDITOR_SESSION_ANIMATION_CLOSE_PREVIEW, json!({}), routes)
     }
 
     fn act(

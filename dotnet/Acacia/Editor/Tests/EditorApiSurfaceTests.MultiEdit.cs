@@ -103,10 +103,10 @@ public sealed partial class EditorApiSurfaceTests
             }
 
             var read = host
-                .Calls.Where(call => call.Api == "Acacia.Editor.Inspection.Inspector.GetValue")
+                .Calls.Where(call => call.Api == "Acacia.Editor.Session.Inspector.GetValue")
                 .Select(call => ((NodeRef)call.Arguments["node"]!).Value)
                 .ToArray();
-            var write = Assert.Single(host.Calls, call => call.Api == "Acacia.Editor.Inspection.Inspector.SetValue");
+            var write = Assert.Single(host.Calls, call => call.Api == "Acacia.Editor.Session.Inspector.SetValue");
             return (mixed, read, write);
         }
 
@@ -176,7 +176,7 @@ public sealed partial class EditorApiSurfaceTests
         public EditorHostResponse Dispatch(EditorHostRequest request)
         {
             Calls.Add(request);
-            return request.Api == "Acacia.Editor.Inspection.Inspector.GetValue"
+            return request.Api == "Acacia.Editor.Session.Inspector.GetValue"
                 ? EditorHostResponse.Success(values[((NodeRef)request.Arguments["node"]!).Value])
                 : EditorHostResponse.Success();
         }

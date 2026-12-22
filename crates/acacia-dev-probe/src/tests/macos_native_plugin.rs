@@ -211,7 +211,7 @@ fn mac_ui_native_plugin_editor() {
 
     let play = live_value(
         &socket,
-        "Acacia.Editor.GameView.Play",
+        "Acacia.Editor.Window.GameView.Play",
         serde_json::json!({ "action": "enter" }),
     );
     assert_eq!(play["playing"].as_bool(), Some(true), "play state: {play}");
@@ -223,13 +223,13 @@ fn mac_ui_native_plugin_editor() {
     );
     let _ = live_value(
         &socket,
-        "Acacia.Editor.GameView.Play",
+        "Acacia.Editor.Window.GameView.Play",
         serde_json::json!({ "action": "stop" }),
     );
 
     let console = live_value(
         &socket,
-        "Acacia.Editor.Diagnostics.EditorConsole.GetEntries",
+        "Acacia.Editor.Session.Console.GetEntries",
         serde_json::json!({}),
     );
     std::fs::write(
@@ -321,7 +321,7 @@ fn json_path(path: &Path) -> String {
 /// the edit, and then reports itself busy, which is fine: the events say
 /// whether the build that ran was the right one.
 fn build_probe(socket: &Path, artifact_dir: &Path, name: &str) {
-    let response = live_run(socket, "Acacia.Editor.Build.BuildScripts", serde_json::json!({}))
+    let response = live_run(socket, "Acacia.Project.Scripts.Build", serde_json::json!({}))
         .unwrap_or_else(|err| panic!("BuildScripts failed to send: {err}"));
     std::fs::write(artifact_dir.join(format!("{name}.json")), response.to_string())
         .expect("write build response");
@@ -341,7 +341,7 @@ fn wait_for_probe_events(socket: &Path, events: &Path, expected: &[&str], timeou
             let jobs = live_run(socket, "Acacia.Editor.Session.Jobs.List", serde_json::json!({}));
             let console = live_run(
                 socket,
-                "Acacia.Editor.Diagnostics.EditorConsole.GetEntries",
+                "Acacia.Editor.Session.Console.GetEntries",
                 serde_json::json!({}),
             );
             panic!(

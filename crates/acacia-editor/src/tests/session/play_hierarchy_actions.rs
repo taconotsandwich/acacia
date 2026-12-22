@@ -48,7 +48,7 @@ fn duplicating_runtime_nodes_reaches_the_game_through_hierarchy_and_host() {
                 assert!(result.is_success(), "{result:?}");
                 session.snapshot().selected_node_id.parse().unwrap()
             } else {
-                let request = EditorHostRequest::new("Acacia.Editor.World.WorldNodes.Duplicate")
+                let request = EditorHostRequest::new("Acacia.Editor.Session.WorldNodes.Duplicate")
                     .with_argument("node", bullet.to_string().into());
                 let response = crate::host::EditorHost::new().dispatch(&mut session, request);
                 assert!(response.is_success(), "{response:?}");
@@ -100,7 +100,7 @@ fn host_runtime_hierarchy_actions_reject_invalid_targets_without_using_selection
             let bullet = inspect_spawned(&mut session, &game, "Bullet");
             let before = game.lock().unwrap().nodes.clone();
             let history = session.undo_history_head();
-            let request = EditorHostRequest::new(format!("Acacia.Editor.World.WorldNodes.{api}"))
+            let request = EditorHostRequest::new(format!("Acacia.Editor.Session.WorldNodes.{api}"))
                 .with_argument("node", target.into());
             let response = crate::host::EditorHost::new().dispatch(&mut session, request);
             assert!(!response.is_success(), "{api}: {response:?}");

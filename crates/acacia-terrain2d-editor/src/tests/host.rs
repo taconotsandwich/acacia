@@ -66,7 +66,7 @@ fn route(api: &str) -> PackageRoute {
 }
 
 fn outline_request() -> EditorHostRequest {
-    EditorHostRequest::new(api::AUTHORING_SHAPE_OUTLINE_IS_CLOCKWISE)
+    EditorHostRequest::new(api::EDITOR_SESSION_SHAPE_OUTLINE_IS_CLOCKWISE)
         .with_argument("outline", EditorHostValue::from_json(serde_json::json!([])))
 }
 
@@ -83,8 +83,8 @@ fn the_shape_tool_answers_through_the_managed_tool_and_redraws_after_an_edit() {
     crate::initialize_editor_registry();
     let editor = Editor::new(Ok(EditorHostValue::Bool(true)));
     for api in [
-        api::TERRAIN2D_SHAPE_TOOL_GET_STATE,
-        api::TERRAIN2D_SHAPE_TOOL_SET_SELECTED_POINT,
+        api::EDITOR_SESSION_TERRAIN2D_SHAPE_TOOL_GET_STATE,
+        api::EDITOR_SESSION_TERRAIN2D_SHAPE_TOOL_SET_SELECTED_POINT,
     ] {
         let response = dispatch_live(&editor, route(api), &EditorHostRequest::new(api)).unwrap();
         assert_eq!(response.value, Some(EditorHostValue::Bool(true)));
@@ -92,8 +92,8 @@ fn the_shape_tool_answers_through_the_managed_tool_and_redraws_after_an_edit() {
     assert_eq!(
         *editor.queries.borrow(),
         [
-            api::TERRAIN2D_SHAPE_TOOL_GET_STATE,
-            api::TERRAIN2D_SHAPE_TOOL_SET_SELECTED_POINT
+            api::EDITOR_SESSION_TERRAIN2D_SHAPE_TOOL_GET_STATE,
+            api::EDITOR_SESSION_TERRAIN2D_SHAPE_TOOL_SET_SELECTED_POINT
         ]
         .map(|api| ("InvokeTerrain2DShapeTool".to_owned(), api.to_owned()))
     );
@@ -105,7 +105,7 @@ fn the_shape_tool_answers_through_the_managed_tool_and_redraws_after_an_edit() {
 fn a_refused_edit_is_a_state_error_and_draws_nothing() {
     crate::initialize_editor_registry();
     let editor = Editor::new(Err("no point 4".into()));
-    let api = api::TERRAIN2D_SHAPE_TOOL_SET_SELECTED_POINT;
+    let api = api::EDITOR_SESSION_TERRAIN2D_SHAPE_TOOL_SET_SELECTED_POINT;
     let response = dispatch_live(&editor, route(api), &EditorHostRequest::new(api)).unwrap();
     let error = response.error.unwrap();
     assert_eq!(error.kind, EditorHostErrorKind::State);
@@ -117,7 +117,7 @@ fn a_refused_edit_is_a_state_error_and_draws_nothing() {
 fn a_selection_change_raises_its_event_without_asking_the_tool() {
     crate::initialize_editor_registry();
     let editor = Editor::new(Err("unused".into()));
-    let api = api::TERRAIN2D_SHAPE_TOOL_SELECTION_CHANGED;
+    let api = api::EDITOR_SESSION_TERRAIN2D_SHAPE_TOOL_SELECTION_CHANGED;
     let response = dispatch_live(&editor, route(api), &EditorHostRequest::new(api)).unwrap();
     assert!(response.is_success(), "{response:?}");
     assert_eq!(*editor.events.borrow(), ["terrain2dPointSelectionChanged"]);
@@ -128,7 +128,7 @@ fn a_selection_change_raises_its_event_without_asking_the_tool() {
 fn outline_queries_answer_from_the_request_in_any_session() {
     crate::initialize_editor_registry();
     let editor = Editor::new(Err("unused".into()));
-    let outline = route(api::AUTHORING_SHAPE_OUTLINE_IS_CLOCKWISE);
+    let outline = route(api::EDITOR_SESSION_SHAPE_OUTLINE_IS_CLOCKWISE);
     assert!(dispatch_live(&editor, outline, &outline_request()).is_none());
     let mut session = EditorSession::new();
     let answered = dispatch(&mut session, outline, &outline_request());
@@ -141,7 +141,7 @@ fn outline_queries_answer_from_the_request_in_any_session() {
 fn a_bare_session_has_no_shape_tool() {
     crate::initialize_editor_registry();
     let mut session = EditorSession::new();
-    let api = api::TERRAIN2D_SHAPE_TOOL_GET_STATE;
+    let api = api::EDITOR_SESSION_TERRAIN2D_SHAPE_TOOL_GET_STATE;
     let response = dispatch(&mut session, route(api), &EditorHostRequest::new(api));
     assert_eq!(response.error.unwrap().kind, EditorHostErrorKind::State);
     assert_eq!(

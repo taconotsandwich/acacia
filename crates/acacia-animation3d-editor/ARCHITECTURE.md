@@ -39,7 +39,7 @@ Package: `acacia-animation3d`. Zone: tooling.
 
 - `AssetDraft<D>`: the buffer every authoring draft edits; the montage,
   motion database and retarget documents are its `DraftDocument`s.
-- `AnimationRoute`: the `Acacia.Editor.Authoring.Animation.*` routes:
+- `AnimationRoute`: the `Acacia.Editor.Session.Animation.*` routes:
   inspect, reveal an entry, and open, step, play a state in, interrupt
   and close a preview.
 - `AnimationInspection`: one reading of running animators

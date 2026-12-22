@@ -34,7 +34,7 @@ expression: value
       "response": {
         "error": {
           "kind": "InvalidArguments",
-          "message": "Route 'Acacia.Editor.EditorApplication.SendPointer' requires argument 'y'."
+          "message": "Route 'Acacia.Editor.Session.Application.SendPointer' requires argument 'y'."
         },
         "message": "",
         "refreshHints": [],
@@ -56,7 +56,7 @@ expression: value
   ],
   "routes": [
     {
-      "api": "Acacia.Editor.EditorApplication.SendInput",
+      "api": "Acacia.Editor.Session.Application.SendInput",
       "arguments": [
         {
           "description": "One control name or a list of names held this frame, e.g. [\"ArrowLeft\", \"Space\"] (matching the engine's Key enum). Empty or omitted releases all keys.",
@@ -76,6 +76,7 @@ expression: value
         "active-play-session"
       ],
       "result": "command result",
+      "scope": "session",
       "surfaces": [
         "host"
       ]

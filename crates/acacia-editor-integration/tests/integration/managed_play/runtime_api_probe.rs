@@ -151,11 +151,11 @@ fn runtime_window_input_and_asset_server_apis() {
     let mut session = EditorSession::new();
     let opened = host.dispatch(
         &mut session,
-        EditorHostRequest::new("Acacia.Editor.Launcher.Launcher.OpenProject")
+        EditorHostRequest::new("Acacia.Launcher.Editor.Start")
             .with_argument("path", project.display().to_string().into()),
     );
     assert!(opened.is_success(), "open project: {opened:?}");
-    let built = host.dispatch(&mut session, EditorHostRequest::new("Acacia.Editor.Build.BuildScripts"));
+    let built = host.dispatch(&mut session, EditorHostRequest::new("Acacia.Project.Scripts.Build"));
     if !built.is_success() {
         let _ = std::fs::remove_dir_all(&project);
         skip_or_fail(format!("dotnet build unavailable: {built:?}"));

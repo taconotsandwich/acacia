@@ -320,11 +320,11 @@ impl EditorServices {
             );
         }
         if self.agentic_atomic.get()
-            && !acacia_editor_protocol::routes::route_spec(&request.api).is_some_and(|spec| spec.rolls_back())
+            && let Some(refusal) = crate::agentic::jobs::atomic_refusal(&request.api)
         {
             return acacia_editor_protocol::EditorHostResponse::error(
                 acacia_editor_protocol::EditorHostErrorKind::State,
-                format!("{} cannot be undone, so an atomic batch cannot call it", request.api),
+                refusal,
             );
         }
         let _span = tracing::info_span!(

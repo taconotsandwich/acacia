@@ -133,7 +133,7 @@ fn commit(
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let text = format(&edit.points);
     EditorContext::current()?.invoke(
-        "Acacia.Editor.Assets.EditorAssets.WriteBytes",
+        "Acacia.Editor.Session.Assets.WriteBytes",
         json!({
             "path": DOCUMENT,
             "bytes": base64(text.as_bytes()),

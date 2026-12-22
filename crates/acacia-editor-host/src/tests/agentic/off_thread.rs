@@ -57,12 +57,12 @@ fn a_stuck_session_still_observes_and_cancels_over_its_socket() {
     assert_eq!(observed["job"]["cancellationRequested"], false);
     let session = exchange(&mut stream, "agentic.session", json!({}));
     assert_eq!(session["mode"], "headless");
-    let status = exchange(&mut stream, "run", json!({"operation":"session.status"}));
+    let status = exchange(&mut stream, "run", json!({"operation":"Acacia.Editor.Session.Status"}));
     assert_eq!(status["result"]["value"]["mode"], "headless", "{status}");
     let cancelled = exchange(
         &mut stream,
         "run",
-        json!({"operation":"jobs.cancel","args":{"jobId":id}}),
+        json!({"operation":"Acacia.Editor.Session.Jobs.Cancel","args":{"jobId":id}}),
     );
     assert_eq!(cancelled["jobId"], id);
     assert_eq!(cancelled["cancellationRequested"], true);
@@ -94,7 +94,7 @@ fn cancelling_a_finished_job_only_reports_it() {
     let answer = invoke(
         &services,
         "run",
-        json!({"operation":"jobs.cancel","args":{"jobId":finished["jobId"]}}),
+        json!({"operation":"Acacia.Editor.Session.Jobs.Cancel","args":{"jobId":finished["jobId"]}}),
     );
     let answer = serde_json::to_value(answer.value).unwrap();
     assert_eq!(answer["status"], "failed");
@@ -103,7 +103,7 @@ fn cancelling_a_finished_job_only_reports_it() {
         !invoke(
             &services,
             "run",
-            json!({"operation":"jobs.cancel","args":{"jobId":"no-such-job"}}),
+            json!({"operation":"Acacia.Editor.Session.Jobs.Cancel","args":{"jobId":"no-such-job"}}),
         )
         .is_success()
     );
@@ -111,7 +111,7 @@ fn cancelling_a_finished_job_only_reports_it() {
 }
 
 fn status(services: &Rc<EditorServices>) -> Value {
-    let answer = invoke(services, "run", json!({"operation":"session.status"}));
+    let answer = invoke(services, "run", json!({"operation":"Acacia.Editor.Session.Status"}));
     assert!(answer.is_success(), "{answer:?}");
     let job = serde_json::to_value(answer.value).unwrap();
     assert_eq!(job["status"], "succeeded", "nothing to wait for");
@@ -161,7 +161,10 @@ fn session_status_says_when_the_session_can_take_work() {
     let job = invoke(
         &services,
         "run",
-        json!({"operation":"jobs.cancel","args":{"jobId":serde_json::to_value(pending.value).unwrap()["jobId"]}}),
+        json!({
+            "operation": "Acacia.Editor.Session.Jobs.Cancel",
+            "args": { "jobId": serde_json::to_value(pending.value).unwrap()["jobId"] }
+        }),
     );
     finish(&services, serde_json::to_value(job.value).unwrap());
     let matched = invoke(

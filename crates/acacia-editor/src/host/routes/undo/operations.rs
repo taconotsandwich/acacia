@@ -45,7 +45,7 @@ pub(super) fn edit_request(
         "newSiblingIndex"
     };
     let (api, arguments): (&str, &[(&str, &str)]) = match kind {
-        "CreateNode" => (api::WORLD_WORLD_NODES_CREATE_NODE, &[("options", "options")]),
+        "CreateNode" => (api::EDITOR_SESSION_WORLD_NODES_CREATE_NODE, &[("options", "options")]),
         "DeleteNode" => {
             let options = fields
                 .get("options")
@@ -56,9 +56,12 @@ pub(super) fn edit_request(
                     "DeleteNode with KeepChildren is not supported by the undo command host.",
                 ));
             }
-            (api::WORLD_WORLD_NODES_DELETE, &[("node", "node")])
+            (api::EDITOR_SESSION_WORLD_NODES_DELETE, &[("node", "node")])
         }
-        "RenameNode" => (api::WORLD_WORLD_NODES_RENAME, &[("node", "node"), ("name", name)]),
+        "RenameNode" => (
+            api::EDITOR_SESSION_WORLD_NODES_RENAME,
+            &[("node", "node"), ("name", name)],
+        ),
         "ReparentNode" => {
             let options = fields
                 .get("options")
@@ -74,36 +77,36 @@ pub(super) fn edit_request(
                 ));
             }
             (
-                api::WORLD_WORLD_NODES_REPARENT,
+                api::EDITOR_SESSION_WORLD_NODES_REPARENT,
                 &[("node", "node"), ("newParent", "newParent")],
             )
         }
         "ReorderNode" => (
-            api::WORLD_WORLD_NODES_REORDER,
+            api::EDITOR_SESSION_WORLD_NODES_REORDER,
             &[("node", "node"), ("siblingIndex", index)],
         ),
         "SetNodeEnabled" => (
-            api::WORLD_WORLD_NODES_SET_ENABLED,
+            api::EDITOR_SESSION_WORLD_NODES_SET_ENABLED,
             &[("node", "node"), ("enabled", value)],
         ),
         "SetTransform2D" => (
-            api::WORLD_WORLD_NODES_SET_TRANSFORM2_D,
+            api::EDITOR_SESSION_WORLD_NODES_SET_TRANSFORM2D,
             &[("node", "node"), ("transform", value)],
         ),
         "SetTransform3D" => (
-            api::WORLD_WORLD_NODES_SET_TRANSFORM3_D,
+            api::EDITOR_SESSION_WORLD_NODES_SET_TRANSFORM3D,
             &[("node", "node"), ("transform", value)],
         ),
         "AttachComponent" => (
-            api::INSPECTION_INSPECTOR_ATTACH_COMPONENT,
+            api::EDITOR_SESSION_INSPECTOR_ATTACH_COMPONENT,
             &[("node", "node"), ("componentType", "componentType")],
         ),
         "RemoveComponent" => (
-            api::INSPECTION_INSPECTOR_REMOVE_COMPONENT,
+            api::EDITOR_SESSION_INSPECTOR_REMOVE_COMPONENT,
             &[("node", "node"), ("componentType", "componentType")],
         ),
         "SetProperty" => (
-            api::INSPECTION_INSPECTOR_SET_VALUE,
+            api::EDITOR_SESSION_INSPECTOR_SET_VALUE,
             &[
                 ("node", "node"),
                 ("componentType", "componentType"),
@@ -112,16 +115,16 @@ pub(super) fn edit_request(
             ],
         ),
         "RenameAsset" => (
-            api::ASSETS_EDITOR_ASSETS_RENAME,
+            api::EDITOR_SESSION_ASSETS_RENAME,
             &[("id", "asset"), ("newName", "newName")],
         ),
         "MoveAsset" => (
-            api::ASSETS_EDITOR_ASSETS_MOVE,
+            api::EDITOR_SESSION_ASSETS_MOVE,
             &[("id", "asset"), ("targetFolder", "newFolder")],
         ),
-        "DeleteAsset" => (api::ASSETS_EDITOR_ASSETS_DELETE, &[("id", "asset")]),
+        "DeleteAsset" => (api::EDITOR_SESSION_ASSETS_DELETE, &[("id", "asset")]),
         "SetAssetLabels" => (
-            api::ASSETS_EDITOR_ASSETS_SET_LABELS,
+            api::EDITOR_SESSION_ASSETS_SET_LABELS,
             &[("id", "asset"), ("labels", "newLabels")],
         ),
         _ => {
@@ -203,11 +206,11 @@ fn dispatch_edit(session: &mut EditorSession, request: EditorHostRequest) -> Edi
     // An operation names its target; rename and delete must not introduce
     // a selection command before validating the edit.
     let result = match request.api.as_str() {
-        api::WORLD_WORLD_NODES_RENAME => match (string_arg(&request, "node"), string_arg(&request, "name")) {
+        api::EDITOR_SESSION_WORLD_NODES_RENAME => match (string_arg(&request, "node"), string_arg(&request, "name")) {
             (Ok(node), Ok(name)) => session.rename_node(&node, &name),
             (Err(response), _) | (_, Err(response)) => return response,
         },
-        api::WORLD_WORLD_NODES_DELETE => match string_arg(&request, "node") {
+        api::EDITOR_SESSION_WORLD_NODES_DELETE => match string_arg(&request, "node") {
             Ok(node) => session.delete_nodes(&[&node]),
             Err(response) => return response,
         },

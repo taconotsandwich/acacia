@@ -254,7 +254,7 @@ fn undo_and_redo_with_nothing_to_replay_do_not_report_success() {
 
     // Nothing went wrong, so the menu and script routes see no error.
     let request =
-        acacia_editor_protocol::EditorHostRequest::new(acacia_editor_protocol::routes::api::UNDO_EDITOR_UNDO_REDO);
+        acacia_editor_protocol::EditorHostRequest::new(acacia_editor_protocol::routes::api::EDITOR_SESSION_UNDO_REDO);
     let response = crate::host::EditorHost::new().dispatch(&mut session, request);
     assert!(response.is_success(), "{response:?}");
     assert_eq!(response.message, "Nothing to redo.");

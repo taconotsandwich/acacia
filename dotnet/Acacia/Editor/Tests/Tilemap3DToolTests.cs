@@ -189,33 +189,33 @@ public sealed class Tilemap3DToolTests
         {
             switch (request.Api)
             {
-                case EditorRoutes.WORLD_SELECTION_NODES:
+                case Routes.EDITOR_SESSION_SELECTION_NODES:
                     return EditorHostResponse.Success(new NodeRef[] { new("tiles") });
-                case EditorRoutes.WORLD_SELECTION_ACTIVE:
+                case Routes.EDITOR_SESSION_SELECTION_ACTIVE:
                     return EditorHostResponse.Success(new NodeRef("tiles"));
-                case EditorRoutes.WORLD_WORLD_NODES_GET_TRANSFORM3_D:
+                case Routes.EDITOR_SESSION_WORLD_NODES_GET_TRANSFORM3D:
                     return EditorHostResponse.Success(Transform);
-                case EditorRoutes.INSPECTION_INSPECTOR_GET_COMPONENT_SCHEMAS:
+                case Routes.EDITOR_SESSION_INSPECTOR_GET_COMPONENT_SCHEMAS:
                     return EditorHostResponse.Success(
                         new ComponentSchema[]
                         {
                             new(Tilemap3DValues.Component, "Tilemap 3D", InspectorSchemaSource.Generated, false, []),
                         }
                     );
-                case EditorRoutes.INSPECTION_INSPECTOR_GET_VALUE:
+                case Routes.EDITOR_SESSION_INSPECTOR_GET_VALUE:
                     string name = ((PropertyPath)request.Arguments["path"]!).Value;
                     return EditorHostResponse.Success(
                         name is "Tileset" ? PropertyValue.Asset(new(Guid.Parse("00000000-0000-0000-0000-000000000001")))
                         : name is "TileData" ? PropertyValue.Asset(default)
                         : PropertyValue.Float(name.StartsWith("CellSize", StringComparison.Ordinal) ? 1 : 0.5)
                     );
-                case EditorRoutes.ASSETS_TILESET3D_GET_TILES:
+                case Routes.EDITOR_SESSION_TILESET3D_GET_TILES:
                     return EditorHostResponse.Success(
                         JsonSerializer.Serialize(new[] { Tile(7, "Floor"), Tile(8, "Ramp") })
                     );
-                case EditorRoutes.TILEMAP3D_BRUSH_CHANGED:
+                case Routes.EDITOR_SESSION_TILEMAP3D_BRUSH_CHANGED:
                     return EditorHostResponse.Success();
-                case EditorRoutes.AUTHORING_EDITOR_TOOLS_SET_ACTIVE:
+                case Routes.EDITOR_WINDOW_TOOLS_SET_ACTIVE:
                     Activations++;
                     return EditorHostResponse.Success();
                 default:

@@ -56,7 +56,7 @@ fn floats(values: &[f64]) -> EditorHostValue {
 }
 
 fn bake_request() -> EditorHostRequest {
-    EditorHostRequest::new(api::AUTHORING_NAVIGATION_BAKE)
+    EditorHostRequest::new(api::EDITOR_SESSION_NAVIGATION_BAKE)
         .with_argument("vertices", floats(&[0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0]))
         .with_argument(
             "indices",
@@ -66,7 +66,8 @@ fn bake_request() -> EditorHostRequest {
 }
 
 fn route() -> acacia_editor_protocol::routes::PackageRoute {
-    let RouteBinding::Host(HostRoute::Package(route)) = route_spec(api::AUTHORING_NAVIGATION_BAKE).unwrap().binding
+    let RouteBinding::Host(HostRoute::Package(route)) =
+        route_spec(api::EDITOR_SESSION_NAVIGATION_BAKE).unwrap().binding
     else {
         panic!("navigation bake must be a package route");
     };
@@ -98,7 +99,7 @@ fn a_running_editor_bakes_as_a_job_and_answers_with_its_id() {
 fn malformed_geometry_starts_no_bake() {
     crate::initialize_editor_registry();
     let bakes = Bakes::new(true);
-    let request = EditorHostRequest::new(api::AUTHORING_NAVIGATION_BAKE).with_argument("vertices", floats(&[0.0]));
+    let request = EditorHostRequest::new(api::EDITOR_SESSION_NAVIGATION_BAKE).with_argument("vertices", floats(&[0.0]));
     let response = dispatch_live(&bakes, route(), &request).unwrap();
     assert_eq!(response.error.unwrap().kind, EditorHostErrorKind::InvalidArguments);
     assert!(bakes.started.borrow().is_empty());

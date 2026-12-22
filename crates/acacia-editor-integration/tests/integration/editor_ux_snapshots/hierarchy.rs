@@ -9,17 +9,17 @@ fn hierarchy_semantics_ux_contract_snapshot() {
 
     let general_id = dispatch_string(
         &mut host,
-        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
+        EditorHostRequest::new("Acacia.Editor.Session.WorldNodes.CreateNode").with_argument(
             "options",
             object_value([("name", "Rules Root".into()), ("dimension", "general".into())]),
         ),
     );
     dispatch_ok(
         &mut host,
-        EditorHostRequest::new("Acacia.Editor.World.Selection.Set").with_argument("node", general_id.clone().into()),
+        EditorHostRequest::new("Acacia.Editor.Session.Selection.Set").with_argument("node", general_id.clone().into()),
     );
 
-    let snapshot_response = dispatch_json(&mut host, EditorHostRequest::new("Acacia.Editor.Headless.Snapshot"));
+    let snapshot_response = dispatch_json(&mut host, EditorHostRequest::new("Acacia.Editor.Session.Snapshot"));
     let snapshot_value = &snapshot_response["value"];
     let inspector_fields = snapshot_value["inspectorFields"]
         .as_array()
@@ -54,12 +54,12 @@ fn hierarchy_semantics_ux_contract_snapshot() {
         .expect("created general node");
     let get_transform_2d = dispatch_json(
         &mut host,
-        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.GetTransform2D")
+        EditorHostRequest::new("Acacia.Editor.Session.WorldNodes.GetTransform2D")
             .with_argument("node", general_id.clone().into()),
     );
     let get_transform_3d = dispatch_json(
         &mut host,
-        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.GetTransform3D")
+        EditorHostRequest::new("Acacia.Editor.Session.WorldNodes.GetTransform3D")
             .with_argument("node", general_id.into()),
     );
 

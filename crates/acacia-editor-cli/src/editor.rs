@@ -49,7 +49,7 @@ pub enum InternalEditorAction {
 /// Resolve the built-in component manifest for a project or an empty session.
 ///
 /// The editor application installs the manifest on its session; the headless
-/// CLI must do the same or the inspector routes (`Inspection.Inspector.*`)
+/// CLI must do the same or the inspector routes (`Session.Inspector.*`)
 /// return empty schemas and package subsystem components (terrain,
 /// navigation, particles) are neither inspectable nor attachable over the agent
 /// JSON-RPC session. The play backend is added by the caller.
@@ -95,7 +95,7 @@ pub fn open_in_process(project: Option<&Path>) -> Result<(EditorHost, EditorSess
     if let Some(project) = project {
         let response = host.dispatch(
             &mut session,
-            EditorHostRequest::new(api::LAUNCHER_LAUNCHER_OPEN_PROJECT)
+            EditorHostRequest::new(api::LAUNCHER_EDITOR_START)
                 .with_argument("path", project.display().to_string().into()),
         );
         fail_if_error("open project", &response)?;
@@ -130,7 +130,7 @@ impl SessionDriver {
         })??;
         if let Some(project) = project {
             let response = driver.handle.dispatch(
-                EditorHostRequest::new(api::LAUNCHER_LAUNCHER_OPEN_PROJECT)
+                EditorHostRequest::new(api::LAUNCHER_EDITOR_START)
                     .with_argument("path", project.display().to_string().into()),
             );
             fail_if_error("open project", &response)?;

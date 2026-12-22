@@ -173,13 +173,13 @@ fn dispatch(session: &RefCell<EditorSession>, request: EditorHostRequest) -> Edi
     use acacia_editor_protocol::routes::api;
     if matches!(
         request.api.as_str(),
-        api::BUILD_BUILD_SCRIPTS
-            | api::BUILD_BUILD_PLAYER
-            | api::EDITOR_APPLICATION_REPAINT_ALL
-            | api::LAUNCHER_LAUNCHER_OPEN_PROJECT
-            | api::LAUNCHER_LAUNCHER_CREATE_PROJECT
-            | api::LAUNCHER_LAUNCHER_REGISTER_EXISTING_PROJECT
-            | api::LAUNCHER_LAUNCHER_REMOVE_RECENT_PROJECT
+        api::PROJECT_SCRIPTS_BUILD
+            | api::PROJECT_BUILD
+            | api::EDITOR_WINDOW_APPLICATION_REPAINT_ALL
+            | api::LAUNCHER_EDITOR_START
+            | api::LAUNCHER_PROJECTS_CREATE
+            | api::LAUNCHER_PROJECTS_REGISTER
+            | api::LAUNCHER_PROJECTS_REMOVE
     ) {
         return EditorHostResponse::error(
             EditorHostErrorKind::MissingRoute,

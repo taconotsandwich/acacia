@@ -209,7 +209,7 @@ impl InspectionTransport for HeadlessUIPlayBackend {
 }
 
 use super::*;
-use crate::routes::api::UI_LIVE_DEBUGGER_INSPECT;
+use crate::routes::api::EDITOR_SESSION_LIVE_DEBUGGER_INSPECT;
 use crate::session::{UIInspecting, UIInspectionSession};
 
 #[derive(Default)]
@@ -337,8 +337,8 @@ fn dispatch_mock(
     move |route, args| {
         let mut s = state.borrow_mut();
         match route {
-            "Acacia.Editor.Inspection.Play.Session" => Ok(json!({ "session": s.session })),
-            "Acacia.Editor.Inspection.Play.Inspect" => {
+            "Acacia.Editor.Session.Play.Session" => Ok(json!({ "session": s.session })),
+            "Acacia.Editor.Session.Play.Inspect" => {
                 assert_eq!(args["domain"], UI_INSPECTION_DOMAIN);
                 let query_b64 = args["query"].as_str().unwrap_or("");
                 let query_bytes = if query_b64.is_empty() {
@@ -465,8 +465,8 @@ fn debugger_model_prefers_selected_computed_styles_only_for_matching_node() {
     let mut model = UILiveDebuggerModel::default();
     let call = |route: &str, _args: Value| -> Result<Value, Box<dyn std::error::Error + Send + Sync>> {
         match route {
-            "Acacia.Editor.Inspection.Play.Session" => Ok(json!({ "session": session_id })),
-            "Acacia.Editor.Inspection.Play.Inspect" => Ok(json!({
+            "Acacia.Editor.Session.Play.Session" => Ok(json!({ "session": session_id })),
+            "Acacia.Editor.Session.Play.Inspect" => Ok(json!({
                 "status": "ok",
                 "session": session_id,
                 "frame": 1,
@@ -508,14 +508,14 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     let host = EditorHost::new();
     let pkg = host.dispatch(
         &mut session,
-        EditorHostRequest::new("Acacia.Editor.Packages.EnginePackages.SetEnabled")
+        EditorHostRequest::new("Acacia.Project.EnginePackages.SetEnabled")
             .with_argument("enabled", EditorHostValue::List(vec!["acacia-ui".into()])),
     );
     assert!(pkg.is_success(), "{pkg:?}");
     std::fs::write(project_dir.join("assets/ui/hud.html"), html).unwrap();
     let refresh = host.dispatch(
         &mut session,
-        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.Refresh")
+        EditorHostRequest::new("Acacia.Editor.Session.Assets.Refresh")
             .with_argument("options", EditorHostValue::from_json(json!({ "mode": "ImportStale" }))),
     );
     assert!(refresh.is_success(), "{refresh:?}");
@@ -586,10 +586,10 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
             .any(|e| e.property == "color" && e.value == "#ffcc00" && e.non_initial)
     );
 
-    // Exercise the package route `Acacia.Editor.UI.LiveDebugger.Inspect`.
+    // Exercise the package route `Acacia.Editor.Session.LiveDebugger.Inspect`.
     let route_reply = host.dispatch(
         &mut session,
-        EditorHostRequest::new(UI_LIVE_DEBUGGER_INSPECT)
+        EditorHostRequest::new(EDITOR_SESSION_LIVE_DEBUGGER_INSPECT)
             .with_argument("elementId", "cta-btn".into())
             .with_argument("styleFilter", "padding".into())
             .with_argument("includeHidden", false.into()),

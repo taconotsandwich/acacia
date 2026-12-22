@@ -104,7 +104,7 @@ fn the_grammar_covers_what_the_registry_writes() {
 #[test]
 fn a_route_refuses_an_argument_of_the_wrong_type() {
     crate::initialize_editor_registry();
-    let spec = route_spec(api::WORLD_WORLD_NODES_SET_ENABLED).unwrap();
+    let spec = route_spec(api::EDITOR_SESSION_WORLD_NODES_SET_ENABLED).unwrap();
     let arguments = |enabled: serde_json::Value| {
         BTreeMap::from([
             ("node".to_string(), value(json!("node-id"))),
@@ -129,7 +129,7 @@ fn a_route_refuses_an_argument_of_the_wrong_type() {
 #[test]
 fn optional_arguments_may_be_null_and_required_ones_may_not() {
     crate::initialize_editor_registry();
-    let spec = route_spec(api::ASSETS_EDITOR_ASSETS_IMPORT).unwrap();
+    let spec = route_spec(api::PROJECT_IMPORT).unwrap();
     let arguments = BTreeMap::from([
         ("paths".to_string(), value(json!(["assets/hero.png"]))),
         ("force".to_string(), EditorHostValue::Null),
@@ -183,7 +183,7 @@ fn lists_accept_items_of_their_type_and_fixed_lists_only_their_length() {
 #[test]
 fn tool_descriptors_carry_real_schemas() {
     crate::initialize_editor_registry();
-    let create = route_descriptor(route_spec(api::WORLD_WORLD_NODES_CREATE_NODE).unwrap());
+    let create = route_descriptor(route_spec(api::EDITOR_SESSION_WORLD_NODES_CREATE_NODE).unwrap());
     let options = &create.input_schema["properties"]["options"];
     assert_eq!(options["type"], "object");
     assert_eq!(

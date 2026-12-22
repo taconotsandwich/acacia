@@ -23,10 +23,11 @@ impl ScriptTest for AuthoringFrames {
             1 => {
                 acacia_test::engine::editor_route(
                     test,
-                    api::WORLD_WORLD_NODES_CREATE_NODE,
+                    api::EDITOR_SESSION_WORLD_NODES_CREATE_NODE,
                     json!({"options":{"name":"CaptureNode","dimension":"3d"}}),
                 )?;
-                let nodes = acacia_test::engine::editor_route(test, api::WORLD_WORLD_NODES_GET_ROOT_NODES, json!({}))?;
+                let nodes =
+                    acacia_test::engine::editor_route(test, api::EDITOR_SESSION_WORLD_NODES_GET_ROOT_NODES, json!({}))?;
                 self.node = nodes
                     .as_array()
                     .unwrap()
@@ -36,24 +37,24 @@ impl ScriptTest for AuthoringFrames {
                     .as_str()
                     .unwrap()
                     .into();
-                acacia_test::engine::editor_route(test, api::WORLD_SELECTION_SET, json!({"node":self.node}))?;
+                acacia_test::engine::editor_route(test, api::EDITOR_SESSION_SELECTION_SET, json!({"node":self.node}))?;
             }
             2 => {
                 acacia_test::engine::editor_route(
                     test,
-                    api::WORLD_WORLD_NODES_SET_TRANSFORM3_D,
+                    api::EDITOR_SESSION_WORLD_NODES_SET_TRANSFORM3D,
                     json!({"node":self.node,"transform":{
                         "position":[3.0,0.0,0.0],"rotation":[0.0,0.0,0.0,1.0],"scale":[1.0,1.0,1.0]
                     }}),
                 )?;
             }
             _ => {
-                acacia_test::engine::editor_route(test, api::UNDO_EDITOR_UNDO_UNDO, json!({}))?;
+                acacia_test::engine::editor_route(test, api::EDITOR_SESSION_UNDO_UNDO, json!({}))?;
             }
         }
         let transform = acacia_test::engine::editor_route(
             test,
-            api::WORLD_WORLD_NODES_GET_TRANSFORM3_D,
+            api::EDITOR_SESSION_WORLD_NODES_GET_TRANSFORM3D,
             json!({"node":self.node}),
         )?;
         let x = if test.frame() == 2 { 3.0 } else { 0.0 };

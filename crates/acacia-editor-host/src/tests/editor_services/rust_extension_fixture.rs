@@ -15,7 +15,7 @@ fn loaded() { record("loaded"); }
 #[on_code_initializing]
 fn initializing() {
     let editor = EditorContext::current().unwrap();
-    let selected = editor.invoke("Acacia.Editor.World.Selection.Nodes", json!({})).unwrap();
+    let selected = editor.invoke("Acacia.Editor.Session.Selection.Nodes", json!({})).unwrap();
     assert!(selected.is_array());
     editor.events.subscribe(EditorEventKind::SelectionChanged, |_| record("selection")).unwrap();
     record("initialized");
@@ -39,9 +39,9 @@ fn next() { record("shortcut"); }
 #[menu_item("Fixture/Rust Relay")]
 fn relay() {
     let editor = EditorContext::current().unwrap();
-    let commands = editor.invoke("Acacia.Editor.Windows.EditorCommands.GetRegisteredCommands", json!({})).unwrap();
+    let commands = editor.invoke("Acacia.Editor.Window.Commands.GetRegisteredCommands", json!({})).unwrap();
     assert!(commands.as_array().unwrap().iter().any(|command| command["id"] == "fixture.rust.shortcut"));
-    editor.invoke("Acacia.Editor.Windows.EditorCommands.Execute", json!({"commandId": "fixture.rust.shortcut"})).unwrap();
+    editor.invoke("Acacia.Editor.Window.Commands.Execute", json!({"commandId": "fixture.rust.shortcut"})).unwrap();
 }
 
 #[menu_item("Fixture/Rust Selection")]
@@ -50,6 +50,6 @@ fn selection_command() { record("selectionCommand"); }
 #[menu_item("Fixture/Rust Selection", validate = true)]
 fn selection_validator() -> bool {
     !EditorContext::current().unwrap()
-        .invoke("Acacia.Editor.World.Selection.Nodes", json!({})).unwrap()
+        .invoke("Acacia.Editor.Session.Selection.Nodes", json!({})).unwrap()
         .as_array().unwrap().is_empty()
 }

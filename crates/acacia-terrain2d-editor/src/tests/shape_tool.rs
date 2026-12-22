@@ -43,7 +43,7 @@ fn facade_forwards_to_the_same_host_tool_and_rejects_invalid_points() {
     let recorded = Rc::clone(&requests);
     let session = EditorPluginSession::new(move |route, arguments| {
         recorded.borrow_mut().push((route.to_owned(), arguments));
-        Ok(if route == api::TERRAIN2D_SHAPE_TOOL_GET_STATE {
+        Ok(if route == api::EDITOR_SESSION_TERRAIN2D_SHAPE_TOOL_GET_STATE {
             json!({"active": true, "selectedPoints": [1, 3]})
         } else {
             json!(null)
@@ -58,7 +58,10 @@ fn facade_forwards_to_the_same_host_tool_and_rejects_invalid_points() {
     let tool = TOOL.take().unwrap();
     let requests = requests.borrow();
     assert_eq!(requests.len(), 3);
-    assert_eq!(requests[2].0, api::TERRAIN2D_SHAPE_TOOL_SET_SELECTED_POINT);
+    assert_eq!(
+        requests[2].0,
+        api::EDITOR_SESSION_TERRAIN2D_SHAPE_TOOL_SET_SELECTED_POINT
+    );
     assert_eq!(requests[2].1, json!({"index": 3, "point": point()}));
     assert!(
         matches!(

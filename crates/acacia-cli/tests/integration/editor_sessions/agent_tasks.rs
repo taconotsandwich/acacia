@@ -72,7 +72,7 @@ async fn tool_outcome(client: &mut StdioClient, tool: &str, arguments: Value) ->
 async fn speed(client: &mut StdioClient, node: &str) -> f64 {
     let value = call(
         client,
-        api::INSPECTION_INSPECTOR_GET_VALUE,
+        api::EDITOR_SESSION_INSPECTOR_GET_VALUE,
         json!({ "node": node, "componentType": AGENT, "path": "speed" }),
     )
     .await
@@ -84,12 +84,16 @@ async fn speed(client: &mut StdioClient, node: &str) -> f64 {
 
 /// A world on disk holding one node with the navigation agent on it.
 async fn create_guard(client: &mut StdioClient) -> String {
-    call(client, api::WORLD_WORLD_DOCUMENT_NEW, json!({ "path": WORLD_PATH }))
-        .await
-        .unwrap();
+    call(
+        client,
+        api::EDITOR_SESSION_WORLD_DOCUMENT_NEW,
+        json!({ "path": WORLD_PATH }),
+    )
+    .await
+    .unwrap();
     let guard = call(
         client,
-        api::WORLD_WORLD_NODES_CREATE_NODE,
+        api::EDITOR_SESSION_WORLD_NODES_CREATE_NODE,
         json!({ "options": { "name": "Guard", "dimension": "3d" } }),
     )
     .await
@@ -97,7 +101,7 @@ async fn create_guard(client: &mut StdioClient) -> String {
     let guard = guard.as_str().expect("CreateNode returns the node id").to_owned();
     call(
         client,
-        api::INSPECTION_INSPECTOR_ATTACH_COMPONENT,
+        api::EDITOR_SESSION_INSPECTOR_ATTACH_COMPONENT,
         json!({ "node": guard, "componentType": AGENT }),
     )
     .await
@@ -109,7 +113,7 @@ async fn create_guard(client: &mut StdioClient) -> String {
 async fn an_agent_sets_a_value_takes_it_back_and_keeps_it_on_disk() {
     // The property route's descriptor matches the arguments used below.
     acacia_editor_protocol::ensure_editor_registry_with(|_| {});
-    let spec = route_spec(api::INSPECTION_INSPECTOR_SET_VALUE).unwrap();
+    let spec = route_spec(api::EDITOR_SESSION_INSPECTOR_SET_VALUE).unwrap();
     let arguments: Vec<&str> = spec.arguments.iter().map(|argument| argument.name).collect();
     assert_eq!(arguments, ["node", "nodes", "componentType", "path", "value"]);
 
@@ -119,7 +123,7 @@ async fn an_agent_sets_a_value_takes_it_back_and_keeps_it_on_disk() {
     assert_eq!(speed(&mut client, &guard).await, DEFAULT_SPEED);
     call(
         &mut client,
-        api::INSPECTION_INSPECTOR_SET_VALUE,
+        api::EDITOR_SESSION_INSPECTOR_SET_VALUE,
         json!({
             "node": guard, "componentType": AGENT, "path": "speed",
             "value": { "kind": "Value", "value": { "float": 0.25 } }
@@ -129,20 +133,28 @@ async fn an_agent_sets_a_value_takes_it_back_and_keeps_it_on_disk() {
     .unwrap();
     assert_eq!(speed(&mut client, &guard).await, 0.25);
 
-    call(&mut client, api::UNDO_EDITOR_UNDO_UNDO, json!({})).await.unwrap();
-    assert_eq!(speed(&mut client, &guard).await, DEFAULT_SPEED);
-    call(&mut client, api::UNDO_EDITOR_UNDO_REDO, json!({})).await.unwrap();
-    assert_eq!(speed(&mut client, &guard).await, 0.25);
-
-    call(&mut client, api::EDITOR_APPLICATION_SAVE_CURRENT_WORLD, json!({}))
+    call(&mut client, api::EDITOR_SESSION_UNDO_UNDO, json!({}))
         .await
         .unwrap();
-    let world = call(&mut client, api::WORLD_WORLD_DOCUMENT_CURRENT, json!({}))
+    assert_eq!(speed(&mut client, &guard).await, DEFAULT_SPEED);
+    call(&mut client, api::EDITOR_SESSION_UNDO_REDO, json!({}))
+        .await
+        .unwrap();
+    assert_eq!(speed(&mut client, &guard).await, 0.25);
+
+    call(
+        &mut client,
+        api::EDITOR_SESSION_APPLICATION_SAVE_CURRENT_WORLD,
+        json!({}),
+    )
+    .await
+    .unwrap();
+    let world = call(&mut client, api::EDITOR_SESSION_WORLD_DOCUMENT_CURRENT, json!({}))
         .await
         .unwrap();
     let dirty = call(
         &mut client,
-        api::WORLD_WORLD_DOCUMENT_IS_DIRTY,
+        api::EDITOR_SESSION_WORLD_DOCUMENT_IS_DIRTY,
         json!({ "id": world["id"] }),
     )
     .await
@@ -155,14 +167,14 @@ async fn an_agent_sets_a_value_takes_it_back_and_keeps_it_on_disk() {
     let (_session, mut client) = open(project.path()).await;
     call(
         &mut client,
-        api::WORLD_WORLD_DOCUMENT_OPEN,
+        api::EDITOR_SESSION_WORLD_DOCUMENT_OPEN,
         json!({ "path": WORLD_PATH }),
     )
     .await
     .unwrap();
     let guard = call(
         &mut client,
-        api::WORLD_WORLD_NODES_FIND_BY_NAME,
+        api::EDITOR_SESSION_WORLD_NODES_FIND_BY_NAME,
         json!({ "name": "Guard" }),
     )
     .await
@@ -175,10 +187,14 @@ async fn an_agent_sets_a_value_takes_it_back_and_keeps_it_on_disk() {
 #[tokio::test]
 async fn an_agents_failed_calls_leave_the_world_as_it_was() {
     async fn observe(client: &mut StdioClient, guard: &str) -> (Value, Value, f64) {
-        let node = call(client, api::WORLD_WORLD_NODES_GET_NODE, json!({ "node": guard }))
-            .await
-            .unwrap();
-        let undo = call(client, api::UNDO_EDITOR_UNDO_NEXT_UNDO_LABEL, json!({}))
+        let node = call(
+            client,
+            api::EDITOR_SESSION_WORLD_NODES_GET_NODE,
+            json!({ "node": guard }),
+        )
+        .await
+        .unwrap();
+        let undo = call(client, api::EDITOR_SESSION_UNDO_NEXT_UNDO_LABEL, json!({}))
             .await
             .unwrap();
         (node, undo, speed(client, guard).await)
@@ -189,7 +205,7 @@ async fn an_agents_failed_calls_leave_the_world_as_it_was() {
     let guard = create_guard(&mut client).await;
     let before = observe(&mut client, &guard).await;
 
-    let rename = api::WORLD_WORLD_NODES_RENAME;
+    let rename = api::EDITOR_SESSION_WORLD_NODES_RENAME;
     let mistyped = call(
         &mut client,
         &rename[..rename.len() - 1],
@@ -201,7 +217,7 @@ async fn an_agents_failed_calls_leave_the_world_as_it_was() {
     assert!(nameless.is_err(), "{nameless:?}");
     let wrong_kind = call(
         &mut client,
-        api::INSPECTION_INSPECTOR_SET_VALUE,
+        api::EDITOR_SESSION_INSPECTOR_SET_VALUE,
         json!({
             "node": guard, "componentType": AGENT, "path": "speed",
             "value": { "kind": "Value", "value": { "float": "fast" } }
@@ -217,9 +233,13 @@ async fn an_agents_failed_calls_leave_the_world_as_it_was() {
     call(&mut client, rename, json!({ "node": guard, "name": "Desk Guard" }))
         .await
         .unwrap();
-    let node = call(&mut client, api::WORLD_WORLD_NODES_GET_NODE, json!({ "node": guard }))
-        .await
-        .unwrap();
+    let node = call(
+        &mut client,
+        api::EDITOR_SESSION_WORLD_NODES_GET_NODE,
+        json!({ "node": guard }),
+    )
+    .await
+    .unwrap();
     assert_eq!(node["name"], "Desk Guard");
     client.shutdown().await;
 }

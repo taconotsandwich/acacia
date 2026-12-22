@@ -138,7 +138,7 @@ fn live_dispatch_validates_and_returns_refresh_and_dock_effects_without_a_fronte
     assert!(!response.is_success());
     services.session().borrow_mut().activate_tool("move");
     let request =
-        acacia_editor_protocol::EditorHostRequest::new(acacia_editor_protocol::routes::api::UNDO_EDITOR_UNDO_UNDO);
+        acacia_editor_protocol::EditorHostRequest::new(acacia_editor_protocol::routes::api::EDITOR_SESSION_UNDO_UNDO);
     let outcome = dispatch_line(&host, &services, metrics, &serde_json::to_string(&request).unwrap());
     assert!(
         outcome
@@ -148,12 +148,13 @@ fn live_dispatch_validates_and_returns_refresh_and_dock_effects_without_a_fronte
     );
     assert_eq!(services.session().borrow().snapshot().active_tool.as_str(), "select");
     assert!(!outcome.dock_changed);
-    let request =
-        acacia_editor_protocol::EditorHostRequest::new(acacia_editor_protocol::routes::api::DOCK_SELECT_PANEL)
-            .with_argument(
-                "panel",
-                acacia_editor_protocol::EditorHostValue::String(acacia_editor::panels::PROFILER.to_owned()),
-            );
+    let request = acacia_editor_protocol::EditorHostRequest::new(
+        acacia_editor_protocol::routes::api::EDITOR_WINDOW_DOCK_SELECT_PANEL,
+    )
+    .with_argument(
+        "panel",
+        acacia_editor_protocol::EditorHostValue::String(acacia_editor::panels::PROFILER.to_owned()),
+    );
     let outcome = dispatch_line(&host, &services, metrics, &serde_json::to_string(&request).unwrap());
     let response: acacia_editor_protocol::EditorHostResponse = serde_json::from_str(&outcome.line.json).unwrap();
     assert!(response.is_success());
@@ -245,7 +246,7 @@ fn build_player_route_starts_a_job_with_processors_around_it() {
         asset_preview: None,
         game_view: None,
     };
-    let request = EditorHostRequest::new(api::BUILD_BUILD_PLAYER).with_argument("target", "web".into());
+    let request = EditorHostRequest::new(api::PROJECT_BUILD).with_argument("target", "web".into());
     let refusal = "Build preprocessor Studio.Sign failed: no key";
     code.fail_builds(&[refusal]);
 
@@ -355,7 +356,7 @@ fn build_player_pipeline_async_enforces_package_and_starts_a_job() {
         "waitForCompletion".to_owned(),
         EditorHostValue::Bool(false),
     )]));
-    let request = EditorHostRequest::new(api::BUILD_BUILD_PLAYER)
+    let request = EditorHostRequest::new(api::PROJECT_BUILD)
         .with_argument("id", "linux-dev".into())
         .with_argument("options", options);
 
@@ -414,7 +415,7 @@ fn headless_services_capture_tracing_warnings_for_console_queries() {
             target: "acacia::test_headless_console",
             "headless tracing warning reaches console"
         );
-        let request = EditorHostRequest::new(api::DIAGNOSTICS_EDITOR_CONSOLE_GET_ENTRIES);
+        let request = EditorHostRequest::new(api::EDITOR_SESSION_CONSOLE_GET_ENTRIES);
         let response = services.dispatch(&host, metrics, &request);
         assert!(response.is_success(), "{response:?}");
         let entries = serde_json::to_value(&response.value).unwrap();

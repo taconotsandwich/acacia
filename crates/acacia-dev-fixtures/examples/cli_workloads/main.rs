@@ -341,7 +341,7 @@ fn measure_cli_workloads(acacia_bin: &Path, dotnet_dir: &Path, prepared_project:
         acacia_bin,
         &headless_project,
         dotnet_dir,
-        &["editor", "headless", "run", "Acacia.Editor.Headless.Snapshot"],
+        &["editor", "headless", "run", "Acacia.Editor.Session.Snapshot"],
     )?;
     validate_headless_snapshot_json(&headless_stdout)?;
 

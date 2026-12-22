@@ -132,7 +132,7 @@ async fn request_rejects_plain_routes_without_sending_and_names_run() {
     let dir = tempfile::tempdir().unwrap();
     let (socket, listener) = stub_socket(&dir);
     let mut proxy = EditorClient::new(socket);
-    for route in [api::HEADLESS_SNAPSHOT, "unknown.extension.command"] {
+    for route in [api::EDITOR_SESSION_SNAPSHOT, "unknown.extension.command"] {
         let error = proxy
             .request(&EditorHostRequest::new(route))
             .await

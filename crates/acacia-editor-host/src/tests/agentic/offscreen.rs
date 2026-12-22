@@ -19,7 +19,7 @@ fn a_session_with_no_device_says_so_at_each_capture_and_keeps_working() {
         .set(Err("Capture is unavailable: no device".into()))
         .unwrap();
     for _ in 0..2 {
-        let job = capture(&services, api::VIEWPORT_RENDER_FRAME);
+        let job = capture(&services, api::EDITOR_SESSION_VIEWPORT_RENDER_FRAME);
         assert_eq!(job["status"], "failed", "{job}");
         assert_eq!(job["result"]["error"]["message"], "Capture is unavailable: no device");
     }

@@ -36,7 +36,7 @@ pub(super) const PLAY_MONTAGE: &str = "acacia.behavior.task.game.play-montage";
 pub(super) const WAIT_TAG: &str = "acacia.behavior.task.game.wait-tag";
 pub(super) const IMMEDIATELY: &str = "acacia.behavior.task_enum.Game.Completion.Immediately";
 pub(super) const CONFLICT: &str = "behavior.task_claim_conflict";
-pub(super) const DEPENDENCIES: &str = "Acacia.Editor.Assets.EditorAssets.GetDependencies";
+pub(super) const DEPENDENCIES: &str = "Acacia.Editor.Session.Assets.GetDependencies";
 const MANIFEST: &str = r#"{
   "leaves": [],
   "tasks": [{

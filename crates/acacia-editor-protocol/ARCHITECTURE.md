@@ -12,8 +12,8 @@ Package: none. Zone: runtime.
 - Defines `EditorHostRequest`, `EditorHostResponse`, `EditorHostValue`
   and `EditorHostError` with their JSON encode and decode functions.
 - Declares every Rust-served route once as a `RouteSpec`: constant, api
-  name, kind, requirements, arguments, result, refresh targets and the
-  surface binding. Managed (C#) route names are listed beside them.
+  name, kind, scope, requirements, arguments, result, refresh targets
+  and surface. Lists the managed (C#) route and built-in tool names.
 - Merges package route groups from the process-wide `EditorRegistry`
   into `ROUTE_GROUPS` in a fixed order.
 - Defines the three agentic tools and their arguments, limits and the
@@ -41,7 +41,7 @@ Package: none. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | crate root | Envelope types, `JoinedFailuresError`, `join_failures`, `EditorRegistry`, `LinkedPackageEditor`, `install_editor_registry`, `ensure_editor_registry_with`, `editor_registry` |
-| `routes` | `RouteSpec`, `RouteKind`, `RouteSurface`, `RouteBinding`, `RouteRequirement`, `RefreshTarget`, `RouteArgumentError`, `route_specs`, `route_spec`, `route_ids`, `registry_fingerprint`, argument validation |
+| `routes` | `RouteSpec`, `RouteKind`, `RouteScope`, `RouteSurface`, `RouteBinding`, `RouteRequirement`, `RefreshTarget`, `RouteArgumentError`, `route_specs`, `route_spec`, `route_ids`, `registry_fingerprint`, argument validation |
 | `src/routes/registry/` | One file per route area with its `ROUTES` and `api` constants; `managed.rs` lists managed route ids; `ROUTE_GROUPS` |
 | `src/routes/live.rs`, `src/routes/undoable.rs`, `src/routes/similar.rs`, `src/routes/route_type.rs` | Live route arguments, `UndoableRoutes`, `similar_routes`, `RouteType` |
 | `agentic` | `editor_tool_definitions`, `ListArguments`, `RunArguments`, `ObserveArguments`, `SessionRegistration`; `src/agentic/catalog.rs` turns a `RouteSpec` into a tool descriptor |
@@ -55,9 +55,11 @@ Package: none. Zone: runtime.
 ## Key types
 
 - `RouteSpec`: one route's full description. `descriptor` feeds
-  `registry_fingerprint` (returned by `list`), and
-  `route_descriptor` turns it into an agentic tool with input and output
-  schemas.
+  `registry_fingerprint`, and `route_descriptor` turns it into an
+  agentic tool with input and output schemas.
+- `RouteScope`: what a route acts on: a project folder (`Project`), the
+  launcher (`Launcher`), one open project's session (`Session`) or a
+  headed editor's windows (`Window`). `list` gives it for each tool.
 - `RouteBinding`: which surface serves a route: the host session
   (`HostRoute`), the live windowed editor (`LiveRoute`), both
   (`Override`), or the socket transport surface (`AgenticRoute`, queried
@@ -77,25 +79,25 @@ Package: none. Zone: runtime.
   `find_editor` answers who holds a project's lock (`OpenEditor`).
 - `StartupFiles`: one project's startup directory: `current.json` (the
   latest start) and `last.json` (the last start that reached Ready).
-- `StartupReport`: the editor's side of a start. It applies each
-  `StartupEvent` to a `StartupSnapshot` and writes it; `disabled` reports
-  nothing.
+- `StartupReport`: applies each `StartupEvent` of the editor's start to
+  a `StartupSnapshot` and writes it; `disabled` reports nothing.
 
 ## Invariants and decisions
 
-1. Route names follow `Acacia.Editor.<Area>.<Service>.<Operation>`, and
-   each api string has exactly one literal in production code: its
-   registry constant.
+1. A route is named for its scope (`Acacia.Launcher`, `Acacia.Project`,
+   `Acacia.Editor.Session`, `Acacia.Editor.Window`), then
+   `<Service>.<Operation>` or the operation, never repeating the scope.
+   Wire verbs keep their own names. Each name has one production
+   literal, its constant: the name without `Acacia` in upper snake case.
 2. `registry_fingerprint` is a 64-bit FNV-1a digest of every descriptor
    in registry order, returned by `list` as `registryFingerprint`
    so a client can tell when the routes it holds differ from the host's.
-3. Only queries and the routes in `UndoableRoutes` may run inside an
-   atomic batch, whose rollback is one undo.
+3. Every route has exactly one scope. Only Session queries and undoable
+   Session routes may join an atomic batch, whose rollback is one undo.
 4. Every job route answers with one shape on every surface: a job id, or
    null when the work finished before the answer.
-5. Wire types have one definition, here; consumers import them from this
-   crate. Requests and responses reject unknown fields, and non-finite
-   numbers are refused rather than written as null.
+5. Wire types are defined only here. Requests and responses reject
+   unknown fields, and refuse non-finite numbers rather than write null.
 6. The registry is installed at most once; `ensure_editor_registry_with`
    builds it on first use.
 7. The editor never waits on its launcher. A step or verdict is on disk
@@ -129,16 +131,15 @@ Package: none. Zone: runtime.
 
 ## Testing
 
-- `src/tests/`: registry, envelope helpers, asset, build, callback,
-  event, field path, viewport and agentic session types; the job store on
-  a temporary project; who gets a project's editor lock and what its
-  record says; the launcher lock and control socket; the startup files,
+- `src/tests/`: registry, undoable routes, envelope helpers, asset, build,
+  callback, event, field path, viewport and agentic session types; the job
+  store on a temporary project; who gets a project's editor lock and what
+  its record says; the launcher lock and control socket; the startup files,
   snapshot updates and durations, and when the report writes.
-- `tests/integration/`: one binary covering wire shapes and value
-  accessors, route names, kinds, groups, result types, similar-name
-  hints, the fingerprint, the registry contract, and source scans that
-  keep route literals and wire types in this crate
-  (`registry_architecture`, `wire_ownership`).
+- `tests/integration/`: wire shapes, value accessors, route names,
+  kinds, groups, result types, similar-name hints, the fingerprint, the
+  registry contract, and source scans that keep route literals and wire
+  types here (`registry_architecture`, `wire_ownership`).
 - Steps: `breadth.acacia-editor-protocol`,
   `replay.route-registry-contract`, `replay.route-registry-architecture`.
 

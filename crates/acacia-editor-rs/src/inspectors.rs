@@ -164,7 +164,7 @@ impl FieldHandle {
     }
     fn get_value_for(&self, node: &str) -> Result<PropertyValue, InspectorFieldError> {
         let value = crate::EditorContext::current()?.invoke(
-            acacia_editor_protocol::routes::api::INSPECTION_INSPECTOR_GET_VALUE,
+            acacia_editor_protocol::routes::api::EDITOR_SESSION_INSPECTOR_GET_VALUE,
             json!({"node": node, "componentType": self.component, "path": self.path}),
         )?;
         serde_json::from_value(value).map_err(InspectorFieldError::from_decode_value)
@@ -189,7 +189,7 @@ impl FieldHandle {
     /// Set the field on every node, as one undo step.
     pub fn set_value(&self, value: PropertyValue) -> Result<(), InspectorFieldError> {
         crate::EditorContext::current()?.invoke(
-            acacia_editor_protocol::routes::api::INSPECTION_INSPECTOR_SET_VALUE,
+            acacia_editor_protocol::routes::api::EDITOR_SESSION_INSPECTOR_SET_VALUE,
             json!({"nodes": self.nodes, "componentType": self.component, "path": self.path, "value": value}),
         )?;
         Ok(())

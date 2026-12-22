@@ -7,29 +7,29 @@ fn empty_workspace_ux_contract_snapshot() {
     let snapshot = json!({
         "session": dispatch_json(
             &mut host,
-            EditorHostRequest::new("Acacia.Editor.EditorApplication.Session"),
+            EditorHostRequest::new("Acacia.Editor.Session.Application.Summary"),
         ),
         "snapshot": dispatch_json(
             &mut host,
-            EditorHostRequest::new("Acacia.Editor.Headless.Snapshot"),
+            EditorHostRequest::new("Acacia.Editor.Session.Snapshot"),
         ),
         "worldDocument": dispatch_json(
             &mut host,
-            EditorHostRequest::new("Acacia.Editor.World.WorldDocument.Current"),
+            EditorHostRequest::new("Acacia.Editor.Session.WorldDocument.Current"),
         ),
         "selection": {
             "nodes": dispatch_json(
                 &mut host,
-                EditorHostRequest::new("Acacia.Editor.World.Selection.Nodes"),
+                EditorHostRequest::new("Acacia.Editor.Session.Selection.Nodes"),
             ),
             "active": dispatch_json(
                 &mut host,
-                EditorHostRequest::new("Acacia.Editor.World.Selection.Active"),
+                EditorHostRequest::new("Acacia.Editor.Session.Selection.Active"),
             ),
         },
         "consoleEntries": dispatch_json(
             &mut host,
-            EditorHostRequest::new("Acacia.Editor.Diagnostics.EditorConsole.GetEntries"),
+            EditorHostRequest::new("Acacia.Editor.Session.Console.GetEntries"),
         ),
         "jobs": dispatch_json(
             &mut host,
@@ -57,7 +57,7 @@ fn populated_workspace_ux_contract_snapshot() {
     let root_id = first_node_id(&mut host);
     let actor_id = dispatch_string(
         &mut host,
-        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
+        EditorHostRequest::new("Acacia.Editor.Session.WorldNodes.CreateNode").with_argument(
             "options",
             object_value([
                 ("name", "Editor Dogfood Actor".into()),
@@ -76,17 +76,17 @@ fn populated_workspace_ux_contract_snapshot() {
     );
     dispatch_ok(
         &mut host,
-        EditorHostRequest::new("Acacia.Editor.World.Selection.Set").with_argument("node", actor_id.clone().into()),
+        EditorHostRequest::new("Acacia.Editor.Session.Selection.Set").with_argument("node", actor_id.clone().into()),
     );
     dispatch_ok(
         &mut host,
-        EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.AttachComponent")
+        EditorHostRequest::new("Acacia.Editor.Session.Inspector.AttachComponent")
             .with_argument("node", actor_id.clone().into())
             .with_argument("componentType", ux_actor_type()),
     );
     dispatch_ok(
         &mut host,
-        EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.SetValue")
+        EditorHostRequest::new("Acacia.Editor.Session.Inspector.SetValue")
             .with_argument("node", actor_id.clone().into())
             .with_argument("componentType", ux_actor_type())
             .with_argument("path", "gain".into())
@@ -100,19 +100,19 @@ fn populated_workspace_ux_contract_snapshot() {
     );
     dispatch_ok(
         &mut host,
-        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.CreateFolder")
+        EditorHostRequest::new("Acacia.Editor.Session.Assets.CreateFolder")
             .with_argument("parent", "".into())
             .with_argument("name", "dogfood".into()),
     );
     let material_id = dispatch_string(
         &mut host,
-        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.CreateMaterial")
+        EditorHostRequest::new("Acacia.Editor.Session.Assets.CreateMaterial")
             .with_argument("name", "dogfood_actor".into())
             .with_argument("baseColor", number_list([0.2, 0.4, 0.8, 1.0])),
     );
     dispatch_ok(
         &mut host,
-        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.SetLabels")
+        EditorHostRequest::new("Acacia.Editor.Session.Assets.SetLabels")
             .with_argument("id", material_id.into())
             .with_argument(
                 "labels",
@@ -121,28 +121,27 @@ fn populated_workspace_ux_contract_snapshot() {
     );
     let _ = dispatch_json(
         &mut host,
-        EditorHostRequest::new("Acacia.Editor.Diagnostics.EditorConsole.Execute")
-            .with_argument("commandLine", "help".into()),
+        EditorHostRequest::new("Acacia.Editor.Session.Console.Execute").with_argument("commandLine", "help".into()),
     );
 
     let snapshot = json!({
         "snapshot": dispatch_json(
             &mut host,
-            EditorHostRequest::new("Acacia.Editor.Headless.Snapshot"),
+            EditorHostRequest::new("Acacia.Editor.Session.Snapshot"),
         ),
         "inspectSelected": dispatch_json(
             &mut host,
-            EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.Inspect")
+            EditorHostRequest::new("Acacia.Editor.Session.Inspector.Inspect")
                 .with_argument("node", actor_id.into()),
         ),
         "assetsRoot": dispatch_json(
             &mut host,
-            EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.GetAssets")
+            EditorHostRequest::new("Acacia.Editor.Session.Assets.GetAssets")
                 .with_argument("folder", "".into()),
         ),
         "consoleCommands": dispatch_json(
             &mut host,
-            EditorHostRequest::new("Acacia.Editor.Diagnostics.EditorConsole.GetCommands"),
+            EditorHostRequest::new("Acacia.Editor.Session.Console.GetCommands"),
         ),
     });
 

@@ -433,7 +433,7 @@ impl PlayPresentation {
     /// project the resulting runtime snapshot onto the scene view; the Game
     /// View shows the frame the session drew. Unlike the toolbar/live
     /// adapters, this accepts both Playing and Paused, matching
-    /// `EditorApplication.StepFrame` exactly.
+    /// `Session.Application.StepFrame` exactly.
     pub fn step(
         &self,
         surface: Option<RenderBufferMetrics>,

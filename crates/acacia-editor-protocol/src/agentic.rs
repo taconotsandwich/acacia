@@ -1,6 +1,8 @@
+use crate::routes::api::{EDITOR_SESSION_JOBS_CANCEL, EDITOR_SESSION_STATUS, PROJECT_JOBS_READ_ARTIFACT};
 use acacia_scripting_tools::{AgenticCall, AgenticError, empty_arguments};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::sync::LazyLock;
 
 mod catalog;
 pub use catalog::route_descriptor;
@@ -34,6 +36,26 @@ pub struct AgenticToolDefinition {
     pub description: &'static str,
     pub schema: Value,
 }
+
+static RUN_DESCRIPTION: LazyLock<String> = LazyLock::new(|| {
+    format!(
+        "Submit one operation or an ordered batch and return its jobId immediately. Observe that job \
+         until its status is terminal: succeeded, failed, cancelled, abandoned or interrupted. \
+         {EDITOR_SESSION_JOBS_CANCEL}, {PROJECT_JOBS_READ_ARTIFACT} and {EDITOR_SESSION_STATUS} answer at \
+         once instead. Batches await each step and stop on the first failure; previous edits remain applied \
+         unless atomic is set. A truncated result names an artifact to read with \
+         {PROJECT_JOBS_READ_ARTIFACT}; never replay an edit with an uncertain outcome."
+    )
+});
+
+static OBSERVE_DESCRIPTION: LazyLock<String> = LazyLock::new(|| {
+    format!(
+        "Read bounded session events. Carry cursor forward; gap=true means events were evicted. \
+         A cursor from another session is rejected. Pass jobId to read retained status and results, \
+         including after reconnecting or after the session has ended. Cancel through the run tool with \
+         operation {EDITOR_SESSION_JOBS_CANCEL}."
+    )
+});
 
 pub fn editor_tool_definitions() -> [AgenticToolDefinition; 3] {
     let call = serde_json::json!({
@@ -85,15 +107,16 @@ pub fn editor_tool_definitions() -> [AgenticToolDefinition; 3] {
                 "type": "boolean",
                 "description": concat!(
                     "Run every step in one tick as one undo step, and take them all back if one fails. ",
-                    "Jobs, tools that await and operations that cannot be undone are refused."
+                    "An atomic batch may call only session-scoped routes that are queries or that one undo ",
+                    "takes back; jobs and tools that await are refused."
                 )
             },
             "expectRevision": {
                 "type": "integer",
                 "minimum": 0,
-                "description": concat!(
-                    "Start only if the world is at this revision, the one session.status and world.changed report; ",
-                    "otherwise fail with code conflict."
+                "description": format!(
+                    "Start only if the world is at this revision, the one {EDITOR_SESSION_STATUS} and \
+                     world.changed report; otherwise fail with code conflict."
                 )
             }
         },
@@ -141,23 +164,12 @@ pub fn editor_tool_definitions() -> [AgenticToolDefinition; 3] {
         },
         AgenticToolDefinition {
             name: "run",
-            description: concat!(
-                "Submit one operation or an ordered batch and return its jobId immediately. Observe that job ",
-                "until its status is terminal: succeeded, failed, cancelled, abandoned or interrupted. ",
-                "jobs.cancel, jobs.artifact and session.status answer at once instead. Batches await each step ",
-                "and stop on the first failure; previous edits remain applied unless atomic is set. A truncated ",
-                "result names an artifact to read with jobs.artifact; never replay an edit with an uncertain outcome."
-            ),
+            description: &RUN_DESCRIPTION,
             schema: run_schema,
         },
         AgenticToolDefinition {
             name: "observe",
-            description: concat!(
-                "Read bounded session events. Carry cursor forward; gap=true means events were evicted. ",
-                "A cursor from another session is rejected. Pass jobId to read retained status and results, ",
-                "including after reconnecting or after the session has ended. Cancel through the run tool with ",
-                "operation jobs.cancel."
-            ),
+            description: &OBSERVE_DESCRIPTION,
             schema: observe_schema,
         },
     ]

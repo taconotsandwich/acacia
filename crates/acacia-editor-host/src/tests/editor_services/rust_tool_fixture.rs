@@ -22,7 +22,7 @@ impl EditorTool for RustPaint {
             ToolPointerPhase::Down => {
                 record("tool:down");
                 self.strokes += 1;
-                EditorContext::current()?.invoke("Acacia.Editor.World.WorldNodes.CreateNode", json!({"options": {"name": "Rust tool node", "dimension": "general"}}))?;
+                EditorContext::current()?.invoke("Acacia.Editor.Session.WorldNodes.CreateNode", json!({"options": {"name": "Rust tool node", "dimension": "general"}}))?;
                 Ok(ToolResponse::Captured)
             }
             ToolPointerPhase::Drag => { record("tool:drag"); Ok(ToolResponse::Handled) }

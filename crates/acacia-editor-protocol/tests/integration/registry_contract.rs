@@ -3,15 +3,54 @@ use std::collections::BTreeMap;
 use acacia_editor_protocol::{
     EditorHostValue,
     routes::{
-        LiveArguments, RouteArgumentError, RouteKind, TimelineScrubAction, api, job_finished_value, job_start_value,
-        route_spec, validate_live_arguments,
+        LiveArguments, RouteArgumentError, RouteKind, RouteScope, TimelineScrubAction, agentic_route_specs, api,
+        job_finished_value, job_start_value, route_spec, route_specs, validate_live_arguments,
     },
 };
+
+/// The label a descriptor and `list` give each scope. An exhaustive match, so a
+/// new scope has to name its label here.
+fn scope_label(scope: RouteScope) -> &'static str {
+    match scope {
+        RouteScope::Project => "project",
+        RouteScope::Launcher => "launcher",
+        RouteScope::Session => "session",
+        RouteScope::Window => "window",
+    }
+}
+
+#[test]
+fn every_route_describes_its_one_scope() {
+    crate::initialize_editor_registry();
+    for spec in route_specs().chain(agentic_route_specs()) {
+        let EditorHostValue::Object(descriptor) = spec.descriptor() else {
+            panic!("{}: a route descriptor must be an object", spec.api);
+        };
+        assert_eq!(
+            descriptor.get("scope"),
+            Some(&scope_label(spec.scope).into()),
+            "{}",
+            spec.api
+        );
+    }
+    for (api, scope) in [
+        (api::PROJECT_BUILD, RouteScope::Project),
+        (api::LAUNCHER_PROJECTS_LIST, RouteScope::Launcher),
+        (api::EDITOR_SESSION_WORLD_NODES_CREATE_NODE, RouteScope::Session),
+        (api::EDITOR_SESSION_VIEWPORT_RENDER_FRAME, RouteScope::Session),
+        (api::EDITOR_WINDOW_DOCK_SELECT_PANEL, RouteScope::Window),
+    ] {
+        assert_eq!(route_spec(api).unwrap().scope, scope, "{api}");
+    }
+}
 
 #[test]
 fn live_render_dimensions_are_an_all_or_none_pair() {
     crate::initialize_editor_registry();
-    for api in [api::VIEWPORT_RENDER_FRAME, api::GAME_VIEW_RENDER_FRAME] {
+    for api in [
+        api::EDITOR_SESSION_VIEWPORT_RENDER_FRAME,
+        api::EDITOR_SESSION_GAME_VIEW_RENDER_FRAME,
+    ] {
         let spec = route_spec(api).unwrap();
         let width_only = BTreeMap::from([("width".to_string(), EditorHostValue::I64(640))]);
         assert!(matches!(
@@ -57,14 +96,14 @@ fn a_live_render_without_dimensions_keeps_the_panel_size() {
     crate::initialize_editor_registry();
     let none = BTreeMap::new();
     assert_eq!(
-        validate_live_arguments(route_spec(api::VIEWPORT_RENDER_FRAME).unwrap(), &none).unwrap(),
+        validate_live_arguments(route_spec(api::EDITOR_SESSION_VIEWPORT_RENDER_FRAME).unwrap(), &none).unwrap(),
         LiveArguments::ViewportRenderFrame {
             width: None,
             height: None
         }
     );
     assert_eq!(
-        validate_live_arguments(route_spec(api::GAME_VIEW_RENDER_FRAME).unwrap(), &none).unwrap(),
+        validate_live_arguments(route_spec(api::EDITOR_SESSION_GAME_VIEW_RENDER_FRAME).unwrap(), &none).unwrap(),
         LiveArguments::GameViewRenderFrame {
             width: None,
             height: None
@@ -75,7 +114,7 @@ fn a_live_render_without_dimensions_keeps_the_panel_size() {
 #[test]
 fn a_timeline_scrub_time_is_finite_and_non_negative() {
     crate::initialize_editor_registry();
-    let spec = route_spec(api::LIVE_TIMELINE_SCRUB).unwrap();
+    let spec = route_spec(api::EDITOR_WINDOW_TIMELINE_SCRUB).unwrap();
     let scrub = |time: f64| {
         let arguments = BTreeMap::from([
             ("action".to_string(), EditorHostValue::from("begin")),
@@ -102,7 +141,7 @@ fn a_timeline_scrub_time_is_finite_and_non_negative() {
 #[test]
 fn live_input_empty_string_releases_every_key() {
     crate::initialize_editor_registry();
-    let spec = route_spec(api::GAME_VIEW_SEND_INPUT).unwrap();
+    let spec = route_spec(api::EDITOR_WINDOW_GAME_VIEW_SEND_INPUT).unwrap();
     let arguments = BTreeMap::from([("keys".to_string(), EditorHostValue::String(String::new()))]);
     assert_eq!(
         validate_live_arguments(spec, &arguments).unwrap(),
@@ -114,13 +153,16 @@ fn live_input_empty_string_releases_every_key() {
 fn command_value_metadata_matches_live_success_values() {
     crate::initialize_editor_registry();
     for (api, result) in [
-        (api::GAME_VIEW_SEND_TEXT, "object { queuedText: string, playing: bool }"),
         (
-            api::GAME_VIEW_SEND_INPUT,
+            api::EDITOR_WINDOW_GAME_VIEW_SEND_TEXT,
+            "object { queuedText: string, playing: bool }",
+        ),
+        (
+            api::EDITOR_WINDOW_GAME_VIEW_SEND_INPUT,
             "object { queuedKeys: list<string>, playing: bool }",
         ),
-        (api::DOCK_SELECT_PANEL, "object { panel: string }"),
-        (api::LIVE_SELECT_ASSET, "object { selected: string }"),
+        (api::EDITOR_WINDOW_DOCK_SELECT_PANEL, "object { panel: string }"),
+        (api::EDITOR_WINDOW_ASSETS_SELECT, "object { selected: string }"),
     ] {
         let spec = route_spec(api).unwrap();
         assert_eq!(spec.kind, RouteKind::CommandValue);
@@ -139,11 +181,7 @@ fn job_routes_answer_with_one_shape_on_every_surface() {
         assert_eq!(value.get("jobId"), Some(&expected));
         assert_eq!(value.get("message"), Some(&"started".into()));
     }
-    for api in [
-        api::BUILD_BUILD_SCRIPTS,
-        api::BUILD_BUILD_PLAYER,
-        api::ASSETS_EDITOR_ASSETS_IMPORT,
-    ] {
+    for api in [api::PROJECT_SCRIPTS_BUILD, api::PROJECT_BUILD, api::PROJECT_IMPORT] {
         let spec = route_spec(api).unwrap();
         assert_eq!(spec.kind, RouteKind::Job, "{api}");
         assert!(
@@ -161,25 +199,30 @@ fn job_routes_answer_with_one_shape_on_every_surface() {
 }
 
 #[test]
-fn atomic_batches_admit_queries_and_undoable_routes_only() {
+fn atomic_batches_admit_session_queries_and_undoable_routes_only() {
     crate::initialize_editor_registry();
     for api in [
-        api::WORLD_WORLD_NODES_CREATE_NODE,
-        api::INSPECTION_INSPECTOR_SET_VALUE,
-        api::ASSETS_EDITOR_ASSETS_WRITE_BYTES,
-        api::WORLD_WORLD_NODES_GET_NODE,
+        api::EDITOR_SESSION_WORLD_NODES_CREATE_NODE,
+        api::EDITOR_SESSION_INSPECTOR_SET_VALUE,
+        api::EDITOR_SESSION_ASSETS_WRITE_BYTES,
+        api::EDITOR_SESSION_WORLD_NODES_GET_NODE,
     ] {
         assert!(route_spec(api).unwrap().rolls_back(), "{api}");
     }
     for api in [
-        api::WORLD_SELECTION_SET,
-        api::WORLD_WORLD_DOCUMENT_SAVE,
-        api::UNDO_EDITOR_UNDO_UNDO,
-        api::UNDO_EDITOR_UNDO_CLEAR,
-        api::ASSETS_EDITOR_ASSETS_DELETE,
-        api::BUILD_BUILD_PLAYER,
-        api::ASSETS_EDITOR_ASSETS_IMPORT,
+        api::EDITOR_SESSION_SELECTION_SET,
+        api::EDITOR_SESSION_WORLD_DOCUMENT_SAVE,
+        api::EDITOR_SESSION_UNDO_UNDO,
+        api::EDITOR_SESSION_UNDO_CLEAR,
+        api::EDITOR_SESSION_ASSETS_DELETE,
+        api::PROJECT_BUILD,
+        api::PROJECT_IMPORT,
+        api::LAUNCHER_PROJECTS_LIST,
+        api::EDITOR_WINDOW_GAME_VIEW_INPUT_STATE,
     ] {
         assert!(!route_spec(api).unwrap().rolls_back(), "{api}");
+    }
+    for spec in route_specs().filter(|spec| spec.rolls_back()) {
+        assert_eq!(spec.scope, RouteScope::Session, "{}", spec.api);
     }
 }

@@ -42,36 +42,35 @@ fn opened_project_edit_save_play_and_replay_agree_across_threading_modes() {
     };
 
     let open = |project: &std::path::Path| {
-        EditorHostRequest::new(api::LAUNCHER_LAUNCHER_OPEN_PROJECT)
-            .with_argument("path", project.display().to_string().into())
+        EditorHostRequest::new(api::LAUNCHER_EDITOR_START).with_argument("path", project.display().to_string().into())
     };
     compare(open(&threaded_project), open(&direct_project));
 
     let node_id = driver.handle.read().snapshot.nodes[0].id.clone();
     let requests = [
-        EditorHostRequest::new(api::WORLD_SELECTION_SET).with_argument("node", node_id.clone().into()),
-        EditorHostRequest::new(api::WORLD_WORLD_NODES_RENAME)
+        EditorHostRequest::new(api::EDITOR_SESSION_SELECTION_SET).with_argument("node", node_id.clone().into()),
+        EditorHostRequest::new(api::EDITOR_SESSION_WORLD_NODES_RENAME)
             .with_argument("node", node_id.clone().into())
             .with_argument("name", "ThreadedRoot".into()),
-        EditorHostRequest::new(api::WORLD_WORLD_NODES_GET_NODE).with_argument("node", node_id.into()),
-        EditorHostRequest::new(api::UNDO_EDITOR_UNDO_UNDO),
-        EditorHostRequest::new(api::WORLD_WORLD_NODES_GET_ROOT_NODES),
-        EditorHostRequest::new(api::UNDO_EDITOR_UNDO_REDO),
-        EditorHostRequest::new(api::EDITOR_APPLICATION_SAVE_CURRENT_WORLD),
-        EditorHostRequest::new(api::HEADLESS_SNAPSHOT),
-        EditorHostRequest::new(api::EDITOR_APPLICATION_ENTER_PLAY_MODE),
-        EditorHostRequest::new(api::EDITOR_APPLICATION_PAUSE_PLAY_MODE),
-        EditorHostRequest::new(api::EDITOR_APPLICATION_PLAY_MODE_STATE),
-        EditorHostRequest::new(api::EDITOR_APPLICATION_STEP_FRAME).with_argument("frames", 1_u64.into()),
-        EditorHostRequest::new(api::EDITOR_APPLICATION_PLAY_STATE_SNAPSHOT),
-        EditorHostRequest::new(api::EDITOR_APPLICATION_EXIT_PLAY_MODE),
-        EditorHostRequest::new(api::EDITOR_APPLICATION_PLAY_MODE_STATE),
+        EditorHostRequest::new(api::EDITOR_SESSION_WORLD_NODES_GET_NODE).with_argument("node", node_id.into()),
+        EditorHostRequest::new(api::EDITOR_SESSION_UNDO_UNDO),
+        EditorHostRequest::new(api::EDITOR_SESSION_WORLD_NODES_GET_ROOT_NODES),
+        EditorHostRequest::new(api::EDITOR_SESSION_UNDO_REDO),
+        EditorHostRequest::new(api::EDITOR_SESSION_APPLICATION_SAVE_CURRENT_WORLD),
+        EditorHostRequest::new(api::EDITOR_SESSION_SNAPSHOT),
+        EditorHostRequest::new(api::EDITOR_SESSION_APPLICATION_ENTER_PLAY_MODE),
+        EditorHostRequest::new(api::EDITOR_SESSION_APPLICATION_PAUSE_PLAY_MODE),
+        EditorHostRequest::new(api::EDITOR_SESSION_APPLICATION_PLAY_MODE_STATE),
+        EditorHostRequest::new(api::EDITOR_SESSION_APPLICATION_STEP_FRAME).with_argument("frames", 1_u64.into()),
+        EditorHostRequest::new(api::EDITOR_SESSION_APPLICATION_PLAY_STATE_SNAPSHOT),
+        EditorHostRequest::new(api::EDITOR_SESSION_APPLICATION_EXIT_PLAY_MODE),
+        EditorHostRequest::new(api::EDITOR_SESSION_APPLICATION_PLAY_MODE_STATE),
     ];
     for request in requests {
         let expected_play_state = match request.api.as_str() {
-            api::EDITOR_APPLICATION_ENTER_PLAY_MODE => Some(PlaySessionState::Playing),
-            api::EDITOR_APPLICATION_PAUSE_PLAY_MODE => Some(PlaySessionState::Paused),
-            api::EDITOR_APPLICATION_EXIT_PLAY_MODE => Some(PlaySessionState::Stopped),
+            api::EDITOR_SESSION_APPLICATION_ENTER_PLAY_MODE => Some(PlaySessionState::Playing),
+            api::EDITOR_SESSION_APPLICATION_PAUSE_PLAY_MODE => Some(PlaySessionState::Paused),
+            api::EDITOR_SESSION_APPLICATION_EXIT_PLAY_MODE => Some(PlaySessionState::Stopped),
             _ => None,
         };
         compare(request.clone(), request);

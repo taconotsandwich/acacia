@@ -11,10 +11,10 @@ fn host_routes_launcher_open_project_and_recents() {
     let mut host = EditorFixture::with_parts(EditorSession::new(), launcher);
 
     let opened = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Launcher.Launcher.OpenProject")
+        EditorHostRequest::new("Acacia.Launcher.Editor.Start")
             .with_argument("path", project_dir.display().to_string().into()),
     );
-    let recents_response = host.dispatch(EditorHostRequest::new("Acacia.Editor.Launcher.Launcher.RecentProjects"));
+    let recents_response = host.dispatch(EditorHostRequest::new("Acacia.Launcher.Projects.List"));
 
     assert!(opened.is_success());
     assert_eq!(host.session.snapshot().project_name, "sample-project");
@@ -43,11 +43,11 @@ fn launcher_project_routes_preflight_before_disk_or_recents_side_effects() {
     let mut fixture = EditorFixture::with_parts(session, LauncherService::with_recents_path(&recents));
 
     let open_response = fixture.dispatch(
-        EditorHostRequest::new(api::LAUNCHER_LAUNCHER_OPEN_PROJECT)
+        EditorHostRequest::new(api::LAUNCHER_EDITOR_START)
             .with_argument("path", open_candidate.display().to_string().into()),
     );
     let create_response = fixture.dispatch(
-        EditorHostRequest::new(api::LAUNCHER_LAUNCHER_CREATE_PROJECT)
+        EditorHostRequest::new(api::LAUNCHER_PROJECTS_CREATE)
             .with_argument("path", create_candidate.display().to_string().into()),
     );
 
@@ -82,11 +82,11 @@ fn launcher_project_routes_leave_session_disk_and_recents_untouched_on_prepare_f
     let mut fixture = EditorFixture::with_parts(session, LauncherService::with_recents_path(&recents));
 
     let open_response = fixture.dispatch(
-        EditorHostRequest::new(api::LAUNCHER_LAUNCHER_OPEN_PROJECT)
+        EditorHostRequest::new(api::LAUNCHER_EDITOR_START)
             .with_argument("path", open_candidate.display().to_string().into()),
     );
     let create_response = fixture.dispatch(
-        EditorHostRequest::new(api::LAUNCHER_LAUNCHER_CREATE_PROJECT)
+        EditorHostRequest::new(api::LAUNCHER_PROJECTS_CREATE)
             .with_argument("path", create_candidate.display().to_string().into()),
     );
 
@@ -121,7 +121,7 @@ fn host_reapplies_component_manifest_after_open_project() {
     host.session.set_component_manifest(audio_listener_manifest());
 
     let opened = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Launcher.Launcher.OpenProject")
+        EditorHostRequest::new("Acacia.Launcher.Editor.Start")
             .with_argument("path", project_dir.display().to_string().into()),
     );
     assert!(opened.is_success());
@@ -162,9 +162,7 @@ fn host_engine_packages_routes_list_and_write_requested_packages() {
         .cloned();
     let mut host = EditorFixture::with_session(session);
 
-    let listed = host.dispatch(EditorHostRequest::new(
-        "Acacia.Editor.Packages.EnginePackages.GetPackages",
-    ));
+    let listed = host.dispatch(EditorHostRequest::new("Acacia.Project.EnginePackages.List"));
     assert!(listed.is_success(), "GetPackages failed: {listed:?}");
     let EditorHostValue::Object(fields) = listed.value.unwrap() else {
         panic!("GetPackages should return an object");
@@ -191,7 +189,7 @@ fn host_engine_packages_routes_list_and_write_requested_packages() {
     );
 
     let set = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Packages.EnginePackages.SetEnabled").with_argument(
+        EditorHostRequest::new("Acacia.Project.EnginePackages.SetEnabled").with_argument(
             "enabled",
             EditorHostValue::List(vec![
                 "acacia-ui".into(),
@@ -272,7 +270,7 @@ fn host_engine_packages_set_rolls_back_disk_and_session_when_refresh_fails() {
     let original_store = import_store_tree(&project_dir);
 
     let response = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Packages.EnginePackages.SetEnabled")
+        EditorHostRequest::new("Acacia.Project.EnginePackages.SetEnabled")
             .with_argument("enabled", EditorHostValue::List(vec!["acacia-import-obj".into()])),
     );
 
@@ -318,7 +316,7 @@ fn host_engine_packages_set_rolls_back_when_candidate_service_rejects_the_regist
     std::fs::write(&source, b"package-owned-source").unwrap();
     let mut host = EditorFixture::with_session(session);
     let enabled = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Packages.EnginePackages.SetEnabled")
+        EditorHostRequest::new("Acacia.Project.EnginePackages.SetEnabled")
             .with_argument("enabled", EditorHostValue::List(vec!["acacia-import-obj".into()])),
     );
     assert!(enabled.is_success(), "initial package enable failed: {enabled:?}");
@@ -328,7 +326,7 @@ fn host_engine_packages_set_rolls_back_when_candidate_service_rejects_the_regist
     let original_snapshot = host.session.snapshot();
 
     let response = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Packages.EnginePackages.SetEnabled")
+        EditorHostRequest::new("Acacia.Project.EnginePackages.SetEnabled")
             .with_argument("enabled", EditorHostValue::List(Vec::new())),
     );
 
@@ -379,7 +377,7 @@ fn host_engine_packages_set_rejects_dirty_asset_state_without_side_effects() {
     assert!(original_snapshot.can_undo);
 
     let response = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Packages.EnginePackages.SetEnabled")
+        EditorHostRequest::new("Acacia.Project.EnginePackages.SetEnabled")
             .with_argument("enabled", EditorHostValue::List(vec!["acacia-import-obj".into()])),
     );
 
@@ -407,7 +405,7 @@ fn host_engine_packages_set_rejects_active_play_without_side_effects() {
     let original_store = import_store_tree(&project_dir);
 
     let response = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Packages.EnginePackages.SetEnabled")
+        EditorHostRequest::new("Acacia.Project.EnginePackages.SetEnabled")
             .with_argument("enabled", EditorHostValue::List(vec!["acacia-import-obj".into()])),
     );
 
@@ -427,7 +425,7 @@ fn host_engine_packages_set_rejects_required_engine_package() {
     let mut host = EditorFixture::with_session(session);
 
     let response = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Packages.EnginePackages.SetEnabled")
+        EditorHostRequest::new("Acacia.Project.EnginePackages.SetEnabled")
             .with_argument("enabled", EditorHostValue::List(vec!["acacia-core".into()])),
     );
 
@@ -441,7 +439,7 @@ fn host_reports_missing_routes_and_bad_arguments() {
     let missing = host.dispatch(EditorHostRequest::new("missing.route"));
     assert_eq!(missing.error.unwrap().kind, EditorHostErrorKind::MissingRoute);
 
-    let invalid = host.dispatch(EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.Import"));
+    let invalid = host.dispatch(EditorHostRequest::new("Acacia.Project.Import"));
     assert_eq!(invalid.error.unwrap().kind, EditorHostErrorKind::InvalidArguments);
 }
 
@@ -454,13 +452,13 @@ fn host_lists_builtin_importer_descriptors() {
     let mut host = EditorFixture::with_parts(EditorSession::new(), launcher);
 
     let opened = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Launcher.Launcher.OpenProject")
+        EditorHostRequest::new("Acacia.Launcher.Editor.Start")
             .with_argument("path", project_dir.display().to_string().into()),
     );
     assert!(opened.is_success());
 
     let response = host.dispatch(EditorHostRequest::new(
-        "Acacia.Editor.Assets.AssetImporterRegistry.GetImporters",
+        "Acacia.Editor.Session.AssetImporterRegistry.GetImporters",
     ));
 
     let Some(EditorHostValue::List(importers)) = response.value else {

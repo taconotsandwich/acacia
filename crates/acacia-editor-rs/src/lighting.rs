@@ -40,7 +40,7 @@ pub struct EditorLighting;
 impl EditorLighting {
     pub fn bake_reflections() -> Result<u64, EditorLightingError> {
         EditorContext::current()?
-            .invoke(api::AUTHORING_LIGHTING_BAKE_REFLECTIONS, json!({}))?
+            .invoke(api::EDITOR_SESSION_LIGHTING_BAKE_REFLECTIONS, json!({}))?
             .as_u64()
             .ok_or(EditorLightingError::MissingJobId)
     }
@@ -48,14 +48,14 @@ impl EditorLighting {
     pub fn bake_scene(profile_path: Option<&str>) -> Result<u64, EditorLightingError> {
         let arguments = profile_path.map_or_else(|| json!({}), |profile| json!({"profile": profile}));
         EditorContext::current()?
-            .invoke(api::AUTHORING_LIGHTING_BAKE_SCENE, arguments)?
+            .invoke(api::PROJECT_LIGHTING_BAKE, arguments)?
             .as_u64()
             .ok_or(EditorLightingError::MissingJobId)
     }
 
     pub fn cancel(job_id: u64) -> Result<(), EditorLightingError> {
         EditorContext::current()?
-            .invoke(api::DIAGNOSTICS_JOBS_CANCEL, json!({"id": job_id}))
+            .invoke(api::EDITOR_SESSION_DIAGNOSTICS_CANCEL_JOB, json!({"id": job_id}))
             .map(|_| ())
             .map_err(Into::into)
     }

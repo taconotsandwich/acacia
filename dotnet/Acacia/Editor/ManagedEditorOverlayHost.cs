@@ -20,10 +20,10 @@ internal sealed class ManagedEditorOverlayHost
         {
             switch (request.Api)
             {
-                case EditorRoutes.VIEWPORTS_EDITOR_OVERLAY_REGISTRY_REGISTER:
+                case Routes.EDITOR_WINDOW_OVERLAY_REGISTRY_REGISTER:
                     response = Register(request);
                     return true;
-                case EditorRoutes.VIEWPORTS_EDITOR_OVERLAY_REGISTRY_GET_REGISTERED_OVERLAYS:
+                case Routes.EDITOR_WINDOW_OVERLAY_REGISTRY_GET_REGISTERED_OVERLAYS:
                     response = EditorHostResponse.Success(
                         _registrations.Values.Select(registration => registration.Descriptor).ToArray()
                     );

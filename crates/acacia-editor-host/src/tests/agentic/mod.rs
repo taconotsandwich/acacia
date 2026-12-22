@@ -26,7 +26,7 @@ fn create(name: String) -> Result<Value, AgenticError> {
     EditorContext::current()
         .and_then(|context| {
             context.invoke(
-                routes::api::WORLD_WORLD_NODES_CREATE_NODE,
+                routes::api::EDITOR_SESSION_WORLD_NODES_CREATE_NODE,
                 json!({"options":{"name":name,"dimension":"general"}}),
             )
         })
@@ -140,10 +140,52 @@ fn typed_tools_mutate_the_owning_session_and_batches_stop_without_rollback() {
 }
 
 #[test]
+fn list_gives_the_scope_of_every_route_and_session_tool() {
+    let services = fixture();
+    for schema in [false, true] {
+        let listed = |operation: &str| {
+            let response = invoke(&services, "list", json!({"operation":operation,"schema":schema}));
+            assert!(response.is_success(), "{operation}: {response:?}");
+            let listed = serde_json::to_value(response.value).unwrap();
+            assert_eq!(listed["tools"][0]["name"], operation);
+            assert_eq!(listed["tools"][0]["inputSchema"].is_object(), schema);
+            listed["tools"][0]["scope"].clone()
+        };
+        for (operation, scope) in [
+            (routes::api::EDITOR_SESSION_WORLD_NODES_CREATE_NODE, "session"),
+            (routes::api::PROJECT_BUILD, "project"),
+            (routes::api::LAUNCHER_PROJECTS_LIST, "launcher"),
+            (routes::api::EDITOR_WINDOW_APPLICATION_REPAINT_ALL, "window"),
+            ("Acacia.Editor.Session.Jobs.Cancel", "session"),
+            ("Acacia.Project.Jobs.ReadArtifact", "project"),
+            ("Acacia.Editor.Session.Status", "session"),
+        ] {
+            assert_eq!(listed(operation), scope, "{operation}");
+        }
+        assert_eq!(listed("fixture.agentic.create"), Value::Null);
+    }
+    services.shutdown_with_host();
+}
+
+#[test]
 fn headless_discovery_omits_window_routes_and_rejects_them() {
     let services = fixture();
-    assert!(!invoke(&services, "list", json!({"operation":routes::api::DOCK_SELECT_PANEL})).is_success());
-    assert!(!invoke(&services, "run", json!({"operation":routes::api::DOCK_SELECT_PANEL})).is_success());
+    assert!(
+        !invoke(
+            &services,
+            "list",
+            json!({"operation":routes::api::EDITOR_WINDOW_DOCK_SELECT_PANEL})
+        )
+        .is_success()
+    );
+    assert!(
+        !invoke(
+            &services,
+            "run",
+            json!({"operation":routes::api::EDITOR_WINDOW_DOCK_SELECT_PANEL})
+        )
+        .is_success()
+    );
     services.shutdown_with_host();
 }
 
@@ -193,7 +235,7 @@ fn socket_edits_share_unsaved_live_state_and_keep_headless_state_separate() {
     let other_before = other_handle.read().snapshot.nodes.len();
     let identity = exchange(&mut stream, EditorHostRequest::new("agentic.session"));
     let identity = serde_json::to_value(identity.value).unwrap();
-    let mut request = acacia_editor_protocol::agentic::request("run", json!({"operation":routes::api::WORLD_WORLD_NODES_CREATE_NODE,"args":{"options":{"name":"Remote unsaved","dimension":"general"}}})).unwrap();
+    let mut request = acacia_editor_protocol::agentic::request("run", json!({"operation":routes::api::EDITOR_SESSION_WORLD_NODES_CREATE_NODE,"args":{"options":{"name":"Remote unsaved","dimension":"general"}}})).unwrap();
     request.target = Some(SessionTarget {
         session: identity["session"].as_str().unwrap().into(),
         project: None,
@@ -261,8 +303,8 @@ fn headed_and_headless_sockets_reject_plain_routes_and_name_run() {
             .unwrap();
         let before = handle.read().snapshot.nodes.len();
         for request in [
-            EditorHostRequest::new(routes::api::HEADLESS_SNAPSHOT),
-            EditorHostRequest::new(routes::api::WORLD_WORLD_NODES_CREATE_NODE).with_argument(
+            EditorHostRequest::new(routes::api::EDITOR_SESSION_SNAPSHOT),
+            EditorHostRequest::new(routes::api::EDITOR_SESSION_WORLD_NODES_CREATE_NODE).with_argument(
                 "options",
                 EditorHostValue::from_json(json!({ "name": "Rejected", "dimension": "general" })),
             ),
@@ -322,7 +364,7 @@ fn a_batch_with_a_badly_typed_step_is_refused_before_any_step_runs() {
         "run",
         json!({"batch":[
             {"operation":"fixture.agentic.create","args":{"name":"Never"}},
-            {"operation":routes::api::WORLD_WORLD_NODES_SET_ENABLED,"args":{"node":"id","enabled":"yes"}}
+            {"operation":routes::api::EDITOR_SESSION_WORLD_NODES_SET_ENABLED,"args":{"node":"id","enabled":"yes"}}
         ]}),
     );
     assert!(!submitted.is_success(), "{submitted:?}");
@@ -337,11 +379,11 @@ fn a_batch_with_a_badly_typed_step_is_refused_before_any_step_runs() {
 fn a_read_only_invocation_runs_queries_and_refuses_everything_else() {
     let services = fixture();
     let before = services.session().borrow().snapshot().nodes.len();
-    let snapshot = routes::api::HEADLESS_SNAPSHOT;
+    let snapshot = routes::api::EDITOR_SESSION_SNAPSHOT;
     for arguments in [
         json!({"operation":"fixture.agentic.create","args":{"name":"Never"},"readOnly":true}),
-        json!({"operation":routes::api::WORLD_WORLD_NODES_CREATE_NODE,"args":{"options":{"name":"Never"}},"readOnly":true}),
-        json!({"operation":"jobs.cancel","args":{"jobId":"any"},"readOnly":true}),
+        json!({"operation":routes::api::EDITOR_SESSION_WORLD_NODES_CREATE_NODE,"args":{"options":{"name":"Never"}},"readOnly":true}),
+        json!({"operation":"Acacia.Editor.Session.Jobs.Cancel","args":{"jobId":"any"},"readOnly":true}),
         json!({"batch":[
             {"operation":snapshot},
             {"operation":"fixture.agentic.create","args":{"name":"Never"}}
@@ -355,7 +397,7 @@ fn a_read_only_invocation_runs_queries_and_refuses_everything_else() {
     assert_eq!(services.session().borrow().snapshot().nodes.len(), before);
     for arguments in [
         json!({"operation":snapshot,"readOnly":true}),
-        json!({"operation":"session.status","readOnly":true}),
+        json!({"operation":"Acacia.Editor.Session.Status","readOnly":true}),
     ] {
         let allowed = invoke(&services, "run", arguments.clone());
         assert!(allowed.is_success(), "{arguments}: {allowed:?}");
@@ -480,7 +522,7 @@ fn cancellation_and_reload_stop_pending_work_without_applying_later_batch_steps(
     let cancel = invoke(
         &services,
         "run",
-        json!({"operation":"jobs.cancel","args":{"jobId":submitted["jobId"]}}),
+        json!({"operation":"Acacia.Editor.Session.Jobs.Cancel","args":{"jobId":submitted["jobId"]}}),
     );
     let cancelled = finish(&services, submitted);
     assert_eq!(cancelled["status"], "cancelled");
@@ -512,7 +554,7 @@ fn full_pending_queue_still_accepts_cancellation_and_retained_history_is_bounded
     let cancelled = invoke(
         &services,
         "run",
-        json!({"operation":"jobs.cancel","args":{"jobId":ids[0]}}),
+        json!({"operation":"Acacia.Editor.Session.Jobs.Cancel","args":{"jobId":ids[0]}}),
     );
     assert!(cancelled.is_success());
     finish(&services, serde_json::to_value(cancelled.value).unwrap());

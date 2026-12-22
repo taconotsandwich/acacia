@@ -40,7 +40,7 @@ fn brush_facade_uses_the_host_state_and_session_owned_change_notifications() {
     let observed = Rc::clone(&calls);
     let session = EditorPluginSession::new(move |route, arguments| {
         observed.borrow_mut().push((route.to_owned(), arguments.clone()));
-        Ok(if route == api::TILEMAP3D_BRUSH_GET_STATE {
+        Ok(if route == api::EDITOR_SESSION_TILEMAP3D_BRUSH_GET_STATE {
             serde_json::json!({"tileId": 7, "orientation": 0, "mode": 0, "floorAxis": 0, "floorLevel": 0})
         } else {
             arguments["state"].clone()
@@ -54,7 +54,7 @@ fn brush_facade_uses_the_host_state_and_session_owned_change_notifications() {
         .unwrap();
     let (brush, subscription) = BRUSH.take().unwrap();
     assert_eq!(calls.borrow().len(), 4);
-    assert_eq!(calls.borrow()[1].0, api::TILEMAP3D_BRUSH_SET_STATE);
+    assert_eq!(calls.borrow()[1].0, api::EDITOR_SESSION_TILEMAP3D_BRUSH_SET_STATE);
     let event = serde_json::json!({"kind": "tilemap3dBrushChanged"});
     assert_eq!(session.call("event", &event).unwrap(), serde_json::json!([]));
     assert_eq!(BRUSH_CHANGES.get(), 1);

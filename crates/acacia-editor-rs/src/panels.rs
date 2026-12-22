@@ -103,7 +103,7 @@ pub trait SettingsPage: Sized + 'static {
     }
     fn get_value(&self, field: &str) -> Result<String, SettingsPageError> {
         let value = EditorContext::current()?.invoke(
-            acacia_editor_protocol::routes::api::SETTINGS_SETTINGS_PAGE_VALUE,
+            acacia_editor_protocol::routes::api::EDITOR_SESSION_SETTINGS_PAGE_VALUE,
             crate::json!({"field": field}),
         )?;
         value
@@ -113,7 +113,7 @@ pub trait SettingsPage: Sized + 'static {
     }
     fn set_value(&mut self, field: &str, value: &str) -> Result<(), SettingsPageError> {
         EditorContext::current()?.invoke(
-            acacia_editor_protocol::routes::api::SETTINGS_SETTINGS_PAGE_VALUE,
+            acacia_editor_protocol::routes::api::EDITOR_SESSION_SETTINGS_PAGE_VALUE,
             crate::json!({"field": field, "value": value}),
         )?;
         Ok(())

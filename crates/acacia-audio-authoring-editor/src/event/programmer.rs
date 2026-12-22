@@ -332,7 +332,7 @@ impl ProgrammerPreview {
         };
 
         let state = context
-            .invoke(api::EDITOR_APPLICATION_PLAY_MODE_STATE, json!({}))
+            .invoke(api::EDITOR_SESSION_APPLICATION_PLAY_MODE_STATE, json!({}))
             .map_err(|error| error.to_string())?;
         if state.as_str() != Some("Edit") {
             return Err("The game is playing, and has the output.".to_owned());
