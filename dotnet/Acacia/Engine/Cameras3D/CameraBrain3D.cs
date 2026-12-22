@@ -8,7 +8,7 @@ namespace Acacia.Engine.Cameras3D;
 /// <summary>
 /// The single resolver that lives on the real camera entity. Each
 /// <see cref="ILateUpdate"/> tick it gathers the enabled virtual cameras, picks the
-/// highest-priority one (tie broken by lowest entity index), blends toward that VCam's
+/// highest-priority one (tie broken by the lower entity), blends toward that VCam's
 /// state, and writes the result to its <see cref="TargetCamera"/> (the engine main
 /// camera by default).
 /// <para>
@@ -87,8 +87,8 @@ public sealed partial class CameraBrain3D : AcaciaScript3D, ILateUpdate
         );
     }
 
-    /// <summary>The entity index of the currently live VCam, or 0 when none is live.</summary>
-    public ulong ActiveVCam => _resolver.ActiveVCam;
+    /// <summary>The entity of the live virtual camera, or the default entity when none is live.</summary>
+    public Entity ActiveCamera => _resolver.ActiveCamera;
 
     /// <summary>True while the brain is blending between two VCams.</summary>
     public bool IsBlending => _resolver.IsBlending;
@@ -101,7 +101,7 @@ public sealed partial class CameraBrain3D : AcaciaScript3D, ILateUpdate
 
     /// <summary>
     /// Pure resolution core. Selects the winning candidate (highest priority, then
-    /// lowest entity index), updates the internal blend toward it, advances by
+    /// the lower entity), updates the internal blend toward it, advances by
     /// <paramref name="dt"/>, and returns the output state.
     /// <para>
     /// With zero candidates the brain holds its last output (or
@@ -116,17 +116,14 @@ public sealed partial class CameraBrain3D : AcaciaScript3D, ILateUpdate
         in CameraCandidate3D candidate,
         int index,
         out int priority,
-        out ulong entityIndex
+        out Entity camera
     )
     {
         string name = $"{nameof(candidate)}[{index}]";
-        CinemachineGuards.RequireCandidateEntityIndex(
-            candidate.EntityIndex,
-            $"{name}.{nameof(CameraCandidate3D.EntityIndex)}"
-        );
+        CinemachineGuards.RequireCandidateCamera(candidate.Camera, $"{name}.{nameof(CameraCandidate3D.Camera)}");
         CinemachineGuards.RequireCameraState3D(candidate.State, $"{name}.{nameof(CameraCandidate3D.State)}");
         priority = candidate.Priority;
-        entityIndex = candidate.EntityIndex;
+        camera = candidate.Camera;
         return candidate.State;
     }
 
@@ -151,7 +148,7 @@ public sealed partial class CameraBrain3D : AcaciaScript3D, ILateUpdate
                 continue;
             if (!ChannelMatches(vcam.OutputChannel, ChannelMask))
                 continue;
-            candidates.Add(new CameraCandidate3D(vcam.Priority, vcam.EntityIndex, vcam.Evaluate()));
+            candidates.Add(new CameraCandidate3D(vcam.Priority, vcam.Entity, vcam.Evaluate()));
         }
 
         if (candidates.Count == 0)

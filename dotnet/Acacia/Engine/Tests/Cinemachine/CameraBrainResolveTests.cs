@@ -24,8 +24,8 @@ public class CameraBrainResolveTests
             Dutch = 0f,
         };
 
-    private static CameraCandidate3D Candidate(int priority, ulong index, Vector3 position) =>
-        new CameraCandidate3D(priority, index, StateAt(position));
+    private static CameraCandidate3D Candidate(int priority, ulong entityBits, Vector3 position) =>
+        new CameraCandidate3D(priority, new Entity(entityBits), StateAt(position));
 
     // The brain's blend configuration lives in woven blob-backed fields, so a
     // detached brain is built through the test blob harness and every config
@@ -41,13 +41,13 @@ public class CameraBrainResolveTests
     }
 
     // Priority uniqueness (P2): a tied max priority deterministically selects the
-    // lowest entity index, stable across repeated calls.
+    // lowest entity, stable across repeated calls.
     [Fact]
-    public void Resolve_TiedMaxPriority_SelectsLowestEntityIndex_Deterministically()
+    public void Resolve_TiedMaxPriority_SelectsLowestEntity_Deterministically()
     {
         var brain = MakeBrain(0f);
 
-        // Five candidates all at the maximum priority, deliberately out of index order.
+        // Five candidates all at the maximum priority, deliberately out of entity order.
         var candidates = new List<CameraCandidate3D>
         {
             Candidate(10, 40, new Vector3(40, 0, 0)),
@@ -61,24 +61,24 @@ public class CameraBrainResolveTests
         for (int frame = 0; frame < 100; frame++)
         {
             CameraState3D output = brain.Resolve(candidates, 0.016f);
-            Assert.Equal(10UL, brain.ActiveVCam);
+            Assert.Equal(new Entity(10UL), brain.ActiveCamera);
             Assert.Equal(new Vector3(10, 0, 0), output.Position);
         }
     }
 
     [Fact]
-    public void Resolve_HigherPriorityBeatsLowerIndex()
+    public void Resolve_HigherPriorityBeatsLowerEntity()
     {
         var brain = MakeBrain(0f);
 
         var candidates = new List<CameraCandidate3D>
         {
-            Candidate(1, 1, new Vector3(1, 0, 0)), // lowest index, but lower priority
+            Candidate(1, 1, new Vector3(1, 0, 0)), // lowest entity, but lower priority
             Candidate(5, 99, new Vector3(99, 0, 0)), // highest priority wins
         };
 
         CameraState3D output = brain.Resolve(candidates, 0.016f);
-        Assert.Equal(99UL, brain.ActiveVCam);
+        Assert.Equal(new Entity(99UL), brain.ActiveCamera);
         Assert.Equal(new Vector3(99, 0, 0), output.Position);
     }
 
@@ -97,7 +97,7 @@ public class CameraBrainResolveTests
 
         Assert.Null(ex);
         Assert.False(brain.IsBlending);
-        Assert.Equal(0UL, brain.ActiveVCam);
+        Assert.Equal(default, brain.ActiveCamera);
         // Never resolved a real VCam, so the output is the identity default.
         Assert.Equal(CameraState3D.Default.Position, output.Position);
         Assert.Equal(CameraState3D.Default.FieldOfView, output.FieldOfView);
@@ -163,8 +163,8 @@ public class CameraBrainResolveTests
         // the exact interrupted value (continuity), i.e. one dt's worth of easing
         // toward C starting at stateAtInterrupt.
         CameraState3D afterInterrupt = brain.Resolve(withC, dt);
-        // ActiveVCam is the winning entity index (C's index is 3), not its priority.
-        Assert.Equal(3UL, brain.ActiveVCam);
+        // ActiveCamera is the winning entity (C's entity is 3), not its priority.
+        Assert.Equal(new Entity(3UL), brain.ActiveCamera);
 
         float tFirst = dt / duration; // 0.1
         float easedFirst = ease.Evaluate(tFirst);
@@ -228,12 +228,12 @@ public class CameraBrainResolveTests
         Assert.Equal(0f, s0.Position.X);
         Assert.False(brain.IsBlending);
 
-        // The SAME VCam (index 1) steps forward every frame for well past the blend
-        // duration: output == pose, ActiveVCam stable, never blending.
+        // The SAME VCam (entity 1) steps forward every frame for well past the blend
+        // duration: output == pose, ActiveCamera stable, never blending.
         for (int i = 1; i <= 30; i++)
         {
             CameraState3D s = brain.Resolve(new List<CameraCandidate3D> { Candidate(10, 1, new Vector3(i, 0, 0)) }, dt);
-            Assert.Equal(1UL, brain.ActiveVCam);
+            Assert.Equal(new Entity(1UL), brain.ActiveCamera);
             Assert.False(brain.IsBlending);
             Assert.Equal((float)i, s.Position.X, 4);
         }
@@ -250,7 +250,7 @@ public class CameraBrainResolveTests
         brain.Resolve(new List<CameraCandidate3D> { Candidate(10, 1, new Vector3(0, 0, 0)) }, dt);
         Assert.False(brain.IsBlending);
 
-        // A higher-priority VCam (different entity index) takes over: a blend begins.
+        // A higher-priority VCam (different entity) takes over: a blend begins.
         CameraState3D s = brain.Resolve(
             new List<CameraCandidate3D>
             {
@@ -259,7 +259,7 @@ public class CameraBrainResolveTests
             },
             dt
         );
-        Assert.Equal(2UL, brain.ActiveVCam);
+        Assert.Equal(new Entity(2UL), brain.ActiveCamera);
         Assert.True(brain.IsBlending);
         Assert.True(s.Position.X < 100f); // mid-blend, not snapped
     }

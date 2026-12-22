@@ -81,7 +81,7 @@ public class VirtualCamera2DRegistryTests
     }
 
     [Fact]
-    public void EntityIndex_DerivesFromEntityBits_AndBreaksPriorityTie()
+    public void Entity_BreaksPriorityTie()
     {
         VirtualCamera2D.ClearRegistryForTests();
         try
@@ -100,10 +100,10 @@ public class VirtualCamera2DRegistryTests
                 candidates.Add(
                     new CameraCandidate2D(
                         v.Priority,
-                        v.EntityIndex,
+                        v.Entity,
                         new CameraState2D
                         {
-                            Position = new Vector2(v.EntityIndex, 0),
+                            Position = new Vector2(v.Entity.Bits, 0),
                             Rotation = 0f,
                             Zoom = 1f,
                             BackgroundColor = new Vector4(0f, 0f, 0f, 1f),
@@ -114,8 +114,8 @@ public class VirtualCamera2DRegistryTests
 
             CameraState2D output = brain.Resolve(candidates, 0.016f);
 
-            Assert.Equal(low.EntityIndex, brain.ActiveVCam);
-            Assert.Equal(low.EntityIndex, (ulong)output.Position.X);
+            Assert.Equal(low.Entity, brain.ActiveCamera);
+            Assert.Equal(low.Entity.Bits, (ulong)output.Position.X);
         }
         finally
         {

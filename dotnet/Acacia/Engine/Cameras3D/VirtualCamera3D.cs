@@ -26,7 +26,7 @@ public sealed partial class VirtualCamera3D : AcaciaScript3D, IOnEnable, IOnDisa
 
     // -- Identity --
 
-    /// <summary>Higher priority wins. Ties broken by lowest entity index.</summary>
+    /// <summary>Higher priority wins. Ties broken by the lower entity.</summary>
     public int Priority;
 
     /// <summary>Channel(s) this vcam broadcasts on. A brain considers it when its ChannelMask overlaps.</summary>
@@ -52,21 +52,6 @@ public sealed partial class VirtualCamera3D : AcaciaScript3D, IOnEnable, IOnDisa
     /// membership.
     /// </summary>
     internal static IReadOnlyList<VirtualCamera3D> All => Registry.All;
-
-    /// <summary>
-    /// A stable per-entity sort key used to break priority ties (lower wins,
-    /// "created earlier"). Derived from the raw entity bits, matching the
-    /// "lower entity index" rule.
-    /// </summary>
-    public ulong EntityIndex
-    {
-        get
-        {
-            if (Entity.Bits == 0)
-                throw new InvalidEntityException(0, "VirtualCamera3D is not attached to an entity.");
-            return Entity.Bits;
-        }
-    }
 
     void IOnEnable.OnEnable() => Registry.Register(this);
 

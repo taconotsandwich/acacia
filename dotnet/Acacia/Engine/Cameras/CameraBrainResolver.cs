@@ -7,7 +7,7 @@ internal sealed class CameraBrainResolver<TCandidate, TState>
     private readonly CameraBlendCore<TState> _blend;
     private readonly CameraCandidateState<TCandidate, TState> _readCandidate;
     private readonly Func<(float Duration, Ease Ease, CameraChannel ChannelMask)> _readSettings;
-    private ulong _activeEntityIndex;
+    private Entity _activeCamera;
     private bool _hasActive;
 
     internal CameraBrainResolver(
@@ -21,7 +21,7 @@ internal sealed class CameraBrainResolver<TCandidate, TState>
         _readSettings = readSettings;
     }
 
-    internal ulong ActiveVCam => _hasActive ? _activeEntityIndex : 0UL;
+    internal Entity ActiveCamera => _hasActive ? _activeCamera : default;
 
     internal bool IsBlending => _blend.IsBlending;
 
@@ -46,24 +46,26 @@ internal sealed class CameraBrainResolver<TCandidate, TState>
         CinemachineGuards.RequireCameraChannel(channelMask, "ChannelMask");
 
         TCandidate first = candidates[0];
-        TState winnerState = _readCandidate(in first, 0, out int winnerPriority, out ulong winnerEntityIndex);
+        TState winnerState = _readCandidate(in first, 0, out int winnerPriority, out Entity winnerCamera);
         for (int i = 1; i < candidates.Count; i++)
         {
             TCandidate c = candidates[i];
-            TState state = _readCandidate(in c, i, out int priority, out ulong entityIndex);
-            if (priority > winnerPriority || (priority == winnerPriority && entityIndex < winnerEntityIndex))
+            TState state = _readCandidate(in c, i, out int priority, out Entity camera);
+            // A priority tie goes to the lower entity bits, so the winner never depends on
+            // the order the candidates were gathered in.
+            if (priority > winnerPriority || (priority == winnerPriority && camera.Bits < winnerCamera.Bits))
             {
                 winnerPriority = priority;
-                winnerEntityIndex = entityIndex;
+                winnerCamera = camera;
                 winnerState = state;
             }
         }
 
-        bool sameLiveVCam = _hasActive && winnerEntityIndex == _activeEntityIndex;
-        _activeEntityIndex = winnerEntityIndex;
+        bool sameLiveCamera = _hasActive && winnerCamera == _activeCamera;
+        _activeCamera = winnerCamera;
         _hasActive = true;
 
-        if (sameLiveVCam)
+        if (sameLiveCamera)
             _blend.Retarget(in winnerState);
         else
             _blend.SetTarget(in winnerState, defaultBlendDuration, defaultBlendEase);

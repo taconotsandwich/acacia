@@ -70,8 +70,8 @@ public sealed partial class CameraBrain2D : AcaciaScript2D, ILateUpdate
         );
     }
 
-    /// <summary>The entity index of the currently live VCam, or 0 when none is live.</summary>
-    public ulong ActiveVCam => _resolver.ActiveVCam;
+    /// <summary>The entity of the live virtual camera, or the default entity when none is live.</summary>
+    public Entity ActiveCamera => _resolver.ActiveCamera;
 
     /// <summary>True while the brain is blending between two VCams.</summary>
     public bool IsBlending => _resolver.IsBlending;
@@ -90,17 +90,14 @@ public sealed partial class CameraBrain2D : AcaciaScript2D, ILateUpdate
         in CameraCandidate2D candidate,
         int index,
         out int priority,
-        out ulong entityIndex
+        out Entity camera
     )
     {
         string name = $"{nameof(candidate)}[{index}]";
-        CinemachineGuards.RequireCandidateEntityIndex(
-            candidate.EntityIndex,
-            $"{name}.{nameof(CameraCandidate2D.EntityIndex)}"
-        );
+        CinemachineGuards.RequireCandidateCamera(candidate.Camera, $"{name}.{nameof(CameraCandidate2D.Camera)}");
         CinemachineGuards.RequireCameraState2D(candidate.State, $"{name}.{nameof(CameraCandidate2D.State)}");
         priority = candidate.Priority;
-        entityIndex = candidate.EntityIndex;
+        camera = candidate.Camera;
         return candidate.State;
     }
 
@@ -121,7 +118,7 @@ public sealed partial class CameraBrain2D : AcaciaScript2D, ILateUpdate
                 continue;
             if (!ChannelMatches(vcam.OutputChannel, ChannelMask))
                 continue;
-            candidates.Add(new CameraCandidate2D(vcam.Priority, vcam.EntityIndex, vcam.Evaluate()));
+            candidates.Add(new CameraCandidate2D(vcam.Priority, vcam.Entity, vcam.Evaluate()));
         }
 
         if (candidates.Count == 0)

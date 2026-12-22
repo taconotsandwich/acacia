@@ -12,7 +12,7 @@ public sealed partial class VirtualCamera2D : AcaciaScript2D, IOnEnable, IOnDisa
 {
     private static readonly VirtualCameraRegistry<VirtualCamera2D> Registry = new();
 
-    /// <summary>Higher priority wins. Ties break by lowest entity index.</summary>
+    /// <summary>Higher priority wins. Ties break by the lower entity.</summary>
     public int Priority;
 
     /// <summary>Channel(s) this vcam broadcasts on. A brain considers it when its ChannelMask overlaps.</summary>
@@ -26,17 +26,6 @@ public sealed partial class VirtualCamera2D : AcaciaScript2D, IOnEnable, IOnDisa
 
     /// <summary>All currently enabled 2D virtual cameras.</summary>
     internal static IReadOnlyList<VirtualCamera2D> All => Registry.All;
-
-    /// <summary>A stable per-entity sort key used to break priority ties.</summary>
-    public ulong EntityIndex
-    {
-        get
-        {
-            if (Entity.Bits == 0)
-                throw new InvalidEntityException(0, "VirtualCamera2D is not attached to an entity.");
-            return Entity.Bits;
-        }
-    }
 
     void IOnEnable.OnEnable() => Registry.Register(this);
 

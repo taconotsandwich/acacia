@@ -116,9 +116,9 @@ internal static class CinemachineGuards
     internal static void RequireCameraChannel(CameraChannel channel, string name) =>
         EnumGuards.ThrowIfUndefinedFlags(channel, AllCameraChannels, name);
 
-    internal static void RequireCandidateEntityIndex(ulong entityIndex, string name)
+    internal static void RequireCandidateCamera(Entity camera, string name)
     {
-        if (entityIndex == 0UL)
-            throw new ArgumentOutOfRangeException(name, entityIndex, $"{name} must identify a virtual camera entity.");
+        if (camera == default)
+            throw new ArgumentOutOfRangeException(name, camera, $"{name} must identify a virtual camera entity.");
     }
 }

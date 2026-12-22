@@ -11,7 +11,7 @@ namespace Acacia.Engine.Tests.Cinemachine;
 /// of the brain's late update — without a running App.
 /// <para>
 /// What is covered here: enable/disable membership in <see cref="VirtualCamera3D.All"/>,
-/// the enabled-only filter, the entity-index tiebreak key, and feeding registry
+/// the enabled-only filter, the entity tiebreak key, and feeding registry
 /// membership into the brain's pure resolve core. What is NOT covered (because it is
 /// pure <c>acacia_ffi</c> and that native library is absent in a bare
 /// <c>dotnet test</c> process) is <see cref="VirtualCamera3D.Evaluate"/>'s world-pose
@@ -100,20 +100,17 @@ public class VirtualCameraRegistryTests
     }
 
     [Fact]
-    public void EntityIndex_DerivesFromEntityBits_AndBreaksPriorityTie()
+    public void Entity_BreaksPriorityTie()
     {
         VirtualCamera3D.ClearRegistryForTests();
         try
         {
-            // Two VCams, equal priority, registered highest-index-first. Small bits so
-            // the index round-trips exactly through the float Position.X check below.
+            // Two VCams, equal priority, registered highest-entity-first. Small bits so
+            // the entity round-trips exactly through the float Position.X check below.
             var high = MakeVCam(5UL, 10);
             var low = MakeVCam(2UL, 10);
             ((IOnEnable)high).OnEnable();
             ((IOnEnable)low).OnEnable();
-
-            Assert.Equal(5UL, high.EntityIndex);
-            Assert.Equal(2UL, low.EntityIndex);
 
             // Build candidates from registry membership (state supplied explicitly,
             // since Evaluate's transform read needs native that is absent in-test).
@@ -126,10 +123,10 @@ public class VirtualCameraRegistryTests
                 candidates.Add(
                     new CameraCandidate3D(
                         v.Priority,
-                        v.EntityIndex,
+                        v.Entity,
                         new CameraState3D
                         {
-                            Position = new Vector3(v.EntityIndex, 0, 0),
+                            Position = new Vector3(v.Entity.Bits, 0, 0),
                             Rotation = Quaternion.Identity,
                             FieldOfView = 60f,
                             NearClip = 0.1f,
@@ -141,9 +138,9 @@ public class VirtualCameraRegistryTests
 
             CameraState3D output = brain.Resolve(candidates, 0.016f);
 
-            // Lower entity index wins the tie.
-            Assert.Equal(low.EntityIndex, brain.ActiveVCam);
-            Assert.Equal(low.EntityIndex, (ulong)output.Position.X);
+            // The lower entity wins the tie.
+            Assert.Equal(low.Entity, brain.ActiveCamera);
+            Assert.Equal(low.Entity.Bits, (ulong)output.Position.X);
         }
         finally
         {

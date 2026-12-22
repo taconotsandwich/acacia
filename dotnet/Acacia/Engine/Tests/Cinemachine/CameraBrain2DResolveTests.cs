@@ -17,8 +17,8 @@ public class CameraBrain2DResolveTests
             BackgroundColor = new Vector4(0f, 0f, 0f, 1f),
         };
 
-    private static CameraCandidate2D Candidate(int priority, ulong index, Vector2 position) =>
-        new(priority, index, StateAt(position));
+    private static CameraCandidate2D Candidate(int priority, ulong entityBits, Vector2 position) =>
+        new(priority, new Entity(entityBits), StateAt(position));
 
     // The brain's blend configuration lives in woven blob-backed fields, so a
     // detached brain is built through the test blob harness and every config
@@ -34,7 +34,7 @@ public class CameraBrain2DResolveTests
     }
 
     [Fact]
-    public void Resolve_TiedMaxPriority_SelectsLowestEntityIndex_Deterministically()
+    public void Resolve_TiedMaxPriority_SelectsLowestEntity_Deterministically()
     {
         var brain = MakeBrain(0f);
         var candidates = new List<CameraCandidate2D>
@@ -47,7 +47,7 @@ public class CameraBrain2DResolveTests
         for (int frame = 0; frame < 20; frame++)
         {
             CameraState2D output = brain.Resolve(candidates, 0.016f);
-            Assert.Equal(10UL, brain.ActiveVCam);
+            Assert.Equal(new Entity(10UL), brain.ActiveCamera);
             Assert.Equal(new Vector2(10, 0), output.Position);
         }
     }
@@ -66,7 +66,7 @@ public class CameraBrain2DResolveTests
 
         Assert.Null(ex);
         Assert.False(brain.IsBlending);
-        Assert.Equal(0UL, brain.ActiveVCam);
+        Assert.Equal(default, brain.ActiveCamera);
         Assert.Equal(CameraState2D.Default.Position, output.Position);
         Assert.Equal(CameraState2D.Default.Zoom, output.Zoom);
     }
@@ -98,7 +98,7 @@ public class CameraBrain2DResolveTests
         Assert.Equal(new Vector2(5f, 0f), lastPos);
 
         CameraState2D afterInterrupt = brain.Resolve(withC, dt);
-        Assert.Equal(3UL, brain.ActiveVCam);
+        Assert.Equal(new Entity(3UL), brain.ActiveCamera);
 
         Vector2 expectedAfter = Vector2.Lerp(lastPos, c, dt / duration);
         Assert.Equal(expectedAfter.X, afterInterrupt.Position.X, 4);
@@ -120,7 +120,7 @@ public class CameraBrain2DResolveTests
         for (int i = 1; i <= 30; i++)
         {
             CameraState2D s = brain.Resolve(new List<CameraCandidate2D> { Candidate(10, 1, new Vector2(i, 0)) }, dt);
-            Assert.Equal(1UL, brain.ActiveVCam);
+            Assert.Equal(new Entity(1UL), brain.ActiveCamera);
             Assert.False(brain.IsBlending);
             Assert.Equal((float)i, s.Position.X, 4);
         }
