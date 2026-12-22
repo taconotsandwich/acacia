@@ -1,5 +1,6 @@
 use super::*;
 use crate::nav_mesh::NavMeshPolygon3D;
+use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::area::{AREA_NOT_WALKABLE, AREA_WALKABLE, COST_NOT_WALKABLE, COST_WALKABLE};
 
 fn default_costs() -> [f32; MAX_AREAS] {
@@ -29,7 +30,7 @@ fn make_triangle(verts: [u32; 3], neighbors: [u32; 3], area: u8) -> NavMeshPolyg
 /// Mesh that is forced into two clusters by hand so we exercise the
 /// abstract-search path without depending on the cluster-size heuristic.
 fn two_cluster_mesh() -> NavMesh3D {
-    let mut mesh = NavMesh3D::new(0);
+    let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
     mesh.vertices = vec![
         Vec3::new(0.0, 0.0, 0.0),
         Vec3::new(1.0, 0.0, 0.0),
@@ -106,7 +107,7 @@ fn unreachable_returns_empty() {
         ),
     ];
     let area_ids = vec![AREA_WALKABLE; 2];
-    let mut mesh = NavMesh3D::new(0);
+    let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
     mesh.vertices = vertices;
     mesh.polygons = polys;
     mesh.area_ids = area_ids;

@@ -18,6 +18,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation3d::tiled::{TileCoord, mesh::TiledNavMesh, query::TiledNavMeshQuery};
 use acacia_navigation3d::{
     FilesystemTileSource, TileRetryPolicy, TileSource, TileSourceError, TileStreamingPolicy, write_tile,
@@ -108,7 +109,7 @@ fn build_grid_nav_mesh(total_cells: usize) -> acacia_navigation3d::nav_mesh::Nav
         }
     }
     let bvh = NavBvh::build(&polys, &vertices);
-    let mut mesh = NavMesh3D::new(0);
+    let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
     mesh.set_for_test(vertices, polys, areas, bvh);
     mesh
 }

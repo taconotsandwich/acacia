@@ -1,4 +1,5 @@
 use super::*;
+use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::area::{AREA_NOT_WALKABLE, AREA_WALKABLE, COST_NOT_WALKABLE, COST_WALKABLE};
 
 fn default_costs() -> [f32; MAX_AREAS] {
@@ -48,7 +49,7 @@ fn two_triangle_mesh() -> NavMesh3D {
         ),
     ];
     let area_ids = vec![0u8, 0u8];
-    let mut mesh = NavMesh3D::new(0);
+    let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
     mesh.vertices = vertices;
     mesh.polygons = polys;
     mesh.area_ids = area_ids;
@@ -102,7 +103,7 @@ fn astar_skips_impassable_areas() {
         ),
     ];
     let area_ids = vec![AREA_WALKABLE, AREA_NOT_WALKABLE, AREA_WALKABLE];
-    let mut mesh = NavMesh3D::new(0);
+    let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
     mesh.vertices = vertices;
     mesh.polygons = polys;
     mesh.area_ids = area_ids;
@@ -144,7 +145,7 @@ fn astar_returns_empty_for_unreachable() {
         ),
     ];
     let area_ids = vec![0u8, 0u8];
-    let mut mesh = NavMesh3D::new(0);
+    let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
     mesh.vertices = vertices;
     mesh.polygons = polys;
     mesh.area_ids = area_ids;

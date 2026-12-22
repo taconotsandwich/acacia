@@ -3,6 +3,7 @@
 //! the ECS component [`OffMeshLink`].
 
 use acacia_ecs::Component;
+use acacia_navigation::area::NavAreaId;
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
@@ -17,7 +18,7 @@ pub struct OffMeshLink {
     /// Whether the link is bidirectional.
     pub(crate) bidirectional: bool,
     /// Area type for cost calculation.
-    pub(crate) area: u8,
+    pub(crate) area: NavAreaId,
     /// Width of the link (agents wider than this cannot use it).
     pub(crate) width: f32,
     /// User-defined tag for gameplay logic (e.g., "jump", "ladder", "teleport").
@@ -52,11 +53,11 @@ impl OffMeshLink {
         self
     }
 
-    pub fn area(&self) -> u8 {
+    pub fn area(&self) -> NavAreaId {
         self.area
     }
 
-    pub fn with_area(mut self, value: u8) -> Self {
+    pub fn with_area(mut self, value: NavAreaId) -> Self {
         self.area = value;
         self
     }
@@ -86,7 +87,7 @@ impl Default for OffMeshLink {
             start: Vec3::ZERO,
             end: Vec3::ZERO,
             bidirectional: false,
-            area: acacia_navigation::area::AREA_JUMP,
+            area: NavAreaId(acacia_navigation::area::AREA_JUMP),
             width: 0.5,
             tag: String::new(),
         }

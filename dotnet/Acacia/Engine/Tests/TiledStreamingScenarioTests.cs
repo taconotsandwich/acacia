@@ -1,4 +1,5 @@
 using System.Numerics;
+using Acacia.Engine.Navigation;
 using Acacia.Engine.Navigation3D;
 using Xunit;
 
@@ -51,7 +52,7 @@ public class TiledStreamingScenarioTests
             }
 
             // 2. Empty TiledNavMesh + filesystem source rooted at the dir.
-            using var mesh = new TiledNavMesh(TileSize, 0u);
+            using var mesh = new TiledNavMesh(TileSize, default);
             mesh.SetStreamingSource(new FilesystemTileSource(tempDir));
             var query = new TiledNavMeshQuery(mesh);
 
@@ -148,7 +149,7 @@ public class TiledStreamingScenarioTests
                 }
             }
 
-            using var mesh = new TiledNavMesh(TileSize, 0u);
+            using var mesh = new TiledNavMesh(TileSize, default);
             mesh.SetStreamingSource(new FilesystemTileSource(tempDir));
             var query = new TiledNavMeshQuery(mesh);
 

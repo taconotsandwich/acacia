@@ -2,8 +2,8 @@
 
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_navigation::agent_type::AgentType;
-use acacia_navigation::area::{AREA_NOT_WALKABLE, MAX_AREAS};
+use acacia_navigation::agent_type::{AgentType, NavAgentTypeId};
+use acacia_navigation::area::{AREA_NOT_WALKABLE, MAX_AREAS, NavAreaId};
 use acacia_navigation::geometry::{self, PolygonWithHoles};
 use glam::{Affine2, Vec2};
 use serde::{Deserialize, Serialize};
@@ -44,7 +44,7 @@ pub enum BakeError2D {
 struct Outline {
     points: Vec<Vec2>,
     area: u8,
-    agent_type_ids: Vec<u32>,
+    agent_type_ids: Vec<NavAgentTypeId>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -73,14 +73,14 @@ impl NavMeshBuilder2D {
         Self::default()
     }
 
-    pub fn add_outline(&mut self, points: &[Vec2], area: u8) {
+    pub fn add_outline(&mut self, points: &[Vec2], area: NavAreaId) {
         self.add_filtered_outline(points, area, &[]);
     }
 
-    pub(crate) fn add_filtered_outline(&mut self, points: &[Vec2], area: u8, agents: &[u32]) {
+    pub(crate) fn add_filtered_outline(&mut self, points: &[Vec2], area: NavAreaId, agents: &[NavAgentTypeId]) {
         self.outlines.push(Outline {
             points: points.to_vec(),
-            area,
+            area: area.0,
             agent_type_ids: agents.to_vec(),
         });
     }
@@ -111,7 +111,7 @@ impl NavMeshBuilder2D {
 
     pub(crate) fn add_source(&mut self, source: &NavMeshSource, transform: Affine2) {
         for outline in &source.outlines {
-            self.add_outline(&transform_points(&outline.points, transform), outline.area);
+            self.add_outline(&transform_points(&outline.points, transform), NavAreaId(outline.area));
         }
         for points in &source.obstructions {
             self.add_obstacle_polygon(&transform_points(points, transform));

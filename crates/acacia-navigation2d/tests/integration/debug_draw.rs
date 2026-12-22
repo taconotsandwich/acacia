@@ -1,6 +1,7 @@
 //! The 2D debug overlay draws in the XY plane.
 
 use acacia_app::{App, Time};
+use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::debug::{NavDebugConfig, NavDebugDrawBuffer, NavDebugFlags};
 use acacia_navigation2d::{NavMesh2D, NavigationPlugin2D, NavigationWorld2D};
 use glam::Vec2;
@@ -16,8 +17,12 @@ fn an_enabled_overlay_draws_the_loaded_nav_mesh_at_z_zero() {
         Vec2::new(3.0, 4.0),
         Vec2::new(1.0, 4.0),
     ];
-    let nav_mesh = NavMesh2D::from_convex_polygons(0, &[(square, 0)]).expect("valid square");
-    acacia_navigation2d::engine::load_nav_mesh(app.world.resource_mut::<NavigationWorld2D>(), 0, nav_mesh);
+    let nav_mesh = NavMesh2D::from_convex_polygons(NavAgentTypeId(0), &[(square, 0)]).expect("valid square");
+    acacia_navigation2d::engine::load_nav_mesh(
+        app.world.resource_mut::<NavigationWorld2D>(),
+        NavAgentTypeId(0),
+        nav_mesh,
+    );
     let config = app.world.resource_mut::<NavDebugConfig>();
     config.enabled = true;
     config.flags = NavDebugFlags::WALKABLE_POLYGONS | NavDebugFlags::POLYGON_EDGES;

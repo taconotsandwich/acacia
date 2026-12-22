@@ -3,6 +3,7 @@ use std::time::{Duration, Instant};
 use super::{ERROR_INVALID_HANDLE, ERROR_NO_WORLD, FFI_ERROR, FFI_TRUE, TRUNCATED};
 use acacia_ecs::world::World;
 use acacia_ffi_abi::{Out, out_value};
+use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation3d::nav_mesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::{NavBvh, NavigationWorld3D};
@@ -65,7 +66,7 @@ fn flat_grid_nav_mesh(width: usize, depth: usize) -> NavMesh3D {
         }
     }
 
-    let mut mesh = NavMesh3D::new(0);
+    let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
     let bvh = NavBvh::build(&polys, &vertices);
     mesh.set_for_test(vertices, polys, area_ids, bvh);
     mesh
@@ -91,7 +92,7 @@ fn make_triangle(verts: [u32; 3], neighbors: [u32; 3], area: u8) -> NavMeshPolyg
 fn setup_world_with_nav_mesh() -> World {
     let mut world = World::new();
     let mut nav = NavigationWorld3D::new();
-    acacia_navigation3d::engine::load_nav_mesh(&mut nav, 0, flat_grid_nav_mesh(10, 10));
+    acacia_navigation3d::engine::load_nav_mesh(&mut nav, NavAgentTypeId(0), flat_grid_nav_mesh(10, 10));
     world.insert_resource(nav);
     world
 }

@@ -1,5 +1,6 @@
 use super::*;
 use crate::bvh::NavBvh;
+use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::area::AREA_WALKABLE;
 
 /// One 4 m square at y = 0 covering x and z in [0, 4], with no neighbours, so
@@ -20,7 +21,7 @@ fn square_query() -> NavMeshQuery3D {
         ..Default::default()
     }];
     let bvh = NavBvh::build(&polygons, &vertices);
-    let mut mesh = NavMesh3D::new(0);
+    let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
     mesh.set_for_test(vertices, polygons, vec![AREA_WALKABLE], bvh);
     NavMeshQuery3D::new(Arc::new(mesh))
 }

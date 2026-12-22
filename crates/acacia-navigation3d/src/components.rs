@@ -3,6 +3,8 @@
 
 use acacia_ecs::Component;
 use acacia_navigation::agent::{DEFAULT_CARVE_MOVE_THRESHOLD, NavAgentState};
+use acacia_navigation::agent_type::NavAgentTypeId;
+use acacia_navigation::area::NavAreaId;
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 use smallvec::SmallVec;
@@ -17,36 +19,36 @@ use crate::obstacle::ObstacleShape3D;
 #[component(enableable)]
 pub struct NavMeshSurface3D {
     /// Which agent types this surface contributes to. Empty = all.
-    pub(crate) agent_type_ids: SmallVec<[u32; 2]>,
+    pub(crate) agent_type_ids: SmallVec<[NavAgentTypeId; 2]>,
     /// Area override. `None` = use default (Walkable).
-    pub(crate) area_override: Option<u8>,
+    pub(crate) area_override: Option<NavAreaId>,
     /// Whether to include child nodes' geometry.
     pub(crate) collect_children: bool,
 }
 
 impl NavMeshSurface3D {
-    pub fn agent_type_ids(&self) -> &[u32] {
+    pub fn agent_type_ids(&self) -> &[NavAgentTypeId] {
         &self.agent_type_ids
     }
 
-    pub fn set_agent_type_ids(&mut self, value: Vec<u32>) {
+    pub fn set_agent_type_ids(&mut self, value: Vec<NavAgentTypeId>) {
         self.agent_type_ids = SmallVec::from_vec(value);
     }
 
-    pub fn with_agent_type_ids(mut self, value: Vec<u32>) -> Self {
+    pub fn with_agent_type_ids(mut self, value: Vec<NavAgentTypeId>) -> Self {
         self.set_agent_type_ids(value);
         self
     }
 
-    pub fn area_override(&self) -> Option<u8> {
+    pub fn area_override(&self) -> Option<NavAreaId> {
         self.area_override
     }
 
-    pub fn set_area_override(&mut self, value: Option<u8>) {
+    pub fn set_area_override(&mut self, value: Option<NavAreaId>) {
         self.area_override = value;
     }
 
-    pub fn with_area_override(mut self, value: Option<u8>) -> Self {
+    pub fn with_area_override(mut self, value: Option<NavAreaId>) -> Self {
         self.set_area_override(value);
         self
     }
@@ -82,7 +84,7 @@ impl Default for NavMeshSurface3D {
 #[component(enableable)]
 pub struct NavMeshAgent3D {
     /// Agent type this agent uses for pathfinding.
-    pub(crate) agent_type_id: u32,
+    pub(crate) agent_type_id: NavAgentTypeId,
     /// Movement speed in world units per second.
     pub(crate) speed: f32,
     /// Angular speed in radians per second.
@@ -121,7 +123,7 @@ pub struct NavMeshAgent3D {
 impl Default for NavMeshAgent3D {
     fn default() -> Self {
         Self {
-            agent_type_id: 0,
+            agent_type_id: NavAgentTypeId::default(),
             speed: 3.5,
             // 120 degrees per second, Unity's NavMeshAgent default.
             angular_speed: 120f32.to_radians(),
@@ -140,15 +142,15 @@ impl Default for NavMeshAgent3D {
 }
 
 impl NavMeshAgent3D {
-    pub fn agent_type_id(&self) -> u32 {
+    pub fn agent_type_id(&self) -> NavAgentTypeId {
         self.agent_type_id
     }
 
-    pub fn set_agent_type_id(&mut self, value: u32) {
+    pub fn set_agent_type_id(&mut self, value: NavAgentTypeId) {
         self.agent_type_id = value;
     }
 
-    pub fn with_agent_type_id(mut self, value: u32) -> Self {
+    pub fn with_agent_type_id(mut self, value: NavAgentTypeId) -> Self {
         self.set_agent_type_id(value);
         self
     }

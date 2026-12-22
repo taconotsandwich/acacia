@@ -18,6 +18,7 @@
 //!   demonstrating that the clipped boundary is meaningfully tighter
 //!   than the original grid cell edges.
 
+use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation3d::nav_mesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::{NavBvh, NavigationWorld3D, ObstacleVolume};
@@ -66,7 +67,7 @@ fn flat_quad_grid(n: usize) -> NavMesh3D {
         }
     }
     let area_ids = vec![AREA_WALKABLE; n * n];
-    let mut mesh = NavMesh3D::new(0);
+    let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
     let bvh = NavBvh::build(&polys, &vertices);
     mesh.set_for_test(vertices, polys, area_ids, bvh);
     mesh
@@ -94,7 +95,7 @@ fn single_big_quad(size: f32) -> NavMesh3D {
     };
     let polys = vec![poly];
     let area_ids = vec![AREA_WALKABLE];
-    let mut mesh = NavMesh3D::new(0);
+    let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
     let bvh = NavBvh::build(&polys, &vertices);
     mesh.set_for_test(vertices, polys, area_ids, bvh);
     mesh
@@ -116,12 +117,16 @@ fn retriangulation_produces_polygons_tighter_to_obstacle_boundary() {
     // A single 10x10 quad with a centered 2x2 obstacle must be partitioned
     // into a ring of navigable slabs.
     let mut nav = NavigationWorld3D::new();
-    acacia_navigation3d::engine::load_nav_mesh(&mut nav, 0, single_big_quad(10.0));
+    acacia_navigation3d::engine::load_nav_mesh(&mut nav, NavAgentTypeId(0), single_big_quad(10.0));
 
     let footprint = box_footprint(5.0, 5.0, 1.0);
-    acacia_navigation3d::engine::recarve(&mut nav, 0, &[ObstacleVolume::unbounded(footprint.clone())]);
+    acacia_navigation3d::engine::recarve(
+        &mut nav,
+        NavAgentTypeId(0),
+        &[ObstacleVolume::unbounded(footprint.clone())],
+    );
 
-    let mesh = acacia_navigation3d::engine::query(&nav, 0)
+    let mesh = acacia_navigation3d::engine::query(&nav, NavAgentTypeId(0))
         .expect("carved query")
         .nav_mesh();
     assert!(
@@ -163,12 +168,12 @@ fn retriangulation_with_no_overlap_preserves_original_polygons() {
     // from the base except for the carved variant flag.
     let mut nav = NavigationWorld3D::new();
     let base_clone = flat_quad_grid(5);
-    acacia_navigation3d::engine::load_nav_mesh(&mut nav, 0, flat_quad_grid(5));
+    acacia_navigation3d::engine::load_nav_mesh(&mut nav, NavAgentTypeId(0), flat_quad_grid(5));
 
     let footprint = box_footprint(100.0, 100.0, 1.0);
-    acacia_navigation3d::engine::recarve(&mut nav, 0, &[ObstacleVolume::unbounded(footprint)]);
+    acacia_navigation3d::engine::recarve(&mut nav, NavAgentTypeId(0), &[ObstacleVolume::unbounded(footprint)]);
 
-    let carved = acacia_navigation3d::engine::query(&nav, 0)
+    let carved = acacia_navigation3d::engine::query(&nav, NavAgentTypeId(0))
         .expect("carved query")
         .nav_mesh();
     assert_eq!(
@@ -195,12 +200,12 @@ fn retriangulation_with_obstacle_consuming_entire_polygon_removes_it() {
     // centered at (2, 2). Polygon is entirely inside the obstacle, so
     // every slab is empty -> polygon is dropped.
     let mut nav = NavigationWorld3D::new();
-    acacia_navigation3d::engine::load_nav_mesh(&mut nav, 0, single_big_quad(4.0));
+    acacia_navigation3d::engine::load_nav_mesh(&mut nav, NavAgentTypeId(0), single_big_quad(4.0));
 
     let footprint = box_footprint(2.0, 2.0, 5.0);
-    acacia_navigation3d::engine::recarve(&mut nav, 0, &[ObstacleVolume::unbounded(footprint)]);
+    acacia_navigation3d::engine::recarve(&mut nav, NavAgentTypeId(0), &[ObstacleVolume::unbounded(footprint)]);
 
-    let carved = acacia_navigation3d::engine::query(&nav, 0)
+    let carved = acacia_navigation3d::engine::query(&nav, NavAgentTypeId(0))
         .expect("carved query")
         .nav_mesh();
     assert!(
@@ -220,14 +225,14 @@ fn path_around_retriangulated_obstacle_tracks_boundary() {
     // 4.45) stays just below it and never has to detour). Asserts
     // the path stays within 1% of the straight-line distance.
     let mut nav = NavigationWorld3D::new();
-    acacia_navigation3d::engine::load_nav_mesh(&mut nav, 0, flat_quad_grid(10));
+    acacia_navigation3d::engine::load_nav_mesh(&mut nav, NavAgentTypeId(0), flat_quad_grid(10));
 
     let footprint = box_footprint(5.0, 5.0, 0.5);
-    acacia_navigation3d::engine::recarve(&mut nav, 0, &[ObstacleVolume::unbounded(footprint)]);
+    acacia_navigation3d::engine::recarve(&mut nav, NavAgentTypeId(0), &[ObstacleVolume::unbounded(footprint)]);
 
     let start = Vec3::new(1.0, 0.0, 4.45);
     let goal = Vec3::new(9.0, 0.0, 4.45);
-    let path = nav.find_path(start, goal, 0);
+    let path = nav.find_path(start, goal, NavAgentTypeId(0));
     assert!(!path.is_empty(), "carved mesh must yield a path");
     assert!(path.is_complete(), "carved mesh must yield a complete path");
 

@@ -7,8 +7,8 @@ namespace Acacia.Engine.Navigation2D;
 /// <summary>Marks 2D node geometry as input for navmesh baking.</summary>
 public sealed partial class NavMeshSurface2D : Component2D
 {
-    private uint[] _agentTypeIds = Array.Empty<uint>();
-    private int _areaOverride = -1;
+    private NavAgentTypeId[] _agentTypeIds = Array.Empty<NavAgentTypeId>();
+    private NavAreaId? _areaOverride;
     private Vector2[] _outline = Array.Empty<Vector2>();
 
     internal NavMeshSurface2D(Entity entity)
@@ -18,7 +18,7 @@ public sealed partial class NavMeshSurface2D : Component2D
             Transform2D = Transform2D.For(entity);
     }
 
-    public uint[] AgentTypeIds
+    public NavAgentTypeId[] AgentTypeIds
     {
         get => _agentTypeIds.ToArray();
         set
@@ -28,13 +28,13 @@ public sealed partial class NavMeshSurface2D : Component2D
         }
     }
 
-    public int AreaOverride
+    public NavAreaId? AreaOverride
     {
         get => _areaOverride;
         set
         {
-            if (value != -1)
-                NavigationGuards.RequireAreaIndex(value, nameof(value));
+            if (value.HasValue)
+                NavigationGuards.RequireArea(value.Value, nameof(value));
             _areaOverride = value;
         }
     }

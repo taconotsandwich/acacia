@@ -25,6 +25,12 @@ pub const COST_JUMP: f32 = 2.0;
 /// Maximum number of area types supported by the pathfinder.
 pub const MAX_AREAS: usize = 64;
 
+/// Names a navmesh area, 0 to 63: the tag a polygon carries and an area
+/// cost table is indexed by. The default, 0, is the built-in walkable area.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct NavAreaId(pub u8);
+
 /// A tagged navmesh region with a traversal cost multiplier. Pathfinding
 /// multiplies geometric edge cost by this factor; a cost of 0.0 makes the
 /// area impassable.

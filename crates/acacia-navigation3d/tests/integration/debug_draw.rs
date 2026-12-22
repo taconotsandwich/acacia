@@ -4,7 +4,9 @@
 
 use acacia_app::{App, Time};
 use acacia_ecs::{FixedTimestep, Transform3D};
+use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::area::AREA_WALKABLE;
+use acacia_navigation::area::NavAreaId;
 use acacia_navigation::debug::{NavDebugConfig, NavDebugDrawBuffer, NavDebugFlags};
 use acacia_navigation3d::nav_mesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::{NavBvh, NavigationWorld3D, OffMeshLink};
@@ -60,7 +62,7 @@ fn flat_grid_nav_mesh(width: usize, depth: usize) -> NavMesh3D {
     }
 
     let bvh = NavBvh::build(&polys, &vertices);
-    let mut mesh = NavMesh3D::new(0);
+    let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
     mesh.set_for_test(vertices, polys, areas, bvh);
     mesh
 }
@@ -95,7 +97,7 @@ fn make_test_app() -> App {
 
 fn install_nav(app: &mut App, mesh: NavMesh3D) {
     let nav = app.world.resource_mut::<NavigationWorld3D>();
-    acacia_navigation3d::engine::load_nav_mesh(nav, 0, mesh);
+    acacia_navigation3d::engine::load_nav_mesh(nav, NavAgentTypeId(0), mesh);
 }
 
 fn enable_debug(app: &mut App, flags: NavDebugFlags) {
@@ -156,7 +158,7 @@ fn debug_system_with_off_mesh_links_pushes_arcs() {
             .with_start(Vec3::new(1.0, 0.0, 1.0))
             .with_end(Vec3::new(3.0, 0.0, 3.0))
             .with_bidirectional(true)
-            .with_area(2)
+            .with_area(NavAreaId(2))
             .with_width(0.5)
             .with_tag("jump".to_string()),
     );

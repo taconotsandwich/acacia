@@ -9,16 +9,21 @@ use acacia_scripting_core::{FfiVec2, StatusCode};
 use glam::Vec2;
 
 use crate::navigation_debug::{FfiNavMeshStats2D, acacia_nav2d_get_stats, acacia_nav2d_loaded_agent_types};
+use acacia_navigation::agent_type::NavAgentTypeId;
 
 fn simple_nav_mesh_2d(agent_type_id: u32) -> NavMesh2D {
     let tri = vec![Vec2::ZERO, Vec2::new(2.0, 0.0), Vec2::new(0.0, 3.0)];
-    NavMesh2D::from_convex_polygons(agent_type_id, &[(tri, 0)]).expect("valid triangle")
+    NavMesh2D::from_convex_polygons(NavAgentTypeId(agent_type_id), &[(tri, 0)]).expect("valid triangle")
 }
 
 fn world_with_nav_2d(agent_type_id: u32) -> World {
     let mut world = World::new();
     let mut nav = NavigationWorld2D::new();
-    acacia_navigation2d::engine::load_nav_mesh(&mut nav, agent_type_id, simple_nav_mesh_2d(agent_type_id));
+    acacia_navigation2d::engine::load_nav_mesh(
+        &mut nav,
+        NavAgentTypeId(agent_type_id),
+        simple_nav_mesh_2d(agent_type_id),
+    );
     world.insert_resource(nav);
     world
 }
@@ -50,7 +55,11 @@ fn loaded_agent_types_returns_count_and_writes_buffer() {
 #[test]
 fn loaded_agent_types_truncated_reports_total_and_succeeds() {
     let mut world = world_with_nav_2d(7);
-    acacia_navigation2d::engine::load_nav_mesh(world.resource_mut::<NavigationWorld2D>(), 8, simple_nav_mesh_2d(8));
+    acacia_navigation2d::engine::load_nav_mesh(
+        world.resource_mut::<NavigationWorld2D>(),
+        NavAgentTypeId(8),
+        simple_nav_mesh_2d(8),
+    );
     enter_world(&mut world, |_| {
         let mut buf = [0u32; 1];
         // SAFETY: `buf` holds 1 writable `u32` slot.

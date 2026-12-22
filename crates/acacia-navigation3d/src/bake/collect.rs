@@ -1,6 +1,7 @@
 //! 3D ECS collection helpers for the shared navmesh baker.
 
 use acacia_ecs::{Active, World, WorldTransform3D};
+use acacia_navigation::area::NavAreaId;
 use glam::{Quat, Vec3};
 
 use crate::bake::{BakeAreaModifier, NavMeshBuilder3D};
@@ -20,7 +21,7 @@ pub fn add_area_modifiers_from_world(builder: &mut NavMeshBuilder3D, world: &Wor
             None => (Vec3::ZERO, Quat::IDENTITY),
         };
         builder.add_area_modifier(BakeAreaModifier {
-            area: modifier.area,
+            area: NavAreaId(modifier.area),
             shape: modifier.shape,
             transform_pos: position,
             transform_rot: rotation,

@@ -2,6 +2,8 @@ use acacia_app::{App, Time};
 use acacia_core::Entity;
 use acacia_ecs::{FixedTimestep, WorldTransform2D};
 use acacia_navigation::agent_type::AgentType;
+use acacia_navigation::agent_type::NavAgentTypeId;
+use acacia_navigation::area::NavAreaId;
 use acacia_navigation::area_costs::NavAreaCosts;
 use acacia_navigation::settings::NavigationSettings;
 use acacia_navigation2d::{
@@ -64,11 +66,13 @@ fn obstacle(app: &mut App, position: Vec2, half_extents: Vec2, carve: bool) -> E
 }
 
 fn generation(app: &App) -> u32 {
-    app.world.resource::<NavigationWorld2D>().nav_mesh_generation(0)
+    app.world
+        .resource::<NavigationWorld2D>()
+        .nav_mesh_generation(NavAgentTypeId(0))
 }
 
 fn contains(app: &App, point: Vec2, id: u32) -> bool {
-    engine::query(&app.world.resource::<NavigationWorld2D>(), id)
+    engine::query(&app.world.resource::<NavigationWorld2D>(), NavAgentTypeId(id))
         .is_some_and(|query| query.nav_mesh().locate(point).is_some())
 }
 
@@ -104,7 +108,7 @@ fn auto_bake_tracks_sources_transforms_settings_and_removed_agent_types() {
         .resource_mut::<NavigationSettings>()
         .agent_types
         .push(AgentType {
-            id: 3,
+            id: NavAgentTypeId(3),
             radius: 1.0,
             ..Default::default()
         });
@@ -134,9 +138,9 @@ fn auto_bake_tracks_sources_transforms_settings_and_removed_agent_types() {
     app.world.resource_mut::<NavigationSettings>().agent_types.pop();
     tick(&mut app);
     let nav_world = app.world.resource::<NavigationWorld2D>();
-    assert_eq!(nav_world.loaded_agent_types(), vec![0]);
+    assert_eq!(nav_world.loaded_agent_types(), vec![NavAgentTypeId(0)]);
     assert!(
-        engine::query(&nav_world, 0)
+        engine::query(&nav_world, NavAgentTypeId(0))
             .unwrap()
             .nav_mesh()
             .polygons()
@@ -183,7 +187,7 @@ fn disabled_auto_bake_and_invalid_inputs_preserve_the_loaded_mesh() {
 fn empty_scene_does_not_unload_a_manually_loaded_mesh() {
     let mut app = app();
     let mut builder = NavMeshBuilder2D::new();
-    builder.add_outline(&rectangle(Vec2::ZERO, Vec2::splat(10.0)), 0);
+    builder.add_outline(&rectangle(Vec2::ZERO, Vec2::splat(10.0)), NavAreaId(0));
     let mesh = engine::builder_bake(
         &builder,
         &AgentType {
@@ -193,12 +197,16 @@ fn empty_scene_does_not_unload_a_manually_loaded_mesh() {
         &NavMeshBakeSettings2D::default(),
     )
     .unwrap();
-    engine::load_nav_mesh(app.world.resource_mut::<NavigationWorld2D>(), 0, mesh.clone());
+    engine::load_nav_mesh(
+        app.world.resource_mut::<NavigationWorld2D>(),
+        NavAgentTypeId(0),
+        mesh.clone(),
+    );
     tick(&mut app);
     assert_eq!(generation(&app), 1);
     let entity = surface(&mut app);
     tick(&mut app);
-    engine::load_nav_mesh(app.world.resource_mut::<NavigationWorld2D>(), 0, mesh);
+    engine::load_nav_mesh(app.world.resource_mut::<NavigationWorld2D>(), NavAgentTypeId(0), mesh);
     app.world.despawn(entity);
     tick(&mut app);
     assert_eq!(generation(&app), 3);
@@ -214,7 +222,7 @@ fn static_obstacles_rebake_and_carving_uses_the_baked_radius_and_vertex_cap() {
             ..Default::default()
         },
         AgentType {
-            id: 1,
+            id: NavAgentTypeId(1),
             radius: 0.5,
             ..Default::default()
         },
@@ -238,7 +246,7 @@ fn static_obstacles_rebake_and_carving_uses_the_baked_radius_and_vertex_cap() {
     let nav_world = app.world.resource::<NavigationWorld2D>();
     for id in [0, 1] {
         assert!(
-            engine::query(&nav_world, id)
+            engine::query(&nav_world, NavAgentTypeId(id))
                 .unwrap()
                 .nav_mesh()
                 .polygons()
@@ -254,8 +262,11 @@ fn carving_accumulates_small_moves_and_restores_fully_blocked_meshes() {
     surface(&mut app);
     let entity = obstacle(&mut app, Vec2::splat(5.0), Vec2::splat(20.0), true);
     tick(&mut app);
-    assert!(engine::query(&app.world.resource::<NavigationWorld2D>(), 0).is_none());
-    assert_eq!(app.world.resource::<NavigationWorld2D>().loaded_agent_types(), vec![0]);
+    assert!(engine::query(&app.world.resource::<NavigationWorld2D>(), NavAgentTypeId(0)).is_none());
+    assert_eq!(
+        app.world.resource::<NavigationWorld2D>().loaded_agent_types(),
+        vec![NavAgentTypeId(0)]
+    );
     let initial = generation(&app);
     for x in [5.04, 5.08] {
         let wt = app.world.get_component_mut::<WorldTransform2D>(entity).unwrap();
@@ -292,7 +303,9 @@ fn carving_tracks_rotation_scale_shape_and_toggle_and_preserves_area_costs() {
             obstructions: Vec::new(),
         },
     );
-    app.world.resource_mut::<NavAreaCosts>().set(0, 3, 7.0);
+    app.world
+        .resource_mut::<NavAreaCosts>()
+        .set(NavAgentTypeId(0), NavAreaId(3), 7.0);
     let entity = obstacle(&mut app, Vec2::splat(5.0), Vec2::new(2.0, 0.5), true);
     tick(&mut app);
     assert!(!contains(&app, Vec2::new(6.5, 5.0), 0));
@@ -320,7 +333,7 @@ fn carving_tracks_rotation_scale_shape_and_toggle_and_preserves_area_costs() {
     tick(&mut app);
     assert!(contains(&app, Vec2::new(5.0, 6.5), 0));
     assert_eq!(
-        engine::query(&app.world.resource::<NavigationWorld2D>(), 0)
+        engine::query(&app.world.resource::<NavigationWorld2D>(), NavAgentTypeId(0))
             .unwrap()
             .area_cost(3),
         7.0
@@ -336,14 +349,15 @@ fn recarving_relinks_area_seams_and_new_loads_receive_stationary_obstacles() {
         other,
         NavMeshSurface2D::default()
             .with_outline(rectangle(Vec2::new(5.0, 0.0), Vec2::splat(10.0)))
-            .with_area_override(Some(3)),
+            .with_area_override(Some(NavAreaId(3))),
     );
     obstacle(&mut app, Vec2::splat(5.0), Vec2::splat(1.0), true);
     tick(&mut app);
-    let path = app
-        .world
-        .resource::<NavigationWorld2D>()
-        .find_path(Vec2::new(1.0, 5.0), Vec2::new(9.0, 5.0), 0);
+    let path = app.world.resource::<NavigationWorld2D>().find_path(
+        Vec2::new(1.0, 5.0),
+        Vec2::new(9.0, 5.0),
+        NavAgentTypeId(0),
+    );
     assert!(path.is_complete());
     assert!(path.waypoints().len() > 2);
     app.world
@@ -355,7 +369,7 @@ fn recarving_relinks_area_seams_and_new_loads_receive_stationary_obstacles() {
     let nav_world = app.world.resource::<NavigationWorld2D>();
     assert!(
         nav_world
-            .find_path(Vec2::new(1.0, 5.0), Vec2::new(11.0, 5.0), 0)
+            .find_path(Vec2::new(1.0, 5.0), Vec2::new(11.0, 5.0), NavAgentTypeId(0))
             .is_complete()
     );
 }

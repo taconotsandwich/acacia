@@ -1,4 +1,5 @@
 use super::*;
+use acacia_navigation::agent_type::NavAgentTypeId;
 
 /// Equivalence test 1: same-cluster query on a baked quad. Hierarchical A*
 /// must take the flat path; the returned NavPath3D equals the flat-A* path
@@ -101,7 +102,7 @@ fn cross_cluster_path_on_dumbbell_baked_mesh() {
 /// with no portals to the start's cluster, and verify the path is empty.
 #[test]
 fn dead_end_cluster_returns_empty_path() {
-    let mut mesh = NavMesh3D::new(0);
+    let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
     // Two disconnected polygons -> two clusters with no portals between
     // them. The BFS clustering pass leaves each isolated polygon in its own
     // cluster (the merge pass leaves isolated clusters alone).

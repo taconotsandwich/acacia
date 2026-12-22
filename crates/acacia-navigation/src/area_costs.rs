@@ -10,8 +10,9 @@ use acacia_ecs::Resource;
 use acacia_ecs::system::param::{Res, ResMut};
 use hashbrown::HashMap;
 
+use crate::agent_type::NavAgentTypeId;
 use crate::area::{
-    AREA_JUMP, AREA_NOT_WALKABLE, AREA_WALKABLE, COST_JUMP, COST_NOT_WALKABLE, COST_WALKABLE, MAX_AREAS,
+    AREA_JUMP, AREA_NOT_WALKABLE, AREA_WALKABLE, COST_JUMP, COST_NOT_WALKABLE, COST_WALKABLE, MAX_AREAS, NavAreaId,
 };
 use crate::settings::NavigationSettings;
 
@@ -31,7 +32,7 @@ pub enum AreaCostError {
 #[derive(Debug, Clone)]
 pub struct NavAreaCosts {
     defaults: [f32; MAX_AREAS],
-    agents: HashMap<u32, [f32; MAX_AREAS]>,
+    agents: HashMap<NavAgentTypeId, [f32; MAX_AREAS]>,
     /// The `(index, cost bits)` list of the settings applied last, so the
     /// config system writes only when the settings change.
     applied_config: Vec<(u8, u32)>,
@@ -97,28 +98,28 @@ impl NavAreaCosts {
 
     /// Override one area's cost for one agent type. Ignores out-of-range
     /// area indices and negative or non-finite costs.
-    pub fn set(&mut self, agent_type_id: u32, area: u8, cost: f32) {
+    pub fn set(&mut self, agent_type: NavAgentTypeId, area: NavAreaId, cost: f32) {
         if crate::engine::check_set_area_cost(area, cost).is_ok() {
-            self.set_unchecked(agent_type_id, area, cost);
+            self.set_unchecked(agent_type, area, cost);
         }
     }
 
-    pub(crate) fn set_unchecked(&mut self, agent_type_id: u32, area: u8, cost: f32) {
-        let index = usize::from(area);
+    pub(crate) fn set_unchecked(&mut self, agent_type: NavAgentTypeId, area: NavAreaId, cost: f32) {
+        let index = usize::from(area.0);
         let defaults = self.defaults;
-        self.agents.entry(agent_type_id).or_insert(defaults)[index] = cost;
+        self.agents.entry(agent_type).or_insert(defaults)[index] = cost;
         self.generation += 1;
     }
 
     /// One area's cost for one agent type, or `0.0` for an index from
     /// [`MAX_AREAS`] up.
-    pub fn get(&self, agent_type_id: u32, area: u8) -> f32 {
-        self.costs(agent_type_id).get(usize::from(area)).copied().unwrap_or(0.0)
+    pub fn get(&self, agent_type: NavAgentTypeId, area: NavAreaId) -> f32 {
+        self.costs(agent_type).get(usize::from(area.0)).copied().unwrap_or(0.0)
     }
 
     /// Every area's cost for one agent type.
-    pub(crate) fn costs(&self, agent_type_id: u32) -> &[f32; MAX_AREAS] {
-        self.agents.get(&agent_type_id).unwrap_or(&self.defaults)
+    pub(crate) fn costs(&self, agent_type: NavAgentTypeId) -> &[f32; MAX_AREAS] {
+        self.agents.get(&agent_type).unwrap_or(&self.defaults)
     }
 
     /// Bumped on every change, so worlds copy the table only when it moved.

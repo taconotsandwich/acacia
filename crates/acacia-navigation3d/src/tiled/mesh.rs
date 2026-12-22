@@ -4,6 +4,7 @@ use std::sync::{Arc, Mutex, RwLock};
 use std::time::Instant;
 
 use acacia_core::Aabb3D;
+use acacia_navigation::agent_type::NavAgentTypeId;
 use glam::Vec3;
 use hashbrown::{HashMap, HashSet};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
@@ -43,7 +44,7 @@ use super::tile_bvh::TileBvh;
 #[derive(Debug, Default)]
 pub struct TiledNavMesh {
     tile_size: f32,
-    agent_type_id: u32,
+    agent_type_id: NavAgentTypeId,
     /// Monotonic mutation counter. See struct-level docs.
     generation: AtomicU64,
     inner: RwLock<TiledNavMeshInner>,
@@ -141,7 +142,7 @@ impl std::fmt::Debug for StreamingState {
 
 impl TiledNavMesh {
     /// Construct an empty tiled navmesh with the given uniform tile size.
-    pub fn new(tile_size: f32, agent_type_id: u32) -> Self {
+    pub fn new(tile_size: f32, agent_type_id: NavAgentTypeId) -> Self {
         Self {
             tile_size: tile_size.max(f32::MIN_POSITIVE),
             agent_type_id,
@@ -157,7 +158,7 @@ impl TiledNavMesh {
     }
 
     /// Agent type identifier shared by all tiles in this container.
-    pub fn agent_type_id(&self) -> u32 {
+    pub fn agent_type_id(&self) -> NavAgentTypeId {
         self.agent_type_id
     }
 

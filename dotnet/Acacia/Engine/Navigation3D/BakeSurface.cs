@@ -20,9 +20,9 @@ public readonly struct BakeSurface
     public ReadOnlySpan<uint> Indices => _indices ?? ReadOnlySpan<uint>.Empty;
 
     /// <summary>Optional area override; <c>null</c> keeps the walkable default.</summary>
-    public byte? AreaOverride { get; }
+    public NavAreaId? AreaOverride { get; }
 
-    public BakeSurface(ReadOnlySpan<Vector3> vertices, ReadOnlySpan<uint> indices, byte? areaOverride = null)
+    public BakeSurface(ReadOnlySpan<Vector3> vertices, ReadOnlySpan<uint> indices, NavAreaId? areaOverride = null)
     {
         if (vertices.IsEmpty)
             throw new ArgumentException("vertices must not be empty.", nameof(vertices));
@@ -30,7 +30,7 @@ public readonly struct BakeSurface
             throw new ArgumentException("indices must not be empty.", nameof(indices));
         NavigationGuards.RequireTriangleIndices(indices, vertices.Length, nameof(indices));
         if (areaOverride.HasValue)
-            NavigationGuards.RequireAreaIndex(areaOverride.Value, nameof(areaOverride));
+            NavigationGuards.RequireArea(areaOverride.Value, nameof(areaOverride));
 
         var copiedVertices = new Vector3[vertices.Length];
         for (int i = 0; i < vertices.Length; i++)

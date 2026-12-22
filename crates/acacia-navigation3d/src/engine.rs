@@ -3,18 +3,17 @@
 use std::sync::Arc;
 
 use acacia_ecs::World;
-use acacia_navigation::agent_type::AgentType;
+use acacia_navigation::agent_type::{AgentType, NavAgentTypeId};
 use acacia_navigation::area_costs::NavAreaCosts;
 use acacia_navigation::settings::NavigationSettings;
-use glam::Vec3;
 
 use crate::bake::{
     BakeError3D, BakeHandle, BakeProgressCallback, NavMeshBakeSettings3D, NavMeshBuilder3D, TiledBakeOutput,
 };
 use crate::nav_mesh::{NavMesh3D, NavMeshStats3D};
 use crate::obstacle::ObstacleVolume;
-use crate::query::{NavMeshQuery3D, NavMeshRaycastResult3D};
-use crate::resources::{NavigationWorld3D, PathHandle3D};
+use crate::query::NavMeshQuery3D;
+use crate::resources::NavigationWorld3D;
 use crate::tiled::TileCoord;
 use crate::tiled::format::{NavMeshTile, TilePortal};
 use crate::tiled::mesh::TiledNavMesh;
@@ -24,49 +23,36 @@ pub fn sync_area_costs(world: &mut NavigationWorld3D, costs: &NavAreaCosts) {
     world.sync_area_costs(costs);
 }
 
-pub fn load_nav_mesh(world: &mut NavigationWorld3D, agent_type_id: u32, nav_mesh: NavMesh3D) {
+pub fn load_nav_mesh(world: &mut NavigationWorld3D, agent_type_id: NavAgentTypeId, nav_mesh: NavMesh3D) {
     world.load_nav_mesh(agent_type_id, nav_mesh);
 }
 
-pub fn unload_nav_mesh(world: &mut NavigationWorld3D, agent_type_id: u32) {
+pub fn unload_nav_mesh(world: &mut NavigationWorld3D, agent_type_id: NavAgentTypeId) {
     world.unload_nav_mesh(agent_type_id);
 }
 
-pub fn query(world: &NavigationWorld3D, agent_type_id: u32) -> Option<&NavMeshQuery3D> {
+pub fn query(world: &NavigationWorld3D, agent_type_id: NavAgentTypeId) -> Option<&NavMeshQuery3D> {
     world.query(agent_type_id)
 }
 
-pub fn nav_mesh_stats(world: &NavigationWorld3D, agent_type_id: u32) -> Option<NavMeshStats3D> {
+pub fn nav_mesh_stats(world: &NavigationWorld3D, agent_type_id: NavAgentTypeId) -> Option<NavMeshStats3D> {
     world.nav_mesh_stats(agent_type_id)
 }
 
-pub fn recarve(world: &mut NavigationWorld3D, agent_type_id: u32, obstacles: &[ObstacleVolume]) {
+pub fn recarve(world: &mut NavigationWorld3D, agent_type_id: NavAgentTypeId, obstacles: &[ObstacleVolume]) {
     world.recarve(agent_type_id, obstacles);
 }
 
-pub fn clear_carved(world: &mut NavigationWorld3D, agent_type_id: u32) {
+pub fn clear_carved(world: &mut NavigationWorld3D, agent_type_id: NavAgentTypeId) {
     world.clear_carved(agent_type_id);
 }
 
-pub fn is_carved(world: &NavigationWorld3D, agent_type_id: u32) -> bool {
+pub fn is_carved(world: &NavigationWorld3D, agent_type_id: NavAgentTypeId) -> bool {
     world.is_carved(agent_type_id)
 }
 
-pub fn tiled_nav_mesh(world: &NavigationWorld3D, agent_type_id: u32) -> Option<&Arc<TiledNavMesh>> {
+pub fn tiled_nav_mesh(world: &NavigationWorld3D, agent_type_id: NavAgentTypeId) -> Option<&Arc<TiledNavMesh>> {
     world.tiled_nav_mesh(agent_type_id)
-}
-
-pub fn find_path_async(world: &NavigationWorld3D, start: Vec3, goal: Vec3, agent_type_id: u32) -> PathHandle3D {
-    world.find_path_async(start, goal, agent_type_id)
-}
-
-pub fn raycast(
-    world: &NavigationWorld3D,
-    start: Vec3,
-    end: Vec3,
-    agent_type_id: u32,
-) -> Option<NavMeshRaycastResult3D> {
-    world.raycast(start, end, agent_type_id)
 }
 
 pub fn agent_types(world: &NavigationWorld3D) -> &[AgentType] {
@@ -78,7 +64,7 @@ pub fn bake_all_from_config(
     builder: &NavMeshBuilder3D,
     config: &NavigationSettings,
     settings: &NavMeshBakeSettings3D,
-) -> Vec<(u32, Result<(), BakeError3D>)> {
+) -> Vec<(NavAgentTypeId, Result<(), BakeError3D>)> {
     world.bake_all_from_config(builder, config, settings)
 }
 
@@ -102,7 +88,7 @@ pub fn builder_bake_for_agent_types(
     builder: &NavMeshBuilder3D,
     agent_types: &[AgentType],
     settings: &NavMeshBakeSettings3D,
-) -> Vec<(u32, Result<NavMesh3D, BakeError3D>)> {
+) -> Vec<(NavAgentTypeId, Result<NavMesh3D, BakeError3D>)> {
     builder.bake_for_agent_types(agent_types, settings)
 }
 

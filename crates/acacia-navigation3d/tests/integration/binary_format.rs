@@ -4,6 +4,7 @@
 //! hand-rolling an ANAV blob whose layout matches the writer in
 //! `serialize.rs`, then verifying decode -> encode is bit-identical.
 
+use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation3d::nav_mesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::serialize::{
     MAGIC, NAVIGATION_MESH_VERSION, NavMeshDeserializeError, read_nav_mesh, write_nav_mesh,
@@ -11,7 +12,7 @@ use acacia_navigation3d::serialize::{
 use glam::Vec3;
 
 fn empty_nav_mesh() -> NavMesh3D {
-    NavMesh3D::new(0)
+    NavMesh3D::new(NavAgentTypeId(0))
 }
 
 #[test]
@@ -35,7 +36,7 @@ fn roundtrip_nav_mesh_with_polygons() {
     assert_eq!(decoded, decoded_again);
 
     // Sanity-check decoded contents.
-    assert_eq!(decoded.agent_type_id(), 3);
+    assert_eq!(decoded.agent_type_id(), NavAgentTypeId(3));
     assert_eq!(decoded.vertices().len(), 4);
     assert_eq!(decoded.polygons().len(), 2);
     assert_eq!(decoded.off_mesh_links().len(), 1);

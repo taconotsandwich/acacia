@@ -3,6 +3,7 @@
 //! window's loaded-navmesh table.
 
 use acacia_ffi_abi::{ArgError, Out, copy_truncating, query_out_slice};
+use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation3d::NavigationWorld3D;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_resource_optional;
@@ -52,7 +53,12 @@ pub unsafe extern "C" fn acacia_nav3d_loaded_agent_types(
         };
         let mut out_required = out_required;
         out_required.reborrow().write(0);
-        let ids = match read_resource_optional::<NavigationWorld3D, _>(|nav| nav.loaded_agent_types()) {
+        let ids = match read_resource_optional::<NavigationWorld3D, _>(|nav| {
+            nav.loaded_agent_types()
+                .into_iter()
+                .map(|id| id.0)
+                .collect::<Vec<u32>>()
+        }) {
             Some(Some(ids)) => ids,
             Some(None) => {
                 set_last_error("NavigationWorld3D resource not found");
@@ -80,6 +86,7 @@ pub unsafe extern "C" fn acacia_nav3d_loaded_agent_types(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav3d_get_stats(agent_type_id: u32, out_stats: Out<'_, FfiNavMeshStats3D>) -> u8 {
     acacia_ffi_abi::guard(|| {
+        let agent_type_id = NavAgentTypeId(agent_type_id);
         if out_stats.is_null() {
             report("out_stats", ArgError::Null { len: None });
             return 0;

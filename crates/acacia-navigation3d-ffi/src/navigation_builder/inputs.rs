@@ -1,3 +1,4 @@
+use acacia_navigation::area::NavAreaId;
 use std::ffi::c_void;
 
 use acacia_ffi_abi::{slice, utf8};
@@ -86,7 +87,11 @@ pub unsafe extern "C" fn acacia_nav3d_builder_add_surface(
                 indices: raw_indices.to_vec(),
                 // `u8::MAX` is the FFI sentinel for "no override"; any other value
                 // becomes the per-surface area override.
-                area_override: if area_id == u8::MAX { None } else { Some(area_id) },
+                area_override: if area_id == u8::MAX {
+                    None
+                } else {
+                    Some(NavAreaId(area_id))
+                },
             });
         })
         .is_some()
@@ -205,7 +210,7 @@ pub extern "C" fn acacia_nav3d_builder_add_area_modifier(
         };
         registry::with_builder_mut(handle, |entry| {
             entry.add_area_modifier(BakeAreaModifier {
-                area: area_id,
+                area: NavAreaId(area_id),
                 shape,
                 transform_pos: pos,
                 transform_rot: rot,
@@ -268,7 +273,7 @@ pub unsafe extern "C" fn acacia_nav3d_builder_add_off_mesh_link(
                     .with_start(start)
                     .with_end(end)
                     .with_bidirectional(bool::from(bidirectional))
-                    .with_area(area_id)
+                    .with_area(NavAreaId(area_id))
                     .with_width(width)
                     .with_tag(tag),
             );

@@ -5,6 +5,7 @@
 use std::collections::VecDeque;
 use std::sync::Arc;
 
+use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation3d::NavBvh;
 use acacia_navigation3d::nav_mesh::{NavMesh3D, NavMeshPolygon3D};
@@ -79,7 +80,7 @@ fn l_shape_mesh() -> NavMesh3D {
         ),
     ];
     let area_ids = vec![AREA_WALKABLE; 4];
-    let mut mesh = NavMesh3D::new(0);
+    let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
     let bvh = NavBvh::build(&polys, &vertices);
     mesh.set_for_test(vertices, polys, area_ids, bvh);
     mesh

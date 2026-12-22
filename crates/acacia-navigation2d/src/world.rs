@@ -5,6 +5,8 @@ use std::sync::Arc;
 use std::thread::JoinHandle;
 
 use acacia_ecs::{Resource, World};
+use acacia_navigation::agent_type::NavAgentTypeId;
+use acacia_navigation::area::NavAreaId;
 use acacia_navigation::area_costs::NavAreaCosts;
 use acacia_navigation::rvo::{RvoAgentRegistry, RvoSimulation};
 use glam::Vec2;
@@ -12,21 +14,21 @@ use glam::Vec2;
 use crate::NavPath2D;
 use crate::bake::BakeError2D;
 use crate::nav_mesh::NavMesh2D;
-use crate::query::{NavMeshHit2D, NavMeshQuery2D, NavMeshRaycastResult2D};
+use crate::query::{NavMeshHit2D, NavMeshQuery2D};
 use crate::settings::NavigationSettings2D;
 use crate::systems::ObservedObstacle2D;
 
 /// Every loaded 2D navmesh with its query, keyed by agent type.
 #[derive(Debug, Default)]
 pub struct NavigationWorld2D {
-    queries: HashMap<u32, NavMeshQuery2D>,
-    base_meshes: HashMap<u32, Arc<NavMesh2D>>,
-    carved_footprints: HashMap<u32, Vec<Vec<Vec2>>>,
-    pub(crate) auto_baked: HashSet<u32>,
+    queries: HashMap<NavAgentTypeId, NavMeshQuery2D>,
+    base_meshes: HashMap<NavAgentTypeId, Arc<NavMesh2D>>,
+    carved_footprints: HashMap<NavAgentTypeId, Vec<Vec<Vec2>>>,
+    pub(crate) auto_baked: HashSet<NavAgentTypeId>,
     pub(crate) obstacles: HashMap<acacia_core::Entity, ObservedObstacle2D>,
     /// Bumped on every load and unload, so agents drop paths planned on an
     /// older navmesh.
-    generations: HashMap<u32, u32>,
+    generations: HashMap<NavAgentTypeId, u32>,
     /// The costs synced last, copied into each navmesh loaded later.
     pub(crate) area_costs: NavAreaCosts,
 }
@@ -49,7 +51,7 @@ impl NavigationWorld2D {
         Self::default()
     }
 
-    pub(crate) fn bake_scene(world: &mut World, agent_type_id: u32) -> Result<(), BakeError2D> {
+    pub(crate) fn bake_scene(world: &mut World, agent_type_id: NavAgentTypeId) -> Result<(), BakeError2D> {
         let mut config = world
             .get_resource::<acacia_navigation::settings::NavigationSettings>()
             .map(|config| config.clone())
@@ -63,7 +65,7 @@ impl NavigationWorld2D {
             .agent_types
             .iter()
             .find(|agent| agent.id == agent_type_id)
-            .ok_or(BakeError2D::UnknownAgentType(agent_type_id))?;
+            .ok_or(BakeError2D::UnknownAgentType(agent_type_id.0))?;
         let settings = world
             .get_resource::<NavigationSettings2D>()
             .map(|config| config.clone())
@@ -84,7 +86,7 @@ impl NavigationWorld2D {
 
     /// Load `nav_mesh` for `agent_type_id` with the costs synced last,
     /// replacing the one loaded before.
-    pub(crate) fn load_nav_mesh(&mut self, agent_type_id: u32, nav_mesh: NavMesh2D) {
+    pub(crate) fn load_nav_mesh(&mut self, agent_type_id: NavAgentTypeId, nav_mesh: NavMesh2D) {
         let nav_mesh = Arc::new(nav_mesh);
         self.base_meshes.insert(agent_type_id, nav_mesh.clone());
         self.carved_footprints.remove(&agent_type_id);
@@ -99,7 +101,7 @@ impl NavigationWorld2D {
     }
 
     /// Drop the navmesh of `agent_type_id`.
-    pub(crate) fn unload_nav_mesh(&mut self, agent_type_id: u32) {
+    pub(crate) fn unload_nav_mesh(&mut self, agent_type_id: NavAgentTypeId) {
         self.base_meshes.remove(&agent_type_id);
         self.carved_footprints.remove(&agent_type_id);
         self.auto_baked.remove(&agent_type_id);
@@ -108,13 +110,13 @@ impl NavigationWorld2D {
     }
 
     /// The query over the navmesh of `agent_type_id`, if one is loaded.
-    pub(crate) fn query(&self, agent_type_id: u32) -> Option<&NavMeshQuery2D> {
+    pub(crate) fn query(&self, agent_type_id: NavAgentTypeId) -> Option<&NavMeshQuery2D> {
         self.queries.get(&agent_type_id)
     }
 
     /// The agent types with a navmesh loaded, ascending.
-    pub fn loaded_agent_types(&self) -> Vec<u32> {
-        let mut agent_types: Vec<u32> = self.base_meshes.keys().copied().collect();
+    pub fn loaded_agent_types(&self) -> Vec<NavAgentTypeId> {
+        let mut agent_types: Vec<NavAgentTypeId> = self.base_meshes.keys().copied().collect();
         agent_types.sort_unstable();
         agent_types
     }
@@ -122,7 +124,7 @@ impl NavigationWorld2D {
     /// Bake-time statistics for the navmesh loaded for `agent_type_id`, or
     /// `None` when none is loaded. When obstacles have carved the navmesh,
     /// stats reflect the active carved mesh.
-    pub(crate) fn nav_mesh_stats(&self, agent_type_id: u32) -> Option<crate::nav_mesh::NavMeshStats2D> {
+    pub(crate) fn nav_mesh_stats(&self, agent_type_id: NavAgentTypeId) -> Option<crate::nav_mesh::NavMeshStats2D> {
         let query = self.queries.get(&agent_type_id)?;
         let mesh = query.nav_mesh();
         let (bounds_min, bounds_max) = mesh.bounds();
@@ -137,7 +139,7 @@ impl NavigationWorld2D {
 
     /// How often the navmesh of `agent_type_id` was loaded or unloaded, or
     /// `0` when it never was.
-    pub fn nav_mesh_generation(&self, agent_type_id: u32) -> u32 {
+    pub fn nav_mesh_generation(&self, agent_type_id: NavAgentTypeId) -> u32 {
         self.generations.get(&agent_type_id).copied().unwrap_or(0)
     }
 
@@ -153,14 +155,14 @@ impl NavigationWorld2D {
         }
     }
 
-    pub(crate) fn agent_radius(&self, agent_type_id: u32) -> f32 {
+    pub(crate) fn agent_radius(&self, agent_type_id: NavAgentTypeId) -> f32 {
         self.base_meshes
             .get(&agent_type_id)
             .map_or(0.0, |mesh| mesh.agent_radius)
     }
 
     /// Subtract already-expanded world-space footprints from the original mesh.
-    pub(crate) fn recarve(&mut self, agent_type_id: u32, footprints: &[Vec<Vec2>]) {
+    pub(crate) fn recarve(&mut self, agent_type_id: NavAgentTypeId, footprints: &[Vec<Vec2>]) {
         if footprints.is_empty() {
             self.clear_carved(agent_type_id);
             return;
@@ -212,7 +214,7 @@ impl NavigationWorld2D {
                 self.queries.remove(&agent_type_id);
             }
             Err(error) => {
-                tracing::warn!("2D navmesh carving failed for agent {agent_type_id}: {error}");
+                tracing::warn!("2D navmesh carving failed for agent {}: {error}", agent_type_id.0);
                 return;
             }
         }
@@ -220,7 +222,7 @@ impl NavigationWorld2D {
         self.bump_generation(agent_type_id);
     }
 
-    pub(crate) fn clear_carved(&mut self, agent_type_id: u32) {
+    pub(crate) fn clear_carved(&mut self, agent_type_id: NavAgentTypeId) {
         if self.carved_footprints.remove(&agent_type_id).is_none() {
             return;
         }
@@ -237,13 +239,14 @@ impl NavigationWorld2D {
 
     /// [`NavMeshQuery2D::find_path`] for `agent_type_id`; empty when no
     /// navmesh is loaded for it.
-    pub fn find_path(&self, start: Vec2, goal: Vec2, agent_type_id: u32) -> NavPath2D {
+    pub fn find_path(&self, start: Vec2, goal: Vec2, agent_type_id: NavAgentTypeId) -> NavPath2D {
         self.query(agent_type_id)
             .map_or_else(NavPath2D::empty, |query| query.find_path(start, goal))
     }
 
-    /// [`Self::find_path`] on a worker thread.
-    pub(crate) fn find_path_async(&self, start: Vec2, goal: Vec2, agent_type_id: u32) -> PathHandle2D {
+    /// [`Self::find_path`] on a worker thread. The handle resolves at once
+    /// to an empty path when no navmesh is loaded for `agent_type_id`.
+    pub fn find_path_async(&self, start: Vec2, goal: Vec2, agent_type_id: NavAgentTypeId) -> PathHandle2D {
         let Some(query) = self.query(agent_type_id).cloned() else {
             return PathHandle2D::ready_empty();
         };
@@ -253,24 +256,33 @@ impl NavigationWorld2D {
     }
 
     /// [`NavMeshQuery2D::sample_position`] for `agent_type_id`.
-    pub fn sample_position(&self, pos: Vec2, max_distance: f32, agent_type_id: u32) -> Option<NavMeshHit2D> {
+    pub fn sample_position(&self, pos: Vec2, max_distance: f32, agent_type_id: NavAgentTypeId) -> Option<NavMeshHit2D> {
         self.query(agent_type_id)?.sample_position(pos, max_distance)
     }
 
-    /// [`NavMeshQuery2D::raycast`] for `agent_type_id`; `None` when no
-    /// navmesh is loaded for it.
-    pub(crate) fn raycast(&self, start: Vec2, end: Vec2, agent_type_id: u32) -> Option<NavMeshRaycastResult2D> {
-        Some(self.query(agent_type_id)?.raycast(start, end))
+    /// Trace a segment from `start` to `end` over the navmesh of
+    /// `agent_type_id`. Returns where the segment leaves the navmesh, or
+    /// `None` when it stays on the navmesh up to `end` or no navmesh is
+    /// loaded. The hit names no polygon: its `polygon_index` is `u32::MAX`.
+    pub fn raycast(&self, start: Vec2, end: Vec2, agent_type_id: NavAgentTypeId) -> Option<NavMeshHit2D> {
+        let result = self.query(agent_type_id)?.raycast(start, end);
+        (!result.hit).then(|| NavMeshHit2D {
+            position: result.position,
+            normal: result.normal,
+            distance: result.distance,
+            polygon_index: u32::MAX,
+            area: NavAreaId::default(),
+        })
     }
 
     /// [`NavMeshQuery2D::is_reachable`] for `agent_type_id`; `false` when no
     /// navmesh is loaded for it.
-    pub fn is_reachable(&self, start: Vec2, goal: Vec2, agent_type_id: u32) -> bool {
+    pub fn is_reachable(&self, start: Vec2, goal: Vec2, agent_type_id: NavAgentTypeId) -> bool {
         self.query(agent_type_id)
             .is_some_and(|query| query.is_reachable(start, goal))
     }
 
-    fn bump_generation(&mut self, agent_type_id: u32) {
+    fn bump_generation(&mut self, agent_type_id: NavAgentTypeId) {
         let generation = self.generations.entry(agent_type_id).or_insert(0);
         *generation = generation.saturating_add(1);
     }
@@ -291,14 +303,14 @@ enum PathState {
 
 impl PathHandle2D {
     /// A handle holding `path` already.
-    pub fn ready(path: NavPath2D) -> Self {
+    pub(crate) fn ready(path: NavPath2D) -> Self {
         Self {
             state: PathState::Ready(Some(path)),
         }
     }
 
     /// A handle holding an empty path already.
-    pub fn ready_empty() -> Self {
+    pub(crate) fn ready_empty() -> Self {
         Self::ready(NavPath2D::empty())
     }
 
@@ -322,8 +334,10 @@ impl PathHandle2D {
         }
     }
 
-    /// Block until the path is found, then take it.
-    pub fn wait(self) -> NavPath2D {
+    /// Block until the path is found, then take it. Tests wait; the engine
+    /// and scripts poll through [`Self::try_take`].
+    #[cfg(test)]
+    pub(crate) fn wait(self) -> NavPath2D {
         match self.state {
             PathState::Ready(path) => path.unwrap_or_else(NavPath2D::empty),
             PathState::Pending(worker) => worker.join().unwrap_or_else(|_| NavPath2D::empty()),

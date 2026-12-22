@@ -48,6 +48,8 @@
 //! ```
 
 use acacia_binary::{BinaryError, binary_io::ByteReader};
+use acacia_navigation::agent_type::NavAgentTypeId;
+use acacia_navigation::area::NavAreaId;
 use glam::Vec3;
 use thiserror::Error;
 
@@ -125,7 +127,7 @@ pub fn read_nav_mesh(bytes: &[u8]) -> Result<NavMesh3D, NavMeshDeserializeError>
     if version != NAVIGATION_MESH_VERSION {
         return Err(NavMeshDeserializeError::UnsupportedVersion(version));
     }
-    let agent_type_id = cursor.read_u32()?;
+    let agent_type_id = NavAgentTypeId(cursor.read_u32()?);
     let num_vertices = cursor.read_u32()? as usize;
     let num_polygons = cursor.read_u32()? as usize;
     let num_detail_verts = cursor.read_u32()? as usize;
@@ -199,7 +201,7 @@ pub fn read_nav_mesh(bytes: &[u8]) -> Result<NavMesh3D, NavMeshDeserializeError>
 fn write_header(buf: &mut Vec<u8>, nav_mesh: &NavMesh3D) {
     buf.extend_from_slice(&MAGIC);
     buf.extend_from_slice(&NAVIGATION_MESH_VERSION.to_le_bytes());
-    buf.extend_from_slice(&nav_mesh.agent_type_id().to_le_bytes());
+    buf.extend_from_slice(&nav_mesh.agent_type_id().0.to_le_bytes());
     buf.extend_from_slice(&(nav_mesh.vertices().len() as u32).to_le_bytes());
     buf.extend_from_slice(&(nav_mesh.polygons().len() as u32).to_le_bytes());
     buf.extend_from_slice(&(nav_mesh.detail_vertices().len() as u32).to_le_bytes());
@@ -241,7 +243,7 @@ fn write_off_mesh_links(buf: &mut Vec<u8>, links: &[OffMeshLink]) {
         write_vec3(buf, link.start);
         write_vec3(buf, link.end);
         buf.push(if link.bidirectional { 1 } else { 0 });
-        buf.push(link.area);
+        buf.push(link.area.0);
         buf.extend_from_slice(&link.width.to_le_bytes());
         let tag_bytes = link.tag.as_bytes();
         buf.extend_from_slice(&(tag_bytes.len() as u32).to_le_bytes());
@@ -370,7 +372,7 @@ fn read_off_mesh_link(cursor: &mut Cursor<'_>) -> Result<OffMeshLink, NavMeshDes
         start,
         end,
         bidirectional,
-        area,
+        area: NavAreaId(area),
         width,
         tag,
     })

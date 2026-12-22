@@ -4,6 +4,7 @@
 //! produce a different (smaller) polygon set.
 
 use acacia_navigation::agent_type::AgentType;
+use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::settings::NavigationSettings;
 use acacia_navigation3d::NavigationWorld3D;
 use acacia_navigation3d::bake::{BakeSurface, NavMeshBakeSettings3D, NavMeshBuilder3D};
@@ -44,7 +45,7 @@ fn bake_for_agent_types_produces_one_nav_mesh_per_type() {
     builder.add_surface(quad_surface(20.0));
 
     let humanoid = AgentType {
-        id: 1,
+        id: NavAgentTypeId(1),
         name: "Humanoid".to_string(),
         radius: 0.5,
         height: 2.0,
@@ -52,7 +53,7 @@ fn bake_for_agent_types_produces_one_nav_mesh_per_type() {
         max_slope: 0.785,
     };
     let large = AgentType {
-        id: 2,
+        id: NavAgentTypeId(2),
         name: "Large".to_string(),
         radius: 2.0,
         height: 2.0,
@@ -66,8 +67,8 @@ fn bake_for_agent_types_produces_one_nav_mesh_per_type() {
         &bake_settings(),
     );
     assert_eq!(results.len(), 2, "one bake per agent type");
-    assert_eq!(results[0].0, 1);
-    assert_eq!(results[1].0, 2);
+    assert_eq!(results[0].0, NavAgentTypeId(1));
+    assert_eq!(results[1].0, NavAgentTypeId(2));
 
     let humanoid_mesh = results[0].1.as_ref().expect("humanoid bake should succeed");
     let large_mesh = results[1].1.as_ref().expect("large bake should succeed");
@@ -95,7 +96,7 @@ fn bake_all_from_config_loads_nav_meshes_into_world() {
     let cfg = NavigationSettings {
         agent_types: vec![
             AgentType {
-                id: 10,
+                id: NavAgentTypeId(10),
                 name: "Humanoid".to_string(),
                 radius: 0.5,
                 height: 2.0,
@@ -103,7 +104,7 @@ fn bake_all_from_config_loads_nav_meshes_into_world() {
                 max_slope: 0.785,
             },
             AgentType {
-                id: 11,
+                id: NavAgentTypeId(11),
                 name: "Large".to_string(),
                 radius: 1.0,
                 height: 2.0,
@@ -120,14 +121,14 @@ fn bake_all_from_config_loads_nav_meshes_into_world() {
     for (id, result) in &results {
         result
             .as_ref()
-            .unwrap_or_else(|e| panic!("bake for agent type {id} failed: {e:?}"));
+            .unwrap_or_else(|e| panic!("bake for agent type {id:?} failed: {e:?}"));
     }
     assert!(
-        acacia_navigation3d::engine::query(&nav, 10).is_some(),
+        acacia_navigation3d::engine::query(&nav, NavAgentTypeId(10)).is_some(),
         "agent type 10 navmesh should be loaded"
     );
     assert!(
-        acacia_navigation3d::engine::query(&nav, 11).is_some(),
+        acacia_navigation3d::engine::query(&nav, NavAgentTypeId(11)).is_some(),
         "agent type 11 navmesh should be loaded"
     );
 }

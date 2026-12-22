@@ -49,12 +49,12 @@ public class NavMeshTests
     [Fact]
     public void NavMeshHit2D_Constructor_Roundtrip()
     {
-        var hit = new NavMeshHit2D(new Vector2(1, 2), Vector2.UnitY, 4.5f, 3u, 7);
+        var hit = new NavMeshHit2D(new Vector2(1, 2), Vector2.UnitY, 4.5f, 3u, new NavAreaId(7));
         Assert.Equal(new Vector2(1, 2), hit.Position);
         Assert.Equal(Vector2.UnitY, hit.Normal);
         Assert.Equal(4.5f, hit.Distance);
         Assert.Equal(3u, hit.PolygonIndex);
-        Assert.Equal(7, hit.Area);
+        Assert.Equal(new NavAreaId(7), hit.Area);
     }
 
     [Fact]
@@ -70,12 +70,12 @@ public class NavMeshTests
     [Fact]
     public void NavMeshHit3D_Constructor_Roundtrip()
     {
-        var hit = new NavMeshHit3D(new Vector3(1, 2, 3), Vector3.UnitY, 4.5f, 12u, 7);
+        var hit = new NavMeshHit3D(new Vector3(1, 2, 3), Vector3.UnitY, 4.5f, 12u, new NavAreaId(7));
         Assert.Equal(new Vector3(1, 2, 3), hit.Position);
         Assert.Equal(Vector3.UnitY, hit.Normal);
         Assert.Equal(4.5f, hit.Distance);
         Assert.Equal(12u, hit.PolygonIndex);
-        Assert.Equal(7, hit.Area);
+        Assert.Equal(new NavAreaId(7), hit.Area);
     }
 
     [Fact]
@@ -85,14 +85,14 @@ public class NavMeshTests
             new Vector3(1, 2, 3),
             new Vector3(4, 5, 6),
             bidirectional: true,
-            area: 3,
+            area: new NavAreaId(3),
             width: 0.75f,
             tag: "Jump"
         );
         Assert.Equal(new Vector3(1, 2, 3), link.Start);
         Assert.Equal(new Vector3(4, 5, 6), link.End);
         Assert.True(link.Bidirectional);
-        Assert.Equal((byte)3, link.Area);
+        Assert.Equal(new NavAreaId(3), link.Area);
         Assert.Equal(0.75f, link.Width);
         Assert.Equal("Jump", link.Tag);
     }
@@ -104,7 +104,7 @@ public class NavMeshTests
         // entity-ref), but we can sanity-check the inspector defaults exposed.
         var surface = new NavMeshSurface3D(new Entity());
         Assert.Empty(surface.AgentTypeIds);
-        Assert.Equal(-1, surface.AreaOverride);
+        Assert.Null(surface.AreaOverride);
         Assert.True(surface.CollectChildren);
     }
 
@@ -148,7 +148,7 @@ public class NavMeshTests
     public void NavMeshAgent3D_Config_Defaults()
     {
         var agent = new NavMeshAgent3D(new Entity());
-        Assert.Equal(0u, agent.AgentTypeId);
+        Assert.Equal(default(NavAgentTypeId), agent.AgentTypeId);
         Assert.Equal(3.5f, agent.Speed);
         Assert.Equal(120f * AcaciaMath.Deg2Rad, agent.AngularSpeed);
         Assert.Equal(8.0f, agent.Acceleration);
@@ -168,19 +168,17 @@ public class NavMeshTests
     [Fact]
     public void NavAreaCosts_Get_OutOfRange_Throws()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => NavAreaCosts.Get(0u, -1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => NavAreaCosts.Get(0u, 64));
-        Assert.Throws<ArgumentOutOfRangeException>(() => NavAreaCosts.Get(0u, 256));
+        Assert.Throws<ArgumentOutOfRangeException>(() => NavAreaCosts.Get(default, new NavAreaId(64)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => NavAreaCosts.Get(default, new NavAreaId(255)));
     }
 
     [Fact]
     public void NavAreaCosts_Set_InvalidInput_ThrowsBeforeNativeCall()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => NavAreaCosts.Set(0u, 64, 1.0f));
-        Assert.Throws<ArgumentOutOfRangeException>(() => NavAreaCosts.Set(0u, 256, 1.0f));
-        Assert.Throws<ArgumentOutOfRangeException>(() => NavAreaCosts.Set(0u, -1, 1.0f));
-        Assert.Throws<ArgumentOutOfRangeException>(() => NavAreaCosts.Set(0u, 0, -1.0f));
-        Assert.Throws<ArgumentOutOfRangeException>(() => NavAreaCosts.Set(0u, 0, float.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(() => NavAreaCosts.Set(default, new NavAreaId(64), 1.0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => NavAreaCosts.Set(default, new NavAreaId(255), 1.0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => NavAreaCosts.Set(default, default, -1.0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => NavAreaCosts.Set(default, default, float.NaN));
     }
 
     [Fact]
@@ -243,12 +241,12 @@ public class NavMeshTests
 
         var surface = new NavMeshSurface3D(new Entity());
         Assert.Throws<ArgumentNullException>(() => surface.AgentTypeIds = null!);
-        surface.AgentTypeIds = new[] { 1u };
+        surface.AgentTypeIds = new[] { new NavAgentTypeId(1) };
         var ids = surface.AgentTypeIds;
-        ids[0] = 99u;
-        Assert.Equal(1u, surface.AgentTypeIds[0]);
-        Assert.Throws<ArgumentOutOfRangeException>(() => surface.AreaOverride = -2);
-        Assert.Throws<ArgumentOutOfRangeException>(() => surface.AreaOverride = 256);
+        ids[0] = new NavAgentTypeId(99);
+        Assert.Equal(new NavAgentTypeId(1), surface.AgentTypeIds[0]);
+        Assert.Throws<ArgumentOutOfRangeException>(() => surface.AreaOverride = new NavAreaId(64));
+        Assert.Throws<ArgumentOutOfRangeException>(() => surface.AreaOverride = new NavAreaId(255));
 
         var obstacle2D = new NavMeshObstacle2D(new Entity());
         Assert.Throws<ArgumentOutOfRangeException>(() => obstacle2D.Shape = default);

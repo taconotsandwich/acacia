@@ -44,7 +44,7 @@ public sealed class NavMeshBuilder3D : IDisposable
         for (int i = 0; i < vertices.Length; i++)
             ffiVerts[i] = ToVec3(vertices[i]);
 
-        byte nativeAreaId = surface.AreaOverride ?? AreaInheritNative;
+        byte nativeAreaId = surface.AreaOverride?.Value ?? AreaInheritNative;
 
         unsafe
         {
@@ -99,7 +99,7 @@ public sealed class NavMeshBuilder3D : IDisposable
         float radius = modifier.Shape.Kind == AreaModifierShapeKind.Sphere ? modifier.Shape.Radius : 0f;
         byte ok = NativeMethods.acacia_nav3d_builder_add_area_modifier(
             _handle,
-            modifier.Area,
+            modifier.Area.Value,
             (byte)modifier.Shape.Kind,
             ToVec3(halfExtents),
             radius,
@@ -116,7 +116,7 @@ public sealed class NavMeshBuilder3D : IDisposable
         ThrowIfDisposed();
         NavigationGuards.RequireFinite(link.Start, nameof(link));
         NavigationGuards.RequireFinite(link.End, nameof(link));
-        NavigationGuards.RequireAreaIndex(link.Area, nameof(link));
+        NavigationGuards.RequireArea(link.Area, nameof(link));
         NavigationGuards.RequirePositive(link.Width, nameof(link));
         string tag = link.Tag ?? string.Empty;
         byte[] tagBytes = tag.Length == 0 ? Array.Empty<byte>() : Encoding.UTF8.GetBytes(tag);
@@ -130,7 +130,7 @@ public sealed class NavMeshBuilder3D : IDisposable
                     ToVec3(link.End),
                     link.Width,
                     link.Bidirectional ? (byte)1 : (byte)0,
-                    link.Area,
+                    link.Area.Value,
                     (IntPtr)tagPtr,
                     (uint)tagBytes.Length
                 );
@@ -196,12 +196,12 @@ public sealed class NavMeshBuilder3D : IDisposable
     /// Bake this builder's staged input into a single-mesh 3D navmesh and load
     /// it into <see cref="NavigationWorld3D"/> for <paramref name="agentTypeId"/>.
     /// </summary>
-    public void Bake(uint agentTypeId, NavMeshBakeSettings3D settings)
+    public void Bake(NavAgentTypeId agentTypeId, NavMeshBakeSettings3D settings)
     {
         ThrowIfDisposed();
         RequireBakeSettings(settings, nameof(settings));
         NavigationGuards.ThrowIfFailed(
-            NativeMethods.acacia_nav3d_builder_bake(_handle, settings.ToNative(), agentTypeId),
+            NativeMethods.acacia_nav3d_builder_bake(_handle, settings.ToNative(), agentTypeId.Value),
             $"NavMeshBuilder3D.{nameof(Bake)} failed"
         );
     }
@@ -213,14 +213,18 @@ public sealed class NavMeshBuilder3D : IDisposable
     /// <c>NavMeshBuilder3D::bake_async</c>.
     /// </summary>
     public Task BakeAsync(
-        uint agentTypeId,
+        NavAgentTypeId agentTypeId,
         NavMeshBakeSettings3D settings,
         CancellationToken cancellationToken = default
     )
     {
         ThrowIfDisposed();
         RequireBakeSettings(settings, nameof(settings));
-        ulong bakeHandle = NativeMethods.acacia_nav3d_builder_bake_async(_handle, settings.ToNative(), agentTypeId);
+        ulong bakeHandle = NativeMethods.acacia_nav3d_builder_bake_async(
+            _handle,
+            settings.ToNative(),
+            agentTypeId.Value
+        );
         if (bakeHandle == 0)
             throw new InvalidOperationException(NativeErrors.Describe($"NavMeshBuilder3D.{nameof(BakeAsync)} failed"));
 
@@ -294,7 +298,7 @@ public sealed class NavMeshBuilder3D : IDisposable
     /// Incrementally rebake polygons overlapping <paramref name="dirtyBounds"/>
     /// on the navmesh currently loaded for <paramref name="agentTypeId"/>.
     /// </summary>
-    public void RebakeRegion(uint agentTypeId, NavMeshBakeSettings3D settings, Aabb3D dirtyBounds)
+    public void RebakeRegion(NavAgentTypeId agentTypeId, NavMeshBakeSettings3D settings, Aabb3D dirtyBounds)
     {
         ThrowIfDisposed();
         RequireBakeSettings(settings, nameof(settings));
@@ -306,7 +310,7 @@ public sealed class NavMeshBuilder3D : IDisposable
             NativeMethods.acacia_nav3d_builder_rebake_region(
                 _handle,
                 settings.ToNative(),
-                agentTypeId,
+                agentTypeId.Value,
                 ToVec3(dirtyBounds.Min),
                 ToVec3(dirtyBounds.Max)
             ),
@@ -318,7 +322,7 @@ public sealed class NavMeshBuilder3D : IDisposable
     /// Bake this builder's staged input into a tile-aware navmesh. The caller
     /// owns the returned mesh and must dispose it.
     /// </summary>
-    public TiledNavMesh BakeTiled(float tileSize, uint agentTypeId, NavMeshBakeSettings3D settings)
+    public TiledNavMesh BakeTiled(float tileSize, NavAgentTypeId agentTypeId, NavMeshBakeSettings3D settings)
     {
         ThrowIfDisposed();
         NavigationGuards.RequirePositive(tileSize, nameof(tileSize));
@@ -328,7 +332,7 @@ public sealed class NavMeshBuilder3D : IDisposable
             _handle,
             settings.ToNative(),
             tileSize,
-            agentTypeId
+            agentTypeId.Value
         );
         if (iterHandle == 0)
             throw new InvalidOperationException(NativeErrors.Describe("acacia_nav3d_builder_bake_tiled returned 0"));

@@ -68,7 +68,7 @@ pub fn auto_bake_system(world: &mut World) {
                         nav_world.unload_nav_mesh(id);
                     }
                 }
-                Err(error) => tracing::warn!("2D scene auto-bake failed for agent {id}: {error}"),
+                Err(error) => tracing::warn!("2D scene auto-bake failed for agent {}: {error}", id.0),
             }
         }
     }

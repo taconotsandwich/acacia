@@ -1491,7 +1491,9 @@ files = [
 requirements = [["acacia-navigation"]]
 files = [
   "Navigation/NavDebugFlags.cs",
+  "Navigation/NavAgentTypeId.cs",
   "Navigation/NavAreaCosts.cs",
+  "Navigation/NavAreaId.cs",
   "Navigation/NavigationErrorCodes.cs",
   "Navigation/NavigationGuards.cs",
 ]

@@ -3,6 +3,7 @@
 use crate::resources::{Avoidance3D, NavigationWorld3D};
 use acacia_core::{Entity, Resource};
 use acacia_ecs::system::param::{Res, ResMut};
+use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::geometry::{circle_footprint, rounded_box_footprint};
 use glam::{Quat, Vec2, Vec3};
 use serde::{Deserialize, Serialize};
@@ -251,7 +252,7 @@ pub fn update_nav_mesh_obstacles_3d(
     if dirty.is_empty() {
         return;
     }
-    let radius_lookup: Vec<(u32, f32)> = nav_world
+    let radius_lookup: Vec<(NavAgentTypeId, f32)> = nav_world
         .agent_types()
         .iter()
         .map(|agent_type| (agent_type.id, agent_type.radius))

@@ -1,5 +1,5 @@
 use acacia_core::Aabb3D;
-use acacia_navigation::agent_type::AgentType;
+use acacia_navigation::agent_type::{AgentType, NavAgentTypeId};
 use acacia_navigation::area_costs::NavAreaCosts;
 use acacia_navigation::settings::NavigationSettings;
 use acacia_navigation_ffi::status::{FFI_ERROR, ffi_bool};
@@ -19,7 +19,7 @@ fn no_world() -> StatusCode {
     StatusCode::InternalError
 }
 
-fn resolve_agent_type(world: &acacia_ecs::World, agent_type_id: u32) -> AgentType {
+fn resolve_agent_type(world: &acacia_ecs::World, agent_type_id: NavAgentTypeId) -> AgentType {
     if let Some(config) = world.get_resource::<NavigationSettings>()
         && let Some(agent) = config.agent_types.iter().find(|agent| agent.id == agent_type_id)
     {
@@ -48,6 +48,7 @@ pub extern "C" fn acacia_nav3d_builder_bake(
     agent_type_id: u32,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
+        let agent_type_id = NavAgentTypeId(agent_type_id);
         let Some(builder) = registry::clone_builder(handle) else {
             set_last_error("invalid 3D navmesh builder handle");
             return StatusCode::InvalidHandle;
@@ -80,6 +81,7 @@ pub extern "C" fn acacia_nav3d_builder_rebake_region(
     dirty_max: FfiVec3,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
+        let agent_type_id = NavAgentTypeId(agent_type_id);
         let min = Vec3::new(dirty_min.x, dirty_min.y, dirty_min.z);
         let max = Vec3::new(dirty_max.x, dirty_max.y, dirty_max.z);
         if !(min.is_finite() && max.is_finite()) || min.x > max.x || min.y > max.y || min.z > max.z {
@@ -128,6 +130,7 @@ pub extern "C" fn acacia_nav3d_builder_bake_tiled(
     agent_type_id: u32,
 ) -> u64 {
     acacia_ffi_abi::guard(|| {
+        let agent_type_id = NavAgentTypeId(agent_type_id);
         if handle == 0 {
             set_last_error("bake_tiled requires a valid builder handle");
             return 0;
@@ -163,7 +166,7 @@ pub extern "C" fn acacia_nav3d_builder_bake_tiled(
     })
 }
 
-fn install_nav_mesh_in_world(agent_type_id: u32, mesh: acacia_navigation3d::NavMesh3D) -> StatusCode {
+fn install_nav_mesh_in_world(agent_type_id: NavAgentTypeId, mesh: acacia_navigation3d::NavMesh3D) -> StatusCode {
     write_world(|world| {
         let costs = world
             .get_resource::<NavAreaCosts>()
@@ -191,6 +194,7 @@ pub extern "C" fn acacia_nav3d_builder_bake_async(
     agent_type_id: u32,
 ) -> u64 {
     acacia_ffi_abi::guard(|| {
+        let agent_type_id = NavAgentTypeId(agent_type_id);
         let Some(builder) = registry::clone_builder(handle) else {
             set_last_error("invalid 3D navmesh builder handle");
             return 0;

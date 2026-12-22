@@ -8,7 +8,7 @@ namespace Acacia.Engine.Navigation2D;
 /// <summary>2D path-following agent driven by the navigation runtime.</summary>
 public sealed partial class NavMeshAgent2D : Component2D
 {
-    private uint _agentTypeId;
+    private NavAgentTypeId _agentTypeId;
     private float _speed = 3.5f;
     private float _angularSpeed = 120f * AcaciaMath.Deg2Rad;
     private float _acceleration = 8.0f;
@@ -23,7 +23,7 @@ public sealed partial class NavMeshAgent2D : Component2D
             Transform2D = Transform2D.For(entity);
     }
 
-    public uint AgentTypeId
+    public NavAgentTypeId AgentTypeId
     {
         get => _agentTypeId;
         set => _agentTypeId = value;

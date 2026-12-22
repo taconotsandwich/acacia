@@ -1,8 +1,9 @@
 use acacia_ffi_abi::SyncHandleTable;
+use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation3d::bake::{BakeHandle, NavMeshBuilder3D};
 
 pub(super) struct AsyncBakeEntry {
-    pub(super) agent_type_id: u32,
+    pub(super) agent_type_id: NavAgentTypeId,
     pub(super) handle: BakeHandle,
 }
 
@@ -25,7 +26,7 @@ pub(super) fn clone_builder(handle: u64) -> Option<NavMeshBuilder3D> {
     BUILDER_REGISTRY.with_mut(handle, |entry| entry.clone())
 }
 
-pub(super) fn insert_async_bake(agent_type_id: u32, handle: BakeHandle) -> u64 {
+pub(super) fn insert_async_bake(agent_type_id: NavAgentTypeId, handle: BakeHandle) -> u64 {
     ASYNC_BAKE_REGISTRY
         .insert(AsyncBakeEntry { agent_type_id, handle })
         .unwrap_or(0)

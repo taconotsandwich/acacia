@@ -30,25 +30,25 @@ public sealed class TiledNavMeshQuery : IDisposable
     public TiledNavMesh Tiled => _tiled;
 
     /// <summary>Override the traversal cost multiplier for <paramref name="area"/>.</summary>
-    public void SetAreaCost(byte area, float cost)
+    public void SetAreaCost(NavAreaId area, float cost)
     {
         ulong handle = ActiveHandle();
-        NavigationGuards.RequireAreaIndex(area, nameof(area));
+        NavigationGuards.RequireArea(area, nameof(area));
         NavigationGuards.RequireAreaCost(cost, nameof(cost));
-        byte ok = NativeMethods.acacia_nav3d_tiled_query_set_area_cost(handle, area, cost);
+        byte ok = NativeMethods.acacia_nav3d_tiled_query_set_area_cost(handle, area.Value, cost);
         if (!NavigationGuards.ReadBoolByte(ok, nameof(SetAreaCost)))
             throw new InvalidOperationException(NativeErrors.Describe("acacia_nav3d_tiled_query_set_area_cost failed"));
     }
 
     /// <summary>Current traversal cost multiplier for <paramref name="area"/>.</summary>
-    public float AreaCost(byte area)
+    public float AreaCost(NavAreaId area)
     {
         ulong handle = ActiveHandle();
-        NavigationGuards.RequireAreaIndex(area, nameof(area));
+        NavigationGuards.RequireArea(area, nameof(area));
         unsafe
         {
             float cost = 0f;
-            byte ok = NativeMethods.acacia_nav3d_tiled_query_get_area_cost(handle, area, (IntPtr)(&cost));
+            byte ok = NativeMethods.acacia_nav3d_tiled_query_get_area_cost(handle, area.Value, (IntPtr)(&cost));
             if (!NavigationGuards.ReadBoolByte(ok, nameof(AreaCost)))
                 throw new InvalidOperationException(
                     NativeErrors.Describe("acacia_nav3d_tiled_query_get_area_cost failed")

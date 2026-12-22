@@ -29,21 +29,9 @@ public class NavMeshStressTests
     // ---------------------------------------------------------------------
 
     [Fact]
-    public void NavAreaCosts_Set_Negative_Area_Throws_Without_Call()
-    {
-        Assert.Throws<ArgumentOutOfRangeException>(() => NavAreaCosts.Set(0u, -100, 1.0f));
-    }
-
-    [Fact]
-    public void NavAreaCosts_Get_Negative_Area_Throws_Without_Call()
-    {
-        Assert.Throws<ArgumentOutOfRangeException>(() => NavAreaCosts.Get(0u, -100));
-    }
-
-    [Fact]
     public void NavAreaCosts_Set_With_NaN_Cost_Throws_Without_Call()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => NavAreaCosts.Set(0u, 0, float.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(() => NavAreaCosts.Set(default, default, float.NaN));
     }
 
     // ---------------------------------------------------------------------
@@ -127,7 +115,9 @@ public class NavMeshStressTests
             )
         );
         Assert.Throws<ArgumentOutOfRangeException>(() => new OffMeshLink(Vector3.Zero, Vector3.One, width: 0f));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new OffMeshLink(Vector3.Zero, Vector3.One, area: 64));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new OffMeshLink(Vector3.Zero, Vector3.One, area: new NavAreaId(64))
+        );
     }
 
     // ---------------------------------------------------------------------
@@ -138,14 +128,16 @@ public class NavMeshStressTests
     public void NavMeshHit3D_With_NaN_Distance_Throws()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new NavMeshHit3D(Vector3.Zero, Vector3.UnitY, float.NaN, 0u, 0)
+            new NavMeshHit3D(Vector3.Zero, Vector3.UnitY, float.NaN, 0u, default)
         );
     }
 
     [Fact]
-    public void NavMeshHit3D_Negative_Area_Throws()
+    public void NavMeshHit3D_Area_Above_63_Throws()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => new NavMeshHit3D(Vector3.Zero, Vector3.UnitY, 1.0f, 0u, -7));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new NavMeshHit3D(Vector3.Zero, Vector3.UnitY, 1.0f, 0u, new NavAreaId(64))
+        );
     }
 
     // ---------------------------------------------------------------------
@@ -208,8 +200,8 @@ public class NavMeshStressTests
     [Fact]
     public void NavMeshAgent3D_AgentTypeId_Setter_Round_Trips()
     {
-        var agent = new NavMeshAgent3D(new Entity()) { AgentTypeId = 42u };
-        Assert.Equal(42u, agent.AgentTypeId);
+        var agent = new NavMeshAgent3D(new Entity()) { AgentTypeId = new NavAgentTypeId(42) };
+        Assert.Equal(new NavAgentTypeId(42), agent.AgentTypeId);
     }
 
     [Fact]
@@ -267,7 +259,7 @@ public class NavMeshStressTests
         Assert.Equal(Vector3.Zero, link.Start);
         Assert.Equal(Vector3.Zero, link.End);
         Assert.False(link.Bidirectional);
-        Assert.Equal((byte)2, link.Area);
+        Assert.Equal(new NavAreaId(2), link.Area);
         Assert.Equal(0.5f, link.Width);
         Assert.Equal(string.Empty, link.Tag);
     }

@@ -10,7 +10,7 @@ fn with_area((points, _): (Vec<Vec2>, u8), area: u8) -> (Vec<Vec2>, u8) {
 
 fn query(polygons: &[(Vec<Vec2>, u8)]) -> NavMeshQuery2D {
     NavMeshQuery2D::new(Arc::new(
-        NavMesh2D::from_convex_polygons(0, polygons).expect("the test mesh is valid"),
+        NavMesh2D::from_convex_polygons(NavAgentTypeId(0), polygons).expect("the test mesh is valid"),
     ))
 }
 
@@ -124,7 +124,7 @@ fn samples_the_closest_point_with_its_polygon() {
             normal: Vec2::ZERO,
             distance: 0.0,
             polygon_index: 0,
-            area: 0,
+            area: NavAreaId(0),
         })
     );
     assert_eq!(
@@ -134,7 +134,7 @@ fn samples_the_closest_point_with_its_polygon() {
             normal: Vec2::Y,
             distance: 0.5,
             polygon_index: 1,
-            area: 3,
+            area: NavAreaId(3),
         })
     );
     assert_eq!(query.sample_position(Vec2::new(0.5, -2.0), 1.0), None);

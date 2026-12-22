@@ -6,6 +6,7 @@
 use std::sync::Arc;
 
 use acacia_navigation::agent_type::AgentType;
+use acacia_navigation::area::NavAreaId;
 use acacia_navigation3d::AreaModifierShape;
 use acacia_navigation3d::bake::{BakeAreaModifier, BakeSurface, NavMeshBakeSettings3D, NavMeshBuilder3D};
 use acacia_navigation3d::query::NavMeshQuery3D;
@@ -50,7 +51,7 @@ fn area_modifier_applies_area_to_overlapping_cells() {
     // Box volume covering roughly the central 6x6 patch (Y is large to be
     // sure the floor cells fall inside).
     builder.add_area_modifier(BakeAreaModifier {
-        area: 3,
+        area: NavAreaId(3),
         shape: AreaModifierShape::Box {
             half_extents: Vec3::new(3.0, 5.0, 3.0),
         },
@@ -78,7 +79,7 @@ fn area_modifier_routes_path_through_cheap_road() {
     let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(quad_surface());
     builder.add_area_modifier(BakeAreaModifier {
-        area: 3,
+        area: NavAreaId(3),
         shape: AreaModifierShape::Box {
             half_extents: Vec3::new(5.0, 5.0, 1.0),
         },

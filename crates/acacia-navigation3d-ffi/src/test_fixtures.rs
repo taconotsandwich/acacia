@@ -95,6 +95,7 @@ fn bake_test_grid_tile(x: i32, z: i32) -> (*mut u8, u32) {
 }
 
 fn build_test_grid_nav_mesh() -> acacia_navigation3d::nav_mesh::NavMesh3D {
+    use acacia_navigation::agent_type::NavAgentTypeId;
     use acacia_navigation::area::AREA_WALKABLE;
     use acacia_navigation3d::bvh::NavBvh;
     use acacia_navigation3d::nav_mesh::{NavMesh3D, NavMeshPolygon3D};
@@ -149,7 +150,7 @@ fn build_test_grid_nav_mesh() -> acacia_navigation3d::nav_mesh::NavMesh3D {
         }
     }
     let bvh = NavBvh::build(&polys, &vertices);
-    let mut mesh = NavMesh3D::new(0);
+    let mut mesh = NavMesh3D::new(NavAgentTypeId::default());
     mesh.set_for_test(vertices, polys, areas, bvh);
     mesh
 }

@@ -10,8 +10,8 @@ namespace Acacia.Engine.Navigation3D;
 /// </summary>
 public sealed partial class NavMeshSurface3D : Component3D
 {
-    private uint[] _agentTypeIds = Array.Empty<uint>();
-    private int _areaOverride = -1;
+    private NavAgentTypeId[] _agentTypeIds = Array.Empty<NavAgentTypeId>();
+    private NavAreaId? _areaOverride;
 
     internal NavMeshSurface3D(Entity entity)
     {
@@ -23,7 +23,7 @@ public sealed partial class NavMeshSurface3D : Component3D
     /// <summary>
     /// Which agent types this surface contributes to. Empty = all agent types.
     /// </summary>
-    public uint[] AgentTypeIds
+    public NavAgentTypeId[] AgentTypeIds
     {
         get => _agentTypeIds.ToArray();
         set
@@ -34,16 +34,16 @@ public sealed partial class NavMeshSurface3D : Component3D
     }
 
     /// <summary>
-    /// Area override. -1 = use the default (Walkable). Otherwise the index of
-    /// a defined area in the navmesh area table.
+    /// Area override. <c>null</c> uses the default (Walkable); otherwise a
+    /// defined area in the navmesh area table.
     /// </summary>
-    public int AreaOverride
+    public NavAreaId? AreaOverride
     {
         get => _areaOverride;
         set
         {
-            if (value != -1)
-                NavigationGuards.RequireAreaIndex(value, nameof(value));
+            if (value.HasValue)
+                NavigationGuards.RequireArea(value.Value, nameof(value));
             _areaOverride = value;
         }
     }

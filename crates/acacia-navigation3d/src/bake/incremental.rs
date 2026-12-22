@@ -50,6 +50,7 @@
 //! meshes a level designer authors interactively.
 
 use acacia_core::Aabb3D;
+use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::geometry::{PolygonWithHoles, convex_partition, subtract};
 use glam::{Vec2, Vec3};
 
@@ -289,7 +290,7 @@ fn stitch(
     partial_detail_triangles: &[[u8; 4]],
     dirty_min_xz: (f32, f32),
     dirty_max_xz: (f32, f32),
-    agent_type_id: u32,
+    agent_type_id: NavAgentTypeId,
 ) -> NavMesh3D {
     let existing_verts = existing.vertices();
     let existing_polys = existing.polygons();

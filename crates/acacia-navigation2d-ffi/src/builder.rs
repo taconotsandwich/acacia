@@ -1,6 +1,7 @@
 use acacia_ffi_abi::{SyncHandleTable, slice};
 use acacia_navigation::agent_type::AgentType;
-use acacia_navigation::area::{AREA_WALKABLE, MAX_AREAS};
+use acacia_navigation::agent_type::NavAgentTypeId;
+use acacia_navigation::area::{AREA_WALKABLE, MAX_AREAS, NavAreaId};
 use acacia_navigation::area_costs::NavAreaCosts;
 use acacia_navigation::settings::NavigationSettings;
 use acacia_navigation2d::{NavMeshBakeSettings2D, NavMeshBuilder2D, NavigationWorld2D, engine};
@@ -95,7 +96,7 @@ pub unsafe extern "C" fn acacia_nav2d_builder_add_outline(
         let Some(points) = (unsafe { points_from_ffi(points_ptr, point_count, 3) }) else {
             return false;
         };
-        mutate(handle, |builder| builder.add_outline(&points, area))
+        mutate(handle, |builder| builder.add_outline(&points, NavAreaId(area)))
     })
 }
 
@@ -201,6 +202,7 @@ pub extern "C" fn acacia_nav2d_builder_bake(
     agent_type_id: u32,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
+        let agent_type_id = NavAgentTypeId(agent_type_id);
         let Some(builder) = BUILDERS.with(handle, Clone::clone) else {
             set_last_error("invalid 2D navmesh builder handle");
             return StatusCode::InvalidHandle;
@@ -250,6 +252,7 @@ pub extern "C" fn acacia_nav2d_builder_bake(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav2d_bake_scene(agent_type_id: u32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
+        let agent_type_id = NavAgentTypeId(agent_type_id);
         write_world(|world| match engine::bake_scene(world, agent_type_id) {
             Ok(()) => StatusCode::Ok,
             Err(error) => {

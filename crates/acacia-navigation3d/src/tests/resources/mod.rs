@@ -1,15 +1,77 @@
 use super::*;
+use crate::bvh::NavBvh;
+use crate::nav_mesh::NavMeshPolygon3D;
+use acacia_navigation::area::AREA_WALKABLE;
+
+/// A world with one 4 m square at y = 0, covering x and z in [0, 4], loaded
+/// for `agent_type_id`. Every edge of the square is a navmesh boundary.
+fn square_world(agent_type_id: NavAgentTypeId) -> NavigationWorld3D {
+    let vertices = vec![
+        Vec3::new(0.0, 0.0, 0.0),
+        Vec3::new(4.0, 0.0, 0.0),
+        Vec3::new(4.0, 0.0, 4.0),
+        Vec3::new(0.0, 0.0, 4.0),
+    ];
+    let mut vertex_indices = [NavMeshPolygon3D::SENTINEL; 6];
+    vertex_indices[..4].copy_from_slice(&[0, 1, 2, 3]);
+    let polygons = vec![NavMeshPolygon3D {
+        vertex_indices,
+        vertex_count: 4,
+        area: AREA_WALKABLE,
+        ..Default::default()
+    }];
+    let bvh = NavBvh::build(&polygons, &vertices);
+    let mut mesh = NavMesh3D::new(agent_type_id);
+    mesh.set_for_test(vertices, polygons, vec![AREA_WALKABLE], bvh);
+    let mut world = NavigationWorld3D::new();
+    world.load_nav_mesh(agent_type_id, mesh);
+    world
+}
 
 #[test]
-fn raycast_requires_a_loaded_query_and_delegates_to_it() {
-    let start = Vec3::new(1.0, 0.0, 2.0);
-    let end = Vec3::new(3.0, 0.0, 4.0);
-    let mut world = NavigationWorld3D::new();
+fn raycast_reports_where_the_ray_leaves_the_navmesh() {
+    let agent = NavAgentTypeId(3);
+    let start = Vec3::new(2.0, 0.0, 1.0);
+    let end = Vec3::new(2.0, 0.0, 10.0);
+    assert_eq!(NavigationWorld3D::new().raycast(start, end, agent), None);
 
-    assert_eq!(world.raycast(start, end, 0), None);
+    let world = square_world(agent);
+    let hit = world.raycast(start, end, agent).expect("the ray leaves the square");
+    assert!((hit.position - Vec3::new(2.0, 0.0, 4.0)).length() < 1e-5, "{hit:?}");
+    assert!((hit.normal - Vec3::Z).length() < 1e-5, "{hit:?}");
+    assert!((hit.distance - 3.0).abs() < 1e-5, "{hit:?}");
+    assert_eq!(hit.polygon_index, u32::MAX);
+    assert_eq!(hit.area, NavAreaId::default());
 
-    world.load_nav_mesh(0, NavMesh3D::new(0));
-    let result = world.raycast(start, end, 0).expect("loaded navmesh has a query");
-    assert!(!result.hit);
-    assert_eq!(result.position, start);
+    assert_eq!(
+        world.raycast(Vec3::new(1.0, 0.0, 1.0), Vec3::new(3.0, 0.0, 3.0), agent),
+        None,
+        "a ray that stays on the navmesh leaves it nowhere"
+    );
+    assert_eq!(
+        world.raycast(start, end, NavAgentTypeId(0)),
+        None,
+        "other agent types have no navmesh"
+    );
+}
+
+#[test]
+fn find_path_async_resolves_to_the_path_find_path_finds() {
+    let agent = NavAgentTypeId(3);
+    let start = Vec3::new(0.5, 0.0, 0.5);
+    let goal = Vec3::new(3.5, 0.0, 3.5);
+    let world = square_world(agent);
+
+    let mut handle = world.find_path_async(start, goal, agent);
+    while !handle.is_complete() {
+        std::thread::yield_now();
+    }
+    let path = handle.try_take().expect("a complete handle yields its path");
+    assert_eq!(path, world.find_path(start, goal, agent));
+    assert!(!path.is_empty());
+    assert!(handle.try_take().is_none(), "a path is taken once");
+
+    let mut unloaded = world.find_path_async(start, goal, NavAgentTypeId(0));
+    assert!(unloaded.is_complete(), "an agent type with no navmesh resolves at once");
+    assert!(unloaded.try_take().expect("an empty path").is_empty());
 }

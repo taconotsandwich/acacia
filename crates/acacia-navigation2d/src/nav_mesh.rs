@@ -4,6 +4,7 @@
 
 use std::collections::HashMap;
 
+use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::area::MAX_AREAS;
 use glam::Vec2;
 use smallvec::{SmallVec, smallvec};
@@ -33,7 +34,7 @@ impl NavMeshPolygon2D {
 /// A navmesh in the XY plane for one agent type.
 #[derive(Clone, Debug)]
 pub struct NavMesh2D {
-    agent_type_id: u32,
+    agent_type_id: NavAgentTypeId,
     pub(crate) agent_radius: f32,
     pub(crate) max_verts_per_poly: u8,
     vertices: Vec<Vec2>,
@@ -51,7 +52,10 @@ impl NavMesh2D {
     /// indices. Polygons that share an edge are linked across it; vertices are
     /// shared by exact position, so neighbouring polygons must use the same
     /// coordinates for the edge they share.
-    pub fn from_convex_polygons(agent_type_id: u32, polygons: &[(Vec<Vec2>, u8)]) -> Result<Self, BakeError2D> {
+    pub fn from_convex_polygons(
+        agent_type_id: NavAgentTypeId,
+        polygons: &[(Vec<Vec2>, u8)],
+    ) -> Result<Self, BakeError2D> {
         if polygons.is_empty() {
             return Err(BakeError2D::NoWalkableArea);
         }
@@ -134,7 +138,7 @@ impl NavMesh2D {
     }
 
     /// The agent type this navmesh was built for.
-    pub fn agent_type_id(&self) -> u32 {
+    pub fn agent_type_id(&self) -> NavAgentTypeId {
         self.agent_type_id
     }
 

@@ -8,7 +8,7 @@ fn obstacle_helpers_stage_shapes_and_clear_every_input() {
     builder.add_obstacle_cylinder(Vec3::new(7.0, 8.0, 9.0), 10.0, 11.0);
     builder.add_off_mesh_link(OffMeshLink::default());
     builder.add_area_modifier(BakeAreaModifier {
-        area: 2,
+        area: NavAreaId(2),
         shape: AreaModifierShape::default(),
         transform_pos: Vec3::ZERO,
         transform_rot: Quat::IDENTITY,
@@ -42,8 +42,8 @@ fn obstacle_helpers_stage_shapes_and_clear_every_input() {
 
 #[test]
 fn bake_area_modifier_from_bounds_builds_axis_aligned_box() {
-    let modifier = BakeAreaModifier::from_bounds(Vec3::new(2.0, -1.0, 4.0), Vec3::new(-2.0, 3.0, 10.0), 5);
-    assert_eq!(modifier.area, 5);
+    let modifier = BakeAreaModifier::from_bounds(Vec3::new(2.0, -1.0, 4.0), Vec3::new(-2.0, 3.0, 10.0), NavAreaId(5));
+    assert_eq!(modifier.area, NavAreaId(5));
     assert_eq!(
         modifier.shape,
         AreaModifierShape::Box {

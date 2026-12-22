@@ -3,6 +3,7 @@
 use acacia_app::{App, Time};
 use acacia_core::Entity;
 use acacia_ecs::{FixedTimestep, Transform2D};
+use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation2d::{Avoidance2D, NavMesh2D, NavMeshAgent2D, NavigationPlugin2D, NavigationWorld2D};
 use glam::Vec2;
 
@@ -62,8 +63,12 @@ fn an_agent_plans_on_the_2d_world_nav_mesh() {
         Vec2::new(10.0, 2.0),
         Vec2::new(0.0, 2.0),
     ];
-    let nav_mesh = NavMesh2D::from_convex_polygons(0, &[(strip, 0)]).expect("valid strip");
-    acacia_navigation2d::engine::load_nav_mesh(app.world.resource_mut::<NavigationWorld2D>(), 0, nav_mesh);
+    let nav_mesh = NavMesh2D::from_convex_polygons(NavAgentTypeId(0), &[(strip, 0)]).expect("valid strip");
+    acacia_navigation2d::engine::load_nav_mesh(
+        app.world.resource_mut::<NavigationWorld2D>(),
+        NavAgentTypeId(0),
+        nav_mesh,
+    );
     let entity = spawn_agent_2d(&mut app, Vec2::new(1.0, 1.0));
     let goal = Vec2::new(9.0, 1.0);
     app.world
@@ -91,8 +96,12 @@ fn default_agent_turns_at_120_degrees_per_second() {
         Vec2::new(10.0, 2.0),
         Vec2::new(0.0, 2.0),
     ];
-    let nav_mesh = NavMesh2D::from_convex_polygons(0, &[(strip, 0)]).expect("valid strip");
-    acacia_navigation2d::engine::load_nav_mesh(app.world.resource_mut::<NavigationWorld2D>(), 0, nav_mesh);
+    let nav_mesh = NavMesh2D::from_convex_polygons(NavAgentTypeId(0), &[(strip, 0)]).expect("valid strip");
+    acacia_navigation2d::engine::load_nav_mesh(
+        app.world.resource_mut::<NavigationWorld2D>(),
+        NavAgentTypeId(0),
+        nav_mesh,
+    );
 
     // The agent starts facing +Y and heads for a goal along +X, a quarter
     // turn away, so one fixed step turns it by the default rate times the

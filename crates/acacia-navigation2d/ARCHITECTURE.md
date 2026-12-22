@@ -40,7 +40,9 @@ Package: `acacia-navigation2d`. Zone: runtime.
 - `NavigationWorld2D`: the loaded navmeshes keyed by agent type, each
   with its `NavMeshQuery2D`, the base meshes carving starts from, a load
   generation per agent type, and the area costs synced last, which every
-  navmesh loaded later receives.
+  navmesh loaded later receives. Scripts query it directly: `find_path`,
+  `find_path_async` through `PathHandle2D`, `sample_position`, `raycast`
+  and `is_reachable`.
 - `NavMeshQuery2D`: snaps both ends of a path onto the mesh, runs
   `find_corridor` over polygon neighbours, then `funnel_walk` over the
   shared edges.
@@ -121,4 +123,4 @@ Package: `acacia-navigation2d`. Zone: runtime.
   re-exports the crate as `navigation2d`.
 - `engine::bake_scene` bakes a world's scene for one agent
   type on demand; `acacia-navigation2d-ffi` exposes it to scripts.
-- `script`: opt-in script surface re-exporting 2D navigation components, bake and query types.
+- `script`: opt-in script surface re-exporting 2D navigation components, `PathHandle2D`, bake and query types.

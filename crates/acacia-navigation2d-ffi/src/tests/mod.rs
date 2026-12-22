@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 use super::*;
 use acacia_ecs::{Transform2D, World};
 use acacia_ffi_abi::{Out, out_value};
+use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation_ffi::status::{
     ERROR_INVALID_ARG, ERROR_INVALID_HANDLE, ERROR_NO_WORLD, ERROR_PENDING, FFI_ERROR, FFI_FALSE, FFI_TRUE, TRUNCATED,
 };
@@ -55,9 +56,9 @@ fn strip_world() -> World {
         Vec2::new(10.0, 2.0),
         Vec2::new(5.0, 2.0),
     ];
-    let nav_mesh = NavMesh2D::from_convex_polygons(0, &[(left, 0), (right, 3)]).expect("valid strip");
+    let nav_mesh = NavMesh2D::from_convex_polygons(NavAgentTypeId(0), &[(left, 0), (right, 3)]).expect("valid strip");
     let mut nav = NavigationWorld2D::new();
-    acacia_navigation2d::engine::load_nav_mesh(&mut nav, 0, nav_mesh);
+    acacia_navigation2d::engine::load_nav_mesh(&mut nav, NavAgentTypeId(0), nav_mesh);
     let mut world = World::new();
     world.insert_resource(nav);
     world
@@ -222,7 +223,10 @@ fn sample_raycast_and_reachability_read_the_2d_nav_mesh() {
         let mut hit = blank_hit();
         let left = acacia_nav2d_raycast(ffi_vec2(1.0, 1.0), ffi_vec2(9.0, 1.0), 0, Out::from(&mut hit));
         assert_eq!(left, FFI_FALSE, "the ray reaches its end across both squares");
-        assert_near(hit.position, 9.0, 1.0);
+        assert!(
+            hit.position.x.is_nan(),
+            "a ray that stays on the mesh leaves the hit untouched"
+        );
 
         assert_eq!(
             acacia_nav2d_is_reachable(ffi_vec2(1.0, 1.0), ffi_vec2(9.0, 1.0), 0),
