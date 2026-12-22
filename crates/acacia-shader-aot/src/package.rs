@@ -6,7 +6,6 @@ pub mod metal;
 pub(crate) mod metal;
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::fmt;
 use std::sync::{Arc, OnceLock};
 use std::time::Instant;
 
@@ -28,9 +27,11 @@ pub use metal::MetalEmitError;
 use metal::compile_metal_variants;
 pub use metal::metal_toolchain_fingerprint;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ShaderLibraryBuildError {
+    #[error("shader library build failed: {0}")]
     Process(acacia_process_supervisor::ProcessRunError),
+    #[error("shader library build failed: {0}")]
     Build(String),
 }
 
@@ -39,17 +40,6 @@ impl ShaderLibraryBuildError {
         Self::Build(reason.into())
     }
 }
-
-impl fmt::Display for ShaderLibraryBuildError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Process(error) => write!(formatter, "shader library build failed: {error}"),
-            Self::Build(reason) => write!(formatter, "shader library build failed: {reason}"),
-        }
-    }
-}
-
-impl std::error::Error for ShaderLibraryBuildError {}
 
 impl From<String> for ShaderLibraryBuildError {
     fn from(reason: String) -> Self {

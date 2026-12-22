@@ -1,5 +1,4 @@
 use std::collections::{BTreeSet, HashSet};
-use std::fmt;
 
 use acacia_gpu::{
     ComputeKernelDescriptor, ComputeShaderMetadata, ComputeStorageBufferLayout, ComputeTextureLayout,
@@ -83,164 +82,70 @@ pub(super) fn prepare_composed_variants(
 }
 
 /// Why preparing a shader variant or reflecting its runtime [`Shader`] asset failed.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum VariantPrepareError {
+    #[error("{diagnostic}")]
     WgslParse {
         diagnostic: String,
+        #[source]
         source: Box<naga::front::wgsl::ParseError>,
     },
+    #[error("{diagnostic}")]
     WgslValidation {
         diagnostic: String,
+        #[source]
         source: Box<naga::WithSpan<naga::valid::ValidationError>>,
     },
-    TypeLayout(naga::proc::LayoutError),
-    UnsupportedStage {
-        stage: naga::ShaderStage,
-    },
+    #[error("shader type layout failed: {0}")]
+    TypeLayout(#[from] naga::proc::LayoutError),
+    #[error("unsupported shader stage {stage:?}")]
+    UnsupportedStage { stage: naga::ShaderStage },
+    #[error("shader entry point count exceeds u64")]
     EntryPointCountOverflow,
+    #[error("generated shader entry point ID is zero")]
     ZeroEntryPointId,
+    #[error("immediate data size overflows u32")]
     ImmediateDataSizeOverflow,
+    #[error("workgroup memory size overflows u32")]
     WorkgroupMemoryOverflow,
+    #[error("shader contains an unnamed pipeline override")]
     UnnamedPipelineOverride,
+    #[error("pipeline override IDs exhausted u32")]
     PipelineOverrideIdExhausted,
-    DuplicatePipelineOverrideId {
-        id: u32,
-    },
+    #[error("shader contains duplicate pipeline override ID {id}")]
+    DuplicatePipelineOverrideId { id: u32 },
+    #[error("pipeline override is not a scalar")]
     NonScalarPipelineOverride,
+    #[error("pipeline override has an unsupported scalar type")]
     UnsupportedPipelineOverrideScalar,
-    MissingComputeWorkgroupSize {
-        entry: String,
-    },
-    UnsupportedComputeBindingGroup {
-        shader: String,
-        group: u32,
-    },
-    UnnamedComputeResource {
-        shader: String,
-        binding: u32,
-    },
-    ComputeBindingArrayUnsupported {
-        shader: String,
-        binding: u32,
-    },
-    MultipleComputeUniformBuffers {
-        shader: String,
-    },
-    UniformSizeOverflow {
-        field: &'static str,
-    },
-    UnnamedUniformField {
-        block: String,
-    },
-    UnsupportedComputeTextureScalar {
-        shader: String,
-        kind: naga::ScalarKind,
-    },
+    #[error("compute entry '{entry}' has no workgroup size")]
+    MissingComputeWorkgroupSize { entry: String },
+    #[error("project compute shader '{shader}' uses @group({group}); the ComputeShader API owns group 0 only")]
+    UnsupportedComputeBindingGroup { shader: String, group: u32 },
+    #[error("project compute shader '{shader}' has an unnamed @binding({binding}) resource")]
+    UnnamedComputeResource { shader: String, binding: u32 },
+    #[error(
+        "project compute shader '{shader}' uses a binding array at binding {binding}; ComputeShader does not expose binding-array mutation"
+    )]
+    ComputeBindingArrayUnsupported { shader: String, binding: u32 },
+    #[error(
+        "project compute shader '{shader}' declares more than one uniform buffer; ComputeShader uses one parameter block"
+    )]
+    MultipleComputeUniformBuffers { shader: String },
+    #[error("{field} exceeds usize")]
+    UniformSizeOverflow { field: &'static str },
+    #[error("uniform block '{block}' contains an unnamed field")]
+    UnnamedUniformField { block: String },
+    #[error("project compute shader '{shader}' uses unsupported texture scalar kind {kind:?}")]
+    UnsupportedComputeTextureScalar { shader: String, kind: naga::ScalarKind },
+    #[error("project compute shader '{shader}' uses unsupported binding {binding} ({detail})")]
     UnsupportedComputeBinding {
         shader: String,
         binding: u32,
         detail: String,
     },
-    ComputeMetadata(acacia_gpu::ComputeShaderPackageError),
-}
-
-impl fmt::Display for VariantPrepareError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::WgslParse { diagnostic, .. } | Self::WgslValidation { diagnostic, .. } => f.write_str(diagnostic),
-            Self::TypeLayout(source) => write!(f, "shader type layout failed: {source}"),
-            Self::UnsupportedStage { stage } => write!(f, "unsupported shader stage {stage:?}"),
-            Self::EntryPointCountOverflow => f.write_str("shader entry point count exceeds u64"),
-            Self::ZeroEntryPointId => f.write_str("generated shader entry point ID is zero"),
-            Self::ImmediateDataSizeOverflow => f.write_str("immediate data size overflows u32"),
-            Self::WorkgroupMemoryOverflow => f.write_str("workgroup memory size overflows u32"),
-            Self::UnnamedPipelineOverride => f.write_str("shader contains an unnamed pipeline override"),
-            Self::PipelineOverrideIdExhausted => f.write_str("pipeline override IDs exhausted u32"),
-            Self::DuplicatePipelineOverrideId { id } => {
-                write!(f, "shader contains duplicate pipeline override ID {id}")
-            }
-            Self::NonScalarPipelineOverride => f.write_str("pipeline override is not a scalar"),
-            Self::UnsupportedPipelineOverrideScalar => f.write_str("pipeline override has an unsupported scalar type"),
-            Self::MissingComputeWorkgroupSize { entry } => {
-                write!(f, "compute entry '{entry}' has no workgroup size")
-            }
-            Self::UnsupportedComputeBindingGroup { shader, group } => write!(
-                f,
-                "project compute shader '{shader}' uses @group({group}); the ComputeShader API owns group 0 only"
-            ),
-            Self::UnnamedComputeResource { shader, binding } => write!(
-                f,
-                "project compute shader '{shader}' has an unnamed @binding({binding}) resource"
-            ),
-            Self::ComputeBindingArrayUnsupported { shader, binding } => write!(
-                f,
-                "project compute shader '{shader}' uses a binding array at binding {binding}; ComputeShader does not expose binding-array mutation"
-            ),
-            Self::MultipleComputeUniformBuffers { shader } => write!(
-                f,
-                "project compute shader '{shader}' declares more than one uniform buffer; ComputeShader uses one parameter block"
-            ),
-            Self::UniformSizeOverflow { field } => write!(f, "{field} exceeds usize"),
-            Self::UnnamedUniformField { block } => {
-                write!(f, "uniform block '{block}' contains an unnamed field")
-            }
-            Self::UnsupportedComputeTextureScalar { shader, kind } => write!(
-                f,
-                "project compute shader '{shader}' uses unsupported texture scalar kind {kind:?}"
-            ),
-            Self::UnsupportedComputeBinding {
-                shader,
-                binding,
-                detail,
-            } => write!(
-                f,
-                "project compute shader '{shader}' uses unsupported binding {binding} ({detail})"
-            ),
-            Self::ComputeMetadata(source) => fmt::Display::fmt(source, f),
-        }
-    }
-}
-
-impl std::error::Error for VariantPrepareError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::WgslParse { source, .. } => Some(source.as_ref()),
-            Self::WgslValidation { source, .. } => Some(source.as_ref()),
-            Self::TypeLayout(source) => Some(source),
-            Self::ComputeMetadata(source) => Some(source),
-            Self::UnsupportedStage { .. }
-            | Self::EntryPointCountOverflow
-            | Self::ZeroEntryPointId
-            | Self::ImmediateDataSizeOverflow
-            | Self::WorkgroupMemoryOverflow
-            | Self::UnnamedPipelineOverride
-            | Self::PipelineOverrideIdExhausted
-            | Self::DuplicatePipelineOverrideId { .. }
-            | Self::NonScalarPipelineOverride
-            | Self::UnsupportedPipelineOverrideScalar
-            | Self::MissingComputeWorkgroupSize { .. }
-            | Self::UnsupportedComputeBindingGroup { .. }
-            | Self::UnnamedComputeResource { .. }
-            | Self::ComputeBindingArrayUnsupported { .. }
-            | Self::MultipleComputeUniformBuffers { .. }
-            | Self::UniformSizeOverflow { .. }
-            | Self::UnnamedUniformField { .. }
-            | Self::UnsupportedComputeTextureScalar { .. }
-            | Self::UnsupportedComputeBinding { .. } => None,
-        }
-    }
-}
-
-impl From<naga::proc::LayoutError> for VariantPrepareError {
-    fn from(source: naga::proc::LayoutError) -> Self {
-        Self::TypeLayout(source)
-    }
-}
-
-impl From<acacia_gpu::ComputeShaderPackageError> for VariantPrepareError {
-    fn from(source: acacia_gpu::ComputeShaderPackageError) -> Self {
-        Self::ComputeMetadata(source)
-    }
+    #[error("{0}")]
+    ComputeMetadata(#[from] acacia_gpu::ComputeShaderPackageError),
 }
 
 pub fn prepare_variant(variant: acacia_shader::ComposedVariant) -> Result<PreparedVariant, VariantPrepareError> {

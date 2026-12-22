@@ -3588,6 +3588,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+ "thiserror 2.0.21",
  "toml",
  "tracing",
  "tracing-subscriber",
@@ -4758,6 +4759,7 @@ dependencies = [
  "pollster 1.0.1",
  "serde_json",
  "sha2",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -5477,6 +5479,7 @@ dependencies = [
  "sha2",
  "spirv",
  "tempfile",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -6476,6 +6479,7 @@ dependencies = [
  "acacia-window",
  "bytemuck",
  "glam 0.34.2",
+ "thiserror 2.0.21",
  "tracing",
 ]
 

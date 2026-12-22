@@ -1,5 +1,4 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::fmt;
 
 use acacia_render::material::{
     MATERIAL_SHADER_SCHEMA, MaterialPassTag, MaterialProperty, MaterialPropertyKind, MaterialSampler, MaterialShader,
@@ -23,272 +22,114 @@ use visibility::{binding_visibility, material_binding_visibilities};
 const MATERIAL_UNIFORM_BINDING: u32 = 0;
 
 /// Why compiling a [`MaterialShaderDescriptor`] against its WGSL source failed.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum MaterialShaderCompileError {
-    UnsupportedSchema {
-        actual: u32,
-        expected: u32,
-    },
+    #[error("material shader: unsupported version {actual}; expected {expected}")]
+    UnsupportedSchema { actual: u32, expected: u32 },
+    #[error("material shader references a nil WGSL asset")]
     NilShader,
-    ShaderKeyMismatch {
-        expected: String,
-        received: String,
-    },
-    ProjectShader(ProjectShaderError),
-    PrepareVariant(VariantPrepareError),
-    ComputeEntryUnsupported {
-        entry: String,
-    },
+    #[error("material shader references '{expected}', but validation received '{received}'")]
+    ShaderKeyMismatch { expected: String, received: String },
+    #[error("{0}")]
+    ProjectShader(#[from] ProjectShaderError),
+    #[error("{0}")]
+    PrepareVariant(#[from] VariantPrepareError),
+    #[error(
+        "material shader contains compute entry point '{entry}'; \
+         material passes support vertex and fragment stages only"
+    )]
+    ComputeEntryUnsupported { entry: String },
+    #[error("material shader must declare at least one pass")]
     NoPasses,
+    #[error("material shader cannot mix ui passes with 3D render passes")]
     MixedUIAnd3DPasses,
-    DuplicatePass {
-        name: String,
-    },
-    MissingEntryPoint {
-        name: String,
-    },
+    #[error("material pass '{name}' is declared more than once")]
+    DuplicatePass { name: String },
+    #[error("shader has no entry point named '{name}'")]
+    MissingEntryPoint { name: String },
+    #[error("entry point '{name}' has stage {actual:?}, expected {expected:?}")]
     WrongEntryPointStage {
         name: String,
         actual: ShaderStage,
         expected: ShaderStage,
     },
-    PassRequiresFragmentEntry {
-        tag: MaterialPassTag,
-        name: String,
-    },
-    UIPassDepthWriteUnsupported {
-        name: String,
-    },
-    TransparentPassNeedsBlend {
-        name: String,
-    },
-    PassCannotBlend {
-        tag: MaterialPassTag,
-        name: String,
-    },
-    BindingOutsideMaterialGroup {
-        group: u32,
-        binding: u32,
-    },
+    #[error("{tag} material pass '{name}' requires a fragment entry point")]
+    PassRequiresFragmentEntry { tag: MaterialPassTag, name: String },
+    #[error("ui material pass '{name}' cannot enable depth writes")]
+    UIPassDepthWriteUnsupported { name: String },
+    #[error("transparent material pass '{name}' must select a blend mode")]
+    TransparentPassNeedsBlend { name: String },
+    #[error("{tag} material pass '{name}' cannot enable color blending")]
+    PassCannotBlend { tag: MaterialPassTag, name: String },
+    #[error(
+        "binding @group({group}) @binding({binding}) is outside the project material group \
+         and is not part of the public Acacia shader ABI"
+    )]
+    BindingOutsideMaterialGroup { group: u32, binding: u32 },
+    #[error("binding @group({group}) @binding({binding}) must be the public ABI resource '{expected_name}'")]
     ReservedAbiBindingMismatch {
         group: u32,
         binding: u32,
         expected_name: &'static str,
     },
-    EmptyName {
-        kind: &'static str,
-    },
-    InvalidIdentifier {
-        kind: &'static str,
-        name: String,
-    },
-    DuplicateProperty {
-        name: String,
-    },
-    MissingMaterialUniform {
-        material_group: u32,
-    },
+    #[error("{kind} name must not be empty")]
+    EmptyName { kind: &'static str },
+    #[error("{kind} name '{name}' must be a WGSL identifier")]
+    InvalidIdentifier { kind: &'static str, name: String },
+    #[error("material property '{name}' is declared more than once")]
+    DuplicateProperty { name: String },
+    #[error("numeric material properties require @group({material_group}) @binding(0) var<uniform> material")]
+    MissingMaterialUniform { material_group: u32 },
+    #[error("material uniform binding is declared more than once")]
     DuplicateMaterialUniform,
-    InvalidMaterialUniformBinding {
-        material_group: u32,
-    },
-    MaterialUniformLayout(naga::proc::LayoutError),
+    #[error("@group({material_group}) @binding(0) must be var<uniform> material with a struct type")]
+    InvalidMaterialUniformBinding { material_group: u32 },
+    #[error("material uniform layout failed: {0}")]
+    MaterialUniformLayout(#[source] naga::proc::LayoutError),
+    #[error("material uniform binding must use a struct type")]
     MaterialUniformNotStruct,
+    #[error("material uniform contains an unnamed field")]
     UnnamedMaterialUniformField,
-    PropertyDefault {
-        property: String,
-        detail: String,
-    },
-    TextureMissingSampler {
-        property: String,
-    },
-    UndeclaredSamplerReference {
-        sampler: String,
-    },
-    UniformPropertyHasTextureFields {
-        property: String,
-    },
-    MissingUniformField {
-        name: String,
-    },
-    PropertyTypeMismatch {
-        property: String,
-    },
-    UndescribedUniformField {
-        name: String,
-    },
-    MissingMaterialResource {
-        material_group: u32,
-        name: String,
-    },
-    InvalidTextureBinding {
-        name: String,
-        material_group: u32,
-    },
-    InvalidSamplerBinding {
-        name: String,
-        material_group: u32,
-    },
-    DuplicateSampler {
-        name: String,
-    },
-    UnreferencedSampler {
-        name: String,
-    },
+    #[error("material property '{property}': {detail}")]
+    PropertyDefault { property: String, detail: String },
+    #[error("material texture '{property}' requires a sampler name")]
+    TextureMissingSampler { property: String },
+    #[error("material texture references undeclared sampler '{sampler}'")]
+    UndeclaredSamplerReference { sampler: String },
+    #[error("uniform material property '{property}' cannot declare sampler or color_space")]
+    UniformPropertyHasTextureFields { property: String },
+    #[error("material uniform has no field named '{name}'")]
+    MissingUniformField { name: String },
+    #[error("material property '{property}' does not match its WGSL uniform field type")]
+    PropertyTypeMismatch { property: String },
+    #[error("material uniform field '{name}' has no property descriptor")]
+    UndescribedUniformField { name: String },
+    #[error("shader has no @group({material_group}) resource named '{name}'")]
+    MissingMaterialResource { material_group: u32, name: String },
+    #[error(
+        "material texture property '{name}' must name a non-multisampled texture_2d<f32> \
+         in @group({material_group}) above binding 0"
+    )]
+    InvalidTextureBinding { name: String, material_group: u32 },
+    #[error(
+        "material sampler '{name}' must name a non-comparison sampler \
+         in @group({material_group}) above binding 0"
+    )]
+    InvalidSamplerBinding { name: String, material_group: u32 },
+    #[error("material sampler '{name}' is declared more than once")]
+    DuplicateSampler { name: String },
+    #[error("material sampler '{name}' is not referenced by a texture property")]
+    UnreferencedSampler { name: String },
+    #[error("@group({material_group}) @binding({binding}) resource '{name}' has no property or sampler descriptor")]
     UndescribedMaterialResource {
         material_group: u32,
         binding: u32,
         name: String,
     },
-    UnusedMaterialResource {
-        label: String,
-    },
-    SerializeDescriptor(serde_json::Error),
-}
-
-impl From<ProjectShaderError> for MaterialShaderCompileError {
-    fn from(error: ProjectShaderError) -> Self {
-        Self::ProjectShader(error)
-    }
-}
-
-impl From<VariantPrepareError> for MaterialShaderCompileError {
-    fn from(error: VariantPrepareError) -> Self {
-        Self::PrepareVariant(error)
-    }
-}
-
-impl fmt::Display for MaterialShaderCompileError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::UnsupportedSchema { actual, expected } => {
-                write!(f, "material shader: unsupported version {actual}; expected {expected}")
-            }
-            Self::NilShader => f.write_str("material shader references a nil WGSL asset"),
-            Self::ShaderKeyMismatch { expected, received } => write!(
-                f,
-                "material shader references '{expected}', but validation received '{received}'"
-            ),
-            Self::ProjectShader(source) => fmt::Display::fmt(source, f),
-            Self::PrepareVariant(source) => fmt::Display::fmt(source, f),
-            Self::ComputeEntryUnsupported { entry } => write!(
-                f,
-                "material shader contains compute entry point '{entry}'; \
-                 material passes support vertex and fragment stages only"
-            ),
-            Self::NoPasses => f.write_str("material shader must declare at least one pass"),
-            Self::MixedUIAnd3DPasses => f.write_str("material shader cannot mix ui passes with 3D render passes"),
-            Self::DuplicatePass { name } => write!(f, "material pass '{name}' is declared more than once"),
-            Self::MissingEntryPoint { name } => write!(f, "shader has no entry point named '{name}'"),
-            Self::WrongEntryPointStage { name, actual, expected } => {
-                write!(f, "entry point '{name}' has stage {actual:?}, expected {expected:?}")
-            }
-            Self::PassRequiresFragmentEntry { tag, name } => {
-                write!(f, "{tag} material pass '{name}' requires a fragment entry point")
-            }
-            Self::UIPassDepthWriteUnsupported { name } => {
-                write!(f, "ui material pass '{name}' cannot enable depth writes")
-            }
-            Self::TransparentPassNeedsBlend { name } => {
-                write!(f, "transparent material pass '{name}' must select a blend mode")
-            }
-            Self::PassCannotBlend { tag, name } => {
-                write!(f, "{tag} material pass '{name}' cannot enable color blending")
-            }
-            Self::BindingOutsideMaterialGroup { group, binding } => write!(
-                f,
-                "binding @group({group}) @binding({binding}) is outside the project material group \
-                 and is not part of the public Acacia shader ABI"
-            ),
-            Self::ReservedAbiBindingMismatch {
-                group,
-                binding,
-                expected_name,
-            } => write!(
-                f,
-                "binding @group({group}) @binding({binding}) must be the public ABI resource '{expected_name}'"
-            ),
-            Self::EmptyName { kind } => write!(f, "{kind} name must not be empty"),
-            Self::InvalidIdentifier { kind, name } => write!(f, "{kind} name '{name}' must be a WGSL identifier"),
-            Self::DuplicateProperty { name } => write!(f, "material property '{name}' is declared more than once"),
-            Self::MissingMaterialUniform { material_group } => write!(
-                f,
-                "numeric material properties require @group({material_group}) @binding(0) var<uniform> material"
-            ),
-            Self::DuplicateMaterialUniform => f.write_str("material uniform binding is declared more than once"),
-            Self::InvalidMaterialUniformBinding { material_group } => write!(
-                f,
-                "@group({material_group}) @binding(0) must be var<uniform> material with a struct type"
-            ),
-            Self::MaterialUniformLayout(source) => write!(f, "material uniform layout failed: {source}"),
-            Self::MaterialUniformNotStruct => f.write_str("material uniform binding must use a struct type"),
-            Self::UnnamedMaterialUniformField => f.write_str("material uniform contains an unnamed field"),
-            Self::PropertyDefault { property, detail } => write!(f, "material property '{property}': {detail}"),
-            Self::TextureMissingSampler { property } => {
-                write!(f, "material texture '{property}' requires a sampler name")
-            }
-            Self::UndeclaredSamplerReference { sampler } => {
-                write!(f, "material texture references undeclared sampler '{sampler}'")
-            }
-            Self::UniformPropertyHasTextureFields { property } => write!(
-                f,
-                "uniform material property '{property}' cannot declare sampler or color_space"
-            ),
-            Self::MissingUniformField { name } => write!(f, "material uniform has no field named '{name}'"),
-            Self::PropertyTypeMismatch { property } => {
-                write!(
-                    f,
-                    "material property '{property}' does not match its WGSL uniform field type"
-                )
-            }
-            Self::UndescribedUniformField { name } => {
-                write!(f, "material uniform field '{name}' has no property descriptor")
-            }
-            Self::MissingMaterialResource { material_group, name } => {
-                write!(f, "shader has no @group({material_group}) resource named '{name}'")
-            }
-            Self::InvalidTextureBinding { name, material_group } => write!(
-                f,
-                "material texture property '{name}' must name a non-multisampled texture_2d<f32> \
-                 in @group({material_group}) above binding 0"
-            ),
-            Self::InvalidSamplerBinding { name, material_group } => write!(
-                f,
-                "material sampler '{name}' must name a non-comparison sampler \
-                 in @group({material_group}) above binding 0"
-            ),
-            Self::DuplicateSampler { name } => write!(f, "material sampler '{name}' is declared more than once"),
-            Self::UnreferencedSampler { name } => {
-                write!(f, "material sampler '{name}' is not referenced by a texture property")
-            }
-            Self::UndescribedMaterialResource {
-                material_group,
-                binding,
-                name,
-            } => write!(
-                f,
-                "@group({material_group}) @binding({binding}) resource '{name}' has no property or sampler descriptor"
-            ),
-            Self::UnusedMaterialResource { label } => {
-                write!(f, "{label} is not used by any declared material pass")
-            }
-            Self::SerializeDescriptor(source) => {
-                write!(f, "material shader descriptor serialization failed: {source}")
-            }
-        }
-    }
-}
-
-impl std::error::Error for MaterialShaderCompileError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::ProjectShader(source) => Some(source),
-            Self::PrepareVariant(source) => Some(source),
-            Self::MaterialUniformLayout(source) => Some(source),
-            Self::SerializeDescriptor(source) => Some(source),
-            _ => None,
-        }
-    }
+    #[error("{label} is not used by any declared material pass")]
+    UnusedMaterialResource { label: String },
+    #[error("material shader descriptor serialization failed: {0}")]
+    SerializeDescriptor(#[source] serde_json::Error),
 }
 
 pub(super) fn compile(

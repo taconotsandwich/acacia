@@ -2,8 +2,6 @@
 //! subsurface material, authored once and shared by every material that
 //! scatters the same way.
 
-use std::fmt;
-
 use acacia_core::{Asset, Resource};
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
@@ -63,21 +61,14 @@ impl Default for DiffusionProfile {
 }
 
 /// A [`DiffusionProfile`] field outside the values a profile accepts.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error("diffusion profile {field} must be {requirement}")]
 pub struct InvalidDiffusionProfile {
     /// The offending field.
     pub field: &'static str,
     /// What the field must be.
     pub requirement: &'static str,
 }
-
-impl fmt::Display for InvalidDiffusionProfile {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "diffusion profile {} must be {}", self.field, self.requirement)
-    }
-}
-
-impl std::error::Error for InvalidDiffusionProfile {}
 
 impl DiffusionProfile {
     pub fn scatter_color(&self) -> Vec3 {

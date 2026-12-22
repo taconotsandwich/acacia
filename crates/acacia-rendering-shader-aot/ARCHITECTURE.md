@@ -103,7 +103,7 @@ Package: `acacia-rendering`. Zone: tooling.
   `acacia-shader-groups`, `acacia-shader` (`authoring`, `compute`),
   `acacia-gpu` (`compute`), `acacia-rhi`, `acacia-binary` (`authoring`),
   `acacia-paths`, `acacia-process-supervisor`, `acacia-value`,
-  `acacia-core`; `naga`, `serde_json`, `sha2`.
+  `acacia-core`; `naga`, `serde_json`, `sha2`, `thiserror`.
 - Dependents: `acacia-import` (behind its `shader-compiler` feature),
   `acacia-build` and `acacia-editor-shaders` (through their
   `package_shaders.rs`), and the other `-shader-aot` crates, which

@@ -113,7 +113,7 @@ impl fmt::Display for CorpusFailure {
 
 /// Aggregated whole-corpus validation failure. Carries EVERY failing set so
 /// one build-gate run reports the full damage, not just the first break.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub struct CorpusError {
     pub failures: Vec<CorpusFailure>,
 }
@@ -131,8 +131,6 @@ impl fmt::Display for CorpusError {
         Ok(())
     }
 }
-
-impl std::error::Error for CorpusError {}
 
 /// Compose and validate an explicit registry list. Failures are
 /// aggregated across sets and crates rather than stopping at the first one

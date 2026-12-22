@@ -38,6 +38,7 @@ acacia-loader = { path = "../acacia-loader", default-features = false, features 
 # this crate only consumes decoded `Texture` data.
 acacia-image = { path = "../acacia-image", default-features = false }
 acacia-post = { path = "../acacia-post", features = ["post3d"] }
+thiserror.workspace = true
 tracing.workspace = true
 glam.workspace = true
 bytemuck.workspace = true

@@ -117,7 +117,7 @@ Package: `acacia-rendering`. Zone: tooling.
   `acacia-gpu` (`compute`), `acacia-rhi`, `acacia-rhi-wgpu`,
   `acacia-rhi-ash`, `acacia-rhi-metal` (`authoring`),
   `acacia-process-supervisor`.
-- `naga`, `rspirv`, `spirv`, `sha2`, `serde_json`, `tempfile`.
+- `naga`, `rspirv`, `spirv`, `sha2`, `serde_json`, `tempfile`, `thiserror`.
 - Dependents: `acacia-build`, `acacia-editor-shaders` (build), every
   `-shader-aot` crate and `acacia-shader-test-support`;
   dev-dependency of `acacia-light2d`, `acacia-environment`, `acacia-vfx`

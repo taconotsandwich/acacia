@@ -12,40 +12,12 @@ use std::time::Instant;
 use web_time::Instant;
 
 /// Error warming scene render pipelines ahead of the first frame.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum SceneWarmupError {
-    Environment(acacia_render3d::EnvironmentPrepareError),
-    Pipeline(acacia_render::PipelineWarmupError),
-}
-
-impl std::fmt::Display for SceneWarmupError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Environment(error) => error.fmt(f),
-            Self::Pipeline(error) => error.fmt(f),
-        }
-    }
-}
-
-impl std::error::Error for SceneWarmupError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Environment(error) => Some(error),
-            Self::Pipeline(error) => Some(error),
-        }
-    }
-}
-
-impl From<acacia_render3d::EnvironmentPrepareError> for SceneWarmupError {
-    fn from(error: acacia_render3d::EnvironmentPrepareError) -> Self {
-        Self::Environment(error)
-    }
-}
-
-impl From<acacia_render::PipelineWarmupError> for SceneWarmupError {
-    fn from(error: acacia_render::PipelineWarmupError) -> Self {
-        Self::Pipeline(error)
-    }
+    #[error("{0}")]
+    Environment(#[from] acacia_render3d::EnvironmentPrepareError),
+    #[error("{0}")]
+    Pipeline(#[from] acacia_render::PipelineWarmupError),
 }
 
 #[derive(Clone, Copy, Default)]
