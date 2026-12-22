@@ -1,5 +1,3 @@
-#[cfg(feature = "plugin")]
-pub mod agentic;
 mod build;
 mod lighting;
 pub use lighting::{EditorLighting, EditorLightingError};
@@ -168,6 +166,8 @@ pub use linked_editors::LinkedEditors;
 mod package_assets;
 #[cfg(feature = "plugin")]
 mod plugins;
+#[cfg(feature = "plugin")]
+pub mod routes;
 
 #[doc(hidden)]
 pub mod __private {
@@ -192,6 +192,8 @@ pub mod __private {
     #[cfg(feature = "plugin")]
     pub use crate::panels::{EDITOR_PANEL_FACTORIES, PanelFactory, create_overlay, create_settings_page};
     #[cfg(feature = "plugin")]
+    pub use crate::routes::{ROUTES, RouteRegistration};
+    #[cfg(feature = "plugin")]
     pub use crate::session::previews::{AssetPreviewFactory, EDITOR_ASSET_PREVIEW_FACTORIES};
     #[cfg(feature = "plugin")]
     pub use crate::tool::{EDITOR_TOOL_FACTORIES, ToolFactory};
@@ -202,10 +204,14 @@ pub mod __private {
     #[cfg(feature = "plugin")]
     pub use acacia_script_host::editor::{
         EDITOR_DECLARATIONS, EditorDeclaration, EditorDeclarationKind, EditorGraphLiveAdapter,
-        EditorGraphNodePreviewProvider, EditorGraphSchema,
+        EditorGraphNodePreviewProvider, EditorGraphSchema, EditorRoute,
     };
     #[cfg(feature = "plugin")]
     pub use acacia_script_host::export::linkme;
+    #[cfg(feature = "plugin")]
+    pub use acacia_scripting_tools::{RouteDescriptor, RouteError, RouteKind, RouteScope};
+    #[cfg(feature = "plugin")]
+    pub use {schemars, serde, serde_json};
 }
 
 pub mod engine;

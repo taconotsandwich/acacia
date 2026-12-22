@@ -26,7 +26,7 @@ fn a_session_with_no_device_says_so_at_each_capture_and_keeps_working() {
     let other = invoke(
         &services,
         "run",
-        json!({"operation":"fixture.agentic.create","args":{"name":"Still works"}}),
+        json!({"operation":"Fixture.Editor.Session.Create","args":{"name":"Still works"}}),
     );
     let other = finish(&services, serde_json::to_value(other.value).unwrap());
     assert_eq!(other["status"], "succeeded", "{other}");

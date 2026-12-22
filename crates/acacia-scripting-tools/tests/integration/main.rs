@@ -5,8 +5,8 @@
 use std::cell::RefCell;
 
 use acacia_scripting_tools::{
-    AgenticCall, AgenticError, AgenticInvocation, AgenticOutcome, AgenticProvider, RouteDescriptor, RouteKind,
-    RouteRequest, RouteScope,
+    validate_script_route_name, AgenticCall, AgenticInvocation, AgenticOutcome, AgenticProvider, RouteDescriptor,
+    RouteError, RouteKind, RouteRequest, RouteScope,
 };
 use serde_json::{json, Value};
 
@@ -76,12 +76,12 @@ fn answers_round_trip_the_shared_messages() {
             },
             AgenticInvocation::Complete {
                 outcome: AgenticOutcome::Failure {
-                    error: AgenticError::new("cancelled", "Invocation cancelled"),
+                    error: RouteError::new("cancelled", "Invocation cancelled"),
                 },
             },
             AgenticInvocation::Complete {
                 outcome: AgenticOutcome::Failure {
-                    error: AgenticError::new("abandoned", "The invocation ignored cancellation and was abandoned"),
+                    error: RouteError::new("abandoned", "The invocation ignored cancellation and was abandoned"),
                 },
             },
         ]
@@ -134,7 +134,7 @@ fn scopes_spell_as_the_registry_does() {
 fn a_provider_decodes_answers_and_reports_the_wrong_shape() {
     struct Scripted(RefCell<Vec<Value>>);
     impl AgenticProvider for Scripted {
-        fn call(&self, _request: &RouteRequest) -> Result<Value, AgenticError> {
+        fn call(&self, _request: &RouteRequest) -> Result<Value, RouteError> {
             Ok(self.0.borrow_mut().remove(0))
         }
     }
@@ -151,4 +151,58 @@ fn a_provider_decodes_answers_and_reports_the_wrong_shape() {
     assert_eq!(provider.invoke(&poll).unwrap(), AgenticInvocation::Pending);
     assert_eq!(provider.invoke(&poll).unwrap_err().code, "invalid_result");
     assert_eq!(provider.list().unwrap_err().code, "invalid_descriptor");
+}
+
+/// The names each language refuses at its declaration. The C# source generator
+/// reads the same cases.
+#[test]
+fn script_route_names_are_judged_as_the_shared_cases_say() {
+    #[derive(serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Case {
+        name: String,
+        scope: RouteScope,
+        valid: bool,
+    }
+    let cases: Vec<Case> = serde_json::from_str(include_str!("../fixtures/route_names.json")).unwrap();
+    for scope in ["launcher", "project", "session", "window"] {
+        for valid in [true, false] {
+            assert!(
+                cases
+                    .iter()
+                    .any(|case| case.scope.as_str() == scope && case.valid == valid),
+                "no {scope} case has the verdict {valid}"
+            );
+        }
+    }
+    for Case { name, scope, valid } in cases {
+        let judged = validate_script_route_name(&name, scope);
+        assert_eq!(judged.is_ok(), valid, "{name} in {}: {judged:?}", scope.as_str());
+        if let Err(error) = judged {
+            assert_eq!(error.code, "invalid_name", "{name}");
+        }
+    }
+}
+
+/// A refusal says which part of the name is wrong.
+#[test]
+fn a_refused_script_route_name_says_why() {
+    for (name, scope, reason) in [
+        (
+            "MyStudio.Project.Build",
+            RouteScope::Session,
+            "`<Owner>.Editor.Session.<Operation>`",
+        ),
+        ("Acacia.Project.Build", RouteScope::Project, "the engine's owner"),
+        ("MyStudio.Project.A.B.C", RouteScope::Project, "3 segments"),
+        ("MyStudio.Project.build", RouteScope::Project, "`build`"),
+        (
+            "MyStudio.Project.Project.Build",
+            RouteScope::Project,
+            "repeats its scope",
+        ),
+    ] {
+        let error = validate_script_route_name(name, scope).unwrap_err();
+        assert!(error.message.contains(reason), "{name}: {}", error.message);
+    }
 }

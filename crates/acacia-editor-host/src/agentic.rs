@@ -8,7 +8,7 @@ use acacia_editor_protocol::{
     jobs::{Job, JobId, JobStatus, JobStore},
     routes,
 };
-use acacia_scripting_tools::{AgenticError, AgenticProvider, RouteDescriptor, RouteRequest, RouteScope};
+use acacia_scripting_tools::{AgenticProvider, RouteDescriptor, RouteError, RouteRequest, RouteScope};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use std::path::PathBuf;
@@ -21,10 +21,10 @@ pub(crate) mod jobs;
 pub(crate) use board::Board;
 pub(crate) use events::Events;
 
-fn decode<T: DeserializeOwned>(request: &EditorHostRequest) -> Result<T, AgenticError> {
+fn decode<T: DeserializeOwned>(request: &EditorHostRequest) -> Result<T, RouteError> {
     serde_json::to_value(&request.arguments)
         .and_then(serde_json::from_value)
-        .map_err(|error| AgenticError::new("invalid_arguments", error.to_string()))
+        .map_err(|error| RouteError::new("invalid_arguments", error.to_string()))
 }
 
 /// The requests any thread can answer from the board, however busy the session
@@ -58,7 +58,7 @@ pub(crate) fn answer_off_thread(
     Some(response(match route {
         routes::AgenticRoute::Observe => decode(request).and_then(|args| board.observe(args, project.as_deref())),
         routes::AgenticRoute::Session => serde_json::to_value(board.session(project))
-            .map_err(|error| AgenticError::new("internal_error", error.to_string())),
+            .map_err(|error| RouteError::new("internal_error", error.to_string())),
         routes::AgenticRoute::Run => decode::<RunArguments>(request).and_then(|args| {
             let read_only = args.read_only;
             let call = args.args.unwrap_or(Value::Null);
@@ -118,7 +118,7 @@ pub(crate) fn dispatch(
     }))
 }
 
-fn response(result: Result<Value, AgenticError>) -> EditorHostResponse {
+fn response(result: Result<Value, RouteError>) -> EditorHostResponse {
     match result {
         Ok(value) => {
             let failed = value["failed"] == true;
@@ -143,9 +143,9 @@ fn response(result: Result<Value, AgenticError>) -> EditorHostResponse {
 struct ManagedTools;
 
 impl AgenticProvider for ManagedTools {
-    fn call(&self, request: &RouteRequest) -> Result<Value, AgenticError> {
+    fn call(&self, request: &RouteRequest) -> Result<Value, RouteError> {
         crate::managed_editor::invoke_startup_json("InvokeStartupRoutes", &json!(request).to_string())
-            .map_err(|error| AgenticError::new("provider_failed", error.to_string()))
+            .map_err(|error| RouteError::new("provider_failed", error.to_string()))
     }
 }
 
@@ -156,10 +156,10 @@ struct RustTools<'a> {
 }
 
 impl AgenticProvider for RustTools<'_> {
-    fn call(&self, request: &RouteRequest) -> Result<Value, AgenticError> {
+    fn call(&self, request: &RouteRequest) -> Result<Value, RouteError> {
         self.services
             .call_rust_editor(self.owner, request.operation(), request.arguments())
-            .map_err(|error| AgenticError::new("provider_failed", error))
+            .map_err(|error| RouteError::new("provider_failed", error))
     }
 }
 
@@ -195,7 +195,7 @@ impl Tool {
     }
 }
 
-fn tools(services: &EditorServices) -> Result<Vec<Tool>, AgenticError> {
+fn tools(services: &EditorServices) -> Result<Vec<Tool>, RouteError> {
     let builtin = |descriptor| Tool {
         descriptor,
         provider: None,
@@ -223,7 +223,7 @@ fn tools(services: &EditorServices) -> Result<Vec<Tool>, AgenticError> {
         .windows(2)
         .any(|pair| pair[0].descriptor.name == pair[1].descriptor.name)
     {
-        return Err(AgenticError::new(
+        return Err(RouteError::new(
             "duplicate_tool",
             "A loaded extension conflicts with another tool name",
         ));
@@ -232,23 +232,22 @@ fn tools(services: &EditorServices) -> Result<Vec<Tool>, AgenticError> {
 }
 
 /// The refusal of an operation whose scope this editor does not serve.
-fn wrong_scope(services: &EditorServices, operation: &str, scope: RouteScope) -> Option<AgenticError> {
-    crate::live_routes::scope_refusal(services, operation, scope)
-        .map(|refusal| AgenticError::new("wrong_scope", refusal))
+fn wrong_scope(services: &EditorServices, operation: &str, scope: RouteScope) -> Option<RouteError> {
+    crate::live_routes::scope_refusal(services, operation, scope).map(|refusal| RouteError::new("wrong_scope", refusal))
 }
 
 /// Why the operation is not one `run` accepts: its scope is one this editor
 /// does not serve, or else what `message` says.
-fn missing_tool(services: &EditorServices, operation: &str, message: String) -> AgenticError {
+fn missing_tool(services: &EditorServices, operation: &str, message: String) -> RouteError {
     routes::route_spec(operation)
         .and_then(|spec| wrong_scope(services, operation, spec.scope))
-        .unwrap_or_else(|| AgenticError::new("missing_tool", message))
+        .unwrap_or_else(|| RouteError::new("missing_tool", message))
 }
 
-fn list(services: &EditorServices, args: ListArguments) -> Result<Value, AgenticError> {
+fn list(services: &EditorServices, args: ListArguments) -> Result<Value, RouteError> {
     let limit = args.limit.unwrap_or(DEFAULT_LIST_LIMIT);
     if !(1..=MAX_LIST_LIMIT).contains(&limit) {
-        return Err(AgenticError::new(
+        return Err(RouteError::new(
             "invalid_arguments",
             format!("limit must be 1–{MAX_LIST_LIMIT}"),
         ));

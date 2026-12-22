@@ -194,6 +194,12 @@ pub mod editor {
         };
     }
 
+    /// `Acacia.Editor.Routes`: the routes an editor script serves.
+    #[cfg(feature = "editor")]
+    pub mod routes {
+        pub use acacia_editor_rs::script::{RouteError, RouteKind, RouteSchema, RouteScope, route};
+    }
+
     /// `Acacia.Editor.Settings`: settings pages.
     #[cfg(feature = "editor")]
     pub mod settings {

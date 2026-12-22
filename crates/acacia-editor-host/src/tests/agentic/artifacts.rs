@@ -3,7 +3,7 @@ use crate::session_thread::SessionThread;
 use std::time::{Duration, Instant};
 
 /// More than a run's default 64 KiB, with text that takes more than one byte.
-#[agentic_tool("fixture.agentic.large")]
+#[route("Fixture.Editor.Session.Large", scope = "session")]
 fn large() -> String {
     "acacia é ".repeat(20_000)
 }
@@ -70,7 +70,7 @@ fn read_whole(owner: &SessionThread, artifact: &Value, max_bytes: usize) -> Stri
 fn a_result_too_large_to_return_reads_back_whole_in_pages() {
     let project = tempfile::tempdir().unwrap();
     let owner = start_on(project.path());
-    let job = run(&owner, json!({"operation":"fixture.agentic.large"}));
+    let job = run(&owner, json!({"operation":"Fixture.Editor.Session.Large"}));
     assert_eq!(job["status"], "succeeded", "{job}");
     let result = &job["result"];
     assert_eq!(result["truncated"], true, "{result}");
@@ -98,7 +98,7 @@ fn a_batch_too_large_to_return_keeps_each_step_and_the_whole() {
     let job = run(
         &owner,
         // Truncated steps are small, so it takes many to overflow the smallest budget.
-        json!({"batch":vec![json!({"operation":"fixture.agentic.large"}); 12],"maxBytes":1024}),
+        json!({"batch":vec![json!({"operation":"Fixture.Editor.Session.Large"}); 12],"maxBytes":1024}),
     );
     assert_eq!(job["status"], "succeeded", "{job}");
     let whole = read_whole(&owner, &job["result"]["artifact"], 65_536);
@@ -123,7 +123,7 @@ fn artifacts_refuse_bad_requests_and_paths_outside_the_store() {
         );
         assert!(!answer.is_success(), "{artifact}");
     }
-    let job = run(&owner, json!({"operation":"fixture.agentic.large"}));
+    let job = run(&owner, json!({"operation":"Fixture.Editor.Session.Large"}));
     let artifact = &job["result"]["artifact"];
     for args in [
         json!({"artifact":artifact,"maxBytes":0}),
@@ -145,14 +145,14 @@ fn artifacts_refuse_bad_requests_and_paths_outside_the_store() {
 #[test]
 fn without_a_project_a_large_result_is_only_truncated() {
     let services = fixture();
-    let submitted = invoke(&services, "run", json!({"operation":"fixture.agentic.large"}));
+    let submitted = invoke(&services, "run", json!({"operation":"Fixture.Editor.Session.Large"}));
     let job = finish(&services, serde_json::to_value(submitted.value).unwrap());
     assert_eq!(job["result"]["truncated"], true);
     assert!(job["result"].get("artifact").is_none(), "{job}");
     services.shutdown_with_host();
 }
 
-#[agentic_tool("fixture.agentic.large_image")]
+#[route("Fixture.Editor.Session.LargeImage", scope = "session")]
 fn large_image() -> Value {
     json!({"pngBase64": "A".repeat(6 * 1024 * 1024)})
 }
@@ -161,7 +161,11 @@ fn large_image() -> Value {
 fn retained_outcome_reserve_truncates_images_when_prior_jobs_fill_the_budget() {
     let services = fixture();
     for index in 0..4 {
-        let submitted = invoke(&services, "run", json!({"operation":"fixture.agentic.large_image"}));
+        let submitted = invoke(
+            &services,
+            "run",
+            json!({"operation":"Fixture.Editor.Session.LargeImage"}),
+        );
         assert!(submitted.is_success(), "{submitted:?}");
         let job = finish(&services, serde_json::to_value(submitted.value).unwrap());
         assert_eq!(job["status"], "succeeded", "job {index}: {job}");
@@ -173,7 +177,11 @@ fn retained_outcome_reserve_truncates_images_when_prior_jobs_fill_the_budget() {
         assert!(job["result"]["value"].get("imageTruncated").is_none());
     }
 
-    let submitted = invoke(&services, "run", json!({"operation":"fixture.agentic.large_image"}));
+    let submitted = invoke(
+        &services,
+        "run",
+        json!({"operation":"Fixture.Editor.Session.LargeImage"}),
+    );
     assert!(submitted.is_success(), "{submitted:?}");
     let job = finish(&services, serde_json::to_value(submitted.value).unwrap());
     assert_eq!(job["status"], "succeeded", "{job}");

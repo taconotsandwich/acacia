@@ -240,13 +240,13 @@ impl Jobs {
 
     /// Drop the oldest finished runs until `reserve` more fit, answering with
     /// those dropped.
-    fn trim(&mut self, reserve: usize) -> Result<Vec<Run>, AgenticError> {
+    fn trim(&mut self, reserve: usize) -> Result<Vec<Run>, RouteError> {
         let mut forgotten = Vec::new();
         while self.runs.len() + reserve > MAX_JOBS
             || self.runs.values().map(|run| run.retained_bytes).sum::<usize>() > MAX_RETAINED_BYTES
         {
             let Some(key) = self.runs.iter().find_map(|(key, run)| run.terminal().then_some(*key)) else {
-                return Err(AgenticError::new(
+                return Err(RouteError::new(
                     "busy",
                     "Too many pending invocations; observe or cancel existing jobs",
                 ));
@@ -277,16 +277,16 @@ fn label(calls: &VecDeque<Call>) -> String {
     }
 }
 
-pub(super) fn submit(services: &EditorServices, args: RunArguments) -> Result<Value, AgenticError> {
+pub(super) fn submit(services: &EditorServices, args: RunArguments) -> Result<Value, RouteError> {
     if !services.accepting_agentic() {
-        return Err(AgenticError::new(
+        return Err(RouteError::new(
             "session_retiring",
             "The session is stopping or reloading; wait for its pending work to settle",
         ));
     }
     let max_bytes = args.max_bytes.unwrap_or(DEFAULT_RUN_MAX_BYTES);
     if !(MIN_RUN_MAX_BYTES..=MAX_RUN_MAX_BYTES).contains(&max_bytes) {
-        return Err(AgenticError::new(
+        return Err(RouteError::new(
             "invalid_arguments",
             format!("maxBytes must be {MIN_RUN_MAX_BYTES}–{MAX_RUN_MAX_BYTES}"),
         ));
@@ -325,15 +325,15 @@ pub(super) fn submit(services: &EditorServices, args: RunArguments) -> Result<Va
                 provider: tool.provider,
             })
         })
-        .collect::<Result<VecDeque<_>, AgenticError>>()?;
+        .collect::<Result<VecDeque<_>, RouteError>>()?;
     for call in calls.iter().filter(|call| call.provider.is_none()) {
         let Some(spec) = routes::route_spec(&call.call.operation) else {
             continue;
         };
         let request = acacia_editor_protocol::agentic::request(&call.call.operation, call.call.args.clone())
-            .map_err(|error| AgenticError::new("invalid_arguments", error.to_string()))?;
+            .map_err(|error| RouteError::new("invalid_arguments", error.to_string()))?;
         routes::validate_argument_types(spec, &request.arguments)
-            .map_err(|error| AgenticError::new("invalid_arguments", error.to_string()))?;
+            .map_err(|error| RouteError::new("invalid_arguments", error.to_string()))?;
     }
     if atomic
         && let Some(refusal) = calls
@@ -341,7 +341,7 @@ pub(super) fn submit(services: &EditorServices, args: RunArguments) -> Result<Va
             .filter(|call| call.provider.is_none())
             .find_map(|call| atomic_refusal(&call.call.operation))
     {
-        return Err(AgenticError::new("not_atomic", refusal));
+        return Err(RouteError::new("not_atomic", refusal));
     }
     let mut jobs = services.agentic_jobs.borrow_mut();
     let submitted = jobs.runs.values().filter(|run| !run.terminal() && !run.adopted);
@@ -350,7 +350,7 @@ pub(super) fn submit(services: &EditorServices, args: RunArguments) -> Result<Va
             .iter()
             .all(|call| call.call.operation == routes::api::EDITOR_SESSION_JOBS_CANCEL)
     {
-        return Err(AgenticError::new(
+        return Err(RouteError::new(
             "busy",
             "Too many pending invocations; observe or cancel existing jobs",
         ));
@@ -489,7 +489,7 @@ fn advance(services: &EditorServices, metrics: EditorSurfaceMetrics, run: &mut R
         }
     } else if run.cancel {
         AgenticOutcome::Failure {
-            error: AgenticError::new("cancelled", "Invocation cancelled before its next step"),
+            error: RouteError::new("cancelled", "Invocation cancelled before its next step"),
         }
     } else if let Some(conflict) = revision_conflict(services, run) {
         run.calls.clear();
@@ -648,7 +648,7 @@ fn follow_job(services: &EditorServices, run: &mut Run, id: EditorJobId) -> Opti
     let Some(job) = services.session().borrow().job(id) else {
         // Only opening a project drops a job that a run still waits for.
         return Some(AgenticOutcome::Failure {
-            error: AgenticError::new("cancelled", "The project closed before this job finished"),
+            error: RouteError::new("cancelled", "The project closed before this job finished"),
         });
     };
     if run.show_followed(&job) {
@@ -661,7 +661,7 @@ fn follow_job(services: &EditorServices, run: &mut Run, id: EditorJobId) -> Opti
         EditorJobStatus::Queued | EditorJobStatus::Running => {
             if run.abandon_due() {
                 return Some(AgenticOutcome::Failure {
-                    error: AgenticError::new(
+                    error: RouteError::new(
                         "abandoned",
                         "The job ignored cancellation and was abandoned; it may still be running",
                     ),
@@ -682,14 +682,14 @@ fn follow_job(services: &EditorServices, run: &mut Run, id: EditorJobId) -> Opti
             Some(AgenticOutcome::Success { value })
         }
         EditorJobStatus::Failed => Some(AgenticOutcome::Failure {
-            error: AgenticError::new(
+            error: RouteError::new(
                 job.error_kind
                     .map_or_else(|| "Failed".into(), |kind| format!("{kind:?}")),
                 job.message,
             ),
         }),
         EditorJobStatus::Cancelled => Some(AgenticOutcome::Failure {
-            error: AgenticError::new("cancelled", job.message),
+            error: RouteError::new("cancelled", job.message),
         }),
     }
 }
@@ -699,10 +699,10 @@ fn poll_provider(
     run: &Run,
     call: &Call,
     start: bool,
-) -> Result<AgenticInvocation, AgenticError> {
+) -> Result<AgenticInvocation, RouteError> {
     let owner = call
         .provider
-        .ok_or_else(|| AgenticError::new("invalid_provider", "Invocation provider is missing"))?;
+        .ok_or_else(|| RouteError::new("invalid_provider", "Invocation provider is missing"))?;
     let id = run.id.clone();
     let request = if start {
         RouteRequest::Start {
@@ -725,7 +725,7 @@ fn native_call(
     services: &EditorServices,
     metrics: EditorSurfaceMetrics,
     call: &AgenticCall,
-) -> Result<Value, AgenticError> {
+) -> Result<Value, RouteError> {
     if call.operation == routes::api::EDITOR_SESSION_JOBS_CANCEL {
         return cancel_call(
             &services.agentic_board,
@@ -740,12 +740,12 @@ fn native_call(
         return JobStore::read_artifact(services.project_root().as_deref(), call.args.clone());
     }
     let request = acacia_editor_protocol::agentic::request(&call.operation, call.args.clone())
-        .map_err(|error| AgenticError::new("invalid_arguments", error.to_string()))?;
+        .map_err(|error| RouteError::new("invalid_arguments", error.to_string()))?;
     let response = services.dispatch(&acacia_editor::host::EditorHost, metrics, &request);
     match response.error {
-        Some(error) => Err(AgenticError::new(format!("{:?}", error.kind), error.message)),
+        Some(error) => Err(RouteError::new(format!("{:?}", error.kind), error.message)),
         None => {
-            serde_json::to_value(response.value).map_err(|error| AgenticError::new("invalid_result", error.to_string()))
+            serde_json::to_value(response.value).map_err(|error| RouteError::new("invalid_result", error.to_string()))
         }
     }
 }

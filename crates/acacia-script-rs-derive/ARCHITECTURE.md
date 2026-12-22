@@ -22,7 +22,7 @@ Package: `acacia-core`. Zone: runtime.
 | `serializable`, `options`, `script_methods`, `inspector_attribute` | The value-tree codec by the managed generator's rules; `#[options]` schema registration; timeline method-call dispatch; the twin of a C# `InspectorAttribute` |
 | `editor`, `editor_types`, `editor_panels`, `editor_windows`, `editor_window_state` | The code and play-mode hooks, `menu_item`, `shortcut`, `draw_gizmo`; `overlay`, `settings_page`, `editor_window` and its window field capture |
 | `editor_inspectors`, `editor_runtime` | `component_editor`, `custom_field_drawer`, `field_drawer`; `editor_tool`, `graph_schema`, `graph_live_adapter`, `graph_node_preview_provider`, `asset_preview_provider`, `build_processor`, `asset_postprocessor` |
-| `agentic`, `syn_ext` | `agentic_tool` and the `AgenticSchema` derive; shared parsing helpers |
+| `route`, `syn_ext` | `route` and the `RouteSchema` derive; shared parsing helpers |
 | `paths` | `SCRIPT_API` and `EDITOR_API`: `::acacia::__private::{script,editor}` in a crate that names the `acacia` facade, `::acacia_script_rs::__private` / `::acacia_editor_rs::__private` in any other |
 
 ## Key types
@@ -47,7 +47,7 @@ Package: `acacia-core`. Zone: runtime.
    path otherwise (engine crates, their tests and `trybuild` projects, tools).
 6. Arguments are checked by `acacia_script_manifest::editor`, by
    `is_absolute_http_url` and `EditorIcons::name` from `acacia-api-desc`,
-   and agentic tool names by `acacia_scripting_tools::is_valid_name`.
+   and route names by `acacia_scripting_tools::validate_script_route_name`.
 
 ## Dependencies
 

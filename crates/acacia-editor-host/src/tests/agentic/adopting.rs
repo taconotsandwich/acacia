@@ -243,7 +243,7 @@ fn the_editor_s_own_jobs_leave_every_submission_slot_free() {
     let submitted = invoke(
         &services,
         "run",
-        json!({"operation":"fixture.agentic.create","args":{"name":"Accepted"}}),
+        json!({"operation":"Fixture.Editor.Session.Create","args":{"name":"Accepted"}}),
     );
     assert!(submitted.is_success(), "{submitted:?}");
     services.shutdown_with_host();

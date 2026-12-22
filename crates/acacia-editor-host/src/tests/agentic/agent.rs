@@ -6,6 +6,13 @@ const UNMARKED: [&str; 2] = [
     routes::api::EDITOR_SESSION_UNDO_END_OPERATION_SCOPE,
 ];
 
+const CLIENT_ONLY: &str = "Fixture.Editor.Session.ClientOnly";
+
+#[route("Fixture.Editor.Session.ClientOnly", scope = "session", agent = false)]
+fn client_only() -> Result<Value, RouteError> {
+    create("From a client".into())
+}
+
 fn listed(services: &Rc<EditorServices>, caller: &str) -> BTreeSet<String> {
     let response = invoke(services, "list", json!({"limit": MAX_LIST_LIMIT, "caller": caller}));
     assert!(response.is_success(), "{response:?}");
@@ -30,13 +37,13 @@ fn an_agent_lists_every_tool_a_client_lists_but_the_unmarked_routes() {
     let client = listed(&services, "client");
     let agent = listed(&services, "agent");
     let left_out: Vec<_> = client.difference(&agent).map(String::as_str).collect();
-    assert_eq!(left_out, UNMARKED);
+    assert_eq!(left_out, [UNMARKED[0], UNMARKED[1], CLIENT_ONLY]);
     assert!(agent.is_subset(&client));
     for kept in [
         routes::api::EDITOR_SESSION_SNAPSHOT,
         routes::api::EDITOR_SESSION_JOBS_CANCEL,
         routes::api::PROJECT_JOBS_READ_ARTIFACT,
-        "fixture.agentic.create",
+        "Fixture.Editor.Session.Create",
     ] {
         assert!(agent.contains(kept), "{kept}");
     }
@@ -88,7 +95,7 @@ fn an_agent_run_of_an_unmarked_route_is_refused_before_anything_runs() {
         &services,
         "run",
         json!({"batch":[
-            {"operation":"fixture.agentic.create","args":{"name":"Never"}},
+            {"operation":"Fixture.Editor.Session.Create","args":{"name":"Never"}},
             {"operation": UNMARKED[0], "args": {"label": "scope"}}
         ], "caller": "agent"}),
     );
@@ -108,5 +115,23 @@ fn an_agent_runs_a_marked_route_and_a_client_runs_an_unmarked_one() {
     assert!(marked.is_success(), "{marked:?}");
     let unmarked = invoke(&services, "run", json!({"operation": UNMARKED[1], "args": {"id": 1}}));
     assert_ne!(error_code(&unmarked), "not_for_agents", "{unmarked:?}");
+    services.shutdown_with_host();
+}
+
+#[test]
+fn a_script_route_without_the_agent_mark_is_only_for_clients() {
+    let services = fixture();
+    let before = services.session().borrow().snapshot().nodes.len();
+    let run = |caller: &str| invoke(&services, "run", json!({"operation": CLIENT_ONLY, "caller": caller}));
+    assert!(!listed(&services, "agent").contains(CLIENT_ONLY));
+    assert_eq!(error_code(&run("agent")), "not_for_agents");
+    assert_eq!(services.session().borrow().snapshot().nodes.len(), before);
+
+    assert!(listed(&services, "client").contains(CLIENT_ONLY));
+    let submitted = run("client");
+    assert!(submitted.is_success(), "{submitted:?}");
+    let job = finish(&services, serde_json::to_value(submitted.value).unwrap());
+    assert_eq!(job["status"], "succeeded", "{job}");
+    assert_eq!(services.session().borrow().snapshot().nodes.len(), before + 1);
     services.shutdown_with_host();
 }

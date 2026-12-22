@@ -1,11 +1,11 @@
 use super::*;
 use acacia_editor_protocol::routes::api;
 
-#[agentic_tool("fixture.agentic.call_route")]
-fn call_route(route: String) -> Result<Value, AgenticError> {
+#[route("Fixture.Editor.Session.CallRoute", scope = "session")]
+fn call_route(route: String) -> Result<Value, RouteError> {
     EditorContext::current()
         .and_then(|context| context.invoke(&route, json!({})))
-        .map_err(|error| AgenticError::new("host_failed", error.to_string()))
+        .map_err(|error| RouteError::new("host_failed", error.to_string()))
 }
 
 const RULE: &str = "atomic batch may call only session-scoped routes that are queries or that one undo takes back";
@@ -28,7 +28,7 @@ fn run(services: &Rc<EditorServices>, arguments: Value) -> Value {
 }
 
 fn create(name: &str) -> Value {
-    json!({"operation":"fixture.agentic.create","args":{"name":name}})
+    json!({"operation":"Fixture.Editor.Session.Create","args":{"name":name}})
 }
 
 fn route_create(services: &Rc<EditorServices>, name: &str) -> String {
@@ -75,7 +75,7 @@ fn a_failing_step_takes_back_every_step_before_it() {
     let job = run(
         &services,
         json!({
-            "batch":[create("First"),{"operation":"fixture.agentic.fail"},create("Never")],
+            "batch":[create("First"),{"operation":"Fixture.Editor.Session.Fail"},create("Never")],
             "atomic":true
         }),
     );
@@ -105,7 +105,7 @@ fn every_kind_of_world_edit_rolls_back() {
                 step(api::EDITOR_SESSION_WORLD_NODES_REPARENT, json!({"node":child,"newParent":parent})),
                 step(api::EDITOR_SESSION_WORLD_NODES_DUPLICATE, json!({"node":parent})),
                 step(api::EDITOR_SESSION_WORLD_NODES_DELETE, json!({"node":child})),
-                {"operation":"fixture.agentic.fail"}
+                {"operation":"Fixture.Editor.Session.Fail"}
             ],
             "atomic":true
         }),
@@ -125,7 +125,7 @@ fn a_tool_that_awaits_fails_the_batch_and_never_continues() {
         json!({
             "batch":[
                 create("First"),
-                {"operation":"fixture.agentic.async","args":{"name":"Awaited"}}
+                {"operation":"Fixture.Editor.Session.Async","args":{"name":"Awaited"}}
             ],
             "atomic":true
         }),
@@ -172,7 +172,7 @@ fn a_tool_calling_a_route_outside_the_atomic_rule_fails_the_batch() {
         let job = run(
             &services,
             json!({
-                "batch":[create("First"),{"operation":"fixture.agentic.call_route","args":{"route":route}}],
+                "batch":[create("First"),{"operation":"Fixture.Editor.Session.CallRoute","args":{"route":route}}],
                 "atomic":true
             }),
         );
@@ -194,7 +194,7 @@ fn an_atomic_batch_runs_session_queries_directly_and_from_a_tool() {
             "batch":[
                 create("First"),
                 {"operation":query},
-                {"operation":"fixture.agentic.call_route","args":{"route":query}}
+                {"operation":"Fixture.Editor.Session.CallRoute","args":{"route":query}}
             ],
             "atomic":true
         }),

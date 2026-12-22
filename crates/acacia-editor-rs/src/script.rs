@@ -17,6 +17,8 @@ pub use crate::ToolDrawContext;
 pub use crate::ToolDrawError;
 pub use crate::ToolKeyEvent;
 #[cfg(feature = "plugin")]
+pub use crate::routes::{RouteError, RouteKind, RouteSchema, RouteScope, route};
+#[cfg(feature = "plugin")]
 pub use crate::{
     AssetPostprocessor, AssetPreviewProvider, ComponentEditor, CssStyleDeclaration, DeclaredEditorTool, Document,
     DomTokenList, EditorDomError, EditorGizmos, EditorGui, EditorHandles, EditorOverlay, EditorTools, EditorWindow,

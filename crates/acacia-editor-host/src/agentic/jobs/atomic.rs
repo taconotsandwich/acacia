@@ -15,14 +15,14 @@ pub(crate) fn atomic_refusal(operation: &str) -> Option<String> {
 }
 
 /// What stops a run that named the revision its edit is based on, once.
-pub(super) fn revision_conflict(services: &EditorServices, run: &mut Run) -> Option<AgenticError> {
+pub(super) fn revision_conflict(services: &EditorServices, run: &mut Run) -> Option<RouteError> {
     let expected = run.expect_revision.take()?;
     let snapshot = services.session().borrow().snapshot();
     let mut events = services.agentic_board.events();
     events.sample(&snapshot);
     let current = events.world_revision();
     (current != expected).then(|| {
-        AgenticError::new(
+        RouteError::new(
             "conflict",
             format!("The world is at revision {current}, not {expected}; read it again first"),
         )
@@ -38,7 +38,7 @@ pub(super) fn run_atomic(services: &EditorServices, metrics: EditorSurfaceMetric
         let depth = session.operation_scope_depth();
         if session.play_session_state().is_active() || depth > 0 {
             return AgenticOutcome::Failure {
-                error: AgenticError::new(
+                error: RouteError::new(
                     "not_atomic",
                     "Nothing can be undone during Play or inside an open undo operation scope",
                 ),
@@ -56,7 +56,7 @@ pub(super) fn run_atomic(services: &EditorServices, metrics: EditorSurfaceMetric
     for (index, call) in calls.iter().enumerate() {
         match atomic_step(services, metrics, run, call) {
             AgenticOutcome::Failure { error } => {
-                failure = Some(AgenticError::new(
+                failure = Some(RouteError::new(
                     error.code,
                     format!("Step {} ({}) failed: {}", index + 1, call.call.operation, error.message),
                 ));
@@ -78,8 +78,8 @@ pub(super) fn run_atomic(services: &EditorServices, metrics: EditorSurfaceMetric
     };
     AgenticOutcome::Failure {
         error: match roll_back(services, metrics, head) {
-            Ok(()) => AgenticError::new(failure.code, format!("{} The batch was rolled back.", failure.message)),
-            Err(reason) => AgenticError::new(
+            Ok(()) => RouteError::new(failure.code, format!("{} The batch was rolled back.", failure.message)),
+            Err(reason) => RouteError::new(
                 "rollback_failed",
                 format!(
                     "{} Rolling back failed too, so the earlier steps remain: {reason}",
@@ -104,7 +104,7 @@ fn atomic_step(services: &EditorServices, metrics: EditorSurfaceMetrics, run: &R
         Ok(AgenticInvocation::Pending) => {
             let _ = provider(services, owner).invoke(&RouteRequest::Abandon { id: run.id.clone() });
             AgenticOutcome::Failure {
-                error: AgenticError::new("not_atomic", "The tool awaited, and an atomic batch runs in one tick"),
+                error: RouteError::new("not_atomic", "The tool awaited, and an atomic batch runs in one tick"),
             }
         }
     }

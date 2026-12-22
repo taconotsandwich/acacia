@@ -11,10 +11,10 @@ Package: none. Zone: runtime.
 - Gives extension authors editor windows, overlays, settings pages,
   component editors, field drawers, viewport tools, gizmos, handles,
   curve editors, asset postprocessors, preview providers, build
-  processors and agentic tools, each declared through an attribute from
+  processors and routes, each declared through an attribute from
   `acacia_script_rs::script::editor` and registered in a linkme slice.
 - Runs those extensions in an `EditorPluginSession`: lifecycle hooks,
-  events, commands, previews, processors and tool calls, with host
+  events, commands, previews, processors, tools and route calls, with host
   requests going back through a callback.
 - Exports an editor image's entry points (`export_editor_plugin!`) and
   serves them over the two-phase byte exchange (`native::dispatch`).
@@ -36,7 +36,7 @@ Package: none. Zone: runtime.
 | `linked`, `linked_editors`, `plugins` | In-process sessions and the plugin scope a session runs |
 | `native` | `HostRequest`, `GuiTarget`, `ABI_VERSION`, `export_editor_plugin!`, `dispatch` |
 | `host` | `LoadedEditorImage`, `EditorHostCallback` |
-| `agentic`, `assets`, `build`, `context`, `lighting`, `persistence` | Agentic tools, `AssetPostprocessor`, `BuildProcessor` and `BuildPipeline`, `EditorContext` and events, `EditorLighting`, `OptionsSection`/`SaveBrowserEntry`/`OptionsProjectSettings`/`SaveBrowser` |
+| `routes`, `assets`, `build`, `context`, `lighting`, `persistence` | `#[route]`, `RouteSchema` and the running invocations, `AssetPostprocessor`, `BuildProcessor` and `BuildPipeline`, `EditorContext` and events, `EditorLighting`, `OptionsSection`/`SaveBrowserEntry`/`OptionsProjectSettings`/`SaveBrowser` |
 | `package_assets`, `graph_schemas`, `graphs` | Embedded package assets; graph schemas, live adapters, preview providers, and `GraphEditor`/`GraphSessionHandle` session API behind `graph` |
 | `src/engine.rs` | Engine-only helpers (`editor_event_data`, `new_editor_event`, `replace_element_draw_list`) and sealed inspector value traits (`InspectorValueSeal`, `InspectorWriteValueSeal`) |
 | `src/script.rs` | Explicit opt-in script API re-exports closed over script and std/glam types |
@@ -111,7 +111,7 @@ Package: none. Zone: runtime.
 - `src/tests/`: sessions, hooks, events, windows, panels, inspectors,
   curves, gizmos, handles, previews, processors, native exports and
   trybuild diagnostics.
-- `tests/integration/agentic.rs`: declared agentic tools end to end.
+- `tests/integration/routes.rs`: declared routes end to end.
 - Steps: `breadth.acacia-editor-rs`, `fast.editor-rs-tests` (all
   features).
 

@@ -8,14 +8,14 @@ pub(in crate::agentic) fn cancel_call(
     board: &Board,
     args: Value,
     project: Option<&std::path::Path>,
-) -> Result<Value, AgenticError> {
+) -> Result<Value, RouteError> {
     #[derive(serde::Deserialize)]
     #[serde(rename_all = "camelCase", deny_unknown_fields)]
     struct Cancel {
         job_id: String,
     }
     let args: Cancel =
-        serde_json::from_value(args).map_err(|error| AgenticError::new("invalid_arguments", error.to_string()))?;
+        serde_json::from_value(args).map_err(|error| RouteError::new("invalid_arguments", error.to_string()))?;
     board.cancel(&args.job_id, project)
 }
 
@@ -55,8 +55,8 @@ pub(in crate::agentic) fn status_descriptor() -> RouteDescriptor {
     }
 }
 
-pub(in crate::agentic) fn read_only_refusal(operation: &str) -> AgenticError {
-    AgenticError::new(
+pub(in crate::agentic) fn read_only_refusal(operation: &str) -> RouteError {
+    RouteError::new(
         "read_only",
         format!("{operation} is not a query, and this caller may only read"),
     )

@@ -12,8 +12,10 @@ Package: none. Zone: runtime.
   routes. Only these serialized values cross: a language keeps its
   own tasks or futures, and nothing specific to one language, Rust
   included, is part of the contract.
-- Owns the route-name rule (`is_valid_name`, `validate_name`): 1 to 160
-  ASCII letters, digits, dots, underscores or hyphens.
+- Owns the route-name rules: the characters and length of any name
+  (`is_valid_name`, `validate_name`: 1 to 160 ASCII letters, digits, dots,
+  underscores or hyphens), and the owner-first name of a route that a script
+  or native plugin declares (`validate_script_route_name`).
 - Owns `RouteScope`, which the engine's routes and script routes share.
 - Holds no transport, no job store and no `unsafe` code
   (`#![forbid(unsafe_code)]`).
@@ -31,8 +33,8 @@ Package: none. Zone: runtime.
   `routeAbandon`. `from_parts`, `operation` and `arguments` serve a
   transport that carries the operation and its arguments apart.
 - `AgenticInvocation`: a language's answer to start, poll or cancel,
-  `Pending` or `Complete` with an `AgenticOutcome` (a value or an
-  `AgenticError` with a code and message).
+  `Pending` or `Complete` with an `AgenticOutcome` (a value or a
+  `RouteError` with a code and message).
 - `RouteDescriptor`: a route's name, description, `RouteScope`
   (`Launcher`, `Project`, `Session` or `Window`), `RouteKind` (`Query` or
   `Mutation`), the `agent` mark (whether agents may call it) and input and
@@ -53,11 +55,14 @@ Package: none. Zone: runtime.
    C# side reads the same file in `RouteTests`
    (`dotnet/Acacia/Editor/Tests/RouteTests.cs`), which keeps both
    languages reading and writing the same messages.
-4. `tests/fixtures/route_names.json` lists the names a script route may and
-   may not have in each scope: `<Owner>.`, then `Launcher.`, `Project.`,
-   `Editor.Session.` or `Editor.Window.`, then one or two segments. The C#
-   source generator is held to it in `SourceGeneratorTests.Routes.cs`
-   (`dotnet/Acacia/Engine/Tests/`) and the C# route table in `RouteTests`.
+4. A script's route name is `<Owner>.<scope>.<Service>.<Operation>` or
+   `<Owner>.<scope>.<Operation>`, where the scope is `Launcher`, `Project`,
+   `Editor.Session` or `Editor.Window`. Every segment is PascalCase, the
+   owner is not `Acacia`, and the first segment after the scope does not
+   repeat its last word. `tests/fixtures/route_names.json` holds the names
+   that each language accepts and refuses. C# reads it in
+   `SourceGeneratorTests.Routes.cs` (`dotnet/Acacia/Engine/Tests/`) and in
+   `RouteTests`.
 
 ## Dependencies
 
@@ -70,7 +75,8 @@ Package: none. Zone: runtime.
 ## Testing
 
 - `tests/integration/main.rs` round-trips every message of
-  `tests/fixtures/provider_messages.json` and drives a scripted
+  `tests/fixtures/provider_messages.json`, judges every name of
+  `tests/fixtures/route_names.json` and drives a scripted
   `AgenticProvider`.
 - Steps: `breadth.acacia-scripting-tools`.
 

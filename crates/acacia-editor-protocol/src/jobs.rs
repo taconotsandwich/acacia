@@ -1,7 +1,7 @@
 pub mod output;
 
 use acacia_file_lock::FileLock;
-use acacia_scripting_tools::AgenticError;
+use acacia_scripting_tools::RouteError;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
@@ -199,7 +199,7 @@ impl JobStore {
     }
 
     /// One page of a result too large to hand back whole.
-    pub fn read_artifact(project: Option<&Path>, args: Value) -> Result<Value, AgenticError> {
+    pub fn read_artifact(project: Option<&Path>, args: Value) -> Result<Value, RouteError> {
         #[derive(Deserialize)]
         #[serde(rename_all = "camelCase", deny_unknown_fields)]
         struct Page {
@@ -209,10 +209,10 @@ impl JobStore {
             max_bytes: Option<usize>,
         }
         let page: Page =
-            serde_json::from_value(args).map_err(|error| AgenticError::new("invalid_arguments", error.to_string()))?;
+            serde_json::from_value(args).map_err(|error| RouteError::new("invalid_arguments", error.to_string()))?;
         let max_bytes = page.max_bytes.unwrap_or(DEFAULT_PAGE_BYTES);
         if !(1..=MAX_PAGE_BYTES).contains(&max_bytes) {
-            return Err(AgenticError::new(
+            return Err(RouteError::new(
                 "invalid_arguments",
                 format!("maxBytes must be 1-{MAX_PAGE_BYTES}"),
             ));
@@ -220,9 +220,9 @@ impl JobStore {
         let text = project
             .and_then(|project| artifact_path(project, &page.artifact))
             .and_then(|path| fs::read_to_string(path).ok())
-            .ok_or_else(|| AgenticError::new("missing_artifact", "This project no longer holds that artifact"))?;
+            .ok_or_else(|| RouteError::new("missing_artifact", "This project no longer holds that artifact"))?;
         if !text.is_char_boundary(page.offset) {
-            return Err(AgenticError::new(
+            return Err(RouteError::new(
                 "invalid_arguments",
                 "offset must be 0 or a nextOffset this artifact returned",
             ));

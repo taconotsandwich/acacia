@@ -1,7 +1,7 @@
 use crate::{EditorSessionError, plugins::PluginScope};
-pub use acacia_script_rs::script::{editor::AgenticSchema, editor::agentic_tool};
-use acacia_scripting_tools::{AgenticCall, AgenticInvocation, AgenticOutcome, RouteRequest};
-pub use acacia_scripting_tools::{AgenticError, RouteDescriptor, RouteKind, RouteScope};
+pub use acacia_script_rs::script::editor::{RouteSchema, route};
+use acacia_scripting_tools::{AgenticCall, AgenticInvocation, AgenticOutcome, RouteDescriptor, RouteRequest};
+pub use acacia_scripting_tools::{RouteError, RouteKind, RouteScope};
 use serde_json::Value;
 use std::{
     cell::RefCell,
@@ -12,10 +12,7 @@ use std::{
 };
 
 #[doc(hidden)]
-pub use {schemars, serde, serde_json};
-
-#[doc(hidden)]
-pub struct Registration {
+pub struct RouteRegistration {
     pub plugin: &'static str,
     pub name: &'static str,
     pub describe: fn() -> RouteDescriptor,
@@ -23,39 +20,37 @@ pub struct Registration {
 }
 
 #[doc(hidden)]
-pub type InvocationFuture = Pin<Box<dyn Future<Output = Result<Value, AgenticError>>>>;
+pub type InvocationFuture = Pin<Box<dyn Future<Output = Result<Value, RouteError>>>>;
 
 #[acacia_script_host::export::linkme::distributed_slice]
 #[linkme(crate = acacia_script_host::export::linkme)]
 #[doc(hidden)]
-pub static TOOLS: [Registration] = [..];
+pub static ROUTES: [RouteRegistration] = [..];
 
 fn list(plugins: &PluginScope) -> Result<Value, EditorSessionError> {
     let mut descriptors = Vec::new();
-    for tool in TOOLS.iter().filter(|tool| plugins.admits(tool.plugin)) {
-        acacia_scripting_tools::validate_name(tool.name)?;
-        descriptors.push(crate::session::catch_panic(
-            || Ok((tool.describe)()),
-            EditorSessionError::CallbackPanicked,
-        )?);
+    for route in ROUTES.iter().filter(|route| plugins.admits(route.plugin)) {
+        let descriptor = crate::session::catch_panic(|| Ok((route.describe)()), EditorSessionError::CallbackPanicked)?;
+        acacia_scripting_tools::validate_script_route_name(&descriptor.name, descriptor.scope)?;
+        descriptors.push(descriptor);
     }
     descriptors.sort_by(|a, b| a.name.cmp(&b.name));
     if descriptors.windows(2).any(|pair| pair[0].name == pair[1].name) {
-        return Err(EditorSessionError::DuplicateAgenticToolName);
+        return Err(EditorSessionError::DuplicateRouteName);
     }
     serde_json::to_value(descriptors).map_err(EditorSessionError::EncodeResponse)
 }
 
 fn invoke(plugins: &PluginScope, call: AgenticCall) -> Result<InvocationFuture, EditorSessionError> {
-    let mut matches = TOOLS
+    let mut matches = ROUTES
         .iter()
-        .filter(|tool| plugins.admits(tool.plugin) && tool.name == call.operation);
+        .filter(|route| plugins.admits(route.plugin) && route.name == call.operation);
     match (matches.next(), matches.next()) {
-        (Some(tool), None) => {
-            crate::session::catch_panic(|| Ok((tool.invoke)(call.args)), EditorSessionError::CallbackPanicked)
+        (Some(route), None) => {
+            crate::session::catch_panic(|| Ok((route.invoke)(call.args)), EditorSessionError::CallbackPanicked)
         }
-        (None, _) => Err(EditorSessionError::AgenticToolNotFound { name: call.operation }),
-        _ => Err(EditorSessionError::MultipleAgenticTools { name: call.operation }),
+        (None, _) => Err(EditorSessionError::RouteNotFound { name: call.operation }),
+        _ => Err(EditorSessionError::MultipleRoutes { name: call.operation }),
     }
 }
 
@@ -76,10 +71,10 @@ impl Invocations {
                 self.poll(&id)?
             }
             RouteRequest::Poll { id } => self.poll(&id)?,
-            RouteRequest::Cancel { id } => self.stop(&id, AgenticError::new("cancelled", "Invocation cancelled"))?,
+            RouteRequest::Cancel { id } => self.stop(&id, RouteError::new("cancelled", "Invocation cancelled"))?,
             RouteRequest::Abandon { id } => self.stop(
                 &id,
-                AgenticError::new("abandoned", "The invocation ignored cancellation and was abandoned"),
+                RouteError::new("abandoned", "The invocation ignored cancellation and was abandoned"),
             )?,
         };
         serde_json::to_value(invocation).map_err(EditorSessionError::EncodeResponse)
@@ -99,7 +94,7 @@ impl Invocations {
         let mut invocation = self.take(id)?;
         let polled =
             crate::session::catch_callback(|| invocation.as_mut().poll(&mut Context::from_waker(Waker::noop())))
-                .unwrap_or_else(|panic| Poll::Ready(Err(AgenticError::new("tool_panicked", panic.0))));
+                .unwrap_or_else(|panic| Poll::Ready(Err(RouteError::new("tool_panicked", panic.0))));
         Ok(match polled {
             Poll::Pending => {
                 self.0.borrow_mut().insert(id.into(), invocation);
@@ -110,7 +105,7 @@ impl Invocations {
                 AgenticInvocation::Complete {
                     outcome: AgenticOutcome::from(
                         dropped
-                            .map_err(|panic| AgenticError::new("tool_panicked", panic.0))
+                            .map_err(|panic| RouteError::new("tool_panicked", panic.0))
                             .and(result),
                     ),
                 }
@@ -118,14 +113,14 @@ impl Invocations {
         })
     }
 
-    // Dropping a future stops it, so a Rust tool cannot ignore cancellation.
-    fn stop(&self, id: &str, reason: AgenticError) -> Result<AgenticInvocation, EditorSessionError> {
+    // Dropping a future stops it, so a Rust route cannot ignore cancellation.
+    fn stop(&self, id: &str, reason: RouteError) -> Result<AgenticInvocation, EditorSessionError> {
         let invocation = self.take(id)?;
         let result = crate::session::catch_callback(|| drop(invocation));
         Ok(AgenticInvocation::Complete {
             outcome: AgenticOutcome::from(Err(match result {
                 Ok(()) => reason,
-                Err(panic) => AgenticError::new("tool_panicked", panic.0),
+                Err(panic) => RouteError::new("tool_panicked", panic.0),
             })),
         })
     }
@@ -144,5 +139,5 @@ impl Invocations {
 }
 
 #[cfg(test)]
-#[path = "tests/agentic_invocations.rs"]
+#[path = "tests/route_invocations.rs"]
 mod tests;

@@ -2,7 +2,7 @@ use super::*;
 use acacia_editor::{session::EditorSession, state::EditorState};
 use acacia_editor_rs::{
     EditorContext, LinkedEditorSession, LinkedEditors,
-    agentic::{AgenticError, agentic_tool},
+    routes::{RouteError, route},
 };
 use std::rc::Rc;
 
@@ -22,11 +22,12 @@ mod offscreen;
 mod scopes;
 pub(super) use abandoning::Stubbed;
 
-#[agentic_tool(
-    "fixture.agentic.create",
+#[route(
+    "Fixture.Editor.Session.Create",
+    scope = "session",
     description = "Create through the owning authoring session"
 )]
-fn create(name: String) -> Result<Value, AgenticError> {
+fn create(name: String) -> Result<Value, RouteError> {
     EditorContext::current()
         .and_then(|context| {
             context.invoke(
@@ -34,12 +35,12 @@ fn create(name: String) -> Result<Value, AgenticError> {
                 json!({"options":{"name":name,"dimension":"general"}}),
             )
         })
-        .map_err(|error| AgenticError::new("host_failed", error.to_string()))
+        .map_err(|error| RouteError::new("host_failed", error.to_string()))
 }
 
-#[agentic_tool("fixture.agentic.fail")]
-fn fail() -> Result<(), AgenticError> {
-    Err(AgenticError::new("fixture_failure", "Stop here"))
+#[route("Fixture.Editor.Session.Fail", scope = "session")]
+fn fail() -> Result<(), RouteError> {
+    Err(RouteError::new("fixture_failure", "Stop here"))
 }
 
 fn fixture() -> Rc<EditorServices> {
@@ -97,7 +98,7 @@ fn typed_tools_mutate_the_owning_session_and_batches_stop_without_rollback() {
     let response = invoke(
         &services,
         "list",
-        json!({"operation":"fixture.agentic.create","schema":true}),
+        json!({"operation":"Fixture.Editor.Session.Create","schema":true}),
     );
     assert!(response.is_success(), "{response:?}");
     let listed = serde_json::to_value(response.value).unwrap();
@@ -109,9 +110,9 @@ fn typed_tools_mutate_the_owning_session_and_batches_stop_without_rollback() {
         &services,
         "run",
         json!({"batch":[
-            {"operation":"fixture.agentic.create","args":{"name":"First"}},
-            {"operation":"fixture.agentic.fail"},
-            {"operation":"fixture.agentic.create","args":{"name":"Never"}}
+            {"operation":"Fixture.Editor.Session.Create","args":{"name":"First"}},
+            {"operation":"Fixture.Editor.Session.Fail"},
+            {"operation":"Fixture.Editor.Session.Create","args":{"name":"Never"}}
         ]}),
     );
     assert!(response.is_success());
@@ -135,7 +136,7 @@ fn typed_tools_mutate_the_owning_session_and_batches_stop_without_rollback() {
         list(
             &services,
             ListArguments {
-                operation: Some("fixture.agentic.create".into()),
+                operation: Some("Fixture.Editor.Session.Create".into()),
                 ..Default::default()
             }
         )
@@ -164,7 +165,7 @@ fn list_gives_the_scope_of_every_route_and_extension_tool() {
             ("Acacia.Editor.Session.Jobs.Cancel", "session"),
             ("Acacia.Project.Jobs.ReadArtifact", "project"),
             ("Acacia.Editor.Session.Status", "session"),
-            ("fixture.agentic.create", "session"),
+            ("Fixture.Editor.Session.Create", "session"),
         ] {
             assert_eq!(listed(operation), scope, "{operation}");
         }
@@ -352,8 +353,8 @@ fn finish(services: &Rc<EditorServices>, submitted: Value) -> Value {
     panic!("Invocation never settled");
 }
 
-#[agentic_tool("fixture.agentic.async")]
-async fn async_create(name: String) -> Result<Value, AgenticError> {
+#[route("Fixture.Editor.Session.Async", scope = "session")]
+async fn async_create(name: String) -> Result<Value, RouteError> {
     let mut remaining = 3;
     std::future::poll_fn(|cx| {
         if remaining == 0 {
@@ -375,7 +376,7 @@ fn a_batch_with_a_badly_typed_step_is_refused_before_any_step_runs() {
         &services,
         "run",
         json!({"batch":[
-            {"operation":"fixture.agentic.create","args":{"name":"Never"}},
+            {"operation":"Fixture.Editor.Session.Create","args":{"name":"Never"}},
             {"operation":routes::api::EDITOR_SESSION_WORLD_NODES_SET_ENABLED,"args":{"node":"id","enabled":"yes"}}
         ]}),
     );
@@ -393,12 +394,12 @@ fn a_read_only_invocation_runs_queries_and_refuses_everything_else() {
     let before = services.session().borrow().snapshot().nodes.len();
     let snapshot = routes::api::EDITOR_SESSION_SNAPSHOT;
     for arguments in [
-        json!({"operation":"fixture.agentic.create","args":{"name":"Never"},"readOnly":true}),
+        json!({"operation":"Fixture.Editor.Session.Create","args":{"name":"Never"},"readOnly":true}),
         json!({"operation":routes::api::EDITOR_SESSION_WORLD_NODES_CREATE_NODE,"args":{"options":{"name":"Never"}},"readOnly":true}),
         json!({"operation":"Acacia.Editor.Session.Jobs.Cancel","args":{"jobId":"any"},"readOnly":true}),
         json!({"batch":[
             {"operation":snapshot},
-            {"operation":"fixture.agentic.create","args":{"name":"Never"}}
+            {"operation":"Fixture.Editor.Session.Create","args":{"name":"Never"}}
         ],"readOnly":true}),
     ] {
         let refused = invoke(&services, "run", arguments.clone());
@@ -447,7 +448,7 @@ fn runtime_state_is_published_as_it_changes() {
 }
 
 /// Holds the session thread for 150 ms of the clock the test drives.
-#[agentic_tool("fixture.agentic.slow")]
+#[route("Fixture.Editor.Session.Slow", scope = "session")]
 fn slow() {
     super::board::TEST_CLOCK.set(
         super::board::TEST_CLOCK
@@ -469,23 +470,23 @@ fn a_step_that_holds_the_session_thread_is_reported_by_name() {
     let quick = invoke(
         &services,
         "run",
-        json!({"operation":"fixture.agentic.create","args":{"name":"Quick"}}),
+        json!({"operation":"Fixture.Editor.Session.Create","args":{"name":"Quick"}}),
     );
     finish(&services, serde_json::to_value(quick.value).unwrap());
     assert_eq!(slow_events(&services), json!([]));
 
-    let slow = invoke(&services, "run", json!({"operation":"fixture.agentic.slow"}));
+    let slow = invoke(&services, "run", json!({"operation":"Fixture.Editor.Session.Slow"}));
     let job = finish(&services, serde_json::to_value(slow.value).unwrap());
     let events = slow_events(&services);
     assert_eq!(events.as_array().unwrap().len(), 1, "{events}");
     let event = &events[0]["data"];
-    assert_eq!(event["operation"], "fixture.agentic.slow");
+    assert_eq!(event["operation"], "Fixture.Editor.Session.Slow");
     assert_eq!(event["jobId"], job["jobId"]);
     assert!(event["elapsedMs"].as_u64().unwrap() >= 100, "{event}");
     services.shutdown_with_host();
 }
 
-#[agentic_tool("fixture.agentic.pending")]
+#[route("Fixture.Editor.Session.Pending", scope = "session")]
 async fn pending() {
     std::future::pending::<()>().await;
 }
@@ -498,10 +499,10 @@ fn yielding_batch_can_be_observed_then_completes_in_order_and_retains_results() 
         &services,
         "run",
         json!({"batch":[
-            {"operation":"fixture.agentic.async","args":{"name":"Awaited"}},
-            {"operation":"fixture.agentic.create","args":{"name":"Next"}},
-            {"operation":"fixture.agentic.fail"},
-            {"operation":"fixture.agentic.create","args":{"name":"Never"}}
+            {"operation":"Fixture.Editor.Session.Async","args":{"name":"Awaited"}},
+            {"operation":"Fixture.Editor.Session.Create","args":{"name":"Next"}},
+            {"operation":"Fixture.Editor.Session.Fail"},
+            {"operation":"Fixture.Editor.Session.Create","args":{"name":"Never"}}
         ]}),
     );
     let submitted = serde_json::to_value(submitted.value).unwrap();
@@ -526,8 +527,8 @@ fn cancellation_and_reload_stop_pending_work_without_applying_later_batch_steps(
         &services,
         "run",
         json!({"batch":[
-            {"operation":"fixture.agentic.pending"},
-            {"operation":"fixture.agentic.create","args":{"name":"Never"}}
+            {"operation":"Fixture.Editor.Session.Pending"},
+            {"operation":"Fixture.Editor.Session.Create","args":{"name":"Never"}}
         ]}),
     );
     let submitted = serde_json::to_value(submitted.value).unwrap();
@@ -544,7 +545,7 @@ fn cancellation_and_reload_stop_pending_work_without_applying_later_batch_steps(
         "cancelled",
         "cancelling answers with the job it cancelled"
     );
-    let pending = invoke(&services, "run", json!({"operation":"fixture.agentic.pending"}));
+    let pending = invoke(&services, "run", json!({"operation":"Fixture.Editor.Session.Pending"}));
     assert!(services.reload_extensions(None).unwrap().is_none());
     assert_eq!(
         finish(&services, serde_json::to_value(pending.value).unwrap())["status"],
@@ -558,11 +559,11 @@ fn full_pending_queue_still_accepts_cancellation_and_retained_history_is_bounded
     let services = fixture();
     let mut ids = Vec::new();
     for _ in 0..64 {
-        let response = invoke(&services, "run", json!({"operation":"fixture.agentic.pending"}));
+        let response = invoke(&services, "run", json!({"operation":"Fixture.Editor.Session.Pending"}));
         assert!(response.is_success());
         ids.push(serde_json::to_value(response.value).unwrap()["jobId"].clone());
     }
-    assert!(!invoke(&services, "run", json!({"operation":"fixture.agentic.pending"})).is_success());
+    assert!(!invoke(&services, "run", json!({"operation":"Fixture.Editor.Session.Pending"})).is_success());
     let cancelled = invoke(
         &services,
         "run",
@@ -574,7 +575,7 @@ fn full_pending_queue_still_accepts_cancellation_and_retained_history_is_bounded
     services.agentic_jobs.borrow_mut().cancel_all();
     invoke(&services, "list", json!({}));
     for _ in 0..130 {
-        let response = invoke(&services, "run", json!({"operation":"fixture.agentic.fail"}));
+        let response = invoke(&services, "run", json!({"operation":"Fixture.Editor.Session.Fail"}));
         finish(&services, serde_json::to_value(response.value).unwrap());
     }
     assert!(!invoke(&services, "observe", json!({"jobId":ids[0]})).is_success());
@@ -582,7 +583,7 @@ fn full_pending_queue_still_accepts_cancellation_and_retained_history_is_bounded
     services.shutdown_with_host();
 }
 
-#[agentic_tool("fixture.agentic.cleanup")]
+#[route("Fixture.Editor.Session.Cleanup", scope = "session")]
 async fn cleanup() {
     struct EditOnDrop;
     impl Drop for EditOnDrop {
@@ -599,7 +600,7 @@ async fn cleanup() {
 fn a_retiring_invocation_cannot_edit_a_replacement_project() {
     crate::initialize_editor_registry();
     let services = fixture();
-    let submitted = invoke(&services, "run", json!({"operation":"fixture.agentic.cleanup"}));
+    let submitted = invoke(&services, "run", json!({"operation":"Fixture.Editor.Session.Cleanup"}));
     let mut state = EditorState::default();
     state.set_project("replacement", "/replacement", "ready");
     state.new_world("assets/worlds/replacement.acacia");
@@ -622,7 +623,7 @@ fn async_work_advances_without_frames_or_an_outstanding_client_request() {
         acacia_editor_protocol::agentic::request(
             "run",
             json!({
-                "operation":"fixture.agentic.async","args":{"name":"Detached async"}}
+                "operation":"Fixture.Editor.Session.Async","args":{"name":"Detached async"}}
             ),
         )
         .unwrap(),
@@ -663,7 +664,7 @@ fn list_returns_the_registry_fingerprint() {
     for args in [
         json!({}),
         json!({"limit": 1}),
-        json!({"operation": "fixture.agentic.create", "schema": true}),
+        json!({"operation": "Fixture.Editor.Session.Create", "schema": true}),
     ] {
         let response = invoke(&services, "list", args.clone());
         assert!(response.is_success(), "{args}: {response:?}");

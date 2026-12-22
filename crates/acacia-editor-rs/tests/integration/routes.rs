@@ -1,71 +1,118 @@
 use acacia_editor_rs::{
     EditorContext, EditorPluginSession,
-    agentic::{AgenticError, AgenticSchema, agentic_tool},
+    routes::{RouteError, RouteSchema, route},
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-#[derive(Deserialize, Serialize, AgenticSchema)]
+#[derive(Deserialize, Serialize, RouteSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct Item {
     display_name: String,
     count: u32,
 }
 
-#[agentic_tool("fixture.echo", description = "Return a typed item", kind = "query")]
+#[route(
+    "Fixture.Editor.Session.Echo",
+    scope = "session",
+    description = "Return a typed item",
+    kind = "query"
+)]
 fn echo(item: Item) -> Item {
     item
 }
 
-#[agentic_tool("fixture.fail")]
-fn fail() -> Result<(), AgenticError> {
-    Err(AgenticError::new("fixture_failure", "Expected failure"))
+#[route("Fixture.Project.Fail", scope = "project", agent = false)]
+fn fail() -> Result<(), RouteError> {
+    Err(RouteError::new("fixture_failure", "Expected failure"))
 }
 
-#[agentic_tool("fixture.host", kind = "query")]
-fn host(name: String) -> Result<serde_json::Value, AgenticError> {
+#[route("Fixture.Editor.Session.Host", scope = "session", kind = "query")]
+fn host(name: String) -> Result<serde_json::Value, RouteError> {
     EditorContext::current()
-        .map_err(|e| AgenticError::new("context", e.to_string()))?
+        .map_err(|e| RouteError::new("context", e.to_string()))?
         .invoke("fixture.read", json!({"name": name}))
-        .map_err(|e| AgenticError::new("host", e.to_string()))
+        .map_err(|e| RouteError::new("host", e.to_string()))
 }
 
 #[test]
-fn generated_tools_describe_decode_invoke_and_retire() {
+fn declared_routes_are_listed_decoded_run_and_retired() {
     let session = EditorPluginSession::new(|api, args| {
         assert_eq!(api, "fixture.read");
         Ok(args)
     });
-    let tools = session.call("routeList", &serde_json::Value::Null).unwrap();
-    let echo = tools
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|t| t["name"] == "fixture.echo")
-        .unwrap();
+    let routes = session.call("routeList", &serde_json::Value::Null).unwrap();
+    let described = |name: &str| {
+        let mut routes = routes.as_array().unwrap().iter();
+        routes.find(|route| route["name"] == name).unwrap()
+    };
+    let echo = described("Fixture.Editor.Session.Echo");
+    assert_eq!(echo["description"], "Return a typed item");
+    assert_eq!(echo["scope"], "session");
     assert_eq!(echo["kind"], "query");
+    assert_eq!(echo["agent"], true);
+    let fail = described("Fixture.Project.Fail");
+    assert_eq!(fail["description"], "");
+    assert_eq!(fail["scope"], "project");
+    assert_eq!(fail["kind"], "mutation");
+    assert_eq!(fail["agent"], false);
     assert_eq!(echo["inputSchema"]["additionalProperties"], false);
     assert!(
         echo["inputSchema"]["$defs"]["Item"]["properties"]
             .get("displayName")
             .is_some()
     );
-    let args = json!({"operation":"fixture.echo","args":{"item":{"displayName":"x","count":3}}});
+    let args = json!({"operation":"Fixture.Editor.Session.Echo","args":{"item":{"displayName":"x","count":3}}});
     assert_eq!(run(&session, args.clone())["value"], args["args"]["item"]);
-    let invalid = json!({"operation":"fixture.echo","args":{"item":{"displayName":"x","count":-1}}});
+    let invalid = json!({"operation":"Fixture.Editor.Session.Echo","args":{"item":{"displayName":"x","count":-1}}});
     assert_eq!(run(&session, invalid)["error"]["code"], "invalid_arguments");
     assert_eq!(
-        run(&session, json!({"operation":"fixture.fail"}))["error"]["code"],
+        run(&session, json!({"operation":"Fixture.Project.Fail"}))["error"]["code"],
         "fixture_failure"
     );
     assert_eq!(
-        run(&session, json!({"operation":"fixture.host","args":{"name":"held"}}))["value"],
+        run(
+            &session,
+            json!({"operation":"Fixture.Editor.Session.Host","args":{"name":"held"}})
+        )["value"],
         json!({"name":"held"})
     );
     session.shutdown();
     assert!(session.call("routeList", &json!({})).is_err());
     assert!(session.call("routeStart", &json!({"id":"late","call":args})).is_err());
+}
+
+#[test]
+fn declared_routes_keep_their_scope_kind_and_agent_mark_in_the_declaration_document() {
+    use acacia_editor_rs::LinkedEditors;
+    let editors = acacia_editor_rs::LinkedEditorSession::default();
+    let plugins = editors.plugins().into_iter().map(str::to_owned).collect();
+    let document = editors.declarations(&plugins).unwrap();
+    let declared = |name: &str| {
+        let mut routes = document["routes"].as_array().unwrap().iter();
+        routes.find(|route| route["name"] == name).unwrap().clone()
+    };
+    assert_eq!(
+        declared("Fixture.Editor.Session.Echo"),
+        json!({
+            "name": "Fixture.Editor.Session.Echo",
+            "description": "Return a typed item",
+            "scope": "session",
+            "kind": "query",
+            "agent": true,
+        })
+    );
+    assert_eq!(
+        declared("Fixture.Project.Fail"),
+        json!({
+            "name": "Fixture.Project.Fail",
+            "description": "",
+            "scope": "project",
+            "kind": "mutation",
+            "agent": false,
+        })
+    );
 }
 
 fn run(session: &EditorPluginSession, call: serde_json::Value) -> serde_json::Value {
@@ -79,8 +126,8 @@ fn run(session: &EditorPluginSession, call: serde_json::Value) -> serde_json::Va
     panic!("Invocation did not settle: {result}");
 }
 
-#[agentic_tool("fixture.async", kind = "query")]
-async fn async_host() -> Result<serde_json::Value, AgenticError> {
+#[route("Fixture.Editor.Session.Async", scope = "session", kind = "query")]
+async fn async_host() -> Result<serde_json::Value, RouteError> {
     // Retaining an Rc proves handlers need not implement Send.
     let context = std::rc::Rc::new(EditorContext::current().unwrap());
     let mut yielded = false;
@@ -96,10 +143,10 @@ async fn async_host() -> Result<serde_json::Value, AgenticError> {
     assert!(EditorContext::current().is_ok());
     context
         .invoke("fixture.read", json!({"resumed":true}))
-        .map_err(|e| AgenticError::new("host", e.to_string()))
+        .map_err(|e| RouteError::new("host", e.to_string()))
 }
 
-#[agentic_tool("fixture.pending")]
+#[route("Fixture.Editor.Session.Pending", scope = "session")]
 async fn pending() {
     struct DropCheck;
     impl Drop for DropCheck {
@@ -113,7 +160,7 @@ async fn pending() {
     std::future::pending::<()>().await;
 }
 
-#[agentic_tool("fixture.dropPanic")]
+#[route("Fixture.Editor.Session.DropPanic", scope = "session")]
 async fn drop_panic() {
     struct BrokenDrop;
     impl Drop for BrokenDrop {
@@ -134,14 +181,14 @@ fn async_handlers_resume_on_the_owner_and_cancel_before_unload() {
         Ok(args)
     });
     assert_eq!(
-        run(&session, json!({"operation":"fixture.async"}))["value"],
+        run(&session, json!({"operation":"Fixture.Editor.Session.Async"}))["value"],
         json!({"resumed":true})
     );
     assert!(EditorContext::current().is_err());
     let start = session
         .call(
             "routeStart",
-            &json!({"id":"cancel", "call":{"operation":"fixture.pending"}}),
+            &json!({"id":"cancel", "call":{"operation":"Fixture.Editor.Session.Pending"}}),
         )
         .unwrap();
     assert_eq!(start["status"], "pending");
@@ -153,7 +200,7 @@ fn async_handlers_resume_on_the_owner_and_cancel_before_unload() {
     session
         .call(
             "routeStart",
-            &json!({"id":"panic","call":{"operation":"fixture.dropPanic"}}),
+            &json!({"id":"panic","call":{"operation":"Fixture.Editor.Session.DropPanic"}}),
         )
         .unwrap();
     let panicked = session.call("routeCancel", &json!({"id":"panic"})).unwrap();
@@ -161,7 +208,7 @@ fn async_handlers_resume_on_the_owner_and_cancel_before_unload() {
     session
         .call(
             "routeStart",
-            &json!({"id":"retire", "call":{"operation":"fixture.pending"}}),
+            &json!({"id":"retire", "call":{"operation":"Fixture.Editor.Session.Pending"}}),
         )
         .unwrap();
     assert!(!DROPPED.load(Ordering::SeqCst));

@@ -43,13 +43,13 @@ pub fn declarations_from(entries: &[EditorDeclaration], level: DeclarationLevel)
     for entry in &sorted {
         plugins.push(entry.plugin);
         match &entry.kind {
-            EditorDeclarationKind::AgenticTool(tool) => {
+            EditorDeclarationKind::Route(route) => {
                 document.routes.push(acacia_script_manifest::editor::RouteDeclaration {
-                    name: tool.name.into(),
-                    description: tool.description.into(),
-                    scope: "session".into(),
-                    kind: if tool.query { "query" } else { "mutation" }.into(),
-                    agent: true,
+                    name: route.name.into(),
+                    description: route.description.into(),
+                    scope: route.scope.into(),
+                    kind: route.kind.into(),
+                    agent: route.agent,
                 })
             }
             EditorDeclarationKind::Window(window) => document.windows.push(window_of(window)),
@@ -137,7 +137,7 @@ pub fn ordered_declarations(entries: &[EditorDeclaration]) -> Vec<&EditorDeclara
 /// so two plugins claiming one id still order the same way on every link.
 fn ordering_key(entry: &EditorDeclaration) -> (u8, Cow<'static, str>, &'static str, &'static str) {
     let (kind, primary, secondary) = match &entry.kind {
-        EditorDeclarationKind::AgenticTool(tool) => (17, tool.name, ""),
+        EditorDeclarationKind::Route(route) => (17, route.name, ""),
         EditorDeclarationKind::Window(window) => (0, window.id, ""),
         EditorDeclarationKind::Command(command) => (1, command.id, ""),
         EditorDeclarationKind::MenuItem(item) => (2, item.path, item.command_id),

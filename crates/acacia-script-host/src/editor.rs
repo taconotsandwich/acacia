@@ -66,7 +66,8 @@ pub struct EditorDeclaration {
 /// startup declaration document.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum EditorDeclarationKind {
-    AgenticTool(EditorAgenticTool),
+    /// A route a script serves.
+    Route(EditorRoute),
     /// A dockable editor window.
     Window(EditorWindowDescriptor),
     /// An invocable editor command.
@@ -106,11 +107,19 @@ pub enum EditorDeclarationKind {
     GraphNodePreviewProvider(EditorGraphNodePreviewProvider),
 }
 
+/// A route a script serves.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct EditorAgenticTool {
+pub struct EditorRoute {
+    /// Owner-first name, unique in the project.
     pub name: &'static str,
+    /// What the route does.
     pub description: &'static str,
-    pub query: bool,
+    /// One of `launcher`, `project`, `session`, `window`.
+    pub scope: &'static str,
+    /// `query` or `mutation`.
+    pub kind: &'static str,
+    /// Whether agents may list and run it.
+    pub agent: bool,
 }
 
 /// A dockable editor window.

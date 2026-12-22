@@ -133,7 +133,7 @@ impl Gate {
             "run",
             json!({"batch":[
                 {"operation":routes::api::PROJECT_BUILD,"args":{"target":"web"}},
-                {"operation":"fixture.agentic.create","args":{"name":"After build"}}
+                {"operation":"Fixture.Editor.Session.Create","args":{"name":"After build"}}
             ]}),
         );
         self.entered.recv_timeout(WAIT).unwrap();
@@ -244,13 +244,13 @@ fn a_headless_stop_settles_followed_jobs_before_it_is_ready() {
 fn a_pending_reload_cancels_handlers_and_holds_batches_between_steps() {
     let services = fixture();
     let before = services.session().borrow().snapshot().nodes.len();
-    let handler = invoke(&services, "run", json!({"operation":"fixture.agentic.pending"}));
+    let handler = invoke(&services, "run", json!({"operation":"Fixture.Editor.Session.Pending"}));
     let batch = invoke(
         &services,
         "run",
         json!({"batch":[
-            {"operation":"fixture.agentic.create","args":{"name":"First"}},
-            {"operation":"fixture.agentic.create","args":{"name":"Second"}}
+            {"operation":"Fixture.Editor.Session.Create","args":{"name":"First"}},
+            {"operation":"Fixture.Editor.Session.Create","args":{"name":"Second"}}
         ]}),
     );
     let batch = serde_json::to_value(batch.value).unwrap();
@@ -275,13 +275,13 @@ fn a_pending_reload_cancels_handlers_and_holds_batches_between_steps() {
 fn a_held_batch_still_answers_cancellation() {
     let services = fixture();
     let before = services.session().borrow().snapshot().nodes.len();
-    let handler = invoke(&services, "run", json!({"operation":"fixture.agentic.pending"}));
+    let handler = invoke(&services, "run", json!({"operation":"Fixture.Editor.Session.Pending"}));
     let batch = invoke(
         &services,
         "run",
         json!({"batch":[
-            {"operation":"fixture.agentic.create","args":{"name":"First"}},
-            {"operation":"fixture.agentic.create","args":{"name":"Never"}}
+            {"operation":"Fixture.Editor.Session.Create","args":{"name":"First"}},
+            {"operation":"Fixture.Editor.Session.Create","args":{"name":"Never"}}
         ]}),
     );
     let batch = serde_json::to_value(batch.value).unwrap();
