@@ -97,7 +97,7 @@ fn command_capture_replays_processed_effects_on_buses_and_voices_with_live_contr
             .unwrap();
         run.audio
             .try_send(AudioCommand::SetBusEffect {
-                bus: BusId(0),
+                bus: AudioBusId(0),
                 slot: 1,
                 effect: Some(processed(&config)),
                 bypass: false,
@@ -106,7 +106,7 @@ fn command_capture_replays_processed_effects_on_buses_and_voices_with_live_contr
         run.render(371);
         for target in [
             AudioEffectTargetKind::Voice(AudioVoiceId(19)),
-            AudioEffectTargetKind::Bus(BusId(0)),
+            AudioEffectTargetKind::Bus(AudioBusId(0)),
         ] {
             let slot = if matches!(target, AudioEffectTargetKind::Voice(_)) {
                 3
@@ -173,7 +173,7 @@ fn command_capture_keeps_a_delay_tail_when_a_processed_effect_is_installed() {
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     run.audio
         .try_send(AudioCommand::SetBusEffect {
-            bus: BusId(0),
+            bus: AudioBusId(0),
             slot: 0,
             effect: Some(effect),
             bypass: false,
@@ -239,7 +239,7 @@ fn command_capture_limits_processor_snapshots_without_losing_the_live_command() 
     let effect = processed(&AudioEffectConfig::for_kind(AudioEffectKind::Delay).unwrap());
     run.audio
         .try_send(AudioCommand::SetBusEffect {
-            bus: BusId(0),
+            bus: AudioBusId(0),
             slot: 0,
             effect: Some(effect),
             bypass: false,
@@ -269,7 +269,7 @@ fn command_capture_rejects_processed_effects_without_a_reconstruction_recipe() {
     effect.preparation = None;
     run.audio
         .try_send(AudioCommand::SetBusEffect {
-            bus: BusId(0),
+            bus: AudioBusId(0),
             slot: 0,
             effect: Some(effect),
             bypass: false,
@@ -313,7 +313,7 @@ fn command_capture_keeps_pitch_shift_history_after_priming_and_transposition_cha
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     run.audio
         .try_send(AudioCommand::SetBusEffect {
-            bus: BusId(0),
+            bus: AudioBusId(0),
             slot: 0,
             effect: Some(effect),
             bypass: false,
@@ -386,7 +386,7 @@ fn command_capture_keeps_loaded_convolution_history_and_partial_partitions() {
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     run.audio
         .try_send(AudioCommand::SetBusEffect {
-            bus: BusId(0),
+            bus: AudioBusId(0),
             slot: 0,
             effect: Some(effect),
             bypass: false,

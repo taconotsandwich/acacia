@@ -5,7 +5,7 @@ use acacia_audio_mixer::event::automation::MASTER_BUS;
 use std::collections::BTreeMap;
 
 use acacia_audio::{
-    AudioEffectKind, AudioSendTap, BusId, LfoWaveform, MAX_MODULATORS, ModulationCombination, ModulationTarget,
+    AudioBusId, AudioEffectKind, AudioSendTap, LfoWaveform, MAX_MODULATORS, ModulationCombination, ModulationTarget,
     Modulator, ModulatorSource,
 };
 use acacia_bindgen::audio_bus_gen::AudioBusEntry;
@@ -94,7 +94,7 @@ pub(super) const TAPS: [(&str, AudioSendTap); 2] = [
 ];
 
 /// The implicit root every project has, which the mixer settings do not list.
-pub(super) const MASTER_ID: BusId = BusId(0);
+pub(super) const MASTER_ID: AudioBusId = AudioBusId(0);
 
 /// The name a table gives `value`.
 pub(super) fn name_of<T: PartialEq + Copy>(table: &[(&'static str, T)], value: T) -> &'static str {
@@ -117,7 +117,7 @@ pub(super) fn named<T: Copy>(table: &[(&str, T)], what: &str, text: &str) -> Res
         })
 }
 
-pub(super) fn bus_text(bus: BusId, buses: &[AudioBusEntry]) -> String {
+pub(super) fn bus_text(bus: AudioBusId, buses: &[AudioBusEntry]) -> String {
     if bus == MASTER_ID {
         return MASTER_BUS.to_string();
     }
@@ -128,16 +128,16 @@ pub(super) fn bus_text(bus: BusId, buses: &[AudioBusEntry]) -> String {
 }
 
 /// A bus by name, or by number for one the project does not declare yet.
-fn parse_bus(text: &str, buses: &[AudioBusEntry]) -> Result<BusId, String> {
+fn parse_bus(text: &str, buses: &[AudioBusEntry]) -> Result<AudioBusId, String> {
     let text = text.trim();
     if text == MASTER_BUS {
         return Ok(MASTER_ID);
     }
     if let Some(known) = buses.iter().find(|known| known.name == text) {
-        return Ok(BusId(known.id));
+        return Ok(AudioBusId(known.id));
     }
     text.parse()
-        .map(BusId)
+        .map(AudioBusId)
         .map_err(|_| format!("There is no bus '{text}' in {MIXER_SETTINGS_PATH}."))
 }
 

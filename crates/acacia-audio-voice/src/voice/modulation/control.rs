@@ -30,7 +30,7 @@ struct ControlRequest {
 pub enum ModulatorOwner {
     Voice(AudioVoiceId),
     Event(AudioEventId),
-    Bus(acacia_audio_core::BusId),
+    Bus(acacia_audio_core::AudioBusId),
 }
 
 /// An installed modulator. Replacement, removal, target effect retirement, preset application or owner

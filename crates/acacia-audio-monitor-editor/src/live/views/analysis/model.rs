@@ -8,8 +8,8 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use acacia_audio::{
-    AudioBusInspection, AudioSpectrumOptions, AudioSpectrumWindow, BusAnalysisInspection, BusId, LoudnessInspection,
-    SpectrumInspection,
+    AudioBusId, AudioBusInspection, AudioSpectrumOptions, AudioSpectrumWindow, BusAnalysisInspection,
+    LoudnessInspection, SpectrumInspection,
 };
 use serde_json::json;
 
@@ -195,7 +195,7 @@ impl<Id: Copy> Gate<Id> {
 /// A game's bus under analysis.
 #[derive(Debug)]
 struct BusWatch<Id> {
-    bus: BusId,
+    bus: AudioBusId,
     path: String,
     options: AudioSpectrumOptions,
     spectrum: Held<SpectrumInspection>,

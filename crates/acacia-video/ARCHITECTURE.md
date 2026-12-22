@@ -118,10 +118,13 @@ hardware backend declines falls through to rav1d.
 
 ## Features
 
-- `ui`, `audio` (default): the presenter; mixer routing and the audio
-  clock. `acacia-runtime` and `acacia` take the defaults; among the video
-  crates only `acacia-video-import` (`audio`) and `acacia-video-editor`'s
-  `world-view` (both) turn them on.
+- `ui`, `audio` (default): the presenter; mixer routing, the audio clock,
+  and the `AudioBusId` and `AudioPriority` a surface's voice takes
+  (`VideoAudioSettings::bus` and `priority`, `VideoSurface::set_audio_bus`
+  and `set_audio_priority`). `acacia-runtime` and `acacia` take the
+  defaults; among the video crates only `acacia-video-import` and
+  `acacia-video-ffi` (`audio`) and `acacia-video-editor`'s `world-view`
+  (both) turn them on.
 - `authoring`: the data-only `authoring` module, for `acacia-video-editor`,
   `acacia-video-import`, `acacia-dev-docs` and `acacia-editor-integration`.
 - `benchmarks`, `counter-benchmarks`: `workloads` and the examples

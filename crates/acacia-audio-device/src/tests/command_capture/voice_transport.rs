@@ -107,7 +107,7 @@ fn command_capture_voice_routing_keeps_reverb_fades_and_listener_occlusion() {
         level: 0.73,
         sends: std::array::from_fn(|index| {
             (index == 0).then_some(VoiceSend {
-                bus: BusId(0),
+                bus: AudioBusId(0),
                 level: 0.37,
                 tap: AudioSendTap::PostFader,
             })
@@ -207,7 +207,7 @@ fn command_capture_voice_transport_rejects_invalid_stops_occlusion_and_reverb() 
             3 => invalid.reverb.fades[0].current = -0.1,
             4 => {
                 invalid.reverb.sends[0] = Some(VoiceSend {
-                    bus: BusId(0),
+                    bus: AudioBusId(0),
                     level: f32::NAN,
                     tap: AudioSendTap::PostFader,
                 })

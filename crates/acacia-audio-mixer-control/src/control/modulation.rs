@@ -14,7 +14,7 @@ impl<H: ControlHost> AudioMixer<H> {
         self.resources.limits.max_frames
     }
 
-    pub fn modulator_handle(&self, bus: BusId, slot: usize) -> Result<Option<AudioModulation>, AudioError> {
+    pub fn modulator_handle(&self, bus: AudioBusId, slot: usize) -> Result<Option<AudioModulation>, AudioError> {
         validate_slot(slot)?;
         let index = self.bus_index(bus)?;
         Ok(self.buses[index].modulators[slot].map(|value| value.handle(ModulatorOwner::Bus(bus), slot)))
@@ -34,7 +34,7 @@ impl<H: ControlHost> AudioMixer<H> {
     /// mute, solo and a missing send do not. Replacement restarts phase.
     pub(crate) fn set_modulator(
         &mut self,
-        bus: BusId,
+        bus: AudioBusId,
         slot: usize,
         modulator: Option<Modulator>,
     ) -> Result<Option<AudioModulation>, AudioError> {

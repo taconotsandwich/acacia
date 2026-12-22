@@ -35,7 +35,7 @@ fn dc(level: f32) -> AudioClip {
     AudioClip::buffered(vec![level; SECONDS].into(), 48_000, 1, SECONDS as u64, 1.0)
 }
 
-fn bus_of(app: &App, name: &str) -> acacia_audio::BusId {
+fn bus_of(app: &App, name: &str) -> acacia_audio::AudioBusId {
     let mixer = app.world.resource::<AudioMixer>();
     mixer
         .find_bus(name)

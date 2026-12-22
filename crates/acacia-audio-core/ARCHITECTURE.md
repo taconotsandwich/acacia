@@ -1,6 +1,7 @@
 # acacia-audio-core
 
-The foundation of the audio crates: voice, bus and VCA ids, `AudioError`,
+The foundation of the audio crates: voice, bus and VCA ids, the voice
+priority, `AudioError`,
 the shared memory budget, speaker layouts and channel matrices, clips, and
 sample-rate conversion. Games reach it only through the `acacia-audio`
 facade.
@@ -10,8 +11,8 @@ Package: `acacia-audio`. Zone: runtime.
 ## Responsibilities
 
 - Owns the value types every audio crate agrees on: `AudioVoiceId`,
-  `AudioEventId`, `BusId`, `VcaId`, `AudioClip`, `AudioCodec`,
-  `AudioSpeakerLayout`, `AudioRenderState`, `RenderLimits`,
+  `AudioEventId`, `AudioBusId`, `VcaId`, `AudioPriority`, `AudioClip`,
+  `AudioCodec`, `AudioSpeakerLayout`, `AudioRenderState`, `RenderLimits`,
   `ConcurrencyOptions`, `AudioError` and `GraphError`.
 - Owns `AudioMemory`, the per-runtime allocation budget, and the
   budgeted containers built on it (`DspVec`, `DspBuffer`, `Table`).
@@ -24,7 +25,7 @@ Package: `acacia-audio`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `src/lib.rs` | The id newtypes and the re-exported surface |
+| `src/lib.rs` | The id newtypes, `AudioPriority` and the re-exported surface |
 | `error` | `AudioError`, `GraphError`, `AudioInputPermission` (its `code` matches C#) |
 | `memory` | `AudioMemory`, `AudioMemoryCategory`, `AudioMemoryUsage`, `MemoryReservation` and `AudioMemoryInternal`; `buffer`, `vector` and `table` hold `DspBuffer`, `DspVec` and `Table`; `fft` sizes FFT plans; `samples` is the shared sample registry (`AudioSampleMemory`, path and clip admission, the KEMAR HRTF cache under `hrtf`) |
 | `channels` | `Speaker`, `AudioSpeakerLayout`, `MAX_AUDIO_CHANNELS`, `AudioChannelMixMatrix`, the admitted `PreparedMixMatrix`, first-order `AmbisonicFormat` |

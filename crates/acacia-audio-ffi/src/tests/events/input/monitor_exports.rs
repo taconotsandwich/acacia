@@ -21,7 +21,7 @@ use crate::device::{
     pcm_stream::{acacia_audio_pcm_stream_open, acacia_audio_pcm_stream_release},
     voice::acacia_audio_voice_stop,
 };
-use acacia_audio_core::{AudioVoiceId, BusId};
+use acacia_audio_core::{AudioBusId, AudioVoiceId};
 use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioMixerSettings;
@@ -73,7 +73,7 @@ fn a_monitor_plays_the_capture_and_stops_behind_its_fade() {
             panic!("the monitor did not play a stream");
         };
         assert_eq!(voice_id, AudioVoiceId(voice));
-        assert_eq!((start.bus, start.volume, start.priority), (BusId(0), 0.5, 200));
+        assert_eq!((start.bus, start.volume, start.priority), (AudioBusId(0), 0.5, 200));
         assert_eq!(
             start.fade_in,
             Fade {

@@ -186,7 +186,7 @@ fn command_capture_checkpoint_preserves_spatial_filters_crossfades_and_processed
             });
             let mut run = Run::configured(config);
             let mut buses = [None; MAX_REVERB_BUSES];
-            buses[0] = Some(BusId(9));
+            buses[0] = Some(AudioBusId(9));
             let prepared = RecordedAudioReverbZones {
                 buses,
                 #[cfg(feature = "dimension-2d")]
@@ -203,7 +203,7 @@ fn command_capture_checkpoint_preserves_spatial_filters_crossfades_and_processed
                         radius: 10.0,
                     },
                     send: Some(RecordedAudioSendPayload {
-                        bus: BusId(9),
+                        bus: AudioBusId(9),
                         layers: ZoneLayerMask::ALL.value(),
                         listener_mask: 0xFF,
                         weight: 1.0,
@@ -371,7 +371,7 @@ fn command_capture_checkpoint_rejects_invalid_slots_filters_formats_and_position
         match fault {
             0 => state.limits.max_frames = usize::MAX,
             1 => state.sample_rate = 1,
-            2 => state.master_id = BusId(999),
+            2 => state.master_id = AudioBusId(999),
             3 => state.master_volume = f32::NAN,
             4 => {
                 state.active.pop();

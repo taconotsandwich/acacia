@@ -1,6 +1,6 @@
 use acacia_audio::{
-    AudioCommand, AudioEffectKind, AudioEffectParameterInfo, AudioEffectProcessor, AudioMixer, AudioMixerSettings,
-    BusId, engine::AudioState,
+    AudioBusId, AudioCommand, AudioEffectKind, AudioEffectParameterInfo, AudioEffectProcessor, AudioMixer,
+    AudioMixerSettings, engine::AudioState,
 };
 use acacia_audio_ffi::conversions::IntoFfi;
 use acacia_audio_ffi::ffi_types::{FfiAudioBusCpuCost, FfiAudioCpuCost, FfiAudioEffectHandle};
@@ -356,7 +356,7 @@ fn bus_latency_reports_intrinsic_frames_and_preserves_output_on_error() {
     let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
     let handle = mixer
         .add_effect(
-            BusId(0),
+            AudioBusId(0),
             &acacia_audio::AudioEffectConfig::Limiter {
                 ceiling_db: 0.0,
                 lookahead_ms: 5.0,
@@ -461,7 +461,7 @@ fn managed_code_tunes_a_custom_effect_but_cannot_add_one() {
             .with_mut(|world| {
                 world
                     .resource_mut::<AudioMixer>()
-                    .add_custom_effect(BusId(0), |_, _, _| Box::new(Scale(1.0)))
+                    .add_custom_effect(AudioBusId(0), |_, _, _| Box::new(Scale(1.0)))
                     .unwrap()
             })
             .into_ffi();
@@ -489,13 +489,13 @@ fn convolution_exposes_waiting_loading_and_failed_states() {
     let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
     let waiting = mixer
         .add_effect(
-            acacia_audio::BusId(0),
+            acacia_audio::AudioBusId(0),
             &acacia_audio::AudioEffectConfig::for_kind(AudioEffectKind::ConvolutionReverb).unwrap(),
         )
         .unwrap();
     let loading = mixer
         .add_effect(
-            acacia_audio::BusId(0),
+            acacia_audio::AudioBusId(0),
             &acacia_audio::AudioEffectConfig::ConvolutionReverb {
                 ir: "room".into(),
                 mix: 1.0,

@@ -161,7 +161,7 @@ fn a_spectrum_crosses_with_its_header_and_every_bin() {
         let rust = scope.with_mut(|world| {
             world
                 .resource::<AudioMixer>()
-                .spectrum(acacia_audio_core::BusId(0))
+                .spectrum(acacia_audio_core::AudioBusId(0))
                 .unwrap()
         });
         assert_eq!(
@@ -237,7 +237,7 @@ fn selected_spectrum_bins_and_phases_cross_the_abi_together() {
         let first_bin = scope.with_mut(|world| {
             world
                 .resource::<AudioMixer>()
-                .spectrum(acacia_audio_core::BusId(0))
+                .spectrum(acacia_audio_core::AudioBusId(0))
                 .unwrap()
                 .first_bin
         });
@@ -418,7 +418,7 @@ fn loudness_histogram_crosses_atomically_and_short_buffers_stay_untouched() {
         let rust = scope.with_mut(|world| {
             world
                 .resource::<AudioMixer>()
-                .loudness_histogram(acacia_audio_core::BusId(0))
+                .loudness_histogram(acacia_audio_core::AudioBusId(0))
                 .unwrap()
         });
         assert_eq!(from_ffi(header), rust.snapshot);
@@ -455,7 +455,7 @@ fn loudness_histogram_crosses_atomically_and_short_buffers_stay_untouched() {
 /// The reading the Rust side gets from the bound world's mixer.
 fn world_loudness() -> LoudnessSnapshot {
     acacia_scripting_core::ffi::access::read_resource_optional::<AudioMixer, _>(|mixer| {
-        mixer.loudness(acacia_audio_core::BusId(0))
+        mixer.loudness(acacia_audio_core::AudioBusId(0))
     })
     .flatten()
     .flatten()

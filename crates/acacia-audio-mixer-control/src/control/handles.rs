@@ -11,7 +11,7 @@ impl<H: ControlHost> AudioMixer<H> {
         (effect.generation == handle.generation).then_some(effect)
     }
 
-    pub fn effect_handle(&self, bus: BusId, slot: usize) -> Option<AudioEffect> {
+    pub fn effect_handle(&self, bus: AudioBusId, slot: usize) -> Option<AudioEffect> {
         let effect = self.bus(bus)?.effects.get(slot)?.as_ref()?;
         Some(AudioEffect {
             target_kind: acacia_audio_clock::AudioEffectTargetKind::Bus(bus),
@@ -20,7 +20,7 @@ impl<H: ControlHost> AudioMixer<H> {
         })
     }
 
-    pub(super) fn validate_effect_handle(&self, handle: AudioEffect) -> Result<(BusId, usize), AudioError> {
+    pub(super) fn validate_effect_handle(&self, handle: AudioEffect) -> Result<(AudioBusId, usize), AudioError> {
         if self.effect(handle).is_none() {
             return Err(invalid("effect", "effect handle is stale or belongs to another target"));
         }
@@ -52,7 +52,7 @@ impl<H: ControlHost> AudioMixer<H> {
         Ok(())
     }
 
-    pub fn effect_count(&self, bus: BusId) -> Result<usize, AudioError> {
+    pub fn effect_count(&self, bus: AudioBusId) -> Result<usize, AudioError> {
         let index = self.bus_index(bus)?;
         Ok(self.buses[index].effects.iter().flatten().count())
     }
@@ -106,7 +106,7 @@ impl<H: ControlHost> AudioMixer<H> {
         )
     }
 
-    pub fn bus_effect_latency_frames(&self, bus: BusId) -> Option<usize> {
+    pub fn bus_effect_latency_frames(&self, bus: AudioBusId) -> Option<usize> {
         let bus = self.bus(bus)?;
         Some(
             bus.effects
@@ -127,7 +127,7 @@ impl<H: ControlHost> AudioMixer<H> {
 
     pub(crate) fn add_effect(
         &mut self,
-        bus: BusId,
+        bus: AudioBusId,
         config: &acacia_audio_effects::effects::AudioEffectConfig,
     ) -> Result<AudioEffect, AudioError> {
         let slot = self.free_slot(bus)?;
@@ -144,7 +144,7 @@ impl<H: ControlHost> AudioMixer<H> {
     /// table does, and removal and bypass work as for any slot.
     pub(crate) fn add_custom_effect(
         &mut self,
-        bus: BusId,
+        bus: AudioBusId,
         build: impl FnOnce(usize, usize, u32) -> Box<dyn AudioEffectProcessor>,
     ) -> Result<AudioEffect, AudioError> {
         self.build_custom_effect(bus, |frames, channels, rate| Ok(build(frames, channels, rate)))
@@ -152,7 +152,7 @@ impl<H: ControlHost> AudioMixer<H> {
 
     pub(crate) fn add_native_effect(
         &mut self,
-        bus: BusId,
+        bus: AudioBusId,
         factory: &acacia_audio_dsp::processor::NativeEffectFactory,
     ) -> Result<AudioEffect, AudioError> {
         let memory = self.memory.clone();
@@ -163,7 +163,7 @@ impl<H: ControlHost> AudioMixer<H> {
 
     fn build_custom_effect(
         &mut self,
-        bus: BusId,
+        bus: AudioBusId,
         build: impl FnOnce(usize, usize, u32) -> Result<Box<dyn AudioEffectProcessor>, AudioError>,
     ) -> Result<AudioEffect, AudioError> {
         let slot = self.free_slot(bus)?;
@@ -180,7 +180,7 @@ impl<H: ControlHost> AudioMixer<H> {
         Ok(self.effect_handle(bus, slot).expect("installed effect"))
     }
 
-    fn free_slot(&self, bus: BusId) -> Result<usize, AudioError> {
+    fn free_slot(&self, bus: AudioBusId) -> Result<usize, AudioError> {
         let index = self.bus_index(bus)?;
         self.buses[index]
             .effects

@@ -184,7 +184,7 @@ fn render_chunks_callbacks_larger_than_prepared_buffers() {
             clip_sample_rate: 48000,
             clip_channels: 1,
             start: VoiceStart {
-                bus: BusId(1),
+                bus: AudioBusId(1),
                 ..VoiceStart::default()
             },
         })
@@ -232,7 +232,7 @@ fn render_matches_non_stereo_callback_sample_count() {
             clip_sample_rate: 48000,
             clip_channels: 1,
             start: VoiceStart {
-                bus: BusId(1),
+                bus: AudioBusId(1),
                 ..VoiceStart::default()
             },
         })
@@ -316,7 +316,7 @@ fn warmed_render_reuses_scratch_capacity() {
             clip_sample_rate: 96000,
             clip_channels: 2,
             start: VoiceStart {
-                bus: BusId(1),
+                bus: AudioBusId(1),
                 looping: true,
                 ..VoiceStart::default()
             },

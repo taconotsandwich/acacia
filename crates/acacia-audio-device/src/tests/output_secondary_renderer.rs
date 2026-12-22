@@ -1,6 +1,6 @@
 use super::*;
 use crate::{AudioMixer, AudioState};
-use acacia_audio_core::{AudioVoiceId, BusId, RenderLimits};
+use acacia_audio_core::{AudioBusId, AudioVoiceId, RenderLimits};
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{AudioCommand, AudioMixerSettings, VoiceStart};
 use acacia_audio_pcm::AudioPcmOptions;
@@ -19,7 +19,7 @@ fn a_stereo_device_keeps_the_frames_it_got_and_counts_the_rest_as_underrun() {
     let audio = AudioState::new(sender, &config);
     let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
     let subscription = mixer
-        .subscribe_pcm(BusId(0), AudioPcmOptions { capacity_frames: 2048 })
+        .subscribe_pcm(AudioBusId(0), AudioPcmOptions { capacity_frames: 2048 })
         .unwrap();
     let mut engine = MixerEngine::new_from_config(&config);
     engine.prepare_render(RenderLimits::new(BLOCK, 2), 1000).unwrap();

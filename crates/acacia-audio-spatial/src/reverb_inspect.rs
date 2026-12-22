@@ -1,6 +1,6 @@
 //! Control-thread inspection of [`PreparedAudioReverbZones`] listener sends.
 
-use acacia_audio_core::BusId;
+use acacia_audio_core::AudioBusId;
 
 use crate::GeometryDimension;
 use crate::reverb_send::MAX_REVERB_BUSES;
@@ -13,7 +13,7 @@ use crate::spatial::listeners::{AudioListener, ListenerZoneFilter};
 #[derive(Debug, Clone, PartialEq)]
 pub struct ReverbZoneContribution {
     pub dimension: GeometryDimension,
-    pub bus: BusId,
+    pub bus: AudioBusId,
     pub bus_slot: usize,
     pub priority: i32,
     pub raw_weight: f32,

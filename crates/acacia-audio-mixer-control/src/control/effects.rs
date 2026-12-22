@@ -7,7 +7,7 @@ use acacia_audio_mixer::effects::chain::preparation::PreparedEffectInternal;
 impl<H: ControlHost> AudioMixer<H> {
     pub(crate) fn set_effect(
         &mut self,
-        bus: BusId,
+        bus: AudioBusId,
         slot: usize,
         config: Option<&AudioEffectConfig>,
     ) -> Result<(), AudioError> {
@@ -34,7 +34,7 @@ impl<H: ControlHost> AudioMixer<H> {
     /// caller has checked the slot index.
     pub(super) fn install_effect(
         &mut self,
-        bus: BusId,
+        bus: AudioBusId,
         slot: usize,
         mut effect: Option<Box<dyn AudioEffectProcessor>>,
         config: Option<&AudioEffectConfig>,
@@ -132,7 +132,7 @@ impl<H: ControlHost> AudioMixer<H> {
         Ok(())
     }
 
-    pub fn set_effect_sidechain(&mut self, handle: AudioEffect, key: Option<BusId>) -> Result<(), AudioError> {
+    pub fn set_effect_sidechain(&mut self, handle: AudioEffect, key: Option<AudioBusId>) -> Result<(), AudioError> {
         let (bus, slot) = self.validate_effect_handle(handle)?;
         if let Some(key) = key {
             self.bus_index(key)?;

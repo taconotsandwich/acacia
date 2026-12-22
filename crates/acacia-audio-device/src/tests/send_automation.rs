@@ -5,7 +5,7 @@ use acacia_audio_clock::FadeShape;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 
 use acacia_audio_clock::{AutomationHandle, AutomationPoint, ClockAutomationTarget};
-use acacia_audio_core::{AudioError, AudioVoiceId, BusId, clip::AudioClip};
+use acacia_audio_core::{AudioBusId, AudioError, AudioVoiceId, clip::AudioClip};
 use acacia_audio_mixer::{
     command::AudioCommand, config::AudioBusConfig, config::AudioMixerSettings, state::options::AudioPlayOptions,
 };
@@ -53,14 +53,14 @@ impl Harness {
         let (tx, rx) = crossbeam_channel::bounded(32);
         let mut state = AudioState::new(tx, &config);
         let mut mixer = AudioMixer::new(state.mixer_parts(), &config).unwrap();
-        mixer.set_bus_volume(BusId(10), 0.0, Fade::NONE).unwrap();
-        mixer.set_bus_volume(BusId(11), 0.25, Fade::NONE).unwrap();
+        mixer.set_bus_volume(AudioBusId(10), 0.0, Fade::NONE).unwrap();
+        mixer.set_bus_volume(AudioBusId(11), 0.25, Fade::NONE).unwrap();
         let clip = AudioClip::buffered(Arc::from([0.25; 4]), 1_000, 1, 4, 0.004);
         let voice = state
             .play(
                 &clip,
                 &AudioPlayOptions {
-                    bus: BusId(11),
+                    bus: AudioBusId(11),
                     volume: 0.5,
                     looping: true,
                     ..Default::default()
@@ -83,22 +83,22 @@ impl Harness {
         if voice {
             ClockAutomationTarget::VoiceSend {
                 voice: self.voice,
-                bus: BusId(29),
+                bus: AudioBusId(29),
                 tap,
             }
         } else {
             ClockAutomationTarget::BusSend {
-                source: BusId(11),
-                destination: BusId(29),
+                source: AudioBusId(11),
+                destination: AudioBusId(29),
                 tap,
             }
         }
     }
     fn set_send(&mut self, voice: bool, tap: AudioSendTap, level: f32) {
         if voice {
-            self.state.set_send(self.voice, BusId(29), level, tap).unwrap();
+            self.state.set_send(self.voice, AudioBusId(29), level, tap).unwrap();
         } else {
-            self.mixer.set_send(BusId(11), BusId(29), level, tap).unwrap();
+            self.mixer.set_send(AudioBusId(11), AudioBusId(29), level, tap).unwrap();
         }
     }
     fn schedule(
@@ -208,7 +208,7 @@ fn voice_send_automation_multiplies_modulation_and_taps_are_independent() {
             h.voice,
             0,
             Some(Modulator::send(
-                BusId(29),
+                AudioBusId(29),
                 AudioSendTap::PreFader,
                 ModulatorSource::Lfo {
                     waveform: LfoWaveform::Saw,
@@ -242,9 +242,10 @@ fn failed_send_removal_keeps_accepted_automation() {
             h.state.set_pan(h.voice, 0.0).unwrap();
         }
         let result = if voice {
-            h.state.remove_send(h.voice, BusId(29), AudioSendTap::PostFader)
+            h.state.remove_send(h.voice, AudioBusId(29), AudioSendTap::PostFader)
         } else {
-            h.mixer.remove_send(BusId(11), BusId(29), AudioSendTap::PostFader)
+            h.mixer
+                .remove_send(AudioBusId(11), AudioBusId(29), AudioSendTap::PostFader)
         };
         assert!(matches!(result, Err(AudioError::CommandQueueFull)));
         assert_eq!(h.points(handle).unwrap(), &[point(0, 0.25)]);
@@ -266,7 +267,7 @@ fn preset_send_reordering_preserves_route_identity_and_retires_removed_curves() 
         .unwrap();
     assert!((h.render::<1>()[0] - 0.095).abs() < 1e-6);
     let send = |tap, level| VoiceSend {
-        bus: BusId(29),
+        bus: AudioBusId(29),
         tap,
         level,
     };

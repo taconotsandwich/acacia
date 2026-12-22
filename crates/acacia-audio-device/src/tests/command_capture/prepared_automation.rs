@@ -107,7 +107,7 @@ fn command_capture_replays_embedded_effect_curves_and_the_base_revealed_by_cance
         .unwrap();
     run.audio
         .try_send(AudioCommand::SetBusEffect {
-            bus: BusId(0),
+            bus: AudioBusId(0),
             slot: 0,
             effect: effects().slots[0].take(),
             bypass: true,
@@ -116,14 +116,14 @@ fn command_capture_replays_embedded_effect_curves_and_the_base_revealed_by_cance
     run.render(13);
     run.audio
         .try_send(AudioCommand::SetBusEffectBypass {
-            bus: BusId(0),
+            bus: AudioBusId(0),
             slot: 0,
             bypass: false,
         })
         .unwrap();
     run.render(59);
     clear(&run, effect_target(AudioEffectTargetKind::Voice(voice_id)));
-    clear(&run, effect_target(AudioEffectTargetKind::Bus(BusId(0))));
+    clear(&run, effect_target(AudioEffectTargetKind::Bus(AudioBusId(0))));
     run.render(97);
     assert_eq!(
         run.mixer.graph.buses[0].effects.slots[0]
@@ -202,10 +202,10 @@ fn command_capture_replays_embedded_bus_gain_and_send_curves_after_graph_replace
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();
-    graph.find_bus_mut(BusId(41)).unwrap().gain_automation = curve(0.03, 0.8);
+    graph.find_bus_mut(AudioBusId(41)).unwrap().gain_automation = curve(0.03, 0.8);
     let slot = graph
         .layout
-        .send_index(BusId(41), BusId(9), AudioSendTap::PreFader)
+        .send_index(AudioBusId(41), AudioBusId(9), AudioSendTap::PreFader)
         .unwrap();
     graph.send_automation[slot] = curve(0.1, 1.5);
     graph.buses[0].effects = effects();
@@ -214,7 +214,7 @@ fn command_capture_replays_embedded_bus_gain_and_send_curves_after_graph_replace
         .play(
             &clip(),
             &AudioPlayOptions {
-                bus: BusId(41),
+                bus: AudioBusId(41),
                 looping: true,
                 ..Default::default()
             },
@@ -223,28 +223,28 @@ fn command_capture_replays_embedded_bus_gain_and_send_curves_after_graph_replace
     run.render(93);
     run.audio
         .try_send(AudioCommand::SetBusPause {
-            bus_id: BusId(41),
+            bus_id: AudioBusId(41),
             paused: true,
         })
         .unwrap();
     run.render(131);
     run.audio
         .try_send(AudioCommand::SetBusPause {
-            bus_id: BusId(41),
+            bus_id: AudioBusId(41),
             paused: false,
         })
         .unwrap();
     run.render(73);
-    clear(&run, ClockAutomationTarget::BusGain(BusId(41)));
+    clear(&run, ClockAutomationTarget::BusGain(AudioBusId(41)));
     clear(
         &run,
         ClockAutomationTarget::BusSend {
-            source: BusId(41),
-            destination: BusId(9),
+            source: AudioBusId(41),
+            destination: AudioBusId(9),
             tap: AudioSendTap::PreFader,
         },
     );
-    clear(&run, effect_target(AudioEffectTargetKind::Bus(BusId(0))));
+    clear(&run, effect_target(AudioEffectTargetKind::Bus(AudioBusId(0))));
     run.render(187);
     let log = streams::finish(run, capture);
     for fault in 0..4 {
@@ -301,7 +301,7 @@ fn command_capture_replays_prepared_transition_curves_ramps_and_independent_cloc
         .unwrap(),
     );
     voice.sends[2] = Some(VoiceSend {
-        bus: BusId(9),
+        bus: AudioBusId(9),
         level: 0.7,
         tap: AudioSendTap::PostFader,
     });
@@ -326,7 +326,7 @@ fn command_capture_replays_prepared_transition_curves_ramps_and_independent_cloc
         ClockAutomationTarget::VoiceTransposition(AudioVoiceId(90)),
         ClockAutomationTarget::VoiceSend {
             voice: AudioVoiceId(90),
-            bus: BusId(9),
+            bus: AudioBusId(9),
             tap: AudioSendTap::PostFader,
         },
         effect_target(AudioEffectTargetKind::Voice(AudioVoiceId(90))),

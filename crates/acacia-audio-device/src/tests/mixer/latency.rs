@@ -1,7 +1,7 @@
 use crate::*;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal;
 
-use acacia_audio_core::{BusId, clip::AudioClip};
+use acacia_audio_core::{AudioBusId, clip::AudioClip};
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 
@@ -46,7 +46,7 @@ fn bus_and_voice_latency_follow_rendered_parameters_and_bypass() {
         )
         .unwrap();
     let voice_effect = audio.add_effect(voice, &limiter(3.0)).unwrap();
-    let bus_effect = mixer.add_effect(BusId(0), &limiter(5.0)).unwrap();
+    let bus_effect = mixer.add_effect(AudioBusId(0), &limiter(5.0)).unwrap();
     let intentional_echo = audio
         .add_effect(
             voice,
@@ -60,7 +60,7 @@ fn bus_and_voice_latency_follow_rendered_parameters_and_bypass() {
     assert_eq!(audio.effect_latency_frames(voice_effect), Some(3));
     assert_eq!(audio.effect_latency_frames(intentional_echo), Some(0));
     assert_eq!(audio.voice_effect_latency_frames(voice), Some(3));
-    assert_eq!(mixer.bus_effect_latency_frames(BusId(0)), Some(5));
+    assert_eq!(mixer.bus_effect_latency_frames(AudioBusId(0)), Some(5));
     let mut output = [0.0; 16];
     while let Ok(command) = rx.try_recv() {
         engine.apply_command(command).unwrap();
@@ -76,7 +76,7 @@ fn bus_and_voice_latency_follow_rendered_parameters_and_bypass() {
     engine.render(&mut output, 16, 1, 1_000);
     assert_eq!(audio.voice_effect_latency_frames(voice), Some(1));
     assert_eq!(mixer.effect_latency_frames(bus_effect), Some(0));
-    assert_eq!(mixer.bus_effect_latency_frames(BusId(0)), Some(0));
+    assert_eq!(mixer.bus_effect_latency_frames(AudioBusId(0)), Some(0));
     audio.remove_effect(voice_effect).unwrap();
     assert_eq!(audio.effect_latency_frames(voice_effect), None);
     assert_eq!(audio.voice_effect_latency_frames(voice), Some(0));

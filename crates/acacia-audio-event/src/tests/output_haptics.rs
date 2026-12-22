@@ -9,7 +9,7 @@ use acacia_loader::AssetLoaderPlugin;
 
 use crate::{AudioInspection, AudioLiveContext, AudioLiveEdit, AudioPlugin};
 use acacia_audio_analysis::EnvelopeOptions;
-use acacia_audio_core::{AudioClip, BusId};
+use acacia_audio_core::{AudioBusId, AudioClip};
 use acacia_audio_mixer::{config::AudioMixerSettings, state::options::AudioPlayOptions};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -94,7 +94,7 @@ fn instant() -> EnvelopeOptions {
     }
 }
 
-fn bus(app: &App, name: &str) -> BusId {
+fn bus(app: &App, name: &str) -> AudioBusId {
     let mixer = app.world.resource::<AudioMixer>();
     mixer.find_bus(name).unwrap()
 }

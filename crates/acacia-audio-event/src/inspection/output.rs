@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::AudioEvents;
 use acacia_audio_analysis::EnvelopeOptions;
-use acacia_audio_core::{AudioVoiceId, BusId};
+use acacia_audio_core::{AudioBusId, AudioVoiceId};
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_spatial::spatial::hrtf::AudioSpatializer;
 
@@ -39,7 +39,7 @@ pub struct AudioObjectInspection {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SecondaryOutputInspection {
     pub name: String,
-    pub bus: BusId,
+    pub bus: AudioBusId,
     pub volume_db: f32,
     /// Empty when the caller reads this output instead of a device.
     pub device_id: String,

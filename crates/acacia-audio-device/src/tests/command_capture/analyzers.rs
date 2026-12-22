@@ -65,7 +65,7 @@ fn command_capture_replays_analyzer_measurements_resets_pauses_and_retirement() 
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     mixer
         .start_envelope(
-            BusId(0),
+            AudioBusId(0),
             &EnvelopeOptions {
                 hop_size: 17,
                 mode: EnvelopeMode::Rms,
@@ -73,10 +73,10 @@ fn command_capture_replays_analyzer_measurements_resets_pauses_and_retirement() 
             },
         )
         .unwrap();
-    mixer.start_loudness(BusId(0)).unwrap();
+    mixer.start_loudness(AudioBusId(0)).unwrap();
     mixer
         .start_spectrum(
-            BusId(0),
+            AudioBusId(0),
             &AudioSpectrumOptions {
                 window_size: 128,
                 hop_size: 31,
@@ -88,7 +88,7 @@ fn command_capture_replays_analyzer_measurements_resets_pauses_and_retirement() 
         .unwrap();
     mixer
         .start_constant_q(
-            BusId(0),
+            AudioBusId(0),
             &ConstantQOptions {
                 min_hz: 800.0,
                 bands: 5,
@@ -108,14 +108,14 @@ fn command_capture_replays_analyzer_measurements_resets_pauses_and_retirement() 
         )
         .unwrap();
     run.render(5171);
-    mixer.reset_envelope(BusId(0)).unwrap();
-    mixer.reset_loudness(BusId(0)).unwrap();
+    mixer.reset_envelope(AudioBusId(0)).unwrap();
+    mixer.reset_loudness(AudioBusId(0)).unwrap();
     run.render(29);
     run.audio
         .try_send(AudioCommand::SetDspClockPause { paused: true })
         .unwrap();
-    mixer.reset_loudness(BusId(0)).unwrap();
-    mixer.reset_envelope(BusId(0)).unwrap();
+    mixer.reset_loudness(AudioBusId(0)).unwrap();
+    mixer.reset_envelope(AudioBusId(0)).unwrap();
     run.render(193);
     run.audio
         .try_send(AudioCommand::SetDspClockPause { paused: false })
@@ -123,16 +123,16 @@ fn command_capture_replays_analyzer_measurements_resets_pauses_and_retirement() 
     for _ in 0..6 {
         run.render(4001);
     }
-    let envelope = mixer.envelope(BusId(0)).unwrap();
-    let loudness = mixer.loudness(BusId(0)).unwrap();
+    let envelope = mixer.envelope(AudioBusId(0)).unwrap();
+    let loudness = mixer.loudness(AudioBusId(0)).unwrap();
     assert!(loudness.momentary_lufs.is_finite());
-    let histogram = mixer.loudness_histogram(BusId(0)).unwrap();
-    let spectrum = mixer.spectrum(BusId(0)).unwrap();
-    let constant_q = mixer.constant_q(BusId(0)).unwrap();
-    mixer.stop_envelope(BusId(0)).unwrap();
-    mixer.stop_loudness(BusId(0)).unwrap();
-    mixer.stop_spectrum(BusId(0)).unwrap();
-    mixer.stop_constant_q(BusId(0)).unwrap();
+    let histogram = mixer.loudness_histogram(AudioBusId(0)).unwrap();
+    let spectrum = mixer.spectrum(AudioBusId(0)).unwrap();
+    let constant_q = mixer.constant_q(AudioBusId(0)).unwrap();
+    mixer.stop_envelope(AudioBusId(0)).unwrap();
+    mixer.stop_loudness(AudioBusId(0)).unwrap();
+    mixer.stop_spectrum(AudioBusId(0)).unwrap();
+    mixer.stop_constant_q(AudioBusId(0)).unwrap();
     run.render(101);
     capture.stop();
     let log = capture.snapshot();
@@ -311,7 +311,7 @@ fn command_capture_bounds_analyzer_observations_without_interrupting_analysis() 
     let shared = analyzer.shared();
     run.audio
         .try_send(AudioCommand::SetBusAnalyzer {
-            bus: BusId(0),
+            bus: AudioBusId(0),
             slot: 0,
             analyzer: Some(Box::new(analyzer)),
         })
@@ -343,7 +343,7 @@ fn command_capture_restores_prepared_analyzers_without_restarting_their_history(
     let shared = analyzer.shared();
     run.audio
         .try_send(AudioCommand::SetBusAnalyzer {
-            bus: BusId(0),
+            bus: AudioBusId(0),
             slot: 0,
             analyzer: Some(Box::new(analyzer)),
         })
@@ -365,7 +365,7 @@ fn command_capture_stopping_analyzer_capture_seals_reset_observations() {
     let shared = analyzer.shared();
     run.audio
         .try_send(AudioCommand::SetBusAnalyzer {
-            bus: BusId(0),
+            bus: AudioBusId(0),
             slot: 0,
             analyzer: Some(Box::new(analyzer)),
         })
@@ -407,7 +407,7 @@ fn command_capture_replays_reset_requests_consumed_during_render() {
     let shared = analyzer.shared();
     run.audio
         .try_send(AudioCommand::SetBusAnalyzer {
-            bus: BusId(0),
+            bus: AudioBusId(0),
             slot: 0,
             analyzer: Some(Box::new(analyzer)),
         })
@@ -477,7 +477,7 @@ fn command_capture_command_budget_failure_detaches_analyzer_observations() {
     let shared = analyzer.shared();
     run.audio
         .try_send(AudioCommand::SetBusAnalyzer {
-            bus: BusId(0),
+            bus: AudioBusId(0),
             slot: 0,
             analyzer: Some(Box::new(analyzer)),
         })

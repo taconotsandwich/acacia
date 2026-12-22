@@ -2,7 +2,7 @@ use super::status_from_audio_error;
 use crate::conversions::IntoFfi;
 use crate::ffi_types::{FfiAudioEffectHandle, FfiAudioProcessorInfo};
 use crate::value;
-use acacia_audio_core::{AudioError, AudioVoiceId, BusId};
+use acacia_audio_core::{AudioBusId, AudioError, AudioVoiceId};
 use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_device::{AudioMixer, AudioState, processor::AudioProcessorRegistry, processor::AudioProcessors};
 use acacia_audio_mixer::{
@@ -279,7 +279,7 @@ pub extern "C" fn acacia_audio_bus_add_processor(bus: u32, id: u64, out: Out<'_,
             let mut mixer = resources.borrow_mut::<AudioMixer>()?;
             Some(
                 factory
-                    .and_then(|factory| mixer.add_native_effect(BusId(bus), &factory))
+                    .and_then(|factory| mixer.add_native_effect(AudioBusId(bus), &factory))
                     .map(IntoFfi::into_ffi),
             )
         })

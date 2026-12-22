@@ -1,14 +1,14 @@
 use serde::{Deserialize, Serialize};
 
 use super::super::graph_replay::ReplayContext;
-use acacia_audio_core::{AudioError, BusId};
+use acacia_audio_core::{AudioBusId, AudioError};
 use acacia_audio_mixer::command::MixCommand;
 use acacia_audio_mixer::{AudioCommand, HdrConfig};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "operation", rename_all = "snake_case")]
 pub enum Recorded {
-    SetBusHdr { bus: BusId, config: Option<HdrConfig> },
+    SetBusHdr { bus: AudioBusId, config: Option<HdrConfig> },
 }
 pub(super) type Borrowed<'a> = Recorded;
 

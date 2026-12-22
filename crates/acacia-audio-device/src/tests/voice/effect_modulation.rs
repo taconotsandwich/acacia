@@ -1,7 +1,7 @@
 use crate::AudioState;
 use acacia_audio_clock::AudioSendTap;
 use acacia_audio_core::AudioRenderState;
-use acacia_audio_core::{AudioVoiceId, BusId, clip::AudioClip};
+use acacia_audio_core::{AudioBusId, AudioVoiceId, clip::AudioClip};
 use acacia_audio_effects::{effects::AudioEffectConfig, effects::AudioEffectKind};
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
@@ -214,14 +214,14 @@ fn dormant_and_bypassed_effects_keep_phase_while_voice_and_bus_pause_freeze_it()
     assert!((h.sample() - 0.1 * db(5.0)).abs() < 1e-6);
     h.engine
         .apply_command(AudioCommand::SetBusPause {
-            bus_id: BusId(0),
+            bus_id: AudioBusId(0),
             paused: true,
         })
         .unwrap();
     h.render(&mut [0.0; 13]);
     h.engine
         .apply_command(AudioCommand::SetBusPause {
-            bus_id: BusId(0),
+            bus_id: AudioBusId(0),
             paused: false,
         })
         .unwrap();
@@ -327,7 +327,7 @@ fn effect_modulation_clamps_large_offsets_and_rejects_invalid_targets() {
         ModulationTarget::Volume,
         ModulationTarget::PlaybackRate,
         ModulationTarget::SendLevel {
-            bus: BusId(0),
+            bus: AudioBusId(0),
             tap: AudioSendTap::PostFader,
         },
     ] {

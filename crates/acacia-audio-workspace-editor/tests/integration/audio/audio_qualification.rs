@@ -125,7 +125,7 @@ fn clip(stage: &Stage, name: &str) -> Arc<AudioClip> {
 }
 
 /// The bus the stage's mix calls `name`.
-fn bus(stage: &Stage, name: &str) -> acacia_audio::BusId {
+fn bus(stage: &Stage, name: &str) -> acacia_audio::AudioBusId {
     stage.app.world.resource::<AudioMixer>().find_bus(name).unwrap()
 }
 

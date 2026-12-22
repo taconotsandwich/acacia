@@ -9,7 +9,7 @@ struct MultibandState<S, B> {
     started: bool,
     sample_rate: u32,
     channels: usize,
-    sidechain: Option<acacia_audio_core::BusId>,
+    sidechain: Option<acacia_audio_core::AudioBusId>,
     lookahead: lookahead::State<B>,
     crossovers: [CrossoverState<S>; 6],
     envelopes: [f32; 3],
@@ -57,7 +57,7 @@ impl MultibandDynamics {
         let started = reader.read()?;
         let sample_rate = reader.read()?;
         let channels = reader.read()?;
-        let sidechain: Option<acacia_audio_core::BusId> = reader.read()?;
+        let sidechain: Option<acacia_audio_core::AudioBusId> = reader.read()?;
         let lookahead = self.lookahead.read_state(
             &mut reader,
             values[Self::LOOKAHEAD_MS],

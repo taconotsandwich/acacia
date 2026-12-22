@@ -1,7 +1,7 @@
 use crate::*;
 use acacia_audio_clock::Fade;
 use acacia_audio_core::{
-    AudioVoiceId, BusId, channels::AudioSpeakerLayout, channels::Speaker, clip::AudioClip, clip::AudioClipData,
+    AudioBusId, AudioVoiceId, channels::AudioSpeakerLayout, channels::Speaker, clip::AudioClip, clip::AudioClipData,
 };
 
 use acacia_audio_effects::effects::AudioEffectConfig;
@@ -43,7 +43,7 @@ fn voice_and_bus_takes_preserve_the_mix_layout_and_channel_order() {
         let voice = audio.play(&source, &AudioPlayOptions::default()).unwrap();
         let options = AudioRecordingOptions { max_frames: 8 };
         let voice_take = audio.start_voice_recording(voice, options).unwrap();
-        let bus_take = control.start_recording(BusId(0), options).unwrap();
+        let bus_take = control.start_recording(AudioBusId(0), options).unwrap();
         let mut output = vec![0.0; 8 * channels];
         let operations = measure_memory_operations(|| {
             while let Ok(command) = receiver.try_recv() {
@@ -125,10 +125,10 @@ fn voice_and_bus_recordings_share_tap_slots_and_keep_their_distinct_mix_points()
     let mut mixer = AudioMixer::new(h.audio.mixer_parts(), &config).unwrap();
     let options = AudioRecordingOptions { max_frames: 8 };
     let voice_take = h.audio.start_voice_recording(voice, options).unwrap();
-    let bus_take = mixer.start_recording(BusId(0), options).unwrap();
+    let bus_take = mixer.start_recording(AudioBusId(0), options).unwrap();
     h.engine
         .apply_command(AudioCommand::SetBusVolume {
-            bus: BusId(0),
+            bus: AudioBusId(0),
             volume: 0.5,
             fade: Fade::NONE,
         })
@@ -174,7 +174,7 @@ fn voice_pcm_is_isolated_after_effects_gain_and_pan_before_bus_volume() {
         .unwrap();
     h.engine
         .apply_command(AudioCommand::SetBusVolume {
-            bus: BusId(0),
+            bus: AudioBusId(0),
             volume: 0.1,
             fade: Fade::NONE,
         })

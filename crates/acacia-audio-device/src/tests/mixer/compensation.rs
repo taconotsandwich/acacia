@@ -5,7 +5,7 @@ use acacia_audio_clock::FadeShape;
 use acacia_audio_core::AudioRenderState;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_core::channels::Speaker;
-use acacia_audio_core::{AudioError, AudioVoiceId, BusId, channels::AudioSpeakerLayout, clip::AudioClip};
+use acacia_audio_core::{AudioBusId, AudioError, AudioVoiceId, channels::AudioSpeakerLayout, clip::AudioClip};
 
 use acacia_audio_clock::{AutomationPoint, ClockAutomationTarget};
 use acacia_audio_core::RenderLimits;
@@ -148,7 +148,7 @@ impl Harness {
             .play(
                 &clip,
                 &AudioPlayOptions {
-                    bus: BusId(bus),
+                    bus: AudioBusId(bus),
                     looping,
                     ..Default::default()
                 },
@@ -185,7 +185,7 @@ fn reverb_zone_routes_deliver_delayed_samples_after_the_zone_is_removed() {
         })
         .unwrap();
     let mut buses = [None; MAX_REVERB_BUSES];
-    buses[0] = Some(BusId(29));
+    buses[0] = Some(AudioBusId(29));
     let prepared = PreparedAudioReverbZones::from_recorded(RecordedAudioReverbZones {
         buses,
         rooms_3d: vec![RecordedAudioRoomSend3D {
@@ -195,7 +195,7 @@ fn reverb_zone_routes_deliver_delayed_samples_after_the_zone_is_removed() {
                 radius: 10.0,
             },
             send: Some(RecordedAudioSendPayload {
-                bus: BusId(29),
+                bus: AudioBusId(29),
                 layers: ZoneLayerMask::ALL.value(),
                 listener_mask: 0xFF,
                 weight: 1.0,
@@ -224,11 +224,11 @@ fn compensation_aligns_voice_bus_and_send_paths_at_the_fixed_budget() {
     for tap in [AudioSendTap::PreFader, AudioSendTap::PostFader] {
         let mut h = Harness::new();
         h.mixer.set_latency_compensation(8).unwrap();
-        h.mixer.add_effect(BusId(0), &limiter(1.0)).unwrap();
+        h.mixer.add_effect(AudioBusId(0), &limiter(1.0)).unwrap();
         let voice = h.play(&[0.1], 11, false);
         h.audio.add_effect(voice, &limiter(2.0)).unwrap();
-        h.audio.set_send(voice, BusId(29), 1.0, tap).unwrap();
-        h.mixer.set_send(BusId(11), BusId(29), 1.0, tap).unwrap();
+        h.audio.set_send(voice, AudioBusId(29), 1.0, tap).unwrap();
+        h.mixer.set_send(AudioBusId(11), AudioBusId(29), 1.0, tap).unwrap();
         h.play(&[0.1], 0, false);
         let output = h.render::<16>();
         assert_eq!(output[..8], [0.0; 8]);
@@ -404,17 +404,17 @@ fn runtime_restart_disables_compensation_and_discards_old_delay_history() {
 fn compensation_delays_the_send_envelope_together_with_its_samples() {
     let mut h = Harness::new();
     h.mixer.set_latency_compensation(8).unwrap();
-    h.mixer.set_bus_volume(BusId(11), 0.0, Fade::NONE).unwrap();
+    h.mixer.set_bus_volume(AudioBusId(11), 0.0, Fade::NONE).unwrap();
     let voice = h.play(&[0.25; 16], 11, false);
     h.audio
-        .set_send(voice, BusId(29), 1.0, AudioSendTap::PostFader)
+        .set_send(voice, AudioBusId(29), 1.0, AudioSendTap::PostFader)
         .unwrap();
     h.audio
         .set_modulator(
             voice,
             0,
             Some(Modulator::send(
-                BusId(29),
+                AudioBusId(29),
                 AudioSendTap::PostFader,
                 ModulatorSource::Lfo {
                     waveform: LfoWaveform::Saw,
@@ -531,7 +531,7 @@ fn compensation_aligns_native_spatializer_and_source_effect_delays() {
             .play(
                 &clip,
                 &AudioPlayOptions {
-                    bus: BusId(11),
+                    bus: AudioBusId(11),
                     spatializer: Some(name.into()),
                     placement: Some(AudioPlacement::At3D(glam::Vec3::Z)),
                     ..Default::default()

@@ -2,7 +2,7 @@ use super::*;
 
 fn layout() -> GraphLayout<Vec<BusRoute>, Vec<Option<BusSend>>> {
     let route = |id, parent| BusRoute {
-        id: BusId(id),
+        id: AudioBusId(id),
         parent,
         vca: None,
         sidechain: None,

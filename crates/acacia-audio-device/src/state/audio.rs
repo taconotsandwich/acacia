@@ -8,7 +8,7 @@ use acacia_audio_clock::{
 };
 use acacia_audio_codec::stream::buffers::{StreamBufferOptions, StreamBufferStatus};
 use acacia_audio_core::{
-    AudioChannelMixMatrix, AudioClip, AudioError, AudioMemory, AudioSpeakerLayout, AudioVoiceId, BusId,
+    AudioBusId, AudioChannelMixMatrix, AudioClip, AudioError, AudioMemory, AudioSpeakerLayout, AudioVoiceId,
 };
 use acacia_audio_effects::effects::{AudioEffectConfig, AudioEffectKind, AudioEffectParameterValue};
 use acacia_audio_io::AudioOutputFormat;
@@ -325,22 +325,27 @@ impl Audio {
     pub fn set_send(
         &mut self,
         voice: AudioVoiceId,
-        target: BusId,
+        target: AudioBusId,
         level: f32,
         tap: AudioSendTap,
     ) -> Result<(), AudioError> {
         self.state.set_send(voice, target, level, tap)
     }
 
-    pub fn send_level(&self, voice: AudioVoiceId, target: BusId, tap: AudioSendTap) -> Result<f32, AudioError> {
+    pub fn send_level(&self, voice: AudioVoiceId, target: AudioBusId, tap: AudioSendTap) -> Result<f32, AudioError> {
         self.state.send_level(voice, target, tap)
     }
 
-    pub fn remove_send(&mut self, voice: AudioVoiceId, target: BusId, tap: AudioSendTap) -> Result<(), AudioError> {
+    pub fn remove_send(
+        &mut self,
+        voice: AudioVoiceId,
+        target: AudioBusId,
+        tap: AudioSendTap,
+    ) -> Result<(), AudioError> {
         self.state.remove_send(voice, target, tap)
     }
 
-    pub fn set_bus_hdr(&mut self, bus: BusId, config: Option<HdrConfig>) -> Result<(), AudioError> {
+    pub fn set_bus_hdr(&mut self, bus: AudioBusId, config: Option<HdrConfig>) -> Result<(), AudioError> {
         self.state.set_bus_hdr(bus, config)
     }
 
@@ -614,7 +619,7 @@ impl Audio {
         self.state.set_effect_param(handle, index, value)
     }
 
-    pub fn set_effect_sidechain(&mut self, handle: AudioEffect, key: Option<BusId>) -> Result<(), AudioError> {
+    pub fn set_effect_sidechain(&mut self, handle: AudioEffect, key: Option<AudioBusId>) -> Result<(), AudioError> {
         self.state.set_effect_sidechain(handle, key)
     }
 

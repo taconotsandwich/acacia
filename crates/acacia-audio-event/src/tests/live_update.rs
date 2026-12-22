@@ -1,6 +1,6 @@
 use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_clock::{Fade, FadeShape};
-use acacia_audio_core::{AudioError, AudioEventId, AudioVoiceId, BusId};
+use acacia_audio_core::{AudioBusId, AudioError, AudioEventId, AudioVoiceId};
 use acacia_audio_device::{Audio, AudioMixer, AudioState};
 use acacia_audio_effects::effects::AudioEffectParameterValue;
 use acacia_audio_event_model::{AudioEvent, Instrument, StealingMode, Timeline};
@@ -155,7 +155,10 @@ fn live_update_uses_typed_effect_validation_and_rejects_stale_handles() {
     let mut audio = AudioState::new(tx, &config);
     let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
     let handle = mixer
-        .add_custom_effect(BusId(0), |_, _, _| Box::new(crate::test_effect::TypedEffect::new()))
+        .add_custom_effect(
+            AudioBusId(0),
+            |_, _, _| Box::new(crate::test_effect::TypedEffect::new()),
+        )
         .unwrap();
     let mut context = AudioLiveContext {
         audio: &mut audio,
@@ -228,7 +231,7 @@ fn live_update_uses_typed_effect_validation_and_rejects_stale_handles() {
     );
     assert!(
         AudioLiveEdit::BusVolume {
-            bus: BusId(0),
+            bus: AudioBusId(0),
             volume: 0.5,
             fade: Fade {
                 seconds: -1.0,

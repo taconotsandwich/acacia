@@ -8,7 +8,11 @@ const FIRST_SLOT: usize = 3;
 impl<H: ControlHost> AudioMixer<H> {
     /// Subscribe to post-fader bus PCM at the output format. The master bus
     /// tap precedes the separate global master-volume control.
-    pub fn subscribe_pcm(&mut self, bus: BusId, options: AudioPcmOptions) -> Result<AudioPcmSubscription, AudioError> {
+    pub fn subscribe_pcm(
+        &mut self,
+        bus: AudioBusId,
+        options: AudioPcmOptions,
+    ) -> Result<AudioPcmSubscription, AudioError> {
         let memory = self.memory.clone();
         self.attach_pcm(bus, |format, clock| {
             acacia_audio_pcm::subscribe(format, clock, options, Some(&memory))
@@ -18,7 +22,7 @@ impl<H: ControlHost> AudioMixer<H> {
     /// Record this source into bounded memory at its PCM subscription format.
     pub fn start_recording(
         &mut self,
-        bus: BusId,
+        bus: AudioBusId,
         options: acacia_audio_pcm::recording::AudioRecordingOptions,
     ) -> Result<acacia_audio_pcm::recording::AudioRecording, AudioError> {
         let layout = self.resources.mix_layout.layout().clone();
@@ -30,7 +34,7 @@ impl<H: ControlHost> AudioMixer<H> {
 
     fn attach_pcm<T>(
         &mut self,
-        bus: BusId,
+        bus: AudioBusId,
         create: impl FnOnce(
             AudioPcmFormat,
             std::sync::Arc<acacia_audio_clock::DspClock>,

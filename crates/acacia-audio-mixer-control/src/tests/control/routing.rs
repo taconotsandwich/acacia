@@ -11,8 +11,8 @@ use acacia_audio_source_graph::MixerHost;
 struct Controls {
     mixer: AudioMixer<MixerHost>,
     receiver: crossbeam_channel::Receiver<AudioCommand>,
-    music: BusId,
-    reverb: BusId,
+    music: AudioBusId,
+    reverb: AudioBusId,
 }
 
 fn controls() -> Controls {
@@ -75,7 +75,7 @@ fn engine_send_lookup_reports_the_level_and_tap_of_a_live_send() {
         Some((0.25, AudioSendTap::PreFader))
     );
     assert_eq!(AudioMixerInternal::get_send(&mixer, reverb, music), None);
-    assert_eq!(AudioMixerInternal::get_send(&mixer, music, BusId(99)), None);
+    assert_eq!(AudioMixerInternal::get_send(&mixer, music, AudioBusId(99)), None);
     mixer.remove_send(music, reverb, AudioSendTap::PreFader).unwrap();
     assert_eq!(AudioMixerInternal::get_send(&mixer, music, reverb), None);
     assert_eq!(receiver.len(), 2);

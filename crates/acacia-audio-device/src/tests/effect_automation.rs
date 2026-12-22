@@ -5,7 +5,7 @@ use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 
 use acacia_audio_clock::clock::automation::control::ClockAutomationTargetInternal;
 use acacia_audio_clock::{AudioEffect, AutomationHandle, AutomationPoint, ClockAutomationTarget};
-use acacia_audio_core::{AudioError, AudioVoiceId, BusId, clip::AudioClip};
+use acacia_audio_core::{AudioBusId, AudioError, AudioVoiceId, clip::AudioClip};
 use acacia_audio_effects::{effects::AudioEffectConfig, effects::AudioEffectKind};
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
@@ -77,7 +77,7 @@ impl Harness {
             )
             .unwrap();
         let effect = if bus {
-            mixer.add_effect(BusId(0), &effect)
+            mixer.add_effect(AudioBusId(0), &effect)
         } else {
             audio.add_effect(voice, &effect)
         }
@@ -143,7 +143,7 @@ impl Harness {
         let config = AudioEffectConfig::Gain { gain_db: 2.0 };
         self.effect = if self.target(0).is_bus() {
             self.mixer.remove_effect(self.effect).unwrap();
-            self.mixer.add_effect(BusId(0), &config)
+            self.mixer.add_effect(AudioBusId(0), &config)
         } else {
             self.audio.remove_effect(self.effect).unwrap();
             self.audio.add_effect(self.voice, &config)

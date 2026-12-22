@@ -23,7 +23,7 @@ pub(crate) fn resolve(value: FfiAudioModulator) -> Result<Option<Modulator>, Sta
         4 => ModulationTarget::Pan,
         5 => ModulationTarget::Transposition { amount: value.amount },
         2 => ModulationTarget::SendLevel {
-            bus: acacia_audio_core::BusId(value.target_bus),
+            bus: acacia_audio_core::AudioBusId(value.target_bus),
             tap: super::routing::tap(value.target_pre_fader).map_err(status_from_audio_error)?,
         },
         3 => ModulationTarget::EffectParameter {
@@ -71,7 +71,7 @@ pub(crate) fn resolve(value: FfiAudioModulator) -> Result<Option<Modulator>, Sta
                 seed: value.seed,
             },
             4 if value.source_inverted <= 1 => ModulatorSource::Sidechain {
-                key_bus: acacia_audio_core::BusId(value.source_bus),
+                key_bus: acacia_audio_core::AudioBusId(value.source_bus),
                 attack: value.attack,
                 release: value.release,
                 floor_db: value.floor_db,

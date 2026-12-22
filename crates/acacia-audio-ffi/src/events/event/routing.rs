@@ -1,5 +1,5 @@
+use acacia_audio_core::AudioBusId;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_core::BusId;
 use acacia_scripting_core::StatusCode;
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -9,7 +9,7 @@ pub extern "C" fn acacia_audio_event_set_send(event: u32, target: u32, level: f3
         super::mutate(|events| {
             events.set_send(
                 AudioEventId(event),
-                BusId(target),
+                AudioBusId(target),
                 level,
                 crate::device::routing::tap(pre_fader)?,
             )
@@ -24,7 +24,7 @@ pub extern "C" fn acacia_audio_event_get_send(event: u32, target: u32, pre_fader
         super::read(|events| {
             events.send_level(
                 AudioEventId(event),
-                BusId(target),
+                AudioBusId(target),
                 crate::device::routing::tap(pre_fader)?,
             )
         })
@@ -39,7 +39,7 @@ pub extern "C" fn acacia_audio_event_remove_send(event: u32, target: u32, pre_fa
         super::mutate(|events| {
             events.remove_send(
                 AudioEventId(event),
-                BusId(target),
+                AudioBusId(target),
                 crate::device::routing::tap(pre_fader)?,
             )
         })

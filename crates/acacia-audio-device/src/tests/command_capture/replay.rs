@@ -2,7 +2,7 @@ use super::*;
 use acacia_audio_capture_api::{AudioCommandCaptureOptions, AudioCommandDisposition, AudioRecordedRenderBlock};
 use acacia_audio_clock::Fade;
 use acacia_audio_clock::FadeShape;
-use acacia_audio_core::{AudioVoiceId, BusId, clip::AudioClip, clip::Waveform};
+use acacia_audio_core::{AudioBusId, AudioVoiceId, clip::AudioClip, clip::Waveform};
 
 use crate::{
     AudioState, command_capture::AudioCommandCaptureLog, command_capture::AudioCommandReplay,
@@ -466,7 +466,7 @@ fn command_capture_replay_validates_imported_boundaries_and_resource_shapes() {
     assert!(AudioCommandReplay::new(altered, &acacia_audio_core::AudioMemory::default()).is_err());
     let mut altered = log.clone();
     altered.commands[0].command = RecordedAudioCommand::MoveEffect {
-        target: AudioEffectTargetKind::Bus(BusId(0)),
+        target: AudioEffectTargetKind::Bus(AudioBusId(0)),
         slot: usize::MAX,
         position: 0,
     };

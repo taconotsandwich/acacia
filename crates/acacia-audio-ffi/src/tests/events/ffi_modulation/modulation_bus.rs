@@ -1,7 +1,7 @@
 use super::*;
 use crate::events::modulator_control::acacia_audio_bus_get_modulator;
 use crate::events::modulator_control::acacia_audio_bus_set_modulator;
-use acacia_audio_core::BusId;
+use acacia_audio_core::AudioBusId;
 use acacia_audio_device::AudioMixer;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_voice::{voice::modulation::ModulatorAction, voice::modulation::ModulatorOwner};
@@ -37,7 +37,7 @@ fn bus_modulation_ffi_handles_dispatch_controls_and_reject_stale_owners() {
         assert!(matches!(
             receiver.recv().unwrap(),
             AudioCommand::SetBusModulator {
-                bus: BusId(0),
+                bus: AudioBusId(0),
                 slot: 3,
                 modulator: Some(_)
             }
@@ -47,17 +47,17 @@ fn bus_modulation_ffi_handles_dispatch_controls_and_reject_stale_owners() {
         let owner = scope.with_mut(|world| {
             world
                 .resource::<AudioMixer>()
-                .modulator_handle(BusId(0), 3)
+                .modulator_handle(AudioBusId(0), 3)
                 .unwrap()
                 .unwrap()
                 .owner
         });
-        assert_eq!(owner, ModulatorOwner::Bus(BusId(0)));
+        assert_eq!(owner, ModulatorOwner::Bus(AudioBusId(0)));
         assert_eq!(acacia_audio_modulator_release(Some(&first)), StatusCode::Ok);
         assert!(matches!(
             receiver.recv().unwrap(),
             AudioCommand::ControlBusModulator {
-                bus: BusId(0),
+                bus: AudioBusId(0),
                 slot: 3,
                 action: ModulatorAction::Release
             }
@@ -66,7 +66,7 @@ fn bus_modulation_ffi_handles_dispatch_controls_and_reject_stale_owners() {
         assert!(matches!(
             receiver.recv().unwrap(),
             AudioCommand::ControlBusModulator {
-                bus: BusId(0),
+                bus: AudioBusId(0),
                 slot: 3,
                 action: ModulatorAction::Restart { release: false }
             }

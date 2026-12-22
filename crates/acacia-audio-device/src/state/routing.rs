@@ -1,13 +1,13 @@
 use super::AudioState;
 use acacia_audio_clock::AudioSendTap;
-use acacia_audio_core::{AudioError, AudioVoiceId, BusId};
+use acacia_audio_core::{AudioBusId, AudioError, AudioVoiceId};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::mixer::topology::config::GraphLayoutInternal;
 use acacia_audio_voice::voice::routing::VoiceSend;
 use acacia_audio_voice::voice::routing::update_send;
 
 impl AudioState {
-    fn validate_send_voice(&self, voice: AudioVoiceId, target: BusId) -> Result<(), AudioError> {
+    fn validate_send_voice(&self, voice: AudioVoiceId, target: AudioBusId) -> Result<(), AudioError> {
         if self
             .tracked_voices
             .get(&voice)
@@ -29,7 +29,7 @@ impl AudioState {
     pub fn set_send(
         &mut self,
         voice: AudioVoiceId,
-        target: BusId,
+        target: AudioBusId,
         level: f32,
         tap: AudioSendTap,
     ) -> Result<(), AudioError> {
@@ -54,7 +54,7 @@ impl AudioState {
         Ok(())
     }
 
-    pub fn send_level(&self, voice: AudioVoiceId, target: BusId, tap: AudioSendTap) -> Result<f32, AudioError> {
+    pub fn send_level(&self, voice: AudioVoiceId, target: AudioBusId, tap: AudioSendTap) -> Result<f32, AudioError> {
         self.validate_send_voice(voice, target)?;
         Ok(self.tracked_voices[&voice]
             .sends
@@ -64,7 +64,12 @@ impl AudioState {
             .map_or(0.0, |send| send.level))
     }
 
-    pub fn remove_send(&mut self, voice: AudioVoiceId, target: BusId, tap: AudioSendTap) -> Result<(), AudioError> {
+    pub fn remove_send(
+        &mut self,
+        voice: AudioVoiceId,
+        target: AudioBusId,
+        tap: AudioSendTap,
+    ) -> Result<(), AudioError> {
         self.set_send(voice, target, 0.0, tap)
     }
 }

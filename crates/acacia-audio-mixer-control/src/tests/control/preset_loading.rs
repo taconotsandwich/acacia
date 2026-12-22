@@ -82,7 +82,7 @@ fn a_preset_waits_for_its_impulse_then_installs_it() {
 
 /// Start the room preset on a bus of a gain and a pan, `change` the bus's
 /// chain while the preset waits, then let its impulse load.
-fn load_after(change: impl FnOnce(&mut AudioMixer<MixerHost>, BusId)) {
+fn load_after(change: impl FnOnce(&mut AudioMixer<MixerHost>, AudioBusId)) {
     let (mut mixer, receiver) = controls(vec![
         AudioEffectConfig::Gain { gain_db: 0.0 },
         AudioEffectConfig::Pan { pan: 0.0 },

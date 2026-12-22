@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Acacia.Engine.Audio;
 using Acacia.Engine.Video;
 using Xunit;
 
@@ -281,8 +282,8 @@ public class VideoApiTests
         Assert.Throws<InvalidOperationException>(() => surface.SetVolume(0.5f));
         Assert.Throws<InvalidOperationException>(() => surface.SetMuted(true));
         Assert.Throws<InvalidOperationException>(() => surface.SetAudioEnabled(false));
-        Assert.Throws<InvalidOperationException>(() => surface.SetAudioBus(1));
-        Assert.Throws<InvalidOperationException>(() => surface.SetAudioPriority(10));
+        Assert.Throws<InvalidOperationException>(() => surface.SetAudioBus(AudioBusId.Music));
+        Assert.Throws<InvalidOperationException>(() => surface.SetAudioPriority(new AudioPriority(10)));
 
         // The presentation belongs to the surface the same way, and answers the
         // same for one that is not there.

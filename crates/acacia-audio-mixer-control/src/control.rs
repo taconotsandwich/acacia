@@ -4,7 +4,7 @@ use acacia_audio_clock::ports::ControlHost;
 use acacia_audio_core::RenderLimits;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::{MemoryReservation, buffer::DspBuffer};
-use acacia_audio_core::{AudioError, BusId, VcaId};
+use acacia_audio_core::{AudioBusId, AudioError, VcaId};
 use acacia_audio_effects::MAX_EFFECTS;
 use acacia_audio_effects::cost::CpuCost;
 use acacia_audio_effects::effects::{AudioEffectKind, AudioEffectProcessor};
@@ -31,9 +31,9 @@ pub mod custom_effect_workload;
 #[derive(Debug)]
 pub struct BusInfo {
     automation: acacia_audio_clock::clock::automation::AutomationTrack,
-    pub id: BusId,
+    pub id: AudioBusId,
     pub path: String,
-    pub parent: Option<BusId>,
+    pub parent: Option<AudioBusId>,
     pub vca: Option<VcaId>,
     pub volume: f32,
     pub muted: bool,
@@ -246,13 +246,13 @@ impl<H: ControlHost> AudioMixer<H> {
     pub fn vcas(&self) -> &[VcaInfo] {
         &self.vcas
     }
-    pub fn bus(&self, id: BusId) -> Option<&BusInfo> {
+    pub fn bus(&self, id: AudioBusId) -> Option<&BusInfo> {
         self.layout.index(id).map(|i| &self.buses[i])
     }
-    pub fn bus_volume(&self, id: BusId) -> Option<f32> {
+    pub fn bus_volume(&self, id: AudioBusId) -> Option<f32> {
         self.bus(id).map(|bus| bus.volume)
     }
-    pub fn find_bus(&self, path: &str) -> Option<BusId> {
+    pub fn find_bus(&self, path: &str) -> Option<AudioBusId> {
         self.buses.iter().find(|b| b.path == path).map(|b| b.id)
     }
     pub fn find_vca(&self, name: &str) -> Option<VcaId> {
@@ -266,22 +266,22 @@ impl<H: ControlHost> AudioMixer<H> {
         self.get_vca(id).map(|vca| vca.volume)
     }
 
-    pub fn bus_meter(&self, id: BusId) -> Option<BusMeterSnapshot> {
+    pub fn bus_meter(&self, id: AudioBusId) -> Option<BusMeterSnapshot> {
         self.bus(id).map(BusInfo::meter)
     }
 
     /// The bus's HDR window as the render last ran it, if it has one.
-    pub fn bus_hdr(&self, id: BusId) -> Option<acacia_audio_mixer::BusHdrInspection> {
+    pub fn bus_hdr(&self, id: AudioBusId) -> Option<acacia_audio_mixer::BusHdrInspection> {
         self.bus(id)?.meter.hdr().read(id)
     }
 
-    fn bus_index(&self, bus: BusId) -> Result<usize, AudioError> {
+    fn bus_index(&self, bus: AudioBusId) -> Result<usize, AudioError> {
         self.layout
             .index(bus)
             .ok_or_else(|| AudioError::InvalidBus(bus.0.to_string()))
     }
 
-    pub fn set_bus_volume(&mut self, bus: BusId, volume: f32, fade: Fade) -> Result<(), AudioError> {
+    pub fn set_bus_volume(&mut self, bus: AudioBusId, volume: f32, fade: Fade) -> Result<(), AudioError> {
         validate_gain(volume)?;
         validate_fade(fade)?;
         let index = self.bus_index(bus)?;
@@ -290,7 +290,7 @@ impl<H: ControlHost> AudioMixer<H> {
         Ok(())
     }
 
-    pub fn set_bus_muted(&mut self, bus: BusId, muted: bool) -> Result<(), AudioError> {
+    pub fn set_bus_muted(&mut self, bus: AudioBusId, muted: bool) -> Result<(), AudioError> {
         let index = self.bus_index(bus)?;
         self.sender.send(AudioCommand::SetBusMute { bus_id: bus, muted })?;
         self.buses[index].muted = muted;
@@ -300,14 +300,14 @@ impl<H: ControlHost> AudioMixer<H> {
     /// Add or remove a bus from the solo set. Solo includes its descendants,
     /// incoming audio paths, and effect returns. Other paths keep advancing;
     /// their output cannot enter the selected mix. Mute and pause still apply.
-    pub fn set_bus_soloed(&mut self, bus: BusId, soloed: bool) -> Result<(), AudioError> {
+    pub fn set_bus_soloed(&mut self, bus: AudioBusId, soloed: bool) -> Result<(), AudioError> {
         let index = self.bus_index(bus)?;
         self.sender.send(AudioCommand::SetBusSolo { bus_id: bus, soloed })?;
         self.buses[index].soloed = soloed;
         Ok(())
     }
 
-    pub fn set_bus_paused(&mut self, bus: BusId, paused: bool) -> Result<(), AudioError> {
+    pub fn set_bus_paused(&mut self, bus: AudioBusId, paused: bool) -> Result<(), AudioError> {
         let index = self.bus_index(bus)?;
         self.sender.send(AudioCommand::SetBusPause { bus_id: bus, paused })?;
         self.buses[index].paused = paused;

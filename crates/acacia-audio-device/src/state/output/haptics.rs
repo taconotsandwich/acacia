@@ -5,7 +5,7 @@
 
 use crate::{AudioMixer, AudioState};
 use acacia_audio_analysis::EnvelopeOptions;
-use acacia_audio_core::{AudioError, BusId};
+use acacia_audio_core::{AudioBusId, AudioError};
 /// How long one update keeps a device moving. It outlives a normal frame, so
 /// motion is continuous, and a stalled mix (pause, a lost output) stops by itself.
 pub const LEASE_SECONDS: f32 = 0.1;
@@ -22,7 +22,7 @@ pub trait HapticMotors {
 
 struct HapticBus {
     name: String,
-    bus: BusId,
+    bus: AudioBusId,
     device: u32,
     low_gain: f32,
     high_gain: f32,

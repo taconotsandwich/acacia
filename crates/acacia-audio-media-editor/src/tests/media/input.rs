@@ -8,10 +8,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use acacia_app::App;
 use acacia_audio::input::testing::{SyntheticDevice, SyntheticMicrophone};
 use acacia_audio::{
-    Audio, AudioBackend, AudioDeviceInfo, AudioDeviceKind, AudioError, AudioInput, AudioInputDiagnostics,
+    Audio, AudioBackend, AudioBusId, AudioDeviceInfo, AudioDeviceKind, AudioError, AudioInput, AudioInputDiagnostics,
     AudioInputMonitorOptions, AudioInputOptions, AudioInputPermission, AudioInputProcessingCapabilities,
     AudioInputProcessingMode, AudioInputProcessingState, AudioInputProcessingStatus, AudioInputSession, AudioMixer,
-    AudioPcmOptions, AudioPlaybackState, AudioVoiceId, BusId, engine::AudioState,
+    AudioPcmOptions, AudioPlaybackState, AudioVoiceId, engine::AudioState,
 };
 
 use super::backend::{InputBackend, LiveInput};
@@ -120,7 +120,7 @@ impl Bench {
         });
     }
 
-    fn bus(&self, path: &str) -> BusId {
+    fn bus(&self, path: &str) -> AudioBusId {
         let status = self.rig.status();
         let found = status.buses.iter().find(|(_, name)| name == path);
         found.map(|(bus, _)| *bus).unwrap()
@@ -128,7 +128,7 @@ impl Bench {
 
     /// Monitor at `volume` on `bus` while the microphone speaks, and read what
     /// comes out of each bus.
-    fn hear(&mut self, volume: f32, bus: BusId, other: BusId) -> (f32, f32) {
+    fn hear(&mut self, volume: f32, bus: AudioBusId, other: AudioBusId) -> (f32, f32) {
         let mixer = self.rig.app().world.resource_mut::<AudioMixer>();
         let options = AudioPcmOptions {
             capacity_frames: 96_000,
@@ -479,13 +479,16 @@ fn the_form_means_the_runtime_defaults_until_it_is_filled_in() {
     form.channels = "-1".to_owned();
     assert!(form.options().unwrap_err().contains("'-1'"));
 
-    let buses = [(BusId(0), "Master".to_owned()), (BusId(1), "Music".to_owned())];
+    let buses = [
+        (AudioBusId(0), "Master".to_owned()),
+        (AudioBusId(1), "Music".to_owned()),
+    ];
     form.next_bus(&buses);
     form.next_bus(&buses);
     form.volume = "0.5".to_owned();
     form.monitor_latency = "40".to_owned();
     let monitor = form.monitor(&buses).unwrap();
-    assert_eq!(monitor.bus, BusId(1));
+    assert_eq!(monitor.bus, AudioBusId(1));
     assert_eq!(monitor.volume, 0.5);
     assert_eq!(monitor.latency_ms, 40);
     assert!(form.monitor(&buses[..1]).unwrap_err().contains("Music"));

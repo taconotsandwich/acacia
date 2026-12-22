@@ -1,8 +1,8 @@
 use crate::{AudioMixer, AudioState};
 use acacia_audio_analysis::AudioAnalyzer;
 use acacia_audio_clock::DspClock;
+use acacia_audio_core::{AudioBusId, AudioSpeakerLayout};
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
-use acacia_audio_core::{AudioSpeakerLayout, BusId};
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::mixer::capture::AudioCaptureOptions;
 use acacia_audio_mixer::mixer::capture::CaptureShared;
@@ -135,24 +135,24 @@ fn capture_io_and_queue_failures_release_prepared_budgets() {
     let before = memory.usage(None).reserved_bytes;
     let invalid = FilePath::new("missing-parent");
     assert!(matches!(
-        mixer.start_capture(BusId(0), invalid.0.join("take.wav"), &options()),
+        mixer.start_capture(AudioBusId(0), invalid.0.join("take.wav"), &options()),
         Err(AudioError::IO(_))
     ));
     assert!(receiver.is_empty());
     assert_eq!(memory.usage(None).reserved_bytes, before);
     sender
         .send(acacia_audio_mixer::command::AudioCommand::SetBusAnalyzer {
-            bus: BusId(0),
+            bus: AudioBusId(0),
             slot: 0,
             analyzer: None,
         })
         .unwrap();
     let path = FilePath::new("queue-full");
     assert!(matches!(
-        mixer.start_capture(BusId(0), &path.0, &options()),
+        mixer.start_capture(AudioBusId(0), &path.0, &options()),
         Err(AudioError::CommandQueueFull)
     ));
     assert_eq!(memory.usage(None).reserved_bytes, before);
-    assert!(!mixer.capture_running(BusId(0)));
+    assert!(!mixer.capture_running(AudioBusId(0)));
     assert!(!path.0.exists());
 }

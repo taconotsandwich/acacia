@@ -2,7 +2,7 @@
 //! Tables are rows of text, one element per line, so an edit stays one field.
 
 use acacia_audio::{
-    AudioEffectParameterValue, AudioEffectPreset, AudioEvent, AudioSendTap, BusId, EventLayer, Fade, FadeShape,
+    AudioBusId, AudioEffectParameterValue, AudioEffectPreset, AudioEvent, AudioSendTap, EventLayer, Fade, FadeShape,
     VoiceSend,
 };
 
@@ -128,7 +128,7 @@ pub(super) fn parse_send(field: &str, row: &str) -> Result<VoiceSend, Diagnostic
         .split_once('=')
         .ok_or_else(|| error(field, format!("'{row}' is not <bus id>=<level>.")))?;
     Ok(VoiceSend {
-        bus: BusId(whole(field, bus)?),
+        bus: AudioBusId(whole(field, bus)?),
         level: number(field, level)?,
         tap,
     })

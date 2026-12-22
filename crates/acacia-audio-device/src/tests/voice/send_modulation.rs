@@ -1,6 +1,6 @@
 use crate::AudioState;
 use acacia_audio_clock::AudioSendTap;
-use acacia_audio_core::{AudioVoiceId, BusId, clip::AudioClip};
+use acacia_audio_core::{AudioBusId, AudioVoiceId, clip::AudioClip};
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{
@@ -21,7 +21,7 @@ struct Harness {
 
 fn saw(bus: u32, tap: AudioSendTap) -> Modulator {
     Modulator::send(
-        BusId(bus),
+        AudioBusId(bus),
         tap,
         ModulatorSource::Lfo {
             waveform: LfoWaveform::Saw,
@@ -66,7 +66,7 @@ impl Harness {
             .play(
                 &clip,
                 &AudioPlayOptions {
-                    bus: BusId(41),
+                    bus: AudioBusId(41),
                     looping: true,
                     volume: 0.25,
                     preset: Some(AudioPreset {
@@ -109,12 +109,12 @@ fn send_modulation_multiplies_each_tap_without_changing_base_levels() {
             ],
             vec![
                 VoiceSend {
-                    bus: BusId(9),
+                    bus: AudioBusId(9),
                     level: 0.5,
                     tap: AudioSendTap::PreFader,
                 },
                 VoiceSend {
-                    bus: BusId(9),
+                    bus: AudioBusId(9),
                     level: 0.25,
                     tap: AudioSendTap::PostFader,
                 },
@@ -125,11 +125,15 @@ fn send_modulation_multiplies_each_tap_without_changing_base_levels() {
             h.render(block);
         }
         assert_eq!(
-            h.audio.send_level(h.voice, BusId(9), AudioSendTap::PreFader).unwrap(),
+            h.audio
+                .send_level(h.voice, AudioBusId(9), AudioSendTap::PreFader)
+                .unwrap(),
             0.5
         );
         assert_eq!(
-            h.audio.send_level(h.voice, BusId(9), AudioSendTap::PostFader).unwrap(),
+            h.audio
+                .send_level(h.voice, AudioBusId(9), AudioSendTap::PostFader)
+                .unwrap(),
             0.25
         );
         for (frame, sample) in output.iter().enumerate() {
@@ -155,7 +159,7 @@ fn dormant_send_phase_continues_and_target_does_not_follow_reused_route_slot() {
     h.render(&mut output);
     assert_eq!(output, [0.0]);
     h.audio
-        .set_send(h.voice, BusId(9), 1.0, AudioSendTap::PreFader)
+        .set_send(h.voice, AudioBusId(9), 1.0, AudioSendTap::PreFader)
         .unwrap();
     h.render(&mut output);
     assert_eq!(output, [0.25]);
@@ -164,15 +168,19 @@ fn dormant_send_phase_continues_and_target_does_not_follow_reused_route_slot() {
     h.audio.resume(h.voice).unwrap();
     h.render(&mut output);
     assert_eq!(output, [0.5]);
-    h.audio.remove_send(h.voice, BusId(9), AudioSendTap::PreFader).unwrap();
     h.audio
-        .set_send(h.voice, BusId(31), 0.75, AudioSendTap::PreFader)
+        .remove_send(h.voice, AudioBusId(9), AudioSendTap::PreFader)
+        .unwrap();
+    h.audio
+        .set_send(h.voice, AudioBusId(31), 0.75, AudioSendTap::PreFader)
         .unwrap();
     h.render(&mut output);
     assert_eq!(output, [0.75]);
-    h.audio.remove_send(h.voice, BusId(31), AudioSendTap::PreFader).unwrap();
     h.audio
-        .set_send(h.voice, BusId(9), 1.0, AudioSendTap::PreFader)
+        .remove_send(h.voice, AudioBusId(31), AudioSendTap::PreFader)
+        .unwrap();
+    h.audio
+        .set_send(h.voice, AudioBusId(9), 1.0, AudioSendTap::PreFader)
         .unwrap();
     h.render(&mut output);
     assert_eq!(output, [0.0]);

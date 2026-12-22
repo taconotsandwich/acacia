@@ -40,7 +40,8 @@ public class AudioEventDispatcherTests : IDisposable
     [Fact]
     public void NoticesRouteToTheRegisteredInstanceAndKeepAudioSampleTiming()
     {
-        var instance = new AudioEventInstance(7, "audio/dialogue.acaciadata");
+        var dialogue = AssetRef<AudioEventAsset>.From(AssetId.New());
+        var instance = new AudioEventInstance(7, dialogue.Id);
         AudioEventDispatcher.Register(instance);
         var seen = new List<string>();
         int thread = System.Environment.CurrentManagedThreadId;
@@ -61,7 +62,7 @@ public class AudioEventDispatcherTests : IDisposable
             Assert.Equal(new AudioBarEvent(2, 2), value);
             seen.Add("bar");
         });
-        using var programmer = Audio.Audio.RegisterProgrammerCallback("audio/dialogue.acaciadata", value =>
+        using var programmer = Audio.Audio.RegisterProgrammerCallback(dialogue, value =>
         {
             Assert.Same(instance, value);
             seen.Add("programmer");
@@ -142,7 +143,7 @@ public class AudioEventDispatcherTests : IDisposable
     [Fact]
     public void PlayExitInsideACallbackInvalidatesHandlesAndDropsRemainingOldNotices()
     {
-        var instance = new AudioEventInstance(7, "audio/event");
+        var instance = new AudioEventInstance(7);
         AudioEventDispatcher.Register(instance);
         int oldHits = 0;
         int newHits = 0;
@@ -512,7 +513,7 @@ public class AudioEventDispatcherTests : IDisposable
     [Fact]
     public void BorrowedChildDisposalOnlyUnregistersItsView()
     {
-        var child = new AudioEventInstance(19, "nested/voice", ownsInstance: false);
+        var child = new AudioEventInstance(19, ownsInstance: false);
         AudioEventDispatcher.Register(child);
         int hits = 0;
         using var callback = child.OnMarker(_ => hits++);
@@ -528,7 +529,7 @@ public class AudioEventDispatcherTests : IDisposable
         Assert.Throws<ObjectDisposedException>(() => child.Child);
         Assert.Throws<ObjectDisposedException>(() => child.Parent);
         Assert.Throws<ObjectDisposedException>(() => child.IsRuntimeOwned);
-        var nextView = new AudioEventInstance(19, "nested/voice", ownsInstance: false);
+        var nextView = new AudioEventInstance(19, ownsInstance: false);
         AudioEventDispatcher.Register(nextView);
         using var nextCallback = nextView.OnMarker(_ => hits++);
         DispatchSingle(marker, payload);

@@ -10,7 +10,13 @@
 //! its next tick and sends whatever the running voice does not already match,
 //! which is what keeps one owner of each number.
 
+#[cfg(feature = "audio")]
+use acacia_audio::{AudioBusId, AudioPriority};
+
 /// The sound settings for one video surface.
+///
+/// The bus and the priority exist only in a build with the `audio` feature,
+/// the one that has a mixer to name them.
 ///
 /// The defaults are what the routing hardcoded before this existed, so a
 /// surface nobody configures sounds exactly as it did.
@@ -19,8 +25,10 @@ pub struct VideoAudioSettings {
     volume: f32,
     muted: bool,
     enabled: bool,
-    bus: u32,
-    priority: u8,
+    #[cfg(feature = "audio")]
+    bus: AudioBusId,
+    #[cfg(feature = "audio")]
+    priority: AudioPriority,
 }
 
 impl Default for VideoAudioSettings {
@@ -29,8 +37,10 @@ impl Default for VideoAudioSettings {
             volume: 1.0,
             muted: false,
             enabled: true,
-            bus: 0,
-            priority: 200,
+            #[cfg(feature = "audio")]
+            bus: AudioBusId(0),
+            #[cfg(feature = "audio")]
+            priority: AudioPriority(200),
         }
     }
 }
@@ -74,21 +84,25 @@ impl VideoAudioSettings {
         self.enabled = enabled;
     }
 
-    /// The mixer bus the voice plays on. Zero is the master bus.
-    pub fn bus(self) -> u32 {
+    /// The mixer bus the voice plays on.
+    #[cfg(feature = "audio")]
+    pub fn bus(self) -> AudioBusId {
         self.bus
     }
 
-    pub fn set_bus(&mut self, bus: u32) {
+    #[cfg(feature = "audio")]
+    pub fn set_bus(&mut self, bus: AudioBusId) {
         self.bus = bus;
     }
 
     /// What the voice is worth when the mixer runs out of them.
-    pub fn priority(self) -> u8 {
+    #[cfg(feature = "audio")]
+    pub fn priority(self) -> AudioPriority {
         self.priority
     }
 
-    pub fn set_priority(&mut self, priority: u8) {
+    #[cfg(feature = "audio")]
+    pub fn set_priority(&mut self, priority: AudioPriority) {
         self.priority = priority;
     }
 

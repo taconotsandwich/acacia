@@ -8,7 +8,7 @@ use acacia_audio_voice::{voice::modulation::LfoWaveform, voice::preset::AudioPre
 
 fn add(h: &mut Harness, config: AudioEffectConfig) -> AudioEffect {
     if h.target(0).is_bus() {
-        h.mixer.add_effect(BusId(0), &config)
+        h.mixer.add_effect(AudioBusId(0), &config)
     } else {
         h.audio.add_effect(h.voice, &config)
     }
@@ -62,7 +62,7 @@ fn effect_order_changes_audio_without_changing_handle_or_bypass() {
         assert_eq!(position(&h, gain), Some(1));
         assert_eq!(position(&h, distortion), Some(0));
         let queried = if bus {
-            h.mixer.effect_handle(BusId(0), gain.slot)
+            h.mixer.effect_handle(AudioBusId(0), gain.slot)
         } else {
             h.audio.effect_handle(h.voice, gain.slot)
         };
@@ -225,9 +225,13 @@ fn effect_order_preserves_snapshot_restore_and_replacement_position() {
     h.mixer.update_snapshots().unwrap();
     assert!((h.sample() - 0.1 * db(-3.0)).abs() < 1e-6);
     h.mixer
-        .set_effect(BusId(0), gain.slot, Some(&AudioEffectConfig::Gain { gain_db: -6.0 }))
+        .set_effect(
+            AudioBusId(0),
+            gain.slot,
+            Some(&AudioEffectConfig::Gain { gain_db: -6.0 }),
+        )
         .unwrap();
-    let replacement = h.mixer.effect_handle(BusId(0), gain.slot).unwrap();
+    let replacement = h.mixer.effect_handle(AudioBusId(0), gain.slot).unwrap();
     assert_eq!(position(&h, replacement), Some(1));
     assert_eq!(position(&h, gain), None);
     assert!((h.sample() - 0.1 * db(-6.0)).abs() < 1e-6);

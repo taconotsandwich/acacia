@@ -56,7 +56,7 @@ impl GraphLayoutInternal for GraphLayout {
             return Err(invalid("Master exceeds eight effect slots"));
         }
         let mut routes = [BusRoute {
-            id: BusId(0),
+            id: AudioBusId(0),
             parent: None,
             vca: None,
             sidechain: None,
@@ -77,7 +77,7 @@ impl GraphLayoutInternal for GraphLayout {
                 next_id += 1;
                 id
             });
-            if routes[..index + 1].iter().any(|r| r.id == BusId(id)) {
+            if routes[..index + 1].iter().any(|r| r.id == AudioBusId(id)) {
                 return Err(invalid("duplicate bus id"));
             }
             let inferred = bus.name.rsplit_once('/').map(|(parent, _)| parent);
@@ -95,7 +95,7 @@ impl GraphLayoutInternal for GraphLayout {
                 })
                 .transpose()?;
             routes[index + 1] = BusRoute {
-                id: BusId(id),
+                id: AudioBusId(id),
                 parent: Some(parent),
                 vca,
                 sidechain: None,

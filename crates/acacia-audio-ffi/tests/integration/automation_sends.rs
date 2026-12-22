@@ -107,13 +107,13 @@ fn send_automation_targets_round_trip_and_route_removal_invalidates_handles() {
                         let expected = if kind == 3 {
                             ClockAutomationTarget::VoiceSend {
                                 voice,
-                                bus: BusId(29),
+                                bus: AudioBusId(29),
                                 tap,
                             }
                         } else {
                             ClockAutomationTarget::BusSend {
-                                source: BusId(11),
-                                destination: BusId(29),
+                                source: AudioBusId(11),
+                                destination: AudioBusId(29),
                                 tap,
                             }
                         };

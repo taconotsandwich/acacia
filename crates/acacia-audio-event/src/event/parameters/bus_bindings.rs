@@ -8,7 +8,7 @@ use crate::event::globals::PreparedGlobals;
 use crate::event::runtime::AudioEvents;
 use acacia_audio_clock::AudioSendTap;
 use acacia_audio_clock::Fade;
-use acacia_audio_core::{AudioError, BusId};
+use acacia_audio_core::{AudioBusId, AudioError};
 use acacia_audio_device::AudioMixer;
 use acacia_audio_event_model::parameter_value::invalid;
 use acacia_audio_mixer::event::automation::AutomationTarget;
@@ -117,7 +117,7 @@ impl AudioEvents {
     }
 }
 
-fn find_bus(mixer: &AudioMixer, path: &str) -> Result<BusId, AudioError> {
+fn find_bus(mixer: &AudioMixer, path: &str) -> Result<AudioBusId, AudioError> {
     mixer
         .find_bus(path)
         .ok_or_else(|| AudioError::InvalidBus(path.to_owned()))

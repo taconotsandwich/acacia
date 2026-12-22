@@ -63,7 +63,7 @@ fn onset_lifecycle_snapshot_and_event_queue_cross_the_abi() {
         let rust = scope.with_mut(|world| {
             world
                 .resource::<AudioMixer>()
-                .onset(acacia_audio_core::BusId(0))
+                .onset(acacia_audio_core::AudioBusId(0))
                 .unwrap()
         });
         assert_eq!(out.flux, rust.flux);
@@ -85,7 +85,7 @@ fn onset_lifecycle_snapshot_and_event_queue_cross_the_abi() {
         let onset_count = scope.with_mut(|world| {
             world
                 .resource::<AudioMixer>()
-                .onset(acacia_audio_core::BusId(0))
+                .onset(acacia_audio_core::AudioBusId(0))
                 .unwrap()
                 .onset_count
         });

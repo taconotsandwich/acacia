@@ -4,8 +4,8 @@
 use std::sync::Arc;
 
 use acacia_audio::{
-    AudioEffect, AudioEffectKind, AudioEffectParameterValue, AudioEffectTargetKind, AudioEvent, AudioEventInspection,
-    AudioInspection, AudioLiveEdit, AudioSendTap, AudioVoiceId, BusId, Fade, HdrConfig, ParameterKind,
+    AudioBusId, AudioEffect, AudioEffectKind, AudioEffectParameterValue, AudioEffectTargetKind, AudioEvent,
+    AudioEventInspection, AudioInspection, AudioLiveEdit, AudioSendTap, AudioVoiceId, Fade, HdrConfig, ParameterKind,
 };
 use acacia_audio_mixer::config::db_to_linear;
 
@@ -36,7 +36,7 @@ name = "material"
 kind = { type = "labeled", labels = ["stone", "wood"], default = 0 }
 "#;
 
-fn bus(mix: &AudioInspection, path: &str) -> BusId {
+fn bus(mix: &AudioInspection, path: &str) -> AudioBusId {
     mix.buses.iter().find(|held| held.path == path).unwrap().id
 }
 
@@ -213,7 +213,7 @@ fn a_handle_of_the_run_stays_on_the_game_and_says_why() {
             muted: true,
         },
         AudioLiveEdit::BusVolume {
-            bus: BusId(4_000),
+            bus: AudioBusId(4_000),
             volume: 0.5,
             fade: Fade::NONE,
         },

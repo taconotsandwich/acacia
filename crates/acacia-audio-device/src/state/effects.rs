@@ -305,7 +305,7 @@ impl AudioState {
     pub fn set_effect_sidechain(
         &mut self,
         handle: AudioEffect,
-        key: Option<acacia_audio_core::BusId>,
+        key: Option<acacia_audio_core::AudioBusId>,
     ) -> Result<(), AudioError> {
         let voice = self.validate_effect(handle)?;
         self.validate_effect_sidechain_key(key)?;
@@ -331,7 +331,7 @@ impl AudioState {
 
     pub(super) fn validate_effect_sidechain_key(
         &self,
-        key: Option<acacia_audio_core::BusId>,
+        key: Option<acacia_audio_core::AudioBusId>,
     ) -> Result<(), AudioError> {
         if let Some(key) = key {
             acacia_audio_mixer::mixer::topology::GraphLayout::with_config(&self.runtime_config, |layout| {

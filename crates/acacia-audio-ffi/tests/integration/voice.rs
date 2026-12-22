@@ -2,7 +2,7 @@
 //! getters return when the voice is gone.
 
 use acacia_audio::{
-    Audio, AudioAttenuationMode, AudioCommand, AudioPlaybackState, AudioVoiceId, BusId, Fade, VirtualVoice,
+    Audio, AudioAttenuationMode, AudioBusId, AudioCommand, AudioPlaybackState, AudioVoiceId, Fade, VirtualVoice,
     engine::AudioState,
 };
 use acacia_audio_ffi::{
@@ -35,7 +35,7 @@ fn virtual_voice(volume: f32, playback_rate: f32) -> VirtualVoice {
         )
         .unwrap(),
         state: AudioPlaybackState::Playing,
-        bus: BusId(1),
+        bus: AudioBusId(1),
         playback_position: 0,
     }
 }

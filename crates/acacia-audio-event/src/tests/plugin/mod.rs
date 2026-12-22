@@ -222,7 +222,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
                 sound_id: Some(sound),
                 sound: Some(acacia_loader::Handle::new(sound)),
                 instances: vec![AudioVoiceId(7)],
-                bus: acacia_audio_core::BusId(2),
+                bus: acacia_audio_core::AudioBusId(2),
                 volume: 0.7,
                 playback_rate: 1.25,
                 time_stretch: Default::default(),
@@ -273,7 +273,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     assert_eq!(component.sound_id, Some(sound));
     assert_eq!(component.sound.as_ref().map(|sound| sound.id()), Some(sound));
     assert!(component.instances.is_empty());
-    assert_eq!(component.bus, acacia_audio_core::BusId(2));
+    assert_eq!(component.bus, acacia_audio_core::AudioBusId(2));
     assert_eq!(component.volume, 0.7);
     assert_eq!(component.playback_rate, 1.25);
     assert_eq!(component.pan, -0.2);
@@ -381,7 +381,7 @@ fn stop_active_audio_voices_stops_and_resets_playback_state() {
             max_distance: 100.0,
             attenuation_model: linear_attenuation(),
             state: acacia_audio_voice::voice::source::AudioPlaybackState::Playing,
-            bus: acacia_audio_core::BusId(1),
+            bus: acacia_audio_core::AudioBusId(1),
             playback_position: 0,
         };
         state.voice_pool.prepare_restore(2).unwrap();

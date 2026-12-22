@@ -60,7 +60,7 @@ fn effect_order_dispatches_both_owners_and_reports_stale_handles() {
     assert_eq!(
         moves,
         vec![
-            (acacia_audio::AudioEffectTargetKind::Bus(BusId(0)), 0, 1),
+            (acacia_audio::AudioEffectTargetKind::Bus(AudioBusId(0)), 0, 1),
             (acacia_audio::AudioEffectTargetKind::Voice(voice), 0, 1),
         ]
     );

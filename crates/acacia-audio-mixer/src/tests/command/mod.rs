@@ -49,12 +49,12 @@ fn audio_command_stop_voice_fields() {
 #[test]
 fn audio_command_set_bus_volume_fields() {
     let cmd = AudioCommand::SetBusVolume {
-        bus: BusId(0),
+        bus: AudioBusId(0),
         volume: 0.8,
         fade: Fade::ease_out(0.05),
     };
     if let AudioCommand::SetBusVolume { bus, volume, fade } = cmd {
-        assert_eq!(bus, BusId(0));
+        assert_eq!(bus, AudioBusId(0));
         assert!((volume - 0.8).abs() < f32::EPSILON);
         assert_eq!(fade, Fade::ease_out(0.05));
     } else {

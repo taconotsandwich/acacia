@@ -46,7 +46,7 @@ fn assert_range(target: ClockAutomationTarget, admitted: &[f32], refused: &[f32]
 
 #[test]
 fn each_target_admits_its_own_value_range() {
-    let (voice, bus) = (AudioVoiceId(1), BusId(2));
+    let (voice, bus) = (AudioVoiceId(1), AudioBusId(2));
     let gains = [
         ClockAutomationTarget::VoiceGain(voice),
         ClockAutomationTarget::BusGain(bus),
@@ -57,7 +57,7 @@ fn each_target_admits_its_own_value_range() {
         },
         ClockAutomationTarget::BusSend {
             source: bus,
-            destination: BusId(3),
+            destination: AudioBusId(3),
             tap: AudioSendTap::PreFader,
         },
     ];

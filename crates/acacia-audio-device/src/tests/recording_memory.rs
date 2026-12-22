@@ -179,7 +179,10 @@ fn live_recording_admission_and_queue_failure_preserve_the_existing_take() {
             let before = memory.usage(None).reserved_bytes;
             let mut create = || match voice {
                 Some(voice) => audio.start_voice_recording(voice, AudioRecordingOptions { max_frames: 4 }),
-                None => mixer.start_recording(acacia_audio_core::BusId(0), AudioRecordingOptions { max_frames: 4 }),
+                None => mixer.start_recording(
+                    acacia_audio_core::AudioBusId(0),
+                    AudioRecordingOptions { max_frames: 4 },
+                ),
             };
             memory
                 .set_limit(category, memory.usage(category).reserved_bytes)
@@ -194,7 +197,7 @@ fn live_recording_admission_and_queue_failure_preserve_the_existing_take() {
             assert!(live > before);
             sender
                 .send(acacia_audio_mixer::command::AudioCommand::SetBusAnalyzer {
-                    bus: acacia_audio_core::BusId(0),
+                    bus: acacia_audio_core::AudioBusId(0),
                     slot: 0,
                     analyzer: None,
                 })

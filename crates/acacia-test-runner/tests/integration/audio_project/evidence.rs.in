@@ -1,4 +1,4 @@
-use acacia_audio::{AudioMixerSettings, AudioMixer, AudioOutputMode, Audio, engine::AudioState, BusId, Fade, AudioVoiceId};
+use acacia_audio::{AudioMixerSettings, AudioMixer, AudioOutputMode, Audio, engine::AudioState, AudioBusId, Fade, AudioVoiceId};
 use acacia::script::ScriptCtx;
 use acacia_test::native::{Expect, TestContext};
 use acacia_test::TestFailure;
@@ -46,7 +46,7 @@ pub fn cleanup(
     let capture = cx
         .resource_mut::<AudioMixer>()
         .ok_or_else(|| failure("missing AudioMixer"))?
-        .stop_capture(BusId(0))
+        .stop_capture(AudioBusId(0))
         .map_err(failure)?;
     let mut audio = cx
         .resource_mut::<Audio>()

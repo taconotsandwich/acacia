@@ -26,7 +26,7 @@ impl<H: ControlHost> AudioMixer<H> {
         self.layout.sends().iter().flatten()
     }
 
-    pub fn send_level(&self, source: BusId, target: BusId, tap: AudioSendTap) -> Option<f32> {
+    pub fn send_level(&self, source: AudioBusId, target: AudioBusId, tap: AudioSendTap) -> Option<f32> {
         let source = self.layout.index(source)? as u16;
         let target = self.layout.index(target)? as u16;
         self.sends()
@@ -36,8 +36,8 @@ impl<H: ControlHost> AudioMixer<H> {
 
     pub(crate) fn set_send(
         &mut self,
-        source: BusId,
-        target: BusId,
+        source: AudioBusId,
+        target: AudioBusId,
         level: f32,
         tap: AudioSendTap,
     ) -> Result<(), AudioError> {
@@ -60,11 +60,21 @@ impl<H: ControlHost> AudioMixer<H> {
         Ok(())
     }
 
-    pub(crate) fn remove_send(&mut self, source: BusId, target: BusId, tap: AudioSendTap) -> Result<(), AudioError> {
+    pub(crate) fn remove_send(
+        &mut self,
+        source: AudioBusId,
+        target: AudioBusId,
+        tap: AudioSendTap,
+    ) -> Result<(), AudioError> {
         self.set_send(source, target, 0.0, tap)
     }
 
-    pub(crate) fn set_sidechain(&mut self, bus: BusId, key: BusId, settings: Sidechain) -> Result<(), AudioError> {
+    pub(crate) fn set_sidechain(
+        &mut self,
+        bus: AudioBusId,
+        key: AudioBusId,
+        settings: Sidechain,
+    ) -> Result<(), AudioError> {
         self.change_sidechain(
             bus,
             Some(SidechainDuck {
@@ -77,11 +87,11 @@ impl<H: ControlHost> AudioMixer<H> {
         )
     }
 
-    pub(crate) fn clear_sidechain(&mut self, bus: BusId) -> Result<(), AudioError> {
+    pub(crate) fn clear_sidechain(&mut self, bus: AudioBusId) -> Result<(), AudioError> {
         self.change_sidechain(bus, None)
     }
 
-    fn change_sidechain(&mut self, bus: BusId, sidechain: Option<SidechainDuck>) -> Result<(), AudioError> {
+    fn change_sidechain(&mut self, bus: AudioBusId, sidechain: Option<SidechainDuck>) -> Result<(), AudioError> {
         let mut proposed = self.layout.copy(&self.memory)?;
         if !proposed.set_sidechain(bus, sidechain) {
             return Err(invalid("sidechain", "invalid key, parameters, or routing cycle"));
@@ -93,7 +103,7 @@ impl<H: ControlHost> AudioMixer<H> {
 }
 
 impl<H: ControlHost> AudioMixer<H> {
-    pub(crate) fn get_send(&self, source: BusId, target: BusId) -> Option<(f32, AudioSendTap)> {
+    pub(crate) fn get_send(&self, source: AudioBusId, target: AudioBusId) -> Option<(f32, AudioSendTap)> {
         let source = self.layout.index(source)? as u16;
         let target = self.layout.index(target)? as u16;
         self.sends()

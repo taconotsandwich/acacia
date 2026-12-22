@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::AudioEvents;
 use acacia_audio_analysis::LoudnessSnapshot;
-use acacia_audio_core::{AudioVoiceId, BusId};
+use acacia_audio_core::{AudioBusId, AudioVoiceId};
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_spatial::spatial::paths::VoicePath;
 use acacia_audio_voice::voice::monitor::VoiceContribution;
@@ -31,7 +31,7 @@ pub struct MixInspection {
 /// not finished its first measurement.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct BusAnalysisInspection {
-    pub bus: BusId,
+    pub bus: AudioBusId,
     pub loudness_running: bool,
     pub spectrum_running: bool,
     pub loudness: Option<LoudnessInspection>,
@@ -148,7 +148,7 @@ pub struct VoiceContributionInspection {
     /// The block's energy after the voice's gains over its energy before them,
     /// as an amplitude, so it includes the pan law.
     pub rendered_gain: f32,
-    pub bus: BusId,
+    pub bus: AudioBusId,
     /// The bus names from the one the voice renders into up to Master.
     pub bus_path: Vec<String>,
     /// The loudest sample of any channel, falling 12 dB per second like a bus
@@ -226,29 +226,29 @@ fn bus_analysis(mixer: &AudioMixer) -> Vec<BusAnalysisInspection> {
 }
 
 #[cfg(feature = "analysis")]
-fn spectrum_running(mixer: &AudioMixer, bus: BusId) -> bool {
+fn spectrum_running(mixer: &AudioMixer, bus: AudioBusId) -> bool {
     mixer.spectrum_running(bus)
 }
 
 #[cfg(not(feature = "analysis"))]
-fn spectrum_running(_mixer: &AudioMixer, _bus: BusId) -> bool {
+fn spectrum_running(_mixer: &AudioMixer, _bus: AudioBusId) -> bool {
     false
 }
 
 #[cfg(feature = "analysis")]
-fn spectrum_reading(mixer: &AudioMixer, bus: BusId) -> Option<SpectrumInspection> {
+fn spectrum_reading(mixer: &AudioMixer, bus: AudioBusId) -> Option<SpectrumInspection> {
     mixer.spectrum(bus).as_ref().map(Into::into)
 }
 
 #[cfg(not(feature = "analysis"))]
-fn spectrum_reading(_mixer: &AudioMixer, _bus: BusId) -> Option<SpectrumInspection> {
+fn spectrum_reading(_mixer: &AudioMixer, _bus: AudioBusId) -> Option<SpectrumInspection> {
     None
 }
 
 /// The render pass sends a voice on an unknown bus to Master, so this does too.
-fn bus_path(mixer: &AudioMixer, bus: BusId) -> Vec<String> {
+fn bus_path(mixer: &AudioMixer, bus: AudioBusId) -> Vec<String> {
     let mut path = Vec::new();
-    let mut next = mixer.bus(bus).or_else(|| mixer.bus(BusId(0)));
+    let mut next = mixer.bus(bus).or_else(|| mixer.bus(AudioBusId(0)));
     while let Some(bus) = next {
         path.push(bus.path.clone());
         next = bus.parent.and_then(|parent| mixer.bus(parent));

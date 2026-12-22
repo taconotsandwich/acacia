@@ -255,17 +255,19 @@ impl VideoSurface<'_> {
         self.state.audio_settings_mut(&self.id).set_enabled(enabled);
     }
 
-    /// The mixer bus the voice plays on; zero is the master bus.
+    /// The mixer bus the voice plays on.
     ///
     /// A bus can only be chosen when a voice starts, so changing it restarts
     /// the voice on the next tick -- audible as a gap if the surface is playing.
-    pub fn set_audio_bus(&mut self, bus: u32) {
+    #[cfg(feature = "audio")]
+    pub fn set_audio_bus(&mut self, bus: acacia_audio::AudioBusId) {
         self.state.audio_settings_mut(&self.id).set_bus(bus);
     }
 
     /// What the voice is worth when the mixer runs out of them. Chosen when a
     /// voice starts, so changing it restarts the voice the way the bus does.
-    pub fn set_audio_priority(&mut self, priority: u8) {
+    #[cfg(feature = "audio")]
+    pub fn set_audio_priority(&mut self, priority: acacia_audio::AudioPriority) {
         self.state.audio_settings_mut(&self.id).set_priority(priority);
     }
 

@@ -231,14 +231,14 @@ fn seek_moves_the_reported_position_even_while_the_bus_is_paused() {
         &clip,
         VoiceStart {
             monitor: Some(monitor.clone()),
-            bus: BusId(1),
+            bus: AudioBusId(1),
             ..VoiceStart::default()
         },
     );
     render_mono(&mut mixer, 10);
     mixer
         .apply_command(AudioCommand::SetBusPause {
-            bus_id: BusId(1),
+            bus_id: AudioBusId(1),
             paused: true,
         })
         .unwrap();
@@ -249,7 +249,7 @@ fn seek_moves_the_reported_position_even_while_the_bus_is_paused() {
 
     mixer
         .apply_command(AudioCommand::SetBusPause {
-            bus_id: BusId(1),
+            bus_id: AudioBusId(1),
             paused: false,
         })
         .unwrap();

@@ -51,10 +51,15 @@ pub struct AudioVoiceId(pub u32);
 pub struct AudioEventId(pub u32);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct BusId(pub u32);
+pub struct AudioBusId(pub u32);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct VcaId(pub u32);
+
+/// What a voice is worth when the mixer runs out of voices; a higher value is
+/// kept longer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct AudioPriority(pub u8);
 
 impl fmt::Display for AudioVoiceId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -62,9 +67,23 @@ impl fmt::Display for AudioVoiceId {
     }
 }
 
-impl fmt::Display for BusId {
+impl fmt::Display for AudioBusId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "BusId({})", self.0)
+        write!(f, "AudioBusId({})", self.0)
+    }
+}
+
+/// The C ABI passes a bus by its raw value.
+impl From<u32> for AudioBusId {
+    fn from(value: u32) -> Self {
+        Self(value)
+    }
+}
+
+/// The C ABI passes a priority by its raw value.
+impl From<u8> for AudioPriority {
+    fn from(value: u8) -> Self {
+        Self(value)
     }
 }
 

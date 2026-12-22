@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::AudioEvents;
 use acacia_audio_clock::{AudioEffect, AudioEffectTargetKind, Quantization};
 use acacia_audio_core::AudioEventId;
-use acacia_audio_core::{AudioError, AudioVoiceId, BusId, VcaId};
+use acacia_audio_core::{AudioBusId, AudioError, AudioVoiceId, VcaId};
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_effects::{effects::AudioEffectConfig, effects::AudioEffectParameterValue};
 use acacia_audio_source_graph::GraphValue;
@@ -72,25 +72,25 @@ pub enum AudioLiveEdit {
         voice: AudioVoiceId,
     },
     BusVolume {
-        bus: BusId,
+        bus: AudioBusId,
         volume: f32,
         fade: Fade,
     },
     BusMute {
-        bus: BusId,
+        bus: AudioBusId,
         muted: bool,
     },
     BusSolo {
-        bus: BusId,
+        bus: AudioBusId,
         soloed: bool,
     },
     BusPause {
-        bus: BusId,
+        bus: AudioBusId,
         paused: bool,
     },
     BusSend {
-        source: BusId,
-        target: BusId,
+        source: AudioBusId,
+        target: AudioBusId,
         level: f32,
         tap: AudioSendTap,
     },

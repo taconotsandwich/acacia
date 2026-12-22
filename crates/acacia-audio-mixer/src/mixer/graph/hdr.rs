@@ -14,7 +14,7 @@ use acacia_audio_capture_api::FadeState;
 
 use crate::{BusHdrInspection, HdrConfig, HdrReleaseMode};
 use acacia_audio_core::memory::buffer::DspBuffer;
-use acacia_audio_core::{AudioError, AudioMemory, BusId};
+use acacia_audio_core::{AudioBusId, AudioError, AudioMemory};
 
 /// Frames between the levels a window reads. Voices interpolate the gain across
 /// them, so window movement does not depend on how a callback cuts its blocks.
@@ -52,7 +52,7 @@ impl HdrMeter {
         self.publish(None, 0.0);
     }
 
-    pub fn read(&self, bus: BusId) -> Option<BusHdrInspection> {
+    pub fn read(&self, bus: AudioBusId) -> Option<BusHdrInspection> {
         let ratio = f32::from_bits(self.ratio.load(Ordering::Relaxed));
         (ratio != 0.0).then(|| BusHdrInspection {
             bus,
@@ -319,7 +319,7 @@ impl VoiceWindows<'_> {
 }
 
 impl BusGraph {
-    pub(crate) fn set_hdr(&mut self, bus: BusId, config: Option<HdrConfig>) {
+    pub(crate) fn set_hdr(&mut self, bus: AudioBusId, config: Option<HdrConfig>) {
         if let Some(index) = self.layout.index(bus) {
             self.hdr.windows[index].config = config;
             self.hdr.active = true;

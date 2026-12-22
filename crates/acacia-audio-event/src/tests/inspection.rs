@@ -1,5 +1,5 @@
 use acacia_audio_clock::Fade;
-use acacia_audio_core::{BusId, clip::AudioClip};
+use acacia_audio_core::{AudioBusId, clip::AudioClip};
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 
 use acacia_audio_bank::AudioBankAssetKind;
@@ -35,19 +35,19 @@ fn inspection_owns_values_preserves_effect_order_and_does_not_send_commands() {
         .unwrap();
     audio.set_effect_param(effect, 3, &[3, 7][..]).unwrap();
     let first = mixer
-        .add_effect(BusId(0), &AudioEffectConfig::Gain { gain_db: 0.0 })
+        .add_effect(AudioBusId(0), &AudioEffectConfig::Gain { gain_db: 0.0 })
         .unwrap();
     let second = mixer
-        .add_effect(BusId(0), &AudioEffectConfig::Pan { pan: 0.0 })
+        .add_effect(AudioBusId(0), &AudioEffectConfig::Pan { pan: 0.0 })
         .unwrap();
     mixer.move_effect(second, 0).unwrap();
     let detector = mixer
         .add_effect(
-            BusId(0),
+            AudioBusId(0),
             &AudioEffectConfig::for_kind(AudioEffectKind::MultibandDynamics).unwrap(),
         )
         .unwrap();
-    mixer.set_effect_sidechain(detector, Some(BusId(0))).unwrap();
+    mixer.set_effect_sidechain(detector, Some(AudioBusId(0))).unwrap();
     let bank = audio.banks().create("owned").unwrap();
     let clip_id = "01234567-89ab-cdef-0123-456789abcdef".parse().unwrap();
     let graph_id = "fedcba98-7654-3210-fedc-ba9876543210".parse().unwrap();
@@ -87,7 +87,7 @@ fn inspection_owns_values_preserves_effect_order_and_does_not_send_commands() {
             .collect::<Vec<_>>(),
         [second, first, detector]
     );
-    assert_eq!(snapshot.buses[0].effects[2].sidechain, Some(BusId(0)));
+    assert_eq!(snapshot.buses[0].effects[2].sidechain, Some(AudioBusId(0)));
     let parameters = &snapshot.voices[0].effects[0].parameters;
     assert_eq!(parameters[3].value, AudioEffectParameterValue::Data(vec![3, 7].into()));
     assert!(matches!(

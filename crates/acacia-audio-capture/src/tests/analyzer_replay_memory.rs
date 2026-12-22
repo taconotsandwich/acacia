@@ -23,7 +23,7 @@ fn commands() -> Vec<AudioCommandRecord<MixerCaptureDocument>> {
         application: None,
         command: RecordedAudioCommand::Analyzer {
             command: Box::new(crate::RecordedAnalyzerCommand {
-                target: acacia_audio_clock::AudioEffectTargetKind::Bus(acacia_audio_core::BusId(0)),
+                target: acacia_audio_clock::AudioEffectTargetKind::Bus(acacia_audio_core::AudioBusId(0)),
                 slot: 0,
                 analyzer: Some(recorded()),
             }),

@@ -44,7 +44,7 @@ pub struct MultibandDynamics {
     detector_upper: Crossover,
     detector_low_phase: Crossover,
     top: TopBand,
-    sidechain: Option<acacia_audio_core::BusId>,
+    sidechain: Option<acacia_audio_core::AudioBusId>,
     envelopes: [f32; 3],
     attack: [f32; 3],
     release: [f32; 3],
@@ -313,11 +313,11 @@ impl AudioEffectProcessor for MultibandDynamics {
         self.recompute();
     }
 
-    fn sidechain(&self) -> Option<acacia_audio_core::BusId> {
+    fn sidechain(&self) -> Option<acacia_audio_core::AudioBusId> {
         self.sidechain
     }
 
-    fn set_sidechain(&mut self, key: Option<acacia_audio_core::BusId>) -> bool {
+    fn set_sidechain(&mut self, key: Option<acacia_audio_core::AudioBusId>) -> bool {
         if self.sidechain != key {
             self.sidechain = key;
             self.lookahead.set_key_delay(key.is_some());

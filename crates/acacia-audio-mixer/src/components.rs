@@ -1,4 +1,4 @@
-use acacia_audio_core::{AudioClip, AudioVoiceId, BusId};
+use acacia_audio_core::{AudioBusId, AudioClip, AudioVoiceId};
 use acacia_audio_spatial::SpatialParams;
 use acacia_audio_spatial::spatial::attenuation::AudioAttenuationMode;
 use acacia_core::AssetId;
@@ -11,7 +11,7 @@ pub struct AudioSourceSettings {
     pub sound_id: Option<AssetId>,
     pub sound: Option<Handle<AudioClip>>,
     pub instances: Vec<AudioVoiceId>,
-    pub bus: BusId,
+    pub bus: AudioBusId,
     pub volume: f32,
     pub playback_rate: f32,
     /// Initial processing settings for new voices. Live voices keep their
@@ -35,7 +35,7 @@ impl Default for AudioSourceSettings {
             sound_id: None,
             sound: None,
             instances: Vec::new(),
-            bus: BusId(0),
+            bus: AudioBusId(0),
             volume: 1.0,
             playback_rate: 1.0,
             time_stretch: Default::default(),

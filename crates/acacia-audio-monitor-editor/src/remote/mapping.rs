@@ -4,8 +4,8 @@
 
 use acacia_audio::HdrConfig;
 use acacia_audio::{
-    AudioEffect, AudioEffectKind, AudioEffectParameterValue, AudioEffectTargetKind, AudioEventId, AudioEventInspection,
-    AudioInspection, AudioLiveEdit, AudioSendTap, BusId, ParameterKind,
+    AudioBusId, AudioEffect, AudioEffectKind, AudioEffectParameterValue, AudioEffectTargetKind, AudioEventId,
+    AudioEventInspection, AudioInspection, AudioLiveEdit, AudioSendTap, ParameterKind,
 };
 use serde_json::Value;
 
@@ -214,14 +214,18 @@ pub fn map_edit(edit: &AudioLiveEdit, mix: &AudioInspection, event_asset: &Event
     }
 }
 
-fn bus_name(mix: &AudioInspection, bus: BusId) -> Option<String> {
+fn bus_name(mix: &AudioInspection, bus: AudioBusId) -> Option<String> {
     mix.buses
         .iter()
         .find(|held| held.id == bus)
         .map(|held| held.path.clone())
 }
 
-fn bus_target(mix: &AudioInspection, bus: BusId, make: impl FnOnce(String) -> (RemoteTarget, RemoteValue)) -> Mapped {
+fn bus_target(
+    mix: &AudioInspection,
+    bus: AudioBusId,
+    make: impl FnOnce(String) -> (RemoteTarget, RemoteValue),
+) -> Mapped {
     match bus_name(mix, bus) {
         Some(name) => {
             let (target, value) = make(name);
@@ -318,7 +322,7 @@ fn map_mix(mix: &AudioInspection, edit: &Value) -> Option<Mapped> {
     if edit.get("operation")?.as_str()? != "bus_hdr" {
         return None;
     }
-    let bus: BusId = serde_json::from_value(edit.get("bus")?.clone()).ok()?;
+    let bus: AudioBusId = serde_json::from_value(edit.get("bus")?.clone()).ok()?;
     let window: Option<HdrConfig> = serde_json::from_value(edit.get("config")?.clone()).ok()?;
     Some(bus_target(mix, bus, |bus| {
         (RemoteTarget::BusWindow { bus }, RemoteValue::Window(window))

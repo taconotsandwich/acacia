@@ -5,7 +5,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use acacia_audio::{AudioCommandCaptureLog, BusId};
+use acacia_audio::{AudioBusId, AudioCommandCaptureLog};
 use serde::{Deserialize, Serialize};
 
 use acacia_audio_session_editor::live::LiveObservation;
@@ -78,7 +78,7 @@ impl ProfileLook {
             master_peak: snapshot
                 .buses
                 .iter()
-                .find(|bus| bus.id == BusId(0))
+                .find(|bus| bus.id == AudioBusId(0))
                 .map_or(0.0, |bus| bus.meter.peak_level()),
         }
     }

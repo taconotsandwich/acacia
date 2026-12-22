@@ -20,7 +20,7 @@ impl MixerEngine {
         let mut previous = [None; MAX_CONFIG_SENDS + MAX_DYNAMIC_SENDS];
         previous[..self.graph.layout.sends.len()].copy_from_slice(&self.graph.layout.sends);
         let mut desired = [acacia_audio_voice::voice::routing::VoiceSend {
-            bus: acacia_audio_core::BusId(0),
+            bus: acacia_audio_core::AudioBusId(0),
             level: 0.0,
             tap: acacia_audio_clock::AudioSendTap::PreFader,
         }; acacia_audio_voice::voice::routing::MAX_VOICE_SENDS];

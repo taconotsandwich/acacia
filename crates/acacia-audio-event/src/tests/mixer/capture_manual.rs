@@ -1,6 +1,6 @@
 use crate::AudioPlugin;
 use acacia_app::App;
-use acacia_audio_core::{AudioClip, BusId};
+use acacia_audio_core::{AudioBusId, AudioClip};
 use acacia_audio_device::{Audio, AudioMixer, AudioState};
 use acacia_audio_mixer::mixer::capture::AudioCaptureOptions;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
@@ -23,7 +23,7 @@ fn manual_render_captures_every_sample_through_a_ring_smaller_than_one_block() {
     app.world
         .resource_mut::<AudioMixer>()
         .start_capture(
-            BusId(0),
+            AudioBusId(0),
             &file.0,
             &AudioCaptureOptions {
                 buffer_ms: 1,
@@ -42,7 +42,7 @@ fn manual_render_captures_every_sample_through_a_ring_smaller_than_one_block() {
     let status = app
         .world
         .resource_mut::<AudioMixer>()
-        .stop_capture(BusId(0))
+        .stop_capture(AudioBusId(0))
         .unwrap()
         .unwrap();
     assert_eq!(status.frames as usize * 2, expected.len());

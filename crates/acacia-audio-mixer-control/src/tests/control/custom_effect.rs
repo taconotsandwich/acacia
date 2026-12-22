@@ -4,7 +4,7 @@
 
 use crate::control::custom_effect_workload::{Harness, MASTER, Scale, override_gain};
 use acacia_audio_clock::Fade;
-use acacia_audio_core::{AudioError, BusId};
+use acacia_audio_core::{AudioBusId, AudioError};
 use acacia_audio_effects::{
     effects::AudioEffectConfig, effects::AudioEffectKind, effects::AudioEffectParameterInfo,
     effects::AudioEffectProcessor,
@@ -210,7 +210,7 @@ fn a_full_bus_an_unknown_bus_and_a_mislabelled_effect_are_refused() {
         })
     ));
     assert!(matches!(
-        h.mixer.add_custom_effect(BusId(99), |_, _, _| Scale::boxed()),
+        h.mixer.add_custom_effect(AudioBusId(99), |_, _, _| Scale::boxed()),
         Err(AudioError::InvalidBus(_))
     ));
     assert!(h.receiver.is_empty());

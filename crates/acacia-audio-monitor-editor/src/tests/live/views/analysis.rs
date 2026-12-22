@@ -4,7 +4,7 @@
 use std::time::{Duration, Instant};
 
 use acacia_audio::{
-    AudioInspection, AudioSpectrumOptions, AudioSpectrumWindow, BusAnalysisInspection, BusId, LoudnessInspection,
+    AudioBusId, AudioInspection, AudioSpectrumOptions, AudioSpectrumWindow, BusAnalysisInspection, LoudnessInspection,
     MixInspection, SpectrumInspection,
 };
 
@@ -17,7 +17,7 @@ use acacia_audio_session_editor::live::{LiveClient, LiveStatus};
 #[path = "analysis/order.rs"]
 mod order;
 
-const MASTER: BusId = BusId(0);
+const MASTER: AudioBusId = AudioBusId(0);
 
 fn live() -> Option<LiveStatus> {
     Some(LiveStatus::Connected { runtime: 1 })

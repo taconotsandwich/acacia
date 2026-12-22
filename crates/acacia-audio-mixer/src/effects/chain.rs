@@ -82,7 +82,7 @@ impl EffectChain {
         block: ProcessBlock,
         meters: Option<&[EffectMeter; MAX_EFFECTS]>,
         modulation: Option<&acacia_audio_voice::voice::modulation::block::ModulationBlock>,
-        sidechains: impl Fn(acacia_audio_core::BusId) -> Option<acacia_audio_effects::AudioEffectSidechain<'a>>,
+        sidechains: impl Fn(acacia_audio_core::AudioBusId) -> Option<acacia_audio_effects::AudioEffectSidechain<'a>>,
         mut compensation: Option<crate::mixer::compensation::ChainCompensation<'_>>,
     ) {
         for &index in self.order.slots() {

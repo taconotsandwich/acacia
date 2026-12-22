@@ -8,7 +8,7 @@ use acacia_scripting_core::ffi::access::write_resource_optional;
 
 use super::status_from_audio_error;
 use crate::value;
-use acacia_audio_core::{AudioError, BusId};
+use acacia_audio_core::{AudioBusId, AudioError};
 use acacia_audio_device::AudioState;
 use acacia_audio_pcm::managed::ManagedSubscriptions;
 use acacia_audio_pcm::push::AudioPcmStream;
@@ -77,7 +77,7 @@ pub unsafe extern "C" fn acacia_audio_pcm_stream_open(
             sample_rate: options.sample_rate,
             channels: options.channels,
             latency_ms: options.latency_ms,
-            bus: BusId(options.bus),
+            bus: AudioBusId(options.bus),
             volume: options.volume,
             priority: options.priority,
             fade_in,

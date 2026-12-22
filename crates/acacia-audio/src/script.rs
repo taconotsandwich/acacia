@@ -29,6 +29,7 @@ pub use acacia_audio_codec::stream::decoder::storage::PreparedDecoder;
 pub use acacia_audio_codec::stream::source::StreamSource;
 #[cfg(feature = "wav")]
 pub use acacia_audio_codec::stream::wav::WavDecoder;
+pub use acacia_audio_core::AudioBusId;
 pub use acacia_audio_core::AudioClip;
 pub use acacia_audio_core::AudioClipLoadType;
 pub use acacia_audio_core::AudioCodec;
@@ -36,6 +37,7 @@ pub use acacia_audio_core::AudioCue;
 pub use acacia_audio_core::AudioInputPermission;
 pub use acacia_audio_core::AudioMemory;
 pub use acacia_audio_core::AudioMemoryCategory;
+pub use acacia_audio_core::AudioPriority;
 pub use acacia_audio_core::AudioRenderState;
 pub use acacia_audio_core::AudioSampleLoop;
 pub use acacia_audio_core::AudioVoiceId;

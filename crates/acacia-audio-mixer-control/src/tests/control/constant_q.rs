@@ -20,24 +20,24 @@ fn a_constant_q_tap_runs_from_its_start_until_its_stop() {
         bands: 12,
         ..Default::default()
     };
-    assert!(!mixer.constant_q_running(BusId(0)));
-    assert!(!mixer.constant_q_running(BusId(9)));
-    mixer.start_constant_q(BusId(0), &options).unwrap();
-    assert!(mixer.constant_q_running(BusId(0)));
+    assert!(!mixer.constant_q_running(AudioBusId(0)));
+    assert!(!mixer.constant_q_running(AudioBusId(9)));
+    mixer.start_constant_q(AudioBusId(0), &options).unwrap();
+    assert!(mixer.constant_q_running(AudioBusId(0)));
     assert!(matches!(
         receiver.try_recv(),
         Ok(AudioCommand::SetBusAnalyzer {
-            bus: BusId(0),
+            bus: AudioBusId(0),
             slot: SLOT,
             analyzer: Some(_)
         })
     ));
-    mixer.stop_constant_q(BusId(0)).unwrap();
-    assert!(!mixer.constant_q_running(BusId(0)));
+    mixer.stop_constant_q(AudioBusId(0)).unwrap();
+    assert!(!mixer.constant_q_running(AudioBusId(0)));
     assert!(matches!(
         receiver.try_recv(),
         Ok(AudioCommand::SetBusAnalyzer {
-            bus: BusId(0),
+            bus: AudioBusId(0),
             slot: SLOT,
             analyzer: None
         })

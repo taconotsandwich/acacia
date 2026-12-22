@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioClip, AudioClock, AudioMixer, AudioPlugin, Audio, engine::AudioState, BusId, AudioPlayOptions,
+    AudioClip, AudioClock, AudioMixer, AudioPlugin, Audio, engine::AudioState, AudioBusId, AudioPlayOptions,
 };
 use acacia_loader::plugin::AssetLoaderPlugin;
 use wasm_bindgen::prelude::*;
@@ -71,7 +71,7 @@ pub fn status() -> String {
     let state = AudioState::of(&state_audio);
         let clock = &app.world.resource::<AudioClock>().0;
         let diagnostics = state.diagnostics();
-        let meter = app.world.resource::<AudioMixer>().bus_meter(BusId(0)).expect("master meter");
+        let meter = app.world.resource::<AudioMixer>().bus_meter(AudioBusId(0)).expect("master meter");
         format!(
             r#"{{"alive":true,"resumed":{},"samples":{},"rate":{},"peak":{},"callbackDeadlineMisses":{},"outputStarvations":{},"outputUnderrunFrames":{},"starvations":{},"producerDelays":{},"producerProbes":{},"position":{}}}"#,
             state.web_autoplay_resumed(), clock.current_samples(), clock.sample_rate(),
@@ -114,7 +114,7 @@ fn producer_probe(delayed: bool) -> Result<(), JsValue> {
         .map_err(|error| JsValue::from_str(&error.to_string()))?;
         state
             .try_send(acacia_audio::AudioCommand::SetBusEffect {
-                bus: BusId(0),
+                bus: AudioBusId(0),
                 slot: 0,
                 bypass: false,
                 effect: Some(effect),

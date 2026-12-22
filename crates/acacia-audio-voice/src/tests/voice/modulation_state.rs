@@ -23,7 +23,7 @@ fn sources() -> [ModulatorSource; 4] {
             release: 0.5,
         },
         ModulatorSource::Sidechain {
-            key_bus: acacia_audio_core::BusId(9),
+            key_bus: acacia_audio_core::AudioBusId(9),
             attack: 0.013,
             release: 0.137,
             floor_db: -40.0,

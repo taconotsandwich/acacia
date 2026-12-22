@@ -1,7 +1,7 @@
 use crate::AudioState;
 use acacia_audio_clock::AudioSendTap;
 use acacia_audio_clock::Fade;
-use acacia_audio_core::{AudioError, AudioVoiceId, BusId};
+use acacia_audio_core::{AudioBusId, AudioError, AudioVoiceId};
 use acacia_audio_mixer::config::AudioSendConfig;
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
@@ -21,9 +21,9 @@ const WINDOW: HdrConfig = HdrConfig {
     release_mode: HdrReleaseMode::Exponential,
 };
 const FULL_SCALE_REDUCTION_DB: f32 = 9.0;
-const MASTER: BusId = BusId(0);
-const MUSIC: BusId = BusId(1);
-const SFX: BusId = BusId(2);
+const MASTER: AudioBusId = AudioBusId(0);
+const MUSIC: AudioBusId = AudioBusId(1);
+const SFX: AudioBusId = AudioBusId(2);
 
 struct Mix {
     audio: AudioState,
@@ -48,7 +48,7 @@ impl Mix {
         Self { audio, mixer, receiver }
     }
 
-    fn tone(&mut self, frequency: f64, volume: f32, bus: BusId) -> AudioVoiceId {
+    fn tone(&mut self, frequency: f64, volume: f32, bus: AudioBusId) -> AudioVoiceId {
         self.audio
             .play_oscillator(
                 AudioOscillatorOptions {
@@ -79,7 +79,7 @@ impl Mix {
         output
     }
 
-    fn reduction(&self, bus: BusId) -> f32 {
+    fn reduction(&self, bus: AudioBusId) -> f32 {
         let index = self.mixer.graph.layout.index(bus).unwrap();
         self.mixer.graph.hdr.reduction_db(index)
     }
@@ -393,7 +393,7 @@ fn hdr_graph_reset_clears_every_window() {
 fn hdr_api_refuses_unknown_buses_and_invalid_windows() {
     let mut mix = Mix::new();
     assert!(matches!(
-        mix.audio.set_bus_hdr(BusId(999), Some(WINDOW)),
+        mix.audio.set_bus_hdr(AudioBusId(999), Some(WINDOW)),
         Err(AudioError::InvalidBus(_))
     ));
     assert!(

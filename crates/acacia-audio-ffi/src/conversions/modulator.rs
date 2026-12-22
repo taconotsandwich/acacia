@@ -1,7 +1,7 @@
 use crate::ffi_types::FfiAudioModulatorHandle;
+use acacia_audio_core::AudioBusId;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::AudioVoiceId;
-use acacia_audio_core::BusId;
 use acacia_audio_voice::voice::modulation::AudioModulation;
 use acacia_audio_voice::voice::modulation::ModulatorOwner;
 use acacia_ffi_abi::{self as abi, In};
@@ -50,7 +50,7 @@ pub fn resolve(handle: In<'_, FfiAudioModulatorHandle>) -> Result<AudioModulatio
         owner: match handle.kind {
             0 => ModulatorOwner::Voice(AudioVoiceId(handle.owner)),
             1 => ModulatorOwner::Event(AudioEventId(handle.owner)),
-            2 => ModulatorOwner::Bus(BusId(handle.owner)),
+            2 => ModulatorOwner::Bus(AudioBusId(handle.owner)),
             _ => return Err(invalid("invalid modulator owner kind")),
         },
     })

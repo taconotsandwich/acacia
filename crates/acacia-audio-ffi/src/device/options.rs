@@ -172,7 +172,7 @@ pub fn resolve_play_options(
         resolved.looping = defaults.looping;
         if let Some(data) = overlay {
             resolved.listeners = super::listeners::selection(data.listener_mask, data.listener_blend)?;
-            resolved.bus = acacia_audio_core::BusId(data.bus_id);
+            resolved.bus = acacia_audio_core::AudioBusId(data.bus_id);
             resolved.volume = data.volume;
             resolved.playback_rate = data.playback_rate;
             resolved.time_stretch = acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions {
@@ -237,7 +237,7 @@ pub fn resolve_play_options(
         resolved.loop_region = Some(ffi.loop_start..ffi.loop_end);
     }
     if ffi.flags & PLAY_OPT_BUS != 0 {
-        resolved.bus = acacia_audio_core::BusId(ffi.bus_id);
+        resolved.bus = acacia_audio_core::AudioBusId(ffi.bus_id);
     }
     if ffi.flags & PLAY_OPT_VOLUME != 0 {
         resolved.volume = ffi.volume;

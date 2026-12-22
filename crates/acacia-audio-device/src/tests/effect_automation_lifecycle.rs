@@ -178,7 +178,8 @@ fn custom_float_parameters_use_the_same_clock_path_and_reject_discrete_types() {
         let mut h = Harness::gain(bus);
         h.effect = if bus {
             h.mixer.remove_effect(h.effect).unwrap();
-            h.mixer.add_custom_effect(BusId(0), |_, _, _| Box::new(Custom::new()))
+            h.mixer
+                .add_custom_effect(AudioBusId(0), |_, _, _| Box::new(Custom::new()))
         } else {
             h.audio.remove_effect(h.effect).unwrap();
             h.audio.add_custom_effect(h.voice, |_, _, _| Box::new(Custom::new()))

@@ -150,7 +150,7 @@ pub unsafe extern "C" fn acacia_audio_bus_apply_preset(bus: u32, preset: In<'_, 
         };
         super::mixer::mutate(|mixer| {
             let (preset, _storage) = preset.resolve(mixer.memory())?;
-            mixer.apply_preset(acacia_audio_core::BusId(bus), &preset)
+            mixer.apply_preset(acacia_audio_core::AudioBusId(bus), &preset)
         })
     })
 }
@@ -160,7 +160,7 @@ pub unsafe extern "C" fn acacia_audio_bus_apply_preset(bus: u32, preset: In<'_, 
 pub extern "C" fn acacia_audio_bus_get_preset_load_state(bus: u32) -> i32 {
     acacia_ffi_abi::guard(|| {
         load_code(acacia_audio_clock::AudioEffectTargetKind::Bus(
-            acacia_audio_core::BusId(bus),
+            acacia_audio_core::AudioBusId(bus),
         ))
     })
 }
@@ -175,7 +175,7 @@ pub unsafe extern "C" fn acacia_audio_bus_get_preset_error(bus: u32, out: *mut u
         // bytes, as this export's contract states.
         unsafe {
             load_error(
-                acacia_audio_clock::AudioEffectTargetKind::Bus(acacia_audio_core::BusId(bus)),
+                acacia_audio_clock::AudioEffectTargetKind::Bus(acacia_audio_core::AudioBusId(bus)),
                 out,
                 capacity,
             )

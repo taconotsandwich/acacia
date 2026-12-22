@@ -95,7 +95,7 @@ pub(crate) fn audio_world(markup: &str) -> (acacia_app::App, acacia_core::Entity
 
 #[cfg(all(feature = "audio", feature = "ui"))]
 /// The voice this world's one surface holds, and what it was last told.
-pub(crate) fn voice(world: &World) -> Option<(u32, f32, u32, u8)> {
+pub(crate) fn voice(world: &World) -> Option<(u32, f32, acacia_audio::AudioBusId, acacia_audio::AudioPriority)> {
     let state = world.resource::<VideoState>();
     let session = state.sessions.values().next().expect("session");
     session

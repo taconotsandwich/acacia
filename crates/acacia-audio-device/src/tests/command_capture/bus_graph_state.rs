@@ -62,17 +62,25 @@ fn graph() -> Box<BusGraph> {
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();
-    assert!(graph.layout.set_send(BusId(41), BusId(0), 0.25, AudioSendTap::PreFader));
     assert!(
         graph
             .layout
-            .set_send(BusId(41), BusId(9), 0.47, AudioSendTap::PostFader)
+            .set_send(AudioBusId(41), AudioBusId(0), 0.25, AudioSendTap::PreFader)
     );
-    assert!(graph.layout.set_send(BusId(41), BusId(0), 0.0, AudioSendTap::PreFader));
+    assert!(
+        graph
+            .layout
+            .set_send(AudioBusId(41), AudioBusId(9), 0.47, AudioSendTap::PostFader)
+    );
+    assert!(
+        graph
+            .layout
+            .set_send(AudioBusId(41), AudioBusId(0), 0.0, AudioSendTap::PreFader)
+    );
     assert!(graph.layout.set_sidechain(
-        BusId(41),
+        AudioBusId(41),
         Some(SidechainDuck {
-            key_bus: BusId(23),
+            key_bus: AudioBusId(23),
             threshold_db: -24.0,
             ratio: 3.5,
             attack_ms: 0.71,
@@ -122,7 +130,7 @@ fn graph() -> Box<BusGraph> {
             amount: -3.0,
         },
         source: ModulatorSource::Sidechain {
-            key_bus: BusId(0),
+            key_bus: AudioBusId(0),
             attack: 0.001,
             release: 0.03,
             floor_db: -40.0,
@@ -250,7 +258,7 @@ fn command_capture_bus_checkpoint_rejects_malformed_histories_and_routing() {
                     tap: AudioSendTap::PreFader,
                 })
             }
-            3 => broken.sidechains[1].as_mut().unwrap().key_bus = BusId(999),
+            3 => broken.sidechains[1].as_mut().unwrap().key_bus = AudioBusId(999),
             4 => broken.sidechains[1].as_mut().unwrap().ratio = 0.1,
             5 => {
                 broken.sidechains.pop();
@@ -287,7 +295,7 @@ fn command_capture_replays_graph_with_preexisting_history_and_later_runtime_edit
         .play(
             &clip(),
             &AudioPlayOptions {
-                bus: BusId(41),
+                bus: AudioBusId(41),
                 looping: true,
                 ..Default::default()
             },
@@ -296,7 +304,7 @@ fn command_capture_replays_graph_with_preexisting_history_and_later_runtime_edit
     run.render(37);
     run.audio
         .try_send(AudioCommand::SetBusSolo {
-            bus_id: BusId(9),
+            bus_id: AudioBusId(9),
             soloed: true,
         })
         .unwrap();

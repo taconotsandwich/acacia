@@ -175,7 +175,7 @@ impl<'a> PresetInput<'a> {
         }
         for send in self.sends {
             preset.sends.push(VoiceSend {
-                bus: acacia_audio_core::BusId(send.bus),
+                bus: acacia_audio_core::AudioBusId(send.bus),
                 level: send.level,
                 tap: if send.pre_fader == 0 {
                     AudioSendTap::PostFader
@@ -208,7 +208,7 @@ unsafe fn copy_effect(effect: &FfiAudioEffectPreset) -> Result<AudioEffectPreset
     } else {
         let mut config = AudioEffectConfig::for_kind(kind)?;
         if let AudioEffectConfig::MultibandDynamics { sidechain, .. } = &mut config {
-            *sidechain = (effect.has_sidechain != 0).then_some(acacia_audio_core::BusId(effect.sidechain));
+            *sidechain = (effect.has_sidechain != 0).then_some(acacia_audio_core::AudioBusId(effect.sidechain));
         }
         #[cfg(feature = "convolution")]
         if let AudioEffectConfig::ConvolutionReverb { ir, .. } = &mut config {

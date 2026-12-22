@@ -14,7 +14,7 @@ fn command_replay_file_export_retries_after_io_failure_and_retains_the_capture()
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     run.control
         .start_capture(
-            BusId(0),
+            AudioBusId(0),
             &source,
             &acacia_audio_mixer::mixer::capture::AudioCaptureOptions {
                 format: acacia_audio_pcm::AudioCaptureFormat::Float32,
@@ -24,9 +24,9 @@ fn command_replay_file_export_retries_after_io_failure_and_retains_the_capture()
         .unwrap();
     run.play();
     run.render(37);
-    run.control.set_capture_paused(BusId(0), true).unwrap();
+    run.control.set_capture_paused(AudioBusId(0), true).unwrap();
     run.render(7);
-    run.control.stop_capture(BusId(0)).unwrap();
+    run.control.stop_capture(AudioBusId(0)).unwrap();
     run.render(1);
     capture.stop();
     let log = capture.snapshot();

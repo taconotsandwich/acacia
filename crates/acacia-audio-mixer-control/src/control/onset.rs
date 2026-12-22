@@ -5,7 +5,7 @@ const SLOT: usize = 5 + acacia_audio_pcm::MAX_SUBSCRIPTIONS;
 
 impl<H: ControlHost> AudioMixer<H> {
     /// Analyze post-fader audio downmixed to mono, with a bounded queue of detected attacks.
-    pub fn start_onset(&mut self, bus: BusId, options: &OnsetOptions) -> Result<(), AudioError> {
+    pub fn start_onset(&mut self, bus: AudioBusId, options: &OnsetOptions) -> Result<(), AudioError> {
         let index = self.bus_index(bus)?;
         let analyzer = OnsetAnalyzer::new(options, self.resources.sample_rate, Some(&self.memory))?;
         let shared = analyzer.shared();
@@ -18,7 +18,7 @@ impl<H: ControlHost> AudioMixer<H> {
         Ok(())
     }
 
-    pub fn stop_onset(&mut self, bus: BusId) -> Result<(), AudioError> {
+    pub fn stop_onset(&mut self, bus: AudioBusId) -> Result<(), AudioError> {
         let index = self.bus_index(bus)?;
         if self.buses[index].onset.is_none() {
             return Ok(());
@@ -32,7 +32,7 @@ impl<H: ControlHost> AudioMixer<H> {
         Ok(())
     }
 
-    pub fn reset_onset(&self, bus: BusId) -> Result<(), AudioError> {
+    pub fn reset_onset(&self, bus: AudioBusId) -> Result<(), AudioError> {
         let index = self.bus_index(bus)?;
         if let Some(shared) = &self.buses[index].onset {
             shared.request_reset();
@@ -40,18 +40,18 @@ impl<H: ControlHost> AudioMixer<H> {
         Ok(())
     }
 
-    pub fn onset_running(&self, bus: BusId) -> bool {
+    pub fn onset_running(&self, bus: AudioBusId) -> bool {
         self.bus(bus).is_some_and(|info| info.onset.is_some())
     }
 
-    pub fn onset(&self, bus: BusId) -> Option<OnsetSnapshot> {
+    pub fn onset(&self, bus: AudioBusId) -> Option<OnsetSnapshot> {
         self.bus(bus)
             .and_then(|info| info.onset.as_ref())
             .and_then(|shared| shared.read())
     }
 
     /// Consume the oldest queued onset. Multiple readers share this queue.
-    pub fn poll_onset(&self, bus: BusId) -> Option<OnsetEvent> {
+    pub fn poll_onset(&self, bus: AudioBusId) -> Option<OnsetEvent> {
         self.bus(bus)
             .and_then(|info| info.onset.as_ref())
             .and_then(|shared| shared.poll())

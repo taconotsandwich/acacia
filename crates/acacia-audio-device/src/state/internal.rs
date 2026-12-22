@@ -7,7 +7,7 @@ use crate::processor::AudioProcessors;
 use acacia_audio_clock::transport::RuntimeSender;
 use acacia_audio_clock::{DspClock, Fade};
 use acacia_audio_core::memory::vector::DspVec;
-use acacia_audio_core::{AudioClip, AudioError, AudioVoiceId, BusId};
+use acacia_audio_core::{AudioBusId, AudioClip, AudioError, AudioVoiceId};
 use acacia_audio_io::output::AudioOutputFormat;
 use acacia_audio_io::runtime_control::AudioRuntimeControl;
 use acacia_audio_mixer::backend::AudioBackend;
@@ -134,7 +134,7 @@ pub trait AudioStateInternal: Sized {
     fn service_virtual_rewinds(&mut self);
 
     /// What each live voice last put into the mix, in voice order.
-    fn voice_contributions(&self) -> Vec<(AudioVoiceId, BusId, VoiceContribution)>;
+    fn voice_contributions(&self) -> Vec<(AudioVoiceId, AudioBusId, VoiceContribution)>;
 
     fn bind_processors(&self, processors: &AudioProcessors) -> Result<(), AudioError>;
 
@@ -423,7 +423,7 @@ impl AudioStateInternal for AudioState {
         AudioState::service_virtual_rewinds(self)
     }
 
-    fn voice_contributions(&self) -> Vec<(AudioVoiceId, BusId, VoiceContribution)> {
+    fn voice_contributions(&self) -> Vec<(AudioVoiceId, AudioBusId, VoiceContribution)> {
         AudioState::voice_contributions(self)
     }
 

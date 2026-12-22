@@ -1,8 +1,8 @@
 use super::*;
 use acacia_audio_clock::AudioSendTap;
 use acacia_audio_clock::Quantization;
+use acacia_audio_core::AudioBusId;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_core::BusId;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::EventLayer;
@@ -166,11 +166,11 @@ fn nested_bus_inheritance_keeps_layer_pause_and_seek_on_the_selected_route() {
     h.tick();
     let before = h.events.timeline_position(root);
     assert!((before - 0.01).abs() < 1e-6);
-    h.mixer.set_bus_paused(BusId(1), true).unwrap();
+    h.mixer.set_bus_paused(AudioBusId(1), true).unwrap();
     level(&h.render(480), 0.0);
     h.tick();
     assert_eq!(h.events.timeline_position(root), before);
-    h.mixer.set_bus_paused(BusId(1), false).unwrap();
+    h.mixer.set_bus_paused(AudioBusId(1), false).unwrap();
     h.render(16);
     h.tick();
     h.events.set_timeline_position(root, 0.5).unwrap();
@@ -214,10 +214,10 @@ fn nested_bus_inheritance_applies_effect_and_send_automation_to_the_effective_bu
     let root = begin(&mut h, parent("leaf"));
     h.tick();
     assert_eq!(
-        h.mixer.get_send(BusId(1), BusId(3)),
+        h.mixer.get_send(AudioBusId(1), AudioBusId(3)),
         Some((0.5, AudioSendTap::PostFader))
     );
-    assert!(h.mixer.get_send(BusId(2), BusId(3)).is_none());
+    assert!(h.mixer.get_send(AudioBusId(2), AudioBusId(3)).is_none());
     level(&h.render(16), 0.375); // 0.5 effect * 0.5 parent bus * (dry + 0.5 return).
     let child = h.events.child(root).unwrap().unwrap();
     h.events.set_parameter(child, "level", 0.0).unwrap();

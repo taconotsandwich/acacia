@@ -28,7 +28,7 @@ fn replay_effect_data_updates_admit_to_the_replay_owner_before_dispatch() {
             }
         } else {
             AudioCommand::SetBusEffectParam {
-                bus: BusId(0),
+                bus: AudioBusId(0),
                 slot: 0,
                 index: 0,
                 value,
@@ -65,13 +65,17 @@ fn captured_envelope(initial: bool) -> (AudioCommandCaptureLog, Vec<f32>) {
     let mut run = Run::new();
     let mut control = AudioMixer::new(run.audio.mixer_parts(), &AudioMixerSettings::default()).unwrap();
     if initial {
-        control.start_envelope(BusId(0), &EnvelopeOptions::default()).unwrap();
+        control
+            .start_envelope(AudioBusId(0), &EnvelopeOptions::default())
+            .unwrap();
         run.render(64);
         run.samples.clear();
     }
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     if !initial {
-        control.start_envelope(BusId(0), &EnvelopeOptions::default()).unwrap();
+        control
+            .start_envelope(AudioBusId(0), &EnvelopeOptions::default())
+            .unwrap();
     }
     run.audio.play(&clip(), &AudioPlayOptions::default()).unwrap();
     run.render(32);
@@ -163,7 +167,7 @@ fn replay_recording_exports_keep_the_original_budget_until_the_clip_is_released(
     let mut control = AudioMixer::new(run.audio.mixer_parts(), &AudioMixerSettings::default()).unwrap();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     let recording = control
-        .start_recording(BusId(0), AudioRecordingOptions { max_frames: 16 })
+        .start_recording(AudioBusId(0), AudioRecordingOptions { max_frames: 16 })
         .unwrap();
     run.audio.play(&clip(), &AudioPlayOptions::default()).unwrap();
     run.render(32);

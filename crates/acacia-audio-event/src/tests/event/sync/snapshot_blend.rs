@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_core::BusId;
+use acacia_audio_core::AudioBusId;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::event::snapshot::ActiveSnapshot;
 use acacia_audio_mixer::event::snapshot::AudioSnapshot;
@@ -151,8 +151,8 @@ fn effect_snapshot(name: &str, priority: u8, slot: u8, value: f32) -> AudioSnaps
 
 fn with_gain_effects(h: &mut Harness) {
     let gain = AudioEffectConfig::Gain { gain_db: 0.0 };
-    h.mixer.set_effect(BusId(0), 0, Some(&gain)).unwrap();
-    h.mixer.set_effect(BusId(0), 1, Some(&gain)).unwrap();
+    h.mixer.set_effect(AudioBusId(0), 0, Some(&gain)).unwrap();
+    h.mixer.set_effect(AudioBusId(0), 1, Some(&gain)).unwrap();
 }
 
 /// The value of the first gain effect once the engine has this tick's commands.

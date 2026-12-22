@@ -97,7 +97,7 @@ fn command_capture_replays_file_pcm_pauses_drops_encoding_and_speaker_order() {
             let capture = run.audio.capture_commands(Default::default()).unwrap();
             mixer
                 .start_capture(
-                    BusId(0),
+                    AudioBusId(0),
                     scratch.path("original.wav"),
                     &AudioCaptureOptions { format, buffer_ms: 1 },
                 )
@@ -116,11 +116,11 @@ fn command_capture_replays_file_pcm_pauses_drops_encoding_and_speaker_order() {
             for frames in [257, 113, 91] {
                 run.render(frames);
             }
-            mixer.set_capture_paused(BusId(0), true).unwrap();
+            mixer.set_capture_paused(AudioBusId(0), true).unwrap();
             run.render(73);
-            mixer.set_capture_paused(BusId(0), false).unwrap();
+            mixer.set_capture_paused(AudioBusId(0), false).unwrap();
             run.render(377);
-            let native = mixer.stop_capture(BusId(0)).unwrap().unwrap();
+            let native = mixer.stop_capture(AudioBusId(0)).unwrap().unwrap();
             assert!(native.finished && native.error.is_none());
             assert!(native.dropped_frames > 0);
             assert_eq!(native.frames + native.dropped_frames, 838);
@@ -170,7 +170,7 @@ fn command_capture_replays_empty_stopped_paused_and_mismatched_file_taps() {
         acacia_audio_analysis::AudioAnalyzer::reset(&mut tap);
         run.audio
             .try_send(AudioCommand::SetBusAnalyzer {
-                bus: BusId(0),
+                bus: AudioBusId(0),
                 slot: 2,
                 analyzer: Some(Box::new(tap)),
             })
@@ -214,7 +214,7 @@ fn command_capture_rejects_invalid_file_recipes_and_incomplete_write_decisions()
     .unwrap();
     run.audio
         .try_send(AudioCommand::SetBusAnalyzer {
-            bus: BusId(0),
+            bus: AudioBusId(0),
             slot: 2,
             analyzer: Some(Box::new(tap)),
         })
@@ -312,7 +312,7 @@ fn command_capture_file_observation_exhaustion_preserves_native_writing() {
     .unwrap();
     run.audio
         .try_send(AudioCommand::SetBusAnalyzer {
-            bus: BusId(0),
+            bus: AudioBusId(0),
             slot: 2,
             analyzer: Some(Box::new(tap)),
         })
@@ -368,7 +368,7 @@ fn command_capture_checkpoint_exports_existing_file_taps_without_their_earlier_p
         let mut mixer = AudioMixer::new(run.audio.mixer_parts(), &config).unwrap();
         mixer
             .start_capture(
-                BusId(0),
+                AudioBusId(0),
                 scratch.path("original.wav"),
                 &AudioCaptureOptions { format, buffer_ms: 1 },
             )
@@ -384,16 +384,16 @@ fn command_capture_checkpoint_exports_existing_file_taps_without_their_earlier_p
             )
             .unwrap();
         run.render(137);
-        let prior = 137 - mixer.capture_status(BusId(0)).unwrap().dropped_frames;
-        mixer.set_capture_paused(BusId(0), true).unwrap();
+        let prior = 137 - mixer.capture_status(AudioBusId(0)).unwrap().dropped_frames;
+        mixer.set_capture_paused(AudioBusId(0), true).unwrap();
         let capture = run.audio.capture_commands(Default::default()).unwrap();
         run.samples.clear();
         run.render(73);
-        mixer.set_capture_paused(BusId(0), false).unwrap();
+        mixer.set_capture_paused(AudioBusId(0), false).unwrap();
         for frames in [117, 293, 37] {
             run.render(frames);
         }
-        let native = mixer.stop_capture(BusId(0)).unwrap().unwrap();
+        let native = mixer.stop_capture(AudioBusId(0)).unwrap().unwrap();
         run.render(19);
         capture.stop();
         let log = capture.snapshot();

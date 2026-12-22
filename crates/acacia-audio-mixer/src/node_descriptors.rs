@@ -16,7 +16,7 @@ use crate::components::AudioSource2D;
 #[cfg(feature = "dimension-3d")]
 use crate::components::AudioSource3D;
 use crate::components::AudioSourceSettings;
-use acacia_audio_core::{AudioClip, BusId};
+use acacia_audio_core::{AudioBusId, AudioClip};
 use acacia_audio_spatial::spatial::attenuation::AudioAttenuationMode;
 
 #[cfg(feature = "dimension-3d")]
@@ -147,7 +147,7 @@ impl DescriptorFieldGroup for AudioSourceSettingsFields {
             sound_id,
             sound,
             instances: Vec::new(),
-            bus: BusId(u32_field(component, table, "Bus", 0)?),
+            bus: AudioBusId(u32_field(component, table, "Bus", 0)?),
             volume: f32_field(component, table, "Volume", 1.0)?,
             playback_rate: f32_field(component, table, "PlaybackRate", 1.0)?,
             time_stretch: time_stretch_field(component, table)?,

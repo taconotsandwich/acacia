@@ -136,7 +136,7 @@ fn signed_automation_cannot_replace_a_gain_curve_even_through_raw_commands() {
     };
     let bus = AudioCommand::SetAutomation {
         prepared: None,
-        target: ClockAutomationTarget::BusGain(BusId(0)),
+        target: ClockAutomationTarget::BusGain(AudioBusId(0)),
         curve,
     };
     let pan = AudioCommand::SetAutomation {
@@ -215,7 +215,7 @@ fn voice_and_bus_gain_automation_are_sample_accurate_across_render_chunks() {
     mixer
         .apply_command(AudioCommand::SetAutomation {
             prepared: None,
-            target: ClockAutomationTarget::BusGain(BusId(0)),
+            target: ClockAutomationTarget::BusGain(AudioBusId(0)),
             curve: AutomationCurve::new(&[point(0, 0.5)], &acacia_audio_core::AudioMemory::default()).unwrap(),
         })
         .unwrap();
@@ -314,7 +314,7 @@ fn fade_curve_replace_render_and_reset_do_not_allocate_or_free() {
     };
     let bus = AudioCommand::SetAutomation {
         prepared: None,
-        target: ClockAutomationTarget::BusGain(BusId(0)),
+        target: ClockAutomationTarget::BusGain(AudioBusId(0)),
         curve: AutomationCurve::new(&[point(0, 0.3)], &acacia_audio_core::AudioMemory::default()).unwrap(),
     };
     let missing = AudioCommand::SetAutomation {

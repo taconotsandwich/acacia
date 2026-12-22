@@ -6,6 +6,10 @@ namespace Acacia.Engine.Tests;
 
 public class AudioEventApiTests
 {
+    private static readonly AudioParameter Mood = new("mood");
+    private static readonly AudioParameter Intensity = new("intensity");
+    private static readonly AudioTransition Chorus = new("chorus");
+
     [Fact]
     public void TransitionStatusReportsUnavailableAndReleasedInstances()
     {
@@ -48,11 +52,11 @@ public class AudioEventApiTests
         var instance = new AudioEventInstance(1);
         Assert.Throws<InvalidOperationException>(() => instance.InheritBus);
         Assert.Throws<InvalidOperationException>(() => instance.InheritBus = true);
-        Assert.Throws<InvalidOperationException>(() => instance.BusName);
+        Assert.Throws<InvalidOperationException>(() => instance.Bus);
         instance.Invalidate();
         Assert.Throws<ObjectDisposedException>(() => instance.InheritBus);
         Assert.Throws<ObjectDisposedException>(() => instance.InheritBus = false);
-        Assert.Throws<ObjectDisposedException>(() => instance.BusName);
+        Assert.Throws<ObjectDisposedException>(() => instance.Bus);
     }
 
     [Fact]
@@ -94,20 +98,22 @@ public class AudioEventApiTests
     public void EventControlsRejectInvalidInputAndReportMissingRuntime()
     {
         var instance = new AudioEventInstance(1);
-        Assert.Throws<ArgumentOutOfRangeException>(() => instance.SetParameter("mood", float.NaN));
-        Assert.Throws<ArgumentException>(() => instance.GetParameter(" "));
-        Assert.Throws<ArgumentException>(() => instance.TriggerTransition(" "));
+        Assert.Throws<ArgumentOutOfRangeException>(() => instance.SetParameter(Mood, float.NaN));
+        Assert.Throws<ArgumentException>(() => new AudioParameter(" "));
+        Assert.Throws<ArgumentNullException>(() => instance.GetParameter(default));
+        Assert.Throws<ArgumentException>(() => new AudioTransition(" "));
+        Assert.Throws<ArgumentNullException>(() => instance.TriggerTransition(default));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            instance.TriggerTransition("chorus", (AudioTransitionLatePolicy)255)
+            instance.TriggerTransition(Chorus, (AudioTransitionLatePolicy)255)
         );
-        Assert.Throws<InvalidOperationException>(() => instance.TriggerTransition("chorus"));
+        Assert.Throws<InvalidOperationException>(() => instance.TriggerTransition(Chorus));
         Assert.Throws<InvalidOperationException>(() =>
-            instance.TriggerTransition("chorus", AudioTransitionLatePolicy.WaitForReady)
+            instance.TriggerTransition(Chorus, AudioTransitionLatePolicy.WaitForReady)
         );
         Assert.Throws<InvalidOperationException>(() =>
-            instance.TriggerTransition("chorus", AudioTransitionLatePolicy.KeepDeadline)
+            instance.TriggerTransition(Chorus, AudioTransitionLatePolicy.KeepDeadline)
         );
-        Assert.Throws<ArgumentException>(() => instance.SetParameterLabel("mood", ""));
+        Assert.Throws<ArgumentException>(() => instance.SetParameterLabel(Mood, ""));
         Assert.Throws<ArgumentOutOfRangeException>(() => instance.Start(Quantization.NextBeatMultiple(0)));
         Assert.Throws<ArgumentOutOfRangeException>(() => instance.Stop(-1));
         Assert.Throws<ArgumentException>(() => instance.SetPlacement(default));
@@ -115,8 +121,11 @@ public class AudioEventApiTests
         Assert.Throws<ArgumentOutOfRangeException>(() => instance.TimelinePosition = -1);
         Assert.Throws<ArgumentOutOfRangeException>(() => instance.TimelinePosition = double.NaN);
         Assert.Throws<InvalidOperationException>(() => instance.TimelinePosition = 1);
-        Assert.Throws<ArgumentOutOfRangeException>(() => Audio.Audio.SetGlobalParameter("intensity", float.NaN));
-        Assert.Throws<InvalidOperationException>(() => Audio.Audio.GetGlobalParameter("intensity"));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Audio.Audio.SetGlobalParameter(Intensity, float.NaN));
+        Assert.Throws<InvalidOperationException>(() => Audio.Audio.GetGlobalParameter(Intensity));
+        Assert.Throws<ArgumentException>(() =>
+            Audio.Audio.RegisterProgrammerCallback(AssetRef<AudioEventAsset>.Empty, _ => { })
+        );
         Assert.Throws<InvalidOperationException>(() => instance.State);
         Assert.Throws<InvalidOperationException>(() => instance.Dispose());
     }

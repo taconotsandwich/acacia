@@ -50,7 +50,7 @@ pub enum ModulationTarget {
     /// Multiply an existing route's base level. The phase continues while the
     /// route is absent or solo-muted; adding it later uses the current phase.
     SendLevel {
-        bus: acacia_audio_core::BusId,
+        bus: acacia_audio_core::AudioBusId,
         tap: acacia_audio_clock::AudioSendTap,
     },
     /// Stereo pan or spatial balance, clamped to -1..1 after all slots.
@@ -104,7 +104,11 @@ impl Modulator {
         }
     }
 
-    pub fn send(bus: acacia_audio_core::BusId, tap: acacia_audio_clock::AudioSendTap, source: ModulatorSource) -> Self {
+    pub fn send(
+        bus: acacia_audio_core::AudioBusId,
+        tap: acacia_audio_clock::AudioSendTap,
+        source: ModulatorSource,
+    ) -> Self {
         Self {
             target: ModulationTarget::SendLevel { bus, tap },
             source,
@@ -192,7 +196,7 @@ pub enum ModulatorSource {
     /// are seconds; floor/ceiling map decibels to the output range. Inversion
     /// maps louder keys toward `min`. Missing keys behave as silence.
     Sidechain {
-        key_bus: acacia_audio_core::BusId,
+        key_bus: acacia_audio_core::AudioBusId,
         attack: f32,
         release: f32,
         floor_db: f32,
@@ -342,7 +346,7 @@ impl ModulatorState {
         self.definition.source.bounds()
     }
 
-    pub fn sidechain_bus(&self) -> Option<acacia_audio_core::BusId> {
+    pub fn sidechain_bus(&self) -> Option<acacia_audio_core::AudioBusId> {
         match self.definition.source {
             ModulatorSource::Sidechain { key_bus, .. } => Some(key_bus),
             _ => None,

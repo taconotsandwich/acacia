@@ -11,7 +11,7 @@ const LFO: ModulatorSource = ModulatorSource::Lfo {
 
 fn sidechain(invert: bool) -> ModulatorSource {
     ModulatorSource::Sidechain {
-        key_bus: acacia_audio_core::BusId(3),
+        key_bus: acacia_audio_core::AudioBusId(3),
         attack: 0.0,
         release: 0.0,
         floor_db: -40.0,

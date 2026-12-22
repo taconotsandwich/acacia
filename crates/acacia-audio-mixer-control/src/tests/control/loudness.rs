@@ -4,7 +4,7 @@ use std::sync::Arc;
 use crate::control::AudioMixer;
 use crate::fixture::MixerFixture;
 use acacia_audio_analysis::AudioAnalyzer;
-use acacia_audio_core::{AudioError, AudioVoiceId, BusId};
+use acacia_audio_core::{AudioBusId, AudioError, AudioVoiceId};
 use acacia_audio_mixer::config::{AudioBusConfig, AudioMixerSettings};
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, command::VoiceStart};
@@ -35,7 +35,7 @@ fn controls() -> (AudioMixer<MixerHost>, crossbeam_channel::Receiver<AudioComman
 
 fn take_analyzer(
     receiver: &crossbeam_channel::Receiver<AudioCommand>,
-    expected_bus: BusId,
+    expected_bus: AudioBusId,
     expected_slot: usize,
 ) -> Option<Box<dyn AudioAnalyzer>> {
     match receiver.try_recv().expect("an analyzer command") {
@@ -59,7 +59,7 @@ fn clip(dbfs: f32, seconds: f32) -> Arc<[f32]> {
         .collect()
 }
 
-fn play(engine: &mut MixerEngine, id: u32, bus: BusId, data: Arc<[f32]>) {
+fn play(engine: &mut MixerEngine, id: u32, bus: AudioBusId, data: Arc<[f32]>) {
     engine
         .apply_command(AudioCommand::PlayVoice {
             voice_id: AudioVoiceId(id),
@@ -96,7 +96,7 @@ fn assert_close(actual: f32, expected: f32, tolerance: f32, what: &str) {
 /// the way in; for a sine on both channels the amplitude is at once the
 /// loudness (K-weighting is transparent at 1 kHz) and the true peak, so the
 /// tap has to read this back.
-fn metered_dbfs(engine: &MixerEngine, bus: BusId) -> f32 {
+fn metered_dbfs(engine: &MixerEngine, bus: AudioBusId) -> f32 {
     let meter = engine
         .graph
         .buses
@@ -109,7 +109,7 @@ fn metered_dbfs(engine: &MixerEngine, bus: BusId) -> f32 {
 }
 
 /// The mixer side started a tap and handed its analyzer to `engine`.
-fn tapped(receiver: &crossbeam_channel::Receiver<AudioCommand>, bus: BusId, engine: &mut MixerEngine) {
+fn tapped(receiver: &crossbeam_channel::Receiver<AudioCommand>, bus: AudioBusId, engine: &mut MixerEngine) {
     let analyzer = take_analyzer(receiver, bus, SLOT).expect("an analyzer to install");
     engine
         .apply_command(AudioCommand::SetBusAnalyzer {
@@ -190,12 +190,21 @@ fn a_reset_starts_the_measurement_over() {
 #[test]
 fn unknown_buses_are_refused_and_send_nothing() {
     let (mut mixer, receiver) = controls();
-    assert!(matches!(mixer.start_loudness(BusId(7)), Err(AudioError::InvalidBus(_))));
-    assert!(matches!(mixer.stop_loudness(BusId(7)), Err(AudioError::InvalidBus(_))));
-    assert!(matches!(mixer.reset_loudness(BusId(7)), Err(AudioError::InvalidBus(_))));
-    assert!(mixer.loudness(BusId(7)).is_none());
-    assert!(!mixer.loudness_running(BusId(7)));
-    mixer.reset_loudness(BusId(0)).unwrap();
+    assert!(matches!(
+        mixer.start_loudness(AudioBusId(7)),
+        Err(AudioError::InvalidBus(_))
+    ));
+    assert!(matches!(
+        mixer.stop_loudness(AudioBusId(7)),
+        Err(AudioError::InvalidBus(_))
+    ));
+    assert!(matches!(
+        mixer.reset_loudness(AudioBusId(7)),
+        Err(AudioError::InvalidBus(_))
+    ));
+    assert!(mixer.loudness(AudioBusId(7)).is_none());
+    assert!(!mixer.loudness_running(AudioBusId(7)));
+    mixer.reset_loudness(AudioBusId(0)).unwrap();
     assert!(receiver.is_empty());
 }
 
@@ -206,16 +215,16 @@ fn spectrum_and_loudness_taps_share_a_bus() {
 
     let (mut mixer, receiver) = controls();
     mixer
-        .start_spectrum(BusId(0), &AudioSpectrumOptions::default())
+        .start_spectrum(AudioBusId(0), &AudioSpectrumOptions::default())
         .unwrap();
-    mixer.start_loudness(BusId(0)).unwrap();
-    assert!(take_analyzer(&receiver, BusId(0), 0).is_some());
-    assert!(take_analyzer(&receiver, BusId(0), SLOT).is_some());
-    mixer.stop_spectrum(BusId(0)).unwrap();
-    assert!(take_analyzer(&receiver, BusId(0), 0).is_none());
-    assert!(mixer.loudness_running(BusId(0)));
-    assert!(!mixer.spectrum_running(BusId(0)));
-    mixer.stop_loudness(BusId(0)).unwrap();
-    assert!(take_analyzer(&receiver, BusId(0), SLOT).is_none());
+    mixer.start_loudness(AudioBusId(0)).unwrap();
+    assert!(take_analyzer(&receiver, AudioBusId(0), 0).is_some());
+    assert!(take_analyzer(&receiver, AudioBusId(0), SLOT).is_some());
+    mixer.stop_spectrum(AudioBusId(0)).unwrap();
+    assert!(take_analyzer(&receiver, AudioBusId(0), 0).is_none());
+    assert!(mixer.loudness_running(AudioBusId(0)));
+    assert!(!mixer.spectrum_running(AudioBusId(0)));
+    mixer.stop_loudness(AudioBusId(0)).unwrap();
+    assert!(take_analyzer(&receiver, AudioBusId(0), SLOT).is_none());
     assert!(receiver.is_empty());
 }

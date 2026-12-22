@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::{AudioLiveContext, AudioLiveEditResult, unavailable};
-use acacia_audio_core::{AudioError, BusId};
+use acacia_audio_core::{AudioBusId, AudioError};
 use acacia_audio_device::AudioState;
 use acacia_audio_mixer::schema::hdr::HdrConfig;
 
@@ -9,31 +9,31 @@ use acacia_audio_mixer::schema::hdr::HdrConfig;
 #[serde(tag = "operation", rename_all = "snake_case", deny_unknown_fields)]
 pub enum MixLiveEdit {
     BusHdr {
-        bus: BusId,
+        bus: AudioBusId,
         config: Option<HdrConfig>,
     },
     /// Start reading the bus's spectrum into the inspection; a tap already
     /// running there is replaced.
     #[cfg(feature = "analysis")]
     StartSpectrum {
-        bus: BusId,
+        bus: AudioBusId,
         options: acacia_audio_analysis::AudioSpectrumOptions,
     },
     #[cfg(feature = "analysis")]
     StopSpectrum {
-        bus: BusId,
+        bus: AudioBusId,
     },
     /// Start reading the bus's loudness into the inspection; a tap already
     /// running there is replaced.
     StartLoudness {
-        bus: BusId,
+        bus: AudioBusId,
     },
     StopLoudness {
-        bus: BusId,
+        bus: AudioBusId,
     },
     /// Measure the running tap's loudness from now on.
     ResetLoudness {
-        bus: BusId,
+        bus: AudioBusId,
     },
     /// Start capturing the game's commands, in a game that keeps captures.
     StartCapture,

@@ -4,7 +4,7 @@
 #[cfg(feature = "analysis")]
 use acacia_audio_analysis::{AudioSpectrumOptions, AudioSpectrumSnapshot, AudioSpectrumWindow};
 use acacia_audio_clock::Fade;
-use acacia_audio_core::{AudioVoiceId, BusId, clip::AudioClip};
+use acacia_audio_core::{AudioBusId, AudioVoiceId, clip::AudioClip};
 use acacia_audio_device::{Audio, AudioMixer, AudioState};
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
@@ -23,7 +23,7 @@ const RATE: usize = 48_000;
 const BLOCK: usize = 480;
 /// A bin center of a 2048 sample window, and 32 samples to the cycle.
 const TONE_HZ: f32 = 1500.0;
-const MASTER: BusId = BusId(0);
+const MASTER: AudioBusId = AudioBusId(0);
 
 struct Game {
     world: World,
@@ -111,7 +111,7 @@ impl Game {
         self.inspect_with_runtime().1
     }
 
-    fn reading(&self, bus: BusId) -> BusAnalysisInspection {
+    fn reading(&self, bus: AudioBusId) -> BusAnalysisInspection {
         self.inspect()
             .mix
             .expect("an analyzer runs")

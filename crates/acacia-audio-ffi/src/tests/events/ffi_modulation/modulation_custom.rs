@@ -1,6 +1,6 @@
 use super::*;
 use crate::events::modulator_control::acacia_audio_bus_set_modulator;
-use acacia_audio_core::BusId;
+use acacia_audio_core::AudioBusId;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioMixer;
 use acacia_audio_device::{Audio, AudioState};
@@ -24,7 +24,7 @@ fn custom_modulation_ffi_validates_live_descriptors_and_roundtrips_both_owners()
                     if bus {
                         world
                             .resource_mut::<AudioMixer>()
-                            .add_custom_effect(BusId(0), |_, _, _| Box::new(fixture::TypedEffect::new()))
+                            .add_custom_effect(AudioBusId(0), |_, _, _| Box::new(fixture::TypedEffect::new()))
                     } else {
                         AudioState::of_mut(world.resource_mut::<Audio>())
                             .add_custom_effect(voice, |_, _, _| Box::new(fixture::TypedEffect::new()))

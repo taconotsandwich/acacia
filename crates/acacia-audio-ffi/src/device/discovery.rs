@@ -1,7 +1,7 @@
 use super::mixer;
 use crate::ffi_types::{FfiAudioBusInfo, FfiAudioBusMeter};
 use crate::value;
-use acacia_audio_core::{AudioError, BusId, VcaId};
+use acacia_audio_core::{AudioBusId, AudioError, VcaId};
 use acacia_ffi_abi::{self as abi, Out};
 use acacia_scripting_core::StatusCode;
 
@@ -45,7 +45,7 @@ pub extern "C" fn acacia_audio_mixer_get_bus_info(bus_id: u32, out: Out<'_, FfiA
         value::write(
             out,
             mixer::read(|mixer| {
-                let bus = mixer.bus(BusId(bus_id)).ok_or_else(missing_bus)?;
+                let bus = mixer.bus(AudioBusId(bus_id)).ok_or_else(missing_bus)?;
                 Ok(FfiAudioBusInfo {
                     id: bus.id.0,
                     parent: bus.parent.map_or(0, |id| id.0),
@@ -65,7 +65,7 @@ pub extern "C" fn acacia_audio_mixer_get_bus_info(bus_id: u32, out: Out<'_, FfiA
 pub unsafe extern "C" fn acacia_audio_mixer_get_bus_path(bus_id: u32, out: *mut u8, capacity: i32) -> i32 {
     acacia_ffi_abi::guard(|| {
         mixer::read(|mixer| {
-            let bus = mixer.bus(BusId(bus_id)).ok_or_else(missing_bus)?;
+            let bus = mixer.bus(AudioBusId(bus_id)).ok_or_else(missing_bus)?;
             // SAFETY: the caller passes `out` as null or writable for `capacity`
             // bytes, as this export's contract states.
             let out = unsafe { abi::query_out_slice(out, capacity) };
@@ -97,7 +97,7 @@ pub extern "C" fn acacia_audio_mixer_get_bus_meter(bus_id: u32, out: Out<'_, Ffi
         value::write(
             out,
             mixer::read(|mixer| {
-                let meter = mixer.bus_meter(BusId(bus_id)).ok_or_else(missing_bus)?;
+                let meter = mixer.bus_meter(AudioBusId(bus_id)).ok_or_else(missing_bus)?;
                 Ok(FfiAudioBusMeter {
                     channels: meter.channels,
                     peak: meter.peak,

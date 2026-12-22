@@ -24,24 +24,24 @@ fn compensation_delays_clock_send_automation_with_its_audio() {
                 },
             ];
             if voice_send {
-                h.audio.set_send(voice, BusId(29), 1.0, tap).unwrap();
+                h.audio.set_send(voice, AudioBusId(29), 1.0, tap).unwrap();
                 h.audio
                     .schedule_automation(
                         ClockAutomationTarget::VoiceSend {
                             voice,
-                            bus: BusId(29),
+                            bus: AudioBusId(29),
                             tap,
                         },
                         &points,
                     )
                     .unwrap();
             } else {
-                h.mixer.set_send(BusId(11), BusId(29), 1.0, tap).unwrap();
+                h.mixer.set_send(AudioBusId(11), AudioBusId(29), 1.0, tap).unwrap();
                 h.mixer
                     .schedule_automation(
                         ClockAutomationTarget::BusSend {
-                            source: BusId(11),
-                            destination: BusId(29),
+                            source: AudioBusId(11),
+                            destination: AudioBusId(29),
                             tap,
                         },
                         &points,

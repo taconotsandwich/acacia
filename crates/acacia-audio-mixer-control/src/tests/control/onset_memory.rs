@@ -1,7 +1,7 @@
 use crate::control::AudioMixer;
 use crate::fixture::MixerFixture;
 use acacia_audio_analysis::OnsetOptions;
-use acacia_audio_core::{AudioError, BusId};
+use acacia_audio_core::{AudioBusId, AudioError};
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings};
 
 #[test]
@@ -13,39 +13,39 @@ fn onset_replacement_preserves_the_live_tap_on_budget_or_queue_failure() {
     let mut mixer = AudioMixer::new(fixture.parts(), &config).unwrap();
     let baseline = memory.usage(None).reserved_bytes;
     let options = OnsetOptions::default();
-    mixer.start_onset(BusId(0), &options).unwrap();
+    mixer.start_onset(AudioBusId(0), &options).unwrap();
     let old = receiver.try_recv().unwrap();
     let retained = memory.usage(None).reserved_bytes;
     memory.set_limit(None, retained).unwrap();
     assert!(matches!(
-        mixer.start_onset(BusId(0), &options),
+        mixer.start_onset(AudioBusId(0), &options),
         Err(AudioError::MemoryBudget { .. })
     ));
     assert!(receiver.is_empty());
-    assert!(mixer.onset_running(BusId(0)));
+    assert!(mixer.onset_running(AudioBusId(0)));
     assert_eq!(memory.usage(None).reserved_bytes, retained);
     memory.set_limit(None, u64::MAX).unwrap();
     sender
         .send(AudioCommand::SetBusAnalyzer {
-            bus: BusId(0),
+            bus: AudioBusId(0),
             slot: 0,
             analyzer: None,
         })
         .unwrap();
     assert!(matches!(
-        mixer.start_onset(BusId(0), &options),
+        mixer.start_onset(AudioBusId(0), &options),
         Err(AudioError::CommandQueueFull)
     ));
-    assert!(mixer.onset_running(BusId(0)));
+    assert!(mixer.onset_running(AudioBusId(0)));
     assert_eq!(memory.usage(None).reserved_bytes, retained);
     drop(receiver.try_recv().unwrap());
-    mixer.start_onset(BusId(0), &options).unwrap();
+    mixer.start_onset(AudioBusId(0), &options).unwrap();
     let replacement = receiver.try_recv().unwrap();
     assert!(memory.usage(None).reserved_bytes > retained);
     drop(old);
     assert_eq!(memory.usage(None).reserved_bytes, retained);
-    mixer.stop_onset(BusId(0)).unwrap();
-    assert!(!mixer.onset_running(BusId(0)));
+    mixer.stop_onset(AudioBusId(0)).unwrap();
+    assert!(!mixer.onset_running(AudioBusId(0)));
     assert_eq!(memory.usage(None).reserved_bytes, retained);
     drop(replacement);
     assert_eq!(memory.usage(None).reserved_bytes, baseline);

@@ -1,7 +1,7 @@
 use crate::*;
 use acacia_audio_clock::AudioSendTap;
 use acacia_audio_clock::Fade;
-use acacia_audio_core::{AudioVoiceId, BusId, VcaId};
+use acacia_audio_core::{AudioBusId, AudioVoiceId, VcaId};
 
 use acacia_audio_clock::{AudioEffect, AudioEffectTargetKind, Quantization};
 use acacia_audio_core::AudioEventId;
@@ -67,25 +67,25 @@ fn live_update_wire_fixture_covers_edits_and_responses_for_managed_clients() {
         },
         VoiceKeyOff { voice: AudioVoiceId(7) },
         BusVolume {
-            bus: BusId(0),
+            bus: AudioBusId(0),
             volume: 0.5,
             fade,
         },
         BusMute {
-            bus: BusId(0),
+            bus: AudioBusId(0),
             muted: true,
         },
         BusSolo {
-            bus: BusId(0),
+            bus: AudioBusId(0),
             soloed: true,
         },
         BusPause {
-            bus: BusId(0),
+            bus: AudioBusId(0),
             paused: true,
         },
         BusSend {
-            source: BusId(0),
-            target: BusId(1),
+            source: AudioBusId(0),
+            target: AudioBusId(1),
             level: 0.5,
             tap: AudioSendTap::PreFader,
         },
@@ -118,7 +118,7 @@ fn live_update_wire_fixture_covers_edits_and_responses_for_managed_clients() {
         EffectMove { effect, position: 2 },
         EffectRemove { effect },
         EffectAdd {
-            target: AudioEffectTargetKind::Bus(BusId(0)),
+            target: AudioEffectTargetKind::Bus(AudioBusId(0)),
             config: AudioEffectConfig::Gain { gain_db: -6.0 },
         },
         EventStart {

@@ -4,7 +4,7 @@ use crate::control::AudioMixer;
 use crate::fixture::MixerFixture;
 use acacia_audio_analysis::AudioAnalyzer;
 use acacia_audio_analysis::{AudioSpectrumOptions, AudioSpectrumWindow};
-use acacia_audio_core::{AudioError, AudioVoiceId, BusId};
+use acacia_audio_core::{AudioBusId, AudioError, AudioVoiceId};
 use acacia_audio_mixer::config::{AudioBusConfig, AudioMixerSettings};
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, command::VoiceStart};
@@ -35,7 +35,7 @@ fn controls() -> (AudioMixer<MixerHost>, crossbeam_channel::Receiver<AudioComman
 
 fn take_analyzer(
     receiver: &crossbeam_channel::Receiver<AudioCommand>,
-    expected: BusId,
+    expected: AudioBusId,
 ) -> Option<Box<dyn AudioAnalyzer>> {
     match receiver.try_recv().expect("an analyzer command") {
         AudioCommand::SetBusAnalyzer { bus, slot, analyzer } => {
@@ -120,23 +120,26 @@ fn the_spectrum_of_a_playing_voice_reaches_the_game() {
 fn bad_buses_and_options_send_nothing() {
     let (mut mixer, receiver) = controls();
     assert!(matches!(
-        mixer.start_spectrum(BusId(7), &AudioSpectrumOptions::default()),
+        mixer.start_spectrum(AudioBusId(7), &AudioSpectrumOptions::default()),
         Err(AudioError::InvalidBus(_))
     ));
-    assert!(matches!(mixer.stop_spectrum(BusId(7)), Err(AudioError::InvalidBus(_))));
+    assert!(matches!(
+        mixer.stop_spectrum(AudioBusId(7)),
+        Err(AudioError::InvalidBus(_))
+    ));
     let options = AudioSpectrumOptions {
         window_size: 1000,
         ..Default::default()
     };
     assert!(matches!(
-        mixer.start_spectrum(BusId(0), &options),
+        mixer.start_spectrum(AudioBusId(0), &options),
         Err(AudioError::InvalidParameter {
             name: "window_size",
             ..
         })
     ));
     assert!(receiver.is_empty());
-    assert!(!mixer.spectrum_running(BusId(0)));
+    assert!(!mixer.spectrum_running(AudioBusId(0)));
 }
 
 #[test]
@@ -146,19 +149,19 @@ fn starting_again_replaces_the_tap() {
         window_size: 256,
         ..Default::default()
     };
-    mixer.start_spectrum(BusId(0), &small).unwrap();
-    let first = take_analyzer(&receiver, BusId(0)).unwrap();
+    mixer.start_spectrum(AudioBusId(0), &small).unwrap();
+    let first = take_analyzer(&receiver, AudioBusId(0)).unwrap();
     let wide = AudioSpectrumOptions {
         window_size: 512,
         window: AudioSpectrumWindow::Blackman,
         hop_size: 64,
         ..Default::default()
     };
-    mixer.start_spectrum(BusId(0), &wide).unwrap();
-    let mut second = take_analyzer(&receiver, BusId(0)).unwrap();
+    mixer.start_spectrum(AudioBusId(0), &wide).unwrap();
+    let mut second = take_analyzer(&receiver, AudioBusId(0)).unwrap();
     drop(first);
     second.analyze(&[0.0; 64], 1, RATE, 0);
-    let snapshot = mixer.spectrum(BusId(0)).unwrap();
+    let snapshot = mixer.spectrum(AudioBusId(0)).unwrap();
     assert_eq!(snapshot.window_size, 512);
     assert_eq!(snapshot.magnitudes.len(), 257);
     assert_eq!(snapshot.sequence, 1);

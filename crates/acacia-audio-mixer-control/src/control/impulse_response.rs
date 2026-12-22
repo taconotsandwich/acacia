@@ -25,7 +25,7 @@ pub fn next_pending(
 }
 
 impl<H: ControlHost> AudioMixer<H> {
-    pub(super) fn queue_impulse_response(&mut self, bus: BusId, slot: usize, config: Option<&AudioEffectConfig>) {
+    pub(super) fn queue_impulse_response(&mut self, bus: AudioBusId, slot: usize, config: Option<&AudioEffectConfig>) {
         self.pending_impulses.remove(&(bus.0, slot));
         if let Some(config @ AudioEffectConfig::ConvolutionReverb { ir, .. }) = config {
             if ir.is_empty() {
@@ -53,7 +53,7 @@ impl<H: ControlHost> AudioMixer<H> {
 
     pub(super) fn queue_config_impulses(&mut self, config: &AudioMixerSettings) {
         for (slot, effect) in config.master.effects.iter().enumerate() {
-            self.queue_impulse_response(BusId(0), slot, Some(effect));
+            self.queue_impulse_response(AudioBusId(0), slot, Some(effect));
         }
         for bus in &config.buses {
             if let Some(id) = self.find_bus(&bus.name) {
@@ -72,19 +72,19 @@ impl<H: ControlHost> AudioMixer<H> {
         while let Some(key @ (bus, slot)) = next_pending(&self.pending_impulses, after) {
             after = Some(key);
             let mut pending = self.pending_impulses.remove(&key).expect("pending impulse response");
-            match self.prepare_impulse(BusId(bus), slot, &mut pending, &mut resolve) {
-                Ok(true) => self.set_effect_load_state(BusId(bus), slot, EffectLoadState::Ready),
+            match self.prepare_impulse(AudioBusId(bus), slot, &mut pending, &mut resolve) {
+                Ok(true) => self.set_effect_load_state(AudioBusId(bus), slot, EffectLoadState::Ready),
                 Ok(false) => {
                     self.pending_impulses.insert(key, pending);
                 }
-                Err(error) => self.set_effect_load_error(BusId(bus), slot, &error),
+                Err(error) => self.set_effect_load_error(AudioBusId(bus), slot, &error),
             }
         }
     }
 
     fn prepare_impulse(
         &mut self,
-        bus: BusId,
+        bus: AudioBusId,
         slot: usize,
         pending: &mut PendingImpulse,
         resolve: &mut impl FnMut(&str) -> Result<Handle<AudioClip>, AudioError>,
@@ -157,7 +157,7 @@ impl<H: ControlHost> AudioMixer<H> {
             })
     }
 
-    fn set_effect_load_error(&mut self, bus: BusId, slot: usize, error: &AudioError) {
+    fn set_effect_load_error(&mut self, bus: AudioBusId, slot: usize, error: &AudioError) {
         if let Some(effect) = self
             .buses
             .iter_mut()
@@ -168,7 +168,7 @@ impl<H: ControlHost> AudioMixer<H> {
         }
     }
 
-    fn set_effect_load_state(&mut self, bus: BusId, slot: usize, state: EffectLoadState) {
+    fn set_effect_load_state(&mut self, bus: AudioBusId, slot: usize, state: EffectLoadState) {
         if let Some(effect) = self
             .buses
             .iter_mut()

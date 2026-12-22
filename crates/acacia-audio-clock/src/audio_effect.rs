@@ -1,7 +1,7 @@
-use acacia_audio_core::BusId;
+use acacia_audio_core::AudioBusId;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum AudioEffectTargetKind {
-    Bus(BusId),
+    Bus(AudioBusId),
     Voice(acacia_audio_core::AudioVoiceId),
 }
 

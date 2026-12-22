@@ -14,7 +14,7 @@ use super::FFI_ERROR_BOOL;
 use super::mixer;
 use crate::value;
 #[cfg(feature = "wav")]
-use acacia_audio_core::BusId;
+use acacia_audio_core::AudioBusId;
 #[cfg(feature = "wav")]
 use acacia_audio_mixer::{mixer::capture::AudioCaptureOptions, mixer::capture::AudioCaptureStatus};
 #[cfg(feature = "wav")]
@@ -34,7 +34,7 @@ pub extern "C" fn acacia_audio_mixer_set_capture_paused(bus: u32, paused: u8) ->
             if paused > 1 {
                 return value::invalid("capture paused must be 0 or 1");
             }
-            mixer::mutate(|mixer| mixer.set_capture_paused(BusId(bus), paused != 0))
+            mixer::mutate(|mixer| mixer.set_capture_paused(AudioBusId(bus), paused != 0))
         }
         #[cfg(not(feature = "wav"))]
         {
@@ -73,7 +73,7 @@ pub unsafe extern "C" fn acacia_audio_mixer_start_capture(
                 Err(status) => return status,
             };
             let options = AudioCaptureOptions { format, buffer_ms };
-            mixer::mutate(|mixer| mixer.start_capture(BusId(bus), path, &options))
+            mixer::mutate(|mixer| mixer.start_capture(AudioBusId(bus), path, &options))
         }
         #[cfg(not(feature = "wav"))]
         {
@@ -98,7 +98,7 @@ pub extern "C" fn acacia_audio_mixer_stop_capture(bus: u32, out: Out<'_, FfiAudi
             let Ok(out) = value::output(out) else {
                 return -1;
             };
-            let result = mixer::change(|mixer| mixer.stop_capture(BusId(bus))).map(|status| {
+            let result = mixer::change(|mixer| mixer.stop_capture(AudioBusId(bus))).map(|status| {
                 status.map(|status| {
                     if let Some(error) = &status.error {
                         set_last_error(error);
@@ -123,7 +123,7 @@ pub extern "C" fn acacia_audio_mixer_is_capture_running(bus: u32) -> u8 {
     acacia_ffi_abi::guard(|| {
         #[cfg(feature = "wav")]
         {
-            mixer::read(|mixer| Ok(u8::from(mixer.capture_running(BusId(bus))))).unwrap_or(FFI_ERROR_BOOL)
+            mixer::read(|mixer| Ok(u8::from(mixer.capture_running(AudioBusId(bus))))).unwrap_or(FFI_ERROR_BOOL)
         }
         #[cfg(not(feature = "wav"))]
         {
@@ -143,7 +143,7 @@ pub extern "C" fn acacia_audio_mixer_get_capture_status(bus: u32, out: Out<'_, F
     acacia_ffi_abi::guard(|| {
         #[cfg(feature = "wav")]
         {
-            let status = mixer::read(|mixer| Ok(mixer.capture_status(BusId(bus))));
+            let status = mixer::read(|mixer| Ok(mixer.capture_status(AudioBusId(bus))));
             value::write_optional(out, status.map(|status| status.as_ref().map(ffi_status)))
         }
         #[cfg(not(feature = "wav"))]
@@ -171,7 +171,7 @@ pub unsafe extern "C" fn acacia_audio_mixer_get_capture_error(bus: u32, out: *mu
             let out = unsafe { abi::query_out_slice(out, capacity) };
             mixer::read(|mixer| {
                 let error = mixer
-                    .capture_status(BusId(bus))
+                    .capture_status(AudioBusId(bus))
                     .and_then(|status| status.error)
                     .unwrap_or_default();
                 Ok(value::copy_text(&error, out))

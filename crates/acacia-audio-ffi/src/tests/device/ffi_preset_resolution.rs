@@ -349,12 +349,12 @@ fn mixed_presets_preserve_typed_values_send_taps_and_modulator_slots() {
         preset.sends,
         [
             VoiceSend {
-                bus: acacia_audio_core::BusId(7),
+                bus: acacia_audio_core::AudioBusId(7),
                 level: 0.5,
                 tap: AudioSendTap::PreFader
             },
             VoiceSend {
-                bus: acacia_audio_core::BusId(8),
+                bus: acacia_audio_core::AudioBusId(8),
                 level: 0.25,
                 tap: AudioSendTap::PostFader
             },

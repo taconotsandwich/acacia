@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_clock::Quantization;
+use acacia_audio_core::AudioBusId;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_core::BusId;
 use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::event::snapshot::AudioSnapshot;
@@ -171,7 +171,7 @@ fn snapshot_queue_backpressure_retries_activation_and_release_without_leaking() 
     asset(&mut h, "duck.acaciadata", 0.0, 0.0);
     tone(&mut h);
     let id = begin(&mut h, None);
-    h.mixer.set_bus_volume(BusId(0), 0.5, Fade::NONE).unwrap();
+    h.mixer.set_bus_volume(AudioBusId(0), 0.5, Fade::NONE).unwrap();
     h.tick();
     assert!(h.events.instance(id).unwrap().error().is_none());
     h.render(1);

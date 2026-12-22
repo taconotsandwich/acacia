@@ -118,7 +118,7 @@ fn component_cleanup_frees_voices() {
             max_distance: 100.0,
             attenuation_model: linear_attenuation(),
             state: acacia_audio_voice::voice::source::AudioPlaybackState::Playing,
-            bus: acacia_audio_core::BusId(1),
+            bus: acacia_audio_core::AudioBusId(1),
             playback_position: 0,
         };
         state.voice_pool.prepare_restore(2).unwrap();

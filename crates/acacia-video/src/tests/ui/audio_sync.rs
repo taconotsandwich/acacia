@@ -1,4 +1,5 @@
 use crate::workloads::audio_fixture::{audio_world, settings, voice, wait_for_voice};
+use acacia_audio::{AudioBusId, AudioPriority};
 
 struct TestAudioRenderer(std::sync::Mutex<acacia_audio_mixer::mixer::state::MixerEngine>);
 impl acacia_ecs::Resource for TestAudioRenderer {}
@@ -314,16 +315,16 @@ fn a_bus_or_priority_change_restarts_the_voice_on_the_new_one() {
     let (started_as, gain, bus, priority) = voice(&app.world).expect("voice");
     assert_eq!(
         (gain, bus, priority),
-        (1.0, 0, 200),
+        (1.0, AudioBusId(0), AudioPriority(200)),
         "the defaults are what the routing hardcoded before this existed"
     );
 
-    settings(&mut app, entity).set_audio_bus(3);
-    settings(&mut app, entity).set_audio_priority(10);
+    settings(&mut app, entity).set_audio_bus(AudioBusId(3));
+    settings(&mut app, entity).set_audio_priority(AudioPriority(10));
     wait_for_voice(&mut app);
 
     let (still, _, bus, priority) = voice(&app.world).expect("the voice was restarted, not dropped");
-    assert_eq!((bus, priority), (3, 10));
+    assert_eq!((bus, priority), (AudioBusId(3), AudioPriority(10)));
     assert_eq!(
         still, started_as,
         "the voice id is the surface's, so a restart reuses it"

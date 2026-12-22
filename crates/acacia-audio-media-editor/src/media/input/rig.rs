@@ -10,10 +10,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use acacia_app::App;
 use acacia_audio::{
-    Audio, AudioDeviceInfo, AudioError, AudioFileRecording, AudioFileRecordingOptions, AudioFileRecordingStatus,
-    AudioInputDiagnostics, AudioInputFormat, AudioInputMonitorOptions, AudioInputOptions, AudioInputPermission,
-    AudioInputPosition, AudioInputProcessingCapabilities, AudioInputProcessingStatus, AudioInputSession, AudioMixer,
-    AudioMixerSettings, AudioPlaybackState, AudioVoiceId, BusId, Fade, engine::AudioState,
+    Audio, AudioBusId, AudioDeviceInfo, AudioError, AudioFileRecording, AudioFileRecordingOptions,
+    AudioFileRecordingStatus, AudioInputDiagnostics, AudioInputFormat, AudioInputMonitorOptions, AudioInputOptions,
+    AudioInputPermission, AudioInputPosition, AudioInputProcessingCapabilities, AudioInputProcessingStatus,
+    AudioInputSession, AudioMixer, AudioMixerSettings, AudioPlaybackState, AudioVoiceId, Fade, engine::AudioState,
 };
 
 use super::backend::InputBackend;
@@ -53,7 +53,7 @@ pub struct InputStatus {
     pub permission: AudioInputPermission,
     pub capabilities: AudioInputProcessingCapabilities,
     pub inputs: Vec<AudioDeviceInfo>,
-    pub buses: Vec<(BusId, String)>,
+    pub buses: Vec<(AudioBusId, String)>,
     pub capture: Option<CaptureStatus>,
     pub recording: Option<AudioFileRecordingStatus>,
     pub finished: Option<FinishedTake>,
@@ -73,7 +73,7 @@ pub struct CaptureStatus {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct MonitorStatus {
     pub voice: AudioVoiceId,
-    pub bus: BusId,
+    pub bus: AudioBusId,
     pub volume: f32,
 }
 

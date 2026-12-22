@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_core::BusId;
+use acacia_audio_core::AudioBusId;
 use glam::Vec3;
 
 mod storage;
@@ -18,7 +18,7 @@ fn make_voice_at(position: Vec3, priority: u8) -> VirtualVoice {
         max_distance: 100.0,
         attenuation_model: acacia_audio_spatial::PreparedAttenuation::default(),
         state: AudioPlaybackState::Playing,
-        bus: BusId(1),
+        bus: AudioBusId(1),
         playback_position: 0,
     }
 }

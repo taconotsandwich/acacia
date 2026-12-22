@@ -52,14 +52,14 @@ fn command_capture_checkpoint_preserves_live_compensation_lines_and_route_change
         let mut mixer = AudioMixer::new(run.audio.mixer_parts(), &config).unwrap();
         mixer.set_latency_compensation(73).unwrap();
         mixer
-            .set_send(BusId(41), BusId(9), 0.31, AudioSendTap::PostFader)
+            .set_send(AudioBusId(41), AudioBusId(9), 0.31, AudioSendTap::PostFader)
             .unwrap();
         let voice = run
             .audio
             .play(
                 &clip(),
                 &AudioPlayOptions {
-                    bus: BusId(41),
+                    bus: AudioBusId(41),
                     looping: true,
                     preset: Some(AudioPreset {
                         effects: vec![
@@ -77,13 +77,13 @@ fn command_capture_checkpoint_preserves_live_compensation_lines_and_route_change
             )
             .unwrap();
         run.audio
-            .set_send(voice, BusId(9), 0.29, AudioSendTap::PreFader)
+            .set_send(voice, AudioBusId(9), 0.29, AudioSendTap::PreFader)
             .unwrap();
         run.audio
             .play(
                 &clip(),
                 &AudioPlayOptions {
-                    bus: BusId(9),
+                    bus: AudioBusId(9),
                     looping: true,
                     ..Default::default()
                 },
@@ -95,11 +95,15 @@ fn command_capture_checkpoint_preserves_live_compensation_lines_and_route_change
         run.samples.clear();
         run.render(117);
         run.audio.seek(voice, 0.003).unwrap();
-        run.audio.remove_send(voice, BusId(9), AudioSendTap::PreFader).unwrap();
+        run.audio
+            .remove_send(voice, AudioBusId(9), AudioSendTap::PreFader)
+            .unwrap();
         run.render(113);
-        mixer.remove_send(BusId(41), BusId(9), AudioSendTap::PostFader).unwrap();
         mixer
-            .set_send(BusId(41), BusId(9), 0.41, AudioSendTap::PreFader)
+            .remove_send(AudioBusId(41), AudioBusId(9), AudioSendTap::PostFader)
+            .unwrap();
+        mixer
+            .set_send(AudioBusId(41), AudioBusId(9), 0.41, AudioSendTap::PreFader)
             .unwrap();
         run.render(29);
         run.audio.stop(voice, Fade::linear(0.0007)).unwrap();
@@ -167,7 +171,7 @@ fn command_capture_checkpoint_preserves_inactive_compensation_states_and_recover
             .play(
                 &clip(),
                 &AudioPlayOptions {
-                    bus: BusId(41),
+                    bus: AudioBusId(41),
                     looping: true,
                     ..Default::default()
                 },

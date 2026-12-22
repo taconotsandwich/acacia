@@ -1,4 +1,6 @@
-use acacia_audio_core::{AudioError, BusId, channels::AudioChannelMixMatrix, clip::AudioClip, clip::AudioClipData};
+use acacia_audio_core::{
+    AudioBusId, AudioError, channels::AudioChannelMixMatrix, clip::AudioClip, clip::AudioClipData,
+};
 
 use crate::{AudioState, source_graph::AudioSourceGraphDefinition, source_graph::SourceGraphNodeKind};
 use acacia_audio_clock::Fade;
@@ -425,7 +427,7 @@ fn stream_default_matrix_refusal_does_not_consume_or_evict_a_voice_slot() {
                 ambisonic: None,
                 retiring: None,
                 concurrency: Default::default(),
-                bus: BusId(0),
+                bus: AudioBusId(0),
                 volume: 1.0,
                 priority: u8::MAX,
                 fade_in: Fade::NONE,

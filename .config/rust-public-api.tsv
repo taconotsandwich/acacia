@@ -1299,6 +1299,7 @@ acacia-audio	Acacia.Engine	struct	Audio			script
 acacia-audio	Acacia.Engine	struct	AudioBankLease			script
 acacia-audio	Acacia.Engine	struct	AudioBankLoadOptions		pub_fields=codec,load_type,max_frames	script
 acacia-audio	Acacia.Engine	struct	AudioBanks			script
+acacia-audio	Acacia.Engine	struct	AudioBusId			script
 acacia-audio	Acacia.Engine	struct	AudioChannelMixMatrix			script
 acacia-audio	Acacia.Engine	struct	AudioClip		pub_fields=metadata,load_type,data,sample_rate,channels,frames,duration	script
 acacia-audio	Acacia.Engine	struct	AudioClipAnalysis			script
@@ -1336,6 +1337,7 @@ acacia-audio	Acacia.Engine	struct	AudioPcmSubscription			script
 acacia-audio	Acacia.Engine	struct	AudioPlayOptions		pub_fields=ambisonic,mix_matrix,concurrency,time_stretch,preset,spatializer,listeners,bus,volume,playback_rate,pan,start_time,looping,loop_region,marker_positions,use_clip_markers,priority,fade_in,attenuation,cone,occlusion,placement,start_at,quantize	script
 acacia-audio	Acacia.Engine	struct	AudioPortal		pub_fields=name,front_room,back_room,openness	script
 acacia-audio	Acacia.Engine	struct	AudioPreset		pub_fields=effects,sends,modulators	script
+acacia-audio	Acacia.Engine	struct	AudioPriority			script
 acacia-audio	Acacia.Engine	struct	AudioReflectSettings		pub_fields=enabled,max_order,max_reflections,max_distance,level_db	script
 acacia-audio	Acacia.Engine	struct	AudioReverbSend		pub_fields=bus,level,listener_mask,fade_seconds	script
 acacia-audio	Acacia.Engine	struct	AudioRoom		pub_fields=name,room_tone,room_tone_volume,wall_material	script

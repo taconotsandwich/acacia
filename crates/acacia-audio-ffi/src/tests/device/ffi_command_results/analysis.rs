@@ -40,17 +40,17 @@ fn command_replay_analysis_matches_live_taps_and_checks_buffers_before_consuming
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     run.control
         .start_envelope(
-            BusId(0),
+            AudioBusId(0),
             &EnvelopeOptions {
                 hop_size: 17,
                 ..Default::default()
             },
         )
         .unwrap();
-    run.control.start_loudness(BusId(0)).unwrap();
+    run.control.start_loudness(AudioBusId(0)).unwrap();
     run.control
         .start_spectrum(
-            BusId(0),
+            AudioBusId(0),
             &AudioSpectrumOptions {
                 window_size: 256,
                 hop_size: 31,
@@ -62,7 +62,7 @@ fn command_replay_analysis_matches_live_taps_and_checks_buffers_before_consuming
         .unwrap();
     run.control
         .start_constant_q(
-            BusId(0),
+            AudioBusId(0),
             &ConstantQOptions {
                 min_hz: 1500.0,
                 bands: 1,
@@ -73,7 +73,7 @@ fn command_replay_analysis_matches_live_taps_and_checks_buffers_before_consuming
         .unwrap();
     run.control
         .start_onset(
-            BusId(0),
+            AudioBusId(0),
             &OnsetOptions {
                 event_capacity: 1,
                 ..Default::default()
@@ -93,14 +93,14 @@ fn command_replay_analysis_matches_live_taps_and_checks_buffers_before_consuming
         }
         run.render(4096);
     }
-    let envelope = run.control.envelope(BusId(0)).unwrap();
-    let loudness = run.control.loudness(BusId(0)).unwrap();
-    let histogram = run.control.loudness_histogram(BusId(0)).unwrap();
-    let spectrum = run.control.spectrum(BusId(0)).unwrap();
-    let constant_q = run.control.constant_q(BusId(0)).unwrap();
-    let onset = run.control.onset(BusId(0)).unwrap();
+    let envelope = run.control.envelope(AudioBusId(0)).unwrap();
+    let loudness = run.control.loudness(AudioBusId(0)).unwrap();
+    let histogram = run.control.loudness_histogram(AudioBusId(0)).unwrap();
+    let spectrum = run.control.spectrum(AudioBusId(0)).unwrap();
+    let constant_q = run.control.constant_q(AudioBusId(0)).unwrap();
+    let onset = run.control.onset(AudioBusId(0)).unwrap();
     assert!(onset.dropped_events > 0);
-    let event = run.control.poll_onset(BusId(0)).unwrap();
+    let event = run.control.poll_onset(AudioBusId(0)).unwrap();
     capture.stop();
     let log = capture.snapshot();
     let ids = ids(&log);

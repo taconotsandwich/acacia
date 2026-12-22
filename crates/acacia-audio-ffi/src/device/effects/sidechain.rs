@@ -10,7 +10,7 @@ pub extern "C" fn acacia_audio_effect_set_sidechain(effect: FfiAudioEffectHandle
         }
         with_effect!(effect, mutate, |owner| owner.set_effect_sidechain(
             AudioEffect::from_ffi(effect)?,
-            (enabled != 0).then_some(BusId(bus)),
+            (enabled != 0).then_some(AudioBusId(bus)),
         ))
     })
 }

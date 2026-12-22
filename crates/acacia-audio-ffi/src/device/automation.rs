@@ -7,7 +7,7 @@ use acacia_scripting_core::error_buffer::{report, set_last_error};
 use super::status_from_audio_error;
 use crate::value::{self, invalid};
 use acacia_audio_clock::{AutomationCurve, AutomationHandle, AutomationPoint, ClockAutomationTarget};
-use acacia_audio_core::{AudioError, AudioVoiceId, BusId};
+use acacia_audio_core::{AudioBusId, AudioError, AudioVoiceId};
 use acacia_audio_device::{AudioMixer, AudioState};
 
 pub(crate) fn resolve(point: FfiAudioAutomationPoint) -> Result<AutomationPoint, StatusCode> {
@@ -42,16 +42,16 @@ fn resolve_target(target: In<'_, FfiAudioAutomationTarget>) -> Result<ClockAutom
     match target.kind {
         0 => Ok(ClockAutomationTarget::VoiceGain(AudioVoiceId(owner))),
         1 => Ok(ClockAutomationTarget::VoicePan(AudioVoiceId(owner))),
-        2 => Ok(ClockAutomationTarget::BusGain(BusId(owner))),
+        2 => Ok(ClockAutomationTarget::BusGain(AudioBusId(owner))),
         7 => Ok(ClockAutomationTarget::VoiceTransposition(AudioVoiceId(owner))),
         3 => Ok(ClockAutomationTarget::VoiceSend {
             voice: AudioVoiceId(owner),
-            bus: BusId(target.destination),
+            bus: AudioBusId(target.destination),
             tap: super::routing::tap(target.tap).map_err(status_from_audio_error)?,
         }),
         4 => Ok(ClockAutomationTarget::BusSend {
-            source: BusId(owner),
-            destination: BusId(target.destination),
+            source: AudioBusId(owner),
+            destination: AudioBusId(target.destination),
             tap: super::routing::tap(target.tap).map_err(status_from_audio_error)?,
         }),
         5 | 6 => {
@@ -68,7 +68,7 @@ fn resolve_target(target: In<'_, FfiAudioAutomationTarget>) -> Result<ClockAutom
                     target_kind: if target.kind == 5 {
                         acacia_audio_clock::AudioEffectTargetKind::Voice(AudioVoiceId(owner))
                     } else {
-                        acacia_audio_clock::AudioEffectTargetKind::Bus(BusId(owner))
+                        acacia_audio_clock::AudioEffectTargetKind::Bus(AudioBusId(owner))
                     },
                     slot: target.slot as usize,
                     generation: target.generation,
