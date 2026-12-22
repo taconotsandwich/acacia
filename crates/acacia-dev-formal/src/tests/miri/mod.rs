@@ -38,10 +38,14 @@ fn failed_tests_and_empty_selections_cannot_pass() {
 #[test]
 fn one_failing_package_fails_the_run() {
     let passed = read("acacia-ffi-abi", "test result: ok. 9 passed; 0 failed\n", true);
-    let empty = read("acacia-script-rs", "test result: ok. 0 passed; 0 failed\n", true);
+    let empty = read("acacia-script-host", "test result: ok. 0 passed; 0 failed\n", true);
     let error = report(Ok(vec![passed.clone(), empty])).unwrap_err();
-    assert!(error.contains("acacia-script-rs"));
-    let finding = read("acacia-script-rs", "error: Undefined Behavior: invalid access\n", true);
+    assert!(error.contains("acacia-script-host"));
+    let finding = read(
+        "acacia-script-host",
+        "error: Undefined Behavior: invalid access\n",
+        true,
+    );
     let error = report(Ok(vec![passed, finding])).unwrap_err();
     assert!(error.contains("undefined-behavior"));
 }
@@ -58,29 +62,29 @@ fn every_package_runs_its_own_library_selection() {
         args("acacia-ffi-abi")[1..],
         ["miri", "test", "-p", "acacia-ffi-abi", "--lib", "--"]
     );
-    let script_rs = args("acacia-script-rs");
-    assert_eq!(script_rs[1..5], ["miri", "test", "-p", "acacia-script-rs"]);
+    let script_host = args("acacia-script-host");
+    assert_eq!(script_host[1..5], ["miri", "test", "-p", "acacia-script-host"]);
     assert!(
-        script_rs.ends_with(
-            &SCRIPT_RS_SUITES
+        script_host.ends_with(
+            &SCRIPT_HOST_SUITES
                 .iter()
                 .map(|suite| suite.to_string())
                 .collect::<Vec<_>>()
         )
     );
-    assert!(SCRIPT_RS_SUITES.iter().all(|suite| !suite.starts_with("parallel::")));
+    assert!(SCRIPT_HOST_SUITES.iter().all(|suite| !suite.starts_with("parallel::")));
 }
 
 #[test]
 fn tests_that_read_a_linker_slice_are_skipped_before_the_suite_filters() {
-    let package = PACKAGES.iter().find(|package| package.name == "acacia-script-rs");
+    let package = PACKAGES.iter().find(|package| package.name == "acacia-script-host");
     let args = test_args(package.unwrap());
     let separator = args.iter().position(|arg| arg == "--").unwrap();
     assert_eq!(
         args[separator + 1..separator + 3],
         ["--skip", "registry::tests::linked_registration::"]
     );
-    assert_eq!(args[separator + 3], SCRIPT_RS_SUITES[0]);
+    assert_eq!(args[separator + 3], SCRIPT_HOST_SUITES[0]);
 }
 
 #[test]

@@ -1,4 +1,5 @@
 use super::*;
+use crate::engine::ActivityPolicySeal;
 
 #[kani::proof]
 #[kani::unwind(5)]
