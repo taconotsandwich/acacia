@@ -88,9 +88,8 @@ namespace Acacia.Engine.Generated
             public readonly ulong TypeId;
             public readonly string TypeFullName;
             public readonly byte DefaultChannel;
-            public readonly byte MessageKind; // 0=NetMessage, 1=ServerRpc, 2=ClientRpc
-            public MessageEntry(ulong typeId, string typeFullName, byte channel, byte kind)
-            { TypeId = typeId; TypeFullName = typeFullName; DefaultChannel = channel; MessageKind = kind; }
+            public MessageEntry(ulong typeId, string typeFullName, byte channel)
+            { TypeId = typeId; TypeFullName = typeFullName; DefaultChannel = channel; }
         }
 
         public readonly struct RpcEntry
@@ -121,7 +120,7 @@ namespace Acacia.Engine.Generated
 
         public static readonly MessageEntry[] Messages = new MessageEntry[]
         {
-            new MessageEntry(0x6F9275B5D03D2BECUL, "Game.ChatMessage", 2, 0),
+            new MessageEntry(0x6F9275B5D03D2BECUL, "Game.ChatMessage", 2),
         };
 
         public static readonly RpcEntry[] Rpcs = new RpcEntry[]
@@ -175,7 +174,7 @@ namespace Acacia.Engine.Generated
             // is active when Network.Send<T> or Network.OnMessage<T> runs.
         }
 
-        // -------- typed send helpers (one per [NetMessage] / RPC type) --------
+        // -------- typed send helpers (one per [NetMessage] type) --------
         /// <summary>
         /// Encode + transmit <see cref="global::Game.ChatMessage"/> via the raw-bytes FFI path.
         /// </summary>

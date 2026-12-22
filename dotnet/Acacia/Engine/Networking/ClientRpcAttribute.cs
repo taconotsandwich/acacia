@@ -8,7 +8,7 @@ namespace Acacia.Engine.Networking;
 /// Marks a method as a client-side RPC: the server invokes it, every
 /// receiving client executes it. <c>Target</c> selects the recipient set.
 /// </summary>
-[AttributeUsage(AttributeTargets.Method | AttributeTargets.Struct, AllowMultiple = false, Inherited = false)]
+[AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = false)]
 public sealed class ClientRpcAttribute : Attribute
 {
     /// <summary>Default routing target. Stable.</summary>
