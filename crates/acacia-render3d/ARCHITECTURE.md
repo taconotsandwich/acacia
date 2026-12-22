@@ -117,7 +117,8 @@ Package: `acacia-rendering3d`. Zone: runtime.
   `acacia-light3d`, `acacia-mesh`, `acacia-gpu`, `acacia-rhi`,
   `acacia-shader`, `acacia-loader`, `acacia-ecs`, `acacia-app`,
   `acacia-core`, `acacia-binary`, `acacia-api-desc`, `acacia-derive`,
-  `glam`, `bytemuck`, `serde`, `tracing`; `acacia-wgsl-minify` to build.
+  `glam`, `bytemuck`, `serde`, `thiserror`, `tracing`;
+  `acacia-wgsl-minify` to build.
 - Dependents: `acacia-material`, `acacia-post` (`post3d`),
   `acacia-runtime`, `acacia`, `acacia-world-hydrate`, `acacia-lightbake`,
   `acacia-rendering3d-ffi`, `acacia-rendering3d-editor`,

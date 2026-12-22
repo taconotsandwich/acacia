@@ -4574,6 +4574,7 @@ dependencies = [
  "pollster 1.0.1",
  "proptest",
  "serde",
+ "thiserror 2.0.21",
  "tracing",
  "uuid",
 ]

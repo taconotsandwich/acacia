@@ -9,40 +9,12 @@ use acacia_rhi::{BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, B
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
 /// Error building GPU compute pipelines for [`SkinnedMeshDeformerGpu`].
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum SkinnedMeshPipelineError {
-    Shader(ShaderError),
-    Gpu(GpuError),
-}
-
-impl std::fmt::Display for SkinnedMeshPipelineError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Shader(error) => error.fmt(f),
-            Self::Gpu(error) => error.fmt(f),
-        }
-    }
-}
-
-impl std::error::Error for SkinnedMeshPipelineError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Shader(error) => Some(error),
-            Self::Gpu(error) => Some(error),
-        }
-    }
-}
-
-impl From<ShaderError> for SkinnedMeshPipelineError {
-    fn from(error: ShaderError) -> Self {
-        Self::Shader(error)
-    }
-}
-
-impl From<GpuError> for SkinnedMeshPipelineError {
-    fn from(error: GpuError) -> Self {
-        Self::Gpu(error)
-    }
+    #[error("{0}")]
+    Shader(#[from] ShaderError),
+    #[error("{0}")]
+    Gpu(#[from] GpuError),
 }
 
 /// The deformation kernel, which morphs and skins vertices, and the
