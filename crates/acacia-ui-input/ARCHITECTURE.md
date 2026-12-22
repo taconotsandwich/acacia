@@ -21,7 +21,7 @@ Package: `acacia-ui`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `src/system.rs` | `ensure_ui_actions_enabled`, `ui_input_system`, `publish_ui_context_claims` |
-| `src/frame_builder.rs`, `src/input_types.rs` | converts `WindowFramesFeed` into ordered pointer/key steps via `Input` (`engine::InputState`, or a local fallback when absent) |
+| `src/frame_builder.rs`, `src/captured_controls.rs`, `src/input_types.rs` | converts `WindowFramesFeed` into ordered pointer/key steps via `Input` (`engine::InputState`, or a local fallback when absent), without the keys and mouse buttons a rebind captured and still holds |
 | `src/prompt.rs` | `ui_input_prompt_sync_system`, `sync_instance_prompts`: resolves `<kbd acacia-input-action>` labels and glyphs from `Input` (`engine::InputState`) |
 | `src/routing.rs`, `src/dispatch.rs`, `src/hit_test.rs` | one window's ordered steps across its canvases, at the positions and targets `acacia-ui-mount`'s `systems::window_hit` reads; click targets |
 | `src/capture.rs` | `UIPointerCapture`: the element entity each pressed pointer belongs to, and whether its press asked for a context menu and stayed within the drag slop |

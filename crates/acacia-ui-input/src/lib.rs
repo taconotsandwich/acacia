@@ -36,6 +36,7 @@ use acacia_ui_mount::{
 
 mod cancel;
 mod capture;
+mod captured_controls;
 mod clipboard;
 mod collection;
 mod date_field;

@@ -167,7 +167,7 @@ pub struct InputState {
     #[cfg(feature = "action-maps")]
     published_action_frame: Option<u64>,
     #[cfg(feature = "action-maps")]
-    rebind_suppression: crate::rebind::suppression::RebindSuppression,
+    pub(crate) rebind_suppression: crate::rebind::suppression::RebindSuppression,
     pub(crate) physical: PhysicalDevices,
     layouts: crate::layout::LayoutTable,
     #[cfg(feature = "action-maps")]
