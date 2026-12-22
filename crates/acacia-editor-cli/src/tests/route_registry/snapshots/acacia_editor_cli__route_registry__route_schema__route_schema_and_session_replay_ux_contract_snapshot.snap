@@ -3,8 +3,8 @@ source: crates/acacia-editor-cli/src/tests/route_registry/route_schema.rs
 expression: value
 ---
 {
-  "describedRouteCount": 227,
-  "registeredRouteCount": 227,
+  "describedRouteCount": 228,
+  "registeredRouteCount": 228,
   "replay": {
     "entryCount": 5,
     "formatVersion": 0,
@@ -1344,6 +1344,29 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "object LauncherSettings",
+      "scope": "launcher",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Launcher.Settings.Set",
+      "arguments": [
+        {
+          "name": "projectRoot",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "graphicsBackend",
+          "required": false,
+          "type": "string: native | wgpu"
+        }
+      ],
+      "kind": "command",
+      "refresh": [],
+      "requirements": [],
+      "result": "command result",
       "scope": "launcher",
       "surfaces": [
         "host"

@@ -2,14 +2,19 @@ use acacia_editor_protocol::editor_lock::{EditorLock, EditorRecord, HostMode, lo
 
 use super::*;
 use crate::config::EditorSession;
-use crate::project::{create_project_with_git, set_project_root};
+use crate::project::{NewProject, ProjectStart, create_project, set_project_root};
 use crate::test_support::{MockTrash, exited_pid, profile_packages};
 
 fn project(store: &LauncherStore, config: &mut LauncherConfig, root: &Path, name: &str) -> std::path::PathBuf {
     set_project_root(store, config, root.join("projects")).unwrap();
-    create_project_with_git(store, config, name, &profile_packages("3d"), true)
-        .unwrap()
-        .path
+    let new = NewProject {
+        skip_git_init: true,
+        ..NewProject::at(
+            config.project_root.join(name),
+            ProjectStart::Packages(profile_packages("3d")),
+        )
+    };
+    create_project(store, config, &new).unwrap().path
 }
 
 #[test]
@@ -19,6 +24,7 @@ fn delete_project_uses_trash_and_removes_records() {
     let mut config = store.load_config().unwrap().config;
     let path = project(&store, &mut config, temp.path(), "delete-me");
     config.excluded_projects.push(path.clone());
+    store.save_config(&config).unwrap();
     let trash = MockTrash::new();
 
     delete_project(&store, &mut config, &path, &trash).unwrap();
@@ -55,6 +61,7 @@ fn unregister_external_project_does_not_record_exclusion() {
         path: external.clone(),
         last_opened_unix: None,
     });
+    store.save_config(&config).unwrap();
 
     unregister_project(&store, &mut config, &external).unwrap();
 
@@ -72,6 +79,7 @@ fn a_project_with_a_running_session_is_neither_unregistered_nor_trashed() {
         project_path: path.clone(),
         pid: std::process::id(),
     });
+    store.save_config(&config).unwrap();
     let trash = MockTrash::new();
 
     let unregister = unregister_project(&store, &mut config, &path).unwrap_err();

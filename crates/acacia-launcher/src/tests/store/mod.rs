@@ -143,17 +143,51 @@ fn a_save_leaves_no_file_of_its_own_behind() {
         let left: Vec<_> = fs::read_dir(dir)
             .unwrap()
             .map(|entry| entry.unwrap().file_name())
-            .filter(|name| name.to_string_lossy().ends_with(".tmp"))
+            .filter(|name| name.to_string_lossy().contains(".tmp"))
             .collect();
         assert!(left.is_empty(), "{left:?} in {}", dir.display());
     }
 }
 
 #[test]
-fn set_aside_files_are_stamped_with_the_utc_time() {
-    assert_eq!(utc_stamp(0), "19700101-000000");
-    assert_eq!(utc_stamp(951_782_400), "20000229-000000");
-    assert_eq!(utc_stamp(1_798_761_599), "20261231-235959");
+fn a_reload_takes_what_another_program_saved() {
+    let temp = tempfile::tempdir().unwrap();
+    let store = LauncherStore::at(temp.path().join("state"));
+    let mut mine = store.load_config().unwrap().config;
+    let mut theirs = mine.clone();
+    theirs.project_root = temp.path().join("projects");
+    theirs.excluded_projects = vec![temp.path().join("projects/hidden")];
+    store.save_config(&theirs).unwrap();
+
+    store.reload(&mut mine).unwrap();
+
+    assert_eq!(mine, theirs);
+}
+
+#[test]
+fn a_reload_writes_back_what_was_read_when_a_file_went_bad_or_away() {
+    let temp = tempfile::tempdir().unwrap();
+    let store = LauncherStore::at(temp.path().join("state"));
+    let mut config = store.load_config().unwrap().config;
+    config.project_root = temp.path().join("projects");
+    config.excluded_projects = vec![temp.path().join("projects/hidden")];
+    store.save_config(&config).unwrap();
+    let before = config.clone();
+
+    for file in [store.settings_path(), store.state_path()] {
+        for contents in [Some(TORN), None] {
+            match contents {
+                Some(text) => fs::write(&file, text).unwrap(),
+                None => fs::remove_file(&file).unwrap(),
+            }
+            store.reload(&mut config).unwrap();
+
+            assert_eq!(config, before);
+            let loaded = store.load_config().unwrap();
+            assert!(loaded.set_aside.is_empty());
+            assert_eq!(loaded.config, before, "{} {contents:?}", file.display());
+        }
+    }
 }
 
 #[test]

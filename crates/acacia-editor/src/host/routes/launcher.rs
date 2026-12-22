@@ -22,6 +22,13 @@ pub(in crate::host) fn dispatch(
         }
         LauncherRoute::LauncherLauncherRegisterExistingProject => session.register_existing_project_route(request),
         LauncherRoute::LauncherLauncherRemoveRecentProject => session.remove_recent_project_route(request),
+        LauncherRoute::LauncherLauncherSetSettings => EditorHostResponse::error(
+            EditorHostErrorKind::HostFailure,
+            format!(
+                "The editor keeps no launcher settings, so '{}' changes nothing.",
+                request.api
+            ),
+        ),
     }
 }
 

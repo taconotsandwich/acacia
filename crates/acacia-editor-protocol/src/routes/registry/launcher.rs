@@ -27,6 +27,23 @@ route_group! {
         refresh: [],
         notes: [],
     }
+    LAUNCHER_SETTINGS_SET => LauncherLauncherSetSettings {
+        api: "Acacia.Launcher.Settings.Set",
+        kind: Command,
+        scope: Launcher,
+        binding: crate::routes::RouteBinding::Host(
+            crate::routes::HostRoute::Launcher(LauncherRoute::LauncherLauncherSetSettings),
+        ),
+        description: "Change the launcher settings it is given, and leave the others as they are.",
+        arguments: [
+            ("projectRoot", "string", false, "Folder for new projects, made when it is missing."),
+            ("graphicsBackend", "string: native | wgpu", false, "Backend every editor starts on."),
+        ],
+        result: "command result",
+        requirements: [],
+        refresh: [],
+        notes: ["At least one setting is required."],
+    }
     LAUNCHER_PROJECTS_CHECK => LauncherLauncherValidateProjectPath {
         api: "Acacia.Launcher.Projects.Check",
         kind: Query,

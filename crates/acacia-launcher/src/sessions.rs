@@ -4,7 +4,7 @@ use acacia_editor_protocol::editor_lock::find_editor;
 
 use crate::LauncherError;
 use crate::config::LauncherConfig;
-use crate::project::expand_user_path;
+use crate::project::{listed_path, project_folder};
 use crate::store::{LauncherStore, Trash};
 
 pub fn delete_project<T: Trash>(
@@ -13,8 +13,8 @@ pub fn delete_project<T: Trash>(
     path: impl AsRef<Path>,
     trash: &T,
 ) -> Result<(), LauncherError> {
-    let path = expand_user_path(path.as_ref())?;
-    clean_inactive_sessions(config);
+    store.reload(config)?;
+    let path = listed_path(config, project_folder(path.as_ref())?);
     if editor_running(config, &path)? {
         return Err(LauncherError::ProjectInUse(path.display().to_string()));
     }
@@ -35,8 +35,8 @@ pub fn unregister_project(
     config: &mut LauncherConfig,
     path: impl AsRef<Path>,
 ) -> Result<(), LauncherError> {
-    let path = expand_user_path(path.as_ref())?;
-    clean_inactive_sessions(config);
+    store.reload(config)?;
+    let path = listed_path(config, project_folder(path.as_ref())?);
     if editor_running(config, &path)? {
         return Err(LauncherError::ProjectInUse(path.display().to_string()));
     }

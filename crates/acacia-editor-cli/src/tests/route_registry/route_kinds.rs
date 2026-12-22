@@ -12,9 +12,9 @@ use acacia_editor_protocol::routes::{
 };
 
 /// Every route spec declared across `ROUTE_GROUPS`.
-const TOTAL_ROUTES: usize = 227;
+const TOTAL_ROUTES: usize = 228;
 /// Routes reachable on the host surface (`Host` plus `Override` bindings).
-const HOST_BOUND_ROUTES: usize = 212;
+const HOST_BOUND_ROUTES: usize = 213;
 /// Routes reachable on the live surface (`Live` plus `Override` bindings).
 const LIVE_BOUND_ROUTES: usize = 16;
 /// Routes that only exist on the live surface (`Live` bindings).
@@ -26,19 +26,19 @@ const CLI_ONLY_ROUTES: usize = 2;
 
 /// Host-bound routes per kind.
 const HOST_QUERY: usize = 53;
-const HOST_COMMAND: usize = 74;
+const HOST_COMMAND: usize = 75;
 const HOST_COMMAND_VALUE: usize = 81;
 const HOST_JOB: usize = 4;
 
 /// Every route per kind, live-only and command-line routes included.
 const TOTAL_QUERY: usize = 57;
-const TOTAL_COMMAND: usize = 76;
+const TOTAL_COMMAND: usize = 77;
 const TOTAL_COMMAND_VALUE: usize = 89;
 const TOTAL_JOB: usize = 5;
 
 /// Every route per scope.
 const PROJECT_ROUTES: usize = 10;
-const LAUNCHER_ROUTES: usize = 7;
+const LAUNCHER_ROUTES: usize = 8;
 const SESSION_ROUTES: usize = 199;
 const WINDOW_ROUTES: usize = 11;
 
@@ -60,7 +60,7 @@ const GROUP_LENGTHS: [(&str, usize); 26] = [
     ("build", 8),
     ("packages", 2),
     ("world_document", 10),
-    ("launcher", 7),
+    ("launcher", 8),
     ("assets", 4),
     ("ui", 1),
     ("assets", 25),

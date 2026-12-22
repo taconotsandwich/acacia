@@ -225,6 +225,7 @@ fn a_launch_starts_the_editor_on_a_fresh_snapshot_and_adds_to_its_log() {
     );
     let (store, mut config, plan) = planned(temp.path(), editor);
     config.graphics_backend = GraphicsBackendPreference::Wgpu;
+    store.save_config(&config).unwrap();
     let files = store.startup_files(&plan.project_path);
     // An earlier start left its snapshot and its log behind.
     fs::create_dir_all(files.dir()).unwrap();

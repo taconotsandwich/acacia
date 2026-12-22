@@ -1513,6 +1513,7 @@ dependencies = [
  "acacia-fs",
  "acacia-gpu-test-support",
  "acacia-import-cli",
+ "acacia-launcher",
  "acacia-light3d",
  "acacia-lightbake",
  "acacia-node",

@@ -15,7 +15,7 @@ use acacia_core::GraphicsBackendPreference;
 use crate::LauncherError;
 use crate::config::{EditorSession, LauncherConfig};
 use crate::project::{ProjectInfo, expand_user_path, mark_recent};
-use crate::sessions::{clean_inactive_sessions, editor_running};
+use crate::sessions::editor_running;
 use crate::store::LauncherStore;
 
 pub mod progress;
@@ -70,7 +70,7 @@ pub(crate) fn start_editor(
     config: &mut LauncherConfig,
     plan: EditorLaunchPlan,
 ) -> Result<Launch, LauncherError> {
-    clean_inactive_sessions(config);
+    store.reload(config)?;
     if editor_running(config, &plan.project_path)? {
         return Ok(Launch::AlreadyOpen);
     }
@@ -104,8 +104,8 @@ pub(crate) fn start_editor(
         pid: child.id(),
     });
     mark_recent(config, plan.project_path);
-    // The editor runs whether or not this is saved; the session and the
-    // recent order wait for the next save that works.
+    // The editor runs whether or not this is saved, and holds its project's
+    // lock once it is up.
     let _ = store.save_config(config);
     Ok(Launch::Started(EditorLaunch {
         child,

@@ -46,6 +46,7 @@ fn scaffold_nostd_minimal(staging_name: &str) -> (tempfile::TempDir, PathBuf, Pa
 
     let mut command = Command::new(acacia_bin());
     command
+        .env("ACACIA_HOME", staged.path().join("acacia-home"))
         .arg("new")
         .arg(&project)
         .args(["--template", "sample-nostd-minimal", "--no-git"]);

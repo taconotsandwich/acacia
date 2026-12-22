@@ -8,7 +8,21 @@ use std::process::Command;
 use acacia_engine_packages::{EditorPackageBuildManifest, EnginePackageDomain, resolve_engine_packages};
 
 use crate::LauncherError;
-use crate::store::Trash;
+use crate::config::LauncherConfig;
+use crate::presentation::LauncherController;
+use crate::store::{LauncherStore, Trash};
+
+/// A controller that keeps its files and its projects in `root`.
+pub(crate) fn controller(root: &Path) -> LauncherController {
+    LauncherController::new(
+        LauncherStore::at(root.join("user-data")),
+        LauncherConfig {
+            project_root: root.join("projects"),
+            ..Default::default()
+        },
+        None,
+    )
+}
 
 pub(crate) struct MockTrash {
     pub(crate) paths: RefCell<Vec<PathBuf>>,

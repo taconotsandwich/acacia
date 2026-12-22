@@ -11,7 +11,7 @@ use acacia_editor_protocol::startup::{StartupFiles, unix_now_ms};
 use acacia_engine_packages::EditorPackageBuildManifest;
 
 use crate::LauncherError;
-use crate::config::LauncherConfig;
+use crate::config::{LauncherConfig, set_graphics_backend};
 use crate::launch::progress::{OpeningOutcome, OpeningProgress};
 use crate::launch::watch::{EditorProcess, Followed, follow_start, wait_exit};
 use crate::launch::{Launch, launch_project, log_path};
@@ -19,7 +19,7 @@ use crate::project::{
     ProjectInfo, expand_user_path, register_project, reveal_project, scan_projects_with_editor_manifest,
     set_project_root,
 };
-use crate::sessions::{clean_inactive_sessions, delete_project, editor_running, unregister_project};
+use crate::sessions::{delete_project, editor_running, unregister_project};
 use crate::store::{LauncherStore, Trash};
 
 pub mod list;
@@ -177,14 +177,13 @@ impl LauncherController {
     pub fn select(&mut self, index: i32) {
         self.selected = self.projects.get(index as usize).map(|project| project.path.clone());
     }
-    /// Scan the projects again, and follow the editors that have them open.
+    /// Take the projects other programs listed or removed, scan them all
+    /// again, and follow the editors that have them open.
     pub fn refresh(&mut self) {
-        // A refresh also forgets the editors that have exited since the last
-        // one. A failed save keeps their sessions on disk until a later save,
-        // and every reader checks the pid before trusting a session anyway.
-        if clean_inactive_sessions(&mut self.config) {
-            let _ = self.store.save_config(&self.config);
-        }
+        // Reading the files again also forgets the editors that have exited
+        // since. When that fails the list stays as it was, and every reader
+        // checks the pid before trusting a session anyway.
+        let _ = self.store.reload(&mut self.config);
         // A start is kept while its editor runs. One that did not open stays
         // after the editor is gone, so it can still be read, until it is
         // dismissed or the project is opened again.
@@ -208,8 +207,7 @@ impl LauncherController {
         Ok(())
     }
     pub fn change_graphics_backend(&mut self, backend: GraphicsBackendPreference) -> Result<(), LauncherError> {
-        self.config.graphics_backend = backend;
-        self.store.save_config(&self.config)
+        set_graphics_backend(&self.store, &mut self.config, backend)
     }
     /// Add the project at `path` to the list and select it.
     pub fn register(&mut self, path: PathBuf) -> Result<ProjectInfo, LauncherError> {

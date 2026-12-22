@@ -1,11 +1,11 @@
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use acacia_core::GraphicsBackendPreference;
 use acacia_editor_protocol::startup::StartupFiles;
 use acacia_paths::AcaciaPaths;
+use acacia_paths::durable_fs::atomic_write;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
@@ -16,6 +16,7 @@ use crate::LauncherError;
 use crate::config::{EditorSession, LauncherConfig, ProjectRecord};
 use crate::project::{default_project_root, expand_user_path};
 use crate::sessions::clean_inactive_sessions;
+use crate::time::{file_stamp, now_unix};
 
 pub trait Trash {
     fn move_to_trash(&self, path: &Path) -> Result<(), LauncherError>;
@@ -131,9 +132,24 @@ impl LauncherStore {
         Ok(LoadedConfig { config, set_aside })
     }
 
+    /// Take what the files hold now into `config`. Every launcher, editor and
+    /// `acacia new` writes them, so a copy read earlier is read again before
+    /// it is changed and saved. When a file is gone or cannot be read any
+    /// more, `config` is written back instead.
+    pub fn reload(&self, config: &mut LauncherConfig) -> Result<(), LauncherError> {
+        let kept = self.settings_path().exists() && self.state_path().exists();
+        let loaded = self.load_config()?;
+        if kept && loaded.set_aside.is_empty() {
+            *config = loaded.config;
+            return Ok(());
+        }
+        self.save_config(config)
+    }
+
     /// Write the settings and the state. Each file is written beside itself
     /// and renamed over itself, so a reader, another launcher among them,
-    /// sees the old file or the new one and never part of one.
+    /// sees the old file or the new one and never part of one. Of two
+    /// programs saving at once, the last one wins.
     pub fn save_config(&self, config: &LauncherConfig) -> Result<(), LauncherError> {
         self.ensure_dirs()?;
         let settings = LauncherSettingsFile {
@@ -146,8 +162,8 @@ impl LauncherStore {
             excluded_projects: config.excluded_projects.clone(),
             active_sessions: config.active_sessions.clone(),
         };
-        write_atomically(&self.settings_path(), &toml::to_string_pretty(&settings)?)?;
-        write_atomically(&self.state_path(), &toml::to_string_pretty(&state)?)?;
+        atomic_write(&self.settings_path(), toml::to_string_pretty(&settings)?.as_bytes())?;
+        atomic_write(&self.state_path(), toml::to_string_pretty(&state)?.as_bytes())?;
         Ok(())
     }
 }
@@ -185,7 +201,7 @@ fn read_or_set_aside<T: DeserializeOwned>(
         Err(error) => error.to_string(),
     };
     let mut moved_to = path.as_os_str().to_owned();
-    moved_to.push(format!(".unreadable-{}", utc_stamp(now_unix())));
+    moved_to.push(format!(".unreadable-{}", file_stamp(now_unix())));
     let moved_to = PathBuf::from(moved_to);
     fs::rename(path, &moved_to)?;
     set_aside.push(SetAside {
@@ -194,48 +210,6 @@ fn read_or_set_aside<T: DeserializeOwned>(
         error,
     });
     Ok(None)
-}
-
-/// Write `text` to a file of this process beside `path`, then rename it over
-/// `path`. Two launchers saving at once each rename a whole file, and the
-/// last one wins.
-fn write_atomically(path: &Path, text: &str) -> io::Result<()> {
-    let mut temporary = path.as_os_str().to_owned();
-    temporary.push(format!(".{}.tmp", std::process::id()));
-    let temporary = PathBuf::from(temporary);
-    fs::write(&temporary, text)?;
-    fs::rename(&temporary, path)
-}
-
-fn now_unix() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |since| since.as_secs())
-}
-
-/// `unix_seconds` as a UTC `yyyymmdd-hhmmss`.
-fn utc_stamp(unix_seconds: u64) -> String {
-    let (days, seconds) = (unix_seconds / 86_400, unix_seconds % 86_400);
-    // Howard Hinnant's civil_from_days, for days since 1970-01-01.
-    let shifted = days + 719_468;
-    let era = shifted / 146_097;
-    let day_of_era = shifted % 146_097;
-    let year_of_era = (day_of_era - day_of_era / 1460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
-    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
-    let month_index = (5 * day_of_year + 2) / 153;
-    let day = day_of_year - (153 * month_index + 2) / 5 + 1;
-    let month = if month_index < 10 {
-        month_index + 3
-    } else {
-        month_index - 9
-    };
-    let year = year_of_era + era * 400 + u64::from(month <= 2);
-    format!(
-        "{year:04}{month:02}{day:02}-{:02}{:02}{:02}",
-        seconds / 3600,
-        seconds / 60 % 60,
-        seconds % 60
-    )
 }
 
 #[derive(Debug, Serialize, Deserialize)]

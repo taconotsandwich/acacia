@@ -24,6 +24,7 @@ acacia-process-supervisor = { path = "../acacia-process-supervisor", features = 
 acacia-scripting-build = { path = "../acacia-scripting-build" }
 tracing.workspace = true
 acacia-import-cli = { path = "../acacia-import-cli", default-features = false, optional = true }
+acacia-launcher = { path = "../acacia-launcher" }
 acacia-lightbake = { path = "../acacia-lightbake", features = ["scene"], optional = true }
 acacia-editor-cli = { path = "../acacia-editor-cli", default-features = false, optional = true }
 acacia-editor-mcp = { path = "../acacia-editor-mcp", optional = true }

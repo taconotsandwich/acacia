@@ -1,5 +1,26 @@
+use acacia_editor_protocol::editor_lock::{EditorLock, HostMode};
+
 use super::*;
 use crate::test_support::{packages, profile_packages};
+
+/// A new project in the project root, on `start` and without a repository.
+fn new(config: &LauncherConfig, name: &str, start: ProjectStart) -> NewProject {
+    NewProject {
+        skip_git_init: true,
+        ..NewProject::at(config.project_root.join(name), start)
+    }
+}
+
+/// Create the project `name` in the project root with `packages`.
+fn create_with(
+    store: &LauncherStore,
+    config: &mut LauncherConfig,
+    name: &str,
+    packages: &[String],
+) -> Result<ProjectInfo, LauncherError> {
+    let new = new(config, name, ProjectStart::Packages(packages.to_vec()));
+    create_project(store, config, &new)
+}
 
 #[test]
 fn set_project_root_expands_and_persists() {
@@ -22,7 +43,7 @@ fn invalid_project_name_is_rejected_before_creating_a_directory() {
     let mut config = store.load_config().unwrap().config;
     config.project_root = temp.path().join("projects");
     for name in ["My Game", "my_game", "my--game", "-game", "game-"] {
-        let error = create_project_with_git(&store, &mut config, name, &[], true).unwrap_err();
+        let error = create_with(&store, &mut config, name, &[]).unwrap_err();
         assert!(matches!(error, LauncherError::InvalidProjectName(_)));
         assert!(!config.project_root.exists());
     }
@@ -35,7 +56,7 @@ fn create_project_scaffolds_real_manifest_and_tracks_recent() {
     let mut config = store.load_config().unwrap().config;
     set_project_root(&store, &mut config, temp.path().join("projects")).unwrap();
 
-    let info = create_project_with_git(&store, &mut config, "card-grid", &profile_packages("2d"), true).unwrap();
+    let info = create_with(&store, &mut config, "card-grid", &profile_packages("2d")).unwrap();
 
     assert_eq!(info.name, "card-grid");
     assert!(info.path.join("acacia.toml").exists());
@@ -56,8 +77,8 @@ fn create_project_rejects_duplicate_slug() {
     let mut config = store.load_config().unwrap().config;
     set_project_root(&store, &mut config, temp.path().join("projects")).unwrap();
 
-    create_project_with_git(&store, &mut config, "sample", &profile_packages("3d"), true).unwrap();
-    let err = create_project_with_git(&store, &mut config, "sample", &profile_packages("3d"), true).unwrap_err();
+    create_with(&store, &mut config, "sample", &profile_packages("3d")).unwrap();
+    let err = create_with(&store, &mut config, "sample", &profile_packages("3d")).unwrap_err();
 
     assert!(matches!(err, LauncherError::ProjectAlreadyExists(_)));
 }
@@ -96,13 +117,17 @@ fn packages_for_template_rejects_an_unknown_id() {
 }
 
 #[test]
-fn create_project_with_a_template_preset_scaffolds_the_same_packages_as_the_cli() {
+fn a_project_made_from_a_template_has_its_packages_and_a_repository() {
     let temp = tempfile::tempdir().unwrap();
     let store = LauncherStore::at(temp.path().join("state"));
     let mut config = store.load_config().unwrap().config;
     set_project_root(&store, &mut config, temp.path().join("projects")).unwrap();
 
-    let info = create_project_from_template(&store, &mut config, "preset-2d", "sample-2d-minimal", false).unwrap();
+    let new = NewProject::at(
+        config.project_root.join("preset-2d"),
+        ProjectStart::Template("sample-2d-minimal".into()),
+    );
+    let info = create_project(&store, &mut config, &new).unwrap();
 
     assert!(
         info.engine_packages
@@ -110,6 +135,7 @@ fn create_project_with_a_template_preset_scaffolds_the_same_packages_as_the_cli(
             .any(|package| package == "acacia-rendering2d")
     );
     assert!(info.last_opened_unix.is_some_and(|ts| ts > 1_700_000_000));
+    assert!(info.path.join(".git").exists());
 }
 
 #[test]
@@ -163,7 +189,7 @@ fn create_project_with_selected_packages_writes_requested_manifest_packages() {
     let mut config = store.load_config().unwrap().config;
     set_project_root(&store, &mut config, temp.path().join("projects")).unwrap();
     let selected = packages(&["acacia-rendering2d", "acacia-ui", "acacia-platform-macos"]);
-    let info = create_project_with_git(&store, &mut config, "package-choice", &selected, true).unwrap();
+    let info = create_with(&store, &mut config, "package-choice", &selected).unwrap();
 
     let manifest = ProjectManifest::load(&info.path).unwrap();
     assert_eq!(manifest.engine.packages.enabled, selected);
@@ -179,7 +205,7 @@ fn create_project_rejects_required_package_selection() {
     set_project_root(&store, &mut config, temp.path().join("projects")).unwrap();
     let selected = packages(&["acacia-core"]);
 
-    let err = create_project_with_git(&store, &mut config, "package-reject", &selected, true).unwrap_err();
+    let err = create_with(&store, &mut config, "package-reject", &selected).unwrap_err();
 
     assert!(matches!(err, LauncherError::ProjectCreate(_)));
 }
@@ -192,7 +218,7 @@ fn scan_merges_project_root_and_external_known_projects() {
     let root = temp.path().join("projects");
     set_project_root(&store, &mut config, &root).unwrap();
 
-    create_project_with_git(&store, &mut config, "root-project", &profile_packages("3d"), true).unwrap();
+    create_with(&store, &mut config, "root-project", &profile_packages("3d")).unwrap();
     let external = temp.path().join("external");
     acacia_project::scaffold::create_project(
         &external,
@@ -328,10 +354,10 @@ fn excluded_in_root_project_stays_hidden_across_rescans_and_restarts_until_impor
     let store = LauncherStore::at(temp.path().join("state"));
     let mut config = store.load_config().unwrap().config;
     set_project_root(&store, &mut config, temp.path().join("projects")).unwrap();
-    let hidden = create_project_with_git(&store, &mut config, "hidden-game", &profile_packages("2d"), true)
+    let hidden = create_with(&store, &mut config, "hidden-game", &profile_packages("2d"))
         .unwrap()
         .path;
-    let visible = create_project_with_git(&store, &mut config, "visible-game", &profile_packages("2d"), true)
+    let visible = create_with(&store, &mut config, "visible-game", &profile_packages("2d"))
         .unwrap()
         .path;
 
@@ -380,10 +406,173 @@ fn creating_a_project_at_a_previously_excluded_path_clears_its_exclusion() {
     let by_packages = root.join("recreated-packages");
     let by_template = root.join("recreated-template");
     config.excluded_projects = vec![by_packages.clone(), by_template.clone()];
+    store.save_config(&config).unwrap();
 
-    create_project_with_git(&store, &mut config, "recreated-packages", &[], true).unwrap();
+    create_with(&store, &mut config, "recreated-packages", &[]).unwrap();
     assert_eq!(config.excluded_projects, vec![by_template.clone()]);
 
-    create_project_from_template(&store, &mut config, "recreated-template", "sample-core", true).unwrap();
+    let new = new(
+        &config,
+        "recreated-template",
+        ProjectStart::Template("sample-core".into()),
+    );
+    create_project(&store, &mut config, &new).unwrap();
     assert!(config.excluded_projects.is_empty());
+}
+
+/// `create_project` with `force` replaces a folder, so it checks what holds
+/// the folder and what it would write first.
+#[test]
+fn only_force_replaces_a_folder_and_never_one_an_editor_has_open() {
+    let temp = tempfile::tempdir().unwrap();
+    let store = LauncherStore::at(temp.path().join("state"));
+    let mut config = store.load_config().unwrap().config;
+    set_project_root(&store, &mut config, temp.path().join("projects")).unwrap();
+    let path = create_with(&store, &mut config, "game", &[]).unwrap().path;
+    let kept = path.join("kept.txt");
+    fs::write(&kept, "work").unwrap();
+    let plain = new(&config, "game", ProjectStart::Template("sample-core".into()));
+    let forced = NewProject {
+        force: true,
+        ..plain.clone()
+    };
+
+    let error = create_project(&store, &mut config, &plain).unwrap_err();
+    assert!(
+        matches!(&error, LauncherError::ProjectAlreadyExists(named) if *named == path.display().to_string()),
+        "{error}"
+    );
+    let misnamed = NewProject {
+        name: "Not A Name".into(),
+        ..forced.clone()
+    };
+    assert!(matches!(
+        create_project(&store, &mut config, &misnamed),
+        Err(LauncherError::InvalidProjectName(_))
+    ));
+    let editor = EditorLock::acquire(&path, HostMode::Live).unwrap();
+    assert!(matches!(
+        create_project(&store, &mut config, &forced),
+        Err(LauncherError::ProjectInUse(_))
+    ));
+    assert!(kept.exists());
+
+    drop(editor);
+    let replaced = create_project(&store, &mut config, &forced).unwrap();
+    assert!(!kept.exists());
+    assert_eq!(replaced.path, path);
+    assert_eq!(config.known_projects.len(), 1);
+}
+
+#[test]
+fn a_project_that_cannot_be_scaffolded_is_not_listed() {
+    let temp = tempfile::tempdir().unwrap();
+    let store = LauncherStore::at(temp.path().join("state"));
+    let mut config = store.load_config().unwrap().config;
+    set_project_root(&store, &mut config, temp.path().join("projects")).unwrap();
+    let new = new(&config, "game", ProjectStart::Template("does-not-exist".into()));
+
+    let error = create_project(&store, &mut config, &new).unwrap_err();
+
+    let LauncherError::ProjectCreate(source) = error else {
+        panic!("{error}");
+    };
+    assert!(matches!(*source, ProjectError::UnknownTemplate { .. }), "{source}");
+    assert!(!new.dir.exists());
+    assert!(store.load_config().unwrap().config.known_projects.is_empty());
+}
+
+#[test]
+fn a_project_outside_the_root_is_listed_where_it_was_made() {
+    let temp = tempfile::tempdir().unwrap();
+    let store = LauncherStore::at(temp.path().join("state"));
+    let mut config = store.load_config().unwrap().config;
+    set_project_root(&store, &mut config, temp.path().join("projects")).unwrap();
+    let outside = temp.path().join("work/outside");
+    let new = NewProject {
+        skip_git_init: true,
+        ..NewProject::at(&outside, ProjectStart::Template("sample-core".into()))
+    };
+
+    let made = create_project(&store, &mut config, &new).unwrap();
+
+    assert_eq!((made.path, made.external), (outside.clone(), true));
+    let saved = store.load_config().unwrap().config;
+    let listed: Vec<_> = scan_projects(&saved).into_iter().map(|project| project.path).collect();
+    assert_eq!(listed, [outside]);
+}
+
+#[test]
+fn a_new_project_is_named_by_its_folder() {
+    let named = |dir: &str| NewProject::at(dir, ProjectStart::Packages(Vec::new())).name;
+    assert_eq!(named("/work/card-grid"), "card-grid");
+    assert_eq!(named("card-grid"), "card-grid");
+    // What names no folder of its own is no project name either.
+    assert_eq!(named(".."), "..");
+}
+
+/// A folder reached another way is the project already listed, not a second
+/// one.
+#[cfg(unix)]
+#[test]
+fn a_folder_has_one_spelling_in_the_list() {
+    let temp = tempfile::tempdir().unwrap();
+    let real = temp.path().join("real");
+    let link = temp.path().join("link");
+    fs::create_dir_all(real.join("projects/scanned")).unwrap();
+    fs::create_dir_all(real.join("outside")).unwrap();
+    std::os::unix::fs::symlink(&real, &link).unwrap();
+    let record = |path: PathBuf| ProjectRecord {
+        path,
+        last_opened_unix: None,
+    };
+    let config = LauncherConfig {
+        project_root: link.join("projects"),
+        known_projects: vec![record(link.join("outside")), record(real.join("twice"))],
+        recent_projects: vec![record(link.join("twice"))],
+        excluded_projects: vec![link.join("hidden")],
+        ..LauncherConfig::default()
+    };
+    let spelled = |path: PathBuf| listed_path(&config, path);
+
+    assert_eq!(spelled(real.join("outside")), link.join("outside"));
+    assert_eq!(spelled(real.join("hidden")), link.join("hidden"));
+    assert_eq!(spelled(link.join("twice")), link.join("twice"));
+    assert_eq!(spelled(real.join("twice")), real.join("twice"));
+    assert_eq!(spelled(real.join("projects/scanned")), link.join("projects/scanned"));
+    assert_eq!(spelled(real.join("projects/not-yet")), link.join("projects/not-yet"));
+    assert_eq!(spelled(real.join("projects")), real.join("projects"));
+    assert_eq!(spelled(link.join("elsewhere")), link.join("elsewhere"));
+    let real = real.canonicalize().unwrap();
+    assert_eq!(spelled(link.join("outside/../elsewhere")), real.join("elsewhere"));
+}
+
+#[test]
+fn a_project_is_named_by_its_folder_or_its_manifest() {
+    let folder = std::path::absolute("some/game").unwrap();
+    assert_eq!(project_folder(Path::new("some/game")).unwrap(), folder);
+    assert_eq!(project_folder(Path::new("some/game/acacia.toml")).unwrap(), folder);
+    for invalid in ["", "acacia.toml"] {
+        assert!(
+            matches!(
+                project_folder(Path::new(invalid)),
+                Err(LauncherError::InvalidProjectPath(_))
+            ),
+            "{invalid:?}"
+        );
+    }
+}
+
+#[test]
+fn registering_a_listed_project_keeps_when_it_was_opened() {
+    let temp = tempfile::tempdir().unwrap();
+    let store = LauncherStore::at(temp.path().join("state"));
+    let mut config = store.load_config().unwrap().config;
+    set_project_root(&store, &mut config, temp.path().join("projects")).unwrap();
+    let made = create_with(&store, &mut config, "game", &[]).unwrap();
+
+    let registered = register_project(&store, &mut config, made.path.join("acacia.toml")).unwrap();
+
+    assert_eq!(registered, made);
+    assert_eq!(config.known_projects.len(), 1);
 }

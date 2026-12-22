@@ -25,7 +25,7 @@ Package: none. Zone: tooling.
 | `routes` | `ROUTES`, one entry per route served here with its handler; `run` and `run_in_foreground`, which run one and keep its job record in the project |
 | `check`, `validate_node` | The check route, `CheckArgs`, `cmd_check` and `NodeValidator`: a project (manifest, compiled packages and `.acacia` assets), a node directory, one node file or stdin (`-`), decoding components via `acacia_build::NodeComponentValidator` (or core descriptors without `build`), or a DLC catalog against its base |
 | `doctor` | The doctor route and `cmd_doctor`: loads the project manifest and probes `cargo`, `rustc` and `git`, and reports the pinned .NET SDK version and whether it is provisioned (not provisioned is information: the first managed build downloads it) |
-| `new_project` | `cmd_new`: scaffolds through `acacia_project::scaffold::create_project` |
+| `new_project` | `cmd_new`: creates through `acacia_launcher::project::create_project`, so the project joins the launcher's list |
 | `pkg` | The `acacia pkg` commands; `src/pkg/override_path.rs` prints the machine-local override file |
 | `project_test` | `acacia test`: `TestAction` (`--suite cargo\|engine`) over `TestRunner`; `src/project_test/output.rs` and `src/project_test/reports.rs` write human, JSON, JSON Lines and JUnit results |
 | `bake_lighting` | `BuildAction` and `cmd_bake_lighting` over `acacia-lightbake` |
@@ -86,11 +86,11 @@ Package: none. Zone: tooling.
 ## Dependencies
 
 - Always: `acacia-editor-protocol` (route specs, the job store),
-  `acacia-project` (manifest, scaffold), `acacia-pkg`, `acacia-node` (parse and
-  merge), `acacia-asset`, `acacia-fs` (`watch`), `acacia-paths` (the generated
-  folders `run --watch` ignores), `acacia-process-supervisor` (tracing, captured
-  runs), `acacia-engine-identity` (`--version`), `acacia-scripting-build` (the
-  pinned .NET SDK lookup).
+  `acacia-launcher` (`new`), `acacia-project` (manifest, templates),
+  `acacia-pkg`, `acacia-node` (parse and merge), `acacia-asset`, `acacia-fs`
+  (`watch`), `acacia-paths` (the generated folders `run --watch` ignores),
+  `acacia-process-supervisor` (tracing, captured runs), `acacia-engine-identity`
+  (`--version`), `acacia-scripting-build` (the pinned .NET SDK lookup).
 - Behind features: `acacia-build`, `acacia-run`, `acacia-import-cli`,
   `acacia-editor-cli`, `acacia-editor-mcp`, `acacia-lightbake`, `acacia-test`,
   `acacia-test-runner`; `acacia-gpu-test-support`, `acacia-light3d` for tests.

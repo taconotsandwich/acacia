@@ -1,0 +1,349 @@
+use std::fs;
+
+use acacia_editor_protocol::editor_lock::{EditorLock, HostMode};
+use acacia_editor_protocol::routes::{HostRoute, api, route_spec};
+use acacia_project::manifest::ProjectManifest;
+use tempfile::TempDir;
+
+use super::*;
+
+/// A store in a folder of its own, with its project root beside it.
+struct Fixture {
+    temp: TempDir,
+    store: LauncherStore,
+}
+
+impl Fixture {
+    fn new() -> Self {
+        let temp = tempfile::tempdir().unwrap();
+        let store = LauncherStore::at(temp.path().join("state"));
+        let config = LauncherConfig {
+            project_root: temp.path().join("projects"),
+            ..LauncherConfig::default()
+        };
+        store.save_config(&config).unwrap();
+        Self { temp, store }
+    }
+
+    fn path(&self, name: &str) -> String {
+        self.temp.path().join(name).display().to_string()
+    }
+
+    /// Send `arguments`, a JSON object, to the route `api`.
+    fn send(&self, api: &str, arguments: serde_json::Value) -> EditorHostResponse {
+        acacia_editor_protocol::ensure_editor_registry_with(|_| {});
+        let spec = route_spec(api).unwrap();
+        let Some(HostRoute::Launcher(route)) = spec.binding.host() else {
+            panic!("{api} is no Launcher route");
+        };
+        let EditorHostValue::Object(arguments) = EditorHostValue::from_json(arguments) else {
+            panic!("arguments are an object");
+        };
+        let mut request = EditorHostRequest::new(api);
+        request.arguments = arguments;
+        dispatch(&self.store, route, &request)
+    }
+
+    /// The JSON the route answers.
+    fn ask(&self, api: &str, arguments: serde_json::Value) -> serde_json::Value {
+        let response = self.send(api, arguments);
+        assert_eq!(response.error, None, "{api}");
+        serde_json::to_value(response.value).unwrap()
+    }
+
+    fn refused(&self, api: &str, arguments: serde_json::Value) -> EditorHostError {
+        let response = self.send(api, arguments);
+        response
+            .error
+            .unwrap_or_else(|| panic!("{api} answered {:?}", response.value))
+    }
+
+    fn create(&self, name: &str) -> serde_json::Value {
+        self.ask(
+            api::LAUNCHER_PROJECTS_CREATE,
+            json!({"options": {"name": name, "templateId": "sample-core", "skipGitInit": true}}),
+        )
+    }
+
+    /// The names of the listed projects, in order.
+    fn listed(&self) -> Vec<String> {
+        let list = self.ask(api::LAUNCHER_PROJECTS_LIST, json!({}));
+        let projects = list.as_array().unwrap().iter();
+        projects
+            .map(|project| project["name"].as_str().unwrap().to_owned())
+            .collect()
+    }
+}
+
+#[test]
+fn a_created_project_is_listed_with_what_the_launcher_knows_of_it() {
+    let fixture = Fixture::new();
+    assert_eq!(fixture.ask(api::LAUNCHER_PROJECTS_LIST, json!({})), json!([]));
+
+    let created = fixture.create("card-grid");
+
+    let path = fixture.temp.path().join("projects/card-grid");
+    assert_eq!(created["path"], json!(path.display().to_string()));
+    assert_eq!(created["name"], json!("card-grid"));
+    assert_eq!(created["status"], json!("Valid"));
+    let manifest = ProjectManifest::load(&path).unwrap();
+    assert_eq!(created["engineVersion"], json!(manifest.engine.version));
+    let config = fixture.store.load_config().unwrap().config;
+    let opened = config.recent_projects[0].last_opened_unix.unwrap();
+    assert_eq!(created["lastOpened"], json!(iso_8601(opened)));
+    assert!(!path.join(".git").exists());
+    assert_eq!(fixture.ask(api::LAUNCHER_PROJECTS_LIST, json!({})), json!([created]));
+}
+
+#[test]
+fn the_list_starts_with_the_project_opened_last() {
+    let fixture = Fixture::new();
+    for name in ["alpha", "beta", "gamma"] {
+        fixture.create(name);
+    }
+    let mut config = fixture.store.load_config().unwrap().config;
+    for (record, opened) in config.known_projects.iter_mut().zip([Some(5), None, Some(9)]) {
+        record.last_opened_unix = opened;
+    }
+    config.recent_projects.clear();
+    fixture.store.save_config(&config).unwrap();
+
+    assert_eq!(fixture.listed(), ["gamma", "alpha", "beta"]);
+    let list = fixture.ask(api::LAUNCHER_PROJECTS_LIST, json!({}));
+    assert_eq!(list[1]["lastOpened"], json!("1970-01-01T00:00:05+00:00"));
+    assert_eq!(list[2]["lastOpened"], json!(null));
+}
+
+#[test]
+fn a_project_is_created_at_a_path_or_by_name_in_a_folder() {
+    let fixture = Fixture::new();
+    let at_path = fixture.path("work/at-path");
+    let made = fixture.ask(
+        api::LAUNCHER_PROJECTS_CREATE,
+        json!({"path": at_path, "options": {"skipGitInit": true}}),
+    );
+    assert_eq!((&made["path"], &made["name"]), (&json!(at_path), &json!("at-path")));
+    let manifest = ProjectManifest::load(at_path.as_ref()).unwrap();
+    let template = crate::project::packages_for_template(&default_template_id().unwrap()).unwrap();
+    assert_eq!(manifest.engine.packages.enabled, template);
+
+    let made = fixture.ask(
+        api::LAUNCHER_PROJECTS_CREATE,
+        json!({"options": {
+            "name": "by-name",
+            "location": fixture.path("work"),
+            "packages": ["acacia-rendering2d"],
+        }}),
+    );
+    assert_eq!(made["path"], json!(fixture.path("work/by-name")));
+    let made = fixture.temp.path().join("work/by-name");
+    let manifest = ProjectManifest::load(&made).unwrap();
+    assert_eq!(manifest.engine.packages.enabled, ["acacia-rendering2d"]);
+    assert!(
+        made.join(".git").exists(),
+        "a project gets a repository unless told not to"
+    );
+}
+
+#[test]
+fn a_new_project_whose_arguments_disagree_is_refused() {
+    let fixture = Fixture::new();
+    let path = fixture.path("work/game");
+    for (arguments, said) in [
+        (json!({}), "either 'path'"),
+        (json!({"options": {"location": path}}), "either 'path'"),
+        (json!({"path": path, "options": {"name": "game"}}), "either 'path'"),
+        (json!({"path": path, "options": {"location": path}}), "either 'path'"),
+        (
+            json!({"path": path, "options": {"templateId": "sample-core", "packages": []}}),
+            "either 'templateId' or 'packages'",
+        ),
+        (
+            json!({"path": path, "options": {"template": "sample-core"}}),
+            "no 'template'",
+        ),
+        (json!({"path": 5}), "'path' must be a string"),
+        (json!({"path": path, "options": []}), "'options' must be an object"),
+        (
+            json!({"path": path, "options": {"packages": ["acacia-ui", 5]}}),
+            "'packages' must be a list of strings",
+        ),
+        (
+            json!({"path": path, "options": {"packages": "acacia-ui"}}),
+            "'packages' must be",
+        ),
+        (
+            json!({"path": path, "options": {"skipGitInit": 1}}),
+            "'skipGitInit' must be a bool",
+        ),
+    ] {
+        let error = fixture.refused(api::LAUNCHER_PROJECTS_CREATE, arguments.clone());
+        assert_eq!(error.kind, EditorHostErrorKind::InvalidArguments, "{arguments}");
+        assert!(error.message.contains(said), "{arguments}: {}", error.message);
+    }
+    // A name is one folder below the location, never a way out of it.
+    for name in ["../game", "work/game", "Not A Name"] {
+        let error = fixture.refused(api::LAUNCHER_PROJECTS_CREATE, json!({"options": {"name": name}}));
+        assert_eq!(error.kind, EditorHostErrorKind::Validation, "{name}");
+    }
+    assert!(!fixture.temp.path().join("work").exists());
+    assert!(!fixture.temp.path().join("projects").exists());
+    assert!(fixture.listed().is_empty());
+}
+
+#[test]
+fn a_project_is_created_once() {
+    let fixture = Fixture::new();
+    let created = fixture.create("game");
+    let error = fixture.refused(api::LAUNCHER_PROJECTS_CREATE, json!({"path": created["path"]}));
+    assert_eq!(error.kind, EditorHostErrorKind::Project);
+    assert!(error.message.contains("already exists"), "{}", error.message);
+}
+
+#[test]
+fn a_removed_project_keeps_its_folder_and_comes_back_when_registered() {
+    let fixture = Fixture::new();
+    let created = fixture.create("game");
+    let path = json!({"path": created["path"]});
+    let manifest = fixture.temp.path().join("projects/game/acacia.toml");
+
+    let removed = fixture.send(api::LAUNCHER_PROJECTS_REMOVE, path.clone());
+    assert_eq!(removed, EditorHostResponse::success(None));
+    assert!(manifest.exists());
+    assert!(fixture.listed().is_empty());
+    let again = fixture.refused(api::LAUNCHER_PROJECTS_REMOVE, path.clone());
+    assert_eq!(again.kind, EditorHostErrorKind::State);
+    assert!(again.message.contains("no project is listed"), "{}", again.message);
+
+    let registered = fixture.ask(
+        api::LAUNCHER_PROJECTS_REGISTER,
+        json!({"path": manifest.display().to_string()}),
+    );
+    assert_eq!(registered["path"], created["path"]);
+    assert_eq!(fixture.listed(), ["game"]);
+}
+
+#[test]
+fn a_folder_that_holds_no_project_is_not_registered() {
+    let fixture = Fixture::new();
+    fs::create_dir(fixture.temp.path().join("empty")).unwrap();
+    for (path, kind) in [
+        (fixture.path("missing"), EditorHostErrorKind::Project),
+        (fixture.path("empty"), EditorHostErrorKind::Project),
+        (String::new(), EditorHostErrorKind::Validation),
+    ] {
+        let error = fixture.refused(api::LAUNCHER_PROJECTS_REGISTER, json!({"path": path}));
+        assert_eq!(error.kind, kind, "{path:?}: {}", error.message);
+    }
+    assert!(fixture.listed().is_empty());
+}
+
+#[test]
+fn a_project_an_editor_has_open_stays_listed() {
+    let fixture = Fixture::new();
+    let created = fixture.create("game");
+    let _editor = EditorLock::acquire(&fixture.temp.path().join("projects/game"), HostMode::Headless).unwrap();
+    let error = fixture.refused(api::LAUNCHER_PROJECTS_REMOVE, json!({"path": created["path"]}));
+    assert_eq!(error.kind, EditorHostErrorKind::State);
+    assert_eq!(fixture.listed(), ["game"]);
+}
+
+#[test]
+fn a_check_says_what_stops_a_folder_from_opening() {
+    let fixture = Fixture::new();
+    let root = fixture.temp.path();
+    fixture.create("good");
+    fs::create_dir(root.join("empty")).unwrap();
+    fs::create_dir(root.join("broken")).unwrap();
+    fs::write(root.join("broken/acacia.toml"), "[invalid").unwrap();
+
+    let good = fixture.ask(
+        api::LAUNCHER_PROJECTS_CHECK,
+        json!({"path": fixture.path("projects/good")}),
+    );
+    assert_eq!(good["kind"], json!("Valid"));
+    assert_eq!(good["name"], json!("good"));
+    assert_eq!(good["message"], json!("Ready"));
+    assert_ne!(good["engineVersion"], json!(""));
+    // A project with no platform package opens, and cannot be built yet.
+    assert_eq!(
+        good["checks"],
+        json!([{
+            "title": "No platform target",
+            "detail": "Enable a platform package to build the project.",
+            "blocksOpen": false,
+        }])
+    );
+
+    for (folder, kind) in [
+        ("missing", "DirectoryMissing"),
+        ("empty", "ManifestMissing"),
+        ("broken", "ManifestInvalid"),
+    ] {
+        let checked = fixture.ask(api::LAUNCHER_PROJECTS_CHECK, json!({"path": fixture.path(folder)}));
+        assert_eq!(checked["kind"], json!(kind));
+        assert_eq!(checked["name"], json!(folder));
+        assert_eq!(checked["engineVersion"], json!(""));
+        assert_eq!(checked["checks"][0]["blocksOpen"], json!(true), "{folder}");
+    }
+    assert_eq!(fixture.listed(), ["good"], "a check lists nothing");
+}
+
+#[test]
+fn settings_change_one_at_a_time_or_together() {
+    let fixture = Fixture::new();
+    let get = || fixture.ask(api::LAUNCHER_SETTINGS_GET, json!({}));
+    let set = |arguments| assert_eq!(fixture.ask(api::LAUNCHER_SETTINGS_SET, arguments), json!(null));
+    let (projects, games) = (fixture.path("projects"), fixture.path("games"));
+    assert_eq!(get(), json!({"projectRoot": projects, "graphicsBackend": "native"}));
+
+    set(json!({"graphicsBackend": "wgpu"}));
+    assert_eq!(get(), json!({"projectRoot": projects, "graphicsBackend": "wgpu"}));
+    set(json!({"projectRoot": games, "graphicsBackend": null}));
+    assert_eq!(get(), json!({"projectRoot": games, "graphicsBackend": "wgpu"}));
+    assert!(fixture.temp.path().join("games").is_dir());
+    set(json!({"projectRoot": projects, "graphicsBackend": "native"}));
+    assert_eq!(get(), json!({"projectRoot": projects, "graphicsBackend": "native"}));
+}
+
+#[test]
+fn settings_that_say_nothing_or_nonsense_change_nothing() {
+    let fixture = Fixture::new();
+    let before = fixture.store.load_config().unwrap().config;
+    for (arguments, kind) in [
+        (json!({}), EditorHostErrorKind::InvalidArguments),
+        (
+            json!({"projectRoot": fixture.path("games"), "graphicsBackend": "metal"}),
+            EditorHostErrorKind::InvalidArguments,
+        ),
+        (json!({"projectRoot": 5}), EditorHostErrorKind::InvalidArguments),
+        (json!({"projectRoot": ""}), EditorHostErrorKind::Validation),
+    ] {
+        let error = fixture.refused(api::LAUNCHER_SETTINGS_SET, arguments.clone());
+        assert_eq!(error.kind, kind, "{arguments}: {}", error.message);
+    }
+    assert_eq!(fixture.store.load_config().unwrap().config, before);
+}
+
+#[test]
+fn routes_on_a_project_need_its_path() {
+    let fixture = Fixture::new();
+    for api in [
+        api::LAUNCHER_PROJECTS_CHECK,
+        api::LAUNCHER_PROJECTS_REGISTER,
+        api::LAUNCHER_PROJECTS_REMOVE,
+    ] {
+        let error = fixture.refused(api, json!({}));
+        assert_eq!(error.kind, EditorHostErrorKind::InvalidArguments, "{api}");
+        assert!(error.message.contains("'path' is required"), "{api}: {}", error.message);
+    }
+}
+
+#[test]
+fn starting_an_editor_is_not_answered_here() {
+    let fixture = Fixture::new();
+    let created = fixture.create("game");
+    let error = fixture.refused(api::LAUNCHER_EDITOR_START, json!({"path": created["path"]}));
+    assert_eq!(error.kind, EditorHostErrorKind::HostFailure);
+    assert!(error.message.contains(api::LAUNCHER_EDITOR_START), "{}", error.message);
+}
