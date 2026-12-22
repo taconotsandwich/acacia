@@ -1,6 +1,4 @@
 use acacia_app::App;
-#[cfg(all(test, any(feature = "acacia-rendering2d", feature = "acacia-video")))]
-use acacia_app::MinimalPlugins;
 #[cfg(not(target_arch = "wasm32"))]
 use acacia_app::{AppExit, ShutdownError};
 use acacia_ecs::Resource;

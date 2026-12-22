@@ -31,7 +31,7 @@ fn authored_2d_runtime_config() -> RuntimeConfig {
 ))]
 fn app_with_runtime_2d_plugins(config: &RuntimeConfig) -> App {
     let mut app = App::new();
-    app.add_plugins(MinimalPlugins);
+    app.add_plugins(acacia_app::MinimalPlugins);
     app.add_resource(acacia_render::AcaciaRenderer::new());
     plugins::packages::apply_runtime_config(&mut app, config);
     app
@@ -69,7 +69,7 @@ fn isometric_angle_from_authored_renderer_is_applied_after_sprite_plugin() {
 fn a_host_bakes_against_the_features_the_2d_plugins_register() {
     let config = runtime_config_with_packages(&["acacia-rendering", "acacia-rendering2d"]);
     let mut app = App::new();
-    app.add_plugins(MinimalPlugins);
+    app.add_plugins(acacia_app::MinimalPlugins);
     app.add_resource(acacia_render::AcaciaRenderer::new());
     plugins::packages::apply_runtime_config(&mut app, &config);
     let ids = |registry: &acacia_render::config::RenderFeatureConstructorRegistry| {
@@ -96,7 +96,7 @@ fn runtime_2d_group_registers_unified_sprites_feature() {
     let config = runtime_2d_config();
 
     let mut app = App::new();
-    app.add_plugins(MinimalPlugins);
+    app.add_plugins(acacia_app::MinimalPlugins);
     app.add_resource(acacia_render::AcaciaRenderer::new());
     plugins::packages::apply_runtime_config(&mut app, &config);
 
@@ -128,7 +128,7 @@ fn tilemap_package_installs_the_integrated_2d_feature() {
     config.engine_packages.push("acacia-tilemap".to_string());
 
     let mut app = App::new();
-    app.add_plugins(MinimalPlugins);
+    app.add_plugins(acacia_app::MinimalPlugins);
     app.add_resource(acacia_render::AcaciaRenderer::new());
     plugins::packages::apply_runtime_config(&mut app, &config);
 
@@ -155,7 +155,7 @@ fn runtime_2d_only_tail_targets_graph_output() {
     let config = runtime_2d_config();
 
     let mut app = App::new();
-    app.add_plugins(MinimalPlugins);
+    app.add_plugins(acacia_app::MinimalPlugins);
     plugins::base::add_platform_plugins_before_gpu(&mut app, &config);
     plugins::packages::apply_runtime_config(&mut app, &config);
     plugins::tail::add_2d_tail_plugins(&mut app, &config);
@@ -190,7 +190,7 @@ fn runtime_2d_render_pipeline_draws_every_camera2d() {
 
     let config = runtime_config_with_packages(&["acacia-rendering2d"]);
     let mut app = App::new();
-    app.add_plugins(MinimalPlugins);
+    app.add_plugins(acacia_app::MinimalPlugins);
     app.add_plugin(SpritePlugin);
     GpuPlugin::insert_device(&mut app, gpu.clone());
     app.add_resource(RhiRenderGraph::new(16, 16));
