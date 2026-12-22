@@ -191,6 +191,37 @@ public sealed class FileTypeLayoutTests
     }
 
     [Fact]
+    public async Task AllowsExtensionBlocksButNotPublicTypesBesideThem()
+    {
+        string extensions = """
+            namespace Acacia.Engine;
+            public static class IntExtensions
+            {
+                extension(int value)
+                {
+                    public int Doubled => value * 2;
+                }
+
+                extension(int)
+                {
+                    public static int FromText(string text) => int.Parse(text);
+                }
+
+                public sealed class Leaked { }
+            }
+            """;
+
+        ImmutableArray<Diagnostic> diags = await AnalyzerTestHarness.RunAsync(
+            new FileTypeLayoutAnalyzer(),
+            [("/repo/dotnet/Acacia/Engine/IntExtensions.cs", extensions)]
+        );
+
+        Diagnostic only = Assert.Single(diags);
+        Assert.Equal("ACAAPI005", only.Id);
+        Assert.Contains("Leaked", only.GetMessage());
+    }
+
+    [Fact]
     public async Task LetsATypeAndItsGenericTwinShareAFile()
     {
         string pair = """

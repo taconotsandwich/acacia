@@ -135,10 +135,12 @@ namespace Acacia.Analyzers
 
             // Nested types are allowed only when non-public, except the variants of a closed
             // union and the collection and awaiter helpers that nest the way .NET nests them.
+            // An extension block is no type of its own: it adds members to the type it extends.
             if (symbol.ContainingType != null)
             {
                 if (
                     symbol.DeclaredAccessibility == Accessibility.Public
+                    && !symbol.IsExtension
                     && !IsClosedUnionVariant(symbol)
                     && !IsCollectionOrAwaiterHelper(symbol)
                 )
