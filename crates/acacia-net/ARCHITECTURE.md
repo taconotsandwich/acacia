@@ -102,16 +102,16 @@ Package: `acacia-networking`. Zone: runtime.
    `insecure-skip-verify` or in tests; the `smoke` example requires it.
 10. A launch value can be a secret: its error names the key, never the value.
 11. The `net.sim.*` launch keys are read once per session start and simulated in
-    the driver, whatever the transport and role. A reliable message is late,
-    never lost. A C# WebSocket client does not use this driver, so the keys
-    reach only the server side of its connection.
+    the driver, for every transport and role. C# WebSocket clients do not use
+    this driver: only the server side of their connection simulates.
 
 ## Dependencies
 
-- `acacia-app`, `acacia-ecs`, `acacia-core`, `acacia-events`, `acacia-binary`,
-  `acacia-inspection`, `acacia-net-derive`. With `script-replication`:
-  `acacia-node`, `acacia-loader`, `acacia-scripting-core`, `acacia-script-fields`,
-  `acacia-script-time`; `acacia-script-host` with `native-script-replication`.
+- `acacia-app`, `acacia-ecs`, `acacia-core`, `acacia-events`,
+  `acacia-binary`, `acacia-inspection`, `acacia-net-derive`. With
+  `script-replication`: `acacia-node`, `acacia-loader`,
+  `acacia-scripting-core`, `acacia-script-fields`, `acacia-script-time`;
+  `acacia-script-host` with `native-script-replication`.
 - `postcard`, `serde`, `flume`, `xxhash-rust`, `hmac`, `sha2`; `quinn`, `rustls`,
   `rcgen`, `webpki-roots`, `tokio`, `base64` with `quic`; `tokio-tungstenite`,
   `tokio-rustls` with `websocket`; `lz4_flex` with `compress`.

@@ -205,6 +205,14 @@ fn a_reliable_message_arrives_one_round_trip_later_for_each_failed_attempt() {
 }
 
 #[test]
+fn loss_without_latency_does_not_delay_a_reliable_message() {
+    for channel in [ReliableOrdered, ReliableUnordered] {
+        let delays = delays(&mut link(0, 0, 50.0), channel, 1_000);
+        assert_eq!(delays, vec![Duration::ZERO; 1_000]);
+    }
+}
+
+#[test]
 fn the_highest_loss_still_delivers_a_reliable_message() {
     let highest = 100.0_f32.next_down();
     let delays = delays(&mut link(10_000, 10_000, highest), ReliableOrdered, 100);

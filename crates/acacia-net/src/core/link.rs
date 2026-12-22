@@ -1,5 +1,19 @@
 //! The latency, jitter and loss a session simulates, and the launch values
-//! that set them.
+//! that set them. Each applies to the messages this process sends and to those
+//! it receives, so one simulated side adds twice the latency to a round trip.
+//!
+//! - `net.sim.latency` is 0 to 10000 milliseconds.
+//! - `net.sim.jitter` is 0 to 10000 milliseconds: the most that a message is
+//!   faster or slower than the latency. A delay is never below zero.
+//! - `net.sim.loss` is a percentage from 0 to below 100. An unreliable message
+//!   that is lost never arrives. A reliable one arrives a round trip of
+//!   `net.sim.latency` later for each time it is lost, so loss without a
+//!   latency does not delay reliable messages at all.
+//!
+//! What a driver in the background handles between the start and the next
+//! `net_drain` or `net_flush` is not simulated, but a reply to
+//! `NetEvent::Connected` always is, because `net_drain` hands the conditions to
+//! the driver before it publishes that event.
 
 use std::time::Duration;
 
@@ -33,9 +47,6 @@ pub(crate) struct LinkConditions {
 impl LinkConditions {
     /// The conditions the launch values describe, with one error for each key
     /// whose value does not have the key's form. Such a key counts as not set.
-    ///
-    /// - `net.sim.latency` and `net.sim.jitter` are 0 to 10000 milliseconds.
-    /// - `net.sim.loss` is a percentage from 0 to below 100.
     fn from_launch(values: &LaunchValues) -> (Self, Vec<NetError>) {
         let mut errors = Vec::new();
         let conditions = Self {

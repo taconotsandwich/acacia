@@ -5,6 +5,8 @@ use std::sync::{Arc, Mutex};
 
 use super::Numbered;
 use super::support::*;
+use acacia_ecs::Phase;
+use acacia_events::{EngineEventQueue, EventBlock, EventId};
 
 const SERVER: u16 = 1;
 const CLIENT: u16 = 2;
@@ -141,15 +143,48 @@ fn a_background_driver_delivers_a_delayed_message_without_an_update() {
 
     let sent = Instant::now();
     client.1.send(conn, Numbered { n: 3 }).expect("the client sends");
-    let number = loop {
-        if let Some((_, number)) = received(&server.0) {
-            break number;
-        }
-        assert!(sent.elapsed() < START_TIMEOUT, "the driver never delivered the message");
-        std::thread::sleep(Duration::from_millis(1));
-    };
+    let (_, number) = wait_for(|| received(&server.0));
     assert_eq!(number, 3);
     assert!(sent.elapsed() >= Duration::from_millis(30));
+}
+
+#[test]
+fn a_reply_to_a_client_that_connected_before_the_conditions_applied_is_delayed() {
+    let fabric = LoopbackFabric::new();
+    let (mut server, reply) = peer(plugin(&fabric, SERVER), latency("40"));
+    let (mut client, _) = peer(plugin(&fabric, CLIENT).same_thread(), LaunchValues::default());
+    server.add_exclusive_system_to_set(Phase::Update, "reply", move |world| {
+        for event in world
+            .resource::<EngineEventQueue>()
+            .iter_from(EventBlock::VIDEO_NET_MASK, 0)
+        {
+            if event.record.event_id == EventId::NET_CONNECTED.value() {
+                let conn = ConnectionId(event.record.source_id);
+                reply.send(conn, Numbered { n: 1 }).expect("the server replies");
+            }
+        }
+    });
+    server
+        .world
+        .resource::<NetSession>()
+        .start_server_and_wait(addr(SERVER), START_TIMEOUT)
+        .expect("the server starts");
+    connect(&client);
+    wait_for(|| {
+        client.update();
+        let stats = server.world.resource::<NetSession>().stats();
+        (stats.connections_opened == 1).then_some(())
+    });
+
+    let updated = Instant::now();
+    server.update();
+
+    let (_, number) = wait_for(|| {
+        client.update();
+        received(&client)
+    });
+    assert_eq!(number, 1);
+    assert!(updated.elapsed() >= Duration::from_millis(40));
 }
 
 #[test]

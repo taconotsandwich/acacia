@@ -42,18 +42,25 @@ pub(super) fn received(app: &App) -> Option<(ConnectionId, u32)> {
         .map(|(from, _, message)| (from, message.n))
 }
 
-/// Update both apps until `poll` finds what it looks for.
-pub(super) fn drive<T>(server: &mut App, client: &mut App, mut poll: impl FnMut(&App, &App) -> Option<T>) -> T {
+/// Call `poll` until it finds what it looks for.
+pub(super) fn wait_for<T>(mut poll: impl FnMut() -> Option<T>) -> T {
     let deadline = Instant::now() + START_TIMEOUT;
     loop {
-        server.update();
-        client.update();
-        if let Some(found) = poll(server, client) {
+        if let Some(found) = poll() {
             return found;
         }
         assert!(Instant::now() < deadline, "nothing happened in {START_TIMEOUT:?}");
         std::thread::sleep(Duration::from_millis(5));
     }
+}
+
+/// Update both apps until `poll` finds what it looks for.
+pub(super) fn drive<T>(server: &mut App, client: &mut App, mut poll: impl FnMut(&App, &App) -> Option<T>) -> T {
+    wait_for(|| {
+        server.update();
+        client.update();
+        poll(server, client)
+    })
 }
 
 /// How long a number takes from the client, which knows the server as `conn`,
