@@ -12,8 +12,9 @@ Package: `acacia-collections`. Zone: runtime.
   `BvhTree3D<u64>`: create or build, dispose, length, mutation, batch
   insertion and queries.
 - Holds each live container in a `SyncHandleTable` and gives C# its
-  `u64` handle; the managed side reinterprets its `unmanaged` values as
-  `u64` slots.
+  `u64` handle. Every element's value is a `u64`: the managed side keeps
+  the real value in a side table and hands over its id, so a C# container
+  holds any type.
 - Lists its exports with `domain_ffi_exports!`; `register` retains them,
   and `acacia-runtime` calls it from its `acacia-collections` feature.
 

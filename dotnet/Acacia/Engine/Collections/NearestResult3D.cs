@@ -6,7 +6,6 @@ namespace Acacia.Engine.Collections;
 /// A single result from a <see cref="KdTree3D{T}"/> nearest-neighbor query.
 /// </summary>
 public readonly struct NearestResult3D<T>
-    where T : unmanaged
 {
     /// <summary>The stored value at the matched point.</summary>
     public T Value { get; }

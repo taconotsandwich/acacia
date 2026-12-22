@@ -1187,7 +1187,7 @@
     <Compile Include="Collections/SpatialMapConfig3D.cs" />
     <Compile Include="Collections/NativeCollectionHandle.cs" />
     <Compile Include="Collections/NativeQuery.cs" />
-    <Compile Include="Collections/ValueMarshal.cs" />
+    <Compile Include="Collections/ValueTable.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE;'))))">
     <Compile Include="Compute/AsyncGpuReadback.cs" />

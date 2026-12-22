@@ -8,70 +8,57 @@ namespace Acacia.Engine.Collections;
 /// Bounding-volume hierarchy for overlap and raycast queries. Build via <see cref="Build"/>
 /// or accumulate elements via <see cref="Insert"/>; release with <see cref="Dispose"/>.
 /// </summary>
-/// <typeparam name="T">
-/// Element value type. Must be <c>unmanaged</c> and at most 8 bytes (it is packed into a <c>ulong</c>
-/// before crossing the FFI boundary).
-/// </typeparam>
+/// <remarks>
+/// The native tree indexes the bounds; the values stay in managed memory, so <typeparamref name="T"/>
+/// may be any type. Like the .NET collections, a tree is not safe to mutate from one thread while
+/// another uses it.
+/// </remarks>
+/// <typeparam name="T">Element value type.</typeparam>
 public sealed class BvhTree3D<T> : IDisposable
-    where T : unmanaged
 {
     private readonly NativeCollectionHandle _handle;
+    private readonly ValueTable<T> _values = new();
+    private readonly NativeQuery.Convert<FfiRayHit, RayHit<T>> _toHit;
 
-    private BvhTree3D(ulong handle, bool ownsHandle) =>
+    private BvhTree3D(ulong handle, bool ownsHandle)
+    {
         _handle = new NativeCollectionHandle(
             handle,
             ownsHandle ? static h => NativeMethods.acacia_collections_bvh_tree3d_dispose(h) : null
         );
+        _toHit = ToHit;
+    }
 
     internal static BvhTree3D<T> WrapBorrowed(ulong handle) => new(handle, ownsHandle: false);
 
     /// <summary>Create a tree with no elements.</summary>
-    /// <exception cref="InvalidOperationException">
-    /// <c>sizeof(T) &gt; 8</c>, or the native allocator returned null.
-    /// </exception>
-    public static BvhTree3D<T> Empty() => Build([]);
+    /// <exception cref="InvalidOperationException">The native allocator returned null.</exception>
+    public static BvhTree3D<T> Empty()
+    {
+        ulong handle = NativeMethods.acacia_collections_bvh_tree3d_build(IntPtr.Zero, IntPtr.Zero, 0);
+        if (handle == 0)
+            throw new InvalidOperationException("Failed to allocate native BvhTree3D.");
+        return new BvhTree3D<T>(handle, ownsHandle: true);
+    }
 
     /// <summary>
     /// Build a BVH from a sequence of <c>(Bounds, Value)</c> pairs. Empty inputs produce an empty tree.
     /// </summary>
     /// <exception cref="InvalidOperationException">
-    /// <c>sizeof(T) &gt; 8</c>, or the native allocator returned null.
+    /// The native allocator returned null, or the native insert failed.
     /// </exception>
     public static BvhTree3D<T> Build(ReadOnlySpan<(Aabb3D Bounds, T Value)> elements)
     {
-        ValueMarshal.EnsureValueSizeFits<T>();
-
-        int count = elements.Length;
-        unsafe
+        BvhTree3D<T> tree = Empty();
+        try
         {
-            if (count == 0)
-            {
-                ulong emptyHandle = NativeMethods.acacia_collections_bvh_tree3d_build(IntPtr.Zero, IntPtr.Zero, 0);
-                if (emptyHandle == 0)
-                    throw new InvalidOperationException("Failed to allocate native BvhTree3D.");
-                return new BvhTree3D<T>(emptyHandle, ownsHandle: true);
-            }
-
-            Span<FfiAabb3D> aabbs = count <= 32 ? stackalloc FfiAabb3D[count] : new FfiAabb3D[count];
-            Span<ulong> values = count <= 64 ? stackalloc ulong[count] : new ulong[count];
-            for (int i = 0; i < count; i++)
-            {
-                aabbs[i] = elements[i].Bounds.AsFfi();
-                values[i] = ValueMarshal.PackValue(elements[i].Value);
-            }
-
-            fixed (FfiAabb3D* pAabbs = aabbs)
-            fixed (ulong* pValues = values)
-            {
-                ulong handle = NativeMethods.acacia_collections_bvh_tree3d_build(
-                    (IntPtr)pAabbs,
-                    (IntPtr)pValues,
-                    count
-                );
-                if (handle == 0)
-                    throw new InvalidOperationException("Failed to allocate native BvhTree3D.");
-                return new BvhTree3D<T>(handle, ownsHandle: true);
-            }
+            tree.InsertBatch(elements);
+            return tree;
+        }
+        catch
+        {
+            tree.Dispose();
+            throw;
         }
     }
 
@@ -81,15 +68,14 @@ public sealed class BvhTree3D<T> : IDisposable
         {
             unsafe
             {
+                ulong id = _values.Add(value);
                 FfiBvhHandle ffi;
-                byte ok = NativeMethods.acacia_collections_bvh_tree3d_insert(
-                    raw,
-                    aabb.AsFfi(),
-                    ValueMarshal.PackValue(value),
-                    (IntPtr)(&ffi)
-                );
+                byte ok = NativeMethods.acacia_collections_bvh_tree3d_insert(raw, aabb.AsFfi(), id, (IntPtr)(&ffi));
                 if (ok == 0)
+                {
+                    _values.Take(id);
                     throw new InvalidOperationException("BvhTree3D.Insert failed in native code.");
+                }
                 return new BvhHandle(ffi.Index, ffi.Generation);
             }
         });
@@ -101,8 +87,13 @@ public sealed class BvhTree3D<T> : IDisposable
     /// </summary>
     /// <exception cref="InvalidOperationException">The native insert failed.</exception>
     public void InsertBatch(ReadOnlySpan<(Aabb3D Bounds, T Value)> elements) =>
-        ValueMarshal.InsertBatch(_handle, nameof(BvhTree3D<T>), elements, static (raw, aabbs, values, count) =>
-            NativeMethods.acacia_collections_bvh_tree3d_insert_batch(raw, aabbs, values, count)
+        _values.InsertBatch<Aabb3D, FfiAabb3D>(
+            _handle,
+            nameof(BvhTree3D<T>),
+            elements,
+            static bounds => bounds.AsFfi(),
+            static (raw, aabbs, ids, count) =>
+                NativeMethods.acacia_collections_bvh_tree3d_insert_batch(raw, aabbs, ids, count)
         );
 
     /// <summary>Remove an element by handle. Triggers a BVH rebuild. Returns <c>false</c> for stale handles.</summary>
@@ -110,9 +101,12 @@ public sealed class BvhTree3D<T> : IDisposable
         {
             unsafe
             {
-                ulong outValue;
+                ulong id;
                 var ffi = new FfiBvhHandle { Index = handle.Index, Generation = handle.Generation };
-                return NativeMethods.acacia_collections_bvh_tree3d_remove(raw, ffi, (IntPtr)(&outValue)) != 0;
+                if (NativeMethods.acacia_collections_bvh_tree3d_remove(raw, ffi, (IntPtr)(&id)) == 0)
+                    return false;
+                _values.Take(id);
+                return true;
             }
         });
 
@@ -137,7 +131,7 @@ public sealed class BvhTree3D<T> : IDisposable
             in state,
             results,
             RunAabb,
-            ValueMarshal.UnpackValue<T>
+            _values.Lookup
         );
     }
 
@@ -154,7 +148,7 @@ public sealed class BvhTree3D<T> : IDisposable
             in state,
             results,
             RunAabb,
-            ValueMarshal.UnpackValue<T>
+            _values.Lookup
         );
     }
 
@@ -172,7 +166,7 @@ public sealed class BvhTree3D<T> : IDisposable
             in state,
             results,
             RunSphere,
-            ValueMarshal.UnpackValue<T>
+            _values.Lookup
         );
     }
 
@@ -189,7 +183,7 @@ public sealed class BvhTree3D<T> : IDisposable
             in state,
             results,
             RunSphere,
-            ValueMarshal.UnpackValue<T>
+            _values.Lookup
         );
     }
 
@@ -207,7 +201,7 @@ public sealed class BvhTree3D<T> : IDisposable
             in state,
             results,
             RunRaycast,
-            ToHit
+            _toHit
         );
     }
 
@@ -224,7 +218,7 @@ public sealed class BvhTree3D<T> : IDisposable
             in state,
             results,
             RunRaycast,
-            ToHit
+            _toHit
         );
     }
 
@@ -235,8 +229,11 @@ public sealed class BvhTree3D<T> : IDisposable
         );
 
     /// <summary>Remove all elements.</summary>
-    public void Clear() =>
+    public void Clear()
+    {
         _handle.WithHandle(nameof(BvhTree3D<T>), static raw => NativeMethods.acacia_collections_bvh_tree3d_clear(raw));
+        _values.Clear();
+    }
 
     /// <summary>Number of elements currently stored.</summary>
     public int Count =>
@@ -245,8 +242,12 @@ public sealed class BvhTree3D<T> : IDisposable
     /// <summary>Whether the tree holds no elements.</summary>
     public bool IsEmpty => Count == 0;
 
-    /// <summary>Release the native handle.</summary>
-    public void Dispose() => _handle.Dispose();
+    /// <summary>Release the native handle and the values the tree held.</summary>
+    public void Dispose()
+    {
+        _handle.Dispose();
+        _values.Clear();
+    }
 
     private static RayQuery RayState(Vector3 origin, Vector3 direction, float maxDistance)
     {
@@ -278,5 +279,5 @@ public sealed class BvhTree3D<T> : IDisposable
             capacity
         );
 
-    private static RayHit<T> ToHit(FfiRayHit hit) => new(ValueMarshal.UnpackValue<T>(hit.Value), hit.Distance);
+    private RayHit<T> ToHit(FfiRayHit hit) => new(_values.Get(hit.Value), hit.Distance);
 }

@@ -7,31 +7,27 @@ namespace Acacia.Engine.Collections;
 /// Octree-backed spatial map. Insert entities with AABBs and query for elements overlapping
 /// a volume. Backed by a native handle from <c>acacia-collections</c>; release with <see cref="Dispose"/>.
 /// </summary>
-/// <typeparam name="T">
-/// Element value type. Must be <c>unmanaged</c> and at most 8 bytes (it is packed into a <c>ulong</c>
-/// before crossing the FFI boundary). Common choices: <see cref="long"/>, <see cref="ulong"/>,
-/// <see cref="int"/>, an entity-id wrapper struct.
-/// </typeparam>
+/// <remarks>
+/// The native map indexes the bounds; the values stay in managed memory, so <typeparamref name="T"/>
+/// may be any type. Like the .NET collections, a map is not safe to mutate from one thread while
+/// another uses it.
+/// </remarks>
+/// <typeparam name="T">Element value type.</typeparam>
 public sealed class SpatialMap3D<T> : IDisposable
-    where T : unmanaged
 {
     private readonly NativeCollectionHandle _handle;
+    private readonly ValueTable<T> _values = new();
 
     /// <summary>Create a map with the default <see cref="SpatialMapConfig3D"/>.</summary>
-    /// <exception cref="InvalidOperationException">
-    /// <c>sizeof(T) &gt; 8</c>, or the native allocator returned null.
-    /// </exception>
+    /// <exception cref="InvalidOperationException">The native allocator returned null.</exception>
     public SpatialMap3D()
         : this(new SpatialMapConfig3D()) { }
 
     /// <summary>Create a map whose octree subdivides as <paramref name="config"/> says.</summary>
-    /// <exception cref="InvalidOperationException">
-    /// <c>sizeof(T) &gt; 8</c>, or the native allocator returned null.
-    /// </exception>
+    /// <exception cref="InvalidOperationException">The native allocator returned null.</exception>
     public SpatialMap3D(SpatialMapConfig3D config)
     {
         ArgumentNullException.ThrowIfNull(config);
-        ValueMarshal.EnsureValueSizeFits<T>();
         ulong raw = NativeMethods.acacia_collections_spatial_map3d_new(
             config.Bounds.AsFfi(),
             (uint)config.MaxLeafElements,
@@ -57,7 +53,7 @@ public sealed class SpatialMap3D<T> : IDisposable
     /// <paramref name="elements"/>.
     /// </summary>
     /// <exception cref="InvalidOperationException">
-    /// <c>sizeof(T) &gt; 8</c>, the native allocator returned null, or the native insert failed.
+    /// The native allocator returned null, or the native insert failed.
     /// </exception>
     public static SpatialMap3D<T> Build(SpatialMapConfig3D config, ReadOnlySpan<(Aabb3D Bounds, T Value)> elements)
     {
@@ -80,15 +76,14 @@ public sealed class SpatialMap3D<T> : IDisposable
         {
             unsafe
             {
+                ulong id = _values.Add(value);
                 FfiSpatialHandle ffi;
-                byte ok = NativeMethods.acacia_collections_spatial_map3d_insert(
-                    raw,
-                    aabb.AsFfi(),
-                    ValueMarshal.PackValue(value),
-                    (IntPtr)(&ffi)
-                );
+                byte ok = NativeMethods.acacia_collections_spatial_map3d_insert(raw, aabb.AsFfi(), id, (IntPtr)(&ffi));
                 if (ok == 0)
+                {
+                    _values.Take(id);
                     throw new InvalidOperationException("SpatialMap3D.Insert failed in native code.");
+                }
                 return new SpatialHandle(ffi.Index, ffi.Generation);
             }
         });
@@ -99,8 +94,13 @@ public sealed class SpatialMap3D<T> : IDisposable
     /// </summary>
     /// <exception cref="InvalidOperationException">The native insert failed.</exception>
     public void InsertBatch(ReadOnlySpan<(Aabb3D Bounds, T Value)> elements) =>
-        ValueMarshal.InsertBatch(_handle, nameof(SpatialMap3D<T>), elements, static (raw, aabbs, values, count) =>
-            NativeMethods.acacia_collections_spatial_map3d_insert_batch(raw, aabbs, values, count)
+        _values.InsertBatch<Aabb3D, FfiAabb3D>(
+            _handle,
+            nameof(SpatialMap3D<T>),
+            elements,
+            static bounds => bounds.AsFfi(),
+            static (raw, aabbs, ids, count) =>
+                NativeMethods.acacia_collections_spatial_map3d_insert_batch(raw, aabbs, ids, count)
         );
 
     /// <summary>Remove an element by handle. Returns <c>true</c> if removed; <c>false</c> for stale handles.</summary>
@@ -108,9 +108,12 @@ public sealed class SpatialMap3D<T> : IDisposable
         {
             unsafe
             {
-                ulong outValue;
+                ulong id;
                 var ffi = new FfiSpatialHandle { Index = handle.Index, Generation = handle.Generation };
-                return NativeMethods.acacia_collections_spatial_map3d_remove(raw, ffi, (IntPtr)(&outValue)) != 0;
+                if (NativeMethods.acacia_collections_spatial_map3d_remove(raw, ffi, (IntPtr)(&id)) == 0)
+                    return false;
+                _values.Take(id);
+                return true;
             }
         });
 
@@ -135,7 +138,7 @@ public sealed class SpatialMap3D<T> : IDisposable
             in state,
             results,
             RunAabb,
-            ValueMarshal.UnpackValue<T>
+            _values.Lookup
         );
     }
 
@@ -152,7 +155,7 @@ public sealed class SpatialMap3D<T> : IDisposable
             in state,
             results,
             RunAabb,
-            ValueMarshal.UnpackValue<T>
+            _values.Lookup
         );
     }
 
@@ -170,7 +173,7 @@ public sealed class SpatialMap3D<T> : IDisposable
             in state,
             results,
             RunSphere,
-            ValueMarshal.UnpackValue<T>
+            _values.Lookup
         );
     }
 
@@ -187,7 +190,7 @@ public sealed class SpatialMap3D<T> : IDisposable
             in state,
             results,
             RunSphere,
-            ValueMarshal.UnpackValue<T>
+            _values.Lookup
         );
     }
 
@@ -205,7 +208,7 @@ public sealed class SpatialMap3D<T> : IDisposable
             in state,
             results,
             RunFrustum,
-            ValueMarshal.UnpackValue<T>
+            _values.Lookup
         );
     }
 
@@ -222,7 +225,7 @@ public sealed class SpatialMap3D<T> : IDisposable
             in state,
             results,
             RunFrustum,
-            ValueMarshal.UnpackValue<T>
+            _values.Lookup
         );
     }
 
@@ -233,10 +236,13 @@ public sealed class SpatialMap3D<T> : IDisposable
         );
 
     /// <summary>Remove all elements.</summary>
-    public void Clear() =>
+    public void Clear()
+    {
         _handle.WithHandle(nameof(SpatialMap3D<T>), static raw =>
             NativeMethods.acacia_collections_spatial_map3d_clear(raw)
         );
+        _values.Clear();
+    }
 
     /// <summary>Number of elements currently stored.</summary>
     public int Count =>
@@ -247,8 +253,12 @@ public sealed class SpatialMap3D<T> : IDisposable
     /// <summary>Whether the map holds no elements.</summary>
     public bool IsEmpty => Count == 0;
 
-    /// <summary>Release the native handle.</summary>
-    public void Dispose() => _handle.Dispose();
+    /// <summary>Release the native handle and the values the map held.</summary>
+    public void Dispose()
+    {
+        _handle.Dispose();
+        _values.Clear();
+    }
 
     private static int RunAabb(ulong raw, in FfiAabb3D query, IntPtr buffer, int capacity) =>
         NativeMethods.acacia_collections_spatial_map3d_query_aabb(raw, query, buffer, capacity);

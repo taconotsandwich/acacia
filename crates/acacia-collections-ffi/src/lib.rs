@@ -7,9 +7,9 @@
 //! treats it as an empty answer, so it returns `0` or `false`, or does
 //! nothing.
 //!
-//! All container methods specialize `T = u64` here. The C# side marshals
-//! generic `T: unmanaged` by reinterpreting the caller-owned buffers as
-//! contiguous `u64` slots; that work lives in the managed wrapper.
+//! All container methods specialize `T = u64` here. The C# side keeps each
+//! element's value in a managed side table and stores the value's id here,
+//! so a C# container holds any type; that work lives in the managed wrapper.
 
 use std::mem::MaybeUninit;
 

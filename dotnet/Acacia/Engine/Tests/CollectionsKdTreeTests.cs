@@ -30,16 +30,6 @@ public class CollectionsKdTreeTests
     }
 
     [Fact]
-    public void Build_OversizedValueType_Throws()
-    {
-        Vector3[] _ = []; // unused
-        // Matrix4x4 is 64 bytes, exceeds u64 budget.
-        Assert.Throws<InvalidOperationException>(() =>
-            KdTree3D<Matrix4x4>.Build(ReadOnlySpan<(Vector3, Matrix4x4)>.Empty)
-        );
-    }
-
-    [Fact]
     public void Build_RejectsNonFinitePointsBeforeNativeCall()
     {
         var points = new (Vector3 Position, int Value)[] { (new Vector3(0f, float.NaN, 0f), 1) };
@@ -118,6 +108,16 @@ public class CollectionsKdTreeTests
             Assert.True(empty.IsEmpty);
             Assert.Equal(0, empty.Count);
             Assert.Null(empty.Nearest(Vector3.Zero));
+
+            // Any value type works: the values stay in managed memory beside the native index.
+            using KdTree3D<string> names = KdTree3D<string>.Build([
+                (Vector3.Zero, "origin"),
+                (new Vector3(4f, 0f, 0f), "east"),
+            ]);
+            Assert.Equal("east", names.Nearest(new Vector3(3f, 0f, 0f))!.Value.Value);
+            var closest = new List<NearestResult3D<string>>();
+            Assert.Equal(2, names.KNearest(Vector3.Zero, 2, closest));
+            Assert.Equal(["origin", "east"], closest.Select(r => r.Value));
         }
         finally
         {

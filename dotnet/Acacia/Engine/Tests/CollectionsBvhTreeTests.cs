@@ -41,14 +41,6 @@ public class CollectionsBvhTreeTests
     }
 
     [Fact]
-    public void Build_OversizedValueType_Throws()
-    {
-        Assert.Throws<InvalidOperationException>(() =>
-            BvhTree3D<Matrix4x4>.Build(ReadOnlySpan<(Aabb3D, Matrix4x4)>.Empty)
-        );
-    }
-
-    [Fact]
     public void QuerySphere_RejectsInvalidInputsBeforeNativeCall()
     {
         var tree = BvhTree3D<int>.WrapBorrowed(123UL);
@@ -156,6 +148,24 @@ public class CollectionsBvhTreeTests
             Assert.False(batch.IsEmpty);
             Assert.Equal(1, batch.QuerySphere(new Vector3(4f), 0.25f, sphereHits));
             Assert.Equal([9L], sphereHits);
+
+            // Any value type works: the values stay in managed memory beside the native index.
+            using BvhTree3D<string> names = BvhTree3D<string>.Build([
+                (Aabb3D.FromCenterHalfExtents(Vector3.Zero, new Vector3(0.5f)), "first"),
+                (Aabb3D.FromCenterHalfExtents(new Vector3(3f, 0f, 0f), new Vector3(0.5f)), "second"),
+            ]);
+            var named = new List<RayHit<string>>();
+            Assert.Equal(2, names.Raycast(new Vector3(-2f, 0f, 0f), Vector3.UnitX, 100f, named));
+            Assert.Equal(["first", "second"], named.Select(hit => hit.Value));
+            BvhHandle third = names.Insert(
+                Aabb3D.FromCenterHalfExtents(new Vector3(6f, 0f, 0f), new Vector3(0.5f)),
+                "third"
+            );
+            Assert.True(names.Remove(third));
+            var labels = new List<string>();
+            Assert.Equal(0, names.QuerySphere(new Vector3(6f, 0f, 0f), 0.25f, labels));
+            names.Clear();
+            Assert.Equal(0, names.QueryAabb(Aabb3D.FromCenterHalfExtents(Vector3.Zero, new Vector3(100f)), labels));
         }
         finally
         {

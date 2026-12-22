@@ -150,11 +150,8 @@ public class CollectionsSpatialMapTests
     }
 
     [Fact]
-    public void Constructor_OversizedValueType_Throws()
+    public void Constructor_RefusesAMissingConfig()
     {
-        var config = new SpatialMapConfig3D { Bounds = Aabb3D.FromMinMax(Vector3.Zero, Vector3.One) };
-        // Vector3 is 12 bytes, exceeding the 8-byte u64 budget.
-        Assert.Throws<InvalidOperationException>(() => new SpatialMap3D<Vector3>(config));
         Assert.Throws<ArgumentNullException>(() => new SpatialMap3D<long>(null!));
     }
 
@@ -188,16 +185,21 @@ public class CollectionsSpatialMapTests
     }
 
     [Fact]
-    public void Marshal_PackUnpackRoundtripsAllSupportedSizes()
+    public void ValueTable_ReusesTheIdOfARemovedValue()
     {
-        Assert.Equal((byte)0x12, ValueMarshal.UnpackValue<byte>(ValueMarshal.PackValue<byte>(0x12)));
-        Assert.Equal((ushort)0x1234, ValueMarshal.UnpackValue<ushort>(ValueMarshal.PackValue<ushort>(0x1234)));
-        Assert.Equal(0x12345678u, ValueMarshal.UnpackValue<uint>(ValueMarshal.PackValue<uint>(0x12345678u)));
-        Assert.Equal(
-            0x0123456789abcdefUL,
-            ValueMarshal.UnpackValue<ulong>(ValueMarshal.PackValue<ulong>(0x0123456789abcdefUL))
-        );
-        Assert.Equal(-42L, ValueMarshal.UnpackValue<long>(ValueMarshal.PackValue<long>(-42L)));
+        var table = new ValueTable<string>();
+        ulong a = table.Add("a");
+        ulong b = table.Add("b");
+        Assert.NotEqual(a, b);
+        Assert.Equal("b", table.Get(b));
+        Assert.Equal("a", table.Take(a));
+        ulong c = table.Add("c");
+        Assert.Equal(a, c);
+        Assert.Equal("c", table.Get(c));
+        Assert.Equal("b", table.Lookup(b));
+
+        table.Clear();
+        Assert.Equal(0UL, table.Add("d"));
     }
 
     /// <summary>
@@ -277,6 +279,23 @@ public class CollectionsSpatialMapTests
             Assert.Equal(1, built.Count);
             Assert.Equal(1, built.QueryFrustum(inside, framed));
             Assert.Equal([7L], framed);
+
+            // Any value type works: the values stay in managed memory beside the native index.
+            using var names = new SpatialMap3D<string>(config);
+            SpatialHandle origin = names.Insert(Aabb3D.FromCenterHalfExtents(Vector3.Zero, unit), "origin");
+            names.InsertBatch([(Aabb3D.FromCenterHalfExtents(new Vector3(5f), unit), "far")]);
+            var found = new List<string>();
+            Assert.Equal(1, names.QuerySphere(Vector3.Zero, 0.25f, found));
+            Assert.Equal(["origin"], found);
+            Assert.True(names.Remove(origin));
+            Assert.False(names.Remove(origin));
+            names.Insert(Aabb3D.FromCenterHalfExtents(new Vector3(-5f), unit), "near");
+            names.Rebuild();
+            Assert.Equal(2, names.QueryAabb(everything, found));
+            Assert.Equal(["far", "near"], found.Order());
+            names.Clear();
+            Assert.True(names.IsEmpty);
+            Assert.Equal(0, names.QueryAabb(everything, found));
         }
         finally
         {

@@ -1246,7 +1246,7 @@ files = [
   "Collections/SpatialMapConfig3D.cs",
   "Collections/NativeCollectionHandle.cs",
   "Collections/NativeQuery.cs",
-  "Collections/ValueMarshal.cs",
+  "Collections/ValueTable.cs",
 ]
 
 [[projects.groups]]
