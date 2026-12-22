@@ -22,30 +22,18 @@ pub struct TweenPreviewAdapter {
 type Bind = fn(&World, &mut TweenBindings, &str, &TweenPreviewTarget, Entity) -> Option<Result<(), TweenError>>;
 
 /// Failure resolving tween preview target descriptions against a world.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum TweenPreviewBindingError {
+    #[error("Duplicate tween binding '{name}'")]
     DuplicateBinding { name: String },
+    #[error("Tween binding '{name}': node is unavailable")]
     NodeUnavailable { name: String },
-    Bind { name: String, source: TweenError },
-}
-
-impl std::fmt::Display for TweenPreviewBindingError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::DuplicateBinding { name } => write!(f, "Duplicate tween binding '{name}'"),
-            Self::NodeUnavailable { name } => write!(f, "Tween binding '{name}': node is unavailable"),
-            Self::Bind { name, source } => write!(f, "Tween binding '{name}': {source}"),
-        }
-    }
-}
-
-impl std::error::Error for TweenPreviewBindingError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Bind { source, .. } => Some(source),
-            Self::DuplicateBinding { .. } | Self::NodeUnavailable { .. } => None,
-        }
-    }
+    #[error("Tween binding '{name}': {source}")]
+    Bind {
+        name: String,
+        #[source]
+        source: TweenError,
+    },
 }
 
 pub fn resolve_bindings(

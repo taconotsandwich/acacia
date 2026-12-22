@@ -21,32 +21,16 @@ struct TweenPreviewBindings(BTreeMap<String, BTreeMap<String, TweenPreviewBindin
 impl SessionDomain for TweenPreviewBindings {}
 
 /// Failure preparing a tween preview request from the editor session.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum TweenPreviewRequestError {
+    #[error("End play mode before previewing a tween")]
     PlayModeActive,
-    Project(Box<acacia_editor::project::EditorProjectError>),
+    #[error("{0}")]
+    Project(#[source] Box<acacia_editor::project::EditorProjectError>),
+    #[error("The tween changed; use the refreshed preview controls")]
     StaleRevision,
+    #[error("Configure the preview binding '{name}' in Inspector")]
     UnboundTarget { name: String },
-}
-
-impl std::fmt::Display for TweenPreviewRequestError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::PlayModeActive => write!(f, "End play mode before previewing a tween"),
-            Self::Project(source) => write!(f, "{source}"),
-            Self::StaleRevision => write!(f, "The tween changed; use the refreshed preview controls"),
-            Self::UnboundTarget { name } => write!(f, "Configure the preview binding '{name}' in Inspector"),
-        }
-    }
-}
-
-impl std::error::Error for TweenPreviewRequestError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Project(source) => Some(source.as_ref()),
-            Self::PlayModeActive | Self::StaleRevision | Self::UnboundTarget { .. } => None,
-        }
-    }
 }
 
 /// The scene preview of the selected tween.
