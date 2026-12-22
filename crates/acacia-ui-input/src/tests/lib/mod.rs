@@ -19,6 +19,7 @@ include!("drag.rs");
 include!("cursor.rs");
 include!("cursor_picture.rs");
 include!("window_routing.rs");
+mod close_requests;
 mod context_menu;
 mod default_actions;
 mod double_click;

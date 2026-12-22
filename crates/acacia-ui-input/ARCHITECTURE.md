@@ -31,7 +31,7 @@ Package: `acacia-ui`. Zone: runtime.
 | `src/field_input.rs`, `src/text_edit.rs`, `src/clipboard.rs` | text field keys, IME claims, copy, cut and paste |
 | `src/select.rs`, `src/picker.rs`, `src/date_field.rs`, `src/file.rs`, `src/collection.rs`, `src/tree.rs`, `src/panels.rs`, `src/split.rs` | selects; input pickers (activating a color or date-like input opens or closes its picker; a press on the input is no press away from it; in a color picker a pointer drags the colour area and strips and the arrows and Page Up/Down step the colour, each pick an `input`); date-like inputs (`date_field.rs`: closed, the arrows move between and step segments, digits fill and Backspace or Delete empty one, Alt with Up or Down opens; open, the arrows and Page Up/Down move through the calendar or step the time column and Enter or a click on a cell picks; each edit that changes the value is `input` then `change`); file inputs (`file.rs`: activating one asks its window's `WindowFileDialogs` for a dialog where a host shows them, and the answer is `input` then `change` for new files, `cancel` otherwise); collections, trees, tabs, split views |
 | `src/scrolling.rs`, `src/drag.rs` | wheel, pan, scrollbar and key scrolling; drag and drop |
-| `src/popup.rs` | which popup owns the pointer and what closes one; the hint shown after resting on an `interestfor` invoker or an element with `title`, or keyboard focus on an `interestfor` invoker; the `command` event a built-in command fires at its target before it runs; the authored context menu raised after `contextmenu` |
+| `src/popup.rs` | which popup owns the pointer and what closes one; the close request a `<dialog>` hears as `cancel`; the hint shown after resting on an `interestfor` invoker or an element with `title`, or keyboard focus on an `interestfor` invoker; the `command` event a built-in command fires at its target before it runs; the authored context menu raised after `contextmenu` |
 | `src/window.rs`, `src/cancel.rs`, `src/platform.rs` | cursor requests; what a window losing focus lets go of; `ui_accessibility_action_system` |
 | `src/osk.rs`, `src/osk_layout.rs` | `UIOnScreenKeyboard` and its programmatic `NodeAsset` layouts |
 
@@ -68,7 +68,10 @@ Package: `acacia-ui`. Zone: runtime.
    element and light-dismissing `closedby="any"` when outside the dialog's
    own box. Escape routes once, to the top surface, in order: an active
    IME composition on a focused text field, then a dismissable dialog or
-   popover, then a focused text field cancel.
+   popover, then a focused text field cancel. Escape, a press away, a
+   cancel button and `request-close` ask a `<dialog>` to close: it hears
+   `cancel`, and closes unless a listener refuses. `closedby` is read when
+   it is asked. A popover closes on Escape or a press away unasked.
 6. `aria-keyshortcuts` is an accessibility and display label only; it
    executes no commands. Focus navigation (arrows and Tab) routes
    through `UI/Navigate`.

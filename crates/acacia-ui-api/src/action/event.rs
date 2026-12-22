@@ -109,7 +109,9 @@ const fn row(id: UIEventId, phase: UIEventPhase, payload: UIActionPayloadKind) -
     );
     let cancelable = matches!(
         (id, phase),
-        (Id::Click | Id::Submit | Id::Reset | Id::Command, Phase::End) | (Id::Key, Phase::Start | Phase::End)
+        (Id::Click | Id::Submit | Id::Reset | Id::Command, Phase::End)
+            | (Id::Submit, Phase::Cancel)
+            | (Id::Key, Phase::Start | Phase::End)
     );
     UIEventRow {
         id,

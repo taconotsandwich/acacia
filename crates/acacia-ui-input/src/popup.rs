@@ -64,6 +64,9 @@ struct PopupFrame {
     /// Whether it is a tooltip, which lies over the document without covering
     /// it: a press or a key that leaves it up still reaches what is under it.
     tooltip: bool,
+    /// Whether it is a `<dialog>`, which hears `cancel` before a press or a
+    /// key closes it and may refuse.
+    dialog: bool,
 }
 
 /// Every popup up on one window, from the front backwards.
@@ -86,15 +89,18 @@ pub(super) fn stack(world: &World, store: &UIDocumentStore, canvases: &[Entity])
                 UIPopupAnchor::Element(node) if Some(node) != area && node != state.root() => Some(node),
                 _ => None,
             };
-            let tooltip = authored::tag(view, popup.node) == Some(UIPopupTag::Tooltip);
+            let tag = authored::tag(view, popup.node);
+            let tooltip = tag == Some(UIPopupTag::Tooltip);
+            let behavior = authored::closed_by(view, popup.node, popup.behavior);
             PopupFrame {
                 canvas,
                 node: popup.node,
-                behavior: popup.behavior,
+                behavior,
                 anchor,
                 area,
-                takes_presses: popup.behavior.dismiss_on_click_away && !tooltip,
+                takes_presses: behavior.dismiss_on_click_away && !tooltip,
                 tooltip,
+                dialog: tag == Some(UIPopupTag::Dialog),
             }
         })
         .collect();
@@ -262,13 +268,15 @@ impl PressWitness {
     }
 }
 
-/// Close the popups this frame's press and keys dismissed.
+/// Ask the popups this frame's press and keys dismiss to close.
 ///
 /// The window is closed from the front: the popup a person sees on top is the
 /// one the press or the key reaches, and a popup that does not dismiss is a lid
 /// rather than a hole -- what is under it stays open, because the act never got
 /// past it. That is what makes a stack of menus collapse on one press away from
-/// them while a dialog with a menu open inside it loses only the menu.
+/// them while a dialog with a menu open inside it loses only the menu. A
+/// `<dialog>` that dismisses is a lid too, since it may refuse: one press asks
+/// one dialog, as in HTML §4.11.4. Answers whether Escape asked a popup.
 pub(super) fn dismiss(
     world: &mut World,
     stream: &mut Option<&mut UIActionSink<'_>>,
@@ -282,7 +290,7 @@ pub(super) fn dismiss(
     if !escaped && !away {
         return false;
     }
-    let mut closed_by_escape = false;
+    let mut asked_by_escape = false;
     for frame in &stack.frames {
         let by_escape = escaped && frame.behavior.dismiss_on_escape;
         let by_press =
@@ -294,39 +302,78 @@ pub(super) fn dismiss(
             break;
         }
         let reason = if by_escape {
-            closed_by_escape = true;
+            asked_by_escape = true;
             UIPopupReason::Escape
         } else {
             UIPopupReason::ClickAway
         };
-        close(world, stream, *frame, keyboard.modifiers, reason);
-        if escaped {
-            // One press of Escape closes one popup, however many are stacked.
+        UIDocumentStore::with_instance_mut(world, frame.canvas, |world, state| {
+            let stream = stream.as_mut().map(|stream| &mut **stream);
+            let (canvas, popup, modifiers) = (frame.canvas, frame.node, keyboard.modifiers);
+            if frame.dialog {
+                request_close(world, state, stream, canvas, popup, reason, UIActionId::NONE, modifiers);
+            } else {
+                manager::close(world, state, stream, canvas, popup, reason, modifiers);
+            }
+        });
+        // One press of Escape asks one popup, however many are stacked.
+        if escaped || frame.dialog {
             break;
         }
     }
-    closed_by_escape
+    asked_by_escape
 }
 
-/// Close one popup, say why it closed, and settle the focus it was holding.
-fn close(
+/// Ask `popup` to close for `reason`: it hears `cancel`, naming the command
+/// `action`, and closes unless a listener cancels that (HTML §4.11.4, request
+/// to close). Escape and a press away from a `<dialog>`, a cancel button and
+/// the `request-close` command all ask here.
+#[allow(clippy::too_many_arguments)]
+fn request_close(
     world: &mut World,
-    stream: &mut Option<&mut UIActionSink<'_>>,
-    frame: PopupFrame,
-    modifiers: UIActionModifiers,
+    state: &mut MountedUIInstance,
+    stream: Option<&mut UIActionSink<'_>>,
+    canvas: Entity,
+    popup: Entity,
     reason: UIPopupReason,
+    action: UIActionId,
+    modifiers: UIActionModifiers,
 ) {
-    UIDocumentStore::with_instance_mut(world, frame.canvas, |world, state| {
-        manager::close(
-            world,
-            state,
-            stream.as_mut().map(|stream| &mut **stream),
-            frame.canvas,
-            frame.node,
-            reason,
-            modifiers,
-        );
-    });
+    let key = UIEventId::Submit.at(UIEventPhase::Cancel);
+    close_after(world, state, stream, canvas, popup, key, reason, action, modifiers);
+}
+
+/// Report `key` at `popup`, naming the command `action`, and close it for
+/// `reason` once no listener canceled that.
+#[allow(clippy::too_many_arguments)]
+fn close_after(
+    world: &mut World,
+    state: &mut MountedUIInstance,
+    mut stream: Option<&mut UIActionSink<'_>>,
+    canvas: Entity,
+    popup: Entity,
+    key: UIEventKey,
+    reason: UIPopupReason,
+    action: UIActionId,
+    modifiers: UIActionModifiers,
+) {
+    push_ui_event(
+        world,
+        state,
+        stream.as_deref_mut(),
+        canvas,
+        UIActionSource::new(world, state, popup),
+        state.target_window,
+        key,
+        modifiers,
+        UIActionPayloadData::Command(UIActionCommand { action, argument: None }),
+    );
+    if let Some(event) = stream.as_deref().and_then(UIActionSink::pending_default) {
+        let action = DefaultAction::ClosePopup { popup, reason };
+        super::default_action::hold(state, event, modifiers, action);
+    } else {
+        manager::close(world, state, stream, canvas, popup, reason, modifiers);
+    }
 }
 
 /// Show the tooltip the pointer has been resting on long enough, and take away
@@ -649,12 +696,9 @@ pub(super) fn run_command(
             true
         }
         "request-close" => {
-            if state
-                .popups
-                .entry(popup)
-                .is_some_and(|entry| entry.behavior.dismiss_on_escape)
-            {
-                manager::close(world, state, stream, canvas, popup, UIPopupReason::Cancel, modifiers);
+            if state.popups.is_open(popup) {
+                let reason = UIPopupReason::Cancel;
+                request_close(world, state, stream, canvas, popup, reason, UIActionId::NONE, modifiers);
             }
             true
         }
@@ -708,17 +752,16 @@ fn open_invoked(
     manager::open_as(world, state, stream, canvas, popup, opening, modifiers);
 }
 
-/// Close the popup `target` sits in because a button inside it said so, and
-/// publish the submission or the cancellation.
+/// Submit the popup `target` sits in, or ask it to close, because a button
+/// inside it said so.
 ///
-/// A popup is submitted or cancelled by something inside it being invoked, and
-/// what makes a button one of those two is the `type` it is written with. Both
-/// are the same act with different meanings, so both go through here: the popup
-/// says what happened, and then it goes.
+/// What makes a button one of those two is the `type` it is written with. The
+/// event the popup hears names the command the button also stands for, which is
+/// what a consumer branches on when a dialog has more than one way out.
 pub(super) fn submit_or_cancel(
     world: &mut World,
     state: &mut MountedUIInstance,
-    mut stream: Option<&mut UIActionSink<'_>>,
+    stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
     modifiers: UIActionModifiers,
     target: Entity,
@@ -726,7 +769,7 @@ pub(super) fn submit_or_cancel(
     let Some(popup) = state.innermost_popup(world, target) else {
         return false;
     };
-    let Some((key, reason, action)) = ({
+    let (submission, action) = {
         let views = UIWorldViews::new(world);
         let view = views.tree(state);
         let owner = controls::nearest_activatable_ancestor(view, target).unwrap_or(target);
@@ -735,63 +778,41 @@ pub(super) fn submit_or_cancel(
         if controls::form::owner(view, owner).is_some() {
             return false;
         }
-        let Some((key, reason)) = submission(view, popup, owner) else {
+        let Some(submission) = submission(view, popup, owner) else {
             return false;
         };
         let action = super::publish::command_action_at(view, owner).unwrap_or(UIActionId::NONE);
-        Some((key, reason, action))
-    }) else {
-        return false;
+        (submission, action)
     };
-    push_ui_event(
-        world,
-        state,
-        stream.as_deref_mut(),
-        canvas,
-        UIActionSource::new(world, state, popup),
-        state.target_window,
-        key,
-        modifiers,
-        UIActionPayloadData::Command(UIActionCommand {
-            // The button may also stand for a named command, which is what a
-            // consumer branches on when a dialog has more than one way out.
-            action,
-            argument: None,
-        }),
-    );
-    // A submission a listener may cancel closes the popup once it has not.
-    if let Some(event) = stream.as_deref().and_then(UIActionSink::pending_default) {
-        super::default_action::hold(state, event, modifiers, DefaultAction::SubmitPopup { popup });
-        return true;
+    match submission {
+        Submission::Submit => {
+            let key = UIEventId::Submit.at(UIEventPhase::End);
+            let reason = UIPopupReason::Submit;
+            close_after(world, state, stream, canvas, popup, key, reason, action, modifiers);
+        }
+        Submission::Cancel => {
+            let reason = UIPopupReason::Cancel;
+            request_close(world, state, stream, canvas, popup, reason, action, modifiers);
+        }
     }
-    manager::close(world, state, stream, canvas, popup, reason, modifiers)
+    true
 }
 
-/// Close `popup` as a submission does, once no listener canceled it.
-pub(super) fn close_submitted(
-    world: &mut World,
-    state: &mut MountedUIInstance,
-    stream: Option<&mut UIActionSink<'_>>,
-    canvas: Entity,
-    popup: Entity,
-    modifiers: UIActionModifiers,
-) {
-    manager::close(world, state, stream, canvas, popup, UIPopupReason::Submit, modifiers);
+/// What a button does to the popup it sits in.
+enum Submission {
+    Submit,
+    Cancel,
 }
 
 /// What invoking `target` means to the popup it sits in, when it means
 /// anything: the `type` written on it or on something it sits inside, up to the
 /// popup itself.
-fn submission(view: UITreeView<'_, '_>, popup: Entity, target: Entity) -> Option<(UIEventKey, UIPopupReason)> {
+fn submission(view: UITreeView<'_, '_>, popup: Entity, target: Entity) -> Option<Submission> {
     let mut current = Some(target);
     while let Some(node) = current {
         match view.value(node, SUBMISSION_TYPE).map(str::trim) {
-            Some("submit") => {
-                return Some((UIEventId::Submit.at(UIEventPhase::End), UIPopupReason::Submit));
-            }
-            Some("cancel") => {
-                return Some((UIEventId::Submit.at(UIEventPhase::Cancel), UIPopupReason::Cancel));
-            }
+            Some("submit") => return Some(Submission::Submit),
+            Some("cancel") => return Some(Submission::Cancel),
             _ => {}
         }
         if node == popup {

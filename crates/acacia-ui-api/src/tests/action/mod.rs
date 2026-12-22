@@ -202,11 +202,12 @@ fn dom_event_flags_follow_the_web_event_types() {
 }
 
 #[test]
-fn a_listener_can_cancel_a_click_a_submit_a_reset_a_command_and_a_key() {
-    use UIEventPhase::{End, Start};
+fn a_listener_can_cancel_a_click_a_submit_a_cancel_a_reset_a_command_and_a_key() {
+    use UIEventPhase::{Cancel, End, Start};
     let cancelable = [
         (UIEventId::Click, End),
         (UIEventId::Submit, End),
+        (UIEventId::Submit, Cancel),
         (UIEventId::Reset, End),
         (UIEventId::Command, End),
         (UIEventId::Key, Start),
@@ -217,8 +218,8 @@ fn a_listener_can_cancel_a_click_a_submit_a_reset_a_command_and_a_key() {
         assert_eq!(row.cancelable, expected, "{:?} {:?}", row.id, row.phase);
         assert_eq!(row.id.cancelable(row.phase), expected);
     }
-    assert!(!UIEventId::Key.cancelable(UIEventPhase::Cancel));
-    assert!(!UIEventId::Submit.cancelable(UIEventPhase::Cancel));
+    assert!(!UIEventId::Key.cancelable(Cancel));
+    assert!(!UIEventId::Input.cancelable(Cancel));
     assert!(!UIEventId::Click.cancelable(Start));
 }
 

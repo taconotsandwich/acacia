@@ -264,9 +264,9 @@ fn run(
                 field_input::submit_implicitly(world, state, field, stream, canvas, window, modifiers);
             }
         }
-        DefaultAction::SubmitPopup { popup } => {
+        DefaultAction::ClosePopup { popup, reason } => {
             if let Some(popup) = resolve(world, state, popup) {
-                popup::close_submitted(world, state, stream, canvas, popup, modifiers);
+                acacia_ui_mount::systems::popup::close(world, state, stream, canvas, popup, reason, modifiers);
             }
         }
         DefaultAction::ResetForm { form } => {

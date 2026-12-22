@@ -331,6 +331,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 <button id="toggle-pop" command="toggle-popover" commandfor="pop"></button>
 <button id="open-req" command="show-modal" commandfor="req-dlg"></button>
 <button id="req-locked" command="request-close" commandfor="non-modal"></button>
+<button id="show-locked" command="show-popover" commandfor="non-modal"></button>
 <button id="force-close" command="close" commandfor="non-modal"></button>
 </body></html>"#;
         let (mut world, canvas) = navigation_world(html);
@@ -379,7 +380,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
         assert!(!up(&world, canvas, m1));
         assert!(up(&world, canvas, non_modal));
 
-        // Built-in invoker commands: request-close respects closedby, close always closes.
+        // Built-in invoker commands: request-close and close act whatever closedby says.
         let activate = |world: &mut World, selector: &str| {
             let node = node_index(world, canvas, selector);
             {
@@ -392,7 +393,9 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
             hold_keys(world, &[]);
         };
         activate(&mut world, "#req-locked");
-        assert!(up(&world, canvas, non_modal), "closedby=none ignores request-close");
+        assert!(!up(&world, canvas, non_modal), "request-close asks a dialog regardless of closedby");
+        activate(&mut world, "#show-locked");
+        assert!(up(&world, canvas, non_modal));
         activate(&mut world, "#force-close");
         assert!(!up(&world, canvas, non_modal), "close closes dialog regardless of closedby");
 

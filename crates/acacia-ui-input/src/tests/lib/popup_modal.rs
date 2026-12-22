@@ -370,8 +370,9 @@ fn escape_with_focused_field_in_open_dialog_closes_dialog_without_cancelling_fie
         vec![(dialog, acacia_ui_api::UIPopupReason::Escape)],
         "the dialog reports Escape dismissal"
     );
-    assert!(
-        addressed(&world, (UIEventId::Submit, UIEventPhase::Cancel)).is_empty(),
+    assert_eq!(
+        addressed(&world, (UIEventId::Submit, UIEventPhase::Cancel)),
+        vec![(entity, dialog)],
         "Escape routed to the dialog must not also cancel the field"
     );
     assert!(
