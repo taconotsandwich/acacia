@@ -1,10 +1,12 @@
 namespace Acacia.Engine.Mathematics;
 
-/// <summary>Game-specific math helpers that complement System.MathF.</summary>
+/// <summary>Game-specific math helpers that complement System.MathF. Every angle is in radians.</summary>
 public static class AcaciaMath
 {
     public const float Deg2Rad = MathF.PI / 180f;
     public const float Rad2Deg = 180f / MathF.PI;
+
+    private const float Tau = 2f * MathF.PI;
 
     /// <summary>Linear interpolation between a and b, clamped to [0, 1].</summary>
     public static float Lerp(float a, float b, float t) => a + (b - a) * MathF.Max(0f, MathF.Min(1f, t));
@@ -20,11 +22,14 @@ public static class AcaciaMath
         return MathF.Max(0f, MathF.Min(1f, (value - a) / (b - a)));
     }
 
-    /// <summary>Hermite interpolation (smooth ease-in / ease-out).</summary>
-    public static float SmoothStep(float a, float b, float t)
+    /// <summary>
+    /// Interpolates from <paramref name="from"/> to <paramref name="to"/>, easing in and out: t is clamped to
+    /// [0, 1] and shaped by <c>3t^2 - 2t^3</c>.
+    /// </summary>
+    public static float SmoothStep(float from, float to, float t)
     {
-        t = MathF.Max(0f, MathF.Min(1f, (t - a) / (b - a)));
-        return t * t * (3f - 2f * t);
+        t = MathF.Max(0f, MathF.Min(1f, t));
+        return from + (to - from) * (t * t * (3f - 2f * t));
     }
 
     /// <summary>Critically-damped spring smoothing toward a target.</summary>
@@ -63,20 +68,20 @@ public static class AcaciaMath
         return current + MathF.Sign(target - current) * maxDelta;
     }
 
-    /// <summary>Move angle toward target, wrapping at 360 degrees.</summary>
+    /// <summary>Move an angle in radians toward target by at most maxDelta, the short way round.</summary>
     public static float MoveTowardsAngle(float current, float target, float maxDelta) =>
         MoveTowards(current, current + DeltaAngle(current, target), maxDelta);
 
-    /// <summary>Shortest signed difference between two angles in degrees.</summary>
+    /// <summary>Shortest signed difference from current to target in radians, within (-PI, PI].</summary>
     public static float DeltaAngle(float current, float target)
     {
-        float delta = Repeat(target - current, 360f);
-        if (delta > 180f)
-            delta -= 360f;
+        float delta = Repeat(target - current, Tau);
+        if (delta > MathF.PI)
+            delta -= Tau;
         return delta;
     }
 
-    /// <summary>Lerp for angles (wraps correctly across 360).</summary>
+    /// <summary>Lerp between angles in radians, the short way round; t is clamped to [0, 1].</summary>
     public static float LerpAngle(float a, float b, float t) => a + DeltaAngle(a, b) * MathF.Max(0f, MathF.Min(1f, t));
 
     /// <summary>Float modulo that always returns a positive result.</summary>

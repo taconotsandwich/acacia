@@ -6,6 +6,7 @@
   <ItemGroup>
     <Compile Include="Aabb3DTests.cs" />
     <Compile Include="AcaciaHttpCollection.cs" />
+    <Compile Include="AcaciaMathTests.cs" />
     <Compile Include="AggregateRootWriteBatchHarness.cs" />
     <Compile Include="AggregateRootWriteBatchTests.cs" />
     <Compile Include="AnimationCurveValidationTests.cs" />

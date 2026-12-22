@@ -2898,6 +2898,7 @@ requirements = []
 files = [
   "Aabb3DTests.cs",
   "AcaciaHttpCollection.cs",
+  "AcaciaMathTests.cs",
   "AggregateRootWriteBatchHarness.cs",
   "AggregateRootWriteBatchTests.cs",
   "AnimationCurveValidationTests.cs",
