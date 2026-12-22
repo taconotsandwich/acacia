@@ -104,7 +104,7 @@ fn resolve_loading_handles(world: &mut World, terrain_entity: Entity) {
         {
             let mut data = flat_tile(513);
             acacia_terrain::engine::terrain3d::terrain_tile_data_set_coord(&mut data, tile.coord);
-            acacia_loader::engine::handle_set_loaded(&handle, data);
+            acacia_loader::engine::handle_set_loaded(handle, data);
         }
     }
 }
@@ -306,7 +306,7 @@ fn stroke_end_rebuilds_collider_with_new_heights() {
     // The handle is already `Loaded`; `set_loaded` only works on a
     // `Loading` handle. `reload_with` is the hot-swap path the
     // authoring tools use.
-    acacia_loader::engine::handle_reload_with(&handle, new_data);
+    acacia_loader::engine::handle_reload_with(handle, new_data);
 
     // Latch `pending_collider_rebuild` — the upload system does this
     // after it clears a non-empty dirty_region. Bypassing the upload
@@ -405,7 +405,7 @@ fn stroke_end_rebuild_covers_multiple_affected_tiles() {
             chunk[0] = bytes[0];
             chunk[1] = bytes[1];
         }
-        acacia_loader::engine::handle_reload_with(&handle, new_data);
+        acacia_loader::engine::handle_reload_with(handle, new_data);
 
         let mut tile = world
             .get_component::<TerrainTile>(*child)

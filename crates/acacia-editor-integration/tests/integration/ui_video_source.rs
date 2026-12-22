@@ -126,7 +126,7 @@ fn shipped(markup: &str) -> UINodeDocument {
 }
 
 /// Every element carrying `acacia-id == name` in document order.
-fn local_elements<'a>(document: &'a UINodeDocument, name: &str) -> Vec<Uuid> {
+fn local_elements(document: &UINodeDocument, name: &str) -> Vec<Uuid> {
     document
         .nodes
         .iter()

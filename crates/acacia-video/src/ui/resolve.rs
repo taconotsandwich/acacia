@@ -67,7 +67,7 @@ impl WatchedSource {
             let bytes = std::fs::read(&self.path).map_err(|error| format!("hot reload '{src}' failed: {error}"))?;
             let replacement = VideoClip::from_bytes_internal(&bytes)
                 .map_err(|error| format!("hot reload '{src}' failed: {error}"))?;
-            acacia_loader::engine::handle_reload_with(&handle, replacement)
+            acacia_loader::engine::handle_reload_with(handle, replacement)
                 .then_some(())
                 .ok_or_else(|| format!("hot reload '{src}' lost the loaded asset handle"))
         };

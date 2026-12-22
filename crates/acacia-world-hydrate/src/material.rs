@@ -138,8 +138,8 @@ fn hydrate_material_textures(
         let Some(image) = image.as_ref() else {
             continue;
         };
-        let updated = acacia_loader::engine::handle_set_loading(&handle)
-            && acacia_loader::engine::handle_set_loaded(&handle, image.clone());
+        let updated = acacia_loader::engine::handle_set_loading(handle)
+            && acacia_loader::engine::handle_set_loaded(handle, image.clone());
         if updated {
             loaded += 1;
         }

@@ -342,8 +342,8 @@ mod local_seam {
         assert_eq!(seam.error_message(unknown, &mut text), Err(AssetError::InvalidHandle));
 
         let loaded = tabled(|handle| {
-            assert!(acacia_loader::engine::handle_set_loading(&handle));
-            assert!(acacia_loader::engine::handle_set_loaded(&handle, Text::new("hello")));
+            assert!(acacia_loader::engine::handle_set_loading(handle));
+            assert!(acacia_loader::engine::handle_set_loaded(handle, Text::new("hello")));
         });
         assert_eq!(seam.binary_bytes(loaded, &mut bytes), Err(AssetError::NotLoaded));
     }
@@ -355,8 +355,8 @@ mod local_seam {
     fn a_loaded_handle_reads_back_through_the_seam() {
         let seam = AssetSeam::local();
         let handle = tabled(|handle| {
-            assert!(acacia_loader::engine::handle_set_loading(&handle));
-            assert!(acacia_loader::engine::handle_set_loaded(&handle, Text::new("hello")));
+            assert!(acacia_loader::engine::handle_set_loading(handle));
+            assert!(acacia_loader::engine::handle_set_loaded(handle, Text::new("hello")));
         });
         let mut text = String::from("a longer answer from the previous handle");
 
@@ -377,9 +377,9 @@ mod local_seam {
     fn a_failed_handle_replaces_the_buffer_with_its_message() {
         let seam = AssetSeam::local();
         let handle = tabled(|handle| {
-            assert!(acacia_loader::engine::handle_set_loading(&handle));
+            assert!(acacia_loader::engine::handle_set_loading(handle));
             assert!(acacia_loader::engine::handle_set_failed(
-                &handle,
+                handle,
                 Arc::new(LoaderError::NotFound("note.txt".to_string()))
             ));
         });

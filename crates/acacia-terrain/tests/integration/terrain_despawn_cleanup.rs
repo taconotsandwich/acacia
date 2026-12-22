@@ -107,7 +107,7 @@ fn resolve_loading_handles(world: &mut World, terrain_entity: Entity) {
         if tile.state == TileState::Loading
             && let Some(handle) = &tile.tile_data
         {
-            acacia_loader::engine::handle_set_loaded(&handle, flat_tile(65, tile.coord));
+            acacia_loader::engine::handle_set_loaded(handle, flat_tile(65, tile.coord));
         }
     }
 }

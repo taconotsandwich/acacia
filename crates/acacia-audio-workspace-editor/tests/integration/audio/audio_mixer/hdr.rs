@@ -200,7 +200,7 @@ fn game_of(text: &str) -> Arc<Game> {
         let state_audio = app.world.resource::<Audio>();
         let state = AudioState::of(&state_audio);
         let mixer = app.world.resource::<AudioMixer>();
-        AudioInspection::capture(&state, &mixer, None, None)
+        AudioInspection::capture(state, &mixer, None, None)
     };
     Arc::new(Game {
         mix,

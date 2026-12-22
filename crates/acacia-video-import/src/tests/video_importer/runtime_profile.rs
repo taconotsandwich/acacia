@@ -80,7 +80,7 @@ fn assert_streams(clip: VideoClip, has_audio: bool) {
     let state = AudioState::of(&state_audio);
     let clock = app.world.resource::<AudioClock>();
     let route = Some(AudioRoute {
-        state: Some(&state),
+        state: Some(state),
         clock: Some(&clock),
         voice: 1,
         settings: Default::default(),
