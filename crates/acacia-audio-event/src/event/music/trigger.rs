@@ -169,7 +169,7 @@ impl AudioEvents {
         let handle = post.handle.as_ref().expect("resolved stinger");
         if matches!(handle.state(), AssetState::Failed | AssetState::Missing) {
             return Err(AudioError::InvalidEvent(
-                acacia_loader::engine::handle_error(&handle).map_or_else(
+                acacia_loader::engine::handle_error(handle).map_or_else(
                     || format!("stinger event '{}' is missing", post.stinger.event),
                     |error| error.to_string(),
                 ),

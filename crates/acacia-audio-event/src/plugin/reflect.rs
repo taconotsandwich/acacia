@@ -69,7 +69,7 @@ fn read_reflect_document(
     }
     match handle.state() {
         AssetState::Failed => {
-            if let Some(error) = acacia_loader::engine::handle_error(&handle) {
+            if let Some(error) = acacia_loader::engine::handle_error(handle) {
                 say(audio, Some(error.to_string()));
             }
         }

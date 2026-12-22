@@ -60,7 +60,7 @@ impl AudioEvents {
         let handle = instance.nested.pending.as_ref().expect("resolved child handle");
         if matches!(handle.state(), AssetState::Failed | AssetState::Missing) {
             return Err(AudioError::InvalidEvent(
-                acacia_loader::engine::handle_error(&handle)
+                acacia_loader::engine::handle_error(handle)
                     .map_or_else(|| "nested event asset is missing".into(), |error| error.to_string()),
             ));
         }

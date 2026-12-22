@@ -79,7 +79,7 @@ impl AudioEvents {
                 let handle = instance.timeline_actions.asset.as_ref().expect("action asset");
                 if matches!(handle.state(), AssetState::Failed | AssetState::Missing) {
                     return Err(AudioError::InvalidEvent(
-                        acacia_loader::engine::handle_error(&handle).map_or_else(
+                        acacia_loader::engine::handle_error(handle).map_or_else(
                             || "timeline action event asset is missing".into(),
                             |error| error.to_string(),
                         ),

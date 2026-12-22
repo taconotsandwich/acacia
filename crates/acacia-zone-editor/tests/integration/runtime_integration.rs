@@ -22,7 +22,6 @@ fn runtime_inspection_provider_captures_zone_debug_report_payload() {
     let registry = ZoneOverrideRegistry::new_authoring();
     let schema = SettingSchema {
         type_name: "Test.RuntimeInspect".to_string(),
-        resolve_mode: ZoneResolveMode::Normalized,
         fields: vec![
             SettingField::new(
                 "weight".into(),
@@ -41,7 +40,7 @@ fn runtime_inspection_provider_captures_zone_debug_report_payload() {
         ],
     };
     let reg = registry.begin_registration("test-runtime").unwrap();
-    let binding = reg.register_schema(schema).unwrap();
+    let binding = reg.register_schema(schema, ZoneResolveMode::Normalized).unwrap();
     reg.commit().unwrap();
 
     let mut world = World::new();
@@ -56,11 +55,8 @@ fn runtime_inspection_provider_captures_zone_debug_report_payload() {
     block
         .set("weight", SettingOverride::set(SettingValue::F32(0.75)))
         .unwrap();
-    let handle = ZoneProfile::new()
-        .with(&binding, block)
-        .unwrap()
-        .publish(&world, profile_id)
-        .unwrap();
+    let profile = ZoneProfile::new().with(&binding, block).unwrap();
+    let handle = acacia_zone::engine::publish_zone_profile(&profile, &world, profile_id).unwrap();
 
     let ent = world.spawn();
     world.add_component(ent, Name("RuntimeZone".to_string()));
