@@ -1,10 +1,11 @@
 use alloc::vec::Vec;
 use core::f32::consts::PI;
 
-use libm::{asin, atan2, ceil, cosf, expf, floor, floorf, pow, powf, sin, sinf, sqrt, sqrtf};
+use libm::{asin, atan2, ceil, cosf, expf, floor, floorf, pow, powf, sin, sinf, sqrtf};
 use serde::{Deserialize, Serialize};
 
 use crate::CurveError;
+use crate::segment::CubicSegment;
 
 /// Where a [`Ease::Steps`] staircase jumps within each step interval.
 #[repr(u8)]
@@ -840,57 +841,11 @@ fn eval_elastic(direction: EaseDirection, amplitude: f32, period: f32, time: f32
     }) as f32
 }
 
-#[inline]
-fn bezier_component(p1: f32, p2: f32, u: f32) -> f32 {
-    let inv = 1.0 - u;
-    3.0 * inv * inv * u * p1 + 3.0 * inv * u * u * p2 + u * u * u
-}
-
-#[inline]
-fn bezier_slope(p1: f32, p2: f32, u: f32) -> f32 {
-    let inv = 1.0 - u;
-    3.0 * inv * inv * p1 + 6.0 * inv * u * (p2 - p1) + 3.0 * u * u * (1.0 - p2)
-}
-
+/// The CSS cubic-bezier ease: the time axis `0, x1, x2, 1` is solved for the parameter
+/// where it reaches `t`, and the value axis `0, y1, y2, 1` is read there.
 fn cubic_bezier(x1: f32, y1: f32, x2: f32, y2: f32, t: f32) -> f32 {
-    if t <= 0.0 {
-        return 0.0;
-    }
-    if t >= 1.0 {
-        return 1.0;
-    }
-
-    let mut u = t;
-    for _ in 0..8 {
-        let x = bezier_component(x1, x2, u);
-        let dx = x - t;
-        if dx.abs() < 1e-6 {
-            return bezier_component(y1, y2, u);
-        }
-        let slope = bezier_slope(x1, x2, u);
-        if slope.abs() < 1e-6 {
-            break;
-        }
-        u = (u - dx / slope).clamp(0.0, 1.0);
-    }
-
-    let residual = (bezier_component(x1, x2, u) - t).abs();
-    if residual > 1e-4 {
-        let mut lo = 0.0_f32;
-        let mut hi = 1.0_f32;
-        for _ in 0..20 {
-            u = (lo + hi) * 0.5;
-            let x = bezier_component(x1, x2, u);
-            if x < t {
-                lo = u;
-            } else {
-                hi = u;
-            }
-        }
-        u = (lo + hi) * 0.5;
-    }
-
-    bezier_component(y1, y2, u)
+    let u = CubicSegment::new([0.0, x1, x2, 1.0]).parameter_at(t);
+    CubicSegment::new([0.0, y1, y2, 1.0]).value(u)
 }
 
 fn stepped(count: u32, position: StepPosition, t: f32) -> f32 {
@@ -950,26 +905,9 @@ fn push_elastic_points(
 }
 
 fn push_bezier_y_extrema(x1: f32, y1: f32, x2: f32, y2: f32, points: &mut Vec<f64>) {
-    let y1 = f64::from(y1);
-    let y2 = f64::from(y2);
-    let a = 3.0 * (1.0 + 3.0 * y1 - 3.0 * y2);
-    let b = 6.0 * (y2 - 2.0 * y1);
-    let c = 3.0 * y1;
-    let mut push_u = |u: f64| {
-        if u > 0.0 && u < 1.0 {
-            points.push(f64::from(bezier_component(x1, x2, u as f32)));
-        }
-    };
-    if a.abs() < 1e-12 {
-        if b.abs() >= 1e-12 {
-            push_u(-c / b);
-        }
-        return;
-    }
-    let disc = b * b - 4.0 * a * c;
-    if disc >= 0.0 {
-        let root = sqrt(disc);
-        push_u((-b + root) / (2.0 * a));
-        push_u((-b - root) / (2.0 * a));
+    let time = CubicSegment::new([0.0, x1, x2, 1.0]);
+    let rise = CubicSegment::new([0.0, f64::from(y1), f64::from(y2), 1.0]);
+    for u in rise.turning_parameters() {
+        points.push(f64::from(time.value(u as f32)));
     }
 }

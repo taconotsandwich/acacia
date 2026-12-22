@@ -4,9 +4,10 @@
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 
-use crate::curve::{Curve, CurveBacking, CurveInterpolation, CurveValue};
+use crate::curve::{Curve, CurveBacking, CurveInterpolation, CurveKey, CurveValue};
 use crate::ease::{Ease, EaseDirection, EaseWire, StepPosition};
 use crate::error::CurveError;
+pub use crate::segment::{CubicSegment, SegmentPoint, SegmentScalar};
 
 /// Construct a [`Curve`] backed by an immutable compressed or external key store.
 pub fn curve_from_compressed<T>(backing: Arc<dyn CurveBacking<T>>, interpolation: CurveInterpolation) -> Curve<T> {
@@ -46,6 +47,28 @@ pub fn ease_from_wire(wire: EaseWire) -> Result<Ease, CurveError> {
 /// Append critical-point times of `ease` into `points` for adaptive sampling.
 pub fn ease_push_critical_points(ease: Ease, points: &mut Vec<f64>) -> Result<(), CurveError> {
     ease.push_critical_points_internal(points)
+}
+
+/// The Hermite segment between two scalar keys, evaluated in `f64`.
+pub fn hermite_segment(k0: &CurveKey<f32>, k1: &CurveKey<f32>) -> CubicSegment<f64> {
+    crate::curve::hermite_segment(k0, k1)
+}
+
+/// Append the times where a lossless scalar curve may change direction: each key but the
+/// last, and the turning points inside each `CubicHermite` segment.
+pub fn curve_push_critical_points(curve: &Curve<f32>, points: &mut Vec<f64>) {
+    let Some(keys) = curve.as_keys() else {
+        return;
+    };
+    for pair in keys.windows(2) {
+        let start = f64::from(pair[0].time);
+        points.push(start);
+        if curve.interpolation == CurveInterpolation::CubicHermite {
+            let span = f64::from(pair[1].time) - start;
+            let segment = crate::curve::hermite_segment(&pair[0], &pair[1]);
+            points.extend(segment.turning_parameters().map(|u| start + u * span));
+        }
+    }
 }
 
 /// Decode an [`EaseDirection`] from its raw wire byte.

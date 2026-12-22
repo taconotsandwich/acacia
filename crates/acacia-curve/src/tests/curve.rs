@@ -139,3 +139,29 @@ fn a_vec4_key_with_a_nan_lane_is_refused() {
         CurveError::NonFiniteValue
     );
 }
+
+#[test]
+fn a_hermite_curve_reports_its_keys_and_the_turn_inside_each_segment() {
+    // Leaving zero at slope 4 and arriving back at slope -4 over a span of two, the
+    // first segment peaks halfway; the second rises steadily and never turns.
+    let curve = Curve::new(
+        vec![
+            CurveKey::hermite(1.0, 0.0_f32, 0.0, 4.0),
+            CurveKey::hermite(3.0, 0.0, -4.0, 1.0),
+            CurveKey::hermite(4.0, 1.0, 1.0, 0.0),
+        ],
+        CurveInterpolation::CubicHermite,
+    );
+    let mut points = Vec::new();
+    crate::engine::curve_push_critical_points(&curve, &mut points);
+    assert_eq!(points, [1.0, 2.0, 3.0]);
+
+    let segment = crate::engine::hermite_segment(&curve.as_keys().unwrap()[0], &curve.as_keys().unwrap()[1]);
+    assert_eq!(segment.derivative(0.0), 8.0);
+    assert_eq!(segment.derivative(1.0), -8.0);
+
+    let linear = Curve::new(curve.as_keys().unwrap().to_vec(), CurveInterpolation::Linear);
+    points.clear();
+    crate::engine::curve_push_critical_points(&linear, &mut points);
+    assert_eq!(points, [1.0, 3.0]);
+}

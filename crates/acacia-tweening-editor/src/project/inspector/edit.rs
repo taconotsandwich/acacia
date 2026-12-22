@@ -441,15 +441,7 @@ fn insert_key(document: &mut TweenDocument, node: usize, time: f64) -> Result<()
         let b = keys[next];
         let width = f64::from(b.time) - f64::from(a.time);
         let t = (f64::from(time_f32) - f64::from(a.time)) / width;
-        let [c3, c2, c1, _] = acacia_curve::hermite_coefficients(
-            a.time,
-            b.time,
-            a.value,
-            b.value,
-            a.out_tangent.unwrap_or(0.0),
-            b.in_tangent.unwrap_or(0.0),
-        );
-        let tangent = (((3.0 * c3 * t + 2.0 * c2) * t + c1) / width) as f32;
+        let tangent = (acacia_curve::engine::hermite_segment(&a, &b).derivative(t) / width) as f32;
         CurveKey::hermite(time_f32, sampled, tangent, tangent)
     } else {
         CurveKey::new(time_f32, sampled)

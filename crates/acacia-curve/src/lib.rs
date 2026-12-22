@@ -23,10 +23,11 @@ pub mod curve;
 pub mod ease;
 pub mod engine;
 pub mod error;
+mod segment;
 
 pub use curve::{
     Curve, CurveBacking, CurveInterpolation, CurveKey, CurveKeyIter, CurveValue, MAX_CURVE_KEYS, ValueCurve,
-    find_segment_by, hermite_coefficients, sample_linear_pairs, sample_segment, step_index_by,
+    find_segment_by, sample_linear_pairs, sample_segment, step_index_by,
 };
 pub use ease::{Ease, EaseDirection, EaseWire, StepPosition};
 pub use error::CurveError;
