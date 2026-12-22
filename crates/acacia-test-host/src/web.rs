@@ -180,6 +180,7 @@ impl WebWorker {
         let mut descriptor = None;
         let mut aliases = Default::default();
         let mut rejected = None;
+        let managed_logs = runtime_host::fixtures::collect_managed_logs();
         let runtime = acacia_runtime::build_web_test_app(
             &self.canvas_id,
             &self.data_url,
@@ -191,6 +192,7 @@ impl WebWorker {
             },
             |app, info| {
                 evidence.install(app);
+                app.world.insert_resource(managed_logs);
                 let tests = runtime_host::fixtures::managed_tests(&mut app.world)?;
                 if let Err(failure) = runtime_host::fixtures::preflight(
                     info,

@@ -53,11 +53,12 @@ A packaged player built with `project-tests` calls `run_packaged_player`
 with the `LaunchValues` of its process, which every session boots with.
 `Discover` boots the project, lists native tests with
 `acacia_test::native::discover` and, in a build with `managed`, managed
-tests through the dispatcher, and returns both. `Start` boots a fresh app for the case's fixture with
-the case's clock, appends the native driver script for a Rust case or
-starts the C# case, and opens a `TestSession`; each `Advance` returns a
-`TestProgress`; `Finish` returns the `TestResult`. On Android and iOS the
-same worker listens on loopback TCP instead of stdio.
+tests through the dispatcher, and returns both. `Start` starts the C# log
+collector, boots a fresh app for the case's fixture with the case's clock,
+appends the native driver script for a Rust case or starts the C# case,
+and opens a `TestSession`; each `Advance` returns a `TestProgress`;
+`Finish` returns the `TestResult`. On Android and iOS the same worker
+listens on loopback TCP instead of stdio.
 
 ## Invariants and decisions
 
@@ -83,9 +84,9 @@ same worker listens on loopback TCP instead of stdio.
 - `acacia-test` (protocol), `acacia-app`, `acacia-ecs`,
   `acacia-script-host`, `acacia-core`, `acacia-binary`, `acacia-console`,
   `thiserror`;
-  optionally `acacia-runtime` (with `project-tests`), `acacia-gpu`,
-  `acacia-render`, `acacia-window`, `acacia-input`, `acacia-ui-mount`,
-  `acacia-ui-api`, `wasm-bindgen`.
+  optionally `acacia-runtime` (with `project-tests`), `acacia-script-cs`
+  (its log collector), `acacia-gpu`, `acacia-render`, `acacia-window`,
+  `acacia-input`, `acacia-ui-mount`, `acacia-ui-api`, `wasm-bindgen`.
 - Dependents: `acacia-editor-runtime` (implements `Host` for a play
   session), `acacia-play-child` (`serve_stdio`), `acacia-input-editor`,
   and every project-test player, whose generated host crate

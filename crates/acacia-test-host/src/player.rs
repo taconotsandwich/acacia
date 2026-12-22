@@ -203,6 +203,8 @@ impl PlayerWorker {
             fixed_delta: options.fixed_delta,
         };
         let mut rejected = None;
+        #[cfg(feature = "managed")]
+        let managed_logs = boot::collect_managed_logs();
         let app = acacia_runtime::build_test_app(
             self.data_dir.clone(),
             self.launch_values.clone(),
@@ -213,6 +215,8 @@ impl PlayerWorker {
             },
             |app, info| {
                 evidence.install(app);
+                #[cfg(feature = "managed")]
+                app.world.insert_resource(managed_logs);
                 #[cfg(feature = "managed")]
                 let managed = boot::managed_tests(&mut app.world)?;
                 if let Err(failure) = boot::preflight(info, &options, boot::managed_host_loaded(&app.world)) {

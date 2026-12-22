@@ -10,7 +10,7 @@ default = ["native"]
 native = ["acacia-test/native", "dep:acacia-script-fields", "acacia-runtime?/scripting-rs"]
 application = ["dep:acacia-runtime"]
 web = ["managed", "acacia-runtime/web", "acacia-runtime/acacia-window", "window", "rendering", "dep:wasm-bindgen", "dep:wasm-bindgen-futures"]
-managed = ["application", "acacia-runtime/scripting"]
+managed = ["application", "acacia-runtime/scripting", "dep:acacia-script-cs"]
 player = ["application", "native", "acacia-runtime/scripting-rs", "dep:acacia-script-fields", "dep:tempfile", "dep:pollster"]
 input = ["dep:acacia-input", "acacia-window?/input-injection"]
 rendering = ["dep:acacia-gpu", "dep:acacia-render"]
@@ -36,6 +36,7 @@ acacia-app = { path = "../acacia-app", default-features = false, features = ["st
 acacia-console = { path = "../acacia-console" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-input = { path = "../acacia-input", default-features = false, optional = true }
+acacia-script-cs = { path = "../acacia-script-cs", default-features = false, optional = true }
 acacia-script-host = { path = "../acacia-script-host", default-features = false, features = ["std"] }
 acacia-test = { path = "../acacia-test", default-features = false }
 serde.workspace = true

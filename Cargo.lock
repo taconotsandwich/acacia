@@ -5814,6 +5814,7 @@ dependencies = [
  "acacia-input",
  "acacia-render",
  "acacia-runtime",
+ "acacia-script-cs",
  "acacia-script-fields",
  "acacia-script-host",
  "acacia-script-rs",

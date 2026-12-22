@@ -72,6 +72,8 @@ public sealed class ManagedCases
         test.Snapshots.Match("node-typed", new SelectedCounter(counter.Name, counter.IsAlive), FixtureJsonContext.Default.SelectedCounter);
         test.Observe("gameplay_updates", GameplayCounter.Updates);
         Expect.Throws<NullReferenceException>(() => LengthOf(null!));
+        test.Logs.Expect("the managed case logged this error");
+        Debug.LogError("the managed case logged this error");
         test.Artifacts.AttachText("body.txt", "gameplay and node APIs verified");
     }
 
