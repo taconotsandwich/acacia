@@ -46,9 +46,9 @@ const PACKAGES: &[Package] = &[
         skips: &[],
     },
     Package {
-        name: "acacia-script-rs",
+        name: "acacia-script-host",
         features: &[],
-        suites: SCRIPT_RS_SUITES,
+        suites: SCRIPT_HOST_SUITES,
         skips: &["registry::tests::linked_registration::"],
     },
     Package {
@@ -65,10 +65,10 @@ const PACKAGES: &[Package] = &[
     },
 ];
 
-/// The script dispatch suites of `acacia-script-rs`. Sorted, and no entry may
+/// The script dispatch suites of `acacia-script-host`. Sorted, and no entry may
 /// name `parallel::`; see the module note for the exclusions and why they are
 /// exclusions.
-const SCRIPT_RS_SUITES: &[&str] = &[
+const SCRIPT_HOST_SUITES: &[&str] = &[
     "access::",
     "application::",
     "attach::",
