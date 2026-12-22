@@ -1,5 +1,4 @@
 use std::collections::BTreeSet;
-use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -10,34 +9,12 @@ use acacia_module_files::{
 };
 use syn::ext::IdentExt;
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum SourceModulesError {
-    WorkspaceMetadata(WorkspaceMetadataError),
+    #[error("{0}")]
+    WorkspaceMetadata(#[from] WorkspaceMetadataError),
+    #[error("{} is outside the workspace", path.display())]
     TargetOutsideWorkspace { path: PathBuf },
-}
-
-impl fmt::Display for SourceModulesError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::WorkspaceMetadata(error) => error.fmt(f),
-            Self::TargetOutsideWorkspace { path } => write!(f, "{} is outside the workspace", path.display()),
-        }
-    }
-}
-
-impl std::error::Error for SourceModulesError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::WorkspaceMetadata(error) => Some(error),
-            Self::TargetOutsideWorkspace { .. } => None,
-        }
-    }
-}
-
-impl From<WorkspaceMetadataError> for SourceModulesError {
-    fn from(error: WorkspaceMetadataError) -> Self {
-        Self::WorkspaceMetadata(error)
-    }
 }
 
 // One `include!` literal (spliced) or `#[path]` literal, resolved in the

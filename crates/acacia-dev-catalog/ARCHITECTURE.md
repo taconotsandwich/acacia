@@ -122,9 +122,9 @@ with the benchmark features and active engine profile of its packages.
 ## Dependencies
 
 - `acacia-engine-packages` (package specs, features, managed sources),
-  `acacia-module-files` (module declarations), `acacia-dev-fixtures`
-  (fixture names and build folders), `acacia-bench` (benchmark registry),
-  `acacia-dev-support`; `cargo_metadata`, `roxmltree`, `syn`, `toml`.
+  `acacia-module-files` (module declarations), `acacia-dev-fixtures` (fixture
+  names and build folders), `acacia-bench` (benchmarks), `acacia-dev-support`;
+  `cargo_metadata`, `roxmltree`, `syn`, `thiserror`, `toml`.
 - Dependents: `acacia-dev-formal` (steps and inventory),
   `acacia-dev-policy` (module walk), `acacia-dev-check` (engine-profile
   resolution and feature-check matrix), `acacia-dev-packages` (live steps).

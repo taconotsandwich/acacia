@@ -24,61 +24,38 @@ use crate::{
     step_catalog::{CatalogStep, EVERY_PACKAGE, StepCatalogError, named_steps},
 };
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum PackageStepsError {
-    WorkspaceRoot(WorkspaceRootError),
-    CargoWorkspace(CargoWorkspaceError),
-    Catalog(Box<StepCatalogError>),
-    ReadRecipes { path: PathBuf, source: io::Error },
-    CreateReportDir { path: PathBuf, source: io::Error },
-    SerializeReport(serde_json::Error),
-    WriteReport { path: PathBuf, source: io::Error },
+    #[error("{0}")]
+    WorkspaceRoot(#[from] WorkspaceRootError),
+    #[error("{0}")]
+    CargoWorkspace(#[from] CargoWorkspaceError),
+    #[error("{0}")]
+    Catalog(#[source] Box<StepCatalogError>),
+    #[error("read {}: {source}", path.display())]
+    ReadRecipes {
+        path: PathBuf,
+        #[source]
+        source: io::Error,
+    },
+    #[error("create {}: {source}", path.display())]
+    CreateReportDir {
+        path: PathBuf,
+        #[source]
+        source: io::Error,
+    },
+    #[error("{0}")]
+    SerializeReport(#[source] serde_json::Error),
+    #[error("write {}: {source}", path.display())]
+    WriteReport {
+        path: PathBuf,
+        #[source]
+        source: io::Error,
+    },
+    #[error(
+        "package-steps: {failing} of {checked} steps turn on packages they do not own or name; the list is in {VIOLATIONS}"
+    )]
     Violations { failing: usize, checked: usize },
-}
-
-impl fmt::Display for PackageStepsError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::WorkspaceRoot(error) => error.fmt(f),
-            Self::CargoWorkspace(error) => error.fmt(f),
-            Self::Catalog(error) => error.fmt(f),
-            Self::ReadRecipes { path, source } => write!(f, "read {}: {source}", path.display()),
-            Self::CreateReportDir { path, source } => write!(f, "create {}: {source}", path.display()),
-            Self::SerializeReport(error) => error.fmt(f),
-            Self::WriteReport { path, source } => write!(f, "write {}: {source}", path.display()),
-            Self::Violations { failing, checked } => write!(
-                f,
-                "package-steps: {failing} of {checked} steps turn on packages they do not own or name; the list is in {VIOLATIONS}"
-            ),
-        }
-    }
-}
-
-impl std::error::Error for PackageStepsError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::WorkspaceRoot(error) => Some(error),
-            Self::CargoWorkspace(error) => Some(error),
-            Self::Catalog(error) => Some(error.as_ref()),
-            Self::ReadRecipes { source, .. }
-            | Self::CreateReportDir { source, .. }
-            | Self::WriteReport { source, .. } => Some(source),
-            Self::SerializeReport(error) => Some(error),
-            Self::Violations { .. } => None,
-        }
-    }
-}
-
-impl From<WorkspaceRootError> for PackageStepsError {
-    fn from(error: WorkspaceRootError) -> Self {
-        Self::WorkspaceRoot(error)
-    }
-}
-
-impl From<CargoWorkspaceError> for PackageStepsError {
-    fn from(error: CargoWorkspaceError) -> Self {
-        Self::CargoWorkspace(error)
-    }
 }
 
 impl From<StepCatalogError> for PackageStepsError {

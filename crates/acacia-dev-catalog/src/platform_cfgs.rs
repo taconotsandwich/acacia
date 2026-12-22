@@ -4,7 +4,7 @@
 
 use std::{
     collections::BTreeMap,
-    fmt, io,
+    io,
     path::{Path, PathBuf},
 };
 
@@ -13,41 +13,22 @@ use syn::buffer::{Cursor, TokenBuffer};
 
 use crate::source_modules::ModuleTree;
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum PlatformCfgsError {
-    WorkspaceMetadata(WorkspaceMetadataError),
+    #[error("{0}")]
+    WorkspaceMetadata(#[from] WorkspaceMetadataError),
+    #[error("{} is outside the workspace", path.display())]
     TargetOutsideWorkspace { path: PathBuf },
+    #[error("workspace module tree: {errors:?}")]
     ModuleTree { errors: Vec<String> },
-    ReadSource { path: PathBuf, source: io::Error },
+    #[error("read {}: {source}", path.display())]
+    ReadSource {
+        path: PathBuf,
+        #[source]
+        source: io::Error,
+    },
+    #[error("no package owns {}", root.display())]
     UnownedRoot { root: PathBuf },
-}
-
-impl fmt::Display for PlatformCfgsError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::WorkspaceMetadata(error) => error.fmt(f),
-            Self::TargetOutsideWorkspace { path } => write!(f, "{} is outside the workspace", path.display()),
-            Self::ModuleTree { errors } => write!(f, "workspace module tree: {errors:?}"),
-            Self::ReadSource { path, source } => write!(f, "read {}: {source}", path.display()),
-            Self::UnownedRoot { root } => write!(f, "no package owns {}", root.display()),
-        }
-    }
-}
-
-impl std::error::Error for PlatformCfgsError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::WorkspaceMetadata(error) => Some(error),
-            Self::ReadSource { source, .. } => Some(source),
-            Self::TargetOutsideWorkspace { .. } | Self::ModuleTree { .. } | Self::UnownedRoot { .. } => None,
-        }
-    }
-}
-
-impl From<WorkspaceMetadataError> for PlatformCfgsError {
-    fn from(error: WorkspaceMetadataError) -> Self {
-        Self::WorkspaceMetadata(error)
-    }
 }
 
 /// The cfg options whose value depends on the platform a build is for.

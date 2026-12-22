@@ -1,6 +1,6 @@
 use std::{
     collections::BTreeSet,
-    fmt, io,
+    io,
     path::{Path, PathBuf},
 };
 
@@ -12,42 +12,26 @@ use crate::{
     source_modules::ModuleTree,
 };
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum GpuSourcesError {
-    WorkspaceMetadata(WorkspaceMetadataError),
+    #[error("{0}")]
+    WorkspaceMetadata(#[from] WorkspaceMetadataError),
+    #[error("GPU source root {} is absent from Cargo metadata", root.display())]
     MissingRoot { root: PathBuf },
+    #[error("GPU source target {target} is absent from the inventory")]
     MissingTarget { target: String },
-    ReadSource { path: PathBuf, source: io::Error },
-    ParseSource { path: PathBuf, source: syn::Error },
-}
-
-impl fmt::Display for GpuSourcesError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::WorkspaceMetadata(error) => error.fmt(f),
-            Self::MissingRoot { root } => write!(f, "GPU source root {} is absent from Cargo metadata", root.display()),
-            Self::MissingTarget { target } => write!(f, "GPU source target {target} is absent from the inventory"),
-            Self::ReadSource { path, source } => write!(f, "read {}: {source}", path.display()),
-            Self::ParseSource { path, source } => write!(f, "parse {}: {source}", path.display()),
-        }
-    }
-}
-
-impl std::error::Error for GpuSourcesError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::WorkspaceMetadata(error) => Some(error),
-            Self::ReadSource { source, .. } => Some(source),
-            Self::ParseSource { source, .. } => Some(source),
-            Self::MissingRoot { .. } | Self::MissingTarget { .. } => None,
-        }
-    }
-}
-
-impl From<WorkspaceMetadataError> for GpuSourcesError {
-    fn from(error: WorkspaceMetadataError) -> Self {
-        Self::WorkspaceMetadata(error)
-    }
+    #[error("read {}: {source}", path.display())]
+    ReadSource {
+        path: PathBuf,
+        #[source]
+        source: io::Error,
+    },
+    #[error("parse {}: {source}", path.display())]
+    ParseSource {
+        path: PathBuf,
+        #[source]
+        source: syn::Error,
+    },
 }
 
 #[path = "tests/gpu_inventory/data.rs"]

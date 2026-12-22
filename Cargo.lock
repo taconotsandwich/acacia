@@ -1723,6 +1723,7 @@ dependencies = [
  "serde_json",
  "syn 3.0.9",
  "tempfile",
+ "thiserror 2.0.21",
  "toml",
 ]
 
