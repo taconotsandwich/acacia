@@ -28,6 +28,7 @@ acacia-shader = { path = "../acacia-shader" }
 bytemuck.workspace = true
 glam.workspace = true
 serde.workspace = true
+thiserror.workspace = true
 tracing.workspace = true
 
 [build-dependencies]

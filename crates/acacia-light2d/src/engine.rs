@@ -1,8 +1,6 @@
 //! Engine-facing validated `check_*` / `apply_*` writes for 2D lighting
 //! components.
 
-use core::fmt;
-
 use acacia_core::Entity;
 use acacia_ecs::World;
 use glam::{Vec2, Vec3};
@@ -10,30 +8,21 @@ use glam::{Vec2, Vec3};
 use crate::components::{AmbientLight, DirectionalLight2D, PointLight2D, ShadowCaster};
 
 /// Validation failure for a 2D lighting component write.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum Light2DWriteError {
+    #[error("invalid Light2DType")]
     InvalidLightType,
+    #[error("{0} must be finite and in 0..=1")]
     ColorChannelOutOfRange(&'static str),
+    #[error("{0} must be finite and non-negative")]
     NegativeOrNonFinite(&'static str),
+    #[error("{0} must be finite and positive")]
     NonPositiveOrNonFinite(&'static str),
+    #[error("2D directional light direction must be finite")]
     NonFiniteDirection,
+    #[error("2D directional light direction must not be zero")]
     ZeroDirection,
 }
-
-impl fmt::Display for Light2DWriteError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::InvalidLightType => f.write_str("invalid Light2DType"),
-            Self::ColorChannelOutOfRange(field) => write!(f, "{field} must be finite and in 0..=1"),
-            Self::NegativeOrNonFinite(field) => write!(f, "{field} must be finite and non-negative"),
-            Self::NonPositiveOrNonFinite(field) => write!(f, "{field} must be finite and positive"),
-            Self::NonFiniteDirection => f.write_str("2D directional light direction must be finite"),
-            Self::ZeroDirection => f.write_str("2D directional light direction must not be zero"),
-        }
-    }
-}
-
-impl std::error::Error for Light2DWriteError {}
 
 /// Validated 2D light payload ready to apply to an entity.
 #[derive(Debug, Clone, PartialEq)]
