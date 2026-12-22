@@ -1,10 +1,10 @@
 using System.Reflection;
-using Acacia.Engine.Physics;
 using Acacia.Engine.Physics2D;
 using Acacia.Engine.Physics3D;
 using Acacia.Engine.Rendering;
 using Acacia.Engine.Serialization;
 using Acacia.Engine.Window;
+using Acacia.Shared;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -34,51 +34,44 @@ public partial class ProjectSettingsTests
         Assert.Equal(CursorLockMode.Confined, player.DefaultCursorLockMode);
     }
 
-    [Fact]
-    public void PhysicsSettings_LoadCombineModesByEitherNameOrValue()
+    [Theory]
+    [InlineData("\"script\"")]
+    [InlineData("\"Script\"")]
+    [InlineData("1")]
+    public void PhysicsSettings_LoadTheSimulationModeByEitherNameOrValue(string value)
     {
         DataBridge.ClearCache();
-        LoadDataAsset(
-            "settings://physics3d",
-            "type = \"PhysicsSettings3DAsset\"\nfriction_combine = \"maximum\"\nrestitution_combine = \"Multiply\""
-        );
-        LoadDataAsset(
-            "settings://physics2d",
-            "type = \"PhysicsSettings2DAsset\"\nfriction_combine = \"minimum\"\nrestitution_combine = 2"
-        );
+        LoadDataAsset("settings://physics2d", $"type = \"PhysicsSettings2DAsset\"\nsimulation_mode = {value}");
 
-        Assert.Equal(CombineMode.Maximum, ProjectSettings.Get<PhysicsSettings3DAsset>().FrictionCombine);
-        Assert.Equal(CombineMode.Multiply, ProjectSettings.Get<PhysicsSettings3DAsset>().RestitutionCombine);
-        Assert.Equal(CombineMode.Minimum, ProjectSettings.Get<PhysicsSettings2DAsset>().FrictionCombine);
-        Assert.Equal(CombineMode.Maximum, ProjectSettings.Get<PhysicsSettings2DAsset>().RestitutionCombine);
+        Assert.Equal(SimulationMode2D.Script, ProjectSettings.Get<PhysicsSettings2DAsset>().SimulationMode);
     }
 
     [Theory]
-    [InlineData("\"MAXIMUM\"")]
-    [InlineData("\"max\"")]
+    [InlineData("\"SCRIPT\"")]
+    [InlineData("\"manual\"")]
     [InlineData("true")]
-    public void PhysicsSettings_RejectUnknownCombineNames(string value)
+    public void PhysicsSettings_RejectUnknownSimulationModeNames(string value)
     {
         DataBridge.ClearCache();
-        var payload = TestDataPayload.Encode($"type = \"PhysicsSettings3DAsset\"\nfriction_combine = {value}");
+        var payload = TestDataPayload.Encode($"type = \"PhysicsSettings2DAsset\"\nsimulation_mode = {value}");
 
         TreeValueException error = Assert.Throws<TreeValueException>(() =>
-            DataBridge.CacheDataAsset(AssetId.FromStableName("settings://physics3d"), payload)
+            DataBridge.CacheDataAsset(AssetId.FromStableName("settings://physics2d"), payload)
         );
-        Assert.Equal("friction_combine", error.Path);
+        Assert.Equal("simulation_mode", error.Path);
     }
 
     [Fact]
-    public void PhysicsSettings_RejectCombineValuesOutsideTheEnumStorage()
+    public void PhysicsSettings_RejectSimulationModeValuesOutsideTheEnumStorage()
     {
         DataBridge.ClearCache();
-        var payload = TestDataPayload.Encode("type = \"PhysicsSettings3DAsset\"\nfriction_combine = 300");
+        var payload = TestDataPayload.Encode("type = \"PhysicsSettings2DAsset\"\nsimulation_mode = 300");
 
         Assert.Equal(
-            "friction_combine: 300 is not a declared CombineMode value.",
+            "simulation_mode: 300 is not a declared SimulationMode2D value.",
             Assert
                 .Throws<TreeValueException>(() =>
-                    DataBridge.CacheDataAsset(AssetId.FromStableName("settings://physics3d"), payload)
+                    DataBridge.CacheDataAsset(AssetId.FromStableName("settings://physics2d"), payload)
                 )
                 .Message
         );
@@ -116,6 +109,28 @@ public partial class ProjectSettingsTests
         Assert.Contains("PlayerSettingsAsset", loaded);
         Assert.Contains("PhysicsSettings3DAsset", loaded);
         Assert.Contains("PhysicsSettings2DAsset", loaded);
+    }
+
+    [Theory]
+    [InlineData("physics2d.toml", typeof(PhysicsSettings2DAsset))]
+    [InlineData("physics3d.toml", typeof(PhysicsSettings3DAsset))]
+    public void ScaffoldPhysicsSettings_AreTheDefaultsOfTheirManagedClass(string file, Type type)
+    {
+        DataBridge.ClearCache();
+        byte[] payload = TestDataPayload.Encode(File.ReadAllText(Path.Combine(LocateScaffoldData(), file)));
+        var (_, data) = BinaryValueReader.Parse(payload);
+        FieldInfo[] fields = type.GetFields(BindingFlags.Instance | BindingFlags.Public);
+        var assetId = AssetId.New();
+
+        Assert.Equal(0, DataBridge.CacheDataAsset(assetId, payload));
+
+        Assert.Equal(
+            fields.Select(field => AcaciaNaming.StoredKey(field.Name)).Order(StringComparer.Ordinal),
+            data.Keys.Order(StringComparer.Ordinal)
+        );
+        object defaults = Activator.CreateInstance(type)!;
+        object? loaded = DataBridge.GetCached(assetId);
+        Assert.All(fields, field => Assert.Equal(field.GetValue(defaults), field.GetValue(loaded)));
     }
 
     private static string LocateScaffoldData()

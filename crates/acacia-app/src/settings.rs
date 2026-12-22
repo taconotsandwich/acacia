@@ -2,9 +2,7 @@ use alloc::{boxed::Box, format, string::String, vec::Vec};
 #[cfg(feature = "std")]
 use std::io;
 
-use acacia_binary::Table;
-#[cfg(test)]
-use acacia_binary::Value;
+use acacia_binary::{Table, Value};
 use acacia_ecs::{Resource, World};
 #[cfg(any(feature = "authoring", test))]
 use serde::Serialize;
@@ -109,6 +107,29 @@ pub enum SettingsError {
 
 pub type PreparedSettingsApply = Box<dyn FnOnce(&mut World)>;
 
+/// Key under which a settings file names the C# class that reads it.
+pub const SETTINGS_TYPE_KEY: &str = "type";
+
+/// Remove the C# class name a settings file holds beside its fields. A file
+/// may leave the name out; one that is there must be `type_name`.
+pub fn take_settings_type(table: &mut Table, type_name: Option<&str>) -> Result<(), SettingsError> {
+    let invalid = |message: String| SettingsError::InvalidValue {
+        field: String::from(SETTINGS_TYPE_KEY),
+        message,
+    };
+    let Some(found) = table.remove(SETTINGS_TYPE_KEY) else {
+        return Ok(());
+    };
+    let Value::String(found) = found else {
+        return Err(invalid(String::from("expected a string")));
+    };
+    match type_name {
+        Some(expected) if found == expected => Ok(()),
+        Some(expected) => Err(invalid(format!("expected '{expected}', found '{found}'"))),
+        None => Err(invalid(format!("no C# class reads these settings, found '{found}'"))),
+    }
+}
+
 /// Trait implemented by subsystem config structs to participate in the unified
 /// settings load/save pipeline.
 pub trait SettingsProvider: Resource + Default + Sized {
@@ -118,11 +139,18 @@ pub trait SettingsProvider: Resource + Default + Sized {
     /// Physical project settings scope. Most providers are project-wide.
     const SCOPE: SettingsScope = SettingsScope::Project;
 
-    /// Deserialize from the baked value table stored in `.acaciadata`.
+    /// The C# class that reads the same file, which the file names under
+    /// `type`. `None` for settings C# does not read.
+    const TYPE_NAME: Option<&'static str>;
+
+    /// Deserialize the settings' own fields.
     fn from_value_table(table: &Table) -> Result<Self, SettingsError>;
 
+    /// Deserialize the whole table of a `.acaciadata` settings file: the
+    /// fields, the C# class name and the authored key order.
     fn from_settings_table(table: &Table) -> Result<Self, SettingsError> {
         let mut fields = table.clone();
+        take_settings_type(&mut fields, Self::TYPE_NAME)?;
         fields.remove(SETTINGS_TABLE_ORDER_KEY);
         Self::from_value_table(&fields)
     }
@@ -154,6 +182,7 @@ pub trait AuthoringSettingsProvider: SettingsProvider {
 pub struct SettingsDescriptor {
     pub scope: SettingsScope,
     pub key: &'static str,
+    pub type_name: Option<&'static str>,
     pub prepare_fn: fn(&World, &Table) -> Result<PreparedSettingsApply, SettingsError>,
 }
 
@@ -184,6 +213,7 @@ impl SettingsRegistry {
         self.descriptors.push(SettingsDescriptor {
             scope: T::SCOPE,
             key: T::KEY,
+            type_name: T::TYPE_NAME,
             prepare_fn: |world, table| {
                 let config = T::from_settings_table(table)?;
                 config.prepare_apply(world)

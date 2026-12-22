@@ -18,7 +18,7 @@ public partial class ProjectSettingsTests
         DataBridge.ClearCache();
         var physics = ProjectSettings.Get<PhysicsSettings3DAsset>();
         Assert.Equal(AssetId.FromStableName("settings://physics3d"), physics.Id);
-        Assert.Equal(0.016666f, physics.FixedTimestep, 5);
+        Assert.Equal(1f / 60f, physics.FixedTimestep);
         Assert.Equal(4, physics.VelocityIterations);
     }
 
@@ -48,17 +48,15 @@ public partial class ProjectSettingsTests
     {
         var s = new PhysicsSettings3DAsset();
         Assert.Equal(new System.Numerics.Vector3(0f, -9.81f, 0f), s.Gravity);
-        Assert.Equal(0.016666f, s.FixedTimestep, 5);
+        Assert.Equal(1f / 60f, s.FixedTimestep);
         Assert.Equal(4, s.VelocityIterations);
-        Assert.Equal(1, s.StabilizationIterations);
+        Assert.Equal(1, s.PositionIterations);
+        Assert.Equal(100f, s.MaxVelocity);
+        Assert.Equal(0.01f, s.LinearSleepThreshold);
+        Assert.Equal(0.01f, s.AngularSleepThreshold);
+        Assert.Equal(2f, s.SleepTimeThreshold);
         Assert.True(s.CcdEnabled);
-        Assert.Equal(0.1f, s.SleepLinearThreshold);
-        Assert.Equal(0.1f, s.SleepAngularThreshold);
-        Assert.Equal(2.0f, s.SleepTimeThreshold);
-        Assert.Equal(0.5f, s.DefaultFriction);
-        Assert.Equal(0.0f, s.DefaultRestitution);
-        Assert.Equal(CombineMode.Average, s.FrictionCombine);
-        Assert.Equal(CombineMode.Average, s.RestitutionCombine);
+        Assert.True(s.QueriesHitTriggers);
     }
 
     [Fact]
@@ -66,32 +64,10 @@ public partial class ProjectSettingsTests
     {
         var s = new PhysicsSettings2DAsset();
         Assert.Equal(new System.Numerics.Vector2(0f, -9.81f), s.Gravity);
-        Assert.Equal(0.1f, s.SleepLinearThreshold);
-        Assert.Equal(CombineMode.Average, s.FrictionCombine);
-        Assert.Equal(CombineMode.Average, s.RestitutionCombine);
-    }
-
-    [Fact]
-    public void PhysicsSettings_LoadTypedCombineModes()
-    {
-        DataBridge.ClearCache();
-
-        LoadDataAsset(
-            "settings://physics3d",
-            "type = \"PhysicsSettings3DAsset\"\nfriction_combine = 2\nrestitution_combine = 3"
-        );
-        LoadDataAsset(
-            "settings://physics2d",
-            "type = \"PhysicsSettings2DAsset\"\nfriction_combine = 1\nrestitution_combine = 2"
-        );
-
-        var physics3d = ProjectSettings.Get<PhysicsSettings3DAsset>();
-        var physics2d = ProjectSettings.Get<PhysicsSettings2DAsset>();
-
-        Assert.Equal(CombineMode.Maximum, physics3d.FrictionCombine);
-        Assert.Equal(CombineMode.Multiply, physics3d.RestitutionCombine);
-        Assert.Equal(CombineMode.Minimum, physics2d.FrictionCombine);
-        Assert.Equal(CombineMode.Maximum, physics2d.RestitutionCombine);
+        Assert.Equal(1f / 60f, s.FixedTimestep);
+        Assert.Equal(SimulationMode2D.FixedUpdate, s.SimulationMode);
+        Assert.Equal(4, s.VelocityIterations);
+        Assert.Equal(1, s.PositionIterations);
     }
 
     [Fact]

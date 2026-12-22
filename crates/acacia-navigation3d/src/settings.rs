@@ -76,6 +76,7 @@ impl Resource for NavigationSettings3D {}
 
 impl SettingsProvider for NavigationSettings3D {
     const KEY: &'static str = "navigation3d";
+    const TYPE_NAME: Option<&'static str> = None;
 
     fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
         from_value(Value::Table(table.clone())).map_err(SettingsError::from)

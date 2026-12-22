@@ -167,7 +167,7 @@ fn install_tag_registry(app: &mut App, project_root: Option<&Path>) {
         .filter(|path| path.is_file())
         .and_then(|path| std::fs::read_to_string(path).ok())
         .and_then(|content| toml::from_str::<acacia_binary::Table>(&content).ok())
-        .and_then(|table| TagSettings::from_value_table(&table).ok())
+        .and_then(|table| TagSettings::from_settings_table(&table).ok())
         .unwrap_or_default();
     if let Ok(apply) = settings.prepare_apply(&app.world) {
         apply(&mut app.world);

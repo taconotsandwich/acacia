@@ -157,17 +157,9 @@ fn validate_layers(layers: &[String]) -> Result<(), SettingsError> {
 
 impl SettingsProvider for SortLayerSettings {
     const KEY: &'static str = "sort_layers";
+    const TYPE_NAME: Option<&'static str> = Some("SortLayerSettingsAsset");
 
     fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
-        if let Some(value) = table.get("type") {
-            let asset_type = value.as_str().ok_or_else(|| invalid("type", "expected a string"))?;
-            if asset_type != crate::engine::SORT_LAYER_SETTINGS_ASSET_TYPE {
-                return Err(invalid(
-                    "type",
-                    format!("expected settings type 'SortLayerSettingsAsset', got '{asset_type}'"),
-                ));
-            }
-        }
         let layers = match table.get("layers") {
             None => SortLayers::defaults().0,
             Some(value) => value
@@ -203,10 +195,6 @@ impl AuthoringSettingsProvider for SortLayerSettings {
     fn to_value_table(&self) -> Result<Table, SettingsError> {
         validate_layers(&self.layers)?;
         let mut table = Table::new();
-        table.insert(
-            "type".to_string(),
-            Value::String(crate::engine::SORT_LAYER_SETTINGS_ASSET_TYPE.to_string()),
-        );
         table.insert(
             "layers".to_string(),
             Value::Array(self.layers.iter().cloned().map(Value::String).collect()),

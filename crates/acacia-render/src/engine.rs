@@ -276,9 +276,6 @@ pub const fn render_sort_criteria_from_u8(value: u8) -> Option<RenderSortCriteri
     }
 }
 
-/// The `.acaciadata` `type` name for [`crate::SortLayerSettings`].
-pub const SORT_LAYER_SETTINGS_ASSET_TYPE: &str = "SortLayerSettingsAsset";
-
 /// Compute the pixel rectangle for `viewport` within a target of `(target_width, target_height)`.
 pub fn viewport_pixel_rect(viewport: CameraViewport, target_width: u32, target_height: u32) -> CameraViewportPixels {
     let target_width = target_width.max(1);

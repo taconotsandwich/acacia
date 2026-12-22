@@ -37,7 +37,7 @@ Package: `acacia-editor`. Zone: tooling.
 - `NativeScriptManifestRefresh`: what a refresh did: `NoPlugins`,
   `NotBuilt`, `NoScripts` or `Written`.
 - `ProjectSettingsMetadata`: key, label, scope, schema, provider defaults
-  (`T::default().to_value_table()`) and asset type of one
+  (`T::default().to_value_table()`) and C# class (`T::TYPE_NAME`) of one
   `AuthoringSettingsProvider`.
 - `ProjectRegistryResolver`: a `NodeInstanceResolver` with a per-path
   cache of parsed node files, keeping each imported Node asset that does

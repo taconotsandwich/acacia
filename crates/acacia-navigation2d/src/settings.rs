@@ -32,6 +32,7 @@ impl Resource for NavigationSettings2D {}
 
 impl SettingsProvider for NavigationSettings2D {
     const KEY: &'static str = "navigation2d";
+    const TYPE_NAME: Option<&'static str> = None;
 
     fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
         from_value(Value::Table(table.clone())).map_err(SettingsError::from)

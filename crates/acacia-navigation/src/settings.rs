@@ -56,6 +56,7 @@ impl Resource for NavigationSettings {}
 
 impl SettingsProvider for NavigationSettings {
     const KEY: &'static str = "navigation";
+    const TYPE_NAME: Option<&'static str> = None;
 
     fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
         from_value(Value::Table(table.clone())).map_err(SettingsError::from)

@@ -1,6 +1,14 @@
 //! Play installs what a packaged player of the same packages installs, package
 //! by package and for each dimension combination, which spans every package.
 
+#[cfg(all(
+    feature = "acacia-input",
+    feature = "acacia-physics2d",
+    feature = "acacia-physics3d",
+    feature = "acacia-rendering3d"
+))]
+mod scaffolded_settings;
+
 use std::path::Path;
 
 use acacia_app::App;

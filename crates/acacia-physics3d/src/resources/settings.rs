@@ -85,6 +85,7 @@ impl Resource for PhysicsSettings3D {}
 
 impl SettingsProvider for PhysicsSettings3D {
     const KEY: &'static str = "physics3d";
+    const TYPE_NAME: Option<&'static str> = Some("PhysicsSettings3DAsset");
 
     fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
         load_config_from_table(table, Self::validate)

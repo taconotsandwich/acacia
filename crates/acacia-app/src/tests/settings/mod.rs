@@ -21,6 +21,7 @@ impl Resource for TestConfig {}
 
 impl SettingsProvider for TestConfig {
     const KEY: &'static str = "test";
+    const TYPE_NAME: Option<&'static str> = Some("TestSettingsAsset");
 
     fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
         let value = match table.get("value") {
@@ -75,6 +76,7 @@ impl Resource for RejectingConfig {}
 
 impl SettingsProvider for RejectingConfig {
     const KEY: &'static str = "rejecting";
+    const TYPE_NAME: Option<&'static str> = None;
 
     fn from_value_table(_table: &Table) -> Result<Self, SettingsError> {
         Err(SettingsError::InvalidValue {
@@ -101,6 +103,7 @@ impl Resource for OtherConfig {}
 
 impl SettingsProvider for OtherConfig {
     const KEY: &'static str = "other";
+    const TYPE_NAME: Option<&'static str> = None;
 
     fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
         let flag = match table.get("flag") {
@@ -138,11 +141,13 @@ fn registry_register_and_get() {
 
     let descriptor = registry.get("test").unwrap();
     assert_eq!(descriptor.key, "test");
+    assert_eq!(descriptor.type_name, Some("TestSettingsAsset"));
     assert_eq!(TestConfig::DISPLAY_NAME, "Test Settings");
     assert!(!TestConfig::has_companion());
 
     let descriptor = registry.get("other").unwrap();
     assert_eq!(descriptor.key, "other");
+    assert_eq!(descriptor.type_name, None);
     assert!(OtherConfig::has_companion());
 }
 
