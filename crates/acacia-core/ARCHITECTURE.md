@@ -8,16 +8,12 @@ Package: `acacia-core`. Zone: runtime.
 
 ## Responsibilities
 
-- Owns value types that cross crate boundaries: identities (`AssetId`,
-  `AssetRef`, `Entity`, `EntityId`, `ClockId`), bounds and poses
-  (`Rect`, `Aabb3D`, `RectInt`, `BoundsInt`, `Frustum`,
-  `NodePose2D`, `NodePose3D`), `Color` and `Color32`, and the enums several
-  domains share, so they agree on one definition: `BodyType` serves the
-  physics crates, `acacia-navigation2d` and `acacia-bindgen`;
-  `ShaderBackend` serves `acacia-build`, `acacia-shader-aot` and
-  `acacia-editor-shaders`.
-- Owns the scalar helpers games call (`acacia_math`), the twin of C#
-  `AcaciaMath`.
+- Owns value types that cross crate boundaries: identities (`AssetId`, `AssetRef`, `Entity`, `EntityId`,
+  `ClockId`), bounds and poses (`Rect`, `Aabb3D`, `RectInt`, `BoundsInt`, `Frustum`, `NodePose2D`,
+  `NodePose3D`), `Color` and `Color32`, and the enums several domains share, so they agree on one
+  definition: `BodyType` serves the physics crates, `acacia-navigation2d` and `acacia-bindgen`;
+  `ShaderBackend` serves `acacia-build`, `acacia-shader-aot` and `acacia-editor-shaders`.
+- Owns the scalar helpers games call (`acacia_math`), the twin of C# `AcaciaMath`.
 - Owns deterministic primitives whose output is stored or compared across
   machines and backends: FNV-1a (`hash`), SplitMix64 mixing (`random`), the
   `AssetId` derivations, `DependencyGraph` ordering and `SlotTable` generations.
@@ -54,97 +50,78 @@ Package: `acacia-core`. Zone: runtime.
 
 ## Key types
 
-- `AssetId`: a UUID naming an asset. `AssetId::NIL` means none; the
-  `Default` id is a fresh one, not nil. `AssetRef<T>` is an `AssetId`
-  typed by the `Resource` it names and serializes as the bare id, so
-  components store references in node files. `AssetTypeId` numbers asset
-  types in first-use order, so it is valid only within one process.
-- `Entity` and `EntityId`: the runtime handle (index and generation in a
-  `u64`) and the UUID that node files and saves store. `acacia-ecs` keeps
-  the mapping and an `EntityMeta` per slot.
+- `AssetId`: a UUID naming an asset. `AssetId::NIL` means none; the `Default` id is a fresh one, not nil.
+  `AssetRef<T>` is an `AssetId` typed by the `Resource` it names and serializes as the bare id, so
+  components store references in node files. `AssetTypeId` numbers asset types in first-use order, so it
+  is valid only within one process.
+- `Entity` and `EntityId`: the runtime handle (index and generation in a `u64`) and the UUID that node
+  files and saves store. `acacia-ecs` keeps the mapping and an `EntityMeta` per slot.
 - `ClockId`: a `Copy` clock name. `ClockId::GAME` and `ClockId::REAL` are
   built in; `acacia_app::Time` keys its clocks by it.
-- `PlaybackTable`: one animator's playbacks, used by `acacia-animation2d`
-  and `acacia-animation3d`. `PlaybackRow` and `PlaybackHistory` are the
-  form every animator answers inspection in, so a reader needs no
-  animator crate.
-- `DependencyGraph`: collapses duplicate edges and takes the lowest ready
-  index first. `has_unique_topological_order` tells a scheduler whether a
-  graph has parallel work. Used by `acacia-ecs`, `acacia-import`,
-  `acacia-net` and `acacia-audio-source-graph`.
+- `PlaybackTable`: one animator's playbacks, used by `acacia-animation2d` and `acacia-animation3d`.
+  `PlaybackRow` and `PlaybackHistory` are the form every animator answers inspection in, so a reader
+  needs no animator crate.
+- `DependencyGraph`: collapses duplicate edges and takes the lowest ready index first.
+  `has_unique_topological_order` tells a scheduler whether a graph has parallel work. Used by
+  `acacia-ecs`, `acacia-import`, `acacia-net` and `acacia-audio-source-graph`.
 - `SlotTable<T>`: generations start at 1; a slot whose generation reaches
   `u32::MAX` is retired instead of wrapping.
 - `RingBuffer<T>`: index 0 is the oldest value; a push to a full buffer
   drops the oldest under `OverwriteOldest` and hands the value back under
   `Error`. Scripts reach it as `acacia::collections::RingBuffer`.
-- `SaveTask<T>`: an async save operation's result, polled without
-  blocking; dropping it detaches the operation. It is `Sync` for any
-  `Send` output, so a script can hold one.
-- Save slots are named: `validate_slot_name` accepts 1 to `MAX_SLOT_NAME_LEN`
-  lowercase ASCII letters, digits, `-` and `_`. A save carries the game's
-  data version (its type's version) and an optional `SaveThumbnail` of RGBA8
-  pixels, top row first, whose size `SaveThumbnail::new` checks.
+- `SaveTask<T>`: an async save operation's result, polled without blocking; dropping it detaches the
+  operation. It is `Sync` for any `Send` output, so a script can hold one.
+- Save slots are named: `validate_slot_name` accepts 1 to `MAX_SLOT_NAME_LEN` lowercase ASCII letters,
+  digits, `-` and `_`. A save carries the game's data version (its type's version) and an optional
+  `SaveThumbnail` of RGBA8 pixels, top row first, whose size `SaveThumbnail::new` checks.
 
 ## Flow
 
-A playback's identity moves through `PlaybackTable` in order. The caller
-gets a handle from `PlaybackTable::issue` at once, under read-only world
-access, while its script command is still deferred; the handle reads
-`Active` until the request applies. The animator then calls `begin` with
-the caller's `PlaybackOwner`, records the outcome with `finish` and what
-still shows with `set_contribution`: a cancelled playback can still be
-fading out. `release` and `release_owner` give handles up; a released
-playback that ends lands in a short reclaimed list, so `reclaimed_since`
-can tell an inspector how it ended. Animators report their tables as
-`PlaybackRow`s, and `PlaybackHistory::observe` turns two readings into
-`Started` and `Ended` events.
+A playback's identity moves through `PlaybackTable` in order. The caller gets a handle from
+`PlaybackTable::issue` at once, under read-only world access, while its script command is still deferred;
+the handle reads `Active` until the request applies. The animator then calls `begin` with the caller's
+`PlaybackOwner`, records the outcome with `finish` and what still shows with `set_contribution`: a
+cancelled playback can still be fading out. `release` and `release_owner` give handles up; a released
+playback that ends lands in a short reclaimed list, so `reclaimed_since` can tell an inspector how it
+ended. Animators report their tables as `PlaybackRow`s, and `PlaybackHistory::observe` turns two readings
+into `Started` and `Ended` events.
 
 ## Invariants and decisions
 
-1. `AssetId::subasset` (UUID v5 over `acacia://asset/{parent}#{fragment}`)
-   and `AssetId::from_stable_name` (SHA-256 of the name, shaped as a
-   version 5 UUID) name stored data: imported subassets and staged project
-   settings. Neither derivation may change. `from_stable_name` must match
-   the managed `AssetId.FromStableName` in `dotnet/Acacia/Engine/AssetId.cs`
-   byte for byte; a golden test pins it.
-2. Without `std`, fresh ids are not random. `fresh_uuid` mixes the seed
-   from `set_fresh_id_seed` (zero by default) with a counter: v4-shaped,
-   distinct within a run, and the same sequence for the same seed. With
-   `std` they come from the operating system and the seed is ignored.
-3. The crate is `no_std` with `alloc` when `std` is off, kept so by the lints
-   `clippy::std_instead_of_core`, `std_instead_of_alloc` and
-   `alloc_instead_of_core`. Engine crates that build without `std` take maps,
-   locks, `Once` and panic catching from `__private`. Without `std`,
-   `catch_unwind` runs the closure directly: bare targets abort on panic.
+1. `AssetId::subasset` (UUID v5 over `acacia://asset/{parent}#{fragment}`) and `AssetId::from_stable_name`
+   (SHA-256 of the name, shaped as a version 5 UUID) name stored data: imported subassets and staged
+   project settings. Neither derivation may change. `from_stable_name` must match the managed
+   `AssetId.FromStableName` in `dotnet/Acacia/Engine/AssetId.cs` byte for byte; a golden test pins it.
+2. Without `std`, fresh ids are not random. `fresh_uuid` mixes the seed from `set_fresh_id_seed` (zero by
+   default) with a counter: v4-shaped, distinct within a run, and the same sequence for the same seed.
+   With `std` they come from the operating system and the seed is ignored.
+3. The crate is `no_std` with `alloc` when `std` is off, kept so by the lints `clippy::std_instead_of_core`,
+   `std_instead_of_alloc` and `alloc_instead_of_core`. Engine crates that build without `std` take maps,
+   locks, `Once` and panic catching from `__private`. Without `std`, `catch_unwind` runs the closure
+   directly: bare targets abort on panic.
 4. The only `unsafe` code is the `lock_api` implementations in `src/__private/raw_lock.rs`.
-5. Zero never names a live thing: generation 0 is never a live `Entity`
-   (`Entity::PLACEHOLDER` has it) or `SlotTable` entry, `PlaybackHandle`
-   0 is `INVALID` and `PlaybackOwner` 0 is `NONE`.
-6. `PlaybackTable` keeps the first terminal result. A result stays
-   queryable until its handle or owner is released or more than
-   `PLAYBACK_RESULT_RETENTION` newer results have ended, then reads
-   `Unknown`; `PlaybackHistory` keeps `PLAYBACK_HISTORY_CAPACITY` events.
-   The table is plain serde data, so a snapshot restores it exactly, and
-   `is_valid` rejects decoded tables it could not have produced.
-7. `hash`, `random` and `DependencyGraph::topological_order` give the same
-   result on every platform and run. `random` is shared by CPU simulation,
-   `acacia-water` and `acacia-lightbake` so backends agree bit for bit.
+5. Zero never names a live thing: generation 0 is never a live `Entity` (`Entity::PLACEHOLDER` has it) or
+   `SlotTable` entry, `PlaybackHandle` 0 is `INVALID` and `PlaybackOwner` 0 is `NONE`.
+6. `PlaybackTable` keeps the first terminal result. A result stays queryable until its handle or owner is
+   released or more than `PLAYBACK_RESULT_RETENTION` newer results have ended, then reads `Unknown`;
+   `PlaybackHistory` keeps `PLAYBACK_HISTORY_CAPACITY` events. The table is plain serde data, so a snapshot
+   restores it exactly, and `is_valid` rejects decoded tables it could not have produced.
+7. `hash`, `random` and `DependencyGraph::topological_order` give the same result on every platform and
+   run. `random` is shared by CPU simulation, `acacia-water` and `acacia-lightbake` so backends agree bit for bit.
 8. `acacia_math` and C# `AcaciaMath` give one answer: both test suites
    check every row of `testdata/mathematics/scalar_helpers.tsv`.
 
 ## Dependencies
 
-- Workspace: `acacia-reflect` only. External: `glam` (no-std with
-  `libm`), `uuid`, `serde`, `thiserror`, `sha2`, `hashbrown`, `lock_api`,
-  `spin` and `portable-atomic`; `parking_lot` with `std`.
+- Workspace: `acacia-reflect` only. External: `glam` (no-std with `libm`), `uuid`, `serde`, `thiserror`,
+  `sha2`, `hashbrown`, `lock_api`, `spin` and `portable-atomic`; `parking_lot` with `std`.
 - Every other engine crate builds on this one, so it depends on none of them.
 - Most workspace crates depend on it directly, many with `default-features = false`; `acacia-boot`'s `std` feature turns `acacia-core/std` on.
 
 ## Testing
 
-- Unit tests in `src/tests/`, with `proptest` for `asset_id` and
-  `entity`. `tests/integration/main.rs` holds the fresh-id tests; the
-  sequence and seed tests compile only without `std`.
+- Unit tests in `src/tests/`, with `proptest` for `asset_id` and `entity`. `tests/integration/main.rs`
+  holds the fresh-id tests; the sequence and seed tests compile only without `std`.
 - `breadth.acacia-core` runs the default build; `breadth.acacia-core.fresh-ids`
   runs the integration tests with `--no-default-features`.
 - Named steps run single `playback` tests by name: `animation.playback.retained-results.core`, `animation.identity.stale-completion.passed-over`, `animation.identity.invalidated-handle.foreign`, and `animation.inspection.{playback,history}.*`; renaming breaks them.
