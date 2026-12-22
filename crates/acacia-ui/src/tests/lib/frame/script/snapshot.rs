@@ -96,7 +96,7 @@ fn an_element_reports_its_gates_selection_custom_states_and_mount_generation() {
     let tags = doc.get_element_by_id("tags").unwrap();
     assert!(!tags.enabled());
     assert!(tags.disabled());
-    assert!(element_is_shown(&tags));
+    assert!(tags.check_visibility(SHOWN));
     assert_eq!(document_generation(&doc), Some(expected_generation));
     assert!(tags.get_state("busy"));
     assert!(!tags.get_state("idle"));

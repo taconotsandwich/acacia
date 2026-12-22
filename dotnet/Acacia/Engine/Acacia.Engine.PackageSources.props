@@ -2099,6 +2099,7 @@
     <Compile Include="Tweening/TweenTargets.Camera.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_UI;'))))">
+    <Compile Include="UI/CheckVisibilityOptions.cs" />
     <Compile Include="UI/CommandEvent.cs" />
     <Compile Include="UI/CssStyleDeclaration.cs" />
     <Compile Include="UI/Document.cs" />

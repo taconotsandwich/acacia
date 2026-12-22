@@ -12,6 +12,6 @@ pub use acacia_ui_api::script::{
 };
 pub use acacia_ui_core::script::CascadingStyleSheets;
 pub use acacia_ui_mount::script::{
-    CanvasScaleMode, CanvasScreenMatchMode, CssStyleDeclaration, Document, DomTokenList, Element, RenderMode, UICanvas,
-    UICanvasMount, UIDrawItem,
+    CanvasScaleMode, CanvasScreenMatchMode, CheckVisibilityOptions, CssStyleDeclaration, Document, DomTokenList,
+    Element, RenderMode, UICanvas, UICanvasMount, UIDrawItem,
 };

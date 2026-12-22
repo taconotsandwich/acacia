@@ -4,8 +4,9 @@ use acacia_editor::session::{EditorCommandResult, EditorSession};
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui_api::{UIEvent, UIPointerButton};
+use acacia_ui_mount::CheckVisibilityOptions;
 use acacia_ui_mount::dom::{Document, UICollectionRows};
-use acacia_ui_mount::engine::{element_is_shown, element_layout_rect};
+use acacia_ui_mount::engine::element_layout_rect;
 use acacia_window::WindowInputFrames;
 
 use acacia_editor_ui::{
@@ -30,6 +31,11 @@ mod preview;
 mod retarget;
 
 const GUTTER: f32 = 240.0;
+
+/// Asks for an element that is displayed and whose `visibility` shows it.
+const SHOWN: CheckVisibilityOptions = CheckVisibilityOptions {
+    visibility_property: true,
+};
 
 #[derive(Clone)]
 struct Capture {
@@ -78,7 +84,7 @@ impl Animation {
     ) -> bool {
         let bounds = doc
             .get_element_by_id("animation-ruler")
-            .filter(|element| visible && element_is_shown(element))
+            .filter(|element| visible && element.check_visibility(SHOWN))
             .and_then(|element| element_layout_rect(&element))
             .map(|rect| [rect.x, rect.y, rect.width, rect.height])
             .unwrap_or_default();

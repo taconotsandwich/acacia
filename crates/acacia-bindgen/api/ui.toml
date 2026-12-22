@@ -965,6 +965,17 @@ params = [
 doc = "Set or clear custom CSS state :state(name) on element."
 
 [[functions]]
+name = "acacia_ui_element_check_visibility"
+returns = "StatusCode"
+params = [
+    { name = "canvas", type = "Entity" },
+    { name = "element", type = "Entity" },
+    { name = "visibility_property", type = "u8" },
+    { name = "out_visible", type = "*mut u8", web_single_value = true },
+]
+doc = "Write 1 if element is visible by its last resolved styles, else 0."
+
+[[functions]]
 name = "acacia_ui_element_get_bounding_client_rect"
 returns = "StatusCode"
 params = [

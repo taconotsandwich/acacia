@@ -146,4 +146,4 @@ Package: `acacia-ui`. Zone: runtime.
 ## Entry points
 
 - Systems under Flow, scheduled by `crates/acacia-ui/src/plugin.rs` (with `register_canvas_components` and `register_ui_element_components`); `snapshot::{capture,restore}`.
-- `script`: opt-in script surface re-exporting `Document`, `Element`, `DomTokenList`, `CssStyleDeclaration`, `UIDrawItem` and canvas types.
+- `script`: opt-in script surface re-exporting `Document`, `Element`, `CheckVisibilityOptions`, `DomTokenList`, `CssStyleDeclaration`, `UIDrawItem` and canvas types.

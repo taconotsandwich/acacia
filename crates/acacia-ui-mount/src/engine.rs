@@ -33,11 +33,6 @@ pub fn document_window(document: &Document<'_>) -> Option<u64> {
     document.with_instance(|_, state| state.target_window.0)
 }
 
-/// Whether `element` is shown after display/visibility/hidden resolution.
-pub fn element_is_shown(element: &Element<'_, '_>) -> bool {
-    element.is_shown_internal()
-}
-
 /// Bounding rectangle in logical window coordinates, or `None` before layout.
 pub fn element_layout_rect(element: &Element<'_, '_>) -> Option<DomRect> {
     element

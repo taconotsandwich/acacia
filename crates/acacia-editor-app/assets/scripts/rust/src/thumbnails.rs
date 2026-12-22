@@ -1,7 +1,9 @@
 use acacia_core::{Entity, Resource};
 use acacia_ui_api::DomRect;
 use acacia_ui_mount::dom::Document;
-use acacia_ui_mount::engine::{element_is_shown, element_layout_rect};
+use acacia_ui_mount::engine::element_layout_rect;
+
+use crate::presentation::SHOWN;
 
 #[derive(Clone)]
 pub struct ThumbnailTarget {
@@ -23,14 +25,14 @@ impl Resource for EditorThumbnails {}
 /// drawn inside it are clipped to.
 pub fn clip(doc: &Document<'_>, view: Option<Entity>) -> Option<DomRect> {
     let el = doc.get_element(view?)?;
-    element_is_shown(&el).then(|| element_layout_rect(&el)).flatten()
+    el.check_visibility(SHOWN).then(|| element_layout_rect(&el)).flatten()
 }
 
 /// Whether `container` is laid out, visible and inside `clip`, so an image
 /// drawn into it would be seen.
 pub fn shown(doc: &Document<'_>, clip: &DomRect, container: Entity) -> bool {
     doc.get_element(container)
-        .filter(|el| element_is_shown(el))
+        .filter(|el| el.check_visibility(SHOWN))
         .and_then(|el| element_layout_rect(&el))
         .is_some_and(|rect| {
             rect.width > 0.0

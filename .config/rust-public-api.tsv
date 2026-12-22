@@ -8358,6 +8358,7 @@ acacia-ui	Acacia.Engine	enum	UIPopupReason			script
 acacia-ui	Acacia.Engine	enum	UIScrollAlignment			script
 acacia-ui	Acacia.Engine	enum	UIValueKind			script
 acacia-ui	Acacia.Engine	enum	UIWheelDeltaMode			script
+acacia-ui	Acacia.Engine	field	CheckVisibilityOptions	visibility_property		script
 acacia-ui	Acacia.Engine	field	CommandEvent	argument		script
 acacia-ui	Acacia.Engine	field	CommandEvent	command		script
 acacia-ui	Acacia.Engine	field	DomRect	height		script
@@ -8468,6 +8469,7 @@ acacia-ui	Acacia.Engine	method	DomTokenList	toggle	self|fallible	script
 acacia-ui	Acacia.Engine	method	Element	add_event_listener	self|fallible	script
 acacia-ui	Acacia.Engine	method	Element	append	self|fallible	script
 acacia-ui	Acacia.Engine	method	Element	blur	self|fallible	script
+acacia-ui	Acacia.Engine	method	Element	check_visibility	self	script
 acacia-ui	Acacia.Engine	method	Element	checked	self	script
 acacia-ui	Acacia.Engine	method	Element	class_list	self	script
 acacia-ui	Acacia.Engine	method	Element	clone_node	self|fallible	script
@@ -8693,6 +8695,7 @@ acacia-ui	Acacia.Engine	method	UIValueKind	value_shape	self|fallible	script
 acacia-ui	Acacia.Engine	method	UIWheelDeltaMode	from_u32	assoc|fallible	script
 acacia-ui	Acacia.Engine	method	UIWheelDeltaMode	to_u32	self	script
 acacia-ui	Acacia.Engine	struct	CascadingStyleSheets			script
+acacia-ui	Acacia.Engine	struct	CheckVisibilityOptions		pub_fields=visibility_property	script
 acacia-ui	Acacia.Engine	struct	CommandEvent		pub_fields=command,argument	script
 acacia-ui	Acacia.Engine	struct	CssStyleDeclaration			script
 acacia-ui	Acacia.Engine	struct	Document			script
@@ -9219,6 +9222,7 @@ acacia-ui-core	Acacia.Engine	struct	CascadingStyleSheets			script
 acacia-ui-mount	Acacia.Engine	enum	CanvasScaleMode			script
 acacia-ui-mount	Acacia.Engine	enum	CanvasScreenMatchMode			script
 acacia-ui-mount	Acacia.Engine	enum	RenderMode			script
+acacia-ui-mount	Acacia.Engine	field	CheckVisibilityOptions	visibility_property		script
 acacia-ui-mount	Acacia.Engine	field	UIDrawItem	bounds		script
 acacia-ui-mount	Acacia.Engine	field	UIDrawItem	data		script
 acacia-ui-mount	Acacia.Engine	field	UIDrawItem	fill		script
@@ -9260,6 +9264,7 @@ acacia-ui-mount	Acacia.Engine	method	DomTokenList	toggle	self|fallible	script
 acacia-ui-mount	Acacia.Engine	method	Element	add_event_listener	self|fallible	script
 acacia-ui-mount	Acacia.Engine	method	Element	append	self|fallible	script
 acacia-ui-mount	Acacia.Engine	method	Element	blur	self|fallible	script
+acacia-ui-mount	Acacia.Engine	method	Element	check_visibility	self	script
 acacia-ui-mount	Acacia.Engine	method	Element	checked	self	script
 acacia-ui-mount	Acacia.Engine	method	Element	class_list	self	script
 acacia-ui-mount	Acacia.Engine	method	Element	clone_node	self|fallible	script
@@ -9378,6 +9383,7 @@ acacia-ui-mount	Acacia.Engine	method	UICanvasMount	new	assoc	script
 acacia-ui-mount	Acacia.Engine	method	UIDrawItem	path	assoc	script
 acacia-ui-mount	Acacia.Engine	method	UIDrawItem	rect	assoc	script
 acacia-ui-mount	Acacia.Engine	method	UIDrawItem	text	assoc	script
+acacia-ui-mount	Acacia.Engine	struct	CheckVisibilityOptions		pub_fields=visibility_property	script
 acacia-ui-mount	Acacia.Engine	struct	CssStyleDeclaration			script
 acacia-ui-mount	Acacia.Engine	struct	Document			script
 acacia-ui-mount	Acacia.Engine	struct	DomTokenList			script

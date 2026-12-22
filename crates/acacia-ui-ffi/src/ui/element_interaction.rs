@@ -8,17 +8,56 @@ use acacia_ui_api::engine::ui_listener_id;
 use acacia_ui_api::event_codec::decode_ui_event;
 use acacia_ui_api::{UIListenerCallback, UIListenerOptions, UIScrollAlignment};
 use acacia_ui_mount::dom::ops::{
-    blur_element, close_popup, dispatch_event, get_bounding_client_rect, scroll_into_view, scroll_offset, show_modal,
-    show_popover, toggle_popover, with_action_sink,
+    blur_element, check_visibility, close_popup, dispatch_event, get_bounding_client_rect, resolve_canvas,
+    scroll_into_view, scroll_offset, show_modal, show_popover, toggle_popover, with_action_sink,
 };
 use acacia_ui_mount::presentation::{try_presentation_focus, try_presentation_set_scroll_offset};
+use acacia_ui_mount::{CheckVisibilityOptions, UIDocumentStore};
 
 use super::helpers::{
     FfiDomRect, codec_error_status, finish_bool_write, no_world_status, read_bytes_arg, read_utf8_arg, require_out,
     resolve_canvas_arg, resolve_canvas_in_world, ui_error_status, with_instance_read, with_instance_write,
 };
 use super::managed_listener::ManagedListener;
-use super::with_world_mut;
+use super::{with_world, with_world_mut};
+
+/// Writes 0, not an error, for an element or canvas that is gone: that element
+/// is not visible.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_ui_element_check_visibility(
+    canvas: FfiEntity,
+    element: FfiEntity,
+    visibility_property: u8,
+    out_visible: Out<'_, u8>,
+) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        if let Err(status) = require_out("out_visible", &out_visible) {
+            return status;
+        }
+        let el = Entity::from(element);
+        let options = CheckVisibilityOptions {
+            visibility_property: visibility_property != 0,
+        };
+        let answer = with_world(|world| {
+            let Ok(canvas) = resolve_canvas(world, resolve_canvas_arg(canvas), el) else {
+                return false;
+            };
+            world.get_resource::<UIDocumentStore>().is_some_and(|store| {
+                store
+                    .get(canvas)
+                    .is_some_and(|state| check_visibility(world, state, el, options))
+            })
+        });
+        match answer {
+            Some(visible) => {
+                out_visible.write(u8::from(visible));
+                StatusCode::Ok
+            }
+            None => no_world_status(),
+        }
+    })
+}
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]

@@ -6,13 +6,14 @@ use acacia_core::Entity;
 use acacia_editor::dock::controller::DockLeaf;
 use acacia_editor_host::managed_editor::presentation::ShortcutEntry;
 use acacia_script_rs::script::ScriptCtx;
-use acacia_ui_mount::engine::{element_focus_within, element_is_shown};
+use acacia_ui_mount::engine::element_focus_within;
 use acacia_window::{WindowId, WindowInputFrames, WindowKeyPress, WindowMenu, WindowMenuEntry, WindowMenus, Windows};
 
 use crate::{
     EditorShell,
     authoring::EditorAuthoring,
     dock::{DockFrame, EditorDock},
+    presentation::SHOWN,
 };
 
 /// The panel with focus in one window. Keyboard focus moving into a panel
@@ -110,7 +111,7 @@ impl EditorShell {
             let panel = self.dock.focused_panel(&doc, frame).or_else(|| {
                 crate::dock::PANEL_ELEMENTS.iter().find_map(|(panel, name)| {
                     doc.get_element_by_id(name)
-                        .filter(|el| element_is_shown(el) && element_focus_within(el))
+                        .filter(|el| el.check_visibility(SHOWN) && element_focus_within(el))
                         .map(|_| *panel)
                 })
             });

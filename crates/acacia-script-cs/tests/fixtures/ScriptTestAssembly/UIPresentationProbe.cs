@@ -97,14 +97,27 @@ public static class UIPresentationProbe
         Require(_primaryNote!.GetBoundingClientRect().Width == 180, "1x authored layout");
         Require(_note!.GetBoundingClientRect().Width == 137, "2x logical typed layout");
         Require(_focused!.GetBoundingClientRect().Height > 0, "keyed focus layout");
+        CheckVisibilityAnswers(ui);
         Require(_title!.TextContent == "managed title", "bound title after frame");
         Require(ui.ReplaceCollection(Rows, [Row(100)]), "replace focused collection occupant");
         RequireThrows<InvalidEntityException>(() => _focused.TextContent = "must not apply", "stale generation write refusal");
         Require(_title.TextContent == "managed title", "successful read after stale refusal");
         RequireThrows<InvalidEntityException>(() => _ = _focused.TextContent, "stale generation read refusal");
+        Require(!_focused.CheckVisibility(), "a removed element is not visible");
         _replacement = ui.FindCollectionItem(_view!, Key(100), "edit");
         Require(_replacement is not null && _replacement != _focused, "new occupant has a fresh handle");
         _replacement!.TextContent = "after recycling";
+    }
+
+    private static void CheckVisibilityAnswers(Document ui)
+    {
+        var faded = ui.GetElementById("faded") ?? throw new InvalidOperationException("faded lookup");
+        var gone = ui.GetElementById("gone") ?? throw new InvalidOperationException("gone lookup");
+        Require(_note!.CheckVisibility(), "a shown element is visible");
+        Require(_note.CheckVisibility(new(VisibilityProperty: true)), "a shown element is visible when asked");
+        Require(faded.CheckVisibility(), "visibility: hidden is visible by default");
+        Require(!faded.CheckVisibility(new(VisibilityProperty: true)), "visibility: hidden is not visible when asked");
+        Require(!gone.CheckVisibility(), "display: none is not visible");
     }
 
     private static void CheckRecycledValueAndClearStyle()

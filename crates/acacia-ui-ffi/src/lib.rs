@@ -87,11 +87,11 @@ pub use element_selection::{
 #[path = "ui/element_interaction.rs"]
 mod element_interaction;
 pub use element_interaction::{
-    acacia_ui_element_add_event_listener, acacia_ui_element_blur, acacia_ui_element_close,
-    acacia_ui_element_dispatch_event, acacia_ui_element_focus, acacia_ui_element_get_bounding_client_rect,
-    acacia_ui_element_get_scroll_offset, acacia_ui_element_remove_event_listener, acacia_ui_element_scroll_into_view,
-    acacia_ui_element_set_scroll_offset, acacia_ui_element_show_modal, acacia_ui_element_show_popover,
-    acacia_ui_element_toggle_popover,
+    acacia_ui_element_add_event_listener, acacia_ui_element_blur, acacia_ui_element_check_visibility,
+    acacia_ui_element_close, acacia_ui_element_dispatch_event, acacia_ui_element_focus,
+    acacia_ui_element_get_bounding_client_rect, acacia_ui_element_get_scroll_offset,
+    acacia_ui_element_remove_event_listener, acacia_ui_element_scroll_into_view, acacia_ui_element_set_scroll_offset,
+    acacia_ui_element_show_modal, acacia_ui_element_show_popover, acacia_ui_element_toggle_popover,
 };
 
 #[path = "ui/binding_collection.rs"]
@@ -208,6 +208,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_ui_element_set_tree_expanded,
         acacia_ui_element_get_state,
         acacia_ui_element_set_state,
+        acacia_ui_element_check_visibility,
         acacia_ui_element_get_bounding_client_rect,
         acacia_ui_element_get_scroll_offset,
         acacia_ui_element_set_scroll_offset,

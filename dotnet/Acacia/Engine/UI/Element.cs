@@ -213,6 +213,25 @@ public partial class Element : Node
     /// <summary>Live inline CSS declaration block of this element.</summary>
     public CssStyleDeclaration Style => new(this);
 
+    /// <summary>Whether this element is visible, by the styles of the last UI update.</summary>
+    /// <remarks>
+    /// It is not when it or an ancestor has <c>display: none</c>, when a collapsed split pane holds it, or
+    /// when it is no longer in the document. <c>visibility</c> counts only through
+    /// <paramref name="options"/>; opacity, scrolling and what covers the element never do.
+    /// </remarks>
+    public unsafe bool CheckVisibility(CheckVisibilityOptions options = default)
+    {
+        byte visible = 0;
+        StatusCode status = NativeMethods.acacia_ui_element_check_visibility(
+            Canvas,
+            Inner,
+            options.VisibilityProperty ? (byte)1 : (byte)0,
+            (IntPtr)(&visible)
+        );
+        UIDomInterop.ThrowIfFailed(status, Inner, "Failed to check UI element visibility");
+        return visible != 0;
+    }
+
     /// <summary>Bounding rectangle in logical window coordinates.</summary>
     public unsafe DomRect GetBoundingClientRect()
     {

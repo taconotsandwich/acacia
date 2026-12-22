@@ -394,10 +394,13 @@ impl<'a> UITreeView<'a, '_> {
         true
     }
 
+    /// Whether `entity` is displayed and no collapsed split pane holds it.
+    pub fn is_rendered(self, entity: Entity) -> bool {
+        self.is_displayed(entity) && crate::systems::controls::split::shown(self, entity)
+    }
+
     pub fn is_shown(self, entity: Entity) -> bool {
-        self.is_displayed(entity)
-            && crate::systems::controls::split::shown(self, entity)
-            && self.style(entity).visibility == acacia_ui_style::Visibility::Visible
+        self.is_rendered(entity) && self.style(entity).visibility == acacia_ui_style::Visibility::Visible
     }
 }
 

@@ -47686,6 +47686,30 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Write 1 if element is visible by its last resolved styles, else 0.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_check_visibility")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_check_visibility_native(Entity canvas, Entity element, byte visibility_property, IntPtr out_visible);
+
+    internal static StatusCode acacia_ui_element_check_visibility(Entity canvas, Entity element, byte visibility_property, IntPtr out_visible)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_check_visibility_native(canvas, element, visibility_property, out_visible);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_check_visibility_native(canvas, element, visibility_property, out_visible);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_check_visibility", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
     /// <summary>Write element bounding rectangle in logical window coordinates.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_get_bounding_client_rect")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

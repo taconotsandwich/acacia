@@ -5116,6 +5116,7 @@ acacia_status_code acacia_ui_element_get_tree_expanded(acacia_entity canvas, aca
 acacia_status_code acacia_ui_element_set_tree_expanded(acacia_entity canvas, acacia_entity element, const uint8_t* key_ptr, int32_t key_len, uint8_t expanded, uint8_t* out_changed);
 acacia_status_code acacia_ui_element_get_state(acacia_entity canvas, acacia_entity element, const uint8_t* name_ptr, int32_t name_len, uint8_t* out_active);
 acacia_status_code acacia_ui_element_set_state(acacia_entity canvas, acacia_entity element, const uint8_t* name_ptr, int32_t name_len, uint8_t enabled, uint8_t* out_changed);
+acacia_status_code acacia_ui_element_check_visibility(acacia_entity canvas, acacia_entity element, uint8_t visibility_property, uint8_t* out_visible);
 acacia_status_code acacia_ui_element_get_bounding_client_rect(acacia_entity canvas, acacia_entity element, acacia_ffi_dom_rect* out_rect);
 acacia_status_code acacia_ui_element_get_scroll_offset(acacia_entity canvas, acacia_entity element, acacia_vec2* out_offset);
 acacia_status_code acacia_ui_element_set_scroll_offset(acacia_entity canvas, acacia_entity element, acacia_vec2 offset, uint8_t* out_changed);

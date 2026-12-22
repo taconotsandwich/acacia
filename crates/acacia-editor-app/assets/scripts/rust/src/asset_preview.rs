@@ -10,9 +10,9 @@ use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui_api::{UIEvent, UIPointerButton};
 use acacia_ui_controls::preview::{Context, Event, Preview};
 use acacia_ui_mount::dom::Document;
-use acacia_ui_mount::engine::{element_is_shown, element_layout_rect};
+use acacia_ui_mount::engine::element_layout_rect;
 
-use crate::presentation;
+use crate::presentation::{self, SHOWN};
 
 #[derive(Clone, Default)]
 pub struct AssetPreview {
@@ -28,7 +28,7 @@ impl AssetPreview {
     pub fn observe(&mut self, doc: &Document<'_>) -> bool {
         let bounds = doc
             .get_element_by_id("asset-preview-input")
-            .filter(|el| element_is_shown(el))
+            .filter(|el| el.check_visibility(SHOWN))
             .and_then(|el| element_layout_rect(&el))
             .map(|rect| [rect.x, rect.y, rect.width, rect.height])
             .unwrap_or_default();

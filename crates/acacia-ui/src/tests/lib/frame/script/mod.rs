@@ -17,9 +17,8 @@ use acacia_ui_api::{
 use acacia_ui_input::test_support::step_ui_input;
 use acacia_ui_input::ui_event_dispatch_system;
 use acacia_ui_mount::engine::{
-    document_from_world, document_generation, document_window, element_focus_within, element_is_shown,
-    element_layout_rect, element_number, element_scroll_extent, request_frame_after, set_element_number, show_modal_at,
-    show_popover_at,
+    document_from_world, document_generation, document_window, element_focus_within, element_layout_rect,
+    element_number, element_scroll_extent, request_frame_after, set_element_number, show_modal_at, show_popover_at,
 };
 use acacia_ui_mount::mounted::UIDocumentStore;
 use acacia_ui_mount::systems::UIFrameContext;
@@ -29,11 +28,18 @@ use acacia_ui_mount::systems::style::ui_style_resolution_system;
 use acacia_ui_mount::systems::text::ui_text_shaping_system;
 use acacia_ui_mount::systems::ui_frame_context_system;
 use acacia_ui_mount::systems::ui_selection_actions_flush_system;
-use acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UIActionQueueExt, UIWorldViews};
+use acacia_ui_mount::{
+    CanvasScaleMode, CanvasScreenMatchMode, CheckVisibilityOptions, RenderMode, UIActionQueueExt, UIWorldViews,
+};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 use glam::Vec2;
 
 const WINDOW: u64 = PRIMARY_WINDOW_ID.0;
+
+/// Asks for an element that is displayed and whose `visibility` shows it.
+const SHOWN: CheckVisibilityOptions = CheckVisibilityOptions {
+    visibility_property: true,
+};
 
 include!("commands.rs");
 include!("scroll.rs");
