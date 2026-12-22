@@ -335,14 +335,10 @@ fn managed_scripts_run_before_native_scripts_in_either_installation_order() {
     assert_managed_precedes_native(&second, MANAGED_LATE, [NATIVE_LATE, NATIVE_DECLARED_LATE]);
 }
 
-#[test]
-fn animation_runs_after_managed_callbacks_across_reconciliation() {
-    let _guard = TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
-    let mut app = app_with_dispatcher();
-    app.schedule
-        .add_system_to_set(Phase::FixedUpdate, "AnimEvaluate", || record_order("animation::fixed"));
-    app.schedule
-        .add_system_to_set(Phase::LateUpdate, "AnimEvaluate", || record_order("animation::late"));
+/// Runs managed scripts of both access modes and checks, after each of several reconciles, that
+/// every managed callback of a stage runs before the probe paired with it. The probes are already
+/// in `app`, so only the graph's edges can put them after the managed nodes.
+fn assert_probes_follow_managed(mut app: App, probes: &[(&str, &str)]) {
     let mask = CallbackMask(CallbackMask::CB_UPDATE | CallbackMask::CB_FIXED | CallbackMask::CB_LATE);
     register_type(&mut app, ScriptTypeId::from_raw_unchecked(1), mask, true);
     register_type(&mut app, ScriptTypeId::from_raw_unchecked(2), mask, false);
@@ -356,12 +352,37 @@ fn animation_runs_after_managed_callbacks_across_reconciliation() {
         reset_capture();
         app.update();
         let log = order_log();
-        for (managed, animation) in [(MANAGED_FIXED, "animation::fixed"), (MANAGED_LATE, "animation::late")] {
-            let last_managed = log.iter().rposition(|entry| *entry == managed).unwrap();
-            let animation = log.iter().position(|entry| *entry == animation).unwrap();
-            assert!(last_managed < animation, "{log:?}");
+        for (managed, probe) in probes {
+            let last_managed = log.iter().rposition(|entry| entry == managed).unwrap();
+            let probe = log.iter().position(|entry| entry == probe).unwrap();
+            assert!(last_managed < probe, "{log:?}");
         }
     }
+}
+
+#[test]
+fn animation_runs_after_managed_callbacks_across_reconciliation() {
+    let _guard = TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    let mut app = app_with_dispatcher();
+    app.schedule
+        .add_system_to_set(Phase::FixedUpdate, "AnimEvaluate", || record_order("animation::fixed"));
+    app.schedule
+        .add_system_to_set(Phase::LateUpdate, "AnimEvaluate", || record_order("animation::late"));
+    assert_probes_follow_managed(
+        app,
+        &[(MANAGED_FIXED, "animation::fixed"), (MANAGED_LATE, "animation::late")],
+    );
+}
+
+#[test]
+fn validation_and_replication_run_after_managed_callbacks_across_reconciliation() {
+    let _guard = TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    let mut app = app_with_dispatcher();
+    app.schedule
+        .add_system_to_set(Phase::LateUpdate, "net_validate", || record_order("net::validate"));
+    app.schedule
+        .add_system_to_set(Phase::LateUpdate, "net_replication_emit", || record_order("net::emit"));
+    assert_probes_follow_managed(app, &[(MANAGED_LATE, "net::validate"), (MANAGED_LATE, "net::emit")]);
 }
 
 #[test]

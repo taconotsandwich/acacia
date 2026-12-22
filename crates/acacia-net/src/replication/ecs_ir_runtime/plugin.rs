@@ -1,6 +1,7 @@
 use acacia_app::{App, Plugin};
 use acacia_core::Resource;
 use acacia_ecs::{Phase, World};
+use acacia_script_time::schedule_sets::{NATIVE_SCRIPTS_DECLARED_LATE_SET, NATIVE_SCRIPTS_LATE_UPDATE_SET};
 use acacia_scripting_core::script_packet::ScriptStorageEpoch;
 use {
     acacia_script_fields::{PendingScriptFields, ScriptReferenceTable},
@@ -19,6 +20,7 @@ use super::receive::process_inbound;
 use super::state::{EcsIrRuntimeState, RuntimeResources};
 use super::status::EcsIrReplicationStatus;
 use super::{ECS_IR_APPLY_SET, ECS_IR_EMIT_SET};
+use crate::authority::NET_VALIDATE_SET;
 
 #[derive(Default)]
 pub struct EcsIrReplicationPlugin;
@@ -64,6 +66,16 @@ impl Plugin for EcsIrReplicationPlugin {
             .configure_set_order(Phase::EarlyUpdate, "net_drain", ECS_IR_APPLY_SET);
         app.schedule
             .configure_set_order(Phase::EarlyUpdate, "script_network_pump", ECS_IR_APPLY_SET);
+        // What a Rust script writes in its late update is validated, then sent, in the same frame.
+        // An edge to a set that nothing installed is dropped, so the emission, which runs without
+        // validation too, needs an edge of its own.
+        for scripts in [NATIVE_SCRIPTS_LATE_UPDATE_SET, NATIVE_SCRIPTS_DECLARED_LATE_SET] {
+            for consumer in [NET_VALIDATE_SET, ECS_IR_EMIT_SET] {
+                app.schedule.configure_set_order(Phase::LateUpdate, scripts, consumer);
+            }
+        }
+        app.schedule
+            .configure_set_order(Phase::LateUpdate, NET_VALIDATE_SET, ECS_IR_EMIT_SET);
         app.schedule
             .configure_set_order(Phase::LateUpdate, "net_interest", ECS_IR_EMIT_SET);
         app.schedule

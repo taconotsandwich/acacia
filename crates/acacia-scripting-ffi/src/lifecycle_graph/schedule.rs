@@ -28,6 +28,7 @@ const INPUT_FIXED: &str = "acacia::managed::fixed::input";
 const FINISH_FIXED: &str = "acacia::managed::fixed::finish";
 const PREPARE_LATE: &str = "acacia::managed::late::prepare";
 const FINISH_LATE: &str = "acacia::managed::late::finish";
+const NET_VALIDATE: &str = "net_validate";
 const NET_REPLICATION_EMIT: &str = "net_replication_emit";
 const BASE_NODE_NAMESPACE: u64 = 0x4143_4d47_4241_5345;
 const TYPE_NODE_NAMESPACE: u64 = 0x4143_4d47_5459_5045;
@@ -105,8 +106,12 @@ pub fn reconcile_managed_lifecycle_graph(app: &mut App) {
         FINISH_LATE,
         groups.get(&ManagedLifecycleStage::LateUpdate),
     );
-    app.schedule
-        .configure_set_order(Phase::LateUpdate, FINISH_LATE, NET_REPLICATION_EMIT);
+    // Validation sees the components that a managed late update wrote, and the emission sends the
+    // script fields that it wrote, both in the same frame.
+    for consumer in [NET_VALIDATE, NET_REPLICATION_EMIT] {
+        app.schedule
+            .configure_set_order(Phase::LateUpdate, FINISH_LATE, consumer);
+    }
     app.schedule
         .configure_set_order(Phase::FixedUpdate, FINISH_FIXED, "AnimEvaluate");
     app.schedule

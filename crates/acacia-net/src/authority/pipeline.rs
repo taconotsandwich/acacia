@@ -1,14 +1,16 @@
 //! Validation pipeline system + plugin.
 //!
 //! The pipeline runs once per server tick, in `LateUpdate` inside the
-//! `NET_VALIDATE_SET` system set, scheduled to run **before** `net_sync`
-//! (the per-W3 deviation #3 ordering rule). On each tick:
+//! `NET_VALIDATE_SET` system set, scheduled to run **before** both
+//! replication paths emit (`net_sync` and `net_replication_emit`), so a
+//! snapshot carries the values that validation left. On each tick:
 //!
 //! 1. Snapshot the registered tick `dt` from the `Time` resource (if
 //!    present) or fall back to 1/60.
 //! 2. Iterate every entity that has a `NetworkOwner` component.
-//! 3. For each registered validator (keyed by `ComponentTypeId`), call
-//!    `validate(curr, prev)` against the per-entity baseline.
+//! 3. For each registered validator (keyed by `ComponentTypeId`), find the
+//!    column of its component or Rust script and call `validate(curr, prev)`
+//!    against the per-entity baseline.
 //! 4. Apply the outcome: clamp or restore.
 //!
 //! The system itself is exclusive (`&mut World`) because validators may
@@ -31,8 +33,10 @@ use crate::authority::validator::{
 use crate::core::net::ConnectionId;
 
 /// Named system set inside `LateUpdate` for the validation pipeline.
-/// Scheduled with `configure_set_order(LateUpdate, NET_VALIDATE_SET,
-/// "net_sync")` so validation runs before NetSync per W3 deviation #3.
+/// [`AuthorityPlugin`] orders it before `net_sync`, and
+/// `EcsIrReplicationPlugin` after the late updates of Rust scripts and before
+/// `net_replication_emit`: an edge to a set that no plugin installed has no
+/// effect, so either may be added first or alone.
 pub const NET_VALIDATE_SET: &str = "net_validate";
 
 /// Default authority tick dt when no `Time` resource is registered. 60Hz.
@@ -54,7 +58,9 @@ impl Resource for ValidationScratch {}
 ///   - registers the `ValidationBaseline` resource.
 ///   - registers `NetworkOwner` and `NetworkAuthorityScope` on the world.
 ///   - installs the validation exclusive system in `LateUpdate` (set
-///     name `NET_VALIDATE_SET`), ordered before `net_sync`.
+///     name `NET_VALIDATE_SET`), ordered before `net_sync`. The script
+///     replication plugin orders the late updates of Rust scripts before
+///     the set and its own emission after it.
 pub struct AuthorityPlugin {
     /// If false, the plugin installs only the resources and components,
     /// skipping the system. Tests use this to drive validation manually.
@@ -240,13 +246,15 @@ fn run_validation(world: &mut World, dt: f32, max_speed: f32, max_velocity: f32,
     {
         let reg = world.resource::<ValidatorRegistry>();
         let mut seen = HashSet::new();
-        scratch.runners.extend(reg.runners.iter().filter_map(|(cid, runner)| {
-            if seen.insert(*cid) {
-                Some((*cid, runner.clone()))
-            } else {
-                None
-            }
-        }));
+        scratch
+            .runners
+            .extend(reg.runners.iter().filter_map(|(cid, validator)| {
+                if seen.insert(*cid) {
+                    Some(((validator.column)(world), validator.run.clone()))
+                } else {
+                    None
+                }
+            }));
     }
     if scratch.runners.is_empty() {
         finish_validation_pass(world, scratch, pass_stats);
@@ -272,9 +280,9 @@ fn run_validation(world: &mut World, dt: f32, max_speed: f32, max_velocity: f32,
             owner,
             baseline: &baseline,
         };
-        for (_cid, runner) in scratch.runners.iter() {
+        for (column, runner) in scratch.runners.iter() {
             pass_stats.validator_invocations += 1;
-            match runner(world, entity, &ctx) {
+            match runner(world, entity, *column, &ctx) {
                 ValidationRunResult::MissingComponent => pass_stats.missing_components += 1,
                 ValidationRunResult::SeededBaseline => pass_stats.baselines_seeded += 1,
                 ValidationRunResult::Accepted => pass_stats.accepted += 1,

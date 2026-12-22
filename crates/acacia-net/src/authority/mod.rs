@@ -9,16 +9,18 @@
 //!   on its own input frame.
 //! - [`NetworkValidator`] is a per-component validator trait. New ownable
 //!   entity types require no new validator code; only new component types
-//!   do.
+//!   do. A replicated Rust script is validated like a component; the state of
+//!   a C# script is not validated.
 //! - Default validators ship for
 //!   [`Transform2D`](acacia_ecs::Transform2D) and
 //!   [`Transform3D`](acacia_ecs::Transform3D) (speed-hack
 //!   detection), plus [`Velocity`] and [`Health`] (range clamp).
 //! - The validation pipeline runs as the `net_validate` system set inside
-//!   `LateUpdate`, scheduled before `net_sync`. It iterates `NetworkOwner`-
-//!   owned entities, calls each registered validator's `validate(curr,
-//!   prev)` against the previous tick's baseline, and clamps or rejects on
-//!   violation. Violations are logged via `tracing::warn!`.
+//!   `LateUpdate`, scheduled before `net_sync` and `net_replication_emit`.
+//!   It iterates `NetworkOwner`-owned entities, calls each registered
+//!   validator's `validate(curr, prev)` against the previous tick's
+//!   baseline, and clamps or rejects on violation. Violations are logged via
+//!   `tracing::warn!`.
 //!
 //! Game-level anti-cheat is **out of scope**; default validators catch
 //! obvious violations only. Subtle manipulation is a game concern.

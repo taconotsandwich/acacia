@@ -16,7 +16,8 @@ use acacia_net::core::transport::loopback::LoopbackFabric;
 use acacia_net::interest::{InterestConfig, InterestPlugin, InterestTracker};
 use acacia_net::interpolation::InterpolationPlugin;
 use acacia_net::replication::{ECS_IR_EMIT_SET, EcsIrReplicationPlugin, EcsIrReplicationStatus, ReplicationPlugin};
-use acacia_net::{AllPlugins, NetPlugin, SessionRole};
+use acacia_net::{AllPlugins, NET_VALIDATE_SET, NetPlugin, SessionRole, ValidationStats};
+use acacia_script_time::schedule_sets::{NATIVE_SCRIPTS_DECLARED_LATE_SET, NATIVE_SCRIPTS_LATE_UPDATE_SET};
 
 use crate::script_support::session::{ScriptSession, Side};
 
@@ -156,45 +157,107 @@ fn add_modules(app: &mut App) {
     app.add_plugin(InterestPlugin::new(InterestTracker::new(InterestConfig::new(1000.0))));
 }
 
-#[test]
-fn script_replication_late_update_order_is_canonical() {
+/// An app with the network plugin alone, on a fabric of its own.
+fn networked_app(port: u16) -> App {
     let mut app = App::new();
     app.add_plugin(
         NetPlugin::new()
             .transport(TransportChoice::Loopback {
                 fabric: LoopbackFabric::new(),
-                local: addr(9400),
+                local: addr(port),
             })
             .same_thread(),
     );
+    app
+}
+
+/// The order in which one tick runs a peer system of each `LateUpdate` set. The peers are added
+/// last to first, so only the plugins' edges can put them in the order of `sets`.
+fn late_update_order(app: &mut App, sets: &[&'static str]) -> Vec<&'static str> {
+    let log = OrderingLog::default();
+    app.add_resource(log.clone());
+    for &set in sets.iter().rev() {
+        app.schedule
+            .add_system_to_set(Phase::LateUpdate, set, move |log: ResMut<OrderingLog>| {
+                log.0.lock().unwrap().push(set);
+            });
+    }
+    app.update();
+    log.snapshot()
+}
+
+#[test]
+fn script_replication_late_update_order_is_canonical() {
+    let mut app = networked_app(9400);
     add_modules(&mut app);
     app.add_plugin(EcsIrReplicationPlugin);
 
-    let log = OrderingLog::default();
-    app.add_resource(log.clone());
+    let sets = [
+        "net_interest",
+        ECS_IR_EMIT_SET,
+        "net_replication_transport_send",
+        "net_flush",
+    ];
+    assert_eq!(late_update_order(&mut app, &sets), sets);
+}
 
-    fn interest(log: ResMut<OrderingLog>) {
-        log.0.lock().unwrap().push("interest");
-    }
-    fn emit(log: ResMut<OrderingLog>) {
-        log.0.lock().unwrap().push("emit");
-    }
-    fn send(log: ResMut<OrderingLog>) {
-        log.0.lock().unwrap().push("send");
-    }
-    fn flush(log: ResMut<OrderingLog>) {
-        log.0.lock().unwrap().push("flush");
-    }
-    // Added last to first, so only the plugins' edges can put them in order.
-    app.schedule.add_system_to_set(Phase::LateUpdate, "net_flush", flush);
-    app.schedule
-        .add_system_to_set(Phase::LateUpdate, "net_replication_transport_send", send);
-    app.schedule.add_system_to_set(Phase::LateUpdate, ECS_IR_EMIT_SET, emit);
-    app.schedule
-        .add_system_to_set(Phase::LateUpdate, "net_interest", interest);
+/// Checks the order of `sets` in an app that validates and one that adds the same plugins in
+/// reverse.
+fn assert_order_with_validation(sets: &[&'static str]) {
+    let mut authority_first = networked_app(9401);
+    authority_first.add_plugin(AuthorityPlugin::new());
+    authority_first.add_plugin(EcsIrReplicationPlugin);
+    assert_eq!(late_update_order(&mut authority_first, sets), sets, "authority first");
 
+    let mut replication_first = networked_app(9402);
+    replication_first.add_plugin(EcsIrReplicationPlugin);
+    replication_first.add_plugin(AuthorityPlugin::new());
+    assert_eq!(
+        late_update_order(&mut replication_first, sets),
+        sets,
+        "replication first"
+    );
+}
+
+#[test]
+fn validation_runs_before_script_emission_in_either_plugin_order() {
+    assert_order_with_validation(&[NET_VALIDATE_SET, ECS_IR_EMIT_SET, "net_flush"]);
+}
+
+/// The sets that run the late updates of Rust scripts. Neither is ordered against the other.
+const RUST_SCRIPT_LATE_SETS: [&str; 2] = [NATIVE_SCRIPTS_LATE_UPDATE_SET, NATIVE_SCRIPTS_DECLARED_LATE_SET];
+
+#[test]
+fn rust_script_late_updates_run_before_validation_in_either_plugin_order() {
+    for scripts in RUST_SCRIPT_LATE_SETS {
+        assert_order_with_validation(&[scripts, NET_VALIDATE_SET, ECS_IR_EMIT_SET, "net_flush"]);
+    }
+}
+
+#[test]
+fn rust_script_late_updates_run_before_emission_without_validation() {
+    for scripts in RUST_SCRIPT_LATE_SETS {
+        let mut app = networked_app(9405);
+        app.add_plugin(EcsIrReplicationPlugin);
+        let sets = [scripts, ECS_IR_EMIT_SET, "net_flush"];
+        assert_eq!(late_update_order(&mut app, &sets), sets);
+    }
+}
+
+#[test]
+fn validation_runs_without_script_replication() {
+    let mut app = networked_app(9403);
+    app.add_plugin(AuthorityPlugin::new());
     app.update();
-    assert_eq!(log.snapshot(), ["interest", "emit", "send", "flush"]);
+    assert_eq!(app.world.resource::<ValidationStats>().passes, 1);
+}
+
+#[test]
+fn script_emission_keeps_its_place_without_validation() {
+    let mut app = networked_app(9404);
+    app.add_plugin(EcsIrReplicationPlugin);
+    let sets = [ECS_IR_EMIT_SET, "net_flush"];
+    assert_eq!(late_update_order(&mut app, &sets), sets);
 }
 
 fn assert_ticks_as(mut session: ScriptSession, side: fn(&ScriptSession) -> &Side, role: SessionRole) {

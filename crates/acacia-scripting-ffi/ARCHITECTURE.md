@@ -72,8 +72,8 @@ defer as script/domain commands flushed by `finish_lifecycle_phase`.
    order, so dispatch order never depends on schedule insertion.
 3. Managed finish runs before the native script sets
    (`NATIVE_SCRIPTS_UPDATE_SET` and the others) in every phase, and
-   before `AnimEvaluate` and `net_replication_emit`, so animation and
-   replication see the frame's script writes.
+   before `AnimEvaluate`, `net_validate` and `net_replication_emit`, so
+   animation, validation and replication see the frame's script writes.
 4. Reconciling removes the nodes it installed and clears ordering under
    `acacia::managed::` before rebuilding, so `acacia-runtime` can call it
    again after every assembly load or reload.
