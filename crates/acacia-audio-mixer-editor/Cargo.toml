@@ -26,6 +26,7 @@ shell = [
     "dep:acacia-zone-editor",
     "dep:serde",
     "dep:serde_json",
+    "dep:thiserror",
     "dep:toml",
 ]
 
@@ -44,6 +45,7 @@ acacia-script-rs = { path = "../acacia-script-rs", default-features = false, fea
 acacia-zone-editor = { path = "../acacia-zone-editor", default-features = false, features = ["host"], optional = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, features = ["float_roundtrip"], optional = true }
+thiserror = { workspace = true, optional = true }
 toml = { workspace = true, features = ["parse", "display"], optional = true }
 
 [dev-dependencies]
