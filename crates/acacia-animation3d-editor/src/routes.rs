@@ -35,7 +35,7 @@ acacia_editor_protocol::route_group! {
             ("graph", "string", false, "The asset id of the graph. The open Graph asset when absent."),
         ],
         result: "object: { status: \"ok\" } | { status: \"refused\", reason, detail }",
-        requirements: [acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-animation3d")],
+        requirements: [],
         refresh: [],
         notes: ["A preview's clock moves only when it is stepped.", "A behavior graph is refused: its leaves run managed code, so it runs in Play."],
     }
@@ -63,7 +63,7 @@ acacia_editor_protocol::route_group! {
             ("fade", "number", false, "Seconds to blend from the pose shown. Cuts when absent."),
         ],
         result: "object: { status: \"ok\", handle } | { status: \"refused\", reason, detail }",
-        requirements: [acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-animation3d")],
+        requirements: [],
         refresh: [],
         notes: [],
     }

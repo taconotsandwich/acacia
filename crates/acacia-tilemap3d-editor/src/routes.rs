@@ -8,7 +8,7 @@ acacia_editor_protocol::route_group! {
         description: "Encoded JSON operation result.",
         arguments: [("request", "string", true, "Encoded bytes and typed operation.")],
         result: "string",
-        requirements: [acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-tilemap3d")],
+        requirements: [],
         refresh: [],
         notes: ["Uses the engine Tilemap3D implementation."],
     }
@@ -19,7 +19,7 @@ acacia_editor_protocol::route_group! {
         description: "Choose an unused tile data source path beside the saved active world.",
         arguments: [("stem", "string", true, "Normalized tile data filename stem.")],
         result: "string: project-relative tile data source path",
-        requirements: [acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-tilemap3d")],
+        requirements: [],
         refresh: [],
         notes: ["Checks persisted world identity and registered or physical destination occupancy without mutating the project."],
     }
@@ -30,7 +30,7 @@ acacia_editor_protocol::route_group! {
         description: "Build Tileset3D source from the selected imported model, one tile per mesh node.",
         arguments: [("collision", "string", true, "box, mesh or none; collision uses the transformed tile parts.")],
         result: "object: { path, source }",
-        requirements: [acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-tilemap3d")],
+        requirements: [],
         refresh: [],
         notes: ["Reads the imported model's canonical node hierarchy. The caller writes the returned source through Session.Assets.WriteBytes."],
     }
@@ -41,7 +41,7 @@ acacia_editor_protocol::route_group! {
         description: "object: shared brush state.",
         arguments: [],
         result: "object: shared brush state",
-        requirements: [acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-tilemap3d")],
+        requirements: [],
         refresh: [],
         notes: ["The engine paint tool and both language facades share one session brush."],
     }
@@ -52,7 +52,7 @@ acacia_editor_protocol::route_group! {
         description: "object: updated shared brush state.",
         arguments: [("state", "object", true, "Typed tile, orientation, mode and floor state.")],
         result: "object: updated shared brush state",
-        requirements: [acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-tilemap3d")],
+        requirements: [],
         refresh: [],
         notes: ["The engine paint tool and both language facades share one session brush."],
     }
@@ -63,7 +63,7 @@ acacia_editor_protocol::route_group! {
         description: "Queue a brush-state notification from the engine paint tool.",
         arguments: [],
         result: "command result",
-        requirements: [acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-tilemap3d")],
+        requirements: [],
         refresh: [],
         notes: ["The engine paint tool and both language facades share one session brush."],
     }
@@ -74,7 +74,7 @@ acacia_editor_protocol::route_group! {
         description: "JSON tiles with validated mesh parts.",
         arguments: [("id", "string", true, "Imported tileset asset id.")],
         result: "string",
-        requirements: [acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-tilemap3d")],
+        requirements: [],
         refresh: [],
         notes: ["Uses the engine Tilemap3D implementation."],
     }

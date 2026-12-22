@@ -262,7 +262,6 @@
     <Compile Include="Graphs/GraphEdge.cs" />
     <Compile Include="Graphs/GraphEdgeLiveState.cs" />
     <Compile Include="Graphs/GraphEditOutcome.cs" />
-    <Compile Include="Graphs/GraphEditor.cs" />
     <Compile Include="Graphs/GraphEditorError.cs" />
     <Compile Include="Graphs/GraphEditorException.cs" />
     <Compile Include="Graphs/GraphEditorSnapshot.cs" />
@@ -310,7 +309,6 @@
     <Compile Include="Graphs/GraphSchemaAttribute.cs" />
     <Compile Include="Graphs/GraphSchemaEntry.cs" />
     <Compile Include="Graphs/GraphSchemaProvider.cs" />
-    <Compile Include="Graphs/GraphSessionHandle.cs" />
     <Compile Include="Graphs/GraphSessionId.cs" />
     <Compile Include="Graphs/GraphSessionSummary.cs" />
     <Compile Include="Graphs/GraphSubgraphDescriptor.cs" />
@@ -477,5 +475,9 @@
     <Compile Include="Tilemap3D/Tilemap3DModelSource.cs" AcaciaEnginePackages="acacia-tilemap3d" />
     <Compile Include="Tilemap3D/Tilemap3DPaintTool.cs" AcaciaEnginePackages="acacia-tilemap3d" />
     <Compile Include="Tilemap3D/Tilemap3DPaletteOverlay.cs" AcaciaEnginePackages="acacia-tilemap3d" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_GRAPH;'))))">
+    <Compile Include="Graphs/GraphEditor.cs" AcaciaEnginePackages="acacia-graph" />
+    <Compile Include="Graphs/GraphSessionHandle.cs" AcaciaEnginePackages="acacia-graph" />
   </ItemGroup>
 </Project>

@@ -217,6 +217,32 @@ impl RouteSpec {
         }
     }
 
+    /// The engine packages the route is compiled with: it exists where any of
+    /// them is built in, and nowhere else. A package route is compiled with the
+    /// package whose editor links it; a multi-package editor crate names its
+    /// packages in an `AnyEnginePackage` requirement, and a route served by the
+    /// core editor names its package in a requirement. A route that belongs to
+    /// no package returns nothing.
+    pub fn compiled_with(&self) -> Vec<&'static str> {
+        let any = self.requirements.iter().find_map(|requirement| match requirement {
+            RouteRequirement::AnyEnginePackage(packages) => Some(packages.to_vec()),
+            _ => None,
+        });
+        if let Some(packages) = any {
+            return packages;
+        }
+        if let Route::Package(route) = self.route {
+            return vec![route.package];
+        }
+        self.requirements
+            .iter()
+            .find_map(|requirement| match requirement {
+                RouteRequirement::EnginePackage(package) => Some(vec![*package]),
+                _ => None,
+            })
+            .unwrap_or_default()
+    }
+
     pub fn descriptor(self) -> EditorHostValue {
         object([
             ("api", self.api.into()),
@@ -263,6 +289,14 @@ pub fn route_ids() -> impl Iterator<Item = RouteId> {
     route_specs()
         .map(RouteSpec::id)
         .chain(registry::builtin_route_ids().iter().copied())
+}
+
+/// Every route id with the engine packages it is compiled with, in the order
+/// of [`route_ids`]. Built-in tools belong to no package.
+pub fn route_gates() -> impl Iterator<Item = (RouteId, Vec<&'static str>)> {
+    route_specs()
+        .map(|spec| (spec.id(), spec.compiled_with()))
+        .chain(registry::builtin_route_ids().iter().map(|id| (*id, Vec::new())))
 }
 
 pub fn route_spec(api: &str) -> Option<&'static RouteSpec> {

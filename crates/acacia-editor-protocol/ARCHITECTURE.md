@@ -13,7 +13,9 @@ Package: none. Zone: runtime.
   and `EditorHostError` with their JSON encode and decode functions.
 - Declares every route once as a `RouteSpec`: constant, api name, kind,
   scope, requirements, arguments, result, refresh targets and `Route`.
-  Lists the built-in tool names, which carry no spec.
+  Lists the built-in tool names, which carry no spec. `compiled_with`
+  names the engine packages a route is compiled with (its package group,
+  or its package requirement), and `route_gates` pairs each route id with them.
 - Merges package route groups from the process-wide `EditorRegistry`
   into `ROUTE_GROUPS` in a fixed order.
 - Defines the three agentic tools and their arguments, limits and the

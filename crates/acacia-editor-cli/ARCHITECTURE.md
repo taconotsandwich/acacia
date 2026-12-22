@@ -18,7 +18,8 @@ Package: `acacia-editor`. Zone: tooling.
 - Links the route-serving package editor crates per engine package, so
   their routes reach the editor registry.
 - Writes `dotnet/Acacia/Editor/Routes.g.cs` from the registered
-  routes, or checks it for drift (`acacia-editor-routes`).
+  routes, or checks it for drift (`acacia-editor-routes`). A route of an
+  engine package sits in an `#if` block of that package's define.
 
 ## Layout
 

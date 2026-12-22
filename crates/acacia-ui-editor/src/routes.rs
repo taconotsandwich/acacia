@@ -10,7 +10,7 @@ acacia_editor_protocol::route_group! {
             ("name", "string", true, "Asset file stem; written to assets/ui/<name>.html."),
         ],
         result: "string path",
-        requirements: [acacia_editor_protocol::routes::RouteRequirement::OpenProject, acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-ui")],
+        requirements: [acacia_editor_protocol::routes::RouteRequirement::OpenProject],
         refresh: [acacia_editor_protocol::routes::RefreshTarget::Assets],
         notes: ["Errors if the name is invalid or assets/ui/<name>.html already exists."],
     }
@@ -41,7 +41,7 @@ acacia_editor_protocol::route_group! {
             ("value", "string", true, "Serialized field value."),
         ],
         result: "command result",
-        requirements: [acacia_editor_protocol::routes::RouteRequirement::OpenProject, acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-ui")],
+        requirements: [acacia_editor_protocol::routes::RouteRequirement::OpenProject],
         refresh: [acacia_editor_protocol::routes::RefreshTarget::Assets],
         notes: ["Errors when the asset is not a UIDocument source, the document lacks stable element ids, the element is missing, the field is unsupported, or the markup cannot be parsed. Journaled for undo/redo and reimports the asset."],
     }
@@ -57,7 +57,7 @@ acacia_editor_protocol::route_group! {
             ("value", "string", true, "Serialized selector or declaration value."),
         ],
         result: "command result",
-        requirements: [acacia_editor_protocol::routes::RouteRequirement::OpenProject, acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-ui")],
+        requirements: [acacia_editor_protocol::routes::RouteRequirement::OpenProject],
         refresh: [acacia_editor_protocol::routes::RefreshTarget::Assets],
         notes: ["Errors when the asset is not a UIDocument source, the href is not a project-local .css file, the stylesheet is missing, the field is unsupported, or the CSS source cannot be edited. Journaled for undo/redo and reimports the owning UIDocument asset."],
     }
@@ -73,7 +73,7 @@ acacia_editor_protocol::route_group! {
             ("value", "string", true, "Serialized CSS value."),
         ],
         result: "command result",
-        requirements: [acacia_editor_protocol::routes::RouteRequirement::OpenProject, acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-ui")],
+        requirements: [acacia_editor_protocol::routes::RouteRequirement::OpenProject],
         refresh: [acacia_editor_protocol::routes::RefreshTarget::Assets],
         notes: ["Resolves the element's active declaration and edits that source: inline style, embedded <style>, or linked project-local .css. If the property is missing, creates an explicit #id rule in the last editable stylesheet source. Errors when the element is missing, the property/value is invalid, or the element lacks an id needed for a new explicit rule. Journaled for undo/redo and reimports the owning UIDocument asset."],
     }
@@ -88,7 +88,7 @@ acacia_editor_protocol::route_group! {
             ("template", "string", true, "Template key: panel, label, button, image, or video."),
         ],
         result: "string inserted acacia-id",
-        requirements: [acacia_editor_protocol::routes::RouteRequirement::OpenProject, acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-ui")],
+        requirements: [acacia_editor_protocol::routes::RouteRequirement::OpenProject],
         refresh: [acacia_editor_protocol::routes::RefreshTarget::Assets],
         notes: ["Errors when the asset is not a UIDocument source, the document lacks stable element ids, the parent element is missing, the template key is unknown, or the markup cannot be parsed. Journaled for undo/redo and reimports the asset."],
     }
@@ -101,7 +101,7 @@ acacia_editor_protocol::route_group! {
             ("asset", "string AssetId", true, "UIDocument asset id."),
         ],
         result: "command result",
-        requirements: [acacia_editor_protocol::routes::RouteRequirement::OpenProject, acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-ui")],
+        requirements: [acacia_editor_protocol::routes::RouteRequirement::OpenProject],
         refresh: [acacia_editor_protocol::routes::RefreshTarget::Assets],
         notes: ["Errors when the asset is not a UIDocument source, existing acacia-id values are duplicated, or the markup cannot be parsed. Journaled for undo/redo and reimports the asset."],
     }
@@ -122,7 +122,6 @@ acacia_editor_protocol::route_group! {
         result: "object: { status: \"ok\", session, frame, canvases } | { status: \"unavailable\", reason, detail }",
         requirements: [
             acacia_editor_protocol::routes::RouteRequirement::OpenProject,
-            acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-ui"),
         ],
         refresh: [],
         notes: [
