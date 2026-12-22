@@ -1,42 +1,22 @@
 //! Access to the engine's active shape tool. Gesture and undo behavior live
 //! in that tool; this facade forwards edits to the same selected points.
 
-use std::fmt;
-
 use crate::routes::api;
 use acacia_editor_rs::{EditorContext, EditorContextError, EditorEventKind};
 use acacia_terrain::terrain2d::{ShapePoint, ShapePointError};
 use serde::Deserialize;
 
 /// Failure interacting with the active 2D terrain shape tool.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum Terrain2DShapeToolError {
+    #[error("The terrain shape tool is not active")]
     ToolNotActive,
-    InvalidPoint(ShapePointError),
-    InvalidState(serde_json::Error),
-    EditorContext(EditorContextError),
-}
-
-impl fmt::Display for Terrain2DShapeToolError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::ToolNotActive => write!(f, "The terrain shape tool is not active"),
-            Self::InvalidPoint(source) => write!(f, "{source}"),
-            Self::InvalidState(source) => write!(f, "Invalid terrain tool state: {source}"),
-            Self::EditorContext(source) => write!(f, "{source}"),
-        }
-    }
-}
-
-impl std::error::Error for Terrain2DShapeToolError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::InvalidPoint(source) => Some(source),
-            Self::InvalidState(source) => Some(source),
-            Self::EditorContext(source) => Some(source),
-            Self::ToolNotActive => None,
-        }
-    }
+    #[error("{0}")]
+    InvalidPoint(#[source] ShapePointError),
+    #[error("Invalid terrain tool state: {0}")]
+    InvalidState(#[source] serde_json::Error),
+    #[error("{0}")]
+    EditorContext(#[source] EditorContextError),
 }
 
 #[derive(Deserialize)]
