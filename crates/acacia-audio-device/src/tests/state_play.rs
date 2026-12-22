@@ -139,9 +139,9 @@ fn spatial_controls_reject_invalid_values_and_report_backpressure() {
 
 #[test]
 fn fade_factories_keep_the_requested_shape() {
-    assert_eq!(Fade::ease_in(0.5).shape, acacia_audio_clock::FadeShape::EaseIn);
-    assert_eq!(Fade::ease_out(0.5).shape, acacia_audio_clock::FadeShape::EaseOut);
-    assert_eq!(Fade::s_curve(0.5).shape, acacia_audio_clock::FadeShape::SCurve);
+    assert_eq!(AudioFade::ease_in(0.5).shape, acacia_audio_clock::FadeShape::EaseIn);
+    assert_eq!(AudioFade::ease_out(0.5).shape, acacia_audio_clock::FadeShape::EaseOut);
+    assert_eq!(AudioFade::s_curve(0.5).shape, acacia_audio_clock::FadeShape::SCurve);
 }
 
 #[test]
@@ -193,7 +193,7 @@ fn stop_at_sends_the_clock_sample_and_leaves_the_mirror_playing() {
     let voice = state.play(&clip, &AudioPlayOptions::default()).unwrap();
     while receiver.try_recv().is_ok() {}
 
-    state.stop_at(voice, (96_000).into(), Fade::linear(0.5)).unwrap();
+    state.stop_at(voice, (96_000).into(), AudioFade::linear(0.5)).unwrap();
 
     match receiver.recv().unwrap() {
         AudioCommand::StopVoiceAt {
@@ -203,7 +203,7 @@ fn stop_at_sends_the_clock_sample_and_leaves_the_mirror_playing() {
         } => {
             assert_eq!(voice_id, voice);
             assert_eq!(dsp_sample.dsp_sample(), 96_000);
-            assert_eq!(fade, Fade::linear(0.5));
+            assert_eq!(fade, AudioFade::linear(0.5));
         }
         _ => panic!("expected a scheduled stop"),
     }

@@ -280,7 +280,7 @@ fn non_stereo_fade_advances_once_per_frame() {
     mixer
         .apply_command(AudioCommand::StopVoice {
             voice_id: AudioVoiceId(23),
-            fade: Fade::linear(0.001),
+            fade: AudioFade::linear(0.001),
         })
         .unwrap();
 

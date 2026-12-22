@@ -1,7 +1,7 @@
 use std::f64::consts::{PI, TAU};
 use std::sync::OnceLock;
 
-use acacia_audio_core::Waveform;
+use acacia_audio_core::AudioWaveform;
 
 // Shared by every mixer and oscillator, including source-graph instances. All
 // tables are prepared before callbacks begin; retuning only selects and blends
@@ -57,11 +57,11 @@ impl BandlimitedTables {
         Self { frames }
     }
 
-    pub(super) fn sample(&self, waveform: Waveform, phase: f64, step: f64) -> f64 {
+    pub(super) fn sample(&self, waveform: AudioWaveform, phase: f64, step: f64) -> f64 {
         let shape = match waveform {
-            Waveform::Sawtooth => 0,
-            Waveform::Square => 1,
-            Waveform::Triangle => 2,
+            AudioWaveform::Sawtooth => 0,
+            AudioWaveform::Square => 1,
+            AudioWaveform::Triangle => 2,
             _ => unreachable!(),
         };
         // Neither selected table contains a partial above Nyquist. Fade the

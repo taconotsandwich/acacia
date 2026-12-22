@@ -2,8 +2,8 @@
 //! Tables are rows of text, one element per line, so an edit stays one field.
 
 use acacia_audio::{
-    AudioBusId, AudioEffectParameterValue, AudioEffectPreset, AudioEvent, AudioSendTap, EventLayer, Fade, FadeShape,
-    VoiceSend,
+    AudioBusId, AudioEffectParameterValue, AudioEffectPreset, AudioEvent, AudioFade, AudioSendTap, EventLayer,
+    FadeShape, VoiceSend,
 };
 
 use acacia_audio_session_editor::document::{Diagnostic, PanelError, PanelHost};
@@ -37,10 +37,10 @@ pub(super) fn whole(field: &str, text: &str) -> Result<u32, Diagnostic> {
 }
 
 /// `<seconds> [shape]`. An empty field is no fade.
-pub(crate) fn parse_fade(field: &str, text: &str) -> Result<Fade, Diagnostic> {
+pub(crate) fn parse_fade(field: &str, text: &str) -> Result<AudioFade, Diagnostic> {
     let mut words = text.split_whitespace();
     let Some(seconds) = words.next() else {
-        return Ok(Fade::NONE);
+        return Ok(AudioFade::NONE);
     };
     let seconds = number(field, seconds)?;
     if seconds < 0.0 {
@@ -61,10 +61,10 @@ pub(crate) fn parse_fade(field: &str, text: &str) -> Result<Fade, Diagnostic> {
     if words.next().is_some() {
         return Err(error(field, "A fade is its seconds, then its shape."));
     }
-    Ok(Fade { seconds, shape })
+    Ok(AudioFade { seconds, shape })
 }
 
-pub(crate) fn fade_text(fade: Fade) -> String {
+pub(crate) fn fade_text(fade: AudioFade) -> String {
     let shape = match fade.shape {
         FadeShape::Linear => "linear",
         FadeShape::EaseIn => "ease_in",

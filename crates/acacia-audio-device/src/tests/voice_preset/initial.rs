@@ -1,6 +1,6 @@
 use crate::*;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::AudioScheduledTime;
-use acacia_audio_clock::Fade;
 use acacia_audio_clock::FadeShape;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::{AudioError, channels::AudioSpeakerLayout, clip::AudioClip};
@@ -118,7 +118,7 @@ fn failed_initial_presets_remain_silent_and_retry_retirement_when_the_queue_is_f
         audio.preset_load_state(voice),
         Some(EffectLoadState::Failed(_))
     ));
-    audio.set_volume(voice, 0.5, Fade::NONE).unwrap();
+    audio.set_volume(voice, 0.5, AudioFade::NONE).unwrap();
     audio.update_impulse_responses(|_| panic!("failed requests do not resolve again"));
     silence(&mut engine, &monitor);
     engine.apply_command(commands.recv().unwrap()).unwrap();
@@ -137,7 +137,7 @@ fn stopping_a_pending_initial_preset_does_not_wait_for_its_fade_or_asset() {
     audio
         .stop(
             voice,
-            Fade {
+            AudioFade {
                 seconds: 1.0,
                 shape: FadeShape::Linear,
             },
@@ -159,7 +159,7 @@ fn scheduled_stop_retires_an_initial_preset_while_its_source_is_still_waiting() 
         .stop_at(
             voice,
             AudioScheduledTime::DspSample(32),
-            Fade {
+            AudioFade {
                 seconds: 1.0,
                 shape: FadeShape::Linear,
             },
@@ -266,7 +266,7 @@ fn transitions_keep_the_outgoing_audio_until_destination_presets_are_ready() {
             &[(&clip, options(&["destination"]))],
             false,
             false,
-            Fade {
+            AudioFade {
                 seconds: 0.064,
                 shape: FadeShape::Linear,
             },

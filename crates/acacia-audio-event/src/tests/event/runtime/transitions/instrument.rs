@@ -32,7 +32,7 @@ fn transition_instrument_starts_from_zero_on_the_destination_boundary() {
         let mut h = Harness::new(32);
         h.clip("sting", 6000);
         let mut data = authored(layered);
-        data.timeline.transitions[0].fade = Fade::NONE;
+        data.timeline.transitions[0].fade = AudioFade::NONE;
         let id = begin(&mut h, data);
         h.events.trigger_transition(id, "to-chorus", None).unwrap();
         h.tick();
@@ -87,7 +87,7 @@ fn transition_instrument_tail_follows_controls_and_never_inherits_event_loops() 
     h.clip("sting", 192);
     let mut data = authored(false);
     data.timeline.transitions[0].quantization = Quantization::Immediate;
-    data.timeline.transitions[0].fade = Fade::NONE;
+    data.timeline.transitions[0].fade = AudioFade::NONE;
     data.timeline.loop_region = Some(Region {
         name: "loop".into(),
         start: 0.0,

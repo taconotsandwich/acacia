@@ -116,7 +116,7 @@ fn wide_graph_replacement_crossfades_every_channel_and_reclaims_off_thread() {
             .play(&constant(channels, 0.25), &AudioPlayOptions::default())
             .unwrap();
         audio
-            .replace_graph(voice, &constant(channels, 0.75), 3, Fade::linear(0.00009))
+            .replace_graph(voice, &constant(channels, 0.75), 3, AudioFade::linear(0.00009))
             .unwrap();
         let mut output = vec![0.0; 12 * width];
         let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {

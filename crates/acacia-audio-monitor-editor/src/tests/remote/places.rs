@@ -5,7 +5,8 @@ use std::sync::Arc;
 
 use acacia_audio::{
     AudioBusId, AudioEffect, AudioEffectKind, AudioEffectParameterValue, AudioEffectTargetKind, AudioEvent,
-    AudioEventInspection, AudioInspection, AudioLiveEdit, AudioSendTap, AudioVoiceId, Fade, HdrConfig, ParameterKind,
+    AudioEventInspection, AudioFade, AudioInspection, AudioLiveEdit, AudioSendTap, AudioVoiceId, HdrConfig,
+    ParameterKind,
 };
 use acacia_audio_mixer::config::db_to_linear;
 
@@ -74,7 +75,7 @@ fn an_edit_with_a_home_is_named_by_what_outlives_the_run() {
             AudioLiveEdit::BusVolume {
                 bus: music.id,
                 volume: db_to_linear(-6.5),
-                fade: Fade::NONE,
+                fade: AudioFade::NONE,
             },
             music_volume(),
             number(-6.5),
@@ -83,7 +84,7 @@ fn an_edit_with_a_home_is_named_by_what_outlives_the_run() {
             AudioLiveEdit::BusVolume {
                 bus: bus(&mix, "Master"),
                 volume: db_to_linear(-1.0),
-                fade: Fade::NONE,
+                fade: AudioFade::NONE,
             },
             RemoteTarget::BusVolume {
                 bus: "Master".to_owned(),
@@ -94,7 +95,7 @@ fn an_edit_with_a_home_is_named_by_what_outlives_the_run() {
             AudioLiveEdit::VcaVolume {
                 vca: group,
                 volume: db_to_linear(-2.0),
-                fade: Fade::NONE,
+                fade: AudioFade::NONE,
             },
             RemoteTarget::VcaVolume {
                 vca: "Group".to_owned(),
@@ -201,7 +202,7 @@ fn a_handle_of_the_run_stays_on_the_game_and_says_why() {
         AudioLiveEdit::VoiceVolume {
             voice: AudioVoiceId(1),
             volume: 0.5,
-            fade: Fade::NONE,
+            fade: AudioFade::NONE,
         },
         AudioLiveEdit::EffectParameter {
             effect: on_voice,
@@ -215,7 +216,7 @@ fn a_handle_of_the_run_stays_on_the_game_and_says_why() {
         AudioLiveEdit::BusVolume {
             bus: AudioBusId(4_000),
             volume: 0.5,
-            fade: Fade::NONE,
+            fade: AudioFade::NONE,
         },
         AudioLiveEdit::MasterVolume { volume: 0.5 },
     ];

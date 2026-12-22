@@ -1,6 +1,6 @@
 use crate::*;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::AudioSendTap;
-use acacia_audio_clock::Fade;
 use acacia_audio_clock::FadeShape;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 
@@ -53,8 +53,8 @@ impl Harness {
         let (tx, rx) = crossbeam_channel::bounded(32);
         let mut state = AudioState::new(tx, &config);
         let mut mixer = AudioMixer::new(state.mixer_parts(), &config).unwrap();
-        mixer.set_bus_volume(AudioBusId(10), 0.0, Fade::NONE).unwrap();
-        mixer.set_bus_volume(AudioBusId(11), 0.25, Fade::NONE).unwrap();
+        mixer.set_bus_volume(AudioBusId(10), 0.0, AudioFade::NONE).unwrap();
+        mixer.set_bus_volume(AudioBusId(11), 0.25, AudioFade::NONE).unwrap();
         let clip = AudioClip::buffered(Arc::from([0.25; 4]), 1_000, 1, 4, 0.004);
         let voice = state
             .play(

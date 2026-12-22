@@ -1,4 +1,4 @@
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_core::{AudioError, clip::AudioClip};
 
 use crate::{AudioState, source_graph::AudioSourceGraphDefinition, source_graph::SourceGraphNodeKind};
@@ -250,7 +250,7 @@ fn graph_callback_partition_and_independent_instances_preserve_audio_rate_modula
             render(&mut mixer, &mut block);
             output.extend(block);
         }
-        audio.stop(voice, Fade::NONE).unwrap();
+        audio.stop(voice, AudioFade::NONE).unwrap();
         apply(&mut mixer, &rx);
         output
     };

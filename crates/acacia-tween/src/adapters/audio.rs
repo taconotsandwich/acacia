@@ -1,7 +1,7 @@
 use super::AdapterTarget;
 use crate::{TweenError, TweenOutcome, TweenTarget};
 use acacia_audio::engine::AudioState;
-use acacia_audio::{Audio, AudioPlaybackState, AudioVoiceId, Fade, VoiceMonitor};
+use acacia_audio::{Audio, AudioFade, AudioPlaybackState, AudioVoiceId, VoiceMonitor};
 use acacia_ecs::World;
 use acacia_value::{Value, ValueShape};
 
@@ -91,7 +91,7 @@ impl AudioTarget {
         let result = if self.pitch {
             state.set_playback_rate(self.voice, value)
         } else {
-            state.set_volume(self.voice, value, Fade::linear(0.))
+            state.set_volume(self.voice, value, AudioFade::linear(0.))
         };
         result.map_err(|_| TweenOutcome::BindingInvalidated)
     }

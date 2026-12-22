@@ -5,7 +5,7 @@
 use std::collections::{HashMap, HashSet};
 
 use acacia_app::App;
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::{AudioError, AudioEventId, AudioVoiceId};
 use acacia_audio_device::state::internal::AudioStateInternal as _;
@@ -44,9 +44,9 @@ use glam::{Quat, Vec3};
 use super::surfaces::SurfaceMaterials;
 use crate::{AudioEvents, EventState};
 
-const TONE_FADE_OUT: Fade = Fade {
+const TONE_FADE_OUT: AudioFade = AudioFade {
     seconds: 0.25,
-    ..Fade::NONE
+    ..AudioFade::NONE
 };
 
 #[derive(Default)]

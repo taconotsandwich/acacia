@@ -12,7 +12,7 @@ use acacia_loader::Handle;
 use super::boundary::music_boundary;
 use crate::event::tick::EventTick;
 use crate::{event::AudioEvents, event::EventInstance, event::EventState};
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::{AudioScheduledTime, Quantization};
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
@@ -228,7 +228,7 @@ impl AudioEvents {
             let waiting = entry.last_start.is_some_and(|start| start > clock);
             if waiting
                 && self.instances.contains_key(&child)
-                && let Err(error) = self.stop(child, Fade::NONE)
+                && let Err(error) = self.stop(child, AudioFade::NONE)
             {
                 entry.error = Some(error.to_string());
             }

@@ -30,8 +30,8 @@ fn audio_plugin_registers_event_and_snapshot_loaders() {
         parameters: Vec::new(),
         automation: Vec::new(),
         timeline: Timeline::default(),
-        fade_in: acacia_audio_clock::Fade::default(),
-        fade_out: acacia_audio_clock::Fade::default(),
+        fade_in: acacia_audio_clock::AudioFade::default(),
+        fade_out: acacia_audio_clock::AudioFade::default(),
     };
     let snapshot = AudioSnapshot {
         name: "Pause".to_string(),

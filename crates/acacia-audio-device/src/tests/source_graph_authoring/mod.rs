@@ -354,7 +354,7 @@ fn programmatic_tour(clip: &str) -> AudioSourceGraphDefinition {
             6,
             Kind::Oscillator {
                 options: acacia_audio_voice::voice::oscillator::AudioOscillatorOptions {
-                    waveform: acacia_audio_core::Waveform::Square,
+                    waveform: acacia_audio_core::AudioWaveform::Square,
                     ..Default::default()
                 },
             },

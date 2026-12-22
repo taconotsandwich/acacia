@@ -1,5 +1,5 @@
 use acacia_audio_bank::AudioBanks;
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::ports::ControlHost;
 use acacia_audio_core::RenderLimits;
 use acacia_audio_core::memory::AudioMemoryInternal;
@@ -281,7 +281,7 @@ impl<H: ControlHost> AudioMixer<H> {
             .ok_or_else(|| AudioError::InvalidBus(bus.0.to_string()))
     }
 
-    pub fn set_bus_volume(&mut self, bus: AudioBusId, volume: f32, fade: Fade) -> Result<(), AudioError> {
+    pub fn set_bus_volume(&mut self, bus: AudioBusId, volume: f32, fade: AudioFade) -> Result<(), AudioError> {
         validate_gain(volume)?;
         validate_fade(fade)?;
         let index = self.bus_index(bus)?;
@@ -314,7 +314,7 @@ impl<H: ControlHost> AudioMixer<H> {
         Ok(())
     }
 
-    pub fn set_vca_volume(&mut self, vca: VcaId, volume: f32, fade: Fade) -> Result<(), AudioError> {
+    pub fn set_vca_volume(&mut self, vca: VcaId, volume: f32, fade: AudioFade) -> Result<(), AudioError> {
         validate_gain(volume)?;
         validate_fade(fade)?;
         let target = self
@@ -341,7 +341,7 @@ fn validate_gain(value: f32) -> Result<(), AudioError> {
         Err(invalid("volume", "must be finite and non-negative"))
     }
 }
-fn validate_fade(fade: Fade) -> Result<(), AudioError> {
+fn validate_fade(fade: AudioFade) -> Result<(), AudioError> {
     if fade.seconds.is_finite() && fade.seconds >= 0.0 {
         Ok(())
     } else {

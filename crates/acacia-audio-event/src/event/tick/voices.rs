@@ -2,7 +2,7 @@ use super::EventTick;
 use crate::event::layers::{LayerControl, LayerControls};
 use crate::event::update::offset_placement;
 use crate::{event::AudioEvents, event::EventInstance, event::EventState};
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
@@ -124,7 +124,7 @@ impl AudioEvents {
                 voice.paused = paused;
             }
             if voice.volume != volume {
-                audio.set_volume(voice.id, volume, Fade::NONE)?;
+                audio.set_volume(voice.id, volume, AudioFade::NONE)?;
                 voice.volume = volume;
             }
             if voice.playback_rate != playback_rate {

@@ -1,5 +1,5 @@
 use crate::AudioState;
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_core::AudioClip;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
@@ -276,5 +276,5 @@ fn live_edits_do_not_rewindow_existing_grains_and_invalid_edits_do_not_queue() {
     assert!(audio.seek_granular(voice, 0.5, f32::INFINITY).is_err());
     assert_eq!(audio.granular(voice).unwrap(), options);
     assert!(rx.is_empty());
-    audio.stop(voice, Fade::NONE).unwrap();
+    audio.stop(voice, AudioFade::NONE).unwrap();
 }

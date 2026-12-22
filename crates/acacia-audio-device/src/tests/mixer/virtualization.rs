@@ -1,4 +1,4 @@
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::{AudioVoiceId, clip::AudioClip};
 
@@ -94,7 +94,7 @@ fn virtual_oscillator_preserves_phase_and_resumes_without_restarting() {
     assert_eq!(high_monitor.read().state, AudioRenderState::Playing);
     assert_eq!(h.audio.voice_state(low), AudioPlaybackState::Virtualized);
     assert_eq!(low_monitor.position_seconds(), 13.0 / 48_000.0);
-    h.audio.stop(high, Fade::NONE).unwrap();
+    h.audio.stop(high, AudioFade::NONE).unwrap();
     let resumed = h.render(11);
     assert_eq!(low_monitor.read().state, AudioRenderState::Playing);
     assert_eq!(h.audio.voice_state(low), AudioPlaybackState::Playing);
@@ -134,7 +134,7 @@ fn virtual_clip_markers_loop_pause_and_stop_follow_the_render_clock() {
     assert_eq!(monitor.read().state, AudioRenderState::Paused);
     assert_eq!(monitor.position_seconds(), 4.0 / 48_000.0);
     h.audio.resume(low).unwrap();
-    h.audio.stop_at(low, 16.into(), Fade::NONE).unwrap();
+    h.audio.stop_at(low, 16.into(), AudioFade::NONE).unwrap();
     h.render(6);
     assert_eq!(
         monitor.read(),
@@ -197,7 +197,7 @@ fn virtual_voices_skip_inserts_and_physical_slots_survive_slot_reuse() {
     h.audio.resume(high).unwrap();
     h.render(8);
     assert_eq!(blocks.load(Ordering::Relaxed), 1);
-    h.audio.stop(high, Fade::NONE).unwrap();
+    h.audio.stop(high, AudioFade::NONE).unwrap();
     h.render(8);
     assert_eq!(blocks.load(Ordering::Relaxed), 2);
 }
@@ -321,7 +321,7 @@ fn virtual_state_is_published_with_device_consumption_and_can_be_promoted() {
     batch.finish();
     assert_eq!(monitor.read().state, AudioRenderState::Virtualized);
     assert_eq!(monitor.position_seconds(), 8.0 / 48_000.0);
-    h.audio.stop(high, Fade::NONE).unwrap();
+    h.audio.stop(high, AudioFade::NONE).unwrap();
     h.render(8);
     assert_eq!(monitor.read().state, AudioRenderState::Virtualized);
     delivery.take(&mut batch);
@@ -357,7 +357,7 @@ fn virtual_resampling_keeps_fractional_phase_and_loop_history_for_promotion() {
                     reference.audio.voice_monitor(expected).unwrap().position_seconds()
                 );
             }
-            h.audio.stop(high, Fade::NONE).unwrap();
+            h.audio.stop(high, AudioFade::NONE).unwrap();
             assert_eq!(h.render(13), reference.render(13), "rate={rate} looping={looping}");
         }
     }
@@ -388,6 +388,6 @@ fn virtual_stream_resampling_preserves_history_when_it_becomes_physical() {
         actual.completion().position_seconds(),
         expected.completion().position_seconds()
     );
-    h.audio.stop(high, Fade::NONE).unwrap();
+    h.audio.stop(high, AudioFade::NONE).unwrap();
     assert_eq!(h.render(13), reference.render(13));
 }

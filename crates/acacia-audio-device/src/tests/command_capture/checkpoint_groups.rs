@@ -41,7 +41,7 @@ fn command_capture_checkpoint_preserves_already_started_groups_before_new_stops(
     run.audio
         .try_send(AudioCommand::StopVoice {
             voice_id: AudioVoiceId(40),
-            fade: Fade::linear(0.001),
+            fade: AudioFade::linear(0.001),
         })
         .unwrap();
     run.render(73);

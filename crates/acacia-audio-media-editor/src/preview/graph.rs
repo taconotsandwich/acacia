@@ -14,8 +14,8 @@ use std::time::{Duration, Instant};
 
 use acacia_app::App;
 use acacia_audio::{
-    Audio, AudioClip, AudioClipLoadType, AudioMixerSettings, AudioOutputMode, AudioPlayOptions, AudioPlaybackState,
-    AudioSourceGraph, AudioSourceGraphDefinition, AudioVoiceId, Fade, GraphError, GraphReplacementState,
+    Audio, AudioClip, AudioClipLoadType, AudioFade, AudioMixerSettings, AudioOutputMode, AudioPlayOptions,
+    AudioPlaybackState, AudioSourceGraph, AudioSourceGraphDefinition, AudioVoiceId, GraphError, GraphReplacementState,
     SourceGraphOptions, engine::AudioState, switch_audio_output_mode,
 };
 use acacia_audio_source_graph::authoring::AudioGraphCompiler;
@@ -45,7 +45,7 @@ pub enum GraphAuditionError {
 
 const BANK: &str = "graph-audition";
 const SCAN_FRAMES: u64 = u32::MAX as u64;
-const CROSSFADE: Fade = Fade::linear(0.02);
+const CROSSFADE: AudioFade = AudioFade::linear(0.02);
 const TICK: Duration = Duration::from_millis(20);
 const STOP_WAIT: Duration = Duration::from_secs(2);
 

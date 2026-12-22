@@ -1,7 +1,7 @@
 use crate::*;
-use acacia_audio_clock::AudioSendTap;
 #[cfg(feature = "convolution")]
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
+use acacia_audio_clock::AudioSendTap;
 use acacia_audio_clock::FadeShape;
 #[cfg(feature = "convolution")]
 use acacia_audio_mixer::event::snapshot::AudioSnapshot;
@@ -333,7 +333,7 @@ fn bus_preset_uses_snapshot_values_at_installation_and_restores_its_own_base() {
             fade_out_seconds: 0.0,
         })
         .unwrap();
-    h.mixer.activate_snapshot("quiet", Fade::NONE).unwrap();
+    h.mixer.activate_snapshot("quiet", AudioFade::NONE).unwrap();
     h.mixer.update_snapshots().unwrap();
     h.drain();
     h.mixer.update_impulse_responses(|_| Ok(impulse(0.25)));
@@ -342,7 +342,7 @@ fn bus_preset_uses_snapshot_values_at_installation_and_restores_its_own_base() {
         h.render();
     }
     close(&h.render(), 0.25 * 10.0_f32.powf(-12.0 / 20.0));
-    h.mixer.deactivate_snapshot("quiet", Fade::NONE).unwrap();
+    h.mixer.deactivate_snapshot("quiet", AudioFade::NONE).unwrap();
     h.mixer.update_snapshots().unwrap();
     h.drain();
     close(&h.render(), 0.25);

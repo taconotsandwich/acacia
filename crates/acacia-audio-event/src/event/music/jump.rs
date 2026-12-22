@@ -3,7 +3,7 @@
 //! handle for the whole chain and later hops start under that same event, so a
 //! long chain stays one level deep and each predecessor is released as it ends.
 
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 use acacia_audio_event_model::instrument::InstrumentInternal as _;
 use acacia_audio_event_model::transition::TransitionDestinationInternal as _;
@@ -65,7 +65,7 @@ impl EventJump {
 pub(in crate::event) struct MusicEntry<'a> {
     pub event: &'a str,
     pub seconds: f64,
-    pub fade: Fade,
+    pub fade: AudioFade,
     pub at: AudioScheduledTime,
 }
 
@@ -102,7 +102,7 @@ pub(in crate::event) fn stop_event_voices_at(
     instance: &mut EventInstance,
     audio: &mut AudioState,
     at: &AudioScheduledTime,
-    fade: Fade,
+    fade: AudioFade,
 ) -> Result<(), AudioError> {
     for voice in instance
         .voices

@@ -1,5 +1,5 @@
 use super::EventInstance;
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::MemoryReservation;
 use acacia_audio_core::{AudioBusId, AudioClip, AudioError, AudioMemory, AudioMemoryCategory};
@@ -49,7 +49,7 @@ pub(super) struct EventVoiceOptions {
     pub time_stretch: acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions,
     pub seconds: f64,
     pub at: acacia_audio_clock::AudioScheduledTime,
-    pub fade: Fade,
+    pub fade: AudioFade,
 }
 
 impl EventVoiceOptions {

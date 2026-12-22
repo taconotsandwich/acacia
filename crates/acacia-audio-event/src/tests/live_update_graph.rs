@@ -121,12 +121,12 @@ fn graph_edits_reject_replaced_identity_and_follow_rejection_back_to_active_cont
     };
     let original = identity(&context, voice);
     assert!(matches!(
-        context.audio.replace_graph(voice, &new, 0, Fade::NONE),
+        context.audio.replace_graph(voice, &new, 0, AudioFade::NONE),
         Err(AudioError::CommandQueueFull)
     ));
     assert_eq!(identity(&context, voice), original);
     renderer.apply_command(rx.recv().unwrap()).unwrap();
-    context.audio.replace_graph(voice, &new, 0, Fade::NONE).unwrap();
+    context.audio.replace_graph(voice, &new, 0, AudioFade::NONE).unwrap();
     let replacement = identity(&context, voice);
     assert_ne!(replacement, original);
     assert!(set_gain(&mut context, voice, original, 0.0).is_err());
@@ -147,7 +147,7 @@ fn graph_edits_reject_replaced_identity_and_follow_rejection_back_to_active_cont
     renderer.advance_clock(4);
     assert_eq!(output, [0.25; 4]);
     assert_eq!(identity(&context, voice), replacement);
-    context.audio.replace_graph(voice, &old, 0, Fade::NONE).unwrap();
+    context.audio.replace_graph(voice, &old, 0, AudioFade::NONE).unwrap();
     let refused = identity(&context, voice);
     assert_ne!(refused, replacement);
     let command = rx.recv().unwrap();
@@ -222,7 +222,7 @@ fn graph_definition_edit_prepares_bank_assets_and_preserves_audio_on_refusal() {
             ..Default::default()
         },
         at: 4,
-        fade: Fade::NONE,
+        fade: AudioFade::NONE,
     };
     let retained = memory.usage(None).reserved_bytes;
     assert!(matches!(edit.apply(&mut context), Err(AudioError::CommandQueueFull)));

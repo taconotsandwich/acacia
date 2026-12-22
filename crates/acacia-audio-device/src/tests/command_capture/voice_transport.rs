@@ -56,7 +56,7 @@ fn command_capture_voice_transport_keeps_pending_seeks_scheduled_stops_and_activ
                 .try_send(AudioCommand::StopVoiceAt {
                     voice_id: AudioVoiceId(77),
                     at: AudioScheduledTime::DspSample(if stopping { 119 } else { 291 }),
-                    fade: Fade::s_curve(0.004),
+                    fade: AudioFade::s_curve(0.004),
                 })
                 .unwrap();
             original.render(17);
@@ -193,7 +193,7 @@ fn command_capture_voice_transport_rejects_invalid_stops_occlusion_and_reverb() 
         .try_send(AudioCommand::StopVoiceAt {
             voice_id: AudioVoiceId(77),
             at: AudioScheduledTime::DspSample(313),
-            fade: Fade::linear(0.003),
+            fade: AudioFade::linear(0.003),
         })
         .unwrap();
     run.render(1);

@@ -1,5 +1,5 @@
 use crate::{AudioMixer, AudioState};
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_core::{AudioBusId, AudioError, AudioVoiceId, RenderLimits};
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{AudioCommand, AudioMixerSettings, VoiceStart};
@@ -49,7 +49,7 @@ fn bus_subscribers_observe_post_fader_pcm_independently_without_callback_allocat
         .apply_command(AudioCommand::SetBusVolume {
             bus: AudioBusId(0),
             volume: 0.25,
-            fade: Fade::NONE,
+            fade: AudioFade::NONE,
         })
         .unwrap();
     let install_first = receiver.try_recv().unwrap();

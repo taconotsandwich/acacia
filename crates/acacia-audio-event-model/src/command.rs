@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::parameter_value::invalid;
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_core::AudioError;
 
 /// One action performed by a command instrument. Event references resolve to
@@ -19,7 +19,7 @@ pub enum EventCommand {
     StopEvent {
         event: String,
         #[serde(default)]
-        fade: Fade,
+        fade: AudioFade,
     },
     SetParameter {
         event: String,

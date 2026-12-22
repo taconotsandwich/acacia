@@ -1,4 +1,4 @@
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_core::RenderLimits;
 use acacia_audio_core::{AudioBusId, AudioVoiceId};
 use acacia_audio_mixer::command::{AudioCommand, VoiceStart};

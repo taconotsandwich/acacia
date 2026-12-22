@@ -41,11 +41,11 @@ fn group() -> AudioStateGroup {
         name: "music".into(),
         states: vec![entry("calm"), entry("fight"), entry("boss")],
         default_state: "calm".into(),
-        default_transition: Fade::linear(SLOW_FRAMES as f32 / 48_000.0),
+        default_transition: AudioFade::linear(SLOW_FRAMES as f32 / 48_000.0),
         transitions: vec![AudioStateTransition {
             from: "calm".into(),
             to: "fight".into(),
-            fade: Fade::linear(QUICK_FRAMES as f32 / 48_000.0),
+            fade: AudioFade::linear(QUICK_FRAMES as f32 / 48_000.0),
         }],
     }
 }
@@ -264,7 +264,7 @@ fn a_conflicting_definition_is_reported_and_clears_with_the_conflict() {
     let mut h = harness();
     let other = snapshot("fight", 2, -40.0);
     h.mixer.register_snapshot(&other).unwrap();
-    h.mixer.activate_snapshot("fight", Fade::NONE).unwrap();
+    h.mixer.activate_snapshot("fight", AudioFade::NONE).unwrap();
     h.events.set_audio_state("music", "fight").unwrap();
     h.tick();
     assert!(h.events.audio_state_error("music").is_some());
@@ -273,7 +273,7 @@ fn a_conflicting_definition_is_reported_and_clears_with_the_conflict() {
         Some("calm")
     );
 
-    h.mixer.deactivate_snapshot("fight", Fade::NONE).unwrap();
+    h.mixer.deactivate_snapshot("fight", AudioFade::NONE).unwrap();
     h.mixer.update_snapshots().unwrap();
     h.render(1);
     h.tick();

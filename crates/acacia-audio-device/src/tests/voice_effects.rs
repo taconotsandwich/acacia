@@ -1,5 +1,5 @@
 use crate::*;
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_core::AudioRenderState;
 
 use acacia_audio_clock::AudioEffectTargetKind;
@@ -154,7 +154,7 @@ fn live_pcm_voices_drain_effect_tails_after_the_producer_finishes() {
                 bus: AudioBusId(0),
                 volume: 1.0,
                 priority: 128,
-                fade_in: Fade::NONE,
+                fade_in: AudioFade::NONE,
             },
         )
         .unwrap();
@@ -206,7 +206,7 @@ fn pause_freezes_an_effect_tail_and_stop_cuts_it() {
     let monitor = h.audio.voice_monitor(voice).unwrap();
     h.audio.add_effect(voice, &delay(6.0)).unwrap();
     h.render::<2>();
-    h.audio.stop_at(voice, (19).into(), Fade::NONE).unwrap();
+    h.audio.stop_at(voice, (19).into(), AudioFade::NONE).unwrap();
     assert_eq!(h.render::<8>(), [0.0; 8]);
     assert_eq!(
         monitor.read(),

@@ -81,7 +81,7 @@ fn snapshots_touch_float_parameters_only_and_restore_their_base() {
         .unwrap();
     h.mixer.set_effect_param(effect, 1, 2).unwrap();
     h.mixer.register_snapshot(&override_gain(0.5)).unwrap();
-    h.mixer.activate_snapshot("override", Fade::NONE).unwrap();
+    h.mixer.activate_snapshot("override", AudioFade::NONE).unwrap();
     h.mixer.update_snapshots().unwrap();
     assert_eq!(h.render(), 1.0);
     h.mixer.set_effect_param(effect, 3, &[3][..]).unwrap();
@@ -91,7 +91,7 @@ fn snapshots_touch_float_parameters_only_and_restore_their_base() {
         invalid.effect_params[0].2 = index;
         assert!(h.mixer.register_snapshot(&invalid).is_err());
     }
-    h.mixer.deactivate_snapshot("override", Fade::NONE).unwrap();
+    h.mixer.deactivate_snapshot("override", AudioFade::NONE).unwrap();
     h.mixer.update_snapshots().unwrap();
     assert_eq!(h.render(), 6.0);
 }

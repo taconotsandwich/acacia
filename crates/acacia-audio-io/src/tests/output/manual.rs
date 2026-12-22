@@ -292,7 +292,7 @@ fn stop_reuses_consumed_delivery_storage_without_budget_headroom() {
             generation: control.current_generation(),
             command: AudioCommand::StopVoice {
                 voice_id: AudioVoiceId(1),
-                fade: acacia_audio_clock::Fade::NONE,
+                fade: acacia_audio_clock::AudioFade::NONE,
             },
         })
         .unwrap();

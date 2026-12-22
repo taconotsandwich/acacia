@@ -52,7 +52,7 @@ fn settle(h: &mut Harness) {
 #[test]
 fn stopping_the_source_during_the_hold_takes_the_destination_with_it() {
     let (mut h, id) = held(480);
-    h.events.stop(id, Fade::NONE).unwrap();
+    h.events.stop(id, AudioFade::NONE).unwrap();
     settle(&mut h);
     assert_eq!(h.events.state(id), EventState::Stopped);
     assert_eq!(h.events.instances.len(), 1);
@@ -140,7 +140,7 @@ fn the_source_id_controls_the_whole_chain() {
     h.render(block);
     assert!(h.render(block).iter().any(|sample| *sample > 0.0));
 
-    h.events.stop(id, Fade::NONE).unwrap();
+    h.events.stop(id, AudioFade::NONE).unwrap();
     settle(&mut h);
     assert_eq!(h.events.state(id), EventState::Stopped);
     assert_eq!(h.events.instances.len(), 1);

@@ -8,7 +8,7 @@ use acacia_audio_analysis::LoudnessAnalyzer;
 use acacia_audio_capture_api::{
     AudioCheckpointStatus, AudioCommandCaptureLog, AudioCommandCaptureOptions, CommandRecorder,
 };
-use acacia_audio_clock::{AudioScheduledTime, Fade, FadeShape};
+use acacia_audio_clock::{AudioFade, AudioScheduledTime, FadeShape};
 use acacia_audio_core::{
     AudioBusId, AudioChannelMixMatrix, AudioError, AudioMemory, AudioSpeakerLayout, AudioVoiceId, PreparedMixMatrix,
 };
@@ -285,7 +285,7 @@ fn a_scheduled_stop_with_a_negative_fade_is_refused_up_front() {
     live.send(AudioCommand::StopVoiceAt {
         voice_id: AudioVoiceId(1),
         at: AudioScheduledTime::DspSample(96),
-        fade: Fade {
+        fade: AudioFade {
             seconds: 0.001,
             shape: FadeShape::Linear,
         },
@@ -449,7 +449,7 @@ fn a_graph_replacement_pending_at_the_checkpoint_still_takes_over() {
         replacement: GraphReplacement::new(
             new,
             200,
-            Fade {
+            AudioFade {
                 seconds: 64.0 / 48_000.0,
                 shape: FadeShape::Linear,
             },

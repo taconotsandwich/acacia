@@ -1,6 +1,6 @@
 use super::*;
 use acacia_app::App;
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::Quantization;
 use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_event::{AudioEvents, AudioPlugin};
@@ -45,8 +45,8 @@ fn music_app() -> (App, acacia_audio_core::AudioEventId) {
             },
             ..Default::default()
         },
-        fade_in: Fade::NONE,
-        fade_out: Fade::NONE,
+        fade_in: AudioFade::NONE,
+        fade_out: AudioFade::NONE,
     };
     let event = events.create(Arc::new(definition)).unwrap();
     app.add_resource(events);

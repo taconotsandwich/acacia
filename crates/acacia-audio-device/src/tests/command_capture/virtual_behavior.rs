@@ -109,7 +109,7 @@ fn virtual_behavior_commands_replay_exactly() {
         run.render(160);
         let loud = high(&mut run);
         run.render(320);
-        run.audio.stop(loud, Fade::NONE).unwrap();
+        run.audio.stop(loud, AudioFade::NONE).unwrap();
         run.render(320);
         capture.stop();
         let log = capture.snapshot();
@@ -136,7 +136,7 @@ fn a_checkpoint_taken_while_away_returns_to_the_same_position() {
         let capture = run.audio.capture_commands(Default::default()).unwrap();
         run.samples.clear();
         run.render(160);
-        run.audio.stop(loud, Fade::NONE).unwrap();
+        run.audio.stop(loud, AudioFade::NONE).unwrap();
         run.render(256);
         let log = finish(run, capture);
         assert_eq!(log.status.unavailable, 0);
@@ -225,7 +225,7 @@ fn captured_cycle(behavior: VirtualBehavior, block: usize) -> Vec<f32> {
     render_cut(&mut run, COMMON_FRAMES, block);
     let loud = high(&mut run);
     render_cut(&mut run, COMMON_FRAMES, block);
-    run.audio.stop(loud, Fade::NONE).unwrap();
+    run.audio.stop(loud, AudioFade::NONE).unwrap();
     render_cut(&mut run, COMMON_FRAMES, block);
     capture.stop();
     let log = capture.snapshot();
@@ -272,9 +272,9 @@ fn threshold_fade(block: usize) -> Vec<f32> {
         .set_volume(
             voice,
             0.0,
-            Fade {
+            AudioFade {
                 seconds: 0.05,
-                ..Fade::NONE
+                ..AudioFade::NONE
             },
         )
         .unwrap();

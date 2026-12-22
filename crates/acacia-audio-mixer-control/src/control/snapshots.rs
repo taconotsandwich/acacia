@@ -16,7 +16,7 @@ impl<H: ControlHost> AudioMixer<H> {
         self.snapshots.is_active(name, self.clock.current_samples())
     }
 
-    pub fn activate_snapshot(&mut self, name: &str, fade: Fade) -> Result<(), AudioError> {
+    pub fn activate_snapshot(&mut self, name: &str, fade: AudioFade) -> Result<(), AudioError> {
         fade.validate()?;
         let snapshot = self
             .snapshot(name)
@@ -38,7 +38,7 @@ impl<H: ControlHost> AudioMixer<H> {
         Ok(())
     }
 
-    pub fn deactivate_snapshot(&mut self, name: &str, fade: Fade) -> Result<(), AudioError> {
+    pub fn deactivate_snapshot(&mut self, name: &str, fade: AudioFade) -> Result<(), AudioError> {
         fade.validate()?;
         self.snapshots
             .deactivate(name, self.clock.current_samples(), self.sample_rate(), fade)
@@ -142,7 +142,7 @@ impl<H: ControlHost> AudioMixer<H> {
         data: std::sync::Arc<AudioSnapshot>,
         start_at: acacia_audio_clock::AudioScheduledTime,
         intensity: f32,
-        fade: Fade,
+        fade: AudioFade,
     ) -> Result<(), AudioError> {
         fade.validate()?;
         self.validate_snapshot(&data)?;
@@ -156,7 +156,7 @@ impl<H: ControlHost> AudioMixer<H> {
         owner: acacia_audio_core::AudioEventId,
         name: &str,
         sample: u64,
-        fade: Fade,
+        fade: AudioFade,
     ) -> Result<u64, AudioError> {
         fade.validate()?;
         self.snapshots.release(name, owner, sample, self.sample_rate(), fade)
@@ -168,7 +168,7 @@ impl<H: ControlHost> AudioMixer<H> {
         name: &str,
         sample: u64,
         intensity: f32,
-        fade: Fade,
+        fade: AudioFade,
     ) -> Result<(), AudioError> {
         self.snapshots
             .set_intensity(name, owner, sample, self.sample_rate(), intensity, fade)

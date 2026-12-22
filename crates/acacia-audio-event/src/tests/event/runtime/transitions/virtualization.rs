@@ -20,7 +20,7 @@ fn capacity_eviction_of_a_pending_destination_cancels_it_and_retires_its_old_sou
         16,
     );
     let mut data = with_transition(false);
-    data.timeline.transitions[0].fade = Fade::NONE;
+    data.timeline.transitions[0].fade = AudioFade::NONE;
     let id = begin(&mut h, data);
     let original = h.events.instance(id).unwrap().voices[0].monitor.clone();
     h.events.trigger_transition(id, "to-chorus", None).unwrap();
@@ -151,7 +151,7 @@ fn virtual_crossfades_and_bridges_keep_timeline_markers_and_promote_at_the_live_
             assert_eq!(markers, [(1, start), (2, start + 48)]);
             let level = 0.125 * std::f32::consts::FRAC_1_SQRT_2;
             assert!(output.iter().all(|sample| (*sample - level).abs() < 1e-6));
-            h.audio.stop(blocker, Fade::NONE).unwrap();
+            h.audio.stop(blocker, AudioFade::NONE).unwrap();
             let output = h.render(1);
             h.tick();
             let level = 0.5 * std::f32::consts::FRAC_1_SQRT_2;

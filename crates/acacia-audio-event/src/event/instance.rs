@@ -1,4 +1,4 @@
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_event_model::event::AudioEventInternal as _;
@@ -90,7 +90,7 @@ pub struct EventInstance {
     pub(super) initial_markers_sent: bool,
     pub(super) spawned: u32,
     pub(super) next_spawn: f64,
-    pub(super) stop_fade: Fade,
+    pub(super) stop_fade: AudioFade,
     pub(super) programmer_clip: Option<AudioClip>,
     pub(super) programmer_requested: bool,
     pub(super) error: Option<String>,
@@ -103,7 +103,7 @@ pub struct EventInstance {
 
 impl EventInstance {
     /// Fade of the next voice: a crossfade the parent asked for, else `fade_in`.
-    pub(super) fn entry_fade(&self) -> Fade {
+    pub(super) fn entry_fade(&self) -> AudioFade {
         self.nested.entry_fade.unwrap_or(self.definition.fade_in)
     }
 
@@ -186,7 +186,7 @@ impl EventInstance {
             initial_markers_sent: false,
             spawned: 0,
             next_spawn: 0.0,
-            stop_fade: Fade::NONE,
+            stop_fade: AudioFade::NONE,
             programmer_clip: None,
             programmer_requested: false,
             error: None,

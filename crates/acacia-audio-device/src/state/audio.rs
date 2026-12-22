@@ -4,7 +4,7 @@ use std::ops::{Range, RangeInclusive};
 
 use acacia_audio_analysis::EnvelopeOptions;
 use acacia_audio_clock::{
-    AudioEffect, AudioScheduledTime, AudioSendTap, AudioSessionState, AutomationPoint, ClockAutomationTarget, Fade,
+    AudioEffect, AudioFade, AudioScheduledTime, AudioSendTap, AudioSessionState, AutomationPoint, ClockAutomationTarget,
 };
 use acacia_audio_codec::stream::buffers::{StreamBufferOptions, StreamBufferStatus};
 use acacia_audio_core::{
@@ -95,11 +95,11 @@ impl Audio {
         self.state.key_off(voice_id)
     }
 
-    pub fn stop(&mut self, voice_id: AudioVoiceId, fade: Fade) -> Result<(), AudioError> {
+    pub fn stop(&mut self, voice_id: AudioVoiceId, fade: AudioFade) -> Result<(), AudioError> {
         self.state.stop(voice_id, fade)
     }
 
-    pub fn stop_at(&self, voice_id: AudioVoiceId, at: AudioScheduledTime, fade: Fade) -> Result<(), AudioError> {
+    pub fn stop_at(&self, voice_id: AudioVoiceId, at: AudioScheduledTime, fade: AudioFade) -> Result<(), AudioError> {
         self.state.stop_at(voice_id, at, fade)
     }
 
@@ -111,7 +111,7 @@ impl Audio {
         self.state.resume(voice_id)
     }
 
-    pub fn set_volume(&mut self, voice_id: AudioVoiceId, volume: f32, fade: Fade) -> Result<(), AudioError> {
+    pub fn set_volume(&mut self, voice_id: AudioVoiceId, volume: f32, fade: AudioFade) -> Result<(), AudioError> {
         self.state.set_volume(voice_id, volume, fade)
     }
 
@@ -752,7 +752,7 @@ impl Audio {
         self.state.set_time_stretch(voice_id, options)
     }
 
-    pub fn set_tape_speed(&mut self, voice_id: AudioVoiceId, speed: f32, ramp: Fade) -> Result<(), AudioError> {
+    pub fn set_tape_speed(&mut self, voice_id: AudioVoiceId, speed: f32, ramp: AudioFade) -> Result<(), AudioError> {
         self.state.set_tape_speed(voice_id, speed, ramp)
     }
 
@@ -765,7 +765,7 @@ impl Audio {
         voice: AudioVoiceId,
         graph: &AudioSourceGraph,
         at: u64,
-        fade: Fade,
+        fade: AudioFade,
     ) -> Result<(), AudioError> {
         self.state.replace_graph(voice, graph, at, fade)
     }

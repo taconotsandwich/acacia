@@ -7,7 +7,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
-use acacia_audio::{AudioEvent, AudioMixerSettings, EventCommand, Fade, FadeShape, Instrument, TimelineAction};
+use acacia_audio::{AudioEvent, AudioFade, AudioMixerSettings, EventCommand, FadeShape, Instrument, TimelineAction};
 
 use super::super::instrument_edit::{
     KIND_COMMAND, KIND_MULTI, KIND_NESTED, KIND_PROGRAMMER, KIND_SINGLE, KIND_SNAPSHOT, SENDS, apply_click, apply_text,
@@ -70,7 +70,7 @@ fn a_command_keeps_what_its_kinds_share_and_each_validates() {
     apply_text(&mut event, COMMAND_FADE, "0.5 ease_out").unwrap();
     let stop = EventCommand::StopEvent {
         event: "target".to_owned(),
-        fade: Fade {
+        fade: AudioFade {
             seconds: 0.5,
             shape: FadeShape::EaseOut,
         },
@@ -216,7 +216,7 @@ fn dependencies_name_nested_events_command_targets_and_snapshots() {
         },
         EventCommand::StopEvent {
             event: "target".to_owned(),
-            fade: Fade::NONE,
+            fade: AudioFade::NONE,
         },
         EventCommand::SetParameter {
             event: "target".to_owned(),

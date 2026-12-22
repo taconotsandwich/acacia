@@ -152,7 +152,7 @@ impl AudioInputSession {
     pub fn stop_monitor(
         &mut self,
         audio: &mut impl MonitorHost,
-        fade: acacia_audio_clock::Fade,
+        fade: acacia_audio_clock::AudioFade,
     ) -> Result<(), AudioError> {
         self.lock().stop_monitor(audio, fade)
     }

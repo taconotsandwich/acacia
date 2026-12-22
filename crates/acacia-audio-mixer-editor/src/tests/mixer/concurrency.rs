@@ -1,7 +1,7 @@
 //! Concurrency groups: what a plan writes, how a group reads, and what conflicts.
 
 use acacia_audio::{
-    AudioEvent, AudioMixerSettings, ConcurrencyDucking, ConcurrencyRule, ConcurrencySettings, DuckingMode, Fade,
+    AudioEvent, AudioFade, AudioMixerSettings, ConcurrencyDucking, ConcurrencyRule, ConcurrencySettings, DuckingMode,
     FadeShape,
 };
 use acacia_audio_mixer::config::ConcurrencyGroupConfig;
@@ -25,7 +25,7 @@ const SETTINGS: ConcurrencySettings = ConcurrencySettings {
     rule: ConcurrencyRule::StopOldest,
     limit_to_owner: true,
     retrigger_seconds: 0.25,
-    steal_fade: Fade {
+    steal_fade: AudioFade {
         seconds: 0.5,
         shape: FadeShape::SCurve,
     },
@@ -215,7 +215,7 @@ fn settings_that_work_against_each_other_show() {
         (ConcurrencySettings { max_count: 9, ..quiet }, "above the 8 voices"),
         (
             ConcurrencySettings {
-                steal_fade: Fade {
+                steal_fade: AudioFade {
                     seconds: 0.5,
                     shape: FadeShape::Linear,
                 },

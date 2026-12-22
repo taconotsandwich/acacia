@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::{AudioClip, AudioError, AudioMemoryCategory};
 
@@ -30,7 +30,7 @@ fn group_receipts_keep_their_admitted_storage_after_playback_owners_drop() {
                     &layers,
                     false,
                     false,
-                    Fade::NONE,
+                    AudioFade::NONE,
                     Default::default(),
                     acacia_audio_mixer::event::TransitionLatePolicy::WaitForReady,
                     false,
@@ -151,7 +151,7 @@ fn voice_storage_refusal_precedes_every_start_path() {
                             bus: acacia_audio_core::AudioBusId(0),
                             volume: 1.0,
                             priority: 128,
-                            fade_in: Fade::NONE,
+                            fade_in: AudioFade::NONE,
                         },
                     )
                     .map(drop)
@@ -245,7 +245,7 @@ fn rejected_transition_restores_sources_and_does_not_retain_table_growth() {
             &[(&clip, options.clone()), (&clip, options.clone())],
             false,
             false,
-            Fade::linear(0.1),
+            AudioFade::linear(0.1),
             Default::default(),
             acacia_audio_mixer::event::TransitionLatePolicy::WaitForReady,
             overlap,
@@ -329,7 +329,7 @@ fn transition_payload_budget_failure_restores_sources_and_retry_keeps_storage_un
                 &layers,
                 false,
                 false,
-                Fade::linear(0.01),
+                AudioFade::linear(0.01),
                 Default::default(),
                 acacia_audio_mixer::event::TransitionLatePolicy::WaitForReady,
                 false,

@@ -8,7 +8,7 @@ use crate::command_capture::RecordedAudioCommand;
 use crate::command_capture::RecordedSource;
 use crate::source_graph::AudioSourceGraphDefinition;
 use crate::source_graph::SourceGraphNodeKind;
-use acacia_audio_core::clip::Waveform;
+use acacia_audio_core::clip::AudioWaveform;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_effects::effects::AudioEffectKind;
 use acacia_audio_effects::effects::AudioProcessorSnapshotError;
@@ -53,7 +53,7 @@ fn edge(definition: &mut AudioSourceGraphDefinition, from: u32, out: &str, to: u
     definition.connect(GraphPin::new(from, out), GraphPin::new(to, input));
 }
 
-fn oscillator(waveform: Waveform) -> AudioSourceGraphDefinition {
+fn oscillator(waveform: AudioWaveform) -> AudioSourceGraphDefinition {
     let mut definition = AudioSourceGraphDefinition::default();
     definition
         .node(
@@ -131,11 +131,11 @@ fn round_trip(source: &AudioSourceGraph, original: &mut GraphRenderer) {
 #[test]
 fn command_capture_graph_history_preserves_oscillators_and_every_builtin_effect() {
     for waveform in [
-        Waveform::Sine,
-        Waveform::Square,
-        Waveform::Triangle,
-        Waveform::Sawtooth,
-        Waveform::Noise,
+        AudioWaveform::Sine,
+        AudioWaveform::Square,
+        AudioWaveform::Triangle,
+        AudioWaveform::Sawtooth,
+        AudioWaveform::Noise,
     ] {
         let source = prepare(&oscillator(waveform));
         round_trip(
@@ -152,7 +152,7 @@ fn command_capture_graph_history_preserves_oscillators_and_every_builtin_effect(
         let Ok(effect) = AudioEffectConfig::for_kind(kind) else {
             continue;
         };
-        let mut definition = oscillator(Waveform::Sine);
+        let mut definition = oscillator(AudioWaveform::Sine);
         definition.node(
             3,
             SourceGraphNodeKind::Effect {
@@ -178,7 +178,7 @@ fn command_capture_graph_history_preserves_oscillators_and_every_builtin_effect(
 
 #[test]
 fn command_capture_graph_history_preserves_typed_delays_hold_and_trigger_phase() {
-    let mut definition = oscillator(Waveform::Sawtooth);
+    let mut definition = oscillator(AudioWaveform::Sawtooth);
     definition
         .node(
             3,
@@ -298,7 +298,7 @@ fn command_capture_graph_history_preserves_fractional_clips_grains_and_tail_drai
 #[test]
 fn command_capture_replays_already_processed_graph_commands_and_subsequent_controls() {
     let mut run = Run::new();
-    let source = prepare(&oscillator(Waveform::Sawtooth));
+    let source = prepare(&oscillator(AudioWaveform::Sawtooth));
     let mut renderer = run.audio.prepare_graph(&source).unwrap();
     let mut control = renderer.control.take().unwrap();
     control.send("frequency", Some(GraphValue::Float(973.713)), 0).unwrap();
@@ -325,7 +325,7 @@ fn command_capture_replays_already_processed_graph_commands_and_subsequent_contr
 
 #[test]
 fn command_capture_graph_history_preserves_pending_controls_without_releasing_credits() {
-    let source = prepare(&oscillator(Waveform::Sine));
+    let source = prepare(&oscillator(AudioWaveform::Sine));
     let mut renderer = acacia_audio_mixer::graph_runtime::instantiate_source_graph(
         &source,
         None,

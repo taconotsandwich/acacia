@@ -1,7 +1,7 @@
 use crate::AudioState;
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_core::AudioVoiceId;
-use acacia_audio_core::{AudioError, Waveform};
+use acacia_audio_core::{AudioError, AudioWaveform};
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_voice::{voice::oscillator::AudioOscillatorOptions, voice::oscillator::Oscillator};
@@ -22,11 +22,11 @@ fn live_retuning_preserves_phase_and_every_waveform_stays_finite() {
     });
     assert!((oscillator.sample(48_000, 1.0) - 0.5).abs() < 1e-6);
     for waveform in [
-        Waveform::Sine,
-        Waveform::Square,
-        Waveform::Sawtooth,
-        Waveform::Triangle,
-        Waveform::Noise,
+        AudioWaveform::Sine,
+        AudioWaveform::Square,
+        AudioWaveform::Sawtooth,
+        AudioWaveform::Triangle,
+        AudioWaveform::Noise,
     ] {
         for frequency in [0.01, 440.0, 23_999.0] {
             let mut oscillator = Oscillator::new(AudioOscillatorOptions {
@@ -48,7 +48,7 @@ mod quality;
 
 #[test]
 fn retuning_across_harmonic_boundaries_preserves_the_waveform() {
-    for waveform in [Waveform::Sawtooth, Waveform::Square, Waveform::Triangle] {
+    for waveform in [AudioWaveform::Sawtooth, AudioWaveform::Square, AudioWaveform::Triangle] {
         let mut oscillator = Oscillator::new(AudioOscillatorOptions {
             waveform,
             ..Default::default()
@@ -82,7 +82,7 @@ fn starting_and_changing_bandlimited_shapes_do_not_allocate_on_the_callback() {
     let voice = audio
         .play_oscillator(
             AudioOscillatorOptions {
-                waveform: Waveform::Sawtooth,
+                waveform: AudioWaveform::Sawtooth,
                 ..Default::default()
             },
             &AudioPlayOptions::default(),
@@ -94,7 +94,7 @@ fn starting_and_changing_bandlimited_shapes_do_not_allocate_on_the_callback() {
         mixer.render(&mut output, 31, 1, 48_000);
     });
     assert_eq!((first.allocations, first.deallocations), (0, 0));
-    for waveform in [Waveform::Square, Waveform::Triangle, Waveform::Sawtooth] {
+    for waveform in [AudioWaveform::Square, AudioWaveform::Triangle, AudioWaveform::Sawtooth] {
         audio
             .set_oscillator(
                 voice,
@@ -174,7 +174,7 @@ fn oscillator_voice_supports_scheduling_pause_retune_and_stop() {
     apply(&mut mixer, &rx);
     assert!((render(&mut mixer, 1)[0] - 0.5).abs() < 1e-6);
     assert_eq!(audio.oscillator(voice).unwrap().frequency, 2000.0);
-    audio.stop(voice, Fade::NONE).unwrap();
+    audio.stop(voice, AudioFade::NONE).unwrap();
     apply(&mut mixer, &rx);
     assert!(render(&mut mixer, 20).iter().all(|sample| *sample == 0.0));
 }
@@ -287,7 +287,7 @@ fn phase_reset_applies_to_scheduled_paused_and_playing_voices_without_seeking() 
 #[test]
 fn phase_reset_preserves_noise_sequence_and_rejects_invalid_values_without_commands() {
     let options = AudioOscillatorOptions {
-        waveform: Waveform::Noise,
+        waveform: AudioWaveform::Noise,
         noise_seed: 123,
         ..Default::default()
     };
@@ -321,7 +321,7 @@ fn phase_reset_preserves_noise_sequence_and_rejects_invalid_values_without_comma
 #[test]
 fn oscillator_snapshot_rejects_invalid_state_without_changing_playback() {
     let options = AudioOscillatorOptions {
-        waveform: Waveform::Noise,
+        waveform: AudioWaveform::Noise,
         ..Default::default()
     };
     let mut oscillator = Oscillator::new(options);

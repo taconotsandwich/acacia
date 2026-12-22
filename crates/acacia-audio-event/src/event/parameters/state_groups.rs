@@ -7,8 +7,8 @@ use acacia_loader::Handle;
 use serde::{Deserialize, Serialize};
 
 use crate::event::runtime::AudioEvents;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::AudioScheduledTime;
-use acacia_audio_clock::Fade;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_device::AudioMixer;
@@ -105,9 +105,9 @@ impl StateGroupRow {
     }
 
     /// Entering the first state is not a transition: the mix starts in it.
-    fn fade_to_requested(&self) -> Fade {
+    fn fade_to_requested(&self) -> AudioFade {
         let Some(from) = &self.applied else {
-            return Fade::NONE;
+            return AudioFade::NONE;
         };
         self.group
             .transitions

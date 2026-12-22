@@ -3,7 +3,7 @@ use crate::command::transition::ActiveVoiceInternal;
 use crate::mixer::state::MixerEngineInternal;
 use crate::mixer::state::delivery::MixerDeliveryInternal;
 use crate::*;
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::AudioVoiceId;
 use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
@@ -114,7 +114,7 @@ fn a_transition_voice_built_before_its_route_delivers_each_marker_once() {
                 at: 0,
                 fade_at: None,
                 fade_ready: false,
-                fade: Fade::NONE,
+                fade: AudioFade::NONE,
                 late_policy: crate::TransitionLatePolicy::WaitForReady,
                 overlap: false,
                 bridge: None,

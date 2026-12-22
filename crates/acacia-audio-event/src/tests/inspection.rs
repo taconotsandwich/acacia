@@ -1,4 +1,4 @@
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_core::{AudioBusId, clip::AudioClip};
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 
@@ -142,8 +142,8 @@ fn inspection_discovers_event_definitions_globals_readonly_and_clock_without_con
         parameters: Vec::new(),
         automation: Vec::new(),
         timeline: Timeline::default(),
-        fade_in: Fade::NONE,
-        fade_out: Fade::NONE,
+        fade_in: AudioFade::NONE,
+        fade_out: AudioFade::NONE,
     };
     definition.parameters = vec![
         AudioEventParameterInfo {

@@ -37,8 +37,8 @@ fn rule(from: MusicRuleMatch, to: MusicRuleMatch, sync: MusicSync) -> MusicTrans
         from,
         to,
         sync,
-        fade_out: Fade::NONE,
-        fade_in: Fade::NONE,
+        fade_out: AudioFade::NONE,
+        fade_in: AudioFade::NONE,
         bridge: None,
         destination_marker: None,
     }
@@ -323,8 +323,8 @@ fn with_no_rule_the_music_moves_at_once() {
 #[test]
 fn the_fades_of_a_rule_cross_at_its_sync_point() {
     let mut fading = rule(ANY, ANY, MusicSync::NextBeat);
-    fading.fade_out = Fade::linear(0.1);
-    fading.fade_in = Fade::linear(0.1);
+    fading.fade_out = AudioFade::linear(0.1);
+    fading.fade_in = AudioFade::linear(0.1);
     for block in BLOCKS {
         let mut h = harness();
         silent(&mut h, "stone", SECOND);
@@ -437,8 +437,8 @@ fn the_fades_of_a_rule_cross_at_both_ends_of_its_bridge() {
         let Instrument::MusicSwitch(switch) = &mut data.instrument else {
             unreachable!()
         };
-        switch.rules[0].fade_out = Fade::linear(0.1);
-        switch.rules[0].fade_in = Fade::linear(0.1);
+        switch.rules[0].fade_out = AudioFade::linear(0.1);
+        switch.rules[0].fade_in = AudioFade::linear(0.1);
         let (_, output) = move_at(&mut h, data, 9_600, "stone", 48_000 + 4_800, block);
         about(&output, BEAT, 0.0, "coming in");
         about(&output, BEAT + 2_400, 0.25, "coming in");
@@ -541,7 +541,7 @@ fn a_stopped_switch_starts_again_from_its_default_label() {
     let data = every_move(MusicSync::NextBeat);
     let (root, _) = move_at(&mut h, data, 9_600, "stone", BEAT, 480);
     assert_eq!(child_name(&h, root).as_deref(), Some("stone"));
-    h.events.stop(root, Fade::NONE).unwrap();
+    h.events.stop(root, AudioFade::NONE).unwrap();
     settle(&mut h);
     assert_eq!(h.events.state(root), EventState::Stopped);
 

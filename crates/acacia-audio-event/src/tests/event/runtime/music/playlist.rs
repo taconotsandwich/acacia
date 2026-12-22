@@ -455,7 +455,7 @@ fn an_endless_playlist_stays_flat_and_keeps_its_memory() {
         );
     }
     assert_eq!(h.events.state(id), EventState::Playing);
-    h.events.stop(id, Fade::NONE).unwrap();
+    h.events.stop(id, AudioFade::NONE).unwrap();
     for _ in 0..4 {
         h.tick();
         h.render(block);

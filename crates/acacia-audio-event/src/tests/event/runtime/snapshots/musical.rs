@@ -47,7 +47,7 @@ fn changing_intensity_before_the_boundary_keeps_its_musical_schedule() {
     asset(&mut h, "duck.acaciadata", 0.1, 0.0);
     tone(&mut h);
     let id = quantized(&mut h);
-    h.events.set_snapshot_intensity(id, 0.5, Fade::NONE).unwrap();
+    h.events.set_snapshot_intensity(id, 0.5, AudioFade::NONE).unwrap();
     h.tick();
     h.beat.set_bpm(60.0).unwrap();
     let at = h.beat.sample_for_beat(1.0 / 480.0);
@@ -65,7 +65,7 @@ fn cancelling_before_a_retimed_snapshot_start_keeps_the_bus_unaffected_and_relea
     let id = quantized(&mut h);
     h.beat.set_bpm(60.0).unwrap();
     h.render(1);
-    h.events.stop(id, Fade::linear(0.01)).unwrap();
+    h.events.stop(id, AudioFade::linear(0.01)).unwrap();
     h.tick();
     level(&h.render(200), 0.0);
     h.tick();
@@ -91,7 +91,7 @@ fn covered_snapshot_ramps_also_freeze_when_their_boundary_is_rendered() {
         fade_out_seconds: 0.0,
     };
     h.mixer.register_snapshot(&covering).unwrap();
-    h.mixer.activate_snapshot("cover", Fade::NONE).unwrap();
+    h.mixer.activate_snapshot("cover", AudioFade::NONE).unwrap();
     h.mixer.update_snapshots().unwrap();
     h.beat.set_bpm(60.0).unwrap();
     let mut delayed = None;
@@ -104,7 +104,7 @@ fn covered_snapshot_ramps_also_freeze_when_their_boundary_is_rendered() {
     }
     level(&h.render(60), -3.0);
     h.engine.apply_command(delayed.unwrap()).unwrap();
-    h.mixer.deactivate_snapshot("cover", Fade::NONE).unwrap();
+    h.mixer.deactivate_snapshot("cover", AudioFade::NONE).unwrap();
     h.mixer.update_snapshots().unwrap();
     level(&h.render(1), -12.0);
     assert_eq!(
@@ -131,7 +131,7 @@ fn musical_snapshot_render_and_retirement_do_not_allocate_or_free() {
     assert_eq!(operations, MemoryOperations::default());
     h.engine.advance_clock(64);
     h.engine.drain_reclaims();
-    h.events.stop(id, Fade::NONE).unwrap();
+    h.events.stop(id, AudioFade::NONE).unwrap();
     h.tick();
     let operations = measure_memory_operations(|| {
         while let Ok(command) = h.receiver.try_recv() {

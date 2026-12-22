@@ -7,7 +7,8 @@ use std::sync::Arc;
 use acacia_app::App;
 use acacia_audio::{
     Audio, AudioBankAsset, AudioClip, AudioError, AudioEvent, AudioEventId, AudioEventParameterFlags, AudioEvents,
-    AudioMixerSettings, AudioPlugin, EventInstance, EventState, Fade, Instrument, Quantization, engine::AudioState,
+    AudioFade, AudioMixerSettings, AudioPlugin, EventInstance, EventState, Instrument, Quantization,
+    engine::AudioState,
 };
 use acacia_audio_event_model::dialogue::DialogueEvent;
 use acacia_loader::AssetLoaderPlugin;
@@ -125,7 +126,7 @@ fn start_once(
     let pick = played(&app.world.resource::<AudioEvents>(), root, lines)?;
     app.world
         .resource_mut::<AudioEvents>()
-        .stop(root, Fade::NONE)
+        .stop(root, AudioFade::NONE)
         .map_err(text)?;
     for _ in 0..STOP_ROUNDS {
         app.update();

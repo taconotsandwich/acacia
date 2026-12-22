@@ -1,4 +1,4 @@
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 
 use super::*;
@@ -283,14 +283,14 @@ fn transpose_modulation_advances_through_stream_starvation_and_tape_stop() {
                 .unwrap();
             if wait {
                 if !streaming {
-                    f.audio.set_tape_speed(f.voice, 0.0, Fade::NONE).unwrap();
+                    f.audio.set_tape_speed(f.voice, 0.0, AudioFade::NONE).unwrap();
                 }
                 let mut silence = vec![0.0; 4_096];
                 f.render(&mut silence, 127);
                 assert!(silence.iter().all(|x| *x == 0.0));
                 assert_eq!(f.audio.voice_monitor(f.voice).unwrap().position_seconds(), 0.0);
                 if !streaming {
-                    f.audio.set_tape_speed(f.voice, 1.0, Fade::NONE).unwrap();
+                    f.audio.set_tape_speed(f.voice, 1.0, AudioFade::NONE).unwrap();
                 }
             }
             if let Some(stream) = stream.as_mut() {

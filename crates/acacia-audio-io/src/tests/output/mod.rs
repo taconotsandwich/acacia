@@ -282,7 +282,7 @@ fn stale_commands_are_reclaimed_while_new_generation_commands_apply() {
             generation: old_generation,
             command: acacia_audio_mixer::command::AudioCommand::StopVoice {
                 voice_id: acacia_audio_core::AudioVoiceId(2),
-                fade: acacia_audio_clock::Fade::NONE,
+                fade: acacia_audio_clock::AudioFade::NONE,
             },
         })
         .unwrap();

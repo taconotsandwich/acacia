@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_core::AudioVoiceId;
 use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_mixer::command::AudioCommand;
@@ -142,7 +142,7 @@ fn component_cleanup_frees_voices() {
         if let AudioCommand::StopVoice { voice_id, fade } = cmd {
             stop_count += 1;
             stopped_ids.push(voice_id);
-            assert_eq!(fade, Fade::NONE);
+            assert_eq!(fade, AudioFade::NONE);
         }
     }
     assert_eq!(stop_count, 2);

@@ -1,5 +1,5 @@
 use crate::*;
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_core::{
     AudioBusId, AudioVoiceId, channels::AudioSpeakerLayout, channels::Speaker, clip::AudioClip, clip::AudioClipData,
 };
@@ -130,7 +130,7 @@ fn voice_and_bus_recordings_share_tap_slots_and_keep_their_distinct_mix_points()
         .apply_command(AudioCommand::SetBusVolume {
             bus: AudioBusId(0),
             volume: 0.5,
-            fade: Fade::NONE,
+            fade: AudioFade::NONE,
         })
         .unwrap();
     h.render(4);
@@ -176,7 +176,7 @@ fn voice_pcm_is_isolated_after_effects_gain_and_pan_before_bus_volume() {
         .apply_command(AudioCommand::SetBusVolume {
             bus: AudioBusId(0),
             volume: 0.1,
-            fade: Fade::NONE,
+            fade: AudioFade::NONE,
         })
         .unwrap();
     let mut first = h.audio.subscribe_pcm(voice, AudioPcmOptions::default()).unwrap();
@@ -227,7 +227,7 @@ fn pause_and_seek_preserve_clock_gaps_and_stop_finishes_immediately() {
     h.render(4);
     assert!(!reader.read(&mut [0.0; 8]).unwrap().discontinuous);
     assert!(reader.read(&mut [0.0; 8]).unwrap().discontinuous);
-    h.audio.stop(voice, Fade::NONE).unwrap();
+    h.audio.stop(voice, AudioFade::NONE).unwrap();
     h.drain();
     assert!(reader.status().finished);
     assert!(h.audio.subscribe_pcm(voice, AudioPcmOptions::default()).is_err());

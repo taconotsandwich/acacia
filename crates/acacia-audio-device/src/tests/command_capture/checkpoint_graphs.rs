@@ -6,7 +6,7 @@ use acacia_audio_capture_api::AudioCheckpointStatus;
 use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_core::clip::AudioCodec;
-use acacia_audio_core::clip::Waveform;
+use acacia_audio_core::clip::AudioWaveform;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_source_graph::AudioSourceGraph;
@@ -92,7 +92,7 @@ fn command_capture_checkpoint_preserves_running_scheduled_and_paused_graphs() {
         (
             SourceGraphNodeKind::Oscillator {
                 options: AudioOscillatorOptions {
-                    waveform: Waveform::Noise,
+                    waveform: AudioWaveform::Noise,
                     noise_seed: 931,
                     ..Default::default()
                 },
@@ -122,7 +122,7 @@ fn command_capture_checkpoint_preserves_running_scheduled_and_paused_graphs() {
                     &source,
                     &AudioPlayOptions {
                         playback_rate: 0.713,
-                        fade_in: Fade::linear(0.017),
+                        fade_in: AudioFade::linear(0.017),
                         ..Default::default()
                     },
                 )
@@ -232,7 +232,7 @@ fn command_capture_checkpoint_retains_graph_assets_after_live_owners_are_release
         run.samples.clear();
         run.render(313);
         assert!(run.samples.iter().any(|sample| sample.abs() > 0.01));
-        run.audio.stop(AudioVoiceId(71), Fade::NONE).unwrap();
+        run.audio.stop(AudioVoiceId(71), AudioFade::NONE).unwrap();
         run.render(17);
         capture.stop();
         let expected = std::mem::take(&mut run.samples);

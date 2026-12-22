@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::ChildOptions;
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_core::AudioError;
 use acacia_audio_mixer::event::parameter::AudioEventParameterInfo;
 use acacia_audio_mixer::event::parameter::labeled_parameter;
@@ -23,7 +23,7 @@ pub struct SwitchContainer {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default_event: Option<String>,
     #[serde(default)]
-    pub crossfade: Fade,
+    pub crossfade: AudioFade,
     #[serde(default, skip_serializing_if = "ChildOptions::is_default")]
     pub child: ChildOptions,
 }

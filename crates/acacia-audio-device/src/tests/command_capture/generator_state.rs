@@ -1,7 +1,7 @@
 use super::*;
 use crate::command_capture::AudioCommandReplay;
 use crate::command_capture::RecordedSource;
-use acacia_audio_core::clip::Waveform;
+use acacia_audio_core::clip::AudioWaveform;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_voice::voice::granular::GrainEnvelope;
@@ -11,11 +11,11 @@ use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
 #[test]
 fn command_capture_checkpoint_preserves_generator_phase_random_state_and_live_controls() {
     for waveform in [
-        Waveform::Sine,
-        Waveform::Square,
-        Waveform::Sawtooth,
-        Waveform::Triangle,
-        Waveform::Noise,
+        AudioWaveform::Sine,
+        AudioWaveform::Square,
+        AudioWaveform::Sawtooth,
+        AudioWaveform::Triangle,
+        AudioWaveform::Noise,
     ] {
         for scheduled in [false, true] {
             let mut run = Run::new();
@@ -31,7 +31,7 @@ fn command_capture_checkpoint_preserves_generator_phase_random_state_and_live_co
                     &AudioPlayOptions {
                         playback_rate: 0.731,
                         start_at: scheduled.then(|| 277.into()),
-                        fade_in: Fade::linear(0.013),
+                        fade_in: AudioFade::linear(0.013),
                         ..Default::default()
                     },
                 )
@@ -58,14 +58,14 @@ fn command_capture_checkpoint_preserves_generator_phase_random_state_and_live_co
                 .set_oscillator(
                     id,
                     AudioOscillatorOptions {
-                        waveform: Waveform::Noise,
+                        waveform: AudioWaveform::Noise,
                         noise_seed: 219,
                         ..options
                     },
                 )
                 .unwrap();
             run.render(127);
-            run.audio.stop(id, Fade::linear(0.001)).unwrap();
+            run.audio.stop(id, AudioFade::linear(0.001)).unwrap();
             run.render(101);
             checkpoint::finish(run, capture);
         }
@@ -86,7 +86,7 @@ fn command_capture_checkpoint_preserves_paused_and_virtual_generator_voices() {
             run.audio
                 .play_oscillator(
                     AudioOscillatorOptions {
-                        waveform: Waveform::Noise,
+                        waveform: AudioWaveform::Noise,
                         noise_seed: 919 + index,
                         ..Default::default()
                     },
@@ -105,9 +105,9 @@ fn command_capture_checkpoint_preserves_paused_and_virtual_generator_voices() {
     run.samples.clear();
     run.render(53);
     run.audio.resume(voices[2]).unwrap();
-    run.audio.stop(voices[1], Fade::NONE).unwrap();
+    run.audio.stop(voices[1], AudioFade::NONE).unwrap();
     run.render(71);
-    run.audio.stop(voices[2], Fade::NONE).unwrap();
+    run.audio.stop(voices[2], AudioFade::NONE).unwrap();
     run.render(113);
     checkpoint::finish(run, capture);
 }

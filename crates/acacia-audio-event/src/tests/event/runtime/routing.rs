@@ -79,7 +79,7 @@ fn authored_sends_start_atomically_with_modulation_and_live_edits_survive_restar
         .unwrap();
     h.tick();
     assert_level(&h.render(8), 0.125);
-    h.events.stop(id, Fade::NONE).unwrap();
+    h.events.stop(id, AudioFade::NONE).unwrap();
     h.tick();
     h.render(1);
     h.tick();

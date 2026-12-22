@@ -1,4 +1,4 @@
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_core::ConcurrencyOptions;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_mixer::{
@@ -119,7 +119,7 @@ pub struct Concurrency {
     pub listeners: acacia_audio_spatial::spatial::listeners::ListenerSet,
     pub(super) settings: Table<String, GroupSettings>,
     pub members: Table<ConcurrencyPlayback, Member>,
-    pub forced_stops: Table<ConcurrencyPlayback, Fade>,
+    pub forced_stops: Table<ConcurrencyPlayback, AudioFade>,
     pub(super) ducking_scratch: acacia_audio_core::memory::vector::DspVec<super::ducking::DuckCandidate>,
     history: Table<(u64, u64), u64>,
     next_group: u64,

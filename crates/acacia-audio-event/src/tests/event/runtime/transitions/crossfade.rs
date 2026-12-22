@@ -101,7 +101,7 @@ fn overlapping_sources_follow_pause_volume_resume_and_stop() {
         h.tick();
         assert_eq!(h.engine.active_voices.len(), 4);
         if stop {
-            h.events.stop(id, Fade::NONE).unwrap();
+            h.events.stop(id, AudioFade::NONE).unwrap();
         } else {
             h.events.resume(id).unwrap();
         }
@@ -156,7 +156,7 @@ fn crossfade_keeps_its_deadline_when_a_destination_must_be_virtual() {
     assert!(h.engine.active_voices.contains_key(&unrelated));
     assert_eq!(h.events.transition_status(id).unwrap().unwrap().start_sample, Some(50));
     assert!((h.events.timeline_position(id) - (0.75 + 166.0 / 48_000.0)).abs() < 1e-8);
-    h.audio.stop(unrelated, Fade::NONE).unwrap();
+    h.audio.stop(unrelated, AudioFade::NONE).unwrap();
     for value in h.render(96) {
         near(value, 0.5 * std::f32::consts::FRAC_1_SQRT_2);
     }
@@ -348,7 +348,7 @@ fn prepared_groups_share_virtual_capacity_without_blocking_an_existing_event() {
             &[(&clip, future.clone()), (&clip, future)],
             false,
             false,
-            Fade::NONE,
+            AudioFade::NONE,
             Default::default(),
             TransitionLatePolicy::default(),
             false,

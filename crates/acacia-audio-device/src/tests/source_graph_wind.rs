@@ -2,7 +2,7 @@
 //! the graph's machinery still works with the node in it.
 
 use crate::{AudioState, source_graph::AudioSourceGraphDefinition, source_graph::SourceGraphNodeKind};
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_core::{AudioMemory, channels::AudioSpeakerLayout};
 use acacia_audio_effects::effects::AudioProcessorSnapshotError;
 use acacia_audio_mixer::mixer::state::MixerEngine;
@@ -443,7 +443,7 @@ fn a_graph_holding_wind_is_replaced_on_its_exact_sample() {
 
     let (mut audio, mut mixer, rx) = engine();
     let voice = audio.play(&old, &AudioPlayOptions::default()).unwrap();
-    audio.replace_graph(voice, &new, 1_000, Fade::NONE).unwrap();
+    audio.replace_graph(voice, &new, 1_000, AudioFade::NONE).unwrap();
     apply(&mut mixer, &rx);
     let mut output = vec![0.0; 4_000];
     let operations = measure_memory_operations(|| mix(&mut mixer, &mut output, 64));
@@ -476,7 +476,7 @@ fn a_crossfaded_replacement_completes_with_wind_on_both_sides() {
     );
     let (mut audio, mut mixer, rx) = engine();
     let voice = audio.play(&old, &AudioPlayOptions::default()).unwrap();
-    audio.replace_graph(voice, &new, 480, Fade::linear(0.01)).unwrap();
+    audio.replace_graph(voice, &new, 480, AudioFade::linear(0.01)).unwrap();
     apply(&mut mixer, &rx);
     let mut output = vec![0.0; 9_600];
     let operations = measure_memory_operations(|| mix(&mut mixer, &mut output, 64));

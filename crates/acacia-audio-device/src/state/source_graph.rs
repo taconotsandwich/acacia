@@ -15,7 +15,7 @@ impl AudioState {
         voice: AudioVoiceId,
         graph: &acacia_audio_source_graph::AudioSourceGraph,
         at: u64,
-        fade: acacia_audio_clock::Fade,
+        fade: acacia_audio_clock::AudioFade,
     ) -> Result<(), AudioError> {
         self.replace_graph_edit(voice, None, graph, at, fade)
     }
@@ -82,7 +82,7 @@ impl AudioState {
         identity: Option<u64>,
         graph: &acacia_audio_source_graph::AudioSourceGraph,
         at: u64,
-        fade: acacia_audio_clock::Fade,
+        fade: acacia_audio_clock::AudioFade,
     ) -> Result<(), AudioError> {
         fade.validate()?;
         if graph.sample_rate() != self.clock.sample_rate() {

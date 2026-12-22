@@ -137,7 +137,7 @@ fn command_capture_checkpoint_restores_scheduled_voices_and_holes_in_the_voice_t
     run.audio
         .try_send(AudioCommand::StopVoice {
             voice_id: second,
-            fade: Fade::NONE,
+            fade: AudioFade::NONE,
         })
         .unwrap();
     run.render(19);
@@ -145,7 +145,7 @@ fn command_capture_checkpoint_restores_scheduled_voices_and_holes_in_the_voice_t
     run.samples.clear();
     run.render(7);
     voice(&mut run, 0.13, None);
-    run.audio.stop_at(first, 133.into(), Fade::linear(0.001)).unwrap();
+    run.audio.stop_at(first, 133.into(), AudioFade::linear(0.001)).unwrap();
     run.render(311);
     let log = finish(run, capture);
     let state = log.checkpoint.unwrap();

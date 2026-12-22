@@ -7,8 +7,8 @@ use acacia_audio_event_model::Instrument;
 
 const FADE_FRAMES: usize = 4_800;
 
-fn fade() -> Fade {
-    Fade::linear(FADE_FRAMES as f32 / 48_000.0)
+fn fade() -> AudioFade {
+    AudioFade::linear(FADE_FRAMES as f32 / 48_000.0)
 }
 
 fn single(clip: &str) -> AudioEvent {
@@ -30,7 +30,7 @@ fn playing(h: &mut Harness) -> (AudioEventId, AudioEventId) {
 
 /// The sequence a selecting instrument runs on a live reselect: room first,
 /// then the new child, and only then does anything about the old child change.
-fn replace(h: &mut Harness, root: AudioEventId, next: AudioEvent, fade: Fade) -> AudioEventId {
+fn replace(h: &mut Harness, root: AudioEventId, next: AudioEvent, fade: AudioFade) -> AudioEventId {
     let memory = h.audio.memory();
     let mut instance = h.events.instances.remove(&root).unwrap();
     h.events.updating += 1;
@@ -115,7 +115,7 @@ fn stopping_parent_waits_for_retiring_children() {
     let new = replace(&mut h, root, single("new"), fade());
     h.tick();
     h.render(1);
-    h.events.stop(root, Fade::NONE).unwrap();
+    h.events.stop(root, AudioFade::NONE).unwrap();
     h.tick();
     h.render(1);
     h.tick();
@@ -213,7 +213,7 @@ fn retiring_and_reaping_do_not_allocate() {
     let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         let growth = instance.nested.children.retiring.prepare_growth(1, &memory).unwrap();
         instance.nested.children.retiring.commit_growth(growth);
-        h.events.replace_child(&mut instance, next, Fade::NONE).unwrap();
+        h.events.replace_child(&mut instance, next, AudioFade::NONE).unwrap();
     });
     assert_eq!(operations.allocations, 0);
     assert_eq!(instance.nested.children.retiring.capacity(), capacity);

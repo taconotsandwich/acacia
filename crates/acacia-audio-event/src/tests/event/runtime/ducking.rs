@@ -75,7 +75,7 @@ fn age_ducking_compounds_then_recovers_with_independent_sample_ramps() {
     close(voice(&h, a).ducking_fade.current, 0.25);
     close(voice(&h, a).volume_fade.current, 0.0);
     h.events.set_volume(a, 0.8).unwrap();
-    h.events.stop(c, Fade::NONE).unwrap();
+    h.events.stop(c, AudioFade::NONE).unwrap();
     h.tick();
     h.render(480);
     close(voice(&h, a).ducking_fade.current, 0.375);
@@ -96,11 +96,11 @@ fn no_recovery_keeps_the_lowest_scale_until_the_event_restarts() {
     let b = begin(&mut h, "b", &["shared"]);
     h.render(480);
     close(voice(&h, a).ducking_fade.current, 0.5);
-    h.events.stop(b, Fade::NONE).unwrap();
+    h.events.stop(b, AudioFade::NONE).unwrap();
     h.tick();
     h.render(960);
     close(voice(&h, a).ducking_fade.current, 0.5);
-    h.events.stop(a, Fade::NONE).unwrap();
+    h.events.stop(a, AudioFade::NONE).unwrap();
     h.tick();
     h.render(1);
     h.tick();

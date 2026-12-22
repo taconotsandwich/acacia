@@ -1,6 +1,6 @@
 use super::{instance::EventInstance, instance::EventState};
+use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::BeatTracker;
-use acacia_audio_clock::Fade;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::{AudioClip, AudioError};
@@ -232,7 +232,7 @@ impl AudioEvents {
         Ok(())
     }
 
-    pub fn stop(&mut self, id: AudioEventId, fade: Fade) -> Result<(), AudioError> {
+    pub fn stop(&mut self, id: AudioEventId, fade: AudioFade) -> Result<(), AudioError> {
         if !fade.seconds.is_finite() || fade.seconds < 0.0 {
             return Err(invalid("invalid stop fade"));
         }
@@ -247,7 +247,7 @@ impl AudioEvents {
         concurrency.forced_stops.remove(&ConcurrencyPlayback::Event(id));
         Ok(())
     }
-    pub fn stop_all(&mut self, fade: Fade) -> Result<(), AudioError> {
+    pub fn stop_all(&mut self, fade: AudioFade) -> Result<(), AudioError> {
         fade.validate()?;
         for instance in self.instances.values_mut() {
             if instance.state != EventState::Stopped {
@@ -367,7 +367,7 @@ impl AudioEvents {
                 super::transition_runtime::PendingTransition::new(
                     seconds,
                     Quantization::Immediate,
-                    Fade::linear(0.002),
+                    AudioFade::linear(0.002),
                     acacia_audio_mixer::event::TransitionLatePolicy::WaitForReady,
                     true,
                     None,

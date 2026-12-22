@@ -6,8 +6,8 @@ use serde::{Deserialize, Serialize};
 use super::bus_meters::MeterRows;
 use crate::event::globals::PreparedGlobals;
 use crate::event::runtime::AudioEvents;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::AudioSendTap;
-use acacia_audio_clock::Fade;
 use acacia_audio_core::{AudioBusId, AudioError};
 use acacia_audio_device::AudioMixer;
 use acacia_audio_event_model::parameter_value::invalid;
@@ -15,7 +15,7 @@ use acacia_audio_mixer::event::automation::AutomationTarget;
 use acacia_audio_mixer::event::bus_meters::AudioBusMeterInspection;
 
 /// A parameter step reaches a bus over this ramp, so moving a fader does not click.
-const BUS_VOLUME_RAMP: Fade = Fade::linear(0.01);
+const BUS_VOLUME_RAMP: AudioFade = AudioFade::linear(0.01);
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AudioBusBindingInspection {

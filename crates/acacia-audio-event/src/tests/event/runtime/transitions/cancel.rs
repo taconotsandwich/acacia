@@ -15,7 +15,7 @@ fn phase(h: &Harness, id: AudioEventId) -> TransitionPhase {
 
 fn cut() -> AudioEvent {
     let mut definition = with_transition(true);
-    definition.timeline.transitions[0].fade = Fade::NONE;
+    definition.timeline.transitions[0].fade = AudioFade::NONE;
     definition
 }
 
@@ -278,7 +278,7 @@ fn a_cancellation_retries_when_voice_capacity_becomes_available() {
     assert!(h.events.cancel_transition(id).unwrap());
     h.tick();
     assert!(h.events.transition_status(id).unwrap().unwrap().cancellation_requested);
-    h.audio.stop(unrelated, Fade::NONE).unwrap();
+    h.audio.stop(unrelated, AudioFade::NONE).unwrap();
     h.tick();
     assert_eq!(phase(&h, id), TransitionPhase::Cancelled);
     assert!(!h.events.transition_status(id).unwrap().unwrap().cancellation_requested);

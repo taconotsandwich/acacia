@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_event_model::{schema::SequenceMode, schema::SequenceSettings};
 use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
 
@@ -21,7 +21,7 @@ fn container_types_round_trip() {
     round_trip(&SequenceSettings {
         mode: SequenceMode::Continuous,
         loop_count: 0,
-        item_crossfade: Fade::linear(0.5),
+        item_crossfade: AudioFade::linear(0.5),
     });
     round_trip(&crossfade("speed"));
     round_trip(&EventLayer {
@@ -315,9 +315,9 @@ fn multi_accepts_events_and_sequence_settings() {
             SelectionMode::Sequential,
             Vec::new(),
             Some(SequenceSettings {
-                item_crossfade: Fade {
+                item_crossfade: AudioFade {
                     seconds: -1.0,
-                    ..Fade::NONE
+                    ..AudioFade::NONE
                 },
                 ..Default::default()
             }),

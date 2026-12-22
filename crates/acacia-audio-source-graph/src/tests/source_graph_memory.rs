@@ -150,7 +150,7 @@ fn graph_voice_and_replacement_boxes_refuse_before_allocation_and_release_prepar
                 ));
             } else {
                 assert!(matches!(
-                    GraphReplacement::new(renderer, 0, acacia_audio_clock::Fade::NONE),
+                    GraphReplacement::new(renderer, 0, acacia_audio_clock::AudioFade::NONE),
                     Err(AudioError::MemoryBudget { .. })
                 ));
             }
@@ -180,7 +180,7 @@ fn graph_replacement_status_budget_follows_the_final_control_or_playback_owner()
     for drop_control_first in [false, true] {
         let renderer = graph.instantiate(&memory, |_, _, _, _| unreachable!()).unwrap();
         let retained = memory.usage(None).reserved_bytes;
-        let replacement = GraphReplacement::new(renderer, 17, acacia_audio_clock::Fade::NONE).unwrap();
+        let replacement = GraphReplacement::new(renderer, 17, acacia_audio_clock::AudioFade::NONE).unwrap();
         assert_eq!(
             memory.usage(None).reserved_bytes,
             retained + size_of::<GraphReplacement>() as u64 + status_bytes

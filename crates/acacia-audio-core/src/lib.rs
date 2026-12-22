@@ -32,7 +32,8 @@ pub use channels::{
 };
 pub use clip::generated::WaveformInternal;
 pub use clip::{
-    AudioClip, AudioClipData, AudioClipLoadType, AudioClipMetadata, AudioCodec, AudioCue, AudioSampleLoop, Waveform,
+    AudioClip, AudioClipData, AudioClipLoadType, AudioClipMetadata, AudioCodec, AudioCue, AudioSampleLoop,
+    AudioWaveform,
 };
 pub use concurrency::ConcurrencyOptions;
 pub use error::{AudioError, AudioInputPermission, GraphError};

@@ -176,7 +176,7 @@ fn queued_seek_can_be_superseded_paused_edited_and_stopped() {
     }
     h.events.set_timeline_position(id, 0.0).unwrap();
     h.tick();
-    h.events.stop(id, Fade::linear(0.01)).unwrap();
+    h.events.stop(id, AudioFade::linear(0.01)).unwrap();
     h.tick();
     h.render(240);
     h.tick();

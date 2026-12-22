@@ -37,9 +37,9 @@ fn controllers_share_group_limits_and_stopping_one_preserves_the_other() {
     let second = other.create(Arc::new(event("second", &["shared"]))).unwrap();
     start(&mut h, first);
     assert!(other.start(second, Quantization::Immediate).is_err());
-    h.events.stop_all(Fade::NONE).unwrap();
+    h.events.stop_all(AudioFade::NONE).unwrap();
     other.start(second, Quantization::Immediate).unwrap();
-    h.events.stop_all(Fade::NONE).unwrap();
+    h.events.stop_all(AudioFade::NONE).unwrap();
     h.tick();
     assert!(h.events.start(first, Quantization::Immediate).is_err());
     assert!(h.audio.remove_concurrency("shared").is_err());
@@ -89,7 +89,7 @@ fn definition_instance_limits_also_span_controllers() {
             .to_string()
             .contains("instance limit")
     );
-    h.events.stop(a, Fade::NONE).unwrap();
+    h.events.stop(a, AudioFade::NONE).unwrap();
     other.start(b, Quantization::Immediate).unwrap();
 }
 
@@ -203,7 +203,7 @@ fn ducking_ranks_members_across_controllers_and_recovers() {
     h.render(1);
     let voice = h.events.instance(a).unwrap().voices[0].id;
     assert_eq!(h.engine.active_voices.get(&voice).unwrap().ducking_fade.current, 0.25);
-    other.stop(b, Fade::NONE).unwrap();
+    other.stop(b, AudioFade::NONE).unwrap();
     h.tick();
     h.render(1);
     assert_eq!(h.engine.active_voices.get(&voice).unwrap().ducking_fade.current, 1.0);
@@ -224,7 +224,7 @@ fn runtime_replacement_preserves_remaining_cooldown_at_the_new_clock_rate() {
     h.engine.advance_clock(96_000);
     let a = create(&mut h, "a", &["shared"]);
     start(&mut h, a);
-    h.events.stop(a, Fade::NONE).unwrap();
+    h.events.stop(a, AudioFade::NONE).unwrap();
     h.engine.advance_clock(36_000);
     let config = AudioMixerSettings {
         sample_rate: 96_000,

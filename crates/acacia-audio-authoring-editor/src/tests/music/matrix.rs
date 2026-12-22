@@ -8,7 +8,7 @@ mod order;
 #[path = "matrix/rows.rs"]
 mod rows;
 
-use acacia_audio::{AudioEvent, Fade, FadeShape, Instrument, ParameterKind};
+use acacia_audio::{AudioEvent, AudioFade, FadeShape, Instrument, ParameterKind};
 use acacia_audio_event_model::{
     music_switch::MusicRuleMatch, music_switch::MusicSwitchContainer, music_switch::MusicTransitionRule,
     stinger::MusicSync, stinger::Stinger, switch::SwitchCase,
@@ -104,8 +104,8 @@ pub(super) fn rule(from: MusicRuleMatch, to: MusicRuleMatch) -> MusicTransitionR
         from,
         to,
         sync: MusicSync::Immediate,
-        fade_out: Fade::NONE,
-        fade_in: Fade::NONE,
+        fade_out: AudioFade::NONE,
+        fade_in: AudioFade::NONE,
         bridge: None,
         destination_marker: None,
     }
@@ -144,11 +144,11 @@ fn saved_rules_reopen_as_typed_beside_all_the_panel_left_alone() {
         switch.rules[1],
         MusicTransitionRule {
             sync: MusicSync::NextBeat,
-            fade_out: Fade {
+            fade_out: AudioFade {
                 seconds: 0.25,
                 shape: FadeShape::SCurve,
             },
-            fade_in: Fade {
+            fade_in: AudioFade {
                 seconds: 0.5,
                 shape: FadeShape::EaseOut,
             },

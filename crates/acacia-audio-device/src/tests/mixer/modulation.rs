@@ -1,6 +1,6 @@
 use crate::*;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::AudioSendTap;
-use acacia_audio_clock::Fade;
 use acacia_audio_clock::FadeShape;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 
@@ -208,7 +208,7 @@ fn bus_modulation_combines_after_clock_gain_before_snapshot_and_vca() {
         volume_db: -6.0206,
     });
     let mut h = Harness::new(config, 64);
-    h.mixer.set_bus_volume(AudioBusId(1), 0.8, Fade::NONE).unwrap();
+    h.mixer.set_bus_volume(AudioBusId(1), 0.8, AudioFade::NONE).unwrap();
     let curve = h
         .mixer
         .schedule_automation(ClockAutomationTarget::BusGain(AudioBusId(1)), &[point(0.5)])
@@ -228,7 +228,7 @@ fn bus_modulation_combines_after_clock_gain_before_snapshot_and_vca() {
             fade_out_seconds: 0.0,
         })
         .unwrap();
-    h.mixer.activate_snapshot("quiet", Fade::NONE).unwrap();
+    h.mixer.activate_snapshot("quiet", AudioFade::NONE).unwrap();
     h.mixer.update_snapshots().unwrap();
     close(h.samples::<1>()[0], 0.075);
     let replace = h.install(
@@ -241,7 +241,7 @@ fn bus_modulation_combines_after_clock_gain_before_snapshot_and_vca() {
     h.mixer.remove_modulator(multiply).unwrap();
     close(h.samples::<1>()[0], 0.1);
     h.mixer.cancel_automation(curve).unwrap();
-    h.mixer.deactivate_snapshot("quiet", Fade::NONE).unwrap();
+    h.mixer.deactivate_snapshot("quiet", AudioFade::NONE).unwrap();
     h.mixer.update_snapshots().unwrap();
     close(h.samples::<1>()[0], 0.4);
     assert_eq!(h.mixer.bus_volume(AudioBusId(1)), Some(0.8));
@@ -330,7 +330,7 @@ fn bus_modulation_effects_keep_clock_curves_bypass_and_order() {
 #[test]
 fn bus_modulation_sends_use_their_own_taps_and_clock_curve() {
     let mut h = Harness::new(config(), 64);
-    h.mixer.set_bus_volume(AudioBusId(1), 0.5, Fade::NONE).unwrap();
+    h.mixer.set_bus_volume(AudioBusId(1), 0.5, AudioFade::NONE).unwrap();
     for tap in [AudioSendTap::PreFader, AudioSendTap::PostFader] {
         h.mixer.set_send(AudioBusId(1), AudioBusId(2), 0.5, tap).unwrap();
     }

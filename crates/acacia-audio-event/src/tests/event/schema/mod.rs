@@ -19,7 +19,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use super::*;
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_core::AudioError;
 
 mod automation;
@@ -71,8 +71,8 @@ fn event(instrument: Instrument) -> AudioEvent {
         sends: Vec::new(),
         effects: Vec::new(),
         timeline: Timeline::default(),
-        fade_in: Fade::default(),
-        fade_out: Fade::default(),
+        fade_in: AudioFade::default(),
+        fade_out: AudioFade::default(),
     }
 }
 
@@ -139,7 +139,7 @@ fn switch() -> SwitchContainer {
         parameter: "surface".into(),
         cases: switch_cases(),
         default_event: Some("audio://default".into()),
-        crossfade: Fade::linear(0.1),
+        crossfade: AudioFade::linear(0.1),
         child: child_options(),
     }
 }
@@ -178,8 +178,8 @@ fn music_rule() -> MusicTransitionRule {
         from: MusicRuleMatch::Any,
         to: MusicRuleMatch::Case { label: "metal".into() },
         sync: MusicSync::ExitCue,
-        fade_out: Fade::linear(0.25),
-        fade_in: Fade::linear(0.5),
+        fade_out: AudioFade::linear(0.25),
+        fade_in: AudioFade::linear(0.5),
         bridge: Some("audio://bridge".into()),
         destination_marker: Some("entry".into()),
     }
@@ -268,7 +268,7 @@ fn transition(destination: TransitionDestination) -> EventTransition {
         conditions: Vec::new(),
         automatic: false,
         quantization: acacia_audio_clock::Quantization::Immediate,
-        fade: Fade::linear(0.1),
+        fade: AudioFade::linear(0.1),
         late_policy: TransitionLatePolicy::default(),
     }
 }

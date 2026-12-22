@@ -1,5 +1,5 @@
 use super::{RecordedGraphClip, RecordedGraphClipSource};
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::{AudioClipData, AudioError, AudioVoiceId};
 use acacia_audio_mixer::AudioCommand;
@@ -208,7 +208,7 @@ pub struct RecordedGraphReplacement<G = RecordedGraph> {
     pub voice_id: AudioVoiceId,
     pub graph: G,
     pub at: u64,
-    pub fade: Fade,
+    pub fade: AudioFade,
 }
 
 pub(super) type BorrowedGraphReplacement<'a> = RecordedGraphReplacement<BorrowedGraph<'a>>;

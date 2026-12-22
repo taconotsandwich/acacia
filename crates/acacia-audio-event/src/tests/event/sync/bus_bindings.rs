@@ -298,7 +298,7 @@ fn a_value_already_applied_sends_no_command() {
         .set_audio_bus_bindings(table(vec![unit_curve(volume_of("SFX"))]))
         .unwrap();
     assert_eq!(sent_by_tick(&mut h), 1);
-    h.mixer.set_bus_volume(sfx, 0.125, Fade::NONE).unwrap();
+    h.mixer.set_bus_volume(sfx, 0.125, AudioFade::NONE).unwrap();
     assert_eq!(sent_by_tick(&mut h), 1);
     assert_eq!(h.mixer.bus_volume(sfx), Some(0.5));
     assert_eq!(sent_by_tick(&mut h), 0);

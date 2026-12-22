@@ -1,8 +1,8 @@
 use super::*;
 use acacia_audio_capture_api::{AudioCommandCaptureOptions, AudioCommandDisposition, AudioRecordedRenderBlock};
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::FadeShape;
-use acacia_audio_core::{AudioBusId, AudioVoiceId, clip::AudioClip, clip::Waveform};
+use acacia_audio_core::{AudioBusId, AudioVoiceId, clip::AudioClip, clip::AudioWaveform};
 
 use crate::{
     AudioState, command_capture::AudioCommandCaptureLog, command_capture::AudioCommandReplay,
@@ -225,7 +225,7 @@ fn command_capture_replay_preserves_buffered_samples_controls_and_callback_bound
         .set_volume(
             voice,
             0.65,
-            Fade {
+            AudioFade {
                 seconds: 0.002,
                 shape: FadeShape::Linear,
             },
@@ -254,7 +254,7 @@ fn command_capture_replay_preserves_buffered_samples_controls_and_callback_bound
     run.audio
         .try_send(AudioCommand::StopVoice {
             voice_id: voice,
-            fade: Fade::NONE,
+            fade: AudioFade::NONE,
         })
         .unwrap();
     run.render(71);
@@ -283,7 +283,7 @@ fn command_capture_replay_retains_oscillator_and_granular_random_seeds() {
         .audio
         .play_oscillator(
             AudioOscillatorOptions {
-                waveform: Waveform::Noise,
+                waveform: AudioWaveform::Noise,
                 noise_seed: 731,
                 ..Default::default()
             },
@@ -308,7 +308,7 @@ fn command_capture_replay_retains_oscillator_and_granular_random_seeds() {
         .set_oscillator(
             oscillator,
             AudioOscillatorOptions {
-                waveform: Waveform::Noise,
+                waveform: AudioWaveform::Noise,
                 noise_seed: 1234,
                 ..Default::default()
             },

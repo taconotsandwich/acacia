@@ -99,7 +99,7 @@ fn random_over_sequence_over_blend_renders() {
     assert_eq!(h.events.state(root), EventState::Playing);
 
     // The sequence remembers its position across starts of the tree.
-    h.events.stop(root, Fade::NONE).unwrap();
+    h.events.stop(root, AudioFade::NONE).unwrap();
     run_until_stopped(&mut h, root);
     h.render(64);
     h.events.start(root, Quantization::Immediate).unwrap();
@@ -137,7 +137,7 @@ fn clips_come_before_events_in_selection_order() {
         h.tick();
         assert_eq!(h.events.child(root).unwrap().is_some(), child);
         level(&h.render(256), amplitude);
-        h.events.stop(root, Fade::NONE).unwrap();
+        h.events.stop(root, AudioFade::NONE).unwrap();
         run_until_stopped(&mut h, root);
         h.render(64);
         h.events.start(root, Quantization::Immediate).unwrap();
@@ -162,7 +162,7 @@ fn random_selection_reaches_clips_and_events() {
                 _ => seen[2] = true,
             },
         }
-        h.events.stop(root, Fade::NONE).unwrap();
+        h.events.stop(root, AudioFade::NONE).unwrap();
         run_until_stopped(&mut h, root);
         h.events.start(root, Quantization::Immediate).unwrap();
     }
@@ -182,7 +182,7 @@ fn stopping_while_a_chosen_event_loads_ends_the_event_and_selects_again() {
     h.tick();
     assert_eq!(h.events.child(root).unwrap(), None);
     assert_eq!(h.events.state(root), EventState::Playing);
-    h.events.stop(root, Fade::NONE).unwrap();
+    h.events.stop(root, AudioFade::NONE).unwrap();
     run_until_stopped(&mut h, root);
     h.events.start(root, Quantization::Immediate).unwrap();
     h.tick();
@@ -494,7 +494,7 @@ fn a_finished_blend_starts_again() {
     );
     h.tick();
     let first = layer_child(&h, root, 0);
-    h.events.stop(root, Fade::NONE).unwrap();
+    h.events.stop(root, AudioFade::NONE).unwrap();
     run_until_stopped(&mut h, root);
     h.events.start(root, Quantization::Immediate).unwrap();
     h.tick();

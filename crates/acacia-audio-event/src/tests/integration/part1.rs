@@ -1,7 +1,7 @@
 use crate::FadeState;
 use crate::MixerEngine;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::DspClock;
-use acacia_audio_clock::Fade;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::{AudioBusId, AudioClip, AudioClipData, AudioError, AudioVoiceId};
 use acacia_audio_mixer::command::AudioCommand;
@@ -517,7 +517,7 @@ fn play_voice_command_snapshot() {
             start_frame: 0,
             looping: false,
             loop_region: None,
-            fade_in: Fade::NONE,
+            fade_in: AudioFade::NONE,
             volume: 1.0,
             playback_rate: 1.0,
             pan: 0.0,

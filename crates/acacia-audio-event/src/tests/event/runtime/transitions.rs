@@ -76,7 +76,7 @@ fn with_transition(layered: bool) -> AudioEvent {
         conditions: Vec::new(),
         automatic: false,
         quantization: Quantization::NextBeat,
-        fade: Fade::linear(0.002),
+        fade: AudioFade::linear(0.002),
         late_policy: TransitionLatePolicy::default(),
     }];
     definition
@@ -149,7 +149,7 @@ fn automatic_parameter_transition_triggers_once_per_condition_entry() {
     let transition = &mut definition.timeline.transitions[0];
     transition.source_region = None;
     transition.quantization = Quantization::Immediate;
-    transition.fade = Fade::NONE;
+    transition.fade = AudioFade::NONE;
     transition.automatic = true;
     transition.conditions.push(TransitionCondition {
         parameter: "mode".into(),
@@ -201,7 +201,7 @@ fn transition_definitions_roundtrip_and_reject_broken_routes_and_conditions() {
                 min: 0.0,
                 max: 1.0,
             }),
-            4 => invalid.timeline.transitions[0].fade = Fade::linear(f32::NAN),
+            4 => invalid.timeline.transitions[0].fade = AudioFade::linear(f32::NAN),
             _ => invalid
                 .timeline
                 .transitions
@@ -225,7 +225,7 @@ fn immediate_seek_supersedes_a_quantized_jump_and_stopping_cancels_it() {
     assert!((h.events.timeline_position(id) - (0.125 + 160.0 / 48_000.0)).abs() < 1e-8);
     h.events.trigger_transition(id, "to-chorus", None).unwrap();
     h.tick();
-    h.events.stop(id, Fade::NONE).unwrap();
+    h.events.stop(id, AudioFade::NONE).unwrap();
     h.tick();
     assert!(h.render(25_000).iter().all(|sample| *sample == 0.0));
     h.tick();

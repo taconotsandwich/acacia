@@ -10,8 +10,8 @@ use super::EventTick;
 use super::voices::VoiceControls;
 use crate::event::nested::ChildRequest;
 use crate::{event::AudioEvents, event::EventInstance, event::EventState};
+use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::AudioScheduledTime;
-use acacia_audio_clock::Fade;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::{AudioError, AudioVoiceId};
 use acacia_audio_event_model::sequence::SequenceSettings;
@@ -31,11 +31,11 @@ impl EventInstance {
 
     /// Fade the entry due next in over the overlap the clip before it left, and
     /// return that clip's voice and fade out. A first entry keeps its own fade in.
-    fn join_previous_entry(&mut self, settings: SequenceSettings) -> Option<(AudioVoiceId, Fade)> {
+    fn join_previous_entry(&mut self, settings: SequenceSettings) -> Option<(AudioVoiceId, AudioFade)> {
         if self.spawned == 0 {
             return None;
         }
-        let fade = Fade {
+        let fade = AudioFade {
             seconds: self.nested.entry_overlap,
             ..settings.item_crossfade
         };
@@ -137,7 +137,7 @@ impl AudioEvents {
         let request = ChildRequest {
             event,
             parameters: &BTreeMap::new(),
-            fade: Fade::NONE,
+            fade: AudioFade::NONE,
             at: Some(at),
         };
         if !self.reselect_child(id, instance, tick, request)? {

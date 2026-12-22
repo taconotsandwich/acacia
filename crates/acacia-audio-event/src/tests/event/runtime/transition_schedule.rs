@@ -15,7 +15,7 @@ fn replace(
     h: &mut Harness,
     old: &[AudioVoiceId],
     at: u64,
-    fade: Fade,
+    fade: AudioFade,
 ) -> (
     acacia_audio_core::memory::vector::DspVec<AudioVoiceId>,
     Arc<acacia_audio_voice::voice::group::GroupStart>,
@@ -58,7 +58,7 @@ fn start(h: &mut Harness) -> Vec<AudioVoiceId> {
 
 #[test]
 fn future_transition_keeps_the_old_group_audible_until_its_clocked_fade() {
-    for fade in [Fade::NONE, Fade::linear(0.002)] {
+    for fade in [AudioFade::NONE, AudioFade::linear(0.002)] {
         let mut h = Harness::new(8);
         let old = start(&mut h);
         let (_, gate) = replace(&mut h, &old, 2400, fade);
@@ -80,10 +80,10 @@ fn future_transition_keeps_the_old_group_audible_until_its_clocked_fade() {
 fn postponing_a_transition_restores_the_original_group_until_the_new_fade() {
     let mut h = Harness::new(8);
     let old = start(&mut h);
-    let (first, first_gate) = replace(&mut h, &old, 144, Fade::linear(0.002));
+    let (first, first_gate) = replace(&mut h, &old, 144, AudioFade::linear(0.002));
     h.render(96);
     assert_eq!(first_gate.sample(), None);
-    let (_, next_gate) = replace(&mut h, &first, 600, Fade::linear(0.002));
+    let (_, next_gate) = replace(&mut h, &first, 600, AudioFade::linear(0.002));
     let output = h.render(600);
     assert!(first_gate.cancelled());
     assert_eq!(next_gate.sample(), Some(600));
@@ -98,7 +98,7 @@ fn postponing_a_transition_restores_the_original_group_until_the_new_fade() {
 fn a_nearby_future_boundary_shortens_the_fade_instead_of_moving_the_jump() {
     let mut h = Harness::new(8);
     let old = start(&mut h);
-    let (_, gate) = replace(&mut h, &old, 48, Fade::linear(0.002));
+    let (_, gate) = replace(&mut h, &old, 48, AudioFade::linear(0.002));
     let output = h.render(256);
     assert_eq!(gate.sample(), Some(48));
     assert!(output[0] > 0.0);
@@ -112,7 +112,7 @@ fn pending_transition_validates_processing_format_and_quality_before_mutating() 
     use acacia_audio_voice::voice::time_stretch::PreparedTimeStretch;
     let mut h = Harness::new(8);
     let old = start(&mut h);
-    let (next, gate) = replace(&mut h, &old, 2400, Fade::NONE);
+    let (next, gate) = replace(&mut h, &old, 2400, AudioFade::NONE);
     h.render(1);
     assert_eq!(gate.sample(), None);
     let options = AudioTimeStretchOptions {

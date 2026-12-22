@@ -1,6 +1,6 @@
 //! The switch container's panel: which event each label of a parameter plays.
 
-use acacia_audio::{AudioEvent, Fade, Instrument, ParameterKind};
+use acacia_audio::{AudioEvent, AudioFade, Instrument, ParameterKind};
 use acacia_audio_event_model::{
     child_options::ChildOptions, music_switch::MusicRuleMatch, music_switch::MusicSwitchContainer, switch::SwitchCase,
     switch::SwitchContainer,
@@ -58,7 +58,7 @@ pub(super) fn new_switch(event: &AudioEvent) -> Instrument {
         parameter,
         cases: Vec::new(),
         default_event: None,
-        crossfade: Fade::NONE,
+        crossfade: AudioFade::NONE,
         child: ChildOptions::default(),
     })
 }

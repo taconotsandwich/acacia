@@ -7,7 +7,7 @@ use acacia_audio_event_model::reference::MAX_EVENT_NESTING;
 use std::collections::HashMap;
 
 use super::*;
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_event_model::{
     EventLayer, SelectionMode, StealingMode, Timeline, TimelineAction, child_options::ChildOptions,
     dialogue::DialogueEntry, dialogue::DialogueEvent, playlist::MusicPlaylist, playlist::PlaylistItem,
@@ -32,8 +32,8 @@ fn definition(instrument: Instrument) -> AudioEvent {
         parameters: Vec::new(),
         automation: Vec::new(),
         timeline: Timeline::default(),
-        fade_in: Fade::NONE,
-        fade_out: Fade::NONE,
+        fade_in: AudioFade::NONE,
+        fade_out: AudioFade::NONE,
     }
 }
 
@@ -107,7 +107,7 @@ fn every_way_of_starting_an_event_counts_toward_a_cycle() {
             parameter: "surface".into(),
             cases,
             default_event,
-            crossfade: Fade::NONE,
+            crossfade: AudioFade::NONE,
             child: ChildOptions::default(),
         }))
     };
@@ -139,7 +139,7 @@ fn stopping_or_setting_an_event_starts_nothing() {
     for command in [
         EventCommand::StopEvent {
             event: "a".into(),
-            fade: Fade::NONE,
+            fade: AudioFade::NONE,
         },
         EventCommand::SetParameter {
             event: "a".into(),

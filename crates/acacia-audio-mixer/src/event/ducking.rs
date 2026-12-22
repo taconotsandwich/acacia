@@ -1,4 +1,4 @@
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_core::AudioError;
 use serde::{Deserialize, Serialize};
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -104,7 +104,7 @@ impl DuckEnvelope {
         crate::command::DuckingRamp {
             initial: self.current(sample),
             target: self.target,
-            fade: Fade::linear(self.end.saturating_sub(sample) as f32 / rate as f32),
+            fade: AudioFade::linear(self.end.saturating_sub(sample) as f32 / rate as f32),
             dsp_sample: sample,
         }
     }

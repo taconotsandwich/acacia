@@ -1,6 +1,6 @@
 use crate::*;
 use acacia_audio_clock::AudioEffect;
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_core::{AudioError, AudioVoiceId, channels::AudioSpeakerLayout, clip::AudioClip};
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
@@ -132,7 +132,7 @@ fn partial_preset_loading_installs_nothing_and_failure_releases_prepared_effects
 fn prepared_preset_survives_queue_pressure_and_installs_in_one_command() {
     let mut h = Harness::new();
     h.audio.apply_preset(h.voice, &preset(&["room"])).unwrap();
-    h.audio.set_volume(h.voice, 1.0, Fade::NONE).unwrap();
+    h.audio.set_volume(h.voice, 1.0, AudioFade::NONE).unwrap();
     let room = impulse();
     h.audio.update_impulse_responses(|_| Ok(room.clone()));
     assert_eq!(h.audio.preset_load_state(h.voice), Some(&EffectLoadState::Loading));

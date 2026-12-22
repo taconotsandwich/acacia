@@ -1,4 +1,4 @@
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_core::AudioBusId;
 use acacia_audio_spatial::Attenuation;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
@@ -42,7 +42,7 @@ pub struct AudioPlayOptions {
     /// Use the clip's cue table when no explicit marker positions are supplied.
     pub use_clip_markers: bool,
     pub priority: u8,
-    pub fade_in: Fade,
+    pub fade_in: AudioFade,
     pub attenuation: Option<Attenuation>,
     pub cone: Option<acacia_audio_spatial::AudioCone>,
     pub occlusion: acacia_audio_spatial::AudioOcclusion,
@@ -71,7 +71,7 @@ impl Default for AudioPlayOptions {
             marker_positions: Vec::new(),
             use_clip_markers: true,
             priority: 128,
-            fade_in: Fade::NONE,
+            fade_in: AudioFade::NONE,
             attenuation: None,
             cone: None,
             occlusion: Default::default(),

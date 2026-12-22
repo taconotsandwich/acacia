@@ -2,7 +2,7 @@
 //! text over the typed group. The group's own validation is the only rule for
 //! what a group may hold; the rest here says why before a dangling name exists.
 
-use acacia_audio::{AudioStateEntry, AudioStateGroup, AudioStateTransition, Fade, FadeShape};
+use acacia_audio::{AudioFade, AudioStateEntry, AudioStateGroup, AudioStateTransition, FadeShape};
 
 use super::error::MixerDocumentError;
 use acacia_audio_session_editor::document::{document_table, merge_document};
@@ -103,7 +103,7 @@ pub fn plan_map_snapshot(text: &str, state: &str, reference: Option<String>) -> 
 }
 
 /// Fade from `from` to `to` over `fade`, replacing what the table gave the pair.
-pub fn plan_set_transition(text: &str, from: &str, to: &str, fade: Fade) -> Result<String, MixerDocumentError> {
+pub fn plan_set_transition(text: &str, from: &str, to: &str, fade: AudioFade) -> Result<String, MixerDocumentError> {
     edited(text, |group| {
         match group
             .transitions
@@ -137,7 +137,7 @@ pub fn plan_remove_transition(text: &str, from: &str, to: &str) -> Result<String
     })
 }
 
-pub fn plan_set_default_transition(text: &str, fade: Fade) -> Result<String, MixerDocumentError> {
+pub fn plan_set_default_transition(text: &str, fade: AudioFade) -> Result<String, MixerDocumentError> {
     edited(text, |group| {
         group.default_transition = fade;
         Ok(())
@@ -161,7 +161,7 @@ fn shape_name(shape: FadeShape) -> &'static str {
 }
 
 /// A fade from what the page typed. A blank shape is linear.
-pub fn parse_fade(seconds: &str, shape: &str) -> Result<Fade, MixerDocumentError> {
+pub fn parse_fade(seconds: &str, shape: &str) -> Result<AudioFade, MixerDocumentError> {
     let seconds = seconds
         .parse()
         .map_err(|source| MixerDocumentError::InvalidFadeSeconds {
@@ -179,10 +179,10 @@ pub fn parse_fade(seconds: &str, shape: &str) -> Result<Fade, MixerDocumentError
                 expected: SHAPE_NAMES,
             })?,
     };
-    Ok(Fade { seconds, shape })
+    Ok(AudioFade { seconds, shape })
 }
 
-fn fade_text(fade: Fade) -> String {
+fn fade_text(fade: AudioFade) -> String {
     format!("{} s {}", fade.seconds, shape_name(fade.shape))
 }
 

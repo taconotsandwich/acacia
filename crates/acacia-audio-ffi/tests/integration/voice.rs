@@ -2,7 +2,7 @@
 //! getters return when the voice is gone.
 
 use acacia_audio::{
-    Audio, AudioAttenuationMode, AudioBusId, AudioCommand, AudioPlaybackState, AudioVoiceId, Fade, VirtualVoice,
+    Audio, AudioAttenuationMode, AudioBusId, AudioCommand, AudioFade, AudioPlaybackState, AudioVoiceId, VirtualVoice,
     engine::AudioState,
 };
 use acacia_audio_ffi::{
@@ -51,7 +51,7 @@ fn voice_stop_sends_command() {
             panic!("expected StopVoice command");
         };
         assert_eq!(voice_id, AudioVoiceId(42));
-        assert_eq!(fade, Fade::ease_out(0.1));
+        assert_eq!(fade, AudioFade::ease_out(0.1));
     })
     .expect("no world is bound");
 }
@@ -102,7 +102,7 @@ fn voice_set_volume_sends_command() {
         };
         assert_eq!(voice_id, AudioVoiceId(5));
         assert!((volume - 0.75).abs() < f32::EPSILON);
-        assert_eq!(fade, Fade::ease_in(0.2));
+        assert_eq!(fade, AudioFade::ease_in(0.2));
     })
     .expect("no world is bound");
 }

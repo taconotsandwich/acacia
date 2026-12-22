@@ -11,9 +11,9 @@ use std::time::{Duration, Instant};
 
 use acacia_app::App;
 use acacia_audio::{
-    Audio, AudioClip, AudioCommandCapture, AudioCommandCaptureOptions, AudioError, AudioInspection,
+    Audio, AudioClip, AudioCommandCapture, AudioCommandCaptureOptions, AudioError, AudioFade, AudioInspection,
     AudioLiveCaptureHost, AudioLiveCaptureResource, AudioLiveEdit, AudioMixer, AudioMixerSettings, AudioPlayOptions,
-    AudioPlugin, AudioVoiceId, Fade, engine::AudioState,
+    AudioPlugin, AudioVoiceId, engine::AudioState,
 };
 use acacia_inspection::{InspectToken, PlaySessionId, RemoteInspectConfig, RemoteInspectionServer};
 use acacia_loader::AssetLoaderPlugin;
@@ -167,7 +167,7 @@ impl Game {
     /// Stop every tone.
     pub fn silence(&mut self) {
         for voice in std::mem::take(&mut self.voices) {
-            self.state.stop(voice, Fade::NONE).unwrap();
+            self.state.stop(voice, AudioFade::NONE).unwrap();
         }
     }
 

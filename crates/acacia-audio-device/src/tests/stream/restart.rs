@@ -1,5 +1,5 @@
 use crate::{AudioState, source_graph::AudioSourceGraphDefinition, source_graph::SourceGraphNodeKind};
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_codec::stream::buffers::StreamBufferOptions;
 use acacia_audio_core::{AudioError, clip::AudioClip, clip::AudioClipData};
 use acacia_audio_mixer::{config::AudioMixerSettings, state::options::AudioPlayOptions};
@@ -273,7 +273,7 @@ fn graph_stream_nodes_share_the_global_stream_limit_and_drop_without_callback_de
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     assert_eq!(output, expected[..32]);
-    audio.stop(voice, Fade::NONE).unwrap();
+    audio.stop(voice, AudioFade::NONE).unwrap();
     let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         mixer.apply_command(rx.recv().unwrap()).unwrap();
     });
@@ -414,7 +414,7 @@ fn full_stream_pool_rejects_graph_replacement_without_stopping_the_original() {
     let mut mixer = acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(&config);
     let voice = audio.play(&graph, &AudioPlayOptions::default()).unwrap();
     assert!(matches!(
-        audio.replace_graph(voice, &graph, 0, Fade::NONE),
+        audio.replace_graph(voice, &graph, 0, AudioFade::NONE),
         Err(AudioError::NoVoiceSlot)
     ));
     assert_eq!(

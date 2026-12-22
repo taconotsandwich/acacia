@@ -7,7 +7,7 @@ use crate::source_graph::SourceGraphNodeKind;
 use acacia_audio_capture_api::AudioCheckpointStatus;
 use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_core::clip::AudioClip;
-use acacia_audio_core::clip::Waveform;
+use acacia_audio_core::clip::AudioWaveform;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_source_graph::GraphReplacementState;
 use acacia_audio_source_graph::GraphValue;
@@ -55,7 +55,7 @@ fn command_capture_checkpoint_preserves_pending_crossfading_and_draining_graph_r
     let new = checkpoint_graphs::source(
         SourceGraphNodeKind::Oscillator {
             options: AudioOscillatorOptions {
-                waveform: Waveform::Noise,
+                waveform: AudioWaveform::Noise,
                 noise_seed: 719,
                 ..Default::default()
             },
@@ -91,7 +91,7 @@ fn command_capture_checkpoint_preserves_pending_crossfading_and_draining_graph_r
                         voice,
                         &new,
                         100,
-                        Fade {
+                        AudioFade {
                             seconds: 61.5 / 48000.0,
                             shape,
                         },
@@ -121,7 +121,7 @@ fn command_capture_checkpoint_preserves_pending_crossfading_and_draining_graph_r
                     GraphReplacementState::Complete
                 );
                 // A later replacement must still be accepted after the saved tail retires.
-                run.audio.replace_graph(voice, &old, 0, Fade::NONE).unwrap();
+                run.audio.replace_graph(voice, &old, 0, AudioFade::NONE).unwrap();
                 run.render(613);
                 run.audio.key_off(voice).unwrap();
                 run.render(517);
@@ -148,7 +148,7 @@ fn command_capture_replays_prepared_graph_replacements_including_unreclaimed_com
             new.control.take();
             let mut graph = GraphVoice::new(old).unwrap();
             graph
-                .replace(GraphReplacement::new(new, 5, Fade::linear(7.0 / 48000.0)).unwrap())
+                .replace(GraphReplacement::new(new, 5, AudioFade::linear(7.0 / 48000.0)).unwrap())
                 .unwrap();
             for at in 0..before {
                 graph.sample(at, 0.731);
@@ -218,7 +218,7 @@ fn command_capture_checkpoint_preserves_replacements_on_scheduled_and_released_v
             )
             .unwrap();
         run.audio
-            .replace_graph(voice, &new, 251, Fade::ease_out(17.0 / 48000.0))
+            .replace_graph(voice, &new, 251, AudioFade::ease_out(17.0 / 48000.0))
             .unwrap();
         run.audio
             .set_graph_value(voice, "gain", GraphValue::Float(0.3), 253)
@@ -266,7 +266,7 @@ fn command_capture_checkpoint_accounts_for_both_graph_assets_and_retains_them_un
         .play(&graphs::graph(0.5, "gain", 8), &AudioPlayOptions::default())
         .unwrap();
     run.audio
-        .replace_graph(voice, &large, 100, Fade::linear(3.0 / 48000.0))
+        .replace_graph(voice, &large, 100, AudioFade::linear(3.0 / 48000.0))
         .unwrap();
     run.render(37);
     let rejected = run
@@ -320,7 +320,7 @@ fn command_capture_checkpoint_rejects_inconsistent_graph_replacement_state() {
                 voice,
                 &graphs::graph(0.75, "gain", 4),
                 17,
-                Fade::linear(101.0 / 48000.0),
+                AudioFade::linear(101.0 / 48000.0),
             )
             .unwrap();
         run.render(before);

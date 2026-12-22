@@ -1,4 +1,4 @@
-use acacia_audio::{AudioMixerSettings, AudioMixer, AudioOutputMode, Audio, engine::AudioState, AudioBusId, Fade, AudioVoiceId};
+use acacia_audio::{AudioMixerSettings, AudioMixer, AudioOutputMode, Audio, engine::AudioState, AudioBusId, AudioFade, AudioVoiceId};
 use acacia::script::ScriptCtx;
 use acacia_test::native::{Expect, TestContext};
 use acacia_test::TestFailure;
@@ -54,7 +54,7 @@ pub fn cleanup(
     audio.set_paused(false).map_err(failure)?;
     if let Some(id) = voice.take() {
         let monitor = audio.voice_monitor(id);
-        audio.stop(id, Fade::NONE).map_err(failure)?;
+        audio.stop(id, AudioFade::NONE).map_err(failure)?;
         audio.render(256).map_err(failure)?;
         if let Some(monitor) = monitor {
             Expect::is_true(monitor.read().state.is_terminal())?;

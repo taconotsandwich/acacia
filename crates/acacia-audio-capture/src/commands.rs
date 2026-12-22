@@ -2,7 +2,7 @@ use crate::{RecordedGraph, RecordedGraphClip, RecordedGraphClipSource, RecordedP
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_core::{AudioBusId, AudioVoiceId};
 use acacia_audio_mixer::AudioCommand;
 
@@ -209,11 +209,11 @@ value_commands! {
     SetOscillator { voice_id: AudioVoiceId, oscillator: acacia_audio_voice::voice::oscillator::AudioOscillatorOptions },
     ResetOscillatorPhase { voice_id: AudioVoiceId, phase: f64 },
     KeyOffVoice { voice_id: AudioVoiceId },
-    StopVoice { voice_id: AudioVoiceId, fade: Fade },
+    StopVoice { voice_id: AudioVoiceId, fade: AudioFade },
     PauseVoice { voice_id: AudioVoiceId },
     ResumeVoice { voice_id: AudioVoiceId },
-    SetVoiceVolume { voice_id: AudioVoiceId, volume: f32, fade: Fade },
-    SetVoiceDucking { voice_id: AudioVoiceId, gain: f32, fade: Fade, dsp_sample: u64 },
+    SetVoiceVolume { voice_id: AudioVoiceId, volume: f32, fade: AudioFade },
+    SetVoiceDucking { voice_id: AudioVoiceId, gain: f32, fade: AudioFade, dsp_sample: u64 },
     SetBusModulator {
         bus: AudioBusId,
         slot: usize,
@@ -226,7 +226,7 @@ value_commands! {
     },
     ControlVoiceModulator { voice_id: AudioVoiceId, slot: usize, action: acacia_audio_voice::voice::modulation::ModulatorAction },
     SetBusSidechain { bus: AudioBusId, sidechain: Option<acacia_audio_mixer::config::SidechainDuck> },
-    SetVoiceTapeSpeed { voice_id: AudioVoiceId, speed: f32, ramp: Fade },
+    SetVoiceTapeSpeed { voice_id: AudioVoiceId, speed: f32, ramp: AudioFade },
     SetVoicePlaybackRate { voice_id: AudioVoiceId, playback_rate: f32 },
     SetVoicePan { voice_id: AudioVoiceId, pan: f32 },
     SetVoicePosition { source_rotation: Option<glam::Quat>, voice_id: AudioVoiceId, position: glam::Vec3 },
@@ -234,7 +234,7 @@ value_commands! {
     SetVoiceOcclusion { voice_id: AudioVoiceId, occlusion: acacia_audio_spatial::AudioOcclusion },
     SetVoiceListenerOcclusion { voice_id: AudioVoiceId, listener: usize, occlusion: Option<acacia_audio_spatial::AudioOcclusion> },
     SetVoiceListenerOcclusions { voice_id: AudioVoiceId, occlusion: [Option<acacia_audio_spatial::AudioOcclusion>; acacia_audio_spatial::MAX_LISTENERS] },
-    SetBusVolume { bus: AudioBusId, volume: f32, fade: Fade },
+    SetBusVolume { bus: AudioBusId, volume: f32, fade: AudioFade },
     SetVoiceSend { voice_id: AudioVoiceId, send: acacia_audio_voice::voice::routing::VoiceSend },
     SetVoiceReverbLevel { voice_id: AudioVoiceId, level: f32 },
     SetEffectSidechain { target: acacia_audio_clock::AudioEffectTargetKind, slot: usize, key: Option<AudioBusId> },
@@ -242,7 +242,7 @@ value_commands! {
     SetVoiceEffectBypass { voice_id: AudioVoiceId, slot: usize, bypass: bool },
     SetBusEffectBypass { bus: AudioBusId, slot: usize, bypass: bool },
     SetBusSend { source: AudioBusId, target: AudioBusId, level: f32, tap: acacia_audio_clock::AudioSendTap },
-    SetVcaVolume { vca: u32, volume: f32, fade: Fade },
+    SetVcaVolume { vca: u32, volume: f32, fade: AudioFade },
     SetBusMute { bus_id: AudioBusId, muted: bool },
     SetBusSolo { bus_id: AudioBusId, soloed: bool },
     SetBusPause { bus_id: AudioBusId, paused: bool },

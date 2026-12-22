@@ -1,7 +1,7 @@
 //! What the Game Syncs window changed across documents, played from the files it
 //! saved: a game reaches each by the name and scope the window gave it.
 
-use acacia_audio::{AudioEventId, AudioOwnerId, AudioStateGroup, Fade, Quantization};
+use acacia_audio::{AudioEventId, AudioFade, AudioOwnerId, AudioStateGroup, Quantization};
 use acacia_audio_session_editor::document::parse_valid;
 
 use super::game_syncs::{LIST, NAME, SCOPE, SET_SCOPE, STATUS, file, open, rename};
@@ -128,7 +128,7 @@ fn a_renamed_game_sync_is_reached_by_its_new_name_in_every_document() {
     assert!(stage.events().set_global_parameter("speed", 0.0).is_err());
     assert_level(stage.rest(2_048), both, "the old name reaches nothing");
     for id in [near_id, far_id] {
-        stage.events().stop(id, Fade::NONE).unwrap();
+        stage.events().stop(id, AudioFade::NONE).unwrap();
     }
     stage.rest(1_024);
     stage.settle_voices(0);

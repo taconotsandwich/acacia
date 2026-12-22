@@ -87,7 +87,7 @@ fn nested_parameter_inheritance_drives_audio_and_restores_child_base() {
     h.render(256); // Seek ramp.
     h.tick();
     level(&h.render(16), 0.25);
-    h.events.stop(root, Fade::NONE).unwrap();
+    h.events.stop(root, AudioFade::NONE).unwrap();
     h.tick();
     h.render(1);
     h.tick();

@@ -94,7 +94,7 @@ fn nested_admission_reserves_space_for_the_parent_temporarily_outside_the_table(
     let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| h.tick());
     assert_eq!(operations.allocations, 0);
     assert_eq!(operations.deallocations, 0);
-    h.events.stop(parent, Fade::NONE).unwrap();
+    h.events.stop(parent, AudioFade::NONE).unwrap();
     h.tick();
     h.tick();
     h.events.release(parent).unwrap();

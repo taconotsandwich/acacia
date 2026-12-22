@@ -133,7 +133,7 @@ fn a_waiting_group_keeps_commands_responsive_and_cancels_on_fade_stop() {
     engine
         .apply_command(AudioCommand::StopVoice {
             voice_id: AudioVoiceId(1),
-            fade: Fade::linear(0.5),
+            fade: AudioFade::linear(0.5),
         })
         .unwrap();
     assert!(render(&mut engine, 1).iter().all(|value| *value == 0.0));
@@ -155,7 +155,7 @@ fn cancelling_a_scheduled_member_cancels_every_member_before_the_future_start() 
     engine
         .apply_command(AudioCommand::StopVoice {
             voice_id: AudioVoiceId(1),
-            fade: Fade::NONE,
+            fade: AudioFade::NONE,
         })
         .unwrap();
     render(&mut engine, 1);
@@ -189,7 +189,7 @@ fn stopping_one_member_after_the_group_starts_keeps_other_members_playing() {
     engine
         .apply_command(AudioCommand::StopVoice {
             voice_id: AudioVoiceId(1),
-            fade: Fade::NONE,
+            fade: AudioFade::NONE,
         })
         .unwrap();
     let output = render(&mut engine, 32);
@@ -249,7 +249,7 @@ fn a_decoder_priming_after_boundary_selection_does_not_skip_the_outgoing_fade() 
                 at: 0,
                 fade_at: None,
                 fade_ready: false,
-                fade: Fade::linear(0.002),
+                fade: AudioFade::linear(0.002),
                 late_policy: acacia_audio_mixer::event::TransitionLatePolicy::WaitForReady,
                 overlap: false,
                 bridge: None,

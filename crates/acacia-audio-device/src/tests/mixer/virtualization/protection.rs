@@ -69,7 +69,7 @@ fn a_full_protected_pool_rejects_new_sources_until_an_explicit_stop() {
         Err(AudioError::NoVoiceSlot)
     ));
     assert_eq!(monitor.read().state, AudioRenderState::Playing);
-    h.audio.stop(protected, Fade::NONE).unwrap();
+    h.audio.stop(protected, AudioFade::NONE).unwrap();
     let incoming = h.tone(255);
     h.render(16);
     assert_eq!(monitor.read().state, AudioRenderState::Stopped);

@@ -1,6 +1,6 @@
 use super::{AdmissionUndo, Concurrency, ConcurrencyPlayback};
 use crate::AudioNotice;
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::{MemoryReservation, table::Table};
@@ -66,7 +66,7 @@ pub struct DecisionCause<N = String> {
 }
 
 pub struct PlannedStop {
-    pub fade: Fade,
+    pub fade: AudioFade,
     pub cause: Option<DecisionCause>,
     _name: Option<MemoryReservation>,
 }
@@ -94,7 +94,7 @@ impl Concurrency {
         &self,
         victims: &mut Victims,
         id: ConcurrencyPlayback,
-        fade: Fade,
+        fade: AudioFade,
         cause: Option<DecisionCause<&str>>,
     ) -> Result<(), AudioError> {
         let storage = cause

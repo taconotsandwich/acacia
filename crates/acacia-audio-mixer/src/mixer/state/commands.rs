@@ -81,7 +81,7 @@ impl MixerEngine {
             {
                 let now = self.clock.current_samples();
                 for &id in &group.old {
-                    self.stop_voice(id, acacia_audio_clock::Fade::NONE, now);
+                    self.stop_voice(id, acacia_audio_clock::AudioFade::NONE, now);
                 }
             }
             self.diagnostics.reject_voice();

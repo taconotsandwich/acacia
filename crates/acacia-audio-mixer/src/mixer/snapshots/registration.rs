@@ -29,7 +29,7 @@ impl Snapshots {
             .is_some_and(|active| active.audible(sample))
     }
 
-    pub fn activate(&mut self, name: &str, sample: u64, rate: u32, fade: Fade) -> Result<(), AudioError> {
+    pub fn activate(&mut self, name: &str, sample: u64, rate: u32, fade: AudioFade) -> Result<(), AudioError> {
         let data = self
             .definitions
             .iter()
@@ -46,7 +46,7 @@ impl Snapshots {
         start_at: acacia_audio_clock::AudioScheduledTime,
         rate: u32,
         intensity: f32,
-        fade: Fade,
+        fade: AudioFade,
     ) -> Result<(), AudioError> {
         let prepared = self
             .active
@@ -69,7 +69,7 @@ impl Snapshots {
         start_at: acacia_audio_clock::AudioScheduledTime,
         rate: u32,
         intensity: f32,
-        fade: Fade,
+        fade: AudioFade,
     ) -> Result<(), AudioError> {
         let order = self.next_order.saturating_add(1);
         let memory = &self.memory;
@@ -115,7 +115,7 @@ impl SnapshotActivation {
         start_at: acacia_audio_clock::AudioScheduledTime,
         rate: u32,
         intensity: f32,
-        fade: Fade,
+        fade: AudioFade,
         memory: &AudioMemory,
     ) -> Result<(), AudioError> {
         let sample = start_at.dsp_sample();

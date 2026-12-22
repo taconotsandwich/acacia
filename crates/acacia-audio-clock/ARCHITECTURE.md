@@ -14,7 +14,7 @@ Package: `acacia-audio`. Zone: runtime.
 - Owns musical time: `BeatClock` over a `TempoMap`, `Quantization`
   grids, `BeatTracker` notices, and `AudioScheduledTime`, an absolute sample
   or a retained `MusicalTime` that tempo edits move until first use.
-- Owns `AutomationCurve` and `ClockAutomationTarget`, `Fade` and
+- Owns `AutomationCurve` and `ClockAutomationTarget`, `AudioFade` and
   `FadeShape`, `AudioEffect`, `AudioSendTap` and `AudioSessionState`.
 - Owns the render-thread transport: `runtime_channel` and the
   non-blocking `Mailbox`.
@@ -33,7 +33,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `clock::automation` | `AutomationPoint`, `AutomationCurve`; `src/clock/automation/control.rs` holds `ClockAutomationTarget` and `AutomationHandle` |
 | `transport` | `RuntimeSender`, `RuntimeReceiver`, `runtime_channel` over `rtrb`; `Mailbox` |
 | `ports` | `DeadlineSink`, `ScheduleHost`, `SpatializerHost`, `SpatializerInsertion`; `src/ports/host.rs` holds `ControlHost` and the uninhabited `NoState` |
-| `fade`, `fade_shape`, `audio_effect`, `audio_send_tap`, `session` | `Fade` and `FadeInternal`; `FadeShape` over `acacia-curve` easing; `AudioEffect`, `AudioEffectTargetKind`; `AudioSendTap`; `AudioSessionState` |
+| `fade`, `fade_shape`, `audio_effect`, `audio_send_tap`, `session` | `AudioFade` and `FadeInternal`; `FadeShape` over `acacia-curve` easing; `AudioEffect`, `AudioEffectTargetKind`; `AudioSendTap`; `AudioSessionState` |
 
 ## Key types
 
@@ -111,7 +111,7 @@ bars, ticks and subscribed subdivisions since the last poll.
   `subscriptions`, with `proptest` grids), `clock::deadline` (tempo
   edits, identities, replay validation), `deadline_memory` under
   `ThreadCountingAllocator`, `clock::automation` curves and target
-  ranges, `Fade` and `FadeShape`, and the transport.
+  ranges, `AudioFade` and `FadeShape`, and the transport.
 - Steps: `breadth.acacia-audio-clock.full`,
   and the `isolation.audio-default-lint`, `isolation.audio-2d-lint`,
   `isolation.audio-3d-lint`, `isolation.audio-ffi-lint` and

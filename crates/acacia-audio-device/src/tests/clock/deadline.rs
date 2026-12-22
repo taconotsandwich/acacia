@@ -1,6 +1,6 @@
 use crate::AudioState;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::BeatClock;
-use acacia_audio_clock::Fade;
 use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
 use acacia_audio_clock::{AudioScheduledTime, Quantization};
 use acacia_audio_core::AudioRenderState;
@@ -102,8 +102,8 @@ fn musical_stops_follow_tempo_and_can_cross_a_pending_absolute_start() {
     let stop = h.at(0.04);
     let playing = h.play(AudioScheduledTime::DspSample(0), 1.0);
     let waiting = h.play(AudioScheduledTime::DspSample(15), 2.0);
-    h.audio.stop_at(playing, stop.clone(), Fade::NONE).unwrap();
-    h.audio.stop_at(waiting, stop.clone(), Fade::NONE).unwrap();
+    h.audio.stop_at(playing, stop.clone(), AudioFade::NONE).unwrap();
+    h.audio.stop_at(waiting, stop.clone(), AudioFade::NONE).unwrap();
     h.drain();
     h.clock.set_bpm(240.0).unwrap();
     assert_eq!(
@@ -177,8 +177,8 @@ fn deadline_updates_stop_replacement_and_retirement_do_not_allocate_or_free() {
     let stop = h.at(0.04);
     let replaced = h.at(0.06);
     let voice = h.play(start, 1.0);
-    h.audio.stop_at(voice, replaced, Fade::NONE).unwrap();
-    h.audio.stop_at(voice, stop, Fade::linear(0.002)).unwrap();
+    h.audio.stop_at(voice, replaced, AudioFade::NONE).unwrap();
+    h.audio.stop_at(voice, stop, AudioFade::linear(0.002)).unwrap();
     h.clock.set_bpm(240.0).unwrap();
     let mut output = [0.0; 32];
     let operations = measure_memory_operations(|| {
@@ -214,7 +214,7 @@ fn future_stop_before_musical_start_waits_for_tempo_edits_before_cancelling() {
     let start = h.at(0.02);
     let voice = h.play(start, 1.0);
     h.audio
-        .stop_at(voice, AudioScheduledTime::DspSample(8), Fade::NONE)
+        .stop_at(voice, AudioScheduledTime::DspSample(8), AudioFade::NONE)
         .unwrap();
     h.drain();
     h.clock.set_bpm(240.0).unwrap();
@@ -223,7 +223,7 @@ fn future_stop_before_musical_start_waits_for_tempo_edits_before_cancelling() {
     let mut h = Harness::new(16);
     let stop = h.at(0.01);
     let voice = h.play(AudioScheduledTime::DspSample(8), 1.0);
-    h.audio.stop_at(voice, stop, Fade::NONE).unwrap();
+    h.audio.stop_at(voice, stop, AudioFade::NONE).unwrap();
     h.drain();
     h.clock.set_bpm(60.0).unwrap();
     assert_eq!(
@@ -238,10 +238,10 @@ fn several_absolute_starts_and_stops_keep_every_boundary_inside_one_block() {
     let first = h.play(AudioScheduledTime::DspSample(2), 1.0);
     let second = h.play(AudioScheduledTime::DspSample(4), 2.0);
     h.audio
-        .stop_at(first, AudioScheduledTime::DspSample(6), Fade::NONE)
+        .stop_at(first, AudioScheduledTime::DspSample(6), AudioFade::NONE)
         .unwrap();
     h.audio
-        .stop_at(second, AudioScheduledTime::DspSample(8), Fade::NONE)
+        .stop_at(second, AudioScheduledTime::DspSample(8), AudioFade::NONE)
         .unwrap();
     assert_eq!(h.render::<10>(), [0.0, 0.0, 1.0, 1.0, 3.0, 3.0, 2.0, 2.0, 0.0, 0.0]);
 }

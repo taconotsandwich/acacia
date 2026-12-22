@@ -1,6 +1,6 @@
 use super::snapshot_ramp::{SnapshotLayer, SnapshotMix, SnapshotRamp};
 use crate::event::AudioSnapshot;
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_core::SnapshotCover;
 use acacia_audio_core::memory::vector::DspVec;
 use acacia_audio_core::{AudioError, AudioMemory};
@@ -49,7 +49,13 @@ pub struct SnapshotClaim {
 }
 
 impl SnapshotClaim {
-    fn new(from: f32, target: f32, start_at: acacia_audio_clock::AudioScheduledTime, rate: u32, fade: Fade) -> Self {
+    fn new(
+        from: f32,
+        target: f32,
+        start_at: acacia_audio_clock::AudioScheduledTime,
+        rate: u32,
+        fade: AudioFade,
+    ) -> Self {
         Self {
             held: true,
             ramp: SnapshotRamp {
@@ -66,7 +72,7 @@ impl SnapshotClaim {
         self.ramp.to_weight > 0.0 || self.ramp.weight_at(sample) > 0.0
     }
 
-    fn release(&mut self, sample: u64, rate: u32, fade: Fade) -> u64 {
+    fn release(&mut self, sample: u64, rate: u32, fade: AudioFade) -> u64 {
         *self = Self::new(self.ramp.weight_at(sample), 0.0, sample.into(), rate, fade);
         self.held = false;
         if self.ramp.from_weight == 0.0 {
@@ -103,7 +109,7 @@ impl Snapshots {
         }
     }
 
-    pub fn deactivate(&mut self, name: &str, sample: u64, rate: u32, fade: Fade) -> Result<(), AudioError> {
+    pub fn deactivate(&mut self, name: &str, sample: u64, rate: u32, fade: AudioFade) -> Result<(), AudioError> {
         let active = self
             .active
             .iter_mut()
@@ -121,7 +127,7 @@ impl Snapshots {
         owner: acacia_audio_core::AudioEventId,
         sample: u64,
         rate: u32,
-        fade: Fade,
+        fade: AudioFade,
     ) -> Result<u64, AudioError> {
         let claim = self
             .active
@@ -141,7 +147,7 @@ impl Snapshots {
         sample: u64,
         rate: u32,
         intensity: f32,
-        fade: Fade,
+        fade: AudioFade,
     ) -> Result<(), AudioError> {
         let claim = self
             .active

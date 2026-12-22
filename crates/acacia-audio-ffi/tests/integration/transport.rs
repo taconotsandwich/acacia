@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use acacia_audio::{Audio, AudioClip, AudioCommand, AudioPlayOptions, AudioVoiceId, Fade, engine::AudioState};
+use acacia_audio::{Audio, AudioClip, AudioCommand, AudioFade, AudioPlayOptions, AudioVoiceId, engine::AudioState};
 use acacia_audio_ffi::{
     FFI_ERROR_BOOL, acacia_audio_voice_get_loop_region, acacia_audio_voice_get_looping, acacia_audio_voice_seek,
     acacia_audio_voice_set_loop_region, acacia_audio_voice_set_looping, acacia_audio_voice_stop_at,
@@ -134,7 +134,7 @@ fn stop_at_sends_the_sample_and_the_resolved_fade() {
             panic!("expected a scheduled stop");
         };
         assert_eq!((voice_id, dsp_sample.dsp_sample()), (AudioVoiceId(voice), at));
-        assert_eq!(fade, Fade::ease_out(0.1));
+        assert_eq!(fade, AudioFade::ease_out(0.1));
 
         assert_eq!(
             acacia_audio_voice_stop_at(voice, 0, at, 100, 4),

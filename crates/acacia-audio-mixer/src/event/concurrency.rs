@@ -1,4 +1,4 @@
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_core::AudioError;
 use serde::{Deserialize, Serialize};
 pub const MAX_CONCURRENCY_GROUPS: usize = 64;
@@ -24,7 +24,7 @@ pub struct ConcurrencySettings {
     pub rule: ConcurrencyRule,
     pub limit_to_owner: bool,
     pub retrigger_seconds: f32,
-    pub steal_fade: Fade,
+    pub steal_fade: AudioFade,
     pub ducking: super::ConcurrencyDucking,
 }
 
@@ -48,7 +48,7 @@ impl Default for ConcurrencySettings {
             rule: ConcurrencyRule::PreventNew,
             limit_to_owner: false,
             retrigger_seconds: 0.0,
-            steal_fade: Fade::NONE,
+            steal_fade: AudioFade::NONE,
             ducking: Default::default(),
         }
     }

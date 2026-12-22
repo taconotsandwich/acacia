@@ -1,5 +1,5 @@
 use crate::*;
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_core::{
     AudioError, channels::AmbisonicFormat, channels::AudioSpeakerLayout, clip::AudioClip, clip::AudioClipData,
 };
@@ -150,7 +150,7 @@ fn listener_occlusion_controls_are_transactional_and_validate_scheduled_handles(
     audio.set_listener_occlusion(voice, 7, None).unwrap();
     render(&mut mixer, &rx, &mut output);
     assert_eq!(audio.voice_listener_occlusion(voice, 7).unwrap(), None);
-    audio.stop(voice, Fade::NONE).unwrap();
+    audio.stop(voice, AudioFade::NONE).unwrap();
     assert!(audio.voice_listener_occlusion(voice, 7).is_err());
     assert!(audio.set_listener_occlusion(voice, 7, None).is_err());
 }
@@ -332,7 +332,7 @@ fn ambisonic_listener_paths_preserve_speaker_width_during_tape_playback() {
                 None
             };
             mixer.apply_command(command).unwrap();
-            audio.set_tape_speed(voice, 0.75, Fade::NONE).unwrap();
+            audio.set_tape_speed(voice, 0.75, AudioFade::NONE).unwrap();
             audio.set_listener_occlusion(voice, 0, Some(blocked())).unwrap();
             let mut expected = vec![0.0; channels];
             AmbisonicFormat::Ambix

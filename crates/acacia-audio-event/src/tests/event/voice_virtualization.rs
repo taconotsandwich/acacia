@@ -1,5 +1,5 @@
 use crate::*;
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 
 use acacia_audio_clock::BeatClock;
 use acacia_audio_clock::Quantization;
@@ -141,8 +141,8 @@ fn definition(instrument: Instrument) -> AudioEvent {
             virtualization: SETTINGS,
             ..Timeline::default()
         },
-        fade_in: Fade::NONE,
-        fade_out: Fade::NONE,
+        fade_in: AudioFade::NONE,
+        fade_out: AudioFade::NONE,
     }
 }
 
@@ -187,7 +187,7 @@ fn with_transition(mut data: AudioEvent, sting: bool) -> AudioEvent {
         conditions: Vec::new(),
         automatic: false,
         quantization: Quantization::NextTick,
-        fade: Fade::linear(0.002),
+        fade: AudioFade::linear(0.002),
         late_policy: TransitionLatePolicy::default(),
     }];
     data

@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_core::{AudioClip, AudioError};
 
 #[test]
@@ -22,7 +22,7 @@ fn cancelling_a_transition_refuses_while_the_pool_cannot_take_its_sources_back()
             &[(&clip, AudioPlayOptions::default())],
             false,
             false,
-            Fade::NONE,
+            AudioFade::NONE,
             Default::default(),
             acacia_audio_mixer::event::TransitionLatePolicy::WaitForReady,
             false,

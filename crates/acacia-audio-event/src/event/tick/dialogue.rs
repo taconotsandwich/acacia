@@ -1,7 +1,7 @@
 use super::EventTick;
 use crate::event::nested::ChildRequest;
 use crate::{event::AudioEvents, event::EventInstance, event::EventState};
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_event_model::dialogue::DialogueEvent;
@@ -55,7 +55,7 @@ impl AudioEvents {
         let request = ChildRequest {
             event,
             parameters: &dialogue.child.parameters,
-            fade: Fade::NONE,
+            fade: AudioFade::NONE,
             at: None,
         };
         if self.reselect_child(id, instance, tick, request)? {

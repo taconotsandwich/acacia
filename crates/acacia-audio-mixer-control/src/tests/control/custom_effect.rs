@@ -3,7 +3,7 @@
 //! built-in effect.
 
 use crate::control::custom_effect_workload::{Harness, MASTER, Scale, override_gain};
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_core::{AudioBusId, AudioError};
 use acacia_audio_effects::{
     effects::AudioEffectConfig, effects::AudioEffectKind, effects::AudioEffectParameterInfo,
@@ -169,7 +169,7 @@ fn snapshots_override_a_custom_parameter_from_the_moment_it_is_installed() {
     let mut h = Harness::new();
     let slot = h.add_scale();
     h.mixer.register_snapshot(&override_gain(0.25)).unwrap();
-    h.mixer.activate_snapshot("override", Fade::NONE).unwrap();
+    h.mixer.activate_snapshot("override", AudioFade::NONE).unwrap();
     h.mixer.update_snapshots().unwrap();
     assert_eq!(h.render(), 0.25);
     h.mixer.set_effect_param(slot, 0, 2.0).unwrap();
@@ -188,7 +188,7 @@ fn snapshots_override_a_custom_parameter_from_the_moment_it_is_installed() {
     );
     assert_eq!(h.render(), 0.25);
 
-    h.mixer.deactivate_snapshot("override", Fade::NONE).unwrap();
+    h.mixer.deactivate_snapshot("override", AudioFade::NONE).unwrap();
     h.mixer.update_snapshots().unwrap();
     assert_eq!(h.render(), 1.0);
 }

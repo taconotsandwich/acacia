@@ -1,5 +1,5 @@
 use super::{AudioEvents, EventInstance, EventState};
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_device::{
@@ -161,7 +161,7 @@ fn member(instance: &EventInstance, listeners: &acacia_audio_spatial::spatial::l
     }
 }
 
-fn mark_stopping(instance: &mut EventInstance, fade: Fade) {
+fn mark_stopping(instance: &mut EventInstance, fade: AudioFade) {
     instance.state = EventState::Stopping;
     instance.stop_fade = fade;
     instance.reset_parameters();

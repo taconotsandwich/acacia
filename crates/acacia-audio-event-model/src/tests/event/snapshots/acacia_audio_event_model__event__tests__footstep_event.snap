@@ -115,11 +115,11 @@ AudioEvent {
             volume_threshold_db: None,
         },
     },
-    fade_in: Fade {
+    fade_in: AudioFade {
         seconds: 0.0,
         shape: Linear,
     },
-    fade_out: Fade {
+    fade_out: AudioFade {
         seconds: 0.1,
         shape: EaseOut,
     },

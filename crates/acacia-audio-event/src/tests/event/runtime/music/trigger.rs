@@ -300,7 +300,7 @@ fn a_trigger_nothing_answers_is_refused() {
         AudioMusicTriggerStatus::default()
     );
 
-    h.events.stop(id, Fade::NONE).unwrap();
+    h.events.stop(id, AudioFade::NONE).unwrap();
     let error = h.events.post_trigger(id, "hit").unwrap_err().to_string();
     assert!(error.contains("not playing"), "{error}");
     h.tick();
@@ -401,7 +401,7 @@ fn stopping_the_music_takes_a_stinger_that_has_not_started() {
         music.timeline.stingers = table(stinger(MusicSync::NextBar, 0.0));
         let id = begin(&mut h, music);
         let mut output = post_at(&mut h, id, &[480], 960, block);
-        h.events.stop(id, Fade::NONE).unwrap();
+        h.events.stop(id, AudioFade::NONE).unwrap();
         h.tick();
         output.extend(render_for(&mut h, 5 * BEAT, block));
         assert!(onsets(&output).is_empty(), "block {block}");
@@ -417,7 +417,7 @@ fn a_stinger_that_has_started_plays_out_after_the_music_stops() {
     music.timeline.stingers = table(stinger(MusicSync::NextBeat, 0.0));
     let id = begin(&mut h, music);
     let mut output = post_at(&mut h, id, &[480], BEAT + 480, 480);
-    h.events.stop(id, Fade::NONE).unwrap();
+    h.events.stop(id, AudioFade::NONE).unwrap();
     h.tick();
     output.extend(render_for(&mut h, BEAT, 480));
     assert_eq!(onsets(&output), [BEAT]);
@@ -479,7 +479,7 @@ fn a_held_destination_leaves_the_grid_to_its_source_until_it_takes_over() {
             conditions: Vec::new(),
             automatic: false,
             quantization: Quantization::Immediate,
-            fade: Fade::NONE,
+            fade: AudioFade::NONE,
             late_policy: TransitionLatePolicy::default(),
         }];
         let id = begin(&mut h, source);
@@ -565,7 +565,7 @@ fn a_bank_keeps_a_stinger_resident_for_the_music_that_may_play_it() {
     let output = post_at(&mut h, id, &[480], BEAT + 960, 480);
     assert_eq!(onsets(&output), [BEAT]);
     assert_eq!(h.events.trigger_status(id, "hit").unwrap().error, None);
-    h.events.stop(id, Fade::NONE).unwrap();
+    h.events.stop(id, AudioFade::NONE).unwrap();
     render_for(&mut h, 960, 480);
     assert!(banks.info(bank).is_err());
 }

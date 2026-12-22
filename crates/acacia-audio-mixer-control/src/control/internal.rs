@@ -1,7 +1,7 @@
 use super::{AudioMixer, Sidechain};
 use crate::inspection::AudioBusInspection;
 use acacia_audio_clock::ports::ControlHost;
-use acacia_audio_clock::{AudioEffect, AudioScheduledTime, AudioSendTap, Fade};
+use acacia_audio_clock::{AudioEffect, AudioFade, AudioScheduledTime, AudioSendTap};
 use acacia_audio_core::{AudioBusId, AudioError, AudioEventId, AudioMemory};
 use acacia_audio_dsp::processor::NativeEffectFactory;
 use acacia_audio_effects::effects::{AudioEffectConfig, AudioEffectProcessor};
@@ -34,7 +34,7 @@ pub trait AudioMixerInternal: Sized {
         data: Arc<AudioSnapshot>,
         start_at: AudioScheduledTime,
         intensity: f32,
-        fade: Fade,
+        fade: AudioFade,
     ) -> Result<(), AudioError>;
 
     fn release_snapshot_event(
@@ -42,7 +42,7 @@ pub trait AudioMixerInternal: Sized {
         owner: AudioEventId,
         name: &str,
         sample: u64,
-        fade: Fade,
+        fade: AudioFade,
     ) -> Result<u64, AudioError>;
 
     fn set_snapshot_event_intensity(
@@ -51,7 +51,7 @@ pub trait AudioMixerInternal: Sized {
         name: &str,
         sample: u64,
         intensity: f32,
-        fade: Fade,
+        fade: AudioFade,
     ) -> Result<(), AudioError>;
 
     /// The memory budget the mixer reserves from.
@@ -142,7 +142,7 @@ impl<H: ControlHost> AudioMixerInternal for AudioMixer<H> {
         data: Arc<AudioSnapshot>,
         start_at: AudioScheduledTime,
         intensity: f32,
-        fade: Fade,
+        fade: AudioFade,
     ) -> Result<(), AudioError> {
         AudioMixer::<H>::acquire_snapshot_event(self, owner, data, start_at, intensity, fade)
     }
@@ -152,7 +152,7 @@ impl<H: ControlHost> AudioMixerInternal for AudioMixer<H> {
         owner: AudioEventId,
         name: &str,
         sample: u64,
-        fade: Fade,
+        fade: AudioFade,
     ) -> Result<u64, AudioError> {
         AudioMixer::<H>::release_snapshot_event(self, owner, name, sample, fade)
     }
@@ -163,7 +163,7 @@ impl<H: ControlHost> AudioMixerInternal for AudioMixer<H> {
         name: &str,
         sample: u64,
         intensity: f32,
-        fade: Fade,
+        fade: AudioFade,
     ) -> Result<(), AudioError> {
         AudioMixer::<H>::set_snapshot_event_intensity(self, owner, name, sample, intensity, fade)
     }

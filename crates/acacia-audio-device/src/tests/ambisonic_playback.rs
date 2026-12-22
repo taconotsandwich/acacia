@@ -194,7 +194,7 @@ fn ambisonic_rejections_do_not_change_the_accepted_rotation() {
     );
     let mut output = [0.0; 16];
     render(&mut mixer, &rx, &mut output);
-    audio.stop(voice, Fade::NONE).unwrap();
+    audio.stop(voice, AudioFade::NONE).unwrap();
     assert!(audio.set_ambisonic_rotation(voice, rotation).is_err());
     assert!(audio.voice_ambisonic_options(voice).is_err());
 }

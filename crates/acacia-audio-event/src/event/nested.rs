@@ -1,4 +1,4 @@
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_event_model::instrument::InstrumentInternal as _;
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -73,7 +73,7 @@ pub(super) struct NestedState {
     pub selection: ChildSelection,
     /// Fade of the first voice this event starts, in place of its own `fade_in`,
     /// when its parent brings it in through a crossfade.
-    pub entry_fade: Option<Fade>,
+    pub entry_fade: Option<AudioFade>,
     /// Seconds by which the entry after the current one overlaps the clip of a
     /// continuous sequence.
     pub entry_overlap: f32,
@@ -162,7 +162,7 @@ impl AudioEvents {
         &mut self,
         instance: &mut EventInstance,
         next: AudioEventId,
-        fade: Fade,
+        fade: AudioFade,
     ) -> Result<(), AudioError> {
         if let Some(previous) = instance.nested.children.current {
             self.stop(previous, fade)?;
@@ -221,7 +221,7 @@ impl AudioEvents {
             let request = ChildRequest {
                 event,
                 parameters,
-                fade: Fade::NONE,
+                fade: AudioFade::NONE,
                 at: None,
             };
             if !self.reselect_child(id, instance, tick, request)? {

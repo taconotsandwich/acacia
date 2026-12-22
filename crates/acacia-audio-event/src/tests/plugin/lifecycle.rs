@@ -1,6 +1,6 @@
 use super::*;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::DspClock;
-use acacia_audio_clock::Fade;
 use acacia_audio_clock::transport::runtime_channel;
 use acacia_audio_core::AudioVoiceId;
 use acacia_audio_device::state::AudioSourceVelocityCache;
@@ -282,5 +282,5 @@ fn cleanup_retries_a_stop_rejected_by_the_command_queue() {
         panic!("cleanup should retry the stopped voice");
     };
     assert_eq!(stopped_voice, voice_id);
-    assert_eq!(fade, Fade::NONE);
+    assert_eq!(fade, AudioFade::NONE);
 }

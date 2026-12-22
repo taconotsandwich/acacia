@@ -1,5 +1,5 @@
 use super::support::{kept, written};
-use acacia_audio::{AudioBusConfig, AudioMixer, AudioMixerSettings, Fade, engine::AudioState};
+use acacia_audio::{AudioBusConfig, AudioFade, AudioMixer, AudioMixerSettings, engine::AudioState};
 use acacia_audio_ffi::ffi_types::{FfiAudioBusInfo, FfiAudioBusMeter};
 use acacia_audio_ffi::*;
 use acacia_audio_mixer::config::AudioVcaConfig;
@@ -111,7 +111,7 @@ fn discovers_sparse_bus_ids_hierarchy_unicode_names_and_vcas() {
         let acacia_audio::AudioCommand::SetVcaVolume { vca, volume, fade } = rx.try_recv().unwrap() else {
             panic!("expected VCA command")
         };
-        assert_eq!((vca, volume, fade), (0, 0.5, Fade::ease_out(0.2)));
+        assert_eq!((vca, volume, fade), (0, 0.5, AudioFade::ease_out(0.2)));
         let blank_meter = FfiAudioBusMeter {
             channels: u32::MAX,
             peak: [1.0; 64],

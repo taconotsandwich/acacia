@@ -7,7 +7,7 @@
 //! its own grammar, such as a label holding a comma or one named `Any`, goes in
 //! double quotes, with `\"`, `\\`, `\n` and `\r` inside them.
 
-use acacia_audio::Fade;
+use acacia_audio::AudioFade;
 use acacia_audio_event_model::{music_switch::MusicRuleMatch, music_switch::MusicTransitionRule, stinger::MusicSync};
 
 use acacia_audio_session_editor::document::Diagnostic;
@@ -122,8 +122,8 @@ fn parse_rule(row: &str) -> Result<MusicTransitionRule, Diagnostic> {
         from: parse_side(from)?,
         to: parse_side(to)?,
         sync: MusicSync::default(),
-        fade_out: Fade::default(),
-        fade_in: Fade::default(),
+        fade_out: AudioFade::default(),
+        fade_in: AudioFade::default(),
         bridge: None,
         destination_marker: None,
     };
@@ -157,10 +157,10 @@ pub(in crate::music) fn rule_row(rule: &MusicTransitionRule) -> String {
     if rule.sync != MusicSync::default() {
         row += &format!(", sync={}", rule_sync_text(&rule.sync));
     }
-    if rule.fade_out != Fade::default() {
+    if rule.fade_out != AudioFade::default() {
         row += &format!(", fade_out={}", fade_text(rule.fade_out));
     }
-    if rule.fade_in != Fade::default() {
+    if rule.fade_in != AudioFade::default() {
         row += &format!(", fade_in={}", fade_text(rule.fade_in));
     }
     if let Some(bridge) = &rule.bridge {

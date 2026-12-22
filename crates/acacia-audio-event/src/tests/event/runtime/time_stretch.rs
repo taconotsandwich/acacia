@@ -202,7 +202,7 @@ fn invalid_processing_and_live_quality_changes_preserve_event_controls() {
         TimeStretchQuality::LowLatency
     );
     assert_eq!(h.events.instance(id).unwrap().time_stretch().tempo, 1.0);
-    h.events.stop(id, Fade::NONE).unwrap();
+    h.events.stop(id, AudioFade::NONE).unwrap();
     h.tick();
     h.events
         .set_time_stretch(id, AudioTimeStretchOptions::default())

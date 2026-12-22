@@ -69,7 +69,7 @@ fn shared_groups_count_pending_paused_scheduled_and_released_instances() {
         }
         assert!(h.events.start(second, Quantization::Immediate).is_err());
         assert_eq!(h.events.state(second), EventState::Created);
-        h.events.stop_all(Fade::NONE).unwrap();
+        h.events.stop_all(AudioFade::NONE).unwrap();
         h.tick();
         start(&mut h, second);
         assert_eq!(h.events.state(second), EventState::Playing);
@@ -98,7 +98,7 @@ fn oldest_uses_admission_order_and_quietest_refreshes_live_volume() {
         start(&mut h, c);
         assert_eq!(h.events.state(b), EventState::Stopping);
         assert_eq!(h.events.state(a), EventState::Playing);
-        h.events.stop(c, Fade::NONE).unwrap();
+        h.events.stop(c, AudioFade::NONE).unwrap();
         h.tick();
         start(&mut h, b);
         let d = create(&mut h, "d", &["shared"]);
@@ -209,7 +209,7 @@ fn rejection_by_a_later_group_does_not_steal_from_earlier_groups_or_reset_cooldo
     assert!(h.events.start(c, Quantization::Immediate).is_err());
     assert_eq!(h.events.state(a), EventState::Playing);
     assert_eq!(h.events.state(b), EventState::Playing);
-    h.events.stop(b, Fade::NONE).unwrap();
+    h.events.stop(b, AudioFade::NONE).unwrap();
     start(&mut h, c);
     assert_eq!(h.events.state(a), EventState::Stopping);
 }
@@ -259,7 +259,7 @@ fn owner_limits_and_cooldowns_use_the_dsp_clock_even_after_stop_and_release() {
     assert_eq!(h.events.instance(a).unwrap().concurrency_owner(), u64::MAX);
     assert!(h.events.set_concurrency_owner(a, 1).is_err());
     assert!(h.events.start(b, Quantization::Immediate).is_err());
-    h.events.stop(a, Fade::NONE).unwrap();
+    h.events.stop(a, AudioFade::NONE).unwrap();
     h.events.release(a).unwrap();
     h.tick();
     assert!(h.events.instance(a).is_none());
@@ -283,7 +283,7 @@ fn stealing_fades_survive_command_backpressure_and_release_the_reservation_immed
         .configure_concurrency(
             "shared",
             ConcurrencySettings {
-                steal_fade: Fade::linear(0.01),
+                steal_fade: AudioFade::linear(0.01),
                 ..settings(ConcurrencyRule::StopOldest)
             },
         )
@@ -328,7 +328,7 @@ fn configuration_and_authored_groups_validate_before_mutation() {
             ..Default::default()
         },
         ConcurrencySettings {
-            steal_fade: Fade::linear(-1.0),
+            steal_fade: AudioFade::linear(-1.0),
             ..Default::default()
         },
     ] {
@@ -358,7 +358,7 @@ fn configuration_and_authored_groups_validate_before_mutation() {
             .is_err()
     );
     assert!(h.audio.remove_concurrency("shared").is_err());
-    h.events.stop(a, Fade::NONE).unwrap();
+    h.events.stop(a, AudioFade::NONE).unwrap();
     h.audio.remove_concurrency("shared").unwrap();
     assert!(h.audio.get_concurrency("shared").is_none());
     let definition = event("roundtrip", &["dialogue", "ambience"]);

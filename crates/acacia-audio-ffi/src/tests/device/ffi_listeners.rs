@@ -157,7 +157,7 @@ fn voice_selection_ffi_observes_play_options_queue_failures_and_stopped_handles(
         rx.recv().unwrap();
         scope.with_mut(|world| {
             AudioState::of_mut(world.resource_mut::<Audio>())
-                .stop(voice, acacia_audio_clock::Fade::NONE)
+                .stop(voice, acacia_audio_clock::AudioFade::NONE)
                 .unwrap();
         });
         assert_ne!(acacia_audio_voice_set_listeners(voice.0, 1, 0), StatusCode::Ok);

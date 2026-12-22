@@ -34,7 +34,7 @@ fn segment(tempo: Option<TimelineTempo>, quantization: Quantization) -> AudioEve
         conditions: Vec::new(),
         automatic: false,
         quantization,
-        fade: Fade::NONE,
+        fade: AudioFade::NONE,
         late_policy: TransitionLatePolicy::default(),
     }];
     definition

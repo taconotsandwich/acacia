@@ -56,7 +56,7 @@ fn status_follows_renderer_commit_and_retains_the_actual_start_after_completion(
     h.engine.advance_clock(256);
     h.engine.drain_reclaims();
     h.tick();
-    h.events.stop(id, Fade::NONE).unwrap();
+    h.events.stop(id, AudioFade::NONE).unwrap();
     h.tick();
     h.render(1);
     h.tick();
@@ -84,7 +84,7 @@ fn a_retrying_request_stays_preparing_and_stop_preserves_cancellation() {
             h.render(1);
             assert_eq!(status(&h, id).phase, Scheduled);
         }
-        h.events.stop(id, Fade::NONE).unwrap();
+        h.events.stop(id, AudioFade::NONE).unwrap();
         h.tick();
         h.render(1);
         h.tick();
@@ -122,7 +122,7 @@ fn late_data_reports_waiting_or_a_committed_fade_then_the_actual_start() {
 fn a_rejected_replacement_never_reports_started_and_survives_event_cleanup() {
     let mut h = Harness::new(16);
     let mut data = with_transition(true);
-    data.timeline.transitions[0].fade = Fade::NONE;
+    data.timeline.transitions[0].fade = AudioFade::NONE;
     let id = begin(&mut h, data);
     h.events.trigger_transition(id, "to-chorus", None).unwrap();
     h.tick();

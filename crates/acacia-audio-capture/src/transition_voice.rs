@@ -11,7 +11,7 @@ use acacia_audio_voice::voice::source::AudioPlaybackState;
 
 use acacia_audio_capture_api::{BorrowedSampleBits, RecordedFade};
 use acacia_audio_clock::clock::deadline::RecordedScheduledTime;
-use acacia_audio_clock::{AutomationCurve, AutomationPoint, Fade};
+use acacia_audio_clock::{AudioFade, AutomationCurve, AutomationPoint};
 use acacia_audio_core::AudioError;
 use serde::{Deserialize, Serialize};
 
@@ -184,7 +184,7 @@ impl<'a> BorrowedPreparedVoice<'a> {
             start_frame: voice.playback_position / u64::from(voice.clip_channels),
             looping: voice.looping,
             loop_region: voice.loop_region.clone(),
-            fade_in: Fade::NONE,
+            fade_in: AudioFade::NONE,
             volume: voice.volume,
             playback_rate: voice.playback_rate,
             pan: voice.pan,

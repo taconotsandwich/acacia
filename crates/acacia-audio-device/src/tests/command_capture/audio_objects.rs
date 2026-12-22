@@ -48,7 +48,7 @@ fn folding_and_promotion_replay_at_any_block_size() {
     for frames in [37, 9, 23] {
         run.render(frames);
     }
-    run.audio.stop(first, Fade::default()).unwrap();
+    run.audio.stop(first, AudioFade::default()).unwrap();
     run.render(131);
     run.audio.service_audio_objects();
     assert_eq!(run.audio.audio_objects(), [second, third]);
@@ -103,7 +103,7 @@ fn a_named_spatializer_returns_after_a_fold_in_replay() {
     for frames in [37, 9, 23] {
         run.render(frames);
     }
-    run.audio.stop(top, Fade::default()).unwrap();
+    run.audio.stop(top, AudioFade::default()).unwrap();
     run.render(131);
     run.audio.service_audio_objects();
     assert_eq!(run.audio.folded_audio_objects().count(), 0);

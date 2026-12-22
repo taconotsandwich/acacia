@@ -182,7 +182,7 @@ fn a_replacement_must_match_the_voice_rate_and_channels() {
     let replacement = |graph: AudioSourceGraphDefinition, rate| {
         let mut renderer = instantiate(&graph, rate);
         drop(GraphRendererControlInternal::take_control(renderer.as_mut()));
-        GraphReplacement::new(renderer, 0, acacia_audio_clock::Fade::NONE).unwrap()
+        GraphReplacement::new(renderer, 0, acacia_audio_clock::AudioFade::NONE).unwrap()
     };
     assert!(voice.replace(replacement(granular(), RATE)).is_err());
     assert!(voice.replace(replacement(oscillator(), 44_100)).is_err());

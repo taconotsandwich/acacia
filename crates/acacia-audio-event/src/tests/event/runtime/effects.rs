@@ -61,7 +61,7 @@ fn authored_effects_roundtrip_and_start_atomically_with_modulation() {
     h.events.set_effect_param(id, 0, 0, -6.0).unwrap();
     h.tick();
     assert_level(&h.render(8), db(-3.0));
-    h.events.stop(id, Fade::NONE).unwrap();
+    h.events.stop(id, AudioFade::NONE).unwrap();
     h.tick();
     h.render(1);
     h.tick();

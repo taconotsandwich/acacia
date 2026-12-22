@@ -29,7 +29,7 @@ fn event_modulator_handles_survive_stop_start_and_reject_replacement_and_release
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();
     h.render(1);
-    h.events.stop(id, Fade::NONE).unwrap();
+    h.events.stop(id, AudioFade::NONE).unwrap();
     h.tick();
     h.render(1);
     h.tick();
@@ -209,7 +209,7 @@ fn cleared_slots_keep_later_indices_on_live_voices_and_after_restart() {
     h.events.set_modulator(id, 0, None).unwrap();
     h.tick();
     assert_level(&h.render(1), 0.25);
-    h.events.stop(id, Fade::NONE).unwrap();
+    h.events.stop(id, AudioFade::NONE).unwrap();
     h.tick();
     h.render(1);
     h.tick();

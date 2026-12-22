@@ -36,7 +36,7 @@ fn render_test_clip(bus: AudioBusId, bus_volume: Option<f32>, muted: bool, spati
             .apply_command(AudioCommand::SetBusVolume {
                 bus,
                 volume,
-                fade: Fade::NONE,
+                fade: AudioFade::NONE,
             })
             .unwrap();
     }
@@ -128,7 +128,7 @@ fn apply_bus_volume() {
         .apply_command(AudioCommand::SetBusVolume {
             bus: AudioBusId(1),
             volume: 0.5,
-            fade: Fade::NONE,
+            fade: AudioFade::NONE,
         })
         .unwrap();
     let bus = mixer.graph.buses.iter().find(|b| b.id == AudioBusId(1)).unwrap();

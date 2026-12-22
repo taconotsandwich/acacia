@@ -1,8 +1,8 @@
 use super::runtime::AudioEvents;
 use super::{instance::EventInstance, instance::EventState};
+use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::BeatClock;
 use acacia_audio_clock::BeatNotice;
-use acacia_audio_clock::Fade;
 use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::{AudioClip, AudioError};
@@ -125,9 +125,9 @@ impl AudioEvents {
                 }
                 instance.error = Some(error.to_string());
                 instance.state = EventState::Stopping;
-                instance.stop_fade = Fade::NONE;
+                instance.stop_fade = AudioFade::NONE;
                 if let Some(child) = instance.nested.children.current {
-                    let _ = self.stop(child, Fade::NONE);
+                    let _ = self.stop(child, AudioFade::NONE);
                 }
             }
             self.updating -= 1;

@@ -1,6 +1,6 @@
 use super::*;
 #[cfg(test)]
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 
 /// Resolves options that set no spatializer name.
 fn resolve(options: &FfiAudioPlayOptions) -> Result<ResolvedPlayOptions, acacia_audio_core::AudioError> {
@@ -123,7 +123,7 @@ fn authored_fade_shape_crosses_play_options_and_invalid_values_fail() {
         fade_in_seconds: 0.25,
         ..Default::default()
     };
-    assert_eq!(resolve(&options).unwrap().fade_in, Fade::s_curve(0.25));
+    assert_eq!(resolve(&options).unwrap().fade_in, AudioFade::s_curve(0.25));
     options.fade_in_shape = 255;
     assert!(resolve(&options).is_err());
     options.fade_in_shape = 0;

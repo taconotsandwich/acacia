@@ -8,9 +8,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use acacia_audio::{
-    Audio, AudioBusId, AudioClip, AudioCommandCapture, AudioCommandCaptureOptions, AudioError, AudioLiveCaptureHost,
-    AudioLiveCaptureResource, AudioMixerSettings, AudioPlayOptions, AudioPlugin, AudioVoiceId, Fade, HdrConfig,
-    engine::AudioState,
+    Audio, AudioBusId, AudioClip, AudioCommandCapture, AudioCommandCaptureOptions, AudioError, AudioFade,
+    AudioLiveCaptureHost, AudioLiveCaptureResource, AudioMixerSettings, AudioPlayOptions, AudioPlugin, AudioVoiceId,
+    HdrConfig, engine::AudioState,
 };
 use acacia_inspection::{InspectToken, PlaySessionId, RemoteInspectConfig, RemoteInspectionServer};
 
@@ -211,7 +211,7 @@ impl Game {
     pub(in crate::audio_authoring) fn silence(&mut self, voice: AudioVoiceId) {
         self.with_world(|world| {
             AudioState::of_mut(world.resource_mut::<Audio>())
-                .stop(voice, Fade::NONE)
+                .stop(voice, AudioFade::NONE)
                 .unwrap()
         });
     }

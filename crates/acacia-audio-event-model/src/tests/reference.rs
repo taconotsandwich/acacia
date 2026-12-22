@@ -1,6 +1,6 @@
 use super::*;
 use crate::{StealingMode, Timeline};
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 
 fn definition(instrument: Instrument) -> AudioEvent {
     AudioEvent {
@@ -20,8 +20,8 @@ fn definition(instrument: Instrument) -> AudioEvent {
         parameters: Vec::new(),
         automation: Vec::new(),
         timeline: Timeline::default(),
-        fade_in: Fade::NONE,
-        fade_out: Fade::NONE,
+        fade_in: AudioFade::NONE,
+        fade_out: AudioFade::NONE,
     }
 }
 

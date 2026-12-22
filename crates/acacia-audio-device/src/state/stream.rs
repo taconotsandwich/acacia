@@ -8,7 +8,7 @@ use glam::Vec3;
 
 use super::play::validate_non_negative;
 use super::{Audio, AudioState, TrackedVoice};
-use acacia_audio_clock::Fade;
+use acacia_audio_clock::AudioFade;
 use acacia_audio_core::{AudioError, AudioRenderState, AudioVoiceId, validate_render_format};
 use acacia_audio_io::input::{MonitorHost, StreamPlay};
 use acacia_audio_io::output::AudioOutputFormat;
@@ -337,7 +337,7 @@ impl MonitorHost for Audio {
         self.state.voice_state(voice)
     }
 
-    fn stop(&mut self, voice: AudioVoiceId, fade: Fade) -> Result<(), AudioError> {
+    fn stop(&mut self, voice: AudioVoiceId, fade: AudioFade) -> Result<(), AudioError> {
         self.state.stop(voice, fade)
     }
 }

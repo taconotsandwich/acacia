@@ -3,8 +3,8 @@
 //! commands and rendering them does not allocate.
 
 use crate::{AudioEvents, EventState};
+use acacia_audio_clock::AudioFade;
 use acacia_audio_clock::BeatClock;
-use acacia_audio_clock::Fade;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::clip::AudioClip;
@@ -203,8 +203,8 @@ fn event(instrument: Instrument) -> AudioEvent {
         parameters: Vec::new(),
         automation: Vec::new(),
         timeline: Default::default(),
-        fade_in: Fade::NONE,
-        fade_out: Fade::NONE,
+        fade_in: AudioFade::NONE,
+        fade_out: AudioFade::NONE,
     }
 }
 
@@ -226,7 +226,7 @@ fn replay_of_a_switch_reselect_matches_the_live_render() {
             },
         ],
         default_event: None,
-        crossfade: Fade::linear(0.05),
+        crossfade: AudioFade::linear(0.05),
         child: Default::default(),
     }));
     definition.parameters = vec![AudioEventParameterInfo {
@@ -292,7 +292,7 @@ fn replay_of_a_nested_blend_matches_the_live_render() {
         session.tick();
         session.run.render(64);
     }
-    session.events.stop(root, Fade::linear(0.01)).unwrap();
+    session.events.stop(root, AudioFade::linear(0.01)).unwrap();
     for _ in 0..16 {
         session.tick();
         session.run.render(64);
@@ -325,7 +325,7 @@ fn replay_of_a_crossfaded_sequence_matches_the_live_render() {
             sequence: Some(SequenceSettings {
                 mode: SequenceMode::Continuous,
                 loop_count: 2,
-                item_crossfade: Fade::linear(0.025),
+                item_crossfade: AudioFade::linear(0.025),
             }),
         })))
         .unwrap();
@@ -393,7 +393,7 @@ fn replay_of_a_parameter_sweep_over_a_blend_matches_the_live_render() {
         session.tick();
         session.run.render(64);
     }
-    session.events.stop(root, Fade::linear(0.01)).unwrap();
+    session.events.stop(root, AudioFade::linear(0.01)).unwrap();
     for _ in 0..16 {
         session.tick();
         session.run.render(64);

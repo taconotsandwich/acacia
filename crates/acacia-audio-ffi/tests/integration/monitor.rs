@@ -1,6 +1,7 @@
 use acacia_app::App;
 use acacia_audio::{
-    Audio, AudioClip, AudioMixerSettings, AudioPlayOptions, AudioPlugin, AudioRenderState, Waveform, engine::AudioState,
+    Audio, AudioClip, AudioMixerSettings, AudioPlayOptions, AudioPlugin, AudioRenderState, AudioWaveform,
+    engine::AudioState,
 };
 use acacia_audio_ffi::ffi_types::{FfiAudioVoiceMarker, FfiAudioVoiceStatus};
 use acacia_audio_ffi::*;
@@ -35,7 +36,7 @@ fn native_voice_state_and_retained_monitor_follow_virtual_promotion() {
         ..Default::default()
     });
     app.add_plugin(AudioPlugin::without_output());
-    let clip = AudioClip::generated(Waveform::Sine, 440.0, 1.0, 48_000);
+    let clip = AudioClip::generated(AudioWaveform::Sine, 440.0, 1.0, 48_000);
     let audio = AudioState::of_mut(app.world.resource_mut::<Audio>());
     let low = audio
         .play(
@@ -63,7 +64,7 @@ fn native_voice_state_and_retained_monitor_follow_virtual_promotion() {
         assert_eq!(read(handle).position_seconds, 16.0 / 48_000.0);
         scope.with_mut(|world| {
             AudioState::of_mut(world.resource_mut::<Audio>())
-                .stop(high, acacia_audio::Fade::NONE)
+                .stop(high, acacia_audio::AudioFade::NONE)
                 .unwrap();
             AudioState::of(&world.resource::<Audio>()).render(16).unwrap();
         });
@@ -82,7 +83,7 @@ fn retained_monitors_keep_final_progress_and_markers_after_reconciliation() {
     app.add_plugin(AssetLoaderPlugin);
     app.add_resource(AudioMixerSettings::default());
     app.add_plugin(AudioPlugin::without_output());
-    let clip = AudioClip::generated(Waveform::Sine, 440.0, 0.002, 48_000);
+    let clip = AudioClip::generated(AudioWaveform::Sine, 440.0, 0.002, 48_000);
     let voice = AudioState::of_mut(app.world.resource_mut::<Audio>())
         .play(
             &clip,
@@ -147,7 +148,7 @@ fn retained_monitors_keep_final_progress_and_markers_after_reconciliation() {
 #[test]
 fn retained_monitor_reports_shutdown_and_rejects_missing_resources() {
     let (mut world, _rx) = super::support::voice_world();
-    let clip = AudioClip::generated(Waveform::Sine, 440.0, 1.0, 48_000);
+    let clip = AudioClip::generated(AudioWaveform::Sine, 440.0, 1.0, 48_000);
     let voice = AudioState::of_mut(world.resource_mut::<Audio>())
         .play(&clip, &AudioPlayOptions::default())
         .unwrap();

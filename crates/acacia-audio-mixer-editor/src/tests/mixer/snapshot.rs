@@ -1,7 +1,7 @@
 //! Snapshot entries against a mixer, and an audition held to the runtime's own
 //! mix: a render through the same mixer, and the numbers the runtime's tests pin.
 
-use acacia_audio::{ActiveSnapshot, AudioSnapshot, Fade, blend};
+use acacia_audio::{ActiveSnapshot, AudioFade, AudioSnapshot, blend};
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 
 use crate::mixer::console::MixSource;
@@ -172,7 +172,7 @@ fn played(mixer: &str, layers: &[(AudioSnapshot, f32)]) -> f32 {
             audio.1.register_snapshot(snapshot).unwrap();
             audio
                 .1
-                .activate_snapshot(&snapshot.name, Fade::linear(reached / weight))
+                .activate_snapshot(&snapshot.name, AudioFade::linear(reached / weight))
                 .unwrap();
         }
     }
@@ -268,7 +268,7 @@ fn an_effect_replaced_under_a_snapshot_gets_its_base_back_when_the_snapshot_ends
         let mut audio = game.audio.borrow_mut();
         // -12.0412 dB is a quarter.
         audio.1.register_snapshot(&gains("duck", 1, -12.0412)).unwrap();
-        audio.1.activate_snapshot("duck", Fade::NONE).unwrap();
+        audio.1.activate_snapshot("duck", AudioFade::NONE).unwrap();
         audio.1.update_snapshots().unwrap();
     }
     let level = |game: &Game| *game.render().last().unwrap();
@@ -287,7 +287,7 @@ fn an_effect_replaced_under_a_snapshot_gets_its_base_back_when_the_snapshot_ends
 
     {
         let mut audio = game.audio.borrow_mut();
-        audio.1.deactivate_snapshot("duck", Fade::NONE).unwrap();
+        audio.1.deactivate_snapshot("duck", AudioFade::NONE).unwrap();
         audio.1.update_snapshots().unwrap();
     }
     assert!((level(&game) - 0.5).abs() < 1.0e-3);

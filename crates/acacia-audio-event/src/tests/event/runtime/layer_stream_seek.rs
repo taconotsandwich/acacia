@@ -116,7 +116,7 @@ fn a_scheduled_stop_cancels_unprimed_replacements_on_its_exact_sample() {
         h.tick();
         let mut producer = delay_replacement(&mut h, id, 1);
         let voice = h.events.instance(id).unwrap().voices[0].id;
-        h.audio.stop_at(voice, (at).into(), Fade::NONE).unwrap();
+        h.audio.stop_at(voice, (at).into(), AudioFade::NONE).unwrap();
         let output = h.render(256);
         assert!(output[0] > 0.0);
         assert!(output[(at as usize - 48) * 2..].iter().all(|value| *value == 0.0));
@@ -219,7 +219,7 @@ fn encoded_stream_layers_reopen_together_at_the_stream_limit() {
     for voice in &h.events.instance(id).unwrap().voices {
         assert!((voice.monitor.position_seconds() - (6000.0 + 160.0) / 48_000.0).abs() < 1e-8);
     }
-    h.events.stop(id, Fade::NONE).unwrap();
+    h.events.stop(id, AudioFade::NONE).unwrap();
     h.tick();
     h.render(1);
     h.tick();

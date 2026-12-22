@@ -54,7 +54,7 @@ fn raw_voices_and_events_share_limits_without_counting_event_voices_twice() {
     assert!(play(&mut h, options()).is_err());
     h.audio.pause(raw).unwrap();
     assert!(play(&mut h, options()).is_err());
-    h.audio.stop(raw, Fade::linear(1.0)).unwrap();
+    h.audio.stop(raw, AudioFade::linear(1.0)).unwrap();
     play(&mut h, options()).unwrap();
 }
 
@@ -168,7 +168,7 @@ fn protected_voices_count_but_cannot_be_selected_by_group_stealing() {
         let id = create(&mut h, "incoming", &["shared"]);
         assert!(h.events.start(id, Quantization::Immediate).is_err());
         assert!(play(&mut h, options()).is_err());
-        h.audio.stop(raw, Fade::NONE).unwrap();
+        h.audio.stop(raw, AudioFade::NONE).unwrap();
         start(&mut h, id);
     }
 }
@@ -224,7 +224,7 @@ fn shared_priority_ducking_is_present_in_the_initial_raw_voice_command() {
     let raw = play(&mut h, options()).unwrap();
     h.render(1);
     assert_eq!(h.engine.active_voices.get(&raw).unwrap().ducking_fade.current, 0.25);
-    h.events.stop(id, Fade::NONE).unwrap();
+    h.events.stop(id, AudioFade::NONE).unwrap();
     h.tick();
     h.render(1);
     assert_eq!(h.engine.active_voices.get(&raw).unwrap().ducking_fade.current, 1.0);
@@ -245,7 +245,7 @@ fn quietest_selection_observes_accepted_raw_voice_volume_changes() {
         .unwrap();
     let a = play(&mut h, options()).unwrap();
     let b = play(&mut h, options()).unwrap();
-    h.audio.set_volume(b, 0.01, Fade::NONE).unwrap();
+    h.audio.set_volume(b, 0.01, AudioFade::NONE).unwrap();
     let id = create(&mut h, "incoming", &["shared"]);
     start(&mut h, id);
     h.tick();
