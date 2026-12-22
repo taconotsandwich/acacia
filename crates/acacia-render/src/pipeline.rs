@@ -38,38 +38,18 @@ pub fn unit_quad_vertex_buffer_layout(array_stride: u64) -> acacia_rhi::VertexBu
 }
 
 /// Validation error when a feature's dependencies are not satisfied.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum PipelineValidationError {
+    #[error("Render pipeline contains a feature with an empty ID")]
     EmptyFeatureId,
-    DuplicateFeatureId {
-        feature_id: &'static str,
-    },
+    #[error("Render pipeline contains duplicate feature ID \"{feature_id}\"")]
+    DuplicateFeatureId { feature_id: &'static str },
+    #[error("Feature \"{feature_id}\" requires {missing} but no earlier feature produces it")]
     UnsatisfiedRequirement {
         feature_id: &'static str,
         missing: PipelineSlot,
     },
 }
-
-impl std::fmt::Display for PipelineValidationError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            PipelineValidationError::EmptyFeatureId => {
-                write!(f, "Render pipeline contains a feature with an empty ID")
-            }
-            PipelineValidationError::DuplicateFeatureId { feature_id } => {
-                write!(f, "Render pipeline contains duplicate feature ID \"{feature_id}\"")
-            }
-            PipelineValidationError::UnsatisfiedRequirement { feature_id, missing } => {
-                write!(
-                    f,
-                    "Feature \"{feature_id}\" requires {missing} but no earlier feature produces it"
-                )
-            }
-        }
-    }
-}
-
-impl std::error::Error for PipelineValidationError {}
 
 /// A feature is shared, not copied, between a pipeline and its clones, so a
 /// camera renderer composed from the plugin baseline keeps the plugin

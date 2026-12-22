@@ -71,18 +71,11 @@ impl SortLayers {
 
 /// Error returned by `SortLayers::try_index_of` when the requested name is
 /// not in the configured layer list.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("unknown sort layer {name:?}")]
 pub struct UnknownSortLayer {
     pub name: String,
 }
-
-impl std::fmt::Display for UnknownSortLayer {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "unknown sort layer {:?}", self.name)
-    }
-}
-
-impl std::error::Error for UnknownSortLayer {}
 
 impl Default for SortLayers {
     fn default() -> Self {
