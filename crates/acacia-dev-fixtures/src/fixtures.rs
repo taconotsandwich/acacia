@@ -19,19 +19,19 @@ use crate::test_artifacts::{
     ArtifactError, CargoArtifactSelector, capture_cargo_artifacts, contained, publish_executable,
 };
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum FixtureError {
     InvalidFixtureArg { received: Vec<String> },
-    WorkspaceRoot(WorkspaceRootError),
-    Artifact(ArtifactError),
-    WorkspaceArtifact(WorkspaceArtifactError),
+    WorkspaceRoot(#[from] WorkspaceRootError),
+    Artifact(#[from] ArtifactError),
+    WorkspaceArtifact(#[from] WorkspaceArtifactError),
     UnexpectedExecutableCount { label: &'static str, count: usize },
     EmptyProfilePackageId,
     UnknownProfilePackage { id: String },
     DuplicateProfilePackage { id: String },
     EmptyProfile,
-    ResolveProfile(EnginePackageError),
-    ReadProfileEnv(std::env::VarError),
+    ResolveProfile(#[source] EnginePackageError),
+    ReadProfileEnv(#[source] std::env::VarError),
 }
 
 impl fmt::Display for FixtureError {
@@ -58,42 +58,6 @@ impl fmt::Display for FixtureError {
             Self::ResolveProfile(error) => write!(f, "{ACACIA_ENGINE_PROFILE}: {error}"),
             Self::ReadProfileEnv(error) => write!(f, "read {ACACIA_ENGINE_PROFILE}: {error}"),
         }
-    }
-}
-
-impl std::error::Error for FixtureError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::WorkspaceRoot(error) => Some(error),
-            Self::Artifact(error) => Some(error),
-            Self::WorkspaceArtifact(error) => Some(error),
-            Self::ResolveProfile(error) => Some(error),
-            Self::ReadProfileEnv(error) => Some(error),
-            Self::InvalidFixtureArg { .. }
-            | Self::UnexpectedExecutableCount { .. }
-            | Self::EmptyProfilePackageId
-            | Self::UnknownProfilePackage { .. }
-            | Self::DuplicateProfilePackage { .. }
-            | Self::EmptyProfile => None,
-        }
-    }
-}
-
-impl From<WorkspaceRootError> for FixtureError {
-    fn from(error: WorkspaceRootError) -> Self {
-        Self::WorkspaceRoot(error)
-    }
-}
-
-impl From<ArtifactError> for FixtureError {
-    fn from(error: ArtifactError) -> Self {
-        Self::Artifact(error)
-    }
-}
-
-impl From<WorkspaceArtifactError> for FixtureError {
-    fn from(error: WorkspaceArtifactError) -> Self {
-        Self::WorkspaceArtifact(error)
     }
 }
 

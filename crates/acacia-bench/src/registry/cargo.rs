@@ -3,170 +3,80 @@ use acacia_dev_support::WorkspaceMetadataError;
 use cargo_metadata::{Package, Target, TargetKind};
 use std::{
     collections::{BTreeMap, BTreeSet},
-    fmt, fs, io,
+    fs, io,
     path::{Path, PathBuf, StripPrefixError},
 };
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum CargoRegistryError {
+    #[error("Cargo workspace {}: {source}", manifest.display())]
     WorkspaceMetadata {
         manifest: PathBuf,
+        #[source]
         source: WorkspaceMetadataError,
     },
+    #[error("Cargo package {name} is declared by both {} and {}", first.display(), second.display())]
     DuplicatePackage {
         name: String,
         first: PathBuf,
         second: PathBuf,
     },
-    UnknownPackage {
-        package: String,
-        manifest: PathBuf,
-    },
+    #[error("Cargo package {package} is not a member of {}", manifest.display())]
+    UnknownPackage { package: String, manifest: PathBuf },
+    #[error("Cargo {label} {name} is missing from {}", manifest.display())]
     MissingTarget {
         label: &'static str,
         name: String,
         manifest: PathBuf,
     },
-    MissingTargetPackage {
-        target_id: String,
-    },
-    MissingTargetWorkload {
-        target_id: String,
-    },
+    #[error("{target_id}: Cargo benchmark package is missing")]
+    MissingTargetPackage { target_id: String },
+    #[error("{target_id}: Cargo workload name is missing")]
+    MissingTargetWorkload { target_id: String },
+    #[error("{target_id}: {source}")]
     ResolveTarget {
         target_id: String,
+        #[source]
         source: Box<CargoRegistryError>,
     },
+    #[error("{target_id}: resolve Cargo workspace {}: {source}", root.display())]
     CanonicalizeWorkspace {
         target_id: String,
         root: PathBuf,
+        #[source]
         source: io::Error,
     },
+    #[error("{target_id}: resolve Cargo manifest {}: {source}", manifest.display())]
     CanonicalizeManifest {
         target_id: String,
         manifest: PathBuf,
+        #[source]
         source: io::Error,
     },
+    #[error("{target_id}: Cargo manifest {} is outside workspace {}: {source}", manifest.display(), root.display())]
     ManifestOutsideWorkspace {
         target_id: String,
         manifest: PathBuf,
         root: PathBuf,
+        #[source]
         source: StripPrefixError,
     },
-    NonUnicodeManifestPath {
-        target_id: String,
-        manifest: PathBuf,
-    },
+    #[error("{target_id}: Cargo manifest path is not Unicode: {}", manifest.display())]
+    NonUnicodeManifestPath { target_id: String, manifest: PathBuf },
+    #[error("{target_id}: Cargo target {workload} repeats required feature {feature} in {}", manifest.display())]
     DuplicateRequiredFeature {
         target_id: String,
         workload: String,
         feature: String,
         manifest: PathBuf,
     },
+    #[error("{target_id}: Cargo target {workload} requires unknown feature {feature} in {}", manifest.display())]
     UnknownRequiredFeature {
         target_id: String,
         workload: String,
         feature: String,
         manifest: PathBuf,
     },
-}
-
-impl fmt::Display for CargoRegistryError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::WorkspaceMetadata { manifest, source } => {
-                write!(f, "Cargo workspace {}: {source}", manifest.display())
-            }
-            Self::DuplicatePackage { name, first, second } => {
-                write!(
-                    f,
-                    "Cargo package {name} is declared by both {} and {}",
-                    first.display(),
-                    second.display()
-                )
-            }
-            Self::UnknownPackage { package, manifest } => {
-                write!(f, "Cargo package {package} is not a member of {}", manifest.display())
-            }
-            Self::MissingTarget { label, name, manifest } => {
-                write!(f, "Cargo {label} {name} is missing from {}", manifest.display())
-            }
-            Self::MissingTargetPackage { target_id } => write!(f, "{target_id}: Cargo benchmark package is missing"),
-            Self::MissingTargetWorkload { target_id } => write!(f, "{target_id}: Cargo workload name is missing"),
-            Self::ResolveTarget { target_id, source } => write!(f, "{target_id}: {source}"),
-            Self::CanonicalizeWorkspace {
-                target_id,
-                root,
-                source,
-            } => write!(f, "{target_id}: resolve Cargo workspace {}: {source}", root.display()),
-            Self::CanonicalizeManifest {
-                target_id,
-                manifest,
-                source,
-            } => write!(
-                f,
-                "{target_id}: resolve Cargo manifest {}: {source}",
-                manifest.display()
-            ),
-            Self::ManifestOutsideWorkspace {
-                target_id,
-                manifest,
-                root,
-                source,
-            } => write!(
-                f,
-                "{target_id}: Cargo manifest {} is outside workspace {}: {source}",
-                manifest.display(),
-                root.display()
-            ),
-            Self::NonUnicodeManifestPath { target_id, manifest } => {
-                write!(
-                    f,
-                    "{target_id}: Cargo manifest path is not Unicode: {}",
-                    manifest.display()
-                )
-            }
-            Self::DuplicateRequiredFeature {
-                target_id,
-                workload,
-                feature,
-                manifest,
-            } => write!(
-                f,
-                "{target_id}: Cargo target {workload} repeats required feature {feature} in {}",
-                manifest.display()
-            ),
-            Self::UnknownRequiredFeature {
-                target_id,
-                workload,
-                feature,
-                manifest,
-            } => write!(
-                f,
-                "{target_id}: Cargo target {workload} requires unknown feature {feature} in {}",
-                manifest.display()
-            ),
-        }
-    }
-}
-
-impl std::error::Error for CargoRegistryError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::WorkspaceMetadata { source, .. } => Some(source),
-            Self::ResolveTarget { source, .. } => Some(source.as_ref()),
-            Self::CanonicalizeWorkspace { source, .. } | Self::CanonicalizeManifest { source, .. } => Some(source),
-            Self::ManifestOutsideWorkspace { source, .. } => Some(source),
-            Self::DuplicatePackage { .. }
-            | Self::UnknownPackage { .. }
-            | Self::MissingTarget { .. }
-            | Self::MissingTargetPackage { .. }
-            | Self::MissingTargetWorkload { .. }
-            | Self::NonUnicodeManifestPath { .. }
-            | Self::DuplicateRequiredFeature { .. }
-            | Self::UnknownRequiredFeature { .. } => None,
-        }
-    }
 }
 
 #[derive(Clone, Debug, Default)]

@@ -3,7 +3,7 @@
 
 use std::{
     collections::BTreeSet,
-    fmt, fs, io,
+    fs, io,
     path::{Path, PathBuf},
     process::{Command, ExitStatus},
 };
@@ -13,124 +13,53 @@ use acacia_dev_support::{
     workspace_artifacts::{ArtifactKind, WorkspaceArtifactError, require_produced},
 };
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum WasmBindgenError {
-    UnexpectedArgs {
-        command: String,
-        received: Vec<String>,
-    },
-    WorkspaceRoot(WorkspaceRootError),
-    WorkspaceArtifact(WorkspaceArtifactError),
-    ReadCargoLock(io::Error),
-    ParseCargoLock(toml::de::Error),
+    #[error("{command} accepts no arguments; received {received:?}")]
+    UnexpectedArgs { command: String, received: Vec<String> },
+    #[error("{0}")]
+    WorkspaceRoot(#[from] WorkspaceRootError),
+    #[error("{0}")]
+    WorkspaceArtifact(#[from] WorkspaceArtifactError),
+    #[error("read workspace Cargo.lock: {0}")]
+    ReadCargoLock(#[source] io::Error),
+    #[error("parse workspace Cargo.lock: {0}")]
+    ParseCargoLock(#[source] toml::de::Error),
+    #[error("workspace Cargo.lock has no package inventory")]
     MissingLockPackageInventory,
+    #[error("workspace Cargo.lock must bind exactly one wasm-bindgen package version")]
     InvalidWasmBindgenVersionCount,
+    #[error("create wasm-bindgen installation root {}: {source}", path.display())]
     CreateInstallRoot {
         path: PathBuf,
+        #[source]
         source: io::Error,
     },
-    InstallSpawn(io::Error),
-    InstallNonZeroExit {
-        version: String,
-        status: ExitStatus,
-    },
+    #[error("start locked wasm-bindgen installation: {0}")]
+    InstallSpawn(#[source] io::Error),
+    #[error("install wasm-bindgen-cli {version} failed with {status}")]
+    InstallNonZeroExit { version: String, status: ExitStatus },
+    #[error("inspect installed wasm-bindgen {}: {source}", path.display())]
     InspectInstalled {
         path: PathBuf,
+        #[source]
         source: io::Error,
     },
-    InvalidInstalledFile {
-        path: PathBuf,
-    },
-    VersionSpawn(io::Error),
-    VersionNonZeroExit {
-        status: ExitStatus,
-        stderr: String,
-    },
+    #[error("installed wasm-bindgen {} is not a nonempty regular file", path.display())]
+    InvalidInstalledFile { path: PathBuf },
+    #[error("run installed wasm-bindgen --version: {0}")]
+    VersionSpawn(#[source] io::Error),
+    #[error("installed wasm-bindgen --version failed with {status}: stderr={stderr:?}")]
+    VersionNonZeroExit { status: ExitStatus, stderr: String },
+    #[error(
+        "installed wasm-bindgen did not report exact version {version}: \
+         stdout={stdout:?}, stderr={stderr:?}"
+    )]
     VersionMismatch {
         version: String,
         stdout: String,
         stderr: String,
     },
-}
-
-impl fmt::Display for WasmBindgenError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::UnexpectedArgs { command, received } => {
-                write!(f, "{command} accepts no arguments; received {received:?}")
-            }
-            Self::WorkspaceRoot(error) => error.fmt(f),
-            Self::WorkspaceArtifact(error) => error.fmt(f),
-            Self::ReadCargoLock(error) => write!(f, "read workspace Cargo.lock: {error}"),
-            Self::ParseCargoLock(error) => write!(f, "parse workspace Cargo.lock: {error}"),
-            Self::MissingLockPackageInventory => f.write_str("workspace Cargo.lock has no package inventory"),
-            Self::InvalidWasmBindgenVersionCount => {
-                f.write_str("workspace Cargo.lock must bind exactly one wasm-bindgen package version")
-            }
-            Self::CreateInstallRoot { path, source } => {
-                write!(f, "create wasm-bindgen installation root {}: {source}", path.display())
-            }
-            Self::InstallSpawn(error) => write!(f, "start locked wasm-bindgen installation: {error}"),
-            Self::InstallNonZeroExit { version, status } => {
-                write!(f, "install wasm-bindgen-cli {version} failed with {status}")
-            }
-            Self::InspectInstalled { path, source } => {
-                write!(f, "inspect installed wasm-bindgen {}: {source}", path.display())
-            }
-            Self::InvalidInstalledFile { path } => {
-                write!(
-                    f,
-                    "installed wasm-bindgen {} is not a nonempty regular file",
-                    path.display()
-                )
-            }
-            Self::VersionSpawn(error) => write!(f, "run installed wasm-bindgen --version: {error}"),
-            Self::VersionNonZeroExit { status, stderr } => write!(
-                f,
-                "installed wasm-bindgen --version failed with {status}: stderr={stderr:?}"
-            ),
-            Self::VersionMismatch {
-                version,
-                stdout,
-                stderr,
-            } => write!(
-                f,
-                "installed wasm-bindgen did not report exact version {version}: \
-                 stdout={stdout:?}, stderr={stderr:?}"
-            ),
-        }
-    }
-}
-
-impl std::error::Error for WasmBindgenError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::WorkspaceRoot(error) => Some(error),
-            Self::WorkspaceArtifact(error) => Some(error),
-            Self::ReadCargoLock(error) | Self::InstallSpawn(error) | Self::VersionSpawn(error) => Some(error),
-            Self::ParseCargoLock(error) => Some(error),
-            Self::CreateInstallRoot { source, .. } | Self::InspectInstalled { source, .. } => Some(source),
-            Self::UnexpectedArgs { .. }
-            | Self::MissingLockPackageInventory
-            | Self::InvalidWasmBindgenVersionCount
-            | Self::InstallNonZeroExit { .. }
-            | Self::InvalidInstalledFile { .. }
-            | Self::VersionNonZeroExit { .. }
-            | Self::VersionMismatch { .. } => None,
-        }
-    }
-}
-
-impl From<WorkspaceRootError> for WasmBindgenError {
-    fn from(error: WorkspaceRootError) -> Self {
-        Self::WorkspaceRoot(error)
-    }
-}
-
-impl From<WorkspaceArtifactError> for WasmBindgenError {
-    fn from(error: WorkspaceArtifactError) -> Self {
-        Self::WorkspaceArtifact(error)
-    }
 }
 
 #[cfg(windows)]

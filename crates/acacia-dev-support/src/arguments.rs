@@ -2,10 +2,16 @@ use std::fmt;
 
 use clap::Parser;
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum ParseArgsError {
-    UnexpectedDash { command: String },
-    Clap { command: String, source: clap::Error },
+    UnexpectedDash {
+        command: String,
+    },
+    Clap {
+        command: String,
+        #[source]
+        source: clap::Error,
+    },
 }
 
 impl fmt::Display for ParseArgsError {
@@ -18,15 +24,6 @@ impl fmt::Display for ParseArgsError {
                 let detail = first_line.strip_prefix("error: ").unwrap_or(first_line);
                 write!(f, "{command}: {detail}")
             }
-        }
-    }
-}
-
-impl std::error::Error for ParseArgsError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Clap { source, .. } => Some(source),
-            Self::UnexpectedDash { .. } => None,
         }
     }
 }

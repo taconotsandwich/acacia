@@ -18,7 +18,7 @@ Package: none. Zone: dev.
   or neither, and module wiring hidden inside a macro's tokens.
 - Reads no files. The caller passes an `exists` predicate, so the crate
   works on a real checkout and on in-memory trees alike.
-- Depends on `syn` only and on no workspace crate: it is in the utility set
+- Depends on `syn`, `thiserror` and no workspace crate: it is in the utility set
   of `acacia-dev-policy`'s `ci_tools_do_not_link_engine_crates`, which
   allows a utility no workspace dependency.
 
@@ -58,7 +58,7 @@ Package: none. Zone: dev.
 
 ## Dependencies
 
-- External: `syn` with `full`.
+- External: `syn` with `full`, `thiserror`.
 - Dependents: `acacia-dev-catalog` (`source_modules` and the
   `cargo_inventory` walks that find test sites, feature gates and item
   macros) and `acacia-vfx` (a dev-dependency for the `api_snapshot`

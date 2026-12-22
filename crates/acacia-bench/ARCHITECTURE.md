@@ -86,7 +86,7 @@ the latest current-source run against a named baseline and, with
 - `acacia-dev-support`, `acacia-paths` (the project's `builds` and
   `caches` folder names managed discovery skips); with `cli`, `acacia-engine-packages`, `acacia-fs`,
   `acacia-file-lock`, `sha2`, `clap` and `syn`. `cargo_metadata`, `serde`,
-  `toml`.
+  `thiserror`, `toml`.
 - Dependents: `acacia-dev-catalog` (registry only, without `cli`).
 
 ## Features

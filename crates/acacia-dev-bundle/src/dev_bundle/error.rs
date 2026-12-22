@@ -14,13 +14,13 @@ use super::{native_libs::NativeLibsError, platform::HostPlatformError, process::
 
 /// Failure while parsing, building, staging, packaging, or installing an Acacia
 /// bundle.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum BundleError {
     UnknownCommand {
         command: String,
     },
     HelpUnsupportedInLibrary,
-    ParseOptions(ParseArgsError),
+    ParseOptions(#[from] ParseArgsError),
     UnexpectedSelector {
         selector: String,
     },
@@ -30,26 +30,28 @@ pub enum BundleError {
         profiles: Option<Vec<String>>,
         packages: Vec<&'static str>,
     },
-    WorkspaceRoot(WorkspaceRootError),
-    Platform(HostPlatformError),
-    EngineIdentity(CaptureError),
-    EngineSnapshot(EngineSnapshotError),
-    ToolRequirement(ToolRequirementError),
-    BuildPlan(EditorBuildPlanError),
-    BuildProfile(EditorBuildProfileError),
-    EnginePackages(EnginePackageError),
-    DotnetSdk(Box<DotnetSdkError>),
-    DotnetOutput(Box<DotnetOutputError>),
-    EngineOutputRoot(AcaciaPathError),
-    BuildApplication(Box<BuildError>),
-    NativeLibs(NativeLibsError),
-    Install(Box<InstallError>),
+    WorkspaceRoot(#[from] WorkspaceRootError),
+    Platform(#[from] HostPlatformError),
+    EngineIdentity(#[from] CaptureError),
+    EngineSnapshot(#[from] EngineSnapshotError),
+    ToolRequirement(#[from] ToolRequirementError),
+    BuildPlan(#[from] EditorBuildPlanError),
+    BuildProfile(#[from] EditorBuildProfileError),
+    EnginePackages(#[from] EnginePackageError),
+    DotnetSdk(#[source] Box<DotnetSdkError>),
+    DotnetOutput(#[source] Box<DotnetOutputError>),
+    EngineOutputRoot(#[from] AcaciaPathError),
+    BuildApplication(#[source] Box<BuildError>),
+    NativeLibs(#[from] NativeLibsError),
+    Install(#[source] Box<InstallError>),
     CreateStageLockDir {
         path: PathBuf,
+        #[source]
         source: io::Error,
     },
     InspectStageLock {
         path: PathBuf,
+        #[source]
         source: io::Error,
     },
     InvalidStageLockFile {
@@ -57,28 +59,34 @@ pub enum BundleError {
     },
     OpenStageLock {
         path: PathBuf,
+        #[source]
         source: io::Error,
     },
     AcquireStageLock {
         path: PathBuf,
+        #[source]
         source: acacia_file_lock::TryLockError,
     },
     SerializeManifest {
+        #[source]
         source: serde_json::Error,
     },
     IO {
         action: &'static str,
         path: PathBuf,
+        #[source]
         source: io::Error,
     },
     CopyPath {
         source_path: PathBuf,
         destination: PathBuf,
+        #[source]
         source: io::Error,
     },
     SymlinkPath {
         link: PathBuf,
         target: PathBuf,
+        #[source]
         source: io::Error,
     },
     MissingFileName {
@@ -86,6 +94,7 @@ pub enum BundleError {
     },
     Spawn {
         program: String,
+        #[source]
         source: io::Error,
     },
     NonZeroExit {
@@ -119,6 +128,7 @@ pub enum BundleError {
     NotarizeRequiresNonAdHocIdentity,
     SigningIdentityFailed {
         identity: String,
+        #[source]
         source: Box<BundleError>,
     },
 }
@@ -226,110 +236,6 @@ impl fmt::Display for BundleError {
     }
 }
 
-impl std::error::Error for BundleError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::ParseOptions(error) => Some(error),
-            Self::WorkspaceRoot(error) => Some(error),
-            Self::Platform(error) => Some(error),
-            Self::EngineIdentity(error) => Some(error),
-            Self::EngineSnapshot(error) => Some(error),
-            Self::ToolRequirement(error) => Some(error),
-            Self::BuildPlan(error) => Some(error),
-            Self::BuildProfile(error) => Some(error),
-            Self::EnginePackages(error) => Some(error),
-            Self::DotnetSdk(error) => Some(error.as_ref()),
-            Self::DotnetOutput(error) => Some(error.as_ref()),
-            Self::EngineOutputRoot(error) => Some(error),
-            Self::BuildApplication(error) => Some(error.as_ref()),
-            Self::NativeLibs(error) => Some(error),
-            Self::Install(error) => Some(error.as_ref()),
-            Self::CreateStageLockDir { source, .. }
-            | Self::InspectStageLock { source, .. }
-            | Self::OpenStageLock { source, .. }
-            | Self::IO { source, .. }
-            | Self::CopyPath { source, .. }
-            | Self::SymlinkPath { source, .. }
-            | Self::Spawn { source, .. } => Some(source),
-            Self::AcquireStageLock { source, .. } => Some(source),
-            Self::SerializeManifest { source } => Some(source),
-            Self::SigningIdentityFailed { source, .. } => Some(source.as_ref()),
-            Self::UnknownCommand { .. }
-            | Self::HelpUnsupportedInLibrary
-            | Self::UnexpectedSelector { .. }
-            | Self::EmptySelector
-            | Self::UnknownSelector { .. }
-            | Self::InvalidStageLockFile { .. }
-            | Self::MissingFileName { .. }
-            | Self::NonZeroExit { .. }
-            | Self::DesktopHostRequired
-            | Self::MissingApplicationAsset { .. }
-            | Self::MissingBinary { .. }
-            | Self::MissingStagedBundle { .. }
-            | Self::MissingAppName { .. }
-            | Self::MissingHeadedAppFeatures { .. }
-            | Self::MacosOptionsRequirePackage
-            | Self::HeadlessMacosPackageUnsupported
-            | Self::MacosOptionsRequireMacosHost
-            | Self::NotarizeRequiresNonAdHocIdentity => None,
-        }
-    }
-}
-
-impl From<ParseArgsError> for BundleError {
-    fn from(error: ParseArgsError) -> Self {
-        Self::ParseOptions(error)
-    }
-}
-
-impl From<WorkspaceRootError> for BundleError {
-    fn from(error: WorkspaceRootError) -> Self {
-        Self::WorkspaceRoot(error)
-    }
-}
-
-impl From<HostPlatformError> for BundleError {
-    fn from(error: HostPlatformError) -> Self {
-        Self::Platform(error)
-    }
-}
-
-impl From<CaptureError> for BundleError {
-    fn from(error: CaptureError) -> Self {
-        Self::EngineIdentity(error)
-    }
-}
-
-impl From<EngineSnapshotError> for BundleError {
-    fn from(error: EngineSnapshotError) -> Self {
-        Self::EngineSnapshot(error)
-    }
-}
-
-impl From<ToolRequirementError> for BundleError {
-    fn from(error: ToolRequirementError) -> Self {
-        Self::ToolRequirement(error)
-    }
-}
-
-impl From<EditorBuildPlanError> for BundleError {
-    fn from(error: EditorBuildPlanError) -> Self {
-        Self::BuildPlan(error)
-    }
-}
-
-impl From<EditorBuildProfileError> for BundleError {
-    fn from(error: EditorBuildProfileError) -> Self {
-        Self::BuildProfile(error)
-    }
-}
-
-impl From<EnginePackageError> for BundleError {
-    fn from(error: EnginePackageError) -> Self {
-        Self::EnginePackages(error)
-    }
-}
-
 impl From<DotnetSdkError> for BundleError {
     fn from(error: DotnetSdkError) -> Self {
         Self::DotnetSdk(Box::new(error))
@@ -342,21 +248,9 @@ impl From<DotnetOutputError> for BundleError {
     }
 }
 
-impl From<AcaciaPathError> for BundleError {
-    fn from(error: AcaciaPathError) -> Self {
-        Self::EngineOutputRoot(error)
-    }
-}
-
 impl From<BuildError> for BundleError {
     fn from(error: BuildError) -> Self {
         Self::BuildApplication(Box::new(error))
-    }
-}
-
-impl From<NativeLibsError> for BundleError {
-    fn from(error: NativeLibsError) -> Self {
-        Self::NativeLibs(error)
     }
 }
 

@@ -1,46 +1,22 @@
-use std::{env, fmt};
+use std::env;
 
 use crate::target_platform::{BundleTargetPlatform, TargetPlatform};
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum HostPlatformError {
+    #[error("macOS builds require Apple Silicon arm64, got {arch}")]
     UnsupportedMacOsArch { arch: String },
+    #[error("unsupported OS: {os}. Supported build hosts are Fedora, Ubuntu, SteamOS, and Apple Silicon macOS.")]
     UnsupportedOs { os: String },
+    #[error("unsupported Linux distribution '{id}'; expected fedora, steamos, or ubuntu")]
     UnsupportedLinuxDistro { id: String },
+    #[error("target platform '{target}' is a Linux desktop bundle and must be built on a Linux host")]
     LinuxTargetRequiresLinuxHost { target: &'static str },
+    #[error("target platform 'macos' must be built on Apple Silicon macOS")]
     MacOsTargetRequiresAppleSilicon,
+    #[error("target platform '{target}' is not supported on this host")]
     UnsupportedTargetOnHost { target: &'static str },
 }
-
-impl fmt::Display for HostPlatformError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::UnsupportedMacOsArch { arch } => write!(f, "macOS builds require Apple Silicon arm64, got {arch}"),
-            Self::UnsupportedOs { os } => write!(
-                f,
-                "unsupported OS: {os}. Supported build hosts are Fedora, Ubuntu, SteamOS, and Apple Silicon macOS."
-            ),
-            Self::UnsupportedLinuxDistro { id } => {
-                write!(
-                    f,
-                    "unsupported Linux distribution '{id}'; expected fedora, steamos, or ubuntu"
-                )
-            }
-            Self::LinuxTargetRequiresLinuxHost { target } => write!(
-                f,
-                "target platform '{target}' is a Linux desktop bundle and must be built on a Linux host"
-            ),
-            Self::MacOsTargetRequiresAppleSilicon => {
-                f.write_str("target platform 'macos' must be built on Apple Silicon macOS")
-            }
-            Self::UnsupportedTargetOnHost { target } => {
-                write!(f, "target platform '{target}' is not supported on this host")
-            }
-        }
-    }
-}
-
-impl std::error::Error for HostPlatformError {}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum HostPlatform {

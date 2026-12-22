@@ -32,6 +32,7 @@ goblin = "=0.10.7"
 clap = { workspace = true }
 acacia-scripting-build = { path = "../acacia-scripting-build" }
 serde_json.workspace = true
+thiserror.workspace = true
 
 [dev-dependencies]
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"] }

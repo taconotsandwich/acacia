@@ -4,7 +4,6 @@
 
 #![forbid(unsafe_code)]
 
-use std::fmt;
 use std::path::{Path, PathBuf};
 
 use syn::{
@@ -41,59 +40,32 @@ pub struct Declaration {
 }
 
 /// Why a `mod` item cannot be resolved to a module file or inline directory.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum ModuleDeclareError {
     /// A `cfg_attr` sets `#[path]` conditionally.
+    #[error("`mod {name}` takes its path from cfg_attr, which cannot be resolved")]
     ConditionalPath { name: String },
     /// A `#[path]` attribute's value is not a string literal.
+    #[error("`mod {name}`: `path` must be a string literal")]
     NonLiteralPath { name: String },
     /// An out-of-line `mod name;` inside a block has no `#[path]` attribute.
+    #[error("`mod {name};` inside a block loads no file without #[path]")]
     OutOfLineInBlock { name: String },
     /// Both `name.rs` and `name/mod.rs` exist for `mod name;`.
+    #[error("`mod {name};` resolves to both of {} and {}", flat.display(), nested.display())]
     AmbiguousFile {
         name: String,
         flat: PathBuf,
         nested: PathBuf,
     },
     /// Neither `name.rs` nor `name/mod.rs` exists for `mod name;`.
+    #[error("`mod {name};` resolves to neither of {} and {}", flat.display(), nested.display())]
     MissingFile {
         name: String,
         flat: PathBuf,
         nested: PathBuf,
     },
 }
-
-impl fmt::Display for ModuleDeclareError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::ConditionalPath { name } => {
-                write!(f, "`mod {name}` takes its path from cfg_attr, which cannot be resolved")
-            }
-            Self::NonLiteralPath { name } => write!(f, "`mod {name}`: `path` must be a string literal"),
-            Self::OutOfLineInBlock { name } => {
-                write!(f, "`mod {name};` inside a block loads no file without #[path]")
-            }
-            Self::AmbiguousFile { name, flat, nested } => {
-                write!(
-                    f,
-                    "`mod {name};` resolves to both of {} and {}",
-                    flat.display(),
-                    nested.display()
-                )
-            }
-            Self::MissingFile { name, flat, nested } => {
-                write!(
-                    f,
-                    "`mod {name};` resolves to neither of {} and {}",
-                    flat.display(),
-                    nested.display()
-                )
-            }
-        }
-    }
-}
-
-impl std::error::Error for ModuleDeclareError {}
 
 impl ModuleContext {
     /// The context of a mod-rs file: a crate root, a `mod.rs`, a file a

@@ -1,5 +1,4 @@
 use std::{
-    fmt,
     io::Read,
     process::{Child, ChildStderr, ChildStdout, Command, Stdio},
     sync::mpsc::{self, Receiver, RecvTimeoutError, TryRecvError},
@@ -77,56 +76,24 @@ struct CaptureEvent {
 }
 
 /// Why attaching bounded output capture to a child process failed.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum PipeCaptureError {
-    MissingStdoutPipe {
-        description: String,
-    },
-    MissingStderrPipe {
-        description: String,
-    },
+    #[error("{description}: child stdout pipe was not available after spawn")]
+    MissingStdoutPipe { description: String },
+    #[error("{description}: child stderr pipe was not available after spawn")]
+    MissingStderrPipe { description: String },
+    #[error("{description}: start stdout capture reader: {source}")]
     SpawnStdoutReader {
         description: String,
+        #[source]
         source: std::io::Error,
     },
+    #[error("{description}: start stderr capture reader: {source}")]
     SpawnStderrReader {
         description: String,
+        #[source]
         source: std::io::Error,
     },
-}
-
-impl fmt::Display for PipeCaptureError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::MissingStdoutPipe { description } => {
-                write!(
-                    formatter,
-                    "{description}: child stdout pipe was not available after spawn"
-                )
-            }
-            Self::MissingStderrPipe { description } => {
-                write!(
-                    formatter,
-                    "{description}: child stderr pipe was not available after spawn"
-                )
-            }
-            Self::SpawnStdoutReader { description, source } => {
-                write!(formatter, "{description}: start stdout capture reader: {source}")
-            }
-            Self::SpawnStderrReader { description, source } => {
-                write!(formatter, "{description}: start stderr capture reader: {source}")
-            }
-        }
-    }
-}
-
-impl std::error::Error for PipeCaptureError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::SpawnStdoutReader { source, .. } | Self::SpawnStderrReader { source, .. } => Some(source),
-            Self::MissingStdoutPipe { .. } | Self::MissingStderrPipe { .. } => None,
-        }
-    }
 }
 
 pub struct BoundedPipeCapture {

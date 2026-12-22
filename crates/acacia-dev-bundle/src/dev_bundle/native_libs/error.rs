@@ -7,22 +7,25 @@ use crate::dev_bundle::process::format_exit_status;
 
 /// Failure while discovering, staging, rewriting, or verifying pinned native
 /// shared libraries in a bundle copy.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum NativeLibsError {
-    ToolRequirement(ToolRequirementError),
-    NativeLibrary(NativeLibraryError),
+    ToolRequirement(#[from] ToolRequirementError),
+    NativeLibrary(#[from] NativeLibraryError),
     IO {
         action: &'static str,
         path: PathBuf,
+        #[source]
         source: io::Error,
     },
     CopyPath {
         source_path: PathBuf,
         destination: PathBuf,
+        #[source]
         source: io::Error,
     },
     Spawn {
         program: String,
+        #[source]
         source: io::Error,
     },
     NonZeroExit {
@@ -32,6 +35,7 @@ pub enum NativeLibsError {
     },
     ParseBinary {
         path: PathBuf,
+        #[source]
         source: goblin::error::Error,
     },
     ToolIsSymlink {
@@ -130,38 +134,5 @@ impl fmt::Display for NativeLibsError {
                 )
             }
         }
-    }
-}
-
-impl std::error::Error for NativeLibsError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::ToolRequirement(error) => Some(error),
-            Self::NativeLibrary(error) => Some(error),
-            Self::IO { source, .. } | Self::CopyPath { source, .. } | Self::Spawn { source, .. } => Some(source),
-            Self::ParseBinary { source, .. } => Some(source),
-            Self::NonZeroExit { .. }
-            | Self::ToolIsSymlink { .. }
-            | Self::MissingLicensesDir { .. }
-            | Self::MultiplePrefixes { .. }
-            | Self::UniversalBinary { .. }
-            | Self::UnfixedMachoDependency { .. }
-            | Self::MissingMachoDependency { .. }
-            | Self::DependencyMissingFileName { .. }
-            | Self::DuplicateDylibName { .. }
-            | Self::BuildMachineDependencies { .. } => None,
-        }
-    }
-}
-
-impl From<ToolRequirementError> for NativeLibsError {
-    fn from(error: ToolRequirementError) -> Self {
-        Self::ToolRequirement(error)
-    }
-}
-
-impl From<NativeLibraryError> for NativeLibsError {
-    fn from(error: NativeLibraryError) -> Self {
-        Self::NativeLibrary(error)
     }
 }

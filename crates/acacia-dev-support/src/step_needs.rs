@@ -1,23 +1,12 @@
 //! The closed vocabulary of environment requirements in verifier metadata.
 
-use std::fmt;
-
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum StepNeedError {
+    #[error("unknown need `{need}`")]
     Unknown { need: String },
+    #[error("need `{need}` is named twice")]
     Duplicate { need: String },
 }
-
-impl fmt::Display for StepNeedError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Unknown { need } => write!(f, "unknown need `{need}`"),
-            Self::Duplicate { need } => write!(f, "need `{need}` is named twice"),
-        }
-    }
-}
-
-impl std::error::Error for StepNeedError {}
 
 pub const TOOL_NEEDS: &[&str] = &[
     "dotnet",

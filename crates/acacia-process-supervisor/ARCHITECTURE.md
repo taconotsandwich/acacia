@@ -81,7 +81,7 @@ abort the whole tree, reap the root and finish the readers.
 ## Dependencies
 
 - `acacia-file-lock` for lock waits and the trace sidecar lock;
-  `rustix` on Unix, `windows-sys` on Windows; `tracing`,
+  `thiserror`; `rustix` on Unix, `windows-sys` on Windows; `tracing`,
   `tracing-subscriber` and `serde_json` with `trace`.
 - Must not depend on other workspace crates: the `dependency_contract`
   test `ci_tools_do_not_link_engine_crates` in `acacia-dev-policy`

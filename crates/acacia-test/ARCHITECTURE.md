@@ -86,7 +86,7 @@ active case is thread-local: one native test per engine thread.
 
 ## Dependencies
 
-- `serde`, `serde_json`, `uuid`. `native` adds `acacia-test-derive`,
+- `serde`, `serde_json`, `thiserror`, `uuid`. `native` adds `acacia-test-derive`,
   `acacia-script-rs`, `acacia-script-host`, `acacia-ecs` and `linkme`.
 - Dependents: `acacia-test-runner`, `acacia-test-host`,
   `acacia-target-device-runner`, `acacia-cli`, `acacia-editor-runtime`,

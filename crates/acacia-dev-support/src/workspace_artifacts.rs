@@ -1,78 +1,52 @@
 use std::{
-    fmt, io,
+    io,
     path::{Component, Path, PathBuf},
 };
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum WorkspaceArtifactError {
-    NotProduced(Box<WorkspaceArtifactError>),
-    Metadata { path: PathBuf, source: io::Error },
+    #[error("declared artifact was not produced: {0}")]
+    NotProduced(#[source] Box<WorkspaceArtifactError>),
+    #[error("{}: {source}", path.display())]
+    Metadata {
+        path: PathBuf,
+        #[source]
+        source: io::Error,
+    },
+    #[error("{} is not a file", path.display())]
     NotAFile { path: PathBuf },
+    #[error("{} is empty", path.display())]
     EmptyFile { path: PathBuf },
+    #[error("{} is not executable", path.display())]
     NotExecutable { path: PathBuf },
+    #[error("workspace artifact path must stay beneath the workspace: {path}")]
     OutsideWorkspace { path: String },
+    #[error("workspace artifact path must be nonempty, canonical, and workspace-relative: {path:?}")]
     InvalidRelativePath { path: String },
+    #[error("workspace path contains a symbolic link: {}", path.display())]
     SymlinkComponent { path: PathBuf },
-    InspectComponent { path: PathBuf, source: io::Error },
-    CanonicalizeWorkspace { path: PathBuf, source: io::Error },
+    #[error("inspect workspace path component {}: {source}", path.display())]
+    InspectComponent {
+        path: PathBuf,
+        #[source]
+        source: io::Error,
+    },
+    #[error("canonicalize workspace {}: {source}", path.display())]
+    CanonicalizeWorkspace {
+        path: PathBuf,
+        #[source]
+        source: io::Error,
+    },
+    #[error("workspace artifact has no existing ancestor: {}", path.display())]
     NoExistingAncestor { path: PathBuf },
-    CanonicalizeAncestor { path: PathBuf, source: io::Error },
+    #[error("canonicalize artifact ancestor {}: {source}", path.display())]
+    CanonicalizeAncestor {
+        path: PathBuf,
+        #[source]
+        source: io::Error,
+    },
+    #[error("workspace artifact escapes through a symlink: {}", path.display())]
     EscapesViaSymlink { path: PathBuf },
-}
-
-impl fmt::Display for WorkspaceArtifactError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::NotProduced(source) => write!(f, "declared artifact was not produced: {source}"),
-            Self::Metadata { path, source } => write!(f, "{}: {source}", path.display()),
-            Self::NotAFile { path } => write!(f, "{} is not a file", path.display()),
-            Self::EmptyFile { path } => write!(f, "{} is empty", path.display()),
-            Self::NotExecutable { path } => write!(f, "{} is not executable", path.display()),
-            Self::OutsideWorkspace { path } => {
-                write!(f, "workspace artifact path must stay beneath the workspace: {path}")
-            }
-            Self::InvalidRelativePath { path } => write!(
-                f,
-                "workspace artifact path must be nonempty, canonical, and workspace-relative: {path:?}"
-            ),
-            Self::SymlinkComponent { path } => write!(f, "workspace path contains a symbolic link: {}", path.display()),
-            Self::InspectComponent { path, source } => {
-                write!(f, "inspect workspace path component {}: {source}", path.display())
-            }
-            Self::CanonicalizeWorkspace { path, source } => {
-                write!(f, "canonicalize workspace {}: {source}", path.display())
-            }
-            Self::NoExistingAncestor { path } => {
-                write!(f, "workspace artifact has no existing ancestor: {}", path.display())
-            }
-            Self::CanonicalizeAncestor { path, source } => {
-                write!(f, "canonicalize artifact ancestor {}: {source}", path.display())
-            }
-            Self::EscapesViaSymlink { path } => {
-                write!(f, "workspace artifact escapes through a symlink: {}", path.display())
-            }
-        }
-    }
-}
-
-impl std::error::Error for WorkspaceArtifactError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::NotProduced(source) => Some(source.as_ref()),
-            Self::Metadata { source, .. }
-            | Self::InspectComponent { source, .. }
-            | Self::CanonicalizeWorkspace { source, .. }
-            | Self::CanonicalizeAncestor { source, .. } => Some(source),
-            Self::NotAFile { .. }
-            | Self::EmptyFile { .. }
-            | Self::NotExecutable { .. }
-            | Self::OutsideWorkspace { .. }
-            | Self::InvalidRelativePath { .. }
-            | Self::SymlinkComponent { .. }
-            | Self::NoExistingAncestor { .. }
-            | Self::EscapesViaSymlink { .. } => None,
-        }
-    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

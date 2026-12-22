@@ -1,5 +1,4 @@
 use std::{
-    fmt,
     fs::File,
     process::{Child, Command, Output},
     thread,
@@ -86,8 +85,13 @@ pub enum ProcessRunErrorKind {
     Descendants,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, thiserror::Error)]
 #[serde(deny_unknown_fields)]
+#[error(
+    "{message}; cleanup-complete={cleanup_complete}; stdout: {}; stderr: {}",
+    display_output(stdout),
+    display_output(stderr)
+)]
 pub struct ProcessRunError {
     pub kind: ProcessRunErrorKind,
     /// Whether the contained processes exited and output readers finished.
@@ -96,21 +100,6 @@ pub struct ProcessRunError {
     pub stderr: Vec<u8>,
     message: String,
 }
-
-impl fmt::Display for ProcessRunError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}; cleanup-complete={}; stdout: {}; stderr: {}",
-            self.message,
-            self.cleanup_complete,
-            display_output(&self.stdout),
-            display_output(&self.stderr)
-        )
-    }
-}
-
-impl std::error::Error for ProcessRunError {}
 
 impl ProcessRunError {
     /// Preserve a failed cleanup reported by an existing process owner.

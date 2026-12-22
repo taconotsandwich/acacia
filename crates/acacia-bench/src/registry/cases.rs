@@ -2,43 +2,21 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 use std::{
     collections::BTreeMap,
-    fmt,
     ops::{Deref, DerefMut},
 };
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum CasesError {
+    #[error("{{cases}} must occupy an entire workload argument")]
     PartialCasesPlaceholder,
+    #[error("case parameter map is unused; add an exact {{cases}} workload argument")]
     UnusedParameterMap,
+    #[error("{{cases}} requires cases declared as a parameter map")]
     MissingParameterMap,
+    #[error("case ids differ from their parameter map")]
     ParameterIdsMismatch,
-    SerializeParameters(serde_json::Error),
-}
-
-impl fmt::Display for CasesError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::PartialCasesPlaceholder => f.write_str("{cases} must occupy an entire workload argument"),
-            Self::UnusedParameterMap => {
-                f.write_str("case parameter map is unused; add an exact {cases} workload argument")
-            }
-            Self::MissingParameterMap => f.write_str("{cases} requires cases declared as a parameter map"),
-            Self::ParameterIdsMismatch => f.write_str("case ids differ from their parameter map"),
-            Self::SerializeParameters(error) => write!(f, "serialize workload case parameters: {error}"),
-        }
-    }
-}
-
-impl std::error::Error for CasesError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::SerializeParameters(error) => Some(error),
-            Self::PartialCasesPlaceholder
-            | Self::UnusedParameterMap
-            | Self::MissingParameterMap
-            | Self::ParameterIdsMismatch => None,
-        }
-    }
+    #[error("serialize workload case parameters: {0}")]
+    SerializeParameters(#[source] serde_json::Error),
 }
 
 /// `cases` accepts an ID array or a table mapping IDs to arbitrary serializable
