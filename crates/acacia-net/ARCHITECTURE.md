@@ -130,9 +130,9 @@ Package: `acacia-networking`. Zone: runtime.
 ## Testing
 
 - `src/tests/` per module; `tests/integration/main.rs` holds a module per
-  area. `cross_module`, `schedule_ordering` and `w45_review` check the shared
-  layers over `script_support`, a replicated script and a loopback session;
-  `native_replication` uses the same script.
+  area. `cross_module`, `rpc`, `schedule_ordering` and `w45_review` check the
+  shared layers over `script_support`, a replicated script and its loopback
+  sessions; `native_replication` uses the same script.
 - `tests/native_script_rpc.rs`: a test binary of its own, built with
   `native-script-replication`.
 - Benches `replication_sparse`, `replication_delta_dense`,

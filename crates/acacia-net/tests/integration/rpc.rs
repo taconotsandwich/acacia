@@ -342,3 +342,6 @@ fn client_rpc_message_type_id_stable() {
 
 #[cfg(feature = "authority")]
 mod with_authority;
+
+#[cfg(all(feature = "interest", feature = "native-script-replication"))]
+mod routing;
