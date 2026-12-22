@@ -40,7 +40,9 @@ Package: `acacia-animation3d`. Zone: runtime.
 
 - `AnimationGraph`: a compiled graph: `GraphNode`s in evaluation order, each
   writing a slot of a `PoseArena`, plus the `ParameterLayout`, the
-  per-entity state size and per-node debug metadata.
+  per-entity state size and per-node debug metadata. Scripts name its
+  parameters through it (`float`, `bool`, `int`, `trigger`, `vector3`) as
+  typed handles and never build a graph.
 - `Animator3D`: the per-entity controller: a `GraphInstance`, parameters,
   active and outgoing montages, the `PlaybackTable` of play results, tags,
   update mode, LOD mode and level.
@@ -145,4 +147,4 @@ Package: `acacia-animation3d`. Zone: runtime.
 - `AnimationRuntimePlugin` (`acacia-runtime`, `acacia-editor-manifest`); `AnimationPlugin3D` (`acacia-rendering3d`).
 - `register_animation_loaders`, `register_animation_node_descriptors`; `AnimatorInspectionProvider`, `install_animation_inspection`, `AnimationPreview`.
 - `hydrate_animation_assets`, `refresh_animation_assets`, `encode_clip_graph_descriptor`, `compile_authored_animation_graph`, `AnimationCheckpoint::capture`.
-- `script`: opt-in script surface re-exporting 3D animation assets, graph ids, animator and playback types.
+- `script`: opt-in script surface re-exporting 3D animation assets, graph ids, typed parameter handles, animator and playback types.

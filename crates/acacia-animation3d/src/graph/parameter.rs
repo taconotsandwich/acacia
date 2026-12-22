@@ -91,6 +91,96 @@ impl ParameterLayout {
     }
 }
 
+/// A float parameter of an animation graph, as
+/// [`AnimationGraph::float`](super::node::AnimationGraph::float) names it.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct AnimationFloat {
+    name: String,
+}
+
+impl AnimationFloat {
+    pub(crate) fn named(name: &str) -> Self {
+        Self { name: name.to_owned() }
+    }
+
+    /// The parameter's name in the graph.
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+}
+
+/// A bool parameter of an animation graph, as
+/// [`AnimationGraph::bool`](super::node::AnimationGraph::bool) names it.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct AnimationBool {
+    name: String,
+}
+
+impl AnimationBool {
+    pub(crate) fn named(name: &str) -> Self {
+        Self { name: name.to_owned() }
+    }
+
+    /// The parameter's name in the graph.
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+}
+
+/// A int parameter of an animation graph, as
+/// [`AnimationGraph::int`](super::node::AnimationGraph::int) names it.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct AnimationInt {
+    name: String,
+}
+
+impl AnimationInt {
+    pub(crate) fn named(name: &str) -> Self {
+        Self { name: name.to_owned() }
+    }
+
+    /// The parameter's name in the graph.
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+}
+
+/// A trigger parameter of an animation graph, as
+/// [`AnimationGraph::trigger`](super::node::AnimationGraph::trigger) names it.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct AnimationTrigger {
+    name: String,
+}
+
+impl AnimationTrigger {
+    pub(crate) fn named(name: &str) -> Self {
+        Self { name: name.to_owned() }
+    }
+
+    /// The parameter's name in the graph.
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+}
+
+/// A three-component vector parameter of an animation graph, as
+/// [`AnimationGraph::vector3`](super::node::AnimationGraph::vector3) names it.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct AnimationVector3 {
+    name: String,
+}
+
+impl AnimationVector3 {
+    pub(crate) fn named(name: &str) -> Self {
+        Self { name: name.to_owned() }
+    }
+
+    /// The parameter's name in the graph.
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+}
+
 /// Runtime storage for animation graph parameters.
 ///
 /// Values are stored in flat `Vec`s indexed by the compact `u16` indices

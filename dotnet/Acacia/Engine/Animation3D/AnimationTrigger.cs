@@ -2,4 +2,19 @@
 
 namespace Acacia.Engine.Animation3D;
 
-public readonly record struct AnimationTrigger(AnimationParameterId Id, string Name);
+/// <summary>
+/// A trigger parameter of an animation graph, as <see cref="AnimationGraphAsset.Trigger"/> names it.
+/// </summary>
+public readonly record struct AnimationTrigger
+{
+    internal AnimationTrigger(AnimationParameterId id, string name)
+    {
+        Id = id;
+        Name = name;
+    }
+
+    /// <summary>The parameter's name in the graph.</summary>
+    public string Name { get; }
+
+    internal AnimationParameterId Id { get; }
+}

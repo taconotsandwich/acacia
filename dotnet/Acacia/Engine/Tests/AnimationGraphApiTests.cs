@@ -170,6 +170,25 @@ public class AnimationGraphApiTests
     }
 
     [Fact]
+    public void AnimationGraphAsset_NamesTypedParameterHandles()
+    {
+        var graph = new AnimationGraphAsset(AssetId.FromStableName("graph:hero"));
+
+        Assert.Equal("speed", graph.Float("speed").Name);
+        Assert.Equal("grounded", graph.Bool("grounded").Name);
+        Assert.Equal("combo", graph.Int("combo").Name);
+        Assert.Equal("jump", graph.Trigger("jump").Name);
+        Assert.Equal("aim", graph.Vector3("aim").Name);
+        Assert.Equal(graph.Float("speed"), graph.Float("speed"));
+        Assert.NotEqual(graph.Float("speed"), graph.Float("walk"));
+        Assert.Throws<ArgumentException>(() => graph.Float(" "));
+        Assert.Throws<ArgumentException>(() => graph.Bool(""));
+        Assert.Throws<ArgumentException>(() => graph.Int(" "));
+        Assert.Throws<ArgumentException>(() => graph.Trigger(""));
+        Assert.Throws<ArgumentNullException>(() => graph.Vector3(null!));
+    }
+
+    [Fact]
     public void Animator2D_RejectsInvalidInputsBeforeNativeCalls()
     {
         var animator = new Animator2D(TestEntity);

@@ -27,57 +27,57 @@ public sealed partial class Animator3D : Component3D
 
     public void Set(AnimationFloat parameter, float value)
     {
-        RequireParameter(parameter.Id, parameter.Name, nameof(parameter));
+        RequireParameter(parameter.Name, nameof(parameter));
         AnimationGraph.RequireFinite(value, nameof(value));
         SetFloatByName(parameter.Name, value);
     }
 
     public void Set(AnimationBool parameter, bool value)
     {
-        RequireParameter(parameter.Id, parameter.Name, nameof(parameter));
+        RequireParameter(parameter.Name, nameof(parameter));
         SetBoolByName(parameter.Name, value);
     }
 
     public void Set(AnimationInt parameter, int value)
     {
-        RequireParameter(parameter.Id, parameter.Name, nameof(parameter));
+        RequireParameter(parameter.Name, nameof(parameter));
         SetIntByName(parameter.Name, value);
     }
 
     public void Set(AnimationVector3 parameter, Vector3 value)
     {
-        RequireParameter(parameter.Id, parameter.Name, nameof(parameter));
+        RequireParameter(parameter.Name, nameof(parameter));
         AnimationGraph.RequireFinite(value, nameof(value));
         SetVector3ByName(parameter.Name, value);
     }
 
     public void Trigger(AnimationTrigger parameter)
     {
-        RequireParameter(parameter.Id, parameter.Name, nameof(parameter));
+        RequireParameter(parameter.Name, nameof(parameter));
         SetTriggerByName(parameter.Name);
     }
 
     public float Get(AnimationFloat parameter)
     {
-        RequireParameter(parameter.Id, parameter.Name, nameof(parameter));
+        RequireParameter(parameter.Name, nameof(parameter));
         return GetFloatByName(parameter.Name);
     }
 
     public bool Get(AnimationBool parameter)
     {
-        RequireParameter(parameter.Id, parameter.Name, nameof(parameter));
+        RequireParameter(parameter.Name, nameof(parameter));
         return GetBoolByName(parameter.Name);
     }
 
     public int Get(AnimationInt parameter)
     {
-        RequireParameter(parameter.Id, parameter.Name, nameof(parameter));
+        RequireParameter(parameter.Name, nameof(parameter));
         return GetIntByName(parameter.Name);
     }
 
     public Vector3 Get(AnimationVector3 parameter)
     {
-        RequireParameter(parameter.Id, parameter.Name, nameof(parameter));
+        RequireParameter(parameter.Name, nameof(parameter));
         return GetVector3ByName(parameter.Name);
     }
 
@@ -406,9 +406,9 @@ public sealed partial class Animator3D : Component3D
         }
     }
 
-    private static void RequireParameter(AnimationParameterId id, string name, string argumentName)
+    private static void RequireParameter(string name, string argumentName)
     {
-        if (id.IsEmpty || string.IsNullOrWhiteSpace(name))
+        if (string.IsNullOrWhiteSpace(name))
             throw new ArgumentException("Animation parameter handle is empty.", argumentName);
     }
 
