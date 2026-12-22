@@ -71,30 +71,21 @@ impl Default for NodeRef {
 const SELF_SEGMENT: &str = ".";
 
 /// Why a candidate [`NodePath`] string is invalid.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, thiserror::Error)]
 pub enum NodePathError {
     /// The path string was empty or whitespace-only.
+    #[error("node path must not be empty")]
     Empty,
     /// The path started or ended with `/`.
+    #[error("node path must not start or end with '/'")]
     LeadingOrTrailingSlash,
     /// The path contained an empty or whitespace-only segment (such as `//`).
+    #[error("node path must not contain empty path segments")]
     EmptySegment,
     /// A multi-segment path contained a `.` self segment.
+    #[error("node path must not contain self path segments")]
     EmbeddedSelfSegment,
 }
-
-impl fmt::Display for NodePathError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Empty => f.write_str("node path must not be empty"),
-            Self::LeadingOrTrailingSlash => f.write_str("node path must not start or end with '/'"),
-            Self::EmptySegment => f.write_str("node path must not contain empty path segments"),
-            Self::EmbeddedSelfSegment => f.write_str("node path must not contain self path segments"),
-        }
-    }
-}
-
-impl core::error::Error for NodePathError {}
 
 /// Typed path through the live node hierarchy, the Rust twin of C# `NodePath`.
 #[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]

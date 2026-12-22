@@ -167,17 +167,8 @@ impl core::error::Error for RegistryError {}
 
 /// Error returned when projecting authored node-reference metadata into a
 /// [`acacia_script_fields::ScriptReferenceFieldRegistry`].
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum ScriptReferenceFieldError {
+    #[error("{detail}")]
     DuplicateScript { script: String, detail: String },
 }
-
-impl core::fmt::Display for ScriptReferenceFieldError {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        match self {
-            Self::DuplicateScript { detail, .. } => f.write_str(detail),
-        }
-    }
-}
-
-impl core::error::Error for ScriptReferenceFieldError {}

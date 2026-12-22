@@ -19,64 +19,38 @@ use crate::{field_access::ScriptFieldValues, registry::ScriptTypeEntry};
 use acacia_script_fields::ScriptFieldSnapshot;
 
 /// Error returned when compiling, capturing, or preparing replicated native script fields.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum ScriptFieldReplicationError {
+    #[error("dictionary field {field} has no Key and Value")]
     DictionaryMissingChildren { field: String },
+    #[error("unsupported field tag {tag}")]
     UnsupportedFieldTag { tag: u8 },
+    #[error("native script field layout exceeds u16 offsets")]
     LayoutOffsetOverflow,
+    #[error("native script field layout overflows u32")]
     LayoutSizeOverflow,
-    SealFingerprint(FieldMapLayoutError),
+    #[error("{0}")]
+    SealFingerprint(#[source] FieldMapLayoutError),
+    #[error("native script has no field access bindings")]
     NoFieldAccess,
+    #[error("native script column is not registered")]
     ColumnNotRegistered,
-    CaptureFailed(ScriptFieldAccessError),
-    PrepareFailed(ScriptFieldAccessError),
+    #[error("native field capture failed: {0}")]
+    CaptureFailed(#[source] ScriptFieldAccessError),
+    #[error("native field preparation failed: {0}")]
+    PrepareFailed(#[source] ScriptFieldAccessError),
+    #[error("native script fixed fields have the wrong length: expected {expected}, got {actual}")]
     FixedLengthMismatch { expected: usize, actual: usize },
+    #[error("missing dynamic field {field}")]
     MissingDynamicField { field: String },
+    #[error("invalid dynamic field {field}")]
     InvalidDynamicField { field: String },
+    #[error("cannot encode native field {field}")]
     EncodeDynamicField { field: String },
-    ApplyFixedFields(FixedBlobApplyError),
-    EncodeTable(acacia_binary::BinaryError),
-}
-
-impl core::fmt::Display for ScriptFieldReplicationError {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        match self {
-            Self::DictionaryMissingChildren { field } => {
-                write!(f, "dictionary field {field} has no Key and Value")
-            }
-            Self::UnsupportedFieldTag { tag } => write!(f, "unsupported field tag {tag}"),
-            Self::LayoutOffsetOverflow => f.write_str("native script field layout exceeds u16 offsets"),
-            Self::LayoutSizeOverflow => f.write_str("native script field layout overflows u32"),
-            Self::SealFingerprint(source) => write!(f, "{source}"),
-            Self::NoFieldAccess => f.write_str("native script has no field access bindings"),
-            Self::ColumnNotRegistered => f.write_str("native script column is not registered"),
-            Self::CaptureFailed(source) => write!(f, "native field capture failed: {source}"),
-            Self::PrepareFailed(source) => write!(f, "native field preparation failed: {source}"),
-            Self::FixedLengthMismatch { expected, actual } => {
-                write!(
-                    f,
-                    "native script fixed fields have the wrong length: expected {expected}, got {actual}"
-                )
-            }
-            Self::MissingDynamicField { field } => write!(f, "missing dynamic field {field}"),
-            Self::InvalidDynamicField { field } => write!(f, "invalid dynamic field {field}"),
-            Self::EncodeDynamicField { field } => write!(f, "cannot encode native field {field}"),
-            Self::ApplyFixedFields(source) => write!(f, "{source}"),
-            Self::EncodeTable(source) => write!(f, "native fields cannot be encoded: {source}"),
-        }
-    }
-}
-
-impl core::error::Error for ScriptFieldReplicationError {
-    fn source(&self) -> Option<&(dyn core::error::Error + 'static)> {
-        match self {
-            Self::SealFingerprint(source) => Some(source),
-            Self::CaptureFailed(source) | Self::PrepareFailed(source) => Some(source),
-            Self::ApplyFixedFields(source) => Some(source),
-            Self::EncodeTable(source) => Some(source),
-            _ => None,
-        }
-    }
+    #[error("{0}")]
+    ApplyFixedFields(#[source] FixedBlobApplyError),
+    #[error("native fields cannot be encoded: {0}")]
+    EncodeTable(#[source] acacia_binary::BinaryError),
 }
 
 /// Compile native declarations into the same canonical field metadata used by C#.

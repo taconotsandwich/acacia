@@ -276,6 +276,7 @@ dependencies = [
  "glam",
  "linkme",
  "serde_json",
+ "thiserror",
  "uuid",
 ]
 

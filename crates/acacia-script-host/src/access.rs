@@ -165,10 +165,15 @@ impl AccessAxis {
 
 /// A hard, actionable declared-access failure. Every variant names the offending
 /// script, the axis (list) at fault, and the offending name.
-#[derive(Clone, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq, Debug, thiserror::Error)]
 pub enum AccessResolveError {
     /// A declared component name matched no registered component (engine
     /// component or Rust script struct).
+    #[error(
+        "script `{script}` declares `{}` access to unknown component `{name}`: \
+         no component is registered under that name",
+        .axis.label()
+    )]
     UnknownComponent {
         /// The script whose declaration was being resolved.
         script: String,
@@ -178,6 +183,11 @@ pub enum AccessResolveError {
         name: String,
     },
     /// A declared resource name is not in the host's [`ResourceAccessRegistry`].
+    #[error(
+        "script `{script}` declares `{}` access to unknown resource `{name}`: \
+         it is not among the resources scripts may declare access to",
+        .axis.label()
+    )]
     UnknownResource {
         /// The script whose declaration was being resolved.
         script: String,
@@ -187,6 +197,11 @@ pub enum AccessResolveError {
         name: String,
     },
     /// A declared event name is not in the host's [`EventAccessRegistry`].
+    #[error(
+        "script `{script}` declares `{}` access to unknown event `{name}`: \
+         it is not among the events scripts may declare access to",
+        .axis.label()
+    )]
     UnknownEvent {
         /// The script whose declaration was being resolved.
         script: String,
@@ -198,6 +213,11 @@ pub enum AccessResolveError {
     },
     /// A script declared access to its own type. `&mut self` access is implicit
     /// and must not be declared.
+    #[error(
+        "script `{script}` declares `{}` access to its own type `{name}`: \
+         a script's access to itself is implicit (`&mut self`) and must not be declared",
+        .axis.label()
+    )]
     SelfAccess {
         /// The offending script.
         script: String,
@@ -207,6 +227,10 @@ pub enum AccessResolveError {
         name: String,
     },
     /// A component appears in both the read and write lists.
+    #[error(
+        "script `{script}` declares both read and write access to component `{name}`: \
+         declare only the stronger `write`"
+    )]
     ComponentReadWriteConflict {
         /// The offending script.
         script: String,
@@ -214,6 +238,10 @@ pub enum AccessResolveError {
         name: String,
     },
     /// A resource appears in both the read and write lists.
+    #[error(
+        "script `{script}` declares both read and write access to resource `{name}`: \
+         declare only the stronger `resource_write`"
+    )]
     ResourceReadWriteConflict {
         /// The offending script.
         script: String,
@@ -223,6 +251,10 @@ pub enum AccessResolveError {
     /// A non-exclusive script had no column id when resolution ran - an internal
     /// ordering bug ([`resolve_script_access`] must run *after*
     /// [`register_script_components`](crate::storage)).
+    #[error(
+        "internal error: script `{script}` has no component id when resolving access; \
+         resolve_script_access must run after register_script_components"
+    )]
     ComponentIdUnassigned {
         /// The affected script.
         script: String,
@@ -231,6 +263,13 @@ pub enum AccessResolveError {
     /// layout for the type that name resolved to: the plugin was compiled
     /// against different engine sources than the running host, and letting it
     /// touch the value would be memory corruption, not a wrong answer.
+    #[error(
+        "script `{script}` declares `{}` access to `{name}` with layout \
+         size {declared_size}/align {declared_align}, but the host's `{name}` has \
+         size {host_size}/align {host_align}: the plugin was built against different \
+         engine sources; rebuild it against the running engine",
+        .axis.label()
+    )]
     LayoutMismatch {
         /// The script whose claim failed.
         script: String,
@@ -248,70 +287,6 @@ pub enum AccessResolveError {
         host_align: usize,
     },
 }
-
-impl core::fmt::Display for AccessResolveError {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        match self {
-            Self::UnknownComponent { script, axis, name } => write!(
-                f,
-                "script `{script}` declares `{}` access to unknown component `{name}`: \
-                 no component is registered under that name",
-                axis.label()
-            ),
-            Self::UnknownResource { script, axis, name } => write!(
-                f,
-                "script `{script}` declares `{}` access to unknown resource `{name}`: \
-                 it is not among the resources scripts may declare access to",
-                axis.label()
-            ),
-            Self::UnknownEvent { script, axis, name } => write!(
-                f,
-                "script `{script}` declares `{}` access to unknown event `{name}`: \
-                 it is not among the events scripts may declare access to",
-                axis.label()
-            ),
-            Self::SelfAccess { script, axis, name } => write!(
-                f,
-                "script `{script}` declares `{}` access to its own type `{name}`: \
-                 a script's access to itself is implicit (`&mut self`) and must not be declared",
-                axis.label()
-            ),
-            Self::ComponentReadWriteConflict { script, name } => write!(
-                f,
-                "script `{script}` declares both read and write access to component `{name}`: \
-                 declare only the stronger `write`"
-            ),
-            Self::ResourceReadWriteConflict { script, name } => write!(
-                f,
-                "script `{script}` declares both read and write access to resource `{name}`: \
-                 declare only the stronger `resource_write`"
-            ),
-            Self::ComponentIdUnassigned { script } => write!(
-                f,
-                "internal error: script `{script}` has no component id when resolving access; \
-                 resolve_script_access must run after register_script_components"
-            ),
-            Self::LayoutMismatch {
-                script,
-                axis,
-                name,
-                declared_size,
-                declared_align,
-                host_size,
-                host_align,
-            } => write!(
-                f,
-                "script `{script}` declares `{}` access to `{name}` with layout \
-                 size {declared_size}/align {declared_align}, but the host's `{name}` has \
-                 size {host_size}/align {host_align}: the plugin was built against different \
-                 engine sources; rebuild it against the running engine",
-                axis.label()
-            ),
-        }
-    }
-}
-
-impl core::error::Error for AccessResolveError {}
 
 /// Resolve every not-yet-resolved *non-exclusive* script's declared access into a
 /// real [`Access`], storing it in the script's registry entry.

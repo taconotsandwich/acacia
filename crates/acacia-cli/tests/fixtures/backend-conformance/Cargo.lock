@@ -960,6 +960,7 @@ dependencies = [
  "glam 0.34.2",
  "linkme",
  "serde_json",
+ "thiserror 2.0.21",
  "uuid",
 ]
 

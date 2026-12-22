@@ -38,6 +38,7 @@ std = [
     # document constructors over it live behind this gate.
     "acacia-script-manifest/json",
     "dep:serde_json",
+    "thiserror/std",
     "uuid/std",
     "uuid/v4",
     "uuid/v5",
@@ -107,6 +108,7 @@ acacia-ui-mount = { path = "../acacia-ui-mount", optional = true }
 glam = { version = "=0.34.2", default-features = false, features = ["i32", "nostd-libm"] }
 linkme = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
+thiserror = { version = "=2.0.21", default-features = false }
 uuid = { version = "=1.29.0", default-features = false }
 
 [dev-dependencies]

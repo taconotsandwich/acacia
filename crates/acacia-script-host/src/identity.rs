@@ -134,44 +134,30 @@ pub(crate) fn is_rust_ident(s: &str) -> bool {
 }
 
 /// Why a candidate script name is not valid.
-#[derive(Clone, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq, Debug, thiserror::Error)]
 pub enum ScriptNameError {
     /// The name string was empty.
+    #[error("script name is empty")]
     Empty,
     /// The name used the C# `.` separator instead of Rust's `::`.
+    #[error("script name uses the C# `.` separator; Rust names use `::`")]
     CsSeparator,
     /// The name split into more than a crate and a type segment.
+    #[error("script name must be `<crate>::<TypeIdent>` (2 segments), found {found}")]
     TooManySegments {
         /// How many `::`-separated segments were found.
         found: usize,
     },
     /// A Rust name had no `<crate>::` segment.
+    #[error("Rust script name must be `<crate>::<TypeIdent>`, found one segment")]
     MissingCrate,
     /// A segment was not a valid Rust identifier.
+    #[error("script name segment `{segment}` is not a valid identifier")]
     InvalidSegment {
         /// The offending segment.
         segment: String,
     },
 }
-
-impl core::fmt::Display for ScriptNameError {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        match self {
-            Self::Empty => write!(f, "script name is empty"),
-            Self::CsSeparator => write!(f, "script name uses the C# `.` separator; Rust names use `::`"),
-            Self::TooManySegments { found } => write!(
-                f,
-                "script name must be `<crate>::<TypeIdent>` (2 segments), found {found}"
-            ),
-            Self::MissingCrate => write!(f, "Rust script name must be `<crate>::<TypeIdent>`, found one segment"),
-            Self::InvalidSegment { segment } => {
-                write!(f, "script name segment `{segment}` is not a valid identifier")
-            }
-        }
-    }
-}
-
-impl core::error::Error for ScriptNameError {}
 
 #[cfg(test)]
 #[path = "tests/identity/mod.rs"]
