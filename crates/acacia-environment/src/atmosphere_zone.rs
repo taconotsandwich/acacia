@@ -7,6 +7,7 @@ use crate::Atmosphere;
 // both Rust and managed Zone3D profile references.
 #[derive(Clone, Debug, PartialEq, acacia_derive::ZoneOverride)]
 #[zone_override(type_name = "acacia.environment.Atmosphere", resolve_mode = Ordered)]
+#[non_exhaustive]
 pub struct AtmosphereOverride {
     #[zone_field(blend = Step)]
     pub enabled: SettingOverride<bool>,

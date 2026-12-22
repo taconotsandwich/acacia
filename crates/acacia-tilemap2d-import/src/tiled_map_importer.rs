@@ -158,6 +158,11 @@ impl Importer for TiledMapImporter {
                             match info.projection {
                                 TilemapProjection::Orthogonal => "Orthogonal",
                                 TilemapProjection::Isometric => "Isometric",
+                                other => {
+                                    return Err(AssetRegistryError::Import(format!(
+                                        "tilemap projection {other:?} has no node value"
+                                    )));
+                                }
                             }
                             .to_string(),
                         ),

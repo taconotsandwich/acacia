@@ -4,6 +4,7 @@ use crate::VolumetricClouds;
 
 #[derive(Clone, Debug, PartialEq, acacia_derive::ZoneOverride)]
 #[zone_override(type_name = "acacia.environment.VolumetricClouds", resolve_mode = Ordered)]
+#[non_exhaustive]
 pub struct CloudCoverageOverride {
     #[zone_field(blend = Lerp, range = acacia_core::SettingRange { min: Some(0.0), max: Some(1.0) })]
     pub coverage: SettingOverride<f32>,

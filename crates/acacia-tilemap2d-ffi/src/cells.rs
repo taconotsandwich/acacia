@@ -118,6 +118,8 @@ pub extern "C" fn acacia_tilemap2d_get_projection(entity: FfiEntity, out_project
             out_projection.write(match tilemap.projection() {
                 TilemapProjection::Orthogonal => 0,
                 TilemapProjection::Isometric => 1,
+                // A projection this export has no code for.
+                _ => return StatusCode::Unsupported,
             });
             StatusCode::Ok
         })

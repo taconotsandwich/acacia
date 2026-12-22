@@ -10,6 +10,7 @@ use crate::slot_map::SlotMap;
 /// Buffer type for compute buffers.
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ComputeBufferType {
     Default = 0,
     IndirectArguments = 1,

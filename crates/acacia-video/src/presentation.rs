@@ -16,6 +16,7 @@
 /// `object-fit` was written for and a second vocabulary for one idea helps
 /// nobody.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum VideoFit {
     /// Scale until the whole picture fits, leaving bars on the axis that runs
     /// out first. The default, because it is the only fit that never lies about

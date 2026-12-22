@@ -313,7 +313,7 @@ fn editor_test_image_is_built_lazily_once_and_only_when_an_editor_case_is_select
         let binary = match request.host {
             acacia_test::TestHost::App => app_bin.clone(),
             acacia_test::TestHost::Editor => editor_bin.clone(),
-            acacia_test::TestHost::Player => panic!("unexpected Player build"),
+            host => panic!("unexpected {host:?} build"),
         };
         Ok(crate::TestImage::native(binary))
     });

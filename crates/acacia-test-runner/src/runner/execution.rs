@@ -182,6 +182,8 @@ impl TestRunner {
                             editor_image.as_ref().unwrap_or(default_image)
                         }
                         TestHost::App => default_image,
+                        // The default image's worker refuses a host it does not run.
+                        _ => default_image,
                     };
                     event(TestEvent::Started {
                         id: descriptor.id.clone(),

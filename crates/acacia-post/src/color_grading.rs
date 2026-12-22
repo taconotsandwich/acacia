@@ -21,6 +21,7 @@ use crate::zone::{ColorGradingOverride, in_view};
 
 /// Color grading operating mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ColorGradingMode {
     Off,
     Simple,

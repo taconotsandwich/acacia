@@ -103,6 +103,12 @@ pub fn project_image(
         TestHost::App => ProjectTestImage::App,
         TestHost::Editor => ProjectTestImage::Editor,
         TestHost::Player => unreachable!("Player host returns before Play-image generation"),
+        host => {
+            return Err(TestFailure::new(
+                FailureKind::Capability,
+                format!("no project test image builds for the {host:?} host"),
+            ));
+        }
     };
     let build = ProjectImageBuild::generate(
         project,

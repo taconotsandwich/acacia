@@ -5,6 +5,7 @@ use crate::{DepthOfFieldConfig, MotionBlurConfig};
 /// Camera depth-of-field values in a zone. Radius is a fraction of view height.
 #[derive(Debug, Clone, Copy, PartialEq, acacia_derive::ZoneOverride)]
 #[zone_override(type_name = "acacia.post.DepthOfField", resolve_mode = Ordered)]
+#[non_exhaustive]
 pub struct DepthOfFieldOverride {
     #[zone_field(blend = Step)]
     pub enabled: SettingOverride<bool>,
@@ -50,6 +51,7 @@ impl Default for DepthOfFieldOverride {
 /// Camera motion-blur values in a zone. Reconstruction quality stays on the renderer.
 #[derive(Debug, Clone, Copy, PartialEq, acacia_derive::ZoneOverride)]
 #[zone_override(type_name = "acacia.post.MotionBlur", resolve_mode = Ordered)]
+#[non_exhaustive]
 pub struct MotionBlurOverride {
     #[zone_field(blend = Step)]
     pub enabled: SettingOverride<bool>,
