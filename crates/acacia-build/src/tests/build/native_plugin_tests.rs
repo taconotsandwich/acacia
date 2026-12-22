@@ -238,11 +238,26 @@ fn native_plugin_build_lock_covers_shared_target_artifact() {
 
 #[test]
 fn rust_scripting_requires_one_native_script_host() {
-    validate_rust_script_product(true, TargetPlatform::MacOS, RuntimeRole::Client, 1).unwrap();
-    assert!(validate_rust_script_product(true, TargetPlatform::MacOS, RuntimeRole::Client, 0).is_err());
-    validate_rust_script_product(true, TargetPlatform::MacOS, RuntimeRole::Client, 2).unwrap();
-    assert!(validate_rust_script_product(false, TargetPlatform::MacOS, RuntimeRole::Client, 1).is_err());
-    assert!(validate_rust_script_product(true, TargetPlatform::Web, RuntimeRole::Client, 1).is_err());
+    let scripting = acacia_engine_packages::resolve_engine_packages(["acacia-script-rs"]).unwrap();
+    validate_rust_script_product(&scripting, TargetPlatform::MacOS, RuntimeRole::Client, 1).unwrap();
+    assert!(validate_rust_script_product(&scripting, TargetPlatform::MacOS, RuntimeRole::Client, 0).is_err());
+    validate_rust_script_product(&scripting, TargetPlatform::MacOS, RuntimeRole::Client, 2).unwrap();
+    assert!(validate_rust_script_product(&scripting, TargetPlatform::Web, RuntimeRole::Client, 1).is_err());
+
+    let core = acacia_engine_packages::resolve_engine_packages(std::iter::empty::<&str>()).unwrap();
+    validate_rust_script_product(&core, TargetPlatform::MacOS, RuntimeRole::Client, 0).unwrap();
+    assert!(validate_rust_script_product(&core, TargetPlatform::MacOS, RuntimeRole::Client, 1).is_err());
+}
+
+/// `acacia-editor` requires the Rust Scripting package, so a project whose
+/// scripts are all C# has it enabled without having asked for it.
+#[test]
+fn rust_scripting_another_package_requires_needs_no_script_plugin() {
+    let editor = acacia_engine_packages::resolve_engine_packages(["acacia-editor"]).unwrap();
+    assert!(editor.contains("acacia-script-rs"));
+
+    validate_rust_script_product(&editor, TargetPlatform::MacOS, RuntimeRole::Client, 0).unwrap();
+    validate_rust_script_product(&editor, TargetPlatform::MacOS, RuntimeRole::Client, 1).unwrap();
 }
 
 /// A packed world that instances an imported model by its `#`-fragment path must
