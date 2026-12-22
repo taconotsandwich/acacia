@@ -39,9 +39,72 @@ pub trait CurveValue: Clone {
     fn advance(value: &Self, rate: &Self::Rate, time: f32) -> Self;
 }
 
+/// How far an unweighted Hermite handle reaches: a third of its segment.
+const UNWEIGHTED: f32 = 1.0 / 3.0;
+
+/// The handle weights of the segment from `k0` to `k1`: the fractions of its span the
+/// handle leaving `k0` and the one arriving at `k1` reach, held in `0..=1`. `None` when
+/// neither key weights the segment, which then reads as a plain Hermite at the key
+/// fraction, with no time axis to solve.
+fn segment_weights<T>(k0: &CurveKey<T>, k1: &CurveKey<T>) -> Option<[f32; 2]> {
+    let usable = |weight: Option<f32>| {
+        weight
+            .filter(|weight| !weight.is_nan())
+            .map(|weight| weight.clamp(0.0, 1.0))
+    };
+    match (usable(k0.out_weight), usable(k1.in_weight)) {
+        (None, None) => None,
+        (leaving, arriving) => Some([leaving.unwrap_or(UNWEIGHTED), arriving.unwrap_or(UNWEIGHTED)]),
+    }
+}
+
+/// The time axis of a weighted segment over its key fraction, its handles reaching the
+/// weights.
+fn weighted_time([leaving, arriving]: [f32; 2]) -> CubicSegment<f32> {
+    CubicSegment::new([0.0, leaving, 1.0 - arriving, 1.0])
+}
+
+/// One `f64` lane of a Hermite segment from `start` to `end`, leaving and arriving with
+/// velocities per unit of the key fraction, its handles reaching `weights` of the segment.
+fn hermite_lane(
+    start: f64,
+    start_velocity: f64,
+    end: f64,
+    end_velocity: f64,
+    weights: Option<[f32; 2]>,
+) -> CubicSegment<f64> {
+    match weights {
+        None => CubicSegment::hermite(start, start_velocity, end, end_velocity),
+        Some([leaving, arriving]) => CubicSegment::new([
+            start,
+            start + start_velocity * f64::from(leaving),
+            end - end_velocity * f64::from(arriving),
+            end,
+        ]),
+    }
+}
+
+/// Where along the Hermite segment from `k0` to `k1` its key fraction `t` lies: `t`
+/// itself, or the parameter at which a weighted segment's time axis reaches `t`.
+fn hermite_parameter<T>(k0: &CurveKey<T>, k1: &CurveKey<T>, t: f32) -> f64 {
+    f64::from(segment_weights(k0, k1).map_or(t, |weights| weighted_time(weights).parameter_at(t)))
+}
+
+/// How fast a Hermite lane changes per unit of its key fraction at `t`.
+fn hermite_rate(segment: &CubicSegment<f64>, weights: Option<[f32; 2]>, t: f32) -> f64 {
+    match weights {
+        None => segment.derivative(f64::from(t)),
+        Some(weights) => {
+            let u = f64::from(weighted_time(weights).parameter_at(t));
+            let [leaving, arriving] = weights.map(f64::from);
+            segment.slope_against(&CubicSegment::new([0.0, leaving, 1.0 - arriving, 1.0]), u)
+        }
+    }
+}
+
 /// The `f64` Hermite segments of each lane between two keys whose values have `N` `f32`
 /// lanes. Each tangent is per unit of time, so the span scales it into a velocity per
-/// unit of the segment parameter.
+/// unit of the key fraction.
 fn hermite_lanes<T: Copy, const N: usize>(
     k0: &CurveKey<T>,
     k1: &CurveKey<T>,
@@ -49,37 +112,59 @@ fn hermite_lanes<T: Copy, const N: usize>(
     lanes: impl Fn(T) -> [f32; N],
 ) -> [CubicSegment<f64>; N] {
     let span = f64::from(k1.time) - f64::from(k0.time);
+    let weights = segment_weights(k0, k1);
     let (start, end) = (lanes(k0.value), lanes(k1.value));
     let start_velocity = lanes(k0.out_tangent.unwrap_or(zero));
     let end_velocity = lanes(k1.in_tangent.unwrap_or(zero));
     core::array::from_fn(|lane| {
-        CubicSegment::hermite(
+        hermite_lane(
             f64::from(start[lane]),
             span * f64::from(start_velocity[lane]),
             f64::from(end[lane]),
             span * f64::from(end_velocity[lane]),
+            weights,
         )
     })
 }
 
 /// The Hermite segment between two scalar keys, evaluated in `f64`.
-pub(crate) fn hermite_segment(k0: &CurveKey<f32>, k1: &CurveKey<f32>) -> CubicSegment<f64> {
+fn hermite_segment(k0: &CurveKey<f32>, k1: &CurveKey<f32>) -> CubicSegment<f64> {
     let [segment] = hermite_lanes(k0, k1, 0.0, |value| [value]);
     segment
+}
+
+/// How fast the Hermite segment between two scalar keys changes per unit of time at its
+/// key fraction `t`.
+pub(crate) fn hermite_slope(k0: &CurveKey<f32>, k1: &CurveKey<f32>, t: f32) -> f64 {
+    let span = f64::from(k1.time) - f64::from(k0.time);
+    hermite_rate(&hermite_segment(k0, k1), segment_weights(k0, k1), t) / span
+}
+
+/// The key fractions strictly inside the Hermite segment between two scalar keys where it
+/// turns or pauses.
+pub(crate) fn hermite_turning_fractions(k0: &CurveKey<f32>, k1: &CurveKey<f32>) -> impl Iterator<Item = f64> {
+    let time = segment_weights(k0, k1)
+        .map(|[leaving, arriving]| CubicSegment::new([0.0, f64::from(leaving), 1.0 - f64::from(arriving), 1.0]));
+    let mut fractions = [None; 2];
+    for (fraction, u) in fractions.iter_mut().zip(hermite_segment(k0, k1).turning_parameters()) {
+        *fraction = Some(time.map_or(u, |time| time.value(u)));
+    }
+    fractions.into_iter().flatten()
 }
 
 /// The Hermite segment between two `f64` keys.
 fn hermite_segment_f64(k0: &CurveKey<f64>, k1: &CurveKey<f64>) -> CubicSegment<f64> {
     let span = f64::from(k1.time) - f64::from(k0.time);
-    CubicSegment::hermite(
+    hermite_lane(
         k0.value,
         span * k0.out_tangent.unwrap_or(0.0),
         k1.value,
         span * k1.in_tangent.unwrap_or(0.0),
+        segment_weights(k0, k1),
     )
 }
 
-/// Each lane of the Hermite segment between two keys at parameter `t`.
+/// Each lane of the Hermite segment between two keys at key fraction `t`.
 fn hermite_values<T: Copy, const N: usize>(
     k0: &CurveKey<T>,
     k1: &CurveKey<T>,
@@ -87,7 +172,8 @@ fn hermite_values<T: Copy, const N: usize>(
     lanes: impl Fn(T) -> [f32; N],
     t: f32,
 ) -> [f32; N] {
-    hermite_lanes(k0, k1, zero, lanes).map(|segment| segment.value(f64::from(t)) as f32)
+    let u = hermite_parameter(k0, k1, t);
+    hermite_lanes(k0, k1, zero, lanes).map(|segment| segment.value(u) as f32)
 }
 
 /// Whether every lane of a Hermite segment stays within the `f32` range where it turns.
@@ -125,7 +211,6 @@ fn lane_rates<T: Copy, const N: usize>(
     lanes: impl Fn(T) -> [f32; N],
     t: f32,
 ) -> [f64; N] {
-    let t = f64::from(t);
     let lane = |value: T| lanes(value).map(f64::from);
     let (start, end) = (lane(k0.value), lane(k1.value));
     match interpolation {
@@ -133,9 +218,14 @@ fn lane_rates<T: Copy, const N: usize>(
         CurveInterpolation::Linear => core::array::from_fn(|i| end[i] - start[i]),
         CurveInterpolation::CubicSpline => {
             let (before, after) = (lane(*p0), lane(*p3));
-            core::array::from_fn(|i| CubicSegment::catmull_rom(before[i], start[i], end[i], after[i]).derivative(t))
+            core::array::from_fn(|i| {
+                CubicSegment::catmull_rom(before[i], start[i], end[i], after[i]).derivative(f64::from(t))
+            })
         }
-        CurveInterpolation::CubicHermite => hermite_lanes(k0, k1, zero, &lanes).map(|segment| segment.derivative(t)),
+        CurveInterpolation::CubicHermite => {
+            let weights = segment_weights(k0, k1);
+            hermite_lanes(k0, k1, zero, &lanes).map(|segment| hermite_rate(&segment, weights, t))
+        }
     }
 }
 
@@ -163,6 +253,8 @@ fn linear_key(key: &CurveKey<Color>) -> CurveKey<Vec4> {
         value: key.value.to_linear(),
         in_tangent: key.in_tangent.map(Color::to_linear),
         out_tangent: key.out_tangent.map(Color::to_linear),
+        in_weight: key.in_weight,
+        out_weight: key.out_weight,
         ease: key.ease,
     }
 }
@@ -175,6 +267,8 @@ fn scalar_length_key(key: &CurveKey<Length>) -> CurveKey<f32> {
         value: key.value.value,
         in_tangent: key.in_tangent.filter(|x| x.unit == unit).map(|x| x.value),
         out_tangent: key.out_tangent.filter(|x| x.unit == unit).map(|x| x.value),
+        in_weight: key.in_weight,
+        out_weight: key.out_weight,
         ease: key.ease,
     }
 }
@@ -199,7 +293,7 @@ impl CurveValue for f32 {
         value
     }
     fn cubic_hermite(k0: &CurveKey<Self>, k1: &CurveKey<Self>, t: f32) -> Self {
-        hermite_segment(k0, k1).value(f64::from(t)) as f32
+        hermite_segment(k0, k1).value(hermite_parameter(k0, k1, t)) as f32
     }
     fn validate_hermite_segment(k0: &CurveKey<Self>, k1: &CurveKey<Self>) -> bool {
         hermite_lanes_fit([hermite_segment(k0, k1)])
@@ -242,7 +336,7 @@ impl CurveValue for f64 {
         CubicSegment::catmull_rom(*p0, *p1, *p2, *p3).value(f64::from(t))
     }
     fn cubic_hermite(k0: &CurveKey<Self>, k1: &CurveKey<Self>, t: f32) -> Self {
-        hermite_segment_f64(k0, k1).value(f64::from(t))
+        hermite_segment_f64(k0, k1).value(hermite_parameter(k0, k1, t))
     }
     fn validate_hermite_segment(k0: &CurveKey<Self>, k1: &CurveKey<Self>) -> bool {
         [
@@ -262,15 +356,16 @@ impl CurveValue for f64 {
         t: f32,
         scale: f64,
     ) -> Self {
-        let t = f64::from(t);
         scale
             * match interpolation {
                 CurveInterpolation::Step => 0.0,
                 CurveInterpolation::Linear => k1.value - k0.value,
                 CurveInterpolation::CubicSpline => {
-                    CubicSegment::catmull_rom(*p0, k0.value, k1.value, *p3).derivative(t)
+                    CubicSegment::catmull_rom(*p0, k0.value, k1.value, *p3).derivative(f64::from(t))
                 }
-                CurveInterpolation::CubicHermite => hermite_segment_f64(k0, k1).derivative(t),
+                CurveInterpolation::CubicHermite => {
+                    hermite_rate(&hermite_segment_f64(k0, k1), segment_weights(k0, k1), t)
+                }
             }
     }
     fn advance(value: &Self, rate: &Self, time: f32) -> Self {

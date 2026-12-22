@@ -13,6 +13,7 @@ mod ease;
 mod extrapolation;
 mod segment;
 mod slope;
+mod weights;
 
 #[test]
 fn all_penner_and_spring_endpoints_match() {

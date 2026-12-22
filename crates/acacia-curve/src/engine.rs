@@ -55,9 +55,10 @@ pub fn ease_push_critical_points(ease: Ease, points: &mut Vec<f64>) -> Result<()
     ease.push_critical_points_internal(points)
 }
 
-/// The Hermite segment between two scalar keys, evaluated in `f64`.
-pub fn hermite_segment(k0: &CurveKey<f32>, k1: &CurveKey<f32>) -> CubicSegment<f64> {
-    crate::curve::hermite_segment(k0, k1)
+/// How fast the `CubicHermite` segment between two scalar keys changes per unit of time
+/// at its key fraction `fraction`, through the keys' handle weights.
+pub fn hermite_slope(k0: &CurveKey<f32>, k1: &CurveKey<f32>, fraction: f32) -> f64 {
+    crate::curve::hermite_slope(k0, k1, fraction)
 }
 
 /// Append the times where a lossless scalar curve may change direction: each key but the
@@ -71,8 +72,9 @@ pub fn curve_push_critical_points(curve: &Curve<f32>, points: &mut Vec<f64>) {
         points.push(start);
         if curve.interpolation == CurveInterpolation::CubicHermite {
             let span = f64::from(pair[1].time) - start;
-            let segment = crate::curve::hermite_segment(&pair[0], &pair[1]);
-            points.extend(segment.turning_parameters().map(|u| start + u * span));
+            points.extend(
+                crate::curve::hermite_turning_fractions(&pair[0], &pair[1]).map(|fraction| start + fraction * span),
+            );
         }
     }
 }

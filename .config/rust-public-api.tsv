@@ -2284,7 +2284,9 @@ acacia-curve	Acacia.Engine	field	Curve	post_extrapolation		script
 acacia-curve	Acacia.Engine	field	Curve	pre_extrapolation		script
 acacia-curve	Acacia.Engine	field	CurveKey	ease		script
 acacia-curve	Acacia.Engine	field	CurveKey	in_tangent		script
+acacia-curve	Acacia.Engine	field	CurveKey	in_weight		script
 acacia-curve	Acacia.Engine	field	CurveKey	out_tangent		script
+acacia-curve	Acacia.Engine	field	CurveKey	out_weight		script
 acacia-curve	Acacia.Engine	field	CurveKey	time		script
 acacia-curve	Acacia.Engine	field	CurveKey	value		script
 acacia-curve	Acacia.Engine	method	Curve	as_keys	self|fallible	script
@@ -2307,6 +2309,7 @@ acacia-curve	Acacia.Engine	method	Curve	try_normalized	assoc|fallible	script
 acacia-curve	Acacia.Engine	method	CurveInterpolation	is_linear	self	script
 acacia-curve	Acacia.Engine	method	CurveKey	hermite	assoc	script
 acacia-curve	Acacia.Engine	method	CurveKey	new	assoc	script
+acacia-curve	Acacia.Engine	method	CurveKey	weighted	assoc	script
 acacia-curve	Acacia.Engine	method	CurveKey	with_ease	assoc	script
 acacia-curve	Acacia.Engine	method	Ease	back	assoc|fallible	script
 acacia-curve	Acacia.Engine	method	Ease	built_in_name	self|fallible	script
@@ -2326,7 +2329,7 @@ acacia-curve	Acacia.Engine	method	Ease	steps	assoc|fallible	script
 acacia-curve	Acacia.Engine	method	Ease	try_evaluate	self|fallible	script
 acacia-curve	Acacia.Engine	method	Ease	validate	self|fallible	script
 acacia-curve	Acacia.Engine	struct	Curve			script
-acacia-curve	Acacia.Engine	struct	CurveKey		pub_fields=time,value,in_tangent,out_tangent,ease	script
+acacia-curve	Acacia.Engine	struct	CurveKey		pub_fields=time,value,in_tangent,out_tangent,in_weight,out_weight,ease	script
 acacia-curve	Acacia.Engine	struct	CurveKeyIter			script
 acacia-curve	Acacia.Engine	variant	CurveError	EmptyKeys	unit	script
 acacia-curve	Acacia.Engine	variant	CurveError	HermiteOverflow	unit	script
@@ -2335,6 +2338,7 @@ acacia-curve	Acacia.Engine	variant	CurveError	InvalidBezierX	unit	script
 acacia-curve	Acacia.Engine	variant	CurveError	InvalidEndpoints	unit	script
 acacia-curve	Acacia.Engine	variant	CurveError	InvalidPeriod	unit	script
 acacia-curve	Acacia.Engine	variant	CurveError	InvalidStepCount	unit	script
+acacia-curve	Acacia.Engine	variant	CurveError	InvalidWeight	unit	script
 acacia-curve	Acacia.Engine	variant	CurveError	InvalidWireTag	unit	script
 acacia-curve	Acacia.Engine	variant	CurveError	NegativeOvershoot	unit	script
 acacia-curve	Acacia.Engine	variant	CurveError	NonFiniteTime	unit	script

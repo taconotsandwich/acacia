@@ -313,6 +313,8 @@ fn apply_curve_interpolation(document: &mut TweenDocument, ctx: &EditContext<'_>
             value: k.value,
             in_tangent: (target == CurveInterpolation::CubicHermite).then_some(k.in_tangent.unwrap_or(0.0)),
             out_tangent: (target == CurveInterpolation::CubicHermite).then_some(k.out_tangent.unwrap_or(0.0)),
+            in_weight: k.in_weight.filter(|_| target == CurveInterpolation::CubicHermite),
+            out_weight: k.out_weight.filter(|_| target == CurveInterpolation::CubicHermite),
             ease: k.ease,
         })
         .collect();
@@ -453,8 +455,8 @@ fn insert_key(document: &mut TweenDocument, node: usize, time: f64) -> Result<()
         let a = keys[next - 1];
         let b = keys[next];
         let width = f64::from(b.time) - f64::from(a.time);
-        let t = (f64::from(time_f32) - f64::from(a.time)) / width;
-        let tangent = (acacia_curve::engine::hermite_segment(&a, &b).derivative(t) / width) as f32;
+        let fraction = ((f64::from(time_f32) - f64::from(a.time)) / width) as f32;
+        let tangent = acacia_curve::engine::hermite_slope(&a, &b, fraction) as f32;
         CurveKey::hermite(time_f32, sampled, tangent, tangent)
     } else {
         CurveKey::new(time_f32, sampled)
