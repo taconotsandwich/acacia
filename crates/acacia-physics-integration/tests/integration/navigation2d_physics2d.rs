@@ -85,7 +85,9 @@ fn tilemap_generated_colliders_block_the_xy_nav_mesh_under_their_static_parent()
     let polygon_bay = transform.affine().transform_point2(Vec2::new(1.8, 0.8));
     {
         let nav = app.world.resource::<NavigationWorld2D>();
-        let mesh = acacia_navigation2d::engine::query(&nav, NavAgentTypeId::default()).unwrap().nav_mesh();
+        let mesh = acacia_navigation2d::engine::query(&nav, NavAgentTypeId::default())
+            .unwrap()
+            .nav_mesh();
         assert!(mesh.locate(full_center).is_none());
         assert!(mesh.locate(polygon_center).is_none());
         assert!(mesh.locate(polygon_bay).is_some());
@@ -97,7 +99,9 @@ fn tilemap_generated_colliders_block_the_xy_nav_mesh_under_their_static_parent()
         .set_body_type(BodyType::Dynamic);
     acacia_navigation2d::engine::bake_scene(&mut app.world, NavAgentTypeId::default()).unwrap();
     let nav = app.world.resource::<NavigationWorld2D>();
-    let mesh = acacia_navigation2d::engine::query(&nav, NavAgentTypeId::default()).unwrap().nav_mesh();
+    let mesh = acacia_navigation2d::engine::query(&nav, NavAgentTypeId::default())
+        .unwrap()
+        .nav_mesh();
     assert!(mesh.locate(full_center).is_some());
     assert!(mesh.locate(polygon_center).is_some());
 }
