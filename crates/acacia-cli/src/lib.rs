@@ -11,6 +11,7 @@ pub mod new_project;
 pub mod pkg;
 #[cfg(feature = "test")]
 pub mod project_test;
+pub mod routes;
 pub mod validate_node;
 pub mod watch;
 

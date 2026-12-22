@@ -1,3 +1,5 @@
+pub mod output;
+
 use acacia_file_lock::FileLock;
 use acacia_scripting_tools::AgenticError;
 use serde::{Deserialize, Serialize};
@@ -8,7 +10,7 @@ use std::{
     fs::{self, File},
     io,
     path::{Path, PathBuf},
-    time::SystemTime,
+    time::{Duration, SystemTime},
 };
 
 /// A session holds this file locked for as long as it lives. The system lets go
@@ -106,6 +108,18 @@ pub struct Job {
     pub started_at_ms: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub duration_ms: Option<f64>,
+}
+
+/// A name for a session, unlike that of any other.
+pub fn new_session_id() -> String {
+    uuid::Uuid::new_v4().to_string()
+}
+
+/// A job's duration in milliseconds at microsecond resolution. A value with
+/// at most three decimals reads back from the job store's JSON unchanged; a
+/// full-precision float can come back one unit in the last place off.
+pub fn duration_ms(elapsed: Duration) -> f64 {
+    elapsed.as_micros() as f64 / 1000.0
 }
 
 fn jobs_root(project: &Path) -> PathBuf {

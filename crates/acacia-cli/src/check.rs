@@ -1,12 +1,14 @@
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
+use acacia_editor_protocol::{jobs::duration_ms, routes::api};
 use clap::Args;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::{
     error::CliError,
     manifest::ProjectManifest,
+    routes::{self, RouteCall, RouteReport},
     validate_node::{NodeValidator, find_enclosing_project_root, project_enabled_packages},
     watch::{Input, project_inputs, rerun_on_change},
 };
@@ -37,7 +39,18 @@ pub struct CheckArgs {
     pub against: Option<PathBuf>,
 }
 
-#[derive(Default, Serialize)]
+/// The arguments of the check route.
+#[derive(Default, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields, rename_all = "camelCase")]
+struct CheckArguments {
+    path: Option<PathBuf>,
+    source: Option<String>,
+    path_label: Option<String>,
+    dlc: Option<PathBuf>,
+    against: Option<PathBuf>,
+}
+
+#[derive(Default, Deserialize, Serialize)]
 struct CheckReport {
     checked: usize,
     errors: Vec<String>,
@@ -45,62 +58,123 @@ struct CheckReport {
 }
 
 pub fn cmd_check(args: CheckArgs) -> Result<(), CliError> {
-    let _span = tracing::info_span!(target: "acacia::cli", "check").entered();
-    let started = Instant::now();
     if args.watch {
         return rerun_on_change(&watched_inputs(&args)?);
     }
-    let mut report = CheckReport::default();
-    #[cfg(feature = "build")]
-    if let (Some(dlc), Some(base)) = (&args.dlc, &args.against) {
-        match acacia_build::validate_dlc(dlc, base) {
-            Ok(errors) => report.errors.extend(errors.into_iter().map(|error| error.to_string())),
-            Err(error) => report.errors.push(error.to_string()),
-        }
-        report.checked = 1;
-        report.duration_ms = started.elapsed().as_secs_f64() * 1000.0;
-        return finish(report, args.json);
-    }
-    let validator = NodeValidator::new();
-    match args.path.as_deref() {
-        None => check_project(&args.project, &validator, &mut report),
-        Some(path) if path.is_dir() => {
-            if is_project_root(path) {
-                check_project(path, &validator, &mut report);
-            } else {
-                let project_root = find_enclosing_project_root(path);
-                let enabled_packages = project_root.as_deref().and_then(project_enabled_packages);
-                if let Err(error) = check_nodes(
-                    path,
-                    &validator,
-                    project_root.as_deref(),
-                    enabled_packages.as_deref(),
-                    &mut report,
-                ) {
-                    report.errors.push(format!("{}: {error}", path.display()));
+    let json = args.json;
+    let mut project = Some(args.project);
+    let mut arguments = CheckArguments {
+        path_label: args.path_label,
+        #[cfg(feature = "build")]
+        dlc: args.dlc,
+        #[cfg(feature = "build")]
+        against: args.against,
+        ..Default::default()
+    };
+    match args.path {
+        None => {}
+        // Read here, where Ctrl-C still ends a wait for input at once.
+        Some(path) if path == Path::new("-") => {
+            let mut report = CheckReport::default();
+            match std::io::read_to_string(std::io::stdin()) {
+                Ok(source) => arguments.source = Some(source),
+                Err(error) => {
+                    record(&mut report, Err(error.into()));
+                    print_report(&report, json)?;
+                    return Err(CliError::ValidationIssues { issues: report.errors });
                 }
             }
+            project = project.filter(|project| project.join("acacia.toml").is_file());
         }
+        Some(path) if path.is_dir() && is_project_root(&path) => project = Some(path),
         Some(path) => {
-            let project_root = if path == Path::new("-") {
-                args.project.join("acacia.toml").is_file().then(|| args.project.clone())
-            } else {
-                find_enclosing_project_root(path)
-            };
-            let enabled_packages = project_root.as_deref().and_then(project_enabled_packages);
-            record_file(
-                &mut report,
-                validator.validate_file_issues(
-                    path,
-                    args.path_label.as_deref(),
-                    project_root.as_deref(),
-                    enabled_packages.as_deref(),
-                ),
-            );
+            project = find_enclosing_project_root(&path);
+            arguments.path = Some(path);
         }
     }
-    report.duration_ms = started.elapsed().as_secs_f64() * 1000.0;
-    finish(report, args.json)
+    routes::run_in_foreground(api::PROJECT_CHECK, project.as_deref(), serde_json::to_value(arguments)?)?
+        .finish(|value| print_report(&serde_json::from_value(value)?, json))
+}
+
+fn print_report(report: &CheckReport, json: bool) -> Result<(), CliError> {
+    if json {
+        println!("{}", serde_json::to_string(report)?);
+    } else if report.errors.is_empty() {
+        eprintln!("checked {} input(s)", report.checked);
+    }
+    Ok(())
+}
+
+/// The check route.
+pub(crate) fn run(call: &RouteCall) -> Result<RouteReport, CliError> {
+    let _span = tracing::info_span!(target: "acacia::cli", "check").entered();
+    let started = Instant::now();
+    let CheckArguments {
+        path,
+        source,
+        path_label,
+        dlc,
+        against,
+    } = serde_json::from_value(call.arguments.clone())?;
+    let validator = NodeValidator::new();
+    let packages = || call.project.and_then(project_enabled_packages);
+    let mut report = CheckReport::default();
+    match (path, source, dlc, against) {
+        (None, None, None, None) => {
+            let project = call.project.ok_or(CliError::CheckInput)?;
+            check_project(project, &validator, call, &mut report);
+        }
+        (Some(path), None, None, None) if path.is_dir() => {
+            if let Err(error) = check_nodes(
+                &path,
+                &validator,
+                call.project,
+                packages().as_deref(),
+                call,
+                &mut report,
+            ) {
+                report.errors.push(format!("{}: {error}", path.display()));
+            }
+        }
+        (Some(path), None, None, None) => record_file(
+            &mut report,
+            validator.validate_file_issues(&path, path_label.as_deref(), call.project, packages().as_deref()),
+        ),
+        (None, Some(source), None, None) => record_file(
+            &mut report,
+            validator.validate_source_issues(
+                &source,
+                path_label.as_deref().unwrap_or("-"),
+                call.project,
+                packages().as_deref(),
+            ),
+        ),
+        (None, None, Some(dlc), Some(base)) => check_dlc(&dlc, &base, &mut report)?,
+        _ => return Err(CliError::CheckInput),
+    }
+    if call.is_cancelled() {
+        return Err(CliError::Cancelled);
+    }
+    report.duration_ms = duration_ms(started.elapsed());
+    Ok(RouteReport {
+        value: serde_json::to_value(&report)?,
+        failure: (!report.errors.is_empty()).then_some(CliError::ValidationIssues { issues: report.errors }),
+    })
+}
+
+#[cfg(feature = "build")]
+fn check_dlc(dlc: &Path, base: &Path, report: &mut CheckReport) -> Result<(), CliError> {
+    match acacia_build::validate_dlc(dlc, base) {
+        Ok(errors) => report.errors.extend(errors.into_iter().map(|error| error.to_string())),
+        Err(error) => report.errors.push(error.to_string()),
+    }
+    report.checked = 1;
+    Ok(())
+}
+
+#[cfg(not(feature = "build"))]
+fn check_dlc(_dlc: &Path, _base: &Path, _report: &mut CheckReport) -> Result<(), CliError> {
+    Err(CliError::DlcCheckUnsupported)
 }
 
 fn is_project_root(path: &Path) -> bool {
@@ -124,7 +198,7 @@ fn watched_inputs(args: &CheckArgs) -> Result<Vec<Input>, CliError> {
     }
 }
 
-fn check_project(root: &Path, validator: &NodeValidator, report: &mut CheckReport) {
+fn check_project(root: &Path, validator: &NodeValidator, call: &RouteCall, report: &mut CheckReport) {
     let enabled_packages = match ProjectManifest::load(root) {
         Ok(manifest) => match manifest.resolve_engine_packages() {
             Ok(packages) => {
@@ -144,26 +218,38 @@ fn check_project(root: &Path, validator: &NodeValidator, report: &mut CheckRepor
     };
     let assets = root.join("assets");
     if assets.exists()
-        && let Err(error) = check_nodes(&assets, validator, Some(root), enabled_packages.as_deref(), report)
+        && let Err(error) = check_nodes(
+            &assets,
+            validator,
+            Some(root),
+            enabled_packages.as_deref(),
+            call,
+            report,
+        )
     {
         report.errors.push(format!("{}: {error}", assets.display()));
     }
 }
 
+/// Check every node file under `directory`, until the call is cancelled.
 fn check_nodes(
     directory: &Path,
     validator: &NodeValidator,
     project_root: Option<&Path>,
     enabled_packages: Option<&[String]>,
+    call: &RouteCall,
     report: &mut CheckReport,
 ) -> Result<(), std::io::Error> {
     let mut entries = std::fs::read_dir(directory)?.collect::<Result<Vec<_>, _>>()?;
     entries.sort_by_key(|entry| entry.file_name());
     for entry in entries {
+        if call.is_cancelled() {
+            break;
+        }
         let file_type = entry.file_type()?;
         let path = entry.path();
         if file_type.is_dir() {
-            check_nodes(&path, validator, project_root, enabled_packages, report)?;
+            check_nodes(&path, validator, project_root, enabled_packages, call, report)?;
         } else if file_type.is_file() && path.extension().is_some_and(|ext| ext == "acacia") {
             record_file(
                 report,
@@ -186,19 +272,5 @@ fn record_file(report: &mut CheckReport, result: Result<Vec<String>, CliError>) 
     match result {
         Ok(issues) => report.errors.extend(issues),
         Err(error) => report.errors.push(error.to_string()),
-    }
-}
-
-fn finish(report: CheckReport, json: bool) -> Result<(), CliError> {
-    if json {
-        println!("{}", serde_json::to_string(&report)?);
-    }
-    if report.errors.is_empty() {
-        if !json {
-            eprintln!("checked {} input(s)", report.checked);
-        }
-        Ok(())
-    } else {
-        Err(CliError::ValidationIssues { issues: report.errors })
     }
 }

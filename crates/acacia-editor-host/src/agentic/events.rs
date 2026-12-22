@@ -20,7 +20,7 @@ pub(crate) struct Events {
 impl Default for Events {
     fn default() -> Self {
         Self {
-            id: uuid::Uuid::new_v4().to_string(),
+            id: acacia_editor_protocol::jobs::new_session_id(),
             sequence: 0,
             nodes: Vec::new(),
             world_revision: 0,

@@ -3,8 +3,8 @@ source: crates/acacia-editor-cli/src/tests/route_registry/route_schema.rs
 expression: value
 ---
 {
-  "describedRouteCount": 225,
-  "registeredRouteCount": 225,
+  "describedRouteCount": 227,
+  "registeredRouteCount": 227,
   "replay": {
     "entryCount": 5,
     "formatVersion": 0,
@@ -5375,6 +5375,56 @@ expression: value
       "scope": "window",
       "surfaces": [
         "live"
+      ]
+    },
+    {
+      "api": "Acacia.Project.Check",
+      "arguments": [
+        {
+          "name": "path",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "source",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "pathLabel",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "dlc",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "against",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "kind": "job",
+      "refresh": [],
+      "requirements": [],
+      "result": "object { checked: u64, errors: list<string>, duration_ms: f64 }",
+      "scope": "project",
+      "surfaces": [
+        "cli"
+      ]
+    },
+    {
+      "api": "Acacia.Project.Doctor",
+      "arguments": [],
+      "kind": "query",
+      "refresh": [],
+      "requirements": [],
+      "result": "object { ready: bool, duration_ms: f64, host: object { os: string, architecture: string }, checks: list<object { name: string, required: bool, available: bool, detail: string, duration_ms: f64 }> }",
+      "scope": "project",
+      "surfaces": [
+        "cli"
       ]
     }
   ]

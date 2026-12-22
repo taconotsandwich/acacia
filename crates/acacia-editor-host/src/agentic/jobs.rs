@@ -2,7 +2,7 @@ use super::*;
 use acacia_editor::session::{
     EditorCommandErrorKind, EditorJobId, EditorJobKind, EditorJobOperation, EditorJobRequest, EditorJobStatus,
 };
-use acacia_editor_protocol::jobs::{Job, JobId, JobStatus, JobStore};
+use acacia_editor_protocol::jobs::{Job, JobId, JobStatus, JobStore, duration_ms, output};
 use acacia_scripting_tools::{AgenticCall, AgenticInvocation, AgenticOutcome, AgenticToolKind};
 use std::{
     collections::{BTreeMap, VecDeque},
@@ -15,13 +15,6 @@ fn unix_time_ms() -> u64 {
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .as_millis() as u64
-}
-
-/// A job's duration in milliseconds at microsecond resolution. A value with
-/// at most three decimals reads back from the job store's JSON unchanged; a
-/// full-precision float can come back one unit in the last place off.
-pub(super) fn duration_ms(elapsed: Duration) -> f64 {
-    elapsed.as_micros() as f64 / 1000.0
 }
 
 /// How long a cancelled invocation gets to settle before the session stops
@@ -427,7 +420,7 @@ fn advance(services: &EditorServices, metrics: EditorSurfaceMetrics, run: &mut R
         .min(MAX_RESULT_BYTES.saturating_sub(run.retained_bytes))
         .max(256);
     let part = run.results.len() as u64 + 1;
-    let value = super::output::bounded_to(
+    let value = output::bounded_to(
         value,
         run.max_bytes.saturating_sub(run.text_bytes).max(128),
         available,
@@ -437,7 +430,7 @@ fn advance(services: &EditorServices, metrics: EditorSurfaceMetrics, run: &mut R
                 .spill(&run.id, part, text, run.project.as_deref())
         },
     );
-    run.text_bytes += super::output::text_bytes(&value);
+    run.text_bytes += output::text_bytes(&value);
     run.retained_bytes += value.to_string().len();
     run.results.push(value);
     services.agentic_board.events().push(
@@ -459,7 +452,7 @@ fn advance(services: &EditorServices, metrics: EditorSurfaceMetrics, run: &mut R
         };
         run.duration_ms = run.started_instant.map(|started| duration_ms(started.elapsed()));
         let value = if run.batch {
-            super::output::batch(
+            output::batch(
                 json!({"results":std::mem::take(&mut run.results),"stoppedOnError":error.is_some()}),
                 run.max_bytes,
                 // Part 0 is the batch as a whole; its steps count from 1.

@@ -1,24 +1,22 @@
+//! Results small enough to keep in a job's record and to send in one message.
+
+use crate::agentic::MAX_MESSAGE_BYTES;
 use serde_json::{Value, json};
 
 /// Keeps the whole of a result that does not fit, answering with where it went.
-pub(super) type Spill<'a> = &'a mut dyn FnMut(&str) -> Option<String>;
+pub type Spill<'a> = &'a mut dyn FnMut(&str) -> Option<String>;
 
-// Images have a separate bounded allowance so the normal text budget does not
-// turn a screenshot into an unusable prefix of base64.
-fn bounded(value: Value, max_bytes: usize, spill: Spill) -> Value {
-    bounded_to(
-        value,
-        max_bytes,
-        acacia_editor_protocol::agentic::MAX_MESSAGE_BYTES - 4096,
-        spill,
-    )
+/// `value` with its text cut to a preview when it outgrows `max_bytes`. Images
+/// have an allowance of their own, so the text budget does not turn a
+/// screenshot into an unusable prefix of base64.
+pub fn bounded(value: Value, max_bytes: usize, spill: Spill) -> Value {
+    bounded_to(value, max_bytes, MAX_MESSAGE_BYTES - 4096, spill)
 }
 
-pub(super) fn bounded_to(mut value: Value, max_bytes: usize, total_bytes: usize, spill: Spill) -> Value {
+/// [`bounded`], with images and text together held to `total_bytes`.
+pub fn bounded_to(mut value: Value, max_bytes: usize, total_bytes: usize, spill: Spill) -> Value {
     let mut images = Vec::new();
-    let mut remaining = total_bytes
-        .saturating_sub(256)
-        .min(acacia_editor_protocol::agentic::MAX_MESSAGE_BYTES / 2 - 4096);
+    let mut remaining = total_bytes.saturating_sub(256).min(MAX_MESSAGE_BYTES / 2 - 4096);
     take_images(&mut value, &mut images, &mut remaining);
     let image_bytes = if images.is_empty() {
         0
@@ -30,7 +28,12 @@ pub(super) fn bounded_to(mut value: Value, max_bytes: usize, total_bytes: usize,
     if encoded.len() > max_bytes {
         // A JSON-escaped character takes at most six bytes per input byte.
         let end = encoded.floor_char_boundary(max_bytes.saturating_sub(256) / 6);
-        value = json!({"truncated":true,"originalBytes":encoded.len(),"preview":&encoded[..end],"failed":value["failed"] == true});
+        value = json!({
+            "truncated":true,
+            "originalBytes":encoded.len(),
+            "preview":&encoded[..end],
+            "failed":value["failed"] == true,
+        });
         if let Some(artifact) = spill(&encoded) {
             value["artifact"] = json!(artifact);
         }
@@ -41,7 +44,8 @@ pub(super) fn bounded_to(mut value: Value, max_bytes: usize, total_bytes: usize,
     value
 }
 
-pub(super) fn text_bytes(value: &Value) -> usize {
+/// What `value` counts against a text budget: all of it but its images.
+pub fn text_bytes(value: &Value) -> usize {
     let mut text = value.clone();
     if let Some(object) = text.as_object_mut() {
         object.remove("images");
@@ -49,12 +53,13 @@ pub(super) fn text_bytes(value: &Value) -> usize {
     text.to_string().len()
 }
 
-// Batch steps already have their own image references. Keep them intact when
-// the combined text fits; if it does not, return one preview and its images.
-pub(super) fn batch(value: Value, max_bytes: usize, spill: Spill) -> Value {
+/// The results of a batch, whose steps already have their own image references.
+/// They stay intact when the combined text fits; if it does not, one preview and
+/// its images stand for them all.
+pub fn batch(value: Value, max_bytes: usize, spill: Spill) -> Value {
     let mut text = value.clone();
     let mut images = Vec::new();
-    let mut remaining = acacia_editor_protocol::agentic::MAX_MESSAGE_BYTES / 2 - 4096;
+    let mut remaining = MAX_MESSAGE_BYTES / 2 - 4096;
     take_images(&mut text, &mut images, &mut remaining);
     if text.to_string().len() <= max_bytes {
         return value;
@@ -103,5 +108,5 @@ fn take_images(value: &mut Value, images: &mut Vec<Value>, remaining: &mut usize
 }
 
 #[cfg(test)]
-#[path = "../tests/agentic/output.rs"]
+#[path = "../tests/jobs/output.rs"]
 mod tests;

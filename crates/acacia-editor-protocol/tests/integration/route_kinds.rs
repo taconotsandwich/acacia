@@ -51,6 +51,7 @@ fn expected_surfaces(binding: RouteBinding) -> &'static [RouteSurface] {
         RouteBinding::Live(_) => &[RouteSurface::Live],
         RouteBinding::Override { .. } => &[RouteSurface::Host, RouteSurface::Live],
         RouteBinding::Agentic(_) => &[RouteSurface::Agentic],
+        RouteBinding::Cli => &[RouteSurface::Cli],
     }
 }
 
@@ -75,8 +76,8 @@ fn every_route_declares_a_kind_a_surface_and_a_binding() {
             "route '{api}' declares surfaces its binding does not support"
         );
         assert!(
-            spec.binding.host().is_some() || spec.binding.live().is_some(),
-            "route '{api}' is bound to neither surface"
+            spec.binding.host().is_some() || spec.binding.live().is_some() || spec.binding == RouteBinding::Cli,
+            "route '{api}' is bound to no surface"
         );
         assert_eq!(
             spec.binding.host().is_some(),

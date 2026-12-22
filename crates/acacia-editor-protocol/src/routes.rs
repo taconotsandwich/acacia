@@ -60,6 +60,7 @@ pub enum RouteSurface {
     Host,
     Live,
     Agentic,
+    Cli,
 }
 
 impl RouteSurface {
@@ -68,6 +69,7 @@ impl RouteSurface {
             Self::Host => "host",
             Self::Live => "live",
             Self::Agentic => "agentic",
+            Self::Cli => "cli",
         }
     }
 }
@@ -190,29 +192,34 @@ pub enum LiveRoute {
 pub enum RouteBinding {
     Host(HostRoute),
     Live(LiveRoute),
-    Override { host: HostRoute, live: LiveRoute },
+    Override {
+        host: HostRoute,
+        live: LiveRoute,
+    },
     Agentic(AgenticRoute),
+    /// The `acacia` command line runs it in its own process; no editor serves it.
+    Cli,
 }
 
 impl RouteBinding {
     pub const fn host(self) -> Option<HostRoute> {
         match self {
             Self::Host(route) | Self::Override { host: route, .. } => Some(route),
-            Self::Live(_) | Self::Agentic(_) => None,
+            Self::Live(_) | Self::Agentic(_) | Self::Cli => None,
         }
     }
 
     pub const fn live(self) -> Option<LiveRoute> {
         match self {
             Self::Live(route) | Self::Override { live: route, .. } => Some(route),
-            Self::Host(_) | Self::Agentic(_) => None,
+            Self::Host(_) | Self::Agentic(_) | Self::Cli => None,
         }
     }
 
     pub const fn agentic(self) -> Option<AgenticRoute> {
         match self {
             Self::Agentic(route) => Some(route),
-            Self::Host(_) | Self::Live(_) | Self::Override { .. } => None,
+            Self::Host(_) | Self::Live(_) | Self::Override { .. } | Self::Cli => None,
         }
     }
 
@@ -222,6 +229,7 @@ impl RouteBinding {
             Self::Live(_) => &[RouteSurface::Live],
             Self::Override { .. } => &[RouteSurface::Host, RouteSurface::Live],
             Self::Agentic(_) => &[RouteSurface::Agentic],
+            Self::Cli => &[RouteSurface::Cli],
         }
     }
 }

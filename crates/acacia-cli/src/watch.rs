@@ -109,7 +109,7 @@ pub fn rerun_on_change(inputs: &[Input]) -> Result<(), CliError> {
     let stop = Arc::new(AtomicBool::new(false));
     let handler = stop.clone();
     ctrlc::set_handler(move || handler.store(true, Ordering::SeqCst))
-        .map_err(|source| CliError::WatchInterruptHandler { source })?;
+        .map_err(|source| CliError::InterruptHandler { source })?;
     run_until_stopped(
         || {
             let mut command = Command::new(&program);

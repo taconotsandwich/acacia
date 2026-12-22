@@ -1,3 +1,4 @@
+use acacia_editor_protocol::jobs::{Job, JobId, JobStatus, JobStore};
 use std::{
     fs,
     path::Path,
@@ -88,6 +89,85 @@ enabled = []
     assert_eq!(errors.len(), 2, "{report}");
     assert!(errors[0].as_str().unwrap().contains("first.acacia"));
     assert!(errors[1].as_str().unwrap().contains("second.acacia"));
+}
+
+fn write_project(directory: &Path) {
+    fs::write(
+        directory.join("acacia.toml"),
+        "[project]\nname = 'recorded'\n[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
+}
+
+/// The job record the one command run in `project` left.
+fn recorded_job(project: &Path) -> Option<Job> {
+    let sessions = fs::read_dir(project.join(".acacia/editor/jobs"))
+        .ok()?
+        .map(|session| session.unwrap().file_name().into_string().unwrap())
+        .collect::<Vec<_>>();
+    assert!(sessions.len() <= 1, "{sessions:?}");
+    JobStore::read(project, JobId::new(sessions.first()?, 1).as_str())
+}
+
+#[test]
+fn the_json_report_of_a_project_command_is_the_result_its_job_record_keeps() {
+    for (command, broken, code, status) in [
+        ("check", false, 0, JobStatus::Succeeded),
+        ("check", true, 1, JobStatus::Failed),
+        ("doctor", false, 1, JobStatus::Failed),
+    ] {
+        let directory = tempfile::tempdir().unwrap();
+        write_project(directory.path());
+        if broken {
+            fs::create_dir(directory.path().join("assets")).unwrap();
+            fs::write(directory.path().join("assets/broken.acacia"), "invalid node").unwrap();
+        }
+        let arguments = [command, "--json"];
+        let (stdout, stderr) = finished(run_cli(directory.path(), &arguments), code, &arguments);
+        let report: serde_json::Value = serde_json::from_str(&stdout).unwrap();
+        let job = recorded_job(directory.path()).unwrap();
+        assert_eq!(job.status, status, "{command}: {job:?}");
+        let result = job.result.unwrap();
+        assert_eq!(result["value"], report, "{command}");
+        let error = result["error"]["message"].as_str();
+        assert_eq!(
+            stderr,
+            error.map_or(String::new(), |error| format!("error: {error}\n")),
+            "{command}"
+        );
+    }
+}
+
+#[test]
+fn check_reads_a_staged_file_from_stdin() {
+    let directory = tempfile::tempdir().unwrap();
+    write_project(directory.path());
+    let staged = directory.path().join("staged");
+    for (source, label) in [
+        (&b"invalid node"[..], None),
+        (&b"invalid node"[..], Some("assets/world.acacia")),
+        (&b"\xff"[..], None),
+    ] {
+        fs::write(&staged, source).unwrap();
+        let mut arguments = vec!["check", "-", "--json"];
+        arguments.extend(label.iter().flat_map(|label| ["--path-label", label]));
+        let output = Command::new(env!("CARGO_BIN_EXE_acacia"))
+            .current_dir(directory.path())
+            .stdin(fs::File::open(&staged).unwrap())
+            .args(&arguments)
+            .output()
+            .unwrap();
+        let (stdout, stderr) = finished(output, 1, &arguments);
+        let report: serde_json::Value = serde_json::from_str(&stdout).unwrap();
+        assert_eq!(report["checked"], 1, "{report}");
+        let errors = report["errors"].as_array().unwrap();
+        assert_eq!(errors.len(), 1, "{report}");
+        let error = errors[0].as_str().unwrap();
+        assert_eq!(stderr, format!("error: {error}\n"));
+        if source != b"\xff" {
+            assert!(error.starts_with(&format!("{}: ", label.unwrap_or("-"))), "{error}");
+        }
+    }
 }
 
 #[test]
@@ -341,6 +421,80 @@ fn trace_out_writes_chrome_trace_json_for_cli_doctor() {
             .any(|event| event["name"] == "doctor_pinned_dotnet" && event["ph"] == "X"),
         "{events:?}"
     );
+}
+
+/// Run `command` until `ready`, then send it up to `signals` Ctrl-C until it ends.
+#[cfg(unix)]
+fn interrupted(command: &mut Command, mut signals: usize, ready: &dyn Fn() -> bool) -> std::process::ExitStatus {
+    use std::os::unix::process::CommandExt;
+
+    let mut child = command
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .process_group(0)
+        .spawn()
+        .unwrap();
+    let deadline = Instant::now() + Duration::from_secs(30);
+    loop {
+        if let Some(status) = child.try_wait().unwrap() {
+            return status;
+        }
+        assert!(Instant::now() < deadline, "Ctrl-C did not end {command:?}");
+        if signals > 0 && ready() {
+            signals -= 1;
+            // SAFETY: `kill` is given the id of a child this test owns and has not reaped.
+            assert_eq!(unsafe { libc::kill(child.id() as i32, libc::SIGINT) }, 0);
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn ctrl_c_cancels_a_command_and_the_tool_it_waits_for() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let directory = tempfile::tempdir().unwrap();
+    let project = directory.path();
+    write_project(project);
+    let cargo = project.join("cargo");
+    fs::write(&cargo, "#!/bin/sh\n: > started\nexec /bin/sleep 60\n").unwrap();
+    fs::set_permissions(&cargo, fs::Permissions::from_mode(0o755)).unwrap();
+    let status = interrupted(
+        Command::new(env!("CARGO_BIN_EXE_acacia"))
+            .current_dir(project)
+            .env("PATH", project)
+            .arg("doctor"),
+        1,
+        &|| project.join("started").exists(),
+    );
+    assert_eq!(status.code(), Some(130), "{status}");
+    let job = recorded_job(project).unwrap();
+    assert_eq!(job.status, JobStatus::Cancelled);
+    assert!(job.cancellation_requested);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_second_ctrl_c_ends_a_command_that_does_not_heed_the_first() {
+    use std::os::unix::ffi::OsStrExt;
+
+    let directory = tempfile::tempdir().unwrap();
+    let project = directory.path();
+    write_project(project);
+    // Opening a pipe nobody writes to never returns.
+    let pipe = std::ffi::CString::new(project.join("pipe.acacia").as_os_str().as_bytes()).unwrap();
+    // SAFETY: `pipe` is a NUL-terminated path that outlives the call.
+    assert_eq!(unsafe { libc::mkfifo(pipe.as_ptr(), 0o600) }, 0);
+    let status = interrupted(
+        Command::new(env!("CARGO_BIN_EXE_acacia"))
+            .current_dir(project)
+            .args(["check", "pipe.acacia"]),
+        usize::MAX,
+        &|| project.join(".acacia/editor/jobs").exists() && recorded_job(project).is_some(),
+    );
+    assert_eq!(status.code(), Some(130), "{status}");
+    assert_eq!(recorded_job(project).unwrap().status, JobStatus::Interrupted);
 }
 
 #[cfg(unix)]
