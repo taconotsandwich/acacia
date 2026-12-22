@@ -99,4 +99,32 @@ public static class Water
             ArrayPool<Vec3>.Shared.Return(nativePositions);
         }
     }
+
+    /// <summary>
+    /// Sample the water over each of <paramref name="positions"/> into
+    /// <paramref name="samples"/>: clears it, then adds one entry per position, in order,
+    /// null where no water covers the position. Returns how many positions have water over
+    /// them.
+    /// </summary>
+    public static int SampleMany(ReadOnlySpan<Vector3> positions, List<WaterSample?> samples)
+    {
+        ArgumentNullException.ThrowIfNull(samples);
+        int count = positions.Length;
+        WaterSample[] hits = ArrayPool<WaterSample>.Shared.Rent(count);
+        bool[] found = ArrayPool<bool>.Shared.Rent(count);
+        try
+        {
+            int wet = SampleMany(positions, hits.AsSpan(0, count), found.AsSpan(0, count));
+            samples.Clear();
+            samples.EnsureCapacity(count);
+            for (int i = 0; i < count; i++)
+                samples.Add(found[i] ? hits[i] : null);
+            return wet;
+        }
+        finally
+        {
+            ArrayPool<bool>.Shared.Return(found);
+            ArrayPool<WaterSample>.Shared.Return(hits);
+        }
+    }
 }
