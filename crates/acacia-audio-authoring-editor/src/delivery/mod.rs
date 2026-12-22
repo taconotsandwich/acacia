@@ -16,43 +16,20 @@ pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
     output::register_audio_panel(registry);
 }
 
-use std::fmt;
-
 use acacia_audio::AudioError;
 use acacia_editor_rs::{EditorGui, EditorWindow, WindowHandle, editor_window};
 
 use acacia_audio_session_editor::document::{Diagnostic, DocumentDeck};
 
 /// Failure when validating a newly generated delivery document template.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum DeliveryTemplateError {
+    #[error("{}", .0.message)]
     Validation(Diagnostic),
+    #[error("{}", .0.message)]
     AssetReference(Diagnostic),
-    Target(AudioError),
-}
-
-impl From<AudioError> for DeliveryTemplateError {
-    fn from(error: AudioError) -> Self {
-        Self::Target(error)
-    }
-}
-
-impl fmt::Display for DeliveryTemplateError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Validation(diagnostic) | Self::AssetReference(diagnostic) => write!(f, "{}", diagnostic.message),
-            Self::Target(error) => write!(f, "{error}"),
-        }
-    }
-}
-
-impl std::error::Error for DeliveryTemplateError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Target(error) => Some(error),
-            Self::Validation(_) | Self::AssetReference(_) => None,
-        }
-    }
+    #[error("{0}")]
+    Target(#[from] AudioError),
 }
 
 acacia_editor_rs::package_asset!("delivery/delivery.html");
