@@ -89,6 +89,27 @@ fn inspector_preserves_custom_curves_when_inserting_keys() {
 }
 
 #[test]
+fn inspector_curve_edits_keep_the_curve_extrapolation() {
+    let mut doc = document();
+    apply(&mut doc, "@ease", "Curve");
+    let mut curve = doc.nodes()[1]["settings"]["curve"].clone();
+    curve["pre_extrapolation"] = "PingPong".into();
+    curve["post_extrapolation"] = "Loop".into();
+    doc.set_field(1, "/settings/curve", curve).unwrap();
+    for (path, value) in [
+        ("@curve-interpolation", "Cubic Hermite"),
+        ("/settings/curve/keys/0/out_tangent", "3"),
+        ("@insert-key", "0.4"),
+        ("@remove-key", "Key 1"),
+    ] {
+        apply(&mut doc, path, value);
+        let curve = &doc.nodes()[1]["settings"]["curve"];
+        assert_eq!(curve["pre_extrapolation"], "PingPong", "{path}");
+        assert_eq!(curve["post_extrapolation"], "Loop", "{path}");
+    }
+}
+
+#[test]
 fn inspector_exposes_all_native_easing_functions_and_effect_controls() {
     let mut doc = document();
     for ease in settings::built_ins() {
