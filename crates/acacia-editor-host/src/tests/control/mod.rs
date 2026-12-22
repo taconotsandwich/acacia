@@ -74,14 +74,11 @@ fn dispatches_real_editor_commands_over_the_socket() {
     })
     .unwrap();
 
-    // A route that needs no open project: the route catalog self-description.
-    let reply = round_trip(
-        &socket,
-        r#"{"api":"Acacia.Editor.Headless.DescribeRoutes","arguments":{}}"#,
-    );
+    // A route that needs no open project: the headless state snapshot.
+    let reply = round_trip(&socket, r#"{"api":"Acacia.Editor.Headless.Snapshot","arguments":{}}"#);
     let value: serde_json::Value = serde_json::from_str(reply.trim()).unwrap();
     assert!(value["error"].is_null(), "unexpected error: {value}");
-    assert!(!value["value"].is_null(), "expected a described route catalog");
+    assert!(!value["value"].is_null(), "expected a headless snapshot");
 
     // A malformed line still gets an error reply (never a dropped connection).
     let bad = round_trip(&socket, "not json");

@@ -3,10 +3,10 @@ source: crates/acacia-editor-cli/src/tests/route_registry/route_schema.rs
 expression: value
 ---
 {
-  "describedRouteCount": 230,
-  "registeredRouteCount": 230,
+  "describedRouteCount": 228,
+  "registeredRouteCount": 228,
   "replay": {
-    "entryCount": 7,
+    "entryCount": 5,
     "formatVersion": 0,
     "mismatchCount": 0,
     "recordedResponses": [
@@ -41,56 +41,6 @@ expression: value
         "value": []
       },
       {
-        "error": null,
-        "message": "",
-        "refreshHints": [],
-        "value": {
-          "api": "Acacia.Editor.Headless.Snapshot",
-          "arguments": [],
-          "description": "Return one compact editor state snapshot for agent synchronization.",
-          "kind": "query",
-          "notes": [
-            "Use this after mutating commands to re-sync project, world, asset, selection, console, dirty, and undo state."
-          ],
-          "refresh": [],
-          "requirements": [],
-          "result": "object HeadlessSnapshot",
-          "surfaces": [
-            "host"
-          ]
-        }
-      },
-      {
-        "error": null,
-        "message": "",
-        "refreshHints": [],
-        "value": {
-          "api": "Acacia.Editor.EditorApplication.SendInput",
-          "arguments": [
-            {
-              "description": "One control name or a list of names held this frame, e.g. [\"ArrowLeft\", \"Space\"] (matching the engine's Key enum). Empty or omitted releases all keys.",
-              "name": "keys",
-              "required": false,
-              "type": "string | list<string>"
-            }
-          ],
-          "description": "Drive the live play session's keyboard for the next frame — the headless 'input' channel for real-time, input-driven games. The backend feeds raw device state so a running script reads it through the normal Keyboard API (Keyboard.Current.IsPressed) on the next StepFrame; the agent is the player. State persists until the next call: hold a key by repeating it each step, release it by omitting it. Requires a runtime backend and an active scripted play session.",
-          "kind": "command",
-          "notes": [
-            "Errors when no backend or no active session accepts input."
-          ],
-          "refresh": [],
-          "requirements": [
-            "runtime-backend",
-            "active-play-session"
-          ],
-          "result": "command result",
-          "surfaces": [
-            "host"
-          ]
-        }
-      },
-      {
         "error": {
           "kind": "InvalidArguments",
           "message": "Route 'Acacia.Editor.EditorApplication.SendPointer' requires argument 'y'."
@@ -100,14 +50,12 @@ expression: value
         "value": null
       }
     ],
-    "replayedSteps": 7,
+    "replayedSteps": 5,
     "requestApis": [
       "Acacia.Editor.Diagnostics.EditorConsole.Execute",
       "Acacia.Editor.Diagnostics.EditorConsole.GetEntries",
       "Acacia.Editor.Diagnostics.EditorConsole.Execute",
       "Acacia.Editor.Diagnostics.EditorConsole.GetEntries",
-      "Acacia.Editor.Headless.DescribeRoute",
-      "Acacia.Editor.Headless.DescribeRoute",
       "Acacia.Editor.EditorApplication.SendPointer"
     ]
   },
@@ -119,34 +67,6 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "object HeadlessSnapshot",
-      "surfaces": [
-        "host"
-      ]
-    },
-    {
-      "api": "Acacia.Editor.Headless.DescribeRoute",
-      "arguments": [
-        {
-          "name": "api",
-          "required": true,
-          "type": "string"
-        }
-      ],
-      "kind": "query",
-      "refresh": [],
-      "requirements": [],
-      "result": "object RouteSpecDescriptor",
-      "surfaces": [
-        "host"
-      ]
-    },
-    {
-      "api": "Acacia.Editor.Headless.DescribeRoutes",
-      "arguments": [],
-      "kind": "query",
-      "refresh": [],
-      "requirements": [],
-      "result": "object { fingerprint: string, routes: list<RouteSpecDescriptor> }",
       "surfaces": [
         "host"
       ]

@@ -3,18 +3,12 @@ use super::*;
 #[test]
 fn input_route_validation_snapshot() {
     let mut host = SnapshotEditor::new();
-    let route_descriptors = json!([
-        dispatch_json(
-            &mut host,
-            EditorHostRequest::new("Acacia.Editor.Headless.DescribeRoute")
-                .with_argument("api", "Acacia.Editor.EditorApplication.SendInput".into()),
-        ),
-        dispatch_json(
-            &mut host,
-            EditorHostRequest::new("Acacia.Editor.Headless.DescribeRoute")
-                .with_argument("route", "Acacia.Editor.EditorApplication.SendPointer".into()),
-        ),
-    ]);
+    let route_descriptors = json!([serde_json::to_value(
+        acacia_editor_protocol::routes::route_spec("Acacia.Editor.EditorApplication.SendInput")
+            .unwrap()
+            .descriptor(),
+    )
+    .unwrap(),]);
     let no_backend = json!([
         {
             "case": "keyboard input without backend",

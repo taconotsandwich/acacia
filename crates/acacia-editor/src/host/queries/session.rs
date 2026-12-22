@@ -5,10 +5,9 @@ use std::collections::HashSet;
 use std::path::PathBuf;
 
 use acacia_editor_protocol::routes::{
-    ApplicationRoute, BuildRoute, DiagnosticsRoute, HeadlessRoute, JobsRoute, LauncherRoute, RouteSpec, UndoRoute,
-    closest_routes_hint, registry_fingerprint, route_spec, route_specs,
+    ApplicationRoute, BuildRoute, DiagnosticsRoute, HeadlessRoute, JobsRoute, LauncherRoute, UndoRoute,
 };
-use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue};
+use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse, EditorHostValue};
 
 use crate::host::{
     console_command_value, console_entry_value, console_level_rank, job_value, launcher_project_info_value,
@@ -21,12 +20,9 @@ use crate::state::{EditorPanelSnapshot, console_entries_with_diagnostics};
 pub(in crate::host) fn answer_headless(
     snapshot: &EditorPanelSnapshot,
     route: HeadlessRoute,
-    request: &EditorHostRequest,
 ) -> Option<EditorHostResponse> {
     Some(match route {
         HeadlessRoute::HeadlessSnapshot => snapshot_route(snapshot),
-        HeadlessRoute::HeadlessDescribeRoute => describe_route(request),
-        HeadlessRoute::HeadlessDescribeRoutes => describe_routes(),
     })
 }
 
@@ -92,31 +88,6 @@ pub(in crate::host) fn answer_undo(snapshot: &EditorPanelSnapshot, route: UndoRo
 
 pub(in crate::host) fn snapshot_route(snapshot: &EditorPanelSnapshot) -> EditorHostResponse {
     EditorHostResponse::success(Some(snapshot_value(snapshot)))
-}
-
-pub(in crate::host) fn describe_route(request: &EditorHostRequest) -> EditorHostResponse {
-    let api = match string_arg(request, "api") {
-        Ok(api) => api,
-        Err(response) => return response,
-    };
-    match route_spec(&api) {
-        Some(spec) => EditorHostResponse::success(Some((*spec).descriptor())),
-        None => EditorHostResponse::error(
-            EditorHostErrorKind::MissingRoute,
-            format!(
-                "The editor registry has no route spec for '{api}'.{}",
-                closest_routes_hint(&api)
-            ),
-        ),
-    }
-}
-
-pub(in crate::host) fn describe_routes() -> EditorHostResponse {
-    let descriptors = route_specs().copied().map(RouteSpec::descriptor).collect::<Vec<_>>();
-    EditorHostResponse::success(Some(object([
-        ("fingerprint", registry_fingerprint().into()),
-        ("routes", EditorHostValue::List(descriptors)),
-    ])))
 }
 
 pub(in crate::host) fn session_summary(snapshot: &EditorPanelSnapshot) -> EditorHostResponse {

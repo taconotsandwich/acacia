@@ -229,7 +229,12 @@ fn list(services: &EditorServices, args: ListArguments) -> Result<Value, Agentic
     let total = tools.len();
     let page: Vec<_> = tools.into_iter().skip(args.offset).take(limit).collect();
     let next = args.offset.saturating_add(page.len());
-    Ok(json!({"tools":page,"total":total,"nextOffset":(next < total).then_some(next)}))
+    Ok(json!({
+        "tools": page,
+        "total": total,
+        "nextOffset": (next < total).then_some(next),
+        "registryFingerprint": routes::registry_fingerprint(),
+    }))
 }
 
 #[cfg(test)]

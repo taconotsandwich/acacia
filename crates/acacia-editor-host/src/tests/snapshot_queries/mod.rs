@@ -10,7 +10,7 @@ use super::*;
 /// counted; `acacia-editor-cli`'s `route_registry` pins the counts with every
 /// package's routes. The literal is repeated here so a route that changes kind
 /// fails with a routing message, not just a count.
-const HOST_QUERY_ROUTES: usize = 46;
+const HOST_QUERY_ROUTES: usize = 44;
 /// Host-bound routes that mutate: every `Command` plus every `CommandValue`.
 const HOST_MUTATING_ROUTES: usize = 108;
 
@@ -34,12 +34,7 @@ fn host_bound_specs() -> impl Iterator<Item = &'static RouteSpec> {
 fn request_for(spec: &RouteSpec) -> EditorHostRequest {
     let mut request = EditorHostRequest::new(spec.api);
     for argument in spec.arguments.iter().filter(|argument| argument.required) {
-        let value = if spec.api == api::HEADLESS_DESCRIBE_ROUTE {
-            EditorHostValue::String(api::HEADLESS_SNAPSHOT.to_string())
-        } else {
-            EditorHostValue::String(String::new())
-        };
-        request = request.with_argument(argument.name, value);
+        request = request.with_argument(argument.name, EditorHostValue::String(String::new()));
     }
     request
 }

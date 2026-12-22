@@ -29,7 +29,7 @@ pub(super) fn dispatch(
         return package_recovery_response(&session.package_refresh_recovery_message());
     }
     match route {
-        HostRoute::Headless(route) => headless::dispatch(session, route, request),
+        HostRoute::Headless(route) => headless::dispatch(session, route),
         HostRoute::Application(route) => application::dispatch(session, route, request),
         HostRoute::Authoring(route) => authoring::dispatch(session, route, request),
         HostRoute::Build(route) => build::dispatch(session, route, request),

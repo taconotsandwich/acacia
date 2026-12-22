@@ -13,10 +13,13 @@ route_group! {
             ("offset", "u64", false, "Pagination offset."),
             ("limit", "u64", false, "Maximum operations returned."),
         ],
-        result: "object { tools: list<object>, total: u64, nextOffset: u64 | null }",
+        result: "object { tools: list<object>, total: u64, nextOffset: u64 | null, registryFingerprint: string }",
         requirements: [],
         refresh: [],
-        notes: [],
+        notes: [concat!(
+            "registryFingerprint changes when any route is added, removed, renamed, ",
+            "or changes its contract."
+        )],
     }
     AGENTIC_RUN => Run {
         api: "agentic.run",

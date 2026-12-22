@@ -5,8 +5,6 @@ namespace Acacia.Editor;
 internal static class EditorRoutes
 {
     internal const string HEADLESS_SNAPSHOT = "Acacia.Editor.Headless.Snapshot";
-    internal const string HEADLESS_DESCRIBE_ROUTE = "Acacia.Editor.Headless.DescribeRoute";
-    internal const string HEADLESS_DESCRIBE_ROUTES = "Acacia.Editor.Headless.DescribeRoutes";
     internal const string EDITOR_APPLICATION_SESSION = "Acacia.Editor.EditorApplication.Session";
     internal const string EDITOR_APPLICATION_PLAY_MODE_STATE = "Acacia.Editor.EditorApplication.PlayModeState";
     internal const string EDITOR_APPLICATION_ENTER_PLAY_MODE = "Acacia.Editor.EditorApplication.EnterPlayMode";

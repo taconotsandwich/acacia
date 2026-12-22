@@ -5,20 +5,16 @@ use acacia_editor::{
     },
     session::EditorSession,
 };
-use acacia_editor_protocol::{EditorHostRequest, routes::route_count};
+use acacia_editor_protocol::routes::{route_count, route_specs};
 use serde_json::{Value, json};
 
 #[test]
 fn route_schema_and_session_replay_ux_contract_snapshot() {
     crate::initialize_editor_registry();
-    let schema_host = EditorHost::new();
-    let mut schema_session = EditorSession::new();
-    let route_response = serde_json::to_value(schema_host.dispatch(
-        &mut schema_session,
-        EditorHostRequest::new("Acacia.Editor.Headless.DescribeRoutes"),
-    ))
-    .unwrap();
-    let routes = route_schema_inventory(&route_response);
+    let descriptors = route_specs()
+        .map(|spec| serde_json::to_value(spec.descriptor()).unwrap())
+        .collect::<Vec<_>>();
+    let routes = route_schema_inventory(&descriptors);
 
     let record_host = EditorHost::new();
     let mut record_session = EditorSession::new();
@@ -42,16 +38,6 @@ fn route_schema_and_session_replay_ux_contract_snapshot() {
         json!({
             "api": "Acacia.Editor.Diagnostics.EditorConsole.GetEntries",
             "arguments": { "filter": { "minimumLevel": "Warn" } },
-        })
-        .to_string(),
-        json!({
-            "api": "Acacia.Editor.Headless.DescribeRoute",
-            "arguments": { "api": "Acacia.Editor.Headless.Snapshot" },
-        })
-        .to_string(),
-        json!({
-            "api": "Acacia.Editor.Headless.DescribeRoute",
-            "arguments": { "api": "Acacia.Editor.EditorApplication.SendInput" },
         })
         .to_string(),
         json!({
@@ -101,10 +87,8 @@ fn route_schema_and_session_replay_ux_contract_snapshot() {
     insta::assert_json_snapshot!("route_schema_and_session_replay_ux_contract_snapshot", value);
 }
 
-fn route_schema_inventory(response: &Value) -> Vec<Value> {
-    response["value"]["routes"]
-        .as_array()
-        .expect("DescribeRoutes must return a route list")
+fn route_schema_inventory(descriptors: &[Value]) -> Vec<Value> {
+    descriptors
         .iter()
         .map(|descriptor| {
             json!({

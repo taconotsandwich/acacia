@@ -9,7 +9,7 @@
 //! this module is on a production path; it is compiled for this crate's own
 //! tests and behind `route-samples` for the CLI's.
 
-use acacia_editor_protocol::routes::{ROUTE_GROUPS, RouteSpec, api};
+use acacia_editor_protocol::routes::{ROUTE_GROUPS, RouteSpec};
 use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse, EditorHostValue};
 
 /// Every route in the registry that the editor host answers itself.
@@ -26,12 +26,7 @@ pub fn host_bound_specs() -> impl Iterator<Item = &'static RouteSpec> {
 pub fn request_for(spec: &RouteSpec) -> EditorHostRequest {
     let mut request = EditorHostRequest::new(spec.api);
     for argument in spec.arguments.iter().filter(|argument| argument.required) {
-        let value = if spec.api == api::HEADLESS_DESCRIBE_ROUTE {
-            EditorHostValue::String(api::HEADLESS_SNAPSHOT.to_string())
-        } else {
-            EditorHostValue::String(String::new())
-        };
-        request = request.with_argument(argument.name, value);
+        request = request.with_argument(argument.name, EditorHostValue::String(String::new()));
     }
     request
 }

@@ -186,7 +186,7 @@ fn a_logged_session_replays_clean_against_a_fresh_session_thread() {
         r#"{"api":"Acacia.Editor.Scripting.LockScriptReload","arguments":{}}"#,
         "not a request at all",
         RELOAD_STATE,
-        r#"{"api":"Acacia.Editor.Headless.DescribeRoute","arguments":{"api":"Acacia.Editor.Headless.Snapshot"}}"#,
+        r#"{"api":"Acacia.Editor.Headless.Snapshot","arguments":{}}"#,
         r#"{"api":"Acacia.Editor.Scripting.UnlockScriptReload","arguments":{}}"#,
         RELOAD_STATE,
     ];

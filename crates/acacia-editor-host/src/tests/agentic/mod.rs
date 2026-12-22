@@ -562,3 +562,24 @@ fn async_work_advances_without_frames_or_an_outstanding_client_request() {
     }
     owner.stop().unwrap();
 }
+
+#[test]
+fn list_returns_the_registry_fingerprint() {
+    let services = fixture();
+    let expected = routes::registry_fingerprint();
+    for args in [
+        json!({}),
+        json!({"limit": 1}),
+        json!({"operation": "fixture.agentic.create", "schema": true}),
+    ] {
+        let response = invoke(&services, "agentic.list", args.clone());
+        assert!(response.is_success(), "{args}: {response:?}");
+        let listed = serde_json::to_value(response.value).unwrap();
+        assert_eq!(
+            listed["registryFingerprint"].as_str(),
+            Some(expected.as_str()),
+            "{args}"
+        );
+    }
+    services.shutdown_with_host();
+}

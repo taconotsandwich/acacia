@@ -235,7 +235,7 @@ fn wait_for_live_editor(socket: &Path, timeout: Duration) {
         if socket.exists()
             && let Ok(value) = live_request(
                 socket,
-                &serde_json::json!({ "api": "Acacia.Editor.Headless.DescribeRoutes", "arguments": {} }),
+                &serde_json::json!({ "api": "agentic.list", "arguments": { "limit": 1 } }),
             )
             && value["error"].is_null()
         {
