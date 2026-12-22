@@ -20,15 +20,14 @@ mod prediction;
 mod replication;
 #[cfg(feature = "replication")]
 mod replication_budget;
-#[cfg(feature = "rpc")]
+#[cfg(all(feature = "interest", feature = "native-script-replication"))]
 mod rpc;
 #[cfg(all(
     feature = "authority",
     feature = "interest",
     feature = "interpolation",
     feature = "native-script-replication",
-    feature = "replication",
-    feature = "rpc"
+    feature = "replication"
 ))]
 mod schedule_ordering;
 #[cfg(feature = "native-script-replication")]

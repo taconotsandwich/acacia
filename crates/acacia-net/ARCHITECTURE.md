@@ -36,7 +36,7 @@ Package: `acacia-networking`. Zone: runtime.
 | `interpolation` | `SnapshotBuffer`, `RenderClock`, `InterpolationPlugin` (`net_interp`), `InterpolationIngestError` |
 | `prediction` | `PredictionPlugin`, `ServerPredictionPlugin`, `PredictionReplicationBridge` |
 | `core::wire`, `core::net_serializable` | NetWire payloads, RPC shapes, per-payload entity mappings and recursion depth |
-| `rpc` | `RpcPlugin`, `RpcTarget`, `send_rpc`, owner checks, script RPCs |
+| `rpc` | Script RPCs: `RpcTarget`, `queue_script_rpc`, `take_script_rpc`, `ScriptRpcInbox`, `RpcContext`; `ServerRpcMarker` and `ClientRpcMarker` of the message derives |
 | `inspection`, `plugins` | The `acacia.net` inspection provider, which `NetPlugin` registers; `AllPlugins` |
 | `src/engine.rs`, `src/__private.rs`, `src/script.rs` | Cross-crate engine plumbing (`NetMessageEngine`, `ReplicatedEngine`, raw/status helpers, the `script-bridge` operations), derive expansion targets, and closed script API |
 

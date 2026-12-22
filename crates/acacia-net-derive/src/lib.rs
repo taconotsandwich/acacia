@@ -401,9 +401,7 @@ pub fn derive_replicated(input: TokenStream) -> TokenStream {
 /// - `impl NetMessage for T` (identical to `#[derive(NetMessage)]`).
 /// - `impl acacia_net::rpc::ServerRpcMarker for T` (zero-method tag).
 ///
-/// The marker trait is used by `RpcPlugin::register_server_rpc::<T>()` so
-/// the API can refuse non-RPC types at compile time; the wire format is the
-/// plain `NetMessage` layout.
+/// The wire format is the plain `NetMessage` layout.
 ///
 /// Fields encode through `NetWire` in declaration order.
 ///
@@ -420,8 +418,8 @@ pub fn derive_server_rpc(input: TokenStream) -> TokenStream {
 
 /// Derive `ClientRpc` for a user-defined struct or enum.
 ///
-/// A `ClientRpc` is a typed event sent **from the server to client(s)** via
-/// an `RpcTarget`. The derive emits:
+/// A `ClientRpc` is a typed event sent **from the server to client(s)**. The
+/// derive emits:
 /// - `impl NetMessage for T`.
 /// - `impl acacia_net::rpc::ClientRpcMarker for T`.
 ///

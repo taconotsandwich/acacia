@@ -97,8 +97,8 @@ acacia-net	integration	native_replication	+native-script-replication
 acacia-net	integration	prediction	+prediction
 acacia-net	integration	replication	+replication
 acacia-net	integration	replication_budget	+replication
-acacia-net	integration	rpc	+rpc
-acacia-net	integration	schedule_ordering	all(+authority,+interest,+interpolation,+native-script-replication,+replication,+rpc)
+acacia-net	integration	rpc	all(+interest,+native-script-replication)
+acacia-net	integration	schedule_ordering	all(+authority,+interest,+interpolation,+native-script-replication,+replication)
 acacia-net	integration	script_support	+native-script-replication
 acacia-net	integration	w45_review	all(+authority,+interest,+native-script-replication)
 acacia-node	integration	phase_gate	+authoring

@@ -18,13 +18,12 @@ use crate::core::plugin::NetPlugin;
 ///                                 // (Update) on client; ReplicationApplied fan-out
 ///   5. InterpolationPlugin (opt)  // net_interp (Update) -- after net_apply, reads
 ///                                 // ReplicationApplied
-///   6. RpcPlugin           (opt)  // rpc dispatch (Update) -- after net_drain
 /// ```
 ///
 /// Within `LateUpdate`, set ordering yields: `net_validate -> net_interest ->
 /// net_sync -> net_flush` (server) or `net_send_acks -> net_flush`
 /// (client). Within `Update`: `net_apply_client -> net_interp_ingest ->
-/// net_interp_apply -> rpc_dispatch`.
+/// net_interp_apply`.
 ///
 /// Prediction (and its `PredictionReplicationBridge<S>`) is not included
 /// because its generic parameters do not fit a uniform group; add
@@ -43,7 +42,6 @@ use crate::core::plugin::NetPlugin;
 ///     interest: Some(InterestPlugin::new(tracker)),
 ///     replication: Some(rep),
 ///     interpolation: None,  // server-side example
-///     rpc: Some(RpcPlugin::new()),
 /// });
 /// ```
 ///
@@ -59,8 +57,6 @@ pub struct AllPlugins {
     pub replication: Option<crate::replication::ReplicationPlugin>,
     #[cfg(feature = "interpolation")]
     pub interpolation: Option<crate::interpolation::InterpolationPlugin>,
-    #[cfg(feature = "rpc")]
-    pub rpc: Option<crate::rpc::RpcPlugin>,
 }
 
 impl acacia_app::PluginGroup for AllPlugins {
@@ -91,15 +87,6 @@ impl acacia_app::PluginGroup for AllPlugins {
         // ReplicationApplied fan-out -> interpolation ingest -> apply).
         #[cfg(feature = "interpolation")]
         if let Some(p) = self.interpolation {
-            app.add_plugin(p);
-        }
-        // 6. RPC last in the Update-phase chain: RPC dispatch runs in
-        // Update and uses `NetSession::send` / `NetInbox<T>` for typed RPC
-        // messages. Putting it after interpolation means that any
-        // RPC that calls into "the smoothed transform" sees the
-        // post-interpolation value.
-        #[cfg(feature = "rpc")]
-        if let Some(p) = self.rpc {
             app.add_plugin(p);
         }
     }
