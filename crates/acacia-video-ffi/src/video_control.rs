@@ -4,12 +4,12 @@ use std::mem::MaybeUninit;
 use crate::ffi_types::{
     FfiVideoBackend, FfiVideoErrorCategory, FfiVideoPlaybackState, FfiVideoReadiness, FfiVideoSnapshot,
 };
-use acacia_ffi_abi::{ArgError, IdIn, Out, copy_exact, query_out_slice, required, utf8};
+use acacia_ffi_abi::{ArgError, IdIn, Out, copy_exact, query_out_slice, required};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::write_resource_optional;
+use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource_optional};
 use acacia_scripting_core::status::StatusCode;
 use acacia_scripting_core::{FfiEntity, report};
-use acacia_video::{VideoPlaybackError, VideoState, VideoSurface, VideoSurfaceId, VideoSurfaceToken};
+use acacia_video::{VideoPlaybackError, VideoState, VideoSurface, VideoSurfaceToken};
 
 use super::video_abi::{VIDEO_ABI_VERSION, require_video_abi};
 
@@ -358,30 +358,36 @@ fn copy_terminated(buf: &mut [MaybeUninit<u8>], message: &str) -> i32 {
     copy_exact(buf, &terminated).required as i32
 }
 
-/// The token naming the element that carries `id` on the canvas `entity`.
+/// Write the token of the surface the UI element `element` presents to
+/// `out_surface`: the token every other export here and every video event
+/// takes.
 ///
-/// # Safety
-///
-/// `id` points to `id_len` readable bytes, or is null with a zero length.
-///
-/// A negative `id_len`, or a null `id` with a nonzero `id_len`, is refused with
-/// the last error set.
+/// An element presenting no surface -- not a `<video>`, or one the video
+/// system has not reached since it was mounted -- is `InvalidHandle`, and
+/// nothing is written.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_video_surface_token(entity: u64, id: *const u8, id_len: i32) -> u64 {
+pub extern "C" fn acacia_video_surface_of(element: FfiEntity, out_surface: Out<'_, u64>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        // SAFETY: C# passes `id` as `id_len` readable bytes.
-        let id = match unsafe { utf8(id, id_len) } {
-            Ok(id) => id,
-            Err(err) => {
-                report("id", err);
-                return 0;
-            }
-        };
-        if id.is_empty() {
-            set_last_error("video surface id is empty");
-            return 0;
+        if out_surface.is_null() {
+            return report("out_surface", ArgError::Null { len: None });
         }
-        VideoSurfaceId::authored(FfiEntity(entity).into(), id).token().value()
+        let found = read_resource_optional::<VideoState, _>(|state| {
+            acacia_video::engine::video_surface_of_element(state, element.into())
+        });
+        match found {
+            Some(Some(Some(token))) => {
+                out_surface.write(token.value());
+                StatusCode::Ok
+            }
+            Some(Some(None)) | Some(None) => {
+                set_last_error("no video surface is presented by this element");
+                StatusCode::InvalidHandle
+            }
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
+        }
     })
 }

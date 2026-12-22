@@ -5,7 +5,7 @@ pub use video_control::{
     acacia_video_clear_source, acacia_video_pause, acacia_video_play, acacia_video_read_snapshot, acacia_video_seek,
     acacia_video_set_audio_bus, acacia_video_set_audio_enabled, acacia_video_set_audio_priority,
     acacia_video_set_looping, acacia_video_set_muted, acacia_video_set_source, acacia_video_set_speed,
-    acacia_video_set_volume, acacia_video_snapshot_message, acacia_video_stop, acacia_video_surface_token,
+    acacia_video_set_volume, acacia_video_snapshot_message, acacia_video_stop, acacia_video_surface_of,
 };
 
 pub fn register() {
@@ -32,7 +32,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_video_set_volume,
         acacia_video_snapshot_message,
         acacia_video_stop,
-        acacia_video_surface_token,
+        acacia_video_surface_of,
     ],
 }
 

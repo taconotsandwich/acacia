@@ -582,6 +582,8 @@ include!("lifecycle.rs");
 
 include!("presentation.rs");
 
+include!("element.rs");
+
 include!("visibility.rs");
 
 include!("reload.rs");

@@ -1,8 +1,9 @@
 use super::*;
-use acacia_core::{AssetId, AssetRef};
+use acacia_core::{AssetId, AssetRef, Entity};
 use acacia_ecs::World;
 use acacia_ffi_abi::Out;
 use acacia_loader::Handle;
+use acacia_scripting_core::FfiEntity;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_video::{
     BackendId, PlaybackSession, SourceRequest, VideoError, VideoErrorCategory, VideoPlaybackState, VideoReadiness,
@@ -289,6 +290,59 @@ fn the_audio_settings_apply_to_a_surface_with_no_session() {
         snapshot.readiness.0,
         acacia_video::engine::video_readiness_code(VideoReadiness::Failed)
     );
+}
+
+/// The element a script holds names the surface it presents, and the token
+/// that comes back is the one every other export takes.
+#[test]
+fn an_element_names_the_surface_it_presents() {
+    let (mut world, id) = world_with_surface();
+    let element = Entity::new(5, 0);
+    world.get_resource_mut::<VideoState>().unwrap().observe(&id, element);
+
+    let (status, surface) = enter_world(&mut world, |_| {
+        let mut surface = 0u64;
+        let status = acacia_video_surface_of(FfiEntity::from(element), Out::from(&mut surface));
+        (status, surface)
+    })
+    .expect("no world is bound");
+
+    assert_eq!(status, StatusCode::Ok);
+    assert_eq!(surface, id.token().value());
+}
+
+/// An element presenting no surface is refused and nothing is written, and a
+/// missing output slot is refused before the state is read.
+#[test]
+fn an_element_presenting_no_surface_is_refused() {
+    let (mut world, _) = world_with_surface();
+    let last_error = acacia_scripting_core::error_buffer::peek_last_error;
+    let element = FfiEntity::from(Entity::new(6, 0));
+
+    let (status, surface) = enter_world(&mut world, |_| {
+        let mut surface = 0u64;
+        let status = acacia_video_surface_of(element, Out::from(&mut surface));
+        (status, surface)
+    })
+    .expect("no world is bound");
+    assert_eq!(status, StatusCode::InvalidHandle);
+    assert_eq!(surface, 0);
+    assert_eq!(last_error(), "no video surface is presented by this element");
+
+    let null = enter_world(&mut world, |_| acacia_video_surface_of(element, Out::null())).expect("no world is bound");
+    assert_eq!(null, StatusCode::InvalidArgument);
+    assert_eq!(last_error(), "out_surface: null pointer");
+}
+
+/// Without a world there is no state to ask, which is the host's failure
+/// rather than the element's.
+#[test]
+fn an_element_is_not_resolved_without_a_world() {
+    let mut surface = 0u64;
+    let status = acacia_video_surface_of(FfiEntity::from(Entity::new(6, 0)), Out::from(&mut surface));
+
+    assert_eq!(status, StatusCode::InternalError);
+    assert_eq!(surface, 0);
 }
 
 #[test]

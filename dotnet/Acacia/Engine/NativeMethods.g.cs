@@ -48396,25 +48396,25 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_VIDEO
-    /// <summary>The surface token for the element carrying this authored id on this canvas.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_video_surface_token")]
+    /// <summary>Write the token of the surface this UI element presents.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_video_surface_of")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial ulong acacia_video_surface_token_native(ulong entity, IntPtr id, int id_len);
+    private static partial StatusCode acacia_video_surface_of_native(Entity element, IntPtr out_surface);
 
-    internal static ulong acacia_video_surface_token(ulong entity, IntPtr id, int id_len)
+    internal static StatusCode acacia_video_surface_of(Entity element, IntPtr out_surface)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_video_surface_token_native(entity, id, id_len);
+            return acacia_video_surface_of_native(element, out_surface);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_video_surface_token_native(entity, id, id_len);
+            return acacia_video_surface_of_native(element, out_surface);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_video_surface_token", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_video_surface_of", __ffiStart);
         }
     }
 

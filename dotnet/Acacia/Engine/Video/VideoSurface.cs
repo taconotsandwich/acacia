@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using Acacia.Engine.Audio;
 using Acacia.Engine.Serialization;
+using Acacia.Engine.UI;
 #nullable enable
 
 namespace Acacia.Engine.Video;
@@ -9,8 +10,8 @@ namespace Acacia.Engine.Video;
 /// <remarks>
 /// A digest of the surface's identity rather than its position, so it survives
 /// a document reorder and a hot reload, and the same surface answers to the
-/// same value on the next run. Reach one for an element you authored with
-/// <see cref="ForAuthoredId"/> and compare it against the surface an event
+/// same value on the next run. Reach the one a <c>&lt;video&gt;</c> element
+/// presents with <see cref="Of"/> and compare it against the surface an event
 /// carries.
 /// </remarks>
 public readonly partial struct VideoSurface : IEquatable<VideoSurface>
@@ -25,28 +26,24 @@ public readonly partial struct VideoSurface : IEquatable<VideoSurface>
 
     public bool IsNone => Id == 0;
 
-    /// <summary>
-    /// The surface for the element carrying <paramref name="id"/> on
-    /// <paramref name="canvas"/>. Returns <see cref="None"/> for an empty id.
-    /// </summary>
+    /// <summary>The surface <paramref name="element"/> presents.</summary>
     /// <remarks>
-    /// The digest is computed natively rather than mirrored here, so the two
-    /// sides cannot drift into disagreeing about what a name means. Only an
-    /// element with an authored id can be named: one without is keyed by where
-    /// it sits in its document, which is not something to hold on to.
+    /// The element is the one the script already holds from its document;
+    /// video adapts it to its playback controls.
     /// </remarks>
-    public static unsafe VideoSurface ForAuthoredId(Entity canvas, string id)
+    /// <exception cref="InvalidOperationException">
+    /// The element presents no video surface: it is not a <c>&lt;video&gt;</c>
+    /// element, or the video system has not run since it was mounted.
+    /// </exception>
+    public static unsafe VideoSurface Of(Element element)
     {
-        ArgumentNullException.ThrowIfNull(id);
-        if (id.Length == 0)
-            return None;
+        ArgumentNullException.ThrowIfNull(element);
 
-        int byteCount = RuntimeReferenceGuards.StrictUtf8.GetByteCount(id);
-        Span<byte> bytes = byteCount <= StackIdBytes ? stackalloc byte[byteCount] : new byte[byteCount];
-        RuntimeReferenceGuards.StrictUtf8.GetBytes(id, bytes);
-
-        fixed (byte* ptr = bytes)
-            return new VideoSurface(NativeMethods.acacia_video_surface_token(canvas.Bits, (nint)ptr, bytes.Length));
+        ulong surface;
+        StatusCode status = NativeMethods.acacia_video_surface_of(element.Entity, (nint)(&surface));
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(NativeErrors.Describe("Video surface lookup failed", status));
+        return new VideoSurface(surface);
     }
 
     public bool Equals(VideoSurface other) => Id == other.Id;
@@ -60,10 +57,6 @@ public readonly partial struct VideoSurface : IEquatable<VideoSurface>
     public static bool operator ==(VideoSurface left, VideoSurface right) => left.Equals(right);
 
     public static bool operator !=(VideoSurface left, VideoSurface right) => !left.Equals(right);
-
-    /// Longer than any element id worth authoring; a longer one still works,
-    /// off the heap.
-    private const int StackIdBytes = 256;
 
     /// <summary>
     /// Read everything about this surface at one instant.

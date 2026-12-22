@@ -47,7 +47,7 @@
 //! [`set_audio_bus`]: VideoSurface::set_audio_bus
 //! [`set_audio_priority`]: VideoSurface::set_audio_priority
 
-use acacia_core::{AssetRef, Entity};
+use acacia_core::AssetRef;
 
 use crate::audio_settings::VideoAudioSettings;
 use crate::clip::VideoClip;
@@ -64,15 +64,6 @@ impl VideoState {
         let id = self.find(token)?.clone();
         Some(VideoSurface { state: self, id })
     }
-
-    /// The surface an authored element id names on this canvas.
-    ///
-    /// The same identity `<Video id="intro">` is keyed by, so a game binds to
-    /// the name it wrote in the markup rather than to a handle it has to have
-    /// been handed.
-    pub fn surface_by_element(&mut self, canvas: Entity, element: &str) -> Option<VideoSurface<'_>> {
-        self.surface(VideoSurfaceId::authored(canvas, element).token())
-    }
 }
 
 /// One video surface, and everything a game may ask of it.
@@ -85,6 +76,20 @@ impl VideoState {
 pub struct VideoSurface<'a> {
     state: &'a mut VideoState,
     id: VideoSurfaceId,
+}
+
+#[cfg(feature = "ui")]
+impl<'a> VideoSurface<'a> {
+    /// The surface the UI element `element` presents, ready to be driven.
+    ///
+    /// The element is the one the script already holds from its document;
+    /// video adapts it to its playback controls. `None` when the element
+    /// presents no surface: it is not a `<video>` element, or the video system
+    /// has not run since the element was mounted.
+    pub fn of(video: &'a mut VideoState, element: &acacia_ui_mount::Element<'_, '_>) -> Option<Self> {
+        let id = video.surface_of_element(element.entity())?.clone();
+        Some(Self { state: video, id })
+    }
 }
 
 impl VideoSurface<'_> {

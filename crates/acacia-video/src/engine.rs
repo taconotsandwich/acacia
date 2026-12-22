@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use acacia_core::{AssetId, AssetRef};
+use acacia_core::{AssetId, AssetRef, Entity};
 use acacia_loader::AssetError;
 
 use crate::clip::{VideoClip, VideoMetadata};
@@ -12,9 +12,16 @@ use crate::decode::{VideoAudioMetadata, VideoError, VideoFrame};
 use crate::error::{VideoErrorCategory, VideoPlaybackError};
 use crate::events::VideoEventKind;
 use crate::format::{VideoCodec, VideoContainer};
+use crate::instance::{VideoState, VideoSurfaceId, VideoSurfaceToken};
 use crate::session::{VideoPlaybackState, VideoReadiness};
 use crate::snapshot::VideoSnapshot;
 use crate::source::VideoSource;
+
+/// The token of the surface the UI element `element` presents, for an ABI
+/// caller that holds the element by its entity.
+pub fn video_surface_of_element(state: &VideoState, element: Entity) -> Option<VideoSurfaceToken> {
+    state.surface_of_element(element).map(VideoSurfaceId::token)
+}
 
 /// The clip an ABI caller names by the 16 big-endian bytes of its asset id.
 pub fn video_clip_ref(id: [u8; 16]) -> AssetRef<VideoClip> {

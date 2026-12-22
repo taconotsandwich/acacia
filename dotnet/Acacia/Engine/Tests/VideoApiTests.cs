@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Acacia.Engine.Audio;
+using Acacia.Engine.UI;
 using Acacia.Engine.Video;
 using Xunit;
 
@@ -143,36 +144,27 @@ public class VideoApiTests
     }
 
     /// <summary>
-    /// The token an event carries is the one an authored id resolves to, and the
-    /// digest behind it is the engine's -- this side never computes one, which
-    /// is why this is the one video test that needs the native library.
+    /// The surface an element presents is the engine's to say, so the binding
+    /// asks it rather than computing a token here. No element in this process
+    /// presents one, so what a real call proves is that the lookup reaches the
+    /// export and reports the failure rather than inventing a surface.
     /// </summary>
     [Fact]
-    public void VideoSurface_ResolvesAnAuthoredIdToTheTokenEventsCarry()
+    public void VideoSurface_OfReportsFailureRatherThanInventingASurface()
     {
+        Assert.Throws<ArgumentNullException>(() => VideoSurface.Of(null!));
         if (!VideoFfiAvailability.EventsAreAvailable)
             return;
 
-        var canvas = new Entity(0x0000_0000_0000_0001UL);
-
-        var surface = VideoSurface.ForAuthoredId(canvas, "intro");
-
-        Assert.Equal(0xF564_7EB2_33B5_416BUL, surface.Id);
-        Assert.False(surface.IsNone);
-        Assert.Equal(surface, VideoSurface.ForAuthoredId(canvas, "intro"));
-        Assert.NotEqual(surface, VideoSurface.ForAuthoredId(canvas, "outro"));
-        Assert.NotEqual(surface, VideoSurface.ForAuthoredId(new Entity(2), "intro"));
+        Assert.Throws<InvalidOperationException>(() => VideoSurface.Of(new Element(new Entity(1))));
     }
 
     [Fact]
-    public void VideoSurface_NamesNothingWithoutAnId()
+    public void VideoSurface_NoneNamesNothing()
     {
-        var canvas = new Entity(1);
-
-        Assert.True(VideoSurface.ForAuthoredId(canvas, string.Empty).IsNone);
         Assert.True(VideoSurface.None.IsNone);
         Assert.Equal(0UL, VideoSurface.None.Id);
-        Assert.Throws<ArgumentNullException>(() => VideoSurface.ForAuthoredId(canvas, null!));
+        Assert.False(new VideoSurface(0xF564_7EB2_33B5_416BUL).IsNone);
     }
 
     [Fact]
@@ -254,7 +246,7 @@ public class VideoApiTests
         if (!VideoFfiAvailability.ControlIsAvailable)
             return;
 
-        var surface = VideoSurface.ForAuthoredId(new Entity(1), "intro");
+        var surface = new VideoSurface(0xF564_7EB2_33B5_416BUL);
 
         Assert.Throws<InvalidOperationException>(() => surface.GetSnapshot());
         Assert.Throws<InvalidOperationException>(surface.Play);
@@ -275,7 +267,7 @@ public class VideoApiTests
     [Fact]
     public void VideoSurface_RejectsASourceItCannotSend()
     {
-        var surface = VideoSurface.ForAuthoredId(new Entity(1), "intro");
+        var surface = new VideoSurface(0xF564_7EB2_33B5_416BUL);
 
         Assert.Throws<ArgumentException>(() => surface.SetSource(default));
     }

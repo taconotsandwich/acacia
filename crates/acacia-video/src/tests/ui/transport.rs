@@ -168,7 +168,7 @@ fn a_source_set_through_the_api_replaces_the_markup() {
     let token = {
         let state = world.resource_mut::<VideoState>();
         let mut surface = state
-            .surface_by_element(entity, "clip")
+            .surface(VideoSurfaceId::authored(entity, "clip").token())
             .expect("the markup named it");
         surface.set_source(acacia_core::AssetRef::new(asked));
         surface.token()
@@ -213,7 +213,7 @@ fn a_clip_the_server_cannot_find_fails_the_surface() {
     let token = {
         let state = world.resource_mut::<VideoState>();
         let mut surface = state
-            .surface_by_element(entity, "clip")
+            .surface(VideoSurfaceId::authored(entity, "clip").token())
             .expect("the markup named it");
         surface.set_source(acacia_core::AssetRef::new(missing));
         surface.token()
@@ -245,7 +245,7 @@ fn changed_markup_takes_the_source_back() {
     acacia_ui_mount::ui_extension_system(&mut world);
     world
         .resource_mut::<VideoState>()
-        .surface_by_element(entity, "clip")
+        .surface(VideoSurfaceId::authored(entity, "clip").token())
         .expect("the markup named it")
         .set_source(acacia_core::AssetRef::new(asked));
     acacia_ui_mount::ui_extension_system(&mut world);
@@ -294,7 +294,7 @@ fn a_cleared_source_blanks_the_surface_without_ending_it() {
     let token = {
         let state = world.resource_mut::<VideoState>();
         let mut surface = state
-            .surface_by_element(entity, "clip")
+            .surface(VideoSurfaceId::authored(entity, "clip").token())
             .expect("the markup named it");
         surface.clear_source();
         surface.token()
@@ -345,7 +345,7 @@ fn a_seek_issued_while_the_source_is_loading_still_lands() {
     );
     world
         .resource_mut::<VideoState>()
-        .surface_by_element(entity, "clip")
+        .surface(VideoSurfaceId::authored(entity, "clip").token())
         .expect("surface")
         .seek(1.0e6);
     assert_eq!(
@@ -420,7 +420,7 @@ fn a_source_change_resets_the_transport() {
 
     world
         .resource_mut::<VideoState>()
-        .surface_by_element(entity, "clip")
+        .surface(VideoSurfaceId::authored(entity, "clip").token())
         .expect("surface")
         .set_source(acacia_core::AssetRef::new(second));
     update_until(&mut world, |world| {

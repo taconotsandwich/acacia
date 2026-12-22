@@ -147,4 +147,4 @@ A device or clip the hardware backend declines falls through to rav1d.
 ## Entry points
 
 - `VideoPlugin` (`VideoUIExtension`, `video_ui_bind_pump`, `video-playback` shutdown), `install_backends`; benchmark examples.
-- `script`: opt-in script surface re-exporting `VideoClip`, `VideoSurface`, `VideoSnapshot`, `VideoEvent`, settings and enums; `engine`: clip loading, ABI codes and selection helpers.
+- `script`: opt-in script surface re-exporting `VideoState`, `VideoClip`, `VideoSurface` (`VideoSurface::of` takes the UI element presenting it), `VideoSnapshot`, `VideoEvent`, settings and enums; `engine`: clip loading, ABI codes and selection helpers.

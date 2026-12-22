@@ -169,6 +169,10 @@ struct SurfaceRecord {
     last_error: Option<VideoPlaybackError>,
     source: Option<SourceRequest>,
     audio: VideoAudioSettings,
+    /// The UI element presenting this surface, as of the last frame the video
+    /// system ran. A script holds the element, so this is how it finds the
+    /// surface.
+    element: Option<Entity>,
 }
 
 /// A source asked for through the API rather than written in the markup.
@@ -254,14 +258,32 @@ impl VideoState {
         record.last_error = None;
     }
 
-    /// Note that the document holds this surface.
+    /// Note that the document holds this surface, presented by the UI element
+    /// `element`.
     ///
     /// A `<video>` element with no source yet is still a surface a game can
     /// bind to and hand a source to. Without this it would be unaddressable
     /// until something else gave it a record, which is backwards: the element
     /// existing is what makes the surface exist.
-    pub fn observe(&mut self, id: &VideoSurfaceId) {
-        self.surfaces.entry(id.clone()).or_default();
+    pub fn observe(&mut self, id: &VideoSurfaceId, element: Entity) {
+        // An element presents one surface: one whose markup changed its id is
+        // no longer presented by it, whether or not that surface is gone yet.
+        for (other, record) in &mut self.surfaces {
+            if record.element == Some(element) && other != id {
+                record.element = None;
+            }
+        }
+        self.surfaces.entry(id.clone()).or_default().element = Some(element);
+    }
+
+    /// The surface the UI element `element` presents.
+    ///
+    /// A scan for the reason [`Self::find`] is one.
+    pub(crate) fn surface_of_element(&self, element: Entity) -> Option<&VideoSurfaceId> {
+        self.surfaces
+            .iter()
+            .find(|(_, record)| record.element == Some(element))
+            .map(|(id, _)| id)
     }
 
     /// Ask for a source, replacing whatever the markup names.

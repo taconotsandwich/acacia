@@ -291,7 +291,7 @@ fn the_element_keeps_the_background_its_author_wrote() {
 
     world
         .resource_mut::<VideoState>()
-        .surface_by_element(entity, "clip")
+        .surface(VideoSurfaceId::authored(entity, "clip").token())
         .expect("surface")
         .clear_source();
     acacia_ui_mount::ui_extension_system(&mut world);

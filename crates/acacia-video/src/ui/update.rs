@@ -67,7 +67,7 @@ pub(super) fn update(frame: &mut UIExtensionFrame<'_>) {
             // The element existing is what makes the surface exist, so record it
             // before anything has played: a `<video>` with no source yet is
             // still one a game can bind to and hand a source to.
-            state.observe(&id);
+            state.observe(&id, element.element);
 
             // A source handed over through the API replaces the markup's, and
             // holds until the author names a different one. The same rule the

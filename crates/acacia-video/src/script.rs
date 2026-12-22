@@ -9,6 +9,7 @@ pub use crate::VideoPlaybackError;
 pub use crate::VideoPlaybackState;
 pub use crate::VideoReadiness;
 pub use crate::VideoSnapshot;
+pub use crate::VideoState;
 pub use crate::VideoSurface;
 pub use crate::VideoSurfaceId;
 pub use crate::VideoSurfaceToken;

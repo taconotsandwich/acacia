@@ -8,8 +8,8 @@ Package: `acacia-video`. Zone: runtime.
 
 ## Responsibilities
 
-- Exports token lookup, the one-instant snapshot read, transport, audio
-  routing and source overrides. Every command goes
+- Exports the element-to-surface lookup, the one-instant snapshot read,
+  transport, audio routing and source overrides. Every command goes
   through the typed `VideoSurface` control of `VideoState`; the crate
   holds no playback state of its own.
 - Video lifecycle events reach C# through the engine event queue, which
@@ -32,10 +32,10 @@ Package: `acacia-video`. Zone: runtime.
 
 ## Invariants and decisions
 
-1. A surface is named by a `VideoSurfaceToken`. `acacia_video_surface_token`
-   derives it from a canvas entity and an authored id, the same token the
-   surface's events carry. A token that resolves to no surface is
-   `InvalidHandle`, never a quiet no-op.
+1. A surface is named by a `VideoSurfaceToken`. `acacia_video_surface_of`
+   finds it from the UI element presenting it, the same token the
+   surface's events carry. An element presenting none, or a token that
+   resolves to no surface, is `InvalidHandle`, never a quiet no-op.
 2. `acacia_video_read_snapshot` reads every field at once, so a position
    is never paired with a state from another instant. The failure text
    cannot fit the record: each read parks it, empty when there is none,
@@ -44,8 +44,8 @@ Package: `acacia-video`. Zone: runtime.
    `VIDEO_MANAGED_ABI_VERSION` before touching the output, and a compile-time
    block in `src/video_control.rs` holds every field offset and the
    72-byte size.
-4. Malformed arguments are refused: a null or nil clip id, a negative
-   length or invalid UTF-8.
+4. Malformed arguments are refused: a null or nil clip id, a null
+   output slot or a negative buffer length.
 
 ## Dependencies
 

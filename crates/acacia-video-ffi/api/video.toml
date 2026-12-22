@@ -118,14 +118,13 @@ variants = [
 ]
 
 [[functions]]
-name = "acacia_video_surface_token"
-returns = "u64"
+name = "acacia_video_surface_of"
+returns = "StatusCode"
 params = [
-    { name = "entity", type = "u64" },
-    { name = "id", type = "*const u8" },
-    { name = "id_len", type = "i32" },
+    { name = "element", type = "Entity" },
+    { name = "out_surface", type = "*mut u64" },
 ]
-doc = "The surface token for the element carrying this authored id on this canvas."
+doc = "Write the token of the surface this UI element presents."
 
 # ---------------------------------------------------------------------------
 # Transport
@@ -133,7 +132,7 @@ doc = "The surface token for the element carrying this authored id on this canva
 # One function per command rather than one command function with an argument,
 # because the arguments are of different types and a single entry point would
 # have to erase them. Each takes the surface token an event carries or
-# `acacia_video_surface_token` resolves, and reports `InvalidHandle` for a
+# `acacia_video_surface_of` resolves, and reports `InvalidHandle` for a
 # surface the document no longer holds.
 #
 # A command on a surface with no clip is accepted and does nothing: the snapshot
