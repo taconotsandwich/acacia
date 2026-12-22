@@ -8,8 +8,9 @@ Package: `acacia-tweening`. Zone: runtime.
 ## Responsibilities
 
 - Owns the definition model (`TweenClip`, `TweenTarget`, `TweenSettings`),
-  the `TweenRuntime` world resource that admits, advances, writes and
-  retires playbacks, callback delivery, editor preview and session reset.
+  the `Tween` world resource that admits, advances, writes and retires
+  playbacks and takes the starts and controls Rust scripts queue on it,
+  callback delivery, editor preview and session reset.
 - Writes transforms, registered component fields, named outputs and, by
   feature, audio, camera and renderer material properties through adapters;
   drives UI CSS transitions and `@keyframes` through `runtime::ui_tracks`.
@@ -20,25 +21,27 @@ Package: `acacia-tweening`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `clip`, `tween`, `sequence`, `settings`, `repeat`, `effects` | Definitions: `TweenClip` nodes (tween, delay, callback, sequence with placements), `Tween` one-call starts, the `TweenSequence` builder, ease or curve, repeat and cycle mode, clock, phase, conflict policy, shake and punch |
+| `clip`, `tween`, `sequence`, `settings`, `repeat`, `effects` | Definitions: `TweenClip` nodes (tween, delay, callback, sequence with placements), one-call starts (the `Tween` resource's script methods and the engine's `WorldTween`), the `TweenSequence` builder, ease or curve, repeat and cycle mode, clock, phase, conflict policy, shake and punch |
 | `target`, `typed_binding`, `registry`, `bindings` | Destinations: `TweenTarget` over a `TargetBinding` (transform, field, component path, output, adapter, named, channel mask); `TweenBinding` and `TweenRegistry` for registered fields; `TweenBindings` resolve named targets and callbacks at play |
 | `handle`, `id`, `lifecycle`, `completion`, `dispatch`, `error` | `TweenHandle` over a generational `TweenId`, `PlaybackLease`, waits and cancellation, `TweenOutcome`, the `TweenCompleted` and `TweenTerminated` events, `TweenDispatchReport` |
-| `runtime` | `TweenRuntime`; `admission` (play), `advancement` (domain steps), `ordering` (per clock and phase lists), `ownership` (conflict claims), `capture`, `sampling`, `writes`, `events` and `callbacks` (notifications), `control`, `preview`, `session` (reset), `one_shot`, `schedule` |
+| `runtime` | `Tween`; `admission` (play), `direct` (a start checked before admission), `requests` (what scripts queue), `advancement` (domain steps), `ordering` (per clock and phase lists), `ownership` (conflict claims), `capture`, `sampling`, `writes`, `events` and `callbacks` (notifications), `control`, `preview`, `session` (reset), `one_shot`, `schedule` |
 | `runtime::ui_tracks` | With `ui`: `TweenUIMotionHost`, which runs UI CSS transitions, `@keyframes`, and scroll motion tracks in `UITrackBank` |
 | `adapters` | Audio voice volume and pitch, camera field of view and orthographic size, and renderer material parameters, each behind its feature |
 | `output` | Hidden: `OutputState` values a tween writes for a callback or a script to read; `output::registry` with `script-bridge` |
-| `wire`, `serialization` | Hidden `wire` decoder shared with the C ABI (`wire::bindings` decodes the binding transport); `TweenClip::serialize` and `TweenClip::deserialize` over versioned JSON |
-| `arena`, `capacity`, `time`, `value_ops`, `measurement` | Preallocated generational `Arena`; `TweenCapacity` and `TweenStatistics`; cycle sampling; `acacia_value::Value` shape helpers; opt-in counters |
-| `src/script.rs`, `src/engine.rs` | Opt-in script API re-exports; engine-internal `Tween`, `OneShotSequence`, `TweenTypeSeal`, world controls, and wire/binding helpers |
+| `wire`, `serialization` | Hidden `wire` decoder shared with the C ABI (`wire::bindings` decodes the binding transport); the tween asset codec over versioned JSON, reached through `engine::clip_serialize` and `engine::clip_deserialize` |
+| `arena`, `capacity`, `time`, `value_ops`, `measurement` | Preallocated generational `Arena` with slot reservation; `TweenCapacity` and `TweenStatistics`; cycle sampling; `acacia_value::Value` shape helpers; opt-in counters |
+| `src/script.rs`, `src/engine.rs` | Opt-in script API re-exports; engine-internal `WorldTween`, `OneShotSequence`, `TweenTypeSeal` (each tweenable type's shape and `Value` conversion), world controls, the asset codec, and wire/binding helpers |
 
 ## Key types
 
 - `TweenClip`: a shareable, reusable definition. It compiles once per node
   into a `PreparedClip` (kept in a `OnceLock`), which every play of the clip
   instantiates.
-- `TweenRuntime`: the world resource holding every live playback in an
+- `Tween`: the world resource holding every live playback in an
   `Arena<Playback>`, the per-domain order, pooled node storage, the write
-  and notification queues and the capacity budgets.
+  and notification queues, the capacity budgets and the request queue.
+  It is the Rust twin of C#'s `Tween` static class: a script reaches it
+  through `ScriptCtx::resource_mut`, as `acacia-runtime` exposes it.
 - `TweenHandle`: identity only. Queries read the live playback and report
   nothing once it retired; results come from a wait, an observer or the
   `TweenTerminated` event.
@@ -51,7 +54,12 @@ Package: `acacia-tweening`. Zone: runtime.
 1. Play: `runtime::admission::play` prepares the clip, compiles a
    `Playback` into pooled storage, checks open previews for conflicts and
    reserves the root against `TweenCapacity`. Targets are claimed only when
-   a leaf activates.
+   a leaf activates. A script holds the resource but not the world, so its
+   start reserves an arena slot, returns the handle that slot names and
+   queues a `runtime::requests::Request`; `runtime::advance` and the manual
+   advance apply the queue in order before stepping, filling each reserved
+   slot through the same admission. A start the world refuses releases its
+   slot and logs a warning; its handle reads as ended.
 2. Advance: `runtime::schedule::install` adds an exclusive system to
    `EarlyUpdate`, `FixedUpdate`, `Update` and `LateUpdate`; each calls
    `runtime::advance` for the game, real and every custom clock.
@@ -91,7 +99,16 @@ Package: `acacia-tweening`. Zone: runtime.
    any playback; restoring writes the originals back to every surviving
    target.
 8. Serialized clips hold symbolic targets and callbacks only;
-   `TweenClip::deserialize` refuses concrete runtime descriptors.
+   `engine::clip_deserialize` refuses concrete runtime descriptors. The
+   codec is engine-only: scripts play clips, they do not author assets.
+9. Script-facing methods on `Tween`, `TweenHandle`, `TweenClip` and
+   `TweenSequence` touch only the resource they are given, never the
+   world or a static, so a script image's copy of this crate runs them
+   safely on the host's resource. Each reports at once what it can check
+   without the world; the rest surfaces at admission.
+10. `TweenType` is a sealed marker; whether a type fits a target (RGBA
+    colors, vector axes, effect amplitudes) is checked from its shape at
+    run time with `TweenError::TypeMismatch`, as C# checks it.
 
 ## Dependencies
 
@@ -141,6 +158,7 @@ Package: `acacia-tweening`. Zone: runtime.
 
 ## Entry points
 
-- `TweenPlugin`, added by `acacia-runtime`; `engine::Tween`, `engine::clip_play` and `engine::sequence_play` to start playbacks.
+- `TweenPlugin`, added by `acacia-runtime`; `engine::WorldTween`, `engine::clip_play` and `engine::sequence_play` to start playbacks from engine code.
+- `Tween` (`to`, `delay`, `position`, `rotation`, `scale`, `uniform_scale`, `float`, `color`, `kill_all`, `active_count`), `TweenClip::play`, `TweenSequence::play` and the `TweenHandle` controls, for scripts.
 - `engine` and hidden C ABI/editor modules: `runtime::control`, `runtime::session`, `runtime::preview`, `runtime::direct`, `wire`, `output`.
-- `script`: opt-in script surface re-exporting tween clips, handles, settings, targets, effects, and value traits.
+- `script`: opt-in script surface re-exporting the `Tween` service, tween clips, handles, settings, targets, effects, and the `TweenType` marker.

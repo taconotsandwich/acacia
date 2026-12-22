@@ -16,10 +16,7 @@ fn repeated_kill_delivers_one_terminal_record_and_releases_all_roots() {
             assert_eq!(records.len(), 1);
             assert_eq!(records[0].callback_id, observer);
             assert_eq!(records[0].invoke, 4);
-            assert_eq!(
-                scope.with_mut(|world| world.resource::<TweenRuntime>().active_count()),
-                0
-            );
+            assert_eq!(scope.with_mut(|world| world.resource::<Tween>().active_count()), 0);
         }
     })
     .unwrap();
@@ -66,10 +63,7 @@ fn missing_targets_and_components_retire_active_paused_delayed_and_forced_playba
                     let records = drain();
                     assert_eq!(records.len(), 1);
                     assert_eq!(records[0].callback_id, 7);
-                    assert_eq!(
-                        scope.with_mut(|world| world.resource::<TweenRuntime>().active_count()),
-                        0
-                    );
+                    assert_eq!(scope.with_mut(|world| world.resource::<Tween>().active_count()), 0);
                 })
                 .unwrap();
             }

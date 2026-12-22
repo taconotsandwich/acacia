@@ -45,7 +45,7 @@ impl TweenAdvanceDiagnostic {
 
 pub(crate) fn copy(world: &World, destination: &mut [TweenAdvanceDiagnostic]) -> usize {
     let values = world
-        .get_resource::<super::TweenRuntime>()
+        .get_resource::<super::Tween>()
         .map_or_else(empty, |runtime| runtime.scheduled_diagnostics);
     let count = destination.len().min(values.len());
     destination[..count].copy_from_slice(&values[..count]);

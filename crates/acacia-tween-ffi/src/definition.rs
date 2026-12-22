@@ -35,7 +35,7 @@ pub unsafe extern "C" fn acacia_tween_definition_create(
             Ok(bytes) => bytes,
             Err(err) => return report("bytes", err),
         };
-        let clip = match TweenClip::deserialize(bytes) {
+        let clip = match acacia_tween::engine::clip_deserialize(bytes) {
             Ok(clip) => clip,
             Err(error) => return status(error),
         };

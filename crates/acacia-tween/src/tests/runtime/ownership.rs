@@ -17,11 +17,11 @@ fn claim_clears_pending_activations_after_activating_leaf() {
         OutputCallback::Native(Arc::new(|_, _| {})),
     ));
     let clip = TweenClip::to(target, 1.0, 1.0, Default::default()).unwrap();
-    let handle = clip.play(&mut world).unwrap();
+    let handle = crate::engine::clip_play(&clip, &mut world).unwrap();
     let slot = handle.id().slot;
     assert_eq!(
         world
-            .get_resource::<super::TweenRuntime>()
+            .get_resource::<super::Tween>()
             .unwrap()
             .playbacks
             .get(slot)
@@ -33,7 +33,7 @@ fn claim_clears_pending_activations_after_activating_leaf() {
     runtime::advance(&mut world, 0.1, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
     assert_eq!(
         world
-            .get_resource::<super::TweenRuntime>()
+            .get_resource::<super::Tween>()
             .unwrap()
             .playbacks
             .get(slot)

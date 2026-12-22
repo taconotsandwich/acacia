@@ -1,5 +1,5 @@
 use super::{
-    ExternalPending, Playback, TweenRuntime,
+    ExternalPending, Playback, Tween,
     playback::{self, Node, NodeContent, TargetFacts},
     preview, session,
     target::{ResolvedTarget, local_transform_passes},
@@ -12,9 +12,9 @@ use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_value::{Value, ValueShape};
 
-fn runtime(world: &mut World) -> &mut TweenRuntime {
+fn runtime(world: &mut World) -> &mut Tween {
     world
-        .get_resource_mut::<TweenRuntime>()
+        .get_resource_mut::<Tween>()
         .expect("admission runs on an initialized runtime")
 }
 
@@ -71,7 +71,7 @@ pub(crate) fn play(world: &mut World, clip: &TweenClip, bindings: &TweenBindings
     };
     let epoch = world.structural_epoch();
     let live = runtime(world);
-    let Some((id, slot)) = live.playbacks.emplace() else {
+    let Some((id, slot)) = live.place() else {
         return Err(TweenError::CapacityExceeded);
     };
     *slot = playback;
@@ -125,7 +125,7 @@ pub(super) fn play_sequence(world: &mut World, nodes: Vec<Node>) -> Result<Tween
     };
     let sequence = live.sequence;
     let storage = live.storage.take_group();
-    let Some((id, slot)) = live.playbacks.emplace() else {
+    let Some((id, slot)) = live.place() else {
         return Err(TweenError::CapacityExceeded);
     };
     slot.place_nodes(sequence, nodes, facts, storage);
@@ -183,7 +183,7 @@ pub(crate) fn play_node(
             let epoch = world.structural_epoch();
             let live = runtime(world);
             let sequence = live.sequence;
-            let Some((id, slot)) = live.playbacks.emplace() else {
+            let Some((id, slot)) = live.place() else {
                 return Err(TweenError::CapacityExceeded);
             };
             slot.place_node(
@@ -213,7 +213,7 @@ pub(crate) fn play_node(
             let epoch = world.structural_epoch();
             let live = runtime(world);
             let sequence = live.sequence;
-            let Some((id, slot)) = live.playbacks.emplace() else {
+            let Some((id, slot)) = live.place() else {
                 return Err(TweenError::CapacityExceeded);
             };
             slot.place_node(sequence, NodeContent::Delay, settings, duration);
@@ -277,7 +277,7 @@ pub(crate) fn play_local_transform(
     };
     let reservation = reserve_root(live, counts)?;
     let sequence = live.sequence;
-    let Some((id, slot)) = live.playbacks.emplace() else {
+    let Some((id, slot)) = live.place() else {
         return Err(TweenError::CapacityExceeded);
     };
     slot.place_node(
@@ -302,20 +302,20 @@ pub(crate) fn play_local_transform(
 /// The runtime, if a play can go straight on to admitting a root. Apart from the
 /// path that can't, so that the common one fetches the runtime only once.
 #[inline(always)]
-fn ready(world: &mut World) -> Option<&mut TweenRuntime> {
+fn ready(world: &mut World) -> Option<&mut Tween> {
     world
-        .get_resource_mut::<TweenRuntime>()
-        .filter(|live| live.accepts_plays_directly() && live.playbacks.has_space())
+        .get_resource_mut::<Tween>()
+        .filter(|live| live.accepts_plays_directly() && live.has_room())
 }
 
 /// Starts the runtime if it needs starting, and says why a play can't go ahead.
 #[cold]
-fn prepare_admission(world: &mut World) -> Result<&mut TweenRuntime, TweenError> {
+fn prepare_admission(world: &mut World) -> Result<&mut Tween, TweenError> {
     session::ensure_creation_allowed(world)?;
     preview::collect_abandoned(world);
     crate::TweenPlugin::ensure_initialized(world)?;
     let live = runtime(world);
-    if live.playbacks.has_space() {
+    if live.has_room() {
         Ok(live)
     } else {
         Err(TweenError::CapacityExceeded)
@@ -323,7 +323,7 @@ fn prepare_admission(world: &mut World) -> Result<&mut TweenRuntime, TweenError>
 }
 
 #[inline]
-fn check_node_space(live: &TweenRuntime, count: usize) -> Result<(), TweenError> {
+fn check_node_space(live: &Tween, count: usize) -> Result<(), TweenError> {
     if live.live_nodes + count > live.limits.timeline_nodes as usize {
         Err(TweenError::CapacityExceeded)
     } else {
@@ -334,7 +334,7 @@ fn check_node_space(live: &TweenRuntime, count: usize) -> Result<(), TweenError>
 /// Enters the root just placed in the arena into the runtime's indexes and counts.
 #[inline(always)]
 fn enter_root(
-    live: &mut TweenRuntime,
+    live: &mut Tween,
     epoch: u64,
     id: crate::id::SlotId,
     counts: RootCounts,
@@ -372,7 +372,7 @@ fn reserve_queues(queues: Option<super::budget::QueueReservation>, world: &mut W
 
 /// Claims a plain play from what earlier ones banked, if that covers it.
 #[inline(always)]
-fn take_headroom(live: &mut TweenRuntime, counts: RootCounts) -> bool {
+fn take_headroom(live: &mut Tween, counts: RootCounts) -> bool {
     if counts.markers + counts.outputs == 0 && live.play_headroom > 0 {
         live.play_headroom -= 1;
         true
@@ -382,7 +382,7 @@ fn take_headroom(live: &mut TweenRuntime, counts: RootCounts) -> bool {
 }
 
 #[cold]
-fn claim_budget(world: &mut World, counts: RootCounts) -> Result<&mut TweenRuntime, TweenError> {
+fn claim_budget(world: &mut World, counts: RootCounts) -> Result<&mut Tween, TweenError> {
     let external = ExternalPending::of_exclusive(world);
     let live = runtime(world);
     let needed = counts.markers + counts.outputs * 2 + 1;
@@ -399,7 +399,7 @@ fn claim_budget(world: &mut World, counts: RootCounts) -> Result<&mut TweenRunti
 }
 
 #[inline(always)]
-fn reserve_root(live: &mut TweenRuntime, counts: RootCounts) -> Result<Option<CallbackReservation>, TweenError> {
+fn reserve_root(live: &mut Tween, counts: RootCounts) -> Result<Option<CallbackReservation>, TweenError> {
     let RootCounts {
         is_sequence,
         markers,
@@ -408,7 +408,7 @@ fn reserve_root(live: &mut TweenRuntime, counts: RootCounts) -> Result<Option<Ca
     let (roots, limit) = if is_sequence {
         (live.live_sequences, live.limits.sequences)
     } else {
-        (live.active_count() as u32 - live.live_sequences, live.limits.tweens)
+        (live.live_count() as u32 - live.live_sequences, live.limits.tweens)
     };
     if roots >= limit || live.sequence == u64::MAX {
         return Err(TweenError::CapacityExceeded);

@@ -25,7 +25,7 @@ fn nested_lane_widths_match_native_durations_without_flattening_time() {
         .unwrap()
         .append(TweenClip::delay(1.).unwrap())
         .unwrap();
-    let doc = TweenDocument::read(&clip.serialize().unwrap()).unwrap();
+    let doc = TweenDocument::read(&acacia_tween::engine::clip_serialize(&clip).unwrap()).unwrap();
     for (index, width) in display_durations(&doc).iter().enumerate() {
         assert_eq!(*width, doc.subtree(index).unwrap().duration());
     }
@@ -50,7 +50,7 @@ fn infinite_clips_have_a_finite_authoring_window_and_revision_changes() {
                 .unwrap(),
         )
         .unwrap();
-    let mut doc = TweenDocument::read(&clip.serialize().unwrap()).unwrap();
+    let mut doc = TweenDocument::read(&acacia_tween::engine::clip_serialize(&clip).unwrap()).unwrap();
     let asset = AssetEntry::new("id", "Tween", "text", "assets/a.tween.json");
     let before = view(&asset, &doc);
     assert!(before.duration.is_finite());

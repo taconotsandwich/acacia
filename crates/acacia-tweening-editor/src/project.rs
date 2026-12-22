@@ -27,7 +27,7 @@ fn invalid(error: impl std::fmt::Display) -> EditorProjectError {
 }
 
 /// Save the runtime's symbolic clip format verbatim as an ordinary text asset.
-/// Both languages load these bytes through TweenClip::deserialize/Deserialize.
+/// The engine loads these bytes through its tween asset decoder.
 pub fn create_tween_asset(
     service: &ProjectImportService,
     state: &mut EditorState,
@@ -40,7 +40,8 @@ pub fn create_tween_asset(
     if file.exists() {
         return Err(EditorProjectError::AssetPathExists(file.display().to_string()));
     }
-    let bytes = TweenDocument::read(&TweenClip::sequence().serialize().map_err(invalid)?)?.encode()?;
+    let bytes = TweenDocument::read(&acacia_tween::engine::clip_serialize(&TweenClip::sequence()).map_err(invalid)?)?
+        .encode()?;
     if let Some(parent) = file.parent() {
         std::fs::create_dir_all(parent)?;
     }

@@ -120,13 +120,12 @@ fn nested_drain_defers_reentrant_work_to_the_next_epoch() {
 
 #[test]
 fn raw_runtime_replacement_does_not_charge_the_new_instance_for_old_dispatch() {
-    use acacia_tween::runtime::TweenRuntime;
     for from_output in [false, true] {
         let mut world = World::new();
         let calls = Arc::new(AtomicUsize::new(0));
         let next_calls = calls.clone();
         let replace = move |world: &mut World| {
-            world.insert_resource(TweenRuntime::new(4));
+            world.insert_resource(acacia_tween::engine::tween_new(4));
             let next_calls = next_calls.clone();
             acacia_tween::engine::handle_complete(
                 &acacia_tween::engine::clip_play(

@@ -9,7 +9,7 @@ use acacia_ecs::World;
 use acacia_material::{AuthoredMaterialOverrideStore, AuthoredMaterialStore, MaterialStore, PbrMaterial};
 use acacia_render::material::{MaterialPropertyKind as Kind, material_property_key};
 use acacia_render3d::MaterialId;
-use acacia_tween::engine::Tween;
+use acacia_tween::engine::WorldTween;
 use acacia_tween::{
     TweenBindings, TweenClip, TweenClock, TweenError, TweenOutcome, TweenPlugin, TweenPreview, TweenSettings,
     TweenTarget, TweenUpdatePhase, runtime,
@@ -280,8 +280,8 @@ fn material_targets_replace_by_field_and_symbolic_definitions_are_reusable() {
         tick(&mut world, 0.25);
         let named = TweenTarget::<f32>::named("surface").unwrap();
         let clip = TweenClip::to(named.clone(), 0., 1., Default::default()).unwrap();
-        let json = clip.serialize().unwrap();
-        let clip = TweenClip::deserialize(&json).unwrap();
+        let json = acacia_tween::engine::clip_serialize(&clip).unwrap();
+        let clip = acacia_tween::engine::clip_deserialize(&json).unwrap();
         let mut bindings = TweenBindings::default();
         bindings
             .bind_target("surface", TweenTarget::material_float(id, "roughness").unwrap())
@@ -505,7 +505,7 @@ fn unlit_lit_and_stylized_fields_work_and_alpha_mode_changes_invalidate_cutoff_t
 fn one_shot_sequence_prepares_authored_material_override_store() {
     let mut world = World::new();
     let (_, id) = scene::install(&mut world);
-    let handle = Tween::sequence(&mut world)
+    let handle = WorldTween::sequence(&mut world)
         .unwrap()
         .append(
             TweenTarget::material_float(id, "roughness").unwrap(),

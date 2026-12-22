@@ -42,6 +42,8 @@ mod resources;
 mod scene_readiness;
 mod script_renames;
 mod shutdown;
+#[cfg(all(feature = "acacia-tweening", feature = "dimension-3d"))]
+mod tween;
 mod ui;
 #[cfg(feature = "acacia-ui")]
 mod ui_plugin;

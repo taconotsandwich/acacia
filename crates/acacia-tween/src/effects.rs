@@ -3,15 +3,8 @@ use crate::{
     clip::{ClipContent, ClipNode},
     value_ops,
 };
-use acacia_value::Value;
+use acacia_value::{Value, ValueShape};
 use std::sync::Arc;
-
-pub trait TweenEffectValue: TweenType {}
-impl TweenEffectValue for f32 {}
-impl TweenEffectValue for glam::Vec2 {}
-impl TweenEffectValue for glam::Vec3 {}
-impl TweenEffectValue for glam::Vec4 {}
-impl TweenEffectValue for acacia_core::Color {}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TweenShakeSettings {
@@ -100,7 +93,7 @@ fn noise(seed: u32, index: u32, channel: u32) -> f64 {
 /// Effects are reusable clips and share ordinary playback controls/lifecycle.
 pub struct TweenEffects;
 impl TweenEffects {
-    pub fn shake<T: TweenEffectValue>(
+    pub fn shake<T: TweenType>(
         target: TweenTarget<T>,
         amplitude: T,
         duration: f64,
@@ -108,7 +101,7 @@ impl TweenEffects {
     ) -> Result<TweenClip, TweenError> {
         Self::clip(target, amplitude, duration, Effect::Shake(settings))
     }
-    pub fn punch<T: TweenEffectValue>(
+    pub fn punch<T: TweenType>(
         target: TweenTarget<T>,
         amplitude: T,
         duration: f64,
@@ -116,12 +109,16 @@ impl TweenEffects {
     ) -> Result<TweenClip, TweenError> {
         Self::clip(target, amplitude, duration, Effect::Punch(settings))
     }
-    fn clip<T: TweenEffectValue>(
+    /// Effects shake scalars, vectors and colors; a rotation has no amplitude.
+    fn clip<T: TweenType>(
         target: TweenTarget<T>,
         amplitude: T,
         duration: f64,
         effect: Effect,
     ) -> Result<TweenClip, TweenError> {
+        if T::SHAPE == ValueShape::Quat {
+            return Err(TweenError::TypeMismatch);
+        }
         crate::error::validate_time(duration)?;
         effect.validate(duration)?;
         let to = value_ops::validated(amplitude.into_value()).ok_or(TweenError::InvalidValue)?;

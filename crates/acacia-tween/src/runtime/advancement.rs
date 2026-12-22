@@ -1,6 +1,6 @@
 use acacia_ecs::World;
 
-use super::TweenRuntime;
+use super::Tween;
 use crate::{TweenClock, TweenError, TweenOutcome, TweenUpdatePhase};
 
 #[cfg(all(test, feature = "dimension-3d"))]
@@ -58,6 +58,7 @@ pub(super) fn run(world: &mut World, delta: f64, clock: TweenClock, phase: Tween
 pub(crate) fn run_manual(world: &mut World, delta: f64) -> Result<(), TweenError> {
     traced(world, |world| {
         crate::error::validate_time(delta)?;
+        super::requests::apply(world);
         maintain(world);
         super::preflight(world, delta, TweenClock::Manual, None)?;
         for phase in [
@@ -83,7 +84,7 @@ fn traced(world: &mut World, advance: impl FnOnce(&mut World) -> Result<(), Twee
     let initial = super::active_count(world);
     let result = advance(world);
     #[cfg(any(feature = "measurement", feature = "profiler"))]
-    if let Some(runtime) = world.get_resource::<TweenRuntime>() {
+    if let Some(runtime) = world.get_resource::<Tween>() {
         runtime.storage.report();
     }
     #[cfg(feature = "profiler")]
@@ -104,7 +105,7 @@ fn run_inner(world: &mut World, delta: f64, clock: TweenClock, phase: TweenUpdat
 }
 
 fn evaluate_domain(world: &mut World, delta: f64, clock: TweenClock, phase: TweenUpdatePhase) {
-    world.resource_scope::<TweenRuntime, _>(|world, runtime| {
+    world.resource_scope::<Tween, _>(|world, runtime| {
         #[cfg(feature = "ui")]
         if phase == TweenUpdatePhase::LateUpdate && !runtime.ui_tracks.is_empty() {
             runtime.ui_tracks.advance_clock(world, clock, delta);
@@ -160,13 +161,13 @@ fn evaluate_domain(world: &mut World, delta: f64, clock: TweenClock, phase: Twee
 
 pub(crate) fn maintain(world: &mut World) {
     measure_stage!(Maintenance);
-    if let Some(runtime) = world.get_resource_mut::<TweenRuntime>() {
+    if let Some(runtime) = world.get_resource_mut::<Tween>() {
         runtime.play_headroom = 0;
     }
     #[cfg(feature = "profiler")]
     let _scope = acacia_profiler::scope::ScopeGuard::new_static("tween_maintenance");
     super::preview::collect_abandoned(world);
-    world.resource_scope::<TweenRuntime, _>(|world, runtime| {
+    world.resource_scope::<Tween, _>(|world, runtime| {
         // Admission reserves terminal and release notifications independently
         // of marker demand. Maintenance consumes those reservations even when
         // the requested timeline step cannot fit in the remaining queue.
@@ -175,7 +176,7 @@ pub(crate) fn maintain(world: &mut World) {
     });
 }
 
-impl TweenRuntime {
+impl Tween {
     /// The soonest capture among this domain's advancing roots, recording how
     /// long the domain can go without another look at them.
     fn scan_schedule(&mut self, domain: usize, clock: TweenClock, phase: TweenUpdatePhase) -> Option<f64> {

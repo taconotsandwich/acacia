@@ -135,10 +135,7 @@ fn invalid_and_unused_bindings_transfer_no_callbacks_or_playback() {
             let mut wire = bindings(entity, 2);
             mutate(&mut wire);
             assert!(definition.play(&wire, 1).is_err());
-            assert_eq!(
-                scope.with_mut(|world| world.resource::<TweenRuntime>().active_count()),
-                0
-            );
+            assert_eq!(scope.with_mut(|world| world.resource::<Tween>().active_count()), 0);
             assert!(drain().is_empty());
         }
         let lease = definition.play(&bindings(entity, 2), 1).unwrap();

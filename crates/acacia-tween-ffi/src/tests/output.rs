@@ -102,7 +102,7 @@ fn tween_handle_tables_reject_double_destroy_and_stale_ids() {
         Default::default(),
     )
     .unwrap();
-    let bytes = clip.serialize().unwrap();
+    let bytes = acacia_tween::engine::clip_serialize(&clip).unwrap();
     let mut def = 0_u64;
     let create_status =
         // SAFETY: `bytes` is a valid slice for `bytes.len()` bytes.
@@ -174,12 +174,13 @@ fn runtime_output_bindings_reject_duplicate_callback_ownership() {
         Default::default(),
     )
     .unwrap();
-    let mut wire: serde_json::Value = serde_json::from_slice(&clip.serialize().unwrap()).unwrap();
+    let mut wire: serde_json::Value =
+        serde_json::from_slice(&acacia_tween::engine::clip_serialize(&clip).unwrap()).unwrap();
     wire["nodes"][0]["target"] = serde_json::json!({"output":state.id,"output_callback":42});
     let bytes = serde_json::to_vec(&wire).unwrap();
     assert!(acacia_tween::wire::decode(&bytes).is_ok());
     assert_eq!(
-        acacia_tween::TweenClip::deserialize(&bytes).unwrap_err(),
+        acacia_tween::engine::clip_deserialize(&bytes).unwrap_err(),
         TweenError::InvalidComposition
     );
     drop(state);

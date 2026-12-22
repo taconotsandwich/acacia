@@ -15,7 +15,7 @@ use acacia_ui_api::motion::{
 };
 use acacia_value::Value;
 
-use crate::{TweenClock, runtime::TweenRuntime};
+use crate::{TweenClock, runtime::Tween};
 
 pub(crate) static UI_MOTION_HOST: TweenUIMotionHost = TweenUIMotionHost;
 
@@ -24,7 +24,7 @@ pub(crate) struct TweenUIMotionHost;
 impl UIMotionHost for TweenUIMotionHost {
     fn collect_canvas_transition_elements(&self, world: &World, canvas: Entity, out: &mut Vec<Entity>) {
         out.clear();
-        if let Some(runtime) = world.get_resource::<TweenRuntime>()
+        if let Some(runtime) = world.get_resource::<Tween>()
             && let Some(tracks) = runtime.ui_tracks.canvases.get(&canvas)
         {
             out.extend(tracks.transitions.keys().copied());
@@ -40,7 +40,7 @@ impl UIMotionHost for TweenUIMotionHost {
         reduced_motion: bool,
         candidates: &[UITransitionCandidate],
     ) {
-        world.resource_scope::<TweenRuntime, _>(|world, runtime| {
+        world.resource_scope::<Tween, _>(|world, runtime| {
             runtime.ui_tracks.reconcile_transitions(
                 world,
                 canvas,
@@ -61,7 +61,7 @@ impl UIMotionHost for TweenUIMotionHost {
         reduced_motion: bool,
         inputs: &[UIKeyframeTrackInput],
     ) {
-        world.resource_scope::<TweenRuntime, _>(|world, runtime| {
+        world.resource_scope::<Tween, _>(|world, runtime| {
             runtime.ui_tracks.reconcile_animations(
                 world,
                 canvas,
@@ -74,7 +74,7 @@ impl UIMotionHost for TweenUIMotionHost {
     }
 
     fn flush_restyled_elements(&self, world: &mut World, canvas: Entity, clock: ClockId, elements: &[Entity]) {
-        world.resource_scope::<TweenRuntime, _>(|world, runtime| {
+        world.resource_scope::<Tween, _>(|world, runtime| {
             runtime
                 .ui_tracks
                 .flush_restyled(world, canvas, TweenClock::Clock(clock), elements);
@@ -82,31 +82,31 @@ impl UIMotionHost for TweenUIMotionHost {
     }
 
     fn sync_canvas_clock(&self, world: &mut World, canvas: Entity, clock: ClockId) {
-        if let Some(runtime) = world.get_resource_mut::<TweenRuntime>() {
+        if let Some(runtime) = world.get_resource_mut::<Tween>() {
             runtime.ui_tracks.sync_canvas_clock(canvas, TweenClock::Clock(clock));
         }
     }
 
     fn clear_canvas(&self, world: &mut World, canvas: Entity) {
-        if let Some(runtime) = world.get_resource_mut::<TweenRuntime>() {
+        if let Some(runtime) = world.get_resource_mut::<Tween>() {
             runtime.ui_tracks.clear_canvas(canvas);
         }
     }
 
     fn prune_element(&self, world: &mut World, canvas: Entity, element: Entity) {
-        if let Some(runtime) = world.get_resource_mut::<TweenRuntime>() {
+        if let Some(runtime) = world.get_resource_mut::<Tween>() {
             runtime.ui_tracks.prune_element(canvas, element);
         }
     }
 
     fn has_moving_tracks(&self, world: &World, canvas: Entity) -> bool {
         world
-            .get_resource::<TweenRuntime>()
+            .get_resource::<Tween>()
             .is_some_and(|runtime| runtime.ui_tracks.has_moving_tracks(canvas))
     }
 
     fn start_scroll_motion(&self, world: &World, canvas: Entity, clock: ClockId, node: Entity, motion: UIScrollMotion) {
-        if let Some(mut runtime) = world.resources().borrow_mut::<TweenRuntime>() {
+        if let Some(mut runtime) = world.resources().borrow_mut::<Tween>() {
             runtime
                 .ui_tracks
                 .start_scroll_motion(canvas, TweenClock::Clock(clock), node, motion);
@@ -114,7 +114,7 @@ impl UIMotionHost for TweenUIMotionHost {
     }
 
     fn stop_scroll_motion(&self, world: &World, canvas: Entity, node: Entity) {
-        if let Some(mut runtime) = world.resources().borrow_mut::<TweenRuntime>() {
+        if let Some(mut runtime) = world.resources().borrow_mut::<Tween>() {
             runtime.ui_tracks.stop_scroll_motion(canvas, node);
         }
     }
@@ -122,19 +122,19 @@ impl UIMotionHost for TweenUIMotionHost {
     fn scroll_motion(&self, world: &World, canvas: Entity, node: Entity) -> Option<UIScrollMotion> {
         world
             .resources()
-            .borrow::<TweenRuntime>()?
+            .borrow::<Tween>()?
             .ui_tracks
             .scroll_motion(canvas, node)
     }
 
     fn set_scroll_motion_wrote(&self, world: &World, canvas: Entity, node: Entity, wrote: [f32; 2]) {
-        if let Some(mut runtime) = world.resources().borrow_mut::<TweenRuntime>() {
+        if let Some(mut runtime) = world.resources().borrow_mut::<Tween>() {
             runtime.ui_tracks.set_scroll_motion_wrote(canvas, node, wrote);
         }
     }
 
     fn disable_scroll_motion_merge(&self, world: &World, canvas: Entity, node: Entity) {
-        if let Some(mut runtime) = world.resources().borrow_mut::<TweenRuntime>() {
+        if let Some(mut runtime) = world.resources().borrow_mut::<Tween>() {
             runtime.ui_tracks.disable_scroll_motion_merge(canvas, node);
         }
     }
@@ -147,7 +147,7 @@ impl UIMotionHost for TweenUIMotionHost {
         out: &mut Vec<(Entity, UIScrollMotion)>,
     ) {
         out.clear();
-        if let Some(runtime) = world.resources().borrow::<TweenRuntime>() {
+        if let Some(runtime) = world.resources().borrow::<Tween>() {
             runtime.ui_tracks.collect_scroll_motions(canvas, only_smooth, out);
         }
     }
@@ -155,7 +155,7 @@ impl UIMotionHost for TweenUIMotionHost {
     fn has_moving_scroll_tracks(&self, world: &World, canvas: Entity, now: f64) -> bool {
         world
             .resources()
-            .borrow::<TweenRuntime>()
+            .borrow::<Tween>()
             .is_some_and(|runtime| runtime.ui_tracks.has_moving_scroll_tracks(canvas, now))
     }
 }

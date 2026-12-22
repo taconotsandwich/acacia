@@ -1,10 +1,8 @@
 use acacia_ecs::World;
 
-use crate::{
-    TweenBindings, TweenCancellationToken, TweenClip, TweenError, TweenHandle, TweenSettings, handle::TweenWait,
-};
+use crate::{Tween, TweenBindings, TweenClip, TweenError, TweenHandle, TweenOutcome, TweenSettings, runtime::Control};
 
-/// Compatibility builder. Every node and playback operation uses the clip runtime.
+/// A sequence built in steps and played by handle, over a [`TweenClip`].
 pub struct TweenSequence {
     clip: TweenClip,
     playback: Option<TweenHandle>,
@@ -70,45 +68,54 @@ impl TweenSequence {
         }
         Ok(self.clip.clone())
     }
-    pub(crate) fn play(&mut self, world: &mut World) -> Result<TweenHandle, TweenError> {
-        self.play_with(world, &TweenBindings::new())
+    /// Starts this sequence. It cannot be edited once played, and plays again
+    /// only after its last playback ends.
+    pub fn play(&mut self, tween: &mut Tween, bindings: &TweenBindings) -> Result<TweenHandle, TweenError> {
+        let active = self.playback.is_some_and(|handle| handle.is_active(tween));
+        self.begin(active, |clip| clip.play(tween, bindings))
     }
-    pub(crate) fn play_with(&mut self, world: &mut World, bindings: &TweenBindings) -> Result<TweenHandle, TweenError> {
-        if self.disposed || self.playback.as_ref().is_some_and(|handle| handle.is_active(world)) {
-            return Err(TweenError::InvalidComposition);
+    /// Kills the playback this sequence last started.
+    pub fn kill(&self, tween: &mut Tween) -> Result<(), TweenError> {
+        if let Some(handle) = &self.playback {
+            handle.kill(tween)?;
         }
-        let handle = self.clip.play_with(world, bindings)?;
-        self.playback = Some(handle);
-        self.started = true;
-        Ok(handle)
+        Ok(())
     }
-    pub(crate) fn play_async(
-        &mut self,
-        world: &mut World,
-        cancellation: Option<&TweenCancellationToken>,
-    ) -> Result<TweenWait, TweenError> {
-        self.play(world)?.wait_async(world, cancellation)
-    }
-    pub(crate) fn play_async_with(
+    pub(crate) fn play_in_world(
         &mut self,
         world: &mut World,
         bindings: &TweenBindings,
-        cancellation: Option<&TweenCancellationToken>,
-    ) -> Result<TweenWait, TweenError> {
-        self.play_with(world, bindings)?.wait_async(world, cancellation)
+    ) -> Result<TweenHandle, TweenError> {
+        let active = self
+            .playback
+            .is_some_and(|handle| crate::runtime::is_active(world, handle.id()));
+        self.begin(active, |clip| crate::runtime::play(world, clip, bindings))
     }
-    pub(crate) fn kill(&self, world: &mut World) -> Result<(), TweenError> {
+    pub(crate) fn kill_in_world(&self, world: &mut World) -> Result<(), TweenError> {
         if let Some(handle) = &self.playback {
-            handle.kill(world)?;
+            crate::runtime::control(world, handle, Control::Terminate(TweenOutcome::Killed))?;
         }
         Ok(())
     }
     pub(crate) fn dispose(&mut self, world: &mut World) -> Result<(), TweenError> {
         if !self.disposed {
-            self.kill(world)?;
+            self.kill_in_world(world)?;
             self.disposed = true;
         }
         Ok(())
+    }
+    fn begin(
+        &mut self,
+        active: bool,
+        play: impl FnOnce(&TweenClip) -> Result<TweenHandle, TweenError>,
+    ) -> Result<TweenHandle, TweenError> {
+        if self.disposed || active {
+            return Err(TweenError::InvalidComposition);
+        }
+        let handle = play(&self.clip)?;
+        self.playback = Some(handle);
+        self.started = true;
+        Ok(handle)
     }
     fn require_editable(&self) -> Result<(), TweenError> {
         if self.disposed || self.started {

@@ -14,7 +14,7 @@ fn preview_bindings_use_source_type_for_axes_and_deduplicate_names() {
     .unwrap()
     .append(TweenClip::to(vector, Vec3::ZERO, 1., Default::default()).unwrap())
     .unwrap();
-    let doc = TweenDocument::read(&clip.serialize().unwrap()).unwrap();
+    let doc = TweenDocument::read(&acacia_tween::engine::clip_serialize(&clip).unwrap()).unwrap();
     assert_eq!(
         targets(&doc).unwrap(),
         BTreeMap::from([("position".into(), ValueShape::Vec3)])
@@ -30,7 +30,7 @@ fn preview_bindings_use_source_type_for_axes_and_deduplicate_names() {
             .unwrap(),
         )
         .unwrap();
-    assert!(targets(&TweenDocument::read(&invalid.serialize().unwrap()).unwrap()).is_err());
+    assert!(targets(&TweenDocument::read(&acacia_tween::engine::clip_serialize(&invalid).unwrap()).unwrap()).is_err());
 }
 
 #[test]
@@ -74,7 +74,7 @@ fn motion_keys_are_the_end_values_of_vector_clips_without_an_effect() {
             .unwrap(),
         )
         .unwrap();
-    let doc = TweenDocument::read(&clip.serialize().unwrap()).unwrap();
+    let doc = TweenDocument::read(&acacia_tween::engine::clip_serialize(&clip).unwrap()).unwrap();
     let nodes = doc.nodes();
     let track = label(0, &nodes[0]);
     assert_eq!(

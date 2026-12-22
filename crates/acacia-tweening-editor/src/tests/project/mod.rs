@@ -12,7 +12,7 @@ fn scalar(name: &str, to: f32, duration: f64) -> TweenClip {
 }
 
 fn document(clip: &TweenClip) -> TweenDocument {
-    TweenDocument::read(&clip.serialize().unwrap()).unwrap()
+    TweenDocument::read(&acacia_tween::engine::clip_serialize(clip).unwrap()).unwrap()
 }
 
 #[test]
@@ -166,13 +166,16 @@ fn asset_edits_import_and_undo_exact_bytes_without_saving_invalid_or_noop_change
         .unwrap();
     let file = project_dir.join(path);
     let before = std::fs::read(&file).unwrap();
-    assert_eq!(TweenClip::deserialize(&before).unwrap().duration(), 0.);
+    assert_eq!(acacia_tween::engine::clip_deserialize(&before).unwrap().duration(), 0.);
     let clip = scalar("x", 10., 1.).append(scalar("x", 20., 1.)).unwrap();
     let insert = tween_insert_clip(&service, &mut state, &asset.id, 0, 0.5, &clip).unwrap();
     assert!(insert.has_effect());
     assert_ne!(insert.before_generation(), insert.after_generation());
     let inserted = std::fs::read(&file).unwrap();
-    assert_eq!(TweenClip::deserialize(&inserted).unwrap().duration(), 2.5);
+    assert_eq!(
+        acacia_tween::engine::clip_deserialize(&inserted).unwrap().duration(),
+        2.5
+    );
     insert.undo(&service).unwrap();
     assert_eq!(std::fs::read(&file).unwrap(), before);
     insert.redo(&service).unwrap();
@@ -191,10 +194,8 @@ fn asset_edits_import_and_undo_exact_bytes_without_saving_invalid_or_noop_change
         acacia_editor::project::set_project_asset_field_journaled(&service, &mut state, &asset.id, "tween:2:/to", "15")
             .unwrap();
     assert!(edit.has_effect());
-    assert_eq!(
-        document(&TweenClip::deserialize(&std::fs::read(&file).unwrap()).unwrap()).nodes()[2]["to"]["float"],
-        15.
-    );
+    let saved = acacia_tween::engine::clip_deserialize(&std::fs::read(&file).unwrap()).unwrap();
+    assert_eq!(document(&saved).nodes()[2]["to"]["float"], 15.);
     edit.undo(&service).unwrap();
     assert_eq!(std::fs::read(&file).unwrap(), inserted);
     assert!(create_tween_asset(&service, &mut state, "Move").is_err());

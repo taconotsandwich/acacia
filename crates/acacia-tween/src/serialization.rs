@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 
 impl TweenClip {
     /// Versioned clip data uses symbolic bindings, never entities or delegates.
-    pub fn serialize(&self) -> Result<Vec<u8>, TweenError> {
+    pub(crate) fn serialize(&self) -> Result<Vec<u8>, TweenError> {
         let mut nodes = Vec::new();
         encode(self, -1, 0., 0, &mut nodes)?;
         let bytes = serde_json::to_vec(&json!({"version": crate::wire::TWEEN_CLIP_VERSION, "nodes": nodes}))
@@ -18,7 +18,7 @@ impl TweenClip {
         Ok(bytes)
     }
 
-    pub fn deserialize(bytes: &[u8]) -> Result<Self, TweenError> {
+    pub(crate) fn deserialize(bytes: &[u8]) -> Result<Self, TweenError> {
         let clip = crate::wire::decode(bytes)?;
         // The shared decoder also accepts concrete runtime descriptors. The
         // authoring format requires every target and callback to be symbolic.

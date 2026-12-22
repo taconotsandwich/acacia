@@ -27,9 +27,11 @@ impl TweenTarget<f32> {
     }
 }
 
-impl<T: crate::TweenRgba> TweenTarget<T> {
+impl<T: crate::TweenType> TweenTarget<T> {
     /// RGB properties require alpha one; RGBA properties animate all four channels.
+    /// `Color` or `Vec4`, which leaves HDR values unrestricted.
     pub fn material_color(id: MaterialId, parameter: &str) -> Result<Self, TweenError> {
+        crate::tween::require_rgba::<T>()?;
         Ok(Self::adapter(binding(id, parameter)?))
     }
 }

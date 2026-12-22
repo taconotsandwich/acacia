@@ -1,4 +1,4 @@
-use super::{TweenRuntime, playback::NodeContent};
+use super::{Tween, playback::NodeContent};
 use crate::{TweenClock, TweenOutcome, TweenUpdatePhase, id::SlotId};
 use acacia_ecs::World;
 use acacia_value::Value;
@@ -11,7 +11,7 @@ pub(super) struct WriteRecord {
     order: usize,
 }
 
-impl TweenRuntime {
+impl Tween {
     #[allow(clippy::too_many_arguments)]
     pub(super) fn stage_writes(
         &mut self,

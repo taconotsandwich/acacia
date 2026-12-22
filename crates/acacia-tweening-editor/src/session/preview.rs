@@ -99,7 +99,7 @@ pub(super) fn read_tween_motion(session: &EditorSession) -> Option<TweenMotionVi
         .map(|(name, kind)| preview_binding(session, &asset.asset_id, name, *kind))
         .collect();
     Some(TweenMotionView {
-        clip: asset.clip.serialize().ok()?,
+        clip: acacia_tween::engine::clip_serialize(&asset.clip).ok()?,
         asset_id: asset.asset_id,
         revision: asset.revision,
         bindings,

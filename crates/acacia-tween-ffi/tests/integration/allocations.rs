@@ -11,7 +11,7 @@ use acacia_scripting_core::{
     ffi::{events::acacia_events_drain, world_ptr::enter_world},
 };
 use acacia_tween::TweenPlugin;
-use acacia_tween::engine::Tween;
+use acacia_tween::engine::WorldTween;
 use acacia_tween_ffi::{
     TweenIdFfi, acacia_tween_advance, acacia_tween_clip_play, acacia_tween_lease_release, acacia_tween_playback_observe,
 };
@@ -101,7 +101,7 @@ fn first_managed_completion_burst_delivers_markers_and_releases_without_allocati
     });
     assert_eq!(allocations, 0);
     assert_eq!(dispositions, [1024, 0, 1024, 0, 1024]);
-    assert_eq!(scope.with_mut(|world| Tween::active_count(world)), 0);
+    assert_eq!(scope.with_mut(|world| WorldTween::active_count(world)), 0);
     drop(leases);
 }).unwrap();
 }

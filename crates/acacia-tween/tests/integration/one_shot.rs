@@ -1,6 +1,6 @@
 use acacia_core::Entity;
 use acacia_ecs::{World, transform3d::Transform3D};
-use acacia_tween::engine::Tween;
+use acacia_tween::engine::WorldTween;
 use acacia_tween::{
     Ease, TweenClip, TweenClock, TweenError, TweenOutcome, TweenPlugin, TweenSettings, TweenTarget, TweenUpdatePhase,
     runtime,
@@ -55,7 +55,7 @@ fn a_one_shot_sequence_matches_the_clip_built_the_same_way() {
             &mut world,
         )
         .unwrap();
-        let one_shot = Tween::sequence(&mut world)
+        let one_shot = WorldTween::sequence(&mut world)
             .unwrap()
             .append(position(shot), Vec3::X, 1., Default::default())
             .unwrap()
@@ -95,7 +95,7 @@ fn a_one_shot_sequence_reports_termination_and_releases_its_targets() {
     let mut world = World::new();
     world.register_component::<Transform3D>("Transform");
     let target = entity(&mut world);
-    let handle = Tween::sequence(&mut world)
+    let handle = WorldTween::sequence(&mut world)
         .unwrap()
         .append(position(target), Vec3::X, 1., Default::default())
         .unwrap()
@@ -121,14 +121,14 @@ fn a_one_shot_sequence_rejects_what_a_clip_rejects() {
     world.register_component::<Transform3D>("Transform");
     let target = entity(&mut world);
     assert_eq!(
-        Tween::sequence(&mut world)
+        WorldTween::sequence(&mut world)
             .unwrap()
             .append(position(target), Vec3::NAN, 1., Default::default())
             .err(),
         Some(TweenError::InvalidValue)
     );
     assert_eq!(
-        Tween::sequence(&mut world).unwrap().append_delay(f64::NAN).err(),
+        WorldTween::sequence(&mut world).unwrap().append_delay(f64::NAN).err(),
         Some(TweenError::InvalidTime)
     );
 }
@@ -139,7 +139,7 @@ fn a_one_shot_sequence_rejects_a_missing_target_when_it_is_added() {
     world.register_component::<Transform3D>("Transform");
     let bare = world.spawn();
     assert_eq!(
-        Tween::sequence(&mut world)
+        WorldTween::sequence(&mut world)
             .unwrap()
             .append(position(bare), Vec3::X, 1., Default::default())
             .err(),
@@ -153,7 +153,7 @@ fn a_dropped_one_shot_sequence_leaves_later_ones_working() {
     let mut world = World::new();
     world.register_component::<Transform3D>("Transform");
     let target = entity(&mut world);
-    let finished = Tween::sequence(&mut world)
+    let finished = WorldTween::sequence(&mut world)
         .unwrap()
         .append(position(target), Vec3::X, 1., Default::default())
         .unwrap()
@@ -161,12 +161,12 @@ fn a_dropped_one_shot_sequence_leaves_later_ones_working() {
         .unwrap();
     acacia_tween::engine::handle_kill(&finished, &mut world).unwrap();
     drop(
-        Tween::sequence(&mut world)
+        WorldTween::sequence(&mut world)
             .unwrap()
             .append(position(target), Vec3::Y, 1., Default::default())
             .unwrap(),
     );
-    let handle = Tween::sequence(&mut world)
+    let handle = WorldTween::sequence(&mut world)
         .unwrap()
         .append(position(target), Vec3::Z, 1., Default::default())
         .unwrap()

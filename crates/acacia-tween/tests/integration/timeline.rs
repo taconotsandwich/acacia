@@ -4,15 +4,14 @@ use std::sync::{Arc, Mutex};
 use acacia_core::Entity;
 use acacia_ecs::{transform3d::Transform3D, world::World};
 use acacia_tween::{
-    Ease, TweenClip, TweenClock, TweenCycleMode, TweenOutcome, TweenSettings, TweenTarget, TweenUpdatePhase,
-    runtime::{self, TweenRuntime},
+    Ease, TweenClip, TweenClock, TweenCycleMode, TweenOutcome, TweenSettings, TweenTarget, TweenUpdatePhase, runtime,
 };
 use glam::Vec3;
 
 fn world(capacity: u32) -> World {
     let mut world = World::new();
     world.register_component::<Transform3D>("Transform3D");
-    world.insert_resource(TweenRuntime::new(capacity));
+    world.insert_resource(acacia_tween::engine::tween_new(capacity));
     world
 }
 

@@ -18,18 +18,24 @@ fn retained_prefixes_and_builder_snapshots_keep_authored_order() {
         acacia_tween::engine::bindings_bind_callback(&mut bindings, name, move |_| calls.lock().unwrap().push(index))
             .unwrap();
         if [30, 31, 32, 63, 64].contains(&index) {
-            prefixes.push((clip.clone(), clip.serialize().unwrap()));
+            prefixes.push((clip.clone(), acacia_tween::engine::clip_serialize(&clip).unwrap()));
             let snapshot = builder.to_clip().unwrap();
-            prefixes.push((snapshot.clone(), snapshot.serialize().unwrap()));
+            prefixes.push((
+                snapshot.clone(),
+                acacia_tween::engine::clip_serialize(&snapshot).unwrap(),
+            ));
         }
     }
     for (prefix, bytes) in prefixes {
-        assert_eq!(prefix.serialize().unwrap(), bytes);
+        assert_eq!(acacia_tween::engine::clip_serialize(&prefix).unwrap(), bytes);
     }
-    let encoded = clip.serialize().unwrap();
-    assert_eq!(builder.to_clip().unwrap().serialize().unwrap(), encoded);
-    let decoded = TweenClip::deserialize(&encoded).unwrap();
-    assert_eq!(decoded.serialize().unwrap(), encoded);
+    let encoded = acacia_tween::engine::clip_serialize(&clip).unwrap();
+    assert_eq!(
+        acacia_tween::engine::clip_serialize(&builder.to_clip().unwrap()).unwrap(),
+        encoded
+    );
+    let decoded = acacia_tween::engine::clip_deserialize(&encoded).unwrap();
+    assert_eq!(acacia_tween::engine::clip_serialize(&decoded).unwrap(), encoded);
     let mut world = acacia_ecs::World::new();
     for clip in [clip, decoded, builder.to_clip().unwrap()] {
         calls.lock().unwrap().clear();

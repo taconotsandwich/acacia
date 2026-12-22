@@ -26,11 +26,14 @@ pub unsafe extern "C" fn acacia_tween_copy_snapshots(
         };
         out_count.reborrow().write(0);
         read_world(|world| {
-            let Some(runtime) = world.get_resource::<acacia_tween::runtime::TweenRuntime>() else {
+            let Some(runtime) = world.get_resource::<acacia_tween::Tween>() else {
                 return StatusCode::Ok;
             };
             let mut count = 0;
-            for (slot, snapshot) in output.iter_mut().zip(runtime.snapshots().skip(offset as usize)) {
+            for (slot, snapshot) in output
+                .iter_mut()
+                .zip(acacia_tween::engine::tween_snapshots(&runtime).skip(offset as usize))
+            {
                 slot.write(snapshot.into());
                 count += 1;
             }

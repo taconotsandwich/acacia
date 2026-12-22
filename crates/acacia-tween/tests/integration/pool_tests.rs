@@ -1,6 +1,6 @@
 use crate::outcomes::reported_outcome;
 use acacia_ecs::World;
-use acacia_tween::engine::Tween;
+use acacia_tween::engine::WorldTween;
 use acacia_tween::{TweenClip, TweenError, TweenOutcome, TweenPlugin, TweenSettings, runtime};
 
 #[test]
@@ -13,7 +13,7 @@ fn capacity_exhaustion_does_not_replace_unrelated_playback() {
         TweenError::CapacityExceeded
     );
     assert!(acacia_tween::engine::handle_is_active(&first, &world));
-    assert_eq!(Tween::active_count(&world), 1);
+    assert_eq!(WorldTween::active_count(&world), 1);
 }
 
 #[test]
@@ -48,5 +48,5 @@ fn invalid_definitions_do_not_claim_runtime_capacity() {
             })
             .is_err()
     );
-    assert_eq!(Tween::active_count(&world), 0);
+    assert_eq!(WorldTween::active_count(&world), 0);
 }

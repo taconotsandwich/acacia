@@ -4,36 +4,101 @@ use std::sync::Arc;
 
 use acacia_core::{Color, ComponentTypeId, Entity};
 use acacia_ecs::world::World;
+use acacia_value::{Value, ValueShape};
 use glam::{Quat, Vec2, Vec3, Vec4};
 
 use crate::handle::TweenWait;
 use crate::id::SlotId;
+use crate::runtime::Control;
 use crate::{
-    TweenBinding, TweenBindings, TweenCancellationToken, TweenClip, TweenClock, TweenCycleMode, TweenError,
-    TweenHandle, TweenId, TweenRepeat, TweenResult, TweenSequence, TweenSettings, TweenSnapshot, TweenTarget,
-    TweenType,
+    Tween, TweenBinding, TweenBindings, TweenCancellationToken, TweenClip, TweenClock, TweenCycleMode, TweenError,
+    TweenHandle, TweenId, TweenOutcome, TweenRepeat, TweenResult, TweenSequence, TweenSettings, TweenSnapshot,
+    TweenTarget, TweenType,
 };
 
 pub use crate::runtime::OneShotSequence;
-pub use crate::tween::Tween;
+pub use crate::tween::WorldTween;
 
-/// Seal supertrait for [`TweenType`], preventing external crates from adding new tweenable shapes.
-pub trait TweenTypeSeal {}
-impl TweenTypeSeal for f32 {}
-impl TweenTypeSeal for Vec2 {}
-impl TweenTypeSeal for Vec3 {}
-impl TweenTypeSeal for Vec4 {}
-impl TweenTypeSeal for Quat {}
-impl TweenTypeSeal for Color {}
+/// Seal supertrait for [`TweenType`]: it keeps the tweenable shapes to the
+/// engine's own and carries how each converts to the runtime's [`Value`].
+pub trait TweenTypeSeal: Sized {
+    const SHAPE: ValueShape;
+    fn into_value(self) -> Value;
+    fn from_value(value: Value) -> Option<Self>;
+}
+
+impl TweenTypeSeal for f32 {
+    const SHAPE: ValueShape = ValueShape::Float;
+    fn into_value(self) -> Value {
+        Value::from_f32(self)
+    }
+    fn from_value(value: Value) -> Option<Self> {
+        if let Value::Float(value) = value {
+            Some(value as f32)
+        } else {
+            None
+        }
+    }
+}
+
+macro_rules! tween_type_seal {
+    ($ty:ty, $shape:ident) => {
+        impl TweenTypeSeal for $ty {
+            const SHAPE: ValueShape = ValueShape::$shape;
+            fn into_value(self) -> Value {
+                Value::$shape(self)
+            }
+            fn from_value(value: Value) -> Option<Self> {
+                if let Value::$shape(value) = value {
+                    Some(value)
+                } else {
+                    None
+                }
+            }
+        }
+    };
+}
+tween_type_seal!(Vec2, Vec2);
+tween_type_seal!(Vec3, Vec3);
+tween_type_seal!(Vec4, Vec4);
+tween_type_seal!(Quat, Quat);
+tween_type_seal!(Color, Color);
 
 /// Compile `clip` into its cached prepared representation ahead of playback.
 pub fn clip_prepare(clip: &TweenClip) -> Result<(), TweenError> {
     clip.prepare()
 }
 
+/// A tween service with room for `capacity` playbacks, for a world that
+/// installs its own rather than through [`crate::TweenPlugin::initialize`].
+pub fn tween_new(capacity: u32) -> Tween {
+    Tween::with_capacity(capacity.into()).expect("valid tween capacities")
+}
+
+/// Playback slots `tween` holds, live or free.
+pub fn tween_capacity(tween: &Tween) -> usize {
+    tween.capacity()
+}
+
+/// State of every live playback in `tween`, in storage order.
+pub fn tween_snapshots(tween: &Tween) -> impl ExactSizeIterator<Item = TweenSnapshot> + '_ {
+    tween.snapshots()
+}
+
+/// Encode `clip` in the tween asset format. Its targets and callbacks must all
+/// be symbolic.
+pub fn clip_serialize(clip: &TweenClip) -> Result<Vec<u8>, TweenError> {
+    clip.serialize()
+}
+
+/// Decode a clip from the tween asset format.
+pub fn clip_deserialize(bytes: &[u8]) -> Result<TweenClip, TweenError> {
+    TweenClip::deserialize(bytes)
+}
+
 /// Start playing `clip` on `world` with no symbolic bindings.
 pub fn clip_play(clip: &TweenClip, world: &mut World) -> Result<TweenHandle, TweenError> {
-    clip.play(world)
+    crate::runtime::play(world, clip, TweenBindings::empty())
 }
 
 /// Start playing `clip` on `world` with symbolic `bindings`.
@@ -42,7 +107,7 @@ pub fn clip_play_with(
     world: &mut World,
     bindings: &TweenBindings,
 ) -> Result<TweenHandle, TweenError> {
-    clip.play_with(world, bindings)
+    crate::runtime::play(world, clip, bindings)
 }
 
 /// Build a native world-callback clip node.
@@ -82,9 +147,10 @@ pub fn handle_on_terminated<'a>(
     handle.on_terminated(world, callback)
 }
 
-/// Whether `handle` refers to a live playback in `world`.
+/// Whether `handle` refers to a live playback in `world`, or one a script
+/// started that is not yet admitted.
 pub fn handle_is_active(handle: &TweenHandle, world: &World) -> bool {
-    handle.is_active(world)
+    crate::runtime::is_active(world, handle.id())
 }
 
 /// Snapshot the live playback state for `handle`, or `None` once retired.
@@ -94,42 +160,42 @@ pub fn handle_get_snapshot(handle: &TweenHandle, world: &World) -> Option<TweenS
 
 /// Pause `handle` in `world`.
 pub fn handle_pause(handle: &TweenHandle, world: &mut World) -> Result<(), TweenError> {
-    handle.pause(world)
+    crate::runtime::control(world, handle, Control::Pause)
 }
 
 /// Resume `handle` in `world`.
 pub fn handle_resume(handle: &TweenHandle, world: &mut World) -> Result<(), TweenError> {
-    handle.resume(world)
+    crate::runtime::control(world, handle, Control::Resume)
 }
 
 /// Kill `handle` in `world`.
 pub fn handle_kill(handle: &TweenHandle, world: &mut World) -> Result<(), TweenError> {
-    handle.kill(world)
+    crate::runtime::control(world, handle, Control::Terminate(TweenOutcome::Killed))
 }
 
 /// Cancel `handle` in `world`.
 pub fn handle_cancel(handle: &TweenHandle, world: &mut World) -> Result<(), TweenError> {
-    handle.cancel(world)
+    crate::runtime::control(world, handle, Control::Terminate(TweenOutcome::Canceled))
 }
 
 /// Complete `handle` immediately in `world`.
 pub fn handle_complete(handle: &TweenHandle, world: &mut World) -> Result<(), TweenError> {
-    handle.complete(world)
+    crate::runtime::control(world, handle, Control::Complete)
 }
 
 /// Seek `handle` to `seconds` in `world`.
 pub fn handle_seek(handle: &TweenHandle, world: &mut World, seconds: f64) -> Result<(), TweenError> {
-    handle.seek(world, seconds)
+    crate::runtime::control(world, handle, crate::handle::seek_control(seconds)?)
 }
 
 /// Set normalized progress `[0, 1]` on `handle` in `world`.
 pub fn handle_set_progress(handle: &TweenHandle, world: &mut World, progress: f64) -> Result<(), TweenError> {
-    handle.set_progress(world, progress)
+    crate::runtime::set_progress(world, handle, progress)
 }
 
 /// Set playback time scale on `handle` in `world`.
 pub fn handle_set_time_scale(handle: &TweenHandle, world: &mut World, time_scale: f32) -> Result<(), TweenError> {
-    handle.set_time_scale(world, time_scale)
+    crate::runtime::control(world, handle, crate::handle::time_scale_control(time_scale)?)
 }
 
 /// Construct a [`TweenId`] from session and arena slot identity.
@@ -242,7 +308,7 @@ pub fn sequence_insert_callback(
 
 /// Play `sequence` on `world`.
 pub fn sequence_play(sequence: &mut TweenSequence, world: &mut World) -> Result<TweenHandle, TweenError> {
-    sequence.play(world)
+    sequence.play_in_world(world, TweenBindings::empty())
 }
 
 /// Play `sequence` on `world` with symbolic `bindings`.
@@ -251,7 +317,7 @@ pub fn sequence_play_with(
     world: &mut World,
     bindings: &TweenBindings,
 ) -> Result<TweenHandle, TweenError> {
-    sequence.play_with(world, bindings)
+    sequence.play_in_world(world, bindings)
 }
 
 /// Play `sequence` on `world` and return an async wait handle.
@@ -260,7 +326,9 @@ pub fn sequence_play_async(
     world: &mut World,
     cancellation: Option<&TweenCancellationToken>,
 ) -> Result<TweenWait, TweenError> {
-    sequence.play_async(world, cancellation)
+    sequence
+        .play_in_world(world, TweenBindings::empty())?
+        .wait_async(world, cancellation)
 }
 
 /// Play `sequence` on `world` with symbolic `bindings` and return an async wait handle.
@@ -270,12 +338,12 @@ pub fn sequence_play_async_with(
     bindings: &TweenBindings,
     cancellation: Option<&TweenCancellationToken>,
 ) -> Result<TweenWait, TweenError> {
-    sequence.play_async_with(world, bindings, cancellation)
+    sequence.play_in_world(world, bindings)?.wait_async(world, cancellation)
 }
 
 /// Kill any active playback started by `sequence`.
 pub fn sequence_kill(sequence: &TweenSequence, world: &mut World) -> Result<(), TweenError> {
-    sequence.kill(world)
+    sequence.kill_in_world(world)
 }
 
 /// Kill and dispose `sequence` on `world`.

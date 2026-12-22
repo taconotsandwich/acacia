@@ -1,7 +1,7 @@
 use acacia_ecs::world::World;
 use acacia_events::{EngineEventQueue, EventBlock, EventId, FfiEngineEvent};
 
-use super::TweenRuntime;
+use super::Tween;
 
 pub(crate) fn is_tween_bridge_notification(record: &FfiEngineEvent) -> bool {
     matches!(
@@ -56,7 +56,7 @@ impl QueueReservation {
     }
 }
 
-impl TweenRuntime {
+impl Tween {
     /// Creation owns buffer growth. Provision an ordinary full retirement,
     /// including marker delivery and managed delegate-release records. Called
     /// once the new root is in the arena.

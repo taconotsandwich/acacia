@@ -34,10 +34,7 @@ fn malformed_times_values_and_types_never_claim_native_ownership() {
             let mut wire = position(entity);
             mutate(&mut wire);
             assert!(Lease::play(&wire, 1).is_err());
-            assert_eq!(
-                scope.with_mut(|world| world.resource::<TweenRuntime>().active_count()),
-                0
-            );
+            assert_eq!(scope.with_mut(|world| world.resource::<Tween>().active_count()), 0);
         }
         let lease = Lease::play(&position(entity), 1).unwrap();
         for dt in [f64::NAN, f64::INFINITY, -1.0] {
@@ -71,10 +68,7 @@ fn explicit_quaternion_start_keeps_w_and_normalizes_without_overflow() {
         );
         wire["nodes"][0]["from"] = serde_json::json!({"quat": [0, 0, 0, 0]});
         assert!(Lease::play(&wire, 2).is_err());
-        assert_eq!(
-            scope.with_mut(|world| world.resource::<TweenRuntime>().active_count()),
-            1
-        );
+        assert_eq!(scope.with_mut(|world| world.resource::<Tween>().active_count()), 1);
     })
     .unwrap();
 }

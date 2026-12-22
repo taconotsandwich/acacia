@@ -12,9 +12,7 @@ fn scripting_play_app_registers_tween_runtime() {
     RuntimePlayBackend::apply_project_engine_packages(&mut app, project.path(), &["acacia-tweening"]).unwrap();
 
     assert!(
-        app.world
-            .get_resource::<acacia_tween::runtime::TweenRuntime>()
-            .is_some(),
+        app.world.get_resource::<acacia_tween::Tween>().is_some(),
         "scripted editor play must install the native timeline used by C# TweenHandle APIs"
     );
     assert!(

@@ -4,7 +4,7 @@ use acacia_ffi_abi::Out;
 use acacia_scripting_core::{
     FfiEntity, StatusCode, domain_ffi::unregistered_domain_ffi_exports, ffi::world_ptr::enter_world,
 };
-use acacia_tween::{TweenPlugin, runtime::TweenRuntime};
+use acacia_tween::{Tween, TweenPlugin};
 use acacia_tween_ffi::{DOMAIN_FFI_EXPORTS, TweenIdFfi};
 use std::path::Path;
 

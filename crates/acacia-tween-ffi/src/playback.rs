@@ -236,7 +236,7 @@ pub unsafe extern "C" fn acacia_tween_clip_validate_definition(bytes: *const u8,
             Ok(bytes) => bytes,
             Err(err) => return report("bytes", err),
         };
-        acacia_tween::TweenClip::deserialize(bytes).map_or_else(status, |_| StatusCode::Ok)
+        acacia_tween::engine::clip_deserialize(bytes).map_or_else(status, |_| StatusCode::Ok)
     })
 }
 

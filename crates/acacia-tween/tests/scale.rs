@@ -6,7 +6,7 @@
 use acacia_benchmark_support::{ThreadCountingAllocator, counting_alloc::measure_memory_operations};
 use acacia_core::Entity;
 use acacia_ecs::{World, transform3d::Transform3D};
-use acacia_tween::engine::Tween;
+use acacia_tween::engine::WorldTween;
 use acacia_tween::*;
 use glam::{Quat, Vec3};
 use std::{hint::black_box, time::Instant};
@@ -81,7 +81,7 @@ fn with_curve(target: Entity, curve: &Curve<f32>) -> TweenClip {
 }
 
 fn all_params(world: &mut World, target: Entity) -> TweenHandle {
-    Tween::from_to(
+    WorldTween::from_to(
         world,
         TweenTarget::local_position_3d(target).unwrap(),
         Vec3::ZERO,
@@ -116,7 +116,7 @@ fn custom(world: &mut World) -> TweenHandle {
 }
 
 fn delay(world: &mut World) -> TweenHandle {
-    let handle = Tween::delay(world, LONG).unwrap();
+    let handle = WorldTween::delay(world, LONG).unwrap();
     acacia_tween::engine::handle_on_complete(&handle, world, |_| {
         black_box(());
     })
@@ -125,7 +125,7 @@ fn delay(world: &mut World) -> TweenHandle {
 }
 
 fn one_shot_sequence(world: &mut World, target: Entity) -> TweenHandle {
-    Tween::sequence(world)
+    WorldTween::sequence(world)
         .unwrap()
         .join(TweenTarget::local_position_3d(target).unwrap(), END, LONG, coexisting())
         .unwrap()
@@ -379,7 +379,7 @@ fn eased_curve() -> Curve<f32> {
 fn measure(case: &str, count: usize) -> Option<Record> {
     let play = |clip: TweenClip, world: &mut World| acacia_tween::engine::clip_play(&clip, world).unwrap();
     let one_line =
-        |world: &mut World, target: Entity| Tween::position(world, target, END, SHORT, coexisting()).unwrap();
+        |world: &mut World, target: Entity| WorldTween::position(world, target, END, SHORT, coexisting()).unwrap();
     Some(match case {
         "start" => starting(count, true, false, one_line),
         "start_tick" => starting(count, true, true, one_line),

@@ -1,7 +1,7 @@
 use acacia_audio::{AudioClip, AudioCommand, AudioMixerSettings, AudioPlayOptions, AudioVoiceId, engine::AudioState};
 use acacia_ecs::World;
 use acacia_ffi_abi::Out;
-use acacia_tween::engine::Tween;
+use acacia_tween::engine::WorldTween;
 use acacia_tween::{TweenClip, TweenError, TweenTarget};
 
 fn install(world: &mut World) -> (AudioVoiceId, crossbeam_channel::Receiver<AudioCommand>) {
@@ -20,7 +20,8 @@ fn raw_bridge_rejects_incompatible_adapter_types_values_and_ambiguous_descriptor
     let mut world = World::new();
     let (voice, _rx) = install(&mut world);
     let named = TweenClip::to(TweenTarget::<f32>::named("voice").unwrap(), 0., 1., Default::default()).unwrap();
-    let base: serde_json::Value = serde_json::from_slice(&named.serialize().unwrap()).unwrap();
+    let base: serde_json::Value =
+        serde_json::from_slice(&acacia_tween::engine::clip_serialize(&named).unwrap()).unwrap();
     for (case, expected) in [
         (0, TweenError::TypeMismatch),
         (1, TweenError::InvalidValue),
@@ -49,6 +50,6 @@ fn raw_bridge_rejects_incompatible_adapter_types_values_and_ambiguous_descriptor
         assert_ne!(status, StatusCode::Ok);
         assert_eq!(error, expected as u8);
         assert_eq!(id, acacia_tween_ffi::TweenIdFfi::default());
-        assert_eq!(Tween::active_count(&world), 0);
+        assert_eq!(WorldTween::active_count(&world), 0);
     }
 }

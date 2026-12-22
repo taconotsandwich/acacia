@@ -83,7 +83,7 @@ fn advance(world: &mut World, phase: TweenUpdatePhase) {
         // The next scheduled step retries from that state with its own delta.
         let error = super::advance(world, delta, clock, phase).err();
         let report = world
-            .get_resource_mut::<super::TweenRuntime>()
+            .get_resource_mut::<super::Tween>()
             .is_some_and(|runtime| runtime.scheduled_diagnostics[phase as usize * 2 + index].record(error, delta));
         if report {
             tracing::error!(
@@ -95,13 +95,13 @@ fn advance(world: &mut World, phase: TweenUpdatePhase) {
         }
     }
     let custom_clocks: smallvec::SmallVec<[acacia_core::ClockId; 4]> = world
-        .get_resource::<super::TweenRuntime>()
+        .get_resource::<super::Tween>()
         .map(|runtime| runtime.domain_order.custom_clocks().iter().copied().collect())
         .unwrap_or_default();
     #[cfg(feature = "ui")]
     let custom_clocks = {
         let mut custom_clocks = custom_clocks;
-        if let Some(runtime) = world.get_resource::<super::TweenRuntime>() {
+        if let Some(runtime) = world.get_resource::<super::Tween>() {
             runtime.ui_tracks.append_custom_clocks(&mut custom_clocks);
         }
         custom_clocks

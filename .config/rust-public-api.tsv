@@ -8202,8 +8202,6 @@ acacia-tween	Acacia.Engine	const	TweenClock	GAME		script
 acacia-tween	Acacia.Engine	const	TweenClock	REAL		script
 acacia-tween	Acacia.Engine	const	TweenId	INVALID		script
 acacia-tween	Acacia.Engine	const	TweenRepeat	ONCE		script
-acacia-tween	Acacia.Engine	const	TweenType	SHAPE		script
-acacia-tween	Acacia.Engine	const	TweenVector	DIMENSIONS		script
 acacia-tween	Acacia.Engine	data_enum	TweenClock			script
 acacia-tween	Acacia.Engine	enum	TweenAxis			script
 acacia-tween	Acacia.Engine	enum	TweenConflictPolicy			script
@@ -8229,6 +8227,16 @@ acacia-tween	Acacia.Engine	field	TweenSettings	update_phase		script
 acacia-tween	Acacia.Engine	field	TweenShakeSettings	damping		script
 acacia-tween	Acacia.Engine	field	TweenShakeSettings	frequency		script
 acacia-tween	Acacia.Engine	field	TweenShakeSettings	seed		script
+acacia-tween	Acacia.Engine	method	Tween	active_count	self	script
+acacia-tween	Acacia.Engine	method	Tween	color	self|fallible	script
+acacia-tween	Acacia.Engine	method	Tween	delay	self|fallible	script
+acacia-tween	Acacia.Engine	method	Tween	float	self|fallible	script
+acacia-tween	Acacia.Engine	method	Tween	kill_all	self|fallible	script
+acacia-tween	Acacia.Engine	method	Tween	position	self|fallible	script
+acacia-tween	Acacia.Engine	method	Tween	rotation	self|fallible	script
+acacia-tween	Acacia.Engine	method	Tween	scale	self|fallible	script
+acacia-tween	Acacia.Engine	method	Tween	to	self|fallible	script
+acacia-tween	Acacia.Engine	method	Tween	uniform_scale	self|fallible	script
 acacia-tween	Acacia.Engine	method	TweenBinding	byte_offset	self	script
 acacia-tween	Acacia.Engine	method	TweenBinding	field_path	self	script
 acacia-tween	Acacia.Engine	method	TweenBindings	bind_target	self|fallible	script
@@ -8236,13 +8244,12 @@ acacia-tween	Acacia.Engine	method	TweenBindings	new	assoc	script
 acacia-tween	Acacia.Engine	method	TweenClip	append	self|fallible	script
 acacia-tween	Acacia.Engine	method	TweenClip	callback	assoc|fallible	script
 acacia-tween	Acacia.Engine	method	TweenClip	delay	assoc|fallible	script
-acacia-tween	Acacia.Engine	method	TweenClip	deserialize	assoc|fallible	script
 acacia-tween	Acacia.Engine	method	TweenClip	duration	self	script
 acacia-tween	Acacia.Engine	method	TweenClip	from_to	assoc|fallible	script
 acacia-tween	Acacia.Engine	method	TweenClip	insert	self|fallible	script
 acacia-tween	Acacia.Engine	method	TweenClip	join	self|fallible	script
+acacia-tween	Acacia.Engine	method	TweenClip	play	self|fallible	script
 acacia-tween	Acacia.Engine	method	TweenClip	sequence	assoc	script
-acacia-tween	Acacia.Engine	method	TweenClip	serialize	self|fallible	script
 acacia-tween	Acacia.Engine	method	TweenClip	settings	self	script
 acacia-tween	Acacia.Engine	method	TweenClip	to	assoc|fallible	script
 acacia-tween	Acacia.Engine	method	TweenClip	with	self|fallible	script
@@ -8250,7 +8257,16 @@ acacia-tween	Acacia.Engine	method	TweenClock	clock_id	self|fallible	script
 acacia-tween	Acacia.Engine	method	TweenClock	named	assoc|fallible	script
 acacia-tween	Acacia.Engine	method	TweenEffects	punch	assoc|fallible	script
 acacia-tween	Acacia.Engine	method	TweenEffects	shake	assoc|fallible	script
+acacia-tween	Acacia.Engine	method	TweenHandle	cancel	self|fallible	script
+acacia-tween	Acacia.Engine	method	TweenHandle	complete	self|fallible	script
 acacia-tween	Acacia.Engine	method	TweenHandle	id	self	script
+acacia-tween	Acacia.Engine	method	TweenHandle	is_active	self	script
+acacia-tween	Acacia.Engine	method	TweenHandle	kill	self|fallible	script
+acacia-tween	Acacia.Engine	method	TweenHandle	pause	self|fallible	script
+acacia-tween	Acacia.Engine	method	TweenHandle	resume	self|fallible	script
+acacia-tween	Acacia.Engine	method	TweenHandle	seek	self|fallible	script
+acacia-tween	Acacia.Engine	method	TweenHandle	set_progress	self|fallible	script
+acacia-tween	Acacia.Engine	method	TweenHandle	set_time_scale	self|fallible	script
 acacia-tween	Acacia.Engine	method	TweenId	is_valid	self	script
 acacia-tween	Acacia.Engine	method	TweenRepeat	forever	assoc	script
 acacia-tween	Acacia.Engine	method	TweenRepeat	incremental	assoc|fallible	script
@@ -8262,6 +8278,8 @@ acacia-tween	Acacia.Engine	method	TweenSequence	append_interval	self|fallible	sc
 acacia-tween	Acacia.Engine	method	TweenSequence	create	assoc	script
 acacia-tween	Acacia.Engine	method	TweenSequence	insert	self|fallible	script
 acacia-tween	Acacia.Engine	method	TweenSequence	join	self|fallible	script
+acacia-tween	Acacia.Engine	method	TweenSequence	kill	self|fallible	script
+acacia-tween	Acacia.Engine	method	TweenSequence	play	self|fallible	script
 acacia-tween	Acacia.Engine	method	TweenSequence	to_clip	self|fallible	script
 acacia-tween	Acacia.Engine	method	TweenSequence	with	self|fallible	script
 acacia-tween	Acacia.Engine	method	TweenSettings	evaluate	self	script
@@ -8288,8 +8306,7 @@ acacia-tween	Acacia.Engine	method	TweenTarget	world_rotation_2d	assoc|fallible	s
 acacia-tween	Acacia.Engine	method	TweenTarget	world_rotation_3d	assoc|fallible	script
 acacia-tween	Acacia.Engine	method	TweenTarget	world_scale_2d	assoc|fallible	script
 acacia-tween	Acacia.Engine	method	TweenTarget	world_scale_3d	assoc|fallible	script
-acacia-tween	Acacia.Engine	method	TweenType	from_value	trait|fallible	script
-acacia-tween	Acacia.Engine	method	TweenType	into_value	trait	script
+acacia-tween	Acacia.Engine	struct	Tween			script
 acacia-tween	Acacia.Engine	struct	TweenBinding			script
 acacia-tween	Acacia.Engine	struct	TweenBindings			script
 acacia-tween	Acacia.Engine	struct	TweenClip			script
@@ -8303,10 +8320,7 @@ acacia-tween	Acacia.Engine	struct	TweenSequence			script
 acacia-tween	Acacia.Engine	struct	TweenSettings		pub_fields=ease,curve,repeat,delay,time_scale,clock,update_phase,conflict	script
 acacia-tween	Acacia.Engine	struct	TweenShakeSettings		pub_fields=frequency,damping,seed	script
 acacia-tween	Acacia.Engine	struct	TweenTarget			script
-acacia-tween	Acacia.Engine	trait	TweenEffectValue			script
-acacia-tween	Acacia.Engine	trait	TweenRgba			script
 acacia-tween	Acacia.Engine	trait	TweenType			script
-acacia-tween	Acacia.Engine	trait	TweenVector			script
 acacia-tween	Acacia.Engine	variant	TweenAxis	X	unit	script
 acacia-tween	Acacia.Engine	variant	TweenAxis	Y	unit	script
 acacia-tween	Acacia.Engine	variant	TweenAxis	Z	unit	script
