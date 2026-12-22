@@ -1,5 +1,3 @@
-use std::fmt;
-
 use super::{
     CompletenessInputError, CompletenessInventory, CompletenessSubject, ConfigurationIdentity, WorkspaceSubject,
     validated_label,
@@ -69,31 +67,14 @@ impl CompletenessInventory {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum CompletenessInventoryParseError {
-    Json(serde_json::Error),
-    Input(CompletenessInputError),
+    #[error("invalid completeness inventory JSON: {0}")]
+    Json(#[source] serde_json::Error),
+    #[error("{0}")]
+    Input(#[source] CompletenessInputError),
+    #[error("completeness inventory JSON is not canonically encoded")]
     Noncanonical,
-}
-
-impl fmt::Display for CompletenessInventoryParseError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Json(error) => write!(formatter, "invalid completeness inventory JSON: {error}"),
-            Self::Input(error) => error.fmt(formatter),
-            Self::Noncanonical => formatter.write_str("completeness inventory JSON is not canonically encoded"),
-        }
-    }
-}
-
-impl std::error::Error for CompletenessInventoryParseError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Json(error) => Some(error),
-            Self::Input(error) => Some(error),
-            Self::Noncanonical => None,
-        }
-    }
 }
 
 fn validate_workspace_subject(subject: &WorkspaceSubject) -> Result<(), CompletenessInputError> {

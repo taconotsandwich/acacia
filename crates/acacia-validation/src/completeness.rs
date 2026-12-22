@@ -428,7 +428,8 @@ impl CompletenessReport {
     }
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
+#[error("completeness inventory {field} `{value}` is empty or noncanonical")]
 pub struct CompletenessInputError {
     field: &'static str,
     value: String,
@@ -445,18 +446,6 @@ impl CompletenessInputError {
         &self.value
     }
 }
-
-impl fmt::Display for CompletenessInputError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "completeness inventory {} `{}` is empty or noncanonical",
-            self.field, self.value
-        )
-    }
-}
-
-impl std::error::Error for CompletenessInputError {}
 
 fn validated_label(field: &'static str, value: String) -> Result<String, CompletenessInputError> {
     let canonical = !value.trim().is_empty()

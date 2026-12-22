@@ -1,4 +1,4 @@
-use std::{collections::BTreeMap, fmt};
+use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
@@ -77,7 +77,8 @@ impl ValidationCatalog {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("validation catalog contains {} issue(s)", .issues.len())]
 pub struct CatalogValidationError {
     issues: Vec<CatalogIssue>,
 }
@@ -87,14 +88,6 @@ impl CatalogValidationError {
         &self.issues
     }
 }
-
-impl fmt::Display for CatalogValidationError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "validation catalog contains {} issue(s)", self.issues.len())
-    }
-}
-
-impl std::error::Error for CatalogValidationError {}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CatalogIssue {

@@ -1,5 +1,3 @@
-use std::fmt;
-
 use crate::{EvidenceDigest, MutationId, NegativeControlId};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -126,7 +124,8 @@ pub enum EvidenceIssue {
     },
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("evidence bundle contains {} issue(s)", .issues.len())]
 pub struct EvidenceValidationError {
     pub(crate) issues: Vec<EvidenceIssue>,
 }
@@ -136,14 +135,6 @@ impl EvidenceValidationError {
         &self.issues
     }
 }
-
-impl fmt::Display for EvidenceValidationError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "evidence bundle contains {} issue(s)", self.issues.len())
-    }
-}
-
-impl std::error::Error for EvidenceValidationError {}
 
 pub(crate) fn finish_validation(issues: Vec<EvidenceIssue>) -> Result<(), EvidenceValidationError> {
     if issues.is_empty() {
