@@ -7,6 +7,7 @@ use crate::core::auth::ClientData;
 use crate::core::clock::Instant;
 use crate::core::error::NetError;
 use crate::core::join_ticket::JoinTicketIdentity;
+use crate::core::link::LinkConditions;
 use crate::core::runtime::{NetCommand, NetRuntimeHandle, RuntimeOwner};
 use crate::core::transport::TransportConfig;
 #[cfg(any(feature = "quic", feature = "websocket"))]
@@ -373,6 +374,12 @@ impl NetSession {
     /// Close a connection. `NetEvent::Disconnected` follows.
     pub fn disconnect(&self, conn: ConnectionId) -> Result<(), NetError> {
         self.runtime.send(NetCommand::Disconnect(conn))
+    }
+
+    /// Simulate `conditions` for the messages the driver sends and receives
+    /// from now on, until the session ends.
+    pub(crate) fn set_link_conditions(&self, conditions: LinkConditions) -> Result<(), NetError> {
+        self.runtime.send(NetCommand::SetLinkConditions(conditions))
     }
 
     /// W8.5 fix A5: cancel a pending `connect`. If the handshake has not

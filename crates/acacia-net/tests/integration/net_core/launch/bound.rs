@@ -1,7 +1,6 @@
 //! What a session listens on, and the launch values it publishes.
 
 use super::*;
-use acacia_net::NetworkEndpoint;
 use acacia_net::engine::{loopback_transport, session_status};
 
 #[cfg(feature = "quic")]
@@ -20,19 +19,6 @@ fn app_with_launch_values() -> App {
     let mut app = app();
     app.add_resource(LaunchValues::default());
     app
-}
-
-fn options(listen: &str) -> NetworkServerOptions {
-    server_options(&[("net.listen", listen), ("net.quic.identity", "dev")]).expect("the launch values are complete")
-}
-
-/// Start a server on `listen`, and return what it bound.
-fn listen(app: &App, listen: &str) -> Vec<NetworkEndpoint> {
-    let session = app.world.resource::<NetSession>();
-    session
-        .start_server_with_options(options(listen), START_TIMEOUT)
-        .expect("the server starts");
-    session.bound_endpoints()
 }
 
 /// The keys and values published since the last call.

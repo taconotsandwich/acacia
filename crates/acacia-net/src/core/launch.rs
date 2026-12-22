@@ -16,7 +16,7 @@ use zeroize::Zeroizing;
 
 #[cfg(feature = "quic")]
 use crate::core::auth::NetworkCredentials;
-use crate::core::error::NetError;
+use crate::core::error::{NetError, needs};
 use crate::core::join_ticket::JoinTicketAuthenticator;
 use crate::core::net::{NetSession, SessionGeneration};
 #[cfg(feature = "quic")]
@@ -185,10 +185,6 @@ impl NetworkClientOptions {
             credentials,
         })
     }
-}
-
-fn needs(key: &str, form: &str) -> NetError {
-    NetError::Transport(format!("launch key `{key}` needs {form}"))
 }
 
 fn required<'a>(values: &'a LaunchValues, key: &str, form: &str) -> Result<&'a str, NetError> {

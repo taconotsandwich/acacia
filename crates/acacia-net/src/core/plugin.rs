@@ -14,12 +14,14 @@
 //!   - if `feature = "tap"`: register `RawTap` as a resource
 //!   - register `NetEvent` with `app.add_event::<NetEvent>()`
 //!   - install the systems:
-//!       * `EarlyUpdate` -> `"net_drain"`: drain inbound into inbox queues
-//!         and emit `NetEvent` lifecycle events.
+//!       * `EarlyUpdate` -> `"net_drain"`: give a session that started its link
+//!         conditions, drain inbound into inbox queues and emit `NetEvent`
+//!         lifecycle events.
 //!       * `EarlyUpdate` -> `"net_publish_bound"`, after `"net_drain"`: publish
 //!         the endpoints a session bound as launch values.
-//!       * `LateUpdate`  -> `"net_flush"`: tick the runtime to push any
-//!         engine-thread-enqueued sends onto the wire.
+//!       * `LateUpdate`  -> `"net_flush"`: give a session that started its link
+//!         conditions, and tick the runtime to push any engine-thread-enqueued
+//!         sends onto the wire.
 
 use std::any::TypeId;
 use std::marker::PhantomData;
@@ -33,6 +35,7 @@ use crate::core::channel::ChannelKind;
 use crate::core::error::NetError;
 #[cfg(any(feature = "quic", feature = "websocket"))]
 use crate::core::launch;
+use crate::core::link;
 use crate::core::message::{NetInbox, NetMessage};
 use crate::core::net::{NetEvent, NetSession, publish_net_event_to_queue};
 use crate::core::runtime::{self, NetRuntimeHandle};
@@ -282,6 +285,7 @@ fn do_build(app: &mut App, state: PluginState) {
         shutdown_owner.shutdown().map_err(Into::into)
     });
 
+    app.add_resource(link::ConditionedGeneration::default());
     install_drain(app, handle.clone(), owner.clone());
     #[cfg(any(feature = "quic", feature = "websocket"))]
     install_bound_publish(app);
@@ -296,6 +300,7 @@ fn install_drain(app: &mut App, handle: NetRuntimeHandle, owner: Arc<runtime::Ru
     // We use exclusive systems so we can: pump the runtime, then push
     // NetEvent lifecycle events into the world.
     app.add_exclusive_system_to_set(Phase::EarlyUpdate, "net_drain", move |world| {
+        link::apply_launch_conditions(world);
         owner.pump();
         let events = handle.drain_events();
         if !events.is_empty() {
@@ -334,7 +339,8 @@ fn install_flush(app: &mut App, _handle: NetRuntimeHandle, owner: Arc<runtime::R
     // The flush system pumps once more so any sends issued during Update /
     // LateUpdate make it onto the wire in this tick. We register it as a
     // named system set "net_flush" inside LateUpdate.
-    app.add_exclusive_system_to_set(Phase::LateUpdate, "net_flush", move |_world| {
+    app.add_exclusive_system_to_set(Phase::LateUpdate, "net_flush", move |world| {
+        link::apply_launch_conditions(world);
         owner.pump();
     });
     app.schedule

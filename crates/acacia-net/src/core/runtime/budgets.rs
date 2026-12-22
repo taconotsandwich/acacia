@@ -79,6 +79,10 @@ pub(super) const INBOX_QUEUE_CAPACITY: usize = 1_024;
 /// commands. Count-bounded control commands consume zero byte budget.
 pub(super) const COMMAND_QUEUE_BYTE_CAPACITY: usize = 64 * 1024 * 1024;
 
+/// Bytes that may wait in each direction of a simulated link, for all its
+/// connections together.
+pub(super) const LINK_QUEUE_BYTE_CAPACITY: usize = 64 * 1024 * 1024;
+
 /// A typed inbox may retain one protocol-maximum frame; all typed inboxes in a
 /// session share a 64 MiB encoded-wire budget.
 pub(super) const TYPED_INBOX_BYTE_CAPACITY: usize = crate::core::limits::MAX_APPLICATION_PAYLOAD_BYTES;

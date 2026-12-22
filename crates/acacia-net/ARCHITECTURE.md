@@ -25,7 +25,8 @@ Package: `acacia-networking`. Zone: runtime.
 | `src/core/plugin.rs` | `NetPlugin`: per-type senders and inboxes; installs `net_drain`, `net_publish_bound` and `net_flush` |
 | `src/core/runtime.rs`, `src/core/runtime/` | The network driver and its bounded command, inbox and event queues |
 | `src/core/transport/` | `TransportConfig`, `NetworkEndpoint`, `NetworkListener`, `NetworkServerOptions`, `NetworkClientOptions`, `WebSocketServerSecurity`, QUIC, WebSocket, loopback |
-| `src/core/launch.rs` | The `net.*` launch keys: `from_launch` of `NetworkServerOptions` and `NetworkClientOptions`, and the bound endpoints `net_publish_bound` publishes |
+| `src/core/launch.rs` | The launch keys that configure a start: `from_launch` of `NetworkServerOptions` and `NetworkClientOptions`, and the bound endpoints `net_publish_bound` publishes |
+| `src/core/link.rs`, `src/core/runtime/driver/link.rs` | The `net.sim.*` launch keys, and the latency, jitter and loss the driver simulates from them |
 | `codec`, `message`, `channel`, `sender` | `FrameHeader`, `ReplicationCodecError`, and postcard payloads; `MessageTypeId`, `NetMessage`, `NetInbox`; `ChannelKind`; `Sender` |
 | `src/core/auth.rs`, `join_ticket` | `AuthHandler`, `NetworkCredentials`; ACJT tickets (HMAC-SHA256, replay cache) |
 | `authority` | `NetworkOwner`, `NetworkAuthorityScope`, `NetworkValidator` (covers components and Rust scripts, not C# script state), `AuthorityPlugin` (`net_validate`) |
@@ -33,8 +34,7 @@ Package: `acacia-networking`. Zone: runtime.
 | `replication` | The typed path: `ReplicatedTypeId`, ticks, acks, `ReplicationPlugin` (`net_sync`), `ReplicationApplied` |
 | `ecs_ir_server`, `ecs_ir_client`, `ecs_ir_wire`, `ecs_ir_runtime` | The ECS-IR path: server emission, client apply, wire types, the plugin |
 | `src/replication/bridge.rs`, `native_transport` | `ReplicationBridgeSession` (bounded batch leases) and the native carrier of its batches |
-| `interpolation` | `SnapshotBuffer`, `RenderClock`, `InterpolationPlugin` (`net_interp`), `InterpolationIngestError` |
-| `prediction` | `PredictionPlugin`, `ServerPredictionPlugin`, `PredictionReplicationBridge` |
+| `interpolation`, `prediction` | `SnapshotBuffer`, `RenderClock`, `InterpolationPlugin` (`net_interp`), `InterpolationIngestError`; `PredictionPlugin`, `ServerPredictionPlugin`, `PredictionReplicationBridge` |
 | `core::wire`, `core::net_serializable` | NetWire payloads, RPC shapes, per-payload entity mappings and recursion depth |
 | `rpc` | Script RPCs: `RpcTarget`, `queue_script_rpc`, `take_script_rpc`, `ScriptRpcInbox`, `RpcContext` |
 | `inspection`, `plugins` | The `acacia.net` inspection provider, which `NetPlugin` registers; `AllPlugins` |
@@ -84,10 +84,10 @@ Package: `acacia-networking`. Zone: runtime.
 3. The driver is inert until a start builds an endpoint; `NetPlugin` opens
    no socket, no launch key starts a session, and an unconfigured transport
    fails closed. `same_thread` pumps the driver inside `net_drain`.
-4. Every queue is bounded: 4096 commands within a 64 MiB byte budget,
-   1024 records per typed inbox, `ENGINE_EVENT_QUEUE_CAPACITY` events,
-   and the `MAX_REPLICATION_BRIDGE_BATCHES` family. A payload is at most
-   `MAX_APPLICATION_PAYLOAD_BYTES`.
+4. Every queue is bounded: 4096 commands within 64 MiB, 1024 records per typed
+   inbox, `ENGINE_EVENT_QUEUE_CAPACITY` events, 64 MiB of simulated-link messages
+   per direction and the `MAX_REPLICATION_BRIDGE_BATCHES` family. A payload is at
+   most `MAX_APPLICATION_PAYLOAD_BYTES`.
 5. Ids hash names (xxh64), never `TypeId`, so peers built apart and C#
    compute the same message and replicated type ids.
 6. Each `NetInbox<T>` has one consumer. Replication drains its inbox and
@@ -101,6 +101,9 @@ Package: `acacia-networking`. Zone: runtime.
 9. The verifier that accepts any certificate exists only with
    `insecure-skip-verify` or in tests; the `smoke` example requires it.
 10. A launch value can be a secret: its error names the key, never the value.
+11. The `net.sim.*` launch keys are read once per session start and simulated in
+    the driver, for every transport and role. C# WebSocket clients do not use
+    this driver: only the server side of their connection simulates.
 
 ## Dependencies
 
@@ -109,10 +112,9 @@ Package: `acacia-networking`. Zone: runtime.
   `script-replication`: `acacia-node`, `acacia-loader`,
   `acacia-scripting-core`, `acacia-script-fields`, `acacia-script-time`;
   `acacia-script-host` with `native-script-replication`.
-- `postcard`, `serde`, `flume`, `xxhash-rust`, `hmac`, `sha2`; `quinn`,
-  `rustls`, `rcgen`, `webpki-roots`, `tokio`, `base64` with `quic`;
-  `tokio-tungstenite`, `tokio-rustls` with `websocket`; `lz4_flex` with
-  `compress`.
+- `postcard`, `serde`, `flume`, `xxhash-rust`, `hmac`, `sha2`; `quinn`, `rustls`,
+  `rcgen`, `webpki-roots`, `tokio`, `base64` with `quic`; `tokio-tungstenite`,
+  `tokio-rustls` with `websocket`; `lz4_flex` with `compress`.
 - Dependents: `acacia-net-ffi`; `acacia` (`networking`); `acacia-runtime`
   (`acacia-networking`), which adds `NetPlugin`, `InterestPlugin` and
   `EcsIrReplicationPlugin` in its `src/plugins/base/domain.rs`.
@@ -120,9 +122,8 @@ Package: `acacia-networking`. Zone: runtime.
 ## Features
 
 - `default`: every game-layer module plus `quic` and `websocket`.
-- `replication`, `prediction`, `authority`, `rpc`: one module each;
-  `interpolation` implies `replication`, `interest` implies
-  `script-replication`.
+- `replication`, `prediction`, `authority`, `rpc`: one module each; `interpolation`
+  implies `replication`, `interest` implies `script-replication`.
 - `script-replication`: the ECS-IR path; `native-script-replication`
   adds `acacia-script-host` and `network_methods`, `server_rpc` and
   `client_rpc` (whose expansions name `acacia-script-rs`, a dev-dependency).
@@ -134,9 +135,8 @@ Package: `acacia-networking`. Zone: runtime.
 
 ## Testing
 
-- `src/tests/` per module; `tests/integration/main.rs` holds a module per
-  area, those of the shared layers over `script_support`: a replicated script
-  and its loopback sessions.
+- `src/tests/` per module; `tests/integration/main.rs` holds a module per area.
+  The shared layers use `script_support`: a replicated script over loopback.
 - `tests/native_script_rpc.rs` needs `native-script-replication`.
 - Benches `replication_sparse`, `replication_delta_dense`,
   `authority_validation`; the `smoke` example.

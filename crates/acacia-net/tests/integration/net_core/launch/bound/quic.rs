@@ -1,32 +1,12 @@
-use std::time::Instant;
-
 use super::*;
 use crate::net_core::Numbered;
 use acacia_net::{
-    ConnectionId, JoinTicketIssuer, NetEvent, NetworkClientOptions, NetworkCredentials, NetworkListener,
-    NetworkTransportKind, QuicClientTrust, QuicLocalDevelopmentIdentity, TransportConfig,
+    NetEvent, NetworkClientOptions, NetworkListener, NetworkTransportKind, QuicClientTrust,
+    QuicLocalDevelopmentIdentity, TransportConfig,
 };
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 
 const PIN_KEY: &str = "net.quic.pin";
-
-/// An app that can send and receive `Numbered`, and its sender.
-fn peer(values: LaunchValues) -> (App, Sender<Numbered>) {
-    let mut app = App::new();
-    let plugin = NetPlugin::new().same_thread();
-    let sender = plugin.bidir::<Numbered>(ChannelKind::ReliableOrdered);
-    app.add_plugin(plugin);
-    app.add_resource(values);
-    (app, sender.get())
-}
-
-/// Credentials of a new join ticket, because the server redeems each one once.
-fn credentials() -> NetworkCredentials {
-    JoinTicketIssuer::new(signing_key(), AUDIENCE)
-        .and_then(|issuer| issuer.issue([1; 16], Duration::from_secs(60), &[]))
-        .expect("a join ticket")
-        .create_credentials()
-}
 
 fn value(app: &App, key: &str) -> String {
     app.world
@@ -36,32 +16,10 @@ fn value(app: &App, key: &str) -> String {
         .to_owned()
 }
 
-/// Update both apps until `poll` finds what it looks for.
-fn drive<T>(server: &mut App, client: &mut App, mut poll: impl FnMut(&App, &App) -> Option<T>) -> T {
-    let deadline = Instant::now() + START_TIMEOUT;
-    loop {
-        server.update();
-        client.update();
-        if let Some(found) = poll(server, client) {
-            return found;
-        }
-        assert!(Instant::now() < deadline, "nothing happened in {START_TIMEOUT:?}");
-        std::thread::sleep(Duration::from_millis(5));
-    }
-}
-
 /// Whether the client's dial ended in a connection, once it ended.
 fn dialed(client: &App) -> Option<bool> {
     let events = client.world.read_events::<NetEvent>()?;
     events.first().map(|event| matches!(event, NetEvent::Connected { .. }))
-}
-
-fn received(app: &App) -> Option<(ConnectionId, u32)> {
-    app.world
-        .resource::<NetInbox<Numbered>>()
-        .drain()
-        .pop()
-        .map(|(from, _, message)| (from, message.n))
 }
 
 /// Whether a client with `trust` connects to `server` at `endpoint`.
@@ -73,7 +31,7 @@ fn connects(server: &mut App, endpoint: &NetworkEndpoint, quic_trust: QuicClient
         .start_client_with_options(NetworkClientOptions {
             endpoint: endpoint.clone(),
             quic_trust,
-            credentials: credentials(),
+            credentials: ticket().create_credentials(),
         })
         .expect("the client starts");
     drive(server, &mut client, |_, client| dialed(client))
@@ -81,16 +39,18 @@ fn connects(server: &mut App, endpoint: &NetworkEndpoint, quic_trust: QuicClient
 
 #[test]
 fn a_client_connects_with_the_values_a_server_published() {
-    let (mut server, reply) = peer(LaunchValues::default());
+    let (mut server, reply) = peer(NetPlugin::new().same_thread(), LaunchValues::default());
     listen(&server, LISTENER);
     server.update();
 
-    let (mut client, send) = peer(launch_values(&[
+    let values = launch_values(&[
         ("net.connect", &value(&server, BOUND_KEY)),
         ("net.quic.trust", &format!("pin:{}", value(&server, PIN_KEY))),
-    ]));
-    let options = NetworkClientOptions::from_launch(&client.world.resource::<LaunchValues>(), credentials())
-        .expect("the published values configure a client");
+    ]);
+    let (mut client, send) = peer(NetPlugin::new().same_thread(), values);
+    let options =
+        NetworkClientOptions::from_launch(&client.world.resource::<LaunchValues>(), ticket().create_credentials())
+            .expect("the published values configure a client");
     let conn = client
         .world
         .resource::<NetSession>()
@@ -150,7 +110,7 @@ fn a_client_that_pins_another_certificate_is_refused() {
             &format!("pin:{}", URL_SAFE_NO_PAD.encode(other.certificate_der())),
         ),
     ]);
-    let options = NetworkClientOptions::from_launch(&values, credentials()).unwrap();
+    let options = NetworkClientOptions::from_launch(&values, ticket().create_credentials()).unwrap();
 
     assert!(!connects(&mut server, &options.endpoint, options.quic_trust));
 }

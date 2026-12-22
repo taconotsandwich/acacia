@@ -97,7 +97,7 @@ pub(crate) fn decode_internal_control(
     header: &FrameHeader,
     payload: &[u8],
 ) -> Result<Option<InternalControlFrame>, NetError> {
-    if header.flags & FLAG_INTERNAL_CONTROL == 0 {
+    if !header.is_internal_control() {
         return Ok(None);
     }
     if header.flags != FLAG_INTERNAL_CONTROL {
@@ -268,6 +268,13 @@ pub struct FrameHeader {
     pub channel: ChannelKind,
     pub type_id: MessageTypeId,
     pub payload_len: u32,
+}
+
+impl FrameHeader {
+    /// Whether the frame is a control record of the runtime, not a user message.
+    pub(crate) const fn is_internal_control(&self) -> bool {
+        self.flags & FLAG_INTERNAL_CONTROL != 0
+    }
 }
 
 /// Try to decode one frame header from the front of a buffer. Returns

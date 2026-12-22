@@ -27,6 +27,7 @@ use crate::core::clock::Instant;
 use crate::core::codec::FrameHeader;
 #[cfg(test)]
 use crate::core::error::NetError;
+use crate::core::link::LinkConditions;
 use crate::core::message::MessageTypeId;
 #[cfg(test)]
 use crate::core::message::NetMessage;
@@ -46,6 +47,7 @@ mod raw_inbox;
 
 #[cfg(feature = "tap")]
 use budgets::TypedWireBudget;
+use driver::SimulatedLink;
 pub(crate) use owner::create;
 #[cfg(any(feature = "script-bridge", feature = "script-replication"))]
 use raw_inbox::RawInboxBudget;
@@ -105,6 +107,8 @@ pub(crate) enum NetCommand {
     /// already established, this is a no-op (use `Disconnect` instead).
     CancelConnect(ConnectionId),
     Disconnect(ConnectionId),
+    /// Simulate these conditions for the messages queued behind this command.
+    SetLinkConditions(LinkConditions),
     Send {
         conn: ConnectionId,
         channel: ChannelKind,
@@ -124,7 +128,8 @@ impl NetCommand {
             | Self::Stop(_)
             | Self::Connect { .. }
             | Self::CancelConnect(_)
-            | Self::Disconnect(_) => 0,
+            | Self::Disconnect(_)
+            | Self::SetLinkConditions(_) => 0,
         }
     }
 }
@@ -207,6 +212,9 @@ struct ErasedInboxHandle {
 pub(crate) struct NetDriver {
     factory: EndpointFactory,
     transport: Option<ActiveTransport>,
+    /// Stands between the driver and `transport` while a session simulates
+    /// link conditions.
+    link: Option<SimulatedLink>,
     /// Map engine-side `ConnectionId` <-> transport-side opaque ids.
     eng_to_tport: HashMap<ConnectionId, u64>,
     tport_to_eng: HashMap<u64, ConnectionId>,
@@ -270,6 +278,7 @@ impl std::fmt::Debug for NetCommand {
             NetCommand::Connect { addr, .. } => write!(f, "Connect({addr})"),
             NetCommand::CancelConnect(c) => write!(f, "CancelConnect({c:?})"),
             NetCommand::Disconnect(c) => write!(f, "Disconnect({c:?})"),
+            NetCommand::SetLinkConditions(conditions) => write!(f, "SetLinkConditions({conditions:?})"),
             NetCommand::Send { conn, channel, bytes } => {
                 write!(f, "Send(conn={conn:?}, ch={channel:?}, {} bytes)", bytes.len())
             }

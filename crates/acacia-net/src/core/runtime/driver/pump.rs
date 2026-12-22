@@ -11,6 +11,10 @@ use super::super::{CANCELLED_CONNECT_TTL, NetCommand, NetDriver};
 impl NetDriver {
     /// One pump tick. Returns `false` when the driver should exit.
     pub(crate) fn pump(&mut self) -> bool {
+        self.pump_at(Instant::now())
+    }
+
+    pub(super) fn pump_at(&mut self, now: Instant) -> bool {
         if self.shared.shutdown_requested.load(Ordering::Acquire) {
             while let Ok(command) = self.cmd_rx.try_recv() {
                 release_bytes(&self.shared.command_bytes, command.queued_bytes());
@@ -26,7 +30,6 @@ impl NetDriver {
         // W9 S-H4: TTL-evict stale cancellation markers so a buggy
         // caller looping `cancel_connect(random_id)` cannot grow the
         // set without bound.
-        let now = Instant::now();
         self.cancelled_connects
             .retain(|_, inserted_at| now.duration_since(*inserted_at) < CANCELLED_CONNECT_TTL);
 
@@ -169,9 +172,7 @@ impl NetDriver {
                     let was_pending = self.pending_connects.remove(&eng_id);
                     if let Some(tp) = self.eng_to_tport.remove(&eng_id) {
                         self.tport_to_eng.remove(&tp);
-                        if let Some(transport) = self.transport.as_mut() {
-                            transport.disconnect(tp);
-                        }
+                        self.close_transport_connection(tp);
                     } else if was_pending {
                         // Connect issued but no transport mapping yet:
                         // mark cancellation so the Connected event drops it.
@@ -185,12 +186,11 @@ impl NetDriver {
                 }
                 NetCommand::Disconnect(conn) => {
                     self.record_stats(|stats| stats.disconnect_commands += 1);
-                    if let Some(tp) = self.eng_to_tport.get(&conn).copied()
-                        && let Some(transport) = self.transport.as_mut()
-                    {
-                        transport.disconnect(tp);
+                    if let Some(tp) = self.eng_to_tport.get(&conn).copied() {
+                        self.close_transport_connection(tp);
                     }
                 }
+                NetCommand::SetLinkConditions(conditions) => self.set_link_conditions(conditions),
                 NetCommand::Send { conn, channel, bytes } => {
                     self.record_stats(|stats| stats.send_commands += 1);
                     if self.client_authority_conn == Some(conn)
@@ -204,15 +204,12 @@ impl NetDriver {
                     }
                     if let Some(tp) = self.eng_to_tport.get(&conn).copied() {
                         let len = bytes.len() as u64;
-                        match self.transport.as_mut() {
-                            Some(transport) => match transport.send(tp, channel, bytes) {
-                                Ok(()) => self.record_stats(|stats| {
-                                    stats.frames_sent += 1;
-                                    stats.bytes_sent += len;
-                                }),
-                                Err(error) => self.report_error(Some(conn), error),
-                            },
-                            None => self.report_error(Some(conn), TransportError::Closed),
+                        match self.transmit(now, tp, channel, bytes) {
+                            Ok(()) => self.record_stats(|stats| {
+                                stats.frames_sent += 1;
+                                stats.bytes_sent += len;
+                            }),
+                            Err(error) => self.report_error(Some(conn), error),
                         }
                     } else {
                         self.report_error(Some(conn), TransportError::UnknownConnection(format!("{conn:?}")));
@@ -231,20 +228,19 @@ impl NetDriver {
                         .collect();
                     for (eng, tp) in targets {
                         let len = bytes.len() as u64;
-                        match self.transport.as_mut() {
-                            Some(transport) => match transport.send(tp, channel, bytes.clone()) {
-                                Ok(()) => self.record_stats(|stats| {
-                                    stats.frames_sent += 1;
-                                    stats.bytes_sent += len;
-                                }),
-                                Err(error) => self.report_error(Some(eng), error),
-                            },
-                            None => self.report_error(Some(eng), TransportError::Closed),
+                        match self.transmit(now, tp, channel, bytes.clone()) {
+                            Ok(()) => self.record_stats(|stats| {
+                                stats.frames_sent += 1;
+                                stats.bytes_sent += len;
+                            }),
+                            Err(error) => self.report_error(Some(eng), error),
                         }
                     }
                 }
             }
         }
+
+        self.transmit_due(now);
 
         // 2) Poll the transport.
         let mut events = Vec::new();
@@ -252,6 +248,7 @@ impl NetDriver {
             let mut ctx = TransportContext::new(&mut events, Duration::from_millis(0));
             transport.poll(&mut ctx);
         }
+        let events = self.receive_due(now, events);
 
         // 3) Dispatch events.
         for ev in events {
@@ -281,20 +278,16 @@ impl NetDriver {
                     if self.cancelled_connects.remove(&eng).is_some() {
                         if let Some(tp) = self.eng_to_tport.remove(&eng) {
                             self.tport_to_eng.remove(&tp);
-                            if let Some(transport) = self.transport.as_mut() {
-                                transport.disconnect(tp);
-                            }
+                            self.close_transport_connection(tp);
                         }
                         continue;
                     }
                     let status = self.session_status();
                     if accepted && matches!(status.role, SessionRole::Server | SessionRole::Host) {
-                        if let Err(error) = self.send_client_identity_assignment(tp, eng) {
+                        if let Err(error) = self.send_client_identity_assignment(now, tp, eng) {
                             self.eng_to_tport.remove(&eng);
                             self.tport_to_eng.remove(&tp);
-                            if let Some(transport) = self.transport.as_mut() {
-                                transport.disconnect(tp);
-                            }
+                            self.close_transport_connection(tp);
                             self.report_error(
                                 Some(eng),
                                 TransportError::Backend(format!(
@@ -360,6 +353,7 @@ impl NetDriver {
             && self.pending_connects.is_empty()
         {
             self.transport = None;
+            self.link = None;
             self.active_generation = None;
             self.client_authority_conn = None;
             self.pending_client_connected = None;

@@ -1,23 +1,13 @@
 use super::*;
-use acacia_net::{
-    JoinTicketIssuer, NetworkClientOptions, NetworkCredentials, NetworkEndpoint, QuicClientTrust,
-    QuicLocalDevelopmentIdentity,
-};
+use acacia_net::{NetworkClientOptions, QuicClientTrust, QuicLocalDevelopmentIdentity};
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use std::path::PathBuf;
 
 const LISTEN: (&str, &str) = ("net.listen", "quic://127.0.0.1:0,quic://127.0.0.1:0");
 const CONNECT: (&str, &str) = ("net.connect", "quic://localhost:7777");
 
-fn credentials() -> NetworkCredentials {
-    JoinTicketIssuer::new(signing_key(), AUDIENCE)
-        .and_then(|issuer| issuer.issue([1; 16], Duration::from_secs(60), &[]))
-        .expect("a join ticket")
-        .create_credentials()
-}
-
 fn client_options(pairs: &[(&str, &str)]) -> Result<NetworkClientOptions, NetError> {
-    NetworkClientOptions::from_launch(&launch_values(pairs), credentials())
+    NetworkClientOptions::from_launch(&launch_values(pairs), ticket().create_credentials())
 }
 
 /// The trust as its debug text, the only view of the policy it holds.

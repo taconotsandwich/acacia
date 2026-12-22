@@ -8,14 +8,18 @@ use crate::core::transport::EndpointFactory;
 use super::{NetCommand, NetDriver, RuntimeShared};
 
 mod inbound;
+mod link;
 mod pump;
 mod session;
+
+pub(super) use link::SimulatedLink;
 
 impl NetDriver {
     pub(crate) fn new(factory: EndpointFactory, cmd_rx: Receiver<NetCommand>, shared: Arc<RuntimeShared>) -> Self {
         Self {
             factory,
             transport: None,
+            link: None,
             eng_to_tport: HashMap::new(),
             tport_to_eng: HashMap::new(),
             cmd_rx,

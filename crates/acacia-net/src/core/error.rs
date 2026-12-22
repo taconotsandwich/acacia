@@ -34,6 +34,12 @@ pub enum NetError {
     FrameTooLarge(usize),
 }
 
+/// The error for a launch value that does not have the form its key takes. It
+/// names the key and the form, never the value: a launch value can be a secret.
+pub(crate) fn needs(key: &str, form: &str) -> NetError {
+    NetError::Transport(format!("launch key `{key}` needs {form}"))
+}
+
 /// Reason a connection terminated. Surfaced via `NetEvent::Disconnected`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DisconnectReason {
