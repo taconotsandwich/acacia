@@ -16,7 +16,6 @@ use acacia_net::core::transport::loopback::LoopbackFabric;
 use acacia_net::interest::{InterestConfig, InterestPlugin, InterestTracker};
 use acacia_net::interpolation::InterpolationPlugin;
 use acacia_net::replication::{ECS_IR_EMIT_SET, EcsIrReplicationPlugin, EcsIrReplicationStatus, ReplicationPlugin};
-use acacia_net::rpc::RpcPlugin;
 use acacia_net::{AllPlugins, NetPlugin, SessionRole};
 
 use crate::script_support::session::{ScriptSession, Side};
@@ -71,7 +70,6 @@ fn all_plugins_late_update_marker_order_is_canonical() {
         interest: Some(InterestPlugin::new(tracker)),
         replication: Some(rep),
         interpolation: Some(InterpolationPlugin::new()),
-        rpc: Some(RpcPlugin::server(&NetPlugin::new())),
     });
 
     // Install ordering log + peer marker systems AFTER AllPlugins so

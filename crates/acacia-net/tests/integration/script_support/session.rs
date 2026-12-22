@@ -1,6 +1,6 @@
-//! A server and a client app that replicate script state over a loopback session.
+//! A server app and the client apps that replicate script state with it over loopback sessions.
 
-use std::net::SocketAddr;
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 
 use acacia_app::App;
 use acacia_net::core::transport::loopback::LoopbackFabric;
@@ -10,8 +10,14 @@ use acacia_net::{NetPlugin, NetSession};
 
 use super::*;
 
+const SERVER_ADDRESS: SocketAddr = address(1);
+
 /// The most ticks one exchange may take before a test gives up on it.
 const MAX_TICKS: usize = 50;
+
+const fn address(port: u16) -> SocketAddr {
+    SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), port)
+}
 
 /// One end of a session: an app around a script fixture's world.
 pub(crate) struct Side {
@@ -44,10 +50,27 @@ impl Side {
         }
     }
 
+    fn start_server(fabric: &LoopbackFabric, install: impl FnOnce(&mut App)) -> Self {
+        let mut server = Self::new(fabric, SERVER_ADDRESS, install);
+        server
+            .app
+            .world
+            .resource::<NetSession>()
+            .start_server(SERVER_ADDRESS)
+            .unwrap();
+        server.app.update();
+        server
+    }
+
     pub(crate) fn spawn(&mut self, health: i32) -> Entity {
         let entity = self.app.world.spawn();
         write_player(&mut self.app.world, self.component, entity, player(health));
         entity
+    }
+
+    /// Attaches every script that waits for it, as the runtime does at the end of a frame.
+    pub(crate) fn attach_scripts(&mut self) {
+        attach_scripts(&mut self.app.world, &self.registry);
     }
 
     pub(crate) fn read(&self, entity: Entity) -> Player {
@@ -62,12 +85,53 @@ impl Side {
         write_player(&mut self.app.world, self.component, entity, value);
     }
 
+    /// Ticks a client, then attaches the scripts its new replicas brought.
+    fn tick_client(&mut self) {
+        self.app.update();
+        self.attach_scripts();
+    }
+
     fn connections(&self) -> Vec<ConnectionId> {
         self.app.world.resource::<NetSession>().connections()
     }
 
     fn peer_ready(&self, peer: ConnectionId) -> bool {
         self.app.world.resource::<EcsIrReplicationStatus>().peer_ready(peer)
+    }
+}
+
+/// A client that joined a server, and how each end names the other.
+pub(crate) struct Client {
+    pub(crate) side: Side,
+    /// The client, as the server names it.
+    pub(crate) conn: ConnectionId,
+    /// The server, as the client names it.
+    pub(crate) upstream: ConnectionId,
+}
+
+impl Client {
+    /// Joins `server` from `port` and ticks both until each is ready to exchange script state.
+    fn join(fabric: &LoopbackFabric, port: u16, server: &mut Side, install: impl FnOnce(&mut App)) -> Self {
+        let mut side = Side::new(fabric, address(port), install);
+        let earlier = server.connections();
+        side.app
+            .world
+            .resource::<NetSession>()
+            .start_client(SERVER_ADDRESS)
+            .unwrap();
+        for _ in 0..MAX_TICKS {
+            server.app.update();
+            side.tick_client();
+            let joined = server.connections().into_iter().find(|conn| !earlier.contains(conn));
+            if let (Some(conn), [upstream]) = (joined, &side.connections()[..])
+                && server.peer_ready(conn)
+                && side.peer_ready(*upstream)
+            {
+                let upstream = *upstream;
+                return Self { side, conn, upstream };
+            }
+        }
+        panic!("the loopback session was not ready after {MAX_TICKS} ticks");
     }
 }
 
@@ -86,43 +150,19 @@ impl ScriptSession {
     /// network plugin and script replication, where the runtime adds them.
     pub(crate) fn connect(install_server: impl FnOnce(&mut App), install_client: impl FnOnce(&mut App)) -> Self {
         let fabric = LoopbackFabric::new();
-        let server_address = SocketAddr::from(([127, 0, 0, 1], 1));
-        let client_address = SocketAddr::from(([127, 0, 0, 1], 2));
-        let mut server = Side::new(&fabric, server_address, install_server);
-        let mut client = Side::new(&fabric, client_address, install_client);
-        server
-            .app
-            .world
-            .resource::<NetSession>()
-            .start_server(server_address)
-            .unwrap();
-        server.app.update();
-        client
-            .app
-            .world
-            .resource::<NetSession>()
-            .start_client(server_address)
-            .unwrap();
-        for _ in 0..MAX_TICKS {
-            tick(&mut server, &mut client);
-            if let ([conn], [upstream]) = (&server.connections()[..], &client.connections()[..])
-                && server.peer_ready(*conn)
-                && client.peer_ready(*upstream)
-            {
-                let (conn, upstream) = (*conn, *upstream);
-                return Self {
-                    server,
-                    client,
-                    conn,
-                    upstream,
-                };
-            }
+        let mut server = Side::start_server(&fabric, install_server);
+        let Client { side, conn, upstream } = Client::join(&fabric, 2, &mut server, install_client);
+        Self {
+            server,
+            client: side,
+            conn,
+            upstream,
         }
-        panic!("the loopback session was not ready after {MAX_TICKS} ticks");
     }
 
     pub(crate) fn tick(&mut self) {
-        tick(&mut self.server, &mut self.client);
+        self.server.app.update();
+        self.client.tick_client();
     }
 
     /// Ticks until `condition` holds, and says whether it did.
@@ -136,22 +176,50 @@ impl ScriptSession {
 
     /// The client's live replica of a server entity.
     pub(crate) fn replica(&self, entity: Entity) -> Option<Entity> {
-        let network_id = self
-            .server
-            .app
-            .world
-            .resource::<NetworkEntityRegistry>()
-            .id_for(entity)?;
-        self.client
-            .app
-            .world
-            .resource::<NetworkEntityMappings>()
-            .resolve(self.upstream, network_id)
+        replica(&self.server, &self.client, self.upstream, entity)
     }
 }
 
-fn tick(server: &mut Side, client: &mut Side) {
-    server.app.update();
-    client.app.update();
-    attach_scripts(&mut client.app.world, &client.registry);
+/// A server and several clients, each ready to exchange script state with it.
+pub(crate) struct ScriptParty {
+    pub(crate) server: Side,
+    pub(crate) clients: Vec<Client>,
+}
+
+impl ScriptParty {
+    pub(crate) fn connect(clients: u16) -> Self {
+        let fabric = LoopbackFabric::new();
+        let mut server = Side::start_server(&fabric, |_| {});
+        let clients = (0..clients)
+            .map(|index| Client::join(&fabric, 2 + index, &mut server, |_| {}))
+            .collect();
+        Self { server, clients }
+    }
+
+    /// Ticks until `condition` holds, and says whether it did.
+    #[must_use]
+    pub(crate) fn pump_until(&mut self, mut condition: impl FnMut(&Self) -> bool) -> bool {
+        (0..MAX_TICKS).any(|_| {
+            self.server.app.update();
+            for client in &mut self.clients {
+                client.side.tick_client();
+            }
+            condition(self)
+        })
+    }
+
+    /// One client's live replica of a server entity.
+    pub(crate) fn replica(&self, client: usize, entity: Entity) -> Option<Entity> {
+        let client = &self.clients[client];
+        replica(&self.server, &client.side, client.upstream, entity)
+    }
+}
+
+fn replica(server: &Side, client: &Side, upstream: ConnectionId, entity: Entity) -> Option<Entity> {
+    let network_id = server.app.world.resource::<NetworkEntityRegistry>().id_for(entity)?;
+    client
+        .app
+        .world
+        .resource::<NetworkEntityMappings>()
+        .resolve(upstream, network_id)
 }

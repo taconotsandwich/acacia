@@ -189,11 +189,6 @@ fn mapped_client_entity(server: &App, client: &App, server_entity: Entity) -> Op
 mod buffer;
 mod fanout;
 mod lifecycle;
-#[cfg(all(
-    feature = "authority",
-    feature = "interest",
-    feature = "native-script-replication",
-    feature = "rpc"
-))]
+#[cfg(all(feature = "authority", feature = "interest", feature = "native-script-replication"))]
 mod ordering;
 mod runtime;

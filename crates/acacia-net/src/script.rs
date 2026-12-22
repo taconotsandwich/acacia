@@ -1,8 +1,6 @@
 //! Script-facing API re-exports.
 
 pub use crate::ChannelKind;
-#[cfg(feature = "rpc")]
-pub use crate::ClientRpc;
 pub use crate::ConnectionId;
 pub use crate::DisconnectReason;
 pub use crate::IssuedJoinTicket;
@@ -34,8 +32,6 @@ pub use crate::RpcTarget;
 pub use crate::Sender;
 #[cfg(any(feature = "quic", feature = "websocket"))]
 pub use crate::ServerListeners;
-#[cfg(feature = "rpc")]
-pub use crate::ServerRpc;
 pub use crate::SessionRole;
 pub use crate::TransportConfig;
 #[cfg(feature = "websocket")]
@@ -48,8 +44,6 @@ pub use crate::core::wire::NetWire;
 pub use crate::interest::NetworkInterest;
 #[cfg(feature = "interest")]
 pub use crate::interest::NetworkVisibility;
-#[cfg(feature = "native-script-replication")]
-pub use crate::network_methods;
 #[cfg(all(feature = "replication", feature = "script-replication"))]
 pub use crate::replication::identity::NetworkIdentity;
 #[cfg(all(feature = "replication", feature = "script-replication"))]
@@ -62,3 +56,5 @@ pub use crate::replication::network_clock::NetworkTime;
 pub use crate::rpc::RpcContext;
 #[cfg(all(feature = "rpc", feature = "script-replication"))]
 pub use crate::rpc::RpcPhase;
+#[cfg(feature = "native-script-replication")]
+pub use crate::{client_rpc, network_methods, server_rpc};

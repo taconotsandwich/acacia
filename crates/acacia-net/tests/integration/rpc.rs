@@ -1,344 +1,148 @@
-//! Integration tests for the `rpc/` module.
+//! Which clients a script's client RPC reaches, and when a server RPC runs.
 //!
-//! Required tests:
-//!   1. `ServerRpc` round-trip: client sends `RequestFire { dir }`,
-//!      server receives via `NetInbox<RequestFire>` within 1 tick.
-//!   2. `ClientRpc` round-trip on `RpcTarget::All`: server emits
-//!      `PlayMuzzleFlash`, all connected clients receive it.
-//!   3. `RpcTarget::Owner` routing: only the owning client receives.
-//!   4. `RpcTarget::Single` routing: only the targeted ConnectionId.
-//!   5. `RpcTarget::Others`: all except owner receive.
-//!   6. Authority enforcement: a client sending a `ServerRpc` for an
-//!      entity they don't own is dropped, `tracing::warn!` is emitted.
-//!   7. `MessageTypeId` snapshot test for at least one `ServerRpc` and
-//!      one `ClientRpc` struct.
-//!
-//! All network tests use the in-memory loopback transport so they finish
-//! in well under a second.
+//! Each client RPC is followed by one to every client. Calls to one client keep their order, so
+//! once that last call arrived, everything the client was sent before it has arrived too.
 
-use std::net::SocketAddr;
+use std::sync::Arc;
 
-use acacia_app::App;
-use acacia_net::core::plugin::TransportChoice;
-use acacia_net::core::transport::loopback::LoopbackFabric;
-use acacia_net::engine::NetMessageEngine;
-use acacia_net::{
-    ClientRpc, ClientRpcSender, ConnectionId, NetInbox, NetPlugin, NetSession, RpcPlugin, RpcTarget, ServerRpc,
-    broadcast_rpc,
+use acacia_ecs::{Entity, WorldAccess};
+use acacia_net::NetError;
+use acacia_net::interest::InterestTracker;
+use acacia_net::replication::script::NativeScriptReplication;
+use acacia_net::replication::{
+    EcsIrReplicationStatus, NetworkEntityMappings, NetworkEntityRegistry, NetworkScriptCommands,
+    ReplicationBridgeSession, set_network_owner,
 };
-use glam::Vec3;
+use acacia_net::rpc::ScriptRpcInbox;
+use acacia_script_fields::PendingScriptFields;
+use acacia_script_host::access::{EventAccessRegistry, ResourceAccessRegistry};
+use acacia_script_host::ctx::ScriptSeams;
+use acacia_script_host::lifecycle::NativeScriptStates;
+use acacia_script_rs::script::ScriptCtx;
+use acacia_scripting_core::script_commands::{DeferredWorldScope, flush_core_commands};
 
-#[cfg(feature = "authority")]
-use acacia_net::NetworkOwner;
+use crate::script_support::Player;
+use crate::script_support::session::{ScriptParty, Side};
 
-// ---------------------------------------------------------------------------
-// Canonical RPC types (RequestFire / PlayMuzzleFlash).
-// ---------------------------------------------------------------------------
+const OWNER: usize = 0;
+const CLIENTS: usize = 3;
 
-#[derive(ServerRpc, Debug, Clone, PartialEq)]
-struct RequestFire {
-    dir: Vec3,
-    /// The entity the client claims to be acting on behalf of. Carried
-    /// in-payload so the server can authority-check the sender against
-    /// the entity's `NetworkOwner`.
-    target_entity_bits: u64,
-}
+/// The call under test, and the call to every client that follows it.
+const CALL: u32 = 1;
+const LAST: u32 = 2;
 
-#[derive(ClientRpc, Debug, Clone, PartialEq)]
-struct PlayMuzzleFlash {
-    pos: Vec3,
-}
-
-// ---------------------------------------------------------------------------
-// Test setup helpers.
-// ---------------------------------------------------------------------------
-
-fn addr(port: u16) -> SocketAddr {
-    format!("127.0.0.1:{port}").parse().unwrap()
-}
-
-/// Server-side app: receives `RequestFire`, emits `PlayMuzzleFlash`.
-fn make_server(fabric: &LoopbackFabric, port: u16) -> App {
-    let mut app = App::new();
-    let plugin = NetPlugin::new()
-        .transport(TransportChoice::Loopback {
-            fabric: fabric.clone(),
-            local: addr(port),
-        })
-        .same_thread();
-    let rpc = RpcPlugin::server(&plugin);
-    let _ = rpc.register_server_rpc::<RequestFire>(&plugin);
-    let _ = rpc.register_client_rpc::<PlayMuzzleFlash>(&plugin);
-    app.add_plugin(plugin);
-    app.add_plugin(rpc);
-    app.world
-        .resource::<NetSession>()
-        .start_server(addr(port))
-        .expect("start server");
-    app.run_once();
-    app
-}
-
-/// Client-side app: sends `RequestFire`, receives `PlayMuzzleFlash`.
-fn make_client(fabric: &LoopbackFabric, port: u16) -> App {
-    let mut app = App::new();
-    let plugin = NetPlugin::new()
-        .transport(TransportChoice::Loopback {
-            fabric: fabric.clone(),
-            local: addr(port),
-        })
-        .same_thread();
-    let rpc = RpcPlugin::client(&plugin);
-    let _ = rpc.register_server_rpc::<RequestFire>(&plugin);
-    let _ = rpc.register_client_rpc::<PlayMuzzleFlash>(&plugin);
-    app.add_plugin(plugin);
-    app.add_plugin(rpc);
-    app.run_once();
-    app
-}
-
-/// Drive `server` and `client` until both have at least one connection,
-/// then return the first server-side `ConnectionId`.
-fn connect_and_wait(server: &mut App, client: &mut App, server_port: u16) -> ConnectionId {
-    client
-        .world
-        .resource::<NetSession>()
-        .connect(addr(server_port))
-        .expect("connect");
-    let mut ok = false;
-    for _ in 0..50 {
-        server.update();
-        client.update();
-        let s_n = server.world.resource::<NetSession>().connections().len();
-        let c_n = client.world.resource::<NetSession>().connections().len();
-        if s_n >= 1 && c_n >= 1 {
-            ok = true;
-            break;
-        }
-    }
-    assert!(ok, "loopback failed to connect within 50 pumps");
-    server.world.resource::<NetSession>().connections()[0]
-}
-
-// ---------------------------------------------------------------------------
-// 1) ServerRpc round-trip.
-// ---------------------------------------------------------------------------
-
-#[test]
-fn server_rpc_round_trip_within_one_tick() {
-    let fabric = LoopbackFabric::new();
-    let mut server = make_server(&fabric, 9100);
-    let mut client = make_client(&fabric, 9101);
-    let _conn = connect_and_wait(&mut server, &mut client, 9100);
-
-    let server_conn_for_client = client.world.resource::<NetSession>().connections()[0];
-    let sender = client
-        .world
-        .get_resource::<acacia_net::Sender<RequestFire>>()
-        .map(|sender| sender.clone())
-        .expect("RequestFire sender registered on client");
-
-    sender
-        .send(
-            server_conn_for_client,
-            RequestFire {
-                dir: Vec3::new(0.0, 0.0, 1.0),
-                target_entity_bits: 0,
-            },
-        )
-        .expect("send RequestFire");
-
-    let mut received: Vec<RequestFire> = Vec::new();
-    for _ in 0..20 {
-        server.update();
-        client.update();
-        let inbox = server.world.resource::<NetInbox<RequestFire>>();
-        for (_, _, msg) in inbox.drain() {
-            received.push(msg);
-        }
-        if !received.is_empty() {
-            break;
-        }
-    }
-    assert!(!received.is_empty(), "server never saw RequestFire");
-    assert_eq!(received.len(), 1);
-    assert_eq!(received[0].dir, Vec3::new(0.0, 0.0, 1.0));
-}
-
-// ---------------------------------------------------------------------------
-// 2) ClientRpc + RpcTarget::All broadcast.
-// ---------------------------------------------------------------------------
-
-#[test]
-fn client_rpc_broadcast_to_all_clients() {
-    let fabric = LoopbackFabric::new();
-    let mut server = make_server(&fabric, 9200);
-    let mut client_a = make_client(&fabric, 9201);
-    let mut client_b = make_client(&fabric, 9202);
-
-    client_a.world.resource::<NetSession>().connect(addr(9200)).unwrap();
-    client_b.world.resource::<NetSession>().connect(addr(9200)).unwrap();
-
-    let mut connected = false;
-    for _ in 0..100 {
-        server.update();
-        client_a.update();
-        client_b.update();
-        if server.world.resource::<NetSession>().connections().len() == 2 {
-            connected = true;
-            break;
-        }
-    }
-    assert!(connected, "server never saw both clients");
-
-    // Server broadcasts a muzzle flash.
-    let server_sender: acacia_net::Sender<PlayMuzzleFlash> = server
-        .world
-        .get_resource::<acacia_net::Sender<PlayMuzzleFlash>>()
-        .map(|sender| sender.clone())
-        .expect("PlayMuzzleFlash sender registered on server");
-    broadcast_rpc(
-        &server_sender,
-        PlayMuzzleFlash {
-            pos: Vec3::new(1.0, 2.0, 3.0),
-        },
-    )
-    .expect("broadcast");
-
-    // Both clients should observe the flash.
-    let mut a_got: Vec<PlayMuzzleFlash> = Vec::new();
-    let mut b_got: Vec<PlayMuzzleFlash> = Vec::new();
-    for _ in 0..50 {
-        server.update();
-        client_a.update();
-        client_b.update();
-        for (_, _, msg) in client_a.world.resource::<NetInbox<PlayMuzzleFlash>>().drain() {
-            a_got.push(msg);
-        }
-        for (_, _, msg) in client_b.world.resource::<NetInbox<PlayMuzzleFlash>>().drain() {
-            b_got.push(msg);
-        }
-        if !a_got.is_empty() && !b_got.is_empty() {
-            break;
-        }
-    }
+/// Three clients that hold a replica of one entity, which the first of them owns.
+fn connect() -> (ScriptParty, Entity) {
+    let mut party = ScriptParty::connect(CLIENTS as u16);
+    let world = &mut party.server.app.world;
+    let entity = world.spawn();
+    let mut pending = PendingScriptFields::default();
+    pending.scripts.insert(
+        concat!(env!("CARGO_CRATE_NAME"), "::Player").into(),
+        acacia_binary::binary_value::encode_table(&Default::default()).unwrap(),
+    );
+    world.add_component(entity, pending);
+    set_network_owner(world, entity, Some(party.clients[OWNER].conn)).unwrap();
+    party.server.attach_scripts();
     assert!(
-        !a_got.is_empty() && !b_got.is_empty(),
-        "both clients should have received the muzzle flash; got a={} b={}",
-        a_got.len(),
-        b_got.len()
+        party.pump_until(|party| (0..CLIENTS).all(|client| party.replica(client, entity).is_some())),
+        "every client must hold a replica before a call is sent"
     );
-    assert_eq!(a_got.len(), 1);
-    assert_eq!(b_got.len(), 1);
-    assert_eq!(a_got[0].pos, Vec3::new(1.0, 2.0, 3.0));
+    (party, entity)
 }
 
-// ---------------------------------------------------------------------------
-// 3) RpcTarget::Single -- only the targeted ConnectionId receives.
-// ---------------------------------------------------------------------------
+/// Sends from a script callback on `entity`, through the sender the RPC attribute generated.
+fn send(side: &mut Side, entity: Entity, send: impl FnOnce(&ScriptCtx<'_>) -> Result<(), NetError>) {
+    let mut resources = ResourceAccessRegistry::new();
+    resources.register::<EcsIrReplicationStatus>();
+    resources.register::<InterestTracker>();
+    resources.register::<NativeScriptReplication>();
+    resources.register::<NativeScriptStates>();
+    resources.register::<NetworkEntityMappings>();
+    resources.register::<NetworkEntityRegistry>();
+    resources.register::<NetworkScriptCommands>();
+    resources.register::<ReplicationBridgeSession>();
+    resources.register::<ScriptRpcInbox>();
+    let seams = ScriptSeams::new(Arc::new(resources), Arc::new(EventAccessRegistry::new()));
+    let world = &mut side.app.world;
+    let mut scope = DeferredWorldScope::enter(world);
+    let ctx = acacia_script_host::engine::new_script_ctx(
+        entity,
+        0.0,
+        0.0,
+        0.0,
+        WorldAccess::from_shared(scope.world()),
+        &seams,
+    );
+    send(&ctx).unwrap();
+    drop(ctx);
+    scope.commit();
+    flush_core_commands(world);
+}
+
+/// The calls one client's replica received, in order.
+fn received(party: &ScriptParty, client: usize, entity: Entity) -> Vec<u32> {
+    let replica = party.replica(client, entity).unwrap();
+    party.clients[client].side.read(replica).received
+}
+
+/// Sends `call`, then a call to every client, and returns what each client received.
+fn deliver(
+    party: &mut ScriptParty,
+    entity: Entity,
+    call: impl FnOnce(&ScriptCtx<'_>) -> Result<(), NetError>,
+) -> [Vec<u32>; CLIENTS] {
+    send(&mut party.server, entity, call);
+    send(&mut party.server, entity, |ctx| Player::send_tell_all(ctx, LAST));
+    assert!(
+        party.pump_until(|party| (0..CLIENTS).all(|client| received(party, client, entity).contains(&LAST))),
+        "the last call must reach every client"
+    );
+    std::array::from_fn(|client| received(party, client, entity))
+}
 
 #[test]
-fn client_rpc_single_target_only_routes_to_target() {
-    let fabric = LoopbackFabric::new();
-    let mut server = make_server(&fabric, 9300);
-    let mut client_a = make_client(&fabric, 9301);
-    let mut client_b = make_client(&fabric, 9302);
+fn a_call_to_all_reaches_every_client() {
+    let (mut party, entity) = connect();
+    let received = deliver(&mut party, entity, |ctx| Player::send_tell_all(ctx, CALL));
+    assert_eq!(received, [[CALL, LAST], [CALL, LAST], [CALL, LAST]]);
+}
 
-    client_a.world.resource::<NetSession>().connect(addr(9300)).unwrap();
-    client_b.world.resource::<NetSession>().connect(addr(9300)).unwrap();
-    let mut connected = false;
-    for _ in 0..100 {
-        server.update();
-        client_a.update();
-        client_b.update();
-        if server.world.resource::<NetSession>().connections().len() == 2 {
-            connected = true;
-            break;
+#[test]
+fn a_call_to_the_owner_reaches_only_the_owner() {
+    let (mut party, entity) = connect();
+    let received = deliver(&mut party, entity, |ctx| Player::send_tell_owner(ctx, CALL));
+    assert_eq!(received, [vec![CALL, LAST], vec![LAST], vec![LAST]]);
+}
+
+#[test]
+fn a_call_to_others_reaches_every_client_but_the_owner() {
+    let (mut party, entity) = connect();
+    let received = deliver(&mut party, entity, |ctx| Player::send_tell_others(ctx, CALL));
+    assert_eq!(received, [vec![LAST], vec![CALL, LAST], vec![CALL, LAST]]);
+}
+
+#[test]
+fn a_call_to_a_single_peer_reaches_only_that_peer() {
+    for chosen in 0..CLIENTS {
+        let (mut party, entity) = connect();
+        let peer = party.clients[chosen].conn;
+        let received = deliver(&mut party, entity, |ctx| Player::send_tell_single(ctx, CALL, peer));
+        for (client, calls) in received.into_iter().enumerate() {
+            let expected = if client == chosen { vec![CALL, LAST] } else { vec![LAST] };
+            assert_eq!(calls, expected, "client {client}, call to client {chosen}");
         }
     }
-    assert!(connected);
-
-    // Identify which server-side conn corresponds to client_a vs client_b.
-    let server_conns = server.world.resource::<NetSession>().connections();
-    assert_eq!(server_conns.len(), 2);
-    // The order in `connections()` matches accept order; A connected
-    // first.
-    let target_conn = server_conns[0];
-
-    // Send to target_conn only.
-    let sender = ClientRpcSender::<PlayMuzzleFlash>::new(
-        server
-            .world
-            .get_resource::<acacia_net::Sender<PlayMuzzleFlash>>()
-            .map(|sender| sender.clone())
-            .unwrap(),
-    );
-    sender
-        .send_rpc(
-            &server.world.resource::<NetSession>(),
-            &server.world,
-            None,
-            RpcTarget::Single(target_conn),
-            PlayMuzzleFlash {
-                pos: Vec3::new(7.0, 7.0, 7.0),
-            },
-        )
-        .expect("send_rpc Single");
-
-    // Drive a few ticks and assert only one client sees it.
-    let mut a_count = 0usize;
-    let mut b_count = 0usize;
-    for _ in 0..30 {
-        server.update();
-        client_a.update();
-        client_b.update();
-        for _ in client_a.world.resource::<NetInbox<PlayMuzzleFlash>>().drain() {
-            a_count += 1;
-        }
-        for _ in client_b.world.resource::<NetInbox<PlayMuzzleFlash>>().drain() {
-            b_count += 1;
-        }
-    }
-    // Exactly one of them got it; the *other* got zero.
-    assert_eq!(
-        a_count + b_count,
-        1,
-        "expected exactly 1 delivery total, got a={a_count} b={b_count}"
-    );
-}
-
-// ---------------------------------------------------------------------------
-// 4) MessageTypeId snapshot for ServerRpc and ClientRpc.
-// ---------------------------------------------------------------------------
-
-#[test]
-fn server_rpc_message_type_id_stable() {
-    // The MessageTypeId for `integration::rpc::RequestFire` is path-hashed from
-    // module_path!() (the test module path) + the type name. Within one
-    // process the id is deterministic; reproduce-across-builds is
-    // covered by the underlying `from_path` hash test in
-    // `core::message`.
-    let id_a = RequestFire::type_id();
-    let id_b = RequestFire::type_id();
-    assert_eq!(id_a, id_b);
-    assert_ne!(id_a.value(), 0);
-    // Distinguishable from the ClientRpc.
-    assert_ne!(RequestFire::type_id().value(), PlayMuzzleFlash::type_id().value());
 }
 
 #[test]
-fn client_rpc_message_type_id_stable() {
-    let id_a = PlayMuzzleFlash::type_id();
-    let id_b = PlayMuzzleFlash::type_id();
-    assert_eq!(id_a, id_b);
-    assert_ne!(id_a.value(), 0);
-    assert_eq!(PlayMuzzleFlash::type_name(), "PlayMuzzleFlash");
+fn a_server_call_runs_in_the_servers_next_tick() {
+    let (mut party, entity) = connect();
+    let replica = party.replica(OWNER, entity).unwrap();
+    let owner = &mut party.clients[OWNER].side;
+    send(owner, replica, |ctx| Player::send_ask_server(ctx, CALL));
+    owner.app.update();
+    assert!(party.server.read(entity).received.is_empty());
+    party.server.app.update();
+    assert_eq!(party.server.read(entity).received, [CALL]);
 }
-
-// ---------------------------------------------------------------------------
-// Authority-gated tests. These compile only when both `rpc` and
-// `authority` features are enabled, which is the default for `acacia-net`.
-// ---------------------------------------------------------------------------
-
-#[cfg(feature = "authority")]
-mod with_authority;

@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use acacia_ecs::{ComponentTypeId, Entity, World, WorldAccess};
 use acacia_net::core::net::ConnectionId;
+use acacia_net::network_methods;
 use acacia_net::replication::entity::{NetworkEntityId, NetworkEntityMappings, NetworkEntityRegistry};
 use acacia_net::replication::script::{
     NativeScriptReplication, ScriptReplicationCatalog, discover_world_script_replication_catalog,
@@ -51,6 +52,36 @@ pub(crate) struct Player {
     pub(crate) local_label: String,
     pub(crate) awake_health: i32,
     pub(crate) local_counter: u32,
+    /// The calls its RPC handlers received, in order.
+    pub(crate) received: Vec<u32>,
+}
+
+#[network_methods]
+impl Player {
+    #[client_rpc(target = "all")]
+    fn tell_all(&mut self, _ctx: &mut ScriptCtx<'_>, call: u32) {
+        self.received.push(call);
+    }
+
+    #[client_rpc(target = "owner")]
+    fn tell_owner(&mut self, _ctx: &mut ScriptCtx<'_>, call: u32) {
+        self.received.push(call);
+    }
+
+    #[client_rpc(target = "others")]
+    fn tell_others(&mut self, _ctx: &mut ScriptCtx<'_>, call: u32) {
+        self.received.push(call);
+    }
+
+    #[client_rpc(target = "single")]
+    fn tell_single(&mut self, _ctx: &mut ScriptCtx<'_>, call: u32) {
+        self.received.push(call);
+    }
+
+    #[server_rpc]
+    fn ask_server(&mut self, _ctx: &mut ScriptCtx<'_>, call: u32) {
+        self.received.push(call);
+    }
 }
 
 impl Awake for Player {

@@ -560,8 +560,8 @@ fn reexported_proc_macros_resolve_through_host_crates_script_modules() {
     let net_exports = BTreeSet::from([
         "NetMessage".to_owned(),
         "Replicated".to_owned(),
-        "ClientRpc".to_owned(),
-        "ServerRpc".to_owned(),
+        "client_rpc".to_owned(),
+        "server_rpc".to_owned(),
         "network_methods".to_owned(),
     ]);
     let net_entries = parse_script_api_output_with_structs(

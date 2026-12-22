@@ -1,6 +1,5 @@
-//! Derive macros for `acacia-net`.
+//! Procedural macros for `acacia-net`.
 //!
-//! Currently exports:
 //! - `#[derive(NetMessage)]` - produces a stable `MessageTypeId` from a hash
 //!   of `module_path!() ++ "::" ++ type_name`, or of the C# name
 //!   `namespace ++ "." ++ type_name` when a wire namespace is given.
@@ -9,6 +8,9 @@
 //! - `#[derive(Replicated)]` - generates serialization, deserialization, and a
 //!   per-field diff function for component types intended for network
 //!   replication.
+//! - `#[network_methods]` - generates the registration, receivers and senders
+//!   of a native script's RPCs, which `#[server_rpc]` and `#[client_rpc]` mark
+//!   in the impl it is on.
 //!
 //! Avoiding `std::any::TypeId` is required: `TypeId` is documented as not
 //! stable across builds, but the wire format requires bit-identical IDs across
@@ -77,6 +79,25 @@ pub fn network_methods(args: TokenStream, input: TokenStream) -> TokenStream {
         .into()
 }
 
+/// Mark a method in a `#[network_methods]` impl as an RPC from a client to the server.
+///
+/// `#[network_methods]` reads and removes the attribute, so it needs no import of its own there.
+/// Anywhere else it is a compile error.
+#[proc_macro_attribute]
+pub fn server_rpc(_args: TokenStream, item: TokenStream) -> TokenStream {
+    network_methods::misplaced("server_rpc", item.into()).into()
+}
+
+/// Mark a method in a `#[network_methods]` impl as an RPC from the server to the clients that its
+/// `target` names.
+///
+/// `#[network_methods]` reads and removes the attribute, so it needs no import of its own there.
+/// Anywhere else it is a compile error.
+#[proc_macro_attribute]
+pub fn client_rpc(_args: TokenStream, item: TokenStream) -> TokenStream {
+    network_methods::misplaced("client_rpc", item.into()).into()
+}
+
 /// Derive `NetMessage` for a user-defined struct or enum.
 ///
 /// Fields encode through `NetWire` in declaration order.
@@ -87,21 +108,13 @@ pub fn network_methods(args: TokenStream, input: TokenStream) -> TokenStream {
 ///   the C# type `Game.Contracts.<TypeName>`.
 #[proc_macro_derive(NetMessage, attributes(net_message))]
 pub fn derive_net_message(input: TokenStream) -> TokenStream {
-    derive_message(input, "net_message", None)
-}
-
-fn derive_message(input: TokenStream, attribute: &str, marker: Option<proc_macro2::TokenStream>) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
-    expand_message(&input, attribute, marker)
+    expand_message(&input)
         .unwrap_or_else(|error| error.to_compile_error())
         .into()
 }
 
-fn expand_message(
-    input: &DeriveInput,
-    attribute: &str,
-    marker: Option<proc_macro2::TokenStream>,
-) -> syn::Result<proc_macro2::TokenStream> {
+fn expand_message(input: &DeriveInput) -> syn::Result<proc_macro2::TokenStream> {
     let ident = &input.ident;
     if !input.generics.params.is_empty() || input.generics.where_clause.is_some() {
         return Err(syn::Error::new_spanned(
@@ -109,8 +122,7 @@ fn expand_message(
             "generic messages must provide their own NetMessage type id",
         ));
     }
-    let attributes = parse_wire_attrs(input, attribute, true)?;
-    let marker = marker.map(|path| quote!(impl #path for #ident {}));
+    let attributes = parse_wire_attrs(input, "net_message", true)?;
     let type_name = ident.to_string();
     let compress = attributes.compress;
     let type_id = attributes.message_type_id(&type_name);
@@ -118,7 +130,6 @@ fn expand_message(
     let payload = net_wire::message(input)?;
     Ok(quote! {
         #payload
-        #marker
         impl #NET::NetMessageEngine for #ident {
             const COMPRESS: bool = #compress;
 
@@ -388,45 +399,4 @@ pub fn derive_replicated(input: TokenStream) -> TokenStream {
     let _ = format_ident!("_unused_{}", ident);
 
     TokenStream::from(expanded)
-}
-
-// ---------------------------------------------------------------------------
-// ServerRpc / ClientRpc derives.
-// ---------------------------------------------------------------------------
-
-/// Derive `ServerRpc` for a user-defined struct or enum.
-///
-/// A `ServerRpc` is a typed event sent **from a client to the server**. The
-/// derive emits:
-/// - `impl NetMessage for T` (identical to `#[derive(NetMessage)]`).
-/// - `impl acacia_net::rpc::ServerRpcMarker for T` (zero-method tag).
-///
-/// The marker trait is used by `RpcPlugin::register_server_rpc::<T>()` so
-/// the API can refuse non-RPC types at compile time; the wire format is the
-/// plain `NetMessage` layout.
-///
-/// Fields encode through `NetWire` in declaration order.
-///
-/// Optional attributes (forwarded to `NetMessage`):
-/// - `#[server_rpc(compress)]` opts into per-message LZ4 (compress feature).
-///
-/// Channel kind defaults to `ReliableOrdered` (reliable for
-/// state-changing RPCs). A future `#[server_rpc(channel = "Unreliable")]`
-/// knob is a W5+ TODO.
-#[proc_macro_derive(ServerRpc, attributes(server_rpc))]
-pub fn derive_server_rpc(input: TokenStream) -> TokenStream {
-    derive_message(input, "server_rpc", Some(quote!(#NET::ServerRpcMarker)))
-}
-
-/// Derive `ClientRpc` for a user-defined struct or enum.
-///
-/// A `ClientRpc` is a typed event sent **from the server to client(s)** via
-/// an `RpcTarget`. The derive emits:
-/// - `impl NetMessage for T`.
-/// - `impl acacia_net::rpc::ClientRpcMarker for T`.
-///
-/// Same attribute knobs as [`ServerRpc`].
-#[proc_macro_derive(ClientRpc, attributes(client_rpc))]
-pub fn derive_client_rpc(input: TokenStream) -> TokenStream {
-    derive_message(input, "client_rpc", Some(quote!(#NET::ClientRpcMarker)))
 }

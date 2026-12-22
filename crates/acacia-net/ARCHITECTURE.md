@@ -36,7 +36,7 @@ Package: `acacia-networking`. Zone: runtime.
 | `interpolation` | `SnapshotBuffer`, `RenderClock`, `InterpolationPlugin` (`net_interp`), `InterpolationIngestError` |
 | `prediction` | `PredictionPlugin`, `ServerPredictionPlugin`, `PredictionReplicationBridge` |
 | `core::wire`, `core::net_serializable` | NetWire payloads, RPC shapes, per-payload entity mappings and recursion depth |
-| `rpc` | `RpcPlugin`, `RpcTarget`, `send_rpc`, owner checks, script RPCs |
+| `rpc` | Script RPCs: `RpcTarget`, `queue_script_rpc`, `take_script_rpc`, `ScriptRpcInbox`, `RpcContext` |
 | `inspection`, `plugins` | The `acacia.net` inspection provider, which `NetPlugin` registers; `AllPlugins` |
 | `src/engine.rs`, `src/__private.rs`, `src/script.rs` | Cross-crate engine plumbing (`NetMessageEngine`, `ReplicatedEngine`, raw/status helpers, the `script-bridge` operations), derive expansion targets, and closed script API |
 
@@ -119,8 +119,8 @@ Package: `acacia-networking`. Zone: runtime.
   `interpolation` implies `replication`, `interest` implies
   `script-replication`.
 - `script-replication`: the ECS-IR path; `native-script-replication`
-  adds `acacia-script-host` and `network_methods` (whose expansions name
-  `acacia-script-rs`, a dev-dependency).
+  adds `acacia-script-host` and `network_methods`, `server_rpc` and
+  `client_rpc` (whose expansions name `acacia-script-rs`, a dev-dependency).
 - `quic`, `websocket`: the transports; without both only loopback is left.
 - `script-bridge`: the `engine` operations `acacia-net-ffi` builds the C ABI
   on; implies `script-replication` and `interest`.
@@ -130,9 +130,9 @@ Package: `acacia-networking`. Zone: runtime.
 ## Testing
 
 - `src/tests/` per module; `tests/integration/main.rs` holds a module per
-  area. `cross_module`, `schedule_ordering` and `w45_review` check the shared
-  layers over `script_support`, a replicated script and a loopback session;
-  `native_replication` uses the same script.
+  area. `cross_module`, `rpc`, `schedule_ordering` and `w45_review` check the
+  shared layers over `script_support`, a replicated script and its loopback
+  sessions; `native_replication` uses the same script.
 - `tests/native_script_rpc.rs`: a test binary of its own, built with
   `native-script-replication`.
 - Benches `replication_sparse`, `replication_delta_dense`,
@@ -145,4 +145,4 @@ Package: `acacia-networking`. Zone: runtime.
 ## Entry points
 
 - `NetPlugin`, `AllPlugins`, module plugins, `NetSession`.
-- `script`: opt-in script surface re-exporting the session (`NetSession`, `ConnectionId`, `SessionRole`), messages (`NetInbox`, `Sender`), transports and server listeners, net errors, auth/QUIC, interest, replication, RPC and the derive macros with `network_methods`.
+- `script`: opt-in script surface re-exporting the session (`NetSession`, `ConnectionId`, `SessionRole`), messages (`NetInbox`, `Sender`), transports and server listeners, net errors, auth/QUIC, interest, replication, RPC, the derive macros and the RPC attributes.

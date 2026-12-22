@@ -4,7 +4,6 @@ use acacia_ecs::{Phase, ResMut};
 use acacia_net::AllPlugins;
 use acacia_net::authority::AuthorityPlugin;
 use acacia_net::interest::{InterestConfig, InterestPlugin, InterestTracker};
-use acacia_net::rpc::RpcPlugin;
 
 use super::*;
 use crate::schedule_ordering::OrderingLog;
@@ -29,7 +28,6 @@ fn all_plugins_update_marker_order_runs_replication_before_interpolation() {
         interest: Some(InterestPlugin::new(tracker)),
         replication: Some(rep),
         interpolation: Some(InterpolationPlugin::new()),
-        rpc: Some(RpcPlugin::client(&NetPlugin::new())),
     });
 
     let log = OrderingLog::default();

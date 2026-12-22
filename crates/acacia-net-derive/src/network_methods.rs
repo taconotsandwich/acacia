@@ -4,6 +4,19 @@ use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
 use syn::{FnArg, ImplItem, ItemImpl, LitStr, Pat, ReturnType, Type, spanned::Spanned};
 
+/// The item an RPC attribute was put on, with the error that says where the attribute belongs.
+///
+/// [`expand`] removes the attributes it reads, so one that expands by itself is on something else.
+/// The item stays, so that its uses do not add errors of their own.
+pub fn misplaced(attribute: &str, item: TokenStream) -> TokenStream {
+    let error = syn::Error::new(
+        proc_macro2::Span::call_site(),
+        format!("write #[{attribute}] on a method in an impl that has #[network_methods]"),
+    )
+    .to_compile_error();
+    quote!(#item #error)
+}
+
 pub fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
     if item.trait_.is_some() || !item.generics.params.is_empty() || item.generics.where_clause.is_some() {
         return Err(syn::Error::new_spanned(

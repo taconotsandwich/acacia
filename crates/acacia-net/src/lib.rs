@@ -10,7 +10,7 @@
 //!
 //! # W6 cross-module integration
 //!
-//! Six modules compose together via [`AllPlugins`]. The integration story:
+//! The modules compose together via [`AllPlugins`]. The integration story:
 //!
 //! 1. **Schedule ordering**: every module installs its exclusive systems in
 //!    named sets (`net_validate`, `net_interest`, `net_sync`, etc.) and
@@ -52,9 +52,8 @@
 //! 3. InterestPlugin     (optional) // installs net_interest
 //! 4. ReplicationPlugin  (optional) // installs net_sync / net_apply_client
 //! 5. InterpolationPlugin (optional) // installs net_interp_ingest/apply
-//! 6. RpcPlugin           (optional)
-//! 7. PredictionPlugin<S> (optional, generic — added separately)
-//! 8. PredictionReplicationBridge<S> (optional, generic — after PredictionPlugin)
+//! 6. PredictionPlugin<S> (optional, generic — added separately)
+//! 7. PredictionReplicationBridge<S> (optional, generic — after PredictionPlugin)
 //! ```
 //!
 //! In each `LateUpdate`, set ordering makes exclusive systems run in this order:
@@ -154,20 +153,12 @@ pub use acacia_net_derive::NetMessage;
 #[cfg(feature = "replication")]
 pub use acacia_net_derive::Replicated;
 
-// RPC derives + surface, gated on the `rpc` feature.
+// The attributes of a native script's RPCs.
 #[cfg(feature = "native-script-replication")]
-pub use acacia_net_derive::network_methods;
-#[cfg(feature = "rpc")]
-pub use acacia_net_derive::{ClientRpc, ServerRpc};
+pub use acacia_net_derive::{client_rpc, network_methods, server_rpc};
 
 #[cfg(feature = "rpc")]
-pub use crate::rpc::{
-    ClientRpcMarker, ClientRpcSender, RpcDispatchError, RpcPlugin, RpcRole, RpcTarget, ServerRpcMarker, broadcast_rpc,
-    client_rpc_sender_for, register_client_rpc, register_server_rpc, send_rpc,
-};
-
-#[cfg(all(feature = "rpc", feature = "authority"))]
-pub use crate::rpc::{ServerRpcDropReason, enforce_owner, validate_server_rpc};
+pub use crate::rpc::RpcTarget;
 
 #[cfg(feature = "interpolation")]
 pub use crate::interpolation::{
