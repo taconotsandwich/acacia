@@ -1,6 +1,4 @@
 using System.Numerics;
-using Acacia.Engine.Cameras;
-using Acacia.Engine.Cameras3D;
 using Acacia.Engine.Cloth;
 using Acacia.Engine.Compute;
 using Acacia.Engine.Lighting2D;
@@ -273,16 +271,15 @@ public class RenderingApiValidationTests
         Assert.Equal("outline", renderer.DrawnPassTags[0].Name);
         Assert.Equal("cel_rim", renderer.DrawnPassTags[1].Name);
 
-        var payload = renderer.ToPipelineConfigPayload();
-        Assert.True(payload.TryGetValue("drawn_pass_tags", out object? rawTags));
-        var tags = Assert.IsType<List<object?>>(rawTags);
-        Assert.Equal(new object?[] { "outline", "cel_rim" }, tags);
+        var config = TestDataPayload.DecodeTable(renderer.ToPipelineConfigPayload());
+        Assert.Equal(new object[] { "outline", "cel_rim" }, TestDataPayload.Array(config, "drawn_pass_tags"));
 
         Assert.Throws<ArgumentNullException>(() => renderer.SetDrawnPassTags(null!));
 
         renderer.ClearDrawnPassTags();
         Assert.Empty(renderer.DrawnPassTags);
-        Assert.False(renderer.ToPipelineConfigPayload().ContainsKey("drawn_pass_tags"));
+        var cleared = TestDataPayload.DecodeTable(renderer.ToPipelineConfigPayload());
+        Assert.False(cleared.ContainsKey("drawn_pass_tags"));
     }
 
     [Fact]
@@ -290,30 +287,30 @@ public class RenderingApiValidationTests
     {
         var overrides = new CameraRenderOverrides(TestEntity(15));
 
-        Assert.Throws<ArgumentException>(() => overrides.GetFeatureEnabled(""));
-        Assert.Throws<ArgumentException>(() => overrides.GetFeatureEnabled("   "));
+        Assert.Throws<ArgumentException>(() => overrides.FeatureEnabled(""));
+        Assert.Throws<ArgumentException>(() => overrides.FeatureEnabled("   "));
         Assert.Throws<ArgumentException>(() => overrides.SetFeatureEnabled("", true));
         Assert.Throws<ArgumentException>(() => overrides.ClearFeatureEnabled(" "));
-        Assert.Throws<ArgumentException>(() => overrides.GetFeatureSetting("", "threshold"));
-        Assert.Throws<ArgumentException>(() => overrides.GetFeatureSetting("acacia::bloom", " "));
+        Assert.Throws<ArgumentException>(() => overrides.FeatureSetting("", "threshold"));
+        Assert.Throws<ArgumentException>(() => overrides.FeatureSetting("acacia::bloom", " "));
         Assert.Throws<ArgumentException>(() =>
-            overrides.SetFeatureSetting("", "threshold", SettingValue.FromFloat(1.0f))
+            overrides.SetFeatureSetting("", "threshold", new SettingValue.F32(1.0f))
         );
         Assert.Throws<ArgumentException>(() =>
-            overrides.SetFeatureSetting("acacia::bloom", "", SettingValue.FromFloat(1.0f))
+            overrides.SetFeatureSetting("acacia::bloom", "", new SettingValue.F32(1.0f))
         );
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            overrides.SetFeatureSetting("acacia::bloom", "threshold", SettingValue.FromFloat(float.NaN))
+            overrides.SetFeatureSetting("acacia::bloom", "threshold", new SettingValue.F32(float.NaN))
         );
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             overrides.SetFeatureSetting(
                 "acacia::bloom",
                 "offset",
-                SettingValue.FromVec2(new Vector2(float.PositiveInfinity, 0f))
+                new SettingValue.Vec2(new Vector2(float.PositiveInfinity, 0f))
             )
         );
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            overrides.SetFeatureSetting("acacia::bloom", "tint", SettingValue.FromColor(new Color(1.5f, 0f, 0f)))
+            overrides.SetFeatureSetting("acacia::bloom", "tint", new SettingValue.Color(new Color(1.5f, 0f, 0f)))
         );
         Assert.Throws<ArgumentException>(() => overrides.ClearFeatureSetting("acacia::bloom", ""));
     }
