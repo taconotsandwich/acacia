@@ -33,6 +33,8 @@ pub use crate::graph::descriptor::AnimationNodeId;
 #[cfg(feature = "runtime")]
 pub use crate::graph::descriptor::AnimationParameterId;
 #[cfg(feature = "runtime")]
+pub use crate::graph::descriptor::AnimationSlot;
+#[cfg(feature = "runtime")]
 pub use crate::graph::descriptor::AnimationSlotId;
 #[cfg(feature = "runtime")]
 pub use crate::graph::eval::AnimationFade;

@@ -376,6 +376,11 @@ pub fn animator_montage_set_next_section(
     animator.montage_set_next_section(handle, montage, from, to)
 }
 
+/// Whether a montage holds the slot of this name. One that is only fading does not.
+pub fn animator_is_montage_active(animator: &Animator3D, slot: &str) -> bool {
+    animator.holds_slot(slot)
+}
+
 pub fn animator_active_montage_id(animator: &Animator3D, handle: PlaybackHandle) -> Option<AssetId> {
     animator.active_montage_id(handle)
 }

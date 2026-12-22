@@ -193,7 +193,7 @@ fn a_deferred_play_returns_a_usable_handle_before_it_applies() {
     let handle = scene.play(REJECT);
     assert_ne!(handle.id, 0);
     assert_eq!(scene.query(handle), (ACTIVE, NONE));
-    assert!(!scene.animator(|animator| animator.is_montage_active("UpperBody")));
+    assert!(!scene.animator(|animator| engine::animator_is_montage_active(animator, "UpperBody")));
 
     scene.flush();
     assert_eq!(scene.query(handle), (ACTIVE, SHOWN));
@@ -275,7 +275,7 @@ fn an_owner_ending_stops_its_playback_as_the_montage_authored() {
         let mut scene = scene_of(asset);
         scene.play_authored(7);
         assert_eq!(acacia_animator3d_release_playback_owner(scene.ffi(), 7), StatusCode::Ok);
-        assert!(!scene.animator(|animator| animator.is_montage_active("UpperBody")));
+        assert!(!scene.animator(|animator| engine::animator_is_montage_active(animator, "UpperBody")));
         assert_eq!(
             scene.animator(|animator| engine::animator_outgoing_montages(animator).len()),
             outgoing
@@ -387,7 +387,7 @@ fn releasing_reclaims_the_result_direct_and_deferred() {
     assert_eq!(scene.query(deferred), (ACTIVE, SHOWN));
     scene.flush();
     assert_eq!(scene.query(deferred), (UNKNOWN, NONE));
-    assert!(scene.animator(|animator| animator.is_montage_active("UpperBody")));
+    assert!(scene.animator(|animator| engine::animator_is_montage_active(animator, "UpperBody")));
 }
 
 #[test]
@@ -410,7 +410,7 @@ fn releasing_an_owner_stops_its_playback_and_withdraws_its_overrides() {
     scene.flush();
     assert_eq!(scene.speed(), 0.0);
     assert_eq!(scene.query(handle), (UNKNOWN, NONE));
-    assert!(!scene.animator(|animator| animator.is_montage_active("UpperBody")));
+    assert!(!scene.animator(|animator| engine::animator_is_montage_active(animator, "UpperBody")));
     assert!(scene.animator(|animator| engine::animator_outgoing_montages(animator).is_empty()));
 }
 

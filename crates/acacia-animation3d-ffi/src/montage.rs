@@ -161,7 +161,7 @@ pub unsafe extern "C" fn acacia_animator3d_is_montage_active(
         }
 
         with_animator!(entity, |animator| {
-            out.write(animator.is_montage_active(slot) as u8);
+            out.write(engine::animator_is_montage_active(animator, slot) as u8);
             StatusCode::Ok
         })
     })

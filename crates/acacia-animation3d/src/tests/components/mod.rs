@@ -226,14 +226,22 @@ fn test_animator_montage_play_stop() {
     let mut animator = Animator3D::new(AssetId::NIL, 0, &layout);
     let montage = make_montage();
 
-    assert!(!animator.is_montage_active("UpperBody"));
+    let slot = |id, name: &str| crate::graph::descriptor::AnimationSlot {
+        id: crate::graph::descriptor::AnimationSlotId(id),
+        name: name.to_string(),
+    };
+    assert!(!animator.is_montage_active(&slot(1, "UpperBody")));
+    assert!(!crate::engine::animator_is_montage_active(&animator, "UpperBody"));
 
     let handle = animator.play_montage(&montage, AssetId::NIL, MontagePlayOptions::new(SlotReplacement::Reject));
-    assert!(animator.is_montage_active("UpperBody"));
-    assert!(!animator.is_montage_active("LowerBody"));
+    assert!(animator.is_montage_active(&slot(1, "UpperBody")));
+    assert!(!animator.is_montage_active(&slot(2, "LowerBody")));
+    assert!(crate::engine::animator_is_montage_active(&animator, "UpperBody"));
+    assert!(!crate::engine::animator_is_montage_active(&animator, "LowerBody"));
 
     animator.stop_playback(handle, PlaybackStop::BlendOut);
-    assert!(!animator.is_montage_active("UpperBody"));
+    assert!(!animator.is_montage_active(&slot(1, "UpperBody")));
+    assert!(!crate::engine::animator_is_montage_active(&animator, "UpperBody"));
     let outgoing = &animator.outgoing_montages()[0];
     assert_eq!(outgoing.slot, "UpperBody");
     assert_eq!(outgoing.instance.phase, crate::montage::MontagePhase::BlendOut);

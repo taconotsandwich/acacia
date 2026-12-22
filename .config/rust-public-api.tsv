@@ -39,6 +39,8 @@ acacia-animation3d	Acacia.Engine	enum	SlotReplacement			script
 acacia-animation3d	Acacia.Engine	enum	TagEventType			script
 acacia-animation3d	Acacia.Engine	field	AnimationFade	curve		script
 acacia-animation3d	Acacia.Engine	field	AnimationFade	seconds		script
+acacia-animation3d	Acacia.Engine	field	AnimationSlot	id		script
+acacia-animation3d	Acacia.Engine	field	AnimationSlot	name		script
 acacia-animation3d	Acacia.Engine	field	AnimationState	channel		script
 acacia-animation3d	Acacia.Engine	field	AnimationState	index		script
 acacia-animation3d	Acacia.Engine	field	AnimationState	name		script
@@ -103,6 +105,7 @@ acacia-animation3d	Acacia.Engine	struct	AnimationGraph			script
 acacia-animation3d	Acacia.Engine	struct	AnimationInt			script
 acacia-animation3d	Acacia.Engine	struct	AnimationNodeId			script
 acacia-animation3d	Acacia.Engine	struct	AnimationParameterId			script
+acacia-animation3d	Acacia.Engine	struct	AnimationSlot		pub_fields=id,name	script
 acacia-animation3d	Acacia.Engine	struct	AnimationSlotId			script
 acacia-animation3d	Acacia.Engine	struct	AnimationState		pub_fields=channel,index,name	script
 acacia-animation3d	Acacia.Engine	struct	AnimationTag			script

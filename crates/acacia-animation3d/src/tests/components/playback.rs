@@ -85,7 +85,7 @@ fn normal_completion_ends_the_result_before_the_fade_ends_the_contribution() {
         animator.playback_status(handle),
         state(PlaybackResult::Completed, PlaybackContribution::Outgoing)
     );
-    assert!(!animator.is_montage_active("slot"));
+    assert!(!crate::engine::animator_is_montage_active(&animator, "slot"));
     assert_eq!(samples["slot"].len(), 1);
 
     let samples = advance(&mut animator, &montage, 0.25);
@@ -128,7 +128,7 @@ fn a_blended_out_cancel_is_terminal_at_once_and_keeps_contributing() {
         animator.playback_status(handle),
         state(PlaybackResult::Cancelled, PlaybackContribution::Outgoing)
     );
-    assert!(!animator.is_montage_active("slot"));
+    assert!(!crate::engine::animator_is_montage_active(&animator, "slot"));
 
     let samples = advance(&mut animator, &montage, 0.25);
     assert!((samples["slot"][0].weight - 0.5).abs() < 1e-5);
@@ -335,11 +335,11 @@ fn a_released_running_playback_keeps_playing_and_can_still_be_stopped() {
     let handle = play(&mut animator, &montage, SlotReplacement::Reject);
     animator.release_playback(handle);
     assert_eq!(animator.playback_status(handle), PlaybackStatus::UNKNOWN);
-    assert!(animator.is_montage_active("slot"));
+    assert!(crate::engine::animator_is_montage_active(&animator, "slot"));
     advance(&mut animator, &montage, 0.5);
-    assert!(animator.is_montage_active("slot"));
+    assert!(crate::engine::animator_is_montage_active(&animator, "slot"));
     animator.stop_playback(handle, PlaybackStop::Immediate);
-    assert!(!animator.is_montage_active("slot"));
+    assert!(!crate::engine::animator_is_montage_active(&animator, "slot"));
     assert_eq!(animator.playback_status(handle), PlaybackStatus::UNKNOWN);
 }
 
@@ -385,7 +385,7 @@ fn a_montage_with_no_sections_is_rejected() {
     let mut animator = animator();
     let handle = play(&mut animator, &empty, SlotReplacement::Cut);
     assert_eq!(animator.playback_status(handle).result, PlaybackResult::Rejected);
-    assert!(!animator.is_montage_active("slot"));
+    assert!(!crate::engine::animator_is_montage_active(&animator, "slot"));
 }
 
 #[test]
@@ -438,9 +438,9 @@ fn releasing_an_owner_stops_its_playbacks_its_way_and_reclaims_its_results() {
     for handle in [fading_handle, cut_handle, finished] {
         assert_eq!(animator.playback_status(handle), PlaybackStatus::UNKNOWN);
     }
-    assert!(!animator.is_montage_active("fading"));
-    assert!(!animator.is_montage_active("cut"));
-    assert!(animator.is_montage_active("other"));
+    assert!(!crate::engine::animator_is_montage_active(&animator, "fading"));
+    assert!(!crate::engine::animator_is_montage_active(&animator, "cut"));
+    assert!(crate::engine::animator_is_montage_active(&animator, "other"));
     assert_eq!(animator.playback_status(other_handle).result, PlaybackResult::Active);
     let outgoing = animator.outgoing_montages();
     assert_eq!(outgoing.len(), 1);
