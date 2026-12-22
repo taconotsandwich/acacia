@@ -65,27 +65,35 @@ extern crate proc_macro;
 
 use proc_macro::TokenStream;
 
-mod agentic;
 mod editor;
+mod route;
 mod syn_ext;
 
-/// Declare an agentic tool wrapper around a safe, non-generic function.
+/// Declare a safe, non-generic function as a route the editor lists and runs.
+///
+/// The name starts with its owner and its scope, which is one of `launcher`,
+/// `project`, `session` and `window`:
+/// `#[route("MyStudio.Editor.Session.ExportLevels", scope = "session")]`.
+/// `kind` is `"mutation"` unless it says `"query"`, `agent = false` keeps
+/// agents from listing or running the route, and `description` says what the
+/// route does.
 ///
 /// ```compile_fail
-/// use acacia_script_rs_derive::agentic_tool;
-/// #[agentic_tool]
-/// fn missing_name() {}
+/// use acacia_script_rs_derive::route;
+/// #[route("MyStudio.Project.ExportLevels", scope = "session")]
+/// fn name_of_another_scope() {}
 /// ```
 #[proc_macro_attribute]
-pub fn agentic_tool(attr: TokenStream, item: TokenStream) -> TokenStream {
-    agentic::tool(attr.into(), item.into())
+pub fn route(attr: TokenStream, item: TokenStream) -> TokenStream {
+    route::route(attr.into(), item.into())
         .unwrap_or_else(|error| error.to_compile_error())
         .into()
 }
 
-#[proc_macro_derive(AgenticSchema, attributes(serde, schemars))]
-pub fn agentic_schema(item: TokenStream) -> TokenStream {
-    agentic::schema(item.into())
+/// Describe a type that a route takes or returns in the route's schemas.
+#[proc_macro_derive(RouteSchema, attributes(serde, schemars))]
+pub fn route_schema(item: TokenStream) -> TokenStream {
+    route::schema(item.into())
         .unwrap_or_else(|error| error.to_compile_error())
         .into()
 }

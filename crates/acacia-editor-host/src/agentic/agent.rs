@@ -9,8 +9,8 @@ pub(super) fn reaches(caller: Caller, route: &RouteDescriptor) -> bool {
     }
 }
 
-pub(super) fn refusal(operation: &str) -> AgenticError {
-    AgenticError::new(
+pub(super) fn refusal(operation: &str) -> RouteError {
+    RouteError::new(
         "not_for_agents",
         format!("{operation} is not available to an agent caller"),
     )

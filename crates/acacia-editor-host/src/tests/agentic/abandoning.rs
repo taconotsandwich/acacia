@@ -8,7 +8,7 @@ use std::{
 pub(in crate::agentic) struct Stubbed(pub(in crate::agentic) Rc<dyn AgenticProvider>);
 
 impl AgenticProvider for Stubbed {
-    fn call(&self, request: &RouteRequest) -> Result<Value, AgenticError> {
+    fn call(&self, request: &RouteRequest) -> Result<Value, RouteError> {
         self.0.call(request)
     }
 }
@@ -19,7 +19,7 @@ impl AgenticProvider for Stubbed {
 struct Stubborn(RefCell<Vec<&'static str>>);
 
 impl AgenticProvider for Stubborn {
-    fn call(&self, request: &RouteRequest) -> Result<Value, AgenticError> {
+    fn call(&self, request: &RouteRequest) -> Result<Value, RouteError> {
         self.0.borrow_mut().push(request.operation());
         Ok(match request {
             RouteRequest::List => json!([{

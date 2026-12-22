@@ -2,7 +2,7 @@ use super::*;
 
 /// Returns a PNG payload just past half of `MAX_RESULT_BYTES` so two steps
 /// distinguish `MAX_RESULT_BYTES` with `- MAX_BATCH * 256` from `+`.
-#[agentic_tool("fixture.agentic.half_result_image")]
+#[route("Fixture.Editor.Session.HalfResultImage", scope = "session")]
 fn half_result_image() -> Value {
     json!({"pngBase64": "A".repeat(7_844_000)})
 }
@@ -14,8 +14,8 @@ fn batch_result_budget_caps_retained_images_across_steps() {
         &services,
         "run",
         json!({"batch":[
-            {"operation":"fixture.agentic.half_result_image"},
-            {"operation":"fixture.agentic.half_result_image"}
+            {"operation":"Fixture.Editor.Session.HalfResultImage"},
+            {"operation":"Fixture.Editor.Session.HalfResultImage"}
         ]}),
     );
     assert!(submitted.is_success(), "{submitted:?}");

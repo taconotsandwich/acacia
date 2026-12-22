@@ -12,6 +12,7 @@ use acacia::{
         },
         inspection::FieldDrawer,
         persistence::SaveBrowser,
+        routes::{RouteError, RouteKind, RouteSchema, RouteScope, route},
         settings::SettingsPage,
         viewports::EditorGizmos,
         windows::EditorWindows,
@@ -68,6 +69,22 @@ impl GraphNodePreviewProvider for ProbeGraphNodePreviewProvider {
     }
 }
 
+#[derive(RouteSchema)]
+struct _ProbeRouteAnswer {
+    _levels: u32,
+}
+
+#[route(
+    "Probe.Editor.Session.ExportLevels",
+    scope = "session",
+    kind = "query",
+    agent = false,
+    description = "Export every level"
+)]
+async fn _export_levels(levels: u32) -> Result<u32, RouteError> {
+    Ok(levels)
+}
+
 fn _asset_postprocessor<T: AssetPostprocessor>() {}
 fn _field_drawer<T: FieldDrawer>() {}
 fn _settings_page<T: SettingsPage>() {}
@@ -83,6 +100,7 @@ fn main() {
     let _ = std::any::TypeId::of::<GraphEditor>();
     let _ = std::any::TypeId::of::<GraphSessionHandle>();
     let _ = std::any::TypeId::of::<SaveBrowser>();
+    let _ = (RouteKind::Query, RouteScope::Session);
     let _ = std::any::TypeId::of::<EditorGizmos>();
     let _ = std::any::TypeId::of::<EditorWindows>();
     let _ = std::any::TypeId::of::<EditorService>();

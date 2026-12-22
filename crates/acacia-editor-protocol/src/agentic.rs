@@ -1,5 +1,5 @@
 use crate::routes::api::{EDITOR_SESSION_JOBS_CANCEL, EDITOR_SESSION_STATUS, PROJECT_JOBS_READ_ARTIFACT};
-use acacia_scripting_tools::{AgenticCall, AgenticError, empty_arguments};
+use acacia_scripting_tools::{AgenticCall, RouteError, empty_arguments};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::sync::LazyLock;
@@ -230,7 +230,7 @@ pub struct RunArguments {
 }
 
 impl RunArguments {
-    pub fn calls(self) -> Result<Vec<AgenticCall>, AgenticError> {
+    pub fn calls(self) -> Result<Vec<AgenticCall>, RouteError> {
         let calls = match (self.operation, self.args, self.batch) {
             (Some(operation), args, None) => vec![AgenticCall {
                 operation,
@@ -238,14 +238,14 @@ impl RunArguments {
             }],
             (None, None, Some(batch)) if !batch.is_empty() && batch.len() <= MAX_BATCH => batch,
             _ => {
-                return Err(AgenticError::new(
+                return Err(RouteError::new(
                     "invalid_arguments",
                     "Supply operation with args, or a batch of 1–128 calls",
                 ));
             }
         };
         if calls.iter().any(|call| !call.args.is_object()) {
-            return Err(AgenticError::new(
+            return Err(RouteError::new(
                 "invalid_arguments",
                 "Each call's args must be an object",
             ));

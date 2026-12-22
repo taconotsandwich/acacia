@@ -33,8 +33,8 @@ fn a_stuck_session_still_observes_and_cancels_over_its_socket() {
         &mut stream,
         "run",
         json!({"batch":[
-            {"operation":"fixture.agentic.pending"},
-            {"operation":"fixture.agentic.create","args":{"name":"Never"}}
+            {"operation":"Fixture.Editor.Session.Pending"},
+            {"operation":"Fixture.Editor.Session.Create","args":{"name":"Never"}}
         ]}),
     );
     let id = submitted["jobId"].clone();
@@ -89,7 +89,7 @@ fn a_stuck_session_still_observes_and_cancels_over_its_socket() {
 #[test]
 fn cancelling_a_finished_job_only_reports_it() {
     let services = fixture();
-    let submitted = invoke(&services, "run", json!({"operation":"fixture.agentic.fail"}));
+    let submitted = invoke(&services, "run", json!({"operation":"Fixture.Editor.Session.Fail"}));
     let finished = finish(&services, serde_json::to_value(submitted.value).unwrap());
     let answer = invoke(
         &services,
@@ -137,7 +137,7 @@ fn session_status_says_when_the_session_can_take_work() {
     assert_eq!(ready["activeJobs"], 0);
 
     // An invocation does not hold the session back, a build does.
-    let pending = invoke(&services, "run", json!({"operation":"fixture.agentic.pending"}));
+    let pending = invoke(&services, "run", json!({"operation":"Fixture.Editor.Session.Pending"}));
     assert_eq!(status(&services)["ready"], true);
     let build = services
         .session()
@@ -170,7 +170,10 @@ fn session_status_says_when_the_session_can_take_work() {
     let matched = invoke(
         &services,
         "run",
-        json!({"batch":[{"operation":"fixture.agentic.create","args":{"name":"Fresh"}}],"expectRevision":revision}),
+        json!({
+            "batch": [{"operation": "Fixture.Editor.Session.Create", "args": {"name": "Fresh"}}],
+            "expectRevision": revision
+        }),
     );
     let matched = finish(&services, serde_json::to_value(matched.value).unwrap());
     assert_eq!(matched["status"], "succeeded", "{matched}");
@@ -197,7 +200,11 @@ fn a_session_is_idle_only_with_no_request_and_no_work() {
     exchange(&mut stream, "agentic.session", json!({}));
     assert!(handle.idle_for().unwrap() < rest, "a request resets it");
 
-    exchange(&mut stream, "run", json!({"operation":"fixture.agentic.pending"}));
+    exchange(
+        &mut stream,
+        "run",
+        json!({"operation":"Fixture.Editor.Session.Pending"}),
+    );
     std::thread::sleep(rest);
     assert!(handle.idle_for().unwrap() < rest, "work under way is not idle");
 

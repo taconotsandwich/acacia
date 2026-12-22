@@ -11,7 +11,7 @@ mod processors;
 mod tools;
 
 pub struct EditorPluginSession {
-    agentic: crate::agentic::Invocations,
+    routes: crate::routes::Invocations,
     context: EditorContext,
     active: Cell<bool>,
     stopping: Cell<bool>,
@@ -58,7 +58,7 @@ impl EditorPluginSession {
         context.set_panels(Rc::downgrade(&panels));
         let inspectors = crate::inspectors::Inspectors::new(context.clone());
         Self {
-            agentic: Default::default(),
+            routes: Default::default(),
             context,
             windows,
             panels,
@@ -146,7 +146,7 @@ impl EditorPluginSession {
             return Vec::new();
         }
         let mut failures = self.run_hooks("codeDeinitializing");
-        failures.extend(self.context.with(|| self.agentic.clear()));
+        failures.extend(self.context.with(|| self.routes.clear()));
         failures.extend(self.context.with(|| self.windows.retire()));
         failures.extend(self.context.with(|| self.tools.disable()));
         failures.extend(self.context.with(|| self.previews.retire()));
@@ -163,7 +163,7 @@ impl EditorPluginSession {
             return Err(EditorSessionError::SessionUnloaded);
         }
         self.context.with(|| match operation {
-            "routeList" | "routeStart" | "routePoll" | "routeCancel" | "routeAbandon" => self.agentic.call(self.context.plugins(), operation, arguments),
+            "routeList" | "routeStart" | "routePoll" | "routeCancel" | "routeAbandon" => self.routes.call(self.context.plugins(), operation, arguments),
             "guiOwns" if arguments["owner"]["kind"] == "inspector" => self.inspectors.call("inspectorOwns", arguments),
             operation if operation.starts_with("inspector") || operation == "componentHook" => self.inspectors.call(operation, arguments),
             "guiOwns" if arguments["owner"]["kind"] == "window" => self.windows.call("windowOwns", &serde_json::json!({"id": arguments["owner"]["id"], "instance": arguments["instance"], "canvas": arguments["canvas"]})),

@@ -2536,6 +2536,9 @@ acacia-ecs	Acacia.Engine	variant	TagQueryMode	None	unit	script
 acacia-editor-rs	Acacia.Editor	attribute		graph_live_adapter	proc_macro_attribute	script
 acacia-editor-rs	Acacia.Editor	attribute		graph_node_preview_provider	proc_macro_attribute	script
 acacia-editor-rs	Acacia.Editor	attribute		graph_schema	proc_macro_attribute	script
+acacia-editor-rs	Acacia.Editor	attribute		route	proc_macro_attribute	script
+acacia-editor-rs	Acacia.Editor	attribute		schemars	derive_helper	script
+acacia-editor-rs	Acacia.Editor	attribute		serde	derive_helper	script
 acacia-editor-rs	Acacia.Editor	const	DeclaredEditorTool	ID		script
 acacia-editor-rs	Acacia.Editor	const	EdgeId	NIL		script
 acacia-editor-rs	Acacia.Editor	const	EditorEventKind	ALL		script
@@ -7441,7 +7444,6 @@ acacia-render3d	Acacia.Engine	variant_field	ProjectionType::Perspective	aspect		
 acacia-render3d	Acacia.Engine	variant_field	ProjectionType::Perspective	far		script
 acacia-render3d	Acacia.Engine	variant_field	ProjectionType::Perspective	fov_y		script
 acacia-render3d	Acacia.Engine	variant_field	ProjectionType::Perspective	near		script
-acacia-script-rs	Acacia.Editor	attribute		agentic_tool	proc_macro_attribute	script
 acacia-script-rs	Acacia.Editor	attribute		asset_postprocessor	proc_macro_attribute	script
 acacia-script-rs	Acacia.Editor	attribute		asset_preview_provider	proc_macro_attribute	script
 acacia-script-rs	Acacia.Editor	attribute		build_processor	proc_macro_attribute	script
@@ -7463,6 +7465,7 @@ acacia-script-rs	Acacia.Editor	attribute		on_entering_edit_mode	proc_macro_attri
 acacia-script-rs	Acacia.Editor	attribute		on_exiting_edit_mode	proc_macro_attribute	script
 acacia-script-rs	Acacia.Editor	attribute		on_exiting_play_mode	proc_macro_attribute	script
 acacia-script-rs	Acacia.Editor	attribute		overlay	proc_macro_attribute	script
+acacia-script-rs	Acacia.Editor	attribute		route	proc_macro_attribute	script
 acacia-script-rs	Acacia.Editor	attribute		schemars	derive_helper	script
 acacia-script-rs	Acacia.Editor	attribute		serde	derive_helper	script
 acacia-script-rs	Acacia.Editor	attribute		settings_page	proc_macro_attribute	script

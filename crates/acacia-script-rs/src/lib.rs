@@ -47,12 +47,12 @@ pub mod __private {
     pub use acacia_api_desc::EditorIcons;
     pub use acacia_script_host::ctx::{OptionsType, PersistenceTypeSchema, ScriptCtx};
     pub use acacia_script_host::editor::{
-        EDITOR_CALLBACKS, EDITOR_DECLARATIONS, EDITOR_GIZMO_CALLBACKS, EditorAgenticTool, EditorAssetAction,
-        EditorAssetPostprocessor, EditorAssetPreviewProvider, EditorBuildProcessor, EditorCallback, EditorCommand,
-        EditorComponentEditor, EditorComponentType, EditorDeclaration, EditorDeclarationKind, EditorFieldDrawer,
-        EditorGizmoCallback, EditorGizmoDrawer, EditorGraphLiveAdapter, EditorGraphNodePreviewProvider,
-        EditorGraphSchema, EditorHook, EditorMenuItem, EditorNodeCreation, EditorOverlayDescriptor, EditorSettingsPage,
-        EditorShortcut, EditorToolDescriptor, EditorWindowDescriptor, EditorWindowOpens, GizmoTarget, GizmoType,
+        EDITOR_CALLBACKS, EDITOR_DECLARATIONS, EDITOR_GIZMO_CALLBACKS, EditorAssetAction, EditorAssetPostprocessor,
+        EditorAssetPreviewProvider, EditorBuildProcessor, EditorCallback, EditorCommand, EditorComponentEditor,
+        EditorComponentType, EditorDeclaration, EditorDeclarationKind, EditorFieldDrawer, EditorGizmoCallback,
+        EditorGizmoDrawer, EditorGraphLiveAdapter, EditorGraphNodePreviewProvider, EditorGraphSchema, EditorHook,
+        EditorMenuItem, EditorNodeCreation, EditorOverlayDescriptor, EditorSettingsPage, EditorShortcut,
+        EditorToolDescriptor, EditorWindowDescriptor, EditorWindowOpens, GizmoTarget, GizmoType,
     };
     pub use acacia_script_host::export::{
         AccessList, AccessName, Asset, AuthoredFieldError, AuthoredScriptFields, AwakeSlot, AwakeSlotFallback,

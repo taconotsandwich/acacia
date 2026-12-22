@@ -1,7 +1,7 @@
 use acacia_editor_protocol::agentic::{
     DEFAULT_OBSERVE_LIMIT, MAX_OBSERVE_LIMIT, MAX_OBSERVE_WAIT_MS, ObserveArguments,
 };
-use acacia_scripting_tools::AgenticError;
+use acacia_scripting_tools::RouteError;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, VecDeque};
 
@@ -124,10 +124,10 @@ impl Events {
         self.changed("console.changed", json!({"entries":entries,"total":snapshot.console_entries.len(),"truncated":snapshot.console_entries.len()>32}));
     }
 
-    pub fn observe(&self, args: ObserveArguments) -> Result<Value, AgenticError> {
+    pub fn observe(&self, args: ObserveArguments) -> Result<Value, RouteError> {
         let limit = args.limit.unwrap_or(DEFAULT_OBSERVE_LIMIT);
         if !(1..=MAX_OBSERVE_LIMIT).contains(&limit) || args.wait_ms.unwrap_or(0) > MAX_OBSERVE_WAIT_MS {
-            return Err(AgenticError::new(
+            return Err(RouteError::new(
                 "invalid_arguments",
                 format!("limit must be 1–{MAX_OBSERVE_LIMIT} and waitMs at most {MAX_OBSERVE_WAIT_MS}"),
             ));
@@ -137,9 +137,9 @@ impl Events {
             Some(cursor) => {
                 let (id, sequence) = cursor
                     .rsplit_once(':')
-                    .ok_or_else(|| AgenticError::new("invalid_cursor", "Use a cursor returned by this session"))?;
+                    .ok_or_else(|| RouteError::new("invalid_cursor", "Use a cursor returned by this session"))?;
                 if id != self.id {
-                    return Err(AgenticError::new(
+                    return Err(RouteError::new(
                         "session_changed",
                         "The cursor belongs to another session; start observing without a cursor",
                     ));
@@ -148,7 +148,7 @@ impl Events {
                     .parse::<u64>()
                     .ok()
                     .filter(|value| *value <= self.sequence)
-                    .ok_or_else(|| AgenticError::new("invalid_cursor", "Cursor is beyond the current event sequence"))?
+                    .ok_or_else(|| RouteError::new("invalid_cursor", "Cursor is beyond the current event sequence"))?
             }
         };
         let oldest = self

@@ -7,7 +7,7 @@ use acacia_editor_protocol::{
     agentic::{ObserveArguments, SessionRegistration, SessionTarget},
     jobs::{Job, JobId, JobStore},
 };
-use acacia_scripting_tools::AgenticError;
+use acacia_scripting_tools::RouteError;
 use serde_json::{Value, json};
 use std::{
     collections::BTreeMap,
@@ -188,7 +188,7 @@ impl Board {
     /// Ask for a job to stop. Answers with the job's state: it stops at its next
     /// step, so a caller observes it until terminal. A job another session left
     /// in `project` is only reported.
-    pub(super) fn cancel(&self, id: &str, project: Option<&Path>) -> Result<Value, AgenticError> {
+    pub(super) fn cancel(&self, id: &str, project: Option<&Path>) -> Result<Value, RouteError> {
         let cancelled = {
             let mut jobs = self.jobs();
             jobs.get_mut(id).map(|job| {
@@ -207,11 +207,11 @@ impl Board {
             None => project
                 .and_then(|project| JobStore::read(project, id))
                 .map(|job| json!(job))
-                .ok_or_else(|| AgenticError::new("missing_job", "This session no longer retains that job")),
+                .ok_or_else(|| RouteError::new("missing_job", "This session no longer retains that job")),
         }
     }
 
-    pub(super) fn observe(&self, args: ObserveArguments, project: Option<&Path>) -> Result<Value, AgenticError> {
+    pub(super) fn observe(&self, args: ObserveArguments, project: Option<&Path>) -> Result<Value, RouteError> {
         let job = args
             .job_id
             .as_deref()
@@ -222,7 +222,7 @@ impl Board {
                     .or_else(|| project.and_then(|project| JobStore::read(project, id)))
                     .map(|job| json!(job))
                     .ok_or_else(|| {
-                        AgenticError::new(
+                        RouteError::new(
                             "missing_job",
                             "This session no longer retains that job; it may have expired",
                         )

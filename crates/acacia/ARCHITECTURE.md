@@ -60,8 +60,8 @@ Package: none. Zone: runtime.
 - `editor`, on with `editor-assets` or `editor`: the `Acacia.Editor` API, one submodule per C# namespace with twins.
   `editor` holds `EditorEvents`, `EditorGui` and `EditorLighting`; `assets` the importer API of `acacia-asset`'s
   script module (`Importer`, `ImporterMetadata`, `invoke_importer`, ...) with `editor-assets` and `AssetPostprocessor`
-  with `editor`; `authoring`, `build`, `graphs`, `inspection`, `persistence`, `settings`, `viewports` and `windows` the
-  rest of `acacia-editor-rs`'s script module, with `editor`.
+  with `editor`; `authoring`, `build`, `graphs`, `inspection`, `persistence`, `routes`, `settings`, `viewports` and
+  `windows` the rest of `acacia-editor-rs`'s script module, with `editor`.
 - Packages with no script items (`acacia-cameras`, `acacia-timeline`) have a feature but no module.
 - `Profiler`: zero-sized; `begin_scope`, `end_scope`, `counter`, `gauge` and `scope`, which do nothing without
   `profiler` or for a blank name. `ProfilerScope`: the guard `Profiler::scope` returns, which ends its scope on drop.

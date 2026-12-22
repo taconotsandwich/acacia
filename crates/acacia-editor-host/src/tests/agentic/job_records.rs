@@ -24,7 +24,7 @@ fn job(board: &Board, sequence: u64, status: JobStatus) -> Job {
     }
 }
 
-fn observe(board: &Board, project: &tempfile::TempDir, id: &str) -> Result<Value, AgenticError> {
+fn observe(board: &Board, project: &tempfile::TempDir, id: &str) -> Result<Value, RouteError> {
     board
         .observe(
             ObserveArguments {
@@ -62,7 +62,7 @@ fn a_finished_job_outlives_its_session() {
     let id = dispatch(
         &first,
         "run",
-        json!({"operation":"fixture.agentic.create","args":{"name":"Kept"}}),
+        json!({"operation":"Fixture.Editor.Session.Create","args":{"name":"Kept"}}),
     )["jobId"]
         .clone();
     let deadline = Instant::now() + Duration::from_secs(30);
@@ -187,7 +187,7 @@ fn a_store_that_cannot_be_written_does_not_stop_the_work() {
     let id = dispatch(
         &owner,
         "run",
-        json!({"operation":"fixture.agentic.create","args":{"name":"Anyway"}}),
+        json!({"operation":"Fixture.Editor.Session.Create","args":{"name":"Anyway"}}),
     )["jobId"]
         .clone();
     let deadline = Instant::now() + Duration::from_secs(30);

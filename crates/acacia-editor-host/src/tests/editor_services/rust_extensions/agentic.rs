@@ -11,8 +11,8 @@ fn async_rust_image_cancels_and_unloads() {
     std::fs::write(
         &fixture.source,
         r#"
-use acacia_editor_rs::agentic::agentic_tool;
-#[agentic_tool("fixture.pending")]
+use acacia_editor_rs::routes::route;
+#[route("Fixture.Editor.Session.Pending", scope = "session")]
 async fn pending() {
     std::future::pending::<()>().await;
 }
@@ -31,7 +31,7 @@ async fn pending() {
     let result = image
         .call(
             "routeStart",
-            serde_json::json!({"id":"pending", "call":{"operation":"fixture.pending"}}),
+            serde_json::json!({"id":"pending", "call":{"operation":"Fixture.Editor.Session.Pending"}}),
             None,
         )
         .unwrap();

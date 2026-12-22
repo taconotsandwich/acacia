@@ -1,5 +1,5 @@
 use acacia_editor_protocol::JoinedFailuresError;
-use acacia_scripting_tools::AgenticError;
+use acacia_scripting_tools::RouteError;
 use acacia_ui_api::UICodecError;
 
 use crate::{EditorContextError, native::SavedWindowError};
@@ -63,13 +63,13 @@ pub enum EditorSessionError {
     #[error("{0}")]
     SavedWindow(#[from] SavedWindowError),
     #[error("{0}")]
-    Agentic(#[from] AgenticError),
-    #[error("Multiple agentic tools declare the same name")]
-    DuplicateAgenticToolName,
-    #[error("No tool named '{name}' is loaded")]
-    AgenticToolNotFound { name: String },
-    #[error("Multiple tools declare '{name}'")]
-    MultipleAgenticTools { name: String },
+    Route(#[from] RouteError),
+    #[error("Multiple routes declare the same name")]
+    DuplicateRouteName,
+    #[error("No route named '{name}' is loaded")]
+    RouteNotFound { name: String },
+    #[error("Multiple routes declare '{name}'")]
+    MultipleRoutes { name: String },
     #[error("Invocation '{id}' already exists")]
     InvocationAlreadyExists { id: String },
     #[error("Invocation '{id}' is no longer pending")]
