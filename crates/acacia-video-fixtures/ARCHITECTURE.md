@@ -101,7 +101,8 @@ Package: `acacia-video`. Zone: dev.
 ## Dependencies
 
 - `acacia-video` (default features off) for the decode contract,
-  registry, sources and rav1d; `serde_json` to read an existing manifest.
+  registry, sources and rav1d; `serde_json` to read an existing manifest;
+  `thiserror`.
   `generator` adds `ffmpeg-next` and `acacia-video-ffmpeg`
   (`SerializedVideoEncoder`).
 - Dependents: `acacia-video-vulkan` and `acacia-video-videotoolbox` take
