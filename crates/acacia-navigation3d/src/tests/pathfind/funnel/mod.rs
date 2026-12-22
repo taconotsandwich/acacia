@@ -1,4 +1,5 @@
 use super::*;
+use acacia_navigation::agent_type::NavAgentTypeId;
 
 fn make_triangle(verts: [u32; 3], neighbors: [u32; 3]) -> NavMeshPolygon3D {
     let mut vertex_indices = [NavMeshPolygon3D::SENTINEL; 6];
@@ -72,14 +73,14 @@ fn straight_corridor_mesh() -> NavMesh3D {
     ];
     let area_ids = vec![0u8; 3];
     let bvh = crate::bvh::NavBvh::build(&polys, &vertices);
-    let mut mesh = NavMesh3D::new(0);
+    let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
     mesh.set_for_test(vertices, polys, area_ids, bvh);
     mesh
 }
 
 #[test]
 fn funnel_empty_corridor_returns_empty_path() {
-    let mesh = NavMesh3D::new(0);
+    let mesh = NavMesh3D::new(NavAgentTypeId(0));
     let path = smooth_corridor(&mesh, &Corridor::default(), Vec3::ZERO, Vec3::new(1.0, 0.0, 1.0));
     assert!(path.is_empty());
 }
@@ -176,7 +177,7 @@ fn funnel_emits_apex_on_crossing() {
     ];
     let area_ids = vec![0u8; 3];
     let bvh = crate::bvh::NavBvh::build(&polys, &vertices);
-    let mut mesh = NavMesh3D::new(0);
+    let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
     mesh.set_for_test(vertices, polys, area_ids, bvh);
 
     let corridor = Corridor {

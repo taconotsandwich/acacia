@@ -1,10 +1,11 @@
+use acacia_navigation::agent_type::NavAgentTypeId;
 use glam::Vec2;
 
 use crate::bake::BakeError2D;
 use crate::nav_mesh::NavMesh2D;
 
 pub(crate) fn build_mesh(
-    agent_type_id: u32,
+    agent_type_id: NavAgentTypeId,
     polygons: Vec<(Vec<Vec2>, u8)>,
     max_verts: u8,
 ) -> Result<NavMesh2D, BakeError2D> {

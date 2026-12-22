@@ -28,11 +28,18 @@ internal static class NavigationGuards
     internal static void RequirePositive(float value, string name) =>
         RuntimeReferenceGuards.RequirePositive(value, name);
 
-    internal static uint RequireAreaIndex(int value, string name)
+    internal static NavAreaId ReadArea(uint value, string name)
     {
-        if (value < 0 || value >= 64)
-            throw new ArgumentOutOfRangeException(name, value, "Area index must be between 0 and 63.");
-        return (uint)value;
+        if (value >= 64)
+            throw new InvalidOperationException(NativeErrors.Describe($"{name} returned invalid area {value}."));
+        return new NavAreaId((byte)value);
+    }
+
+    internal static byte RequireArea(NavAreaId area, string name)
+    {
+        if (area.Value >= 64)
+            throw new ArgumentOutOfRangeException(name, area.Value, "Area index must be between 0 and 63.");
+        return area.Value;
     }
 
     internal static void RequireAreaCost(float cost, string name)

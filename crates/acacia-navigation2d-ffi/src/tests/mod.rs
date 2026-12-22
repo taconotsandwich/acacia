@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 use super::*;
 use acacia_ecs::{Transform2D, World};
 use acacia_ffi_abi::{Out, out_value};
+use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation_ffi::status::{
     ERROR_INVALID_ARG, ERROR_INVALID_HANDLE, ERROR_NO_WORLD, ERROR_PENDING, FFI_ERROR, FFI_FALSE, FFI_TRUE, TRUNCATED,
 };
@@ -55,9 +56,9 @@ fn strip_world() -> World {
         Vec2::new(10.0, 2.0),
         Vec2::new(5.0, 2.0),
     ];
-    let nav_mesh = NavMesh2D::from_convex_polygons(0, &[(left, 0), (right, 3)]).expect("valid strip");
+    let nav_mesh = NavMesh2D::from_convex_polygons(NavAgentTypeId(0), &[(left, 0), (right, 3)]).expect("valid strip");
     let mut nav = NavigationWorld2D::new();
-    acacia_navigation2d::engine::load_nav_mesh(&mut nav, 0, nav_mesh);
+    acacia_navigation2d::engine::load_nav_mesh(&mut nav, NavAgentTypeId(0), nav_mesh);
     let mut world = World::new();
     world.insert_resource(nav);
     world

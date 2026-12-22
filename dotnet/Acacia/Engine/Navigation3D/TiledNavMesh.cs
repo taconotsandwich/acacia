@@ -21,11 +21,11 @@ public sealed class TiledNavMesh : IDisposable
     /// Create a tiled navmesh that holds tiles of size
     /// <paramref name="tileSize"/> world units for <paramref name="agentTypeId"/>.
     /// </summary>
-    public TiledNavMesh(float tileSize, uint agentTypeId)
+    public TiledNavMesh(float tileSize, NavAgentTypeId agentTypeId)
     {
         NavigationGuards.RequirePositive(tileSize, nameof(tileSize));
 
-        ulong handle = NativeMethods.acacia_nav3d_tiled_create(tileSize, agentTypeId);
+        ulong handle = NativeMethods.acacia_nav3d_tiled_create(tileSize, agentTypeId.Value);
         if (handle == 0)
             throw new InvalidOperationException(NativeErrors.Describe("Failed to allocate native TiledNavMesh"));
         _handle = handle;
@@ -51,7 +51,7 @@ public sealed class TiledNavMesh : IDisposable
     }
 
     /// <summary>Agent type identifier shared by all tiles in this container.</summary>
-    public uint AgentTypeId
+    public NavAgentTypeId AgentTypeId
     {
         get
         {
@@ -64,7 +64,7 @@ public sealed class TiledNavMesh : IDisposable
                     throw new InvalidOperationException(
                         NativeErrors.Describe("acacia_nav3d_tiled_get_agent_type_id failed")
                     );
-                return id;
+                return new NavAgentTypeId(id);
             }
         }
     }

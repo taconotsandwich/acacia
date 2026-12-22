@@ -169,7 +169,7 @@ pub(crate) fn voxelize(
 
     // Stage 1a: rasterize triangles.
     for surface in surfaces {
-        let area = surface.area_override.unwrap_or(AREA_WALKABLE);
+        let area = surface.area_override.map_or(AREA_WALKABLE, |area| area.0);
         rasterize_surface(&mut hf, surface, area, agent_type, settings);
     }
 

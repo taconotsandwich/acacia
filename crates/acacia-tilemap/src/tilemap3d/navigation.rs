@@ -8,6 +8,7 @@ use acacia_ecs::transform3d::WorldTransform3D;
 use acacia_ecs::world::World;
 use acacia_ecs::{Active, With};
 use acacia_loader::AssetServer;
+use acacia_navigation::area::NavAreaId;
 use acacia_navigation3d::bake::{BakeSurface, NavMeshBuilder3D};
 use glam::Affine3A;
 
@@ -115,6 +116,6 @@ fn surface(mesh: ChunkMesh, placement: Affine3A, area: Option<u8>) -> BakeSurfac
             .map(|vertex| placement.transform_point3(vertex))
             .collect(),
         indices: mesh.indices.into_iter().flatten().collect(),
-        area_override: area,
+        area_override: area.map(NavAreaId),
     }
 }

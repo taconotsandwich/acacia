@@ -16,7 +16,7 @@ public static class NavigationWorld2D
     /// The agent type ids whose 2D navmesh is currently loaded, ascending.
     /// Returns an empty array when no navmesh is loaded.
     /// </summary>
-    public static uint[] LoadedAgentTypes
+    public static NavAgentTypeId[] LoadedAgentTypes
     {
         get
         {
@@ -39,8 +39,9 @@ public static class NavigationWorld2D
                         capacity = required;
                         continue;
                     }
-                    var result = new uint[required];
-                    Array.Copy(buffer, result, (int)required);
+                    var result = new NavAgentTypeId[required];
+                    for (int i = 0; i < result.Length; i++)
+                        result[i] = new NavAgentTypeId(buffer[i]);
                     return result;
                 }
             }
@@ -52,12 +53,12 @@ public static class NavigationWorld2D
     /// <paramref name="agentTypeId"/>. Returns <c>null</c> when no navmesh is
     /// loaded for that agent type.
     /// </summary>
-    internal static NavMeshStats2D? NavMeshStats(uint agentTypeId)
+    internal static NavMeshStats2D? NavMeshStats(NavAgentTypeId agentTypeId)
     {
         unsafe
         {
             FfiNavMeshStats2D stats = default;
-            byte ok = NativeMethods.acacia_nav2d_get_stats(agentTypeId, (IntPtr)(&stats));
+            byte ok = NativeMethods.acacia_nav2d_get_stats(agentTypeId.Value, (IntPtr)(&stats));
             if (!NavigationGuards.ReadBoolByte(ok, nameof(NavMeshStats)))
                 return null;
             return new NavMeshStats2D(
@@ -70,10 +71,10 @@ public static class NavigationWorld2D
         }
     }
 
-    public static void BakeScene(uint agentTypeId = 0)
+    public static void BakeScene(NavAgentTypeId agentTypeId = default)
     {
         NavigationGuards.ThrowIfFailed(
-            NativeMethods.acacia_nav2d_bake_scene(agentTypeId),
+            NativeMethods.acacia_nav2d_bake_scene(agentTypeId.Value),
             "NavigationWorld2D.BakeScene failed"
         );
     }
@@ -83,7 +84,7 @@ public static class NavigationWorld2D
     /// <paramref name="goal"/>. Returns <see cref="NavPath2D.Empty"/> when no
     /// path exists.
     /// </summary>
-    public static NavPath2D FindPath(Vector2 start, Vector2 goal, uint agentTypeId = 0)
+    public static NavPath2D FindPath(Vector2 start, Vector2 goal, NavAgentTypeId agentTypeId = default)
     {
         NavigationGuards.RequireFinite(start, nameof(start));
         NavigationGuards.RequireFinite(goal, nameof(goal));
@@ -94,7 +95,7 @@ public static class NavigationWorld2D
                 NativeMethods.acacia_nav2d_find_path(
                     ffiStart,
                     ffiGoal,
-                    agentTypeId,
+                    agentTypeId.Value,
                     ptr,
                     cap,
                     count,
@@ -115,13 +116,13 @@ public static class NavigationWorld2D
     public static Task<NavPath2D> FindPathAsync(
         Vector2 start,
         Vector2 goal,
-        uint agentTypeId = 0,
+        NavAgentTypeId agentTypeId = default,
         CancellationToken cancellationToken = default
     )
     {
         NavigationGuards.RequireFinite(start, nameof(start));
         NavigationGuards.RequireFinite(goal, nameof(goal));
-        ulong handle = NativeMethods.acacia_nav2d_find_path_async(ToVec2(start), ToVec2(goal), agentTypeId);
+        ulong handle = NativeMethods.acacia_nav2d_find_path_async(ToVec2(start), ToVec2(goal), agentTypeId.Value);
         return NavigationGuards.FindPathAsync(
             handle,
             static h => NativeMethods.acacia_nav2d_path_handle_is_complete(h),
@@ -139,7 +140,7 @@ public static class NavigationWorld2D
         Vector2 worldPos,
         float maxDistance,
         out NavMeshHit2D result,
-        uint agentTypeId = 0
+        NavAgentTypeId agentTypeId = default
     )
     {
         NavigationGuards.RequireFinite(worldPos, nameof(worldPos));
@@ -150,7 +151,7 @@ public static class NavigationWorld2D
             byte ok = NativeMethods.acacia_nav2d_sample_position(
                 ToVec2(worldPos),
                 maxDistance,
-                agentTypeId,
+                agentTypeId.Value,
                 (IntPtr)(&ffiHit)
             );
             if (!NavigationGuards.ReadBoolByte(ok, nameof(NativeMethods.acacia_nav2d_sample_position)))
@@ -167,12 +168,12 @@ public static class NavigationWorld2D
     /// Whether <paramref name="goal"/> is reachable from <paramref name="start"/>
     /// for the given agent type.
     /// </summary>
-    public static bool IsReachable(Vector2 start, Vector2 goal, uint agentTypeId = 0)
+    public static bool IsReachable(Vector2 start, Vector2 goal, NavAgentTypeId agentTypeId = default)
     {
         NavigationGuards.RequireFinite(start, nameof(start));
         NavigationGuards.RequireFinite(goal, nameof(goal));
         return NavigationGuards.ReadBoolByte(
-            NativeMethods.acacia_nav2d_is_reachable(ToVec2(start), ToVec2(goal), agentTypeId),
+            NativeMethods.acacia_nav2d_is_reachable(ToVec2(start), ToVec2(goal), agentTypeId.Value),
             nameof(NativeMethods.acacia_nav2d_is_reachable)
         );
     }
@@ -182,7 +183,7 @@ public static class NavigationWorld2D
     /// boundary edge (left the mesh) and writes the exit point into
     /// <paramref name="hit"/>.
     /// </summary>
-    public static bool Raycast(Vector2 start, Vector2 end, out NavMeshHit2D hit, uint agentTypeId = 0)
+    public static bool Raycast(Vector2 start, Vector2 end, out NavMeshHit2D hit, NavAgentTypeId agentTypeId = default)
     {
         NavigationGuards.RequireFinite(start, nameof(start));
         NavigationGuards.RequireFinite(end, nameof(end));
@@ -192,7 +193,7 @@ public static class NavigationWorld2D
             byte didHit = NativeMethods.acacia_nav2d_raycast(
                 ToVec2(start),
                 ToVec2(end),
-                agentTypeId,
+                agentTypeId.Value,
                 (IntPtr)(&ffiHit)
             );
             if (!NavigationGuards.ReadBoolByte(didHit, nameof(NativeMethods.acacia_nav2d_raycast)))
@@ -231,6 +232,6 @@ public static class NavigationWorld2D
             new Vector2(hit.Normal.X, hit.Normal.Y),
             hit.Distance,
             hit.PolygonIndex,
-            (int)hit.Area
+            NavigationGuards.ReadArea(hit.Area, nameof(ToNavMeshHit2D))
         );
 }

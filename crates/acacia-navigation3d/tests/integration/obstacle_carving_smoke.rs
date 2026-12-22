@@ -5,6 +5,7 @@
 
 use acacia_app::{App, Time};
 use acacia_ecs::{FixedTimestep, Transform3D};
+use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation3d::nav_mesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::{NavBvh, NavigationWorld3D, ObstacleShape3D};
@@ -53,7 +54,7 @@ fn flat_quad_grid(n: usize) -> NavMesh3D {
         }
     }
     let area_ids = vec![AREA_WALKABLE; n * n];
-    let mut mesh = NavMesh3D::new(0);
+    let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
     let bvh = NavBvh::build(&polys, &vertices);
     mesh.set_for_test(vertices, polys, area_ids, bvh);
     mesh
@@ -72,7 +73,7 @@ fn make_test_app() -> App {
     });
     app.add_plugin(NavigationPlugin3D);
     let nav = app.world.resource_mut::<NavigationWorld3D>();
-    acacia_navigation3d::engine::load_nav_mesh(nav, 0, flat_quad_grid(10));
+    acacia_navigation3d::engine::load_nav_mesh(nav, NavAgentTypeId(0), flat_quad_grid(10));
     app
 }
 
@@ -139,7 +140,7 @@ fn agent_navigates_around_dynamically_placed_obstacle() {
     // agent system runs again with the new mesh.
     tick(&mut app, 2);
     assert!(
-        acacia_navigation3d::engine::is_carved(&app.world.resource::<NavigationWorld3D>(), 0),
+        acacia_navigation3d::engine::is_carved(&app.world.resource::<NavigationWorld3D>(), NavAgentTypeId(0)),
         "obstacle spawn must trigger carving"
     );
 

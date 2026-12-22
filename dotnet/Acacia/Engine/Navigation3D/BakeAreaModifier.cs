@@ -10,14 +10,14 @@ namespace Acacia.Engine.Navigation3D;
 /// </summary>
 public readonly struct BakeAreaModifier : IEquatable<BakeAreaModifier>
 {
-    public byte Area { get; }
+    public NavAreaId Area { get; }
     public AreaModifierShape Shape { get; }
     public Vector3 TransformPos { get; }
     public Quaternion TransformRot { get; }
 
-    public BakeAreaModifier(byte area, AreaModifierShape shape, Vector3 transformPos, Quaternion transformRot)
+    public BakeAreaModifier(NavAreaId area, AreaModifierShape shape, Vector3 transformPos, Quaternion transformRot)
     {
-        NavigationGuards.RequireAreaIndex(area, nameof(area));
+        NavigationGuards.RequireArea(area, nameof(area));
         shape.Validate(nameof(shape));
         NavigationGuards.RequireFinite(transformPos, nameof(transformPos));
         RequireFiniteRotation(transformRot, nameof(transformRot));
@@ -27,13 +27,13 @@ public readonly struct BakeAreaModifier : IEquatable<BakeAreaModifier>
         TransformRot = transformRot;
     }
 
-    public BakeAreaModifier(byte area, AreaModifierShape shape, Vector3 transformPos)
+    public BakeAreaModifier(NavAreaId area, AreaModifierShape shape, Vector3 transformPos)
         : this(area, shape, transformPos, Quaternion.Identity) { }
 
     /// <summary>
     /// Construct an axis-aligned box area modifier covering <c>[min, max]</c>.
     /// </summary>
-    public static BakeAreaModifier FromBounds(Vector3 min, Vector3 max, byte areaId)
+    public static BakeAreaModifier FromBounds(Vector3 min, Vector3 max, NavAreaId area)
     {
         NavigationGuards.RequireFinite(min, nameof(min));
         NavigationGuards.RequireFinite(max, nameof(max));
@@ -41,12 +41,12 @@ public readonly struct BakeAreaModifier : IEquatable<BakeAreaModifier>
         Vector3 hi = Vector3.Max(min, max);
         Vector3 halfExtents = (hi - lo) * 0.5f;
         Vector3 center = (lo + hi) * 0.5f;
-        return new BakeAreaModifier(areaId, AreaModifierShape.Box(halfExtents), center, Quaternion.Identity);
+        return new BakeAreaModifier(area, AreaModifierShape.Box(halfExtents), center, Quaternion.Identity);
     }
 
     internal void Validate(string name)
     {
-        NavigationGuards.RequireAreaIndex(Area, name);
+        NavigationGuards.RequireArea(Area, name);
         Shape.Validate(name);
         NavigationGuards.RequireFinite(TransformPos, name);
         RequireFiniteRotation(TransformRot, name);

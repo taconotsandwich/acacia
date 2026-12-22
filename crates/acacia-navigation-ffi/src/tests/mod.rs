@@ -1,6 +1,8 @@
 use super::*;
 use acacia_ecs::World;
 use acacia_ffi_abi::{Out, out_value};
+use acacia_navigation::agent_type::NavAgentTypeId;
+use acacia_navigation::area::NavAreaId;
 use acacia_navigation::area_costs::NavAreaCosts;
 use acacia_navigation::debug::{NavDebugConfig, NavDebugDrawBuffer, NavDebugFlags};
 use acacia_scripting_core::StatusCode;
@@ -117,7 +119,7 @@ fn area_cost_set_before_any_nav_mesh_is_kept_for_that_agent_type() {
         assert_eq!(acacia_nav_get_area_cost(0, 7), 1.0);
         scope.with_mut(|world| {
             let costs = world.resource::<NavAreaCosts>();
-            assert_eq!(costs.get(4, 7), 3.0);
+            assert_eq!(costs.get(NavAgentTypeId(4), NavAreaId(7)), 3.0);
             assert_eq!(acacia_navigation::engine::area_costs_generation(&costs), 1);
         });
     })

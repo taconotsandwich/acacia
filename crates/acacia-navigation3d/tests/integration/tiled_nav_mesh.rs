@@ -5,6 +5,7 @@
 
 use std::sync::Arc;
 
+use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation3d::bvh::NavBvh;
 use acacia_navigation3d::nav_mesh::{NavMesh3D, NavMeshPolygon3D};
@@ -82,7 +83,7 @@ fn build_grid_nav_mesh(w: usize, h: usize) -> NavMesh3D {
     }
 
     let bvh = NavBvh::build(&polygons, &vertices);
-    let mut mesh = NavMesh3D::new(0);
+    let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
     mesh.set_for_test(vertices, polygons, area_ids, bvh);
     mesh
 }
@@ -91,7 +92,7 @@ fn build_grid_nav_mesh(w: usize, h: usize) -> NavMesh3D {
 /// TiledNavMesh from it. Returns the tiled container plus the source mesh so
 /// callers can compare results.
 fn split_into_tiled(mesh: &NavMesh3D, tile_size: f32, cols: i32, rows: i32) -> TiledNavMesh {
-    let tiled = TiledNavMesh::new(tile_size, 0);
+    let tiled = TiledNavMesh::new(tile_size, NavAgentTypeId(0));
     for z in 0..rows {
         for x in 0..cols {
             let coord = TileCoord::new(x, z);
@@ -194,7 +195,7 @@ fn approx_eq(a: Vec3, b: Vec3) -> bool {
 fn unloaded_tile_blocks_paths() {
     let mesh = build_grid_nav_mesh(30, 30);
     let tile_size = 10.0;
-    let tiled = TiledNavMesh::new(tile_size, 0);
+    let tiled = TiledNavMesh::new(tile_size, NavAgentTypeId(0));
     // Load (0,0) and (1,0). Don't load (0,1).
     tiled.load_tile(
         TileCoord::new(0, 0),
@@ -222,7 +223,7 @@ fn unloaded_tile_blocks_paths() {
 fn load_unload_mutates_query_results() {
     let mesh = build_grid_nav_mesh(20, 20);
     let tile_size = 10.0;
-    let tiled = Arc::new(TiledNavMesh::new(tile_size, 0));
+    let tiled = Arc::new(TiledNavMesh::new(tile_size, NavAgentTypeId(0)));
     let coord = TileCoord::new(0, 0);
     tiled.load_tile(
         coord,
@@ -293,7 +294,7 @@ fn per_tile_anav_round_trip_preserves_path() {
         serialized.push((coord, write_tile(&tile)));
     }
 
-    let rebuilt = TiledNavMesh::new(tile_size, 0);
+    let rebuilt = TiledNavMesh::new(tile_size, NavAgentTypeId(0));
     for (_coord, bytes) in &serialized {
         let tile = read_tile(bytes).expect("tile blob must round-trip");
         rebuilt.load_tile(tile.coord(), tile);
@@ -332,7 +333,7 @@ fn funnel_across_three_tiles_matches_single_mesh() {
     // because the path is a straight line across a flat surface.
     let mesh = build_grid_nav_mesh(30, 10);
     let tile_size = 10.0;
-    let tiled = TiledNavMesh::new(tile_size, 0);
+    let tiled = TiledNavMesh::new(tile_size, NavAgentTypeId(0));
     for x in 0..3 {
         let coord = TileCoord::new(x, 0);
         tiled.load_tile(
@@ -391,12 +392,12 @@ fn single_triangle_tiled(verts: [Vec3; 3]) -> TiledNavMesh {
         area: AREA_WALKABLE,
     }];
     let bvh = NavBvh::build(&polygons, &vertices);
-    let mut mesh = NavMesh3D::new(0);
+    let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
     mesh.set_for_test(vertices, polygons, vec![AREA_WALKABLE], bvh);
 
     let tile_size = 10.0;
     let coord = TileCoord::new(0, 0);
-    let tiled = TiledNavMesh::new(tile_size, 0);
+    let tiled = TiledNavMesh::new(tile_size, NavAgentTypeId(0));
     tiled.load_tile(
         coord,
         acacia_navigation3d::engine::tile_from_nav_mesh(&mesh, coord, tile_size),
@@ -495,11 +496,11 @@ fn cross_tile_funnel_omits_goal_when_distance_squared_equals_threshold() {
         },
     ];
     let bvh = NavBvh::build(&polygons, &vertices);
-    let mut mesh = NavMesh3D::new(0);
+    let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
     mesh.set_for_test(vertices, polygons, vec![AREA_WALKABLE; 3], bvh);
 
     let tile_size = 10.0;
-    let tiled = TiledNavMesh::new(tile_size, 0);
+    let tiled = TiledNavMesh::new(tile_size, NavAgentTypeId(0));
     for coord in [TileCoord::new(-1, 0), TileCoord::new(0, 0), TileCoord::new(0, -1)] {
         tiled.load_tile(
             coord,

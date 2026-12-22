@@ -17,7 +17,7 @@ fn agent(radius: f32) -> AgentType {
 
 fn room() -> NavMeshBuilder2D {
     let mut builder = NavMeshBuilder2D::new();
-    builder.add_outline(&rectangle(Vec2::ZERO, Vec2::splat(10.0)), 0);
+    builder.add_outline(&rectangle(Vec2::ZERO, Vec2::splat(10.0)), NavAreaId(0));
     builder
 }
 
@@ -33,7 +33,7 @@ fn concave_room_bakes_a_complete_path_around_its_corner() {
             Vec2::new(2.0, 6.0),
             Vec2::new(0.0, 6.0),
         ],
-        0,
+        NavAreaId(0),
     );
     let mesh = builder.bake(&agent(0.0), &NavMeshBakeSettings2D::default()).unwrap();
     assert!(mesh.locate(Vec2::splat(5.0)).is_none());
@@ -46,7 +46,10 @@ fn concave_room_bakes_a_complete_path_around_its_corner() {
 #[test]
 fn holes_are_cut_and_both_boundaries_erode_by_the_agent_radius() {
     let mut builder = room();
-    builder.add_outline(&rectangle(Vec2::splat(4.0), Vec2::splat(6.0)), AREA_NOT_WALKABLE);
+    builder.add_outline(
+        &rectangle(Vec2::splat(4.0), Vec2::splat(6.0)),
+        NavAreaId(AREA_NOT_WALKABLE),
+    );
     let mesh = builder.bake(&agent(0.5), &NavMeshBakeSettings2D::default()).unwrap();
     assert_eq!(mesh.bounds(), (Vec2::splat(0.5), Vec2::splat(9.5)));
     assert!(mesh.locate(Vec2::new(0.25, 2.0)).is_none());
@@ -64,8 +67,8 @@ fn holes_are_cut_and_both_boundaries_erode_by_the_agent_radius() {
 #[test]
 fn higher_area_wins_and_t_junctions_stay_connected_with_vertex_caps() {
     let mut builder = room();
-    builder.add_outline(&rectangle(Vec2::new(3.0, 0.0), Vec2::new(7.0, 10.0)), 2);
-    builder.add_outline(&rectangle(Vec2::new(5.0, 4.0), Vec2::new(10.0, 6.0)), 4);
+    builder.add_outline(&rectangle(Vec2::new(3.0, 0.0), Vec2::new(7.0, 10.0)), NavAreaId(2));
+    builder.add_outline(&rectangle(Vec2::new(5.0, 4.0), Vec2::new(10.0, 6.0)), NavAreaId(4));
     for max_verts_per_poly in [3, 4, 6, 255] {
         let mesh = builder
             .bake(&agent(0.0), &NavMeshBakeSettings2D { max_verts_per_poly })
@@ -138,7 +141,7 @@ fn source_transform_applies_to_outlines_and_obstructions() {
 #[test]
 fn overlapping_outlines_and_duplicate_obstructions_are_deterministic() {
     let mut builder = room();
-    builder.add_outline(&rectangle(Vec2::new(5.0, 0.0), Vec2::new(15.0, 10.0)), 0);
+    builder.add_outline(&rectangle(Vec2::new(5.0, 0.0), Vec2::new(15.0, 10.0)), NavAreaId(0));
     for _ in 0..2 {
         builder.add_obstacle_box(Vec2::splat(5.0), Vec2::ONE, 0.0);
     }
@@ -160,7 +163,7 @@ fn empty_eroded_and_subgrid_regions_report_no_walkable_area() {
             .unwrap_err(),
         BakeError2D::NoWalkableArea
     );
-    builder.add_outline(&rectangle(Vec2::ZERO, Vec2::new(0.00001, 1.0)), 0);
+    builder.add_outline(&rectangle(Vec2::ZERO, Vec2::new(0.00001, 1.0)), NavAreaId(0));
     assert_eq!(
         builder
             .bake(&agent(0.0), &NavMeshBakeSettings2D::default())
@@ -196,7 +199,7 @@ fn invalid_settings_and_polygons_are_rejected() {
         vec![Vec2::ZERO, Vec2::ONE, Vec2::X, Vec2::Y],
     ] {
         let mut builder = room();
-        builder.add_outline(&points, 0);
+        builder.add_outline(&points, NavAreaId(0));
         assert_eq!(
             builder
                 .bake(&agent(0.0), &NavMeshBakeSettings2D::default())
@@ -205,7 +208,7 @@ fn invalid_settings_and_polygons_are_rejected() {
         );
     }
     let mut builder = room();
-    builder.add_outline(&rectangle(Vec2::ZERO, Vec2::ONE), 64);
+    builder.add_outline(&rectangle(Vec2::ZERO, Vec2::ONE), NavAreaId(64));
     assert_eq!(
         builder
             .bake(&agent(0.0), &NavMeshBakeSettings2D::default())

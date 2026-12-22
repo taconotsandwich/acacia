@@ -1,6 +1,7 @@
 //! Registration of tiled navmeshes onto the world's `NavigationWorld3D`.
 
 use super::{FFI_ERROR, FFI_FALSE, FFI_TRUE};
+use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation3d::NavigationWorld3D;
 use acacia_navigation3d_ffi::{
     acacia_nav3d_tiled_create, acacia_nav3d_tiled_destroy, acacia_nav3d_world_register_tiled,
@@ -37,7 +38,7 @@ fn nav_world_register_unregister_round_trip() {
         scope.with_mut(|world| {
             let nav = world.get_resource::<NavigationWorld3D>().unwrap();
             assert!(
-                acacia_navigation3d::engine::tiled_nav_mesh(&nav, 0).is_some(),
+                acacia_navigation3d::engine::tiled_nav_mesh(&nav, NavAgentTypeId(0)).is_some(),
                 "register call must populate NavigationWorld3D::tiled_nav_meshes"
             );
         });

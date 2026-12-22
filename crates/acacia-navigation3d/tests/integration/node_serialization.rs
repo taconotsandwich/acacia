@@ -5,6 +5,8 @@
 use acacia_app::App;
 use acacia_core::Entity;
 use acacia_ecs::transform3d::Transform3D;
+use acacia_navigation::agent_type::NavAgentTypeId;
+use acacia_navigation::area::NavAreaId;
 use acacia_navigation3d::{NavMeshAgent3D, NavMeshObstacle3D, NavMeshSurface3D, NavigationPlugin3D};
 use acacia_navigation3d::{ObstacleShape3D, OffMeshLink};
 use acacia_node::{NodeComponentRegistry, NodeDimension, NodePlugin, load_node, save_node, to_toml_string};
@@ -37,8 +39,8 @@ fn nav_mesh_surface_roundtrips_through_toml() {
     app.world.add_component(
         entity,
         NavMeshSurface3D::default()
-            .with_agent_type_ids(vec![0u32, 1])
-            .with_area_override(Some(3))
+            .with_agent_type_ids(vec![NavAgentTypeId(0u32), NavAgentTypeId(1)])
+            .with_area_override(Some(NavAreaId(3)))
             .with_collect_children(false),
     );
 
@@ -55,8 +57,8 @@ fn nav_mesh_surface_roundtrips_through_toml() {
         .world
         .get_component::<NavMeshSurface3D>(loaded_entity)
         .expect("NavMeshSurface3D restored");
-    assert_eq!(surface.agent_type_ids(), &[0u32, 1]);
-    assert_eq!(surface.area_override(), Some(3));
+    assert_eq!(surface.agent_type_ids(), &[NavAgentTypeId(0), NavAgentTypeId(1)]);
+    assert_eq!(surface.area_override(), Some(NavAreaId(3)));
     assert!(!surface.collect_children());
 }
 
@@ -66,7 +68,7 @@ fn nav_mesh_agent_roundtrips_through_toml() {
 
     let entity = spawn_3d_node(&mut app);
     let mut agent = NavMeshAgent3D::default();
-    agent.set_agent_type_id(7);
+    agent.set_agent_type_id(NavAgentTypeId(7));
     agent.set_speed(2.25);
     agent.set_angular_speed(60.0);
     agent.set_acceleration(12.5);
@@ -92,7 +94,7 @@ fn nav_mesh_agent_roundtrips_through_toml() {
         .world
         .get_component::<NavMeshAgent3D>(loaded_entity)
         .expect("NavMeshAgent3D restored");
-    assert_eq!(loaded.agent_type_id(), 7);
+    assert_eq!(loaded.agent_type_id(), NavAgentTypeId(7));
     assert!((loaded.speed() - 2.25).abs() < 1e-6);
     assert!((loaded.angular_speed() - 60.0).abs() < 1e-6);
     assert!((loaded.acceleration() - 12.5).abs() < 1e-6);
@@ -159,7 +161,7 @@ fn off_mesh_link_roundtrips_through_toml() {
             .with_start(Vec3::new(1.0, 2.0, 3.0))
             .with_end(Vec3::new(4.0, 5.0, 6.0))
             .with_bidirectional(true)
-            .with_area(4)
+            .with_area(NavAreaId(4))
             .with_width(1.5)
             .with_tag("ladder".to_string()),
     );
@@ -180,7 +182,7 @@ fn off_mesh_link_roundtrips_through_toml() {
     assert_eq!(link.start(), Vec3::new(1.0, 2.0, 3.0));
     assert_eq!(link.end(), Vec3::new(4.0, 5.0, 6.0));
     assert!(link.bidirectional());
-    assert_eq!(link.area(), 4);
+    assert_eq!(link.area(), NavAreaId(4));
     assert!((link.width() - 1.5).abs() < 1e-6);
     assert_eq!(link.tag(), "ladder");
 }

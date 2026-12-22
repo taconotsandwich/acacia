@@ -15,11 +15,10 @@ public sealed class NavMeshBuilder2D : IDisposable
             throw new InvalidOperationException(NativeErrors.Describe("Failed to allocate NavMeshBuilder2D"));
     }
 
-    public void AddOutline(ReadOnlySpan<Vector2> points, byte? areaId = null)
+    public void AddOutline(ReadOnlySpan<Vector2> points, NavAreaId area = default)
     {
         ThrowIfDisposed();
-        if (areaId.HasValue)
-            NavigationGuards.RequireAreaIndex(areaId.Value, nameof(areaId));
+        byte nativeArea = NavigationGuards.RequireArea(area, nameof(area));
         Vec2[] nativePoints = Points(points, 3);
         unsafe
         {
@@ -29,7 +28,7 @@ public sealed class NavMeshBuilder2D : IDisposable
                         _handle,
                         (IntPtr)ptr,
                         (uint)nativePoints.Length,
-                        areaId ?? 255
+                        nativeArea
                     ),
                     nameof(AddOutline)
                 );
@@ -110,13 +109,13 @@ public sealed class NavMeshBuilder2D : IDisposable
         );
     }
 
-    public void Bake(uint agentTypeId, NavMeshBakeSettings2D settings)
+    public void Bake(NavAgentTypeId agentTypeId, NavMeshBakeSettings2D settings)
     {
         ThrowIfDisposed();
         if (settings.MaxVertsPerPoly < 3)
             throw new ArgumentOutOfRangeException(nameof(settings), "MaxVertsPerPoly must be at least 3.");
         NavigationGuards.ThrowIfFailed(
-            NativeMethods.acacia_nav2d_builder_bake(_handle, settings.ToNative(), agentTypeId),
+            NativeMethods.acacia_nav2d_builder_bake(_handle, settings.ToNative(), agentTypeId.Value),
             $"NavMeshBuilder2D.{nameof(Bake)} failed"
         );
     }

@@ -12,7 +12,7 @@ fn square(min: Vec2, size: f32) -> Vec<Vec2> {
 }
 
 fn build(polygons: &[(Vec<Vec2>, u8)]) -> Result<NavMesh2D, BakeError2D> {
-    NavMesh2D::from_convex_polygons(7, polygons)
+    NavMesh2D::from_convex_polygons(NavAgentTypeId(7), polygons)
 }
 
 /// Unit squares covering `[0, 10]²`; the square at column `c`, row `r` is
@@ -28,7 +28,7 @@ fn grid() -> NavMesh2D {
 fn shared_edges_weld_vertices_and_link_neighbors() {
     let mesh = build(&[(square(Vec2::ZERO, 1.0), 0), (square(Vec2::X, 1.0), 3)]).unwrap();
 
-    assert_eq!(mesh.agent_type_id(), 7);
+    assert_eq!(mesh.agent_type_id(), NavAgentTypeId(7));
     assert_eq!(mesh.vertices().len(), 6);
     // A's right edge, (1, 0) to (1, 1), is B's left edge the other way.
     assert_eq!(mesh.polygons()[0].neighbors.as_slice(), &[WALL, 1, WALL, WALL]);

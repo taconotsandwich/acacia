@@ -16,6 +16,7 @@ use crate::navigation_builder::{
     acacia_nav3d_builder_bake_tiled, acacia_nav3d_builder_clear, acacia_nav3d_builder_create,
     acacia_nav3d_builder_destroy, acacia_nav3d_builder_rebake_region, acacia_nav3d_builder_set_progress_callback,
 };
+use acacia_navigation::agent_type::NavAgentTypeId;
 
 #[test]
 fn create_returns_nonzero_handle() {
@@ -252,7 +253,8 @@ fn bake_and_rebake_region_load_into_navigation_world() {
             StatusCode::InvalidArgument
         );
         assert_eq!(acacia_nav3d_builder_bake(h, default_settings(), 0), StatusCode::Ok);
-        let gen_after_bake = scope.with_mut(|w| w.resource::<NavigationWorld3D>().nav_mesh_generation(0));
+        let gen_after_bake =
+            scope.with_mut(|w| w.resource::<NavigationWorld3D>().nav_mesh_generation(NavAgentTypeId(0)));
         assert_eq!(gen_after_bake, 1);
 
         assert_eq!(
@@ -269,7 +271,8 @@ fn bake_and_rebake_region_load_into_navigation_world() {
             ),
             StatusCode::Ok
         );
-        let gen_after_rebake = scope.with_mut(|w| w.resource::<NavigationWorld3D>().nav_mesh_generation(0));
+        let gen_after_rebake =
+            scope.with_mut(|w| w.resource::<NavigationWorld3D>().nav_mesh_generation(NavAgentTypeId(0)));
         assert_eq!(gen_after_rebake, 2);
     })
     .expect("world pointer set");
@@ -440,7 +443,7 @@ fn progress_callback_and_bake_async_complete_and_release_context_once() {
     .expect("world bound");
 
     assert!(
-        acacia_navigation3d::engine::nav_mesh_stats(&world.resource::<NavigationWorld3D>(), 0)
+        acacia_navigation3d::engine::nav_mesh_stats(&world.resource::<NavigationWorld3D>(), NavAgentTypeId(0))
             .is_some_and(|stats| stats.polygon_count > 0)
     );
     let events = recorder.events.lock().unwrap().clone();

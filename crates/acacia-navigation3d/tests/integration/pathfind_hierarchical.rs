@@ -15,6 +15,7 @@
 //!    intact.
 
 use acacia_navigation::agent_type::AgentType;
+use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation3d::bake::NavMeshBakeSettings3D;
 use acacia_navigation3d::nav_mesh::{ClusterPortal, NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::query::NavMeshQuery3D;
@@ -82,7 +83,7 @@ fn bake_dumbbell() -> NavMesh3D {
 /// Manually-clustered fixture: a 3-polygon strip with each polygon in its own
 /// cluster so the hierarchical A* must cross all three to reach the goal.
 fn three_cluster_chain() -> NavMesh3D {
-    let mut mesh = NavMesh3D::new(0);
+    let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
     // Three triangles in a strip:
     //   t0: (v0,v1,v2)   cluster 0
     //   t1: (v1,v3,v2)   cluster 1

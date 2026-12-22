@@ -1,4 +1,5 @@
 use super::*;
+use acacia_navigation::agent_type::NavAgentTypeId;
 
 fn unit_square_at(cx: f32, cy: f32, half: f32) -> Vec<Vec2> {
     vec![
@@ -114,7 +115,7 @@ fn flat_quad_grid(n: usize) -> NavMesh3D {
         }
     }
     let area_ids = vec![acacia_navigation::area::AREA_WALKABLE; n * n];
-    let mut mesh = NavMesh3D::new(0);
+    let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
     let bvh = NavBvh::build(&polys, &vertices);
     mesh.set_for_test(vertices, polys, area_ids, bvh);
     mesh

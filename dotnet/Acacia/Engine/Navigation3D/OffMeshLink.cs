@@ -19,8 +19,8 @@ public readonly struct OffMeshLink : IEquatable<OffMeshLink>
     /// <summary>Whether the link can be traversed in either direction.</summary>
     public bool Bidirectional { get; }
 
-    /// <summary>Area index for traversal cost calculation (default 2 = Jump).</summary>
-    public byte Area { get; }
+    /// <summary>Area for traversal cost calculation; Jump (2) by default.</summary>
+    public NavAreaId Area { get; }
 
     /// <summary>Width of the link (agents wider than this cannot use it).</summary>
     public float Width { get; }
@@ -32,20 +32,21 @@ public readonly struct OffMeshLink : IEquatable<OffMeshLink>
         Vector3 start,
         Vector3 end,
         bool bidirectional = false,
-        byte area = 2,
+        NavAreaId? area = null,
         float width = 0.5f,
         string tag = ""
     )
     {
         NavigationGuards.RequireFinite(start, nameof(start));
         NavigationGuards.RequireFinite(end, nameof(end));
-        NavigationGuards.RequireAreaIndex(area, nameof(area));
+        NavAreaId linkArea = area ?? new NavAreaId(2);
+        NavigationGuards.RequireArea(linkArea, nameof(area));
         NavigationGuards.RequirePositive(width, nameof(width));
         ArgumentNullException.ThrowIfNull(tag);
         Start = start;
         End = end;
         Bidirectional = bidirectional;
-        Area = area;
+        Area = linkArea;
         Width = width;
         Tag = tag;
     }

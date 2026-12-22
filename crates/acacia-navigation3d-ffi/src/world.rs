@@ -1,3 +1,4 @@
+use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 
@@ -17,6 +18,7 @@ use acacia_navigation3d::NavigationWorld3D;
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav3d_world_register_tiled(agent_type_id: u32, tiled_handle: u64) -> u8 {
     acacia_ffi_abi::guard(|| {
+        let agent_type_id = NavAgentTypeId(agent_type_id);
         if tiled_handle == 0 {
             set_last_error("tiled_handle must not be zero");
             return FFI_ERROR;
@@ -52,6 +54,7 @@ pub extern "C" fn acacia_nav3d_world_register_tiled(agent_type_id: u32, tiled_ha
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav3d_world_unregister_tiled(agent_type_id: u32) -> u8 {
     acacia_ffi_abi::guard(|| {
+        let agent_type_id = NavAgentTypeId(agent_type_id);
         match with_world_mut(|world| match world.get_resource_mut::<NavigationWorld3D>() {
             Some(nav) => ffi_bool(nav.unregister_tiled_nav_mesh(agent_type_id).is_some()),
             None => {

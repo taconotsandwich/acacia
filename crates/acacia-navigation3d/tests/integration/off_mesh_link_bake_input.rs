@@ -4,6 +4,7 @@
 
 use acacia_ecs::world::World;
 use acacia_navigation::agent_type::AgentType;
+use acacia_navigation::area::NavAreaId;
 use acacia_navigation3d::bake::{BakeSurface, NavMeshBakeSettings3D, NavMeshBuilder3D};
 use acacia_navigation3d::{NavMesh3D, OffMeshLink};
 use glam::Vec3;
@@ -19,7 +20,7 @@ fn add_off_mesh_links_from_world_picks_up_components() {
             .with_start(Vec3::new(0.0, 0.0, 0.0))
             .with_end(Vec3::new(5.0, 0.0, 0.0))
             .with_bidirectional(false)
-            .with_area(2)
+            .with_area(NavAreaId(2))
             .with_width(0.5)
             .with_tag("jump".to_string()),
     );
@@ -68,7 +69,7 @@ fn add_off_mesh_links_from_world_skips_inactive_links() {
                 .with_start(Vec3::ZERO)
                 .with_end(Vec3::new(5.0, 0.0, 0.0))
                 .with_bidirectional(false)
-                .with_area(2)
+                .with_area(NavAreaId(2))
                 .with_width(0.5)
                 .with_tag(tag.to_string()),
         );

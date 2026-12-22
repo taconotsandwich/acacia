@@ -1,4 +1,6 @@
 use super::*;
+use acacia_navigation::agent_type::NavAgentTypeId;
+use acacia_navigation::area::NavAreaId;
 
 #[test]
 fn area_modifier_covering_zero_percent_leaves_mesh_unchanged() {
@@ -13,7 +15,7 @@ fn area_modifier_covering_zero_percent_leaves_mesh_unchanged() {
     let mut builder_b = NavMeshBuilder3D::new();
     builder_b.add_surface(flat_quad_surface());
     builder_b.add_area_modifier(BakeAreaModifier {
-        area: 3,
+        area: NavAreaId(3),
         shape: AreaModifierShape::Box {
             half_extents: Vec3::splat(0.5),
         },
@@ -35,7 +37,7 @@ fn area_modifier_covering_one_hundred_percent_marks_all_polygons() {
     builder.add_surface(flat_quad_surface());
     // Huge box around the origin covers every span.
     builder.add_area_modifier(BakeAreaModifier {
-        area: 5,
+        area: NavAreaId(5),
         shape: AreaModifierShape::Box {
             half_extents: Vec3::splat(100.0),
         },
@@ -154,14 +156,14 @@ fn off_mesh_link_with_identical_start_end_does_not_create_zero_length_link() {
             .with_start(Vec3::new(1.0, 0.0, 1.0))
             .with_end(Vec3::new(1.0, 0.0, 1.0))
             .with_bidirectional(true)
-            .with_area(2)
+            .with_area(NavAreaId(2))
             .with_width(0.5)
             .with_tag("zero".to_string()),
     );
     // The mesh still loads; queries on it must not panic.
     let mut world = NavigationWorld3D::new();
-    acacia_navigation3d::engine::load_nav_mesh(&mut world, 0, mesh);
-    let path = world.find_path(Vec3::new(0.5, 0.0, 0.5), Vec3::new(3.5, 0.0, 3.5), 0);
+    acacia_navigation3d::engine::load_nav_mesh(&mut world, NavAgentTypeId(0), mesh);
+    let path = world.find_path(Vec3::new(0.5, 0.0, 0.5), Vec3::new(3.5, 0.0, 3.5), NavAgentTypeId(0));
     for wp in path.waypoints() {
         assert!(wp.is_finite());
     }
@@ -175,13 +177,13 @@ fn off_mesh_link_far_from_nav_mesh_is_ignored_during_path() {
             .with_start(Vec3::new(1000.0, 0.0, 1000.0))
             .with_end(Vec3::new(2000.0, 0.0, 2000.0))
             .with_bidirectional(false)
-            .with_area(2)
+            .with_area(NavAreaId(2))
             .with_width(0.5)
             .with_tag("remote".to_string()),
     );
     let mut world = NavigationWorld3D::new();
-    acacia_navigation3d::engine::load_nav_mesh(&mut world, 0, mesh);
-    let path = world.find_path(Vec3::new(0.5, 0.0, 0.5), Vec3::new(3.5, 0.0, 3.5), 0);
+    acacia_navigation3d::engine::load_nav_mesh(&mut world, NavAgentTypeId(0), mesh);
+    let path = world.find_path(Vec3::new(0.5, 0.0, 0.5), Vec3::new(3.5, 0.0, 3.5), NavAgentTypeId(0));
     // The link is unreachable; the path should land inside the quad.
     for wp in path.waypoints() {
         assert!(wp.x >= -0.5 && wp.x <= 4.5);
@@ -196,10 +198,10 @@ fn off_mesh_link_far_from_nav_mesh_is_ignored_during_path() {
 #[test]
 fn navigation_config_with_empty_areas_array_uses_built_in_defaults() {
     let mut world = NavigationWorld3D::new();
-    acacia_navigation3d::engine::load_nav_mesh(&mut world, 0, single_quad_nav_mesh());
+    acacia_navigation3d::engine::load_nav_mesh(&mut world, NavAgentTypeId(0), single_quad_nav_mesh());
     let cfg = NavigationSettings::default();
     acacia_navigation3d::engine::sync_area_costs(&mut world, &acacia_navigation::engine::area_costs_from_config(&cfg));
-    let q = acacia_navigation3d::engine::query(&world, 0).expect("query");
+    let q = acacia_navigation3d::engine::query(&world, NavAgentTypeId(0)).expect("query");
     // Default Walkable=1.0, NotWalkable=0.0, Jump=2.0.
     assert!((q.area_cost(0) - 1.0).abs() < 1e-6);
     assert!(q.area_cost(1).abs() < 1e-6);
@@ -209,7 +211,7 @@ fn navigation_config_with_empty_areas_array_uses_built_in_defaults() {
 #[test]
 fn navigation_config_with_duplicate_area_indices_uses_last_value() {
     let mut world = NavigationWorld3D::new();
-    acacia_navigation3d::engine::load_nav_mesh(&mut world, 0, single_quad_nav_mesh());
+    acacia_navigation3d::engine::load_nav_mesh(&mut world, NavAgentTypeId(0), single_quad_nav_mesh());
     let cfg = NavigationSettings {
         areas: vec![
             NavMeshArea {
@@ -226,7 +228,7 @@ fn navigation_config_with_duplicate_area_indices_uses_last_value() {
         ..NavigationSettings::default()
     };
     acacia_navigation3d::engine::sync_area_costs(&mut world, &acacia_navigation::engine::area_costs_from_config(&cfg));
-    let q = acacia_navigation3d::engine::query(&world, 0).expect("query");
+    let q = acacia_navigation3d::engine::query(&world, NavAgentTypeId(0)).expect("query");
     assert!(
         (q.area_cost(5) - 2.5).abs() < 1e-6,
         "expected last-write-wins (2.5), got {}",
@@ -240,7 +242,7 @@ fn navigation_config_with_negative_area_cost_is_stored_verbatim() {
     // (`area_cost <= 0.0` is impassable), but the storage layer does not
     // clamp. Document that behavior so future tightening doesn't surprise.
     let mut world = NavigationWorld3D::new();
-    acacia_navigation3d::engine::load_nav_mesh(&mut world, 0, single_quad_nav_mesh());
+    acacia_navigation3d::engine::load_nav_mesh(&mut world, NavAgentTypeId(0), single_quad_nav_mesh());
     let cfg = NavigationSettings {
         areas: vec![NavMeshArea {
             index: 5,
@@ -250,14 +252,14 @@ fn navigation_config_with_negative_area_cost_is_stored_verbatim() {
         ..NavigationSettings::default()
     };
     acacia_navigation3d::engine::sync_area_costs(&mut world, &acacia_navigation::engine::area_costs_from_config(&cfg));
-    let q = acacia_navigation3d::engine::query(&world, 0).expect("query");
+    let q = acacia_navigation3d::engine::query(&world, NavAgentTypeId(0)).expect("query");
     assert!((q.area_cost(5) + 1.0).abs() < 1e-6);
 }
 
 #[test]
 fn navigation_config_with_infinite_area_cost_treats_area_as_extreme() {
     let mut world = NavigationWorld3D::new();
-    acacia_navigation3d::engine::load_nav_mesh(&mut world, 0, single_quad_nav_mesh());
+    acacia_navigation3d::engine::load_nav_mesh(&mut world, NavAgentTypeId(0), single_quad_nav_mesh());
     let cfg = NavigationSettings {
         areas: vec![NavMeshArea {
             index: 5,
@@ -267,7 +269,7 @@ fn navigation_config_with_infinite_area_cost_treats_area_as_extreme() {
         ..NavigationSettings::default()
     };
     acacia_navigation3d::engine::sync_area_costs(&mut world, &acacia_navigation::engine::area_costs_from_config(&cfg));
-    let q = acacia_navigation3d::engine::query(&world, 0).expect("query");
+    let q = acacia_navigation3d::engine::query(&world, NavAgentTypeId(0)).expect("query");
     assert!(q.area_cost(5).is_infinite());
 }
 
@@ -275,7 +277,7 @@ fn navigation_config_with_infinite_area_cost_treats_area_as_extreme() {
 fn navigation_config_with_area_index_out_of_range_is_ignored() {
     // u8 index 200 > MAX_AREAS (64). The cost tables silently drop it.
     let mut world = NavigationWorld3D::new();
-    acacia_navigation3d::engine::load_nav_mesh(&mut world, 0, single_quad_nav_mesh());
+    acacia_navigation3d::engine::load_nav_mesh(&mut world, NavAgentTypeId(0), single_quad_nav_mesh());
     let cfg = NavigationSettings {
         areas: vec![NavMeshArea {
             index: 200,
@@ -285,7 +287,7 @@ fn navigation_config_with_area_index_out_of_range_is_ignored() {
         ..NavigationSettings::default()
     };
     acacia_navigation3d::engine::sync_area_costs(&mut world, &acacia_navigation::engine::area_costs_from_config(&cfg));
-    let q = acacia_navigation3d::engine::query(&world, 0).expect("query");
+    let q = acacia_navigation3d::engine::query(&world, NavAgentTypeId(0)).expect("query");
     // area_cost returns 0.0 for out-of-range, regardless of whether we
     // stored it.
     assert_eq!(q.area_cost(200), 0.0);

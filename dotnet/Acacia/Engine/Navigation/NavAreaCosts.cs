@@ -10,21 +10,21 @@ namespace Acacia.Engine.Navigation;
 public static class NavAreaCosts
 {
     /// <summary>Override the traversal cost for the given navmesh area on the given agent type.</summary>
-    public static void Set(uint agentTypeId, int areaIndex, float cost)
+    public static void Set(NavAgentTypeId agentTypeId, NavAreaId area, float cost)
     {
-        uint area = NavigationGuards.RequireAreaIndex(areaIndex, nameof(areaIndex));
+        byte index = NavigationGuards.RequireArea(area, nameof(area));
         NavigationGuards.RequireAreaCost(cost, nameof(cost));
         NavigationGuards.ThrowIfFailed(
-            NativeMethods.acacia_nav_set_area_cost(agentTypeId, area, cost),
+            NativeMethods.acacia_nav_set_area_cost(agentTypeId.Value, index, cost),
             "Area cost write failed"
         );
     }
 
     /// <summary>Read the current traversal cost for the given navmesh area on the given agent type.</summary>
-    public static float Get(uint agentTypeId, int areaIndex)
+    public static float Get(NavAgentTypeId agentTypeId, NavAreaId area)
     {
-        uint area = NavigationGuards.RequireAreaIndex(areaIndex, nameof(areaIndex));
-        float cost = NativeMethods.acacia_nav_get_area_cost(agentTypeId, area);
+        byte index = NavigationGuards.RequireArea(area, nameof(area));
+        float cost = NativeMethods.acacia_nav_get_area_cost(agentTypeId.Value, index);
         NavigationGuards.RequireAreaCost(cost, nameof(Get));
         return cost;
     }

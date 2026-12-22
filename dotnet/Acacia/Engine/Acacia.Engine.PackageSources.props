@@ -1400,7 +1400,9 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION;'))))">
     <Compile Include="Navigation/NavDebugFlags.cs" />
+    <Compile Include="Navigation/NavAgentTypeId.cs" />
     <Compile Include="Navigation/NavAreaCosts.cs" />
+    <Compile Include="Navigation/NavAreaId.cs" />
     <Compile Include="Navigation/NavigationErrorCodes.cs" />
     <Compile Include="Navigation/NavigationGuards.cs" />
   </ItemGroup>

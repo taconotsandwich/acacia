@@ -151,7 +151,7 @@ pub extern "C" fn acacia_nav_agent3d_get_current_off_mesh_link(
                 start: vec3_to_ffi(link.start()),
                 end: vec3_to_ffi(link.end()),
                 bidirectional: link.bidirectional() as u8,
-                area: link.area(),
+                area: link.area().0,
                 _pad0: 0,
                 _pad1: 0,
                 width: link.width(),

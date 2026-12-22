@@ -4,6 +4,7 @@
 
 use std::ops::Range;
 
+use acacia_navigation::agent_type::NavAgentTypeId;
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
@@ -85,7 +86,7 @@ pub struct NavMesh3D {
     pub(crate) off_mesh_links: Vec<OffMeshLink>,
     pub(crate) area_ids: Vec<u8>,
     pub(crate) bvh: NavBvh,
-    pub(crate) agent_type_id: u32,
+    pub(crate) agent_type_id: NavAgentTypeId,
     pub(crate) bounds: (Vec3, Vec3),
     /// Cluster id per polygon (parallel to `polygons`). `ClusterPortal::CLUSTER_NONE`
     /// means the polygon was not assigned a cluster (only possible if the
@@ -107,7 +108,7 @@ impl NavMesh3D {
     /// Construct an empty navmesh for the given agent type. Used as the
     /// starting point for the baking pipeline and as the default value
     /// returned by load failures.
-    pub fn new(agent_type_id: u32) -> Self {
+    pub fn new(agent_type_id: NavAgentTypeId) -> Self {
         Self {
             vertices: Vec::new(),
             polygons: Vec::new(),
@@ -162,7 +163,7 @@ impl NavMesh3D {
     }
 
     /// Agent type identifier this navmesh was baked for.
-    pub fn agent_type_id(&self) -> u32 {
+    pub fn agent_type_id(&self) -> NavAgentTypeId {
         self.agent_type_id
     }
 
@@ -258,7 +259,7 @@ impl NavMesh3D {
     /// padding margin).
     #[allow(clippy::too_many_arguments)]
     pub fn from_baked(
-        agent_type_id: u32,
+        agent_type_id: NavAgentTypeId,
         vertices: Vec<Vec3>,
         polygons: Vec<NavMeshPolygon3D>,
         area_ids: Vec<u8>,

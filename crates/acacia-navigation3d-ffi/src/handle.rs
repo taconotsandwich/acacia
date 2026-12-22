@@ -1,3 +1,5 @@
+use acacia_navigation::agent_type::NavAgentTypeId;
+use acacia_navigation::area::NavAreaId;
 use std::sync::Arc;
 
 use crate::agent::{vec3_from_ffi, vec3_to_ffi};
@@ -95,6 +97,7 @@ pub extern "C" fn acacia_nav3d_tile_destroy(handle: u64) {
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav3d_tiled_create(tile_size: f32, agent_type_id: u32) -> u64 {
     acacia_ffi_abi::guard(|| {
+        let agent_type_id = NavAgentTypeId(agent_type_id);
         if tile_size.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater) {
             set_last_error("tile_size must be > 0");
             return 0;
@@ -147,7 +150,7 @@ pub extern "C" fn acacia_nav3d_tiled_get_agent_type_id(handle: u64, out_id: Out<
             set_last_error("tiled navmesh handle not found");
             return FFI_ERROR;
         };
-        out_id.write(tiled.agent_type_id());
+        out_id.write(tiled.agent_type_id().0);
         FFI_TRUE
     })
 }
@@ -523,7 +526,8 @@ pub extern "C" fn acacia_nav3d_tiled_query_set_area_cost(query_handle: u64, area
             set_last_error("area cost must be finite and non-negative");
             return FFI_ERROR;
         }
-        let Some(()) = registry::with_query_mut(query_handle, |query| query.set_area_cost(area, cost)) else {
+        let Some(()) = registry::with_query_mut(query_handle, |query| query.set_area_cost(NavAreaId(area), cost))
+        else {
             set_last_error("tiled navmesh query handle not found");
             return FFI_ERROR;
         };
@@ -544,7 +548,7 @@ pub extern "C" fn acacia_nav3d_tiled_query_get_area_cost(query_handle: u64, area
             set_last_error("area index must be below 64");
             return FFI_ERROR;
         }
-        let Some(cost) = registry::with_query_mut(query_handle, |query| query.area_cost(area)) else {
+        let Some(cost) = registry::with_query_mut(query_handle, |query| query.area_cost(NavAreaId(area))) else {
             set_last_error("tiled navmesh query handle not found");
             return FFI_ERROR;
         };

@@ -1,7 +1,8 @@
 use acacia_app::{App, Time};
 use acacia_core::{BodyType, Entity};
 use acacia_ecs::{Children, CollisionFilter, FixedTimestep, Parent, WorldTransform2D};
-use acacia_navigation::agent_type::AgentType;
+use acacia_navigation::agent_type::{AgentType, NavAgentTypeId};
+use acacia_navigation::area::NavAreaId;
 use acacia_navigation::settings::NavigationSettings;
 use acacia_navigation2d::{
     NavMeshBakeSettings2D, NavMeshBuilder2D, NavMeshSurface2D, NavigationPlugin2D, NavigationSettings2D,
@@ -57,7 +58,7 @@ fn collider(app: &mut App, shape: Collider2D, position: Vec2) -> Entity {
 }
 
 fn contains(app: &App, point: Vec2) -> bool {
-    engine::query(&app.world.resource::<NavigationWorld2D>(), 0)
+    engine::query(&app.world.resource::<NavigationWorld2D>(), NavAgentTypeId(0))
         .unwrap()
         .nav_mesh()
         .locate(point)
@@ -65,7 +66,7 @@ fn contains(app: &App, point: Vec2) -> bool {
 }
 
 fn bake(app: &mut App) {
-    engine::bake_scene(&mut app.world, 0).unwrap();
+    engine::bake_scene(&mut app.world, NavAgentTypeId(0)).unwrap();
 }
 
 #[test]
@@ -146,7 +147,7 @@ fn edge_colliders_are_open_barriers_grown_by_the_agent_radius() {
         &app.world.resource::<NavigationWorld2D>(),
         Vec2::new(2.0, 4.0),
         Vec2::new(2.0, 6.0),
-        0,
+        NavAgentTypeId(0),
     )
     .unwrap();
     assert!(!result.hit);
@@ -234,7 +235,7 @@ fn rooted_sources_exclude_outside_colliders_and_direct_collection_uses_its_mask(
     assert!(mesh.locate(Vec2::new(8.0, 0.0)).is_some());
     for mask in [0, 1] {
         builder.clear();
-        builder.add_outline(&room(), 0);
+        builder.add_outline(&room(), NavAreaId(0));
         acacia_navigation2d::physics::collect_collider_obstacles(&app.world, mask, &mut builder);
         let mesh = engine::builder_bake(&builder, &agent, &NavMeshBakeSettings2D::default()).unwrap();
         assert_eq!(mesh.locate(Vec2::ZERO).is_none(), mask == 1);
@@ -256,10 +257,15 @@ fn auto_bake_tracks_collider_changes_and_removal() {
     let entity = collider(&mut app, Collider2D::circle(1.0), Vec2::ZERO);
     tick(&mut app);
     assert!(!contains(&app, Vec2::ZERO));
-    let generation = app.world.resource::<NavigationWorld2D>().nav_mesh_generation(0);
+    let generation = app
+        .world
+        .resource::<NavigationWorld2D>()
+        .nav_mesh_generation(NavAgentTypeId(0));
     tick(&mut app);
     assert_eq!(
-        app.world.resource::<NavigationWorld2D>().nav_mesh_generation(0),
+        app.world
+            .resource::<NavigationWorld2D>()
+            .nav_mesh_generation(NavAgentTypeId(0)),
         generation
     );
     let wt = app.world.get_component_mut::<WorldTransform2D>(entity).unwrap();

@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use acacia_benchmark_support::{criterion_case, criterion_parameterized_cases};
 use acacia_core::{Aabb3D, Entity};
+use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation::{
     agent_type::AgentType,
@@ -91,7 +92,7 @@ fn triangle_grid_nav_mesh(width: usize, depth: usize) -> NavMesh3D {
     }
     let area_ids = vec![AREA_WALKABLE; polygons.len()];
     let bvh = NavBvh::build(&polygons, &vertices);
-    let mut mesh = NavMesh3D::new(0);
+    let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
     mesh.set_for_test(vertices, polygons, area_ids, bvh);
     mesh
 }
@@ -149,7 +150,7 @@ fn obstacle_bake_fixture(sample_offset: f32) -> (NavMeshBuilder3D, AgentType, Na
 
 fn recarve_fixture(sample_seed: u64) -> (NavigationWorld3D, Vec<ObstacleVolume>) {
     let mut world = NavigationWorld3D::new();
-    acacia_navigation3d::engine::load_nav_mesh(&mut world, 0, triangle_grid_nav_mesh(50, 50));
+    acacia_navigation3d::engine::load_nav_mesh(&mut world, NavAgentTypeId(0), triangle_grid_nav_mesh(50, 50));
     let mut seed = sample_seed as u32;
     let mut next = || {
         seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
@@ -267,14 +268,14 @@ fn quad_grid_nav_mesh(width: usize, depth: usize) -> NavMesh3D {
     }
     let area_ids = vec![AREA_WALKABLE; polygons.len()];
     let bvh = NavBvh::build(&polygons, &vertices);
-    let mut mesh = NavMesh3D::new(0);
+    let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
     mesh.set_for_test(vertices, polygons, area_ids, bvh);
     mesh
 }
 
 fn tiled_fixture(sample_seed: u64) -> (TiledNavMeshQuery, Vec<(Vec3, Vec3)>) {
     let mesh = quad_grid_nav_mesh(100, 100);
-    let tiled = TiledNavMesh::new(10.0, 0);
+    let tiled = TiledNavMesh::new(10.0, NavAgentTypeId(0));
     for row in 0..10 {
         for column in 0..10 {
             let coordinate = TileCoord::new(column, row);
@@ -363,8 +364,8 @@ fn benchmark_suite(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
         b.iter_batched(
             || recarve_fixture(sample_seed),
             |(mut world, footprints)| {
-                acacia_navigation3d::engine::recarve(&mut world, 0, &footprints);
-                std::hint::black_box(world.nav_mesh_generation(0));
+                acacia_navigation3d::engine::recarve(&mut world, NavAgentTypeId(0), &footprints);
+                std::hint::black_box(world.nav_mesh_generation(NavAgentTypeId(0)));
             },
             BatchSize::LargeInput,
         );

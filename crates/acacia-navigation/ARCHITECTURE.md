@@ -24,7 +24,7 @@ Package: `acacia-navigation`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `agent`, `path` | `NavAgentState<V>` and the steering helpers both agent systems call (`sync_rvo_agent`, `advance_agent_waypoints`, `steer_agent_velocity`, `auto_braking_speed`, `navigation_delta_secs`); `NavPoint` over `Vec2` and `Vec3`; `NavPath` |
-| `agent_type`, `area`, `area_costs`, `settings` | `AgentType`; `NavMeshArea` with the built-in areas 0-2 and `MAX_AREAS`; `NavAreaCosts` per agent type; `NavigationSettings` and `NavigationAvoidanceDefaults` as a settings provider |
+| `agent_type`, `area`, `area_costs`, `settings` | `AgentType` and `NavAgentTypeId`; `NavAreaId`, `NavMeshArea` with the built-in areas 0-2 and `MAX_AREAS`; `NavAreaCosts` per agent type; `NavigationSettings` and `NavigationAvoidanceDefaults` as a settings provider |
 | `corridor`, `funnel` | `find_corridor` and `Corridor`; `funnel_walk`, `FunnelCorner`, `signed_area_2d` |
 | `geometry` | `PolygonWithHoles` and `union`, `subtract`, `intersect`, `erode`, `stroke_polyline`, `convex_partition`, `rounded_box_footprint`, `circle_footprint` over `i_overlay` and `i_triangle` |
 | `rvo` | `RvoSimulation` and `RvoAgentParams`; `orca` builds half-planes, `linear_program` solves them, `kdtree` finds neighbours through `kiddo`; `RvoAgentRegistry` |
@@ -41,6 +41,10 @@ Package: `acacia-navigation`. Zone: runtime.
 - `NavAgentState<V>`: an agent's runtime state (destination, path,
   waypoint index, velocities, arrival, pending relative move).
   `NavMeshAgent2D` and `NavMeshAgent3D` embed it.
+- `NavAgentTypeId` and `NavAreaId`: the ids of an agent type and an area
+  that navmeshes, queries, components and the cost table are keyed by.
+  Serde writes each as its bare integer, so settings and navmesh files
+  keep their format.
 - `NavAreaCosts`: area costs per agent type over shared defaults, with a
   `generation` counter that moves on every change.
 - `RvoSimulation`: agents and static obstacle segments; `step` picks each
@@ -117,4 +121,4 @@ Package: `acacia-navigation`. Zone: runtime.
 
 - `install_navigation_runtime`, called from the plugins of
   `acacia-navigation2d` and `acacia-navigation3d`.
-- `script`: opt-in script surface re-exporting `NavAreaCosts`.
+- `script`: opt-in script surface re-exporting `NavAgentTypeId`, `NavAreaId` and `NavAreaCosts`.

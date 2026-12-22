@@ -1,6 +1,6 @@
 use acacia_core::Entity;
 use acacia_ecs::{Active, Parent, With, World, WorldTransform2D};
-use acacia_navigation::area::AREA_WALKABLE;
+use acacia_navigation::area::{AREA_WALKABLE, NavAreaId};
 use acacia_navigation::geometry::circle_footprint;
 use glam::{Affine2, Vec2};
 
@@ -45,7 +45,7 @@ fn add_entities(world: &World, mut entities: Vec<Entity>, builder: &mut NavMeshB
         {
             builder.add_filtered_outline(
                 &transform_points(&surface.outline, transform),
-                surface.area_override.unwrap_or(AREA_WALKABLE),
+                surface.area_override.unwrap_or(NavAreaId(AREA_WALKABLE)),
                 &surface.agent_type_ids,
             );
         }
@@ -60,7 +60,7 @@ fn add_entities(world: &World, mut entities: Vec<Entity>, builder: &mut NavMeshB
                     let area = surface
                         .as_ref()
                         .and_then(|(_, surface)| surface.area_override)
-                        .unwrap_or(outline.area);
+                        .unwrap_or(NavAreaId(outline.area));
                     let agents = surface
                         .as_ref()
                         .map_or(&[][..], |(_, surface)| &surface.agent_type_ids[..]);

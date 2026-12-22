@@ -12,7 +12,7 @@ use hashbrown::HashSet;
 use crate::NavPath3D;
 use crate::nav_mesh::{NavMesh3D, NavMeshPolygon3D};
 use crate::pathfind;
-use acacia_navigation::area::MAX_AREAS;
+use acacia_navigation::area::{MAX_AREAS, NavAreaId};
 
 /// Result of a spatial navmesh query (`SamplePosition`, `Raycast`).
 #[derive(Clone, Debug, PartialEq)]
@@ -26,7 +26,7 @@ pub struct NavMeshHit3D {
     /// Index of the navmesh polygon containing the hit.
     pub polygon_index: u32,
     /// Area type of the hit polygon.
-    pub area: u8,
+    pub area: NavAreaId,
 }
 
 impl Default for NavMeshHit3D {
@@ -36,7 +36,7 @@ impl Default for NavMeshHit3D {
             normal: Vec3::Y,
             distance: 0.0,
             polygon_index: u32::MAX,
-            area: 0,
+            area: NavAreaId::default(),
         }
     }
 }
@@ -168,7 +168,7 @@ impl NavMeshQuery3D {
                             normal: projection.normal,
                             distance,
                             polygon_index: poly_index,
-                            area,
+                            area: NavAreaId(area),
                         });
                     }
                 }

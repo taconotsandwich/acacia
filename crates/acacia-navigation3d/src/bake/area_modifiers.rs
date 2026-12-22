@@ -27,7 +27,7 @@ pub(crate) fn apply_area_modifiers(compact: &mut CompactHeightfield, modifiers: 
                     .find(|modifier| point_in_area_modifier(world, modifier))
                     && let Some(span) = compact.spans.get_mut(span_index)
                 {
-                    span.area = modifier.area;
+                    span.area = modifier.area.0;
                 }
             }
         }

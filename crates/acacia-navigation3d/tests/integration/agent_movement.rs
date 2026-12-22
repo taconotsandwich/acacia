@@ -5,6 +5,7 @@
 
 use acacia_app::{App, Time};
 use acacia_ecs::{FixedTimestep, Transform3D};
+use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation3d::nav_mesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::{Avoidance3D, NavBvh, NavigationWorld3D};
@@ -60,7 +61,7 @@ fn flat_grid_nav_mesh(width: usize, depth: usize) -> NavMesh3D {
     }
 
     let bvh = NavBvh::build(&polys, &vertices);
-    let mut mesh = NavMesh3D::new(0);
+    let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
     mesh.set_for_test(vertices, polys, areas, bvh);
     mesh
 }
@@ -98,7 +99,7 @@ fn make_test_app() -> App {
 fn install_flat_nav_mesh(app: &mut App, width: usize, depth: usize) {
     let mesh = flat_grid_nav_mesh(width, depth);
     let nav = app.world.resource_mut::<NavigationWorld3D>();
-    acacia_navigation3d::engine::load_nav_mesh(nav, 0, mesh);
+    acacia_navigation3d::engine::load_nav_mesh(nav, NavAgentTypeId(0), mesh);
 }
 
 fn spawn_agent_entity(app: &mut App, position: Vec3, agent: NavMeshAgent3D) -> acacia_core::Entity {
@@ -268,7 +269,7 @@ fn agent_with_unreachable_destination_stops_safely() {
     install_flat_nav_mesh(&mut app, 10, 10);
 
     let mut agent = NavMeshAgent3D::default();
-    agent.set_agent_type_id(99); // unused type
+    agent.set_agent_type_id(NavAgentTypeId(99)); // unused type
     agent.set_speed(4.0);
     agent.set_avoidance_enabled(false);
     agent.set_destination(Vec3::new(8.0, 0.0, 5.0));

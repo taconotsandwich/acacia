@@ -4,7 +4,8 @@
 
 use std::sync::Arc;
 
-use acacia_navigation::area::MAX_AREAS;
+use acacia_navigation::agent_type::NavAgentTypeId;
+use acacia_navigation::area::{MAX_AREAS, NavAreaId};
 use acacia_navigation::area_costs::NavAreaCosts;
 use acacia_navigation::corridor::find_corridor;
 use acacia_navigation::funnel::{FunnelCorner, funnel_walk};
@@ -30,7 +31,7 @@ pub struct NavMeshHit2D {
     /// The polygon holding [`Self::position`].
     pub polygon_index: u32,
     /// That polygon's area index.
-    pub area: u8,
+    pub area: NavAreaId,
 }
 
 /// The result of [`NavMeshQuery2D::raycast`].
@@ -59,7 +60,7 @@ impl NavMeshQuery2D {
     pub fn new(nav_mesh: Arc<NavMesh2D>) -> Self {
         Self {
             nav_mesh,
-            area_costs: *acacia_navigation::engine::area_costs_for_agent(&NavAreaCosts::default(), 0),
+            area_costs: *acacia_navigation::engine::area_costs_for_agent(&NavAreaCosts::default(), NavAgentTypeId(0)),
         }
     }
 
@@ -136,7 +137,7 @@ impl NavMeshQuery2D {
             normal: (pos - position).normalize_or_zero(),
             distance: pos.distance(position),
             polygon_index: polygon,
-            area: self.nav_mesh.polygons()[polygon as usize].area,
+            area: NavAreaId(self.nav_mesh.polygons()[polygon as usize].area),
         })
     }
 

@@ -1,3 +1,4 @@
+use acacia_navigation::agent_type::NavAgentTypeId;
 use std::sync::Arc;
 
 use acacia_ffi_abi::SyncHandleTable;
@@ -9,7 +10,7 @@ static TILED_REGISTRY: SyncHandleTable<Arc<TiledNavMesh>> = SyncHandleTable::new
 static TILED_QUERY_REGISTRY: SyncHandleTable<TiledNavMeshQuery> = SyncHandleTable::new();
 static TILE_REGISTRY: SyncHandleTable<Arc<NavMeshTile>> = SyncHandleTable::new();
 
-pub(super) fn insert_new_tiled(tile_size: f32, agent_type_id: u32) -> u64 {
+pub(super) fn insert_new_tiled(tile_size: f32, agent_type_id: NavAgentTypeId) -> u64 {
     let tiled = Arc::new(TiledNavMesh::new(tile_size, agent_type_id));
     TILED_REGISTRY.insert(tiled).unwrap_or(0)
 }

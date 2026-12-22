@@ -34,7 +34,8 @@ pub(crate) use area_modifiers::apply_area_modifiers;
 pub use incremental::rebake_region;
 pub use progress::{BakeProgress, BakeProgressCallback, BakeStage};
 
-use acacia_navigation::agent_type::AgentType;
+use acacia_navigation::agent_type::{AgentType, NavAgentTypeId};
+use acacia_navigation::area::NavAreaId;
 use glam::{Quat, Vec3};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
@@ -56,7 +57,7 @@ pub struct BakeSurface {
     /// Triangle indices (3 per triangle).
     pub indices: Vec<u32>,
     /// Override area type. `None` = default Walkable.
-    pub area_override: Option<u8>,
+    pub area_override: Option<NavAreaId>,
 }
 
 /// Input obstacle volume for baking. Carves the heightfield before region
@@ -98,7 +99,7 @@ impl Default for AreaModifierShape {
 #[derive(Clone, Debug, PartialEq)]
 pub struct BakeAreaModifier {
     /// Area index to apply.
-    pub area: u8,
+    pub area: NavAreaId,
     /// Modifier volume shape.
     pub shape: AreaModifierShape,
     /// World-space position of the volume.
@@ -109,11 +110,11 @@ pub struct BakeAreaModifier {
 
 impl BakeAreaModifier {
     /// Construct an axis-aligned box area modifier covering `[min, max]`.
-    pub fn from_bounds(min: Vec3, max: Vec3, area_id: u8) -> Self {
+    pub fn from_bounds(min: Vec3, max: Vec3, area: NavAreaId) -> Self {
         let lo = min.min(max);
         let hi = min.max(max);
         Self {
-            area: area_id,
+            area,
             shape: AreaModifierShape::Box {
                 half_extents: (hi - lo) * 0.5,
             },
@@ -484,7 +485,7 @@ impl NavMeshBuilder3D {
         &self,
         agent_types: &[AgentType],
         settings: &NavMeshBakeSettings3D,
-    ) -> Vec<(u32, Result<NavMesh3D, BakeError3D>)> {
+    ) -> Vec<(NavAgentTypeId, Result<NavMesh3D, BakeError3D>)> {
         let mut out = Vec::with_capacity(agent_types.len());
         for agent_type in agent_types {
             let result = self.bake(agent_type, settings);

@@ -10,6 +10,7 @@ use glam::Vec3;
 
 use crate::navigation_debug::{FfiNavMeshStats3D, acacia_nav3d_get_stats, acacia_nav3d_loaded_agent_types};
 use acacia_ffi_abi::{Out, out_value};
+use acacia_navigation::agent_type::NavAgentTypeId;
 
 fn simple_nav_mesh() -> NavMesh3D {
     let vertices = vec![
@@ -24,7 +25,7 @@ fn simple_nav_mesh() -> NavMesh3D {
     let polys = vec![poly];
     let areas = vec![AREA_WALKABLE];
     let bvh = NavBvh::build(&polys, &vertices);
-    let mut mesh = NavMesh3D::new(0);
+    let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
     mesh.set_for_test(vertices, polys, areas, bvh);
     mesh
 }
@@ -32,7 +33,7 @@ fn simple_nav_mesh() -> NavMesh3D {
 fn world_with_nav(agent_type_id: u32) -> World {
     let mut world = World::new();
     let mut nav = NavigationWorld3D::new();
-    acacia_navigation3d::engine::load_nav_mesh(&mut nav, agent_type_id, simple_nav_mesh());
+    acacia_navigation3d::engine::load_nav_mesh(&mut nav, NavAgentTypeId(agent_type_id), simple_nav_mesh());
     world.insert_resource(nav);
     world.insert_resource(NavDebugConfig::default());
     world.insert_resource(NavDebugDrawBuffer::new());
@@ -59,7 +60,11 @@ fn loaded_agent_types_returns_count_and_writes_buffer() {
 #[test]
 fn loaded_agent_types_truncated_reports_the_total_and_succeeds() {
     let mut world = world_with_nav(7);
-    acacia_navigation3d::engine::load_nav_mesh(world.resource_mut::<NavigationWorld3D>(), 8, simple_nav_mesh());
+    acacia_navigation3d::engine::load_nav_mesh(
+        world.resource_mut::<NavigationWorld3D>(),
+        NavAgentTypeId(8),
+        simple_nav_mesh(),
+    );
     enter_world(&mut world, |_| {
         let mut buf = [0u32; 1];
         // SAFETY: `buf` holds 1 writable `u32` slot.

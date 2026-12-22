@@ -5592,7 +5592,9 @@ acacia-mesh	Acacia.Engine	method	Mesh	with_uvs	self	script
 acacia-mesh	Acacia.Engine	struct	Mesh			script
 acacia-navigation	Acacia.Engine	method	NavAreaCosts	get	self	script
 acacia-navigation	Acacia.Engine	method	NavAreaCosts	set	self	script
+acacia-navigation	Acacia.Engine	struct	NavAgentTypeId			script
 acacia-navigation	Acacia.Engine	struct	NavAreaCosts			script
+acacia-navigation	Acacia.Engine	struct	NavAreaId			script
 acacia-navigation2d	Acacia.Engine	data_enum	ObstacleShape2D			script
 acacia-navigation2d	Acacia.Engine	field	NavMeshBakeSettings2D	max_verts_per_poly		script
 acacia-navigation2d	Acacia.Engine	field	NavMeshHit2D	area		script

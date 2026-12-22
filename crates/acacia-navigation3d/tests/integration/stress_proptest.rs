@@ -5,6 +5,8 @@
 use std::sync::Arc;
 
 use acacia_core::Entity;
+use acacia_navigation::agent_type::NavAgentTypeId;
+use acacia_navigation::area::NavAreaId;
 use acacia_navigation::area::{AREA_NOT_WALKABLE, AREA_WALKABLE};
 use acacia_navigation::{
     agent_type::AgentType,
@@ -70,7 +72,7 @@ fn flat_grid_nav_mesh(width: usize, depth: usize) -> NavMesh3D {
             area_ids.push(AREA_WALKABLE);
         }
     }
-    let mut mesh = NavMesh3D::new(0);
+    let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
     let bvh = NavBvh::build(&polys, &vertices);
     mesh.set_for_test(vertices, polys, area_ids, bvh);
     mesh
@@ -276,14 +278,15 @@ proptest! {
     fn proptest_recarve_with_random_obstacles_monotonically_reduces_walkable_area(
         footprints in proptest::collection::vec(arb_obstacle_footprint(), 1..6)) {
         let mut world = NavigationWorld3D::new();
-        acacia_navigation3d::engine::load_nav_mesh(&mut world, 0, flat_grid_nav_mesh(10, 10));
-        let base_count = acacia_navigation3d::engine::query(&world, 0).unwrap().nav_mesh().polygons().len();
+        let agent = NavAgentTypeId(0);
+        acacia_navigation3d::engine::load_nav_mesh(&mut world, agent, flat_grid_nav_mesh(10, 10));
+        let base_count = acacia_navigation3d::engine::query(&world, agent).unwrap().nav_mesh().polygons().len();
         let volumes = footprints
             .into_iter()
             .map(ObstacleVolume::unbounded)
             .collect::<Vec<_>>();
-        acacia_navigation3d::engine::recarve(&mut world, 0, &volumes);
-        let carved_count = acacia_navigation3d::engine::query(&world, 0).unwrap().nav_mesh().polygons().len();
+        acacia_navigation3d::engine::recarve(&mut world, agent, &volumes);
+        let carved_count = acacia_navigation3d::engine::query(&world, agent).unwrap().nav_mesh().polygons().len();
         prop_assert!(
             carved_count <= base_count + 64,
             "recarved poly count {carved_count} exceeded base {base_count} + 64 (carve may add some polys via splitting, but not unboundedly)"
@@ -309,7 +312,7 @@ prop_compose! {
             .with_start(Vec3::new(sx, sy, sz))
             .with_end(Vec3::new(ex, ey, ez))
             .with_bidirectional(bidir)
-            .with_area(area)
+            .with_area(NavAreaId(area))
             .with_width(width)
             .with_tag(tag)
     }

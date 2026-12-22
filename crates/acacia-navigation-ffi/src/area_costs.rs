@@ -1,7 +1,8 @@
 //! FFI bridge for the per-agent-type area costs in [`NavAreaCosts`]. Mirrors
 //! the area-cost pair of `crates/acacia-bindgen/api/navigation.toml`.
 
-use acacia_navigation::area::MAX_AREAS;
+use acacia_navigation::agent_type::NavAgentTypeId;
+use acacia_navigation::area::{MAX_AREAS, NavAreaId};
 use acacia_navigation::area_costs::{AreaCostError, NavAreaCosts};
 use acacia_navigation::engine;
 use acacia_scripting_core::StatusCode;
@@ -28,7 +29,7 @@ pub extern "C" fn acacia_nav_set_area_cost(agent_type_id: u32, area_index: u32, 
             "NavAreaCosts",
             "NavAreaCosts resource not found",
             |_| engine::check_set_area_cost(area, cost),
-            move |costs, ()| engine::apply_set_area_cost(costs, agent_type_id, area, cost),
+            move |costs, ()| engine::apply_set_area_cost(costs, NavAgentTypeId(agent_type_id), area, cost),
         )
     })
 }
@@ -44,7 +45,7 @@ pub extern "C" fn acacia_nav_get_area_cost(agent_type_id: u32, area_index: u32) 
             set_last_error(&AreaCostError::AreaOutOfRange.to_string());
             return f32::NAN;
         };
-        match read_resource_optional::<NavAreaCosts, _>(|costs| costs.get(agent_type_id, area)) {
+        match read_resource_optional::<NavAreaCosts, _>(|costs| costs.get(NavAgentTypeId(agent_type_id), area)) {
             Some(Some(cost)) => cost,
             Some(None) => {
                 set_last_error("NavAreaCosts resource not found");
@@ -58,8 +59,9 @@ pub extern "C" fn acacia_nav_get_area_cost(agent_type_id: u32, area_index: u32) 
     })
 }
 
-fn area_from_index(area_index: u32) -> Option<u8> {
+fn area_from_index(area_index: u32) -> Option<NavAreaId> {
     u8::try_from(area_index)
         .ok()
         .filter(|area| usize::from(*area) < MAX_AREAS)
+        .map(NavAreaId)
 }

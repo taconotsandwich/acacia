@@ -4,6 +4,7 @@
 
 use std::time::{Duration, Instant};
 
+use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation3d::nav_mesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::{NavBvh, NavigationWorld3D};
@@ -57,7 +58,7 @@ fn flat_grid_nav_mesh(width: usize, depth: usize) -> NavMesh3D {
         }
     }
 
-    let mut mesh = NavMesh3D::new(0);
+    let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
     let bvh = NavBvh::build(&polys, &vertices);
     mesh.set_for_test(vertices, polys, area_ids, bvh);
     mesh
@@ -84,14 +85,14 @@ fn make_triangle(verts: [u32; 3], neighbors: [u32; 3], area: u8) -> NavMeshPolyg
 fn find_path_async_resolves_to_same_result_as_sync() {
     let mesh = flat_grid_nav_mesh(10, 10);
     let mut world = NavigationWorld3D::new();
-    acacia_navigation3d::engine::load_nav_mesh(&mut world, 0, mesh);
+    acacia_navigation3d::engine::load_nav_mesh(&mut world, NavAgentTypeId(0), mesh);
     let start = Vec3::new(0.5, 0.0, 0.5);
     let goal = Vec3::new(8.5, 0.0, 8.5);
 
-    let sync_path = world.find_path(start, goal, 0);
+    let sync_path = world.find_path(start, goal, NavAgentTypeId(0));
     assert!(!sync_path.waypoints().is_empty(), "sync path is empty");
 
-    let mut handle = acacia_navigation3d::engine::find_path_async(&world, start, goal, 0);
+    let mut handle = acacia_navigation3d::engine::find_path_async(&world, start, goal, NavAgentTypeId(0));
     // Poll for up to 5 seconds.
     let deadline = Instant::now() + Duration::from_secs(5);
     let async_path = loop {

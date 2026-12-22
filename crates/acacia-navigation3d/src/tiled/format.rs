@@ -57,7 +57,7 @@ impl NavMeshTile {
     #[cfg(test)]
     pub(crate) fn empty(coord: TileCoord, tile_aabb: (Vec3, Vec3)) -> Self {
         Self {
-            mesh: NavMesh3D::new(0),
+            mesh: NavMesh3D::new(acacia_navigation::agent_type::NavAgentTypeId(0)),
             coord,
             tile_aabb,
             portals: Vec::new(),

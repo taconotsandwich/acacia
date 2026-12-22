@@ -7,6 +7,7 @@
 
 use std::path::Path;
 
+use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation3d::bvh::NavBvh;
 use acacia_navigation3d::nav_mesh::{NavMesh3D, NavMeshPolygon3D};
@@ -101,7 +102,7 @@ fn grid_tile_bytes() -> Vec<u8> {
         }
     }
     let bvh = NavBvh::build(&polys, &vertices);
-    let mut mesh = NavMesh3D::new(0);
+    let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
     mesh.set_for_test(vertices, polys, areas, bvh);
     write_tile(&acacia_navigation3d::engine::tile_from_nav_mesh(
         &mesh,

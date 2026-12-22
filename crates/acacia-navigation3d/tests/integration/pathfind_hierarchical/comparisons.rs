@@ -1,4 +1,5 @@
 use super::*;
+use acacia_navigation::agent_type::NavAgentTypeId;
 
 /// Single-cluster fixture: a tiny mesh with one cluster only. Hierarchical
 /// pathfinder should not detour through abstract A*.
@@ -33,7 +34,7 @@ fn funnel_output_matches_flat_a_star_chain() {
     // Two meshes: same geometry, but one has the cluster pass forced into 3
     // clusters and the other into 1 cluster. The funnel-smoothed waypoints
     // should match within float epsilon.
-    let mut flat_mesh = NavMesh3D::new(0);
+    let mut flat_mesh = NavMesh3D::new(NavAgentTypeId(0));
     let vertices = vec![
         Vec3::new(0.0, 0.0, 0.0),
         Vec3::new(1.0, 0.0, 0.0),

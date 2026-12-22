@@ -13,7 +13,7 @@ namespace Acacia.Engine.Navigation3D;
 /// </summary>
 public sealed partial class NavMeshAgent3D : Component3D
 {
-    private uint _agentTypeId;
+    private NavAgentTypeId _agentTypeId;
     private float _speed = 3.5f;
     private float _angularSpeed = 120f * AcaciaMath.Deg2Rad;
     private float _acceleration = 8.0f;
@@ -32,7 +32,7 @@ public sealed partial class NavMeshAgent3D : Component3D
     //    serialization at load time and via the editor inspector). --
 
     /// <summary>Agent type used for pathfinding (selects which baked navmesh to use).</summary>
-    public uint AgentTypeId
+    public NavAgentTypeId AgentTypeId
     {
         get => _agentTypeId;
         set => _agentTypeId = value;
@@ -212,7 +212,7 @@ public sealed partial class NavMeshAgent3D : Component3D
                     new Vector3(data.Start.X, data.Start.Y, data.Start.Z),
                     new Vector3(data.End.X, data.End.Y, data.End.Z),
                     NavigationGuards.ReadBoolByte(data.Bidirectional, nameof(CurrentOffMeshLink)),
-                    data.Area,
+                    NavigationGuards.ReadArea(data.Area, nameof(CurrentOffMeshLink)),
                     data.Width,
                     tag
                 );

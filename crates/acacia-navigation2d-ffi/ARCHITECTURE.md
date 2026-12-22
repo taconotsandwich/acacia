@@ -36,6 +36,8 @@ Package: `acacia-navigation2d`. Zone: runtime.
    world when it is missing.
 3. Agent mutations (`reset_path`, `warp`) route through
    `acacia_navigation_ffi::query::agent_mutate` and `checked_write`.
+4. The C ABI carries agent type and area ids as bare integers and wraps
+   them in `NavAgentTypeId` and `NavAreaId` at the export.
 
 ## Dependencies
 

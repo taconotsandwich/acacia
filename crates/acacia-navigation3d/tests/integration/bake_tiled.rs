@@ -6,6 +6,7 @@
 use std::sync::Arc;
 
 use acacia_navigation::agent_type::AgentType;
+use acacia_navigation::area::NavAreaId;
 use acacia_navigation3d::AreaModifierShape;
 use acacia_navigation3d::bake::{
     BakeAreaModifier, BakeError3D, BakeObstacle, BakeSurface, NavMeshBakeSettings3D, NavMeshBuilder3D, TiledBakeOutput,
@@ -467,7 +468,7 @@ fn bake_tiled_with_area_modifier_preserves_area_ids() {
     // A "road" strip spanning the X axis at z in [30, 34]. Box half-extents
     // (32, 5, 2) centered at (32, 0, 32) covers that band.
     builder.add_area_modifier(BakeAreaModifier {
-        area: ROAD_AREA,
+        area: NavAreaId(ROAD_AREA),
         shape: AreaModifierShape::Box {
             half_extents: Vec3::new(32.0, 5.0, 2.0),
         },
@@ -513,7 +514,7 @@ fn bake_tiled_with_off_mesh_link_assigns_to_tile() {
                 .with_start(Vec3::new(4.0, 0.0, 4.0))
                 .with_end(Vec3::new(8.0, 0.0, 8.0))
                 .with_bidirectional(true)
-                .with_area(2)
+                .with_area(NavAreaId(2))
                 .with_width(1.0)
                 .with_tag(String::new()),
         );
@@ -558,7 +559,7 @@ fn bake_tiled_with_off_mesh_link_assigns_to_tile() {
                 .with_start(Vec3::new(28.0, 0.0, 16.0))
                 .with_end(Vec3::new(36.0, 0.0, 16.0))
                 .with_bidirectional(false)
-                .with_area(2)
+                .with_area(NavAreaId(2))
                 .with_width(1.0)
                 .with_tag(String::new()),
         );

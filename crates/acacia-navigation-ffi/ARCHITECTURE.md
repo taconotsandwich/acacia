@@ -33,7 +33,9 @@ Package: `acacia-navigation`. Zone: runtime.
    table in `src/lib.rs`.
 2. An area cost is kept whether or not a navmesh is loaded; an
    out-of-range area or invalid cost is an `InvalidArgument` with the
-   reason in the error buffer.
+   reason in the error buffer. The C ABI carries agent type and area ids
+   as bare integers and wraps them in `NavAgentTypeId` and `NavAreaId`
+   at the export.
 3. Resource writes route through `acacia_navigation::engine` check/apply
    helpers and `acacia_scripting_core::checked_write::write_resource`.
 4. The `u8` helpers here (`ffi_bool`, `read_agent_bool`,

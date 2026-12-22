@@ -17,6 +17,7 @@
 
 use acacia_core::Aabb3D;
 use acacia_navigation::agent_type::AgentType;
+use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation3d::ObstacleShape3D;
 use acacia_navigation3d::bake::{BakeObstacle, BakeSurface, NavMeshBakeSettings3D, NavMeshBuilder3D, rebake_region};
@@ -297,7 +298,7 @@ fn marker_mesh(min: (f32, f32), max: (f32, f32)) -> NavMesh3D {
         ..Default::default()
     }];
     let bvh = NavBvh::build(&polygons, &vertices);
-    let mut mesh = NavMesh3D::new(0);
+    let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
     mesh.set_for_test(vertices, polygons, vec![AREA_WALKABLE], bvh);
     mesh
 }

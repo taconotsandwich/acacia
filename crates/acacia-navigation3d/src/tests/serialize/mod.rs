@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn header_size_matches_constant() {
-    let nav_mesh = NavMesh3D::new(0);
+    let nav_mesh = NavMesh3D::new(NavAgentTypeId(0));
     let buf = write_nav_mesh(&nav_mesh);
     // Empty navmesh body is HEADER + 4 (detail_tri_count) + 4 (area_ids_len)
     // + 4 (bvh_count) = HEADER + 12. The header must be the first HEADER_SIZE

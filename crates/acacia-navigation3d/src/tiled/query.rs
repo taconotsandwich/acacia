@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use acacia_navigation::area::MAX_AREAS;
+use acacia_navigation::area::{MAX_AREAS, NavAreaId};
 use glam::Vec3;
 use hashbrown::HashSet;
 
@@ -56,16 +56,16 @@ impl TiledNavMeshQuery {
     }
 
     /// Override the cost for an area.
-    pub fn set_area_cost(&mut self, area: u8, cost: f32) {
-        let idx = area as usize;
+    pub fn set_area_cost(&mut self, area: NavAreaId, cost: f32) {
+        let idx = usize::from(area.0);
         if idx < MAX_AREAS {
             self.area_costs[idx] = cost;
         }
     }
 
     /// Current cost for the given area.
-    pub fn area_cost(&self, area: u8) -> f32 {
-        let idx = area as usize;
+    pub fn area_cost(&self, area: NavAreaId) -> f32 {
+        let idx = usize::from(area.0);
         if idx < MAX_AREAS { self.area_costs[idx] } else { 0.0 }
     }
 

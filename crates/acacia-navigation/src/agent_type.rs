@@ -4,12 +4,18 @@
 
 use serde::{Deserialize, Serialize};
 
+/// Names an agent type: the navmesh layer its agents bake into and find
+/// paths over. The default, 0, is the built-in humanoid type.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct NavAgentTypeId(pub u32);
+
 /// Physical characteristics of a navigating entity. Drives navmesh baking and
 /// path-following constraints. Multiple agent types can coexist in a scene.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct AgentType {
     /// Unique identifier for this agent type.
-    pub id: u32,
+    pub id: NavAgentTypeId,
     /// Human-readable name (e.g., "Humanoid", "Vehicle").
     pub name: String,
     /// Agent radius in world units. Determines navmesh erosion distance from walls.
@@ -25,7 +31,7 @@ pub struct AgentType {
 impl Default for AgentType {
     fn default() -> Self {
         Self {
-            id: 0,
+            id: NavAgentTypeId::default(),
             name: "Humanoid".to_string(),
             radius: 0.5,
             height: 2.0,

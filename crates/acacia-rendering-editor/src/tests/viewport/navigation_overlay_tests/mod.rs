@@ -36,7 +36,7 @@ pub fn square_nav_mesh() -> NavMesh3D {
         area: 0,
     }];
     let bvh = NavBvh::build(&polygons, &vertices);
-    let mut mesh = NavMesh3D::new(0);
+    let mut mesh = NavMesh3D::new(Default::default());
     mesh.set_for_test(vertices, polygons, vec![0], bvh);
     mesh
 }

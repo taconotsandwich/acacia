@@ -36,6 +36,8 @@ Package: `acacia-navigation3d`. Zone: runtime.
 4. Agent mutations (`reset_path`, `warp`, `complete_off_mesh_link`) route
    through `acacia_navigation_ffi::query::agent_mutate` and
    `checked_write`.
+5. The C ABI carries agent type and area ids as bare integers and wraps
+   them in `NavAgentTypeId` and `NavAreaId` at the export.
 
 ## Dependencies
 

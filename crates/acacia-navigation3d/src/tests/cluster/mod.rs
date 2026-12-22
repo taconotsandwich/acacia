@@ -1,5 +1,6 @@
 use super::*;
 use crate::nav_mesh::NavMeshPolygon3D;
+use acacia_navigation::agent_type::NavAgentTypeId;
 use acacia_navigation::area::AREA_WALKABLE;
 
 fn make_triangle(verts: [u32; 3], neighbors: [u32; 3]) -> NavMeshPolygon3D {
@@ -22,7 +23,7 @@ fn make_triangle(verts: [u32; 3], neighbors: [u32; 3]) -> NavMeshPolygon3D {
 /// Two triangles sharing an edge produce one cluster and no portals.
 #[test]
 fn two_polys_share_cluster_no_portals() {
-    let mut mesh = NavMesh3D::new(0);
+    let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
     mesh.vertices = vec![
         Vec3::new(0.0, 0.0, 0.0),
         Vec3::new(1.0, 0.0, 0.0),
@@ -44,7 +45,7 @@ fn two_polys_share_cluster_no_portals() {
 /// share no edges.
 #[test]
 fn disconnected_polys_get_separate_clusters() {
-    let mut mesh = NavMesh3D::new(0);
+    let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
     mesh.vertices = vec![
         Vec3::new(0.0, 0.0, 0.0),
         Vec3::new(1.0, 0.0, 0.0),
@@ -88,7 +89,7 @@ fn disconnected_polys_get_separate_clusters() {
 /// portal in each direction.
 #[test]
 fn forced_two_cluster_partition_emits_portals_both_ways() {
-    let mut mesh = NavMesh3D::new(0);
+    let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
     mesh.vertices = vec![
         Vec3::new(0.0, 0.0, 0.0),
         Vec3::new(1.0, 0.0, 0.0),
@@ -127,7 +128,7 @@ fn forced_two_cluster_partition_emits_portals_both_ways() {
 /// `portals_from` returns, and stay empty for a cluster outside the table.
 #[test]
 fn portal_indices_from_address_the_portals_from_slice() {
-    let mut mesh = NavMesh3D::new(0);
+    let mut mesh = NavMesh3D::new(NavAgentTypeId(0));
     let portal = |from_cluster, to_cluster| ClusterPortal {
         from_cluster,
         to_cluster,
