@@ -2233,10 +2233,17 @@ acacia-core	Acacia.Engine	method	ClockId	from_static	assoc	script
 acacia-core	Acacia.Engine	method	ClockId	is_game	self	script
 acacia-core	Acacia.Engine	method	ClockId	is_real	self	script
 acacia-core	Acacia.Engine	method	ClockId	new	assoc|fallible	script
+acacia-core	Acacia.Engine	method	Color	from_hsv	assoc	script
 acacia-core	Acacia.Engine	method	Color	from_linear	assoc	script
+acacia-core	Acacia.Engine	method	Color	lerp	assoc	script
 acacia-core	Acacia.Engine	method	Color	new	assoc	script
+acacia-core	Acacia.Engine	method	Color	to_color32	self	script
+acacia-core	Acacia.Engine	method	Color	to_hsv	self	script
 acacia-core	Acacia.Engine	method	Color	to_linear	self	script
+acacia-core	Acacia.Engine	method	Color32	from_hex	assoc|fallible	script
 acacia-core	Acacia.Engine	method	Color32	new	assoc	script
+acacia-core	Acacia.Engine	method	Color32	to_color	self	script
+acacia-core	Acacia.Engine	method	Color32	to_hex	self	script
 acacia-core	Acacia.Engine	method	CombineMode	priority	self	script
 acacia-core	Acacia.Engine	method	CombineMode	resolve	assoc	script
 acacia-core	Acacia.Engine	method	Entity	generation	self	script

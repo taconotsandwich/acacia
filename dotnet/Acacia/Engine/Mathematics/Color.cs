@@ -65,6 +65,79 @@ public readonly struct Color : IEquatable<Color>
     public static Color FromLinear(Vector4 linear) =>
         new(EncodeChannel(linear.X), EncodeChannel(linear.Y), EncodeChannel(linear.Z), Math.Clamp(linear.W, 0f, 1f));
 
+    /// <summary>
+    /// Interpolates each channel from <paramref name="a"/> to <paramref name="b"/> by <paramref name="t"/>
+    /// clamped to [0, 1].
+    /// </summary>
+    public static Color Lerp(Color a, Color b, float t)
+    {
+        t = Math.Clamp(t, 0f, 1f);
+        return new(
+            LerpChannel(a.R, b.R, t),
+            LerpChannel(a.G, b.G, t),
+            LerpChannel(a.B, b.B, t),
+            LerpChannel(a.A, b.A, t)
+        );
+    }
+
+    /// <summary>
+    /// The opaque color of <paramref name="hue"/>, <paramref name="saturation"/> and <paramref name="value"/>,
+    /// each in [0, 1] over the sRGB channels; the hue wraps, so 1 is red again.
+    /// </summary>
+    public static Color FromHsv(float hue, float saturation, float value)
+    {
+        saturation = Math.Clamp(saturation, 0f, 1f);
+        value = Math.Clamp(value, 0f, 1f);
+        float sector = (hue - MathF.Floor(hue)) * 6f;
+        float chroma = value * saturation;
+        float rising = chroma * (1f - MathF.Abs((sector - 2f * MathF.Floor(sector * 0.5f)) - 1f));
+        (float r, float g, float b) = (uint)sector switch
+        {
+            0 => (chroma, rising, 0f),
+            1 => (rising, chroma, 0f),
+            2 => (0f, chroma, rising),
+            3 => (0f, rising, chroma),
+            4 => (rising, 0f, chroma),
+            _ => (chroma, 0f, rising),
+        };
+        float floor = value - chroma;
+        return new(r + floor, g + floor, b + floor);
+    }
+
+    /// <summary>
+    /// Hue, saturation and value of the sRGB channels in X, Y and Z, each in [0, 1]; a gray has hue
+    /// and saturation 0.
+    /// </summary>
+    public Vector3 ToHsv()
+    {
+        float max = MathF.Max(MathF.Max(R, G), B);
+        float min = MathF.Min(MathF.Min(R, G), B);
+        float delta = max - min;
+        float sector;
+        if (delta <= 0f)
+            sector = 0f;
+        else if (max == R)
+        {
+            sector = (G - B) / delta;
+            if (sector < 0f)
+                sector += 6f;
+        }
+        else if (max == G)
+            sector = (B - R) / delta + 2f;
+        else
+            sector = (R - G) / delta + 4f;
+        float saturation = max <= 0f ? 0f : delta / max;
+        return new Vector3(sector / 6f, saturation, max);
+    }
+
+    /// <summary>The byte color: each channel scaled to [0, 255] and rounded half away from zero.</summary>
+    public Color32 ToColor32() => new(ToByte(R), ToByte(G), ToByte(B), ToByte(A));
+
+    private static float LerpChannel(float from, float to, float t) => Math.Clamp(from + (to - from) * t, 0f, 1f);
+
+    private static byte ToByte(float channel) =>
+        (byte)MathF.Round(Math.Clamp(channel, 0f, 1f) * 255f, MidpointRounding.AwayFromZero);
+
     // IEC 61966-2-1 transfer functions, the ones the renderer decodes with. Evaluated in double
     // so a decode/encode round trip stays within one ulp and white stays exactly 1; float math
     // drifts by several ulps and encodes 1 as 0.99999994.
