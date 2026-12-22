@@ -119,6 +119,7 @@ acacia-animation3d	Acacia.Engine	variant	SlotReplacement	Reject	unit	script
 acacia-animation3d	Acacia.Engine	variant	TagEventType	Enter	unit	script
 acacia-animation3d	Acacia.Engine	variant	TagEventType	Exit	unit	script
 acacia-app	Acacia.Engine	data_enum	ClockError			script
+acacia-app	Acacia.Engine	data_enum	LaunchValueError			script
 acacia-app	Acacia.Engine	enum	ColorSpace			script
 acacia-app	Acacia.Engine	enum	FrameRenderMode			script
 acacia-app	Acacia.Engine	enum	FrameUpdateMode			script
@@ -139,6 +140,8 @@ acacia-app	Acacia.Engine	method	CollisionSettings	set_layer_names	self	script
 acacia-app	Acacia.Engine	method	CollisionSettings	set_presets	self	script
 acacia-app	Acacia.Engine	method	CollisionSettings	with_layer_names	self	script
 acacia-app	Acacia.Engine	method	CollisionSettings	with_presets	self	script
+acacia-app	Acacia.Engine	method	LaunchValues	get	self|fallible	script
+acacia-app	Acacia.Engine	method	LaunchValues	publish	self|fallible	script
 acacia-app	Acacia.Engine	method	RenderLayerSettings	layer_names	self	script
 acacia-app	Acacia.Engine	method	RenderLayerSettings	set_layer_names	self	script
 acacia-app	Acacia.Engine	method	RenderLayerSettings	with_layer_names	self	script
@@ -174,6 +177,7 @@ acacia-app	Acacia.Engine	struct	ApplicationFocusEvent		pub_fields=focused	script
 acacia-app	Acacia.Engine	struct	ApplicationQuitEvent			script
 acacia-app	Acacia.Engine	struct	ClockState		pub_fields=scale,paused,delta_secs,elapsed_secs	script
 acacia-app	Acacia.Engine	struct	CollisionSettings			script
+acacia-app	Acacia.Engine	struct	LaunchValues			script
 acacia-app	Acacia.Engine	struct	RenderLayerSettings			script
 acacia-app	Acacia.Engine	struct	TagSettings			script
 acacia-app	Acacia.Engine	struct	Time			script
@@ -188,9 +192,18 @@ acacia-app	Acacia.Engine	variant	FrameRenderMode	Continuous	unit	script
 acacia-app	Acacia.Engine	variant	FrameRenderMode	OnDemand	unit	script
 acacia-app	Acacia.Engine	variant	FrameUpdateMode	Continuous	unit	script
 acacia-app	Acacia.Engine	variant	FrameUpdateMode	OnDemand	unit	script
+acacia-app	Acacia.Engine	variant	LaunchValueError	ControlCharacter	data	script
+acacia-app	Acacia.Engine	variant	LaunchValueError	InvalidKey	data	script
+acacia-app	Acacia.Engine	variant	LaunchValueError	MissingKey	unit	script
+acacia-app	Acacia.Engine	variant	LaunchValueError	MissingValue	data	script
+acacia-app	Acacia.Engine	variant	LaunchValueError	NotUtf8	data	script
 acacia-app	Acacia.Engine	variant	WindowMode	Borderless	unit	script
 acacia-app	Acacia.Engine	variant	WindowMode	Exclusive	unit	script
 acacia-app	Acacia.Engine	variant	WindowMode	Windowed	unit	script
+acacia-app	Acacia.Engine	variant_field	LaunchValueError::ControlCharacter	key		script
+acacia-app	Acacia.Engine	variant_field	LaunchValueError::InvalidKey	key		script
+acacia-app	Acacia.Engine	variant_field	LaunchValueError::MissingValue	key		script
+acacia-app	Acacia.Engine	variant_field	LaunchValueError::NotUtf8	key		script
 acacia-asset	Acacia.Engine	data_enum	AssetRegistryError			script
 acacia-asset	Acacia.Engine	data_enum	AssetUriError			script
 acacia-asset	Acacia.Engine	data_enum	ImportActionIdentityError			script

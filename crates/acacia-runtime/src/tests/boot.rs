@@ -1,4 +1,4 @@
-use acacia_app::LaunchKey;
+use acacia_app::engine::{LaunchKey, LaunchValuesState};
 
 use super::*;
 
@@ -125,7 +125,7 @@ fn failed_preparation_cleans_up_registered_services() {
 fn launch_values(pairs: &[(&str, &str)]) -> LaunchValues {
     let mut values = LaunchValues::default();
     for (key, value) in pairs {
-        values.set(LaunchKey::new(key).unwrap(), *value);
+        LaunchValuesState::of_mut(&mut values).set(LaunchKey::new(key).unwrap(), *value);
     }
     values
 }
@@ -220,7 +220,7 @@ fn a_test_session_leaves_published_values_in_the_world() {
     app.run_once();
     app.update();
     app.shutdown().unwrap();
-    let published = app.world.resource_mut::<LaunchValues>().drain_published();
+    let published = LaunchValuesState::of_mut(app.world.resource_mut::<LaunchValues>()).drain_published();
     assert_eq!(
         published.map(|value| value.to_string()).collect::<Vec<_>>(),
         ["acacia:published test.first=1", "acacia:published test.last=2"]

@@ -367,7 +367,7 @@ fn a_session_keeps_its_published_values_off_standard_output() {
         host.step().unwrap();
         {
             let values = host.world().unwrap().resource::<LaunchValues>();
-            assert!(values.has_published());
+            assert!(acacia_app::engine::LaunchValuesState::of(&values).has_published());
             assert_eq!(values.get("test.bound"), Some("4000"));
         }
         host.shutdown().unwrap();

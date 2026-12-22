@@ -1,4 +1,4 @@
-use acacia_app::LaunchKey;
+use acacia_app::engine::{LaunchKey, LaunchValuesState};
 
 use super::*;
 
@@ -7,7 +7,7 @@ const TIME_KEYS: [&str; 2] = [LATENCY_KEY, JITTER_KEY];
 fn from_launch(pairs: &[(&str, &str)]) -> (LinkConditions, Vec<NetError>) {
     let mut values = LaunchValues::default();
     for (key, value) in pairs {
-        values.set(LaunchKey::new(key).expect("a valid key"), *value);
+        LaunchValuesState::of_mut(&mut values).set(LaunchKey::new(key).expect("a valid key"), *value);
     }
     LinkConditions::from_launch(&values)
 }

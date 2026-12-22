@@ -42,8 +42,12 @@ fn key(text: &str) -> LaunchKey {
     LaunchKey::new(text).unwrap()
 }
 
+fn set(values: &mut LaunchValues, name: &str, value: &str) {
+    LaunchValuesState::of_mut(values).set(key(name), value);
+}
+
 fn drained(values: &mut LaunchValues) -> Vec<(String, String)> {
-    values
+    LaunchValuesState::of_mut(values)
         .drain_published()
         .map(|published| (published.key.as_str().to_string(), published.value))
         .collect()
@@ -111,9 +115,9 @@ fn a_later_set_replaces_an_earlier_one() {
     let mut values = LaunchValues::default();
     assert_eq!(values.get("net.listen"), None);
 
-    values.set(key("net.listen"), "from acacia.toml");
-    values.set(key("data.dir"), "/data");
-    values.set(key("net.listen"), String::from("from --set"));
+    set(&mut values, "net.listen", "from acacia.toml");
+    set(&mut values, "data.dir", "/data");
+    LaunchValuesState::of_mut(&mut values).set(key("net.listen"), String::from("from --set"));
 
     assert_eq!(values.get("net.listen"), Some("from --set"));
     assert_eq!(values.get("data.dir"), Some("/data"));
@@ -133,10 +137,10 @@ fn vars(vars: &[(&str, &str)]) -> Vec<(OsString, OsString)> {
 #[test]
 fn read_env_sets_the_variables_that_name_a_key() {
     let mut values = LaunchValues::default();
-    values.set(key("net.listen"), "127.0.0.1:1");
-    values.set(key("inspect.token"), "kept");
+    set(&mut values, "net.listen", "127.0.0.1:1");
+    set(&mut values, "inspect.token", "kept");
 
-    values.read_env(vars(&[
+    LaunchValuesState::of_mut(&mut values).read_env(vars(&[
         ("PATH", "/usr/bin"),
         ("ACACIA_SERVER", "1"),
         ("ACACIA_NET_LISTEN", " 127.0.0.1:2\t"),
@@ -149,7 +153,7 @@ fn read_env_sets_the_variables_that_name_a_key() {
     assert_eq!(values.get("net.quic.trust"), Some("a b"));
     assert_eq!(values.get("inspect.token"), Some("kept"));
     assert_eq!(values.get("data.dir"), None);
-    assert_eq!(values.values.len(), 3);
+    assert_eq!(LaunchValuesState::of(&values).values.len(), 3);
     assert!(drained(&mut values).is_empty());
 }
 
@@ -196,11 +200,11 @@ fn read_env_skips_names_and_values_that_are_not_utf8() {
 
     let not_utf8 = |prefix: &str| OsString::from_vec([prefix.as_bytes(), &[0xff]].concat());
     let mut values = LaunchValues::default();
-    values.set(key("inspect.token"), "kept");
+    set(&mut values, "inspect.token", "kept");
     let events = Events::default();
 
     tracing::subscriber::with_default(events.clone(), || {
-        values.read_env([
+        LaunchValuesState::of_mut(&mut values).read_env([
             (not_utf8("ACACIA_NET_LISTEN"), OsString::from("name")),
             (OsString::from("PATH"), not_utf8("/bin")),
             (OsString::from("ACACIA_INSPECT_TOKEN"), not_utf8(SECRET)),
@@ -210,7 +214,7 @@ fn read_env_skips_names_and_values_that_are_not_utf8() {
 
     assert_eq!(values.get("inspect.listen"), Some("read"));
     assert_eq!(values.get("inspect.token"), Some("kept"));
-    assert_eq!(values.values.len(), 2);
+    assert_eq!(LaunchValuesState::of(&values).values.len(), 2);
     assert_eq!(
         *events.0.lock().unwrap(),
         [
@@ -223,8 +227,8 @@ fn read_env_skips_names_and_values_that_are_not_utf8() {
 #[test]
 fn published_values_are_readable_and_drain_once_in_order() {
     let mut values = LaunchValues::default();
-    values.set(key("net.port"), "0");
-    assert!(!values.has_published());
+    set(&mut values, "net.port", "0");
+    assert!(!LaunchValuesState::of(&values).has_published());
 
     values.publish("net.port", "4000").unwrap();
     values.publish("inspect.port", String::from("5000")).unwrap();
@@ -232,13 +236,13 @@ fn published_values_are_readable_and_drain_once_in_order() {
 
     assert_eq!(values.get("net.port"), Some("4001"));
     assert_eq!(values.get("inspect.port"), Some("5000"));
-    assert!(values.has_published());
+    assert!(LaunchValuesState::of(&values).has_published());
     let expected = [("net.port", "4000"), ("inspect.port", "5000"), ("net.port", "4001")];
     assert_eq!(
         drained(&mut values),
         expected.map(|(key, value)| (key.to_string(), value.to_string()))
     );
-    assert!(!values.has_published());
+    assert!(!LaunchValuesState::of(&values).has_published());
     assert!(drained(&mut values).is_empty());
     assert_eq!(values.get("net.port"), Some("4001"));
 }
@@ -258,7 +262,12 @@ fn publish_refuses_an_invalid_key_and_a_control_character() {
     for control in ['\n', '\r', '\t', '\0', '\u{1b}', '\u{7f}', '\u{85}'] {
         let error = values.publish("net.port", format!("{SECRET}{control}")).unwrap_err();
 
-        assert_eq!(error, LaunchValueError::ControlCharacter { key: key("net.port") });
+        assert_eq!(
+            error,
+            LaunchValueError::ControlCharacter {
+                key: "net.port".to_string()
+            }
+        );
         assert_eq!(
             error.to_string(),
             "the value of launch key `net.port` holds a control character: a published value is one line of plain text"
@@ -282,7 +291,7 @@ fn a_published_line_reads_back() {
     ] {
         let mut values = LaunchValues::default();
         values.publish("net.quic.trust", value).unwrap();
-        let published = values.drain_published().next().unwrap();
+        let published = LaunchValuesState::of_mut(&mut values).drain_published().next().unwrap();
         let line = published.to_string();
 
         assert_eq!(line, format!("acacia:published net.quic.trust={value}"));
@@ -340,7 +349,12 @@ fn an_assignment_splits_at_the_first_equals_sign() {
 #[test]
 fn an_assignment_without_a_key_or_a_value_is_refused() {
     let missing_value = parse_assignment("net.listen").unwrap_err();
-    assert_eq!(missing_value, LaunchValueError::MissingValue { key: key("net.listen") });
+    assert_eq!(
+        missing_value,
+        LaunchValueError::MissingValue {
+            key: "net.listen".to_string()
+        }
+    );
     assert_eq!(
         missing_value.to_string(),
         "launch key `net.listen` has no value: write `net.listen=<value>`"
@@ -376,7 +390,7 @@ fn an_assignment_without_a_key_or_a_value_is_refused() {
 #[test]
 fn no_error_or_debug_output_holds_a_value() {
     let mut values = LaunchValues::default();
-    values.set(key("inspect.token"), SECRET);
+    set(&mut values, "inspect.token", SECRET);
     values.publish("inspect.key", SECRET).unwrap();
     assert_eq!(
         format!("{values:?}"),

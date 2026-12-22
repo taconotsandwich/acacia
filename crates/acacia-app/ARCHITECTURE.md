@@ -40,13 +40,13 @@ Package: `acacia-core`. Zone: runtime.
 | `time` | `Time`, `TimeState`, `ClockId`, `ClockState`, `ClockError` |
 | `controlled_clock` | `ControlledClock`, `ControlledClockError` |
 | `frame_demand` | `FrameDemand`, `FrameWork` |
-| `launch_values` | `LaunchKey`, `LaunchValues`, `PublishedValue`, `parse_assignment`, `LaunchValueError` |
+| `launch_values` | `LaunchValues`, `LaunchValueError`; the host's `LaunchValuesState`, `LaunchKey`, `PublishedValue`, `parse_assignment` |
 | `settings` | Provider trait, registry, schema; file scan and `SettingsDecodeError` in `src/settings/files.rs`, apply in `src/settings/load.rs`, declaration order and `SettingsTableOrderError` in `src/settings/order.rs` |
 | `player_settings` | `PlayerSettings`, `FrameUpdateMode`, `FrameRenderMode`, window and colour options |
 | `layer_settings`, `tag_settings` | Layer, collision and tag settings |
 | `console_plugin` (`console`) | `ConsolePlugin`, `collect_logs_since` |
 | `profiler_plugin` (`profiler`) | `ProfilerPlugin`, `ProfilerConfigRes`, `ProfilerStateRes` |
-| `engine`, `script` | `engine`: cross-crate timing and settings plumbing (`TimeState`, `frame_*_mode_from_u8`); `script`: opt-in script API re-exports |
+| `engine`, `script` | `engine`: cross-crate timing, settings and launch value plumbing (`TimeState`, `frame_*_mode_from_u8`, the host's part of `launch_values`); `script`: opt-in script API re-exports |
 
 ## Key types
 
@@ -64,11 +64,11 @@ Package: `acacia-core`. Zone: runtime.
 - `SettingsProvider`: a resource with a `KEY`, a `SCOPE` (project,
   player or user) and a decoder from a value table; `prepare_apply`
   validates before anything is written.
-- `LaunchValues`: a resource of text values by `LaunchKey`. `publish`
-  also queues the value; `drain_published` hands it to the host as a
-  `PublishedValue`, whose `Display` and `parse_line` are the line a
-  process prints and its supervisor reads back. The host adds it to the
-  world; no plugin group does.
+- `LaunchValues`: a resource a game reads with `get` and adds to with
+  `publish`. The host adds it to the world, no plugin group does, and
+  uses `LaunchValuesState` to set values by `LaunchKey` and drain each
+  published one as a `PublishedValue`, whose `Display` and `parse_line`
+  are the line a process prints and its supervisor reads back.
 
 ## Flow
 
@@ -125,7 +125,7 @@ calls `shutdown`.
 ## Features
 
 - `std` (default): file settings, wall-clock time, guarded frames,
-  `LaunchValues::read_env`.
+  `LaunchValuesState::read_env`.
 - `authoring`: authored settings files and schema types, with `toml`.
 - `console`: `ConsolePlugin`. `profiler`, `profiler-gpu`,
   `profiler-tracy`, `profiler-tracy-gpu`: `ProfilerPlugin` and the
@@ -147,4 +147,4 @@ calls `shutdown`.
 - `App::new`, `App::add_plugins`, `App::update`, `App::shutdown`.
 - `DefaultPlugins`, `MinimalPlugins`, `ServerPlugins`.
 - `load_all_settings` and `FrameDemand::take_work`.
-- `script`: opt-in script surface re-exporting application time, signal, window and settings types, and `AppExit`.
+- `script`: opt-in script surface re-exporting application time, signal, window and settings types, the launch values, and `AppExit`.

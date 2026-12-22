@@ -7,6 +7,8 @@ pub use crate::CollisionSettings;
 pub use crate::ColorSpace;
 pub use crate::FrameRenderMode;
 pub use crate::FrameUpdateMode;
+pub use crate::LaunchValueError;
+pub use crate::LaunchValues;
 pub use crate::RenderLayerSettings;
 pub use crate::TagSettings;
 pub use crate::Time;
