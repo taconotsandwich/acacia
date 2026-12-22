@@ -291,6 +291,27 @@ fn add_timeline_to_project(project: &Path) {
         include_str!("timeline_audio.acacia"),
     )
     .unwrap();
+    // The authored timeline assets ManagedTimelineAudio.cs plays, one per scenario shape.
+    let timelines = project.join("assets/timelines");
+    fs::create_dir_all(&timelines).unwrap();
+    for (name, source) in [
+        ("timeline_seek.acaciadata", include_str!("timeline_seek.acaciadata")),
+        (
+            "timeline_one_clip.acaciadata",
+            include_str!("timeline_one_clip.acaciadata"),
+        ),
+        ("timeline_loop.acaciadata", include_str!("timeline_loop.acaciadata")),
+        (
+            "timeline_overlap.acaciadata",
+            include_str!("timeline_overlap.acaciadata"),
+        ),
+        (
+            "timeline_clip_ends.acaciadata",
+            include_str!("timeline_clip_ends.acaciadata"),
+        ),
+    ] {
+        fs::write(timelines.join(name), source).unwrap();
+    }
     fs::write(
         project.join("assets/scripts/csharp/Tests/ManagedTimelineAudio.cs"),
         include_str!("ManagedTimelineAudio.cs"),

@@ -645,7 +645,7 @@ crates/acacia-test-runner/tests/integration/audio_project/ManagedMusicTrigger.cs
 crates/acacia-test-runner/tests/integration/audio_project/ManagedOfflineAudio.cs	-	1
 crates/acacia-test-runner/tests/integration/audio_project/ManagedProcessors.cs	-	1
 crates/acacia-test-runner/tests/integration/audio_project/ManagedRecordingMemory.cs	-	1
-crates/acacia-test-runner/tests/integration/audio_project/ManagedTimelineAudio.cs	-	4
+crates/acacia-test-runner/tests/integration/audio_project/ManagedTimelineAudio.cs	-	2
 crates/acacia-test-runner/tests/integration/audio_project/apple.rs	-	3
 crates/acacia-test-runner/tests/integration/audio_project/live.rs	-	1
 crates/acacia-test-runner/tests/integration/managed_editor_project.rs	-	1
