@@ -22,6 +22,7 @@ import-worker-fixtures = ["runtime", "acacia-editor-runtime/import-worker-fixtur
 
 host = [
     "acacia-graph-editor?/host",
+    "dep:thiserror",
     "dep:toml",
     "dep:acacia-binary",
     "dep:acacia-console",
@@ -114,6 +115,7 @@ acacia-animation3d = { path = "../acacia-animation3d", features = ["runtime-rend
 glam.workspace = true
 tracing.workspace = true
 uuid.workspace = true
+thiserror = { workspace = true, optional = true }
 toml = { workspace = true, optional = true }
 tempfile = { workspace = true, optional = true }
 

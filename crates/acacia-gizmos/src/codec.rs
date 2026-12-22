@@ -1,5 +1,3 @@
-use core::fmt;
-
 use acacia_core::{AssetId, Color, NodePose3D};
 use glam::{Mat4, Quat, Vec2, Vec3};
 
@@ -134,57 +132,35 @@ impl GizmoOpcode {
 }
 
 /// Errors raised while decoding a binary gizmo command stream.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum GizmoCodecError {
+    #[error("gizmo stream truncated before 8-byte header")]
     TruncatedHeader,
+    #[error("invalid gizmo stream magic: {0:?}")]
     InvalidMagic([u8; 4]),
+    #[error("unsupported gizmo stream version: {0}")]
     UnsupportedVersion(u16),
+    #[error("gizmo stream dimension mismatch (expected 2D={expected_2d}, got 2D={actual_2d})")]
     DimensionMismatch { expected_2d: bool, actual_2d: bool },
+    #[error("unexpected EOF while reading gizmo command")]
     UnexpectedEof,
+    #[error("unknown gizmo command opcode: 0x{0:02x}")]
     UnknownOpcode(u8),
+    #[error("invalid {0} tag: {1}")]
     InvalidEnumTag(&'static str, u8),
+    #[error("gizmo command contains NaN or infinite float")]
     NonFiniteFloat,
+    #[error("gizmo label contains invalid UTF-8")]
     InvalidUtf8,
+    #[error("gizmo element count {0} exceeds maximum {max}", max = MAX_COMMAND_ELEMENTS)]
     CountOverflow(usize),
+    #[error("gizmo style/matrix stack exceeded maximum depth {max}", max = MAX_STACK_DEPTH)]
     StackOverflow,
+    #[error("gizmo style/matrix pop without matching push")]
     StackUnderflow,
+    #[error("unbalanced gizmo stacks at EOF (style={style_depth}, matrix={matrix_depth})")]
     UnbalancedStack { style_depth: usize, matrix_depth: usize },
 }
-
-impl fmt::Display for GizmoCodecError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::TruncatedHeader => write!(f, "gizmo stream truncated before 8-byte header"),
-            Self::InvalidMagic(m) => write!(f, "invalid gizmo stream magic: {m:?}"),
-            Self::UnsupportedVersion(v) => write!(f, "unsupported gizmo stream version: {v}"),
-            Self::DimensionMismatch { expected_2d, actual_2d } => {
-                write!(
-                    f,
-                    "gizmo stream dimension mismatch (expected 2D={expected_2d}, got 2D={actual_2d})"
-                )
-            }
-            Self::UnexpectedEof => write!(f, "unexpected EOF while reading gizmo command"),
-            Self::UnknownOpcode(op) => write!(f, "unknown gizmo command opcode: 0x{op:02x}"),
-            Self::InvalidEnumTag(kind, tag) => write!(f, "invalid {kind} tag: {tag}"),
-            Self::NonFiniteFloat => write!(f, "gizmo command contains NaN or infinite float"),
-            Self::InvalidUtf8 => write!(f, "gizmo label contains invalid UTF-8"),
-            Self::CountOverflow(n) => write!(f, "gizmo element count {n} exceeds maximum {MAX_COMMAND_ELEMENTS}"),
-            Self::StackOverflow => write!(f, "gizmo style/matrix stack exceeded maximum depth {MAX_STACK_DEPTH}"),
-            Self::StackUnderflow => write!(f, "gizmo style/matrix pop without matching push"),
-            Self::UnbalancedStack {
-                style_depth,
-                matrix_depth,
-            } => {
-                write!(
-                    f,
-                    "unbalanced gizmo stacks at EOF (style={style_depth}, matrix={matrix_depth})"
-                )
-            }
-        }
-    }
-}
-
-impl std::error::Error for GizmoCodecError {}
 
 /// Flat little-endian encoder for building binary gizmo command batches.
 #[derive(Clone, Debug)]

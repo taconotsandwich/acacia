@@ -633,6 +633,7 @@ dependencies = [
  "bytemuck",
  "glam 0.34.2",
  "serde",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -885,6 +886,7 @@ dependencies = [
  "serde",
  "sha2",
  "spirv",
+ "thiserror 2.0.21",
  "vk-mem",
 ]
 
@@ -904,6 +906,7 @@ dependencies = [
  "objc2-quartz-core",
  "parking_lot 0.13.0",
  "raw-window-handle",
+ "thiserror 2.0.21",
  "tracing",
 ]
 
@@ -918,6 +921,7 @@ dependencies = [
  "naga",
  "parking_lot 0.13.0",
  "send_wrapper",
+ "thiserror 2.0.21",
  "tracing",
  "unicode-ident",
  "wgpu",

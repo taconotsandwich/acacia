@@ -6,7 +6,6 @@
 //! `renderer < CameraRenderOverrides < Zone`.
 
 use std::collections::{BTreeMap, HashMap};
-use std::fmt;
 use std::sync::Arc;
 
 use acacia_api_desc as desc;
@@ -22,24 +21,15 @@ use crate::camera_source::CameraSourceKind;
 use crate::feature::NativeRenderFeature;
 
 /// Error validating a [`CameraRenderOverrides`] mutation or authored entry.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum CameraRenderOverridesWriteError {
+    #[error("feature ID must not be empty")]
     EmptyFeatureId,
+    #[error("setting key must not be empty")]
     EmptySettingKey,
+    #[error("{0}")]
     InvalidSettingValue(&'static str),
 }
-
-impl fmt::Display for CameraRenderOverridesWriteError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::EmptyFeatureId => f.write_str("feature ID must not be empty"),
-            Self::EmptySettingKey => f.write_str("setting key must not be empty"),
-            Self::InvalidSettingValue(msg) => f.write_str(msg),
-        }
-    }
-}
-
-impl std::error::Error for CameraRenderOverridesWriteError {}
 
 /// Validate a render feature identifier for [`CameraRenderOverrides`].
 pub fn check_feature_id(feature_id: &str) -> Result<&str, CameraRenderOverridesWriteError> {

@@ -1,65 +1,71 @@
-use std::{error::Error, ffi::NulError, fmt, io};
+use std::{ffi::NulError, io};
 
 use acacia_rhi::{ArtifactFormatId, BackendId, GraphicsFeatures, RhiError, ShaderStage};
 use ash::vk;
 
 use crate::AshAbiError;
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum AshShaderError {
+    #[error("{operation}: {result}")]
     DriverRejected {
         operation: &'static str,
+        #[source]
         result: vk::Result,
     },
-    WrongBackend {
-        actual: BackendId,
-    },
-    UnsupportedFormat {
-        actual: ArtifactFormatId,
-    },
-    ZeroDigest {
-        kind: &'static str,
-    },
-    InvalidAbi(AshAbiError),
+    #[error("artifact targets backend {actual:?}, not Vulkan")]
+    WrongBackend { actual: BackendId },
+    #[error("unsupported Vulkan artifact format {actual:?}")]
+    UnsupportedFormat { actual: ArtifactFormatId },
+    #[error("shader {kind} digest is zero")]
+    ZeroDigest { kind: &'static str },
+    #[error("invalid Vulkan backend ABI: {0}")]
+    InvalidAbi(#[source] AshAbiError),
+    #[error("Vulkan ABI was built for a different shader interface digest")]
     InterfaceDigestMismatch,
-    TargetApiVersionOutOfRange {
-        api_version: [u16; 3],
-    },
-    UnsupportedTargetApiVersion {
-        target: [u16; 3],
-        device_api_version: u32,
-    },
+    #[error("Vulkan ABI target version {api_version:?} is out of range")]
+    TargetApiVersionOutOfRange { api_version: [u16; 3] },
+    #[error("Vulkan ABI targets {}.{}.{}, outside the device API range", .target[0], .target[1], .target[2])]
+    UnsupportedTargetApiVersion { target: [u16; 3], device_api_version: u32 },
+    #[error(
+        "SPIR-V {}.{} is unsupported by Vulkan {}.{}",
+        .spirv_version[0], .spirv_version[1], .api_version[0], .api_version[1]
+    )]
     UnsupportedTargetSpirvVersion {
         spirv_version: [u16; 2],
         api_version: [u16; 3],
         max_spirv_version: [u16; 2],
     },
-    MalformedSpirvPayloadLength {
-        byte_len: usize,
-    },
-    InvalidSpirvMagic {
-        magic: u32,
-    },
+    #[error("SPIR-V payload ({byte_len} bytes) is not a complete word-aligned module")]
+    MalformedSpirvPayloadLength { byte_len: usize },
+    #[error("SPIR-V payload magic {magic:#010x} is not a little-endian module")]
+    InvalidSpirvMagic { magic: u32 },
+    #[error(
+        "SPIR-V payload version {}.{} differs from ABI target {}.{}",
+        .payload_version[0], .payload_version[1], .abi_version[0], .abi_version[1]
+    )]
     SpirvPayloadVersionMismatch {
         payload_version: [u16; 2],
         abi_version: [u16; 2],
     },
-    ReadSpirv(io::Error),
+    #[error("invalid SPIR-V payload: {0}")]
+    ReadSpirv(#[source] io::Error),
+    #[error("SPIR-V instruction stream is truncated")]
     TruncatedSpirvInstructionStream,
-    MalformedSpirvCapabilityInstruction {
-        word_count: usize,
-    },
-    UnknownSpirvCapability {
-        raw: u32,
-    },
-    DisabledSpirvCapability {
-        capability: spirv::Capability,
-    },
+    #[error("SPIR-V capability instruction has invalid word count {word_count}")]
+    MalformedSpirvCapabilityInstruction { word_count: usize },
+    #[error("SPIR-V declares unknown capability {raw}")]
+    UnknownSpirvCapability { raw: u32 },
+    #[error("SPIR-V capability {capability:?} is not enabled on this device")]
+    DisabledSpirvCapability { capability: spirv::Capability },
+    #[error("SPIR-V payload differs from its baked reflection digest")]
     ReflectionPayloadDigestMismatch,
+    #[error("SPIR-V baked reflection requires features not enabled on this device")]
     MissingRequiredDeviceFeatures {
         missing_features: GraphicsFeatures,
         missing_sample_rate_shading: bool,
     },
+    #[error("Vulkan entry point '{symbol}' maps ({group}, {binding}) to ({descriptor_set}, {descriptor_binding})")]
     NonIdentityDescriptorBindingMap {
         symbol: String,
         group: u32,
@@ -67,220 +73,64 @@ pub enum AshShaderError {
         descriptor_set: u32,
         descriptor_binding: u32,
     },
+    #[error("Vulkan entry point '{symbol}' contains a NUL byte")]
     EntryPointContainsNul {
         symbol: String,
+        #[source]
         source: NulError,
     },
     #[cfg(any(feature = "authoring", test))]
-    SpirvValidation(Box<naga::WithSpan<naga::valid::ValidationError>>),
+    #[error("SPIR-V validation failed: {0}")]
+    SpirvValidation(#[source] Box<naga::WithSpan<naga::valid::ValidationError>>),
     #[cfg(any(feature = "authoring", test))]
-    SpirvTypeLayout(naga::proc::LayoutError),
+    #[error("SPIR-V type layout failed: {0}")]
+    SpirvTypeLayout(#[source] naga::proc::LayoutError),
+    #[error("SPIR-V Component decorations are unsupported by Vulkan reflection")]
     UnsupportedComponentDecoration,
+    #[error("SPIR-V built-in I/O component count overflows u32")]
     BuiltInIOComponentCountOverflow,
-    NonScalarOrVectorLocationIO {
-        location: u32,
-    },
+    #[error("SPIR-V location {location} I/O is not a scalar or vector")]
+    NonScalarOrVectorLocationIO { location: u32 },
+    #[error("SPIR-V stage I/O leaf has no binding")]
     UnboundStageIOLeaf,
+    #[error("SPIR-V built-in I/O array size is unresolved")]
     UnresolvedBuiltInIOArraySize,
+    #[error("SPIR-V built-in I/O type is unsupported")]
     UnsupportedBuiltInIOType,
-    DuplicateStageIOLocation {
-        location: u32,
-        blend_src: Option<u32>,
-    },
+    #[error("SPIR-V stage I/O location {location} (blend_src {blend_src:?}) is duplicated")]
+    DuplicateStageIOLocation { location: u32, blend_src: Option<u32> },
+    #[error("SPIR-V location scalar kind is unsupported")]
     UnsupportedLocationScalarKind,
-    EntryPointCountMismatch {
-        abi: usize,
-        module: usize,
-    },
-    MissingEntryPoint {
-        symbol: String,
-        stage: ShaderStage,
-    },
-    WorkgroupMemorySizeOverflow {
-        current: u32,
-        additional: u32,
-    },
-    EntryPointMetadataMismatch {
-        symbol: String,
-    },
-    UnmappedShaderBinding {
-        group: u32,
-        binding: u32,
-    },
-    UnresolvedBindingArraySize {
-        group: u32,
-        binding: u32,
-    },
-    UnsupportedBindingAddressSpace {
-        group: u32,
-        binding: u32,
-    },
+    #[error("SPIR-V declares {module} entry points, but Vulkan ABI declares {abi}")]
+    EntryPointCountMismatch { abi: usize, module: usize },
+    #[error("SPIR-V {stage:?} entry point '{symbol}' differs from its Vulkan ABI")]
+    MissingEntryPoint { symbol: String, stage: ShaderStage },
+    #[error("SPIR-V workgroup memory size ({current} + {additional}) overflows u32")]
+    WorkgroupMemorySizeOverflow { current: u32, additional: u32 },
+    #[error("SPIR-V entry point '{symbol}' metadata differs from its Vulkan ABI")]
+    EntryPointMetadataMismatch { symbol: String },
+    #[error("Vulkan ABI references unmapped shader binding ({group}, {binding})")]
+    UnmappedShaderBinding { group: u32, binding: u32 },
+    #[error("SPIR-V resource binding array ({group}, {binding}) size depends on an unresolved constant")]
+    UnresolvedBindingArraySize { group: u32, binding: u32 },
+    #[error("SPIR-V binding {group}:{binding} has an unsupported address space")]
+    UnsupportedBindingAddressSpace { group: u32, binding: u32 },
+    #[error("SPIR-V texture view dimension is invalid")]
     UnsupportedTextureViewDimension,
+    #[error("SPIR-V sampled texture scalar kind is unsupported")]
     UnsupportedSampledTextureScalarKind,
+    #[error("SPIR-V storage texture format is unsupported by the RHI")]
     UnsupportedStorageTextureFormat,
+    #[error("SPIR-V external textures are unsupported by the RHI")]
     UnsupportedExternalTexture,
+    #[error("SPIR-V storage texture access is unsupported")]
     UnsupportedStorageTextureAccess,
-    ImmediateDataSizeOverflow {
-        size: u32,
-    },
+    #[error("SPIR-V immediate data size {size} overflows u32")]
+    ImmediateDataSizeOverflow { size: u32 },
 }
 
 impl AshShaderError {
     pub(crate) fn into_rhi(self) -> RhiError {
         RhiError::ShaderRejected(Box::new(self))
-    }
-}
-
-impl fmt::Display for AshShaderError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::DriverRejected { operation, result } => write!(f, "{operation}: {result}"),
-            Self::WrongBackend { actual } => write!(f, "artifact targets backend {actual:?}, not Vulkan"),
-            Self::UnsupportedFormat { actual } => write!(f, "unsupported Vulkan artifact format {actual:?}"),
-            Self::ZeroDigest { kind } => write!(f, "shader {kind} digest is zero"),
-            Self::InvalidAbi(error) => write!(f, "invalid Vulkan backend ABI: {error}"),
-            Self::InterfaceDigestMismatch => {
-                f.write_str("Vulkan ABI was built for a different shader interface digest")
-            }
-            Self::TargetApiVersionOutOfRange { api_version } => {
-                write!(f, "Vulkan ABI target version {api_version:?} is out of range")
-            }
-            Self::UnsupportedTargetApiVersion {
-                target: [major, minor, patch],
-                ..
-            } => write!(
-                f,
-                "Vulkan ABI targets {major}.{minor}.{patch}, outside the device API range"
-            ),
-            Self::UnsupportedTargetSpirvVersion {
-                spirv_version: [spv_major, spv_minor],
-                api_version: [major, minor, _],
-                ..
-            } => write!(
-                f,
-                "SPIR-V {spv_major}.{spv_minor} is unsupported by Vulkan {major}.{minor}"
-            ),
-            Self::MalformedSpirvPayloadLength { byte_len } => {
-                write!(
-                    f,
-                    "SPIR-V payload ({byte_len} bytes) is not a complete word-aligned module"
-                )
-            }
-            Self::InvalidSpirvMagic { magic } => {
-                write!(f, "SPIR-V payload magic {magic:#010x} is not a little-endian module")
-            }
-            Self::SpirvPayloadVersionMismatch {
-                payload_version: [p_major, p_minor],
-                abi_version: [a_major, a_minor],
-            } => write!(
-                f,
-                "SPIR-V payload version {p_major}.{p_minor} differs from ABI target {a_major}.{a_minor}"
-            ),
-            Self::ReadSpirv(error) => write!(f, "invalid SPIR-V payload: {error}"),
-            Self::TruncatedSpirvInstructionStream => f.write_str("SPIR-V instruction stream is truncated"),
-            Self::MalformedSpirvCapabilityInstruction { word_count } => {
-                write!(f, "SPIR-V capability instruction has invalid word count {word_count}")
-            }
-            Self::UnknownSpirvCapability { raw } => write!(f, "SPIR-V declares unknown capability {raw}"),
-            Self::DisabledSpirvCapability { capability } => {
-                write!(f, "SPIR-V capability {capability:?} is not enabled on this device")
-            }
-            Self::ReflectionPayloadDigestMismatch => {
-                f.write_str("SPIR-V payload differs from its baked reflection digest")
-            }
-            Self::MissingRequiredDeviceFeatures { .. } => {
-                f.write_str("SPIR-V baked reflection requires features not enabled on this device")
-            }
-            Self::NonIdentityDescriptorBindingMap {
-                symbol,
-                group,
-                binding,
-                descriptor_set,
-                descriptor_binding,
-            } => write!(
-                f,
-                "Vulkan entry point '{symbol}' maps ({group}, {binding}) to ({descriptor_set}, {descriptor_binding})"
-            ),
-            Self::EntryPointContainsNul { symbol, .. } => {
-                write!(f, "Vulkan entry point '{symbol}' contains a NUL byte")
-            }
-            #[cfg(any(feature = "authoring", test))]
-            Self::SpirvValidation(error) => write!(f, "SPIR-V validation failed: {error}"),
-            #[cfg(any(feature = "authoring", test))]
-            Self::SpirvTypeLayout(error) => write!(f, "SPIR-V type layout failed: {error}"),
-            Self::UnsupportedComponentDecoration => {
-                f.write_str("SPIR-V Component decorations are unsupported by Vulkan reflection")
-            }
-            Self::BuiltInIOComponentCountOverflow => f.write_str("SPIR-V built-in I/O component count overflows u32"),
-            Self::NonScalarOrVectorLocationIO { location } => {
-                write!(f, "SPIR-V location {location} I/O is not a scalar or vector")
-            }
-            Self::UnboundStageIOLeaf => f.write_str("SPIR-V stage I/O leaf has no binding"),
-            Self::UnresolvedBuiltInIOArraySize => f.write_str("SPIR-V built-in I/O array size is unresolved"),
-            Self::UnsupportedBuiltInIOType => f.write_str("SPIR-V built-in I/O type is unsupported"),
-            Self::DuplicateStageIOLocation { location, blend_src } => {
-                write!(
-                    f,
-                    "SPIR-V stage I/O location {location} (blend_src {blend_src:?}) is duplicated"
-                )
-            }
-            Self::UnsupportedLocationScalarKind => f.write_str("SPIR-V location scalar kind is unsupported"),
-            Self::EntryPointCountMismatch { abi, module } => {
-                write!(
-                    f,
-                    "SPIR-V declares {module} entry points, but Vulkan ABI declares {abi}"
-                )
-            }
-            Self::MissingEntryPoint { symbol, stage } => {
-                write!(f, "SPIR-V {stage:?} entry point '{symbol}' differs from its Vulkan ABI")
-            }
-            Self::WorkgroupMemorySizeOverflow { current, additional } => {
-                write!(
-                    f,
-                    "SPIR-V workgroup memory size ({current} + {additional}) overflows u32"
-                )
-            }
-            Self::EntryPointMetadataMismatch { symbol } => {
-                write!(f, "SPIR-V entry point '{symbol}' metadata differs from its Vulkan ABI")
-            }
-            Self::UnmappedShaderBinding { group, binding } => {
-                write!(f, "Vulkan ABI references unmapped shader binding ({group}, {binding})")
-            }
-            Self::UnresolvedBindingArraySize { group, binding } => write!(
-                f,
-                "SPIR-V resource binding array ({group}, {binding}) size depends on an unresolved constant"
-            ),
-            Self::UnsupportedBindingAddressSpace { group, binding } => {
-                write!(f, "SPIR-V binding {group}:{binding} has an unsupported address space")
-            }
-            Self::UnsupportedTextureViewDimension => f.write_str("SPIR-V texture view dimension is invalid"),
-            Self::UnsupportedSampledTextureScalarKind => {
-                f.write_str("SPIR-V sampled texture scalar kind is unsupported")
-            }
-            Self::UnsupportedStorageTextureFormat => {
-                f.write_str("SPIR-V storage texture format is unsupported by the RHI")
-            }
-            Self::UnsupportedExternalTexture => f.write_str("SPIR-V external textures are unsupported by the RHI"),
-            Self::UnsupportedStorageTextureAccess => f.write_str("SPIR-V storage texture access is unsupported"),
-            Self::ImmediateDataSizeOverflow { size } => {
-                write!(f, "SPIR-V immediate data size {size} overflows u32")
-            }
-        }
-    }
-}
-
-impl Error for AshShaderError {
-    fn source(&self) -> Option<&(dyn Error + 'static)> {
-        match self {
-            Self::DriverRejected { result, .. } => Some(result),
-            Self::InvalidAbi(error) => Some(error),
-            Self::ReadSpirv(error) => Some(error),
-            Self::EntryPointContainsNul { source, .. } => Some(source),
-            #[cfg(any(feature = "authoring", test))]
-            Self::SpirvValidation(error) => Some(error.as_ref()),
-            #[cfg(any(feature = "authoring", test))]
-            Self::SpirvTypeLayout(error) => Some(error),
-            _ => None,
-        }
     }
 }

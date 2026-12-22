@@ -16,31 +16,14 @@ pub struct FirstFrame {
 }
 
 /// Failure reaching the editor's first rendered frame.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum StartupWorkloadError {
+    #[error("the editor startup GPU is unavailable")]
     GpuUnavailable,
-    PrepareEditor(Box<acacia_editor_host::startup::EditorStartupError>),
-    Capture(Box<acacia_editor_host::world_view::WorldViewError>),
-}
-
-impl std::fmt::Display for StartupWorkloadError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::GpuUnavailable => write!(f, "the editor startup GPU is unavailable"),
-            Self::PrepareEditor(source) => write!(f, "{source}"),
-            Self::Capture(source) => write!(f, "{source}"),
-        }
-    }
-}
-
-impl std::error::Error for StartupWorkloadError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::PrepareEditor(source) => Some(source.as_ref()),
-            Self::Capture(source) => Some(source.as_ref()),
-            Self::GpuUnavailable => None,
-        }
-    }
+    #[error("{0}")]
+    PrepareEditor(#[source] Box<acacia_editor_host::startup::EditorStartupError>),
+    #[error("{0}")]
+    Capture(#[source] Box<acacia_editor_host::world_view::WorldViewError>),
 }
 
 pub fn reach_first_frame(

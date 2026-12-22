@@ -386,24 +386,15 @@ pub struct PlayTickWorkload {
 }
 
 /// Failure setting up the Play tick GPU workload.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum PlayTickWorkloadError {
+    #[error("the Game View GPU is unavailable")]
     GameViewGpuUnavailable,
+    #[error("the renderers require a GPU")]
     GpuUnavailable,
+    #[error("this adapter cannot share Play frame textures")]
     TextureSharingUnsupported,
 }
-
-impl std::fmt::Display for PlayTickWorkloadError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::GameViewGpuUnavailable => write!(f, "the Game View GPU is unavailable"),
-            Self::GpuUnavailable => write!(f, "the renderers require a GPU"),
-            Self::TextureSharingUnsupported => write!(f, "this adapter cannot share Play frame textures"),
-        }
-    }
-}
-
-impl std::error::Error for PlayTickWorkloadError {}
 
 impl PlayTickWorkload {
     pub fn new(size: (u32, u32), storage: FrameStorage) -> Result<Self, PlayTickWorkloadError> {

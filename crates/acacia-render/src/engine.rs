@@ -1,8 +1,6 @@
 //! Engine-facing render graph access, execution hooks, viewport math, authoring
 //! conversions, GPU sampler descriptors, and validated writes for [`TextRenderer`].
 
-use core::fmt;
-
 use acacia_core::{AssetId, Color};
 use acacia_ecs::World;
 use acacia_gpu::{GpuError, GpuTextureId};
@@ -340,20 +338,11 @@ pub fn validate_text_renderer(renderer: &TextRenderer) -> Result<(), &'static st
 }
 
 /// Validation failure for a [`TextRenderer`] property write.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum TextRendererWriteError {
+    #[error("{0}")]
     Invalid(&'static str),
 }
-
-impl fmt::Display for TextRendererWriteError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Invalid(msg) => f.write_str(msg),
-        }
-    }
-}
-
-impl std::error::Error for TextRendererWriteError {}
 
 /// Validated non-text fields of a [`TextRenderer`], ready to apply.
 #[derive(Debug, Clone, Copy, PartialEq)]
