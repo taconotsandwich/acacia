@@ -14,13 +14,17 @@ pub use crate::NetInbox;
 pub use crate::NetMessage;
 pub use crate::NetSession;
 pub use crate::NetStats;
+#[cfg(feature = "quic")]
+pub use crate::NetworkClientOptions;
 pub use crate::NetworkCredentials;
+pub use crate::NetworkEndpoint;
 #[cfg(any(feature = "quic", feature = "websocket"))]
 pub use crate::NetworkListener;
 #[cfg(feature = "quic")]
 pub use crate::NetworkServerIdentity;
 #[cfg(any(feature = "quic", feature = "websocket"))]
 pub use crate::NetworkServerOptions;
+pub use crate::NetworkTransportKind;
 #[cfg(feature = "quic")]
 pub use crate::QuicClientTrust;
 #[cfg(feature = "quic")]

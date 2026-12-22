@@ -419,9 +419,24 @@ impl QuicLocalDevelopmentIdentity {
     }
 
     pub(crate) fn generate_detailed(server_name: impl Into<String>) -> Result<Self, QuicConfigError> {
+        Self::generate_for(server_name, &[])
+    }
+
+    /// Generate an identity for a server on this machine: the certificate is
+    /// valid for `localhost`, `127.0.0.1` and `::1`.
+    pub(crate) fn generate_loopback() -> Result<Self, QuicConfigError> {
+        Self::generate_for("localhost", &["127.0.0.1", "::1"])
+    }
+
+    /// The certificate is valid for `server_name` and every one of
+    /// `other_names`; the matching trust expects `server_name`.
+    fn generate_for(server_name: impl Into<String>, other_names: &[&str]) -> Result<Self, QuicConfigError> {
         let server_name = validate_server_name(server_name)?;
-        let certified = rcgen::generate_simple_self_signed(vec![server_name.clone()])
-            .map_err(QuicConfigError::DevelopmentIdentity)?;
+        let names: Vec<String> = std::iter::once(server_name.as_str())
+            .chain(other_names.iter().copied())
+            .map(str::to_owned)
+            .collect();
+        let certified = rcgen::generate_simple_self_signed(names).map_err(QuicConfigError::DevelopmentIdentity)?;
         let certificate_der = certified.cert.der().to_vec();
         let private_key_der = certified.signing_key.serialize_der();
         let identity = NetworkServerIdentity::from_der_detailed(vec![certificate_der.clone()], private_key_der)?;

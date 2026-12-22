@@ -35,6 +35,9 @@ use crate::core::error::DisconnectReason;
 mod auth;
 #[cfg(any(feature = "quic", feature = "websocket"))]
 mod budget;
+#[cfg(feature = "quic")]
+pub mod client;
+pub mod endpoint;
 #[cfg(any(feature = "quic", feature = "websocket"))]
 pub mod listeners;
 pub mod loopback;

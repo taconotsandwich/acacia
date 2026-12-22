@@ -79,6 +79,10 @@ impl WebSocketServerConfig {
         })
     }
 
+    pub(crate) fn set_security(&mut self, security: WebSocketServerSecurity) {
+        self.security = security;
+    }
+
     pub(crate) fn with_allowed_origins(mut self, origins: Vec<String>) -> Result<Self, NetError> {
         if origins.len() > 64
             || origins.iter().any(|origin| {

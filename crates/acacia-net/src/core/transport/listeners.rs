@@ -25,7 +25,8 @@ pub(crate) enum NetworkListenerKind {
     #[cfg(feature = "quic")]
     Quic {
         address: SocketAddr,
-        identity: quic::NetworkServerIdentity,
+        /// Without one the listener does not open.
+        identity: Option<quic::NetworkServerIdentity>,
     },
     #[cfg(feature = "websocket")]
     WebSocket {
@@ -39,7 +40,22 @@ impl NetworkListener {
     #[cfg(feature = "quic")]
     pub fn quic(address: SocketAddr, identity: quic::NetworkServerIdentity) -> Self {
         Self {
-            kind: NetworkListenerKind::Quic { address, identity },
+            kind: NetworkListenerKind::Quic {
+                address,
+                identity: Some(identity),
+            },
+        }
+    }
+
+    /// A QUIC listener that [`NetworkServerOptions::with_quic_identity`] has
+    /// to complete before a start.
+    #[cfg(feature = "quic")]
+    pub(crate) fn quic_without_identity(address: SocketAddr) -> Self {
+        Self {
+            kind: NetworkListenerKind::Quic {
+                address,
+                identity: None,
+            },
         }
     }
 
@@ -108,6 +124,54 @@ impl NetworkServerOptions {
         })
     }
 
+    /// Give every QUIC listener `identity`, in place of the one it has.
+    #[cfg(feature = "quic")]
+    pub fn with_quic_identity(mut self, identity: quic::NetworkServerIdentity) -> Self {
+        for listener in &mut self.listeners {
+            match &mut listener.kind {
+                NetworkListenerKind::Quic { identity: current, .. } => *current = Some(identity.clone()),
+                #[cfg(feature = "websocket")]
+                NetworkListenerKind::WebSocket { .. } => {}
+            }
+        }
+        self
+    }
+
+    /// Give every WebSocket listener `security`, in place of the one it has.
+    #[cfg(feature = "websocket")]
+    pub fn with_websocket_security(mut self, security: websocket::WebSocketServerSecurity) -> Self {
+        for listener in &mut self.listeners {
+            match &mut listener.kind {
+                NetworkListenerKind::WebSocket { config, .. } => config.set_security(security.clone()),
+                #[cfg(feature = "quic")]
+                NetworkListenerKind::Quic { .. } => {}
+            }
+        }
+        self
+    }
+
+    /// Give every WebSocket listener the browser `Origin` allowlist `origins`.
+    #[cfg(feature = "websocket")]
+    pub(crate) fn with_websocket_origins(mut self, origins: &[String]) -> Result<Self, NetError> {
+        for listener in &mut self.listeners {
+            match &mut listener.kind {
+                NetworkListenerKind::WebSocket { config, .. } => {
+                    *config = config.clone().with_allowed_origins(origins.to_vec())?;
+                }
+                #[cfg(feature = "quic")]
+                NetworkListenerKind::Quic { .. } => {}
+            }
+        }
+        Ok(self)
+    }
+
+    #[cfg(feature = "quic")]
+    pub(crate) fn has_quic_listener(&self) -> bool {
+        self.listeners
+            .iter()
+            .any(|listener| matches!(listener.kind, NetworkListenerKind::Quic { .. }))
+    }
+
     pub(crate) fn primary_address(&self) -> SocketAddr {
         self.listeners[0].address()
     }
@@ -121,10 +185,19 @@ impl NetworkServerOptions {
         for listener in &self.listeners {
             let (address, config) = match &listener.kind {
                 #[cfg(feature = "quic")]
-                NetworkListenerKind::Quic { address, identity } => (
-                    *address,
-                    TransportConfig::quic_server_with_auth(identity.clone(), admission.clone()),
-                ),
+                NetworkListenerKind::Quic { address, identity } => {
+                    let identity = identity.clone().ok_or_else(|| {
+                        TransportError::Backend(
+                            "a QUIC listener has no server identity: set the launch key `net.quic.identity` or call \
+                             `NetworkServerOptions::with_quic_identity`"
+                                .into(),
+                        )
+                    })?;
+                    (
+                        *address,
+                        TransportConfig::quic_server_with_auth(identity, admission.clone()),
+                    )
+                }
                 #[cfg(feature = "websocket")]
                 NetworkListenerKind::WebSocket { address, config } => (
                     *address,

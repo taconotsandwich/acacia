@@ -3839,6 +3839,7 @@ dependencies = [
  "acacia-script-rs",
  "acacia-script-time",
  "acacia-scripting-core",
+ "base64 0.23.1",
  "bytes",
  "criterion",
  "flume",

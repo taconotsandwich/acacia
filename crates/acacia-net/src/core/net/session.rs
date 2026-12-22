@@ -38,6 +38,19 @@ impl NetSession {
         self.start_client_inner(addr, Some(transport))
     }
 
+    /// Resolve the host of `options.endpoint` and start a client with the
+    /// first address it has. Resolving a name blocks on the system resolver.
+    #[cfg(feature = "quic")]
+    pub fn start_client_with_options(
+        &self,
+        options: crate::core::transport::client::NetworkClientOptions,
+    ) -> Result<ConnectionId, NetError> {
+        self.start_client_with(
+            options.peer_address()?,
+            TransportConfig::quic_client_authenticated(options.quic_trust, options.credentials),
+        )
+    }
+
     fn start_client_inner(
         &self,
         addr: SocketAddr,
