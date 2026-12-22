@@ -6,8 +6,7 @@ use acacia_app::ApplicationLifecycle;
 use acacia_app::FrameDemand;
 use acacia_gpu::device::GpuDevice;
 use acacia_window::{
-    PRIMARY_WINDOW_ID, PointerId, PointerKind, WindowDescriptor, WindowEventKind, WindowState, WindowTextEvent,
-    WindowTheme, Windows,
+    PRIMARY_WINDOW_ID, PointerId, PointerKind, WindowEventKind, WindowState, WindowTextEvent, WindowTheme, Windows,
 };
 use winit::application::ApplicationHandler;
 use winit::dpi::PhysicalSize;
@@ -68,22 +67,7 @@ impl AcaciaApp {
             .get_resource::<WindowState>()
             .map(|state| (state.title.clone(), state.theme))
             .unwrap_or_else(|| ("Acacia".to_string(), WindowTheme::System));
-        let descriptor = WindowDescriptor {
-            title,
-            width: config.default_width,
-            height: config.default_height,
-            resizable: config.resizable,
-            transparent: config.transparent,
-            decorations: config.decorations,
-            click_through: config.click_through,
-            fit_primary_monitor: config.fit_primary_monitor,
-            always_on_top: config.always_on_top,
-            fullscreen: config.fullscreen_mode,
-            vsync: config.vsync,
-            cursor_visible: config.default_cursor_visible,
-            cursor_grab: config.default_cursor_lock_mode,
-            theme,
-        };
+        let descriptor = acacia_window::engine::player_window_descriptor(&config, title, theme);
 
         self.ensure_window_state_from_descriptor(PRIMARY_WINDOW_ID, &descriptor);
         if !self.create_native_window(event_loop, PRIMARY_WINDOW_ID, &descriptor) {

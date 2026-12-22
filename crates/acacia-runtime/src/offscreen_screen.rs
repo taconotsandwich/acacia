@@ -69,6 +69,24 @@ pub fn set_offscreen_screen(world: &mut World, screen: OffscreenScreen) {
     report(world, screen, resized, previous.focused != screen.focused);
 }
 
+/// Make the game's window the one the project's loaded player settings
+/// describe, titled with the project's name. The game of an offscreen player
+/// keeps the screen its host presents on.
+pub fn apply_window_settings(world: &mut World, project_name: &str) {
+    #[cfg(feature = "internal-window")]
+    {
+        acacia_window::engine::apply_player_settings(world, project_name);
+        let reported = world
+            .get_resource::<ReportedScreen>()
+            .map(|reported| (reported.screen, reported.resize_pending));
+        if let Some((screen, resized)) = reported {
+            report(world, screen, resized, false);
+        }
+    }
+    #[cfg(not(feature = "internal-window"))]
+    let _ = (world, project_name);
+}
+
 /// The screen last reported, and whether the next frame is the first to see
 /// it at its size.
 struct ReportedScreen {

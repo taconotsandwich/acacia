@@ -16,6 +16,7 @@ mod file_dialog;
 mod input;
 mod menu;
 mod native;
+mod player;
 mod preparation;
 mod text;
 mod text_claims;
@@ -433,39 +434,27 @@ impl WindowState {
     }
 
     pub fn from_descriptor_for(id: WindowId, descriptor: &WindowDescriptor) -> Self {
-        Self {
-            id,
-            title: descriptor.title.clone(),
-            width: descriptor.width,
-            height: descriptor.height,
-            scale_factor: 1.0,
-            desktop_origin: None,
-            pixels_per_inch: None,
-            focused: true,
-            minimized: false,
-            presentation_wait_seconds: 0.0,
-            close_requested: false,
-            resized: false,
-            fullscreen: descriptor.fullscreen,
-            resizable: descriptor.resizable,
-            transparent: descriptor.transparent,
-            decorations: descriptor.decorations,
-            click_through: descriptor.click_through,
-            fit_primary_monitor: descriptor.fit_primary_monitor,
-            always_on_top: descriptor.always_on_top,
-            vsync: descriptor.vsync,
-            cursor_visible: descriptor.cursor_visible,
-            cursor_grab: CursorLockMode::None,
-            cursor_icon: CursorIcon::Default,
-            cursor_image: None,
-            text_input_enabled: false,
-            text_input_purpose: TextInputPurpose::Text,
-            ime_candidate_area: None,
-            keyboard_inset_bottom: 0.0,
-            native_touch_osk_active: false,
-            safe_area: WindowSafeArea::NONE,
-            theme: descriptor.theme,
-        }
+        let mut state = Self { id, ..Self::default() };
+        state.describe(descriptor);
+        state
+    }
+
+    /// Take what `descriptor` says of the window. A cursor grab holds only
+    /// once a window has applied it, so it is not taken here.
+    pub(crate) fn describe(&mut self, descriptor: &WindowDescriptor) {
+        self.title.clone_from(&descriptor.title);
+        self.width = descriptor.width;
+        self.height = descriptor.height;
+        self.fullscreen = descriptor.fullscreen;
+        self.resizable = descriptor.resizable;
+        self.transparent = descriptor.transparent;
+        self.decorations = descriptor.decorations;
+        self.click_through = descriptor.click_through;
+        self.fit_primary_monitor = descriptor.fit_primary_monitor;
+        self.always_on_top = descriptor.always_on_top;
+        self.vsync = descriptor.vsync;
+        self.cursor_visible = descriptor.cursor_visible;
+        self.theme = descriptor.theme;
     }
 }
 

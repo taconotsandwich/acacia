@@ -69,7 +69,8 @@ Package: `acacia-editor`. Zone: tooling.
 3. With no presenter linked, Play runs the game headless and draws
    nothing; a bake with no baker registered is refused.
 4. Entry keeps a built player's boot order: authored settings, packages,
-   native plugins, C# scripts, the world, then the scripts the world's
+   native plugins, the game's window as the player settings describe it
+   on the Game View's screen, C# scripts, the world, then the scripts its
    nodes carry. A world is checked against the script names and data
    asset types the loaded scripts register.
 5. Each tick runs through `update_guarded`: a panicking script ends the

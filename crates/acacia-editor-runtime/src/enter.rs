@@ -229,6 +229,7 @@ impl RuntimePlayBackend {
             if player.is_none() {
                 app.add_plugin(acacia_runtime::OffscreenScreenPlugin(self.game_screen()));
             }
+            acacia_runtime::apply_window_settings(&mut app.world, &project_config::project_name(project_root)?);
             // The scripts load before the world, as in the player's boot: a
             // scene is checked against the script names and data asset types
             // they register.

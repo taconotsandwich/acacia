@@ -41,8 +41,9 @@ Package: `acacia-window`. Zone: runtime.
 - `WinitPlugin`: inserts `Windows`, `WindowState`, `WindowCommands`,
   `WindowEvents`, `WindowInputFrames`, `NativeWindowHandles`,
   `CurrentRenderWindow` and the platform's `PointerCapabilities`, and
-  `WindowMenus` and `WindowAccessibility` when absent. It does not start
-  the loop.
+  `WindowMenus` and `WindowAccessibility` when absent. The primary
+  window is the one `acacia-window`'s `player_window_descriptor` gives,
+  here and when the loop opens it. It does not start the loop.
 - `AcaciaApp`: the winit application handler; holds the app, native
   windows, surfaces and per-window `SurfaceWork`.
 - `WinitInputProvider`: the `InputProvider` fed from `WinitInputQueue`.

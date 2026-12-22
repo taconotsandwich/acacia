@@ -28,10 +28,8 @@ Package: `acacia-core`. Zone: runtime.
 - `AppBoot`: boot inputs (`at` data dir, `launch_values`, `graphics`,
   `prepare` hook after packages, assets and startup world, before scripts);
   `RuntimeConfig` is the decoded runtime manifest.
-- `StartupError` collects boot errors; run, loop, composition and
-  scripting host failures have their own errors (`HeadlessRunError`,
-  `NativeRunError`, `ServerRunError`, `NativeScriptHostError`,
-  `ManagedPlayError`, ...).
+- `StartupError` collects boot errors; run, loop, composition and scripting host failures have their own errors
+  (`HeadlessRunError`, `NativeRunError`, `ServerRunError`, `NativeScriptHostError`, `ManagedPlayError`, ...).
 - `PlayerComposition`: the plugins a packed player of the same project
   adds, in the same order, plus its renderer assembly, for an unpacked one.
   `PlayerGraphics` is `Open` from settings or a host-opened `Device`;
@@ -42,10 +40,11 @@ Package: `acacia-core`. Zone: runtime.
 `build_app`, or `boot_web_app` in a browser, puts the `LaunchValues` in the world before `DefaultPlugins` (or
 `ServerPlugins`); `load_project` loads `RuntimeConfig`, with the world `world.startup` names if set (not on the web),
 and `add_platform_plugins_for_config` adds the plugins before the GPU, the device, then render, package and tail
-plugins. `boot_project` runs: plugin product check, persistence, asset mount, settings, fixed timestep, color space,
-audio output, application services, native plugins, C# scripts, Rust scripts, data pre-cache, renderer assembly,
-startup node, `prepare`, script routing and the attach pass. Once per process `install_video_backends` puts Vulkan
-Video (Linux, Windows; needs the device) or VideoToolbox (macOS; imports onto the device if any) ahead of rav1d.
+plugins. `boot_project` runs: plugin product check, persistence, asset mount, settings, window
+(`apply_window_settings`), fixed timestep, color space, audio output, application services, native plugins, C#
+scripts, Rust scripts, data pre-cache, renderer assembly, startup node, `prepare`, script routing and the attach
+pass. Once per process `install_video_backends` puts Vulkan Video (Linux, Windows; needs the device) or
+VideoToolbox (macOS; imports onto the device if any) ahead of rav1d.
 
 ## Invariants and decisions
 
