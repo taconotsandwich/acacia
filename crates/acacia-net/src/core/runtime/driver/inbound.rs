@@ -251,9 +251,7 @@ impl NetDriver {
             self.pending_client_connected = None;
             self.shared.authoritative_client_id.store(0, Ordering::Release);
         }
-        if let Some(transport) = self.transport.as_mut() {
-            transport.disconnect(transport_conn);
-        }
+        self.close_transport_connection(transport_conn);
         self.push_event(NetEvent::Disconnected {
             conn: from,
             reason: DisconnectReason::Lost(detail),

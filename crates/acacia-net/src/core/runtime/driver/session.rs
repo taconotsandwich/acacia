@@ -3,6 +3,7 @@ use std::sync::atomic::Ordering;
 use flume::Sender as FlumeSender;
 
 use crate::core::channel::ChannelKind;
+use crate::core::clock::Instant;
 use crate::core::codec;
 use crate::core::net::{ConnectionId, NetEvent, SessionGeneration, SessionRole, SessionState, SessionStatus};
 use crate::core::transport::TransportError;
@@ -14,14 +15,12 @@ use super::super::{NetDriver, SessionRecord};
 impl NetDriver {
     pub(super) fn send_client_identity_assignment(
         &mut self,
+        now: Instant,
         transport_conn: u64,
         authoritative_id: ConnectionId,
     ) -> Result<(), TransportError> {
         let frame = codec::encode_assign_client_id(authoritative_id.0);
-        self.transport
-            .as_mut()
-            .ok_or(TransportError::Closed)?
-            .send(transport_conn, ChannelKind::ReliableOrdered, frame)
+        self.transmit(now, transport_conn, ChannelKind::ReliableOrdered, frame)
     }
 
     pub(super) fn fail_start(
@@ -33,6 +32,7 @@ impl NetDriver {
     ) {
         truncate_utf8(&mut error, crate::core::net::NET_EVENT_DETAIL_CAPACITY);
         self.transport = None;
+        self.link = None;
         self.active_generation = None;
         self.client_authority_conn = None;
         self.pending_client_connected = None;
@@ -70,6 +70,7 @@ impl NetDriver {
             }
         }
         self.transport = None;
+        self.link = None;
         self.active_generation = None;
         self.client_authority_conn = None;
         self.pending_client_connected = None;

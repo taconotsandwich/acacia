@@ -15,6 +15,7 @@ pub mod join_ticket;
 #[cfg(any(feature = "quic", feature = "websocket"))]
 mod launch;
 pub mod limits;
+mod link;
 pub mod message;
 pub mod net;
 pub mod net_serializable;

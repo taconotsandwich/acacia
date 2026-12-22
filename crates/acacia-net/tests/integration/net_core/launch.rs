@@ -1,30 +1,25 @@
 //! Sessions configured from launch values.
 
 use super::support::*;
-use acacia_app::{LaunchKey, LaunchValues};
-use acacia_net::{JoinTicketAuthenticator, JoinTicketSigningKey, JoinTicketValidationOptions, NetworkServerOptions};
+use acacia_net::core::join_ticket::IssuedJoinTicket;
+use acacia_net::{
+    JoinTicketAuthenticator, JoinTicketIssuer, JoinTicketSigningKey, JoinTicketValidationOptions, NetworkEndpoint,
+    NetworkServerOptions,
+};
 
 mod bound;
 #[cfg(feature = "quic")]
 mod quic;
+mod simulated_link;
 #[cfg(feature = "websocket")]
 mod websocket;
 
 const AUDIENCE: &str = "launch-values";
-const START_TIMEOUT: Duration = Duration::from_secs(10);
 
 #[cfg(feature = "quic")]
 const LISTENER: &str = "quic://127.0.0.1:0";
 #[cfg(not(feature = "quic"))]
 const LISTENER: &str = "ws://127.0.0.1:0";
-
-fn launch_values(pairs: &[(&str, &str)]) -> LaunchValues {
-    let mut values = LaunchValues::default();
-    for (key, value) in pairs {
-        values.set(LaunchKey::new(key).expect("a valid key"), *value);
-    }
-    values
-}
 
 fn signing_key() -> JoinTicketSigningKey {
     JoinTicketSigningKey::from_bytes(1, &[7; 32]).expect("a signing key")
@@ -34,8 +29,28 @@ fn authenticator() -> JoinTicketAuthenticator {
     JoinTicketAuthenticator::new(signing_key(), JoinTicketValidationOptions::new(AUDIENCE)).expect("an authenticator")
 }
 
+/// A new join ticket, because the server redeems each one once.
+fn ticket() -> IssuedJoinTicket {
+    JoinTicketIssuer::new(signing_key(), AUDIENCE)
+        .and_then(|issuer| issuer.issue([1; 16], Duration::from_secs(60), &[]))
+        .expect("a join ticket")
+}
+
 fn server_options(pairs: &[(&str, &str)]) -> Result<NetworkServerOptions, NetError> {
     NetworkServerOptions::from_launch(&launch_values(pairs), authenticator())
+}
+
+fn options(listen: &str) -> NetworkServerOptions {
+    server_options(&[("net.listen", listen), ("net.quic.identity", "dev")]).expect("the launch values are complete")
+}
+
+/// Start a server on `listen`, and return what it bound.
+fn listen(app: &App, listen: &str) -> Vec<NetworkEndpoint> {
+    let session = app.world.resource::<NetSession>();
+    session
+        .start_server_with_options(options(listen), START_TIMEOUT)
+        .expect("the server starts");
+    session.bound_endpoints()
 }
 
 /// The message of a refused configuration.

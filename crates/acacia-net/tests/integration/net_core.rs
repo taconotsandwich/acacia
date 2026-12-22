@@ -45,5 +45,6 @@ mod endpoint;
 #[cfg(any(feature = "quic", feature = "websocket"))]
 mod launch;
 mod lifecycle;
+mod link_conditions;
 mod loopback;
 mod net_serializable;
