@@ -252,6 +252,77 @@ fn a_cargo_test_runtime_applies_metadata_updates() {
 }
 
 #[test]
+fn a_null_dereference_on_a_rust_thread_is_a_managed_exception() {
+    let assembly_path = build_test_assembly();
+    let runtime = shared_runtime();
+
+    // SAFETY: `CatchNullDereference` is an `[UnmanagedCallersOnly]` method
+    // with exactly this signature, and the shared runtime stays loaded.
+    let dereference: extern "C" fn() -> i32 = unsafe {
+        runtime.get_function_pointer(
+            &assembly_path,
+            "TestAssembly.TestClass, TestAssembly",
+            "CatchNullDereference",
+        )
+    }
+    .expect("should find CatchNullDereference");
+
+    assert_eq!(std::thread::spawn(move || dereference()).join().unwrap(), -1);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_rust_thread_leaves_its_signal_stack_to_dotnet() {
+    let flags = std::thread::spawn(|| {
+        let mut stack = std::mem::MaybeUninit::<libc::stack_t>::zeroed();
+        // SAFETY: a null new stack only makes the call write the current one
+        // to `stack`, and all zeroes is a valid `stack_t`.
+        unsafe {
+            assert_eq!(libc::sigaltstack(std::ptr::null(), stack.as_mut_ptr()), 0);
+            stack.assume_init().ss_flags
+        }
+    })
+    .join()
+    .unwrap();
+    assert_ne!(flags & libc::SS_DISABLE, 0);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_fault_outside_managed_code_still_ends_the_process_with_its_signal() {
+    use std::os::unix::process::ExitStatusExt;
+
+    let status = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "fault_child", "--ignored"])
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .unwrap();
+    assert_eq!(status.signal(), Some(libc::SIGSEGV));
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+#[ignore = "private subprocess entry; ends its process with a fault"]
+fn fault_child() {
+    // SAFETY: the mapping is fresh, private and never freed. Reading it is
+    // the fault under test, which ends this process.
+    unsafe {
+        let page = libc::mmap(
+            std::ptr::null_mut(),
+            1,
+            libc::PROT_NONE,
+            libc::MAP_PRIVATE | libc::MAP_ANONYMOUS,
+            -1,
+            0,
+        );
+        assert_ne!(page, libc::MAP_FAILED);
+        page.cast::<u8>().read_volatile();
+    }
+}
+
+#[test]
 fn assembly_not_found_error() {
     let runtime = shared_runtime();
 

@@ -5299,6 +5299,7 @@ dependencies = [
  "crossbeam-channel",
  "glam 0.34.2",
  "insta",
+ "libc",
  "libloading 0.9.0",
  "proptest",
  "serde",

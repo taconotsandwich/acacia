@@ -1,5 +1,6 @@
 using Acacia.Engine;
 using Acacia.Testing;
+using System.Runtime.CompilerServices;
 using System.Text.Json.Serialization;
 using Acacia.Engine.Input;
 using EngineClock = Acacia.Engine.Acacia;
@@ -70,8 +71,12 @@ public sealed class ManagedCases
         test.Snapshots.Match("node-map", new Dictionary<string, object?> { ["Name"] = counter.Name, ["Alive"] = counter.IsAlive });
         test.Snapshots.Match("node-typed", new SelectedCounter(counter.Name, counter.IsAlive), FixtureJsonContext.Default.SelectedCounter);
         test.Observe("gameplay_updates", GameplayCounter.Updates);
+        Expect.Throws<NullReferenceException>(() => LengthOf(null!));
         test.Artifacts.AttachText("body.txt", "gameplay and node APIs verified");
     }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static int LengthOf(string text) => text.Length;
 
     [AcaciaTest(Fixture = "assets/worlds/counter.acacia", MaxFrames = 30, TimeoutMilliseconds = 120000, Tags = new[] { "managed", "failure" })]
     public async Task ReportsFailureAfterAwait(TestContext test)
