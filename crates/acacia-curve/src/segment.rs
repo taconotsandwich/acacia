@@ -123,6 +123,19 @@ impl<T: SegmentPoint> CubicSegment<T> {
     }
 }
 
+impl<T: SegmentScalar + SegmentPoint<Scalar = T> + PartialEq + Default> CubicSegment<T> {
+    /// How fast this scalar segment rises against the scalar segment `time` at `u`: the
+    /// ratio of their derivatives. Where both pause together, the first higher derivatives
+    /// that do not both vanish give it.
+    pub(crate) fn slope_against(&self, time: &Self, u: T) -> T {
+        let zero = T::default();
+        let ratio = |dx: T, dy: T| (dx != zero || dy != zero).then(|| dy / dx);
+        ratio(time.derivative(u), self.derivative(u))
+            .or_else(|| ratio(time.second_derivative(u), self.second_derivative(u)))
+            .unwrap_or_else(|| self.third_derivative() / time.third_derivative())
+    }
+}
+
 impl CubicSegment<f32> {
     /// The parameter where this rising scalar segment reaches `target`: `0` at or below
     /// its start, `1` at or above its end.

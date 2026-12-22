@@ -67,6 +67,8 @@ fields = [
     { name = "value", type = "FfiCurveValue" },
     { name = "in_tangent", type = "FfiCurveValue" },
     { name = "out_tangent", type = "FfiCurveValue" },
+    { name = "in_weight", type = "f32" },
+    { name = "out_weight", type = "f32" },
     { name = "ease", type = "FfiEase" },
     { name = "flags", type = "u32" },
 ]

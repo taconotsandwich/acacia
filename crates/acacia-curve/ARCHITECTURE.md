@@ -12,8 +12,8 @@ Package: `acacia-core`. Zone: runtime.
   built-ins), parameterized back and elastic, cubic-bezier with the CSS
   keyword presets (`Ease::CSS_EASE`, `Ease::EASE_IN`, ...), and CSS-style
   steps.
-- Owns `Curve<T>`: keys with optional tangents and a per-key `Ease`,
-  sampled with `Step`, `Linear`, `CubicSpline` (Catmull-Rom) or
+- Owns `Curve<T>`: keys with optional tangents, handle weights and a
+  per-key `Ease`, sampled with `Step`, `Linear`, `CubicSpline` (Catmull-Rom) or
   `CubicHermite` interpolation, and continued before its first key and
   after its last by a `CurveExtrapolation` each; `ValueCurve` is
   `Curve<Value>`.
@@ -22,8 +22,7 @@ Package: `acacia-core`. Zone: runtime.
 - Owns `CubicSegment`, the one cubic Bezier segment under every curve
   kind: Hermite and Catmull-Rom keys, `Ease::CubicBezier`, Terrain2D
   outlines, gizmo Beziers and glTF cubic splines build its points.
-- Holds no clock and no playback state: callers sample at the time they
-  choose. Builds with and without `std`.
+- Holds no clock or playback state. Builds with and without `std`.
 
 ## Layout
 
@@ -36,7 +35,7 @@ Package: `acacia-core`. Zone: runtime.
 | `curve::value` | `CurveValue` and its impls for `f32`, `f64`, the glam vectors, `Quat`, `Color` and `Length`; the `f64` Hermite and Catmull-Rom segments and rates of each `f32` lane |
 | `curve::value::dynamic` | `CurveValue` for `Value`, read as the typed shape its keys hold |
 | `segment` | `CubicSegment` and its `SegmentPoint` and `SegmentScalar` bounds: value, derivative, de Casteljau split, the time-to-parameter solver and turning points; private, named through `engine` |
-| `engine` | Cross-crate compressed-backing, wire-codec, raw-byte enum decode, normalized-curve validation and critical-point helpers; names `CubicSegment`, `hermite_segment` and the sampler for other engine crates |
+| `engine` | Cross-crate compressed-backing, wire-codec, raw-byte enum decode, normalized-curve validation and critical-point helpers; names `CubicSegment`, `hermite_slope` and the sampler for other engine crates |
 | `error` | `CurveError` |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
@@ -57,8 +56,9 @@ Package: `acacia-core`. Zone: runtime.
   Catmull-Rom and Hermite evaluation, and its `Rate` with
   `segment_rate` and `advance` for repeats and lines past the keys. The
   `Value` impl blends through `acacia_value::interpolate`.
-- `CurveError`: the reasons a key list, an easing or a wire value is
-  refused.
+- `CurveKey<T>`: `in_weight` and `out_weight` set how far its Hermite
+  handles reach, a third of the segment when unset.
+- `CurveError`: why a key list, an easing or a wire value is refused.
 - `CubicSegment<T>`: four control points over `f32`, `f64` or the `f32`
   glam vectors. `hermite` and `catmull_rom` build the points; `value`
   and `derivative` evaluate at a parameter; `split` cuts it in two;
@@ -84,9 +84,9 @@ and follow a line.
 1. `Curve::new` sorts keys by `f32::total_cmp`, so lookup is total and
    never panics. `try_new` and `try_normalized` instead refuse unsorted,
    duplicate-time, non-finite or overflowing Hermite keys and more than
-   `MAX_CURVE_KEYS`; `try_normalized` also requires endpoints at 0 and 1,
-   as tween curves do.
-2. Deserialization refuses non-finite times and invalid eases, then
+   `MAX_CURVE_KEYS` or weights outside 0..=1; `try_normalized` also
+   requires endpoints at 0 and 1, as tween curves do.
+2. Deserialization refuses non-finite times, bad eases and weights, then
    sorts through `Curve::new`. Human-readable formats omit a `Linear`
    interpolation and a `Clamp` extrapolation; a compressed curve
    serializes its decoded keys.
@@ -97,10 +97,10 @@ and follow a line.
 4. `Ease::back`, `elastic`, `cubic_bezier` and `steps` validate their
    parameters; `validate` checks an `Ease` built from fields directly.
 5. No `unsafe` code (`forbid(unsafe_code)`).
-6. A keyed Hermite or Catmull-Rom segment is read at the key fraction
-   directly: its time axis is linear, so it needs no time-to-parameter
-   solve. `Ease::CubicBezier` solves its time axis with
-   `CubicSegment::parameter_at`.
+6. An unweighted Hermite or a Catmull-Rom segment is read at the key
+   fraction directly: its time axis is linear. A segment either of whose
+   keys sets a weight, and `Ease::CubicBezier`, solve their time axis
+   with `CubicSegment::parameter_at`.
 7. Curve segments of `f32` values are evaluated in `f64` lanes and
    rounded once, so Hermite overflow checks and extrema see the exact
    cubic.
@@ -139,12 +139,12 @@ and follow a line.
   validation, and Hermite critical points.
 - `src/tests/segment.rs`: Hermite and Catmull-Rom control points, value,
   derivatives and split, the parameter solver, and turning points.
-- `src/tests/slope.rs`: ease slopes against their values and at the ends.
-  `src/tests/extrapolation.rs`: each extrapolation on either side over
-  interpolations and value shapes, `wrap_time`, wire bytes and serde.
+- `src/tests/slope.rs`: ease slopes. `src/tests/extrapolation.rs`: each
+  extrapolation over interpolations and value shapes, `wrap_time` and
+  serde. `src/tests/weights.rs`: weighted handles, slopes, turns, serde.
 - `breadth.acacia-curve`.
 
 ## Entry points
 
 - `script`: opt-in script surface re-exporting `Curve`, `CurveError`, `CurveExtrapolation`, `CurveKey`, `CurveKeyIter`, `Ease` and their enums.
-- `engine`: cross-crate engine plumbing for compressed curve backings, `EaseWire` encoding/decoding, raw wire enum conversions, normalized-curve validation, ease and curve critical points, `hermite_segment`, the `CubicSegment` that `acacia-terrain`, `acacia-gizmos`, `acacia-gltf` and `acacia-tweening-editor` evaluate through, and `sample_keys` and `wrap_time`, which `acacia-scripting-ffi` samples C ABI keys with.
+- `engine`: cross-crate engine plumbing for compressed curve backings, `EaseWire` encoding/decoding, raw wire enum conversions, normalized-curve validation, ease and curve critical points, `hermite_slope`, the `CubicSegment` that `acacia-terrain`, `acacia-gizmos`, `acacia-gltf` and `acacia-tweening-editor` evaluate through, and `sample_keys` and `wrap_time`, which `acacia-scripting-ffi` samples C ABI keys with.

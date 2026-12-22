@@ -19,6 +19,8 @@ fn float_key(time: f32, value: f32, in_tangent: f32, out_tangent: f32) -> FfiCur
         value: float_value(value),
         in_tangent: float_value(in_tangent),
         out_tangent: float_value(out_tangent),
+        in_weight: 0.0,
+        out_weight: 0.0,
         ease: FfiEase::default(),
         flags: BOTH_TANGENTS,
     }
@@ -79,6 +81,8 @@ fn sampling_matches_the_curve_crate_for_every_interpolation() {
             value: key.value.x,
             in_tangent: Some(key.in_tangent.x),
             out_tangent: Some(key.out_tangent.x),
+            in_weight: None,
+            out_weight: None,
             ease: None,
         })
         .collect();
@@ -107,16 +111,7 @@ fn an_eased_key_shapes_its_segment_and_an_invalid_ease_is_refused() {
         ..float_key(0.0, 0.0, 0.0, 0.0)
     };
     let keys = [eased, float_key(1.0, 2.0, 0.0, 0.0)];
-    let typed = [
-        CurveKey {
-            time: 0.0,
-            value: 0.0,
-            in_tangent: None,
-            out_tangent: None,
-            ease: Some(Ease::InQuad),
-        },
-        CurveKey::new(1.0, 2.0_f32),
-    ];
+    let typed = [CurveKey::with_ease(0.0, 0.0, Ease::InQuad), CurveKey::new(1.0, 2.0_f32)];
     let curve = Curve::try_new(&typed, CurveInterpolation::Linear).unwrap();
     assert_eq!(
         sample(&keys, CurveInterpolation::Linear, 0.5),
@@ -158,6 +153,8 @@ fn sampling_continues_past_the_keys_as_the_curve_crate_does() {
             value: key.value.x,
             in_tangent: Some(key.in_tangent.x),
             out_tangent: Some(key.out_tangent.x),
+            in_weight: None,
+            out_weight: None,
             ease: (key.flags & FLAG_HAS_EASE != 0).then_some(Ease::InQuad),
         })
         .collect();
@@ -196,4 +193,52 @@ fn a_stepped_read_wraps_its_time_into_the_keys() {
         unsafe { acacia_curve_wrap_time(1.0, 3.0, 7, 0, 0.0, output) }
     });
     assert_eq!(invalid.0, StatusCode::InvalidArgument);
+}
+
+#[test]
+fn weighted_keys_sample_as_the_curve_crate_does_and_bad_weights_are_refused() {
+    let weighted = |time, value, in_tangent, out_tangent, in_weight, out_weight| FfiCurveKey {
+        in_weight,
+        out_weight,
+        flags: BOTH_TANGENTS | FLAG_HAS_IN_WEIGHT | FLAG_HAS_OUT_WEIGHT,
+        ..float_key(time, value, in_tangent, out_tangent)
+    };
+    let keys = [
+        weighted(0.0, 0.0, 0.0, 3.0, 0.0, 0.9),
+        FfiCurveKey {
+            in_weight: 0.1,
+            flags: BOTH_TANGENTS | FLAG_HAS_IN_WEIGHT,
+            ..float_key(2.0, 1.0, -1.0, 0.5)
+        },
+    ];
+    let mut arriving = CurveKey::hermite(2.0, 1.0_f32, -1.0, 0.5);
+    arriving.in_weight = Some(0.1);
+    let curve = Curve::try_new(
+        &[CurveKey::weighted(0.0, 0.0, 0.0, 3.0, 0.0, 0.9), arriving],
+        CurveInterpolation::CubicHermite,
+    )
+    .unwrap();
+    for time in [0.2, 0.9, 1.6] {
+        assert_eq!(
+            sample(&keys, CurveInterpolation::CubicHermite, time),
+            (StatusCode::Ok, float_value(curve.sample(time))),
+            "{time}"
+        );
+    }
+
+    let validate = |keys: &[FfiCurveKey]| {
+        // SAFETY: `keys` holds `keys.len()` readable keys.
+        unsafe {
+            acacia_curve_validate_keys(
+                keys.as_ptr(),
+                keys.len() as u32,
+                CurveInterpolation::CubicHermite as u8,
+                FLOAT_SHAPE,
+                0,
+            )
+        }
+    };
+    assert_eq!(validate(&keys), StatusCode::Ok);
+    let too_long = [weighted(0.0, 0.0, 0.0, 3.0, 0.0, 1.5), keys[1]];
+    assert_eq!(validate(&too_long), StatusCode::InvalidArgument);
 }

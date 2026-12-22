@@ -13,6 +13,8 @@ public sealed class Curve<T>
     private const uint FlagHasInTangent = 1u << 0;
     private const uint FlagHasOutTangent = 1u << 1;
     private const uint FlagHasEase = 1u << 2;
+    private const uint FlagHasInWeight = 1u << 3;
+    private const uint FlagHasOutWeight = 1u << 4;
 
     private readonly CurveKey<T>[] _keys;
     private readonly float[] _times;
@@ -67,6 +69,8 @@ public sealed class Curve<T>
                 ValidateValue(key.OutTangent);
             if (key.Ease is { } ease && !ease.IsValid)
                 throw new ArgumentOutOfRangeException(nameof(keys), "Curve key contains an invalid Ease.");
+            if (!IsWeight(key.InWeight) || !IsWeight(key.OutWeight))
+                throw new ArgumentOutOfRangeException(nameof(keys), "Curve key weights must lie in [0, 1].");
         }
 
         if (!normalized)
@@ -266,16 +270,24 @@ public sealed class Curve<T>
             flags |= FlagHasEase;
             ease = segmentEase.Wire;
         }
+        if (key.InWeight.HasValue)
+            flags |= FlagHasInWeight;
+        if (key.OutWeight.HasValue)
+            flags |= FlagHasOutWeight;
         return new FfiCurveKey
         {
             Time = key.Time,
             Value = PackValue(key.Value),
             InTangent = inTan,
             OutTangent = outTan,
+            InWeight = key.InWeight ?? 0f,
+            OutWeight = key.OutWeight ?? 0f,
             Ease = ease,
             Flags = flags,
         };
     }
+
+    private static bool IsWeight(float? weight) => weight is not { } w || w is >= 0f and <= 1f;
 
     private static FfiCurveValue PackValue(T value) =>
         value switch
@@ -384,6 +396,10 @@ public sealed class Curve<T>
                 writer.WriteNumber("in_tangent", key.InTangent);
             if (key.HasOutTangent)
                 writer.WriteNumber("out_tangent", key.OutTangent);
+            if (key.InWeight is { } inWeight)
+                writer.WriteNumber("in_weight", inWeight);
+            if (key.OutWeight is { } outWeight)
+                writer.WriteNumber("out_weight", outWeight);
             if (key.Ease is { } ease)
             {
                 writer.WritePropertyName("ease");
@@ -417,20 +433,26 @@ public sealed class Curve<T>
                 item.TryGetProperty("ease", out JsonElement easeEl) && easeEl.ValueKind != JsonValueKind.Null
                     ? Ease.ReadJson(easeEl)
                     : null;
+            CurveKey<float> key;
             if (hasIn || hasOut)
             {
                 float inTan = hasIn ? inEl.GetSingle() : 0f;
                 float outTan = hasOut ? outEl.GetSingle() : 0f;
-                keys[i++] = new CurveKey<float>(time, value, inTan, outTan);
+                key = new CurveKey<float>(time, value, inTan, outTan);
             }
             else if (keyEase is { } ke)
             {
-                keys[i++] = new CurveKey<float>(time, value, ke);
+                key = new CurveKey<float>(time, value, ke);
             }
             else
             {
-                keys[i++] = new CurveKey<float>(time, value);
+                key = new CurveKey<float>(time, value);
             }
+            keys[i++] = key with
+            {
+                InWeight = ReadWeight(item, "in_weight"),
+                OutWeight = ReadWeight(item, "out_weight"),
+            };
         }
         return new Curve<float>(keys, interpolation, normalized: true)
         {
@@ -438,6 +460,11 @@ public sealed class Curve<T>
             PostExtrapolation = postExtrapolation,
         };
     }
+
+    private static float? ReadWeight(JsonElement key, string name) =>
+        key.TryGetProperty(name, out JsonElement weight) && weight.ValueKind != JsonValueKind.Null
+            ? weight.GetSingle()
+            : null;
 
     private static CurveExtrapolation ReadExtrapolation(JsonElement element, string name) =>
         element.TryGetProperty(name, out JsonElement value)

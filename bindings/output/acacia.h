@@ -980,6 +980,8 @@ struct acacia_ffi_curve_key {
     acacia_ffi_curve_value value;
     acacia_ffi_curve_value in_tangent;
     acacia_ffi_curve_value out_tangent;
+    float in_weight;
+    float out_weight;
     acacia_ffi_ease ease;
     uint32_t flags;
 };

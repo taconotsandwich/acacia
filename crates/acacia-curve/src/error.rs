@@ -27,4 +27,6 @@ pub enum CurveError {
     UnsortedTime,
     #[error("cubic Hermite segment extrema overflow f32 range")]
     HermiteOverflow,
+    #[error("curve key weights must lie in [0, 1]")]
+    InvalidWeight,
 }

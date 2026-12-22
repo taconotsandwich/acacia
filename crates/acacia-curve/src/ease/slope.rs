@@ -176,10 +176,5 @@ fn elastic_slope(direction: EaseDirection, amplitude: f32, period: f32, time: f3
 /// higher derivatives that do not both vanish give it.
 fn cubic_bezier_slope(x1: f32, y1: f32, x2: f32, y2: f32, t: f32) -> f32 {
     let time = CubicSegment::new([0.0, x1, x2, 1.0]);
-    let rise = CubicSegment::new([0.0, y1, y2, 1.0]);
-    let u = time.parameter_at(t);
-    let ratio = |dx: f32, dy: f32| (dx != 0.0 || dy != 0.0).then(|| dy / dx);
-    ratio(time.derivative(u), rise.derivative(u))
-        .or_else(|| ratio(time.second_derivative(u), rise.second_derivative(u)))
-        .unwrap_or_else(|| rise.third_derivative() / time.third_derivative())
+    CubicSegment::new([0.0, y1, y2, 1.0]).slope_against(&time, time.parameter_at(t))
 }

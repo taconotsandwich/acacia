@@ -1525,6 +1525,8 @@ internal struct FfiCurveKey
     public FfiCurveValue Value;
     public FfiCurveValue InTangent;
     public FfiCurveValue OutTangent;
+    public float InWeight;
+    public float OutWeight;
     public FfiEase Ease;
     public uint Flags;
 }

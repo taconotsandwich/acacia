@@ -18,7 +18,7 @@ pub(crate) mod sampling;
 mod value;
 use sampling::{CurveKeySource, sample_keys};
 pub use value::CurveValue;
-pub(crate) use value::hermite_segment;
+pub(crate) use value::{hermite_slope, hermite_turning_fractions};
 
 /// Maximum number of keys accepted by [`Curve::try_new`] and [`Curve::try_normalized`].
 pub const MAX_CURVE_KEYS: usize = 65_536;
@@ -90,12 +90,18 @@ impl CurveExtrapolation {
 }
 
 /// One keyframe in a [`Curve<T>`].
+///
+/// `in_weight` and `out_weight` set how far the `CubicHermite` handles arriving at and
+/// leaving the key reach, as a fraction in `0..=1` of the time span of the segment they
+/// shape. An unset weight reaches a third of it, the plain Hermite handle.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct CurveKey<T> {
     pub time: f32,
     pub value: T,
     pub in_tangent: Option<T>,
     pub out_tangent: Option<T>,
+    pub in_weight: Option<f32>,
+    pub out_weight: Option<f32>,
     pub ease: Option<Ease>,
 }
 
@@ -106,6 +112,8 @@ impl<T> CurveKey<T> {
             value,
             in_tangent: None,
             out_tangent: None,
+            in_weight: None,
+            out_weight: None,
             ease: None,
         }
     }
@@ -116,6 +124,8 @@ impl<T> CurveKey<T> {
             value,
             in_tangent: None,
             out_tangent: None,
+            in_weight: None,
+            out_weight: None,
             ease: Some(ease),
         }
     }
@@ -126,8 +136,30 @@ impl<T> CurveKey<T> {
             value,
             in_tangent: Some(in_tangent),
             out_tangent: Some(out_tangent),
+            in_weight: None,
+            out_weight: None,
             ease: None,
         }
+    }
+
+    /// A Hermite key whose handles reach `in_weight` and `out_weight` of their segments.
+    pub const fn weighted(time: f32, value: T, in_tangent: T, out_tangent: T, in_weight: f32, out_weight: f32) -> Self {
+        Self {
+            time,
+            value,
+            in_tangent: Some(in_tangent),
+            out_tangent: Some(out_tangent),
+            in_weight: Some(in_weight),
+            out_weight: Some(out_weight),
+            ease: None,
+        }
+    }
+
+    /// Whether both weights are unset or lie in `0..=1`.
+    pub(crate) fn has_valid_weights(&self) -> bool {
+        [self.in_weight, self.out_weight]
+            .into_iter()
+            .all(|weight| weight.is_none_or(|weight| (0.0..=1.0).contains(&weight)))
     }
 }
 
@@ -137,9 +169,11 @@ impl<T: Serialize> Serialize for CurveKey<T> {
         let len = if human {
             2 + usize::from(self.in_tangent.is_some())
                 + usize::from(self.out_tangent.is_some())
+                + usize::from(self.in_weight.is_some())
+                + usize::from(self.out_weight.is_some())
                 + usize::from(self.ease.is_some())
         } else {
-            5
+            7
         };
         let mut s = serializer.serialize_struct("CurveKey", len)?;
         s.serialize_field("time", &self.time)?;
@@ -149,6 +183,12 @@ impl<T: Serialize> Serialize for CurveKey<T> {
         }
         if !human || self.out_tangent.is_some() {
             s.serialize_field("out_tangent", &self.out_tangent)?;
+        }
+        if !human || self.in_weight.is_some() {
+            s.serialize_field("in_weight", &self.in_weight)?;
+        }
+        if !human || self.out_weight.is_some() {
+            s.serialize_field("out_weight", &self.out_weight)?;
         }
         if !human || self.ease.is_some() {
             s.serialize_field("ease", &self.ease)?;
@@ -166,6 +206,8 @@ impl<'de, T: Deserialize<'de>> Deserialize<'de> for CurveKey<T> {
             Value,
             InTangent,
             OutTangent,
+            InWeight,
+            OutWeight,
             Ease,
         }
 
@@ -183,12 +225,16 @@ impl<'de, T: Deserialize<'de>> Deserialize<'de> for CurveKey<T> {
                 let value = seq.next_element()?.ok_or_else(|| de::Error::invalid_length(1, &self))?;
                 let in_tangent = seq.next_element()?.unwrap_or(None);
                 let out_tangent = seq.next_element()?.unwrap_or(None);
+                let in_weight = seq.next_element()?.unwrap_or(None);
+                let out_weight = seq.next_element()?.unwrap_or(None);
                 let ease = seq.next_element()?.unwrap_or(None);
                 Ok(CurveKey {
                     time,
                     value,
                     in_tangent,
                     out_tangent,
+                    in_weight,
+                    out_weight,
                     ease,
                 })
             }
@@ -198,6 +244,8 @@ impl<'de, T: Deserialize<'de>> Deserialize<'de> for CurveKey<T> {
                 let mut value = None;
                 let mut in_tangent = None;
                 let mut out_tangent = None;
+                let mut in_weight = None;
+                let mut out_weight = None;
                 let mut ease = None;
                 while let Some(key) = map.next_key()? {
                     match key {
@@ -215,6 +263,8 @@ impl<'de, T: Deserialize<'de>> Deserialize<'de> for CurveKey<T> {
                         }
                         Field::InTangent => in_tangent = map.next_value()?,
                         Field::OutTangent => out_tangent = map.next_value()?,
+                        Field::InWeight => in_weight = map.next_value()?,
+                        Field::OutWeight => out_weight = map.next_value()?,
                         Field::Ease => ease = map.next_value()?,
                     }
                 }
@@ -225,12 +275,22 @@ impl<'de, T: Deserialize<'de>> Deserialize<'de> for CurveKey<T> {
                     value,
                     in_tangent,
                     out_tangent,
+                    in_weight,
+                    out_weight,
                     ease,
                 })
             }
         }
 
-        const FIELDS: &[&str] = &["time", "value", "in_tangent", "out_tangent", "ease"];
+        const FIELDS: &[&str] = &[
+            "time",
+            "value",
+            "in_tangent",
+            "out_tangent",
+            "in_weight",
+            "out_weight",
+            "ease",
+        ];
         deserializer.deserialize_struct("CurveKey", FIELDS, KeyVisitor(PhantomData))
     }
 }
@@ -655,6 +715,9 @@ fn validate_strict_keys<T: CurveValue>(
         {
             return Err(CurveError::NonFiniteValue);
         }
+        if !key.has_valid_weights() {
+            return Err(CurveError::InvalidWeight);
+        }
         if let Some(ease) = key.ease {
             ease.validate()?;
         }
@@ -811,6 +874,11 @@ impl<'de, T: Deserialize<'de>> Deserialize<'de> for Curve<T> {
                 {
                     return Err(de::Error::custom(alloc::format!(
                         "curve key {index} has invalid ease: {err}"
+                    )));
+                }
+                if !key.has_valid_weights() {
+                    return Err(de::Error::custom(alloc::format!(
+                        "curve key {index} has a weight outside 0..=1"
                     )));
                 }
             }

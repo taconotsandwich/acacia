@@ -13,6 +13,8 @@ use glam::{Quat, Vec2, Vec3, Vec4};
 const FLAG_HAS_IN_TANGENT: u32 = 1 << 0;
 const FLAG_HAS_OUT_TANGENT: u32 = 1 << 1;
 const FLAG_HAS_EASE: u32 = 1 << 2;
+const FLAG_HAS_IN_WEIGHT: u32 = 1 << 3;
+const FLAG_HAS_OUT_WEIGHT: u32 = 1 << 4;
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -64,6 +66,8 @@ pub struct FfiCurveKey {
     pub value: FfiCurveValue,
     pub in_tangent: FfiCurveValue,
     pub out_tangent: FfiCurveValue,
+    pub in_weight: f32,
+    pub out_weight: f32,
     pub ease: FfiEase,
     pub flags: u32,
 }
@@ -186,6 +190,8 @@ fn to_curve_key<T>(key: &FfiCurveKey, unpack: fn(FfiCurveValue) -> T) -> Result<
         value: unpack(key.value),
         in_tangent: (key.flags & FLAG_HAS_IN_TANGENT != 0).then(|| unpack(key.in_tangent)),
         out_tangent: (key.flags & FLAG_HAS_OUT_TANGENT != 0).then(|| unpack(key.out_tangent)),
+        in_weight: (key.flags & FLAG_HAS_IN_WEIGHT != 0).then_some(key.in_weight),
+        out_weight: (key.flags & FLAG_HAS_OUT_WEIGHT != 0).then_some(key.out_weight),
         ease,
     })
 }

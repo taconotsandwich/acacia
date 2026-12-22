@@ -48,6 +48,8 @@ impl Track {
             value,
             in_tangent: None,
             out_tangent: None,
+            in_weight: None,
+            out_weight: None,
             ease,
         }
     }

@@ -21,6 +21,8 @@ fn typed_keys<U>(
             value: shape(&key.value)?,
             in_tangent: key.in_tangent.as_ref().and_then(&shape),
             out_tangent: key.out_tangent.as_ref().and_then(&shape),
+            in_weight: key.in_weight,
+            out_weight: key.out_weight,
             ease: key.ease,
         })
     };

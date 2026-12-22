@@ -156,9 +156,11 @@ fn a_hermite_curve_reports_its_keys_and_the_turn_inside_each_segment() {
     crate::engine::curve_push_critical_points(&curve, &mut points);
     assert_eq!(points, [1.0, 2.0, 3.0]);
 
-    let segment = crate::engine::hermite_segment(&curve.as_keys().unwrap()[0], &curve.as_keys().unwrap()[1]);
-    assert_eq!(segment.derivative(0.0), 8.0);
-    assert_eq!(segment.derivative(1.0), -8.0);
+    let [k0, k1, ..] = curve.as_keys().unwrap() else {
+        unreachable!()
+    };
+    assert_eq!(crate::engine::hermite_slope(k0, k1, 0.0), 4.0);
+    assert_eq!(crate::engine::hermite_slope(k0, k1, 1.0), -4.0);
 
     let linear = Curve::new(curve.as_keys().unwrap().to_vec(), CurveInterpolation::Linear);
     points.clear();
