@@ -21,6 +21,8 @@ Package: `acacia-core`. Zone: runtime.
   the `AssetId` derivations, `DependencyGraph` ordering and `SlotTable`
   generations.
 - Owns the playback contract every animator shares (`playback`).
+- Owns `RingBuffer`, a bounded first-in, first-out buffer, and its
+  `OverflowPolicy`.
 - Re-exports the component registry types of `acacia-reflect`
   (`ComponentRegistry`, `ComponentTypeId`, `ComponentInfo`, ...).
 - Owns the setting model (`setting`): `SettingSchema` and `SettingField` (with `former_names`), `SettingValue`, `SettingBlock`, `SettingOverride` and `SettingError`, which zones and other override layers share.
@@ -40,6 +42,7 @@ Package: `acacia-core`. Zone: runtime.
 | `clock` | `ClockId`, a validated clock name of at most `MAX_CLOCK_NAME_LEN` bytes |
 | `entity` | `Entity`, `EntityId`, `ArchetypeId`, `EntityMeta` |
 | `slot_map` | `SlotTable<T>`, generational slot storage |
+| `ring_buffer` | `RingBuffer<T>`, a first-in, first-out buffer of at most a fixed number of values, and `OverflowPolicy` |
 | `dependency_graph` | `DependencyGraph` over dense indices, with a stable topological order |
 | `hash`, `random` | `const fn` FNV-1a (32 and 64 bit, streaming `Fnv1a64`) and SplitMix64 with 24-bit unit floats |
 | `graphics`, `physics`, `graph`, `cursor`, `compression` | Shared enums: backend and device preferences, `ShaderBackend`, texture and gizmo modes; `BodyType`, `CombineMode`, `PhysicsEventPhase`; graph ports and `DiagnosticSeverity`; `CursorLockMode`; `PackCompression` |
@@ -71,6 +74,9 @@ Package: `acacia-core`. Zone: runtime.
   `acacia-net` and `acacia-audio-source-graph`.
 - `SlotTable<T>`: generations start at 1; a slot whose generation reaches
   `u32::MAX` is retired instead of wrapping.
+- `RingBuffer<T>`: index 0 is the oldest value; a push to a full buffer
+  drops the oldest under `OverflowPolicy::OverwriteOldest` and hands the
+  value back under `OverflowPolicy::Error`.
 - `SaveTask<T>`: an async save operation's result, polled without
   blocking; dropping it detaches the operation. It is `Sync` for any
   `Send` output, so a script can hold one.
