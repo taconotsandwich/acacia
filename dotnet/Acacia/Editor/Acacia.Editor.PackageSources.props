@@ -12,6 +12,7 @@
     <Compile Include="Assets/AssetChanges.cs" />
     <Compile Include="Assets/AssetPostprocessor.cs" />
     <Compile Include="Assets/EditorAssetPostprocessorEntry.cs" />
+    <Compile Include="Assets/EditorJobStart.cs" />
     <Compile Include="Assets/ManagedAssetPostprocessors.cs" />
     <Compile Include="Assets/AssetChangesJson.cs" />
     <Compile Include="Build/BuildProfileId.cs" />
@@ -183,7 +184,6 @@
     <Compile Include="Assets/AssetRefreshMode.cs" />
     <Compile Include="Assets/AssetRefreshOptions.cs" />
     <Compile Include="Assets/AssetRefreshResult.cs" />
-    <Compile Include="Assets/EditorJobStart.cs" />
     <Compile Include="Assets/AssetFieldEdit.cs" />
     <Compile Include="Assets/AssetImportStage.cs" />
     <Compile Include="Assets/AssetImporterDescriptor.cs" />
