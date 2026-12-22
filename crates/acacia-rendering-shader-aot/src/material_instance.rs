@@ -1,5 +1,4 @@
 use std::collections::HashSet;
-use std::fmt;
 
 use acacia_core::{AssetId, AssetRef, TextureColorSpace};
 use acacia_render::material::{
@@ -10,55 +9,29 @@ use acacia_value::Value;
 use sha2::{Digest, Sha256};
 
 /// Why compiling a [`MaterialInstanceDescriptor`] against its compiled shader failed.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum MaterialInstanceCompileError {
+    #[error("material instance: unsupported version {actual}; expected {expected}")]
     UnsupportedSchema { actual: u32, expected: u32 },
+    #[error("material instance references a nil material shader")]
     NilShader,
+    #[error("material instance references shader {referenced}, but validation received {received}")]
     ShaderMismatch { referenced: AssetId, received: AssetId },
+    #[error("material shader uniform size {size} is not word aligned")]
     UnalignedUniformSize { size: u32 },
+    #[error("material instance overrides unknown property '{name}'")]
     UnknownProperty { name: String },
+    #[error("material property '{property}': {detail}")]
     InvalidPropertyValue { property: String, detail: String },
+    #[error("material property '{property}' requires an asset value")]
     PropertyRequiresAsset { property: String },
+    #[error("material property '{property}': {detail}")]
     PackUniform { property: String, detail: String },
+    #[error("material uniform offset {offset} is not word aligned")]
     UnalignedUniformOffset { offset: u32 },
+    #[error("material uniform write at byte {offset} exceeds its {buffer_size}-byte buffer")]
     UniformWriteOutOfBounds { offset: u32, buffer_size: usize },
 }
-
-impl fmt::Display for MaterialInstanceCompileError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::UnsupportedSchema { actual, expected } => {
-                write!(
-                    f,
-                    "material instance: unsupported version {actual}; expected {expected}"
-                )
-            }
-            Self::NilShader => f.write_str("material instance references a nil material shader"),
-            Self::ShaderMismatch { referenced, received } => write!(
-                f,
-                "material instance references shader {referenced}, but validation received {received}"
-            ),
-            Self::UnalignedUniformSize { size } => {
-                write!(f, "material shader uniform size {size} is not word aligned")
-            }
-            Self::UnknownProperty { name } => write!(f, "material instance overrides unknown property '{name}'"),
-            Self::InvalidPropertyValue { property, detail } => write!(f, "material property '{property}': {detail}"),
-            Self::PropertyRequiresAsset { property } => {
-                write!(f, "material property '{property}' requires an asset value")
-            }
-            Self::PackUniform { property, detail } => write!(f, "material property '{property}': {detail}"),
-            Self::UnalignedUniformOffset { offset } => {
-                write!(f, "material uniform offset {offset} is not word aligned")
-            }
-            Self::UniformWriteOutOfBounds { offset, buffer_size } => write!(
-                f,
-                "material uniform write at byte {offset} exceeds its {buffer_size}-byte buffer"
-            ),
-        }
-    }
-}
-
-impl std::error::Error for MaterialInstanceCompileError {}
 
 pub(super) fn compile(
     descriptor: &MaterialInstanceDescriptor,
