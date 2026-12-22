@@ -2,7 +2,7 @@
 
 namespace Acacia.Engine.Animation3D;
 
-public sealed record AnimationSelectNodeDescriptor(
+internal sealed record AnimationSelectNodeDescriptor(
     AnimationNodeId Id,
     AnimationParameterId ConditionParameter,
     IReadOnlyList<AnimationNodeId> Branches

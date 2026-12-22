@@ -2,7 +2,7 @@
 
 namespace Acacia.Engine.Animation3D;
 
-public sealed record AnimationMontageSlotNodeDescriptor(
+internal sealed record AnimationMontageSlotNodeDescriptor(
     AnimationNodeId Id,
     AnimationSlot Slot,
     AnimationNodeId Source,

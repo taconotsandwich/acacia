@@ -2,7 +2,7 @@
 
 namespace Acacia.Engine.Animation3D;
 
-public sealed record AnimationFullBodyIKSolverSettings(
+internal sealed record AnimationFullBodyIKSolverSettings(
     byte Iterations = 8,
     float MassMultiplier = 1f,
     bool AllowStretch = false,

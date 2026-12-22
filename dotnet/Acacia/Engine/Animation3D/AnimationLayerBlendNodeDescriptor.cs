@@ -2,7 +2,7 @@
 
 namespace Acacia.Engine.Animation3D;
 
-public sealed record AnimationLayerBlendNodeDescriptor(
+internal sealed record AnimationLayerBlendNodeDescriptor(
     AnimationNodeId Id,
     AnimationNodeId Base,
     AnimationNodeId Overlay,

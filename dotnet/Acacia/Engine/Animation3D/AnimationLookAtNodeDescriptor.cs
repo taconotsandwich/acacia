@@ -3,7 +3,7 @@ using Acacia.Engine.Input;
 
 namespace Acacia.Engine.Animation3D;
 
-public sealed record AnimationLookAtNodeDescriptor(
+internal sealed record AnimationLookAtNodeDescriptor(
     AnimationNodeId Id,
     AnimationNodeId Input,
     IReadOnlyList<BoneIndex> Chain,

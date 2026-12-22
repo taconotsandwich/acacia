@@ -65,7 +65,7 @@ public class AnimationGraphApiTests
         Assert.Equal(upperBodyMask, montageNode.Mask);
         Assert.Equal(montageNode.Id, descriptor.Output);
 
-        var runtimeBytes = new AnimationGraphAsset { Descriptor = descriptor }.ToRuntimeBytes();
+        var runtimeBytes = AnimationGraphBinary.Write(descriptor);
         Assert.Equal((byte)'A', runtimeBytes[0]);
         Assert.Equal((byte)'C', runtimeBytes[1]);
         Assert.Equal((byte)'A', runtimeBytes[2]);
@@ -271,9 +271,7 @@ public class AnimationGraphApiTests
             malformedMaskNode.Id
         );
 
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new AnimationGraphAsset { Descriptor = malformedGraph }.ToRuntimeBytes()
-        );
+        Assert.Throws<ArgumentOutOfRangeException>(() => AnimationGraphBinary.Write(malformedGraph));
 
         var emptyChannel = new AnimationPlaybackChannelNodeDescriptor(
             new AnimationNodeId(101),
@@ -288,9 +286,7 @@ public class AnimationGraphApiTests
             emptyChannel.Id
         );
 
-        Assert.Throws<InvalidOperationException>(() =>
-            new AnimationGraphAsset { Descriptor = emptyChannelGraph }.ToRuntimeBytes()
-        );
+        Assert.Throws<InvalidOperationException>(() => AnimationGraphBinary.Write(emptyChannelGraph));
     }
 
     [Fact]

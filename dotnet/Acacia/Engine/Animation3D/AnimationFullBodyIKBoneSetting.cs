@@ -3,7 +3,7 @@ using System.Numerics;
 
 namespace Acacia.Engine.Animation3D;
 
-public sealed record AnimationFullBodyIKBoneSetting(
+internal sealed record AnimationFullBodyIKBoneSetting(
     BoneIndex Bone,
     float RotationStiffness = 0f,
     float PositionStiffness = 0f,

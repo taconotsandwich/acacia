@@ -2,7 +2,7 @@
 
 namespace Acacia.Engine.Animation3D;
 
-public sealed record AnimationBlendSpace2DNodeDescriptor(
+internal sealed record AnimationBlendSpace2DNodeDescriptor(
     AnimationNodeId Id,
     AnimationParameterId XParameter,
     AnimationParameterId YParameter,

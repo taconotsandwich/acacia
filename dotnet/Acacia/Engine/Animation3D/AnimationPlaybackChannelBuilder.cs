@@ -2,7 +2,7 @@
 
 namespace Acacia.Engine.Animation3D;
 
-public sealed class AnimationPlaybackChannelBuilder
+internal sealed class AnimationPlaybackChannelBuilder
 {
     private readonly AnimationGraph _graph;
     private readonly List<AnimationStateDescriptor> _states = new();

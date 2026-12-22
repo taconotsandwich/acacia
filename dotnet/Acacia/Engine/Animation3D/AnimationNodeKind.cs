@@ -2,7 +2,7 @@
 
 namespace Acacia.Engine.Animation3D;
 
-public enum AnimationNodeKind : byte
+internal enum AnimationNodeKind : byte
 {
     Clip = 0,
     Blend = 1,

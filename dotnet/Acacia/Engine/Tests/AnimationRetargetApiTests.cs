@@ -19,9 +19,7 @@ public class AnimationRetargetApiTests
         var descriptor = graph.Build();
         Assert.Equal(source, Assert.IsType<AnimationClipNodeDescriptor>(Assert.Single(descriptor.Nodes)).Clip);
 
-        using var reader = new BinaryReader(
-            new MemoryStream(new AnimationGraphAsset { Descriptor = descriptor }.ToRuntimeBytes())
-        );
+        using var reader = new BinaryReader(new MemoryStream(AnimationGraphBinary.Write(descriptor)));
         Assert.Equal("ACAG", System.Text.Encoding.ASCII.GetString(reader.ReadBytes(4)));
         _ = reader.ReadUInt16();
         Assert.Equal(0, reader.ReadUInt16());

@@ -3,7 +3,7 @@ using System.Collections.ObjectModel;
 
 namespace Acacia.Engine.Animation3D;
 
-public sealed class AnimationGraphDescriptor
+internal sealed class AnimationGraphDescriptor
 {
     internal AnimationGraphDescriptor(
         string name,

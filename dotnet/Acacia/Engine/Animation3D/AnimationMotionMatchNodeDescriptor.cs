@@ -2,7 +2,7 @@
 
 namespace Acacia.Engine.Animation3D;
 
-public sealed record AnimationMotionMatchNodeDescriptor(
+internal sealed record AnimationMotionMatchNodeDescriptor(
     AnimationNodeId Id,
     AssetRef<MotionDatabaseAsset> Database,
     float PoseWeight,
