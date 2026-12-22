@@ -32,6 +32,7 @@ const MANAGED_SOURCE_GENERATOR: &str =
     "target/acacia-dev/editor-declarations/bin/Acacia.SourceGenerator/debug/Acacia.SourceGenerator.dll";
 
 const IMPORT_WORKER_OWNERS: &[&str] = &[
+    "acacia-cli",
     "acacia-editor-cli",
     "acacia-editor-host",
     "acacia-editor-app",
