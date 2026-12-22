@@ -8,7 +8,7 @@ use acacia_ui_layout::{TableBox, TableFormat, TableRole};
 use acacia_ui_style::{BorderStyle, Display, TableLayout};
 
 use crate::MountedUIInstance;
-use crate::ecs_dom::UIWorldViews;
+use crate::ecs_dom::UITreeView;
 
 #[derive(Default)]
 pub struct AnonymousTables {
@@ -138,9 +138,7 @@ pub(crate) fn wrap(
     wrapped
 }
 
-pub(crate) fn moved(world: &World, state: &MountedUIInstance, parent: Entity) -> bool {
-    let views = UIWorldViews::new(world);
-    let view = views.tree(state);
+pub(crate) fn moved(view: UITreeView<'_, '_>, state: &MountedUIInstance, parent: Entity) -> bool {
     let mut parts: Vec<Entity> = if holds_table_parts(view.style(parent).display) {
         Vec::new()
     } else {

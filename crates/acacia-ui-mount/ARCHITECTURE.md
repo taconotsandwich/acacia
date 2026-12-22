@@ -94,12 +94,13 @@ Package: `acacia-ui`. Zone: runtime.
     inline runs split at linked sheets; unlinked loaded sheets trail.
 15. Mounted element and text nodes are ECS entities parented under their
     canvas via `Parent`/`Children`; `UIWorldViews`/`UITreeView` provide
-    pre-order traversal and component lookups without copying. Bound inline
-    custom properties copy `inline_style` on first write. Each `<template>`
-    lives as a detached ECS prototype without runtime components; collection
-    reconcile clones it via `World::clone_entity_recursive`, attaches fresh
-    runtime components, and despawns outgoing subtrees (and prototypes on
-    unmount or document swap).
+    pre-order traversal and component lookups without copying. Opening the
+    views walks every archetype: a pass over nodes opens them once, reads,
+    then writes. Bound inline custom properties copy `inline_style` on first
+    write. Each `<template>` lives as a detached ECS prototype without runtime
+    components; collection reconcile clones it via
+    `World::clone_entity_recursive`, attaches fresh runtime components, and
+    despawns outgoing subtrees (and prototypes on unmount or document swap).
 16. Cascade and `UITreeView::line_height` measure `ch`, `ex`, `normal` in the
     instance's `FontMetricsSource`; a new snapshot restyles font-measuring
     elements only, a root font size or line height change `rem`/`rlh` ones.

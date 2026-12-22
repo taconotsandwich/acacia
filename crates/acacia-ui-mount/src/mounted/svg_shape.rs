@@ -132,13 +132,19 @@ pub(crate) fn synthesize_svg_shape_path(view: UITreeView<'_, '_>, entity: Entity
 }
 
 impl MountedUIInstance {
-    pub(crate) fn refresh_svg_shape_path(&self, world: &mut World, entity: Entity) {
-        let path = {
+    pub(crate) fn refresh_svg_shape_paths(&self, world: &mut World, nodes: &[Entity]) {
+        let paths: Vec<Option<String>> = {
             let views = UIWorldViews::new(world);
-            synthesize_svg_shape_path(views.tree(self), entity)
+            let view = views.tree(self);
+            nodes
+                .iter()
+                .map(|&node| synthesize_svg_shape_path(view, node))
+                .collect()
         };
-        if let Some(layout) = world.get_component_mut::<UILayoutState>(entity) {
-            layout.svg_path = path;
+        for (&node, path) in nodes.iter().zip(paths) {
+            if let Some(layout) = world.get_component_mut::<UILayoutState>(node) {
+                layout.svg_path = path;
+            }
         }
     }
 

@@ -43,9 +43,8 @@ pub(crate) fn is_atomic_inline(view: UITreeView<'_, '_>, idx: Entity) -> bool {
     ) || (style.display == Display::Inline && is_replaced_node(view, idx))
 }
 
-pub(crate) fn sync_node_taffy_style(world: &World, state: &mut MountedUIInstance, idx: Entity) {
+pub(crate) fn sync_node_taffy_style(views: &UIWorldViews<'_>, state: &mut MountedUIInstance, idx: Entity) {
     let (taffy_id, taffy_style, fixed_cb, top_layer) = {
-        let views = UIWorldViews::new(world);
         let view = views.tree(state);
         let Some(layout) = view.layout_component(idx) else {
             return;
@@ -153,21 +152,25 @@ pub(crate) fn sync_replaced_intrinsic_sizes(world: &mut World, state: &mut Mount
             .collect()
     };
 
+    for update in &updates {
+        if let Some(layout) = world.get_component_mut::<UILayoutState>(update.entity) {
+            layout.last_replaced_size = update.size;
+        }
+    }
+    if updates.iter().any(|update| update.auto_sized && update.is_svg) {
+        let views = UIWorldViews::new(world);
+        for update in updates.iter().filter(|update| update.auto_sized && update.is_svg) {
+            sync_node_taffy_style(&views, state, update.entity);
+        }
+    }
     for ReplacedSizeUpdate {
         entity: idx,
-        size: next,
         auto_sized,
-        is_svg,
         taffy_node,
+        ..
     } in updates
     {
-        if let Some(layout) = world.get_component_mut::<UILayoutState>(idx) {
-            layout.last_replaced_size = next;
-        }
         if auto_sized {
-            if is_svg {
-                sync_node_taffy_style(world, state, idx);
-            }
             state.mark_dirty_slot(world, idx, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
             if let Some(taffy_id) = taffy_node {
                 state.layout_tree.mark_dirty(taffy_id, DirtyFlags::LAYOUT_DIRTY);
@@ -361,11 +364,17 @@ pub(crate) fn sync_control_intrinsic_sizes(
             })
             .collect()
     };
-    for (idx, next) in updates {
+    if updates.is_empty() {
+        return;
+    }
+    for &(idx, next) in &updates {
         if let Some(layout) = world.get_component_mut::<UILayoutState>(idx) {
             layout.last_control_size = next;
         }
-        sync_node_taffy_style(world, state, idx);
+    }
+    let views = UIWorldViews::new(world);
+    for (idx, _) in updates {
+        sync_node_taffy_style(&views, state, idx);
     }
 }
 

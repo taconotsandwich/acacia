@@ -251,7 +251,7 @@ impl MountedUIInstance {
             crate::systems::layout::replaced::is_replaced_node(views.tree(self), entity)
         };
         if was_replaced != is_replaced {
-            crate::systems::layout::replaced::sync_node_taffy_style(world, self, entity);
+            crate::systems::layout::replaced::sync_node_taffy_style(&UIWorldViews::new(world), self, entity);
         }
         self.mark_dirty_slot(world, entity, DirtyFlags::PAINT_DIRTY);
         true
@@ -480,7 +480,7 @@ impl MountedUIInstance {
                 name,
                 "cx" | "cy" | "r" | "x1" | "y1" | "x2" | "y2" | "x" | "y" | "width" | "height" | "rx"
             ) {
-                self.refresh_svg_shape_path(world, entity);
+                self.refresh_svg_shape_paths(world, &[entity]);
                 self.mark_dirty_slot(world, entity, DirtyFlags::PAINT_DIRTY);
             } else if name == "stroke-width" {
                 self.mark_dirty_slot(world, entity, DirtyFlags::PAINT_DIRTY);

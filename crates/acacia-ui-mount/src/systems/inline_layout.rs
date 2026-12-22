@@ -202,7 +202,7 @@ pub(super) fn prepare_inline_layout(world: &World, state: &mut MountedUIInstance
 }
 
 pub(super) struct CanvasInline<'a> {
-    pub(super) world: &'a World,
+    pub(super) views: UIWorldViews<'a>,
     pub(super) state: &'a mut MountedUIInstance,
     pub(super) font_system: Option<&'a mut acacia_text::FontSystem>,
 }
@@ -216,8 +216,7 @@ impl InlineLayoutDelegate for CanvasInline<'_> {
         data: Option<&mut acacia_ui_layout::UINodeData>,
         _style: &taffy::Style,
     ) -> taffy::Size<f32> {
-        let views = UIWorldViews::new(self.world);
-        let view = views.tree_parts(
+        let view = self.views.tree_parts(
             self.state.root(),
             &self.state.visual_order,
             &self.state.popups,
@@ -247,10 +246,7 @@ impl InlineLayoutDelegate for CanvasInline<'_> {
         }
         let width = context.width();
         let line_width = width.line_width();
-        let mut items = {
-            let views = UIWorldViews::new(self.world);
-            collect::collect_context_run(views.tree(self.state), self.state, root, run_index)
-        };
+        let mut items = collect::collect_context_run(self.views.tree(self.state), self.state, root, run_index);
         for item in &mut items {
             let InlineItem::Box {
                 node,
@@ -264,7 +260,7 @@ impl InlineLayoutDelegate for CanvasInline<'_> {
             };
             let Some(taffy_node) = (match *pseudo {
                 Some(slot) => self.state.generated.get(*node, slot).map(|boxed| boxed.taffy_node),
-                None => self.world.get::<UILayoutState>(*node).and_then(|l| l.taffy_node),
+                None => self.views.tree(self.state).taffy_node(*node),
             }) else {
                 continue;
             };
@@ -279,8 +275,8 @@ impl InlineLayoutDelegate for CanvasInline<'_> {
         };
         let slack = match width {
             InlineWidth::Definite(_) if !context.beside_floats() => {
-                let views = UIWorldViews::new(self.world);
-                cache::break_width(views.tree(self.state), self.state, root, run_index, line_width, &items) - line_width
+                let view = self.views.tree(self.state);
+                cache::break_width(view, self.state, root, run_index, line_width, &items) - line_width
             }
             _ => 0.0,
         };
@@ -298,7 +294,7 @@ impl InlineLayoutDelegate for CanvasInline<'_> {
                     InlineItem::Box { node, pseudo, .. } => {
                         let taffy_node = match *pseudo {
                             Some(slot) => self.state.generated.get(*node, slot).map(|boxed| boxed.taffy_node),
-                            None => self.world.get::<UILayoutState>(*node).and_then(|l| l.taffy_node),
+                            None => self.views.tree(self.state).taffy_node(*node),
                         }?;
                         Some((*node, *pseudo, taffy_node))
                     }
@@ -309,7 +305,16 @@ impl InlineLayoutDelegate for CanvasInline<'_> {
             Vec::new()
         };
         let font_system = self.font_system.as_deref_mut().expect("checked above");
-        let entry = cache::formatted(self.world, self.state, root, run_index, slot, space, items, font_system);
+        let entry = cache::formatted(
+            &self.views,
+            self.state,
+            root,
+            run_index,
+            slot,
+            space,
+            items,
+            font_system,
+        );
         let formatted = &entry.formatted;
         for (node, pseudo, taffy_node) in boxes {
             let rect = match pseudo {
@@ -332,8 +337,14 @@ impl InlineLayoutDelegate for CanvasInline<'_> {
 
 pub(super) fn install_inline_layout(world: &mut World, state: &mut MountedUIInstance) {
     let roots = std::mem::take(&mut state.inline_layout.order);
-    for &root in &roots {
-        if hidden(world, state, root) {
+    let hidden_roots: Vec<bool> = {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        roots.iter().map(|&root| hidden(view, root)).collect()
+    };
+    let mut contexts = Vec::new();
+    for (&root, hidden) in roots.iter().zip(hidden_roots) {
+        if hidden {
             install::discard_context(world, state, root);
             continue;
         }
@@ -345,17 +356,21 @@ pub(super) fn install_inline_layout(world: &mut World, state: &mut MountedUIInst
             };
             let revision = entry.revision;
             if !install::is_current(state, root, run_index, revision, context_layout) {
-                let formatted = entry.formatted.clone();
-                install::install_context(world, state, root, run_index, revision, context_layout, formatted);
+                contexts.push(install::OutdatedContext {
+                    root,
+                    run_index,
+                    revision,
+                    layout: context_layout,
+                    formatted: entry.formatted.clone(),
+                });
             }
         }
     }
+    install::install_contexts(world, state, contexts);
     state.inline_layout.order = roots;
 }
 
-fn hidden(world: &World, state: &MountedUIInstance, node: Entity) -> bool {
-    let views = UIWorldViews::new(world);
-    let view = views.tree(state);
+fn hidden(view: UITreeView<'_, '_>, node: Entity) -> bool {
     let mut ancestor = Some(node);
     while let Some(node) = ancestor {
         if view.try_style(node).is_none_or(|s| s.display == Display::None) {
@@ -435,7 +450,7 @@ pub(super) fn queue_moved_ownership(world: &World, state: &mut MountedUIInstance
             .collect();
         candidates
             .into_iter()
-            .filter(|&node| ownership_moved(world, view, state, node))
+            .filter(|&node| ownership_moved(view, state, node))
             .collect()
     };
     state.pending_layout_structure.extend(&moved);
@@ -443,7 +458,7 @@ pub(super) fn queue_moved_ownership(world: &World, state: &mut MountedUIInstance
     !moved.is_empty() || contents_moved
 }
 
-fn ownership_moved(world: &World, view: UITreeView<'_, '_>, state: &MountedUIInstance, node: Entity) -> bool {
+fn ownership_moved(view: UITreeView<'_, '_>, state: &MountedUIInstance, node: Entity) -> bool {
     if view.is_text(node) {
         return false;
     }
@@ -456,7 +471,7 @@ fn ownership_moved(world: &World, view: UITreeView<'_, '_>, state: &MountedUIIns
     if !attached(view, node) {
         return false;
     }
-    if crate::systems::layout::anonymous_tables::moved(world, state, node) {
+    if crate::systems::layout::anonymous_tables::moved(view, state, node) {
         return true;
     }
     let read = std::iter::once(node).chain(view.element_children(node));

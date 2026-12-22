@@ -176,7 +176,7 @@ fn apply_effective_overflow(
         }
     }
     if sync_taffy {
-        crate::systems::layout::replaced::sync_node_taffy_style(world, state, node);
+        crate::systems::layout::replaced::sync_node_taffy_style(&UIWorldViews::new(world), state, node);
     }
     *clipping_changed = true;
 }

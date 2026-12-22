@@ -120,10 +120,16 @@ pub mod systems;
 
 thread_local! {
     pub(crate) static EXTENT_VISITS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    pub(crate) static VIEW_BUILDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 pub fn take_extent_visits() -> usize {
     EXTENT_VISITS.with(|visits| visits.replace(0))
+}
+
+/// How often `UIWorldViews` was opened since the previous call.
+pub fn take_view_builds() -> usize {
+    VIEW_BUILDS.with(|builds| builds.replace(0))
 }
 
 /// `markup` with the doctype a page declares, unless it already declares one.

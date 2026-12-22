@@ -412,7 +412,7 @@ fn clear(
     window: WindowId,
     modifiers: acacia_ui_api::UIActionModifiers,
 ) {
-    if controls::text_field_policy(world, state, control).read_only
+    if controls::text_field_policy(UIWorldViews::new(world).tree(state), state, control).read_only
         || state
             .text_field(world, control)
             .as_deref()

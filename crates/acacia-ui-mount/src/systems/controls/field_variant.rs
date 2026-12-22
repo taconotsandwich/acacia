@@ -59,7 +59,7 @@ pub fn finish_number(world: &mut World, state: &mut MountedUIInstance, control: 
     let value = {
         let views = UIWorldViews::new(world);
         let view = views.tree(state);
-        if !is_numeric(view, control) || super::text_field_policy(world, state, control).read_only {
+        if !is_numeric(view, control) || super::text_field_policy(view, state, control).read_only {
             return None;
         }
         view.direct_text_content(control)
@@ -74,7 +74,7 @@ pub fn step_number(world: &mut World, state: &mut MountedUIInstance, control: En
     let (next, text, policy) = {
         let views = UIWorldViews::new(world);
         let view = views.tree(state);
-        let policy = super::text_field_policy(world, state, control);
+        let policy = super::text_field_policy(view, state, control);
         if !is_numeric(view, control) || policy.read_only {
             return None;
         }

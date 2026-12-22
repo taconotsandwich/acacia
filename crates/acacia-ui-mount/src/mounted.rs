@@ -436,8 +436,8 @@ impl MountedUIInstance {
             instance.set_hidden_slot(world, element, true);
         }
         let authored = instance.authored_nodes.clone();
-        for entity in authored {
-            instance.refresh_svg_shape_path(world, entity);
+        instance.refresh_svg_shape_paths(world, &authored);
+        for &entity in authored.iter() {
             instance.sync_tooltip_node(world, entity);
             instance.sync_default_summary(world, entity);
         }
@@ -455,9 +455,9 @@ impl MountedUIInstance {
             world.insert(canvas, crate::components::UICanvasCollections::new(collection_ids));
         }
         crate::systems::controls::radio::initialize(world, &mut instance);
-        crate::systems::controls::select::initialize(world, &mut instance);
         crate::systems::controls::panels::initialize(world, &mut instance);
-        crate::systems::controls::picker::initialize(world, &mut instance);
+        let nodes = collect_pre_order(world, instance.root());
+        crate::systems::controls::initialize_values(world, &mut instance, &nodes);
         instance
     }
 

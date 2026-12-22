@@ -21,7 +21,7 @@ use text::{reshape_control_display_text, reshape_generated_content, reshape_text
 pub use text::{text_direction, text_measure_key, width_bucket};
 pub(crate) mod anonymous_tables;
 mod table_boxes;
-pub(in crate::systems) use table_boxes::{order_table_layers, repaint_collapsed_cells};
+pub(in crate::systems) use table_boxes::{collapsed_cells_to_repaint, order_table_layers};
 mod tables;
 mod viewport;
 mod visual_order;
@@ -176,11 +176,12 @@ fn compute_canvas_layout(
     super::scroll::invalidate_extents(world, state);
     let mut layout_tree = std::mem::take(&mut state.layout_tree);
     let mut delegate = super::inline_layout::CanvasInline {
-        world,
+        views: UIWorldViews::new(world),
         state: &mut *state,
         font_system,
     };
     layout_tree.compute_with_inline(canvas_w, canvas_h, &mut delegate);
+    drop(delegate);
     state.layout_tree = layout_tree;
 }
 

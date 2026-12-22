@@ -3,7 +3,6 @@
 use std::collections::HashMap;
 
 use acacia_core::Entity;
-use acacia_ecs::World;
 use acacia_text::FontSystem;
 
 use crate::ecs_dom::{UITreeView, UIWorldViews};
@@ -214,7 +213,7 @@ impl FormatCache {
 
 #[allow(clippy::too_many_arguments)]
 pub(super) fn formatted<'a>(
-    world: &World,
+    views: &UIWorldViews<'_>,
     state: &'a mut MountedUIInstance,
     root: Entity,
     run_index: usize,
@@ -227,7 +226,6 @@ pub(super) fn formatted<'a>(
     let input_revision = state.inline_layout.context_at(root, run_index).input_revision;
     if space.floats.is_some() {
         let (key, formatted) = {
-            let views = UIWorldViews::new(world);
             let view = views.tree(state);
             let key = Key::of(view, state, root, space, &items);
             let formatted = format::format_context(view, state, root, space, items, font_system);
@@ -236,7 +234,6 @@ pub(super) fn formatted<'a>(
         return insert(state, index, key, input_revision, true, formatted, None);
     }
     let kept = {
-        let views = UIWorldViews::new(world);
         let view = views.tree(state);
         state.inline_layout.formatted.entries.get(&index).is_some_and(|entry| {
             !entry.beside_floats
@@ -250,10 +247,7 @@ pub(super) fn formatted<'a>(
     if kept {
         return &state.inline_layout.formatted.entries[&index];
     }
-    let key = {
-        let views = UIWorldViews::new(world);
-        Key::of(views.tree(state), state, root, space, &items)
-    };
+    let key = Key::of(views.tree(state), state, root, space, &items);
     {
         let cache = &mut state.inline_layout.formatted;
         if let Some(entry) = cache
@@ -280,10 +274,7 @@ pub(super) fn formatted<'a>(
     match twin {
         Some((formatted, revision)) => insert(state, index, key, input_revision, false, formatted, Some(revision)),
         None => {
-            let formatted = {
-                let views = UIWorldViews::new(world);
-                format::format_context(views.tree(state), state, root, space, items, font_system)
-            };
+            let formatted = format::format_context(views.tree(state), state, root, space, items, font_system);
             insert(state, index, key, input_revision, false, formatted, None)
         }
     }

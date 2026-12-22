@@ -410,15 +410,8 @@ impl MountedUIInstance {
                 Some(item) => item,
                 None => {
                     let item = self.materialize(world, template);
+                    crate::systems::controls::initialize_values(world, self, &item.nodes);
                     for &node in &item.nodes {
-                        let is_select = {
-                            let views = UIWorldViews::new(world);
-                            crate::systems::controls::select::is_select(views.tree(self), node)
-                        };
-                        if is_select {
-                            crate::systems::controls::select::initialize_one(world, self, node);
-                        }
-                        crate::systems::controls::picker::initialize_one(world, self, node);
                         self.sync_default_summary(world, node);
                     }
                     item
@@ -598,8 +591,8 @@ impl MountedUIInstance {
         self.text_changed(world, element);
         for child in desired {
             let subtree = collect_pre_order(world, child);
+            self.refresh_svg_shape_paths(world, &subtree);
             for node in subtree {
-                self.refresh_svg_shape_path(world, node);
                 self.sync_tooltip_node(world, node);
                 self.sync_default_summary(world, node);
             }

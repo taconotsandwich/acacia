@@ -7,7 +7,7 @@ use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::{Appearance, GeneratedContent, PseudoElement};
 
 use crate::components::UIControlState;
-use crate::ecs_dom::{UITreeView, UIWorldViews, collect_pre_order};
+use crate::ecs_dom::{UITreeView, UIWorldViews};
 use crate::mounted::{MountedSelection, MountedUIInstance, UISelectionKey};
 
 #[derive(Clone, Debug, Default)]
@@ -233,23 +233,11 @@ pub fn normalize(
     }
 }
 
-pub fn initialize(world: &mut World, state: &mut MountedUIInstance) {
-    for select in collect_pre_order(world, state.root()) {
-        let is_sel = {
-            let views = UIWorldViews::new(world);
-            is_select(views.tree(state), select)
-        };
-        if is_sel {
-            initialize_one(world, state, select);
-        }
-    }
-}
-
 /// Give `select` its default selection (HTML §4.10.7, selectedness setting
 /// algorithm): every option carrying `selected`, or in a single select the
 /// last of them, else its first enabled option. Answers whether the
 /// selection changed.
-pub(crate) fn initialize_one(world: &mut World, state: &mut MountedUIInstance, select: Entity) -> bool {
+pub(crate) fn initialize(world: &mut World, state: &mut MountedUIInstance, select: Entity) -> bool {
     let selection = {
         let views = UIWorldViews::new(world);
         let view = views.tree(state);

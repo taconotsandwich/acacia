@@ -34,6 +34,7 @@ include!("window_routing.rs");
 mod motion_events;
 pub(super) mod scroll_rest;
 mod scrollbars;
+mod view_builds;
 mod wheel;
 mod window_hit;
 include!("focus_scopes.rs");

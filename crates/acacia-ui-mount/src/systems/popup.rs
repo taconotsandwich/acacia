@@ -47,47 +47,48 @@ fn reconcile(
     mut stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
 ) {
-    let nodes = collect_pre_order(world, state.root());
-    for node in nodes {
-        let action = {
-            let views = UIWorldViews::new(world);
-            let view = views.tree(state);
-            if authored::tag(view, node).is_none() {
-                continue;
-            }
-            let up = state.popups.is_open(node);
-            match (authored::is_open(view, node), up) {
-                (true, false) => Some(true),
-                (false, true) => Some(false),
-                _ => None,
-            }
-        };
-        match action {
-            Some(true) => {
-                open(
-                    world,
-                    state,
-                    stream.as_deref_mut(),
-                    canvas,
-                    node,
-                    UIActionModifiers::default(),
-                );
-            }
-            Some(false) => {
-                close(
-                    world,
-                    state,
-                    stream.as_deref_mut(),
-                    canvas,
-                    node,
-                    UIPopupReason::Programmatic,
-                    UIActionModifiers::default(),
-                );
-            }
-            None => {}
+    let mut nodes = collect_pre_order(world, state.root()).into_iter();
+    // Opening or closing a popup can change the ones after it, so each change
+    // is followed by a fresh look at the rest.
+    while let Some((node, opens)) = next_change(world, state, &mut nodes) {
+        if opens {
+            open(
+                world,
+                state,
+                stream.as_deref_mut(),
+                canvas,
+                node,
+                UIActionModifiers::default(),
+            );
+        } else {
+            close(
+                world,
+                state,
+                stream.as_deref_mut(),
+                canvas,
+                node,
+                UIPopupReason::Programmatic,
+                UIActionModifiers::default(),
+            );
         }
     }
     crate::systems::controls::panels::flush_toggle_events(world, state, stream, canvas, UIActionModifiers::default());
+}
+
+/// The next of `nodes` whose document state and popup layer disagree, and
+/// whether it is to open.
+fn next_change(
+    world: &World,
+    state: &MountedUIInstance,
+    nodes: &mut impl Iterator<Item = Entity>,
+) -> Option<(Entity, bool)> {
+    let views = UIWorldViews::new(world);
+    let view = views.tree(state);
+    nodes.find_map(|node| {
+        authored::tag(view, node)?;
+        let opens = authored::is_open(view, node);
+        (opens != state.popups.is_open(node)).then_some((node, opens))
+    })
 }
 
 /// What one open asks for: where the popup goes, what it belongs to, why it is

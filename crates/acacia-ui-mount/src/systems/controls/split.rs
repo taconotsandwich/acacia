@@ -200,13 +200,14 @@ pub fn shown(view: UITreeView<'_, '_>, node: Entity) -> bool {
 // before the layout pass finishes so callers and separator geometry agree.
 pub fn settle(world: &mut World, state: &mut MountedUIInstance) -> bool {
     let mut changed = false;
-    for owner in collect_pre_order(world, state.root()) {
-        let desired_update = {
+    let mut nodes = collect_pre_order(world, state.root()).into_iter();
+    loop {
+        let (owner, current, desired) = {
             let views = UIWorldViews::new(world);
             let view = views.tree(state);
-            if !is_split(view, owner) {
-                continue;
-            }
+            let Some(owner) = nodes.find(|&node| is_split(view, node)) else {
+                break;
+            };
             let current = super::control_value(view, owner);
             let (min, max) = range_in(view, state, owner);
             let desired = if expanded(view, owner) {
@@ -214,16 +215,10 @@ pub fn settle(world: &mut World, state: &mut MountedUIInstance) -> bool {
             } else {
                 0.0
             };
-            ((current - desired).abs() > 0.00001)
-                .then_some(desired)
-                .map(|d| (d, desired))
-                .or(Some((f32::NAN, desired)))
+            (owner, current, desired)
         };
-        let Some((write_val, desired)) = desired_update else {
-            continue;
-        };
-        if !write_val.is_nan() {
-            changed |= state.set_value_slot(world, owner, "value", &acacia_ui_controls::format_canonical(write_val));
+        if (current - desired).abs() > 0.00001 {
+            changed |= state.set_value_slot(world, owner, "value", &acacia_ui_controls::format_canonical(desired));
         }
         let pane_updates: Vec<(Entity, String)> = {
             let views = UIWorldViews::new(world);

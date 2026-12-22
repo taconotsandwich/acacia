@@ -36,7 +36,12 @@ pub struct UIWorldViews<'w> {
 
 impl<'w> UIWorldViews<'w> {
     /// Borrow read-only views over all UI entity components in `world`.
+    ///
+    /// Each view walks every archetype of the world, so a pass over many nodes
+    /// opens the views once for all of them.
     pub fn new(world: &'w World) -> Self {
+        #[cfg(any(test, feature = "test-support"))]
+        crate::test_support::VIEW_BUILDS.with(|builds| builds.set(builds.get() + 1));
         Self {
             world,
             elements: world.component_view::<UIElement>(),

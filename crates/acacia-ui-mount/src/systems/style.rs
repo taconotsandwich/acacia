@@ -364,14 +364,18 @@ fn resolve_dirty_styles(
         .map(|slot| (slot, any_rule_targets(&state.stylesheets, slot)))
         .collect();
 
-    let nodes = collect_pre_order(world, state.root());
-    for idx in nodes {
-        let (computed, is_element) = {
+    let mut nodes = collect_pre_order(world, state.root()).into_iter();
+    loop {
+        let (idx, computed, is_element) = {
             let views = UIWorldViews::new(world);
             let view = views.tree(state);
-            if !view.is_live(idx) || !view.dirty(idx).intersects(DirtyFlags::STYLE_DIRTY) {
-                continue;
-            }
+            // Styling one node can dirty the ones after it, so each search
+            // reads the flags as they are now.
+            let Some(idx) =
+                nodes.find(|&node| view.is_live(node) && view.dirty(node).intersects(DirtyFlags::STYLE_DIRTY))
+            else {
+                break;
+            };
             resolved.push(idx);
 
             #[cfg(any(test, feature = "test-support"))]
@@ -477,7 +481,7 @@ fn resolve_dirty_styles(
                 computed.position = Position::Fixed;
                 computed.display = acacia_ui_style::blockify_display(computed.display);
             }
-            (computed, view.is_element(idx))
+            (idx, computed, view.is_element(idx))
         };
 
         let (old_style, was_styled) = {
@@ -532,15 +536,40 @@ fn resolve_dirty_styles(
             };
             entry.computed = computed;
         }
-        super::inline_layout::style_changed(world, state, idx, &old_style);
-        let structural = if is_element {
-            structure::read_matches(world, state, idx)
-        } else {
-            Default::default()
+        let RestyleEffects {
+            structural,
+            collapsed_cells,
+            parts,
+            boxes,
+            selection_style,
+            placeholder_color,
+        } = {
+            let views = UIWorldViews::new(world);
+            super::inline_layout::style_changed(&views, state, idx, &old_style);
+            crate::systems::layout::replaced::sync_node_taffy_style(&views, state, idx);
+            let structural = if is_element {
+                structure::read_matches(&views, state, idx)
+            } else {
+                Default::default()
+            };
+            let view = views.tree(state);
+            RestyleEffects {
+                structural,
+                collapsed_cells: if is_element {
+                    super::layout::collapsed_cells_to_repaint(view, idx, &old_style)
+                } else {
+                    Vec::new()
+                },
+                parts: if is_element {
+                    part_styles(view, state, idx, media, &parts_authored)
+                } else {
+                    Vec::new()
+                },
+                boxes: generated_box_styles(view, state, idx, media, boxes_authored),
+                selection_style: selection_fragment_style(view, state, idx, media, selection_authored),
+                placeholder_color: placeholder_fragment_color(view, state, idx, media, placeholder_authored),
+            }
         };
-        if let Some(entry) = world.get_component_mut::<UIComputedStyle>(idx) {
-            entry.structural_matches = structural;
-        }
         if let Some(layout) = world.get_component_mut::<UILayoutState>(idx) {
             layout.dirty.remove(DirtyFlags::STYLE_DIRTY);
             layout.mark(DirtyFlags::from(damage));
@@ -548,93 +577,38 @@ fn resolve_dirty_styles(
                 layout.mark(DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
             }
         }
-        if is_element {
-            super::layout::repaint_collapsed_cells(world, state, idx, &old_style);
+        for cell in collapsed_cells {
+            state.mark_local(world, cell, DirtyFlags::PAINT_DIRTY);
         }
 
-        if is_element {
-            struct PartStyleUpdate {
-                slot: PseudoElement,
-                rest: Option<ComputedStyle>,
-                active: Option<(PseudoState, ComputedStyle)>,
-            }
-            let part_updates: Vec<PartStyleUpdate> = {
-                let views = UIWorldViews::new(world);
-                let view = views.tree(state);
-                parts_authored
-                    .iter()
-                    .map(|&(slot, authored)| {
-                        let part_state = view.part_state(idx, slot);
-                        let rest = authored_pseudo_style(view, state, idx, slot, PseudoState::empty(), media, authored);
-                        let active = if !part_state.is_empty() {
-                            authored_pseudo_style(view, state, idx, slot, part_state, media, authored)
-                                .filter(|style| rest.as_ref() != Some(style))
-                                .map(|style| (part_state, style))
-                        } else {
-                            None
-                        };
-                        PartStyleUpdate { slot, rest, active }
-                    })
-                    .collect()
-            };
-            let is_details = world.get::<UIElement>(idx).is_some_and(|el| el.tag == "details");
-            for PartStyleUpdate { slot, rest, active } in part_updates {
-                let changed = world
-                    .get_component_mut::<UIPartStyles>(idx)
-                    .is_some_and(|parts| parts.reconcile(slot, rest, active));
-                if changed {
-                    state.mark_local(world, idx, DirtyFlags::PAINT_DIRTY);
-                    if slot == PseudoElement::DetailsContent && is_details {
-                        for child in ui_children(world, idx) {
-                            state.mark_dirty_slot(world, child, DirtyFlags::STYLE_DIRTY);
-                        }
+        let is_details = world.get::<UIElement>(idx).is_some_and(|el| el.tag == "details");
+        for PartStyles { slot, rest, active } in parts {
+            let changed = world
+                .get_component_mut::<UIPartStyles>(idx)
+                .is_some_and(|parts| parts.reconcile(slot, rest, active));
+            if changed {
+                state.mark_local(world, idx, DirtyFlags::PAINT_DIRTY);
+                if slot == PseudoElement::DetailsContent && is_details {
+                    for child in ui_children(world, idx) {
+                        state.mark_dirty_slot(world, child, DirtyFlags::STYLE_DIRTY);
                     }
                 }
             }
         }
 
-        crate::systems::layout::replaced::sync_node_taffy_style(world, state, idx);
-
-        let box_updates: [(PseudoElement, Option<ComputedStyle>, Option<ComputedStyle>); 2] = {
-            let views = UIWorldViews::new(world);
-            let view = views.tree(state);
-            let is_inline_formatted = state.inline_layout.formats(idx);
-            let owner_in_flex_grid =
-                crate::systems::geometry::stacking::owner_makes_pseudo_flex_or_grid_item(view, idx);
-            let mut slots = PseudoElement::BOXES
-                .into_iter()
-                .zip(boxes_authored)
-                .map(|(slot, authored)| {
-                    let resolved = file_selector_button(view, state, idx, slot, media).or_else(|| {
-                        authored_pseudo_style(view, state, idx, slot, PseudoState::empty(), media, authored)
-                    });
-                    let fits_inline = resolved.as_ref().is_some_and(|style| {
-                        crate::systems::geometry::stacking::pseudo_fits_inline_text_only(style, owner_in_flex_grid)
-                    });
-                    let (generated, inline_pseudo) = if is_inline_formatted && fits_inline {
-                        (None, resolved)
-                    } else {
-                        (resolved, None)
-                    };
-                    (slot, generated, inline_pseudo)
-                });
-            [slots.next().unwrap(), slots.next().unwrap()]
-        };
-        for (slot, generated, inline_pseudo) in box_updates {
+        for GeneratedBoxStyles {
+            slot,
+            generated,
+            inline_pseudo,
+        } in boxes
+        {
             state.reconcile_generated_box(world, idx, slot, generated);
             sync_inline_pseudo_style(world, state, idx, slot, inline_pseudo);
         }
 
-        let (selection_style, placeholder_color) = {
-            let views = UIWorldViews::new(world);
-            let view = views.tree(state);
-            (
-                selection_fragment_style(view, state, idx, media, selection_authored),
-                placeholder_fragment_color(view, state, idx, media, placeholder_authored),
-            )
-        };
         let mut fragment_dirty = false;
         if let Some(entry) = world.get_component_mut::<UIComputedStyle>(idx) {
+            entry.structural_matches = structural;
             if entry.selection_style != selection_style {
                 entry.selection_style = selection_style;
                 fragment_dirty = true;
@@ -659,6 +633,93 @@ fn resolve_dirty_styles(
         super::scroll::invalidate_extents(world, state);
     }
     resolved
+}
+
+/// What a node's new style brings with it, all read from the world as that
+/// style left it.
+struct RestyleEffects {
+    structural: acacia_ui_style::StructuralMatches,
+    collapsed_cells: Vec<Entity>,
+    parts: Vec<PartStyles>,
+    boxes: [GeneratedBoxStyles; 2],
+    selection_style: Option<SelectionStyle>,
+    placeholder_color: Option<acacia_core::Color>,
+}
+
+struct PartStyles {
+    slot: PseudoElement,
+    rest: Option<ComputedStyle>,
+    active: Option<(PseudoState, ComputedStyle)>,
+}
+
+/// The style of the box `slot` generates, or of the inline text that stands
+/// in for the box.
+struct GeneratedBoxStyles {
+    slot: PseudoElement,
+    generated: Option<ComputedStyle>,
+    inline_pseudo: Option<ComputedStyle>,
+}
+
+fn part_styles(
+    view: UITreeView<'_, '_>,
+    state: &MountedUIInstance,
+    node: Entity,
+    media: MediaEnvironment,
+    parts_authored: &[(PseudoElement, bool)],
+) -> Vec<PartStyles> {
+    parts_authored
+        .iter()
+        .map(|&(slot, authored)| {
+            let part_state = view.part_state(node, slot);
+            let rest = authored_pseudo_style(view, state, node, slot, PseudoState::empty(), media, authored);
+            let active = if !part_state.is_empty() {
+                authored_pseudo_style(view, state, node, slot, part_state, media, authored)
+                    .filter(|style| rest.as_ref() != Some(style))
+                    .map(|style| (part_state, style))
+            } else {
+                None
+            };
+            PartStyles { slot, rest, active }
+        })
+        .collect()
+}
+
+fn generated_box_styles(
+    view: UITreeView<'_, '_>,
+    state: &MountedUIInstance,
+    node: Entity,
+    media: MediaEnvironment,
+    boxes_authored: [bool; 2],
+) -> [GeneratedBoxStyles; 2] {
+    let is_inline_formatted = state.inline_layout.formats(node);
+    let owner_in_flex_grid = crate::systems::geometry::stacking::owner_makes_pseudo_flex_or_grid_item(view, node);
+    [0, 1].map(|index| {
+        let slot = PseudoElement::BOXES[index];
+        let resolved = file_selector_button(view, state, node, slot, media).or_else(|| {
+            authored_pseudo_style(
+                view,
+                state,
+                node,
+                slot,
+                PseudoState::empty(),
+                media,
+                boxes_authored[index],
+            )
+        });
+        let fits_inline = resolved.as_ref().is_some_and(|style| {
+            crate::systems::geometry::stacking::pseudo_fits_inline_text_only(style, owner_in_flex_grid)
+        });
+        let (generated, inline_pseudo) = if is_inline_formatted && fits_inline {
+            (None, resolved)
+        } else {
+            (resolved, None)
+        };
+        GeneratedBoxStyles {
+            slot,
+            generated,
+            inline_pseudo,
+        }
+    })
 }
 
 fn selection_fragment_style(

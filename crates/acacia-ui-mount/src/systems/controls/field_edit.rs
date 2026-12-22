@@ -29,7 +29,7 @@ pub fn apply_op(
     control: Entity,
     op: TextFieldOp<'_>,
 ) -> TextFieldChange {
-    let policy = super::text_field_policy(world, state, control);
+    let policy = super::text_field_policy(UIWorldViews::new(world).tree(state), state, control);
     let value = state.direct_text_content(world, control).unwrap_or_default();
     let before = state
         .text_field(world, control)
