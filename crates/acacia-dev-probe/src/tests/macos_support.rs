@@ -233,7 +233,7 @@ fn wait_for_live_editor(socket: &Path, timeout: Duration) {
     let started = Instant::now();
     while started.elapsed() < timeout {
         if socket.exists()
-            && let Ok(value) = live_request(socket, &serde_json::json!({ "api": "agentic.list", "arguments": {} }))
+            && let Ok(value) = live_request(socket, &serde_json::json!({ "api": "list", "arguments": {} }))
             && value["error"].is_null()
         {
             return;
@@ -250,7 +250,7 @@ fn live_run(socket: &Path, operation: &str, arguments: serde_json::Value) -> Res
     let submitted = live_request(
         socket,
         &serde_json::json!({
-            "api": "agentic.run",
+            "api": "run",
             "arguments": { "operation": operation, "args": arguments }
         }),
     )?;
@@ -267,7 +267,7 @@ fn live_run(socket: &Path, operation: &str, arguments: serde_json::Value) -> Res
         std::thread::sleep(Duration::from_millis(10));
         let observed = live_request(
             socket,
-            &serde_json::json!({ "api": "agentic.observe", "arguments": { "jobId": job_id } }),
+            &serde_json::json!({ "api": "observe", "arguments": { "jobId": job_id } }),
         )?;
         if !observed["error"].is_null() {
             return Err(format!("live observe {operation} failed: {observed}"));

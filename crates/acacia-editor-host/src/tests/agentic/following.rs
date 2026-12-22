@@ -117,7 +117,7 @@ impl Gate {
 
     fn run_build_then_create(&self) -> Value {
         let submitted = self.dispatch(
-            "agentic.run",
+            "run",
             json!({"batch":[
                 {"operation":routes::api::BUILD_BUILD_PLAYER,"args":{"target":"web"}},
                 {"operation":"fixture.agentic.create","args":{"name":"After build"}}
@@ -128,7 +128,7 @@ impl Gate {
     }
 
     fn job(&self, id: &Value) -> Value {
-        self.dispatch("agentic.observe", json!({"jobId":id}))["job"].clone()
+        self.dispatch("observe", json!({"jobId":id}))["job"].clone()
     }
 
     fn finished(&self, id: &Value) -> Value {
@@ -179,7 +179,7 @@ fn a_job_step_lasts_as_long_as_its_job_and_reports_how_it_ended() {
 fn cancelling_an_invocation_reaches_the_job_it_follows() {
     let gate = Gate::start();
     let id = gate.run_build_then_create();
-    gate.dispatch("agentic.run", json!({"operation":"jobs.cancel","args":{"jobId":id}}));
+    gate.dispatch("run", json!({"operation":"jobs.cancel","args":{"jobId":id}}));
     gate.cancelled.recv_timeout(WAIT).unwrap();
     let job = gate.finished(&id);
     assert_eq!(job["status"], "cancelled", "{job}");
@@ -228,10 +228,10 @@ fn a_headless_stop_settles_followed_jobs_before_it_is_ready() {
 fn a_pending_reload_cancels_handlers_and_holds_batches_between_steps() {
     let services = fixture();
     let before = services.session().borrow().snapshot().nodes.len();
-    let handler = invoke(&services, "agentic.run", json!({"operation":"fixture.agentic.pending"}));
+    let handler = invoke(&services, "run", json!({"operation":"fixture.agentic.pending"}));
     let batch = invoke(
         &services,
-        "agentic.run",
+        "run",
         json!({"batch":[
             {"operation":"fixture.agentic.create","args":{"name":"First"}},
             {"operation":"fixture.agentic.create","args":{"name":"Second"}}
@@ -259,10 +259,10 @@ fn a_pending_reload_cancels_handlers_and_holds_batches_between_steps() {
 fn a_held_batch_still_answers_cancellation() {
     let services = fixture();
     let before = services.session().borrow().snapshot().nodes.len();
-    let handler = invoke(&services, "agentic.run", json!({"operation":"fixture.agentic.pending"}));
+    let handler = invoke(&services, "run", json!({"operation":"fixture.agentic.pending"}));
     let batch = invoke(
         &services,
-        "agentic.run",
+        "run",
         json!({"batch":[
             {"operation":"fixture.agentic.create","args":{"name":"First"}},
             {"operation":"fixture.agentic.create","args":{"name":"Never"}}

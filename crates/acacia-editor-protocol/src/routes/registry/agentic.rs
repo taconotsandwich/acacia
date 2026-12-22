@@ -2,7 +2,7 @@ route_group! {
     pub enum AgenticRoute;
     pub static ROUTES;
     AGENTIC_LIST => List {
-        api: "agentic.list",
+        api: "list",
         kind: Query,
         binding: crate::routes::RouteBinding::Agentic(AgenticRoute::List),
         description: "List loaded editor operations and optional schemas.",
@@ -19,7 +19,7 @@ route_group! {
         notes: [],
     }
     AGENTIC_RUN => Run {
-        api: "agentic.run",
+        api: "run",
         kind: CommandValue,
         binding: crate::routes::RouteBinding::Agentic(AgenticRoute::Run),
         description: "Submit one editor operation or an ordered batch for execution.",
@@ -38,7 +38,7 @@ route_group! {
         notes: [],
     }
     AGENTIC_OBSERVE => Observe {
-        api: "agentic.observe",
+        api: "observe",
         kind: Query,
         binding: crate::routes::RouteBinding::Agentic(AgenticRoute::Observe),
         description: "Observe an agentic job and stream editor events from a cursor.",

@@ -585,7 +585,7 @@ fn socket_run(stream: &mut UnixStream, reader: &mut BufReader<UnixStream>, reque
         stream,
         reader,
         &json!({
-            "api": "agentic.run",
+            "api": "run",
             "arguments": { "operation": request["api"], "args": request["arguments"] },
         }),
     );
@@ -599,7 +599,7 @@ fn socket_run(stream: &mut UnixStream, reader: &mut BufReader<UnixStream>, reque
         let observed = socket_request(
             stream,
             reader,
-            &json!({ "api": "agentic.observe", "arguments": { "jobId": job_id } }),
+            &json!({ "api": "observe", "arguments": { "jobId": job_id } }),
         );
         assert!(observed["error"].is_null(), "socket observe error: {observed}");
         job = observed["value"]["job"].clone();

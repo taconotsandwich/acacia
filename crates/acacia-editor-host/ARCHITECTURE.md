@@ -69,9 +69,9 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Invariants and decisions
 
-1. A query route never reaches the session: `SnapshotQueryRouter` holds no path
-   to an `EditorSession`, so it can answer while the session is busy and cannot
-   disturb it.
+1. In-process queries use `SnapshotQueryRouter` (no `EditorSession` path)
+   and answer while busy. `SessionHandle::start_control` accepts only socket
+   verbs (`list`, `run`, `observe`, `agentic.session`, `agentic.stop`).
 2. The session publishes its snapshot before a reply is sent, so a query issued
    after a command's reply observes that command.
 3. The session thread owns every mutation and the final drop; with `run_frames`

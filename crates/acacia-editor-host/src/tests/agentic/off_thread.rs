@@ -31,7 +31,7 @@ fn a_stuck_session_still_observes_and_cancels_over_its_socket() {
     let before = handle.read().snapshot.nodes.len();
     let submitted = exchange(
         &mut stream,
-        "agentic.run",
+        "run",
         json!({"batch":[
             {"operation":"fixture.agentic.pending"},
             {"operation":"fixture.agentic.create","args":{"name":"Never"}}
@@ -53,15 +53,15 @@ fn a_stuck_session_still_observes_and_cancels_over_its_socket() {
     // A request reaching the session thread would wait out its 10 second
     // deadline here, and fail.
     let asked = Instant::now();
-    let observed = exchange(&mut stream, "agentic.observe", json!({"jobId":id}));
+    let observed = exchange(&mut stream, "observe", json!({"jobId":id}));
     assert_eq!(observed["job"]["cancellationRequested"], false);
     let session = exchange(&mut stream, "agentic.session", json!({}));
     assert_eq!(session["mode"], "headless");
-    let status = exchange(&mut stream, "agentic.run", json!({"operation":"session.status"}));
+    let status = exchange(&mut stream, "run", json!({"operation":"session.status"}));
     assert_eq!(status["result"]["value"]["mode"], "headless", "{status}");
     let cancelled = exchange(
         &mut stream,
-        "agentic.run",
+        "run",
         json!({"operation":"jobs.cancel","args":{"jobId":id}}),
     );
     assert_eq!(cancelled["jobId"], id);
@@ -72,7 +72,7 @@ fn a_stuck_session_still_observes_and_cancels_over_its_socket() {
     stuck.join().unwrap();
     let deadline = Instant::now() + Duration::from_secs(30);
     let job = loop {
-        let job = exchange(&mut stream, "agentic.observe", json!({"jobId":id}))["job"].clone();
+        let job = exchange(&mut stream, "observe", json!({"jobId":id}))["job"].clone();
         if !matches!(job["status"].as_str(), Some("queued" | "running")) {
             break job;
         }
@@ -89,11 +89,11 @@ fn a_stuck_session_still_observes_and_cancels_over_its_socket() {
 #[test]
 fn cancelling_a_finished_job_only_reports_it() {
     let services = fixture();
-    let submitted = invoke(&services, "agentic.run", json!({"operation":"fixture.agentic.fail"}));
+    let submitted = invoke(&services, "run", json!({"operation":"fixture.agentic.fail"}));
     let finished = finish(&services, serde_json::to_value(submitted.value).unwrap());
     let answer = invoke(
         &services,
-        "agentic.run",
+        "run",
         json!({"operation":"jobs.cancel","args":{"jobId":finished["jobId"]}}),
     );
     let answer = serde_json::to_value(answer.value).unwrap();
@@ -102,7 +102,7 @@ fn cancelling_a_finished_job_only_reports_it() {
     assert!(
         !invoke(
             &services,
-            "agentic.run",
+            "run",
             json!({"operation":"jobs.cancel","args":{"jobId":"no-such-job"}}),
         )
         .is_success()
@@ -111,7 +111,7 @@ fn cancelling_a_finished_job_only_reports_it() {
 }
 
 fn status(services: &Rc<EditorServices>) -> Value {
-    let answer = invoke(services, "agentic.run", json!({"operation":"session.status"}));
+    let answer = invoke(services, "run", json!({"operation":"session.status"}));
     assert!(answer.is_success(), "{answer:?}");
     let job = serde_json::to_value(answer.value).unwrap();
     assert_eq!(job["status"], "succeeded", "nothing to wait for");
@@ -137,7 +137,7 @@ fn session_status_says_when_the_session_can_take_work() {
     assert_eq!(ready["activeJobs"], 0);
 
     // An invocation does not hold the session back, a build does.
-    let pending = invoke(&services, "agentic.run", json!({"operation":"fixture.agentic.pending"}));
+    let pending = invoke(&services, "run", json!({"operation":"fixture.agentic.pending"}));
     assert_eq!(status(&services)["ready"], true);
     let build = services
         .session()
@@ -160,13 +160,13 @@ fn session_status_says_when_the_session_can_take_work() {
     let revision = reloading["worldRevision"].clone();
     let job = invoke(
         &services,
-        "agentic.run",
+        "run",
         json!({"operation":"jobs.cancel","args":{"jobId":serde_json::to_value(pending.value).unwrap()["jobId"]}}),
     );
     finish(&services, serde_json::to_value(job.value).unwrap());
     let matched = invoke(
         &services,
-        "agentic.run",
+        "run",
         json!({"batch":[{"operation":"fixture.agentic.create","args":{"name":"Fresh"}}],"expectRevision":revision}),
     );
     let matched = finish(&services, serde_json::to_value(matched.value).unwrap());
@@ -194,11 +194,7 @@ fn a_session_is_idle_only_with_no_request_and_no_work() {
     exchange(&mut stream, "agentic.session", json!({}));
     assert!(handle.idle_for().unwrap() < rest, "a request resets it");
 
-    exchange(
-        &mut stream,
-        "agentic.run",
-        json!({"operation":"fixture.agentic.pending"}),
-    );
+    exchange(&mut stream, "run", json!({"operation":"fixture.agentic.pending"}));
     std::thread::sleep(rest);
     assert!(handle.idle_for().unwrap() < rest, "work under way is not idle");
 

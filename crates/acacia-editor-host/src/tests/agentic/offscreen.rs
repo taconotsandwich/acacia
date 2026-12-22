@@ -4,7 +4,7 @@ use acacia_editor_protocol::routes::api;
 fn capture(services: &Rc<EditorServices>, operation: &str) -> Value {
     let submitted = invoke(
         services,
-        "agentic.run",
+        "run",
         json!({"operation":operation,"args":{"width":64,"height":48},"maxBytes":1048576}),
     );
     assert!(submitted.is_success(), "{submitted:?}");
@@ -25,7 +25,7 @@ fn a_session_with_no_device_says_so_at_each_capture_and_keeps_working() {
     }
     let other = invoke(
         &services,
-        "agentic.run",
+        "run",
         json!({"operation":"fixture.agentic.create","args":{"name":"Still works"}}),
     );
     let other = finish(&services, serde_json::to_value(other.value).unwrap());

@@ -36,7 +36,7 @@ fn lamp_manifest(_project: &Path) -> Result<DescriptorManifest, Box<dyn std::err
 }
 
 /// A freshly started editor that knows the lamp component, for every project
-/// it opens. `editor.run` reaches it as an `agentic.run` request; it runs the
+/// it opens. `editor.run` reaches it as a `run` request; it runs the
 /// operation at once and answers with the route's reply, where a real host would
 /// queue the operation on its invocation runner.
 fn lamp_editor() -> impl FnMut(&str) -> String {
@@ -47,7 +47,7 @@ fn lamp_editor() -> impl FnMut(&str) -> String {
     session.set_component_manifest(lamp_manifest(Path::new("")).unwrap());
     move |line: &str| {
         let request: Value = serde_json::from_str(line).unwrap();
-        assert_eq!(request["api"], "agentic.run", "{request}");
+        assert_eq!(request["api"], "run", "{request}");
         let run = &request["arguments"];
         let route = json!({ "api": run["operation"], "arguments": run["args"] });
         dispatch_session_line(&host, &mut session, &route.to_string()).json

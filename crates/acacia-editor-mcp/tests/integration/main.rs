@@ -85,7 +85,7 @@ async fn stdio_process_forwards_tools_rejects_restarted_session_and_exits_on_eof
         )
         .await;
     let value = tool_value(&reply["result"]);
-    assert_eq!(value["request"]["api"], "agentic.run");
+    assert_eq!(value["request"]["api"], "run");
     assert_eq!(
         value["request"]["arguments"],
         json!({"operation":api::WORLD_SELECTION_SET,"args":arguments})

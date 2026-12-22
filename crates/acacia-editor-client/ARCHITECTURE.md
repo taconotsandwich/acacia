@@ -14,9 +14,9 @@ Package: none. Zone: tooling.
 - Finds the session to talk to: from an explicit socket, or from the
   registrations a project keeps under `sessions_dir`.
 - Refuses an endpoint another user serves before sending it anything.
-- Holds no route logic: it knows only which routes are queries
-  (`route_spec` / `agentic_route_spec` and `RouteKind::Query`) and the
-  `agentic.*` routes it drives itself.
+- Holds no route logic: it knows only which socket verbs are queries
+  (`agentic_route_spec` and `RouteKind::Query`) and the `list`, `run`,
+  `observe` and `agentic.session` / `agentic.stop` verbs it sends.
 
 ## Layout
 
@@ -41,7 +41,7 @@ the project's sessions directory, keeps those whose mode, session and
 canonical project match, and probes each with `agentic.session` under a
 two-second timeout; exactly one match is required. A targeted `invoke`
 first asks `agentic.session`, pins the first session identity it sees and
-fails if a later answer names a different one. `agentic.observe` with a
+fails if a later answer names a different one. `observe` with a
 `waitMs` becomes a loop of short observations until the job page is
 terminal, events or a gap arrive, or the deadline passes;
 `MAX_OBSERVE_WAIT_MS` bounds the wait.
@@ -57,6 +57,8 @@ terminal, events or a gap arrive, or the deadline passes;
    credentials must name the current user (`verify_peer`).
 4. The socket is async so an MCP service loop keeps answering pings while
    the editor works on a long request.
+5. `EditorClient::request` accepts only `AgenticRoute` socket verbs and
+   rejects plain routes with `UnsupportedSocketVerb` before connecting.
 
 ## Dependencies
 

@@ -114,7 +114,7 @@ fn a_bake_leaves_the_session_free_and_reports_through_its_job() {
     bakes.entered.recv_timeout(WAIT).unwrap();
     assert_eq!(bakes.job(id).status, EditorJobStatus::Running);
     // The session answers something else while the bake holds.
-    bakes.dispatch("agentic.list", json!({"query":"fixture"}));
+    bakes.dispatch("list", json!({"query":"fixture"}));
 
     bakes.release.send(Ok(report())).unwrap();
     let job = bakes.finished(id);

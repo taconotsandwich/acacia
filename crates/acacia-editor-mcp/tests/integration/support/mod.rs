@@ -72,12 +72,12 @@ async fn serve_connection(stream: tokio::net::UnixStream, connection: usize, ide
             json!({ "mode": "live", "session": identity, "project": null })
         } else if request["arguments"]["operation"] == "fixture.async" {
             json!({"jobId":"fixture:1","status":"queued","cancellationRequested":false})
-        } else if request["api"] == "agentic.observe" && request["arguments"]["jobId"] == "fixture:1" {
+        } else if request["api"] == "observe" && request["arguments"]["jobId"] == "fixture:1" {
             json!({"events":[],"cursor":"fixture:2","gap":false,"job":{"jobId":"fixture:1","status":"succeeded","cancellationRequested":false,"result":{"value":{"pngBase64":PNG}}}})
         } else if let Some(status) = request["arguments"]["jobId"]
             .as_str()
             .and_then(|id| id.strip_prefix("fixture:"))
-            .filter(|_| request["api"] == "agentic.observe")
+            .filter(|_| request["api"] == "observe")
         {
             json!({"events":[],"cursor":"fixture:3","gap":false,"job":{"jobId":request["arguments"]["jobId"],"status":status,"cancellationRequested":false,"result":{"error":{"code":"fixture","message":"Expected failure"}}}})
         } else if request["arguments"]["operation"] == api::VIEWPORT_RENDER_FRAME {

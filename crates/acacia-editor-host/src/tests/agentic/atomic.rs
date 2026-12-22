@@ -20,7 +20,7 @@ fn names(services: &Rc<EditorServices>) -> Vec<String> {
 }
 
 fn run(services: &Rc<EditorServices>, arguments: Value) -> Value {
-    let submitted = invoke(services, "agentic.run", arguments);
+    let submitted = invoke(services, "run", arguments);
     assert!(submitted.is_success(), "{submitted:?}");
     finish(services, serde_json::to_value(submitted.value).unwrap())
 }
@@ -49,7 +49,7 @@ fn a_successful_atomic_batch_lands_in_one_tick_as_one_undo_step() {
     let before = names(&services);
     let submitted = invoke(
         &services,
-        "agentic.run",
+        "run",
         json!({"batch":[create("First"),create("Second")],"atomic":true}),
     );
     // One pump ran both steps; a plain batch takes one tick for each.
@@ -130,7 +130,7 @@ fn a_tool_that_awaits_fails_the_batch_and_never_continues() {
     );
     assert_eq!(job["result"]["error"]["code"], "not_atomic", "{job}");
     for _ in 0..8 {
-        invoke(&services, "agentic.list", json!({"limit":1}));
+        invoke(&services, "list", json!({"limit":1}));
     }
     assert_eq!(names(&services), before);
     services.shutdown_with_host();
@@ -148,7 +148,7 @@ fn routes_that_cannot_be_undone_are_refused_before_anything_runs() {
     ] {
         let submitted = invoke(
             &services,
-            "agentic.run",
+            "run",
             json!({"batch":[create("Never"),{"operation":operation}],"atomic":true}),
         );
         assert!(!submitted.is_success(), "{operation}");
@@ -181,8 +181,8 @@ fn a_tool_calling_a_route_that_cannot_be_undone_fails_the_batch() {
 fn an_old_revision_is_a_conflict_and_the_current_one_runs() {
     let services = fixture();
     // Events are sampled as a request is delivered.
-    invoke(&services, "agentic.list", json!({"limit":1}));
-    let page = invoke(&services, "agentic.observe", json!({"topic":"world.changed"}));
+    invoke(&services, "list", json!({"limit":1}));
+    let page = invoke(&services, "observe", json!({"topic":"world.changed"}));
     let page = serde_json::to_value(page.value).unwrap();
     let revision = page["events"].as_array().unwrap().last().unwrap()["data"]["revision"]
         .as_u64()

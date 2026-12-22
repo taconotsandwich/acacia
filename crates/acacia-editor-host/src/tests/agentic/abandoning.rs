@@ -48,7 +48,7 @@ fn stubborn_services() -> (Rc<EditorServices>, Rc<Stubborn>) {
 fn run_stubborn(services: &Rc<EditorServices>) -> Value {
     let submitted = invoke(
         services,
-        "agentic.run",
+        "run",
         json!({"batch":[
             {"operation":"fixture.stubborn"},
             {"operation":"fixture.stubborn"}
@@ -61,7 +61,7 @@ fn run_stubborn(services: &Rc<EditorServices>) -> Value {
 fn settled(services: &Rc<EditorServices>, submitted: &Value) -> Value {
     let deadline = Instant::now() + Duration::from_secs(5);
     loop {
-        let response = invoke(services, "agentic.observe", json!({"jobId":submitted["jobId"]}));
+        let response = invoke(services, "observe", json!({"jobId":submitted["jobId"]}));
         let job = serde_json::to_value(response.value).unwrap()["job"].clone();
         if !matches!(job["status"].as_str(), Some("queued" | "running")) {
             return job;
@@ -77,7 +77,7 @@ fn an_invocation_that_ignores_cancellation_is_abandoned_after_its_grace() {
     let submitted = run_stubborn(&services);
     invoke(
         &services,
-        "agentic.run",
+        "run",
         json!({"operation":"jobs.cancel","args":{"jobId":submitted["jobId"]}}),
     );
     let job = settled(&services, &submitted);

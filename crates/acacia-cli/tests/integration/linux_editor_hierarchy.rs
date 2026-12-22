@@ -122,11 +122,7 @@ fn control_request(socket: &Path, api: &str, arguments: Value) -> Value {
 }
 
 fn control_call(socket: &Path, operation: &str, arguments: Value) -> Result<Value, String> {
-    let submitted = control_request(
-        socket,
-        "agentic.run",
-        json!({ "operation": operation, "args": arguments }),
-    );
+    let submitted = control_request(socket, "run", json!({ "operation": operation, "args": arguments }));
     if !submitted["error"].is_null() {
         return Err(format!("editor request {operation} failed: {submitted}"));
     }
@@ -138,7 +134,7 @@ fn control_call(socket: &Path, operation: &str, arguments: Value) -> Result<Valu
             return Err(format!("editor request {operation} timed out: {job}"));
         }
         std::thread::sleep(Duration::from_millis(10));
-        let observed = control_request(socket, "agentic.observe", json!({ "jobId": job_id }));
+        let observed = control_request(socket, "observe", json!({ "jobId": job_id }));
         if !observed["error"].is_null() {
             return Err(format!("observe {operation} failed: {observed}"));
         }

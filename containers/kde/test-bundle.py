@@ -33,7 +33,7 @@ with log_path.open("wb") as log:
             client.sendall(
                 json.dumps(
                     {
-                        "api": "agentic.run",
+                        "api": "run",
                         "arguments": {"operation": "Acacia.Editor.Headless.Snapshot", "args": {}},
                     }
                 ).encode()
@@ -50,7 +50,7 @@ with log_path.open("wb") as log:
                     raise TimeoutError(job)
                 time.sleep(0.01)
                 client.sendall(
-                    json.dumps({"api": "agentic.observe", "arguments": {"jobId": job_id}}).encode() + b"\n"
+                    json.dumps({"api": "observe", "arguments": {"jobId": job_id}}).encode() + b"\n"
                 )
                 observed = json.loads(reader.readline())
                 if observed.get("error") is not None:
