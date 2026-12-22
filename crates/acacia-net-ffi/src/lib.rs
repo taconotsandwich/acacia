@@ -91,8 +91,9 @@ pub use quic::{
     acacia_net_quic_host_authenticated, acacia_net_quic_listen_authenticated,
 };
 pub use session::{
-    acacia_net_authenticated_abi, acacia_net_authenticated_identity, acacia_net_connections, acacia_net_disconnect,
-    acacia_net_local_client_id, acacia_net_session_stats, acacia_net_session_status, acacia_net_stop,
+    acacia_net_authenticated_abi, acacia_net_authenticated_identity, acacia_net_bound_endpoints,
+    acacia_net_connections, acacia_net_disconnect, acacia_net_local_client_id, acacia_net_session_stats,
+    acacia_net_session_status, acacia_net_stop,
 };
 #[cfg(feature = "quic")]
 pub use standalone::{FfiStandaloneQuicServer, acacia_net_standalone_create_quic_server_authenticated};
@@ -122,6 +123,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_net_acknowledge_input,
         acacia_net_authenticated_abi,
         acacia_net_authenticated_identity,
+        acacia_net_bound_endpoints,
         acacia_net_broadcast_bytes,
         acacia_net_connections,
         acacia_net_disconnect,

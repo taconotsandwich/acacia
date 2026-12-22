@@ -119,4 +119,92 @@ public sealed partial class NetworkingIntegrationTests
         server.StartServer(NetworkServerOptions.WebSocket(first, NewAuthenticator()));
         Assert.True(server.IsServer);
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void BoundEndpoints_NameEveryListenerInOrderWhileAServerRuns(bool asHost)
+    {
+        if (!NativeAvailable)
+            return;
+
+        ushort first = (ushort)PickFreePort();
+        ushort second;
+        using (var taken = new TcpListener(IPAddress.Loopback, first))
+        {
+            taken.Start();
+            second = PickFreePort();
+        }
+        using var identity = QuicLocalDevelopmentIdentity.Generate();
+        using var server = new NativeNetworkHarness();
+        NetworkServerOptions options = NetworkServerOptions.Listen(
+            NewAuthenticator(),
+            NetworkListener.WebSocket(first, path: "/a,b\tc"),
+            NetworkListener.Quic(first, identity.ServerIdentity, "127.0.0.1"),
+            NetworkListener.WebSocket(second, security: WebSocketServerSecurity.Tls(identity.ServerIdentity))
+        );
+        Assert.Empty(server.Invoke(session => session.BoundEndpoints));
+
+        server.Invoke(session =>
+        {
+            if (asHost)
+                session.StartHost(options);
+            else
+                session.StartServer(options);
+            return true;
+        });
+
+        NetworkEndpoint[] expected =
+        [
+            NetworkEndpoint.WebSocket("127.0.0.1", first, "/a,b\tc"),
+            NetworkEndpoint.Quic("127.0.0.1", first),
+            NetworkEndpoint.WebSocket("127.0.0.1", second, secure: true),
+        ];
+        Assert.Equal(expected, server.Invoke(session => session.BoundEndpoints));
+        server.Stop();
+        Assert.Empty(server.Invoke(session => session.BoundEndpoints));
+    }
+
+    [Fact]
+    public void BoundEndpoints_OfTheDefaultSessionAreReadThroughNetwork()
+    {
+        if (!NativeAvailable)
+            return;
+
+        SessionManager.ResetDefault(null);
+        Assert.Empty(Network.BoundEndpoints);
+        Assert.False(SessionManager.TryGetExistingDefault(out _));
+
+        ushort port = (ushort)PickFreePort();
+        SessionManager.ResetDefault(NetSession.CreateStandalone());
+        try
+        {
+            Network.StartServer(WebSocketServer(port, path: "/game"));
+
+            Assert.Equal([NetworkEndpoint.WebSocket("127.0.0.1", port, "/game")], Network.BoundEndpoints);
+            Network.Stop();
+            Assert.Empty(Network.BoundEndpoints);
+        }
+        finally
+        {
+            SessionManager.ResetDefault(null);
+        }
+    }
+
+    [Fact]
+    public void BoundEndpoints_AreEmptyForAClientAndRefusedAfterDispose()
+    {
+        if (!NativeAvailable)
+            return;
+
+        ushort port = (ushort)PickFreePort();
+        using var server = new NativeNetworkHarness();
+        server.StartServer(WebSocketServer(port));
+        NetSession client = NetSession.Create();
+        client.StartClient(WebSocketClient(NetworkEndpoint.WebSocket("127.0.0.1", port)));
+
+        Assert.Empty(client.BoundEndpoints);
+        client.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => client.BoundEndpoints);
+    }
 }

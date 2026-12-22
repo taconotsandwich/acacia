@@ -4490,6 +4490,7 @@ uint32_t acacia_net_managed_validator_revoke(uint64_t validator_lease);
 uint32_t acacia_net_authenticated_identity(uint64_t conn, acacia_ffi_authenticated_identity* out_identity);
 uint32_t acacia_net_disconnect(uint64_t conn);
 uint32_t acacia_net_connections(uint64_t* buf, int32_t buf_capacity, int32_t* out_count);
+int32_t acacia_net_bound_endpoints(uint8_t* out_buf, int32_t buf_len);
 uint32_t acacia_net_register_send(uint64_t type_id, uint8_t channel);
 uint32_t acacia_net_register_recv(uint64_t type_id, uint8_t channel);
 uint32_t acacia_net_send_bytes(uint64_t conn, uint64_t type_id, uint8_t channel, const uint8_t* bytes_ptr, int32_t bytes_len);

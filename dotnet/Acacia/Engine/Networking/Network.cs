@@ -52,6 +52,14 @@ public static partial class Network
             ? session.Connections
             : Array.Empty<ConnectionId>();
 
+    /// <summary>
+    /// What the default session listens on, in listener order, each endpoint with the port the system gave it. Empty
+    /// while no server or host runs, and in a browser build.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The engine refused the read.</exception>
+    public static IReadOnlyList<NetworkEndpoint> BoundEndpoints =>
+        SessionManager.TryGetExistingDefault(out NetSession? session) ? session.BoundEndpoints : [];
+
     /// <summary>Retrieves the validated join-ticket principal for an accepted client.</summary>
     public static bool TryGetAuthenticatedIdentity(ConnectionId client, out JoinTicketIdentity? identity) =>
         TryGetAuthenticatedIdentityFromExistingSession(client, out identity);

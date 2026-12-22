@@ -164,6 +164,132 @@ fn local_client_id_distinguishes_two_clients_with_same_local_link_id() {
 }
 
 // ---------------------------------------------------------------------------
+// acacia_net_bound_endpoints copies out what the server or host listens on.
+// ---------------------------------------------------------------------------
+
+/// Start a server with `listeners` in the world of `app`.
+#[cfg(feature = "websocket")]
+fn start_server(app: &App, listeners: Vec<acacia_net::NetworkListener>) {
+    let key = acacia_net::JoinTicketSigningKey::from_bytes(1, &[7; 32]).expect("a signing key");
+    let validation = acacia_net::JoinTicketValidationOptions::new("bound-endpoints");
+    let authenticator = acacia_net::JoinTicketAuthenticator::new(key, validation).expect("an authenticator");
+    let options = acacia_net::NetworkServerOptions::new(listeners, authenticator).expect("server options");
+    app.world
+        .resource::<NetSession>()
+        .start_server_with_options(options, Duration::from_secs(10))
+        .expect("the server starts");
+}
+
+#[cfg(feature = "websocket")]
+fn websocket_listener(path: &str) -> acacia_net::NetworkListener {
+    let security = acacia_net::WebSocketServerSecurity::local_development();
+    acacia_net::NetworkListener::websocket(addr(0), path, security).expect("a listener")
+}
+
+/// The port of each endpoint the session in the world of `app` listens on.
+#[cfg(feature = "websocket")]
+fn bound_ports(app: &App) -> Vec<u16> {
+    let bound = app.world.resource::<NetSession>().bound_endpoints();
+    bound.iter().map(acacia_net::NetworkEndpoint::port).collect()
+}
+
+#[test]
+fn bound_endpoints_are_empty_without_a_server() {
+    let mut app = App::new();
+    app.add_plugin(NetPlugin::new().same_thread());
+    enter_world(&mut app.world, |_| {
+        assert_eq!(call_bound_endpoints(&mut []), 0, "{}", read_error());
+    })
+    .expect("no world is bound");
+}
+
+#[cfg(feature = "websocket")]
+#[test]
+fn bound_endpoints_are_written_only_when_the_buffer_holds_them_all() {
+    let mut app = App::new();
+    app.add_plugin(NetPlugin::new().same_thread());
+    start_server(&app, vec![websocket_listener("/game")]);
+    let expected = format!("ws://127.0.0.1:{}/game", bound_ports(&app)[0]);
+
+    enter_world(&mut app.world, |_| {
+        let length = expected.len() as i32;
+        assert_eq!(call_bound_endpoints(&mut []), length, "{}", read_error());
+
+        let mut short = vec![0xAA; expected.len() - 1];
+        assert_eq!(call_bound_endpoints(&mut short), length);
+        assert!(
+            short.iter().all(|byte| *byte == 0xAA),
+            "a short buffer is left as it was"
+        );
+
+        let mut text = vec![0; expected.len()];
+        assert_eq!(call_bound_endpoints(&mut text), length);
+        assert_eq!(std::str::from_utf8(&text), Ok(expected.as_str()));
+
+        assert_eq!(ffi::acacia_net_stop(), StatusCode::Ok as u32, "{}", read_error());
+        assert_eq!(call_bound_endpoints(&mut []), 0, "a stopped server listens on nothing");
+    })
+    .expect("no world is bound");
+}
+
+#[cfg(all(feature = "quic", feature = "websocket"))]
+#[test]
+fn bound_endpoints_are_separated_by_newlines_in_listener_order() {
+    let mut app = App::new();
+    app.add_plugin(NetPlugin::new().same_thread());
+    let identity = QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
+    let quic = acacia_net::NetworkListener::quic(addr(0), identity.server_identity());
+    let listeners = vec![websocket_listener("/a,b"), quic, websocket_listener("/")];
+    start_server(&app, listeners);
+    let ports = bound_ports(&app);
+    let expected = format!(
+        "ws://127.0.0.1:{}/a,b\nquic://127.0.0.1:{}\nws://127.0.0.1:{}/",
+        ports[0], ports[1], ports[2]
+    );
+
+    enter_world(&mut app.world, |_| {
+        let mut text = vec![0; expected.len()];
+        assert_eq!(
+            call_bound_endpoints(&mut text),
+            expected.len() as i32,
+            "{}",
+            read_error()
+        );
+        assert_eq!(std::str::from_utf8(&text), Ok(expected.as_str()));
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn bound_endpoints_report_a_failed_call_apart_from_an_empty_answer() {
+    acacia_error_clear();
+    assert_eq!(call_bound_endpoints(&mut []), i32::MIN);
+    assert!(read_error().contains("world pointer not set"), "{}", read_error());
+
+    enter_world(&mut acacia_ecs::World::new(), |_| {
+        assert_eq!(call_bound_endpoints(&mut []), i32::MIN);
+        assert!(
+            read_error().contains("NetSession resource not installed"),
+            "{}",
+            read_error()
+        );
+    })
+    .expect("no world is bound");
+
+    let mut app = App::new();
+    app.add_plugin(NetPlugin::new().same_thread());
+    enter_world(&mut app.world, |_| {
+        let mut text = [0u8; 1];
+        // SAFETY: a negative length is refused before the buffer is touched.
+        let refused = unsafe { ffi::acacia_net_bound_endpoints(text.as_mut_ptr(), -1) };
+        assert_eq!(refused, i32::MIN);
+        assert!(read_error().contains("out_buf"), "{}", read_error());
+    })
+    .expect("no world is bound");
+    acacia_error_clear();
+}
+
+// ---------------------------------------------------------------------------
 // 10 concurrent `connect(addr)` calls return the same ConnectionId.
 // ---------------------------------------------------------------------------
 

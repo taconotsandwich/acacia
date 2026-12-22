@@ -37,6 +37,7 @@ internal static class NativeLibraryResolver
         "acacia_net_quic_connect_pinned_certificate_authenticated",
         "acacia_net_quic_generate_local_development_identity",
         "acacia_net_disconnect",
+        "acacia_net_bound_endpoints",
         "acacia_net_connections",
         "acacia_net_register_send",
         "acacia_net_register_recv",

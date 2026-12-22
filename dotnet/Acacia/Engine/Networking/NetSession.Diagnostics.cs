@@ -124,6 +124,24 @@ public sealed partial class NetSession
     }
 
     /// <summary>
+    /// What this session listens on, in listener order, each endpoint with the port the system gave it. Empty while
+    /// no server or host runs, and in a browser build.
+    /// </summary>
+    /// <exception cref="ObjectDisposedException">The session is disposed.</exception>
+    /// <exception cref="InvalidOperationException">The engine refused the read.</exception>
+    public IReadOnlyList<NetworkEndpoint> BoundEndpoints
+    {
+        get
+        {
+            ThrowIfDisposed();
+            if (!TryEnterNetworkOperation(out NetworkOperationAdmission admission))
+                return [];
+            using (admission)
+                return IsServer && _backend is NativeNetBackend native ? native.BoundEndpoints() : [];
+        }
+    }
+
+    /// <summary>
     /// Retrieves the validated join-ticket principal bound to an accepted
     /// client connection. The identity is available before
     /// <see cref="ClientConnected"/> runs and disappears on disconnect.

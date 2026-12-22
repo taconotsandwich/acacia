@@ -21,7 +21,7 @@ Package: `acacia-networking`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `src/lib.rs` | The `Ffi*` value types, `net_status`, `AUTHENTICATED_ABI`, `FfiJoinTicketValidator`, the `domain_ffi_exports!` table |
-| `session`, `messaging` | Stop, status, stats, connections, disconnect; message registration, send, broadcast, the raw inbox, RPC envelopes |
+| `session`, `messaging` | Stop, status, stats, bound endpoints, connections, disconnect; message registration, send, broadcast, the raw inbox, RPC envelopes |
 | `ecs_ir`, `identity`, `interest` | The replication bridge; entity lookup, ownership and peer readiness; interest tracking and subscriptions |
 | `script_rpc`, `input`, `clock` | Managed RPC sends; input acknowledgement; `FfiNetworkTime` |
 | `server`, `authority`, `validator` | `acacia_net_server_start`; `start_authority`, shared by the server starts; `ManagedValidatorLease`, the managed join-ticket callback |

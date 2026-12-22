@@ -546,6 +546,24 @@ internal sealed partial class NativeNetBackend : INetBackend
         ArgumentNullException.ThrowIfNull(options.Authenticator);
     }
 
+    /// <summary>What the server or host listens on, in listener order. Empty when none runs.</summary>
+    internal IReadOnlyList<NetworkEndpoint> BoundEndpoints()
+    {
+        const string Failure = "Failed to read the bound network endpoints";
+        string? text = NativeText.ReadOptional(NativeMethods.acacia_net_bound_endpoints, Failure);
+        if (string.IsNullOrEmpty(text))
+            return [];
+        // No listener path holds a line break, and any other character can be in one.
+        string[] lines = text.Split('\n');
+        var endpoints = new NetworkEndpoint[lines.Length];
+        for (int index = 0; index < lines.Length; index++)
+        {
+            if (!NetworkEndpoint.TryReadBound(lines[index], out endpoints[index]))
+                throw new InvalidOperationException($"{Failure}: endpoint {index} is not in the text form");
+        }
+        return Array.AsReadOnly(endpoints);
+    }
+
     private void StartAuthority(NetworkServerOptions options, bool hostMode)
     {
         ValidateServerOptions(options, Kind);

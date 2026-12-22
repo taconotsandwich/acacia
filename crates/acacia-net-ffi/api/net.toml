@@ -576,6 +576,17 @@ params = [
 doc = "Snapshot the currently-known connection list."
 
 [[functions]]
+name = "acacia_net_bound_endpoints"
+returns = "i32"
+library = "acacia_net"
+targets = "native"
+params = [
+    { name = "out_buf", type = "*mut u8" },
+    { name = "buf_len", type = "i32" },
+]
+doc = "Copy the text form of every endpoint the server or host listens on, separated by newlines."
+
+[[functions]]
 name = "acacia_net_register_send"
 returns = "u32"
 library = "acacia_net"

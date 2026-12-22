@@ -32935,6 +32935,30 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING
+    /// <summary>Copy the text form of every endpoint the server or host listens on, separated by newlines.</summary>
+    [LibraryImport(NetLibName, EntryPoint = "acacia_net_bound_endpoints")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_net_bound_endpoints_native(IntPtr out_buf, int buf_len);
+
+    internal static int acacia_net_bound_endpoints(IntPtr out_buf, int buf_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_net_bound_endpoints_native(out_buf, buf_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_net_bound_endpoints_native(out_buf, buf_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_net_bound_endpoints", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING
     /// <summary>Declare that the local app sends messages with the given id on the given channel.</summary>
     [LibraryImport(NetLibName, EntryPoint = "acacia_net_register_send")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

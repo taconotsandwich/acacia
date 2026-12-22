@@ -2619,6 +2619,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
         fn acacia_net_authenticated_identity();
         #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
+        fn acacia_net_bound_endpoints();
+        #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
         fn acacia_net_broadcast_bytes();
         #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
         fn acacia_net_connections();
@@ -6787,6 +6789,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_net_authenticated_abi as *const () as usize);
     #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
     black_box(acacia_net_authenticated_identity as *const () as usize);
+    #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
+    black_box(acacia_net_bound_endpoints as *const () as usize);
     #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
     black_box(acacia_net_broadcast_bytes as *const () as usize);
     #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
