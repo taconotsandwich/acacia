@@ -52,7 +52,7 @@ web-audio-input-state: web-fixture-wasm-bindgen
 
 # Export a Web game through the shipped CLI, validate its bundle contracts, and render a frame in Chrome.
 [private, group("gpu")]
-[metadata("id=web.cli-export", "timeout=1800", "host=web", "probe=chrome-for-testing,gpu-adapter-any", "resource=gpu,acacia-cli-bin", "kind=libtest", "needs=chrome-for-testing", "packages=acacia-rendering2d,acacia-window")]
+[metadata("id=web.cli-export", "timeout=1800", "host=web", "probe=chrome-for-testing,gpu-adapter-any", "resource=gpu,acacia-cli-bin", "kind=libtest", "needs=chrome-for-testing", "packages=acacia-rendering2d")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
