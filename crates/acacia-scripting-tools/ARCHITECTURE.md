@@ -14,6 +14,7 @@ Package: none. Zone: runtime.
   included, is part of the contract.
 - Owns the route-name rule (`is_valid_name`, `validate_name`): 1 to 160
   ASCII letters, digits, dots, underscores or hyphens.
+- Owns `RouteScope`, which the engine's routes and script routes share.
 - Holds no transport, no job store and no `unsafe` code
   (`#![forbid(unsafe_code)]`).
 
@@ -49,9 +50,14 @@ Package: none. Zone: runtime.
 2. Descriptors, calls and errors reject unknown fields, so a language
    that drifts from the shapes fails to decode instead of losing data.
 3. `tests/fixtures/provider_messages.json` is the contract in bytes. The
-   C# side reads the same file in `AgenticToolTests`
-   (`dotnet/Acacia/Editor/Tests/AgenticToolTests.cs`), which keeps both
+   C# side reads the same file in `RouteTests`
+   (`dotnet/Acacia/Editor/Tests/RouteTests.cs`), which keeps both
    languages reading and writing the same messages.
+4. `tests/fixtures/route_names.json` lists the names a script route may and
+   may not have in each scope: `<Owner>.`, then `Launcher.`, `Project.`,
+   `Editor.Session.` or `Editor.Window.`, then one or two segments. The C#
+   source generator is held to it in `SourceGeneratorTests.Routes.cs`
+   (`dotnet/Acacia/Engine/Tests/`) and the C# route table in `RouteTests`.
 
 ## Dependencies
 

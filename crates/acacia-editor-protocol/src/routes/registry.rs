@@ -56,7 +56,7 @@ macro_rules! route_group {
                     constant: stringify!($constant),
                     api: api::$constant,
                     kind: $crate::routes::RouteKind::$kind,
-                    scope: $crate::routes::RouteScope::$scope,
+                    scope: $crate::__private::RouteScope::$scope,
                     agent: $agent,
                     requirements: &[$($requirement),*],
                     description: $description,

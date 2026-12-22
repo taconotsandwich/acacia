@@ -4,7 +4,9 @@ pub mod api {
     pub const PROJECT_RUN: &str = "Acacia.Project.Run";
 }
 
-use crate::routes::{Route, RouteArgument, RouteKind, RouteScope, RouteSpec};
+use acacia_scripting_tools::RouteScope;
+
+use crate::routes::{Route, RouteArgument, RouteKind, RouteSpec};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ProjectRoute {

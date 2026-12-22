@@ -19,15 +19,15 @@ public readonly record struct GraphSessionHandle
 
     public GraphEditorSnapshot Reload() =>
         GraphJson.DecodeSnapshot(
-            GraphEditor.InvokeJson(Routes.EDITOR_SESSION_GRAPH_RELOAD, EditorApi.Arg("session", Id.ToString()))
+            GraphEditor.InvokeJson(RouteIds.EDITOR_SESSION_GRAPH_RELOAD, EditorApi.Arg("session", Id.ToString()))
         );
 
     public void Close() =>
-        GraphEditor.InvokeVoid(Routes.EDITOR_SESSION_GRAPH_CLOSE, EditorApi.Arg("session", Id.ToString()));
+        GraphEditor.InvokeVoid(RouteIds.EDITOR_SESSION_GRAPH_CLOSE, EditorApi.Arg("session", Id.ToString()));
 
     public GraphEditorSnapshot Snapshot() =>
         GraphJson.DecodeSnapshot(
-            GraphEditor.InvokeJson(Routes.EDITOR_SESSION_GRAPH_SNAPSHOT, EditorApi.Arg("session", Id.ToString()))
+            GraphEditor.InvokeJson(RouteIds.EDITOR_SESSION_GRAPH_SNAPSHOT, EditorApi.Arg("session", Id.ToString()))
         );
 
     public GraphViewState Select(GraphElementId? element, bool additive)
@@ -37,7 +37,7 @@ public readonly record struct GraphSessionHandle
         {
             var (kind, id) = GraphJson.ElementKindAndId(element);
             reply = GraphEditor.InvokeJson(
-                Routes.EDITOR_SESSION_GRAPH_SELECT,
+                RouteIds.EDITOR_SESSION_GRAPH_SELECT,
                 EditorApi.Arg("kind", kind),
                 EditorApi.Arg("id", id),
                 EditorApi.Arg("additive", additive),
@@ -47,7 +47,7 @@ public readonly record struct GraphSessionHandle
         else
         {
             reply = GraphEditor.InvokeJson(
-                Routes.EDITOR_SESSION_GRAPH_SELECT,
+                RouteIds.EDITOR_SESSION_GRAPH_SELECT,
                 EditorApi.Arg("id", null),
                 EditorApi.Arg("additive", additive),
                 EditorApi.Arg("session", Id.ToString())
@@ -60,7 +60,7 @@ public readonly record struct GraphSessionHandle
     public GraphEditOutcome CreateNode(string kind, Vector2 position) =>
         GraphJson.DecodeEditOutcome(
             GraphEditor.InvokeJson(
-                Routes.EDITOR_SESSION_GRAPH_CREATE_NODE,
+                RouteIds.EDITOR_SESSION_GRAPH_CREATE_NODE,
                 EditorApi.Arg("kind", kind),
                 EditorApi.Arg("position", Vec2Wire(position)),
                 EditorApi.Arg("session", Id.ToString())
@@ -70,7 +70,7 @@ public readonly record struct GraphSessionHandle
     public GraphEditOutcome MoveNode(NodeId node, Vector2 position) =>
         GraphJson.DecodeEditOutcome(
             GraphEditor.InvokeJson(
-                Routes.EDITOR_SESSION_GRAPH_MOVE_NODE,
+                RouteIds.EDITOR_SESSION_GRAPH_MOVE_NODE,
                 EditorApi.Arg("node", node.ToString()),
                 EditorApi.Arg("position", Vec2Wire(position)),
                 EditorApi.Arg("session", Id.ToString())
@@ -80,7 +80,7 @@ public readonly record struct GraphSessionHandle
     public GraphEditOutcome? DeleteSelection()
     {
         var reply = GraphEditor.InvokeJson(
-            Routes.EDITOR_SESSION_GRAPH_DELETE_SELECTION,
+            RouteIds.EDITOR_SESSION_GRAPH_DELETE_SELECTION,
             EditorApi.Arg("session", Id.ToString())
         );
         return reply.ValueKind == JsonValueKind.Null ? null : GraphJson.DecodeEditOutcome(reply);
@@ -89,7 +89,7 @@ public readonly record struct GraphSessionHandle
     public GraphEditOutcome ConnectPorts(PortId from, PortId to) =>
         GraphJson.DecodeEditOutcome(
             GraphEditor.InvokeJson(
-                Routes.EDITOR_SESSION_GRAPH_CONNECT_PORTS,
+                RouteIds.EDITOR_SESSION_GRAPH_CONNECT_PORTS,
                 EditorApi.Arg("from", from.ToString()),
                 EditorApi.Arg("to", to.ToString()),
                 EditorApi.Arg("session", Id.ToString())
@@ -99,7 +99,7 @@ public readonly record struct GraphSessionHandle
     public GraphEditOutcome DisconnectEdge(EdgeId edge) =>
         GraphJson.DecodeEditOutcome(
             GraphEditor.InvokeJson(
-                Routes.EDITOR_SESSION_GRAPH_DISCONNECT_EDGE,
+                RouteIds.EDITOR_SESSION_GRAPH_DISCONNECT_EDGE,
                 EditorApi.Arg("edge", edge.ToString()),
                 EditorApi.Arg("session", Id.ToString())
             )
@@ -108,7 +108,7 @@ public readonly record struct GraphSessionHandle
     public GraphEditOutcome SetNodeProperty(NodeId node, string property, string value) =>
         GraphJson.DecodeEditOutcome(
             GraphEditor.InvokeJson(
-                Routes.EDITOR_SESSION_GRAPH_SET_NODE_PROPERTY,
+                RouteIds.EDITOR_SESSION_GRAPH_SET_NODE_PROPERTY,
                 EditorApi.Arg("node", node.ToString()),
                 EditorApi.Arg("property", property),
                 EditorApi.Arg("value", value),
@@ -119,7 +119,7 @@ public readonly record struct GraphSessionHandle
     public GraphViewState SetViewport(Vector2 pan, float zoom) =>
         GraphJson.DecodeViewState(
             GraphEditor.InvokeJson(
-                Routes.EDITOR_SESSION_GRAPH_SET_VIEWPORT,
+                RouteIds.EDITOR_SESSION_GRAPH_SET_VIEWPORT,
                 EditorApi.Arg("pan", Vec2Wire(pan)),
                 EditorApi.Arg("zoom", (double)zoom),
                 EditorApi.Arg("session", Id.ToString())
@@ -128,13 +128,16 @@ public readonly record struct GraphSessionHandle
 
     public GraphViewState FrameSelection() =>
         GraphJson.DecodeViewState(
-            GraphEditor.InvokeJson(Routes.EDITOR_SESSION_GRAPH_FRAME_SELECTION, EditorApi.Arg("session", Id.ToString()))
+            GraphEditor.InvokeJson(
+                RouteIds.EDITOR_SESSION_GRAPH_FRAME_SELECTION,
+                EditorApi.Arg("session", Id.ToString())
+            )
         );
 
     public GraphEditorSnapshot RevealNode(GraphId graph, NodeId node) =>
         GraphJson.DecodeSnapshot(
             GraphEditor.InvokeJson(
-                Routes.EDITOR_SESSION_GRAPH_REVEAL_NODE,
+                RouteIds.EDITOR_SESSION_GRAPH_REVEAL_NODE,
                 EditorApi.Arg("graph", graph.ToString()),
                 EditorApi.Arg("node", node.ToString())
             )
@@ -143,7 +146,7 @@ public readonly record struct GraphSessionHandle
     public GraphEditOutcome AddVariable(string dataType, string? name = null, string? defaultValue = null) =>
         GraphJson.DecodeEditOutcome(
             GraphEditor.InvokeJson(
-                Routes.EDITOR_SESSION_GRAPH_ADD_VARIABLE,
+                RouteIds.EDITOR_SESSION_GRAPH_ADD_VARIABLE,
                 EditorApi.Arg("dataType", dataType),
                 EditorApi.Arg("name", name),
                 EditorApi.Arg("defaultValue", defaultValue),
@@ -154,7 +157,7 @@ public readonly record struct GraphSessionHandle
     public GraphEditOutcome RenameVariable(VariableId variable, string name) =>
         GraphJson.DecodeEditOutcome(
             GraphEditor.InvokeJson(
-                Routes.EDITOR_SESSION_GRAPH_RENAME_VARIABLE,
+                RouteIds.EDITOR_SESSION_GRAPH_RENAME_VARIABLE,
                 EditorApi.Arg("variable", variable.ToString()),
                 EditorApi.Arg("name", name),
                 EditorApi.Arg("session", Id.ToString())
@@ -164,7 +167,7 @@ public readonly record struct GraphSessionHandle
     public GraphEditOutcome SetVariableDefault(VariableId variable, string? value = null, int? component = null) =>
         GraphJson.DecodeEditOutcome(
             GraphEditor.InvokeJson(
-                Routes.EDITOR_SESSION_GRAPH_SET_VARIABLE_DEFAULT,
+                RouteIds.EDITOR_SESSION_GRAPH_SET_VARIABLE_DEFAULT,
                 EditorApi.Arg("variable", variable.ToString()),
                 EditorApi.Arg("value", value),
                 EditorApi.Arg("component", component is { } index ? (ulong)index : null),
@@ -175,7 +178,7 @@ public readonly record struct GraphSessionHandle
     public GraphEditOutcome RemoveVariable(VariableId variable) =>
         GraphJson.DecodeEditOutcome(
             GraphEditor.InvokeJson(
-                Routes.EDITOR_SESSION_GRAPH_REMOVE_VARIABLE,
+                RouteIds.EDITOR_SESSION_GRAPH_REMOVE_VARIABLE,
                 EditorApi.Arg("variable", variable.ToString()),
                 EditorApi.Arg("session", Id.ToString())
             )
@@ -184,7 +187,7 @@ public readonly record struct GraphSessionHandle
     public GraphLiveState LiveState()
     {
         var reply = GraphEditor.InvokeJson(
-            Routes.EDITOR_SESSION_GRAPH_LIVE_STATE,
+            RouteIds.EDITOR_SESSION_GRAPH_LIVE_STATE,
             EditorApi.Arg("session", Id.ToString())
         );
         return DecodeJson<GraphLiveState>(reply);
@@ -192,7 +195,7 @@ public readonly record struct GraphSessionHandle
 
     public void SetDebugTarget(string? entity) =>
         GraphEditor.InvokeVoid(
-            Routes.EDITOR_SESSION_GRAPH_SET_DEBUG_TARGET,
+            RouteIds.EDITOR_SESSION_GRAPH_SET_DEBUG_TARGET,
             EditorApi.Arg("entity", entity),
             EditorApi.Arg("session", Id.ToString())
         );
@@ -200,7 +203,7 @@ public readonly record struct GraphSessionHandle
     public IReadOnlyList<GraphContextAction> ContextActions(GraphContextTarget target)
     {
         var reply = GraphEditor.InvokeJson(
-            Routes.EDITOR_SESSION_GRAPH_CONTEXT_ACTIONS,
+            RouteIds.EDITOR_SESSION_GRAPH_CONTEXT_ACTIONS,
             EditorApi.Arg("target", EncodeWire(target)),
             EditorApi.Arg("session", Id.ToString())
         );
@@ -210,7 +213,7 @@ public readonly record struct GraphSessionHandle
     public GraphContextActionExecution ExecuteContextAction(string action, GraphContextTarget target)
     {
         var reply = GraphEditor.InvokeJson(
-            Routes.EDITOR_SESSION_GRAPH_EXECUTE_CONTEXT_ACTION,
+            RouteIds.EDITOR_SESSION_GRAPH_EXECUTE_CONTEXT_ACTION,
             EditorApi.Arg("action", action),
             EditorApi.Arg("target", EncodeWire(target)),
             EditorApi.Arg("session", Id.ToString())
@@ -221,7 +224,7 @@ public readonly record struct GraphSessionHandle
     public IReadOnlyList<NodeKindDescriptor> SearchEntries(string query)
     {
         var reply = GraphEditor.InvokeJson(
-            Routes.EDITOR_SESSION_GRAPH_SEARCH_ENTRIES,
+            RouteIds.EDITOR_SESSION_GRAPH_SEARCH_ENTRIES,
             EditorApi.Arg("query", query),
             EditorApi.Arg("session", Id.ToString())
         );
@@ -234,7 +237,7 @@ public readonly record struct GraphSessionHandle
             ? null
             : EditorHostWireValue.List(nodes.Select(node => EditorHostWireValue.String(node.ToString())).ToArray());
         var reply = GraphEditor.InvokeJson(
-            Routes.EDITOR_SESSION_GRAPH_NODE_PREVIEWS,
+            RouteIds.EDITOR_SESSION_GRAPH_NODE_PREVIEWS,
             EditorApi.Arg("nodes", encodedNodes),
             EditorApi.Arg("session", Id.ToString())
         );

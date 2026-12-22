@@ -3,6 +3,7 @@ using System.Text.Json;
 using Acacia.Editor.Authoring;
 using Acacia.Editor.Graphs;
 using Acacia.Editor.Inspection;
+using Acacia.Editor.Routes;
 using Acacia.Editor.Settings;
 using Acacia.Editor.Viewports;
 using Acacia.Editor.Windows;
@@ -21,7 +22,7 @@ internal static partial class EditorPluginBootstrap
         IReadOnlyList<Type> buildProcessors,
         IReadOnlyList<Type> assetPostprocessors,
         ManagedGraphExtensionHost graphs,
-        IReadOnlyList<Agentic.AgenticDeclaration> agenticTools
+        IReadOnlyList<RouteDeclaration> routes
     ) =>
         new(
             EditorWindowRegistry.GetRegisteredWindows().Select(ToDto).ToArray(),
@@ -48,7 +49,7 @@ internal static partial class EditorPluginBootstrap
                 .Where(name => !string.IsNullOrWhiteSpace(name))
                 .OrderBy(name => name, StringComparer.Ordinal)
                 .ToArray(),
-            agenticTools
+            routes
         );
 
     private static EditorWindowDeclaration ToDto(EditorWindowDescriptor descriptor) =>

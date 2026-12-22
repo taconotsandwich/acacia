@@ -1,8 +1,8 @@
 using System.Text.Json.Nodes;
 
-namespace Acacia.Editor.Agentic;
+namespace Acacia.Editor.Routes;
 
-internal sealed record AgenticDescriptor(
+internal sealed record RouteDescriptor(
     string Name,
     string Description,
     string Scope,

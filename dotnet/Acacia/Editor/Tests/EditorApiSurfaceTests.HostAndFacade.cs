@@ -452,7 +452,7 @@ public sealed partial class EditorApiSurfaceTests
             using (EditorApi.InstallNativeHost(transport))
             {
                 Assert.Equal(PlayModeState.Edit, EditorApplication.PlayModeState);
-                EditorApi.Invoke(Routes.LAUNCHER_EDITOR_START, EditorApi.Arg("path", projectPath));
+                EditorApi.Invoke(RouteIds.LAUNCHER_EDITOR_START, EditorApi.Arg("path", projectPath));
 
                 var created = WorldNodes.CreateNode(new NodeCreateOptions("Parity Node", NodeDimension.General));
                 Selection.Set(created);

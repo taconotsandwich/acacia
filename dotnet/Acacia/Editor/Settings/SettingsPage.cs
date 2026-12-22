@@ -25,7 +25,7 @@ public abstract class SettingsPage
     protected string GetValue(string field)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(field);
-        return EditorApi.Invoke<string>(Routes.EDITOR_SESSION_SETTINGS_PAGE_VALUE, EditorApi.Arg("field", field));
+        return EditorApi.Invoke<string>(RouteIds.EDITOR_SESSION_SETTINGS_PAGE_VALUE, EditorApi.Arg("field", field));
     }
 
     /// <summary>
@@ -38,7 +38,7 @@ public abstract class SettingsPage
         ArgumentException.ThrowIfNullOrWhiteSpace(field);
         ArgumentNullException.ThrowIfNull(value);
         EditorApi.Invoke<string>(
-            Routes.EDITOR_SESSION_SETTINGS_PAGE_VALUE,
+            RouteIds.EDITOR_SESSION_SETTINGS_PAGE_VALUE,
             EditorApi.Arg("field", field),
             EditorApi.Arg("value", value)
         );

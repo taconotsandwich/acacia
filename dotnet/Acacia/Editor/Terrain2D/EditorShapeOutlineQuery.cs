@@ -7,7 +7,7 @@ internal sealed class EditorShapeOutlineQuery : IShapeOutlineQuery
 {
     public Vector2[] Compute(ReadOnlySpan<ShapePoint> points, bool openEnded, int detail) =>
         EditorApi.Invoke<Vector2[]>(
-            Routes.EDITOR_SESSION_SHAPE_OUTLINE_COMPUTE,
+            RouteIds.EDITOR_SESSION_SHAPE_OUTLINE_COMPUTE,
             EditorApi.Arg("points", points.ToArray()),
             EditorApi.Arg("openEnded", openEnded),
             EditorApi.Arg("detail", detail)
@@ -15,7 +15,7 @@ internal sealed class EditorShapeOutlineQuery : IShapeOutlineQuery
 
     public Vector2 Evaluate(ReadOnlySpan<ShapePoint> points, bool openEnded, int segment, float t) =>
         EditorApi.Invoke<Vector2>(
-            Routes.EDITOR_SESSION_SHAPE_OUTLINE_EVALUATE,
+            RouteIds.EDITOR_SESSION_SHAPE_OUTLINE_EVALUATE,
             EditorApi.Arg("points", points.ToArray()),
             EditorApi.Arg("openEnded", openEnded),
             EditorApi.Arg("segment", segment),
@@ -33,7 +33,7 @@ internal sealed class EditorShapeOutlineQuery : IShapeOutlineQuery
     )
     {
         var nearest = EditorApi.Invoke<EditorShapeOutlineNearest>(
-            Routes.EDITOR_SESSION_SHAPE_OUTLINE_FIND_NEAREST,
+            RouteIds.EDITOR_SESSION_SHAPE_OUTLINE_FIND_NEAREST,
             EditorApi.Arg("points", points.ToArray()),
             EditorApi.Arg("openEnded", openEnded),
             EditorApi.Arg("detail", detail),
@@ -55,7 +55,7 @@ internal sealed class EditorShapeOutlineQuery : IShapeOutlineQuery
     )
     {
         var points = EditorApi.Invoke<ShapePoint[]>(
-            Routes.EDITOR_SESSION_SHAPE_OUTLINE_SPLIT,
+            RouteIds.EDITOR_SESSION_SHAPE_OUTLINE_SPLIT,
             EditorApi.Arg("start", start),
             EditorApi.Arg("end", end),
             EditorApi.Arg("t", t)
@@ -67,7 +67,7 @@ internal sealed class EditorShapeOutlineQuery : IShapeOutlineQuery
 
     public bool IsClockwise(ReadOnlySpan<Vector2> outline) =>
         EditorApi.Invoke<bool>(
-            Routes.EDITOR_SESSION_SHAPE_OUTLINE_IS_CLOCKWISE,
+            RouteIds.EDITOR_SESSION_SHAPE_OUTLINE_IS_CLOCKWISE,
             EditorApi.Arg("outline", outline.ToArray())
         );
 }

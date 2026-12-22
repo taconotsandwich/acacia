@@ -60,7 +60,7 @@ namespace Acacia.SourceGenerator
             }
 
             public readonly List<Diagnostic> Diagnostics = new List<Diagnostic>();
-            public readonly List<AgenticToolModel> AgenticTools = new List<AgenticToolModel>();
+            public readonly List<RouteModel> Routes = new List<RouteModel>();
             public readonly List<EditorHookModel> Hooks = new List<EditorHookModel>();
             public readonly List<EditorMenuItemModel> MenuItems = new List<EditorMenuItemModel>();
             public readonly List<EditorMenuValidatorModel> MenuValidators = new List<EditorMenuValidatorModel>();
@@ -85,7 +85,7 @@ namespace Acacia.SourceGenerator
             // table on its own.
             public bool IsEmpty =>
                 Hooks.Count == 0
-                && AgenticTools.Count == 0
+                && Routes.Count == 0
                 && MenuItems.Count == 0
                 && Shortcuts.Count == 0
                 && Windows.Count == 0
@@ -412,9 +412,9 @@ namespace Acacia.SourceGenerator
             foreach (AttributeData attribute in method.GetAttributes())
             {
                 INamedTypeSymbol? attributeClass = attribute.AttributeClass;
-                if (attributeClass?.ToDisplayString() == "Acacia.Editor.Agentic.AgenticToolAttribute")
+                if (attributeClass?.ToDisplayString() == "Acacia.Editor.Routes.RouteAttribute")
                 {
-                    AddAgenticTool(compilation, scan, method, attribute);
+                    AddRoute(compilation, scan, method, attribute);
                     continue;
                 }
                 if (attributeClass is not null && IsDrawGizmoAttribute(attributeClass))
@@ -572,9 +572,9 @@ namespace Acacia.SourceGenerator
             AppendFieldDrawers(sb, scan);
             AppendEditorProcessors(sb, scan);
             AppendEditorGraphExtensions(sb, scan);
-            AppendAgenticRegistrations(sb, scan);
+            AppendRouteRegistrations(sb, scan);
             sb.AppendLine("        }");
-            AppendAgenticArguments(sb, scan);
+            AppendRouteArguments(sb, scan);
             sb.AppendLine("    }");
             sb.AppendLine("}");
             return sb.ToString();

@@ -42,9 +42,9 @@ public sealed partial class EditorApiSurfaceTests
             PlayModeState.Edit
         );
         var roots = Array.Empty<WorldNodeInfo>();
-        bridge.ReturnValues[Routes.EDITOR_SESSION_APPLICATION_SUMMARY] = session;
-        bridge.ReturnValues[Routes.EDITOR_SESSION_WORLD_NODES_GET_ROOT_NODES] = roots;
-        bridge.ReturnValues[Routes.EDITOR_SESSION_WORLD_DOCUMENT_PATH] = "assets/worlds/main.acacia";
+        bridge.ReturnValues[RouteIds.EDITOR_SESSION_APPLICATION_SUMMARY] = session;
+        bridge.ReturnValues[RouteIds.EDITOR_SESSION_WORLD_NODES_GET_ROOT_NODES] = roots;
+        bridge.ReturnValues[RouteIds.EDITOR_SESSION_WORLD_DOCUMENT_PATH] = "assets/worlds/main.acacia";
 
         using (EditorApi.InstallBridge(bridge))
         {
@@ -54,10 +54,10 @@ public sealed partial class EditorApiSurfaceTests
             EditorApplication.EnterPlayMode();
         }
 
-        Assert.Contains(bridge.Calls, call => call.Api == Routes.EDITOR_SESSION_APPLICATION_SUMMARY);
-        Assert.Contains(bridge.Calls, call => call.Api == Routes.EDITOR_SESSION_WORLD_NODES_GET_ROOT_NODES);
-        Assert.Contains(bridge.Calls, call => call.Api == Routes.EDITOR_SESSION_WORLD_DOCUMENT_PATH);
-        Assert.Contains(bridge.Calls, call => call.Api == Routes.EDITOR_SESSION_APPLICATION_ENTER_PLAY_MODE);
+        Assert.Contains(bridge.Calls, call => call.Api == RouteIds.EDITOR_SESSION_APPLICATION_SUMMARY);
+        Assert.Contains(bridge.Calls, call => call.Api == RouteIds.EDITOR_SESSION_WORLD_NODES_GET_ROOT_NODES);
+        Assert.Contains(bridge.Calls, call => call.Api == RouteIds.EDITOR_SESSION_WORLD_DOCUMENT_PATH);
+        Assert.Contains(bridge.Calls, call => call.Api == RouteIds.EDITOR_SESSION_APPLICATION_ENTER_PLAY_MODE);
         Assert.Throws<EditorBridgeUnavailableException>(() => EditorApplication.Session);
     }
 
@@ -67,8 +67,8 @@ public sealed partial class EditorApiSurfaceTests
         IReadOnlyDictionary<string, object?>? receivedArguments = null;
         var session = new EditorSession("/project", "project", new Version(1, 2, 3), IsDirty: true, PlayModeState.Edit);
         var router = new EditorBridgeRouter()
-            .Register(Routes.EDITOR_SESSION_APPLICATION_SUMMARY, _ => session)
-            .Register(Routes.EDITOR_SESSION_WORLD_NODES_RENAME, arguments =>
+            .Register(RouteIds.EDITOR_SESSION_APPLICATION_SUMMARY, _ => session)
+            .Register(RouteIds.EDITOR_SESSION_WORLD_NODES_RENAME, arguments =>
             {
                 receivedArguments = arguments;
             });
@@ -77,7 +77,7 @@ public sealed partial class EditorApiSurfaceTests
         {
             Assert.Equal(session, EditorApplication.Session);
             EditorApi.Invoke(
-                Routes.EDITOR_SESSION_WORLD_NODES_RENAME,
+                RouteIds.EDITOR_SESSION_WORLD_NODES_RENAME,
                 EditorApi.Arg("node", default(NodeRef)),
                 EditorApi.Arg("name", "Player")
             );
@@ -96,7 +96,7 @@ public sealed partial class EditorApiSurfaceTests
         using (EditorApi.InstallBridge(router))
         {
             var exception = Assert.Throws<EditorBridgeUnavailableException>(() => EditorApplication.Session);
-            Assert.Contains(Routes.EDITOR_SESSION_APPLICATION_SUMMARY, exception.Message);
+            Assert.Contains(RouteIds.EDITOR_SESSION_APPLICATION_SUMMARY, exception.Message);
         }
     }
 

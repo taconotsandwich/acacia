@@ -3,13 +3,13 @@ namespace Acacia.Editor.Undo;
 /// <summary>Undo facade. Persistent editor changes should enter through this operation model.</summary>
 public static class EditorUndo
 {
-    public static bool CanUndo => EditorApi.Invoke<bool>(Routes.EDITOR_SESSION_UNDO_CAN_UNDO);
+    public static bool CanUndo => EditorApi.Invoke<bool>(RouteIds.EDITOR_SESSION_UNDO_CAN_UNDO);
 
-    public static bool CanRedo => EditorApi.Invoke<bool>(Routes.EDITOR_SESSION_UNDO_CAN_REDO);
+    public static bool CanRedo => EditorApi.Invoke<bool>(RouteIds.EDITOR_SESSION_UNDO_CAN_REDO);
 
-    public static string? NextUndoLabel => EditorApi.Invoke<string?>(Routes.EDITOR_SESSION_UNDO_NEXT_UNDO_LABEL);
+    public static string? NextUndoLabel => EditorApi.Invoke<string?>(RouteIds.EDITOR_SESSION_UNDO_NEXT_UNDO_LABEL);
 
-    public static string? NextRedoLabel => EditorApi.Invoke<string?>(Routes.EDITOR_SESSION_UNDO_NEXT_REDO_LABEL);
+    public static string? NextRedoLabel => EditorApi.Invoke<string?>(RouteIds.EDITOR_SESSION_UNDO_NEXT_REDO_LABEL);
 
     /// <summary>
     /// Open an undo operation scope: every journaled edit until its matching
@@ -19,7 +19,7 @@ public static class EditorUndo
     /// </summary>
     public static OperationScope BeginOperationScope(string label) =>
         new(
-            EditorApi.Invoke<ulong>(Routes.EDITOR_SESSION_UNDO_BEGIN_OPERATION_SCOPE, EditorApi.Arg("label", label)),
+            EditorApi.Invoke<ulong>(RouteIds.EDITOR_SESSION_UNDO_BEGIN_OPERATION_SCOPE, EditorApi.Arg("label", label)),
             label
         );
 
@@ -28,17 +28,17 @@ public static class EditorUndo
     /// Ending a scope twice is an error.
     /// </summary>
     public static void EndOperationScope(OperationScope scope) =>
-        EditorApi.Invoke(Routes.EDITOR_SESSION_UNDO_END_OPERATION_SCOPE, EditorApi.Arg("id", scope?.Id));
+        EditorApi.Invoke(RouteIds.EDITOR_SESSION_UNDO_END_OPERATION_SCOPE, EditorApi.Arg("id", scope?.Id));
 
     public static void Execute(EditorOperation operation) =>
-        EditorApi.Invoke(Routes.EDITOR_SESSION_UNDO_EXECUTE, EditorApi.Arg("operation", operation));
+        EditorApi.Invoke(RouteIds.EDITOR_SESSION_UNDO_EXECUTE, EditorApi.Arg("operation", operation));
 
     public static void Record(EditorOperation operation) =>
-        EditorApi.Invoke(Routes.EDITOR_SESSION_UNDO_RECORD, EditorApi.Arg("operation", operation));
+        EditorApi.Invoke(RouteIds.EDITOR_SESSION_UNDO_RECORD, EditorApi.Arg("operation", operation));
 
-    public static void Undo() => EditorApi.Invoke(Routes.EDITOR_SESSION_UNDO_UNDO);
+    public static void Undo() => EditorApi.Invoke(RouteIds.EDITOR_SESSION_UNDO_UNDO);
 
-    public static void Redo() => EditorApi.Invoke(Routes.EDITOR_SESSION_UNDO_REDO);
+    public static void Redo() => EditorApi.Invoke(RouteIds.EDITOR_SESSION_UNDO_REDO);
 
-    public static void Clear() => EditorApi.Invoke(Routes.EDITOR_SESSION_UNDO_CLEAR);
+    public static void Clear() => EditorApi.Invoke(RouteIds.EDITOR_SESSION_UNDO_CLEAR);
 }

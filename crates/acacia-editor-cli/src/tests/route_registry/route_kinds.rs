@@ -8,9 +8,7 @@
 use std::collections::BTreeSet;
 
 use acacia_editor::host::EditorHost;
-use acacia_editor_protocol::routes::{
-    ROUTE_GROUPS, Route, RouteKind, RouteScope, RouteSpec, route_count, route_ids, route_specs,
-};
+use acacia_editor_protocol::routes::{ROUTE_GROUPS, Route, RouteKind, RouteSpec, route_count, route_ids, route_specs};
 
 /// Every route spec declared across `ROUTE_GROUPS`.
 const TOTAL_ROUTES: usize = 248;
@@ -127,11 +125,11 @@ fn route_kind_counts_match_the_pinned_totals() {
 #[test]
 fn route_scope_counts_match_the_pinned_totals() {
     crate::initialize_editor_registry();
-    let count = |scope| route_specs().filter(|spec| spec.scope == scope).count();
-    assert_eq!(count(RouteScope::Project), PROJECT_ROUTES);
-    assert_eq!(count(RouteScope::Launcher), LAUNCHER_ROUTES);
-    assert_eq!(count(RouteScope::Session), SESSION_ROUTES);
-    assert_eq!(count(RouteScope::Window), WINDOW_ROUTES);
+    let count = |scope| route_specs().filter(|spec| spec.scope.as_str() == scope).count();
+    assert_eq!(count("project"), PROJECT_ROUTES);
+    assert_eq!(count("launcher"), LAUNCHER_ROUTES);
+    assert_eq!(count("session"), SESSION_ROUTES);
+    assert_eq!(count("window"), WINDOW_ROUTES);
     assert_eq!(
         PROJECT_ROUTES + LAUNCHER_ROUTES + SESSION_ROUTES + WINDOW_ROUTES,
         TOTAL_ROUTES,

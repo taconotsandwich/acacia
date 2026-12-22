@@ -19,14 +19,17 @@ pub enum RouteKind {
     Mutation,
 }
 
-/// What a route acts on: the launcher, a project folder, one open project's
-/// session, or the windows of a headed editor.
+/// What a route acts on.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum RouteScope {
+    /// The launcher's own state and the editors it starts.
     Launcher,
+    /// A project folder, open in an editor or not.
     Project,
+    /// The state of one open project, in a headed or a headless editor.
     Session,
+    /// The windows of a headed editor.
     Window,
 }
 

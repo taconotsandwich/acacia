@@ -75,20 +75,20 @@ internal sealed partial class ManagedEditorDeclarationHost
         {
             response = request.Api switch
             {
-                Routes.EDITOR_WINDOW_COMMANDS_EXECUTE => ExecuteCommand(request),
-                Routes.EDITOR_WINDOW_COMMANDS_GET_REGISTERED_COMMANDS => EditorHostResponse.Success(Commands()),
-                Routes.EDITOR_WINDOW_COMMANDS_SEARCH => EditorHostResponse.Success(
+                RouteIds.EDITOR_WINDOW_COMMANDS_EXECUTE => ExecuteCommand(request),
+                RouteIds.EDITOR_WINDOW_COMMANDS_GET_REGISTERED_COMMANDS => EditorHostResponse.Success(Commands()),
+                RouteIds.EDITOR_WINDOW_COMMANDS_SEARCH => EditorHostResponse.Success(
                     SearchCommands(RequiredString(request, "query"))
                 ),
-                Routes.EDITOR_WINDOW_COMMANDS_GET_REGISTERED_MENU_ITEMS => EditorHostResponse.Success(MenuItems()),
-                Routes.EDITOR_WINDOW_COMMANDS_GET_REGISTERED_SHORTCUTS => EditorHostResponse.Success(Shortcuts()),
-                Routes.EDITOR_WINDOW_CREATE_MENU_GET_NODE_ENTRIES => EditorHostResponse.Success(CreateEntries()),
-                Routes.EDITOR_WINDOW_TOOLS_GET_REGISTERED_TOOLS => EditorHostResponse.Success(Tools()),
-                Routes.EDITOR_WINDOW_ASSET_ACTION_REGISTRY_EXECUTE => ExecuteAssetAction(request),
-                Routes.EDITOR_WINDOW_ASSET_ACTION_REGISTRY_GET_REGISTERED_ACTIONS => EditorHostResponse.Success(
+                RouteIds.EDITOR_WINDOW_COMMANDS_GET_REGISTERED_MENU_ITEMS => EditorHostResponse.Success(MenuItems()),
+                RouteIds.EDITOR_WINDOW_COMMANDS_GET_REGISTERED_SHORTCUTS => EditorHostResponse.Success(Shortcuts()),
+                RouteIds.EDITOR_WINDOW_CREATE_MENU_GET_NODE_ENTRIES => EditorHostResponse.Success(CreateEntries()),
+                RouteIds.EDITOR_WINDOW_TOOLS_GET_REGISTERED_TOOLS => EditorHostResponse.Success(Tools()),
+                RouteIds.EDITOR_WINDOW_ASSET_ACTION_REGISTRY_EXECUTE => ExecuteAssetAction(request),
+                RouteIds.EDITOR_WINDOW_ASSET_ACTION_REGISTRY_GET_REGISTERED_ACTIONS => EditorHostResponse.Success(
                     AssetActions()
                 ),
-                Routes.EDITOR_WINDOW_ASSET_PREVIEW_PROVIDER_REGISTRY_GET_REGISTERED_PROVIDERS =>
+                RouteIds.EDITOR_WINDOW_ASSET_PREVIEW_PROVIDER_REGISTRY_GET_REGISTERED_PROVIDERS =>
                     EditorHostResponse.Success(PreviewProviders()),
                 _ => null,
             } ?? EditorHostResponse.Success();
@@ -105,16 +105,16 @@ internal sealed partial class ManagedEditorDeclarationHost
         }
 
         return request.Api
-            is Routes.EDITOR_WINDOW_COMMANDS_EXECUTE
-                or Routes.EDITOR_WINDOW_COMMANDS_GET_REGISTERED_COMMANDS
-                or Routes.EDITOR_WINDOW_COMMANDS_SEARCH
-                or Routes.EDITOR_WINDOW_COMMANDS_GET_REGISTERED_MENU_ITEMS
-                or Routes.EDITOR_WINDOW_COMMANDS_GET_REGISTERED_SHORTCUTS
-                or Routes.EDITOR_WINDOW_CREATE_MENU_GET_NODE_ENTRIES
-                or Routes.EDITOR_WINDOW_TOOLS_GET_REGISTERED_TOOLS
-                or Routes.EDITOR_WINDOW_ASSET_ACTION_REGISTRY_EXECUTE
-                or Routes.EDITOR_WINDOW_ASSET_ACTION_REGISTRY_GET_REGISTERED_ACTIONS
-                or Routes.EDITOR_WINDOW_ASSET_PREVIEW_PROVIDER_REGISTRY_GET_REGISTERED_PROVIDERS;
+            is RouteIds.EDITOR_WINDOW_COMMANDS_EXECUTE
+                or RouteIds.EDITOR_WINDOW_COMMANDS_GET_REGISTERED_COMMANDS
+                or RouteIds.EDITOR_WINDOW_COMMANDS_SEARCH
+                or RouteIds.EDITOR_WINDOW_COMMANDS_GET_REGISTERED_MENU_ITEMS
+                or RouteIds.EDITOR_WINDOW_COMMANDS_GET_REGISTERED_SHORTCUTS
+                or RouteIds.EDITOR_WINDOW_CREATE_MENU_GET_NODE_ENTRIES
+                or RouteIds.EDITOR_WINDOW_TOOLS_GET_REGISTERED_TOOLS
+                or RouteIds.EDITOR_WINDOW_ASSET_ACTION_REGISTRY_EXECUTE
+                or RouteIds.EDITOR_WINDOW_ASSET_ACTION_REGISTRY_GET_REGISTERED_ACTIONS
+                or RouteIds.EDITOR_WINDOW_ASSET_PREVIEW_PROVIDER_REGISTRY_GET_REGISTERED_PROVIDERS;
     }
 
     internal void RegisterCommand(CommandDescriptor descriptor, Action<CommandContext> handler)

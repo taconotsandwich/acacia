@@ -16,7 +16,7 @@ Package: `acacia-core`. Zone: runtime.
 - Owns `ManagedEditorDeclarations`, its single decode and validation
   path (`parse_declarations`, `validate_declarations`) and how documents
   from several producers compose (`ManagedEditorDeclarations::append`).
-- Depends on serde alone, plus `acacia-scripting-tools` for tool names
+- Depends on serde alone, plus `acacia-scripting-tools` for route names
   with `json`, so a reader such as the editor learns which scripts a
   project has without linking the script runtime or its ABI. Building
   the manifest from an image's registries lives in `acacia-script-host`.
@@ -27,7 +27,7 @@ Package: `acacia-core`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `src/lib.rs` | `ScriptManifestJson`, `ScriptJson`, `DataJson`, `FieldJson`, `FieldAttributeJson`, `LayoutClaimJson`, `ZoneSchemaJson`; `FieldKind`, `FieldContainer`; `to_canonical_json` |
-| `editor` | `ManagedEditorDeclarations` and one declaration type per editor extension (windows, commands, menu items, shortcuts, tools, gizmos, hooks, settings pages, component editors, field drawers, graph schemas, graph live adapters, graph node preview providers, ...); value checks such as `menu_item_path_error` and `editor_id_error`; `DeclarationError` |
+| `editor` | `ManagedEditorDeclarations` and one declaration type per editor extension (routes, windows, commands, menu items, shortcuts, tools, gizmos, hooks, settings pages, component editors, field drawers, graph schemas, graph live adapters, graph node preview providers, ...); value checks such as `menu_item_path_error` and `editor_id_error`; `DeclarationError` |
 | `src/editor/asset_paths.rs`, `src/editor/shortcut.rs`, `src/editor/levels.rs`, `src/editor/identities.rs` | `package://` asset paths and tool icons; `ShortcutChord` parsing; `DeclarationLevel` choice; duplicate-name detection across producers |
 
 ## Key types

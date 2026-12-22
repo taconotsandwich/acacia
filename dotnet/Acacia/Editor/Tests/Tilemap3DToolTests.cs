@@ -188,11 +188,11 @@ public sealed class Tilemap3DToolTests
             using var request = JsonDocument.Parse(requestJson);
             switch (request.RootElement.GetProperty("api").GetString())
             {
-                case Routes.EDITOR_SESSION_SELECTION_NODES:
+                case RouteIds.EDITOR_SESSION_SELECTION_NODES:
                     return Success(new[] { "tiles" });
-                case Routes.EDITOR_SESSION_SELECTION_ACTIVE:
+                case RouteIds.EDITOR_SESSION_SELECTION_ACTIVE:
                     return Success("tiles");
-                case Routes.EDITOR_SESSION_WORLD_NODES_GET_TRANSFORM3D:
+                case RouteIds.EDITOR_SESSION_WORLD_NODES_GET_TRANSFORM3D:
                     var (position, rotation, scale) = (Transform.Position, Transform.Rotation, Transform.Scale);
                     return Success(
                         new
@@ -202,7 +202,7 @@ public sealed class Tilemap3DToolTests
                             scale = new[] { scale.X, scale.Y, scale.Z },
                         }
                     );
-                case Routes.EDITOR_SESSION_INSPECTOR_GET_COMPONENT_SCHEMAS:
+                case RouteIds.EDITOR_SESSION_INSPECTOR_GET_COMPONENT_SCHEMAS:
                     return Success(
                         new[]
                         {
@@ -216,18 +216,18 @@ public sealed class Tilemap3DToolTests
                             },
                         }
                     );
-                case Routes.EDITOR_SESSION_INSPECTOR_GET_VALUE:
+                case RouteIds.EDITOR_SESSION_INSPECTOR_GET_VALUE:
                     string name = request.RootElement.GetProperty("arguments").GetProperty("path").GetString()!;
                     return Success(
                         name is "Tileset" ? Value(new { asset = "00000000-0000-0000-0000-000000000001" })
                         : name is "TileData" ? Value(new { asset = Guid.Empty })
                         : Value(new { @float = name.StartsWith("CellSize", StringComparison.Ordinal) ? 1 : 0.5 })
                     );
-                case Routes.EDITOR_SESSION_TILESET3D_GET_TILES:
+                case RouteIds.EDITOR_SESSION_TILESET3D_GET_TILES:
                     return Success(JsonSerializer.Serialize(new[] { Tile(7, "Floor"), Tile(8, "Ramp") }));
-                case Routes.EDITOR_SESSION_TILEMAP3D_BRUSH_CHANGED:
+                case RouteIds.EDITOR_SESSION_TILEMAP3D_BRUSH_CHANGED:
                     return Success(null);
-                case Routes.EDITOR_WINDOW_TOOLS_SET_ACTIVE:
+                case RouteIds.EDITOR_WINDOW_TOOLS_SET_ACTIVE:
                     Activations++;
                     return Success(null);
                 default:

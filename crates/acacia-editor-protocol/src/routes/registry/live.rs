@@ -17,9 +17,9 @@ pub mod api {
     pub const EDITOR_WINDOW_TIMELINE_SCRUB: &str = "Acacia.Editor.Window.Timeline.Scrub";
 }
 
-use crate::routes::{
-    LiveRoute, RefreshTarget, Route, RouteArgument, RouteKind, RouteRequirement, RouteScope, RouteSpec,
-};
+use acacia_scripting_tools::RouteScope;
+
+use crate::routes::{LiveRoute, RefreshTarget, Route, RouteArgument, RouteKind, RouteRequirement, RouteSpec};
 
 pub static ROUTES: &[RouteSpec] = &[
     RouteSpec {

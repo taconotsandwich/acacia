@@ -81,7 +81,7 @@ public sealed class FieldHandle
     /// <summary>Set the field on every node, as one undo step.</summary>
     public void SetValue(PropertyValue value) =>
         EditorApi.Invoke(
-            Routes.EDITOR_SESSION_INSPECTOR_SET_VALUE,
+            RouteIds.EDITOR_SESSION_INSPECTOR_SET_VALUE,
             EditorApi.Arg("nodes", Nodes),
             EditorApi.Arg("componentType", Component),
             EditorApi.Arg("path", Path),

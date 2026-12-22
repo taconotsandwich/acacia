@@ -314,6 +314,9 @@ pub(super) fn submit(services: &EditorServices, args: RunArguments) -> Result<Va
             if !agent::reaches(caller, &tool.descriptor) {
                 return Err(agent::refusal(&call.operation));
             }
+            if let Some(refusal) = wrong_scope(services, &call.operation, tool.descriptor.scope) {
+                return Err(refusal);
+            }
             if read_only && tool.descriptor.kind != RouteKind::Query {
                 return Err(read_only_refusal(&call.operation));
             }

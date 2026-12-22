@@ -4,31 +4,31 @@ namespace Acacia.Editor.Launcher;
 internal static class Launcher
 {
     public static IReadOnlyList<LauncherProjectInfo> RecentProjects =>
-        EditorApi.Invoke<IReadOnlyList<LauncherProjectInfo>>(Routes.LAUNCHER_PROJECTS_LIST);
+        EditorApi.Invoke<IReadOnlyList<LauncherProjectInfo>>(RouteIds.LAUNCHER_PROJECTS_LIST);
 
     public static LauncherSettings Settings
     {
-        get => EditorApi.Invoke<LauncherSettings>(Routes.LAUNCHER_SETTINGS_GET);
+        get => EditorApi.Invoke<LauncherSettings>(RouteIds.LAUNCHER_SETTINGS_GET);
         set =>
             EditorApi.Invoke(
-                Routes.LAUNCHER_SETTINGS_SET,
+                RouteIds.LAUNCHER_SETTINGS_SET,
                 EditorApi.Arg("projectRoot", value.ProjectRoot),
                 EditorApi.Arg("graphicsBackend", value.GraphicsBackend)
             );
     }
 
     public static LauncherProjectStatus ValidateProjectPath(string path) =>
-        EditorApi.Invoke<LauncherProjectStatus>(Routes.LAUNCHER_PROJECTS_CHECK, EditorApi.Arg("path", path));
+        EditorApi.Invoke<LauncherProjectStatus>(RouteIds.LAUNCHER_PROJECTS_CHECK, EditorApi.Arg("path", path));
 
     public static LauncherProjectInfo CreateProject(NewProjectOptions options) =>
-        EditorApi.Invoke<LauncherProjectInfo>(Routes.LAUNCHER_PROJECTS_CREATE, EditorApi.Arg("options", options));
+        EditorApi.Invoke<LauncherProjectInfo>(RouteIds.LAUNCHER_PROJECTS_CREATE, EditorApi.Arg("options", options));
 
     public static LauncherProjectInfo RegisterExistingProject(string path) =>
-        EditorApi.Invoke<LauncherProjectInfo>(Routes.LAUNCHER_PROJECTS_REGISTER, EditorApi.Arg("path", path));
+        EditorApi.Invoke<LauncherProjectInfo>(RouteIds.LAUNCHER_PROJECTS_REGISTER, EditorApi.Arg("path", path));
 
     public static void RemoveRecentProject(string path) =>
-        EditorApi.Invoke(Routes.LAUNCHER_PROJECTS_REMOVE, EditorApi.Arg("path", path));
+        EditorApi.Invoke(RouteIds.LAUNCHER_PROJECTS_REMOVE, EditorApi.Arg("path", path));
 
     public static void OpenProject(string path) =>
-        EditorApi.Invoke(Routes.LAUNCHER_EDITOR_START, EditorApi.Arg("path", path));
+        EditorApi.Invoke(RouteIds.LAUNCHER_EDITOR_START, EditorApi.Arg("path", path));
 }

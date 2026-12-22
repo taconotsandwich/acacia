@@ -23,7 +23,7 @@ fn requests_round_trip_the_shared_messages() {
         RouteRequest::Start {
             id: "job".into(),
             call: AgenticCall {
-                operation: "fixture.echo".into(),
+                operation: "Fixture.Editor.Session.Echo".into(),
                 args: json!({ "value": "kept" }),
             },
         },
@@ -146,7 +146,7 @@ fn a_provider_decodes_answers_and_reports_the_wrong_shape() {
         json!("not a list"),
     ]));
 
-    assert_eq!(provider.list().unwrap()[0].name, "fixture.echo");
+    assert_eq!(provider.list().unwrap()[0].name, "Fixture.Editor.Session.Echo");
     let poll = RouteRequest::Poll { id: "job".into() };
     assert_eq!(provider.invoke(&poll).unwrap(), AgenticInvocation::Pending);
     assert_eq!(provider.invoke(&poll).unwrap_err().code, "invalid_result");

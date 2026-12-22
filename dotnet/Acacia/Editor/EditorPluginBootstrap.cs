@@ -169,7 +169,7 @@ internal static partial class EditorPluginBootstrap
 
                 FreeResultHandle();
                 var previous = _startupSession;
-                // Stop can refuse while agentic tasks are cancelling; the
+                // Stop can refuse while routes are cancelling; the
                 // running session stays until it succeeds.
                 _stoppedWindows = previous?.Stop();
                 _startupSession = null;

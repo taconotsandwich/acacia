@@ -34,7 +34,7 @@ pub use shortcut::{ShortcutChord, ShortcutParseError};
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ManagedEditorDeclarations {
     #[serde(default)]
-    pub agentic_tools: Vec<AgenticToolDeclaration>,
+    pub routes: Vec<RouteDeclaration>,
     #[serde(default)]
     pub windows: Vec<EditorWindowDeclaration>,
     #[serde(default)]
@@ -102,7 +102,7 @@ impl ManagedEditorDeclarations {
         self.component_editors = component_editors;
         self.field_drawers = field_drawers;
         self.windows.extend(other.windows);
-        self.agentic_tools.extend(other.agentic_tools);
+        self.routes.extend(other.routes);
         self.commands.extend(other.commands);
         self.menu_items.extend(other.menu_items);
         self.shortcuts.extend(other.shortcuts);
@@ -130,10 +130,13 @@ impl ManagedEditorDeclarations {
 #[cfg(feature = "json")]
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct AgenticToolDeclaration {
+pub struct RouteDeclaration {
     pub name: String,
     pub description: String,
+    pub scope: String,
     pub kind: String,
+    /// Whether an agent may list and run the route.
+    pub agent: bool,
 }
 
 #[cfg(feature = "json")]
@@ -528,10 +531,13 @@ pub fn window_opens_error(data_type: &str, extension: &str) -> Option<&'static s
 
 #[cfg(feature = "json")]
 fn validate_declaration_values(declarations: &ManagedEditorDeclarations) -> Result<(), DeclarationError> {
-    for tool in &declarations.agentic_tools {
-        if !acacia_scripting_tools::is_valid_name(&tool.name) || !matches!(tool.kind.as_str(), "query" | "mutation") {
-            return Err(DeclarationError::InvalidAgenticTool {
-                name: tool.name.clone(),
+    for route in &declarations.routes {
+        if !acacia_scripting_tools::is_valid_name(&route.name)
+            || !matches!(route.scope.as_str(), "launcher" | "project" | "session" | "window")
+            || !matches!(route.kind.as_str(), "query" | "mutation")
+        {
+            return Err(DeclarationError::InvalidRoute {
+                name: route.name.clone(),
             });
         }
     }
@@ -626,8 +632,8 @@ fn validate_declaration_values(declarations: &ManagedEditorDeclarations) -> Resu
 #[cfg(feature = "json")]
 #[derive(Debug, thiserror::Error)]
 pub enum DeclarationError {
-    #[error("invalid agentic tool declaration '{name}'")]
-    InvalidAgenticTool { name: String },
+    #[error("invalid route declaration '{name}'")]
+    InvalidRoute { name: String },
     #[error("editor declaration JSON was invalid: {0}")]
     Json(#[from] serde_json::Error),
     #[error("editor declaration '{id}' has unsupported node dimension '{dimension}'")]

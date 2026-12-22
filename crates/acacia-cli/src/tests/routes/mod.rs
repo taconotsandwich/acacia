@@ -1,4 +1,4 @@
-use acacia_editor_protocol::routes::{Route, RouteScope, route_specs};
+use acacia_editor_protocol::routes::{Route, route_specs};
 
 use super::*;
 use crate::tests::read_back;
@@ -29,7 +29,7 @@ fn the_table_serves_each_command_line_route_and_only_project_routes() {
     acacia_editor_protocol::ensure_editor_registry_with(|_| {});
     for route in ROUTES {
         let spec = route_spec(route.api).unwrap_or_else(|| panic!("{} has no spec", route.api));
-        assert_eq!(spec.scope, RouteScope::Project, "{}", route.api);
+        assert_eq!(spec.scope.as_str(), "project", "{}", route.api);
         assert_eq!(
             ROUTES.iter().filter(|other| other.api == route.api).count(),
             1,

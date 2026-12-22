@@ -10,12 +10,12 @@ public static class EditorWindowRegistry
 
     public static IReadOnlyList<EditorWindowDescriptor> GetRegisteredWindows() =>
         EditorApi.Invoke<IReadOnlyList<EditorWindowDescriptor>>(
-            Routes.EDITOR_WINDOW_WINDOW_REGISTRY_GET_REGISTERED_WINDOWS
+            RouteIds.EDITOR_WINDOW_WINDOW_REGISTRY_GET_REGISTERED_WINDOWS
         );
 
     public static void Close(string id) =>
-        EditorApi.Invoke(Routes.EDITOR_WINDOW_WINDOW_REGISTRY_CLOSE, EditorApi.Arg("id", id));
+        EditorApi.Invoke(RouteIds.EDITOR_WINDOW_WINDOW_REGISTRY_CLOSE, EditorApi.Arg("id", id));
 
     public static IReadOnlyList<string> GetOpenWindows() =>
-        EditorApi.Invoke<IReadOnlyList<string>>(Routes.EDITOR_WINDOW_WINDOW_REGISTRY_GET_OPEN_WINDOWS);
+        EditorApi.Invoke<IReadOnlyList<string>>(RouteIds.EDITOR_WINDOW_WINDOW_REGISTRY_GET_OPEN_WINDOWS);
 }

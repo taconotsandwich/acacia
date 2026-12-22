@@ -7,6 +7,8 @@ pub mod undoable;
 
 use std::collections::BTreeMap;
 
+use acacia_scripting_tools::RouteScope;
+
 use crate::EditorHostValue;
 
 pub use error::RouteArgumentError;
@@ -29,30 +31,6 @@ pub enum RouteKind {
     /// `jobId` to follow through `Session.Jobs.List`, or a null id when the
     /// surface finished the work before answering.
     Job,
-}
-
-/// What a route acts on.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum RouteScope {
-    /// A project folder, open in an editor or not.
-    Project,
-    /// The launcher's own state and the editors it starts.
-    Launcher,
-    /// The state of one open project, in a headed or a headless editor.
-    Session,
-    /// The windows of a headed editor.
-    Window,
-}
-
-impl RouteScope {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Project => "project",
-            Self::Launcher => "launcher",
-            Self::Session => "session",
-            Self::Window => "window",
-        }
-    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

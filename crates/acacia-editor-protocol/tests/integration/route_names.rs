@@ -2,7 +2,8 @@
 //! operation alone, so an agent that reads a name knows what the route acts on
 //! and can guess where its neighbours live.
 
-use acacia_editor_protocol::routes::{RouteScope, route_ids, route_spec};
+use acacia_editor_protocol::routes::{route_ids, route_spec};
+use acacia_scripting_tools::RouteScope;
 
 /// Each scope with the prefix of its names and the segment that prefix ends in.
 const SCOPES: [(RouteScope, &str, &str); 4] = [

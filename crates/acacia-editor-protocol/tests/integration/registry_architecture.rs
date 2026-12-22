@@ -169,7 +169,7 @@ fn is_test_path(path: &Path) -> bool {
 }
 
 fn is_generated_managed_route_path(path: &Path) -> bool {
-    path == Path::new("dotnet/Acacia/Editor/Routes.g.cs")
+    path == Path::new("dotnet/Acacia/Editor/RouteIds.g.cs")
 }
 
 fn is_registry_path(path: &Path) -> bool {

@@ -1,9 +1,9 @@
 use acacia_editor::host::EditorHost;
 use acacia_editor_protocol::EditorHostRequest;
 use acacia_editor_protocol::routes::{
-    LiveArguments, Route, RouteArgumentError, RouteScope, RouteSpec, route_spec, validate_argument_types,
-    validate_live_arguments,
+    LiveArguments, Route, RouteArgumentError, RouteSpec, route_spec, validate_argument_types, validate_live_arguments,
 };
+use acacia_scripting_tools::RouteScope;
 
 use crate::editor_services::EditorServices;
 
@@ -46,13 +46,12 @@ pub(crate) fn serves(services: &EditorServices, spec: &RouteSpec) -> bool {
         }
 }
 
-/// Why this editor refuses a route whose scope it does not serve.
-pub(crate) fn scope_refusal(services: &EditorServices, api: &str) -> Option<String> {
-    let spec = route_spec(api)?;
-    (!serves_scope(services, spec.scope)).then(|| {
+/// Why this editor refuses the route `name`, when it does not serve `scope`.
+pub(crate) fn scope_refusal(services: &EditorServices, name: &str, scope: RouteScope) -> Option<String> {
+    (!serves_scope(services, scope)).then(|| {
         format!(
-            "'{api}' has the {} scope, which a headless editor does not serve",
-            spec.scope.as_str()
+            "'{name}' has the {} scope, which a headless editor does not serve",
+            scope.as_str()
         )
     })
 }

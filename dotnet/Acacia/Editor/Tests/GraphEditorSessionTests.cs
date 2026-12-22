@@ -89,12 +89,12 @@ public sealed class GraphEditorSessionTests
             Handler = (api, _) =>
                 api switch
                 {
-                    Routes.EDITOR_SESSION_GRAPH_OPEN => SnapshotJson(sessionA, assetA),
-                    Routes.EDITOR_SESSION_GRAPH_OPEN_NEW => SnapshotJson(sessionB, assetB),
-                    Routes.EDITOR_SESSION_GRAPH_CREATE_FROM_TEMPLATE => Ok(
+                    RouteIds.EDITOR_SESSION_GRAPH_OPEN => SnapshotJson(sessionA, assetA),
+                    RouteIds.EDITOR_SESSION_GRAPH_OPEN_NEW => SnapshotJson(sessionB, assetB),
+                    RouteIds.EDITOR_SESSION_GRAPH_CREATE_FROM_TEMPLATE => Ok(
                         $$$"""{"sessionId":"{{{sessionA}}}","assetId":"{{{assetA}}}"}"""
                     ),
-                    Routes.EDITOR_SESSION_GRAPH_LIST_SESSIONS => Ok(
+                    RouteIds.EDITOR_SESSION_GRAPH_LIST_SESSIONS => Ok(
                         $$"""
                         {
                           "activeSessionId": "{{sessionB}}",
@@ -119,14 +119,14 @@ public sealed class GraphEditorSessionTests
                         }
                         """
                     ),
-                    Routes.EDITOR_SESSION_GRAPH_SET_ACTIVE_SESSION
-                    or Routes.EDITOR_SESSION_GRAPH_EMBED_IN_WINDOW
-                    or Routes.EDITOR_SESSION_GRAPH_RELOAD
-                    or Routes.EDITOR_SESSION_GRAPH_SNAPSHOT
-                    or Routes.EDITOR_SESSION_GRAPH_REVEAL_NODE => SnapshotJson(sessionB, assetB),
-                    Routes.EDITOR_SESSION_GRAPH_SELECT
-                    or Routes.EDITOR_SESSION_GRAPH_SET_VIEWPORT
-                    or Routes.EDITOR_SESSION_GRAPH_FRAME_SELECTION => Ok(
+                    RouteIds.EDITOR_SESSION_GRAPH_SET_ACTIVE_SESSION
+                    or RouteIds.EDITOR_SESSION_GRAPH_EMBED_IN_WINDOW
+                    or RouteIds.EDITOR_SESSION_GRAPH_RELOAD
+                    or RouteIds.EDITOR_SESSION_GRAPH_SNAPSHOT
+                    or RouteIds.EDITOR_SESSION_GRAPH_REVEAL_NODE => SnapshotJson(sessionB, assetB),
+                    RouteIds.EDITOR_SESSION_GRAPH_SELECT
+                    or RouteIds.EDITOR_SESSION_GRAPH_SET_VIEWPORT
+                    or RouteIds.EDITOR_SESSION_GRAPH_FRAME_SELECTION => Ok(
                         $$"""
                         {
                           "pan": [1.0, 2.0],
@@ -136,17 +136,17 @@ public sealed class GraphEditorSessionTests
                         }
                         """
                     ),
-                    Routes.EDITOR_SESSION_GRAPH_CREATE_NODE
-                    or Routes.EDITOR_SESSION_GRAPH_MOVE_NODE
-                    or Routes.EDITOR_SESSION_GRAPH_DELETE_SELECTION
-                    or Routes.EDITOR_SESSION_GRAPH_CONNECT_PORTS
-                    or Routes.EDITOR_SESSION_GRAPH_DISCONNECT_EDGE
-                    or Routes.EDITOR_SESSION_GRAPH_SET_NODE_PROPERTY
-                    or Routes.EDITOR_SESSION_GRAPH_ADD_VARIABLE
-                    or Routes.EDITOR_SESSION_GRAPH_RENAME_VARIABLE
-                    or Routes.EDITOR_SESSION_GRAPH_SET_VARIABLE_DEFAULT
-                    or Routes.EDITOR_SESSION_GRAPH_REMOVE_VARIABLE => EditOutcomeJson(),
-                    Routes.EDITOR_SESSION_GRAPH_LIVE_STATE => Ok(
+                    RouteIds.EDITOR_SESSION_GRAPH_CREATE_NODE
+                    or RouteIds.EDITOR_SESSION_GRAPH_MOVE_NODE
+                    or RouteIds.EDITOR_SESSION_GRAPH_DELETE_SELECTION
+                    or RouteIds.EDITOR_SESSION_GRAPH_CONNECT_PORTS
+                    or RouteIds.EDITOR_SESSION_GRAPH_DISCONNECT_EDGE
+                    or RouteIds.EDITOR_SESSION_GRAPH_SET_NODE_PROPERTY
+                    or RouteIds.EDITOR_SESSION_GRAPH_ADD_VARIABLE
+                    or RouteIds.EDITOR_SESSION_GRAPH_RENAME_VARIABLE
+                    or RouteIds.EDITOR_SESSION_GRAPH_SET_VARIABLE_DEFAULT
+                    or RouteIds.EDITOR_SESSION_GRAPH_REMOVE_VARIABLE => EditOutcomeJson(),
+                    RouteIds.EDITOR_SESSION_GRAPH_LIVE_STATE => Ok(
                         """
                         {
                           "active": true,
@@ -163,10 +163,10 @@ public sealed class GraphEditorSessionTests
                         }
                         """
                     ),
-                    Routes.EDITOR_SESSION_GRAPH_CONTEXT_ACTIONS => Ok(
+                    RouteIds.EDITOR_SESSION_GRAPH_CONTEXT_ACTIONS => Ok(
                         """[{"id":"demo.ping","label":"Ping","category":"Demo","shortcut":null,"enabled":true}]"""
                     ),
-                    Routes.EDITOR_SESSION_GRAPH_EXECUTE_CONTEXT_ACTION => Ok(
+                    RouteIds.EDITOR_SESSION_GRAPH_EXECUTE_CONTEXT_ACTION => Ok(
                         $$"""
                         {
                           "edit": null,
@@ -176,7 +176,7 @@ public sealed class GraphEditorSessionTests
                         }
                         """
                     ),
-                    Routes.EDITOR_SESSION_GRAPH_SEARCH_ENTRIES => Ok(
+                    RouteIds.EDITOR_SESSION_GRAPH_SEARCH_ENTRIES => Ok(
                         """
                         [
                           {
@@ -190,7 +190,7 @@ public sealed class GraphEditorSessionTests
                         ]
                         """
                     ),
-                    Routes.EDITOR_SESSION_GRAPH_NODE_PREVIEWS => Ok(
+                    RouteIds.EDITOR_SESSION_GRAPH_NODE_PREVIEWS => Ok(
                         $$"""
                         [
                           {
@@ -200,7 +200,7 @@ public sealed class GraphEditorSessionTests
                         ]
                         """
                     ),
-                    Routes.EDITOR_SESSION_GRAPH_CLOSE or Routes.EDITOR_SESSION_GRAPH_SET_DEBUG_TARGET => Ok("null"),
+                    RouteIds.EDITOR_SESSION_GRAPH_CLOSE or RouteIds.EDITOR_SESSION_GRAPH_SET_DEBUG_TARGET => Ok("null"),
                     _ => throw new InvalidOperationException($"Unexpected route {api}"),
                 },
         };
@@ -257,7 +257,7 @@ public sealed class GraphEditorSessionTests
         Assert.Equal(new byte[] { 1, 2, 3, 255 }, rgba.Pixels);
         second.Close();
 
-        var embedCall = transport.Calls.Single(call => call.Api == Routes.EDITOR_SESSION_GRAPH_EMBED_IN_WINDOW);
+        var embedCall = transport.Calls.Single(call => call.Api == RouteIds.EDITOR_SESSION_GRAPH_EMBED_IN_WINDOW);
         Assert.Equal(sessionB.ToString(), embedCall.Arguments.GetProperty("session").GetString());
         Assert.Equal("demo.custom.window", embedCall.Arguments.GetProperty("window").GetString());
     }

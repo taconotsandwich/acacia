@@ -105,7 +105,7 @@ internal sealed partial class Terrain2DShapeTool : EditorTool
         _open = ShapePointValues.Get(target, "IsOpenEnded").BoolValue;
         _detail = checked((int)ShapePointValues.Get(target, "SplineDetail").IntValue);
         var transform = EditorApi.Invoke<NodePose2D>(
-            Routes.EDITOR_SESSION_WORLD_NODES_GET_TRANSFORM2D,
+            RouteIds.EDITOR_SESSION_WORLD_NODES_GET_TRANSFORM2D,
             EditorApi.Arg("node", target),
             EditorApi.Arg("worldSpace", true)
         );
@@ -133,7 +133,7 @@ internal sealed partial class Terrain2DShapeTool : EditorTool
         _selected.Clear();
         _selected.UnionWith(next);
         SelectionChanged?.Invoke();
-        EditorApi.Invoke(Routes.EDITOR_SESSION_TERRAIN2D_SHAPE_TOOL_SELECTION_CHANGED);
+        EditorApi.Invoke(RouteIds.EDITOR_SESSION_TERRAIN2D_SHAPE_TOOL_SELECTION_CHANGED);
     }
 
     internal bool CanEditPoint => _gesture == Gesture.None;

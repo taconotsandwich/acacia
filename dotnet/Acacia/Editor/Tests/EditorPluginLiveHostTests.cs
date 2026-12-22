@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using Acacia.Editor.Authoring;
 using Acacia.Editor.Diagnostics;
+using Acacia.Editor.Routes;
 using Acacia.Editor.Windows;
 using Acacia.Engine;
 using Xunit;
@@ -36,7 +37,7 @@ public sealed class EditorPluginLiveHostTests
                 );
                 EditorCommands.Execute("test.live");
             });
-            Assert.Equal(new[] { Routes.EDITOR_SESSION_CONSOLE_CLEAR }, _requests);
+            Assert.Equal(new[] { RouteIds.EDITOR_SESSION_CONSOLE_CLEAR }, _requests);
             bind(null);
             session.Invoke(() => Assert.Throws<EditorBridgeUnavailableException>(EditorConsole.Clear));
             Assert.Single(_requests);
@@ -49,15 +50,15 @@ public sealed class EditorPluginLiveHostTests
         }
     }
 
-    [Acacia.Editor.Agentic.AgenticTool("tests.live.clear")]
-    internal static async Task ClearFromTool()
+    [Route("Tests.Editor.Session.Live.Clear", Scope = RouteScope.Session)]
+    internal static async Task ClearFromRoute()
     {
         await Task.Yield();
         EditorConsole.Clear();
     }
 
     [Fact]
-    public unsafe void Agentic_tool_calls_the_current_live_host_and_reports_unbinding()
+    public unsafe void Script_route_calls_the_current_live_host_and_reports_unbinding()
     {
         delegate* unmanaged<delegate* unmanaged[Cdecl]<byte*, int, byte*, int, int>, void> bind =
             &EditorPluginBootstrap.BindStartupHost;
@@ -70,14 +71,14 @@ public sealed class EditorPluginLiveHostTests
         try
         {
             JsonElement Run() =>
-                AgenticToolTests.Wait(
+                RouteTests.Wait(
                     session,
                     "live",
-                    AgenticToolTests.Call(session, "routeStart", "live", "tests.live.clear")
+                    RouteTests.Call(session, "routeStart", "live", "Tests.Editor.Session.Live.Clear")
                 );
             var result = Run();
             Assert.True(result.TryGetProperty("value", out _));
-            Assert.Equal(new[] { Routes.EDITOR_SESSION_CONSOLE_CLEAR }, _requests);
+            Assert.Equal(new[] { RouteIds.EDITOR_SESSION_CONSOLE_CLEAR }, _requests);
             bind(null);
             result = Run();
             Assert.Equal("tool_failed", result.GetProperty("error").GetProperty("code").GetString());
@@ -188,42 +189,42 @@ public sealed class EditorPluginLiveHostTests
         );
         var windowType = typeof(RoutedWindow).FullName;
 
-        var registered = RouteValue(session, Routes.EDITOR_WINDOW_WINDOW_REGISTRY_GET_REGISTERED_WINDOWS)
+        var registered = RouteValue(session, RouteIds.EDITOR_WINDOW_WINDOW_REGISTRY_GET_REGISTERED_WINDOWS)
             .EnumerateArray()
             .Single(window => window.GetProperty("id").GetString() == RoutedWindow.Id);
         Assert.Equal("Routed", registered.GetProperty("title").GetString());
         Assert.Equal("Right", registered.GetProperty("defaultDockArea").GetString());
         Assert.Equal(
             JsonValueKind.Null,
-            RouteValue(session, Routes.EDITOR_WINDOW_WINDOWS_TRY_FIND, new { windowType }).ValueKind
+            RouteValue(session, RouteIds.EDITOR_WINDOW_WINDOWS_TRY_FIND, new { windowType }).ValueKind
         );
 
         Assert.Equal(
             RoutedWindow.Id,
-            RouteValue(session, Routes.EDITOR_WINDOW_WINDOWS_OPEN, new { windowType }).GetString()
+            RouteValue(session, RouteIds.EDITOR_WINDOW_WINDOWS_OPEN, new { windowType }).GetString()
         );
         Assert.Equal(
             RoutedWindow.Id,
-            RouteValue(session, Routes.EDITOR_WINDOW_WINDOWS_TRY_FIND, new { windowType }).GetString()
+            RouteValue(session, RouteIds.EDITOR_WINDOW_WINDOWS_TRY_FIND, new { windowType }).GetString()
         );
         Assert.Equal(
             [RoutedWindow.Id],
-            RouteValue(session, Routes.EDITOR_WINDOW_WINDOW_REGISTRY_GET_OPEN_WINDOWS)
+            RouteValue(session, RouteIds.EDITOR_WINDOW_WINDOW_REGISTRY_GET_OPEN_WINDOWS)
                 .EnumerateArray()
                 .Select(id => id.GetString()!)
         );
-        RouteValue(session, Routes.EDITOR_WINDOW_WINDOWS_REPAINT, new { window = RoutedWindow.Id });
+        RouteValue(session, RouteIds.EDITOR_WINDOW_WINDOWS_REPAINT, new { window = RoutedWindow.Id });
         Assert.Equal(1UL, session.Windows.GetOpenWindowContents()[RoutedWindow.Id].Repaints);
 
-        RouteValue(session, Routes.EDITOR_WINDOW_WINDOWS_CLOSE, new { window = RoutedWindow.Id });
+        RouteValue(session, RouteIds.EDITOR_WINDOW_WINDOWS_CLOSE, new { window = RoutedWindow.Id });
         Assert.Null(session.Windows.OpenWindow(RoutedWindow.Id));
         Assert.Equal(
             "InvalidArguments",
-            RouteError(session, Routes.EDITOR_WINDOW_WINDOWS_CLOSE, new { window = RoutedWindow.Id })
+            RouteError(session, RouteIds.EDITOR_WINDOW_WINDOWS_CLOSE, new { window = RoutedWindow.Id })
         );
         Assert.Equal(
             "InvalidArguments",
-            RouteError(session, Routes.EDITOR_WINDOW_WINDOWS_OPEN, new { windowType = "Tests.Unregistered" })
+            RouteError(session, RouteIds.EDITOR_WINDOW_WINDOWS_OPEN, new { windowType = "Tests.Unregistered" })
         );
     }
 
@@ -247,12 +248,12 @@ public sealed class EditorPluginLiveHostTests
             );
         });
 
-        RouteValue(session, Routes.EDITOR_WINDOW_COMMANDS_EXECUTE, new { commandId = "tests.command" });
+        RouteValue(session, RouteIds.EDITOR_WINDOW_COMMANDS_EXECUTE, new { commandId = "tests.command" });
         Assert.Equal("tests.command", command!.CommandId);
         Assert.Empty(command.Arguments);
         RouteValue(
             session,
-            Routes.EDITOR_WINDOW_COMMANDS_EXECUTE,
+            RouteIds.EDITOR_WINDOW_COMMANDS_EXECUTE,
             new
             {
                 commandId = (string?)null,
@@ -264,7 +265,7 @@ public sealed class EditorPluginLiveHostTests
         const string asset = "0b1f1c1e-6a55-4a67-9f0e-0a2d5e6f7a8b";
         RouteValue(
             session,
-            Routes.EDITOR_WINDOW_ASSET_ACTION_REGISTRY_EXECUTE,
+            RouteIds.EDITOR_WINDOW_ASSET_ACTION_REGISTRY_EXECUTE,
             new
             {
                 context = new
@@ -283,11 +284,11 @@ public sealed class EditorPluginLiveHostTests
 
         Assert.Equal(
             "HostFailure",
-            RouteError(session, Routes.EDITOR_WINDOW_COMMANDS_EXECUTE, new { commandId = "tests.throws" })
+            RouteError(session, RouteIds.EDITOR_WINDOW_COMMANDS_EXECUTE, new { commandId = "tests.throws" })
         );
         Assert.Equal(
             "MissingRoute",
-            RouteError(session, Routes.EDITOR_WINDOW_COMMANDS_EXECUTE, new { commandId = "tests.unknown" })
+            RouteError(session, RouteIds.EDITOR_WINDOW_COMMANDS_EXECUTE, new { commandId = "tests.unknown" })
         );
         foreach (
             var arguments in new object[]
@@ -298,12 +299,12 @@ public sealed class EditorPluginLiveHostTests
                 new { context = new { commandId = "tests.command", arguments = "fast" } },
             }
         )
-            Assert.Equal("InvalidArguments", RouteError(session, Routes.EDITOR_WINDOW_COMMANDS_EXECUTE, arguments));
+            Assert.Equal("InvalidArguments", RouteError(session, RouteIds.EDITOR_WINDOW_COMMANDS_EXECUTE, arguments));
         Assert.Equal(
             "InvalidArguments",
             RouteError(
                 session,
-                Routes.EDITOR_WINDOW_ASSET_ACTION_REGISTRY_EXECUTE,
+                RouteIds.EDITOR_WINDOW_ASSET_ACTION_REGISTRY_EXECUTE,
                 new
                 {
                     context = new
@@ -321,7 +322,7 @@ public sealed class EditorPluginLiveHostTests
     public void A_dispatched_route_the_native_editor_serves_is_refused_without_calling_it()
     {
         using var session = EditorPluginBootstrap.CreateStartupSessionForTesting(Array.Empty<string>());
-        Assert.Equal("MissingRoute", RouteError(session, Routes.EDITOR_SESSION_CONSOLE_CLEAR));
+        Assert.Equal("MissingRoute", RouteError(session, RouteIds.EDITOR_SESSION_CONSOLE_CLEAR));
     }
 
     private static void SetField(object target, string name, object value) =>

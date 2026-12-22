@@ -1,42 +1,44 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
 
-namespace Acacia.Editor.Agentic;
+namespace Acacia.Editor.Routes;
 
-internal sealed partial class AgenticTools
+internal sealed partial class RouteRegistry
 {
-    private readonly Dictionary<string, AgenticToolEntry> _entries;
+    private readonly Dictionary<string, RouteEntry> _entries;
 
-    public AgenticTools(IEnumerable<AgenticToolEntry> entries)
+    public RouteRegistry(IEnumerable<RouteEntry> entries)
     {
         _entries = new(StringComparer.Ordinal);
         foreach (var entry in entries)
             if (!_entries.TryAdd(entry.Descriptor.Name, entry))
-                throw new InvalidOperationException($"Multiple agentic tools declare '{entry.Descriptor.Name}'");
+                throw new InvalidOperationException($"Multiple routes declare '{entry.Descriptor.Name}'");
     }
 
-    public AgenticDescriptor[] List() =>
+    public RouteDescriptor[] List() =>
         _entries
             .Values.Select(entry => entry.Descriptor)
             .OrderBy(entry => entry.Name, StringComparer.Ordinal)
             .ToArray();
 
-    public AgenticDeclaration[] Declarations =>
-        List().Select(entry => new AgenticDeclaration(entry.Name, entry.Description, entry.Kind)).ToArray();
+    public RouteDeclaration[] Declarations =>
+        List()
+            .Select(entry => new RouteDeclaration(entry.Name, entry.Description, entry.Scope, entry.Kind, entry.Agent))
+            .ToArray();
 
     private async Task<object> Invoke(string operation, JsonElement arguments, CancellationToken cancellation)
     {
         try
         {
             if (!_entries.TryGetValue(operation, out var entry))
-                throw new AgenticToolException("missing_tool", $"No tool named '{operation}' is loaded");
+                throw new RouteException("missing_tool", $"No route named '{operation}' is loaded");
             return new { value = await entry.Invoke(arguments, cancellation) };
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
             return new { error = new { code = "cancelled", message = "Invocation cancelled" } };
         }
-        catch (AgenticToolException error)
+        catch (RouteException error)
         {
             return new { error = new { code = error.Code, message = error.Message } };
         }
@@ -77,7 +79,7 @@ internal sealed partial class AgenticTools
             if (_pending.ContainsKey(id))
                 throw new InvalidOperationException("Invocation already exists");
             var call = arguments.GetProperty("call");
-            var name = call.GetProperty("operation").GetString() ?? throw new JsonException("Missing tool name");
+            var name = call.GetProperty("operation").GetString() ?? throw new JsonException("Missing route name");
             var args = call.TryGetProperty("args", out var value)
                 ? value.Clone()
                 : JsonSerializer.SerializeToElement(new { });
@@ -152,7 +154,7 @@ internal sealed partial class AgenticTools
         public void Run(Action action)
         {
             if (Environment.CurrentManagedThreadId != _thread)
-                throw new InvalidOperationException("Agentic continuations must run on their owning session thread");
+                throw new InvalidOperationException("Route continuations must run on their owning session thread");
             var previous = Current;
             SetSynchronizationContext(this);
             try

@@ -11,29 +11,31 @@ public sealed class WorldDocument
     public WorldDocumentId Id { get; }
 
     public static WorldDocument? Current =>
-        EditorApi.Invoke<WorldDocument?>(Routes.EDITOR_SESSION_WORLD_DOCUMENT_CURRENT);
+        EditorApi.Invoke<WorldDocument?>(RouteIds.EDITOR_SESSION_WORLD_DOCUMENT_CURRENT);
 
-    public string Path => EditorApi.Invoke<string>(Routes.EDITOR_SESSION_WORLD_DOCUMENT_PATH, EditorApi.Arg("id", Id));
+    public string Path =>
+        EditorApi.Invoke<string>(RouteIds.EDITOR_SESSION_WORLD_DOCUMENT_PATH, EditorApi.Arg("id", Id));
 
-    public string Name => EditorApi.Invoke<string>(Routes.EDITOR_SESSION_WORLD_DOCUMENT_NAME, EditorApi.Arg("id", Id));
+    public string Name =>
+        EditorApi.Invoke<string>(RouteIds.EDITOR_SESSION_WORLD_DOCUMENT_NAME, EditorApi.Arg("id", Id));
 
     public bool IsDirty =>
-        EditorApi.Invoke<bool>(Routes.EDITOR_SESSION_WORLD_DOCUMENT_IS_DIRTY, EditorApi.Arg("id", Id));
+        EditorApi.Invoke<bool>(RouteIds.EDITOR_SESSION_WORLD_DOCUMENT_IS_DIRTY, EditorApi.Arg("id", Id));
 
     public IReadOnlyList<NodeRef> Roots =>
-        EditorApi.Invoke<IReadOnlyList<NodeRef>>(Routes.EDITOR_SESSION_WORLD_DOCUMENT_ROOTS, EditorApi.Arg("id", Id));
+        EditorApi.Invoke<IReadOnlyList<NodeRef>>(RouteIds.EDITOR_SESSION_WORLD_DOCUMENT_ROOTS, EditorApi.Arg("id", Id));
 
     public static WorldDocument Open(string path) =>
-        EditorApi.Invoke<WorldDocument>(Routes.EDITOR_SESSION_WORLD_DOCUMENT_OPEN, EditorApi.Arg("path", path));
+        EditorApi.Invoke<WorldDocument>(RouteIds.EDITOR_SESSION_WORLD_DOCUMENT_OPEN, EditorApi.Arg("path", path));
 
-    public void Save() => EditorApi.Invoke(Routes.EDITOR_SESSION_WORLD_DOCUMENT_SAVE, EditorApi.Arg("id", Id));
+    public void Save() => EditorApi.Invoke(RouteIds.EDITOR_SESSION_WORLD_DOCUMENT_SAVE, EditorApi.Arg("id", Id));
 
     public void SaveAs(string path) =>
         EditorApi.Invoke(
-            Routes.EDITOR_SESSION_WORLD_DOCUMENT_SAVE_AS,
+            RouteIds.EDITOR_SESSION_WORLD_DOCUMENT_SAVE_AS,
             EditorApi.Arg("id", Id),
             EditorApi.Arg("path", path)
         );
 
-    public void Close() => EditorApi.Invoke(Routes.EDITOR_SESSION_WORLD_DOCUMENT_CLOSE, EditorApi.Arg("id", Id));
+    public void Close() => EditorApi.Invoke(RouteIds.EDITOR_SESSION_WORLD_DOCUMENT_CLOSE, EditorApi.Arg("id", Id));
 }

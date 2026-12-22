@@ -2,7 +2,7 @@
 
 namespace Acacia.Editor;
 
-internal static class Routes
+internal static class RouteIds
 {
     internal const string EDITOR_SESSION_SNAPSHOT = "Acacia.Editor.Session.Snapshot";
     internal const string EDITOR_SESSION_APPLICATION_SUMMARY = "Acacia.Editor.Session.Application.Summary";

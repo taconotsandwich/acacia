@@ -1,4 +1,5 @@
-use super::{RouteKind, RouteScope, RouteSpec, api};
+use super::{RouteKind, RouteSpec, api};
+use acacia_scripting_tools::RouteScope;
 
 /// The mutating routes one undo takes back whole. Only these, and the session's
 /// queries, may run inside an atomic batch, whose rollback is that undo. A

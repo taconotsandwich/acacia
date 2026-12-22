@@ -102,7 +102,7 @@ internal sealed class EditorTileData3D : ITileData3D
     private T Query<T>(object operation) =>
         JsonSerializer.Deserialize<T>(
             EditorApi.Invoke<string>(
-                Routes.EDITOR_SESSION_TILE_DATA3D_QUERY,
+                RouteIds.EDITOR_SESSION_TILE_DATA3D_QUERY,
                 EditorApi.Arg("request", JsonSerializer.Serialize(new { bytes = _bytes, operation }))
             ),
             Json

@@ -39,7 +39,6 @@
     <Compile Include="Tilemap3DToolTests.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_UI;'))))">
-    <Compile Include="AgenticToolTests.cs" />
     <Compile Include="DiagnosticEventSubscriber.cs" />
     <Compile Include="DiagnosticEventTests.cs" />
     <Compile Include="EditorApiSurfaceTests.Declarations.cs" />
@@ -109,6 +108,7 @@
     <Compile Include="DeclaredGraphNodePreviewProvider.cs" />
     <Compile Include="GraphModelJsonTests.cs" />
     <Compile Include="GraphPluginHostTests.cs" />
+    <Compile Include="RouteTests.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_GRAPH;'))))">
     <Compile Include="GraphEditorSessionTests.cs" />

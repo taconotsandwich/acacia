@@ -8,7 +8,7 @@ use acacia_editor_protocol::{
     jobs::{Job, JobId, JobStatus, JobStore},
     routes,
 };
-use acacia_scripting_tools::{AgenticError, AgenticProvider, RouteDescriptor, RouteRequest};
+use acacia_scripting_tools::{AgenticError, AgenticProvider, RouteDescriptor, RouteRequest, RouteScope};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use std::path::PathBuf;
@@ -144,7 +144,7 @@ struct ManagedTools;
 
 impl AgenticProvider for ManagedTools {
     fn call(&self, request: &RouteRequest) -> Result<Value, AgenticError> {
-        crate::managed_editor::invoke_startup_json("InvokeStartupAgentic", &json!(request).to_string())
+        crate::managed_editor::invoke_startup_json("InvokeStartupRoutes", &json!(request).to_string())
             .map_err(|error| AgenticError::new("provider_failed", error.to_string()))
     }
 }
@@ -175,11 +175,12 @@ fn provider(services: &EditorServices, owner: ExtensionProvider) -> Box<dyn Agen
     }
 }
 
-/// One operation `list` names and `run` accepts.
+/// One operation `list` names and `run` accepts, when this editor serves its
+/// scope.
 struct Tool {
     descriptor: RouteDescriptor,
-    /// The extension that owns the tool; none for a route or a tool every
-    /// session has.
+    /// The extension that owns the tool; none for a route of the engine or a
+    /// tool every session has.
     provider: Option<ExtensionProvider>,
 }
 
@@ -230,13 +231,18 @@ fn tools(services: &EditorServices) -> Result<Vec<Tool>, AgenticError> {
     Ok(tools)
 }
 
+/// The refusal of an operation whose scope this editor does not serve.
+fn wrong_scope(services: &EditorServices, operation: &str, scope: RouteScope) -> Option<AgenticError> {
+    crate::live_routes::scope_refusal(services, operation, scope)
+        .map(|refusal| AgenticError::new("wrong_scope", refusal))
+}
+
 /// Why the operation is not one `run` accepts: its scope is one this editor
 /// does not serve, or else what `message` says.
 fn missing_tool(services: &EditorServices, operation: &str, message: String) -> AgenticError {
-    match crate::live_routes::scope_refusal(services, operation) {
-        Some(refusal) => AgenticError::new("wrong_scope", refusal),
-        None => AgenticError::new("missing_tool", message),
-    }
+    routes::route_spec(operation)
+        .and_then(|spec| wrong_scope(services, operation, spec.scope))
+        .unwrap_or_else(|| AgenticError::new("missing_tool", message))
 }
 
 fn list(services: &EditorServices, args: ListArguments) -> Result<Value, AgenticError> {
@@ -252,7 +258,7 @@ fn list(services: &EditorServices, args: ListArguments) -> Result<Value, Agentic
     let tools = tools
         .into_iter()
         .filter(|tool| agent::reaches(args.caller, &tool.descriptor));
-    let tools: Vec<_> = tools
+    let (tools, refused): (Vec<_>, Vec<_>) = tools
         .into_iter()
         .filter(|tool| {
             let tool = &tool.descriptor;
@@ -262,19 +268,22 @@ fn list(services: &EditorServices, args: ListArguments) -> Result<Value, Agentic
                     tool.name.to_lowercase().contains(&query) || tool.description.to_lowercase().contains(&query)
                 })
         })
-        .map(|tool| tool.listed(args.schema))
-        .collect();
+        .partition(|tool| wrong_scope(services, &tool.descriptor.name, tool.descriptor.scope).is_none());
     if let Some(operation) = &args.operation
         && tools.is_empty()
     {
-        return Err(missing_tool(
-            services,
-            operation,
-            "No matching operation is loaded".into(),
-        ));
+        return Err(refused
+            .first()
+            .and_then(|tool| wrong_scope(services, operation, tool.descriptor.scope))
+            .unwrap_or_else(|| missing_tool(services, operation, "No matching operation is loaded".into())));
     }
     let total = tools.len();
-    let page: Vec<_> = tools.into_iter().skip(args.offset).take(limit).collect();
+    let page: Vec<_> = tools
+        .iter()
+        .skip(args.offset)
+        .take(limit)
+        .map(|tool| tool.listed(args.schema))
+        .collect();
     let next = args.offset.saturating_add(page.len());
     Ok(json!({
         "tools": page,

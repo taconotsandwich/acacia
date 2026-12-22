@@ -133,7 +133,7 @@ internal static partial class EditorPluginBootstrap
                 case "window":
                     var id = RouteText(value, argument.Name);
                     return Windows.OpenWindow(id) ?? throw new ArgumentException($"Editor window '{id}' is not open.");
-                case "context" when api == Routes.EDITOR_WINDOW_COMMANDS_EXECUTE:
+                case "context" when api == RouteIds.EDITOR_WINDOW_COMMANDS_EXECUTE:
                     return new CommandContext(RouteField(value, "commandId"), RouteTexts(value));
                 case "context":
                     var asset = RouteField(value, "asset");

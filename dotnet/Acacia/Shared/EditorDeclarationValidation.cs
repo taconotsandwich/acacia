@@ -6,7 +6,7 @@ using System.Linq;
 namespace Acacia.Shared
 {
     /// <summary>
-    /// Shared editor declaration, asset path, tool id, menu path, URL, and agentic tool name
+    /// Shared editor declaration, asset path, tool id, menu path, URL, and route name
     /// validation rules used by both SourceGenerator and Editor.
     /// </summary>
     internal static class EditorDeclarationValidation
@@ -77,17 +77,52 @@ namespace Acacia.Shared
                 && !url.Any(c => char.IsWhiteSpace(c) || char.IsControl(c));
         }
 
-        internal static bool IsValidAgenticToolName(string? name) =>
-            !string.IsNullOrEmpty(name)
-            && name!.Length <= 160
-            && name.All(c =>
-                (c >= 'a' && c <= 'z')
-                || (c >= 'A' && c <= 'Z')
-                || (c >= '0' && c <= '9')
-                || c == '.'
-                || c == '_'
-                || c == '-'
-            );
+        /// <summary>
+        /// Why <paramref name="name"/> cannot name a script route of <paramref name="scope"/>, a
+        /// <c>RouteScope</c> member name, or null when valid. A name is its owner, the scope's
+        /// prefix, then one or two segments, as in <c>MyStudio.Editor.Session.Lighting.Bake</c>.
+        /// </summary>
+        internal static string? RouteNameError(string? name, string? scope)
+        {
+            string prefix;
+            switch (scope)
+            {
+                case "Launcher":
+                case "Project":
+                    prefix = scope;
+                    break;
+                case "Session":
+                case "Window":
+                    prefix = "Editor." + scope;
+                    break;
+                default:
+                    return "the scope must be Launcher, Project, Session or Window.";
+            }
+            if (name == null || name.Length == 0)
+                return "the name must not be empty.";
+            if (name.Length > 160)
+                return "the name must be at most 160 characters.";
+            string[] segments = name.Split('.');
+            if (!segments.All(IsPascalCase))
+                return "every segment must be PascalCase: a capital letter, then ASCII letters and digits.";
+            if (segments[0] == "Acacia")
+                return "the owner 'Acacia' is the engine's; start the name with your own.";
+            int first = 1 + prefix.Split('.').Length;
+            if (
+                !name.StartsWith(segments[0] + "." + prefix + ".", StringComparison.Ordinal)
+                || segments.Length > first + 2
+            )
+                return $"a {scope} route is named '{segments[0]}.{prefix}.' and one or two segments.";
+            if (segments[first] == scope)
+                return $"'{scope}' must not follow '{prefix}'.";
+            return null;
+        }
+
+        private static bool IsPascalCase(string segment) =>
+            segment.Length > 0
+            && segment[0] >= 'A'
+            && segment[0] <= 'Z'
+            && segment.All(c => (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'));
 
         internal static bool HasEmptyPathSegment(string path) => path.Split('/').Any(string.IsNullOrWhiteSpace);
 

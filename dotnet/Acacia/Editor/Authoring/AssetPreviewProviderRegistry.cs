@@ -7,6 +7,6 @@ public static class AssetPreviewProviderRegistry
 
     public static IReadOnlyList<AssetPreviewProviderDescriptor> GetRegisteredProviders() =>
         EditorApi.Invoke<IReadOnlyList<AssetPreviewProviderDescriptor>>(
-            Routes.EDITOR_WINDOW_ASSET_PREVIEW_PROVIDER_REGISTRY_GET_REGISTERED_PROVIDERS
+            RouteIds.EDITOR_WINDOW_ASSET_PREVIEW_PROVIDER_REGISTRY_GET_REGISTERED_PROVIDERS
         );
 }

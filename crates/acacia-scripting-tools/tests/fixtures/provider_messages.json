@@ -5,7 +5,7 @@
       "operation": "routeStart",
       "arguments": {
         "id": "job",
-        "call": { "operation": "fixture.echo", "args": { "value": "kept" } }
+        "call": { "operation": "Fixture.Editor.Session.Echo", "args": { "value": "kept" } }
       }
     },
     { "operation": "routePoll", "arguments": { "id": "job" } },
@@ -14,7 +14,7 @@
   ],
   "descriptors": [
     {
-      "name": "fixture.echo",
+      "name": "Fixture.Editor.Session.Echo",
       "description": "Echo a value.",
       "scope": "session",
       "kind": "query",
@@ -23,7 +23,7 @@
       "outputSchema": { "type": "string" }
     },
     {
-      "name": "fixture.refresh",
+      "name": "Fixture.Editor.Window.Refresh",
       "description": "Refresh a window.",
       "scope": "window",
       "kind": "mutation",
