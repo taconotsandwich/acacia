@@ -43,7 +43,9 @@ Package: none. Zone: tooling.
 its request to the one that does. A headless editor whose record names no
 endpoint yet, a connection lost before any byte was taken and a
 `session_retiring` refusal are looked at again until `SETTLE_WAIT`, for the
-editor to answer or to let the project go. `resolve_target` uses the given socket, or asks `find_editor`
+editor to answer or to let the project go.
+
+`resolve_target` uses the given socket, or asks `find_editor`
 (`acacia-editor-protocol`) for the editor that holds the project's lock,
 windowed or headless, and uses the endpoint its record names. A free lock
 is `NoOpenEditor`, whatever the record says, and a record without an
@@ -74,7 +76,8 @@ caller without a runtime.
 
 - `acacia-editor-protocol` for the wire and agentic types,
   `acacia-paths` for the current user; `tokio`, `serde_json`.
-- Dependents: `acacia-cli`, `acacia-editor-mcp` and `acacia-editor-cli`.
+- Dependents: `acacia-cli` and `acacia-editor-cli`; `acacia-editor-mcp`, in
+  its tests.
 
 ## Testing
 

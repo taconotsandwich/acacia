@@ -125,6 +125,7 @@ fn shutting_down_abandons_a_stubborn_handler_at_once() {
     services.shutdown_with_host();
     let job = services
         .agentic_board
+        .jobs
         .observe(
             ObserveArguments {
                 job_id: submitted["jobId"].as_str().map(str::to_owned),

@@ -1,12 +1,14 @@
+use std::path::Path;
+
 use acacia_editor_protocol::routes::route_specs;
 use acacia_scripting_tools::RouteScope;
 use serde_json::json;
 
 use super::*;
-use crate::router::tests::{project, value, with_editor};
+use crate::tests::open_editor::{project, value, with_editor};
 
 fn listed(project: Option<&Path>, args: &ListArguments) -> Result<Listing, CliError> {
-    acacia_editor_client::block_on(list(project, args)).unwrap()
+    acacia_editor_client::block_on(list(Target::of(project), args)).unwrap()
 }
 
 fn names(listing: &Listing) -> Vec<String> {
@@ -85,7 +87,7 @@ fn every_page_of_an_open_editor_is_listed_and_a_shared_route_once() {
     let check = names.iter().position(|name| name == api::PROJECT_CHECK).unwrap();
     assert_ne!(listing.page["tools"][check]["description"], "Of the editor");
     let offsets: Vec<_> = requests.iter().map(|request| &request["arguments"]["offset"]).collect();
-    assert_eq!(offsets, [&json!(0), &json!(2)]);
+    assert_eq!(offsets, [&Value::Null, &json!(2)]);
 }
 
 #[test]

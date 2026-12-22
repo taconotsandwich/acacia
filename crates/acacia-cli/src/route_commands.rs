@@ -155,7 +155,7 @@ pub fn cmd_list(args: ListArgs) -> Result<(), CliError> {
         ..Default::default()
     };
     let project = args.project;
-    let listing = block_on(router::list(Some(&project), &list))??;
+    let listing = block_on(router::list(router::Target::of(Some(&project)), &list))??;
     if !listing.has_session && !args.schema {
         eprintln!(
             "No editor has project '{}' open, so the routes of a session are not listed. Start one with {}.",
@@ -224,7 +224,7 @@ fn events_of<'a>(page: &'a Value, job: Option<&'a str>) -> impl Iterator<Item = 
 
 /// Work in the project folder, as the editor and its workers do, so a relative
 /// path among the arguments of a route names one file wherever the route runs.
-fn enter(project: &Path) -> Result<PathBuf, CliError> {
+pub(crate) fn enter(project: &Path) -> Result<PathBuf, CliError> {
     let entered = project.canonicalize().and_then(|project| {
         std::env::set_current_dir(&project)?;
         Ok(project)

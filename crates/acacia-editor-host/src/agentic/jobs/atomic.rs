@@ -18,9 +18,7 @@ pub(crate) fn atomic_refusal(operation: &str) -> Option<String> {
 pub(super) fn revision_conflict(services: &EditorServices, run: &mut Run) -> Option<RouteError> {
     let expected = run.expect_revision.take()?;
     let snapshot = services.session().borrow().snapshot();
-    let mut events = services.agentic_board.events();
-    events.sample(&snapshot);
-    let current = events.world_revision();
+    let current = services.agentic_board.sample(&snapshot);
     (current != expected).then(|| {
         RouteError::new(
             "conflict",

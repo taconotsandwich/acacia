@@ -38,6 +38,47 @@ const RECORD_WAIT: Duration = Duration::from_secs(5);
 
 const RECORD_POLL: Duration = Duration::from_millis(50);
 
+/// What calls are about, and so who may answer them.
+#[derive(Clone, Copy)]
+pub struct Target<'a> {
+    pub project: Option<&'a Path>,
+    /// The one editor to ask, whichever has the project open.
+    pub editor: Option<&'a EditorClient>,
+}
+
+impl<'a> Target<'a> {
+    /// Calls on `project`, whose open editor is looked for with each.
+    pub fn of(project: Option<&'a Path>) -> Self {
+        Self { project, editor: None }
+    }
+
+    /// The editor's answer to the verb `api`, with the connection that brought
+    /// it, or `None` when there is no editor to ask.
+    async fn ask_editor(
+        self,
+        api: &str,
+        arguments: Value,
+    ) -> Result<Option<(EditorClient, EditorHostResponse)>, EditorClientError> {
+        match self {
+            Self {
+                editor: Some(editor), ..
+            } => {
+                let mut editor = editor.fork();
+                let response = editor.invoke(api, arguments).await?;
+                Ok(Some((editor, response)))
+            }
+            Self {
+                project: Some(project), ..
+            } => ask_open_editor(project, api, arguments).await,
+            _ => Ok(None),
+        }
+    }
+
+    fn has_editor(self) -> Result<bool, CliError> {
+        Ok(self.editor.is_some() || self.project.map(find_editor).transpose()?.flatten().is_some())
+    }
+}
+
 /// Who runs an operation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Place {
@@ -76,7 +117,7 @@ impl Place {
 
 /// Where a whole run goes.
 #[derive(Debug, PartialEq)]
-struct Destination {
+pub struct Destination {
     place: Place,
     /// Why no editor may run it, when it has one place only while no editor has
     /// the project open.
@@ -84,7 +125,8 @@ struct Destination {
 }
 
 /// Where `run` goes, or why it goes nowhere.
-fn destination(run: &RunArguments) -> Result<Destination, RouteError> {
+pub fn destination(run: &RunArguments) -> Result<Destination, RouteError> {
+    routes::load_registry();
     let calls = run.clone().calls()?;
     let access = Access::of(run);
     for operation in calls.iter().map(|call| call.operation.as_str()) {
@@ -163,15 +205,13 @@ pub enum Sent {
     Answered(Box<EditorClient>, EditorHostResponse),
 }
 
-/// Send `run`, called on `project`, to the process that runs it, unless that is
-/// this one.
-pub async fn send(project: Option<&Path>, run: &RunArguments) -> Result<Sent, CliError> {
-    routes::load_registry();
-    let destination = destination(run)?;
+/// Send `run` to its `destination`, unless that is this process.
+pub async fn send(target: Target<'_>, run: &RunArguments, destination: Destination) -> Result<Sent, CliError> {
     if let Some(refusal) = destination.not_in_editor {
-        return match project.map(find_editor).transpose()?.flatten() {
-            Some(_) => Err(refusal.into()),
-            None => Ok(Sent::Here),
+        return if target.has_editor()? {
+            Err(refusal.into())
+        } else {
+            Ok(Sent::Here)
         };
     }
     let arguments = serde_json::to_value(run)?;
@@ -192,17 +232,11 @@ pub async fn send(project: Option<&Path>, run: &RunArguments) -> Result<Sent, Cl
                 Err(error) => Err(error.into()),
             }
         }
-        place @ (Place::Project | Place::Editor) => {
-            let answered = match project {
-                Some(project) => ask_open_editor(project, api::AGENTIC_RUN, arguments).await?,
-                None => None,
-            };
-            match answered {
-                Some((editor, response)) => Ok(Sent::Answered(Box::new(editor), response)),
-                None if place == Place::Project => Ok(Sent::Here),
-                None => Err(no_editor(project, run).into()),
-            }
-        }
+        place @ (Place::Project | Place::Editor) => match target.ask_editor(api::AGENTIC_RUN, arguments).await? {
+            Some((editor, response)) => Ok(Sent::Answered(Box::new(editor), response)),
+            None if place == Place::Project => Ok(Sent::Here),
+            None => Err(no_editor(target.project, run).into()),
+        },
     }
 }
 
@@ -255,9 +289,7 @@ fn how_to_start() -> String {
 /// `args` name, waiting for news as long as they ask. A job is read from its
 /// record when no editor is there to ask.
 pub async fn observe(project: Option<&Path>, args: &ObserveArguments) -> Result<Value, CliError> {
-    if let Some(project) = project
-        && let Some((_, response)) = ask_open_editor(project, api::AGENTIC_OBSERVE, serde_json::to_value(args)?).await?
-    {
+    if let Some(response) = observe_in_editor(Target::of(project), args).await? {
         return answer_of(response);
     }
     let Some(id) = &args.job_id else {
@@ -271,16 +303,36 @@ pub async fn observe(project: Option<&Path>, args: &ObserveArguments) -> Result<
         )
         .into());
     };
+    observe_here(args, |args| {
+        let job = project
+            .and_then(|project| JobStore::read(project, id))
+            .ok_or_else(|| RouteError::new("missing_job", "The project keeps no record of that job"))?;
+        Ok(json!({"events":[],"cursor":args.cursor,"gap":false,"hasMore":false,"job":job}))
+    })
+    .await
+}
+
+/// The editor's answer to `args`, or `None` when there is no editor to ask.
+pub async fn observe_in_editor(
+    target: Target<'_>,
+    args: &ObserveArguments,
+) -> Result<Option<EditorHostResponse>, CliError> {
+    let answered = target
+        .ask_editor(api::AGENTIC_OBSERVE, serde_json::to_value(args)?)
+        .await?;
+    Ok(answered.map(|(_, response)| response))
+}
+
+/// The page `look` finds for `args`, waiting for news as long as they ask.
+pub async fn observe_here(
+    args: &ObserveArguments,
+    look: impl Fn(&ObserveArguments) -> Result<Value, RouteError>,
+) -> Result<Value, CliError> {
     args.bounded_limit()?;
     let mut args = args.clone();
     let wait = ObserveWait::take_from(&mut args)?;
     loop {
-        let job = project
-            .and_then(|project| JobStore::read(project, id))
-            .ok_or_else(|| RouteError::new("missing_job", "The project keeps no record of that job"))?;
-        let page = response(Ok(
-            json!({"events":[],"cursor":args.cursor,"gap":false,"hasMore":false,"job":job}),
-        ));
+        let page = response(Ok(look(&args)?));
         if wait.ends_with(&mut args, &page).await? {
             return answer_of(page);
         }
@@ -295,7 +347,7 @@ pub fn run_elsewhere(
     cancellation: &AtomicBool,
 ) -> Result<Option<Job>, CliError> {
     acacia_editor_client::block_on(async {
-        match send(project, run).await? {
+        match send(Target::of(project), run, destination(run)?).await? {
             Sent::Here => Ok(None),
             Sent::Answered(host, response) => {
                 let job: Job = serde_json::from_value(answer_of(response)?)?;
@@ -310,7 +362,7 @@ pub fn run_elsewhere(
 }
 
 /// The job `run` cancels, when that is what it does.
-fn cancelled_by(run: &RunArguments) -> Option<&str> {
+pub fn cancelled_by(run: &RunArguments) -> Option<&str> {
     run.operation
         .as_deref()
         .filter(|operation| *operation == api::EDITOR_SESSION_JOBS_CANCEL)?;

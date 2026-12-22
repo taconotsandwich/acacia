@@ -9,16 +9,18 @@ fn typed_requests_reject_ambiguous_batches_and_unknown_arguments() {
         json!({"operation":"x","args":[]}),
         json!({"operation":"x","surprise":true}),
     ] {
-        assert!(build_request("run", &arguments).is_err(), "{arguments}");
+        assert!(ToolCall::parse("run", arguments.clone()).is_err(), "{arguments}");
     }
-    let request = build_request(
+    let call = ToolCall::parse(
         "run",
-        &json!({"batch":[{"operation":"project.check","args":{"name":"oak"}}]}),
-    )
-    .unwrap();
-    assert_eq!(request.api, "run");
-    assert!(build_request("list", &json!({"schema":"yes"})).is_err());
-    assert!(build_request("observe", &json!({"cursor":1})).is_err());
+        json!({"batch":[{"operation":"project.check","args":{"name":"oak"}}]}),
+    );
+    let Ok(ToolCall::Run(run)) = call else {
+        panic!("{call:?}");
+    };
+    assert_eq!(run.batch.unwrap()[0].operation, "project.check");
+    assert!(ToolCall::parse("list", json!({"schema":"yes"})).is_err());
+    assert!(ToolCall::parse("observe", json!({"cursor":1})).is_err());
 }
 
 #[test]
@@ -40,11 +42,13 @@ fn atomic_batches_and_expected_revisions_are_advertised_and_accepted() {
     let properties = run.input_schema["properties"].as_object().unwrap();
     assert!(properties.contains_key("atomic"));
     assert!(properties.contains_key("expectRevision"));
-    let request = build_request(
+    let call = ToolCall::parse(
         "run",
-        &json!({"batch":[{"operation":"project.check"}],"atomic":true,"expectRevision":3}),
-    )
-    .unwrap();
-    assert_eq!(request.api, "run");
-    assert!(build_request("run", &json!({"operation":"x","atomic":"yes"})).is_err());
+        json!({"batch":[{"operation":"project.check"}],"atomic":true,"expectRevision":3}),
+    );
+    let Ok(ToolCall::Run(run)) = call else {
+        panic!("{call:?}");
+    };
+    assert_eq!((run.atomic, run.expect_revision), (true, Some(3)));
+    assert!(ToolCall::parse("run", json!({"operation":"x","atomic":"yes"})).is_err());
 }

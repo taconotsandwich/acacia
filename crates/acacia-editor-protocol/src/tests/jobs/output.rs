@@ -75,6 +75,23 @@ fn the_steps_of_a_run_share_one_text_budget() {
 }
 
 #[test]
+fn the_steps_of_a_run_share_what_a_message_can_carry() {
+    // Just over half of what is left of a message once a batch of events has its room.
+    let image = "a".repeat(7_844_000);
+    let mut results = StepResults::new(1024);
+    for _ in 0..2 {
+        results.push(json!({"value":{"pngBase64":image}}), usize::MAX, &mut |_| None);
+    }
+    assert!(results.retained_bytes() < MAX_RESULT_BYTES);
+    let batch = results.take(true, false, &mut |_| None);
+    assert_eq!(batch["results"][0]["images"][0]["pngBase64"], image);
+    assert_eq!(
+        batch["results"][1]["value"],
+        json!({"imageTruncated":true,"imageBytes":image.len()})
+    );
+}
+
+#[test]
 fn a_batch_says_whether_its_last_step_failed() {
     for stopped in [false, true] {
         let mut results = StepResults::new(1024);

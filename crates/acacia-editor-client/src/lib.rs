@@ -75,10 +75,6 @@ impl EditorClient {
             user: self.user,
         }
     }
-    pub fn disconnect(&mut self) {
-        self.conn = None;
-    }
-
     pub fn socket_path(&self) -> &Path {
         &self.socket_path
     }

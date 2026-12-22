@@ -28,7 +28,7 @@ Package: none. Zone: runtime.
 | `command` | `run_captured`, `check_cancellation`, `lock_file`, `lock_file_shared`, `ProcessRunError` and `ProcessRunErrorKind` |
 | `capture` | `BoundedPipeCapture`, `BoundedPipeOutput`, `PipeCaptureError`: reader threads capped at `MAX_CAPTURE_BYTES_PER_STREAM`, `display_output` previews |
 | `line_channel` | `LineChannel`, `LineChannelError`, `LineChannelCleanup`, `LineChannelCleanupError`: request and answer frames over a child's standard streams, a TCP socket or any reader and writer, capped at `MAX_LINE_FRAME_BYTES`; `tcp` and `transport` hold the socket and worker thread halves |
-| `standard_streams` (Unix) | `take_stdout`: standard output as a file of the caller's own, while file descriptor 1 goes to standard error |
+| `standard_streams` (Unix) | `take_stdin` and `take_stdout`: the stream as a file of the caller's own, while file descriptor 0 reads nothing and 1 goes to standard error |
 | `trace_env` | `TRACE_OUT_ENV`, `TRACE_EPOCH_NS_ENV`, `propagate_trace_env` |
 | `trace` (`trace`) | `init_process_logging`, `TraceConfig`, `TraceGuard`, `TraceWriterLayer`, `finalize_trace` |
 
@@ -110,9 +110,10 @@ abort the whole tree, reap the root and finish the readers.
   Windows containment halves (`unix.rs`, `windows.rs`) with helper child
   processes.
 - `tests/integration/` checks containment against real process trees,
-  what still reaches standard output once it is taken
-  (`standard_streams.rs`) and, in `trace.rs`, stderr logging, `RUST_LOG` overrides, unfiltered
-  extra layers, and a trace merged from a root and supervised children.
+  who still reads standard input and what still reaches standard output
+  once they are taken (`standard_streams.rs`) and, in `trace.rs`, stderr
+  logging, `RUST_LOG` overrides, unfiltered extra layers, and a trace
+  merged from a root and supervised children.
 - `src/tests/capture.rs` injects queued output and read failures;
   `src/tests/trace_lifecycle.rs` checks root-guard finalization and
   trace duration units with a supplied span start.

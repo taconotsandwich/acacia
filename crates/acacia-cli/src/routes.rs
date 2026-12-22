@@ -38,7 +38,7 @@ use crate::scripts;
 use crate::{check, doctor, engine_packages, error::CliError, pkg, router};
 use hosted_run::HostedRun;
 
-mod hosted_run;
+pub(crate) mod hosted_run;
 mod job_record;
 
 struct HostedRoute {
@@ -293,7 +293,18 @@ pub(crate) fn run_all_in_foreground(
             return Ok(RouteReply::of_job_elsewhere(job));
         }
     }
-    HostedRun::of(run, launcher)?.run(project, &cancellation, worker_job)
+    run_here(HostedRun::of(run, launcher)?, project, &cancellation, worker_job)
+}
+
+/// Do `run` in this process, as the work of `worker_job` or as a job of its own.
+fn run_here(
+    run: HostedRun,
+    project: Option<&Path>,
+    cancellation: &Arc<AtomicBool>,
+    worker_job: Option<&JobId>,
+) -> Result<RouteReply, CliError> {
+    let record = run.record(project, worker_job)?;
+    Ok(run.run(project, cancellation, record))
 }
 
 /// `path`, typed for the working directory of this process, for a worker of the
@@ -367,7 +378,12 @@ pub fn run(
     cancellation: Arc<AtomicBool>,
     worker_job: Option<&JobId>,
 ) -> Result<RouteReply, CliError> {
-    HostedRun::of(&call_of(api, arguments), None)?.run(project, &cancellation, worker_job)
+    run_here(
+        HostedRun::of(&call_of(api, arguments), None)?,
+        project,
+        &cancellation,
+        worker_job,
+    )
 }
 
 fn call_of(api: &str, arguments: Value) -> RunArguments {

@@ -1,3 +1,5 @@
+pub mod board;
+pub mod events;
 pub mod output;
 
 use crate::startup::unix_now_ms;

@@ -1,15 +1,23 @@
 use std::fmt;
 
-use acacia_editor_client::EditorClient;
 use acacia_editor_protocol::{
-    EditorHostRequest,
     agentic::{self, ListArguments, ObserveArguments, RunArguments},
     jobs::JobStatus,
 };
 use rmcp::model::{CallToolResult, ContentBlock, Tool};
 use serde_json::{Value, json};
 
-/// Failure translating an MCP tool invocation into an editor host request.
+use crate::host::ToolHost;
+
+/// One call of a tool, its arguments known to be ones the tool takes.
+#[derive(Clone, Debug)]
+pub enum ToolCall {
+    List(ListArguments),
+    Run(RunArguments),
+    Observe(ObserveArguments),
+}
+
+/// Why an invocation is no call of a tool.
 #[derive(Debug)]
 pub enum ToolRequestError {
     UnknownTool { name: String },
@@ -49,39 +57,30 @@ pub fn tool_list() -> Vec<Tool> {
         .collect()
 }
 
-pub fn build_request(name: &str, args: &Value) -> Result<EditorHostRequest, ToolRequestError> {
-    let api = match name {
-        "list" => {
-            serde_json::from_value::<ListArguments>(args.clone()).map_err(ToolRequestError::InvalidArguments)?;
-            acacia_editor_protocol::routes::api::AGENTIC_LIST
+impl ToolCall {
+    /// The call of tool `name` with the arguments a client sent, which a refused
+    /// call never brings to a host.
+    pub(crate) fn parse(name: &str, arguments: Value) -> Result<Self, ToolRequestError> {
+        let call = match name {
+            "list" => serde_json::from_value(arguments).map(Self::List),
+            "run" => serde_json::from_value(arguments).map(Self::Run),
+            "observe" => serde_json::from_value(arguments).map(Self::Observe),
+            _ => return Err(ToolRequestError::UnknownTool { name: name.to_owned() }),
         }
-        "run" => {
-            serde_json::from_value::<RunArguments>(args.clone())
-                .map_err(ToolRequestError::InvalidArguments)?
-                .calls()
-                .map_err(|error| ToolRequestError::InvalidRunCalls {
-                    code: error.code,
-                    message: error.message,
-                })?;
-            acacia_editor_protocol::routes::api::AGENTIC_RUN
+        .map_err(ToolRequestError::InvalidArguments)?;
+        if let Self::Run(run) = &call {
+            run.clone().calls().map_err(|error| ToolRequestError::InvalidRunCalls {
+                code: error.code,
+                message: error.message,
+            })?;
         }
-        "observe" => {
-            serde_json::from_value::<ObserveArguments>(args.clone()).map_err(ToolRequestError::InvalidArguments)?;
-            acacia_editor_protocol::routes::api::AGENTIC_OBSERVE
-        }
-        _ => {
-            return Err(ToolRequestError::UnknownTool { name: name.to_owned() });
-        }
-    };
-    agentic::request(api, args.clone()).map_err(ToolRequestError::InvalidArguments)
+        Ok(call)
+    }
 }
 
-pub async fn call_tool(client: &mut EditorClient, _name: &str, request: &EditorHostRequest) -> CallToolResult {
-    let arguments = match serde_json::to_value(&request.arguments) {
-        Ok(value) => value,
-        Err(error) => return error_result(&error.to_string()),
-    };
-    let response = match client.invoke(&request.api, arguments).await {
+/// Have `host` answer `call`, as the result its client reads.
+pub async fn call_tool(host: &dyn ToolHost, call: ToolCall) -> CallToolResult {
+    let response = match host.answer(call).await {
         Ok(response) => response,
         Err(error) => return error_result(&error.to_string()),
     };

@@ -55,15 +55,19 @@ pub(super) fn interrupted(command: &mut Command, mut signals: usize, ready: &dyn
     }
 }
 
-/// A `PATH` whose `cargo` and `rustc` leave the file `started` in `directory`,
-/// then outlast any test.
+/// A `PATH` whose `cargo` and `rustc` leave their process id in the file
+/// `started` in `directory`, then outlast any test.
 #[cfg(unix)]
 pub(super) fn tools_that_never_end(directory: &Path) -> OsString {
     use std::os::unix::fs::PermissionsExt;
 
     for tool in ["cargo", "rustc"] {
         let tool = directory.join(tool);
-        fs::write(&tool, "#!/bin/sh\n: > \"${0%/*}/started\"\nexec /bin/sleep 60\n").unwrap();
+        fs::write(
+            &tool,
+            "#!/bin/sh\necho $$ > \"${0%/*}/part\"\nmv \"${0%/*}/part\" \"${0%/*}/started\"\nexec /bin/sleep 60\n",
+        )
+        .unwrap();
         fs::set_permissions(&tool, fs::Permissions::from_mode(0o755)).unwrap();
     }
     let inherited = std::env::var_os("PATH").unwrap();

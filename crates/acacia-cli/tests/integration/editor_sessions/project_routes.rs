@@ -1,9 +1,10 @@
 //! Project routes an open editor has an `acacia` worker do.
 
 use super::*;
+use crate::cli_support::tools_that_never_end;
 use acacia_editor_protocol::jobs::{Job, JobStatus, JobStore};
 use acacia_process_supervisor::process_is_running;
-use std::{os::unix::fs::PermissionsExt, time::Instant};
+use std::time::Instant;
 
 const BUILD: &str = "Acacia.Project.Build";
 const CHECK: &str = "Acacia.Project.Check";
@@ -79,24 +80,11 @@ fn one_build_runs_at_a_time_and_cancelling_it_stops_its_tools() {
     project_fixture(project);
     acacia_project::cargo_workspace::write_default(project, &[]).unwrap();
     let tools = tempfile::tempdir().unwrap();
-    for tool in ["cargo", "rustc"] {
-        let tool = tools.path().join(tool);
-        fs::write(
-            &tool,
-            "#!/bin/sh\necho $$ > \"${0%/*}/part\"\nmv \"${0%/*}/part\" \"${0%/*}/started\"\nexec /bin/sleep 600\n",
-        )
-        .unwrap();
-        fs::set_permissions(&tool, fs::Permissions::from_mode(0o755)).unwrap();
-    }
-    let inherited = std::env::var_os("PATH").unwrap();
-    let path =
-        std::env::join_paths(std::iter::once(tools.path().to_path_buf()).chain(std::env::split_paths(&inherited)))
-            .unwrap();
     let socket = start(
         project,
         Command::new(env!("CARGO_BIN_EXE_acacia"))
             .current_dir(project)
-            .env("PATH", path)
+            .env("PATH", tools_that_never_end(tools.path()))
             .env_remove("CARGO")
             .env_remove("RUSTC"),
     );

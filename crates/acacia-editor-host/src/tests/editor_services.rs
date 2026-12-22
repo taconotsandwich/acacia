@@ -413,6 +413,7 @@ fn headless_services_capture_tracing_warnings_for_console_queries() {
         services.deliver_editor_events();
         let page = services
             .agentic_board
+            .jobs
             .events()
             .observe(acacia_editor_protocol::agentic::ObserveArguments {
                 topic: Some("console.changed".into()),

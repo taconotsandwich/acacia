@@ -1,15 +1,15 @@
 use super::*;
-use std::path::PathBuf;
-
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use serde_json::json;
+
+use crate::tests::editor;
 
 async fn initialize_status(bind: &str, host: &str, origin: Option<&str>) -> StatusCode {
     let config = config(bind.parse().unwrap(), "http");
     let cancellation = config.cancellation_token.clone();
     let service = StreamableHttpService::new(
-        || Ok(EditorMcpServer::new(EditorClient::new(PathBuf::from("/unused.sock")))),
+        || Ok(EditorMcpServer::new(editor::missing())),
         Arc::new(LocalSessionManager::default()),
         config,
     );

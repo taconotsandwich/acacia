@@ -9,13 +9,12 @@ Package: none. Zone: tooling.
 
 - Owns the command surface: names, flags, defaults, exit codes, `--json` reports, `--watch`, the
   global `--trace-out` and the hidden `--worker-job` and `--cancel-on-stdin-close`.
-- Decides where each route call runs: in this process, in the editor that has the project open, or
-  in the launcher app. `run <ROUTE>`, `list` and `stream` take any route by name.
+- Decides where each route call of a command or an MCP client runs: here, in the editor that has the
+  project open, or in the launcher app. `run <ROUTE>`, `list` and `stream` take any route by name.
 - Serves the `Acacia.Project` routes, most of which have a command as their short form, and owns the
   commands no other crate holds: `check`, `doctor`, `pkg`, the node-file merge driver and `--watch`.
-- Holds no build, run, import, test, editor or MCP logic; `acacia-build`, `acacia-run`,
-  `acacia-import-cli`, `acacia-test-runner`, `acacia-lightbake`, `acacia-editor-cli` and
-  `acacia-editor-mcp` do, each behind a feature.
+- Holds no build, run, import, test, editor or MCP protocol logic; the crates of `Dependencies` do,
+  each behind a feature.
 
 ## Layout
 
@@ -34,7 +33,7 @@ Package: none. Zone: tooling.
 | `import` | The import route (`ImportArguments`, `cmd_import`) over `acacia-import-cli`: every asset, the named `paths` or a model `source` to stage |
 | `bake_lighting` | `BuildAction`, the lighting bake route (`BakeArguments`) and `cmd_bake_lighting` over `acacia-lightbake` |
 | `scripts` | With `editor`, the script create and script build routes over `acacia_editor_cli::scripts`; build stages go to stderr |
-| `mcp` | `McpArgs` and `cmd_mcp`: the options of `acacia_editor_mcp::serve`, from flags or the `ACACIA_EDITOR_MCP_*` variables; the HTTP tokens come from the variables only |
+| `mcp` | `McpArgs` and `cmd_mcp`: the project or editor and the transport of a server, from flags or the `ACACIA_EDITOR_MCP_*` variables (the HTTP tokens from the variables only); `mcp::host` answers the server's tool calls over `router`, `mcp::jobs` holds the jobs it runs here (`HostedJobs`) |
 | `watch` | `Input`, `project_inputs` and `rerun_on_change` |
 | `merge_tool` | `cmd_merge_tool`: `three_way_merge` of node files for git |
 | `error`, `manifest` | `CliError`, wrapping each owning crate's error and CLI command failure variants; `manifest` re-exports `acacia_project::manifest` |
@@ -52,8 +51,8 @@ Package: none. Zone: tooling.
    then starts logging (`warn`, or `info` for `internal editor-host`) on stderr.
 2. `run_cli` dispatches. Build and run fall back to the host's target; without
    `--import-cache-retry`, `build` and `import` follow the project's setting.
-3. `pkg install` checks out the entries of `packages.lock` not under a local override, resolving
-   `[packages]` against `DEFAULT_REGISTRY_URL` first when there is no lock. `add`, `remove` and
+3. `pkg install` checks out the entries of `packages.lock` not under a local override, after it
+   resolved `[packages]` against `DEFAULT_REGISTRY_URL` when there is no lock. `add`, `remove` and
    `update` edit both files, then install. `new` and `publish` act on a package folder, with no job.
 4. A route's verb passes its options as arguments to `routes::run_in_foreground`. With an editor
    open on the project, the router sends the call there, prints the job's id and progress on stderr
@@ -84,11 +83,13 @@ Package: none. Zone: tooling.
    launcher app), Project routes in the open editor or, with none open, here, Session and Window
    routes in the editor only. A batch runs in one place; only Session routes take `atomic` or
    `expectRevision`. A worker never asks the router, so an editor's work cannot come back to it. A
-   call an editor took is never run again here: if the editor closes first, its job is
-   `Interrupted`.
-9. `run <ROUTE>` works in the project folder, as an editor's workers do, so a relative path in the
-   arguments names one file wherever the route runs. Its stdout holds the answer alone: what a
-   handler or a child process prints goes to stderr.
+   call an editor took never runs again here: its job is `Interrupted` if the editor closes first.
+9. `acacia mcp` runs each call it does not forward on a thread of its own, as a job on a `JobBoard`
+   and in the project's records, and answers it at once. It keeps as many as an editor session. Its
+   end cancels them, waits up to `CLOSE_WAIT` and leaves them `Interrupted`.
+10. `run <ROUTE>` and `acacia mcp` work in the project folder, as an editor's workers do, so a
+    relative path in the arguments names one file wherever the route runs. Their stdout holds the
+    answers alone: what a handler or a child process prints goes to stderr.
 
 ## Dependencies
 
@@ -101,14 +102,13 @@ Package: none. Zone: tooling.
 - Behind features: `acacia-build`, `acacia-run`, `acacia-import-cli`, `acacia-editor-cli`,
   `acacia-editor-mcp`, `acacia-lightbake`, `acacia-test`, `acacia-test-runner`;
   `acacia-gpu-test-support`, `acacia-light3d` for tests.
-- No crate depends on the library. `acacia-dev-bundle` and `acacia-dev-fixtures` build the binary;
-  `acacia-editor-cli` spawns its `internal editor-host`.
+- No crate depends on the library. `acacia-dev-bundle` and `acacia-dev-fixtures` build the binary.
 
 ## Features
 
 - `build`, `run`, `test`, `lighting`, `import`, `editor`: the command families. `default` holds the
-  first four; `full` adds `import` and `editor`; `run` and `lighting` imply `build`.
-- `import-worker-fixtures`: turns on `editor` and its import worker fixtures.
+  first four; `full` adds the others; `run` and `lighting` imply `build`. `import-worker-fixtures`
+  is `editor` with its import worker fixtures.
 - The engine package features (`acacia-rendering`, ...) are generated by `just packages sync
   --write` from the package catalog. Each forwards the package to `acacia-build`, `acacia-run`,
   `acacia-test-runner`, `acacia-import-cli` and the editor CLI's `editor-package-*` feature, and
@@ -123,12 +123,12 @@ Package: none. Zone: tooling.
   records, Ctrl-C, trace, watch), `build_requests` (invalid build/host rejection), `editor_sessions`
   (`reviewed.rs` drives `tests/fixtures/editor_authoring`, `agent_tasks.rs` drives a session through
   `acacia mcp`, `project_routes.rs` a session's workers, `routing.rs` where each verb runs,
-  `any_route.rs` where routes of each scope run, `list` and `stream`), `mcp` (stdio, HTTP, tokens,
-  TLS, logging), `managed_sdk` (C# package SDK pin), `pkg_install`, `project_test_process`,
-  `network_manifest`, `net_impairment_readiness`. Ignored, run by step: `import_workflows`,
-  `persistence` via `cli_support`, `managed_sdk::rust_inert`, `linux_editor_hierarchy` (virtual KWin
-  Wayland + EIS), `android_export`, `ios_export`, `linux_export`, `web_export` via `export_support`,
-  `nostd_export`, `server_images`.
+  `any_route.rs` and, through `acacia mcp`, `agent_routes.rs` where routes of each scope run), `mcp`
+  (stdio, HTTP, tokens, TLS, logging, the server's own jobs), `managed_sdk` (C# package SDK pin),
+  `pkg_install`, `project_test_process`, `network_manifest`, `net_impairment_readiness`. Ignored,
+  run by step: `import_workflows`, `persistence` via `cli_support`, `managed_sdk::rust_inert`,
+  `linux_editor_hierarchy` (virtual KWin Wayland + EIS), `android_export`, `ios_export`,
+  `linux_export`, `web_export` via `export_support`, `nostd_export`, `server_images`.
 - `tests/backend_conformance.rs` and `tests/net_impairment.rs` (ignored) launch products through
   `tests/product_harness/`; `examples/network_workloads.rs` drives the network benchmark.
 - Steps: `breadth.acacia-cli`, `breadth.acacia-cli.editor-sessions`, `fast.cli-command-output`,

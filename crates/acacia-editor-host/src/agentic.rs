@@ -14,11 +14,10 @@ use std::path::PathBuf;
 
 mod board;
 mod builtin;
-mod events;
 pub(crate) mod jobs;
+mod samples;
 pub(crate) use board::Board;
 use builtin::{Question, open_project};
-pub(crate) use events::Events;
 
 /// The requests any thread can answer from the board, however busy the session
 /// thread is. Nothing else is answered here.

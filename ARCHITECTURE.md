@@ -147,7 +147,7 @@ workspace without wgpu would disagree with the host that loads it.
 | Play child | `acacia-play-child` | Links a project's Rust scripts and serves Play to the editor |
 | Import worker | `acacia-import-worker` in `acacia-import` | Runs importers for the import pipeline |
 | Headless editor | `acacia internal editor-host` (`acacia-editor-cli`) | An editor session with no window, behind the same control socket |
-| Editor MCP server | `acacia mcp` (`acacia-editor-mcp`, package `acacia-agent`) | MCP over stdio or HTTP (`rmcp`) for a live or headless editor |
+| MCP server | `acacia mcp` (`acacia-cli`, `acacia-editor-mcp`, package `acacia-agent`) | MCP over stdio or HTTP (`rmcp`): runs Project and Launcher routes in its own process as the `acacia` command line does, and hands the rest to the open editor |
 | Project tests | `acacia-test-runner`, `acacia-test-host` | `acacia test`: drives test workers inside packaged players |
 
 How they connect:
@@ -187,8 +187,9 @@ How they connect:
   each generation.
 - On Unix the editor serves a control socket (`control` in
   `acacia-editor-protocol`): one NDJSON request, one NDJSON response.
-  `acacia-editor-client` speaks it for the CLI and the MCP server. A CLI
-  verb whose project an editor has open runs its route there.
+  `acacia-editor-client` speaks it for the CLI and the MCP server. Both
+  ask one router (`router` in `acacia-cli`) where a call runs, by the scope
+  of its route: a Project route of a project an editor has open runs there.
 
 `acacia build` compiles a game's player as a generated host crate that
 depends on `acacia-runtime` and links the project's native Rust plugins:

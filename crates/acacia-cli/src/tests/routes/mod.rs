@@ -211,7 +211,7 @@ fn a_batch_is_one_job_that_stops_at_the_first_step_to_fail() {
         source("broken"),
         source("never"),
     ]);
-    let reply = run.run(Some(root), &Arc::default(), None).unwrap();
+    let reply = run_here(run, Some(root), &Arc::default(), None).unwrap();
     let value = reply.value.as_ref().unwrap();
     let steps = value["results"].as_array().unwrap();
     assert_eq!(steps.len(), 2, "{value}");
@@ -235,7 +235,7 @@ fn a_batch_starts_no_step_once_it_is_cancelled() {
     let project = project();
     let root = project.path();
     let run = batch(&[(api::PROJECT_CHECK, json!({})), (api::PROJECT_CHECK, json!({}))]);
-    let reply = run.run(Some(root), &Arc::new(AtomicBool::new(true)), None).unwrap();
+    let reply = run_here(run, Some(root), &Arc::new(AtomicBool::new(true)), None).unwrap();
     assert!(matches!(reply.error, Some(CliError::Cancelled)));
     assert_eq!(reply.value.as_ref().unwrap()["results"].as_array().unwrap().len(), 1);
     assert_eq!(recorded(root, &reply).status, JobStatus::Cancelled);
@@ -245,9 +245,8 @@ fn a_batch_starts_no_step_once_it_is_cancelled() {
     let store = JobStore::open(root, &session).unwrap();
     let artifact = store.add_artifact(&format!("{session}:1"), "kept").unwrap();
     let read = (api::PROJECT_JOBS_READ_ARTIFACT, json!({"artifact":artifact}));
-    let reply = batch(&[read.clone(), read])
-        .run(Some(root), &Arc::new(AtomicBool::new(true)), None)
-        .unwrap();
+    let run = batch(&[read.clone(), read]);
+    let reply = run_here(run, Some(root), &Arc::new(AtomicBool::new(true)), None).unwrap();
     assert!(matches!(reply.error, Some(CliError::Cancelled)));
     let steps = &reply.value.as_ref().unwrap()["results"];
     assert_eq!(steps[0]["value"]["text"], "kept");
@@ -282,7 +281,7 @@ fn a_launcher_route_acts_on_the_launcher_it_is_given() {
     let list = call_of(api::LAUNCHER_PROJECTS_LIST, json!({}));
     let [_, listed] = [&register, &list].map(|run| {
         let run = HostedRun::of(run, Some(&launcher)).unwrap();
-        let reply = run.run(None, &Arc::default(), None).unwrap();
+        let reply = run_here(run, None, &Arc::default(), None).unwrap();
         assert!(reply.error.is_none() && reply.job_id.is_none(), "{reply:?}");
         reply.value.unwrap()
     });

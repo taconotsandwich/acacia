@@ -52,7 +52,9 @@ impl Question {
         request: &EditorHostRequest,
     ) -> Result<Value, RouteError> {
         match self {
-            Self::Observe => board.observe(decode_arguments(request)?, open_project(snapshot).as_deref()),
+            Self::Observe => board
+                .jobs
+                .observe(decode_arguments(request)?, open_project(snapshot).as_deref()),
             Self::Run(spec, route) => {
                 let args: RunArguments = decode_arguments(request)?;
                 if let Some(refusal) = Access::of(&args).refusal(&route_descriptor(spec)) {
@@ -96,7 +98,9 @@ fn answer(
 ) -> Result<Value, RouteError> {
     let project = open_project(snapshot);
     match route {
-        BuiltinRoute::JobsCancel => board.cancel(args["jobId"].as_str().unwrap_or_default(), project.as_deref()),
+        BuiltinRoute::JobsCancel => board
+            .jobs
+            .cancel(args["jobId"].as_str().unwrap_or_default(), project.as_deref()),
         BuiltinRoute::JobsReadArtifact => JobStore::read_artifact(project.as_deref(), args),
         BuiltinRoute::Status => Ok(board.status(snapshot)),
         BuiltinRoute::Close => {

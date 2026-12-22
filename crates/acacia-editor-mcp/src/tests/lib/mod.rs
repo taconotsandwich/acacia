@@ -17,6 +17,7 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader as AsyncBufReader, Dup
 use tokio::task::JoinHandle;
 use tokio::time::timeout;
 
+pub mod editor;
 mod requests;
 mod serve;
 
@@ -34,17 +35,17 @@ struct McpClient {
 }
 
 impl McpClient {
-    async fn connect(proxy: EditorClient) -> (Self, Value) {
+    async fn connect(host: Arc<dyn ToolHost>) -> (Self, Value) {
         let version = ProtocolVersion::V_2025_06_18;
-        Self::connect_with(proxy, version.as_str()).await
+        Self::connect_with(host, version.as_str()).await
     }
 
     /// [`McpClient::connect`] naming the protocol version the client asks for,
     /// for the tests that are about the handshake itself.
-    async fn connect_with(proxy: EditorClient, protocol_version: &str) -> (Self, Value) {
+    async fn connect_with(host: Arc<dyn ToolHost>, protocol_version: &str) -> (Self, Value) {
         let (server_end, client_end) = tokio::io::duplex(1 << 16);
         let server = tokio::spawn(async move {
-            let running = EditorMcpServer::new(proxy)
+            let running = EditorMcpServer::new(host)
                 .serve(server_end)
                 .await
                 .map_err(|err| err.to_string())?;
@@ -169,10 +170,6 @@ fn success_reply(value: Value) -> String {
     json!({ "value": value, "error": Value::Null, "message": "", "refreshHints": [] }).to_string()
 }
 
-fn unused_proxy() -> EditorClient {
-    EditorClient::new(PathBuf::from("/unused.sock"))
-}
-
 /// The three tools `tools/list` advertises, in order. Naming them here is what
 /// makes the assertion one about the surface an agent is given, rather than one
 /// about whatever [`crate::tools::tool_list`] happens to hold.
@@ -184,11 +181,11 @@ const ADVERTISED_TOOLS: [&str; 3] = ["list", "run", "observe"];
 /// schemas the route registry generates.
 #[tokio::test]
 async fn initialize_echoes_protocol_version_and_advertises_tools() {
-    let advertised = EditorMcpServer::new(unused_proxy()).get_info().capabilities;
+    let advertised = EditorMcpServer::new(editor::missing()).get_info().capabilities;
     let served = [ProtocolVersion::V_2024_11_05, ProtocolVersion::V_2025_06_18];
     for version in &served {
         let requested = version.as_str();
-        let (mut client, initialize) = McpClient::connect_with(unused_proxy(), requested).await;
+        let (mut client, initialize) = McpClient::connect_with(editor::missing(), requested).await;
         assert!(initialize.get("error").is_none(), "{initialize}");
         let result = &initialize["result"];
         assert_eq!(result["protocolVersion"], requested, "{result}");
@@ -227,7 +224,7 @@ async fn initialize_echoes_protocol_version_and_advertises_tools() {
 #[tokio::test]
 async fn an_unserved_protocol_version_falls_back_to_the_newest_handshake_version() {
     let handshake_version = ProtocolVersion::LATEST_WITH_INITIALIZE;
-    let server = EditorMcpServer::new(unused_proxy());
+    let server = EditorMcpServer::new(editor::missing());
     let advertised = server.get_info().protocol_version;
     assert_eq!(advertised, handshake_version);
     assert!(
@@ -239,7 +236,7 @@ async fn an_unserved_protocol_version_falls_back_to_the_newest_handshake_version
     // one no SDK will ever know.
     let post_handshake = ProtocolVersion::V_2026_07_28;
     for requested in [post_handshake.as_str(), "1999-01-01"] {
-        let (client, initialize) = McpClient::connect_with(unused_proxy(), requested).await;
+        let (client, initialize) = McpClient::connect_with(editor::missing(), requested).await;
         assert!(initialize.get("error").is_none(), "{initialize}");
         let negotiated = &initialize["result"]["protocolVersion"];
         assert_eq!(negotiated, advertised.as_str(), "asking for {requested}");
@@ -250,7 +247,7 @@ async fn an_unserved_protocol_version_falls_back_to_the_newest_handshake_version
 
 #[tokio::test]
 async fn notifications_get_no_response() {
-    let (mut client, _) = McpClient::connect(unused_proxy()).await;
+    let (mut client, _) = McpClient::connect(editor::missing()).await;
     client.notify("notifications/initialized").await;
     // The next line on the wire answers the ping, so the notification got none.
     let pong = client.request("ping", Value::Null).await;
@@ -260,7 +257,7 @@ async fn notifications_get_no_response() {
 
 #[tokio::test]
 async fn unknown_method_is_a_jsonrpc_error() {
-    let (mut client, _) = McpClient::connect(unused_proxy()).await;
+    let (mut client, _) = McpClient::connect(editor::missing()).await;
     let response = client.request("frobnicate", Value::Null).await;
     assert_eq!(response["error"]["code"], -32601, "{response}");
     assert!(response.get("result").is_none());
@@ -280,7 +277,7 @@ async fn tools_call_forwards_to_the_socket_and_shapes_the_result() {
             success_reply(json!({ "echoedApi": parsed["arguments"]["operation"] }))
         }
     });
-    let (mut client, _) = McpClient::connect(EditorClient::new(socket)).await;
+    let (mut client, _) = McpClient::connect(editor::on(&socket)).await;
     let response = client
         .request(
             "tools/call",
@@ -313,7 +310,7 @@ async fn render_frame_returns_an_image_block_and_meta_without_the_payload() {
             }))
         }
     });
-    let (mut client, _) = McpClient::connect(EditorClient::new(socket)).await;
+    let (mut client, _) = McpClient::connect(editor::on(&socket)).await;
     let response = client
         .request(
             "tools/call",
@@ -349,7 +346,7 @@ async fn render_frame_returns_an_image_block_and_meta_without_the_payload() {
 
 #[tokio::test]
 async fn editor_failures_are_is_error_results_not_protocol_errors() {
-    let (mut client, _) = McpClient::connect(unused_proxy()).await;
+    let (mut client, _) = McpClient::connect(editor::missing()).await;
 
     let unknown = client
         .request("tools/call", json!({ "name": "nope", "arguments": {} }))

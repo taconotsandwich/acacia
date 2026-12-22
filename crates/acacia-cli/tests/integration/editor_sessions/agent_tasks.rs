@@ -3,13 +3,13 @@
 //! holds afterwards -- reopened from disk where it matters -- rather than by
 //! each call's reply.
 
-use std::{fs, path::Path, time::Instant};
+use std::{fs, path::Path};
 
 use acacia_editor_protocol::routes::{api, route_spec};
 use serde_json::{Value, json};
 
 use super::{Session, success};
-use crate::mcp::support::{DEADLINE, McpProcess, StdioClient};
+use crate::mcp::support::{McpProcess, StdioClient, call, tool_outcome};
 
 /// The component the tasks author, for its one float field with a known default.
 const AGENT: &str = "acacia.navigation3d.NavMeshAgent3D";
@@ -35,38 +35,7 @@ async fn open(project: &Path) -> (Session<'_>, StdioClient) {
         project,
         socket: started["socket"].as_str().unwrap().into(),
     };
-    let mut server = McpProcess::command();
-    server.arg("--project").arg(project);
-    let child = server.spawn().unwrap();
-    (session, StdioClient::over(McpProcess { child }).await)
-}
-
-/// One `run` call, waited for: the operation's value, or the failure text.
-async fn call(client: &mut StdioClient, operation: &str, args: Value) -> Result<Value, String> {
-    let mut job = tool_outcome(client, "run", json!({ "operation": operation, "args": args })).await?;
-    let started = Instant::now();
-    while matches!(job["status"].as_str(), Some("queued" | "running")) {
-        assert!(started.elapsed() < DEADLINE, "{operation} never finished: {job}");
-        let page = json!({ "jobId": job["jobId"], "waitMs": 1000 });
-        job = tool_outcome(client, "observe", page).await?["job"].take();
-    }
-    if job["status"] == "succeeded" {
-        Ok(job["result"]["value"].take())
-    } else {
-        Err(job.to_string())
-    }
-}
-
-async fn tool_outcome(client: &mut StdioClient, tool: &str, arguments: Value) -> Result<Value, String> {
-    let reply = client
-        .request("tools/call", json!({ "name": tool, "arguments": arguments }))
-        .await;
-    let result = &reply["result"];
-    let text = result["content"][0]["text"].as_str().unwrap_or_default();
-    if result["isError"] == true {
-        return Err(text.to_owned());
-    }
-    serde_json::from_str(text).map_err(|error| format!("{error}: {reply}"))
+    (session, StdioClient::over(McpProcess::on_project(project)).await)
 }
 
 async fn speed(client: &mut StdioClient, node: &str) -> f64 {

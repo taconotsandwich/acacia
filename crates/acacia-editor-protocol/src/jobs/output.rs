@@ -1,13 +1,17 @@
 //! Results and messages small enough to keep in a job's record and to send to
 //! every reader of it.
 
-use crate::agentic::MAX_MESSAGE_BYTES;
+use crate::agentic::{MAX_BATCH, MAX_MESSAGE_BYTES};
 use serde_json::{Value, json};
 
 /// Keeps the whole of a result that does not fit, answering with where it went.
 pub type Spill<'a> = &'a mut dyn FnMut(&str) -> Option<String>;
 
 const MAX_JOB_MESSAGE_BYTES: usize = 4096;
+
+/// How large the result of a run may get with its images. It leaves room in a
+/// message for the largest page of events beside the job.
+const MAX_RESULT_BYTES: usize = MAX_MESSAGE_BYTES - 1024 * 1024 - MAX_BATCH * 256 - 8192;
 
 /// `text` as a job's message, cut when it is too long for one. The job's result
 /// keeps the whole of a longer error.
@@ -134,11 +138,14 @@ impl StepResults {
         self.retained_bytes
     }
 
-    /// Keep the `result` of the next step, cut to what is left of the budget
-    /// and to `total_bytes` with its images.
+    /// Keep the `result` of the next step, cut to what is left of the budget,
+    /// and with its images to `total_bytes` and what a message can carry.
     pub fn push(&mut self, result: Value, total_bytes: usize, spill: Spill) {
         let max_bytes = self.max_bytes.saturating_sub(self.text_bytes).max(128);
-        let result = bounded_to(result, max_bytes, total_bytes.min(MAX_MESSAGE_BYTES - 4096), spill);
+        let total_bytes = total_bytes
+            .min(MAX_RESULT_BYTES.saturating_sub(self.retained_bytes))
+            .max(256);
+        let result = bounded_to(result, max_bytes, total_bytes, spill);
         self.text_bytes += text_bytes(&result);
         self.retained_bytes += result.to_string().len();
         self.results.push(result);

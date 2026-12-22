@@ -6,7 +6,7 @@ use acacia_scripting_tools::RouteError;
 
 use super::{
     AgenticCall, Caller, DEFAULT_RUN_MAX_BYTES, ListArguments, MAX_MESSAGE_BYTES, MAX_RUN_MAX_BYTES, MIN_RUN_MAX_BYTES,
-    RunArguments, SessionRegistration,
+    ObserveArguments, RunArguments, SessionRegistration,
 };
 
 #[test]
@@ -96,16 +96,14 @@ fn run_arguments_resolve_single_operation_and_batch_calls() {
 }
 
 #[test]
-fn a_client_caller_is_the_default_and_stays_off_the_wire() {
+fn what_a_caller_left_out_stays_off_the_wire_and_a_client_caller_is_the_default() {
+    assert_eq!(serde_json::to_value(ListArguments::default()).unwrap(), json!({}));
+    assert_eq!(serde_json::to_value(RunArguments::default()).unwrap(), json!({}));
+    assert_eq!(serde_json::to_value(ObserveArguments::default()).unwrap(), json!({}));
+    let guarded = json!({"operation":"x","maxBytes":4096,"atomic":true,"expectRevision":0,"readOnly":true});
+    let run: RunArguments = serde_json::from_value(guarded.clone()).unwrap();
+    assert_eq!(serde_json::to_value(run).unwrap(), guarded);
     assert_eq!(Caller::default(), Caller::Client);
-    assert_eq!(
-        serde_json::to_value(ListArguments::default()).unwrap().get("caller"),
-        None
-    );
-    assert_eq!(
-        serde_json::to_value(RunArguments::default()).unwrap().get("caller"),
-        None
-    );
     let list: ListArguments = serde_json::from_value(json!({"caller":"client"})).unwrap();
     assert_eq!(list.caller, Caller::Client);
 }

@@ -21,6 +21,9 @@ use serde_json::{Value, json};
 use super::{HostedRoute, ROUTES, RouteCall, RouteReply, RouteReport, job_record::JobRecord};
 use crate::error::CliError;
 
+#[cfg(feature = "acacia-agent")]
+mod served;
+
 /// The steps of one run, each known to be served here and to have arguments its
 /// route takes, so a call that is refused fails before any step has run.
 pub struct HostedRun {
@@ -65,25 +68,30 @@ impl HostedRun {
         })
     }
 
-    /// Run the steps until one fails or they heed `cancellation`, as the work of
-    /// `worker_job` or as a job of their own.
+    /// The record of this run in the foreground, as the work of `worker_job` or
+    /// as a job of its own.
+    pub fn record(&self, project: Option<&Path>, worker_job: Option<&JobId>) -> Result<Option<JobRecord>, CliError> {
+        Ok(match (worker_job, project) {
+            (Some(job), project) => Some(JobRecord::of_worker(project.ok_or(CliError::ProjectRequired)?, job)?),
+            (None, Some(project)) if self.leaves_record() => JobRecord::start(project, &self.label),
+            (None, _) => None,
+        })
+    }
+
+    /// Run the steps until one fails or they heed `cancellation`, and end their
+    /// job in `record`.
     pub fn run(
         self,
         project: Option<&Path>,
         cancellation: &Arc<AtomicBool>,
-        worker_job: Option<&JobId>,
-    ) -> Result<RouteReply, CliError> {
-        let mut record = match (worker_job, project) {
-            (Some(job), project) => Some(JobRecord::of_worker(project.ok_or(CliError::ProjectRequired)?, job)?),
-            (None, Some(project)) if self.leaves_record() => JobRecord::start(project, &self.label),
-            (None, _) => None,
-        };
+        mut record: Option<JobRecord>,
+    ) -> RouteReply {
         let total = self.steps.len();
         let mut results = Vec::with_capacity(total);
         let mut failure = None;
         for (done, step) in self.steps.into_iter().enumerate() {
             if done > 0
-                && let Some(record) = &mut record
+                && let Some(record) = &record
             {
                 record.step_starts(step.spec.api, done, total);
             }
@@ -123,12 +131,12 @@ impl HostedRun {
                 .pop()
                 .and_then(|mut result| result.get_mut("value").map(Value::take))
         };
-        Ok(RouteReply {
+        RouteReply {
             job_id,
             value,
             error: failure,
             elsewhere: false,
-        })
+        }
     }
 
     /// Launcher routes act on no project, and a read of a job's result is no job.

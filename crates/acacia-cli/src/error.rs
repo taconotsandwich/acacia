@@ -22,7 +22,7 @@ pub enum CliError {
     Mcp(#[from] acacia_editor_mcp::McpServerError),
 
     #[cfg(feature = "acacia-agent")]
-    #[error("select an editor with --project or --socket")]
+    #[error("select a project with --project, or an editor with --socket")]
     McpTargetMissing,
 
     #[cfg(feature = "acacia-agent")]

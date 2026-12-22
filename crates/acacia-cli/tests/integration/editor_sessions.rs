@@ -11,6 +11,8 @@ use std::{
 };
 use wait_timeout::ChildExt;
 
+#[cfg(feature = "acacia-agent")]
+mod agent_routes;
 #[cfg(all(feature = "acacia-agent", feature = "acacia-navigation3d"))]
 mod agent_tasks;
 mod any_route;
@@ -748,7 +750,7 @@ fn headless_runs_and_batches_print_warnings_on_stderr_while_stdout_stays_json() 
     let parsed: Value = serde_json::from_str(&single_stdout).expect("single stdout parses as JSON");
     assert_eq!(parsed["status"], "succeeded", "{parsed}");
     assert!(
-        single_stderr.contains("Cannot record an editor job"),
+        single_stderr.contains("Cannot record a job"),
         "expected warning on stderr: {single_stderr}"
     );
     assert!(
@@ -772,7 +774,7 @@ fn headless_runs_and_batches_print_warnings_on_stderr_while_stdout_stays_json() 
     let parsed_batch: Value = serde_json::from_str(&batch_stdout).expect("batch stdout parses as JSON");
     assert_eq!(parsed_batch["status"], "succeeded", "{parsed_batch}");
     assert!(
-        batch_stderr.contains("Cannot record an editor job"),
+        batch_stderr.contains("Cannot record a job"),
         "expected batch warning on stderr: {batch_stderr}"
     );
     let entries = parsed_batch["result"]["results"][1]["value"]
@@ -783,7 +785,7 @@ fn headless_runs_and_batches_print_warnings_on_stderr_while_stdout_stays_json() 
             entry["level"] == "Warn"
                 && entry["message"]
                     .as_str()
-                    .is_some_and(|message| message.contains("Cannot record an editor job"))
+                    .is_some_and(|message| message.contains("Cannot record a job"))
         }),
         "tracing warning missing from headless batch console entries: {entries:?}"
     );
@@ -846,7 +848,7 @@ fn persistent_session_log_is_named_after_host_pid_and_captures_warnings_and_cons
             entry["level"] == "Warn"
                 && entry["message"]
                     .as_str()
-                    .is_some_and(|message| message.contains("Cannot record an editor job"))
+                    .is_some_and(|message| message.contains("Cannot record a job"))
         }),
         "tracing warning missing from persistent session console entries: {entries:?}"
     );
@@ -859,7 +861,7 @@ fn persistent_session_log_is_named_after_host_pid_and_captures_warnings_and_cons
         expected_log.display()
     );
     assert!(
-        host_log.contains("Cannot record an editor job"),
+        host_log.contains("Cannot record a job"),
         "expected warning in {}: {host_log}",
         expected_log.display()
     );

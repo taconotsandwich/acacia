@@ -267,7 +267,7 @@ impl EditorServices {
             self.refresh_settings_page();
         }
         self.sync_settings_page();
-        self.agentic_board.events().sample(&self.session.borrow().snapshot());
+        self.agentic_board.sample(&self.session.borrow().snapshot());
     }
 
     /// Deliver where no `Rc` is at hand to refresh the managed windows

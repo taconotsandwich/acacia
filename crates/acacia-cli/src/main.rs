@@ -315,7 +315,7 @@ enum Commands {
         action: EditorAction,
     },
 
-    /// Serve MCP, so an agent can drive a live editor or a headless authoring session.
+    /// Serve MCP, so an agent can work on a project, in its open editor and without one.
     #[cfg(feature = "acacia-agent")]
     Mcp(McpArgs),
 }
@@ -767,7 +767,7 @@ fn run_cli(command: Commands) -> Result<(), CliError> {
         Commands::Editor { action } => cmd_editor(action).map_err(Into::into),
 
         #[cfg(feature = "acacia-agent")]
-        Commands::Mcp(args) => cmd_mcp(args),
+        Commands::Mcp(args) => cmd_mcp(LauncherStore::discover()?, args),
     }
 }
 
