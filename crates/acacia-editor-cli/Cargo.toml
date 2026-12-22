@@ -36,7 +36,7 @@ acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
 acacia-api-manifest = { path = "../acacia-api-manifest" }
 acacia-bindgen = { path = "../acacia-bindgen" }
 acacia-editor = { path = "../acacia-editor", default-features = false }
-# `SessionThread` and its `Send` handle: the `session` and `replay` verbs run
+# `SessionThread` and its `Send` handle: the `replay` verb runs
 # the editor session on a thread of its own. Nothing here draws a frame.
 acacia-editor-host = { path = "../acacia-editor-host", default-features = false }
 acacia-editor-manifest = { path = "../acacia-editor-manifest", default-features = false }

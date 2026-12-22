@@ -40,13 +40,6 @@ pub enum EditorCliError {
         source: std::io::Error,
     },
 
-    #[error("failed to write replay log {}: {source}", .path.display())]
-    WriteReplayLog {
-        path: PathBuf,
-        #[source]
-        source: std::io::Error,
-    },
-
     #[error("editor replay response mismatch")]
     ReplayResponseMismatch,
 

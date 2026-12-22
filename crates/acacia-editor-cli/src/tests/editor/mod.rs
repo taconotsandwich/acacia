@@ -49,8 +49,8 @@ fn sample_3d_subsystem_project_copy() -> (tempfile::TempDir, PathBuf) {
     (temp, project)
 }
 
-/// The session every test here drives: built on its own thread, exactly as the
-/// `session` and `replay` verbs build it.
+/// The session every test here drives: built on its own thread, as `replay`
+/// builds it.
 fn session_driver(project: Option<&Path>) -> SessionDriver {
     SessionDriver::start(project).unwrap()
 }
@@ -242,7 +242,7 @@ fn a_logged_session_replays_clean_against_a_fresh_session_thread() {
 fn agent_session_lists_new_subsystem_components_as_attachable() {
     let (_temp, project) = sample_3d_subsystem_project_copy();
     // `start` resolves the manifest for the project and opens it, so the
-    // session is already where `acacia editor --project ... session` leaves it.
+    // session matches an opened project session.
     let driver = session_driver(Some(&project));
 
     let responses = run_lines(

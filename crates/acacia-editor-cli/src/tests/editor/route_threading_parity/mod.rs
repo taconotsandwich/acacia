@@ -1,11 +1,11 @@
 //! Threading parity on the CLI wire.
 //!
-//! This CLI answers one route table over two transports. `session` and `replay`
-//! read NDJSON and hand each request to a session that lives on a thread of its
-//! own; every stateless verb builds the session here and dispatches in this
-//! thread. The two are meant to be indistinguishable to a caller, and a route
-//! where they are not is a bug the wire hides -- so this walks the whole
-//! host-bound table through both and diffs the printed lines.
+//! This CLI answers one route table over two transports. `replay` and the
+//! session-log tests read NDJSON and hand each request to a session that lives
+//! on a thread of its own; every stateless verb builds the session here and
+//! dispatches in this thread. The two are meant to be indistinguishable to a
+//! caller, and a route where they are not is a bug the wire hides -- so this
+//! walks the whole host-bound table through both and diffs the printed lines.
 //!
 //! The sample request per route comes from `acacia_editor_host::route_samples`,
 //! the same table the host's own session-thread differential walks, so a route
@@ -51,10 +51,9 @@ fn temp_token(temp: &tempfile::TempDir) -> String {
         .into_owned()
 }
 
-/// Route by route: the NDJSON line the `session` verb would read, answered
-/// through `SessionDriver` on the session thread and through the in-thread
-/// dispatch the stateless verbs use, has to print the same line and carry the
-/// same refresh hints.
+/// Route by route: an NDJSON line answered through `SessionDriver` on the
+/// session thread and through the in-thread dispatch the stateless verbs use
+/// has to print the same line and carry the same refresh hints.
 ///
 /// Neither session opens a project, which is what makes the whole table safe to
 /// walk in a unit test: with no project path the two routes that shell out to a

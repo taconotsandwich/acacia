@@ -1,18 +1,23 @@
+#[cfg(test)]
+use std::io::{BufRead, Write};
 use std::{
     fs,
-    io::{BufRead, Write},
     path::{Path, PathBuf},
 };
 
 use acacia_api_manifest::DescriptorManifest;
 use acacia_editor::host::EditorHost;
 use acacia_editor::protocol::{
-    DEFAULT_REPLAY_MAX_PAYLOAD_BYTES, DEFAULT_REPLAY_MAX_STEPS, SessionLineOutcome, SessionReplayLog,
-    SessionReplayOptions, SessionReplayReport, replay_session_log, session_line_from_response,
+    DEFAULT_REPLAY_MAX_PAYLOAD_BYTES, DEFAULT_REPLAY_MAX_STEPS, SessionReplayLog, SessionReplayOptions,
+    SessionReplayReport, replay_session_log,
 };
+#[cfg(test)]
+use acacia_editor::protocol::{SessionLineOutcome, session_line_from_response};
 use acacia_editor::session::EditorSession;
 use acacia_editor_host::session_thread::{SessionHandle, SessionThread};
-use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, routes::api};
+#[cfg(test)]
+use acacia_editor_protocol::EditorHostErrorKind;
+use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse, routes::api};
 use clap::Subcommand;
 use serde_json::Value;
 
@@ -22,18 +27,9 @@ use crate::error::EditorCliError;
 
 #[derive(Subcommand)]
 pub enum InternalEditorAction {
-    /// Run a stateful session: read line-delimited JSON requests on stdin and
-    /// write one compact JSON response per request on stdout, against a single
-    /// long-lived editor host so mutations persist across requests.
-    Session {
-        /// Write a replayable NDJSON request/response log when the session ends.
-        #[arg(long)]
-        log: Option<PathBuf>,
-    },
-
     /// Replay a session log against a fresh headless editor host.
     Replay {
-        /// NDJSON replay log written by `editor session --log`.
+        /// NDJSON replay log to re-drive.
         log: PathBuf,
 
         /// Re-drive requests without comparing responses exactly.
@@ -87,8 +83,8 @@ pub(crate) fn session_with_manifest(manifest: DescriptorManifest) -> EditorSessi
 }
 
 /// Build an editor the caller drives directly, install the play backend, and open
-/// `project` when one was named. `session` and `replay` build the same session on
-/// a thread of its own instead, through [`SessionDriver::start`].
+/// `project` when one was named. `replay` builds the same session on a thread
+/// of its own instead, through [`SessionDriver::start`].
 pub fn open_in_process(project: Option<&Path>) -> Result<(EditorHost, EditorSession), EditorCliError> {
     let mut session = session_with_manifest(component_manifest_for_project(project)?);
     // Drive real headless play mode: load the current world document, step
@@ -107,12 +103,11 @@ pub fn open_in_process(project: Option<&Path>) -> Result<(EditorHost, EditorSess
     Ok((host, session))
 }
 
-/// The editor session the stateful verbs drive, living on a thread of its own.
+/// The editor session replay drives, living on a thread of its own.
 ///
-/// `session` reads NDJSON on the main thread and sends one request at a time
-/// across; `replay` sends the whole re-drive as a single operation. Either way
-/// the session is built, used and dropped on the thread it belongs to, and this
-/// process only ever holds a handle to it.
+/// `replay` sends the whole re-drive as a single operation. The session is
+/// built, used and dropped on the thread it belongs to, and this process only
+/// ever holds a handle to it.
 struct SessionDriver {
     thread: SessionThread,
     handle: SessionHandle,
@@ -158,6 +153,7 @@ impl SessionDriver {
     ///
     /// A line that is not a request is answered here and never reaches the
     /// session thread, exactly as the in-process host answers it.
+    #[cfg(test)]
     fn dispatch_line(&self, line: &str) -> SessionLineOutcome {
         let response = match acacia_editor_protocol::decode_request(line) {
             Ok(request) => self.handle.dispatch(request),
@@ -191,7 +187,6 @@ impl SessionDriver {
 
 pub fn cmd_internal_editor(project: Option<&Path>, action: InternalEditorAction) -> Result<(), EditorCliError> {
     match action {
-        InternalEditorAction::Session { log } => run_session_action(project, log),
         InternalEditorAction::Replay {
             log,
             no_strict,
@@ -199,28 +194,6 @@ pub fn cmd_internal_editor(project: Option<&Path>, action: InternalEditorAction)
             max_payload_bytes,
         } => run_replay_action(project, &log, no_strict, max_steps, max_payload_bytes),
     }
-}
-
-fn run_session_action(project: Option<&Path>, log: Option<PathBuf>) -> Result<(), EditorCliError> {
-    let driver = SessionDriver::start(project)?;
-    let mut replay_log = log.as_ref().map(|_| SessionReplayLog::new());
-    let driven = run_session_with_log(
-        &driver,
-        std::io::stdin().lock(),
-        std::io::stdout().lock(),
-        replay_log.as_mut(),
-    );
-    // Stdin has ended, so the session has no work left: drop it on its own
-    // thread before anything else, and report a failed drive over a failed stop.
-    let stopped = driver.stop();
-    driven?;
-    stopped?;
-
-    if let (Some(path), Some(log)) = (log, replay_log) {
-        let encoded = log.to_json_lines()?;
-        fs::write(&path, encoded).map_err(|source| EditorCliError::WriteReplayLog { path, source })?;
-    }
-    Ok(())
 }
 
 fn run_replay_action(
@@ -256,6 +229,7 @@ fn run_replay_action(
     Ok(())
 }
 
+#[cfg(test)]
 fn run_session_with_log(
     driver: &SessionDriver,
     input: impl BufRead,
