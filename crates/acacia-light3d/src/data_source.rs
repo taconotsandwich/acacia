@@ -1,43 +1,25 @@
-use std::fmt;
-
 use acacia_core::Asset;
 use serde::{Serialize, de::DeserializeOwned};
 
 /// Error returned when decoding a baked lighting asset from its TOML source form.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum LightingDataSourceError {
-    ParseToml(toml::de::Error),
+    #[error("{0}")]
+    ParseToml(#[source] toml::de::Error),
+    #[error("lighting data source must be a table")]
     NotATable,
+    #[error("lighting data source requires type")]
     MissingType,
+    #[error(
+        "lighting data source type must be {expected}{}",
+        actual.as_ref().map_or_else(String::new, |actual| format!(", got '{actual}'"))
+    )]
     WrongType {
         expected: &'static str,
         actual: Option<String>,
     },
-    Deserialize(toml::de::Error),
-}
-
-impl fmt::Display for LightingDataSourceError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::ParseToml(error) => write!(f, "{error}"),
-            Self::NotATable => f.write_str("lighting data source must be a table"),
-            Self::MissingType => f.write_str("lighting data source requires type"),
-            Self::WrongType { expected, actual } => match actual {
-                Some(actual) => write!(f, "lighting data source type must be {expected}, got '{actual}'"),
-                None => write!(f, "lighting data source type must be {expected}"),
-            },
-            Self::Deserialize(error) => write!(f, "{error}"),
-        }
-    }
-}
-
-impl std::error::Error for LightingDataSourceError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::ParseToml(error) | Self::Deserialize(error) => Some(error),
-            Self::NotATable | Self::MissingType | Self::WrongType { .. } => None,
-        }
-    }
+    #[error("{0}")]
+    Deserialize(#[source] toml::de::Error),
 }
 
 pub(crate) fn to_source<T: Asset + Serialize>(data: &T) -> Result<String, toml::ser::Error> {

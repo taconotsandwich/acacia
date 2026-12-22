@@ -1,8 +1,6 @@
 //! What keeps a rigid body afloat: the water it displaces and the drag the
 //! water puts on it.
 
-use std::fmt;
-
 use acacia_ecs::Component;
 use glam::{Quat, Vec3};
 use serde::{Deserialize, Serialize};
@@ -56,21 +54,14 @@ impl Default for Buoyancy {
 }
 
 /// A [`Buoyancy`] field outside the values the water accepts.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error("Buoyancy {field} must be {requirement}")]
 pub struct InvalidBuoyancy {
     /// The offending field.
     pub field: &'static str,
     /// What the field must be.
     pub requirement: &'static str,
 }
-
-impl fmt::Display for InvalidBuoyancy {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "Buoyancy {} must be {}", self.field, self.requirement)
-    }
-}
-
-impl std::error::Error for InvalidBuoyancy {}
 
 /// A rigid body as a fixed step starts, in world space.
 #[derive(Debug, Clone, Copy, PartialEq)]

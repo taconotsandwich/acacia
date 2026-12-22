@@ -1,7 +1,5 @@
 //! The authored water surface of a scene.
 
-use std::fmt;
-
 use acacia_ecs::Component;
 use glam::{Vec2, Vec3};
 use serde::{Deserialize, Serialize};
@@ -81,21 +79,14 @@ impl Default for WaterSurface {
 }
 
 /// A [`WaterSurface`] field outside the values the waves accept.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error("WaterSurface {field} must be {requirement}")]
 pub struct InvalidWaterSurface {
     /// The offending field.
     pub field: &'static str,
     /// What the field must be.
     pub requirement: &'static str,
 }
-
-impl fmt::Display for InvalidWaterSurface {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "WaterSurface {} must be {}", self.field, self.requirement)
-    }
-}
-
-impl std::error::Error for InvalidWaterSurface {}
 
 impl WaterSurface {
     pub fn kind(&self) -> WaterKind {

@@ -31,43 +31,14 @@ impl TryFrom<u32> for CloudQuality {
 }
 
 /// Error preparing shared per-frame environment GPU work.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum EnvironmentPrepareError {
+    #[error("{0}")]
     MissingResource(&'static str),
-    Shader(acacia_shader::ShaderError),
-    Gpu(acacia_gpu::GpuError),
-}
-
-impl std::fmt::Display for EnvironmentPrepareError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::MissingResource(message) => f.write_str(message),
-            Self::Shader(error) => error.fmt(f),
-            Self::Gpu(error) => error.fmt(f),
-        }
-    }
-}
-
-impl std::error::Error for EnvironmentPrepareError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::MissingResource(_) => None,
-            Self::Shader(error) => Some(error),
-            Self::Gpu(error) => Some(error),
-        }
-    }
-}
-
-impl From<acacia_shader::ShaderError> for EnvironmentPrepareError {
-    fn from(error: acacia_shader::ShaderError) -> Self {
-        Self::Shader(error)
-    }
-}
-
-impl From<acacia_gpu::GpuError> for EnvironmentPrepareError {
-    fn from(error: acacia_gpu::GpuError) -> Self {
-        Self::Gpu(error)
-    }
+    #[error("{0}")]
+    Shader(#[from] acacia_shader::ShaderError),
+    #[error("{0}")]
+    Gpu(#[from] acacia_gpu::GpuError),
 }
 
 /// Adds the environment's passes to the graphs the sky feature builds.

@@ -1,67 +1,38 @@
 use acacia_editor::session::EditorSession;
 use acacia_light3d::LightingBakeProfile;
-use std::fmt;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 use uuid::Uuid;
 
 /// Failure snapshotting a saved world or loading a lighting bake profile.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum LightingBakeInputError {
+    #[error("Exit play mode before baking lighting.")]
     PlayModeActive,
+    #[error("Save the world before baking lighting.")]
     UnsavedWorldChanges,
+    #[error("Open and save a world before baking lighting.")]
     NoOpenWorld,
+    #[error("Save the world before baking lighting.")]
     WorldNotSaved,
+    #[error("The saved world must be inside the project's assets folder.")]
     WorldOutsideAssets,
+    #[error("Save the current world before baking lighting.")]
     WorldIdMismatch,
+    #[error("Choose a LightingBakeProfileAsset data asset inside assets.")]
     InvalidProfilePath,
-    IO(std::io::Error),
-    InvalidUtf8(std::str::Utf8Error),
-    NodeFile(Box<acacia_node::NodeError>),
-    ImportStore(Box<acacia_asset::AssetRegistryError>),
-    AssetUri(acacia_asset::AssetUriError),
-    ParseProfile(acacia_lightbake::LightingBakeProfileError),
-}
-
-impl fmt::Display for LightingBakeInputError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::PlayModeActive => write!(f, "Exit play mode before baking lighting."),
-            Self::UnsavedWorldChanges | Self::WorldNotSaved => {
-                write!(f, "Save the world before baking lighting.")
-            }
-            Self::NoOpenWorld => write!(f, "Open and save a world before baking lighting."),
-            Self::WorldOutsideAssets => write!(f, "The saved world must be inside the project's assets folder."),
-            Self::WorldIdMismatch => write!(f, "Save the current world before baking lighting."),
-            Self::InvalidProfilePath => write!(f, "Choose a LightingBakeProfileAsset data asset inside assets."),
-            Self::IO(source) => write!(f, "{source}"),
-            Self::InvalidUtf8(source) => write!(f, "{source}"),
-            Self::NodeFile(source) => write!(f, "{source}"),
-            Self::ImportStore(source) => write!(f, "{source}"),
-            Self::AssetUri(source) => write!(f, "{source}"),
-            Self::ParseProfile(source) => write!(f, "{source}"),
-        }
-    }
-}
-
-impl std::error::Error for LightingBakeInputError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::IO(source) => Some(source),
-            Self::InvalidUtf8(source) => Some(source),
-            Self::NodeFile(source) => Some(source.as_ref()),
-            Self::ImportStore(source) => Some(source.as_ref()),
-            Self::AssetUri(source) => Some(source),
-            Self::ParseProfile(source) => Some(source),
-            Self::PlayModeActive
-            | Self::UnsavedWorldChanges
-            | Self::NoOpenWorld
-            | Self::WorldNotSaved
-            | Self::WorldOutsideAssets
-            | Self::WorldIdMismatch
-            | Self::InvalidProfilePath => None,
-        }
-    }
+    #[error("{0}")]
+    IO(#[source] std::io::Error),
+    #[error("{0}")]
+    InvalidUtf8(#[source] std::str::Utf8Error),
+    #[error("{0}")]
+    NodeFile(#[source] Box<acacia_node::NodeError>),
+    #[error("{0}")]
+    ImportStore(#[source] Box<acacia_asset::AssetRegistryError>),
+    #[error("{0}")]
+    AssetUri(#[source] acacia_asset::AssetUriError),
+    #[error("{0}")]
+    ParseProfile(#[source] acacia_lightbake::LightingBakeProfileError),
 }
 
 #[derive(Clone)]

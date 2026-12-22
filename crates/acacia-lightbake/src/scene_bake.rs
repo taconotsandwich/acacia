@@ -16,7 +16,6 @@ mod load;
 mod placement;
 mod sky_visibility;
 
-use std::fmt;
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -72,51 +71,32 @@ impl SceneBake {
 }
 
 /// Why a scene could not be baked.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum SceneBakeError {
+    #[error("Lighting bake cancelled.")]
     Cancelled,
     /// The profile traces no paths.
+    #[error("the lighting bake profile has invalid samples or lightmap resolution")]
     InvalidProfile,
     /// A file could not be read.
-    Read {
-        path: PathBuf,
-        error: io::Error,
-    },
+    #[error("failed to read {}: {error}", path.display())]
+    Read { path: PathBuf, error: io::Error },
     /// The scene, its instances or the project's imports did not load.
+    #[error("{0}")]
     SceneLoad(String),
     /// A renderer's mesh is not in the project's import store.
-    MissingMesh {
-        node: String,
-    },
+    #[error("the mesh of node '{node}' is not imported; import the project before baking")]
+    MissingMesh { node: String },
     /// A mesh did not fit the bake scene.
-    Scene {
-        node: String,
-        error: BakeSceneError,
-    },
+    #[error("node '{node}': {error}")]
+    Scene { node: String, error: BakeSceneError },
     /// An imported output the scene reads does not decode, as when an older
     /// engine wrote it under the same import action. It names the published
     /// object, for the import service to import it again from source.
+    #[error("{}", .0.message)]
     Undecodable(acacia_asset::FailedLoad),
 }
 
-impl fmt::Display for SceneBakeError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Cancelled => f.write_str("Lighting bake cancelled."),
-            Self::InvalidProfile => f.write_str("the lighting bake profile has invalid samples or lightmap resolution"),
-            Self::Read { path, error } => write!(f, "failed to read {}: {error}", path.display()),
-            Self::SceneLoad(error) => f.write_str(error),
-            Self::MissingMesh { node } => write!(
-                f,
-                "the mesh of node '{node}' is not imported; import the project before baking"
-            ),
-            Self::Scene { node, error } => write!(f, "node '{node}': {error}"),
-            Self::Undecodable(failed) => f.write_str(&failed.message),
-        }
-    }
-}
-
-impl std::error::Error for SceneBakeError {}
 impl From<BakeCancelled> for SceneBakeError {
     fn from(_: BakeCancelled) -> Self {
         Self::Cancelled
@@ -124,33 +104,16 @@ impl From<BakeCancelled> for SceneBakeError {
 }
 
 /// Error returned when parsing a [`LightingBakeProfile`] `.acaciadata` document.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum LightingBakeProfileError {
-    ParseToml(toml::de::Error),
+    #[error("{0}")]
+    ParseToml(#[source] toml::de::Error),
+    #[error("a lighting bake profile needs `type = \"{expected}\"`")]
     InvalidType { expected: &'static str },
-    Deserialize(toml::de::Error),
+    #[error("{0}")]
+    Deserialize(#[source] toml::de::Error),
+    #[error("a lighting bake profile needs positive samples and texel density, with lightmap size from 1 to 2048")]
     InvalidValues,
-}
-
-impl fmt::Display for LightingBakeProfileError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::ParseToml(error) | Self::Deserialize(error) => write!(f, "{error}"),
-            Self::InvalidType { expected } => write!(f, "a lighting bake profile needs `type = \"{expected}\"`"),
-            Self::InvalidValues => f.write_str(
-                "a lighting bake profile needs positive samples and texel density, with lightmap size from 1 to 2048",
-            ),
-        }
-    }
-}
-
-impl std::error::Error for LightingBakeProfileError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::ParseToml(error) | Self::Deserialize(error) => Some(error),
-            Self::InvalidType { .. } | Self::InvalidValues => None,
-        }
-    }
 }
 
 /// Read a `LightingBakeProfileAsset` `.acaciadata` document. Missing fields

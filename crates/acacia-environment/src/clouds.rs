@@ -1,5 +1,3 @@
-use std::fmt;
-
 use acacia_core::AssetId;
 use acacia_ecs::Component;
 use glam::Vec2;
@@ -49,19 +47,12 @@ impl Default for VolumetricClouds {
 }
 
 /// A cloud field outside its physical or finite range.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error("VolumetricClouds {field} must be {requirement}")]
 pub struct InvalidVolumetricClouds {
     pub field: &'static str,
     pub requirement: &'static str,
 }
-
-impl fmt::Display for InvalidVolumetricClouds {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "VolumetricClouds {} must be {}", self.field, self.requirement)
-    }
-}
-
-impl std::error::Error for InvalidVolumetricClouds {}
 
 impl VolumetricClouds {
     pub fn bottom_altitude(&self) -> f32 {

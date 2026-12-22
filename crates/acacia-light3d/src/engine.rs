@@ -1,8 +1,6 @@
 //! Engine-facing validation, decode, capture, and write helpers for 3D
 //! lighting components and baked lighting assets.
 
-use core::fmt;
-
 use acacia_binary::BinaryError;
 use acacia_core::Entity;
 use acacia_ecs::World;
@@ -87,42 +85,33 @@ pub fn request_reflection_probe_capture(world: &mut World, entity: Entity) -> bo
 }
 
 /// Validation failure for a 3D light, reflection probe, or probe volume write.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum Light3DWriteError {
+    #[error("invalid LightType")]
     InvalidLightType,
+    #[error("{0} must be finite and in 0..=1")]
     ColorChannelOutOfRange(&'static str),
+    #[error("{0} must be finite and non-negative")]
     NegativeOrNonFinite(&'static str),
+    #[error("{0} must be finite and positive")]
     NonPositiveOrNonFinite(&'static str),
+    #[error("light shadow flags must be 0 or 1")]
     InvalidShadowFlags,
+    #[error("light shadow resolution must be greater than zero")]
     ZeroShadowResolution,
+    #[error("invalid atmosphere light role")]
     InvalidAtmosphereLight,
+    #[error("light angular diameter must not exceed 180 degrees")]
     AngularDiameterTooLarge,
+    #[error("{0} must be finite and between 0 and PI radians")]
     SpotAngleOutOfRange(&'static str),
+    #[error("spot light inner angle must not exceed outer angle")]
     InnerAngleExceedsOuter,
+    #[error("invalid reflection probe mode, influence or dimensions")]
     InvalidReflectionProbe,
+    #[error("invalid probe volume mode, size, spacing or blend distance")]
     InvalidProbeVolume,
 }
-
-impl fmt::Display for Light3DWriteError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::InvalidLightType => f.write_str("invalid LightType"),
-            Self::ColorChannelOutOfRange(field) => write!(f, "{field} must be finite and in 0..=1"),
-            Self::NegativeOrNonFinite(field) => write!(f, "{field} must be finite and non-negative"),
-            Self::NonPositiveOrNonFinite(field) => write!(f, "{field} must be finite and positive"),
-            Self::InvalidShadowFlags => f.write_str("light shadow flags must be 0 or 1"),
-            Self::ZeroShadowResolution => f.write_str("light shadow resolution must be greater than zero"),
-            Self::InvalidAtmosphereLight => f.write_str("invalid atmosphere light role"),
-            Self::AngularDiameterTooLarge => f.write_str("light angular diameter must not exceed 180 degrees"),
-            Self::SpotAngleOutOfRange(name) => write!(f, "{name} must be finite and between 0 and PI radians"),
-            Self::InnerAngleExceedsOuter => f.write_str("spot light inner angle must not exceed outer angle"),
-            Self::InvalidReflectionProbe => f.write_str("invalid reflection probe mode, influence or dimensions"),
-            Self::InvalidProbeVolume => f.write_str("invalid probe volume mode, size, spacing or blend distance"),
-        }
-    }
-}
-
-impl std::error::Error for Light3DWriteError {}
 
 /// Validated 3D light payload ready to apply to an entity.
 #[derive(Debug, Clone, PartialEq)]
