@@ -53,7 +53,9 @@ pub use components::{
     UIGeneratedChild, UIHandleRefusal, UILayoutState, UIPartStyles, UIText, UITextState, VectorImageSource,
     register_ui_element_components,
 };
-pub use dom::{CssStyleDeclaration, Document, DomTokenList, Element, UICollectionRow, UICollectionRows};
+pub use dom::{
+    CheckVisibilityOptions, CssStyleDeclaration, Document, DomTokenList, Element, UICollectionRow, UICollectionRows,
+};
 pub use ecs_dom::{UITreeView, UIWorldViews};
 pub use element_image::{
     UIElementImage, UIElementImageRefusal, UIElementImages, set_element_image, ui_element_image_pump,

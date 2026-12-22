@@ -8,6 +8,7 @@ pub mod style;
 pub mod topology;
 
 pub use api::{CssStyleDeclaration, DeferredDomOp, Document, DomTokenList, Element, PushDomOp};
+pub use element::CheckVisibilityOptions;
 pub use rows::{UICollectionRow, UICollectionRows};
 
 #[cfg(test)]

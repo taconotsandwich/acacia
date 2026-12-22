@@ -1,4 +1,3 @@
-use acacia_input::InputProvider;
 use acacia_input::engine::InputState;
 use acacia_scripting_core::FfiBool;
 use acacia_scripting_core::ffi::access::read_world as with_world;
@@ -36,13 +35,9 @@ pub extern "C" fn acacia_input_get_frame_delta() -> f64 {
 fn has_device(layout: &str) -> FfiBool {
     FfiBool::from(
         with_world(|world| {
-            world.get_resource::<acacia_input::Input>().is_some_and(|input| {
-                InputState::of(&input)
-                    .providers
-                    .devices()
-                    .iter()
-                    .any(|device| device.layout == layout)
-            })
+            world
+                .get_resource::<acacia_input::Input>()
+                .is_some_and(|input| InputState::of(&input).has_device(layout))
         })
         .unwrap_or(false),
     )

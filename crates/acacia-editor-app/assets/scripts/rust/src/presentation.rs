@@ -4,9 +4,15 @@ use acacia_editor::{
     state::EditorPanelSnapshot,
 };
 use acacia_ui_api::{DomRect, UIBindingId, UIValue};
+use acacia_ui_mount::CheckVisibilityOptions;
 use acacia_ui_mount::dom::Document;
-use acacia_ui_mount::engine::{element_is_shown, element_layout_rect};
+use acacia_ui_mount::engine::element_layout_rect;
 use acacia_window::{WindowId, WindowInputFrames};
+
+/// Asks for an element that is displayed and whose `visibility` shows it.
+pub const SHOWN: CheckVisibilityOptions = CheckVisibilityOptions {
+    visibility_property: true,
+};
 
 pub fn text(doc: &Document<'_>, name: &str, text: &str) {
     let _ = doc.set_binding(UIBindingId::from_name(name), UIValue::Text(text.to_owned()));
@@ -102,12 +108,12 @@ pub fn publish_transport(
 
 /// Whether `element` is absent from `doc` or currently hidden.
 pub fn element_hidden(doc: &Document<'_>, element: Entity) -> bool {
-    doc.get_element(element).is_none_or(|el| !element_is_shown(&el))
+    doc.get_element(element).is_none_or(|el| !el.check_visibility(SHOWN))
 }
 
 /// Whether element `id` is absent from `doc` or currently hidden.
 pub fn element_hidden_by_id(doc: &Document<'_>, id: &str) -> bool {
-    doc.get_element_by_id(id).is_none_or(|el| !element_is_shown(&el))
+    doc.get_element_by_id(id).is_none_or(|el| !el.check_visibility(SHOWN))
 }
 
 /// Laid-out bounding rectangle of `element`, or `None` if unmounted or not yet laid out.

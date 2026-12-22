@@ -4,6 +4,8 @@ use acacia_editor_host::viewport_input::{ViewportKeyAction, frame_selection};
 use acacia_editor_protocol::viewport::ToolModifiers;
 use acacia_window::{PointerId, WindowId, WindowInputFrames, WindowTextEvent, Windows};
 
+use crate::presentation::SHOWN;
+
 impl Viewport {
     /// Runs the keys of the focused view, and the wheel over a view.
     /// World tools receive only unclaimed presses and the releases of keys
@@ -234,7 +236,7 @@ fn forward_text(session: &mut acacia_editor::session::EditorSession, event: Wind
 
 pub(super) fn is_live(doc: &Document<'_>, element: Entity) -> bool {
     doc.get_element(element).is_some_and(|el| {
-        acacia_ui_mount::engine::element_is_shown(&el)
+        el.check_visibility(SHOWN)
             && el.enabled()
             && acacia_ui_mount::engine::element_layout_rect(&el)
                 .is_some_and(|rect| rect.width > 0.0 && rect.height > 0.0)

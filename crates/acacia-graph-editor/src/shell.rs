@@ -5,8 +5,9 @@ use acacia_core::Entity;
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui_api::UIEvent;
 use acacia_ui_mount::{
+    CheckVisibilityOptions,
     dom::{Document, UICollectionRows},
-    engine::{element_is_shown, element_layout_rect},
+    engine::element_layout_rect,
 };
 
 use acacia_editor_ui::{
@@ -27,6 +28,11 @@ mod regions;
 mod rows;
 mod side;
 mod sliders;
+
+/// Asks for an element that is displayed and whose `visibility` shows it.
+const SHOWN: CheckVisibilityOptions = CheckVisibilityOptions {
+    visibility_property: true,
+};
 
 #[derive(Clone, Default)]
 pub struct Graph {
@@ -106,7 +112,7 @@ impl Graph {
     ) -> bool {
         let bounds = doc
             .get_element_by_id("graph-canvas")
-            .filter(|el| element_is_shown(el))
+            .filter(|el| el.check_visibility(SHOWN))
             .and_then(|el| element_layout_rect(&el))
             .map(|rect| [rect.x, rect.y, rect.width, rect.height])
             .unwrap_or_default();
@@ -114,7 +120,7 @@ impl Graph {
         self.bounds = bounds;
         if let Some(rect) = doc
             .get_element_by_id("graph-minimap")
-            .filter(|el| element_is_shown(el))
+            .filter(|el| el.check_visibility(SHOWN))
             .and_then(|el| element_layout_rect(&el))
             .filter(|rect| rect.width > 0.0 && rect.height > 0.0)
         {

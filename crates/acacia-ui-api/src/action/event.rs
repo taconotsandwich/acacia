@@ -169,6 +169,7 @@ const fn ui_payload_from_engine(kind: acacia_events::EventPayloadKind) -> Option
         acacia_events::EventPayloadKind::UIDrag => Some(UIActionPayloadKind::Drag),
         acacia_events::EventPayloadKind::UIPopup => Some(UIActionPayloadKind::Popup),
         acacia_events::EventPayloadKind::UIWheel => Some(UIActionPayloadKind::Wheel),
+        acacia_events::EventPayloadKind::UIKey => Some(UIActionPayloadKind::Key),
         _ => None,
     }
 }

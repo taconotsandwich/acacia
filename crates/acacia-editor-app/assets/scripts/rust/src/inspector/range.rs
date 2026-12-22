@@ -8,9 +8,9 @@ use acacia_editor::state::FieldRange;
 use acacia_ui_api::{UIEvent, UIPointerButton, UIPropertyId};
 use acacia_ui_controls::value_edit::{ValueContext, ValueEdit, ValueEvent};
 use acacia_ui_mount::dom::Document;
-use acacia_ui_mount::engine::{element_is_shown, element_layout_rect, set_element_number};
+use acacia_ui_mount::engine::{element_layout_rect, set_element_number};
 
-use crate::ui_event;
+use crate::{presentation::SHOWN, ui_event};
 
 /// The slider's id in the row template.
 pub const ID: &str = "field-range";
@@ -108,7 +108,7 @@ impl Ranges {
                 let point = [pointer.client_x, pointer.client_y];
                 let on_knob = doc
                     .get_element(event.target())
-                    .filter(|el| element_is_shown(el))
+                    .filter(|el| el.check_visibility(SHOWN))
                     .and_then(|el| element_layout_rect(&el))
                     .is_some_and(|rect| {
                         let track_x = rect.x + 6.0;

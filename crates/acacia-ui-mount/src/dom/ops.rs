@@ -14,6 +14,7 @@ use acacia_ui_layout::DirtyFlags;
 use acacia_value::Value;
 use uuid::Uuid;
 
+use super::element::CheckVisibilityOptions;
 use crate::action_events::UIActionSink;
 use crate::components::UIElement;
 use crate::ecs_dom::UIWorldViews;
@@ -560,13 +561,23 @@ pub fn get_bounding_client_rect(
     })
 }
 
-/// Whether `element` is shown after display/visibility/hidden resolution.
-pub fn is_shown(world: &World, state: &MountedUIInstance, element: Entity) -> bool {
+/// Whether `element` is visible, as `Element::check_visibility` answers.
+pub fn check_visibility(
+    world: &World,
+    state: &MountedUIInstance,
+    element: Entity,
+    options: CheckVisibilityOptions,
+) -> bool {
     let Ok(node) = element_of(world, state, element) else {
         return false;
     };
     let views = UIWorldViews::new(world);
-    views.tree(state).is_shown(node)
+    let tree = views.tree(state);
+    if options.visibility_property {
+        tree.is_shown(node)
+    } else {
+        tree.is_rendered(node)
+    }
 }
 
 /// Current scroll offset `[x, y]` of `element` in logical pixels.

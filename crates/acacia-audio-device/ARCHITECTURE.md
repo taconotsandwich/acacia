@@ -58,7 +58,8 @@ Package: `acacia-audio`. Zone: runtime.
   returns a refused command with its payload intact.
 - `DeviceHost`: the `ControlHost` whose `State` is `AudioState`.
   `AudioState` also implements `ScheduleHost`, `SpatializerHost`,
-  `MidiHost`, `MonitorHost` and `AutomationHost`.
+  `MidiHost` and `AutomationHost`. `Audio` implements `MonitorHost`, so a
+  game passes it to `AudioInputSession::monitor`.
 - `AudioPlayable`: the sealed trait `play` accepts: `AudioClip`,
   `AudioSourceGraph`, or an `Arc` of either.
 - `Concurrency`: group limits, admissions, steals and the decisions

@@ -5,7 +5,7 @@ use acacia_core::ComponentTypeId;
 use super::access::Access;
 #[cfg(doc)]
 use super::policy::Active;
-use super::policy::{ActivityPolicy, ActivityPolicyKind, IncludeInactive};
+use super::policy::{ActivityPolicy, IncludeInactive, QueryPolicy};
 use crate::archetype::{ActivityBits, ArchetypeTable};
 use crate::change_detection::{ChangeRead, ComponentChangeTrackers};
 use crate::component::Component;
@@ -15,7 +15,7 @@ use crate::component::Component;
 /// A filter is valid under the activity policies `P` it implements the trait
 /// for, so a filter that only makes sense for one policy fails to compile
 /// under the other.
-pub trait QueryFilter<P: ActivityPolicy> {
+pub trait QueryFilter<P: QueryPolicy> {
     type Fetch<'w>: Send + Sync;
 
     /// Record component change-state access performed by this filter.
@@ -54,8 +54,8 @@ pub trait QueryFilter<P: ActivityPolicy> {
 /// The enable track of `component` that filters under `P` consult: only
 /// [`Active`] treats a disabled component as absent. `None` under
 /// [`IncludeInactive`] or when the table lacks the column.
-fn enable_track<P: ActivityPolicy>(table: &ArchetypeTable, component: ComponentTypeId) -> Option<&ActivityBits> {
-    if P::KIND != ActivityPolicyKind::Active {
+fn enable_track<P: QueryPolicy>(table: &ArchetypeTable, component: ComponentTypeId) -> Option<&ActivityBits> {
+    if P::KIND != ActivityPolicy::Active {
         return None;
     }
     table.change_trackers(component).map(ComponentChangeTrackers::activity)
@@ -65,7 +65,7 @@ fn enable_track<P: ActivityPolicy>(table: &ArchetypeTable, component: ComponentT
 /// enabled.
 pub struct With<T: Component>(PhantomData<T>);
 
-impl<P: ActivityPolicy, T: Component> QueryFilter<P> for With<T> {
+impl<P: QueryPolicy, T: Component> QueryFilter<P> for With<T> {
     type Fetch<'w> = Option<&'w ActivityBits>;
 
     fn matches_archetype(table: &ArchetypeTable) -> bool {
@@ -89,11 +89,11 @@ impl<P: ActivityPolicy, T: Component> QueryFilter<P> for With<T> {
 /// T counts as absent.
 pub struct Without<T: Component>(PhantomData<T>);
 
-impl<P: ActivityPolicy, T: Component> QueryFilter<P> for Without<T> {
+impl<P: QueryPolicy, T: Component> QueryFilter<P> for Without<T> {
     type Fetch<'w> = Option<&'w ActivityBits>;
 
     fn matches_archetype(table: &ArchetypeTable) -> bool {
-        P::KIND == ActivityPolicyKind::Active || !table.has_component(ComponentTypeId::of::<T>())
+        P::KIND == ActivityPolicy::Active || !table.has_component(ComponentTypeId::of::<T>())
     }
 
     fn init_fetch(table: &ArchetypeTable) -> Self::Fetch<'_> {
@@ -110,7 +110,7 @@ impl<P: ActivityPolicy, T: Component> QueryFilter<P> for Without<T> {
 }
 
 /// Unit type: no filter (matches everything).
-impl<P: ActivityPolicy> QueryFilter<P> for () {
+impl<P: QueryPolicy> QueryFilter<P> for () {
     type Fetch<'w> = ();
 
     fn matches_archetype(_table: &ArchetypeTable) -> bool {
@@ -124,7 +124,7 @@ impl<P: ActivityPolicy> QueryFilter<P> for () {
 macro_rules! impl_query_filter_tuple {
     ($($name:ident),+) => {
         #[allow(non_snake_case)]
-        impl<P: ActivityPolicy, $($name: QueryFilter<P>),+> QueryFilter<P> for ($($name,)+) {
+        impl<P: QueryPolicy, $($name: QueryFilter<P>),+> QueryFilter<P> for ($($name,)+) {
             type Fetch<'w> = ($($name::Fetch<'w>,)+);
 
             fn matches_archetype(table: &ArchetypeTable) -> bool {
@@ -196,21 +196,21 @@ impl<'w> ChangeFilterFetch<'w> {
         }
     }
 
-    fn activated_chunk_may_match<P: ActivityPolicy>(&self, chunk: usize, read: ChangeRead) -> bool {
-        P::KIND == ActivityPolicyKind::Active && self.trackers.activity().activated_chunk_may_match(chunk, read)
+    fn activated_chunk_may_match<P: QueryPolicy>(&self, chunk: usize, read: ChangeRead) -> bool {
+        P::KIND == ActivityPolicy::Active && self.trackers.activity().activated_chunk_may_match(chunk, read)
     }
 
     /// Whether `P` sees the row's T at all: under [`Active`], T is enabled.
-    fn visible<P: ActivityPolicy>(&self, row: usize) -> bool {
-        P::KIND != ActivityPolicyKind::Active || !self.trackers.activity().inactive(row)
+    fn visible<P: QueryPolicy>(&self, row: usize) -> bool {
+        P::KIND != ActivityPolicy::Active || !self.trackers.activity().inactive(row)
     }
 
-    fn activated<P: ActivityPolicy>(&self, row: usize, read: ChangeRead) -> bool {
-        P::KIND == ActivityPolicyKind::Active && read.contains(self.trackers.activity().activation(row).activated)
+    fn activated<P: QueryPolicy>(&self, row: usize, read: ChangeRead) -> bool {
+        P::KIND == ActivityPolicy::Active && read.contains(self.trackers.activity().activation(row).activated)
     }
 }
 
-impl<P: ActivityPolicy, T: Component + 'static> QueryFilter<P> for Changed<T> {
+impl<P: QueryPolicy, T: Component + 'static> QueryFilter<P> for Changed<T> {
     type Fetch<'w> = ChangeFilterFetch<'w>;
 
     fn update_access(access: &mut Access) {
@@ -254,7 +254,7 @@ pub struct Added<T: Component> {
     _marker: PhantomData<T>,
 }
 
-impl<P: ActivityPolicy, T: Component + 'static> QueryFilter<P> for Added<T> {
+impl<P: QueryPolicy, T: Component + 'static> QueryFilter<P> for Added<T> {
     type Fetch<'w> = ChangeFilterFetch<'w>;
 
     fn update_access(access: &mut Access) {

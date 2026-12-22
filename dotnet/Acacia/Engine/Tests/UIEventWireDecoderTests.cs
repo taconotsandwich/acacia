@@ -82,7 +82,7 @@ public class UIEventWireDecoderTests
             composed: true,
             modifiers: UIActionModifiers.Shift | UIActionModifiers.Control
         );
-        byte[] bytes = UIEventCodec.Write(new KeyboardEvent(in init, "Enter", true, true, false, false));
+        byte[] bytes = UIEventCodec.Write(new KeyboardEvent(in init, "Enter", true, true, false, false, false));
 
         var keyboard = Assert.IsType<KeyboardEvent>(UIEventCodec.Read(bytes, 1, 2));
         Assert.Equal("keydown", keyboard.EventType);
@@ -91,7 +91,22 @@ public class UIEventWireDecoderTests
         Assert.True(keyboard.CtrlKey);
         Assert.False(keyboard.AltKey);
         Assert.False(keyboard.MetaKey);
+        Assert.False(keyboard.Repeat);
         Assert.True(keyboard.Cancelable);
+    }
+
+    [Fact]
+    public void KeyboardEventRoundTripsRepeatWithoutModifiers()
+    {
+        var init = BaseInit("keydown", bubbles: true, cancelable: true, composed: true);
+        byte[] bytes = UIEventCodec.Write(new KeyboardEvent(in init, "KeyG", false, false, false, false, true));
+
+        var keyboard = Assert.IsType<KeyboardEvent>(UIEventCodec.Read(bytes, 1, 2));
+        Assert.True(keyboard.Repeat);
+        Assert.False(keyboard.ShiftKey);
+        Assert.False(keyboard.CtrlKey);
+        Assert.False(keyboard.AltKey);
+        Assert.False(keyboard.MetaKey);
     }
 
     [Fact]

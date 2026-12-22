@@ -4,7 +4,7 @@ use acacia_core::Entity;
 use acacia_events::entity_to_u64;
 
 use crate::action::{
-    UI_EVENT_NAMES, UI_EVENT_TABLE, UIActionCommand, UIActionDrag, UIActionPayload, UIActionPayloadData,
+    UI_EVENT_NAMES, UI_EVENT_TABLE, UIActionCommand, UIActionDrag, UIActionKey, UIActionPayload, UIActionPayloadData,
     UIActionPayloadKind, UIActionPopup, UIActionScroll, UIActionWheel, UIDispatchPhase, UIEventId, UIEventKey,
     UIEventPhase, UIEventSet, dom_event_name, dom_event_pairs, is_dom_event_name,
 };
@@ -71,7 +71,10 @@ fn a_key_event_carries_key_name_text_and_derived_subject() {
     assert_eq!(key.id, UIEventId::Key);
     assert_eq!(key.phase, UIEventPhase::Start);
     assert_ne!(key.subject, 0);
-    let payload = UIActionPayloadData::Value(UIValue::Text("Enter".into()));
+    let payload = UIActionPayloadData::Key(UIActionKey {
+        key: "Enter".into(),
+        repeat: false,
+    });
     let event = build_event(key, &payload).expect("key event payload should be accepted");
     assert_eq!(event.event_type(), "keydown");
     assert_eq!(event.as_keyboard().unwrap().key, "Enter");
@@ -85,7 +88,7 @@ fn a_pair_with_no_row_carries_nothing() {
         Some(UIActionPayloadKind::Pointer)
     );
     for phase in [UIEventPhase::Start, UIEventPhase::End, UIEventPhase::Cancel] {
-        assert_eq!(UIEventId::Key.payload_kind(phase), Some(UIActionPayloadKind::Value));
+        assert_eq!(UIEventId::Key.payload_kind(phase), Some(UIActionPayloadKind::Key));
     }
     assert_eq!(UIEventId::Key.payload_kind(UIEventPhase::Update), None);
     for phase in UIEventPhase::ALL {
@@ -138,6 +141,10 @@ fn every_payload_variant_reports_its_kind() {
             delta_x: 2.0,
             delta_y: -3.0,
             delta_mode: UIWheelDeltaMode::Line,
+        }),
+        UIActionPayloadData::Key(UIActionKey {
+            key: "KeyG".into(),
+            repeat: true,
         }),
         UIActionPayloadData::Popup(UIActionPopup {
             popup: entity_to_u64(Entity::new(5, 1)),

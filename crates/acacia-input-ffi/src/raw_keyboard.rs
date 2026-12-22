@@ -1,11 +1,20 @@
-use super::helpers::control_id_for;
 use acacia_ffi_abi::{copy_truncating, query_out_slice, utf8};
+use acacia_input::{Input, Key, Keyboard, KeyboardDevice};
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::{FfiBool, report};
 
 // ---------------------------------------------------------------------------
 // Raw keyboard queries
 // ---------------------------------------------------------------------------
+
+/// Reads one key of the current keyboard. A name outside the [`Key`] table
+/// reads as a key that is up.
+fn read_key(name: &str, read: impl FnOnce(KeyboardDevice<'_>, Key) -> bool) -> bool {
+    let Some(key) = Key::from_code(name) else {
+        return false;
+    };
+    with_world(|world| read(Keyboard::current(&world.resource::<Input>()), key)).unwrap_or(false)
+}
 
 /// # Safety
 /// `key_ptr` points to `key_len` readable bytes, or `key_len` is 0.
@@ -24,16 +33,7 @@ pub unsafe extern "C" fn acacia_input_keyboard_is_down(key_ptr: *const u8, key_l
                 return FfiBool::FALSE;
             }
         };
-        with_world(|world| {
-            let input_res = world.resource::<acacia_input::Input>();
-            let input = acacia_input::engine::InputState::of(&input_res);
-            let path = format!("Keyboard/{key}");
-            match control_id_for(input, &path) {
-                Some(id) => FfiBool::from(input.raw_state.keyboard.is_down(id)),
-                None => FfiBool::FALSE,
-            }
-        })
-        .unwrap_or(FfiBool::FALSE)
+        FfiBool::from(read_key(key, |keyboard, key| keyboard.started_this_frame(key)))
     })
 }
 
@@ -54,16 +54,7 @@ pub unsafe extern "C" fn acacia_input_keyboard_is_held(key_ptr: *const u8, key_l
                 return FfiBool::FALSE;
             }
         };
-        with_world(|world| {
-            let input_res = world.resource::<acacia_input::Input>();
-            let input = acacia_input::engine::InputState::of(&input_res);
-            let path = format!("Keyboard/{key}");
-            match control_id_for(input, &path) {
-                Some(id) => FfiBool::from(input.raw_state.keyboard.is_held(id)),
-                None => FfiBool::FALSE,
-            }
-        })
-        .unwrap_or(FfiBool::FALSE)
+        FfiBool::from(read_key(key, |keyboard, key| keyboard.is_pressed(key)))
     })
 }
 
@@ -84,16 +75,7 @@ pub unsafe extern "C" fn acacia_input_keyboard_is_up(key_ptr: *const u8, key_len
                 return FfiBool::FALSE;
             }
         };
-        with_world(|world| {
-            let input_res = world.resource::<acacia_input::Input>();
-            let input = acacia_input::engine::InputState::of(&input_res);
-            let path = format!("Keyboard/{key}");
-            match control_id_for(input, &path) {
-                Some(id) => FfiBool::from(input.raw_state.keyboard.is_up(id)),
-                None => FfiBool::FALSE,
-            }
-        })
-        .unwrap_or(FfiBool::FALSE)
+        FfiBool::from(read_key(key, |keyboard, key| keyboard.canceled_this_frame(key)))
     })
 }
 

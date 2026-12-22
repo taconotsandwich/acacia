@@ -145,7 +145,7 @@ pub struct WorldSpaceCanvas {
 pub struct GameUIHooks {
     pub package: &'static str,
     /// The world-space canvases of a world under a policy.
-    pub world_space_canvases: fn(&acacia_ecs::World, acacia_ecs::ActivityPolicyKind) -> Vec<WorldSpaceCanvas>,
+    pub world_space_canvases: fn(&acacia_ecs::World, acacia_ecs::ActivityPolicy) -> Vec<WorldSpaceCanvas>,
     /// The `acacia-id` of the authored element at a window position on
     /// the one canvas a UI-document preview world mounts.
     pub element_at: fn(&acacia_ecs::World, [f32; 2]) -> Option<String>,
@@ -168,7 +168,7 @@ pub fn game_ui_hooks() -> Option<&'static GameUIHooks> {
 /// game UI.
 pub fn world_space_canvases(
     world: &acacia_ecs::World,
-    policy: impl Into<acacia_ecs::ActivityPolicyKind>,
+    policy: impl Into<acacia_ecs::ActivityPolicy>,
 ) -> Vec<WorldSpaceCanvas> {
     game_ui_hooks().map_or_else(Vec::new, |hooks| (hooks.world_space_canvases)(world, policy.into()))
 }

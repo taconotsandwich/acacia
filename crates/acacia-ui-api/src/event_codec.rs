@@ -209,7 +209,8 @@ pub fn encode_ui_event(event: &UIEvent) -> Result<Vec<u8>, UICodecError> {
             let kb_flags = u32::from(kb.shift_key)
                 | (u32::from(kb.ctrl_key) << 1)
                 | (u32::from(kb.alt_key) << 2)
-                | (u32::from(kb.meta_key) << 3);
+                | (u32::from(kb.meta_key) << 3)
+                | (u32::from(kb.repeat) << 4);
             put_u32(&mut header, 148, kb_flags);
             DETAIL_KEYBOARD
         }
@@ -391,6 +392,7 @@ pub fn decode_ui_event(
                 ctrl_key: kb_flags & 2 != 0,
                 alt_key: kb_flags & 4 != 0,
                 meta_key: kb_flags & 8 != 0,
+                repeat: kb_flags & 16 != 0,
             })
         }
         DETAIL_FOCUS => UIEventDetail::Focus(FocusEvent {

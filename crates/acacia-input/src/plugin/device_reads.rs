@@ -1,8 +1,13 @@
 use super::InputState;
 use crate::raw::RawDeviceState;
-use crate::{ControlId, InputDeviceId, InputValue};
+use crate::{ControlId, InputDeviceId, InputProvider, InputValue};
 
 impl InputState {
+    /// Whether a provider lists a device of `layout`.
+    pub fn has_device(&self, layout: &str) -> bool {
+        self.providers.devices().iter().any(|device| device.layout == layout)
+    }
+
     pub fn device_raw_state(&self, device: InputDeviceId) -> Option<&RawDeviceState> {
         self.physical.get(device).map(|device| &device.raw)
     }

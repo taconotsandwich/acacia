@@ -83,10 +83,13 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
         starts[0].event.subject,
         UIEventKey::key("KeyG", UIEventPhase::Start).subject
     );
-    let UIActionPayloadData::Value(acacia_ui_api::UIValue::Text(key_text)) = starts[0].event.payload.data() else {
-        panic!("UIEventId::Key payload must be Value(Text)");
-    };
-    assert_eq!(key_text.as_str(), "KeyG", "UIEventId::Key payload carries the key name");
+    assert_eq!(
+        starts[0].event.payload.data(),
+        &UIActionPayloadData::Key(acacia_ui_api::UIActionKey {
+            key: "KeyG".to_owned(),
+            repeat: false,
+        })
+    );
     drop(stream);
 
     // Frame 2: Focus lost -> active KeyG receives UIEventId::Key Cancel

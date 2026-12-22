@@ -6,7 +6,7 @@ use acacia_core::{ArchetypeId, Entity};
 use super::fetch::{ReadOnlyWorldQuery, WorldQuery};
 use super::filter::QueryFilter;
 use super::iter::{QueryOne, matches_table};
-use super::policy::ActivityPolicy;
+use super::policy::QueryPolicy;
 use crate::archetype::Archetypes;
 use crate::change_detection::{ChangeCursor, ChangeRead, ChangeReader};
 use crate::query::access::Access;
@@ -18,13 +18,13 @@ type QueryParameters<Q, P, F> = fn() -> (Q, P, F);
 /// Cached query state that tracks which archetypes match.
 ///
 /// `update_archetypes` scans only tables appended since the previous update.
-pub struct QueryState<Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P> = ()> {
+pub struct QueryState<Q: WorldQuery, P: QueryPolicy, F: QueryFilter<P> = ()> {
     matched_archetypes: Vec<ArchetypeId>,
     scanned_table_count: usize,
     _marker: PhantomData<QueryParameters<Q, P, F>>,
 }
 
-impl<Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> QueryState<Q, P, F> {
+impl<Q: WorldQuery, P: QueryPolicy, F: QueryFilter<P>> QueryState<Q, P, F> {
     pub fn new(world: &World) -> Self {
         let mut access = Access::new();
         Q::update_access(&mut access);
@@ -78,7 +78,7 @@ impl World {
     /// Production systems iterate the world through these helpers: the render2d,
     /// render3d, terrain, navigation, material, post-processing and UI crates all
     /// call them.
-    pub fn query_each<Q: ReadOnlyWorldQuery, P: ActivityPolicy, F: QueryFilter<P>>(
+    pub fn query_each<Q: ReadOnlyWorldQuery, P: QueryPolicy, F: QueryFilter<P>>(
         &self,
         f: impl FnMut(P::Item<Q::Item<'_>>),
     ) {
@@ -87,7 +87,7 @@ impl World {
     }
 
     /// Iterate with mutable access. Requires `&mut self` to guarantee exclusivity.
-    pub fn query_each_mut<Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>>(
+    pub fn query_each_mut<Q: WorldQuery, P: QueryPolicy, F: QueryFilter<P>>(
         &mut self,
         f: impl FnMut(P::Item<Q::Item<'_>>),
     ) {
@@ -98,7 +98,7 @@ impl World {
 
     /// The row of `entity` when a read-only query visits it: the rule
     /// [`query_each`](Self::query_each) applies to every row, applied to one.
-    pub fn query_one<Q: ReadOnlyWorldQuery, P: ActivityPolicy, F: QueryFilter<P>>(
+    pub fn query_one<Q: ReadOnlyWorldQuery, P: QueryPolicy, F: QueryFilter<P>>(
         &self,
         entity: Entity,
     ) -> Option<QueryOne<'_, Q, P, F>> {
@@ -108,7 +108,7 @@ impl World {
     }
 
     /// The row of `entity` when a query visits it, with mutable access.
-    pub fn query_one_mut<Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>>(
+    pub fn query_one_mut<Q: WorldQuery, P: QueryPolicy, F: QueryFilter<P>>(
         &mut self,
         entity: Entity,
     ) -> Option<QueryOne<'_, Q, P, F>> {
@@ -125,7 +125,7 @@ impl World {
             .filter(|&(_, row)| row != u32::MAX as usize)
     }
 
-    pub fn query_each_tracked<Q: ReadOnlyWorldQuery, P: ActivityPolicy, F: QueryFilter<P>>(
+    pub fn query_each_tracked<Q: ReadOnlyWorldQuery, P: QueryPolicy, F: QueryFilter<P>>(
         &self,
         reader: &mut ChangeReader,
         f: impl FnMut(P::Item<Q::Item<'_>>),
@@ -135,7 +135,7 @@ impl World {
         reader.commit(read);
     }
 
-    pub fn query_each_mut_tracked<Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>>(
+    pub fn query_each_mut_tracked<Q: WorldQuery, P: QueryPolicy, F: QueryFilter<P>>(
         &mut self,
         reader: &mut ChangeReader,
         f: impl FnMut(P::Item<Q::Item<'_>>),

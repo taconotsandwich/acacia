@@ -5,7 +5,7 @@ use acacia_audio_mixer::input::types::AudioInputDiagnostics;
 use crossbeam_channel::Receiver;
 
 use super::*;
-use crate::AudioState;
+use crate::{Audio, AudioState};
 use acacia_audio_clock::Fade;
 use acacia_audio_core::AudioVoiceId;
 use acacia_audio_mixer::command::AudioCommand;
@@ -78,7 +78,7 @@ fn protected_monitoring_shares_pcm_limits_but_allows_explicit_replacement() {
 pub(super) struct Rig {
     pub(super) input: AudioInputSession,
     pub(super) writer: CaptureWriter,
-    pub(super) audio: AudioState,
+    pub(super) audio: Audio,
     commands: Receiver<AudioCommand>,
     pub(super) mixer: MixerEngine,
 }
@@ -95,7 +95,7 @@ pub(super) fn rig(device_sample_rate: u32, device_channels: u16) -> Rig {
     Rig {
         input,
         writer,
-        audio: AudioState::new(sender, &config),
+        audio: AudioState::new(sender, &config).into_audio(),
         commands,
         mixer: MixerEngine::new_from_config(&config),
     }
@@ -171,7 +171,7 @@ fn stopping_the_monitor_ends_the_voice_and_frees_the_ring() {
     assert!(rig.input.is_capturing());
     assert!(output.iter().all(|sample| *sample == 0.0));
     assert!(!rig.mixer.active_voices.contains_key(&voice));
-    rig.audio.reconcile_voices();
+    AudioState::of_mut(&mut rig.audio).reconcile_voices();
     assert_eq!(rig.audio.voice_state(voice), AudioPlaybackState::Inactive);
     rig.input.lock().reap_monitor();
     assert_eq!(rig.input.lock().retired.len(), 1, "the mixer still holds the ring");
@@ -243,7 +243,7 @@ fn the_watch_system_lets_go_of_a_voice_the_mixer_ended() {
 fn a_monitor_needs_a_capture_that_the_mixer_can_play() {
     let config = AudioMixerSettings::default();
     let (sender, commands) = crossbeam_channel::bounded(8);
-    let mut audio = AudioState::new(sender, &config);
+    let mut audio = AudioState::new(sender, &config).into_audio();
     let options = AudioInputMonitorOptions::default();
 
     let mut idle = idle_session();
@@ -376,7 +376,7 @@ fn monitor_budget_rejection_preserves_the_previous_monitor_and_retires_after_rec
     rig.mixer.drain_reclaims();
     rig.input.lock().reap_monitor();
     assert!(memory.usage(None).reserved_bytes > 0);
-    rig.audio.reconcile_voices();
+    AudioState::of_mut(&mut rig.audio).reconcile_voices();
     assert_eq!(
         memory
             .usage(Some(acacia_audio_core::AudioMemoryCategory::Streams))

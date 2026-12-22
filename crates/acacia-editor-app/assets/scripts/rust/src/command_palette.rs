@@ -4,10 +4,16 @@ use acacia_core::Entity;
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_ui_api::{UIEvent, UIPropertyId};
 use acacia_ui_mount::dom::{Document, UICollectionRow, UICollectionRows};
-use acacia_ui_mount::engine::{element_is_shown, element_layout_rect};
+use acacia_ui_mount::engine::element_layout_rect;
 use acacia_window::{WindowMenu, WindowMenuEntry};
 
-use crate::{authoring::EditorAuthoring, dock::DockFrame, follow_up::FollowUp, presentation, ui_event};
+use crate::{
+    authoring::EditorAuthoring,
+    dock::DockFrame,
+    follow_up::FollowUp,
+    presentation::{self, SHOWN},
+    ui_event,
+};
 
 const MAX_DEFAULT_PER_DYNAMIC_KIND: usize = 32;
 const MAX_RESULTS: usize = 80;
@@ -68,7 +74,7 @@ impl CommandPalette {
         }
         let next = doc
             .get_element_by_id("command-palette-results")
-            .filter(|el| element_is_shown(el))
+            .filter(|el| el.check_visibility(SHOWN))
             .and_then(|el| element_layout_rect(&el).map(|rect| [el.scroll_offset().y, rect.height]));
         let changed = self.viewport != next;
         self.viewport = next;

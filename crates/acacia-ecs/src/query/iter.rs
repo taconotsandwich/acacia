@@ -9,16 +9,16 @@ use crate::query::access::Access;
 
 use super::fetch::{ReadOnlyWorldQuery, RequiredComponents, WorldQuery};
 use super::filter::QueryFilter;
-use super::policy::{ActivityPolicy, ActivityPolicyKind, RowGate, policy_matches_table};
+use super::policy::{ActivityPolicy, QueryPolicy, RowGate, policy_matches_table};
 
-pub(crate) struct TableGuard<'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> {
+pub(crate) struct TableGuard<'w, Q: WorldQuery, P: QueryPolicy, F: QueryFilter<P>> {
     pub(crate) guard: Q::Guard<'w>,
     pub(crate) gate: RowGate<'w>,
     pub(crate) filter: F::Fetch<'w>,
     pub(crate) len: usize,
 }
 
-impl<'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> TableGuard<'w, Q, P, F> {
+impl<'w, Q: WorldQuery, P: QueryPolicy, F: QueryFilter<P>> TableGuard<'w, Q, P, F> {
     pub(crate) fn acquire(table: &'w ArchetypeTable, write_cursor: ChangeCursor, required: &[ComponentTypeId]) -> Self {
         Self {
             guard: Q::init_guard(table, write_cursor, P::KIND),
@@ -29,35 +29,35 @@ impl<'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> TableGuard<'w, Q, 
     }
 }
 
-pub(crate) fn matches_table<Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>>(table: &ArchetypeTable) -> bool {
+pub(crate) fn matches_table<Q: WorldQuery, P: QueryPolicy, F: QueryFilter<P>>(table: &ArchetypeTable) -> bool {
     Q::matches_archetype(table) && policy_matches_table::<P>(table) && F::matches_archetype(table)
 }
 
 /// Whether a chunk whose active rows are `active_mask` can hold a row the
 /// query visits.
-pub(crate) fn chunk_visible<P: ActivityPolicy, F: QueryFilter<P>>(
+pub(crate) fn chunk_visible<P: QueryPolicy, F: QueryFilter<P>>(
     active_mask: u64,
     filter: &F::Fetch<'_>,
     chunk: usize,
     read: ChangeRead,
 ) -> bool {
-    (P::KIND == ActivityPolicyKind::IncludeInactive || active_mask != 0) && F::matches_chunk(filter, chunk, read)
+    (P::KIND == ActivityPolicy::IncludeInactive || active_mask != 0) && F::matches_chunk(filter, chunk, read)
 }
 
 /// Whether the query visits `row` of a chunk that passed
 /// [`chunk_visible`], and if so whether the row is active.
-pub(crate) fn row_visible<P: ActivityPolicy, F: QueryFilter<P>>(
+pub(crate) fn row_visible<P: QueryPolicy, F: QueryFilter<P>>(
     active_mask: u64,
     filter: &F::Fetch<'_>,
     row: usize,
     read: ChangeRead,
 ) -> Option<bool> {
     let active = active_mask & (1 << (row % CHANGE_CHUNK_ROWS)) != 0;
-    ((P::KIND == ActivityPolicyKind::IncludeInactive || active) && F::matches_row(filter, row, read)).then_some(active)
+    ((P::KIND == ActivityPolicy::IncludeInactive || active) && F::matches_row(filter, row, read)).then_some(active)
 }
 
 /// Validate the query's access and collect the components it requires.
-fn validated_required_components<Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>>() -> RequiredComponents {
+fn validated_required_components<Q: WorldQuery, P: QueryPolicy, F: QueryFilter<P>>() -> RequiredComponents {
     let mut access = Access::new();
     Q::update_access(&mut access);
     F::validate_query_access(&access);
@@ -73,7 +73,7 @@ fn required_components<Q: WorldQuery>() -> RequiredComponents {
     required
 }
 
-pub(crate) fn acquire_matched<'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>>(
+pub(crate) fn acquire_matched<'w, Q: WorldQuery, P: QueryPolicy, F: QueryFilter<P>>(
     archetypes: &'w Archetypes,
     cached: Option<&[ArchetypeId]>,
     write_cursor: ChangeCursor,
@@ -107,13 +107,13 @@ pub(crate) fn acquire_matched<'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilt
     tables
 }
 
-pub struct QueryIter<'q, 'w, Q: ReadOnlyWorldQuery, P: ActivityPolicy, F: QueryFilter<P> = ()> {
+pub struct QueryIter<'q, 'w, Q: ReadOnlyWorldQuery, P: QueryPolicy, F: QueryFilter<P> = ()> {
     tables: slice::Iter<'q, TableGuard<'w, Q, P, F>>,
     current: Option<TableRows<'q, 'w, Q, P, F>>,
     read: ChangeRead,
 }
 
-impl<'q, 'w, Q: ReadOnlyWorldQuery, P: ActivityPolicy, F: QueryFilter<P>> QueryIter<'q, 'w, Q, P, F> {
+impl<'q, 'w, Q: ReadOnlyWorldQuery, P: QueryPolicy, F: QueryFilter<P>> QueryIter<'q, 'w, Q, P, F> {
     pub(crate) fn new(tables: &'q [TableGuard<'w, Q, P, F>], read: ChangeRead) -> Self {
         Self {
             tables: tables.iter(),
@@ -123,7 +123,7 @@ impl<'q, 'w, Q: ReadOnlyWorldQuery, P: ActivityPolicy, F: QueryFilter<P>> QueryI
     }
 }
 
-impl<'q, 'w, Q: ReadOnlyWorldQuery, P: ActivityPolicy, F: QueryFilter<P>> Iterator for QueryIter<'q, 'w, Q, P, F> {
+impl<'q, 'w, Q: ReadOnlyWorldQuery, P: QueryPolicy, F: QueryFilter<P>> Iterator for QueryIter<'q, 'w, Q, P, F> {
     type Item = P::Item<Q::Item<'q>>;
 
     fn next(&mut self) -> Option<Self::Item> {
@@ -145,13 +145,13 @@ impl<'q, 'w, Q: ReadOnlyWorldQuery, P: ActivityPolicy, F: QueryFilter<P>> Iterat
     }
 }
 
-pub struct QueryIterMut<'q, 'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P> = ()> {
+pub struct QueryIterMut<'q, 'w, Q: WorldQuery, P: QueryPolicy, F: QueryFilter<P> = ()> {
     tables: slice::IterMut<'q, TableGuard<'w, Q, P, F>>,
     current: Option<TableRows<'q, 'w, Q, P, F>>,
     read: ChangeRead,
 }
 
-impl<'q, 'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> QueryIterMut<'q, 'w, Q, P, F> {
+impl<'q, 'w, Q: WorldQuery, P: QueryPolicy, F: QueryFilter<P>> QueryIterMut<'q, 'w, Q, P, F> {
     pub(crate) fn new(tables: &'q mut [TableGuard<'w, Q, P, F>], read: ChangeRead) -> Self {
         Self {
             tables: tables.iter_mut(),
@@ -161,7 +161,7 @@ impl<'q, 'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> QueryIterMut<'
     }
 }
 
-impl<'q, 'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> Iterator for QueryIterMut<'q, 'w, Q, P, F> {
+impl<'q, 'w, Q: WorldQuery, P: QueryPolicy, F: QueryFilter<P>> Iterator for QueryIterMut<'q, 'w, Q, P, F> {
     type Item = P::Item<Q::Item<'q>>;
 
     fn next(&mut self) -> Option<Self::Item> {
@@ -189,7 +189,7 @@ impl<'q, 'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> Iterator for Q
     }
 }
 
-struct TableRows<'q, 'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> {
+struct TableRows<'q, 'w, Q: WorldQuery, P: QueryPolicy, F: QueryFilter<P>> {
     fetch: Q::Fetch<'q>,
     gate: &'q RowGate<'w>,
     filter: &'q F::Fetch<'w>,
@@ -198,7 +198,7 @@ struct TableRows<'q, 'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> {
     len: usize,
 }
 
-impl<'q, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> TableRows<'q, '_, Q, P, F> {
+impl<'q, Q: WorldQuery, P: QueryPolicy, F: QueryFilter<P>> TableRows<'q, '_, Q, P, F> {
     fn next(&mut self, read: ChangeRead) -> Option<P::Item<Q::Item<'q>>> {
         while self.row < self.len {
             if self.row.is_multiple_of(CHANGE_CHUNK_ROWS) {
@@ -227,13 +227,13 @@ impl<'q, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> TableRows<'q, '_, 
 ///
 /// [`World::query_one`]: crate::World::query_one
 /// [`World::query_one_mut`]: crate::World::query_one_mut
-pub struct QueryOne<'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P> = ()> {
+pub struct QueryOne<'w, Q: WorldQuery, P: QueryPolicy, F: QueryFilter<P> = ()> {
     table: TableGuard<'w, Q, P, F>,
     row: usize,
     active: bool,
 }
 
-impl<'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> QueryOne<'w, Q, P, F> {
+impl<'w, Q: WorldQuery, P: QueryPolicy, F: QueryFilter<P>> QueryOne<'w, Q, P, F> {
     /// The row of the table `archetype` when the query visits it, under the
     /// rule iteration applies to every row.
     pub(crate) fn acquire(
@@ -265,7 +265,7 @@ impl<'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> QueryOne<'w, Q, P,
     }
 }
 
-impl<Q: ReadOnlyWorldQuery, P: ActivityPolicy, F: QueryFilter<P>> QueryOne<'_, Q, P, F> {
+impl<Q: ReadOnlyWorldQuery, P: QueryPolicy, F: QueryFilter<P>> QueryOne<'_, Q, P, F> {
     pub fn get(&self) -> P::Item<Q::Item<'_>> {
         let mut fetch = Q::fetch_shared(&self.table.guard);
         P::item(self.active, Q::fetch(&mut fetch, self.row))

@@ -186,7 +186,7 @@ impl InputRig {
             self.message = "Start the capture first.".to_owned();
             return;
         };
-        let audio = AudioState::of_mut(self.app.world.resource_mut::<Audio>());
+        let audio = self.app.world.resource_mut::<Audio>();
         match capture.monitor(audio, options) {
             Ok(voice) => {
                 self.monitor = Some(MonitorStatus {
@@ -203,7 +203,7 @@ impl InputRig {
         let Some(capture) = self.capture.as_mut() else {
             return;
         };
-        let audio = AudioState::of_mut(self.app.world.resource_mut::<Audio>());
+        let audio = self.app.world.resource_mut::<Audio>();
         if let Err(error) = capture.stop_monitor(audio, Fade::NONE) {
             self.message = refusal(&error);
         }

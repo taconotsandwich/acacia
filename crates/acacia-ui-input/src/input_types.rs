@@ -238,6 +238,7 @@ pub(crate) struct UIInputKeyTransition {
     pub(crate) key: String,
     pub(crate) phase: UIEventPhase,
     pub(crate) modifiers: UIActionModifiers,
+    pub(crate) repeat: bool,
 }
 
 /// One keyboard/action step built for a window.

@@ -10,8 +10,9 @@ use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui_api::UIEvent;
 use acacia_ui_mount::dom::Document;
-use acacia_ui_mount::engine::{element_is_shown, element_layout_rect};
+use acacia_ui_mount::engine::element_layout_rect;
 
+use super::SHOWN;
 use acacia_editor_ui::{
     reference_field::{ReferenceField, ReferenceTarget},
     thumbnails::ThumbnailTarget,
@@ -165,7 +166,7 @@ pub(super) fn thumbnails(doc: &Document<'_>, editor: &EditorPanelSnapshot) -> Ve
     else {
         return Vec::new();
     };
-    if !element_is_shown(&container)
+    if !container.check_visibility(SHOWN)
         || !element_layout_rect(&container).is_some_and(|rect| rect.width > 0.0 && rect.height > 0.0)
     {
         return Vec::new();

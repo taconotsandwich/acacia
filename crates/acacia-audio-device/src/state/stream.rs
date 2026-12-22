@@ -7,7 +7,7 @@ use acacia_audio_voice::voice::pool::VoicePoolInternal;
 use glam::Vec3;
 
 use super::play::validate_non_negative;
-use super::{AudioState, TrackedVoice};
+use super::{Audio, AudioState, TrackedVoice};
 use acacia_audio_clock::Fade;
 use acacia_audio_core::{AudioError, AudioRenderState, AudioVoiceId, validate_render_format};
 use acacia_audio_io::input::{MonitorHost, StreamPlay};
@@ -312,17 +312,17 @@ impl AudioState {
     }
 }
 
-impl MonitorHost for AudioState {
+impl MonitorHost for Audio {
     fn runtime_config(&self) -> &AudioMixerSettings {
-        AudioState::runtime_config(self)
+        self.state.runtime_config()
     }
 
     fn output_format(&self) -> Option<&AudioOutputFormat> {
-        AudioState::output_format(self)
+        self.state.output_format()
     }
 
     fn memory(&self) -> acacia_audio_core::AudioMemory {
-        AudioState::memory(self)
+        self.state.memory()
     }
 
     fn play_stream(
@@ -330,14 +330,14 @@ impl MonitorHost for AudioState {
         stream: StreamingVoiceConsumer,
         play: StreamPlay,
     ) -> Result<(AudioVoiceId, VoiceMonitor), AudioError> {
-        AudioState::play_stream(self, stream, play)
+        self.state.play_stream(stream, play)
     }
 
     fn voice_state(&self, voice: AudioVoiceId) -> AudioPlaybackState {
-        AudioState::voice_state(self, voice)
+        self.state.voice_state(voice)
     }
 
     fn stop(&mut self, voice: AudioVoiceId, fade: Fade) -> Result<(), AudioError> {
-        AudioState::stop(self, voice, fade)
+        self.state.stop(voice, fade)
     }
 }

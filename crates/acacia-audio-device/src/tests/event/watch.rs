@@ -112,7 +112,7 @@ fn a_dropped_monitor_session_keeps_retired_pcm_off_the_audio_thread() {
         mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
         ..Default::default()
     };
-    let mut audio = AudioState::new(sender, &config);
+    let mut audio = AudioState::new(sender, &config).into_audio();
     let mut engine = MixerEngine::new_from_config(&config);
     session
         .monitor(&mut audio, &AudioInputMonitorOptions::default())

@@ -3822,6 +3822,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-ui")]
         fn acacia_ui_element_blur();
         #[cfg(feature = "acacia-ui")]
+        fn acacia_ui_element_check_visibility();
+        #[cfg(feature = "acacia-ui")]
         fn acacia_ui_element_class_contains();
         #[cfg(feature = "acacia-ui")]
         fn acacia_ui_element_class_replace();
@@ -7986,6 +7988,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_ui_element_append as *const () as usize);
     #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_element_blur as *const () as usize);
+    #[cfg(feature = "acacia-ui")]
+    black_box(acacia_ui_element_check_visibility as *const () as usize);
     #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_element_class_contains as *const () as usize);
     #[cfg(feature = "acacia-ui")]

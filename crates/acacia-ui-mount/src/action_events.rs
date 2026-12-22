@@ -16,9 +16,9 @@ use acacia_events::{
 use acacia_ui_api::engine::{UIActionEventInit, event_from_action};
 use acacia_ui_api::event_codec::{decode_ui_event, encode_ui_event};
 use acacia_ui_api::{
-    UIActionCommand, UIActionDrag, UIActionModifiers, UIActionPayload, UIActionPayloadData, UIActionPopup,
+    UIActionCommand, UIActionDrag, UIActionKey, UIActionModifiers, UIActionPayload, UIActionPayloadData, UIActionPopup,
     UIActionScroll, UIActionWheel, UICollectionKey, UIDispatchPhase, UIEvent, UIEventId, UIEventKey, UIEventPhase,
-    UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType, UIPropertyId, UIValue,
+    UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType, UIPropertyId,
 };
 
 /// How many frames of events the unified queue retains (re-exported for UI tests).
@@ -387,7 +387,10 @@ fn action_payload_from_ui_event(event: &UIEvent, drag_delta: [f32; 2]) -> UIActi
         });
     }
     if let Some(kb) = event.as_keyboard() {
-        return UIActionPayloadData::Value(UIValue::Text(kb.key.clone()));
+        return UIActionPayloadData::Key(UIActionKey {
+            key: kb.key.clone(),
+            repeat: kb.repeat,
+        });
     }
     if let Some(focus) = event.as_focus() {
         return UIActionPayloadData::Focus(focus.related_target.map_or(0, entity_to_u64));

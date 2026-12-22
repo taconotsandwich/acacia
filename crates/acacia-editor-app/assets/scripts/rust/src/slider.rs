@@ -5,10 +5,13 @@ use acacia_ui_controls::{
     value_edit::{ValueContext, ValueEdit, ValueEffect, ValueEvent},
 };
 use acacia_ui_mount::dom::Document;
-use acacia_ui_mount::engine::{element_is_shown, element_layout_rect, set_element_number};
+use acacia_ui_mount::engine::{element_layout_rect, set_element_number};
 use acacia_window::{PointerButton, WindowId, WindowInputFrames};
 
-use crate::{presentation, ui_event};
+use crate::{
+    presentation::{self, SHOWN},
+    ui_event,
+};
 
 #[derive(Clone)]
 pub struct Slider {
@@ -64,7 +67,7 @@ impl Slider {
     pub fn measure(&mut self, doc: &Document<'_>, element: impl Fn(&str) -> Option<Entity>) {
         self.slider_rect = element(self.id)
             .and_then(|entity| doc.get_element(entity))
-            .filter(|el| element_is_shown(el))
+            .filter(|el| el.check_visibility(SHOWN))
             .and_then(|el| element_layout_rect(&el))
             .map(|rect| [rect.x, rect.y, rect.width, rect.height]);
     }
@@ -84,7 +87,7 @@ impl Slider {
         }
         let hidden = element(&format!("{}-host", self.id))
             .and_then(|entity| doc.get_element(entity))
-            .is_none_or(|el| !element_is_shown(&el));
+            .is_none_or(|el| !el.check_visibility(SHOWN));
         // A drag outlives its window's focus, as Slint's press does, while the
         // inline field closes when the window loses focus, as Slint's field
         // does when it loses the keyboard.

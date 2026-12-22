@@ -47,7 +47,7 @@ fn ui_block_preserves_ids_and_reserved_entries() {
 
     for phase in [EventPhase::Start, EventPhase::End, EventPhase::Cancel] {
         let row = lookup_event_row(EventId::UI_KEY, phase).expect("UI_KEY phase should be published");
-        assert_eq!(row.payload, crate::EventPayloadKind::UIValue);
+        assert_eq!(row.payload, crate::EventPayloadKind::UIKey);
     }
     assert_eq!(lookup_event_row(EventId::UI_KEY, EventPhase::Update), None);
 

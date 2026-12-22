@@ -9,7 +9,7 @@ use acacia_audio_pcm::AudioTimestampSource;
 use acacia_audio_pcm::recording::AudioRecordingOptions;
 
 use super::*;
-use crate::AudioState;
+use crate::{Audio, AudioState};
 use acacia_audio_core::{AudioClip, AudioClipData, AudioMemory, AudioVoiceId};
 use acacia_audio_mixer::input::AudioInputOptionsInternal as _;
 use acacia_audio_mixer::mixer::state::MixerEngine;
@@ -23,7 +23,7 @@ const BLOCKS_PER_SECOND: usize = RATE as usize / BLOCK;
 const SECONDS: usize = 60;
 
 struct Session {
-    audio: AudioState,
+    audio: Audio,
     mixer: MixerEngine,
     commands: crossbeam_channel::Receiver<acacia_audio_mixer::command::AudioCommand>,
     input: AudioInputSession,
@@ -40,9 +40,9 @@ impl Session {
             ..Default::default()
         };
         let (sender, commands) = crossbeam_channel::bounded(32);
-        let audio = AudioState::new(sender, &config);
+        let audio = AudioState::new(sender, &config).into_audio();
         let memory = audio.memory();
-        let clock = audio.clock_handle();
+        let clock = AudioState::of(&audio).clock_handle();
         let mut mixer = MixerEngine::new_with_diagnostics(&config, Default::default(), &memory).unwrap();
         mixer.clock = Arc::clone(&clock);
         let (writer, reader) = capture_ring(BLOCK * 8, 1, RATE, clock, &memory).unwrap();
@@ -97,7 +97,7 @@ fn microphone(frame: usize) -> f32 {
 fn a_minute_of_recording_and_monitoring_survives_backing_edits_and_interruption() {
     let mut session = Session::new();
     let memory = session.memory.clone();
-    let clock = session.audio.clock_handle();
+    let clock = AudioState::of(&session.audio).clock_handle();
     let (clip, backing) = session.backing();
     let position = session.audio.voice_monitor(backing).unwrap();
     let monitor = session
@@ -306,7 +306,7 @@ fn selected_input_channel_is_shared_by_reads_subscribers_recordings_and_monitori
         expected.extend_from_slice(&read);
         let mut output = [0.0; BLOCK * 2];
         session.mixer.render(&mut output, BLOCK, 2, RATE);
-        session.audio.clock_handle().advance(BLOCK as u64);
+        AudioState::of(&session.audio).clock_handle().advance(BLOCK as u64);
         if block > 4 {
             assert!(output.as_chunks::<2>().0.iter().enumerate().all(|(offset, frame)| {
                 (frame[1] - microphone(start - BLOCK + offset)).abs() < 1e-6 && frame[0].abs() < 1e-6

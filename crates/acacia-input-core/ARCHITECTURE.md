@@ -22,7 +22,7 @@ Package: `acacia-core`, `acacia-input`, `acacia-window`. Zone: runtime.
 |---|---|
 | `control_path` | `ControlId`, `ActionId`, `MapId`, `InputDeviceId`, `InputUser` and the `ControlPathInterner` |
 | `provider` | The `InputProvider` trait, `InputProviderRegistry`, `PendingInputProviders`, device and event types, `NullProvider` and `MockProvider` |
-| `raw` | `RawDeviceState` over `keyboard`, `mouse`, `gamepad` and `touch` state; the `Key` enum and `KEY_NAMES` in `src/raw/keys.rs` |
+| `raw` | `RawDeviceState` over `keyboard`, `mouse`, `gamepad` and `touch` state; the `Key` enum, `KEY_NAMES` and `KEY_PATHS` in `src/raw/keys.rs` |
 | `layout` | `LayoutFile`, `LayoutTable`, `Layout`, `ResolvedControl`, `LayoutError` |
 | `types` | `InputValue`, `InputValueKind`, `ActionPhase`, `ActionType`, custom value schemas, `GamepadModel`, `InputControlBindingKind` |
 | `cursor`, `pointer` | `CursorState`, `CursorIcon`, `WindowCursorImage`; `PointerCapabilities` and `PointerOperation` |

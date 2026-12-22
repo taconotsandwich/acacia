@@ -3,26 +3,14 @@ use smallvec::SmallVec;
 
 use crate::archetype::{ActivityBits, ArchetypeTable};
 
-/// Runtime form of an [`ActivityPolicy`], for APIs that choose rows without a
+/// Which entities a lookup sees, for APIs that choose rows without a
 /// type parameter.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ActivityPolicyKind {
+pub enum ActivityPolicy {
     /// Only rows active in the hierarchy, and only their enabled components.
     Active,
     /// Every live row.
     IncludeInactive,
-}
-
-impl From<Active> for ActivityPolicyKind {
-    fn from(_: Active) -> Self {
-        Self::Active
-    }
-}
-
-impl From<IncludeInactive> for ActivityPolicyKind {
-    fn from(_: IncludeInactive) -> Self {
-        Self::IncludeInactive
-    }
 }
 
 /// Activity of a row visited under [`IncludeInactive`]: `Inactive` exactly
@@ -47,14 +35,14 @@ impl Activity {
     message = "queries must name an activity policy: Active or IncludeInactive",
     label = "not an activity policy"
 )]
-pub trait ActivityPolicy: crate::engine::ActivityPolicySeal + 'static {}
+pub trait QueryPolicy: crate::engine::QueryPolicySeal + 'static {}
 
 /// Policy: only entities active in the hierarchy, and only their enabled
 /// components. A disabled component counts as absent.
 pub struct Active;
 
-impl crate::engine::ActivityPolicySeal for Active {
-    const KIND: ActivityPolicyKind = ActivityPolicyKind::Active;
+impl crate::engine::QueryPolicySeal for Active {
+    const KIND: ActivityPolicy = ActivityPolicy::Active;
 
     type Item<I> = I;
 
@@ -63,13 +51,23 @@ impl crate::engine::ActivityPolicySeal for Active {
     }
 }
 
-impl ActivityPolicy for Active {}
+impl QueryPolicy for Active {}
+
+#[expect(
+    clippy::from_over_into,
+    reason = "`From` would name this engine type on the script type `ActivityPolicy`"
+)]
+impl Into<ActivityPolicy> for Active {
+    fn into(self) -> ActivityPolicy {
+        ActivityPolicy::Active
+    }
+}
 
 /// Policy: every live entity, tagged with its [`Activity`].
 pub struct IncludeInactive;
 
-impl crate::engine::ActivityPolicySeal for IncludeInactive {
-    const KIND: ActivityPolicyKind = ActivityPolicyKind::IncludeInactive;
+impl crate::engine::QueryPolicySeal for IncludeInactive {
+    const KIND: ActivityPolicy = ActivityPolicy::IncludeInactive;
 
     type Item<I> = (Activity, I);
 
@@ -79,7 +77,17 @@ impl crate::engine::ActivityPolicySeal for IncludeInactive {
     }
 }
 
-impl ActivityPolicy for IncludeInactive {}
+impl QueryPolicy for IncludeInactive {}
+
+#[expect(
+    clippy::from_over_into,
+    reason = "`From` would name this engine type on the script type `ActivityPolicy`"
+)]
+impl Into<ActivityPolicy> for IncludeInactive {
+    fn into(self) -> ActivityPolicy {
+        ActivityPolicy::IncludeInactive
+    }
+}
 
 /// Which rows of one table are active for a query: the row is active in the
 /// hierarchy and every component the query requires is enabled.
@@ -122,8 +130,8 @@ impl<'w> RowGate<'w> {
 }
 
 /// Whether `P` visits tables of `table`'s kind at all.
-pub(crate) fn policy_matches_table<P: ActivityPolicy>(table: &ArchetypeTable) -> bool {
-    P::KIND == ActivityPolicyKind::IncludeInactive || !table.is_self_disabled()
+pub(crate) fn policy_matches_table<P: QueryPolicy>(table: &ArchetypeTable) -> bool {
+    P::KIND == ActivityPolicy::IncludeInactive || !table.is_self_disabled()
 }
 
 #[cfg(kani)]

@@ -109,6 +109,8 @@ pub struct FeedKeyPress {
     pub text_before: usize,
     pub pointer_sequence: usize,
     pub key_sequence: usize,
+    /// Whether the key was already held, so this press is an auto-repeat.
+    pub repeat: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

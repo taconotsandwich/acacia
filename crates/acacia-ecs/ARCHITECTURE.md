@@ -41,7 +41,7 @@ Package: `acacia-core`. Zone: runtime.
 | `hierarchy`, `disable`, `multi_instance`, `node_guard` | Parent links, activity, extra component instances, the node hooks |
 | `tags`, `layers` | `Tags`, `TagRegistry`, `TagQuery`, `TagError`, `Name`; `CollisionFilter`, `RenderLayers` |
 | `transform2d` (`dimension-2d`), `transform3d` (`dimension-3d`), `transform_propagation`, `transform_depth`, `transform_motion` | Transform components (private fields behind accessors), propagation, teleport resets |
-| `engine`, `src/script.rs` | Cross-crate engine helpers (`ActivityPolicySeal`, `collision_filter_matches_query`, `register_tags`, `world_transform_{2d,3d}`, `TRANSFORM_*_OFFSET`); opt-in script API re-exports |
+| `engine`, `src/script.rs` | Cross-crate engine helpers (`QueryPolicySeal`, `collision_filter_matches_query`, `register_tags`, `world_transform_{2d,3d}`, `TRANSFORM_*_OFFSET`); opt-in script API re-exports |
 | `src/proofs/` | Kani proofs of the activity, layer, policy and tag bit rules, compiled only under `cfg(kani)` |
 
 ## Key types
@@ -52,8 +52,8 @@ Package: `acacia-core`. Zone: runtime.
   the type; `MapEntities` visits the entities a copy redirects.
 - `WorldAccess`: the capability systems receive to project their declared
   access without holding the world exclusively.
-- `Query`: rows matching a `WorldQuery` and filter under an
-  `ActivityPolicy`. `ActiveQuery` uses `Active` (rows active in the
+- `Query`: rows matching a `WorldQuery` and filter under a
+  `QueryPolicy`. `ActiveQuery` uses `Active` (rows active in the
   hierarchy, disabled components counted absent); `AllQuery` uses
   `IncludeInactive` and yields each row's `Activity`.
 - `Schedule`: one `PhaseExecutor` per `Phase` plus frame-end systems.

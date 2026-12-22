@@ -2,7 +2,7 @@ use super::*;
 use crate::{mask::Callback, reference::NodePath};
 use acacia_ecs::Access;
 
-// ---- Hierarchy: parent / children / find_node / is_alive -------------------
+// ---- Hierarchy: parent / children / find_by_name / is_alive -------------------
 
 #[test]
 fn hierarchy_parent_children_find_and_is_alive() {
@@ -31,8 +31,8 @@ fn hierarchy_parent_children_find_and_is_alive() {
     assert!(kids.contains(&child_a) && kids.contains(&child_b));
     assert!(ctx.children(child_a).is_empty());
 
-    assert_eq!(ctx.find_node("childA", ActivityPolicyKind::Active), Some(child_a));
-    assert_eq!(ctx.find_node("nope", ActivityPolicyKind::Active), None);
+    assert_eq!(ctx.find_by_name("childA", ActivityPolicy::Active), Some(child_a));
+    assert_eq!(ctx.find_by_name("nope", ActivityPolicy::Active), None);
 
     assert!(ctx.is_alive(root));
     assert!(!ctx.is_alive(doomed));
@@ -59,13 +59,13 @@ fn find_node_skips_inactive_nodes_unless_included() {
     let seams = ScriptSeams::default();
     let ctx = ScriptCtx::new(root, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
 
-    assert_eq!(ctx.find_node("beacon", ActivityPolicyKind::Active), Some(shown));
+    assert_eq!(ctx.find_by_name("beacon", ActivityPolicy::Active), Some(shown));
     assert_eq!(
-        ctx.find_node("beacon", ActivityPolicyKind::IncludeInactive),
+        ctx.find_by_name("beacon", ActivityPolicy::IncludeInactive),
         Some(hidden)
     );
-    assert_eq!(ctx.find_node("child", ActivityPolicyKind::Active), None);
-    assert_eq!(ctx.find_node("child", ActivityPolicyKind::IncludeInactive), Some(child));
+    assert_eq!(ctx.find_by_name("child", ActivityPolicy::Active), None);
+    assert_eq!(ctx.find_by_name("child", ActivityPolicy::IncludeInactive), Some(child));
 }
 
 // ---- Structural commands: set_parent (deferred) ----------------------------

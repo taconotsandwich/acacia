@@ -3,7 +3,7 @@
 use acacia_core::Entity;
 use acacia_events::{PropagationOutcome, u64_to_entity};
 
-use crate::action::{UIActionPayloadData, UIDispatchPhase, UIEventId, UIEventKey, UIEventPhase, dom_event_name};
+use crate::action::{UIActionPayloadData, UIDispatchPhase, UIEventKey, UIEventPhase, dom_event_name};
 use crate::ids::{UIActionId, UIPointerId, UIPropertyId};
 use crate::input::{UIActionModifiers, UIPointerButton, UIPointerButtons, UIPointerType, UIWheelDeltaMode};
 use crate::navigation::UIPopupReason;
@@ -34,6 +34,9 @@ pub struct KeyboardEvent {
     pub ctrl_key: bool,
     pub alt_key: bool,
     pub meta_key: bool,
+    /// Whether the key was already held, so this `"keydown"` is an
+    /// auto-repeat. Always false for `"keyup"`.
+    pub repeat: bool,
 }
 
 /// Focus event data for `"focus"`, `"blur"`, `"focusin"`, and `"focusout"`.
@@ -391,6 +394,7 @@ fn payload_kind(payload: &UIActionPayloadData) -> crate::UIActionPayloadKind {
         UIActionPayloadData::Drag(_) => crate::UIActionPayloadKind::Drag,
         UIActionPayloadData::Popup(_) => crate::UIActionPayloadKind::Popup,
         UIActionPayloadData::Wheel(_) => crate::UIActionPayloadKind::Wheel,
+        UIActionPayloadData::Key(_) => crate::UIActionPayloadKind::Key,
     }
 }
 
@@ -413,26 +417,18 @@ fn detail_from_payload(key: UIEventKey, modifiers: UIActionModifiers, payload: &
         UIActionPayloadData::Focus(related) => UIEventDetail::Focus(FocusEvent {
             related_target: (*related != 0).then(|| u64_to_entity(*related)),
         }),
-        UIActionPayloadData::Value(value) => {
-            if key.id == UIEventId::Key {
-                let key_name = match value {
-                    UIValue::Text(text) => text.clone(),
-                    _ => String::new(),
-                };
-                UIEventDetail::Keyboard(KeyboardEvent {
-                    key: key_name,
-                    shift_key: modifiers.contains(UIActionModifiers::SHIFT),
-                    ctrl_key: modifiers.contains(UIActionModifiers::CONTROL),
-                    alt_key: modifiers.contains(UIActionModifiers::ALT),
-                    meta_key: modifiers.contains(UIActionModifiers::META),
-                })
-            } else {
-                UIEventDetail::Input(InputEvent {
-                    property: UIPropertyId::new(key.subject),
-                    value: value.clone(),
-                })
-            }
-        }
+        UIActionPayloadData::Value(value) => UIEventDetail::Input(InputEvent {
+            property: UIPropertyId::new(key.subject),
+            value: value.clone(),
+        }),
+        UIActionPayloadData::Key(action_key) => UIEventDetail::Keyboard(KeyboardEvent {
+            key: action_key.key.clone(),
+            shift_key: modifiers.contains(UIActionModifiers::SHIFT),
+            ctrl_key: modifiers.contains(UIActionModifiers::CONTROL),
+            alt_key: modifiers.contains(UIActionModifiers::ALT),
+            meta_key: modifiers.contains(UIActionModifiers::META),
+            repeat: action_key.repeat,
+        }),
         UIActionPayloadData::Command(command) => UIEventDetail::Command(CommandEvent {
             command: command.action,
             argument: command.argument.clone(),

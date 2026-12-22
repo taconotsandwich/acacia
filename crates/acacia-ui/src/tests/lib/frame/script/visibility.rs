@@ -12,7 +12,7 @@ fn visibility_binding(world: &mut World, canvas: Entity, visible: bool) {
 fn presented_visibility(world: &mut World, canvas: Entity, visible: bool) {
     let doc = document_from_world(world, canvas);
     let screen = doc.get_element_by_id("screen").expect("document authors #screen");
-    assert_eq!(element_is_shown(&screen), visible);
+    assert_eq!(screen.check_visibility(SHOWN), visible);
     let rect = element_layout_rect(&screen);
     assert_eq!(rect.is_some_and(|rect| rect.width > 0.0), visible);
     assert_eq!(rect.is_some_and(|rect| rect.height > 0.0), visible);
@@ -23,11 +23,12 @@ fn unwritten_visibility_binding_is_hidden_on_the_first_frame() {
     let (mut world, canvas) = bare_world(BOUND_VISIBILITY, 0);
     frame(&mut world);
     presented_visibility(&mut world, canvas, false);
-    assert!(element_is_shown(
-        &document_from_world(&mut world, canvas)
+    assert!(
+        document_from_world(&mut world, canvas)
             .get_element_by_id("plain")
             .unwrap()
-    ));
+            .check_visibility(SHOWN)
+    );
 }
 
 #[test]

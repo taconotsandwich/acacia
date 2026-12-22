@@ -137,6 +137,10 @@ impl AudioInputSession {
     pub fn error(&self) -> Option<String> {
         self.lock().error().map(str::to_owned)
     }
+    /// Play the microphone on a bus and return the voice, which `Audio`
+    /// controls like any other: volume, pan, pause, stop. A running monitor
+    /// is replaced. The voice ends on its own when the capture stops or the
+    /// device is lost.
     pub fn monitor(
         &mut self,
         audio: &mut impl MonitorHost,
@@ -144,6 +148,7 @@ impl AudioInputSession {
     ) -> Result<acacia_audio_core::AudioVoiceId, AudioError> {
         self.lock().monitor(audio, options)
     }
+    /// Stop the monitor voice behind `fade`. The capture keeps running.
     pub fn stop_monitor(
         &mut self,
         audio: &mut impl MonitorHost,

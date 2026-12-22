@@ -2442,6 +2442,7 @@ acacia-ecs	Acacia.Engine	attribute		entities	derive_helper	script
 acacia-ecs	Acacia.Engine	const	Component	CLONE		script
 acacia-ecs	Acacia.Engine	const	Component	ENABLEABLE		script
 acacia-ecs	Acacia.Engine	data_enum	TagError			script
+acacia-ecs	Acacia.Engine	enum	ActivityPolicy			script
 acacia-ecs	Acacia.Engine	enum	TagMatch			script
 acacia-ecs	Acacia.Engine	enum	TagQueryMode			script
 acacia-ecs	Acacia.Engine	field	CollisionFilter	mask		script
@@ -2516,10 +2517,11 @@ acacia-ecs	Acacia.Engine	struct	Transform2D			script
 acacia-ecs	Acacia.Engine	struct	Transform3D			script
 acacia-ecs	Acacia.Engine	struct	WorldTransform2D			script
 acacia-ecs	Acacia.Engine	struct	WorldTransform3D			script
-acacia-ecs	Acacia.Engine	trait	ActivityPolicy			script
 acacia-ecs	Acacia.Engine	trait	Component			script
 acacia-ecs	Acacia.Engine	trait	EnableableComponent			script
 acacia-ecs	Acacia.Engine	trait	MapEntities			script
+acacia-ecs	Acacia.Engine	variant	ActivityPolicy	Active	unit	script
+acacia-ecs	Acacia.Engine	variant	ActivityPolicy	IncludeInactive	unit	script
 acacia-ecs	Acacia.Engine	variant	TagError	DuplicateTag	data	script
 acacia-ecs	Acacia.Engine	variant	TagError	EntityDead	unit	script
 acacia-ecs	Acacia.Engine	variant	TagError	InvalidName	data	script
@@ -4462,6 +4464,11 @@ acacia-input	Acacia.Engine	method	InputUser	is_primary	self	script
 acacia-input	Acacia.Engine	method	Key	code	self	script
 acacia-input	Acacia.Engine	method	Key	from_code	assoc|fallible	script
 acacia-input	Acacia.Engine	method	Key	from_index	assoc|fallible	script
+acacia-input	Acacia.Engine	method	Keyboard	current	assoc	script
+acacia-input	Acacia.Engine	method	KeyboardDevice	canceled_this_frame	self	script
+acacia-input	Acacia.Engine	method	KeyboardDevice	is_available	self	script
+acacia-input	Acacia.Engine	method	KeyboardDevice	is_pressed	self	script
+acacia-input	Acacia.Engine	method	KeyboardDevice	started_this_frame	self	script
 acacia-input	Acacia.Engine	method	MapId	from_key	assoc	script
 acacia-input	Acacia.Engine	struct	ActionId			script
 acacia-input	Acacia.Engine	struct	ControlId			script
@@ -4479,6 +4486,8 @@ acacia-input	Acacia.Engine	struct	InputRebindOptions		pub_fields=cancel_with,tim
 acacia-input	Acacia.Engine	struct	InputSettings			script
 acacia-input	Acacia.Engine	struct	InputUnpairedDeviceUse		pub_fields=device,control	script
 acacia-input	Acacia.Engine	struct	InputUser			script
+acacia-input	Acacia.Engine	struct	Keyboard			script
+acacia-input	Acacia.Engine	struct	KeyboardDevice			script
 acacia-input	Acacia.Engine	struct	MapId			script
 acacia-input	Acacia.Engine	struct	PanGesture		pub_fields=phase,pointer,position,delta	script
 acacia-input	Acacia.Engine	struct	PinchGesture		pub_fields=phase,first_pointer,second_pointer,center,scale,rotation_radians	script
@@ -7552,7 +7561,7 @@ acacia-script-rs	Acacia.Engine	method	ScriptCtx	destroy_delayed	self	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	elapsed	self	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	entity	self	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	events	self	script
-acacia-script-rs	Acacia.Engine	method	ScriptCtx	find_node	self|fallible	script
+acacia-script-rs	Acacia.Engine	method	ScriptCtx	find_by_name	self|fallible	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	fixed_delta_time	self	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	get	self|fallible	script
 acacia-script-rs	Acacia.Engine	method	ScriptCtx	get_mut	self|fallible	script
@@ -8349,6 +8358,7 @@ acacia-ui	Acacia.Engine	enum	UIPopupReason			script
 acacia-ui	Acacia.Engine	enum	UIScrollAlignment			script
 acacia-ui	Acacia.Engine	enum	UIValueKind			script
 acacia-ui	Acacia.Engine	enum	UIWheelDeltaMode			script
+acacia-ui	Acacia.Engine	field	CheckVisibilityOptions	visibility_property		script
 acacia-ui	Acacia.Engine	field	CommandEvent	argument		script
 acacia-ui	Acacia.Engine	field	CommandEvent	command		script
 acacia-ui	Acacia.Engine	field	DomRect	height		script
@@ -8367,6 +8377,7 @@ acacia-ui	Acacia.Engine	field	KeyboardEvent	alt_key		script
 acacia-ui	Acacia.Engine	field	KeyboardEvent	ctrl_key		script
 acacia-ui	Acacia.Engine	field	KeyboardEvent	key		script
 acacia-ui	Acacia.Engine	field	KeyboardEvent	meta_key		script
+acacia-ui	Acacia.Engine	field	KeyboardEvent	repeat		script
 acacia-ui	Acacia.Engine	field	KeyboardEvent	shift_key		script
 acacia-ui	Acacia.Engine	field	PointerEvent	button		script
 acacia-ui	Acacia.Engine	field	PointerEvent	buttons		script
@@ -8458,6 +8469,7 @@ acacia-ui	Acacia.Engine	method	DomTokenList	toggle	self|fallible	script
 acacia-ui	Acacia.Engine	method	Element	add_event_listener	self|fallible	script
 acacia-ui	Acacia.Engine	method	Element	append	self|fallible	script
 acacia-ui	Acacia.Engine	method	Element	blur	self|fallible	script
+acacia-ui	Acacia.Engine	method	Element	check_visibility	self	script
 acacia-ui	Acacia.Engine	method	Element	checked	self	script
 acacia-ui	Acacia.Engine	method	Element	class_list	self	script
 acacia-ui	Acacia.Engine	method	Element	clone_node	self|fallible	script
@@ -8683,6 +8695,7 @@ acacia-ui	Acacia.Engine	method	UIValueKind	value_shape	self|fallible	script
 acacia-ui	Acacia.Engine	method	UIWheelDeltaMode	from_u32	assoc|fallible	script
 acacia-ui	Acacia.Engine	method	UIWheelDeltaMode	to_u32	self	script
 acacia-ui	Acacia.Engine	struct	CascadingStyleSheets			script
+acacia-ui	Acacia.Engine	struct	CheckVisibilityOptions		pub_fields=visibility_property	script
 acacia-ui	Acacia.Engine	struct	CommandEvent		pub_fields=command,argument	script
 acacia-ui	Acacia.Engine	struct	CssStyleDeclaration			script
 acacia-ui	Acacia.Engine	struct	Document			script
@@ -8692,7 +8705,7 @@ acacia-ui	Acacia.Engine	struct	DragEvent		pub_fields=source,drop_target,client_x
 acacia-ui	Acacia.Engine	struct	Element			script
 acacia-ui	Acacia.Engine	struct	FocusEvent		pub_fields=related_target	script
 acacia-ui	Acacia.Engine	struct	InputEvent		pub_fields=property,value	script
-acacia-ui	Acacia.Engine	struct	KeyboardEvent		pub_fields=key,shift_key,ctrl_key,alt_key,meta_key	script
+acacia-ui	Acacia.Engine	struct	KeyboardEvent		pub_fields=key,shift_key,ctrl_key,alt_key,meta_key,repeat	script
 acacia-ui	Acacia.Engine	struct	PointerEvent		pub_fields=pointer_id,pointer_type,button,buttons,client_x,client_y,movement_x,movement_y,pressure,click_count	script
 acacia-ui	Acacia.Engine	struct	ToggleEvent		pub_fields=popup,is_open,reason	script
 acacia-ui	Acacia.Engine	struct	UIActionId			script
@@ -8918,6 +8931,7 @@ acacia-ui-api	Acacia.Engine	field	KeyboardEvent	alt_key		script
 acacia-ui-api	Acacia.Engine	field	KeyboardEvent	ctrl_key		script
 acacia-ui-api	Acacia.Engine	field	KeyboardEvent	key		script
 acacia-ui-api	Acacia.Engine	field	KeyboardEvent	meta_key		script
+acacia-ui-api	Acacia.Engine	field	KeyboardEvent	repeat		script
 acacia-ui-api	Acacia.Engine	field	KeyboardEvent	shift_key		script
 acacia-ui-api	Acacia.Engine	field	PointerEvent	button		script
 acacia-ui-api	Acacia.Engine	field	PointerEvent	buttons		script
@@ -9081,7 +9095,7 @@ acacia-ui-api	Acacia.Engine	struct	DomRect		pub_fields=x,y,width,height	script
 acacia-ui-api	Acacia.Engine	struct	DragEvent		pub_fields=source,drop_target,client_x,client_y,value	script
 acacia-ui-api	Acacia.Engine	struct	FocusEvent		pub_fields=related_target	script
 acacia-ui-api	Acacia.Engine	struct	InputEvent		pub_fields=property,value	script
-acacia-ui-api	Acacia.Engine	struct	KeyboardEvent		pub_fields=key,shift_key,ctrl_key,alt_key,meta_key	script
+acacia-ui-api	Acacia.Engine	struct	KeyboardEvent		pub_fields=key,shift_key,ctrl_key,alt_key,meta_key,repeat	script
 acacia-ui-api	Acacia.Engine	struct	PointerEvent		pub_fields=pointer_id,pointer_type,button,buttons,client_x,client_y,movement_x,movement_y,pressure,click_count	script
 acacia-ui-api	Acacia.Engine	struct	ToggleEvent		pub_fields=popup,is_open,reason	script
 acacia-ui-api	Acacia.Engine	struct	UIActionId			script
@@ -9208,6 +9222,7 @@ acacia-ui-core	Acacia.Engine	struct	CascadingStyleSheets			script
 acacia-ui-mount	Acacia.Engine	enum	CanvasScaleMode			script
 acacia-ui-mount	Acacia.Engine	enum	CanvasScreenMatchMode			script
 acacia-ui-mount	Acacia.Engine	enum	RenderMode			script
+acacia-ui-mount	Acacia.Engine	field	CheckVisibilityOptions	visibility_property		script
 acacia-ui-mount	Acacia.Engine	field	UIDrawItem	bounds		script
 acacia-ui-mount	Acacia.Engine	field	UIDrawItem	data		script
 acacia-ui-mount	Acacia.Engine	field	UIDrawItem	fill		script
@@ -9249,6 +9264,7 @@ acacia-ui-mount	Acacia.Engine	method	DomTokenList	toggle	self|fallible	script
 acacia-ui-mount	Acacia.Engine	method	Element	add_event_listener	self|fallible	script
 acacia-ui-mount	Acacia.Engine	method	Element	append	self|fallible	script
 acacia-ui-mount	Acacia.Engine	method	Element	blur	self|fallible	script
+acacia-ui-mount	Acacia.Engine	method	Element	check_visibility	self	script
 acacia-ui-mount	Acacia.Engine	method	Element	checked	self	script
 acacia-ui-mount	Acacia.Engine	method	Element	class_list	self	script
 acacia-ui-mount	Acacia.Engine	method	Element	clone_node	self|fallible	script
@@ -9367,6 +9383,7 @@ acacia-ui-mount	Acacia.Engine	method	UICanvasMount	new	assoc	script
 acacia-ui-mount	Acacia.Engine	method	UIDrawItem	path	assoc	script
 acacia-ui-mount	Acacia.Engine	method	UIDrawItem	rect	assoc	script
 acacia-ui-mount	Acacia.Engine	method	UIDrawItem	text	assoc	script
+acacia-ui-mount	Acacia.Engine	struct	CheckVisibilityOptions		pub_fields=visibility_property	script
 acacia-ui-mount	Acacia.Engine	struct	CssStyleDeclaration			script
 acacia-ui-mount	Acacia.Engine	struct	Document			script
 acacia-ui-mount	Acacia.Engine	struct	DomTokenList			script

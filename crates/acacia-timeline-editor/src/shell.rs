@@ -11,8 +11,9 @@ use acacia_editor_ui::{
 };
 use acacia_ui_api::{UIEvent, UIPointerButton};
 use acacia_ui_controls::TimeSpanDrag;
+use acacia_ui_mount::CheckVisibilityOptions;
 use acacia_ui_mount::dom::{Document, UICollectionRows};
-use acacia_ui_mount::engine::{element_is_shown, element_layout_rect};
+use acacia_ui_mount::engine::element_layout_rect;
 use acacia_window::WindowInputFrames;
 
 use crate::session::{TimelineGestures, TimelineKeys, TimelineScrub};
@@ -22,6 +23,11 @@ mod presentation;
 mod tween;
 
 const GUTTER: f32 = 186.0;
+
+/// Asks for an element that is displayed and whose `visibility` shows it.
+const SHOWN: CheckVisibilityOptions = CheckVisibilityOptions {
+    visibility_property: true,
+};
 
 /// Half the width of a key or marker mark, a 7 px square turned 45 degrees
 /// about its middle, so that the middle lands on the time it marks.
@@ -85,7 +91,7 @@ impl Timeline {
     ) -> Option<Result<(), ShellActionError>> {
         let bounds = doc
             .get_element_by_id("timeline-ruler")
-            .filter(|element| visible && element_is_shown(element))
+            .filter(|element| visible && element.check_visibility(SHOWN))
             .and_then(|element| element_layout_rect(&element))
             .map(|rect| [rect.x, rect.y, rect.width, rect.height])
             .unwrap_or_default();

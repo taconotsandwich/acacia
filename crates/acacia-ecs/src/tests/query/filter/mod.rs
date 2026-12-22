@@ -7,7 +7,7 @@ use crate::query::policy::Active;
 struct Eligible;
 struct Ineligible;
 
-impl<P: ActivityPolicy> QueryFilter<P> for Eligible {
+impl<P: QueryPolicy> QueryFilter<P> for Eligible {
     type Fetch<'w> = ();
 
     fn matches_archetype(_table: &ArchetypeTable) -> bool {
@@ -21,7 +21,7 @@ impl<P: ActivityPolicy> QueryFilter<P> for Eligible {
     }
 }
 
-impl<P: ActivityPolicy> QueryFilter<P> for Ineligible {
+impl<P: QueryPolicy> QueryFilter<P> for Ineligible {
     type Fetch<'w> = ();
 
     fn matches_archetype(_table: &ArchetypeTable) -> bool {

@@ -2,6 +2,7 @@
 
 pub use crate::CanvasScaleMode;
 pub use crate::CanvasScreenMatchMode;
+pub use crate::CheckVisibilityOptions;
 pub use crate::CssStyleDeclaration;
 pub use crate::Document;
 pub use crate::DomTokenList;

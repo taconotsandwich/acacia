@@ -9,11 +9,11 @@ use glam::Vec2;
 
 use super::api::{CssStyleDeclaration, Document, DomBackend, DomTokenList};
 use super::ops::{
-    add_canvas_event_listener, blur_element, close_popup, dispatch_event, expanded, from_selection_key, get_attribute,
-    get_bounding_client_rect, get_value_string, has_attribute, input_mode, is_shown, read_only, remove_attribute,
-    remove_canvas_event_listener, scroll_extent, scroll_into_view, scroll_offset, set_attribute, set_expanded,
-    set_input_mode, set_read_only, set_text_content, set_value_string, show_modal, show_popover, text_content,
-    to_selection_key, toggle_popover, with_action_sink,
+    add_canvas_event_listener, blur_element, check_visibility, close_popup, dispatch_event, expanded,
+    from_selection_key, get_attribute, get_bounding_client_rect, get_value_string, has_attribute, input_mode,
+    read_only, remove_attribute, remove_canvas_event_listener, scroll_extent, scroll_into_view, scroll_offset,
+    set_attribute, set_expanded, set_input_mode, set_read_only, set_text_content, set_value_string, show_modal,
+    show_popover, text_content, to_selection_key, toggle_popover, with_action_sink,
 };
 use super::topology::{append_element, clone_node, clone_node_into, remove_element};
 use crate::UIDocumentStore;
@@ -31,6 +31,13 @@ use crate::presentation::{
     set_presentation_tree_expanded, set_presentation_value_as_number, try_presentation_focus,
     try_presentation_replace_selection, try_presentation_set_scroll_offset,
 };
+
+/// What [`Element::check_visibility`] looks at besides `display`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct CheckVisibilityOptions {
+    /// Also answer `false` for an element whose `visibility` is not `visible`.
+    pub visibility_property: bool,
+}
 
 /// Thin DOM element handle scoped to a [`Document`].
 #[derive(Clone, Copy)]
@@ -534,6 +541,18 @@ impl<'a, 'w> Element<'a, 'w> {
         CssStyleDeclaration::new(*self)
     }
 
+    /// Whether this element is visible, by the styles of the last UI update.
+    ///
+    /// It is not when it or an ancestor has `display: none`, when a collapsed
+    /// split pane holds it, or when it is no longer in the document.
+    /// `visibility` counts only through `options`; opacity, scrolling and
+    /// what covers the element never do.
+    pub fn check_visibility(&self, options: CheckVisibilityOptions) -> bool {
+        self.doc
+            .with_instance(|world, state| check_visibility(world, state, self.entity, options))
+            .unwrap_or(false)
+    }
+
     /// Bounding rectangle in logical window coordinates.
     pub fn get_bounding_client_rect(&self) -> DomRect {
         self.doc
@@ -773,13 +792,6 @@ impl<'a, 'w> Element<'a, 'w> {
                 Ok(Element { doc: self.doc, entity })
             }
         }
-    }
-
-    /// Engine helper: whether this element is shown after layout/display/hidden.
-    pub(crate) fn is_shown_internal(&self) -> bool {
-        self.doc
-            .with_instance(|world, state| is_shown(world, state, self.entity))
-            .unwrap_or(false)
     }
 
     /// Engine helper: scroll extent `[width, height]` in logical pixels.

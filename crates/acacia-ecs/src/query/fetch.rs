@@ -3,7 +3,7 @@ use acacia_core::ComponentTypeId;
 use smallvec::SmallVec;
 
 use super::access::Access;
-use super::policy::ActivityPolicyKind;
+use super::policy::ActivityPolicy;
 use crate::archetype::{ActivityBits, ArchetypeTable};
 use crate::borrow::{Borrow, BorrowMut};
 use crate::change_detection::{ChangeCursor, ComponentChangeTrackers};
@@ -31,7 +31,7 @@ pub trait WorldQuery {
     fn required_components(out: &mut RequiredComponents);
 
     /// Acquire column access for a specific archetype table.
-    fn init_guard(table: &ArchetypeTable, write_cursor: ChangeCursor, policy: ActivityPolicyKind) -> Self::Guard<'_>;
+    fn init_guard(table: &ArchetypeTable, write_cursor: ChangeCursor, policy: ActivityPolicy) -> Self::Guard<'_>;
 
     /// Open a mutable row cursor by reborrowing a guard.
     fn fetch_mut<'q, 'w: 'q>(guard: &'q mut Self::Guard<'w>) -> Self::Fetch<'q>;
@@ -75,7 +75,7 @@ impl<T: Component> WorldQuery for &T {
         out.push(ComponentTypeId::of::<T>());
     }
 
-    fn init_guard(table: &ArchetypeTable, _write_cursor: ChangeCursor, _policy: ActivityPolicyKind) -> Self::Guard<'_> {
+    fn init_guard(table: &ArchetypeTable, _write_cursor: ChangeCursor, _policy: ActivityPolicy) -> Self::Guard<'_> {
         table
             .borrow_typed_slice::<T>()
             .expect("typed query resolved to a non-typed component column")
@@ -191,7 +191,7 @@ impl<T: Component> WorldQuery for &mut T {
         out.push(ComponentTypeId::of::<T>());
     }
 
-    fn init_guard(table: &ArchetypeTable, write_cursor: ChangeCursor, _policy: ActivityPolicyKind) -> Self::Guard<'_> {
+    fn init_guard(table: &ArchetypeTable, write_cursor: ChangeCursor, _policy: ActivityPolicy) -> Self::Guard<'_> {
         let change_trackers = table
             .change_trackers(ComponentTypeId::of::<T>())
             .expect("matches_archetype was true but change tracker not found");
@@ -247,9 +247,9 @@ impl<T: Component> WorldQuery for &mut T {
 fn optional_disabled(
     table: &ArchetypeTable,
     component: ComponentTypeId,
-    policy: ActivityPolicyKind,
+    policy: ActivityPolicy,
 ) -> Option<&ActivityBits> {
-    (policy == ActivityPolicyKind::Active).then(|| {
+    (policy == ActivityPolicy::Active).then(|| {
         table
             .change_trackers(component)
             .expect("optional query column has no change state")
@@ -276,7 +276,7 @@ impl<T: Component> WorldQuery for Option<&T> {
 
     fn required_components(_out: &mut RequiredComponents) {}
 
-    fn init_guard(table: &ArchetypeTable, write_cursor: ChangeCursor, policy: ActivityPolicyKind) -> Self::Guard<'_> {
+    fn init_guard(table: &ArchetypeTable, write_cursor: ChangeCursor, policy: ActivityPolicy) -> Self::Guard<'_> {
         let component = ComponentTypeId::of::<T>();
         table.has_component(component).then(|| {
             (
@@ -337,7 +337,7 @@ impl<T: Component> WorldQuery for Option<&mut T> {
 
     fn required_components(_out: &mut RequiredComponents) {}
 
-    fn init_guard(table: &ArchetypeTable, write_cursor: ChangeCursor, policy: ActivityPolicyKind) -> Self::Guard<'_> {
+    fn init_guard(table: &ArchetypeTable, write_cursor: ChangeCursor, policy: ActivityPolicy) -> Self::Guard<'_> {
         let component = ComponentTypeId::of::<T>();
         table.has_component(component).then(|| {
             (
@@ -393,7 +393,7 @@ impl WorldQuery for acacia_core::Entity {
 
     fn required_components(_out: &mut RequiredComponents) {}
 
-    fn init_guard(table: &ArchetypeTable, _write_cursor: ChangeCursor, _policy: ActivityPolicyKind) -> Self::Guard<'_> {
+    fn init_guard(table: &ArchetypeTable, _write_cursor: ChangeCursor, _policy: ActivityPolicy) -> Self::Guard<'_> {
         table.entities()
     }
 
@@ -457,7 +457,7 @@ macro_rules! impl_world_query_tuple {
             fn init_guard(
                 _table: &ArchetypeTable,
                 _write_cursor: ChangeCursor,
-                _policy: ActivityPolicyKind,
+                _policy: ActivityPolicy,
             ) -> Self::Guard<'_> {
             }
 
@@ -499,7 +499,7 @@ macro_rules! impl_world_query_tuple {
             fn init_guard(
                 table: &ArchetypeTable,
                 write_cursor: ChangeCursor,
-                policy: ActivityPolicyKind,
+                policy: ActivityPolicy,
             ) -> Self::Guard<'_> {
                 ($($name::init_guard(table, write_cursor, policy),)+)
             }

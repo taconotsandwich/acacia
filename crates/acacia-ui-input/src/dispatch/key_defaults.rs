@@ -1,5 +1,6 @@
 use std::borrow::Cow;
 
+use acacia_ui_api::UIActionKey;
 use acacia_ui_mount::systems::push_node_event;
 
 use super::*;
@@ -74,7 +75,10 @@ fn publish_key(world: &World, window: WindowId, canvases: &[Entity], event: &UII
         window,
         UIEventKey::key(&event.key, event.phase),
         event.modifiers,
-        UIActionPayloadData::Value(acacia_ui_api::UIValue::Text(event.key.clone())),
+        UIActionPayloadData::Key(UIActionKey {
+            key: event.key.clone(),
+            repeat: event.repeat,
+        }),
     );
     stream.pending_default()
 }

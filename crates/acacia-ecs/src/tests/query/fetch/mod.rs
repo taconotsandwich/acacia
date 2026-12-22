@@ -21,7 +21,7 @@ fn split_entity_fetch_reads_each_row_from_the_part_that_holds_it() {
     let table = world.archetypes().get(archetype);
     assert_eq!(table.len(), entities.len());
 
-    let mut guard = <Entity as WorldQuery>::init_guard(table, ChangeCursor::START, ActivityPolicyKind::IncludeInactive);
+    let mut guard = <Entity as WorldQuery>::init_guard(table, ChangeCursor::START, ActivityPolicy::IncludeInactive);
     let fetch = <Entity as WorldQuery>::fetch_mut(&mut guard);
     let (mut head, rest) = <Entity as WorldQuery>::split_fetch(fetch, 2);
     let (mut middle, mut tail) = <Entity as WorldQuery>::split_fetch(rest, 1);

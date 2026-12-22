@@ -8,8 +8,8 @@ pub use event::{
     UIEventSet, dom_event_name, dom_event_pairs, is_dom_event_name,
 };
 pub use payload::{
-    UIActionCommand, UIActionDrag, UIActionPayload, UIActionPayloadData, UIActionPayloadKind, UIActionPopup,
-    UIActionScroll, UIActionWheel,
+    UIActionCommand, UIActionDrag, UIActionKey, UIActionPayload, UIActionPayloadData, UIActionPayloadKind,
+    UIActionPopup, UIActionScroll, UIActionWheel,
 };
 
 #[cfg(test)]

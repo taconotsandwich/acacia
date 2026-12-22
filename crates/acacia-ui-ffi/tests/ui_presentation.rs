@@ -35,11 +35,14 @@ html, body { margin: 0; padding: 0; }
 acacia-list-view { width: 180px; height: 60px; overflow-y: scroll; }
 .row { display: block; height: 20px; }
 button { width: 160px; height: 20px; }
+#faded { visibility: hidden; }
+#gone { display: none; }
 </style><template name="row"><div class="row" acacia-item-key="$key" style="height: 20px">
 <button id="edit" acacia-bind-text="$item.label">Edit</button>
 </div></template></head><body>
 <label id="title" acacia-bind-text="caption">authored title</label>
 <label id="note">authored note</label>
+<label id="faded"></label><label id="gone"></label>
 <acacia-list-view id="view" acacia-items="rows" acacia-item-template="row"></acacia-list-view>
 </body></html>"#;
 

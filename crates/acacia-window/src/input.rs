@@ -66,6 +66,8 @@ pub struct WindowKeyPress {
     pub pointer_sequence: usize,
     /// Order among keyboard events in this frame.
     pub key_sequence: usize,
+    /// Whether the key was already held, so this press is an auto-repeat.
+    pub repeat: bool,
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -374,6 +376,7 @@ impl WindowInputFrame {
                 text_before: self.text.events().len(),
                 pointer_sequence: self.pointer_sequence,
                 key_sequence,
+                repeat: !edge,
             });
         }
         if !edge {
@@ -788,6 +791,7 @@ pub fn sync_window_input_feed(world: &mut acacia_ecs::World) {
                     text_before: press.text_before,
                     pointer_sequence: press.pointer_sequence,
                     key_sequence: press.key_sequence,
+                    repeat: press.repeat,
                 })
                 .collect(),
             text_events: frame.text_events().iter().map(convert_text).collect(),

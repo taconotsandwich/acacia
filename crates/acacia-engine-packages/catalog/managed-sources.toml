@@ -2262,6 +2262,7 @@ files = ["Tweening/TweenTargets.Camera.cs"]
 [[projects.groups]]
 requirements = [["acacia-ui"]]
 files = [
+  "UI/CheckVisibilityOptions.cs",
   "UI/CommandEvent.cs",
   "UI/CssStyleDeclaration.cs",
   "UI/Document.cs",

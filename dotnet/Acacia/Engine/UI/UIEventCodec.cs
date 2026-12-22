@@ -254,7 +254,11 @@ internal static class UIEventCodec
                 PutU32(header, 120, kOff);
                 PutU32(header, 124, kLen);
                 uint kbFlags =
-                    (kb.ShiftKey ? 1u : 0u) | (kb.CtrlKey ? 2u : 0u) | (kb.AltKey ? 4u : 0u) | (kb.MetaKey ? 8u : 0u);
+                    (kb.ShiftKey ? 1u : 0u)
+                    | (kb.CtrlKey ? 2u : 0u)
+                    | (kb.AltKey ? 4u : 0u)
+                    | (kb.MetaKey ? 8u : 0u)
+                    | (kb.Repeat ? 16u : 0u);
                 PutU32(header, 148, kbFlags);
                 return DetailKeyboard;
             case FocusEvent focus:
@@ -351,7 +355,8 @@ internal static class UIEventCodec
             shiftKey: (kbFlags & 1u) != 0,
             ctrlKey: (kbFlags & 2u) != 0,
             altKey: (kbFlags & 4u) != 0,
-            metaKey: (kbFlags & 8u) != 0
+            metaKey: (kbFlags & 8u) != 0,
+            repeat: (kbFlags & 16u) != 0
         );
     }
 

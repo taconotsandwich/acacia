@@ -101,7 +101,7 @@ use acacia_core::__private::collections::HashSet;
 use acacia_core::__private::sync::{Mutex, MutexGuard};
 
 use acacia_ecs::{
-    Access, Active, ActivityPolicyKind, ComponentTypeId, Entity, IncludeInactive, System, World, WorldAccess,
+    Access, Active, ActivityPolicy, ComponentTypeId, Entity, IncludeInactive, System, World, WorldAccess,
 };
 use acacia_scripting_core::script_commands::{CoreCommand, apply_core_commands};
 
@@ -447,8 +447,8 @@ impl DeclaredScriptNode {
         self.instances(cell, Active.into())
     }
 
-    fn instances(&self, cell: WorldAccess<'_>, policy: ActivityPolicyKind) -> Vec<Entity> {
-        let active_only = policy == ActivityPolicyKind::Active;
+    fn instances(&self, cell: WorldAccess<'_>, policy: ActivityPolicy) -> Vec<Entity> {
+        let active_only = policy == ActivityPolicy::Active;
         let mut entities = Vec::new();
         for table in cell.archetypes().tables() {
             if table.has_component(self.cid) {

@@ -5,16 +5,16 @@ use glam::Vec2;
 #[cfg(feature = "dimension-3d")]
 use glam::{Quat, Vec3};
 
-use crate::{ActivityPolicyKind, CollisionFilter, Tags, World};
+use crate::{ActivityPolicy, CollisionFilter, Tags, World};
 #[cfg(feature = "dimension-2d")]
 use crate::{Transform2D, WorldTransform2D};
 #[cfg(feature = "dimension-3d")]
 use crate::{Transform3D, WorldTransform3D};
 
-/// Seal supertrait for [`crate::ActivityPolicy`], holding engine query dispatch
-/// metadata so game crates cannot implement `ActivityPolicy`.
-pub trait ActivityPolicySeal {
-    const KIND: ActivityPolicyKind;
+/// Seal supertrait for [`crate::QueryPolicy`], holding engine query dispatch
+/// metadata so game crates cannot implement `QueryPolicy`.
+pub trait QueryPolicySeal {
+    const KIND: ActivityPolicy;
 
     /// What iteration yields for a row whose query item is `I`.
     type Item<I>;

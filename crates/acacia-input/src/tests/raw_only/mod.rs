@@ -6,13 +6,11 @@
 //! crate needs `action-maps`, so without these the no-default-features build
 //! would ship untested.
 
-#[cfg(not(feature = "gilrs"))]
-use crate::plugin::Input;
-use crate::plugin::InputState;
+use crate::plugin::{Input, InputState};
 use crate::provider::{InputDeviceDescription, InputProvider, MockProvider, QueuedInputEvent, RawInputEvent};
 use crate::raw::TextInputEvent;
 use crate::types::InputValue;
-use crate::{ControlId, ControlPathInterner, InputDeviceId};
+use crate::{ControlId, ControlPathInterner, InputDeviceId, Key, Keyboard};
 
 /// Emits one scripted batch of raw events on the first poll, then nothing.
 struct ScriptedProvider {
@@ -227,4 +225,69 @@ fn input_plugin_without_gamepad_keeps_keyboard_mouse_and_touch_polling() {
     assert!(input.raw_state.mouse.is_down(left));
     assert_eq!(input.raw_state.touch.touch_count, 1);
     assert_eq!(input.raw_state.touch.primary_position(), [120.0, 240.0]);
+}
+
+fn keyboard_input(batches: Vec<Vec<QueuedInputEvent>>) -> Input {
+    let mut input = Input::new();
+    input.state.add_provider(Box::new(ScriptedProvider::new(batches)));
+    input
+}
+
+/// Polls one frame and reads `key` as (started, pressed, canceled).
+fn poll_key(input: &mut Input, key: Key) -> (bool, bool, bool) {
+    input.state.poll_tick(1.0 / 60.0).expect("raw poll never rejects");
+    let keyboard = Keyboard::current(input);
+    (
+        keyboard.started_this_frame(key),
+        keyboard.is_pressed(key),
+        keyboard.canceled_this_frame(key),
+    )
+}
+
+#[test]
+fn the_keyboard_reads_a_key_through_press_hold_and_release() {
+    let mut input = keyboard_input(vec![
+        vec![key_event("Keyboard/Space", true)],
+        Vec::new(),
+        vec![key_event("Keyboard/Space", false)],
+        Vec::new(),
+    ]);
+
+    assert_eq!(poll_key(&mut input, Key::Space), (true, true, false));
+    assert_eq!(poll_key(&mut input, Key::Space), (false, true, false));
+    assert_eq!(poll_key(&mut input, Key::Space), (false, false, true));
+    assert_eq!(poll_key(&mut input, Key::Space), (false, false, false));
+}
+
+#[test]
+fn a_tap_within_one_frame_reads_started_and_canceled() {
+    let mut input = keyboard_input(vec![vec![
+        key_event("Keyboard/Enter", true),
+        key_event("Keyboard/Enter", false),
+    ]]);
+
+    assert_eq!(poll_key(&mut input, Key::Enter), (true, false, true));
+}
+
+#[test]
+fn a_key_no_provider_reported_reads_up() {
+    let mut input = keyboard_input(vec![vec![key_event("Keyboard/KeyA", true)]]);
+
+    assert_eq!(poll_key(&mut input, Key::KeyB), (false, false, false));
+}
+
+#[test]
+fn the_keyboard_is_available_while_a_provider_lists_one() {
+    let mut input = Input::new();
+    assert!(!Keyboard::current(&input).is_available());
+
+    let devices = MockProvider::with_keyboard_and_mouse().devices().to_vec();
+    let mouse = devices.iter().find(|device| device.layout == "Mouse").unwrap().clone();
+    input
+        .state
+        .add_provider(Box::new(MockProvider::with_devices(vec![mouse])));
+    assert!(!Keyboard::current(&input).is_available(), "a mouse is no keyboard");
+
+    input.state.add_provider(Box::new(ScriptedProvider::new(Vec::new())));
+    assert!(Keyboard::current(&input).is_available());
 }

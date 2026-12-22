@@ -197,7 +197,7 @@ pub mod value_codec;
 pub mod web_event;
 
 pub use action::{
-    UI_EVENT_NAMES, UI_EVENT_TABLE, UIActionCommand, UIActionDrag, UIActionPayload, UIActionPayloadData,
+    UI_EVENT_NAMES, UI_EVENT_TABLE, UIActionCommand, UIActionDrag, UIActionKey, UIActionPayload, UIActionPayloadData,
     UIActionPayloadKind, UIActionPopup, UIActionScroll, UIActionWheel, UIDispatchPhase, UIEventId, UIEventKey,
     UIEventNameRow, UIEventPhase, UIEventRow, UIEventSet, dom_event_name, dom_event_pairs, is_dom_event_name,
 };
