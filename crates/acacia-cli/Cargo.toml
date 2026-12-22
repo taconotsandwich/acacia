@@ -27,6 +27,7 @@ acacia-import-cli = { path = "../acacia-import-cli", default-features = false, o
 acacia-lightbake = { path = "../acacia-lightbake", features = ["scene"], optional = true }
 acacia-editor-cli = { path = "../acacia-editor-cli", default-features = false, optional = true }
 acacia-editor-mcp = { path = "../acacia-editor-mcp", optional = true }
+acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
 acacia-paths = { path = "../acacia-paths" }
 acacia-pkg = { path = "../acacia-pkg" }
@@ -49,7 +50,6 @@ acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-binary = { path = "../acacia-binary" }
 acacia-browser-test-support = { path = "../acacia-browser-test-support" }
 acacia-core = { path = "../acacia-core" }
-acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-file-lock = { path = "../acacia-file-lock" }
 base64.workspace = true
 glam.workspace = true

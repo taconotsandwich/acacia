@@ -168,6 +168,19 @@ fn list_gives_the_scope_of_every_route_and_session_tool() {
 }
 
 #[test]
+fn an_editor_neither_lists_nor_runs_a_route_only_the_command_line_serves() {
+    for headless in [false, true] {
+        let services = fixture();
+        services.agentic_board.set_headless(headless);
+        for tool in ["list", "run"] {
+            let response = invoke(&services, tool, json!({"operation":routes::api::PROJECT_CHECK}));
+            assert!(!response.is_success(), "{tool}, headless {headless}: {response:?}");
+        }
+        services.shutdown_with_host();
+    }
+}
+
+#[test]
 fn headless_discovery_omits_window_routes_and_rejects_them() {
     let services = fixture();
     assert!(

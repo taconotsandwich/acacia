@@ -1,6 +1,6 @@
-use super::{Job, JobId, JobStatus, JobStore};
+use super::{Job, JobId, JobStatus, JobStore, duration_ms, new_session_id};
 use serde_json::{Value, json};
-use std::path::Path;
+use std::{path::Path, time::Duration};
 
 const SESSION: &str = "7a0a4f54-8b7f-4f6b-9a3a-0d4c3a1d9e11";
 
@@ -14,10 +14,6 @@ fn job(session: &str, sequence: u64, status: JobStatus) -> Job {
         started_at_ms: None,
         duration_ms: None,
     }
-}
-
-fn session() -> String {
-    uuid::Uuid::new_v4().to_string()
 }
 
 fn page(project: &Path, args: Value) -> Result<Value, String> {
@@ -61,6 +57,14 @@ fn a_job_keeps_its_wire_form() {
 }
 
 #[test]
+fn a_job_duration_reads_back_from_the_job_store_unchanged() {
+    let duration = duration_ms(Duration::from_nanos(1_969_479_123));
+    assert_eq!(duration, 1969.479);
+    let stored = serde_json::to_vec(&duration).unwrap();
+    assert_eq!(serde_json::from_slice::<f64>(&stored).unwrap(), duration);
+}
+
+#[test]
 fn only_a_job_that_can_no_longer_change_is_terminal() {
     for status in [JobStatus::Queued, JobStatus::Running] {
         assert!(!status.is_terminal(), "{status:?}");
@@ -97,7 +101,7 @@ fn a_job_id_is_its_session_and_sequence() {
 #[test]
 fn a_written_job_reads_back_and_is_interrupted_once_its_session_ends() {
     let project = tempfile::tempdir().unwrap();
-    let session = session();
+    let session = new_session_id();
     let store = JobStore::open(project.path(), &session).unwrap();
     assert!(store.serves(project.path()));
     assert!(!store.serves(&project.path().join("other")));
@@ -122,7 +126,7 @@ fn a_written_job_reads_back_and_is_interrupted_once_its_session_ends() {
 #[test]
 fn a_second_store_cannot_hold_a_live_session() {
     let project = tempfile::tempdir().unwrap();
-    let session = session();
+    let session = new_session_id();
     let _first = JobStore::open(project.path(), &session).unwrap();
     assert!(JobStore::open(project.path(), &session).is_err());
 }
@@ -134,7 +138,7 @@ fn a_job_id_cannot_name_a_path_outside_the_store() {
     for id in ["../../../../7.json", "../../../..:7", "not-a-session:7", "7", ""] {
         assert!(JobStore::read(project.path(), id).is_none(), "{id}");
     }
-    let store = JobStore::open(project.path(), &session()).unwrap();
+    let store = JobStore::open(project.path(), &new_session_id()).unwrap();
     assert!(store.write(&job("../..", 7, JobStatus::Running)).is_err());
     assert!(store.write_artifact("not-a-session:7", 0, "text").is_err());
     store.remove("../../../..:7");
@@ -144,7 +148,7 @@ fn a_job_id_cannot_name_a_path_outside_the_store() {
 #[test]
 fn removing_a_job_removes_its_record_and_artifacts_only() {
     let project = tempfile::tempdir().unwrap();
-    let session = session();
+    let session = new_session_id();
     let store = JobStore::open(project.path(), &session).unwrap();
     for sequence in [1, 12] {
         let finished = job(&session, sequence, JobStatus::Succeeded);
@@ -164,10 +168,10 @@ fn old_sessions_are_forgotten_past_the_sixteen_kept() {
     let project = tempfile::tempdir().unwrap();
     let root = project.path().join(".acacia/editor/jobs");
     for _ in 0..20 {
-        let ended = session();
+        let ended = new_session_id();
         drop(JobStore::open(project.path(), &ended).unwrap());
     }
-    let live = session();
+    let live = new_session_id();
     let _store = JobStore::open(project.path(), &live).unwrap();
     let sessions = std::fs::read_dir(&root).unwrap().count();
     assert_eq!(sessions, 17, "the 16 ended sessions kept and the live one");
@@ -177,7 +181,7 @@ fn old_sessions_are_forgotten_past_the_sixteen_kept() {
 #[test]
 fn a_result_is_kept_whole_and_read_back_in_pages() {
     let project = tempfile::tempdir().unwrap();
-    let session = session();
+    let session = new_session_id();
     let store = JobStore::open(project.path(), &session).unwrap();
     let artifact = store.write_artifact(&format!("{session}:4"), 2, "abcdéfg").unwrap();
     assert_eq!(artifact, format!("{session}:4:2"));
@@ -193,7 +197,7 @@ fn a_result_is_kept_whole_and_read_back_in_pages() {
 #[test]
 fn a_page_refuses_what_it_cannot_serve() {
     let project = tempfile::tempdir().unwrap();
-    let session = session();
+    let session = new_session_id();
     let store = JobStore::open(project.path(), &session).unwrap();
     let artifact = store.write_artifact(&format!("{session}:1"), 0, "é").unwrap();
 
@@ -227,7 +231,7 @@ fn a_page_refuses_what_it_cannot_serve() {
 #[test]
 fn a_result_over_the_limit_is_not_kept() {
     let project = tempfile::tempdir().unwrap();
-    let session = session();
+    let session = new_session_id();
     let store = JobStore::open(project.path(), &session).unwrap();
     let id = format!("{session}:1");
     let limit = 64 * 1024 * 1024;

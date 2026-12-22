@@ -97,6 +97,7 @@ mod launcher;
 mod live;
 mod managed;
 mod packages;
+mod project;
 mod undo;
 mod world;
 mod world_document;
@@ -230,6 +231,7 @@ pub mod api {
         EDITOR_WINDOW_WINDOWS_OPEN_NEW, EDITOR_WINDOW_WINDOWS_REPAINT, EDITOR_WINDOW_WINDOWS_TRY_FIND,
     };
     pub use super::packages::api::{PROJECT_ENGINE_PACKAGES_LIST, PROJECT_ENGINE_PACKAGES_SET_ENABLED};
+    pub use super::project::api::{PROJECT_CHECK, PROJECT_DOCTOR};
     pub use super::undo::api::{
         EDITOR_SESSION_UNDO_BEGIN_OPERATION_SCOPE, EDITOR_SESSION_UNDO_CAN_REDO, EDITOR_SESSION_UNDO_CAN_UNDO,
         EDITOR_SESSION_UNDO_CLEAR, EDITOR_SESSION_UNDO_END_OPERATION_SCOPE, EDITOR_SESSION_UNDO_EXECUTE,
@@ -292,6 +294,7 @@ pub static ROUTE_GROUPS: std::sync::LazyLock<Vec<RouteSlice>> = std::sync::LazyL
         (110, diagnostics::ROUTES),
         (140, jobs::ROUTES),
         (150, live::ROUTES),
+        (160, project::ROUTES),
     ];
     groups.extend(
         crate::editor_registry()

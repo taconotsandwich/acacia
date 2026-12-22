@@ -140,7 +140,7 @@ workspace without wgpu would disagree with the host that loads it.
 
 | Process | Code | Role |
 |---|---|---|
-| `acacia` | `acacia-cli` | `new`, `build`, `run`, `import`, `test`, `check`, `doctor`, `pkg`, `editor`, through `acacia-build`, `acacia-run`, `acacia-import-cli`, `acacia-editor-cli` and `acacia-pkg` |
+| `acacia` | `acacia-cli` | `new`, `build`, `run`, `import`, `test`, `check`, `doctor`, `pkg`, `editor`, through `acacia-build`, `acacia-run`, `acacia-import-cli`, `acacia-editor-cli` and `acacia-pkg`; runs the `Acacia.Project` routes of its table in its own process |
 | Player | `acacia-runtime` | Boots a built project: `run_native`, `run_headless_once` or, with `server`, `run_server` |
 | Launcher | `crates/acacia-launcher-app`, `acacia-launcher` | The bundle's front door: lists projects and starts the editor |
 | Editor | `crates/acacia-editor-app`, `acacia-editor-host`, `acacia-editor` | Editor shell and session; its UI is the Rust-script crate `acacia-editor-ui` in `assets/scripts/rust` |

@@ -85,6 +85,10 @@ fn registry_resolves_live_host_override_and_missing_routes() {
         resolve_control_route_json(r#"{"api":"Acacia.Editor.Session.Live.RenderFrame","arguments":{}}"#),
         Ok(ControlRoute::Missing)
     ));
+    assert!(matches!(
+        resolve_control_route_json(r#"{"api":"Acacia.Project.Check","arguments":{}}"#),
+        Ok(ControlRoute::Missing)
+    ));
 }
 
 #[test]

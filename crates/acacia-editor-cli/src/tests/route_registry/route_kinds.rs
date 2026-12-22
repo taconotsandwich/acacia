@@ -12,7 +12,7 @@ use acacia_editor_protocol::routes::{
 };
 
 /// Every route spec declared across `ROUTE_GROUPS`.
-const TOTAL_ROUTES: usize = 225;
+const TOTAL_ROUTES: usize = 227;
 /// Routes reachable on the host surface (`Host` plus `Override` bindings).
 const HOST_BOUND_ROUTES: usize = 212;
 /// Routes reachable on the live surface (`Live` plus `Override` bindings).
@@ -21,6 +21,8 @@ const LIVE_BOUND_ROUTES: usize = 16;
 const LIVE_ONLY_ROUTES: usize = 13;
 /// Routes bound on both surfaces at once (`Override` bindings).
 const OVERRIDE_ROUTES: usize = 3;
+/// Routes only the `acacia` command line serves (`Cli` bindings).
+const CLI_ONLY_ROUTES: usize = 2;
 
 /// Host-bound routes per kind.
 const HOST_QUERY: usize = 53;
@@ -28,14 +30,14 @@ const HOST_COMMAND: usize = 74;
 const HOST_COMMAND_VALUE: usize = 81;
 const HOST_JOB: usize = 4;
 
-/// Every route per kind, live-only routes included.
-const TOTAL_QUERY: usize = 56;
+/// Every route per kind, live-only and command-line routes included.
+const TOTAL_QUERY: usize = 57;
 const TOTAL_COMMAND: usize = 76;
 const TOTAL_COMMAND_VALUE: usize = 89;
-const TOTAL_JOB: usize = 4;
+const TOTAL_JOB: usize = 5;
 
 /// Every route per scope.
-const PROJECT_ROUTES: usize = 8;
+const PROJECT_ROUTES: usize = 10;
 const LAUNCHER_ROUTES: usize = 7;
 const SESSION_ROUTES: usize = 199;
 const WINDOW_ROUTES: usize = 11;
@@ -47,7 +49,7 @@ const BUILTIN_TOOL_IDS: usize = 3;
 const DECLARED_ROUTE_IDS: usize = TOTAL_ROUTES + MANAGED_ROUTE_IDS + BUILTIN_TOOL_IDS;
 
 /// `ROUTE_GROUPS` in declaration order, with the group size each one pins.
-const GROUP_LENGTHS: [(&str, usize); 25] = [
+const GROUP_LENGTHS: [(&str, usize); 26] = [
     ("headless", 1),
     ("application", 17),
     ("navigation", 1),
@@ -73,6 +75,7 @@ const GROUP_LENGTHS: [(&str, usize); 25] = [
     ("graph", 30),
     ("jobs", 3),
     ("live", 13),
+    ("project", 2),
 ];
 
 fn count_kind(kind: RouteKind, mut keep: impl FnMut(&RouteSpec) -> bool) -> usize {
@@ -143,7 +146,10 @@ fn route_surface_counts_match_the_pinned_totals() {
     crate::initialize_editor_registry();
     let host_bound = route_specs().filter(|spec| is_host_bound(spec)).count();
     let live_bound = route_specs().filter(|spec| spec.binding.live().is_some()).count();
-    let live_only = route_specs().filter(|spec| spec.binding.host().is_none()).count();
+    let live_only = route_specs()
+        .filter(|spec| matches!(spec.binding, RouteBinding::Live(_)))
+        .count();
+    let cli_only = route_specs().filter(|spec| spec.binding == RouteBinding::Cli).count();
     let overrides = route_specs()
         .filter(|spec| matches!(spec.binding, RouteBinding::Override { .. }))
         .count();
@@ -152,10 +158,11 @@ fn route_surface_counts_match_the_pinned_totals() {
     assert_eq!(live_bound, LIVE_BOUND_ROUTES, "live-bound route count moved");
     assert_eq!(live_only, LIVE_ONLY_ROUTES, "live-only route count moved");
     assert_eq!(overrides, OVERRIDE_ROUTES, "override route count moved");
+    assert_eq!(cli_only, CLI_ONLY_ROUTES, "command-line route count moved");
     assert_eq!(
-        host_bound + live_only,
+        host_bound + live_only + cli_only,
         TOTAL_ROUTES,
-        "host-bound and live-only routes do not cover the registry"
+        "host-bound, live-only and command-line routes do not cover the registry"
     );
     assert_eq!(
         live_bound - overrides,

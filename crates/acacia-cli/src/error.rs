@@ -106,11 +106,27 @@ pub enum CliError {
     #[error(transparent)]
     LightingBakeCancelled(#[from] acacia_lightbake::BakeCancelled),
 
+    #[error("cancelled")]
+    Cancelled,
+
+    #[error("the acacia command line serves no route '{api}'")]
+    RouteNotServed { api: String },
+
+    #[error(transparent)]
+    RouteArguments(#[from] acacia_editor_protocol::routes::RouteArgumentError),
+
+    #[error("a check needs a project, or a path, a source, or a DLC catalog and its base")]
+    CheckInput,
+
+    #[cfg(not(feature = "build"))]
+    #[error("this acacia was built without the DLC catalog check")]
+    DlcCheckUnsupported,
+
     #[error("--watch needs files to watch, and stdin is not one")]
     WatchRequiresFiles,
 
     #[error("cannot handle Ctrl-C: {source}")]
-    WatchInterruptHandler {
+    InterruptHandler {
         #[source]
         source: ctrlc::Error,
     },
@@ -242,6 +258,17 @@ pub enum CliError {
         total: usize,
         run_id: String,
     },
+}
+
+impl CliError {
+    /// What the process exits with. A cancelled command ends as a shell reports
+    /// one that Ctrl-C killed.
+    pub fn exit_code(&self) -> u8 {
+        match self {
+            Self::Cancelled => 130,
+            _ => 1,
+        }
+    }
 }
 
 #[cfg(feature = "build")]

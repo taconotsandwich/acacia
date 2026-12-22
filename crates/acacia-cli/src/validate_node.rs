@@ -1,4 +1,3 @@
-use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use crate::error::CliError;
@@ -49,18 +48,20 @@ impl NodeValidator {
         project_root: Option<&Path>,
         enabled_packages: Option<&[String]>,
     ) -> Result<Vec<String>, CliError> {
-        let mut source = String::new();
-        if path == Path::new("-") {
-            std::io::stdin().read_to_string(&mut source)?;
-        } else {
-            source = std::fs::read_to_string(path)?;
-        }
+        let source = std::fs::read_to_string(path)?;
+        let path = path.display().to_string();
+        self.validate_source_issues(&source, path_label.unwrap_or(&path), project_root, enabled_packages)
+    }
 
-        let label = path_label
-            .map(str::to_owned)
-            .unwrap_or_else(|| path.display().to_string());
-        let node_file = acacia_node::parse_node_file(&source).map_err(|source| CliError::NodeParse {
-            label: label.clone(),
+    pub(crate) fn validate_source_issues(
+        &self,
+        source: &str,
+        label: &str,
+        project_root: Option<&Path>,
+        enabled_packages: Option<&[String]>,
+    ) -> Result<Vec<String>, CliError> {
+        let node_file = acacia_node::parse_node_file(source).map_err(|source| CliError::NodeParse {
+            label: label.to_owned(),
             source,
         })?;
 
@@ -139,15 +140,15 @@ pub(crate) fn project_enabled_packages(project_root: &Path) -> Option<Vec<String
 }
 
 pub fn cmd_validate_node(path: &Path, path_label: Option<&str>) -> Result<(), CliError> {
-    let project_root = if path == Path::new("-") {
-        None
-    } else {
-        find_enclosing_project_root(path)
-    };
-    let enabled_packages = project_root.as_deref().and_then(project_enabled_packages);
     let validator = NodeValidator::new();
-    let issues =
-        validator.validate_file_issues(path, path_label, project_root.as_deref(), enabled_packages.as_deref())?;
+    let issues = if path == Path::new("-") {
+        let source = std::io::read_to_string(std::io::stdin())?;
+        validator.validate_source_issues(&source, path_label.unwrap_or("-"), None, None)?
+    } else {
+        let project_root = find_enclosing_project_root(path);
+        let enabled_packages = project_root.as_deref().and_then(project_enabled_packages);
+        validator.validate_file_issues(path, path_label, project_root.as_deref(), enabled_packages.as_deref())?
+    };
     if issues.is_empty() {
         Ok(())
     } else {

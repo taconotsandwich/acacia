@@ -16,7 +16,6 @@ use std::path::PathBuf;
 mod board;
 mod events;
 pub(crate) mod jobs;
-mod output;
 pub(crate) use board::Board;
 pub(crate) use events::Events;
 
@@ -203,6 +202,7 @@ fn tools(services: &EditorServices) -> Result<Vec<Tool>, AgenticError> {
         provider: None,
     };
     let mut tools: Vec<_> = routes::route_specs()
+        .filter(|spec| spec.binding != routes::RouteBinding::Cli)
         .filter(|spec| {
             !services.agentic_board.headless()
                 || spec.binding.host().is_some()
