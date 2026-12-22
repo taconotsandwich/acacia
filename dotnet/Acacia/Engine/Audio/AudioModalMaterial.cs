@@ -1,6 +1,6 @@
 namespace Acacia.Engine.Audio;
 
-public enum AudioModalMaterial
+internal enum AudioModalMaterial
 {
     Metal,
     Wood,

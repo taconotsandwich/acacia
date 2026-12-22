@@ -1,6 +1,6 @@
 namespace Acacia.Engine.Audio;
 
-public enum AudioGraphMath
+internal enum AudioGraphMath
 {
     Add,
     Subtract,

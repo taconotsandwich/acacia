@@ -9,7 +9,7 @@ public sealed partial class AudioSourceGraphDefinition
 {
     private readonly Dictionary<string, object> _value;
 
-    public AudioSourceGraphDefinition() =>
+    internal AudioSourceGraphDefinition() =>
         _value = AudioSourceGraphNode.Table(
             ("nodes", new List<object>()),
             ("connections", new List<object>()),
@@ -22,14 +22,14 @@ public sealed partial class AudioSourceGraphDefinition
         _value.TryAdd("connections", new List<object>());
     }
 
-    public AudioSourceGraphDefinition Node(uint id, AudioSourceGraphNode node)
+    internal AudioSourceGraphDefinition Node(uint id, AudioSourceGraphNode node)
     {
         ArgumentNullException.ThrowIfNull(node);
         ((List<object>)_value["nodes"]).Add(AudioSourceGraphNode.Table(("id", id), ("kind", node.Value)));
         return this;
     }
 
-    public AudioSourceGraphDefinition Connect(AudioGraphPin from, AudioGraphPin to)
+    internal AudioSourceGraphDefinition Connect(AudioGraphPin from, AudioGraphPin to)
     {
         ((List<object>)_value["connections"]).Add(
             AudioSourceGraphNode.Table(("from", from.ToValue()), ("to", to.ToValue()))
@@ -37,7 +37,7 @@ public sealed partial class AudioSourceGraphDefinition
         return this;
     }
 
-    public AudioSourceGraphDefinition Output(string name, AudioGraphPin source)
+    internal AudioSourceGraphDefinition Output(string name, AudioGraphPin source)
     {
         ((List<object>)_value["outputs"]).Add(AudioSourceGraphNode.Table(("name", name), ("source", source.ToValue())));
         return this;
@@ -53,21 +53,21 @@ public sealed partial class AudioSourceGraphDefinition
         return ValidateBytes(BinaryValueWriter.EncodeTable(_value), sampleRate, clips);
     }
 
-    public byte[] ToRuntimeBytes()
+    internal byte[] ToRuntimeBytes()
     {
         byte[] bytes = BinaryValueWriter.EncodeTable(_value);
         _ = ValidateBytes(bytes, 0, null);
         return bytes;
     }
 
-    public static AudioSourceGraphDefinition FromRuntimeBytes(byte[] bytes)
+    internal static AudioSourceGraphDefinition FromRuntimeBytes(byte[] bytes)
     {
         ArgumentNullException.ThrowIfNull(bytes);
         _ = ValidateBytes(bytes, 0, null);
         return new(BinaryValueReader.DecodeTable(bytes));
     }
 
-    public unsafe AssetHandle<AudioSourceGraphDefinitionAsset> ToAsset()
+    internal unsafe AssetHandle<AudioSourceGraphDefinitionAsset> ToAsset()
     {
         byte[] bytes = ToRuntimeBytes();
         byte* idBytes = stackalloc byte[16];
@@ -204,7 +204,7 @@ public sealed partial class AudioSourceGraphDefinition
     }
 
     /// <summary>Copies this definition with checked defaults for named value inputs.</summary>
-    public AudioSourceGraphDefinition WithPreset(IReadOnlyDictionary<string, AudioGraphValue> preset)
+    internal AudioSourceGraphDefinition WithPreset(IReadOnlyDictionary<string, AudioGraphValue> preset)
     {
         ArgumentNullException.ThrowIfNull(preset);
         var request = AudioSourceGraphNode.Table(("definition", _value), ("preset", PresetValues(preset)));
@@ -215,7 +215,7 @@ public sealed partial class AudioSourceGraphDefinition
     /// Inserts independent nodes. Bound inputs read parent output pins; unbound value/trigger
     /// inputs become scope.name. Audio inputs require bindings. Errors leave this definition unchanged.
     /// </summary>
-    public AudioGraphComposition Compose(
+    internal AudioGraphComposition Compose(
         string scope,
         AudioSourceGraphDefinition subgraph,
         IReadOnlyDictionary<string, AudioGraphPin>? bindings = null,
