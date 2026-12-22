@@ -5865,13 +5865,13 @@ acacia-navigation3d	Acacia.Engine	variant_field	AreaModifierShape::Sphere	radius
 acacia-navigation3d	Acacia.Engine	variant_field	ObstacleShape3D::Box	half_extents		script
 acacia-navigation3d	Acacia.Engine	variant_field	ObstacleShape3D::Cylinder	height		script
 acacia-navigation3d	Acacia.Engine	variant_field	ObstacleShape3D::Cylinder	radius		script
-acacia-net	Acacia.Engine	attribute		client_rpc	derive_helper	script
+acacia-net	Acacia.Engine	attribute		client_rpc	proc_macro_attribute	script
 acacia-net	Acacia.Engine	attribute		net_message	derive_helper	script
 acacia-net	Acacia.Engine	attribute		net_serializable	derive_helper	script
 acacia-net	Acacia.Engine	attribute		net_wire	derive_helper	script
 acacia-net	Acacia.Engine	attribute		network_methods	proc_macro_attribute	script
 acacia-net	Acacia.Engine	attribute		replicated	derive_helper	script
-acacia-net	Acacia.Engine	attribute		server_rpc	derive_helper	script
+acacia-net	Acacia.Engine	attribute		server_rpc	proc_macro_attribute	script
 acacia-net	Acacia.Engine	data_enum	DisconnectReason			script
 acacia-net	Acacia.Engine	data_enum	NetError			script
 acacia-net	Acacia.Engine	data_enum	RpcTarget			script

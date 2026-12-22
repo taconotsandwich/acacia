@@ -45,3 +45,41 @@ fn arguments_are_named_by_their_net_wire_impl_not_their_name() {
     }
     assert!(!expanded.contains("vector2"), "{expanded}");
 }
+
+#[test]
+fn an_rpc_attribute_outside_network_methods_says_where_it_belongs() {
+    for attribute in ["server_rpc", "client_rpc"] {
+        let expanded = misplaced(
+            attribute,
+            quote!(
+                fn call(&mut self) {}
+            ),
+        )
+        .to_string();
+        assert!(expanded.starts_with("fn call (& mut self) { }"), "{expanded}");
+        assert!(expanded.contains("compile_error !"), "{expanded}");
+        let reason = format!("write #[{attribute}] on a method in an impl that has #[network_methods]");
+        assert!(expanded.contains(&reason), "{expanded}");
+    }
+}
+
+#[test]
+fn network_methods_removes_the_rpc_attributes_it_reads() {
+    let input = syn::parse_quote! {
+        impl Actor {
+            #[server_rpc]
+            fn ask(&mut self, ctx: &mut ScriptCtx) {}
+            #[client_rpc(target = "all")]
+            fn tell(&mut self, ctx: &mut ScriptCtx) {}
+        }
+    };
+    let expanded = expand(input).unwrap().to_string();
+    assert!(
+        expanded.contains("send_ask") && expanded.contains("send_tell"),
+        "{expanded}"
+    );
+    assert!(
+        !expanded.contains("server_rpc") && !expanded.contains("client_rpc"),
+        "{expanded}"
+    );
+}

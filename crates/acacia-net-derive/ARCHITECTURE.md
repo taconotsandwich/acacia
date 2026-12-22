@@ -1,8 +1,8 @@
 # acacia-net-derive
 
-The procedural macros of `acacia-net`: message, replication and RPC
-derives, the C#-compatible wire derives, and the `network_methods`
-attribute for native script RPCs.
+The procedural macros of `acacia-net`: message and replication derives,
+the C#-compatible wire derives, and the `network_methods`, `server_rpc` and
+`client_rpc` attributes for native script RPCs.
 
 Package: `acacia-networking`. Zone: runtime.
 
@@ -20,9 +20,9 @@ Package: `acacia-networking`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `src/lib.rs` | `NetMessage`, `Replicated`, `ServerRpc`, `ClientRpc`, the shared attribute parsing |
+| `src/lib.rs` | `NetMessage`, `Replicated`, the shared attribute parsing |
 | `net_wire`, `net_serializable` | `NetWire` (named-field struct or fieldless enum; `#[net_wire(flags)]` gives `NetFlags`) and `NetSerializable` (a hand-written codec): wire codecs and RPC signature |
-| `network_methods` | The attribute on a nongeneric inherent impl: `ScriptRpcMethods` plus a `send_<method>` per RPC |
+| `network_methods` | The attribute on a nongeneric inherent impl: `ScriptRpcMethods` plus a `send_<method>` per RPC; the error of a misplaced `server_rpc` or `client_rpc` |
 | `paths` | `NET` and `SCRIPT_API`, the roots every expansion names, chosen by whether the expanded crate names the facade |
 
 ## Key types
@@ -34,8 +34,7 @@ Package: `acacia-networking`. Zone: runtime.
   `encode_delta` and `apply_delta` over a little-endian changed-field
   bitmask and postcard values, through `take_bounded_value` and its peers
   returning `ReplicationCodecError`.
-- `ServerRpc` and `ClientRpc`: `NetMessage` plus `ServerRpcMarker` or
-  `ClientRpcMarker`.
+- `server_rpc` and `client_rpc`: mark the RPCs of a `network_methods` impl.
 
 ## Invariants and decisions
 
@@ -48,12 +47,15 @@ Package: `acacia-networking`. Zone: runtime.
 3. `network_methods` refuses a predicted RPC without `require_owner`, two
    directions on one method, an unknown client target, and a
    `send_<method>` the impl already defines.
+4. `network_methods` expands first, reads `server_rpc` and `client_rpc` by
+   name and removes them, so they need no import there. One that expands by
+   itself is misplaced and is a compile error.
 
 ## Dependencies
 
 - `syn`, `quote`, `proc-macro2`. Dependent: `acacia-net`, which
-  re-exports every macro (`Replicated` with `replication`, the RPC
-  derives with `rpc`, `network_methods` with `native-script-replication`).
+  re-exports every macro (`Replicated` with `replication`, the three RPC
+  attributes with `native-script-replication`).
 
 ## Testing
 
@@ -64,4 +66,5 @@ Package: `acacia-networking`. Zone: runtime.
 
 ## Entry points
 
-- The derives above and the `network_methods` attribute.
+- The derives above and the `network_methods`, `server_rpc` and
+  `client_rpc` attributes.

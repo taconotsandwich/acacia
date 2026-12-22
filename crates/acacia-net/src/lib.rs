@@ -153,14 +153,12 @@ pub use acacia_net_derive::NetMessage;
 #[cfg(feature = "replication")]
 pub use acacia_net_derive::Replicated;
 
-// RPC derives + surface, gated on the `rpc` feature.
+// The attributes of a native script's RPCs.
 #[cfg(feature = "native-script-replication")]
-pub use acacia_net_derive::network_methods;
-#[cfg(feature = "rpc")]
-pub use acacia_net_derive::{ClientRpc, ServerRpc};
+pub use acacia_net_derive::{client_rpc, network_methods, server_rpc};
 
 #[cfg(feature = "rpc")]
-pub use crate::rpc::{ClientRpcMarker, RpcTarget, ServerRpcMarker};
+pub use crate::rpc::RpcTarget;
 
 #[cfg(feature = "interpolation")]
 pub use crate::interpolation::{

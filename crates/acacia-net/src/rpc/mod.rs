@@ -47,12 +47,6 @@ pub use entity_send::queue_script_rpc;
 
 pub use target::RpcTarget;
 
-/// Marks a message that `#[derive(ServerRpc)]` declares as sent from a client to the server.
-pub trait ServerRpcMarker: crate::core::message::NetMessage {}
-
-/// Marks a message that `#[derive(ClientRpc)]` declares as sent from the server to clients.
-pub trait ClientRpcMarker: crate::core::message::NetMessage {}
-
 #[cfg(feature = "script-replication")]
 mod input;
 #[cfg(feature = "script-replication")]

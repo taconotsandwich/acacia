@@ -96,12 +96,12 @@ fn typed_messages_require_a_concrete_identity_and_a_payload() {
                 u8: Copy;
         ),
     ] {
-        let error = crate::expand_message(&input, "net_message", None).unwrap_err();
+        let error = crate::expand_message(&input).unwrap_err();
         assert!(error.to_string().contains("provide their own NetMessage type id"));
     }
     let union = syn::parse_quote!(union Value { value: i32 });
     assert!(
-        crate::expand_message(&union, "net_message", None)
+        crate::expand_message(&union)
             .unwrap_err()
             .to_string()
             .contains("unions")
@@ -111,13 +111,13 @@ fn typed_messages_require_a_concrete_identity_and_a_payload() {
 #[test]
 fn typed_enum_variants_write_the_postcard_tag_before_their_fields() {
     let input = syn::parse_quote! {
-        #[server_rpc(compress, namespace = "Game")]
+        #[net_message(compress, namespace = "Game")]
         enum Command { Stop, Move(i32, i32), Target { entity: Entity } }
     };
-    let tokens = crate::expand_message(&input, "server_rpc", Some(quote!(ServerRpcMarker))).unwrap();
+    let tokens = crate::expand_message(&input).unwrap();
     let body = tokens.to_string().replace(":: acacia_net :: __private :: ", "");
     for fragment in [
-        "impl ServerRpcMarker for Command",
+        "impl NetMessage for Command",
         "from_type_name (\"Game.Command\")",
         "COMPRESS : bool = true",
         "write_u32 (0u32)",

@@ -5,12 +5,17 @@
 //! struct Input<T>(T);
 //! ```
 //!
+//! An RPC attribute outside a `#[network_methods]` impl is refused, on a function and on a method.
+//!
 //! ```compile_fail
-//! #[derive(acacia_net_derive::ServerRpc)]
-//! struct Request<T> { input: T }
+//! #[acacia_net_derive::server_rpc]
+//! fn call() {}
 //! ```
 //!
 //! ```compile_fail
-//! #[derive(acacia_net_derive::ClientRpc)]
-//! struct Reply<T> { output: T }
+//! struct Actor;
+//! impl Actor {
+//!     #[acacia_net_derive::client_rpc(target = "all")]
+//!     fn call(&mut self) {}
+//! }
 //! ```
