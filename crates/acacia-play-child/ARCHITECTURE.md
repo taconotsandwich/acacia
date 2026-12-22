@@ -70,7 +70,7 @@ The Play input extension forwards a text-bearing key as one IPC request.
 
 - `acacia-editor-protocol`, `acacia-paths`, `acacia-script-manifest`,
   `acacia-script-host` (`std`, `plugin`), `acacia-process-supervisor`
-  (`trace`); with `play-backend`, `acacia-editor-play`,
+  (`trace`), `thiserror`; with `play-backend`, `acacia-editor-play`,
   `acacia-editor-runtime` (`native-play`), `acacia-inspection`,
   `acacia-editor-shaders`, `acacia-editor-manifest`, `acacia-runtime`;
   each package editor runtime crate is optional. The inspection fixture
