@@ -29,7 +29,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `output::prepared`, `output::worker`, `output::mode` | `RenderProducer` renders blocks into an `rtrb` ring that `PreparedConsumer` reads; `RenderWorker` pumps it; `OutputAccess` shares one mixer between worker, owner and manual rendering |
 | `output::device`, `output::convert`, `output::selection` | `DeviceConsumer`, the callback side, and CPAL stream building; rate and format conversion at the device boundary; device selection |
 | `output::phase`, `output::web`, `output::web_stream`, `output::lifetime` | Apple PHASE output; browser output on the main thread or in an AudioWorklet (`src/output/web_stream/worklet.js`, `src/output/worker/shared.js`); `ThreadOwner` (`ThreadOwnerError`) keeps a thread-bound stream on its own thread |
-| `input` | `AudioInput` (permission with `PermissionError`, open, managed sessions, `watch`), per-platform backends `native`, `android` (`InputRecoveryError`), `ios`, `web`, plus `convert`, `monitor`, `permission`, `processing` (voice processing) and `session` |
+| `input` | `AudioInput` (permission with `PermissionError`, open, managed sessions, `watch`), per-platform backends `native`, `android` (`AndroidInputError`, `InputRecoveryError`), `ios`, `web`, plus `convert`, `monitor`, `permission`, `processing` (voice processing) and `session` |
 | `devices` | `AudioDevices`, `DeviceLookupError`, a watcher thread with platform notifications and polling fallback; one module per platform; `change` holds the change types |
 | `session` | `Session`, one per `DspClock` (`Session::for_clock`): suspension, device and capture epochs, iOS, Android and web controllers; `notice` holds `AudioSessionChange` |
 | `runtime_control` | `AudioRuntimeControl`: memory, runtime mailbox, generation, autoplay and render resources shared by the game and the output |
@@ -78,10 +78,15 @@ Package: `acacia-audio`. Zone: runtime.
    inherited clock; a candidate stream may only warm itself.
 4. Thread-bound platform objects (`cpal::Stream`, browser contexts) live
    on the thread that made them, owned through `ThreadOwner` or the web
-   owner thread.
+   owner thread. `ThreadOwner` declares itself unwind safe: only its
+   `Drop` touches the thread handle. The iOS `Session` holds one, and
+   `SessionRuntime` requires the bound.
 5. The web output starts only after a user gesture resumes the
    `AudioContext`; `web_autoplay_resumed` follows the context clock.
-6. `WEB_WORKLET_RUSTFLAG` lists the flags an AudioWorklet build needs:
+6. An Android capture fails with `AndroidInputError` up to its thread's
+   edge, where it becomes text: `AudioError::Device` before the capture is
+   ready, the lost-capture report after.
+7. `WEB_WORKLET_RUSTFLAG` lists the flags an AudioWorklet build needs:
    atomics and one shared, imported memory.
 
 ## Dependencies

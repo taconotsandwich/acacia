@@ -10,6 +10,12 @@ struct ThreadBound {
 }
 
 #[test]
+fn an_owner_may_cross_a_caught_panic() {
+    fn unwind_safe<T: UnwindSafe + RefUnwindSafe>() {}
+    unwind_safe::<ThreadOwner>();
+}
+
+#[test]
 fn scheduled_service_runs_on_its_owner_and_shutdown_cancels_the_deadline() {
     let (events, incoming) = crossbeam_channel::bounded(1);
     let (report, observed) = crossbeam_channel::bounded(1);

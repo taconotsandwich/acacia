@@ -8,6 +8,8 @@ use acacia_audio_pcm::AudioTimestampSource;
 use acacia_audio_pcm::CaptureTimestamp;
 
 const CHUNK: usize = 256;
+const MAX_CHANNELS: u16 = acacia_audio_core::MAX_AUDIO_CHANNELS as u16;
+
 /// Conversion storage belongs to one device. The capture ring keeps its format
 /// and frame coordinates when a replacement device has a different format.
 pub struct CaptureAdapter {
@@ -65,8 +67,8 @@ impl CaptureAdapter {
     ) -> Result<Self, AudioError> {
         if source.sample_rate == 0
             || destination.sample_rate == 0
-            || !(1..=super::super::MAX_CHANNELS).contains(&source.channels)
-            || !(1..=super::super::MAX_CHANNELS).contains(&destination.channels)
+            || !(1..=MAX_CHANNELS).contains(&source.channels)
+            || !(1..=MAX_CHANNELS).contains(&destination.channels)
         {
             return Err(AudioError::InvalidParameter {
                 name: "capture conversion",

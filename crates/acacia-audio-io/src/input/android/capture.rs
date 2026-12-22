@@ -7,11 +7,14 @@ use std::time::{Duration, Instant};
 use jni::Env;
 use jni::objects::{JObject, JValue};
 
+use super::error::AndroidInputError;
 use super::java::call;
 use super::record::Record;
 use super::{Ready, device};
+use crate::android::AndroidAudioError;
 use crate::input::android_recovery::Recovery;
 use acacia_audio_clock::DspClock;
+use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_mixer::input::ring::capture_ring;
 use acacia_audio_mixer::{input::processing::AudioInputProcessingStatus, input::types::AudioInputOptions};
 use acacia_audio_pcm::{AudioTimestampSource, CaptureTimestamp};
@@ -31,11 +34,11 @@ pub(super) fn run(
     stop: &AtomicBool,
     status: &Mutex<AudioInputProcessingStatus>,
     ready: &mut Option<Ready>,
-) -> Result<(), String> {
+) -> Result<(), AndroidInputError> {
     let session = crate::session::Session::for_clock(&clock).clone();
-    session.ensure_platform().map_err(|error| error.to_string())?;
+    session.ensure_platform()?;
     if session.suspended() {
-        return Err("cannot open capture while the audio session is suspended".into());
+        return Err(AndroidInputError::SessionSuspended);
     }
     let record = Record::open(env, activity, options, rate, false)?;
     *status.lock().unwrap_or_else(PoisonError::into_inner) = record.status(env);
@@ -80,7 +83,7 @@ pub(super) fn run(
     let shared = writer.shared();
     let mut epoch = session.capture_epoch();
     if session.suspended() {
-        return Err("audio session was interrupted while opening capture".into());
+        return Err(AndroidInputError::SessionInterrupted);
     }
     record.start(env)?;
     let format = record.format(env, options.device.as_deref())?;
@@ -128,7 +131,7 @@ pub(super) fn run(
                     let reopened = Record::open(env, activity, &recovery_options, rate, true)?;
                     reopened.start(env)?;
                     reopened.format(env, recovery_options.device.as_deref())?;
-                    Ok::<_, String>(reopened)
+                    Ok::<_, AndroidInputError>(reopened)
                 })();
                 match reopened {
                     Ok(reopened) => record = Some(reopened),
@@ -171,9 +174,9 @@ pub(super) fn run(
             if Instant::now() >= next_check {
                 let actual = active.status(env);
                 *status.lock().unwrap_or_else(PoisonError::into_inner) = actual;
-                options.processing.verify(actual).map_err(|error| error.to_string())?;
+                options.processing.verify(actual)?;
                 if route.is_some() && device::routed_id(env, active.object())? != route {
-                    return Err("Android input route changed".into());
+                    return Err(AndroidInputError::RouteChanged);
                 }
                 next_check = Instant::now() + Duration::from_millis(100);
             }
@@ -197,11 +200,11 @@ pub(super) fn run(
             if count == ERROR_DEAD_OBJECT {
                 record.take();
                 running = false;
-                recovery.failed("Android AudioRecord was invalidated".into(), Instant::now());
+                recovery.failed(AndroidInputError::RecordInvalidated, Instant::now());
                 continue;
             }
             if count < 0 {
-                return Err(format!("Android AudioRecord read failed ({count})"));
+                return Err(AndroidInputError::ReadFailed { code: count });
             }
             if count == 0 {
                 std::thread::park_timeout(Duration::from_millis(1));
@@ -209,7 +212,7 @@ pub(super) fn run(
             }
             let count = count as usize;
             if count > samples || !count.is_multiple_of(channels) {
-                return Err("Android AudioRecord returned an invalid sample count".into());
+                return Err(AndroidInputError::InvalidSampleCount);
             }
             call(env, |env| array.get_region(env, 0, &mut block[..count]))?;
             let block_frames = count / channels;
@@ -232,7 +235,7 @@ pub(super) fn run(
         Ok(())
     })();
     if let Err(error) = &outcome {
-        writer.shared().report_lost(error.clone());
+        writer.shared().report_lost(error.to_string());
     }
     outcome
 }
@@ -244,7 +247,7 @@ fn capture_time(
     frames: u64,
     count: usize,
     rate: u32,
-) -> Result<CaptureTimestamp, String> {
+) -> Result<CaptureTimestamp, AndroidAudioError> {
     let available = call(env, |env| {
         env.call_method(
             record,

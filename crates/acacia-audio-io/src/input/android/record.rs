@@ -4,7 +4,9 @@ use jni::objects::{JObject, JValue};
 
 use super::device;
 use super::effects::Effects;
+use super::error::AndroidInputError;
 use super::java::{Resource, call};
+use crate::android::AndroidAudioError;
 use crate::input::DeviceFormat;
 use acacia_audio_mixer::{
     input::processing::AudioInputProcessingMode as Mode, input::processing::AudioInputProcessingStatus,
@@ -29,7 +31,7 @@ impl Record {
         options: &AudioInputOptions,
         rate: u32,
         exact: bool,
-    ) -> Result<Self, String> {
+    ) -> Result<Self, AndroidInputError> {
         call(env, |env| {
             env.with_local_frame(32, |env| Ok(Self::open_inner(env, activity, options, rate, exact)))
         })?
@@ -41,9 +43,9 @@ impl Record {
         options: &AudioInputOptions,
         rate: u32,
         exact: bool,
-    ) -> Result<Self, String> {
+    ) -> Result<Self, AndroidInputError> {
         if options.source_channel.is_some_and(|channel| channel >= 2) {
-            return Err("Android capture supports selecting channel 0 or 1".into());
+            return Err(AndroidInputError::UnsupportedSourceChannel);
         }
         let preferred_channels = if options.channels >= 2 || options.source_channel == Some(1) {
             2
@@ -56,9 +58,9 @@ impl Record {
             options.buffer_size as usize
         };
         if chunk > 1_048_576 {
-            return Err("Android input buffer_size must be at most 1048576 frames".into());
+            return Err(AndroidInputError::BufferSizeTooLarge);
         }
-        let requested_rate = i32::try_from(rate).map_err(|_| "input sample rate exceeds Android's range")?;
+        let requested_rate = i32::try_from(rate).map_err(AndroidInputError::SampleRateOutOfRange)?;
         let mut selected = None;
         'format: for channels in (1..=preferred_channels).rev() {
             if options.source_channel.is_some_and(|channel| channel >= channels) {
@@ -87,7 +89,7 @@ impl Record {
                 }
             }
         }
-        let (channels, mask, rate, minimum) = selected.ok_or("Android input has no supported float format")?;
+        let (channels, mask, rate, minimum) = selected.ok_or(AndroidInputError::NoFloatFormat)?;
         let buffer_bytes = minimum.max((chunk * usize::from(channels) * 8) as i32);
         let processed = [
             options.processing.echo_cancellation,
@@ -123,7 +125,7 @@ impl Record {
             .i()
         })?;
         if state != 1 {
-            return Err("Android input could not initialize AudioRecord".into());
+            return Err(AndroidInputError::RecordNotInitialized);
         }
         device::select(env, activity, resource.0.as_obj(), options.device.as_deref())?;
         let session = call(env, |env| {
@@ -136,10 +138,7 @@ impl Record {
             .i()
         })?;
         let effects = Effects::open(env, session, options.processing);
-        options
-            .processing
-            .verify(effects.status(env))
-            .map_err(|error| error.to_string())?;
+        options.processing.verify(effects.status(env))?;
         Ok(Self {
             effects,
             resource,
@@ -148,7 +147,7 @@ impl Record {
             chunk,
         })
     }
-    pub(super) fn start(&self, env: &mut Env<'_>) -> Result<(), String> {
+    pub(super) fn start(&self, env: &mut Env<'_>) -> Result<(), AndroidInputError> {
         call(env, |env| {
             env.call_method(
                 self.object(),
@@ -168,12 +167,12 @@ impl Record {
             .i()
         })?;
         if recording != 3 {
-            return Err("Android input did not start recording".into());
+            return Err(AndroidInputError::RecordNotStarted);
         }
         Ok(())
     }
 
-    pub(super) fn stop(&self, env: &mut Env<'_>) -> Result<(), String> {
+    pub(super) fn stop(&self, env: &mut Env<'_>) -> Result<(), AndroidAudioError> {
         call(env, |env| {
             env.call_method(self.object(), jni::jni_str!("stop"), jni::jni_sig!("()V"), &[])
                 .map(|_| ())
@@ -183,7 +182,7 @@ impl Record {
         self.effects.status(env)
     }
 
-    pub(super) fn format(&self, env: &mut Env<'_>, requested: Option<&str>) -> Result<DeviceFormat, String> {
+    pub(super) fn format(&self, env: &mut Env<'_>, requested: Option<&str>) -> Result<DeviceFormat, AndroidInputError> {
         let identity = device::identity(env, self.object())?;
         let id = identity.as_ref().map_or(-1, |(id, _)| *id);
         let format = DeviceFormat {
@@ -197,7 +196,9 @@ impl Record {
             && requested != "aaudio:-1"
             && requested != format.id
         {
-            return Err(format!("Android did not route capture to {requested:?}"));
+            return Err(AndroidInputError::NotRouted {
+                device: requested.to_owned(),
+            });
         }
         Ok(format)
     }

@@ -3,22 +3,24 @@ use std::str::FromStr;
 use jni::Env;
 use jni::objects::{JObject, JObjectArray, JString, JValue};
 
+use super::error::AndroidInputError;
 use super::java::call;
+use crate::android::AndroidAudioError;
 
 pub(super) fn select(
     env: &mut Env<'_>,
     activity: &JObject<'_>,
     record: &JObject<'_>,
     requested: Option<&str>,
-) -> Result<(), String> {
+) -> Result<(), AndroidInputError> {
     let Some(requested) = requested else {
         return Ok(());
     };
-    let id = cpal::DeviceId::from_str(requested).map_err(|error| error.to_string())?;
+    let id = cpal::DeviceId::from_str(requested).map_err(AndroidInputError::InvalidDeviceId)?;
     if id.host() != cpal::HostId::AAudio {
-        return Err("input device does not belong to Android audio".into());
+        return Err(AndroidInputError::ForeignDevice);
     }
-    let id: i32 = id.id().parse().map_err(|_| "invalid Android input device id")?;
+    let id: i32 = id.id().parse().map_err(AndroidInputError::InvalidDeviceNumber)?;
     if id == -1 {
         return Ok(());
     }
@@ -62,20 +64,24 @@ pub(super) fn select(
             return if accepted {
                 Ok(())
             } else {
-                Err(format!("input device {requested:?} refused routing"))
+                Err(AndroidInputError::RoutingRefused {
+                    device: requested.to_owned(),
+                })
             };
         }
     }
-    Err(format!("input device {requested:?} is not present"))
+    Err(AndroidInputError::DeviceNotPresent {
+        device: requested.to_owned(),
+    })
 }
 
-pub(super) fn identity(env: &mut Env<'_>, record: &JObject<'_>) -> Result<Option<(i32, String)>, String> {
+pub(super) fn identity(env: &mut Env<'_>, record: &JObject<'_>) -> Result<Option<(i32, String)>, AndroidAudioError> {
     call(env, |env| {
         env.with_local_frame(8, |env| Ok(identity_inner(env, record)))
     })?
 }
 
-fn identity_inner(env: &mut Env<'_>, record: &JObject<'_>) -> Result<Option<(i32, String)>, String> {
+fn identity_inner(env: &mut Env<'_>, record: &JObject<'_>) -> Result<Option<(i32, String)>, AndroidAudioError> {
     call(env, |env| {
         let device = env
             .call_method(
@@ -114,7 +120,7 @@ fn identity_inner(env: &mut Env<'_>, record: &JObject<'_>) -> Result<Option<(i32
     })
 }
 
-pub(super) fn routed_id(env: &mut Env<'_>, record: &JObject<'_>) -> Result<Option<i32>, String> {
+pub(super) fn routed_id(env: &mut Env<'_>, record: &JObject<'_>) -> Result<Option<i32>, AndroidAudioError> {
     call(env, |env| {
         env.with_local_frame(8, |env| {
             let device = env
