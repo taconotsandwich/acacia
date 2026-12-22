@@ -263,6 +263,7 @@
     <Compile Include="LookupScript.cs" />
     <Compile Include="OtherLookupScript.cs" />
     <Compile Include="UnifiedComponentLookupTests.cs" />
+    <Compile Include="Vector2IntTests.cs" />
     <Compile Include="Vector3IntTests.cs" />
     <Compile Include="VideoFfiAvailability.cs" />
     <Compile Include="SettingSchemaTests.cs" />

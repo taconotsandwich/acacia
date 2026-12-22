@@ -3164,6 +3164,7 @@ files = [
   "LookupScript.cs",
   "OtherLookupScript.cs",
   "UnifiedComponentLookupTests.cs",
+  "Vector2IntTests.cs",
   "Vector3IntTests.cs",
   "VideoFfiAvailability.cs",
   "SettingSchemaTests.cs",
