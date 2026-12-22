@@ -444,6 +444,18 @@ isolation-loader-no-default-lint:
 isolation-runtime-android-lint:
     .config/just/android-ndk cargo clippy -p acacia-runtime --no-default-features --features internal-window --target aarch64-linux-android --locked -- -D warnings -A clippy::missing_const_for_thread_local
 
+# audio I/O Android lint with the features the runtime ships
+[private, group("feature-isolation")]
+[metadata("id=isolation.audio-io-android-lint", "timeout=600", "host=android-ndk")]
+isolation-audio-io-android-lint:
+    .config/just/android-ndk cargo clippy --no-deps -p acacia-audio-io --features wav,script-bridge --target aarch64-linux-android --locked -- -D warnings
+
+# audio I/O iOS lint with the features the runtime ships; needs no Apple SDK
+[private, group("feature-isolation")]
+[metadata("id=isolation.audio-io-ios-lint", "timeout=600", "host=any")]
+isolation-audio-io-ios-lint:
+    cargo clippy --no-deps -p acacia-audio-io --features wav,script-bridge --target aarch64-apple-ios --locked -- -D warnings
+
 # runtime lint with the Rust-script and UI features
 [private, group("feature-isolation")]
 [metadata("id=isolation.runtime-script-ui-lint", "timeout=600", "host=per-host", "packages=acacia-ui")]

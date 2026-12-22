@@ -35,6 +35,8 @@ fn catalog_pins_the_formatter_linter_and_source_inventory_gates() {
             "isolation.audio-3d-lint",
             "isolation.audio-ffi-lint",
             "isolation.audio-wasm-lint",
+            "isolation.audio-io-android-lint",
+            "isolation.audio-io-ios-lint",
             "isolation.editor-host-cli-lint",
             "isolation.editor-host-ui-lint",
             "isolation.editor-runtime-editor-only-lint",

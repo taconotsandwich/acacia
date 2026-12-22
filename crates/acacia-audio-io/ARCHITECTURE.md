@@ -129,8 +129,10 @@ Package: `acacia-audio`. Zone: runtime.
   with an output device), `isolation.audio-default-lint`,
   `isolation.audio-2d-lint`, `isolation.audio-3d-lint`,
   `isolation.audio-ffi-lint`, `isolation.audio-wasm-lint`,
+  `isolation.audio-io-android-lint`, `isolation.audio-io-ios-lint`,
   `isolation.audio-backend-tests-check`,
-  `formal.reachability.benchmark-workloads`.
+  `formal.reachability.benchmark-workloads`. The Android and iOS lints
+  take the features the runtime ships; they run no test.
 
 ## Entry points
 
