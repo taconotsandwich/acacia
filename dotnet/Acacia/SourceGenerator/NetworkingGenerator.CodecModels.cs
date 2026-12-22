@@ -1,10 +1,9 @@
 // Roslyn incremental source generator that discovers the user's networking
 // surface and emits NetworkRegistration.g.cs:
 //
-//   - [NetMessage], [ServerRpc(derive)], [ClientRpc(derive)] structs:
-//     generate a {Type}_Net helper with MessageTypeId (the type id of the
-//     canonical type name) plus Encode/Decode
-//     methods that produce/consume postcard-compatible bytes.
+//   - [NetMessage] structs: generate a {Type}_Net helper with MessageTypeId
+//     (the type id of the canonical type name) plus Encode/Decode methods that
+//     produce/consume postcard-compatible bytes.
 //
 //   - [ServerRpc] / [ClientRpc] method attributes on AcaciaScript-derived
 //     classes: emit a per-method dispatch helper that calls the FFI
@@ -37,13 +36,6 @@ namespace Acacia.SourceGenerator
         // -----------------------------------------------------------------
         // Data classes
         // -----------------------------------------------------------------
-
-        private enum NetMessageKind
-        {
-            Message,
-            ServerRpcType,
-            ClientRpcType,
-        }
 
         private enum NetFieldKind
         {
@@ -131,7 +123,6 @@ namespace Acacia.SourceGenerator
             public string CodeQualifiedName { get; }
             public string SimpleName { get; }
             public ulong MessageTypeId { get; }
-            public NetMessageKind Kind { get; }
             public bool IsStruct { get; }
             public bool ImplementsINetMessage { get; }
             public byte DefaultChannel { get; }
@@ -144,7 +135,6 @@ namespace Acacia.SourceGenerator
                 string codeQualifiedName,
                 string simpleName,
                 ulong messageTypeId,
-                NetMessageKind kind,
                 bool isStruct,
                 bool implementsINetMessage,
                 byte defaultChannel,
@@ -157,7 +147,6 @@ namespace Acacia.SourceGenerator
                 CodeQualifiedName = codeQualifiedName;
                 SimpleName = simpleName;
                 MessageTypeId = messageTypeId;
-                Kind = kind;
                 IsStruct = isStruct;
                 ImplementsINetMessage = implementsINetMessage;
                 DefaultChannel = defaultChannel;

@@ -6,10 +6,9 @@ namespace Acacia.Engine.Networking;
 
 /// <summary>
 /// Marks a method as a server-authoritative RPC: clients call it, the
-/// server executes it. May also be applied to a struct type to declare a
-/// strongly-typed payload struct usable as a <c>[ServerRpc]</c> argument.
+/// server executes it.
 /// </summary>
-[AttributeUsage(AttributeTargets.Method | AttributeTargets.Struct, AllowMultiple = false, Inherited = false)]
+[AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = false)]
 public sealed class ServerRpcAttribute : Attribute
 {
     public bool RequireOwner { get; set; } = true;

@@ -1,10 +1,9 @@
 // Roslyn incremental source generator that discovers the user's networking
 // surface and emits NetworkRegistration.g.cs:
 //
-//   - [NetMessage], [ServerRpc(derive)], [ClientRpc(derive)] structs:
-//     generate a {Type}_Net helper with MessageTypeId (the type id of the
-//     canonical type name) plus Encode/Decode
-//     methods that produce/consume postcard-compatible bytes.
+//   - [NetMessage] structs: generate a {Type}_Net helper with MessageTypeId
+//     (the type id of the canonical type name) plus Encode/Decode methods that
+//     produce/consume postcard-compatible bytes.
 //
 //   - [ServerRpc] / [ClientRpc] method attributes on AcaciaScript-derived
 //     classes: emit a per-method dispatch helper that calls the FFI

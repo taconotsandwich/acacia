@@ -1,10 +1,9 @@
 // Roslyn incremental source generator that discovers the user's networking
 // surface and emits NetworkRegistration.g.cs:
 //
-//   - [NetMessage], [ServerRpc(derive)], [ClientRpc(derive)] structs:
-//     generate a {Type}_Net helper with MessageTypeId (the type id of the
-//     canonical type name) plus Encode/Decode
-//     methods that produce/consume postcard-compatible bytes.
+//   - [NetMessage] structs: generate a {Type}_Net helper with MessageTypeId
+//     (the type id of the canonical type name) plus Encode/Decode methods that
+//     produce/consume postcard-compatible bytes.
 //
 //   - [ServerRpc] / [ClientRpc] method attributes on AcaciaScript-derived
 //     classes: emit a per-method dispatch helper that calls the FFI
@@ -42,14 +41,8 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("            public readonly ulong TypeId;");
             sb.AppendLine("            public readonly string TypeFullName;");
             sb.AppendLine("            public readonly byte DefaultChannel;");
-            sb.AppendLine("            public readonly byte MessageKind; // 0=NetMessage, 1=ServerRpc, 2=ClientRpc");
-            sb.AppendLine(
-                "            public MessageEntry(ulong typeId, string typeFullName, byte channel, byte kind)"
-            );
-            sb.AppendLine(
-                "            { TypeId = typeId; TypeFullName = typeFullName; DefaultChannel = channel; MessageKind = "
-                    + "kind; }"
-            );
+            sb.AppendLine("            public MessageEntry(ulong typeId, string typeFullName, byte channel)");
+            sb.AppendLine("            { TypeId = typeId; TypeFullName = typeFullName; DefaultChannel = channel; }");
             sb.AppendLine("        }");
             sb.AppendLine();
             sb.AppendLine("        public readonly struct RpcEntry");
@@ -97,16 +90,9 @@ namespace Acacia.SourceGenerator
             foreach (NetMessageInfo m in messages)
             {
                 byte channel = m.DefaultChannel;
-                byte kind = m.Kind switch
-                {
-                    NetMessageKind.Message => (byte)0,
-                    NetMessageKind.ServerRpcType => (byte)1,
-                    NetMessageKind.ClientRpcType => (byte)2,
-                    _ => (byte)0,
-                };
                 sb.AppendLine(
                     $"            new MessageEntry(0x{m.MessageTypeId:X16}UL, \""
-                        + $"{GeneratorStrings.LiteralBody(m.FullyQualifiedName)}\", {channel}, {kind}),"
+                        + $"{GeneratorStrings.LiteralBody(m.FullyQualifiedName)}\", {channel}),"
                 );
             }
             sb.AppendLine("        };");
@@ -199,12 +185,6 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("            // the encode/decode delegates, so every user-defined Send<T> threw.");
             foreach (NetMessageInfo m in messages)
             {
-                if (m.Kind != NetMessageKind.Message)
-                {
-                    // RPC marker structs are wired through Rpc_*_* dispatchers
-                    // instead of NetTypeRegistry.
-                    continue;
-                }
                 string helperName = m.SimpleName + "_Net";
                 sb.AppendLine(
                     $"            global::Acacia.Engine.Networking.NetTypeRegistry.Register<{m.CodeQualifiedName}>("
@@ -242,7 +222,7 @@ namespace Acacia.SourceGenerator
 
         private static void EmitSendHelpers(StringBuilder sb, List<NetMessageInfo> messages)
         {
-            sb.AppendLine("        // -------- typed send helpers (one per [NetMessage] / RPC type) --------");
+            sb.AppendLine("        // -------- typed send helpers (one per [NetMessage] type) --------");
             foreach (NetMessageInfo m in messages)
             {
                 string helperName = m.SimpleName + "_Net";

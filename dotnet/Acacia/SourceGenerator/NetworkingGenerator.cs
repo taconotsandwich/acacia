@@ -1,10 +1,9 @@
 // Roslyn incremental source generator that discovers the user's networking
 // surface and emits NetworkRegistration.g.cs:
 //
-//   - [NetMessage], [ServerRpc(derive)], [ClientRpc(derive)] structs:
-//     generate a {Type}_Net helper with MessageTypeId (the type id of the
-//     canonical type name) plus Encode/Decode
-//     methods that produce/consume postcard-compatible bytes.
+//   - [NetMessage] structs: generate a {Type}_Net helper with MessageTypeId
+//     (the type id of the canonical type name) plus Encode/Decode methods that
+//     produce/consume postcard-compatible bytes.
 //
 //   - [ServerRpc] / [ClientRpc] method attributes on AcaciaScript-derived
 //     classes: emit a per-method dispatch helper that calls the FFI
@@ -94,7 +93,7 @@ namespace Acacia.SourceGenerator
 
         public void Initialize(IncrementalGeneratorInitializationContext context)
         {
-            // Collect [NetMessage] / [ServerRpc] / [ClientRpc] struct types.
+            // Collect [NetMessage] types.
             IncrementalValuesProvider<NetMessageInfo?> messageProvider = context
                 .SyntaxProvider.CreateSyntaxProvider(
                     predicate: static (node, _) => node is StructDeclarationSyntax || node is ClassDeclarationSyntax,
@@ -140,7 +139,7 @@ namespace Acacia.SourceGenerator
                 // Report any per-message field violations.
                 foreach (NetMessageInfo message in messages)
                 {
-                    if (message.Kind == NetMessageKind.Message && !message.IsStruct)
+                    if (!message.IsStruct)
                     {
                         spc.ReportDiagnostic(
                             Diagnostic.Create(
@@ -150,7 +149,7 @@ namespace Acacia.SourceGenerator
                             )
                         );
                     }
-                    if (message.Kind == NetMessageKind.Message && message.IsStruct && !message.ImplementsINetMessage)
+                    if (message.IsStruct && !message.ImplementsINetMessage)
                     {
                         spc.ReportDiagnostic(
                             Diagnostic.Create(
@@ -229,11 +228,8 @@ namespace Acacia.SourceGenerator
                 List<NetMessageInfo> validMessages = new List<NetMessageInfo>();
                 foreach (NetMessageInfo message in messages)
                 {
-                    if (message.Kind == NetMessageKind.Message && (!message.IsStruct || !message.ImplementsINetMessage))
-                    {
-                        continue;
-                    }
-                    validMessages.Add(message);
+                    if (message.IsStruct && message.ImplementsINetMessage)
+                        validMessages.Add(message);
                 }
 
                 if (validMessages.Count == 0 && scripts.Count == 0)
@@ -248,7 +244,7 @@ namespace Acacia.SourceGenerator
         }
 
         // -----------------------------------------------------------------
-        // [NetMessage] / [ServerRpc] / [ClientRpc] type discovery
+        // [NetMessage] type discovery
         // -----------------------------------------------------------------
 
         private static NetMessageInfo? GetNetMessageInfo(GeneratorSyntaxContext ctx)
@@ -259,36 +255,12 @@ namespace Acacia.SourceGenerator
             if (symbol.IsAbstract)
                 return null;
 
-            NetMessageKind? kind = null;
-            byte defaultChannel = 0;
-            foreach (AttributeData attr in symbol.GetAttributes())
-            {
-                if (IsEngineAttribute(attr, "NetMessageAttribute"))
-                {
-                    kind = NetMessageKind.Message;
-                    defaultChannel = GetChannelKindByte(attr);
-                    break;
-                }
-                if (IsEngineAttribute(attr, "ServerRpcAttribute"))
-                {
-                    // ServerRpc-as-derive on a struct (parallels Rust's derive).
-                    if (decl is StructDeclarationSyntax)
-                    {
-                        kind = NetMessageKind.ServerRpcType;
-                        break;
-                    }
-                }
-                if (IsEngineAttribute(attr, "ClientRpcAttribute"))
-                {
-                    if (decl is StructDeclarationSyntax)
-                    {
-                        kind = NetMessageKind.ClientRpcType;
-                        break;
-                    }
-                }
-            }
-            if (kind == null)
+            AttributeData? attribute = symbol
+                .GetAttributes()
+                .FirstOrDefault(static attr => IsEngineAttribute(attr, "NetMessageAttribute"));
+            if (attribute == null)
                 return null;
+            byte defaultChannel = GetChannelKindByte(attribute);
 
             string codeQualifiedName = symbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
             string fullyQualifiedName = symbol.CanonicalName();
@@ -343,7 +315,6 @@ namespace Acacia.SourceGenerator
                 codeQualifiedName,
                 symbol.Name,
                 messageTypeId,
-                kind.Value,
                 isStruct,
                 implementsINetMessage,
                 defaultChannel,
