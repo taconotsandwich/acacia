@@ -201,6 +201,7 @@ acacia-ui = [
     "acacia-window",
     "dep:acacia-ui",
     "acacia-render2d?/ui-integration",
+    "acacia-script-rs?/ui",
     "acacia-tween?/ui",
     "acacia-vfx?/ui",
 ]

@@ -86,10 +86,10 @@ Package: none. Zone: runtime.
    a game needs from a crate goes into that crate's `script` module, so the twin check sees it. Past the core tier a
    module is one `Acacia.Engine` namespace, missing twins aside; one fed by several crates or by part of one lists its
    items by name, never by glob. `editor` re-exports only items of script modules, each by name.
-7. `acacia-script-rs` is optional and only `script` turns it on; every other feature names it weakly
-   (`acacia-script-rs?/...`). The native plugin build links a plugin statically when the plugin itself turns `script`
-   on, so a plugin without `script` loads as it would naming `acacia-dylib` alone. `editor` reaches `acacia-script-rs`
-   through `acacia-editor-rs`, but only a plugin that turns on `script` links the script API.
+7. `acacia-script-rs` is optional and only `script` turns it on; every other feature names it weakly, and a package's
+   feature forwards each script feature its runtime feature turns on (`acacia-script-rs?/ui`). The native plugin build
+   links a plugin statically when the plugin itself turns `script` on; without it a plugin loads as one naming
+   `acacia-dylib` alone. `editor` reaches `acacia-script-rs` through `acacia-editor-rs`, linking no script API.
 8. `editor-assets` turns on `acacia-asset`'s `authoring` and `acacia-dylib`'s `native-importer` and not
    `acacia-editor-rs`, so an importer plugin links no editor code; `editor` turns on `acacia-editor-rs` with its
    default `plugin` and `graph` features.
