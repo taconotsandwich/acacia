@@ -2,7 +2,7 @@
 // (see NetSession.cs); each call routes through the world-owned session.
 //
 // Authoritative spec for the C ABI this binds against:
-//   crates/acacia-net/src/ffi.rs
+//   crates/acacia-net-ffi/src/lib.rs
 //
 // NativeAOT compliance: no reflection, no MakeGenericType, no DynamicMethod.
 // Generic methods like `Send<T>` are allowed because the C# source generator

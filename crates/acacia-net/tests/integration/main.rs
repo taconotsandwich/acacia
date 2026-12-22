@@ -9,8 +9,6 @@ mod authority;
     feature = "replication"
 ))]
 mod cross_module;
-#[cfg(feature = "script-bridge")]
-mod ffi;
 #[cfg(feature = "interpolation")]
 mod interpolation;
 #[cfg(feature = "native-script-replication")]

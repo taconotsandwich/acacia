@@ -50,4 +50,9 @@ fn package_ffi_links_register_each_domain_once_under_its_package() {
         1,
         "{source}"
     );
+    assert_eq!(
+        source.matches("    #[cfg(feature = \"acacia-networking\")]\n    acacia_net_ffi::register();\n").count(),
+        1,
+        "{source}"
+    );
 }

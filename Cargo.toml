@@ -296,6 +296,7 @@ members = [
     "crates/acacia-http-server-ffi",
     "crates/acacia-http-server-cdylib",
     "crates/acacia-net",
+    "crates/acacia-net-ffi",
     "crates/acacia-net-cdylib",
     "crates/acacia-net-derive",
     "crates/acacia-script-rs-derive",

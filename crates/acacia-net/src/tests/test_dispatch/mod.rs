@@ -1,9 +1,11 @@
-//! Test-only dispatch adapter placed at the crate root because it constructs an
-//! `unsafe extern "C"` function, which the `#[forbid(unsafe_code)]` replication
-//! module cannot contain, while the feature-gated `ffi` module is unavailable to
-//! default-feature tests.
+//! Test-only dispatch adapters placed at the crate root because they are
+//! `unsafe extern "C"` functions, which the `#[forbid(unsafe_code)]` replication
+//! module cannot contain.
 
 use std::sync::OnceLock;
+
+#[cfg(feature = "script-bridge")]
+pub(crate) mod capture;
 
 static HANDLER: OnceLock<fn(&mut [u8]) -> u32> = OnceLock::new();
 

@@ -2,7 +2,7 @@
 // (see NetSession.cs); each call routes through the world-owned session.
 //
 // Authoritative spec for the C ABI this binds against:
-//   crates/acacia-net/src/ffi.rs
+//   crates/acacia-net-ffi/src/lib.rs
 //
 // NativeAOT compliance: no reflection, no MakeGenericType, no DynamicMethod.
 // Generic methods like `Send<T>` are allowed because the C# source generator
@@ -13,7 +13,8 @@ namespace Acacia.Engine.Networking;
 /// <summary>
 /// Net-side error code, mirroring <c>NetError</c> in
 /// <c>crates/acacia-net/src/core/error.rs</c>. The FFI surface returns these
-/// as <c>u32</c> status codes (see <c>net_status</c> in ffi.rs).
+/// as <c>u32</c> status codes (see <c>net_status</c> in
+/// <c>crates/acacia-net-ffi/src/lib.rs</c>).
 /// </summary>
 public enum NetError : uint
 {

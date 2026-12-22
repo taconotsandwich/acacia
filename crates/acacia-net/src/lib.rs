@@ -77,17 +77,6 @@ pub mod inspection;
 #[forbid(unsafe_code)]
 pub mod plugins;
 
-// C ABI for the C# bridge. Off by default; the module rustdoc is the contract
-// C# agents consume.
-#[cfg(feature = "script-bridge")]
-pub mod ffi;
-
-/// Keep the networking C exports reachable from `acacia-net-cdylib`.
-pub fn retain_cdylib_exports() {
-    #[cfg(feature = "script-bridge")]
-    ffi::retain_managed_exports();
-}
-
 pub mod script;
 
 #[cfg(test)]

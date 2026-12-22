@@ -9,11 +9,8 @@ publish = false
 name = "acacia_net"
 crate-type = ["cdylib"]
 
-[features]
-default = ["acacia-net/default"]
-
 [dependencies]
-acacia-net = { path = "../acacia-net", default-features = false }
+acacia-net-ffi = { path = "../acacia-net-ffi", features = ["quic", "websocket"] }
 
 [lints]
 workspace = true

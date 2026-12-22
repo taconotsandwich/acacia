@@ -1,0 +1,54 @@
+[package]
+name = "acacia-net-ffi"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[lib]
+# The crate has no doc examples.
+doctest = false
+
+[features]
+default = []
+# The authenticated QUIC exports. The browser runtime leaves them out: its wire
+# transport is a managed WebSocket.
+quic = ["acacia-net/quic"]
+# WebSocket listeners for the server exports.
+websocket = ["acacia-net/websocket"]
+
+[dependencies]
+acacia-app = { path = "../acacia-app" }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
+acacia-events = { path = "../acacia-events", default-features = false, features = ["std", "ecs"] }
+acacia-ffi-abi = { path = "../acacia-ffi-abi" }
+acacia-net = { path = "../acacia-net", default-features = false, features = ["script-bridge"] }
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std", "managed"] }
+glam = { workspace = true }
+tracing = { workspace = true }
+
+[dev-dependencies]
+acacia-binary = { path = "../acacia-binary", default-features = false, features = ["std"] }
+acacia-core = { path = "../acacia-core" }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
+acacia-net = { path = "../acacia-net", default-features = false, features = ["native-script-replication"] }
+acacia-node = { path = "../acacia-node", features = ["authoring"] }
+acacia-script-fields = { path = "../acacia-script-fields" }
+acacia-script-host = { path = "../acacia-script-host", features = ["plugin", "assets"] }
+acacia-script-rs = { path = "../acacia-script-rs", features = ["plugin", "replication"] }
+acacia-scripting-ffi = { path = "../acacia-scripting-ffi" }
+serde = { workspace = true }
+tempfile = { workspace = true }
+uuid = { workspace = true }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+acacia-script-cs = { path = "../acacia-script-cs", features = ["test-harness"] }
+acacia-scripting-build = { path = "../acacia-scripting-build" }
+
+[[test]]
+name = "clr_replication"
+path = "tests/clr_replication/main.rs"
+required-features = ["quic"]
+
+[lints]
+workspace = true
