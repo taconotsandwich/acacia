@@ -3442,6 +3442,7 @@ files = [
 requirements = [["acacia-input"], ["acacia-physics2d"], ["acacia-physics3d"], ["acacia-rendering2d"], ["acacia-timeline"]]
 files = [
   "ProjectSettingsTests.cs",
+  "ProjectSettingsTests.Renderer2D.cs",
 ]
 
 [[projects.groups]]
@@ -3703,12 +3704,6 @@ files = [
   "RenderPipelineFrameTests.cs",
   "ScriptRenderFeatureTests.cs",
   "ZoneQueryRuntimeTests.cs",
-]
-
-[[projects.groups]]
-requirements = [["acacia-rendering2d"], ["acacia-timeline"]]
-files = [
-  "ProjectSettingsTests.Renderer2D.cs",
 ]
 
 [[projects.groups]]
