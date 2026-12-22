@@ -7,7 +7,7 @@ namespace Acacia.Engine.Cameras3D;
 /// already-evaluated <see cref="CameraState3D"/>. Plain data so the core needs no
 /// engine types.
 /// </summary>
-public readonly struct CameraCandidate3D
+internal readonly struct CameraCandidate3D
 {
     public CameraCandidate3D(int priority, ulong entityIndex, CameraState3D state)
     {

@@ -8,7 +8,7 @@ namespace Acacia.Engine.Tests.Cinemachine;
 
 /// <summary>
 /// Exercises the <see cref="VirtualCamera3D"/> process-wide registry — the gather half
-/// of <see cref="CameraBrain3D.LateUpdate"/> — without a running App.
+/// of the brain's late update — without a running App.
 /// <para>
 /// What is covered here: enable/disable membership in <see cref="VirtualCamera3D.All"/>,
 /// the enabled-only filter, the entity-index tiebreak key, and feeding registry
@@ -45,21 +45,21 @@ public class VirtualCameraRegistryTests
 
             Assert.Empty(VirtualCamera3D.All);
 
-            v1.OnEnable();
-            v2.OnEnable();
+            ((IOnEnable)v1).OnEnable();
+            ((IOnEnable)v2).OnEnable();
             Assert.Equal(2, VirtualCamera3D.All.Count);
             Assert.Contains(v1, VirtualCamera3D.All);
             Assert.Contains(v2, VirtualCamera3D.All);
 
             // OnEnable is idempotent — re-enabling does not duplicate.
-            v1.OnEnable();
+            ((IOnEnable)v1).OnEnable();
             Assert.Equal(2, VirtualCamera3D.All.Count);
 
-            v1.OnDisable();
+            ((IOnDisable)v1).OnDisable();
             Assert.Single(VirtualCamera3D.All);
             Assert.DoesNotContain(v1, VirtualCamera3D.All);
 
-            v2.OnDisable();
+            ((IOnDisable)v2).OnDisable();
             Assert.Empty(VirtualCamera3D.All);
         }
         finally
@@ -79,17 +79,17 @@ public class VirtualCameraRegistryTests
         {
             var v = MakeVCam(0x0000000100000001UL, 10);
 
-            v.OnEnable();
+            ((IOnEnable)v).OnEnable();
             Assert.Contains(v, VirtualCamera3D.All);
 
             // Destroyed while still enabled (no OnDisable first): must deregister.
-            v.OnDestroy();
+            ((IOnDestroy)v).OnDestroy();
             Assert.DoesNotContain(v, VirtualCamera3D.All);
             Assert.Empty(VirtualCamera3D.All);
 
             // Idempotent: a second OnDestroy (or one after OnDisable already removed
             // it) must not throw.
-            var ex = Record.Exception(() => v.OnDestroy());
+            var ex = Record.Exception(() => ((IOnDestroy)v).OnDestroy());
             Assert.Null(ex);
             Assert.Empty(VirtualCamera3D.All);
         }
@@ -109,8 +109,8 @@ public class VirtualCameraRegistryTests
             // the index round-trips exactly through the float Position.X check below.
             var high = MakeVCam(5UL, 10);
             var low = MakeVCam(2UL, 10);
-            high.OnEnable();
-            low.OnEnable();
+            ((IOnEnable)high).OnEnable();
+            ((IOnEnable)low).OnEnable();
 
             Assert.Equal(5UL, high.EntityIndex);
             Assert.Equal(2UL, low.EntityIndex);

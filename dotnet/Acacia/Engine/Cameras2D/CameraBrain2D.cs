@@ -83,7 +83,7 @@ public sealed partial class CameraBrain2D : AcaciaScript2D, ILateUpdate
     public CameraState2D OutputState => _resolver.OutputState;
 
     /// <summary>Resolve and blend the winning 2D candidate.</summary>
-    public CameraState2D Resolve(IReadOnlyList<CameraCandidate2D> candidates, float dt) =>
+    internal CameraState2D Resolve(IReadOnlyList<CameraCandidate2D> candidates, float dt) =>
         _resolver.Resolve(candidates, dt);
 
     private static CameraState2D ReadAndValidateCandidate(
@@ -105,7 +105,7 @@ public sealed partial class CameraBrain2D : AcaciaScript2D, ILateUpdate
     }
 
     /// <summary>Gather enabled 2D VCams, resolve, and write this entity's Camera2D.</summary>
-    public void LateUpdate()
+    void ILateUpdate.LateUpdate()
     {
         float dt = Time.DeltaTime;
 

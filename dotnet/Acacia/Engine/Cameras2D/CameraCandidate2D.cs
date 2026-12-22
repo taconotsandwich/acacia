@@ -3,7 +3,7 @@ using Acacia.Engine.Cameras;
 namespace Acacia.Engine.Cameras2D;
 
 /// <summary>A single 2D resolution input.</summary>
-public readonly struct CameraCandidate2D
+internal readonly struct CameraCandidate2D
 {
     public CameraCandidate2D(int priority, ulong entityIndex, CameraState2D state)
     {

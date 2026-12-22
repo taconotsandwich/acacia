@@ -30,20 +30,20 @@ public class VirtualCamera2DRegistryTests
 
             Assert.Empty(VirtualCamera2D.All);
 
-            v1.OnEnable();
-            v2.OnEnable();
+            ((IOnEnable)v1).OnEnable();
+            ((IOnEnable)v2).OnEnable();
             Assert.Equal(2, VirtualCamera2D.All.Count);
             Assert.Contains(v1, VirtualCamera2D.All);
             Assert.Contains(v2, VirtualCamera2D.All);
 
-            v1.OnEnable();
+            ((IOnEnable)v1).OnEnable();
             Assert.Equal(2, VirtualCamera2D.All.Count);
 
-            v1.OnDisable();
+            ((IOnDisable)v1).OnDisable();
             Assert.Single(VirtualCamera2D.All);
             Assert.DoesNotContain(v1, VirtualCamera2D.All);
 
-            v2.OnDisable();
+            ((IOnDisable)v2).OnDisable();
             Assert.Empty(VirtualCamera2D.All);
         }
         finally
@@ -63,14 +63,14 @@ public class VirtualCamera2DRegistryTests
         {
             var v = MakeVCam(0x0000000100000001UL, 10);
 
-            v.OnEnable();
+            ((IOnEnable)v).OnEnable();
             Assert.Contains(v, VirtualCamera2D.All);
 
-            v.OnDestroy();
+            ((IOnDestroy)v).OnDestroy();
             Assert.DoesNotContain(v, VirtualCamera2D.All);
             Assert.Empty(VirtualCamera2D.All);
 
-            var ex = Record.Exception(() => v.OnDestroy());
+            var ex = Record.Exception(() => ((IOnDestroy)v).OnDestroy());
             Assert.Null(ex);
             Assert.Empty(VirtualCamera2D.All);
         }
@@ -88,8 +88,8 @@ public class VirtualCamera2DRegistryTests
         {
             var high = MakeVCam(5UL, 10);
             var low = MakeVCam(2UL, 10);
-            high.OnEnable();
-            low.OnEnable();
+            ((IOnEnable)high).OnEnable();
+            ((IOnEnable)low).OnEnable();
 
             var brain = DetachedScripts.Create<CameraBrain2D>();
             brain.DefaultBlendDuration = 0f;

@@ -16,8 +16,7 @@ namespace Acacia.Engine.Cameras3D;
 /// Enabled instances register themselves in a process-wide list via
 /// <see cref="IOnEnable"/>/<see cref="IOnDisable"/> so the brain can enumerate
 /// candidates without scanning the world. <see cref="IOnDestroy"/> also deregisters,
-/// so a VCam destroyed while still enabled does not leak a stale entry in
-/// <see cref="All"/>.
+/// so a VCam destroyed while still enabled does not leak a stale registry entry.
 /// </para>
 /// </summary>
 [Icon(EditorIcons.Camera)]
@@ -49,10 +48,10 @@ public sealed partial class VirtualCamera3D : AcaciaScript3D, IOnEnable, IOnDisa
 
     /// <summary>
     /// All currently enabled virtual cameras, in registration order. The brain reads
-    /// this each frame to gather blend candidates. Exposed read-only; membership is
-    /// managed by the lifecycle callbacks.
+    /// this each frame to gather blend candidates; the lifecycle callbacks manage
+    /// membership.
     /// </summary>
-    public static IReadOnlyList<VirtualCamera3D> All => Registry.All;
+    internal static IReadOnlyList<VirtualCamera3D> All => Registry.All;
 
     /// <summary>
     /// A stable per-entity sort key used to break priority ties (lower wins,
@@ -69,14 +68,11 @@ public sealed partial class VirtualCamera3D : AcaciaScript3D, IOnEnable, IOnDisa
         }
     }
 
-    /// <inheritdoc/>
-    public void OnEnable() => Registry.Register(this);
+    void IOnEnable.OnEnable() => Registry.Register(this);
 
-    /// <inheritdoc/>
-    public void OnDisable() => Registry.Deregister(this);
+    void IOnDisable.OnDisable() => Registry.Deregister(this);
 
-    /// <inheritdoc/>
-    public void OnDestroy() => Registry.Deregister(this);
+    void IOnDestroy.OnDestroy() => Registry.Deregister(this);
 
     internal static void ResetForPlayExit() => Registry.Reset();
 
@@ -84,7 +80,7 @@ public sealed partial class VirtualCamera3D : AcaciaScript3D, IOnEnable, IOnDisa
     /// Compute this VCam's camera state as a passthrough of the entity's world pose
     /// and configured lens, without a Body/Aim/Noise pipeline.
     /// </summary>
-    public CameraState3D Evaluate()
+    internal CameraState3D Evaluate()
     {
         CinemachineGuards.RequireCameraChannel(OutputChannel, nameof(OutputChannel));
         CinemachineGuards.RequireFieldOfViewDegrees(FieldOfView, nameof(FieldOfView));

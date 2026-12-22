@@ -8,15 +8,13 @@ namespace Acacia.Engine.Cameras3D;
 /// <summary>
 /// The single resolver that lives on the real camera entity. Each
 /// <see cref="ILateUpdate"/> tick it gathers the enabled virtual cameras, picks the
-/// highest-priority one (tie broken by lowest entity index), drives a
-/// <see cref="CameraBlend3D"/> toward that VCam's state, and writes the result to its
-/// <see cref="TargetCamera"/> (the engine main camera by default).
+/// highest-priority one (tie broken by lowest entity index), blends toward that VCam's
+/// state, and writes the result to its <see cref="TargetCamera"/> (the engine main
+/// camera by default).
 /// <para>
-/// The resolve-and-blend logic is factored into the pure, App-free
-/// <see cref="Resolve(IReadOnlyList{CameraCandidate3D}, float)"/> so it can be unit tested
-/// without a running world. The lifecycle method is only the thin glue that gathers
-/// candidates and writes the camera; it is exercised by the registration test and the
-/// standard write APIs rather than by the logic tests.
+/// The resolve-and-blend logic is factored into a pure, App-free resolve step so it can
+/// be unit tested without a running world. The lifecycle method is only the thin glue
+/// that gathers candidates and writes the camera.
 /// </para>
 /// </summary>
 [Icon(EditorIcons.Camera)]
@@ -111,7 +109,7 @@ public sealed partial class CameraBrain3D : AcaciaScript3D, ILateUpdate
     /// throws — this is the documented no-VCams no-op.
     /// </para>
     /// </summary>
-    public CameraState3D Resolve(IReadOnlyList<CameraCandidate3D> candidates, float dt) =>
+    internal CameraState3D Resolve(IReadOnlyList<CameraCandidate3D> candidates, float dt) =>
         _resolver.Resolve(candidates, dt);
 
     private static CameraState3D ReadAndValidateCandidate(
@@ -137,7 +135,7 @@ public sealed partial class CameraBrain3D : AcaciaScript3D, ILateUpdate
     /// <see cref="TargetCamera"/> (the main camera by default). Safely no-ops when the
     /// target camera is absent or there are no virtual cameras.
     /// </summary>
-    public void LateUpdate()
+    void ILateUpdate.LateUpdate()
     {
         float dt = Time.DeltaTime;
 

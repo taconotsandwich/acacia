@@ -18,7 +18,7 @@ namespace Acacia.Engine.Cameras3D;
 /// pops. This type has no dependency on the ECS, the App, or any FFI and is
 /// validated directly by unit tests.
 /// </summary>
-public sealed class CameraBlend3D
+internal sealed class CameraBlend3D
 {
     private readonly CameraBlendCore<CameraState3D> _core = new(
         CameraState3D.Default,

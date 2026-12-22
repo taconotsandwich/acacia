@@ -25,7 +25,7 @@ public sealed partial class VirtualCamera2D : AcaciaScript2D, IOnEnable, IOnDisa
     public Vector4 BackgroundColor = new(0f, 0f, 0f, 1f);
 
     /// <summary>All currently enabled 2D virtual cameras.</summary>
-    public static IReadOnlyList<VirtualCamera2D> All => Registry.All;
+    internal static IReadOnlyList<VirtualCamera2D> All => Registry.All;
 
     /// <summary>A stable per-entity sort key used to break priority ties.</summary>
     public ulong EntityIndex
@@ -38,19 +38,16 @@ public sealed partial class VirtualCamera2D : AcaciaScript2D, IOnEnable, IOnDisa
         }
     }
 
-    /// <inheritdoc/>
-    public void OnEnable() => Registry.Register(this);
+    void IOnEnable.OnEnable() => Registry.Register(this);
 
-    /// <inheritdoc/>
-    public void OnDisable() => Registry.Deregister(this);
+    void IOnDisable.OnDisable() => Registry.Deregister(this);
 
-    /// <inheritdoc/>
-    public void OnDestroy() => Registry.Deregister(this);
+    void IOnDestroy.OnDestroy() => Registry.Deregister(this);
 
     internal static void ResetForPlayExit() => Registry.Reset();
 
     /// <summary>Compute this VCam's current 2D camera state.</summary>
-    public CameraState2D Evaluate()
+    internal CameraState2D Evaluate()
     {
         CinemachineGuards.RequireCameraChannel(OutputChannel, nameof(OutputChannel));
         RuntimeReferenceGuards.RequirePositive(Zoom, nameof(Zoom));

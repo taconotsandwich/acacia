@@ -10,7 +10,7 @@ public sealed partial class CameraFollow2D : AcaciaScript2D, ILateUpdate
     public Vector2 Offset;
     public float Damping = 12.0f;
 
-    public void LateUpdate()
+    void ILateUpdate.LateUpdate()
     {
         if (Target is not { IsAlive: true } target)
             return;

@@ -9,7 +9,7 @@ public sealed partial class CameraConfiner2D : AcaciaScript2D, ILateUpdate
     public Vector2 BoundsCenter;
     public Vector2 BoundsSize = new(100.0f, 100.0f);
 
-    public void LateUpdate()
+    void ILateUpdate.LateUpdate()
     {
         Transform2D.WorldPosition = Clamp(Transform2D.WorldPosition, Aabb2D.FromCenterSize(BoundsCenter, BoundsSize));
     }
