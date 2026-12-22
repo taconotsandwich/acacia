@@ -149,12 +149,13 @@ impl BuildUpdate {
         };
         let assembly = pending.outcome.script_assembly_path.clone();
         let warning = pending.outcome.descriptor_warning.clone();
+        let report = json!(project::ScriptBuildReport::from(&pending.outcome));
         let result =
             crate::script_build::apply_script_build(session, pending.outcome, pending.native_changed, stop_play);
         self.extend_hints(&result.refresh_hints);
         let mut session = session.borrow_mut();
         if result.is_success() {
-            session.complete_job(pending.job_id, result.message);
+            session.complete_job_with_result(pending.job_id, result.message, report);
             self.extension_reload = Some(EditorExtensionReload { assembly });
             self.warnings.extend(warning);
             self.ready_follow_up = Some(pending.follow_up);

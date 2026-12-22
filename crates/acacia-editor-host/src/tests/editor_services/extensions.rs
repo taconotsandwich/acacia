@@ -264,12 +264,12 @@ fn code_reload_waits_until_the_build_finished_event_reaches_its_session() {
 
     services.reload_extensions(None).unwrap();
 
-    services.postprocess_player_build(PlayerBuildReport {
+    services.postprocess_player_build(PlayerBuildReport::without_worker(
         build,
-        result: BuildResultKind::Succeeded,
-        duration: std::time::Duration::ZERO,
-        errors: Vec::new(),
-    });
+        BuildResultKind::Succeeded,
+        std::time::Duration::ZERO,
+        Vec::new(),
+    ));
     services.reload_extensions(None).unwrap();
     services.deliver_editor_events();
     let heard: Vec<serde_json::Value> = code

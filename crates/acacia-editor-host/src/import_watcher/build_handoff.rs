@@ -2,7 +2,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Weak};
 use std::time::Duration;
 
-use acacia_editor::project::{BuildCancelHandle, PlatformBuildError};
+use acacia_editor::project::{BuildCancelHandle, RouteWorkerError};
 use acacia_editor::session::EditorSession;
 
 use super::ImportWatcher;
@@ -20,10 +20,10 @@ impl BuildImportHandoff {
         self.ready.load(Ordering::Acquire)
     }
 
-    pub(crate) fn wait(&self, cancel: &BuildCancelHandle) -> Result<(), PlatformBuildError> {
+    pub(crate) fn wait(&self, cancel: &BuildCancelHandle) -> Result<(), RouteWorkerError> {
         loop {
             if cancel.is_cancelled() {
-                return Err(PlatformBuildError::Cancelled);
+                return Err(RouteWorkerError::Cancelled);
             }
             if self.is_ready() {
                 return Ok(());

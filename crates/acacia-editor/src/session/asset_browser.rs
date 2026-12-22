@@ -91,9 +91,8 @@ impl EditorSession {
             AssetCreation::Data(type_name) => self.create_data_asset(type_name, &name),
             AssetCreation::Material => self.create_material(&name, [1.0, 1.0, 1.0, 1.0]),
             AssetCreation::Script => {
-                let result = self.create_script_asset(&name);
-                let id = self.asset_id_for_path(&format!("assets/scripts/csharp/{name}.cs"));
-                (result, id)
+                let (result, path) = self.create_script_asset(&name);
+                (result, path.and_then(|path| self.asset_id_for_path(&path)))
             }
             AssetCreation::SelectedNode => {
                 let (result, path) = self.create_node_asset(&snapshot.selected_node_id, &name);

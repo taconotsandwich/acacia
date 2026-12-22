@@ -4,6 +4,9 @@ use acacia_paths::install::{Bundle, INSTALL_IDENTITY_FILE};
 
 use super::*;
 
+#[cfg(unix)]
+mod process;
+
 fn write_file(path: &Path) {
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
     std::fs::write(path, b"").unwrap();
@@ -52,7 +55,7 @@ fn a_bundle_without_its_cli_never_falls_back_to_path() {
 
     let error = resolve_acacia_binary_in(Some(&layout), not_on_path).unwrap_err();
 
-    assert!(matches!(error, PlatformBuildError::CliNotFound(_)));
+    assert!(matches!(error, RouteWorkerError::CliNotFound(_)));
     assert!(
         error
             .to_string()
@@ -87,9 +90,16 @@ fn cargo_output_without_a_cli_looks_on_path() {
     assert!(
         matches!(
             &error,
-            PlatformBuildError::CliNotFound(detail)
+            RouteWorkerError::CliNotFound(detail)
                 if detail.contains(&layout.tool(Tool::Cli).display().to_string())
         ),
         "{error}"
     );
+}
+
+#[test]
+fn a_worker_needs_an_open_project() {
+    let error = prepare_route_worker("", "Acacia.Project.Check", Value::Null).unwrap_err();
+    assert_eq!(error, RouteWorkerError::NoOpenProject);
+    assert_eq!(error.to_string(), "No project is open.");
 }

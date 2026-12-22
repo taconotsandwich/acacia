@@ -30,6 +30,7 @@ fn successful_script_completion_reports_warning_and_play_once_but_cancelled_comp
             kind: BuildKind::Scripts,
             cancel: BuildCancelHandle::new(),
             worker: None,
+            route: None,
         });
         service.follow_up = Some((job_id, BuildFollowUp::Play));
         if cancelled {
@@ -144,6 +145,7 @@ fn script_rebuild_runs_stop_hooks_before_the_old_editor_code_disconnects() {
         kind: BuildKind::Scripts,
         cancel: BuildCancelHandle::new(),
         worker: None,
+        route: None,
     });
     service
         .script_tx

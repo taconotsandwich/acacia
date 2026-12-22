@@ -95,87 +95,121 @@ impl BuildService {
         }
     }
 
-    pub(super) fn drain_platform(&mut self, session: &mut EditorSession, update: &mut BuildCompletions) {
-        const MAX_BUILD_LINES_PER_TICK: usize = 512;
+    pub(super) fn drain_routes(&mut self, session: &mut EditorSession, update: &mut BuildCompletions) {
+        const MAX_LINES_PER_TICK: usize = 512;
         let mut line_count = 0;
-        while line_count < MAX_BUILD_LINES_PER_TICK {
-            let Ok(message) = self.platform_rx.try_recv() else {
+        while line_count < MAX_LINES_PER_TICK {
+            let Ok(message) = self.route_rx.try_recv() else {
                 break;
             };
-            if matches!(&message, PlatformBuildMessage::Line { .. }) {
+            if matches!(&message, RouteMessage::Line { .. }) {
                 line_count += 1;
             }
-            self.apply_platform_message(session, update, message);
+            self.apply_route_message(session, update, message);
         }
     }
 
-    pub(super) fn apply_platform_message(
+    pub(super) fn apply_route_message(
         &mut self,
         session: &mut EditorSession,
         update: &mut BuildCompletions,
-        message: PlatformBuildMessage,
+        message: RouteMessage,
     ) {
+        let job_id = match &message {
+            RouteMessage::Started { job_id }
+            | RouteMessage::Line { job_id, .. }
+            | RouteMessage::Done { job_id, .. } => *job_id,
+        };
+        let Some(spec) = self.route_of(job_id) else {
+            return;
+        };
+        let status = job_status(session, job_id);
+        let running = status == Some(EditorJobStatus::Running);
         match message {
-            PlatformBuildMessage::Started { job_id } => {
-                if self.owns(job_id, BuildKind::Platform)
-                    && job_status(session, job_id) == Some(EditorJobStatus::Running)
-                {
-                    session.update_job_progress(job_id, 0, "Building player.");
-                    changed(update, &[EditorRefreshHint::Jobs]);
-                }
+            RouteMessage::Started { .. } if running => {
+                session.update_job_progress(job_id, 0, running_message(spec));
+                changed(update, &[EditorRefreshHint::Jobs]);
             }
-            PlatformBuildMessage::Line { job_id, line } => {
-                if self.owns(job_id, BuildKind::Platform)
-                    && job_status(session, job_id) == Some(EditorJobStatus::Running)
-                {
-                    session.push_console_entry(ConsoleEntry::info(line, "build"));
-                    changed(update, &[EditorRefreshHint::Console]);
-                }
+            RouteMessage::Line { line, .. } if running => {
+                session.push_console_entry(ConsoleEntry::info(line, route_category(spec)));
+                changed(update, &[EditorRefreshHint::Console]);
             }
-            PlatformBuildMessage::Done { job_id, result } => {
-                if !self.owns(job_id, BuildKind::Platform) {
-                    return;
-                }
-                let (ended, message) = match result {
-                    _ if job_status(session, job_id) == Some(EditorJobStatus::Cancelled) => {
-                        (BuildResultKind::Cancelled, String::new())
-                    }
-                    Err(project::PlatformBuildError::Cancelled) => (BuildResultKind::Cancelled, String::new()),
-                    Ok(summary) => (
-                        BuildResultKind::Succeeded,
-                        format!("Build succeeded: {}.", summary.label),
-                    ),
-                    Err(error) => (BuildResultKind::Failed, error.to_string()),
+            RouteMessage::Started { .. } | RouteMessage::Line { .. } => {}
+            RouteMessage::Done { result, .. } => {
+                let result = match status {
+                    Some(EditorJobStatus::Cancelled) => Err(RouteWorkerError::Cancelled),
+                    _ => result,
                 };
-                let player = self.player.take_if(|(id, _, _)| *id == job_id);
-                let report = player.map(|(_, build, started)| PlayerBuildReport {
-                    build,
-                    result: ended,
-                    duration: started.elapsed(),
-                    errors: match ended {
-                        BuildResultKind::Failed => vec![message.clone()],
-                        _ => Vec::new(),
-                    },
-                });
-                match ended {
-                    BuildResultKind::Succeeded => {
-                        session.push_console_entry(ConsoleEntry::info(message.clone(), "build"));
-                        let result = serde_json::json!(report.clone().map(BuildReport::from));
-                        session.complete_job_with_result(job_id, message, result);
-                    }
-                    BuildResultKind::Cancelled => {
-                        session.cancel_job(job_id);
-                    }
-                    BuildResultKind::Failed => {
-                        session.push_console_entry(ConsoleEntry::error(message.clone(), "build"));
-                        session.fail_job(job_id, EditorCommandErrorKind::ExternalTool, message);
-                    }
-                }
-                self.player_builds.extend(report.map(|report| (Some(job_id), report)));
+                self.end_route(session, update, job_id, spec, result);
                 self.finish(job_id);
                 update.events.push(BuildEvent::Finished { job_id });
                 changed(update, &[EditorRefreshHint::Jobs, EditorRefreshHint::Console]);
             }
         }
+    }
+
+    /// The route the worker process of `job_id` does, while it holds the lease.
+    fn route_of(&self, job_id: EditorJobId) -> Option<&'static RouteSpec> {
+        let active = self.active.as_ref().filter(|active| active.job_id == job_id)?;
+        active.route.as_ref().map(|route| route.spec)
+    }
+
+    /// End the job of a route with what its worker made, and keep the report of
+    /// a player build for its postprocessors.
+    fn end_route(
+        &mut self,
+        session: &mut EditorSession,
+        update: &mut BuildCompletions,
+        job_id: EditorJobId,
+        spec: &'static RouteSpec,
+        result: Result<Value, RouteWorkerError>,
+    ) {
+        let player = self.player.take_if(|(id, _, _)| *id == job_id);
+        let (ended, errors, value) = match &result {
+            Ok(value) => (BuildResultKind::Succeeded, Vec::new(), Some(value)),
+            Err(RouteWorkerError::Cancelled) => (BuildResultKind::Cancelled, Vec::new(), None),
+            Err(RouteWorkerError::Failed { message, value }) => {
+                (BuildResultKind::Failed, vec![message.clone()], value.as_ref())
+            }
+            Err(error) => (BuildResultKind::Failed, vec![error.to_string()], None),
+        };
+        let report = player.map(|(_, build, started)| {
+            match value.and_then(|value| serde_json::from_value::<BuildReport>(value.clone()).ok()) {
+                Some(report) => PlayerBuildReport { build, report },
+                None => PlayerBuildReport::without_worker(build, ended, started.elapsed(), errors),
+            }
+        });
+        let category = route_category(spec);
+        match result {
+            Ok(value) => {
+                let message = match &report {
+                    Some(PlayerBuildReport { build, .. }) => {
+                        format!("Build succeeded: {} ({}).", build.target.token, build.profile)
+                    }
+                    None => format!("Completed {}.", spec.api),
+                };
+                let value = report.as_ref().map_or(value, |report| json!(report.report));
+                session.push_console_entry(ConsoleEntry::info(message.clone(), category));
+                session.complete_job_with_result(job_id, message, value);
+                if spec.refresh.contains(&RefreshTarget::Assets) {
+                    let refreshed = session.refresh_assets();
+                    changed(update, &refreshed.refresh_hints);
+                }
+            }
+            Err(RouteWorkerError::Cancelled) => {
+                session.cancel_job(job_id);
+            }
+            Err(error) => {
+                let message = error.to_string();
+                session.push_console_entry(ConsoleEntry::error(message.clone(), category));
+                match error {
+                    RouteWorkerError::Failed { value: Some(value), .. } => {
+                        session.fail_job_with_result(job_id, EditorCommandErrorKind::ExternalTool, message, value)
+                    }
+                    _ => session.fail_job(job_id, EditorCommandErrorKind::ExternalTool, message),
+                };
+            }
+        }
+        self.player_builds.extend(report.map(|report| (Some(job_id), report)));
     }
 }

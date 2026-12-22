@@ -20,6 +20,7 @@ mod jobs_limit;
 mod off_thread;
 mod offscreen;
 mod scopes;
+mod working;
 pub(super) use abandoning::Stubbed;
 
 #[route(
@@ -180,19 +181,6 @@ fn list_gives_the_scope_of_every_route_and_extension_tool() {
         }
     }
     services.shutdown_with_host();
-}
-
-#[test]
-fn an_editor_neither_lists_nor_runs_a_route_only_the_command_line_serves() {
-    for headless in [false, true] {
-        let services = fixture();
-        services.agentic_board.set_headless(headless);
-        for tool in ["list", "run"] {
-            let response = invoke(&services, tool, json!({"operation":routes::api::PROJECT_CHECK}));
-            assert!(!response.is_success(), "{tool}, headless {headless}: {response:?}");
-        }
-        services.shutdown_with_host();
-    }
 }
 
 #[test]

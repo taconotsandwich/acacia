@@ -3,7 +3,7 @@ use std::{
     sync::Arc,
 };
 
-use acacia_editor_protocol::routes::api;
+use acacia_editor_protocol::{build::LightingBakeReport, routes::api};
 use clap::Subcommand;
 use serde::{Deserialize, Serialize};
 
@@ -44,14 +44,6 @@ pub struct BakeArguments {
     pub profile: Option<PathBuf>,
 }
 
-/// What a bake wrote and what it warned of.
-#[derive(Deserialize, Serialize)]
-struct BakeReport {
-    message: String,
-    written: Vec<String>,
-    warnings: Vec<String>,
-}
-
 /// Bake every enabled probe volume and lightmap target of the scene at `scene`
 /// into its canonical baked asset sources, then print each file written. A
 /// relative `scene` or `profile` is taken from the working directory.
@@ -66,7 +58,7 @@ pub fn cmd_bake_lighting(project: &Path, scene: &Path, profile: Option<&Path>) -
         serde_json::to_value(arguments)?,
     )?
     .finish(|value| {
-        let report: BakeReport = serde_json::from_value(value)?;
+        let report: LightingBakeReport = serde_json::from_value(value)?;
         for warning in &report.warnings {
             eprintln!("warning: {warning}");
         }
@@ -100,25 +92,16 @@ pub(crate) fn run(call: &RouteCall) -> Result<RouteReport, CliError> {
         .unwrap_or_default();
     let control = acacia_lightbake::BakeControl::with_cancellation(Arc::clone(&call.cancellation));
     let bake = acacia_lightbake::bake_scene_lighting(project, &scene, &profile, &control)?;
-    let mut warnings = bake.warnings.clone();
-    if bake.volumes.is_empty() && bake.lightmaps.is_empty() {
-        warnings.push("the scene has no enabled probe volumes or lightmap targets; nothing was baked".to_owned());
-    }
     control.checkpoint()?;
     bake.write()?;
-    let written = bake
-        .volumes
-        .iter()
-        .map(|volume| &volume.path)
-        .chain(bake.lightmaps.iter().map(|lightmap| &lightmap.path))
-        .map(|path| path.display().to_string())
-        .collect::<Vec<_>>();
+    let written = bake.paths().map(|path| path.display().to_string()).collect::<Vec<_>>();
     Ok(RouteReport {
-        value: serde_json::to_value(BakeReport {
+        value: LightingBakeReport {
             message: format!("Baked {} files.", written.len()),
             written,
-            warnings,
-        })?,
+            warnings: bake.warnings,
+        }
+        .into(),
         failure: None,
     })
 }

@@ -300,19 +300,46 @@ impl BackgroundWorkCoordinator {
     ) -> Result<crate::builds::PlayerBuildReport, String> {
         let mut owner = self.state.borrow_mut();
         let state = owner.as_mut().ok_or("The build service has shut down")?;
-        state
-            .builds
-            .wait_platform(session, job_id, state.import_watcher.as_mut())
+        state.builds.wait_player(session, job_id, state.import_watcher.as_mut())
+    }
+
+    /// Start `spec`, a Project route whose work no editor links, in a process
+    /// of its own under the build lease.
+    pub(crate) fn start_route(
+        &self,
+        session: &mut EditorSession,
+        spec: &'static acacia_editor_protocol::routes::RouteSpec,
+        arguments: serde_json::Value,
+    ) -> ScriptBuildStart {
+        self.state.borrow_mut().as_mut().map_or_else(shut_down, |state| {
+            state
+                .builds
+                .start_route(session, spec, arguments, state.import_watcher.as_mut())
+        })
+    }
+
+    /// Hold the session thread until the route `job_id` runs is over.
+    pub(crate) fn wait_route(&self, session: &RefCell<EditorSession>, job_id: EditorJobId) -> Result<(), String> {
+        let mut owner = self.state.borrow_mut();
+        let state = owner.as_mut().ok_or("The build service has shut down")?;
+        state.builds.wait_route(session, job_id, state.import_watcher.as_mut())
+    }
+
+    /// Name `run` to the worker process that does `job_id`, if one does.
+    pub(crate) fn hand_over_run(&self, job_id: EditorJobId, run: &str) {
+        if let Some(state) = self.state.borrow_mut().as_mut() {
+            state.builds.hand_over_run(job_id, run);
+        }
     }
 
     #[cfg(test)]
-    pub(crate) fn set_platform_builder(&self, builder: std::sync::Arc<dyn crate::builds::PlatformBuilder>) {
+    pub(crate) fn set_route_runner(&self, runner: std::sync::Arc<dyn crate::builds::RouteRunner>) {
         self.state
             .borrow_mut()
             .as_mut()
             .unwrap()
             .builds
-            .set_platform_builder(builder);
+            .set_route_runner(runner);
     }
 
     #[cfg(test)]

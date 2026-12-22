@@ -29,7 +29,7 @@ Package: `acacia-editor`. Zone: tooling.
 | `src/interface/lifecycle.rs` | Session start and reuse: `start_session`, `socket_of_open_editor`, `session_for_detached_run`, `spawn_session` (renaming the host's stderr log to `host-<pid>.log`), `wait_until_closed`, `ephemeral_socket` |
 | `src/host.rs` | Headless host startup and `serve_headless` |
 | `src/editor.rs` | `InternalEditorAction`, `cmd_internal_editor`, `open_in_process`, `SessionDriver`, the component manifest for a project |
-| `src/scripts.rs` | `build_project_scripts`: the script build of a project path, with no editor session, stopped by a caller-owned flag; `ScriptBuild` |
+| `src/scripts.rs` | A project path's scripts with no editor session: `create_project_script`, and `build_project_scripts`, stopped by a caller-owned flag |
 | `src/package_editors.rs` | Generated `register` calls of the package editor crates |
 | `src/bin/acacia-editor-routes.rs` | The C# route table generator and drift check |
 | `src/error.rs` | `EditorCliError` |

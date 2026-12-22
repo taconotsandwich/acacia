@@ -813,14 +813,14 @@ expression: value
           "type": "string"
         }
       ],
-      "kind": "command",
+      "kind": "command+value",
       "refresh": [
         "scripts"
       ],
       "requirements": [
         "open-project"
       ],
-      "result": "command result",
+      "result": "object { path: string }",
       "scope": "project"
     },
     {
@@ -4265,7 +4265,7 @@ expression: value
       "requirements": [
         "open-project"
       ],
-      "result": "object { message: string, outputDir?: string | null, scriptAssembly?: string | null, behaviors?: list<string>, descriptorWarning?: string | null }",
+      "result": "object { message: string, outputDir: string | null, scriptAssembly: string | null, behaviors: list<string>, descriptorWarning: string | null }",
       "scope": "project"
     },
     {
@@ -4402,42 +4402,7 @@ expression: value
       "requirements": [
         "open-project"
       ],
-      "result": "object { message: string, written?: list<string>, warnings?: list<string> }",
-      "scope": "project"
-    },
-    {
-      "api": "Acacia.Project.Clean",
-      "arguments": [
-        {
-          "name": "id",
-          "required": false,
-          "type": "string"
-        },
-        {
-          "name": "role",
-          "required": false,
-          "type": "string"
-        },
-        {
-          "name": "target",
-          "required": false,
-          "type": "string"
-        },
-        {
-          "name": "profile",
-          "required": false,
-          "type": "string"
-        }
-      ],
-      "kind": "command",
-      "refresh": [
-        "project",
-        "console"
-      ],
-      "requirements": [
-        "open-project"
-      ],
-      "result": "command result",
+      "result": "object { message: string, written: list<string>, warnings: list<string> }",
       "scope": "project"
     },
     {
@@ -4901,6 +4866,41 @@ expression: value
       "scope": "window"
     },
     {
+      "api": "Acacia.Project.Clean",
+      "arguments": [
+        {
+          "name": "id",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "role",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "target",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "profile",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [
+        "project",
+        "console"
+      ],
+      "requirements": [
+        "open-project"
+      ],
+      "result": "object { removed: list<string> }",
+      "scope": "project"
+    },
+    {
       "api": "Acacia.Project.Check",
       "arguments": [
         {
@@ -4931,7 +4931,9 @@ expression: value
       ],
       "kind": "job",
       "refresh": [],
-      "requirements": [],
+      "requirements": [
+        "open-project"
+      ],
       "result": "object { checked: u64, errors: list<string>, duration_ms: f64 }",
       "scope": "project"
     },
@@ -4940,7 +4942,9 @@ expression: value
       "arguments": [],
       "kind": "query",
       "refresh": [],
-      "requirements": [],
+      "requirements": [
+        "open-project"
+      ],
       "result": "object { ready: bool, duration_ms: f64, host: object { os: string, architecture: string }, checks: list<object { name: string, required: bool, available: bool, detail: string, duration_ms: f64 }> }",
       "scope": "project"
     },
@@ -4985,7 +4989,9 @@ expression: value
       ],
       "kind": "job",
       "refresh": [],
-      "requirements": [],
+      "requirements": [
+        "open-project"
+      ],
       "result": "null",
       "scope": "project"
     },
@@ -5025,7 +5031,9 @@ expression: value
       ],
       "kind": "job",
       "refresh": [],
-      "requirements": [],
+      "requirements": [
+        "open-project"
+      ],
       "result": "list<TestDescriptor>",
       "scope": "project"
     },
@@ -5130,7 +5138,9 @@ expression: value
       ],
       "kind": "job",
       "refresh": [],
-      "requirements": [],
+      "requirements": [
+        "open-project"
+      ],
       "result": "object { run_id: string, discovered: u64, results: list<TestResult>, artifact_root: string, contract_coverage?: ContractCoverage }",
       "scope": "project"
     },
@@ -5139,7 +5149,9 @@ expression: value
       "arguments": [],
       "kind": "job",
       "refresh": [],
-      "requirements": [],
+      "requirements": [
+        "open-project"
+      ],
       "result": "object { packages: list<object { name: string, version: string, source: string, commit: string, localOverride: bool }> }",
       "scope": "project"
     },
@@ -5169,7 +5181,9 @@ expression: value
       ],
       "kind": "job",
       "refresh": [],
-      "requirements": [],
+      "requirements": [
+        "open-project"
+      ],
       "result": "object { added: string, packages: list<object { name: string, version: string, source: string, commit: string, localOverride: bool }> }",
       "scope": "project"
     },
@@ -5184,7 +5198,9 @@ expression: value
       ],
       "kind": "job",
       "refresh": [],
-      "requirements": [],
+      "requirements": [
+        "open-project"
+      ],
       "result": "object { removed: string }",
       "scope": "project"
     },
@@ -5199,7 +5215,9 @@ expression: value
       ],
       "kind": "job",
       "refresh": [],
-      "requirements": [],
+      "requirements": [
+        "open-project"
+      ],
       "result": "object { updated: string | null, packages: list<object { name: string, version: string, source: string, commit: string, localOverride: bool }> }",
       "scope": "project"
     },
@@ -5208,7 +5226,9 @@ expression: value
       "arguments": [],
       "kind": "query",
       "refresh": [],
-      "requirements": [],
+      "requirements": [
+        "open-project"
+      ],
       "result": "object { locked: bool, packages: list<object { name: string, version: string, source: string, commit: string, localOverride: bool }> }",
       "scope": "project"
     },
@@ -5223,7 +5243,9 @@ expression: value
       ],
       "kind": "query",
       "refresh": [],
-      "requirements": [],
+      "requirements": [
+        "open-project"
+      ],
       "result": "object { path: string }",
       "scope": "project"
     },

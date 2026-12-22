@@ -15,22 +15,22 @@ const TOTAL_ROUTES: usize = 254;
 /// Routes the editor host serves on the session.
 const HOST_BOUND_ROUTES: usize = 207;
 /// Routes the editor services serve.
-const LIVE_BOUND_ROUTES: usize = 15;
+const LIVE_BOUND_ROUTES: usize = 14;
 /// Routes C# editor code serves.
 const MANAGED_ROUTES: usize = 19;
-/// Routes only the `acacia` command line serves.
-const CLI_ONLY_ROUTES: usize = 13;
+/// Routes whose work the `acacia` command line does, for an editor as well.
+const WORKER_ROUTES: usize = 14;
 
 /// Host-bound routes per kind.
 const HOST_QUERY: usize = 52;
-const HOST_COMMAND: usize = 73;
-const HOST_COMMAND_VALUE: usize = 80;
+const HOST_COMMAND: usize = 72;
+const HOST_COMMAND_VALUE: usize = 81;
 const HOST_JOB: usize = 2;
 
-/// Every route per kind, live, C#-served and command-line routes included.
+/// Every route per kind, live, C#-served and worker routes included.
 const TOTAL_QUERY: usize = 70;
-const TOTAL_COMMAND: usize = 80;
-const TOTAL_COMMAND_VALUE: usize = 89;
+const TOTAL_COMMAND: usize = 78;
+const TOTAL_COMMAND_VALUE: usize = 91;
 const TOTAL_JOB: usize = 15;
 
 /// Every route per scope.
@@ -68,9 +68,9 @@ const GROUP_LENGTHS: [(&str, usize); 26] = [
     ("diagnostics", 16),
     ("animation", 7),
     ("graph", 30),
-    ("live", 15),
+    ("live", 14),
     ("managed_editor", 19),
-    ("project", 13),
+    ("project", 14),
 ];
 
 fn count_kind(kind: RouteKind, mut keep: impl FnMut(&RouteSpec) -> bool) -> usize {
@@ -146,18 +146,18 @@ fn route_handler_counts_match_the_pinned_totals() {
     let managed = route_specs()
         .filter(|spec| matches!(spec.route, Route::ManagedEditor(_)))
         .count();
-    let cli_only = route_specs()
+    let worker = route_specs()
         .filter(|spec| matches!(spec.route, Route::Project(_)))
         .count();
 
     assert_eq!(host_bound, HOST_BOUND_ROUTES, "host-bound route count moved");
     assert_eq!(live_bound, LIVE_BOUND_ROUTES, "live-bound route count moved");
     assert_eq!(managed, MANAGED_ROUTES, "C#-served route count moved");
-    assert_eq!(cli_only, CLI_ONLY_ROUTES, "command-line route count moved");
+    assert_eq!(worker, WORKER_ROUTES, "worker route count moved");
     assert_eq!(
-        host_bound + live_bound + managed + cli_only,
+        host_bound + live_bound + managed + worker,
         TOTAL_ROUTES,
-        "host-bound, live-bound, C#-served and command-line routes do not cover the registry"
+        "host-bound, live-bound, C#-served and worker routes do not cover the registry"
     );
 }
 

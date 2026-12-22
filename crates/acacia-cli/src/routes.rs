@@ -122,8 +122,13 @@ static ROUTES: &[HostedRoute] = &[
     },
     #[cfg(feature = "editor")]
     HostedRoute {
+        api: api::PROJECT_SCRIPTS_CREATE,
+        run: scripts::run_create,
+    },
+    #[cfg(feature = "editor")]
+    HostedRoute {
         api: api::PROJECT_SCRIPTS_BUILD,
-        run: scripts::run,
+        run: scripts::run_build,
     },
     #[cfg(feature = "lighting")]
     HostedRoute {

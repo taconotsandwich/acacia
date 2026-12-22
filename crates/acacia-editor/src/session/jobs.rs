@@ -389,6 +389,23 @@ impl EditorSession {
         self.jobs.fail(id, error_kind, message)
     }
 
+    /// [`Self::fail_job`] for work that made something before it failed.
+    pub fn fail_job_with_result(
+        &mut self,
+        id: EditorJobId,
+        error_kind: EditorCommandErrorKind,
+        message: impl Into<String>,
+        result: serde_json::Value,
+    ) -> EditorCommandResult {
+        let failed = self.jobs.fail(id, error_kind, message);
+        if failed.status == EditorCommandStatus::Failed
+            && let Some(job) = self.jobs.job_mut(id)
+        {
+            job.result = Some(result);
+        }
+        failed
+    }
+
     pub fn cancel_job(&mut self, id: EditorJobId) -> EditorCommandResult {
         self.jobs.cancel(id)
     }

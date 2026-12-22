@@ -1,4 +1,5 @@
 use super::input::Input;
+use acacia_editor_protocol::build::LightingBakeReport;
 use acacia_light3d::{LightingBakeProfile, ReflectionProbeData};
 use acacia_lightbake::{BakeControl, SceneBake, SceneBakeError};
 use std::sync::mpsc;
@@ -15,6 +16,16 @@ pub(super) enum Failure {
 pub(super) enum Publication {
     Scene(SceneBake),
     Reflections(Vec<(Uuid, ReflectionProbeData)>),
+}
+
+/// What a publication wrote.
+pub(super) enum Published {
+    Scene(LightingBakeReport),
+    Reflections(String),
+}
+
+fn published_message(count: usize) -> String {
+    format!("Published {count} baked lighting sources; asset import will refresh them.")
 }
 
 pub(super) fn trace(
@@ -42,7 +53,7 @@ pub(super) fn trace(
 pub(super) fn publish(
     input: Input,
     publication: Publication,
-) -> (JoinHandle<()>, mpsc::Receiver<Result<usize, String>>) {
+) -> (JoinHandle<()>, mpsc::Receiver<Result<Published, String>>) {
     let (sender, receiver) = mpsc::channel();
     let thread = std::thread::spawn(move || {
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -51,10 +62,14 @@ pub(super) fn publish(
             }
             match publication {
                 Publication::Scene(bake) => {
-                    let count = bake.volumes.len() + bake.lightmaps.len();
                     bake.write()
                         .map_err(|error| format!("Lighting source publication failed: {error}"))?;
-                    Ok(count)
+                    let written = bake.paths().map(|path| path.display().to_string()).collect::<Vec<_>>();
+                    Ok(Published::Scene(LightingBakeReport {
+                        message: published_message(written.len()),
+                        written,
+                        warnings: bake.warnings,
+                    }))
                 }
                 Publication::Reflections(probes) => {
                     let count = probes.len();
@@ -64,7 +79,7 @@ pub(super) fn publish(
                         std::fs::write(path, source)
                             .map_err(|error| format!("Reflection source publication failed: {error}"))?;
                     }
-                    Ok(count)
+                    Ok(Published::Reflections(published_message(count)))
                 }
             }
         }))

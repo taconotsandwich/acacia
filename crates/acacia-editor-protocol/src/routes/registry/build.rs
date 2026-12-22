@@ -56,16 +56,17 @@ route_group! {
     }
     PROJECT_SCRIPTS_CREATE => BuildCreateScript {
         api: "Acacia.Project.Scripts.Create",
-        kind: Command,
+        kind: CommandValue,
         scope: Project,
         agent: true,
         description: "Create a new C# script asset (AcaciaScript subclass) from the project template.",
         arguments: [
             ("name", "string", true, "Script class name (a valid C# identifier; the `.cs` file is created under assets/scripts/csharp)."),
         ],
-        result: "command result",
+        result: "object { path: string }",
         requirements: [crate::routes::RouteRequirement::OpenProject],
         refresh: [crate::routes::RefreshTarget::Scripts],
-        notes: ["The created script must be compiled with BuildScripts before it can be attached."],
+        notes: ["The result names the created file, relative to the project. The created script must be compiled \
+                 with BuildScripts before it can be attached."],
     }
 }

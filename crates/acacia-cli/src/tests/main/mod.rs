@@ -433,7 +433,7 @@ fn build_takes_an_import_cache_retry() {
     let Commands::Build { import_cache_retry, .. } = cli.command else {
         panic!("expected build");
     };
-    assert_eq!(import_cache_retry, Some(ImportCacheRetry::Once));
+    assert_eq!(import_cache_retry.as_deref(), Some("once"));
     assert!(Cli::try_parse_from(["acacia", "build", "--import-cache-retry", "always"]).is_err());
 }
 

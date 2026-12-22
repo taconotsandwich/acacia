@@ -520,9 +520,7 @@ pub fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
         | EditorProjectError::BehaviorManifestUnavailable(_)
         | EditorProjectError::BehaviorManifestInvalid(_)
         | EditorProjectError::DotnetUnavailable(_)
-        | EditorProjectError::ManagedImporters(_)
-        | EditorProjectError::PlayerBuildFailed(_)
-        | EditorProjectError::PlayerBuildUnavailable(_) => EditorCommandErrorKind::ExternalTool,
+        | EditorProjectError::ManagedImporters(_) => EditorCommandErrorKind::ExternalTool,
         EditorProjectError::IO(_) => EditorCommandErrorKind::IO,
         EditorProjectError::Manifest(_)
         | EditorProjectError::Project(_)

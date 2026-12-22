@@ -187,6 +187,33 @@ fn a_worker_writes_the_records_of_a_session_it_does_not_hold() {
 }
 
 #[test]
+fn a_result_is_read_whole_wherever_it_is_kept() {
+    let project = tempfile::tempdir().unwrap();
+    let session = new_session_id();
+    let store = JobStore::open(project.path(), &session).unwrap();
+    let mut job = job(&session, 1, JobStatus::Running);
+    let id = job.job_id.clone();
+    let result = || JobStore::result(project.path(), id.as_str());
+    assert_eq!(result(), None);
+    job.result = None;
+    store.write(&job).unwrap();
+    assert_eq!(result(), None);
+
+    let whole = json!({"value":"a long text"});
+    let artifact = store.add_artifact(id.as_str(), &whole.to_string()).unwrap();
+    for (kept, expected) in [
+        (whole.clone(), Some(whole.clone())),
+        (json!({"artifact":artifact}), Some(json!({"artifact":artifact}))),
+        (json!({"truncated":true,"artifact":artifact}), Some(whole)),
+        (json!({"truncated":true,"artifact":format!("{id}:9")}), None),
+    ] {
+        job.result = Some(kept);
+        store.write(&job).unwrap();
+        assert_eq!(result(), expected);
+    }
+}
+
+#[test]
 fn a_job_id_cannot_name_a_path_outside_the_store() {
     let project = tempfile::tempdir().unwrap();
     std::fs::write(project.path().join("7.json"), "{}").unwrap();

@@ -250,7 +250,6 @@ internal static class RouteIds
     internal const string PROJECT_BUILD = "Acacia.Project.Build";
     internal const string EDITOR_SESSION_LIGHTING_BAKE_REFLECTIONS = "Acacia.Editor.Session.Lighting.BakeReflections";
     internal const string PROJECT_LIGHTING_BAKE = "Acacia.Project.Lighting.Bake";
-    internal const string PROJECT_CLEAN = "Acacia.Project.Clean";
     internal const string EDITOR_SESSION_VIEWPORT_RENDER_FRAME = "Acacia.Editor.Session.Viewport.RenderFrame";
     internal const string EDITOR_SESSION_GAME_VIEW_RENDER_FRAME = "Acacia.Editor.Session.GameView.RenderFrame";
     internal const string EDITOR_WINDOW_GAME_VIEW_PLAY = "Acacia.Editor.Window.GameView.Play";
@@ -279,6 +278,7 @@ internal static class RouteIds
     internal const string EDITOR_WINDOW_COMMANDS_GET_REGISTERED_MENU_ITEMS = "Acacia.Editor.Window.Commands.GetRegisteredMenuItems";
     internal const string EDITOR_WINDOW_COMMANDS_GET_REGISTERED_SHORTCUTS = "Acacia.Editor.Window.Commands.GetRegisteredShortcuts";
     internal const string EDITOR_WINDOW_OVERLAY_REGISTRY_GET_REGISTERED_OVERLAYS = "Acacia.Editor.Window.OverlayRegistry.GetRegisteredOverlays";
+    internal const string PROJECT_CLEAN = "Acacia.Project.Clean";
     internal const string PROJECT_CHECK = "Acacia.Project.Check";
     internal const string PROJECT_DOCTOR = "Acacia.Project.Doctor";
     internal const string PROJECT_RUN = "Acacia.Project.Run";

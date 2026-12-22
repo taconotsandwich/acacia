@@ -121,16 +121,14 @@ pub(super) use asset_lifecycle::{
 };
 pub use asset_lifecycle::{load_asset_registry, project_import_dependency_index, project_importable_extensions};
 pub use build::{
-    BuildCancelHandle, BuildOutcome, BuildScriptsParams, PlatformBuildError, PlatformBuildParams, PlatformBuildSummary,
-    PlayerBuildOptions, build_project_scripts, clean_project_player, player_build_args, player_clean_args,
-    prepare_build_scripts_params, prepare_platform_build_params, run_build_scripts_blocking,
-    run_platform_build_blocking,
+    BuildCancelHandle, BuildOutcome, BuildScriptsParams, RouteWorker, RouteWorkerError, ScriptBuildReport,
+    build_project_scripts, prepare_build_scripts_params, prepare_route_worker, run_build_scripts_blocking,
 };
 #[cfg(test)]
 use build::{
     ENGINE_BUILD_STAGE, editor_script_build_args, ensure_editor_engine_dll, ensure_source_generator_dll,
     lock_output_root, managed_packages_for_manifest, prepare_editor_dotnet_tools, require_script_metadata_artifacts,
-    resolve_editor_dotnet_tools, run_cancellable_command, run_streaming_command,
+    resolve_editor_dotnet_tools, run_cancellable_command,
 };
 pub use curve_keys::{
     CurveKeyEdit, CurveRules, CurveValueKind, apply_key_edit, key_value_text, timeline_number, timeline_number_f64,
@@ -176,7 +174,7 @@ use scripts::{
     BEHAVIOR_MANIFEST_FILE, DESCRIPTOR_MANIFEST_FILE, DescriptorManifestStatus, load_script_descriptors,
     parse_native_script_behaviors, parse_script_descriptors, reference_editor_metadata_from_field_map,
 };
-pub use scripts::{NO_SCRIPT_BUILD_MESSAGE, create_project_script_asset, project_builds_scripts};
+pub use scripts::{NO_SCRIPT_BUILD_MESSAGE, create_project_script_asset, project_builds_scripts, write_project_script};
 use scripts::{
     canonicalize_node_file_script_fields, descriptor_status_console, load_reference_editor_metadata,
     load_script_behavior_manifest, report_descriptor_manifest_status, script_manifest_console_level,

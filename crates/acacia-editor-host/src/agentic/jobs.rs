@@ -406,10 +406,20 @@ pub(crate) fn pump(services: &EditorServices, metrics: EditorSurfaceMetrics) {
             continue;
         };
         services.agentic_project.borrow_mut().clone_from(&run.project);
+        let followed = run.following;
         let stepped = advance(services, metrics, &mut run);
         shown |= services.session().borrow_mut().update_run_job(run.shown());
         let posted = run.posted();
         services.agentic_board.post(posted, run.project.as_deref());
+        match run.following {
+            Some(job) => services.background().hand_over_run(job, &run.id),
+            // A worker process ends the record of the run it worked for, and
+            // this run has more steps.
+            None if followed.is_some() && !run.terminal() => {
+                services.agentic_board.record_again(&run.id, run.project.as_deref());
+            }
+            None => {}
+        }
         if run.terminal() {
             // Whoever this wakes reads the job, so the board has its end by now.
             services
@@ -476,8 +486,9 @@ fn advance(services: &EditorServices, metrics: EditorSurfaceMetrics, run: &mut R
     )
     .entered();
     let followed = run.following.is_some();
+    let mut made = None;
     let result = if let Some(job) = run.following {
-        let Some(outcome) = follow_job(services, run, job) else {
+        let Some(outcome) = follow_job(services, run, job, &mut made) else {
             return false;
         };
         run.following = None;
@@ -533,7 +544,10 @@ fn advance(services: &EditorServices, metrics: EditorSurfaceMetrics, run: &mut R
         _ => None,
     };
     let in_open_project = in_open_project(services, run);
-    let value = json!(result);
+    let mut value = json!(result);
+    if let Some(made) = made {
+        value["value"] = made;
+    }
     // Bound each retained step and the combined result; large batches cannot
     // accumulate an unbounded set of image or JSON payloads while awaiting.
     let other_bytes = services.agentic_jobs.borrow().retained_bytes();
@@ -627,8 +641,14 @@ fn work_result(result: Option<Value>, message: String) -> Value {
 }
 
 /// How the followed job ended, once it has. A cancelled run cancels the job
-/// once and then waits for it like any other: it may take time to stop.
-fn follow_job(services: &EditorServices, run: &mut Run, id: EditorJobId) -> Option<AgenticOutcome> {
+/// once and then waits for it like any other: it may take time to stop. `made`
+/// gets what the job made before it failed.
+fn follow_job(
+    services: &EditorServices,
+    run: &mut Run,
+    id: EditorJobId,
+    made: &mut Option<Value>,
+) -> Option<AgenticOutcome> {
     let Some(job) = services.session().borrow().job(id) else {
         // Only opening a project drops a job that a run still waits for.
         return Some(AgenticOutcome::Failure {
@@ -661,13 +681,16 @@ fn follow_job(services: &EditorServices, run: &mut Run, id: EditorJobId) -> Opti
         EditorJobStatus::Succeeded => Some(AgenticOutcome::Success {
             value: work_result(job.result, job.message),
         }),
-        EditorJobStatus::Failed => Some(AgenticOutcome::Failure {
-            error: RouteError::new(
-                job.error_kind
-                    .map_or_else(|| "Failed".into(), |kind| format!("{kind:?}")),
-                job.message,
-            ),
-        }),
+        EditorJobStatus::Failed => {
+            *made = job.result;
+            Some(AgenticOutcome::Failure {
+                error: RouteError::new(
+                    job.error_kind
+                        .map_or_else(|| "Failed".into(), |kind| format!("{kind:?}")),
+                    job.message,
+                ),
+            })
+        }
         EditorJobStatus::Cancelled => Some(AgenticOutcome::Failure {
             error: RouteError::new("cancelled", job.message),
         }),

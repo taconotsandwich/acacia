@@ -203,12 +203,12 @@ fn web_build() -> PlayerBuild {
 }
 
 fn failed_web_build() -> PlayerBuildReport {
-    PlayerBuildReport {
-        build: web_build(),
-        result: acacia_editor_protocol::build::BuildResultKind::Failed,
-        duration: std::time::Duration::from_millis(1500),
-        errors: vec!["link failed".into()],
-    }
+    PlayerBuildReport::without_worker(
+        web_build(),
+        acacia_editor_protocol::build::BuildResultKind::Failed,
+        std::time::Duration::from_millis(1500),
+        vec!["link failed".into()],
+    )
 }
 
 fn build_console(session: &RefCell<EditorSession>) -> Vec<String> {

@@ -133,26 +133,9 @@ impl Editor {
     }
 }
 
-/// The routes only the `acacia` command line serves.
-const COMMAND_LINE_ROUTES: [&str; 13] = [
-    api::PROJECT_CHECK,
-    api::PROJECT_DOCTOR,
-    api::PROJECT_RUN,
-    api::PROJECT_TEST_LIST,
-    api::PROJECT_TEST_RUN,
-    api::PROJECT_PACKAGES_INSTALL,
-    api::PROJECT_PACKAGES_ADD,
-    api::PROJECT_PACKAGES_REMOVE,
-    api::PROJECT_PACKAGES_UPDATE,
-    api::PROJECT_PACKAGES_LIST,
-    api::PROJECT_PACKAGES_OVERRIDE_PATH,
-    api::PROJECT_PACKAGES_NEW,
-    api::PROJECT_PACKAGES_PUBLISH,
-];
-
 fn specs_in(scopes: &[RouteScope]) -> BTreeSet<String> {
     routes::route_specs()
-        .filter(|spec| scopes.contains(&spec.scope) && !COMMAND_LINE_ROUTES.contains(&spec.api))
+        .filter(|spec| scopes.contains(&spec.scope))
         .map(|spec| spec.api.to_owned())
         .collect()
 }
@@ -197,9 +180,6 @@ fn each_editor_serves_the_routes_of_its_scopes_and_refuses_the_others() {
             !headless,
             "the C# window shows only where Windows.Open ran"
         );
-        for api in COMMAND_LINE_ROUTES {
-            assert_eq!(editor.run(api, json!({})), Err(json!("missing_tool")), "{api}");
-        }
         editor.services.shutdown_with_host();
         shutdown_startup_session().unwrap();
     }

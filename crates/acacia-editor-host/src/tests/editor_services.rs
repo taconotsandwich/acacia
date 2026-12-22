@@ -1,4 +1,5 @@
 use super::*;
+use crate::test_support::route_runner::{failed, fixture_runner};
 use crate::test_support::world_view::TestWorldView;
 use acacia_editor::test_play_backend::Backend;
 
@@ -168,41 +169,19 @@ fn live_dispatch_validates_and_returns_refresh_and_dock_effects_without_a_fronte
     services.shutdown();
 }
 
-/// A platform builder that records what it was asked to build and fails it,
-/// as the CLI does for a project without a manifest.
-struct FailingPlayerBuilder {
-    built: std::sync::Arc<std::sync::Mutex<Vec<acacia_editor::project::PlatformBuildParams>>>,
-}
+/// Why every build of [`failing_builds`] fails.
+const BUILD_FAILURE: &str = "The project has no manifest.";
 
-impl crate::builds::PlatformBuilder for FailingPlayerBuilder {
-    fn prepare(
-        &self,
-        project: &str,
-        target: &str,
-        profile: &str,
-        run: bool,
-    ) -> Result<acacia_editor::project::PlatformBuildParams, acacia_editor::project::PlatformBuildError> {
-        Ok(acacia_editor::project::PlatformBuildParams {
-            project_dir: project.into(),
-            acacia_bin: "unused-fixture-cli".into(),
-            options: acacia_editor::project::PlayerBuildOptions {
-                target: Some(target.into()),
-                profile: profile.into(),
-                ..Default::default()
-            },
-            run,
-        })
-    }
-
-    fn run(
-        &self,
-        params: &acacia_editor::project::PlatformBuildParams,
-        _: &acacia_editor::project::BuildCancelHandle,
-        _: &mut dyn FnMut(String),
-    ) -> Result<acacia_editor::project::PlatformBuildSummary, acacia_editor::project::PlatformBuildError> {
-        self.built.lock().unwrap().push(params.clone());
-        Err(acacia_editor::project::PlatformBuildError::NonZeroExit { code: Some(1) })
-    }
+/// A runner that records the arguments of each build and fails it.
+fn failing_builds(
+    built: &std::sync::Arc<std::sync::Mutex<Vec<serde_json::Value>>>,
+) -> std::sync::Arc<dyn crate::builds::RouteRunner> {
+    let built = std::sync::Arc::clone(built);
+    fixture_runner(move |worker, _, _, _| {
+        assert_eq!(worker.api, acacia_editor_protocol::routes::api::PROJECT_BUILD);
+        built.lock().unwrap().push(worker.arguments.clone());
+        Err(failed(BUILD_FAILURE))
+    })
 }
 
 /// The session job of the only build, whose run job `started` names.
@@ -247,11 +226,7 @@ fn build_player_route_starts_a_job_with_processors_around_it() {
     state.set_project("Build", project.path().display().to_string(), "Loaded");
     let services = crate::editor_services::fixture::services_for_session(EditorSession::from_state(state));
     let built = std::sync::Arc::default();
-    services
-        .background
-        .set_platform_builder(std::sync::Arc::new(FailingPlayerBuilder {
-            built: std::sync::Arc::clone(&built),
-        }));
+    services.background.set_route_runner(failing_builds(&built));
     let code = Recorder::new(services.session());
     services
         .editor_events
@@ -313,23 +288,22 @@ fn build_player_route_starts_a_job_with_processors_around_it() {
     assert!(!after[0]["errors"].as_array().unwrap().is_empty());
     let built = built.lock().unwrap();
     assert_eq!(built.len(), 1);
-    let options = &built[0].options;
     assert_eq!(
-        options.output_path.as_deref(),
-        Some(std::path::Path::new("artifacts/player"))
-    );
-    assert_eq!(options.startup_node_asset.as_deref(), Some("assets/start.acacia"));
-    assert_eq!(options.aot, Some(true));
-    assert_eq!(
-        options.role,
-        acacia_asset::RuntimeRole::Server,
-        "a server role request builds the server player"
+        built[0],
+        serde_json::json!({
+            "target": "web",
+            "profile": "dev",
+            "role": "server",
+            "outputPath": "artifacts/player",
+            "startupNodeAsset": "assets/start.acacia",
+            "aot": true,
+        }),
+        "the worker builds what the request named"
     );
     let ended = services.session().borrow().job(job).expect("the job");
     assert_eq!(ended.status, EditorJobStatus::Failed);
     assert_eq!(
-        ended.message,
-        acacia_editor::project::PlatformBuildError::NonZeroExit { code: Some(1) }.to_string(),
+        ended.message, BUILD_FAILURE,
         "whoever follows the job learns why it failed"
     );
     services.shutdown_with_host();
@@ -356,9 +330,7 @@ fn build_player_pipeline_async_enforces_package_and_starts_a_job() {
     let services = crate::editor_services::fixture::services_for_session(EditorSession::from_state(state));
     services
         .background
-        .set_platform_builder(std::sync::Arc::new(FailingPlayerBuilder {
-            built: std::sync::Arc::default(),
-        }));
+        .set_route_runner(failing_builds(&std::sync::Arc::default()));
     let host = acacia_editor::host::EditorHost::new();
     let metrics = crate::render_coordinator::tick::EditorSurfaceMetrics {
         world: None,

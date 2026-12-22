@@ -16,17 +16,17 @@ pub enum RouteArgumentError {
         argument: &'static str,
         expected: &'static str,
     },
-    /// An argument the route takes on the command line and not in the editor.
-    CommandLineArgument {
-        api: &'static str,
-        argument: &'static str,
-    },
     NotLive {
         api: &'static str,
     },
     MissingActiveToolViewportId,
     InvalidActiveToolValue,
     InvalidBuildSelection,
+    InvalidBuildArguments(serde_json::Error),
+    InvalidBuildProfileId,
+    BuildProfileOverride,
+    CleanBuildUnsupported,
+    RunOverridesBuildProfile,
     InvalidBuildProfile(serde_json::Error),
     InvalidBuildOptions(serde_json::Error),
     InvalidPlayAction {
@@ -74,9 +74,6 @@ impl fmt::Display for RouteArgumentError {
                 argument,
                 expected,
             } => write!(f, "Route '{api}' needs argument '{argument}' to be {expected}."),
-            Self::CommandLineArgument { api, argument } => {
-                write!(f, "Route '{api}' takes argument '{argument}' only on the command line.")
-            }
             Self::NotLive { api } => write!(f, "The editor services do not serve route '{api}'."),
             Self::MissingActiveToolViewportId => write!(f, "ActiveTool requires a non-empty viewport 'id'."),
             Self::InvalidActiveToolValue => write!(f, "ActiveTool 'value' must be a non-empty tool id."),
@@ -85,6 +82,18 @@ impl fmt::Display for RouteArgumentError {
                  (exactly one nonempty id or profile object, with optional options) \
                  or direct player build arguments.",
             ),
+            Self::InvalidBuildArguments(source) => write!(f, "Invalid build arguments: {source}"),
+            Self::InvalidBuildProfileId => {
+                f.write_str("Build profile ids must end in -dev or -release, then -server for the server.")
+            }
+            Self::BuildProfileOverride => f.write_str(
+                "A build profile may override only the output path, startup node and AOT choice of its \
+                 target's platform profile.",
+            ),
+            Self::CleanBuildUnsupported => f.write_str("Clean builds are not supported by this build service."),
+            Self::RunOverridesBuildProfile => {
+                f.write_str("Run does not accept player profile overrides; build the profile separately.")
+            }
             Self::InvalidBuildProfile(source) => write!(f, "Invalid build profile: {source}"),
             Self::InvalidBuildOptions(source) => write!(f, "Invalid build options: {source}"),
             Self::InvalidPlayAction { action } => {
@@ -138,7 +147,9 @@ impl fmt::Display for RouteArgumentError {
 impl std::error::Error for RouteArgumentError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::InvalidBuildProfile(source) | Self::InvalidBuildOptions(source) => Some(source),
+            Self::InvalidBuildArguments(source)
+            | Self::InvalidBuildProfile(source)
+            | Self::InvalidBuildOptions(source) => Some(source),
             _ => None,
         }
     }

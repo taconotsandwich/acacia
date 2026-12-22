@@ -4,7 +4,6 @@ pub mod api {
     pub const PROJECT_BUILD: &str = "Acacia.Project.Build";
     pub const EDITOR_SESSION_LIGHTING_BAKE_REFLECTIONS: &str = "Acacia.Editor.Session.Lighting.BakeReflections";
     pub const PROJECT_LIGHTING_BAKE: &str = "Acacia.Project.Lighting.Bake";
-    pub const PROJECT_CLEAN: &str = "Acacia.Project.Clean";
     pub const EDITOR_SESSION_VIEWPORT_RENDER_FRAME: &str = "Acacia.Editor.Session.Viewport.RenderFrame";
     pub const EDITOR_SESSION_GAME_VIEW_RENDER_FRAME: &str = "Acacia.Editor.Session.GameView.RenderFrame";
     pub const EDITOR_WINDOW_GAME_VIEW_PLAY: &str = "Acacia.Editor.Window.GameView.Play";
@@ -31,17 +30,15 @@ pub static ROUTES: &[RouteSpec] = &[
         description: "Build the project's C# scripts.",
         arguments: &[],
         result: concat!(
-            "object { message: string, outputDir?: string | null, ",
-            "scriptAssembly?: string | null, behaviors?: list<string>, descriptorWarning?: string | null }"
+            "object { message: string, outputDir: string | null, ",
+            "scriptAssembly: string | null, behaviors: list<string>, descriptorWarning: string | null }"
         ),
         refresh: &[RefreshTarget::Scripts],
         notes: &[
-            "A run waits for the build and ends with the message it ended with; cancelling the run stops the build. \
-             Code in the editor's process gets the run job to observe at once, as jobId. A failure carries the \
-             dotnet diagnostics in the error message. Requires the dotnet toolchain.",
-            "The `acacia` command line builds in its own process and answers the message with the output folder, \
-             the script assembly, the full names of the script behaviors and the descriptor warning; its stages go \
-             to stderr, and cancelling it stops the build.",
+            "A run waits for the build and ends with its message, the output folder, the script assembly, the full \
+             names of the script behaviors and the descriptor warning; cancelling the run stops the build. Code in \
+             the editor's process gets the run job to observe at once, as jobId. A failure carries the dotnet \
+             diagnostics in the error message. Requires the dotnet toolchain.",
         ],
         route: Route::Live(LiveRoute::BuildScripts),
     },
@@ -81,11 +78,8 @@ pub static ROUTES: &[RouteSpec] = &[
             RefreshTarget::Scripts,
         ],
         notes: &[
-            "Pass either direct player build arguments (target, profile string, role, outputPath, \
-             startupNodeAsset, aot) or a pipeline request (exactly one of id or profile object, \
-             plus optional options).",
-            "The `acacia build` command line takes only the direct arguments; it runs the build in its \
-             own process and returns the BuildReport.",
+            "Pass either direct player build arguments (every argument but id and options, with a profile \
+             string) or a pipeline request (exactly one of id or profile object, plus optional options).",
             "Long-running: invokes the cargo + dotnet toolchains as a subprocess. A run waits for the build, ends with \
              its BuildReport and stops the build when it is cancelled, whatever waitForCompletion says. Code in the \
              editor's process gets the run job to observe at once, as jobId, from a direct build or a pipeline request \
@@ -128,7 +122,7 @@ pub static ROUTES: &[RouteSpec] = &[
                 required: false,
                 description: concat!(
                     "The scene's .acacia node file, absolute or relative to the project; ",
-                    "the command line needs it. Command line only."
+                    "omitted bakes the world open in the editor, and fails where no editor is open."
                 ),
             },
             RouteArgument {
@@ -141,61 +135,14 @@ pub static ROUTES: &[RouteSpec] = &[
                 ),
             },
         ],
-        result: "object { message: string, written?: list<string>, warnings?: list<string> }",
+        result: "object { message: string, written: list<string>, warnings: list<string> }",
         refresh: &[RefreshTarget::Jobs, RefreshTarget::Console],
         notes: &[
-            "A run waits for the bake and ends with the message it ended with, with each phase it passes as a \
-             job.progress event; cancelling the run cancels the bake. Code in the editor's process gets the run job \
-             to observe at once, as jobId.",
-            "The `acacia build lighting` command line bakes the scene in its own process and answers the message with \
-             the files it wrote and the warnings it raised.",
+            "A run waits for the bake and ends with its message, the files it wrote and the warnings it raised, with \
+             each phase it passes as a job.progress event; cancelling the run cancels the bake. Code in the editor's \
+             process gets the run job to observe at once, as jobId.",
         ],
         route: Route::Live(LiveRoute::BakeSceneLighting),
-    },
-    RouteSpec {
-        constant: "PROJECT_CLEAN",
-        api: api::PROJECT_CLEAN,
-        kind: RouteKind::Command,
-        scope: RouteScope::Project,
-        agent: true,
-        requirements: &[RouteRequirement::OpenProject],
-        description: "Remove the products and caches of a project's builds.",
-        arguments: &[
-            RouteArgument {
-                name: "id",
-                ty: "string",
-                required: false,
-                description: concat!(
-                    "Canonical target-dev or target-release profile id, with a -server suffix for the server. ",
-                    "The editor requires it."
-                ),
-            },
-            RouteArgument {
-                name: "role",
-                ty: "string",
-                required: false,
-                description: "Clean only this role: 'client' or 'server'. Command line only.",
-            },
-            RouteArgument {
-                name: "target",
-                ty: "string",
-                required: false,
-                description: "Clean only this target platform. Command line only.",
-            },
-            RouteArgument {
-                name: "profile",
-                ty: "string",
-                required: false,
-                description: "Clean only this build profile: 'dev' or 'release'. Command line only.",
-            },
-        ],
-        result: "command result",
-        refresh: &[RefreshTarget::Project, RefreshTarget::Console],
-        notes: &[concat!(
-            "The `acacia clean` command line takes either an id or any of role, target and profile, ",
-            "cleans everything when given none, and returns object { removed: list<string> }, the removed paths."
-        )],
-        route: Route::Live(LiveRoute::BuildPipelineClean),
     },
     RouteSpec {
         constant: "EDITOR_SESSION_VIEWPORT_RENDER_FRAME",
@@ -426,33 +373,32 @@ const PLAYER_BUILD_ARGUMENTS: &[RouteArgument] = &[
         name: "host",
         ty: "string",
         required: false,
-        description: "Host profile of the project's [build.host.<name>] tables. Command line only.",
+        description: "Host profile of the project's [build.host.<name>] tables.",
     },
     RouteArgument {
         name: "managedMode",
         ty: "string",
         required: false,
-        description: "Managed scripting runtime: 'coreclr' or 'nativeaot'. Command line only.",
+        description: "Managed scripting runtime: 'coreclr' or 'nativeaot'.",
     },
     RouteArgument {
         name: "sizeReport",
         ty: "bool",
         required: false,
-        description: "Report the bundle's size by category and group. Command line only.",
+        description: "Report the bundle's size by category and group.",
     },
     RouteArgument {
         name: "sizeReference",
         ty: "integer",
         required: false,
-        description: "Size in bytes the size report compares the bundle with; asks for the report too. \
-                      Command line only.",
+        description: "Size in bytes the size report compares the bundle with; asks for the report too.",
     },
     RouteArgument {
         name: "importCacheRetry",
         ty: "string",
         required: false,
         description: "Whether an import that fails on a cache entry clears it and runs again: 'once' or \
-                      'off'. Command line only.",
+                      'off'.",
     },
 ];
 

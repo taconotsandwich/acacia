@@ -69,6 +69,7 @@ fn a_source_takes_no_paths_and_a_force_takes_paths() {
     let project = project();
     for arguments in [
         json!({"source":"model.glb","paths":["assets/a.png"]}),
+        json!({"paths":[]}),
         json!({"force":true}),
         json!({"source":"model.glb","force":true}),
     ] {

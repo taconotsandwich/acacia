@@ -93,8 +93,52 @@ fn registry_resolves_live_host_managed_and_missing_routes() {
     ));
     assert!(matches!(
         resolve_control_route_json(r#"{"api":"Acacia.Project.Check","arguments":{}}"#),
-        Ok(ControlRoute::Missing)
+        Ok(ControlRoute::Worker(spec)) if spec.api == api::PROJECT_CHECK
     ));
+}
+
+#[test]
+fn a_bake_or_import_goes_to_a_worker_for_what_only_the_command_line_does() {
+    let resolved = |api: &str, arguments: &str| {
+        let line = format!(r#"{{"api":"{api}","arguments":{arguments}}}"#);
+        resolve_control_route_json(&line).unwrap()
+    };
+    let bake = api::PROJECT_LIGHTING_BAKE;
+    for arguments in ["{}", r#"{"profile":"fast.acaciadata"}"#, r#"{"scene":null}"#] {
+        assert!(
+            matches!(resolved(bake, arguments), ControlRoute::Live(_)),
+            "{arguments}: the open world is the editor's"
+        );
+    }
+    let scene = resolved(bake, r#"{"scene":"assets/room.acacia"}"#);
+    assert!(matches!(scene, ControlRoute::Worker(spec) if spec.api == bake));
+
+    let import = api::PROJECT_IMPORT;
+    for arguments in [
+        r#"{"paths":["assets/a.txt"]}"#,
+        r#"{"paths":[]}"#,
+        r#"{"paths":["assets/a.txt"],"force":true}"#,
+    ] {
+        assert!(
+            matches!(resolved(import, arguments), ControlRoute::Host(_)),
+            "{arguments}"
+        );
+    }
+    for arguments in [
+        "{}",
+        r#"{"target":"web"}"#,
+        r#"{"role":"server"}"#,
+        r#"{"source":"pack.zip"}"#,
+        r#"{"publishBaseline":true}"#,
+        r#"{"importCacheRetry":"off"}"#,
+        r#"{"paths":["assets/a.txt"],"target":"web"}"#,
+    ] {
+        let route = resolved(import, arguments);
+        assert!(
+            matches!(route, ControlRoute::Worker(spec) if spec.api == import),
+            "{arguments}"
+        );
+    }
 }
 
 #[test]
@@ -267,10 +311,16 @@ fn game_input_routes_reject_input_outside_play_and_report_idle_state() {
 mod profiler_targets;
 
 #[test]
-fn build_pipeline_clean_checks_project_state_and_the_profile_id() {
+fn a_worker_route_needs_an_open_project() {
     crate::initialize_editor_registry();
     let services = crate::editor_services::fixture::services_for_session(EditorSession::new());
-    let response = services.build_pipeline_clean(acacia_editor_protocol::build::BuildProfileId("linux-dev".into()));
+    let metrics = crate::render_coordinator::tick::EditorSurfaceMetrics {
+        world: None,
+        asset_preview: None,
+        game_view: None,
+    };
+    let request = EditorHostRequest::new(api::PROJECT_CLEAN).with_argument("id", "linux-dev".into());
+    let response = services.dispatch(&acacia_editor::host::EditorHost::new(), metrics, &request);
     assert_eq!(
         response.error.as_ref().map(|error| &error.kind),
         Some(&EditorHostErrorKind::State),

@@ -35,6 +35,7 @@ mod overlays;
 mod package_routes;
 mod panel_providers;
 mod player_build;
+mod project_route;
 pub(crate) mod rust_extensions;
 mod settings_pages;
 mod tools;

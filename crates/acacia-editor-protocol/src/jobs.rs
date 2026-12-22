@@ -208,6 +208,16 @@ impl JobStore {
         Some(job)
     }
 
+    /// The whole result in a job's record, from its artifact when the record
+    /// holds only the start of it.
+    pub fn result(project: &Path, id: &str) -> Option<Value> {
+        let result = Self::read(project, id)?.result?;
+        match result["artifact"].as_str().filter(|_| result["truncated"] == true) {
+            Some(artifact) => serde_json::from_slice(&fs::read(artifact_path(project, artifact)?).ok()?).ok(),
+            None => Some(result),
+        }
+    }
+
     /// One page of a result too large to hand back whole.
     pub fn read_artifact(project: Option<&Path>, args: Value) -> Result<Value, RouteError> {
         #[derive(Deserialize)]

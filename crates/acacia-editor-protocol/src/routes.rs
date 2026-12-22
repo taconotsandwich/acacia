@@ -130,7 +130,6 @@ impl RouteKind {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum LiveRoute {
     BuildPlayer,
-    BuildPipelineClean,
     ViewportRenderFrame,
     GameViewRenderFrame,
     GameViewPlay,

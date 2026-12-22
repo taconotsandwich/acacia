@@ -232,6 +232,24 @@ pub struct BuildReport {
     pub bundle_size: Option<BundleSizeSummary>,
 }
 
+/// What a lighting bake wrote and what it warned of.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LightingBakeReport {
+    pub message: String,
+    pub written: Vec<String>,
+    pub warnings: Vec<String>,
+}
+
+impl From<LightingBakeReport> for serde_json::Value {
+    fn from(report: LightingBakeReport) -> Self {
+        serde_json::json!({
+            "message": report.message,
+            "written": report.written,
+            "warnings": report.warnings,
+        })
+    }
+}
+
 mod duration_millis {
     use super::*;
     use serde::{Deserializer, Serializer, de::Error};
@@ -256,14 +274,33 @@ pub struct BuildRequest {
     pub options: BuildOptions,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+/// A build by its parts. What is left out takes the project's or the
+/// machine's default.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
 pub struct DirectBuildRequest {
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub target: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub profile: Option<String>,
-    pub role: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub role: Option<RuntimeRole>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub output_path: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub startup_node_asset: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub aot: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub host: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub managed_mode: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub size_report: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub size_reference: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub import_cache_retry: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -272,47 +309,14 @@ pub enum PlayerBuildCall {
     Direct(DirectBuildRequest),
 }
 
-/// Refuse the arguments `names` lists, which a route takes on the command line
-/// and the editor has no use for.
-pub fn refuse_command_line_arguments(
-    api: &'static str,
-    arguments: &std::collections::BTreeMap<String, crate::EditorHostValue>,
-    names: &[&'static str],
-) -> Result<(), crate::routes::RouteArgumentError> {
-    let given = |name: &str| !matches!(arguments.get(name), None | Some(crate::EditorHostValue::Null));
-    match names.iter().copied().find(|name| given(name)) {
-        Some(argument) => Err(crate::routes::RouteArgumentError::CommandLineArgument { api, argument }),
-        None => Ok(()),
-    }
-}
-
-impl BuildProfileId {
-    /// The one profile the editor's clean removes.
-    pub(crate) fn parse_clean(
-        api: &'static str,
-        arguments: &std::collections::BTreeMap<String, crate::EditorHostValue>,
-    ) -> Result<Self, crate::routes::RouteArgumentError> {
-        refuse_command_line_arguments(api, arguments, &["role", "target", "profile"])?;
-        Self::parse_argument(arguments)
-    }
-
-    /// The profile id a route names in its `id` argument.
-    fn parse_argument(
-        arguments: &std::collections::BTreeMap<String, crate::EditorHostValue>,
-    ) -> Result<Self, crate::routes::RouteArgumentError> {
-        match arguments.get("id") {
-            Some(crate::EditorHostValue::String(id)) if !id.trim().is_empty() => Ok(Self(id.clone())),
-            _ => Err(crate::routes::RouteArgumentError::InvalidBuildSelection),
-        }
-    }
-}
-
 impl BuildRequest {
     pub(crate) fn parse(
         arguments: &std::collections::BTreeMap<String, crate::EditorHostValue>,
     ) -> Result<Self, crate::routes::RouteArgumentError> {
         let selection = match (arguments.get("id"), arguments.get("profile")) {
-            (Some(_), None) => BuildSelection::Id(BuildProfileId::parse_argument(arguments)?),
+            (Some(crate::EditorHostValue::String(id)), None) if !id.trim().is_empty() => {
+                BuildSelection::Id(BuildProfileId(id.clone()))
+            }
             (None, Some(profile)) => {
                 let value =
                     serde_json::to_value(profile).map_err(crate::routes::RouteArgumentError::InvalidBuildProfile)?;
@@ -332,64 +336,93 @@ impl BuildRequest {
         };
         Ok(Self { selection, options })
     }
+
+    /// The build this asks for, by its parts. A build that runs its player is
+    /// one of a profile, with no parts of its own.
+    pub fn direct(self) -> Result<DirectBuildRequest, crate::routes::RouteArgumentError> {
+        use crate::routes::RouteArgumentError;
+        if self.options.clean {
+            return Err(RouteArgumentError::CleanBuildUnsupported);
+        }
+        let build = self.selection.direct()?;
+        let overridden = build.output_path.is_some() || build.startup_node_asset.is_some() || build.aot.is_some();
+        if self.options.run_after_build && overridden {
+            return Err(RouteArgumentError::RunOverridesBuildProfile);
+        }
+        Ok(build)
+    }
+}
+
+impl BuildSelection {
+    /// The build this selects, by its parts. A profile object may override only
+    /// the output path, startup node and AOT choice of its target's platform
+    /// profile.
+    fn direct(self) -> Result<DirectBuildRequest, crate::routes::RouteArgumentError> {
+        use crate::routes::RouteArgumentError;
+        let profile = match self {
+            Self::Id(id) => {
+                let (target, configuration, role) =
+                    build_profile_parts(&id).ok_or(RouteArgumentError::InvalidBuildProfileId)?;
+                return Ok(DirectBuildRequest {
+                    target: Some(target.to_owned()),
+                    profile: Some(configuration.profile().to_owned()),
+                    role: Some(role),
+                    ..DirectBuildRequest::default()
+                });
+            }
+            Self::Profile(profile) => profile,
+        };
+        let platform = BuildProfile {
+            output_path: profile.output_path.clone(),
+            startup_node_asset: profile.startup_node_asset.clone(),
+            aot: profile.aot,
+            ..BuildProfile::platform(
+                profile.target,
+                profile.configuration,
+                profile.role,
+                profile.name.clone(),
+            )
+        };
+        if profile != platform {
+            return Err(RouteArgumentError::BuildProfileOverride);
+        }
+        let given = |value: String| (!value.is_empty()).then_some(value);
+        Ok(DirectBuildRequest {
+            target: Some(profile.target.token().to_owned()),
+            profile: Some(profile.configuration.profile().to_owned()),
+            role: Some(profile.role),
+            output_path: given(profile.output_path),
+            startup_node_asset: given(profile.startup_node_asset),
+            aot: profile.aot,
+            ..DirectBuildRequest::default()
+        })
+    }
 }
 
 impl PlayerBuildCall {
-    pub(crate) fn parse(
-        api: &'static str,
+    /// The build the arguments of the build route ask for, once they have the
+    /// types the route declares.
+    pub fn parse(
         arguments: &std::collections::BTreeMap<String, crate::EditorHostValue>,
     ) -> Result<Self, crate::routes::RouteArgumentError> {
         use crate::{EditorHostValue, routes::RouteArgumentError};
-        refuse_command_line_arguments(
-            api,
-            arguments,
-            &["host", "managedMode", "sizeReport", "sizeReference", "importCacheRetry"],
-        )?;
-        let profile = arguments.get("profile");
-        let pipeline_keys = arguments.contains_key("id")
-            || arguments.contains_key("options")
-            || matches!(profile, Some(EditorHostValue::Object(_)));
-        let direct_keys = ["target", "role", "outputPath", "startupNodeAsset", "aot"]
-            .into_iter()
-            .any(|key| arguments.contains_key(key))
-            || matches!(profile, Some(EditorHostValue::String(_)));
-        if pipeline_keys && direct_keys {
-            return Err(RouteArgumentError::InvalidBuildSelection);
-        }
-        if pipeline_keys {
+        let pipeline = |name: &str, value: &EditorHostValue| match name {
+            "id" | "options" => true,
+            _ => name == "profile" && matches!(value, EditorHostValue::Object(_)),
+        };
+        if arguments.iter().any(|(name, value)| pipeline(name, value)) {
+            let direct = |(name, value): (&String, &EditorHostValue)| {
+                !pipeline(name, value) && !matches!(value, EditorHostValue::Null)
+            };
+            if arguments.iter().any(direct) {
+                return Err(RouteArgumentError::InvalidBuildSelection);
+            }
             return BuildRequest::parse(arguments).map(Self::Pipeline);
         }
-        let profile = match profile {
-            None | Some(EditorHostValue::Null) => None,
-            Some(EditorHostValue::String(value)) => Some(value.clone()),
-            Some(_) => return Err(RouteArgumentError::InvalidBuildSelection),
-        };
-        let optional_string = |name: &'static str| -> Result<Option<String>, RouteArgumentError> {
-            match arguments.get(name) {
-                None | Some(EditorHostValue::Null) => Ok(None),
-                Some(EditorHostValue::String(value)) => Ok(Some(value.clone())),
-                Some(_) => Err(RouteArgumentError::ExpectedStringArgument { argument: name }),
-            }
-        };
-        let aot = match arguments.get("aot") {
-            None | Some(EditorHostValue::Null) => None,
-            Some(EditorHostValue::Bool(value)) => Some(*value),
-            Some(_) => {
-                return Err(RouteArgumentError::InvalidArgumentType {
-                    api,
-                    argument: "aot",
-                    expected: "bool",
-                });
-            }
-        };
-        Ok(Self::Direct(DirectBuildRequest {
-            target: optional_string("target")?,
-            profile,
-            role: optional_string("role")?,
-            output_path: optional_string("outputPath")?,
-            startup_node_asset: optional_string("startupNodeAsset")?,
-            aot,
-        }))
+        serde_json::to_value(arguments)
+            .and_then(serde_json::from_value)
+            .map(Self::Direct)
+            .map_err(RouteArgumentError::InvalidBuildArguments)
     }
 }
 

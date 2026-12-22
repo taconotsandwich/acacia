@@ -428,6 +428,22 @@ fn materials_bake_as_their_base_colour_and_emission() {
 }
 
 #[test]
+fn a_scene_with_nothing_to_bake_says_so() {
+    let project = tempfile::tempdir().unwrap();
+    let scene = project.path().join("room.acacia");
+    let source = scene_source();
+    let (probes, _) = source.split_once("[node.components.ProbeVolume]").unwrap();
+    std::fs::write(&scene, probes).unwrap();
+    let profile = LightingBakeProfile::default();
+    let bake = bake_scene_lighting(project.path(), &scene, &profile, &crate::BakeControl::default()).unwrap();
+    assert_eq!(bake.paths().count(), 0);
+    assert_eq!(
+        bake.warnings,
+        ["The scene has no enabled probe volumes or lightmap targets; nothing was baked."]
+    );
+}
+
+#[test]
 fn a_saved_scene_bakes_its_enabled_volumes_beside_it() {
     let project = tempfile::tempdir().unwrap();
     let scene = project.path().join("scenes/room.acacia");
@@ -452,6 +468,7 @@ fn a_saved_scene_bakes_its_enabled_volumes_beside_it() {
         assert_eq!(probe.l1, [Vec3::ZERO; 3]);
         assert_eq!(probe.validity, 1.0);
     }
+    assert!(bake.paths().eq([volume.path.as_path()]));
     bake.write().unwrap();
     let written = std::fs::read(&volume.path).unwrap();
     assert_eq!(

@@ -1,5 +1,6 @@
 use crate::session::EditorSession;
-use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse, routes::BuildRoute};
+use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse, EditorHostValue, routes::BuildRoute};
+use serde_json::json;
 
 #[path = "build/scripts.rs"]
 mod scripts;
@@ -26,6 +27,8 @@ impl EditorSession {
             Ok(name) => name,
             Err(response) => return response,
         };
-        command_response(self.create_script_asset(&name), None)
+        let (result, path) = self.create_script_asset(&name);
+        let value = path.map(|path| EditorHostValue::from_json(json!({"path":path})));
+        command_response(result, value)
     }
 }

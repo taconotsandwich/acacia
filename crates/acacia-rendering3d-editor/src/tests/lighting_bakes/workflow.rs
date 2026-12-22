@@ -1,5 +1,6 @@
 use super::*;
 use acacia_editor::session::{EditorJobSnapshot, EditorJobStatus};
+use serde_json::json;
 use std::time::{Duration, Instant};
 
 /// A scene bake reads the saved world from disk, so it needs no World View.
@@ -81,6 +82,10 @@ fn saved_scene_worker_reports_progress_and_publishes_canonical_source_without_wo
     assert!(progress, "the real worker reaches the publishing progress boundary");
     assert!(job.message.contains("1 baked lighting"), "{job:?}");
     let path = output(project.path());
+    assert_eq!(
+        job.result,
+        Some(json!({"message":job.message,"written":[path],"warnings":[]}))
+    );
     assert_eq!(path.extension().unwrap(), "acaciadata");
     assert!(path.is_file());
     let data = ProbeVolumeData::from_source(&std::fs::read_to_string(path).unwrap()).unwrap();

@@ -13,6 +13,8 @@ use wait_timeout::ChildExt;
 
 #[cfg(all(feature = "acacia-agent", feature = "acacia-navigation3d"))]
 mod agent_tasks;
+#[cfg(feature = "build")]
+mod project_routes;
 mod reviewed;
 
 /// Hosts load the managed editor on the pinned SDK, so the first one started
@@ -26,11 +28,17 @@ fn prepare_pinned_dotnet_sdk() {
 }
 
 fn run(project: &Path, arguments: &[&str]) -> Output {
+    run_command(
+        Command::new(env!("CARGO_BIN_EXE_acacia")).current_dir(project),
+        arguments,
+    )
+}
+
+fn run_command(command: &mut Command, arguments: &[&str]) -> Output {
     prepare_pinned_dotnet_sdk();
     let stdout = tempfile::tempfile().unwrap();
     let stderr = tempfile::tempfile().unwrap();
-    let mut child = Command::new(env!("CARGO_BIN_EXE_acacia"))
-        .current_dir(project)
+    let mut child = command
         .args(arguments)
         .stdin(Stdio::null())
         .stdout(stdout.try_clone().unwrap())

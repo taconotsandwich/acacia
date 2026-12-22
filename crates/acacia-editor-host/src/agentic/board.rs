@@ -165,6 +165,14 @@ impl Board {
         }
     }
 
+    /// Record `id` as it is shown, over what another process left in its record.
+    pub(super) fn record_again(&self, id: &str, project: Option<&Path>) {
+        let job = self.jobs().get(id).cloned();
+        if let Some(job) = job {
+            self.record(&job, project);
+        }
+    }
+
     /// Keep the whole of a result too large to hand back, when the project can.
     pub(super) fn spill(&self, job: &str, part: u64, text: &str, project: Option<&Path>) -> Option<String> {
         self.with_store(project?, |store| store.write_artifact(job, part, text))

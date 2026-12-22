@@ -1,7 +1,9 @@
 use acacia_editor::host::EditorHost;
 use acacia_editor_protocol::EditorHostRequest;
+use acacia_editor_protocol::EditorHostValue;
 use acacia_editor_protocol::routes::{
-    LiveArguments, Route, RouteArgumentError, RouteSpec, route_spec, validate_argument_types, validate_live_arguments,
+    AssetsRoute, LiveArguments, LiveRoute, Route, RouteArgumentError, RouteSpec, route_spec, validate_argument_types,
+    validate_live_arguments,
 };
 use acacia_scripting_tools::RouteScope;
 
@@ -15,6 +17,8 @@ enum RouteHandler {
     Host,
     /// C# editor code.
     Managed,
+    /// A worker process of the `acacia` command line, under the build lease.
+    Worker,
 }
 
 /// What in an editor runs the route, or `None` when no editor runs it.
@@ -22,7 +26,26 @@ fn route_handler(spec: &RouteSpec) -> Option<RouteHandler> {
     match spec.route {
         Route::Live(_) => Some(RouteHandler::Live),
         Route::ManagedEditor(_) => Some(RouteHandler::Managed),
+        Route::Project(_) => Some(RouteHandler::Worker),
         _ => EditorHost::serves(spec).then_some(RouteHandler::Host),
+    }
+}
+
+/// Whether `arguments` ask for work of a route the editor otherwise does itself
+/// that only the command line can do. The editor bakes the scene it has open,
+/// and imports named assets for the machine it runs on.
+fn needs_worker(spec: &RouteSpec, request: &EditorHostRequest) -> bool {
+    let given = |name: &str| {
+        let value = request.arguments.get(name);
+        value.is_some_and(|value| !matches!(value, EditorHostValue::Null))
+    };
+    match spec.route {
+        Route::Live(LiveRoute::BakeSceneLighting) => given("scene"),
+        Route::Assets(AssetsRoute::AssetsEditorAssetsImport) => {
+            let of_the_command_line = ["target", "role", "source", "publishBaseline", "importCacheRetry"];
+            !given("paths") || of_the_command_line.into_iter().any(given)
+        }
+        _ => false,
     }
 }
 
@@ -40,7 +63,7 @@ fn serves_scope(services: &EditorServices, scope: RouteScope) -> bool {
 pub(crate) fn serves(services: &EditorServices, spec: &RouteSpec) -> bool {
     serves_scope(services, spec.scope)
         && match route_handler(spec) {
-            Some(RouteHandler::Live | RouteHandler::Host) => true,
+            Some(RouteHandler::Live | RouteHandler::Host | RouteHandler::Worker) => true,
             Some(RouteHandler::Managed) => services.uses_managed_extensions(),
             None => false,
         }
@@ -60,6 +83,7 @@ pub enum ControlRoute {
     Live(LiveArguments),
     Host(&'static RouteSpec),
     Managed,
+    Worker(&'static RouteSpec),
     Missing,
 }
 
@@ -67,7 +91,15 @@ pub fn resolve_control_route(request: &EditorHostRequest) -> Result<ControlRoute
     let Some(spec) = route_spec(&request.api) else {
         return Ok(ControlRoute::Missing);
     };
-    match route_handler(spec) {
+    let handler = if needs_worker(spec, request) {
+        Some(RouteHandler::Worker)
+    } else {
+        route_handler(spec)
+    };
+    match handler {
+        Some(RouteHandler::Worker) => {
+            validate_argument_types(spec, &request.arguments).map(|()| ControlRoute::Worker(spec))
+        }
         Some(RouteHandler::Host) => Ok(ControlRoute::Host(spec)),
         Some(RouteHandler::Live) => validate_live_arguments(spec, &request.arguments).map(ControlRoute::Live),
         Some(RouteHandler::Managed) => {

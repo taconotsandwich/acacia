@@ -56,3 +56,41 @@ fn a_script_build_that_is_cancelled_before_it_starts_ends_cancelled() {
     let job = JobStore::read(project.path(), reply.job_id.unwrap().as_str()).unwrap();
     assert_eq!(job.status, JobStatus::Cancelled);
 }
+
+#[test]
+fn a_script_is_created_without_an_editor_and_an_existing_one_is_refused() {
+    let project = project();
+    let root = project.path();
+    std::fs::write(
+        root.join("acacia.toml"),
+        "[project]\nname = 'scripted'\n[engine.packages]\nenabled = ['acacia-script-cs']\n",
+    )
+    .unwrap();
+    let create = || {
+        let arguments = json!({"name":"PlayerController"});
+        routes::run(api::PROJECT_SCRIPTS_CREATE, Some(root), arguments, Arc::default(), None).unwrap()
+    };
+    let reply = create();
+    assert!(reply.error.is_none(), "{:?}", reply.error);
+    let created = json!({"path":"assets/scripts/csharp/PlayerController.cs"});
+    assert_eq!(reply.value, Some(created.clone()));
+    let script = root.join("assets/scripts/csharp/PlayerController.cs");
+    assert!(
+        std::fs::read_to_string(&script)
+            .unwrap()
+            .contains("class PlayerController")
+    );
+    let job = JobStore::read(root, reply.job_id.unwrap().as_str()).unwrap();
+    assert_eq!(job.status, JobStatus::Succeeded);
+    assert_eq!(job.result, Some(json!({ "value": created })));
+
+    std::fs::write(&script, "edited").unwrap();
+    let reply = create();
+    assert!(reply.value.is_none());
+    let error = reply.error.unwrap().to_string();
+    assert!(error.contains("PlayerController.cs"), "{error}");
+    assert_eq!(std::fs::read_to_string(&script).unwrap(), "edited");
+    let job = JobStore::read(root, reply.job_id.unwrap().as_str()).unwrap();
+    assert_eq!(job.status, JobStatus::Failed);
+    assert_eq!(job.result, Some(json!({"error":{"code":"failed","message":error}})));
+}

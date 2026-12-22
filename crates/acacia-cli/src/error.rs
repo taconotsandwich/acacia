@@ -102,7 +102,7 @@ pub enum CliError {
     },
 
     #[cfg(feature = "import")]
-    #[error("an import takes paths or a source, not both, and a force only with paths")]
+    #[error("an import takes at least one path or a source, not both, and a force only with paths")]
     ImportSelection,
 
     #[cfg(feature = "lighting")]
@@ -142,6 +142,10 @@ pub enum CliError {
     #[cfg(feature = "build")]
     #[error("a build profile id ends in -dev or -release, with -server after it for the server")]
     CleanProfileId,
+
+    #[cfg(all(feature = "build", not(feature = "run")))]
+    #[error("this acacia was built without the players' run")]
+    RunUnsupported,
 
     #[error("a check needs a project, or a path, a source, or a DLC catalog and its base")]
     CheckInput,

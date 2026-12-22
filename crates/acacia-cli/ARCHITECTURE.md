@@ -13,8 +13,8 @@ Package: none. Zone: tooling.
 - Owns the commands no other crate holds: `check`, `doctor`, `pkg`, the
   node-file merge driver and `--watch`; serves the `Acacia.Project` routes
   `check`, `doctor`, `build`, `clean`, `run`, `test`, `pkg`, `import`, `lighting
-  bake` and, with `editor`, `scripts build` are the short forms of, and the
-  engine package routes, which have no command.
+  bake` are the short forms of, and the engine package and, with `editor`,
+  script routes, which have no command.
 - Holds no build, run, import, test, editor or MCP logic; `acacia-build`,
   `acacia-run`, `acacia-import-cli`, `acacia-test-runner`, `acacia-lightbake`,
   `acacia-editor-cli` and `acacia-editor-mcp` do, each behind a feature.
@@ -31,9 +31,9 @@ Package: none. Zone: tooling.
 | `new_project` | `cmd_new`: creates through `acacia_launcher::project::create_project`, so the project joins the launcher's list |
 | `pkg` | The Packages routes and the `acacia pkg` commands that are their short forms (`src/pkg/route.rs`: arguments, handlers, verbs); `PackageEntry`, one package of `packages.lock`; `src/pkg/override_path.rs` finds the machine-local override file; `engine_packages` serves the engine package list and set enabled routes |
 | `project_test` | `acacia test`: `TestAction` (`--suite cargo\|engine`) over `TestRunner`; the test list and test run routes, with `TestArguments` (`src/project_test/arguments.rs`) shared by both and built from the flags; `src/project_test/output.rs` and `src/project_test/reports.rs` write human, JSON, JSON Lines and JUnit results; hidden `test build` is the editor's image build and no route |
-| `import` | The import route (`ImportArguments`, `cmd_import`) over `acacia-import-cli`: every asset, the named `paths` or a model `source` to stage; `target`, `role`, `source`, `publishBaseline` and `importCacheRetry` are the command line's alone |
-| `bake_lighting` | `BuildAction`, the lighting bake route (`BakeArguments`, its `scene` the command line's alone) and `cmd_bake_lighting` over `acacia-lightbake` |
-| `scripts` | With `editor`, the script build route over `acacia_editor_cli::scripts`; stages go to stderr |
+| `import` | The import route (`ImportArguments`, `cmd_import`) over `acacia-import-cli`: every asset, the named `paths` or a model `source` to stage |
+| `bake_lighting` | `BuildAction`, the lighting bake route (`BakeArguments`) and `cmd_bake_lighting` over `acacia-lightbake` |
+| `scripts` | With `editor`, the script create and script build routes over `acacia_editor_cli::scripts`; build stages go to stderr |
 | `mcp` | `McpArgs` and `cmd_mcp`: the options of `acacia_editor_mcp::serve`, from flags or the `ACACIA_EDITOR_MCP_*` variables; the HTTP tokens come from the variables only |
 | `watch` | `Input`, `project_inputs` and `rerun_on_change` |
 | `merge_tool` | `cmd_merge_tool`: `three_way_merge` of node files for git |
@@ -83,8 +83,8 @@ Package: none. Zone: tooling.
    work, whose job ends `Cancelled`; the second ends the process. A cancelled
    build that leaves processes behind ends `Failed`. A cancelled test run keeps
    its report. Package commands heed the flag between steps.
-7. A test route prints as it works only in the `format` a command line names
-   (`Command line only.`). `test build` shares the process's one Ctrl-C flag.
+7. A test route prints as it works only in the `format` its caller names.
+   `test build` shares the process's one Ctrl-C flag.
 
 ## Dependencies
 
@@ -122,10 +122,11 @@ Package: none. Zone: tooling.
   routes' verbs and job records, Ctrl-C, trace, watch), `build_requests` (invalid
   build/host rejection), `editor_sessions` (`reviewed.rs` drives
   `tests/fixtures/editor_authoring`, `agent_tasks.rs` drives a session through
-  `acacia mcp`), `mcp` (stdio, HTTP, tokens, TLS, logging), `managed_sdk` (C#
-  package SDK pin), `pkg_install`, `project_test_process`, `network_manifest`,
-  `net_impairment_readiness`. Ignored, run by step: `import_workflows`,
-  `persistence` via `cli_support`, `managed_sdk::rust_inert`,
+  `acacia mcp`, `project_routes.rs` a session's workers), `mcp` (stdio, HTTP,
+  tokens, TLS, logging), `managed_sdk` (C# package SDK pin), `pkg_install`,
+  `project_test_process`, `network_manifest`, `net_impairment_readiness`.
+  Ignored, run by step: `import_workflows`, `persistence` via `cli_support`,
+  `managed_sdk::rust_inert`,
   `linux_editor_hierarchy` (virtual KWin Wayland + EIS), `android_export`,
   `ios_export`, `linux_export`, `web_export` via `export_support`,
   `nostd_export`, `server_images`.

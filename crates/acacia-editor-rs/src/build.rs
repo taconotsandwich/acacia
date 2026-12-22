@@ -1,6 +1,6 @@
 #[cfg(feature = "plugin")]
 use serde::Deserialize;
-use serde::de::DeserializeOwned;
+use serde::de::{DeserializeOwned, IgnoredAny};
 use serde_json::{Value, json};
 
 #[cfg(feature = "plugin")]
@@ -54,7 +54,8 @@ impl BuildPipeline {
         invoke(api::PROJECT_BUILD, json!({"profile": profile, "options": options}))
     }
     pub fn clean(id: &BuildProfileId) -> Result<(), BuildPipelineError> {
-        invoke(api::PROJECT_CLEAN, json!({"id": id}))
+        invoke::<IgnoredAny>(api::PROJECT_CLEAN, json!({"id": id}))?;
+        Ok(())
     }
 }
 
