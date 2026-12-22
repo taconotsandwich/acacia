@@ -107,6 +107,9 @@ Package: `acacia-rendering`. Zone: runtime.
     `execute_compute_dispatches` runs it, since the buffer may be
     destroyed in between; a failed dispatch leaves the ones after it
     queued.
+12. The script `GpuReadbackRequest` frees its data when dropped; its bytes
+    come as an iterator or, with `get_data_into`, in a vector the caller
+    reuses.
 
 ## Dependencies
 

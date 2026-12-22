@@ -4229,8 +4229,8 @@ acacia-gpu	Acacia.Engine	field	RuntimeTexture	wrap_mode		script
 acacia-gpu	Acacia.Engine	method	AsyncGpuReadback	request_texture	assoc|fallible	script
 acacia-gpu	Acacia.Engine	method	GpuReadbackRequest	done	self	script
 acacia-gpu	Acacia.Engine	method	GpuReadbackRequest	get_data	self|fallible	script
+acacia-gpu	Acacia.Engine	method	GpuReadbackRequest	get_data_into	self	script
 acacia-gpu	Acacia.Engine	method	GpuReadbackRequest	has_error	self	script
-acacia-gpu	Acacia.Engine	method	GpuReadbackRequest	release	self	script
 acacia-gpu	Acacia.Engine	method	TextureFormat	bytes_per_pixel	self	script
 acacia-gpu	Acacia.Engine	method	TextureFormat	supports_render_texture	self	script
 acacia-gpu	Acacia.Engine	method	TextureFormat	supports_runtime_texture	self	script

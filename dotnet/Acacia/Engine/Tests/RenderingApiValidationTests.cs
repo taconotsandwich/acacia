@@ -202,12 +202,17 @@ public class RenderingApiValidationTests
     [Fact]
     public void AsyncGpuReadback_RejectsMismatchedReadbackShapeBeforeNativeCall()
     {
-        var request = new GpuReadbackRequest(123, byteLength: 8);
+        var request = new GpuReadbackRequest(123, byteLength: 6);
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => request.GetData<int>(-1));
-        Assert.Throws<ArgumentException>(() => request.GetData<int>(1));
-        Assert.Throws<ArgumentException>(() => request.GetData<int>(new int[1]));
-        Assert.Throws<ArgumentException>(() => request.GetData<byte>(new byte[7]));
+        Assert.Throws<ArgumentException>(() => request.GetData<int>(new int[2]));
+        Assert.Throws<ArgumentException>(() => request.GetData<int>(new List<int>()));
+        Assert.Throws<ArgumentNullException>(() => request.GetData<short>((List<short>)null!));
+
+        request.Dispose();
+        Assert.False(request.Done);
+        Assert.False(request.HasError);
+        Assert.Throws<ObjectDisposedException>(() => request.GetData<short>(new short[3]));
+        Assert.Throws<ObjectDisposedException>(() => request.GetData<short>(new List<short>()));
 
         Assert.Throws<ArgumentNullException>(() => AsyncGpuReadback.Request((RenderTexture)null!));
         var rt = RenderTexture.WrapBorrowed(456);
