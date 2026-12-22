@@ -41,6 +41,7 @@ acacia-test = { path = "../acacia-test", default-features = false }
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
+thiserror.workspace = true
 web-time = "1.1.0"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]

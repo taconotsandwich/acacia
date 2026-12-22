@@ -1,6 +1,5 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
-    fmt,
     path::Path,
 };
 
@@ -12,50 +11,20 @@ use serde::Deserialize;
 
 use crate::{Host, HostError};
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum ManagedTestError {
-    Host(HostError),
-    InvalidDiscovery(serde_json::Error),
-    InvalidDescriptor(TestDescriptorError),
+    #[error("{0}")]
+    Host(#[from] HostError),
+    #[error("invalid managed test discovery: {0}")]
+    InvalidDiscovery(#[source] serde_json::Error),
+    #[error("{0}")]
+    InvalidDescriptor(#[from] TestDescriptorError),
+    #[error("managed discovery returned a non-C# test")]
     NonCsharpTest { id: String, language: TestLanguage },
+    #[error("duplicate managed test identity: {id}")]
     DuplicateIdentity { id: String },
-    InvalidProgress(serde_json::Error),
-}
-
-impl fmt::Display for ManagedTestError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Host(source) => fmt::Display::fmt(source, f),
-            Self::InvalidDiscovery(source) => write!(f, "invalid managed test discovery: {source}"),
-            Self::InvalidDescriptor(source) => fmt::Display::fmt(source, f),
-            Self::NonCsharpTest { .. } => f.write_str("managed discovery returned a non-C# test"),
-            Self::DuplicateIdentity { id } => write!(f, "duplicate managed test identity: {id}"),
-            Self::InvalidProgress(source) => write!(f, "invalid managed test progress: {source}"),
-        }
-    }
-}
-
-impl std::error::Error for ManagedTestError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Host(source) => Some(source),
-            Self::InvalidDiscovery(source) | Self::InvalidProgress(source) => Some(source),
-            Self::InvalidDescriptor(source) => Some(source),
-            Self::NonCsharpTest { .. } | Self::DuplicateIdentity { .. } => None,
-        }
-    }
-}
-
-impl From<HostError> for ManagedTestError {
-    fn from(source: HostError) -> Self {
-        Self::Host(source)
-    }
-}
-
-impl From<TestDescriptorError> for ManagedTestError {
-    fn from(source: TestDescriptorError) -> Self {
-        Self::InvalidDescriptor(source)
-    }
+    #[error("invalid managed test progress: {0}")]
+    InvalidProgress(#[source] serde_json::Error),
 }
 
 #[derive(Deserialize)]
