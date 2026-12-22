@@ -135,6 +135,7 @@ pub(crate) fn supports_windows(package: &str) -> Result<bool, CargoHackMatrixErr
         | "acacia-video-fixtures"
         | "acacia-video-import"
         | "acacia-water-shader-aot"
+        | "acacia-web-bundle-server"
         | "acacia-wgsl-minify"
         | "acacia-window-editor"
         | "acacia-world-view-integration"

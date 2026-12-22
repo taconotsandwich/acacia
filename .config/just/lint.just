@@ -308,6 +308,7 @@ _lint-runtime *args:
         -p acacia-water \
         -p acacia-water-ffi \
         -p acacia-water-shader-aot \
+        -p acacia-web-bundle-server \
         -p acacia-wgsl-minify \
         -p acacia-window \
         -p acacia-window-ffi \
