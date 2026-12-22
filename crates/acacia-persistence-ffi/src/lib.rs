@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::fmt;
 use std::mem::MaybeUninit;
 use std::sync::{Mutex, PoisonError};
 
@@ -70,21 +69,12 @@ fn options() -> Result<Options, StatusCode> {
 }
 
 /// Failure returned by [`reset_administrative_state`].
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum PersistenceResetError {
     /// The save async operation table lock was poisoned.
+    #[error("{detail}")]
     AsyncOpTablePoisoned { detail: String },
 }
-
-impl fmt::Display for PersistenceResetError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::AsyncOpTablePoisoned { detail } => f.write_str(detail),
-        }
-    }
-}
-
-impl std::error::Error for PersistenceResetError {}
 
 /// Drop every async operation handle, as leaving Play does. The store the
 /// runtime set stays: its owner is the runtime's install and shutdown.

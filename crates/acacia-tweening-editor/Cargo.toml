@@ -12,7 +12,7 @@ publish = false
 
 [features]
 # The preview's frames in the editor host's World View.
-host = ["dep:acacia-app", "dep:acacia-editor-host", "dep:acacia-editor-theme", "dep:thiserror"]
+host = ["dep:acacia-app", "dep:acacia-editor-host", "dep:acacia-editor-theme"]
 
 [dependencies]
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
@@ -30,7 +30,7 @@ acacia-ui-mount = { path = "../acacia-ui-mount" }
 acacia-value = { path = "../acacia-value" }
 glam.workspace = true
 serde_json.workspace = true
-thiserror = { workspace = true, optional = true }
+thiserror.workspace = true
 
 [dev-dependencies]
 acacia-editor = { path = "../acacia-editor", default-features = false, features = ["test-support", "import-worker-fixtures"] }

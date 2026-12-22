@@ -95,7 +95,7 @@ Package: `acacia-graph`. Zone: tooling.
 - `host`: `acacia-editor`, `acacia-editor-host`, `acacia-import`,
   `acacia-asset`, `acacia-api-desc`, `acacia-shader`, `serde_json`,
   `thiserror`, `toml`.
-- `inspector`: `acacia-editor-rs`, `serde_json`.
+- `inspector`: `acacia-editor-rs`, `serde_json`, `thiserror`.
   `shell`: `acacia-editor-ui`, the `acacia-ui-*` crates, `acacia-window`.
 - Dev: `acacia-node` and `acacia-paths`, for Play live-state route tests and
   the shared editor driver the integration tests include.

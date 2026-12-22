@@ -215,6 +215,7 @@ dependencies = [
  "glam",
  "hashbrown",
  "serde",
+ "thiserror",
  "uuid",
  "web-time",
 ]

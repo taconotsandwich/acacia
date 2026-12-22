@@ -13,45 +13,20 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use acacia_graph_editor::inspector_lines::{InspectorLine, InspectorRouteError, InspectorRoutes};
 
 /// Failure inspecting or driving behavior state through editor routes.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum BehaviorInspectorError {
-    Route(InspectorRouteError),
+    #[error("{0}")]
+    Route(#[from] InspectorRouteError),
+    #[error("A record has no payload")]
     MissingPayload,
-    DecodeBase64(base64::DecodeError),
-    DecodeRecord(acacia_binary::BinaryError),
-    EncodeCommand(acacia_binary::BinaryError),
-    DecodeDocument(serde_json::Error),
-}
-
-impl std::fmt::Display for BehaviorInspectorError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Route(source) => write!(f, "{source}"),
-            Self::MissingPayload => write!(f, "A record has no payload"),
-            Self::DecodeBase64(source) => write!(f, "{source}"),
-            Self::DecodeRecord(source) => write!(f, "{source}"),
-            Self::EncodeCommand(source) => write!(f, "{source}"),
-            Self::DecodeDocument(source) => write!(f, "{source}"),
-        }
-    }
-}
-
-impl std::error::Error for BehaviorInspectorError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Route(source) => Some(source),
-            Self::DecodeBase64(source) => Some(source),
-            Self::DecodeRecord(source) | Self::EncodeCommand(source) => Some(source),
-            Self::DecodeDocument(source) => Some(source),
-            Self::MissingPayload => None,
-        }
-    }
-}
-
-impl From<InspectorRouteError> for BehaviorInspectorError {
-    fn from(source: InspectorRouteError) -> Self {
-        Self::Route(source)
-    }
+    #[error("{0}")]
+    DecodeBase64(#[source] base64::DecodeError),
+    #[error("{0}")]
+    DecodeRecord(#[source] acacia_binary::BinaryError),
+    #[error("{0}")]
+    EncodeCommand(#[source] acacia_binary::BinaryError),
+    #[error("{0}")]
+    DecodeDocument(#[source] serde_json::Error),
 }
 
 const PLAY_INSPECTION_SESSION: &str = "Acacia.Editor.Session.Play.Session";

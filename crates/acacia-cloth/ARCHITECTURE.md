@@ -108,8 +108,8 @@ Package: `acacia-cloth`. Zone: runtime.
 
 - Always `glam`, `hashbrown`, `serde`. `runtime`: `acacia-core`,
   `acacia-ecs` (`dimension-3d`), `acacia-app`, `acacia-node`,
-  `acacia-api-desc`. `runtime-render`: `acacia-gpu`, `acacia-loader`,
-  `acacia-mesh`, `acacia-render3d`.
+  `acacia-api-desc`, `thiserror`. `runtime-render`: `acacia-gpu`,
+  `acacia-loader`, `acacia-mesh`, `acacia-render3d`.
 - Links no physics; its colliders are its own. The package still requires
   `acacia-rendering3d` and `acacia-physics3d` in `packages.toml`.
 - Dependents: `acacia` (re-exported as `cloth`) and `acacia-runtime`,

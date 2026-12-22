@@ -1267,6 +1267,7 @@ dependencies = [
  "base64 0.23.1",
  "linkme",
  "serde_json",
+ "thiserror 2.0.21",
  "uuid",
 ]
 
@@ -1574,6 +1575,7 @@ dependencies = [
  "proptest",
  "serde",
  "serde_json",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -3717,6 +3719,7 @@ dependencies = [
  "serde",
  "serde_json",
  "smallvec",
+ "thiserror 2.0.21",
  "tracing",
 ]
 
@@ -4082,6 +4085,7 @@ dependencies = [
  "acacia-storage",
  "serde_json",
  "tempfile",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -4099,6 +4103,7 @@ dependencies = [
  "hashbrown 0.17.1",
  "serde",
  "serde_json",
+ "thiserror 2.0.21",
  "toml",
  "uuid",
  "web-time",
@@ -4142,6 +4147,7 @@ dependencies = [
  "rapier2d",
  "rapier3d",
  "smallvec",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -6030,6 +6036,7 @@ dependencies = [
  "linkme",
  "serde_json",
  "tempfile",
+ "thiserror 2.0.21",
  "toml",
  "toml_edit",
  "uuid",
@@ -6090,6 +6097,7 @@ dependencies = [
  "serde",
  "serde_json",
  "smallvec",
+ "thiserror 2.0.21",
  "tracing",
  "uuid",
 ]

@@ -75,7 +75,7 @@ Package: `acacia-timeline`. Zone: tooling.
 - `acacia-tweening-editor`, `acacia-editor`, `acacia-editor-protocol`,
   `acacia-import`, `acacia-node` and `acacia-binary` (`authoring`),
   `acacia-curve`, `acacia-ui-controls`, `acacia-core`, `toml_edit`,
-  `linkme`.
+  `linkme`, `thiserror`.
 - `shell` adds `acacia-editor-host`, `acacia-editor-theme`,
   `acacia-editor-ui`, `acacia-ui-mount`,
   `acacia-ui-api`, `acacia-window`, and turns on

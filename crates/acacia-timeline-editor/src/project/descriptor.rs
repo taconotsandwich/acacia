@@ -1,4 +1,3 @@
-use std::fmt;
 use std::sync::{Arc, PoisonError, RwLock};
 
 use acacia_editor::project::{AssetFilesystemOperation, EditorProjectError};
@@ -11,11 +10,11 @@ use super::document::{
 use super::schema::{BUILTIN_TRACK_TYPES, is_retired_track_type, track_schema};
 
 /// Failure creating or editing a clip through a [`TimelineTrackDescriptor`].
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum TimelineTrackError {
-    UnknownField {
-        field: String,
-    },
+    #[error("no field '{field}'")]
+    UnknownField { field: String },
+    #[error("{reason}")]
     InvalidFieldValue {
         field: String,
         value: String,
@@ -23,16 +22,6 @@ pub enum TimelineTrackError {
     },
 }
 
-impl fmt::Display for TimelineTrackError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::UnknownField { field } => write!(f, "no field '{field}'"),
-            Self::InvalidFieldValue { reason, .. } => write!(f, "{reason}"),
-        }
-    }
-}
-
-impl std::error::Error for TimelineTrackError {}
 /// What a kind of track adds to the timeline. The document, the ruler,
 /// selection, move and trim gestures, markers and history hold for any track, so
 /// a descriptor supplies only what a clip of its track carries.

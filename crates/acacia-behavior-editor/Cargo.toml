@@ -26,6 +26,7 @@ graph = [
     "dep:base64",
     "dep:linkme",
     "dep:serde_json",
+    "dep:thiserror",
     "dep:uuid",
 ]
 
@@ -43,6 +44,7 @@ acacia-script-rs = { path = "../acacia-script-rs", default-features = false, fea
 base64 = { workspace = true, optional = true }
 linkme = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
+thiserror = { workspace = true, optional = true }
 uuid = { workspace = true, optional = true }
 
 [build-dependencies]

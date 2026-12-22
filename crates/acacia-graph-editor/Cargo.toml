@@ -26,6 +26,7 @@ host = [
 inspector = [
     "dep:acacia-editor-rs",
     "dep:serde_json",
+    "dep:thiserror",
 ]
 # The Graph panel and the graph New asset items in the editor shell, which the
 # editor app links.

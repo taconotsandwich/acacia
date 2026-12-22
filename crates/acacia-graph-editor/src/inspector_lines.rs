@@ -8,31 +8,14 @@ use acacia_editor_rs::{
 };
 
 /// Failure invoking an editor route from an inspector model.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum InspectorRouteError {
-    EditorContext(EditorContextError),
+    #[error("{0}")]
+    EditorContext(#[source] EditorContextError),
+    #[error("{0}")]
     ReplyMessage(String),
-    EncodeResponse(serde_json::Error),
-}
-
-impl std::fmt::Display for InspectorRouteError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::EditorContext(source) => write!(f, "{source}"),
-            Self::ReplyMessage(message) => write!(f, "{message}"),
-            Self::EncodeResponse(source) => write!(f, "{source}"),
-        }
-    }
-}
-
-impl std::error::Error for InspectorRouteError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::EditorContext(source) => Some(source),
-            Self::EncodeResponse(source) => Some(source),
-            Self::ReplyMessage(_) => None,
-        }
-    }
+    #[error("{0}")]
+    EncodeResponse(#[source] serde_json::Error),
 }
 
 pub type InspectorRoutes<'a> = &'a dyn Fn(&str, Value) -> Result<Value, InspectorRouteError>;
