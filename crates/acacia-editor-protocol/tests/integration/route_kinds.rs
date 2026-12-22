@@ -16,7 +16,7 @@ const LIVE_BOUND_ROUTES: usize = 15;
 
 /// Every `LiveRoute` variant; each one must be bound by exactly one spec.
 const LIVE_ROUTES: [LiveRoute; 15] = [
-    LiveRoute::BuildPipelineBuild,
+    LiveRoute::BuildPlayer,
     LiveRoute::ViewportRenderFrame,
     LiveRoute::GameViewRenderFrame,
     LiveRoute::GameViewPlay,

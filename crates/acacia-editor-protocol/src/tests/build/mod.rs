@@ -9,7 +9,7 @@ use serde_json::json;
 fn request(arguments: serde_json::Value) -> EditorHostRequest {
     EditorHostRequest {
         target: None,
-        api: crate::routes::api::BUILD_BUILD_PIPELINE_BUILD.into(),
+        api: crate::routes::api::BUILD_BUILD_PLAYER.into(),
         arguments: serde_json::from_value(arguments).unwrap(),
     }
 }
@@ -19,11 +19,11 @@ fn resolve_live_arguments(request: &EditorHostRequest) -> Result<LiveArguments, 
 }
 
 #[test]
-fn build_route_accepts_both_managed_overloads_and_rejects_ambiguous_requests() {
+fn build_route_accepts_pipeline_and_direct_requests_and_rejects_ambiguous_ones() {
     crate::initialize_editor_registry();
     let id = request(json!({"id": "linux-dev", "options": null}));
-    let LiveArguments::BuildPipelineBuild(parsed) = resolve_live_arguments(&id).unwrap() else {
-        panic!("build is not a live route");
+    let LiveArguments::BuildPlayer(PlayerBuildCall::Pipeline(parsed)) = resolve_live_arguments(&id).unwrap() else {
+        panic!("build is not a pipeline request");
     };
     assert_eq!(parsed.selection, BuildSelection::Id(BuildProfileId("linux-dev".into())));
     assert_eq!(parsed.options, BuildOptions::default());
@@ -39,20 +39,48 @@ fn build_route_accepts_both_managed_overloads_and_rejects_ambiguous_requests() {
     assert_eq!(value["role"], "server");
     assert_eq!(profile.id, BuildProfileId("macos-release-server".into()));
     let full = request(json!({"profile": value, "options": {"runAfterBuild": true}}));
-    let LiveArguments::BuildPipelineBuild(parsed) = resolve_live_arguments(&full).unwrap() else {
-        panic!("build is not a live route");
+    let LiveArguments::BuildPlayer(PlayerBuildCall::Pipeline(parsed)) = resolve_live_arguments(&full).unwrap() else {
+        panic!("build is not a pipeline request");
     };
     assert_eq!(parsed.selection, BuildSelection::Profile(profile));
     assert!(parsed.options.run_after_build);
     assert!(parsed.options.wait_for_completion);
+    let LiveArguments::BuildPlayer(PlayerBuildCall::Direct(empty)) =
+        resolve_live_arguments(&request(json!({}))).unwrap()
+    else {
+        panic!("empty build request must parse as direct");
+    };
+    assert_eq!(empty, DirectBuildRequest::default());
+    let direct = request(json!({
+        "target": "web",
+        "profile": "release",
+        "role": "server",
+        "outputPath": "artifacts/player",
+        "startupNodeAsset": "assets/start.acacia",
+        "aot": true,
+    }));
+    let LiveArguments::BuildPlayer(PlayerBuildCall::Direct(parsed)) = resolve_live_arguments(&direct).unwrap() else {
+        panic!("direct build request must parse as direct");
+    };
+    assert_eq!(parsed.target.as_deref(), Some("web"));
+    assert_eq!(parsed.profile.as_deref(), Some("release"));
+    assert_eq!(parsed.role.as_deref(), Some("server"));
+    assert_eq!(parsed.output_path.as_deref(), Some("artifacts/player"));
+    assert_eq!(parsed.startup_node_asset.as_deref(), Some("assets/start.acacia"));
+    assert_eq!(parsed.aot, Some(true));
     for value in [
-        json!({}),
         json!({"id": ""}),
         json!({"id": 3}),
+        json!({"id": null}),
         json!({"id": "linux-dev", "profile": {}}),
         json!({"id": "linux-dev", "options": {"unknown": true}}),
+        json!({"id": "linux-dev", "target": "web"}),
+        json!({"options": {}}),
+        json!({"profile": 3}),
+        json!({"target": 3}),
+        json!({"aot": "yes"}),
     ] {
-        assert!(resolve_live_arguments(&request(value)).is_err());
+        assert!(resolve_live_arguments(&request(value.clone())).is_err(), "{value}");
     }
 }
 

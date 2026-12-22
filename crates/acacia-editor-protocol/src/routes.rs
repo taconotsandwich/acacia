@@ -144,7 +144,7 @@ impl RouteKind {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum LiveRoute {
-    BuildPipelineBuild,
+    BuildPlayer,
     BuildPipelineClean,
     ViewportRenderFrame,
     GameViewRenderFrame,

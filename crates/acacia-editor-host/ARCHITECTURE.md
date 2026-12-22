@@ -46,10 +46,10 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Key types
 
-- `Build.Clean` runs `acacia clean` for a profile id through
-  `acacia_editor::project::clean_project_player`, while no build runs.
-- `PlayerBuild` carries the `RuntimeRole` (`Build.BuildPlayer`'s `role`); a
-  pipeline profile id ends in `-server` for the server.
+- `Build.BuildPlayer`: direct player builds and pipeline requests
+  (`waitForCompletion=true` returns `BuildReport`, else a job id).
+- `Build.BuildPipeline.Clean`: runs `acacia clean` via
+  `clean_project_player` while idle. `PlayerBuild` carries `RuntimeRole`.
 - `SessionHandle`: a `Send + Sync + Clone` handle of a query router and one
   channel; each mutating route is one message with a private reply.
 - `RenderCoordinator`: sole owner of the engine-backed render surfaces and

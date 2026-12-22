@@ -261,7 +261,7 @@ public sealed partial class EditorApiSurfaceTests
     {
         var transport = new RecordingTransport();
         var profile = TestBuildProfile() with { Aot = JsonSerializer.Deserialize<bool?>(aotJson) };
-        transport.ResponsesByApi[EditorRoutes.BUILD_BUILD_PIPELINE_BUILD] = HostSuccessBuildReport(
+        transport.ResponsesByApi[EditorRoutes.BUILD_BUILD_PLAYER] = HostSuccessBuildReport(
             profile.Id,
             BuildResultKind.Succeeded,
             "/tmp/acacia-player"
@@ -285,7 +285,7 @@ public sealed partial class EditorApiSurfaceTests
         }
 
         var buildRequest = Assert.Single(transport.RequestJsons, requestJson =>
-            RequestApi(requestJson) == EditorRoutes.BUILD_BUILD_PIPELINE_BUILD
+            RequestApi(requestJson) == EditorRoutes.BUILD_BUILD_PLAYER
         );
         using var document = JsonDocument.Parse(buildRequest);
         var arguments = document.RootElement.GetProperty("arguments");

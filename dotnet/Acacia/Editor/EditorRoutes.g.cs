@@ -221,7 +221,6 @@ internal static class EditorRoutes
     internal const string AUTHORING_LIGHTING_BAKE_REFLECTIONS = "Acacia.Editor.Authoring.Lighting.BakeReflections";
     internal const string AUTHORING_LIGHTING_BAKE_SCENE = "Acacia.Editor.Authoring.Lighting.BakeScene";
     internal const string DIAGNOSTICS_JOBS_CANCEL = "Acacia.Editor.Diagnostics.Jobs.Cancel";
-    internal const string BUILD_BUILD_PIPELINE_BUILD = "Acacia.Editor.Build.BuildPipeline.Build";
     internal const string BUILD_BUILD_PIPELINE_CLEAN = "Acacia.Editor.Build.BuildPipeline.Clean";
     internal const string VIEWPORT_RENDER_FRAME = "Acacia.Editor.Viewport.RenderFrame";
     internal const string GAME_VIEW_RENDER_FRAME = "Acacia.Editor.GameView.RenderFrame";

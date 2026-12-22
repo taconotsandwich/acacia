@@ -172,12 +172,49 @@ pub fn command(
             "Build & Run is unavailable for this target.",
         )));
     }
-    let start = session.with_services(move |services| services.start_player_build(run));
-    Some(match start {
-        Some(start) => {
-            workflow.is_building |= start.worker_started;
-            crate::actions::result(start.result)
+    let selection = session.with_session(|session| {
+        let build = &session.presentation().build;
+        let project = std::path::Path::new(session.project_path());
+        match build.target_for_project(project) {
+            Ok(target) => Ok((target.token, build.release)),
+            Err(error) => {
+                let message = error.to_string();
+                session.presentation_mut().build.error = message.clone();
+                Err(message)
+            }
         }
-        None => Err(ShellActionError::refused("Editor build services are unavailable.")),
-    })
+    });
+    let (token, release) = match selection {
+        Some(Ok(selection)) => selection,
+        Some(Err(message)) => return Some(Err(ShellActionError::CommandRejected(message))),
+        None => return Some(Err(ShellActionError::refused("Editor build services are unavailable."))),
+    };
+    let id = format!("{token}-{}", if release { "release" } else { "dev" });
+    let options = std::collections::BTreeMap::from([
+        (
+            "runAfterBuild".to_owned(),
+            acacia_editor_protocol::EditorHostValue::Bool(run),
+        ),
+        (
+            "waitForCompletion".to_owned(),
+            acacia_editor_protocol::EditorHostValue::Bool(false),
+        ),
+    ]);
+    let request =
+        acacia_editor_protocol::EditorHostRequest::new(acacia_editor_protocol::routes::api::BUILD_BUILD_PLAYER)
+            .with_argument("id", id.into())
+            .with_argument("options", acacia_editor_protocol::EditorHostValue::Object(options));
+    let response = session.dispatch(request);
+    if let Some(error) = response.error {
+        return Some(Err(ShellActionError::RouteRejected(error.message)));
+    }
+    if let Some(acacia_editor_protocol::EditorHostValue::Object(fields)) = response.value
+        && fields
+            .get("jobId")
+            .and_then(acacia_editor_protocol::EditorHostValue::as_u64)
+            .is_some()
+    {
+        workflow.is_building = true;
+    }
+    Some(Ok(()))
 }

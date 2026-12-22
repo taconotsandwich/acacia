@@ -3,8 +3,8 @@ source: crates/acacia-editor-cli/src/tests/route_registry/route_schema.rs
 expression: value
 ---
 {
-  "describedRouteCount": 228,
-  "registeredRouteCount": 228,
+  "describedRouteCount": 227,
+  "registeredRouteCount": 227,
   "replay": {
     "entryCount": 5,
     "formatVersion": 0,
@@ -954,7 +954,7 @@ expression: value
         {
           "name": "profile",
           "required": false,
-          "type": "string"
+          "type": "string | object"
         },
         {
           "name": "target",
@@ -980,18 +980,32 @@ expression: value
           "name": "aot",
           "required": false,
           "type": "bool"
+        },
+        {
+          "name": "id",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "options",
+          "required": false,
+          "type": "object | null"
         }
       ],
       "kind": "job",
       "refresh": [
+        "project",
+        "jobs",
+        "console",
         "scripts"
       ],
       "requirements": [
         "open-project"
       ],
-      "result": "object { jobId: u64 | null, message: string }",
+      "result": "object { jobId: u64 | null, message: string } | BuildReport",
       "surfaces": [
-        "host"
+        "host",
+        "live"
       ]
     },
     {
@@ -4954,40 +4968,6 @@ expression: value
         "open-project"
       ],
       "result": "command result",
-      "surfaces": [
-        "live"
-      ]
-    },
-    {
-      "api": "Acacia.Editor.Build.BuildPipeline.Build",
-      "arguments": [
-        {
-          "name": "id",
-          "required": false,
-          "type": "string"
-        },
-        {
-          "name": "profile",
-          "required": false,
-          "type": "object"
-        },
-        {
-          "name": "options",
-          "required": false,
-          "type": "object | null"
-        }
-      ],
-      "kind": "command+value",
-      "refresh": [
-        "project",
-        "jobs",
-        "console"
-      ],
-      "requirements": [
-        "visible-editor",
-        "open-project"
-      ],
-      "result": "BuildReport",
       "surfaces": [
         "live"
       ]

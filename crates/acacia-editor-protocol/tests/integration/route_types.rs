@@ -39,10 +39,7 @@ fn route_results_are_typed_but_for_the_ones_only_described() {
         .collect();
     assert_eq!(
         described,
-        [
-            "command result; value is the new node asset's project-relative path",
-            "BuildReport"
-        ]
+        ["command result; value is the new node asset's project-relative path"]
     );
 }
 

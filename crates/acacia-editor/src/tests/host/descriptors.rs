@@ -240,3 +240,14 @@ fn registry_argument_shape_is_executable_at_the_host_boundary() {
     );
     assert_eq!(mismatch.error.unwrap().kind, EditorHostErrorKind::InvalidArguments);
 }
+
+#[test]
+fn bare_host_refuses_pipeline_build_requests_on_build_player() {
+    crate::initialize_editor_registry();
+    let mut host = EditorFixture::new();
+    let response =
+        host.dispatch(EditorHostRequest::new(api::BUILD_BUILD_PLAYER).with_argument("id", "linux-dev".into()));
+    let error = response.error.expect("bare host must refuse pipeline build requests");
+    assert_eq!(error.kind, EditorHostErrorKind::State);
+    assert!(error.message.contains("live editor session"), "{}", error.message);
+}

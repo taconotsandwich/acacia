@@ -12,15 +12,15 @@ use acacia_editor_protocol::routes::{
 };
 
 /// Every route spec declared across `ROUTE_GROUPS`.
-const TOTAL_ROUTES: usize = 228;
+const TOTAL_ROUTES: usize = 227;
 /// Routes reachable on the host surface (`Host` plus `Override` bindings).
 const HOST_BOUND_ROUTES: usize = 214;
 /// Routes reachable on the live surface (`Live` plus `Override` bindings).
 const LIVE_BOUND_ROUTES: usize = 16;
 /// Routes that only exist on the live surface (`Live` bindings).
-const LIVE_ONLY_ROUTES: usize = 14;
+const LIVE_ONLY_ROUTES: usize = 13;
 /// Routes bound on both surfaces at once (`Override` bindings).
-const OVERRIDE_ROUTES: usize = 2;
+const OVERRIDE_ROUTES: usize = 3;
 
 /// Host-bound routes per kind.
 const HOST_QUERY: usize = 53;
@@ -31,11 +31,11 @@ const HOST_JOB: usize = 5;
 /// Every route per kind, live-only routes included.
 const TOTAL_QUERY: usize = 56;
 const TOTAL_COMMAND: usize = 76;
-const TOTAL_COMMAND_VALUE: usize = 91;
+const TOTAL_COMMAND_VALUE: usize = 90;
 const TOTAL_JOB: usize = 5;
 
 /// Managed route ids carry no spec; `route_ids` chains them after the specs.
-const MANAGED_ROUTE_IDS: usize = 64;
+const MANAGED_ROUTE_IDS: usize = 30;
 const DECLARED_ROUTE_IDS: usize = TOTAL_ROUTES + MANAGED_ROUTE_IDS;
 
 /// `ROUTE_GROUPS` in declaration order, with the group size each one pins.
@@ -64,7 +64,7 @@ const GROUP_LENGTHS: [(&str, usize); 25] = [
     ("animation", 7),
     ("graph", 30),
     ("jobs", 4),
-    ("live", 14),
+    ("live", 13),
 ];
 
 fn count_kind(kind: RouteKind, mut keep: impl FnMut(&RouteSpec) -> bool) -> usize {
