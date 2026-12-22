@@ -1,9 +1,8 @@
 # acacia-project
 
-The project model the tools share: `acacia.toml` and its settings files,
-project scaffolding from the samples, the native plugin builds (the Play
-image, editor images and importer snapshots), bundle staging and tag
-renames across authored files.
+The project model the tools share: `acacia.toml` and its settings files, Play
+plans, project scaffolding, native plugin builds (Play image, editor images,
+importer snapshots), bundle staging and tag renames in authored files.
 
 Package: none. Zone: tooling.
 
@@ -21,6 +20,7 @@ Package: none. Zone: tooling.
   whole into the project cache from `acacia-paths`.
 - Stages `[bundle]` native libraries and resources for a packaged bundle
   and for an editor Play session with one set of rules.
+- Describes and resolves Play plans; starting them is up to supervisors.
 - Holds no editor, runtime or world state; functions take a project directory.
 
 ## Layout
@@ -28,6 +28,7 @@ Package: none. Zone: tooling.
 | Module | Responsibility |
 |---|---|
 | `manifest` | `ProjectManifest` and its sections; `load_persistence_settings`; project name and directory validation; `src/manifest/build_config.rs` holds `[build.host]` (`HostProfileSelectError`), `[build.release]`, `[build.features]`; `src/manifest/native_build.rs` holds `[build.native.<id>]` |
+| `play_plan` | `PlayPlan`, `InstanceSpec`, `InstanceTarget`, `InstanceView`: the `[[plans.<name>.instance]]` tables as written, and the name rule (`PlayNameError`); `src/play_plan/resolved.rs` checks and expands them (`ResolvedPlan`, `ResolvedInstance`, `PlayPlanError`); `src/play_plan/launch_text.rs` parses the references in launch values (`LaunchReference`, `ReferenceSource`, `LaunchTextError`) |
 | `scaffold` | `create_project` and `create_project_with_packages`; `src/scaffold/sample_templates.rs` reads the samples catalog of `acacia_paths::engine_source_root`, which gives each sample its label, description, icon name and order (`TemplatePreset`); `dotnet_project` writes `Sdk="Acacia.Sdk"` csproj, sln and `global.json` (pinning `.NET` SDK and `Acacia.Sdk`); `rust_project` anchors plugin path dependencies and gives a plugin's `acacia` dependency the dimensions the project's packages imply |
 | `native_plugins` | `resolve_native_plugins`, `prebuilt_native_plugins`, `DeclaredNativePlugin`, `ResolvedNativePlugin`, `NativePluginError`; `apply_runtime_role`, the only code that sets or clears `ACACIA_SERVER` on a Cargo command (plugin builds, cargo graph probes, the Play and editor images), from a `RuntimeRole`; `cargo_graph` asks `cargo metadata` for a crate's workspace root and target directory and `cargo tree` whether it links the script API (a direct dependency on `acacia-script-rs`, or on `acacia` with the `script` feature the crate itself turns on, which the facade's inverted feature tree shows); `crate_names_script_api` reads the same from the crate's own manifest and the project workspace's entries it inherits, without Cargo; `engine_dependencies` refuses a runtime project's plugin crate of any kind that names an engine crate other than `acacia` |
 | `native_plugins::play_image` | `ProjectImageBuild`, `ProjectImageBuildOptions`, `ProjectTestImage`, `ProjectPlayImage`, `PlayImageError`, `PlayImageBuildError`; `benchmarks` (`PlayImageBenchmarkError`) with `benchmarks` |
@@ -46,6 +47,8 @@ Package: none. Zone: tooling.
   per profile; builds add capabilities, hot reload and tracing per profile.
 - `ImportCacheRetry`: `[assets] import_cache_retry`, `once` (default) or
   `off`: whether an import clears a stale cache entry and re-imports.
+- `PlayPlan`: one `[plans]` table; it serializes without its defaults. A
+  `ResolvedInstance` gives its launch values or the first reference with none.
 - `DeclaredNativePlugin`: a `[native_plugins]` crate as its manifests
   declare it; in a runtime project, only one that passed `engine_dependencies`.
 - `ResolvedNativePlugin`: a `DeclaredNativePlugin` after `cargo metadata`
@@ -53,21 +56,19 @@ Package: none. Zone: tooling.
   `links_script_api` (Play links it into the image, not as a library; see
   `cargo_graph`). `dylib_path` is the one rule for its dev-profile library,
   shared by `build_runtime_plugins`, Play and the freshness check.
-- `ProjectImageBuild`: one Play or inspection image build, holding the
-  project's build lock and a `SharedBuildDir`; it publishes a
-  `ProjectPlayImage`, which Play loads.
+- `ProjectImageBuild`: one Play or inspection image build, with the project's
+  build lock and a `SharedBuildDir`; publishes a `ProjectPlayImage` for Play.
 
 ## Flow
 
-`build_runtime_plugins` resolves the plugins, then builds each plugin that
-does not link the script API as a library under its own build lock. The
-script crates, if any, go to `ProjectImageBuild::generate`, which pins the
-`EngineSource` (the engine source the scripts build against, with its
-`EngineBuildIdentity`), picks the shared build directory and writes a
-generated crate whose Play and test manifests forward `gamepad`,
-`input-maps` and `node-references` to `acacia-play-child` and
-`acacia-runtime`. `ProjectImageBuild::command` builds it, and `publish`
-copies the executable into its digest directory, checks
+`build_runtime_plugins` resolves the plugins, then builds each one that does
+not link the script API as a library under its own build lock. Any script
+crates go to `ProjectImageBuild::generate`, which pins the `EngineSource`
+(the engine source they build against, with its `EngineBuildIdentity`), picks
+the shared build directory and writes a generated crate whose Play and test
+manifests forward `gamepad`, `input-maps` and `node-references` to
+`acacia-play-child` and `acacia-runtime`. `ProjectImageBuild::command` builds
+it; `publish` copies the executable into its digest directory, checks
 `--emit-script-manifests` and `--emit-editor-declarations` and writes
 `current.json` last. `editor_native::build` then publishes editor plugins.
 `acacia-build` and `acacia-test-runner` drive `ProjectImageBuild`;
@@ -81,8 +82,7 @@ copies the executable into its digest directory, checks
    compilation and metadata succeed and the target, image mode, packages
    and effective switch fingerprint still match. Failure leaves the old
    pointer intact. Server and inspection builds never replace it.
-2. Images are addressed by executable digest; metadata that changes with no
-   new executable is an error.
+2. An image is addressed by executable digest; new metadata alone is an error.
 3. Scripts build only against the engine the editor was compiled from, at
    `acacia_paths::engine_source_root`: `EngineSource::require_current`
    compares identities; two dirty trees match only in the same directory.
@@ -98,13 +98,11 @@ copies the executable into its digest directory, checks
    its plugin set, its cache directory and an unchanged engine
    (`PlayImageError::EngineChanged`); a mismatch asks for a rebuild
    instead of loading stale code. Project open never compiles a Play image.
-7. Importer and editor plugin libraries are published as immutable
-   snapshots under their digest, refused before publication when they link
-   dependencies the loader cannot use.
+7. Importer and editor plugin libraries are published as immutable snapshots
+   by digest; one linking dependencies the loader cannot use is refused first.
 8. `apply_changes` checks every file holds the expected bytes first, writes atomically and rolls back on error; reversed changes undo it.
-9. Bundle and Play staging share the platform filters and destination
-   reservations, so a collision fails in both; they are case-insensitive
-   on Windows and Apple platforms.
+9. Bundle and Play staging share platform filters and destination reservations
+   (case-insensitive on Windows and Apple platforms): a collision fails in both.
 10. An engine source copy (`engine_snapshot::retain`) holds exactly the
     files Git tracks, with their working-tree content, and `vendor/`
     without its download caches. A missing tracked file, a checkout without
@@ -118,6 +116,8 @@ copies the executable into its digest directory, checks
     without Cargo, before any build; dev-dependencies, `acacia-tests`-only
     ones and tool projects are exempt. The refusal names the facade modules
     and features to use, read from the facade's source.
+12. References alone order a Play plan. Those of a `ResolvedPlan` name other
+    instances of the plan and form no cycle, so some order starts them all.
 
 ## Dependencies
 

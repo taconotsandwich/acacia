@@ -5,6 +5,8 @@ use acacia_core::AssetId;
 use acacia_engine_packages::{EnginePackageError, ResolvedEnginePackages, resolve_engine_packages};
 use serde::Deserialize;
 
+use crate::play_plan::{PlayNameError, PlayPlan, PlayPlanError, validate_play_name};
+
 mod build_config;
 mod graphics_config;
 mod native_build;
@@ -46,6 +48,12 @@ pub enum ManifestError {
 
     #[error("invalid native plugin '{plugin}': {reason}")]
     InvalidNativePluginLibrary { plugin: String, reason: String },
+
+    #[error("the play plan name '{plan}' {source}")]
+    InvalidPlayPlanName { plan: String, source: PlayNameError },
+
+    #[error("invalid play plan '{plan}': {source}")]
+    InvalidPlayPlan { plan: String, source: Box<PlayPlanError> },
 
     #[error("{0}")]
     EnginePackages(#[from] EnginePackageError),
@@ -144,16 +152,21 @@ pub fn dedupe_preserving_order<T, K: Ord>(
 }
 
 pub fn validate_project_name(name: &str) -> Result<(), InvalidProjectName> {
-    if name.split('-').all(|part| {
-        !part.is_empty()
-            && part
-                .bytes()
-                .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
-    }) {
+    if is_kebab_case(name) {
         Ok(())
     } else {
         Err(InvalidProjectName)
     }
+}
+
+/// Lowercase ASCII letters and digits, separated by single hyphens.
+pub(crate) fn is_kebab_case(name: &str) -> bool {
+    name.split('-').all(|part| {
+        !part.is_empty()
+            && part
+                .bytes()
+                .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
+    })
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -191,6 +204,10 @@ pub struct ProjectManifest {
 
     #[serde(default)]
     pub registry: Option<RegistryConfig>,
+
+    /// `[plans.<name>]`: the game processes Play starts together.
+    #[serde(default)]
+    pub plans: BTreeMap<String, PlayPlan>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -570,6 +587,7 @@ impl ProjectManifest {
         validate_project_name(&manifest.project.name)?;
         manifest.validate_bundle_paths()?;
         native_plugin_dep::validate_native_plugin_libraries(&manifest.native_plugins)?;
+        manifest.validate_play_plans()?;
         manifest.resolve_engine_packages()?;
         Ok(manifest)
     }
@@ -587,6 +605,20 @@ impl ProjectManifest {
         Ok(resolve_engine_packages(
             self.engine.packages.enabled.iter().map(String::as_str),
         )?)
+    }
+
+    fn validate_play_plans(&self) -> Result<(), ManifestError> {
+        for (name, plan) in &self.plans {
+            validate_play_name(name).map_err(|source| ManifestError::InvalidPlayPlanName {
+                plan: name.clone(),
+                source,
+            })?;
+            plan.resolve().map_err(|source| ManifestError::InvalidPlayPlan {
+                plan: name.clone(),
+                source: Box::new(source),
+            })?;
+        }
+        Ok(())
     }
 
     fn validate_bundle_paths(&mut self) -> Result<(), ManifestError> {
@@ -627,12 +659,18 @@ impl ProjectManifest {
 }
 
 fn validate_bundle_path(field: String, value: &str) -> Result<(), ManifestError> {
+    check_project_relative_path(value).map_err(|reason| ManifestError::InvalidBundlePath {
+        field,
+        path: value.to_string(),
+        reason,
+    })
+}
+
+/// The rule for a project-relative path in `acacia.toml`: relative on every
+/// platform and never above the project root. The error is the reason.
+pub(crate) fn check_project_relative_path(value: &str) -> Result<(), &'static str> {
     if value.is_empty() {
-        return Err(ManifestError::InvalidBundlePath {
-            field,
-            path: value.to_string(),
-            reason: "path must not be empty",
-        });
+        return Err("path must not be empty");
     }
 
     let portable_path = value.replace('\\', "/");
@@ -642,11 +680,7 @@ fn validate_bundle_path(field: String, value: &str) -> Result<(), ManifestError>
         .get(..2)
         .is_some_and(|prefix| prefix[0].is_ascii_alphabetic() && prefix[1] == b':');
     if path.is_absolute() || has_windows_prefix {
-        return Err(ManifestError::InvalidBundlePath {
-            field,
-            path: value.to_string(),
-            reason: "path must be project-relative",
-        });
+        return Err("path must be project-relative");
     }
 
     let mut depth = 0usize;
@@ -654,21 +688,9 @@ fn validate_bundle_path(field: String, value: &str) -> Result<(), ManifestError>
         match component {
             Component::Normal(_) => depth += 1,
             Component::CurDir => {}
-            Component::ParentDir if depth == 0 => {
-                return Err(ManifestError::InvalidBundlePath {
-                    field,
-                    path: value.to_string(),
-                    reason: "path must stay inside the project root",
-                });
-            }
+            Component::ParentDir if depth == 0 => return Err("path must stay inside the project root"),
             Component::ParentDir => depth -= 1,
-            Component::RootDir | Component::Prefix(_) => {
-                return Err(ManifestError::InvalidBundlePath {
-                    field,
-                    path: value.to_string(),
-                    reason: "path must be project-relative",
-                });
-            }
+            Component::RootDir | Component::Prefix(_) => return Err("path must be project-relative"),
         }
     }
 
