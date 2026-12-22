@@ -286,7 +286,7 @@ pub fn component_package_id(component_name: &str) -> &'static str {
         "CpuParticleSystem2D" | "GpuParticleSystem2D" => "acacia-particles2d",
         "WaterSurface" | "Buoyancy" => "acacia-water",
 
-        "TextRenderer" => "acacia-rendering",
+        "TextRenderer" | "CameraRenderOverrides" => "acacia-rendering",
         "UICanvas" => "acacia-ui",
         // `RenderLayers`, `Tags`, `Disabled`, `NodeRole`, `Spline2D`,
         // `Spline3D`, `Zone2D`, and `Zone3D` are the authoring components owned
