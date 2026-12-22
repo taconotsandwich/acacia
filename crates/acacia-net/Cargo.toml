@@ -129,12 +129,12 @@ required-features = ["insecure-skip-verify"]
 [[bench]]
 name = "replication_sparse"
 harness = false
-required-features = ["replication"]
+required-features = ["native-script-replication"]
 
 [[bench]]
-name = "replication_delta_dense"
+name = "replication_dense"
 harness = false
-required-features = ["replication"]
+required-features = ["native-script-replication"]
 
 [[bench]]
 name = "authority_validation"

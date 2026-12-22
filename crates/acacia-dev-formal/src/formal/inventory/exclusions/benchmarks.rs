@@ -318,10 +318,10 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
     },
     ExclusionRow {
         package: "acacia-net",
-        target: "replication_delta_dense",
+        target: "replication_dense",
         target_kind: "bench",
         target_class: "benchmark",
-        rationale: "acacia-net benchmark `replication_delta_dense` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
+        rationale: "acacia-net benchmark `replication_dense` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
     },
     ExclusionRow {
         package: "acacia-net",
