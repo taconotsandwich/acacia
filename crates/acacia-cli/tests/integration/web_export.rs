@@ -7,7 +7,8 @@ use std::{
     time::{Duration, Instant},
 };
 
-use acacia_browser_test_support::{Browser, Launch, chrome_for_testing, serve_isolated};
+use acacia_browser_test_support::{Browser, Launch, chrome_for_testing};
+use acacia_web_bundle_server::{WebBundleServer, WebBundleServerOptions};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -314,7 +315,7 @@ fn verify_rendered_frame_in_browser(bundle_dir: &Path, logs_dir: &Path) {
     fs::create_dir_all(&evidence_dir).expect("create browser evidence dir");
 
     let chrome = chrome_for_testing().expect("pinned Chrome for Testing must be available");
-    let server = serve_isolated(bundle_dir);
+    let server = WebBundleServer::start(bundle_dir, WebBundleServerOptions::default()).expect("serve the web bundle");
     let mut browser = Browser::launch(
         &chrome,
         Launch {
@@ -324,7 +325,7 @@ fn verify_rendered_frame_in_browser(bundle_dir: &Path, logs_dir: &Path) {
             evidence: Some(&evidence_dir),
         },
     );
-    browser.navigate(server.url());
+    browser.navigate(&server.url());
 
     let deadline = Instant::now() + BROWSER_BOOT_TIMEOUT;
     let state = loop {
@@ -485,9 +486,9 @@ fn launch_browser(evidence_dir: &Path) -> Browser {
 fn verify_canvas_lookup_failures_in_browser(bundle_dir: &Path, logs_dir: &Path) {
     let evidence_dir = logs_dir.join("browser-canvas-lookup");
     fs::create_dir_all(&evidence_dir).expect("create canvas lookup evidence dir");
-    let server = serve_isolated(bundle_dir);
+    let server = WebBundleServer::start(bundle_dir, WebBundleServerOptions::default()).expect("serve the web bundle");
     let mut browser = launch_browser(&evidence_dir);
-    browser.navigate(server.url());
+    browser.navigate(&server.url());
     browser.wait_for(
         r#"document.getElementById("acacia-canvas")?.dataset.rawHandle !== undefined"#,
         BROWSER_BOOT_TIMEOUT,
@@ -532,9 +533,10 @@ fn verify_boot_failure_reaches_the_page(bundle_dir: &Path, logs_dir: &Path) {
 
     let evidence_dir = logs_dir.join("browser-boot-failure");
     fs::create_dir_all(&evidence_dir).expect("create boot failure evidence dir");
-    let server = serve_isolated(&broken_dir);
+    let server =
+        WebBundleServer::start(&broken_dir, WebBundleServerOptions::default()).expect("serve the broken web bundle");
     let mut browser = launch_browser(&evidence_dir);
-    browser.navigate(server.url());
+    browser.navigate(&server.url());
     browser.wait_for(
         r#"document.getElementById("acacia-error") !== null"#,
         BROWSER_BOOT_TIMEOUT,

@@ -63,6 +63,7 @@ acacia-audio-mixer = { path = "../acacia-audio-mixer", features = ["test-support
 acacia-audio-core = { path = "../acacia-audio-core" }
 acacia-app = { path = "../acacia-app", features = ["authoring"] }
 acacia-browser-test-support = { path = "../acacia-browser-test-support" }
+acacia-web-bundle-server = { path = "../acacia-web-bundle-server" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring"] }
 proptest.workspace = true
 insta.workspace    = true

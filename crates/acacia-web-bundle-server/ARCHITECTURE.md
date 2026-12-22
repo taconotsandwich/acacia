@@ -70,7 +70,9 @@ Package: none. Zone: tooling.
 ## Dependencies
 
 - No workspace crate. `thiserror`; `tempfile` in tests.
-- Dependent: `acacia-run`, whose routes are the inspect relay.
+- Dependents: `acacia-run`, whose routes are the inspect relay; as a
+  dev-dependency, `acacia-audio`, `acacia-browser-test-support` and
+  `acacia-cli`, whose browser tests serve files only.
 
 ## Testing
 
@@ -82,4 +84,5 @@ Package: none. Zone: tooling.
 
 ## Entry points
 
-- `WebBundleServer::start`, called by `acacia-run`'s Web run.
+- `WebBundleServer::start`, called by `acacia-run`'s Web run and by the
+  browser tests.
