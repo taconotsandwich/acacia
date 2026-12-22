@@ -27,6 +27,7 @@ pub static ROUTES: &[RouteSpec] = &[
         kind: RouteKind::Job,
         scope: RouteScope::Project,
         agent: true,
+        off_thread: false,
         requirements: &[RouteRequirement::OpenProject],
         description: "Build the project's C# scripts.",
         arguments: &[],
@@ -51,6 +52,7 @@ pub static ROUTES: &[RouteSpec] = &[
         kind: RouteKind::CommandValue,
         scope: RouteScope::Session,
         agent: true,
+        off_thread: false,
         requirements: &[
             RouteRequirement::RuntimeBackend,
             RouteRequirement::ActivePlaySession,
@@ -69,6 +71,7 @@ pub static ROUTES: &[RouteSpec] = &[
         kind: RouteKind::Job,
         scope: RouteScope::Project,
         agent: true,
+        off_thread: false,
         requirements: &[RouteRequirement::OpenProject],
         description: "Build a runnable player (game) for the open project by running the `acacia build` pipeline \
                       (import assets, pack nodes, generate catalog, compile C# + runtime, link, bundle).",
@@ -101,6 +104,7 @@ pub static ROUTES: &[RouteSpec] = &[
         kind: RouteKind::Job,
         scope: RouteScope::Session,
         agent: true,
+        off_thread: false,
         requirements: &[RouteRequirement::VisibleEditor, RouteRequirement::OpenProject],
         description: "Bake enabled reflection probes using the canonical capture pipeline.",
         arguments: &[],
@@ -119,6 +123,7 @@ pub static ROUTES: &[RouteSpec] = &[
         kind: RouteKind::Job,
         scope: RouteScope::Project,
         agent: true,
+        off_thread: false,
         requirements: &[RouteRequirement::OpenProject],
         description: "Bake the saved world's probe volumes and lightmaps off the editor thread.",
         arguments: &[
@@ -158,6 +163,7 @@ pub static ROUTES: &[RouteSpec] = &[
         kind: RouteKind::Command,
         scope: RouteScope::Project,
         agent: true,
+        off_thread: false,
         requirements: &[RouteRequirement::OpenProject],
         description: "Remove the products and caches of a project's builds.",
         arguments: &[
@@ -203,6 +209,7 @@ pub static ROUTES: &[RouteSpec] = &[
         kind: RouteKind::Query,
         scope: RouteScope::Session,
         agent: true,
+        off_thread: false,
         requirements: &[RouteRequirement::Viewport],
         description: "Capture the authoring viewport as a PNG image.",
         arguments: RENDER_ARGUMENTS,
@@ -221,6 +228,7 @@ pub static ROUTES: &[RouteSpec] = &[
         kind: RouteKind::Query,
         scope: RouteScope::Session,
         agent: true,
+        off_thread: false,
         requirements: &[RouteRequirement::GameView],
         description: "Capture the Game View through its runtime camera stack.",
         arguments: RENDER_ARGUMENTS,
@@ -239,6 +247,7 @@ pub static ROUTES: &[RouteSpec] = &[
         kind: RouteKind::CommandValue,
         scope: RouteScope::Window,
         agent: true,
+        off_thread: false,
         requirements: &[RouteRequirement::VisibleEditor, RouteRequirement::GameView],
         description: "Drive or inspect the visible Game View play lifecycle.",
         arguments: &[RouteArgument {
@@ -258,6 +267,7 @@ pub static ROUTES: &[RouteSpec] = &[
         kind: RouteKind::CommandValue,
         scope: RouteScope::Window,
         agent: true,
+        off_thread: false,
         requirements: &[RouteRequirement::VisibleEditor, RouteRequirement::ActivePlaySession],
         description: "Insert text into the visible Game View runtime input stream.",
         arguments: &[RouteArgument {
@@ -277,6 +287,7 @@ pub static ROUTES: &[RouteSpec] = &[
         kind: RouteKind::CommandValue,
         scope: RouteScope::Window,
         agent: true,
+        off_thread: false,
         requirements: &[RouteRequirement::VisibleEditor, RouteRequirement::ActivePlaySession],
         description: "Set held keys in the visible Game View runtime input stream.",
         arguments: &[RouteArgument {
@@ -296,6 +307,7 @@ pub static ROUTES: &[RouteSpec] = &[
         kind: RouteKind::Query,
         scope: RouteScope::Window,
         agent: true,
+        off_thread: false,
         requirements: &[RouteRequirement::VisibleEditor, RouteRequirement::GameView],
         description: "Inspect the visible Game View runtime input state.",
         arguments: &[],
@@ -310,6 +322,7 @@ pub static ROUTES: &[RouteSpec] = &[
         kind: RouteKind::CommandValue,
         scope: RouteScope::Window,
         agent: true,
+        off_thread: false,
         requirements: &[RouteRequirement::VisibleEditor],
         description: "Select a dock panel in the running editor window.",
         arguments: &[RouteArgument {
@@ -329,6 +342,7 @@ pub static ROUTES: &[RouteSpec] = &[
         kind: RouteKind::CommandValue,
         scope: RouteScope::Window,
         agent: true,
+        off_thread: false,
         requirements: &[RouteRequirement::VisibleEditor, RouteRequirement::OpenProject],
         description: "Select a project asset and repaint selection-driven surfaces.",
         arguments: &[RouteArgument {
@@ -348,6 +362,7 @@ pub static ROUTES: &[RouteSpec] = &[
         kind: RouteKind::CommandValue,
         scope: RouteScope::Window,
         agent: true,
+        off_thread: false,
         requirements: &[RouteRequirement::VisibleEditor, RouteRequirement::SelectedTimeline],
         description: "Drive the selected timeline's begin/update/end scrub lifecycle.",
         arguments: &[

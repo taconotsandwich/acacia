@@ -43,6 +43,7 @@ pub static ROUTES: &[RouteSpec] = &[
         kind: RouteKind::Job,
         scope: RouteScope::Project,
         agent: true,
+        off_thread: false,
         requirements: &[],
         description: concat!(
             "Check a project's manifest, engine packages and node files without changing them. ",
@@ -91,6 +92,7 @@ pub static ROUTES: &[RouteSpec] = &[
         kind: RouteKind::Query,
         scope: RouteScope::Project,
         agent: true,
+        off_thread: false,
         requirements: &[],
         description: "Report whether the tools a project is built with are on this machine.",
         arguments: &[],
@@ -109,6 +111,7 @@ pub static ROUTES: &[RouteSpec] = &[
         kind: RouteKind::Job,
         scope: RouteScope::Project,
         agent: true,
+        off_thread: false,
         requirements: &[],
         description: "Build a project's player or server and run it until it ends.",
         arguments: &[
@@ -170,6 +173,7 @@ pub static ROUTES: &[RouteSpec] = &[
         scope: RouteScope::Project,
         requirements: &[],
         agent: true,
+        off_thread: false,
         description: "List a project's registered engine and Cargo Rust script tests.",
         arguments: &[
             RouteArgument {
@@ -223,6 +227,7 @@ pub static ROUTES: &[RouteSpec] = &[
         scope: RouteScope::Project,
         requirements: &[],
         agent: true,
+        off_thread: false,
         description: "Run selected tests of a project in isolated sessions.",
         arguments: &[
             RouteArgument {
@@ -360,6 +365,7 @@ pub static ROUTES: &[RouteSpec] = &[
         scope: RouteScope::Project,
         requirements: &[],
         agent: true,
+        off_thread: false,
         description: "Install the packages of packages.lock into a project, resolving [packages] and writing \
             the lock when it is missing.",
         arguments: &[],
@@ -376,6 +382,7 @@ pub static ROUTES: &[RouteSpec] = &[
         scope: RouteScope::Project,
         requirements: &[],
         agent: true,
+        off_thread: false,
         description: "Add a package dependency to a project's acacia.toml, then install.",
         arguments: &[
             RouteArgument {
@@ -416,6 +423,7 @@ pub static ROUTES: &[RouteSpec] = &[
         scope: RouteScope::Project,
         requirements: &[],
         agent: true,
+        off_thread: false,
         description: "Remove a package dependency from a project, refusing one another package depends on.",
         arguments: &[RouteArgument {
             name: "name",
@@ -435,6 +443,7 @@ pub static ROUTES: &[RouteSpec] = &[
         scope: RouteScope::Project,
         requirements: &[],
         agent: true,
+        off_thread: false,
         description: "Resolve a project's packages again, write packages.lock and install.",
         arguments: &[RouteArgument {
             name: "name",
@@ -455,6 +464,7 @@ pub static ROUTES: &[RouteSpec] = &[
         scope: RouteScope::Project,
         requirements: &[],
         agent: true,
+        off_thread: false,
         description: "List the packages of a project's packages.lock.",
         arguments: &[],
         result: "object { locked: bool, packages: list<object { name: string, version: string, source: \
@@ -470,6 +480,7 @@ pub static ROUTES: &[RouteSpec] = &[
         scope: RouteScope::Project,
         requirements: &[],
         agent: true,
+        off_thread: false,
         description: "Name the machine-local package override file of a project.",
         arguments: &[RouteArgument {
             name: "create",
@@ -489,6 +500,7 @@ pub static ROUTES: &[RouteSpec] = &[
         scope: RouteScope::Project,
         requirements: &[],
         agent: true,
+        off_thread: false,
         description: "Create a package scaffold and its git repository in the working directory.",
         arguments: &[RouteArgument {
             name: "name",
@@ -508,6 +520,7 @@ pub static ROUTES: &[RouteSpec] = &[
         scope: RouteScope::Project,
         requirements: &[],
         agent: false,
+        off_thread: false,
         description: "Bump a package's version, commit, tag v<version> and push.",
         arguments: &[
             RouteArgument {

@@ -156,8 +156,9 @@ fn typed_tools_mutate_the_owning_session_and_batches_stop_without_rollback() {
 #[test]
 fn list_gives_the_scope_of_every_route_and_extension_tool() {
     let services = fixture();
-    services.agentic_board.set_headless(false);
-    for schema in [false, true] {
+    let window_route = routes::api::EDITOR_WINDOW_APPLICATION_REPAINT_ALL;
+    for (headless, schema) in [(false, false), (false, true), (true, false), (true, true)] {
+        services.agentic_board.set_headless(headless);
         let listed = |operation: &str| {
             let response = invoke(&services, "list", json!({"operation":operation,"schema":schema}));
             assert!(response.is_success(), "{operation}: {response:?}");
@@ -170,13 +171,16 @@ fn list_gives_the_scope_of_every_route_and_extension_tool() {
             (routes::api::EDITOR_SESSION_WORLD_NODES_CREATE_NODE, "session"),
             (routes::api::PROJECT_BUILD, "project"),
             (routes::api::LAUNCHER_PROJECTS_LIST, "launcher"),
-            (routes::api::EDITOR_WINDOW_APPLICATION_REPAINT_ALL, "window"),
-            ("Acacia.Editor.Session.Jobs.Cancel", "session"),
-            ("Acacia.Project.Jobs.ReadArtifact", "project"),
-            ("Acacia.Editor.Session.Status", "session"),
+            (routes::api::EDITOR_SESSION_JOBS_CANCEL, "session"),
+            (routes::api::PROJECT_JOBS_READ_ARTIFACT, "project"),
+            (routes::api::EDITOR_SESSION_STATUS, "session"),
+            (routes::api::EDITOR_SESSION_CLOSE, "session"),
             ("Fixture.Editor.Session.Create", "session"),
         ] {
-            assert_eq!(listed(operation), scope, "{operation}");
+            assert_eq!(listed(operation), scope, "{operation}, headless {headless}");
+        }
+        if !headless {
+            assert_eq!(listed(window_route), "window");
         }
     }
     services.shutdown_with_host();
@@ -255,8 +259,13 @@ fn socket_edits_share_unsaved_live_state_and_keep_headless_state_separate() {
     );
     let before = live_handle.read().snapshot.nodes.len();
     let other_before = other_handle.read().snapshot.nodes.len();
-    let identity = exchange(&mut stream, EditorHostRequest::new("agentic.session"));
-    let identity = serde_json::to_value(identity.value).unwrap();
+    let status = json!({"operation":routes::api::EDITOR_SESSION_STATUS});
+    let status = exchange(
+        &mut stream,
+        acacia_editor_protocol::agentic::request("run", status).unwrap(),
+    );
+    let identity = serde_json::to_value(status.value).unwrap()["result"]["value"].clone();
+    assert_eq!(identity["mode"], "live");
     let mut request = acacia_editor_protocol::agentic::request("run", json!({"operation":routes::api::EDITOR_SESSION_WORLD_NODES_CREATE_NODE,"args":{"options":{"name":"Remote unsaved","dimension":"general"}}})).unwrap();
     request.target = Some(SessionTarget {
         session: identity["session"].as_str().unwrap().into(),
@@ -405,7 +414,8 @@ fn a_read_only_invocation_runs_queries_and_refuses_everything_else() {
     for arguments in [
         json!({"operation":"Fixture.Editor.Session.Create","args":{"name":"Never"},"readOnly":true}),
         json!({"operation":routes::api::EDITOR_SESSION_WORLD_NODES_CREATE_NODE,"args":{"options":{"name":"Never"}},"readOnly":true}),
-        json!({"operation":"Acacia.Editor.Session.Jobs.Cancel","args":{"jobId":"any"},"readOnly":true}),
+        json!({"operation":routes::api::EDITOR_SESSION_JOBS_CANCEL,"args":{"jobId":"any"},"readOnly":true}),
+        json!({"operation":routes::api::EDITOR_SESSION_CLOSE,"readOnly":true}),
         json!({"batch":[
             {"operation":snapshot},
             {"operation":"Fixture.Editor.Session.Create","args":{"name":"Never"}}
@@ -424,6 +434,7 @@ fn a_read_only_invocation_runs_queries_and_refuses_everything_else() {
         let allowed = invoke(&services, "run", arguments.clone());
         assert!(allowed.is_success(), "{arguments}: {allowed:?}");
     }
+    assert!(!services.agentic_stopping(), "a refused close closes nothing");
     services.shutdown_with_host();
 }
 

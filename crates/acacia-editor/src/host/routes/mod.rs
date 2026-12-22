@@ -38,7 +38,7 @@ pub(super) fn dispatch(session: &mut EditorSession, route: Route, request: &Edit
         Route::Inspection(route) => inspection::dispatch(session, route, request),
         Route::Diagnostics(route) => diagnostics::dispatch(session, route, request),
         Route::Package(route) => super::package_routes::dispatch(session, route, request),
-        Route::Live(_) | Route::ManagedEditor(_) | Route::Project(_) | Route::Agentic(_) => {
+        Route::Live(_) | Route::ManagedEditor(_) | Route::Project(_) | Route::Builtin(_) | Route::Agentic(_) => {
             EditorHost::missing_route(&request.api)
         }
     }

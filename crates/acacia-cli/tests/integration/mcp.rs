@@ -213,8 +213,8 @@ async fn stdio_process_exits_and_closes_a_stalled_editor_connection_on_eof() {
         .unwrap()
         .unwrap();
     assert_eq!(
-        serde_json::from_str::<serde_json::Value>(&line).unwrap()["api"],
-        "agentic.session"
+        serde_json::from_str::<serde_json::Value>(&line).unwrap()["arguments"]["operation"],
+        api::EDITOR_SESSION_STATUS
     );
     client.shutdown().await;
     line.clear();

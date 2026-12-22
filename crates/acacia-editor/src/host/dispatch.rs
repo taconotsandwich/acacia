@@ -18,6 +18,7 @@ impl EditorHost {
                 | Route::ManagedEditor(_)
                 | Route::Agentic(_)
                 | Route::Project(_)
+                | Route::Builtin(_)
                 | Route::Launcher(LauncherRoute::LauncherFocus)
         )
     }

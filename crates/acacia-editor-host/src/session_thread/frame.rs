@@ -18,9 +18,9 @@ use super::state::SessionState;
 
 /// What the session thread hands the frontend after advancing on its own.
 ///
-/// The surface images and the rebuild prompt happen once and are carried until
-/// the frontend takes them; everything else is the state the session was in
-/// when the frame was made.
+/// The surface images, the prompts and a request to close happen once and are
+/// carried until the frontend takes them; everything else is the state the
+/// session was in when the frame was made.
 pub struct SessionFrame {
     /// The world viewport's view mode and whether its navigation overlay shows.
     pub viewport_view: (ViewportViewMode, bool),
@@ -37,6 +37,8 @@ pub struct SessionFrame {
     pub rebuild_prompt: Option<PlayBuildPrompt>,
     /// User closes waiting for a Save, Discard or Cancel answer.
     pub window_close_prompts: Vec<crate::managed_editor::WindowClosePrompt>,
+    /// The session's close route asked for the editor to close.
+    pub close_requested: bool,
     /// Typed DOM writes editor code on the session thread recorded since the
     /// last frame, oldest first, for the frontend to apply to its UI world
     /// before layout.
@@ -77,6 +79,7 @@ impl SessionFrame {
                 .into_iter()
                 .chain(self.window_close_prompts)
                 .collect(),
+            close_requested: self.close_requested || older.close_requested,
             presentation: older.presentation.into_iter().chain(self.presentation).collect(),
             ..self
         }
@@ -356,6 +359,7 @@ impl SessionState {
                     _ => None,
                 },
                 window_close_prompts: services.take_window_close_prompts(),
+                close_requested: services.agentic_board.take_window_close(),
                 presentation: services.presentation().take(),
             },
         })

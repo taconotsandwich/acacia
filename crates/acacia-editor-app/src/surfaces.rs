@@ -131,6 +131,14 @@ fn receive(world: &mut World) {
         );
         platform.dialog_open = true;
     }
+    if frame.close_requested {
+        world
+            .resource_mut::<acacia_editor_ui::platform::EditorPlatform>()
+            .requests
+            .push(acacia_editor_ui::platform::PlatformRequest::Document(
+                acacia_editor_host::document_workflow::DocumentIntent::Quit,
+            ));
+    }
     let frames = world.resource_mut::<SurfaceFrames>();
     frames.receive(SurfaceKind::World, Some(SurfaceKind::WorldOverlay), frame.world_frame);
     match frame.asset_preview {

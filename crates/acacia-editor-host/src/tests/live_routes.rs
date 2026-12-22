@@ -2,7 +2,7 @@ use super::*;
 use acacia_editor::session::EditorSession;
 use acacia_editor_protocol::{
     EditorHostErrorKind,
-    routes::{LauncherRoute, PlayAction, TimelineScrubAction, api},
+    routes::{BuiltinRoute, LauncherRoute, PlayAction, TimelineScrubAction, api},
 };
 
 #[test]
@@ -86,6 +86,10 @@ fn registry_resolves_live_host_managed_and_missing_routes() {
             r#"{"api":"Acacia.Editor.Window.Windows.Open","arguments":{"windowType":"Game.Inventory"}}"#
         ),
         Ok(ControlRoute::Managed)
+    ));
+    assert!(matches!(
+        resolve_control_route_json(r#"{"api":"Acacia.Editor.Session.Status","arguments":{}}"#),
+        Ok(ControlRoute::Builtin(BuiltinRoute::Status))
     ));
     assert!(matches!(
         resolve_control_route_json(r#"{"api":"Acacia.Editor.Session.Live.RenderFrame","arguments":{}}"#),

@@ -16,9 +16,9 @@ pub use route_type::{RouteField, RouteType};
 
 pub use live::{LightingBakeAction, LiveArguments, PlayAction, TimelineScrubAction, validate_live_arguments};
 pub use registry::{
-    AgenticRoute, ApplicationRoute, AssetsRoute, AuthoringRoute, BuildRoute, DiagnosticsRoute, HeadlessRoute,
-    InspectionRoute, LauncherRoute, ManagedEditorRoute, PackagesRoute, ProjectRoute, ROUTE_GROUPS, Route, UndoRoute,
-    WorldDocumentRoute, WorldRoute, api,
+    AgenticRoute, ApplicationRoute, AssetsRoute, AuthoringRoute, BuildRoute, BuiltinRoute, DiagnosticsRoute,
+    HeadlessRoute, InspectionRoute, LauncherRoute, ManagedEditorRoute, PackagesRoute, ProjectRoute, ROUTE_GROUPS,
+    Route, UndoRoute, WorldDocumentRoute, WorldRoute, api,
 };
 pub use similar::{closest_routes_hint, similar_routes};
 
@@ -180,6 +180,8 @@ pub struct RouteSpec {
     /// Whether an agent may list and run it: the MCP server's callers reach
     /// only the routes marked here.
     pub agent: bool,
+    /// Whether any thread can answer it, however busy the session thread is.
+    pub off_thread: bool,
     pub requirements: &'static [RouteRequirement],
     pub description: &'static str,
     pub arguments: &'static [RouteArgument],
@@ -266,17 +268,13 @@ pub fn route_specs() -> impl Iterator<Item = &'static RouteSpec> {
 }
 
 pub fn route_ids() -> impl Iterator<Item = RouteId> {
-    route_specs()
-        .map(RouteSpec::id)
-        .chain(registry::builtin_route_ids().iter().copied())
+    route_specs().map(RouteSpec::id)
 }
 
 /// Every route id with the engine packages it is compiled with, in the order
-/// of [`route_ids`]. Built-in tools belong to no package.
+/// of [`route_ids`].
 pub fn route_gates() -> impl Iterator<Item = (RouteId, Vec<&'static str>)> {
-    route_specs()
-        .map(|spec| (spec.id(), spec.compiled_with()))
-        .chain(registry::builtin_route_ids().iter().map(|id| (*id, Vec::new())))
+    route_specs().map(|spec| (spec.id(), spec.compiled_with()))
 }
 
 pub fn route_spec(api: &str) -> Option<&'static RouteSpec> {

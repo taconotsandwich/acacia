@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 impl Gate {
     /// The id of the run this session made as its `sequence`th.
     pub(super) fn run_id(&self, sequence: u64) -> Value {
-        let session = self.dispatch("agentic.session", json!({}));
+        let session = self.dispatch(routes::api::EDITOR_SESSION_STATUS, json!({}));
         json!(format!("{}:{sequence}", session["session"].as_str().unwrap()))
     }
 

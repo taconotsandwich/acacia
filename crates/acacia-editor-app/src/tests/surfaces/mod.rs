@@ -9,6 +9,43 @@ use super::{SurfaceFrames, straight_alpha};
 mod texture_publication;
 
 #[test]
+fn a_session_told_to_close_asks_the_shell_to_quit() {
+    use acacia_editor_host::document_workflow::DocumentIntent;
+    use acacia_editor_protocol::{EditorHostRequest, routes::api};
+    use acacia_editor_ui::platform::{EditorPlatform, PlatformRequest};
+    use std::time::{Duration, Instant};
+
+    let (thread, _logs) = crate::presentation::tests::live_session();
+    let session = thread.handle();
+    let mut world = acacia_ecs::World::new();
+    world.insert_resource(session.clone());
+    world.insert_resource(SurfaceFrames::default());
+    world.insert_resource(EditorPlatform::default());
+    world.insert_resource(acacia_editor_ui::surfaces::EditorSurfaces::default());
+    world.insert_resource(acacia_editor_ui::authoring::EditorAuthoring::default());
+    world.insert_resource(acacia_editor_ui::workflow::EditorWorkflow::default());
+    world.insert_resource(acacia_editor_ui::profiler::EditorProfiler::default());
+    session.run_frames(Duration::from_millis(2), std::task::Waker::noop().clone());
+
+    let closed = session.dispatch(EditorHostRequest::new(api::EDITOR_SESSION_CLOSE));
+    assert!(closed.is_success(), "{closed:?}");
+
+    let started = Instant::now();
+    while world.resource::<EditorPlatform>().requests.is_empty() {
+        assert!(started.elapsed() < Duration::from_secs(30), "the shell was never asked");
+        std::thread::sleep(Duration::from_millis(2));
+        super::receive(&mut world);
+    }
+    let platform = world.resource::<EditorPlatform>();
+    assert!(matches!(
+        platform.requests.as_slice(),
+        [PlatformRequest::Document(DocumentIntent::Quit)]
+    ));
+    assert!(!platform.dialog_open, "the quit itself finds out whether to ask");
+    thread.stop().unwrap();
+}
+
+#[test]
 fn overlays_reach_the_image_source_with_straight_alpha() {
     let premultiplied = vec![24, 87, 77, 168, 37, 131, 118, 255, 9, 9, 9, 0, 200, 0, 0, 100];
 

@@ -45,7 +45,7 @@ Package: `acacia-editor`. Zone: tooling.
 | `src/control.rs` | The control endpoint (Unix only) |
 | `src/native_windows.rs` | Floating panel windows; drag, actions and session sync in `src/native_windows/` |
 | `src/native_dialogs.rs` | Project, rebuild, window close and save dialogs; the return to the launcher; the UI's file inputs' file dialog (`serve_file_dialogs`) |
-| `src/surfaces.rs`, `src/asset_images.rs` | World View frames and thumbnails handed to the UI |
+| `src/surfaces.rs`, `src/asset_images.rs` | World View frames and thumbnails handed to the UI; a session told to close asks the UI to quit, as Exit does |
 | `src/chrome.rs`, `src/presentation.rs`, `src/editor_ui_documents.rs` | Window chrome theme and title, editor DOM presentation endpoint (binding `acacia_ui_ffi::bind_dom_fallback` on the session thread), editor UI documents (one whose import or linked stylesheet does not decode asks `request_failed_load_retry` to import it from source) |
 | `src/package_editors.rs` | Generated `register` calls and `LinkedPackageEditor` registrations of the package editor crates |
 | `assets/ui/`, `assets/worlds/main.acacia` | The shell's HTML, CSS (`theme.css` and `fonts/` generated from `acacia-editor-theme`), and the world holding `EditorShell` |

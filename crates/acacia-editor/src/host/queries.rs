@@ -53,6 +53,7 @@ impl EditorHost {
             | Route::Live(_)
             | Route::ManagedEditor(_)
             | Route::Project(_)
+            | Route::Builtin(_)
             | Route::Agentic(_) => None,
             Route::Package(route) => super::package_routes::query(snapshot, route, request),
             Route::Inspection(route) => super::routes::inspection::answer_queries(snapshot, route, request),

@@ -43,6 +43,8 @@ fn an_agent_lists_every_tool_a_client_lists_but_the_unmarked_routes() {
         routes::api::EDITOR_SESSION_SNAPSHOT,
         routes::api::EDITOR_SESSION_JOBS_CANCEL,
         routes::api::PROJECT_JOBS_READ_ARTIFACT,
+        routes::api::EDITOR_SESSION_STATUS,
+        routes::api::EDITOR_SESSION_CLOSE,
         "Fixture.Editor.Session.Create",
     ] {
         assert!(agent.contains(kept), "{kept}");
@@ -107,12 +109,10 @@ fn an_agent_run_of_an_unmarked_route_is_refused_before_anything_runs() {
 #[test]
 fn an_agent_runs_a_marked_route_and_a_client_runs_an_unmarked_one() {
     let services = fixture();
-    let marked = invoke(
-        &services,
-        "run",
-        json!({"operation": routes::api::EDITOR_SESSION_SNAPSHOT, "caller": "agent"}),
-    );
-    assert!(marked.is_success(), "{marked:?}");
+    for operation in [routes::api::EDITOR_SESSION_SNAPSHOT, routes::api::EDITOR_SESSION_STATUS] {
+        let marked = invoke(&services, "run", json!({"operation": operation, "caller": "agent"}));
+        assert!(marked.is_success(), "{operation}: {marked:?}");
+    }
     let unmarked = invoke(&services, "run", json!({"operation": UNMARKED[1], "args": {"id": 1}}));
     assert_ne!(error_code(&unmarked), "not_for_agents", "{unmarked:?}");
     services.shutdown_with_host();

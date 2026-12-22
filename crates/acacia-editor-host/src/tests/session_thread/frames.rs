@@ -132,6 +132,7 @@ fn frame() -> SessionFrame {
         is_building: false,
         rebuild_prompt: None,
         window_close_prompts: Vec::new(),
+        close_requested: false,
         presentation: Vec::new(),
     }
 }
@@ -181,6 +182,65 @@ fn a_window_close_prompt_wakes_the_frontend_and_survives_a_parked_frame() {
         vec![prompt],
         "a newer parked frame keeps an unanswered prompt"
     );
+}
+
+#[test]
+fn a_request_to_close_wakes_the_frontend_and_survives_a_parked_frame() {
+    let temp = tempfile::tempdir().unwrap();
+    let session = isolated_session(temp.path().join("user"));
+    let feed = Arc::new(SessionFeed::default());
+    let mut pump = Pump::new(feed.clone(), session.snapshot_handle());
+    let wakes = Arc::new(Wakes::default());
+    pump.run_frames(TICK, Waker::from(wakes.clone()));
+    pump.ticked(tick(frame()), None);
+    assert!(!feed.take().unwrap().close_requested);
+    let before = wakes.count();
+
+    pump.ticked(
+        tick(SessionFrame {
+            close_requested: true,
+            ..frame()
+        }),
+        None,
+    );
+    assert_eq!(wakes.count(), before + 1, "the request alone wakes an idle frontend");
+    pump.ticked(
+        tick(SessionFrame {
+            is_building: true,
+            ..frame()
+        }),
+        None,
+    );
+
+    let taken = feed.take().unwrap();
+    assert!(taken.is_building);
+    assert!(taken.close_requested, "a newer parked frame keeps the request");
+}
+
+#[test]
+fn closing_an_editor_with_a_window_asks_its_frontend_once_and_stops_nothing() {
+    let temp = tempfile::tempdir().unwrap();
+    let (thread, _logs) = live_session(&temp);
+    let handle = thread.handle();
+    watched(&handle);
+    assert!(settles(&handle), "an idle session keeps finding news");
+    handle.take_frame();
+
+    let closed = handle.dispatch(EditorHostRequest::new(api::EDITOR_SESSION_CLOSE));
+    assert!(closed.is_success(), "{closed:?}");
+    let asked = || handle.take_frame().is_some_and(|frame| frame.close_requested);
+    let started = Instant::now();
+    while !asked() {
+        assert!(started.elapsed() < HANDOFF_TIMEOUT, "no frame carries the request");
+        std::thread::sleep(TICK);
+    }
+
+    handle.with_session(|session| session.lock_script_reload());
+    assert!(settles(&handle));
+    assert!(!asked(), "a later frame does not ask again");
+    let stopping = handle.with_services(|services| (services.stop_requested(), services.agentic_stopping()));
+    assert_eq!(stopping, Some((false, false)), "the frontend decides whether to close");
+    thread.stop().unwrap();
 }
 
 /// A live profiler update listing frames up to `newest`.

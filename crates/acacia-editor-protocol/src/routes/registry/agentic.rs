@@ -60,28 +60,4 @@ route_group! {
         refresh: [],
         notes: [],
     }
-    AGENTIC_SESSION => Session {
-        api: "agentic.session",
-        kind: Query,
-        scope: Session,
-        agent: false,
-        description: "Return the editor host session registration identity.",
-        arguments: [],
-        result: "object SessionRegistration",
-        requirements: [],
-        refresh: [],
-        notes: [],
-    }
-    AGENTIC_STOP => Stop {
-        api: "agentic.stop",
-        kind: CommandValue,
-        scope: Session,
-        agent: false,
-        description: "Cancel running agentic jobs and stop a headless editor host.",
-        arguments: [],
-        result: "object { stopping: bool }",
-        requirements: [],
-        refresh: [],
-        notes: [],
-    }
 }
