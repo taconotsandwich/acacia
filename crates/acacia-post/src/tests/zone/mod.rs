@@ -105,7 +105,7 @@ fn zones_blend_the_look_of_the_views_in_them_by_weight() {
     assert_eq!(view_bloom.threshold, 1.5);
     assert_eq!(view_bloom.intensity, 0.4);
     assert_eq!(view_bloom.scatter, 0.7, "a parameter it leaves alone");
-    assert_eq!(view_bloom.max_iterations, 4, "a cost the renderer keeps");
+    assert_eq!(view_bloom.max_iterations, 6, "a cost the renderer keeps");
     let view_grading = grading.view_config(&world);
     assert_eq!(view_grading.saturation, 0.5);
     assert_eq!(view_grading.contrast, 1.0, "a parameter it leaves alone");

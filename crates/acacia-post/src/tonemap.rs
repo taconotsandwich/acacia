@@ -45,6 +45,7 @@ pub struct AcaciaTonemapFeature {
 }
 
 impl AcaciaTonemapFeature {
+    /// The feature with the settings a new `AcaciaTonemapFeatureAsset` saves.
     pub fn new() -> Self {
         Self::with_config(TonemapConfig::default())
     }

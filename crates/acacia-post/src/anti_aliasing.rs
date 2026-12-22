@@ -42,8 +42,8 @@ impl Default for AntiAliasingConfig {
     fn default() -> Self {
         Self {
             mode: AntiAliasingMode::Fxaa,
-            quality: 3,
-            sharpness: 0.25,
+            quality: 2,
+            sharpness: 0.2,
         }
     }
 }
@@ -70,6 +70,7 @@ pub struct AcaciaAntiAliasingFeature {
 }
 
 impl AcaciaAntiAliasingFeature {
+    /// The feature with the settings a new `AcaciaAntiAliasingFeatureAsset` saves.
     pub fn new() -> Self {
         Self::with_config(AntiAliasingConfig::default())
     }

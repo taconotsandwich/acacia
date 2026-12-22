@@ -53,7 +53,7 @@ impl Default for BloomConfig {
             threshold: 1.0,
             intensity: 0.8,
             scatter: 0.7,
-            max_iterations: 4,
+            max_iterations: 6,
         }
     }
 }
@@ -92,6 +92,7 @@ pub struct AcaciaBloomFeature {
 }
 
 impl AcaciaBloomFeature {
+    /// The feature with the settings a new `AcaciaBloomFeatureAsset` saves.
     pub fn new() -> Self {
         Self::with_config(BloomConfig::default())
     }

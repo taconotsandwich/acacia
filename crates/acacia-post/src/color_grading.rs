@@ -82,6 +82,7 @@ pub struct AcaciaColorGradingFeature {
 }
 
 impl AcaciaColorGradingFeature {
+    /// The feature with the settings a new `AcaciaColorGradingFeatureAsset` saves.
     pub fn new() -> Self {
         Self::with_config(ColorGradingConfig::default())
     }

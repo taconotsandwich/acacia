@@ -20,7 +20,7 @@ fn bloom_id_name_and_config_are_stable() {
     assert_eq!(feature.name(), "Bloom");
     assert!(!feature.description().is_empty());
     assert!(feature.config().enabled);
-    assert_eq!(feature.config().max_iterations, 4);
+    assert_eq!(feature.config().max_iterations, 6);
 }
 
 #[test]

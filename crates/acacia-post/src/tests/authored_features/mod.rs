@@ -99,6 +99,52 @@ fn the_schema_defaults_are_those_a_feature_asset_saves() {
 }
 
 #[test]
+fn a_feature_built_in_code_holds_the_settings_a_new_feature_asset_saves() {
+    let registry = registry();
+    let defaults = |id| {
+        let descriptor = registry.descriptor(id).expect("registered");
+        acacia_render::config::settings::settings_table(&descriptor.settings_block(&Table::new()).unwrap()).unwrap()
+    };
+    let float = |value: f32| Some(Value::Float(f64::from(value)));
+
+    let bloom = AcaciaBloomFeature::new();
+    let saved = defaults("acacia::bloom");
+    assert_eq!(saved.get("threshold").cloned(), float(bloom.threshold()));
+    assert_eq!(saved.get("intensity").cloned(), float(bloom.intensity()));
+    assert_eq!(saved.get("scatter").cloned(), float(bloom.scatter()));
+    assert_eq!(
+        saved.get("max_iterations").cloned(),
+        Some(Value::Integer(i64::from(bloom.max_iterations())))
+    );
+
+    let grading = AcaciaColorGradingFeature::new();
+    let saved = defaults("acacia::color_grading");
+    assert_eq!(saved.get("mode"), Some(&Value::Integer(1)));
+    assert_eq!(grading.mode(), ColorGradingMode::Simple);
+    assert_eq!(saved.get("post_exposure").cloned(), float(grading.post_exposure()));
+    assert_eq!(saved.get("contrast").cloned(), float(grading.contrast()));
+    assert_eq!(saved.get("saturation").cloned(), float(grading.saturation()));
+    assert_eq!(saved.get("temperature").cloned(), float(grading.temperature()));
+    assert_eq!(saved.get("tint").cloned(), float(grading.tint()));
+
+    let tonemap = AcaciaTonemapFeature::new();
+    assert_eq!(
+        defaults("acacia::tonemap").get("contrast").cloned(),
+        float(tonemap.contrast())
+    );
+
+    let anti_aliasing = AcaciaAntiAliasingFeature::new();
+    let saved = defaults("acacia::anti_aliasing");
+    assert_eq!(saved.get("mode"), Some(&Value::Integer(1)));
+    assert_eq!(anti_aliasing.mode(), AntiAliasingMode::Fxaa);
+    assert_eq!(
+        saved.get("quality").cloned(),
+        Some(Value::Integer(i64::from(anti_aliasing.quality())))
+    );
+    assert_eq!(saved.get("sharpness").cloned(), float(anti_aliasing.sharpness()));
+}
+
+#[test]
 fn applied_settings_reach_the_feature() {
     let mut bloom = AcaciaBloomFeature::new();
     let schema = std::sync::Arc::new(bloom.settings_schema());

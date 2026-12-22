@@ -47,8 +47,8 @@ Package: `acacia-post`. Zone: runtime.
 - `AcaciaBloomFeature`, `AcaciaColorGradingFeature`, `AcaciaTonemapFeature`,
   `AcaciaAntiAliasingFeature`, `AcaciaCompositeFeature`: the shared chain from `hdr`
   through `ldr` to the frame, and the script twins of the C# `Acacia*FeatureAsset`s.
-  Their accessors read and set the settings the asset authors; each feature's
-  config stays crate-internal.
+  `new()` holds the settings a new asset saves, and the accessors read and set
+  the settings the asset authors; each feature's config stays crate-internal.
 - `AcaciaTemporalAntiAliasingFeature`: jitters the projection and resolves scene colour
   against the view's history into `TEMPORAL_HDR`.
 - `SsrTemporalState`, `SsaoTemporalState`: history textures and the
