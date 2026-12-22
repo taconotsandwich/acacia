@@ -159,6 +159,13 @@ public class NavMeshTests
     }
 
     [Fact]
+    public void NavMeshAgent2D_AngularSpeed_Defaults_To_120_Degrees_Per_Second()
+    {
+        var agent = new NavMeshAgent2D(new Entity());
+        Assert.Equal(120f * AcaciaMath.Deg2Rad, agent.AngularSpeed);
+    }
+
+    [Fact]
     public void NavAreaCosts_Get_OutOfRange_Throws()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => NavAreaCosts.Get(0u, -1));
