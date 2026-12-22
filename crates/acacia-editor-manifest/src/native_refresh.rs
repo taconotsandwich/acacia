@@ -1,6 +1,5 @@
 //! Refresh editor metadata from the same published image that runs project Play.
 
-use std::fmt;
 use std::path::{Path, PathBuf};
 
 use acacia_project::native_plugins::{
@@ -13,68 +12,39 @@ use super::native_manifest::{self, NativeManifestError};
 use acacia_project::manifest::{ManifestError, ProjectManifest};
 
 /// Failure refreshing a project's native script manifests.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum NativeRefreshError {
-    ProjectManifest(ManifestError),
+    #[error("failed to load project manifest for native script metadata: {0}")]
+    ProjectManifest(#[source] ManifestError),
+    #[error("{source}")]
     CheckPlayImage {
         path: PathBuf,
+        #[source]
         source: std::io::Error,
     },
-    ResolvePlugins(Box<NativePluginError>),
+    #[error("failed to resolve native plugins for script metadata: {0}")]
+    ResolvePlugins(#[source] Box<NativePluginError>),
+    #[error("{source}")]
     ReadScriptManifest {
         path: PathBuf,
+        #[source]
         source: std::io::Error,
     },
+    #[error("invalid project script metadata: {source}")]
     ParseScriptManifest {
         path: PathBuf,
+        #[source]
         source: serde_json::Error,
     },
-    WriteManifest(Box<NativeManifestError>),
+    #[error("{0}")]
+    WriteManifest(#[source] Box<NativeManifestError>),
+    #[error("remove stale native {kind} manifest {}: {source}", .path.display())]
     RemoveStaleManifest {
         kind: &'static str,
         path: PathBuf,
+        #[source]
         source: std::io::Error,
     },
-}
-
-impl fmt::Display for NativeRefreshError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::ProjectManifest(source) => {
-                write!(
-                    f,
-                    "failed to load project manifest for native script metadata: {source}"
-                )
-            }
-            Self::CheckPlayImage { source, .. } | Self::ReadScriptManifest { source, .. } => {
-                write!(f, "{source}")
-            }
-            Self::ResolvePlugins(source) => {
-                write!(f, "failed to resolve native plugins for script metadata: {source}")
-            }
-            Self::ParseScriptManifest { source, .. } => {
-                write!(f, "invalid project script metadata: {source}")
-            }
-            Self::WriteManifest(source) => write!(f, "{source}"),
-            Self::RemoveStaleManifest { kind, path, source } => {
-                write!(f, "remove stale native {kind} manifest {}: {source}", path.display())
-            }
-        }
-    }
-}
-
-impl std::error::Error for NativeRefreshError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::ProjectManifest(source) => Some(source),
-            Self::CheckPlayImage { source, .. }
-            | Self::ReadScriptManifest { source, .. }
-            | Self::RemoveStaleManifest { source, .. } => Some(source),
-            Self::ResolvePlugins(source) => Some(source.as_ref()),
-            Self::ParseScriptManifest { source, .. } => Some(source),
-            Self::WriteManifest(source) => Some(source.as_ref()),
-        }
-    }
 }
 
 /// What a [`refresh_native_script_manifest`] call did.

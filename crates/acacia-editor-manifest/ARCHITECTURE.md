@@ -67,8 +67,9 @@ Package: `acacia-editor`. Zone: tooling.
 
 - `acacia-api-desc`, `acacia-api-manifest`, `acacia-app`, `acacia-node`,
   `acacia-asset`, `acacia-binary`, `acacia-engine-packages`,
-  `acacia-project`, `acacia-paths`, `acacia-script-manifest`; each engine
-  domain crate is optional behind its `editor-package-*` feature.
+  `acacia-project`, `acacia-paths`, `acacia-script-manifest`,
+  `thiserror`; each engine domain crate is optional behind its
+  `editor-package-*` feature.
 - Dependents: `acacia-editor-host`, `acacia-editor-runtime`,
   `acacia-editor-cli`, `acacia-editor-app`, `acacia-editor-ui`,
   `acacia-play-child` and some package editor crates; `acacia-editor`

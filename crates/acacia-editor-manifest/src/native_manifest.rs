@@ -1,6 +1,5 @@
 //! Rendering editor metadata from published script documents.
 
-use std::fmt;
 use std::path::{Path, PathBuf};
 
 use acacia_api_desc::{
@@ -15,122 +14,58 @@ use acacia_script_manifest::{DataJson, FieldJson, FieldKind, ScriptJson, ScriptM
 use serde::Serialize;
 
 /// Failure lowering or writing native script manifests.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum NativeManifestError {
+    #[error("{owner}: not a descriptor key: {source}")]
     InvalidDescriptorKey {
         owner: String,
+        #[source]
         source: DescriptorError,
     },
-    InvalidRequiredComponent {
-        script: String,
-        required: String,
-    },
+    #[error("{script}: requires {required:?}, not a component name")]
+    InvalidRequiredComponent { script: String, required: String },
+    #[error("{script}: {source}")]
     InvalidDescriptor {
         script: String,
+        #[source]
         source: DescriptorError,
     },
-    HiddenScriptWithMenu {
-        script: String,
-        menu: String,
-    },
-    InvalidMenuPath {
-        script: String,
-        menu: String,
-    },
-    UnknownFieldKind {
-        owner: String,
-        field: String,
-        kind: String,
-    },
-    MissingAssetRefType {
-        owner: String,
-        field: String,
-    },
+    #[error("{script}: a script hidden from the menu cannot name the menu path {menu:?}")]
+    HiddenScriptWithMenu { script: String, menu: String },
+    #[error("{script}: menu path {menu:?} has an empty or padded segment")]
+    InvalidMenuPath { script: String, menu: String },
+    #[error("{owner}.{field}: unknown field kind '{kind}'")]
+    UnknownFieldKind { owner: String, field: String, kind: String },
+    #[error("{owner}.{field}: an asset reference field names no asset type")]
+    MissingAssetRefType { owner: String, field: String },
+    #[error("{owner}.{field}: asset type '{asset_type}' is not a descriptor key: {source}")]
     InvalidAssetRefType {
         owner: String,
         field: String,
         asset_type: String,
+        #[source]
         source: Box<DescriptorError>,
     },
+    #[error("serialize native {kind} manifest: {source}")]
     Serialize {
         kind: &'static str,
+        #[source]
         source: serde_json::Error,
     },
+    #[error("create native {kind} manifest directory {}: {source}", .path.display())]
     CreateDir {
         kind: &'static str,
         path: PathBuf,
+        #[source]
         source: std::io::Error,
     },
+    #[error("write native {kind} manifest {}: {source}", .path.display())]
     WriteFile {
         kind: &'static str,
         path: PathBuf,
+        #[source]
         source: std::io::Error,
     },
-}
-
-impl fmt::Display for NativeManifestError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::InvalidDescriptorKey { owner, source } => {
-                write!(f, "{owner}: not a descriptor key: {source}")
-            }
-            Self::InvalidRequiredComponent { script, required } => {
-                write!(f, "{script}: requires {required:?}, not a component name")
-            }
-            Self::InvalidDescriptor { script, source } => write!(f, "{script}: {source}"),
-            Self::HiddenScriptWithMenu { script, menu } => {
-                write!(
-                    f,
-                    "{script}: a script hidden from the menu cannot name the menu path {menu:?}"
-                )
-            }
-            Self::InvalidMenuPath { script, menu } => {
-                write!(f, "{script}: menu path {menu:?} has an empty or padded segment")
-            }
-            Self::UnknownFieldKind { owner, field, kind } => {
-                write!(f, "{owner}.{field}: unknown field kind '{kind}'")
-            }
-            Self::MissingAssetRefType { owner, field } => {
-                write!(f, "{owner}.{field}: an asset reference field names no asset type")
-            }
-            Self::InvalidAssetRefType {
-                owner,
-                field,
-                asset_type,
-                source,
-            } => write!(
-                f,
-                "{owner}.{field}: asset type '{asset_type}' is not a descriptor key: {source}"
-            ),
-            Self::Serialize { kind, source } => write!(f, "serialize native {kind} manifest: {source}"),
-            Self::CreateDir { kind, path, source } => {
-                write!(
-                    f,
-                    "create native {kind} manifest directory {}: {source}",
-                    path.display()
-                )
-            }
-            Self::WriteFile { kind, path, source } => {
-                write!(f, "write native {kind} manifest {}: {source}", path.display())
-            }
-        }
-    }
-}
-
-impl std::error::Error for NativeManifestError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::InvalidDescriptorKey { source, .. } | Self::InvalidDescriptor { source, .. } => Some(source),
-            Self::InvalidAssetRefType { source, .. } => Some(source.as_ref()),
-            Self::Serialize { source, .. } => Some(source),
-            Self::CreateDir { source, .. } | Self::WriteFile { source, .. } => Some(source),
-            Self::InvalidRequiredComponent { .. }
-            | Self::HiddenScriptWithMenu { .. }
-            | Self::InvalidMenuPath { .. }
-            | Self::UnknownFieldKind { .. }
-            | Self::MissingAssetRefType { .. } => None,
-        }
-    }
 }
 
 /// The descriptor key prefix of a Rust script or inspector attribute:

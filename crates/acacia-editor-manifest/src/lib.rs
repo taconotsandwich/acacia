@@ -199,28 +199,12 @@ pub fn build_builtin_manifest_for_packages(
 }
 
 /// Failure building the built-in component descriptor manifest for a project.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum ProjectComponentManifestError {
-    ProjectManifest(acacia_project::manifest::ManifestError),
-    Node(acacia_node::NodeError),
-}
-
-impl std::fmt::Display for ProjectComponentManifestError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::ProjectManifest(source) => write!(f, "{source}"),
-            Self::Node(source) => write!(f, "{source}"),
-        }
-    }
-}
-
-impl std::error::Error for ProjectComponentManifestError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::ProjectManifest(source) => Some(source),
-            Self::Node(source) => Some(source),
-        }
-    }
+    #[error("{0}")]
+    ProjectManifest(#[source] acacia_project::manifest::ManifestError),
+    #[error("{0}")]
+    Node(#[source] acacia_node::NodeError),
 }
 
 pub fn build_project_component_manifest(

@@ -249,6 +249,7 @@ acacia-water = { path = "../acacia-water", default-features = false, optional = 
 acacia-script-manifest = { path = "../acacia-script-manifest" }
 serde.workspace = true
 serde_json.workspace = true
+thiserror.workspace = true
 
 [dev-dependencies]
 # The field attribute parity test declares a real `#[script]` and renders its
