@@ -5,14 +5,14 @@ use std::time::Duration;
 
 use flume::Receiver;
 
-use crate::core::net::{NetStats, SessionStatus};
+use crate::core::net::NetStats;
 use crate::core::transport::EndpointFactory;
 
 #[cfg(any(feature = "script-bridge", feature = "script-replication"))]
 use super::RawInboxBudget;
 #[cfg(feature = "tap")]
 use super::budgets::TypedWireBudget;
-use super::{NetCommand, NetDriver, NetRuntimeHandle, RuntimeExecution, RuntimeOwner, RuntimeShared};
+use super::{NetCommand, NetDriver, NetRuntimeHandle, RuntimeExecution, RuntimeOwner, RuntimeShared, SessionRecord};
 
 // ---------------------------------------------------------------------------
 // Construction
@@ -123,7 +123,7 @@ pub(super) fn create_shared() -> (Arc<RuntimeShared>, Receiver<NetCommand>) {
         event_buffer: Mutex::new(VecDeque::new()),
         engine_events_dropped: std::sync::atomic::AtomicU64::new(0),
         stats: Mutex::new(NetStats::default()),
-        session: Mutex::new(SessionStatus::default()),
+        session: Mutex::new(SessionRecord::default()),
         authoritative_client_id: AtomicU64::new(0),
         authenticated_clients: Mutex::new(HashMap::new()),
         next_engine_id: std::sync::atomic::AtomicU64::new(1),

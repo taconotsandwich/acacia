@@ -9,7 +9,12 @@ use crate::core::error::NetError;
 use crate::core::join_ticket::JoinTicketIdentity;
 use crate::core::runtime::{NetCommand, NetRuntimeHandle, RuntimeOwner};
 use crate::core::transport::TransportConfig;
+#[cfg(any(feature = "quic", feature = "websocket"))]
+use crate::core::transport::endpoint::BoundListeners;
+use crate::core::transport::endpoint::NetworkEndpoint;
 
+#[cfg(any(feature = "quic", feature = "websocket"))]
+use super::SessionGeneration;
 use super::{
     ConnectionId, NetSession, NetState, NetStats, SessionRole, SessionState, SessionStatus,
     managed_play_start_admission,
@@ -36,6 +41,19 @@ impl NetSession {
     pub fn start_client_with(&self, addr: SocketAddr, transport: TransportConfig) -> Result<ConnectionId, NetError> {
         let _admission = managed_play_start_admission()?;
         self.start_client_inner(addr, Some(transport))
+    }
+
+    /// Resolve the host of `options.endpoint` and start a client with the
+    /// first address it has. Resolving a name blocks on the system resolver.
+    #[cfg(feature = "quic")]
+    pub fn start_client_with_options(
+        &self,
+        options: crate::core::transport::client::NetworkClientOptions,
+    ) -> Result<ConnectionId, NetError> {
+        self.start_client_with(
+            options.peer_address()?,
+            TransportConfig::quic_client_authenticated(options.quic_trust, options.credentials),
+        )
     }
 
     fn start_client_inner(
@@ -132,29 +150,21 @@ impl NetSession {
     }
 
     #[cfg(any(feature = "quic", feature = "websocket"))]
-    pub fn start_server_listeners(
+    pub fn start_server_with_options(
         &self,
-        listeners: crate::core::transport::listeners::ServerListeners,
+        options: crate::core::transport::listeners::NetworkServerOptions,
         timeout: Duration,
     ) -> Result<(), NetError> {
-        self.start_server_with_and_wait(
-            listeners.primary_address(),
-            TransportConfig::listeners(listeners),
-            timeout,
-        )
+        self.start_server_with_and_wait(options.primary_address(), TransportConfig::listeners(options), timeout)
     }
 
     #[cfg(any(feature = "quic", feature = "websocket"))]
-    pub fn start_host_listeners(
+    pub fn start_host_with_options(
         &self,
-        listeners: crate::core::transport::listeners::ServerListeners,
+        options: crate::core::transport::listeners::NetworkServerOptions,
         timeout: Duration,
     ) -> Result<(), NetError> {
-        self.start_host_with_and_wait(
-            listeners.primary_address(),
-            TransportConfig::listeners(listeners),
-            timeout,
-        )
+        self.start_host_with_and_wait(options.primary_address(), TransportConfig::listeners(options), timeout)
     }
 
     fn start_authority_and_wait(
@@ -257,6 +267,20 @@ impl NetSession {
                 std::thread::sleep(Duration::from_millis(1));
             }
         }
+    }
+
+    /// What the running server or host listens on, in listener order, each with
+    /// the port it really has when port 0 was asked for. Empty when no server
+    /// or host runs, and for an in-memory transport, which has no address.
+    pub fn bound_endpoints(&self) -> Vec<NetworkEndpoint> {
+        self.runtime.bound_endpoints()
+    }
+
+    /// What the session listens on, unless it does not listen or `known` is
+    /// its generation.
+    #[cfg(any(feature = "quic", feature = "websocket"))]
+    pub(crate) fn newly_bound(&self, known: SessionGeneration) -> Option<(SessionGeneration, BoundListeners)> {
+        self.runtime.newly_bound(known)
     }
 
     /// Current role, state, and generation.

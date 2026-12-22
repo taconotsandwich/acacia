@@ -6,9 +6,10 @@ use crate::core::channel::ChannelKind;
 use crate::core::codec;
 use crate::core::net::{ConnectionId, NetEvent, SessionGeneration, SessionRole, SessionState, SessionStatus};
 use crate::core::transport::TransportError;
+use crate::core::transport::endpoint::BoundListeners;
 
-use super::super::NetDriver;
 use super::super::helpers::truncate_utf8;
+use super::super::{NetDriver, SessionRecord};
 
 impl NetDriver {
     pub(super) fn send_client_identity_assignment(
@@ -93,11 +94,12 @@ impl NetDriver {
     }
 
     pub(super) fn session_status(&self) -> SessionStatus {
-        *self.shared.session.lock().unwrap_or_else(|e| e.into_inner())
+        self.shared.session.lock().unwrap_or_else(|e| e.into_inner()).status
     }
 
     pub(super) fn set_session_state(&self, generation: SessionGeneration, role: SessionRole, state: SessionState) {
-        let mut status = self.shared.session.lock().unwrap_or_else(|e| e.into_inner());
+        let mut session = self.shared.session.lock().unwrap_or_else(|e| e.into_inner());
+        let status = &mut session.status;
         if status.generation == generation {
             *status = SessionStatus {
                 role,
@@ -107,8 +109,30 @@ impl NetDriver {
         }
     }
 
+    /// The one way into [`SessionState::Listening`], so that state never holds
+    /// the endpoints of an earlier generation.
+    pub(super) fn set_session_listening(
+        &self,
+        generation: SessionGeneration,
+        role: SessionRole,
+        bound: BoundListeners,
+    ) {
+        let mut session = self.shared.session.lock().unwrap_or_else(|e| e.into_inner());
+        if session.status.generation == generation {
+            *session = SessionRecord {
+                status: SessionStatus {
+                    role,
+                    state: SessionState::Listening,
+                    generation,
+                },
+                bound,
+            };
+        }
+    }
+
     pub(super) fn set_session_stopped_if(&self, generation: SessionGeneration) {
-        let mut status = self.shared.session.lock().unwrap_or_else(|e| e.into_inner());
+        let mut session = self.shared.session.lock().unwrap_or_else(|e| e.into_inner());
+        let status = &mut session.status;
         if status.generation == generation {
             *status = SessionStatus {
                 role: SessionRole::Offline,
@@ -120,7 +144,8 @@ impl NetDriver {
     }
 
     pub(super) fn set_session_stopped(&self) {
-        let mut status = self.shared.session.lock().unwrap_or_else(|e| e.into_inner());
+        let mut session = self.shared.session.lock().unwrap_or_else(|e| e.into_inner());
+        let status = &mut session.status;
         status.role = SessionRole::Offline;
         status.state = SessionState::Stopped;
         self.shared.authoritative_client_id.store(0, Ordering::Release);

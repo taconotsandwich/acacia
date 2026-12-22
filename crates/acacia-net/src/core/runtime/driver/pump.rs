@@ -103,13 +103,18 @@ impl NetDriver {
                                 }
                             }
                         }
-                        SessionRole::Server | SessionRole::Host => {
-                            self.transport = Some(transport);
-                            self.set_session_state(generation, role, SessionState::Listening);
-                            if let Some(acknowledgement) = acknowledgement {
-                                let _ = acknowledgement.try_send(Ok(()));
+                        SessionRole::Server | SessionRole::Host => match transport.bound() {
+                            Ok(bound) => {
+                                self.transport = Some(transport);
+                                self.set_session_listening(generation, role, bound);
+                                if let Some(acknowledgement) = acknowledgement {
+                                    let _ = acknowledgement.try_send(Ok(()));
+                                }
                             }
-                        }
+                            Err(error) => {
+                                self.fail_start(generation, None, error.to_string(), acknowledgement);
+                            }
+                        },
                         SessionRole::Offline => unreachable!(),
                     }
                 }

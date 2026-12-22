@@ -227,6 +227,18 @@ net-authority:
 net-core:
     cargo test --locked -p acacia-net --test integration --features script-bridge,insecure-skip-verify,dimension-2d net_core::
 
+# core with QUIC as the only transport
+[private, group("network-integration")]
+[metadata("id=net.core-quic", "timeout=600", "host=per-host", "kind=libtest")]
+net-core-quic:
+    cargo test --locked -p acacia-net --test integration --no-default-features --features quic net_core::
+
+# core with WebSocket as the only transport
+[private, group("network-integration")]
+[metadata("id=net.core-websocket", "timeout=600", "host=per-host", "kind=libtest")]
+net-core-websocket:
+    cargo test --locked -p acacia-net --test integration --no-default-features --features websocket net_core::
+
 # ffi
 [private, group("network-integration")]
 [metadata("id=net.ffi", "timeout=600", "host=per-host", "kind=libtest")]

@@ -31,7 +31,7 @@ rpc = []
 # default. Disabling it drops the entire QUIC networking + crypto dependency
 # stack from the build; the in-memory loopback transport stays available and
 # NetPlugin then requires an explicit transport. Networked games keep this on.
-quic = ["dep:quinn", "dep:rustls", "dep:rcgen", "dep:webpki-roots", "dep:tokio"]
+quic = ["dep:quinn", "dep:rustls", "dep:rcgen", "dep:webpki-roots", "dep:tokio", "dep:base64"]
 websocket = ["dep:tokio-tungstenite", "dep:tokio-rustls", "dep:rustls", "dep:tokio", "dep:futures"]
 
 # Core-level optional features.
@@ -70,6 +70,7 @@ acacia-script-time = { path = "../acacia-script-time", optional = true }
 acacia-script-host = { path = "../acacia-script-host", default-features = false, features = ["replication"], optional = true }
 
 # Workspace deps that are already pinned in the root Cargo.toml.
+base64 = { workspace = true, optional = true }
 bytes = { workspace = true }
 flume = { workspace = true }
 futures = { workspace = true, optional = true }

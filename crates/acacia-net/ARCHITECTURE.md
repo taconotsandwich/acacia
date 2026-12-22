@@ -1,9 +1,8 @@
 # acacia-net
 
-The engine's networking: a world-owned `NetSession` over QUIC,
-WebSocket or in-memory transports, typed messages, and the game-layer
-modules for replication, prediction, interpolation, interest, authority and
-RPCs.
+The engine's networking: a world-owned `NetSession` over QUIC, WebSocket or
+in-memory transports, typed messages, and the game-layer modules for
+replication, prediction, interpolation, interest, authority and RPCs.
 
 Package: `acacia-networking`. Zone: runtime.
 
@@ -23,9 +22,10 @@ Package: `acacia-networking`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `src/core/net.rs`, `src/core/net/` | `NetSession`, `ConnectionId`, `NetEvent`, `SessionRole`, `SessionState`, `SessionGeneration` |
-| `src/core/plugin.rs` | `NetPlugin`: per-type senders and inboxes; installs `net_drain` and `net_flush` |
+| `src/core/plugin.rs` | `NetPlugin`: per-type senders and inboxes; installs `net_drain`, `net_publish_bound` and `net_flush` |
 | `src/core/runtime.rs`, `src/core/runtime/` | The network driver and its bounded command, inbox and event queues |
-| `src/core/transport/` | `TransportConfig`, `NetworkListener`, `ServerListeners`, `WebSocketServerSecurity`, QUIC, WebSocket, loopback |
+| `src/core/transport/` | `TransportConfig`, `NetworkEndpoint`, `NetworkListener`, `NetworkServerOptions`, `NetworkClientOptions`, `WebSocketServerSecurity`, QUIC, WebSocket, loopback |
+| `src/core/launch.rs` | The `net.*` launch keys: `from_launch` of `NetworkServerOptions` and `NetworkClientOptions`, and the bound endpoints `net_publish_bound` publishes |
 | `codec`, `message`, `channel`, `sender` | `FrameHeader`, `ReplicationCodecError`, and postcard payloads; `MessageTypeId`, `NetMessage`, `NetInbox`; `ChannelKind`; `Sender` |
 | `src/core/auth.rs`, `join_ticket` | `AuthHandler`, `NetworkCredentials`; ACJT tickets (HMAC-SHA256, replay cache) |
 | `authority` | `NetworkOwner`, `NetworkAuthorityScope`, `NetworkValidator`, `AuthorityPlugin` (`net_validate`) |
@@ -45,6 +45,9 @@ Package: `acacia-networking`. Zone: runtime.
 - `NetSession`: the World's session resource. `start_client`,
   `start_server`, `start_host` and `stop` drive it; each start advances
   `SessionGeneration` (private counter, read via `value`).
+  `bound_endpoints` is what a server or host listens on, real ports included.
+- `NetworkServerOptions`, `NetworkClientOptions`: what a start takes, built in
+  code or from `LaunchValues`. `NetworkEndpoint`: one address, and its text.
 - `NetPlugin`: the builder. `transport`, `auth`, `same_thread`, and
   `send`, `recv` or `bidir` per message type.
 - `NetMessage`, `MessageTypeId`: a NetWire payload sealed by `engine::NetMessageEngine`
@@ -62,7 +65,8 @@ Package: `acacia-networking`. Zone: runtime.
 1. `EarlyUpdate`: `net_drain` pumps the driver, fills the inboxes and
    sends `NetEvent`s. Sets ordered after it take acks and disconnects; on
    the ECS-IR path `net_replication_transport_receive` feeds the bridge
-   and `net_replication_apply` applies the batches.
+   and `net_replication_apply` applies the batches. `net_publish_bound`
+   follows it too: a newly bound server's endpoints become launch values.
 2. `FixedUpdate` and `Update`: `net_predict` steps predicted state; a
    client applies replication in `net_sync`, ordered before `net_interp`.
 3. `LateUpdate`: `net_validate` and `net_interest` run before `net_sync`
@@ -75,10 +79,11 @@ Package: `acacia-networking`. Zone: runtime.
 
 1. Order comes from named sets and `configure_set_order` edges, not from
    plugin add order. `AllPlugins` is a convenience group.
-2. One `NetSession` per World: a second `NetPlugin` panics.
-3. The driver is inert until a start builds an endpoint; `NetPlugin`
-   opens no socket, and an unconfigured transport fails closed.
-   `same_thread` pumps the driver inside `net_drain`.
+2. One `NetSession` per World: a second `NetPlugin` panics. Its status and
+   bound endpoints share one lock, so a reader never mixes two generations.
+3. The driver is inert until a start builds an endpoint; `NetPlugin` opens
+   no socket, no launch key starts a session, and an unconfigured transport
+   fails closed. `same_thread` pumps the driver inside `net_drain`.
 4. Every queue is bounded: 4096 commands within a 64 MiB byte budget,
    1024 records per typed inbox, `ENGINE_EVENT_QUEUE_CAPACITY` events,
    and the `MAX_REPLICATION_BRIDGE_BATCHES` family. A payload is at most
@@ -95,6 +100,7 @@ Package: `acacia-networking`. Zone: runtime.
    administration blocks service starts.
 9. The verifier that accepts any certificate exists only with
    `insecure-skip-verify` or in tests; the `smoke` example requires it.
+10. A launch value can be a secret: its error names the key, never the value.
 
 ## Dependencies
 
@@ -104,13 +110,12 @@ Package: `acacia-networking`. Zone: runtime.
   `acacia-scripting-core`, `acacia-script-fields`, `acacia-script-time`;
   `acacia-script-host` with `native-script-replication`.
 - `postcard`, `serde`, `flume`, `xxhash-rust`, `hmac`, `sha2`; `quinn`,
-  `rustls`, `rcgen`, `webpki-roots`, `tokio` with `quic`;
+  `rustls`, `rcgen`, `webpki-roots`, `tokio`, `base64` with `quic`;
   `tokio-tungstenite`, `tokio-rustls` with `websocket`; `lz4_flex` with
   `compress`.
-- Dependents: `acacia-runtime` (feature `acacia-networking`), which adds
-  `NetPlugin`, `InterestPlugin` and `EcsIrReplicationPlugin` in
-  `crates/acacia-runtime/src/plugins/base/domain.rs`; `acacia`
-  (`networking`); `acacia-net-ffi`.
+- Dependents: `acacia-net-ffi`; `acacia` (`networking`); `acacia-runtime`
+  (`acacia-networking`), which adds `NetPlugin`, `InterestPlugin` and
+  `EcsIrReplicationPlugin` in its `src/plugins/base/domain.rs`.
 
 ## Features
 
@@ -130,17 +135,14 @@ Package: `acacia-networking`. Zone: runtime.
 ## Testing
 
 - `src/tests/` per module; `tests/integration/main.rs` holds a module per
-  area. `cross_module`, `rpc`, `schedule_ordering` and `w45_review` check the
-  shared layers over `script_support`, a replicated script and its loopback
-  sessions; `native_replication` uses the same script.
-- `tests/native_script_rpc.rs`: a test binary of its own, built with
-  `native-script-replication`.
+  area, those of the shared layers over `script_support`: a replicated script
+  and its loopback sessions.
+- `tests/native_script_rpc.rs` needs `native-script-replication`.
 - Benches `replication_sparse`, `replication_delta_dense`,
   `authority_validation`; the `smoke` example.
-- Steps: `breadth.acacia-net`, `breadth.acacia-net.dimensions`;
-  `.config/just/verify/net.just` (`net.protocol-unit`, `net.core`,
-  `net.replication`, `net.native-script-rpc`, ...);
-  the `formal.reachability.net-smoke-example` and bench reachability steps.
+- Steps: `breadth.acacia-net`, `breadth.acacia-net.dimensions`; those of
+  `.config/just/verify/net.just` (`net.core`, `net.replication`, ...); the
+  `formal.reachability.net-smoke-example` and bench reachability steps.
 
 ## Entry points
 

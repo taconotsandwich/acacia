@@ -766,6 +766,7 @@ dependencies = [
  "acacia-script-host",
  "acacia-script-time",
  "acacia-scripting-core",
+ "base64",
  "bytes",
  "flume",
  "futures",

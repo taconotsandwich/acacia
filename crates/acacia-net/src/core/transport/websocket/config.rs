@@ -54,6 +54,11 @@ impl WebSocketServerSecurity {
         }
     }
 
+    /// Whether the listener itself speaks TLS. Behind a proxy it does not.
+    pub(super) fn terminates_tls(&self) -> bool {
+        matches!(self.kind, WebSocketSecurityKind::Tls(_))
+    }
+
     pub(super) fn is_local_development(&self) -> bool {
         matches!(self.kind, WebSocketSecurityKind::Loopback)
     }
@@ -77,6 +82,10 @@ impl WebSocketServerConfig {
             security,
             origins: Vec::new(),
         })
+    }
+
+    pub(crate) fn set_security(&mut self, security: WebSocketServerSecurity) {
+        self.security = security;
     }
 
     pub(crate) fn with_allowed_origins(mut self, origins: Vec<String>) -> Result<Self, NetError> {

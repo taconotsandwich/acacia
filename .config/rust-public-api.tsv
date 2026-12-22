@@ -5886,6 +5886,7 @@ acacia-net	Acacia.Engine	data_enum	DisconnectReason			script
 acacia-net	Acacia.Engine	data_enum	NetError			script
 acacia-net	Acacia.Engine	data_enum	RpcTarget			script
 acacia-net	Acacia.Engine	enum	ChannelKind			script
+acacia-net	Acacia.Engine	enum	NetworkTransportKind			script
 acacia-net	Acacia.Engine	enum	NetworkVisibility			script
 acacia-net	Acacia.Engine	enum	RpcPhase			script
 acacia-net	Acacia.Engine	enum	SessionRole			script
@@ -5926,6 +5927,9 @@ acacia-net	Acacia.Engine	field	NetStats	typed_inbox_bytes_dropped		script
 acacia-net	Acacia.Engine	field	NetStats	typed_inbox_messages_dropped		script
 acacia-net	Acacia.Engine	field	NetStats	typed_messages_routed		script
 acacia-net	Acacia.Engine	field	NetStats	unknown_message_ids		script
+acacia-net	Acacia.Engine	field	NetworkClientOptions	credentials		script
+acacia-net	Acacia.Engine	field	NetworkClientOptions	endpoint		script
+acacia-net	Acacia.Engine	field	NetworkClientOptions	quic_trust		script
 acacia-net	Acacia.Engine	field	NetworkIdentity	network_id		script
 acacia-net	Acacia.Engine	field	NetworkIdentity	owner		script
 acacia-net	Acacia.Engine	field	NetworkInputAck	sequence		script
@@ -5977,6 +5981,7 @@ acacia-net	Acacia.Engine	method	NetSerializable	read	trait|fallible	script
 acacia-net	Acacia.Engine	method	NetSerializable	write	trait|fallible	script
 acacia-net	Acacia.Engine	method	NetSession	authenticated_identity	self|fallible	script
 acacia-net	Acacia.Engine	method	NetSession	authoritative_client_id	self|fallible	script
+acacia-net	Acacia.Engine	method	NetSession	bound_endpoints	self	script
 acacia-net	Acacia.Engine	method	NetSession	cancel_connect	self|fallible	script
 acacia-net	Acacia.Engine	method	NetSession	connect	self|fallible	script
 acacia-net	Acacia.Engine	method	NetSession	connect_with	self|fallible	script
@@ -5993,15 +5998,16 @@ acacia-net	Acacia.Engine	method	NetSession	open_recv	self|fallible	script
 acacia-net	Acacia.Engine	method	NetSession	open_sender	self|fallible	script
 acacia-net	Acacia.Engine	method	NetSession	start_client	self|fallible	script
 acacia-net	Acacia.Engine	method	NetSession	start_client_with	self|fallible	script
+acacia-net	Acacia.Engine	method	NetSession	start_client_with_options	self|fallible	script
 acacia-net	Acacia.Engine	method	NetSession	start_host	self|fallible	script
-acacia-net	Acacia.Engine	method	NetSession	start_host_listeners	self|fallible	script
 acacia-net	Acacia.Engine	method	NetSession	start_host_with	self|fallible	script
 acacia-net	Acacia.Engine	method	NetSession	start_host_with_and_wait	self|fallible	script
+acacia-net	Acacia.Engine	method	NetSession	start_host_with_options	self|fallible	script
 acacia-net	Acacia.Engine	method	NetSession	start_server	self|fallible	script
 acacia-net	Acacia.Engine	method	NetSession	start_server_and_wait	self|fallible	script
-acacia-net	Acacia.Engine	method	NetSession	start_server_listeners	self|fallible	script
 acacia-net	Acacia.Engine	method	NetSession	start_server_with	self|fallible	script
 acacia-net	Acacia.Engine	method	NetSession	start_server_with_and_wait	self|fallible	script
+acacia-net	Acacia.Engine	method	NetSession	start_server_with_options	self|fallible	script
 acacia-net	Acacia.Engine	method	NetSession	stats	self	script
 acacia-net	Acacia.Engine	method	NetSession	stop	self|fallible	script
 acacia-net	Acacia.Engine	method	NetSession	stop_and_wait	self|fallible	script
@@ -6025,8 +6031,16 @@ acacia-net	Acacia.Engine	method	NetWriter	write_u16	self	script
 acacia-net	Acacia.Engine	method	NetWriter	write_u32	self	script
 acacia-net	Acacia.Engine	method	NetWriter	write_u64	self	script
 acacia-net	Acacia.Engine	method	NetWriter	write_u8	self	script
+acacia-net	Acacia.Engine	method	NetworkClientOptions	from_launch	assoc|fallible	script
 acacia-net	Acacia.Engine	method	NetworkCredentials	as_join_ticket	self	script
 acacia-net	Acacia.Engine	method	NetworkCredentials	join_ticket	assoc|fallible	script
+acacia-net	Acacia.Engine	method	NetworkEndpoint	host	self	script
+acacia-net	Acacia.Engine	method	NetworkEndpoint	path	self	script
+acacia-net	Acacia.Engine	method	NetworkEndpoint	port	self	script
+acacia-net	Acacia.Engine	method	NetworkEndpoint	quic	assoc|fallible	script
+acacia-net	Acacia.Engine	method	NetworkEndpoint	secure	self	script
+acacia-net	Acacia.Engine	method	NetworkEndpoint	transport	self	script
+acacia-net	Acacia.Engine	method	NetworkEndpoint	websocket	assoc|fallible	script
 acacia-net	Acacia.Engine	method	NetworkInterest	set_explicit	trait|fallible	script
 acacia-net	Acacia.Engine	method	NetworkInterest	set_view	trait|fallible	script
 acacia-net	Acacia.Engine	method	NetworkInterest	subscribe	trait|fallible	script
@@ -6046,6 +6060,10 @@ acacia-net	Acacia.Engine	method	NetworkScriptExt	set_network_owner	trait|fallibl
 acacia-net	Acacia.Engine	method	NetworkServerIdentity	certificate_chain_der	self	script
 acacia-net	Acacia.Engine	method	NetworkServerIdentity	export_private_key_der	self	script
 acacia-net	Acacia.Engine	method	NetworkServerIdentity	from_der	assoc|fallible	script
+acacia-net	Acacia.Engine	method	NetworkServerOptions	from_launch	assoc|fallible	script
+acacia-net	Acacia.Engine	method	NetworkServerOptions	new	assoc|fallible	script
+acacia-net	Acacia.Engine	method	NetworkServerOptions	with_quic_identity	self	script
+acacia-net	Acacia.Engine	method	NetworkServerOptions	with_websocket_security	self	script
 acacia-net	Acacia.Engine	method	NetworkTime	estimated_server_elapsed	self	script
 acacia-net	Acacia.Engine	method	QuicClientTrust	custom_roots	assoc|fallible	script
 acacia-net	Acacia.Engine	method	QuicClientTrust	pinned_certificate	assoc|fallible	script
@@ -6073,7 +6091,6 @@ acacia-net	Acacia.Engine	method	RpcContext	sequence	self	script
 acacia-net	Acacia.Engine	method	Sender	broadcast	self|fallible	script
 acacia-net	Acacia.Engine	method	Sender	channel	self	script
 acacia-net	Acacia.Engine	method	Sender	send	self|fallible	script
-acacia-net	Acacia.Engine	method	ServerListeners	new	assoc|fallible	script
 acacia-net	Acacia.Engine	method	SessionRole	from_u8	assoc|fallible	script
 acacia-net	Acacia.Engine	method	TransportConfig	listeners	assoc	script
 acacia-net	Acacia.Engine	method	TransportConfig	quic	assoc	script
@@ -6094,18 +6111,20 @@ acacia-net	Acacia.Engine	struct	NetReader			script
 acacia-net	Acacia.Engine	struct	NetSession			script
 acacia-net	Acacia.Engine	struct	NetStats		pub_fields=connect_commands,cancel_connect_commands,disconnect_commands,send_commands,broadcast_commands,command_backpressure,command_byte_backpressure,command_disconnected,transport_errors,connections_opened,connections_closed,frames_sent,bytes_sent,transport_payloads_received,bytes_received,frames_received,frame_decode_errors,partial_frames,unknown_message_ids,raw_messages_routed,raw_inbox_messages_dropped,raw_inbox_bytes_dropped,typed_messages_routed,typed_inbox_messages_dropped,typed_inbox_bytes_dropped,typed_decode_errors,tap_messages_dropped,tap_bytes_dropped	script
 acacia-net	Acacia.Engine	struct	NetWriter			script
+acacia-net	Acacia.Engine	struct	NetworkClientOptions		pub_fields=endpoint,quic_trust,credentials	script
 acacia-net	Acacia.Engine	struct	NetworkCredentials			script
+acacia-net	Acacia.Engine	struct	NetworkEndpoint			script
 acacia-net	Acacia.Engine	struct	NetworkIdentity		pub_fields=network_id,owner	script
 acacia-net	Acacia.Engine	struct	NetworkInputAck		pub_fields=snapshot_sequence,sequence,server_tick	script
 acacia-net	Acacia.Engine	struct	NetworkListener			script
 acacia-net	Acacia.Engine	struct	NetworkServerIdentity			script
+acacia-net	Acacia.Engine	struct	NetworkServerOptions			script
 acacia-net	Acacia.Engine	struct	NetworkTime		pub_fields=server_tick,server_elapsed,fixed_delta_time,round_trip_time,sample_age	script
 acacia-net	Acacia.Engine	struct	QuicClientTrust			script
 acacia-net	Acacia.Engine	struct	QuicEndpointConfig			script
 acacia-net	Acacia.Engine	struct	QuicLocalDevelopmentIdentity			script
 acacia-net	Acacia.Engine	struct	RpcContext			script
 acacia-net	Acacia.Engine	struct	Sender			script
-acacia-net	Acacia.Engine	struct	ServerListeners			script
 acacia-net	Acacia.Engine	struct	TransportConfig			script
 acacia-net	Acacia.Engine	struct	WebSocketServerSecurity			script
 acacia-net	Acacia.Engine	trait	NetMessage			script
@@ -6129,6 +6148,8 @@ acacia-net	Acacia.Engine	variant	NetError	FrameTooLarge	data	script
 acacia-net	Acacia.Engine	variant	NetError	IO	data	script
 acacia-net	Acacia.Engine	variant	NetError	NotConnected	unit	script
 acacia-net	Acacia.Engine	variant	NetError	Transport	data	script
+acacia-net	Acacia.Engine	variant	NetworkTransportKind	Quic	unit	script
+acacia-net	Acacia.Engine	variant	NetworkTransportKind	WebSocket	unit	script
 acacia-net	Acacia.Engine	variant	NetworkVisibility	Always	unit	script
 acacia-net	Acacia.Engine	variant	NetworkVisibility	OwnerOnly	unit	script
 acacia-net	Acacia.Engine	variant	NetworkVisibility	Spatial	unit	script

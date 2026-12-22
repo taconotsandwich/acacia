@@ -47,7 +47,7 @@
 //! Canonical order:
 //!
 //! ```text
-//! 1. NetPlugin                    // installs net_drain + net_flush
+//! 1. NetPlugin                    // installs net_drain, net_publish_bound, net_flush
 //! 2. AuthorityPlugin    (optional) // installs net_validate
 //! 3. InterestPlugin     (optional) // installs net_interest
 //! 4. ReplicationPlugin  (optional) // installs net_sync / net_apply_client
@@ -123,8 +123,11 @@ pub use crate::core::net::{
 pub use crate::core::plugin::NetPlugin;
 pub use crate::core::sender::Sender;
 pub use crate::core::transport::TransportConfig;
+#[cfg(feature = "quic")]
+pub use crate::core::transport::client::NetworkClientOptions;
+pub use crate::core::transport::endpoint::{NetworkEndpoint, NetworkTransportKind};
 #[cfg(any(feature = "quic", feature = "websocket"))]
-pub use crate::core::transport::listeners::{NetworkListener, ServerListeners};
+pub use crate::core::transport::listeners::{NetworkListener, NetworkServerOptions};
 #[cfg(feature = "quic")]
 pub use crate::core::transport::quic::{
     NetworkServerIdentity, QuicClientTrust, QuicConfigError, QuicEndpointConfig, QuicLocalDevelopmentIdentity,

@@ -31,10 +31,17 @@ use crate::core::auth::{AuthHandler, ClientData};
 use crate::core::channel::ChannelKind;
 use crate::core::error::DisconnectReason;
 
+use endpoint::BoundListeners;
+#[cfg(feature = "quic")]
+use endpoint::{NetworkEndpoint, NetworkTransportKind};
+
 #[cfg(any(feature = "quic", feature = "websocket"))]
 mod auth;
 #[cfg(any(feature = "quic", feature = "websocket"))]
 mod budget;
+#[cfg(feature = "quic")]
+pub mod client;
+pub mod endpoint;
 #[cfg(any(feature = "quic", feature = "websocket"))]
 pub mod listeners;
 pub mod loopback;
@@ -121,7 +128,7 @@ pub struct TransportConfig {
 
 pub(crate) enum TransportConfigKind {
     #[cfg(any(feature = "quic", feature = "websocket"))]
-    Listeners(listeners::ServerListeners),
+    Listeners(listeners::NetworkServerOptions),
     #[cfg(feature = "websocket")]
     WebSocket {
         config: websocket::WebSocketServerConfig,
@@ -146,9 +153,9 @@ pub(crate) enum TransportConfigKind {
 
 impl TransportConfig {
     #[cfg(any(feature = "quic", feature = "websocket"))]
-    pub fn listeners(listeners: listeners::ServerListeners) -> Self {
+    pub fn listeners(options: listeners::NetworkServerOptions) -> Self {
         Self {
-            kind: TransportConfigKind::Listeners(listeners),
+            kind: TransportConfigKind::Listeners(options),
         }
     }
 
@@ -221,7 +228,7 @@ pub enum TransportChoice {
     /// Any opaque [`TransportConfig`].
     Config(TransportConfig),
     #[cfg(any(feature = "quic", feature = "websocket"))]
-    Listeners(listeners::ServerListeners),
+    Listeners(listeners::NetworkServerOptions),
     /// Native QUIC with explicit identity, trust, and application credentials.
     #[cfg(feature = "quic")]
     Quic(quic::QuicEndpointConfig),
@@ -281,6 +288,31 @@ pub(crate) enum ActiveTransport {
 }
 
 impl ActiveTransport {
+    /// What a server transport listens on. A loopback endpoint is reachable
+    /// only through its fabric, so it has no
+    /// [`NetworkEndpoint`](endpoint::NetworkEndpoint).
+    pub(crate) fn bound(&self) -> Result<BoundListeners, TransportError> {
+        let endpoints = match self {
+            #[cfg(any(feature = "quic", feature = "websocket"))]
+            Self::Listeners(transport) => return transport.bound(),
+            #[cfg(feature = "websocket")]
+            Self::WebSocket(transport) => vec![transport.endpoint().clone()],
+            #[cfg(feature = "quic")]
+            Self::Quic(transport) => vec![NetworkEndpoint::bound(
+                NetworkTransportKind::Quic,
+                transport.local_addr()?,
+                String::new(),
+                true,
+            )],
+            Self::Loopback(_) | Self::FaultyLoopback(_) => Vec::new(),
+        };
+        Ok(BoundListeners {
+            endpoints,
+            #[cfg(feature = "quic")]
+            development_certificate: None,
+        })
+    }
+
     pub(crate) fn poll(&mut self, ctx: &mut TransportContext<u64>) {
         match self {
             #[cfg(any(feature = "quic", feature = "websocket"))]
@@ -357,7 +389,7 @@ pub(crate) struct EndpointFactory {
 
 enum EndpointChoice {
     #[cfg(any(feature = "quic", feature = "websocket"))]
-    Listeners(listeners::ServerListeners),
+    Listeners(listeners::NetworkServerOptions),
     #[cfg(feature = "websocket")]
     WebSocket {
         config: websocket::WebSocketServerConfig,
