@@ -22,6 +22,7 @@ std = [
     "acacia-script-host/std",
     "acacia-script-time/std",
     "acacia-scripting-core/std", "acacia-script-fields/std",
+    "thiserror/std",
     "tracing/std",
 ]
 dimension-2d = [
@@ -79,6 +80,7 @@ acacia-script-time = { path = "../acacia-script-time", default-features = false,
 libc = { workspace = true, optional = true }
 spin = { version = "=0.12.3", default-features = false, features = ["mutex", "spin_mutex"] }
 talc = { workspace = true }
+thiserror = { version = "=2.0.21", default-features = false }
 tracing = { version = "=0.1.44", default-features = false }
 
 [dev-dependencies]

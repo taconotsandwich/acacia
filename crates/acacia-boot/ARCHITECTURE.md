@@ -100,7 +100,7 @@ and reads `AppExit`.
   `acacia-engine-identity`, `acacia-ffi-abi`; `acacia-script-host`
   (`plugin`), `acacia-scripting-core`, `acacia-script-fields`,
   `acacia-script-time` for scripts; `acacia-audio` with its feature.
-  External: `talc`, `spin`, `tracing`; `libc` with `desktop`.
+  External: `talc`, `spin`, `thiserror`, `tracing`; `libc` with `desktop`.
 - Must not depend on `acacia-editor`, `acacia-editor-host` or
   `acacia-editor-app` (`dependency_contract`).
 - Dependents: `acacia-boot-linkcheck`, and the `acacia-runtime-host`

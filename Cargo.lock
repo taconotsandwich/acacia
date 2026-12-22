@@ -1370,6 +1370,7 @@ dependencies = [
  "spin 0.12.3",
  "talc",
  "tempfile",
+ "thiserror 2.0.21",
  "tracing",
 ]
 
