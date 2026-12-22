@@ -13,6 +13,7 @@ extern crate std;
 #[doc(hidden)]
 pub mod __private;
 mod aabb3d;
+pub mod acacia_math;
 pub mod asset_id;
 mod asset_resolution;
 pub mod asset_state;

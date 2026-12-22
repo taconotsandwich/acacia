@@ -2175,6 +2175,16 @@ acacia-core	Acacia.Engine	field	SkinInfluence	weight0		script
 acacia-core	Acacia.Engine	field	SkinInfluence	weight1		script
 acacia-core	Acacia.Engine	field	SkinInfluence	weight2		script
 acacia-core	Acacia.Engine	field	SkinInfluence	weight3		script
+acacia-core	Acacia.Engine	fn		approximately	mods=acacia_math,core	script
+acacia-core	Acacia.Engine	fn		delta_angle	mods=acacia_math,core	script
+acacia-core	Acacia.Engine	fn		inverse_lerp	mods=acacia_math,core	script
+acacia-core	Acacia.Engine	fn		lerp	mods=acacia_math,core	script
+acacia-core	Acacia.Engine	fn		lerp_angle	mods=acacia_math,core	script
+acacia-core	Acacia.Engine	fn		move_towards_angle	mods=acacia_math,core	script
+acacia-core	Acacia.Engine	fn		ping_pong	mods=acacia_math,core	script
+acacia-core	Acacia.Engine	fn		remap	mods=acacia_math,core	script
+acacia-core	Acacia.Engine	fn		smooth_damp	mods=acacia_math,core	script
+acacia-core	Acacia.Engine	fn		smooth_step	mods=acacia_math,core	script
 acacia-core	Acacia.Engine	method	Aabb3D	center	self	script
 acacia-core	Acacia.Engine	method	Aabb3D	closest_point	self	script
 acacia-core	Acacia.Engine	method	Aabb3D	contains_point	self	script

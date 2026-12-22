@@ -1,3 +1,4 @@
+using System.Globalization;
 using Acacia.Engine.Mathematics;
 using Xunit;
 
@@ -5,6 +6,67 @@ namespace Acacia.Engine.Tests;
 
 public class AcaciaMathTests
 {
+    /// <summary>
+    /// The rows the Rust <c>acacia_core::acacia_math</c> tests check too, so both languages give one answer.
+    /// </summary>
+    [Fact]
+    public void EverySharedRowMatches()
+    {
+        string path = SerializationFixtures.RepositoryPath("testdata/mathematics/scalar_helpers.tsv");
+        int rows = 0;
+        foreach (string line in File.ReadAllLines(path))
+        {
+            if (line.Length == 0 || line.StartsWith('#'))
+                continue;
+            string[] columns = line.Split('\t');
+            Assert.Equal(3, columns.Length);
+            float[] actual = Evaluate(columns[0], Numbers(columns[1]));
+            float[] expected = Numbers(columns[2]);
+            Assert.Equal(expected.Length, actual.Length);
+            for (int i = 0; i < expected.Length; i++)
+            {
+                float tolerance = 1e-5f * MathF.Max(MathF.Abs(expected[i]), 1f);
+                Assert.True(MathF.Abs(actual[i] - expected[i]) <= tolerance, $"{line}: got {actual[i]}");
+            }
+            rows++;
+        }
+        Assert.Equal(48, rows);
+    }
+
+    private static float[] Numbers(string column) =>
+        column.Split(' ').Select(n => float.Parse(n, CultureInfo.InvariantCulture)).ToArray();
+
+    private static float[] Evaluate(string helper, float[] a)
+    {
+        switch (helper)
+        {
+            case "lerp":
+                return [AcaciaMath.Lerp(a[0], a[1], a[2])];
+            case "inverse_lerp":
+                return [AcaciaMath.InverseLerp(a[0], a[1], a[2])];
+            case "remap":
+                return [AcaciaMath.Remap(a[0], a[1], a[2], a[3], a[4])];
+            case "smooth_step":
+                return [AcaciaMath.SmoothStep(a[0], a[1], a[2])];
+            case "smooth_damp":
+                float velocity = a[2];
+                float result = AcaciaMath.SmoothDamp(a[0], a[1], ref velocity, a[3], a[4], a[5]);
+                return [result, velocity];
+            case "delta_angle":
+                return [AcaciaMath.DeltaAngle(a[0], a[1])];
+            case "lerp_angle":
+                return [AcaciaMath.LerpAngle(a[0], a[1], a[2])];
+            case "move_towards_angle":
+                return [AcaciaMath.MoveTowardsAngle(a[0], a[1], a[2])];
+            case "ping_pong":
+                return [AcaciaMath.PingPong(a[0], a[1])];
+            case "approximately":
+                return [AcaciaMath.Approximately(a[0], a[1]) ? 1f : 0f];
+            default:
+                throw new InvalidOperationException($"No scalar helper named {helper}.");
+        }
+    }
+
     [Fact]
     public void Lerp_Clamped()
     {
