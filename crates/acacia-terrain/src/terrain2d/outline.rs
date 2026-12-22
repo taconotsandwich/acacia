@@ -8,6 +8,7 @@
 
 use std::borrow::Cow;
 
+use acacia_curve::engine::CubicSegment;
 use glam::Vec2;
 
 use super::points::{ShapePoint, ShapeTangentMode, segment_count};
@@ -49,7 +50,7 @@ pub fn evaluate(points: &[ShapePoint], open_ended: bool, segment: usize, t: f32)
     Some(if is_straight(start, end) {
         start.position.lerp(end.position, t)
     } else {
-        bezier(start, end, t)
+        bezier_segment(start, end).value(t)
     })
 }
 
@@ -62,10 +63,11 @@ pub fn find_nearest(points: &[ShapePoint], open_ended: bool, detail: u32, positi
     for segment in 0..segment_count(points.len(), open_ended) {
         let (start, end) = segment_ends(points, segment);
         let steps = if is_straight(start, end) { 1 } else { detail };
+        let curve = bezier_segment(start, end);
         let mut previous = start.position;
         for step in 1..=steps {
             let t1 = step as f32 / steps as f32;
-            let next = bezier(start, end, t1);
+            let next = curve.value(t1);
             let chord = next - previous;
             let length_squared = chord.length_squared();
             let u = if length_squared > 0.0 {
@@ -104,17 +106,9 @@ pub fn split(start: ShapePoint, end: ShapePoint, t: f32) -> (ShapePoint, ShapePo
         };
         return (start, inserted, end);
     }
-    // de Casteljau on the segment's four control points.
-    let p0 = start.position;
-    let p1 = start.out_control();
-    let p2 = end.in_control();
-    let p3 = end.position;
-    let p01 = p0.lerp(p1, t);
-    let p12 = p1.lerp(p2, t);
-    let p23 = p2.lerp(p3, t);
-    let p012 = p01.lerp(p12, t);
-    let p123 = p12.lerp(p23, t);
-    let mid = p012.lerp(p123, t);
+    let (before, after) = bezier_segment(&start, &end).split(t);
+    let [p0, p01, p012, mid] = before.points;
+    let [_, p123, p23, p3] = after.points;
     let new_start = ShapePoint {
         right_tangent: p01 - p0,
         ..start
@@ -193,7 +187,8 @@ pub(crate) fn flatten(points: &[ShapePoint], open_ended: bool, detail: u32, out:
             continue;
         }
         let samples = if closing { detail - 1 } else { detail };
-        out.extend((1..=samples).map(|step| bezier(start, end, step as f32 / detail as f32)));
+        let curve = bezier_segment(start, end);
+        out.extend((1..=samples).map(|step| curve.value(step as f32 / detail as f32)));
     }
 }
 
@@ -213,14 +208,10 @@ pub(crate) fn segment_ends(points: &[ShapePoint], segment: usize) -> (&ShapePoin
     (&points[segment], &points[(segment + 1) % points.len()])
 }
 
-/// The cubic Bezier between two points at parameter `t`.
-pub(crate) fn bezier(start: &ShapePoint, end: &ShapePoint, t: f32) -> Vec2 {
-    let p0 = start.position;
-    let p1 = start.out_control();
-    let p2 = end.in_control();
-    let p3 = end.position;
-    let s = 1.0 - t;
-    p0 * (s * s * s) + p1 * (3.0 * s * s * t) + p2 * (3.0 * s * t * t) + p3 * (t * t * t)
+/// The cubic Bezier segment between two points: from `start` through its
+/// outgoing control and `end`'s incoming control to `end`.
+pub(crate) fn bezier_segment(start: &ShapePoint, end: &ShapePoint) -> CubicSegment<Vec2> {
+    CubicSegment::new([start.position, start.out_control(), end.in_control(), end.position])
 }
 
 #[cfg(test)]

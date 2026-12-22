@@ -636,6 +636,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-app",
  "acacia-core",
+ "acacia-curve",
  "acacia-ecs",
  "bytemuck",
  "glam 0.34.2",
