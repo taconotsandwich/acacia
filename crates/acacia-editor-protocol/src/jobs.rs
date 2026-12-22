@@ -99,11 +99,16 @@ impl JobStatus {
     }
 }
 
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Job {
     pub job_id: JobId,
+    /// What the job does, in a few words.
+    pub label: String,
     pub status: JobStatus,
+    pub progress_percent: u8,
+    /// Where the job stands now, or how it ended.
+    pub message: String,
     pub cancellation_requested: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub result: Option<Value>,

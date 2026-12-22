@@ -72,10 +72,10 @@ impl EditorSession {
         if snapshot.inspector_target_type == "node" && snapshot.inspector_selection_count > 1 {
             self.mark_custom_gui_fields_readonly_for_multi_select(&mut snapshot);
         }
-        // The state snapshot defaults `jobs` empty; the session owns the queue, so
-        // override it here. The shell's Jobs refresh hint reads this to feed the
-        // Tasks panel without poking the private job list directly.
+        // The session owns both job lists. The shell's Jobs refresh hint feeds
+        // the Tasks panel from `run_jobs`.
         snapshot.jobs = self.jobs();
+        snapshot.run_jobs = self.run_jobs().to_vec();
         snapshot.component_editor_guis = self.component_editor_guis().to_vec();
         snapshot.script_reload_state = self.script_reload_state();
         snapshot.script_change_policy = self.script_change_policy();

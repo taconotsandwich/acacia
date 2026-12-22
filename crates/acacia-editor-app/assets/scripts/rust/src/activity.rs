@@ -1,7 +1,7 @@
 use acacia_editor::presentation::activity::{debugger_rows, task_rows};
-use acacia_editor::session::EditorJobId;
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::{SESSION_THREAD_CLOSED, SessionHandle};
+use acacia_editor_protocol::{EditorHostRequest, EditorHostValue, routes};
 use acacia_ui_api::{UICollectionKey, UIEvent, UIPropertyId};
 use acacia_ui_mount::dom::{Document, UICollectionRow, UICollectionRows};
 
@@ -17,6 +17,19 @@ pub struct Activity {
     follow: follow::LogFollow,
     /// Whether the Log tab was showing when last presented.
     shown: bool,
+}
+
+/// Ask a run job to stop, as an agent does. The job board answers, so a session
+/// thread busy with that very job holds nothing up.
+fn cancel(session: &SessionHandle, job: &str) -> Result<(), crate::actions::ShellActionError> {
+    let args = std::collections::BTreeMap::from([("jobId".to_owned(), job.into())]);
+    let request = EditorHostRequest::new("run")
+        .with_argument("operation", routes::api::EDITOR_SESSION_JOBS_CANCEL.into())
+        .with_argument("args", EditorHostValue::Object(args));
+    match session.dispatch(request).error {
+        None => Ok(()),
+        Some(error) => Err(crate::actions::ShellActionError::RouteRejected(error.message)),
+    }
 }
 
 impl Activity {
@@ -135,21 +148,13 @@ impl Activity {
             ),
             "tasks-clear" => Some(
                 session
-                    .command(|session| session.clear_finished_jobs())
+                    .command(|session| session.clear_finished_run_jobs())
                     .ok_or_else(|| crate::actions::ShellActionError::refused(SESSION_THREAD_CLOSED))
                     .and_then(crate::actions::result),
             ),
             "task-cancel" => {
-                let job = ui_event::item_text_key(event)?.parse::<u64>().ok()?;
-                Some(
-                    session
-                        .with_services(move |services| {
-                            services
-                                .background()
-                                .cancel_job(&mut services.session().borrow_mut(), EditorJobId::from_u64(job));
-                        })
-                        .ok_or_else(|| crate::actions::ShellActionError::refused(SESSION_THREAD_CLOSED)),
-                )
+                let job = ui_event::item_text_key(event)?;
+                Some(cancel(session, job))
             }
             _ => None,
         }
@@ -233,7 +238,7 @@ impl Activity {
                     } else {
                         0.0
                     };
-                    UICollectionRow::new(row.id.to_string())
+                    UICollectionRow::new(row.id)
                         .text("label", row.label)
                         .text("class", row.status)
                         .text("message", row.message)

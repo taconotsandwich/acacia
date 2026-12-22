@@ -4,7 +4,12 @@
 
 use super::*;
 use acacia_animation3d_editor::clip_preview::ClipPreviewSnapshot;
-use acacia_editor::session::EditorSession;
+use acacia_editor::{
+    dock::controller::DockState,
+    session::{EditorJobSnapshot, EditorJobStatus, EditorSession},
+};
+use acacia_editor_host::thumbnails::ThumbnailCache;
+use std::time::{Duration, Instant};
 
 #[path = "skeletal_clip/authored.rs"]
 mod authored;
@@ -31,30 +36,26 @@ impl SkeletalClipFixture {
         crate::initialize_editor_registry();
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path().join("clips");
-        let thread = SessionThread::spawn(move || {
-            EditorSession::create_project(&root, None).unwrap();
-            let path = root.join("acacia.toml");
-            let mut manifest = std::fs::read_to_string(&path)
+        EditorSession::create_project(&root, None).unwrap();
+        let path = root.join("acacia.toml");
+        let mut manifest = std::fs::read_to_string(&path)
+            .unwrap()
+            .parse::<toml_edit::DocumentMut>()
+            .unwrap();
+        for package in ["acacia-animation3d", "acacia-import-gltf"] {
+            manifest["engine"]["packages"]["enabled"]
+                .as_array_mut()
                 .unwrap()
-                .parse::<toml_edit::DocumentMut>()
-                .unwrap();
-            for package in ["acacia-animation3d", "acacia-import-gltf"] {
-                manifest["engine"]["packages"]["enabled"]
-                    .as_array_mut()
-                    .unwrap()
-                    .push(package);
-            }
-            std::fs::write(path, manifest.to_string()).unwrap();
-            let (_, mut session) = acacia_editor_host::project_init::open_project(&root).unwrap();
-            for (name, rest_y) in rigs {
-                rig::write_rig(&root.join("assets"), name, *rest_y);
-                let imported = session.import_asset(&format!("assets/{name}.gltf"));
-                assert!(imported.is_success(), "{imported:?}");
-            }
-            session
-        })
-        .unwrap();
-        let (app, thread, entity) = fixture_from(thread);
+                .push(package);
+        }
+        std::fs::write(path, manifest.to_string()).unwrap();
+        let (_, mut session) = acacia_editor_host::project_init::open_project(&root).unwrap();
+        for (name, rest_y) in rigs {
+            rig::write_rig(&root.join("assets"), name, *rest_y);
+            let imported = session.import_asset(&format!("assets/{name}.gltf"));
+            assert!(imported.is_success(), "{imported:?}");
+        }
+        let (app, thread, entity) = fixture_from(service_thread(session, DockState::new()));
         Self {
             temp,
             app,
@@ -202,9 +203,12 @@ impl SkeletalClipFixture {
 
     /// Press the inspector's reimport button, at the end of its list, and move
     /// the pointer off it: a hovered button at the bottom of the scrolled list
-    /// flips the list's scroll extents every frame.
+    /// flips the list's scroll extents every frame. Returns once the import it
+    /// asked for has ended; the asset watcher may still import the same source.
     fn reimport_from_inspector(&mut self) {
         self.dismiss_notifications();
+        let last_job = |session: &mut EditorSession| session.jobs().last().map(|job| job.id);
+        let seen = self.thread.handle().with_session(last_job).unwrap();
         let rows = fields::panel(&self.thread).rows;
         fields::scroll(&mut self.app, self.entity, rows.len() as f32 * 34.0);
         let actions = rows.iter().find(|row| row.editor_kind == "inspector-actions").unwrap();
@@ -213,11 +217,35 @@ impl SkeletalClipFixture {
         pointer_frame(&mut self.app, point, true);
         pointer_frame(&mut self.app, point, false);
         pointer_frame(&mut self.app, [0.0, 0.0], false);
+        self.run_background_while(move |session| {
+            let asked = session.jobs_after(seen);
+            importing(asked.first().expect("the button started no import"))
+        });
         run_until_idle(&mut self.app);
     }
 
-    /// Rewrite the rig's glTF source through `edit`.
+    /// Run the session's background work for as long as `busy` holds.
+    fn run_background_while(&self, busy: impl Fn(&EditorSession) -> bool + Copy + Send + 'static) {
+        let deadline = Instant::now() + Duration::from_secs(60);
+        let tick = move |services: &std::rc::Rc<acacia_editor_host::editor_services::EditorServices>| {
+            let mut session = services.session().borrow_mut();
+            if !busy(&session) {
+                return false;
+            }
+            let thumbnails = ThumbnailCache::<()>::new(|_| ());
+            let background = services.background();
+            background.tick(&mut session, services.render(), &thumbnails, Instant::now());
+            true
+        };
+        while self.thread.handle().with_services(tick).unwrap() {
+            assert!(Instant::now() < deadline, "the import never ended");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    /// Rewrite the rig's glTF source through `edit`, once no import reads it.
     fn edit_rig(&self, name: &str, edit: impl FnOnce(&mut serde_json::Value)) {
+        self.run_background_while(|session| session.jobs().iter().any(importing));
         let path = self.root().join(format!("assets/{name}.gltf"));
         let mut gltf: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
         edit(&mut gltf);
@@ -228,6 +256,10 @@ impl SkeletalClipFixture {
         self.app.shutdown().unwrap();
         self.thread.stop().unwrap();
     }
+}
+
+fn importing(job: &EditorJobSnapshot) -> bool {
+    matches!(job.status, EditorJobStatus::Queued | EditorJobStatus::Running)
 }
 
 fn joint_height(preview: &ClipPreviewSnapshot) -> f32 {

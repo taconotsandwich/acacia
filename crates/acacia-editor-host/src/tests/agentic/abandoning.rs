@@ -83,6 +83,8 @@ fn an_invocation_that_ignores_cancellation_is_abandoned_after_its_grace() {
     let job = settled(&services, &submitted);
     assert_eq!(job["status"], "abandoned", "{job}");
     assert_eq!(job["result"]["results"][0]["error"]["code"], "abandoned");
+    let shown = services.session().borrow().run_jobs()[0].status.clone();
+    assert_eq!(shown, acacia_editor::session::EditorJobStatus::Cancelled);
 
     let asked = stub.0.borrow();
     let started = asked.iter().filter(|name| **name == "agenticStart").count();

@@ -9,9 +9,13 @@ use std::{
     time::{Duration, Instant},
 };
 
-const WAIT: Duration = Duration::from_secs(30);
+pub(super) const WAIT: Duration = Duration::from_secs(30);
 
-/// A build that lasts until the test ends it or the job is cancelled.
+/// What a [`GatedBuilder`] reports once it runs.
+pub(super) const GATED: &str = "The build waits at the gate.";
+
+/// A build that lasts until the test ends it, the job is cancelled or its
+/// [`Gate`] is gone.
 struct GatedBuilder {
     entered: mpsc::Sender<()>,
     release: Mutex<mpsc::Receiver<Result<(), i32>>>,
@@ -42,8 +46,9 @@ impl PlatformBuilder for GatedBuilder {
         &self,
         _: &PlatformBuildParams,
         cancel: &BuildCancelHandle,
-        _: &mut dyn FnMut(String),
+        report: &mut dyn FnMut(String),
     ) -> Result<PlatformBuildSummary, PlatformBuildError> {
+        report(GATED.into());
         self.entered.send(()).unwrap();
         let release = self.release.lock().unwrap();
         loop {
@@ -58,24 +63,32 @@ impl PlatformBuilder for GatedBuilder {
                     });
                 }
                 Ok(Err(code)) => return Err(PlatformBuildError::NonZeroExit { code: Some(code) }),
-                Err(_) => {}
+                Err(mpsc::RecvTimeoutError::Timeout) => {}
+                Err(mpsc::RecvTimeoutError::Disconnected) => return Err(PlatformBuildError::Cancelled),
             }
         }
     }
 }
 
 /// A running session whose player builds go through a [`GatedBuilder`].
-struct Gate {
-    owner: SessionThread,
-    entered: mpsc::Receiver<()>,
-    release: mpsc::Sender<Result<(), i32>>,
-    cancelled: mpsc::Receiver<()>,
+pub(super) struct Gate {
+    /// Dropped before `owner`, whose thread may be waiting for the build.
+    pub(super) release: mpsc::Sender<Result<(), i32>>,
+    pub(super) owner: SessionThread,
+    pub(super) entered: mpsc::Receiver<()>,
+    pub(super) cancelled: mpsc::Receiver<()>,
     _project: tempfile::TempDir,
 }
 
 impl Gate {
-    fn start() -> Self {
+    pub(super) fn start() -> Self {
         let project = tempfile::tempdir().unwrap();
+        std::fs::write(
+            project.path().join("acacia.toml"),
+            "[project]\nname = \"follow\"\n[engine]\nversion = \"0.1.0\"\n\
+             [engine.packages]\nenabled = [\"acacia-platform-build\", \"acacia-platform-linux\"]\n",
+        )
+        .unwrap();
         let root = project.path().display().to_string();
         let (entered_tx, entered) = mpsc::channel();
         let (release, release_rx) = mpsc::channel();
@@ -98,15 +111,15 @@ impl Gate {
             .handle()
             .run_frames(Duration::from_millis(5), Waker::noop().clone());
         Self {
+            release,
             owner,
             entered,
-            release,
             cancelled,
             _project: project,
         }
     }
 
-    fn dispatch(&self, api: &str, arguments: Value) -> Value {
+    pub(super) fn dispatch(&self, api: &str, arguments: Value) -> Value {
         let response = self
             .owner
             .handle()
@@ -115,7 +128,7 @@ impl Gate {
         serde_json::to_value(response.value).unwrap()
     }
 
-    fn run_build_then_create(&self) -> Value {
+    pub(super) fn run_build_then_create(&self) -> Value {
         let submitted = self.dispatch(
             "run",
             json!({"batch":[
@@ -127,11 +140,11 @@ impl Gate {
         submitted["jobId"].clone()
     }
 
-    fn job(&self, id: &Value) -> Value {
+    pub(super) fn job(&self, id: &Value) -> Value {
         self.dispatch("observe", json!({"jobId":id}))["job"].clone()
     }
 
-    fn finished(&self, id: &Value) -> Value {
+    pub(super) fn finished(&self, id: &Value) -> Value {
         let deadline = Instant::now() + WAIT;
         loop {
             let job = self.job(id);
@@ -274,14 +287,11 @@ fn a_held_batch_still_answers_cancellation() {
     let batch = serde_json::to_value(batch.value).unwrap();
     assert!(services.reload_extensions(None).unwrap().is_none());
     finish(&services, serde_json::to_value(handler.value).unwrap());
-    let panel = services
-        .session()
-        .borrow()
-        .jobs()
-        .into_iter()
-        .find(|job| job.label == batch["jobId"])
-        .unwrap();
-    services.session().borrow_mut().cancel_job(panel.id);
+    invoke(
+        &services,
+        "run",
+        json!({"operation":routes::api::EDITOR_SESSION_JOBS_CANCEL,"args":{"jobId":batch["jobId"]}}),
+    );
     assert_eq!(finish(&services, batch)["status"], "cancelled");
     assert_eq!(services.session().borrow().snapshot().nodes.len(), before + 1);
     services.shutdown_with_host();

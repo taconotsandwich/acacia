@@ -142,7 +142,7 @@ pub fn run(
     };
     validate_argument_types(spec, &agentic::request(api, arguments.clone())?.arguments)?;
 
-    let record = project.and_then(JobRecord::start);
+    let record = project.and_then(|project| JobRecord::start(project, api));
     let call = RouteCall {
         project,
         arguments,
@@ -168,7 +168,14 @@ pub fn run(
             json!({"error":{"code":"failed","message":error.to_string()}}),
         ),
     };
-    let job_id = record.map(|record| record.finish(status, cancelled, result));
+    let message = match &outcome {
+        Ok(RouteReport { failure: None, .. }) => format!("Completed {api}."),
+        Ok(RouteReport {
+            failure: Some(error), ..
+        })
+        | Err(error) => output::job_message(&error.to_string()),
+    };
+    let job_id = record.map(|record| record.finish(status, cancelled, message, result));
     let (value, error) = match outcome {
         Ok(report) => (Some(report.value), report.failure),
         Err(_) if cancelled => (None, Some(CliError::Cancelled)),
@@ -187,7 +194,7 @@ struct JobRecord {
 
 impl JobRecord {
     /// A folder without a manifest is no project, and is left as it is.
-    fn start(project: &Path) -> Option<Self> {
+    fn start(project: &Path, api: &str) -> Option<Self> {
         if !project.join("acacia.toml").is_file() {
             return None;
         }
@@ -202,7 +209,10 @@ impl JobRecord {
             store,
             job: Job {
                 job_id: JobId::new(&session, 1),
+                label: api.to_owned(),
                 status: JobStatus::Running,
+                progress_percent: 0,
+                message: format!("Running {api}."),
                 cancellation_requested: false,
                 result: None,
                 queued_at_ms: now,
@@ -215,7 +225,7 @@ impl JobRecord {
         Some(record)
     }
 
-    fn finish(mut self, status: JobStatus, cancellation_requested: bool, result: Value) -> JobId {
+    fn finish(mut self, status: JobStatus, cancellation_requested: bool, message: String, result: Value) -> JobId {
         let id = self.job.job_id.as_str();
         let result = output::bounded(result, DEFAULT_RUN_MAX_BYTES, &mut |text| {
             self.store
@@ -223,7 +233,11 @@ impl JobRecord {
                 .inspect_err(|error| tracing::warn!(%error, job = id, "Cannot keep the whole of a job's result"))
                 .ok()
         });
+        if status == JobStatus::Succeeded {
+            self.job.progress_percent = 100;
+        }
         self.job.status = status;
+        self.job.message = message;
         self.job.cancellation_requested = cancellation_requested;
         self.job.result = Some(result);
         self.job.duration_ms = Some(duration_ms(self.started.elapsed()));

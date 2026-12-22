@@ -92,6 +92,11 @@ pub fn execute(action: &str, session: &SessionHandle) -> Option<Result<(), crate
                 .unwrap_or(Err(ShellActionError::ServicesUnavailable)),
         );
     }
+    if action == "asset:reimport-stale" {
+        // Finding them reads every source, so the window does not wait for it.
+        session.submit_services(|services| services.start_stale_asset_import().result);
+        return Some(Ok(()));
+    }
     let key = action.strip_prefix("asset:")?.to_owned();
     // Creating an asset imports it, which takes seconds; the window keeps
     // drawing meanwhile, and the result is reported when it arrives.
@@ -99,7 +104,6 @@ pub fn execute(action: &str, session: &SessionHandle) -> Option<Result<(), crate
         let creation = match key.as_str() {
             "folder" => return session.create_and_select_asset_folder(),
             "refresh" => return session.refresh_assets(),
-            "reimport-stale" => return session.reimport_stale_assets(),
             "material" => AssetCreation::Material,
             "animation" => AssetCreation::AnimationClip,
             "sprite-clip" => AssetCreation::SpriteClip,

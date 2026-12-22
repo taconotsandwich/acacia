@@ -21,8 +21,8 @@ Package: `acacia-editor`. Zone: tooling.
 - Serves routes: `EditorHost` validates each `EditorHostRequest` against
   its `RouteSpec`, dispatches it to the session and publishes the result
   (direct `Acacia.Project.Build` runs; pipeline requests fail on bare sessions).
-- Publishes the session as an `EditorPanelSnapshot` through a
-  `SnapshotHandle` that other threads read.
+- Publishes the session as an `EditorPanelSnapshot` through a `SnapshotHandle`
+  other threads read; the Tasks panel shows its `run_jobs` (`RunJobSnapshot`).
 - Records undoable commands with an `EditorTransactionId` and journals
   file rewrites so undo and redo restore exact bytes.
 - Holds editor view state apart from widgets (`EditorPresentation`) and

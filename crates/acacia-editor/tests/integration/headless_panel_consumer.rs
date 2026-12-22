@@ -188,7 +188,7 @@ fn panel_projection(id: &str, snapshot: &EditorPanelSnapshot) -> PanelProjection
         },
         panels::DEBUGGER => PanelProjection {
             rows: console_rows(snapshot),
-            status: format!("{} jobs", snapshot.jobs.len()),
+            status: format!("{} jobs", snapshot.run_jobs.len()),
             ..PanelProjection::default()
         },
         panels::INPUT_DEBUGGER => PanelProjection {
@@ -217,7 +217,7 @@ fn panel_projection(id: &str, snapshot: &EditorPanelSnapshot) -> PanelProjection
             ..PanelProjection::default()
         },
         panels::TASKS => PanelProjection {
-            status: format!("{} jobs", snapshot.jobs.len()),
+            status: format!("{} jobs", snapshot.run_jobs.len()),
             ..PanelProjection::default()
         },
         unknown => panic!("registry contains unbound panel projection '{unknown}'"),

@@ -214,14 +214,27 @@ pub(crate) fn execute(
                 .ok_or_else(|| crate::actions::ShellActionError::refused("The editor session stopped."))?;
             Ok(None)
         }
-        "asset-instantiate" | "asset-reimport" | "asset-delete" => {
-            let key = key.to_owned();
+        "asset-reimport" => {
+            let path = selected_asset(&session.read().snapshot)
+                .map(|asset| asset.path.clone())
+                .ok_or_else(|| crate::actions::ShellActionError::refused("The asset source is unavailable."))?;
             actions::result(
                 session
-                    .command(move |session| match key.as_str() {
-                        "asset-instantiate" => session.instantiate_selected_node_asset(),
-                        "asset-delete" => session.delete_selected_asset(),
-                        _ => session.reimport_asset(&session.snapshot().selected_asset_id),
+                    .with_services(move |services| services.start_asset_import(&[path], true).result)
+                    .ok_or(crate::actions::ShellActionError::ServicesUnavailable)?,
+            )?;
+            Ok(None)
+        }
+        "asset-instantiate" | "asset-delete" => {
+            let delete = key == "asset-delete";
+            actions::result(
+                session
+                    .command(move |session| {
+                        if delete {
+                            session.delete_selected_asset()
+                        } else {
+                            session.instantiate_selected_node_asset()
+                        }
                     })
                     .ok_or_else(|| crate::actions::ShellActionError::refused("The editor session stopped."))?,
             )?;

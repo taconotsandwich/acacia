@@ -40,6 +40,18 @@ async fn serve(listener: UnixListener, replies: Vec<Option<String>>) {
     }
 }
 
+/// The job `session:1` as an editor reports it.
+fn job(status: &str) -> Value {
+    json!({
+        "jobId":"session:1",
+        "label":"Fixture",
+        "status":status,
+        "progressPercent":0,
+        "message":"",
+        "cancellationRequested":false
+    })
+}
+
 fn stub_socket(dir: &tempfile::TempDir) -> (PathBuf, UnixListener) {
     initialize_editor_registry();
     let socket = dir.path().join("editor.sock");
@@ -165,7 +177,8 @@ async fn waiting_reconnects_by_job_id_and_returns_retained_failures_without_even
             let request: Value = serde_json::from_str(&line).unwrap();
             assert_eq!(request["api"], api::AGENTIC_OBSERVE);
             assert_eq!(request["arguments"]["jobId"], "session:1");
-            let job = json!({"jobId":"session:1","status":status,"cancellationRequested":false,"result":{"error":{"code":"fixture","message":"Expected"}}});
+            let mut job = job(status);
+            job["result"] = json!({"error":{"code":"fixture","message":"Expected"}});
             let reply = json!({"value":{"events":[],"cursor":"session:2","gap":false,"job":job},"error":null,"message":"","refreshHints":[]});
             conn.get_mut().write_all(format!("{reply}\n").as_bytes()).await.unwrap();
             // Closing the connection forces a query reconnect. A submission
@@ -188,7 +201,7 @@ async fn a_wait_ends_at_every_terminal_status() {
     for status in ["succeeded", "failed", "cancelled", "abandoned", "interrupted"] {
         let dir = tempfile::tempdir().unwrap();
         let (socket, listener) = stub_socket(&dir);
-        let job = json!({"jobId":"session:1","status":status,"cancellationRequested":false});
+        let job = job(status);
         let reply = json!({"value":{"events":[],"cursor":"session:2","gap":false,"job":job},"error":null,"message":"","refreshHints":[]});
         let server = tokio::spawn(serve(listener, vec![Some(format!("{reply}\n"))]));
         let mut client = EditorClient::new(socket);

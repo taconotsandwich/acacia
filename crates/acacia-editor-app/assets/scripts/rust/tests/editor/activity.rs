@@ -1,4 +1,5 @@
 use super::*;
+use acacia_editor::session::{EditorJobKind, EditorJobOperation, EditorJobRequest, EditorJobStatus, RunJobSnapshot};
 use acacia_editor::state::ConsoleEntry;
 use acacia_ui_api::{
     UIActionPayload, UIActionPayloadData, UICollectionId, UIEventId, UIEventKey, UIEventPhase, UIPropertyId, UIValue,
@@ -39,6 +40,34 @@ pub(super) fn source(app: &App, canvas: acacia_core::Entity, id: &str) -> acacia
 pub(super) fn rows(app: &App, canvas: acacia_core::Entity, name: &str) -> Vec<acacia_ui_mount::UICollectionRecord> {
     let store = app.world.resource::<UIDocumentStore>();
     acacia_ui_mount::presentation_collection(store.get(canvas).unwrap(), UICollectionId::from_name(name)).unwrap()
+}
+
+fn run_job(id: &str, label: &str, status: EditorJobStatus, progress_percent: u8) -> RunJobSnapshot {
+    RunJobSnapshot {
+        id: id.into(),
+        label: label.into(),
+        status,
+        progress_percent,
+        message: String::new(),
+        queued_at_ms: 1,
+        started_at_ms: Some(1),
+        duration_ms: None,
+    }
+}
+
+/// The element `local` of the Tasks panel's row for the run job `id`.
+fn task_source(app: &App, canvas: acacia_core::Entity, id: &str, local: &str) -> acacia_ui_mount::UIActionSource {
+    let store = app.world.resource::<UIDocumentStore>();
+    let document = store.get(canvas).unwrap();
+    let element = document
+        .collection_item_handle(
+            &app.world,
+            document.element_handle(&app.world, "tasks").unwrap(),
+            &acacia_ui_mount::UISelectionKey::Text(id.into()),
+            local,
+        )
+        .unwrap();
+    acacia_ui_mount::UIActionSource::new(&app.world, document, document.resolve(&app.world, element).unwrap())
 }
 
 fn scroll(app: &App, canvas: acacia_core::Entity) -> (f32, f32) {
@@ -124,19 +153,14 @@ fn log_follow_preserves_reader_position_and_console_drafts() {
 #[test]
 fn activity_rows_filter_logs_and_clear_only_finished_jobs() {
     let (mut app, thread, canvas) = fixture();
-    let running = thread
+    thread
         .handle()
         .with_session(|session| {
             session.clear_console();
             session.push_console_entry(ConsoleEntry::info("Info message", "test"));
             session.push_console_entry(ConsoleEntry::error("Failure details", "runtime"));
-            let running = session.enqueue_job(acacia_editor::session::EditorJobKind::BuildScripts, "Building");
-            session.start_job(running);
-            session.update_job_progress(running, 40, "Compiling");
-            let completed = session.enqueue_job(acacia_editor::session::EditorJobKind::ImportAssets, "Import");
-            session.start_job(completed);
-            session.complete_job(completed, "Imported");
-            running
+            session.add_run_job(run_job("session:1", "Building", EditorJobStatus::Running, 40));
+            session.add_run_job(run_job("session:2", "Import", EditorJobStatus::Succeeded, 100));
         })
         .unwrap();
     run_until_idle(&mut app);
@@ -172,8 +196,45 @@ fn activity_rows_filter_logs_and_clear_only_finished_jobs() {
     show(&mut app, "tasks");
     let clear = source(&app, canvas, "tasks-clear");
     finish_field(&mut app, canvas, clear, UIEventId::Command.at(UIEventPhase::End));
-    assert_eq!(rows(&app, canvas, "tasks").len(), 1);
-    assert_eq!(thread.handle().read().snapshot.jobs[0].id, running);
+    let tasks = rows(&app, canvas, "tasks");
+    assert_eq!(tasks.len(), 1);
+    assert_eq!(tasks[0].key, acacia_ui_mount::UISelectionKey::Text("session:1".into()));
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+/// A task's cancel button asks the run job its row shows to stop, and no other.
+#[test]
+fn a_task_s_cancel_button_cancels_its_run_job() {
+    let (mut app, thread, canvas) = service_fixture();
+    show(&mut app, "tasks");
+    thread
+        .handle()
+        .with_session(|session| {
+            for label in ["First import", "Second import"] {
+                let job = session.enqueue_job_request(
+                    EditorJobRequest::new(EditorJobKind::ImportAssets, label)
+                        .with_operation(EditorJobOperation::Background),
+                );
+                session.start_job(job);
+            }
+        })
+        .unwrap();
+    run_until_idle(&mut app);
+    let handle = thread.handle();
+    let asked_to_stop = |id: &str| {
+        let request = acacia_editor_protocol::agentic::request("observe", serde_json::json!({"jobId":id})).unwrap();
+        let observed = serde_json::to_value(handle.dispatch(request).value).unwrap();
+        observed["job"]["cancellationRequested"].clone()
+    };
+    let tasks = handle.read().snapshot.run_jobs.clone();
+    let labels: Vec<_> = tasks.iter().map(|task| task.label.as_str()).collect();
+    assert_eq!(labels, ["First import", "Second import"]);
+    assert_eq!(asked_to_stop(&tasks[1].id), false);
+    let cancel = task_source(&app, canvas, &tasks[1].id, "task-cancel");
+    finish_field(&mut app, canvas, cancel, UIEventId::Command.at(UIEventPhase::End));
+    assert_eq!(asked_to_stop(&tasks[1].id), true);
+    assert_eq!(asked_to_stop(&tasks[0].id), false);
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
@@ -270,30 +331,16 @@ fn showing_the_log_focuses_its_command_field() {
 #[test]
 fn a_running_task_fills_its_share_of_the_track() {
     let (mut app, thread, canvas) = fixture();
-    let running = thread
+    thread
         .handle()
-        .with_session(|session| {
-            let running = session.enqueue_job(acacia_editor::session::EditorJobKind::BuildScripts, "Building");
-            session.start_job(running);
-            session.update_job_progress(running, 40, "Compiling");
-            running
-        })
+        .with_session(|session| session.add_run_job(run_job("session:1", "Building", EditorJobStatus::Running, 40)))
         .unwrap();
     show(&mut app, "tasks");
     run_until_idle(&mut app);
-    let key = running.value().to_string();
+    let node = task_source(&app, canvas, "session:1", "task-progress").node;
     let (track, fill) = {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(canvas).unwrap();
-        let element = document
-            .collection_item_handle(
-                &app.world,
-                document.element_handle(&app.world, "tasks").unwrap(),
-                &acacia_ui_mount::UISelectionKey::Text(key.clone()),
-                "task-progress",
-            )
-            .unwrap();
-        let node = document.resolve(&app.world, element).unwrap();
         let rect = document.layout_rect(&app.world, node).unwrap();
         let views = acacia_ui_mount::UIWorldViews::new(&app.world);
         let parts =

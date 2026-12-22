@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use super::{
@@ -13,7 +13,9 @@ fn unix_time_ms() -> u64 {
         .as_millis() as u64
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
+/// Names one job for as long as the session lives: a project opened later does
+/// not use the ids of an earlier one again.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd, Hash)]
 pub struct EditorJobId(pub(super) u64);
 
 impl EditorJobId {
@@ -64,6 +66,20 @@ pub struct EditorJobSnapshot {
     pub duration_ms: Option<f64>,
 }
 
+/// One long call as the Tasks panel shows it: a run job of the session's host,
+/// under the id every other reader of that job knows it by.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RunJobSnapshot {
+    pub id: String,
+    pub label: String,
+    pub status: EditorJobStatus,
+    pub progress_percent: u8,
+    pub message: String,
+    pub queued_at_ms: u64,
+    pub started_at_ms: Option<u64>,
+    pub duration_ms: Option<f64>,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum EditorJobOperation {
     NoOp,
@@ -102,6 +118,7 @@ pub(super) struct JobDomain {
     operations: Vec<(EditorJobId, EditorJobOperation)>,
     started_at: HashMap<EditorJobId, Instant>,
     next_id: u64,
+    run_jobs: Vec<RunJobSnapshot>,
 }
 
 impl Default for JobDomain {
@@ -111,13 +128,17 @@ impl Default for JobDomain {
             operations: Vec::new(),
             started_at: HashMap::new(),
             next_id: 1,
+            run_jobs: Vec::new(),
         }
     }
 }
 
 impl JobDomain {
     pub(super) fn reset_project(&mut self) {
-        *self = Self::default();
+        *self = Self {
+            next_id: self.next_id,
+            ..Self::default()
+        };
     }
 
     fn snapshots(&self) -> Vec<EditorJobSnapshot> {
@@ -126,6 +147,11 @@ impl JobDomain {
 
     fn job(&self, id: EditorJobId) -> Option<EditorJobSnapshot> {
         self.snapshots.iter().find(|job| job.id == id).cloned()
+    }
+
+    fn queued_after(&self, seen: Option<EditorJobId>) -> Vec<EditorJobSnapshot> {
+        let queued = self.snapshots.iter().filter(|job| Some(job.id) > seen);
+        queued.cloned().collect()
     }
 
     fn enqueue(&mut self, request: EditorJobRequest) -> EditorJobId {
@@ -306,10 +332,9 @@ impl JobDomain {
         )
     }
 
-    fn forget_finished(&mut self, id: EditorJobId, label: &str) {
+    fn forget_finished(&mut self, id: EditorJobId) {
         if self.snapshots.iter().any(|job| {
             job.id == id
-                && job.label == label
                 && matches!(
                     job.status,
                     EditorJobStatus::Succeeded | EditorJobStatus::Failed | EditorJobStatus::Cancelled
@@ -321,16 +346,31 @@ impl JobDomain {
         }
     }
 
-    fn clear_finished(&mut self) -> EditorCommandResult {
-        let active: HashSet<EditorJobId> = self
-            .snapshots
-            .iter()
-            .filter(|job| matches!(job.status, EditorJobStatus::Queued | EditorJobStatus::Running))
-            .map(|job| job.id)
-            .collect();
-        self.snapshots.retain(|job| active.contains(&job.id));
-        self.operations.retain(|(id, _)| active.contains(id));
-        self.started_at.retain(|id, _| active.contains(id));
+    fn run_jobs(&self) -> &[RunJobSnapshot] {
+        &self.run_jobs
+    }
+
+    fn add_run_job(&mut self, job: RunJobSnapshot) {
+        self.run_jobs.push(job);
+    }
+
+    fn remove_run_job(&mut self, id: &str) {
+        self.run_jobs.retain(|job| job.id != id);
+    }
+
+    fn update_run_job(&mut self, job: RunJobSnapshot) -> bool {
+        match self.run_jobs.iter_mut().find(|shown| shown.id == job.id) {
+            Some(shown) if *shown != job => {
+                *shown = job;
+                true
+            }
+            _ => false,
+        }
+    }
+
+    fn clear_finished_run_jobs(&mut self) -> EditorCommandResult {
+        self.run_jobs
+            .retain(|job| matches!(job.status, EditorJobStatus::Queued | EditorJobStatus::Running));
         EditorCommandResult::succeeded("Cleared finished jobs.", "jobs", vec![EditorRefreshHint::Jobs])
     }
 
@@ -364,6 +404,12 @@ impl EditorSession {
     /// One job as it stands now, while the session still holds it.
     pub fn job(&self, id: EditorJobId) -> Option<EditorJobSnapshot> {
         self.jobs.job(id)
+    }
+
+    /// The jobs queued since `seen`, oldest first, or every job the session
+    /// holds when none was seen.
+    pub fn jobs_after(&self, seen: Option<EditorJobId>) -> Vec<EditorJobSnapshot> {
+        self.jobs.queued_after(seen)
     }
 
     pub fn enqueue_job(&mut self, kind: EditorJobKind, label: impl Into<String>) -> EditorJobId {
@@ -500,15 +546,36 @@ impl EditorSession {
     }
 
     /// Release one retained terminal job without touching other services' history.
-    pub fn forget_finished_job(&mut self, id: EditorJobId, label: &str) {
-        self.jobs.forget_finished(id, label);
+    pub fn forget_finished_job(&mut self, id: EditorJobId) {
+        self.jobs.forget_finished(id);
     }
 
-    /// Drop every terminal job (Succeeded / Failed / Cancelled) from the queue,
-    /// keeping only the still-active (Queued / Running) ones. Emits a `Jobs`
-    /// refresh hint so the Tasks panel re-syncs from the trimmed snapshot, matching
-    /// how the other job methods (`start_job`/`complete_job`/...) signal the shell.
-    pub fn clear_finished_jobs(&mut self) -> EditorCommandResult {
-        self.jobs.clear_finished()
+    /// The run jobs the Tasks panel shows, oldest first. Opening a project
+    /// drops them all, so a run whose job is gone from here belongs to a
+    /// project that has closed.
+    pub fn run_jobs(&self) -> &[RunJobSnapshot] {
+        self.jobs.run_jobs()
+    }
+
+    /// Show a run job in the Tasks panel, after those it shows already.
+    pub fn add_run_job(&mut self, job: RunJobSnapshot) {
+        self.jobs.add_run_job(job);
+    }
+
+    /// Show how a run job stands now, and answer whether that changed. One the
+    /// panel no longer shows stays out of it.
+    pub fn update_run_job(&mut self, job: RunJobSnapshot) -> bool {
+        self.jobs.update_run_job(job)
+    }
+
+    /// Take a run job off the Tasks panel.
+    pub fn remove_run_job(&mut self, id: &str) {
+        self.jobs.remove_run_job(id);
+    }
+
+    /// Take every finished run job off the Tasks panel. The host still answers
+    /// for them.
+    pub fn clear_finished_run_jobs(&mut self) -> EditorCommandResult {
+        self.jobs.clear_finished_run_jobs()
     }
 }

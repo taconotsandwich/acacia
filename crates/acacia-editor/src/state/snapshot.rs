@@ -90,10 +90,13 @@ pub struct EditorPanelSnapshot {
     pub selected_is_node_instance: bool,
     /// The node_asset source path when the selected node is a node_asset-instance member.
     pub selected_node_asset_path: Option<String>,
-    /// Background editor jobs (imports, builds, saves) for the Tasks panel. Empty
-    /// in `EditorState::snapshot`; the session snapshot overrides it with the
-    /// live queue so the Jobs refresh hint can feed the panel from the snapshot.
+    /// The session's own background work (imports, builds, saves), which build
+    /// status and the job queries read. Empty in `EditorState::snapshot`; the
+    /// session snapshot overrides it with the live queue.
     pub jobs: Vec<crate::session::EditorJobSnapshot>,
+    /// The run jobs the Tasks panel shows. Empty in `EditorState::snapshot`;
+    /// the session snapshot overrides it.
+    pub run_jobs: Vec<crate::session::RunJobSnapshot>,
     /// The GUIs the component editors built for the Inspector's sections.
     /// Empty in `EditorState::snapshot`; the session snapshot overrides it.
     pub component_editor_guis: Vec<crate::session::ComponentEditorGui>,

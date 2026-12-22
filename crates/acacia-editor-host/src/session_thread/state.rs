@@ -87,13 +87,10 @@ impl SessionState {
         &mut self,
         job: impl FnOnce(&mut EditorSession) -> acacia_editor::session::EditorCommandResult,
     ) -> acacia_editor::session::EditorCommandResult {
-        let mut result = self.with_session(job);
-        if let Some(services) = self.services() {
-            let refresh = services
-                .render()
-                .refresh_editor(&mut services.session().borrow_mut(), &result.refresh_hints);
-            result.refresh_hints = refresh.hints;
-        }
+        let result = match self {
+            Self::Session(session) => job(session),
+            Self::Live { services, .. } => services.command(job),
+        };
         self.with_session(|session| session.publish_snapshot());
         result
     }

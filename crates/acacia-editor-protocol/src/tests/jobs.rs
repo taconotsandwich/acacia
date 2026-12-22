@@ -11,7 +11,10 @@ const SESSION: &str = "7a0a4f54-8b7f-4f6b-9a3a-0d4c3a1d9e11";
 fn job(session: &str, sequence: u64, status: JobStatus) -> Job {
     Job {
         job_id: JobId::new(session, sequence),
+        label: "Import hero.txt".into(),
         status,
+        progress_percent: 40,
+        message: "Importing hero.txt.".into(),
         cancellation_requested: false,
         result: None,
         queued_at_ms: 0,
@@ -31,7 +34,10 @@ fn a_job_keeps_its_wire_form() {
         serde_json::to_value(&running).unwrap(),
         json!({
             "jobId":format!("{SESSION}:3"),
+            "label":"Import hero.txt",
             "status":"running",
+            "progressPercent":40,
+            "message":"Importing hero.txt.",
             "cancellationRequested":false,
             "queuedAtMs":0
         })
@@ -44,7 +50,10 @@ fn a_job_keeps_its_wire_form() {
         serde_json::to_value(&running).unwrap(),
         json!({
             "jobId":format!("{SESSION}:3"),
+            "label":"Import hero.txt",
             "status":"abandoned",
+            "progressPercent":40,
+            "message":"Importing hero.txt.",
             "cancellationRequested":false,
             "result":{"value":1},
             "queuedAtMs":0,
@@ -52,8 +61,15 @@ fn a_job_keeps_its_wire_form() {
             "durationMs":1.5
         })
     );
-    let read: Job =
-        serde_json::from_value(json!({"jobId":"a:1","status":"queued","cancellationRequested":true})).unwrap();
+    let read: Job = serde_json::from_value(json!({
+        "jobId":"a:1",
+        "label":"Import hero.txt",
+        "status":"queued",
+        "progressPercent":0,
+        "message":"",
+        "cancellationRequested":true
+    }))
+    .unwrap();
     assert_eq!(
         (read.job_id.as_str(), read.status, read.queued_at_ms),
         ("a:1", JobStatus::Queued, 0)

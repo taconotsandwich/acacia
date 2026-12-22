@@ -7,6 +7,7 @@ use acacia_editor_rs::{
 use std::rc::Rc;
 
 mod abandoning;
+mod adopting;
 mod artifacts;
 mod atomic;
 mod baking;
@@ -579,7 +580,7 @@ fn full_pending_queue_still_accepts_cancellation_and_retained_history_is_bounded
         finish(&services, serde_json::to_value(response.value).unwrap());
     }
     assert!(!invoke(&services, "observe", json!({"jobId":ids[0]})).is_success());
-    assert!(services.session().borrow().jobs().len() <= 128);
+    assert_eq!(services.session().borrow().run_jobs().len(), 128);
     services.shutdown_with_host();
 }
 

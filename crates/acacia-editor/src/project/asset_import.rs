@@ -180,20 +180,29 @@ pub fn apply_background_import_outcome(
     Ok(())
 }
 
-pub fn reimport_stale_project_assets(
+/// Read every source again and answer with those whose assets are out of date.
+pub(crate) fn stale_project_asset_sources(
     service: &ProjectImportService,
     state: &mut EditorState,
-) -> Result<Vec<AssetId>, EditorProjectError> {
+) -> Result<Vec<String>, EditorProjectError> {
     let project_dir = open_project_dir_from_state(state)?;
     let assets = load_asset_registry_with_scan(service, &project_dir, AssetLifecycleScan::Full)?;
     let stale_source_paths = stale_source_paths_from_assets(&assets);
     state.set_assets(assets);
     refresh_data_asset_type_names(state, &project_dir);
-    let imported = import_project_asset_sources(service, state, &stale_source_paths, true)?;
-
-    if imported.is_empty() {
+    if stale_source_paths.is_empty() {
         state.report_info("No stale assets to reimport.", "assets");
-    } else {
+    }
+    Ok(stale_source_paths)
+}
+
+pub fn reimport_stale_project_assets(
+    service: &ProjectImportService,
+    state: &mut EditorState,
+) -> Result<Vec<AssetId>, EditorProjectError> {
+    let stale_source_paths = stale_project_asset_sources(service, state)?;
+    let imported = import_project_asset_sources(service, state, &stale_source_paths, true)?;
+    if !imported.is_empty() {
         state.report_info(format!("Reimported {} stale assets.", imported.len()), "assets");
     }
     Ok(imported)

@@ -169,9 +169,10 @@ impl EditorState {
                 .expansion
                 .get(&inspector_target.node_id)
                 .map(|meta| meta.source_path.clone()),
-            // The state owns no job queue; the session overrides this with the
-            // live jobs in `EditorSession::snapshot`.
+            // The state owns no jobs; the session overrides both with the live
+            // ones in `EditorSession::snapshot`.
             jobs: Vec::new(),
+            run_jobs: Vec::new(),
             component_editor_guis: Vec::new(),
             script_reload_state: crate::session::ScriptReloadState::Idle,
             script_change_policy: crate::session::ScriptChangePolicy::ReloadAndContinue,

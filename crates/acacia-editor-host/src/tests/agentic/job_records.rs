@@ -12,7 +12,10 @@ fn project() -> tempfile::TempDir {
 fn job(board: &Board, sequence: u64, status: JobStatus) -> Job {
     Job {
         job_id: JobId::new(board.events().id(), sequence),
+        label: "Build Scripts".into(),
         status,
+        progress_percent: 0,
+        message: "Running Build Scripts.".into(),
         cancellation_requested: false,
         result: None,
         queued_at_ms: 0,

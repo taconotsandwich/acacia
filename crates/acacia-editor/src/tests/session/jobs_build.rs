@@ -435,29 +435,83 @@ fn apply_script_build_result_failure_reports_error() {
     );
 }
 
-#[test]
-fn clear_finished_jobs_retains_active_and_drops_terminal() {
-    let mut session = EditorSession::new();
-    let queued = session.enqueue_job(EditorJobKind::BuildScripts, "Queued build");
-    let running = session.enqueue_job(EditorJobKind::SaveWorld, "Running save");
-    session.start_job(running);
-    let done = session.enqueue_job(EditorJobKind::ImportAssets, "Done import");
-    session.start_job(done);
-    session.complete_job(done, "Imported.");
-    let failed = session.enqueue_job(EditorJobKind::Custom("scan".to_string()), "Failed scan");
-    session.start_job(failed);
-    session.fail_job(failed, EditorCommandErrorKind::ExternalTool, "Boom.");
+fn run_job(id: &str, status: EditorJobStatus) -> RunJobSnapshot {
+    RunJobSnapshot {
+        id: id.into(),
+        label: format!("Run {id}"),
+        status,
+        progress_percent: 0,
+        message: String::new(),
+        queued_at_ms: 1,
+        started_at_ms: None,
+        duration_ms: None,
+    }
+}
 
-    assert_eq!(session.jobs().len(), 4);
-    let result = session.clear_finished_jobs();
-    assert_eq!(result.status, EditorCommandStatus::Succeeded);
-    assert!(result.refresh_hints.contains(&EditorRefreshHint::Jobs));
-
-    let remaining: Vec<EditorJobId> = session.jobs().iter().map(|job| job.id).collect();
-    assert_eq!(remaining, vec![queued, running]);
-    // The parallel job-operation list is trimmed in lockstep with the queue.
+fn shown(session: &EditorSession) -> Vec<String> {
     let snapshot = session.snapshot();
-    assert_eq!(snapshot.jobs.len(), 2);
+    snapshot.run_jobs.into_iter().map(|job| job.id).collect()
+}
+
+#[test]
+fn clearing_finished_run_jobs_keeps_the_active_ones_and_every_session_job() {
+    let mut session = EditorSession::new();
+    let work = session.enqueue_job(EditorJobKind::ImportAssets, "Import");
+    session.complete_job(work, "Imported.");
+    for (id, status) in [
+        ("queued", EditorJobStatus::Queued),
+        ("succeeded", EditorJobStatus::Succeeded),
+        ("running", EditorJobStatus::Running),
+        ("failed", EditorJobStatus::Failed),
+        ("cancelled", EditorJobStatus::Cancelled),
+    ] {
+        session.add_run_job(run_job(id, status));
+    }
+    let result = session.clear_finished_run_jobs();
+    assert_eq!(result.status, EditorCommandStatus::Succeeded);
+    assert_eq!(result.refresh_hints, vec![EditorRefreshHint::Jobs]);
+    assert_eq!(shown(&session), ["queued", "running"]);
+    assert_eq!(session.snapshot().jobs.len(), 1);
+}
+
+#[test]
+fn a_run_job_is_updated_only_while_it_is_shown() {
+    let mut session = EditorSession::new();
+    session.add_run_job(run_job("first", EditorJobStatus::Queued));
+    session.add_run_job(run_job("second", EditorJobStatus::Queued));
+    assert!(!session.update_run_job(run_job("second", EditorJobStatus::Queued)));
+    assert!(session.update_run_job(run_job("second", EditorJobStatus::Running)));
+    assert_eq!(session.run_jobs()[0].status, EditorJobStatus::Queued);
+    assert_eq!(session.run_jobs()[1].status, EditorJobStatus::Running);
+
+    session.remove_run_job("second");
+    assert!(!session.update_run_job(run_job("second", EditorJobStatus::Succeeded)));
+    assert_eq!(shown(&session), ["first"]);
+}
+
+#[test]
+fn one_finished_job_is_forgotten_and_an_active_one_is_kept() {
+    let mut session = EditorSession::new();
+    let first = session.enqueue_job(EditorJobKind::ImportAssets, "First");
+    let second = session.enqueue_job(EditorJobKind::ImportAssets, "Second");
+    session.start_job(first);
+    session.complete_job(first, "Imported.");
+    session.forget_finished_job(first);
+    session.forget_finished_job(second);
+    let remaining: Vec<EditorJobId> = session.jobs().iter().map(|job| job.id).collect();
+    assert_eq!(remaining, vec![second]);
+}
+
+#[test]
+fn the_jobs_queued_since_one_was_seen_are_listed_in_order() {
+    let mut session = EditorSession::new();
+    let first = session.enqueue_job(EditorJobKind::ImportAssets, "First");
+    let second = session.enqueue_job(EditorJobKind::BuildScripts, "Second");
+    let third = session.enqueue_job(EditorJobKind::SaveWorld, "Third");
+    let after = |seen| -> Vec<EditorJobId> { session.jobs_after(seen).iter().map(|job| job.id).collect() };
+    assert_eq!(after(None), vec![first, second, third]);
+    assert_eq!(after(Some(first)), vec![second, third]);
+    assert!(after(Some(third)).is_empty());
 }
 
 #[test]

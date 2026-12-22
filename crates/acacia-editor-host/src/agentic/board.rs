@@ -1,6 +1,6 @@
 use super::Events;
 use acacia_editor::{
-    session::{EditorJobKind, EditorJobStatus, ScriptReloadState},
+    session::{EditorJobStatus, ScriptReloadState},
     state::EditorPanelSnapshot,
 };
 use acacia_editor_protocol::{
@@ -54,16 +54,13 @@ pub(crate) struct Board {
     last_request: Mutex<Option<Instant>>,
 }
 
-/// The builds, imports and bakes under way. An invocation does not count here: it
-/// holds nothing back, and the board shows its own.
+/// The builds, imports and bakes under way. A run with other steps does not count
+/// here: it holds nothing back, and the board shows it.
 fn active_jobs(snapshot: &EditorPanelSnapshot) -> usize {
     snapshot
         .jobs
         .iter()
-        .filter(|job| {
-            matches!(job.status, EditorJobStatus::Queued | EditorJobStatus::Running)
-                && job.kind != EditorJobKind::Custom("Agentic".into())
-        })
+        .filter(|job| matches!(job.status, EditorJobStatus::Queued | EditorJobStatus::Running))
         .count()
 }
 
@@ -101,6 +98,7 @@ impl Board {
 
     /// Show `job` as it stands now, keeping a cancellation another thread set
     /// and a result posted earlier, and record it in `project` when it changed.
+    /// Progress alone is shown and not recorded: it is worth no disk write.
     pub(super) fn post(&self, job: Job, project: Option<&Path>) {
         let changed = {
             let mut jobs = self.jobs();
@@ -112,6 +110,8 @@ impl Board {
                         || (posted.started_at_ms.is_none() && job.started_at_ms.is_some())
                         || (posted.duration_ms != job.duration_ms && job.duration_ms.is_some());
                     posted.status = job.status;
+                    posted.progress_percent = job.progress_percent;
+                    posted.message = job.message;
                     posted.cancellation_requested |= job.cancellation_requested;
                     if posted.queued_at_ms == 0 {
                         posted.queued_at_ms = job.queued_at_ms;

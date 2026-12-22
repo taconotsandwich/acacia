@@ -104,7 +104,9 @@ pub use asset_import::{
     ProjectImportOptions, apply_background_import_outcome, import_project_asset, import_project_asset_with_options,
     imported_project_asset_ids, project_asset_import_source, reimport_project_asset, reimport_stale_project_assets,
 };
-pub(crate) use asset_import::{import_project_asset_sources, preserve_independent_imports};
+pub(crate) use asset_import::{
+    import_project_asset_sources, preserve_independent_imports, stale_project_asset_sources,
+};
 #[cfg(any(test, feature = "import-worker-fixtures"))]
 pub use asset_lifecycle::fixture_worker_executable;
 #[cfg(test)]

@@ -93,3 +93,36 @@ fn a_command_submitted_after_the_thread_stopped_reports_that_it_is_closed() {
     assert_eq!(results[0].message, SESSION_THREAD_CLOSED);
     assert!(!handle.submitting());
 }
+
+#[test]
+fn a_command_submitted_to_the_services_reports_like_any_other() {
+    crate::initialize_editor_registry();
+    let thread =
+        SessionThread::spawn_services(|| EditorServices::headless(EditorSession::new()).map_err(Into::into)).unwrap();
+    let handle = thread.handle();
+    handle.submit_services(|services| {
+        services.session().borrow_mut().set_play_input_trace_paused(true);
+        changed_nothing()
+    });
+    handle.with_session(|_| ());
+    let results = handle.take_submitted();
+    assert_eq!(results.len(), 1);
+    assert_eq!(results[0].message, "Nothing to do.");
+    let published = handle.read();
+    assert!(published.snapshot.play_input_trace_paused, "what it changed is shown");
+    thread.stop().unwrap();
+}
+
+#[test]
+fn a_session_without_services_refuses_a_command_that_needs_them() {
+    let temp = tempfile::tempdir().unwrap();
+    let thread = spawn_session(&temp);
+    let handle = thread.handle();
+    handle.submit_services(|_| changed_nothing());
+    handle.with_session(|_| ());
+    let results = handle.take_submitted();
+    assert_eq!(results.len(), 1);
+    assert_eq!(results[0].message, "The editor services are unavailable.");
+    assert!(!handle.submitting());
+    thread.stop().unwrap();
+}

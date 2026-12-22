@@ -82,7 +82,10 @@ fn already_over(id: &str, value: Value) -> Value {
         .as_millis() as u64;
     json!(Job {
         job_id: JobId::from_text(id),
+        label: id.to_owned(),
         status: JobStatus::Succeeded,
+        progress_percent: 100,
+        message: format!("Completed {id}."),
         cancellation_requested: false,
         result: Some(json!({"value":value})),
         queued_at_ms: now_ms,
