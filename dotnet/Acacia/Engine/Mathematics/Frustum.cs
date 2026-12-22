@@ -130,8 +130,8 @@ public readonly struct Frustum : IEquatable<Frustum>
         var normal = new Vector3(row.X, row.Y, row.Z);
         float length = normal.Length();
         if (length > 0.0f)
-            return new Plane(normal / length, -row.W / length);
-        return new Plane(normal, -row.W);
+            return new Plane(normal / length, row.W / length);
+        return new Plane(normal, row.W);
     }
 
     private static bool IntersectsPlane(Plane plane, Aabb3D aabb)

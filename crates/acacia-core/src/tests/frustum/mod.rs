@@ -13,9 +13,17 @@ fn unit_frustum() -> Frustum {
 
 #[test]
 fn plane_new_signed_distance() {
-    let p = Plane::new(Vec3::X, 2.0);
+    let p = Plane::new(Vec3::X, -2.0);
     assert_eq!(p.signed_distance(Vec3::new(5.0, 0.0, 0.0)), 3.0);
     assert_eq!(p.signed_distance(Vec3::new(2.0, 9.0, -4.0)), 0.0);
+}
+
+#[test]
+fn plane_offset_follows_the_dotnet_convention() {
+    let plane = Plane::from_normal_and_point(Vec3::new(0.0, 2.0, 0.0), Vec3::new(10.0, 3.0, -5.0)).normalized();
+    assert_eq!(plane, Plane::new(Vec3::Y, -3.0));
+    assert_eq!(plane.signed_distance(Vec3::new(0.0, 5.0, 0.0)), 2.0);
+    assert_eq!(plane.signed_distance(Vec3::new(0.0, -1.0, 0.0)), -4.0);
 }
 
 #[test]

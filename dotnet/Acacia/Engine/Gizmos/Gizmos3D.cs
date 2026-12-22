@@ -2,7 +2,6 @@
 
 using System.Numerics;
 using Acacia.Engine.Mathematics;
-using AcaciaPlane = Acacia.Engine.Mathematics.Plane;
 
 namespace Acacia.Engine.Gizmos;
 
@@ -139,7 +138,7 @@ public static class Gizmos3D
     public static void Plane(Vector3 point, Vector3 normal, float size, Color color) =>
         Writer.WritePlane3D(point, normal, size, color);
 
-    public static void Plane(AcaciaPlane plane, float size, Color color) => Writer.WritePlane3D(plane, size, color);
+    public static void Plane(Plane plane, float size, Color color) => Writer.WritePlane3D(plane, size, color);
 
     public static void Arrow(Vector3 start, Vector3 end, float headSize, Color color) =>
         Writer.WriteArrow3D(start, end, headSize, color);

@@ -179,6 +179,31 @@ fn decoder_accepts_bezier_3d_opcode() {
 }
 
 #[test]
+fn decoder_draws_frustum_3d_edges_between_the_wire_plane_corners() {
+    let mut bytes = GizmoCommandEncoder::new(false).into_bytes();
+    bytes.push(GizmoOpcode::Frustum3D as u8);
+    // Six planes as normal then d, with normal.dot(p) + d = 0 on each: the box from (-1, -1, -1) to (1, 1, 2).
+    push_f32s(
+        &mut bytes,
+        &[
+            1.0, 0.0, 0.0, 1.0, -1.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, -1.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 0.0,
+            0.0, -1.0, 2.0,
+        ],
+    );
+    push_f32s(&mut bytes, &[1.0, 1.0, 1.0, 1.0]);
+
+    let mut g3 = Gizmos3D::new();
+    GizmoCommandDecoder::decode_3d(&bytes, &mut g3).expect("frustum3d decodes");
+    let mut batch = GizmoPrimitiveBatch::default();
+    g3.collect_into(&GizmoConfigStore::new(), &mut batch);
+    assert_eq!(batch.segments.len(), 12);
+    assert_eq!(&batch.segments[0].a[..3], &[-1.0, -1.0, -1.0]);
+    assert_eq!(&batch.segments[0].b[..3], &[1.0, -1.0, -1.0]);
+    assert_eq!(&batch.segments[1].b[..3], &[1.0, 1.0, -1.0]);
+    assert_eq!(&batch.segments[8].b[..3], &[-1.0, -1.0, 2.0]);
+}
+
+#[test]
 fn decoder_accepts_grid_2d_opcode() {
     let mut bytes = GizmoCommandEncoder::new(true).into_bytes();
     bytes.push(GizmoOpcode::Grid2D as u8);

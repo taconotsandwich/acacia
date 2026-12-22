@@ -1,7 +1,6 @@
 using System.Numerics;
 using Acacia.Engine.Mathematics;
 using Xunit;
-using Plane = Acacia.Engine.Mathematics.Plane;
 
 namespace Acacia.Engine.Tests;
 
@@ -10,9 +9,9 @@ public class PlaneFrustumTests
     [Fact]
     public void Plane_SignedDistanceMatchesNormalHalfSpaceConvention()
     {
-        var plane = Plane.FromNormalAndPoint(new Vector3(0f, 2f, 0f), new Vector3(10f, 3f, -5f)).Normalized();
+        var plane = Plane.Normalize(Plane.FromNormalAndPoint(new Vector3(0f, 2f, 0f), new Vector3(10f, 3f, -5f)));
         Assert.Equal(Vector3.UnitY, plane.Normal);
-        Assert.Equal(3f, plane.D, 5);
+        Assert.Equal(-3f, plane.D, 5);
         Assert.Equal(0f, plane.SignedDistance(new Vector3(0f, 3f, 0f)), 5);
         Assert.Equal(2f, plane.SignedDistance(new Vector3(0f, 5f, 0f)), 5);
         Assert.Equal(-4f, plane.SignedDistance(new Vector3(0f, -1f, 0f)), 5);

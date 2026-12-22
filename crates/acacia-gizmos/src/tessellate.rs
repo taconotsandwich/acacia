@@ -590,6 +590,8 @@ pub(crate) fn push_cone_3d(
     }
 }
 
+/// The point on all three planes. Each plane holds `normal.dot(x) = -d`, so
+/// Cramer's rule gives `x = -(d0 (n1 x n2) + d1 (n2 x n0) + d2 (n0 x n1)) / (n0 . (n1 x n2))`.
 fn intersect_3_planes(p0: Plane, p1: Plane, p2: Plane) -> Option<Vec3> {
     let n1xn2 = p1.normal.cross(p2.normal);
     let denom = p0.normal.dot(n1xn2);
@@ -597,7 +599,7 @@ fn intersect_3_planes(p0: Plane, p1: Plane, p2: Plane) -> Option<Vec3> {
         return None;
     }
     let numer = n1xn2 * p0.d + p2.normal.cross(p0.normal) * p1.d + p0.normal.cross(p1.normal) * p2.d;
-    Some(numer / denom)
+    Some(-numer / denom)
 }
 
 pub(crate) fn push_frustum_3d(ctx: &mut TessellateTarget<'_>, frustum: &Frustum, color: Color) {

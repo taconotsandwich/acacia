@@ -3,10 +3,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::Aabb3D;
 
-/// A plane defined by an inward/outward normal and scalar offset `d` such that
-/// the plane equation is `normal.dot(p) = d`.
+/// A plane defined by a normal and scalar offset `d` such that the plane
+/// equation is `normal.dot(p) + d = 0`, the convention of .NET
+/// `System.Numerics.Plane`, its C# twin.
 ///
-/// `signed_distance(p)` computes `normal.dot(p) - d`, which is positive on the
+/// `signed_distance(p)` computes `normal.dot(p) + d`, which is positive on the
 /// half-space `normal` points into.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -16,7 +17,7 @@ pub struct Plane {
 }
 
 impl Plane {
-    /// Construct from `normal` and plane offset `d` (`normal.dot(p) = d`).
+    /// Construct from `normal` and plane offset `d` (`normal.dot(p) + d = 0`).
     pub const fn new(normal: Vec3, d: f32) -> Self {
         Self { normal, d }
     }
@@ -25,7 +26,7 @@ impl Plane {
     pub fn from_normal_and_point(normal: Vec3, point: Vec3) -> Self {
         Self {
             normal,
-            d: normal.dot(point),
+            d: -normal.dot(point),
         }
     }
 
@@ -42,9 +43,9 @@ impl Plane {
         }
     }
 
-    /// Signed distance from `p` to the plane (`normal.dot(p) - d`).
+    /// Signed distance from `p` to the plane (`normal.dot(p) + d`).
     pub fn signed_distance(&self, p: Vec3) -> f32 {
-        self.normal.dot(p) - self.d
+        self.normal.dot(p) + self.d
     }
 }
 
@@ -66,7 +67,7 @@ impl Frustum {
     /// Extract normalized inward-facing frustum planes from a view-projection matrix.
     ///
     /// Clip-space rows yield `n.dot(p) + w >= 0`, which maps to [`Plane`] with
-    /// `normal = n / |n|` and `d = -w / |n|` so `normal.dot(p) - d >= 0`.
+    /// `normal = n / |n|` and `d = w / |n|` so `normal.dot(p) + d >= 0`.
     pub fn from_view_proj(vp: Mat4) -> Self {
         let row0 = vp.row(0);
         let row1 = vp.row(1);
@@ -112,10 +113,10 @@ fn plane_from_clip_row(row: Vec4) -> Plane {
     if len > 0.0 {
         Plane {
             normal: normal / len,
-            d: -row.w / len,
+            d: row.w / len,
         }
     } else {
-        Plane { normal, d: -row.w }
+        Plane { normal, d: row.w }
     }
 }
 

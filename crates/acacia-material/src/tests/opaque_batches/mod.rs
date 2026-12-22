@@ -707,7 +707,7 @@ fn gpu_culled_batch_plan_packs_frustum_planes_and_layers() {
     for (gpu_plane, cpu_plane) in planes.iter().zip(frustum.planes.iter()) {
         assert_eq!(
             *gpu_plane,
-            [cpu_plane.normal.x, cpu_plane.normal.y, cpu_plane.normal.z, -cpu_plane.d]
+            [cpu_plane.normal.x, cpu_plane.normal.y, cpu_plane.normal.z, cpu_plane.d]
         );
     }
 
