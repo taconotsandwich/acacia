@@ -37,6 +37,15 @@ fn create(name: String) -> Result<Value, AgenticError> {
         .map_err(|error| AgenticError::new("host_failed", error.to_string()))
 }
 
+/// Start a build as editor code does while a run's step calls it, and return the
+/// route's reply.
+#[agentic_tool("fixture.agentic.build")]
+fn build() -> Result<Value, AgenticError> {
+    EditorContext::current()
+        .and_then(|context| context.invoke(routes::api::PROJECT_BUILD, json!({"target":"web"})))
+        .map_err(|error| AgenticError::new("host_failed", error.to_string()))
+}
+
 #[agentic_tool("fixture.agentic.fail")]
 fn fail() -> Result<(), AgenticError> {
     Err(AgenticError::new("fixture_failure", "Stop here"))

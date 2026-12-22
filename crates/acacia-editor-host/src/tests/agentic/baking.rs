@@ -4,10 +4,7 @@ use crate::render_coordinator::RenderCoordinator;
 use crate::session_thread::SessionThread;
 use acacia_editor::host::{NavBakeRequest, package_routes::LiveRouteServices};
 use acacia_editor::play::{NavBakeParams, NavBakeReport};
-use acacia_editor::session::{
-    EditorJobId, EditorJobKind, EditorJobOperation, EditorJobRequest, EditorJobSnapshot, EditorJobStatus,
-    EditorRefreshHint,
-};
+use acacia_editor::session::{EditorJobId, EditorJobKind, EditorJobSnapshot, EditorJobStatus, EditorRefreshHint};
 use acacia_editor_protocol::routes::LightingBakeAction;
 use std::{
     sync::{
@@ -189,10 +186,7 @@ impl LightingBakeJobs for Lighting {
         _render: &RenderCoordinator,
         _action: LightingBakeAction,
     ) -> Result<EditorJobId, LightingBakeError> {
-        let id = session.enqueue_job_request(
-            EditorJobRequest::new(EditorJobKind::Custom("LightingBake".into()), "Bake Scene Lighting")
-                .with_operation(EditorJobOperation::Background),
-        );
+        let id = session.enqueue_job(EditorJobKind::Custom("LightingBake".into()), "Bake Scene Lighting");
         session.start_job(id);
         self.running = Some(id);
         Ok(id)
@@ -326,6 +320,21 @@ fn a_lighting_bake_run_ends_with_the_bake_and_reports_its_phases_as_job_events()
             && phases.iter().any(|message| message == "Publishing: 9/10"),
         "{phases:?}"
     );
+    bakes.owner.stop().unwrap();
+}
+
+#[test]
+fn code_that_starts_a_lighting_bake_gets_the_run_job_to_observe() {
+    let bakes = Bakes::start();
+    let started = bakes.dispatch(routes::api::PROJECT_LIGHTING_BAKE, json!({}));
+    let job = bakes.lighting_job();
+    let run = &started["jobId"];
+    assert_eq!(started, json!({"jobId":run,"message":"Baking scene lighting."}));
+    assert_eq!(bakes.run(run)["status"], "running");
+
+    let finish = move |session: &mut acacia_editor::session::EditorSession| session.complete_job(job.id, "Published.");
+    bakes.owner.handle().with_session(finish).unwrap();
+    assert_eq!(bakes.settled(run)["result"]["value"], json!({"message":"Published."}));
     bakes.owner.stop().unwrap();
 }
 

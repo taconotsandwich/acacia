@@ -1,8 +1,13 @@
 use super::*;
-use crate::{builds::PlatformBuilder, session_thread::SessionThread};
-use acacia_editor::project::{
-    BuildCancelHandle, PlatformBuildError, PlatformBuildParams, PlatformBuildSummary, PlayerBuildOptions,
+use crate::{
+    builds::{PlatformBuilder, ScriptBuilder},
+    session_thread::SessionThread,
 };
+use acacia_editor::project::{
+    BuildCancelHandle, BuildOutcome, BuildScriptsParams, EditorProjectError, PlatformBuildError, PlatformBuildParams,
+    PlatformBuildSummary, PlayerBuildOptions,
+};
+use acacia_editor_protocol::build::{BuildProfileId, BuildReport, BuildResultKind};
 use std::{
     sync::{Arc, Mutex, mpsc},
     task::Waker,
@@ -128,6 +133,11 @@ impl Gate {
         serde_json::to_value(response.value).unwrap()
     }
 
+    /// Submit a run of one call and answer its id.
+    pub(super) fn run(&self, operation: &str, args: Value) -> Value {
+        self.dispatch("run", json!({"operation":operation,"args":args}))["jobId"].clone()
+    }
+
     pub(super) fn run_build_then_create(&self) -> Value {
         let submitted = self.dispatch(
             "run",
@@ -180,11 +190,165 @@ fn a_job_step_lasts_as_long_as_its_job_and_reports_how_it_ended() {
     gate.release.send(Ok(())).unwrap();
     let job = gate.finished(&id);
     assert_eq!(job["status"], "succeeded", "{job}");
-    assert_eq!(
-        job["result"]["results"][0]["value"]["message"], "Build succeeded: web (dev).",
-        "{job}"
-    );
+    let report = &job["result"]["results"][0]["value"];
+    assert_eq!(report["profile"], "web-dev", "{job}");
+    assert_eq!(report["result"], "Succeeded", "{job}");
     assert!(gate.created_after_build());
+    gate.owner.stop().unwrap();
+}
+
+/// The two forms of the build route's arguments, and the profile each builds.
+/// The second waits for its build unless told otherwise.
+const BUILDS: [(&str, &str); 2] = [
+    (r#"{"target":"web","outputPath":"artifacts/player"}"#, "web-dev"),
+    (r#"{"id":"linux-dev"}"#, "linux-dev"),
+];
+
+#[test]
+fn a_run_of_the_build_route_waits_and_ends_with_the_build_result() {
+    for (args, profile) in BUILDS {
+        let gate = Gate::start();
+        let id = gate.run(routes::api::PROJECT_BUILD, serde_json::from_str(args).unwrap());
+        gate.entered.recv_timeout(WAIT).unwrap();
+        assert_eq!(gate.job(&id)["status"], "running", "{args}");
+        gate.release.send(Ok(())).unwrap();
+        let job = gate.finished(&id);
+        assert_eq!(job["status"], "succeeded", "{args}: {job}");
+        let report: BuildReport = serde_json::from_value(job["result"]["value"].clone()).unwrap();
+        assert_eq!(report.profile, BuildProfileId(profile.into()));
+        assert_eq!(report.result, BuildResultKind::Succeeded);
+        assert_eq!(report.errors, Vec::<String>::new());
+        assert!(!report.duration.is_zero(), "{job}");
+        let output = if args.contains("outputPath") {
+            "artifacts/player"
+        } else {
+            ""
+        };
+        assert_eq!(report.output_path, output);
+        gate.owner.stop().unwrap();
+    }
+}
+
+#[test]
+fn cancelling_a_run_of_the_build_route_stops_the_build() {
+    for (args, _) in BUILDS {
+        let gate = Gate::start();
+        let id = gate.run(routes::api::PROJECT_BUILD, serde_json::from_str(args).unwrap());
+        gate.entered.recv_timeout(WAIT).unwrap();
+        gate.run(routes::api::EDITOR_SESSION_JOBS_CANCEL, json!({"jobId":id}));
+        gate.cancelled.recv_timeout(WAIT).unwrap();
+        let job = gate.finished(&id);
+        assert_eq!(job["status"], "cancelled", "{args}: {job}");
+        assert_eq!(job["result"]["error"]["code"], "cancelled", "{args}: {job}");
+        gate.owner.stop().unwrap();
+    }
+}
+
+/// A builder that finds no toolchain to build with.
+struct NoToolchain;
+
+impl PlatformBuilder for NoToolchain {
+    fn prepare(&self, _: &str, _: &str, _: &str, _: bool) -> Result<PlatformBuildParams, PlatformBuildError> {
+        Err(PlatformBuildError::NonZeroExit { code: Some(3) })
+    }
+
+    fn run(
+        &self,
+        _: &PlatformBuildParams,
+        _: &BuildCancelHandle,
+        _: &mut dyn FnMut(String),
+    ) -> Result<PlatformBuildSummary, PlatformBuildError> {
+        unreachable!("a build that was not prepared does not run")
+    }
+}
+
+#[test]
+fn a_build_that_cannot_start_is_one_failed_run_with_the_reason() {
+    let gate = Gate::start();
+    let handle = gate.owner.handle();
+    handle.with_services(|services| services.background().set_platform_builder(Arc::new(NoToolchain)));
+    let id = gate.run(routes::api::PROJECT_BUILD, json!({"target":"web"}));
+    let job = gate.finished(&id);
+    let reason = PlatformBuildError::NonZeroExit { code: Some(3) }.to_string();
+    assert_eq!(job["status"], "failed", "{job}");
+    assert_eq!(job["result"]["error"]["message"], json!(reason), "{job}");
+    let tasks = handle.read().snapshot.run_jobs.clone();
+    let ids: Vec<_> = tasks.iter().map(|task| json!(task.id)).collect();
+    assert_eq!(ids, [id], "the build has no run besides the one that asked for it");
+    gate.owner.stop().unwrap();
+}
+
+/// A script build that lasts until the test ends it.
+struct GatedScripts(Mutex<mpsc::Receiver<()>>);
+
+impl ScriptBuilder for GatedScripts {
+    fn run(
+        &self,
+        _: &BuildScriptsParams,
+        _: &BuildCancelHandle,
+        _: bool,
+        _: &mut dyn FnMut(&str),
+    ) -> Result<BuildOutcome, EditorProjectError> {
+        self.0.lock().unwrap().recv().unwrap();
+        Ok(BuildOutcome {
+            output_dir: "unused-fixture-output".into(),
+            behaviors: Vec::new(),
+            reference_metadata: acacia_editor::state::SerializedReferenceEditorMetadata::from_field_map(
+                &Default::default(),
+            ),
+            info_message: "Built the fixture's scripts.".into(),
+            descriptor_warning: None,
+            descriptor_level: None,
+            script_assembly_path: None,
+        })
+    }
+}
+
+#[test]
+fn a_run_of_the_script_build_waits_and_ends_with_its_message() {
+    let gate = Gate::start();
+    std::fs::write(
+        gate._project.path().join("acacia.toml"),
+        "[project]\nname = \"follow\"\n[engine]\nversion = \"0.1.0\"\n\
+         [engine.packages]\nenabled = [\"acacia-script-cs\"]\n",
+    )
+    .unwrap();
+    let (release, released) = mpsc::channel();
+    gate.owner.handle().with_services(|services| {
+        services
+            .background()
+            .set_script_builder(Arc::new(GatedScripts(Mutex::new(released))));
+    });
+
+    let id = gate.run(routes::api::PROJECT_SCRIPTS_BUILD, json!({}));
+    let busy = gate.finished(&gate.run(routes::api::PROJECT_SCRIPTS_BUILD, json!({})));
+    assert_eq!(busy["status"], "failed", "the first build holds the lease: {busy}");
+    assert_eq!(gate.job(&id)["status"], "running");
+    release.send(()).unwrap();
+    let job = gate.finished(&id);
+    assert_eq!(job["status"], "succeeded", "{job}");
+    assert_eq!(job["result"]["value"], json!({"message":job["message"]}), "{job}");
+
+    let started = gate.dispatch(routes::api::PROJECT_SCRIPTS_BUILD, json!({}));
+    assert_eq!(
+        started,
+        json!({"jobId":gate.run_id(3),"message":"Build Scripts started."})
+    );
+    release.send(()).unwrap();
+    assert_eq!(gate.finished(&started["jobId"])["result"], job["result"]);
+    gate.owner.stop().unwrap();
+}
+
+#[test]
+fn a_script_build_with_nothing_to_build_ends_with_its_message() {
+    let gate = Gate::start();
+    let message = acacia_editor::project::NO_SCRIPT_BUILD_MESSAGE;
+    let id = gate.run(routes::api::PROJECT_SCRIPTS_BUILD, json!({}));
+    let job = gate.finished(&id);
+    assert_eq!(job["status"], "succeeded", "{job}");
+    assert_eq!(job["result"]["value"], json!({"message":message}), "{job}");
+    let started = gate.dispatch(routes::api::PROJECT_SCRIPTS_BUILD, json!({}));
+    assert_eq!(started, json!({"jobId":null,"message":message}));
     gate.owner.stop().unwrap();
 }
 

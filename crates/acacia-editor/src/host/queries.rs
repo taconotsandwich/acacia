@@ -14,7 +14,7 @@ pub(in crate::host) mod session;
 #[path = "queries/world.rs"]
 pub(in crate::host) mod world;
 
-use acacia_editor_protocol::routes::{ApplicationRoute, JobsRoute, Route};
+use acacia_editor_protocol::routes::{ApplicationRoute, Route};
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse};
 
 use crate::state::EditorPanelSnapshot;
@@ -45,7 +45,6 @@ impl EditorHost {
             Route::Application(route) => session::answer_application(snapshot, route),
             Route::Build(route) => session::answer_build(snapshot, route),
             Route::Diagnostics(route) => session::answer_diagnostics(snapshot, route, request),
-            Route::Jobs(route) => session::answer_jobs(snapshot, route),
             Route::Launcher(route) => session::answer_launcher(snapshot, route, request),
             Route::Undo(route) => session::answer_undo(snapshot, route),
             Route::Assets(route) => assets::answer(snapshot, route, request),
@@ -73,7 +72,6 @@ pub(in crate::host) fn allowed_during_package_recovery(route: &Route) -> bool {
         Route::Packages(_)
             | Route::Diagnostics(_)
             | Route::Inspection(_)
-            | Route::Jobs(JobsRoute::SessionJobsList)
             | Route::Application(
                 ApplicationRoute::EditorApplicationSession
                     | ApplicationRoute::EditorApplicationPlayModeState

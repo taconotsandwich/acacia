@@ -4,7 +4,7 @@ use acacia_editor_protocol::{
     EditorHostValue,
     routes::{
         LiveArguments, RouteArgumentError, RouteKind, RouteScope, TimelineScrubAction, agentic_route_specs, api,
-        job_finished_value, job_start_value, route_spec, route_specs, validate_live_arguments,
+        job_start_value, route_spec, route_specs, validate_live_arguments,
     },
 };
 
@@ -171,9 +171,12 @@ fn command_value_metadata_matches_live_success_values() {
 }
 
 #[test]
-fn job_routes_answer_with_one_shape_on_every_surface() {
+fn no_job_route_answers_with_a_number_for_its_job() {
     crate::initialize_editor_registry();
-    for (job_id, expected) in [(None, EditorHostValue::Null), (Some(7), 7_u64.into())] {
+    for (job_id, expected) in [
+        (None, EditorHostValue::Null),
+        (Some("session:1".to_owned()), "session:1".into()),
+    ] {
         let EditorHostValue::Object(value) = job_start_value(job_id, "started") else {
             panic!("a job route's result must be an object");
         };
@@ -181,21 +184,15 @@ fn job_routes_answer_with_one_shape_on_every_surface() {
         assert_eq!(value.get("jobId"), Some(&expected));
         assert_eq!(value.get("message"), Some(&"started".into()));
     }
-    for api in [api::PROJECT_SCRIPTS_BUILD, api::PROJECT_BUILD, api::PROJECT_IMPORT] {
+    for (api, result) in [
+        (api::PROJECT_SCRIPTS_BUILD, "object { message: string }"),
+        (api::PROJECT_BUILD, "object BuildReport"),
+        (api::PROJECT_IMPORT, "object { assetIds: list<string> }"),
+    ] {
         let spec = route_spec(api).unwrap();
         assert_eq!(spec.kind, RouteKind::Job, "{api}");
-        assert!(
-            spec.result.starts_with("object { jobId: u64 | null, message: string"),
-            "{api}: {}",
-            spec.result
-        );
+        assert_eq!(spec.result, result, "{api}");
     }
-    let EditorHostValue::Object(value) = job_finished_value("done", 7_u64.into()) else {
-        panic!("a job route's result must be an object");
-    };
-    assert_eq!(value.get("jobId"), Some(&EditorHostValue::Null));
-    assert_eq!(value.get("message"), Some(&"done".into()));
-    assert_eq!(value.get("result"), Some(&7_u64.into()));
 }
 
 #[test]

@@ -205,12 +205,28 @@ impl crate::builds::PlatformBuilder for FailingPlayerBuilder {
     }
 }
 
+/// The session job of the only build, whose run job `started` names.
+fn started_build(
+    services: &EditorServices,
+    started: &acacia_editor_protocol::EditorHostResponse,
+) -> acacia_editor::session::EditorJobId {
+    let value = serde_json::to_value(&started.value).unwrap();
+    let session = services.session().borrow();
+    let jobs = session.jobs();
+    let ([run], [job]) = (session.run_jobs(), jobs.as_slice()) else {
+        panic!("one build is one job: {started:?}");
+    };
+    assert_eq!(value["jobId"], run.id);
+    assert_eq!(run.label, job.label);
+    job.id
+}
+
 #[test]
 fn build_player_route_starts_a_job_with_processors_around_it() {
     crate::initialize_editor_registry();
     use crate::test_support::editor_events::Recorder;
-    use acacia_editor::session::{EditorJobId, EditorJobStatus};
-    use acacia_editor_protocol::{EditorHostRequest, EditorHostValue, routes::api};
+    use acacia_editor::session::EditorJobStatus;
+    use acacia_editor_protocol::{EditorHostRequest, routes::api};
 
     let heard = |code: &Recorder| -> Vec<serde_json::Value> {
         code.take()
@@ -274,10 +290,7 @@ fn build_player_route_starts_a_job_with_processors_around_it() {
     services.deliver_editor_events();
 
     assert!(started.is_success(), "{started:?}");
-    let Some(EditorHostValue::Object(value)) = &started.value else {
-        panic!("a started build answers with its job: {started:?}");
-    };
-    let job = EditorJobId::from_u64(value["jobId"].as_u64().expect("a job id"));
+    let job = started_build(&services, &started);
     let before = heard(&code);
     assert_eq!(names(&before), ["preprocess", "buildStarted"]);
     assert_eq!(before[0]["build"]["outputPath"], "artifacts/player");
@@ -325,7 +338,7 @@ fn build_player_route_starts_a_job_with_processors_around_it() {
 #[test]
 fn build_player_pipeline_async_enforces_package_and_starts_a_job() {
     crate::initialize_editor_registry();
-    use acacia_editor::session::{EditorJobId, EditorJobStatus};
+    use acacia_editor::session::EditorJobStatus;
     use acacia_editor_protocol::{EditorHostRequest, EditorHostValue, routes::api};
     use std::collections::BTreeMap;
 
@@ -382,10 +395,7 @@ fn build_player_pipeline_async_enforces_package_and_starts_a_job() {
     .unwrap();
     let started = services.dispatch(&host, metrics, &request);
     assert!(started.is_success(), "{started:?}");
-    let Some(EditorHostValue::Object(value)) = &started.value else {
-        panic!("a started pipeline build answers with its job: {started:?}");
-    };
-    let job = EditorJobId::from_u64(value["jobId"].as_u64().expect("a job id"));
+    let job = started_build(&services, &started);
     let busy = services.dispatch(&host, metrics, &request);
     assert!(!busy.is_success(), "{busy:?}");
     assert!(busy.error.unwrap().message.contains("already running"));

@@ -601,7 +601,7 @@ fn a_temporary_session_stays_up_until_a_job_has_really_finished() {
         ],
     );
     assert_eq!(baked["status"], "succeeded", "{baked}");
-    let report = &baked["result"]["value"]["result"];
+    let report = &baked["result"]["value"];
     assert!(report["polygonCount"].as_u64().unwrap() >= 1, "{baked}");
     assert_eq!(
         open_editor(project),

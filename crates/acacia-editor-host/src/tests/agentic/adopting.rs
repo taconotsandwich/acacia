@@ -1,24 +1,22 @@
 use super::following::{GATED, Gate, WAIT};
 use super::*;
-use acacia_editor::session::{
-    EditorJobId, EditorJobKind, EditorJobOperation, EditorJobRequest, EditorJobSnapshot, EditorJobStatus,
-    RunJobSnapshot,
-};
+use acacia_editor::session::{EditorJobId, EditorJobKind, EditorJobSnapshot, EditorJobStatus, RunJobSnapshot};
 use std::time::{Duration, Instant};
 
 impl Gate {
     /// The id of the run this session made as its `sequence`th.
-    fn run_id(&self, sequence: u64) -> Value {
+    pub(super) fn run_id(&self, sequence: u64) -> Value {
         let session = self.dispatch("agentic.session", json!({}));
         json!(format!("{}:{sequence}", session["session"].as_str().unwrap()))
     }
 
     /// Start a build as the editor's windows and C# do, by dispatching its
-    /// route, and answer with the session job it names.
-    fn build(&self) -> EditorJobId {
+    /// route, and answer with the run job it names.
+    fn build(&self) -> Value {
         let started = self.dispatch(routes::api::PROJECT_BUILD, json!({"target":"web"}));
         self.entered.recv_timeout(WAIT).unwrap();
-        EditorJobId::from_u64(started["jobId"].as_u64().unwrap())
+        assert_eq!(started["message"], "Building player.", "{started}");
+        started["jobId"].clone()
     }
 
     /// Set how far the running build is, and answer with its session job. The
@@ -65,10 +63,9 @@ impl Gate {
 #[test]
 fn a_build_no_run_started_is_a_run_job_with_the_build_s_progress_and_end() {
     let gate = Gate::start();
-    let build = gate.build();
-    let id = gate.run_id(1);
+    let id = gate.build();
+    assert_eq!(id, gate.run_id(1));
     let session_job = gate.progress(40, "Compiling scripts.");
-    assert_eq!(session_job.id, build);
     let job = gate.job(&id);
     assert_eq!(job["status"], "running", "{job}");
     assert_eq!(job["label"], json!(session_job.label));
@@ -82,7 +79,8 @@ fn a_build_no_run_started_is_a_run_job_with_the_build_s_progress_and_end() {
     assert_eq!(job["status"], "succeeded", "{job}");
     assert_eq!(job["progressPercent"], 100);
     assert_eq!(job["message"], "Build succeeded: web (dev).");
-    assert_eq!(job["result"]["value"]["message"], "Build succeeded: web (dev).");
+    assert_eq!(job["result"]["value"]["profile"], "web-dev", "{job}");
+    assert_eq!(job["result"]["value"]["result"], "Succeeded", "{job}");
     assert!(job["durationMs"].is_number(), "{job}");
     gate.owner.stop().unwrap();
 }
@@ -126,8 +124,7 @@ fn the_tasks_panel_and_an_agent_see_the_same_job_and_progress() {
 #[test]
 fn a_task_cleared_from_the_panel_stays_an_agent_s_to_observe() {
     let gate = Gate::start();
-    gate.build();
-    let id = gate.run_id(1);
+    let id = gate.build();
     gate.release.send(Ok(())).unwrap();
     gate.finished(&id);
     let handle = gate.owner.handle();
@@ -142,8 +139,7 @@ fn a_task_cleared_from_the_panel_stays_an_agent_s_to_observe() {
 #[test]
 fn cancelling_the_run_job_of_a_build_stops_the_build() {
     let gate = Gate::start();
-    gate.build();
-    let id = gate.run_id(1);
+    let id = gate.build();
     gate.dispatch(
         "run",
         json!({"operation":routes::api::EDITOR_SESSION_JOBS_CANCEL,"args":{"jobId":id}}),
@@ -158,9 +154,9 @@ fn cancelling_the_run_job_of_a_build_stops_the_build() {
 #[test]
 fn a_failed_build_fails_its_run_job_with_the_reason() {
     let gate = Gate::start();
-    gate.build();
+    let id = gate.build();
     gate.release.send(Err(7)).unwrap();
-    let job = gate.finished(&gate.run_id(1));
+    let job = gate.finished(&id);
     assert_eq!(job["status"], "failed", "{job}");
     assert!(job["message"].as_str().unwrap().contains("exited with code 7"), "{job}");
     gate.owner.stop().unwrap();
@@ -186,6 +182,21 @@ fn a_build_a_run_started_is_that_run_s_step_and_no_job_of_its_own() {
         .handle()
         .dispatch(acacia_editor_protocol::agentic::request("observe", json!({"jobId":gate.run_id(2)})).unwrap());
     assert!(!other.is_success(), "{other:?}");
+    gate.owner.stop().unwrap();
+}
+
+#[test]
+fn code_a_run_calls_gets_the_run_job_of_the_build_it_starts() {
+    let gate = Gate::start();
+    let id = gate.run("fixture.agentic.build", json!({}));
+    let job = gate.finished(&id);
+    assert_eq!(job["status"], "succeeded", "{job}");
+    let build = &job["result"]["value"]["jobId"];
+    assert_eq!(*build, gate.run_id(2), "{job}");
+    gate.entered.recv_timeout(WAIT).unwrap();
+    assert_eq!(gate.job(build)["status"], "running");
+    gate.release.send(Ok(())).unwrap();
+    assert_eq!(gate.finished(build)["result"]["value"]["profile"], "web-dev");
     gate.owner.stop().unwrap();
 }
 
@@ -216,10 +227,8 @@ fn a_build_that_holds_the_session_thread_is_shown_while_it_runs() {
 }
 
 fn queue(services: &EditorServices) -> EditorJobId {
-    services.session().borrow_mut().enqueue_job_request(
-        EditorJobRequest::new(EditorJobKind::ImportAssets, "Import hero.txt")
-            .with_operation(EditorJobOperation::Background),
-    )
+    let mut session = services.session().borrow_mut();
+    session.enqueue_job(EditorJobKind::ImportAssets, "Import hero.txt")
 }
 
 fn pump(services: &EditorServices) {
@@ -271,8 +280,8 @@ fn a_session_job_is_forgotten_with_the_run_that_stood_for_it() {
 #[test]
 fn a_job_the_project_closed_on_ends_its_run_as_cancelled() {
     let gate = Gate::start();
-    let build = gate.build();
-    let id = gate.run_id(1);
+    let id = gate.build();
+    let build = gate.progress(40, "Compiling scripts.").id;
     gate.owner.handle().with_session(move |session| {
         session.cancel_job(build);
         session.forget_finished_job(build);

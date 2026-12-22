@@ -32,7 +32,7 @@ const MAX_RESULT_BYTES: usize = MAX_MESSAGE_BYTES - 1024 * 1024 - MAX_BATCH * 25
 mod adopt;
 mod atomic;
 mod builtin;
-pub(crate) use adopt::adopt_session_jobs;
+pub(crate) use adopt::{adopt_session_jobs, run_of_session_job};
 pub(crate) use atomic::atomic_refusal;
 use atomic::{revision_conflict, run_atomic};
 pub(super) use builtin::{artifact_descriptor, cancel_call, cancel_descriptor, read_only_refusal, status_descriptor};
@@ -204,6 +204,11 @@ impl Run {
 }
 
 impl Jobs {
+    /// The run that waits or waited for `job`.
+    fn run_of(&self, job: EditorJobId) -> Option<&Run> {
+        self.runs.values().find(|run| run.session_jobs.contains(&job))
+    }
+
     fn retained_bytes(&self) -> usize {
         self.runs.values().map(|run| run.retained_bytes).sum()
     }
@@ -497,15 +502,11 @@ fn advance(services: &EditorServices, metrics: EditorSurfaceMetrics, run: &mut R
         let outcome = if call.provider.is_some() {
             poll_provider(services, run, &call, true)
         } else {
-            let newest = services.session().borrow().jobs().last().map(|job| job.id);
+            let mut started = None;
             let result = services.agentic_board.timed(Some(&run.id), &call.call.operation, || {
-                native_call(services, metrics, &call.call)
+                native_call(services, metrics, &call.call, &mut started)
             });
-            if let Some(job) = result
-                .as_ref()
-                .ok()
-                .and_then(|value| started_job(services, &call.call.operation, value, newest))
-            {
+            if let Some(job) = started {
                 run.follow(job);
                 return false;
             }
@@ -616,27 +617,10 @@ fn advance(services: &EditorServices, metrics: EditorSurfaceMetrics, run: &mut R
     true
 }
 
-/// The job a step of `operation` left running, when its route starts one: the
-/// one its reply names, or else the first the session queued after `newest`,
-/// the newest job before the step. A route that finished its work before it
-/// answered leaves none.
-fn started_job(
-    services: &EditorServices,
-    operation: &str,
-    value: &Value,
-    newest: Option<EditorJobId>,
-) -> Option<EditorJobId> {
-    let spec = routes::route_spec(operation)?;
-    if spec.kind != routes::RouteKind::Job {
-        return None;
-    }
-    match value.get("jobId") {
-        Some(named) => named.as_u64().map(EditorJobId::from_u64),
-        None => {
-            let session = services.session().borrow();
-            session.jobs_after(newest).first().map(|job| job.id)
-        }
-    }
+/// What a step whose route began work answers once that is over: what the work
+/// made, or how it ended when it made nothing.
+fn work_result(result: Option<Value>, message: String) -> Value {
+    result.unwrap_or_else(|| json!({"message":message}))
 }
 
 /// How the followed job ended, once it has. A cancelled run cancels the job
@@ -671,13 +655,9 @@ fn follow_job(services: &EditorServices, run: &mut Run, id: EditorJobId) -> Opti
             }
             None
         }
-        EditorJobStatus::Succeeded => {
-            let mut value = json!({"jobId":id.value(),"message":job.message});
-            if let Some(result) = job.result {
-                value["result"] = result;
-            }
-            Some(AgenticOutcome::Success { value })
-        }
+        EditorJobStatus::Succeeded => Some(AgenticOutcome::Success {
+            value: work_result(job.result, job.message),
+        }),
         EditorJobStatus::Failed => Some(AgenticOutcome::Failure {
             error: AgenticError::new(
                 job.error_kind
@@ -718,10 +698,14 @@ fn poll_provider(
     })
 }
 
+/// Call a built-in operation. One whose work goes on names its job in `started`,
+/// and then the job's end is the answer, whatever this returned: a job that
+/// could not start has already failed with the reason.
 fn native_call(
     services: &EditorServices,
     metrics: EditorSurfaceMetrics,
     call: &AgenticCall,
+    started: &mut Option<EditorJobId>,
 ) -> Result<Value, AgenticError> {
     if call.operation == routes::api::EDITOR_SESSION_JOBS_CANCEL {
         return cancel_call(
@@ -738,11 +722,23 @@ fn native_call(
     }
     let request = acacia_editor_protocol::agentic::request(&call.operation, call.args.clone())
         .map_err(|error| AgenticError::new("invalid_arguments", error.to_string()))?;
-    let response = services.dispatch(&acacia_editor::host::EditorHost, metrics, &request);
-    match response.error {
-        Some(error) => Err(AgenticError::new(format!("{:?}", error.kind), error.message)),
-        None => {
-            serde_json::to_value(response.value).map_err(|error| AgenticError::new("invalid_result", error.to_string()))
-        }
+    let outcome = services.dispatch_from(
+        &acacia_editor::host::EditorHost,
+        metrics,
+        &request,
+        crate::live_routes::RouteCaller::Run,
+    );
+    let response = outcome.response;
+    if let Some(crate::live_routes::RouteWork::Running(job)) = outcome.work {
+        *started = Some(job);
     }
+    if let Some(error) = response.error {
+        return Err(AgenticError::new(format!("{:?}", error.kind), error.message));
+    }
+    let value = response.value.map(serde_json::to_value).transpose();
+    let value = value.map_err(|error| AgenticError::new("invalid_result", error.to_string()))?;
+    Ok(match outcome.work {
+        Some(_) => work_result(value, response.message),
+        None => value.unwrap_or_default(),
+    })
 }

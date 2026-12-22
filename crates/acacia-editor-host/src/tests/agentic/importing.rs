@@ -109,7 +109,6 @@ fn the_step_after_an_import_finds_the_imported_asset() {
     ]}));
     assert_eq!(job["status"], "succeeded", "{job}");
     let results = &job["result"]["results"];
-    assert_eq!(results[0]["value"]["message"], "Imported hero.txt.", "{job}");
     let id = results[1]["value"]["id"].as_str().unwrap();
     let assets = project
         .owner
@@ -119,7 +118,7 @@ fn the_step_after_an_import_finds_the_imported_asset() {
     let latest = &assets["events"].as_array().unwrap().last().unwrap()["data"];
     assert!(latest["count"].as_u64().unwrap() >= 1, "{assets}");
     assert!(latest["revision"].as_u64().unwrap() >= 1, "{assets}");
-    assert_eq!(results[0]["value"]["result"]["assetIds"], json!([id]), "{job}");
+    assert_eq!(results[0]["value"], json!({"assetIds":[id]}), "{job}");
 
     std::fs::write(project.temp.path().join("assets/guest.txt"), "guest").unwrap();
     let job = project.run(json!({
@@ -127,9 +126,7 @@ fn the_step_after_an_import_finds_the_imported_asset() {
         "args":{"paths":["assets/guest.txt","assets/hero.txt"],"force":true}
     }));
     assert_eq!(job["status"], "succeeded", "{job}");
-    let imported = &job["result"]["value"];
-    assert_eq!(imported["message"], "Imported 2 assets.", "{job}");
-    let assets = imported["result"]["assetIds"].as_array().unwrap();
+    let assets = job["result"]["value"]["assetIds"].as_array().unwrap();
     assert_eq!(assets.len(), 2, "{job}");
     assert_ne!(assets[0], id, "{job}");
     assert_eq!(assets[1], id, "{job}");
@@ -172,7 +169,7 @@ fn an_import_answers_at_once_with_its_job_and_what_it_imports() {
         let response = import(paths);
         assert!(response.is_success(), "{response:?}");
         let started = serde_json::to_value(response.value).unwrap();
-        assert!(started["jobId"].is_u64(), "{started}");
+        assert!(started["jobId"].is_string(), "{started}");
         assert_eq!(started["message"], message);
     }
 
@@ -195,10 +192,10 @@ fn an_import_no_run_started_is_a_run_job_that_names_the_assets() {
     assert_eq!(job["status"], "succeeded", "{job}");
     assert_eq!(job["message"], "Imported hero.txt.");
     assert_eq!(job["progressPercent"], 100);
-    assert_eq!(job["result"]["value"]["jobId"], started["jobId"]);
+    assert_eq!(job["jobId"], started["jobId"]);
     let assets = project.owner.handle().read().snapshot.assets.clone();
     let hero = assets.iter().find(|asset| asset.path == "assets/hero.txt").unwrap();
-    assert_eq!(job["result"]["value"]["result"]["assetIds"], json!([hero.id]), "{job}");
+    assert_eq!(job["result"]["value"], json!({"assetIds":[hero.id]}), "{job}");
     project.owner.stop().unwrap();
 }
 

@@ -4,7 +4,7 @@
 use std::time::Duration;
 
 use acacia_asset::RuntimeRole;
-use acacia_editor_protocol::build::BuildResultKind;
+use acacia_editor_protocol::build::{BuildConfiguration, BuildProfileId, BuildReport, BuildResultKind, BuildTarget};
 use acacia_engine_packages::PlatformBuildTargetSpec;
 
 /// Who asked for a player build, which decides what the project must enable.
@@ -45,6 +45,16 @@ impl PlayerBuild {
         }
     }
 
+    /// The id of the build profile this build is of.
+    pub(crate) fn profile_id(&self) -> BuildProfileId {
+        let target = BuildTarget::from_token(self.target.token).expect("every platform target is a build target");
+        let configuration = [BuildConfiguration::Debug, BuildConfiguration::Release]
+            .into_iter()
+            .find(|configuration| configuration.profile() == self.profile)
+            .expect("a player build is dev or release");
+        BuildProfileId::new(target, configuration, self.role)
+    }
+
     pub(crate) fn to_json(&self) -> serde_json::Value {
         serde_json::json!({
             "target": self.target.token,
@@ -78,6 +88,24 @@ impl PlayerBuildReport {
         json.insert("durationMs".into(), duration_ms.into());
         json.insert("errors".into(), self.errors.clone().into());
         json.into()
+    }
+}
+
+/// The result of the build route, whoever asked for the build.
+impl From<PlayerBuildReport> for BuildReport {
+    fn from(report: PlayerBuildReport) -> Self {
+        let output_path = report.build.output_path.as_ref();
+        Self {
+            profile: report.build.profile_id(),
+            result: report.result,
+            output_path: output_path.map_or_else(String::new, |path| path.to_string_lossy().into_owned()),
+            executable_path: None,
+            duration: report.duration,
+            warnings: Vec::new(),
+            errors: report.errors,
+            stages: Vec::new(),
+            bundle_size: None,
+        }
     }
 }
 

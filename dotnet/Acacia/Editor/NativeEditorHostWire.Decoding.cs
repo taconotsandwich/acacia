@@ -129,7 +129,9 @@ internal static partial class NativeEditorHostWire
     {
         var fields = value.AsObject();
         return new EditorJobStart(
-            RequiredValue(fields, "jobId").Kind == EditorHostWireValueKind.Null ? null : RequiredU64(fields, "jobId"),
+            RequiredValue(fields, "jobId").Kind == EditorHostWireValueKind.Null
+                ? null
+                : RequiredString(fields, "jobId"),
             RequiredString(fields, "message")
         );
     }

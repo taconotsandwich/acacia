@@ -10,9 +10,9 @@ use crate::launcher::tests::launcher_in;
 /// counted; `acacia-editor-cli`'s `route_registry` pins the counts with every
 /// package's routes. The literal is repeated here so a route that changes kind
 /// fails with a routing message, not just a count.
-const HOST_QUERY_ROUTES: usize = 44;
+const HOST_QUERY_ROUTES: usize = 43;
 /// Host-bound routes that mutate: every `Command` plus every `CommandValue`.
-const HOST_MUTATING_ROUTES: usize = 104;
+const HOST_MUTATING_ROUTES: usize = 102;
 
 fn isolated_session(temp: &tempfile::TempDir) -> EditorSession {
     crate::initialize_editor_registry();

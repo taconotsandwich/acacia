@@ -86,10 +86,7 @@ use domains::SessionDomains;
 pub use edit_context::EditContext;
 use extensions::ExtensionDomain;
 use jobs::JobDomain;
-pub use jobs::{
-    EditorJobId, EditorJobKind, EditorJobOperation, EditorJobRequest, EditorJobSnapshot, EditorJobStatus,
-    RunJobSnapshot,
-};
+pub use jobs::{EditorJobId, EditorJobKind, EditorJobSnapshot, EditorJobStatus, RunJobSnapshot};
 use play::PlayDomain;
 pub use play::{FrameSlotExportError, PlayKeyError, SessionPlayError};
 pub use play::{FrameSlotExporter, PlayFrame, PlayKeyCheck, PlayStatus, overlay_live_transforms};
@@ -534,14 +531,6 @@ pub fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
         | EditorProjectError::NoOpenProject
         | EditorProjectError::UserSettingsUnavailable(_)
         | EditorProjectError::NoStartupWorld => EditorCommandErrorKind::Project,
-    }
-}
-
-fn merge_refresh_hints(target: &mut Vec<EditorRefreshHint>, source: Vec<EditorRefreshHint>) {
-    for hint in source {
-        if !target.contains(&hint) {
-            target.push(hint);
-        }
     }
 }
 

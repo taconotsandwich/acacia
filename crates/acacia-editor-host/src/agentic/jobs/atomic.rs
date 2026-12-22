@@ -93,7 +93,8 @@ pub(super) fn run_atomic(services: &EditorServices, metrics: EditorSurfaceMetric
 fn atomic_step(services: &EditorServices, metrics: EditorSurfaceMetrics, run: &Run, call: &Call) -> AgenticOutcome {
     let Some(owner) = call.provider else {
         return AgenticOutcome::from(services.agentic_board.timed(Some(&run.id), &call.call.operation, || {
-            native_call(services, metrics, &call.call)
+            // No route that starts a job is admitted here.
+            native_call(services, metrics, &call.call, &mut None)
         }));
     };
     match poll_provider(services, run, call, true) {

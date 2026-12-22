@@ -80,7 +80,7 @@ pub fn resolve_control_route(request: &EditorHostRequest) -> Result<ControlRoute
 
 mod capture;
 mod dispatch;
-pub use dispatch::{LiveOutcome, RequestOutcome, dispatch_line, dispatch_request};
+pub use dispatch::{LiveOutcome, RequestOutcome, RouteCaller, RouteWork, dispatch_line, dispatch_request};
 mod editor;
 mod game_view;
 mod profiler;

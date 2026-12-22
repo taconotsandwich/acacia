@@ -136,43 +136,45 @@ impl BuildService {
                 if !self.owns(job_id, BuildKind::Platform) {
                     return;
                 }
-                let (ended, errors) = if job_status(session, job_id) == Some(EditorJobStatus::Cancelled) {
-                    (BuildResultKind::Cancelled, Vec::new())
-                } else {
-                    changed(update, &[EditorRefreshHint::Console]);
-                    match result {
-                        Ok(summary) => {
-                            let message = format!("Build succeeded: {}.", summary.label);
-                            session.push_console_entry(ConsoleEntry::info(message.clone(), "build"));
-                            session.complete_job(job_id, message);
-                            (BuildResultKind::Succeeded, Vec::new())
-                        }
-                        Err(project::PlatformBuildError::Cancelled) => {
-                            session.cancel_job(job_id);
-                            (BuildResultKind::Cancelled, Vec::new())
-                        }
-                        Err(error) => {
-                            let message = error.to_string();
-                            session.push_console_entry(ConsoleEntry::error(message.clone(), "build"));
-                            session.fail_job(job_id, EditorCommandErrorKind::ExternalTool, message.clone());
-                            (BuildResultKind::Failed, vec![message])
-                        }
+                let (ended, message) = match result {
+                    _ if job_status(session, job_id) == Some(EditorJobStatus::Cancelled) => {
+                        (BuildResultKind::Cancelled, String::new())
                     }
+                    Err(project::PlatformBuildError::Cancelled) => (BuildResultKind::Cancelled, String::new()),
+                    Ok(summary) => (
+                        BuildResultKind::Succeeded,
+                        format!("Build succeeded: {}.", summary.label),
+                    ),
+                    Err(error) => (BuildResultKind::Failed, error.to_string()),
                 };
-                if let Some((_, build, started)) = self.player.take_if(|(id, _, _)| *id == job_id) {
-                    self.player_builds.push((
-                        Some(job_id),
-                        PlayerBuildReport {
-                            build,
-                            result: ended,
-                            duration: started.elapsed(),
-                            errors,
-                        },
-                    ));
+                let player = self.player.take_if(|(id, _, _)| *id == job_id);
+                let report = player.map(|(_, build, started)| PlayerBuildReport {
+                    build,
+                    result: ended,
+                    duration: started.elapsed(),
+                    errors: match ended {
+                        BuildResultKind::Failed => vec![message.clone()],
+                        _ => Vec::new(),
+                    },
+                });
+                match ended {
+                    BuildResultKind::Succeeded => {
+                        session.push_console_entry(ConsoleEntry::info(message.clone(), "build"));
+                        let result = serde_json::json!(report.clone().map(BuildReport::from));
+                        session.complete_job_with_result(job_id, message, result);
+                    }
+                    BuildResultKind::Cancelled => {
+                        session.cancel_job(job_id);
+                    }
+                    BuildResultKind::Failed => {
+                        session.push_console_entry(ConsoleEntry::error(message.clone(), "build"));
+                        session.fail_job(job_id, EditorCommandErrorKind::ExternalTool, message);
+                    }
                 }
+                self.player_builds.extend(report.map(|report| (Some(job_id), report)));
                 self.finish(job_id);
                 update.events.push(BuildEvent::Finished { job_id });
-                changed(update, &[EditorRefreshHint::Jobs]);
+                changed(update, &[EditorRefreshHint::Jobs, EditorRefreshHint::Console]);
             }
         }
     }

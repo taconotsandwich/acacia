@@ -1,12 +1,10 @@
 use acacia_asset::FailedLoad;
-use acacia_editor::host::{AssetImportRequest, EditorHost, asset_import_request, command_response};
+use acacia_editor::host::{AssetImportRequest, EditorHost, asset_import_request};
 use acacia_editor::session::{EditorCommandResult, EditorJobId, EditorRefreshHint};
-use acacia_editor_protocol::{
-    EditorHostRequest, EditorHostResponse,
-    routes::{RouteSpec, job_start_value},
-};
+use acacia_editor_protocol::{EditorHostRequest, routes::RouteSpec};
 
 use super::EditorServices;
+use crate::live_routes::RequestOutcome;
 
 /// How a request to import assets began.
 pub struct AssetImportStart {
@@ -74,23 +72,22 @@ impl EditorServices {
         start
     }
 
-    /// `Project.Import`: [`Self::start_asset_import`], answering with the job's
-    /// id, or with the imported assets where there is no worker.
+    /// `Project.Import`: [`Self::start_asset_import`], or an import that is over
+    /// and names its assets where there is no worker.
     pub(crate) fn import_assets_route(
         &self,
         host: &EditorHost,
         spec: &'static RouteSpec,
         request: &EditorHostRequest,
-    ) -> EditorHostResponse {
+    ) -> RequestOutcome {
         if !self.background.imports_in_background() {
-            return host.dispatch_spec(&mut self.session.borrow_mut(), spec, request);
+            return host.dispatch_spec(&mut self.session.borrow_mut(), spec, request).into();
         }
         let AssetImportRequest { paths, force } = match asset_import_request(request) {
             Ok(import) => import,
-            Err(response) => return response,
+            Err(response) => return response.into(),
         };
         let AssetImportStart { result, job_id } = self.start_asset_import(&paths, force);
-        let value = job_id.map(|job| job_start_value(Some(job.value()), result.message.clone()));
-        command_response(result, value)
+        RequestOutcome::began(result, job_id)
     }
 }

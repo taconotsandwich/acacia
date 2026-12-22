@@ -1,15 +1,15 @@
-//! Session-shaped queries (headless, application, build, diagnostics, jobs,
-//! launcher, undo) answered from a published snapshot.
+//! Session-shaped queries (headless, application, build, diagnostics, launcher,
+//! undo) answered from a published snapshot.
 
 use std::collections::HashSet;
 
 use acacia_editor_protocol::routes::{
-    ApplicationRoute, BuildRoute, DiagnosticsRoute, HeadlessRoute, JobsRoute, LauncherRoute, UndoRoute,
+    ApplicationRoute, BuildRoute, DiagnosticsRoute, HeadlessRoute, LauncherRoute, UndoRoute,
 };
 use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse, EditorHostValue};
 
 use crate::host::{
-    console_command_value, console_entry_value, console_level_rank, job_value, nullable_string_response, object,
+    console_command_value, console_entry_value, console_level_rank, nullable_string_response, object,
     object_bool_field, object_field, object_string_field, script_change_policy_label, script_reload_state_label,
     session_value, snapshot_value,
 };
@@ -50,13 +50,6 @@ pub(in crate::host) fn answer_diagnostics(
     match route {
         DiagnosticsRoute::DiagnosticsEditorConsoleGetEntries => Some(console_entries(snapshot, request)),
         DiagnosticsRoute::DiagnosticsEditorConsoleGetCommands => Some(console_commands()),
-        _ => None,
-    }
-}
-
-pub(in crate::host) fn answer_jobs(snapshot: &EditorPanelSnapshot, route: JobsRoute) -> Option<EditorHostResponse> {
-    match route {
-        JobsRoute::SessionJobsList => Some(session_jobs(snapshot)),
         _ => None,
     }
 }
@@ -108,12 +101,6 @@ pub(in crate::host) fn script_reload_state(snapshot: &EditorPanelSnapshot) -> Ed
         ),
         ("locked", snapshot.script_reload_locked.into()),
     ])))
-}
-
-pub(in crate::host) fn session_jobs(snapshot: &EditorPanelSnapshot) -> EditorHostResponse {
-    EditorHostResponse::success(Some(EditorHostValue::List(
-        snapshot.jobs.iter().cloned().map(job_value).collect(),
-    )))
 }
 
 pub(in crate::host) fn can_undo(snapshot: &EditorPanelSnapshot) -> EditorHostResponse {

@@ -3,12 +3,15 @@ use super::*;
 use crate::game_view_metrics::game_view_surface_metrics;
 use crate::render_coordinator::tick::EditorSurfaceMetrics;
 use acacia_editor::{
-    host::{EditorHost, package_routes},
+    host::{EditorHost, command_response, package_routes},
     protocol,
+    session::{EditorCommandResult, EditorJobId},
 };
 use acacia_editor_protocol::{
     EditorHostErrorKind, EditorHostResponse, EditorHostValue,
-    routes::{AssetsRoute, AuthoringRoute, LauncherRoute, Route, viewport_active_tool_value},
+    routes::{
+        AssetsRoute, AuthoringRoute, LauncherRoute, Route, RouteKind, job_start_value, viewport_active_tool_value,
+    },
 };
 
 pub struct LiveOutcome {
@@ -16,9 +19,52 @@ pub struct LiveOutcome {
     pub dock_changed: bool,
 }
 
+/// Who a request comes from, which decides how a [`RouteKind::Job`] route
+/// answers it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum RouteCaller {
+    /// Code in the editor's process, which holds the session thread. It gets
+    /// the run job to observe and the start's message.
+    Code,
+    /// A step of a run, which lasts as long as the work and ends with its
+    /// result.
+    Run,
+}
+
+/// What a [`RouteKind::Job`] route left of its work when it answered.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum RouteWork {
+    /// It goes on as this session job.
+    Running(EditorJobId),
+    /// Nothing is left of it. The response holds its result, if it made one.
+    Over,
+}
+
 pub struct RequestOutcome {
     pub response: EditorHostResponse,
     pub dock_changed: bool,
+    /// `None` when the response is all there is to the answer.
+    pub work: Option<RouteWork>,
+}
+
+impl RequestOutcome {
+    /// How a route began its work, which goes on as `job` unless there is none.
+    pub(crate) fn began(start: EditorCommandResult, job: Option<EditorJobId>) -> Self {
+        Self {
+            work: Some(job.map_or(RouteWork::Over, RouteWork::Running)),
+            ..command_response(start, None).into()
+        }
+    }
+}
+
+impl From<EditorHostResponse> for RequestOutcome {
+    fn from(response: EditorHostResponse) -> Self {
+        Self {
+            response,
+            dock_changed: false,
+            work: None,
+        }
+    }
 }
 
 /// Execute on the editor's owning thread. The frontend measures native
@@ -30,14 +76,12 @@ pub fn dispatch_line(
     line: &str,
 ) -> LiveOutcome {
     let outcome = match acacia_editor_protocol::decode_request(line) {
-        Ok(request) => dispatch_request(host, services, metrics, &request),
-        Err(error) => RequestOutcome {
-            response: EditorHostResponse::error(
-                EditorHostErrorKind::InvalidArguments,
-                format!("Invalid editor host request JSON: {error}"),
-            ),
-            dock_changed: false,
-        },
+        Ok(request) => dispatch_request(host, services, metrics, &request, RouteCaller::Code),
+        Err(error) => EditorHostResponse::error(
+            EditorHostErrorKind::InvalidArguments,
+            format!("Invalid editor host request JSON: {error}"),
+        )
+        .into(),
     };
     LiveOutcome {
         line: protocol::session_line_from_response(outcome.response),
@@ -50,37 +94,38 @@ pub fn dispatch_request(
     services: &EditorServices,
     metrics: EditorSurfaceMetrics,
     request: &EditorHostRequest,
+    caller: RouteCaller,
 ) -> RequestOutcome {
     if let Some(target) = &request.target
         && let Err(error) = crate::agentic::validate_target(services, target)
     {
-        return RequestOutcome {
-            response: EditorHostResponse::error(EditorHostErrorKind::State, error),
-            dock_changed: false,
-        };
+        return EditorHostResponse::error(EditorHostErrorKind::State, error).into();
     }
     if let Some(response) = crate::agentic::dispatch(services, metrics, request) {
-        return RequestOutcome {
-            response,
-            dock_changed: false,
-        };
+        return response.into();
     }
     if let Some(refusal) = scope_refusal(services, &request.api) {
-        return RequestOutcome {
-            response: EditorHostResponse::error(EditorHostErrorKind::State, refusal),
-            dock_changed: false,
-        };
+        return EditorHostResponse::error(EditorHostErrorKind::State, refusal).into();
     }
-    let mut dock_changed = false;
-    let response = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match resolve_control_route(request) {
-        Ok(ControlRoute::Live(arguments)) => dispatch_live(services, metrics, arguments, &mut dock_changed),
+    let mut outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match resolve_control_route(request) {
+        Ok(ControlRoute::Live(arguments)) => dispatch_live(services, metrics, arguments, caller),
         Ok(ControlRoute::Host(spec)) => dispatch_host(host, services, metrics, spec, request),
-        Ok(ControlRoute::Managed) => services.dispatch_managed_route(request),
-        Ok(ControlRoute::Missing) => EditorHost::missing_route(&request.api),
-        Err(error) => EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, error.to_string()),
+        Ok(ControlRoute::Managed) => services.dispatch_managed_route(request).into(),
+        Ok(ControlRoute::Missing) => EditorHost::missing_route(&request.api).into(),
+        Err(error) => EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, error.to_string()).into(),
     }))
-    .unwrap_or_else(|_| EditorHostResponse::error(EditorHostErrorKind::State, "live editor request panicked"));
-    RequestOutcome { response, dock_changed }
+    .unwrap_or_else(|_| EditorHostResponse::error(EditorHostErrorKind::State, "live editor request panicked").into());
+    if caller == RouteCaller::Code
+        && let Some(work) = outcome.work
+        && outcome.response.is_success()
+    {
+        let run = match work {
+            RouteWork::Running(job) => crate::agentic::jobs::run_of_session_job(services, job),
+            RouteWork::Over => None,
+        };
+        outcome.response.value = Some(job_start_value(run, outcome.response.message.clone()));
+    }
+    outcome
 }
 
 fn play_surface(
@@ -100,33 +145,55 @@ fn dispatch_host(
     metrics: EditorSurfaceMetrics,
     spec: &'static RouteSpec,
     request: &EditorHostRequest,
-) -> EditorHostResponse {
-    let route = match host.validate_request_spec(spec, request) {
-        Ok(route) => route,
-        Err(response) => return response,
+) -> RequestOutcome {
+    let mut outcome = match host.validate_request_spec(spec, request) {
+        Ok(route) => answer_host(host, services, metrics, route, spec, request),
+        Err(response) => response.into(),
     };
+    if spec.kind == RouteKind::Job {
+        // The session did the work of any that left no job.
+        outcome.work.get_or_insert(RouteWork::Over);
+    }
+    outcome
+}
+
+fn answer_host(
+    host: &EditorHost,
+    services: &EditorServices,
+    metrics: EditorSurfaceMetrics,
+    route: Route,
+    spec: &'static RouteSpec,
+    request: &EditorHostRequest,
+) -> RequestOutcome {
     let recovering = matches!(route, Route::Authoring(_) | Route::Package(_))
         && services.session().borrow().package_refresh_recovery_pending();
     if recovering {
-        return host.dispatch_spec(&mut services.session().borrow_mut(), spec, request);
+        return host
+            .dispatch_spec(&mut services.session().borrow_mut(), spec, request)
+            .into();
     }
-    match route {
+    let response = match route {
+        Route::Assets(AssetsRoute::AssetsEditorAssetsImport) => {
+            return services.import_assets_route(host, spec, request);
+        }
+        Route::Package(route) => match package_routes::dispatch_live(services, route, request) {
+            Some(response) if spec.kind == RouteKind::Job => return package_work(response),
+            Some(response) => response,
+            None => host.dispatch_spec(&mut services.session().borrow_mut(), spec, request),
+        },
         Route::Authoring(AuthoringRoute::AuthoringEditorToolsSetActive) => {
             match request.arguments.get("tool").and_then(EditorHostValue::as_str) {
-                Some(tool) => acacia_editor::host::command_response(services.activate_tool(tool), None),
+                Some(tool) => command_response(services.activate_tool(tool), None),
                 None => host.dispatch_spec(&mut services.session().borrow_mut(), spec, request),
             }
         }
         Route::Authoring(AuthoringRoute::ViewportsViewportActiveTool) if request.arguments.contains_key("value") => {
             match viewport_active_tool_value(&request.arguments) {
-                Ok(Some(tool)) => acacia_editor::host::command_response(services.activate_tool(tool), None),
+                Ok(Some(tool)) => command_response(services.activate_tool(tool), None),
                 Ok(None) => host.dispatch_spec(&mut services.session().borrow_mut(), spec, request),
                 Err(error) => EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, error.to_string()),
             }
         }
-        Route::Assets(AssetsRoute::AssetsEditorAssetsImport) => services.import_assets_route(host, spec, request),
-        Route::Package(route) => package_routes::dispatch_live(services, route, request)
-            .unwrap_or_else(|| host.dispatch_spec(&mut services.session().borrow_mut(), spec, request)),
         Route::Diagnostics(route) => super::profiler::dispatch_live(services, route, request)
             .unwrap_or_else(|| host.dispatch_spec(&mut services.session().borrow_mut(), spec, request)),
         Route::Application(route) => dispatch_play_application_route(
@@ -140,6 +207,17 @@ fn dispatch_host(
             .project_windows()
             .open_route(&mut services.session().borrow_mut(), request),
         _ => host.dispatch_spec(&mut services.session().borrow_mut(), spec, request),
+    };
+    response.into()
+}
+
+/// A package's live handler answers for a [`RouteKind::Job`] route with the
+/// session job it started. No one past the host learns that id.
+fn package_work(mut response: EditorHostResponse) -> RequestOutcome {
+    let started = response.value.take().and_then(|value| value.as_u64());
+    RequestOutcome {
+        work: started.map(|job| RouteWork::Running(EditorJobId::from_u64(job))),
+        ..response.into()
     }
 }
 
@@ -147,10 +225,13 @@ fn dispatch_live(
     services: &EditorServices,
     metrics: EditorSurfaceMetrics,
     arguments: LiveArguments,
-    dock_changed: &mut bool,
-) -> EditorHostResponse {
-    match arguments {
-        LiveArguments::BuildPlayer(call) => services.build_player_route(call),
+    caller: RouteCaller,
+) -> RequestOutcome {
+    let response = match arguments {
+        LiveArguments::BuildPlayer(call) => return services.build_player_route(call, caller),
+        LiveArguments::BuildScripts => {
+            return build_scripts(&mut services.session().borrow_mut(), services.background());
+        }
         LiveArguments::BuildPipelineClean(id) => services.build_pipeline_clean(id),
         LiveArguments::ViewportRenderFrame { width, height } => {
             capture(services, metrics, LiveSurface::Viewport, width, height)
@@ -166,26 +247,19 @@ fn dispatch_live(
         LiveArguments::GameViewInputState => game_view_input_state(&services.session().borrow()),
         LiveArguments::DockSelectPanel(panel) => {
             let response = select_dock_panel(&mut services.dock().borrow_mut(), &panel);
-            *dock_changed = response.is_success();
-            response
+            return RequestOutcome {
+                dock_changed: response.is_success(),
+                ..response.into()
+            };
         }
-        LiveArguments::LightingBake(action) => bake_lighting(services, action),
-        LiveArguments::CancelJob(id) => {
-            let hints = services.background().cancel_job(
-                &mut services.session().borrow_mut(),
-                acacia_editor::session::EditorJobId::from_u64(id),
-            );
-            let mut response = acacia_editor_protocol::EditorHostResponse::success(None);
-            response.refresh_hints = hints.into_iter().map(|hint| format!("{hint:?}")).collect();
-            response
-        }
-        LiveArguments::BuildScripts => build_scripts(&mut services.session().borrow_mut(), services.background()),
+        LiveArguments::LightingBake(action) => return bake_lighting(services, action),
         LiveArguments::ReloadScripts => reload_scripts(&mut services.session().borrow_mut()),
         LiveArguments::SelectAsset(path) => select_asset(&mut services.session().borrow_mut(), &path),
         LiveArguments::TimelineScrub(action) => {
             scrub_timeline(&mut services.session().borrow_mut(), services.render(), action)
         }
-    }
+    };
+    response.into()
 }
 
 fn capture(

@@ -4,9 +4,9 @@ use crate::{
 };
 use acacia_editor::{
     host::command_response,
-    session::{EditorJobId, EditorSession},
+    session::{EditorCommandResult, EditorRefreshHint, EditorSession},
 };
-use acacia_editor_protocol::{EditorHostResponse, EditorHostValue, routes::job_start_value};
+use acacia_editor_protocol::{EditorHostResponse, EditorHostValue, routes::LightingBakeAction};
 use acacia_scripting_core::ScriptReloadMode;
 
 pub fn select_asset(session: &mut EditorSession, path: &str) -> EditorHostResponse {
@@ -20,10 +20,9 @@ pub fn select_asset(session: &mut EditorSession, path: &str) -> EditorHostRespon
     }
 }
 
-pub fn build_scripts(session: &mut EditorSession, background: &BackgroundWorkCoordinator) -> EditorHostResponse {
+pub fn build_scripts(session: &mut EditorSession, background: &BackgroundWorkCoordinator) -> super::RequestOutcome {
     let start = background.start_script_build(session, false);
-    let value = job_start_value(start.job_id.map(EditorJobId::value), start.result.message.clone());
-    command_response(start.result, Some(value))
+    super::RequestOutcome::began(start.result, start.job_id)
 }
 
 pub fn reload_scripts(session: &mut EditorSession) -> EditorHostResponse {
@@ -77,25 +76,23 @@ pub fn scrub_timeline(
 
 pub fn bake_lighting(
     services: &crate::editor_services::EditorServices,
-    action: acacia_editor_protocol::routes::LightingBakeAction,
-) -> EditorHostResponse {
-    if services.agentic_board.headless() && action == acacia_editor_protocol::routes::LightingBakeAction::Reflections {
+    action: LightingBakeAction,
+) -> super::RequestOutcome {
+    if services.agentic_board.headless() && action == LightingBakeAction::Reflections {
         return live_error_response(
             "Reflection probes are captured from the frames the viewport draws, and a headless editor draws none",
-        );
+        )
+        .into();
     }
-    match services.start_lighting_bake(action.clone()) {
-        Ok(_) => {
-            let message = match action {
-                acacia_editor_protocol::routes::LightingBakeAction::Reflections => "Baking reflection probes.",
-                acacia_editor_protocol::routes::LightingBakeAction::Scene { .. } => "Baking scene lighting.",
-            };
-            let mut response = EditorHostResponse::success(Some(EditorHostValue::from_json(
-                serde_json::json!({ "message": message }),
-            )));
-            response.refresh_hints = vec!["Jobs".into()];
-            response
+    let message = match &action {
+        LightingBakeAction::Reflections => "Baking reflection probes.",
+        LightingBakeAction::Scene { .. } => "Baking scene lighting.",
+    };
+    match services.start_lighting_bake(action) {
+        Ok(job) => {
+            let start = EditorCommandResult::succeeded(message, "lighting", vec![EditorRefreshHint::Jobs]);
+            super::RequestOutcome::began(start, Some(job))
         }
-        Err(error) => live_error_response(&error.to_string()),
+        Err(error) => live_error_response(&error.to_string()).into(),
     }
 }

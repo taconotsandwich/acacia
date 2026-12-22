@@ -208,10 +208,10 @@ pub fn command(
         return Some(Err(ShellActionError::RouteRejected(error.message)));
     }
     if let Some(acacia_editor_protocol::EditorHostValue::Object(fields)) = response.value
-        && fields
-            .get("jobId")
-            .and_then(acacia_editor_protocol::EditorHostValue::as_u64)
-            .is_some()
+        && matches!(
+            fields.get("jobId"),
+            Some(acacia_editor_protocol::EditorHostValue::String(_))
+        )
     {
         workflow.is_building = true;
     }

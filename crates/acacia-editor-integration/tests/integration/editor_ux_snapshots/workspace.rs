@@ -31,10 +31,6 @@ fn empty_workspace_ux_contract_snapshot() {
             &mut host,
             EditorHostRequest::new("Acacia.Editor.Session.Console.GetEntries"),
         ),
-        "jobs": dispatch_json(
-            &mut host,
-            EditorHostRequest::new("Acacia.Editor.Session.Jobs.List"),
-        ),
     });
 
     assert_ux_snapshot(
