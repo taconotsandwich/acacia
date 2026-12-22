@@ -319,16 +319,21 @@ fn android_adb_helpers_handle_devices_launch_pidof_and_smoke() {
 
     let push_fail = write_unix_script(temp.path(), "adb-push-fail", "exit 1");
     assert!(matches!(
-        android::adb_push_inspect_env(&push_fail, None, "com.acacia.test", 9001, "deadbeef"),
+        android::adb_push_launch_file(&push_fail, None, "com.acacia.test", 9001, "deadbeef"),
         Err(RunError::AdbNonZeroExit { .. })
     ));
 
     let push_ok = write_unix_script(
         temp.path(),
         "adb-push-ok",
-        "test \"$1\" = -s && test \"$2\" = serial-1 && test \"$3\" = shell && test \"$5\" = com.acacia.test",
+        "test \"$1\" = -s && test \"$2\" = serial-1 && test \"$3\" = shell && test \"$5\" = com.acacia.test || exit 1\n\
+         cd \"$(dirname \"$0\")\" && shift 5 && exec \"$@\"",
     );
-    android::adb_push_inspect_env(&push_ok, Some("serial-1"), "com.acacia.test", 9001, "deadbeef").unwrap();
+    android::adb_push_launch_file(&push_ok, Some("serial-1"), "com.acacia.test", 9001, "deadbeef").unwrap();
+    assert_eq!(
+        std::fs::read_to_string(temp.path().join("files/acacia_launch.txt")).unwrap(),
+        "inspect.listen=127.0.0.1:9001\ninspect.token=deadbeef\n"
+    );
 }
 
 #[cfg(unix)]

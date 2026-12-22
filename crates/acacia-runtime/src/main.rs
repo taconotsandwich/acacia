@@ -1,63 +1,39 @@
-#[cfg(all(not(target_arch = "wasm32"), feature = "server"))]
+#[cfg(not(target_arch = "wasm32"))]
 fn main() {
     #[cfg(feature = "scripting")]
     {
         // SAFETY: the first statement of `main`, before any thread starts.
         unsafe { acacia_script_cs::hosting::bridge::enable_modifiable_assemblies() };
     }
-    match acacia_runtime::run_server(boot()) {
-        Ok(exit_code) if exit_code != 0 => std::process::exit(exit_code),
-        Ok(_) => {}
-        Err(err) => {
-            eprintln!("acacia dedicated server failed: {err}");
-            std::process::exit(1);
-        }
-    }
-}
-
-#[cfg(all(not(target_arch = "wasm32"), not(feature = "server"), feature = "internal-window"))]
-fn main() {
-    #[cfg(feature = "scripting")]
-    {
-        // SAFETY: the first statement of `main`, before any thread starts.
-        unsafe { acacia_script_cs::hosting::bridge::enable_modifiable_assemblies() };
-    }
-    match acacia_runtime::run_native(boot()) {
-        Ok(exit_code) if exit_code != 0 => std::process::exit(exit_code),
-        Ok(_) => {}
-        Err(err) => {
-            eprintln!("acacia runtime failed: {err}");
-            std::process::exit(1);
-        }
-    }
-}
-
-#[cfg(all(
-    not(target_arch = "wasm32"),
-    not(feature = "server"),
-    not(feature = "internal-window")
-))]
-fn main() {
-    #[cfg(feature = "scripting")]
-    {
-        // SAFETY: the first statement of `main`, before any thread starts.
-        unsafe { acacia_script_cs::hosting::bridge::enable_modifiable_assemblies() };
-    }
-    acacia_runtime::init_logging();
-    match acacia_runtime::run_headless_once(boot()) {
+    match run() {
         Ok(exit_code) if exit_code != 0 => std::process::exit(exit_code),
         Ok(_) => {}
         Err(error) => {
-            eprintln!("acacia runtime failed: {error}");
+            let product = if cfg!(feature = "server") {
+                "dedicated server"
+            } else {
+                "runtime"
+            };
+            eprintln!("acacia {product} failed: {error}");
             std::process::exit(1);
         }
     }
 }
 
-/// Boot with the user overrides this process was started with.
+/// Boot with the launch values this process was started with, and run the
+/// product its features select.
 #[cfg(not(target_arch = "wasm32"))]
-fn boot() -> acacia_runtime::AppBoot<'static> {
-    acacia_runtime::AppBoot::default().overrides(acacia_runtime::EnvOverrides::read(|name| std::env::var_os(name)))
+fn run() -> Result<i32, Box<dyn std::error::Error>> {
+    acacia_runtime::init_logging();
+    let values = acacia_runtime::launch_values(std::env::vars_os(), std::env::args_os())?;
+    let boot = acacia_runtime::AppBoot::default().launch_values(values);
+    #[cfg(feature = "server")]
+    let exit_code = acacia_runtime::run_server(boot)?;
+    #[cfg(all(not(feature = "server"), feature = "internal-window"))]
+    let exit_code = acacia_runtime::run_native(boot)?;
+    #[cfg(all(not(feature = "server"), not(feature = "internal-window")))]
+    let exit_code = acacia_runtime::run_headless_once(boot)?;
+    Ok(exit_code)
 }
 
 // The bin target has no browser boot path (the wasm build ships the cdylib's

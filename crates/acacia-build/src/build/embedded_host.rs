@@ -437,23 +437,7 @@ fn render_host_main_rs(
 }
 
 const WINDOWED_MAIN: &str = "fn main() {\n\
-     \x20   let boot = acacia_runtime::AppBoot::default()\n\
-     \x20       .overrides(acacia_runtime::EnvOverrides::read(|name| std::env::var_os(name)));\n\
-     \x20   match acacia_runtime::run_native(boot) {\n\
-     \x20       Ok(exit_code) if exit_code != 0 => std::process::exit(exit_code),\n\
-     \x20       Ok(_) => {}\n\
-     \x20       Err(err) => {\n\
-     \x20           eprintln!(\"acacia runtime failed: {err}\");\n\
-     \x20           std::process::exit(1);\n\
-     \x20       }\n\
-     \x20   }\n\
-     }\n";
-
-const HEADLESS_MAIN: &str = "fn main() {\n\
-     \x20   let boot = acacia_runtime::AppBoot::default()\n\
-     \x20       .overrides(acacia_runtime::EnvOverrides::read(|name| std::env::var_os(name)));\n\
-     \x20   acacia_runtime::init_logging();\n\
-     \x20   match acacia_runtime::run_headless_once(boot) {\n\
+     \x20   match run() {\n\
      \x20       Ok(exit_code) if exit_code != 0 => std::process::exit(exit_code),\n\
      \x20       Ok(_) => {}\n\
      \x20       Err(error) => {\n\
@@ -461,12 +445,35 @@ const HEADLESS_MAIN: &str = "fn main() {\n\
      \x20           std::process::exit(1);\n\
      \x20       }\n\
      \x20   }\n\
+     }\n\
+     \n\
+     fn run() -> Result<i32, Box<dyn std::error::Error>> {\n\
+     \x20   acacia_runtime::init_logging();\n\
+     \x20   let values = acacia_runtime::launch_values(std::env::vars_os(), std::env::args_os())?;\n\
+     \x20   let boot = acacia_runtime::AppBoot::default().launch_values(values);\n\
+     \x20   Ok(acacia_runtime::run_native(boot)?)\n\
+     }\n";
+
+const HEADLESS_MAIN: &str = "fn main() {\n\
+     \x20   match run() {\n\
+     \x20       Ok(exit_code) if exit_code != 0 => std::process::exit(exit_code),\n\
+     \x20       Ok(_) => {}\n\
+     \x20       Err(error) => {\n\
+     \x20           eprintln!(\"acacia runtime failed: {error}\");\n\
+     \x20           std::process::exit(1);\n\
+     \x20       }\n\
+     \x20   }\n\
+     }\n\
+     \n\
+     fn run() -> Result<i32, Box<dyn std::error::Error>> {\n\
+     \x20   acacia_runtime::init_logging();\n\
+     \x20   let values = acacia_runtime::launch_values(std::env::vars_os(), std::env::args_os())?;\n\
+     \x20   let boot = acacia_runtime::AppBoot::default().launch_values(values);\n\
+     \x20   Ok(acacia_runtime::run_headless_once(boot)?)\n\
      }\n";
 
 const SERVER_MAIN: &str = "fn main() {\n\
-     \x20   let boot = acacia_runtime::AppBoot::default()\n\
-     \x20       .overrides(acacia_runtime::EnvOverrides::read(|name| std::env::var_os(name)));\n\
-     \x20   match acacia_runtime::run_server(boot) {\n\
+     \x20   match run() {\n\
      \x20       Ok(exit_code) if exit_code != 0 => std::process::exit(exit_code),\n\
      \x20       Ok(_) => {}\n\
      \x20       Err(error) => {\n\
@@ -474,6 +481,13 @@ const SERVER_MAIN: &str = "fn main() {\n\
      \x20           std::process::exit(1);\n\
      \x20       }\n\
      \x20   }\n\
+     }\n\
+     \n\
+     fn run() -> Result<i32, Box<dyn std::error::Error>> {\n\
+     \x20   acacia_runtime::init_logging();\n\
+     \x20   let values = acacia_runtime::launch_values(std::env::vars_os(), std::env::args_os())?;\n\
+     \x20   let boot = acacia_runtime::AppBoot::default().launch_values(values);\n\
+     \x20   Ok(acacia_runtime::run_server(boot)?)\n\
      }\n";
 
 // Keep the host binary's exports in its dynamic symbol table (macOS export trie /

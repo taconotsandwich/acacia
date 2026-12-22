@@ -1,4 +1,4 @@
-use acacia_runtime::EnvOverrides;
+use acacia_app::LaunchValues;
 use std::{
     io::BufReader,
     net::TcpListener,
@@ -10,13 +10,13 @@ use super::PackagedPlayerError;
 
 const ACCEPT_TIMEOUT_SECS: u64 = 15;
 
-/// Serve one Player test session on `port`. `data_dir` is the packed project
-/// data the platform resolved, or `None` to discover it beside the executable
-/// with the user `overrides` the entry point read.
+/// Serve one Player test session on `port`, booted with `launch_values`.
+/// `data_dir` is the packed project data the platform resolved, or `None` to
+/// discover it, where `data.dir` directs or beside the executable.
 pub fn run_packaged_player_tcp(
     port: u16,
     data_dir: Option<PathBuf>,
-    overrides: EnvOverrides,
+    launch_values: LaunchValues,
 ) -> Result<(), PackagedPlayerError> {
     let listener = TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, port))
         .map_err(|source| PackagedPlayerError::Bind { port, source })?;
@@ -24,7 +24,7 @@ pub fn run_packaged_player_tcp(
         listener,
         Instant::now() + Duration::from_secs(ACCEPT_TIMEOUT_SECS),
         data_dir,
-        overrides,
+        launch_values,
     )
 }
 
@@ -32,7 +32,7 @@ fn serve_listener(
     listener: TcpListener,
     deadline: Instant,
     data_dir: Option<PathBuf>,
-    overrides: EnvOverrides,
+    launch_values: LaunchValues,
 ) -> Result<(), PackagedPlayerError> {
     listener
         .set_nonblocking(true)
@@ -65,7 +65,7 @@ fn serve_listener(
     crate::worker::serve(
         BufReader::new(reader),
         stream,
-        &mut super::PlayerWorker::remote(data_dir, overrides).map_err(PackagedPlayerError::RemoteSetup)?,
+        &mut super::PlayerWorker::remote(data_dir, launch_values).map_err(PackagedPlayerError::RemoteSetup)?,
     )
     .map_err(PackagedPlayerError::Serve)
 }

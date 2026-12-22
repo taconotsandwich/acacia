@@ -190,6 +190,19 @@ fn embedded_host_layout_tracks_the_build_std_target_requirement() {
     assert_eq!(layout.target_args, Some(["--target", target_triple]));
 }
 
+/// The entry point makes the launch values of its own process and boots with
+/// them.
+fn assert_boots_with_launch_values(rs: &str) {
+    assert!(
+        rs.contains("let values = acacia_runtime::launch_values(std::env::vars_os(), std::env::args_os())?;"),
+        "{rs}"
+    );
+    assert!(
+        rs.contains("let boot = acacia_runtime::AppBoot::default().launch_values(values);"),
+        "{rs}"
+    );
+}
+
 #[test]
 fn windowed_main_calls_run_native() {
     let rs = render_host_main_rs(
@@ -200,7 +213,7 @@ fn windowed_main_calls_run_native() {
     );
     assert!(rs.contains("extern crate project_plugin_0;"));
     assert!(rs.contains("run_native(boot)"));
-    assert!(rs.contains("EnvOverrides::read(|name| std::env::var_os(name))"));
+    assert_boots_with_launch_values(&rs);
     assert!(!rs.contains("run_headless_once("));
     assert!(!rs.contains("_ACACIA_EMBEDDED_PLUGIN_ANCHORS"));
 }
@@ -214,6 +227,7 @@ fn headless_main_calls_run_headless_once() {
         TargetPlatform::MacOS,
     );
     assert!(rs.contains("run_headless_once(boot)"));
+    assert_boots_with_launch_values(&rs);
     assert!(!rs.contains("run_native("));
 }
 
@@ -226,8 +240,40 @@ fn server_main_runs_the_dedicated_server_loop() {
         TargetPlatform::MacOS,
     );
     assert!(rs.contains("run_server(boot)"));
+    assert_boots_with_launch_values(&rs);
     assert!(!rs.contains("run_headless_once("));
     assert!(!rs.contains("run_native("));
+}
+
+#[test]
+fn test_entries_serve_with_the_launch_values_of_their_process() {
+    let entry = |target| render_host_main_rs(&[], &["project-tests".to_string()], RuntimeRole::Client, target);
+    let from_process = "acacia_runtime::launch_values(std::env::vars_os(), std::env::args_os())";
+
+    let desktop = entry(TargetPlatform::Linux);
+    assert!(desktop.contains(from_process), "{desktop}");
+    assert!(desktop.contains("run_packaged_player(values)"), "{desktop}");
+    assert!(
+        !desktop.contains("init_logging"),
+        "standard output is the test protocol: {desktop}"
+    );
+
+    let ios = entry(TargetPlatform::Ios);
+    assert!(ios.contains(from_process), "{ios}");
+    assert!(ios.contains("run_packaged_player_tcp(port, None, values)"), "{ios}");
+
+    let android = entry(TargetPlatform::Android);
+    assert!(
+        android.contains("acacia_runtime::android::launch_values(&android_app, std::env::vars_os())"),
+        "{android}"
+    );
+    assert!(android.contains("prepare_assets(&android_app, &values)"), "{android}");
+    assert!(
+        android.contains("run_packaged_player_tcp(40123, data_dir, values)"),
+        "{android}"
+    );
+
+    assert!(!entry(TargetPlatform::Web).contains("launch_values"));
 }
 
 #[test]

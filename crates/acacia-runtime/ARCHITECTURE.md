@@ -18,14 +18,14 @@ Package: `acacia-core`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `src/lib.rs`, `src/main.rs`, `src/boot.rs`, `src/boot/native.rs`, `src/project_boot.rs`, `src/config.rs`, `src/asset_data.rs`, `src/env_overrides.rs`, `src/project_time.rs`, `src/compute_bridge.rs`, `src/plugins/` | Run functions, error types, C exports, `android_main`; the binary picks server, windowed or headless by feature; `AppBoot`, `build_app`, `build_test_app`; project loading and the boot sequence; `RuntimeConfig` from the manifest; data discovery and mounting; `EnvOverrides`; fixed timestep and controlled clock; `compute_bridge` (`RenderGraphComputeBridge` when `acacia-compute` + `acacia-rendering`); Plugin assembly: `pipeline`, `base`, `render`, `packages`, `tail` |
+| `src/lib.rs`, `src/main.rs`, `src/boot.rs`, `src/boot/native.rs`, `src/project_boot.rs`, `src/config.rs`, `src/asset_data.rs`, `src/launch.rs`, `src/project_time.rs`, `src/compute_bridge.rs`, `src/plugins/` | Run functions, error types, C exports, `android_main`; the binary picks server, windowed or headless by feature; `AppBoot`, `build_app`, `build_test_app`; project loading and the boot sequence; `RuntimeConfig` from the manifest; data discovery and mounting; `launch_values`, the Android launch file and the lines of published launch values; fixed timestep and controlled clock; `compute_bridge` (`RenderGraphComputeBridge` when `acacia-compute` + `acacia-rendering`); Plugin assembly: `pipeline`, `base`, `render`, `packages`, `tail` |
 | `src/player_composition.rs`, `src/graphics.rs`, `src/graphics_backend_override.rs`, `src/offscreen_screen.rs`, `src/world_boot.rs`, `src/scene_assets.rs`, `src/server_loop.rs` | `PlayerComposition`, `PlayerGraphics`, `PlayerOutput`; backend selection; the `ACACIA_GRAPHICS_BACKEND` override, built in every feature set; the screen a host presents offscreen frames on; Startup node; script asset references of scenes, data assets left out; the server's fixed-tick loop |
 | `src/managed_scripts/`, `src/coreclr_host.rs`, `src/ffi_exports.rs`, `src/package_ffi.rs`, `src/test_world.rs` (`test-fixtures`: the `acacia_test_world_*` exports; install builds a world with every enabled package but `acacia-tweening` (the managed tween suites choose their capacity) through the runtime plugin assembly up to the GPU stage plus the post wiring, and with `acacia-rendering` assemble_renderers assembles its camera renderers at empty quality levels), `src/pending_scripts/`, `src/pending_script_diagnostics.rs`, `src/rust_scripts.rs` | C# hosting, native plugin loading, play sessions and reload; the shared CoreCLR host; keeping P/Invoke exports linked; generated `-ffi` package registration; Attaching authored scripts, the per-frame attach pass, native Rust scripts |
 | `src/web.rs`, `src/web/`, `src/web_boot.rs`, `src/web_settings.rs`, `src/android.rs`, `src/application.rs`, `src/persistence.rs`, `src/inspect_remote.rs`, `src/logging.rs` | Web entry, boot data fetch, managed bridge; the browser-free web boot steps (app ownership hand-off, scripting-off metadata check, canvas id check) that the host test build also compiles; Android asset extraction; `APPLICATION_PLUGINS`; `PlayerPersistence`, whose install also sets the store C# threads with no world bound reach (`acacia_persistence_ffi::set_store`), the shutdown hook that takes it back from them and then flushes the store, its flush when the application loses focus, on the web its drain of the queued writes, and its failed-write log each `LateUpdate`; `script_persistence_seam`, which hands Rust scripts the world's `SaveSystem`, `Options` and `PersistenceRegistry` as one `PersistenceStore` (a script's handle shares that store, so one kept past exit keeps the store and its worker alive); `RemoteInspectionPlugin`, serving the providers plugins registered before it; `init_logging` |
 
 ## Key types
 
-- `AppBoot`: boot inputs (`at` data dir, `overrides`, `graphics` device,
+- `AppBoot`: boot inputs (`at` data dir, `launch_values`, `graphics`,
   `prepare` hook after packages, assets and startup world, before scripts);
   `RuntimeConfig` is the decoded runtime manifest.
 - `StartupError` collects boot errors; run, loop, composition and
@@ -39,14 +39,12 @@ Package: `acacia-core`. Zone: runtime.
 
 ## Flow
 
-`build_app` adds `DefaultPlugins` (or `ServerPlugins`), `load_project`
-loads `RuntimeConfig`, and `add_platform_plugins_for_config` adds the
-plugins before the GPU, the device, then render, package and tail plugins.
-`boot_project` runs: plugin product check, persistence, asset mount,
-settings, fixed timestep, color space, audio output, application services,
-native plugins, C# scripts, Rust scripts, data pre-cache, renderer assembly,
-startup node, `prepare`, script routing and the attach pass. Once per process
-`install_video_backends` puts Vulkan Video (Linux, Windows; needs the device)
+`build_app` puts the `LaunchValues` in the world, then adds `DefaultPlugins` (or `ServerPlugins`);
+`load_project` loads `RuntimeConfig`, and `add_platform_plugins_for_config` adds the plugins before the GPU,
+the device, then render, package and tail plugins. `boot_project` runs: plugin product check, persistence,
+asset mount, settings, fixed timestep, color space, audio output, application services, native plugins, C#
+scripts, Rust scripts, data pre-cache, renderer assembly, startup node, `prepare`, script routing and the
+attach pass. Once per process `install_video_backends` puts Vulkan Video (Linux, Windows; needs the device)
 or VideoToolbox (macOS; imports onto the device if any) ahead of rav1d.
 
 ## Invariants and decisions
@@ -55,8 +53,9 @@ or VideoToolbox (macOS; imports onto the device if any) ahead of rav1d.
    `StartupError` and returns, and `prepare_app_for_execution` shuts such an
    app down instead of running it.
 2. The data directory is absolute; `AppBoot::at` never falls back. Only
-   entry points read the environment (`EnvOverrides::read` in
-   `process_overrides` and `src/main.rs`); the library takes values.
+   entry points read the environment and the arguments, for `launch_values`;
+   the library takes the `LaunchValues`. On Android the lines of
+   `files/acacia_launch.txt`, which `acacia-run` writes, stand in for `--set`.
 3. Native plugins load before C# scripts: managed startup code can call a
    plugin, and a plugin can refuse to run before any game code starts.
 4. An unplaceable script warns and stays pending; only integrity failures
@@ -66,10 +65,9 @@ or VideoToolbox (macOS; imports onto the device if any) ahead of rav1d.
 5. C# hosting uses CoreCLR when a `*.runtimeconfig.json` is staged in the
    `scripts` directory beside the data directory, else NativeAOT; staged
    files neither can load fail boot.
-6. CoreCLR starts once per process, and one play session at a time owns it
-   through a `CoreClrPlayLease` checked against its thread. Assembly load,
-   reload and shutdown bind the live world through `world_ptr`, including
-   shutdown's unregistering of gameplay zone schemas.
+6. CoreCLR starts once per process, and one play session at a time owns it through a `CoreClrPlayLease`
+   checked against its thread. Assembly load, reload and shutdown bind the live world through `world_ptr`,
+   including shutdown's unregistering of gameplay zone schemas.
 7. `validate_native_plugin_product`: a dylib product refuses embedded
    plugin metadata and the reverse, and an embedded product needs one.
 8. A server loads nodes packed without its absent packages' components;
@@ -83,14 +81,15 @@ or VideoToolbox (macOS; imports onto the device if any) ahead of rav1d.
 11. Persistence installs before scripts; hooks run in reverse, so the shutdown
     flush waits up to 10 s for every save. Losing focus runs it bounded to 2 s;
     the web drains queued writes each frame (4 ms) and on `pagehide`.
-12. Managed play's administrative reset, on every exit and reload path,
-    first removes every managed UI listener slot (under `acacia-ui`), then
-    runs the package resets, and only then does C#'s play exit free the GC
-    handles it holds: no slot outlives the handle it owns.
-13. A scene never waits on a data asset: the data store, filled by the data
-    pre-cache at boot, is its one owner, and no loader serves it. The script
-    reference collector in `scene_assets` leaves out every reference whose
-    catalog type is a registered data type (managed or native); others stay.
+12. Managed play's administrative reset, on every exit and reload path, first removes every managed UI
+    listener slot (under `acacia-ui`), then runs the package resets, and only then does C#'s play exit free
+    the GC handles it holds: no slot outlives the handle it owns.
+13. A scene never waits on a data asset: the data store, filled by the data pre-cache at boot, is its one
+    owner, and no loader serves it. The script reference collector in `scene_assets` leaves out every
+    reference whose catalog type is a registered data type (managed or native); others stay.
+14. `build_app` prints published launch values as the last end-of-frame system
+    and, for what is left, the last shutdown hook. `build_test_app` never does:
+    standard output is the test protocol, and the test reads the world.
 
 ## Dependencies
 
@@ -142,7 +141,8 @@ or VideoToolbox (macOS; imports onto the device if any) ahead of rav1d.
 ## Entry points
 
 - The `acacia-runtime` binary (an empty stub on wasm32); `run_native`,
-  `run_headless_once`, `run_server`, `build_app`, `build_test_app`.
+  `run_headless_once`, `run_server`, `build_app`, `build_test_app`;
+  `launch_values` for a host's own entry point.
 - C exports `acacia_runtime_entry` (headless), `acacia_runtime_run_native`
   (not Android), `android_main`; on the web `acacia_runtime_run_web`,
   `acacia_web_bridge_alloc`, `acacia_web_bridge_free`.

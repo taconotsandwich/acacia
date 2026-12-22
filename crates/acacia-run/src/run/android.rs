@@ -43,7 +43,7 @@ pub(super) fn run_android(
         let port = resolve_concrete_inspect_port(inspect.listen_addr.port())?;
         let token_hex = inspect.token.to_hex();
         adb_forward_inspect(&adb, serial.as_deref(), port)?;
-        adb_push_inspect_env(&adb, serial.as_deref(), &app_id, port, &token_hex)?;
+        adb_push_launch_file(&adb, serial.as_deref(), &app_id, port, &token_hex)?;
         Some((port, token_hex))
     } else {
         None
@@ -265,7 +265,8 @@ fn adb_forward_inspect(adb: &Path, serial: Option<&str>, port: u16) -> Result<()
     run_adb_step(cmd, "adb forward inspect")
 }
 
-pub(super) fn adb_push_inspect_env(
+/// Write the launch file the player reads at start: one `<key>=<value>` a line.
+pub(super) fn adb_push_launch_file(
     adb: &Path,
     serial: Option<&str>,
     app_id: &str,
@@ -274,8 +275,8 @@ pub(super) fn adb_push_inspect_env(
 ) -> Result<(), RunError> {
     let script = format!(
         "mkdir -p files && printf '%s\\n' \
-         'ACACIA_INSPECT_LISTEN=127.0.0.1:{port}' \
-         'ACACIA_INSPECT_TOKEN={token_hex}' > files/acacia_inspect.env"
+         'inspect.listen=127.0.0.1:{port}' \
+         'inspect.token={token_hex}' > files/acacia_launch.txt"
     );
     let mut cmd = Command::new(adb);
     if let Some(serial) = serial {
@@ -287,7 +288,7 @@ pub(super) fn adb_push_inspect_env(
         .arg("sh")
         .arg("-c")
         .arg(script);
-    run_adb_step(cmd, "adb push inspect env")
+    run_adb_step(cmd, "adb push launch file")
 }
 
 pub(super) fn android_smoke(

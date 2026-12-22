@@ -11,7 +11,7 @@ use acacia_inspection::{
 use uuid::Uuid;
 
 use super::native::*;
-use crate::EnvOverrides;
+use crate::StartupError;
 
 struct DummyProvider;
 impl InspectionProvider for DummyProvider {
@@ -32,45 +32,86 @@ impl InspectionProvider for DummyProvider {
     }
 }
 
+fn installed(vars: &[(&str, &str)], args: &[&str]) -> App {
+    let vars = vars.iter().map(|(name, value)| (name.into(), value.into()));
+    let args = std::iter::once("game").chain(args.iter().copied()).map(Into::into);
+    let mut app = App::new();
+    app.add_resource(crate::launch_values(vars, args).unwrap());
+    app.add_plugins(acacia_app::MinimalPlugins);
+    install_from_boot(&mut app);
+    app
+}
+
+fn serves(app: &App, token: &InspectToken) -> bool {
+    let endpoint = app.world.resource::<RemoteInspectionServer>().endpoint();
+    let client = RemoteInspectionClient::connect(endpoint, token.clone());
+    client.wait_connected(Duration::from_secs(3)).is_ok()
+}
+
 #[test]
 fn plugin_stays_inert_when_unconfigured() {
     let mut app = App::new();
     app.add_plugins(acacia_app::MinimalPlugins);
     app.add_plugin(RemoteInspectionPlugin::default());
     assert!(app.world.get_resource::<RemoteInspectionServer>().is_none());
-    install_from_boot(&mut app, &EnvOverrides::default());
-    assert!(app.world.get_resource::<RemoteInspectionServer>().is_none());
+
+    let hex = InspectToken::generate().to_hex();
+    for listen in [None, Some(("ACACIA_INSPECT_LISTEN", " "))] {
+        let vars: Vec<_> = listen
+            .into_iter()
+            .chain([("ACACIA_INSPECT_TOKEN", hex.as_str())])
+            .collect();
+        for args in [&[][..], &["--set", "inspect.listen= "]] {
+            let app = installed(&vars, args);
+            assert!(app.world.get_resource::<RemoteInspectionServer>().is_none());
+            assert!(app.world.get_resource::<StartupError>().is_none());
+        }
+    }
 }
 
 #[test]
-fn cli_args_and_env_overrides_resolve_inspect_config() {
-    assert_eq!(
-        parse_inspect_from_args(["game".into(), "--inspect".into()]),
-        Some("127.0.0.1:0".to_owned())
-    );
-    assert_eq!(
-        parse_inspect_from_args(["game".into(), "--inspect=127.0.0.1:9100".into()]),
-        Some("127.0.0.1:9100".to_owned())
-    );
-    assert_eq!(
-        parse_inspect_from_args(["game".into(), "--inspect".into(), "127.0.0.1:9200".into()]),
-        Some("127.0.0.1:9200".to_owned())
-    );
-    assert_eq!(
-        parse_inspect_from_args(["game".into(), "--inspect".into(), "--other".into()]),
-        Some("127.0.0.1:0".to_owned())
-    );
+fn launch_values_configure_the_server_by_key_and_by_variable_name() {
+    let token = InspectToken::generate();
+    let hex = token.to_hex();
+    let assignment = format!("inspect.token={hex}");
+    let variables = [
+        ("ACACIA_INSPECT_LISTEN", "127.0.0.1:0"),
+        ("ACACIA_INSPECT_TOKEN", hex.as_str()),
+    ];
+    for (vars, args) in [
+        (&variables[..], &[][..]),
+        (&variables[1..], &["--inspect"]),
+        (&[], &["--set", "inspect.listen=127.0.0.1:0", "--set", &assignment]),
+    ] {
+        let mut app = installed(vars, args);
+        assert!(serves(&app, &token), "{args:?}");
+        app.shutdown().unwrap();
+    }
 
-    let hex = InspectToken::generate().to_hex();
-    let overrides = EnvOverrides::read(|name| match name {
-        EnvOverrides::INSPECT_LISTEN => Some("127.0.0.1:0".into()),
-        EnvOverrides::INSPECT_TOKEN => Some(hex.clone().into()),
-        _ => None,
-    });
-    let cfg = resolve_inspect_config(&overrides, ["game".into()])
-        .unwrap()
-        .expect("config");
-    assert_eq!(cfg.token.to_hex(), hex);
+    let mut app = installed(&variables[..1], &["--set=inspect.token= "]);
+    assert!(app.world.get_resource::<RemoteInspectionServer>().is_some());
+    assert!(!serves(&app, &token), "a blank token means a generated one");
+    app.shutdown().unwrap();
+}
+
+#[test]
+fn an_invalid_setting_fails_startup_and_does_not_show_the_token() {
+    for (args, message) in [
+        (
+            &["--inspect", "--set", "inspect.token=hunter2"][..],
+            "invalid remote inspection config: invalid inspect token: expected 64 hex characters, got 7",
+        ),
+        (
+            &["--inspect", "somewhere"],
+            "invalid remote inspection config: invalid inspect endpoint 'somewhere': ",
+        ),
+    ] {
+        let app = installed(&[], args);
+        assert!(app.world.get_resource::<RemoteInspectionServer>().is_none());
+        let summary = app.world.resource::<StartupError>().summary();
+        assert!(summary.starts_with(message), "{summary}");
+        assert!(!summary.contains("hunter2"), "{summary}");
+    }
 }
 
 #[test]

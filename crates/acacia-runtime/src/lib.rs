@@ -25,10 +25,6 @@ mod boot;
 #[cfg(all(feature = "acacia-compute", feature = "acacia-rendering", not(feature = "server")))]
 pub mod compute_bridge;
 mod config;
-#[cfg(not(target_arch = "wasm32"))]
-mod env_overrides;
-#[cfg(not(target_arch = "wasm32"))]
-pub use env_overrides::EnvOverrides;
 #[cfg(feature = "scripting")]
 mod coreclr_host;
 mod error;
@@ -41,6 +37,10 @@ pub use graphics_backend_override::{GraphicsBackendOverrideError, graphics_backe
 mod inspect_remote;
 #[cfg(all(feature = "remote-inspection", not(target_arch = "wasm32")))]
 pub use inspect_remote::RemoteInspectionPlugin;
+#[cfg(not(target_arch = "wasm32"))]
+mod launch;
+#[cfg(not(target_arch = "wasm32"))]
+pub use launch::launch_values;
 mod logging;
 #[cfg(any(
     not(target_arch = "wasm32"),
@@ -559,40 +559,35 @@ pub fn run_native(boot: AppBoot<'_>) -> Result<i32, NativeRunError> {
     Ok(exit.exit_code().unwrap_or(0))
 }
 
-/// The overrides the C entry points below read from their process
-/// environment, the one place this library does.
+/// Run `run` with the launch values of this process, for the C entry points
+/// below: the one place this library reads its environment and command line.
 #[cfg(not(target_arch = "wasm32"))]
-fn process_overrides() -> EnvOverrides {
-    EnvOverrides::read(|name| std::env::var_os(name))
+fn run_process<E: std::error::Error + 'static>(run: impl FnOnce(AppBoot<'_>) -> Result<i32, E>) -> i32 {
+    init_logging();
+    let result = launch_values(std::env::vars_os(), std::env::args_os())
+        .map_err(Box::<dyn std::error::Error>::from)
+        .and_then(|values| Ok(run(AppBoot::default().launch_values(values))?));
+    match result {
+        Ok(exit_code) => exit_code,
+        Err(error) => {
+            tracing::error!("acacia runtime failed: {error}");
+            -1
+        }
+    }
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 #[cfg(not(target_arch = "wasm32"))]
 pub extern "C" fn acacia_runtime_entry() -> i32 {
-    acacia_ffi_abi::guard(|| {
-        init_logging();
-        match run_headless_once(AppBoot::default().overrides(process_overrides())) {
-            Ok(exit_code) => exit_code,
-            Err(error) => {
-                tracing::error!("acacia runtime failed: {error}");
-                -1
-            }
-        }
-    })
+    acacia_ffi_abi::guard(|| run_process(run_headless_once))
 }
 
 #[cfg(all(not(target_os = "android"), not(target_arch = "wasm32"), feature = "internal-window"))]
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_runtime_run_native() -> i32 {
-    acacia_ffi_abi::guard(|| match run_native(AppBoot::default().overrides(process_overrides())) {
-        Ok(exit_code) => exit_code,
-        Err(error) => {
-            tracing::error!("acacia runtime failed: {error}");
-            -1
-        }
-    })
+    acacia_ffi_abi::guard(|| run_process(run_native))
 }
 
 #[cfg(all(target_os = "android", feature = "internal-window"))]
@@ -611,13 +606,12 @@ fn android_main(android_app: acacia_winit::AndroidApp) {
     }
     // Extract APK-bundled assets to internal storage before `build_app` boots
     // the project, since boot reads asset data and managed scripts from there.
-    let mut overrides = process_overrides();
-    android::prepare_inspect_overrides(&android_app, &mut overrides);
-    let boot = match android::prepare_assets(&android_app, &overrides) {
-        Some(data_dir) => AppBoot::at(data_dir).overrides(overrides),
-        None => AppBoot::default().overrides(overrides),
+    let values = android::launch_values(&android_app, std::env::vars_os());
+    let boot = match android::prepare_assets(&android_app, &values) {
+        Some(data_dir) => AppBoot::at(data_dir),
+        None => AppBoot::default(),
     };
-    let app = match build_app(boot) {
+    let app = match build_app(boot.launch_values(values)) {
         Ok(app) => app,
         Err(error) => {
             tracing::error!("acacia runtime failed: {error}");

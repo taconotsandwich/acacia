@@ -42,8 +42,8 @@ Package: none. Zone: tooling.
   `ENV_INSPECT_TOKEN` or generated. Desktop and server players receive
   them as `ENV_INSPECT_LISTEN` and `ENV_INSPECT_TOKEN`; the iOS Simulator
   through `SIMCTL_CHILD_` variables; Android through `adb forward` and an
-  `acacia_inspect.env` file written with `run-as`, which `acacia-runtime`
-  reads at start.
+  `acacia_launch.txt` file of launch values written with `run-as`, which
+  `acacia-runtime` reads at start.
 - `WebInspectRelay`: bridges the browser player's WebSocket at
   `/__acacia/inspect/player` and native `RemoteInspectionClient` peers,
   over raw TCP on the inspect address or WebSocket at

@@ -85,14 +85,6 @@ fn shared_coreclr_engine_bridge_prefers_owner_engine_identity() {
 }
 
 #[test]
-fn env_overrides_read_the_data_dir_through_the_given_lookup() {
-    let overrides =
-        crate::EnvOverrides::read(|name| (name == crate::EnvOverrides::DATA_DIR).then(|| "/packed/data".into()));
-    assert_eq!(overrides.data_dir, Some(std::path::PathBuf::from("/packed/data")));
-    assert_eq!(crate::EnvOverrides::read(|_| None), crate::EnvOverrides::default());
-}
-
-#[test]
 fn data_discovery_prefers_an_override_only_when_it_exists() {
     let existing = tempfile::tempdir().expect("create override directory");
     assert_eq!(
