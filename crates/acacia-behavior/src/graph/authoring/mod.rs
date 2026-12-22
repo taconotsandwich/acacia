@@ -25,4 +25,4 @@ pub const BEHAVIOR_TASK_MANIFEST_SCHEMA: u32 = 0;
 
 #[cfg(test)]
 #[path = "../../tests/graph/authoring/mod.rs"]
-mod tests;
+pub(crate) mod tests;

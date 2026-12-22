@@ -22,6 +22,15 @@ inspection = [
     "dep:serde",
     "dep:uuid",
 ]
+# `AgentBrain` and its leaves, tasks, blackboard and events for Rust scripts,
+# which drive the VM directly through the script host's lifecycle callbacks.
+native-scripts = [
+    "dep:acacia-binary",
+    "dep:acacia-script-host",
+    "dep:acacia-tree",
+    "dep:base64",
+    "dep:uuid",
+]
 
 [dependencies]
 acacia-app = { path = "../acacia-app" }
@@ -30,6 +39,8 @@ acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false }
 acacia-graph = { path = "../acacia-graph", optional = true }
 acacia-inspection = { path = "../acacia-inspection", optional = true }
+acacia-script-host = { path = "../acacia-script-host", default-features = false, features = ["std"], optional = true }
+acacia-tree = { path = "../acacia-tree", optional = true }
 base64 = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
@@ -38,6 +49,10 @@ uuid = { workspace = true, optional = true }
 
 [dev-dependencies]
 acacia-engine-packages = { path = "../acacia-engine-packages" }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring"] }
+# The brain tests attach `#[script]` owners to a `ScriptHarness` whose asset
+# seam reads the world's own asset server.
+acacia-script-rs = { path = "../acacia-script-rs", features = ["test-harness", "assets"] }
 acacia-scripting-core = { path = "../acacia-scripting-core", features = ["managed"] }
 tempfile.workspace = true
 

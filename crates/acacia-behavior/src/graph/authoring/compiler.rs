@@ -14,12 +14,11 @@ use super::keys::{
 };
 use super::lower::lower;
 use crate::BehaviorGraph;
+use crate::graph::RUNTIME_BYTES_FIELD;
 
 /// The data type a compiled graph loads as, as the managed `BehaviorGraphAsset`
 /// names it.
 pub const BEHAVIOR_GRAPH_ASSET_TYPE: &str = <BehaviorGraph as Asset>::TYPE_NAME;
-/// The one payload field of a compiled graph asset.
-const RUNTIME_BYTES_FIELD: &str = "runtime_bytes_base64";
 
 /// Lowers an authored behavior graph to the asset `AgentBrain` loads.
 ///

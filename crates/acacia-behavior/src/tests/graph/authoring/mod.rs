@@ -50,7 +50,7 @@ const MANIFEST: &str = r#"{
 
 const STRIKE: &str = "acacia.behavior.task.game.strike";
 
-fn field(name: &str) -> String {
+pub(crate) fn field(name: &str) -> String {
     format!("{}{name}", Keys::TASK_FIELD_PREFIX)
 }
 
@@ -60,7 +60,7 @@ fn current_manifest(body: &str) -> String {
     document.to_string()
 }
 
-fn load_current_manifest(body: &str) -> BehaviorTaskCatalog {
+pub(crate) fn load_current_manifest(body: &str) -> BehaviorTaskCatalog {
     load_manifest(&current_manifest(body))
 }
 
@@ -71,9 +71,9 @@ fn load_manifest(text: &str) -> BehaviorTaskCatalog {
 }
 
 /// Builds a document from the schema's own kinds, as the editor's creation does.
-struct Author {
+pub(crate) struct Author {
     schema: GraphSchema,
-    document: GraphDocument,
+    pub(crate) document: GraphDocument,
 }
 
 impl Author {
@@ -81,14 +81,14 @@ impl Author {
         Self::with_catalog(load_current_manifest(MANIFEST))
     }
 
-    fn with_catalog(catalog: BehaviorTaskCatalog) -> Self {
+    pub(crate) fn with_catalog(catalog: BehaviorTaskCatalog) -> Self {
         Self {
             schema: BehaviorGraphSchema::new(catalog).schema(),
             document: GraphDocument::new(GraphId::new(), behavior_graph_domain(), BEHAVIOR_GRAPH_DOMAIN_VERSION),
         }
     }
 
-    fn add(&mut self, key: &str, parent: Option<NodeId>) -> NodeId {
+    pub(crate) fn add(&mut self, key: &str, parent: Option<NodeId>) -> NodeId {
         let kind = self
             .schema
             .node_kind(&key_ref(key).key)
@@ -102,29 +102,29 @@ impl Author {
         id
     }
 
-    fn root(&mut self) -> NodeId {
+    pub(crate) fn root(&mut self) -> NodeId {
         self.add(Keys::NODE_ROOT, None)
     }
 
-    fn named(&mut self, key: &str, parent: NodeId, name: &str) -> NodeId {
+    pub(crate) fn named(&mut self, key: &str, parent: NodeId, name: &str) -> NodeId {
         let node = self.add(key, Some(parent));
         self.set(node, Keys::PROPERTY_NAME, text(name));
         node
     }
 
-    fn initial_state(&mut self, fsm: NodeId, name: &str) -> NodeId {
+    pub(crate) fn initial_state(&mut self, fsm: NodeId, name: &str) -> NodeId {
         let state = self.named(Keys::NODE_STATE, fsm, name);
         self.set(state, Keys::PROPERTY_INITIAL, GraphValue::Bool(true));
         state
     }
 
-    fn leaf(&mut self, key: &str, parent: NodeId, leaf: &str) -> NodeId {
+    pub(crate) fn leaf(&mut self, key: &str, parent: NodeId, leaf: &str) -> NodeId {
         let node = self.add(key, Some(parent));
         self.set(node, Keys::PROPERTY_LEAF, text(leaf));
         node
     }
 
-    fn node_mut(&mut self, node: NodeId) -> &mut GraphNode {
+    pub(crate) fn node_mut(&mut self, node: NodeId) -> &mut GraphNode {
         self.document
             .nodes
             .iter_mut()
@@ -132,11 +132,11 @@ impl Author {
             .expect("the node exists")
     }
 
-    fn set(&mut self, node: NodeId, key: &str, value: GraphValue) {
+    pub(crate) fn set(&mut self, node: NodeId, key: &str, value: GraphValue) {
         self.node_mut(node).properties.insert(key_ref(key).key, value);
     }
 
-    fn transition(&mut self, from: NodeId, to: NodeId) -> EdgeId {
+    pub(crate) fn transition(&mut self, from: NodeId, to: NodeId) -> EdgeId {
         let port = |document: &GraphDocument, node: NodeId, key: &str| {
             document
                 .node(node)
@@ -171,7 +171,7 @@ impl Author {
         id
     }
 
-    fn set_edge(&mut self, edge: EdgeId, key: &str, value: GraphValue) {
+    pub(crate) fn set_edge(&mut self, edge: EdgeId, key: &str, value: GraphValue) {
         self.document
             .edges
             .iter_mut()
@@ -182,11 +182,19 @@ impl Author {
     }
 }
 
-fn text(value: &str) -> GraphValue {
+pub(crate) fn text(value: &str) -> GraphValue {
     GraphValue::String(value.to_string())
 }
 
-fn choice(key: &str) -> GraphValue {
+/// A list of leaf names, as a state's enter, update and exit lists hold them.
+pub(crate) fn text_list(values: &[&str]) -> GraphValue {
+    GraphValue::List(acacia_graph::GraphListValue {
+        element_type: key_ref(Keys::TYPE_STRING),
+        values: values.iter().map(|value| text(value)).collect(),
+    })
+}
+
+pub(crate) fn choice(key: &str) -> GraphValue {
     GraphValue::Enum(key_ref(key).key)
 }
 
@@ -210,7 +218,7 @@ impl GraphAssetResolver for KnownAssets {
     }
 }
 
-fn compile_with(
+pub(crate) fn compile_with(
     document: &GraphDocument,
     assets: &[AssetId],
 ) -> (Result<GraphCompileOutput, GraphCompileError>, Vec<AssetId>) {
@@ -222,7 +230,7 @@ fn compile_with(
     (output, dependencies)
 }
 
-fn compile(document: &GraphDocument) -> GraphCompileOutput {
+pub(crate) fn compile(document: &GraphDocument) -> GraphCompileOutput {
     compile_with(document, &[])
         .0
         .unwrap_or_else(|failure| panic!("the graph compiles: {:?}", failure.diagnostics))
