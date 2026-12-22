@@ -93,7 +93,7 @@ Package: `acacia-rendering`. Zone: runtime.
 ## Dependencies
 
 - `acacia-core` (colors, bounds, poses, `GizmoTool`, `TransformSpace`),
-  `acacia-ecs`, `acacia-app`; `bytemuck`, `glam`, `serde`.
+  `acacia-ecs`, `acacia-app`; `bytemuck`, `glam`, `serde`, `thiserror`.
 - Dependents: `acacia-render` (`immediate`), `acacia-gizmos-ffi`,
   `acacia-runtime`, `acacia` (re-exports it as `gizmos`),
   `acacia-rendering-editor`, `acacia-editor-host`,

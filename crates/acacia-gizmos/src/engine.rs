@@ -1,8 +1,6 @@
 //! Engine-facing gizmo collection, binary tag conversion, and validated config
 //! writes that sit outside the game script API.
 
-use core::fmt;
-
 use crate::config::GizmoConfigStore;
 use crate::gizmos2d::Gizmos2D;
 use crate::gizmos3d::Gizmos3D;
@@ -63,28 +61,19 @@ pub fn depth_mode_from_raw(tag: u8, occluded_alpha: f32) -> Option<GizmoDepthMod
 }
 
 /// Validation failure for per-group gizmo style configuration.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum GizmoGroupStyleError {
+    #[error("gizmo group line_width_scale must be finite and > 0")]
     InvalidLineWidthScale,
+    #[error("gizmo group opacity must be in 0..=1")]
     InvalidOpacity,
+    #[error("gizmo depth_override must be -1 or 0..=2")]
     InvalidDepthOverride,
+    #[error("invalid gizmo depth_override tag or occluded_alpha")]
     InvalidDepthTagOrAlpha,
+    #[error("gizmo depth_override out of range")]
     DepthOverrideOutOfRange,
 }
-
-impl fmt::Display for GizmoGroupStyleError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::InvalidLineWidthScale => f.write_str("gizmo group line_width_scale must be finite and > 0"),
-            Self::InvalidOpacity => f.write_str("gizmo group opacity must be in 0..=1"),
-            Self::InvalidDepthOverride => f.write_str("gizmo depth_override must be -1 or 0..=2"),
-            Self::InvalidDepthTagOrAlpha => f.write_str("invalid gizmo depth_override tag or occluded_alpha"),
-            Self::DepthOverrideOutOfRange => f.write_str("gizmo depth_override out of range"),
-        }
-    }
-}
-
-impl std::error::Error for GizmoGroupStyleError {}
 
 /// Validated per-group style update for [`GizmoConfigStore`].
 #[derive(Debug, Clone, Copy, PartialEq)]
