@@ -347,7 +347,7 @@ fn parse_steps(
             inventory = Some(CargoInventory::workspace(root)?);
         }
         let inventory = inventory.as_ref().expect("the inventory was just loaded");
-        crate::engine_profile::apply_to_steps(&mut steps, inventory, profile);
+        crate::engine_profile::apply_to_steps(&mut steps, root, inventory, profile)?;
     }
     Ok(steps)
 }

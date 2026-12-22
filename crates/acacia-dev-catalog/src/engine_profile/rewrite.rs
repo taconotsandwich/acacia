@@ -1,6 +1,6 @@
 //! Rewriting cargo commands of scoped hosts under a narrow engine profile.
 
-use std::collections::BTreeSet;
+use std::{collections::BTreeSet, path::Path};
 
 use acacia_engine_packages::{ResolvedEnginePackages, scoped_cargo_features};
 
@@ -13,7 +13,10 @@ use crate::{
     step_catalog::CatalogStep,
 };
 
-use super::{FULL_ONLY_REASON, OUTSIDE_PROFILE_REASON, is_full_profile, packages_enabled_on_host, scoped_host_context};
+use super::{
+    EngineProfileError, FULL_ONLY_REASON, OUTSIDE_PROFILE_REASON, dotnet_tests::DotnetTests, is_full_profile,
+    packages_enabled_on_host, scoped_host_context,
+};
 
 /// The wrapper that runs its command with the Android NDK's compilers.
 const ANDROID_NDK: &str = ".config/just/android-ndk";
@@ -29,15 +32,25 @@ pub enum RewriteOutcome {
     LeftOut(String),
 }
 
-/// Applies `profile` to every step in `steps` when `profile` is narrower than
-/// `full`.
-pub fn apply_to_steps(steps: &mut [CatalogStep], inventory: &CargoInventory, profile: &ResolvedEnginePackages) {
+/// Applies `profile` to every step in `steps`, read from the workspace at
+/// `root`, when `profile` is narrower than `full`.
+pub fn apply_to_steps(
+    steps: &mut [CatalogStep],
+    root: &Path,
+    inventory: &CargoInventory,
+    profile: &ResolvedEnginePackages,
+) -> Result<(), EngineProfileError> {
     if is_full_profile(profile) {
-        return;
+        return Ok(());
     }
+    let mut dotnet_tests = DotnetTests::new(root);
     for step in steps {
         match rewrite_step(step, inventory, profile) {
-            RewriteOutcome::Unchanged => {}
+            RewriteOutcome::Unchanged => {
+                if dotnet_tests.outside(step, profile)? {
+                    step.left_out_reason = Some(OUTSIDE_PROFILE_REASON.to_owned());
+                }
+            }
             RewriteOutcome::Rewritten { command, lines } => {
                 step.command = command;
                 step.lines = lines;
@@ -48,6 +61,7 @@ pub fn apply_to_steps(steps: &mut [CatalogStep], inventory: &CargoInventory, pro
             }
         }
     }
+    Ok(())
 }
 
 /// Rewrites `step` for `profile`, or marks it left out when `profile` excludes it.

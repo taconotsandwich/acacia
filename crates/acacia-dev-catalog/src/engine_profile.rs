@@ -14,6 +14,8 @@ use acacia_engine_packages::{
 };
 use serde::Serialize;
 
+#[path = "engine_profile/dotnet_tests.rs"]
+mod dotnet_tests;
 #[path = "engine_profile/error.rs"]
 mod error;
 #[path = "engine_profile/rewrite.rs"]

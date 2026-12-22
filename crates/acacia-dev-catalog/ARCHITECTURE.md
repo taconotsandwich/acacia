@@ -31,7 +31,7 @@ Package: none. Zone: dev.
 | `cargo_inventory`, `cargo_selection` | `CargoInventory`, `CargoInventoryError`, `ManifestTargetSettingError`, `SourceModelError`, `ItemMacroRuleError`, `InventoryTarget`, `FeaturePredicate`, item macros that may add tests; `CommandSelection`, `CargoSelectionError` and which targets and tests a cargo command runs |
 | `source_modules`, `platform_cfgs`, `gpu_sources` | `ModuleTree` (`SourceModulesError`) of every member target, each file placed with whether only test builds compile it; packages whose sources test a host-distinguishing cfg (`PlatformCfgsError`); GPU test sources (`GpuSourcesError`) and their host gates |
 | `package_steps`, `covering` | `package_steps`, `PackageStepsError`, `check_step`: which engine packages a step's cargo command turns on; `covering`, `Covering`, `CoveringError`, `reach`, `dependents`: the steps that check a change to some paths, the policy tests among them for any changed `Cargo.toml` or `Cargo.lock`; `src/covering/managed.rs`: `Project`, `ManagedProjectError`, `projects`, `holders` and `reach` of the C# projects outside the workspace |
-| `engine_profile` | `EngineProfilePlan`, `EngineProfileError`, `scoped_host_context`, `resolve_profile`, `apply_to_steps`, `rewrite_step`, `rewrite_row_command`, `split_lint_command`: engine-profile resolution (a given selector, else the `core` default), scoped host command rewriting, and leaving out a `needs=dotnet` step whose `packages=` the profile lacks |
+| `engine_profile` | `EngineProfilePlan`, `EngineProfileError`, `scoped_host_context`, `resolve_profile`, `apply_to_steps`, `rewrite_step`, `rewrite_row_command`, `split_lint_command`: engine-profile resolution (a given selector, else the `core` default), scoped host command rewriting, and leaving out a `needs=dotnet` step whose `packages=` the profile lacks or whose tests it does not build (`src/engine_profile/dotnet_tests.rs`) |
 | `test_support` | Fixture inventories and steps for tests here and in dependents |
 
 ## Key types
@@ -114,6 +114,10 @@ of the packages it names.
     `--no-default-features --features` for the profile's packages. A row
     naming the features its tests need is left out of a profile without
     them.
+    A `dotnet test` step is left out when every test its filter names is
+    in a source `managed-sources.toml` keeps out of the profile's build.
+    One whose tests cannot be told runs, a filter no source answers to
+    among them, so a misspelled filter still fails.
 14. `resolve_profile` alone applies the verifier's default profile: no
     selector resolves the bundled `DEFAULT_ENGINE_PROFILE` (`core`) as
     `default`, a given selector wins as `given`, and `full` runs only when
