@@ -26,21 +26,18 @@ pub enum PersistenceError {
     /// A storage key is empty, absolute, or escapes the backend root.
     #[error("invalid persistence key: {0}")]
     InvalidKey(String),
-    /// The slot index lies outside the store's configured range.
-    #[error("slot index {slot_index} is outside configured range 0..{max_save_slots}")]
-    InvalidSlot {
-        /// The slot index asked for.
-        slot_index: u32,
+    /// A slot name is not 1 to [`MAX_SLOT_NAME_LEN`] characters of `a`-`z`,
+    /// `0`-`9`, `-` and `_`.
+    #[error(
+        "invalid save slot name '{0}': a slot name is 1 to 64 characters of lowercase ASCII \
+         letters, digits, '-' and '_'"
+    )]
+    InvalidSlotName(String),
+    /// Writing a new slot would keep more slots than the store allows.
+    #[error("the store already keeps its {max_save_slots} save slots")]
+    SlotLimitReached {
         /// The number of slots the store keeps.
         max_save_slots: u32,
-    },
-    /// A stored save document uses a schema version this build does not support.
-    #[error("save schema: unsupported version {actual}; expected {expected}")]
-    UnsupportedSchema {
-        /// The expected save schema version.
-        expected: u32,
-        /// The schema version found in the document.
-        actual: u32,
     },
     /// Stored persistence data is malformed, corrupted, or fails protection checks.
     #[error("invalid persistence data: {0}")]
@@ -98,41 +95,142 @@ impl From<std::io::Error> for PersistenceError {
     }
 }
 
+/// The longest slot name, in bytes.
+pub const MAX_SLOT_NAME_LEN: usize = 64;
+
+/// Check that `name` can name a save slot: 1 to [`MAX_SLOT_NAME_LEN`]
+/// characters of `a`-`z`, `0`-`9`, `-` and `_`. The name is the slot's storage
+/// key on every backend, so it holds no character a file system or a browser
+/// key treats apart, and no upper case a case-insensitive file system would
+/// fold into another slot.
+pub fn validate_slot_name(name: &str) -> Result<(), PersistenceError> {
+    let valid = (1..=MAX_SLOT_NAME_LEN).contains(&name.len())
+        && name
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-' || byte == b'_');
+    if valid {
+        Ok(())
+    } else {
+        Err(PersistenceError::InvalidSlotName(name.to_string()))
+    }
+}
+
 /// One stored save document, as persistence storage reads and writes it.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct SaveDocument {
-    /// The storage document schema version.
-    pub schema_version: u32,
+    /// The version of the save type that wrote `data`.
+    pub data_version: i32,
     /// When the save was written, in seconds since the Unix epoch.
     pub timestamp_unix_seconds: i64,
     /// The metadata written with the save.
     pub metadata: BTreeMap<String, String>,
+    /// The thumbnail written with the save.
+    pub thumbnail: Option<SaveThumbnail>,
     /// The save's value tree, as `acacia_binary::binary_value` bytes. Storage keeps it opaque.
     pub data: Vec<u8>,
 }
 
+/// What one slot write stores: the value tree's bytes, the version of the
+/// type that wrote them, the metadata pairs and the thumbnail.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SavePayload {
+    /// The save's value tree, as `acacia_binary::binary_value` bytes.
+    pub data: Vec<u8>,
+    /// The version of the save type that wrote `data`; not negative.
+    pub data_version: i32,
+    /// The metadata pairs, validated by [`SaveMetadata::to_pairs`].
+    pub metadata: BTreeMap<String, String>,
+    /// The thumbnail.
+    pub thumbnail: Option<SaveThumbnail>,
+}
+
+impl SavePayload {
+    /// The payload of `data`, written by a type at `data_version`, with
+    /// `metadata` validated and flattened.
+    pub fn new(data: Vec<u8>, data_version: i32, metadata: Option<&SaveMetadata>) -> Result<Self, PersistenceError> {
+        if data_version < 0 {
+            return Err(PersistenceError::InvalidArgument(format!(
+                "a save data version must not be negative, found {data_version}"
+            )));
+        }
+        let (metadata, thumbnail) = match metadata {
+            Some(metadata) => (metadata.to_pairs()?, metadata.thumbnail.clone()),
+            None => (BTreeMap::new(), None),
+        };
+        Ok(Self {
+            data,
+            data_version,
+            metadata,
+            thumbnail,
+        })
+    }
+}
+
+/// A save's thumbnail: RGBA8 pixels, four bytes a pixel, the top row first.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SaveThumbnail {
+    width: u32,
+    height: u32,
+    pixels: Vec<u8>,
+}
+
+impl SaveThumbnail {
+    /// A `width` by `height` thumbnail of `pixels`, which hold exactly
+    /// `width * height` RGBA8 pixels. Both sides are at least one pixel.
+    pub fn new(width: u32, height: u32, pixels: Vec<u8>) -> Result<Self, PersistenceError> {
+        let expected = (width as usize)
+            .checked_mul(height as usize)
+            .and_then(|count| count.checked_mul(4));
+        if width == 0 || height == 0 {
+            return Err(PersistenceError::InvalidArgument(format!(
+                "a save thumbnail is at least one pixel on each side, found {width}x{height}"
+            )));
+        }
+        if expected != Some(pixels.len()) {
+            return Err(PersistenceError::InvalidArgument(format!(
+                "a {width}x{height} save thumbnail holds {} RGBA8 bytes, found {}",
+                u128::from(width) * u128::from(height) * 4,
+                pixels.len()
+            )));
+        }
+        Ok(Self { width, height, pixels })
+    }
+
+    /// The width in pixels.
+    pub fn width(&self) -> u32 {
+        self.width
+    }
+
+    /// The height in pixels.
+    pub fn height(&self) -> u32 {
+        self.height
+    }
+
+    /// The RGBA8 pixels, four bytes a pixel, the top row first.
+    pub fn pixels(&self) -> &[u8] {
+        &self.pixels
+    }
+}
+
 /// Summary metadata for one occupied save slot.
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct SaveSlotInfo {
-    /// The save slot index.
-    pub slot_index: u32,
-    /// The storage document schema version.
-    pub schema_version: u32,
+    /// The slot's name.
+    pub name: String,
+    /// The version of the save type that wrote the slot.
+    pub data_version: i32,
     /// When the save was written, in seconds since the Unix epoch.
-    #[serde(rename = "timestamp_unix_seconds")]
     pub timestamp: i64,
     /// The play time recorded with the save, when present.
     pub playtime_seconds: Option<f32>,
-    /// The thumbnail path recorded with the save, when present.
-    pub thumbnail_path: Option<String>,
+    /// The thumbnail recorded with the save, when present.
+    pub thumbnail: Option<SaveThumbnail>,
     /// The metadata written with the save.
-    #[serde(rename = "metadata")]
     pub custom_metadata: BTreeMap<String, String>,
 }
 
-/// Validates that a persistence metadata key, thumbnail path, or field name is
-/// not blank, matching the managed `RequireName` guard.
+/// Validates that a persistence metadata key or field name is not blank,
+/// matching the managed `RequireName` guard.
 pub fn validate_persistence_name(value: &str, what: &str) -> Result<(), PersistenceError> {
     if value.trim().is_empty() {
         return Err(PersistenceError::InvalidArgument(format!("{what} must not be empty.")));
@@ -149,23 +247,13 @@ pub struct SaveMetadata {
     /// The play time, in seconds; stored as `playtime_seconds`, over a custom
     /// pair of that key. Finite and not negative.
     pub playtime_seconds: Option<f32>,
-    /// The thumbnail path; stored as `thumbnail_path`, over a custom pair of
-    /// that key. Must not be blank.
-    pub thumbnail_path: Option<String>,
+    /// The thumbnail, stored in the slot beside the pairs.
+    pub thumbnail: Option<SaveThumbnail>,
 }
 
 impl SaveMetadata {
-    /// Insert a custom metadata entry.
-    pub fn insert(&mut self, key: impl Into<String>, value: impl Into<String>) -> Option<String> {
-        self.custom.insert(key.into(), value.into())
-    }
-
-    /// Look up a custom metadata entry by key.
-    pub fn get(&self, key: &str) -> Option<&str> {
-        self.custom.get(key).map(String::as_str)
-    }
-
-    /// Validate and flatten metadata into the stored key/value pairs.
+    /// Validate and flatten the pairs and play time into the stored key/value
+    /// pairs. The thumbnail is stored apart from them.
     pub fn to_pairs(&self) -> Result<BTreeMap<String, String>, PersistenceError> {
         let mut pairs = BTreeMap::new();
         for (key, value) in &self.custom {
@@ -180,10 +268,6 @@ impl SaveMetadata {
             }
             pairs.insert(String::from("playtime_seconds"), playtime.to_string());
         }
-        if let Some(path) = &self.thumbnail_path {
-            validate_persistence_name(path, "The save thumbnail path")?;
-            pairs.insert(String::from("thumbnail_path"), path.clone());
-        }
         Ok(pairs)
     }
 }
@@ -195,8 +279,9 @@ pub struct SaveReadResult<T> {
     pub exists: bool,
     /// The decoded save value when `exists` is true.
     pub data: Option<T>,
-    /// The save document's schema version when `exists` is true, else `0`.
-    pub schema_version: u32,
+    /// The version of the save type that wrote the slot, before any upgrade,
+    /// when `exists` is true, else `0`.
+    pub data_version: i32,
 }
 
 impl<T> SaveReadResult<T> {
@@ -205,16 +290,16 @@ impl<T> SaveReadResult<T> {
         Self {
             exists: false,
             data: None,
-            schema_version: 0,
+            data_version: 0,
         }
     }
 
     /// A populated save slot result.
-    pub fn found(data: T, schema_version: u32) -> Self {
+    pub fn found(data: T, data_version: i32) -> Self {
         Self {
             exists: true,
             data: Some(data),
-            schema_version,
+            data_version,
         }
     }
 }
@@ -263,7 +348,7 @@ impl SaveStorageStatus {
 /// Configuration for periodic automatic saves of type `T`.
 pub struct AutoSaveConfig<T> {
     /// Save slot written by each auto-save tick.
-    pub slot_index: u32,
+    pub slot: String,
     /// Seconds between automatic saves (default 300.0).
     pub interval_seconds: f32,
     /// Produces the save payload on each auto-save tick.
@@ -277,9 +362,9 @@ impl<T> AutoSaveConfig<T> {
     pub const DEFAULT_INTERVAL_SECONDS: f32 = 300.0;
 
     /// Create an auto-save configuration with the default 300-second interval.
-    pub fn new(slot_index: u32, data_factory: impl FnMut() -> T + Send + Sync + 'static) -> Self {
+    pub fn new(slot: impl Into<String>, data_factory: impl FnMut() -> T + Send + Sync + 'static) -> Self {
         Self {
-            slot_index,
+            slot: slot.into(),
             interval_seconds: Self::DEFAULT_INTERVAL_SECONDS,
             data_factory: Box::new(data_factory),
             metadata_factory: None,
@@ -287,19 +372,16 @@ impl<T> AutoSaveConfig<T> {
     }
 }
 
-/// Encoded save bytes and validated metadata pairs produced by an auto-save tick.
-pub type RawAutoSavePayload = (Vec<u8>, BTreeMap<String, String>);
-
 /// Type-erased factory invoked on each auto-save tick.
-pub type RawAutoSaveFactory = Box<dyn FnMut() -> Result<RawAutoSavePayload, PersistenceError> + Send + Sync>;
+pub type RawAutoSaveFactory = Box<dyn FnMut() -> Result<SavePayload, PersistenceError> + Send + Sync>;
 
 /// Type-erased automatic save configuration crossing the persistence seam.
 pub struct RawAutoSaveConfig {
     /// Save slot written by each auto-save tick.
-    pub slot_index: u32,
+    pub slot: String,
     /// Seconds between automatic saves.
     pub interval_seconds: f32,
-    /// Produces the encoded save bytes and validated metadata pairs on each tick.
+    /// Produces the payload of each tick's write.
     pub payload_factory: RawAutoSaveFactory,
 }
 

@@ -75,10 +75,10 @@ pub use assets::{AssetError, AssetHandle, AssetSeam, DataError, NodeAsset, Spawn
 pub use commands::CommandSeam;
 pub use events::EventStream;
 pub use persistence::{
-    AutoSaveConfig, MetadataPairs, Options, OptionsChangedHandle, OptionsType, PersistenceError,
-    PersistenceFieldSchema, PersistenceRegistry, PersistenceSeam, PersistenceStore, PersistenceTypeSchema,
-    RawAutoSaveConfig, RawOptionsChangedHandler, SaveDocument, SaveMetadata, SaveReadResult, SaveSlotInfo,
-    SaveStorageAvailability, SaveStorageStatus, SaveSystem, SaveTask, clear_persistence_seam,
+    AutoSaveConfig, Options, OptionsChangedHandle, OptionsType, PersistenceError, PersistenceFieldSchema,
+    PersistenceRegistry, PersistenceSeam, PersistenceStore, PersistenceTypeSchema, RawAutoSaveConfig,
+    RawOptionsChangedHandler, SaveDocument, SaveMetadata, SavePayload, SaveReadResult, SaveSlotInfo,
+    SaveStorageAvailability, SaveStorageStatus, SaveSystem, SaveTask, SaveThumbnail, clear_persistence_seam,
     register_persistence_seam,
 };
 pub use resolve::{ComponentIds, EventIds, ResourceIds, ScriptSeams};

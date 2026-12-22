@@ -21,7 +21,7 @@ public class SaveReferenceOrderTests
     [Fact]
     public void Strict_ARenameThatMovesTheFirstOccurrenceLaterKeepsOneInstance()
     {
-        byte[] written = SaveSystem.Encode(OldSave());
+        byte[] written = SaveSystem.Encode(OldSave(), out _);
 
         TargetSave save = SaveSystem.Decode<TargetSave>(written);
 
@@ -34,7 +34,7 @@ public class SaveReferenceOrderTests
     [Fact]
     public void Strict_ADroppedFieldThatHeldTheFirstOccurrenceKeepsOneInstance()
     {
-        byte[] written = SaveSystem.Encode(OldSave());
+        byte[] written = SaveSystem.Encode(OldSave(), out _);
 
         DroppedTargetSave save = SaveSystem.Decode<DroppedTargetSave>(written);
 
@@ -54,7 +54,8 @@ public class SaveReferenceOrderTests
                 quests = { wolf },
                 recent = wolf,
                 spare = new DeliverQuest { item = "pelt" },
-            }
+            },
+            out _
         );
 
         PinnedSave save = SaveSystem.Decode<PinnedSave>(written);
@@ -69,7 +70,7 @@ public class SaveReferenceOrderTests
     public void Upgrade_ReadsARemovedRefWhoseFirstOccurrenceIsNotReadYet()
     {
         var wolf = new SlayQuest { target = "wolf" };
-        byte[] written = SaveSystem.Encode(new PinnedSaveV1 { pinned = wolf, recent = wolf });
+        byte[] written = SaveSystem.Encode(new PinnedSaveV1 { pinned = wolf, recent = wolf }, out _);
 
         PinnedSave save = SaveSystem.Decode<PinnedSave>(written);
 

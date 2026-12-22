@@ -13,9 +13,8 @@ mod backend_local_storage;
 mod backend_protected;
 
 use acacia_binary::{BinaryError, binary_io::read_bytes};
-use acacia_core::{PersistenceError, RawAutoSaveConfig, Resource};
+use acacia_core::{PersistenceError, RawAutoSaveConfig, Resource, validate_slot_name};
 use acacia_tree::{LoadMode, TreeObject};
-use std::collections::BTreeMap;
 use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -23,7 +22,7 @@ use worker::{Operation, Runner, Worker};
 
 pub use acacia_core::{
     AutoSaveConfig, OptionsChangedHandle, PersistenceFieldSchema, PersistenceTypeSchema, SaveDocument, SaveMetadata,
-    SaveReadResult, SaveSlotInfo, SaveStorageAvailability, SaveStorageStatus, SaveTask,
+    SavePayload, SaveReadResult, SaveSlotInfo, SaveStorageAvailability, SaveStorageStatus, SaveTask, SaveThumbnail,
 };
 pub use backend_console::{ConsolePersistenceProvider, ConsoleSdkBackend};
 pub use backend_fs::FilesystemBackend;
@@ -32,7 +31,6 @@ pub use backend_local_storage::LocalStorageBackend;
 pub use backend_protected::{PersistenceEncryption, PersistenceIntegrity, PersistenceProtection, ProtectedBackend};
 pub use options::{Options, OptionsDocument, OptionsEntry};
 pub use registry::PersistenceRegistry;
-pub use saves::SAVE_SCHEMA;
 
 pub(crate) fn validate_key(key: &str) -> Result<(), PersistenceError> {
     if key.is_empty() {
@@ -194,44 +192,30 @@ impl SaveSystem {
             .register_save::<T>(PersistenceRegistry::schema_for::<T>(None))
     }
 
-    fn save_slot_key(&self, slot_index: u32) -> Result<String, PersistenceError> {
-        if slot_index >= self.max_save_slots {
-            return Err(PersistenceError::InvalidSlot {
-                slot_index,
-                max_save_slots: self.max_save_slots,
-            });
-        }
-
-        Ok(format!("saves/slot_{slot_index}.bin"))
-    }
-
-    /// Encode and write a typed save value into `slot_index`.
+    /// Encode and write a typed save value into `slot`, recording `T::VERSION`
+    /// as its data version.
     pub fn write<T: TreeObject>(
         &self,
-        slot_index: u32,
+        slot: &str,
         data: &mut T,
         metadata: Option<&SaveMetadata>,
     ) -> Result<(), PersistenceError> {
-        let bytes = acacia_tree::write(data)?;
-        let pairs = match metadata {
-            Some(metadata) => metadata.to_pairs()?,
-            None => BTreeMap::new(),
-        };
-        self.write_raw(slot_index, bytes, pairs).map(drop)
+        let payload = SavePayload::new(acacia_tree::write(data)?, T::VERSION, metadata)?;
+        self.write_raw(slot, payload).map(drop)
     }
 
-    /// Read and decode a typed save value from `slot_index` using Strict mode.
-    pub fn read<T: TreeObject>(&self, slot_index: u32) -> Result<SaveReadResult<T>, PersistenceError> {
-        let Some(document) = self.read_raw(slot_index)? else {
+    /// Read and decode a typed save value from `slot` using Strict mode.
+    pub fn read<T: TreeObject>(&self, slot: &str) -> Result<SaveReadResult<T>, PersistenceError> {
+        let Some(document) = self.read_raw(slot)? else {
             return Ok(SaveReadResult::missing());
         };
         let value = acacia_tree::read(&document.data, LoadMode::Strict)?;
-        Ok(SaveReadResult::found(value, document.schema_version))
+        Ok(SaveReadResult::found(value, document.data_version))
     }
 
-    /// Read a typed save value from `slot_index`, or return `T::default()` if the slot is empty.
-    pub fn read_or_default<T: TreeObject>(&self, slot_index: u32) -> Result<T, PersistenceError> {
-        let result = self.read::<T>(slot_index)?;
+    /// Read a typed save value from `slot`, or return `T::default()` if the slot is empty.
+    pub fn read_or_default<T: TreeObject>(&self, slot: &str) -> Result<T, PersistenceError> {
+        let result = self.read::<T>(slot)?;
         Ok(result.data.unwrap_or_default())
     }
 
@@ -255,16 +239,12 @@ impl SaveSystem {
         let mut data_factory = config.data_factory;
         let mut metadata_factory = config.metadata_factory;
         let raw = RawAutoSaveConfig {
-            slot_index: config.slot_index,
+            slot: config.slot,
             interval_seconds: config.interval_seconds,
             payload_factory: Box::new(move || {
                 let mut value = (data_factory)();
-                let bytes = acacia_tree::write(&mut value)?;
-                let pairs = match metadata_factory.as_mut().and_then(|factory| (factory)()) {
-                    Some(metadata) => metadata.to_pairs()?,
-                    None => BTreeMap::new(),
-                };
-                Ok((bytes, pairs))
+                let metadata = metadata_factory.as_mut().and_then(|factory| (factory)());
+                SavePayload::new(acacia_tree::write(&mut value)?, T::VERSION, metadata.as_ref())
             }),
         };
         self.configure_auto_save_raw(Some(raw))
@@ -273,7 +253,7 @@ impl SaveSystem {
     /// Configure or disable periodic automatic saves from a type-erased config.
     pub fn configure_auto_save_raw(&self, config: Option<RawAutoSaveConfig>) -> Result<(), PersistenceError> {
         if let Some(config) = &config {
-            let _ = self.save_slot_key(config.slot_index)?;
+            validate_slot_name(&config.slot)?;
             if !config.interval_seconds.is_finite() || config.interval_seconds <= 0.0 {
                 return Err(PersistenceError::InvalidArgument(
                     "auto-save interval must be finite and greater than zero".to_owned(),
@@ -323,13 +303,7 @@ impl SaveSystem {
         let Some(mut active) = config.take() else {
             return Ok(false);
         };
-        let payload = (active.payload_factory)();
-        let slot_index = active.slot_index;
-
-        let task = match payload {
-            Ok((bytes, pairs)) => self.write_raw_async(slot_index, bytes, pairs),
-            Err(err) => Err(err),
-        };
+        let task = (active.payload_factory)().and_then(|payload| self.write_raw_async(&active.slot, payload));
 
         let mut state = self
             .auto_save
@@ -358,112 +332,104 @@ impl SaveSystem {
         self.worker.take_failed_writes()
     }
 
-    /// Asynchronously write raw encoded bytes into `slot_index`.
-    pub fn write_raw_async(
-        &self,
-        slot_index: u32,
-        data: Vec<u8>,
-        metadata: BTreeMap<String, String>,
-    ) -> Result<SaveTask<()>, PersistenceError> {
-        let _ = self.save_slot_key(slot_index)?;
+    /// Asynchronously write `payload` into `slot`.
+    pub fn write_raw_async(&self, slot: &str, payload: SavePayload) -> Result<SaveTask<()>, PersistenceError> {
+        validate_slot_name(slot)?;
         let saves = self.clone();
-        Ok(self.worker.submit(Operation::Write, move || {
-            saves.write_raw(slot_index, data, metadata).map(drop)
-        }))
+        let slot = slot.to_owned();
+        Ok(self
+            .worker
+            .submit(Operation::Write, move || saves.write_raw(&slot, payload).map(drop)))
     }
 
-    /// Asynchronously read raw save document bytes from `slot_index`.
-    pub fn read_raw_async(&self, slot_index: u32) -> Result<SaveTask<Option<SaveDocument>>, PersistenceError> {
-        let _ = self.save_slot_key(slot_index)?;
+    /// Asynchronously read the raw save document in `slot`.
+    pub fn read_raw_async(&self, slot: &str) -> Result<SaveTask<Option<SaveDocument>>, PersistenceError> {
+        validate_slot_name(slot)?;
         let saves = self.clone();
-        Ok(self.worker.submit(Operation::Read, move || saves.read_raw(slot_index)))
+        let slot = slot.to_owned();
+        Ok(self.worker.submit(Operation::Read, move || saves.read_raw(&slot)))
     }
 
-    /// Asynchronously encode and write a typed save value into `slot_index`.
+    /// Asynchronously encode and write a typed save value into `slot`.
     pub fn write_async<T: TreeObject>(
         &self,
-        slot_index: u32,
+        slot: &str,
         data: &mut T,
         metadata: Option<&SaveMetadata>,
     ) -> Result<SaveTask<()>, PersistenceError> {
-        let _ = self.save_slot_key(slot_index)?;
-        let bytes = acacia_tree::write(data)?;
-        let pairs = match metadata {
-            Some(metadata) => metadata.to_pairs()?,
-            None => BTreeMap::new(),
-        };
-        self.write_raw_async(slot_index, bytes, pairs)
+        validate_slot_name(slot)?;
+        let payload = SavePayload::new(acacia_tree::write(data)?, T::VERSION, metadata)?;
+        self.write_raw_async(slot, payload)
     }
 
-    /// Asynchronously read and decode a typed save value from `slot_index`.
+    /// Asynchronously read and decode a typed save value from `slot`.
     pub fn read_async<T: TreeObject + Send + 'static>(
         &self,
-        slot_index: u32,
+        slot: &str,
     ) -> Result<SaveTask<SaveReadResult<T>>, PersistenceError> {
-        Ok(self.read_raw_async(slot_index)?.map(|document| match document {
+        Ok(self.read_raw_async(slot)?.map(|document| match document {
             None => Ok(SaveReadResult::missing()),
             Some(doc) => {
                 let value = acacia_tree::read(&doc.data, LoadMode::Strict)?;
-                Ok(SaveReadResult::found(value, doc.schema_version))
+                Ok(SaveReadResult::found(value, doc.data_version))
             }
         }))
     }
 
-    /// Asynchronously read a typed save value from `slot_index`, or `T::default()` if empty.
+    /// Asynchronously read a typed save value from `slot`, or `T::default()` if empty.
     pub fn read_or_default_async<T: TreeObject + Send + 'static>(
         &self,
-        slot_index: u32,
+        slot: &str,
     ) -> Result<SaveTask<T>, PersistenceError> {
         Ok(self
-            .read_async::<T>(slot_index)?
+            .read_async::<T>(slot)?
             .map(|result| Ok(result.data.unwrap_or_default())))
     }
 
-    /// Asynchronously list every occupied save slot in slot order.
+    /// Asynchronously list every occupied save slot in name order.
     pub fn list_slots_async(&self) -> Result<SaveTask<Vec<SaveSlotInfo>>, PersistenceError> {
         let saves = self.clone();
         Ok(self.worker.submit(Operation::Read, move || saves.list_slots()))
     }
 
-    /// Asynchronously check whether `slot_index` holds a save.
-    pub fn exists_async(&self, slot_index: u32) -> Result<SaveTask<bool>, PersistenceError> {
-        let _ = self.save_slot_key(slot_index)?;
+    /// Asynchronously check whether `slot` holds a save.
+    pub fn exists_async(&self, slot: &str) -> Result<SaveTask<bool>, PersistenceError> {
+        validate_slot_name(slot)?;
         let saves = self.clone();
-        Ok(self.worker.submit(Operation::Read, move || saves.exists(slot_index)))
+        let slot = slot.to_owned();
+        Ok(self.worker.submit(Operation::Read, move || saves.exists(&slot)))
     }
 
-    /// Asynchronously delete the save in `slot_index`.
-    pub fn delete_slot_async(&self, slot_index: u32) -> Result<SaveTask<()>, PersistenceError> {
-        let _ = self.save_slot_key(slot_index)?;
+    /// Asynchronously delete the save in `slot`.
+    pub fn delete_slot_async(&self, slot: &str) -> Result<SaveTask<()>, PersistenceError> {
+        validate_slot_name(slot)?;
         let saves = self.clone();
-        Ok(self
-            .worker
-            .submit(Operation::Write, move || saves.delete_slot(slot_index)))
+        let slot = slot.to_owned();
+        Ok(self.worker.submit(Operation::Write, move || saves.delete_slot(&slot)))
     }
 
-    pub fn write_raw(
-        &self,
-        slot_index: u32,
-        data: Vec<u8>,
-        metadata: BTreeMap<String, String>,
-    ) -> Result<SaveSlotInfo, PersistenceError> {
-        saves::write_save(self, slot_index, data, metadata)
+    /// Write `payload` into `slot`. A slot the store does not hold yet is
+    /// refused once the store keeps `max_save_slots` slots.
+    pub fn write_raw(&self, slot: &str, payload: SavePayload) -> Result<SaveSlotInfo, PersistenceError> {
+        saves::write_save(self, slot, payload)
     }
 
-    pub fn read_raw(&self, slot_index: u32) -> Result<Option<SaveDocument>, PersistenceError> {
-        saves::read_save(self, slot_index)
+    /// The raw save document in `slot`, or `None` when the slot is empty.
+    pub fn read_raw(&self, slot: &str) -> Result<Option<SaveDocument>, PersistenceError> {
+        saves::read_save(self, slot)
     }
 
-    pub fn exists(&self, slot_index: u32) -> Result<bool, PersistenceError> {
-        let key = self.save_slot_key(slot_index)?;
+    pub fn exists(&self, slot: &str) -> Result<bool, PersistenceError> {
+        let key = saves::slot_key(slot)?;
         self.backend.read(&key).map(|data| data.is_some())
     }
 
-    pub fn delete_slot(&self, slot_index: u32) -> Result<(), PersistenceError> {
-        let key = self.save_slot_key(slot_index)?;
+    pub fn delete_slot(&self, slot: &str) -> Result<(), PersistenceError> {
+        let key = saves::slot_key(slot)?;
         self.backend.delete(&key)
     }
 
+    /// Every occupied slot, in name order.
     pub fn list_slots(&self) -> Result<Vec<SaveSlotInfo>, PersistenceError> {
         saves::list_save_slots(self)
     }

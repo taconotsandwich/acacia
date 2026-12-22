@@ -1595,6 +1595,10 @@
     <Compile Include="Persistence/NativeSaveResult.cs" />
     <Compile Include="Persistence/SaveStorageStatus.cs" />
     <Compile Include="Persistence/SaveSystem.cs" />
+    <Compile Include="Persistence/SaveThumbnail.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PERSISTENCE;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING;'))))">
+    <Compile Include="Persistence/SaveThumbnail.Capture.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D;'))))">
     <Compile Include="Physics2D/TriggerEvent2D.cs" />

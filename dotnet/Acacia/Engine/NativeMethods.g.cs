@@ -34990,21 +34990,21 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PERSISTENCE
-    /// <summary>Write a typed save payload to a save slot.</summary>
+    /// <summary>Write a typed save payload with its data version, metadata and thumbnail to a named save slot.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_save_write")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_save_write_native(uint slot_index, IntPtr data, uint data_len, IntPtr metadata_keys, IntPtr metadata_values, uint metadata_count);
+    private static partial StatusCode acacia_save_write_native(IntPtr slot_ptr, uint slot_len, IntPtr data, uint data_len, int data_version, IntPtr metadata_keys, IntPtr metadata_values, uint metadata_count, uint thumbnail_width, uint thumbnail_height, IntPtr thumbnail_pixels, uint thumbnail_len);
 
-    internal static StatusCode acacia_save_write(uint slot_index, IntPtr data, uint data_len, IntPtr metadata_keys, IntPtr metadata_values, uint metadata_count)
+    internal static StatusCode acacia_save_write(IntPtr slot_ptr, uint slot_len, IntPtr data, uint data_len, int data_version, IntPtr metadata_keys, IntPtr metadata_values, uint metadata_count, uint thumbnail_width, uint thumbnail_height, IntPtr thumbnail_pixels, uint thumbnail_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_save_write_native(slot_index, data, data_len, metadata_keys, metadata_values, metadata_count);
+            return acacia_save_write_native(slot_ptr, slot_len, data, data_len, data_version, metadata_keys, metadata_values, metadata_count, thumbnail_width, thumbnail_height, thumbnail_pixels, thumbnail_len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_save_write_native(slot_index, data, data_len, metadata_keys, metadata_values, metadata_count);
+            return acacia_save_write_native(slot_ptr, slot_len, data, data_len, data_version, metadata_keys, metadata_values, metadata_count, thumbnail_width, thumbnail_height, thumbnail_pixels, thumbnail_len);
         }
         finally
         {
@@ -35014,21 +35014,21 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PERSISTENCE
-    /// <summary>Read a typed save payload from a save slot.</summary>
+    /// <summary>Read a typed save payload and its data version from a named save slot.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_save_read")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_save_read_native(uint slot_index, IntPtr out_buf, uint buf_len, IntPtr out_written, IntPtr out_schema_version);
+    private static partial StatusCode acacia_save_read_native(IntPtr slot_ptr, uint slot_len, IntPtr out_buf, uint buf_len, IntPtr out_written, IntPtr out_data_version);
 
-    internal static StatusCode acacia_save_read(uint slot_index, IntPtr out_buf, uint buf_len, IntPtr out_written, IntPtr out_schema_version)
+    internal static StatusCode acacia_save_read(IntPtr slot_ptr, uint slot_len, IntPtr out_buf, uint buf_len, IntPtr out_written, IntPtr out_data_version)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_save_read_native(slot_index, out_buf, buf_len, out_written, out_schema_version);
+            return acacia_save_read_native(slot_ptr, slot_len, out_buf, buf_len, out_written, out_data_version);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_save_read_native(slot_index, out_buf, buf_len, out_written, out_schema_version);
+            return acacia_save_read_native(slot_ptr, slot_len, out_buf, buf_len, out_written, out_data_version);
         }
         finally
         {
@@ -35038,7 +35038,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PERSISTENCE
-    /// <summary>List occupied save slots as UTF-8 JSON.</summary>
+    /// <summary>List occupied save slots in name order, encoded little-endian with their metadata and thumbnails.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_save_list_slots")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_save_list_slots_native(IntPtr out_buf, uint buf_len, IntPtr out_written);
@@ -35062,21 +35062,21 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PERSISTENCE
-    /// <summary>Delete a save slot if present.</summary>
+    /// <summary>Delete a named save slot if present.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_save_delete_slot")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_save_delete_slot_native(uint slot_index);
+    private static partial StatusCode acacia_save_delete_slot_native(IntPtr slot_ptr, uint slot_len);
 
-    internal static StatusCode acacia_save_delete_slot(uint slot_index)
+    internal static StatusCode acacia_save_delete_slot(IntPtr slot_ptr, uint slot_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_save_delete_slot_native(slot_index);
+            return acacia_save_delete_slot_native(slot_ptr, slot_len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_save_delete_slot_native(slot_index);
+            return acacia_save_delete_slot_native(slot_ptr, slot_len);
         }
         finally
         {
@@ -35086,21 +35086,21 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PERSISTENCE
-    /// <summary>Check whether a save slot exists.</summary>
+    /// <summary>Check whether a named save slot exists.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_save_exists")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_save_exists_native(uint slot_index, IntPtr out_exists);
+    private static partial StatusCode acacia_save_exists_native(IntPtr slot_ptr, uint slot_len, IntPtr out_exists);
 
-    internal static StatusCode acacia_save_exists(uint slot_index, IntPtr out_exists)
+    internal static StatusCode acacia_save_exists(IntPtr slot_ptr, uint slot_len, IntPtr out_exists)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_save_exists_native(slot_index, out_exists);
+            return acacia_save_exists_native(slot_ptr, slot_len, out_exists);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_save_exists_native(slot_index, out_exists);
+            return acacia_save_exists_native(slot_ptr, slot_len, out_exists);
         }
         finally
         {
@@ -35113,18 +35113,18 @@ internal static partial class NativeMethods
     /// <summary>Start an asynchronous save slot write and return an operation handle.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_save_write_async")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial ulong acacia_save_write_async_native(uint slot_index, IntPtr data, uint data_len, IntPtr metadata_keys, IntPtr metadata_values, uint metadata_count);
+    private static partial ulong acacia_save_write_async_native(IntPtr slot_ptr, uint slot_len, IntPtr data, uint data_len, int data_version, IntPtr metadata_keys, IntPtr metadata_values, uint metadata_count, uint thumbnail_width, uint thumbnail_height, IntPtr thumbnail_pixels, uint thumbnail_len);
 
-    internal static ulong acacia_save_write_async(uint slot_index, IntPtr data, uint data_len, IntPtr metadata_keys, IntPtr metadata_values, uint metadata_count)
+    internal static ulong acacia_save_write_async(IntPtr slot_ptr, uint slot_len, IntPtr data, uint data_len, int data_version, IntPtr metadata_keys, IntPtr metadata_values, uint metadata_count, uint thumbnail_width, uint thumbnail_height, IntPtr thumbnail_pixels, uint thumbnail_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_save_write_async_native(slot_index, data, data_len, metadata_keys, metadata_values, metadata_count);
+            return acacia_save_write_async_native(slot_ptr, slot_len, data, data_len, data_version, metadata_keys, metadata_values, metadata_count, thumbnail_width, thumbnail_height, thumbnail_pixels, thumbnail_len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_save_write_async_native(slot_index, data, data_len, metadata_keys, metadata_values, metadata_count);
+            return acacia_save_write_async_native(slot_ptr, slot_len, data, data_len, data_version, metadata_keys, metadata_values, metadata_count, thumbnail_width, thumbnail_height, thumbnail_pixels, thumbnail_len);
         }
         finally
         {
@@ -35137,18 +35137,18 @@ internal static partial class NativeMethods
     /// <summary>Start an asynchronous save slot read and return an operation handle.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_save_read_async")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial ulong acacia_save_read_async_native(uint slot_index);
+    private static partial ulong acacia_save_read_async_native(IntPtr slot_ptr, uint slot_len);
 
-    internal static ulong acacia_save_read_async(uint slot_index)
+    internal static ulong acacia_save_read_async(IntPtr slot_ptr, uint slot_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_save_read_async_native(slot_index);
+            return acacia_save_read_async_native(slot_ptr, slot_len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_save_read_async_native(slot_index);
+            return acacia_save_read_async_native(slot_ptr, slot_len);
         }
         finally
         {
@@ -35185,18 +35185,18 @@ internal static partial class NativeMethods
     /// <summary>Start an asynchronous save slot deletion and return an operation handle.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_save_delete_slot_async")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial ulong acacia_save_delete_slot_async_native(uint slot_index);
+    private static partial ulong acacia_save_delete_slot_async_native(IntPtr slot_ptr, uint slot_len);
 
-    internal static ulong acacia_save_delete_slot_async(uint slot_index)
+    internal static ulong acacia_save_delete_slot_async(IntPtr slot_ptr, uint slot_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_save_delete_slot_async_native(slot_index);
+            return acacia_save_delete_slot_async_native(slot_ptr, slot_len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_save_delete_slot_async_native(slot_index);
+            return acacia_save_delete_slot_async_native(slot_ptr, slot_len);
         }
         finally
         {
@@ -35209,18 +35209,18 @@ internal static partial class NativeMethods
     /// <summary>Start an asynchronous save slot existence check and return an operation handle.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_save_exists_async")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial ulong acacia_save_exists_async_native(uint slot_index);
+    private static partial ulong acacia_save_exists_async_native(IntPtr slot_ptr, uint slot_len);
 
-    internal static ulong acacia_save_exists_async(uint slot_index)
+    internal static ulong acacia_save_exists_async(IntPtr slot_ptr, uint slot_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_save_exists_async_native(slot_index);
+            return acacia_save_exists_async_native(slot_ptr, slot_len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_save_exists_async_native(slot_index);
+            return acacia_save_exists_async_native(slot_ptr, slot_len);
         }
         finally
         {
@@ -35281,18 +35281,18 @@ internal static partial class NativeMethods
     /// <summary>Take a completed save async operation result.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_save_async_take")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_save_async_take_native(ulong handle, IntPtr out_buf, uint buf_len, IntPtr out_written, IntPtr out_schema_version, IntPtr out_bool);
+    private static partial StatusCode acacia_save_async_take_native(ulong handle, IntPtr out_buf, uint buf_len, IntPtr out_written, IntPtr out_data_version, IntPtr out_bool);
 
-    internal static StatusCode acacia_save_async_take(ulong handle, IntPtr out_buf, uint buf_len, IntPtr out_written, IntPtr out_schema_version, IntPtr out_bool)
+    internal static StatusCode acacia_save_async_take(ulong handle, IntPtr out_buf, uint buf_len, IntPtr out_written, IntPtr out_data_version, IntPtr out_bool)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_save_async_take_native(handle, out_buf, buf_len, out_written, out_schema_version, out_bool);
+            return acacia_save_async_take_native(handle, out_buf, buf_len, out_written, out_data_version, out_bool);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_save_async_take_native(handle, out_buf, buf_len, out_written, out_schema_version, out_bool);
+            return acacia_save_async_take_native(handle, out_buf, buf_len, out_written, out_data_version, out_bool);
         }
         finally
         {

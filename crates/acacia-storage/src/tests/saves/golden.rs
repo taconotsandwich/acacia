@@ -45,14 +45,16 @@ fn assert_fixture(path: &Path, actual: &[u8]) -> Vec<u8> {
     expected
 }
 
+// The C# `GoldenSave`, whose type has no version, with a two-pixel thumbnail.
 fn golden_document() -> SaveDocument {
     SaveDocument {
-        schema_version: SAVE_SCHEMA,
+        data_version: 0,
         timestamp_unix_seconds: 1_700_000_000,
         metadata: BTreeMap::from([
             ("chapter".to_owned(), "2".to_owned()),
             ("character".to_owned(), "Ar\u{ed}a".to_owned()),
         ]),
+        thumbnail: Some(SaveThumbnail::new(2, 1, vec![255, 0, 0, 255, 0, 128, 255, 64]).unwrap()),
         data: fs::read(payload_path()).unwrap(),
     }
 }
@@ -111,8 +113,10 @@ fn save_payload_fixture_is_the_golden_tree() {
 fn save_document_encodes_to_its_fixture() {
     let expected = assert_fixture(&fixture_path(), &encode_document(&golden_document()).unwrap());
 
-    // Magic, format, schema, then the i64 timestamp.
+    // Magic, format, data version, then the i64 timestamp and the metadata
+    // count.
     assert_eq!(&expected[0..4], b"ACSV");
+    assert_eq!(&expected[8..12], &0u32.to_le_bytes());
     assert_eq!(&expected[12..20], &1_700_000_000i64.to_le_bytes());
     assert_eq!(&expected[20..24], &2u32.to_le_bytes());
 }
@@ -126,12 +130,14 @@ fn save_fixture_decodes_to_the_golden_document() {
 }
 
 // The application-owned version-one `MasterSave` tree, with its version
-// explicitly stamped. The C# suite extracts and upgrades it.
+// explicitly stamped in the tree and as the slot's data version. The C# suite
+// extracts and upgrades it.
 fn master_save_v1_document() -> SaveDocument {
     SaveDocument {
-        schema_version: SAVE_SCHEMA,
+        data_version: 1,
         timestamp_unix_seconds: 1_690_000_000,
         metadata: BTreeMap::from([("chapter".to_owned(), "1".to_owned())]),
+        thumbnail: None,
         data: fs::read(master_save_v1_payload_path()).unwrap(),
     }
 }
@@ -143,6 +149,8 @@ fn master_save_v1_document_holds_the_version_one_tree() {
         &encode_document(&master_save_v1_document()).unwrap(),
     );
 
+    // The data version follows the magic and the format.
+    assert_eq!(&expected[8..12], &1u32.to_le_bytes());
     let document = decode_document(&expected).unwrap();
     assert_eq!(document, master_save_v1_document());
     let tree = decode_table(&document.data).unwrap();

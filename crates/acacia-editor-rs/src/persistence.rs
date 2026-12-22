@@ -108,16 +108,16 @@ impl SaveBrowser {
         }))
     }
 
-    /// Asynchronously read and decode save slot `slot_index` as `T`.
+    /// Asynchronously read and decode the save slot named `slot` as `T`.
     pub fn inspect_async<T: TreeObject + Send + 'static>(
         save_system: &SaveSystem,
-        slot_index: u32,
+        slot: &str,
     ) -> Result<SaveTask<SaveReadResult<T>>, PersistenceError> {
-        save_system.read_async::<T>(slot_index)
+        save_system.read_async::<T>(slot)
     }
 
-    /// Asynchronously delete save slot `slot_index`.
-    pub fn delete_slot_async(save_system: &SaveSystem, slot_index: u32) -> Result<SaveTask<()>, PersistenceError> {
-        save_system.delete_slot_async(slot_index)
+    /// Asynchronously delete the save slot named `slot`.
+    pub fn delete_slot_async(save_system: &SaveSystem, slot: &str) -> Result<SaveTask<()>, PersistenceError> {
+        save_system.delete_slot_async(slot)
     }
 }

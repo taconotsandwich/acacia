@@ -115,14 +115,14 @@ internal sealed class NativeSaveOperation : IContinuation, IExceptionContinuatio
     private unsafe NativeSaveResult TakeResult()
     {
         uint required = 0;
-        uint schemaVersion = 0;
+        int dataVersion = 0;
         byte boolValue = 0;
         StatusCode status = global::Acacia.Engine.NativeMethods.acacia_save_async_take(
             _handle,
             IntPtr.Zero,
             0,
             (IntPtr)(&required),
-            (IntPtr)(&schemaVersion),
+            (IntPtr)(&dataVersion),
             (IntPtr)(&boolValue)
         );
 
@@ -141,7 +141,7 @@ internal sealed class NativeSaveOperation : IContinuation, IExceptionContinuatio
             return new NativeSaveResult(
                 true,
                 Array.Empty<byte>(),
-                checked((int)schemaVersion),
+                dataVersion,
                 SaveSystem.ReadNativeBoolByte(boolValue, "save async result")
             );
         }
@@ -154,7 +154,7 @@ internal sealed class NativeSaveOperation : IContinuation, IExceptionContinuatio
                 (IntPtr)ptr,
                 required,
                 (IntPtr)(&required),
-                (IntPtr)(&schemaVersion),
+                (IntPtr)(&dataVersion),
                 (IntPtr)(&boolValue)
             );
         }
@@ -175,7 +175,7 @@ internal sealed class NativeSaveOperation : IContinuation, IExceptionContinuatio
         return new NativeSaveResult(
             true,
             bytes,
-            checked((int)schemaVersion),
+            dataVersion,
             SaveSystem.ReadNativeBoolByte(boolValue, "save async result")
         );
     }

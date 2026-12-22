@@ -32,7 +32,7 @@ public class PersistenceTests
         save.quests.Add(dragon);
         save.quests.Add(dragon);
 
-        TestSave loaded = SaveSystem.Decode<TestSave>(SaveSystem.Encode(save));
+        TestSave loaded = SaveSystem.Decode<TestSave>(SaveSystem.Encode(save, out _));
 
         Assert.Equal("forest", loaded.level);
         Assert.Equal((80, 42.25), (loaded.stats.health, loaded.stats.xp));
@@ -50,7 +50,7 @@ public class PersistenceTests
     {
         SaveSystem.Register<TestSave>();
 
-        TestSave loaded = SaveSystem.Decode<TestSave>(SaveSystem.Encode(new TestSave { level = "camp" }));
+        TestSave loaded = SaveSystem.Decode<TestSave>(SaveSystem.Encode(new TestSave { level = "camp" }, out _));
 
         Assert.Equal(("camp", Quaternion.Identity), (loaded.level, loaded.facing));
     }
@@ -127,21 +127,99 @@ public class PersistenceTests
     public void SaveSystem_Rejects_Invalid_AutoSave_Config()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            SaveSystem.ConfigureAutoSave(new AutoSaveConfig<TestSave> { IntervalSeconds = 0f })
+            SaveSystem.ConfigureAutoSave(new AutoSaveConfig<TestSave> { Slot = "autosave", IntervalSeconds = 0f })
         );
         Assert.Throws<ArgumentNullException>(() =>
-            SaveSystem.ConfigureAutoSave(new AutoSaveConfig<TestSave> { IntervalSeconds = 1f })
+            SaveSystem.ConfigureAutoSave(new AutoSaveConfig<TestSave> { Slot = "autosave", IntervalSeconds = 1f })
+        );
+        Assert.Throws<ArgumentNullException>(() =>
+            SaveSystem.ConfigureAutoSave(
+                new AutoSaveConfig<TestSave> { Slot = null!, DataFactory = static () => new TestSave() }
+            )
         );
         SaveSystem.ConfigureAutoSave<TestSave>(null);
     }
 
     [Fact]
-    public void SaveSystem_Accepts_Only_Current_Schema()
+    public void Save_RecordsTheDataVersionItsTypeWrites()
     {
-        SaveSystem.RequireSaveSchema(SaveSystem.SaveSchema);
-        const int unsupported = SaveSystem.SaveSchema + 1;
-        var error = Assert.Throws<InvalidOperationException>(() => SaveSystem.RequireSaveSchema(unsupported));
-        Assert.Equal($"Save data: unsupported version {unsupported}; expected {SaveSystem.SaveSchema}.", error.Message);
+        SaveSystem.Register<TestSave>();
+        SaveSystem.Register<TestVersionedSave>();
+
+        _ = SaveSystem.Encode(new TestSave(), out int unversioned);
+        _ = SaveSystem.Encode(new TestVersionedSave(), out int versioned);
+
+        Assert.Equal((0, 3), (unversioned, versioned));
+    }
+
+    [Fact]
+    public void SaveThumbnail_KeepsACopyOfExactlyItsPixels()
+    {
+        byte[] pixels = { 1, 2, 3, 4, 5, 6, 7, 8 };
+        var thumbnail = new SaveThumbnail(2, 1, pixels);
+        pixels[0] = 99;
+
+        Assert.Equal((2, 1), (thumbnail.Width, thumbnail.Height));
+        Assert.Equal(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 }, thumbnail.Pixels.ToArray());
+        var error = Assert.Throws<ArgumentException>(() => new SaveThumbnail(1, 1, new byte[3]));
+        Assert.StartsWith("A 1x1 save thumbnail holds 4 RGBA8 bytes, found 3.", error.Message);
+        Assert.Throws<ArgumentOutOfRangeException>(() => new SaveThumbnail(0, 1, Array.Empty<byte>()));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new SaveThumbnail(1, -1, Array.Empty<byte>()));
+        Assert.Throws<ArgumentNullException>(() => new SaveThumbnail(1, 1, null!));
+    }
+
+    [Fact]
+    public void SaveThumbnail_FitAveragesEachBoxAndKeepsTheAspect()
+    {
+        // A 4x2 image: the left half 0 and 10, the right half 100 and 200, alpha 255.
+        byte[] pixels = new byte[4 * 2 * 4];
+        byte[] values = { 0, 10, 100, 200, 10, 0, 200, 100 };
+        for (int i = 0; i < values.Length; i++)
+        {
+            pixels[(i * 4) + 0] = values[i];
+            pixels[(i * 4) + 1] = values[i];
+            pixels[(i * 4) + 2] = values[i];
+            pixels[(i * 4) + 3] = 255;
+        }
+
+        SaveThumbnail fitted = SaveThumbnail.Fit(4, 2, pixels, 2, 2);
+
+        Assert.Equal((2, 1), (fitted.Width, fitted.Height));
+        // (0 + 10 + 10 + 0) / 4 = 5; (100 + 200 + 200 + 100) / 4 = 150.
+        Assert.Equal(new byte[] { 5, 5, 5, 255, 150, 150, 150, 255 }, fitted.Pixels.ToArray());
+    }
+
+    [Fact]
+    public void SaveThumbnail_FitKeepsAnImageThatAlreadyFitsAndRoundsTheMean()
+    {
+        byte[] small = { 1, 2, 3, 4 };
+        SaveThumbnail kept = SaveThumbnail.Fit(1, 1, small, 8, 8);
+        Assert.Equal((1, 1), (kept.Width, kept.Height));
+        Assert.Equal(small, kept.Pixels.ToArray());
+
+        // Two pixels 0 and 3 average to 1.5, which rounds half up to 2.
+        byte[] pair = { 0, 0, 0, 0, 3, 3, 3, 3 };
+        SaveThumbnail halved = SaveThumbnail.Fit(2, 1, pair, 1, 1);
+        Assert.Equal(new byte[] { 2, 2, 2, 2 }, halved.Pixels.ToArray());
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => SaveThumbnail.Fit(1, 1, small, 0, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => SaveThumbnail.Fit(1, 1, small, 1, 0));
+    }
+
+    [Fact]
+    public void SaveMetadata_StoresPlayTimeBesideTheCustomPairsAndNotTheThumbnail()
+    {
+        var metadata = new SaveMetadata
+        {
+            Custom = { ["chapter"] = "3" },
+            PlaytimeSeconds = 12.5f,
+            Thumbnail = new SaveThumbnail(1, 1, new byte[4]),
+        };
+
+        Assert.Equal(
+            new Dictionary<string, string> { ["chapter"] = "3", ["playtime_seconds"] = "12.5" },
+            metadata.ToNativeDictionary()
+        );
     }
 
     [Serializable]
@@ -156,6 +234,12 @@ public class PersistenceTests
 
         [Reference]
         public List<ITestQuest?> quests = new();
+    }
+
+    [Serializable, Version(3)]
+    internal sealed class TestVersionedSave
+    {
+        public int score;
     }
 
     [Serializable]

@@ -263,11 +263,11 @@ mod script_seam {
     use std::sync::Arc;
 
     use acacia_core::{
-        OptionsChangedHandle, PersistenceError, PersistenceTypeSchema, RawAutoSaveConfig, SaveDocument, SaveSlotInfo,
-        SaveStorageStatus, SaveTask,
+        OptionsChangedHandle, PersistenceError, PersistenceTypeSchema, RawAutoSaveConfig, SaveDocument, SavePayload,
+        SaveSlotInfo, SaveStorageStatus, SaveTask,
     };
     use acacia_ecs::World;
-    use acacia_script_host::ctx::{MetadataPairs, PersistenceSeam, PersistenceStore, RawOptionsChangedHandler};
+    use acacia_script_host::ctx::{PersistenceSeam, PersistenceStore, RawOptionsChangedHandler};
     use acacia_storage::{Options, PersistenceRegistry, SaveSystem};
 
     /// The world's store as Rust scripts reach it: its saves, the options and
@@ -279,19 +279,19 @@ mod script_seam {
     }
 
     impl PersistenceStore for ScriptStore {
-        fn write_save(&self, slot: u32, data: Vec<u8>, metadata: MetadataPairs) -> Result<(), PersistenceError> {
-            self.saves.write_raw(slot, data, metadata).map(drop)
+        fn write_save(&self, slot: &str, payload: SavePayload) -> Result<(), PersistenceError> {
+            self.saves.write_raw(slot, payload).map(drop)
         }
 
-        fn read_save(&self, slot: u32) -> Result<Option<SaveDocument>, PersistenceError> {
+        fn read_save(&self, slot: &str) -> Result<Option<SaveDocument>, PersistenceError> {
             self.saves.read_raw(slot)
         }
 
-        fn save_exists(&self, slot: u32) -> Result<bool, PersistenceError> {
+        fn save_exists(&self, slot: &str) -> Result<bool, PersistenceError> {
             self.saves.exists(slot)
         }
 
-        fn delete_slot(&self, slot: u32) -> Result<(), PersistenceError> {
+        fn delete_slot(&self, slot: &str) -> Result<(), PersistenceError> {
             self.saves.delete_slot(slot)
         }
 
@@ -307,16 +307,11 @@ mod script_seam {
             self.saves.configure_auto_save_raw(config)
         }
 
-        fn write_save_async(
-            &self,
-            slot: u32,
-            data: Vec<u8>,
-            metadata: MetadataPairs,
-        ) -> Result<SaveTask<()>, PersistenceError> {
-            self.saves.write_raw_async(slot, data, metadata)
+        fn write_save_async(&self, slot: &str, payload: SavePayload) -> Result<SaveTask<()>, PersistenceError> {
+            self.saves.write_raw_async(slot, payload)
         }
 
-        fn read_save_async(&self, slot: u32) -> Result<SaveTask<Option<SaveDocument>>, PersistenceError> {
+        fn read_save_async(&self, slot: &str) -> Result<SaveTask<Option<SaveDocument>>, PersistenceError> {
             self.saves.read_raw_async(slot)
         }
 
@@ -324,11 +319,11 @@ mod script_seam {
             self.saves.list_slots_async()
         }
 
-        fn exists_async(&self, slot: u32) -> Result<SaveTask<bool>, PersistenceError> {
+        fn exists_async(&self, slot: &str) -> Result<SaveTask<bool>, PersistenceError> {
             self.saves.exists_async(slot)
         }
 
-        fn delete_slot_async(&self, slot: u32) -> Result<SaveTask<()>, PersistenceError> {
+        fn delete_slot_async(&self, slot: &str) -> Result<SaveTask<()>, PersistenceError> {
             self.saves.delete_slot_async(slot)
         }
 

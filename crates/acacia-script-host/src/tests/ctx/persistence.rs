@@ -15,12 +15,12 @@ use acacia_ecs::{Entity, World, WorldAccess};
 use acacia_tree::{Table, TreeError, TreeObject, TreeReader, TreeWriter};
 
 use crate::ctx::{
-    AutoSaveConfig, MetadataPairs, OptionsChangedHandle, OptionsType, PersistenceError, PersistenceFieldSchema,
-    PersistenceSeam, PersistenceStore, PersistenceTypeSchema, RawAutoSaveConfig, RawOptionsChangedHandler,
-    SaveDocument, SaveMetadata, SaveReadResult, SaveSlotInfo, SaveStorageStatus, SaveTask, ScriptCtx, ScriptSeams,
+    AutoSaveConfig, OptionsChangedHandle, OptionsType, PersistenceError, PersistenceFieldSchema, PersistenceSeam,
+    PersistenceStore, PersistenceTypeSchema, RawAutoSaveConfig, RawOptionsChangedHandler, SaveDocument, SaveMetadata,
+    SavePayload, SaveReadResult, SaveSlotInfo, SaveStorageStatus, SaveTask, SaveThumbnail, ScriptCtx, ScriptSeams,
 };
 
-/// An options and save type with one stored field.
+/// An options and save type with one stored field, at version 2.
 #[derive(Debug, PartialEq)]
 struct Volume {
     level: i64,
@@ -38,6 +38,7 @@ impl TreeObject for Volume {
     const NAME: &'static str = "Game.Settings.Volume";
     const KEYS: &'static [&'static str] = &["level"];
     const FIELDS: &'static [(&'static str, &'static str)] = &[("level", "i64")];
+    const VERSION: i32 = 2;
 
     fn write_fields(&mut self, writer: &mut TreeWriter) -> Result<Table, TreeError> {
         let mut table = Table::new();
@@ -68,7 +69,7 @@ impl OptionsType for Volume {}
 /// saved options type calls its listeners on the saving thread.
 #[derive(Default)]
 struct MemoryStore {
-    slots: Mutex<BTreeMap<u32, SaveDocument>>,
+    slots: Mutex<BTreeMap<String, SaveDocument>>,
     options: Mutex<BTreeMap<u64, Vec<u8>>>,
     listeners: Mutex<Vec<(u64, OptionsChangedHandle, RawOptionsChangedHandler)>>,
     next_handle: AtomicU64,
@@ -78,27 +79,28 @@ struct MemoryStore {
 }
 
 impl PersistenceStore for MemoryStore {
-    fn write_save(&self, slot: u32, data: Vec<u8>, metadata: MetadataPairs) -> Result<(), PersistenceError> {
+    fn write_save(&self, slot: &str, payload: SavePayload) -> Result<(), PersistenceError> {
         let document = SaveDocument {
-            schema_version: 1,
+            data_version: payload.data_version,
             timestamp_unix_seconds: 0,
-            metadata,
-            data,
+            metadata: payload.metadata,
+            thumbnail: payload.thumbnail,
+            data: payload.data,
         };
-        self.slots.lock().unwrap().insert(slot, document);
+        self.slots.lock().unwrap().insert(slot.to_owned(), document);
         Ok(())
     }
 
-    fn read_save(&self, slot: u32) -> Result<Option<SaveDocument>, PersistenceError> {
-        Ok(self.slots.lock().unwrap().get(&slot).cloned())
+    fn read_save(&self, slot: &str) -> Result<Option<SaveDocument>, PersistenceError> {
+        Ok(self.slots.lock().unwrap().get(slot).cloned())
     }
 
-    fn save_exists(&self, slot: u32) -> Result<bool, PersistenceError> {
-        Ok(self.slots.lock().unwrap().contains_key(&slot))
+    fn save_exists(&self, slot: &str) -> Result<bool, PersistenceError> {
+        Ok(self.slots.lock().unwrap().contains_key(slot))
     }
 
-    fn delete_slot(&self, slot: u32) -> Result<(), PersistenceError> {
-        self.slots.lock().unwrap().remove(&slot);
+    fn delete_slot(&self, slot: &str) -> Result<(), PersistenceError> {
+        self.slots.lock().unwrap().remove(slot);
         Ok(())
     }
 
@@ -108,12 +110,12 @@ impl PersistenceStore for MemoryStore {
             .lock()
             .unwrap()
             .iter()
-            .map(|(&slot_index, document)| SaveSlotInfo {
-                slot_index,
-                schema_version: document.schema_version,
+            .map(|(name, document)| SaveSlotInfo {
+                name: name.clone(),
+                data_version: document.data_version,
                 timestamp: document.timestamp_unix_seconds,
                 playtime_seconds: None,
-                thumbnail_path: None,
+                thumbnail: document.thumbnail.clone(),
                 custom_metadata: document.metadata.clone(),
             })
             .collect())
@@ -128,16 +130,11 @@ impl PersistenceStore for MemoryStore {
         Ok(())
     }
 
-    fn write_save_async(
-        &self,
-        slot: u32,
-        data: Vec<u8>,
-        metadata: MetadataPairs,
-    ) -> Result<SaveTask<()>, PersistenceError> {
-        Ok(SaveTask::ready(self.write_save(slot, data, metadata)))
+    fn write_save_async(&self, slot: &str, payload: SavePayload) -> Result<SaveTask<()>, PersistenceError> {
+        Ok(SaveTask::ready(self.write_save(slot, payload)))
     }
 
-    fn read_save_async(&self, slot: u32) -> Result<SaveTask<Option<SaveDocument>>, PersistenceError> {
+    fn read_save_async(&self, slot: &str) -> Result<SaveTask<Option<SaveDocument>>, PersistenceError> {
         Ok(SaveTask::ready(self.read_save(slot)))
     }
 
@@ -145,11 +142,11 @@ impl PersistenceStore for MemoryStore {
         Ok(SaveTask::ready(self.list_slots()))
     }
 
-    fn exists_async(&self, slot: u32) -> Result<SaveTask<bool>, PersistenceError> {
+    fn exists_async(&self, slot: &str) -> Result<SaveTask<bool>, PersistenceError> {
         Ok(SaveTask::ready(self.save_exists(slot)))
     }
 
-    fn delete_slot_async(&self, slot: u32) -> Result<SaveTask<()>, PersistenceError> {
+    fn delete_slot_async(&self, slot: &str) -> Result<SaveTask<()>, PersistenceError> {
         Ok(SaveTask::ready(self.delete_slot(slot)))
     }
 
@@ -257,6 +254,10 @@ fn volume_schema() -> PersistenceTypeSchema {
     )
 }
 
+fn thumbnail() -> SaveThumbnail {
+    SaveThumbnail::new(1, 1, vec![10, 20, 30, 255]).unwrap()
+}
+
 #[test]
 fn a_save_system_from_a_callback_saves_and_reads_on_another_thread() {
     let store = Arc::new(MemoryStore::default());
@@ -264,32 +265,66 @@ fn a_save_system_from_a_callback_saves_and_reads_on_another_thread() {
     let saves = in_callback(&world, HELD, |ctx| ctx.save_system());
     let metadata = SaveMetadata {
         custom: BTreeMap::from([("chapter".to_owned(), "2".to_owned())]),
-        ..SaveMetadata::default()
+        playtime_seconds: Some(4.0),
+        thumbnail: Some(thumbnail()),
     };
 
     thread::spawn(move || {
         assert!(saves.get_storage_status().is_available());
         saves.register::<Volume>().unwrap();
-        saves.write(0, &mut Volume { level: 7 }, Some(&metadata)).unwrap();
+        saves
+            .write("slot_0", &mut Volume { level: 7 }, Some(&metadata))
+            .unwrap();
         assert_eq!(
-            saves.read::<Volume>(0),
-            Ok(SaveReadResult::found(Volume { level: 7 }, 1))
+            saves.read::<Volume>("slot_0"),
+            Ok(SaveReadResult::found(Volume { level: 7 }, 2))
         );
-        assert_eq!(saves.read::<Volume>(3), Ok(SaveReadResult::missing()));
-        assert_eq!(saves.read_or_default::<Volume>(3), Ok(Volume::default()));
-        assert_eq!(saves.exists(0), Ok(true));
+        assert_eq!(saves.read::<Volume>("slot_3"), Ok(SaveReadResult::missing()));
+        assert_eq!(saves.read_or_default::<Volume>("slot_3"), Ok(Volume::default()));
+        assert_eq!(saves.exists("slot_0"), Ok(true));
         let slots = saves.list_slots().unwrap();
         let [slot] = &slots[..] else {
             panic!("one slot: {slots:?}");
         };
-        assert_eq!((slot.slot_index, &slot.custom_metadata), (0, &metadata.custom));
-        saves.delete_slot(0).unwrap();
-        assert_eq!(saves.exists(0), Ok(false));
+        let mut pairs = metadata.custom.clone();
+        pairs.insert("playtime_seconds".to_owned(), "4".to_owned());
+        assert_eq!(
+            (
+                slot.name.as_str(),
+                slot.data_version,
+                &slot.custom_metadata,
+                &slot.thumbnail
+            ),
+            ("slot_0", 2, &pairs, &Some(thumbnail()))
+        );
+        saves.delete_slot("slot_0").unwrap();
+        assert_eq!(saves.exists("slot_0"), Ok(false));
     })
     .join()
     .unwrap();
 
     assert_eq!(*store.save_schemas.lock().unwrap(), vec![volume_schema()]);
+}
+
+#[test]
+fn a_negative_play_time_is_refused_before_the_store_sees_the_save() {
+    let store = Arc::new(MemoryStore::default());
+    let world = world_holding(&store);
+    let saves = in_callback(&world, HELD, |ctx| ctx.save_system());
+    let metadata = SaveMetadata {
+        playtime_seconds: Some(-1.0),
+        ..SaveMetadata::default()
+    };
+
+    assert!(matches!(
+        saves.write("slot_0", &mut Volume::default(), Some(&metadata)),
+        Err(PersistenceError::InvalidArgument(_))
+    ));
+    assert!(matches!(
+        saves.write_async("slot_0", &mut Volume::default(), Some(&metadata)),
+        Err(PersistenceError::InvalidArgument(_))
+    ));
+    assert!(store.slots.lock().unwrap().is_empty());
 }
 
 #[test]
@@ -299,13 +334,13 @@ fn async_saves_from_another_thread_hand_back_their_tasks() {
     let saves = in_callback(&world, HELD, |ctx| ctx.save_system());
 
     let tasks = thread::spawn(move || {
-        finished(saves.write_async(1, &mut Volume { level: 9 }, None).unwrap()).unwrap();
+        finished(saves.write_async("slot_1", &mut Volume { level: 9 }, None).unwrap()).unwrap();
         (
-            saves.read_async::<Volume>(1).unwrap(),
-            saves.read_or_default_async::<Volume>(2).unwrap(),
-            saves.exists_async(1).unwrap(),
+            saves.read_async::<Volume>("slot_1").unwrap(),
+            saves.read_or_default_async::<Volume>("slot_2").unwrap(),
+            saves.exists_async("slot_1").unwrap(),
             saves.list_slots_async().unwrap(),
-            saves.delete_slot_async(1).unwrap(),
+            saves.delete_slot_async("slot_1").unwrap(),
             saves,
         )
     })
@@ -313,13 +348,13 @@ fn async_saves_from_another_thread_hand_back_their_tasks() {
     .unwrap();
     let (read, fallback, exists, slots, deleted, saves) = tasks;
 
-    assert_eq!(finished(read), Ok(SaveReadResult::found(Volume { level: 9 }, 1)));
+    assert_eq!(finished(read), Ok(SaveReadResult::found(Volume { level: 9 }, 2)));
     assert_eq!(finished(fallback), Ok(Volume::default()));
     assert_eq!(finished(exists), Ok(true));
     assert_eq!(finished(slots).unwrap().len(), 1);
     finished(deleted).unwrap();
-    assert_eq!(finished(saves.exists_async(1).unwrap()), Ok(false));
-    let missing = finished(saves.read_async::<Volume>(1).unwrap());
+    assert_eq!(finished(saves.exists_async("slot_1").unwrap()), Ok(false));
+    let missing = finished(saves.read_async::<Volume>("slot_1").unwrap());
     assert_eq!(missing, Ok(SaveReadResult::missing()));
 }
 
@@ -381,12 +416,14 @@ fn auto_save_configured_from_another_thread_reaches_the_store() {
     let world = world_holding(&store);
     let saves = in_callback(&world, HELD, |ctx| ctx.save_system());
 
-    let mut config = AutoSaveConfig::new(2, || Volume { level: 4 });
+    let mut config = AutoSaveConfig::new("autosave", || Volume { level: 4 });
     config.interval_seconds = 1.5;
     config.metadata_factory = Some(Box::new(|| {
-        let mut metadata = SaveMetadata::default();
-        metadata.insert("chapter", "4");
-        Some(metadata)
+        Some(SaveMetadata {
+            custom: BTreeMap::from([("chapter".to_owned(), "4".to_owned())]),
+            thumbnail: Some(thumbnail()),
+            ..SaveMetadata::default()
+        })
     }));
     let configure = saves.clone();
     thread::spawn(move || configure.configure_auto_save(Some(config)).unwrap())
@@ -396,11 +433,16 @@ fn auto_save_configured_from_another_thread_reaches_the_store() {
     {
         let mut auto_save = store.auto_save.lock().unwrap();
         let active = auto_save.as_mut().expect("an auto-save");
-        assert_eq!((active.slot_index, active.interval_seconds), (2, 1.5));
-        let (bytes, pairs) = (active.payload_factory)().unwrap();
-        let written: Volume = acacia_tree::read(&bytes, acacia_tree::LoadMode::Strict).unwrap();
+        assert_eq!((active.slot.as_str(), active.interval_seconds), ("autosave", 1.5));
+        let payload = (active.payload_factory)().unwrap();
+        let written: Volume = acacia_tree::read(&payload.data, acacia_tree::LoadMode::Strict).unwrap();
         assert_eq!(written, Volume { level: 4 });
-        assert_eq!(pairs, BTreeMap::from([("chapter".to_owned(), "4".to_owned())]));
+        assert_eq!(payload.data_version, 2);
+        assert_eq!(
+            payload.metadata,
+            BTreeMap::from([("chapter".to_owned(), "4".to_owned())])
+        );
+        assert_eq!(payload.thumbnail, Some(thumbnail()));
     }
     assert_eq!(*store.save_schemas.lock().unwrap(), vec![volume_schema()]);
 
@@ -432,20 +474,20 @@ fn handles_without_a_store_answer_every_call_with_why() {
         assert_eq!(status.detail, expected.to_string());
         let answers = [
             why(saves.register::<Volume>()),
-            why(saves.write(0, &mut Volume::default(), None)),
-            why(saves.read::<Volume>(0)),
-            why(saves.read_or_default::<Volume>(0)),
-            why(saves.exists(0)),
-            why(saves.delete_slot(0)),
+            why(saves.write("slot_0", &mut Volume::default(), None)),
+            why(saves.read::<Volume>("slot_0")),
+            why(saves.read_or_default::<Volume>("slot_0")),
+            why(saves.exists("slot_0")),
+            why(saves.delete_slot("slot_0")),
             why(saves.list_slots()),
             why(saves.configure_auto_save::<Volume>(None)),
-            why(saves.configure_auto_save(Some(AutoSaveConfig::new(0, Volume::default)))),
-            why(saves.write_async(0, &mut Volume::default(), None)),
-            why(saves.read_async::<Volume>(0)),
-            why(saves.read_or_default_async::<Volume>(0)),
-            why(saves.exists_async(0)),
+            why(saves.configure_auto_save(Some(AutoSaveConfig::new("autosave", Volume::default)))),
+            why(saves.write_async("slot_0", &mut Volume::default(), None)),
+            why(saves.read_async::<Volume>("slot_0")),
+            why(saves.read_or_default_async::<Volume>("slot_0")),
+            why(saves.exists_async("slot_0")),
             why(saves.list_slots_async()),
-            why(saves.delete_slot_async(0)),
+            why(saves.delete_slot_async("slot_0")),
             why(options.get::<Volume>()),
             why(options.save(&mut Volume::default())),
             why(options.reset::<Volume>()),
@@ -466,7 +508,7 @@ fn handles_without_a_store_answer_every_call_with_why() {
 #[test]
 fn with_views_hands_out_handles_on_the_store_the_seam_finds() {
     PersistenceSeam::unavailable().with_views(|saves, options, registry| {
-        assert_eq!(saves.exists(0), Err(PersistenceError::Unavailable));
+        assert_eq!(saves.exists("slot_0"), Err(PersistenceError::Unavailable));
         assert_eq!(why(options.get::<Volume>()), PersistenceError::Unavailable);
         assert_eq!(why(registry.get_save_schemas()), PersistenceError::Unavailable);
     });

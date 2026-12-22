@@ -1,9 +1,8 @@
-use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use acacia_app::App;
-use acacia_core::PersistenceError;
+use acacia_core::{PersistenceError, SavePayload};
 use acacia_storage::{PersistenceBackend, SaveSystem};
 
 use crate::persistence::install_persistence_resources;
@@ -38,6 +37,13 @@ impl PersistenceBackend for SlowBackend {
     }
 }
 
+fn payload(data: Vec<u8>) -> SavePayload {
+    SavePayload {
+        data,
+        ..SavePayload::default()
+    }
+}
+
 #[test]
 fn shutdown_waits_for_the_writes_scripts_started() {
     let backend = SlowBackend::default();
@@ -46,7 +52,7 @@ fn shutdown_waits_for_the_writes_scripts_started() {
     let mut app = App::new();
     install_persistence_resources(&mut app, save_system.clone());
 
-    drop(save_system.write_raw_async(0, vec![1], BTreeMap::new()).unwrap());
+    drop(save_system.write_raw_async("slot_0", payload(vec![1])).unwrap());
     app.shutdown().unwrap();
 
     assert_eq!(*written.lock().unwrap(), vec!["saves/slot_0.bin".to_owned()]);
@@ -72,12 +78,12 @@ fn failed_writes_are_taken_from_the_store_each_frame_and_at_shutdown() {
     let mut app = App::new();
     install_persistence_resources(&mut app, save_system.clone());
 
-    drop(save_system.write_raw_async(1, vec![1], BTreeMap::new()).unwrap());
+    drop(save_system.write_raw_async("slot_1", payload(vec![1])).unwrap());
     save_system.flush(Duration::from_secs(10)).unwrap();
     app.run_once();
     assert_eq!(save_system.take_failed_writes(), Vec::new());
 
-    drop(save_system.write_raw_async(1, vec![2], BTreeMap::new()).unwrap());
+    drop(save_system.write_raw_async("slot_1", payload(vec![2])).unwrap());
     app.shutdown().unwrap();
     assert_eq!(save_system.take_failed_writes(), Vec::new());
 }
@@ -105,7 +111,7 @@ fn losing_focus_flushes_the_writes_still_queued() {
     let save_system = SaveSystem::new(backend, 2);
     let mut app = app_that_loses_focus(&save_system);
 
-    drop(save_system.write_raw_async(0, vec![1], BTreeMap::new()).unwrap());
+    drop(save_system.write_raw_async("slot_0", payload(vec![1])).unwrap());
     app.world
         .resource_mut::<acacia_app::ApplicationFocus>()
         .set_focused(true);

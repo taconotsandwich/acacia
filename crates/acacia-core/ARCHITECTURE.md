@@ -43,7 +43,7 @@ Package: `acacia-core`. Zone: runtime.
 | `dependency_graph` | `DependencyGraph` over dense indices, with a stable topological order |
 | `hash`, `random` | `const fn` FNV-1a (32 and 64 bit, streaming `Fnv1a64`) and SplitMix64 with 24-bit unit floats |
 | `graphics`, `physics`, `graph`, `cursor`, `compression` | Shared enums: backend and device preferences, `ShaderBackend`, texture and gizmo modes; `BodyType`, `CombineMode`, `PhysicsEventPhase`; graph ports and `DiagnosticSeverity`; `CursorLockMode`; `PackCompression` |
-| `persistence` | `PersistenceError`, `SaveDocument`, `SaveSlotInfo`, `SaveMetadata`, `SaveReadResult`, `SaveStorageAvailability`, `SaveStorageStatus`, `AutoSaveConfig`, `SaveTask`, `OptionsChangedHandle`, `PersistenceFieldSchema`, `PersistenceTypeSchema` |
+| `persistence` | `PersistenceError`, `SaveDocument`, `SavePayload`, `SaveThumbnail`, `SaveSlotInfo`, `SaveMetadata`, `SaveReadResult`, `SaveStorageAvailability`, `SaveStorageStatus`, `AutoSaveConfig`, `RawAutoSaveConfig`, `SaveTask`, `OptionsChangedHandle`, `PersistenceFieldSchema`, `PersistenceTypeSchema`, `validate_slot_name` and `MAX_SLOT_NAME_LEN` |
 | `setting` | `SettingSchema`, `SettingField`, `SettingValueKind`, `SettingValue`, `SettingRange`, `SettingEnumValue`, `SettingBlend`, `SettingOverride<T>`, `SettingBlock`, `SettingError`, `SettingErrorCode`; a field's `former_names` resolve to it on lookup |
 | `playback` | `PlaybackTable` and its handle, owner, result and status types; `src/playback/inspection.rs` holds `PlaybackRow` and `PlaybackHistory` |
 | `engine` | Cross-crate raw FFI/wire conversions (`asset_id_*`, `*_from_u8`, `playback_*_from_raw`, `skin_influence_*`, `save_task_from_handle`) |
@@ -74,6 +74,11 @@ Package: `acacia-core`. Zone: runtime.
 - `SaveTask<T>`: an async save operation's result, polled without
   blocking; dropping it detaches the operation. It is `Sync` for any
   `Send` output, so a script can hold one.
+- Save slots are named: `validate_slot_name` accepts 1 to
+  `MAX_SLOT_NAME_LEN` lowercase ASCII letters, digits, `-` and `_`. A
+  save carries the game's data version, the version of the type it holds,
+  and an optional `SaveThumbnail` of RGBA8 pixels, top row first, whose
+  size `SaveThumbnail::new` checks.
 
 ## Flow
 

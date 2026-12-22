@@ -1,10 +1,10 @@
 use acacia_core::{PersistenceError, SaveDocument, SaveSlotInfo, SaveTask};
-use acacia_ffi_abi::{ArgError, Out, copy_exact, query_out_slice, slice};
+use acacia_ffi_abi::{ArgError, Out, copy_exact, query_out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::handle_tables::AsyncOpTable;
 use acacia_scripting_core::{StatusCode, report};
 
-use super::{map_error_ref, read_metadata, save_system};
+use super::{WriteArgs, encode_slots, map_error_ref, read_slot, save_system};
 
 /// What a finished async save operation hands back.
 enum SaveAsyncValue {
@@ -72,72 +72,74 @@ pub(super) fn track_options_write(write: SaveTask<()>) -> u64 {
 
 /// # Safety
 ///
-/// `data` is null or points to `data_len` readable bytes. `metadata_keys` and
-/// `metadata_values` are each null or point to `metadata_count` pointers, each
-/// to a NUL-terminated UTF-8 string.
+/// `slot_ptr`, `data` and `thumbnail_pixels` are each null or point to
+/// `slot_len`, `data_len` and `thumbnail_len` readable bytes.
+/// `metadata_keys` and `metadata_values` are each null or point to
+/// `metadata_count` pointers, each to a NUL-terminated UTF-8 string.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
+#[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn acacia_save_write_async(
-    slot_index: u32,
+    slot_ptr: *const u8,
+    slot_len: u32,
     data: *const u8,
     data_len: u32,
+    data_version: i32,
     metadata_keys: *const *const u8,
     metadata_values: *const *const u8,
     metadata_count: u32,
+    thumbnail_width: u32,
+    thumbnail_height: u32,
+    thumbnail_pixels: *const u8,
+    thumbnail_len: u32,
 ) -> u64 {
     acacia_ffi_abi::guard(|| {
-        // SAFETY: C# passes `data` as `data_len` readable bytes.
-        let data = match unsafe { slice(data, data_len) } {
-            Ok(data) => data,
-            Err(err) => {
-                report("data", err);
-                return 0;
-            }
+        // SAFETY: C# passes `slot_ptr` as `slot_len` readable bytes.
+        let Ok(slot) = (unsafe { read_slot(slot_ptr, slot_len) }) else {
+            return 0;
         };
-        // SAFETY: C# passes `metadata_keys` as `metadata_count` readable string
-        // pointers.
-        let keys = match unsafe { slice(metadata_keys, metadata_count) } {
-            Ok(keys) => keys,
-            Err(err) => {
-                report("metadata_keys", err);
-                return 0;
-            }
+        let args = WriteArgs {
+            data,
+            data_len,
+            data_version,
+            metadata_keys,
+            metadata_values,
+            metadata_count,
+            thumbnail_width,
+            thumbnail_height,
+            thumbnail_pixels,
+            thumbnail_len,
         };
-        // SAFETY: C# passes `metadata_values` as `metadata_count` readable string
-        // pointers.
-        let values = match unsafe { slice(metadata_values, metadata_count) } {
-            Ok(values) => values,
-            Err(err) => {
-                report("metadata_values", err);
-                return 0;
-            }
-        };
-        // SAFETY: C# passes every metadata key and value as null or as a
-        // NUL-terminated string that outlives this call.
-        let metadata = match unsafe { read_metadata(keys, values) } {
-            Ok(metadata) => metadata,
-            Err(_) => return 0,
+        // SAFETY: C# passes the data, metadata and thumbnail as this
+        // export's contract says.
+        let Ok(payload) = (unsafe { args.payload() }) else {
+            return 0;
         };
 
         let Ok(saves) = save_system() else {
             return 0;
         };
 
-        start_save_async_op(saves.write_raw_async(slot_index, data.to_vec(), metadata), |()| {
-            SaveAsyncValue::Done
-        })
+        start_save_async_op(saves.write_raw_async(slot, payload), |()| SaveAsyncValue::Done)
     })
 }
 
+/// # Safety
+///
+/// `slot_ptr` is null or points to `slot_len` readable bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_save_read_async(slot_index: u32) -> u64 {
+pub unsafe extern "C" fn acacia_save_read_async(slot_ptr: *const u8, slot_len: u32) -> u64 {
     acacia_ffi_abi::guard(|| {
+        // SAFETY: C# passes `slot_ptr` as `slot_len` readable bytes.
+        let Ok(slot) = (unsafe { read_slot(slot_ptr, slot_len) }) else {
+            return 0;
+        };
         let Ok(saves) = save_system() else {
             return 0;
         };
 
-        start_save_async_op(saves.read_raw_async(slot_index), SaveAsyncValue::Document)
+        start_save_async_op(saves.read_raw_async(slot), SaveAsyncValue::Document)
     })
 }
 
@@ -153,27 +155,41 @@ pub extern "C" fn acacia_save_list_slots_async() -> u64 {
     })
 }
 
+/// # Safety
+///
+/// `slot_ptr` is null or points to `slot_len` readable bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_save_delete_slot_async(slot_index: u32) -> u64 {
+pub unsafe extern "C" fn acacia_save_delete_slot_async(slot_ptr: *const u8, slot_len: u32) -> u64 {
     acacia_ffi_abi::guard(|| {
+        // SAFETY: C# passes `slot_ptr` as `slot_len` readable bytes.
+        let Ok(slot) = (unsafe { read_slot(slot_ptr, slot_len) }) else {
+            return 0;
+        };
         let Ok(saves) = save_system() else {
             return 0;
         };
 
-        start_save_async_op(saves.delete_slot_async(slot_index), |()| SaveAsyncValue::Done)
+        start_save_async_op(saves.delete_slot_async(slot), |()| SaveAsyncValue::Done)
     })
 }
 
+/// # Safety
+///
+/// `slot_ptr` is null or points to `slot_len` readable bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_save_exists_async(slot_index: u32) -> u64 {
+pub unsafe extern "C" fn acacia_save_exists_async(slot_ptr: *const u8, slot_len: u32) -> u64 {
     acacia_ffi_abi::guard(|| {
+        // SAFETY: C# passes `slot_ptr` as `slot_len` readable bytes.
+        let Ok(slot) = (unsafe { read_slot(slot_ptr, slot_len) }) else {
+            return 0;
+        };
         let Ok(saves) = save_system() else {
             return 0;
         };
 
-        start_save_async_op(saves.exists_async(slot_index), SaveAsyncValue::Exists)
+        start_save_async_op(saves.exists_async(slot), SaveAsyncValue::Exists)
     })
 }
 
@@ -215,7 +231,7 @@ pub unsafe extern "C" fn acacia_save_async_take(
     out_buf: *mut u8,
     buf_len: u32,
     out_written: Out<'_, u32>,
-    out_schema_version: Out<'_, u32>,
+    out_data_version: Out<'_, i32>,
     out_bool: Out<'_, u8>,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
@@ -228,8 +244,8 @@ pub unsafe extern "C" fn acacia_save_async_take(
         if out_written.is_null() {
             return report("out_written", ArgError::Null { len: None });
         }
-        if out_schema_version.is_null() {
-            return report("out_schema_version", ArgError::Null { len: None });
+        if out_data_version.is_null() {
+            return report("out_data_version", ArgError::Null { len: None });
         }
         if out_bool.is_null() {
             return report("out_bool", ArgError::Null { len: None });
@@ -238,7 +254,7 @@ pub unsafe extern "C" fn acacia_save_async_take(
         enum TakeOutcome {
             Ok {
                 bytes: Vec<u8>,
-                schema_version: u32,
+                data_version: i32,
                 bool_value: u8,
             },
             RemoveWith(StatusCode),
@@ -250,7 +266,7 @@ pub unsafe extern "C" fn acacia_save_async_take(
                 set_last_error("save async operation is still pending");
                 return TakeOutcome::Keep(StatusCode::InvalidArgument);
             };
-            let mut schema_version = 0;
+            let mut data_version = 0;
             let mut bool_value = 0;
             let bytes = match result {
                 Ok(SaveAsyncValue::Done) => Vec::new(),
@@ -262,16 +278,10 @@ pub unsafe extern "C" fn acacia_save_async_take(
                     return TakeOutcome::RemoveWith(StatusCode::ComponentNotFound);
                 }
                 Ok(SaveAsyncValue::Document(Some(document))) => {
-                    schema_version = document.schema_version;
+                    data_version = document.data_version;
                     document.data.clone()
                 }
-                Ok(SaveAsyncValue::Slots(slots)) => match serde_json::to_vec(slots) {
-                    Ok(encoded) => encoded,
-                    Err(error) => {
-                        set_last_error(&format!("failed to serialize save slot list: {error}"));
-                        return TakeOutcome::RemoveWith(StatusCode::InternalError);
-                    }
-                },
+                Ok(SaveAsyncValue::Slots(slots)) => encode_slots(slots),
                 Ok(SaveAsyncValue::Exists(exists)) => {
                     bool_value = u8::from(*exists);
                     Vec::new()
@@ -279,7 +289,7 @@ pub unsafe extern "C" fn acacia_save_async_take(
             };
             TakeOutcome::Ok {
                 bytes,
-                schema_version,
+                data_version,
                 bool_value,
             }
         });
@@ -296,11 +306,11 @@ pub unsafe extern "C" fn acacia_save_async_take(
             }
             Some(TakeOutcome::Ok {
                 bytes,
-                schema_version,
+                data_version,
                 bool_value,
             }) => {
                 out_written.write(bytes.len() as u32);
-                out_schema_version.write(schema_version);
+                out_data_version.write(data_version);
                 out_bool.write(bool_value);
                 if copy_exact(out, &bytes).is_complete() {
                     let _ = SAVE_ASYNC_OPS.remove(handle);

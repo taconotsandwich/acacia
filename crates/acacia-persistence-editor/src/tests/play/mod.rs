@@ -59,7 +59,15 @@ fn play_setup_configures_global_editor_persistence() {
         acacia_binary::Value::Integer(9),
     )]))
     .unwrap();
-    saves.write_raw(0, data, Default::default()).unwrap();
+    saves
+        .write_raw(
+            "slot_0",
+            acacia_storage::SavePayload {
+                data,
+                ..Default::default()
+            },
+        )
+        .unwrap();
 
     assert!(expected_save.exists());
     assert!(
@@ -151,7 +159,13 @@ fn play_setup_protects_saves_as_the_player_does() {
     app.world
         .get_resource::<SaveSystem>()
         .expect("play mode must install explicit persistence")
-        .write_raw(0, data, Default::default())
+        .write_raw(
+            "slot_0",
+            acacia_storage::SavePayload {
+                data,
+                ..Default::default()
+            },
+        )
         .unwrap();
 
     let protection = PersistenceProtection::from_env(
@@ -165,12 +179,12 @@ fn play_setup_protects_saves_as_the_player_does() {
         10,
     );
     let save = protected
-        .read_raw(0)
+        .read_raw("slot_0")
         .unwrap()
         .expect("the save Play wrote must open with the player's protection");
     assert_eq!(decode_table(&save.data).unwrap().get("score"), Some(&Value::Integer(9)));
     assert!(
-        SaveSystem::filesystem(&save_root, 10).read_raw(0).is_err(),
+        SaveSystem::filesystem(&save_root, 10).read_raw("slot_0").is_err(),
         "Play must not write the save unprotected"
     );
 }

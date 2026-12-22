@@ -317,7 +317,7 @@ pub mod rendering3d {
 pub mod persistence {
     pub use acacia_core::script::{
         AutoSaveConfig, PersistenceError, SaveMetadata, SaveReadResult, SaveSlotInfo, SaveStorageAvailability,
-        SaveStorageStatus, SaveTask,
+        SaveStorageStatus, SaveTask, SaveThumbnail,
     };
     #[cfg(feature = "script")]
     pub use acacia_script_rs::script::{Options, OptionsType, SaveSystem};

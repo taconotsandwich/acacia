@@ -34,6 +34,7 @@ pub use crate::SaveSlotInfo;
 pub use crate::SaveStorageAvailability;
 pub use crate::SaveStorageStatus;
 pub use crate::SaveTask;
+pub use crate::SaveThumbnail;
 pub use crate::SettingBlend;
 pub use crate::SettingBlock;
 pub use crate::SettingEnumValue;

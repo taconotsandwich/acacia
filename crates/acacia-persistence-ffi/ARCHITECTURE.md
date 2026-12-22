@@ -19,7 +19,7 @@ Package: `acacia-persistence`. Zone: runtime.
 | `async_ops` | The async save exports: the store's `SaveTask` and then its result, in an `AsyncOpTable` keyed by handle, options writes among them |
 | `options` | `acacia_options_load`, `acacia_options_save`, `acacia_options_poll_changes` |
 | `test_fixtures` | A pinned world whose store keeps its keys in memory, also set for threads with no world bound, with `test-fixtures` |
-| crate root (`src/lib.rs`) | `SaveSystem` and `Options` lookup, the store the runtime sets (`set_store`), error mapping, output buffers, the export table, `register` |
+| crate root (`src/lib.rs`) | `SaveSystem` and `Options` lookup, the store the runtime sets (`set_store`), error mapping, slot names, write arguments and the slot list layout, output buffers, the export table, `register` |
 
 ## Key types
 
@@ -38,15 +38,20 @@ Package: `acacia-persistence`. Zone: runtime.
    the calling thread. With no store to reach, a call reports
    `MissingRequiredComponent`, and an async call returns handle 0, with the
    error in the last-error buffer; an operation the store refuses, such as
-   one on a slot out of range, returns a handle whose take reports the
-   error.
+   one on a slot name it does not accept, returns a handle whose take
+   reports the error.
 3. Output buffers always get the length and get the bytes only when they
    all fit. `acacia_save_async_take` keeps a result its buffer is too
    small for; a complete copy or an error removes it.
 4. `PersistenceError::IO`, `FlushTimedOut` and `WorkerPanicked` map to
    `InternalError`, every other storage error to `InvalidArgument`; an
-   empty slot or options type is `ComponentNotFound`. Slot lists cross as
-   JSON `SaveSlotInfo` records.
+   empty slot or options type is `ComponentNotFound`. A slot name crosses
+   as UTF-8 bytes and a length. A write carries its data version and a
+   thumbnail as width, height and RGBA8 pixels, zero width and height and
+   no pixels for none; a negative data version or a thumbnail whose pixels
+   do not match its size is refused before the store sees it. Slot lists
+   cross in `encode_slots`'s little-endian layout, thumbnails included,
+   which `SaveSystem` in C# reads.
 5. `register` installs `reset_administrative_state`, which drops every
    async operation, as an administrative reset hook. An operation already
    started still runs on its store's worker. The set store is not reset
