@@ -127,7 +127,8 @@ fn the_engine_reads_back_what_the_rows_say() {
     open_rows(&app, &config).unwrap();
 
     let resources = app.world.resources();
-    let state = resources.borrow_mut::<AudioState>().unwrap();
+    let audio = resources.borrow::<Audio>().unwrap();
+    let state = AudioState::of(&audio);
     assert!(resources.borrow_mut::<AudioMixer>().is_some());
     assert_eq!(
         state.secondary_output_names().collect::<Vec<_>>(),
@@ -153,7 +154,7 @@ fn the_engine_reads_back_what_the_rows_say() {
         assert_eq!((device, low, high), (row.device, row.low_gain, row.high_gain));
         assert_eq!(state.haptic_bus_envelope(&row.bus), Some(row.envelope));
     }
-    drop(state);
+    drop(audio);
     assert_eq!(check_rows(&config), Ok(()));
 }
 

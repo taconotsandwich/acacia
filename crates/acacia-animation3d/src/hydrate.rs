@@ -272,7 +272,7 @@ fn report_undecodable(artifacts: &dyn ArtifactReader, id: AssetId, error: &Asset
 }
 
 fn replace_asset_handle<T: Asset + Clone>(handle: &mut Handle<T>, id: AssetId, asset: T) -> bool {
-    if handle.id() == id && acacia_loader::engine::handle_reload_with(&handle, asset.clone()) {
+    if handle.id() == id && acacia_loader::engine::handle_reload_with(handle, asset.clone()) {
         return true;
     }
     let replacement = Handle::new(id);

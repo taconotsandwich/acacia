@@ -12,7 +12,4 @@ ACAAPI007 | Acacia.Api | Disabled | Public C# API has no Rust script-API twin
 ACAAPI008 | Acacia.Api | Disabled | Public Rust script-API item has no C# twin
 ACAAPI009 | Acacia.Api | Disabled | Matched Rust script-seed twin emitted only when AcaciaEmitTwinSeed=true
 ACAAPI010 | Acacia.Api | Disabled | Rust and C# name the same item differently
-ACAAPI011 | Acacia.Api | Disabled | NoRustTwin and NoCSharpTwin need a non-empty reason
-ACAAPI012 | Acacia.Api | Disabled | NoCSharpTwin names no Rust item of this assembly
-ACAAPI013 | Acacia.Api | Disabled | NoCSharpTwin names an item that has a C# twin
-ACAAPI014 | Acacia.Api | Disabled | NoCSharpTwin lists a path twice
+ACAAPI011 | Acacia.Api | Disabled | NoRustTwin needs a non-empty reason

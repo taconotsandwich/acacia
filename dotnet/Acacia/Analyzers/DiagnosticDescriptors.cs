@@ -129,51 +129,13 @@ namespace Acacia.Analyzers
 
         public static readonly DiagnosticDescriptor TwinMarkerNeedsReason = new DiagnosticDescriptor(
             id: "ACAAPI011",
-            title: "NoRustTwin and NoCSharpTwin need a reason",
-            messageFormat: "[{0}] on '{1}' needs a non-empty reason that says why the item has no {2} twin",
+            title: "NoRustTwin needs a reason",
+            messageFormat: "[NoRustTwin] on '{0}' needs a non-empty reason that says why the item has no Rust twin",
             category: Category,
             defaultSeverity: DiagnosticSeverity.Error,
             isEnabledByDefault: false,
-            description: "An item marked [NoRustTwin(\"reason\")] is left out of the Rust twin check, and a "
-                + "Rust item named by [assembly: NoCSharpTwin(\"rust::path\", \"reason\")] is left out of the "
-                + "C# twin check, so the reason must say why the difference is deliberate."
-        );
-
-        public static readonly DiagnosticDescriptor NoCSharpTwinNamesNoItem = new DiagnosticDescriptor(
-            id: "ACAAPI012",
-            title: "NoCSharpTwin names no Rust item of this assembly",
-            messageFormat: "[NoCSharpTwin] names '{0}', which is no Rust script item whose C# twin belongs in "
-                + "assembly '{1}'",
-            category: Category,
-            defaultSeverity: DiagnosticSeverity.Error,
-            isEnabledByDefault: false,
-            description: "The path of a NoCSharpTwin entry must be the Rust crate name with underscores, '::' "
-                + "and the item as ACAAPI008 displays it, and the item must target the assembly that carries "
-                + "the entry. A stale or misplaced entry is an error.",
-            customTags: WellKnownDiagnosticTags.CompilationEnd
-        );
-
-        public static readonly DiagnosticDescriptor NoCSharpTwinHasTwin = new DiagnosticDescriptor(
-            id: "ACAAPI013",
-            title: "NoCSharpTwin names an item that has a C# twin",
-            messageFormat: "[NoCSharpTwin] names '{0}', which has a C# twin in assembly '{1}'; remove the entry",
-            category: Category,
-            defaultSeverity: DiagnosticSeverity.Error,
-            isEnabledByDefault: false,
-            description: "An item that has a C# twin needs no NoCSharpTwin entry, so the entry contradicts "
-                + "the twin check.",
-            customTags: WellKnownDiagnosticTags.CompilationEnd
-        );
-
-        public static readonly DiagnosticDescriptor NoCSharpTwinListedTwice = new DiagnosticDescriptor(
-            id: "ACAAPI014",
-            title: "NoCSharpTwin lists a path twice",
-            messageFormat: "[NoCSharpTwin] lists '{0}' more than once in assembly '{1}'",
-            category: Category,
-            defaultSeverity: DiagnosticSeverity.Error,
-            isEnabledByDefault: false,
-            description: "Each Rust item is named by at most one NoCSharpTwin entry per assembly.",
-            customTags: WellKnownDiagnosticTags.CompilationEnd
+            description: "An item marked [NoRustTwin(\"reason\")] is left out of the Rust twin check, "
+                + "so the reason must say why the difference is deliberate."
         );
     }
 }

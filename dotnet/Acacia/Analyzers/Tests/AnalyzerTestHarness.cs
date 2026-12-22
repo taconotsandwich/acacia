@@ -9,36 +9,38 @@ namespace Acacia.Analyzers.Tests;
 
 internal static class AnalyzerTestHarness
 {
+    public static MetadataReference CreateCompilationReference(
+        string assemblyName,
+        IEnumerable<(string Path, string Source)> files
+    )
+    {
+        var parseOptions = CSharpParseOptions.Default.WithLanguageVersion(LanguageVersion.Preview);
+        SyntaxTree[] trees = files.Select(f => CSharpSyntaxTree.ParseText(f.Source, parseOptions, f.Path)).ToArray();
+        CSharpCompilation compilation = CSharpCompilation.Create(
+            assemblyName,
+            trees,
+            BaseReferences(),
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
+        );
+        return compilation.ToMetadataReference();
+    }
+
     public static async Task<ImmutableArray<Diagnostic>> RunAsync(
         DiagnosticAnalyzer analyzer,
         IEnumerable<(string Path, string Source)> files,
         string assemblyName = "Acacia.Engine",
         string? rustPublicApiTsv = null,
-        IReadOnlyDictionary<string, string>? globalOptions = null
+        IReadOnlyDictionary<string, string>? globalOptions = null,
+        IEnumerable<MetadataReference>? extraReferences = null
     )
     {
         var parseOptions = CSharpParseOptions.Default.WithLanguageVersion(LanguageVersion.Preview);
         SyntaxTree[] trees = files.Select(f => CSharpSyntaxTree.ParseText(f.Source, parseOptions, f.Path)).ToArray();
 
-        var refs = new List<MetadataReference>
+        List<MetadataReference> refs = BaseReferences();
+        if (extraReferences != null)
         {
-            MetadataReference.CreateFromFile(typeof(object).Assembly.Location),
-            MetadataReference.CreateFromFile(typeof(Enumerable).Assembly.Location),
-            MetadataReference.CreateFromFile(
-                typeof(System.Runtime.AssemblyTargetedPatchBandAttribute).Assembly.Location
-            ),
-        };
-        string runtimeDir = Path.GetDirectoryName(typeof(object).Assembly.Location)!;
-        string systemRuntime = Path.Combine(runtimeDir, "System.Runtime.dll");
-        if (File.Exists(systemRuntime))
-        {
-            refs.Add(MetadataReference.CreateFromFile(systemRuntime));
-        }
-
-        string systemCollections = Path.Combine(runtimeDir, "System.Collections.dll");
-        if (File.Exists(systemCollections))
-        {
-            refs.Add(MetadataReference.CreateFromFile(systemCollections));
+            refs.AddRange(extraReferences);
         }
 
         var specificOptions = analyzer.SupportedDiagnostics.ToDictionary(
@@ -67,6 +69,32 @@ internal static class AnalyzerTestHarness
         CompilationWithAnalyzers withAnalyzers = compilation.WithAnalyzers(ImmutableArray.Create(analyzer), options);
 
         return await withAnalyzers.GetAnalyzerDiagnosticsAsync().ConfigureAwait(false);
+    }
+
+    private static List<MetadataReference> BaseReferences()
+    {
+        var refs = new List<MetadataReference>
+        {
+            MetadataReference.CreateFromFile(typeof(object).Assembly.Location),
+            MetadataReference.CreateFromFile(typeof(Enumerable).Assembly.Location),
+            MetadataReference.CreateFromFile(
+                typeof(System.Runtime.AssemblyTargetedPatchBandAttribute).Assembly.Location
+            ),
+        };
+        string runtimeDir = Path.GetDirectoryName(typeof(object).Assembly.Location)!;
+        string systemRuntime = Path.Combine(runtimeDir, "System.Runtime.dll");
+        if (File.Exists(systemRuntime))
+        {
+            refs.Add(MetadataReference.CreateFromFile(systemRuntime));
+        }
+
+        string systemCollections = Path.Combine(runtimeDir, "System.Collections.dll");
+        if (File.Exists(systemCollections))
+        {
+            refs.Add(MetadataReference.CreateFromFile(systemCollections));
+        }
+
+        return refs;
     }
 
     private sealed class InMemoryAdditionalText : AdditionalText

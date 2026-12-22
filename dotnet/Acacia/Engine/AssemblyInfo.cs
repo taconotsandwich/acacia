@@ -1,39 +1,3 @@
 using System.Runtime.CompilerServices;
-using Acacia;
 
 [assembly: DisableRuntimeMarshalling]
-[assembly: NoCSharpTwin("acacia_ecs::component", "C# declares a component as a class, not with a component attribute.")]
-[assembly: NoCSharpTwin(
-    "acacia_ecs::entities",
-    "A Rust derive attribute for entity fields a clone redirects; C# components are plain classes."
-)]
-[assembly: NoCSharpTwin(
-    "acacia_ecs::Component::CLONE",
-    "The Rust Component derive fills in this constant; C# declares components as classes."
-)]
-[assembly: NoCSharpTwin(
-    "acacia_ecs::Component::ENABLEABLE",
-    "The Rust Component derive fills in this constant; C# declares components as classes."
-)]
-[assembly: NoCSharpTwin(
-    "acacia_ecs::Component::name",
-    "The Rust Component derive fills in this method; C# declares components as classes."
-)]
-[assembly: NoCSharpTwin(
-    "acacia_script_rs::OptionsType",
-    "C# marks options types with [Options] and checks registration at run time; Rust needs a trait "
-        + "bound for generic code."
-)]
-[assembly: NoCSharpTwin("acacia_core::SaveTask", "C# awaits a persistence operation; Rust polls its task.")]
-[assembly: NoCSharpTwin(
-    "acacia_core::PersistenceError",
-    "C# throws InvalidOperationException with the native message."
-)]
-[assembly: NoCSharpTwin(
-    "acacia_ui_api::UIEvent::edited",
-    "C# matches InputEvent and reads InputEvent.Property directly."
-)]
-[assembly: NoCSharpTwin(
-    "acacia_ui_api::UIEvent::changed",
-    "C# matches InputEvent with EventType == \"change\" and reads InputEvent.Property directly."
-)]

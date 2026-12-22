@@ -286,8 +286,8 @@ fn a_bank_keeps_every_segment_of_a_playlist_resident() {
     let root = group(SelectionMode::Sequential, segments, 1);
     let id = h.events.create(Arc::new(playlist_of(root))).unwrap();
     for (clip, event) in &handles {
-        acacia_loader::engine::handle_set_missing(&clip);
-        acacia_loader::engine::handle_set_missing(&event);
+        acacia_loader::engine::handle_set_missing(clip);
+        acacia_loader::engine::handle_set_missing(event);
     }
     h.events.start(id, Quantization::Immediate).unwrap();
     assert_eq!(banks.info(bank).unwrap().residency_leases, 1);

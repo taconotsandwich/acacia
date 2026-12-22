@@ -10,6 +10,3 @@ dotnet_diagnostic.ACAAPI007.severity = warning
 dotnet_diagnostic.ACAAPI008.severity = warning
 dotnet_diagnostic.ACAAPI010.severity = error
 dotnet_diagnostic.ACAAPI011.severity = error
-dotnet_diagnostic.ACAAPI012.severity = error
-dotnet_diagnostic.ACAAPI013.severity = error
-dotnet_diagnostic.ACAAPI014.severity = error

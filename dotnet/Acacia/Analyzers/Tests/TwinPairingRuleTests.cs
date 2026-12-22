@@ -563,4 +563,150 @@ public sealed class TwinPairingRuleTests
         Assert.Equal("ACAAPI008", only.Id);
         Assert.Contains("Pipeline::render", only.GetMessage());
     }
+
+    [Fact]
+    public async Task UnmatchedGlamTypesDoNotEmitMissingCSharpTwin()
+    {
+        ImmutableArray<Diagnostic> diags = await RunAsync(
+            Tsv(
+                "glam\tAcacia.Engine\tstruct\tBVec2\t\t\tscript",
+                "glam\tAcacia.Engine\tstruct\tVec3\t\t\tscript",
+                "glam\tAcacia.Engine\tstruct\tQuat\t\t\tscript"
+            ),
+            """
+            namespace Acacia.Engine.Mathematics
+            {
+                public readonly struct BVec2
+                {
+                    public bool X { get; }
+                    public bool Y { get; }
+                }
+            }
+            """
+        );
+
+        Assert.Empty(diags);
+    }
+
+    [Fact]
+    public async Task UnpairedRustErrorTypesSkipMissingCSharpTwinWhileMatchedErrorsStillCheckMembers()
+    {
+        ImmutableArray<Diagnostic> diags = await RunAsync(
+            Tsv(
+                "acacia-core\tAcacia.Engine\tdata_enum\tClockError\t\t\tscript",
+                "acacia-curve\tAcacia.Engine\tenum\tCurveError\t\t\tscript",
+                "acacia-asset\tAcacia.Engine\tstruct\tDigestParseError\t\t\tscript",
+                "acacia-core\tAcacia.Engine\tstruct\tUnmatchedType\t\t\tscript",
+                "acacia-graph\tAcacia.Engine\tdata_enum\tGraphEditorError\t\t\tscript",
+                "acacia-graph\tAcacia.Engine\tvariant\tGraphEditorError\tMissingNode\tunit\tscript",
+                "acacia-graph\tAcacia.Engine\tvariant\tGraphEditorError\tCycleDetected\tunit\tscript"
+            ),
+            """
+            namespace Acacia.Engine;
+            public enum GraphEditorError { MissingNode }
+            """
+        );
+
+        Assert.Equal(2, diags.Length);
+        Assert.Contains(diags, d => d.Id == "ACAAPI008" && d.GetMessage().Contains("'UnmatchedType'"));
+        Assert.Contains(diags, d =>
+            d.Id == "ACAAPI008" && d.GetMessage().Contains("'GraphEditorError::CycleDetected'")
+        );
+    }
+
+    [Fact]
+    public async Task ReferencedScriptFacingAssemblyTwinsSatisfyEditorAndTestingReexports()
+    {
+        MetadataReference engineRef = AnalyzerTestHarness.CreateCompilationReference(
+            "Acacia.Engine",
+            [
+                (
+                    "/repo/dotnet/Acacia/Analyzers/Markers/NoRustTwinAttribute.cs",
+                    """
+                    namespace Acacia;
+                    [System.AttributeUsage(System.AttributeTargets.All)]
+                    internal sealed class NoRustTwinAttribute : System.Attribute
+                    {
+                        public NoRustTwinAttribute(string reason) { }
+                    }
+                    """
+                ),
+                (
+                    "/repo/dotnet/Acacia/Engine/Reexported.cs",
+                    """
+                    namespace Acacia.Engine;
+                    public sealed class Element { }
+                    public sealed class Document { }
+                    public interface ITreeObject { }
+                    [Acacia.NoRustTwin("Generated code calls this in Engine; Editor pairs it via acacia-editor-rs")]
+                    public static class PersistenceRegistry { }
+                    """
+                ),
+            ]
+        );
+        MetadataReference nonScriptRef = AnalyzerTestHarness.CreateCompilationReference(
+            "Other.Library",
+            [
+                (
+                    "/repo/Other/External.cs",
+                    """
+                    namespace Other.Library;
+                    public sealed class ForeignOnly { }
+                    """
+                ),
+            ]
+        );
+
+        ImmutableArray<Diagnostic> editorDiags = await AnalyzerTestHarness.RunAsync(
+            new TwinCheckAnalyzer(),
+            [
+                (
+                    "/repo/dotnet/Acacia/Editor/EditorSample.cs",
+                    """
+                    namespace Acacia.Editor;
+                    public sealed class EditorWindow { }
+                    """
+                ),
+            ],
+            assemblyName: "Acacia.Editor",
+            rustPublicApiTsv: Tsv(
+                "acacia-editor-rs\tAcacia.Editor\tstruct\tEditorWindow\t\t\tscript",
+                "acacia-editor-rs\tAcacia.Editor\tstruct\tElement\t\t\tscript",
+                "acacia-editor-rs\tAcacia.Editor\tstruct\tDocument\t\t\tscript",
+                "acacia-editor-rs\tAcacia.Editor\tstruct\tPersistenceRegistry\t\t\tscript",
+                "acacia-editor-rs\tAcacia.Editor\ttrait\tTreeObject\t\t\tscript",
+                "acacia-editor-rs\tAcacia.Editor\tstruct\tForeignOnly\t\t\tscript",
+                "acacia-editor-rs\tAcacia.Editor\tstruct\tEditorOnlyMissing\t\t\tscript"
+            ),
+            extraReferences: [engineRef, nonScriptRef]
+        );
+
+        Assert.Equal(2, editorDiags.Length);
+        Assert.Contains(editorDiags, d => d.Id == "ACAAPI008" && d.GetMessage().Contains("'ForeignOnly'"));
+        Assert.Contains(editorDiags, d => d.Id == "ACAAPI008" && d.GetMessage().Contains("'EditorOnlyMissing'"));
+
+        ImmutableArray<Diagnostic> testingDiags = await AnalyzerTestHarness.RunAsync(
+            new TwinCheckAnalyzer(),
+            [
+                (
+                    "/repo/dotnet/Acacia/Testing/TestingSample.cs",
+                    """
+                    namespace Acacia.Testing;
+                    public sealed class TestContext { }
+                    """
+                ),
+            ],
+            assemblyName: "Acacia.Testing",
+            rustPublicApiTsv: Tsv(
+                "acacia-test\tAcacia.Testing\tstruct\tTestContext\t\t\tscript",
+                "acacia-test\tAcacia.Testing\tstruct\tElement\t\t\tscript",
+                "acacia-test\tAcacia.Testing\tstruct\tTestOnlyMissing\t\t\tscript"
+            ),
+            extraReferences: [engineRef]
+        );
+
+        Diagnostic only = Assert.Single(testingDiags);
+        Assert.Equal("ACAAPI008", only.Id);
+        Assert.Contains("'TestOnlyMissing'", only.GetMessage());
+    }
 }

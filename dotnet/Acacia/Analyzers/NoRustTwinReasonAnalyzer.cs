@@ -13,9 +13,6 @@ namespace Acacia.Analyzers
         internal static bool IsNoRustTwinMarker(INamedTypeSymbol? type) =>
             type?.ToDisplayString() == "Acacia.NoRustTwinAttribute";
 
-        internal static bool IsNoCSharpTwinMarker(INamedTypeSymbol? type) =>
-            type?.ToDisplayString() == "Acacia.NoCSharpTwinAttribute";
-
         public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
             ImmutableArray.Create(DiagnosticDescriptors.TwinMarkerNeedsReason);
 
@@ -36,8 +33,7 @@ namespace Acacia.Analyzers
                 return;
             }
 
-            bool noCSharpTwin = IsNoCSharpTwinMarker(constructor.ContainingType);
-            if (!noCSharpTwin && !IsNoRustTwinMarker(constructor.ContainingType))
+            if (!IsNoRustTwinMarker(constructor.ContainingType))
             {
                 return;
             }
@@ -56,11 +52,7 @@ namespace Acacia.Analyzers
                 Diagnostic.Create(
                     DiagnosticDescriptors.TwinMarkerNeedsReason,
                     attribute.GetLocation(),
-                    noCSharpTwin ? "NoCSharpTwin" : "NoRustTwin",
-                    noCSharpTwin
-                        ? DescribeRustPath(context, FindArgument(attribute, constructor, "rustPath"))
-                        : DescribeTarget(attribute),
-                    noCSharpTwin ? "C#" : "Rust"
+                    DescribeTarget(attribute)
                 )
             );
         }
@@ -95,23 +87,6 @@ namespace Acacia.Analyzers
             }
 
             return null;
-        }
-
-        private static string DescribeRustPath(SyntaxNodeAnalysisContext context, AttributeArgumentSyntax? argument)
-        {
-            if (argument != null)
-            {
-                Optional<object?> path = context.SemanticModel.GetConstantValue(
-                    argument.Expression,
-                    context.CancellationToken
-                );
-                if (path.HasValue && path.Value is string text)
-                {
-                    return text;
-                }
-            }
-
-            return "item";
         }
 
         private static string DescribeTarget(AttributeSyntax attribute)

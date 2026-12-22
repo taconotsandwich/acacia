@@ -19,7 +19,7 @@ fn loading(h: &mut Harness, path: &str) -> Handle<AudioClip> {
 
 fn load_ramp(clip: &Handle<AudioClip>) {
     acacia_loader::engine::handle_set_loaded(
-        &clip,
+        clip,
         AudioClip::buffered(
             (0..SECOND)
                 .map(|frame| frame as f32 / SECOND as f32)

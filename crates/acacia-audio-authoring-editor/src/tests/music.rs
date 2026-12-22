@@ -141,7 +141,7 @@ impl Stage {
         let state_audio = self.app.world.resource::<Audio>();
         let state = AudioState::of(&state_audio);
         let mixer = self.app.world.resource::<AudioMixer>();
-        AudioInspection::capture(&state, &mixer, None, None).voices.len()
+        AudioInspection::capture(state, &mixer, None, None).voices.len()
     }
 
     /// Start what the document saved, at the engine's first sample.
