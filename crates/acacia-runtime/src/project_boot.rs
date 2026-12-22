@@ -12,6 +12,7 @@ use crate::persistence::configure_persistence;
 use crate::{
     RuntimeConfig,
     asset_data::{discover_data_dir, mount_asset_data},
+    launch::{DATA_DIR, launch_value},
     project_time::configure_fixed_timestep,
     world_boot::load_startup_node,
 };
@@ -21,12 +22,12 @@ use crate::{absorb_unroutable_scripts, install_pending_script_attach_pass, route
 pub(crate) fn load_project(
     app: &mut App,
     data_dir: Option<std::path::PathBuf>,
-    overrides: &crate::EnvOverrides,
 ) -> Option<(std::path::PathBuf, RuntimeConfig)> {
-    load_discovered_project(
-        app,
-        data_dir.or_else(|| discover_data_dir(overrides.data_dir.as_deref())),
-    )
+    let data_dir = data_dir.or_else(|| {
+        let values = app.world.resource::<acacia_app::LaunchValues>();
+        discover_data_dir(launch_value(&values, DATA_DIR).map(std::path::Path::new))
+    });
+    load_discovered_project(app, data_dir)
 }
 
 fn load_discovered_project(

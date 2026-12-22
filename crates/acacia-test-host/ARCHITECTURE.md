@@ -48,7 +48,8 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Flow
 
-A packaged player built with `project-tests` calls `run_packaged_player`.
+A packaged player built with `project-tests` calls `run_packaged_player`
+with the `LaunchValues` of its process, which every session boots with.
 `Discover` boots the project, lists native tests with
 `acacia_test::native::discover` and, in a build with `managed`, managed
 tests through the dispatcher, and returns both. `Start` boots a fresh app for the case's fixture with
@@ -65,9 +66,11 @@ same worker listens on loopback TCP instead of stdio.
    `RemoteEvidence` cannot escape its two roots.
 3. The TCP transport accepts one connection within 15 seconds and then
    stops listening.
-4. A worker that loses its client still calls `shutdown_test_worker`, so a
+4. Standard output holds responses only. A launch value a session publishes
+   stays in its world for the test to read.
+5. A worker that loses its client still calls `shutdown_test_worker`, so a
    broken pipe never leaks a running world.
-5. `ExpectVisible` and pre-input visibility checks read `acacia-ui-mount`'s
+6. `ExpectVisible` and pre-input visibility checks read `acacia-ui-mount`'s
    `UITreeView::is_shown` (ancestor gates, resolved `display: none`,
    collapsed split panes, and `visibility: hidden`). A UI click, press or
    scroll is refused unless a press at its target's centre lands on the

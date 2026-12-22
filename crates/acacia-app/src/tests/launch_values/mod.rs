@@ -153,6 +153,42 @@ fn read_env_sets_the_variables_that_name_a_key() {
     assert!(drained(&mut values).is_empty());
 }
 
+/// Keeps the text of every event of the thread it is the default on.
+#[cfg(all(feature = "std", unix))]
+#[derive(Clone, Default)]
+struct Events(alloc::sync::Arc<std::sync::Mutex<Vec<String>>>);
+
+#[cfg(all(feature = "std", unix))]
+impl tracing::Subscriber for Events {
+    fn enabled(&self, _: &tracing::Metadata<'_>) -> bool {
+        true
+    }
+
+    fn new_span(&self, _: &tracing::span::Attributes<'_>) -> tracing::span::Id {
+        tracing::span::Id::from_u64(1)
+    }
+
+    fn record(&self, _: &tracing::span::Id, _: &tracing::span::Record<'_>) {}
+
+    fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
+
+    fn event(&self, event: &tracing::Event<'_>) {
+        struct Text(String);
+        impl tracing::field::Visit for Text {
+            fn record_debug(&mut self, _: &tracing::field::Field, value: &dyn fmt::Debug) {
+                self.0.push_str(&format!("{value:?}"));
+            }
+        }
+        let mut text = Text(format!("{} ", event.metadata().level()));
+        event.record(&mut text);
+        self.0.lock().unwrap().push(text.0);
+    }
+
+    fn enter(&self, _: &tracing::span::Id) {}
+
+    fn exit(&self, _: &tracing::span::Id) {}
+}
+
 #[cfg(all(feature = "std", unix))]
 #[test]
 fn read_env_skips_names_and_values_that_are_not_utf8() {
@@ -160,21 +196,35 @@ fn read_env_skips_names_and_values_that_are_not_utf8() {
 
     let not_utf8 = |prefix: &str| OsString::from_vec([prefix.as_bytes(), &[0xff]].concat());
     let mut values = LaunchValues::default();
+    values.set(key("inspect.token"), "kept");
+    let events = Events::default();
 
-    values.read_env([
-        (not_utf8("ACACIA_NET_LISTEN"), OsString::from("name")),
-        (OsString::from("ACACIA_DATA_DIR"), not_utf8("/data")),
-        (OsString::from("ACACIA_INSPECT_LISTEN"), OsString::from("read")),
-    ]);
+    tracing::subscriber::with_default(events.clone(), || {
+        values.read_env([
+            (not_utf8("ACACIA_NET_LISTEN"), OsString::from("name")),
+            (OsString::from("PATH"), not_utf8("/bin")),
+            (OsString::from("ACACIA_INSPECT_TOKEN"), not_utf8(SECRET)),
+            (OsString::from("ACACIA_INSPECT_LISTEN"), OsString::from("read")),
+        ]);
+    });
 
     assert_eq!(values.get("inspect.listen"), Some("read"));
-    assert_eq!(values.values.len(), 1);
+    assert_eq!(values.get("inspect.token"), Some("kept"));
+    assert_eq!(values.values.len(), 2);
+    assert_eq!(
+        *events.0.lock().unwrap(),
+        [
+            "WARN ignored ACACIA_INSPECT_TOKEN: the value of launch key `inspect.token` is not UTF-8: a launch value \
+          is text"
+        ]
+    );
 }
 
 #[test]
 fn published_values_are_readable_and_drain_once_in_order() {
     let mut values = LaunchValues::default();
     values.set(key("net.port"), "0");
+    assert!(!values.has_published());
 
     values.publish("net.port", "4000").unwrap();
     values.publish("inspect.port", String::from("5000")).unwrap();
@@ -182,11 +232,13 @@ fn published_values_are_readable_and_drain_once_in_order() {
 
     assert_eq!(values.get("net.port"), Some("4001"));
     assert_eq!(values.get("inspect.port"), Some("5000"));
+    assert!(values.has_published());
     let expected = [("net.port", "4000"), ("inspect.port", "5000"), ("net.port", "4001")];
     assert_eq!(
         drained(&mut values),
         expected.map(|(key, value)| (key.to_string(), value.to_string()))
     );
+    assert!(!values.has_published());
     assert!(drained(&mut values).is_empty());
     assert_eq!(values.get("net.port"), Some("4001"));
 }

@@ -1,9 +1,10 @@
 use std::path::PathBuf;
 
-use acacia_app::App;
+use acacia_app::{App, LaunchValues};
 
 use super::AppBootInfo;
-use crate::{AppPreparationError, EnvOverrides, PlayerGraphics, StartupError, prepare_app_for_execution};
+use crate::launch::print_published;
+use crate::{AppPreparationError, PlayerGraphics, StartupError, prepare_app_for_execution};
 
 pub(crate) type AppBootHook<'a> =
     Box<dyn FnOnce(&mut App, &AppBootInfo) -> Result<(), Box<dyn std::error::Error + Send + Sync>> + 'a>;
@@ -13,7 +14,7 @@ pub(crate) type AppBootHook<'a> =
 #[derive(Default)]
 pub struct AppBoot<'a> {
     data_dir: Option<PathBuf>,
-    overrides: EnvOverrides,
+    launch_values: LaunchValues,
     prepare: Option<AppBootHook<'a>>,
     graphics: PlayerGraphics,
 }
@@ -28,11 +29,12 @@ impl<'a> AppBoot<'a> {
         }
     }
 
-    /// Apply the user overrides the entry point read from its environment.
-    /// Data discovery prefers `overrides.data_dir` when it exists; data
-    /// selected with [`AppBoot::at`] ignores it.
-    pub fn overrides(mut self, overrides: EnvOverrides) -> Self {
-        self.overrides = overrides;
+    /// Start with the launch values the entry point made with
+    /// [`launch_values`](crate::launch_values()). They are in the world before
+    /// any plugin builds. Data discovery prefers the directory `data.dir`
+    /// names when it exists; data selected with [`AppBoot::at`] ignores it.
+    pub fn launch_values(mut self, values: LaunchValues) -> Self {
+        self.launch_values = values;
         self
     }
 
@@ -55,36 +57,60 @@ impl<'a> AppBoot<'a> {
     }
 }
 
+/// Boot the project. The app prints each launch value it publishes as one line,
+/// at the end of the frame or, for one still waiting then, as it shuts down.
 pub fn build_app(boot: AppBoot<'_>) -> Result<App, AppPreparationError> {
-    prepare_app_for_execution(assemble_app(
+    let mut app = App::new();
+    // Hooks run in reverse order and end-of-frame systems in order, so
+    // registering the one before boot and the other after it puts both behind
+    // everything that can publish.
+    app.add_shutdown_hook("published-launch-values", |world| {
+        print_published(world);
+        Ok(())
+    });
+    let mut app = assemble_app(
+        app,
         boot,
         #[cfg(feature = "project-tests")]
         None,
-    ))
+    );
+    app.schedule.add_frame_end_system(print_published);
+    prepare_app_for_execution(app)
 }
 
 /// Boot the project for a test session. `data_dir` selects packed project data
 /// as [`AppBoot::at`] does; `None` discovers it as [`AppBoot::default`] does,
-/// applying `overrides` as [`AppBoot::overrides`] does.
+/// applying `launch_values` as [`AppBoot::launch_values`] does.
+///
+/// The session prints no published launch value, because a test host's standard
+/// output is its protocol. The values stay in the world for the test to read.
 #[cfg(feature = "project-tests")]
 pub fn build_test_app(
     data_dir: Option<PathBuf>,
-    overrides: EnvOverrides,
+    launch_values: LaunchValues,
     options: crate::TestAppOptions,
     before_script_attach: impl FnOnce(&mut App, &AppBootInfo) -> Result<(), Box<dyn std::error::Error + Send + Sync>>,
 ) -> Result<App, AppPreparationError> {
     let boot = AppBoot {
         data_dir,
-        overrides,
+        launch_values,
         ..AppBoot::default()
     };
-    prepare_app_for_execution(assemble_app(boot.prepare(before_script_attach), Some(&options)))
+    prepare_app_for_execution(assemble_app(
+        App::new(),
+        boot.prepare(before_script_attach),
+        Some(&options),
+    ))
 }
 
-fn assemble_app(boot: AppBoot<'_>, #[cfg(feature = "project-tests")] options: Option<&crate::TestAppOptions>) -> App {
+fn assemble_app(
+    mut app: App,
+    boot: AppBoot<'_>,
+    #[cfg(feature = "project-tests")] options: Option<&crate::TestAppOptions>,
+) -> App {
     #[cfg(feature = "scripting")]
     crate::retain_managed_pinvoke_exports();
-    let mut app = App::new();
+    app.add_resource(boot.launch_values);
     if boot.data_dir.as_ref().is_some_and(|path| !path.is_absolute()) {
         StartupError::record(&mut app, "application data directory must be absolute");
         return app;
@@ -98,7 +124,7 @@ fn assemble_app(boot: AppBoot<'_>, #[cfg(feature = "project-tests")] options: Op
     app.add_plugins(acacia_app::DefaultPlugins);
     #[cfg(feature = "server")]
     app.add_plugins(acacia_app::ServerPlugins);
-    if let Some((data_dir, config)) = crate::project_boot::load_project(&mut app, boot.data_dir, &boot.overrides) {
+    if let Some((data_dir, config)) = crate::project_boot::load_project(&mut app, boot.data_dir) {
         #[cfg(feature = "project-tests")]
         let config = {
             let mut config = config;
@@ -122,7 +148,7 @@ fn assemble_app(boot: AppBoot<'_>, #[cfg(feature = "project-tests")] options: Op
         );
         #[cfg(feature = "remote-inspection")]
         if app.world.get_resource::<StartupError>().is_none() {
-            crate::inspect_remote::install_from_boot(&mut app, &boot.overrides);
+            crate::inspect_remote::install_from_boot(&mut app);
         }
     }
     app

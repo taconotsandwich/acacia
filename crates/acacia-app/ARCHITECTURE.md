@@ -67,7 +67,8 @@ Package: `acacia-core`. Zone: runtime.
 - `LaunchValues`: a resource of text values by `LaunchKey`. `publish`
   also queues the value; `drain_published` hands it to the host as a
   `PublishedValue`, whose `Display` and `parse_line` are the line a
-  process prints and its supervisor reads back. No plugin group adds it.
+  process prints and its supervisor reads back. The host adds it to the
+  world; no plugin group does.
 
 ## Flow
 
@@ -105,7 +106,8 @@ calls `shutdown`.
    environment name map to each other exactly.
 9. A launch value can be a secret: no `LaunchValueError` message and no
    `Debug` output holds one. `read_env` takes the variables from its
-   caller and never reads the process environment.
+   caller and never reads the process environment; a variable that is
+   not UTF-8 stays unset, with a warning that names it.
 
 ## Dependencies
 

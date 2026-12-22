@@ -1,15 +1,14 @@
-//! Opt-in runtime hook exposing remote TCP/WebSocket inspection (`--inspect` /
-//! `ACACIA_INSPECT_LISTEN`) without disturbing shipped release binaries or default runs.
+//! Opt-in runtime hook exposing remote TCP/WebSocket inspection (`--inspect`, or the launch value
+//! `inspect.listen`) without disturbing shipped release binaries or default runs.
 
 #[cfg(not(target_arch = "wasm32"))]
 mod native {
-    use std::ffi::OsString;
-
-    use acacia_app::{App, FrameDemand, Plugin, Time};
+    use acacia_app::{App, FrameDemand, LaunchValues, Plugin, Time};
     use acacia_ecs::{Phase, World};
-    use acacia_inspection::{PlaySessionId, RemoteInspectConfig, RemoteInspectionServer, parse_inspect_arg};
+    use acacia_inspection::{PlaySessionId, RemoteInspectConfig, RemoteInspectionServer};
 
-    use crate::{EnvOverrides, StartupError};
+    use crate::StartupError;
+    use crate::launch::{INSPECT_LISTEN, INSPECT_TOKEN};
 
     /// Installs [`RemoteInspectionServer`] and its `EarlyUpdate` frame drain when explicitly configured.
     #[derive(Clone, Debug, Default)]
@@ -67,52 +66,14 @@ mod native {
         server.drain(world, frame);
     }
 
-    /// Resolve `--inspect [addr:port]` from CLI arguments or `ACACIA_INSPECT_LISTEN` in `overrides`,
-    /// returning `Ok(None)` when unconfigured.
-    pub(crate) fn resolve_inspect_config(
-        overrides: &EnvOverrides,
-        args: impl IntoIterator<Item = OsString>,
-    ) -> Result<Option<RemoteInspectConfig>, String> {
-        let cli_spec = parse_inspect_from_args(args);
-        let listen_raw = cli_spec.as_deref().or(overrides.inspect_listen.as_deref());
-        let Some(listen_raw) = listen_raw else {
-            return Ok(None);
+    /// Serve remote inspection on the address `inspect.listen` names, for the
+    /// bearer of `inspect.token`. Without an address the player runs no server.
+    pub(crate) fn install_from_boot(app: &mut App) {
+        let config = {
+            let values = app.world.resource::<LaunchValues>();
+            RemoteInspectConfig::from_env(values.get(INSPECT_LISTEN), values.get(INSPECT_TOKEN))
         };
-        let listen_addr = parse_inspect_arg(Some(listen_raw)).map_err(|err| err.to_string())?;
-        let token = match overrides.inspect_token.as_deref() {
-            Some(hex) => acacia_inspection::InspectToken::from_hex(hex).map_err(|err| err.to_string())?,
-            None => acacia_inspection::InspectToken::generate(),
-        };
-        Ok(Some(RemoteInspectConfig::new(listen_addr, token)))
-    }
-
-    pub(crate) fn parse_inspect_from_args(args: impl IntoIterator<Item = OsString>) -> Option<String> {
-        let mut iter = args.into_iter().skip(1).peekable();
-        while let Some(arg) = iter.next() {
-            let text = arg.to_string_lossy();
-            if let Some(value) = text.strip_prefix("--inspect=") {
-                let trimmed = value.trim();
-                return Some(if trimmed.is_empty() {
-                    "127.0.0.1:0".to_owned()
-                } else {
-                    trimmed.to_owned()
-                });
-            }
-            if text == "--inspect" {
-                if let Some(candidate) = iter.peek() {
-                    let s = candidate.to_string_lossy();
-                    if !s.starts_with('-') && !s.trim().is_empty() {
-                        return Some(s.trim().to_owned());
-                    }
-                }
-                return Some("127.0.0.1:0".to_owned());
-            }
-        }
-        None
-    }
-
-    pub(crate) fn install_from_boot(app: &mut App, overrides: &EnvOverrides) {
-        match resolve_inspect_config(overrides, std::env::args_os()) {
+        match config {
             Ok(Some(config)) => {
                 app.add_plugin(RemoteInspectionPlugin::with_config(config));
             }

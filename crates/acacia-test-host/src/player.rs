@@ -4,7 +4,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use acacia_runtime::{EnvOverrides, TestAppMode, TestAppOptions};
+use acacia_app::LaunchValues;
+use acacia_runtime::{TestAppMode, TestAppOptions};
 use acacia_script_host::reference::NodeRef;
 use acacia_test::{
     FailureKind, ProjectTestWorker, TestFailure, TestHost, TestLanguage, TestOptions, TestPresentation,
@@ -40,11 +41,11 @@ pub enum PackagedPlayerError {
     Serve(#[source] io::Error),
 }
 
-/// Serve Player test sessions over stdio, discovering the packed project data
-/// with the user `overrides` the entry point read.
-pub fn run_packaged_player(overrides: EnvOverrides) -> Result<(), PackagedPlayerError> {
+/// Serve Player test sessions over stdio. Every session boots with
+/// `launch_values`, which also direct the discovery of the packed project data.
+pub fn run_packaged_player(launch_values: LaunchValues) -> Result<(), PackagedPlayerError> {
     crate::worker::serve_stdio(&mut PlayerWorker {
-        overrides,
+        launch_values,
         ..PlayerWorker::default()
     })
     .map_err(PackagedPlayerError::Stdio)
@@ -58,8 +59,8 @@ struct PlayerWorker {
     user: Option<tempfile::TempDir>,
     /// The packed project data the platform resolved, or `None` to discover it.
     data_dir: Option<PathBuf>,
-    /// The user overrides discovery applies when `data_dir` is `None`.
-    overrides: EnvOverrides,
+    /// What every session boots with; `data.dir` directs the discovery.
+    launch_values: LaunchValues,
 }
 
 impl ProjectTestWorker for PlayerWorker {
@@ -84,7 +85,7 @@ impl ProjectTestWorker for PlayerWorker {
                 let mut tests = native::discover()?;
                 let mut app = acacia_runtime::build_test_app(
                     self.data_dir.clone(),
-                    self.overrides.clone(),
+                    self.launch_values.clone(),
                     TestAppOptions {
                         mode: TestAppMode::Discover,
                         software_adapter: gpu_adapter.map(software_adapter),
@@ -155,11 +156,11 @@ impl ProjectTestWorker for PlayerWorker {
 }
 
 impl PlayerWorker {
-    fn remote(data_dir: Option<PathBuf>, overrides: EnvOverrides) -> Result<Self, TestFailure> {
+    fn remote(data_dir: Option<PathBuf>, launch_values: LaunchValues) -> Result<Self, TestFailure> {
         Ok(Self {
             remote: Some(crate::evidence::RemoteEvidence::new()?),
             data_dir,
-            overrides,
+            launch_values,
             ..Default::default()
         })
     }
@@ -204,7 +205,7 @@ impl PlayerWorker {
         let mut rejected = None;
         let app = acacia_runtime::build_test_app(
             self.data_dir.clone(),
-            self.overrides.clone(),
+            self.launch_values.clone(),
             TestAppOptions {
                 mode: TestAppMode::Run,
                 software_adapter: options.gpu_adapter.map(software_adapter),

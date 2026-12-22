@@ -25,6 +25,8 @@ pub enum LaunchValueError {
     MissingKey,
     #[error("the value of launch key `{key}` holds a control character: a published value is one line of plain text")]
     ControlCharacter { key: LaunchKey },
+    #[error("the value of launch key `{key}` is not UTF-8: a launch value is text")]
+    NotUtf8 { key: LaunchKey },
 }
 
 /// The name of a launch value, `<namespace>.<name>`: two or more segments of
@@ -104,16 +106,23 @@ impl LaunchValues {
     }
 
     /// Set every variable whose name maps to a key, trimmed. A blank variable
-    /// means unset, so it leaves an earlier value in place; a name or value
-    /// that is not UTF-8 is skipped. The caller passes `std::env::vars_os()`.
+    /// means unset, so it leaves an earlier value in place, and so does one
+    /// whose value is not UTF-8, which logs a warning that names the variable.
+    /// The caller passes `std::env::vars_os()`.
     #[cfg(feature = "std")]
     pub fn read_env(&mut self, vars: impl IntoIterator<Item = (OsString, OsString)>) {
         for (name, value) in vars {
-            if let Some(key) = name.to_str().and_then(LaunchKey::from_env_name)
-                && let Some(value) = value.to_str().map(str::trim)
-                && !value.is_empty()
-            {
-                self.set(key, value);
+            let Some(key) = name.to_str().and_then(LaunchKey::from_env_name) else {
+                continue;
+            };
+            match value.to_str().map(str::trim) {
+                Some("") => {}
+                Some(value) => self.set(key, value),
+                None => {
+                    let name = key.env_name();
+                    let error = LaunchValueError::NotUtf8 { key };
+                    tracing::warn!("ignored {name}: {error}");
+                }
             }
         }
     }
@@ -126,6 +135,11 @@ impl LaunchValues {
         self.set(published.key.clone(), published.value.clone());
         self.published.push(published);
         Ok(())
+    }
+
+    /// Whether [`drain_published`](Self::drain_published) has a value to take.
+    pub fn has_published(&self) -> bool {
+        !self.published.is_empty()
     }
 
     /// Take the values published since the last call, in publish order.

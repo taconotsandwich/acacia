@@ -126,7 +126,7 @@ fn shutdown_reports_console_loss_and_script_errors_then_releases_case_state() {
         user: Some(user),
         remote: None,
         data_dir: None,
-        overrides: EnvOverrides::default(),
+        launch_values: LaunchValues::default(),
     };
     let failure = worker.shutdown_test_worker().unwrap_err();
     assert_eq!(failure.kind, FailureKind::Teardown);
@@ -251,7 +251,7 @@ fn packaged_player_stdio_runs_and_executes_rust_case() {
     use std::io::Write as _;
     use std::process::{Command, Stdio};
     if std::env::var_os("ACACIA_TEST_PLAYER_STDIO").is_some() {
-        run_packaged_player(EnvOverrides::read(|key| std::env::var_os(key))).unwrap();
+        run_packaged_player(acacia_runtime::launch_values(std::env::vars_os(), []).unwrap()).unwrap();
         std::process::exit(0);
     }
     let data = tempfile::tempdir().unwrap();
@@ -259,7 +259,7 @@ fn packaged_player_stdio_runs_and_executes_rust_case() {
     let work = tempfile::tempdir().unwrap();
     let mut child = Command::new(std::env::current_exe().unwrap())
         .env("ACACIA_TEST_PLAYER_STDIO", "1")
-        .env(EnvOverrides::DATA_DIR, data.path())
+        .env("ACACIA_DATA_DIR", data.path())
         .args([
             "--exact",
             "player::tests::packaged_player_stdio_runs_and_executes_rust_case",
@@ -330,4 +330,67 @@ fn packaged_player_stdio_runs_and_executes_rust_case() {
         }
         other => panic!("unexpected Finish response: {other:?}"),
     }
+}
+
+/// Standard output is the protocol of a test player, so a value the session
+/// publishes stays in the world and no line of it reaches the stream.
+#[test]
+fn a_session_keeps_its_published_values_off_standard_output() {
+    const CHILD: &str = "ACACIA_TEST_PLAYER_PUBLISHES";
+    if std::env::var_os(CHILD).is_some() {
+        let user = tempfile::tempdir().unwrap();
+        let app = acacia_runtime::build_test_app(
+            None,
+            acacia_runtime::launch_values(std::env::vars_os(), []).unwrap(),
+            TestAppOptions {
+                mode: TestAppMode::Run,
+                software_adapter: None,
+                user_root: user.path().to_owned(),
+            },
+            |app, _| {
+                app.add_exclusive_system(acacia_ecs::Phase::Update, |world: &mut acacia_ecs::World| {
+                    world
+                        .resource_mut::<LaunchValues>()
+                        .publish("test.bound", "4000")
+                        .unwrap();
+                });
+                Ok(())
+            },
+        )
+        .unwrap();
+        let clock = acacia_app::ControlledClock {
+            frame_delta: 0.01,
+            fixed_delta: Some(0.01),
+        };
+        let mut host = ApplicationHost::new(app, clock, TestPresentation::Headless).unwrap();
+        host.step().unwrap();
+        host.step().unwrap();
+        {
+            let values = host.world().unwrap().resource::<LaunchValues>();
+            assert!(values.has_published());
+            assert_eq!(values.get("test.bound"), Some("4000"));
+        }
+        host.shutdown().unwrap();
+        return;
+    }
+    let data = tempfile::tempdir().unwrap();
+    write_minimal_data_dir(data.path());
+    let output = std::process::Command::new(std::env::current_exe().unwrap())
+        .env(CHILD, "1")
+        .env("ACACIA_DATA_DIR", data.path())
+        .args([
+            "--exact",
+            "player::tests::a_session_keeps_its_published_values_off_standard_output",
+            "--nocapture",
+        ])
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        output.status.success(),
+        "{stdout}{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(stdout.contains("1 passed"), "{stdout}");
+    assert!(!stdout.contains("acacia:published"), "{stdout}");
 }

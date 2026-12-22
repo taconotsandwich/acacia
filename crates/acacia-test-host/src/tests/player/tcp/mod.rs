@@ -53,7 +53,7 @@ fn remote_player_serves_chunked_baselines_and_shutdown_on_real_tcp() {
         listener,
         Instant::now() + Duration::from_secs(5),
         None,
-        acacia_runtime::EnvOverrides::default(),
+        LaunchValues::default(),
     )
     .unwrap();
     client.join().unwrap();
@@ -64,16 +64,21 @@ fn expired_connection_budget_releases_the_listener() {
     let listener = TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).unwrap();
     let address = listener.local_addr().unwrap();
     assert!(matches!(
-        serve_listener(listener, Instant::now(), None, acacia_runtime::EnvOverrides::default()),
+        serve_listener(listener, Instant::now(), None, LaunchValues::default()),
         Err(PackagedPlayerError::AcceptTimeout { .. })
     ));
     assert!(std::net::TcpStream::connect(address).is_err());
 }
 
 #[test]
-fn serve_listener_applies_env_overrides_for_remote_player() {
+fn serve_listener_boots_the_remote_player_with_its_launch_values() {
     let data = tempfile::tempdir().unwrap();
     super::super::tests::write_minimal_data_dir(data.path());
+    let mut launch_values = LaunchValues::default();
+    launch_values.set(
+        acacia_app::LaunchKey::new("data.dir").unwrap(),
+        data.path().to_str().unwrap(),
+    );
     let project = tempfile::tempdir().unwrap();
     let listener = TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).unwrap();
     let address = listener.local_addr().unwrap();
@@ -101,15 +106,6 @@ fn serve_listener_applies_env_overrides_for_remote_player() {
             }
         }
     });
-    serve_listener(
-        listener,
-        Instant::now() + Duration::from_secs(5),
-        None,
-        acacia_runtime::EnvOverrides {
-            data_dir: Some(data.path().to_owned()),
-            ..Default::default()
-        },
-    )
-    .unwrap();
+    serve_listener(listener, Instant::now() + Duration::from_secs(5), None, launch_values).unwrap();
     client.join().unwrap();
 }

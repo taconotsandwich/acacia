@@ -1,8 +1,17 @@
+use std::ffi::OsString;
+
+use acacia_app::LaunchValues;
 pub use android_activity::AndroidApp;
+
+use crate::launch::{DATA_DIR, launch_file_values, launch_value};
 
 /// Name of the asset-extraction manifest emitted into the APK `assets/` root by
 /// the bundler. Must match `acacia-build`'s `ANDROID_ASSET_MANIFEST`.
 const ANDROID_ASSET_MANIFEST: &str = "acacia_asset_manifest.txt";
+
+/// Name of the launch file in the app's internal storage. Must match the file
+/// `acacia-run` pushes.
+const LAUNCH_FILE: &str = "acacia_launch.txt";
 
 /// Extract the APK-bundled assets listed in the generated manifest into the
 /// app's internal storage, and return the extracted `data` directory for boot
@@ -12,10 +21,9 @@ const ANDROID_ASSET_MANIFEST: &str = "acacia_asset_manifest.txt";
 /// `AAssetManager` cannot recursively enumerate asset directories, so the
 /// bundler writes an explicit file list (`acacia_asset_manifest.txt`) that we
 /// replay here. Returns `None` when there is no internal storage path or no
-/// manifest (e.g. an assetless project), and when `overrides` names a data
-/// directory: boot's own data discovery applies that override, as it does on
-/// every platform.
-pub fn prepare_assets(android_app: &AndroidApp, overrides: &crate::EnvOverrides) -> Option<std::path::PathBuf> {
+/// manifest (e.g. an assetless project), and when `values` sets `data.dir`:
+/// boot's own data discovery applies it, as it does on every platform.
+pub fn prepare_assets(android_app: &AndroidApp, values: &LaunchValues) -> Option<std::path::PathBuf> {
     use std::ffi::CString;
 
     let base = android_app.internal_data_path()?;
@@ -65,7 +73,7 @@ pub fn prepare_assets(android_app: &AndroidApp, overrides: &crate::EnvOverrides)
 
     tracing::info!("extracted {extracted} Android asset(s) into {}", base.display());
 
-    if overrides.data_dir.is_some() {
+    if launch_value(values, DATA_DIR).is_some() {
         return None;
     }
     Some(base.join("data"))
@@ -96,30 +104,13 @@ pub fn prepare_temp_dir(android_app: &AndroidApp) {
     unsafe { std::env::set_var("TMPDIR", &dir) };
 }
 
-/// Populate `inspect_listen` / `inspect_token` overrides from an optional
-/// dev-pushed `acacia_inspect.env` file in app internal storage.
-pub fn prepare_inspect_overrides(android_app: &AndroidApp, overrides: &mut crate::EnvOverrides) {
-    if overrides.inspect_listen.is_some() {
-        return;
-    }
-    let Some(base) = android_app.internal_data_path() else {
-        return;
-    };
-    let Ok(contents) = std::fs::read_to_string(base.join("acacia_inspect.env")) else {
-        return;
-    };
-    for line in contents.lines() {
-        let Some((key, value)) = line.split_once('=') else {
-            continue;
-        };
-        let value = value.trim();
-        if value.is_empty() {
-            continue;
-        }
-        match key.trim() {
-            crate::EnvOverrides::INSPECT_LISTEN => overrides.inspect_listen = Some(value.to_owned()),
-            crate::EnvOverrides::INSPECT_TOKEN => overrides.inspect_token = Some(value.to_owned()),
-            _ => {}
-        }
-    }
+/// The launch values of this process: the environment `vars`, and over it the
+/// launch file `acacia run` pushes to the app's internal storage, which stands
+/// in for the command line an Android app does not have.
+pub fn launch_values(android_app: &AndroidApp, vars: impl IntoIterator<Item = (OsString, OsString)>) -> LaunchValues {
+    let contents = android_app
+        .internal_data_path()
+        .and_then(|base| std::fs::read_to_string(base.join(LAUNCH_FILE)).ok())
+        .unwrap_or_default();
+    launch_file_values(vars, &contents)
 }
