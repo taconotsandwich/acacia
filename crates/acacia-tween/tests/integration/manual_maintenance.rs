@@ -188,9 +188,13 @@ fn rotation_targets_are_checked_on_every_pass_while_a_tween_writes_a_field() {
     let w = acacia_tween::engine::binding_register_native::<_, Transform3D>(
         &mut world,
         "rotation.w",
-        (core::mem::offset_of!(Transform3D, rotation) + 12) as u32,
-        |value| value.rotation.w,
-        |value, w| value.rotation.w = w,
+        (acacia_ecs::engine::TRANSFORM_3D_ROTATION_OFFSET + 12) as u32,
+        |value| value.local_rotation().w,
+        |value, w| {
+            let mut rot = value.local_rotation();
+            rot.w = w;
+            value.set_local_rotation(rot);
+        },
     )
     .unwrap();
     acacia_tween::engine::handle_pause(
