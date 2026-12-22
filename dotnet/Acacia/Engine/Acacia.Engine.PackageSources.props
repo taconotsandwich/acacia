@@ -183,6 +183,7 @@
     <Compile Include="Mathematics/Random.cs" />
     <Compile Include="Mathematics/RangeInt.cs" />
     <Compile Include="Mathematics/Ray.cs" />
+    <Compile Include="Mathematics/Ray2D.cs" />
     <Compile Include="Mathematics/Rect.cs" />
     <Compile Include="Mathematics/RectInt.cs" />
     <Compile Include="Mathematics/Sphere.cs" />

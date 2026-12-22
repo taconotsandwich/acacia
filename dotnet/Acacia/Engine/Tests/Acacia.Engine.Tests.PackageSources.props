@@ -93,6 +93,8 @@
     <Compile Include="PlayModeEnterOmissionTests.cs" />
     <Compile Include="PluginErrorTests.cs" />
     <Compile Include="RandomTests.cs" />
+    <Compile Include="RayTests.cs" />
+    <Compile Include="Ray2DTests.cs" />
     <Compile Include="RectIntTests.cs" />
     <Compile Include="RectTests.cs" />
     <Compile Include="IReloadPerk.cs" />

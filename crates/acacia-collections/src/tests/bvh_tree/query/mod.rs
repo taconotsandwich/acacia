@@ -148,7 +148,12 @@ fn raycast_results_ordered_and_complete() {
         let mut brute: Vec<u32> = entities
             .iter()
             .enumerate()
-            .filter_map(|(i, a)| ray_aabb_entry(a, origin, Vec3::X, max).map(|_| i as u32))
+            .filter_map(|(i, a)| {
+                acacia_core::Ray::new(origin, Vec3::X)
+                    .intersect_aabb(a)
+                    .filter(|d| *d <= max)
+                    .map(|_| i as u32)
+            })
             .collect();
         brute.sort();
         let mut tree_set: Vec<u32> = hits.iter().map(|h| *h.value).collect();

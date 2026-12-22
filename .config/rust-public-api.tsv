@@ -2134,6 +2134,8 @@ acacia-core	Acacia.Engine	field	PlaybackStatus	contribution		script
 acacia-core	Acacia.Engine	field	PlaybackStatus	result		script
 acacia-core	Acacia.Engine	field	Ray	direction		script
 acacia-core	Acacia.Engine	field	Ray	origin		script
+acacia-core	Acacia.Engine	field	Ray2D	direction		script
+acacia-core	Acacia.Engine	field	Ray2D	origin		script
 acacia-core	Acacia.Engine	field	Rect	height		script
 acacia-core	Acacia.Engine	field	Rect	width		script
 acacia-core	Acacia.Engine	field	Rect	x		script
@@ -2313,8 +2315,20 @@ acacia-core	Acacia.Engine	method	Random	rotation	self	script
 acacia-core	Acacia.Engine	method	Random	set_state	self	script
 acacia-core	Acacia.Engine	method	Random	state	self	script
 acacia-core	Acacia.Engine	method	Random	value	self	script
+acacia-core	Acacia.Engine	method	Ray	closest_point	self	script
 acacia-core	Acacia.Engine	method	Ray	get_point	self	script
+acacia-core	Acacia.Engine	method	Ray	intersect_aabb	self|fallible	script
+acacia-core	Acacia.Engine	method	Ray	intersect_oriented_box	self|fallible	script
+acacia-core	Acacia.Engine	method	Ray	intersect_plane	self|fallible	script
+acacia-core	Acacia.Engine	method	Ray	intersect_sphere	self|fallible	script
+acacia-core	Acacia.Engine	method	Ray	intersect_triangle	self|fallible	script
 acacia-core	Acacia.Engine	method	Ray	new	assoc	script
+acacia-core	Acacia.Engine	method	Ray2D	closest_point	self	script
+acacia-core	Acacia.Engine	method	Ray2D	get_point	self	script
+acacia-core	Acacia.Engine	method	Ray2D	intersect_circle	self|fallible	script
+acacia-core	Acacia.Engine	method	Ray2D	intersect_rect	self|fallible	script
+acacia-core	Acacia.Engine	method	Ray2D	intersect_segment	self|fallible	script
+acacia-core	Acacia.Engine	method	Ray2D	new	assoc	script
 acacia-core	Acacia.Engine	method	Rect	area	self	script
 acacia-core	Acacia.Engine	method	Rect	center	self	script
 acacia-core	Acacia.Engine	method	Rect	closest_point	self	script
@@ -2415,6 +2429,7 @@ acacia-core	Acacia.Engine	struct	PlaybackOwner			script
 acacia-core	Acacia.Engine	struct	PlaybackStatus		pub_fields=result,contribution	script
 acacia-core	Acacia.Engine	struct	Random			script
 acacia-core	Acacia.Engine	struct	Ray		pub_fields=origin,direction	script
+acacia-core	Acacia.Engine	struct	Ray2D		pub_fields=origin,direction	script
 acacia-core	Acacia.Engine	struct	Rect		pub_fields=x,y,width,height	script
 acacia-core	Acacia.Engine	struct	RectInt			script
 acacia-core	Acacia.Engine	struct	SaveMetadata		pub_fields=custom,playtime_seconds,thumbnail	script

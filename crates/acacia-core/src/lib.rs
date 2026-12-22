@@ -39,6 +39,7 @@ pub mod physics;
 pub mod playback;
 pub mod random;
 mod ray;
+mod ray2d;
 mod rect;
 mod rect_int;
 mod ring_buffer;
@@ -86,6 +87,7 @@ pub use persistence::{
 };
 pub use physics::{BodyType, CombineMode, PhysicsEventPhase};
 pub use ray::Ray;
+pub use ray2d::Ray2D;
 pub use rect::Rect;
 pub use rect_int::RectInt;
 pub use ring_buffer::{OverflowPolicy, RingBuffer};

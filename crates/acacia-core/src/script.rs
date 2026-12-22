@@ -31,6 +31,7 @@ pub use crate::PhysicsEventPhase;
 pub use crate::Plane;
 pub use crate::Random;
 pub use crate::Ray;
+pub use crate::Ray2D;
 pub use crate::Rect;
 pub use crate::RectInt;
 pub use crate::Resource;
