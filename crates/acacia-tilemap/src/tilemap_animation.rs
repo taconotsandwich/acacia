@@ -27,34 +27,17 @@ impl TilemapAnimationFrame {
     }
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, thiserror::Error)]
 pub enum TilemapAnimationClipError {
+    #[error("TilemapAnimationClip must contain at least one frame")]
     Empty,
+    #[error("TilemapAnimationClip has {frames} frames but {durations} frame durations")]
     DurationCountMismatch { frames: usize, durations: usize },
+    #[error("TilemapAnimationClip frame {frame} duration must be finite and greater than zero, got {duration}")]
     InvalidDuration { frame: usize, duration: f32 },
+    #[error("TilemapAnimationClip playback duration must be finite")]
     DurationOverflow,
 }
-
-impl std::fmt::Display for TilemapAnimationClipError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Empty => f.write_str("TilemapAnimationClip must contain at least one frame"),
-            Self::DurationCountMismatch { frames, durations } => {
-                write!(
-                    f,
-                    "TilemapAnimationClip has {frames} frames but {durations} frame durations"
-                )
-            }
-            Self::InvalidDuration { frame, duration } => write!(
-                f,
-                "TilemapAnimationClip frame {frame} duration must be finite and greater than zero, got {duration}"
-            ),
-            Self::DurationOverflow => f.write_str("TilemapAnimationClip playback duration must be finite"),
-        }
-    }
-}
-
-impl std::error::Error for TilemapAnimationClipError {}
 
 #[derive(Debug, Clone)]
 pub struct TilemapAnimationClip {

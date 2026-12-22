@@ -21,6 +21,7 @@ plugin = [
     "dep:acacia-tilemap",
     "dep:serde",
     "dep:serde_json",
+    "dep:thiserror",
 ]
 # The tilemap3d route specs, for the registry.
 routes = []
@@ -70,6 +71,7 @@ base64 = { workspace = true, optional = true }
 glam = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
+thiserror = { workspace = true, optional = true }
 
 # The tests drive a live editor host with the package's editor code loaded,
 # through the fixtures the host's own tests use.

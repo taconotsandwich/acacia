@@ -1,48 +1,25 @@
-use std::fmt;
-
 use crate::routes::api;
 use acacia_editor_rs::{EditorContext, EditorContextError, EditorEventKind};
 use acacia_tilemap::tilemap3d::{CellAxis, CellOrientation};
 use serde::Deserialize;
 
 /// Failure reading, updating, or subscribing to the 3D tilemap session brush.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum Tilemap3DBrushError {
+    #[error("Tile ids must be nonnegative or -1")]
     InvalidTileId { tile_id: i32 },
-    InvalidState(serde_json::Error),
+    #[error("Invalid tilemap brush state: {0}")]
+    InvalidState(#[source] serde_json::Error),
+    #[error("Invalid tilemap brush mode")]
     InvalidMode { mode: u8 },
+    #[error("Invalid tilemap brush tile id")]
     InvalidStateTileId { tile_id: i32 },
+    #[error("Invalid tilemap brush orientation")]
     InvalidOrientation { orientation: u8 },
+    #[error("Invalid tilemap brush floor axis")]
     InvalidFloorAxis { axis: u8 },
-    EditorContext(EditorContextError),
-}
-
-impl fmt::Display for Tilemap3DBrushError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::InvalidTileId { .. } => write!(f, "Tile ids must be nonnegative or -1"),
-            Self::InvalidState(source) => write!(f, "Invalid tilemap brush state: {source}"),
-            Self::InvalidMode { .. } => write!(f, "Invalid tilemap brush mode"),
-            Self::InvalidStateTileId { .. } => write!(f, "Invalid tilemap brush tile id"),
-            Self::InvalidOrientation { .. } => write!(f, "Invalid tilemap brush orientation"),
-            Self::InvalidFloorAxis { .. } => write!(f, "Invalid tilemap brush floor axis"),
-            Self::EditorContext(source) => write!(f, "{source}"),
-        }
-    }
-}
-
-impl std::error::Error for Tilemap3DBrushError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::InvalidState(source) => Some(source),
-            Self::EditorContext(source) => Some(source),
-            Self::InvalidTileId { .. }
-            | Self::InvalidMode { .. }
-            | Self::InvalidStateTileId { .. }
-            | Self::InvalidOrientation { .. }
-            | Self::InvalidFloorAxis { .. } => None,
-        }
-    }
+    #[error("{0}")]
+    EditorContext(#[source] EditorContextError),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

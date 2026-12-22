@@ -71,11 +71,12 @@ Package: `acacia-tilemap3d`. Zone: tooling.
 ## Dependencies
 
 - `acacia-editor-protocol` always; `acacia-editor-rs`, `acacia-script-rs`,
-  `serde`, `serde_json` (`plugin`); `acacia-editor`, `acacia-asset`,
-  `acacia-loader`, `base64` (`host`); `acacia-editor-host`, `acacia-ecs`,
-  `acacia-mesh`, `acacia-node` (`world-view`); `acacia-tilemap`
-  (`tilemap3d`, plus `tilemap3d-authoring` for `host` and `render-3d` for
-  `world-view`); `acacia-editor-build` to build.
+  `serde`, `serde_json`, `thiserror` (`plugin`); `acacia-editor`,
+  `acacia-asset`, `acacia-loader`, `base64` (`host`);
+  `acacia-editor-host`, `acacia-ecs`, `acacia-mesh`, `acacia-node`
+  (`world-view`); `acacia-tilemap` (`tilemap3d`, plus
+  `tilemap3d-authoring` for `host` and `render-3d` for `world-view`);
+  `acacia-editor-build` to build.
 - Dependents: `acacia-editor-app` (`plugin`, `host`, `world-view`),
   `acacia-editor-cli` and `acacia-editor-cdylib` (`host`).
 

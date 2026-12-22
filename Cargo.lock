@@ -3402,6 +3402,7 @@ dependencies = [
  "bytemuck",
  "glam 0.34.2",
  "serde",
+ "thiserror 2.0.21",
  "tracing",
 ]
 
@@ -5610,6 +5611,7 @@ dependencies = [
  "glam 0.34.2",
  "serde",
  "serde_json",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -5849,6 +5851,7 @@ dependencies = [
  "pollster 1.0.1",
  "proptest",
  "serde",
+ "thiserror 2.0.21",
  "toml",
  "tracing",
 ]
@@ -5970,6 +5973,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+ "thiserror 2.0.21",
  "toml",
 ]
 
@@ -6740,6 +6744,7 @@ dependencies = [
  "acacia-video-ffmpeg",
  "ffmpeg-next",
  "serde_json",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -6760,6 +6765,7 @@ dependencies = [
  "acacia-video-ffmpeg",
  "serde",
  "tempfile",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

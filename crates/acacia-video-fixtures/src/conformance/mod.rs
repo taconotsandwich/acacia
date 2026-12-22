@@ -295,16 +295,9 @@ impl fmt::Display for ConformanceVerdict {
 }
 
 /// Error produced while recording a new rav1d reference.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+#[error("{0}")]
 pub struct ReferenceRecordError(String);
-
-impl fmt::Display for ReferenceRecordError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&self.0)
-    }
-}
-
-impl std::error::Error for ReferenceRecordError {}
 
 #[cfg(test)]
 #[path = "../tests/conformance/mod.rs"]

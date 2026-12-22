@@ -118,18 +118,11 @@ impl TileCell2D {
 }
 
 /// A strict decoding failure for the canonical `TileData2D` payload.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("{message}")]
 pub struct TileData2DDecodeError {
     message: String,
 }
-
-impl std::fmt::Display for TileData2DDecodeError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.message)
-    }
-}
-
-impl std::error::Error for TileData2DDecodeError {}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum TileDataDecodeErrorKind {
@@ -151,50 +144,24 @@ struct RawTileData {
 }
 
 /// A cell count that does not match the cell bounds it fills.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("{actual} tile cells do not fill bounds of {expected} cells")]
 pub struct TileDataLenMismatch {
     pub expected: usize,
     pub actual: usize,
 }
 
-impl std::fmt::Display for TileDataLenMismatch {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(
-            f,
-            "{} tile cells do not fill bounds of {} cells",
-            self.actual, self.expected
-        )
-    }
-}
-
-impl std::error::Error for TileDataLenMismatch {}
-
 /// Cell bounds a tile grid cannot take: a [`TileData2D`], or the
 /// [`Tilemap2D`](crate::Tilemap2D) that edits one.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum TilemapBoundsError2D {
     /// Growing `bounds` to hold `cell` overflows `i32`.
+    #[error("cell ({}, {}) is too far from tilemap bounds {bounds} to grow them", .cell.x, .cell.y)]
     Overflow { bounds: RectInt, cell: IVec2 },
     /// The dense cells of `bounds` cannot be allocated.
+    #[error("cannot allocate the cells of tilemap bounds {bounds}")]
     Allocation { bounds: RectInt },
 }
-
-impl std::fmt::Display for TilemapBoundsError2D {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Overflow { bounds, cell } => write!(
-                f,
-                "cell ({}, {}) is too far from tilemap bounds {bounds} to grow them",
-                cell.x, cell.y
-            ),
-            Self::Allocation { bounds } => {
-                write!(f, "cannot allocate the cells of tilemap bounds {bounds}")
-            }
-        }
-    }
-}
-
-impl std::error::Error for TilemapBoundsError2D {}
 
 /// Decoded tile-grid data: cell bounds and the row-major cells inside them
 /// (x fastest), one per bounds cell.

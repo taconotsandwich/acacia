@@ -10,9 +10,6 @@ mod sequence;
 mod std_video;
 mod tiles;
 
-use std::error::Error;
-use std::fmt::{Display, Formatter};
-
 use bitstream::BitReader;
 use frame::{ParsedHeader, parse_frame_header};
 use obu::{CodecConfiguration, ObuType, codec_configuration, scan_obus};
@@ -27,63 +24,35 @@ pub(crate) use std_video::StdPictureInfo;
 
 type ParseResult<T> = Result<T, ParseError>;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub(crate) enum ParseError {
+    #[error("truncated AV1 {field}")]
     Truncated { field: &'static str },
+    #[error("invalid AV1 {field}: {detail}")]
     InvalidField { field: &'static str, detail: String },
+    #[error("invalid AV1 OBU at byte {offset}: {detail}")]
     InvalidObu { offset: usize, detail: String },
+    #[error("invalid AV1 codec configuration: {0}")]
     InvalidConfiguration(String),
+    #[error("unsupported AV1 sequence: {0}")]
     UnsupportedSequence(String),
+    #[error("AV1 frame appeared before a sequence header in the configuration or packet")]
     MissingSequenceHeader,
+    #[error("AV1 frame requires missing primary-reference state")]
     MissingPrimaryReference,
+    #[error("AV1 frame references unfilled header-state slot {slot}")]
     UnfilledReferenceMetadata { slot: u8 },
+    #[error("AV1 reference slot {slot} has frame id {actual}, expected {expected}")]
     ReferenceFrameIdMismatch { slot: u8, expected: u32, actual: u32 },
+    #[error("AV1 tile group appeared without a pending frame header")]
     UnexpectedTileGroup,
+    #[error("AV1 frame ended with {actual} of {expected} tiles")]
     IncompleteTileSet { expected: usize, actual: usize },
+    #[error("AV1 tile group starts at tile {actual}, expected {expected}")]
     OutOfOrderTileGroup { expected: u16, actual: u16 },
+    #[error("AV1 OBU_FRAME illegally carries show_existing_frame")]
     ShowExistingInFrameObu,
 }
-
-impl Display for ParseError {
-    fn fmt(&self, formatter: &mut Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Truncated { field } => write!(formatter, "truncated AV1 {field}"),
-            Self::InvalidField { field, detail } => {
-                write!(formatter, "invalid AV1 {field}: {detail}")
-            }
-            Self::InvalidObu { offset, detail } => {
-                write!(formatter, "invalid AV1 OBU at byte {offset}: {detail}")
-            }
-            Self::InvalidConfiguration(detail) => {
-                write!(formatter, "invalid AV1 codec configuration: {detail}")
-            }
-            Self::UnsupportedSequence(detail) => {
-                write!(formatter, "unsupported AV1 sequence: {detail}")
-            }
-            Self::MissingSequenceHeader => {
-                formatter.write_str("AV1 frame appeared before a sequence header in the configuration or packet")
-            }
-            Self::MissingPrimaryReference => formatter.write_str("AV1 frame requires missing primary-reference state"),
-            Self::UnfilledReferenceMetadata { slot } => {
-                write!(formatter, "AV1 frame references unfilled header-state slot {slot}")
-            }
-            Self::ReferenceFrameIdMismatch { slot, expected, actual } => write!(
-                formatter,
-                "AV1 reference slot {slot} has frame id {actual}, expected {expected}"
-            ),
-            Self::UnexpectedTileGroup => formatter.write_str("AV1 tile group appeared without a pending frame header"),
-            Self::IncompleteTileSet { expected, actual } => {
-                write!(formatter, "AV1 frame ended with {actual} of {expected} tiles")
-            }
-            Self::OutOfOrderTileGroup { expected, actual } => {
-                write!(formatter, "AV1 tile group starts at tile {actual}, expected {expected}")
-            }
-            Self::ShowExistingInFrameObu => formatter.write_str("AV1 OBU_FRAME illegally carries show_existing_frame"),
-        }
-    }
-}
-
-impl Error for ParseError {}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum ParsedFrame {

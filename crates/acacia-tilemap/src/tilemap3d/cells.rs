@@ -117,24 +117,12 @@ impl Chunk3D {
 }
 
 /// Growing the cell bounds to hold `cell` overflows `i32`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("cell ({}, {}, {}) is too far from tilemap bounds {bounds} to grow them", .cell.x, .cell.y, .cell.z)]
 pub struct TilemapBoundsError3D {
     pub bounds: BoundsInt,
     pub cell: IVec3,
 }
-
-impl std::fmt::Display for TilemapBoundsError3D {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let cell = self.cell;
-        write!(
-            f,
-            "cell ({}, {}, {}) is too far from tilemap bounds {} to grow them",
-            cell.x, cell.y, cell.z, self.bounds
-        )
-    }
-}
-
-impl std::error::Error for TilemapBoundsError3D {}
 
 /// A sparse grid of [`TileCell3D`] in 16x16x16 chunks, with cell bounds that
 /// grow.

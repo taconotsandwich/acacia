@@ -1,4 +1,3 @@
-use std::error::Error;
 use std::fmt::{Display, Formatter};
 
 use super::motion::{FilmGrain, GlobalMotion};
@@ -31,41 +30,18 @@ impl Display for ReferenceName {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub(crate) enum ReferenceSlotError {
+    #[error("{reference_name} references unfilled AV1 DPB slot {av1_slot}")]
     UnfilledReference {
         reference_name: ReferenceName,
         av1_slot: u8,
     },
-    UnfilledShowExisting {
-        av1_slot: u8,
-    },
-    InvalidIndex {
-        av1_slot: u8,
-    },
+    #[error("show_existing_frame names unfilled AV1 DPB slot {av1_slot}")]
+    UnfilledShowExisting { av1_slot: u8 },
+    #[error("AV1 DPB slot {av1_slot} is outside 0..=7")]
+    InvalidIndex { av1_slot: u8 },
 }
-
-impl Display for ReferenceSlotError {
-    fn fmt(&self, formatter: &mut Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::UnfilledReference {
-                reference_name,
-                av1_slot,
-            } => write!(
-                formatter,
-                "{reference_name} references unfilled AV1 DPB slot {av1_slot}"
-            ),
-            Self::UnfilledShowExisting { av1_slot } => {
-                write!(formatter, "show_existing_frame names unfilled AV1 DPB slot {av1_slot}")
-            }
-            Self::InvalidIndex { av1_slot } => {
-                write!(formatter, "AV1 DPB slot {av1_slot} is outside 0..=7")
-            }
-        }
-    }
-}
-
-impl Error for ReferenceSlotError {}
 
 /// Maps AV1's eight logical reference slots to caller-owned Vulkan DPB slots.
 #[derive(Clone, Debug)]
