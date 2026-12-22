@@ -8,9 +8,20 @@
 // Generic methods like `Send<T>` are allowed because the C# source generator
 // (sibling W4c agent) emits concrete instantiations at user call sites.
 
+using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+
 namespace Acacia.Engine.Networking;
 
 /// <summary>Network endpoint with an explicit transport kind.</summary>
+/// <remarks>
+/// The text form, read by <see cref="Parse"/> and written by <see cref="ToString"/>, is
+/// <c>quic://&lt;host&gt;:&lt;port&gt;</c>, <c>ws://&lt;host&gt;:&lt;port&gt;&lt;path&gt;</c> or
+/// <c>wss://&lt;host&gt;:&lt;port&gt;&lt;path&gt;</c>, with an IPv6 host in brackets.
+/// </remarks>
 public readonly record struct NetworkEndpoint
 {
     public NetworkEndpoint(
@@ -110,6 +121,36 @@ public readonly record struct NetworkEndpoint
         return WebSocket(uri.Host, (ushort)port, uri.AbsolutePath, uri.Scheme == "wss");
     }
 
+    /// <summary>
+    /// Read an endpoint from its text form. The scheme is read in any case, and a WebSocket endpoint without a path
+    /// has the path <c>/</c>.
+    /// </summary>
+    /// <exception cref="ArgumentNullException"><paramref name="text"/> is null.</exception>
+    /// <exception cref="FormatException">
+    /// <paramref name="text"/> is no endpoint. The message does not repeat it, because it can come from a launch value,
+    /// and a launch value can be a secret.
+    /// </exception>
+    public static NetworkEndpoint Parse(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        return TryRead(text, out NetworkEndpoint endpoint)
+            ? endpoint
+            : throw new FormatException(
+                "a network endpoint is `quic://<host>:<port>`, `ws://<host>:<port>[/path]` or "
+                    + "`wss://<host>:<port>[/path]`, with an IPv6 host in brackets and no user info, query or fragment"
+            );
+    }
+
+    /// <summary>The text form, which <see cref="Parse"/> reads.</summary>
+    public override string ToString() =>
+        Transport switch
+        {
+            NetworkTransportKind.Quic => $"quic://{FormatHostAndPort(Host, Port)}",
+            NetworkTransportKind.WebSocket =>
+                $"{(Secure ? "wss" : "ws")}://{FormatHostAndPort(Host, Port)}{(Path.Length == 0 ? "/" : Path)}",
+            _ => string.Empty,
+        };
+
     public Uri ToUri()
     {
         return Transport switch
@@ -118,6 +159,80 @@ public readonly record struct NetworkEndpoint
             _ => throw new InvalidOperationException($"Network transport {Transport} does not have a URI form."),
         };
     }
+
+    internal static bool TryRead(string text, out NetworkEndpoint endpoint) =>
+        TryReadBound(text, out endpoint)
+        && !endpoint.Path.Any(character => character is '?' or '#' || char.IsControl(character));
+
+    /// <summary>
+    /// Read the text form of what a listener is bound to. The path can hold any character, because the listener has
+    /// its own rules for it and has accepted this one.
+    /// </summary>
+    internal static bool TryReadBound(string text, out NetworkEndpoint endpoint)
+    {
+        endpoint = default;
+        string trimmed = text.Trim();
+        int schemeEnd = trimmed.IndexOf("://", StringComparison.Ordinal);
+        if (schemeEnd < 0)
+            return false;
+        string scheme = trimmed[..schemeEnd];
+        string rest = trimmed[(schemeEnd + 3)..];
+        int pathStart = rest.IndexOf('/');
+        string authority = pathStart < 0 ? rest : rest[..pathStart];
+        string path = pathStart < 0 ? "/" : rest[pathStart..];
+        int hostEnd = authority.LastIndexOf(':');
+        if (hostEnd < 0 || !TryReadHost(authority[..hostEnd], out string host))
+            return false;
+        // `ushort.TryParse` also takes trailing null characters.
+        ReadOnlySpan<char> digits = authority.AsSpan(hostEnd + 1);
+        if (
+            digits.ContainsAnyExceptInRange('0', '9')
+            || !ushort.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out ushort port)
+        )
+            return false;
+
+        if (Ascii.EqualsIgnoreCase(scheme, "quic") && path == "/")
+            endpoint = Quic(host, port);
+        else if (Ascii.EqualsIgnoreCase(scheme, "ws"))
+            endpoint = WebSocket(host, port, path);
+        else if (Ascii.EqualsIgnoreCase(scheme, "wss"))
+            endpoint = WebSocket(host, port, path, secure: true);
+        else
+            return false;
+        return true;
+    }
+
+    /// <summary>
+    /// The host a text form writes: an IPv6 address in brackets, or a name or IPv4 address, neither of which holds a
+    /// character that has a meaning in the form.
+    /// </summary>
+    private static bool TryReadHost(string written, out string host)
+    {
+        if (written.StartsWith('[') && written.EndsWith(']'))
+        {
+            host = written[1..^1];
+            return TryReadAddress(host, out IPAddress? address)
+                && address.AddressFamily == AddressFamily.InterNetworkV6;
+        }
+        host = written;
+        return written.Length != 0
+            && written
+                .EnumerateRunes()
+                .All(rune => Rune.IsLetter(rune) || Rune.IsNumber(rune) || rune.Value is '-' or '.' or '_');
+    }
+
+    /// <summary>
+    /// Read an address in its usual form. <see cref="IPAddress.TryParse(string, out IPAddress)"/> also takes an IPv4
+    /// address with fewer than four parts or in another base, and an IPv6 address with brackets, a port, a prefix
+    /// length or a scope.
+    /// </summary>
+    internal static bool TryReadAddress(string text, [NotNullWhen(true)] out IPAddress? address) =>
+        IPAddress.TryParse(text, out address)
+        && (
+            address.AddressFamily == AddressFamily.InterNetworkV6
+                ? !text.AsSpan().ContainsAny("[]%/")
+                : address.ToString() == text
+        );
 
     private static string NormalizePath(string path)
     {
@@ -135,8 +250,7 @@ public readonly record struct NetworkEndpoint
             return $"{trimmed}:{port}";
         }
         return
-            System.Net.IPAddress.TryParse(trimmed, out System.Net.IPAddress? address)
-            && address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6
+            IPAddress.TryParse(trimmed, out IPAddress? address) && address.AddressFamily == AddressFamily.InterNetworkV6
             ? $"[{trimmed}]:{port}"
             : $"{trimmed}:{port}";
     }
@@ -145,7 +259,6 @@ public readonly record struct NetworkEndpoint
     {
         string normalized = host.Trim().TrimStart('[').TrimEnd(']');
         return string.Equals(normalized, "localhost", StringComparison.OrdinalIgnoreCase)
-            || System.Net.IPAddress.TryParse(normalized, out System.Net.IPAddress? address)
-                && System.Net.IPAddress.IsLoopback(address);
+            || IPAddress.TryParse(normalized, out IPAddress? address) && IPAddress.IsLoopback(address);
     }
 }

@@ -3554,6 +3554,7 @@ files = [
   "NetworkingIntegrationTests.ApiAndTeardown.cs",
   "NetworkingIntegrationTests.CapacityAndFairness.cs",
   "NetworkingIntegrationTests.EcsBridge.cs",
+  "NetworkingIntegrationTests.EndpointText.cs",
   "NetworkingIntegrationTests.Identity.cs",
   "NetworkingIntegrationTests.Listeners.cs",
   "NetworkingIntegrationTests.NativeWire.cs",

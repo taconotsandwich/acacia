@@ -572,6 +572,7 @@
     <Compile Include="NetworkingIntegrationTests.ApiAndTeardown.cs" />
     <Compile Include="NetworkingIntegrationTests.CapacityAndFairness.cs" />
     <Compile Include="NetworkingIntegrationTests.EcsBridge.cs" />
+    <Compile Include="NetworkingIntegrationTests.EndpointText.cs" />
     <Compile Include="NetworkingIntegrationTests.Identity.cs" />
     <Compile Include="NetworkingIntegrationTests.Listeners.cs" />
     <Compile Include="NetworkingIntegrationTests.NativeWire.cs" />
