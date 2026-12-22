@@ -5,6 +5,7 @@ acacia_editor_protocol::route_group! {
         api: "Acacia.Editor.Session.ShapeOutline.Compute",
         kind: Query,
         scope: Session,
+        agent: true,
         description: "Flatten a shape into a normalized outline.",
         arguments: [
             ("points", "list<object>", true, "Shape points with position, left_tangent, right_tangent, mode, height, sprite_variant and corner."),
@@ -20,6 +21,7 @@ acacia_editor_protocol::route_group! {
         api: "Acacia.Editor.Session.ShapeOutline.Evaluate",
         kind: Query,
         scope: Session,
+        agent: true,
         description: "Evaluate a shape segment.",
         arguments: [
             ("points", "list<object>", true, "Shape points with position, left_tangent, right_tangent, mode, height, sprite_variant and corner."),
@@ -36,6 +38,7 @@ acacia_editor_protocol::route_group! {
         api: "Acacia.Editor.Session.ShapeOutline.FindNearest",
         kind: Query,
         scope: Session,
+        agent: true,
         description: "Find the nearest point on a shape.",
         arguments: [
             ("points", "list<object>", true, "Shape points with position, left_tangent, right_tangent, mode, height, sprite_variant and corner."),
@@ -52,6 +55,7 @@ acacia_editor_protocol::route_group! {
         api: "Acacia.Editor.Session.ShapeOutline.Split",
         kind: Query,
         scope: Session,
+        agent: true,
         description: "Split a segment without changing its curve.",
         arguments: [
             ("start", "object", true, "Starting ShapePoint."),
@@ -67,6 +71,7 @@ acacia_editor_protocol::route_group! {
         api: "Acacia.Editor.Session.ShapeOutline.IsClockwise",
         kind: Query,
         scope: Session,
+        agent: true,
         description: "Test the winding of a closed outline.",
         arguments: [
             ("outline", "list<vec2>", true, "Finite local outline vertices."),
@@ -80,6 +85,7 @@ acacia_editor_protocol::route_group! {
         api: "Acacia.Editor.Session.Terrain2DShapeTool.GetState",
         kind: CommandValue,
         scope: Session,
+        agent: true,
         description: "Read the active Terrain2D shape tool and selected point indices.",
         arguments: [
 
@@ -93,6 +99,7 @@ acacia_editor_protocol::route_group! {
         api: "Acacia.Editor.Session.Terrain2DShapeTool.SetSelectedPoint",
         kind: Command,
         scope: Session,
+        agent: true,
         description: "Edit one selected terrain point through the active tool and its undo scope.",
         arguments: [
             ("index", "u32", true, "Selected point index."),
@@ -107,6 +114,7 @@ acacia_editor_protocol::route_group! {
         api: "Acacia.Editor.Session.Terrain2DShapeTool.SelectionChanged",
         kind: Command,
         scope: Session,
+        agent: true,
         description: "Queue a point-selection notification from the engine tool.",
         arguments: [
 

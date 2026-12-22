@@ -55,7 +55,10 @@ Package: `acacia-agent`. Zone: tooling.
    unless `allow_plain` is set.
 5. A read-only token reaches a server of its own that marks every run
    `readOnly`, and the session decides what counts as reading.
-6. The editor registry is initialized empty: this process names no
+6. Every `list` and `run` the server forwards states `Caller::Agent`, so the
+   editor lists and runs only the routes marked for agents; a caller cannot
+   state otherwise.
+7. The editor registry is initialized empty: this process names no
    routes of its own.
 
 ## Dependencies

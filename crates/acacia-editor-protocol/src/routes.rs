@@ -200,6 +200,9 @@ pub struct RouteSpec {
     pub api: &'static str,
     pub kind: RouteKind,
     pub scope: RouteScope,
+    /// Whether an agent may list and run it: the MCP server's callers reach
+    /// only the routes marked here.
+    pub agent: bool,
     pub requirements: &'static [RouteRequirement],
     pub description: &'static str,
     pub arguments: &'static [RouteArgument],

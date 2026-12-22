@@ -12,7 +12,7 @@ Package: none. Zone: runtime.
 - Defines `EditorHostRequest`, `EditorHostResponse`, `EditorHostValue`
   and `EditorHostError` with their JSON encode and decode functions.
 - Declares every route once as a `RouteSpec`: constant, api name, kind,
-  scope, requirements, arguments, result, refresh targets and `Route`.
+  scope, agent mark, requirements, arguments, result, refresh targets and `Route`.
   Lists the built-in tool names, which carry no spec.
 - Merges package route groups from the process-wide `EditorRegistry`
   into `ROUTE_GROUPS` in a fixed order.
@@ -24,14 +24,12 @@ Package: none. Zone: runtime.
   names the editor (`editor_lock`): `.acacia/editor/editor.lock` and
   `.acacia/editor/editor.json` in the project.
 - Holds the data types both sides of the editor share: asset changes and
-  previews, build profiles and targets, editor event kinds, field paths,
-  viewport tool and gizmo shapes, and `GizmoIconComponent`, the registry
-  entry by which a package marks a component's nodes with the scene
-  view icon of a `GizmoKind` (light, camera or audio).
-- Defines how an editor reports its start to the launcher (`startup`):
-  the steps and events, the snapshot files in the directory
-  `ACACIA_EDITOR_STARTUP_DIR` names, the editor's `StartupReport` and the
-  launcher's reads of those files.
+  previews, build profiles and targets, editor event kinds, field paths, viewport
+  tool and gizmo shapes, and `GizmoIconComponent`, the registry entry by which a
+  package gives a component's nodes the scene view icon of a `GizmoKind`.
+- Defines how an editor reports its start to the launcher (`startup`): the steps
+  and events, the editor's `StartupReport`, and the snapshot files it writes and
+  the launcher reads in the directory `ACACIA_EDITOR_STARTUP_DIR` names.
 - Defines the single-instance launcher lock and control socket
   (`launcher`) over `launcher.lock` and `launcher.sock`.
 
@@ -56,6 +54,10 @@ Package: none. Zone: runtime.
 - `RouteSpec`: one route's full description. `descriptor` feeds
   `registry_fingerprint`, and `route_descriptor` turns it into an
   agentic tool with input and output schemas.
+- `RouteSpec::agent`, no part of `descriptor`: whether an agent may list and run
+  the route. Only undo operation scopes and the transport's verbs are unmarked.
+- `Caller`: who a `list` or `run` call speaks for: `Client`, the default, stays
+  off the wire; `Agent` needs a host built with the `acacia-agent` feature.
 - `RouteScope`: what a route acts on: a project folder (`Project`), the
   launcher (`Launcher`), one open project's session (`Session`) or a
   headed editor's windows (`Window`). An editor serves a route only when
@@ -97,14 +99,12 @@ Package: none. Zone: runtime.
 4. An editor answers a job route with a job id, or null when the work ended
    first, and refuses its command-line-only arguments. The command line answers
    with the result of the ended work.
-5. Wire types are defined only here. Requests and responses reject
-   unknown fields, and refuse non-finite numbers rather than write null.
-6. The registry is installed at most once; `ensure_editor_registry_with`
-   builds it on first use.
-7. The editor never waits on its launcher. A step or verdict is on disk
-   when `record` returns, items at most every 50 ms; a failed write is
-   logged once and the start goes on. Each write renames a whole file
-   over the snapshot, and nothing is taken after the first verdict.
+5. Wire types are defined only here. Requests and responses reject unknown
+   fields, and refuse non-finite numbers rather than write null.
+6. The registry is installed once; `ensure_editor_registry_with` builds it.
+7. The editor never waits on its launcher. A step or verdict is on disk when
+   `record` returns, items at most every 50 ms; a failed write is logged once.
+   Each write renames a whole file, and nothing is taken after the first verdict.
 8. One editor, windowed or headless, has a project open. It holds the
    project's `editor.lock` exclusively from before it opens the project
    until it closes it, and `EditorLock::acquire` fails for any other,

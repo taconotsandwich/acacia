@@ -5,6 +5,7 @@ route_group! {
         api: "Acacia.Editor.Session.Undo.Execute",
         kind: Command,
         scope: Session,
+        agent: true,
         description: "Apply an editor operation through its journaled edit handler as one undo step.",
         arguments: [
             ("operation", "object EditorOperation", true, "Operation kind, label, and edit arguments."),
@@ -18,6 +19,7 @@ route_group! {
         api: "Acacia.Editor.Session.Undo.Record",
         kind: Command,
         scope: Session,
+        agent: true,
         description: "Record an already-applied world edit with its supplied undo and redo data.",
         arguments: [
             ("operation", "object EditorOperation", true, "Operation with complete previous and new values."),
@@ -31,6 +33,7 @@ route_group! {
         api: "Acacia.Editor.Session.Undo.Clear",
         kind: Command,
         scope: Session,
+        agent: true,
         description: "Clear undo and redo while preserving the current editor state.",
         arguments: [],
         result: "command result",
@@ -42,6 +45,7 @@ route_group! {
         api: "Acacia.Editor.Session.Undo.CanUndo",
         kind: Query,
         scope: Session,
+        agent: true,
         description: "Return whether undo is available.",
         arguments: [
         ],
@@ -54,6 +58,7 @@ route_group! {
         api: "Acacia.Editor.Session.Undo.CanRedo",
         kind: Query,
         scope: Session,
+        agent: true,
         description: "Return whether redo is available.",
         arguments: [
         ],
@@ -66,6 +71,7 @@ route_group! {
         api: "Acacia.Editor.Session.Undo.NextUndoLabel",
         kind: Query,
         scope: Session,
+        agent: true,
         description: "Return the next undo command label.",
         arguments: [
         ],
@@ -78,6 +84,7 @@ route_group! {
         api: "Acacia.Editor.Session.Undo.NextRedoLabel",
         kind: Query,
         scope: Session,
+        agent: true,
         description: "Return the next redo command label.",
         arguments: [
         ],
@@ -90,6 +97,7 @@ route_group! {
         api: "Acacia.Editor.Session.Undo.Undo",
         kind: Command,
         scope: Session,
+        agent: true,
         description: "Run one undo operation.",
         arguments: [
         ],
@@ -102,6 +110,7 @@ route_group! {
         api: "Acacia.Editor.Session.Undo.Redo",
         kind: Command,
         scope: Session,
+        agent: true,
         description: "Run one redo operation.",
         arguments: [
         ],
@@ -114,6 +123,7 @@ route_group! {
         api: "Acacia.Editor.Session.Undo.BeginOperationScope",
         kind: CommandValue,
         scope: Session,
+        agent: false,
         description: "Open an undo operation scope: every journaled edit until its matching end lands in one undo step under the label. Returns the scope id.",
         arguments: [
             ("label", "string", true, "Label of the undo step."),
@@ -127,6 +137,7 @@ route_group! {
         api: "Acacia.Editor.Session.Undo.EndOperationScope",
         kind: Command,
         scope: Session,
+        agent: false,
         description: "End an undo operation scope. Ending the outermost scope records what it collected as one undo step.",
         arguments: [
             ("id", "u64", true, "Scope id the begin route returned."),

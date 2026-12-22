@@ -5,6 +5,7 @@ route_group! {
         api: "Acacia.Editor.Session.Scripting.ScriptReloadState",
         kind: Query,
         scope: Session,
+        agent: true,
         description: "Return the editor script reload lifecycle state, active play-mode script-change policy, and reload lock status.",
         arguments: [
         ],
@@ -17,6 +18,7 @@ route_group! {
         api: "Acacia.Editor.Session.Scripting.SetScriptChangePolicy",
         kind: CommandValue,
         scope: Session,
+        agent: true,
         description: "Set how Build Scripts completion behaves while play mode has managed scripts loaded.",
         arguments: [
             ("policy", "string", true, "ReloadAndContinue, ReloadAfterPlay, or StopPlayAndReload."),
@@ -30,6 +32,7 @@ route_group! {
         api: "Acacia.Editor.Session.Scripting.LockScriptReload",
         kind: CommandValue,
         scope: Session,
+        agent: true,
         description: "Lock script reload during an unsafe editor interaction. Build Scripts completion leaves reload pending while locked.",
         arguments: [
         ],
@@ -42,6 +45,7 @@ route_group! {
         api: "Acacia.Editor.Session.Scripting.UnlockScriptReload",
         kind: CommandValue,
         scope: Session,
+        agent: true,
         description: "Release one script reload lock acquired by LockScriptReload.",
         arguments: [
         ],
@@ -54,6 +58,7 @@ route_group! {
         api: "Acacia.Project.Scripts.Create",
         kind: Command,
         scope: Project,
+        agent: true,
         description: "Create a new C# script asset (AcaciaScript subclass) from the project template.",
         arguments: [
             ("name", "string", true, "Script class name (a valid C# identifier; the `.cs` file is created under assets/scripts/csharp)."),

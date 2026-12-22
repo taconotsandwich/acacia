@@ -290,6 +290,8 @@ pub(super) fn submit(services: &EditorServices, args: RunArguments) -> Result<Va
     let atomic = args.atomic;
     let expect_revision = args.expect_revision;
     let read_only = args.read_only;
+    #[cfg(feature = "acacia-agent")]
+    let caller = args.caller;
     // An atomic run answers once for all its steps.
     let batch = args.batch.is_some() && !atomic;
     let calls = args.calls()?;
@@ -304,6 +306,10 @@ pub(super) fn submit(services: &EditorServices, args: RunArguments) -> Result<Va
                     let message = format!("No operation '{}' is loaded", call.operation);
                     missing_tool(services, &call.operation, message)
                 })?;
+            #[cfg(feature = "acacia-agent")]
+            if !agent::reaches(caller, &call.operation) {
+                return Err(agent::refusal(&call.operation));
+            }
             if read_only && tool.descriptor.kind != AgenticToolKind::Query {
                 return Err(read_only_refusal(&call.operation));
             }

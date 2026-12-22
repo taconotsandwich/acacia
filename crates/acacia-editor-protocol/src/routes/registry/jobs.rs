@@ -5,6 +5,7 @@ route_group! {
         api: "Acacia.Editor.Session.Jobs.RunNext",
         kind: Command,
         scope: Session,
+        agent: true,
         description: "Run the next queued editor session job.",
         arguments: [
         ],
@@ -17,6 +18,7 @@ route_group! {
         api: "Acacia.Editor.Session.Jobs.Run",
         kind: Command,
         scope: Session,
+        agent: true,
         description: "Run a specific editor session job.",
         arguments: [
             ("id", "u64", true, "Editor job id."),
@@ -30,6 +32,7 @@ route_group! {
         api: "Acacia.Editor.Session.Jobs.List",
         kind: Query,
         scope: Session,
+        agent: true,
         description: "List queued/completed editor session jobs.",
         arguments: [
         ],

@@ -5,6 +5,7 @@ route_group! {
         api: "Acacia.Project.Import",
         kind: Job,
         scope: Project,
+        agent: true,
         description: "Import project assets in one batch and refresh editor asset state.",
         arguments: [
             ("paths", "list<string>", true, "Project-relative asset paths under assets/, at least one. A subasset's path imports the file it comes from."),
@@ -19,6 +20,7 @@ route_group! {
         api: "Acacia.Editor.Session.Assets.CreatePrimitiveMesh",
         kind: CommandValue,
         scope: Session,
+        agent: true,
         description: "Generate a primitive mesh asset (no modeling tool needed) and import it as a loadable Mesh.",
         arguments: [
             ("shape", "string (cube | sphere | plane | capsule)", true, "Primitive shape to generate."),
@@ -33,6 +35,7 @@ route_group! {
         api: "Acacia.Editor.Session.Assets.CreateMaterial",
         kind: CommandValue,
         scope: Session,
+        agent: true,
         description: "Create an unlit material asset and import it as a loadable Material.",
         arguments: [
             ("name", "string", true, "Asset file stem; written to assets/materials/<name>.acaciadata."),
@@ -47,6 +50,7 @@ route_group! {
         api: "Acacia.Editor.Session.Assets.CreateDataAsset",
         kind: CommandValue,
         scope: Session,
+        agent: true,
         description: "Create a data asset for a harvested AcaciaData type and import it. The file is a flat TOML document with the type header and one zero-valued line per schema field. Returns the new asset id.",
         arguments: [
             ("typeName", "string", true, "Harvested data type's short or fully qualified name; must exist in the built data manifest."),
@@ -61,6 +65,7 @@ route_group! {
         api: "Acacia.Editor.Session.Assets.CreateAnimationClip",
         kind: CommandValue,
         scope: Session,
+        agent: true,
         description: "Create an empty animation-clip asset for the Timeline window at assets/animations/<name>.acaciadata and register it. The clip starts with no skeleton and no tracks. Returns the project-relative path.",
         arguments: [
             ("name", "string", true, "Asset file stem; written to assets/animations/<name>.acaciadata."),
@@ -76,6 +81,7 @@ route_group! {
         api: "Acacia.Editor.Session.Assets.CreateTimeline",
         kind: CommandValue,
         scope: Session,
+        agent: true,
         description: "Create an empty timeline asset for the timeline editor at assets/timelines/<name>.acaciadata.",
         arguments: [
             ("name", "string", true, "Asset file stem; written to assets/timelines/<name>.acaciadata."),
@@ -90,6 +96,7 @@ route_group! {
         api: "Acacia.Editor.Session.AssetImporterRegistry.GetImporters",
         kind: Query,
         scope: Session,
+        agent: true,
         description: "List the active native importer catalog with stable ids, algorithm versions, packages, normalized extensions, and import stages.",
         arguments: [
         ],
@@ -102,6 +109,7 @@ route_group! {
         api: "Acacia.Editor.Session.Assets.Refresh",
         kind: CommandValue,
         scope: Session,
+        agent: true,
         description: "Refresh asset registry state from disk with explicit scan/import behavior.",
         arguments: [
             ("options", "object { mode: ScanOnly | ImportStale }", true, "ScanOnly updates registry and lifecycle state. ImportStale also reimports stale assets."),
@@ -115,6 +123,7 @@ route_group! {
         api: "Acacia.Editor.Session.Assets.GetFolders",
         kind: Query,
         scope: Session,
+        agent: true,
         description: "List immediate child folders below an asset folder.",
         arguments: [
             ("path", "string", true, "Asset folder path. Empty string means asset root."),
@@ -128,6 +137,7 @@ route_group! {
         api: "Acacia.Editor.Session.Assets.GetAssets",
         kind: Query,
         scope: Session,
+        agent: true,
         description: "List assets directly inside one asset folder.",
         arguments: [
             ("folder", "string", true, "Asset folder path. Empty string means asset root."),
@@ -141,6 +151,7 @@ route_group! {
         api: "Acacia.Editor.Session.Assets.GetAsset",
         kind: Query,
         scope: Session,
+        agent: true,
         description: "Get one asset by id.",
         arguments: [
             ("id", "string AssetId", true, "Asset id."),
@@ -154,6 +165,7 @@ route_group! {
         api: "Acacia.Editor.Session.Assets.GetAssetAtPath",
         kind: Query,
         scope: Session,
+        agent: true,
         description: "Get one asset by project-relative path.",
         arguments: [
             ("path", "string", true, "Asset path."),
@@ -167,6 +179,7 @@ route_group! {
         api: "Acacia.Editor.Session.Assets.GetPath",
         kind: Query,
         scope: Session,
+        agent: true,
         description: "Resolve an asset id to its project-relative path.",
         arguments: [
             ("id", "string AssetId", true, "Asset id."),
@@ -180,6 +193,7 @@ route_group! {
         api: "Acacia.Editor.Session.Assets.Search",
         kind: Query,
         scope: Session,
+        agent: true,
         description: "Search imported asset registry entries.",
         arguments: [
             ("query", "object { text?: string, folder?: string, typeName?: string, labels?: list<string> }", false, "Structured search query."),
@@ -193,6 +207,7 @@ route_group! {
         api: "Acacia.Editor.Session.Assets.GetPreview",
         kind: Query,
         scope: Session,
+        agent: true,
         description: "Return preview metadata for one asset.",
         arguments: [
             ("id", "string AssetId", true, "Asset id."),
@@ -206,6 +221,7 @@ route_group! {
         api: "Acacia.Editor.Session.Assets.GetDependencies",
         kind: Query,
         scope: Session,
+        agent: true,
         description: "Return direct dependencies and reverse dependents for one asset.",
         arguments: [
             ("id", "string AssetId", true, "Asset id."),
@@ -219,6 +235,7 @@ route_group! {
         api: "Acacia.Editor.Session.Assets.Rename",
         kind: Command,
         scope: Session,
+        agent: true,
         description: "Rename one registered asset file.",
         arguments: [
             ("id", "string AssetId", true, "Asset id."),
@@ -233,6 +250,7 @@ route_group! {
         api: "Acacia.Editor.Session.Assets.Move",
         kind: Command,
         scope: Session,
+        agent: true,
         description: "Move one registered asset to another asset folder.",
         arguments: [
             ("id", "string AssetId", true, "Asset id."),
@@ -247,6 +265,7 @@ route_group! {
         api: "Acacia.Editor.Session.Assets.Delete",
         kind: Command,
         scope: Session,
+        agent: true,
         description: "Delete one registered asset.",
         arguments: [
             ("id", "string AssetId", true, "Asset id."),
@@ -260,6 +279,7 @@ route_group! {
         api: "Acacia.Editor.Session.Assets.CreateFolder",
         kind: Command,
         scope: Session,
+        agent: true,
         description: "Create an asset folder.",
         arguments: [
             ("parent", "string", true, "Parent asset folder."),
@@ -274,6 +294,7 @@ route_group! {
         api: "Acacia.Editor.Session.Assets.DeleteFolder",
         kind: Command,
         scope: Session,
+        agent: true,
         description: "Delete an empty asset folder.",
         arguments: [
             ("path", "string", true, "Asset folder path."),
@@ -287,6 +308,7 @@ route_group! {
         api: "Acacia.Editor.Session.Assets.GetLabels",
         kind: Query,
         scope: Session,
+        agent: true,
         description: "Get labels assigned to one asset.",
         arguments: [
             ("id", "string AssetId", true, "Asset id."),
@@ -300,6 +322,7 @@ route_group! {
         api: "Acacia.Editor.Session.Assets.SetLabels",
         kind: Command,
         scope: Session,
+        agent: true,
         description: "Replace labels assigned to one asset.",
         arguments: [
             ("id", "string AssetId", true, "Asset id."),
@@ -314,6 +337,7 @@ route_group! {
         api: "Acacia.Editor.Session.Assets.SetField",
         kind: Command,
         scope: Session,
+        agent: true,
         description: "Edit one importer setting, timeline field, typed data field, or material field of an asset.",
         arguments: [
             ("id", "string AssetId", true, "Asset id."),
@@ -329,6 +353,7 @@ route_group! {
         api: "Acacia.Editor.Session.Assets.ReadBytes",
         kind: Query,
         scope: Session,
+        agent: true,
         description: "Read the whole source file an asset was imported from.",
         arguments: [
             ("id", "string AssetId", true, "Asset id."),
@@ -342,6 +367,7 @@ route_group! {
         api: "Acacia.Editor.Session.Assets.WriteBytes",
         kind: CommandValue,
         scope: Session,
+        agent: true,
         description: "Write the whole of a project file under assets/, creating it when missing, and import it as one undo step. Returns the asset id.",
         arguments: [
             ("path", "string", true, "Project-relative path under assets/."),
@@ -357,6 +383,7 @@ route_group! {
         api: "Acacia.Editor.Session.Assets.GetSourceRevision",
         kind: Query,
         scope: Session,
+        agent: true,
         description: "The revision of the source file an asset was imported from: the SHA-256 of its bytes.",
         arguments: [
             ("id", "string AssetId", true, "Asset id."),
@@ -370,6 +397,7 @@ route_group! {
         api: "Acacia.Editor.Session.Assets.EditFields",
         kind: Command,
         scope: Session,
+        agent: true,
         description: "Apply edits to the fields of a typed data asset as one undo step: set values and add, remove or move array elements, addressed by paths such as waves[2].delay.",
         arguments: [
             ("id", "string AssetId", true, "Asset id."),
@@ -386,6 +414,7 @@ route_group! {
         api: "Acacia.Editor.Session.NodeAssets.SetNodeField",
         kind: Command,
         scope: Session,
+        agent: true,
         description: "Edit one local node field inside a Node asset source file.",
         arguments: [
             ("asset", "string AssetId", true, "Node asset id."),
@@ -402,6 +431,7 @@ route_group! {
         api: "Acacia.Editor.Session.Assets.StartAssetEditing",
         kind: Command,
         scope: Session,
+        agent: true,
         description: "Record an asset-editing batch boundary.",
         arguments: [
         ],
@@ -414,6 +444,7 @@ route_group! {
         api: "Acacia.Editor.Session.Assets.StopAssetEditing",
         kind: Command,
         scope: Session,
+        agent: true,
         description: "Record an asset-editing batch boundary.",
         arguments: [
         ],

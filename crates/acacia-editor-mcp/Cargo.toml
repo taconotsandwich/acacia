@@ -7,7 +7,7 @@ publish = false
 
 [dependencies]
 acacia-editor-client = { path = "../acacia-editor-client" }
-acacia-editor-protocol = { path = "../acacia-editor-protocol" }
+acacia-editor-protocol = { path = "../acacia-editor-protocol", features = ["acacia-agent"] }
 acacia-paths = { path = "../acacia-paths" }
 axum = { version = "=0.8.9", default-features = false, features = ["http1", "tokio"] }
 hyper = { workspace = true, features = ["http1", "server"] }

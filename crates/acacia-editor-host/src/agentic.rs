@@ -13,6 +13,8 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use std::path::PathBuf;
 
+#[cfg(feature = "acacia-agent")]
+mod agent;
 mod board;
 mod events;
 pub(crate) mod jobs;
@@ -253,7 +255,12 @@ fn list(services: &EditorServices, args: ListArguments) -> Result<Value, Agentic
             format!("limit must be 1–{MAX_LIST_LIMIT}"),
         ));
     }
-    let tools: Vec<_> = tools(services)?
+    let tools = tools(services)?;
+    #[cfg(feature = "acacia-agent")]
+    let tools = tools
+        .into_iter()
+        .filter(|tool| agent::reaches(args.caller, &tool.descriptor.name));
+    let tools: Vec<_> = tools
         .into_iter()
         .filter(|tool| {
             let tool = &tool.descriptor;

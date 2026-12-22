@@ -20,6 +20,7 @@ pub static ROUTES: &[RouteSpec] = &[
         api: api::PROJECT_CHECK,
         kind: RouteKind::Job,
         scope: RouteScope::Project,
+        agent: true,
         requirements: &[],
         description: concat!(
             "Check a project's manifest, engine packages and node files without changing them. ",
@@ -67,6 +68,7 @@ pub static ROUTES: &[RouteSpec] = &[
         api: api::PROJECT_DOCTOR,
         kind: RouteKind::Query,
         scope: RouteScope::Project,
+        agent: true,
         requirements: &[],
         description: "Report whether the tools a project is built with are on this machine.",
         arguments: &[],
@@ -84,6 +86,7 @@ pub static ROUTES: &[RouteSpec] = &[
         api: api::PROJECT_RUN,
         kind: RouteKind::Job,
         scope: RouteScope::Project,
+        agent: true,
         requirements: &[],
         description: "Build a project's player or server and run it until it ends.",
         arguments: &[

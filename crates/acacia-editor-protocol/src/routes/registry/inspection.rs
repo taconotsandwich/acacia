@@ -5,6 +5,7 @@ route_group! {
         api: "Acacia.Editor.Session.Inspector.Inspect",
         kind: Query,
         scope: Session,
+        agent: true,
         description: "Return inspector context for one or more world nodes.",
         arguments: [
             ("node", "string NodeId", false, "Single target node."),
@@ -19,6 +20,7 @@ route_group! {
         api: "Acacia.Editor.Session.Inspector.GetComponentSchemas",
         kind: Query,
         scope: Session,
+        agent: true,
         description: "List schemas for components attached to one node.",
         arguments: [
             ("node", "string NodeId", true, "Node id."),
@@ -32,6 +34,7 @@ route_group! {
         api: "Acacia.Editor.Session.Inspector.GetAttachableComponents",
         kind: Query,
         scope: Session,
+        agent: true,
         description: "List authoring components that may be attached to one node.",
         arguments: [
             ("node", "string NodeId", true, "Node id."),
@@ -45,6 +48,7 @@ route_group! {
         api: "Acacia.Editor.Session.Inspector.AttachComponent",
         kind: Command,
         scope: Session,
+        agent: true,
         description: "Attach a component to one node.",
         arguments: [
             ("node", "string NodeId", true, "Node id."),
@@ -59,6 +63,7 @@ route_group! {
         api: "Acacia.Editor.Session.Inspector.RemoveComponent",
         kind: Command,
         scope: Session,
+        agent: true,
         description: "Remove a component from one node.",
         arguments: [
             ("node", "string NodeId", true, "Node id."),
@@ -73,6 +78,7 @@ route_group! {
         api: "Acacia.Editor.Session.Inspector.GetAttachableScripts",
         kind: Query,
         scope: Session,
+        agent: true,
         description: "List compiled C# script types that may be attached to one node.",
         arguments: [
             ("node", "string NodeId", true, "Node id."),
@@ -86,6 +92,7 @@ route_group! {
         api: "Acacia.Editor.Session.Inspector.AttachScript",
         kind: Command,
         scope: Session,
+        agent: true,
         description: "Attach a compiled C# script (AcaciaScript subclass) to one node.",
         arguments: [
             ("node", "string NodeId", true, "Node id."),
@@ -100,6 +107,7 @@ route_group! {
         api: "Acacia.Editor.Session.Inspector.DetachScript",
         kind: Command,
         scope: Session,
+        agent: true,
         description: "Detach a C# script from one node.",
         arguments: [
             ("node", "string NodeId", true, "Node id."),
@@ -114,6 +122,7 @@ route_group! {
         api: "Acacia.Editor.Session.Inspector.SetSectionEnabled",
         kind: Command,
         scope: Session,
+        agent: true,
         description: "Enable or disable a component, transform, or script section on one node.",
         arguments: [
             ("node", "string NodeId", true, "Node id."),
@@ -129,6 +138,7 @@ route_group! {
         api: "Acacia.Editor.Session.Inspector.GetValue",
         kind: Query,
         scope: Session,
+        agent: true,
         description: "Read a typed inspector property value.",
         arguments: [
             ("node", "string NodeId", true, "Node id."),
@@ -144,6 +154,7 @@ route_group! {
         api: "Acacia.Editor.Session.Inspector.SetValue",
         kind: Command,
         scope: Session,
+        agent: true,
         description: "Write a typed inspector property value on one or more world nodes.",
         arguments: [
             ("node", "string NodeId", false, "Single target node."),
@@ -161,6 +172,7 @@ route_group! {
         api: "Acacia.Editor.Session.Inspector.ArrayEdit",
         kind: Command,
         scope: Session,
+        agent: true,
         description: "Insert, remove, or reorder an element of an array field on a node's component. The path addresses the array (e.g. `waypoints` or `groups[0].items`); inserts append a default-valued element typed from the array's element type.",
         arguments: [
             ("node", "string NodeId", true, "Node id."),
@@ -180,6 +192,7 @@ route_group! {
         api: "Acacia.Editor.Session.Inspector.ResetComponent",
         kind: Command,
         scope: Session,
+        agent: true,
         description: "Reset one component to descriptor defaults.",
         arguments: [
             ("node", "string NodeId", true, "Node id."),
@@ -194,6 +207,7 @@ route_group! {
         api: "Acacia.Editor.Session.Inspector.RevertProperty",
         kind: Command,
         scope: Session,
+        agent: true,
         description: "Revert one overridden node instance property to the node-asset baseline.",
         arguments: [
             ("node", "string NodeId", true, "Node id (instance root or descendant)."),
@@ -209,6 +223,7 @@ route_group! {
         api: "Acacia.Editor.Session.Inspector.RevertAll",
         kind: Command,
         scope: Session,
+        agent: true,
         description: "Revert all overrides on the node instance owning the node.",
         arguments: [
             ("node", "string NodeId", true, "Node id (instance root or descendant)."),
@@ -222,6 +237,7 @@ route_group! {
         api: "Acacia.Editor.Session.SettingsPage.Value",
         kind: CommandValue,
         scope: Session,
+        agent: true,
         description: "Read one project-settings field as its Inspector row shows it, or set it as editing that row does and read it back.",
         arguments: [
             ("field", "string", true, "Qualified settings field key, <category>/<field>."),
@@ -236,6 +252,7 @@ route_group! {
         api: "Acacia.Editor.Session.SettingsPage.GetRevision",
         kind: CommandValue,
         scope: Session,
+        agent: true,
         description: "The revision of a settings category's file: the SHA-256 of its bytes, empty while the file does not exist.",
         arguments: [
             ("category", "string", true, "Settings category key."),
@@ -249,6 +266,7 @@ route_group! {
         api: "Acacia.Editor.Session.SettingsPage.EditFields",
         kind: Command,
         scope: Session,
+        agent: true,
         description: "Apply edits to the fields of a settings category as one undo step: set values and add, remove or move list elements, addressed by paths such as buses[2].volume_db.",
         arguments: [
             ("category", "string", true, "Settings category key."),

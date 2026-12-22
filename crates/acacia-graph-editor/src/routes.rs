@@ -7,6 +7,7 @@ acacia_editor_protocol::route_group! {
         api: "Acacia.Editor.Session.ShaderGraph.Compile",
         kind: Query,
         scope: Session,
+        agent: true,
         description: "Compile a shader node graph to a WGSL fragment shader. Each node evaluates to a vec4; the graph is the data model behind a visual shader editor and this is its codegen. Returns the generated WGSL source.",
         arguments: [
             ("nodes", "list<object>", true, "Graph nodes, each { id: u32, kind, ... }. kinds: 'color' {value:[r,g,b,a]}, 'scalar' {value}, 'uv', 'add'/'multiply' {a,b}, 'mix' {a,b,t} (a/b/t are node ids)."),
@@ -21,6 +22,7 @@ acacia_editor_protocol::route_group! {
         api: "Acacia.Editor.Session.Graph.CreateFromTemplate",
         kind: CommandValue,
         scope: Session,
+        agent: true,
         description: "Create, import, select, and open an authored Graph asset from a template a graph domain's editor declares.",
         arguments: [
             ("template", "string", true, "Descriptor key of the template, such as acacia.shader.template.unlit."),
@@ -35,6 +37,7 @@ acacia_editor_protocol::route_group! {
         api: "Acacia.Editor.Session.Graph.Open",
         kind: CommandValue,
         scope: Session,
+        agent: true,
         description: "Open an authored Graph source in the editor Graph session.",
         arguments: [
             ("asset", "string", true, "Asset UUID for an authored Graph source."),
@@ -48,6 +51,7 @@ acacia_editor_protocol::route_group! {
         api: "Acacia.Editor.Session.Graph.OpenNew",
         kind: CommandValue,
         scope: Session,
+        agent: true,
         description: "Open an authored Graph source in a new concurrent editor Graph session.",
         arguments: [
             ("asset", "string", true, "Asset UUID for an authored Graph source."),
@@ -67,6 +71,7 @@ acacia_editor_protocol::route_group! {
         api: "Acacia.Editor.Session.Graph.ListSessions",
         kind: CommandValue,
         scope: Session,
+        agent: true,
         description: "List all open editor Graph sessions and report which session is active.",
         arguments: [],
         result: "object: { activeSessionId, sessions }",
@@ -80,6 +85,7 @@ acacia_editor_protocol::route_group! {
         api: "Acacia.Editor.Session.Graph.SetActiveSession",
         kind: CommandValue,
         scope: Session,
+        agent: true,
         description: "Switch the active editor Graph session to an already-open session.",
         arguments: [
             ("session", "string", true, "Open graph session UUID to activate."),
@@ -98,6 +104,7 @@ acacia_editor_protocol::route_group! {
         api: "Acacia.Editor.Session.Graph.EmbedInWindow",
         kind: CommandValue,
         scope: Session,
+        agent: true,
         description: "Bind an open editor Graph session to a custom editor window and make it active.",
         arguments: [
             ("session", "string", true, "Open graph session UUID to embed."),
@@ -117,6 +124,7 @@ acacia_editor_protocol::route_group! {
         api: "Acacia.Editor.Session.Graph.Reload",
         kind: CommandValue,
         scope: Session,
+        agent: true,
         description: "Reload the open Graph from disk after an external edit or conflict.",
         arguments: [
             ("session", "string|null", false, "Open graph session UUID; omit for active session."),
@@ -130,6 +138,7 @@ acacia_editor_protocol::route_group! {
         api: "Acacia.Editor.Session.Graph.Close",
         kind: Command,
         scope: Session,
+        agent: true,
         description: "Close the current editor Graph session without modifying its asset.",
         arguments: [
             ("session", "string|null", false, "Open graph session UUID; omit for active session."),
@@ -143,6 +152,7 @@ acacia_editor_protocol::route_group! {
         api: "Acacia.Editor.Session.Graph.Snapshot",
         kind: Query,
         scope: Session,
+        agent: true,
         description: "Read the current immutable Graph snapshot, view state, diagnostics, import status, and node creation options.",
         arguments: [
             ("session", "string|null", false, "Open graph session UUID; omit for active session."),
@@ -156,6 +166,7 @@ acacia_editor_protocol::route_group! {
         api: "Acacia.Editor.Session.Graph.Select",
         kind: CommandValue,
         scope: Session,
+        agent: true,
         description: "Select, toggle, or clear an element in the open Graph view.",
         arguments: [
             ("kind", "string", false, "Element kind; required when id is supplied."),
@@ -172,6 +183,7 @@ acacia_editor_protocol::route_group! {
         api: "Acacia.Editor.Session.Graph.CreateNode",
         kind: CommandValue,
         scope: Session,
+        agent: true,
         description: "Create one node using a kind supplied by the open Graph domain.",
         arguments: [
             ("kind", "string", true, "Node kind key: one the graph domain's schema declares, or for a domain no editor declares, any descriptor key."),
@@ -187,6 +199,7 @@ acacia_editor_protocol::route_group! {
         api: "Acacia.Editor.Session.Graph.MoveNode",
         kind: CommandValue,
         scope: Session,
+        agent: true,
         description: "Commit the final graph-space position of one node after a drag gesture.",
         arguments: [
             ("node", "string", true, "Stable node UUID."),
@@ -202,6 +215,7 @@ acacia_editor_protocol::route_group! {
         api: "Acacia.Editor.Session.Graph.DeleteSelection",
         kind: CommandValue,
         scope: Session,
+        agent: true,
         description: "Delete the current stable-ID Graph selection atomically.",
         arguments: [
             ("session", "string|null", false, "Open graph session UUID; omit for active session."),
@@ -215,6 +229,7 @@ acacia_editor_protocol::route_group! {
         api: "Acacia.Editor.Session.Graph.ConnectPorts",
         kind: CommandValue,
         scope: Session,
+        agent: true,
         description: "Connect one output and one input port atomically.",
         arguments: [
             ("from", "string", true, "Stable UUID of either endpoint port."),
@@ -230,6 +245,7 @@ acacia_editor_protocol::route_group! {
         api: "Acacia.Editor.Session.Graph.DisconnectEdge",
         kind: CommandValue,
         scope: Session,
+        agent: true,
         description: "Disconnect one edge by stable ID.",
         arguments: [
             ("edge", "string", true, "Stable edge UUID."),
@@ -244,6 +260,7 @@ acacia_editor_protocol::route_group! {
         api: "Acacia.Editor.Session.Graph.SetNodeProperty",
         kind: CommandValue,
         scope: Session,
+        agent: true,
         description: "Parse and commit one typed node property value.",
         arguments: [
             ("node", "string", true, "Stable node UUID."),
@@ -260,6 +277,7 @@ acacia_editor_protocol::route_group! {
         api: "Acacia.Editor.Session.Graph.SetViewport",
         kind: CommandValue,
         scope: Session,
+        agent: true,
         description: "Set transient pan and zoom for the open editor Graph view.",
         arguments: [
             ("pan", "[f64;2]", true, "View-space pan."),
@@ -275,6 +293,7 @@ acacia_editor_protocol::route_group! {
         api: "Acacia.Editor.Session.Graph.FindDocument",
         kind: CommandValue,
         scope: Session,
+        agent: true,
         description: "Read a Graph document by its id, as saved, without opening it.",
         arguments: [
             ("graph", "string", true, "The id of the Graph document."),
@@ -288,6 +307,7 @@ acacia_editor_protocol::route_group! {
         api: "Acacia.Editor.Session.Graph.RevealNode",
         kind: CommandValue,
         scope: Session,
+        agent: true,
         description: "Show a node of a Graph document: open the asset holding the document, stand in the node's region, select the node and frame it.",
         arguments: [
             ("graph", "string", true, "The id of the Graph document."),
@@ -302,6 +322,7 @@ acacia_editor_protocol::route_group! {
         api: "Acacia.Editor.Session.Graph.FrameSelection",
         kind: CommandValue,
         scope: Session,
+        agent: true,
         description: "Frame the selected Graph elements, or the whole Graph when selection is empty.",
         arguments: [
             ("session", "string|null", false, "Open graph session UUID; omit for active session."),
@@ -315,6 +336,7 @@ acacia_editor_protocol::route_group! {
         api: "Acacia.Editor.Session.Graph.LiveState",
         kind: CommandValue,
         scope: Session,
+        agent: true,
         description: "Read live runtime state of the open Graph from the active Play or remote inspection session.",
         arguments: [
             ("session", "string|null", false, "Open graph session UUID; omit for active session."),
@@ -331,6 +353,7 @@ acacia_editor_protocol::route_group! {
         api: "Acacia.Editor.Session.Graph.SetDebugTarget",
         kind: Command,
         scope: Session,
+        agent: true,
         description: "Choose the running entity whose live state the Graph panel overlays, or clear to follow default.",
         arguments: [
             ("entity", "string|null", false, "Running entity UUID, or null/omitted to restore default selection."),
@@ -345,6 +368,7 @@ acacia_editor_protocol::route_group! {
         api: "Acacia.Editor.Session.Graph.AddVariable",
         kind: CommandValue,
         scope: Session,
+        agent: true,
         description: "Add a blackboard variable to the open Graph atomically.",
         arguments: [
             ("dataType", "string", true, "Canonical descriptor key of the variable data type."),
@@ -368,6 +392,7 @@ acacia_editor_protocol::route_group! {
         api: "Acacia.Editor.Session.Graph.RenameVariable",
         kind: CommandValue,
         scope: Session,
+        agent: true,
         description: "Rename one blackboard variable in the open Graph atomically.",
         arguments: [
             ("variable", "string", true, "Stable variable UUID."),
@@ -390,6 +415,7 @@ acacia_editor_protocol::route_group! {
         api: "Acacia.Editor.Session.Graph.SetVariableDefault",
         kind: CommandValue,
         scope: Session,
+        agent: true,
         description: "Set or clear the default value of a blackboard variable atomically.",
         arguments: [
             ("variable", "string", true, "Stable variable UUID."),
@@ -413,6 +439,7 @@ acacia_editor_protocol::route_group! {
         api: "Acacia.Editor.Session.Graph.RemoveVariable",
         kind: CommandValue,
         scope: Session,
+        agent: true,
         description: "Remove a blackboard variable and clear references to it atomically.",
         arguments: [
             ("variable", "string", true, "Stable variable UUID."),
@@ -434,6 +461,7 @@ acacia_editor_protocol::route_group! {
         api: "Acacia.Editor.Session.Graph.ContextActions",
         kind: CommandValue,
         scope: Session,
+        agent: true,
         description: "List domain context actions offered for a target in the open Graph.",
         arguments: [
             ("target", "object", true, "GraphContextTarget JSON object."),
@@ -450,6 +478,7 @@ acacia_editor_protocol::route_group! {
         api: "Acacia.Editor.Session.Graph.ExecuteContextAction",
         kind: CommandValue,
         scope: Session,
+        agent: true,
         description: "Execute one domain context action and apply its commands atomically.",
         arguments: [
             ("action", "string", true, "Context action id returned by ContextActions."),
@@ -472,6 +501,7 @@ acacia_editor_protocol::route_group! {
         api: "Acacia.Editor.Session.Graph.SearchEntries",
         kind: CommandValue,
         scope: Session,
+        agent: true,
         description: "Query dynamic node search entries offered by the open Graph domain.",
         arguments: [
             ("query", "string", false, "Optional search text passed to the domain provider."),
@@ -488,6 +518,7 @@ acacia_editor_protocol::route_group! {
         api: "Acacia.Editor.Session.Graph.NodePreviews",
         kind: CommandValue,
         scope: Session,
+        agent: true,
         description: "Query inline preview payloads for nodes in an open Graph session.",
         arguments: [
             ("nodes", "list<string>|null", false, "Optional node UUIDs; omit for preview nodes."),

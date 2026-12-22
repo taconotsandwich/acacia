@@ -5,6 +5,7 @@ route_group! {
         api: "Acacia.Project.EnginePackages.List",
         kind: CommandValue,
         scope: Project,
+        agent: true,
         description: "Recover interrupted package refreshes, then return the engine package catalog and the open project's requested/resolved package state.",
         arguments: [
         ],
@@ -17,6 +18,7 @@ route_group! {
         api: "Acacia.Project.EnginePackages.SetEnabled",
         kind: CommandValue,
         scope: Project,
+        agent: true,
         description: "Replace the open project's requested optional engine packages.",
         arguments: [
             ("enabled", "list<string>", true, "Requested optional package IDs. Do not include the required `engine` package."),

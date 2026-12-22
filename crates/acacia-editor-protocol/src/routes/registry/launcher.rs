@@ -5,6 +5,7 @@ route_group! {
         api: "Acacia.Launcher.Projects.List",
         kind: Query,
         scope: Launcher,
+        agent: true,
         description: "List the projects the launcher shows, the one opened last first.",
         arguments: [
         ],
@@ -17,6 +18,7 @@ route_group! {
         api: "Acacia.Launcher.Settings.Get",
         kind: Query,
         scope: Launcher,
+        agent: true,
         description: "Return the launcher's settings: the folder for new projects and the graphics backend.",
         arguments: [
         ],
@@ -29,6 +31,7 @@ route_group! {
         api: "Acacia.Launcher.Settings.Set",
         kind: Command,
         scope: Launcher,
+        agent: true,
         description: "Change the launcher settings it is given, and leave the others as they are.",
         arguments: [
             ("projectRoot", "string", false, "Folder for new projects, made when it is missing."),
@@ -43,6 +46,7 @@ route_group! {
         api: "Acacia.Launcher.Projects.Check",
         kind: Query,
         scope: Launcher,
+        agent: true,
         description: "Check the project in a folder, and say what keeps an editor from opening it.",
         arguments: [
             ("path", "string", true, "Project directory path."),
@@ -56,6 +60,7 @@ route_group! {
         api: "Acacia.Launcher.Editor.Start",
         kind: CommandValue,
         scope: Launcher,
+        agent: true,
         description: "Open a project in this headless editor host.",
         arguments: [
             ("path", "string", true, "Project directory path."),
@@ -69,6 +74,7 @@ route_group! {
         api: "Acacia.Launcher.Projects.Create",
         kind: CommandValue,
         scope: Launcher,
+        agent: true,
         description: "Create a project and put it on the launcher's list. Acacia.Launcher.Editor.Start opens it.",
         arguments: [
             ("path", "string", false, "Folder of the new project, which names it. Alternative to a name in options."),
@@ -93,6 +99,7 @@ route_group! {
         api: "Acacia.Launcher.Projects.Register",
         kind: CommandValue,
         scope: Launcher,
+        agent: true,
         description: "Put an existing project on the launcher's list.",
         arguments: [
             ("path", "string", true, "Project directory path."),
@@ -106,6 +113,7 @@ route_group! {
         api: "Acacia.Launcher.Projects.Remove",
         kind: Command,
         scope: Launcher,
+        agent: true,
         description: "Take a project off the launcher's list. Its folder stays.",
         arguments: [
             ("path", "string", true, "Project directory path."),

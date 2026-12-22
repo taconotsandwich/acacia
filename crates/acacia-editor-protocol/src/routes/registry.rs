@@ -20,6 +20,7 @@ macro_rules! route_group {
                 api: $api:literal,
                 kind: $kind:ident,
                 scope: $scope:ident,
+                agent: $agent:literal,
                 description: $description:literal,
                 arguments: [
                     $(($argument:literal, $ty:literal, $required:literal, $argument_description:literal)),* $(,)?
@@ -56,6 +57,7 @@ macro_rules! route_group {
                     api: api::$constant,
                     kind: $crate::routes::RouteKind::$kind,
                     scope: $crate::routes::RouteScope::$scope,
+                    agent: $agent,
                     requirements: &[$($requirement),*],
                     description: $description,
                     arguments: &[

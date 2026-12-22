@@ -247,3 +247,62 @@ async fn waiting_observation_does_not_hold_the_mutation_connection() {
     editor.abort();
     let _ = editor.await;
 }
+
+/// The editor decides what an agent reaches, and only from the caller each
+/// `list` and `run` states, so this server states it however the call came.
+#[tokio::test]
+async fn list_and_run_state_an_agent_caller_and_observe_does_not() {
+    for read_only in [false, true] {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("editor.sock");
+        let listener = UnixListener::bind(&path).unwrap();
+        let editor = tokio::spawn(async move {
+            let mut seen = Vec::new();
+            for _ in 0..3 {
+                let (stream, _) = listener.accept().await.unwrap();
+                let mut stream = BufReader::new(stream);
+                let request = read_request(&mut stream).await;
+                reply(&mut stream, json!({})).await;
+                seen.push((
+                    request["api"].as_str().unwrap().to_owned(),
+                    request["arguments"].clone(),
+                ));
+            }
+            seen
+        });
+        let proxy = EditorClient::new(path);
+        let server = if read_only {
+            EditorMcpServer::read_only(proxy)
+        } else {
+            EditorMcpServer::new(proxy)
+        };
+        let (server_end, client_end) = tokio::io::duplex(1 << 16);
+        let (running, client) = tokio::join!(server.clone().serve(server_end), ().serve(client_end));
+        let running = running.unwrap();
+        let client = client.unwrap();
+        for (id, name, arguments) in [
+            (1, "list", json!({ "caller": "client" })),
+            (2, "run", json!({ "operation": api::EDITOR_SESSION_SNAPSHOT })),
+            (3, "observe", json!({})),
+        ] {
+            let context = RequestContext::new(rmcp::model::RequestId::Number(id), running.peer().clone());
+            server.call_tool(tool_call(name, arguments), context).await.unwrap();
+        }
+        let seen = editor.await.unwrap();
+        let callers: Vec<_> = seen
+            .iter()
+            .map(|(api, arguments)| (api.as_str(), arguments.get("caller")))
+            .collect();
+        assert_eq!(
+            callers,
+            [
+                ("list", Some(&json!("agent"))),
+                ("run", Some(&json!("agent"))),
+                ("observe", None)
+            ],
+            "read only {read_only}"
+        );
+        client.cancel().await.unwrap();
+        running.cancel().await.unwrap();
+    }
+}

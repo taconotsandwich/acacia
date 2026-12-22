@@ -5,6 +5,7 @@ route_group! {
         api: "Acacia.Editor.Session.Snapshot",
         kind: Query,
         scope: Session,
+        agent: true,
         description: "Return one compact editor state snapshot for agent synchronization.",
         arguments: [
         ],

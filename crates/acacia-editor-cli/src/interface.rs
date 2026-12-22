@@ -2,7 +2,7 @@ use crate::error::EditorCliError as Error;
 use acacia_editor_client::resolve_target;
 use acacia_editor_protocol::{
     agentic::{
-        DEFAULT_LIST_LIMIT, DEFAULT_OBSERVE_LIMIT, DEFAULT_RUN_MAX_BYTES, ListArguments, MAX_MESSAGE_BYTES,
+        Caller, DEFAULT_LIST_LIMIT, DEFAULT_OBSERVE_LIMIT, DEFAULT_RUN_MAX_BYTES, ListArguments, MAX_MESSAGE_BYTES,
         ObserveArguments, RunArguments, SessionRegistration,
     },
     editor_lock::HostMode,
@@ -194,6 +194,7 @@ async fn execute(headless: bool, mut options: EditorOptions) -> Result<(), Error
                 schema,
                 offset,
                 limit: Some(limit),
+                caller: Caller::Client,
             };
             let value = serde_json::to_value(args)?;
             output(
@@ -234,6 +235,7 @@ async fn execute(headless: bool, mut options: EditorOptions) -> Result<(), Error
                 atomic,
                 expect_revision,
                 read_only: false,
+                caller: Caller::Client,
             };
             let payload = if stops {
                 json!({})
