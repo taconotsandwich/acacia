@@ -7,30 +7,33 @@ const FIXTURE: &[u8] = include_bytes!("../fixtures/clip.json");
 
 #[test]
 fn serialized_composition_preserves_join_anchor_and_is_reusable() {
-    let clip = TweenClip::deserialize(FIXTURE).unwrap();
+    let clip = acacia_tween::engine::clip_deserialize(FIXTURE).unwrap();
     assert_eq!(clip.duration(), 2.5);
-    let roundtrip = TweenClip::deserialize(&clip.serialize().unwrap()).unwrap();
+    let roundtrip =
+        acacia_tween::engine::clip_deserialize(&acacia_tween::engine::clip_serialize(&clip).unwrap()).unwrap();
     assert_eq!(roundtrip.join(TweenClip::delay(2.).unwrap()).unwrap().duration(), 3.5);
     assert_eq!(clip.duration(), 2.5);
-    assert_eq!(clip.serialize().unwrap(), roundtrip.serialize().unwrap());
+    assert_eq!(
+        acacia_tween::engine::clip_serialize(&clip).unwrap(),
+        acacia_tween::engine::clip_serialize(&roundtrip).unwrap()
+    );
 }
 
 #[test]
 fn live_destinations_and_delegates_are_not_serialized() {
     let target = TweenTarget::local_position_3d(acacia_core::Entity::new(1, 1)).unwrap();
+    let clip = TweenClip::to(target, Vec3::ONE, 1., TweenSettings::default()).unwrap();
     assert_eq!(
-        TweenClip::to(target, Vec3::ONE, 1., TweenSettings::default())
-            .unwrap()
-            .serialize(),
+        acacia_tween::engine::clip_serialize(&clip),
         Err(TweenError::InvalidComposition)
     );
     assert_eq!(
-        acacia_tween::engine::clip_callback(|_| {}).serialize(),
+        acacia_tween::engine::clip_serialize(&acacia_tween::engine::clip_callback(|_| {})),
         Err(TweenError::InvalidComposition)
     );
     let mut fixture: serde_json::Value = serde_json::from_slice(FIXTURE).unwrap();
     fixture["nodes"][1]["target"] = serde_json::json!({"entity":4294967297_u64,"transform":1});
-    assert!(TweenClip::deserialize(&serde_json::to_vec(&fixture).unwrap()).is_err());
+    assert!(acacia_tween::engine::clip_deserialize(&serde_json::to_vec(&fixture).unwrap()).is_err());
 }
 
 #[test]
@@ -41,7 +44,7 @@ fn malformed_and_unknown_definition_data_is_rejected_before_playback() {
     ] {
         let mut fixture: serde_json::Value = serde_json::from_slice(FIXTURE).unwrap();
         fixture[field] = value;
-        assert!(TweenClip::deserialize(&serde_json::to_vec(&fixture).unwrap()).is_err());
+        assert!(acacia_tween::engine::clip_deserialize(&serde_json::to_vec(&fixture).unwrap()).is_err());
     }
     for (index, field, value) in [
         (0, "join_at", serde_json::json!(5)),
@@ -55,9 +58,9 @@ fn malformed_and_unknown_definition_data_is_rejected_before_playback() {
     ] {
         let mut fixture: serde_json::Value = serde_json::from_slice(FIXTURE).unwrap();
         fixture["nodes"][index][field] = value;
-        assert!(TweenClip::deserialize(&serde_json::to_vec(&fixture).unwrap()).is_err());
+        assert!(acacia_tween::engine::clip_deserialize(&serde_json::to_vec(&fixture).unwrap()).is_err());
     }
-    assert!(TweenClip::deserialize(&[]).is_err());
+    assert!(acacia_tween::engine::clip_deserialize(&[]).is_err());
 }
 
 #[cfg(feature = "dimension-3d")]
@@ -86,7 +89,7 @@ fn restored_graph_drives_real_values_curves_effects_and_symbolic_callbacks() {
         },
     )
     .unwrap();
-    let clip = TweenClip::deserialize(FIXTURE).unwrap();
+    let clip = acacia_tween::engine::clip_deserialize(FIXTURE).unwrap();
     let handle = acacia_tween::engine::clip_play_with(&clip, &mut world, &bindings).unwrap();
     for (delta, x) in [(0.5, 2.5), (1.25, 11.5), (0.75, 10.)] {
         runtime::advance(&mut world, delta, TweenClock::Manual, TweenUpdatePhase::Update).unwrap();
@@ -126,9 +129,9 @@ fn channel_target_clip_roundtrips_and_wire_decodes_world_scale_3d() {
         Default::default(),
     )
     .unwrap();
-    let bytes = clip.serialize().unwrap();
-    let roundtrip = TweenClip::deserialize(&bytes).unwrap();
-    assert_eq!(roundtrip.serialize().unwrap(), bytes);
+    let bytes = acacia_tween::engine::clip_serialize(&clip).unwrap();
+    let roundtrip = acacia_tween::engine::clip_deserialize(&bytes).unwrap();
+    assert_eq!(acacia_tween::engine::clip_serialize(&roundtrip).unwrap(), bytes);
     let mut fixture: serde_json::Value = serde_json::from_slice(FIXTURE).unwrap();
     fixture["nodes"][1]["target"] = serde_json::json!({"entity": 4294967297_u64, "transform": 11});
     let decoded = wire::decode(&serde_json::to_vec(&fixture).unwrap()).unwrap();
@@ -146,9 +149,9 @@ fn vec2_channel_target_roundtrips_through_wire_codec() {
         Default::default(),
     )
     .unwrap();
-    let bytes = clip.serialize().unwrap();
-    let roundtrip = TweenClip::deserialize(&bytes).unwrap();
-    assert_eq!(roundtrip.serialize().unwrap(), bytes);
+    let bytes = acacia_tween::engine::clip_serialize(&clip).unwrap();
+    let roundtrip = acacia_tween::engine::clip_deserialize(&bytes).unwrap();
+    assert_eq!(acacia_tween::engine::clip_serialize(&roundtrip).unwrap(), bytes);
 }
 
 #[test]
@@ -158,7 +161,7 @@ fn wire_rejects_f32_overflow_float_and_dangling_channel_fields() {
     overflow["nodes"][1]["target"] = serde_json::json!({"name": "scalar"});
     overflow["nodes"][1]["to"] = serde_json::json!({"float": 1e39_f64});
     assert_eq!(
-        TweenClip::deserialize(&serde_json::to_vec(&overflow).unwrap()).err(),
+        acacia_tween::engine::clip_deserialize(&serde_json::to_vec(&overflow).unwrap()).err(),
         Some(TweenError::InvalidValue)
     );
 

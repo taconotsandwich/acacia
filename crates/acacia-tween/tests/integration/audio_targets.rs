@@ -179,7 +179,7 @@ fn symbolic_audio_clips_replay_and_preview_restores_both_properties() {
     let mut world = World::new();
     let (voice, _rx) = install(&mut world);
     let named = TweenClip::to(TweenTarget::<f32>::named("volume").unwrap(), 0., 1., Default::default()).unwrap();
-    let named = TweenClip::deserialize(&named.serialize().unwrap()).unwrap();
+    let named = acacia_tween::engine::clip_deserialize(&acacia_tween::engine::clip_serialize(&named).unwrap()).unwrap();
     let mut bindings = TweenBindings::new();
     bindings
         .bind_target("volume", TweenTarget::audio_volume(voice))

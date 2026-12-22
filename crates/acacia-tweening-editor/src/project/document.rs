@@ -31,11 +31,11 @@ impl TweenDocument {
             "nodes": nodes,
         }))
         .map_err(invalid)?;
-        TweenClip::deserialize(&bytes).map_err(invalid)
+        acacia_tween::engine::clip_deserialize(&bytes).map_err(invalid)
     }
 
     pub fn read(bytes: &[u8]) -> Result<Self, EditorProjectError> {
-        TweenClip::deserialize(bytes).map_err(invalid)?;
+        acacia_tween::engine::clip_deserialize(bytes).map_err(invalid)?;
         let root = serde_json::from_slice(bytes).map_err(invalid)?;
         Ok(Self { root })
     }
@@ -68,7 +68,7 @@ impl TweenDocument {
     pub fn insert(&mut self, parent: usize, at: f64, clip: &TweenClip) -> Result<usize, EditorProjectError> {
         self.sequence(parent)?;
         require_time(at)?;
-        let inserted = Self::read(&clip.serialize().map_err(invalid)?)?;
+        let inserted = Self::read(&acacia_tween::engine::clip_serialize(clip).map_err(invalid)?)?;
         let offset = self.nodes().len();
         if offset + inserted.nodes().len() > 65_536 {
             return Err(invalid("clip graph exceeds the runtime node limit"));
@@ -199,7 +199,7 @@ impl TweenDocument {
     }
 
     pub fn clip(&self) -> Result<TweenClip, EditorProjectError> {
-        TweenClip::deserialize(&serde_json::to_vec(&self.root).map_err(invalid)?).map_err(invalid)
+        acacia_tween::engine::clip_deserialize(&serde_json::to_vec(&self.root).map_err(invalid)?).map_err(invalid)
     }
 }
 

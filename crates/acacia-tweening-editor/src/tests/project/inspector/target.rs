@@ -13,7 +13,7 @@ fn scalar_axis_authoring_changes_only_the_selected_native_channel() {
         },
     )
     .unwrap();
-    let mut doc = TweenDocument::read(&clip.serialize().unwrap()).unwrap();
+    let mut doc = TweenDocument::read(&acacia_tween::engine::clip_serialize(&clip).unwrap()).unwrap();
     super::super::edit::apply(&mut doc, "tween:0:@binding-type", "Vector3").unwrap();
     super::super::edit::apply(&mut doc, "tween:0:@channels", "Y").unwrap();
     doc.encode().unwrap();

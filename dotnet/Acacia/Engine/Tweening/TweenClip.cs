@@ -79,9 +79,9 @@ public sealed class TweenClip
 
     public TweenHandle Play() => TweenClipBridge.Play(this, TweenBindings.Empty);
 
-    public byte[] Serialize() => TweenClipBridge.Encode(this, null, null).WrittenSpan.ToArray();
+    internal byte[] Serialize() => TweenClipBridge.Encode(this, null, null).WrittenSpan.ToArray();
 
-    public static TweenClip Deserialize(ReadOnlySpan<byte> data) => TweenClipSerialization.Read(data);
+    internal static TweenClip Deserialize(ReadOnlySpan<byte> data) => TweenClipSerialization.Read(data);
 
     public TweenHandle Play(TweenBindings bindings)
     {

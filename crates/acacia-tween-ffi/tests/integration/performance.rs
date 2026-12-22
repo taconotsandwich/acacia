@@ -42,7 +42,7 @@ impl Fixture {
                 )
                 .unwrap();
         }
-        let bytes = clip.serialize().unwrap();
+        let bytes = acacia_tween::engine::clip_serialize(&clip).unwrap();
         let mut definition = 0_u64;
         assert_eq!(
             // SAFETY: serialized bytes and aligned handle output remain alive for this call.

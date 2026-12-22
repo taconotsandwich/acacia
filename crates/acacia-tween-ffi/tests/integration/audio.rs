@@ -20,7 +20,7 @@ fn raw_bridge_rejects_incompatible_adapter_types_values_and_ambiguous_descriptor
     let mut world = World::new();
     let (voice, _rx) = install(&mut world);
     let named = TweenClip::to(TweenTarget::<f32>::named("voice").unwrap(), 0., 1., Default::default()).unwrap();
-    let base: serde_json::Value = serde_json::from_slice(&named.serialize().unwrap()).unwrap();
+    let base: serde_json::Value = serde_json::from_slice(&acacia_tween::engine::clip_serialize(&named).unwrap()).unwrap();
     for (case, expected) in [
         (0, TweenError::TypeMismatch),
         (1, TweenError::InvalidValue),

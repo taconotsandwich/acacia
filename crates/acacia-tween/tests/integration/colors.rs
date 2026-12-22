@@ -140,8 +140,8 @@ fn color_wire_values_and_bindings_remain_distinct_from_unrestricted_vectors() {
         assert!(!Value::Color(Color::new(bad, 0., 0., 1.)).is_valid());
     }
     let clip = TweenClip::to(TweenTarget::<Color>::named("rgba").unwrap(), Color::WHITE, 1., manual()).unwrap();
-    let bytes = clip.serialize().unwrap();
-    let decoded = TweenClip::deserialize(&bytes).unwrap();
+    let bytes = acacia_tween::engine::clip_serialize(&clip).unwrap();
+    let decoded = acacia_tween::engine::clip_deserialize(&bytes).unwrap();
     let mut world = World::new();
     let mut bindings = TweenBindings::new();
     bindings
@@ -156,7 +156,7 @@ fn color_wire_values_and_bindings_remain_distinct_from_unrestricted_vectors() {
     );
     let mut malformed: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
     malformed["nodes"][0]["to"]["color"]["r"] = 2.0.into();
-    assert!(TweenClip::deserialize(&serde_json::to_vec(&malformed).unwrap()).is_err());
+    assert!(acacia_tween::engine::clip_deserialize(&serde_json::to_vec(&malformed).unwrap()).is_err());
     bindings
         .bind_target(
             "rgba",

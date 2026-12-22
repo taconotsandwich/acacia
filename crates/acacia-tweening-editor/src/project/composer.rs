@@ -78,7 +78,7 @@ fn compose(
         _ => return Err(invalid("unknown clip placement")),
     }
     .map_err(invalid)?;
-    let composed = TweenDocument::read(&composed.serialize().map_err(invalid)?)?;
+    let composed = TweenDocument::read(&acacia_tween::engine::clip_serialize(&composed).map_err(invalid)?)?;
     if document.nodes()[parent]["kind"] != 3 {
         if parent != 0 {
             return Err(invalid("choose a sequence as the parent"));

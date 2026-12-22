@@ -31,6 +31,17 @@ pub fn clip_prepare(clip: &TweenClip) -> Result<(), TweenError> {
     clip.prepare()
 }
 
+/// Encode `clip` in the tween asset format. Its targets and callbacks must all
+/// be symbolic.
+pub fn clip_serialize(clip: &TweenClip) -> Result<Vec<u8>, TweenError> {
+    clip.serialize()
+}
+
+/// Decode a clip from the tween asset format.
+pub fn clip_deserialize(bytes: &[u8]) -> Result<TweenClip, TweenError> {
+    TweenClip::deserialize(bytes)
+}
+
 /// Start playing `clip` on `world` with no symbolic bindings.
 pub fn clip_play(clip: &TweenClip, world: &mut World) -> Result<TweenHandle, TweenError> {
     clip.play(world)

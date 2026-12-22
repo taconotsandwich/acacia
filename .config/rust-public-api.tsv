@@ -8200,13 +8200,11 @@ acacia-tween	Acacia.Engine	method	TweenBindings	new	assoc	script
 acacia-tween	Acacia.Engine	method	TweenClip	append	self|fallible	script
 acacia-tween	Acacia.Engine	method	TweenClip	callback	assoc|fallible	script
 acacia-tween	Acacia.Engine	method	TweenClip	delay	assoc|fallible	script
-acacia-tween	Acacia.Engine	method	TweenClip	deserialize	assoc|fallible	script
 acacia-tween	Acacia.Engine	method	TweenClip	duration	self	script
 acacia-tween	Acacia.Engine	method	TweenClip	from_to	assoc|fallible	script
 acacia-tween	Acacia.Engine	method	TweenClip	insert	self|fallible	script
 acacia-tween	Acacia.Engine	method	TweenClip	join	self|fallible	script
 acacia-tween	Acacia.Engine	method	TweenClip	sequence	assoc	script
-acacia-tween	Acacia.Engine	method	TweenClip	serialize	self|fallible	script
 acacia-tween	Acacia.Engine	method	TweenClip	settings	self	script
 acacia-tween	Acacia.Engine	method	TweenClip	to	assoc|fallible	script
 acacia-tween	Acacia.Engine	method	TweenClip	with	self|fallible	script

@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn composer_uses_native_offsets_and_preserves_existing_siblings() {
-    let mut doc = TweenDocument::read(&TweenClip::sequence().serialize().unwrap()).unwrap();
+    let mut doc = TweenDocument::read(&acacia_tween::engine::clip_serialize(&TweenClip::sequence()).unwrap()).unwrap();
     compose(&mut doc, 0, "Float", "Append", 0.).unwrap();
     compose(&mut doc, 0, "Delay", "Append", 0.).unwrap();
     compose(&mut doc, 0, "Vector3", "Join", 0.).unwrap();
@@ -34,9 +34,12 @@ fn composing_an_individual_root_keeps_its_settings() {
             ..Default::default()
         })
         .unwrap();
-    let mut doc = TweenDocument::read(&clip.serialize().unwrap()).unwrap();
+    let mut doc = TweenDocument::read(&acacia_tween::engine::clip_serialize(&clip).unwrap()).unwrap();
     compose(&mut doc, 0, "Float", "Append", 0.).unwrap();
     assert_eq!(doc.nodes()[2]["at"], 1.25);
-    assert_eq!(doc.subtree(1).unwrap().serialize().unwrap(), clip.serialize().unwrap());
+    assert_eq!(
+        acacia_tween::engine::clip_serialize(&doc.subtree(1).unwrap()).unwrap(),
+        acacia_tween::engine::clip_serialize(&clip).unwrap()
+    );
     assert_eq!(doc.clip().unwrap().duration(), 2.25);
 }

@@ -15,7 +15,7 @@ fn document() -> TweenDocument {
             .unwrap(),
         )
         .unwrap();
-    TweenDocument::read(&clip.serialize().unwrap()).unwrap()
+    TweenDocument::read(&acacia_tween::engine::clip_serialize(&clip).unwrap()).unwrap()
 }
 
 fn apply(document: &mut TweenDocument, path: &str, value: &str) {
@@ -69,7 +69,7 @@ fn inspector_preserves_custom_curves_when_inserting_keys() {
         let mut value = doc.nodes()[1].clone();
         value["parent"] = (-1).into();
         value["at"] = 0.into();
-        TweenClip::deserialize(
+        acacia_tween::engine::clip_deserialize(
             &serde_json::to_vec(&json!({"version": acacia_tween::wire::TWEEN_CLIP_VERSION, "nodes": [value]})).unwrap(),
         )
         .unwrap()

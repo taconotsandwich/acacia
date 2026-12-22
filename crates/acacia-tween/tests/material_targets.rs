@@ -280,8 +280,8 @@ fn material_targets_replace_by_field_and_symbolic_definitions_are_reusable() {
         tick(&mut world, 0.25);
         let named = TweenTarget::<f32>::named("surface").unwrap();
         let clip = TweenClip::to(named.clone(), 0., 1., Default::default()).unwrap();
-        let json = clip.serialize().unwrap();
-        let clip = TweenClip::deserialize(&json).unwrap();
+        let json = acacia_tween::engine::clip_serialize(&clip).unwrap();
+        let clip = acacia_tween::engine::clip_deserialize(&json).unwrap();
         let mut bindings = TweenBindings::default();
         bindings
             .bind_target("surface", TweenTarget::material_float(id, "roughness").unwrap())

@@ -15,7 +15,7 @@ Package: `acacia-tweening`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `definition`, `playback`, `control`, `wait` | Encoded definitions (`TweenClip::deserialize`), `TweenStartFfi` direct starts, snapshots, control, observer leases and the wait bridge |
+| `definition`, `playback`, `control`, `wait` | Encoded definitions (`engine::clip_deserialize`), `TweenStartFfi` direct starts, snapshots, control, observer leases and the wait bridge |
 | `dispatch`, `session`, `preview`, `output`, `binding` | Callback epochs and failure reports, reset begin and end, preview sessions, output storage, registered field metadata |
 | `capacity`, `diagnostics`, `error` | Capacity and statistics, snapshot and diagnostic copies, the error boundary and `acacia_tween_last_error` |
 | `ffi_types` | Includes `src/ffi_types_tween.rs`, written by `acacia-bindgen` from `api/tween.toml` |

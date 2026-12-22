@@ -27,7 +27,7 @@ Package: `acacia-tweening`. Zone: runtime.
 | `runtime::ui_tracks` | With `ui`: `TweenUIMotionHost`, which runs UI CSS transitions, `@keyframes`, and scroll motion tracks in `UITrackBank` |
 | `adapters` | Audio voice volume and pitch, camera field of view and orthographic size, and renderer material parameters, each behind its feature |
 | `output` | Hidden: `OutputState` values a tween writes for a callback or a script to read; `output::registry` with `script-bridge` |
-| `wire`, `serialization` | Hidden `wire` decoder shared with the C ABI (`wire::bindings` decodes the binding transport); `TweenClip::serialize` and `TweenClip::deserialize` over versioned JSON |
+| `wire`, `serialization` | Hidden `wire` decoder shared with the C ABI (`wire::bindings` decodes the binding transport); the tween asset codec over versioned JSON, reached through `engine::clip_serialize` and `engine::clip_deserialize` |
 | `arena`, `capacity`, `time`, `value_ops`, `measurement` | Preallocated generational `Arena`; `TweenCapacity` and `TweenStatistics`; cycle sampling; `acacia_value::Value` shape helpers; opt-in counters |
 | `src/script.rs`, `src/engine.rs` | Opt-in script API re-exports; engine-internal `Tween`, `OneShotSequence`, `TweenTypeSeal`, world controls, and wire/binding helpers |
 
@@ -91,7 +91,8 @@ Package: `acacia-tweening`. Zone: runtime.
    any playback; restoring writes the originals back to every surviving
    target.
 8. Serialized clips hold symbolic targets and callbacks only;
-   `TweenClip::deserialize` refuses concrete runtime descriptors.
+   `engine::clip_deserialize` refuses concrete runtime descriptors. The
+   codec is engine-only: scripts play clips, they do not author assets.
 
 ## Dependencies
 

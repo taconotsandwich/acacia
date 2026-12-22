@@ -34,6 +34,6 @@ pub struct TweenMotionView {
 impl TweenMotionView {
     /// The clip the view holds.
     pub fn clip(&self) -> Option<TweenClip> {
-        TweenClip::deserialize(&self.clip).ok()
+        acacia_tween::engine::clip_deserialize(&self.clip).ok()
     }
 }
