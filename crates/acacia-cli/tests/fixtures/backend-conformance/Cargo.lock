@@ -920,6 +920,7 @@ dependencies = [
  "naga",
  "parking_lot 0.13.0",
  "send_wrapper",
+ "thiserror 2.0.21",
  "tracing",
  "unicode-ident",
  "wgpu",

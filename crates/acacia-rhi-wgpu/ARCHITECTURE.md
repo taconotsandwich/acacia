@@ -88,7 +88,8 @@ Package: none. Zone: runtime.
 
 - `acacia-rhi`, `acacia-core`; `acacia-paths` off the web;
   `acacia-vulkan-video-capabilities` on Linux, Android and Windows.
-  External: `wgpu` with per-target backends, `naga` (`wgsl-in`).
+  External: `wgpu` with per-target backends, `naga` (`wgsl-in`),
+  `thiserror`.
 - Dependents: `acacia-gpu` (optional on macOS, Linux and Windows,
   required elsewhere), `acacia-shader` and `acacia-shader-aot` with
   `authoring`, and the tests of `acacia-material`,
