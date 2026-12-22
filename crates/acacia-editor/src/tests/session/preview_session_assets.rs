@@ -66,11 +66,12 @@ fn importing_over_an_asset_replaces_its_previews() {
     let on_first = project.open(project.first, Default::default());
     let on_second = project.open(project.second, Default::default());
 
-    let imported = project
+    let (result, imported) = project
         .session
-        .import_asset_with_options("assets/custom/first.txt", true);
+        .import_assets(&["assets/custom/first.txt".to_string()], true);
 
-    assert_eq!(imported.status, EditorCommandStatus::Succeeded);
+    assert_eq!(result.status, EditorCommandStatus::Succeeded);
+    assert_eq!(imported, Some(vec![project.first]));
     assert_eq!(heard(&on_first), torn_down_by(PreviewEvent::AssetReplaced));
     assert!(heard(&on_second).is_empty());
 }

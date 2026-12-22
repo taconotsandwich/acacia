@@ -5,15 +5,15 @@ route_group! {
         api: "Acacia.Editor.Assets.EditorAssets.Import",
         kind: Job,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Assets(AssetsRoute::AssetsEditorAssetsImport)),
-        description: "Import one project asset and refresh editor asset state.",
+        description: "Import project assets in one batch and refresh editor asset state.",
         arguments: [
-            ("path", "string", true, "Project-relative asset path, with or without assets/ prefix."),
-            ("force", "bool", false, "Force import even if cache is fresh."),
+            ("paths", "list<string>", true, "Project-relative asset paths under assets/, at least one. A subasset's path imports the file it comes from."),
+            ("force", "bool", false, "Import again even where the cached import is current; defaults to false."),
         ],
-        result: "object { jobId: u64 | null, message: string, result?: { assetId: string } }",
+        result: "object { jobId: u64 | null, message: string, result?: { assetIds: list<string> } }",
         requirements: [crate::routes::RouteRequirement::OpenProject],
         refresh: [crate::routes::RefreshTarget::Assets],
-        notes: ["A running editor or headless session imports on a background worker and answers at once with the job's id; follow it through Session.Jobs.List, where the finished job's result names the asset. An agentic run waits for that job before it finishes and reports that result. A bare session with no background services imports before it answers, with jobId null and the result in the reply."],
+        notes: ["A running editor or headless session imports on a background worker and answers at once with the job's id; follow it through Session.Jobs.List, where the finished job's result names the asset of each path, in order. One path that cannot be imported fails the whole batch. An agentic run waits for that job before it finishes and reports that result. A bare session with no background services imports before it answers, with jobId null and the result in the reply."],
     }
     ASSETS_EDITOR_ASSETS_CREATE_PRIMITIVE_MESH => AssetsEditorAssetsCreatePrimitiveMesh {
         api: "Acacia.Editor.Assets.EditorAssets.CreatePrimitiveMesh",
@@ -214,19 +214,6 @@ route_group! {
         requirements: [crate::routes::RouteRequirement::OpenProject],
         refresh: [],
         notes: [],
-    }
-    ASSETS_EDITOR_ASSETS_REIMPORT => AssetsEditorAssetsReimport {
-        api: "Acacia.Editor.Assets.EditorAssets.Reimport",
-        kind: Job,
-        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Assets(AssetsRoute::AssetsEditorAssetsReimport)),
-        description: "Reimport one registered asset by id.",
-        arguments: [
-            ("id", "string AssetId", true, "Asset id."),
-        ],
-        result: "object { jobId: u64 | null, message: string, result?: { assetId: string } }",
-        requirements: [crate::routes::RouteRequirement::OpenProject],
-        refresh: [crate::routes::RefreshTarget::Assets],
-        notes: ["Runs as Import does, always rerunning the importer."],
     }
     ASSETS_EDITOR_ASSETS_RENAME => AssetsEditorAssetsRename {
         api: "Acacia.Editor.Assets.EditorAssets.Rename",

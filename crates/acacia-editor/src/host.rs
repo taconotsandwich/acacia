@@ -16,7 +16,10 @@ mod values;
 pub use launcher_project_command::LauncherProjectCommand;
 pub(crate) use route_args::*;
 pub(crate) use values::*;
-pub use values::{NavBakeRequest, command_response, nav_bake_message, nav_bake_report_value, nav_bake_request, object};
+pub use values::{
+    AssetImportRequest, NavBakeRequest, asset_import_report, asset_import_request, command_response, nav_bake_message,
+    nav_bake_report_value, nav_bake_request, object,
+};
 
 #[cfg(test)]
 use crate::state::NodeDimension;

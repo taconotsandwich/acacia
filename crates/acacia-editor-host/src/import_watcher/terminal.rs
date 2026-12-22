@@ -1,3 +1,4 @@
+use acacia_editor::host::asset_import_report;
 use acacia_editor::session::{
     EditorCommandErrorKind, EditorCommandResult, EditorCommandStatus, EditorRefreshHint, EditorSession,
 };
@@ -54,16 +55,14 @@ pub(super) fn apply_background_import_terminal(
             let apply = reduce_background_import_apply(apply, outcomes, requested.is_some());
             match apply.terminal {
                 BackgroundImportTerminal::Complete { message } => {
-                    // Outcomes name their sources relative to assets/.
-                    let asset = requested.and_then(|source| {
-                        let source = source.strip_prefix("assets/").unwrap_or(source);
-                        outcomes.iter().find(|outcome| outcome.source_path == source)
-                    });
-                    match asset {
-                        Some(outcome) => session.complete_job_with_result(
+                    match requested.map(|sources| session.imported_asset_ids(sources)) {
+                        Some(Ok(assets)) => {
+                            session.complete_job_with_result(flight.job_id, message, asset_import_report(&assets))
+                        }
+                        Some(Err(result)) => session.fail_job(
                             flight.job_id,
-                            message,
-                            serde_json::json!({ "assetId": outcome.asset_id.to_string() }),
+                            result.error_kind.unwrap_or(EditorCommandErrorKind::Asset),
+                            result.message,
                         ),
                         None => session.complete_job(flight.job_id, message),
                     };

@@ -81,34 +81,6 @@ fn host_routes_world_document_surface() {
 }
 
 #[test]
-fn host_routes_import_asset_job_into_service() {
-    let temp = tempfile::tempdir().unwrap();
-    let project_dir = temp.path().join("sample-project");
-    let (session, _) = EditorSession::create_project(&project_dir, None).unwrap();
-    let mut host = EditorFixture::with_session(session);
-    let asset_path = project_dir.join("assets/custom/route.txt");
-    std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
-    std::fs::write(&asset_path, "route").unwrap();
-
-    let enqueue = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Session.Jobs.EnqueueImportAsset")
-            .with_argument("path", "assets/custom/route.txt".into()),
-    );
-    let job_id = enqueue.value.unwrap().as_u64().unwrap();
-    let run =
-        host.dispatch(EditorHostRequest::new("Acacia.Editor.Session.Jobs.Run").with_argument("id", job_id.into()));
-
-    assert!(run.is_success());
-    assert!(
-        host.session
-            .snapshot()
-            .assets
-            .iter()
-            .any(|asset| asset.path == "assets/custom/route.txt" && asset.lifecycle_state.label() == "Imported")
-    );
-}
-
-#[test]
 fn host_refresh_route_scan_only_then_import_stale() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");

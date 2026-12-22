@@ -208,7 +208,7 @@ fn pending_recovery_allows_job_listing_but_blocks_mutating_job_routes() {
     );
     let import_job = host.session.enqueue_job_request(
         EditorJobRequest::new(EditorJobKind::ImportAssets, "Import asset sentinel")
-            .with_operation(EditorJobOperation::ImportAsset("assets/pending.txt".to_string())),
+            .with_operation(EditorJobOperation::ReimportStaleAssets),
     );
     let manifest_before = std::fs::read(project_dir.join("acacia.toml")).expect("committed manifest");
     drop(assert_writer_lease_is_held(&project_dir));
@@ -240,20 +240,20 @@ fn pending_recovery_allows_job_listing_but_blocks_mutating_job_routes() {
             .kind,
         EditorHostErrorKind::State
     );
-    let blocked_enqueue = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Session.Jobs.EnqueueImportAsset")
-            .with_argument("path", "assets/pending.txt".into()),
+    let blocked_import = host.dispatch(
+        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.Import")
+            .with_argument("paths", EditorHostValue::List(vec!["assets/pending.txt".into()])),
     );
     assert_eq!(
-        blocked_enqueue
+        blocked_import
             .error
-            .expect("mutating job enqueue must be blocked during recovery")
+            .expect("an import must be blocked during recovery")
             .kind,
         EditorHostErrorKind::State
     );
 
     let jobs = host.session.jobs();
-    assert_eq!(jobs.len(), 2, "blocked enqueue must not add a job");
+    assert_eq!(jobs.len(), 2, "a blocked import must not add a job");
     assert!(jobs.iter().all(|job| job.status == EditorJobStatus::Queued));
     assert_eq!(
         std::fs::read(project_dir.join("acacia.toml")).expect("unchanged manifest"),

@@ -62,7 +62,7 @@ fn the_step_after_an_import_finds_the_imported_asset() {
     let project = Project::start();
     std::fs::write(project.temp.path().join("assets/hero.txt"), "hero").unwrap();
     let job = project.run(json!({"batch":[
-        {"operation":routes::api::ASSETS_EDITOR_ASSETS_IMPORT,"args":{"path":"assets/hero.txt"}},
+        {"operation":routes::api::ASSETS_EDITOR_ASSETS_IMPORT,"args":{"paths":["assets/hero.txt"]}},
         {"operation":routes::api::ASSETS_EDITOR_ASSETS_GET_ASSET_AT_PATH,"args":{"path":"assets/hero.txt"}}
     ]}));
     assert_eq!(job["status"], "succeeded", "{job}");
@@ -77,12 +77,20 @@ fn the_step_after_an_import_finds_the_imported_asset() {
     let latest = &assets["events"].as_array().unwrap().last().unwrap()["data"];
     assert!(latest["count"].as_u64().unwrap() >= 1, "{assets}");
     assert!(latest["revision"].as_u64().unwrap() >= 1, "{assets}");
-    assert_eq!(results[0]["value"]["result"]["assetId"], id, "{job}");
+    assert_eq!(results[0]["value"]["result"]["assetIds"], json!([id]), "{job}");
 
+    std::fs::write(project.temp.path().join("assets/guest.txt"), "guest").unwrap();
     let job = project.run(json!({
-        "operation":routes::api::ASSETS_EDITOR_ASSETS_REIMPORT,"args":{"id":id}
+        "operation":routes::api::ASSETS_EDITOR_ASSETS_IMPORT,
+        "args":{"paths":["assets/guest.txt","assets/hero.txt"],"force":true}
     }));
     assert_eq!(job["status"], "succeeded", "{job}");
+    let imported = &job["result"]["value"];
+    assert_eq!(imported["message"], "Imported 2 assets.", "{job}");
+    let assets = imported["result"]["assetIds"].as_array().unwrap();
+    assert_eq!(assets.len(), 2, "{job}");
+    assert_ne!(assets[0], id, "{job}");
+    assert_eq!(assets[1], id, "{job}");
     project.owner.stop().unwrap();
 }
 
@@ -90,7 +98,7 @@ fn the_step_after_an_import_finds_the_imported_asset() {
 fn an_import_of_a_missing_file_fails_before_it_starts_a_job() {
     let project = Project::start();
     let job = project.run(json!({
-        "operation":routes::api::ASSETS_EDITOR_ASSETS_IMPORT,"args":{"path":"assets/missing.txt"}
+        "operation":routes::api::ASSETS_EDITOR_ASSETS_IMPORT,"args":{"paths":["assets/missing.txt"]}
     }));
     assert_eq!(job["status"], "failed", "{job}");
     assert!(
@@ -99,5 +107,36 @@ fn an_import_of_a_missing_file_fails_before_it_starts_a_job() {
             .unwrap()
             .contains("assets/missing.txt")
     );
+    project.owner.stop().unwrap();
+}
+
+#[test]
+fn an_import_answers_at_once_with_its_job_and_what_it_imports() {
+    let project = Project::start();
+    for name in ["hero", "guest"] {
+        std::fs::write(project.temp.path().join(format!("assets/{name}.txt")), name).unwrap();
+    }
+    let import = |paths: &[&str]| {
+        let paths = paths.iter().map(|path| (*path).into()).collect();
+        project.owner.handle().dispatch(
+            EditorHostRequest::new(routes::api::ASSETS_EDITOR_ASSETS_IMPORT)
+                .with_argument("paths", EditorHostValue::List(paths)),
+        )
+    };
+
+    for (paths, message) in [
+        (&["assets/hero.txt"][..], "Importing assets/hero.txt."),
+        (&["assets/hero.txt", "assets/guest.txt"][..], "Importing 2 assets."),
+    ] {
+        let response = import(paths);
+        assert!(response.is_success(), "{response:?}");
+        let started = serde_json::to_value(response.value).unwrap();
+        assert!(started["jobId"].is_u64(), "{started}");
+        assert_eq!(started["message"], message);
+    }
+
+    let nothing = import(&[]).error.unwrap();
+    assert_eq!(nothing.kind, EditorHostErrorKind::InvalidArguments);
+    assert!(nothing.message.contains("at least one path"), "{}", nothing.message);
     project.owner.stop().unwrap();
 }

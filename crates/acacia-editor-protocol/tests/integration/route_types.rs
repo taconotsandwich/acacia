@@ -131,11 +131,11 @@ fn optional_arguments_may_be_null_and_required_ones_may_not() {
     crate::initialize_editor_registry();
     let spec = route_spec(api::ASSETS_EDITOR_ASSETS_IMPORT).unwrap();
     let arguments = BTreeMap::from([
-        ("path".to_string(), value(json!("assets/hero.png"))),
+        ("paths".to_string(), value(json!(["assets/hero.png"]))),
         ("force".to_string(), EditorHostValue::Null),
     ]);
     assert!(validate_argument_types(spec, &arguments).is_ok());
-    let arguments = BTreeMap::from([("path".to_string(), EditorHostValue::Null)]);
+    let arguments = BTreeMap::from([("paths".to_string(), EditorHostValue::Null)]);
     assert!(validate_argument_types(spec, &arguments).is_err());
 }
 

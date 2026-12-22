@@ -54,9 +54,11 @@ fn launcher_job_and_asset_lifecycle_workflow() {
     let asset_path = project_dir.join("assets/custom/enemy.txt");
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
     std::fs::write(&asset_path, "enemy").unwrap();
+    assert!(session.import_asset("assets/custom/enemy.txt").is_success());
+    std::fs::write(&asset_path, "changed").unwrap();
     let job_id = session.enqueue_job_request(
         EditorJobRequest::new(EditorJobKind::ImportAssets, "Import assets")
-            .with_operation(EditorJobOperation::ImportAsset("assets/custom/enemy.txt".to_string())),
+            .with_operation(EditorJobOperation::ReimportStaleAssets),
     );
     assert!(session.run_job(job_id).is_success());
 

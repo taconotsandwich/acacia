@@ -68,6 +68,8 @@ mod active_tool;
 mod asset_bytes;
 #[path = "asset_fields.rs"]
 mod asset_fields;
+#[path = "asset_import.rs"]
+mod asset_import;
 #[path = "descriptors.rs"]
 mod descriptors;
 #[path = "import_diagnostics.rs"]

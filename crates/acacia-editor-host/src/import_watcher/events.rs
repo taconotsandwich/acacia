@@ -225,11 +225,11 @@ pub(super) fn direct_event_targets(
     targets
 }
 
-/// Console label for a queued auto-import job.
-pub(super) fn auto_import_label(batch: &[String]) -> String {
+/// The label of a queued import job, which `verb` opens.
+pub(super) fn import_label(verb: &str, batch: &[String]) -> String {
     match batch {
-        [single] => format!("Auto-import {}", asset_file_name(single)),
-        many => format!("Auto-import {} assets", many.len()),
+        [single] => format!("{verb} {}", asset_file_name(single)),
+        many => format!("{verb} {} assets", many.len()),
     }
 }
 

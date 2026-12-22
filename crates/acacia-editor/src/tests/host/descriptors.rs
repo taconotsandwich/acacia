@@ -28,12 +28,12 @@ fn host_describes_one_registry_spec_for_agent_discovery() {
         ])
     );
     let args = list_field(&value, "arguments");
-    let path = args
+    let paths = args
         .iter()
-        .find(|argument| string_field(argument, "name") == "path")
-        .expect("path must be described");
-    assert!(bool_field(path, "required"));
-    assert_eq!(string_field(path, "type"), "string");
+        .find(|argument| string_field(argument, "name") == "paths")
+        .expect("paths must be described");
+    assert!(bool_field(paths, "required"));
+    assert_eq!(string_field(paths, "type"), "list<string>");
     assert!(
         args.iter()
             .any(|argument| { string_field(argument, "name") == "force" && !bool_field(argument, "required") })
@@ -102,7 +102,7 @@ fn registry_requirements_match_optional_and_hard_inspector_capabilities() {
         api::UNDO_EDITOR_UNDO_NEXT_REDO_LABEL,
         api::UNDO_EDITOR_UNDO_UNDO,
         api::UNDO_EDITOR_UNDO_REDO,
-        api::SESSION_JOBS_ENQUEUE_IMPORT_ASSET,
+        api::SESSION_JOBS_LIST,
         api::ASSETS_EDITOR_ASSETS_START_ASSET_EDITING,
         api::ASSETS_EDITOR_ASSETS_STOP_ASSET_EDITING,
         api::WORLD_SELECTION_NODES,
@@ -127,8 +127,7 @@ fn registry_routes_without_hard_world_requirements_dispatch_before_project_open(
         EditorHostRequest::new(api::UNDO_EDITOR_UNDO_NEXT_REDO_LABEL),
         EditorHostRequest::new(api::UNDO_EDITOR_UNDO_UNDO),
         EditorHostRequest::new(api::UNDO_EDITOR_UNDO_REDO),
-        EditorHostRequest::new(api::SESSION_JOBS_ENQUEUE_IMPORT_ASSET)
-            .with_argument("path", "assets/pending.png".into()),
+        EditorHostRequest::new(api::SESSION_JOBS_LIST),
         EditorHostRequest::new(api::ASSETS_EDITOR_ASSETS_START_ASSET_EDITING),
         EditorHostRequest::new(api::ASSETS_EDITOR_ASSETS_STOP_ASSET_EDITING),
         EditorHostRequest::new(api::WORLD_SELECTION_NODES),
@@ -222,7 +221,7 @@ fn registry_argument_shape_is_executable_at_the_host_boundary() {
 
     let unsupported_import_settings = host.dispatch(
         EditorHostRequest::new(api::ASSETS_EDITOR_ASSETS_IMPORT)
-            .with_argument("path", "assets/hero.png".into())
+            .with_argument("paths", EditorHostValue::List(vec!["assets/hero.png".into()]))
             .with_argument("settings", EditorHostValue::Object(std::collections::BTreeMap::new())),
     );
     assert_eq!(

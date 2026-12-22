@@ -258,11 +258,11 @@ fn classify_ignores_hidden_and_editor_scratch_paths() {
 #[test]
 fn labels_and_messages_read_naturally() {
     assert_eq!(
-        auto_import_label(&["assets/models/hero.fbx".to_string()]),
+        import_label("Auto-import", &["assets/models/hero.fbx".to_string()]),
         "Auto-import hero.fbx"
     );
     assert_eq!(
-        auto_import_label(&["a.fbx".to_string(), "b.png".to_string()]),
+        import_label("Auto-import", &["a.fbx".to_string(), "b.png".to_string()]),
         "Auto-import 2 assets"
     );
     let single = vec![ImportOutcome {

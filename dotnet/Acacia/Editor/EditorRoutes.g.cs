@@ -85,7 +85,6 @@ internal static class EditorRoutes
     internal const string ASSETS_EDITOR_ASSETS_SEARCH = "Acacia.Editor.Assets.EditorAssets.Search";
     internal const string ASSETS_EDITOR_ASSETS_GET_PREVIEW = "Acacia.Editor.Assets.EditorAssets.GetPreview";
     internal const string ASSETS_EDITOR_ASSETS_GET_DEPENDENCIES = "Acacia.Editor.Assets.EditorAssets.GetDependencies";
-    internal const string ASSETS_EDITOR_ASSETS_REIMPORT = "Acacia.Editor.Assets.EditorAssets.Reimport";
     internal const string ASSETS_EDITOR_ASSETS_RENAME = "Acacia.Editor.Assets.EditorAssets.Rename";
     internal const string ASSETS_EDITOR_ASSETS_MOVE = "Acacia.Editor.Assets.EditorAssets.Move";
     internal const string ASSETS_EDITOR_ASSETS_DELETE = "Acacia.Editor.Assets.EditorAssets.Delete";
@@ -214,7 +213,6 @@ internal static class EditorRoutes
     internal const string AUTHORING_GRAPH_EXECUTE_CONTEXT_ACTION = "Acacia.Editor.Authoring.Graph.ExecuteContextAction";
     internal const string AUTHORING_GRAPH_SEARCH_ENTRIES = "Acacia.Editor.Authoring.Graph.SearchEntries";
     internal const string AUTHORING_GRAPH_NODE_PREVIEWS = "Acacia.Editor.Authoring.Graph.NodePreviews";
-    internal const string SESSION_JOBS_ENQUEUE_IMPORT_ASSET = "Acacia.Editor.Session.Jobs.EnqueueImportAsset";
     internal const string SESSION_JOBS_RUN_NEXT = "Acacia.Editor.Session.Jobs.RunNext";
     internal const string SESSION_JOBS_RUN = "Acacia.Editor.Session.Jobs.Run";
     internal const string SESSION_JOBS_LIST = "Acacia.Editor.Session.Jobs.List";

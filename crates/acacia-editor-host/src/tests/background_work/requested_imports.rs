@@ -14,10 +14,24 @@ use std::sync::Arc;
 
 impl Fixture {
     fn request_import(&self, source: &str) -> EditorJobId {
-        std::fs::write(self.temp.path().join(source), source).unwrap();
+        self.request_imports(&[source], false)
+    }
+
+    /// Write each source, then ask for all of them in one import.
+    fn request_imports(&self, sources: &[&str], force: bool) -> EditorJobId {
+        for source in sources {
+            std::fs::write(self.temp.path().join(source), source).unwrap();
+        }
+        let sources = sources.iter().map(|source| (*source).into()).collect();
         self.background
-            .request_asset_import(&mut self.session.borrow_mut(), source.into(), false)
+            .request_asset_import(&mut self.session.borrow_mut(), sources, force)
             .unwrap()
+    }
+
+    fn asset_at(&self, path: &str) -> String {
+        let session = self.session.borrow();
+        let assets = session.assets();
+        assets.iter().find(|asset| asset.path == path).unwrap().id.clone()
     }
 
     fn job(&self, id: EditorJobId) -> EditorJobSnapshot {
@@ -91,11 +105,45 @@ fn a_requested_import_runs_on_the_worker_and_reports_through_its_job() {
     let job = fixture.finished(job);
     assert_eq!(job.status, EditorJobStatus::Succeeded, "{}", job.message);
     assert_eq!(job.message, "Imported hero.txt.");
-    let session = fixture.session.borrow();
-    let assets = session.assets();
-    let asset = assets.iter().find(|asset| asset.path == "assets/hero.txt").unwrap();
-    assert_eq!(job.result.unwrap()["assetId"], asset.id);
-    drop(session);
+    assert_eq!(job.label, "Import hero.txt");
+    assert_eq!(
+        job.result.unwrap(),
+        serde_json::json!({ "assetIds": [fixture.asset_at("assets/hero.txt")] })
+    );
+    fixture.background.shutdown();
+}
+
+#[test]
+fn several_requested_assets_import_in_one_job_that_names_them_in_the_order_asked() {
+    let fixture = Fixture::new();
+    let job = fixture.finished(fixture.request_imports(&["assets/second.txt", "assets/first.txt"], false));
+
+    assert_eq!(job.status, EditorJobStatus::Succeeded, "{}", job.message);
+    assert_eq!(job.label, "Import 2 assets");
+    assert_eq!(job.message, "Imported 2 assets.");
+    assert_eq!(
+        job.result.unwrap(),
+        serde_json::json!({
+            "assetIds": [fixture.asset_at("assets/second.txt"), fixture.asset_at("assets/first.txt")]
+        })
+    );
+    fixture.background.shutdown();
+}
+
+#[test]
+fn only_a_forced_request_runs_the_importer_over_a_current_import() {
+    let fixture = Fixture::new();
+    let imported = fixture.finished(fixture.request_import("assets/hero.txt"));
+    assert_eq!(imported.status, EditorJobStatus::Succeeded, "{}", imported.message);
+    let (id, stale) = fixture.make_output_stale("assets/hero.txt", b"written by an older engine");
+
+    let current = fixture.finished(fixture.request_import("assets/hero.txt"));
+    assert_eq!(current.status, EditorJobStatus::Succeeded, "{}", current.message);
+    assert_eq!(fixture.published_digest(id), stale, "a current import is reused");
+
+    let forced = fixture.finished(fixture.request_imports(&["assets/hero.txt"], true));
+    assert_eq!(forced.status, EditorJobStatus::Succeeded, "{}", forced.message);
+    assert_ne!(fixture.published_digest(id), stale, "the source was imported again");
     fixture.background.shutdown();
 }
 

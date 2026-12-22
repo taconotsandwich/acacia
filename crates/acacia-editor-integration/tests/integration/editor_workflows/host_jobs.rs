@@ -20,17 +20,11 @@ fn host_route_asset_job_undo_workflow() {
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
     std::fs::write(&asset_path, "host").unwrap();
 
-    let enqueued = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Session.Jobs.EnqueueImportAsset")
-            .with_argument("path", "assets/custom/host.txt".into())
-            .with_argument("label", "Import host asset".into()),
+    let imported = host.dispatch(
+        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.Import")
+            .with_argument("paths", EditorHostValue::List(vec!["assets/custom/host.txt".into()])),
     );
-    let Some(job_id) = enqueued.value.and_then(|value| value.as_u64()) else {
-        panic!("expected import job id");
-    };
-    let ran =
-        host.dispatch(EditorHostRequest::new("Acacia.Editor.Session.Jobs.Run").with_argument("id", job_id.into()));
-    assert!(ran.is_success());
+    assert!(imported.is_success());
 
     let asset = host.dispatch(
         EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.GetAssetAtPath")
@@ -71,11 +65,13 @@ fn host_route_asset_job_undo_workflow() {
     let dependency_path = project_dir.join("assets/custom/dependency.txt");
     std::fs::write(&dependency_path, "dependency").unwrap();
     let imported_dependency = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.Import")
-            .with_argument("path", "assets/custom/dependency.txt".into()),
+        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.Import").with_argument(
+            "paths",
+            EditorHostValue::List(vec!["assets/custom/dependency.txt".into()]),
+        ),
     );
     assert!(imported_dependency.is_success());
-    let dependency_id = serde_json::to_value(&imported_dependency.value).unwrap()["result"]["assetId"]
+    let dependency_id = serde_json::to_value(&imported_dependency.value).unwrap()["result"]["assetIds"][0]
         .as_str()
         .unwrap()
         .to_string();

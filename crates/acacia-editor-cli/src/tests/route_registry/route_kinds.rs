@@ -12,9 +12,9 @@ use acacia_editor_protocol::routes::{
 };
 
 /// Every route spec declared across `ROUTE_GROUPS`.
-const TOTAL_ROUTES: usize = 227;
+const TOTAL_ROUTES: usize = 225;
 /// Routes reachable on the host surface (`Host` plus `Override` bindings).
-const HOST_BOUND_ROUTES: usize = 214;
+const HOST_BOUND_ROUTES: usize = 212;
 /// Routes reachable on the live surface (`Live` plus `Override` bindings).
 const LIVE_BOUND_ROUTES: usize = 16;
 /// Routes that only exist on the live surface (`Live` bindings).
@@ -25,14 +25,14 @@ const OVERRIDE_ROUTES: usize = 3;
 /// Host-bound routes per kind.
 const HOST_QUERY: usize = 53;
 const HOST_COMMAND: usize = 74;
-const HOST_COMMAND_VALUE: usize = 82;
-const HOST_JOB: usize = 5;
+const HOST_COMMAND_VALUE: usize = 81;
+const HOST_JOB: usize = 4;
 
 /// Every route per kind, live-only routes included.
 const TOTAL_QUERY: usize = 56;
 const TOTAL_COMMAND: usize = 76;
-const TOTAL_COMMAND_VALUE: usize = 90;
-const TOTAL_JOB: usize = 5;
+const TOTAL_COMMAND_VALUE: usize = 89;
+const TOTAL_JOB: usize = 4;
 
 /// Managed route ids carry no spec; `route_ids` chains them after the specs.
 const MANAGED_ROUTE_IDS: usize = 30;
@@ -53,7 +53,7 @@ const GROUP_LENGTHS: [(&str, usize); 25] = [
     ("launcher", 7),
     ("assets", 4),
     ("ui", 1),
-    ("assets", 26),
+    ("assets", 25),
     ("ui", 7),
     ("assets", 2),
     ("tilemap3d", 1),
@@ -63,7 +63,7 @@ const GROUP_LENGTHS: [(&str, usize); 25] = [
     ("diagnostics", 16),
     ("animation", 7),
     ("graph", 30),
-    ("jobs", 4),
+    ("jobs", 3),
     ("live", 13),
 ];
 

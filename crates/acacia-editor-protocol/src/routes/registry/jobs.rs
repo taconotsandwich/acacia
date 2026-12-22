@@ -1,20 +1,6 @@
 route_group! {
     pub enum JobsRoute;
     pub static ROUTES;
-    SESSION_JOBS_ENQUEUE_IMPORT_ASSET => SessionJobsEnqueueImportAsset {
-        api: "Acacia.Editor.Session.Jobs.EnqueueImportAsset",
-        kind: CommandValue,
-        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Jobs(JobsRoute::SessionJobsEnqueueImportAsset)),
-        description: "Create an import-asset job without running it.",
-        arguments: [
-            ("path", "string", true, "Project-relative asset path."),
-            ("label", "string", false, "Optional job label."),
-        ],
-        result: "u64 EditorJobId",
-        requirements: [],
-        refresh: [crate::routes::RefreshTarget::Jobs],
-        notes: ["Call Run with the returned id, or RunNext to run the oldest queued job."],
-    }
     SESSION_JOBS_RUN_NEXT => SessionJobsRunNext {
         api: "Acacia.Editor.Session.Jobs.RunNext",
         kind: Command,

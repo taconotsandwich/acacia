@@ -68,7 +68,6 @@ const UNCONFORMING: &[&str] = &[
     "Acacia.Editor.Scripting.ScriptReloadState",
     "Acacia.Editor.Scripting.SetScriptChangePolicy",
     "Acacia.Editor.Scripting.UnlockScriptReload",
-    "Acacia.Editor.Session.Jobs.EnqueueImportAsset",
     "Acacia.Editor.Session.Jobs.List",
     "Acacia.Editor.Session.Jobs.Run",
     "Acacia.Editor.Session.Jobs.RunNext",

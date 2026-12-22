@@ -120,9 +120,7 @@ fn dispatch_host(
                 Err(error) => EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, error.to_string()),
             }
         }
-        HostRoute::Assets(AssetsRoute::AssetsEditorAssetsImport | AssetsRoute::AssetsEditorAssetsReimport) => {
-            services.import_asset_route(host, spec, request)
-        }
+        HostRoute::Assets(AssetsRoute::AssetsEditorAssetsImport) => services.import_assets_route(host, spec, request),
         HostRoute::Package(route) => package_routes::dispatch_live(services, route, request)
             .unwrap_or_else(|| host.dispatch_spec(&mut services.session().borrow_mut(), spec, request)),
         HostRoute::Diagnostics(route) => super::profiler::dispatch_live(services, route, request)

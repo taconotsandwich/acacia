@@ -188,7 +188,7 @@ impl Bench {
 
     fn reimport(&mut self) {
         let reimported = match self.kind {
-            Kind::Clip => self.session.import_asset_with_options("assets/hero.gltf", true),
+            Kind::Clip => self.session.import_assets(&["assets/hero.gltf".to_string()], true).0,
             Kind::Timeline | Kind::Montage => {
                 let subject = self.subject();
                 self.session.reimport_asset(&subject)
