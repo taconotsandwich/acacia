@@ -5,12 +5,12 @@ use crate::VolumetricClouds;
 #[derive(Clone, Debug, PartialEq, acacia_derive::ZoneOverride)]
 #[zone_override(type_name = "acacia.environment.VolumetricClouds", resolve_mode = Ordered)]
 #[non_exhaustive]
-pub struct CloudCoverageOverride {
+pub struct VolumetricCloudsOverride {
     #[zone_field(blend = Lerp, range = acacia_core::SettingRange { min: Some(0.0), max: Some(1.0) })]
     pub coverage: SettingOverride<f32>,
 }
 
-impl CloudCoverageOverride {
+impl VolumetricCloudsOverride {
     pub fn inherit(coverage: f32) -> Self {
         Self {
             coverage: SettingOverride::inherit(coverage),
@@ -32,7 +32,7 @@ impl CloudCoverageOverride {
     }
 }
 
-impl Default for CloudCoverageOverride {
+impl Default for VolumetricCloudsOverride {
     fn default() -> Self {
         Self::from_base(&VolumetricClouds::default())
     }
@@ -45,7 +45,7 @@ pub(crate) fn at_point(
     point: glam::Vec3,
     layers: u32,
 ) -> VolumetricClouds {
-    let base_override = CloudCoverageOverride::from_base(base);
+    let base_override = VolumetricCloudsOverride::from_base(base);
     match acacia_zone::engine::Zones::query_3d(world, point, acacia_zone::ZoneLayerMask::new(layers)).and_then(
         |query| {
             acacia_zone::engine::zone_query_resolve_override(&acacia_zone::ZoneQuery::Query3D(query), base_override)
@@ -67,7 +67,7 @@ pub(crate) fn for_query(
     let Some(zones) = zones else {
         return base.clone();
     };
-    let base_override = CloudCoverageOverride::from_base(base);
+    let base_override = VolumetricCloudsOverride::from_base(base);
     match acacia_zone::engine::zone_query_resolve_override(&zones.query, base_override) {
         Ok(resolved) => resolved.apply(base),
         Err(error) => {

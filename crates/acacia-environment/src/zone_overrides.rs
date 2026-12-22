@@ -19,7 +19,7 @@ impl ZoneOverrides {
             .register::<crate::AtmosphereOverride>()
             .expect("package zone schema");
         batch
-            .register::<crate::CloudCoverageOverride>()
+            .register::<crate::VolumetricCloudsOverride>()
             .expect("package zone schema");
         batch.commit().expect("package zone schema registration");
     }

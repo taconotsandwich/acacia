@@ -3859,10 +3859,10 @@ acacia-environment	Acacia.Engine	field	AtmosphereOverride	planet_radius		script
 acacia-environment	Acacia.Engine	field	AtmosphereOverride	rayleigh		script
 acacia-environment	Acacia.Engine	field	AtmosphereOverride	sea_level		script
 acacia-environment	Acacia.Engine	field	AtmosphereOverride	thickness		script
-acacia-environment	Acacia.Engine	field	CloudCoverageOverride	coverage		script
 acacia-environment	Acacia.Engine	field	MediumSample	extinction		script
 acacia-environment	Acacia.Engine	field	MediumSample	mie_scattering		script
 acacia-environment	Acacia.Engine	field	MediumSample	rayleigh_scattering		script
+acacia-environment	Acacia.Engine	field	VolumetricCloudsOverride	coverage		script
 acacia-environment	Acacia.Engine	method	Atmosphere	altitude	self	script
 acacia-environment	Acacia.Engine	method	Atmosphere	ground_albedo	self	script
 acacia-environment	Acacia.Engine	method	Atmosphere	haze	self	script
@@ -3901,7 +3901,6 @@ acacia-environment	Acacia.Engine	method	AtmosphereMedium	thickness	self	script
 acacia-environment	Acacia.Engine	method	AtmosphereMedium	transmittance	self	script
 acacia-environment	Acacia.Engine	method	AtmosphereMedium	transmittance_to_top	self	script
 acacia-environment	Acacia.Engine	method	AtmosphereOverride	inherit	assoc	script
-acacia-environment	Acacia.Engine	method	CloudCoverageOverride	inherit	assoc	script
 acacia-environment	Acacia.Engine	method	SkyCubemap	luminance	self	script
 acacia-environment	Acacia.Engine	method	SkyCubemap	negative_x	self	script
 acacia-environment	Acacia.Engine	method	SkyCubemap	negative_y	self	script
@@ -3953,6 +3952,7 @@ acacia-environment	Acacia.Engine	method	VolumetricClouds	with_scattering_albedo	
 acacia-environment	Acacia.Engine	method	VolumetricClouds	with_thickness	self	script
 acacia-environment	Acacia.Engine	method	VolumetricClouds	with_weather_map	self	script
 acacia-environment	Acacia.Engine	method	VolumetricClouds	with_wind	self	script
+acacia-environment	Acacia.Engine	method	VolumetricCloudsOverride	inherit	assoc	script
 acacia-environment	Acacia.Engine	method	VolumetricFog	absorption	self	script
 acacia-environment	Acacia.Engine	method	VolumetricFog	anisotropy	self	script
 acacia-environment	Acacia.Engine	method	VolumetricFog	density	self	script
@@ -3968,10 +3968,10 @@ acacia-environment	Acacia.Engine	method	VolumetricFog	with_scattering	self	scrip
 acacia-environment	Acacia.Engine	struct	Atmosphere			script
 acacia-environment	Acacia.Engine	struct	AtmosphereMedium		pub_fields=bottom_radius,top_radius,rayleigh_scattering,rayleigh_scale_height,mie_scattering,mie_absorption,mie_scale_height,mie_anisotropy,ozone_absorption,ozone_peak_altitude,ozone_width,ground_albedo	script
 acacia-environment	Acacia.Engine	struct	AtmosphereOverride		pub_fields=enabled,sea_level,planet_radius,thickness,rayleigh,mie,ozone,haze,ground_albedo	script
-acacia-environment	Acacia.Engine	struct	CloudCoverageOverride		pub_fields=coverage	script
 acacia-environment	Acacia.Engine	struct	MediumSample		pub_fields=rayleigh_scattering,mie_scattering,extinction	script
 acacia-environment	Acacia.Engine	struct	SkyCubemap			script
 acacia-environment	Acacia.Engine	struct	VolumetricClouds			script
+acacia-environment	Acacia.Engine	struct	VolumetricCloudsOverride		pub_fields=coverage	script
 acacia-environment	Acacia.Engine	struct	VolumetricFog			script
 acacia-gizmos	Acacia.Engine	const	GizmoGroup	ANIMATION		script
 acacia-gizmos	Acacia.Engine	const	GizmoGroup	AUDIO		script
