@@ -16,6 +16,7 @@ impl fmt::Display for InputRecoveryError {
 }
 
 impl std::error::Error for InputRecoveryError {}
+
 /// A capture must deliver PCM for a second before it earns another retry
 /// budget. Slow failures and briefly successful reopens cannot retry forever.
 pub struct Recovery {
@@ -37,8 +38,8 @@ impl Default for Recovery {
 }
 
 impl Recovery {
-    pub fn failed(&mut self, error: String, now: Instant) {
-        self.error = error;
+    pub fn failed(&mut self, error: impl fmt::Display, now: Instant) {
+        self.error = error.to_string();
         self.stable_since = None;
         self.next = Some(now + Duration::from_millis(100));
     }

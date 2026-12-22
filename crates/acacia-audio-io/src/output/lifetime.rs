@@ -1,4 +1,5 @@
 use std::fmt;
+use std::panic::{RefUnwindSafe, UnwindSafe};
 use std::sync::mpsc::sync_channel;
 use std::thread::JoinHandle;
 
@@ -37,6 +38,12 @@ pub struct ThreadOwner {
     stop: Option<crossbeam_channel::Sender<()>>,
     thread: Option<JoinHandle<()>>,
 }
+
+// `JoinHandle` is neither because its result sits in an `UnsafeCell`. Only
+// `Drop` touches the handle here, through `&mut self`, so a panic never
+// leaves a shared reference to a half-changed one.
+impl UnwindSafe for ThreadOwner {}
+impl RefUnwindSafe for ThreadOwner {}
 
 impl ThreadOwner {
     /// Run `initialize` on a new thread named `name` and keep its first

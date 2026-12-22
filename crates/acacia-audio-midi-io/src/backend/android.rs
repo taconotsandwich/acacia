@@ -1,6 +1,7 @@
 use super::*;
 use crate::MidiDirection;
 use acacia_audio_core::AudioMemoryCategory;
+use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_io::android::{call, load_class, with_activity};
 use jni::objects::{JObjectArray, JString, JValue};
 

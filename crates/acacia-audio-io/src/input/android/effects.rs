@@ -2,6 +2,7 @@ use jni::Env;
 use jni::objects::{JObject, JValue};
 
 use super::java::{Resource, call};
+use crate::android::AndroidAudioError;
 use acacia_audio_mixer::{
     input::processing::AudioInputProcessingCapabilities, input::processing::AudioInputProcessingMode as Mode,
     input::processing::AudioInputProcessingOptions as Options, input::processing::AudioInputProcessingState as State,
@@ -16,7 +17,7 @@ enum Kind {
 }
 
 impl Kind {
-    fn available(self, env: &mut Env<'_>) -> Result<bool, String> {
+    fn available(self, env: &mut Env<'_>) -> Result<bool, AndroidAudioError> {
         let class = match self {
             Self::Echo => jni::jni_str!("android/media/audiofx/AcousticEchoCanceler"),
             Self::Noise => jni::jni_str!("android/media/audiofx/NoiseSuppressor"),
@@ -28,7 +29,7 @@ impl Kind {
         })
     }
 
-    fn create<'local>(self, env: &mut Env<'local>, session: i32) -> Result<JObject<'local>, String> {
+    fn create<'local>(self, env: &mut Env<'local>, session: i32) -> Result<JObject<'local>, AndroidAudioError> {
         call(env, |env| {
             match self {
                 Self::Echo => env.call_static_method(
@@ -55,7 +56,7 @@ impl Kind {
     }
 }
 
-pub(super) fn capabilities(env: &mut Env<'_>) -> Result<AudioInputProcessingCapabilities, String> {
+pub(super) fn capabilities(env: &mut Env<'_>) -> Result<AudioInputProcessingCapabilities, AndroidAudioError> {
     Ok(AudioInputProcessingCapabilities {
         echo_cancellation: Kind::Echo.available(env)?,
         noise_suppression: Kind::Noise.available(env)?,
@@ -97,7 +98,7 @@ impl Effects {
                     )?
                     .i()
                 });
-                Ok::<_, String>(Some(resource))
+                Ok::<_, AndroidAudioError>(Some(resource))
             })();
             effects.0[index] = effect.unwrap_or(None);
         }

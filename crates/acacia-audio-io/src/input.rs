@@ -117,8 +117,6 @@ use android as backend;
 use native as backend;
 #[cfg(target_arch = "wasm32")]
 use web as backend;
-#[cfg(not(target_arch = "wasm32"))]
-pub(crate) const MAX_CHANNELS: u16 = acacia_audio_core::MAX_AUDIO_CHANNELS as u16;
 
 use acacia_audio_mixer::input::DeviceFormat;
 struct Opened {

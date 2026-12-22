@@ -5,12 +5,12 @@ fn failed_opens_back_off_and_exhaust_even_when_slow() {
     let mut recovery = Recovery::default();
     let mut now = Instant::now();
     for _ in 0..3 {
-        recovery.failed("device unavailable".into(), now);
+        recovery.failed("device unavailable", now);
         assert!(!recovery.attempt(now + Duration::from_millis(99)).unwrap());
         now += Duration::from_secs(5);
         assert!(recovery.attempt(now).unwrap());
     }
-    recovery.failed("last failure".into(), now);
+    recovery.failed("last failure", now);
     let error = recovery.attempt(now + Duration::from_secs(10)).unwrap_err();
     assert_eq!(
         error,
@@ -29,7 +29,7 @@ fn short_reopens_do_not_replenish_the_budget() {
         recovery.captured(now);
         now += Duration::from_millis(999);
         recovery.captured(now);
-        recovery.failed("invalidated again".into(), now);
+        recovery.failed("invalidated again", now);
         now += Duration::from_secs(1);
     }
     assert!(recovery.attempt(now).is_err());
@@ -44,7 +44,7 @@ fn sustained_capture_replenishes_the_budget() {
     }
     recovery.captured(now);
     recovery.captured(now + Duration::from_secs(1));
-    recovery.failed("later invalidation".into(), now + Duration::from_secs(2));
+    recovery.failed("later invalidation", now + Duration::from_secs(2));
     for _ in 0..3 {
         assert!(recovery.attempt(now + Duration::from_secs(3)).unwrap());
     }

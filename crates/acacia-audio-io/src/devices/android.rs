@@ -6,7 +6,7 @@ use std::thread::Thread;
 use jni::objects::{Global, JClass, JObject, JValue};
 use jni::{EnvUnowned, JavaVM, NativeMethod};
 
-use crate::android::{call, load_class, with_activity};
+use crate::android::{AndroidAudioError, call, load_class, with_activity};
 
 static WATCHERS: OnceLock<Mutex<HashMap<u64, Thread>>> = OnceLock::new();
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
@@ -109,7 +109,7 @@ impl Drop for Notifications {
                         .map(|_| ())
                 }))
             })
-            .map_err(|error| error.to_string())
+            .map_err(AndroidAudioError::Jni)
             .and_then(std::convert::identity);
         if let Err(error) = result {
             eprintln!("Android audio device notification removal failed: {error}");

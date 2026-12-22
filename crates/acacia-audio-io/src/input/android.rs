@@ -35,6 +35,9 @@ pub mod effects;
 #[cfg(not(feature = "test-support"))]
 mod effects;
 
+mod error;
+use error::AndroidInputError;
+
 #[cfg(feature = "test-support")]
 pub mod java;
 
@@ -71,8 +74,8 @@ impl Drop for Owner {
 
 pub(super) fn capabilities() -> Result<AudioInputProcessingCapabilities, AudioError> {
     with_activity(|env, _| Ok(effects::capabilities(env)))
-        .map_err(|error| AudioError::Device(error.to_string()))?
-        .map_err(AudioError::Device)
+        .and_then(std::convert::identity)
+        .map_err(|error| AudioError::Device(error.to_string()))
 }
 
 type Ready = mpsc::SyncSender<Result<(CaptureReader, DeviceFormat), AudioError>>;
@@ -111,10 +114,10 @@ pub(super) fn open(
                     &mut ready,
                 ))
             })
-            .map_err(|error| error.to_string())
+            .map_err(AndroidInputError::from)
             .and_then(std::convert::identity);
             if let (Err(error), Some(ready)) = (result, ready) {
-                let _ = ready.send(Err(AudioError::Device(error)));
+                let _ = ready.send(Err(AudioError::Device(error.to_string())));
             }
         })
         .map_err(|error| AudioError::Device(error.to_string()))?;
