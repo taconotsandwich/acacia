@@ -137,7 +137,7 @@ async fn stdio_process_forwards_tools_rejects_restarted_session_and_exits_on_eof
     assert_eq!(value["request"]["api"], "run");
     assert_eq!(
         value["request"]["arguments"],
-        json!({"operation":api::EDITOR_SESSION_SELECTION_SET,"args":arguments})
+        json!({"operation":api::EDITOR_SESSION_SELECTION_SET,"args":arguments,"caller":"agent"})
     );
     assert!(
         value["request"]["target"]["session"]
