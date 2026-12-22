@@ -4,7 +4,6 @@ use std::path::{Path, PathBuf};
 use std::sync::{MutexGuard, OnceLock};
 
 use acacia_behavior::BehaviorRuntimeSet;
-use acacia_core::AssetId;
 use acacia_ecs::world::World;
 use acacia_script_cs::dispatch::ScriptDispatcher;
 use acacia_script_cs::hosting::bridge::CoreClrHost;
@@ -93,7 +92,7 @@ fn agent_brain_follows_the_execution_contract_through_the_script_lifecycle() {
     let (assembly_dll, _) = build_and_get_paths();
     let _serial = serial();
     let runtime = shared_host().runtime();
-    let mut brain = Brain::new(runtime, &assembly_dll, &lifecycle_graph(&assembly_dll, "Busy"));
+    let mut brain = Brain::new(runtime, &assembly_dll);
 
     // The first tick only enters the root state; the next starts its body.
     assert!(brain.update().is_empty());
@@ -166,7 +165,7 @@ fn agent_brain_follows_the_execution_contract_through_the_script_lifecycle() {
     assert!(fifth_hold > fourth_hold);
 
     // Replacement tears the old graph down before the new one activates.
-    assert_eq!(brain.replace_graph(&lifecycle_graph(&assembly_dll, "Replacement")), 0);
+    assert_eq!(brain.within_world(|brain| (brain.swap)(brain.gc_handle)), 0);
     assert_eq!(shapes(&brain.update()), ["task:Hold:Replaced:Running", "leave:Busy"]);
     let replaced = brain.update();
     assert_eq!(shapes(&replaced), ["quick", "task:Quick:Completed:Success", "hold"]);
@@ -201,7 +200,7 @@ fn agent_brain_owns_its_clock_and_feedback_through_the_script_lifecycle() {
     let (assembly_dll, _) = build_and_get_paths();
     let _serial = serial();
     let runtime = shared_host().runtime();
-    let mut brain = Brain::new(runtime, &assembly_dll, &lifecycle_graph(&assembly_dll, "Busy"));
+    let mut brain = Brain::new(runtime, &assembly_dll);
 
     assert!(brain.update().is_empty());
     let hold = execution_of(&brain.update(), "hold");
@@ -264,7 +263,7 @@ fn agent_brain_runs_a_typed_task_through_the_script_lifecycle() {
     let (assembly_dll, _) = build_and_get_paths();
     let _serial = serial();
     let runtime = shared_host().runtime();
-    let mut brain = Brain::new(runtime, &assembly_dll, &typed_hold_graph(&assembly_dll, AssetId::NIL));
+    let mut brain = Brain::created_by(runtime, &assembly_dll, "CreateBehaviorTypedTaskBrain");
     // SAFETY: the probe is an `[UnmanagedCallersOnly]` method with exactly this signature, and
     // the shared runtime stays loaded.
     let saw_owner: extern "C" fn(u64) -> i32 =
@@ -307,7 +306,7 @@ fn agent_brain_runs_a_typed_task_through_the_script_lifecycle() {
     assert_ne!(reentered, held);
 
     // Replacing the graph exits the task, then the method leaves of the new graph take over.
-    assert_eq!(brain.replace_graph(&lifecycle_graph(&assembly_dll, "Replacement")), 0);
+    assert_eq!(brain.within_world(|brain| (brain.swap)(brain.gc_handle)), 0);
     let replaced = brain.update();
     assert_eq!(
         shapes(&replaced)[..2],
@@ -318,21 +317,16 @@ fn agent_brain_runs_a_typed_task_through_the_script_lifecycle() {
 
 #[test]
 fn agent_brain_refuses_a_task_with_an_unresolved_asset_before_it_runs() {
-    const UNRESOLVED_GRAPH_FIELD: i32 = 2;
-
     let (assembly_dll, _) = build_and_get_paths();
     let _serial = serial();
     let runtime = shared_host().runtime();
     // SAFETY: the probe is an `[UnmanagedCallersOnly]` method with exactly this signature, and
     // the shared runtime stays loaded.
-    let assign: extern "C" fn(u64) -> i32 = unsafe { resolve(runtime, &assembly_dll, "AssignAuthoredBehaviorGraph") };
+    let assign: extern "C" fn(u64) -> i32 =
+        unsafe { resolve(runtime, &assembly_dll, "AssignBehaviorUnboundTaskGraph") };
 
-    // The import knew the asset the task names; the runtime has no such asset.
-    let mut brain = Brain::new(runtime, &assembly_dll, &typed_hold_graph(&assembly_dll, AssetId::new()));
-    assert_eq!(
-        brain.within_world(|brain| assign(brain.gc_handle)),
-        UNRESOLVED_GRAPH_FIELD
-    );
+    let mut brain = Brain::created_by(runtime, &assembly_dll, "CreateBehaviorUnboundTaskBrain");
+    assert_eq!(brain.within_world(|brain| assign(brain.gc_handle)), 1);
     assert!(brain.update().is_empty(), "a graph that does not bind must not run");
     assert_eq!(brain.native_instances(), 0);
 }
