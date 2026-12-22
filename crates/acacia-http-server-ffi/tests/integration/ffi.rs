@@ -3,8 +3,8 @@ use std::net::TcpStream;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
-use acacia_app::App;
-use acacia_ecs::Phase;
+use acacia_app::{App, LaunchKey, LaunchValues};
+use acacia_ecs::{Phase, World};
 use acacia_ffi_abi::{Out, out_value};
 use acacia_http_server::{
     HTTP_REQUEST_FRAME_MAGIC, HTTP_RESPONSE_HEADER_FRAME_MAGIC, HTTP_RESPONSE_HEADER_FRAME_VERSION, HttpLimits,
@@ -14,9 +14,9 @@ use acacia_http_server_ffi::{
     ACACIA_HTTP_SERVER_ABI, FfiHttpLimits, FfiHttpRequestProbe, FfiHttpServerConfig, FfiHttpStartInfo,
     acacia_http_server_abi, acacia_http_server_aborted_drain, acacia_http_server_begin_stop,
     acacia_http_server_bound_address, acacia_http_server_clear_routes, acacia_http_server_complete,
-    acacia_http_server_register_pump_callback, acacia_http_server_register_route, acacia_http_server_request_copy,
-    acacia_http_server_request_probe, acacia_http_server_start, acacia_http_server_stats, acacia_http_server_status,
-    acacia_http_server_stop, http_status,
+    acacia_http_server_launch_address, acacia_http_server_register_pump_callback, acacia_http_server_register_route,
+    acacia_http_server_request_copy, acacia_http_server_request_probe, acacia_http_server_start,
+    acacia_http_server_stats, acacia_http_server_status, acacia_http_server_stop, http_status,
 };
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
@@ -324,6 +324,112 @@ fn ffi_arguments_are_checked_before_the_server_is_reached() {
     let (status, _) = out_value(|out| unsafe { acacia_http_server_aborted_drain(misaligned, 1, out) });
     assert_eq!(status, invalid);
     assert_eq!(peek_last_error(), "output_ptr: misaligned pointer for alignment 8");
+}
+
+/// A world with no `HttpServer`, whose launch values hold `listen` as
+/// `http.listen` when it is given.
+fn launch_world(listen: Option<&str>) -> World {
+    let mut values = LaunchValues::default();
+    if let Some(listen) = listen {
+        values.set(LaunchKey::new("http.listen").expect("a valid key"), listen);
+    }
+    let mut world = World::new();
+    world.insert_resource(values);
+    world
+}
+
+/// Calls the launch address export with `output`, on the bound world.
+fn launch_address(output: &mut [u8]) -> Result<u64, u32> {
+    written(|out_required| {
+        // SAFETY: `output` is `output.len()` writable bytes.
+        unsafe { acacia_http_server_launch_address(output.as_mut_ptr(), output.len() as u64, out_required) }
+    })
+}
+
+#[test]
+fn launch_address_copies_the_canonical_text() {
+    for (listen, canonical) in [
+        ("127.0.0.1:0", "127.0.0.1:0"),
+        ("[0:0:0:0:0:0:0:1]:08080", "[::1]:8080"),
+    ] {
+        enter_world(&mut launch_world(Some(listen)), |_| {
+            let required = canonical.len();
+            assert_eq!(launch_address(&mut []), Ok(required as u64));
+
+            let mut output = vec![b'#'; required + 2];
+            assert_eq!(launch_address(&mut output), Ok(required as u64));
+            assert_eq!(&output[..required], canonical.as_bytes());
+            assert_eq!(&output[required..], b"##");
+        })
+        .expect("no world is bound");
+    }
+}
+
+#[test]
+fn launch_address_refuses_a_buffer_too_small_and_leaves_it_alone() {
+    enter_world(&mut launch_world(Some("127.0.0.1:0")), |_| {
+        let mut output = [b'#'; 10];
+        let (status, required) = out_value(|out_required| {
+            // SAFETY: `output` is `output.len()` writable bytes.
+            unsafe { acacia_http_server_launch_address(output.as_mut_ptr(), output.len() as u64, out_required) }
+        });
+        assert_eq!(status, http_status::BufferTooSmall);
+        assert_eq!(required, 11);
+        assert_eq!(output, [b'#'; 10]);
+        assert_eq!(peek_last_error(), "address output buffer is too small");
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn launch_address_is_empty_without_the_key_or_launch_values() {
+    for mut world in [launch_world(None), World::new()] {
+        enter_world(&mut world, |_| {
+            let mut output = [b'#'; 4];
+            assert_eq!(launch_address(&mut output), Ok(0));
+            assert_eq!(output, [b'#'; 4]);
+        })
+        .expect("no world is bound");
+    }
+}
+
+#[test]
+fn launch_address_refuses_a_bad_value_without_repeating_it() {
+    for listen in ["", "s3cr3t-t0k3n"] {
+        enter_world(&mut launch_world(Some(listen)), |_| {
+            assert_eq!(
+                launch_address(&mut [0; 64]),
+                Err(ScriptStatusCode::InvalidArgument as u32)
+            );
+            assert_eq!(
+                peek_last_error(),
+                "invalid HTTP server configuration: launch key `http.listen` needs one `<ip>:<port>` address, such \
+                 as `127.0.0.1:0` or `[::1]:8080`"
+            );
+        })
+        .expect("no world is bound");
+    }
+}
+
+#[test]
+fn launch_address_needs_a_world_and_a_place_for_the_length() {
+    assert_eq!(launch_address(&mut []), Err(http_status::WorldUnavailable));
+    assert_eq!(peek_last_error(), "world pointer is unavailable or already borrowed");
+
+    enter_world(&mut launch_world(Some("127.0.0.1:0")), |_| {
+        // SAFETY: an empty output is never written.
+        let status = unsafe { acacia_http_server_launch_address(std::ptr::null_mut(), 0, Out::null()) };
+        assert_eq!(status, ScriptStatusCode::InvalidArgument as u32);
+        assert_eq!(peek_last_error(), "out_required: null pointer");
+
+        // SAFETY: the null output is rejected before it is written.
+        let (status, _) = out_value(|out_required| unsafe {
+            acacia_http_server_launch_address(std::ptr::null_mut(), 4, out_required)
+        });
+        assert_eq!(status, ScriptStatusCode::InvalidArgument as u32);
+        assert_eq!(peek_last_error(), "output_ptr: null pointer with length 4");
+    })
+    .expect("no world is bound");
 }
 
 #[test]

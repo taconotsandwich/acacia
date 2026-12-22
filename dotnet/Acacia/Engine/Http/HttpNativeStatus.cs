@@ -12,6 +12,16 @@ internal static class HttpNativeStatus
         throw new HttpServerException(operation, status, TakeLastError());
     }
 
+    /// <summary>
+    /// As <see cref="ThrowIfError"/>, for an operation imported from the engine library: the detail is that library's
+    /// last error.
+    /// </summary>
+    internal static void ThrowIfEngineError(uint status, string operation)
+    {
+        if (status != 0)
+            throw new HttpServerException(operation, status, NativeErrors.TakeLastError());
+    }
+
     internal static void ConsumeLastError()
     {
         _ = TakeLastError();

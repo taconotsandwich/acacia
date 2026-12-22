@@ -298,6 +298,81 @@ public sealed class HttpNativeWireTests
         Assert.Equal(113UL, config.ShutdownGraceMilliseconds);
     }
 
+    [Fact]
+    public void FromLaunch_WithoutTheKeyIsTheDefault()
+    {
+        WithLaunchValues(() =>
+        {
+            LaunchValues.Publish("net.listen", "192.0.2.7:1");
+
+            Assert.Equal(new HttpServerOptions(), HttpServerOptions.FromLaunch());
+        });
+    }
+
+    [Theory]
+    [InlineData("0.0.0.0:0", "0.0.0.0", 0)]
+    [InlineData("192.0.2.7:65535", "192.0.2.7", 65535)]
+    [InlineData("[0:0:0:0:0:0:0:1]:9000", "::1", 9000)]
+    public void FromLaunch_ReadsTheAddressAndKeepsTheOtherDefaults(string listen, string host, int port)
+    {
+        WithLaunchValues(() =>
+        {
+            LaunchValues.Publish("http.listen", listen);
+
+            Assert.Equal(new HttpServerOptions { Host = host, Port = (ushort)port }, HttpServerOptions.FromLaunch());
+        });
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("127.0.0.1")]
+    [InlineData("::1")]
+    [InlineData("s3cr3t-t0k3n")]
+    public void FromLaunch_RefusesAnyOtherTextWithoutRepeatingIt(string listen)
+    {
+        WithLaunchValues(() =>
+        {
+            LaunchValues.Publish("http.listen", listen);
+
+            var error = Assert.Throws<HttpServerException>(() => HttpServerOptions.FromLaunch());
+
+            Assert.Equal((uint)StatusCode.InvalidArgument, error.Status);
+            Assert.Equal(
+                $"acacia_http_server_launch_address failed with native status {error.Status}: invalid HTTP server "
+                    + "configuration: launch key `http.listen` needs one `<ip>:<port>` address, such as `127.0.0.1:0` "
+                    + "or `[::1]:8080`",
+                error.Message
+            );
+        });
+    }
+
+    private static void WithLaunchValues(Action test)
+    {
+        if (
+            !NativeFfiFixture.IsAvailable(
+                "http-launch-address",
+                "acacia_http_server_launch_address",
+                "acacia_launch_values_publish",
+                "acacia_launch_values_test_world_install",
+                "acacia_test_world_uninstall",
+                "acacia_error_get_last",
+                "acacia_error_clear"
+            )
+        )
+            return;
+
+        ulong world = NativeMethods.acacia_launch_values_test_world_install(1);
+        Assert.NotEqual(0ul, world);
+        try
+        {
+            test();
+        }
+        finally
+        {
+            Assert.NotEqual((byte)0, NativeTestFixtures.acacia_test_world_uninstall(world));
+        }
+    }
+
     private static byte[] CreateRequestFrame()
     {
         using var stream = new MemoryStream();

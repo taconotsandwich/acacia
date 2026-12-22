@@ -25,6 +25,35 @@ public sealed record HttpServerOptions
     public TimeSpan ShutdownTimeout { get; init; } = TimeSpan.FromSeconds(5);
     public IServiceProvider? Services { get; init; }
 
+    /// <summary>
+    /// The default options, with <see cref="Host"/> and <see cref="Port"/> read from the launch value
+    /// <c>http.listen</c> when it is set. Change any other setting with a <c>with</c> expression.
+    /// </summary>
+    /// <remarks>
+    /// The value is one <c>&lt;ip&gt;:&lt;port&gt;</c> address, such as <c>127.0.0.1:0</c> or <c>[::1]:8080</c>; port
+    /// 0 takes a free port.
+    /// </remarks>
+    /// <exception cref="HttpServerException">
+    /// <c>http.listen</c> is set to any other text, or no world is running. The message names the key and not the
+    /// value, because a launch value can be a secret.
+    /// </exception>
+    public static HttpServerOptions FromLaunch()
+    {
+#if ACACIA_BROWSER
+        throw new PlatformNotSupportedException("Browser builds cannot start an HTTP server.");
+#else
+        var options = new HttpServerOptions();
+        var address = NativeHttpServerBackend.ReadLaunchAddress();
+        return address is null
+            ? options
+            : options with
+            {
+                Host = address.Address.ToString(),
+                Port = checked((ushort)address.Port),
+            };
+#endif
+    }
+
     internal void Validate()
     {
         if (string.IsNullOrWhiteSpace(Host))

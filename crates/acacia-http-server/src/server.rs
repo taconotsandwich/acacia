@@ -2,7 +2,8 @@ use std::net::SocketAddr;
 use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
-use acacia_app::{App, Plugin};
+use acacia_app::{App, LaunchValues, Plugin};
+use acacia_ecs::{Phase, Res, ResMut, Resource};
 use http::header::{CONTENT_TYPE, HeaderName};
 use http::{HeaderMap, HeaderValue, Method, StatusCode};
 
@@ -202,6 +203,45 @@ pub struct RequestAborted {
     pub request_id: u64,
 }
 
+/// The launch key a running server's bound address is published under.
+const BOUND_KEY: &str = "http.bound";
+
+/// The generation whose bound address was published last. Generations start
+/// at 1, so 0 is none.
+#[derive(Default)]
+struct PublishedGeneration(u64);
+
+impl Resource for PublishedGeneration {}
+
+/// Publishes a running server's address once per start.
+fn publish_bound_address(
+    server: Res<HttpServer>,
+    mut published: ResMut<PublishedGeneration>,
+    values: Option<ResMut<LaunchValues>>,
+) {
+    let Some(mut values) = values else {
+        return;
+    };
+    let HttpServerStatus {
+        state: HttpServerState::Running,
+        generation,
+        bound_addr: Some(address),
+        ..
+    } = server.status()
+    else {
+        return;
+    };
+    if generation == published.0 {
+        return;
+    }
+    published.0 = generation;
+    if let Err(error) = values.publish(BOUND_KEY, address.to_string()) {
+        tracing::error!(%error, "failed to publish the HTTP server's bound address");
+    }
+}
+
+/// Installs one stopped [`HttpServer`] in the World. Each time that server
+/// starts, its bound address is published as the launch value `http.bound`.
 pub struct HttpPlugin {
     server: HttpServer,
 }
@@ -231,6 +271,8 @@ impl Plugin for HttpPlugin {
             "HttpPlugin can install only one HttpServer per World"
         );
         app.add_resource(self.server.clone());
+        app.add_resource(PublishedGeneration::default());
+        app.add_system(Phase::EarlyUpdate, publish_bound_address);
         let server = self.server.clone();
         app.add_shutdown_hook("http-server", move |_world| {
             if server.status().state != HttpServerState::Stopped {

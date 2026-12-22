@@ -8,17 +8,18 @@ Package: `acacia-http-server`. Zone: runtime.
 
 ## Responsibilities
 
-- Exports routes, start and stop, readiness, status, stats, and the
-  request cycle (probe, copy, complete, drain aborted). Holds no server
-  logic; frames, queues and limits live in `acacia-http-server`.
+- Exports routes, start and stop, readiness, status, stats, the address
+  the launch value `http.listen` holds, and the request cycle (probe,
+  copy, complete, drain aborted). Holds no server logic; frames, queues,
+  limits and the `http.listen` parser live in `acacia-http-server`.
 
 ## Layout
 
 | Module | Responsibility |
 |---|---|
 | `src/lib.rs` | `register`, `ACACIA_HTTP_SERVER_ABI`, `http_status`, the `#[repr(C)]` `Ffi*` mirrors, the `domain_ffi_exports!` table |
-| `lifecycle`, `request` | The exports: pump callback, routes, start, stop, status; probe, copy, complete, aborted drain |
-| `response`, `support` | `decode_response_headers` (the `AHRS` frame); `with_server`, `map_error`, `bounded_len`, `text_len` |
+| `lifecycle`, `request` | The exports: pump callback, routes, start, stop, status, bound and launch address; probe, copy, complete, aborted drain |
+| `response`, `support` | `decode_response_headers` (the `AHRS` frame); `with_server`, `launch_address`, `write_address`, `map_error`, `bounded_len`, `text_len` |
 | `pump` | `ManagedHttpPump` and the `http_managed_pump` system in `EarlyUpdate` |
 
 ## Key types
@@ -37,6 +38,10 @@ Package: `acacia-http-server`. Zone: runtime.
 3. `register` installs the start admission through
    `enter_managed_play_service_start`, so a start is refused while managed
    play administration blocks service starts, and never races it.
+4. `acacia_http_server_launch_address` reads the World's `LaunchValues`
+   and needs no `HttpServer`; a length of 0 means the key is not set. C#
+   imports it from `acacia_ffi`, the library that holds the World, not
+   from `acacia_http_server`.
 
 ## Dependencies
 
@@ -48,8 +53,8 @@ Package: `acacia-http-server`. Zone: runtime.
 ## Testing
 
 - `src/tests/response.rs`; `tests/integration/ffi.rs` (argument checks,
-  the play gate, the pump, the request frame) on the server's
-  `crates/acacia-http-server/tests/integration/common/mod.rs`.
+  the play gate, the pump, the launch address, the request frame) on the
+  server's `crates/acacia-http-server/tests/integration/common/mod.rs`.
 - Steps: `breadth.acacia-http-server-ffi`, `fast.bindgen-consistency`,
   `fast.managed-native-ffi`, `net.managed-native-ffi`.
 
