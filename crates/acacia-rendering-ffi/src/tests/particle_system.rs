@@ -143,6 +143,7 @@ fn particle_system_stop_clear_and_emit_with_flag_checks_work() {
         let mut status = FfiParticleSystemStatus {
             particle_count: u32::MAX,
             pending_emit: u32::MAX,
+            sub_emitter_particle_count: u32::MAX,
             playback_time: -1.0,
             state: u8::MAX,
             emitting: u8::MAX,
@@ -155,6 +156,7 @@ fn particle_system_stop_clear_and_emit_with_flag_checks_work() {
         assert_eq!(status.state, 2);
         assert_eq!(status.pending_emit, 0);
         assert_eq!(status.particle_count, 0);
+        assert_eq!(status.sub_emitter_particle_count, 0);
     })
     .expect("no world is bound");
 }

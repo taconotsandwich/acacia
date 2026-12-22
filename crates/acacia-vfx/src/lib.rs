@@ -560,7 +560,7 @@ pub mod engine {
         pub use crate::render_gpu::output_sort::prepare_particle_draw_order;
         pub use crate::render_gpu::registry::{is_gpu_particle_system_registered, register_gpu_particle_system};
         pub use crate::simulate::frame::{SimulationInputs, SimulationResources, simulate_particle_system};
-        pub use crate::simulate::systems::{ParticleOutputs, vfx_budget_account};
+        pub use crate::simulate::systems::{ParticleOutputs, resolve_world_effect, vfx_budget_account};
         pub use crate::space::SimVec;
         pub use acacia_core::ClockId;
     }

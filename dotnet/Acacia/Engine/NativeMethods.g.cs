@@ -34362,6 +34362,30 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D
+    /// <summary>Advance the system by dt seconds of frame time with a loaded effect (16 asset id bytes), outside the engine's simulate systems.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_system2d_simulate_step")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_particle_system2d_simulate_step_native(Entity entity, byte backend, IntPtr effect, float dt, Vec3 position, float rotation);
+
+    internal static StatusCode acacia_particle_system2d_simulate_step(Entity entity, byte backend, IntPtr effect, float dt, Vec3 position, float rotation)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_particle_system2d_simulate_step_native(entity, backend, effect, dt, position, rotation);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_particle_system2d_simulate_step_native(entity, backend, effect, dt, position, rotation);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Particles", FfiCallMode.CommandWrite, "acacia_particle_system2d_simulate_step", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D
     /// <summary>Emit count particles on the next step.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_system2d_emit")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -34837,6 +34861,30 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Particles", FfiCallMode.CommandWrite, "acacia_particle_system3d_simulate", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
+    /// <summary>Advance the system by dt seconds of frame time with a loaded effect (16 asset id bytes), outside the engine's simulate systems.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_system3d_simulate_step")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_particle_system3d_simulate_step_native(Entity entity, byte backend, IntPtr effect, float dt, Vec3 position, Quat rotation);
+
+    internal static StatusCode acacia_particle_system3d_simulate_step(Entity entity, byte backend, IntPtr effect, float dt, Vec3 position, Quat rotation)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_particle_system3d_simulate_step_native(entity, backend, effect, dt, position, rotation);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_particle_system3d_simulate_step_native(entity, backend, effect, dt, position, rotation);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Particles", FfiCallMode.CommandWrite, "acacia_particle_system3d_simulate_step", __ffiStart);
         }
     }
 

@@ -2116,6 +2116,7 @@ internal struct FfiParticleSystemStatus
 {
     public uint ParticleCount;
     public uint PendingEmit;
+    public uint SubEmitterParticleCount;
     public float PlaybackTime;
     public byte State;
     public byte Emitting;

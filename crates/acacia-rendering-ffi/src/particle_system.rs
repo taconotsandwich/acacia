@@ -1,20 +1,22 @@
 //! Shared FFI implementation for the 2D and 3D particle system exports.
 
 use acacia_core::{AssetRef, Color, Entity};
-use acacia_ffi_abi::{ArgError, In, Out, out_slice, required, slice, utf8, write_iter};
+use acacia_ffi_abi::{ArgError, IdIn, In, Out, out_slice, required, slice, utf8, write_iter};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::{read_component_or_report, write_component_or_report};
+use acacia_scripting_core::ffi::access::{read_component_or_report, with_world_status, write_component_or_report};
 use acacia_scripting_core::ffi::clock::{parse_clock_id, write_clock_name};
 use acacia_scripting_core::{
     FfiBool, FfiColor, FfiEntity, FfiParticle, FfiParticleEmitParams, FfiParticleParameterValue, FfiParticleSystem,
-    FfiParticleSystemStatus, StatusCode, report,
+    FfiParticleSystemStatus, FfiQuat, FfiVec3, StatusCode, report,
 };
 use acacia_value::{Value, ValueShape};
-use acacia_vfx::engine::component_kit::{ParticleSystemAuthored, ParticleSystemComponent, ParticleVec, system};
+use acacia_vfx::engine::component_kit::{
+    ParticleSystemAuthored, ParticleSystemComponent, ParticleVec, SimVec, resolve_world_effect, system,
+};
 use acacia_vfx::{
     Particle, ParticleEmitParams, ParticleFinishedAction, ParticleSeedMode, ParticleStopBehavior, ParticleSystemState,
 };
-use glam::{Vec2, Vec3, Vec4};
+use glam::{Quat, Vec2, Vec3, Vec4};
 
 const CPU: u8 = 1;
 const GPU: u8 = 2;
@@ -200,6 +202,7 @@ pub fn particle_system_get_status<Cpu: ParticleSystemComponent, Gpu: ParticleSys
         out.write(FfiParticleSystemStatus {
             particle_count: system::particle_count(system),
             pending_emit: system::pending_emit(system),
+            sub_emitter_particle_count: system::sub_emitter_particle_count(system),
             playback_time: system::playback_time(system),
             state: state_code(system::state(system)),
             emitting: u8::from(system::is_emitting(system)),
@@ -581,6 +584,90 @@ pub fn particle_system_simulate<Cpu: ParticleSystemComponent, Gpu: ParticleSyste
     let restart = bool::from(restart);
     dispatch_system!(meta, write_component_or_report, Cpu, Gpu, entity, backend, |system| {
         system::simulate(system, seconds, restart);
+        StatusCode::Ok
+    })
+}
+
+/// The 3D `simulate_step` export: advance the system by `dt` seconds of
+/// frame time with `effect`, the emitter at `position` and oriented by
+/// `rotation`. The effect resolves through the world's asset server; one not
+/// loaded yet is an invalid argument.
+pub fn particle_system_simulate_step3d<Cpu, Gpu>(
+    meta: &ParticleSystemMeta,
+    entity: FfiEntity,
+    backend: u8,
+    effect: IdIn<'_>,
+    dt: f32,
+    position: FfiVec3,
+    rotation: FfiQuat,
+) -> StatusCode
+where
+    Cpu: ParticleSystemComponent<Vec = Vec3>,
+    Gpu: ParticleSystemComponent<Vec = Vec3>,
+{
+    let rotation = Quat::from(rotation);
+    if !rotation.is_finite() || rotation.length_squared() <= 0.0 {
+        return invalid("rotation must be a finite, non-zero quaternion");
+    }
+    simulate_step::<Cpu, Gpu>(meta, entity, backend, effect, dt, position, rotation.normalize())
+}
+
+/// The 2D `simulate_step` export: advance the system by `dt` seconds of
+/// frame time with `effect`, the emitter at `position` (its `x` and `y`) and
+/// turned by `rotation` radians.
+pub fn particle_system_simulate_step2d<Cpu, Gpu>(
+    meta: &ParticleSystemMeta,
+    entity: FfiEntity,
+    backend: u8,
+    effect: IdIn<'_>,
+    dt: f32,
+    position: FfiVec3,
+    rotation: f32,
+) -> StatusCode
+where
+    Cpu: ParticleSystemComponent<Vec = Vec2>,
+    Gpu: ParticleSystemComponent<Vec = Vec2>,
+{
+    if !rotation.is_finite() {
+        return invalid("rotation must be finite");
+    }
+    simulate_step::<Cpu, Gpu>(meta, entity, backend, effect, dt, position, rotation)
+}
+
+fn simulate_step<Cpu, Gpu>(
+    meta: &ParticleSystemMeta,
+    entity: FfiEntity,
+    backend: u8,
+    effect: IdIn<'_>,
+    dt: f32,
+    position: FfiVec3,
+    rotation: <Cpu::Vec as SimVec>::Rotation,
+) -> StatusCode
+where
+    Cpu: ParticleSystemComponent,
+    Gpu: ParticleSystemComponent<Vec = Cpu::Vec>,
+{
+    let effect = match required(effect) {
+        Ok(bytes) => AssetRef::new(acacia_core::engine::asset_id_from_bytes(*bytes)),
+        Err(err) => return report("effect", err),
+    };
+    if !dt.is_finite() || dt < 0.0 {
+        return invalid("dt must be finite and not negative");
+    }
+    let position = Vec3::from(position);
+    if !position.is_finite() {
+        return invalid("position must be finite");
+    }
+    let resolved = with_world_status(|world| {
+        resolve_world_effect(world, effect).ok_or_else(|| invalid("effect is not a loaded particle effect"))
+    });
+    let effect = match resolved {
+        Ok(effect) => effect,
+        Err(status) => return status,
+    };
+    let position = <Cpu::Vec as ParticleVec>::from_vec3(position);
+    dispatch_system!(meta, write_component_or_report, Cpu, Gpu, entity, backend, |system| {
+        system::simulate_step(system, &effect, dt, position, rotation);
         StatusCode::Ok
     })
 }

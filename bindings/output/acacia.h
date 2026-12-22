@@ -1051,6 +1051,7 @@ struct acacia_nav_mesh_bake_settings_ffi {
 struct acacia_particle_system_status {
     uint32_t particle_count;
     uint32_t pending_emit;
+    uint32_t sub_emitter_particle_count;
     float playback_time;
     uint8_t state;
     uint8_t emitting;
@@ -4562,6 +4563,7 @@ acacia_status_code acacia_particle_system2d_stop(acacia_entity entity, uint8_t b
 acacia_status_code acacia_particle_system2d_restart(acacia_entity entity, uint8_t backend, uint8_t keep_seed);
 acacia_status_code acacia_particle_system2d_clear(acacia_entity entity, uint8_t backend);
 acacia_status_code acacia_particle_system2d_simulate(acacia_entity entity, uint8_t backend, float seconds, uint8_t restart);
+acacia_status_code acacia_particle_system2d_simulate_step(acacia_entity entity, uint8_t backend, const uint8_t* effect, float dt, acacia_vec3 position, float rotation);
 acacia_status_code acacia_particle_system2d_emit(acacia_entity entity, uint8_t backend, uint32_t count);
 acacia_status_code acacia_particle_system2d_emit_with(acacia_entity entity, uint8_t backend, uint32_t count, const acacia_particle_emit_params* params);
 acacia_status_code acacia_particle_system2d_get_clock(acacia_entity entity, uint8_t backend, uint8_t* out_ptr, int32_t out_cap, uint32_t* out_len);
@@ -4582,6 +4584,7 @@ acacia_status_code acacia_particle_system3d_stop(acacia_entity entity, uint8_t b
 acacia_status_code acacia_particle_system3d_restart(acacia_entity entity, uint8_t backend, uint8_t keep_seed);
 acacia_status_code acacia_particle_system3d_clear(acacia_entity entity, uint8_t backend);
 acacia_status_code acacia_particle_system3d_simulate(acacia_entity entity, uint8_t backend, float seconds, uint8_t restart);
+acacia_status_code acacia_particle_system3d_simulate_step(acacia_entity entity, uint8_t backend, const uint8_t* effect, float dt, acacia_vec3 position, acacia_quat rotation);
 acacia_status_code acacia_particle_system3d_emit(acacia_entity entity, uint8_t backend, uint32_t count);
 acacia_status_code acacia_particle_system3d_emit_with(acacia_entity entity, uint8_t backend, uint32_t count, const acacia_particle_emit_params* params);
 acacia_status_code acacia_particle_system3d_get_clock(acacia_entity entity, uint8_t backend, uint8_t* out_ptr, int32_t out_cap, uint32_t* out_len);

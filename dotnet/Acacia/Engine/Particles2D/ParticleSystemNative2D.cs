@@ -1,3 +1,4 @@
+using System.Numerics;
 using Acacia.Engine.Particles;
 
 namespace Acacia.Engine.Particles2D;
@@ -55,6 +56,34 @@ internal sealed class ParticleSystemNative2D : ParticleSystemNative
 
     internal override StatusCode NativeClearParameters() =>
         NativeMethods.acacia_particle_system2d_clear_parameters(Entity, Backend);
+
+    internal unsafe void SimulateStep(
+        AssetRef<ParticleEffectAsset> effect,
+        float deltaTime,
+        Vector2 position,
+        float rotation
+    )
+    {
+        byte* idBytes = stackalloc byte[16];
+        PrepareStep(effect, deltaTime, new Span<byte>(idBytes, 16));
+        RuntimeReferenceGuards.RequireFinite(position, nameof(position));
+        RuntimeReferenceGuards.RequireFinite(rotation, nameof(rotation));
+        Check(
+            NativeMethods.acacia_particle_system2d_simulate_step(
+                Entity,
+                Backend,
+                (IntPtr)idBytes,
+                deltaTime,
+                new Vec3
+                {
+                    X = position.X,
+                    Y = position.Y,
+                    Z = 0f,
+                },
+                rotation
+            )
+        );
+    }
 
     internal override StatusCode NativeGetClock(nint buffer, int capacity, nint length) =>
         NativeMethods.acacia_particle_system2d_get_clock(Entity, Backend, buffer, capacity, length);

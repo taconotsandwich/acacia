@@ -44,6 +44,9 @@ const SUITE: ParticleSystemTestSuite = ParticleSystemTestSuite {
     clear_parameters: acacia_particle_system2d_clear_parameters,
     get_clock: acacia_particle_system2d_get_clock,
     set_clock: acacia_particle_system2d_set_clock,
+    simulate_step: |entity, backend, effect, dt, position| {
+        acacia_particle_system2d_simulate_step(entity, backend, effect, dt, position, 0.0)
+    },
     get_particles: acacia_particle_system2d_get_particles,
     set_particles: acacia_particle_system2d_set_particles,
 };
@@ -51,6 +54,11 @@ const SUITE: ParticleSystemTestSuite = ParticleSystemTestSuite {
 #[test]
 fn the_clock_crosses_by_name() {
     kit::the_clock_crosses_by_name::<CpuParticleSystem2D, GpuParticleSystem2D>(&SUITE);
+}
+
+#[test]
+fn simulate_step_runs_a_loaded_effect() {
+    kit::simulate_step_runs_a_loaded_effect::<CpuParticleSystem2D, GpuParticleSystem2D>(&SUITE);
 }
 
 #[test]
@@ -131,4 +139,22 @@ fn gpu_particles_cannot_be_read_or_written() {
 #[test]
 fn particle_buffer_errors_name_the_argument() {
     kit::particle_buffer_errors_name_the_argument::<CpuParticleSystem2D, GpuParticleSystem2D>(&SUITE);
+}
+
+#[test]
+fn simulate_step_rejects_a_non_finite_rotation() {
+    let effect = [0u8; 16];
+    let origin = acacia_scripting_core::FfiVec3 { x: 0.0, y: 0.0, z: 0.0 };
+    for rotation in [f32::NAN, f32::INFINITY] {
+        let code = acacia_particle_system2d_simulate_step(
+            acacia_scripting_core::FfiEntity(0),
+            1,
+            Some(&effect),
+            0.1,
+            origin,
+            rotation,
+        );
+        assert_eq!(code, acacia_scripting_core::StatusCode::InvalidArgument);
+        assert!(acacia_scripting_core::error_buffer::peek_last_error().contains("rotation"));
+    }
 }

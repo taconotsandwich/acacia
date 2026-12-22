@@ -177,6 +177,7 @@ pub struct FfiParticleSystem {
 pub struct FfiParticleSystemStatus {
     pub particle_count: u32,
     pub pending_emit: u32,
+    pub sub_emitter_particle_count: u32,
     pub playback_time: f32,
     pub state: u8,
     pub emitting: u8,

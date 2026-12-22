@@ -112,6 +112,21 @@ params = [
 doc = "Advance the system by seconds now and leave it paused."
 
 [[functions]]
+name = "acacia_particle_system3d_simulate_step"
+package = "acacia-particles3d"
+ffi_mode = "command_write"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "backend", type = "u8" },
+    { name = "effect", type = "*const u8" },
+    { name = "dt", type = "f32" },
+    { name = "position", type = "Vec3" },
+    { name = "rotation", type = "Quat" },
+]
+doc = "Advance the system by dt seconds of frame time with a loaded effect (16 asset id bytes), outside the engine's simulate systems."
+
+[[functions]]
 name = "acacia_particle_system3d_emit"
 package = "acacia-particles3d"
 ffi_mode = "command_write"

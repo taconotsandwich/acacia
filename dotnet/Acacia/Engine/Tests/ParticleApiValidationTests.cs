@@ -39,6 +39,22 @@ public class ParticleApiValidationTests
         );
         Assert.Throws<ArgumentException>(() => particles.Parameters.SetFloat("", 1f));
         Assert.Throws<ArgumentOutOfRangeException>(() => particles.Parameters.SetFloat("rate", float.NaN));
+        var effect = AssetRef<ParticleEffectAsset>.From(Guid.NewGuid());
+        Assert.Throws<ArgumentException>(() =>
+            particles.SimulateStep(AssetRef<ParticleEffectAsset>.Empty, 0.1f, Vector3.Zero, Quaternion.Identity)
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            particles.SimulateStep(effect, -1f, Vector3.Zero, Quaternion.Identity)
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            particles.SimulateStep(effect, float.NaN, Vector3.Zero, Quaternion.Identity)
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            particles.SimulateStep(effect, 0.1f, new Vector3(float.NaN, 0f, 0f), Quaternion.Identity)
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            particles.SimulateStep(effect, 0.1f, Vector3.Zero, default)
+        );
         particles.Emit(0);
         particles.Emit(0, new ParticleEmitParams3D { Lifetime = 1f });
     }
@@ -70,6 +86,15 @@ public class ParticleApiValidationTests
         );
         Assert.Throws<ArgumentException>(() => particles.Parameters.SetFloat("", 1f));
         Assert.Throws<ArgumentOutOfRangeException>(() => particles.Parameters.SetFloat("rate", float.NaN));
+        var effect = AssetRef<ParticleEffectAsset>.From(Guid.NewGuid());
+        Assert.Throws<ArgumentException>(() =>
+            particles.SimulateStep(AssetRef<ParticleEffectAsset>.Empty, 0.1f, Vector2.Zero, 0f)
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() => particles.SimulateStep(effect, -1f, Vector2.Zero, 0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            particles.SimulateStep(effect, 0.1f, new Vector2(0f, float.PositiveInfinity), 0f)
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() => particles.SimulateStep(effect, 0.1f, Vector2.Zero, float.NaN));
         particles.Emit(0);
         particles.Emit(0, new ParticleEmitParams2D { Lifetime = 1f });
     }

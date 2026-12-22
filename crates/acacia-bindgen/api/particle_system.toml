@@ -33,6 +33,7 @@ doc = "A particle system's runtime state. state: 0 Playing, 1 Paused, 2 Stopped,
 fields = [
     { name = "particle_count", type = "u32" },
     { name = "pending_emit", type = "u32" },
+    { name = "sub_emitter_particle_count", type = "u32" },
     { name = "playback_time", type = "f32" },
     { name = "state", type = "u8" },
     { name = "emitting", type = "u8" },

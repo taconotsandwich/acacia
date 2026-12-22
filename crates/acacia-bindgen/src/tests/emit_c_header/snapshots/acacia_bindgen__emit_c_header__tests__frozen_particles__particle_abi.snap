@@ -23,6 +23,7 @@ fn acacia_particle_system2d_set_clock(entity: Entity, backend: u8, name_ptr: *co
 fn acacia_particle_system2d_set_parameter(entity: Entity, backend: u8, name: *const u8, len: i32, value: *const ParticleParameterValue) -> StatusCode  [CommandWrite]
 fn acacia_particle_system2d_set_particles(entity: Entity, backend: u8, particles: *const Particle, count: i32, out_written: *mut i32) -> StatusCode  [CommandWrite]
 fn acacia_particle_system2d_simulate(entity: Entity, backend: u8, seconds: f32, restart: bool) -> StatusCode  [CommandWrite]
+fn acacia_particle_system2d_simulate_step(entity: Entity, backend: u8, effect: *const u8, dt: f32, position: Vec3, rotation: f32) -> StatusCode  [CommandWrite]
 fn acacia_particle_system2d_stop(entity: Entity, backend: u8, behavior: u8) -> StatusCode  [CommandWrite]
 fn acacia_particle_system3d_clear(entity: Entity, backend: u8) -> StatusCode  [CommandWrite]
 fn acacia_particle_system3d_clear_parameters(entity: Entity, backend: u8) -> StatusCode  [CommandWrite]
@@ -43,6 +44,7 @@ fn acacia_particle_system3d_set_clock(entity: Entity, backend: u8, name_ptr: *co
 fn acacia_particle_system3d_set_parameter(entity: Entity, backend: u8, name: *const u8, len: i32, value: *const ParticleParameterValue) -> StatusCode  [CommandWrite]
 fn acacia_particle_system3d_set_particles(entity: Entity, backend: u8, particles: *const Particle, count: i32, out_written: *mut i32) -> StatusCode  [CommandWrite]
 fn acacia_particle_system3d_simulate(entity: Entity, backend: u8, seconds: f32, restart: bool) -> StatusCode  [CommandWrite]
+fn acacia_particle_system3d_simulate_step(entity: Entity, backend: u8, effect: *const u8, dt: f32, position: Vec3, rotation: Quat) -> StatusCode  [CommandWrite]
 fn acacia_particle_system3d_stop(entity: Entity, backend: u8, behavior: u8) -> StatusCode  [CommandWrite]
 
 # Types
@@ -100,13 +102,21 @@ struct ParticleSystem (size 40, align 8) {
     @ 38 finished_action: u8
 }
 
-struct ParticleSystemStatus (size 16, align 4) {
+struct ParticleSystemStatus (size 20, align 4) {
     @  0 particle_count: u32
     @  4 pending_emit: u32
-    @  8 playback_time: f32
-    @ 12 state: u8
-    @ 13 emitting: u8
-    @ 14 alive: u8
+    @  8 sub_emitter_particle_count: u32
+    @ 12 playback_time: f32
+    @ 16 state: u8
+    @ 17 emitting: u8
+    @ 18 alive: u8
+}
+
+struct Quat (size 16, align 4) {
+    @  0 x: f32
+    @  4 y: f32
+    @  8 z: f32
+    @ 12 w: f32
 }
 
 enum StatusCode : i32

@@ -1,3 +1,4 @@
+using System.Numerics;
 using Acacia.Engine.Particles;
 using Acacia.Engine.Rendering;
 
@@ -37,7 +38,7 @@ public abstract partial class ParticleSystem2D : Component2D
         Native = new ParticleSystemNative2D(entity, backend, typeName);
     }
 
-    private protected ParticleSystemNative Native { get; }
+    private protected ParticleSystemNative2D Native { get; }
 
     /// <summary>The particle system on <paramref name="entity"/>, CPU or GPU.</summary>
     /// <exception cref="InvalidOperationException">The entity has no 2D particle system.</exception>
@@ -178,6 +179,12 @@ public abstract partial class ParticleSystem2D : Component2D
     /// <summary>Particles queued by <c>Emit</c> and not yet spawned.</summary>
     public int PendingEmit => Native.PendingEmit;
 
+    /// <summary>
+    /// The live particles of every sub-emitter, the system's own
+    /// <see cref="ParticleCount"/> excluded.
+    /// </summary>
+    public int SubEmitterParticleCount => Native.SubEmitterParticleCount;
+
     /// <summary>Seconds simulated since playback started, the start delay included.</summary>
     public float PlaybackTime => Native.PlaybackTime;
 
@@ -229,6 +236,27 @@ public abstract partial class ParticleSystem2D : Component2D
     /// reported for the skipped time and sub-emitters do not advance.
     /// </remarks>
     public void Simulate(float seconds, bool restart = true) => Native.Simulate(seconds, restart);
+
+    /// <summary>
+    /// Advance the system now by <paramref name="deltaTime"/> seconds of frame
+    /// time with <paramref name="effect"/>, the emitter at
+    /// <paramref name="position"/>, turned by <paramref name="rotation"/>
+    /// radians: the standalone step, for driving a system outside the engine's
+    /// simulate systems.
+    /// </summary>
+    /// <param name="effect">The effect to run; it must already be loaded.</param>
+    /// <param name="deltaTime">
+    /// Seconds of frame time, scaled by <see cref="SimulationSpeed"/>; finite and
+    /// not negative.
+    /// </param>
+    /// <remarks>
+    /// The step runs at full level of detail, always in view, with no global
+    /// budget, no collision, no mesh data and no sub-emitters, and compiles
+    /// <paramref name="effect"/> on every call. A GPU system only records the
+    /// step for the engine's render systems to run.
+    /// </remarks>
+    public void SimulateStep(AssetRef<ParticleEffectAsset> effect, float deltaTime, Vector2 position, float rotation) =>
+        Native.SimulateStep(effect, deltaTime, position, rotation);
 
     // -- Emission ------------------------------------------------------------
 

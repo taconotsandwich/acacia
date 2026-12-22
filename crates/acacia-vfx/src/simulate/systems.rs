@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
-use acacia_core::{AssetId, AssetState, Entity};
+use acacia_core::{AssetId, AssetRef, AssetState, Entity};
+use acacia_ecs::world::World;
 use acacia_ecs::{Commands, EventWriter, IncludeInactive, Query, ResMut};
 use acacia_loader::AssetServer;
 
@@ -40,6 +41,14 @@ pub(super) fn resolve_effect(server: &AssetServer, id: AssetId) -> Option<Arc<Pa
         }
     }
     None
+}
+
+/// Resolve the [`ParticleEffect`] `effect` names through the world's
+/// [`AssetServer`], as the simulate systems do: `None` without a server, for
+/// a nil or unknown id, or while the asset is still loading.
+pub fn resolve_world_effect(world: &World, effect: AssetRef<ParticleEffect>) -> Option<Arc<ParticleEffect>> {
+    let server = world.get_resource::<AssetServer>()?;
+    resolve_effect(&server, effect.id())
 }
 
 /// Resolve an emitter's authored child effects and run its sub-emitter step.

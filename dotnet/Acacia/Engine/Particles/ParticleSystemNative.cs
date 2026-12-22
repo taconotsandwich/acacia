@@ -1,4 +1,5 @@
 using System.Buffers;
+using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine.Particles;
 
@@ -193,6 +194,8 @@ internal abstract class ParticleSystemNative
 
     internal int PendingEmit => ToInt(Status().PendingEmit, "PendingEmit");
 
+    internal int SubEmitterParticleCount => ToInt(Status().SubEmitterParticleCount, "SubEmitterParticleCount");
+
     internal float PlaybackTime => Status().PlaybackTime;
 
     // -- Playback ------------------------------------------------------------
@@ -215,6 +218,18 @@ internal abstract class ParticleSystemNative
     {
         RuntimeReferenceGuards.RequireNonNegative(seconds, nameof(seconds));
         Check(NativeSimulate(seconds, restart ? (byte)1 : (byte)0));
+    }
+
+    /// <summary>
+    /// Validate a standalone step's effect and frame time, and write the
+    /// effect's asset id bytes into <paramref name="idBytes"/>.
+    /// </summary>
+    internal static void PrepareStep(AssetRef<ParticleEffectAsset> effect, float deltaTime, Span<byte> idBytes)
+    {
+        if (effect.IsEmpty)
+            throw new ArgumentException("The particle effect reference must not be empty.", nameof(effect));
+        RuntimeReferenceGuards.RequireNonNegative(deltaTime, nameof(deltaTime));
+        UuidConvert.ToBigEndian(effect.Id.Value, idBytes);
     }
 
     internal void Emit(int count)
