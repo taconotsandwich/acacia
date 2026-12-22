@@ -99,38 +99,40 @@ impl Board {
     /// Show `job` as it stands now, keeping a cancellation another thread set
     /// and a result posted earlier, and record it in `project` when it changed.
     /// Progress alone is shown and not recorded: it is worth no disk write.
+    ///
+    /// The board stays locked until the record is written: whoever reads an end
+    /// here finds it on disk too, and a cancellation from another thread never
+    /// writes an older state over it.
     pub(super) fn post(&self, job: Job, project: Option<&Path>) {
-        let changed = {
-            let mut jobs = self.jobs();
-            match jobs.get_mut(job.job_id.as_str()) {
-                Some(posted) => {
-                    let changed = posted.status != job.status
-                        || job.result.is_some()
-                        || (job.cancellation_requested && !posted.cancellation_requested)
-                        || (posted.started_at_ms.is_none() && job.started_at_ms.is_some())
-                        || (posted.duration_ms != job.duration_ms && job.duration_ms.is_some());
-                    posted.status = job.status;
-                    posted.progress_percent = job.progress_percent;
-                    posted.message = job.message;
-                    posted.cancellation_requested |= job.cancellation_requested;
-                    if posted.queued_at_ms == 0 {
-                        posted.queued_at_ms = job.queued_at_ms;
-                    }
-                    if posted.started_at_ms.is_none() {
-                        posted.started_at_ms = job.started_at_ms;
-                    }
-                    if job.duration_ms.is_some() {
-                        posted.duration_ms = job.duration_ms;
-                    }
-                    if job.result.is_some() {
-                        posted.result = job.result;
-                    }
-                    changed.then(|| posted.clone())
+        let mut jobs = self.jobs();
+        let changed = match jobs.get_mut(job.job_id.as_str()) {
+            Some(posted) => {
+                let changed = posted.status != job.status
+                    || job.result.is_some()
+                    || (job.cancellation_requested && !posted.cancellation_requested)
+                    || (posted.started_at_ms.is_none() && job.started_at_ms.is_some())
+                    || (posted.duration_ms != job.duration_ms && job.duration_ms.is_some());
+                posted.status = job.status;
+                posted.progress_percent = job.progress_percent;
+                posted.message = job.message;
+                posted.cancellation_requested |= job.cancellation_requested;
+                if posted.queued_at_ms == 0 {
+                    posted.queued_at_ms = job.queued_at_ms;
                 }
-                None => {
-                    jobs.insert(job.job_id.clone(), job.clone());
-                    Some(job)
+                if posted.started_at_ms.is_none() {
+                    posted.started_at_ms = job.started_at_ms;
                 }
+                if job.duration_ms.is_some() {
+                    posted.duration_ms = job.duration_ms;
+                }
+                if job.result.is_some() {
+                    posted.result = job.result;
+                }
+                changed.then(|| posted.clone())
+            }
+            None => {
+                jobs.insert(job.job_id.clone(), job.clone());
+                Some(job)
             }
         };
         if let Some(job) = changed {
@@ -189,26 +191,17 @@ impl Board {
     /// step, so a caller observes it until terminal. A job another session left
     /// in `project` is only reported.
     pub(super) fn cancel(&self, id: &str, project: Option<&Path>) -> Result<Value, RouteError> {
-        let cancelled = {
-            let mut jobs = self.jobs();
-            jobs.get_mut(id).map(|job| {
-                let cancels = !job.status.is_terminal() && !job.cancellation_requested;
-                job.cancellation_requested |= !job.status.is_terminal();
-                (job.clone(), cancels)
-            })
-        };
-        match cancelled {
-            Some((job, cancels)) => {
-                if cancels {
-                    self.record(&job, project);
-                }
-                Ok(json!(job))
+        if let Some(job) = self.jobs().get_mut(id) {
+            if !job.status.is_terminal() && !job.cancellation_requested {
+                job.cancellation_requested = true;
+                self.record(job, project);
             }
-            None => project
-                .and_then(|project| JobStore::read(project, id))
-                .map(|job| json!(job))
-                .ok_or_else(|| RouteError::new("missing_job", "This session no longer retains that job")),
+            return Ok(json!(job));
         }
+        project
+            .and_then(|project| JobStore::read(project, id))
+            .map(|job| json!(job))
+            .ok_or_else(|| RouteError::new("missing_job", "This session no longer retains that job"))
     }
 
     pub(super) fn observe(&self, args: ObserveArguments, project: Option<&Path>) -> Result<Value, RouteError> {

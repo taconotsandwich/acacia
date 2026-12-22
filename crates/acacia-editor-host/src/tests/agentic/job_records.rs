@@ -1,7 +1,7 @@
 use super::*;
 use crate::agentic::Board;
 use crate::session_thread::SessionThread;
-use acacia_editor_protocol::jobs::{Job, JobId, JobStatus};
+use acacia_editor_protocol::jobs::{Job, JobId, JobStatus, JobStore};
 use std::fs::FileTimes;
 use std::time::{Duration, Instant, SystemTime};
 
@@ -126,6 +126,26 @@ fn cancelling_a_running_job_persists_cancellation_to_the_job_store() {
     let other = Board::default();
     let persisted = observe(&other, &project, &id).unwrap();
     assert_eq!(persisted["cancellationRequested"], true);
+}
+
+/// Every job is a new chance for another thread to look between the two.
+#[test]
+fn an_end_another_thread_sees_is_on_disk() {
+    let project = project();
+    let board = Board::default();
+    for sequence in 1..=200 {
+        let running = job(&board, sequence, JobStatus::Running);
+        let id = running.job_id.to_string();
+        board.post(running, Some(project.path()));
+        std::thread::scope(|threads| {
+            let reader = threads.spawn(|| {
+                while observe(&board, &project, &id).unwrap()["status"] == "running" {}
+                JobStore::read(project.path(), &id).expect("the job's record").status
+            });
+            board.post(job(&board, sequence, JobStatus::Succeeded), Some(project.path()));
+            assert_eq!(reader.join().unwrap(), JobStatus::Succeeded);
+        });
+    }
 }
 
 #[test]
