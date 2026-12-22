@@ -24,6 +24,7 @@ runtime = [
     "acacia-ecs/dimension-3d",
     "dep:acacia-app",
     "dep:acacia-node",
+    "dep:thiserror",
 ]
 # GPU tile output plus the authored-mesh geometry source. `acacia-mesh` is what
 # forces the split: the `Mesh` asset a cloth is generated from pulls acacia-gpu
@@ -51,6 +52,7 @@ acacia-render3d = { path = "../acacia-render3d", optional = true }
 glam.workspace = true
 hashbrown.workspace = true
 serde.workspace = true
+thiserror = { workspace = true, optional = true }
 
 [dev-dependencies]
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }

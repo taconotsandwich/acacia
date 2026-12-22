@@ -3,8 +3,6 @@
 //! Pure `check_*` and infallible `apply_*` write helpers keep FFI exports
 //! enforcing validation before modifying `ClothData`.
 
-use core::fmt;
-
 use acacia_core::Entity;
 use glam::Vec3;
 
@@ -12,34 +10,19 @@ use crate::cloth_data::{ClothCapsuleCollider, ClothData, ClothSkinningCoefficien
 use crate::generate::apply_pinning;
 
 /// Validation error returned when tuning `ClothData` through engine helpers.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, thiserror::Error)]
 pub enum ClothConfigError {
+    #[error("{field} must be finite and in 0..=1, got {value}")]
     OutOfUnitInterval { field: &'static str, value: f32 },
+    #[error("{field} must be finite and non-negative, got {value}")]
     NegativeOrNonFinite { field: &'static str, value: f32 },
+    #[error("{field} must be finite and greater than zero, got {value}")]
     NonPositiveOrNonFinite { field: &'static str, value: f32 },
+    #[error("{field} must have finite components")]
     NonFiniteVec3 { field: &'static str },
+    #[error("solver frequency must be > 0")]
     ZeroSolverFrequency,
 }
-
-impl fmt::Display for ClothConfigError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::OutOfUnitInterval { field, value } => {
-                write!(f, "{field} must be finite and in 0..=1, got {value}")
-            }
-            Self::NegativeOrNonFinite { field, value } => {
-                write!(f, "{field} must be finite and non-negative, got {value}")
-            }
-            Self::NonPositiveOrNonFinite { field, value } => {
-                write!(f, "{field} must be finite and greater than zero, got {value}")
-            }
-            Self::NonFiniteVec3 { field } => write!(f, "{field} must have finite components"),
-            Self::ZeroSolverFrequency => write!(f, "solver frequency must be > 0"),
-        }
-    }
-}
-
-impl std::error::Error for ClothConfigError {}
 
 fn check_unit(field: &'static str, value: f32) -> Result<f32, ClothConfigError> {
     if value.is_finite() && (0.0..=1.0).contains(&value) {
