@@ -7,8 +7,8 @@ publish = false
 
 [features]
 default = ["std"]
-std = ["acacia-api-desc/std", "acacia-binary/std", "acacia-core/std", "acacia-ecs/std", "glam/std"]
-managed-data = ["std", "dep:serde", "dep:serde_json", "dep:thiserror", "dep:uuid"]
+std = ["acacia-api-desc/std", "acacia-binary/std", "acacia-core/std", "acacia-ecs/std", "glam/std", "thiserror/std"]
+managed-data = ["std", "dep:serde", "dep:serde_json", "dep:uuid"]
 managed = ["managed-data"]
 dimension-2d = ["acacia-ecs/dimension-2d"]
 dimension-3d = ["acacia-ecs/dimension-3d"]
@@ -22,7 +22,7 @@ glam = { version = "=0.34.2", default-features = false, features = ["all-types",
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 uuid = { workspace = true, optional = true }
-thiserror = { workspace = true, optional = true }
+thiserror = { version = "=2.0.21", default-features = false }
 xxhash-rust.workspace = true
 
 [dev-dependencies]

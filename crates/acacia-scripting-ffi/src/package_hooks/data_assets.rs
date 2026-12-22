@@ -1,5 +1,3 @@
-use std::fmt;
-
 use acacia_ecs::World;
 
 use crate::ffi::data_asset::envelope::BinaryTableError;
@@ -13,39 +11,17 @@ impl PreparedDataAsset {
 }
 
 /// Failure reported while preparing a package-owned data asset for application.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum DataAssetPrepareError {
     /// The binary data-asset envelope could not be decoded as a root table.
-    BinaryEnvelope(BinaryTableError),
+    #[error("{0}")]
+    BinaryEnvelope(#[from] BinaryTableError),
     /// Decoding or preparing the package-specific payload failed.
+    #[error("{context}: {source}")]
     Hook {
         context: &'static str,
         source: Box<dyn std::error::Error + Send + Sync>,
     },
-}
-
-impl From<BinaryTableError> for DataAssetPrepareError {
-    fn from(error: BinaryTableError) -> Self {
-        Self::BinaryEnvelope(error)
-    }
-}
-
-impl fmt::Display for DataAssetPrepareError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::BinaryEnvelope(error) => write!(f, "{error}"),
-            Self::Hook { context, source } => write!(f, "{context}: {source}"),
-        }
-    }
-}
-
-impl std::error::Error for DataAssetPrepareError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::BinaryEnvelope(error) => Some(error),
-            Self::Hook { source, .. } => Some(source.as_ref()),
-        }
-    }
 }
 
 pub type PrepareHook = fn(&World, &str, &str, &[u8]) -> Result<Option<PreparedDataAsset>, DataAssetPrepareError>;

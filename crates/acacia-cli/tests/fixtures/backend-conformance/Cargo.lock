@@ -964,6 +964,7 @@ dependencies = [
  "glam 0.34.2",
  "linkme",
  "serde_json",
+ "thiserror 2.0.21",
  "uuid",
 ]
 
@@ -1051,6 +1052,7 @@ dependencies = [
  "acacia-zone",
  "glam 0.34.2",
  "serde",
+ "thiserror 2.0.21",
  "tracing",
  "uuid",
  "web-time",

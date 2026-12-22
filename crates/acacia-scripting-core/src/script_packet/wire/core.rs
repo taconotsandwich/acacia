@@ -1,4 +1,3 @@
-use std::fmt;
 use std::str;
 
 pub(super) use super::super::limits::{
@@ -193,168 +192,73 @@ wire_enum! {
     field = "dispatch control"
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum WireError {
+    #[error("packet is truncated at byte {offset}: need {required} bytes, have {actual}")]
     Truncated {
         offset: usize,
         required: usize,
         actual: usize,
     },
-    BufferTooSmall {
-        required: usize,
-        capacity: usize,
-    },
+    #[error("packet buffer is too small: need {required} bytes, capacity is {capacity}")]
+    BufferTooSmall { required: usize, capacity: usize },
+    #[error("invalid packet magic 0x{0:08x}")]
     InvalidMagic(u32),
+    #[error("unsupported packet ABI {0}; expected {expected}", expected = PACKET_ABI_VERSION)]
     AbiVersion(u16),
+    #[error("invalid header size {0}")]
     HeaderBytes(u16),
-    InvalidEnum {
-        field: &'static str,
-        value: u64,
-    },
+    #[error("invalid {field} value {value}")]
+    InvalidEnum { field: &'static str, value: u64 },
+    #[error("unknown {field} flags 0x{flags:x}; known mask is 0x{known:x}")]
     UnknownFlags {
         field: &'static str,
         flags: u64,
         known: u64,
     },
-    InvalidUsedBytes {
-        used: usize,
-        packet_len: usize,
-    },
+    #[error("invalid used byte count {used} for packet length {packet_len}")]
+    InvalidUsedBytes { used: usize, packet_len: usize },
+    #[error("{field} offset/count pair is not canonical: {offset}/{length_or_count}")]
     InvalidOffsetPair {
         field: &'static str,
         offset: u32,
         length_or_count: u32,
     },
-    MisalignedOffset {
-        field: &'static str,
-        offset: u32,
-    },
-    RangeOverflow {
-        field: &'static str,
-    },
+    #[error("{field} offset {offset} is not 8-byte aligned")]
+    MisalignedOffset { field: &'static str, offset: u32 },
+    #[error("{field} range overflows")]
+    RangeOverflow { field: &'static str },
+    #[error(
+        "{field} range {offset}..{} exceeds used bytes {used}",
+        u64::from(*.offset) + u64::from(*.length)
+    )]
     RangeOutOfBounds {
         field: &'static str,
         offset: u32,
         length: u32,
         used: u32,
     },
-    OverlappingRange {
-        previous_end: u32,
-        next_offset: u32,
-    },
-    NonCanonicalOffset {
-        expected: u32,
-        actual: u32,
-    },
-    TrailingBytes {
-        expected_end: u32,
-        used: u32,
-    },
-    NonZeroPadding {
-        offset: u32,
-    },
-    NonZeroReserved {
-        field: &'static str,
-    },
-    ZeroValue {
-        field: &'static str,
-    },
+    #[error("packet ranges overlap: previous end {previous_end}, next offset {next_offset}")]
+    OverlappingRange { previous_end: u32, next_offset: u32 },
+    #[error("non-canonical packet offset {actual}; expected {expected}")]
+    NonCanonicalOffset { expected: u32, actual: u32 },
+    #[error("packet has unreferenced trailing bytes: ranges end at {expected_end}, used is {used}")]
+    TrailingBytes { expected_end: u32, used: u32 },
+    #[error("packet alignment padding at byte {offset} is nonzero")]
+    NonZeroPadding { offset: u32 },
+    #[error("reserved field {field} must be zero")]
+    NonZeroReserved { field: &'static str },
+    #[error("{field} must be nonzero")]
+    ZeroValue { field: &'static str },
+    #[error("invalid owner key: {0}")]
     InvalidOwnerKey(&'static str),
+    #[error("invalid packet semantics: {0}")]
     InvalidSemantics(&'static str),
+    #[error("packet text is not valid UTF-8")]
     InvalidUtf8,
+    #[error("{0}")]
     Limit(LimitError),
 }
-
-impl fmt::Display for WireError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Truncated {
-                offset,
-                required,
-                actual,
-            } => write!(
-                formatter,
-                "packet is truncated at byte {offset}: need {required} bytes, have {actual}"
-            ),
-            Self::BufferTooSmall { required, capacity } => write!(
-                formatter,
-                "packet buffer is too small: need {required} bytes, capacity is {capacity}"
-            ),
-            Self::InvalidMagic(actual) => {
-                write!(formatter, "invalid packet magic 0x{actual:08x}")
-            }
-            Self::AbiVersion(actual) => {
-                write!(
-                    formatter,
-                    "unsupported packet ABI {actual}; expected {PACKET_ABI_VERSION}"
-                )
-            }
-            Self::HeaderBytes(actual) => write!(formatter, "invalid header size {actual}"),
-            Self::InvalidEnum { field, value } => {
-                write!(formatter, "invalid {field} value {value}")
-            }
-            Self::UnknownFlags { field, flags, known } => write!(
-                formatter,
-                "unknown {field} flags 0x{flags:x}; known mask is 0x{known:x}"
-            ),
-            Self::InvalidUsedBytes { used, packet_len } => write!(
-                formatter,
-                "invalid used byte count {used} for packet length {packet_len}"
-            ),
-            Self::InvalidOffsetPair {
-                field,
-                offset,
-                length_or_count,
-            } => write!(
-                formatter,
-                "{field} offset/count pair is not canonical: {offset}/{length_or_count}"
-            ),
-            Self::MisalignedOffset { field, offset } => {
-                write!(formatter, "{field} offset {offset} is not 8-byte aligned")
-            }
-            Self::RangeOverflow { field } => write!(formatter, "{field} range overflows"),
-            Self::RangeOutOfBounds {
-                field,
-                offset,
-                length,
-                used,
-            } => write!(
-                formatter,
-                "{field} range {offset}..{} exceeds used bytes {used}",
-                u64::from(*offset) + u64::from(*length)
-            ),
-            Self::OverlappingRange {
-                previous_end,
-                next_offset,
-            } => write!(
-                formatter,
-                "packet ranges overlap: previous end {previous_end}, next offset {next_offset}"
-            ),
-            Self::NonCanonicalOffset { expected, actual } => {
-                write!(formatter, "non-canonical packet offset {actual}; expected {expected}")
-            }
-            Self::TrailingBytes { expected_end, used } => write!(
-                formatter,
-                "packet has unreferenced trailing bytes: ranges end at {expected_end}, used is {used}"
-            ),
-            Self::NonZeroPadding { offset } => {
-                write!(formatter, "packet alignment padding at byte {offset} is nonzero")
-            }
-            Self::NonZeroReserved { field } => {
-                write!(formatter, "reserved field {field} must be zero")
-            }
-            Self::ZeroValue { field } => write!(formatter, "{field} must be nonzero"),
-            Self::InvalidOwnerKey(reason) => write!(formatter, "invalid owner key: {reason}"),
-            Self::InvalidSemantics(reason) => {
-                write!(formatter, "invalid packet semantics: {reason}")
-            }
-            Self::InvalidUtf8 => formatter.write_str("packet text is not valid UTF-8"),
-            Self::Limit(error) => error.fmt(formatter),
-        }
-    }
-}
-
-impl std::error::Error for WireError {}
 
 impl From<LimitError> for WireError {
     fn from(value: LimitError) -> Self {

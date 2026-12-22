@@ -9,7 +9,6 @@
 
 use alloc::string::ToString;
 use alloc::vec::Vec;
-use core::fmt;
 
 use acacia_binary::binary_value::decode_table;
 use acacia_core::{Asset, AssetRef};
@@ -19,13 +18,15 @@ use super::AssetError;
 use acacia_tree::{DATA_TYPE_KEY, TreeError, TreeObject};
 
 /// Why a data asset could not be read.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, thiserror::Error)]
 pub enum DataError {
     /// The asset could not be reached, or the catalog files it under another
     /// type than the one asked for.
+    #[error("data asset unavailable: {0}")]
     Asset(AssetError),
     /// The stored tree does not read as the type. The path and reason are the
     /// ones a managed data class reports for the same file.
+    #[error("{0}")]
     Tree(TreeError),
 }
 
@@ -34,17 +35,6 @@ impl From<AssetError> for DataError {
         Self::Asset(error)
     }
 }
-
-impl fmt::Display for DataError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Asset(error) => write!(f, "data asset unavailable: {error}"),
-            Self::Tree(error) => write!(f, "{error}"),
-        }
-    }
-}
-
-impl core::error::Error for DataError {}
 
 impl ScriptCtx<'_> {
     /// Read the data asset `asset` names as a new `T`.

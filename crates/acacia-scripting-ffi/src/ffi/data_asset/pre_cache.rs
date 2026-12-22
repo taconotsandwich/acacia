@@ -9,14 +9,14 @@ use super::envelope::BinaryTableError;
 
 /// Failure returned by [`pre_cache_acaciadata`], [`pre_cache_project_settings`],
 /// and [`pre_cache_settings_tables`].
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum DataPreCacheError {
     MissingAssetServer,
     MissingSettingsRegistry,
     InsideDispatchWindow {
         operation: &'static str,
     },
-    ScanSettings(acacia_app::SettingsScanError),
+    ScanSettings(#[source] acacia_app::SettingsScanError),
     DuplicateSettingsKey {
         key: String,
     },
@@ -80,23 +80,6 @@ impl fmt::Display for DataPreCacheError {
                     write!(f, "{operation}: load failed for {identity}: {status:?} ({detail})")
                 }
             }
-        }
-    }
-}
-
-impl std::error::Error for DataPreCacheError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::ScanSettings(error) => Some(error),
-            Self::EncodeSettings { source, .. } => Some(source),
-            Self::InspectSettings { source, .. } => Some(source),
-            Self::MissingAssetServer
-            | Self::MissingSettingsRegistry
-            | Self::InsideDispatchWindow { .. }
-            | Self::DuplicateSettingsKey { .. }
-            | Self::MissingSettingsProvider { .. }
-            | Self::ScopeMismatch { .. }
-            | Self::LoadFailed { .. } => None,
         }
     }
 }

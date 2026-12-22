@@ -5252,6 +5252,7 @@ dependencies = [
  "linkme",
  "rayon",
  "serde_json",
+ "thiserror 2.0.21",
  "toml",
  "uuid",
 ]
@@ -5386,6 +5387,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+ "thiserror 2.0.21",
  "toml",
  "tracing",
  "uuid",

@@ -11,24 +11,15 @@ static MANAGED_PLAY_ACTIVE: AtomicBool = AtomicBool::new(false);
 static MANAGED_PLAY_SERVICE_START_GATE: Mutex<()> = Mutex::new(());
 
 /// Error returned by managed-play admission and session-stop hooks.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ManagedPlayError {
+    #[error("service starts are blocked during managed play administration")]
     ServiceStartsBlocked,
+    #[error("a managed play generation is already active")]
     GenerationAlreadyActive,
+    #[error("{0}")]
     HookFailed(String),
 }
-
-impl core::fmt::Display for ManagedPlayError {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        match self {
-            Self::ServiceStartsBlocked => f.write_str("service starts are blocked during managed play administration"),
-            Self::GenerationAlreadyActive => f.write_str("a managed play generation is already active"),
-            Self::HookFailed(detail) => f.write_str(detail),
-        }
-    }
-}
-
-impl core::error::Error for ManagedPlayError {}
 
 pub struct ManagedPlayServiceStartAdmission {
     _guard: MutexGuard<'static, ()>,

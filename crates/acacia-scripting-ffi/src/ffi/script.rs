@@ -40,31 +40,14 @@ pub use registry::{
 };
 
 /// Failure returned by script packet storage operations.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum ScriptPacketStorageError {
     /// The monotonic storage epoch space was exhausted while updating storage.
+    #[error("script storage epoch exhausted during {operation}: {source}")]
     EpochExhausted {
         operation: &'static str,
         source: acacia_scripting_core::script_packet::RevisionExhausted,
     },
-}
-
-impl std::fmt::Display for ScriptPacketStorageError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::EpochExhausted { operation, source } => {
-                write!(f, "script storage epoch exhausted during {operation}: {source}")
-            }
-        }
-    }
-}
-
-impl std::error::Error for ScriptPacketStorageError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::EpochExhausted { source, .. } => Some(source),
-        }
-    }
 }
 
 pub(crate) fn remove_script_packet_entity(

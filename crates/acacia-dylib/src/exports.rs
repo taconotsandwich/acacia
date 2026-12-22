@@ -11,7 +11,6 @@
 
 use alloc::collections::BTreeMap;
 use alloc::string::String;
-use core::fmt;
 use std::sync::{OnceLock, RwLock};
 
 static EXPORTS: RwLock<BTreeMap<String, BTreeMap<String, ExportedFunction>>> = RwLock::new(BTreeMap::new());
@@ -36,13 +35,24 @@ pub fn connect_function_source(source: FunctionSource) {
 
 /// Why a plugin's function can't be called through bindings that expect a
 /// signature.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum PluginFunctionError {
     /// The plugin isn't loaded, or doesn't export the function.
+    #[error("native plugin `{plugin}` is not loaded or does not export `{function}`")]
     Missing { plugin: String, function: String },
     /// The plugin exports the function without saying how to call it.
+    #[error(
+        "native plugin `{plugin}` exports `{function}` without a signature to check \
+         calls against; rebuild the plugin with the export table generated from its \
+         API file"
+    )]
     Unsigned { plugin: String, function: String },
     /// The plugin exports the function with another signature.
+    #[error(
+        "native plugin `{plugin}` exports `{function}` as `{found}`, but its bindings \
+         call it as `{expected}`; rebuild the plugin or regenerate the bindings from \
+         the same API file"
+    )]
     Mismatch {
         plugin: String,
         function: String,
@@ -50,36 +60,6 @@ pub enum PluginFunctionError {
         found: String,
     },
 }
-
-impl fmt::Display for PluginFunctionError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Missing { plugin, function } => write!(
-                formatter,
-                "native plugin `{plugin}` is not loaded or does not export `{function}`"
-            ),
-            Self::Unsigned { plugin, function } => write!(
-                formatter,
-                "native plugin `{plugin}` exports `{function}` without a signature to check \
-                 calls against; rebuild the plugin with the export table generated from its \
-                 API file"
-            ),
-            Self::Mismatch {
-                plugin,
-                function,
-                expected,
-                found,
-            } => write!(
-                formatter,
-                "native plugin `{plugin}` exports `{function}` as `{found}`, but its bindings \
-                 call it as `{expected}`; rebuild the plugin or regenerate the bindings from \
-                 the same API file"
-            ),
-        }
-    }
-}
-
-impl core::error::Error for PluginFunctionError {}
 
 /// What a loaded plugin exports under `function`, by the name its description
 /// gives.

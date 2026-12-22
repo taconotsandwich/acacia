@@ -6,30 +6,12 @@ use linkme::distributed_slice;
 use crate::fields::FieldValue;
 
 /// Error returned when reading an authored script field from a [`GizmoTarget`].
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, thiserror::Error)]
 pub enum GizmoFieldError {
-    Read(AuthoredFieldError),
+    #[error("{0}")]
+    Read(#[source] AuthoredFieldError),
+    #[error("Node '{node}' has no authored value for field '{field}'.")]
     MissingField { node: String, field: String },
-}
-
-impl core::fmt::Display for GizmoFieldError {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        match self {
-            Self::Read(source) => write!(f, "{source}"),
-            Self::MissingField { node, field } => {
-                write!(f, "Node '{node}' has no authored value for field '{field}'.")
-            }
-        }
-    }
-}
-
-impl core::error::Error for GizmoFieldError {
-    fn source(&self) -> Option<&(dyn core::error::Error + 'static)> {
-        match self {
-            Self::Read(source) => Some(source),
-            Self::MissingField { .. } => None,
-        }
-    }
 }
 
 /// The selection states a gizmo drawer runs in, and the one it is called for.

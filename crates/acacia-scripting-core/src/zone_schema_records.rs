@@ -5,21 +5,13 @@ use serde::{Deserialize, Serialize};
 pub const MANAGED_ZONE_MANIFEST_SCHEMA: u32 = 0;
 
 /// Error returned when validating or encoding a native zone override schema record.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum ZoneSchemaError {
+    #[error("{0}")]
     InvalidSchema(String),
+    #[error("{0}")]
     Encode(String),
 }
-
-impl core::fmt::Display for ZoneSchemaError {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        match self {
-            Self::InvalidSchema(detail) | Self::Encode(detail) => f.write_str(detail),
-        }
-    }
-}
-
-impl core::error::Error for ZoneSchemaError {}
 
 pub struct ZoneSchemaRecord {
     pub owner: &'static str,

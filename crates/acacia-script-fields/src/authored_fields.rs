@@ -50,7 +50,6 @@
 use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
-use core::fmt;
 
 use glam::{Quat, Vec2, Vec3, Vec4};
 
@@ -67,11 +66,13 @@ use values::{
 };
 
 /// Why reading an authored script field failed.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, thiserror::Error)]
 pub enum AuthoredFieldError {
     /// The staged blob was not a decodable binary field payload.
+    #[error("authored script fields are not a valid payload: {0}")]
     InvalidPayload(String),
     /// An authored field's value did not match its declared Rust type.
+    #[error("authored script field `{field}` is not a valid `{expected}`: {detail}")]
     TypeMismatch {
         /// The field key as authored. An element of a list field is reported as
         /// `key[index]`.
@@ -82,26 +83,6 @@ pub enum AuthoredFieldError {
         detail: String,
     },
 }
-
-impl fmt::Display for AuthoredFieldError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::InvalidPayload(reason) => {
-                write!(f, "authored script fields are not a valid payload: {reason}")
-            }
-            Self::TypeMismatch {
-                field,
-                expected,
-                detail,
-            } => write!(
-                f,
-                "authored script field `{field}` is not a valid `{expected}`: {detail}"
-            ),
-        }
-    }
-}
-
-impl core::error::Error for AuthoredFieldError {}
 
 /// A parsed, read-only view of one script's authored field table.
 ///

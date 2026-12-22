@@ -97,30 +97,14 @@ pub fn run_native_despawn_teardown(world: &mut World, registry: &NativeScriptReg
 }
 
 /// Error returned when detaching a native script from an entity.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum DetachNativeScriptError {
+    #[error("native script column is not registered")]
     ColumnNotRegistered,
+    #[error("native script is not attached")]
     NotAttached,
-    RemoveFailed(acacia_ecs::DynamicComponentError),
-}
-
-impl core::fmt::Display for DetachNativeScriptError {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        match self {
-            Self::ColumnNotRegistered => f.write_str("native script column is not registered"),
-            Self::NotAttached => f.write_str("native script is not attached"),
-            Self::RemoveFailed(source) => write!(f, "failed to remove native script component: {source}"),
-        }
-    }
-}
-
-impl core::error::Error for DetachNativeScriptError {
-    fn source(&self) -> Option<&(dyn core::error::Error + 'static)> {
-        match self {
-            Self::RemoveFailed(source) => Some(source),
-            Self::ColumnNotRegistered | Self::NotAttached => None,
-        }
-    }
+    #[error("failed to remove native script component: {0}")]
+    RemoveFailed(#[source] acacia_ecs::DynamicComponentError),
 }
 
 pub fn detach_native_script(

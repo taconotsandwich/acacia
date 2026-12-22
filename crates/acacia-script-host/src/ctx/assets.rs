@@ -86,23 +86,30 @@ mod tests;
 /// instead: one code per failure a script can act on, produced on the far side
 /// of the pointer, in the image that owns the table.
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum AssetError {
     /// No host installed an asset seam, so this build cannot reach the table.
+    #[error("assets are not available in this build")]
     Unavailable,
     /// The world holds no asset server, so nothing can be loaded or resolved.
+    #[error("there is no asset server to load assets from")]
     NoAssetServer,
     /// No live entry stands for the handle passed.
+    #[error("the asset handle is not valid")]
     InvalidHandle,
     /// The handle was already released, or one more reference would overflow
     /// its count.
+    #[error("the asset handle was already released")]
     HandleReleased,
     /// The catalog knows no asset under the id or key passed.
+    #[error("no asset was found for that id or key")]
     AssetIdNotFound,
     /// The handle is live but holds no loaded asset of the type asked for:
     /// either the load has not finished or the asset is of another type.
+    #[error("the asset is not loaded, or is not of the type asked for")]
     NotLoaded,
     /// The loader refused the load.
+    #[error("the asset failed to load")]
     LoadFailed,
     /// The catalog knows the id, but files it under another asset type than the
     /// one asked for.
@@ -111,25 +118,9 @@ pub enum AssetError {
     /// against the catalog's type name. [`AssetHandle::asset`] also raises
     /// this when the payload's Rust type identity differs from the requested type.
     /// It sits last to preserve the existing discriminants.
+    #[error("the asset is of a different type than the one asked for")]
     WrongType,
 }
-
-impl core::fmt::Display for AssetError {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.write_str(match self {
-            Self::Unavailable => "assets are not available in this build",
-            Self::NoAssetServer => "there is no asset server to load assets from",
-            Self::InvalidHandle => "the asset handle is not valid",
-            Self::HandleReleased => "the asset handle was already released",
-            Self::AssetIdNotFound => "no asset was found for that id or key",
-            Self::NotLoaded => "the asset is not loaded, or is not of the type asked for",
-            Self::LoadFailed => "the asset failed to load",
-            Self::WrongType => "the asset is of a different type than the one asked for",
-        })
-    }
-}
-
-impl core::error::Error for AssetError {}
 
 /// The one place an `AssetOpError` becomes the code that crosses the seam.
 ///

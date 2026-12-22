@@ -1,36 +1,18 @@
-use std::fmt;
-
 /// Failure decoding a binary `AVAL` data-asset envelope.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum BinaryTableError {
     /// The binary value decoder rejected the bytes.
-    Decode(acacia_binary::BinaryError),
+    #[error("binary data asset decode failed: {0}")]
+    Decode(#[source] acacia_binary::BinaryError),
     /// The decoded root value was not a table.
+    #[error("binary data asset root is not a table")]
     RootNotTable,
     /// The root table has no `type` field.
+    #[error("binary data asset is missing its 'type' field")]
     MissingTypeField,
     /// The root table's `type` field is not a string.
+    #[error("binary data asset 'type' field is not a string")]
     TypeFieldNotString,
-}
-
-impl fmt::Display for BinaryTableError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Decode(error) => write!(f, "binary data asset decode failed: {error}"),
-            Self::RootNotTable => f.write_str("binary data asset root is not a table"),
-            Self::MissingTypeField => f.write_str("binary data asset is missing its 'type' field"),
-            Self::TypeFieldNotString => f.write_str("binary data asset 'type' field is not a string"),
-        }
-    }
-}
-
-impl std::error::Error for BinaryTableError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Decode(error) => Some(error),
-            Self::RootNotTable | Self::MissingTypeField | Self::TypeFieldNotString => None,
-        }
-    }
 }
 
 /// Decode a binary `AVAL` payload into its root table.

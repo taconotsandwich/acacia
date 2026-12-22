@@ -11,7 +11,6 @@ pub(super) mod scalars;
 mod vectors_and_tests;
 
 use std::collections::HashMap;
-use std::fmt;
 use std::ops::Range;
 
 use self::index::validate_standalone;
@@ -21,37 +20,28 @@ const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
 const FNV_PRIME: u64 = 0x0000_0100_0000_01b3;
 
 /// Failure while validating or operating on an indexed dynamic collection.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum HashCollectionError {
     /// The requested script field has no stored dynamic value.
+    #[error("dynamic collection field was not found")]
     FieldNotFound,
     /// The stored field is not the generated binary encoding.
+    #[error("dynamic collection is not binary encoded")]
     WrongEncoding,
     /// The stored count is the `-1` null-collection sentinel.
+    #[error("dynamic collection is null")]
     NullCollection,
     /// A key, value, or element tag is not supported by the scalar wire codec.
+    #[error("unsupported dynamic scalar tag {0}")]
     InvalidTag(u8),
     /// A caller-provided standalone key, value, or element is ill-formed.
+    #[error("invalid encoded dynamic collection element")]
     InvalidElement,
     /// The stored collection payload is truncated, inconsistent, or has
     /// trailing bytes.
+    #[error("malformed dynamic collection payload")]
     MalformedPayload,
 }
-
-impl fmt::Display for HashCollectionError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::FieldNotFound => formatter.write_str("dynamic collection field was not found"),
-            Self::WrongEncoding => formatter.write_str("dynamic collection is not binary encoded"),
-            Self::NullCollection => formatter.write_str("dynamic collection is null"),
-            Self::InvalidTag(tag) => write!(formatter, "unsupported dynamic scalar tag {tag}"),
-            Self::InvalidElement => formatter.write_str("invalid encoded dynamic collection element"),
-            Self::MalformedPayload => formatter.write_str("malformed dynamic collection payload"),
-        }
-    }
-}
-
-impl std::error::Error for HashCollectionError {}
 
 /// Result of a dictionary add/indexer write.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

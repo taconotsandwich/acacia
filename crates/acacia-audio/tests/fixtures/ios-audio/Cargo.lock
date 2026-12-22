@@ -680,6 +680,7 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "glam",
+ "thiserror 2.0.21",
  "xxhash-rust",
 ]
 
@@ -696,6 +697,7 @@ dependencies = [
  "glam",
  "linkme",
  "serde",
+ "thiserror 2.0.21",
  "xxhash-rust",
 ]
 

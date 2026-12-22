@@ -112,6 +112,7 @@ dependencies = [
  "acacia-ffi-abi",
  "linkme",
  "spin",
+ "thiserror",
 ]
 
 [[package]]
@@ -275,6 +276,7 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "glam",
+ "thiserror",
  "xxhash-rust",
 ]
 
@@ -297,6 +299,7 @@ dependencies = [
  "glam",
  "linkme",
  "serde_json",
+ "thiserror",
  "uuid",
 ]
 
@@ -354,6 +357,7 @@ dependencies = [
  "glam",
  "linkme",
  "serde",
+ "thiserror",
  "xxhash-rust",
 ]
 

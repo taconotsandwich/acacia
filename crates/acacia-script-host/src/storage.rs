@@ -19,11 +19,12 @@ use crate::transitions::ColumnTransitions;
 use acacia_scripting_core::ScriptTypeId;
 
 /// Why [`register_script_components`] could not register a script's column.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ScriptStorageError {
     /// A script's recorded `size`/`align` do not form a valid [`Layout`]. The
     /// derive macro sources these from `size_of`/`align_of`, so this only fires
     /// for a corrupt or hostile manifest that slipped past registration.
+    #[error("script `{script}` has an invalid blob layout (size={size}, align={align})")]
     InvalidLayout {
         /// The offending script's name.
         script: String,
@@ -33,19 +34,6 @@ pub enum ScriptStorageError {
         align: usize,
     },
 }
-
-impl core::fmt::Display for ScriptStorageError {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        match self {
-            Self::InvalidLayout { script, size, align } => write!(
-                f,
-                "script `{script}` has an invalid blob layout (size={size}, align={align})"
-            ),
-        }
-    }
-}
-
-impl core::error::Error for ScriptStorageError {}
 
 pub fn register_script_components(
     world: &mut World,

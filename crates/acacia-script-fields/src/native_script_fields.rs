@@ -1,59 +1,27 @@
 use alloc::{collections::BTreeMap, string::String, sync::Arc, vec::Vec};
-use core::fmt;
 
 use acacia_ecs::{ComponentTypeId, Entity, Resource, World};
 
 use acacia_binary::{Table, Value};
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum ScriptFieldAccessError {
+    #[error("native script component is missing")]
     MissingComponent,
+    #[error("invalid native script field payload")]
     InvalidPayload,
+    #[error("native script field type mismatch")]
     FieldTypeMismatch,
+    #[error("native script field access faulted")]
     Fault,
 }
 
-impl fmt::Display for ScriptFieldAccessError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::MissingComponent => f.write_str("native script component is missing"),
-            Self::InvalidPayload => f.write_str("invalid native script field payload"),
-            Self::FieldTypeMismatch => f.write_str("native script field type mismatch"),
-            Self::Fault => f.write_str("native script field access faulted"),
-        }
-    }
-}
-
-impl core::error::Error for ScriptFieldAccessError {}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum NativeScriptReadError {
-    Capture(ScriptFieldAccessError),
+    #[error("native field capture failed: {0}")]
+    Capture(#[from] ScriptFieldAccessError),
+    #[error("native script has no generated field capture")]
     MissingCapture,
-}
-
-impl fmt::Display for NativeScriptReadError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Capture(error) => write!(f, "native field capture failed: {error}"),
-            Self::MissingCapture => f.write_str("native script has no generated field capture"),
-        }
-    }
-}
-
-impl core::error::Error for NativeScriptReadError {
-    fn source(&self) -> Option<&(dyn core::error::Error + 'static)> {
-        match self {
-            Self::Capture(error) => Some(error),
-            Self::MissingCapture => None,
-        }
-    }
-}
-
-impl From<ScriptFieldAccessError> for NativeScriptReadError {
-    fn from(error: ScriptFieldAccessError) -> Self {
-        Self::Capture(error)
-    }
 }
 
 // Internal storage bridge: node persistence cannot depend on a script backend.

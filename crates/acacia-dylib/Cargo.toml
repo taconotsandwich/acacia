@@ -7,17 +7,17 @@ publish = false
 
 [features]
 default = ["std"]
-std = ["dep:linkme", "acacia-ffi-abi/std"]
+std = ["dep:linkme", "dep:thiserror", "acacia-ffi-abi/std", "thiserror/std"]
 # Running a plugin's lifecycle: its description, `load` and `unload`, and the
 # services `load` can ask for. Enough for a host whose plugins are linked into it.
-host = ["std", "dep:thiserror", "dep:tracing"]
+host = ["std", "dep:tracing"]
 library = [
     "host",
     "dep:libloading",
 ]
 loader = ["library"]
-host-symbol = []
-importer-validation = ["std", "dep:object", "dep:thiserror"]
+host-symbol = ["dep:thiserror"]
+importer-validation = ["std", "dep:object"]
 hot-reload = ["loader", "dep:acacia-fs"]
 native-importer = [
     "importer-validation",
@@ -40,7 +40,7 @@ linkme = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 spin = { version = "=0.12.3", default-features = false, features = ["mutex", "spin_mutex"] }
 tempfile = { workspace = true, optional = true }
-thiserror = { workspace = true, optional = true }
+thiserror = { version = "=2.0.21", default-features = false, optional = true }
 tracing = { workspace = true, optional = true }
 
 [dev-dependencies]

@@ -1,33 +1,19 @@
-use core::{fmt, mem};
+use core::mem;
 
 /// Error returned when resolving a symbol from the process's main program image.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum HostSymbolError {
+    #[error("host symbol name must be NUL-terminated")]
     MissingNulTerminator,
+    #[error("host symbol name contains an interior NUL")]
     InteriorNul,
+    #[error("host symbol type must have pointer size (got {actual} bytes, expected {expected})")]
     InvalidTypeSize { actual: usize, expected: usize },
+    #[error("failed to open the main program image")]
     MainImageUnavailable,
+    #[error("host symbol lookup is unavailable on this platform")]
     UnsupportedPlatform,
 }
-
-impl fmt::Display for HostSymbolError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::MissingNulTerminator => f.write_str("host symbol name must be NUL-terminated"),
-            Self::InteriorNul => f.write_str("host symbol name contains an interior NUL"),
-            Self::InvalidTypeSize { actual, expected } => {
-                write!(
-                    f,
-                    "host symbol type must have pointer size (got {actual} bytes, expected {expected})"
-                )
-            }
-            Self::MainImageUnavailable => f.write_str("failed to open the main program image"),
-            Self::UnsupportedPlatform => f.write_str("host symbol lookup is unavailable on this platform"),
-        }
-    }
-}
-
-impl core::error::Error for HostSymbolError {}
 
 /// Resolve an optional copyable symbol from the process's main image.
 ///

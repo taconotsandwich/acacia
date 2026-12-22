@@ -792,6 +792,7 @@ dependencies = [
  "acacia-zone",
  "glam",
  "serde",
+ "thiserror 2.0.21",
  "tracing",
  "uuid",
  "web-time",

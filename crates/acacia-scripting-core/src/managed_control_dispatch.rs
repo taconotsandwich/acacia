@@ -7,16 +7,9 @@ use crate::script_packet::{
 
 const MIN_PACKET_CAPACITY: usize = PACKET_HEADER_BYTES + MAX_TEXT_BYTES;
 
-#[derive(Debug, Eq, PartialEq)]
+#[derive(Debug, Eq, PartialEq, thiserror::Error)]
+#[error("{0}")]
 pub struct ManagedControlDispatchError(String);
-
-impl std::fmt::Display for ManagedControlDispatchError {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        self.0.fmt(formatter)
-    }
-}
-
-impl std::error::Error for ManagedControlDispatchError {}
 
 #[derive(Default)]
 pub struct ManagedControlPacket {
