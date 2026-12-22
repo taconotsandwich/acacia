@@ -1,4 +1,5 @@
 use super::*;
+use crate::session::RunJobSnapshot;
 
 #[test]
 fn task_status_label_maps_every_job_status() {
@@ -9,24 +10,46 @@ fn task_status_label_maps_every_job_status() {
     assert_eq!(task_status_label(&EditorJobStatus::Cancelled), "cancelled");
 }
 
+fn run_job(id: &str, label: &str, status: EditorJobStatus, progress_percent: u8, message: &str) -> RunJobSnapshot {
+    RunJobSnapshot {
+        id: id.into(),
+        label: label.into(),
+        status,
+        progress_percent,
+        message: message.into(),
+        queued_at_ms: 1,
+        started_at_ms: Some(2),
+        duration_ms: None,
+    }
+}
+
 #[test]
-fn task_rows_map_snapshot_jobs_with_status_and_progress() {
-    use crate::session::{EditorCommandErrorKind, EditorJobKind, EditorSession};
+fn task_rows_map_run_jobs_with_status_and_progress() {
+    use crate::session::{EditorJobKind, EditorSession};
 
     let mut session = EditorSession::new();
-    let running = session.enqueue_job(EditorJobKind::BuildScripts, "Build Scripts");
-    session.start_job(running);
-    session.update_job_progress(running, 40, "Compiling.");
-    let failed = session.enqueue_job(EditorJobKind::ImportAssets, "Import");
-    session.start_job(failed);
-    session.fail_job(failed, EditorCommandErrorKind::ExternalTool, "Import failed.");
+    session.enqueue_job(EditorJobKind::BuildScripts, "The work behind the first run");
+    session.add_run_job(run_job(
+        "session:1",
+        "Build Scripts",
+        EditorJobStatus::Running,
+        40,
+        "Compiling.",
+    ));
+    session.add_run_job(run_job(
+        "session:2",
+        "Import",
+        EditorJobStatus::Failed,
+        10,
+        "Import failed.",
+    ));
 
     let snapshot = session.snapshot();
     let rows = task_rows(&snapshot);
     assert_eq!(rows.len(), 2);
 
     let build = &rows[0];
-    assert_eq!(build.id, running.value());
+    assert_eq!(build.id, "session:1");
     assert_eq!(build.label.as_str(), "Build Scripts");
     assert_eq!(build.status.as_str(), "running");
     assert_eq!(build.progress, 40);
@@ -35,6 +58,7 @@ fn task_rows_map_snapshot_jobs_with_status_and_progress() {
     assert!(!build.is_failed);
 
     let import = &rows[1];
+    assert_eq!(import.id, "session:2");
     assert_eq!(import.status.as_str(), "failed");
     assert!(!import.is_running);
     assert!(import.is_failed);
@@ -170,13 +194,4 @@ fn problem_counts_ignore_the_log_level_filters() {
     });
     let snapshot = session.snapshot_handle().read().snapshot;
     assert_eq!(log_problem_counts(&snapshot), (2, 1));
-}
-
-#[test]
-fn task_projection_preserves_large_job_identities() {
-    let mut session = crate::session::EditorSession::new();
-    session.enqueue_job(crate::session::EditorJobKind::BuildScripts, "Build Scripts");
-    let mut snapshot = session.snapshot();
-    snapshot.jobs[0].id = crate::session::EditorJobId::from_u64(u64::from(u32::MAX) + 42);
-    assert_eq!(task_rows(&snapshot)[0].id, snapshot.jobs[0].id.value());
 }

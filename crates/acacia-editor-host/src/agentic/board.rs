@@ -1,6 +1,6 @@
 use super::Events;
 use acacia_editor::{
-    session::{EditorJobKind, EditorJobStatus, ScriptReloadState},
+    session::{EditorJobStatus, ScriptReloadState},
     state::EditorPanelSnapshot,
 };
 use acacia_editor_protocol::{
@@ -54,16 +54,13 @@ pub(crate) struct Board {
     last_request: Mutex<Option<Instant>>,
 }
 
-/// The builds, imports and bakes under way. An invocation does not count here: it
-/// holds nothing back, and the board shows its own.
+/// The builds, imports and bakes under way. A run with other steps does not count
+/// here: it holds nothing back, and the board shows it.
 fn active_jobs(snapshot: &EditorPanelSnapshot) -> usize {
     snapshot
         .jobs
         .iter()
-        .filter(|job| {
-            matches!(job.status, EditorJobStatus::Queued | EditorJobStatus::Running)
-                && job.kind != EditorJobKind::Custom("Agentic".into())
-        })
+        .filter(|job| matches!(job.status, EditorJobStatus::Queued | EditorJobStatus::Running))
         .count()
 }
 

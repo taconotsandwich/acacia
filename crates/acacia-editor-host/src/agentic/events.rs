@@ -91,12 +91,11 @@ impl Events {
             "jobs.changed",
             json!(
                 snapshot
-                    .jobs
+                    .run_jobs
                     .iter()
                     .map(|job| {
                         let mut item = json!({
-                            "id": job.id.value(),
-                            "kind": format!("{:?}", job.kind),
+                            "id": job.id,
                             "status": format!("{:?}", job.status),
                             "label": job.label,
                             "progressPercent": job.progress_percent,

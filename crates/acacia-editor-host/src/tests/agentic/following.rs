@@ -287,14 +287,11 @@ fn a_held_batch_still_answers_cancellation() {
     let batch = serde_json::to_value(batch.value).unwrap();
     assert!(services.reload_extensions(None).unwrap().is_none());
     finish(&services, serde_json::to_value(handler.value).unwrap());
-    let panel = services
-        .session()
-        .borrow()
-        .jobs()
-        .into_iter()
-        .find(|job| job.label == batch["jobId"])
-        .unwrap();
-    services.session().borrow_mut().cancel_job(panel.id);
+    invoke(
+        &services,
+        "run",
+        json!({"operation":routes::api::EDITOR_SESSION_JOBS_CANCEL,"args":{"jobId":batch["jobId"]}}),
+    );
     assert_eq!(finish(&services, batch)["status"], "cancelled");
     assert_eq!(services.session().borrow().snapshot().nodes.len(), before + 1);
     services.shutdown_with_host();

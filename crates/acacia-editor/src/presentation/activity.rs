@@ -5,7 +5,7 @@ pub use log_view::{LogPanel, LogView};
 
 use std::collections::HashSet;
 
-use crate::session::{EditorJobSnapshot, EditorJobStatus, ScriptChangePolicy, ScriptReloadState};
+use crate::session::{EditorJobStatus, RunJobSnapshot, ScriptChangePolicy, ScriptReloadState};
 use crate::state::{ConsoleEntry, ConsoleLevel, EditorPanelSnapshot, console_entries_with_diagnostics};
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct LogRow {
@@ -19,7 +19,9 @@ pub struct LogRow {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TaskRow {
-    pub id: u64,
+    /// The run job's id, which `observe` and the route that cancels a job take
+    /// too.
+    pub id: String,
     pub label: String,
     pub status: String,
     pub progress: i32,
@@ -85,17 +87,17 @@ fn log_level_visible(level: &ConsoleLevel, options: LogOptions) -> bool {
     }
 }
 
-/// Map the snapshot's job queue into the Tasks panel rows. Pure so it can be
+/// Map the snapshot's run jobs into the Tasks panel rows. Pure so it can be
 /// unit tested without a window; `set_tasks` just pushes the result onto the
 /// Tasks contract.
 pub fn task_rows(snapshot: &EditorPanelSnapshot) -> Vec<TaskRow> {
-    snapshot.jobs.iter().map(task_row).collect()
+    snapshot.run_jobs.iter().map(task_row).collect()
 }
 
-fn task_row(job: &EditorJobSnapshot) -> TaskRow {
+fn task_row(job: &RunJobSnapshot) -> TaskRow {
     let status = task_status_label(&job.status);
     TaskRow {
-        id: job.id.value(),
+        id: job.id.clone(),
         label: String::from(job.label.as_str()),
         status: String::from(status),
         progress: i32::from(job.progress_percent),
@@ -105,7 +107,7 @@ fn task_row(job: &EditorJobSnapshot) -> TaskRow {
     }
 }
 
-fn task_message(job: &EditorJobSnapshot) -> String {
+fn task_message(job: &RunJobSnapshot) -> String {
     match job.status {
         EditorJobStatus::Failed => {
             let summary = job.message.trim();

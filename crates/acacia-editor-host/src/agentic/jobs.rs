@@ -1,8 +1,5 @@
 use super::*;
-use acacia_editor::session::{
-    EditorCommandErrorKind, EditorJobId, EditorJobKind, EditorJobOperation, EditorJobRequest, EditorJobSnapshot,
-    EditorJobStatus,
-};
+use acacia_editor::session::{EditorJobId, EditorJobSnapshot, EditorJobStatus, RunJobSnapshot};
 use acacia_editor_protocol::jobs::{Job, JobId, JobStatus, JobStore, duration_ms, output};
 use acacia_scripting_tools::{AgenticCall, AgenticInvocation, AgenticOutcome, AgenticToolKind};
 use std::{
@@ -58,8 +55,6 @@ struct Run {
     label: String,
     progress_percent: u8,
     message: String,
-    /// The session job that shows a submitted run in the Tasks panel.
-    panel_id: Option<EditorJobId>,
     /// This run stands for a session job that something else started, and has no
     /// steps of its own.
     adopted: bool,
@@ -98,7 +93,6 @@ impl Run {
             id,
             label,
             progress_percent: 0,
-            panel_id: None,
             adopted: false,
             session_jobs: Vec::new(),
             project,
@@ -167,6 +161,27 @@ impl Run {
     fn abandon_due(&self) -> bool {
         self.abandon || self.cancelled_at.is_some_and(|at| at.elapsed() >= CANCEL_GRACE)
     }
+    /// The run as the Tasks panel shows it. A run nothing waits for any longer
+    /// counts as cancelled there.
+    fn shown(&self) -> RunJobSnapshot {
+        RunJobSnapshot {
+            id: self.id.clone(),
+            label: self.label.clone(),
+            status: match self.status {
+                JobStatus::Queued => EditorJobStatus::Queued,
+                JobStatus::Running => EditorJobStatus::Running,
+                JobStatus::Succeeded => EditorJobStatus::Succeeded,
+                JobStatus::Failed => EditorJobStatus::Failed,
+                JobStatus::Cancelled | JobStatus::Abandoned | JobStatus::Interrupted => EditorJobStatus::Cancelled,
+            },
+            progress_percent: self.progress_percent,
+            message: self.message.clone(),
+            queued_at_ms: self.queued_at_ms,
+            started_at_ms: self.started_at_ms,
+            duration_ms: self.duration_ms,
+        }
+    }
+
     /// The run as it stands now, handing over its result: the board keeps it.
     fn posted(&mut self) -> Job {
         Job {
@@ -242,7 +257,8 @@ fn forget(services: &EditorServices, runs: Vec<Run>) {
     let mut session = services.session().borrow_mut();
     for run in runs {
         services.agentic_board.forget(&run.id);
-        for job in run.panel_id.into_iter().chain(run.session_jobs) {
+        session.remove_run_job(&run.id);
+        for job in run.session_jobs {
             session.forget_finished_job(job);
         }
     }
@@ -329,13 +345,7 @@ pub(super) fn submit(services: &EditorServices, args: RunArguments) -> Result<Va
     jobs.next += 1;
     let sequence = jobs.next;
     let id = JobId::new(services.agentic_board.events().id(), sequence).to_string();
-    let panel_id = services.session().borrow_mut().enqueue_job_request(
-        EditorJobRequest::new(EditorJobKind::Custom("Agentic".into()), &id)
-            .with_operation(EditorJobOperation::Background),
-    );
-    services.session().borrow_mut().start_job(panel_id);
     let mut run = Run {
-        panel_id: Some(panel_id),
         batch,
         atomic,
         expect_revision,
@@ -343,6 +353,7 @@ pub(super) fn submit(services: &EditorServices, args: RunArguments) -> Result<Va
         ..Run::new(id, label(&calls), services.project_root())
     };
     run.calls = calls;
+    services.session().borrow_mut().add_run_job(run.shown());
     let posted = run.posted();
     let value = json!(posted);
     services.agentic_board.post(posted, run.project.as_deref());
@@ -368,6 +379,7 @@ pub(crate) fn pump(services: &EditorServices, metrics: EditorSurfaceMetrics) {
         .iter()
         .filter_map(|(key, run)| (!run.terminal()).then_some(*key))
         .collect();
+    let mut shown = false;
     // At most one batch step per job per tick, with no session/registry borrow
     // held across user callbacks. Awaiting a tool never blocks the owner loop.
     for key in keys {
@@ -375,7 +387,8 @@ pub(crate) fn pump(services: &EditorServices, metrics: EditorSurfaceMetrics) {
             continue;
         };
         services.agentic_project.borrow_mut().clone_from(&run.project);
-        advance(services, metrics, &mut run);
+        let stepped = advance(services, metrics, &mut run);
+        shown |= services.session().borrow_mut().update_run_job(run.shown());
         let posted = run.posted();
         services.agentic_board.post(posted, run.project.as_deref());
         if run.terminal() {
@@ -385,33 +398,40 @@ pub(crate) fn pump(services: &EditorServices, metrics: EditorSurfaceMetrics) {
                 .events()
                 .push("job.completed", json!({"jobId":run.id,"status":run.status}));
         }
+        if stepped {
+            // After the post, so the Tasks panel is never ahead of the board.
+            services.session().borrow_mut().publish_snapshot();
+        }
         services.agentic_jobs.borrow_mut().runs.insert(key, run);
     }
     // Whatever the steps, the editor's windows, a saved file or Play started
     // since the last pump. A step that started a job follows it by now.
-    adopt_session_jobs(services);
+    shown |= adopt_session_jobs(services);
     let forgotten = services.agentic_jobs.borrow_mut().trim(0).unwrap_or_default();
-    if !forgotten.is_empty() {
+    if shown || !forgotten.is_empty() {
         forget(services, forgotten);
         services.session().borrow_mut().publish_snapshot();
     }
 }
 
-/// Whether the project `run` was made in is still open. Opening one, even the
-/// same again, drops the session's jobs.
+/// Whether the project `run`, which has not ended, was made in is still open.
+/// Opening one, even the same again, drops the run jobs the session shows.
 fn in_open_project(services: &EditorServices, run: &Run) -> bool {
     run.project == services.project_root()
-        && run
-            .panel_id
-            .is_none_or(|id| services.session().borrow().job(id).is_some())
+        && services
+            .session()
+            .borrow()
+            .run_jobs()
+            .iter()
+            .any(|job| job.id == run.id)
 }
 
-fn advance(services: &EditorServices, metrics: EditorSurfaceMetrics, run: &mut Run) {
-    if services.agentic_stopping() || services.agentic_board.cancel_requested(&run.id) {
-        run.cancel = true;
-    }
-    let panel = run.panel_id.and_then(|id| services.session().borrow().job(id));
-    if !in_open_project(services, run) || panel.is_some_and(|job| job.status == EditorJobStatus::Cancelled) {
+/// Take `run` one step on, and answer whether a step ended.
+fn advance(services: &EditorServices, metrics: EditorSurfaceMetrics, run: &mut Run) -> bool {
+    if services.agentic_stopping()
+        || services.agentic_board.cancel_requested(&run.id)
+        || !in_open_project(services, run)
+    {
         run.cancel = true;
     }
     if services.extension_reload_pending() {
@@ -421,7 +441,7 @@ fn advance(services: &EditorServices, metrics: EditorSurfaceMetrics, run: &mut R
         if run.pending.is_some() {
             run.cancel = true;
         } else if run.following.is_none() && !run.cancel {
-            return;
+            return false;
         }
     }
     if run.cancel {
@@ -439,7 +459,7 @@ fn advance(services: &EditorServices, metrics: EditorSurfaceMetrics, run: &mut R
     let followed = run.following.is_some();
     let result = if let Some(job) = run.following {
         let Some(outcome) = follow_job(services, run, job) else {
-            return;
+            return false;
         };
         run.following = None;
         outcome
@@ -448,7 +468,7 @@ fn advance(services: &EditorServices, metrics: EditorSurfaceMetrics, run: &mut R
         match result {
             Ok(AgenticInvocation::Pending) => {
                 run.pending = Some(call);
-                return;
+                return false;
             }
             Ok(AgenticInvocation::Complete { outcome }) => outcome,
             Err(error) => AgenticOutcome::Failure { error },
@@ -475,7 +495,7 @@ fn advance(services: &EditorServices, metrics: EditorSurfaceMetrics, run: &mut R
                 .and_then(|value| started_job(&call.call.operation, value))
             {
                 run.follow(job);
-                return;
+                return false;
             }
             Ok(AgenticInvocation::Complete {
                 outcome: AgenticOutcome::from(result),
@@ -484,13 +504,13 @@ fn advance(services: &EditorServices, metrics: EditorSurfaceMetrics, run: &mut R
         match outcome {
             Ok(AgenticInvocation::Pending) => {
                 run.pending = Some(call);
-                return;
+                return false;
             }
             Ok(AgenticInvocation::Complete { outcome }) => outcome,
             Err(error) => AgenticOutcome::Failure { error },
         }
     } else {
-        return;
+        return false;
     };
     let error = match &result {
         AgenticOutcome::Failure { error } => Some(error.clone()),
@@ -574,38 +594,14 @@ fn advance(services: &EditorServices, metrics: EditorSurfaceMetrics, run: &mut R
                     "agentic",
                 ));
         }
-        if let Some(panel_id) = run.panel_id.filter(|_| in_open_project) {
-            let mut session = services.session().borrow_mut();
-            match run.status {
-                JobStatus::Cancelled | JobStatus::Abandoned => {
-                    session.cancel_job(panel_id);
-                }
-                JobStatus::Failed => {
-                    session.fail_job(
-                        panel_id,
-                        EditorCommandErrorKind::State,
-                        error.map(|error| error.to_string()).unwrap_or_default(),
-                    );
-                }
-                _ => {
-                    session.complete_job(panel_id, &run.message);
-                }
-            }
-        }
     } else {
         let total = run.results.len() + run.calls.len();
         run.progress_percent = (100 * run.results.len() / total) as u8;
         if let Some(next) = run.calls.front() {
             run.message = format!("Running {}.", next.call.operation);
         }
-        if let Some(panel_id) = run.panel_id.filter(|_| in_open_project) {
-            services
-                .session()
-                .borrow_mut()
-                .update_job_progress(panel_id, run.progress_percent, &run.message);
-        }
     }
-    services.session().borrow_mut().publish_snapshot();
+    true
 }
 
 /// The job a step of `operation` left running, when its route answers with one.

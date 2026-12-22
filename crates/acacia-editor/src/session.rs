@@ -86,7 +86,10 @@ use domains::SessionDomains;
 pub use edit_context::EditContext;
 use extensions::ExtensionDomain;
 use jobs::JobDomain;
-pub use jobs::{EditorJobId, EditorJobKind, EditorJobOperation, EditorJobRequest, EditorJobSnapshot, EditorJobStatus};
+pub use jobs::{
+    EditorJobId, EditorJobKind, EditorJobOperation, EditorJobRequest, EditorJobSnapshot, EditorJobStatus,
+    RunJobSnapshot,
+};
 use play::PlayDomain;
 pub use play::{FrameSlotExportError, PlayKeyError, SessionPlayError};
 pub use play::{FrameSlotExporter, PlayFrame, PlayKeyCheck, PlayStatus, overlay_live_transforms};
