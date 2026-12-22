@@ -7,16 +7,15 @@ Package: `acacia-rendering`. Zone: runtime.
 
 ## Responsibilities
 
-- Owns the effect document, its validation, its loader and its compiled
-  form, and the simulation, GPU executor and render pass that run it.
-- Defines no concrete component. `acacia-particles3d` and
-  `acacia-particles2d` invoke `define_particle_system!`, register their
-  views, GPU executors and node descriptors through
-  `engine::component_kit`, and supply a `CollisionProvider` over
-  physics.
-- Depends on no 2D or 3D renderer, no physics crate and no scripting
-  crate. The C ABI lives in `acacia-rendering-ffi` (`particle_system`)
-  and the `acacia-particles2d-ffi` and `acacia-particles3d-ffi` crates.
+- Owns the effect document, its validation, its loader and its compiled form, and the
+  simulation, GPU executor and render pass that run it.
+- Defines no concrete component. `acacia-particles3d` and `acacia-particles2d` invoke
+  `define_particle_system!` and `define_particle_system_handle!`, register their views, GPU
+  executors and node descriptors through `engine::component_kit`, and supply a
+  `CollisionProvider` over physics.
+- Depends on no 2D or 3D renderer, no physics crate and no scripting crate. The C ABI lives in
+  `acacia-rendering-ffi` (`particle_system`) and the `acacia-particles2d-ffi` and
+  `acacia-particles3d-ffi` crates.
 
 ## Layout
 
@@ -26,7 +25,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `validate` | `validate_effect` and `validate_effect_for`; `src/validate/capability.rs` holds `CAPABILITIES` and `ValidationTarget` |
 | `loader` | `ParticleEffectLoader`: decodes the importer's binary value, resolves dependencies, refuses an effect with errors |
 | `compiled` | `CompiledEffect`, what both backends run: curve tables (`lut`), ops in authored order (`ops`), shapes, values, buffer layout; `CompiledEffectCache` |
-| `emitter` | `define_particle_system!`, `ParticleSystemComponent`, `EmitterCore`, the playback state machine, controls, particle access; `src/emitter/system.rs` holds every component method once |
+| `emitter` | `define_particle_system!`, `define_particle_system_handle!` (an enum borrowing either backend's component, forwarding what both share), `ParticleSystemComponent`, `EmitterCore`, the playback state machine, controls, particle access; `src/emitter/system.rs` holds every component method once |
 | `buffer`, `space`, `random`, `kill`, `budget`, `lod` | SoA `ParticleBuffer<V>` over `ParticleVec` (its `Rotation` and `Spin` per dimension); `SimVec` (how particles and emitters turn, and shapes, per dimension); counter-based random; swap-remove death; `VfxBudget` and `CullingConfig`; `LodConfig` spawn scaling |
 | `simulate` | `drive_emitter` and the `StepRunner` the backends implement, the CPU step, `simulate_particle_system`, budget accounting, frustum culling |
 | `sub_emitter`, `events` | Child effects released on parent particle events; event configs, `CollisionProvider`, publishing to the engine event queue |
@@ -125,11 +124,11 @@ Package: `acacia-rendering`. Zone: runtime.
 
 ## Testing
 
-- `src/tests/` mirrors the modules; `src/tests/support` defines test
-  components with `define_particle_system!`; `src/tests/authored_ledger`
-  requires one consumer claim per authored field. The sub-emitter chain
-  tests read warnings through a global `tracing` subscriber installed once.
-  Only the `gpu::buffers` and `render_gpu` dispatch tests need a device.
+- `src/tests/` mirrors the modules; `src/tests/support` defines test components with
+  `define_particle_system!` and a handle over them with `define_particle_system_handle!`;
+  `src/tests/authored_ledger` requires one consumer claim per authored field. The sub-emitter
+  chain tests read warnings through a global `tracing` subscriber installed once. Only the
+  `gpu::buffers` and `render_gpu` dispatch tests need a device.
 - `tests/integration/`: `api_surface` pins signatures at compile time;
   `api_snapshot` is an `insta` snapshot of the root exports of
   `acacia_vfx`, `acacia_particles3d` and `acacia_particles2d`, parsed

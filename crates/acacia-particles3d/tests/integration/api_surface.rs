@@ -3,11 +3,11 @@
 //! breaks this file breaks scripts; it needs a deliberate API decision, not a
 //! test fix.
 
-use acacia_core::AssetRef;
+use acacia_core::{AssetRef, ClockId};
 use acacia_loader::Handle;
 use acacia_particles3d::{
     CpuParticleSystem3D, GpuParticleSystem3D, Particle3D, ParticleCollisionEvent3D, ParticleDeathEvent3D,
-    ParticleEmitParams3D, ParticleSystemFinishedEvent3D,
+    ParticleEmitParams3D, ParticleSystem3D, ParticleSystemFinishedEvent3D,
 };
 use acacia_vfx::{
     Particle, ParticleBackend, ParticleEffect, ParticleEmitParams, ParticleFinishedAction, ParticleParameters,
@@ -78,6 +78,64 @@ macro_rules! lock_emitter {
     }};
 }
 
+/// Pin the handle over either backend: built from either component, it
+/// names its backend and carries the controls both backends share.
+macro_rules! lock_handle {
+    ($handle:ident, $cpu:ty, $gpu:ty, $vec:ty, $rot:ty, $spin:ty) => {{
+        let _: fn(&'static mut $cpu) -> $handle<'static> = $handle::Cpu;
+        let _: fn(&'static mut $gpu) -> $handle<'static> = $handle::Gpu;
+        let _: fn(&'static mut $cpu) -> $handle<'static> = <$handle<'static> as From<&'static mut $cpu>>::from;
+        let _: fn(&'static mut $gpu) -> $handle<'static> = <$handle<'static> as From<&'static mut $gpu>>::from;
+        let _: fn(&$handle<'static>) -> ParticleBackend = $handle::backend;
+
+        // Settings.
+        let _: fn(&$handle<'static>) -> AssetRef<ParticleEffect> = $handle::effect;
+        let _: fn(&mut $handle<'static>, AssetRef<ParticleEffect>) = $handle::set_effect;
+        let _: fn(&$handle<'static>) -> u64 = $handle::seed;
+        let _: fn(&mut $handle<'static>, u64) = $handle::set_seed;
+        let _: fn(&$handle<'static>) -> ParticleSeedMode = $handle::seed_mode;
+        let _: fn(&mut $handle<'static>, ParticleSeedMode) = $handle::set_seed_mode;
+        let _: fn(&$handle<'static>) -> u32 = $handle::max_particles;
+        let _: fn(&mut $handle<'static>, u32) = $handle::set_max_particles;
+        let _: fn(&$handle<'static>) -> bool = $handle::auto_play;
+        let _: fn(&mut $handle<'static>, bool) = $handle::set_auto_play;
+        let _: fn(&$handle<'static>) -> f32 = $handle::simulation_speed;
+        let _: fn(&mut $handle<'static>, f32) = $handle::set_simulation_speed;
+        let _: fn(&$handle<'static>) -> i32 = $handle::sorting_order;
+        let _: fn(&mut $handle<'static>, i32) = $handle::set_sorting_order;
+        let _: fn(&$handle<'static>) -> ClockId = $handle::clock;
+        let _: fn(&mut $handle<'static>, ClockId) = $handle::set_clock;
+        let _: fn(&$handle<'static>) -> ParticleFinishedAction = $handle::finished_action;
+        let _: fn(&mut $handle<'static>, ParticleFinishedAction) = $handle::set_finished_action;
+
+        // Playback and emission.
+        let _: fn(&mut $handle<'static>) = $handle::play;
+        let _: fn(&mut $handle<'static>) = $handle::pause;
+        let _: fn(&mut $handle<'static>) = $handle::stop;
+        let _: fn(&mut $handle<'static>, ParticleStopBehavior) = $handle::stop_with;
+        let _: fn(&mut $handle<'static>, bool) = $handle::restart;
+        let _: fn(&mut $handle<'static>) = $handle::clear;
+        let _: fn(&mut $handle<'static>, f32, bool) = $handle::simulate;
+        let _: fn(&mut $handle<'static>, &ParticleEffect, f32, $vec, $rot) = $handle::simulate_step;
+        let _: fn(&mut $handle<'static>, u32) = $handle::emit;
+        let _: fn(&mut $handle<'static>, u32, ParticleEmitParams<$vec, $rot, $spin>) = $handle::emit_with;
+        let _: fn(&$handle<'static>) -> u32 = $handle::pending_emit;
+
+        // State and parameters.
+        let _: fn(&$handle<'static>) -> ParticleSystemState = $handle::state;
+        let _: fn(&$handle<'static>) -> bool = $handle::is_playing;
+        let _: fn(&$handle<'static>) -> bool = $handle::is_paused;
+        let _: fn(&$handle<'static>) -> bool = $handle::is_stopped;
+        let _: fn(&$handle<'static>) -> bool = $handle::is_emitting;
+        let _: fn(&$handle<'static>) -> bool = $handle::is_alive;
+        let _: fn(&$handle<'static>) -> u32 = $handle::particle_count;
+        let _: fn(&$handle<'static>) -> u32 = $handle::sub_emitter_particle_count;
+        let _: fn(&$handle<'static>) -> f32 = $handle::playback_time;
+        let _: fn(&'static $handle<'static>) -> ParticleParameters<'static> = $handle::parameters;
+        let _: fn(&'static mut $handle<'static>) -> ParticleParametersMut<'static> = $handle::parameters_mut;
+    }};
+}
+
 /// Pin what only a CPU particle system has: particle access.
 macro_rules! lock_cpu_emitter {
     ($name:ty, $vec:ty, $rot:ty, $spin:ty) => {{
@@ -144,6 +202,14 @@ fn the_3d_emitter_api_is_locked() {
         glam::Quat,
         glam::Vec3,
         ParticleBackend::Gpu
+    );
+    lock_handle!(
+        ParticleSystem3D,
+        CpuParticleSystem3D,
+        GpuParticleSystem3D,
+        glam::Vec3,
+        glam::Quat,
+        glam::Vec3
     );
     lock_records!(glam::Vec3, glam::Quat, glam::Vec3);
     let _: ParticleEmitParams3D = ParticleEmitParams::<glam::Vec3, glam::Quat, glam::Vec3>::new();

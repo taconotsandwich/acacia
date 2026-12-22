@@ -21,8 +21,12 @@ mod fixture_systems {
         TestGpuSystem, Vec3, Quat, Vec3, "fixture", Gpu,
         events = TestEvents
     }
+
+    crate::define_particle_system_handle! {
+        TestSystem, TestCpuSystem, TestGpuSystem, Vec3, Quat, Vec3, "fixture"
+    }
 }
-pub(crate) use fixture_systems::{TestCpuSystem, TestGpuSystem};
+pub(crate) use fixture_systems::{TestCpuSystem, TestGpuSystem, TestSystem};
 
 pub(crate) type TestParticle = Particle<Vec3, Quat, Vec3>;
 pub(crate) type TestEmitParams = ParticleEmitParams<Vec3, Quat, Vec3>;

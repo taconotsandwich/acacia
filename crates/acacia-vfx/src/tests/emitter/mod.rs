@@ -598,4 +598,5 @@ fn a_stale_readback_does_not_finish_a_gpu_system() {
 mod access;
 mod capacity_routing;
 mod gpu_completion;
+mod handle;
 mod lifecycle;

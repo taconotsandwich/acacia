@@ -74,6 +74,14 @@ acacia_vfx::define_particle_system! {
     events = ParticleEvents3D
 }
 
+acacia_vfx::define_particle_system_handle! {
+    /// A borrowed [`CpuParticleSystem3D`] or [`GpuParticleSystem3D`], for
+    /// code that drives a node's system whichever backend it simulates on.
+    /// Build one from either component with `From`, and match on it to reach
+    /// what only one backend has.
+    ParticleSystem3D, CpuParticleSystem3D, GpuParticleSystem3D, Vec3, Quat, Vec3, "3D"
+}
+
 #[cfg(test)]
 #[path = "tests/node_descriptors/mod.rs"]
 mod tests;

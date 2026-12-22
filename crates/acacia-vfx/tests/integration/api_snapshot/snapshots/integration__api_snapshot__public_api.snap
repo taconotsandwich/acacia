@@ -229,6 +229,64 @@ impl ParticleRenderPlugin2D {
 }
 impl Plugin for ParticleRenderPlugin2D {}
 
+// ==== ParticleSystem2D ====
+#[derive(Debug)]
+pub enum ParticleSystem2D<'a> {
+    Cpu(&'a mut CpuParticleSystem2D),
+    Gpu(&'a mut GpuParticleSystem2D),
+}
+impl ParticleSystem2D<'_> {
+    pub fn auto_play(&self) -> bool {}
+    pub fn backend(&self) -> ParticleBackend {}
+    pub fn clear(&mut self) {}
+    pub fn clock(&self) -> acacia_vfx::engine::component_kit::ClockId {}
+    pub fn effect(&self) -> AssetRef<ParticleEffect> {}
+    pub fn emit(&mut self, count: u32) {}
+    pub fn emit_with(&mut self, count: u32, params: ParticleEmitParams<Vec2, f32, f32>) {}
+    pub fn finished_action(&self) -> ParticleFinishedAction {}
+    pub fn is_alive(&self) -> bool {}
+    pub fn is_emitting(&self) -> bool {}
+    pub fn is_paused(&self) -> bool {}
+    pub fn is_playing(&self) -> bool {}
+    pub fn is_stopped(&self) -> bool {}
+    pub fn max_particles(&self) -> u32 {}
+    pub fn parameters(&self) -> ParticleParameters<'_> {}
+    pub fn parameters_mut(&mut self) -> ParticleParametersMut<'_> {}
+    pub fn particle_count(&self) -> u32 {}
+    pub fn pause(&mut self) {}
+    pub fn pending_emit(&self) -> u32 {}
+    pub fn play(&mut self) {}
+    pub fn playback_time(&self) -> f32 {}
+    pub fn restart(&mut self, keep_seed: bool) {}
+    pub fn seed(&self) -> u64 {}
+    pub fn seed_mode(&self) -> ParticleSeedMode {}
+    pub fn set_auto_play(&mut self, auto_play: bool) {}
+    pub fn set_clock(&mut self, clock: acacia_vfx::engine::component_kit::ClockId) {}
+    pub fn set_effect(&mut self, effect: AssetRef<ParticleEffect>) {}
+    pub fn set_finished_action(&mut self, finished_action: ParticleFinishedAction) {}
+    pub fn set_max_particles(&mut self, max_particles: u32) {}
+    pub fn set_seed(&mut self, seed: u64) {}
+    pub fn set_seed_mode(&mut self, seed_mode: ParticleSeedMode) {}
+    pub fn set_simulation_speed(&mut self, simulation_speed: f32) {}
+    pub fn set_sorting_order(&mut self, sorting_order: i32) {}
+    pub fn simulate(&mut self, seconds: f32, restart: bool) {}
+    pub fn simulate_step(
+        &mut self,
+        effect: &ParticleEffect,
+        dt: f32,
+        position: Vec2,
+        rotation: f32,
+    ) {}
+    pub fn simulation_speed(&self) -> f32 {}
+    pub fn sorting_order(&self) -> i32 {}
+    pub fn state(&self) -> ParticleSystemState {}
+    pub fn stop(&mut self) {}
+    pub fn stop_with(&mut self, behavior: ParticleStopBehavior) {}
+    pub fn sub_emitter_particle_count(&self) -> u32 {}
+}
+impl<'a> From<&'a mut CpuParticleSystem2D> for ParticleSystem2D<'a> {}
+impl<'a> From<&'a mut GpuParticleSystem2D> for ParticleSystem2D<'a> {}
+
 // ==== ParticleSystemFinishedEvent2D ====
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
@@ -474,6 +532,68 @@ impl ParticleRenderPlugin3D {
     pub fn new() -> Self {}
 }
 impl Plugin for ParticleRenderPlugin3D {}
+
+// ==== ParticleSystem3D ====
+#[derive(Debug)]
+pub enum ParticleSystem3D<'a> {
+    Cpu(&'a mut CpuParticleSystem3D),
+    Gpu(&'a mut GpuParticleSystem3D),
+}
+impl ParticleSystem3D<'_> {
+    pub fn auto_play(&self) -> bool {}
+    pub fn backend(&self) -> ParticleBackend {}
+    pub fn clear(&mut self) {}
+    pub fn clock(&self) -> acacia_vfx::engine::component_kit::ClockId {}
+    pub fn effect(&self) -> AssetRef<ParticleEffect> {}
+    pub fn emit(&mut self, count: u32) {}
+    pub fn emit_with(
+        &mut self,
+        count: u32,
+        params: ParticleEmitParams<Vec3, Quat, Vec3>,
+    ) {}
+    pub fn finished_action(&self) -> ParticleFinishedAction {}
+    pub fn is_alive(&self) -> bool {}
+    pub fn is_emitting(&self) -> bool {}
+    pub fn is_paused(&self) -> bool {}
+    pub fn is_playing(&self) -> bool {}
+    pub fn is_stopped(&self) -> bool {}
+    pub fn max_particles(&self) -> u32 {}
+    pub fn parameters(&self) -> ParticleParameters<'_> {}
+    pub fn parameters_mut(&mut self) -> ParticleParametersMut<'_> {}
+    pub fn particle_count(&self) -> u32 {}
+    pub fn pause(&mut self) {}
+    pub fn pending_emit(&self) -> u32 {}
+    pub fn play(&mut self) {}
+    pub fn playback_time(&self) -> f32 {}
+    pub fn restart(&mut self, keep_seed: bool) {}
+    pub fn seed(&self) -> u64 {}
+    pub fn seed_mode(&self) -> ParticleSeedMode {}
+    pub fn set_auto_play(&mut self, auto_play: bool) {}
+    pub fn set_clock(&mut self, clock: acacia_vfx::engine::component_kit::ClockId) {}
+    pub fn set_effect(&mut self, effect: AssetRef<ParticleEffect>) {}
+    pub fn set_finished_action(&mut self, finished_action: ParticleFinishedAction) {}
+    pub fn set_max_particles(&mut self, max_particles: u32) {}
+    pub fn set_seed(&mut self, seed: u64) {}
+    pub fn set_seed_mode(&mut self, seed_mode: ParticleSeedMode) {}
+    pub fn set_simulation_speed(&mut self, simulation_speed: f32) {}
+    pub fn set_sorting_order(&mut self, sorting_order: i32) {}
+    pub fn simulate(&mut self, seconds: f32, restart: bool) {}
+    pub fn simulate_step(
+        &mut self,
+        effect: &ParticleEffect,
+        dt: f32,
+        position: Vec3,
+        rotation: Quat,
+    ) {}
+    pub fn simulation_speed(&self) -> f32 {}
+    pub fn sorting_order(&self) -> i32 {}
+    pub fn state(&self) -> ParticleSystemState {}
+    pub fn stop(&mut self) {}
+    pub fn stop_with(&mut self, behavior: ParticleStopBehavior) {}
+    pub fn sub_emitter_particle_count(&self) -> u32 {}
+}
+impl<'a> From<&'a mut CpuParticleSystem3D> for ParticleSystem3D<'a> {}
+impl<'a> From<&'a mut GpuParticleSystem3D> for ParticleSystem3D<'a> {}
 
 // ==== ParticleSystemFinishedEvent3D ====
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

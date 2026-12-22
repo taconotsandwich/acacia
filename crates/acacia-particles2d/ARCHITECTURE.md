@@ -9,8 +9,10 @@ Package: `acacia-particles2d`. Zone: runtime.
 
 ## Responsibilities
 
-- Declares the two 2D components with `define_particle_system!` and their
-  death, collision and finished events with `define_particle_events!`.
+- Declares the two 2D components with `define_particle_system!`, the
+  `ParticleSystem2D` handle over either with
+  `define_particle_system_handle!`, and their death, collision and
+  finished events with `define_particle_events!`.
 - Supplies what `acacia-vfx` leaves to a dimension: the emitter transform,
   the 2D cameras for LOD, culling and drawing, back-to-front draw order,
   and a `CollisionProvider` over the 2D physics world.
@@ -22,7 +24,7 @@ Package: `acacia-particles2d`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `components` | The two components, `Particle2D`, `ParticleEmitParams2D`, the GPU executor registration and the node descriptors (`register_particle_system_2d_descriptors`) |
+| `components` | The two components, the `ParticleSystem2D` handle, `Particle2D`, `ParticleEmitParams2D`, the GPU executor registration and the node descriptors (`register_particle_system_2d_descriptors`) |
 | `events` | `ParticleDeathEvent2D`, `ParticleCollisionEvent2D`, `ParticleSystemFinishedEvent2D` and the `ParticleEvents2D` bundle |
 | `simulate` | `particle_simulate_2d`, the `Update` system run once per component type |
 | `culling` | `CameraView2D` and `emitter_lod_inputs_2d`: distance and viewport tests against every admitted camera |

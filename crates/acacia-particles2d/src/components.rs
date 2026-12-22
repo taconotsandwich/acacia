@@ -88,6 +88,14 @@ acacia_vfx::define_particle_system! {
     events = ParticleEvents2D
 }
 
+acacia_vfx::define_particle_system_handle! {
+    /// A borrowed [`CpuParticleSystem2D`] or [`GpuParticleSystem2D`], for
+    /// code that drives a node's system whichever backend it simulates on.
+    /// Build one from either component with `From`, and match on it to reach
+    /// what only one backend has.
+    ParticleSystem2D, CpuParticleSystem2D, GpuParticleSystem2D, Vec2, f32, f32, "2D"
+}
+
 #[cfg(test)]
 #[path = "tests/node_descriptors/mod.rs"]
 mod tests;
