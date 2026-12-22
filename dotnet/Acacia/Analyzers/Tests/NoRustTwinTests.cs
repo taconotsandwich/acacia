@@ -138,6 +138,7 @@ public sealed class NoRustTwinTests
         );
 
         Assert.Equal(2, diags.Count(d => d.Id == "ACAAPI011"));
+        Assert.All(diags, d => Assert.Contains("[NoRustTwin]", d.GetMessage()));
     }
 
     [Fact]

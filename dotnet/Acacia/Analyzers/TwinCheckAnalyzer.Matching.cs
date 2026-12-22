@@ -957,22 +957,34 @@ namespace Acacia.Analyzers
             return false;
         }
 
-        private static void CollectPublicTypes(INamespaceSymbol ns, List<INamedTypeSymbol> result)
+        private static void CollectPublicTypes(
+            INamespaceSymbol ns,
+            List<INamedTypeSymbol> result,
+            bool skipNoRustTwin = true
+        )
         {
             foreach (INamedTypeSymbol type in ns.GetTypeMembers())
             {
-                CollectPublicTypeRecursive(type, result);
+                CollectPublicTypeRecursive(type, result, skipNoRustTwin);
             }
 
             foreach (INamespaceSymbol child in ns.GetNamespaceMembers())
             {
-                CollectPublicTypes(child, result);
+                CollectPublicTypes(child, result, skipNoRustTwin);
             }
         }
 
-        private static void CollectPublicTypeRecursive(INamedTypeSymbol type, List<INamedTypeSymbol> result)
+        private static void CollectPublicTypeRecursive(
+            INamedTypeSymbol type,
+            List<INamedTypeSymbol> result,
+            bool skipNoRustTwin
+        )
         {
-            if (type.DeclaredAccessibility != Accessibility.Public || type.IsImplicitlyDeclared || HasNoRustTwin(type))
+            if (
+                type.DeclaredAccessibility != Accessibility.Public
+                || type.IsImplicitlyDeclared
+                || (skipNoRustTwin && HasNoRustTwin(type))
+            )
             {
                 return;
             }
@@ -980,7 +992,7 @@ namespace Acacia.Analyzers
             result.Add(type);
             foreach (INamedTypeSymbol nested in type.GetTypeMembers())
             {
-                CollectPublicTypeRecursive(nested, result);
+                CollectPublicTypeRecursive(nested, result, skipNoRustTwin);
             }
         }
 

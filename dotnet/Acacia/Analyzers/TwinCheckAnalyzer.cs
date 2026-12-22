@@ -100,10 +100,7 @@ namespace Acacia.Analyzers
                 DiagnosticDescriptors.MissingRustTwin,
                 DiagnosticDescriptors.MissingCSharpTwin,
                 DiagnosticDescriptors.NameMismatch,
-                DiagnosticDescriptors.TwinSeedMatch,
-                DiagnosticDescriptors.NoCSharpTwinNamesNoItem,
-                DiagnosticDescriptors.NoCSharpTwinHasTwin,
-                DiagnosticDescriptors.NoCSharpTwinListedTwice
+                DiagnosticDescriptors.TwinSeedMatch
             );
 
         public override void Initialize(AnalysisContext context)
@@ -137,10 +134,7 @@ namespace Acacia.Analyzers
             }
 
             RustApiCatalog catalog = RustApiCatalog.ParseForAssembly(text.ToString(), assemblyName!);
-            List<NoCSharpTwinEntry> entries = ReadNoCSharpTwinEntries(compilation);
-            var report = new TwinReport(
-                new HashSet<string>(entries.Select(entry => entry.Path), StringComparer.Ordinal)
-            );
+            var report = new TwinReport();
             bool emitSeed =
                 context.Options.AnalyzerConfigOptionsProvider.GlobalOptions.TryGetValue(
                     "build_property.AcaciaEmitTwinSeed",
@@ -460,6 +454,13 @@ namespace Acacia.Analyzers
                 }
             }
 
+            HashSet<string> referencedTwinnedRustTypes = CollectReferencedTwinnedRustTypes(
+                compilation,
+                assetBaseType,
+                exceptionBaseType,
+                catalog
+            );
+
             // Direction 2: Rust -> C# mismatches
             foreach (KeyValuePair<string, RustApiCatalog.RustTypeInfo> kvp in catalog.TypesByName)
             {
@@ -471,17 +472,25 @@ namespace Acacia.Analyzers
 
                 if (!matchedRustTypes.Contains(rustType.Name))
                 {
+                    if (referencedTwinnedRustTypes.Contains(rustType.Name))
+                    {
+                        continue;
+                    }
+
+                    bool emitMissingTwin =
+                        !string.Equals(rustType.CrateName, "glam", StringComparison.Ordinal)
+                        && !IsUnpairedRustErrorType(rustType);
                     report.RustMissing(
                         TwinReport.TypeScope,
                         rustType.Kind,
                         rustType.Name,
                         rustType.CrateName,
-                        rustType.Name
+                        rustType.Name,
+                        emitMissingTwin: emitMissingTwin
                     );
                     continue;
                 }
 
-                report.RustTwinned(rustType.CrateName, rustType.Name);
                 HashSet<RustApiCatalog.RustMember> matchedMembers = rustMatchedMembers.TryGetValue(
                     rustType.Name,
                     out HashSet<RustApiCatalog.RustMember>? mm
@@ -497,11 +506,7 @@ namespace Acacia.Analyzers
 
                 foreach (RustApiCatalog.RustMember variant in rustType.Variants)
                 {
-                    if (matchedVariants.Contains(variant.Name))
-                    {
-                        report.RustTwinned(variant.CrateName, rustType.Name + "::" + variant.Name);
-                    }
-                    else
+                    if (!matchedVariants.Contains(variant.Name))
                     {
                         report.RustMissing(
                             TwinReport.VariantsScope(rustType.Name),
@@ -517,7 +522,6 @@ namespace Acacia.Analyzers
                 {
                     if (matchedMembers.Contains(member) || IsEnumAllConstant(rustType, member))
                     {
-                        report.RustTwinned(member.CrateName, rustType.Name + "::" + member.Name);
                         continue;
                     }
 
@@ -536,7 +540,6 @@ namespace Acacia.Analyzers
             {
                 if (matchedFreeItems.Contains(freeItem))
                 {
-                    report.RustTwinned(freeItem.CrateName, freeItem.Name);
                     continue;
                 }
 
@@ -557,7 +560,6 @@ namespace Acacia.Analyzers
             {
                 if (matchedAttributes.Contains(kvp.Key))
                 {
-                    report.RustTwinned(kvp.Value.CrateName, kvp.Value.Name);
                     continue;
                 }
 
@@ -566,72 +568,57 @@ namespace Acacia.Analyzers
             }
 
             report.Flush(context, assemblyName!);
-            ReportNoCSharpTwinEntries(context, assemblyName!, entries, catalog.ItemPaths(), report);
         }
 
-        private sealed class NoCSharpTwinEntry
+        private static bool IsUnpairedRustErrorType(RustApiCatalog.RustTypeInfo rustType)
         {
-            public NoCSharpTwinEntry(string path, Location location)
-            {
-                Path = path;
-                Location = location;
-            }
-
-            public string Path { get; }
-            public Location Location { get; }
-        }
-
-        private static List<NoCSharpTwinEntry> ReadNoCSharpTwinEntries(Compilation compilation)
-        {
-            var entries = new List<NoCSharpTwinEntry>();
-            foreach (AttributeData attribute in compilation.Assembly.GetAttributes())
-            {
-                if (
-                    !NoRustTwinReasonAnalyzer.IsNoCSharpTwinMarker(attribute.AttributeClass)
-                    || attribute.ConstructorArguments.Length == 0
+            return (
+                    rustType.EffectiveKind == "data_enum"
+                    || rustType.EffectiveKind == "enum"
+                    || rustType.EffectiveKind == "struct"
                 )
+                && rustType.Name.Length > "Error".Length
+                && rustType.Name.EndsWith("Error", StringComparison.Ordinal);
+        }
+
+        private static HashSet<string> CollectReferencedTwinnedRustTypes(
+            Compilation compilation,
+            INamedTypeSymbol? assetBaseType,
+            INamedTypeSymbol? exceptionBaseType,
+            RustApiCatalog catalog
+        )
+        {
+            var twinned = new HashSet<string>(StringComparer.Ordinal);
+            foreach (IAssemblySymbol referencedAssembly in compilation.SourceModule.ReferencedAssemblySymbols)
+            {
+                if (!ScriptFacingAssemblies.Contains(referencedAssembly.Name))
                 {
                     continue;
                 }
 
-                string path = attribute.ConstructorArguments[0].Value as string ?? string.Empty;
-                Location location = attribute.ApplicationSyntaxReference?.GetSyntax().GetLocation() ?? Location.None;
-                entries.Add(new NoCSharpTwinEntry(path, location));
+                var referencedTypes = new List<INamedTypeSymbol>();
+                CollectPublicTypes(referencedAssembly.GlobalNamespace, referencedTypes, skipNoRustTwin: false);
+                foreach (INamedTypeSymbol refType in referencedTypes)
+                {
+                    if (NameConventions.IsExcludedInteropTypeName(refType.Name))
+                    {
+                        continue;
+                    }
+
+                    RustApiCatalog.RustTypeInfo? rustType = FindRustTwinType(
+                        refType,
+                        assetBaseType,
+                        exceptionBaseType,
+                        catalog
+                    );
+                    if (rustType != null)
+                    {
+                        twinned.Add(rustType.Name);
+                    }
+                }
             }
 
-            return entries;
-        }
-
-        private static void ReportNoCSharpTwinEntries(
-            CompilationAnalysisContext context,
-            string assemblyName,
-            List<NoCSharpTwinEntry> entries,
-            HashSet<string> itemPaths,
-            TwinReport report
-        )
-        {
-            var listed = new HashSet<string>(StringComparer.Ordinal);
-            foreach (NoCSharpTwinEntry entry in entries)
-            {
-                DiagnosticDescriptor? descriptor = null;
-                if (!listed.Add(entry.Path))
-                {
-                    descriptor = DiagnosticDescriptors.NoCSharpTwinListedTwice;
-                }
-                else if (!itemPaths.Contains(entry.Path))
-                {
-                    descriptor = DiagnosticDescriptors.NoCSharpTwinNamesNoItem;
-                }
-                else if (report.TwinnedPaths.Contains(entry.Path) && !report.SuppressedPaths.Contains(entry.Path))
-                {
-                    descriptor = DiagnosticDescriptors.NoCSharpTwinHasTwin;
-                }
-
-                if (descriptor != null)
-                {
-                    context.ReportDiagnostic(Diagnostic.Create(descriptor, entry.Location, entry.Path, assemblyName));
-                }
-            }
+            return twinned;
         }
 
         private static bool IsEnumAllConstant(RustApiCatalog.RustTypeInfo rustType, RustApiCatalog.RustMember member)

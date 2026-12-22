@@ -311,9 +311,26 @@ public sealed class TwinMismatchTests
         );
 
         Assert.DoesNotContain(diags, d => d.Id == "ACAAPI010");
-        Assert.Equal(2, diags.Length);
-        Assert.Contains(diags, d => d.Id == "ACAAPI007" && d.GetMessage().Contains("InputUserBindings"));
-        Assert.Contains(diags, d => d.Id == "ACAAPI008" && d.GetMessage().Contains("InputUserError"));
+        Diagnostic only = Assert.Single(diags);
+        Assert.Equal("ACAAPI007", only.Id);
+        Assert.Contains("InputUserBindings", only.GetMessage());
+    }
+
+    [Fact]
+    public async Task RustErrorTypeStillPairsWithNearMissCSharpErrorType()
+    {
+        ImmutableArray<Diagnostic> diags = await RunAsync(
+            Tsv("acacia-editor-rs\tAcacia.Engine\tdata_enum\tGraphEditorError\t\t\tscript"),
+            """
+            namespace Acacia.Engine;
+            public enum GraphEditorsError { }
+            """
+        );
+
+        Diagnostic only = Assert.Single(diags);
+        Assert.Equal("ACAAPI010", only.Id);
+        Assert.Contains("GraphEditorsError", only.GetMessage());
+        Assert.Contains("GraphEditorError", only.GetMessage());
     }
 
     [Fact]

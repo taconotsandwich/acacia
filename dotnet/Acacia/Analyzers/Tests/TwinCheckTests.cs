@@ -306,8 +306,9 @@ public sealed class TwinCheckTests
         Assert.DoesNotContain(diags, d =>
             d.GetMessage().Contains("NetException") || d.GetMessage().Contains("NetError")
         );
-        Assert.Contains(diags, d => d.Id == "ACAAPI007" && d.GetMessage().Contains("TreeValueException"));
-        Assert.Contains(diags, d => d.Id == "ACAAPI008" && d.GetMessage().Contains("TreeError"));
+        Diagnostic only = Assert.Single(diags);
+        Assert.Equal("ACAAPI007", only.Id);
+        Assert.Contains("TreeValueException", only.GetMessage());
     }
 
     [Fact]
