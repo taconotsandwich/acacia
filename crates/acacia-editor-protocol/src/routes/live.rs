@@ -90,9 +90,12 @@ pub fn validate_live_arguments(
         LiveRoute::DockSelectPanel => Ok(LiveArguments::DockSelectPanel(required_string(arguments, "panel")?)),
         LiveRoute::BuildScripts => Ok(LiveArguments::BuildScripts),
         LiveRoute::BakeReflectionProbes => Ok(LiveArguments::LightingBake(LightingBakeAction::Reflections)),
-        LiveRoute::BakeSceneLighting => Ok(LiveArguments::LightingBake(LightingBakeAction::Scene {
-            profile: optional_string(arguments, "profile")?,
-        })),
+        LiveRoute::BakeSceneLighting => {
+            crate::build::refuse_command_line_arguments(spec.api, arguments, &["scene"])?;
+            Ok(LiveArguments::LightingBake(LightingBakeAction::Scene {
+                profile: optional_string(arguments, "profile")?,
+            }))
+        }
         LiveRoute::ReloadScripts => Ok(LiveArguments::ReloadScripts),
         LiveRoute::SelectAsset => Ok(LiveArguments::SelectAsset(required_string(arguments, "path")?)),
         LiveRoute::TimelineScrub => {

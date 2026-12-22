@@ -7,7 +7,9 @@ use crate::{
     host::list_string_arg,
     state::{AssetEntry, EditorPanelSnapshot},
 };
-use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue};
+use acacia_editor_protocol::{
+    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue, build::refuse_command_line_arguments,
+};
 
 /// An asset import as a route asks for it.
 pub struct AssetImportRequest {
@@ -16,6 +18,12 @@ pub struct AssetImportRequest {
 }
 
 pub fn asset_import_request(request: &EditorHostRequest) -> Result<AssetImportRequest, EditorHostResponse> {
+    refuse_command_line_arguments(
+        acacia_editor_protocol::routes::api::PROJECT_IMPORT,
+        &request.arguments,
+        &["target", "role", "source", "publishBaseline", "importCacheRetry"],
+    )
+    .map_err(|error| EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, error.to_string()))?;
     let paths = list_string_arg(request, "paths")?;
     if paths.is_empty() {
         return Err(EditorHostResponse::error(

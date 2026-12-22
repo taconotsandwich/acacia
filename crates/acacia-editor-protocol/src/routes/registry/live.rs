@@ -28,14 +28,20 @@ pub static ROUTES: &[RouteSpec] = &[
         scope: RouteScope::Project,
         agent: true,
         requirements: &[RouteRequirement::OpenProject],
-        description: "Build the project's C# scripts on the active editor surface.",
+        description: "Build the project's C# scripts.",
         arguments: &[],
-        result: "object { message: string }",
+        result: concat!(
+            "object { message: string, outputDir?: string | null, ",
+            "scriptAssembly?: string | null, behaviors?: list<string>, descriptorWarning?: string | null }"
+        ),
         refresh: &[RefreshTarget::Scripts],
         notes: &[
             "A run waits for the build and ends with the message it ended with; cancelling the run stops the build. \
              Code in the editor's process gets the run job to observe at once, as jobId. A failure carries the \
              dotnet diagnostics in the error message. Requires the dotnet toolchain.",
+            "The `acacia` command line builds in its own process and answers the message with the output folder, \
+             the script assembly, the full names of the script behaviors and the descriptor warning; its stages go \
+             to stderr, and cancelling it stops the build.",
         ],
         route: Route::Live(LiveRoute::BuildScripts),
     },
@@ -115,18 +121,34 @@ pub static ROUTES: &[RouteSpec] = &[
         agent: true,
         requirements: &[RouteRequirement::OpenProject],
         description: "Bake the saved world's probe volumes and lightmaps off the editor thread.",
-        arguments: &[RouteArgument {
-            name: "profile",
-            ty: "string",
-            required: false,
-            description: "Project-relative LightingBakeProfileAsset source; omitted uses engine defaults.",
-        }],
-        result: "object { message: string }",
+        arguments: &[
+            RouteArgument {
+                name: "scene",
+                ty: "string",
+                required: false,
+                description: concat!(
+                    "The scene's .acacia node file, absolute or relative to the project; ",
+                    "the command line needs it. Command line only."
+                ),
+            },
+            RouteArgument {
+                name: "profile",
+                ty: "string",
+                required: false,
+                description: concat!(
+                    "LightingBakeProfileAsset .acaciadata source, relative to the project; ",
+                    "omitted uses engine defaults."
+                ),
+            },
+        ],
+        result: "object { message: string, written?: list<string>, warnings?: list<string> }",
         refresh: &[RefreshTarget::Jobs, RefreshTarget::Console],
         notes: &[
             "A run waits for the bake and ends with the message it ended with, with each phase it passes as a \
              job.progress event; cancelling the run cancels the bake. Code in the editor's process gets the run job \
              to observe at once, as jobId.",
+            "The `acacia build lighting` command line bakes the scene in its own process and answers the message with \
+             the files it wrote and the warnings it raised.",
         ],
         route: Route::Live(LiveRoute::BakeSceneLighting),
     },

@@ -207,6 +207,35 @@ fn a_test_list_that_cannot_discover_fails_its_job_with_the_printed_error() {
     );
 }
 
+#[cfg(feature = "import")]
+#[test]
+fn an_import_prints_the_report_its_job_record_keeps() {
+    let directory = tempfile::tempdir().unwrap();
+    let project = directory.path();
+    write_project(project);
+    let arguments = ["import", "--json"];
+    let (stdout, stderr) = finished(run_cli(project, &arguments), 1, &arguments);
+    assert_eq!(stdout, "");
+    let job = recorded_job(project).unwrap();
+    assert_eq!(job.status, JobStatus::Failed);
+    assert_eq!(
+        stderr,
+        format!("error: {}\n", job.result.unwrap()["error"]["message"].as_str().unwrap())
+    );
+
+    super::support::stage_import_worker_beside(Path::new(env!("CARGO_BIN_EXE_acacia")));
+    let directory = tempfile::tempdir().unwrap();
+    let project = directory.path();
+    write_project(project);
+    fs::create_dir(project.join("assets")).unwrap();
+    let (stdout, _) = finished(run_cli(project, &arguments), 0, &arguments);
+    let report: serde_json::Value = serde_json::from_str(&stdout).unwrap();
+    assert_eq!(report["executedCount"], 0);
+    let job = recorded_job(project).unwrap();
+    assert_eq!(job.status, JobStatus::Succeeded);
+    assert_eq!(job.result.unwrap()["value"], report);
+}
+
 #[cfg(feature = "run")]
 #[test]
 fn a_run_that_cannot_start_fails_its_job_with_the_printed_error() {

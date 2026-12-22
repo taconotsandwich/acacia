@@ -21,6 +21,15 @@ pub struct BakeControl {
 }
 
 impl BakeControl {
+    /// A control that cancels once `cancelled` is set, as a caller that owns the
+    /// flag sets it.
+    pub fn with_cancellation(cancelled: Arc<AtomicBool>) -> Self {
+        Self {
+            cancelled,
+            ..Self::default()
+        }
+    }
+
     pub fn with_progress(progress: mpsc::Sender<BakeProgress>) -> Self {
         Self {
             progress: Some(progress),

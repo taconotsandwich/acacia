@@ -28,7 +28,7 @@ Package: `acacia-rendering3d`. Zone: tooling.
 | `scene`, `light` | `BakeScene`, `BakeMaterial`, `MaterialId`, `BakeSceneError`; `BakeLight` with the renderer's units and falloff |
 | `backend`, `bvh` | `TraceBackend` (batched closest-hit and occlusion), `TraceRay` (wrapping `acacia_core::Ray` and `t_max`), `Hit`; `CpuBackend` over a binned-SAH BVH stored flat in depth-first order |
 | `integrator`, `sampling`, `rng`, `sh` | `bake_probes` and `BakeSettings`: wavefront path tracing in tasks of probes; disc, cone and hemisphere sampling; PCG32 streams; `ShL1` |
-| `control` | `BakeControl`, `BakeProgress`, `BakeCancelled` |
+| `control` | `BakeControl` (its own, or cancelled by a flag its caller owns), `BakeProgress`, `BakeCancelled` |
 | `scene_bake` | `bake_scene_lighting`, `SceneBake`, `SceneBakeError`, `parse_lighting_bake_profile`, `probe_sample` (`scene`) |
 | `scene_bake::load`, `scene_bake::gather` | Load the scene into a bake world and hydrate its meshes and materials; turn active renderers, lights and probe volumes into the bake scene |
 | `scene_bake::placement`, `scene_bake::sky_visibility` | Probe validity, moving probes out of geometry and dilating invalid ones; the geometry-only sky visibility term |

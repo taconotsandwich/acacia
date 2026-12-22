@@ -12,6 +12,8 @@ use acacia_cli::bake_lighting::BuildAction;
 use acacia_cli::build::{BuildArguments, CleanArguments, cmd_build, cmd_clean};
 use acacia_cli::check::{CheckArgs, cmd_check};
 use acacia_cli::error::CliError;
+#[cfg(feature = "import")]
+use acacia_cli::import::ImportArguments;
 #[cfg(feature = "acacia-agent")]
 use acacia_cli::mcp::{McpArgs, cmd_mcp};
 use acacia_cli::merge_tool::cmd_merge_tool;
@@ -21,8 +23,6 @@ use acacia_cli::pkg;
 use acacia_cli::run::{RunArguments, cmd_run};
 #[cfg(feature = "editor")]
 use acacia_editor_cli::{EditorAction, cmd_editor};
-#[cfg(feature = "import")]
-use acacia_import_cli::{cmd_import, cmd_import_report, cmd_import_source};
 use acacia_launcher::store::LauncherStore;
 #[cfg(any(feature = "build", feature = "import"))]
 use acacia_project::manifest::ImportCacheRetry;
@@ -338,7 +338,7 @@ fn template_help() -> String {
 
 #[cfg(feature = "import")]
 fn default_import_target() -> String {
-    acacia_asset::ImportTarget::editor().platform().to_string()
+    acacia_cli::import::default_target()
 }
 
 #[cfg(any(feature = "build", feature = "import"))]
@@ -668,32 +668,18 @@ fn run_cli(command: Commands) -> Result<(), CliError> {
             publish_baseline,
             json,
             import_cache_retry,
-        } => {
-            if let Some(path) = source {
-                let report = cmd_import_source(&project, &path, &target, role, publish_baseline)?;
-                if json {
-                    let rendered = serde_json::to_string_pretty(&report)?;
-                    println!("{rendered}");
-                } else {
-                    eprintln!("imported model: {}", report.staged_path.display());
-                    eprintln!("  asset id: {}", report.asset_id);
-                    if !report.staged_dependencies.is_empty() {
-                        eprintln!("  staged {} dependency file(s)", report.staged_dependencies.len());
-                    }
-                    if !report.imported_texture_ids.is_empty() {
-                        eprintln!("  imported {} texture asset(s)", report.imported_texture_ids.len());
-                    }
-                }
-                Ok(())
-            } else if json {
-                let report = cmd_import_report(&project, &target, role, publish_baseline, import_cache_retry)?;
-                let rendered = serde_json::to_string_pretty(&report)?;
-                println!("{rendered}");
-                Ok(())
-            } else {
-                cmd_import(&project, &target, role, publish_baseline, import_cache_retry).map_err(Into::into)
-            }
-        }
+        } => acacia_cli::import::cmd_import(
+            &project,
+            ImportArguments {
+                target: Some(target),
+                role: Some(role),
+                source,
+                publish_baseline: Some(publish_baseline),
+                import_cache_retry,
+                ..Default::default()
+            },
+            json,
+        ),
 
         Commands::Pkg { action } => {
             let _span = tracing::info_span!(target: "acacia::cli", "pkg").entered();

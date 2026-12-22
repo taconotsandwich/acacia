@@ -186,9 +186,16 @@ fn no_job_route_answers_with_a_number_for_its_job() {
         assert_eq!(value.get("message"), Some(&"started".into()));
     }
     for (api, result) in [
-        (api::PROJECT_SCRIPTS_BUILD, "object { message: string }"),
+        (
+            api::PROJECT_SCRIPTS_BUILD,
+            "object { message: string, outputDir?: string | null, scriptAssembly?: string | null, \
+             behaviors?: list<string>, descriptorWarning?: string | null }",
+        ),
         (api::PROJECT_BUILD, "object BuildReport"),
-        (api::PROJECT_IMPORT, "object { assetIds: list<string> }"),
+        (
+            api::PROJECT_IMPORT,
+            "object { assetIds: list<string> } | ImportReport | ImportModelReport",
+        ),
     ] {
         let spec = route_spec(api).unwrap();
         assert_eq!(spec.kind, RouteKind::Job, "{api}");

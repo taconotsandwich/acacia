@@ -12,8 +12,9 @@ Package: none. Zone: tooling.
   reports, `--watch` and the global `--trace-out`.
 - Owns the commands no other crate holds: `check`, `doctor`, `pkg`, the
   node-file merge driver and `--watch`; serves the `Acacia.Project` routes
-  `check`, `doctor`, `build`, `clean`, `run`, `test` and `pkg` are the short
-  forms of, and the engine package routes, which have no command.
+  `check`, `doctor`, `build`, `clean`, `run`, `test`, `pkg`, `import`, `lighting
+  bake` and, with `editor`, `scripts build` are the short forms of, and the
+  engine package routes, which have no command.
 - Holds no build, run, import, test, editor or MCP logic; `acacia-build`,
   `acacia-run`, `acacia-import-cli`, `acacia-test-runner`, `acacia-lightbake`,
   `acacia-editor-cli` and `acacia-editor-mcp` do, each behind a feature.
@@ -30,7 +31,9 @@ Package: none. Zone: tooling.
 | `new_project` | `cmd_new`: creates through `acacia_launcher::project::create_project`, so the project joins the launcher's list |
 | `pkg` | The Packages routes and the `acacia pkg` commands that are their short forms (`src/pkg/route.rs`: arguments, handlers, verbs); `PackageEntry`, one package of `packages.lock`; `src/pkg/override_path.rs` finds the machine-local override file; `engine_packages` serves the engine package list and set enabled routes |
 | `project_test` | `acacia test`: `TestAction` (`--suite cargo\|engine`) over `TestRunner`; the test list and test run routes, with `TestArguments` (`src/project_test/arguments.rs`) shared by both and built from the flags; `src/project_test/output.rs` and `src/project_test/reports.rs` write human, JSON, JSON Lines and JUnit results; hidden `test build` is the editor's image build and no route |
-| `bake_lighting` | `BuildAction` and `cmd_bake_lighting` over `acacia-lightbake` |
+| `import` | The import route (`ImportArguments`, `cmd_import`) over `acacia-import-cli`: every asset, the named `paths` or a model `source` to stage; `target`, `role`, `source`, `publishBaseline` and `importCacheRetry` are the command line's alone |
+| `bake_lighting` | `BuildAction`, the lighting bake route (`BakeArguments`, its `scene` the command line's alone) and `cmd_bake_lighting` over `acacia-lightbake` |
+| `scripts` | With `editor`, the script build route over `acacia_editor_cli::scripts`; stages go to stderr |
 | `mcp` | `McpArgs` and `cmd_mcp`: the options of `acacia_editor_mcp::serve`, from flags or the `ACACIA_EDITOR_MCP_*` variables; the HTTP tokens come from the variables only |
 | `watch` | `Input`, `project_inputs` and `rerun_on_change` |
 | `merge_tool` | `cmd_merge_tool`: `three_way_merge` of node files for git |
@@ -75,11 +78,11 @@ Package: none. Zone: tooling.
    push may fail, with a warning.
 5. On Linux `build.rs` exports the binary's `acacia_*` symbols, where CoreCLR
    finds its `acacia_ffi` entry points, and sets the run path `$ORIGIN/../lib`.
-6. A job's `value` is the `--json` report (the `--format json` output of
-   `test`). The first Ctrl-C cancels the route's work, whose job ends
-   `Cancelled`; the second ends the process. A cancelled build that leaves
-   processes behind ends `Failed`. A cancelled test run keeps its report.
-   Package commands heed the flag between steps.
+6. A job's `value` is the `--json` report (the `--format json` output of `test`,
+   a bake's files written and warnings). The first Ctrl-C cancels the route's
+   work, whose job ends `Cancelled`; the second ends the process. A cancelled
+   build that leaves processes behind ends `Failed`. A cancelled test run keeps
+   its report. Package commands heed the flag between steps.
 7. A test route prints as it works only in the `format` a command line names
    (`Command line only.`). `test build` shares the process's one Ctrl-C flag.
 
@@ -129,17 +132,13 @@ Package: none. Zone: tooling.
 - `tests/backend_conformance.rs` and `tests/net_impairment.rs` (ignored) launch
   products through `tests/product_harness/`; `examples/network_workloads.rs`
   drives the network benchmark.
-- Steps: `breadth.acacia-cli`, `breadth.acacia-cli.editor-sessions`,
-  `fast.cli-command-output`, `fast.cli-bake-lighting`,
-  `fast.cli-import-workflows`, `fast.cli-managed-sdk`, `fast.cli-persistence`,
-  `fast.test-framework-cli`, `fast.test-framework-cli-process`,
-  `release.cli-minimal-build`, `release.cli-default-build`,
-  `release.cli-full-build`, `isolation.cli-nostd-export`, `web.cli-export`,
-  `dogfood.backend-conformance`, `android.cli-export`, `ios.cli-export`,
-  `android.cli-export-device`, `linux.cli-export`, `linux.editor-hierarchy`,
-  `formal.reachability.benchmark-workloads`, `net.server-base-images`,
-  `net.image-publish`, `net.server-images`, `net.kubernetes`, `net.impairment`,
-  `gpu.acacia-cli-fixture`.
+- Steps: `breadth.acacia-cli`, `breadth.acacia-cli.editor-sessions`, `fast.cli-command-output`,
+  `fast.cli-bake-lighting`, `fast.cli-import-workflows`, `fast.cli-managed-sdk`, `fast.cli-persistence`,
+  `fast.test-framework-cli`, `fast.test-framework-cli-process`, `release.cli-minimal-build`,
+  `release.cli-default-build`, `release.cli-full-build`, `isolation.cli-nostd-export`, `web.cli-export`,
+  `dogfood.backend-conformance`, `android.cli-export`, `ios.cli-export`, `android.cli-export-device`,
+  `linux.cli-export`, `linux.editor-hierarchy`, `formal.reachability.benchmark-workloads`, `net.server-base-images`,
+  `net.image-publish`, `net.server-images`, `net.kubernetes`, `net.impairment`, `gpu.acacia-cli-fixture`.
 
 ## Entry points
 

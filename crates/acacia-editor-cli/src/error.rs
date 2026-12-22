@@ -10,6 +10,9 @@ pub enum EditorCliError {
     BuiltinManifest(#[source] Box<dyn std::error::Error + Send + Sync>),
 
     #[error(transparent)]
+    ScriptBuild(#[from] acacia_editor::project::EditorProjectError),
+
+    #[error(transparent)]
     IO(#[from] std::io::Error),
 
     #[error(transparent)]

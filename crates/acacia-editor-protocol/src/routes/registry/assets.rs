@@ -8,13 +8,18 @@ route_group! {
         agent: true,
         description: "Import project assets in one batch and refresh editor asset state.",
         arguments: [
-            ("paths", "list<string>", true, "Project-relative asset paths under assets/, at least one. A subasset's path imports the file it comes from."),
+            ("paths", "list<string>", false, "Project-relative asset paths under assets/; a subasset's path imports its file. Editor: at least one. Command line: none means every asset."),
             ("force", "bool", false, "Import again even where the cached import is current; defaults to false."),
+            ("target", "string", false, "Exact target platform; defaults to the editor's. Command line only."),
+            ("role", "string", false, "Import role: 'editor', 'client' (default) or 'server'. Command line only."),
+            ("source", "string", false, "External model to stage and import in place of paths. Command line only."),
+            ("publishBaseline", "bool", false, "Copy the committed generation into imports/. Command line only."),
+            ("importCacheRetry", "string", false, "Retry a failed cache read: 'once' or 'off'. Command line only."),
         ],
-        result: "object { assetIds: list<string> }",
+        result: "object { assetIds: list<string> } | ImportReport | ImportModelReport",
         requirements: [crate::routes::RouteRequirement::OpenProject],
         refresh: [crate::routes::RefreshTarget::Assets],
-        notes: ["The result names the asset of each path, in order. One path that cannot be imported fails the whole batch. A running editor or headless session imports on a background worker: a run waits for it, and code in the editor's process gets the run job to observe at once, as jobId. A bare session with no background services imports before it answers."],
+        notes: ["The `acacia import` command line runs the import in its own process: with no paths the result is the ImportReport of every asset, with a source the ImportModelReport. With paths the result names the asset of each, in order. One path that cannot be imported fails the whole batch. A running editor or headless session imports on a background worker: a run waits for it, and code in the editor's process gets the run job to observe at once, as jobId. A bare session with no background services imports before it answers."],
     }
     EDITOR_SESSION_ASSETS_CREATE_PRIMITIVE_MESH => AssetsEditorAssetsCreatePrimitiveMesh {
         api: "Acacia.Editor.Session.Assets.CreatePrimitiveMesh",

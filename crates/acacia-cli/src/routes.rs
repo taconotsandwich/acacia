@@ -19,12 +19,18 @@ use acacia_editor_protocol::{
 };
 use serde_json::{Value, json};
 
+#[cfg(feature = "lighting")]
+use crate::bake_lighting;
 #[cfg(feature = "build")]
 use crate::build;
+#[cfg(feature = "import")]
+use crate::import;
 #[cfg(feature = "test")]
 use crate::project_test;
 #[cfg(feature = "run")]
 use crate::run;
+#[cfg(feature = "editor")]
+use crate::scripts;
 use crate::{check, doctor, engine_packages, error::CliError, pkg};
 
 struct HostedRoute {
@@ -106,6 +112,21 @@ static ROUTES: &[HostedRoute] = &[
     HostedRoute {
         api: api::PROJECT_PACKAGES_PUBLISH,
         run: pkg::run_publish,
+    },
+    #[cfg(feature = "import")]
+    HostedRoute {
+        api: api::PROJECT_IMPORT,
+        run: import::run,
+    },
+    #[cfg(feature = "editor")]
+    HostedRoute {
+        api: api::PROJECT_SCRIPTS_BUILD,
+        run: scripts::run,
+    },
+    #[cfg(feature = "lighting")]
+    HostedRoute {
+        api: api::PROJECT_LIGHTING_BAKE,
+        run: bake_lighting::run,
     },
 ];
 

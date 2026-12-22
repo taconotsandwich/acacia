@@ -243,6 +243,33 @@ fn run_cancellable_command_kills_live_child_on_cancel() {
 }
 
 #[test]
+fn run_cancellable_command_kills_live_child_when_a_shared_flag_is_set() {
+    // The flag belongs to the caller, who only sets it: the runner notices it
+    // between polls and kills the child.
+    let flag = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let handle = BuildCancelHandle::with_flag(std::sync::Arc::clone(&flag));
+    let setter = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(150));
+        flag.store(true, std::sync::atomic::Ordering::SeqCst);
+    });
+
+    let mut command = Command::new("sleep");
+    command.arg("30");
+    let start = std::time::Instant::now();
+    let result = run_cancellable_command(command, &handle, |err| {
+        EditorProjectError::DotnetUnavailable(err.to_string())
+    });
+    let elapsed = start.elapsed();
+    setter.join().unwrap();
+
+    assert!(matches!(result, Err(EditorProjectError::BuildCancelled)));
+    assert!(
+        elapsed < std::time::Duration::from_secs(5),
+        "the flag did not kill the child promptly: {elapsed:?}"
+    );
+}
+
+#[test]
 fn opening_a_project_imported_only_for_the_client_imports_the_editor_target() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");

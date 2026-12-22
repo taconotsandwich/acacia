@@ -122,6 +122,27 @@ fn the_editor_refuses_the_arguments_only_the_command_line_takes() {
 }
 
 #[test]
+fn the_editor_bakes_the_saved_world_and_refuses_a_scene() {
+    crate::initialize_editor_registry();
+    let bake = crate::routes::api::PROJECT_LIGHTING_BAKE;
+    let route = |arguments: serde_json::Value| EditorHostRequest {
+        target: None,
+        api: bake.into(),
+        arguments: serde_json::from_value(arguments).unwrap(),
+    };
+    let error = resolve_live_arguments(&route(json!({"scene": "scenes/room.acacia"}))).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        format!("Route '{bake}' takes argument 'scene' only on the command line.")
+    );
+    assert!(matches!(
+        resolve_live_arguments(&route(json!({"scene": null, "profile": "fast.acaciadata"}))).unwrap(),
+        LiveArguments::LightingBake(crate::routes::LightingBakeAction::Scene { profile: Some(profile) })
+            if profile == "fast.acaciadata"
+    ));
+}
+
+#[test]
 fn build_report_uses_the_managed_millisecond_wire_contract() {
     crate::initialize_editor_registry();
     let report = BuildReport {

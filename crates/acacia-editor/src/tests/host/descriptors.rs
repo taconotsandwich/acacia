@@ -32,7 +32,7 @@ fn host_describes_one_registry_spec_for_agent_discovery() {
         .iter()
         .find(|argument| string_field(argument, "name") == "paths")
         .expect("paths must be described");
-    assert!(bool_field(paths, "required"));
+    assert!(!bool_field(paths, "required"));
     assert_eq!(string_field(paths, "type"), "list<string>");
     assert!(
         args.iter()
@@ -227,6 +227,25 @@ fn registry_argument_shape_is_executable_at_the_host_boundary() {
         unsupported_import_settings.error.unwrap().kind,
         EditorHostErrorKind::InvalidArguments
     );
+
+    for (argument, value) in [
+        ("target", EditorHostValue::from("linux")),
+        ("role", EditorHostValue::from("server")),
+        ("source", EditorHostValue::from("model.glb")),
+        ("publishBaseline", EditorHostValue::Bool(true)),
+        ("importCacheRetry", EditorHostValue::from("off")),
+    ] {
+        let command_line_only = host.dispatch(
+            EditorHostRequest::new(api::PROJECT_IMPORT)
+                .with_argument("paths", EditorHostValue::List(vec!["assets/hero.png".into()]))
+                .with_argument(argument, value),
+        );
+        assert_eq!(
+            command_line_only.error.unwrap().kind,
+            EditorHostErrorKind::InvalidArguments,
+            "{argument}"
+        );
+    }
 
     let missing = host.dispatch(EditorHostRequest::new(api::EDITOR_SESSION_WORLD_NODES_CREATE_NODE));
     assert_eq!(missing.error.unwrap().kind, EditorHostErrorKind::InvalidArguments);

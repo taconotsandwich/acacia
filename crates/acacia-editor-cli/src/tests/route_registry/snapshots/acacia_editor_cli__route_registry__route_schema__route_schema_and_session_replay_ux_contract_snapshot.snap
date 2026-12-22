@@ -1165,13 +1165,38 @@ expression: value
       "arguments": [
         {
           "name": "paths",
-          "required": true,
+          "required": false,
           "type": "list<string>"
         },
         {
           "name": "force",
           "required": false,
           "type": "bool"
+        },
+        {
+          "name": "target",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "role",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "source",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "publishBaseline",
+          "required": false,
+          "type": "bool"
+        },
+        {
+          "name": "importCacheRetry",
+          "required": false,
+          "type": "string"
         }
       ],
       "kind": "job",
@@ -1181,7 +1206,7 @@ expression: value
       "requirements": [
         "open-project"
       ],
-      "result": "object { assetIds: list<string> }",
+      "result": "object { assetIds: list<string> } | ImportReport | ImportModelReport",
       "scope": "project"
     },
     {
@@ -4240,7 +4265,7 @@ expression: value
       "requirements": [
         "open-project"
       ],
-      "result": "object { message: string }",
+      "result": "object { message: string, outputDir?: string | null, scriptAssembly?: string | null, behaviors?: list<string>, descriptorWarning?: string | null }",
       "scope": "project"
     },
     {
@@ -4359,6 +4384,11 @@ expression: value
       "api": "Acacia.Project.Lighting.Bake",
       "arguments": [
         {
+          "name": "scene",
+          "required": false,
+          "type": "string"
+        },
+        {
           "name": "profile",
           "required": false,
           "type": "string"
@@ -4372,7 +4402,7 @@ expression: value
       "requirements": [
         "open-project"
       ],
-      "result": "object { message: string }",
+      "result": "object { message: string, written?: list<string>, warnings?: list<string> }",
       "scope": "project"
     },
     {

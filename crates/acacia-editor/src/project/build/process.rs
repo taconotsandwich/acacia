@@ -22,6 +22,15 @@ impl BuildCancelHandle {
         Self::default()
     }
 
+    /// A handle that is cancelled once `requested` is set, as its owner sets
+    /// it. The build kills its live child on noticing the flag.
+    pub fn with_flag(requested: Arc<AtomicBool>) -> Self {
+        Self {
+            requested,
+            child: Arc::default(),
+        }
+    }
+
     /// Whether cancellation has been requested. Workers check this between
     /// stages to abort before launching the next external process.
     pub fn is_cancelled(&self) -> bool {
@@ -129,7 +138,12 @@ pub(in crate::project) fn run_cancellable_command(
         std::thread::spawn(move || drain_pipe_into(stderr_pipe, sink))
     };
 
+    let mut killed = false;
     let status = loop {
+        if !killed && cancel.is_cancelled() {
+            cancel.cancel();
+            killed = true;
+        }
         let exited = {
             let mut guard = cancel
                 .child
