@@ -136,7 +136,7 @@ internal sealed partial class GizmoCommandWriter
     internal ReadOnlySpan<byte> GetBodySpan()
     {
         if (StyleDepth != 0 || MatrixDepth != 0)
-            throw new InvalidOperationException("Gizmo asset has an unclosed style or matrix scope.");
+            throw new InvalidOperationException("Retained gizmo has an unclosed style or matrix scope.");
         return new ReadOnlySpan<byte>(_buffer, HeaderSize, _length - HeaderSize);
     }
 

@@ -44,7 +44,7 @@ fn plugin_collects_3d_renderer_components() {
     use acacia_ecs::{Phase, Resource};
     use glam::Vec3;
 
-    use crate::{GizmoAsset3D, GizmoRenderFrame, GizmoRenderer3D};
+    use crate::{GizmoRenderFrame, GizmoRenderer3D, RetainedGizmo3D};
 
     #[derive(Default)]
     struct Observed(Option<(usize, f32)>);
@@ -56,7 +56,7 @@ fn plugin_collects_3d_renderer_components() {
     app.world.register_component::<Transform3D>("Transform3D");
     app.world.register_component::<WorldTransform3D>("WorldTransform3D");
 
-    let mut asset = GizmoAsset3D::new();
+    let mut asset = RetainedGizmo3D::new();
     asset.line(Vec3::ZERO, Vec3::X, Color::YELLOW);
     let entity = app.world.spawn();
     app.world.add_component(entity, Transform3D::identity());
@@ -168,11 +168,11 @@ fn a_release_configuration_draws_nothing() {
     {
         use acacia_ecs::transform3d::{Transform3D, WorldTransform3D};
 
-        use crate::{GizmoAsset3D, GizmoRenderer3D};
+        use crate::{GizmoRenderer3D, RetainedGizmo3D};
 
         app.world.register_component::<Transform3D>("Transform3D");
         app.world.register_component::<WorldTransform3D>("WorldTransform3D");
-        let mut asset = GizmoAsset3D::new();
+        let mut asset = RetainedGizmo3D::new();
         asset.line(Vec3::ZERO, Vec3::X, Color::YELLOW);
         let entity = app.world.spawn();
         app.world.add_component(entity, Transform3D::identity());

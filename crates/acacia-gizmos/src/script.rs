@@ -1,7 +1,5 @@
 //! Script-facing API re-exports.
 
-pub use crate::GizmoAsset2D;
-pub use crate::GizmoAsset3D;
 pub use crate::GizmoCap;
 pub use crate::GizmoConfig;
 pub use crate::GizmoDepthMode;
@@ -17,3 +15,5 @@ pub use crate::GizmoScope3D;
 pub use crate::GizmoStyle;
 pub use crate::Gizmos2D;
 pub use crate::Gizmos3D;
+pub use crate::RetainedGizmo2D;
+pub use crate::RetainedGizmo3D;

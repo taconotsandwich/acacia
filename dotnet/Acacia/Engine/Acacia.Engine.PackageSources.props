@@ -1688,9 +1688,9 @@
     <Compile Include="Enablement/CameraRenderOverrides.g.cs" />
     <Compile Include="Rendering/TextRenderer.cs" />
     <Compile Include="Enablement/TextRenderer.g.cs" />
-    <Compile Include="Gizmos/GizmoAsset2D.cs" />
+    <Compile Include="Gizmos/RetainedGizmo2D.cs" />
     <Compile Include="Gizmos/GizmoRenderer2D.cs" />
-    <Compile Include="Gizmos/GizmoAsset3D.cs" />
+    <Compile Include="Gizmos/RetainedGizmo3D.cs" />
     <Compile Include="Gizmos/GizmoRenderer3D.cs" />
     <Compile Include="Gizmos/GizmoCommandWriter.cs" />
     <Compile Include="Gizmos/GizmoCommandWriter.Validation.cs" />

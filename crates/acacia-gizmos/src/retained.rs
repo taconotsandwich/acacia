@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use crate::gizmos2d::{GizmoScope2D, draw2d_primitive};
 use crate::gizmos3d::{GizmoScope3D, draw3d_primitive};
 use crate::recorder::{
-    AssetScopeRestore, GizmoScopeTarget2D, GizmoScopeTarget3D, style_with_color, style_with_line_width,
+    GizmoScopeTarget2D, GizmoScopeTarget3D, RetainedScopeRestore, style_with_color, style_with_line_width,
 };
 use crate::stream::GizmoPrimitiveBatch;
 use crate::style::{GizmoGroup, GizmoMarkerShape, GizmoStyle};
@@ -18,14 +18,14 @@ fn identity_mat4() -> Mat4 {
 
 /// Retained, pre-tessellated 2D gizmo geometry that can be attached or stamped cleanly.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct GizmoAsset2D {
+pub struct RetainedGizmo2D {
     pub(crate) batch: GizmoPrimitiveBatch,
     pub(crate) style: GizmoStyle,
     #[serde(skip, default = "identity_mat4")]
     matrix: Mat4,
 }
 
-impl Default for GizmoAsset2D {
+impl Default for RetainedGizmo2D {
     fn default() -> Self {
         Self {
             batch: GizmoPrimitiveBatch::default(),
@@ -35,38 +35,38 @@ impl Default for GizmoAsset2D {
     }
 }
 
-impl GizmoScopeTarget2D for GizmoAsset2D {
-    type Restore = AssetScopeRestore;
+impl GizmoScopeTarget2D for RetainedGizmo2D {
+    type Restore = RetainedScopeRestore;
 
     fn push_style_scope(&mut self, style: GizmoStyle) -> Self::Restore {
         let previous = self.style;
         self.style = style;
-        AssetScopeRestore::Style(previous)
+        RetainedScopeRestore::Style(previous)
     }
 
     fn push_matrix_scope(&mut self, matrix: Mat4) -> Self::Restore {
         let previous = self.matrix;
         self.matrix = previous * matrix;
-        AssetScopeRestore::Matrix(previous)
+        RetainedScopeRestore::Matrix(previous)
     }
 
     fn restore_scope(&mut self, restore: Self::Restore) {
         match restore {
-            AssetScopeRestore::Style(previous) => self.style = previous,
-            AssetScopeRestore::Matrix(previous) => self.matrix = previous,
+            RetainedScopeRestore::Style(previous) => self.style = previous,
+            RetainedScopeRestore::Matrix(previous) => self.matrix = previous,
         }
     }
 }
 
-impl GizmoAsset2D {
-    /// Create an empty retained 2D gizmo asset with default styling.
+impl RetainedGizmo2D {
+    /// Create an empty retained 2D gizmo with default styling.
     #[must_use]
     #[cfg(test)]
     pub(crate) fn new() -> Self {
         Self::default()
     }
 
-    /// Push `style` onto this asset and restore the previous style when the guard drops.
+    /// Push `style` onto this gizmo and restore the previous style when the guard drops.
     pub fn with_style(&mut self, style: GizmoStyle) -> GizmoScope2D<'_, Self> {
         GizmoScope2D::style(self, style)
     }
@@ -83,7 +83,7 @@ impl GizmoAsset2D {
         GizmoScope2D::style(self, style)
     }
 
-    /// Push `pose` onto this asset's transform stack and restore it when the guard drops.
+    /// Push `pose` onto this gizmo's transform stack and restore it when the guard drops.
     pub fn with_pose(&mut self, pose: NodePose2D) -> GizmoScope2D<'_, Self> {
         GizmoScope2D::matrix(self, affine2_to_mat4(pose.to_affine()))
     }
@@ -93,7 +93,7 @@ impl GizmoAsset2D {
         self.batch.clear();
     }
 
-    /// Returns `true` when the asset holds no primitives.
+    /// Returns `true` when the gizmo holds no primitives.
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.batch.is_empty()
@@ -108,85 +108,85 @@ impl GizmoAsset2D {
         }
     }
 
-    /// Record a 2D line segment into this retained asset.
+    /// Record a 2D line segment into this retained gizmo.
     pub fn line(&mut self, a: Vec2, b: Vec2, color: Color) {
         let mut ctx = self.target();
         draw2d_primitive::polyline(&mut ctx, &[a, b], false, color);
     }
 
-    /// Record a 2D ray from `origin` along `dir` into this retained asset.
+    /// Record a 2D ray from `origin` along `dir` into this retained gizmo.
     pub fn ray(&mut self, origin: Vec2, dir: Vec2, color: Color) {
         let mut ctx = self.target();
         draw2d_primitive::polyline(&mut ctx, &[origin, origin + dir], false, color);
     }
 
-    /// Record a 2D open or closed polyline through `points` into this retained asset.
+    /// Record a 2D open or closed polyline through `points` into this retained gizmo.
     pub fn polyline(&mut self, points: &[Vec2], closed: bool, color: Color) {
         let mut ctx = self.target();
         draw2d_primitive::polyline(&mut ctx, points, closed, color);
     }
 
-    /// Record a 2D wireframe circle into this retained asset.
+    /// Record a 2D wireframe circle into this retained gizmo.
     pub fn circle(&mut self, center: Vec2, radius: f32, color: Color) {
         let mut ctx = self.target();
         draw2d_primitive::circle(&mut ctx, center, radius, false, color);
     }
 
-    /// Record a 2D filled circle into this retained asset.
+    /// Record a 2D filled circle into this retained gizmo.
     pub fn circle_filled(&mut self, center: Vec2, radius: f32, color: Color) {
         let mut ctx = self.target();
         draw2d_primitive::circle(&mut ctx, center, radius, true, color);
     }
 
-    /// Record a 2D wireframe rectangle into this retained asset.
+    /// Record a 2D wireframe rectangle into this retained gizmo.
     pub fn rect(&mut self, center: Vec2, size: Vec2, angle_rad: f32, color: Color) {
         let mut ctx = self.target();
         draw2d_primitive::rect(&mut ctx, center, size, angle_rad, false, color);
     }
 
-    /// Record a 2D filled rectangle into this retained asset.
+    /// Record a 2D filled rectangle into this retained gizmo.
     pub fn rect_filled(&mut self, center: Vec2, size: Vec2, angle_rad: f32, color: Color) {
         let mut ctx = self.target();
         draw2d_primitive::rect(&mut ctx, center, size, angle_rad, true, color);
     }
 
-    /// Record a closed 2D polygon outline into this retained asset.
+    /// Record a closed 2D polygon outline into this retained gizmo.
     pub fn polygon(&mut self, points: &[Vec2], color: Color) {
         let mut ctx = self.target();
         draw2d_primitive::polygon(&mut ctx, points, false, color);
     }
 
-    /// Record a filled convex/fan 2D polygon into this retained asset.
+    /// Record a filled convex/fan 2D polygon into this retained gizmo.
     pub fn polygon_filled(&mut self, points: &[Vec2], color: Color) {
         let mut ctx = self.target();
         draw2d_primitive::polygon(&mut ctx, points, true, color);
     }
 
-    /// Record a 2D arrow with chevron head from `start` to `end` into this retained asset.
+    /// Record a 2D arrow with chevron head from `start` to `end` into this retained gizmo.
     pub fn arrow(&mut self, start: Vec2, end: Vec2, head_size: f32, color: Color) {
         let mut ctx = self.target();
         tessellate::push_arrow(&mut ctx, start.extend(0.0), end.extend(0.0), head_size, color);
     }
 
-    /// Record a 2D cross hair centered at `center` into this retained asset.
+    /// Record a 2D cross hair centered at `center` into this retained gizmo.
     pub fn cross(&mut self, center: Vec2, size: f32, color: Color) {
         let mut ctx = self.target();
         draw2d_primitive::cross(&mut ctx, center, size, color);
     }
 
-    /// Record a screen-sized billboarded 2D marker glyph at `position` into this retained asset.
+    /// Record a screen-sized billboarded 2D marker glyph at `position` into this retained gizmo.
     pub fn marker(&mut self, position: Vec2, size_px: f32, shape: GizmoMarkerShape, color: Color) {
         let mut ctx = self.target();
         tessellate::push_marker(&mut ctx, position.extend(0.0), size_px, shape, color);
     }
 
-    /// Record a deferred world-space 2D icon billboard into this retained asset.
+    /// Record a deferred world-space 2D icon billboard into this retained gizmo.
     pub fn icon(&mut self, position: Vec2, asset_id: AssetId, size_px: f32, tint: Color) {
         let mut ctx = self.target();
         tessellate::push_icon(&mut ctx, position.extend(0.0), asset_id, size_px, tint);
     }
 
-    /// Record a deferred world-space 2D label with an explicit pixel font size into this retained asset.
+    /// Record a deferred world-space 2D label with an explicit pixel font size into this retained gizmo.
     pub fn label(&mut self, position: Vec2, text: impl Into<String>, color: Color, font_size_px: f32) {
         let mut ctx = self.target();
         tessellate::push_label(
@@ -201,14 +201,14 @@ impl GizmoAsset2D {
 
 /// Retained, pre-tessellated 3D gizmo geometry that can be attached or stamped cleanly.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct GizmoAsset3D {
+pub struct RetainedGizmo3D {
     pub(crate) batch: GizmoPrimitiveBatch,
     pub(crate) style: GizmoStyle,
     #[serde(skip, default = "identity_mat4")]
     matrix: Mat4,
 }
 
-impl Default for GizmoAsset3D {
+impl Default for RetainedGizmo3D {
     fn default() -> Self {
         Self {
             batch: GizmoPrimitiveBatch::default(),
@@ -218,38 +218,38 @@ impl Default for GizmoAsset3D {
     }
 }
 
-impl GizmoScopeTarget3D for GizmoAsset3D {
-    type Restore = AssetScopeRestore;
+impl GizmoScopeTarget3D for RetainedGizmo3D {
+    type Restore = RetainedScopeRestore;
 
     fn push_style_scope(&mut self, style: GizmoStyle) -> Self::Restore {
         let previous = self.style;
         self.style = style;
-        AssetScopeRestore::Style(previous)
+        RetainedScopeRestore::Style(previous)
     }
 
     fn push_matrix_scope(&mut self, matrix: Mat4) -> Self::Restore {
         let previous = self.matrix;
         self.matrix = previous * matrix;
-        AssetScopeRestore::Matrix(previous)
+        RetainedScopeRestore::Matrix(previous)
     }
 
     fn restore_scope(&mut self, restore: Self::Restore) {
         match restore {
-            AssetScopeRestore::Style(previous) => self.style = previous,
-            AssetScopeRestore::Matrix(previous) => self.matrix = previous,
+            RetainedScopeRestore::Style(previous) => self.style = previous,
+            RetainedScopeRestore::Matrix(previous) => self.matrix = previous,
         }
     }
 }
 
-impl GizmoAsset3D {
-    /// Create an empty retained 3D gizmo asset with default styling.
+impl RetainedGizmo3D {
+    /// Create an empty retained 3D gizmo with default styling.
     #[must_use]
     #[cfg(test)]
     pub(crate) fn new() -> Self {
         Self::default()
     }
 
-    /// Push `style` onto this asset and restore the previous style when the guard drops.
+    /// Push `style` onto this gizmo and restore the previous style when the guard drops.
     pub fn with_style(&mut self, style: GizmoStyle) -> GizmoScope3D<'_, Self> {
         GizmoScope3D::style(self, style)
     }
@@ -266,7 +266,7 @@ impl GizmoAsset3D {
         GizmoScope3D::style(self, style)
     }
 
-    /// Push `pose` onto this asset's transform stack and restore it when the guard drops.
+    /// Push `pose` onto this gizmo's transform stack and restore it when the guard drops.
     pub fn with_pose(&mut self, pose: NodePose3D) -> GizmoScope3D<'_, Self> {
         GizmoScope3D::matrix(self, pose.to_mat4())
     }
@@ -276,7 +276,7 @@ impl GizmoAsset3D {
         self.batch.clear();
     }
 
-    /// Returns `true` when the asset holds no primitives.
+    /// Returns `true` when the gizmo holds no primitives.
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.batch.is_empty()
@@ -291,95 +291,95 @@ impl GizmoAsset3D {
         }
     }
 
-    /// Record a 3D line segment into this retained asset.
+    /// Record a 3D line segment into this retained gizmo.
     pub fn line(&mut self, a: Vec3, b: Vec3, color: Color) {
         let mut ctx = self.target();
         draw3d_primitive::polyline(&mut ctx, &[a, b], false, color);
     }
 
-    /// Record a 3D ray from `origin` along `dir` into this retained asset.
+    /// Record a 3D ray from `origin` along `dir` into this retained gizmo.
     pub fn ray(&mut self, origin: Vec3, dir: Vec3, color: Color) {
         let mut ctx = self.target();
         draw3d_primitive::polyline(&mut ctx, &[origin, origin + dir], false, color);
     }
 
-    /// Record a 3D open or closed polyline through `points` into this retained asset.
+    /// Record a 3D open or closed polyline through `points` into this retained gizmo.
     pub fn polyline(&mut self, points: &[Vec3], closed: bool, color: Color) {
         let mut ctx = self.target();
         draw3d_primitive::polyline(&mut ctx, points, closed, color);
     }
 
-    /// Record an oriented wireframe 3D box at `pose` with full `size` into this retained asset.
+    /// Record an oriented wireframe 3D box at `pose` with full `size` into this retained gizmo.
     pub fn wire_box(&mut self, pose: NodePose3D, size: Vec3, color: Color) {
         let mut ctx = self.target();
         tessellate::push_box_3d(&mut ctx, pose.position, pose.rotation, size * pose.scale, false, color);
     }
 
-    /// Record an oriented filled 3D box at `pose` with full `size` into this retained asset.
+    /// Record an oriented filled 3D box at `pose` with full `size` into this retained gizmo.
     pub fn box_filled(&mut self, pose: NodePose3D, size: Vec3, color: Color) {
         let mut ctx = self.target();
         tessellate::push_box_3d(&mut ctx, pose.position, pose.rotation, size * pose.scale, true, color);
     }
 
-    /// Record a 3D wireframe sphere into this retained asset.
+    /// Record a 3D wireframe sphere into this retained gizmo.
     pub fn wire_sphere(&mut self, center: Vec3, radius: f32, color: Color) {
         let mut ctx = self.target();
         tessellate::push_sphere_3d(&mut ctx, center, radius, false, color);
     }
 
-    /// Record a 3D filled sphere into this retained asset.
+    /// Record a 3D filled sphere into this retained gizmo.
     pub fn sphere_filled(&mut self, center: Vec3, radius: f32, color: Color) {
         let mut ctx = self.target();
         tessellate::push_sphere_3d(&mut ctx, center, radius, true, color);
     }
 
-    /// Record a 3D wireframe circle in the plane perpendicular to `normal` into this retained asset.
+    /// Record a 3D wireframe circle in the plane perpendicular to `normal` into this retained gizmo.
     pub fn circle(&mut self, center: Vec3, normal: Vec3, radius: f32, color: Color) {
         let mut ctx = self.target();
         draw3d_primitive::circle(&mut ctx, center, normal, radius, false, color);
     }
 
-    /// Record a 3D filled disc in the plane perpendicular to `normal` into this retained asset.
+    /// Record a 3D filled disc in the plane perpendicular to `normal` into this retained gizmo.
     pub fn circle_filled(&mut self, center: Vec3, normal: Vec3, radius: f32, color: Color) {
         let mut ctx = self.target();
         draw3d_primitive::circle(&mut ctx, center, normal, radius, true, color);
     }
 
-    /// Record a 3D arrow with pyramidal prongs from `start` to `end` into this retained asset.
+    /// Record a 3D arrow with pyramidal prongs from `start` to `end` into this retained gizmo.
     pub fn arrow(&mut self, start: Vec3, end: Vec3, head_size: f32, color: Color) {
         let mut ctx = self.target();
         tessellate::push_arrow(&mut ctx, start, end, head_size, color);
     }
 
-    /// Record a 3D axis cross hair centered at `center` into this retained asset.
+    /// Record a 3D axis cross hair centered at `center` into this retained gizmo.
     pub fn cross(&mut self, center: Vec3, size: f32, color: Color) {
         let mut ctx = self.target();
         draw3d_primitive::cross(&mut ctx, center, size, color);
     }
 
-    /// Record a screen-sized billboarded 3D marker glyph at `position` into this retained asset.
+    /// Record a screen-sized billboarded 3D marker glyph at `position` into this retained gizmo.
     pub fn marker(&mut self, position: Vec3, size_px: f32, shape: GizmoMarkerShape, color: Color) {
         let mut ctx = self.target();
         tessellate::push_marker(&mut ctx, position, size_px, shape, color);
     }
 
-    /// Record a deferred world-space 3D icon billboard into this retained asset.
+    /// Record a deferred world-space 3D icon billboard into this retained gizmo.
     pub fn icon(&mut self, position: Vec3, asset_id: AssetId, size_px: f32, tint: Color) {
         let mut ctx = self.target();
         tessellate::push_icon(&mut ctx, position, asset_id, size_px, tint);
     }
 
-    /// Record a deferred world-space 3D label with an explicit pixel font size into this retained asset.
+    /// Record a deferred world-space 3D label with an explicit pixel font size into this retained gizmo.
     pub fn label(&mut self, position: Vec3, text: impl Into<String>, color: Color, font_size_px: f32) {
         let mut ctx = self.target();
         tessellate::push_label(&mut ctx, position, text.into(), color, font_size_px.max(1.0));
     }
 }
 
-/// Component rendering a retained [`GizmoAsset2D`] anchored at the entity's transform.
+/// Component rendering a [`RetainedGizmo2D`] anchored at the entity's transform.
 #[derive(Clone, Debug, PartialEq, Component, Serialize, Deserialize)]
 pub struct GizmoRenderer2D {
-    pub(crate) asset: GizmoAsset2D,
+    pub(crate) asset: RetainedGizmo2D,
     pub(crate) tint: Color,
     pub(crate) enabled: bool,
     pub(crate) group: GizmoGroup,
@@ -389,7 +389,7 @@ pub struct GizmoRenderer2D {
 impl Default for GizmoRenderer2D {
     fn default() -> Self {
         Self {
-            asset: GizmoAsset2D::default(),
+            asset: RetainedGizmo2D::default(),
             tint: Color::WHITE,
             enabled: true,
             group: GizmoGroup::GENERAL,
@@ -399,20 +399,20 @@ impl Default for GizmoRenderer2D {
 }
 
 impl GizmoRenderer2D {
-    pub fn asset(&self) -> &GizmoAsset2D {
+    pub fn asset(&self) -> &RetainedGizmo2D {
         &self.asset
     }
 
-    pub fn asset_mut(&mut self) -> &mut GizmoAsset2D {
+    pub fn asset_mut(&mut self) -> &mut RetainedGizmo2D {
         &mut self.asset
     }
 
-    pub fn set_asset(&mut self, asset: GizmoAsset2D) {
+    pub fn set_asset(&mut self, asset: RetainedGizmo2D) {
         self.asset = asset;
     }
 
     #[must_use]
-    pub fn with_asset(mut self, asset: GizmoAsset2D) -> Self {
+    pub fn with_asset(mut self, asset: RetainedGizmo2D) -> Self {
         self.asset = asset;
         self
     }
@@ -474,10 +474,10 @@ impl GizmoRenderer2D {
     }
 }
 
-/// Component rendering a retained [`GizmoAsset3D`] anchored at the entity's transform.
+/// Component rendering a [`RetainedGizmo3D`] anchored at the entity's transform.
 #[derive(Clone, Debug, PartialEq, Component, Serialize, Deserialize)]
 pub struct GizmoRenderer3D {
-    pub(crate) asset: GizmoAsset3D,
+    pub(crate) asset: RetainedGizmo3D,
     pub(crate) tint: Color,
     pub(crate) enabled: bool,
     pub(crate) group: GizmoGroup,
@@ -487,7 +487,7 @@ pub struct GizmoRenderer3D {
 impl Default for GizmoRenderer3D {
     fn default() -> Self {
         Self {
-            asset: GizmoAsset3D::default(),
+            asset: RetainedGizmo3D::default(),
             tint: Color::WHITE,
             enabled: true,
             group: GizmoGroup::GENERAL,
@@ -497,20 +497,20 @@ impl Default for GizmoRenderer3D {
 }
 
 impl GizmoRenderer3D {
-    pub fn asset(&self) -> &GizmoAsset3D {
+    pub fn asset(&self) -> &RetainedGizmo3D {
         &self.asset
     }
 
-    pub fn asset_mut(&mut self) -> &mut GizmoAsset3D {
+    pub fn asset_mut(&mut self) -> &mut RetainedGizmo3D {
         &mut self.asset
     }
 
-    pub fn set_asset(&mut self, asset: GizmoAsset3D) {
+    pub fn set_asset(&mut self, asset: RetainedGizmo3D) {
         self.asset = asset;
     }
 
     #[must_use]
-    pub fn with_asset(mut self, asset: GizmoAsset3D) -> Self {
+    pub fn with_asset(mut self, asset: RetainedGizmo3D) -> Self {
         self.asset = asset;
         self
     }

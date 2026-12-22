@@ -4010,46 +4010,6 @@ acacia-gizmos	Acacia.Engine	field	GizmoStyle	join		script
 acacia-gizmos	Acacia.Engine	field	GizmoStyle	layer_mask		script
 acacia-gizmos	Acacia.Engine	field	GizmoStyle	line_style		script
 acacia-gizmos	Acacia.Engine	field	GizmoStyle	line_width_px		script
-acacia-gizmos	Acacia.Engine	method	GizmoAsset2D	arrow	self	script
-acacia-gizmos	Acacia.Engine	method	GizmoAsset2D	circle	self	script
-acacia-gizmos	Acacia.Engine	method	GizmoAsset2D	circle_filled	self	script
-acacia-gizmos	Acacia.Engine	method	GizmoAsset2D	clear	self	script
-acacia-gizmos	Acacia.Engine	method	GizmoAsset2D	cross	self	script
-acacia-gizmos	Acacia.Engine	method	GizmoAsset2D	icon	self	script
-acacia-gizmos	Acacia.Engine	method	GizmoAsset2D	is_empty	self	script
-acacia-gizmos	Acacia.Engine	method	GizmoAsset2D	label	self	script
-acacia-gizmos	Acacia.Engine	method	GizmoAsset2D	line	self	script
-acacia-gizmos	Acacia.Engine	method	GizmoAsset2D	marker	self	script
-acacia-gizmos	Acacia.Engine	method	GizmoAsset2D	polygon	self	script
-acacia-gizmos	Acacia.Engine	method	GizmoAsset2D	polygon_filled	self	script
-acacia-gizmos	Acacia.Engine	method	GizmoAsset2D	polyline	self	script
-acacia-gizmos	Acacia.Engine	method	GizmoAsset2D	ray	self	script
-acacia-gizmos	Acacia.Engine	method	GizmoAsset2D	rect	self	script
-acacia-gizmos	Acacia.Engine	method	GizmoAsset2D	rect_filled	self	script
-acacia-gizmos	Acacia.Engine	method	GizmoAsset2D	with_color	self	script
-acacia-gizmos	Acacia.Engine	method	GizmoAsset2D	with_line_width	self	script
-acacia-gizmos	Acacia.Engine	method	GizmoAsset2D	with_pose	self	script
-acacia-gizmos	Acacia.Engine	method	GizmoAsset2D	with_style	self	script
-acacia-gizmos	Acacia.Engine	method	GizmoAsset3D	arrow	self	script
-acacia-gizmos	Acacia.Engine	method	GizmoAsset3D	box_filled	self	script
-acacia-gizmos	Acacia.Engine	method	GizmoAsset3D	circle	self	script
-acacia-gizmos	Acacia.Engine	method	GizmoAsset3D	circle_filled	self	script
-acacia-gizmos	Acacia.Engine	method	GizmoAsset3D	clear	self	script
-acacia-gizmos	Acacia.Engine	method	GizmoAsset3D	cross	self	script
-acacia-gizmos	Acacia.Engine	method	GizmoAsset3D	icon	self	script
-acacia-gizmos	Acacia.Engine	method	GizmoAsset3D	is_empty	self	script
-acacia-gizmos	Acacia.Engine	method	GizmoAsset3D	label	self	script
-acacia-gizmos	Acacia.Engine	method	GizmoAsset3D	line	self	script
-acacia-gizmos	Acacia.Engine	method	GizmoAsset3D	marker	self	script
-acacia-gizmos	Acacia.Engine	method	GizmoAsset3D	polyline	self	script
-acacia-gizmos	Acacia.Engine	method	GizmoAsset3D	ray	self	script
-acacia-gizmos	Acacia.Engine	method	GizmoAsset3D	sphere_filled	self	script
-acacia-gizmos	Acacia.Engine	method	GizmoAsset3D	wire_box	self	script
-acacia-gizmos	Acacia.Engine	method	GizmoAsset3D	wire_sphere	self	script
-acacia-gizmos	Acacia.Engine	method	GizmoAsset3D	with_color	self	script
-acacia-gizmos	Acacia.Engine	method	GizmoAsset3D	with_line_width	self	script
-acacia-gizmos	Acacia.Engine	method	GizmoAsset3D	with_pose	self	script
-acacia-gizmos	Acacia.Engine	method	GizmoAsset3D	with_style	self	script
 acacia-gizmos	Acacia.Engine	method	GizmoConfig	is_enabled	self	script
 acacia-gizmos	Acacia.Engine	method	GizmoConfig	is_group_enabled	self	script
 acacia-gizmos	Acacia.Engine	method	GizmoConfig	set_enabled	self	script
@@ -4188,8 +4148,46 @@ acacia-gizmos	Acacia.Engine	method	Gizmos3D	with_line_width	self	script
 acacia-gizmos	Acacia.Engine	method	Gizmos3D	with_matrix	self	script
 acacia-gizmos	Acacia.Engine	method	Gizmos3D	with_pose	self	script
 acacia-gizmos	Acacia.Engine	method	Gizmos3D	with_style	self	script
-acacia-gizmos	Acacia.Engine	struct	GizmoAsset2D			script
-acacia-gizmos	Acacia.Engine	struct	GizmoAsset3D			script
+acacia-gizmos	Acacia.Engine	method	RetainedGizmo2D	arrow	self	script
+acacia-gizmos	Acacia.Engine	method	RetainedGizmo2D	circle	self	script
+acacia-gizmos	Acacia.Engine	method	RetainedGizmo2D	circle_filled	self	script
+acacia-gizmos	Acacia.Engine	method	RetainedGizmo2D	clear	self	script
+acacia-gizmos	Acacia.Engine	method	RetainedGizmo2D	cross	self	script
+acacia-gizmos	Acacia.Engine	method	RetainedGizmo2D	icon	self	script
+acacia-gizmos	Acacia.Engine	method	RetainedGizmo2D	is_empty	self	script
+acacia-gizmos	Acacia.Engine	method	RetainedGizmo2D	label	self	script
+acacia-gizmos	Acacia.Engine	method	RetainedGizmo2D	line	self	script
+acacia-gizmos	Acacia.Engine	method	RetainedGizmo2D	marker	self	script
+acacia-gizmos	Acacia.Engine	method	RetainedGizmo2D	polygon	self	script
+acacia-gizmos	Acacia.Engine	method	RetainedGizmo2D	polygon_filled	self	script
+acacia-gizmos	Acacia.Engine	method	RetainedGizmo2D	polyline	self	script
+acacia-gizmos	Acacia.Engine	method	RetainedGizmo2D	ray	self	script
+acacia-gizmos	Acacia.Engine	method	RetainedGizmo2D	rect	self	script
+acacia-gizmos	Acacia.Engine	method	RetainedGizmo2D	rect_filled	self	script
+acacia-gizmos	Acacia.Engine	method	RetainedGizmo2D	with_color	self	script
+acacia-gizmos	Acacia.Engine	method	RetainedGizmo2D	with_line_width	self	script
+acacia-gizmos	Acacia.Engine	method	RetainedGizmo2D	with_pose	self	script
+acacia-gizmos	Acacia.Engine	method	RetainedGizmo2D	with_style	self	script
+acacia-gizmos	Acacia.Engine	method	RetainedGizmo3D	arrow	self	script
+acacia-gizmos	Acacia.Engine	method	RetainedGizmo3D	box_filled	self	script
+acacia-gizmos	Acacia.Engine	method	RetainedGizmo3D	circle	self	script
+acacia-gizmos	Acacia.Engine	method	RetainedGizmo3D	circle_filled	self	script
+acacia-gizmos	Acacia.Engine	method	RetainedGizmo3D	clear	self	script
+acacia-gizmos	Acacia.Engine	method	RetainedGizmo3D	cross	self	script
+acacia-gizmos	Acacia.Engine	method	RetainedGizmo3D	icon	self	script
+acacia-gizmos	Acacia.Engine	method	RetainedGizmo3D	is_empty	self	script
+acacia-gizmos	Acacia.Engine	method	RetainedGizmo3D	label	self	script
+acacia-gizmos	Acacia.Engine	method	RetainedGizmo3D	line	self	script
+acacia-gizmos	Acacia.Engine	method	RetainedGizmo3D	marker	self	script
+acacia-gizmos	Acacia.Engine	method	RetainedGizmo3D	polyline	self	script
+acacia-gizmos	Acacia.Engine	method	RetainedGizmo3D	ray	self	script
+acacia-gizmos	Acacia.Engine	method	RetainedGizmo3D	sphere_filled	self	script
+acacia-gizmos	Acacia.Engine	method	RetainedGizmo3D	wire_box	self	script
+acacia-gizmos	Acacia.Engine	method	RetainedGizmo3D	wire_sphere	self	script
+acacia-gizmos	Acacia.Engine	method	RetainedGizmo3D	with_color	self	script
+acacia-gizmos	Acacia.Engine	method	RetainedGizmo3D	with_line_width	self	script
+acacia-gizmos	Acacia.Engine	method	RetainedGizmo3D	with_pose	self	script
+acacia-gizmos	Acacia.Engine	method	RetainedGizmo3D	with_style	self	script
 acacia-gizmos	Acacia.Engine	struct	GizmoConfig			script
 acacia-gizmos	Acacia.Engine	struct	GizmoGroup			script
 acacia-gizmos	Acacia.Engine	struct	GizmoRenderer2D			script
@@ -4199,6 +4197,8 @@ acacia-gizmos	Acacia.Engine	struct	GizmoScope3D			script
 acacia-gizmos	Acacia.Engine	struct	GizmoStyle			script
 acacia-gizmos	Acacia.Engine	struct	Gizmos2D			script
 acacia-gizmos	Acacia.Engine	struct	Gizmos3D			script
+acacia-gizmos	Acacia.Engine	struct	RetainedGizmo2D			script
+acacia-gizmos	Acacia.Engine	struct	RetainedGizmo3D			script
 acacia-gizmos	Acacia.Engine	variant	GizmoCap	Arrow	unit	script
 acacia-gizmos	Acacia.Engine	variant	GizmoCap	Diamond	unit	script
 acacia-gizmos	Acacia.Engine	variant	GizmoCap	Dot	unit	script

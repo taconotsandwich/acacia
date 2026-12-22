@@ -169,8 +169,8 @@ public static class Gizmos3D
     public static void Label(Vector3 position, string text, Color color, float fontSizePx = 12f) =>
         Writer.WriteLabel(position, text, fontSizePx, color);
 
-    /// <summary>Stamp a retained <see cref="GizmoAsset3D"/> at <paramref name="pose"/>.</summary>
-    public static void Asset(NodePose3D pose, GizmoAsset3D asset)
+    /// <summary>Stamp a <see cref="RetainedGizmo3D"/> at <paramref name="pose"/>.</summary>
+    public static void Asset(NodePose3D pose, RetainedGizmo3D asset)
     {
         ArgumentNullException.ThrowIfNull(asset);
         ReadOnlySpan<byte> body = asset.GetBodySpan();

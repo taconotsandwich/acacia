@@ -186,13 +186,13 @@ public class GizmosApiTests
     }
 
     [Fact]
-    public void AssetsAndRenderers_StampCleanlyWithoutNestedHeaders()
+    public void RetainedGizmosAndRenderers_StampCleanlyWithoutNestedHeaders()
     {
         Gizmos2D.ResetForTests();
         Gizmos3D.ResetForTests();
         try
         {
-            var asset2 = new GizmoAsset2D();
+            var asset2 = new RetainedGizmo2D();
             Assert.True(asset2.IsEmpty);
             asset2.Circle(Vector2.Zero, 2f, Color.White);
             Assert.False(asset2.IsEmpty);
@@ -220,7 +220,7 @@ public class GizmosApiTests
             asset2.Clear();
             Assert.True(asset2.IsEmpty);
 
-            var asset3 = new GizmoAsset3D();
+            var asset3 = new RetainedGizmo3D();
             using (asset3.WithColor(Color.Green))
             {
                 asset3.WireSphere(Vector3.Zero, 1.5f, Color.White);
@@ -239,17 +239,17 @@ public class GizmosApiTests
     }
 
     [Fact]
-    public void GizmoAsset3D_BoxFilledCenterOverload_MatchesIdentityPoseOverload()
+    public void RetainedGizmo3D_BoxFilledCenterOverload_MatchesIdentityPoseOverload()
     {
         var center = new Vector3(1f, 2f, 3f);
         var size = new Vector3(4f, 5f, 6f);
         Color color = Color.Green;
 
-        var byCenter = new GizmoAsset3D();
+        var byCenter = new RetainedGizmo3D();
         byCenter.BoxFilled(center, size, color);
         Assert.False(byCenter.IsEmpty);
 
-        var byPose = new GizmoAsset3D();
+        var byPose = new RetainedGizmo3D();
         byPose.BoxFilled(new NodePose3D(center, Quaternion.Identity, Vector3.One), size, color);
 
         ReadOnlySpan<byte> body = byCenter.GetBodySpan();

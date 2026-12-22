@@ -12,7 +12,7 @@ pub enum ScopeKind {
 }
 
 #[derive(Clone, Copy, Debug)]
-pub enum AssetScopeRestore {
+pub enum RetainedScopeRestore {
     Style(GizmoStyle),
     Matrix(Mat4),
 }
